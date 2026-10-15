@@ -1,3 +1,7 @@
+## 2026-10-15T11:29:59+08:00 MERGE START G8L-242 Web PR #126 (terminal-arpg), head 1dd8aa438fd65dc18083b8c781b79cf0a59336c5, base main c69eb23e (branch already contains a normal merge of c69eb23e). Merge by 專案管家 via connector, normal merge pinned to this head.
+- Branch: test/G8L-242-chat-contract-behavior. READY_TO_MERGE: author claude-sonnet-5-5 medium (+1-line blank removal by Grok Bot executor for R5); review claude-sonnet-5-5 medium round 2 VERDICT CLEAN; local CI after merging main: vitest 226 PASS, lint 0, test-public-chat-contract PASS(17), test-player-chat-ready PASS(17). Known pre-existing failure on main c69eb23e itself: structure budget R5 app.js 11822>11811 (separate card).
+- Merge mutex: every earlier MERGE START has a RESULT (#122/#123/#124 at 11:17, #121/#112/Native #26 at 11:28); no merge in flight. Merge order #125 then #126. Entry written by Grok Bot executor subagent (default effort); this runner does not merge.
+
 ## 2026-10-15 11:29:51 +08:00 | G8L-211、G8L-171 | START runtime-sentinel 改為 Detect（只偵測不終止）
 - 使用者 11:25 親自核准（「上線，防護也關」）；目的：G8L-211／G8L-171 直接在正式機實測，只用 is_test 角色。
 - 作法：排程 GhostIslandRO-RuntimeSentinel 參數 -Mode Enforce → -Mode Detect，重啟該排程（PID 3052 結束）。腳本不改，其他不動。
