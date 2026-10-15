@@ -1,3 +1,6 @@
+## 2026-10-15T13:57:30+08:00 CORRECTION G8L-197 START 9b6f36b3（OAuth 登入補證）的模型與強度
+- 9b6f36b3（13:49:00 START，oauth-login-diag-run）未寫模型與強度，補為 model=gpt-6.1-sol effort=ultra（cli-0.162.1，serena 關閉）。依據：該窗 launch-v162.ps1 與實際 codex exec 程序參數 `-m gpt-6.1-sol -c model_reasoning_effort=ultra`。舊條目不改。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:57:21+08:00 CORRECTION G8L-236 START f117c547 的模型與強度
 - f117c547（13:49:44 START，g236-main-pr-run）寫 model=GPT-6、effort=UNKNOWN，更正為 model=gpt-6.1-sol effort=ultra（cli-0.162.1，serena 關閉）。依據：該窗 launch-v162.ps1 與實際 codex exec 程序參數 `-m gpt-6.1-sol -c model_reasoning_effort=ultra`。舊條目不改。Runner: Grok Bot executor subagent。
 
