@@ -251,3 +251,34 @@ test('existing recovery audit records source and request ID without Player state
   assert.match(statements[2], new RegExp(requestId));
   assert.doesNotMatch(statements.join('\n'), /UPDATE persistent_agent_state|UPDATE `char`/i);
 });
+
+// G8L-257: ownership QUARANTINED + runtime ACTIVE + offline is admitted; other mixes stay rejected.
+const mixedOffline = '2000021\t7\tSERVER_AGENT\tQUARANTINED\tACTIVE\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\tAUTH_SESSION_LOST\t0\t0\t7\t0';
+const mixedOnline = '2000021\t7\tSERVER_AGENT\tQUARANTINED\tACTIVE\t1\t1\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\tAUTH_SESSION_LOST\t0\t0\t7\t0';
+test('quarantined ownership with ACTIVE runtime and offline queues one recovery', async () => {
+  const f = fixture(mixedOffline);
+  const result = await f.transport.submit({ charId: '150021', adminContext: actor, originAllowed: true });
+  assert.equal(result.status, 202);
+  assert.equal(result.body.state, 'QUEUED');
+  const inserts = f.statements.filter((s) => s.includes('INSERT IGNORE INTO persistent_agent_command'));
+  assert.equal(inserts.length, 1);
+  assert.match(inserts[0], /s\.runtime_state IN \('QUARANTINED','ACTIVE'\) AND c\.online=0/);
+});
+test('other ownership/runtime mixes and online mixed state stay rejected', async () => {
+  const swap = (from, to) => mixedOffline.replace(from, to);
+  const cases = [
+    [mixedOnline, 'NOT_QUARANTINED'],
+    [swap('\tQUARANTINED\tACTIVE\t', '\tSERVER_AGENT\tACTIVE\t'), 'NOT_QUARANTINED'],
+    [swap('\tQUARANTINED\tACTIVE\t', '\tQUARANTINED\tINACTIVE\t'), 'NOT_QUARANTINED'],
+    [swap('\tQUARANTINED\tACTIVE\t', '\tQUARANTINED\tCLEAN_SHUTDOWN\t'), 'NOT_QUARANTINED'],
+    [swap('\tQUARANTINED\tACTIVE\t', '\tSERVER_AGENT\tQUARANTINED\t'), 'NOT_QUARANTINED'],
+  ];
+  for (const [state, error] of cases) {
+    const f = fixture(state);
+    const result = await f.transport.submit({ charId: '150021', adminContext: actor, originAllowed: true });
+    assert.equal(result.status, 409, error);
+    assert.equal(result.body.error, error);
+    assert.equal(f.grants.length, 0);
+    assert.equal(f.statements.filter((s) => s.includes('INSERT IGNORE')).length, 0);
+  }
+});

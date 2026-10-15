@@ -102,8 +102,10 @@ export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant,
       if (!beforeState) throw new AdminRecoveryError(404, 'character_not_found');
       if (expectedRevision !== undefined && expectedRevision !== beforeState.revision)
         throw new AdminRecoveryError(409, 'stale_revision');
+      // G8L-257: Native also recovers ownership QUARANTINED + runtime ACTIVE while offline (persistent_agent_state.cpp).
+      const mixedOfflineQuarantine = beforeState.runtimeState === 'ACTIVE' && !beforeState.online;
       if (beforeState.ownershipState !== 'QUARANTINED' ||
-          beforeState.runtimeState !== 'QUARANTINED') {
+          (beforeState.runtimeState !== 'QUARANTINED' && !mixedOfflineQuarantine)) {
         throw new AdminRecoveryError(409, 'NOT_QUARANTINED');
       }
       if (!beforeState.agentEnabled || beforeState.controlOwner !== 'SERVER_AGENT' ||
@@ -141,7 +143,7 @@ export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant,
         WHERE s.char_id=${charId} AND s.account_id=${beforeState.accountId}
           AND s.revision=${beforeState.revision} AND s.agent_enabled=1
           AND s.control_owner='SERVER_AGENT' AND s.ownership_state='QUARANTINED'
-          AND s.runtime_state='QUARANTINED' AND c.online=0
+          AND s.runtime_state IN ('QUARANTINED','ACTIVE') AND c.online=0
           AND a.revoked_at IS NULL AND a.expires_at>UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000
           AND a.actor_admin_id<>''
           AND NOT EXISTS (SELECT 1 FROM persistent_agent_command p
