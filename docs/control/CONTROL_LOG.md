@@ -1,3 +1,9 @@
+## 2026-10-15T22:17:21+08:00 START G8L-184 prod single-item deploy acceptance entry (Playwright scenario runner on play.g8land.com, is_test=1 only).
+- Branch: feat/G8L-184-prod-accept-entry from origin/main (terminal-arpg Web). Run: E:\codex-task-data\g184-prod-accept-run. Ordered by 專案管家 22:15, deadline 23:15.
+- Author model: claude-sonnet-5-5 effort=medium (Claude Code CLI); fallback gpt-6.1-sol effort=ultra (Codex v162) if Claude quota still out. Review: claude-sonnet-5-5 medium until CLEAN. Hidden via Win32_Process Create. Start time 2026-10-15T22:17:21+08:00.
+- Scope: step-by-step JSON scenarios (click/wait/assert text-number-attr), per-step PASS/FAIL + seconds + console errors, native 1280/390 screenshots; update docs/control/GROK_TEST_TOOL_INDEX.md; first acceptance run = Eris theme player path.
+- No KRM transaction, no deployment lease, no DB write (is_test check via ro_backup SELECT only), creds only from .ro-secrets never printed. Stop at PR open; no merge, no deploy.
+
 ## 2026-10-15T22:14:31.1925769+08:00 | G8L-105 | START g105-afkstats-run AFK stats Zeny/卡片數量
 
 G8L-105: START g105-afkstats-run (sub-item of G8L-105, 專案管家 22:10, user request). Web repo amadiz1988-boop/terminal-arpg, branch fix/G8L-105-afk-stats from origin/main. AFK stats screen: 撿取種類 -> Zeny (this AFK session), 撿取件數 -> 卡片數量 (cards this session); nothing else changes. Tests + local CI, PUSH START then push, open Web PR, Claude Code CLI claude-sonnet-5-5 medium review CLEAN; stop at PR ready + single-item deploy swap list in RESULT.md (no merge, no deploy; deploy after G8L-271 pets). Acceptance per docs/control/GROK_TEST_TOOL_INDEX.md on prod (PASS/FAIL, op log, seconds; screenshots supporting). No Web gacha, never print secrets.
