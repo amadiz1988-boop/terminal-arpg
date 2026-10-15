@@ -1,3 +1,11 @@
+## 2026-10-15T23:04:06.933+08:00 | G8L-184 | MERGE START Web PR #183 head e4d9a679 (正式機單項部署驗收入口 Playwright)
+
+G8L-184: MERGE START Web PR #183 https://github.com/amadiz1988-boop/terminal-arpg/pull/183，branch feat/G8L-184-prod-accept-entry，head e4d9a679fc90ce1bc1a639b2dfcf45de1198bf7f，base main 4a80f91d3785059b9884115b3147eae95c5ec6b6。Full timestamp 2026-10-15T23:04:06.933+08:00 (Asia/Taipei)。
+- Review: claude-sonnet-5-5 medium CLEAN（session 260169b1-56e7-4b71-8993-c17c3f5bc768）。本機單元測試 7/7 PASS 代替 GitHub CI（專案管家 22:48 准合）。
+- Gate: 已掃整份 control-log；PRODWRITE RESULT G8L171-dbwrite-20261015-I 23:01:29 已關；#181 DEPLOY RESULT 22:45:14 已關；無未關閉 MERGE/DEPLOY/PRODWRITE START。GitHub CI run 38753540662 未實際跑（job 沒有 steps、logs 404），與 #178、#44 同一帳單限制；不擋合併。mergeable=true / mergeable_state=unstable。測試工具，合併後不部署正式機。
+- NOTE: START f8485960（2026-10-15T22:17:21+08:00）因 PowerShell 編碼導致「專案管家」亂碼；舊筆不改，之後寫檔一律 UTF-8。
+- 由專案管家准合；用 cursor-github merge_pull_request 合併（不用 gh pr merge）。合併後寫 MERGE RESULT（main sha）；無部署。
+
 ## 2026-10-15T23:01:29.944+08:00 | G8L-171 | PRODWRITE RESULT G8L171-dbwrite-20261015-I: SUCCESS (150111 tokens 20 + zeny 5000; graceful map restart ~17 s)
 - G8L-171: PRODWRITE RESULT. Closes PRODWRITE START clog 1923ee43 / Linear 0a89ceda. Runner: Grok Bot executor. Full timestamp 2026-10-15T23:01:29.944+08:00 (Asia/Taipei). Earlier executor turn was interrupted before running (no log, map pid unchanged, no write); this run did it once.
 - Backup: E:\codex-task-data\deploys\G8L171-dbwrite-20261015-I\db\pre-inventory.sql (4 rows, D18BD241), pre-char.sql (1 row, 263AA38B).
