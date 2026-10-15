@@ -6977,8 +6977,7 @@ async function selectWorldMap(mapId) {
   $('#worldMapNotice').classList.add('hidden');
   const category = farmMapAvailabilityData.destinationList?.wild?.some((row) => row.map === mapId)
     ? 'wild' : 'caves';
-  if (selectedWorldMapCategory !== category) {
-    $('#worldMapRegionSearch').value = '';
+  if (selectedWorldMapCategory !== category && !$('#worldMapRegionSearch').value.trim()) {
     selectedWorldMapCategory = category;
     renderWorldMapDestinationList();
   }
@@ -7182,7 +7181,7 @@ function renderWorldMapDestinationList() {
       button.setAttribute('aria-selected', String(selectedWorldMapCategory === category.id));
       button.tabIndex = selectedWorldMapCategory === category.id ? 0 : -1;
       button.onclick = () => {
-        if (selectedWorldMapCategory !== category.id) input.value = '';
+        input.value = '';
         $('#worldMapNotice').classList.add('hidden');
         closeWorldMapDetail({ restoreFocus: false });
         selectedWorldMapCategory = category.id;
@@ -7204,13 +7203,14 @@ function renderWorldMapDestinationList() {
     }));
     list.setAttribute('aria-labelledby', `worldMapTab-${selectedWorldMapCategory}`);
     list.dataset.category = selectedWorldMapCategory;
-    const query = input.value.trim().toLocaleLowerCase();
     const worldMaps = farmMapAvailabilityData?.worldMap?.maps ?? {};
+    // G8L-236: the search box searches items only (rainbow-item-search.js, absent in app.js-only harnesses).
+    if (globalThis.RainbowItemSearch?.mountQuery(list, input, farmMapAvailabilityData, selectWorldMap)) return;
     // Save hubs and service interiors stay server destinations but are not towns.
     const rows = (farmMapAvailabilityData?.destinationList?.[selectedWorldMapCategory] ?? [])
       .filter((row) => selectedWorldMapCategory !== 'towns' ||
         (worldMaps[row.map]?.category === 'TOWN' && !/_in\d*$/.test(row.map)));
-    const listed = RainbowWorldMap.listRows(rows, farmMapAvailabilityData?.worldMap?.maps ?? {}, query);
+    const listed = RainbowWorldMap.listRows(rows, worldMaps);
     const nameCount = new Map();
     for (const row of rows) nameCount.set(row.name, (nameCount.get(row.name) ?? 0) + 1);
     list.replaceChildren(...listed

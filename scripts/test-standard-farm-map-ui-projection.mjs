@@ -398,21 +398,37 @@ try {
   assert.equal(overlapChoice.choiceFound, true,
     JSON.stringify({ overlapPoint, overlapChoice }));
   assert.equal(overlapChoice.selected, 'hu_fild05');
+  // G8L-236: the search box searches monster drops only; a map id no longer filters the list.
   const regionIndex = await evaluate(`(async()=>{
-    const details=document.querySelector('.world-map-region-index');
-    details.open=true;
-    const all=document.querySelectorAll('#worldMapRegionIndex button').length;
+    const list=document.querySelector('#worldMapRegionIndex');
     const search=document.querySelector('#worldMapRegionSearch');
-    search.value='prt_fild05';
-    search.dispatchEvent(new Event('input',{bubbles:true}));
-    const matches=[...document.querySelectorAll('#worldMapRegionIndex button')];
-    matches[0]?.click();
+    const type=async(value)=>{
+      search.value=value;
+      search.dispatchEvent(new Event('input',{bubbles:true}));
+      await RainbowItemSearch.load();
+      search.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    await type('prt_fild05');
+    const mapQuery={mode:list.dataset.mode,mapButtons:list.querySelectorAll('.world-map-destination').length,
+      items:list.querySelectorAll('.rainbow-item-result').length};
+    await type('4001');
+    const drops=[...list.querySelectorAll('.rainbow-item-drop')];
+    const itemQuery={mode:list.dataset.mode,items:[...list.querySelectorAll('.rainbow-item-result')].map(node=>node.dataset.itemId),
+      drops:drops.length,rates:[...new Set([...list.querySelectorAll('.rainbow-item-rate')].map(node=>node.textContent))]};
+    const target=drops[0]?.dataset.mapId;
+    drops[0]?.click();
     await new Promise(resolve=>setTimeout(resolve,30));
-    return {all,matches:matches.map(button=>button.dataset.mapId),selected:selectedWorldMapId};
+    return {mapQuery,itemQuery,target,selected:selectedWorldMapId};
   })()`);
-  assert.equal(regionIndex.all, 249);
-  assert.deepEqual(regionIndex.matches, ['prt_fild05']);
-  assert.equal(regionIndex.selected, 'prt_fild05');
+  assert.deepEqual(regionIndex.mapQuery, { mode: 'items', mapButtons: 0, items: 0 });
+  assert.equal(regionIndex.itemQuery.mode, 'items');
+  assert.deepEqual(regionIndex.itemQuery.items, ['4001']);
+  assert.ok(regionIndex.itemQuery.drops > 0);
+  assert.deepEqual(regionIndex.itemQuery.rates, ['5.00%']);
+  assert.ok(regionIndex.target);
+  assert.equal(regionIndex.selected, regionIndex.target);
+  await evaluate(`(()=>{const search=document.querySelector('#worldMapRegionSearch');
+    search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));})()`);
 
   const persistence = await evaluate(`(async()=>{
     await selectWorldMap('prt_fild07');
