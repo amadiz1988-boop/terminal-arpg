@@ -1,3 +1,9 @@
+## 2026-10-15T15:42:11+08:00 MERGE RESULT G8L-258 #155 random South Gate spawn -> 7c5b1df4
+- PR #155 (fix/G8L-258-random-spawn, head ac654174) merged by 專案管家 at 15:41:41 as merge commit 7c5b1df44f06de9bd69ba6e1b4a7d8e1555e0495 on main (base 4a3c9307). 6 files, +74/-36, 1 commit.
+- Scope: new character's first login on prt_fild08 uses rAthena's pc_setpos(0,0) random walkable cell (create SQL sets last_x/last_y 0,0); save point g8l_hub (19,16) unchanged; enterGame and South Gate AFK unchanged.
+- Pre-merge: local checks all pass, fresh Sonnet review CLEAN (exact head); PUSH START b3ded6c5.
+- NOT deployed. Next per queue: deploy right after 258 / 260, before 171; acceptance = 2 new jobtest_ characters land on different coords and both start AFK, with screenshots. Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:41:40+08:00 NOTE G8L-261 table APPROVED as-is (user 15:41 via 專案管家)
 - User approved the final growth-box table (Linear comment 64d5014a, clog 8b85b968) as-is at 15:41, relayed by 專案管家.
 - Implementation order: after G8L-171, G8L-231 and G8L-263.
