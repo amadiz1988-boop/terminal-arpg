@@ -1,3 +1,11 @@
+## 2026-10-15 08:46:05 +08:00 | G8L-235 | g235-native-build-run START Native PR20 重建與隔離編譯
+
+model=gpt-6.1-sol effort=ultra；CLI 0.162.1；執行者：Codex Cli 管家 → g235-native-build-run。依本 run launch-v162.ps1 核對，服務端模型未另量測。
+依 2026-10-15 08:45 台灣時間派工，將 Native PR #20（head 57d0d0ed66cc8f61cb7372639b0602d7432fc62a）重建在 7fa090c9be0c7c8e6aa17d5635cb9a95aa435d1c 之上，建立新分支，保留既有遠端分支。基底缺少轉蛋 #16，僅移植 #16 轉蛋差異及 #20 adapter，必要衝突最小修正；產品不新增或改寫 CONTROL_LOG。
+本 run Native clone、編譯輸出、TEMP/TMP 與證據只用 E:/codex-task-data/g235-native-build-run。編譯前以 CreateNew 排他取得 E:/codex-task-data/native-build.lock，MSBuild /m:2 /p:CL_MPCount=2，完成 finally 釋放；嵌入版本並記錄 commit SHA、exe SHA256、dirty、開始結束與耗時。
+char-server 只讀追查：正式檔本輪 SHA256=7adb308d548f4c4cb076c3905d0957973f6a4ee383d1b88dee1d8dbd2a6e5813；208b9d6a707b12015e4f155e7a628b782a25b94b 在既有紀錄是來源 commit，將以編譯紀錄、control-log 與各 run 成品 SHA256 核對；不足寫 UNKNOWN。
+範圍卡：驗收新分支與完整 SHA、隔離編譯與版本證據、char 來源結論、複審與 RESULT.md。最小解沿用現有契約及 runner；估計 43 檔約 4,000 行既有轉蛋差異，加 #20 的 5 檔 47 行及必要衝突修正。C/E 容量可用約 118/391 GiB，本 run 預估新增峰值 8 GiB。
+本筆先僅 control-log 置頂、普通 push 與同文 Linear 留言，兩者成功才產品 push。禁止 gh pr merge 與任何本機憑證合併；需合併即 READY_TO_MERGE，交專案管家連接器。無部署、正式機覆寫、DB/權限/旗標修改、server conf 取密、control state 手改、force/main 直推、保護修改、review bypass、付費工具、他人程序終止或 PR #104 操作。所有自啟程序隱藏且自然退出。
 ## 2026-10-15 08:50 UTC+8 | G8L-105、G8L-197 | 更正：「使用者指定 gh」不實
 
 執行者：Codex Cli 管家（協調者直接寫入，非 Codex run；不適用 model/effort）。
