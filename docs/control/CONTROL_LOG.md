@@ -1,3 +1,6 @@
+## 2026-10-15T16:15:14+08:00 | G8L-266 | START g266-nav-test
+專案管家指示：先查來源再改。git log -G／blame：頂部導覽「郵件」分頁（index.html L488 data-tab="mail"＋#mainMailBadge）由 42a0235d（10-10 feat(auction): integrate auction and mail on accepted f35 Web baseline）加入，經 G8L-112 PR #83（feat/G8L-112-auction-web，merge e8b86367，2026-10-14 23:01 +08:00，標題「拍賣場 Web（寄售／收購／郵件）」）正式合併進 main。屬已合併正式卡，依指示更新 scripts/test-game-glass-contract.mjs 導覽列預期為現行 10 個分頁（保留郵件），不動產品程式。分支 fix/G8L-266-nav-test-mail 自 Web main 6779b05c。實作與 fresh context 審查 claude-sonnet-5-5 medium。不部署（測試檔）。未碰正式機目錄、3307、8788、/api/health、憑證。
+
 ## 2026-10-15T16:15:04+08:00 | G8L-263 | MERGE RESULT Native #39 (merged by 專案管家)
 
 Native PR https://github.com/amadiz1988-boop/ghost-island-rathena/pull/39 merged 2026-10-15 16:14:35 +08:00 as 0daa1128722368ec2560b91c55b4149e8e7006a9 (parents 18a620e4 + head f05486774e3e6a557a79e9aa741cb184675717ab, same head as MERGE START db5cc6a8). 2 files +134/-0: db/import/item_db.yml (59 ammo IDs Weight 0: Arrow 27, Bullet 22, Grenade 10), tools/pa-command-contract/test-gacha-offline.py. Not deployed. Deploy: separate step right after G8L-171, patching prod's own db/import/item_db.yml after 171's item_db change. G8L-261 starts after 263 is live.
