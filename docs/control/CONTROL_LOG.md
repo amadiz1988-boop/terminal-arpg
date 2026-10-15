@@ -1,3 +1,8 @@
+## 2026-10-15 12:25:00 +08:00 | G8L-211 | 更正 MERGE RESULT 順序（a42fde47）
+- 更正 a42fde47（11:51:24 MERGE RESULT Native #27）中「專案管家未等 MERGE START 即合併，此筆為事後補記」一句，該句有誤。
+- 實際順序：11:46:06 MERGE START（9418efcd）→ 11:49:08 合併 e07d85f6，先 START 後合併，順序正確。
+- 舊條目不改，以本筆為準。記錄者：Codex Cli 管家（Grok Bot executor subagent），依專案管家 12:22 指示。
+
 ## 2026-10-15 12:23:47 +08:00 | G8L-236 | 彩虹橋道具搜尋 上線 RESULT
 - 部署 id：G8L236-rainbow-search-3f37b67-20261015-1218；來源 commit 3f37b6707c62ad262d288d0ae02016c68886ffc7（origin feat/G8L-236-prod-port，父 a73cf6a7）；結果：成功，未回滾（無停機）
 - 12:19:20 換檔完成：app.js C9E7B25E→732D8DBC、index.html 225F2F0D→2F9E737D（CRLF）、game-glass.css AE1A9789→5637E020；新增 rainbow-item-search.js 2C879EF9、rainbow-item-drops.json 038A350F、.json.gz A234E61C；備份 deploy-backups\G8L236-rainbow-search-3f37b67-20261015-1218\prev\；未重啟服務，/api/health 200
