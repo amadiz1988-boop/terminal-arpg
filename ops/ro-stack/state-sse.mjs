@@ -625,7 +625,7 @@ export class StateSseBroker {
       viewer.hash = hash;
       this.metrics.frames += 1;
       // A pushed-mode viewer's state is an API fallback, not a Native subscription confirmation: mark it.
-      this.write(viewer, encodeSseEvent({ event: 'state', id: viewer.delta ? 'fallback' : undefined, data: result.body }));
+      this.write(viewer, encodeSseEvent({ event: 'state', id: viewer.delta ? 'fallback' : 'legacy', data: result.body }));
     } catch (error) {
       this.metrics.errors += 1;
       if (error?.timeout) this.metrics.timeouts += 1;

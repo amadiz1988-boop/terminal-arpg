@@ -117,6 +117,7 @@ test('r8 A-R1 control: flag-off legacy state still confirms the stream', async (
     const r = response(); broker.subscribe({ response: r, accountId: 7, characterId: 7, optIn: true, token: 'page.a' });
     await settle();
     assert.ok(!r.writes.some(x => x.includes('id: fallback')));
+    assert.ok(r.writes.some(x => x.includes('event: state\n') && x.includes('id: legacy\n')), 'legacy state resets the SSE id');
     deliver8(r, h.streams.at(-1));
     assert.equal(c.stateStreamSession.connect().resume, true);
   } finally { for (const v of [...broker.viewers]) broker.close(v); }

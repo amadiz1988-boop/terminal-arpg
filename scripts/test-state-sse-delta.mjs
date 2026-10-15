@@ -317,7 +317,7 @@ test('flag off: no relay subscription, legacy state frames, ids and Last-Event-I
   assert.equal(h.relay.channels.size, 0);
   assert.equal(frames(response, 'state').length, 1);
   assert.equal(frames(response, 'full').length, 0);
-  assert.equal(idOf(frames(response, 'state')[0]), undefined);
+  assert.equal(idOf(frames(response, 'state')[0]), 'legacy'); // explicit id resets a stale 'fallback' lastEventId
   closeAll(h.broker);
 });
 
