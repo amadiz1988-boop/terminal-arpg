@@ -1,3 +1,9 @@
+## 2026-10-15 11:31:01 +08:00 | G8L-197 | RESULT 世界樹 map 已上線 G8L197-map-bb16e82a-20261015-1127
+- 不確定：世界樹功能 smoke 另跑（見後續 RESULT）；戰場地圖阻擋 UNTESTED。
+- 11:27:23 送正常關閉訊號（無強殺）→ 11:27:29.8 換檔 → 11:27:45 char connected；停機 18.5 秒。舊 PID 21012 → 新 PID 49316。正式 exe SHA256 讀回 65ce5f4d…0773。
+- 備份：ro-stack/deploy-backups/G8L197-map-bb16e82a-20261015-1127/prev/.local/ro-stack/rathena/map-server.exe（fe96c072…dbef，已讀回）；另有工具副產物 map-server.exe.75aac8f1….bak。receipt：.local/ro-stack/logs/G8L197-map-bb16e82a-20261015-1127-f6ce7276….json。
+- 3307／6901／6122／5122（PID 49316）／8788 LISTEN；/api/health 200 ok:true。回滾：NOT_NEEDED。
+
 ## 2026-10-15T11:29:59+08:00 MERGE START G8L-242 Web PR #126 (terminal-arpg), head 1dd8aa438fd65dc18083b8c781b79cf0a59336c5, base main c69eb23e (branch already contains a normal merge of c69eb23e). Merge by 專案管家 via connector, normal merge pinned to this head.
 - Branch: test/G8L-242-chat-contract-behavior. READY_TO_MERGE: author claude-sonnet-5-5 medium (+1-line blank removal by Grok Bot executor for R5); review claude-sonnet-5-5 medium round 2 VERDICT CLEAN; local CI after merging main: vitest 226 PASS, lint 0, test-public-chat-contract PASS(17), test-player-chat-ready PASS(17). Known pre-existing failure on main c69eb23e itself: structure budget R5 app.js 11822>11811 (separate card).
 - Merge mutex: every earlier MERGE START has a RESULT (#122/#123/#124 at 11:17, #121/#112/Native #26 at 11:28); no merge in flight. Merge order #125 then #126. Entry written by Grok Bot executor subagent (default effort); this runner does not merge.
