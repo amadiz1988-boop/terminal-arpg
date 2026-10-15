@@ -1,3 +1,17 @@
+## 2026-10-15 12:23:21 UTC+8 | G8L-231 | RESULT #121 已部署；停機 27.981 秒，整體／MAP_READY 時序超標
+
+失敗／不確定置前：停止請求至 ready 30.7056101 秒、budget_exceeded=true；舊 PID 退出至 launcher MAP_READY 32.715064 秒。receipt offline_seconds=27.9805668 秒達標；LIVE_ACCEPTANCE=PARTIAL_PASS，STATUS=COMPLETED_WITH_TIMING_FAILURE。未換 exe、未做傳送或 Browser 驗收，未宣告換 exe 的 30 秒驗收完成。
+執行者 Codex Cli 管家 → g231-live-accept-run；launch-v162.ps1 設定 model=gpt-6.1-sol effort=ultra cli-0.162.1；服務端模型未獨立量測。分支 fix/G8L-231-live-accept，HEAD/main 基準 a58e756529816e6bfd7110826078e7ed587effcb；來源 PR #121 已合併 6f97c755ec0f44825a5555e6daf3a4536989ca12。
+deploy id=G8L231-ready-20261015T121351。12:17:31.328 只替換正式 ops/ro-stack/restart-map.lib.ps1 與 map-launcher.ps1，原始 bytes 精確為 #121 父版，候選與正式後測 SHA 精確為已合併 Git blobs；其餘三項相依未動。備份 E:/codex-task-data/g231-live-accept-run/G8L231-ready-20261015T121351/prev/<原相對路徑>，record.json 保存完整前後 SHA、命令列／PID／session／排程與時間。依 repo AGENTS.md 指定 single-item-deploy-v2 完整九步；Linear skill ID 查詢 400／清單空，未假稱連接器成功。rehearsal g217-map-restart-mock 68/68 PASS，capacity PASS。
+只觸發一次正式重啟：舊 map PID 49316 → 30680；console probe PASS、forced_termination=false、recovery=NOT_NEEDED。台灣時間 Ctrl+C 12:17:39.184、old_exit 12:17:40.201、port_released 12:17:41.608、task_ready 12:17:42.389、Start 12:17:45.100、listener_up 12:17:53.584、char_connected 12:18:07.794、receipt ready 12:18:08.182、launcher MAP_READY 12:18:12.916。IgnoreNew 嚴格 Ready 後 Start，Administrator／S4U 身分不變。
+獨立 netstat 12:18:03.854 已觀測 PID 30680→127.0.0.1:6122 Established，早於 MAP_READY 9.063 秒；新日誌含本次 Successfully logged on to Char Server 與 ready，正式 probe 必須檢查當下 PID-owned Established。MAP_READY 連線 gate=PASS。offline_seconds 是既有工具的 polling 觀測定義，保留其精度界線與 launcher 發布差異。
+測試角色 150105／2000163 與 150111／2000170：前後固定唯讀 SELECT 均 group_id=0、is_test=1；重啟後 online=1、resident=1、SERVER_AGENT／ACTIVE／PERSISTENT_IDLE，updated_at 晚於新啟動、revision 2149→2153／104→108。新 map log 有兩角色 LOAD_REQUESTED／AUTH_COMPLETE／IDLE_READY。150111 使用既有秘密檔的真實玩家登入，同 cookie 在重啟後讀 controller／state／session，fresh／online=true、adminSurface=false；自己的 session 已登出。這是 Player API 與 Native 重連證據，Browser NOT_RUN。
+12:19:45 收尾 /api/health ok:true；127.0.0.1 埠 PID：3307=9348、6901=36828、6122=13668、5122=30680、8788=51036；char Established、map session 0、exe SHA 前後一致、prev SHA 讀回一致、helper 排程殘留0。一次 Get-NetTCPConnection 查詢耗時1.2003027秒，未當作分布。服務健康，依本次使用者指示不回滾、不增加重啟；prev 保留供真停機恢復。
+Finding：30秒整體與 MAP_READY 發布超標 → RETURN_TO_USER，後續來源效能修正由 G8L-231 owner 處理，本 run 僅完成部署與單次量測。首輪驗收腳本誤讀登入 characterId 已 FIX_MINIMAL，該輪 restart_count=0；DB 首次 user／秘密錯配1045 已改用同檔 ro_backup 固定 SELECT，未改帳密權限；額外路徑 GET401／404 未當驗收證據。原始失敗全部保存，未擴修正式 API。
+START control-log cd42539b105088a984690d1053e90f840176b77b、Linear 87df64dc-a416-43db-a08d-6c6803d125cd 均在正式換檔前普通推送／同文讀回成功。產品來源／提交／推送／新PR／合併=0，tracked repo 乾淨；Native build=NOT_RUN，未讀 server conf，秘密未輸出，root／test DB 使用者未修改；正常玩家 API／Native 有原服務資料寫入，直接 SQL 僅 SELECT。PRODUCTION_TOUCHED=YES。
+完整中文 RESULT.md 留 C:/Users/Administrator/.codex/worktrees/g231-live-accept-run/RESULT.md；raw receipt、tcp-timeline.jsonl、complete-new-telemetry.log、identity-before/after、player readbacks、postcheck、acceptance-summary、mock evidence 留 E:/codex-task-data/g231-live-accept-run。驗收範圍與 finding 已處置，停止本次操作；全專案活動分支數未確認，無待決定的遊戲內容。
+本筆 RESULT 自身 control-log SHA／Linear ID 於推送完成後回填 RESULT.md；本筆寫入時尚未執行同步，不預報成功。
+
 ## 2026-10-15 12:23:12 +08:00 | G8L-236 | 正式機移植分支 PUSH START
 - 分支 feat/G8L-236-prod-port（terminal-arpg），head 3f37b6707c62ad262d288d0ae02016c68886ffc7，父 a73cf6a7ce523c41838db0de700ea736fc8a6c87（正式機 dashboard 快照的獨立根 commit，與 main 無共同歷史）
 - 用途：保存 12:19 部署 G8L236-rainbow-search-3f37b67-20261015-1218 的來源 commit；不開 PR、不合併
