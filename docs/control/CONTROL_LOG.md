@@ -1,3 +1,71 @@
+## 2026-10-15 12:10:21 +08:00 | G8L-197 | RESULT 世界樹 Live smoke
+
+FAIL／BLOCKED：本輪最終使用專用 is_test=1 測試角色 account_id 2000170／char_id 150111、group_id=0。彩虹橋命令 483f0ebe-78eb-4ddf-9c80-87c424cadd7d 終態 REJECTED／SUPPLY_POLICY_UNAVAILABLE，角色仍在 g8l_hub 13,30，AUTO_FARM 攻擊目標未建立。野外回世界樹、野外五服務、戰鬥補給回程均 BLOCKED。玩家案例 PASS=5、FAIL=1、BLOCKED=7、UNTESTED=1。
+
+帳密保護 FAIL：本輪 Chrome 暫存目錄 .chrome-shsaZG 的 Default/Login Data、Default/Web Data 找到登入帳號明文字串。掃描範圍未找到測試密碼或 Admin token 字串；3 個超過 20MB 的元件檔未掃描。Chrome 已正常關閉；精確目錄刪除遭自動批准審查拒絕，理由僅 blocked by policy，未提供細項。目錄保留，停止清理，未換方式重試。
+
+前置 BLOCKED：已准入 /api/admin/test-fixture/command 回 HTTP 503 fixture_transport_disabled。探測對象為初選 is_test=1 的 2000163／150105，指令未執行；隨後改用既有 secret 可直接登入的 2000170／150111。未建立 Knight Lv60、1,000,000 Zeny，實際使用初心者 Lv1、Zeny 0 完成可達入口。玩家介面「玩家狩獵」前置命令 946d2585-d5d7-4c9a-a17a-c37bb498dee5 亦終止為 REJECTED／SUPPLY_POLICY_UNAVAILABLE。設定儲存按鈕 disabled=true，點擊未產生寫入，未移除 disabled 或繞過 UI。Native 根因【資料不足，無法確認】，本報告只確認權威拒絕代碼。
+
+執行者：Codex Cli 管家 → g197-smoke-run2。時間均為台灣時間。正式入口 http://127.0.0.1:8788，使用 test-player.env 既有一般玩家帳密登入；玩家驗收使用 group 0，未使用 support／GM 權限。登入時停用網路 body 留證，未印出密碼或 token。身分核對使用 db-backup.json 既有唯讀 DB 帳號對正式 3307／ragnarok 執行 SELECT，未讀 server conf。CR1 150069／CR2 150075 實測 is_test=0，排除；未使用 150112 或其他 is_test=0 角色。
+
+身分同步：初選 control-log commit 5c8599a3，最終更正 commit f4fbe5c6；均使用指定 clog-lf.ps1 置頂及普通 push。g211-g171-prodtest-run/DECISIONS.md 已追加最終 2000170／150111 並取代初選。最終 identity-final.tsv 讀回 is_test=1、group_id=0、PERSISTENT_IDLE、active_commands=0。
+
+部署 id：G8L197-map-bb16e82a-20261015-1127；實測 map PID 49316；執行檔 C:/Users/Administrator/ghost-island-production/ro-stack/.local/ro-stack/rathena/map-server.exe；SHA256 65ce5f4d2c120db2402591b377aecef93fa974ad3c13c02c27b6d942087f0773，符合指定部署。
+
+範圍卡：驗收專用測試身分、世界樹／野外入口、彩虹橋攻擊目標、戰鬥補給回程，以及 command 終態／權威位置／畫面與兩處同文回報。問題等級為正確性；最小解沿用既有 CDP runner，調整 2 個本機 runner，未改產品程式。原估約 200 行，實際未超過兩倍。未重新部署、回滾、換檔、重啟服務、終止他人程序、修改 DB 結構、操作 sentinel 或測戰場。
+
+| 案例 | 結果 | 點擊時間 +08:00 | command id | 終態 | 權威位置讀回 | 截圖 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 彩虹橋換圖後 AUTO_FARM 有攻擊目標 | FAIL | 2026-10-15T12:03:38.339+08:00 | 483f0ebe-78eb-4ddf-9c80-87c424cadd7d | REJECTED / SUPPLY_POLICY_UNAVAILABLE | g8l_hub 13,30；rev 104 | 03-rainbow-confirm.png |
+| prt_fild08 回世界樹 19,16 | BLOCKED | 未點擊 | 無 | 未送出 / GM fixture 停用，玩家前置因 SUPPLY_POLICY_UNAVAILABLE 被拒，野外／戰鬥起點未建立 | 目的地讀回無 | 99-blocked-final.png |
+| 野外商人 | BLOCKED | 未點擊 | 無 | 未送出 / GM fixture 停用，玩家前置因 SUPPLY_POLICY_UNAVAILABLE 被拒，野外／戰鬥起點未建立 | 目的地讀回無 | 99-blocked-final.png |
+| 野外倉庫 | BLOCKED | 未點擊 | 無 | 未送出 / GM fixture 停用，玩家前置因 SUPPLY_POLICY_UNAVAILABLE 被拒，野外／戰鬥起點未建立 | 目的地讀回無 | 99-blocked-final.png |
+| 野外精煉 | BLOCKED | 未點擊 | 無 | 未送出 / GM fixture 停用，玩家前置因 SUPPLY_POLICY_UNAVAILABLE 被拒，野外／戰鬥起點未建立 | 目的地讀回無 | 99-blocked-final.png |
+| 野外卡片合成 | BLOCKED | 未點擊 | 無 | 未送出 / GM fixture 停用，玩家前置因 SUPPLY_POLICY_UNAVAILABLE 被拒，野外／戰鬥起點未建立 | 目的地讀回無 | 99-blocked-final.png |
+| 野外轉職 | BLOCKED | 未點擊 | 無 | 未送出 / GM fixture 停用，玩家前置因 SUPPLY_POLICY_UNAVAILABLE 被拒，野外／戰鬥起點未建立 | 目的地讀回無 | 99-blocked-final.png |
+| 戰鬥中按商人補給後回原圖 | BLOCKED | 未點擊 | 無 | 未送出 / GM fixture 停用，玩家前置因 SUPPLY_POLICY_UNAVAILABLE 被拒，野外／戰鬥起點未建立 | 目的地讀回無 | 99-blocked-final.png |
+| 世界樹商人 | PASS | 2026-10-15T11:57:56.922+08:00 | e24196eb-4985-40eb-9c8c-b6b7d0cc66c9 | CONFIRMED | g8l_hub 13,30；rev 92 | 02-hub-merchant.png |
+| 世界樹倉庫 | PASS | 2026-10-15T11:58:39.132+08:00 | b3f90e35-02e6-49a5-a6f6-6b193237c4be | CONFIRMED | g8l_hub 13,30；rev 95 | 02-hub-kafra.png |
+| 世界樹精煉 | PASS | 2026-10-15T11:58:59.430+08:00 | a30f632c-523f-4ce3-8d6c-6f341d6cabc0 | CONFIRMED | g8l_hub 13,30；rev 98 | 02-hub-refine.png |
+| 世界樹卡片合成 | PASS | 2026-10-15T12:01:13.928+08:00 | fc91c33f-5d67-4cde-9b6c-0b4956b725ce | CONFIRMED | g8l_hub 13,30；rev 101 | 02-hub-card.png |
+| 世界樹轉職 | PASS | 2026-10-15T12:01:28.732+08:00 | 7d236117-f5bf-4600-a8a4-a7f74930ddac | CONFIRMED | g8l_hub 13,30；rev 104 | 02-hub-job.png |
+| 戰場地圖阻擋 | UNTESTED | 未點擊 | 無 | 未送出 / 依使用者明示不測 | 目的地讀回無 | 無 |
+
+五項世界樹服務各點一次，Native receipt 均為 operation=SERVICE_ENTER、entryMode=SAME_MAP、travelMode=HUB_DIRECT、ready=true；command／receipt 身分與 resultingRevision 相符。商人 G8L_HubMerchant、倉庫 #G8L_HubStorage、精煉 G8L_HubRefine、卡片 G8L_HubCardSynth、轉職 G8L_HubJobChange。五張截圖已人工目視核對正確畫面；轉職只驗收開啟入口，Lv1 限制提示正常。未點購買、販賣、倉庫存取、精煉、合成或轉職執行；經濟交易請求 0、設定寫入 0。排隊回覆未計 PASS，另查原 command 終態與 fresh liveStatus。
+
+彩虹橋第一層按鈕只開確認框，03-rainbow-change.png 不列獨立案例；確認後才產生失敗命令。玩家狩獵為不同 UI 的前置嘗試，兩筆均保留，未用重送掩蓋失敗。BLOCKED 案例沒有點擊、command 或目的地讀回，共用 99-blocked-final.png 只作阻擋畫面；未宣稱達到 19,16、野外服務或戰鬥回程。
+
+角色前後：g8l_hub 13,27／revision 89 → 13,30／revision 104；初心者 Lv1、Zeny 0；終態 PERSISTENT_IDLE，未啟動 AUTO_FARM，active_commands=0。TEST ACCELERATION=NOT_PERFORMED。cases.json 保留各次 PRE／POST、點擊與觀測時間、command／receipt、UI 及截圖；Native confirmedAt 為 DB 台灣時間。首筆商人補查終態與更新截圖的觀測時間以截圖檔案時間留存，未推定最早可見時點。
+
+| Finding | 處置 | 理由／最小接續 |
+| --- | --- | --- |
+| 初選缺直接登入 secret | FIX_MINIMAL | 改用正式核對的 2000170／150111，已更正兩處通知 |
+| 彩虹橋／玩家狩獵拒絕 | RETURN_TO_USER | 保留兩筆 SUPPLY_POLICY_UNAVAILABLE；中控路由 Native／補給 policy owner，本輪不修產品 |
+| GM 停用與前置不足 | RETURN_TO_USER | 依指示 C 列 BLOCKED；合法前置可用後重跑野外、彩虹橋與戰鬥案例 |
+| 帳號殘留與清理受拒 | RETURN_TO_USER | Browser 關閉；runner 原路徑分隔檢查拒絕，後續精確刪除再被自動批准審查拒絕，保留目錄 |
+| 玩家設定儲存停用 | NO_FIX | 已記錄 disabled 與無寫入；設定功能修復超出 smoke 範圍 |
+
+在線檢查 2026-10-15T12:07:09.0331502+08:00：8788→50892、6901→36828、6122→13668、5122→49316、3307→9348，均 LISTEN；/api/health ok:true。起始 Web PID 未獨立量測，不把上一輪 PID 當成本輪值。同步後另存 final-health.json 作結束前複查。
+
+本輪隱藏 Chrome 與 helper 已結束。殘留精確路徑 C:/Users/Administrator/.codex/worktrees/g197-smoke-run2/.chrome-shsaZG。secret-scan.json 掃描 873 個檔案、115193714 bytes，錯誤 0、略過 3；範圍含本輪 profile、文字及二進位檔、codex.log，單檔上限 20MB。未掃描其他工作窗及系統全域，未宣稱全域無秘密殘留。
+
+證據根目錄 C:/Users/Administrator/.codex/worktrees/g197-smoke-run2/evidence/：identity-census.tsv、identity-final.tsv、gm-admission.json、initial-controller.json、cases.json、case-dispositions.json、network.json、action-audit.json、player-config-before.json、player-settings-save.json、final-controller.json、final-ui.json、secret-scan.json、health-before-report.json、final-health.json。
+
+DEBUG_TOOL_GATE = NOT_USED
+DEBUG_TOOL_NOT_USED_REASON = TOOL_BLOCKED_BY_RUNTIME
+DEBUG_TOOL_IDS = teleport-validation-system-v1, teleport-ui-automation-v1
+DEBUG_TOOL_NOT_USED_DETAIL = 登記傳送工具綁定固定 TEST_PLAYER 與前置；本輪專用角色的 GM fixture 停用，玩家前置遭權威 SUPPLY_POLICY_UNAVAILABLE 拒絕。沿用既有 CDP runner 留正式 Web 證據，未宣稱登記工具或未執行案例通過。
+DEBUG_TOOL_RESULT = BLOCKED
+DEBUG_TOOL_EVIDENCE = evidence/gm-admission.json、evidence/cases.json、evidence/identity-final.tsv；命令 483f0ebe-78eb-4ddf-9c80-87c424cadd7d 終態 REJECTED，野外前置未建立。
+READY = NO
+DONE = NO
+
+本輪未改產品分支、未另建 worktree，產品 push 0。最終報告使用指定 clog-lf.ps1 置頂、普通 push，並同文留言 Linear G8L-197；commit／留言 id／同文讀回另記 delivery-receipt.json。工具檢查另列登記表有效性，不修復範圍外工具；完成交件後停止。
+
+工具檢查 FAIL：registry=FAIL、report=PASS、registryErrors=8；維持 READY=NO、DONE=NO。
+
+DEBUG_TOOL_CHECK = FAIL sha256:b65d83a934fc428a
+
 ## 2026-10-15T12:10:00+08:00 RESULT G8L-250 READY_TO_MERGE（Native 分支已推，PR 排隊未開）
 - Branch: Native feat/G8L-250-party-chat-receipt（ghost-island-rathena），head 8f534b93ce79c46dfcd12a1627f09e3950b0a0d4（off main bfeb1d9b），遠端 SHA 已核對。social_party 成功後經 persistent_agent_state_confirm_command_result 寫 pa-party-chat-v1 回條，欄位與 Web 96576ce3 parsePublicChatReceipt 逐一相符；拒絕路徑 PARTY_MEMBERSHIP_OR_NATIVE_REJECT 不變。
 - Coder: claude-opus-5-5 medium（2 輪）；Review: fresh-context claude-sonnet-5-5 medium，r1 CHANGES_REQUESTED（缺 PROD 實測計畫）→ r2 VERDICT CLEAN（Low：recipients 只含本 map-server 上 sd 存在的成員，跨 map-server 與離線 agent 待實測確認）。
