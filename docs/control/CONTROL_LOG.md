@@ -1,3 +1,9 @@
+## 2026-10-15T15:11:15+08:00 START G8L-259 首頁首次載入唯讀調查與最小修正
+- model=gpt-6.1-sol effort=ultra（launch-v162）；複審指定 claude-sonnet-5-5 medium fresh context，不用 Opus。
+- branch=fix/G8L-259-first-load；base=b0c1fc96；Web fresh clone= g259-first-load-run/wt。已讀 DECISIONS、Linear、control-log 44fdc865 與 6b0d03a9。
+- 範圍：靜態 handler、快取與壓縮、背景下載、一般 GET 計時；登記首次載入量測缺口並補 bounded regression。正式站只 GET；不部署、不重啟、不寫 DB。不讀 conf 或 .ro-secrets。
+- 當下：工作分支尚未 push；調查中。下一步 INVESTIGATION.md、最小修正、測試與指定複審，CLEAN 後 PUSH START、一般 push、PR、MERGE START，交中控合併。
+
 ## 2026-10-15T15:10:27+08:00 | G8L-117 | MERGE START g-afklog
 PR https://github.com/amadiz1988-boop/terminal-arpg/pull/151 open，merged=false，分支 fix/G8L-117-afk-log-bg，exact head=65c6c9e948cc8d0b3f06b237e0f40d51d5f51b11，base 21fb3b66；與目前 main b0c1fc96 merge-tree exit0 無衝突（main 之後未動 game-glass.css/index.html）。
 修正：game-glass.css 煙燻規則改 `:not(.titlebar, .damage-float-layer)`，傷害浮字層恢復透明、log 回單層半透明；主題漸層右緣 38%/35%→70%（桌機 92/80/70、手機 92/78/70）；字色提亮（route #91e3b3、hurt #ffc2c2、system #cbd4cf、small #cdd3cf、loot #dfc8ff、active-skill #81deff、drop #e1c7ff），白色主題像素上全部 ≥4.5:1；cache-bust -g117log；新增 tests/ops/afk-log-glass.test.ts。
