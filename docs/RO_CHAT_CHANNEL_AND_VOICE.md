@@ -30,6 +30,17 @@
 - [rAthena channels.conf](https://github.com/rathena/rathena/blob/master/conf/channels.conf)
 - [rAthena clif.cpp](https://github.com/rathena/rathena/blob/master/src/map/clif.cpp)
 
+## 公會聊天 Native 回條契約（G8L-251）
+
+`social_guild` 的 `pa-guild-chat-v1` 回條以 `rathena.guild_send_message` 為 authority，`channel` 與 `scope` 均為 `guild`。`recipients` 記錄發送端列出的角色 ID，並非逐一送達確認。
+
+- 同一 map-server 的公會成員：回條排除 `bg_id != 0` 的戰場（BG）成員，對齊 `GUILD_NOBG`。
+- 其他 map-server 的公會成員：inter relay 送出時，發送端將公會資料中 `online` 且本地無 session 的成員列入 `recipients`；發送端無法取得其遠端 `bg_id`。
+- **遠端 BG 成員會列入 `recipients`，但接收端 map-server 依 `GUILD_NOBG` 排除送達。** 因此，列入回條無法證明該成員實際收到 Native 公會訊息。
+- inter relay 未送出時，回條不列遠端成員；發送端未載入公會資料時，`recipients` 為空，亦不能據此判定 relay 未送出。
+
+來源：[Native 回條合約](https://github.com/amadiz1988-boop/ghost-island-rathena/blob/e0469db126bfed91d8029513d68ff754c60b62da/tools/pa-command-contract/PublicChatNativeContract.md#guild-chat-observation-g8l-251)、同版本 `src/map/persistent_agent.cpp` 的 `guild_chat_receipt` 與 `src/map/clif.cpp` 的 `clif_send`／`GUILD_NOBG`。本節記錄 Native PR #37 的來源行為；實機送達驗收尚未執行。
+
 ## 玩家介面
 
 - 對話欄固定在基本訊息視窗下方，切換其他功能頁仍常駐。
