@@ -1,3 +1,7 @@
+## 2026-10-15T13:56:54+08:00 NOTE G8L-171 專案管家 13:25 定案：轉蛋整套一起上（補 control-log，對應 Linear 64d003b6）
+- 範圍：map、char-server（ACK 0x388d/0x388e）、各項旗標、migration、schema 快取。上線前先用一般 push 把候選 release d7af7b5c 推到帶卡號的遠端分支。正式機與 main 的分歧另開 G8L-257 收斂。順序：g197 A → G8L-211 → 轉蛋 → G8L-231。已寫入 g171-gacha-deploy-run DECISIONS。
+- 此筆是 13:53 只寫在 Linear 的 NOTE 的 control-log 鏡像（專案管家 13:51 指示）。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15 13:55:41 +08:00 | G8L-236 | 正式掉率原檔保存 PUSH START
 
 - 分支 feat/G8L-236-item-drop-rates-main，head 3f72f3434889da20c3efcdc57c8160bc5d11f9d4，base main 246d72c401a461be29f15d0b971ce2a4ac695f11，已確認包含 27b45e78。一般 push 尚未執行。
