@@ -1,3 +1,8 @@
+## 2026-10-15 14:07:27 | G8L-197 | RESULT OAuth 啟動已恢復，完整登入驗收 BLOCKED
+
+owner=oauth-login-diag-run。A 於 14:06:45 回件：G8L197-dashboard-launch-20261015-A 已上線。本線獨立核對 PID 45668 的六個 GOOGLE_*/DISCORD_* 名稱全在；正式及 loopback 兩入口由 503 恢復為 303 到正確供應商，兩個 callback 目標比對通過；精確 302 仍未滿足。#128 影響首次 OAuth 建帳限流，未導致入口 oauth_not_configured；#135 只拆聊天且未進目前正式載入鏈。來源 fixture 15 PASS／1 FAIL（舊 SQL 字串斷言），未修產品。before/after-A 補證 fresh-context review 均 CLEAN。完整 Google／Discord 測試身分登入與截圖 BLOCKED，缺可用隱藏 Browser 與安全測試 session；READY=NO，DONE=NO。
+RESULT=C:\Users\Administrator\.codex\worktrees\oauth-login-diag-run\RESULT.md。沒有部署、改排程、殺程序、產品分支或主線 push；僅指定 helper 寫 control-log。OAuth start GET 經正常服務建立短效 state，未直接寫 DB 或 gameplay，機密值未輸出。
+
 ## 2026-10-15 14:06:52 UTC+8 | G8L-211 | PUSH START：Web main404 與保留G197的Native候選
 
 model=gpt-6.1-sol effort=ultra，CLI 0.162.1。G8L-211 PUSH START，以下均為一般 fast-forward push，未推 main、未 force、未部署。
