@@ -1,3 +1,7 @@
+## 2026-10-16 06:07:18 (UTC+8) G8L-211 DEPLOY START item3 flag ON: create .local\ro-stack\dashboard\state-sse-rollout.json = {enabled:true, delta:true, safetyNetMs:5000}
+
+The file did not exist before (default delta=false). It hot-reloads (1 s cache) with no restart. Rollback: delete the file. Legacy viewers are unaffected; only delta=1 clients use the push path.
+
 ## 2026-10-16 06:07:09 (UTC+8) G8L-211 DEPLOY RESULT item2 PASS (dashboard-service.ps1 @b0fe4a84)
 
 restart-dashboard ok=True in 3.6s (graceful signal to old pid 40136, Canonical task restarted). New dashboard node 39512; /api/health 200; UDP39111 owner 39512. No TCP connection to 39112 yet: this is by design (dashboard.mjs:456 says the relay connects only when the rollout delta flag is on and a viewer subscribes). Map hub listens 127.0.0.1:39112 (pid 1836).
