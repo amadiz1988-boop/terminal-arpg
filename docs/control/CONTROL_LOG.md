@@ -1,3 +1,10 @@
+## 2026-10-15T17:22:26+08:00 | G8L-171 | START round 4 RESTAGE after G8L-211
+- Full timestamp: 2026-10-15T17:22:26+08:00. Executor: g171-gacha-deploy-run. Model: gpt-6.1-sol. Effort: ultra.
+- Authority: DECISIONS 2026-10-15 17:21 round 4 RESTAGE. Prior stage G8L171-20261015-163333 is stale after G8L-211; reuse unchanged files only.
+- Scope: Native 4abaede4 on bb16e82a plus G8L-171 d7af7b5c gacha changes on a G8L-171 branch; rebuild map-server.exe with revision/build/dirty provenance. Patch current prod dashboard.mjs and dashboard-service.ps1 staged copies, preserving all 211 wakeup/queue/UDP/env changes and adding GACHA_TRANSACTIONS_ENABLED by name.
+- Deliver: new full manifest with prod PRESENT/ABSENT and prod/staged SHA256 and reasons, prod-base offline compatibility/validation, fresh claude-sonnet-5-5 medium CLEAN review, STAGE_PATH.txt and RESULT.md READY_TO_SWAP.
+- Boundary: STAGING ONLY. Production backup/swap/migration/restart, prod file/DB writes, GM changes, secrets and unrelated process termination are NOT authorized. STOP before deployment.
+
 ## 2026-10-15T17:21:33+08:00 | G8L-273 | PUSH START fix/G8L-273-afk-three-state head 8159a408（方案 A）
 - 專案管家 17:11 定案方案 A；17:13 補充規格：飛城鎮、回世界樹、蝴蝶翅膀都顯示待機中且「玩家狩獵」可按；彩虹橋選掛機地圖＝掛機中。
 - 改伺服器前已唯讀讀正式機現行 dashboard.mjs（快照 E:\codex-task-data\g273\a\prod-dashboard.mjs）：插入點區塊與 repo 相同（prod 2694 / repo 2716）；正式機 persistent-agent/web-canary.mjs 已有 supplyPhase（L128）。
