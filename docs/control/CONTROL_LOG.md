@@ -1,3 +1,7 @@
+## 2026-10-15T21:10:56.023+08:00 | G8L-274 | MERGE START Web PR #175 head 0d75908c (274-B standby/supply fixes)
+- G8L-274: MERGE START Web PR #175 https://github.com/amadiz1988-boop/terminal-arpg/pull/175, branch fix/G8L-274-B-standby-supply, head 0d75908c8bab982bfa12edeac2a0cfadbe594c1c, base main 18679df2 (2 commits, 6 files +283/-6). Review claude-sonnet-5-5 medium CLEAN on this head. Merged by 專案管家 (connector); runner does not merge. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T21:10:56.023+08:00.
+- Gate: whole control-log scanned; no open DEPLOY START or MERGE START (last: G8L-171 #173 DEPLOY RESULT abf78f66 20:58:42.085, #173 MERGE RESULT 4d0323a5).
+
 ## 2026-10-15T21:09:42.8924299+08:00 | G8L-257 | RESULT g257-classify-run (READ-ONLY, claude-sonnet-5-5 medium): 202 個資料不足檔已判 142 檔，剩 60 檔仍為【資料不足，無法確認】。
 - 類別：adopt-to-main 13（NPC 模板 5、eden/PA patch 4、SQL 010、item_db 模板、tunnel-supervisor、og.png），superseded-by-main 13，private-delivery 93（ci824 契約同 SHA256 80、其他 hash 紀錄 13），intentional-exclusion 21（pets-candidate/preview），legacy-unused 2，資料不足 60。
 - 202 檔全在 Web 範圍，conf 0。main ro-stack.ps1 setup 引用的 NPC 模板、patch、SQL 缺檔；NPC 模板與正式機部署檔 SHA256 一致。仍不足者多為 app.js、dashboard.mjs 等混合分歧與無 hash 紀錄的影音素材。
