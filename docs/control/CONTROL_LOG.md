@@ -1,3 +1,7 @@
+## 2026-10-15T22:54:04.186+08:00 | G8L-171 | PUSH START g177-fix3 feat/G8L-171-exchange-ios-c ebaf4090
+
+G8L-171: PUSH START g177-fix3。Fast-forward push feat/G8L-171-exchange-ios-c 8b53b307 -> ebaf409032da3869ff8ab1c59d8a0e04329fae6a（Web PR #177）。修 N-A：開確認框時快照 picks，yes 用快照兌換；確認框／數量面板開啟時 .iosx-main inert + aria-hidden，列 keydown／點擊亦擋。修 N-B：對話框開啟期間 document capture 層聽 Esc，關閉後移除。新增 3 測試（還原舊 app.js 時失敗）。test-gacha-transaction 43/43、adapter 11 pass 1 skip、preview 1/1；test-gacha-web 缺私有素材 ENOENT（既有、非本 diff）。不 force、不推 main、不 merge、不讀 prod。
+
 ## 2026-10-15T22:53:47.000+08:00 | G8L-203 | RESULT Web PR #182 READY_TO_MERGE
 - Author model=gpt-6.1-sol effort=ultra; branch fix/G8L-203-paperdoll-port pushed, head caaeb0b8e177416db7369b702151567843cfae99; PR https://github.com/amadiz1988-boop/terminal-arpg/pull/182 OPEN, not merged. PUSH START clog 527879919305b34dcbfcf446048a3c6847319277.
 - Fresh Claude Code CLI claude-sonnet-5-5 medium review (hidden, session dcbfe384-65d6-4316-a483-ed39bb495d5a): CLEAN 0H/0M/0L; local tests 73/73, Vitest 305/305; structure/lint/browser/scope/SHA audit pass.
