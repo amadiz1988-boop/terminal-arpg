@@ -1,3 +1,7 @@
+## 2026-10-15T20:05:13+08:00 | G8L-211 | DEPLOY START G8L211-statesse-20261015-A state SSE + single #status writer (PR #171, main 18679df2); dashboard graceful restart only (map untouched)
+- Claude Cli 管家 (deploy script, no model run); single-item skill. Files (prod ro-stack\ops\ro-stack\): dashboard.mjs 9cae90ac->eff59bdd, dashboard\app.js 4fcecc17->00e1ea26 (incl. option-2 #status line removal), dashboard\index.html f850bf5b->d8cab598, persistent-agent\command-wakeup.mjs 97239e59->5fb2bb4d, state-sse.mjs ABSENT->adb14401 (new).
+- Stage review claude-sonnet-5-5 medium CLEAN 19:46; prod hashes re-checked 20:05 unchanged. Backup: deploys\G8L211-statesse-20261015-A\prev + 18 tables (#106 backup-tables.ps1). Restart via GhostIslandRO-CanonicalDashboard (dashboard-service.ps1 start); verify new PID, ports, /api/health once (authorized), env names. Rollback: restore prev, delete state-sse.mjs, only if dashboard down. No WAKE_PORT change.
+
 ## 2026-10-15T20:04:33+08:00 | G8L-211 | MERGE RESULT Web PR #171 MERGED 18679df2 (closes MERGE START 5a3268ff)
 - Merged by 專案管家 via connector with a merge commit; head 1fc2eb82; main = 18679df2841c3b930b4941d2d6f8b63d6ea8a736.
 
