@@ -1,3 +1,7 @@
+## 2026-10-15T11:22:55+08:00 START G8L-250 Native social_party 確認時寫 pa-party-chat-v1 收件人回條
+- Branch: Native feat/G8L-250-party-chat-receipt（ghost-island-rathena，off origin/main bfeb1d9b）。Web 開關 PARTY_CHAT_NATIVE_RECEIPT（G8L-240 分支 fix/G8L-240-party-chat-restore 96576ce3）維持 false，Native 實測驗證後才改。
+- Runner: Grok Bot executor subagent（default effort）。Coder: claude-opus-5-5 medium（隱藏 WMI 窗口，最多 3 次重試）；Review: fresh-context claude-sonnet-5-5 medium，直到 CLEAN＋本機 CI 通過。claude.exe 全線合計最多 5 個，滿了排隊。停在 READY_TO_MERGE：不合併、不部署、不 force push、不推 main。Native 建置持 native-build.lock（/nodeReuse:false，30 分鐘上限）；Native 實測等 G8L-237 測試 VM；不碰 3307／8788、不呼叫 /api/health、不讀正式目錄。限流／保存期限等數值只沿用既有值，沒有就列為待決問題。依據：使用者 11:20 定案（經專案管家），Web 聊天窗全部功能都要能用。
+
 ## 2026-10-15T11:20:43+08:00 NOTE G8L-186 聊天實測：Native 實機收發測試等 G8L-237 測試 VM
 - 無 Native 的 isolated-test 實測已完成（E:\codex-task-data\g186-chat-test\code\LIVE-REPORT.md，截圖在 evidence\live-*.png）：全服、隊伍、密語 CONFIRMED 不可用（前端停用＋後端 501）；一般頻道收發 UNVERIFIED（無 Native 回 409）。
 - 真正收發與語音的實測要等 G8L-237 測試 VM 就緒後再跑。修正卡：G8L-238（已合 #122）、G8L-243（PR #125）、G8L-242、G8L-240（Native 回條卡 G8L-250）；G8L-239／241／244／245 待使用者決定。Runner: Grok Bot executor subagent（default effort）。
