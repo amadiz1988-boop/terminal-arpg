@@ -1,3 +1,7 @@
+## 2026-10-16T03:54:18.097+08:00 | G8L-257 | MERGE START Web PR #201 0fe5e726
+
+G8L-257: MERGE START：Web PR #201（fix/G8L-257-gacha-x → main）head 0fe5e726812c4894a3e9d938e5f7139726f41e32。遠端 head 已核對一致。依據：g257-gx-review2（Codex gpt-6.1-sol）VERDICT: CLEAN。靜態檔（app.js、poc/gacha-v1/app.js+styles.css、world-tree-return.mjs）+ tests；無 dashboard.mjs／不需重啟。無未結 MERGE START（前一筆 Native #52 MERGE RESULT 9e104515）。使用者 08:49 授權，以本機 CI 代替。squash、sha 鎖定。合併後單項整檔部署靜態根，不部署 #202 dashboard.mjs。Time: 2026-10-16T03:54:18.097+08:00 (Asia/Taipei)
+
 ## 2026-10-16T03:53:53.236+08:00 | G8L-257 | DEPLOY RESULT STAT201-20261016-035340 static files live
 
 G8L-257: DEPLOY RESULT STAT201-20261016-035340：4 個檔案 blob 皆＝main 81381398（match=True），/api/health {"ok":true}，未重啟。備份 E:\codex-task-data\deploys\STAT201-20261016-035340\prev。下一步：150111 正式機 1280/390 重測服飾試穿／穿上／卸下與轉蛋 X。Time: 2026-10-16T03:53:53.236+08:00 (Asia/Taipei)
