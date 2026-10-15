@@ -20,25 +20,26 @@ function fixture() {
  liveStatus:{fresh:true,resident:true,revision:8,map:'g8l_hub',phase:'IDLE'}};
  return {ownership,controller};
 }
-async function enter(mutate=()=>{}, {doubleClick=false,identityChanged=false}={}) {
- const state=fixture();mutate(state);
- let listener,admitted=0;const calls=[],hint={textContent:''};
- const entry={addEventListener(_name,fn,capture){assert.equal(capture,true);listener=fn;},querySelector(){return hint;},click(){admitted++;}};
- const source=shell.slice(0,shell.indexOf('// Full-page same-origin')).replace(/^\uFEFF?import [^\r\n]*\r?\n/gm,'');
- const context={document:{querySelector:()=>entry},window:{getServiceEntryIdentity:()=>20},serviceRequest:async url=>{
-   calls.push(url);if(identityChanged)context.window.getServiceEntryIdentity=()=>21;
-   return url.endsWith('/ownership')?{ownership:state.ownership}:state.controller;
- }};
- vm.runInNewContext(source,context);
- const event={stopImmediatePropagation(){}};
- const attempt=listener(event);if(doubleClick)await listener(event);await attempt;
- return {admitted,hint:hint.textContent,calls};
+// G8L-112: the gate moved verbatim into auction-entry-flow.mjs (auctionEntryReady); the shell runs it via
+// createAuctionAutoEntry. These cases keep the #170 gate semantics.
+const flowUrl='data:text/javascript;base64,'+Buffer.from(read('dashboard/auction-entry-flow.mjs')).toString('base64');
+const {auctionEntryReady,createAuctionAutoEntry}=await import(flowUrl);
+async function enter(mutate=()=>{}, {identityChanged=false}={}) {
+ const state=fixture();mutate(state);const calls=[];let id=20;
+ const flow=createAuctionAutoEntry({identity:()=>id,idleTimeoutMs:0,wait:async()=>{},
+  hubReturn:{run:async()=>({status:'FAILED',reason:'TEST_NO_TRAVEL'})},
+  request:async url=>{calls.push(url);if(identityChanged)id=21;return url.endsWith('/ownership')?{ownership:state.ownership}:state.controller;}});
+ const result=await flow.run(20);
+ return {admitted:result.status==='READY'?1:0,result,calls,ready:auctionEntryReady(state.ownership,state.controller,20)};
 }
 test('actual live phase IDLE without live agentMode admits the World Tree entry',async()=>{
  const result=await enter();assert.equal(result.admitted,1);assert.equal(result.calls.length,2);
  assert.ok(result.calls.every(url=>url.endsWith('/ownership')||url.endsWith('/controller')));
 });
-test('rapid repeat click performs one admission check',async()=>{assert.equal((await enter(()=>{}, {doubleClick:true})).admitted,1);});
+test('shell keeps one in-flight entry and uses the flow module',()=>{
+ assert.match(shell,/if \(auctionEntryChecking\) return;/);assert.match(shell,/createAuctionAutoEntry\(/);
+ assert.match(shell,/from '\.\/world-tree-return\.mjs\?v=g197-v4'/);
+});
 for(const [name,mutate] of [
  ['wrong map',s=>s.controller.liveStatus.map='prontera'],
  ['stale live',s=>s.controller.liveStatus.fresh=false],
@@ -58,8 +59,8 @@ for(const [name,mutate] of [
  ['missing live status',s=>delete s.controller.liveStatus],
  ['unknown live phase',s=>delete s.controller.liveStatus.phase],
  ['active live phase despite idle legacy field',s=>Object.assign(s.controller.liveStatus,{phase:'HUNT',agentMode:'PERSISTENT_IDLE'})],
-]) test('entry rejects '+name,async()=>{const r=await enter(mutate);assert.equal(r.admitted,0);assert.match(r.hint,/停止掛機/);});
-test('entry rejects character selection change during read',async()=>{assert.equal((await enter(()=>{},{identityChanged:true})).admitted,0);});
+]) test('entry rejects '+name,async()=>{const r=await enter(mutate);assert.equal(r.admitted,0);assert.equal(r.ready,false);});
+test('entry rejects character selection change during read',async()=>{const r=await enter(()=>{},{identityChanged:true});assert.equal(r.admitted,0);assert.equal(r.result.reason,'AUCTION_ENTRY_CHARACTER_CHANGED');});
 
 async function live(raw, pending=null) {
  const client={raw,pending,refresh:async()=>{}};

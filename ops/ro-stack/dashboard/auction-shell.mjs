@@ -1,8 +1,15 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {serviceRequest} from './service-entry-session.mjs';
+import {worldTreeReturn, hubReturnMessage} from './world-tree-return.mjs?v=g197-v4';
+import {createAuctionAutoEntry, auctionEntryMessage} from './auction-entry-flow.mjs';
 
-// Read-only entry hint. Native still owns admission, receipt and readiness.
+// G8L-112: one press brings the character to the World Tree (stop idling + G8L-197 travel overlay), waits for
+// g8l_hub + IDLE and then runs the existing auction entry. Native still owns admission, receipt and readiness.
 const auctionEntry = document.querySelector('[data-world-tree-service="auction"]');
+const AUCTION_HINT = '寄售、收購與交易郵件';
+const auctionAutoEntry = createAuctionAutoEntry({request:serviceRequest, hubReturn:worldTreeReturn,
+  identity:() => window.getServiceEntryIdentity?.(), progress:text => {
+    const hint = auctionEntry?.querySelector('small'); if (hint) hint.textContent = text; }});
 let auctionEntryChecking = false, auctionEntryAdmitted = false;
 auctionEntry?.addEventListener('click', async event => {
   if (auctionEntryAdmitted) return;
@@ -10,29 +17,19 @@ auctionEntry?.addEventListener('click', async event => {
   if (auctionEntryChecking) return;
   auctionEntryChecking = true;
   const hint = auctionEntry.querySelector('small');
+  auctionEntry.setAttribute('aria-busy', 'true');
   try {
     const charId = Number(window.getServiceEntryIdentity?.());
-    if (!Number.isSafeInteger(charId) || charId <= 0) throw Error('AUCTION_ENTRY_NOT_READY');
-    const [{ownership}, controller] = await Promise.all([
-      serviceRequest('/api/ro/agents/' + charId + '/ownership'),
-      serviceRequest('/api/ro/agents/' + charId + '/controller'),
-    ]);
-    const live = controller?.liveStatus;
-    if (Number(window.getServiceEntryIdentity?.()) !== charId ||
-        ownership?.charId !== charId || ownership.owner !== 'SERVER_AGENT' ||
-        ownership.ownershipState !== 'SERVER_AGENT' || ownership.agentEnabled !== true ||
-        ownership.agentMode !== 'PERSISTENT_IDLE' || !Number.isSafeInteger(ownership.revision) || ownership.revision < 1 ||
-        controller?.charId !== charId || controller.available !== true ||
-        controller.controller !== 'SERVER_AGENT' || controller.ownershipState !== 'SERVER_AGENT' ||
-        controller.agentEnabled !== true || controller.revision !== ownership.revision ||
-        live?.fresh !== true || live.resident !== true || live.revision !== ownership.revision ||
-        live.map !== 'g8l_hub' || live.phase !== 'IDLE') throw Error('AUCTION_ENTRY_NOT_READY');
-    if (hint) hint.textContent = '寄售、收購與交易郵件';
+    const result = await auctionAutoEntry.run(charId);
+    if (result.status !== 'READY') throw Object.assign(Error(result.reason || 'AUCTION_ENTRY_NOT_READY'), {shown:true});
+    if (hint) hint.textContent = AUCTION_HINT;
     auctionEntryAdmitted = true;
     try { auctionEntry.click(); } finally { auctionEntryAdmitted = false; }
-  } catch {
-    if (hint) hint.textContent = '請先到世界樹並停止掛機，再開啟拍賣';
-  } finally { auctionEntryChecking = false; }
+  } catch (error) {
+    const text = auctionEntryMessage(error?.message, hubReturnMessage);
+    if (hint) hint.textContent = text;
+    auctionEntry.dataset.auctionEntryError = String(error?.message || '');
+  } finally { auctionEntryChecking = false; auctionEntry.removeAttribute('aria-busy'); }
 }, true);
 
 
@@ -53,8 +50,7 @@ async function refreshBadge() {
 export function openAuction(tab = 'market') {
   location.assign('/poc/auction-v1/live.html?tab=' + (tab === 'mail' ? 'mail' : 'market'));
 }
-document.querySelector('[data-tab="mail"]')?.addEventListener('click', () => openAuction('mail'));
-document.querySelector('#mailOpen')?.addEventListener('click', () => openAuction('mail'));
+// G8L-112: the main-screen Mail tab is the standalone mail panel (mail-panel.mjs); it never opens the auction page.
 // ServiceEntrySession owns receipt, controller/readback and complete-media gates.
 // A same-Hub pending mount remains inert until its activation callback is called.
 registerServiceEntry('AUCTION', {preview:true, mount({host, snapshot, pending, isCurrent}) {
