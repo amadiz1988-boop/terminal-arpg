@@ -3,7 +3,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {auditMapInfo, buildRainbowItemDropIndex, CARD_DROP_RATE, parseSpawnCounts} from './lib/rainbow-item-drop-index.mjs';
+import {gunzipSync} from 'node:zlib';
+import {auditMapInfo, buildRainbowItemDropIndex, CARD_DROP_RATE, gzipIndex, parseSpawnCounts} from './lib/rainbow-item-drop-index.mjs';
 import '../ops/ro-stack/dashboard/world-map-grid.js';
 import '../ops/ro-stack/dashboard/rainbow-item-search.js';
 const search = globalThis.RainbowItemSearch;
@@ -169,11 +170,48 @@ test('open maps follow the server projection: wild + caves (dungeon) farm rows, 
   assert.deepEqual([...search.destinationMaps(data)], ['prt_fild08', 'prt_maze03']);
 });
 
-test('load fetches the index once and keeps it for synchronous redraws', async () => {
-  let calls = 0;
-  const fetcher = async (url) => { calls++; assert.equal(url, search.INDEX_URL); return {ok: true, json: async () => index}; };
-  assert.equal(await search.load(fetcher), index);
+test('committed gzip decodes to the committed JSON with a machine-independent header', () => {
+  const text = fs.readFileSync('public/ro/data/rainbow-item-drops.json', 'utf8');
+  const gzip = fs.readFileSync('public/ro/data/rainbow-item-drops.json.gz');
+  assert.equal(gunzipSync(gzip).toString('utf8'), text);
+  assert.deepEqual(gzip.subarray(0, 10), gzipIndex(text).subarray(0, 10));
+  assert.equal(gzip.readUInt32LE(4), 0, 'MTIME 0');
+  assert.equal(gzip[3], 0, 'no file name or extra fields');
+  assert.ok(gzip.length < text.length / 4, `gzip ${gzip.length} bytes`);
+  assert.equal(gunzipSync(gzipIndex('{"a":1}')).toString(), '{"a":1}');
+});
+
+const gzipBytes = fs.readFileSync('public/ro/data/rainbow-item-drops.json.gz');
+const reply = (url) => url === search.GZIP_URL ? new Response(gzipBytes) : new Response(JSON.stringify(index));
+
+test('load fetches the gzip index once, decodes it and keeps it for synchronous redraws', async () => {
+  const calls = [];
+  const fetcher = async (url) => { calls.push(url); return reply(url); };
+  const loaded = await search.load(fetcher);
+  assert.deepEqual(loaded, index);
   await search.load(fetcher);
-  assert.equal(calls, 1);
-  assert.equal(search.index, index);
+  assert.deepEqual(calls, [search.GZIP_URL]);
+  assert.equal(search.index, loaded);
+  assert.match(search.GZIP_URL, /^\/ro\/data\/rainbow-item-drops\.json\.gz\?v=g236-v3$/);
+  assert.equal(search.INDEX_URL, search.GZIP_URL.replace('.json.gz', '.json'));
+});
+
+test('load falls back to the plain JSON without DecompressionStream or when the gzip fails', async () => {
+  // Each case needs a fresh module state: a failed or finished load is cached per page.
+  const fresh = async () => { delete globalThis.RainbowItemSearch; await import(`../ops/ro-stack/dashboard/rainbow-item-search.js?${Math.random()}`);
+    return globalThis.RainbowItemSearch; };
+  for (const [name, decompression, fetcher, expected] of [
+    ['no DecompressionStream', undefined, (url) => reply(url), [search.INDEX_URL]],
+    ['gzip 404', globalThis.DecompressionStream, (url) => url === search.GZIP_URL ? new Response('', {status: 404}) : reply(url),
+      [search.GZIP_URL, search.INDEX_URL]],
+    ['gzip corrupt', globalThis.DecompressionStream, (url) => url === search.GZIP_URL ? new Response('not gzip') : reply(url),
+      [search.GZIP_URL, search.INDEX_URL]]]) {
+    const api = await fresh(), calls = [];
+    const saved = globalThis.DecompressionStream;
+    globalThis.DecompressionStream = decompression;
+    try { assert.deepEqual(await api.load(async (url) => { calls.push(url); return fetcher(url); }), index, name); }
+    finally { globalThis.DecompressionStream = saved; }
+    assert.deepEqual(calls, expected, name);
+  }
+  globalThis.RainbowItemSearch = search;
 });

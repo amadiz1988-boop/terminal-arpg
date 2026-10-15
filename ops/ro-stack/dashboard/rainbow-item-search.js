@@ -1,9 +1,12 @@
 /* G8L-236 Rainbow Bridge item search. Presentation only: rows come from the generated
- * rAthena drop index (/ro/data/rainbow-item-drops.json); teleport stays the existing
+ * rAthena drop index (/ro/data/rainbow-item-drops.json[.gz]); teleport stays the existing
  * selectWorldMap → /api/grind-target flow. */
 (function(root) {
   'use strict';
-  const INDEX_URL = '/ro/data/rainbow-item-drops.json?v=g236-v2';
+  const INDEX_URL = '/ro/data/rainbow-item-drops.json?v=g236-v3';
+  // The static handler sends files as-is, so the 552 KB JSON ships pre-gzipped (~121 KB) and is
+  // decoded here; browsers without DecompressionStream (before iOS Safari 16.4) get the JSON.
+  const GZIP_URL = '/ro/data/rainbow-item-drops.json.gz?v=g236-v3';
   // Rates are 1/10000, as in rAthena mob_db.
   const rateText = rate => `${(rate / 100).toFixed(2)}%`;
   const itemName = item => item.zh ?? item.en;
@@ -54,8 +57,15 @@
   }
   // One fetch per page; api.index holds the loaded index so redraws stay synchronous.
   let loading = null;
-  const load = (fetcher = root.fetch?.bind(root)) => loading ||= fetcher(INDEX_URL)
-    .then(response => { if (!response.ok) throw Error(`RAINBOW_ITEM_INDEX_${response.status}`); return response.json(); })
+  const fetchJson = (fetcher, url) => fetcher(url).then(response => {
+    if (!response.ok) throw Error(`RAINBOW_ITEM_INDEX_${response.status}`);
+    return url === GZIP_URL
+      ? new Response(response.body.pipeThrough(new root.DecompressionStream('gzip'))).json()
+      : response.json();
+  });
+  const load = (fetcher = root.fetch?.bind(root)) => loading ||= (typeof root.DecompressionStream === 'function'
+    ? fetchJson(fetcher, GZIP_URL).catch(() => fetchJson(fetcher, INDEX_URL))
+    : fetchJson(fetcher, INDEX_URL))
     .then(index => (api.index = index))
     .catch(error => { loading = null; throw error; });
   // Open maps = farm destinations the Rainbow Bridge offers (server projection destinationList
@@ -119,7 +129,7 @@
     load().then(index => { if (current() === query) draw(list, index, query, data, select); },
       () => { if (current() === query) list.replaceChildren(el('p', '掉落資料載入失敗，請稍後再試', 'rainbow-item-note')); });
   }
-  const api = {INDEX_URL, index: null, rateText, itemName, search, destinationMaps, load, mount};
+  const api = {INDEX_URL, GZIP_URL, index: null, rateText, itemName, search, destinationMaps, load, mount};
   root.RainbowItemSearch = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

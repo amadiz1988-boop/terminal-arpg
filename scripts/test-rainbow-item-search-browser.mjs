@@ -21,8 +21,10 @@ const data = {maps: farm.map((map) => ({map, farmSelectionAvailable: true})),
   destinationList: {wild: farm.slice(0, 3).map((map) => ({map})), caves: [{map: 'prt_maze01'}, {map: 'prt_maze03'}]},
   worldMap: {maps: Object.fromEntries(farm.map((id) => [id, {id, name: mapInfo.maps[id].name}]))}};
 const types = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json'};
+const indexRequests = [];
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://fixture');
+  if (url.pathname.startsWith('/ro/data/rainbow-item-drops')) indexRequests.push(url.pathname + url.search);
   if (url.pathname === '/') { res.writeHead(200, {'content-type': 'text/html'}); res.end(html); return; }
   const base = url.pathname.startsWith('/ro/') ? publicRoot : dashboard;
   const file = path.resolve(base, '.' + decodeURIComponent(url.pathname));
@@ -36,7 +38,7 @@ const output = process.argv.includes('--output') ? process.argv[process.argv.ind
 if (output) fs.mkdirSync(output, {recursive: true});
 const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
 let browser;
-const results = [], errors = [];
+const results = [], errors = [], loads = [];
 try {
   browser = await chromium.launch({headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge'});
   for (const viewport of [{width: 360, height: 740}, {width: 390, height: 844}, {width: 1440, height: 1000}]) {
@@ -55,6 +57,18 @@ try {
       input.oninput = () => RainbowItemSearch.mount({list, query: input.value, data,
         current: () => input.value, select: (map) => globalThis.selectWorldMapFixture(map)});
     }, data);
+    // The index arrives as the pre-gzipped file (no Content-Encoding) and is decoded in the page.
+    indexRequests.length = 0;
+    const load = await page.evaluate(async () => {
+      const start = performance.now();
+      const index = await RainbowItemSearch.load();
+      const entry = performance.getEntriesByType('resource').find((e) => e.name.includes('rainbow-item-drops'));
+      return {ms: Math.round(performance.now() - start), items: index.items.length,
+        transferBytes: entry?.encodedBodySize ?? null};
+    });
+    assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json.gz?v=g236-v3']);
+    assert.equal(load.transferBytes, fs.statSync(path.join(publicRoot, 'ro/data/rainbow-item-drops.json.gz')).size);
+    loads.push({viewport: viewport.width, path: 'gzip', ...load});
     // The stripped page leaves the game header unpopulated; measure what the search adds.
     const baseWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     const meta = await page.evaluate(() => ({viewport: document.querySelector('meta[name=viewport]').content,
@@ -119,10 +133,31 @@ try {
     assert.equal(zoom.scale, 1);
     await context.close();
   }
+  // Browsers without DecompressionStream (before iOS Safari 16.4) fetch the plain JSON.
+  const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
+  await context.addInitScript(() => { delete globalThis.DecompressionStream; });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(origin);
+  await page.waitForFunction(() => globalThis.RainbowItemSearch);
+  indexRequests.length = 0;
+  const fallback = await page.evaluate(async () => {
+    const start = performance.now();
+    const index = await RainbowItemSearch.load();
+    const entry = performance.getEntriesByType('resource').find((e) => e.name.includes('rainbow-item-drops'));
+    return {ms: Math.round(performance.now() - start), items: index.items.length, transferBytes: entry?.encodedBodySize ?? null,
+      card: RainbowItemSearch.search(index, '4001')[0]?.rows[0]?.droppers[0]?.rateText};
+  });
+  assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json?v=g236-v3']);
+  assert.equal(fallback.items, loads[0].items);
+  assert.equal(fallback.card, '5.00%');
+  loads.push({viewport: 390, path: 'json-fallback', ...fallback});
+  await context.close();
   assert.deepEqual(errors, []);
+  console.log(`RAINBOW_ITEM_SEARCH_LOADS ${JSON.stringify(loads)}`);
   console.log(`RAINBOW_ITEM_SEARCH_BROWSER_PASS checks=${results.length}`);
 } finally {
-  if (output) fs.writeFileSync(path.join(output, 'item-search-browser.json'), JSON.stringify({scope: 'REAL_MARKUP_SYNTHETIC_HTTP', results, errors, production: 'NOT_RUN'}, null, 2));
+  if (output) fs.writeFileSync(path.join(output, 'item-search-browser.json'), JSON.stringify({scope: 'REAL_MARKUP_SYNTHETIC_HTTP', results, loads, errors, production: 'NOT_RUN'}, null, 2));
   await browser?.close();
   await new Promise((resolve) => server.close(resolve));
 }
