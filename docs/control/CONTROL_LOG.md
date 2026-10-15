@@ -1,3 +1,6 @@
+## 2026-10-15T17:01:21+08:00 | G8L-270 | NOTE merge-tree correction for MERGE START 98448455
+補記（不改舊條目）：MERGE START 98448455 中「merge-tree 預演 exit -1」為腳本取值錯誤（管線覆蓋 exit code）。重新以 git merge-tree --write-tree origin/main f710a623 預演：exit 0、無衝突（tree bd2440bf）。main f122c0dc 相對 e335d076 只多 #162（AGENTS.md），不影響本 PR 的 pin 與程式。
+
 ## 2026-10-15T17:01:07+08:00 | G8L-269 | MERGE START Web PR #164 head 43d0d95b
 - PR https://github.com/amadiz1988-boop/terminal-arpg/pull/164，OPEN、非 draft，base main，head fix/G8L-269-theme-bg-optionA @ 43d0d95b（2 commits：3025ffb3 方案 A、43d0d95b 測試與還原共用 console 62%）。5 檔 +24/-22：game-glass.css、index.html（-g269a）、3 個測試。
 - Review（claude-sonnet-5-5 medium，新 session，prompt 含禁讀正式機目錄）：第 1 輪 REQUEST_CHANGES（H1 測試未同步、M1 未基於最新 main、M2 誤改共用 console 62%），已修並 rebase 到 e335d076（推送前）；第 2 輪 APPROVE，H/M 無。L1：LOG 字色對比最低 4.59（門檻 4.5）；L2：afk-log-glass.test.ts（vitest）本機沒有 node_modules 未執行，需由 CI 確認。node --test test-ui-theme 12/12、test-game-glass-contract 9/9 通過。
