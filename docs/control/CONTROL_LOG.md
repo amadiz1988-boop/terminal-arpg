@@ -1,3 +1,7 @@
+## 2026-10-16T01:12:34.072+08:00 | G8L-257 | START rv195-run Web PR #195 d0f2dd22 independent review
+
+G8L-257: START rv195-run（51bbb4ef）。Codex v0.162.1 gpt-6.1-sol low read-only 獨立審查 Web PR #195 fix/G8L-257-restart-map-pid-race head d0f2dd22（base main 90adac37），輸出 CLEAN/CHANGES_REQUESTED。Fresh context=yes，hidden window。不 merge、不 push、不部署。Start time: 2026-10-16T01:12:34.072+08:00 (Asia/Taipei)。
+
 ## 2026-10-16T01:09:16.598+08:00 | G8L-112 | RESULT rv-187 Web #187 91ea3958 CHANGES_REQUESTED
 
 G8L-112: RESULT rv-187（START 2e3436dd）。Codex v0.162.1 gpt-6.1-sol ultra read-only 獨立審查 Web #187 head 91ea3958：MAJOR g178-draw-desktop.json:22／g178-draw-phone.json:22 錢包金額用 toLocaleString() 顯示、runner 以 Number() 解析，1,000 會變 NaN，抽獎前即失敗（建議先去千分位）；MAJOR 同兩檔 :30 音效斷言只看資源載入，primeCardSynthesisSound() 點擊時已以音量 0 載入，播放失效仍會通過（建議檢查播放事件、音量、媒體錯誤）。3 份情境 JSON／runner schema 通過，app pin 吻合，Admission 斷言保留，無秘密。VERDICT: CHANGES_REQUESTED。不 merge、不 push。Time: 2026-10-16T01:09:16.598+08:00 (Asia/Taipei)。
