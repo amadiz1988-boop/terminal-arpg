@@ -1,3 +1,8 @@
+## 2026-10-15T10:54:24+08:00 MERGE START G8L-201 Web PR #119 (terminal-arpg), head 16b895473bd7e8594fa5c42c66d1b0665a0bfcc2, base main 75e17d4d. Merge by 專案管家 via connector, normal merge pinned to this head.
+- Branch: feat/G8L-201-popup-glass (glass restyle, separate from #116). Author: claude-opus-5-5 medium (0697edd6) plus executor follow-ups 584e2c3a, 16b89547. Review: fresh context claude-sonnet-5-5 medium, CLEAN on 16b89547. Local CI: npm test 225/225, structure budget PASS, lint 0; GitHub CI not executed.
+- Deliberately open together with the G8L-218 PR #118 MERGE START; 專案管家 merges sequentially: #119 first, then #118.
+- Merge mutex: no merge in flight. G8L-223 Native #24 (merged 10:29, 1269709d) and G8L-197 Native #23 (merged 09:55, 975aaf43) STARTs lack RESULT lines but the connector shows both merged. Record by Grok Bot executor subagent (default effort); log first, then Linear.
+
 ## 2026-10-15 10:54:03 +08:00 | G8L-198 | MERGE START 雙 repo 來源交件 READY_TO_MERGE
 
 model=gpt-6.1-sol effort=ultra；cli-0.162.1；執行者：Codex Cli 管家 → g198-fix-run。設定依派工，服務端模型未另量測。
