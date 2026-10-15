@@ -8,6 +8,7 @@ import {
   publicChatVisible, selectPublicChatFeed, decodePublicChatCursor, whisperChatCapability,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { readSocialFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
+import { EMOTION_ACTIONS, emotionCapability } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 
 // G8L-71 authoritative Player public chat (+ G8L-241 whisper): pure contract + extracted route code.
 let checks = 0;
@@ -446,8 +447,8 @@ await check('social_public_insert_sql_escapes_hostile_payload', async () => {
   // social_party / G8L-241 social_whisper / G8L-239 social_global) payloads must pass through escapeSql (a marking double),
   // other plain actions must not.
   const marks = (v) => 'ESC<' + v + '>';
-  const build = new Function('escapeSql', 'isKafraAction', 'isGachaAction', 'AUCTION_ACTIONS', 'CHAT_ACTIONS',
-    fn('buildAgentCommandInsertSql', false) + '\nreturn buildAgentCommandInsertSql;')(marks, () => false, () => false, {}, CHAT_ACTIONS);
+  const build = new Function('escapeSql', 'isKafraAction', 'isGachaAction', 'AUCTION_ACTIONS', 'CHAT_ACTIONS', 'EMOTION_ACTIONS',
+    fn('buildAgentCommandInsertSql', false) + '\nreturn buildAgentCommandInsertSql;')(marks, () => false, () => false, {}, CHAT_ACTIONS, EMOTION_ACTIONS);
   const env = baseEnv(), r = routes(env);
   await r.submitPublicChat(account, { action: 'chat', message: "x' OR 1=1 -- \\" });
   const payload = JSON.stringify(env.queued[0][3]);
@@ -458,11 +459,12 @@ await check('social_public_insert_sql_escapes_hostile_payload', async () => {
   assert.equal(build(id(9), 150105, 'social_whisper', payload, 'h'.repeat(64), 41).includes(",'social_whisper','" + marks(payload) + "','"), true);
   assert.equal(build(id(9), 150105, 'social_global', payload, 'h'.repeat(64), 41).includes(",'social_global','" + marks(payload) + "','"), true);
   assert.equal(build(id(9), 1, 'start_farm', '{}', 'h', 1).includes(",'start_farm','{}','"), true);
+  assert.equal(build(id(9), 150105, 'social_emotion', '{"emotionId":3}', 'h', 41).includes(",'social_emotion','" + marks('{"emotionId":3}') + "','"), true);
 });
 const queueGuard = (over = {}) => {
   const deps = { serviceEntryAdmission: {}, farmOperations: { assertCurrent() {} }, HttpError, runtimeMode: 'production',
-    ownershipActions: new Set(['resume_paid_farm_switch', ...CHAT_ACTIONS]), rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f-]{36}$/,
-    isKafraAction: () => false, isGachaAction: () => false, AUCTION_ACTIONS: {}, CHAT_ACTIONS, randomUUID: fixedId, ...over };
+    ownershipActions: new Set(['resume_paid_farm_switch', ...CHAT_ACTIONS, ...EMOTION_ACTIONS]), rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f-]{36}$/,
+    isKafraAction: () => false, isGachaAction: () => false, AUCTION_ACTIONS: {}, CHAT_ACTIONS, EMOTION_ACTIONS, randomUUID: fixedId, ...over };
   return new Function(...Object.keys(deps), fn('queueOwnershipCommand') + '\nreturn queueOwnershipCommand;')(...Object.values(deps));
 };
 await check('browser_cannot_queue_server_only_actions_invalid_transition_422', async () => {
@@ -470,6 +472,9 @@ await check('browser_cannot_queue_server_only_actions_invalid_transition_422', a
   for (const action of ['resume_paid_farm_switch', 'social_public', 'social_party', 'social_whisper', 'social_global', 'social_guild'])
     await assert.rejects(queue(account, 150105, { action, expectedRevision: 1, commandId: id(5) }, null),
       (e) => e instanceof HttpError && e.statusCode === 422 && e.message === 'invalid_transition');
+  // G8L-239: social_emotion is server-constructed only (submitEmotion).
+  await assert.rejects(queue(account, 150105, { action: 'social_emotion', expectedRevision: 1, commandId: id(5) }, null),
+    (e) => e instanceof HttpError && e.statusCode === 422 && e.message === 'invalid_transition');
 });
 const socialRoute = (method, env) => {
   const marker = "url.pathname === '/api/social' && request.method === '" + method + "') {";
@@ -484,6 +489,8 @@ const socialRoute = (method, env) => {
     readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null), whisper: whisperChatCapability(null), global: globalChatCapability(null), guild: guildChatCapability(null) }),
     domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
     submitPublicChat: async (a, b) => { env.submitted = [a, b]; return { commandId: id(9), status: 'QUEUED' }; },
+    withEmotionFeed: (_a, readChat) => readChat, emotionCapability, // G8L-239
+    submitEmotion: async (a, b) => { env.emotion = [a, b]; return { commandId: id(8), status: 'QUEUED' }; },
     readSocialEvents: forbidden('readSocialEvents'), productionLegacyOrCapabilityRefusal: forbidden('productionLegacyOrCapabilityRefusal'),
     queueSocialAction: forbidden('queueSocialAction'), readFile: forbidden('social.jsonl'),
     voiceMessages: { outbound: () => false, config: { maxDurationMs: 15000, audioBitsPerSecond: 32000, stopLeadMs: 300 }, handleUpload: forbidden('voiceUpload'), handle: async () => false } }; // G8L-244
@@ -498,7 +505,8 @@ await check('get_social_uses_native_feed_not_legacy_readers', async () => {
     systemText: { outbound: false, inbound: true, reason: null }, partyText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     privateText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     globalText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
-    guildText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, emotion: false, voice: false, voiceMaxDurationMs: 15000,
+    guildText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
+    emotion: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, voice: false, voiceMaxDurationMs: 15000,
     voiceRecorder: { audioBitsPerSecond: 32000, stopLeadMs: 300 } });
   assert.deepEqual(env.legacy, []);
   const noChar = await socialRoute('GET', { legacy: [], account: { accountId: 1 } });
@@ -510,6 +518,12 @@ await check('post_social_uses_submit_public_chat_not_legacy_queue', async () => 
   assert.equal(out.status, 202);
   assert.deepEqual(env.submitted, [account, env.body]);
   assert.deepEqual(env.legacy, []);
+  // G8L-239: only action 'emotion' goes to submitEmotion; chat never does.
+  const emote = { legacy: [], account, body: { action: 'emotion', emotionId: 3 } };
+  assert.equal((await socialRoute('POST', emote)).status, 202);
+  assert.deepEqual(emote.emotion, [account, emote.body]);
+  assert.equal(emote.submitted, undefined);
+  assert.equal(env.emotion, undefined);
 });
 await check('non_public_and_forbidden_inputs_never_reach_queue', async () => {
   for (const body of [{ action: 'chat', channel: 'private', message: 'x' }, { action: 'chat', channel: 'party', message: 'x' }, { action: 'chat', channel: 'global', message: 'x' }, { action: 'chat', channel: 'guild', message: 'x' }, { action: 'voice' }, { action: 'chat', message: '@warp' },
@@ -522,14 +536,14 @@ await check('non_public_and_forbidden_inputs_never_reach_queue', async () => {
 await check('route_and_queue_source_contract', () => {
   const get = source.slice(source.indexOf("url.pathname === '/api/social' && request.method === 'GET'"), source.indexOf("url.pathname === '/api/social/voice' && request.method === 'POST'"))
     .replace(/^\s*\/\/.*$/gm, '');
-  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\)/);
+  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), withEmotionFeed\(account, \(chat\) => readPublicChatFeed\(account, chat\)\)/);
   assert.match(get, /publicText: \{ outbound: capability\.outbound, inbound: true/);
   assert.match(get, /privateText: capability\.whisper,/);
   assert.match(get, /guildText: capability\.guild,/);
   assert.doesNotMatch(get, /readSocialEvents|social\.jsonl|productionLegacyOrCapabilityRefusal/);
-  assert.match(get, /submitPublicChat\(account, body\)/);
-  assert.match(source, /action === 'resume_paid_farm_switch' \|\| CHAT_ACTIONS\.has\(action\)\) \{[^}]*throw new HttpError\(422, 'invalid_transition'\)/s);
-  assert.match(source, /CHAT_ACTIONS\.has\(action\) \|\| Object\.hasOwn\(AUCTION_ACTIONS, action\) \? escapeSql\(payload\) : payload/);
+  assert.match(get, /\? submitEmotion : submitPublicChat\)\(account, body\)/);
+  assert.match(source, /action === 'resume_paid_farm_switch' \|\| CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\)\) \{[^}]*throw new HttpError\(422, 'invalid_transition'\)/s);
+  assert.match(source, /CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\) \|\| Object\.hasOwn\(AUCTION_ACTIONS, action\) \? escapeSql\(payload\) : payload/);
   assert.match(source, /\/\/ G8L-71 \/ G8L-239 \/ G8L-240 \/ G8L-241 \/ G8L-251: server-constructed only; see submitPublicChat\.\n\s*\.\.\.CHAT_ACTIONS,/);
   assert.equal(PUBLIC_CHAT_ACTION, 'social_public');
   assert.deepEqual([...CHAT_ACTIONS].sort(), ['social_global', 'social_guild', 'social_party', 'social_public', 'social_whisper']);

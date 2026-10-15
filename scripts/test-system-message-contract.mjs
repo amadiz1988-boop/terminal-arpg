@@ -193,7 +193,8 @@ await check('social_feed_shows_global_line_once_and_keeps_chat_cursor', async ()
 await check('route_uses_social_feed_without_breaking_chat', () => {
   const get = source.slice(source.indexOf("url.pathname === '/api/social' && request.method === 'GET'"),
     source.indexOf("url.pathname === '/api/social' && request.method === 'POST'"));
-  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\), \{ sql, decodeHexText \}, enabledChatActions\(\)\.includes\(GLOBAL_CHAT_ACTION\)\)/);
+  // G8L-239: the chat reader is wrapped by the emotion feed (a no-op until Native emotion receipts).
+  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), withEmotionFeed\(account, \(chat\) => readPublicChatFeed\(account, chat\)\), \{ sql, decodeHexText \}, enabledChatActions\(\)\.includes\(GLOBAL_CHAT_ACTION\)\)/);
   assert.match(get, /cursor: feed\.cursor,\n\s*reset: feed\.reset,\n\s*events: feed\.events,/);
   assert.match(get, /systemText: feed\.systemText/);
   // System text is read-only: POST still accepts only public chat.

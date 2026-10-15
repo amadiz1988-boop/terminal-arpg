@@ -128,7 +128,10 @@ function applyChatReadiness(ready, status = null) {
   const disabled = !chatReady;
   $('#chatInput').disabled = disabled;
   $('#chatSend').disabled = disabled;
-  $('#emotionToggle').disabled = disabled || chatCapabilities?.emotion !== true;
+  // G8L-239: emotes are area-scoped, not tied to the selected text channel; the
+  // picker (chat-emotes.mjs) opens whenever chat is connected and shows 尚未開放
+  // until the server reports the emotion capability.
+  $('#emotionToggle').disabled = !chatTransportReady || !chatPrerequisitesMet();
   $('#voiceRecord').disabled = disabled || chatCapabilities?.voice !== true;
   if (status !== null) $('#chatStatus').textContent = status;
   else if (chatReady) $('#chatStatus').textContent = chatChannelHint(currentChatSendChannel);
