@@ -1,3 +1,10 @@
+## 2026-10-15T10:06:23+08:00 RESULT G8L-176 READY_TO_MERGE (local CI green; GitHub CI not executed, see below). PR #114, head 179d0fb7c9265a0502a4d2cbeefb1856328c9b2b.
+- Branch: fix/G8L-176-developer-console-routing (repo terminal-arpg). Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN.
+- Cause: G8L-156 moved the 16A capabilities line and Browser evidence text to docs/project-control/agents-debugging-acceptance.md; test read only AGENTS.md. Test now reads both; assertions unchanged; AGENTS.md untouched (395 lines).
+- Local CI: test-developer-console-routing fail before, 10/10 after; structure budget PASS; oxlint 0; vitest 225/225.
+- GitHub CI: workflow CI job "test" concluded failure in ~2 s with steps=[] and runner_id=0 (no runner assigned, no log); main c4b3ce8c shows the same failure at 01:21Z, so this is infrastructure, not this change. Needs the Actions runner/billing issue resolved and a re-run before merge.
+- Not merged, not deployed.
+
 ## 2026-10-15T10:06:23+08:00 RESULT G8L-129 READY_TO_MERGE (local CI green; GitHub CI not executed, see below). PR #113, head 3abcac4b7ce1b03c79c5f1469d6842e11c9de80d.
 - Branch: fix/G8L-129-admin-token-throttle (repo terminal-arpg). Runner: Grok Bot executor subagent (Grok Bot, default effort). Worker: claude-sonnet-5-5 medium. Review: fresh-context claude-sonnet-5-5 medium, VERDICT CLEAN (3 Low).
 - Precondition: trustedAdminContextFromRequest is not in HEAD; current entrypoint adminActorFromRequest already used secretsMatch (sha256+timingSafeEqual) and createFailureLimiter (081159d8). Change: gate.isBlocked plus 429 admin_auth_throttled (retry-after 300) on /api/admin/* while locked out; lockout/reset test added.
