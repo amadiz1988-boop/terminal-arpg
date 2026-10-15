@@ -1,3 +1,9 @@
+## 2026-10-15T19:48:59.731+08:00 | G8L-171 | PRODWRITE RESULT + NOTE: 2000181 group_id=4 done; web chat rejects @ commands -> 7-machine pulls BLOCKED
+- Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:48:59.731+08:00. Follows START b6d5280d.
+- UPDATE login SET group_id=4 WHERE account_id=2000181 LIMIT 1 -> exit 0; verify SELECT group_id=4 (only that row). Stays dedicated GM test char, no revert. Backup prev\login-2000181.sql.
+- Fresh login on play.g8land.com, typed @item 60000 40 / @item 4006 5 / @item 4002 3 in chatInput: client shows (一般頻道不接受指令字首) for each; nothing reaches map-server. DB SELECT after: 60000=2, 4006=13, 4002=7 (unchanged). Screenshot box /workspace/g171-gacha7-accept/gm-chat-desktop-1280.png.
+- No other in-game command path in web client. Storage-source exchange, storage 不換, 7 pulls, animation shots NOT RUN. Needs 專案管家 decision (e.g. approved fixture/admin path, or accept 6 pulls with existing 28 cards).
+
 ## 2026-10-15T19:47:29.045+08:00 | G8L-273 | MERGE START Web PR #172 head 9f463d9c
 - G8L-273: MERGE START Web PR #172 `https://github.com/amadiz1988-boop/terminal-arpg/pull/172`, branch `fix/G8L-273-status-authority`, head `9f463d9cba94bdd45107da93b2edc45342d8b0e9`. Runner: Grok Bot executor, model=claude-sonnet-5-5 effort=medium. Full timestamp 2026-10-15T19:47:29.045+08:00.
 - MERGE START G8L-273 Web PR #172 branch fix/G8L-273-status-authority head 9f463d9cba94bdd45107da93b2edc45342d8b0e9 Sonnet CLEAN；由專案管家合併。model=claude-sonnet-5-5 effort=medium.
