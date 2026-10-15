@@ -1,3 +1,7 @@
+## 2026-10-15T23:18:19.340+08:00 | G8L-171 | DEPLOY RESULT G8L171-exchange177-20261015-K: SUCCESS (#177 2 static files live; no restart)
+- Swapped 23:18: poc/gacha-v1/styles.css -> dd00a7e6, app.js -> 9bf8c359 (= main 6dcc39f2). Backup E:/codex-task-data/deploys/G8L171-exchange177-20261015-K/prev/ verified.
+- Online: 3307 pid 9348, 6901 pid 27296, 6122 pid 32500, 5122 pid 52168, 8788 pid 38588 (no restart), UDP 39111 pid 38588; /api/health local + public ok:true; public /poc/gacha-v1/app.js sha 9bf8c359. Storage-section exchange waits for Native #48. Rollback = copy prev/ back. main unfrozen; #183-tool acceptance next.
+
 ## 2026-10-15T23:17:48.308+08:00 | G8L-171 | DEPLOY START G8L171-exchange177-20261015-K card exchange (#177, main 6dcc39f2): 2 static browser files, no restart
 - List (ops/ro-stack/dashboard/poc/gacha-v1/): app.js modify (prod 24b32ca7 -> 9bf8c359), styles.css modify (prod 34d477d7 -> dd00a7e6). One group, loaded by gacha live page. Source = git show 6dcc39f2:<path>.
 - Prod hashes rechecked 23:18: both equal pre-merge main f67f9352 blobs, so main file = prod + this change. Backup to E:/codex-task-data/deploys/G8L171-exchange177-20261015-K/prev/. No dashboard/map restart. main frozen until DEPLOY RESULT.
