@@ -64,6 +64,7 @@ function Get-OwnedProcess($processId,$startTicks,[string]$name,[string]$entry,[l
   }catch{return $null}
   try{$cim=Get-CimInstance Win32_Process -Filter "ProcessId=$processId" -ErrorAction Stop}catch{throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId"}
   if(-not $cim){if(Get-Process -Id ([int]$processId) -ErrorAction SilentlyContinue){throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId"};return $null}
+  if([string]::IsNullOrWhiteSpace([string]$cim.CommandLine)){throw "DASHBOARD_IDENTITY_CHECK_FAILED pid=$processId reason=empty_command_line"}
   if($cim.CommandLine -match ('(?:^|\s)"?'+[regex]::Escape($entry)+'"?(?:\s|$)')){return $process}
   return $null
 }
