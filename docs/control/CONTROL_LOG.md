@@ -1,3 +1,6 @@
+## 2026-10-15T13:58:03+08:00 MERGE RESULT G8L-241 Native PR #32 (ghost-island-rathena) social_whisper: MERGED as a832eea8 (PR head 8dd81246); Native main is now a832eea8. Per 專案管家.
+- Closes MERGE START dff2d0f0 / Linear bd24bde8. WHISPER_CHAT_NATIVE_RECEIPT 維持關閉，待 Native 上線與 prod is_test 實測。不部署。下一張 Native：251。Runner: Grok Bot executor subagent。
+
 ## 2026-10-15T13:57:40+08:00 PUSH START G8L-197 Web fix/G8L-197-dashboard-supply-launch → b19d5089
 - 一般 push（fast-forward，非 force）：遠端 b179ae01 → 本機 b19d5089（多 1 個 commit「G8L-197: 收窄補給啟動測試的證據層級」），repo g197-supply-fix-run\repo\web。供 PR #132 重新審查。不部署。Per 專案管家 13:51。Runner: Grok Bot executor subagent。
 
