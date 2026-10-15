@@ -1,3 +1,11 @@
+## 2026-10-15T15:48:53+08:00 DEPLOY START G8L-258 G8L258-random-spawn-20261015-B：#155 隨機首次出生點（7c5b1df4），1 檔＋dashboard 優雅重啟
+- 前置：control-log 最新 DEPLOY 為 G8L-260 15:40:42 RESULT 成功，無進行中 DEPLOY START／RESTART-LOCK。專案管家指示（使用者常設授權）。
+- 清單（1 檔，修改）：C:\Users\Administrator\ghost-island-production\ro-stack\ops\ro-stack\persistent-agent\south-gate-spawn.mjs。原因 = 新角色 last_point 改 prt_fild08 (0,0)，由 Native pc_setpos 隨機挑可走格；存檔點 g8l_hub (19,16)、南門掛機、enterGame 不變。載入：dashboard.mjs ES module import（newCharacterSql/SOUTH_GATE_FARM_MAP），需重啟 dashboard。
+- #155 其他 5 檔（docs/CURRENT_STATUS.md、docs/debugging/debug-tool-registry.json、scripts/test-*.mjs ×3）為文件／測試，不部署。
+- 來源：Web main 7c5b1df4（#155 head ac654174）。正式現檔 SHA256 029C6AE3…D889B999（G8L-260 後）；只把 #155 diff 的 1 個 hunk（4+/5-，CRLF 保留）套到正式現檔，node --check 通過，候選 SHA256 6BF2FFE0…17EDF498，在 E:\codex-task-data\deploys\G8L258-random-spawn-20261015-B\stage。
+- 備份：只備份該檔到同 id\prev\ops\ro-stack\persistent-agent\south-gate-spawn.mjs；重啟 dashboard 會跑啟動建表 SQL，另以 backup-tables.ps1 -AllowTargetOverride（唯讀帳號，不讀密碼）備份 18 張啟動表至同 id\db。
+- 重啟：只優雅重啟 dashboard（GhostIslandRO-CanonicalDashboard，session 0 helper Ctrl+C，同 G8L-260 流程），不硬殺；map/char/login/DB 不動。在線：五埠、/api/health、env 名稱檢查。Smoke 另跑不擋部署。Runner: Grok Bot executor subagent.
+
 ## 2026-10-15T15:47:42+08:00 NOTE new card: 掛機面板掛機時間與擊倒數停在 0（戰鬥紀錄有擊殺）(專案管家 15:48)
 - Evidence: jobtest_onb1541 / jtonb1541 on prt_fild08, 15:44-15:47, 4 min AFK: combat log shows kills and zeny rising, but AFK panel stays 00:00:00 / 0 kills.
 - Opening a terminal-arpg Linear card (number added in the card comment; logged under G8L-258 since it was seen in the 258 acceptance run). Next: read-only trace of prod's panel data source + git history for the original counter source and the breaking change. No prod change, no PR yet. Deploy queued after #155. Runner: Grok Bot executor subagent.
