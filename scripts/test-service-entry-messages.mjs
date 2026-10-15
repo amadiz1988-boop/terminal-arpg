@@ -9,6 +9,10 @@ import { SERVICE_ENTRY_MESSAGES, SERVICE_ENTRY_PENDING_NATIVE_CODES, serviceEntr
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const argIndex = process.argv.indexOf('--native-root');
+if (argIndex > 0 && !process.argv[argIndex + 1]?.trim()) {
+  console.error('NATIVE_ROOT_REQUIRED: --native-root requires a non-empty path');
+  process.exit(1);
+}
 const nativeRoot = (argIndex > 0 ? process.argv[argIndex + 1] : null) ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
 // Native sources live in a separate repo (ghost-island-rathena). Without a checkout, the Native extraction
 // and the duel/PK branch checks are skipped explicitly (reported below); all Web/message checks still run.
@@ -123,4 +127,5 @@ assert.match(view, /import \{serviceEntryMessage\} from '\.\/service-entry-messa
 const errorBranch = view.slice(view.indexOf("if (state === 'ERROR') {"), view.indexOf("if (state === 'CLOSED') {"));
 assert.match(errorBranch, /view\.status\.textContent = serviceEntryMessage\(detail\);/, 'UI_ERROR_PATH_NOT_MAPPED');
 
-console.log(`SERVICE_ENTRY_MESSAGES PASS${nativeSkipReason ? ' (native SKIPPED: ' + nativeSkipReason + ')' : ''} codes=${codes.length} native=${nativeCodes.size} web=${webCodes.size} pendingNative=${pendingNative.join(',') || 'none'}`);
+console.log(`SERVICE_ENTRY_MESSAGES_WEB PASS codes=${webCodes.size}`);
+console.log(`SERVICE_ENTRY_MESSAGES ${nativeSkipReason ? 'SKIP (native ' + nativeSkipReason + ')' : 'PASS'} codes=${codes.length} native=${nativeCodes.size} web=${webCodes.size} pendingNative=${pendingNative.join(',') || 'none'}`);
