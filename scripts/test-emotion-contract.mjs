@@ -192,7 +192,7 @@ await check('dashboard_wiring_routes_emotion_through_contract_only', async () =>
   const source = await read('ops/ro-stack/dashboard.mjs');
   assert.match(source, /import \{EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapability\} from '\.\/dashboard\/emotion-contract\.mjs';/);
   assert.doesNotMatch(source, /allowedEmotionIds/);
-  assert.match(source, /\.\.\.CHAT_ACTIONS, \.\.\.EMOTION_ACTIONS,/);
+  assert.match(source, /for \(const action of \[\.\.\.GACHA_ACTIONS, \.\.\.EMOTION_ACTIONS\]\) ownershipActions\.add\(action\);/);
   assert.match(source, /action === 'resume_paid_farm_switch' \|\| CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\)\) \{\n\s*\/\/ Only trusted server paths/);
   assert.match(source, /createEmotionSubmit\(\{ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER \}\)/);
   assert.match(source, /createEmotionFeed\(\{ sql, decodeHexText, windowMinutes: PUBLIC_CHAT_WINDOW_MINUTES \}\)/);

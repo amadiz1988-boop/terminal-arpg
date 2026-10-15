@@ -258,9 +258,12 @@ const queueGuard = (over = {}) => {
 };
 await check('browser_cannot_queue_server_only_actions_invalid_transition_422', async () => {
   const queue = queueGuard();
-  for (const action of ['resume_paid_farm_switch', 'social_public', 'social_party', 'social_emotion'])
+  for (const action of ['resume_paid_farm_switch', 'social_public', 'social_party'])
     await assert.rejects(queue(account, 150105, { action, expectedRevision: 1, commandId: id(5) }, null),
       (e) => e instanceof HttpError && e.statusCode === 422 && e.message === 'invalid_transition');
+  // G8L-239: social_emotion is server-constructed only (submitEmotion).
+  await assert.rejects(queue(account, 150105, { action: 'social_emotion', expectedRevision: 1, commandId: id(5) }, null),
+    (e) => e instanceof HttpError && e.statusCode === 422 && e.message === 'invalid_transition');
 });
 const socialRoute = (method, env) => {
   const marker = "url.pathname === '/api/social' && request.method === '" + method + "') {";
@@ -273,10 +276,10 @@ const socialRoute = (method, env) => {
     readSocialFeed, sql: async () => '', decodeHexText: (h) => h, // G8L-245
     readPublicChatFeed: async (a, c) => { env.feedArgs = [a, c]; return { cursor: 'cur', reset: false, events: [] }; },
     readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null) }),
-    withEmotionFeed: (_a, readChat) => readChat, emotionCapability, // G8L-239
-    submitEmotion: async (a, b) => { env.emotion = [a, b]; return { commandId: id(8), status: 'QUEUED' }; },
     domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
     submitPublicChat: async (a, b) => { env.submitted = [a, b]; return { commandId: id(9), status: 'QUEUED' }; },
+    withEmotionFeed: (_a, readChat) => readChat, emotionCapability, // G8L-239
+    submitEmotion: async (a, b) => { env.emotion = [a, b]; return { commandId: id(8), status: 'QUEUED' }; },
     readSocialEvents: forbidden('readSocialEvents'), productionLegacyOrCapabilityRefusal: forbidden('productionLegacyOrCapabilityRefusal'),
     queueSocialAction: forbidden('queueSocialAction'), readFile: forbidden('social.jsonl') };
   return new Function(...Object.keys(deps), 'return (async () => ' + body + ')();')(...Object.values(deps));

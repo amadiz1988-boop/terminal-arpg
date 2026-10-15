@@ -28,9 +28,9 @@ import { projectMerchantCategory, merchantSessionScope } from './merchant-catego
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {CHAT_ACTIONS, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed} from './dashboard/public-chat-contract.mjs';
-import {EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
+import {EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -1480,7 +1480,7 @@ const ownershipActions = new Set([
   'stop',
   'stop_farm',
   // G8L-71 / G8L-240: server-constructed only; see submitPublicChat.
-  ...CHAT_ACTIONS, ...EMOTION_ACTIONS, // G8L-239: social_emotion via submitEmotion.
+  ...CHAT_ACTIONS,
 ]);
 const rolloutGatedActions = new Set([
   ...Object.keys(AUCTION_ACTIONS),
@@ -1517,7 +1517,7 @@ const worldTree = createWorldTreeServer({
   HttpError,
 });
 for (const action of worldTree.actions) { ownershipActions.add(action); rolloutGatedActions.add(action); }
-for (const action of GACHA_ACTIONS) ownershipActions.add(action);
+for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.add(action); // G8L-239: social_emotion via submitEmotion.
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const questSequenceStepTypes = new Set([
