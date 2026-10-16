@@ -9778,6 +9778,7 @@ async function handleAdminTestFixtureCommand(url, request, response) {
       sql, escapeSql, registry,
       audit: (event) => recordRolloutEvent(sql, event),
       nativeGrant: grantNativeTestFixtureCommand,
+      wake: notifyPersistentAgentCommand,
     });
     const result = (isSubmit || isM1Submit)
       ? await transport.submit(await requestBody(request),

@@ -121,7 +121,7 @@ function commandRow(output) {
   };
 }
 
-export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativeGrant, registry }) {
+export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativeGrant, registry, wake = () => {} }) {
   async function readCommand(fixture, requestId) {
     const output = await sql(`SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,
       COALESCE(c.reason_code,''),COALESCE(c.resulting_revision,''),COALESCE(c.accepted_at,''),
@@ -200,6 +200,7 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
       (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at)
       VALUES ('${escapeSql(requestId)}',${normalized.charId},'${queueAction}',
       '${escapeSql(payload)}','${payloadHash}',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`);
+    wake();
     const command = await readCommand(normalized, requestId);
     if (!matchesRequest(command)) {
       await auditAttempt('idempotency_conflict');
@@ -242,7 +243,7 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
 // One local-Admin-only, fixed-profile prerequisite setup. This shares the
 // authenticated test transport and command ledger; no generic target, item,
 // Zeny, map or state parameter is admitted.
-export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nativeGrant, registry }) {
+export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nativeGrant, registry, wake = () => {} }) {
   const action = 'prepare_m1_acceptance_fixture';
   const healthProfile = 'M1_TEST_PLAYER_HEALTH_V1';
   // Refine profiles carry no recipe data; Native fixes item, level, cost type and material.
@@ -328,6 +329,7 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
       (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at)
       VALUES ('${escapeSql(requestId)}',${targetCharId},'${action}',
       '${escapeSql(payload)}','${payloadHash}',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`);
+    wake();
     const command = await readCommand(requestId);
     if (!command || command.action !== action || command.expectedRevision !== revision ||
         command.payloadHash !== payloadHash)
