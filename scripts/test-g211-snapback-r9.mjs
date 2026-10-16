@@ -35,7 +35,7 @@ async function rig(count, { loadMs = 0 } = {}) {
     broker.subscribe({ response: fakeResponse(), accountId: cid, characterId: cid, optIn: true, token: `tok-${cid}-aaaaaa` });
     transport.emit(full(1, MIRROR_FIELDS, 'e1', cid));
   }
-  state.now += 1500; await broker.tick(); await sleep(loadMs + 100); // the connect body loads settle
+  state.now += 1500; await broker.tick(); await sleep(Math.ceil(count / 8) * loadMs + 200); // the connect body loads settle (8 at a time)
   state.now += 1500;
   const delta = (before) => ids.map((cid) => (loads.get(cid) ?? 0) - (before.get(cid) ?? 0));
   return { broker, state, ids, loads, delta, close: () => { for (const viewer of [...broker.viewers]) broker.close(viewer); } };
@@ -97,13 +97,19 @@ test('41 overlapping hints: after 40 commands end, one wake reloads only the one
   r.state.now += 1500;
   r.broker.wake();
   await sleep(100);
-  assert.equal(r.delta(before)[0], 1, 'a reload that showed the change spent the hint');
+  assert.equal(r.delta(before)[0], 2, 'a named hint stays until its own command ends (a change cannot be attributed to it)');
+  r.broker.clearWake(r.ids[0], `cmd-${r.ids[0]}`);
+  r.state.now += 2000;
+  r.broker.wake();
+  await sleep(100);
+  assert.equal(r.delta(before)[0], 2, 'its own clearWake ended it');
   r.close();
 });
 
-test('a hint is also spent by a wake reload that shows a change, even if nobody reports the command end', async () => {
+test('an anonymous hint is spent by a wake reload that shows a change; a named one only by its own command end (r14b)', async () => {
   const r = await rig(5);
-  for (const cid of r.ids) r.broker.expectWake(cid, `cmd-${cid}`);
+  for (const cid of r.ids.slice(0, 3)) r.broker.expectWake(cid); // anonymous
+  for (const cid of r.ids.slice(3)) r.broker.expectWake(cid, `cmd-${cid}`); // named
   const before = new Map(r.loads);
   r.broker.wake();
   await sleep(100);
@@ -111,7 +117,7 @@ test('a hint is also spent by a wake reload that shows a change, even if nobody 
   r.state.now += 1500;
   r.broker.wake();
   await sleep(100);
-  assert.deepEqual(r.delta(before), [1, 1, 1, 1, 1], 'no second round');
+  assert.deepEqual(r.delta(before), [1, 1, 1, 2, 2], 'anonymous hints are spent; named ones wait for their command end');
   r.close();
 });
 

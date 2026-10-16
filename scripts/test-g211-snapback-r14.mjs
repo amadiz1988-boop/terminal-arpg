@@ -1,5 +1,5 @@
-// G8L-211 r14: (1) after the 30 s redirect a valid session goes straight back into the character (no character select, no forced
-// logout); the down message shows on the login page only while the server is unhealthy; (2) a hidden tab pauses the 30 s deadline and
+// G8L-211 r14 (r14b ruling): (1) the 30 s redirect always lands on the login page (no auto-entry); pressing login with a still-valid
+// session enters the character without a password or character select; the down message shows only while the server is unhealthy; (2) a hidden tab pauses the 30 s deadline and
 // does not reconnect, coming back reconnects once at once (full -> unlock; failure -> fresh 30 s and backoff from 1 s);
 // (3) entering the game and starting OAuth time out (8 s) with the down message and live controls. Zero /api/state while locked.
 import assert from 'node:assert/strict';
@@ -135,18 +135,26 @@ test('foreground: if the immediate try fails the 30 s timer restarts from that f
   assert.deepEqual(h.assigned, ['/?disconnected=1'], 'the restarted deadline still redirects after 30 s');
 });
 
-// ---- (1) redirect -> auto-enter ---------------------------------------------------------------------------------------
+// ---- (1) redirect -> login page; the login button re-enters on a still-valid session (r14b) ---------------------------
 function entryContext({ health, session, enterError = null, search = '?disconnected=1' }) {
   const els = new Map();
   const shows = [];
-  const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', dataset: {}, disabled: false, value: '', hidden: false, classList: { add() {}, remove() {}, toggle() {} }, checked: false }).get(s);
-  const entered = [];
+  const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', dataset: {}, disabled: false, value: '', hidden: false, noValidate: false, classList: { add() {}, remove() {}, toggle() {} }, checked: false }).get(s);
+  const entered = [], calls = [];
+  const state = { health, session };
+  const location = { search }; // replaceState drops the marker, as in a browser
   const c = vm.createContext({
-    $, URLSearchParams, location: { search }, history: { replaceState() {} }, document: { title: '', querySelector: () => ({}) }, sessionStorage: { removeItem() {}, getItem: () => null }, releaseReauthPendingKey: 'k',
-    api: async (url) => { if (url.startsWith('/api/health')) { if (health instanceof Error) throw health; return health; } if (session instanceof Error) throw session; return session; },
+    $, URLSearchParams, location, history: { replaceState() { location.search = ''; } }, document: { title: '', querySelector: () => ({}) }, sessionStorage: { removeItem() {}, getItem: () => null }, releaseReauthPendingKey: 'k', window: {},
+    api: async (url, options) => {
+      calls.push([url, options?.method ?? 'GET']);
+      if (url.startsWith('/api/health')) { if (state.health instanceof Error) throw state.health; return state.health; }
+      if (url === '/api/account') return {};
+      if (state.session instanceof Error) throw state.session; return state.session;
+    },
     setTimeout, applyObservationPolicy() {}, applyWebExperienceTelemetry() {}, syncSupportDebugBanner() {}, syncDiscordUi() {}, syncGoogleUi() {},
     restartWebActivityHeartbeat() {}, applyCombatStreamState() {}, setAuthLoading() {}, setMusicContext() {}, syncAudioControls() {}, accountCredentials: null,
-    show: (target, on = true) => shows.push([target, on]),
+    show: (target, on = true) => shows.push([target, on]), persistRememberedAccount() {}, showCharacterCreate() {},
+    beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {},
     LOGIN_REQUEST_TIMEOUT_MS: 8000, jobNames: {}, renderCharacterSelectionSummary() {}, prepareCharacterSelectionCore: async () => true, setCharacterSelectState() {},
     hydrateCharacterSelectionEquipment: async () => {}, loadAccountAudio: async () => {}, scheduleGameplayModuleWarmup() {}, openCharacterRelease() {}, showEmptyCharacterSelect() {},
     characterAutonomyEligible: false, characterReleaseUsed: false, currentCreateSex: 'M', gameEntryBootstrap: null,
@@ -156,17 +164,74 @@ function entryContext({ health, session, enterError = null, search = '?disconnec
   vm.runInContext(`let releaseReauthVerified = false; let disconnectedReturn = false; function discordReturnNotice() { return null; } const googleMessages = {};
     function entryErrorMessage(e) { return e?.code === 'SERVER_UNREACHABLE' ? LOGIN_DOWN_MESSAGE : (e?.message || LOGIN_DOWN_MESSAGE); } ${slice('function oauthReturnNotice()', 'async function beginOAuthAccountAction').replace(/^[\s\S]*?(?=function oauthReturnNotice)/, '')}`, c);
   vm.runInContext(slice('// The light follows the health check result', 'const persistentLifeState'), c);
-  return { c, $, shows, entered, selectShown: () => shows.filter(([t, on]) => t === $('#characterSelectForm') && on).length };
+  vm.runInContext(slice('// Login button after the 30 s redirect', '// Character creation (CI-824'), c);
+  const press = () => $('#loginForm').onsubmit({ preventDefault() {} });
+  return { c, $, shows, entered, calls, state, press, selectShown: () => shows.filter(([t, on]) => t === $('#characterSelectForm') && on).length, loginShown: () => shows.filter(([t, on]) => t === $('#loginForm') && on).length };
 }
 const ACCOUNT = { account: { username: 'u', characterId: 5, characterName: 'Hero', sex: 'M' }, character: { baseExp: 1, jobExp: 1, zeny: 1, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, hp: 1, maxHp: 1, sp: 1, maxSp: 1, map: 'prontera', x: 1, y: 1, classId: 0, baseLevel: 1, jobLevel: 1 } };
+const posts = (h) => h.calls.filter(([url, method]) => url === '/api/account' && method === 'POST');
 
-test('redirect + healthy + valid session: straight into the game, character select never shown, no message', async () => {
+test('redirect + healthy + valid session: the login page is shown (no auto-entry, no character select, no message)', async () => {
   const h = entryContext({ health: { ok: true }, session: ACCOUNT });
   await vm.runInContext('enter()', h.c);
-  assert.deepEqual(h.entered, ['game'], 'auto-entered');
-  assert.equal(h.selectShown(), 0, 'character select was never shown');
+  assert.deepEqual(h.entered, [], 'nothing entered on load');
+  assert.equal(h.selectShown(), 0, 'character select never shown');
+  assert.equal(h.loginShown(), 1, 'login form shown');
   assert.equal(h.$('#authError').textContent, '');
-  assert.equal(h.$('#characterSelectError').textContent, '');
+  assert.equal(h.$('#loginForm').noValidate, true, 'the form needs no credentials for the resume press');
+});
+
+test('pressing login after the redirect with a healthy server and a valid session enters the character: no password, no character select', async () => {
+  const h = entryContext({ health: { ok: true }, session: ACCOUNT });
+  await vm.runInContext('enter()', h.c);
+  await h.press();
+  assert.deepEqual(h.entered, ['game'], 'entered');
+  assert.equal(h.selectShown(), 0, 'character select never shown');
+  assert.equal(posts(h).length, 0, 'no password login request');
+  assert.equal(h.$('#authError').textContent, '');
+  assert.equal(h.$('#loginSubmit').disabled, false);
+});
+
+test('pressing login while the server is still down: stays on the login page with the down message, then a later press enters', async () => {
+  const h = entryContext({ health: { ok: false }, session: ACCOUNT });
+  await vm.runInContext('enter()', h.c);
+  assert.equal(h.$('#authError').textContent, 'DOWN', 'the message shows while the server is unhealthy');
+  await h.press();
+  assert.deepEqual(h.entered, []);
+  assert.equal(h.$('#authError').textContent, 'DOWN');
+  assert.equal(h.selectShown(), 0);
+  assert.equal(h.$('#loginSubmit').disabled, false, 'the button works again');
+  h.state.health = { ok: true };
+  await h.press();
+  assert.deepEqual(h.entered, ['game'], 'server recovered: the same press enters');
+  assert.equal(posts(h).length, 0);
+});
+
+test('pressing login while the health call itself fails keeps the login page with the down message and a working button', async () => {
+  const h = entryContext({ health: { ok: true }, session: ACCOUNT });
+  await vm.runInContext('enter()', h.c);
+  h.state.health = Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' });
+  await h.press();
+  assert.equal(h.$('#authError').textContent, 'DOWN');
+  assert.deepEqual(h.entered, []);
+  assert.equal(h.$('#loginSubmit').disabled, false);
+  h.state.health = { ok: true };
+  await h.press();
+  assert.deepEqual(h.entered, ['game'], 'still in resume mode: the next press enters');
+});
+
+test('pressing login with a session that has become invalid falls back to the normal login page (password login)', async () => {
+  const h = entryContext({ health: { ok: true }, session: ACCOUNT });
+  await vm.runInContext('enter()', h.c);
+  h.state.session = { account: null };
+  await h.press();
+  assert.deepEqual(h.entered, []);
+  assert.equal(h.$('#loginForm').noValidate, false, 'normal validation is back');
+  assert.equal(posts(h).length, 0, 'no credentials were invented');
+  h.$('#username').value = 'u'; h.$('#password').value = 'pw123456';
+  h.state.session = ACCOUNT;
+  await h.press();
+  assert.equal(posts(h).length, 1, 'the next press is a normal password login');
 });
 
 test('no redirect marker + valid session: the normal flow still stops at character select', async () => {
@@ -176,31 +241,29 @@ test('no redirect marker + valid session: the normal flow still stops at charact
   assert.equal(h.selectShown(), 1);
 });
 
-test('redirect + healthy + valid session but entering fails: select is shown with the down message', async () => {
+test('press-to-enter that fails inside the game entry shows the character select with the down message', async () => {
   const h = entryContext({ health: { ok: true }, session: ACCOUNT, enterError: Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' }) });
   await vm.runInContext('enter()', h.c);
+  await h.press();
   assert.equal(h.selectShown(), 1);
   assert.equal(h.$('#characterSelectError').textContent, 'DOWN');
 });
 
-test('redirect + unhealthy: the down message shows and nothing auto-enters (login page without session, select with session)', async () => {
-  const noSession = entryContext({ health: { ok: false }, session: { account: null } });
-  await vm.runInContext('enter()', noSession.c);
-  assert.equal(noSession.$('#authError').textContent, 'DOWN');
-  assert.deepEqual(noSession.entered, []);
-  const withSession = entryContext({ health: { ok: false }, session: ACCOUNT });
-  await vm.runInContext('enter()', withSession.c);
-  assert.deepEqual(withSession.entered, []);
-  assert.equal(withSession.$('#characterSelectError').textContent, 'DOWN');
-  const unreachable = entryContext({ health: Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' }), session: ACCOUNT });
-  await assert.rejects(() => vm.runInContext('enter()', unreachable.c));
-  assert.deepEqual(unreachable.entered, []);
+test('redirect + unhealthy: the down message is on the login page (with or without a session), nothing enters', async () => {
+  for (const session of [{ account: null }, ACCOUNT]) {
+    const h = entryContext({ health: { ok: false }, session });
+    await vm.runInContext('enter()', h.c);
+    assert.equal(h.$('#authError').textContent, 'DOWN');
+    assert.deepEqual(h.entered, []);
+    assert.equal(h.selectShown(), 0);
+  }
 });
 
 test('redirect + healthy + no session: the normal login form, no message', async () => {
   const h = entryContext({ health: { ok: true }, session: { account: null } });
   await vm.runInContext('enter()', h.c);
   assert.equal(h.$('#authError').textContent, '');
+  assert.equal(h.$('#loginForm').noValidate, false);
   assert.deepEqual(h.entered, []);
 });
 

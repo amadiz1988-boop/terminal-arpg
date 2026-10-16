@@ -9,6 +9,9 @@ import vm from 'node:vm';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 
+const deltaContext = { setTimeout, clearTimeout };
+deltaContext.globalThis = deltaContext;
+vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
 const sse = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
 const { StateSseBroker } = sse;
 
@@ -99,9 +102,6 @@ test('1: an unchanged cold read sends nothing; a changed one sends only the chan
   r.close();
 });
 
-const deltaContext = { setTimeout, clearTimeout };
-deltaContext.globalThis = deltaContext;
-vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
 
 test('1: the client applies a partial patch, and leaves what Native pushes to Native', () => {
   const applied = [];
@@ -177,27 +177,44 @@ test('6: two overlapping commands on one character: the first one\'s update does
 
 // ---- Rule 6: 41 pending commands, 300 ms reads ----
 
-test('6: 41 pending commands on 41 characters with 300 ms reads: all on screen < 1 s, one read per hinted character', { timeout: 20_000 }, async () => {
+// r14b: the end point is the moment the page's delta client has APPLIED the frame (the real createDeltaClient fed with every written chunk),
+// not the moment the server wrote it.
+function appliedProbe(responses, cids) {
+  const clients = new Map(), appliedAt = new Map();
+  for (const cid of cids) {
+    const client = deltaContext.StateDelta.createDeltaClient({ getState: () => null, apply(partial, meta) { if (meta.type === 'patch' || partial.kills !== undefined) appliedAt.set(cid, Date.now()); }, fullState() {}, reconnect() {}, flashSupply() {} });
+    clients.set(cid, client);
+    const response = responses.get(cid), write = response.write;
+    const feed = (chunk) => {
+      const name = eventOf(chunk), line = chunk.split('\n').find((l) => l.startsWith('data: '));
+      if (name && line && ['full', 'patch', 'delta'].includes(name)) clients.get(cid).handle(name, JSON.parse(line.slice(6)));
+    };
+    for (const chunk of response.writes) feed(chunk); // the baseline full(s) already written
+    response.write = function (chunk) { const ok = write.call(this, chunk); feed(String(chunk)); return ok; };
+  }
+  return appliedAt;
+}
+
+test('6: 41 pending commands on 41 characters with 300 ms reads: one read per hinted character, concurrency bounded by the DB pool, measured to client-applied (r14b)', { timeout: 20_000 }, async () => {
   const hinted = Array.from({ length: 41 }, (_, i) => i + 1), others = Array.from({ length: 30 }, (_, i) => 100 + i);
   const r = await rig([...hinted, ...others], { loadMs: 300 });
   const base = r.sum();
+  const appliedAt = appliedProbe(r.responses, hinted);
   for (const cid of hinted) { r.values.set(cid, { kills: 7, level: 50 }); r.broker.expectWake(cid, `cmd-${cid}`); }
-  const marks = new Map(hinted.map((cid) => [cid, r.responses.get(cid).writes.length]));
+  const limit = sse.wakeLoadLimit();
+  assert.equal(r.broker.maximumConcurrentWakeLoads, limit, 'default wake concurrency is the pool size minus headroom');
+  let peak = 0;
   const t0 = Date.now();
   r.broker.wake();
-  const shown = new Map();
-  while (shown.size < hinted.length && Date.now() - t0 < 5000) {
-    for (const cid of hinted) {
-      const response = r.responses.get(cid);
-      const index = response.writes.findIndex((chunk, i) => i >= marks.get(cid) && ['patch', 'full'].includes(eventOf(chunk)));
-      if (index >= 0 && !shown.has(cid)) shown.set(cid, response.times[index] - t0);
-    }
+  while (appliedAt.size < hinted.length && Date.now() - t0 < 8000) {
+    peak = Math.max(peak, r.broker.activeWakeLoads);
     await sleep(5);
   }
-  const worst = Math.max(...shown.values());
-  console.log('R12 41 pending: worst', worst, 'ms');
-  assert.equal(shown.size, 41);
-  assert.ok(worst < 1000, `worst ${worst} ms`);
+  const worst = Math.max(...[...appliedAt.values()].map((at) => at - t0));
+  console.log('R12 41 pending: worst client-applied', worst, 'ms, peak concurrent reads', peak, 'limit', limit);
+  assert.equal(appliedAt.size, 41, 'every frame was applied by the client');
+  assert.ok(peak <= limit, `peak ${peak} <= ${limit}`);
+  assert.ok(worst < Math.ceil(41 / limit) * 300 + 700, `worst ${worst} ms follows the pool-bounded schedule`);
   await sleep(100);
   assert.equal(r.sum() - base, 41, 'one read per hinted character, none for the other 30 viewed characters');
   r.close();

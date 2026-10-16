@@ -151,10 +151,11 @@ export const SERVER_ALLOWLIST = Object.freeze([
   'server-timer::ops/ro-stack/state-sse.mjs::this.timer = setInterval(() => void this.tick(), this.changeCheckMs);',
   // Trailing coalescing timer for a deferred reload (minimumLoadIntervalMs), not an extra poll.
   'server-timer::ops/ro-stack/state-sse.mjs::viewer.trailing = setTimeout(() => {',
-  // The per-viewer reread: legacy / hub-down viewers reload every refreshMs (5 s); pushed viewers with a healthy hub never do (only a pending full).
+  // The per-viewer reread: only legacy viewers (rollout flag off / no delta opt-in) reload every refreshMs (5 s). Pushed (delta) viewers never
+  // reload periodically, hub healthy or not (r14b: the 5 s hub-failure reload is gone); a lost hub ends in the client lock / login redirect.
   // TRANSITIONAL G8L-211 step6-remove: counted and flagged; the step 8 removal patch must delete the line and this entry.
   'server-transitional::ops/ro-stack/state-sse.mjs::if (!(current - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove',
-  'server-reread::ops/ro-stack/state-sse.mjs::const periodic = !(viewer.delta && this.relay?.healthy) && now - viewer.lastLoadAt >= this.refreshMs;',
+  'server-reread::ops/ro-stack/state-sse.mjs::const periodic = !viewer.delta && now - viewer.lastLoadAt >= this.refreshMs;',
 ]);
 
 // ---- (4) panel fetch refresh sites: '/api/...' endpoint literals per dashboard file ----

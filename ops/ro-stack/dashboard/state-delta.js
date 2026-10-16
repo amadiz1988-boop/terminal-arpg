@@ -119,9 +119,29 @@
 
   // The `patch` event: only the /api/state fields that changed after a result wake. Whatever Native pushes (the keys the hot
   // baseline already holds: position, HP/SP, zeny, weight, phase, inventory, equipment) stays Native's; null when nothing is left.
-  function patchPartial(patch, hot) {
+  // `del` names the fields that disappeared from the re-read body ([key] or [character|derived, key] paths); they are carried as
+  // `removed` and deleted by the merge, minus whatever Native owns.
+  function removedPaths(del, hot) {
+    const safe = part => typeof part === 'string' && part !== '__proto__' && part !== 'constructor' && part !== 'prototype';
+    if (!Array.isArray(del)) return [];
+    return del.filter(path => {
+      if (!Array.isArray(path) || !path.every(safe)) return false;
+      if (path.length === 1) return !['partial', 'character', 'derived'].includes(path[0]) && hot?.[path[0]] === undefined;
+      return path.length === 2 && (path[0] === 'character' || path[0] === 'derived') && hot?.[path[0]]?.[path[1]] === undefined;
+    });
+  }
+  function removePaths(target, paths) {
+    if (!target || !Array.isArray(paths)) return target;
+    for (const path of paths) {
+      if (path.length === 1) delete target[path[0]];
+      else if (target[path[0]] && typeof target[path[0]] === 'object') delete target[path[0]][path[1]];
+    }
+    return target;
+  }
+  function patchPartial(patch, hot, del = null) {
     if (!patch || typeof patch !== 'object') return null;
     const out = { ...patch, partial: true };
+    const removed = removedPaths(del, hot);
     for (const part of ['character', 'derived']) if (patch[part] && typeof patch[part] === 'object') out[part] = omit(patch[part], Object.keys(hot?.[part] ?? {}));
     if (hot?.running !== undefined) delete out.running;
     if (hot?.inventory) {
@@ -131,7 +151,8 @@
     }
     if (hot?.equipment) delete out.equipment;
     const left = Object.keys(out).filter(key => key !== 'partial' && !(out[key] && typeof out[key] === 'object' && !Array.isArray(out[key]) && !Object.keys(out[key]).length));
-    return left.length ? out : null;
+    if (removed.length) out.removed = removed;
+    return left.length || removed.length ? out : null;
   }
 
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
@@ -244,7 +265,7 @@
         if (type === 'patch') {
           // Needs a baseline (a full); the ids and the hot baseline are not touched.
           if (epoch === null || cid === null || data.cid !== cid) return 'ignored';
-          const partial = patchPartial(data.s, hot);
+          const partial = patchPartial(data.s, hot, data.del);
           if (!partial) return 'ignored';
           apply(partial, { type, seq: last });
           return 'patch';
@@ -279,9 +300,10 @@
   function createResubscriber({ reopen, isVisible, random = Math.random, setTimer = setTimeout, clearTimer = clearTimeout, baseMs = 1000, capMs = 30_000 }) {
     let attempt = 0, timer = null, paused = false;
     const arm = () => {
-      const base = Math.min(capMs, baseMs * 2 ** attempt);
+      const base = baseMs * 2 ** attempt;
       attempt += 1;
-      const delay = Math.round(base * (1 + 0.5 * random()));
+      // The cap applies to the wait including jitter (never above capMs).
+      const delay = Math.min(capMs, Math.round(base * (1 + 0.5 * random())));
       timer = setTimer(() => {
         timer = null;
         if (!isVisible()) { paused = true; return; }
@@ -372,5 +394,5 @@
     };
   }
 
-  root.StateDelta = { project, coldPartial, patchPartial, COLD_KEYS: { top: COLD_TOP_KEYS, character: COLD_CHARACTER_KEYS, derived: COLD_DERIVED_KEYS, itemProtected: COLD_ITEM_PROTECTED_KEYS }, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, SUPPLY_LABEL };
+  root.StateDelta = { project, coldPartial, patchPartial, removePaths, COLD_KEYS: { top: COLD_TOP_KEYS, character: COLD_CHARACTER_KEYS, derived: COLD_DERIVED_KEYS, itemProtected: COLD_ITEM_PROTECTED_KEYS }, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, SUPPLY_LABEL };
 })(globalThis);

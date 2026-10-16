@@ -46,7 +46,7 @@ function node({ hub = null, clock = Date.now, lingerMs = 60_000, flag = true, ..
   return { transport, relay, broker, open, logs, get loads() { return loads; } };
 }
 
-test('hub down: the mirror is untrusted, viewers fall back to legacy state frames and no safety miss is counted', async () => {
+test('hub down: the mirror is untrusted, pushed viewers get no periodic reload / state frame (r14b) and no safety miss is counted', async () => {
   let now = 100_000;
   const fingerprint = { legacy: 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|1|2', full: 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|1|2|10|5|100|700' };
   const n = node({ clock: () => now, fullWaitMs: 20, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
@@ -57,6 +57,7 @@ test('hub down: the mirror is untrusted, viewers fall back to legacy state frame
   assert.equal(frames(response, 'full').length, 1);
   n.transport.up(false);
   assert.equal(n.relay.mirror(7), null, 'untrusted the moment the hub drops');
+  const loadsBefore = n.loads;
   now += 70_000;
   body.n = 1;
   await n.broker.tick();
@@ -64,7 +65,8 @@ test('hub down: the mirror is untrusted, viewers fall back to legacy state frame
   await sleep(10);
   assert.equal(n.broker.metrics.safetyMisses, 0, 'no miss against a stale mirror');
   assert.deepEqual(n.logs, []);
-  assert.ok(frames(response, 'state').length >= 1, 'legacy state frame while the hub is down');
+  assert.equal(frames(response, 'state').length, 0, 'no reload and no state frame while the hub is down: the client locks / redirects instead');
+  assert.equal(n.loads, loadsBefore, 'no /api/state read at all while the hub is down');
   assert.equal(frames(response, 'full').length, 1, 'no new full carrying the stale mirror');
   n.transport.up(true);
   assert.equal(n.relay.mirror(7), null, 'still untrusted until the hub answers the re-SUB');

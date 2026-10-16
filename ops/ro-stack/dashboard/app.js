@@ -5604,10 +5604,16 @@ const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
 });
 function reopenStateStream(lastId) {
   closeStateStream();
+  // A resync / gap / epoch event that reaches a background tab does not reconnect: the screen locks and waits for visibilitychange.
+  if (document.hidden) {
+    stateDeltaClient?.suspend();
+    connectionDropped();
+    return;
+  }
   openStateStream(lastId);
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && stateStream && !stateStreamSession.isTaken())
+  if (!document.hidden && stateStream && !stateStreamSession.isTaken() && !connectionLock?.isLocked())
     reopenStateStream(stateDeltaClient?.lastId() ?? null);
 });
 // A degraded stream is closed (stateStream null): only visible tabs retry; hidden stops, visible resumes with a fresh short delay.
@@ -5617,12 +5623,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     stateStreamResubscribe?.hidden();
     connectionLock?.pause();
-  } else if (!stateStream && !stateStreamSession.isTaken()) {
+  } else if (!stateStreamSession.isTaken()) {
     if (connectionLock?.isLocked()) {
+      // Whatever attempt was pending when the tab went away (it may have been left hanging) is replaced by the one immediate try.
+      closeStateStream();
       stateStreamResubscribe?.reset();
       connectionLock.resume();
       openStateStream(stateDeltaClient?.lastId() ?? null);
-    } else stateStreamResubscribe?.visible();
+    } else if (!stateStream) stateStreamResubscribe?.visible();
   }
 });
 // Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
@@ -5636,6 +5644,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const interest = currentWebInterest();
   if (stateStreamSession.isTaken()) return;
   if (stateStreamResubscribe?.waiting()) return;
+  // Every background recovery waits for the tab to be visible again (the visibility handler makes the one immediate try).
+  if (document.hidden && connectionLock?.isLocked()) return;
   if (stateStream && stateStreamInterest === interest) return;
   closeStateStream();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB) {
@@ -5650,7 +5660,9 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}` +
       (resume ? '&resume=1' : '') +
       (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
-      (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : ''),
+      (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : '') +
+      // A locked screen resubscribing needs a Native full even when its ids are still covered by a replay.
+      (connectionLock?.isLocked() ? '&full=1' : ''),
   );
   stateStream = stream;
   stateStreamInterest = interest;
@@ -5667,16 +5679,19 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken()) return;
-      if (type === 'full' || type === 'gone') stateStreamSession.accepted?.();
-      if (type === 'full') stateStreamResubscribe?.reset();
       seen();
       const receivedAt = Date.now();
+      let result = null;
       try {
-        stateDeltaClient?.handle(type, JSON.parse(event.data));
+        result = stateDeltaClient?.handle(type, JSON.parse(event.data));
       } catch {}
+      // Only a full the client accepted as a baseline (valid, not a duplicate / ignored one) counts as Native ownership and unlocks.
+      const validFull = type === 'full' && result === 'full';
+      if (validFull || type === 'gone') stateStreamSession.accepted?.();
+      if (validFull) stateStreamResubscribe?.reset();
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
-      // The unlock comes only after the full has been applied; a 'gone' (terminal frame) counts as a drop.
-      if (type === 'full') connectionLock?.restored();
+      // The unlock comes only after a valid full has been applied; a 'gone' (terminal frame) counts as a drop.
+      if (validFull) connectionLock?.restored();
       else if (type === 'gone' && stateStream === stream) {
         closeStateStream();
         connectionDropped();
@@ -5716,16 +5731,19 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   });
   stream.addEventListener('state', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    // A pushed-mode API fallback (id 'fallback') never confirms Native ownership: while the screen is locked it is ignored
+    // outright (only a valid Native full unlocks); otherwise it is shown but never unlocks anything.
+    const fallback = event.lastEventId === 'fallback';
+    if (fallback && connectionLock?.isLocked()) return;
     stateDeltaClient?.suspend();
     seen();
     try {
       const body = JSON.parse(event.data);
-      // A pushed-mode API fallback (id 'fallback') never confirms Native ownership; only a plain legacy state does.
-      if (event.lastEventId !== 'fallback') stateStreamSession.accepted?.('legacy');
+      if (!fallback) stateStreamSession.accepted?.('legacy');
       // A legacy 'state' push is a whole snapshot: it unlocks once it has been applied.
       Promise.resolve(refresh({ full: false, pushed: body }))
         .catch(() => {})
-        .then(() => connectionLock?.restored());
+        .then(() => { if (!fallback) connectionLock?.restored(); });
     } catch {}
   });
   stream.onerror = () => {
@@ -9205,8 +9223,8 @@ let disconnectedReturn = false;
 function oauthReturnNotice() {
   const params = new URLSearchParams(location.search);
   if (params.get('disconnected') === '1') {
-    // Sent here by the connection lock after 30 s without a full: drop the marker so a reload is clean, and go straight
-    // back into the character if the session is still valid (the down message is shown only while the server is unhealthy).
+    // Sent here by the connection lock after 30 s without a full: drop the marker so a reload is clean. enter() then always shows
+    // the login page (no auto-entry, no character select); pressing the button re-enters on a still-valid session.
     history.replaceState({}, document.title, location.pathname);
     disconnectedReturn = true;
     return null;
@@ -9270,6 +9288,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
     if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
     if (!pushed) incoming = stateDeltaClient?.authoritative(incoming, pushVersion) ?? incoming;
     const state = mergeDashboardState(lastState, incoming, 'state-poll');
+    if (Array.isArray(incoming.removed)) globalThis.StateDelta?.removePaths(state, incoming.removed);
     if (lastState?.character?.charId !== state.character?.charId)
       window.dispatchEvent(new Event('merchant-scope-reset'));
     lastState = state;
@@ -9547,6 +9566,23 @@ function paintLoginServerStatus(ok) {
   $('#loginServerStatus').textContent = ok ? '伺服器正常' : '無法連線';
   $('#loginServerStatus').dataset.state = ok ? 'ok' : 'down';
 }
+// The login page. `resume` = a valid session exists (back from the 30 s redirect): the form then needs no credentials, so its
+// field validation is off until the press has been answered.
+let sessionResume = false;
+function showLoginPage(resume, message) {
+  sessionResume = resume;
+  $('#loginForm').noValidate = resume;
+  setAuthLoading(false);
+  setMusicContext('title');
+  show($('#auth'));
+  show($('#loginForm'));
+  show($('#characterForm'), false);
+  show($('#characterSelectForm'), false);
+  show($('#game'), false);
+  syncAudioControls();
+  $('#loginSubmit').disabled = false;
+  $('#authError').textContent = message;
+}
 async function enter(latencyTrace = null, autoEnter = false) {
   const [session, health] = await Promise.all([
     api('/api/session?view=entry', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS }),
@@ -9558,12 +9594,16 @@ async function enter(latencyTrace = null, autoEnter = false) {
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
   syncSupportDebugBanner(session.supportSession);
   let returnNotice = oauthReturnNotice();
-  // Back from the 30 s redirect with a healthy server and a valid session: straight into the character, never stopping at character select.
-  if (disconnectedReturn) {
+  // Back from the 30 s redirect: the login page is always shown (even with a valid session: no auto-entry, no character select).
+  // The down message is shown only while the health check above says the server is still unhealthy. Pressing the login button
+  // then enters the character on the existing session (submitLoginResume), or falls back to the password login.
+  // The same page is shown when that press finds the server still down.
+  if (disconnectedReturn || (autoEnter && session.account && health.ok !== true)) {
     disconnectedReturn = false;
-    if (health.ok === true) autoEnter = true;
-    else if (session.account) returnNotice = LOGIN_DOWN_MESSAGE;
+    showLoginPage(Boolean(session.account), health.ok === true ? '' : LOGIN_DOWN_MESSAGE);
+    return;
   }
+  sessionResume = false;
   syncDiscordUi(session.discord);
   syncGoogleUi(session.google);
   accountCredentials = session.credentials ?? accountCredentials;
@@ -9576,15 +9616,7 @@ async function enter(latencyTrace = null, autoEnter = false) {
   applyCombatStreamState(session.combatSse);
   characterReleaseUsed = Boolean(session.characterRelease?.used);
   if (!session.account) {
-    setAuthLoading(false);
-    setMusicContext('title');
-    show($('#auth'));
-    show($('#loginForm'));
-    show($('#characterForm'), false);
-    show($('#characterSelectForm'), false);
-    syncAudioControls();
-    $('#loginSubmit').disabled = false;
-    $('#authError').textContent = returnNotice ?? (health.ok === true ? '' : LOGIN_DOWN_MESSAGE);
+    showLoginPage(false, returnNotice ?? (health.ok === true ? '' : LOGIN_DOWN_MESSAGE));
     return;
   }
   if (session.discord?.accessGate) {
@@ -10069,8 +10101,29 @@ $('#discordUnlinkButton')?.addEventListener('click', async () => {
   }
 });
 
+// Login button after the 30 s redirect with a still-valid session: no password, no character select. enter() checks the health
+// first; a server that is still down keeps this page (and the resume state) with the down message.
+async function submitLoginResume() {
+  const latencyTrace = beginLatencyInteraction('login');
+  const submit = $('#loginSubmit');
+  submit.disabled = true;
+  setAuthLoading(true, '連線中，請稍候……');
+  $('#authError').textContent = '正在連線';
+  try {
+    $('#authError').textContent = '';
+    await enter(latencyTrace, true);
+  } catch (error) {
+    setAuthLoading(false);
+    paintLoginServerStatus(false);
+    $('#authError').textContent = entryErrorMessage(error);
+  } finally {
+    submit.disabled = false;
+    void completeLatencyInteraction(latencyTrace, { visibleTarget: 'auth' });
+  }
+}
 $('#loginForm').onsubmit = async (event) => {
   event.preventDefault();
+  if (sessionResume) return submitLoginResume();
   // Self-registration (login-register.mjs): new usernames need 密碼確認 first.
   const loginRegister = window.GhostIslandLoginRegister;
   const body = loginRegister ? loginRegister.plan() : { username: $('#username').value, password: $('#password').value };

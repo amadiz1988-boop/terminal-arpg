@@ -256,7 +256,7 @@ import {
   CombatSseRollout,
   gateCombatSseForServerAgent,
 } from './combat-sse.mjs';
-import { StateSseBroker, StateSseRollout } from './state-sse.mjs';
+import { StateSseBroker, StateSseRollout, wakeLoadLimit } from './state-sse.mjs';
 import { createPaNotifyRelayFromEnv } from './pa-notify-relay.mjs';
 import {
   CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
@@ -462,6 +462,7 @@ const stateSseBroker = new StateSseBroker({
   relay: createPaNotifyRelayFromEnv(),
   settingsProvider: () => stateSseRollout.settings(),
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
+  maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
 // PA_RESULT_V2 names the character (wake only that one); PA_RESULT_V1 has no id (hint-targeted fallback, r12).
 persistentAgentResultWake.listen((hint) => (hint?.characterId ? stateSseBroker.wake({ characterId: hint.characterId }) : stateSseBroker.wake()));
@@ -11830,6 +11831,7 @@ async function handleDashboardRequest(request, response) {
         optIn: url.searchParams.get('delta') === '1',
         token: url.searchParams.get('token'),
         resume: url.searchParams.get('resume') === '1',
+        forceFull: url.searchParams.get('full') === '1',
         sessionHash: cookie(request, 'ro_session') ? tokenHash(cookie(request, 'ro_session')) : null,
       });
       return;

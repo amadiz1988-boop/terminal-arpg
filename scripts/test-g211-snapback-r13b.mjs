@@ -153,9 +153,9 @@ test('lock: backoff doubles 1,2,4,8,16 then caps at 30 s, each +0..50% jitter; z
   }
   delays.forEach((ms, i) => {
     const base = Math.min(30_000, 1000 * 2 ** i);
-    assert.ok(ms >= base && ms <= base * 1.5, `attempt ${i + 1}: ${ms} in [${base}, ${base * 1.5}]`);
+    assert.ok(ms >= base && ms <= Math.min(30_000, base * 1.5), `attempt ${i + 1}: ${ms} in [${base}, ${Math.min(30_000, base * 1.5)}]`);
   });
-  assert.ok(delays[5] >= 30_000 && delays[8] <= 45_000, 'capped at 30 s (+jitter)');
+  assert.ok(delays[5] >= 30_000 && delays.every((ms) => ms <= 30_000), 'the whole wait including jitter is capped at 30 s');
   assert.deepEqual(h.refreshes, []);
 });
 

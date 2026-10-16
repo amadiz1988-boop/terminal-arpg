@@ -177,7 +177,7 @@ test('app.js wiring: full/delta/resync listeners, reopen with the last id, #stat
   assert.match(source, /for \(const type of \['full', 'delta', 'resync', 'gone'\]\)/);
   assert.match(source, /stateDeltaClient\?\.handle\(type, JSON\.parse\(event\.data\)\)/);
   assert.match(source, /&lastEventId=\$\{encodeURIComponent\(lastId\)\}/);
-  assert.match(source, /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(!document\.hidden && stateStream && !stateStreamSession\.isTaken\(\)\)\s*reopenStateStream/);
+  assert.match(source, /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(!document\.hidden && stateStream && !stateStreamSession\.isTaken\(\) && !connectionLock\?\.isLocked\(\)\)\s*reopenStateStream/);
   assert.match(source, /createLabelHold\(\{ write: writeAfkStatus \}\)/);
   const apply = source.slice(source.indexOf('const stateDeltaClient'), source.indexOf('function reopenStateStream'));
   assert.doesNotMatch(apply, /api\(|fetch\(/, 'pushed events never reread /api/state');

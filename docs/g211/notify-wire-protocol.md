@@ -179,6 +179,14 @@ slots/ids/counts, `inventory`/`equipment` arrays, `running`, `updatedAt`/`freshn
 `domainRevisions.inventory`. Items from a cold read only decorate a slot that already exists with the same index and itemId.
 Step 6 (Native pushes the cold fields) deletes everything in the table above.
 
+r14b ruling (project manager, 11:13, agreed with the direction owner): the 30 s TRANSITIONAL cold reload is KEPT. It reloads
+cold fields only and sends nothing when nothing changed (`diffCold` against what the viewer already holds: an unchanged
+read writes zero frames). `check-no-state-polling` stays at exactly 1 TRANSITIONAL entry. It is removed only after the
+Native #55 step 6 production test confirms that these fields are pushed. The only periodic server read that was removed
+in r14b is the 5 s reload of a pushed (delta) viewer while the hub is unhealthy (`tick()`); a lost hub now ends in the
+client's lock / login redirect, and a viewer with no Native mirror gets a bounded number of full retries and then an
+explicit `degraded` event (no further reads). Legacy viewers (rollout flag off / no `delta=1` opt-in) keep the old cadence.
+
 r9 ruling: a transitional reload never touches state. `supplyCycle` (top level and `derived.supplyCycle`) and `questRuntime`
 were REMOVED from both whitelists (server strip and client filter): the title-bar label and the start/stop buttons
 (`afkStatusLabel`, `taskInProgress`) are state, and a 30 s old DB value must never override pushed results. Still cold
@@ -188,7 +196,17 @@ and `authoritativeAt` stay unrefreshed.
 Command-result wake hints (`expectWake(cid, commandId)`) live until the command ends: the dashboard calls
 `clearWake(cid, commandId)` when it reads a terminal status (CONFIRMED/REJECTED/CANCELLED), after which the hint only
 survives a 1 s grace (the identity-less result datagram can trail the status read). The TTL is 17 s (the 12 s command wait
-in `waitForCommandResult` plus a margin), and a wake reload that shows a change spends the hint. A cid-less wake therefore
-reloads only characters whose command is still in flight. `PA_RESULT_V2 <char_id>` (see
+in `waitForCommandResult` plus a margin). A wake reload that shows a change cannot be attributed to a command, so it spends
+only the anonymous hint (`expectWake(cid)` without a command id); a named hint is removed by its own `clearWake` (only that
+id) or the TTL. A cid-less wake therefore reloads only characters whose command is still in flight. Wake read volume (r14b): one read per woken character, never per viewer; an identified wake touches that character only and
+does not scan the hints; reads run at most `wakeLoadLimit(RO_DB_POOL_SIZE)` = pool size (default 8, max 16) minus 3 at a
+time. A read that straddles a newer full/body is dropped and followed by one merged read.
+
+`patch` frames (r14b): `{v:1,t:"patch",cid,ts,reason,s:{changed fields},del?:[["derived","npcDialog"],["questRuntime"]]}`.
+`del` lists fields that disappeared from the re-read body (`[key]` or `[character|derived, key]`); the client deletes them
+unless Native owns the field. A `/api/state-stream` request may carry `full=1`: the server then skips the replay shortcut
+and answers with a Native full (a locked page resubscribing uses it).
+
+`PA_RESULT_V2 <char_id>` (see
 `docs/pa-command-wakeup-local.md`) names the character and wakes only that character's viewers; `PA_RESULT_V1` keeps
 the hint-targeted fallback.

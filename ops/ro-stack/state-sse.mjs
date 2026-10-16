@@ -137,23 +137,29 @@ const isObject = (value) => Boolean(value) && typeof value === 'object' && !Arra
 
 // G8L-211: only the changed fields of a re-read /api/state body, against what the viewer already has. character and
 // derived are compared key by key (their timestamps ride along only when something else changed); other top-level keys
-// as a whole. A key that disappeared is not sent. null when nothing changed.
+// as a whole. A key that disappeared is named in `del` ([key] or [part, key] paths) so the client removes it; it is never
+// silently kept. Returns { s, del } (either may be empty), or null when nothing changed.
 export function diffBody(previous, next) {
   if (!isObject(previous) || !isObject(next)) return null;
-  const out = {};
+  const out = {}, del = [];
   for (const key of Object.keys(next)) {
     if (VOLATILE_KEYS.has(key)) continue;
     if ((key === 'character' || key === 'derived') && isObject(previous[key]) && isObject(next[key])) {
       const part = {};
       for (const name of Object.keys(next[key])) if (!VOLATILE_KEYS.has(name) && !same(previous[key][name], next[key][name])) part[name] = next[key][name];
-      if (Object.keys(part).length) {
+      let removed = false;
+      for (const name of Object.keys(previous[key])) if (!VOLATILE_KEYS.has(name) && next[key][name] === undefined && previous[key][name] !== undefined) { del.push([key, name]); removed = true; }
+      if (Object.keys(part).length || removed) {
         for (const name of VOLATILE_KEYS) if (next[key][name] !== undefined) part[name] = next[key][name];
-        out[key] = part;
+        if (Object.keys(part).length) out[key] = part;
       }
     } else if (!same(previous[key], next[key])) out[key] = next[key];
   }
-  return Object.keys(out).length ? out : null;
+  for (const key of Object.keys(previous)) if (!VOLATILE_KEYS.has(key) && next[key] === undefined && previous[key] !== undefined && !(key in out)) del.push([key]);
+  return Object.keys(out).length || del.length ? { s: out, del } : null;
 }
+const patchFrame = (cid, ts, reason, changed) =>
+  encodeSseEvent({ event: 'patch', data: { v: 1, t: 'patch', cid, ts, reason, s: changed.s, ...(changed.del.length ? { del: changed.del } : {}) } });
 
 // G8L-211 step6-remove: the cold whitelist fields that differ from what a viewer already has (items per slot, revisions per key).
 export function diffCold(previous, next) {
@@ -173,7 +179,15 @@ export function diffCold(previous, next) {
 }
 
 export const FULL_RETRY_MAX = 4;
-export const MAXIMUM_WAKE_LOADS = 64;
+// Wake reads share the dashboard DB pool (dashboard-db.mjs: default 8, at most 16 connections) with every other query, so they
+// may use the pool size minus a headroom for those queries; never a fixed fan-out of their own.
+export const WAKE_POOL_HEADROOM = 3;
+const DEFAULT_DB_POOL_SIZE = 8, MAX_DB_POOL_SIZE = 16;
+export function wakeLoadLimit(poolSize = DEFAULT_DB_POOL_SIZE) {
+  const size = Math.min(MAX_DB_POOL_SIZE, Math.max(1, Math.floor(Number(poolSize)) || DEFAULT_DB_POOL_SIZE));
+  return Math.max(1, size - WAKE_POOL_HEADROOM);
+}
+export const MAXIMUM_WAKE_LOADS = wakeLoadLimit();
 
 export class StateSseBroker {
   constructor({
@@ -256,13 +270,13 @@ export class StateSseBroker {
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, coldReloads: 0, wakeReads: 0, patches: 0, fullRetries: 0, degraded: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, coldReloads: 0, wakeReads: 0, staleWakeReads: 0, patches: 0, fullRetries: 0, degraded: 0 };
   }
 
   // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
   // (newest wins, the older gets `taken`) and, with the flag on, uses pushed full/delta. Legacy clients
   // (no opt-in) keep the old behaviour. `resume` re-claims the character with an existing token.
-  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false, sessionHash = null }) {
+  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false, forceFull = false, sessionHash = null }) {
     const delta = optIn && Boolean(this.relay) && this.settings.delta;
     characterId = Number(characterId);
     if (optIn) {
@@ -305,7 +319,7 @@ export class StateSseBroker {
       response, request, query,
       accountId: Number(accountId),
       characterId,
-      optIn, token, resume, sessionHash,
+      optIn, token, resume, forceFull, sessionHash,
       dirty: true, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
       delta, wantFull: null, fullDeadline: 0, congested: false, congestedAt: 0, relayAttached: false,
     };
@@ -317,7 +331,7 @@ export class StateSseBroker {
     const close = () => this.close(viewer);
     response.once?.('close', close);
     response.once?.('error', close);
-    if (delta) this.attach(viewer, resume ? parseEventId(lastEventId) : null, resume);
+    if (delta) this.attach(viewer, resume && !forceFull ? parseEventId(lastEventId) : null, resume);
     if (previous) this.relay.unsubscribe(characterId);
     this.start();
     void this.flush([viewer]);
@@ -404,7 +418,8 @@ export class StateSseBroker {
       viewer.lastSuccessAt = viewer.lastLoadAt = this.clock();
       return;
     }
-    this.requireFull(viewer, last ? 'resume' : 'connect');
+    // A client that asks for a full (a locked screen resubscribing) gets one even when its ids are still covered.
+    this.requireFull(viewer, last ? 'resume' : viewer.forceFull ? 'resubscribe' : 'connect');
     if (mirror) this.hotFull(viewer, mirror, viewer.wantFull);
     if (!mirror) this.relay.requestSnapshot(viewer.characterId);
   }
@@ -635,14 +650,12 @@ export class StateSseBroker {
     if (!entry.ids.size) entry.until = Math.min(entry.until, this.clock() + WAKE_HINT_GRACE_MS);
   }
 
-  // The wake reload showed a change. With a single command in flight the change is its result: the hint is spent. With
-  // overlapping commands the change cannot be attributed, so only the anonymous hint is spent and every named command id
-  // stays until that command ends (clearWake) or the TTL.
+  // The wake reload showed a change. A change carries no command identity, so it can only use up the anonymous hint; every
+  // named command id stays until that command ends (clearWake: only that id is removed) or the TTL.
   spendWake(characterId) {
     const entry = this.expectedWakes.get(characterId);
     if (!entry) return;
-    if (entry.ids.size > 1) entry.ids.delete('');
-    else entry.ids.clear();
+    entry.ids.delete('');
     if (!entry.ids.size) this.expectedWakes.delete(characterId);
   }
 
@@ -656,9 +669,11 @@ export class StateSseBroker {
   wake({ characterId = null } = {}) {
     this.metrics.wakes += 1;
     const now = this.clock();
-    for (const [id, entry] of this.expectedWakes) if (entry.until <= now) this.expectedWakes.delete(id);
+    // An identified wake (V2) touches that character only: no scan of the hints. A bare one visits the unexpired hints (expired
+    // ones are dropped by the regular tick, not here).
+    const targets = characterId !== null ? [Number(characterId)] : [...this.expectedWakes].filter(([, entry]) => entry.until > now).map(([id]) => id);
     const dirtied = [];
-    for (const id of characterId !== null ? [Number(characterId)] : [...this.expectedWakes.keys()]) {
+    for (const id of targets) {
       let reads = false;
       for (const viewer of this.byCharacter.get(id) ?? []) {
         if (this.wakeReadable(viewer)) { reads = true; continue; }
@@ -707,6 +722,7 @@ export class StateSseBroker {
     this.sample('wake-to-load-start', state.lastAt - wakeAt);
     this.activeWakeLoads += 1;
     this.metrics.wakeReads += 1;
+    const gen = this.bodyGen.get(characterId) ?? 0;
     let timer;
     try {
       const result = await Promise.race([
@@ -720,6 +736,8 @@ export class StateSseBroker {
       if (readers[0].closed) return;
       if (result.status !== 200) return this.close(readers[0]);
       if (Number(result.body?.character?.charId) !== characterId) { this.metrics.mismatches += 1; return this.close(readers[0]); }
+      // A newer full / body arrived while this read was out: this result is older and must not overwrite it. One follow-up read is merged.
+      if ((this.bodyGen.get(characterId) ?? 0) !== gen) { this.metrics.staleWakeReads += 1; state.again = true; return; }
       this.bumpBodyGen(characterId); // TRANSITIONAL G8L-211 step6-remove
       if (this.coldAt.has(characterId)) this.coldAt.set(characterId, this.clock()); // TRANSITIONAL G8L-211 step6-remove: a full body already carries the cold fields
       let sent = false;
@@ -736,7 +754,7 @@ export class StateSseBroker {
         if (!changed) continue;
         this.metrics.frames += 1;
         this.metrics.patches += 1;
-        this.write(viewer, encodeSseEvent({ event: 'patch', data: { v: 1, t: 'patch', cid: characterId, ts: this.clock(), reason: 'wake', s: changed } }));
+        this.write(viewer, patchFrame(characterId, this.clock(), 'wake', changed));
         sent = true;
       }
       if (sent) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(characterId); }
@@ -790,11 +808,13 @@ export class StateSseBroker {
       this.checking = false;
     }
     const now = this.clock();
+    for (const [id, entry] of this.expectedWakes) if (entry.until <= now) this.expectedWakes.delete(id);
     await this.revalidateSessions(now);
     for (const viewer of this.viewers) {
       if (viewer.gone) continue;
-      // A pushed viewer with a healthy hub has no periodic reload: only a wake, a miss or a pending full re-reads it.
-      const periodic = !(viewer.delta && this.relay?.healthy) && now - viewer.lastLoadAt >= this.refreshMs;
+      // A pushed (delta) viewer never reloads periodically, healthy hub or not: only a wake or a pending full re-reads it, and a
+      // lost hub ends in the client's lock / login redirect. Only legacy viewers (rollout flag off, no opt-in) keep the cadence.
+      const periodic = !viewer.delta && now - viewer.lastLoadAt >= this.refreshMs;
       if (periodic || (viewer.wantFull && now >= viewer.fullDeadline)) viewer.dirty = true;
     }
     void this.coldReloads(now); // TRANSITIONAL G8L-211 step6-remove
@@ -936,7 +956,7 @@ export class StateSseBroker {
       if (!changed) return true;
       this.metrics.frames += 1;
       this.metrics.patches += 1;
-      this.write(viewer, encodeSseEvent({ event: 'patch', data: { v: 1, t: 'patch', cid: viewer.characterId, ts: this.clock(), reason, s: changed } }));
+      this.write(viewer, patchFrame(viewer.characterId, this.clock(), reason, changed));
       return true;
     }
     viewer.wantFull = null;
