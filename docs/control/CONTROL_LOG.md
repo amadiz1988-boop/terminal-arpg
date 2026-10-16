@@ -1,3 +1,7 @@
+## 2026-10-16 09:07:45 (UTC+8) G8L-257 DEPLOY START i1 ops/ro-stack/dashboard/poc/gacha-v1/styles.css from main 004a379f (static, no restart)
+
+Whole file from main (stage 7EBE59D6). Prod E249EAA2 equals pre-merge main, so the only change is #206. Backup of only this file goes to E:\codex-task-data\g257-deploy206\backup. Item 1/5, detached. No other DEPLOY START is open (G8L-112 FxOff RESULT 08:40). Rollback: restore the backup.
+
 ## 2026-10-16 09:07:18 (UTC+8) G8L-211 PUSH RESULT fix/G8L-211-position-snapback 9979dcdc..4d38e5d2
 
 Fast-forward. No merge/deploy/reviews by me.
