@@ -1,3 +1,7 @@
+## 2026-10-16 21:42 Asia/Taipei — G8L-211 檢查組 根因 START
+- 視窗 g211-rca：model=gpt-6.1-sol effort=high，隱藏視窗，唯讀（SELECT only、不開瀏覽器、不登入）。查 I-03/I-04、I-05、I-07、I-08～I-10、I-12、I-13，每項標 Web/Native 並給最小修法。
+- g211-uiA2 範圍改成只修工具（T-01～T-04、自動 DOM 斷言、check-connection.mjs），#219 上線後才重跑。B 暫停（21:40）。
+
 ## 2026-10-16 21:40 Asia/Taipei — G8L-211 檢查組 START
 - 視窗：g211-uiA2（修測試工具 T-01～T-04＋重跑全功能，角色 150151／150153）、g211-rca（I-04/I-08/I-09/I-10/I-12/I-13 唯讀根因）；model=gpt-6.1-sol effort=high，隱藏視窗。B（g211-uiB，角色 150111）照跑。
 - 規則：只測不修產品；同時最多 1 個測試瀏覽器；只用 is_test=1；不碰 150075/150069；不印密碼/token。總表：E:\codex-task-data\g211-issues\ISSUES.md（第一版 21:36）。
