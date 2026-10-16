@@ -1,3 +1,5 @@
+[2026-10-16 12:10 +08] G8L-211 CORRECTION r14b/r14c 對照（不改原條 10e03dabc / 689a7f4f0；引用 head dc5ac7fe）：git fix/G8L-211-position-snapback 上，dc5ac7fe（2026-10-16 11:32:35 +08）commit message 為「snapback r14b」；其父 830ae507（11:07:37）為 snapback r14。沒有獨立的 r14c 程式 commit。clog START 10e03dabc（11:42:11）／RESULT 689a7f4f0（11:42:44）把推送同一 SHA dc5ac7fe 標成「r14c」——名稱誤標，實際推的是 r14b。
+
 ### 2026-10-16 12:02:54 +08 G8L-193: ROLLBACK item_db START
 - Reason: prod db/re/item_db.yml was replaced by 21,461-byte override without Imports footer (deploy START 41b6393e / RESULT ea24abb6); map (restart 11:34:34, PID 22332) loaded no item_db_usable/equip/etc items.
 - Plan: back up broken file to g257-deploy-itemdb\broken-override-item_db.yml, restore prev (6,090 B, sha256 3C90CDEA...), restart-map.ps1, verify item counts/ports/health/41 ACTIVE. db/import/item_db.yml untouched.
