@@ -1,3 +1,11 @@
+## 2026-10-16 10:12:02 (UTC+8) G8L-211 REVIEW RESULT PR #55 Native step6 (head 7392e85c)
+
+model=gpt-6.1-sol effort=ultra，read-only sandbox，worktree E:\codex-task-data\rv-native-55\wt。邏輯 09:55 VERDICT: ISSUES（6 MAJOR）；效能 09:58 VERDICT: ISSUES（5 MAJOR、1 MINOR）。START cc0fff9e。不合併。
+主要問題：(a) V2 command_id→char_id 表滿 4096 筆整表清空、重啟或 ACCEPTED 後未載入者 char_id=0 不送 wake（persistent_agent_result_wake.inc:10、persistent_agent_state.cpp:1689）；(b) full 推送時只送 {gen,n}，後續 delta 漏送插卡/物品變化（persistent_agent_notify_glue.inc:94）；(c) 每 200 ms farm tick 掃全部 runtimes 跑 notify_cold_sync，無人訂閱也隨角色數成長（persistent_agent.cpp:16078、glue.inc:215）；(d) 冷同步巡檢直接 notify_mark_cid 推到畫面（glue.inc:227）；(e) pc_lostexp() 扣經驗不通知（邏輯）；(f) 物品明細 700 bytes 分片每片再等 300 ms，最後一片約 1100–1200 ms（glue.inc:101/237）；MINOR 無訂閱時快取不釋放（glue.inc:215，效能）。
+六條方向：(1) 只推變化 FAIL；(2) 只推給正在看的人 FAIL；(3) 負擔不隨人數增加 FAIL；(4) 安全網只記錄 FAIL；(5) 只三種狀態 N/A（Native 不做狀態文字映射，屬 Web）；(6) 1 秒內上畫面 FAIL（分片最後一片約 1100–1200 ms，端到端未實測）。
+V2 問題：是，必須先修才能開 V2。FIX_MINIMAL：終態 helper 直接帶 char_id（從 command/runtime 取得），表只作輔助、不整表清空，COMMIT 後才送 V2。
+報告：E:\codex-task-data\rv-native-55\{logic,perf}\REVIEW.md
+
 ## 2026-10-16 10:12:01 (UTC+8) G8L-257 TEST RESULT rerun 3 (START df1e647d) - NOT_RUN (harness precondition, 0 spins); card stays In Progress
 - Run 3 (spin6c) exited 10:11:28 exit=0. 24/24 cases FAIL in harness: 150111 was left hunting on prt_fild08 by run 2, so tree cases hit HUB_PRECONDITION and afk cases timed out clicking disabled #start. 0 gacha POSTs; tokens untouched. Not a product FAIL.
 - Fix: spin6d.mjs = spin6c + tree case presses 回世界樹 first if not at hub; afk case skips #start if already on an AFK map. Rerun next.
