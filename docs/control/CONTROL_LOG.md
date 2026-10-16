@@ -1,3 +1,5 @@
+## 2026-10-16 14:32:24 (UTC+8) G8L-211: CORRECTION to 0ee1425b3 roster range: roster.json = 41 chars = existing 150111,150123,150124 + 38 new 150126-150163 (not 150126-150166).
+
 ## 2026-10-16 14:32:08 (UTC+8) G8L-211: BASELINE-MEASURE MULTI RESULT PARTIAL prod 1ec2bd36 model=gpt-6.1-sol effort=high (START 48ce9ad9a)
 - Roster 41 distinct is_test=1 chars (150126-150166 via normal web registration, jobtest_ prefix -> is_test=1, no DB writes); ACTIVE=79. roster.json/scenario.mjs/after-run.ps1 in E:\codex-task-data\g211-measure.
 - Dashboard PID CPU norm avg/p95 (raw avg) / private MiB avg / req/s / bytes per 60 s: N=0 0.14/0.41 (1.7%) / 357 / 0 / 0; N=1 0.09/0.26 (1.1%) / 355 / 6.0 / 683 KB; N=10 1.06/2.23 (12.8%) / 360 / 59.5 / 7.0 MB (1280; 390 similar: 1.29/2.35, 65.2 req/s, 7.9 MB).
