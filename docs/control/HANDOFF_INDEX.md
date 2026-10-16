@@ -1,14 +1,34 @@
 # 交接索引（HANDOFF_INDEX）
 
-更新：2026-10-17 00:40 UTC+8（專案管家）。給任何平台接手 terminal-arpg（Linear 團隊 G8L）專案管理用。
-標「未驗證」= 依管家筆記，撰寫時未在 repo/Linear 直接確認。
+更新：2026-10-17 01:15 UTC+8（專案管家），內容為 01:09 狀態。給任何平台接手 terminal-arpg（Linear 團隊 G8L）專案管理用。
+標「未驗證」= 依 CLI 管家回報，撰寫時未在 repo/Linear/正式機直接確認。PR 與 main SHA 為 01:14 用 gh 實查。
+**注意：服務在線 ≠ 驗收通過。** 00:40 版「尚未部署」已過時，不再沿用。
 
-## 一分鐘現況
+## 一分鐘現況（01:09）
 - 最優先：**G8L-211 伺服器主動推送**。原則見 [G211_PUSH_PRINCIPLES.md](./G211_PUSH_PRINCIPLES.md)，新功能一律對照。
-- Web main 已合併 #219（71fe7e64）、#217（1725e9d8，00:31）、#223（4b5bdf84），**dashboard 71fe7e64 尚未部署**。
-- Native（ghost-island-rathena）main：#60 7b35c385（RESUME）、#61 d6ec39bc（G8L-285 戰鬥 frame）已合併，**皆未部署**；#61 未過 gate 2。
-- 00:22 map 部署失敗：restart-map.ps1 誤判 OLD_MAP_PID_REUSED 自動回滾，停機約 9.8 秒；正式 map 仍為舊 exe（SHA 2DF5B83A…7E97），health 200（未驗證，以 00:27 巡邏報告為準）。
-- 修正為 Web PR #217（G8L-193），**已於 00:31 合併**。下一步由 Codex：部署 helper → 重部署 map 7b35c385（SHA 16C933F5…FB00）→ dashboard 71fe7e64 → 工具驗收（進度未驗證）。
+- **已上線（00:34–00:36，來源 Codex 00:59 回報）**：
+  - map-server 7b35c385（pid 41312，exe SHA256 16C933F5…FB00）
+  - dashboard 71fe7e64（pid 33324），health 200
+  - restart-map.ps1＋restart-map.lib.ps1（#217，1725e9d8）00:35 成對部署
+  - 巡邏報告寫的舊 SHA 2DF5B83A 是舊資料，沒有重部署。
+- **驗收未過**（00:58 正式機工具驗收，is_test 150153，FAIL，未回滾）：
+  - 重連後第一個完整狀態：390 寬 1237 ms、1280 寬 1525 ms（門檻 1000 ms）；額外重連 0。
+  - 工具 A：390 寬 11 過／24 失敗／2 延後；1280 寬 24 過／11 失敗／2 延後。
+  - 證據：E:\codex-task-data\g211-deploy\accept；原因清單見下方 C-1～C-8（ISSUES.md）。
+- **雙向測試**（01:09 g211-measure 主動模式，is_test 150124，掛機開／關各 22/22，來源 Codex）：
+  - 伺服器→畫面 p50/p95/max：390 寬 497/638/646 ms；1280 寬 530/674/700 ms；重連 0。
+  - 下指令→伺服器 p50 約 1.5 秒、max 2.2 秒（伺服器時間＝DB live_status 寫入時間），是目前最大延遲，交 Claude。
+  - 輸出：E:\codex-task-data\g211-measure\active-run1
+
+## 驗收失敗原因（E:\codex-task-data\g211-issues\ISSUES.md，Codex 01:04）
+- C-1：傳送到世界樹，存檔確認要約 7 分鐘，角色沒動；390 寬被「傳送到世界樹中」遮罩卡住，後面逾時都是這個。→ Claude（Web 端遮罩加上限 → Codex）
+- C-2：同一個傳送確認約每 45 秒重記一次（收據 128）。→ Claude
+- C-3：世界樹服務 mode 伺服器 PERSISTENT_IDLE、遊戲端 SERVICE_INTERACTION，變化沒推到網頁。→ Claude
+- C-4：掛機地點搬遷中 409，因傳送 pending；連帶掛機／補給／動態欄位失敗。C-1 修好後重測。
+- C-5：戰鬥 LOG 需 #222＋#61。
+- C-6：寵物單一實例舊問題，原因未明（排在重連修好之後）。
+- C-7：重連路徑慢。→ Codex
+- C-8：心跳 15.0 秒剛好超過 15 秒窗。→ Codex（PR #227）
 
 ## 角色分工
 | 角色 | 負責 |
@@ -19,29 +39,45 @@
 | 玩家體驗管家 | 211 六條原則第三方檢查，211 以它意見為準；同步訊息開頭「離上線還差」 |
 | 使用者（張晉傑） | 遊戲內容決策 |
 
-## 進行中工作與下一步
-1. **部署（Codex）**：helper restart-map.ps1（單項、先備份）→ map 7b35c385 → dashboard 71fe7e64。不可先上 dashboard（未與舊 Native 測過）。
-2. **工具驗收**：g211-measure 雙向（重連必須 0）、check-connection.mjs、工具 A 重跑 38 項、150069 唯讀 log 檢查，最後瀏覽器一次。結果送玩家體驗管家。
-3. **Claude（Native）**：分支 fix/G8L-211-cmd-wake-latency 修第 5 項延遲（Native 等待 631 ms；Web 送出到畫面 p50 1029 ms）與 HP 6 秒內漏推（round4-attempt1）。211 關卡前必修。（分支在本機，遠端未見，未驗證）
-4. **#221 / #222**：rebase、補完、合併（不部署）。#61 上線前要 gate 2。
-5. I-18（dashboard 重啟後首包 15.7 秒）無法重現，保持開啟。
+## 各 CLI 狀態（01:14）
+| CLI | 角色 | 工作目錄 | 分支 | 最新 SHA | 是否執行中 |
+|---|---|---|---|---|---|
+| Claude Cli 管家 | Native | C:\Users\Administrator\.codex\worktrees\g211-cmd-wake\（ports NOTIFY 49163、WAKE 49190、RESULT_WAKE 49191） | fix/G8L-211-cmd-wake-latency（PR #62） | 078d3a39（gh 實查） | 未驗證（最後回報 01:0x） |
+| Codex Cli 管家 | Web／測試／部署 | 未驗證 | fix/G8L-211-c8-heartbeat（PR #227）；另 #221、#222 | 57fbe3c0（#227，gh 實查） | 未驗證（最後回報 01:09） |
+| 玩家體驗管家 | 211 檢查 | box /workspace/g211-notify-direction、/workspace/robrowser-study | — | — | 未驗證 |
 
-## 開著的 PR（00:40 查）
+## 進行中工作與下一步
+1. **Claude（Native）**，順序：C-1 → C-3 → C-2 → 指令 1.5 秒延遲 → #62 審查問題。
+   - #62（head 078d3a39，未合併未部署）：F1 同一輪同角色第二個指令不會提前推（多等 398 ms），修在 #62；F2 在已合併 #61，沒人看的角色戰鬥環狀緩衝無上限，另開小 PR。
+   - #62 合併條件：重審 PASS，且第 5 項非正式環境 20 次 p50 < 1 秒。
+2. **Codex（Web）**：C-8（#227）→ C-7；C-1 Web 遮罩加上限；#221 第一輪已推 8c3d4785 等重審；#222 修正；#225（指令寫入接 wake）01:05 已合併，部署另排。
+3. **roBrowser 方式重寫**：規格 [G211_ROBROWSER_SPEC.md](./G211_ROBROWSER_SPEC.md)（PR #226，10619bbc）。仍在釐清 6 項待確認，**尚未開工實作**。前置：指令延遲與 HP 漏推先修好。
+4. **戰鬥紀錄推送（G8L-285）**：#61 已合併 d6ec39bc **未部署**；需 F2 修正＋gate 2＋與 #222 一起做真實 Native 重連測試；Native 先上、Web 後上，一次一項。
+5. I-18（dashboard 重啟後首包 15.7 秒）無法重現，保持開啟；本次 preload 369 ms。
+
+## 開著的 PR 與 main（01:14 gh 實查）
+main：terminal-arpg 10619bbc（#226）；ghost-island-rathena d6ec39bc（#61）。
+
 terminal-arpg：
-- #222 G8L-285 戰鬥 frame 消費模組（fix/G8L-285-combat-log）— 筆記 review CLEAN，待 211 後接 relay
-- #221 G8L-211 RCA Web 後端修正（fix/G8L-211-rca-web）— I-09/I-14 PASS，I-08/I-10/I-07 頁面端待修＋rebase
-- #216 G8L-211 server-side command guard（fix/G8L-211-server-guard）
-- #176 G8L-211 LOG 僅顯示新確認（fix/G8L-211-log-confirm-order）
-（GitHub reviewDecision 皆空；review 結果記在本機報告。）
+| PR | 分支 | head | 說明 |
+|---|---|---|---|
+| #227 | fix/G8L-211-c8-heartbeat | 57fbe3c0 | C-8 心跳 |
+| #222 | fix/G8L-285-combat-log | 136c468d | 戰鬥 frame 消費（Web） |
+| #221 | fix/G8L-211-rca-web | 8c3d4785 | RCA Web 修正，等重審 |
+| #216 | fix/G8L-211-server-guard | 70929eae | server-side command guard |
+| #176 | fix/G8L-211-log-confirm-order | 83e3e1e4 | LOG 僅顯示新確認 |
 
 ghost-island-rathena：
-- #59 G8L-257 @resetstat 8h 冷卻（fix/G8L-257-resetstat-cmd）
-- #58 G8L-257 試煉腳本（fix/G8L-257-trial-scripts）
-- #48 G8L-171 倉庫來源轉蛋兌換（fix/G8L-171-B-storage-exchange）
-- #45 G8L-274 AFK 補給事件（fix/G8L-274-afk-life-logging）
-- #44 G8L-261 成長箱 Native（feat/G8L-261-combo-main）
+| PR | 分支 | head | 說明 |
+|---|---|---|---|
+| #62 | fix/G8L-211-cmd-wake-latency | 078d3a39 | 指令完成後立即推送 |
+| #59 | fix/G8L-257-resetstat-cmd | 3e622296 | @resetstat 8h 冷卻 |
+| #58 | fix/G8L-257-trial-scripts | 6c2ad66b | 試煉腳本 |
+| #48 | fix/G8L-171-B-storage-exchange | f3c8ad92 | 倉庫來源轉蛋兌換 |
+| #45 | fix/G8L-274-afk-life-logging | 4792b5ee | AFK 補給事件 |
+| #44 | feat/G8L-261-combo-main | f8ff4a66 | 成長箱 Native |
 
-open PR 分支上限 10 條。
+open PR 共 11 條（上限 10，已超 1）。
 
 ## Linear 狀態（唯讀查詢）
 - In Progress 73 張；已封存 113 張 Done/Canceled（誤封 19 張子卡已還原）。不要開自動封存；封存時檢查子卡。
@@ -76,8 +112,11 @@ open PR 分支上限 10 條。
   - g211-gate2\GATE2-run5.md（5/6 PASS，第 5 項為 Native 問題）
   - rv-native-61\REPORT.md
   - g211-deploy\mapresult.md；回執 .local\ro-stack\logs\g211-map-7b35c38-*.json；舊 map 備份 g211-deploy\map\…\prev
+  - g211-deploy\accept（00:58 驗收證據）、g211-measure\active-run1（01:09 雙向）
+  - g211-cmd-wake\RCA.md、g211-fixture-wake\REVIEW62-RESULT.md
 
 ## 待使用者決定
-- 目前無必須使用者決定的事項（合併、部署由專案管家決定）。
+- 合併、部署由專案管家決定。
 - 掛機回世界樹滿血（HP）玩法仍待使用者決策（見 Linear「掛機補給玩法決策」卡）。
 - Linear 是否升級付費方案（使用者曾詢問，未定）。
+- G8L-211 卡名被改成「Native 指令延遲」，要不要改回原標題。
