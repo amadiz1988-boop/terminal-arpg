@@ -1,3 +1,9 @@
+## 2026-10-17 01:17 (Taipei) G8L-211 RESULT #221 修審查 F1/F2 (Codex 管家)
+- 視窗 g221-fix1 完成，一般 push：head 8c3d4785（F1 9a934033：落後 revision/跨 epoch 的 controller.actions 不再覆蓋較新 Native 狀態；F2 8c3d4785：QUEUED 沿原 commandId 等推送終態，解除按鈕並更新 automationNotice）。
+- 測試：RCA＋automation 28/0；notify 399 PASS/0 FAIL/1 SKIP；vitest 326/0；oxlint 新增 0；no-polling PASS；結構預算 PASS；diff --check PASS。
+- 偏差：首輪 notify 誤跑 5 個 headless Chrome 案例（違反不開瀏覽器），已中止，最終回歸排除 Chrome 案例。
+- 下一步：sol-high 雙審查（logic＋perf）。依專案管家 01:04，#221 不合併。
+
 ## 2026-10-17 01:14 (Taipei) G8L-211 START RCA active 1500ms + roBrowser Q2/Q4 (read-only)
 - model=grok-bot-executor effort=default (requested claude-opus-5-5 medium: not available to this executor; read by executor directly)
 - Native read-only worktree E:\codex-task-data\g211-measure\wt-ro @ origin/main d6ec39bc; Web read via git show origin/main 10619bbc8. No prod dir/DB/conf, no 8788, no code change.
