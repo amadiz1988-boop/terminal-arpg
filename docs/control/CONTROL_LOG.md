@@ -1,3 +1,7 @@
+## 2026-10-16 16:21:26 (UTC+8) G8L-211 START Native PR #55 batch A (B76 position, B84 service.state cold fields, B85 inv/equip rows, r14e3 kills) model=claude-sonnet-5-5 medium (fix, pid 22644) / claude-opus-5-5 medium (verify)
+
+Base e260892 + ba95535 (s10 aux lane, verified in this batch). Each item: test fails before, passes after. Log-only 5 s safety net kept. CI red = Actions runner not assigned (all PRs), not waited on. Mapping: A=B76,B84,B85,kills; B=B81,B82,B87; C=B77,B78,B79,B80; D=B83+rest.
+
 2026-10-16 16:19 G8L-211: #211 merge origin/main START（專案管家 16:17）在 3b9fa903 上 git merge --no-ff origin/main 1ec2bd36（不 rebase、不 force），衝突 4 檔：auction-client.mjs、poc/auction-v1/live-bootstrap.mjs、world-tree-return.mjs、tests/g257-gacha-close.test.ts，由 codex 解衝突＋測試＋2 項 vitest 逾時與 main 對照。另：舊 g211-audit-r14e6（對 3b9fa903）無法不強制終止，任其跑完，結果標為已被取代不採計 model=gpt-6.1-sol effort=high
 
 2026-10-16 16:10 G8L-211: #211 r14e6 AUDIT START 獨立新 codex exec 稽核遠端 3b9fa903（資料夾 g211-audit-r14e6；方法同 r14e5＋15:28 裁定：command POST＋push 結果不計 (d)、失敗/逾時不得補讀；B04 只在連線驗證；B88 重連不重讀 /api/state；Native 缺口列 55-TODO 等 #55 r7）model=gpt-6.1-sol effort=high
