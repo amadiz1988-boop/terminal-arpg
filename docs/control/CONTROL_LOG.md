@@ -1,3 +1,7 @@
+## 2026-10-16 08:57:08 (UTC+8) G8L-211 PUSH START Native fix/G8L-211-step6-native @054f1f6c (new remote branch, base main e92d0c69)
+
+ghost-island-rathena, worktree C:\Users\Administrator\.codex\worktrees\g211-step6-native. One commit 054f1f6c「result wake V2 (PA_RESULT_V2 <char_id>) behind PERSISTENT_AGENT_RESULT_WAKE_FORMAT, default V1」. Only the committed head is pushed; uncommitted edits in the worktree (clif.cpp, pc.cpp, persistent_agent.cpp/.hpp) are left untouched and not pushed. Normal push, no force, no PR.
+
 ## 2026-10-16 08:56:20 (UTC+8) G8L-257 CORRECTION r10 PUSH START d6d3a9b3 (事後更正)
 
 更正：08:27:31 的 G8L-257 PUSH START（clog commit d6d3a9b3，「PR #206 r10 fix/G8L-257-gacha-x2 a75d0505→b598d596」）記錯。a75d0505→b598d596 是已在 08:08:43 START、08:21:52 RESULT 完成的 gx10，08:27 當時並沒有任何推送。該 START 作廢，不需要對應的 RESULT。本條只新增，不改舊條目。
