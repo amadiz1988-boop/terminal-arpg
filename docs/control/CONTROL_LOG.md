@@ -1,3 +1,7 @@
+## 2026-10-16 08:40:04 (UTC+8) G8L-211 START r8 TRANSITIONAL cold-field reload (PR #211, on 3a131c8f)
+
+主動通知討論 approved a transitional low-frequency reload so #211 can deploy before step 6: refresh ONLY unpushed cold fields (levels/exp, job/class, name, skillPoint, supplyCycle, grindTarget, farm stats, combatStream, world/health, domainRevisions/freshness, derived panels, item details beyond i/id/n); never position/phase/HP/SP/Zeny/weight/item counts. Per viewed character only, >=30 s, never all viewers. Marked TRANSITIONAL (step 6 removal list), covered by step 8 anti-polling check. cid-less result wake still must not wake all. Sonnet 5.5 medium fix, Opus 5.5 medium verify. Same branch, no force, no merge/deploy/reviews.
+
 ## 2026-10-16 08:39:26 (UTC+8) G8L-112 DEPLOY START FxOff: restore ops/ro-stack/stack.config.psd1 from deployFxOn backup (F158C85F; removes WebTestFixtureCommandsEnabled). Only this file backed up (current 0072D493 -> deployFxOff\backup). Detached dashboard restart. No open 211 deploy.
 
 ## 2026-10-16 08:38:15 (UTC+8) G8L-211 PUSH RESULT fix/G8L-211-position-snapback 8fe79746..3a131c8f
