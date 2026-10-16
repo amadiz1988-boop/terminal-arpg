@@ -19,10 +19,26 @@
   const visibility = () => document.visibilityState === 'hidden' ? 'hidden' : 'visible';
   const correlationId = () => `corr_${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`.slice(0, 96);
   function eligible() { return globalThis.__webExperienceTelemetryConfig?.enabled === true && globalThis.__webExperienceTelemetryConfig?.eligible === true; }
+  // The server rejects request bodies over 8192 bytes (413). Split one flush into
+  // bodies that each fit; an event too large even alone is sent without context or
+  // dropped. Called only from user/page events; there is no timed upload.
+  const MAX_BODY_BYTES = 8192;
+  const bodyBytes = (events) => encodeURIComponent(JSON.stringify({ events })).replace(/%[0-9A-F]{2}/g, 'x').length; // UTF-8 bytes
+  function batches(events) {
+    const out = []; let current = [];
+    for (let event of events) {
+      if (bodyBytes([event]) > MAX_BODY_BYTES) { event = { ...event, context: { truncated: true } }; if (bodyBytes([event]) > MAX_BODY_BYTES) continue; }
+      if (current.length && bodyBytes([...current, event]) > MAX_BODY_BYTES) { out.push(current); current = []; }
+      current.push(event);
+    }
+    if (current.length) out.push(current);
+    return out;
+  }
   function flush() {
     if (!queue.length || !eligible()) return;
-    const events = queue.splice(0, queue.length);
-    fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events }) }).catch(() => {});
+    for (const events of batches(queue.splice(0, queue.length))) {
+      fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events }) }).catch(() => {});
+    }
   }
   function record(domain, metric, value, unit = 'ms', context = {}) {
     if (!eligible() || !Number.isFinite(Number(value)) || Number(value) < 0) return;
