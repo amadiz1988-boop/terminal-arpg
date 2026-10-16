@@ -1,3 +1,6 @@
+G8L-211 FIX C PR #219 RE-REVIEW 4 START gate 1 (model=gpt-6.1-sol effort=high)
+Fix round 5 pushed 1f630e343dd41131eac1b3f52a092c692443bc65 (wait end restores only SSE/watchdog, skips the quest-page read; regression test). Gate 1 re-review 4 of PR #219 @1f630e34 started (read-only), incl. check that new tabs/reconnects send SUB only (Claude 22:03 rule): E:\codex-task-data\rv-web-219-r4\REVIEW.md. Gate 2 window got Claude 22:03 env info (INFO-2203.md).
+
 G8L-211 NATIVE PR #60 RE-REVIEW RESULT (model=gpt-6.1-sol effort=high)
 Re-review of Native PR #60 @91b7fa52: FAIL. MAJOR N-03 not complete: notify_tcp.hpp:422 sequence A SUB 7 t -> newer B SUB 7 t -> A SUB 7 t again: A still takes ownership back, TAKEN to B, full queued; line 390 also rejects same-token RESUME from the newer connection. MINOR test-pa-notify.cpp:1011/904: no old-connection re-SUB case; test encodes rejecting the newer connection RESUME as expected. N-02 fixed (overflow/malformed seq ignored, boundary tests); old UNSUB/disconnect protection present. MSVC /Zs passes. Not merged; returned to Claude. Note Claude 22:03 rule: old-connection RESUME always TAKEN, only SUB takes over - the A re-SUB case must be judged against that rule.
 
