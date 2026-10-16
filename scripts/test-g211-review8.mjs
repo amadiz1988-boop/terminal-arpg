@@ -108,20 +108,21 @@ test('r8 A-R1 missing full never sends fallback state or clears REJECT', async (
     b.transport.emit(full(1, { hp: [20, 100] }));
   } finally { b.close(); }
 });
-test('r8 A-R1 control: flag-off legacy state still confirms the stream', async () => {
+test('r8 A-R1 control: missing Native relay rejects instead of confirming legacy state', async () => {
   const h = controlFixture(), c = h.c;
   c.stateStreamSession = createStreamSession(() => 'page.a');
-  const broker = new StateSseBroker({ changeCheckMs: 60000, heartbeatMs: 60000, loadState: async () => ({ status: 200, body: { character: { charId: 7 }, derived: {}, baseExpGained: 0, jobExpGained: 0 } }) });
-  try {
-    vm.runInContext('openStateStream()', c);
-    const r = response(); broker.subscribe({ response: r, accountId: 7, characterId: 7, optIn: true, token: 'page.a' });
-    await settle();
-    assert.ok(!r.writes.some(x => x.includes('id: fallback')));
-    assert.ok(r.writes.some(x => x.includes('event: state\n') && x.includes('id: legacy\n')), 'legacy state resets the SSE id');
-    deliver8(r, h.streams.at(-1));
-    assert.equal(c.stateStreamSession.connect().resume, true);
-  } finally { for (const v of [...broker.viewers]) broker.close(v); }
+  let reads = 0;
+  const broker = new StateSseBroker({loadState: async () => {reads++; return {status: 200, body: {character: {charId: 7}}};}});
+  vm.runInContext('openStateStream()', c);
+  const r = response();
+  assert.equal(broker.subscribe({response: r, accountId: 7, characterId: 7, optIn: true, token: 'page.a'}), false);
+  await settle();
+  assert.equal(reads, 0);
+  assert.equal(broker.viewers.size, 0);
+  assert.ok(!r.writes.some(x => x.includes('event: state')));
+  assert.equal(h.streams.at(-1).listeners?.state, undefined);
 });
+
 test('r8 A-R2 HP-only deltas keep the position version; map/x/y and full bump it', () => {
   const h = appFixture();
   h.client.handle('full', full(1, { map: 'field', x: 1, y: 1 }));

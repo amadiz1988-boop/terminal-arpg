@@ -1,3 +1,4 @@
+import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211: the state push must reach the browser in under 1 s. Budget (Web side): hub delta = Native's own
 // coalescing (300 ms) + a few ms of hops; command-result wake = wakeLoadIntervalMs + one /api/state load + hops.
@@ -30,7 +31,7 @@ test('the old 1 s throttle on wake loads exceeds the budget (the measured produc
 
 test('tracing is off by default and an unsubscribed broker does no work on a wake', async () => {
   let loads = 0;
-  const broker = new StateSseBroker({ loadState: async () => { loads += 1; return { status: 200, body: {} }; } });
+  const broker = new StateSseBroker({ relay: nativeTestRelay(), loadState: async () => { loads += 1; return { status: 200, body: {} }; } });
   assert.equal(broker.trace, false);
   broker.wake();
   wakeForAction(broker, 7);
@@ -42,7 +43,7 @@ test('tracing is off by default and an unsubscribed broker does no work on a wak
 
 test('a wake for one character only reloads that character\'s viewers at the fast interval', async () => {
   const starts = new Map();
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 50,
     loadState: async (viewer) => { starts.set(viewer.characterId, (starts.get(viewer.characterId) ?? 0) + 1); return { status: 200, body: { character: { charId: viewer.characterId }, n: Math.random() } }; },
     log: () => {},
@@ -51,7 +52,7 @@ test('a wake for one character only reloads that character\'s viewers at the fas
   const writes = new Map(ids.map((id) => [id, 0]));
   for (const id of ids) {
     const response = { writeHead() {}, end() {}, once() {}, write() { writes.set(id, writes.get(id) + 1); return true; } };
-    broker.subscribe({ response, accountId: id, characterId: id, optIn: false, token: 'tok-' + id + '-aaaaaa' });
+    broker.applySettings({delta: true}); broker.subscribe({ response, accountId: id, characterId: id, optIn: true, token: 'tok-' + id + '-aaaaaa' });
   }
   await sleep(150);
   const before = new Map(starts);

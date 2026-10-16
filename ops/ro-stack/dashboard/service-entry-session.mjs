@@ -34,7 +34,7 @@ export class ServiceEntrySession {
     };
     try {
       if (!Number.isSafeInteger(charId) || charId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
-      let intent;
+      let intent, result;
       const pending = this.storage.getItem(key(charId));
       const settled = restore && !pending ? this.storage.getItem(readyKey(charId)) : null;
       const raw = pending || settled;
@@ -49,20 +49,19 @@ export class ServiceEntrySession {
         presentation = savedPresentation ?? 'FULL';
         if (presentation === 'FULL' && !settled) startMedia();
       } else {
-        let [{ownership}, controller] = await Promise.all([
-          this.request(`/api/ro/agents/${charId}/ownership`),
-          this.request(`/api/ro/agents/${charId}/controller`)]);
+        let {ownership} = await this.request(`/api/ro/agents/${charId}/ownership`);
+        let controller = controllerHint;
         if (!current()) return false;
         if (ownership?.charId === charId && ownership.agentMode === 'SERVICE_FAILED') {
           // A failed earlier service keeps the character in SERVICE_FAILED and Native refuses new
           // entries. Release it with the player's own stop command, then enter on the fresh revision.
-          await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
+          const stopped = await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
             body:JSON.stringify({action:'stop'})});
-          // One read after Stop. An unsettled ownership requires the player's next explicit retry.
-          ({ownership} = await this.request(`/api/ro/agents/${charId}/ownership`));
+          // Stop must carry its projection; no post-action readback.
+          ownership = stopped.ownership;
           if (!current()) return false;
           if (ownership?.agentMode !== 'PERSISTENT_IDLE') throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
-          controller = await this.request(`/api/ro/agents/${charId}/controller`);
+          controller = stopped.controller;
           if (!current()) return false;
         }
         // Native service_enter interrupts supply/combat and owns teleport/fees.
@@ -79,7 +78,7 @@ export class ServiceEntrySession {
         if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
         this.storage.setItem(key(charId), JSON.stringify(intent));
         try {
-          await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
+          result = await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
             method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
         } catch (error) {
           // Definitive admission failures have no queued operation. Ambiguous
@@ -92,35 +91,37 @@ export class ServiceEntrySession {
       }
       if (current()) {
         if(media && mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
-        let result;
-        const commandPath = `/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`;
-        try { result = await this.request(commandPath); }
-        catch (error) {
-          if (!current() || error.status !== 404 || settled) throw error;
-          // Lost POST before admission: replay the SAME persisted intent once.
-          // Native/Web dedupe keeps it one logical operation even if admission raced.
-          const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
-          if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
-          await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
-            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
-          if (!current()) return false;
-          result = await this.request(commandPath);
+        // A resumed intent gets one lookup. A new intent consumes its POST result.
+        // A missing admission on an explicit retry may replay the same ID once;
+        // its POST response is consumed directly, without a second lookup.
+        if (!result) {
+          try {result = await this.request(`/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`);}
+          catch (error) {
+            if (!current() || error.status !== 404 || settled) throw error;
+            if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
+            const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
+            result = await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
+              method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+          }
         }
-        let {command} = result;
-        if (['QUEUED','ACCEPTED'].includes(command?.status)) command = await waitForCommand(commandResults(), intent.commandId, {timeoutMs: 90000}) ?? command;
+        const ready = command => serviceEntryReady(command, command?.snapshot, intent, command?.controller);
+        const failed = command => ['REJECTED','FAILED','CANCELLED'].includes(command?.status);
+        let command = result?.command ? {...result.command,
+          snapshot: result.snapshot ?? result.command.snapshot,
+          controller: result.controller ?? result.command.controller} : null;
+        if (!ready(command) && !failed(command)) command = await waitForCommand(commandResults(), intent.commandId,
+          {timeoutMs: 90000, until: row => row.charId === charId && (ready(row) || failed(row))}) ?? command;
         if (!current()) return false;
         if (command?.commandId !== intent.commandId || command.charId !== charId || command.action !== 'service_enter')
           throw Error('SERVICE_RECEIPT_MISMATCH');
-        if (command.status === 'REJECTED') {
+        if (failed(command)) {
           this.storage.removeItem(key(charId)); throw Error(command.reasonCode || 'SERVICE_ENTRY_REJECTED');
         }
         if (command.status === 'CONFIRMED') {
           terminalConfirmed = true;
-          const readback = () => Promise.all([this.request(`/api/${serviceKind.toLowerCase()}${serviceKind === 'MERCHANT' ? '?view=state' : ''}`),
-            this.request(`/api/ro/agents/${charId}/controller`)]);
           if (!settled && command.receipt?.entryMode !== 'SAME_MAP') startMedia();
           await media;
-          const [snapshot, controller] = await readback();
+          const {snapshot, controller} = command;
           if (!current()) return false;
           if (serviceEntryReady(command, snapshot, intent, controller)) {
             // A new entry needs the validated same-Hub receipt to waive its film.
@@ -132,7 +133,7 @@ export class ServiceEntrySession {
             if (!current() || mediaResult === 'cancelled') return false;
             if(mediaResult !== 'ended' && mediaResult !== 'restored' && !(mediaResult === 'local' && command.receipt.entryMode === 'SAME_MAP'))
               throw Error('SERVICE_ANIMATION_INCOMPLETE');
-            // The single readback above follows media completion, so it gates mount.
+            // The authoritative response/push projection and receipt gate mount.
             const [latest, latestController] = [snapshot, controller];
             if (!current()) return false;
             if (serviceEntryReady(command, latest, intent, latestController)) {

@@ -478,17 +478,19 @@ test('C3 [Rd]: only a valid Native full unlocks: an API fallback state, an unpar
   assert.ok(!h.streams.at(0).url.includes('full=1'), 'the first (unlocked) open does not ask for a forced full');
 });
 
-test('C3: when not locked, a fallback state is shown but never touches the lock; a legacy state still unlocks after it is applied', async () => {
+test('C3: fallback and legacy state frames are ignored both unlocked and locked; only Native full recovers', async () => {
   const h = fixture();
   h.fire('full', FULL);
   const before = h.refreshes.length;
-  h.fire('state', { character: { charId: 7 } }, 'fallback');
-  assert.equal(h.refreshes.length, before + 1, 'shown');
-  h.streams.at(-1).onerror();
-  h.timers.at(-1).fn();
-  h.fire('state', { character: { charId: 7 } }, 'legacy');
+  h.fire('state', {character: {charId: 7}}, 'fallback');
+  assert.equal(h.refreshes.length, before);
+  h.streams.at(-1).onerror(); h.timers.at(-1).fn();
+  h.fire('state', {character: {charId: 7}}, 'legacy');
   await sleep(5);
-  assert.equal(locked(h), false, 'a legacy (non-Native) snapshot is the whole state and unlocks once applied');
+  assert.equal(locked(h), true);
+  assert.equal(h.refreshes.length, before);
+  h.fire('full', {...FULL, seq: FULL.seq + 1});
+  assert.equal(locked(h), false);
 });
 
 // ---- D6: real on-screen latency in headless Chrome (state label, HP, zeny, item count) -----------------------------------------

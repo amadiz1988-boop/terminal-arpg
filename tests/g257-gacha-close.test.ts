@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
@@ -130,7 +131,8 @@ describe('G8L-257 gacha result X', () => {
     } finally {
       socket?.close();
       if (chrome.exitCode === null) { chrome.kill(); await once(chrome, 'exit'); }
-      rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      // Async removal lets Windows release the browser profile handles between retries.
+      await rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   }, 45000);
 });

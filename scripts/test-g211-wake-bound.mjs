@@ -1,3 +1,4 @@
+import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 // G8L-211: PA_RESULT_V1 is identity-free, so a bare wake() reaches only viewers whose character has an expectWake hint; the load queue must stay fair.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -8,7 +9,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function rig({ viewers, loadMs, stateOf, wakeLoadIntervalMs = 200 }) {
   const loads = new Map();
   const frames = new Map();
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs, maximumConcurrentLoads: 8,
     loadState: async (viewer) => {
       loads.set(viewer.characterId, (loads.get(viewer.characterId) ?? 0) + 1);
@@ -18,8 +19,8 @@ function rig({ viewers, loadMs, stateOf, wakeLoadIntervalMs = 200 }) {
     log: () => {},
   });
   for (let id = 1; id <= viewers; id += 1) {
-    const response = { writeHead() {}, end() {}, once() {}, write(chunk) { if (String(chunk).includes('event: state')) frames.set(id, [...(frames.get(id) ?? []), { at: Date.now(), body: String(chunk) }]); return true; } };
-    broker.subscribe({ response, accountId: id, characterId: id, optIn: false, token: 'tok-' + id + '-aaaaaa' });
+    const response = { writeHead() {}, end() {}, once() {}, write(chunk) { if (String(chunk).includes('event: patch')) frames.set(id, [...(frames.get(id) ?? []), { at: Date.now(), body: String(chunk) }]); return true; } };
+    broker.applySettings({delta: true}); broker.subscribe({ response, accountId: id, characterId: id, optIn: true, token: 'tok-' + id + '-aaaaaa' });
   }
   const close = () => { for (const viewer of [...broker.viewers]) broker.close(viewer); };
   return { broker, loads, frames, close };

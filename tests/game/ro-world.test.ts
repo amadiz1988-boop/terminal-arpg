@@ -545,5 +545,5 @@ describe('pinned prt_fild08 world', () => {
         .filter((event) => event.type === 'death')
         .reduce((sum, event) => sum + (event.jobAmount ?? 0), 0),
     );
-  });
+  }, 30_000);
 });

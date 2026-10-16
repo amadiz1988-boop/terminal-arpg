@@ -124,7 +124,6 @@ function mergeQueuedCombat(left, right, maxLines) {
 
 export class CombatSseBroker {
   constructor({
-    loadFrame,
     tickMs = 200,
     heartbeatMs = 20_000,
     resumeWindowMs = 30_000,
@@ -136,8 +135,6 @@ export class CombatSseBroker {
     maximumViewersPerCharacter = 8,
     clock = Date.now,
   } = {}) {
-    if (typeof loadFrame !== 'function') throw new TypeError('loadFrame required');
-    this.loadFrame = loadFrame;
     this.tickMs = tickMs;
     this.heartbeatMs = heartbeatMs;
     this.resumeWindowMs = resumeWindowMs;
@@ -334,7 +331,7 @@ export class CombatSseBroker {
     });
     this.writeRaw(viewer, ready);
     if (!hub.timer) {
-      // Transport keepalive only. Never calls loadFrame or another read path.
+      // Transport keepalive only. Performs no state or log reads.
       hub.timer = setInterval(() => {
         for (const current of [...hub.viewers.values()]) this.writeRaw(current, `: heartbeat ${this.clock()}\n\n`);
       }, this.heartbeatMs);

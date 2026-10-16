@@ -230,16 +230,15 @@ export class StateSseBroker {
     this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, degraded: 0 };
   }
 
-  // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
-  // (newest wins, the older gets `taken`) and, with the flag on, uses pushed full/delta. Legacy clients
-  // (no opt-in) keep the old behaviour. `resume` re-claims the character with an existing token.
+  // Only Native full/delta clients are admitted. One connection holds the character;
+  // `resume` reclaims an existing token without taking another holder over.
   subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false, forceFull = false, sessionHash = null, presenceId = null }) {
-    if (!this.settings.enabled) {
+    if (!this.settings.enabled || !this.settings.delta || !optIn || !this.relay) {
       response.writeHead(503, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers });
       response.end(JSON.stringify({ error: 'state_stream_disabled' }));
       return false;
     }
-    const delta = optIn && Boolean(this.relay) && this.settings.delta;
+    const delta = true;
     characterId = Number(characterId);
     if (optIn) {
       if (!validToken(token)) { token = randomUUID(); resume = false; }
@@ -416,19 +415,13 @@ export class StateSseBroker {
       viewer.response.once?.('drain', () => {
         viewer.congested = false;
         if (viewer.closed) return;
-        if (viewer.delta) {
-          const mirror = this.relay.mirror(viewer.characterId);
-          // The drain full is Native's mirror plus the body the viewer already holds: no re-read after it.
-          if (mirror) { this.hotFull(viewer, mirror, 'drain'); return; }
-          if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
-          else {
-            this.requireFull(viewer, 'drain');
-            this.relay.requestSnapshot(viewer.characterId);
-          }
-          return;
+        const mirror = this.relay.mirror(viewer.characterId);
+        if (mirror) { this.hotFull(viewer, mirror, 'drain'); return; }
+        if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
+        else {
+          this.requireFull(viewer, 'drain');
+          this.relay.requestSnapshot(viewer.characterId);
         }
-        viewer.hash = null; viewer.dirty = !viewer.gone;
-        void this.flush([viewer]);
       });
     }
     return true;
@@ -559,8 +552,7 @@ export class StateSseBroker {
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           // A pushed viewer is vouched for by the live hub mirror (no periodic reload keeps lastSuccessAt fresh).
           const pushed = viewer.delta && this.relay?.healthy && mirror;
-          // A legacy viewer is never reloaded on a timer, so its last load says nothing about the link: it is vouched for until a load fails.
-          const vouched = viewer.delta ? pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs) : viewer.failures === 0;
+          const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);
           if (vouched && !viewer.congested && !viewer.degraded) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
@@ -738,11 +730,11 @@ export class StateSseBroker {
       this.activeWakeLoads -= 1;
       state.running = false;
       if (!this.byCharacter.has(characterId)) this.wakeReads.delete(characterId);
-      else if (state.again) this.scheduleWakeRead(characterId);
       for (const queued of this.wakeQueue) {
         if (this.activeWakeLoads >= this.maximumConcurrentWakeLoads) break;
         void this.runWakeRead(queued);
       }
+      if (this.byCharacter.has(characterId) && state.again) this.scheduleWakeRead(characterId);
     }
   }
 
@@ -838,8 +830,7 @@ export class StateSseBroker {
     for (const i of missed) this.log(safetyMissLine({ characterId: id, field: SAFETY_FIELD_PATHS[i], server: db[i], native: native[i], detectedAt, epoch: mirror.epoch, seq: mirror.seq, serverVersion: sample?.version ?? null }));
   }
 
-  // Pushed viewer after a /api/state load. true = handled; false = write the legacy `state`
-  // event (the hub never answered, or the mirror is untrusted) so the page still updates.
+  // A connect/action read supplies cold fields only alongside a trusted Native mirror.
   // A full is written only when one is required (a requested baseline, or no earlier body); otherwise only the changed fields.
   writeFull(viewer, body, hash, wakeAt = 0, previous = undefined) {
     const mirror = this.relay.mirror(viewer.characterId);
@@ -934,8 +925,7 @@ export class StateSseBroker {
       ]);
       if (viewer.closed || viewer.gone) return;
       if (wakeAt) this.sample('wake-load', this.clock() - viewer.lastLoadAt);
-      // Session gone (logout): end the stream; the client falls back to its
-      // poll, which handles the auth error as before.
+      // An unauthorized connect/action response ends the stream.
       if (result.status !== 200) return this.close(viewer);
       // Character switch: the replay now answers for another character. Close so
       // the client reconnects and the stream is re-keyed.
@@ -963,20 +953,8 @@ export class StateSseBroker {
       this.bumpBodyGen(viewer.characterId);
       const hash = stateHash(result.body);
       const frames = this.metrics.frames;
-      if (viewer.delta && this.writeFull(viewer, result.body, hash, wakeAt, previous)) {
-        if (wakeAt && this.metrics.frames !== frames) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(viewer.characterId); }
-        return;
-      }
-      if (hash === viewer.hash) {
-        this.metrics.unchanged += 1;
-        return;
-      }
-      viewer.hash = hash;
-      this.metrics.frames += 1;
-      // One-shot response for the broker's non-Native adapter. The Dashboard
-      // route requires Native push and never admits this adapter.
-      this.write(viewer, encodeSseEvent({ event: 'state', id: 'legacy', data: result.body }));
-      if (wakeAt) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(viewer.characterId); } // the wake reload showed the change: the anonymous hint is spent
+      this.writeFull(viewer, result.body, hash, wakeAt, previous);
+      if (wakeAt && this.metrics.frames !== frames) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(viewer.characterId); }
     } catch (error) {
       this.metrics.errors += 1;
       if (error?.timeout) this.metrics.timeouts += 1;

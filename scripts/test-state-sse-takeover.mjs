@@ -76,13 +76,14 @@ test('hub down: the mirror is untrusted, pushed viewers get no periodic reload /
   delete body.n;
 });
 
-test('flag off: legacy viewers never react to fingerprint changes', async () => {
+test('flag off: legacy viewers are rejected and fingerprint changes do no work', async () => {
   let now = 1_000_000;
   let fingerprint = { legacy: 'A|B|C|D|m|1|2', full: 'A|B|C|D|m|1|2|10|5|100|700' };
   const n = node({ flag: false, clock: () => now, refreshMs: 10_000_000, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
   const response = n.open({ legacy: true });
   await sleep(10);
-  assert.equal(frames(response, 'state').length, 1);
+  assert.equal(frames(response, 'state').length, 0);
+  assert.equal(n.loads, 0); assert.equal(n.broker.viewers.size, 0);
   await n.broker.tick(); // baseline
   const loadsBefore = n.loads;
   for (const tail of ['|9|5|100|700', '|10|4|100|700', '|10|5|99|700', '|10|5|100|699']) {
@@ -116,11 +117,12 @@ test('flag off: plain-string fingerprint changes also never reload', async () =>
   closeAll(n.broker);
 });
 
-test('delta is opt-in per viewer: an old client stays on legacy state frames while the flag is on, a new one is pushed', async () => {
+test('delta is required: an old client is rejected while a new one receives Native pushes', async () => {
   const n = node();
   const old = n.open({ legacy: true });
   await sleep(10);
-  assert.equal(frames(old, 'state').length, 1);
+  assert.equal(frames(old, 'state').length, 0);
+  assert.equal(old.writableEnded, true); assert.equal(n.loads, 0);
   assert.equal(n.transport.subs.size, 0, 'legacy viewer does not subscribe to the hub');
   const fresh = n.open({ accountId: 2 });
   n.transport.emit(full(1));
@@ -130,25 +132,20 @@ test('delta is opt-in per viewer: an old client stays on legacy state frames whi
   n.transport.emit(delta(2, { zeny: 1 }));
   assert.equal(frames(old, 'delta').length + frames(old, 'full').length, 0, 'old client never sees full/delta');
   assert.equal(frames(fresh, 'delta').length, 1);
-  assert.equal(n.broker.viewers.size, 2, 'a legacy viewer is not part of the single-connection rule');
+  assert.equal(n.broker.viewers.size, 1, 'only the Native subscriber is admitted');
   closeAll(n.broker);
 });
 
-test('flag off + new client: legacy state frames, no hub, but the single-connection rule still applies', async () => {
-  const n = node({ flag: false });
-  const a = n.open();
+test('flag off rejects new clients and resumes without loading or attaching the hub', async () => {
+  const n = node({flag: false});
+  for (const options of [{}, {}, {token: 'tok-1-aaaaaa', resume: true}]) {
+    const r = n.open(options);
+    assert.equal(r.writableEnded, true);
+    assert.equal(frames(r, 'state').length + frames(r, 'full').length + frames(r, 'taken').length, 0);
+  }
   await sleep(10);
-  assert.equal(frames(a, 'state').length, 1);
-  const b = n.open();
-  n.transport.emit(full(1));
-  await sleep(10);
-  assert.equal(frames(a, 'taken').length, 1);
-  assert.equal(frames(b, 'state').length, 1);
-  assert.equal(n.transport.subs.size, 0);
-  assert.equal(n.relay.channels.size, 0);
-  const resumed = n.open({ token: 'tok-1-aaaaaa', resume: true });
-  assert.equal(frames(resumed, 'taken').length, 1, 'a connection that lost the character stays out without a hub');
-  closeAll(n.broker);
+  assert.equal(n.loads, 0); assert.equal(n.broker.viewers.size, 0);
+  assert.equal(n.transport.subs.size, 0); assert.equal(n.relay.channels.size, 0);
 });
 
 test('a last id for another character is ignored and the connect gets a full', async () => {

@@ -63,7 +63,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     return read(account, charId, id);
   };
   const api = runInNewContext([
-    between('async function withStatCommandLock(', '\nasync function waitForCharacterCommandResult('),
+    between('async function withStatCommandLock(', '\nfunction rejectedStatResult('),
     between('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand('),
     between('async function queueOwnershipCommand(', '\n// P2I canonical job-commit'),
     '({withStatCommandLock, queueOwnershipCommand})',

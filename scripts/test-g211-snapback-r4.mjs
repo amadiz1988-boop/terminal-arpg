@@ -1,3 +1,4 @@
+import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 snapback r4: Native send time vs relay receive time, client position watermark, wake received during a read.
 import assert from 'node:assert/strict';
@@ -45,13 +46,13 @@ test('client: a stale live-position poll after a full with pt is rejected', () =
 test('identified wake received while an unchanged read is in flight keeps a fast reload: worst latency < 1000 ms with 300 ms loads', { timeout: 15_000 }, async () => {
   let version = 0;
   const frames = [];
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200,
     loadState: async () => { const snapshot = version; await sleep(300); return { status: 200, body: { character: { charId: 1 }, state: snapshot } }; },
     log: () => {},
   });
-  const response = { writeHead() {}, end() {}, once() {}, write(chunk) { if (String(chunk).includes('event: state')) frames.push({ at: Date.now(), body: String(chunk) }); return true; } };
-  broker.subscribe({ response, accountId: 1, characterId: 1, optIn: false, token: 'tok-1-aaaaaa' });
+  const response = { writeHead() {}, end() {}, once() {}, write(chunk) { if (String(chunk).includes('event: patch')) frames.push({ at: Date.now(), body: String(chunk) }); return true; } };
+  broker.applySettings({delta: true}); broker.subscribe({ response, accountId: 1, characterId: 1, optIn: true, token: 'tok-1-aaaaaa' });
   await sleep(1500);
   wakeForAction(broker, 1); // W1: the read starts and finds nothing new
   await sleep(150);

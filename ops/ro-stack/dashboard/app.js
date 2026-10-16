@@ -5564,28 +5564,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stateStreamSession.rejected?.();
     $('#automationNotice').textContent = '連線名額已滿，稍後自動重試';
   });
-  stream.addEventListener('state', (event) => {
-    if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    // A pushed-mode API fallback (id 'fallback') never confirms Native ownership: while the screen is locked it is ignored
-    // outright (only a valid Native full unlocks); otherwise it is shown but never unlocks anything.
-    const fallback = event.lastEventId === 'fallback';
-    if (fallback && connectionLock?.isLocked()) return;
-    stateDeltaClient?.suspend();
-    seen();
-    try {
-      const body = JSON.parse(event.data);
-      if (!fallback) stateStreamSession.accepted?.('legacy');
-      // A legacy 'state' push is a whole snapshot: it unlocks once it has been applied.
-      // Unlock only when the snapshot was really applied; a failed apply keeps the lock and the resubscribe backoff going.
-      Promise.resolve(refresh({ full: false, pushed: body }))
-        .catch((error) => { console.error('state snapshot apply failed', error); return false; })
-        .then((applied) => {
-          if (fallback) return;
-          if (applied) connectionLock?.restored();
-          else if (stateStream === stream) { closeStateStream(); connectionDropped(); }
-        });
-    } catch {}
-  });
   stream.onerror = () => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();

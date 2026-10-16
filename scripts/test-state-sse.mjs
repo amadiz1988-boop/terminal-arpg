@@ -1,3 +1,4 @@
+import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211: /api/state SSE broker + three-label #status writer.
 import assert from 'node:assert/strict';
@@ -9,7 +10,7 @@ import { StateSseBroker, stateHash } from '../ops/ro-stack/state-sse.mjs';
 function harness({ authorized = () => true, fingerprints = () => new Map() } = {}) {
   let state = { character: { charId: 7 }, running: true, derived: { runtimePhase: 'AUTO_FARM' } };
   let loads = 0;
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     changeCheckMs: 50,
     refreshMs: 60_000,
     heartbeatMs: 60_000,
@@ -25,7 +26,7 @@ function harness({ authorized = () => true, fingerprints = () => new Map() } = {
       response.writeHead(401).end('{"error":"login_required"}');
       return;
     }
-    broker.subscribe({ request, response, accountId: 1, characterId: 7 });
+    broker.applySettings({delta: true}); broker.subscribe({ request, response, accountId: 1, characterId: 7, optIn: true });
   });
   return {
     broker, server,
@@ -47,7 +48,7 @@ function reader(response) {
     for (;;) {
       const frames = buffer.split('\n\n');
       buffer = frames.pop();
-      const found = frames.find((frame) => frame.includes(`event: ${event}`));
+      const found = frames.find((frame) => frame.includes(`event: ${event}`) && (event !== 'full' || frame.includes('\"state\"')));
       if (found) return JSON.parse(found.split('\n').find((line) => line.startsWith('data: ')).slice(6));
       const { value, done } = await iterator.next();
       if (done) return null;
@@ -72,15 +73,15 @@ test('pushes the first state, skips unchanged, pushes on wake when changed', asy
   const response = await fetch(url, { headers: { cookie: 'session=ok' }, signal: controller.signal });
   assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8');
   const next = reader(response);
-  assert.equal((await next('state')).running, true);
+  assert.equal((await next('full')).state.running, true);
   const loadsBefore = h.loads;
   wakeForAction(h.broker, 7);
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.ok(h.loads > loadsBefore);
-  assert.equal(h.broker.metrics.frames, 1, 'unchanged state is not re-sent');
+  assert.equal(h.broker.metrics.frames, 1, 'unchanged cold body is not resent');
   h.set({ character: { charId: 7 }, running: false, derived: { runtimePhase: 'IDLE' } });
   wakeForAction(h.broker, 7);
-  assert.equal((await next('state')).running, false);
+  assert.equal((await next('patch')).s.running, false);
   controller.abort();
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(h.broker.viewers.size, 0);
@@ -95,7 +96,7 @@ test('legacy fingerprint changes never trigger a read; an explicit wake still do
   const controller = new AbortController();
   const response = await fetch(url, { headers: { cookie: 'session=ok' }, signal: controller.signal });
   const next = reader(response);
-  await next('state');
+  await next('full');
   await new Promise((resolve) => setTimeout(resolve, 120));
   const loadsBefore = h.loads;
   phase = 'SUPPLY';
@@ -103,7 +104,7 @@ test('legacy fingerprint changes never trigger a read; an explicit wake still do
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(h.loads, loadsBefore, 'fingerprint does not reload legacy viewers');
   wakeForAction(h.broker, 7);
-  assert.equal((await next('state')).derived.runtimePhase, 'SUPPLY');
+  assert.equal((await next('patch')).s.derived.runtimePhase, 'SUPPLY');
   assert.ok(h.loads > loadsBefore);
   controller.abort();
   h.server.close();
@@ -115,19 +116,20 @@ test('ends the stream when the session no longer authorizes /api/state', async (
   const url = await listen(h.server);
   const response = await fetch(url, { headers: { cookie: 'session=ok' } });
   const next = reader(response);
-  await next('state');
+  await next('full');
   ok = false;
   wakeForAction(h.broker, 7);
-  assert.equal(await next('state'), null);
+  assert.equal(await next('patch'), null);
   assert.equal(h.broker.viewers.size, 0);
   h.server.close();
 });
 
 test('per-account cap rejects extra streams', async () => {
-  const broker = new StateSseBroker({ loadState: async () => ({ status: 200, body: {} }), maximumViewersPerAccount: 0 });
+  const broker = new StateSseBroker({ relay: nativeTestRelay(), loadState: async () => ({ status: 200, body: {} }), maximumViewersPerAccount: 0 });
   let status = 0;
   const response = { writeHead: (code) => { status = code; }, end() {} };
-  assert.equal(broker.subscribe({ response, accountId: 1, characterId: 7 }), false);
+  broker.applySettings({delta: true});
+  assert.equal(broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true }), false);
   assert.equal(status, 429);
 });
 
@@ -135,13 +137,13 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const fakeResponse = (writes = []) => ({ writes, writeHead() {}, write: (chunk) => writes.push(String(chunk)), end() { this.writableEnded = true; }, once() {} });
 const sub = (broker, characterId = 7, accountId = 1) => {
   const response = fakeResponse();
-  broker.subscribe({ response, accountId, characterId });
+  broker.applySettings({delta: true}); broker.subscribe({ response, accountId, characterId, optIn: true });
   return response;
 };
 
 test('M1: wake bursts are coalesced to one load per viewer per interval (trailing)', async () => {
   let loads = 0;
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 200, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async () => ({ status: 200, body: { character: { charId: 7 }, n: ++loads } }),
   });
@@ -150,24 +152,24 @@ test('M1: wake bursts are coalesced to one load per viewer per interval (trailin
   assert.equal(loads, 1);
   for (let i = 0; i < 20; i += 1) wakeForAction(broker, 7);
   await sleep(50);
-  assert.equal(loads, 1, 'no immediate reload inside the minimum interval');
+  assert.equal(loads, 2, 'Native action read starts immediately once');
   await sleep(300);
-  assert.equal(loads, 2, 'one trailing reload for the whole burst');
+  assert.equal(loads, 3, 'one trailing Native action read for the remaining burst');
   for (const viewer of [...broker.viewers]) broker.close(viewer);
 });
 
 test('M1: concurrent replay loads are capped globally', async () => {
   let active = 0, peak = 0, done = 0;
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, maximumConcurrentLoads: 3, maximumViewersPerAccount: 99, refreshMs: 60_000, heartbeatMs: 60_000,
-    loadState: async () => {
+    loadState: async (viewer) => {
       active += 1; peak = Math.max(peak, active);
       await sleep(40);
       active -= 1; done += 1;
-      return { status: 200, body: { character: { charId: 7 } } };
+      return { status: 200, body: { character: { charId: viewer.characterId } } };
     },
   });
-  for (let i = 0; i < 10; i += 1) sub(broker, 7, i);
+  for (let i = 0; i < 10; i += 1) sub(broker, i + 1, i);
   await sleep(100);
   assert.ok(peak <= 3, `peak ${peak}`);
   await sleep(500);
@@ -178,9 +180,9 @@ test('M1: concurrent replay loads are capped globally', async () => {
 // r14d: there is no timed reread any more, so these legacy-viewer failure tests drive each load with a changing DB fingerprint.
 const changing = () => { let n = 0; return async (ids) => new Map(ids.map((id) => [id, 'fp' + (n += 1)])); };
 
-test('M2: heartbeat stops when the last successful load is stale', async () => {
+test('M2: a healthy Native mirror keeps heartbeats without a periodic read', async () => {
   let fail = false;
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, refreshMs: 40, heartbeatMs: 30, changeCheckMs: 10, maximumFailures: 1000, checkChanges: changing(),
     loadState: async () => { if (fail) throw new Error('db'); return { status: 200, body: { character: { charId: 7 } } }; },
   });
@@ -192,12 +194,12 @@ test('M2: heartbeat stops when the last successful load is stale', async () => {
   await sleep(200);
   const count = response.writes.filter((w) => w.includes('event: heartbeat')).length;
   await sleep(150);
-  assert.equal(response.writes.filter((w) => w.includes('event: heartbeat')).length, count, 'no heartbeats while loads fail');
+  assert.ok(response.writes.filter((w) => w.includes('event: heartbeat')).length > count, 'Native transport stays healthy');
   broker.close([...broker.viewers][0]);
 });
 
 test('M2: a hung load times out, clears computing, and 3 failures close the viewer', async () => {
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, loadTimeoutMs: 30, refreshMs: 20, heartbeatMs: 60_000, changeCheckMs: 10, checkChanges: changing(),
     loadState: () => new Promise(() => {}),
   });
@@ -214,7 +216,7 @@ test('M2: a hung load times out, clears computing, and 3 failures close the view
 
 test('M2: consecutive thrown errors close the viewer; a success resets the count', async () => {
   let calls = 0;
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, refreshMs: 15, heartbeatMs: 60_000, changeCheckMs: 5, checkChanges: changing(),
     loadState: async () => {
       calls += 1;
@@ -233,20 +235,20 @@ test('M2: consecutive thrown errors close the viewer; a success resets the count
 
 test('M3: closes the stream when the replay answers for another character', async () => {
   let charId = 7;
-  const broker = new StateSseBroker({
+  const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async () => ({ status: 200, body: { character: { charId }, n: Math.random() } }),
   });
   const response = sub(broker);
   await sleep(20);
-  assert.equal(response.writes.filter((w) => w.includes('event: state')).length, 1);
+  assert.equal(response.writes.filter((w) => w.includes('event: full') && w.includes('\"state\"')).length, 1);
   charId = 8;
   wakeForAction(broker, 7);
   await sleep(20);
   assert.equal(broker.viewers.size, 0);
   assert.equal(response.writableEnded, true);
   assert.equal(broker.metrics.mismatches, 1);
-  assert.equal(response.writes.filter((w) => w.includes('event: state')).length, 1, 'no frame for the other character');
+  assert.equal(response.writes.filter((w) => w.includes('event: full') && w.includes('\"state\"')).length, 1, 'no frame for the other character');
 });
 
 test('state hash ignores timestamps only', () => {

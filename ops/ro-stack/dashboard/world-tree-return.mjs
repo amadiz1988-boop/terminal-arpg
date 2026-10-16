@@ -3,10 +3,10 @@ import {commandResults, waitForCommand} from './command-wait.mjs';
 // Travel reuses the existing World Map town path: POST /api/world-map-teleport {mapId:'g8l_hub', requestId}
 // stops the farm first, including a supply cycle (user decision 12:05: a World Tree function interrupts
 // supply), then world_map_teleport kind=town whose command_id is the request id; a town arrival never
-// starts farming. Arrival counts only from the live controller (fresh, g8l_hub, PERSISTENT_IDLE).
+// starts farming. Arrival counts only from the response/pushed live controller (fresh, g8l_hub, PERSISTENT_IDLE).
 // The shared World Tree lock is claimed synchronously before the first await and re-checked before
 // every POST. The request id stays in sessionStorage until the server confirms arrival or definitively
-// refuses it: a lost POST, any 5xx, a failed poll or a slow arrival keeps the lock and re-checks the same id, and
+// refuses it: a lost POST, any 5xx, a failed response or a slow arrival keeps the lock and re-checks the same id, and
 // a reload resumes it. The overlay never opens a function UI by itself.
 import {serviceRequest} from './service-entry-session.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
@@ -48,7 +48,7 @@ const refused = code => Object.assign(Error(code), {refused:true});
 const memoryStorage = (map = new Map()) => ({getItem: k => map.get(k) ?? null,
   setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k)});
 const NO_LOCK = {claim: () => ({}), owns: () => true, release() {}};
-export function createHubReturn({request = serviceRequest, now = Date.now, overlay = {show() {}, hide() {}}, notify = () => {}, timeoutMs = HUB_RETURN_TIMEOUT_MS,
+export function createHubReturn({request = serviceRequest, overlay = {show() {}, hide() {}}, notify = () => {}, timeoutMs = HUB_RETURN_TIMEOUT_MS,
   lock = NO_LOCK, newId = () => crypto.randomUUID(),
   storage = globalThis.sessionStorage ?? memoryStorage()} = {}) {
   let busy = false;
@@ -58,7 +58,7 @@ export function createHubReturn({request = serviceRequest, now = Date.now, overl
       return value?.charId === charId && typeof value.requestId === 'string' ? value : null;
     } catch { return null; }
   }
-  // One submission/readback; uncertain outcomes retain this ID for an explicit retry.
+  // One submission; the response or command push carries the arrival projection.
   async function settle(charId, requestId, token) {
     if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
     let result;
@@ -70,12 +70,16 @@ export function createHubReturn({request = serviceRequest, now = Date.now, overl
       throw error; // Uncertain outcome keeps the original request ID for an explicit retry.
     }
     if (result?.reason === 'ALREADY_ON_TARGET_MAP') return 'ALREADY_ON_HUB';
-    let command = result?.command;
-    if (!command || !['CONFIRMED','REJECTED','FAILED','CANCELLED'].includes(command.status))
-      command = await waitForCommand(commandResults(), command?.commandId ?? requestId, {timeoutMs});
-    if (['REJECTED','FAILED','CANCELLED'].includes(command?.status)) throw refused(command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
-    const controller = await request(`/api/ro/agents/${charId}/controller`);
-    if (atHubIdle(controller)) return 'ARRIVED';
+    const ready = command => command?.commandId === requestId && command.charId === charId &&
+      command.status === 'CONFIRMED' && atHubIdle(command.controller);
+    const terminal = command => ['REJECTED','FAILED','CANCELLED'].includes(command?.status);
+    let command = result?.command ? {...result.command, controller: result.controller ?? result.command.controller} : null;
+    if (!ready(command) && !terminal(command))
+      command = await waitForCommand(commandResults(), requestId, {timeoutMs,
+        until: row => row.charId === charId && (ready(row) || terminal(row))});
+    if (command?.commandId !== requestId || command.charId !== charId) throw Error('HUB_RETURN_TIMEOUT');
+    if (terminal(command)) throw refused(command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
+    if (ready(command)) return 'ARRIVED';
     throw Error('HUB_RETURN_TIMEOUT');
   }
   async function run(charId) {

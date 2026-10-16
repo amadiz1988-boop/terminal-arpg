@@ -375,22 +375,18 @@ test('3 [F4]: refreshOnce reports failure (false) and logs it instead of swallow
   assert.equal(await vm.runInContext('refreshOnce(false)', c), true);
 });
 
-test('3 [F4]: a legacy `state` snapshot that could not be applied does not unlock and drops the stream; one that applied unlocks', async () => {
-  const h = fixture({ refreshResult: false });
-  h.fire('full', FULL);
-  h.streams.at(-1).onerror();
-  h.timers.at(-1).fn();
-  assert.equal(locked(h), true);
-  h.fire('state', { character: { charId: 7 } }, 'legacy');
-  await sleep(5);
-  assert.equal(locked(h), true, 'apply failed (false): still locked');
-  assert.ok(h.errors.length === 0 || h.errors.every((line) => !/unlock/.test(line)));
-  assert.equal(h.streams.at(-1).closed, true, 'the stream is dropped for a clean resubscribe');
-  h.timers.filter((t) => t.live).at(-1).fn();
-  h.hold.refreshResult = true;
-  h.fire('state', { character: { charId: 7 } }, 'legacy');
-  await sleep(5);
-  assert.equal(locked(h), false, 'applied (true): unlocks');
+test('3 [F4]: removed legacy snapshots cannot apply or unlock, including a successful refresh stub', async () => {
+  const h = fixture({refreshResult: false});
+  h.fire('full', FULL); h.streams.at(-1).onerror(); h.timers.at(-1).fn();
+  const before = h.refreshes.length;
+  for (const succeeds of [false, true]) {
+    h.hold.refreshResult = succeeds;
+    h.fire('state', {character: {charId: 7}}, 'legacy');
+    await sleep(5);
+    assert.equal(locked(h), true); assert.equal(h.refreshes.length, before);
+  }
+  h.fire('full', {...FULL, seq: FULL.seq + 1});
+  assert.equal(locked(h), false);
 });
 
 // ---- 6 / 8: the client never polls the player state ------------------------------------------------------------------------------

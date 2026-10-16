@@ -390,7 +390,10 @@
     return {
       isTerminal,
       deliver(data) {
-        const command = data?.command ?? null, id = String(command?.commandId ?? data?.commandId ?? '');
+        const command = data?.command ? { ...data.command,
+          ...(data.controller ? {controller: data.controller} : {}),
+          ...(data.snapshot ? {snapshot: data.snapshot} : {}) } : null;
+        const id = String(command?.commandId ?? data?.commandId ?? '');
         if (!id || !command) return false;
         seen.delete(id); seen.set(id, { command, at: now() });
         trim();

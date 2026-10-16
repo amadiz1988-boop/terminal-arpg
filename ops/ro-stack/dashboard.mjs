@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
 import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-server.mjs';
-import {newCharacterSql, SOUTH_GATE_FARM_MAP}
+import {newCharacterSql}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
@@ -448,9 +448,7 @@ const tracedCharacterProjection = (options, builder) =>
 const combatSseRollout = new CombatSseRollout({
   configPath: combatSseRolloutPath,
 });
-const combatSseBroker = new CombatSseBroker({
-  loadFrame: loadCombatSseFrame,
-});
+const combatSseBroker = new CombatSseBroker();
 const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath });
 // G8L-211: Native TCP hub relay; null without PERSISTENT_AGENT_EVENT_PORT. It connects only
 // when the rollout `delta` flag (default true) is on and a viewer subscribes.
@@ -5767,7 +5765,7 @@ async function withMapPlayerCount(live) {
 }
 
 // A SERVER_AGENT-owned character has no OpenKore worker text log, and the
-// combat SSE frame loader (loadCombatSseFrame) reads only that text-log
+// The retired combat SSE loader read only that text-log
 // projection. The native Event Ledger is delivered through /api/events
 // polling, so reporting SSE as ineligible for SERVER_AGENT characters keeps
 // the browser on the last-good native combat-log path instead of an empty
@@ -5792,67 +5790,6 @@ async function combatStreamState(account, session, snapshot) {
     combatRevision: Number(snapshot?.domainRevisions?.combat ?? 0),
     heartbeatMs: combatSseBroker.heartbeatMs,
     resumeWindowMs: combatSseBroker.resumeWindowMs,
-  };
-}
-
-async function loadCombatSseFrame({
-  characterId,
-  instanceId: id,
-  cursor,
-  combatRevision,
-}) {
-  const [session, rawLive] = await Promise.all([
-      refreshLogProjection(id),
-      currentStatusSnapshot(
-        id,
-        OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
-      ),
-    ]),
-    lines = session.projection.lines,
-    oldestCursor = session.projection.cursor - lines.length,
-    valid =
-      Number.isInteger(cursor) &&
-      cursor >= oldestCursor &&
-      cursor <= session.projection.cursor &&
-      session.projection.cursor - cursor <= logProjectionMaximumDelta;
-  if (!valid)
-    return {
-      reset: true,
-      reason: 'event_gap',
-      cursor: session.projection.cursor,
-    };
-  const start = cursor - oldestCursor,
-    deltaLines = lines.slice(start),
-    nextCombatRevision = Number(rawLive?.domainRevisions?.combat ?? 0),
-    liveRevision = revisionKeyForInterest(
-      rawLive,
-      ObservationInterest.COMBAT_PAGE,
-    ),
-    live = withLiveFreshness(
-      await tracedCharacterProjection(
-        {
-          characterId,
-          domain: 'live',
-          revision: liveRevision,
-          variant: ObservationInterest.COMBAT_PAGE,
-          ttlMs: OBSERVATION_POLICY.projectionCacheMs,
-        },
-        async () =>
-          await withMapPlayerCount(
-            projectLiveSnapshot(rawLive, ObservationInterest.COMBAT_PAGE),
-          ),
-      ),
-      rawLive,
-    );
-  return {
-    reset: false,
-    cursor: session.projection.cursor,
-    combatRevision: nextCombatRevision,
-    fromCombatRevision: Number(combatRevision ?? 0),
-    timestamp: Date.now(),
-    lines: coalesceCombatEventLines(deltaLines),
-    combatDelta: coalesceCombatEvents(deltaLines),
-    live,
   };
 }
 
@@ -8206,18 +8143,6 @@ async function withStatCommandLock(characterId, operation) {
     if (statCommandLocks.get(key) === current) statCommandLocks.delete(key);
   }
 }
-async function waitForCharacterCommandResult() {
-  // C4: the `.result` filesystem transport has been removed. Command outcomes
-  // are confirmed through the canonical persistent_agent_command queue
-  // (getOwnershipCommand), never through a file.
-  return null;
-}
-async function waitForStatDomainChange(account, statName, beforeValue, maximumRemainingPoints, beforeRevision) {
-  const snapshot = await currentStatusSnapshot(instanceId(account.accountId), 10_000);
-  const state = statDomainState(account.characterId, snapshot);
-  return state && state.statRevision > beforeRevision && state[statName] > beforeValue &&
-    state.remainingStatPoints <= maximumRemainingPoints ? state : null;
-}
 function rejectedStatResult(commandId, statName, reason, state) {
   return {
     commandId,
@@ -9110,42 +9035,6 @@ async function allocateStatusPoint(account, statName, input = {}) {
     await queueCharacterCommand(account, 'stat', statName, {
       commandId,
       expectedRevision: state.statRevision,
-    });
-    const bridgeResult = await waitForCharacterCommandResult(account, commandId);
-    if (!bridgeResult?.ok)
-      return rememberStatCommandResult(
-        account.characterId,
-        commandId,
-        rejectedStatResult(
-          commandId,
-          statName,
-          bridgeResult ? 'command_rejected' : 'bridge_timeout',
-          state,
-        ),
-      );
-    const confirmed = await waitForStatDomainChange(
-      account,
-      statName,
-      current,
-      available - cost,
-      state.statRevision,
-    );
-    if (!confirmed)
-      return rememberStatCommandResult(
-        account.characterId,
-        commandId,
-        rejectedStatResult(commandId, statName, 'confirmation_timeout', state),
-      );
-    return rememberStatCommandResult(account.characterId, commandId, {
-      commandId,
-      stat: statName,
-      newValue: confirmed[statName],
-      remainingStatPoints: confirmed.remainingStatPoints,
-      statRevision: confirmed.statRevision,
-      accepted: true,
-      rejected: false,
-      reason: null,
-      statState: confirmed,
     });
   });
 }

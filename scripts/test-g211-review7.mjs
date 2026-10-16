@@ -1,3 +1,4 @@
+import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 // G8L-211 round 7 regressions. Real app/broker with isolated transport and DOM doubles.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -22,7 +23,7 @@ function brokerFixture(options = {}) {
   const broker = new StateSseBroker({ relay, minimumLoadIntervalMs: 1000, changeCheckMs: 60000, heartbeatMs: 60000,
     loadState: async viewer => { loads++; return { status: 200, body: { character: { charId: viewer.characterId }, cold: 'kept' } }; }, ...options });
   broker.applySettings({ delta: true, safetyNetMs: 5000 });
-  const open = (cid = 7, token = 'token.' + cid, extra = {}) => { const r = response(); broker.subscribe({ response: r, accountId: cid, characterId: cid, optIn: true, token, ...extra }); return r; };
+  const open = (cid = 7, token = 'token.' + cid, extra = {}) => { const r = response(); broker.applySettings({delta: true}); broker.subscribe({ response: r, accountId: cid, characterId: cid, optIn: true, token, ...extra }); return r; };
   const close = () => { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop(); };
   return { broker, relay, transport, open, close, loads: () => loads };
 }
@@ -116,13 +117,13 @@ test('r7 A-R1 consecutive delta alone re-arms authority; unrelated heartbeat doe
   assert.equal(h.client.authoritative({derived:{hp:10}}).derived.hp,20);
 });
 
-for(const competitor of [true,false])test('r7 B-F1 legacy state resume preserves current holder, competitor='+competitor,async()=>{
+for(const competitor of [true,false])test('r7 B-F1 Native full resume preserves current holder, competitor='+competitor,async()=>{
   const h=controlFixture(),c=h.c; let nextToken=0;
   c.stateStreamSession=createStreamSession(()=> 'page.'+(++nextToken));
-  const broker=new StateSseBroker({changeCheckMs:60000,heartbeatMs:60000,loadState:async()=>({status:200,body:{character:{charId:7},derived:{},baseExpGained:0,jobExpGained:0}})});
-  const open=()=>{const q=new URL(h.streams.at(-1).url,'http://fixture').searchParams;const r=response();broker.subscribe({response:r,accountId:7,characterId:7,optIn:true,token:q.get('token'),resume:q.get('resume')==='1'});return r;};
+  const broker=new StateSseBroker({relay:nativeTestRelay(),changeCheckMs:60000,heartbeatMs:60000,loadState:async()=>({status:200,body:{character:{charId:7},derived:{},baseExpGained:0,jobExpGained:0}})});
+  const open=()=>{const q=new URL(h.streams.at(-1).url,'http://fixture').searchParams;const r=response();broker.applySettings({delta: true}); broker.subscribe({response:r,accountId:7,characterId:7,optIn:true,token:q.get('token'),resume:q.get('resume')==='1'});return r;};
   try {
-    vm.runInContext('openStateStream()',c);const a=open();await settle();assert.equal(frames(a,'state').length,1);deliver(a,h.streams.at(-1));
+    vm.runInContext('openStateStream()',c);const a=open();await settle();assert.ok(frames(a,'full').length >= 1);deliver(a,h.streams.at(-1));
     broker.close([...broker.viewers][0]);
     const b=response();if(competitor)broker.subscribe({response:b,accountId:7,characterId:7,optIn:true,token:'page.b'});
     vm.runInContext('closeStateStream();openStateStream()',c);const resumed=open();
