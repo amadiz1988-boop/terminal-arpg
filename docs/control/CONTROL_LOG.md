@@ -1,3 +1,7 @@
+## 2026-10-16T13:36:42.949+08:00 | G8L-211 | STOP i7-test-chars
+
+G8L-211: item7 prepare 41 test characters STOP. Per 專案管家 13:28/13:36: the measurement job owns the 41-character roster at E:\codex-task-data\g211-measure\roster.json. Item 7 Claude run was never launched (no START), no characters created, no GM used. Anything needing the 41 characters will use that roster. Time: 2026-10-16T13:36:42.949+08:00 (Asia/Taipei).
+
 G8L-211: STRESS FIXTURE START 專案管家 13:36 授權例外：只在 :3307 test_g211_stress 批次建 1000 個 is_test=1 fixture 帳號＋角色，正式庫不碰 model=gpt-6.1-sol effort=high
 - time: 2026-10-16 13:36 Taipei
 
