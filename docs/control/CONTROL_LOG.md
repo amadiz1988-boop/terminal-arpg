@@ -1,3 +1,7 @@
+## 2026-10-17 01:34 (UTC+8) G8L-211 MERGE START #227 57fbe3c0
+- model=gpt-6.1-sol effort=high (review); merge by executor via cursor-github merge_pull_request squash sha=57fbe3c0, title G8L-211:.
+- Review CLEAN same SHA. No open DEPLOY START. Then single-item deploy of ops/ro-stack/state-sse.mjs (prod == main blob c19432d1, candidate 925824c4).
+
 ## 2026-10-17 01:33 (UTC+8) G8L-211 RESULT review PR #227 57fbe3c0 VERDICT: CLEAN
 - model=gpt-6.1-sol effort=high. REPORT E:\codex-task-data\rv-web-227\REPORT.md. 0 findings.
 - Prod wiring uses 10 s (dashboard.mjs builds StateSseBroker without heartbeatMs); client window 15000 and lock 30000 unchanged; no polling/DB read per heartbeat; timers cleared on last close, no duplicates; new test fails on 15000.
