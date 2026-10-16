@@ -1,3 +1,8 @@
+## 2026-10-17 01:39 (UTC+8) G8L-211 RESULT C-1 implement 715af323 + START review
+- implement model=gpt-6.1-sol effort=high: DONE, branch fix/G8L-211-c1-overlay-cap 715af323 pushed (app.js +58/-8, styles.css +14, new test). Full-page lock max 3000 ms then closable "waiting for server confirmation" hint; close does not cancel; completion by push only; 30 s/300 s arrival-wait reject timer removed. Tests: c1 6/6, snapback set 59/59, vitest 326/326, no-polling 0, oxlint project config BLOCKED (baseline), new diagnostics 0. STATUS E:\codex-task-data\g211-c1\STATUS.md.
+- Deviation: the implementer ran scripts/test-g211-snapback-r14.mjs, which launches headless Chrome (4 login-page cases, local only, no prod). Breaks the no-browser rule; stopped; not counted as acceptance.
+- START review model=gpt-6.1-sol effort=high, folder E:\codex-task-data\rv-web-c1, detached 715af323 (pushed). Browser-launching tests excluded.
+
 ## 2026-10-17 01:34:32 (UTC+8) G8L-211 PUSH RESULT OK fix/G8L-211-service-mode-push = c0442696338faa67b5bc7439b2941197982a6d82, PR #63 opened (not merged/deployed) model=claude-sonnet-5-5 medium. Note: remote branch already held this SHA when pushed (push reported up-to-date).
 
 ## 2026-10-17 01:35 (UTC+8) G8L-211 DEPLOY RESULT #227 state-sse.mjs DEPLOYED_VERIFIED (id G8L211-227-284a738-20261017)
