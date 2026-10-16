@@ -1,3 +1,7 @@
+## 2026-10-16 20:39:06 (UTC+8) G8L-211 RESULT investigation (read-only) Native reconnect full >1.5 s -> Web no mirror model=claude-opus-5-5 medium (i1)
+
+Top cause C1: Web reconnect of an already-opened view sends RESUME <cid> <token> [seq] (Web pa-notify-relay.mjs:99-102, state-delta.js:457-460); Native hub handle_line only accepts PING/SUB(3 words)/UNSUB/SNAP (persistent_agent_notify_tcp.hpp:354-381), RESUME -> ++ignored_, no OWNED, no full. Fallback SNAP is owner-only (tcp.hpp:375-377) and the old viewer already UNSUBed, so it is dropped too -> STATE_SSE_FULL_DEGRADED no_mirror after 1.5 s (state-sse.mjs:659-664). Web fake hub implements RESUME (scripts/test-g211-review5.mjs:264-267), real hub does not. C1b: hub TCP reconnect resends RESUME for every established entry. C2 (lower): same-token channel alive, replay null -> neither SNAP nor hotFull (state-sse.mjs:256-259). Native budgets/retire/dedup/has_room/patrol ruled out for N<=100. Fix: Native accept RESUME as SUB (+TAKEN on other token), ~1.5 h with tests; or Web stopgap always SUB, ~20 min; C2 ~20 min. No code changed.
+
 ## 2026-10-16T20:36:33+08:00 G8L-211 FIX C START
 model=UNKNOWN effort=UNKNOWN????? session ?????????? effort?????
 ???? PROMPT.md ?? stream waiting 30 ????combat 409 ?????telemetry 8192 bytes ????????Native ???
