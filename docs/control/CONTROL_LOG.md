@@ -1,3 +1,8 @@
+## 2026-10-16T21:44:37.096+08:00 | G8L-211 | MERGE START Web PR #220 head e21167ca
+- G8L-211: MERGE START Web PR #220 `https://github.com/amadiz1988-boop/terminal-arpg/pull/220`, head `e21167ca293f0aa72556518c94faa3fafb3e56bd` (branch docs/G8L-211-acceptance-rule), base main `121f9de3`. Runner: Grok Bot executor, model=n/a effort=n/a (docs merge). Full timestamp 2026-10-16T21:44:37.096+08:00.
+- Gate: docs-only AGENTS.md 驗收規則；專案管家 authorized MERGE. PR open, mergeable=true, 1 commit, 1 file (+8/-8). CI ignored per standing rule.
+- 專案管家 merges via cursor-github merge_pull_request squash sha-locked (no gh pr merge). After merge: clog MERGE RESULT + Linear same text; no deploy.
+
 ## 2026-10-16 21:42 Asia/Taipei — G8L-211 檢查組 根因 START
 - 視窗 g211-rca：model=gpt-6.1-sol effort=high，隱藏視窗，唯讀（SELECT only、不開瀏覽器、不登入）。查 I-03/I-04、I-05、I-07、I-08～I-10、I-12、I-13，每項標 Web/Native 並給最小修法。
 - g211-uiA2 範圍改成只修工具（T-01～T-04、自動 DOM 斷言、check-connection.mjs），#219 上線後才重跑。B 暫停（21:40）。
