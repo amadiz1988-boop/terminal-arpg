@@ -1,3 +1,7 @@
+## 2026-10-16T14:10:18.880+08:00 | G8L-211 | RESULT i4-rare-tests
+
+G8L-211: item4 rare-scenario push tests RESULT model=claude-opus-5.5 effort=medium. PARTIAL. Suite runnable: E:\codex-task-data\g211-tools\i4-rare-tests\run.mjs, run-tests.cmd, lib\, results.json, REPORT.md. Characters only from g211-measure\roster.json (all is_test=1 verified, 150075 refused). Baseline: stat reset PASS (150123, SSE delta 495 ms, stats restored; 8 h cooldown on 150123 not revertible); death/revive FAIL (150147 1056 ms via SSE full with polls); gacha/trade/auction/mail SKIPPED (no safe/irreversible-free path); map change SKIPPED (grind-target 409 on 150145, farming restored, own supply policy re-applied); mass-EXP NOT_RUN (measure busy); supplying 1.5 s and RECOVERY_BLOCKED NOT_OBSERVED. INCIDENT: run 1 passive viewers (13:50-13:55) took over measurement viewers on 150147/150148/150150/+1, so the g211-measure N=10/1280 round at ~13:51 is invalid and must be re-run; guard now lib\coord.mjs (refuses while measure active). Run stopped by me at end. Time: 2026-10-16T14:10:18.880+08:00 (Asia/Taipei).
+
 G8L-211: #55 RECONNECT-STRESS RECONCILE START 3.6s-estimate vs sim 196ms (fixture realism + per-char snapshot cost, 8af6183a local) model=gpt-6.1-sol effort=high
 - time: 2026-10-16 14:04 Taipei
 - 專案管家 14:03; prod read-only (SELECT on one is_test=1 char, copied into test_g211_stress only); no dashboard takeover, no state-stream; no prod writes
