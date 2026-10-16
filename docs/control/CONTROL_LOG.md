@@ -1,3 +1,13 @@
+## 2026-10-17 01:31:52 +08:00 | 完成
+- Linear 任務：G8L-211
+- 做了什麼：完成 C3 服務 mode 修復的來源核收與推送，僅此階段完成，整體驗收仍未完成。更正前筆修復 START 標題 01:30 為時間誤植，實際推送及 Linear 建立在 01:29，保留舊紀錄不改寫。
+- 動到的分支和 commit SHA：Native fix/G8L-211-service-mode-push c0442696338faa67b5bc7439b2941197982a6d82。
+- 推送結果：成功，origin 同名分支 SHA 已核對；未合併。
+- 有沒有部署：沒有。
+- 測試結果：Claude 報告 Release/x64 0 錯誤；notify 三輪各 12005/0、budget 47/0、wire 206/0、supply phase 171/0、command contract 910；中控核對差異及 diff check 通過。模擬時鐘 0ms 不當成實機延遲證據。
+- 下一步打算做什麼：接續 Native 審查及真 Native 驗證；#221/#222 原工作樹修復已啟動；#227 已由既有執行者合併 284a7388，先核既有收據，避免重複部署。
+- 需要使用者決定的事：無。
+
 ## 2026-10-17 01:34 (Taipei) G8L-211 START #221 第二輪修正 (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - 視窗 g221-fix2，隱藏視窗。雙審查 8c3d4785 皆 CHANGES_REQUIRED（logic：R1 gone 後舊 actions、R2 語音跨登出、R3 wakeup 回歸；perf：P1 通知擴散重讀、P2 同 R3）。最小修正＋測試，一般 push，再雙審查。
