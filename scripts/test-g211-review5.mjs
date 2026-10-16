@@ -301,14 +301,14 @@ test('A-F2: real transport new tab takes over, old button takes back, disconnect
 });
 
 
-test('B-F1: full arriving after completed API load and resync full bypass the default 1000ms interval', async () => {
+test('B-F1: Native connect and resync full bypass the API throttle with zero API loads', async () => {
   const h = brokerFixture();
   try {
-    const r = h.open(); await settle(); assert.equal(h.loads(), 1);
+    const r = h.open(); await settle(); assert.equal(h.loads(), 0);
     const before = performance.now(); h.transport.emit(full(1));
     assert.equal(frames(r, 'full').at(-1).seq, 1); assert.ok(performance.now() - before < 1000);
     h.transport.emit(delta(5)); const resyncAt = performance.now(); h.transport.emit(full(6));
-    assert.equal(frames(r, 'full').at(-1).seq, 6); assert.ok(performance.now() - resyncAt < 1000); assert.equal(h.loads(), 1);
+    assert.equal(frames(r, 'full').at(-1).seq, 6); assert.ok(performance.now() - resyncAt < 1000); assert.equal(h.loads(), 0);
   } finally { h.close(); }
 });
 

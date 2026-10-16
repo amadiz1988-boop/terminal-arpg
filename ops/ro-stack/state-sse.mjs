@@ -1,7 +1,7 @@
 // G8L-211: same-origin SSE for the player's /api/state payload. Every read point is exactly one of:
 //  (a) forward what Native pushed (full / delta / gone / position; a Native full is forwarded as it is, never followed by a re-read),
-//  (b) a read caused by a user action: the connect / resume / drain full of that viewer, and one identified result read
-//      for an explicit queued action; repeated V1/V2 hints never renew that read budget,
+//  (b) one identified result read caused by an explicit queued user action;
+//      repeated V1/V2 hints never renew that read budget,
 //  (c) the log-only safety net (compare + log, fixed budget, no viewers no run, never reaches the screen).
 // Nothing re-reads on a timer (the 5 s full reread, the 30 s cold reload, the session revalidation and the legacy fingerprint
 // reload are all gone). The session is validated once when the stream connects (dashboard.mjs route), never while it is open.
@@ -281,7 +281,7 @@ export class StateSseBroker {
       accountId: Number(accountId),
       characterId,
       optIn, token, resume, forceFull, sessionHash, presenceId,
-      dirty: true, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
+      dirty: false, body: {character: {charId: characterId}}, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
       delta, wantFull: null, fullDeadline: 0, congested: false, congestedAt: 0, relayAttached: false,
     };
     this.viewers.add(viewer);
@@ -357,9 +357,10 @@ export class StateSseBroker {
   }
 
   // Pushed-mode connect: replay from the relay ring when Last-Event-ID is still covered,
-  // otherwise queue a full (mirror + /api/state body).
+  // otherwise forward the Native full. Connect never loads /api/state.
   attach(viewer, last, resume = false) {
     // A full the hub answers inside subscribe() belongs to the connect full below, not to a native one.
+    viewer.attachingFull = null;
     viewer.attaching = true;
     viewer.relayAttached = true;
     this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null });
@@ -380,7 +381,7 @@ export class StateSseBroker {
     }
     // A client that asks for a full (a locked screen resubscribing) gets one even when its ids are still covered.
     this.requireFull(viewer, last ? 'resume' : viewer.forceFull ? 'resubscribe' : 'connect');
-    if (mirror) this.hotFull(viewer, mirror, viewer.wantFull);
+    if (viewer.attachingFull) this.hotFull(viewer, viewer.attachingFull, viewer.wantFull);
     if (!mirror) this.relay.requestSnapshot(viewer.characterId);
   }
 
@@ -441,9 +442,7 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    const initial = viewer.body && !viewer.initialBodyDelivered;
-    if (initial) viewer.initialBodyDelivered = true;
-    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...(initial ? { state: position.state } : {}) } }));
+    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } }));
   }
 
   // Cheap when `trace` is off: one property test.
@@ -467,11 +466,10 @@ export class StateSseBroker {
       if (['position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
         this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
-        if (viewer.attaching) continue;
+        if (viewer.attaching) { viewer.attachingFull = event; continue; }
         const id = event.epoch + ':' + event.seq;
         if (viewer.fullId === id && !viewer.wantFull) continue;
-        // A Native full is forwarded as it is (with the body this viewer already holds); it is never followed by a re-read.
-        // Only a viewer that has no body yet is still waiting for its connect read, which is already queued.
+        // A Native full is forwarded without an API body or a follow-up read.
         this.hotFull(viewer, event, viewer.wantFull ?? event.reason);
       } else if (event.type === 'gone') {
         viewer.gone = true; viewer.wantFull = null; viewer.dirty = false;

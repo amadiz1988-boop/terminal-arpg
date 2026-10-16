@@ -62,7 +62,7 @@ test('V2 <char_id> over real UDP wakes only that character, even when another ch
   const udp = createSocket('udp4');
   try {
     const base = new Map(r.loads);
-    const since = (cid) => r.loads.get(cid) - base.get(cid);
+    const since = (cid) => (r.loads.get(cid) ?? 0) - (base.get(cid) ?? 0);
     r.broker.expectWake(7, 'explicit-action');
     r.broker.expectWake(8); // the datagram names 7, never 8
     udp.send('PA_RESULT_V2 7', port, '127.0.0.1');
@@ -82,7 +82,7 @@ test('V1 over real UDP keeps the hint-targeted fallback: only hinted characters 
   const udp = createSocket('udp4');
   try {
     const base = new Map(r.loads);
-    const since = (cid) => r.loads.get(cid) - base.get(cid);
+    const since = (cid) => (r.loads.get(cid) ?? 0) - (base.get(cid) ?? 0);
     udp.send('PA_RESULT_V1', port, '127.0.0.1');
     await sleep(300);
     assert.deepEqual([7, 8, 9].map(since), [0, 0, 0], 'V1 without a hint reaches nobody');

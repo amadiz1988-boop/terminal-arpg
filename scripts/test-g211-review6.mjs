@@ -1,3 +1,4 @@
+import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211: contract regressions for review4 F1-F8 and web-B F1-F8. No runtime/DB.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -132,7 +133,9 @@ test('A-R4 actual page restart carries last id through broker to RESUME wire',()
 test('B-F1 deferred API cannot roll back newer full/delta after hub down; only Native full resumes delivery',async()=>{
   const pending=[]; const h=brokerFixture({minimumLoadIntervalMs:0,fullWaitMs:0,loadState:()=>new Promise(resolve=>pending.push(resolve))});
   try {
-    const r=h.open(); h.transport.emit(full(1)); h.transport.emit(delta(2,{hp:[20,100]})); h.transport.up(false);
+    const r=h.open(); h.transport.emit(full(1));
+    wakeForAction(h.broker,7); // explicit action owns the deferred read
+    h.transport.emit(delta(2,{hp:[20,100]})); h.transport.up(false);
     pending.shift()({status:200,body:{character:{charId:7,hp:10},derived:{hp:10}}}); await settle();
     assert.equal(frames(r,'state').length,0,'stale in-flight body must be dropped');
     const v=[...h.broker.viewers][0]; if(!pending.length){v.dirty=true;void h.broker.flush();}

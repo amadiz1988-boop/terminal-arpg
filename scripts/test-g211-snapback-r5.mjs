@@ -58,16 +58,16 @@ test('nothing missed: no full reaches the screen and nothing is reloaded over 12
   rig.close();
 });
 
-test('r11: over 70 s with nothing missed there is no periodic full or delta, and the only periodic read is the 30 s cold reload', async () => {
+test('r11: over 70 s with nothing missed there are zero periodic reads, fulls or deltas', async () => {
   let now = 1_000_000;
   const rig = pushedRig({ clock: () => now });
   await sleep(30);
   now += 1500; await rig.broker.tick(); await sleep(30);
-  const writes = rig.responses.get(7).writes.length, loads = rig.loads.get(7);
+  const writes = rig.responses.get(7).writes.length, loads = rig.loads.get(7) ?? 0;
   for (let second = 1; second <= 70; second += 1) { now += 1000; await rig.broker.tick(); await sleep(2); }
   const added = rig.responses.get(7).writes.slice(writes).map(eventOf).filter(Boolean).filter((name) => name !== 'heartbeat');
   assert.deepEqual(added.filter((name) => name === 'full' || name === 'delta'), [], 'no periodic full or delta');
-  assert.ok(rig.loads.get(7) - loads <= 3, `reads in 70 s: ${rig.loads.get(7) - loads} (30 s cold cadence at most)`);
+  assert.equal((rig.loads.get(7) ?? 0) - loads, 0, 'zero reads in 70 s');
   assert.deepEqual(rig.logs, []);
   rig.close();
 });
@@ -103,7 +103,7 @@ test('a result wake for character A (identified, or hinted) does not reload char
   const rig = pushedRig({ characters: [7, 8] });
   await sleep(1200); // the body reload that follows each connect full (min load interval)
   const base = new Map(rig.loads);
-  const since = (cid) => rig.loads.get(cid) - base.get(cid);
+  const since = (cid) => (rig.loads.get(cid) ?? 0) - (base.get(cid) ?? 0);
   await sleep(1100);
   wakeForAction(rig.broker, 7);
   await sleep(100);

@@ -187,16 +187,16 @@ for (const off of [{enabled: false, delta: true}, {enabled: true, delta: false}]
       assert.equal(r.status, 503); assert.equal(h.reads(), before);
     } finally {h.close();}
   });
-test('r14e2: missing full has one timeout, one initial read, one snapshot request; no retry loop or fallback', async () => {
+test('r14e2: missing full has one timeout, zero initial reads, one snapshot request; no retry loop or fallback', async () => {
   const h = rig({mirror: false});
   try {
     await settle(); const snapshots = h.transport.snapshots.length;
     for (let i = 0; i < 120; i++) await h.advance();
-    assert.equal(h.reads(), 1); assert.equal(h.transport.snapshots.length, snapshots);
+    assert.equal(h.reads(), 0); assert.equal(h.transport.snapshots.length, snapshots);
     assert.equal(h.response.writes.filter(x => x.includes('event: degraded\n')).length, 1);
     assert.equal(h.response.writes.filter(x => x.includes('event: state\n')).length, 0);
     h.transport.emit(full(2, {zeny: 9})); await settle();
-    assert.equal(h.reads(), 1);
+    assert.equal(h.reads(), 0);
     assert.equal(h.response.writes.filter(x => x.includes('event: full\n')).length, 1);
   } finally {h.close();}
 });

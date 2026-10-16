@@ -49,7 +49,7 @@ function harness({ delta: deltaOn = true, fingerprints = null, clock = Date.now,
 }
 const closeAll = (broker) => { for (const viewer of [...broker.viewers]) broker.close(viewer); };
 
-test('connect: full is sent once the hub snapshot arrives, with id epoch:seq, mirror fields and the /api/state body', async () => {
+test('connect: full is sent once the hub snapshot arrives, with id epoch:seq and Native fields, zero /api/state reads', async () => {
   const h = harness();
   const response = h.open();
   await sleep(10);
@@ -64,7 +64,8 @@ test('connect: full is sent once the hub snapshot arrives, with id epoch:seq, mi
   assert.equal(data.t, 'full');
   assert.equal(data.reason, 'connect');
   assert.equal(data.f.zeny, 5);
-  assert.equal(data.state.running, true);
+  assert.equal(data.state, undefined);
+  assert.equal(h.loads, 0);
   closeAll(h.broker);
 });
 
@@ -131,6 +132,8 @@ test('Last-Event-ID the ring cannot bridge (other epoch / too old) falls back to
   await sleep(10);
   for (const lastId of ['e1:2', 'zz:80', 'garbage']) {
     const response = h.open(1, lastId, 7, { token: 'tok-1-aaaaaa', resume: true });
+    assert.equal(frames(response, 'full').length, 0, 'wait for the new Native full');
+    h.transport.emit(full(80));
     await sleep(10);
     assert.equal(frames(response, 'full').length, 1, lastId);
     assert.equal(frames(response, 'delta').length, 0, lastId);

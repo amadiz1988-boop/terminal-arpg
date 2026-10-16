@@ -159,6 +159,8 @@ test('a last id for another character is ignored and the connect gets a full', a
   assert.equal(frames(same, 'full').length, 0, 'same character: replay');
   assert.equal(frames(same, 'delta').length, 2);
   const other = n.open({ lastEventId: 'e1:3', lastCid: '8', token: 'tok-1-aaaaaa', resume: true });
+  assert.equal(frames(other, 'full').length, 0, 'wait for the new Native full');
+  n.transport.emit(full(6));
   await sleep(10);
   assert.equal(frames(other, 'full').length, 1, 'another character: no replay');
   assert.equal(frames(other, 'delta').length, 0);

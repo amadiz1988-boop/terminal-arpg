@@ -48,7 +48,7 @@ function reader(response) {
     for (;;) {
       const frames = buffer.split('\n\n');
       buffer = frames.pop();
-      const found = frames.find((frame) => frame.includes(`event: ${event}`) && (event !== 'full' || frame.includes('\"state\"')));
+      const found = frames.find((frame) => frame.includes(`event: ${event}`));
       if (found) return JSON.parse(found.split('\n').find((line) => line.startsWith('data: ')).slice(6));
       const { value, done } = await iterator.next();
       if (done) return null;
@@ -73,12 +73,15 @@ test('pushes the first state, skips unchanged, pushes on wake when changed', asy
   const response = await fetch(url, { headers: { cookie: 'session=ok' }, signal: controller.signal });
   assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8');
   const next = reader(response);
-  assert.equal((await next('full')).state.running, true);
+  assert.equal((await next('full')).f.phase, 'AUTO_FARM');
+  assert.equal(h.loads, 0, 'Native initial full requires no API read');
+  wakeForAction(h.broker, 7);
+  await next('patch');
   const loadsBefore = h.loads;
   wakeForAction(h.broker, 7);
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.ok(h.loads > loadsBefore);
-  assert.equal(h.broker.metrics.frames, 1, 'unchanged cold body is not resent');
+  assert.equal(h.broker.metrics.patches, 1, 'unchanged cold body is not resent');
   h.set({ character: { charId: 7 }, running: false, derived: { runtimePhase: 'IDLE' } });
   wakeForAction(h.broker, 7);
   assert.equal((await next('patch')).s.running, false);
@@ -149,19 +152,19 @@ test('M1: wake bursts are coalesced to one load per viewer per interval (trailin
   });
   sub(broker);
   await sleep(20);
-  assert.equal(loads, 1);
+  assert.equal(loads, 0, 'connect never reads');
   for (let i = 0; i < 20; i += 1) wakeForAction(broker, 7);
   await sleep(50);
-  assert.equal(loads, 2, 'Native action read starts immediately once');
+  assert.equal(loads, 1, 'Native action read starts immediately once');
   await sleep(300);
-  assert.equal(loads, 3, 'one trailing Native action read for the remaining burst');
+  assert.equal(loads, 2, 'one trailing Native action read for the remaining burst');
   for (const viewer of [...broker.viewers]) broker.close(viewer);
 });
 
-test('M1: concurrent replay loads are capped globally', async () => {
+test('M1: concurrent explicit result loads are capped globally', async () => {
   let active = 0, peak = 0, done = 0;
   const broker = new StateSseBroker({ relay: nativeTestRelay(),
-    minimumLoadIntervalMs: 0, maximumConcurrentLoads: 3, maximumViewersPerAccount: 99, refreshMs: 60_000, heartbeatMs: 60_000,
+    minimumLoadIntervalMs: 0, maximumConcurrentWakeLoads: 3, maximumViewersPerAccount: 99, refreshMs: 60_000, heartbeatMs: 60_000,
     loadState: async (viewer) => {
       active += 1; peak = Math.max(peak, active);
       await sleep(40);
@@ -169,7 +172,7 @@ test('M1: concurrent replay loads are capped globally', async () => {
       return { status: 200, body: { character: { charId: viewer.characterId } } };
     },
   });
-  for (let i = 0; i < 10; i += 1) sub(broker, i + 1, i);
+  for (let i = 0; i < 10; i += 1) { sub(broker, i + 1, i); wakeForAction(broker, i + 1); }
   await sleep(100);
   assert.ok(peak <= 3, `peak ${peak}`);
   await sleep(500);
@@ -205,6 +208,7 @@ test('M2: a hung load times out, clears computing, and 3 failures close the view
   });
   const response = sub(broker);
   const viewer = [...broker.viewers][0];
+  wakeForAction(broker, 7);
   await sleep(45);
   assert.ok(broker.metrics.timeouts >= 1, 'timeout fires and frees the load slot for the next attempt');
   for (let i = 0; i < 3; i++) { wakeForAction(broker, 7); await sleep(50); }
@@ -226,6 +230,7 @@ test('M2: consecutive thrown errors close the viewer; a success resets the count
   });
   sub(broker);
   const viewer = [...broker.viewers][0];
+  wakeForAction(broker, 7);
   for (let i = 0; i < 2; i++) { await sleep(20); wakeForAction(broker, 7); }
   await sleep(20);
   assert.equal(viewer.closed, false, 'two failures then a success keep it open');
@@ -241,14 +246,14 @@ test('M3: closes the stream when the replay answers for another character', asyn
   });
   const response = sub(broker);
   await sleep(20);
-  assert.equal(response.writes.filter((w) => w.includes('event: full') && w.includes('\"state\"')).length, 1);
+  assert.equal(response.writes.filter((w) => w.includes('event: full')).length, 1);
   charId = 8;
   wakeForAction(broker, 7);
   await sleep(20);
   assert.equal(broker.viewers.size, 0);
   assert.equal(response.writableEnded, true);
   assert.equal(broker.metrics.mismatches, 1);
-  assert.equal(response.writes.filter((w) => w.includes('event: full') && w.includes('\"state\"')).length, 1, 'no frame for the other character');
+  assert.equal(response.writes.filter((w) => w.includes('event: full')).length, 1, 'no frame for the other character');
 });
 
 test('state hash ignores timestamps only', () => {

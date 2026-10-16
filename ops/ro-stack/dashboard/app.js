@@ -5469,7 +5469,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         data = JSON.parse(event.data);
         result = stateDeltaClient?.handle(type, data);
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
-            (Array.isArray(data.f?.inv?.d) || Array.isArray(data.state?.inventory)))
+            Array.isArray(data.f?.inv?.d))
           setInventoryLoading(false);
       } catch { if (type === 'full') pushApplyFailed = true; }
       // A full that could not be applied to the screen is no recovery: the lock stays and the resubscribe backoff goes on.

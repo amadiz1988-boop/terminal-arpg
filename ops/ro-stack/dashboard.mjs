@@ -1022,7 +1022,7 @@ const discordAccountAuth = createDiscordAccountAuth({
   store: discordIdentityStore,
   provisionAccount: provisionOAuthAccount,
   env: process.env,
-  invalidateSession: (hash) => sessionCache.delete(hash),
+  invalidateSession: (hash) => webAuthSession.invalidate(hash),
 });
 const discordRouteHandler = createDiscordRouteHandler({
   auth: discordAccountAuth,
@@ -1038,7 +1038,7 @@ const googleAccountAuth = createGoogleAccountAuth({
   store: googleIdentityStore,
   env: process.env,
   provisionAccount: provisionOAuthAccount,
-  invalidateSession: (hash) => sessionCache.delete(hash),
+  invalidateSession: (hash) => webAuthSession.invalidate(hash),
 });
 const googleRouteHandler = createGoogleRouteHandler({
   auth: googleAccountAuth,
@@ -2835,7 +2835,8 @@ async function queueCanaryAutomation(account, controller, body) {
           { includeFarmTarget: true });
         if ((hadPending || persisted?.targetMap) && current.available && current.controller === SERVER_AGENT_OWNER &&
             current.agentMode === 'PERSISTENT_IDLE')
-          return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED' };
+          return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED',
+            ownership: await getOwnershipStatus(account, charId), controller: current };
         return queueCanaryAutomation(account, current, body);
       });
     }
@@ -2889,6 +2890,10 @@ async function queueCanaryAutomation(account, controller, body) {
   return {
     executor: SERVER_AGENT_OWNER,
     command,
+    ...(action === W1_ACTION.STOP_FARM ? {
+      ownership: await getOwnershipStatus(account, charId),
+      controller: await readCharacterControllerStatus(account, charId, {includeFarmTarget: true}),
+    } : {}),
   };
 }
 
@@ -4587,6 +4592,7 @@ const webAuthSession = createWebAuthSession({
   cookie,
   tokenHash,
   sessionCache,
+  closeSession: (hash) => stateSseBroker.closeSession(hash),
   sql,
   recordSupportUsed,
   recordSupportSessionEvent,
@@ -5114,40 +5120,10 @@ function adminActorFromRequest(request) {
   return localActor;
 }
 
-async function supportSessionFromRequest(request) {
-  const token = cookie(request, 'ro_session');
-  if (!token) return null;
-  const hash = tokenHash(token);
-  const now = Date.now();
-  const output = await sql(`SELECT s.support_session_id,s.actor_admin_id,s.account_id,s.effective_char_id,
-    s.support_reason,s.support_mode,s.created_from,s.created_at,s.expires_at,s.support_revoked_at
-    FROM web_sessions s WHERE s.token_hash='${hash}' AND s.support_session_id IS NOT NULL LIMIT 1;`, 'support_session_lookup');
-  if (!output) return null;
-  const row = output.split('\t');
-  const context = {
-    supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]),
-    characterId: Number(row[3]), reason: row[4] ?? '', mode: row[5] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY,
-    createdFrom: row[6] ?? SUPPORT_SESSION_CREATED_FROM, createdAt: Number(row[7]),
-    expiresAt: Number(row[8]), revokedAt: row[9] && row[9] !== 'NULL' ? Number(row[9]) : null,
-  };
-  if (context.revokedAt) return null;
-  if (context.expiresAt <= now) {
-    await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE token_hash='${hash}' AND support_revoked_at IS NULL;`).catch(() => {});
-    await recordSupportSessionEvent({
-      ...context,
-      effectiveAccountId: context.accountId,
-      effectiveCharId: context.characterId,
-      eventType: 'SUPPORT_SESSION_EXPIRED',
-      occurredAt: now,
-    }).catch(() => {});
-    return null;
-  }
-  return context;
-}
 
 async function assertSupportSessionDispatchActive(request, context) {
   if (!context?.supportSessionId) return;
-  const current = await supportSessionFromRequest(request);
+  const current = supportContextFromAccount(await webAuthSession.sessionAccount(request));
   if (!current || current.supportSessionId !== context.supportSessionId)
     throw new HttpError(403, 'support_session_revoked');
 }
@@ -5167,8 +5143,8 @@ function supportContextFromAccount(account) {
   };
 }
 
-async function sessionAccount(request) {
-  return webAuthSession.sessionAccount(request);
+async function sessionAccount(request, connect = false) {
+  return connect ? webAuthSession.connectAccount(request) : webAuthSession.sessionAccount(request);
 }
 
 // C6: Server Ops / Observatory authorization is owned by the OUTER security
@@ -9960,7 +9936,7 @@ async function revokeSupportSession(request, supportSessionId) {
     });
   }
   for (const [hash, cached] of sessionCache)
-    if (cached.account?.supportSessionId === supportSessionId) sessionCache.delete(hash);
+    if (cached.account?.supportSessionId === supportSessionId) webAuthSession.invalidate(hash);
   return { revoked: true, supportSessionId, revokedAt: now };
 }
 
@@ -9978,7 +9954,7 @@ async function revokeSupportSessionByHolder(request, context) {
     occurredAt: now,
   }).catch(() => {});
   for (const [hash, cached] of sessionCache)
-    if (cached.account?.supportSessionId === context.supportSessionId) sessionCache.delete(hash);
+    if (cached.account?.supportSessionId === context.supportSessionId) webAuthSession.invalidate(hash);
   return { revoked: true, supportSessionId: context.supportSessionId, revokedAt: now };
 }
 
@@ -10027,8 +10003,7 @@ const handleAdminRescueRequest = createAdminRescueRoute({
     writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },
 });
 
-// G8L-211: replays the subscriber's own GET /api/state (same cookies, so the
-// same auth) through the normal handler and captures the JSON body.
+// One result read for an explicitly queued action. Connect uses Native full only.
 async function loadStateSsePayload(viewer) {
   const chunks = [];
   const capture = Object.assign(new EventEmitter(), {
@@ -10054,7 +10029,15 @@ async function loadStateSsePayload(viewer) {
   });
   await handleDashboardRequest(request, capture);
   const text = Buffer.concat(chunks).toString('utf8');
-  return { status: capture.statusCode, body: capture.statusCode === 200 ? JSON.parse(text) : null };
+  const body = capture.statusCode === 200 ? JSON.parse(text) : null;
+  // Inventory always belongs to Native full/delta, including while its first bag is missing.
+  if (body) {
+    delete body.inventory;
+    delete body.inventoryGeneration;
+    if (body.derived) { delete body.derived.inventory; delete body.derived.inventoryGeneration; }
+    if (body.domainRevisions) delete body.domainRevisions.inventory;
+  }
+  return { status: capture.statusCode, body };
 }
 
 // Safety net only (G8L-211 (c)): one statement for the budgeted slice of pushed characters, at most every 5 s and only while a
@@ -10137,7 +10120,10 @@ async function handleDashboardRequest(request, response) {
     let resolvedAccount = null;
     const resolveRequestAccount = async () => {
       if (!accountResolved) {
-        resolvedAccount = await sessionAccount(request);
+        const connect = request.method === 'GET' && (
+          (url.pathname === '/api/session' && url.searchParams.get('view') === 'entry') ||
+          url.pathname === '/api/state-stream' || url.pathname === '/api/combat-stream');
+        resolvedAccount = await sessionAccount(request, connect);
         accountResolved = true;
       }
       return resolvedAccount;
@@ -10229,8 +10215,7 @@ async function handleDashboardRequest(request, response) {
       const token = cookie(request, 'ro_session');
       if (token) {
         const hash = tokenHash(token);
-        sessionCache.delete(hash);
-        stateSseBroker.closeSession(hash);
+        webAuthSession.invalidate(hash);
         await sql(`DELETE FROM web_sessions WHERE token_hash='${hash}';`);
       }
       return json(
@@ -10884,7 +10869,7 @@ async function handleDashboardRequest(request, response) {
       const body = await requestBody(request);
       const released = await releaseCharacter(account, body.password);
       const token = cookie(request, 'ro_session');
-      if (token) sessionCache.delete(tokenHash(token));
+      if (token) webAuthSession.invalidate(tokenHash(token));
       return json(response, 200, { released: true, ...released });
     }
     if (url.pathname === '/api/characters' && request.method === 'POST') {
@@ -10896,9 +10881,12 @@ async function handleDashboardRequest(request, response) {
         body.hairColor,
         body.sex,
       );
-      const token = cookie(request, 'ro_session');
-      if (token) sessionCache.delete(tokenHash(token));
-      const refreshed = await sessionAccount(request);
+      // Refresh character identity after creation, preserving the connection's validated session.
+      const character = await queryCharacter(account.accountId);
+      const refreshed = Object.assign(account, {characterId: character?.charId ?? null,
+        characterName: character?.name ?? null, characterSlot: 0, hair: character?.hair ?? 0,
+        hairColor: character?.hairColor ?? 0, targetJob: character?.targetJob ?? null,
+        classId: character?.classId ?? 0, baseLevel: character?.baseLevel ?? 1, jobLevel: character?.jobLevel ?? 1});
       // SERVER_AGENT product path: creation must not depend on an OpenKore
       // worker. Bootstrap the canonical SERVER_AGENT ownership (claim_agent
       // command) instead; a character is created authoritatively either way.

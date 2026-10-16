@@ -55,12 +55,34 @@ export class ServiceEntrySession {
         if (ownership?.charId === charId && ownership.agentMode === 'SERVICE_FAILED') {
           // A failed earlier service keeps the character in SERVICE_FAILED and Native refuses new
           // entries. Release it with the player's own stop command, then enter on the fresh revision.
-          const stopped = await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
+          let stopped = await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
             body:JSON.stringify({action:'stop'})});
+          if (['REJECTED','FAILED','CANCELLED'].includes(stopped.command?.status))
+            throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
+          // A queued stop is still pending. Its Native command push carries the
+          // settled projection; never re-read ownership or resend the stop.
+          if (stopped.command && stopped.command.status !== 'CONFIRMED') {
+            const command = await waitForCommand(commandResults(), stopped.command.commandId, {
+              timeoutMs: 12000, until: row => row.charId === charId && (
+                ['REJECTED','FAILED','CANCELLED'].includes(row.status) ||
+                (row.status === 'CONFIRMED' && row.action === 'stop_farm' && row.controller?.charId === charId &&
+                  row.controller.agentMode === 'PERSISTENT_IDLE' && row.controller.revision === row.resultingRevision)),
+            });
+            if (!current()) return false;
+            if (command?.status !== 'CONFIRMED' || command.action !== 'stop_farm' ||
+                command.controller?.charId !== charId || command.controller.revision !== command.resultingRevision)
+              throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
+            stopped = {controller: command.controller, ownership: {
+              ...command.controller, owner: command.controller.controller,
+            }};
+          }
           // Stop must carry its projection; no post-action readback.
           ownership = stopped.ownership;
           if (!current()) return false;
-          if (ownership?.agentMode !== 'PERSISTENT_IDLE') throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
+          if (ownership?.charId !== charId || ownership.agentMode !== 'PERSISTENT_IDLE' ||
+              (stopped.command && (stopped.command.charId !== charId || stopped.command.action !== 'stop_farm' ||
+                stopped.command.resultingRevision !== ownership.revision)))
+            throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
           controller = stopped.controller;
           if (!current()) return false;
         }

@@ -32,7 +32,7 @@ async function rig(characters = [7], { loadMs = 0, mirror = true, broker: option
   const relay = new PaNotifyRelay({ transport, clock });
   transport.up(true);
   const values = new Map(characters.map((cid) => [cid, { kills: 1, level: 50 }]));
-  const reads = new Map();
+  const reads = new Map(characters.map(cid => [cid, 0]));
   const broker = new StateSseBroker({
     relay, clock, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs: 200, maximumViewers: 1000,
     loadState: async (viewer) => {
@@ -65,6 +65,8 @@ async function rig(characters = [7], { loadMs = 0, mirror = true, broker: option
 
 test('1: a wake sends only the changed fields (no state, no mirror), and nothing when nothing changed', async () => {
   const r = await rig();
+  wakeForAction(r.broker, 7); await sleep(80); // explicit action establishes the prior cold projection
+  r.state.now += 1500;
   const response = r.responses.get(7);
   const mark = response.writes.length;
   r.values.set(7, { kills: 5, level: 50 });

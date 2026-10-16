@@ -80,7 +80,7 @@ test('a cid-less PA_RESULT_V1 wake (bare wake()) does not wake every viewer', as
   r.broker.expectWake(8);
   r.broker.wake();
   await sleep(100);
-  assert.equal(r.loads.get(8), base.get(8) + 1);
+  assert.equal(r.loads.get(8), (base.get(8) ?? 0) + 1);
   assert.equal(r.loads.get(7), base.get(7));
   assert.equal(r.loads.get(9), base.get(9));
   r.close();

@@ -249,6 +249,7 @@ test('S3: the polling check allows no TRANSITIONAL reread and no periodic reread
 // ---- S5: a stale wake read never overwrites a newer body (F5) -----------------------------------------------------------
 test('S5 [F5]: a wake read that straddles a newer full/body is dropped without re-reading; its older value is never sent', async () => {
   const r = await rig([7], { delay: { ms: (n) => (n === 3 ? 300 : 10) } });
+  wakeForAction(r.broker, 7); await sleep(30); r.state.now += 1500; // prior explicit action, not a connect read
   const response = r.responses.get(7), mark = response.writes.length;
   const stale = r.reads.get(7) ?? 0; // reads so far; the next one is #(stale + 1)
   r.broker.loadState = (() => { const inner = r.broker.loadState; let calls = 0; return async (viewer) => { calls += 1; const mine = calls; const value = r.values.get(7).kills; await sleep(mine === 1 ? 300 : 10); return { status: 200, body: { character: { charId: viewer.characterId }, kills: mine === 1 ? 5 : value } }; }; })();
@@ -271,6 +272,7 @@ test('S6 [F6]: a field that disappears from the re-read body is named in the pat
   bodies.without = { character: { charId: 7, name: 'A' }, derived: { shop: 1, playerX: 4 }, kills: 1, grindTarget: 'x' };
   let current = bodies.with;
   const r = await rig([7], { bodyOf: () => structuredClone(current) });
+  wakeForAction(r.broker, 7); await sleep(30); r.state.now += 1500; // establish prior action projection
   const response = r.responses.get(7), mark = response.writes.length;
   current = bodies.without;
   wakeForAction(r.broker, 7);
@@ -317,6 +319,8 @@ test('S7 [F1]: a resubscribe with the same token and a covered Last-Event-ID get
   assert.ok(of(plain, 'heartbeat').length >= 1);
   await sleep(20);
   const forced = resumeAs(true);
+  assert.equal(of(forced, 'full').length, 0, 'cached mirror cannot satisfy a new full request');
+  r.transport.emit(full(2, MIRROR));
   await sleep(20);
   assert.ok(of(forced, 'full').length >= 1, 'forced: a full is sent');
   assert.equal(dataOf(of(forced, 'full')[0]).cid, 7);
