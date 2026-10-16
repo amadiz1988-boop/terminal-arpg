@@ -1,3 +1,6 @@
+G8L-211 DISCONNECT CHECK A+B START (model=gpt-6.1-sol effort=high)
+A/B redirected 20:30 Taipei (專案管家 20:29): disconnect test first (AFK/supply/idle, multi-tab, background->foreground, each feature window; >=5 min each; 390+1280; record every stream close with time, reason, last console/network error, safety-net report, server log), DISCONNECT.md, then full-function test. Same rules (is_test=1 only, never 150075, no fix/deploy, no notify port).
+
 G8L-211 FULL-FUNCTION CHECK B START (model=gpt-6.1-sol effort=high)
 Two hidden Codex windows (gpt-6.1-sol, effort=high), separate folders, test-only, is_test=1 only (150151 etc.; never 150075/real players), no fix/deploy. A = existing test tools (g211-measure + repo smoke/UI scripts) at E:\codex-task-data\g211-uiA; B = real headed browser 390+1280 hands-on at E:\codex-task-data\g211-uiB. Scope: login, enter, title, stats, coords, LOG, bag, equip, stat points, shop, auction, mail, chat channels, AFK/supply/idle, world tree, gacha, settings. Each item PASS/FAIL + screenshot + console/network + time; independent REPORT.md; cross-table after. Prior check stopped (390 hf3b + 2 UI tools exit=1 kept).
 
