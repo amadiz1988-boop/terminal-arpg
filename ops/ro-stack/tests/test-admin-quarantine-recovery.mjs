@@ -9,7 +9,7 @@ import {
   createAdminQuarantineRecoveryTransport,
   parseRecoveryCharId,
 } from '../dashboard/admin-quarantine-recovery.mjs';
-import { createRescueAudit } from '../dashboard/admin-rescue.mjs';
+import { createRescueAudit, createAdminRescueRoute } from '../dashboard/admin-rescue.mjs';
 import { createAdminTestFixtureContext } from '../cr-supply-config-test.mjs';
 import { createAdminTokenGate } from '../web-auth-throttle.mjs';
 import { normalizeSupportActor } from '../support-session.mjs';
@@ -18,25 +18,32 @@ const actor = { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_
 const quarantined = '2000021\t7\tSERVER_AGENT\tQUARANTINED\tQUARANTINED\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\tlast_error\t0\t0\t7\t0';
 const recovered = '2000021\t10\tSERVER_AGENT\tSERVER_AGENT\tACTIVE\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\t\t1\t0\t10\t0';
 
-function fixture(state = quarantined, commandResult = 'CONFIRMED\t\t7\t10', inserted = '1') {
+function fixture(state = quarantined, commandResult = 'CONFIRMED\t\t7\t10', inserted = '1', options = {}) {
   const statements = [];
+  const order = [];
   const events = [];
   const grants = [];
   const sql = async (query) => {
     statements.push(query);
-    if (query.includes('SELECT char_id,action')) return '';
+    if (query.includes('SELECT char_id,action')) return options.prior ?? '';
     if (query.includes('SELECT s.account_id,s.revision')) return state;
-    if (query.includes('INSERT IGNORE INTO persistent_agent_command')) return inserted;
+    if (query.includes('INSERT IGNORE INTO persistent_agent_command')) {
+      if (options.failInsert) throw new Error('INSERT_FAILED');
+      order.push('insert');
+      return inserted;
+    }
     if (query.includes('SELECT command_status')) return commandResult;
     throw new Error('UNEXPECTED_QUERY');
   };
-  const transport = createAdminQuarantineRecoveryTransport({
+  const deps = {
     sql,
     backup: async () => 'fixture-backup',
-    audit: async (event) => events.push(event),
+    audit: async (event) => { events.push(event); order.push(event.result); },
     issueGrant: async (grant) => grants.push(grant),
-  });
-  return { transport, statements, events, grants };
+    ...(options.omitWake ? {} : { wake: () => order.push('wake') }),
+  };
+  const transport = createAdminQuarantineRecoveryTransport(deps);
+  return { transport, statements, events, grants, order, deps };
 }
 
 test('existing Admin Browser authority queues exactly one Native recovery action', async () => {
@@ -51,6 +58,38 @@ test('existing Admin Browser authority queues exactly one Native recovery action
   assert.doesNotMatch(f.statements.at(-1), /OPENKORE|UPDATE persistent_agent_state|web_sessions/i);
   assert.equal(f.events.at(-1).adminIdentity, actor.actorAdminId);
   assert.equal(f.events.at(-1).result, 'QUEUED');
+  assert.deepEqual(f.order, ['ADMITTED', 'insert', 'wake', 'QUEUED']);
+});
+
+test('recovery wake is absent on refusal, zero-row admission, replay and INSERT failure', async () => {
+  const input = { charId: '150021', adminContext: actor, originAllowed: true };
+  for (const f of [fixture(recovered), fixture(quarantined, '', '0'),
+    fixture(quarantined, '', '1', { prior: '150021\trecover_quarantined_to_idle\t7\tQUEUED' })]) {
+    await f.transport.submit(input);
+    assert.equal(f.order.includes('wake'), false);
+  }
+  const failed = fixture(quarantined, '', '1', { failInsert: true });
+  await assert.rejects(failed.transport.submit(input), /INSERT_FAILED/);
+  assert.equal(failed.order.includes('wake'), false);
+  const optional = fixture(quarantined, '', '1', { omitWake: true });
+  assert.equal((await optional.transport.submit(input)).status, 202);
+});
+
+test('Admin recovery HTTP route forwards the injected wake after admission', async () => {
+  const f = fixture();
+  let result;
+  const route = createAdminRescueRoute({ ...f.deps,
+    resolveContext: () => actor, originAllowed: () => true,
+    requestBody: async () => ({}), json: (_response, status, body) => { result = { status, body }; },
+    store: { backup: f.deps.backup },
+  });
+  assert.equal(await route(new URL('http://fixture/api/admin/characters/150021/quarantine-recovery'),
+    { method: 'POST', headers: {} }, {}), true);
+  assert.equal(result.status, 202);
+  assert.deepEqual(f.order, ['ADMITTED', 'insert', 'wake', 'QUEUED']);
+  const dashboard = await readFile(new URL('../dashboard.mjs', import.meta.url), 'utf8');
+  const start = dashboard.indexOf('const handleAdminRescueRequest = createAdminRescueRoute({');
+  assert.match(dashboard.slice(start, dashboard.indexOf('\n});', start)), /wake: notifyPersistentAgentCommand/);
 });
 
 test('public, normal Player, localhost without Admin authority, and support session are denied', async () => {
@@ -192,8 +231,8 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   const loopbackStart = dashboard.indexOf('function loopbackRequest(');
   const loopbackEnd = dashboard.indexOf('function publicErrorMessage(', loopbackStart);
   const actorStart = dashboard.indexOf('function adminActorFromRequest(');
-  const actorEnd = dashboard.indexOf('async function supportSessionFromRequest(', actorStart);
-  const fixtureStart = dashboard.indexOf('function adminTestFixtureTransportContext(');
+  const actorEnd = dashboard.indexOf('async function assertSupportSessionDispatchActive(', actorStart);
+  const fixtureStart = dashboard.indexOf('const adminTestFixtureTransportContext =');
   const fixtureEnd = dashboard.indexOf('async function grantNativeTestFixtureCommand(', fixtureStart);
   const contextStart = dashboard.indexOf('function adminRecoveryTransportContext(');
   const contextEnd = dashboard.indexOf('async function grantNativeQuarantineRecovery(', contextStart);

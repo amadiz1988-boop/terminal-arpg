@@ -15,7 +15,7 @@ export function validateTextMail(body) {
 
 // Only Web-owned bookkeeping plus player plain-text mail/meta. Never accesses
 // inventory, char Zeny, attachments, escrow or Native ledger for writes.
-export function createAuctionWebStore(pool, { textCleanupQueue = false, playerTextMail = true, newId = randomUUID } = {}) {
+export function createAuctionWebStore(pool, { textCleanupQueue = false, playerTextMail = true, newId = randomUUID, wake = () => {} } = {}) {
   async function transaction(account, work) {
     if (!int(account?.accountId) || !int(account?.characterId)) fail('login_required', 401);
     const db = await pool.getConnection();
@@ -72,6 +72,7 @@ export function createAuctionWebStore(pool, { textCleanupQueue = false, playerTe
       const body = validateTextMail(input);
       if (!textCleanupQueue) fail('MAIL_NATIVE_PRUNE_TRANSPORT_MISSING', 503);
       const fingerprint = createHash('sha256').update(JSON.stringify([body.to ?? null, body.guild === true, body.title, body.body])).digest('hex');
+      let queuedCleanup = false;
       const receipt = await transaction(account, async (db, owner) => {
         const [prior] = await db.query('SELECT payload_hash,receipt_json FROM web_auction_text_request WHERE char_id=? AND request_id=?', [account.characterId, body.requestId]);
         if (prior.length) {
@@ -107,8 +108,10 @@ export function createAuctionWebStore(pool, { textCleanupQueue = false, playerTe
           await db.query("INSERT INTO persistent_agent_command(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES (?,?,'auction_mail_prune',?,?,0,'QUEUED',CURRENT_TIMESTAMP(3))",
             [c.commandId, account.characterId, payload, hash]);
         }
+        queuedCleanup = cleanup.length > 0;
         return receipt;
       });
+      if (queuedCleanup) wake();
       // Delivered mail remains delivered even if cleanup/readback is unavailable.
       let cleanupPending = true;
       let db;
