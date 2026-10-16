@@ -103,6 +103,7 @@ export class StateSseBroker {
   constructor({
     loadState,
     checkChanges = null,
+    checkSessions = null,
     heartbeatMs = 15_000,
     changeCheckMs = 500,
     refreshMs = 5_000,
@@ -138,6 +139,8 @@ export class StateSseBroker {
     relay?.onTaken?.(({ cid, token }) => this.markTaken(cid, token));
     this.loadState = loadState;
     this.checkChanges = checkChanges;
+    this.checkSessions = checkSessions;
+    this.lastSessionCheckAt = 0;
     this.heartbeatMs = heartbeatMs;
     this.changeCheckMs = changeCheckMs;
     this.refreshMs = refreshMs;
@@ -168,7 +171,7 @@ export class StateSseBroker {
   // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
   // (newest wins, the older gets `taken`) and, with the flag on, uses pushed full/delta. Legacy clients
   // (no opt-in) keep the old behaviour. `resume` re-claims the character with an existing token.
-  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false }) {
+  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false, sessionHash = null }) {
     const delta = optIn && Boolean(this.relay) && this.settings.delta;
     characterId = Number(characterId);
     if (optIn) {
@@ -211,7 +214,7 @@ export class StateSseBroker {
       response, request, query,
       accountId: Number(accountId),
       characterId,
-      optIn, token, resume,
+      optIn, token, resume, sessionHash,
       dirty: true, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
       delta, wantFull: null, fullDeadline: 0, congested: false, congestedAt: 0, relayAttached: false,
     };
@@ -426,6 +429,23 @@ export class StateSseBroker {
     void this.flush();
   }
 
+  // Logout / revocation: end that session's streams now.
+  closeSession(sessionHash) {
+    if (!sessionHash) return;
+    for (const viewer of [...this.viewers]) if (viewer.sessionHash === sessionHash) this.close(viewer);
+  }
+
+  // Pushed viewers never reload /api/state, so their session row is re-checked on the safety-net cadence (one light query).
+  async revalidateSessions(now) {
+    if (!this.checkSessions || now - this.lastSessionCheckAt < this.settings.safetyNetMs) return;
+    const pushed = [...this.viewers].filter((viewer) => viewer.delta && viewer.sessionHash);
+    if (!pushed.length) return;
+    this.lastSessionCheckAt = now;
+    let valid;
+    try { valid = await this.checkSessions([...new Set(pushed.map((viewer) => viewer.sessionHash))]); } catch { this.metrics.errors += 1; return; }
+    for (const viewer of pushed) if (!valid.has(viewer.sessionHash)) this.close(viewer);
+  }
+
   close(viewer) {
     if (viewer.closed) return;
     viewer.closed = true;
@@ -550,6 +570,7 @@ export class StateSseBroker {
       this.checking = false;
     }
     const now = this.clock();
+    await this.revalidateSessions(now);
     for (const viewer of this.viewers) {
       if (viewer.gone) continue;
       // A pushed viewer with a healthy hub has no periodic reload: only a wake, a miss or a pending full re-reads it.

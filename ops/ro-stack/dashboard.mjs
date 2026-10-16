@@ -458,6 +458,7 @@ const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath })
 const stateSseBroker = new StateSseBroker({
   loadState: loadStateSsePayload,
   checkChanges: readStateSseFingerprints,
+  checkSessions: readLiveSessionHashes,
   relay: createPaNotifyRelayFromEnv(),
   settingsProvider: () => stateSseRollout.settings(),
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
@@ -11194,6 +11195,17 @@ async function loadStateSsePayload(viewer) {
 
 // One statement for every subscribed character, at most every 500 ms and only
 // while a stream is open: legacy = the fields behind the AFK label (afkStatusLabel); full adds current HP, SP, zeny, weight.
+async function readLiveSessionHashes(hashes) {
+  const list = hashes.filter((hash) => /^[0-9a-f]{64}$/i.test(hash));
+  if (!list.length) return new Set();
+  const output = await sql(
+    `SELECT token_hash FROM web_sessions WHERE token_hash IN (${list.map((hash) => `'${hash}'`).join(',')}) ` +
+      `AND expires_at>${Date.now()} AND support_revoked_at IS NULL;`,
+  );
+  return new Set(String(output ?? '').split(/?
+/).map((line) => line.trim()).filter(Boolean));
+}
+
 async function readStateSseFingerprints(charIds) {
   const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
   const fingerprints = new Map();
@@ -11350,6 +11362,7 @@ async function handleDashboardRequest(request, response) {
       if (token) {
         const hash = tokenHash(token);
         sessionCache.delete(hash);
+        stateSseBroker.closeSession(hash);
         await sql(`DELETE FROM web_sessions WHERE token_hash='${hash}';`);
       }
       return json(
@@ -11816,6 +11829,7 @@ async function handleDashboardRequest(request, response) {
         optIn: url.searchParams.get('delta') === '1',
         token: url.searchParams.get('token'),
         resume: url.searchParams.get('resume') === '1',
+        sessionHash: cookie(request, 'ro_session') ? tokenHash(cookie(request, 'ro_session')) : null,
       });
       return;
     }
