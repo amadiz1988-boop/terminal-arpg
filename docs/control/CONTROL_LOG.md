@@ -1,3 +1,7 @@
+## 2026-10-16 08:38:15 (UTC+8) G8L-211 PUSH RESULT fix/G8L-211-position-snapback 8fe79746..3a131c8f
+
+Fast-forward. No merge/deploy/reviews by me. NOTE deploy gate: with periodic reload removed, cold fields (levels/exp, skill points, farm stats, quest/mail domains, item metadata) stay frozen in delta mode until Native pushes them (step 6); result wake needs Native PA_RESULT_V2 <char_id>.
+
 ## 2026-10-16 08:37:57 (UTC+8) G8L-154 PUSH RESULT PR #214 @ec3f6091 (r3) - PASS
 
 Fast-forward push f04f41dd..ec3f6091; origin ref = ec3f60915b7444fd696d72834f2165375e4b4fc6. Next: dual Codex Sol Ultra re-review on ec3f6091.
