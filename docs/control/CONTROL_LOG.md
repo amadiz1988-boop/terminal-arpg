@@ -1,3 +1,6 @@
+G8L-211 RULE (a) REVIEWS + GATE 2 ASSERTIONS START (model=gpt-6.1-sol effort=high)
+Ruling 22:05 rule (a) last SUB wins. Started: (1) short re-review of Native #60 @91b7fa52 against that rule (E:\codex-task-data\rv-native-60-r3); (2) extra read-only check of Web #219 @1f630e34: taken tab never auto-reconnects or sends SUB, only 在這裡繼續 sends SUB (E:\codex-task-data\rv-web-219-taken); (3) gate 2 continuation chained after the current run: same relay + same token assertions (A/B auto-reconnects 0), re-reads INFO-2203.md and RULING-2205.md. No merge, no deploy.
+
 G8L-211 FIX C PR #219 RE-REVIEW 4 START gate 1 (model=gpt-6.1-sol effort=high)
 Fix round 5 pushed 1f630e343dd41131eac1b3f52a092c692443bc65 (wait end restores only SSE/watchdog, skips the quest-page read; regression test). Gate 1 re-review 4 of PR #219 @1f630e34 started (read-only), incl. check that new tabs/reconnects send SUB only (Claude 22:03 rule): E:\codex-task-data\rv-web-219-r4\REVIEW.md. Gate 2 window got Claude 22:03 env info (INFO-2203.md).
 
