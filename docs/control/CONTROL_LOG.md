@@ -1,3 +1,8 @@
+## 2026-10-17 01:19 (Taipei) G8L-211 START 雙審查 #221 8c3d4785 (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- 視窗 rv-web-221-r2-logic、rv-web-221-r2-perf，隱藏視窗，唯讀，不開瀏覽器。審整個 PR，核對 F1/F2。
+- 依專案管家 01:04：只審查、不合併、不部署。
+
 ## 2026-10-17 01:20 (UTC+8) G8L-211 CORRECTION C-8 PR #227 missing START/PR entries + misdated entry
 - Missing START (backfill): C-8 heartbeat fix was implemented on fix/G8L-211-c8-heartbeat before any START was written. model=gpt-6.1-sol effort=high. Change: ops/ro-stack/state-sse.mjs StateSseHub heartbeatMs 15000 -> 10000; new scripts/test-g211-c8-heartbeat.mjs.
 - Missing PR entry (backfill): PR #227 opened 2026-10-17 01:08 (UTC+8), head 57fbe3c0, base main 10619bbc. Not reviewed, not merged, not deployed at the time.
