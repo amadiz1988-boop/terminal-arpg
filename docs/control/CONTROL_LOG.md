@@ -1,3 +1,13 @@
+## 2026-10-17 01:30 +08:00 | 開始
+- Linear 任務：G8L-211、G8L-285
+- 做了什麼：使用者確認 Grok 已停止新增派工、合併和部署，由 PC10 統一接手。沿原工作樹修正 #221 的 gone 權限、語音進場世代、V2 喚醒篩選與測試契約，以及 #222 的背壓尾端遺失、older 位置和批次呈現；沿用 roBrowser 已定案規格。model=gpt-6.1-sol effort=high（本次派工命令指定）。
+- 動到的分支和 commit SHA：fix/G8L-211-rca-web 8c3d4785；fix/G8L-285-combat-log 136c468d；本輪修復尚未提交。
+- 推送結果：本輪產品尚未推送；日誌與 Linear 同步結果另於對話回報。
+- 有沒有部署：沒有。
+- 測試結果：已收審查重現，修復測試尚未跑；#227 審查 CLEAN；C3 編譯與離線測試由 Claude 回報通過，真 Native 待驗。
+- 下一步打算做什麼：原工作樹最小修正、直接相關回歸、逐檔提交及推送；中控接續整合、真 Native、正式部署與 Browser 驗收。現有 C1 與延遲量測 CLI 保持運行。
+- 需要使用者決定的事：無；不重問規格第六節已定案事項。
+
 ## 2026-10-17 01:34 (UTC+8) G8L-211 MERGE START #227 57fbe3c0
 - model=gpt-6.1-sol effort=high (review); merge by executor via cursor-github merge_pull_request squash sha=57fbe3c0, title G8L-211:.
 - Review CLEAN same SHA. No open DEPLOY START. Then single-item deploy of ops/ro-stack/state-sse.mjs (prod == main blob c19432d1, candidate 925824c4).
