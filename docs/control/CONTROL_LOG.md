@@ -1,3 +1,7 @@
+### 2026-10-16 12:37:14 +08 G8L-193: REVIEW START rv-217 PR #217 remote 96943aca
+- Dual review logic+perf of 1ec2bd36..96943aca (remote fix/G8L-193-restart-map-itemcount), read-only, reports g193-review\rv-217\{logic,perf}\REPORT.md.
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:35:59 +08 G8L-193: PUSH RESULT PASS fix/G8L-193-restart-map-itemcount
 - 12:35:58 pushed new branch, no force: remote fix/G8L-193-restart-map-itemcount = 96943acaa350. Not merged, not deployed. Next: PR + dual review on remote SHA.
 - model=gpt-6.1-sol effort=high
