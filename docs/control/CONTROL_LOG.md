@@ -1,3 +1,8 @@
+G8L-211: #211 MERGE RESULT MERGED 095a75d5 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 19:04 Taipei
+- squash via cursor-github, sha-locked 707801d5440cb8bc2dcbb95cbee4002c43eeefb0 -> terminal-arpg main 095a75d569000b7329681714557f4e9c68835703; no force
+- next: single-item Web deploy (dashboard) PROD copy + #211 patch
+
 G8L-211: #211 MERGE START 707801d5 model=gpt-6.1-sol effort=high
 - time: 2026-10-16 19:03 Taipei; order per 專案管家 18:02 (#55 first: deployed 18:47, DEPLOY RESULT 96077371a)
 - plan: cursor-github merge_pull_request squash sha=707801d5440cb8bc2dcbb95cbee4002c43eeefb0 into terminal-arpg main (base 1ec2bd36); no force; CI red ignored (16:26 ruling)
