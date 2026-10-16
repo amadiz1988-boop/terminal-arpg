@@ -134,20 +134,23 @@ character's subscription is released with it (last viewer sends UNSUB immediatel
 
 `delta` defaults ON (r14d). A missing `state-sse-rollout.json` means enabled and delta on; only an explicit `"delta": false` turns push off, and an unreadable file turns the stream off (`enabled:false`).
 
-Safety-net fingerprint (DB `persistent_agent_live_status` vs mirror), delta mode only:
-`phase|mode|owner|own|map|supply.item|supply.amount|hp|sp|zeny|weight` (hp/sp/weight are the current half of `[cur,max]`;
-NULL columns are `''` on both sides). A mirror lacking any of them is not judged, and neither is a mirror that is untrusted
-(hub down, gap, no full yet). The query returns only this extended string; the legacy seven-field expression is deleted.
+Safety-net fingerprint (DB live status + farm-session Event Ledger vs mirror), delta mode only:
+`phase|mode|owner|own|map|supply.item|supply.amount|hp|sp|zeny|weight|kills` (hp/sp/weight are the current half of `[cur,max]`;
+NULL columns are `''` on both sides). A mirror lacking any original field is not judged, and neither is an untrusted mirror
+(hub down, gap, no full yet). Missing Native kills is a field gap when the ledger count is known. A missing farm session is unknown.
+The single query returns the fingerprint with live revision/update time and farm-session boundary/last-kill event IDs.
 Each mismatched field gets a 2 s grace from its own last change. HP activity cannot renew phase grace. A persistent mismatch is logged once per overdue field signature; the signature and fingerprint are cleared when the character loses its last viewer.
 
 Applying either disabled flag closes every current viewer; the hot file is observed on the safety cadence. Re-enabling admits a new connection.
 
 ### Safety net (r14d, USER 12:06)
 
+G8L-211 r14e3: `full.f.kills` / `delta.f.kills` project directly to `state.kills` and the kills display, including an explicit zero on a new farm session. The count follows the existing latest farm-session Event Ledger boundaries (`FARM_SESSION_STARTED` through its first `FARM_SESSION_STOPPED`, inclusive). Native production emission remains #55 OPEN. Miss logs carry the compared `serverVersion` (null when unavailable) and `nativeVersion` (epoch/seq).
+
 Every 5 s (`safetyNetMs`) the broker compares the DB fingerprint with the Native mirror for a **fixed-size slice** of the characters that have pushed viewers (`safetyBudget`, default 25 characters per tick, rotating cursor, so the cost per tick does not depend on the number of viewers; everyone is covered within ceil(n/25) rounds). Compare only, log only: a miss never sends a frame, snapshot request or reload to the screen. With nobody viewing, the timer is stopped and nothing runs. Each missed field is one stable JSON line:
 
 ```
-{"event":"g211.safety_miss","characterId":7,"field":"character.weight","serverValueHash":"<12 hex of sha256>","serverValue":"650","nativeValue":"700","detectedAt":"2026-10-16T04:00:09.000Z","epoch":"e1","seq":3}
+{"event":"g211.safety_miss","code":"STATE_SSE_SAFETY_MISS","characterId":7,"field":"character.weight","serverValueHash":"<12 hex of sha256>","serverValue":"650","nativeValue":"700","detectedAt":"2026-10-16T04:00:09.000Z","epoch":"e1","seq":3,"serverVersion":{"revision":"42","updatedAt":"2026-10-16 04:00:00.000","farmStartId":"100","farmStopId":"","lastKillEventId":"107"},"nativeVersion":{"epoch":"e1","seq":3}}
 ```
 
 `node scripts/g211-export-safety-misses.mjs <log...> [--format csv|json] [--out file]` turns logs into a miss list (character, field, time, hashes). Counters: `safetyMisses`, `safetyChecks`, `safetyCompared`.

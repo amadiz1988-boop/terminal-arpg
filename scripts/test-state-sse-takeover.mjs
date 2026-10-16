@@ -365,7 +365,7 @@ test('the safety query has only the extended expression in mirrorFingerprint ord
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
   assert.ok(!source.includes("COALESCE(map,''),supply_item_id,supply_item_amount),"), 'legacy expression removed');
   assert.ok(source.includes("COALESCE(supply_item_id,''),COALESCE(supply_item_amount,''),"));
-  assert.ok(source.includes("COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,''))"));
+  assert.ok(source.includes("COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,''),"));
   const fields = { phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'm', supply: {}, hp: [1, 2], sp: [3, 4], zeny: 5, weight: [6, 7] };
   assert.equal(mirrorFingerprint(fields), 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|||1|3|5|6');
 });

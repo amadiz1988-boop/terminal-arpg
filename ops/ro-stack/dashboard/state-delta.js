@@ -23,6 +23,7 @@
     if (f.x !== undefined) { character.x = f.x; derived.playerX = f.x; }
     if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
     const out = { character, derived, partial: true };
+    if (f.kills !== undefined) out.kills = f.kills;
     if (f.phase !== undefined) {
       derived.runtimePhase = f.phase;
       // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
@@ -113,6 +114,7 @@
     const removed = removedPaths(del, hot);
     for (const part of ['character', 'derived']) if (patch[part] && typeof patch[part] === 'object') out[part] = omit(patch[part], Object.keys(hot?.[part] ?? {}));
     if (hot?.running !== undefined) delete out.running;
+    if (hot?.kills !== undefined) delete out.kills;
     if (hot?.inventory) {
       delete out.inventory; delete out.inventoryGeneration; delete out.equipment;
       if (out.derived) { delete out.derived.inventory; delete out.derived.inventoryGeneration; }
@@ -188,7 +190,7 @@
           // character also forgets the supply baseline.
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
           if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
-          // A safety-net/resume full of the same epoch and map whose position is older than the one already
+          // A requested/resume full of the same epoch and map whose position is older than the one already
           // shown (the mirror still holds the entry coordinate) must not move the character back.
           const shown = hot?.derived;
           const pt = Number(data.pt);

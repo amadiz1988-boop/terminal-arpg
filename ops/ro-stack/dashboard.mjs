@@ -10175,15 +10175,32 @@ async function readStateSseFingerprints(charIds) {
   const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
   const fingerprints = new Map();
   if (!ids.length) return fingerprints;
+  // Match readNativeFarmStats: latest FARM_SESSION_STARTED through its first
+  // FARM_SESSION_STOPPED, inclusive. This stays in the one budgeted query;
+  // a mismatch never starts a follow-up read. No session is unknown, not zero.
   const output = await sql(
-    `SELECT char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
+    `WITH farm_start AS (` +
+      `SELECT char_id,MAX(event_id) AS event_id FROM persistent_life_event ` +
+      `WHERE char_id IN (${ids.join(',')}) AND event_type='FARM_SESSION_STARTED' GROUP BY char_id),` +
+      `farm_stop AS (SELECT e.char_id,MIN(e.event_id) AS event_id FROM persistent_life_event e ` +
+      `JOIN farm_start s ON s.char_id=e.char_id AND e.event_id>s.event_id ` +
+      `WHERE e.event_type='FARM_SESSION_STOPPED' GROUP BY e.char_id),` +
+      `farm_kills AS (SELECT e.char_id,COUNT(*) AS kills,MAX(e.event_id) AS event_id FROM persistent_life_event e ` +
+      `JOIN farm_start s ON s.char_id=e.char_id AND e.event_id>=s.event_id ` +
+      `LEFT JOIN farm_stop t ON t.char_id=e.char_id ` +
+      `WHERE e.event_type='MONSTER_KILL' AND (t.event_id IS NULL OR e.event_id<=t.event_id) GROUP BY e.char_id) ` +
+      `SELECT l.char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
       `COALESCE(ownership_state,''),COALESCE(map,''),COALESCE(supply_item_id,''),COALESCE(supply_item_amount,''),` +
-      `COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,'')) ` +
-      `FROM persistent_agent_live_status WHERE char_id IN (${ids.join(',')});`,
+      `COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,''),` +
+      `IF(s.event_id IS NULL,'',COALESCE(k.kills,0))),l.revision,l.updated_at,` +
+      `COALESCE(s.event_id,''),COALESCE(t.event_id,''),COALESCE(k.event_id,'') ` +
+      `FROM persistent_agent_live_status l LEFT JOIN farm_start s ON s.char_id=l.char_id ` +
+      `LEFT JOIN farm_stop t ON t.char_id=l.char_id LEFT JOIN farm_kills k ON k.char_id=l.char_id ` +
+      `WHERE l.char_id IN (${ids.join(',')});`,
   );
   for (const line of String(output ?? '').split(/\r?\n/).filter(Boolean)) {
-    const [charId, full] = line.split('\t');
-    fingerprints.set(Number(charId), full);
+    const [charId, full, revision, updatedAt, farmStartId, farmStopId, lastKillEventId] = line.split('\t');
+    fingerprints.set(Number(charId), { full, version: { revision, updatedAt, farmStartId, farmStopId, lastKillEventId } });
   }
   return fingerprints;
 }

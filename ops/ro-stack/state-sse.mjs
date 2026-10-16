@@ -63,11 +63,13 @@ const heartbeatFrame = (timestamp, mirror = null) =>
   encodeSseEvent({ event: 'heartbeat', data: mirror ? { timestamp, epoch: mirror.epoch, seq: mirror.seq } : { timestamp } });
 
 // Same field order as readStateSseFingerprints in dashboard.mjs; null when the mirror lacks a field.
-// The tail is current HP, SP, zeny and weight (the cur half of the [cur,max] pairs).
+// The tail is current HP, SP, zeny, weight and (when emitted) the farm-session kills.
 export function mirrorFingerprint(f) {
   if (!f || f.phase === undefined || f.mode === undefined || f.owner === undefined || f.own === undefined || f.map === undefined || !f.supply) return null;
   if (!Array.isArray(f.hp) || !Array.isArray(f.sp) || f.zeny === undefined || !Array.isArray(f.weight)) return null;
-  return [f.phase, f.mode, f.owner, f.own, f.map, f.supply.item ?? '', f.supply.amount ?? '', f.hp[0], f.sp[0], f.zeny, f.weight[0]].map((part) => String(part ?? '')).join('|');
+  const parts = [f.phase, f.mode, f.owner, f.own, f.map, f.supply.item ?? '', f.supply.amount ?? '', f.hp[0], f.sp[0], f.zeny, f.weight[0]];
+  if (f.kills !== undefined) parts.push(f.kills);
+  return parts.map((part) => String(part ?? '')).join('|');
 }
 
 // Session token of one web connection (not a credential): client generated, URL/line safe.
@@ -77,7 +79,7 @@ const safetyFingerprint = (value) => value && typeof value === 'object' ? value.
 
 // A full is built from two position sources: the Native mirror (exact only as of the last full/position delta,
 // so it can still hold the entry coordinate) and the /api/state body (live status export). The newer sample wins
-// and `pt` names its time, so a safety-net full never carries a coordinate older than one already shown.
+// and `pt` names its time, so a requested full never carries a coordinate older than one already shown.
 export function freshestPosition(mirror, body) {
   const f = mirror.f ?? {}, changed = { ...mirror.changedAt, ...mirror.sentAt }, d = body?.derived;
   const hasMirror = Number.isFinite(Number(f.x)) && Number.isFinite(Number(f.y));
@@ -132,10 +134,10 @@ const patchFrame = (cid, ts, reason, changed) =>
 
 // Safety-net miss log: one JSON object per line and per field ({"event":"g211.safety_miss",...}); scripts/g211-export-safety-misses.mjs reads it.
 export const SAFETY_MISS_EVENT = 'g211.safety_miss';
-export const SAFETY_KEYS = Object.freeze(['phase', 'mode', 'owner', 'own', 'map', 'supply', 'supply', 'hp', 'sp', 'zeny', 'weight']);
-export const SAFETY_FIELD_PATHS = Object.freeze(['phase', 'mode', 'owner', 'own', 'character.map', 'supply.item', 'supply.amount', 'character.hp', 'character.sp', 'character.zeny', 'character.weight']);
-export const safetyMissLine = ({ characterId, field, server, native, detectedAt, epoch, seq }) =>
-  JSON.stringify({ event: SAFETY_MISS_EVENT, characterId, field, serverValueHash: createHash('sha256').update(String(server)).digest('hex').slice(0, 12), serverValue: String(server).slice(0, 40), nativeValue: String(native).slice(0, 40), detectedAt, epoch, seq });
+export const SAFETY_KEYS = Object.freeze(['phase', 'mode', 'owner', 'own', 'map', 'supply', 'supply', 'hp', 'sp', 'zeny', 'weight', 'kills']);
+export const SAFETY_FIELD_PATHS = Object.freeze(['phase', 'mode', 'owner', 'own', 'character.map', 'supply.item', 'supply.amount', 'character.hp', 'character.sp', 'character.zeny', 'character.weight', 'state.kills']);
+export const safetyMissLine = ({ characterId, field, server, native, detectedAt, epoch, seq, serverVersion = null }) =>
+  JSON.stringify({ event: SAFETY_MISS_EVENT, code: 'STATE_SSE_SAFETY_MISS', characterId, field, serverValueHash: createHash('sha256').update(String(server)).digest('hex').slice(0, 12), serverValue: String(server).slice(0, 40), nativeValue: String(native).slice(0, 40), detectedAt, epoch, seq, serverVersion, nativeVersion: { epoch, seq } });
 
 // Wake reads share the dashboard DB pool (dashboard-db.mjs: default 8, at most 16 connections) with every other query, so they
 // may use the pool size minus a headroom for those queries; never a fixed fan-out of their own.
@@ -776,9 +778,7 @@ export class StateSseBroker {
         const current = await this.checkChanges(slice);
         for (const id of slice) {
           if (!this.byCharacter.has(id)) continue;
-          const next = safetyFingerprint(current.get(id));
-          this.checkSafetyNet(id, next);
-          this.fingerprints.set(id, next);
+          this.checkSafetyNet(id, current.get(id));
         }
       }
     } catch {
@@ -818,23 +818,24 @@ export class StateSseBroker {
   // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
   // so each mismatched field has its own safetyGraceMs. Unrelated activity cannot renew it. A miss is only logged
   // and counted: the safety net never sends, snapshots or reloads anything to the screen.
-  checkSafetyNet(id, dbFingerprint) {
+  checkSafetyNet(id, sample) {
     const pushed = [...(this.byCharacter.get(id) ?? [])].filter((viewer) => viewer.delta);
     if (!pushed.length) return;
     const mirror = this.relay.mirror(id);
     if (!mirror) return;
+    const dbFingerprint = safetyFingerprint(sample);
     const mirrored = mirrorFingerprint(mirror.f);
     if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
     const keys = SAFETY_KEYS;
     const db = dbFingerprint.split('|'), native = mirrored.split('|');
-    const missed = keys.map((key, i) => (db[i] !== native[i] && this.clock() - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i : -1)).filter((i) => i >= 0);
+    const missed = keys.map((key, i) => ((key !== 'kills' || db[i] !== '') && (db[i] ?? '') !== (native[i] ?? '') && this.clock() - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i : -1)).filter((i) => i >= 0);
     if (!missed.length) return;
     const signature = missed.map((i) => i + ':' + db[i] + '#' + native[i]).join('|');
     if (this.reportedMisses.get(id) === signature) return;
     this.reportedMisses.set(id, signature);
     this.metrics.safetyMisses += 1;
     const detectedAt = new Date(this.clock()).toISOString();
-    for (const i of missed) this.log(safetyMissLine({ characterId: id, field: SAFETY_FIELD_PATHS[i], server: db[i], native: native[i], detectedAt, epoch: mirror.epoch, seq: mirror.seq }));
+    for (const i of missed) this.log(safetyMissLine({ characterId: id, field: SAFETY_FIELD_PATHS[i], server: db[i], native: native[i], detectedAt, epoch: mirror.epoch, seq: mirror.seq, serverVersion: sample?.version ?? null }));
   }
 
   // Pushed viewer after a /api/state load. true = handled; false = write the legacy `state`

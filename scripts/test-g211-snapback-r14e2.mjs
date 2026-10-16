@@ -7,13 +7,156 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {findRemovedReads} from './check-no-state-polling.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
-import {StateSseBroker} from '../ops/ro-stack/state-sse.mjs';
-import {FakeTransport, full} from './g211-notify-fixtures.mjs';
+import {StateSseBroker, mirrorFingerprint, SAFETY_FIELD_PATHS} from '../ops/ro-stack/state-sse.mjs';
+import {FakeTransport, full, delta} from './g211-notify-fixtures.mjs';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
 import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
 const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('r14e3: misses only log ISO time, both compared versions and field paths; zero requests, resends or screen writes', async () => {
+  const h = rig(), logs = [];
+  const fields = {phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'field',
+    supply: {}, hp: [10, 10], sp: [5, 5], zeny: 100, weight: [7, 10], kills: 3};
+  const version = {revision: '42', updatedAt: '2026-10-16 00:00:00.000', farmStartId: '100', farmStopId: '', lastKillEventId: '107'};
+  let checks = 0, snapshots = 0;
+  h.broker.log = line => logs.push(JSON.parse(line));
+  h.broker.checkChanges = async ids => {
+    checks++;
+    return new Map(ids.map(id => [id, {full: mirrorFingerprint({...fields, hp: [9, 10], kills: 4}), version}]));
+  };
+  try {
+    await settle();
+    h.transport.emit(full(2, fields));
+    const mark = h.response.writes.length, reads = h.reads(), calls = h.transport.calls.length;
+    // Exercise an immediate synchronous full if anything asks for SNAP: it
+    // would otherwise hide a miss -> snapshot -> screen path behind a fake.
+    h.transport.requestSnapshot = () => {snapshots++; h.transport.emit(full(3, {...fields, kills: 4})); return true;};
+    for (let i = 0; i < 3; i++) {await h.advance(); await settle();}
+    assert.equal(checks, 3, 'one fixed-budget comparison per cadence, no miss-triggered follow-up DB read');
+    assert.equal(h.reads(), reads, 'zero API/body reads');
+    assert.equal(snapshots, 0, 'zero SNAP requests, even with a responsive hub');
+    assert.equal(h.transport.calls.length, calls, 'zero SUB/RESUME/resend requests');
+    assert.equal(h.response.writes.length, mark, 'zero events of any kind to the screen');
+    assert.deepEqual(logs.map(row => row.field), ['character.hp', 'state.kills']);
+    for (const row of logs) {
+      assert.equal(row.code, 'STATE_SSE_SAFETY_MISS');
+      assert.equal(new Date(row.detectedAt).toISOString(), row.detectedAt);
+      assert.deepEqual(row.serverVersion, version);
+      assert.deepEqual(row.nativeVersion, {epoch: 'e1', seq: 2});
+    }
+    h.close();
+    await h.advance();
+    h.broker.checkSafetyNet(7, {full: 'different', version});
+    assert.equal(checks, 3, 'zero viewers: no comparisons or DB reads');
+    assert.equal(logs.length, 2, 'zero viewers: no logging');
+    assert.equal(snapshots, 0);
+  } finally {h.close();}
+});
+
+test('r14e3: one safety tick compares at most 25 characters and rotates the same budget after misses', async () => {
+  let now = 1_000_000, reads = 0;
+  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport, clock: () => now}), slices = [];
+  transport.up();
+  const fields = {phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'field',
+    supply: {}, hp: [10, 10], sp: [5, 5], zeny: 100, weight: [7, 10], kills: 3};
+  const broker = new StateSseBroker({relay, clock: () => now, heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 0,
+    loadState: async viewer => {reads++; return {status: 200, body: {character: {charId: viewer.characterId}}};},
+    checkChanges: async ids => {slices.push([...ids]); return new Map(ids.map(id => [id, mirrorFingerprint({...fields, kills: 4})]));}, log() {}});
+  broker.applySettings({enabled: true, delta: true});
+  const responses = [];
+  try {
+    for (let cid = 1; cid <= 31; cid++) {
+      const response = Object.assign(new EventEmitter(), {writes: [], writeHead() {}, write(x) {this.writes.push(String(x)); return true;}, end() {}});
+      responses.push(response);
+      broker.subscribe({response, accountId: cid, characterId: cid, optIn: true, token: `budget-${cid}`});
+      transport.emit(full(1, fields, 'e1', cid));
+    }
+    await settle(); await settle();
+    const marks = responses.map(r => r.writes.length), before = reads, snaps = transport.snapshots.length;
+    for (let i = 0; i < 2; i++) {now += 5000; await broker.tick();}
+    assert.deepEqual(slices.map(ids => ids.length), [25, 25]);
+    assert.equal(new Set(slices.flat()).size, 31, 'rotation reaches the remaining characters');
+    assert.equal(broker.metrics.safetyMisses, 31);
+    assert.equal(reads, before);
+    assert.equal(transport.snapshots.length, snaps);
+    assert.deepEqual(responses.map(r => r.writes.length), marks);
+  } finally {for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop();}
+});
+
+test('r14e3: missing Native kills is a logged field gap; no farm-session evidence remains unknown', async () => {
+  const h = rig(), logs = [];
+  h.broker.checkChanges = null;
+  const fields = {phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'field',
+    supply: {}, hp: [10, 10], sp: [5, 5], zeny: 100, weight: [7, 10]};
+  h.broker.log = line => logs.push(JSON.parse(line));
+  try {
+    await settle(); h.transport.emit(full(2, fields)); await h.advance();
+    const mark = h.response.writes.length, reads = h.reads(), snaps = h.transport.snapshots.length;
+    h.broker.checkSafetyNet(7, mirrorFingerprint({...fields, kills: 4}));
+    assert.deepEqual(logs.map(row => row.field), ['state.kills']);
+    assert.equal(logs[0].serverVersion, null, 'a plain fingerprint has no observed server version');
+    assert.deepEqual(logs[0].nativeVersion, {epoch: 'e1', seq: 2});
+    h.broker.checkSafetyNet(7, mirrorFingerprint(fields) + '|');
+    assert.equal(logs.length, 1, 'no session: unknown kills does not become zero or a mismatch');
+    assert.equal(h.reads(), reads); assert.equal(h.transport.snapshots.length, snaps);
+    assert.equal(h.response.writes.length, mark);
+  } finally {h.close();}
+});
+
+test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge -> kills DOM without requests', async () => {
+  const h = rig(), context = {setTimeout, clearTimeout};
+  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  // Run the actual merge and the actual kills DOM assignment from app.js.
+  const dom = {textContent: ''};
+  const render = {state: null, $: selector => {assert.equal(selector, '#kills'); return dom;},
+    mergeProjectedDerived: (a, b) => ({...a, ...b}), mergePartialCharacter: (a, b) => ({...a, ...b}),
+    mergeDomainRevisions: (a, b) => ({...a, ...b}), stateDomainIsFresh: () => true, reportInvalidCharacterStatPayload() {}};
+  const start = source.indexOf('function mergeDashboardState('), end = source.indexOf('\nfunction ', start + 1);
+  vm.runInNewContext(source.slice(start, end), render);
+  const paint = incoming => {
+    render.state = render.mergeDashboardState(render.state, incoming, 'push');
+    vm.runInNewContext(source.match(/\$\('#kills'\)\.textContent = state\.kills;/)[0], render);
+  };
+  const client = context.StateDelta.createDeltaClient({apply: paint, fullState: paint, getState: () => render.state,
+    reconnect() {throw Error('unexpected reconnect');}});
+  const drain = mark => {
+    for (const chunk of h.response.writes.slice(mark)) {
+      const type = /^event: (.*)$/m.exec(chunk)?.[1], data = /^data: (.*)$/m.exec(chunk)?.[1];
+      if (['full', 'delta', 'patch'].includes(type)) client.handle(type, JSON.parse(data));
+    }
+  };
+  try {
+    await settle(); const reads = h.reads();
+    let mark = h.response.writes.length;
+    h.transport.emit(full(2, {kills: 7})); drain(mark); assert.equal(dom.textContent, 7);
+    mark = h.response.writes.length;
+    h.transport.emit(delta(3, {kills: 8})); drain(mark); assert.equal(dom.textContent, 8);
+    client.handle('patch', {cid: 7, s: {kills: 1}, del: [['kills']]});
+    assert.equal(dom.textContent, 8, 'a stale read cannot replace or delete Native kills');
+    mark = h.response.writes.length;
+    h.transport.emit(full(4, {kills: 0})); drain(mark); assert.equal(dom.textContent, 0, 'session reset zero is rendered');
+    assert.equal(h.reads(), reads);
+    assert.ok(SAFETY_FIELD_PATHS.includes('state.kills'));
+  } finally {h.close();}
+});
+
+test('r14e3: safety query keeps one statement and returns ledger kills plus exact comparison versions', async () => {
+  const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+  const start = dashboard.indexOf('async function readStateSseFingerprints('), end = dashboard.indexOf('\nasync function ', start + 1);
+  const queries = [], context = {sql: async query => {queries.push(query); return '7\tphase|mode|owner|own|map|||10|5|100|7|4\t42\t2026-10-16 00:00:00.000\t100\t110\t107';}};
+  vm.runInNewContext(dashboard.slice(start, end), context);
+  const result = await context.readStateSseFingerprints([7, -1, NaN]);
+  assert.equal(queries.length, 1);
+  assert.equal(queries[0].split(';').filter(x => x.trim()).length, 1);
+  for (const token of ["event_type='FARM_SESSION_STARTED'", "event_type='FARM_SESSION_STOPPED'", "event_type='MONSTER_KILL'", 'e.event_id<=t.event_id', "IF(s.event_id IS NULL,'',COALESCE(k.kills,0))"])
+    assert.ok(queries[0].includes(token), token);
+  const row = JSON.parse(JSON.stringify(result.get(7)));
+  assert.equal(row.full.split('|').at(-1), '4');
+  assert.deepEqual(row.version, {revision: '42', updatedAt: '2026-10-16 00:00:00.000', farmStartId: '100', farmStopId: '110', lastKillEventId: '107'});
+  await context.readStateSseFingerprints([]); assert.equal(queries.length, 1, 'no characters: no DB read');
+});
 function rig({mirror = true} = {}) {
   let now = 1_000_000, reads = 0, checks = 0;
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport, clock: () => now});
