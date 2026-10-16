@@ -1491,6 +1491,7 @@ window.__webLatencyTrace = Object.freeze({
   clear: () => webLatencyTrace.records.splice(0),
 });
 let stateStreamSession = null;
+let loginConnectionRetry = null;
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
@@ -1498,7 +1499,8 @@ const GAME_ENTRY_TIMEOUT_MS = 8_000;
 const OAUTH_BEGIN_TIMEOUT_MS = 8_000;
 const api = async (url, options = {}) => {
   // While the push stream is down the screen is locked: no state-changing request leaves the page, whatever the UI does.
-  if (connectionLock?.isLocked() && String(options.method ?? 'GET').toUpperCase() !== 'GET')
+  const loginAttempt = (String(url) === '/api/account' && options.method === 'POST') || String(url) === '/api/session?view=entry';
+  if (connectionLock?.isLocked() && !(loginAttempt && options.connectionRetry) && String(options.method ?? 'GET').toUpperCase() !== 'GET')
     throw new Error('連線中斷，請等待重新連線');
   // Nor is /api/state read while locked (waitForState and other one-shot readers): recovery comes only from the push stream.
   if (connectionLock?.isLocked() && /^\/api\/state(?:[?#]|$)/.test(String(url)))
@@ -1515,6 +1517,7 @@ const api = async (url, options = {}) => {
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
+  delete requestOptions.connectionRetry;
   let abortTimer = null;
   if (timeoutMs > 0) {
     // Login-side requests must never hang: abort after timeoutMs and report the same down message as a failed request.
@@ -1599,6 +1602,12 @@ const api = async (url, options = {}) => {
     error.status = r.status;
     error.code = data.code ?? serverError;
     error.payload = data;
+    error.retryAfterMs = r.status === 503 ? (globalThis.StateDelta?.retryAfterMs(r.headers.get('retry-after')) ?? 0) : 0;
+    if (loginAttempt && r.status === 503 && error.code === 'DB_QUEUE_FULL' && !options.connectionRetry && connectionLock) {
+      loginConnectionRetry = globalThis.StateDelta.createAttemptRetry({firstError: error, lock: connectionLock,
+        isVisible: () => !document.hidden, attempt: () => api(url, {...options, connectionRetry: true})});
+      try { return await loginConnectionRetry.promise; } finally { loginConnectionRetry = null; }
+    }
     throw error;
   }
   return data;
@@ -5299,9 +5308,7 @@ function closeStateStream() {
   stateStream?.close();
   stateStream = null;
 }
-// The push stream dropped (error/close/gone/degraded): lock the whole screen (overlay + inert), keep the last data visible, and
-// resubscribe with backoff in the background (never /api/state polling). A full unlocks; no full within 30 s of the drop sends
-// the player to the login page.
+// A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
 const CONNECTION_LOCK_DEADLINE_MS = 30_000;
 function paintConnectionLock({ locked, attempts }) {
   const overlay = $('#connectionLock');
@@ -5335,7 +5342,7 @@ connectionLock = globalThis.StateDelta?.createConnectionLock({
   deadlineMs: CONNECTION_LOCK_DEADLINE_MS,
   isVisible: () => document.visibilityState !== 'hidden',
   onChange: paintConnectionLock,
-  onTimeout: () => location.assign('/?disconnected=1'),
+  onTimeout: () => { closeStateStream(); stateStreamResubscribe?.reset(); if (typeof loginConnectionRetry !== 'undefined') loginConnectionRetry?.cancel(); location.assign('/?disconnected=1'); },
 });
 const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   reopen: () => {
@@ -5345,22 +5352,19 @@ const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (id) => clearTimeout(id),
 });
-function connectionDropped() {
-  if (!connectionLock || stateStreamSession.isTaken()) return;
+function connectionDropped(retryAfterMs = 0) {
+  if (!connectionLock || connectionLock.isExpired?.() || stateStreamSession.isTaken()) return;
   setInventoryLoading(true);
   connectionLock.lost();
-  stateStreamResubscribe?.start();
+  stateStreamResubscribe?.start(retryAfterMs);
 }
-// G8L-211: pushed full/delta/resync events (state-delta.js). Deltas are applied straight to
-// the UI state, never via /api/state; the id is replayed as ?lastEventId= on every reopen.
+// G8L-211: pushed full/delta apply directly; reconnect carries lastEventId.
 // Set by the apply callbacks below when a pushed frame could not be applied to the screen; read by the stream listeners.
 let pushApplyFailed = false;
 const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
   getState: () => lastState,
   apply: (partial) => {
-    // G8L-211: a pushed slot without category / name / action metadata is NOT followed by a full state read; the metadata
-    // arrives with the next explicit load (opening the inventory / equipment / character tabs reads the full state). Native #55
-    // should push the item metadata with the slot.
+    // G8L-211: Native #55 pushes slot metadata; no follow-up state read.
     if (!applyPushed(partial)) pushApplyFailed = true;
   },
   fullState: (body) => { if (!applyPushed(body)) pushApplyFailed = true; },
@@ -5381,10 +5385,12 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && stateStream && !stateStreamSession.isTaken() && !connectionLock?.isLocked())
     reopenStateStream(stateDeltaClient?.lastId() ?? null);
 });
-// A degraded stream is closed (stateStream null): only visible tabs retry; hidden stops, visible resumes with a fresh short delay.
-// While locked and hidden the 30 s deadline pauses and nothing reconnects; coming back reconnects once at once (a fresh
-// deadline and a backoff restarted from 1 s if that try fails; a full unlocks).
+// Hidden pauses recovery; foreground resumes once, respecting Retry-After.
 document.addEventListener('visibilitychange', () => {
+  if (typeof loginConnectionRetry !== 'undefined' && loginConnectionRetry) {
+    if (document.hidden) loginConnectionRetry.hidden(); else loginConnectionRetry.visible();
+    return;
+  }
   if (document.hidden) {
     stateStreamResubscribe?.hidden();
     connectionLock?.pause();
@@ -5392,9 +5398,11 @@ document.addEventListener('visibilitychange', () => {
     if (connectionLock?.isLocked()) {
       // Whatever attempt was pending when the tab went away (it may have been left hanging) is replaced by the one immediate try.
       closeStateStream();
+      const retryRemaining = stateStreamResubscribe?.retryRemaining?.() ?? 0;
       stateStreamResubscribe?.reset();
       connectionLock.resume();
-      openStateStream(stateDeltaClient?.lastId() ?? null);
+      if (retryRemaining > 0) stateStreamResubscribe?.start(retryRemaining);
+      else openStateStream(stateDeltaClient?.lastId() ?? null);
     } else if (!stateStream) stateStreamResubscribe?.visible();
   }
 });
@@ -5406,6 +5414,7 @@ function traceStatePush(type, event, receivedAt) {
   if (globalThis.__stateLatency.length > 200) globalThis.__stateLatency.shift();
 }
 function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
+  if (connectionLock?.isExpired?.()) return;
   const interest = currentWebInterest();
   if (stateStreamSession.isTaken()) return;
   if (stateStreamResubscribe?.waiting()) return;
@@ -5422,12 +5431,11 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const { token, resume } = stateStreamSession.connect();
   setInventoryLoading(true);
   const lastCid = stateDeltaClient?.lastCid();
-  const stream = new EventSource(
+  const stream = new ((typeof fetch === 'function' && globalThis.StateDelta?.StateEventSource) || EventSource)(
     `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
       (resume ? '&resume=1' : '') +
       (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
       (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : '') +
-      // A locked screen resubscribing needs a Native full even when its ids are still covered by a replay.
       (connectionLock?.isLocked() || inventoryLoading ? '&full=1' : ''),
   );
   stateStream = stream;
@@ -5470,7 +5478,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
       if (validFull) stateStreamResubscribe?.reset();
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
-      // The unlock comes only after a valid full has been applied; a 'gone' (terminal frame) counts as a drop.
       if (validFull) connectionLock?.restored();
       else if (type === 'gone' && stateStream === stream) {
         closeStateStream();
@@ -5485,9 +5492,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       stateDeltaClient?.handle('patch', JSON.parse(event.data));
     } catch {}
   });
-  // RESERVED (G8L-211, Native #55 contract pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta pushed on
-  // its own. It goes through the same freshness rules as every position (state-delta.js acceptsPosition / positionAt).
-  // TODO(#55): the event name and shape are a placeholder until the contract update; nothing sends it yet.
+  // Native #55 position uses the shared freshness gate, without a follow-up GET.
   stream.addEventListener('position', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
@@ -5495,8 +5500,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       stateDeltaClient?.handle('position', JSON.parse(event.data));
     } catch {}
   });
-  // RESERVED Native #55: the complete command row is pushed directly, with no wake-triggered command DB read.
-  // The transaction controllers wait for it instead of polling the command status.
+  // Native #55 command rows go directly to the transaction waiters.
   stream.addEventListener('command', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
@@ -5549,14 +5553,13 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stateStreamSession.rejected?.();
     $('#automationNotice').textContent = '連線名額已滿，稍後自動重試';
   });
-  stream.onerror = () => {
+  stream.onerror = (error) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
     closeStateStream();
-    connectionDropped();
+    connectionDropped(error?.status === 503 ? error.retryAfterMs : 0);
   };
 }
-
 function restartStatePolling() {
   clearInterval(streamWatchdog);
   streamWatchdog = null;
@@ -5566,8 +5569,7 @@ function restartStatePolling() {
   const interval = policyForInterest().statePollMs;
   if (!interval) return closeStateStream();
   openStateStream();
-  // G8L-211: nothing here reads /api/state on a timer any more (the 5 s fallback is removed). The screen only shows what the
-  // server pushed; this watchdog only notices a stream that is open but silent and turns it into the lock overlay + resubscribe.
+  // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
     if (stateStreamSession.isTaken() || connectionLock?.isLocked()) return;
     if (stateStream?.readyState === 1 && !stateStreamHealthy()) {
@@ -5580,7 +5582,6 @@ function restartStatePolling() {
   if (currentWebInterest() === ObservationInterest.QUEST_PAGE && lastState?.derived?.domainRevisions?.quest === undefined && !connectionLock?.isLocked())
     void refresh({ full: true });
 }
-
 // G8L-211: the combat/native log is read ONCE on a user action (entering the game, opening the combat page, coming back to the
 // foreground, a resubscribe); never repeated on a timer. Live updates of it need the Native combat-event push (#55).
 async function loadEventsOnce() {
@@ -6669,8 +6670,7 @@ function afkStatusLabel(state, activeTask = false) {
     ? '補給中'
     : '掛機中';
 }
-// G8L-211: the only writer of the title-bar #status; it accepts nothing but the
-// three AFK labels and skips identical writes so the bar never flickers.
+// G8L-211: the only writer of the title-bar #status accepts the three AFK labels.
 const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
 function setAfkStatus(label) {
   if (!afkStatusLabels.includes(label)) return;

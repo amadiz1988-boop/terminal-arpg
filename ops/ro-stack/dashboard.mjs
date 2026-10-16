@@ -1,3 +1,5 @@
+import {createQueryCounter, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {createPushReadModel, createConnectionChatCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
@@ -466,8 +468,10 @@ const stateSseBroker = new StateSseBroker({
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
+const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id)});
 // TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
 stateSseBroker.relay?.onEvent((event) => {
+  pushReadModel.accept(event);
   if (event.type === 'gameplay' && event.combatFrame)
     combatSseBroker.publish(event.cid, event.combatFrame);
 });
@@ -1164,6 +1168,7 @@ function eventLoopLagSummary({ reset = false } = {}) {
   return summary;
 }
 
+const databaseQueryCounter = createQueryCounter();
 const databaseMetrics = {
   total: 0,
   errors: 0,
@@ -1180,6 +1185,7 @@ async function executeSql(statement) {
   databaseMetrics.total += 1;
   recordRate(databaseMetrics.rates);
   try {
+    databaseQueryCounter.count(statement);
     return (await databasePool.queryText(statement)).trim();
   } catch (error) {
     databaseMetrics.errors += 1;
@@ -2569,7 +2575,7 @@ async function applyLiveStatusToCharacter(account, character) {
     return { character, liveStatus: null };
   let controller;
   try {
-    controller = await readCharacterControllerStatus(account, charId);
+    controller = pushedControllerStatus(account);
   } catch {
     return { character, liveStatus: null };
   }
@@ -2614,144 +2620,21 @@ async function applyLiveStatusToCharacter(account, character) {
   };
 }
 
-// Live snapshot resolution order:
-//   1. existing OpenKore worker status.json (non-canary path, unchanged)
-//   2. SERVER_AGENT live-status read model (fresh only)
-//   3. null (caller keeps save-driven values)
-async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
-  const charId = Number(account?.characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0) return null;
-  let controller;
-  try {
-    controller = await readCharacterControllerStatus(account, charId);
-  } catch {
-    return null;
-  }
-  const isServerAgent =
-    controller.available && controller.controller === SERVER_AGENT_OWNER;
-  // P2-OPENKORE-EXIT-MAINLINE (rows 11/38): OpenKore status.json is never an
-  // authority in production. A SERVER_AGENT character resolves through the
-  // Persistent Agent read model below; a legacy OPENKORE controller or any
-  // unreadable agent state fails closed instead of falling back to status.json.
-  if (!isServerAgent) {
-    if (runtimeMode !== 'isolated-test') return null;
-    const openkoreSnapshot = await currentStatusSnapshot(id, maximumAgeMs);
-    return openkoreSnapshot ?? null;
-  }
-  const live = controller.liveStatus;
-  if (!live?.available || !live.fresh) return null;
-  // Concurrent read wave: the stored character row, the authoritative read
-  // model and the live dialog are independent reads. Serializing them would
-  // make the rapid minimap poll path pay one Database CLI round trip per step.
-  const [stored, readModel, dialog] = await Promise.all([
-    queryCharacter(account.accountId),
-    readServerAgentReadModel(charId),
-    readServerAgentDialog(charId),
-  ]);
-  if (!stored) return null;
-  const revision = Number(live.revision ?? 0);
-  const characterModel = readModel?.character ?? null;
-  const inventoryGeneration = Number(
-    characterModel?.inventoryGeneration ?? revision,
-  );
-  const jobId = Number(characterModel?.classId ?? stored.classId);
-  const inventory = readModel ? serverAgentInventoryItems(readModel, jobId) : [];
-  const skills = (readModel?.skills ?? []).map((skill) => ({
-    // Authoritative rAthena skill id, needed so an explicit skill-point command
-    // can target the same skill the Web is showing. The prerequisite/tree
-    // authority stays server-side; this is projection identity only.
-    id: skill.skillId,
-    handle: skill.handle,
-    level: skill.level,
-    upgradable: skill.upgradable,
-  }));
-  const basicSkill = skills.find((skill) => skill.handle === 'NV_BASIC');
-  const monsters = (readModel?.entities ?? [])
-    .filter((entity) => entity.kind === 'MONSTER')
-    .map((entity) => ({
-      id: entity.entityId,
-      mobId: entity.classId,
-      x: entity.x,
-      y: entity.y,
-      hp: entity.hp,
-    }));
-  const players = (readModel?.entities ?? [])
-    .filter((entity) => entity.kind === 'PLAYER')
-    .map((entity) => ({
-      id: entity.entityId,
-      x: entity.x,
-      y: entity.y,
-      name: entity.name,
-    }));
-  const questMissions = (readModel?.quests ?? [])
-    .filter((quest) => Number(quest.state) === 1 && Number(quest.goal) > 0)
-    .map((quest) => ({
-      mobId: quest.mobId,
-      mobName: null,
-      count: quest.count,
-      goal: quest.goal,
-    }));
-  return {
-    // Authoritative state timestamp: the live-status age is computed from the
-    // mapper's updated_at, so the minimap freshness shows real state age instead
-    // of a fabricated "just now".
-    updatedAt: Number.isFinite(Number(live.ageMs))
-      ? Date.now() - Math.max(0, Number(live.ageMs))
-      : Date.now(),
-    name: stored.name,
-    jobId,
-    baseLevel: Number(characterModel?.baseLevel ?? stored.baseLevel),
-    jobLevel: Number(characterModel?.jobLevel ?? stored.jobLevel),
-    baseExp: Number(characterModel?.baseExp ?? stored.baseExp),
-    jobExp: Number(characterModel?.jobExp ?? stored.jobExp),
-    baseExpMax: characterModel?.baseExpMax ?? null,
-    jobExpMax: characterModel?.jobExpMax ?? null,
-    baseLevelMaxed: characterModel?.baseLevelMaxed === true,
-    jobLevelMaxed: characterModel?.jobLevelMaxed === true,
-    zeny: live.zeny,
-    hp: live.hp,
-    maxHp: live.maxHp,
-    sp: live.sp,
-    maxSp: live.maxSp,
-    weight: live.weight,
-    maxWeight: live.maxWeight,
-    statusPoint: Number(characterModel?.statusPoint ?? stored.statusPoint),
-    skillPoint: Number(characterModel?.skillPoint ?? stored.skillPoint),
-    str: Number(characterModel?.str ?? stored.str),
-    agi: Number(characterModel?.agi ?? stored.agi),
-    vit: Number(characterModel?.vit ?? stored.vit),
-    int: Number(characterModel?.int ?? stored.int),
-    dex: Number(characterModel?.dex ?? stored.dex),
-    luk: Number(characterModel?.luk ?? stored.luk),
-    basicSkillLevel: Number(basicSkill?.level ?? 0),
-    basicSkillUpgradable: Number(basicSkill?.upgradable ?? 0),
-    map: live.map ?? stored.map,
-    playerX: live.x,
-    playerY: live.y,
-    inventory,
-    skills,
-    monsters,
-    players,
-    questMissions,
-    webViewMode: 'live',
-    webInterest: 'SERVER_AGENT_LIVE',
-    serverAgentReadModel: true,
-    npcDialog: serverAgentNpcDialog(dialog),
-    domainRevisions: {
-      live: revision,
-      stat: revision,
-      combat: revision,
-      inventory: inventoryGeneration,
-      quest: revision,
-    },
-    includedDomains: ['stat', 'combat', 'inventory', 'quest'],
-    source: LIVE_STATUS_SOURCE,
-    liveSource: LIVE_STATUS_SOURCE,
-    runtimePhase: live.phase,
-    supplyPhase: live.supplyPhase ?? null,
-    supplyItemId: live.supplyItemId,
-    supplyItemAmount: live.supplyItemAmount,
-  };
+// Live observation is the accepted Native mirror, including pushed dialog/cold fields.
+// Missing Native fields stay unavailable (#55); a viewer never fans out into DB reads.
+function pushedControllerStatus(account) {
+  const f = stateSseBroker.relay?.mirror(Number(account.characterId))?.f;
+  const snapshot = pushReadModel.snapshot(account);
+  return {available: Boolean(f), controller: f?.owner ?? null, agentMode: f?.mode ?? null,
+    revision: f?.rev ?? null, liveStatus: snapshot ? {available: true, fresh: true,
+      resident: f.resident === true || f.resident === 1, hp: snapshot.hp, maxHp: snapshot.maxHp,
+      sp: snapshot.sp, maxSp: snapshot.maxSp, zeny: snapshot.zeny, phase: snapshot.runtimePhase,
+      updatedAt: snapshot.updatedAt, ageMs: Math.max(0, Date.now() - snapshot.updatedAt),
+      supplyItemId: snapshot.supplyItemId, supplyItemAmount: snapshot.supplyItemAmount,
+      map: snapshot.map, x: snapshot.playerX, y: snapshot.playerY} : null};
+}
+async function currentCharacterLiveSnapshot(account, _id, _maximumAgeMs) {
+  return pushReadModel.snapshot(account);
 }
 // ---------------------------------------------------------------------------
 
@@ -5225,7 +5108,10 @@ function supportContextFromAccount(account) {
 }
 
 async function sessionAccount(request, connect = false) {
-  return connect ? webAuthSession.connectAccount(request) : webAuthSession.sessionAccount(request);
+  if (!connect) return webAuthSession.sessionAccount(request);
+  const account = await webAuthSession.connectAccount(request);
+  if (account) await connectionChatCache.connect(account);
+  return account;
 }
 
 // C6: Server Ops / Observatory authorization is owned by the OUTER security
@@ -7510,11 +7396,25 @@ function enforceSocialRateLimit(accountId, action) {
 // G8L-71 authoritative Player public chat. The session names the actor; the
 // server reads the current revision and queues one social_public PA command.
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
+const connectionChatCache = createConnectionChatCache({
+  load: async account => {
+    const [stateRow, liveStatus] = await Promise.all([
+      readAgentStateRow(Number(account.characterId)), readPersistentAgentLiveStatusView(Number(account.characterId))]);
+    return {stateRow, liveStatus};
+  },
+  input: (account, baseline) => pushReadModel.chatInput(account, baseline),
+  project: (account, {stateRow, liveStatus}) => {
+    const input = {accountId: account.accountId, charId: Number(account.characterId), stateRow, liveStatus};
+    const pushed = pushReadModel.capabilities(account.characterId);
+    return {stateRow, ...restrictChatCapability(publicChatCapability(input), pushed?.publicText),
+      party: restrictChatCapability(partyChatCapability(input), pushed?.partyText),
+      whisper: restrictChatCapability(whisperChatCapability(input), pushed?.privateText),
+      global: restrictChatCapability(globalChatCapability(input), pushed?.globalText),
+      guild: restrictChatCapability(guildChatCapability(input), pushed?.guildText)};
+  },
+});
 async function readPublicChatCapability(account) {
-  const charId = Number(account.characterId);
-  const [stateRow, liveStatus] = await Promise.all([readAgentStateRow(charId), readPersistentAgentLiveStatusView(charId)]);
-  const input = { accountId: account.accountId, charId, stateRow, liveStatus };
-  return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input), whisper: whisperChatCapability(input), global: globalChatCapability(input), guild: guildChatCapability(input) };
+  return connectionChatCache.read(account);
 }
 async function submitPublicChat(account, body) {
   const charId = Number(account.characterId);
@@ -9006,7 +8906,7 @@ async function queueCharacterReset(account, type, commandId) {
     if (prior) {
       if (prior.action !== action) throw new HttpError(409, 'idempotency_conflict');
       return { command: await waitForResetCommand(account, charId, commandId),
-        cooldowns: await readCharacterResetCooldowns(charId) };
+        cooldowns: pushReadModel.reset(charId) };
     }
     const controller = await readCharacterControllerStatus(account, charId, {
       includeFarmTarget: false,
@@ -9033,7 +8933,7 @@ async function queueCharacterReset(account, type, commandId) {
       action, expectedRevision: Number(state.revision), commandId,
     });
     return { command: await waitForResetCommand(account, charId, command.commandId),
-      cooldowns: await readCharacterResetCooldowns(charId) };
+      cooldowns: pushReadModel.reset(charId) };
   });
 }
 
@@ -10293,6 +10193,10 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, { ok: true });
     }
     // G8L-211: the push broker's load picture (loopback only); legacyViewers should normally be 0.
+    if (url.pathname === '/api/internal/db-query-counts' && request.method === 'GET') {
+      const result = queryCounterResponse(request, databaseQueryCounter, local => adminActorFromRequest({...local, headers: {...local.headers, host: 'localhost'}}));
+      return json(response, result.status, result.body);
+    }
     if (url.pathname === '/api/internal/state-sse-stats') {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
@@ -11111,9 +11015,7 @@ async function handleDashboardRequest(request, response) {
           (hasExplicitInterest && interest !== ObservationInterest.QUEST_PAGE);
       if (viewMode === 'entry') {
         const [controller, combatSse] = await Promise.all([
-            readCharacterControllerStatus(account, Number(account.characterId), {
-              includeFarmTarget: false,
-            }),
+            pushedControllerStatus(account),
             combatSseRollout.state(account.characterId),
           ]),
           live = controller.liveStatus?.available
@@ -11194,6 +11096,8 @@ async function handleDashboardRequest(request, response) {
           },
         });
       }
+      if (!pushReadModel.snapshot(account))
+        return json(response, 200, {partial: true, character: {charId: account.characterId}, pushPending: true});
       if (projectionOnly) {
         const [session, rawSnapshot, world, supplyCycle, grindTarget] =
           await Promise.all([
@@ -11222,10 +11126,7 @@ async function handleDashboardRequest(request, response) {
                   variant: interest,
                   ttlMs: OBSERVATION_POLICY.projectionCacheMs,
                 },
-                async () =>
-                  await withMapPlayerCount(
-                    projectLiveSnapshot(rawDerived, interest),
-                  ),
+                async () => projectLiveSnapshot(rawDerived, interest),
               ),
               rawDerived,
             );
@@ -11292,7 +11193,7 @@ async function handleDashboardRequest(request, response) {
             };
           const nativeFarm =
               rawDerived?.serverAgentReadModel === true
-                ? await readNativeFarmStats(account.characterId)
+                ? (pushReadModel.snapshot(account)?.nativeFarm ?? {available: false})
                 : { available: false };
           return json(response, 200, {
             partial: true,
@@ -11354,8 +11255,8 @@ async function handleDashboardRequest(request, response) {
               queryOnboardingProgress(account.characterId),
               queryEdenProgress(account.characterId),
               readQuestRuntimeForAccount(account),
-              readCharacterSavePoint(account.accountId),
-              getOwnershipStatusOrNull(account, Number(account.characterId)),
+              pushReadModel.savePoint(account.characterId),
+              pushedControllerStatus(account),
             ]);
             return {
               onboarding,
@@ -11439,7 +11340,7 @@ async function handleDashboardRequest(request, response) {
         character = liveApplied.character;
       const nativeFarm =
         derived?.serverAgentReadModel === true
-          ? await readNativeFarmStats(account.characterId)
+          ? (pushReadModel.snapshot(account)?.nativeFarm ?? {available: false})
           : { available: false };
       const eden = {
         ...edenProgress,
@@ -11633,8 +11534,7 @@ async function handleDashboardRequest(request, response) {
               variant: interest,
               ttlMs: OBSERVATION_POLICY.projectionCacheMs,
             },
-            async () =>
-              await withMapPlayerCount(projectLiveSnapshot(rawLive, interest)),
+            async () => projectLiveSnapshot(rawLive, interest),
           ),
           rawLive,
         ),
@@ -12014,27 +11914,9 @@ async function handleDashboardRequest(request, response) {
       return json(response, 202, await queueJobChangeAction(account, body));
     }
     if (url.pathname === '/api/npc-dialog' && request.method === 'GET') {
-      const charId = Number(account.characterId);
-      if (!Number.isSafeInteger(charId) || charId <= 0)
-        return json(response, 409, { error: 'character_required' });
-      const controllerStatus = await readCharacterControllerStatus(
-        account,
-        charId,
-        { includeFarmTarget: false },
-      );
-      if (
-        !controllerStatus.available &&
-        controllerStatus.unavailableReason === 'agent_status_unavailable'
-      )
-        return json(response, 503, {
-          error: '系統狀態暫時無法讀取，已停止操作以保護角色',
-        });
-      if (
-        controllerStatus.available &&
-        controllerStatus.controller === SERVER_AGENT_OWNER
-      )
-        return json(response, 200, serverAgentNpcDialog(await readServerAgentDialog(charId)));
-      return json(response, 200, { active: false, source: 'openkore' });
+      if (!account.characterId) return json(response, 409, {error: 'character_required'});
+      const snapshot = pushReadModel.snapshot(account);
+      return json(response, 200, snapshot?.npcDialog ?? {active: false, source: 'persistent_agent', unavailable: true});
     }
     if (url.pathname === '/api/npc-dialog' && request.method === 'POST') {
       if (!account.characterId)
@@ -12158,7 +12040,7 @@ async function handleDashboardRequest(request, response) {
       if (command.action !== 'reset_character_stat' && command.action !== 'reset_character_skill')
         return json(response, 403, { error: 'ownership_conflict' });
       return json(response, 200, { command,
-        cooldowns: await readCharacterResetCooldowns(charId) });
+        cooldowns: pushReadModel.reset(charId) });
     }
     if (url.pathname === '/api/item-action' && request.method === 'POST') {
       if (!account.characterId)
@@ -12233,6 +12115,8 @@ async function handleDashboardRequest(request, response) {
     }
     return json(response, 404, { error: 'not_found' });
   } catch (error) {
+    const queueFull = queueFullResponse(error, requestMetricUrl, request.method);
+    if (queueFull) return json(response, queueFull.status, queueFull.body, queueFull.headers);
     console.error('Dashboard request failed:', error);
     const status = httpErrorStatus(error);
     const headers = Number(error?.retryAfter)

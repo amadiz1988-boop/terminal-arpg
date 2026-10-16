@@ -24,10 +24,21 @@
     if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
     const out = { character, derived, partial: true };
     if (f.kills !== undefined) out.kills = f.kills;
+    if (f.cycles !== undefined) derived.cycles = {...previous?.derived?.cycles, ...f.cycles};
+    if (f.supply !== undefined) {
+      derived.supplyCycle = f.supply == null ? null : {...previous?.derived?.supplyCycle, ...f.supply};
+      derived.supplyPhase = f.supply?.phase ?? (f.supply?.stage ? 'SUPPLY' : null);
+      if (f.supply?.item !== undefined) derived.supplyItemId = f.supply.item;
+      if (f.supply?.amount !== undefined) derived.supplyItemAmount = f.supply.amount;
+      if (f.phase === undefined && derived.supplyPhase && derived.supplyPhase !== 'IDLE') out.running = true;
+    }
     if (f.phase !== undefined) {
       derived.runtimePhase = f.phase;
       // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
-      if (f.phase === 'AUTO_FARM' || f.phase === 'IDLE' || full) derived.supplyPhase = null;
+      if (f.phase === 'AUTO_FARM' || f.phase === 'IDLE' || (full && f.supply === undefined)) {
+        derived.supplyPhase = null;
+        derived.supplyCycle = null;
+      }
       const supplyPhase = derived.supplyPhase !== undefined ? derived.supplyPhase : previous?.derived?.supplyPhase;
       out.running = Boolean(supplyPhase && supplyPhase !== 'IDLE') || farmRunningPhases.has(f.phase);
     }
@@ -86,6 +97,80 @@
   }
 
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
+
+  function retryAfterMs(value, now = Date.now()) {
+    if (!value) return 0;
+    if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value) * 1000;
+    const at = Date.parse(value);
+    return Number.isFinite(at) ? Math.max(0, at - now) : 0;
+  }
+
+  // One HTTP attempt only. The existing reconnect backoff owns every subsequent
+  // attempt, including 503 Retry-After. Native EventSource hides response headers.
+  class StateEventSource {
+    constructor(url, {fetcher = fetch} = {}) {
+      this.readyState = 0;
+      this.listeners = new Map();
+      this.abort = new AbortController();
+      this.run(url, fetcher);
+    }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+      this.listeners.get(type).add(fn);
+    }
+    emit(type, event) {
+      for (const fn of this.listeners.get(type) ?? []) fn(event);
+      if (type === 'error') this.onerror?.(event);
+    }
+    close() { this.readyState = 2; this.abort.abort(); }
+    async run(url, fetcher) {
+      try {
+        const response = await fetcher(url, {headers: {accept: 'text/event-stream'}, cache: 'no-store',
+          credentials: 'same-origin', signal: this.abort.signal});
+        if (this.readyState === 2) return;
+        if (!response.ok) {
+          await response.body?.cancel();
+          throw Object.assign(new Error('state_stream_http'), {status: response.status,
+            retryAfterMs: response.status === 503 ? retryAfterMs(response.headers.get('retry-after')) : 0});
+        }
+        if (!response.headers.get('content-type')?.includes('text/event-stream')) throw new Error('state_stream_content_type');
+        this.readyState = 1;
+        const reader = response.body.getReader(), decoder = new TextDecoder();
+        let pending = '', type = 'message', data = [], id = '';
+        const line = text => {
+          if (!text) {
+            if (data.length) this.emit(type, {data: data.join('\n'), lastEventId: id});
+            type = 'message'; data = [];
+            return;
+          }
+          const colon = text.indexOf(':'), key = colon < 0 ? text : text.slice(0, colon);
+          const value = colon < 0 ? '' : text.slice(colon + 1).replace(/^ /, '');
+          if (key === 'event') type = value;
+          if (key === 'data') data.push(value);
+          if (key === 'id' && !value.includes('\0')) id = value;
+        };
+        try {
+          while (this.readyState === 1) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            pending += decoder.decode(chunk.value, {stream: true});
+            let at;
+            while ((at = pending.search(/[\r\n]/)) >= 0) {
+              if (pending[at] === '\r' && at === pending.length - 1) break;
+              const width = pending[at] === '\r' && pending[at + 1] === '\n' ? 2 : 1;
+              line(pending.slice(0, at)); pending = pending.slice(at + width);
+              if (this.readyState !== 1) break;
+            }
+          }
+        } finally { reader.releaseLock(); }
+        if (this.readyState !== 2) throw new Error('state_stream_closed');
+      } catch (error) {
+        if (this.readyState === 2) return;
+        this.readyState = 2;
+        this.emit('error', error);
+      }
+    }
+  }
 
   // The `patch` event: only the /api/state fields that changed after a result wake. Whatever Native pushes (the keys the hot
   // baseline already holds: position, HP/SP, zeny, weight, phase, inventory, equipment) stays Native's; null when nothing is left.
@@ -220,7 +305,7 @@
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
-          const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null }, running: false, partial: true };
+          const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false, partial: true };
           remember(offline); apply(offline, { type, seq: last });
           return 'gone';
         }
@@ -278,13 +363,13 @@
   // Resubscribe after an explicit degrade (no Native full): reopen the state stream with a doubling backoff
   // (base..cap) plus 0..50% jitter, only while the tab is visible; a hidden tab stops and resumes with a fresh short delay.
   // Never polls /api/state. reset() (a full arrived) forgets the backoff.
-  function createResubscriber({ reopen, isVisible, random = Math.random, setTimer = setTimeout, clearTimer = clearTimeout, baseMs = 1000, capMs = 30_000 }) {
-    let attempt = 0, timer = null, paused = false;
+  function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, baseMs = 1000, capMs = 30_000 }) {
+    let attempt = 0, timer = null, paused = false, retryAt = 0;
     const arm = () => {
       const base = baseMs * 2 ** attempt;
       attempt += 1;
       // The cap applies to the wait including jitter (never above capMs).
-      const delay = Math.min(capMs, Math.round(base * (1 + 0.5 * random())));
+      const delay = Math.max(Math.min(capMs, Math.round(base * (1 + 0.5 * random()))), retryAt - now());
       timer = setTimer(() => {
         timer = null;
         if (!isVisible()) { paused = true; return; }
@@ -294,7 +379,8 @@
     };
     return {
       // The stream degraded (again): schedule the next reopen, or wait for the tab to become visible.
-      start() {
+      start(retryAfterMs = 0) {
+        retryAt = now() + Math.max(0, retryAfterMs);
         clearTimer(timer); timer = null; paused = false;
         if (!isVisible()) { paused = true; return 0; }
         return arm();
@@ -305,21 +391,49 @@
         paused = false; attempt = 0;
         return arm();
       },
-      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; },
+      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0; },
+      retryRemaining: () => Math.max(0, retryAt - now()),
       waiting: () => timer !== null || paused,
     };
+  }
+
+  // Login/session entry may retry only the failed connection attempt, through
+  // the same backoff and visible-time lock used by SSE. No independent ticker.
+  function createAttemptRetry({attempt, firstError, lock, isVisible, ...timers}) {
+    let done = false, resolve, reject;
+    const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+    const finish = (error, value) => {
+      if (done) return;
+      done = true; backoff.reset();
+      if (!lock.isExpired?.()) lock.restored();
+      if (error) reject(error); else resolve(value);
+    };
+    const failed = error => {
+      if (done) return;
+      if (error?.status !== 503 || lock.isExpired?.()) { finish(error); return; }
+      lock.lost(); backoff.start(error.retryAfterMs);
+    };
+    const backoff = createResubscriber({isVisible, ...timers, reopen: async () => {
+      if (done || lock.isExpired?.()) return;
+      try { finish(null, await attempt()); } catch (error) { failed(error); }
+    }});
+    failed(firstError);
+    return {promise, cancel: () => finish(new Error('connection_attempt_expired')),
+      hidden() { backoff.hidden(); lock.pause(); },
+      visible() { if (!done) { lock.resume(); backoff.visible(); } }};
   }
 
   // The push stream dropped (error/close/gone/degraded): the screen is locked until a full arrives again. Tracks the current
   // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
-    let locked = false, attempts = 0, timer = null, probing = false;
+    let locked = false, attempts = 0, timer = null, probing = false, expired = false;
     const arm = () => {
       clearTimer(timer);
-      timer = setTimer(() => { timer = null; if (locked && isVisible()) onTimeout(); }, deadlineMs);
+      timer = setTimer(() => { timer = null; if (locked && isVisible()) { expired = true; onTimeout(); } }, deadlineMs);
     };
     return {
       lost() {
+        if (expired) return false;
         // Already locked: a reconnect attempt failed and the next one is being scheduled (attempt number N+1).
         if (locked) {
           attempts += 1;
@@ -338,14 +452,15 @@
       // The tab went to the background: the deadline stops (no redirect while nobody looks).
       pause() { if (!locked) return false; clearTimer(timer); timer = null; probing = false; return true; },
       // The tab is visible again and one immediate reconnect is made: a fresh deadline starts now (and restarts if that try fails).
-      resume() { if (!locked) return false; probing = true; arm(); return true; },
+      resume() { if (!locked || expired) return false; probing = true; arm(); return true; },
       restored() {
-        if (!locked) return false;
+        if (!locked || expired) return false;
         locked = false; attempts = 0; probing = false; clearTimer(timer); timer = null;
         onChange({ locked, attempts });
         return true;
       },
       isLocked: () => locked,
+      isExpired: () => expired,
       attempts: () => attempts,
     };
   }
@@ -418,5 +533,5 @@
     };
   }
 
-  root.StateDelta = { project, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { project, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createAttemptRetry, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

@@ -1,0 +1,40 @@
+// G8L-211: process-local counts, grouped by SQL operation/table, never by values.
+export function queryType(statement) {
+  const text = String(statement).replace(/^\s*(?:\/\*[\s\S]*?\*\/\s*)*/, '').trimStart();
+  const operation = /^(SELECT|SHOW|DESCRIBE|EXPLAIN|WITH|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|REPLACE)\b/i.exec(text)?.[1]?.toUpperCase() ?? 'OTHER';
+  const table = /\b(?:FROM|INTO|UPDATE|TABLE)\s+`?([a-z_][a-z0-9_]*)/i.exec(text)?.[1]?.toLowerCase();
+  return `${operation}:${table ?? 'other'}`;
+}
+
+export function createQueryCounter() {
+  const counts = new Map();
+  return {
+    count(statement) { const key = queryType(statement); counts.set(key, (counts.get(key) ?? 0) + 1); },
+    snapshot: () => Object.fromEntries(counts),
+  };
+}
+
+export function databaseQueueFull(error) {
+  return error?.message === 'Queue limit reached.' || error?.message === 'Queue limit reached';
+}
+
+export function connectionAttemptPath(url, method) {
+  if (!url) return false;
+  return (method === 'POST' && url.pathname === '/api/account') || (method === 'GET' &&
+    (['/api/state-stream', '/api/combat-stream'].includes(url.pathname) ||
+      (url.pathname === '/api/session' && url.searchParams.get('view') === 'entry')));
+}
+
+export function queueFullResponse(error, url, method) {
+  return databaseQueueFull(error) && connectionAttemptPath(url, method)
+    ? {status: 503, body: {error: 'DB_QUEUE_FULL', code: 'DB_QUEUE_FULL'}, headers: {'retry-after': '1'}} : null;
+}
+
+export function queryCounterResponse(request, counter, localAdmin) {
+  const peer = request.socket?.remoteAddress;
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer) ||
+      request.headers?.['cf-ray'] || request.headers?.['cf-connecting-ip'])
+    return {status: 404, body: {error: 'not_found'}};
+  if (!localAdmin(request)) return {status: 403, body: {error: 'admin_auth_required'}};
+  return {status: 200, body: {queries: counter.snapshot()}};
+}
