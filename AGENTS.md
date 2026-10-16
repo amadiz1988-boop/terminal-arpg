@@ -18,12 +18,17 @@
 - Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
 ### worktree 與磁碟空間規則（2026-10-17）
-因 `C:\Users\Administrator\.codex\worktrees` 曾膨脹約 250GB，所有 CLI 必須遵守：
+因 `C:\Users\Administrator\.codex\worktrees` 曾膨脹約 250GB、`E:\codex-task-data` 曾達約 180GB（各任務資料夾常留完整 Native 編譯約 2GB，例如 g186-all 20GB、g211-reconnect-stress 14.5GB），所有 CLI 必須遵守：
 1. PR 合併或關閉後立即 `git worktree remove <路徑>` 並 `git worktree prune`；刪前確認無未提交改動，有則保留並回報。
 2. 同時存在的 worktree 最多 5 個（與進行中分支上限一致），超過須先收舊的才能開新的。
 3. Native 編譯產物不可每個 worktree 各留一份：用共用輸出位置，或部署／測試完成後刪除該 worktree 的建置輸出（build、x64、Release/Debug、.vs、obj）。
 4. 每日清理：已合併且超過 1 天未動的 worktree 自動移除；有未提交改動的只列出不刪。
 5. 測試暫存一律寫 `E:\codex-task-data\<任務>\`，用完刪大檔，路徑不可漏斜線。
+6. 任務資料夾只留證據（.md、日誌、JSON、截圖），不可放完整編譯輸出、repo 複本、node_modules、大量快照；需要 exe 時只留用到的那一個檔。
+7. 任務結束（PR 合併或關閉）就刪該資料夾內的編譯產物與暫存，只留報告。
+8. 部署備份（prev exe）只留最近一份，新版確認穩定後刪更舊的。
+9. 壓力／重連測試的大量日誌要有上限或測完壓縮／刪除，只留結果摘要。
+10. 單一任務資料夾超過 1 GB 要在回報中說明原因。
 
 ### 提交與推送
 - 每完成一個段落，就 commit 並推到 origin，不要讓工作只留在本機。
