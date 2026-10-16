@@ -1,3 +1,7 @@
+## 2026-10-17 01:33:14 (UTC+8) G8L-211 PUSH START fix/G8L-211-service-mode-push head c0442696338faa67b5bc7439b2941197982a6d82 (C-3, new branch from main d6ec39bc) model=claude-sonnet-5-5 medium (fix s28)
+
+Red before: test-m1-supply-phase 168/3 failed; WireSource C3_SYNC_COMPARES_MODE FAIL. After: MSBuild 0 errors; Test-PaNotify x3 12005/0; Budget 47/0; Wire 206/0; m1-supply-phase 171/0; result-notification PASS; contract 910.
+
 ## 2026-10-17 01:34 (Taipei) G8L-285 START #222 第二輪修正 (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - 視窗 g285-fix2，隱藏視窗。雙審查 136c468d 皆 CHANGES_REQUIRED（logic：MAJOR 背壓丟棄尾端事件無補回、MINOR older 標記位置；perf：MINOR 批次逐列 DOM 寫入）。最小修正＋測試，一般 push，再雙審查。
