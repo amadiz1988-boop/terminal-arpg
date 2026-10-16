@@ -1,3 +1,6 @@
+### 2026-10-16 12:47:33 +08 G8L-193: CORRECTION #184 close order
+- PR closed 12:35:18 before the Linear START was posted (12:36:21); clog START 2455b04cf was written first at 12:34:55; archive tag pushed 12:35:08 before close.
+
 ### 2026-10-16 12:47:32 +08 G8L-193: STOP restart-map item-count PR #217 (使用者 12:42)
 - PR 保持開啟、不合併不部署；修正輪未完成。
 - #184 封存已完成（tag archive/fix/G8L-105-afk-stats）。卡片 Done、截圖已附。
