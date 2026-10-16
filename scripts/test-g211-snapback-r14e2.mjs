@@ -290,13 +290,13 @@ test('r14e2: registered source guard emits bounded JSON and rejects full-retry/r
 });
 test('r14e2: gap recovery opens transport without snapshot GET; stat reconciliation consumes pushed identities only', async () => {
   let connections = 0, reads = 0;
-  const ctx = {closeCombatStream() {}, combatStreamLastEventId: 'old', combatStreamSeenIds: new Set(),
-    eventCursor: 2, combatStreamSnapshotCursor: 2, combatStreamRevision: 2, $: () => ({}),
-    authenticated: true, currentWebInterest: () => 'combat', ObservationInterest: {COMBAT_PAGE: 'combat'},
-    document: {visibilityState: 'visible'}, startCombatStream: () => connections++, api() {reads++; throw Error('forbidden read');}};
-  vm.runInNewContext(source.slice(source.indexOf('async function recoverCombatStream('), source.indexOf('function rememberCombatEventId(')), ctx);
-  for (let i = 0; i < 20; i++) await ctx.recoverCombatStream('revision_gap');
+  const ctx = {closeStateStream() {}, authenticated: true, stateStreamSession: {isTaken: () => false},
+    document: {hidden: false}, openStateStream: () => connections++, api() {reads++; throw Error('forbidden read');}};
+  vm.runInNewContext(source.slice(source.indexOf('function requestCombatBase('), source.indexOf('function currentWebInterest(')), ctx);
+  for (let i = 0; i < 20; i++) ctx.requestCombatBase();
   assert.equal(connections, 20); assert.equal(reads, 0);
+  ctx.stateStreamSession.isTaken = () => true; ctx.requestCombatBase();
+  assert.equal(connections, 20, 'TAKEN cannot request another base');
   const intent = {commandId: 's', characterId: 7, reflected: true}, outcomes = [];
   const stats = {statCommandQueue: [intent], StateDelta: {commands: {latest: () => ({commandId: 's', charId: 8, status: 'CONFIRMED'})}},
     settleStatIntent: (_intent, outcome) => outcomes.push(outcome), rejectStatIntent: () => outcomes.push('rejected'),
