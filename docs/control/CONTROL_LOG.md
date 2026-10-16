@@ -1,3 +1,5 @@
+## 2026-10-16 08:40:22 (UTC+8) G8L-112 DEPLOY RESULT FxOff: PASS. stack.config.psd1 restored F158C85F (backup of ON file 0072D493 in deployFxOff\backup). Dashboard restarted detached 08:39:42 (old pid 44192 graceful). Verify 08:40:05: GM POST 503 fixture_transport_disabled; GM GET not routed (401 session); /api/health 200; UDP 39111 node; rollout ok. ON 08:33:23 -> OFF 08:39:42 (6m19s). _tmp_near.mjs removed.
+
 ## 2026-10-16 08:40:04 (UTC+8) G8L-211 START r8 TRANSITIONAL cold-field reload (PR #211, on 3a131c8f)
 
 主動通知討論 approved a transitional low-frequency reload so #211 can deploy before step 6: refresh ONLY unpushed cold fields (levels/exp, job/class, name, skillPoint, supplyCycle, grindTarget, farm stats, combatStream, world/health, domainRevisions/freshness, derived panels, item details beyond i/id/n); never position/phase/HP/SP/Zeny/weight/item counts. Per viewed character only, >=30 s, never all viewers. Marked TRANSITIONAL (step 6 removal list), covered by step 8 anti-polling check. cid-less result wake still must not wake all. Sonnet 5.5 medium fix, Opus 5.5 medium verify. Same branch, no force, no merge/deploy/reviews.
