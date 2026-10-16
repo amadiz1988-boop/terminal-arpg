@@ -1,3 +1,12 @@
+## 2026-10-17 00:58:51 (UTC+8) G8L-211 RESULT prod acceptance FAIL (tools only; deploys stay, services up)
+
+- uncertain: g211-measure gave no two-way latency on prod (passive mode, 0 matched samples); A-suite 390 FAILs look like a tool cascade after window-settings timeout - unconfirmed.
+- prod map pid 41312 exe SHA256 16C933F5...FB00 confirmed (re-read 2026-10-17 00:58:51); dashboard pid 33324; health 200.
+- check-connection reconnect first full: 390 = 1237 ms, 1280 = 1525 ms (limit 1000) FAIL; closes 1 each (forced one only), spontaneous reconnects 0, taken 0; stable=false because heartbeat arrived at +15.0 s vs 15 s deadline.
+- A suite: 390 PASS 11/FAIL 24/DEFERRED 2; 1280 PASS 24/FAIL 11/DEFERRED 2. CONNECTION_LOCK_VISIBLE 0 (previously 38+2). ISSUES.md updated.
+- 150069 (read-only logs): dashboard log since 00:35:50 has 0 lines for 150069 (0 STATE_SSE_FULL_DEGRADED, 0 STATE_SSE_FULL_WAIT globally); map log: one reload at the 00:34 map restart (LOAD_REQUESTED/AUTH_COMPLETE/IDLE_READY), then 28 x WORLD_MAP_TELEPORT_CONFIRMED with the same receipt_generation=128 (150153 has 30 similar; 141 total) - repeated confirm, cause unknown.
+- rollback: none. Browser: none opened by me (tool headless Chromium only, closed).
+
 ## 2026-10-17 01:00 (Taipei) G8L-285 START #222 修審查 2 MAJOR/3 MINOR/1 NIT (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - 視窗 g285-fix1，隱藏視窗。rv-web-222-final CHANGES_REQUIRED：confirmLiveOnce 殘留 eventApiUrl 鏈；replay 被 cursor 高水位丟棄；frame 上限算到 Web 欄位；aid=0 銜接；gap/漏推分列；lint 殘留。最小修正＋測試，一般 push，之後獨立 sol-high 複審。
