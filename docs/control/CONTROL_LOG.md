@@ -1,3 +1,7 @@
+## 2026-10-16 19:19:21 (UTC+8) G8L-211 STOP Native first-packet POSITION fix model=claude-sonnet-5-5 medium (s15, killed ~19:18)
+
+Stopped per 19:17 correction (Codex: 3c492a7d full frames already carry map/x/y etc.; problem is in Web). s15 ran about 1 minute: no file changed, no test written, no commit, nothing pushed. Code check at e5a39304: full uses ALL_FIELDS (persistent_agent_notify.hpp:1030); POSITION fills map/x/y (persistent_agent_notify_glue.inc:128-131); FARM fills farm{gainB,gainJ} while farm_active (glue.inc:89-92, hpp:150-158).
+
 ## 2026-10-16 19:17:43 (UTC+8) G8L-211 START Native production BLOCKER first packet map=null x/y=0 model=claude-sonnet-5-5 medium (fix s15) / claude-opus-5-5 medium (verify)
 
 Base e5a39304 (main; #55 squash-merged, remote fix branch was deleted, will be recreated by a normal push). subscribe/full frames carry full POSITION (map,x,y); later moves stay on the deferred lane; no DB reads. Fail-before test: first packet has name, map, x, y. SUPPLY code and safety net untouched.
