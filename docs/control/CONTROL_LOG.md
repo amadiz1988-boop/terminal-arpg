@@ -1,3 +1,7 @@
+## 2026-10-16 08:31:41 (UTC+8) G8L-154 PUSH START PR #214 fix/G8L-154-deploy-item-worker-hang eee9c271..f04f41dd (r2)
+
+Addresses review r1 (logic+perf CHANGES_REQUIRED, 5 MAJOR): PROD_CHANGED/pre-copy failure no longer rolls back or restarts; restart timeout returns TIMEOUT and never starts a second restart (no kill, no overlap); Log failures can't block rollback, result.txt write is guarded; ROLLED_BACK only when rollback restart OK and check passes; rollout flag parsed as JSON. Mock tests (temp root, fake restart): PASS / RESTART_FAIL->ROLLBACK_FAILED with prod restored / PROD_CHANGED untouched / TIMEOUT no rollback. Normal fast-forward push, no force.
+
 ## 2026-10-16 08:30:05 (UTC+8) G8L-112 RESULT PR #213 retest (main 0ff92837, items D1-D4 deployed) - PARTIAL
 
 Chromium with fake media, fresh profiles. A = 150111, B = 150123 (both is_test=1, checked by SELECT). Screenshots: C:\Users\Administrator\step5-runs\g112-final-082605
