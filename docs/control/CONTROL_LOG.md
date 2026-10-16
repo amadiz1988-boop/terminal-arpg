@@ -1,3 +1,7 @@
+## 2026-10-16 08:14:25 (UTC+8) G8L-112 PUSH START fix/G8L-112-voice-mime-auction-msgs @375d7717 (base main b35d0efd)
+
+New branch; one commit covering (a) Opus-first voice mime + mp4 byte guard (limit unchanged 120000), (b) voice error stays visible, (c) auction result hides reason OK, (d) AUCTION_SAVE_PENDING keeps polling as PENDING. Tests: test-auction-result-messages (6/6), test-voice-message-contract (29/29), test-public-chat-contract (33/33). Open PRs 5/10. Then PR and dual Codex Sol review.
+
 ## 2026-10-16 08:09:19 (UTC+8) G8L-112 RESULT auction/chat retest after itemA/B/C deploys (main b35d0efd) - PARTIAL
 
 Characters: 150111 GachaFixture2000170 (A, seller) and 150123 G257審查2158 (B, buyer, is_test=1). Playwright bundled Chromium, fresh profiles. Screenshots: C:\Users\Administrator\step5-runs\auction-buy-074954, g112-chat-080017, g112-chat-080658.
