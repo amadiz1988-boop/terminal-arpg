@@ -1,3 +1,14 @@
+## 2026-10-16 22:22:23 UTC+8 | G8L-211 | I-17 START
+
+﻿model=gpt-6.1-sol effort=high；參數來源 E:/codex-task-data/g211-i17/run.ps1。
+工作：依 CONTRACT-combat-frame.md 實作純 combat tracker、假 hub 測試與離線延遲／漏推斷言工具。
+分支：fix/G8L-211-rca-web；已知且已推送 HEAD 5d21be79af4dfc02472b23c23b251a20a232620b；接續 PR #221。
+推送：本項產品提交尚未執行；本筆日誌自身提交／推送結果於對話回報。
+部署：未執行；本輪禁止部署、合併、DB、Browser、/api/events、輪詢與重抓。
+測試：node scripts/check-no-state-polling.mjs PASS；其餘尚未執行。
+下一步：純模組與 node 離線 fixture 驗證、逐檔 commit、推送同分支、寫 STATUS.md 與 done.txt。
+待決策：無；#219 的 relay／app 接線只列 WAITING_219。全專案進行中分支數未確認。
+
 ## 2026-10-16 22:21:05 (UTC+8) G8L-211 START I-17 combat frame implementation model=claude-sonnet-5-5 medium (fix s20) / claude-opus-5-5 medium (verify)
 
 Branch feat/G8L-211-combat-frame at origin/main e5a39304, per CONTRACT-combat-frame.md (N1/N3/N4 accepted, measured by tests). Tests first (red count recorded), then implement. Hub owner/RESUME logic, full/delta/gone, SUPPLY and safety net untouched.
