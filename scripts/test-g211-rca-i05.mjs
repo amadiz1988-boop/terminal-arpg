@@ -39,3 +39,34 @@ test('I-05 entry and combat endpoint use the same eligibility for agent and lega
     assert.equal(gates, 2, 'each path applies the existing eligibility gate once');
   }
 });
+
+test('I-05 actual combat stream 409 closes once and cannot schedule a retry or fetch', () => {
+  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('function startCombatStream(');
+  const body = app.slice(start, app.indexOf('\n}', start) + 2);
+  let stream, closed = 0, retries = 0;
+  class Source {
+    constructor() {stream = this;}
+    addEventListener() {}
+    close() {closed++;}
+  }
+  const context = {URLSearchParams, EventSource:Source, StateDelta:{StateEventSource:Source},
+    stateStreamSession:{isTaken:()=>false}, currentWebInterest:()=> 'combat',
+    ObservationInterest:{COMBAT_PAGE:'combat'}, document:{visibilityState:'visible'}, webViewerId:'fixture',
+    fetch: () => assert.fail('409 must not fetch a snapshot'),
+    combatStreamAvailable:()=>true, closeCombatStream() {},
+    $:()=>({textContent:''}), scheduleCombatStreamReconnect:()=>retries++,
+  };
+  const harness = runInNewContext(`let combatStream=null, combatStreamReconnectTimer=null,
+    combatStreamConfig={}, combatStreamActive=false, combatStreamFailures=0,
+    combatStreamBlocked=false, combatStreamLastEventId=null, combatStreamRevision=0,
+    combatStreamSnapshotCursor=null, eventCursor=null;
+    ${body}; ({start:startCombatStream, blocked:()=>combatStreamBlocked, stream:()=>combatStream})`, context);
+  harness.start();
+  stream.onerror({status:409});
+  stream.onerror({status:409});
+  assert.equal(closed, 1);
+  assert.equal(retries, 0);
+  assert.equal(harness.blocked(), true);
+  assert.equal(harness.stream(), null);
+});
