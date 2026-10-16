@@ -1,3 +1,8 @@
+## 2026-10-16 22:27 Asia/Taipei — G8L-285 戰鬥紀錄推送 Web START
+- 視窗 g285-combat-log：model=gpt-6.1-sol effort=high，隱藏視窗，分支 fix/G8L-285-combat-log（獨立 worktree，基底 origin/main e390e569）。依 g211-rca\CONTRACT-combat-frame.md 寫：combat-frame 模組、假 hub 測試、工具斷言（延遲、漏推數=0、replay 去重）。
+- 從 G8L-211 搬過來：fix/G8L-211-rca-web 上沒有任何 I-17 commit，所以不需要 revert；已停掉的視窗留下的未 commit 檔已搬到新 worktree。上一個視窗寫過的 G8L-211 I-17 START（67b8ffde）作廢，改記在這張卡。
+- #219 的檔案（pa-notify-relay W1、app.js 接線）等 #219 合併後再做。不讀 DB、不加輪詢、不開瀏覽器。
+
 ## 2026-10-16 22:25:02 (UTC+8) G8L-285 START combat log live push (Native t:'combat' frame) model=claude-sonnet-5-5 medium (fix s20, running since 22:21) / claude-opus-5-5 medium (verify)
 
 Renamed from G8L-211/I-17 per 22:24 correction: branch feat/G8L-285-combat-frame (unpushed, renamed from feat/G8L-211-combat-frame), commits/PR prefix G8L-285:. Prior: contract E:\codex-task-data\g211-rca\CONTRACT-combat-frame.md (G8L-211 clog 3ef672a7 START, c404fcd0 RESULT; implementation START aeb0c01a).
