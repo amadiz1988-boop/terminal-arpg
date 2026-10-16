@@ -1,3 +1,7 @@
+## 2026-10-16T14:25:53.556+08:00 | G8L-211 | RESULT i4-session-check
+
+G8L-211: i4 leftover support/GM session check RESULT model=gpt-6.1-sol effort=high. PASS, nothing to revoke. GET /api/admin/support-sessions (sanctioned admin API) returned 0 active sessions. Read-only web_sessions: all 17 i4 support sessions created 13:47:46-14:01:18 (150123, 150145 x2, 150146-150158) have support_revoked_at set (13:48:48-14:03:40), none expired unrevoked. GM fixture transport has no per-session state; the fixture window currently open belongs to g211-measure (fixture-window.ps1 Watch), not i4. Time: 2026-10-16T14:25:53.556+08:00 (Asia/Taipei).
+
 2026-10-16 14:25 G8L-211: #211 r14e AUDIT START 獨立新 codex exec 稽核遠端 1bd79c43（資料夾 g211-audit-r14e，方法同 r14d＋delta=false 刪除／session／推送來源／安全網只記錄檢查）model=gpt-6.1-sol effort=high
 
 2026-10-16 14:25 G8L-211: #211 r14e PUSH RESULT OK 06ea16eea..1bd79c43c fast-forward（無 force），遠端 fix/G8L-211-position-snapback = 1bd79c43cb3f506a42f25db67a238ad2cf34f205
