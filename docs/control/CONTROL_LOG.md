@@ -1,3 +1,13 @@
+## 2026-10-17 01:55:33 +08:00 | 開始（MERGE START Native #62、#63）
+- Linear 任務：G8L-211
+- 做了什麼：PC10 接收 Claude 管家已推送 F1，準備按 #62 再 #63 順序整合已核收來源；每次核對 expected head 與合併樹。model=gpt-6-astra effort=medium。
+- 動到的分支和 commit SHA：Native main=d6ec39bcc3a5ece8a2854108e6d8b93ba208ed71；fix/G8L-211-cmd-wake-latency=abaa7723b4dd040c36b8f24dd8ea8db62b530821；fix/G8L-211-service-mode-push=c0442696338faa67b5bc7439b2941197982a6d82。
+- 推送結果：兩來源均已核 origin 一致；合併尚未執行。
+- 有沒有部署：沒有。
+- 測試結果：F1 獨立 focused harness 1248/0、原完整12329/0；C3 171/0 與既有build成功。核收 REPORT.md 已讀，保留 fixture 與實機界線；C3 binary/commit hash綁定需建置時補齊。#62 merge-tree 無衝突。
+- 下一步打算做什麼：整合後核樹，安排合併結果的必要來源驗證與後續單項候選；Opus medium 在既有 cmdstatus 進行延遲診斷，ring dirty 保留、不夾帶、不忽略合約衝突。三個 Native worktree 使用者點名保留，驗收接續完成前不刪，無新worktree。
+- 需要使用者決定的事：無；本輪只合併已核既定修補，無新玩法或正式操作。
+
 ## 2026-10-17 01:54:05 +08:00 | 完成 | G8L-211 C1 晚到拒絕最小修正
 - Linear 任務：G8L-211。
 - 工作內容：完成 rv-web-c1/REPORT.md 唯一 finding 的 FIX_MINIMAL。pending travel 持續接收權威 REJECTED／FAILED，成功、失敗及 pagehide 清理 arrival／command observers；關閉小提示保留晚到成功。原三秒鎖頁上限與其他命令有限等待契約保留。
