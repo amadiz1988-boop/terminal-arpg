@@ -1,3 +1,6 @@
+G8L-211 GATE2 RUN3 RESULT (FAIL 4/6) + R7 REVIEW FAIL
+Gate2 run3 on d60a69bbc: 1 reconnect PASS, 2 TAKEN PASS, 3 RESUME PASS, 4 first packet PASS (SSE 65/95ms, hub 459/572, restart 1017/1122), 5 two-way FAIL (Native->SSE 356ms; Web heal submit->SSE 1032ms >1000), 6 reads FAIL (entry 19/22 for 1/4 viewers: auth 1/4, non-auth 18/18; post-entry non-safety SQL 0, /api/state 0). 22:05 assertions PASS. rv-web-219-r7 FAIL: MAJOR dashboard-push-read-model.mjs:88 stale shared cache after last viewer; :106 baseline not rebuilt after epoch switch.
+
 ## 2026-10-16T22:53:20+08:00 | G8L-211 | ROUND7 RESULT
 
 不確定事項：真實 Gate2、Browser 與 Production 驗收未執行；總 entry SQL 仍有每 viewer 1 次 session 驗證。全專案進行中分支數未確認。全庫結構保留既有 test-gacha-transaction.mjs 868/800 行失敗。
