@@ -1,3 +1,5 @@
+2026-10-16 16:19 G8L-211: #211 merge origin/main START（專案管家 16:17）在 3b9fa903 上 git merge --no-ff origin/main 1ec2bd36（不 rebase、不 force），衝突 4 檔：auction-client.mjs、poc/auction-v1/live-bootstrap.mjs、world-tree-return.mjs、tests/g257-gacha-close.test.ts，由 codex 解衝突＋測試＋2 項 vitest 逾時與 main 對照。另：舊 g211-audit-r14e6（對 3b9fa903）無法不強制終止，任其跑完，結果標為已被取代不採計 model=gpt-6.1-sol effort=high
+
 2026-10-16 16:10 G8L-211: #211 r14e6 AUDIT START 獨立新 codex exec 稽核遠端 3b9fa903（資料夾 g211-audit-r14e6；方法同 r14e5＋15:28 裁定：command POST＋push 結果不計 (d)、失敗/逾時不得補讀；B04 只在連線驗證；B88 重連不重讀 /api/state；Native 缺口列 55-TODO 等 #55 r7）model=gpt-6.1-sol effort=high
 
 2026-10-16 16:10 G8L-211: #211 r14e6b PUSH RESULT OK 5700f8b13..3b9fa9037 fast-forward（無 force），遠端 fix/G8L-211-position-snapback = 3b9fa903726491d2d0836c966cecba5e3ac2e8b3
