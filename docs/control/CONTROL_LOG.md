@@ -1,3 +1,11 @@
+## G8L-211 I-18 STEP2 START | 2026-10-16 23:11:00 +08:00
+
+model=gpt-6.1-sol effort=high，已核對 run2.ps1。依 PROMPT2.md 執行啟動計時日誌任務，目前已完成 REPORT.md、專案規則與遠端差異的前置檢查，產品尚未修改。
+
+Web HEAD／origin/main=e390e569f8650322df3fcb247421b5a34771efc9。最新 fetch 後 origin/fix/G8L-211-stream-waiting=d60a69bbc434db94fab9deb02519ade8b1099c7f，指定三點差異已包含 ops/ro-stack/dashboard.mjs。模組執行、設定與 listen 標記需要修改此檔，觸發 PROMPT2 明定的停止條件。先前本地排除清單沒有此檔，已以最新遠端結果更正判讀。
+
+分支 fix/G8L-211-I18-startup-timing 尚未建立；產品 commit／推送／PR 均無。測試尚未執行。部署、合併、Production 操作均無。I-18 保持 OPEN。下一步只完成重疊原因、ISSUES.md、REPORT2.md、clog／Linear RESULT 與 done2.txt；由 #219 納入此計時工作，本工作不編輯該分支。全專案進行中分支數未確認。日誌本身的推送與同文同步結果於執行後記錄。
+
 ## 2026-10-16 23:10:31 (UTC+8) G8L-285 PUSH RESULT OK feat/G8L-285-combat-frame = 30527fc47e2732b5e04480fa227a8c6e67387517 (new branch, no force), PR #61 to main opened (not merged), verify comment issuecomment-6218483924 model=claude-sonnet-5-5 medium / claude-opus-5-5 medium
 
 ## 2026-10-16T23:09:24+08:00 G8L-211 ROUND8 START
