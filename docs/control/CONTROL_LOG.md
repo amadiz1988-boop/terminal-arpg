@@ -1,3 +1,9 @@
+### 2026-10-16 12:19:37 +08 G8L-257: resetstat player command NOTE known limit (shared save path)
+- Branch fix/G8L-257-resetstat-cmd (base c47084ff): a2a29a9b player @resetstat via bindatcmd, own char var last_stat_reset_cmd_at, 8h cooldown with time-left message; groups.yml Player loses resetstat, Support (Id 2, GM-only, 0 accounts) keeps it; 3e62229b refusals use only @resetstat_gate (2 s) and @resetstat_exp (in-memory), only success writes the permanent var. resetnpc stays commented out (b1743abe). persistent_agent.cpp untouched.
+- Known limit accepted by 專案管家 12:14: right after a successful reset, until char-server ACKs the save, any script end with vars_dirty resends a full char save (script.cpp:4520 -> intif.cpp:412 -> chrif.cpp:162/180/507). The 2 s gate cannot stop it; shared save path not changed.
+- Reviews (gpt-6.1-sol high, read-only): logic CLEAN; perf CHANGES_REQUIRED only for the limit above.
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:18:13 +08 G8L-193: FIXTURE ammo test START (after NoConsume RESULT 58ba3ff3e)
 - Window <= 30 min: FxOn3 stack.config.psd1 F158C85F -> 0072D493 (only WebTestFixtureCommandsEnabled = true), deploy-item.ps1 detached + restart-dashboard; backup only this file in g193-ammo\FxOn3\backup. Close with FxOff3 (0072D493 -> F158C85F) then GM POST must be 503 + health 200.
 - GM only on is_test=1 chars: 150124 (Archer) @item 1702 + 1750; 150125 (Gunslinger) @item 13100 + 13200. 150075 and all others untouched.
