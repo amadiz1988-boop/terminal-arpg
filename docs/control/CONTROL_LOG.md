@@ -1,3 +1,7 @@
+## 2026-10-16 22:19:17 (UTC+8) G8L-211 RESULT I-17 combat frame contract (design only) model=claude-opus-5-5 medium (c1 design, c2 revision for user 22:12 Native-only ring)
+
+E:\codex-task-data\g211-rca\CONTRACT-combat-frame.md. t:'combat' frames k:base/ev/gap on the existing hub; per-owner contiguous cs (cs = ring index - base); atMs/ts = std::chrono::system_clock UTC ms; own budgeted lane after continuations (8 events/frame, 4096 B/frame, 256 frames/pass, 262144 B/pass, 2048 visits); per-character ring of last 64 committed events kept for every combat-observed character (fixed cost, viewer-independent), no frame without owner; on owned=true base + ring replay (replay:true); gap only for RING_EVICTED/OVERSIZE; push after successful SQL write (cursor from LastInsertId); no SQL read; no change to full/delta/gone or hub SUB/RESUME/TAKEN. Missed-push measured by Native counters. Implementation not started (waiting for Codex).
+
 G8L-211 NATIVE #60 R4 REVIEW RESULT: PASS
 2a612eba: diff test-only (+53). test-pa-notify.cpp:1063 A re-SUB, :1067 A full, :1068 B TAKEN, :1073-1078 later delta only to A; registered in main at :3771. Static review, tests not run. No merge/deploy.
 
