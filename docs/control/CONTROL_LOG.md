@@ -1,3 +1,5 @@
+2026-10-16 16:31 G8L-211: #211 merge-main AUDIT START 獨立新 codex exec 稽核遠端 1dbf410d（資料夾 g211-audit-r14e6m；同 r14e6 規則＋檢查合併 main 未帶回輪詢；只計 Web，Native B76-B87 列 55-TODO 不擋）。舊 g211-audit-r14e6（3b9fa903）已被取代不採計 model=gpt-6.1-sol effort=high
+
 2026-10-16 16:30 G8L-211: #211 merge-main PUSH RESULT OK 3b9fa9037..1dbf410d7 fast-forward（無 force），遠端 fix/G8L-211-position-snapback = 1dbf410d798c6222d95248675e3b188dc490d2a0
 
 2026-10-16 16:30 G8L-211: #211 merge-main PUSH START 1dbf410d798c6222d95248675e3b188dc490d2a0 → origin/fix/G8L-211-position-snapback（fast-forward 自 3b9fa903；含 merge commit 6f11b7f6（merge origin/main 1ec2bd36，衝突 4 檔已解）、a42b5872 結構預算排版、1dbf410d 測試 fixture；本機驗證：test:g211-notify 351 PASS/1 SKIP/0 FAIL、vitest 23 檔 326/326、lint PASS、dashboard syntax PASS、structure 僅 main 既有 test-gacha-transaction.mjs 868；npm run build 為 legacy 停用指令（LEGACY_WEB_ARCHIVED）不適用；先前 2 項 vitest 逾時本輪全套通過；CI 未訂閱不採計；不 force）model=gpt-6.1-sol effort=high
