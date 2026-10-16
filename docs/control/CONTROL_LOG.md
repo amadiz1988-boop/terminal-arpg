@@ -1,3 +1,14 @@
+## 2026-10-16T22:21:06+08:00 | G8L-211 | GATE2 RESULT FAIL | model=gpt-6.1-sol effort=high
+
+- 真實非正式 login/char/map + dashboard + MariaDB；Native pinned 91b7fa52ac00ffefeddef4043a98090d74a04a89，Web final fetch 1f630e343dd41131eac1b3f52a092c692443bc65（首次 9841d5794019bba50110887603ddfcfc24f1cec6）。產品 tracked source 無變更、產品分支無推送、部署無。
+- 環境：DB 127.0.0.1:3308/test_g211_gate2；login/char/map/notify/proxy/dashboard=49160/49161/49162/49163/49164/49165。AID=2921001、CID=920001，is_test=1。全程無 Browser、無正式埠或正式 notify 連線。
+- PASS：30 次指定重連皆恰好一次恢復、TAKEN 無 ping-pong、最新連線 RESUME／舊連線拒絕、雙向值確認。Zeny 1007→1014，Native 確認至 SSE 341ms；Web HP 40→33，HTTP 至 SSE 964.88ms。
+- FAIL：重啟完整恢復 n=10 p50/max=1056.94/15691.23ms（含 stop/start）；client 158.37/193.22ms、hub 536.82/680.01ms。純 SSE 連線首包 n=27 p50/max=158.33/207.24ms。
+- FAIL：單 viewer 12165ms 有 21 次 Web DB reads（19 初始、2 safety timer），/api/state=0。Native SQL count NOT MEASURED。
+- 作廢輪次的 console 測試用法觸發 map crash signal，已改用既有 test-fixture 管道；最終三個 Native exit=0、11 個 Web exit=0；本次 DB 已 SHUTDOWN，所有測試埠已釋放；正式 PIDs 維持原值。
+- 報告與 raw logs：E:/codex-task-data/g211-gate2/GATE2.md、results.json、logs/、command-readback.json、cleanup-verification.json。產品修改不在本次範圍；後續由父任務處理重啟延遲與 viewer SQL。全專案進行中分支數未盤點。
+- 本筆為現在的 RESULT 紀錄，未補造先前未發送的 START；model/effort 取自實際 Codex 宿主命令列。日誌提交與推送將以 control-log 單檔完成，其結果另存同步證據。
+
 ## 2026-10-16 22:22 Asia/Taipei — G8L-211 I-05/I-17 Web 戰鬥 frame START
 - 視窗 g211-i17：model=gpt-6.1-sol effort=high，隱藏視窗，分支 fix/G8L-211-rca-web（PR #221）。依 CONTRACT-combat-frame.md 寫：combat-frame 解析／序號／去重模組、假 hub 測試、工具斷言（atMs → LOG 延遲、漏推數=0、replay 去重）。
 - #219 的檔案不碰：W1（pa-notify-relay.mjs 白名單）和 app.js 接線，等 #219 合併後 rebase 再做。不讀 DB、不加輪詢、不猜合約外欄位、不開瀏覽器。
