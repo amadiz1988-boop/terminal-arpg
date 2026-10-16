@@ -1,3 +1,5 @@
+## 2026-10-16 09:27:00 (UTC+8) G8L-112 DEPLOY START MapExe: map-server.exe from Native main bf50202c (= prod e92d0c69 + PR #54 fixture warp map-attach only; char-server unchanged). Candidate E:\codex-task-data\g112-mapbuild\out\map-server.exe SHA 3D2A3BB8. Backup only the exe: prod CB718774 -> deployMapExe\backup. Detached restart-map.ps1 -Action restart -CandidatePath. Checks: UDP 39110 owned by map, 41/41 ACTIVE (SELECT), /api/health 200; on start failure swap old exe back. Preflight: G8L-257 gacha acceptance RESULT 09:26:27, no open 211 deploy, no step5 test. deploy-item.ps1 N/A (dashboard-only worker).
+
 ## 2026-10-16 09:26:27 (UTC+8) G8L-257 TEST RESULT #206 prod gacha X on 150111 (main 004a379f) - PARTIAL; 6-machine spin BLOCKED (test window 09:15-09:26, done; map restart can go ahead)
 
 - Playwright bundled Chromium, fresh temp profile, headless, 1280x800 and 390x844 touch. Served app.js, gacha styles.css and world-tree-return.mjs match main 004a379f.
