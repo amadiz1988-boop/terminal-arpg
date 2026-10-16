@@ -1,3 +1,8 @@
+## 2026-10-16 10:12:10 (UTC+8) G8L-257 TEST START (rerun 4, spin6d) 6-machine gacha spin + X, 150111 (is_test=1), 1280 and 390, model=Grok Bot executor effort=low
+- Preflight: run 3 RESULT written; no run in flight. Fixture OFF and stays OFF (150 tokens from 09:31:40).
+- Harness: E:\codex-task-data\g257-spin6\spin6d.mjs (spin6c + return-to-hub/skip-start precondition fix). Playwright bundled Chromium, fresh temp profile, headless; never Edge. Only 150111; never 150075, no DB writes.
+- Cases: same as rerun 3 (6 machines x World Tree/AFK x 1280/390; X stays/returns to World Tree; never login/char-select). Shots: E:\codex-task-data\g257-spin6\shots (run4-dated).
+
 ## 2026-10-16 10:12:02 (UTC+8) G8L-211 REVIEW RESULT PR #55 Native step6 (head 7392e85c)
 
 model=gpt-6.1-sol effort=ultra，read-only sandbox，worktree E:\codex-task-data\rv-native-55\wt。邏輯 09:55 VERDICT: ISSUES（6 MAJOR）；效能 09:58 VERDICT: ISSUES（5 MAJOR、1 MINOR）。START cc0fff9e。不合併。
