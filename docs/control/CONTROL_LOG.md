@@ -1,3 +1,5 @@
+### 2026-10-16 12:47:34 +08 G8L-105: CORRECTION 狀態改回 In Progress — #184 關閉未合併、未正式機實測；依 12:42 暫停
+
 ### 2026-10-16 12:47:34 +08 G8L-211: STOP server-guard #216 (使用者 12:44)
 - PR 保留、不合併不部署。
 - Closed gracefully (no hard-kill): PIDs 19312 powershell sg-fix1\run.ps1, 35128 cmd, 33004 node codex.js, 28832 codex.exe. Worktrees/branches left as-is; local uncommitted fix WIP remains in g211-server-guard (+ native ahead-1 local).
