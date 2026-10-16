@@ -1,3 +1,8 @@
+## 2026-10-16 08:52:40 (UTC+8) G8L-257 PUSH RESULT #206 83510bf6..ae998dba - PASS (START 08:52:26)
+
+- Origin head is now ae998dba1b54f1ca646f2c38bc78081681d41132. Normal fast-forward push. No force, no amend.
+- Next: dual Ultra review (logic and perf) on d8970ea0..ae998dba in E:\codex-task-data\g257-gx12-rev-logic and g257-gx12-rev-perf.
+
 ## 2026-10-16 08:52:26 (UTC+8) G8L-257 PUSH START #206 fix/G8L-257-gacha-x2 83510bf6..ae998dba (gx12)
 
 - gx12 fixes gx11 perf P2: any failure in the dispatch-fence catch where teleport/switch-stop is proven not queued (e.g. availability SQL 503, a generic throw) now goes through the shared clearUnqueuedIntent cleanup. Markers stay protected when queue state is UNKNOWN or QUEUED, or the intent belongs to someone else.
