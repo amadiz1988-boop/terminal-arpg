@@ -1,3 +1,5 @@
+[2026-10-16 11:41:40 +08] G8L-257 對齊清單新增（專案管家 11:41）：(1) E:\codex-task-data\g231-deploy\new\restart-map.ps1 舊 helper 被擋 MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT，部署要用 prod ops\ro-stack\restart-map.ps1；(2) prod restart-map.ps1 收尾回報 OLD_MAP_PID_REUSED 誤判（11:34 item_db 部署時 map 實際已換新 PID 22332）。（補記；原文已在 Linear 83e4b1df，本條只補 clog）
+
 ## 2026-10-16 12:01:33 (UTC+8) G8L-211 PUSH START server-guard web (terminal-arpg fix/G8L-211-server-guard 70929eae on main 1ec2bd36) model=none effort=none (git push by Grok Bot executor; impl by Codex gpt-6.1-sol effort=high, START 7b2db57e)
 - Single commit, repo hook R3/R5 PASS (no --no-verify). New branch, no force, not main. Native 5e92e93 (rebased on main c47084f, incl. d2e117c3) stays LOCAL until #55 merges.
 - Tests on 70929eae: lint PASS; vitest 323/326 (3 FAIL g257-gacha-close, ro-world 30-min diagnostic, admin-rescue = same 3 fail on main 1ec2bd36, pre-existing); test:g211-notify PASS; test-server-command-admission 18/18; test-gacha-transaction PASS; test-voice-message-contract 30 PASS; native pa-contract 187 PASS.
