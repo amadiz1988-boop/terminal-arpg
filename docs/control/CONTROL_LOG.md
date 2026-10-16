@@ -1,3 +1,16 @@
+## 2026-10-16T21:16:30+08:00 G8L-211 FIX C ADDENDUM RESULT
+不確定事項：完整 map-server、100 viewers 首包、正式 Browser／Production acceptance 未驗證；全專案進行中分支數未確認。
+工作：重連與全部 TCP entry 重送統一 SUB、不附 seq；same-token replay-null 有 mirror 即 hotFull，無 mirror 僅 connect 單次 SNAP；移除 gap／delta／drain 補發，保留原等待 30 秒、combat／telemetry 修正。
+分支：fix/G8L-211-stream-waiting；追加來源 commit 40277a480022dc4221d23907b4e9a8fb1a2474c7；交付文件 commit／最終 HEAD 94608c9953dc59dc2eb5124d0423ae5d6c6ab3be。
+推送：上述兩提交均非 force 推送成功，ls-remote 與最終 HEAD 一致；未推 main、未開 PR、未合併。START 日誌 870eb355ac60f77f985b8c75abcc17fb5c788e11 已推送並同步 Linear 66536966-3319-478a-bc1f-9acdde0768df，原文回讀確認。
+測試：新增回歸修改前 0/6、修改後 6/6；相關回歸 78/78；完整 notify 401 PASS／1 既有 SKIP／0 FAIL，共402；Vitest 23 files／326 PASS；lint PASS；no-state-polling PASS；結構預算測試11/11 PASS；偵錯 final checker PASS sha256:0f632797e2a22ea0。額外實際結構 checker 僅既存 gacha 868/800 FAIL，未修改。
+Native 證據：固定 e5a39304cd9c60cf61c6770c8f0b354b87037c6e 的兩份原始 headers，未修改；獨立 C++ TcpHubTransport／Notifier + fixture provider，真實 parser 丟棄 RESUME，Web SSE 與雙 entry TCP 重連收到 full，1/1 PASS；臨時埠58289／53739，正常 stdin 停止，未啟動 map-server 或第二套遊戲 runtime。receipt／binary／symbols／測試證據保留 .local/g211-control；僅清理本 run 三個 compiler intermediates。
+部署：未執行；無服務重啟、Native 修改、DB 寫入、正式玩家操作或正式 notify port 連線。本輪 runtime 增量僅 pa-notify-relay.mjs／state-sse.mjs；完整 fix C 六檔精確清單見 PR.md／DONE.md，四個 client 檔沿用前輪版本。
+交付：PR.md／DONE.md／NATIVE.md 已推送；本機既有 done.txt 與 .local 證據不納入 Git；done2.txt 將在本條日誌推送與 Linear 同文回讀完成後寫入。當下本條自身尚未提交／推送或同步，最終 SHA 與同步結果另回報，不預報成功。
+下一步：parent 建立 PR 並依工程決策接續；SOURCE_CANDIDATE／LIVE_NOT_PROVEN，沒有本輪範圍內待修缺陷。
+待決策：本輪無；正式驗收與完整 map-server 證據依 owner 授權接續。
+
+
 ## 2026-10-16T21:04:12+08:00 G8L-211 FIX C ADDENDUM START
 model=gpt-6.1-sol effort=high；依本任務 run2.ps1 啟動記錄，未宣稱改變模型；session 內部設定未另行量測。
 工作：依 ADDENDUM.md 修正所有重連送 SUB、replay-null mirror hotFull、無 mirror 僅在 connect/reconnect 請求一次 snapshot；保留原等待 30 秒、combat 與 telemetry 修正。
