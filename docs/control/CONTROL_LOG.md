@@ -1,3 +1,12 @@
+## 2026-10-16T23:09:24+08:00 G8L-211 ROUND8 START
+
+Linear: G8L-211; model=gpt-6.1-sol effort=high (run8.ps1 command line).
+Work: PROMPT8, fix last-viewer baseline eviction and epoch push rebuild; add regression tests; 20 isolated Gate2 submit-to-render four-segment samples. Native slow segment is a STOP boundary for item 5.
+Branch: fix/G8L-211-stream-waiting; known source SHA d60a69bbc434db94fab9deb02519ade8b1099c7f, already pushed by round7. Round8 product commit/push not yet executed.
+Deployment/merge/Browser: forbidden, not executed. Test ports: 49190-49199, own processes only; no Production.
+Tests: not yet executed. Next: reproduce, minimal fixes, full local verification, R8.md, product commit/push.
+Pending decisions: none in authorised scope; per-viewer session check retained.
+
 ## 2026-10-16 23:08:36 (UTC+8) G8L-285 PUSH START feat/G8L-285-combat-frame head 30527fc47e2732b5e04480fa227a8c6e67387517 (new branch, base main e5a39304) model=claude-sonnet-5-5 medium (fix s20/s21) / claude-opus-5-5 medium (verify v20; B1 fixed in s21)
 
 Local verify at head: MSBuild Release x64 0 errors; Test-PaNotify x3 11430/0; BudgetSource 47/0; WireSource 197/0; result-notification PASS; contract 910 PASS. Red before: 79 fails (T1-T24 on e5a39304) + 6 (T25 B1).
