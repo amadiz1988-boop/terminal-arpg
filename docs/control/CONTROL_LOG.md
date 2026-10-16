@@ -1,3 +1,10 @@
+## 2026-10-17T01:08:00+08:00 | G8L-211 | MERGE START #225 | model=gpt-6.1-sol effort=high
+
+- PR #225「G8L-211: test-fixture 指令送 wake」head 21ed9c2e77754363f2c59ed90b8bf9ca1ccba710，base main 569d58a9。
+- 獨立 gpt-6.1-sol high 審查 VERDICT: CLEAN（同 SHA；E:/codex-task-data/g211-fixture-wake/REVIEW-RESULT.md）；針對性測試 41 PASS/0 FAIL/1 SKIP；no-polling PASS。
+- 依專案管家 01:04：既有 lint（dashboard 59、auction-web-store 2）與 11 個舊測試失敗不擋，同命令集對 base 比對新增 0；比對與命令已寫入 PR 說明。
+- 動作：sha-locked squash（cursor-github），不部署（#225 上線另案）。
+
 ## 2026-10-17 01:02:56 (UTC+8) G8L-211 CORRECTION to 01:02:36 cause-list entry: two quoted Chinese UI strings were garbled by encoding. C-1 overlay text = 'teleporting to World Tree...'; C-3 panel text = 'going to merchant, waiting for server confirmation'. ISSUES.md fixed; content otherwise unchanged.
 
 ## 2026-10-17 01:02:50 (UTC+8) G8L-211 START g211-measure active mode (prod, tools only) model=grok-bot-executor effort=high
