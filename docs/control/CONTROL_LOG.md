@@ -1,3 +1,7 @@
+## 2026-10-16 17:03:19 (UTC+8) G8L-211 PUSH START Native PR #55 fix/G8L-211-step6-native e260892..c486fa5 (batch 1: r7 review items 1,2,3,5) model=claude-sonnet-5-5 medium (fix s12) / claude-opus-5-5 medium (verify v7 PASS)
+
+a4013da arm() no full deadline-queue compaction (one entry per char, O(log N)); 8fb2583 forget() PHASE+gone through budgeted IMMEDIATE lane; 249e52d last PHASE survives resident=false (test with non-resident provider fails on e260892); c486fa5 chase-stop final PHASE to own viewers. Item 4 waived. Build exit 0; Test-PaNotify x3 11130/0; BudgetSource 37/0; WireSource 190/0; result-notification PASS; contract 910. Safety net kept. Fast-forward, no force, no wip/ branch.
+
 ## 2026-10-16 17:00:00 (UTC+8) G8L-211 CORRECTION Native PR #55 batch A STOP model=claude-sonnet-5-5 medium (s11, killed)
 
 Batch A STOP was posted only on Linear at 16:36 (UTC+8) without a CONTROL_LOG entry first; this entry backfills it. Batch A (B76/B84/B85/kills) paused 16:34 by 專案管家 16:33; partial work kept local only, unverified, never pushed (wip/ branches are not pushed per AGENTS.md). fix/G8L-211-step6-native was reset to e260892; the r7 items 1,2,3,5 are committed directly on that branch.
