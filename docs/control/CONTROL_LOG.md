@@ -1,3 +1,7 @@
+## 2026-10-16 23:55:22 (UTC+8) G8L-285 PUSH START feat/G8L-285-combat-frame b9965a5..6e3dc6876a40b5f814dc3897ac42f05e043e22d5 (merge origin/main 7b35c38, fast-forward, no conflict)
+
+Local verify: MSBuild Release x64 EXIT 0; Test-PaNotify x3 12005/0; BudgetSource 47/0; WireSource 198/0; result-notification PASS; contract 910 PASS.
+
 ## 2026-10-16 23:52 (Taipei) — G8L-285 RESULT re-review (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - Native PR #61 @b9965a5d: PASS (no BLOCKER/MAJOR/MINOR in fix diff 30527fc4..b9965a5d). r1 MAJOR FIXED: per-cid combat_qset_ owned by Notifier (persistent_agent_notify.hpp:1295-1297,1534-1535) survives CharState rebuild; T26 test-pa-notify.cpp:3794-3807 does 5x UNSUB/SUB in one poll with room=0. r1 MINOR aid FIXED: combat_head :1354-1360 always emits aid (0 unknown); T27 :3810-3822 (covers base only). r1 MINOR FORGOTTEN FIXED: PaNotifyNativeContract.md:287,325-333; WireSource I17_GAP_WHY_LIST_HAS_FORGOTTEN :295-298.
