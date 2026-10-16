@@ -1,3 +1,5 @@
+## 2026-10-17 01:38:28 (UTC+8) G8L-211 HANDOFF to PC10 written E:\codex-task-data\HANDOFF-CLAUDE-TO-PC10.md. C-3 PR #63 c0442696 pushed; C-1/C-2 not started (RCA only).
+
 ## 2026-10-17 01:38:01 +08:00 | 開始
 - Linear 任務：G8L-211、G8L-285
 - 做了什麼：處理使用者通報的雙派工覆蓋。兩原 session 於01:29:42/43已讀PC10原指令，01:31之後PROMPT/run被另一端改寫；原worker已退出，先保留覆蓋版，恢復PC10派工內容，禁止重跑已完成腳本。
