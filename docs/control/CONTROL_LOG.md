@@ -1,3 +1,9 @@
+### 2026-10-16 12:21:00 +08 G8L-257: PUSH RESULT PASS fix/G8L-257-resetstat-cmd (START b6ca69c84)
+- 12:20:35 pushed new branch, no force: remote fix/G8L-257-resetstat-cmd = 3e622296e987 (parent a2a29a996c74, base c47084ff). Old local name fix/G8L-resetstat-cmd was never pushed.
+- PR #59 to main opened 12:20:50: G8L-257: player @resetstat command with dedicated 8h cooldown (3 files, +35/-1). Body has known limit + tests. Not merged, not deployed (after #55 and item_db fix).
+- Linear: known-limit 55238b88, PUSH START 27270989.
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:20:13 +08 G8L-257: PUSH START fix/G8L-257-resetstat-cmd
 - Repo ghost-island-rathena, new remote branch fix/G8L-257-resetstat-cmd, HEAD 3e62229b (a2a29a9b, 3e62229b on c47084ff). No force. Then PR to main; no merge/deploy (deploy after #55 and item_db fix).
 - Tests on 3e62229b: validate_resetstat.py STATIC_REVIEW_PASS; pa-command-contract PA_COMMAND_CONTRACT_PASS cases=187. map-server load/in-game NOT RUN.
