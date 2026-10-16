@@ -1,3 +1,7 @@
+## 2026-10-16 22:08:17 (UTC+8) G8L-211 START I-17 live combat log push (contract design) model=claude-opus-5-5 medium (design c1)
+
+New worktree/branch feat/G8L-211-combat-frame from origin/main e5a39304. Contract E:\codex-task-data\g211-rca\CONTRACT-combat-frame.md: new t:'combat' frame on the existing hub, per-character contiguous cseq + gap rule, server time ms with clock source, own lane, owners only, fixed per-pass caps. No change to full/delta/gone or #60 owner/RESUME. s19 stash dropped (confirmed s19).
+
 G8L-211 RULE (a) REVIEWS + GATE 2 ASSERTIONS START (model=gpt-6.1-sol effort=high)
 Ruling 22:05 rule (a) last SUB wins. Started: (1) short re-review of Native #60 @91b7fa52 against that rule (E:\codex-task-data\rv-native-60-r3); (2) extra read-only check of Web #219 @1f630e34: taken tab never auto-reconnects or sends SUB, only 在這裡繼續 sends SUB (E:\codex-task-data\rv-web-219-taken); (3) gate 2 continuation chained after the current run: same relay + same token assertions (A/B auto-reconnects 0), re-reads INFO-2203.md and RULING-2205.md. No merge, no deploy.
 
