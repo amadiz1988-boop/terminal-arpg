@@ -9,7 +9,8 @@
 #    (a pipe read can block on handles inherited by the restarted node process), with a hard timeout;
 #  - result.txt is always written (finally), so a dead worker is distinguishable from a running one;
 #  - review r1: no rollback when nothing was copied (PROD_CHANGED), a restart timeout never starts a second restart,
-#    logging can't block rollback/result, rollback only counts as done when restart AND check pass, rollout flag is parsed as JSON.
+#    logging can't block rollback/result, rollback only counts as done when restart AND check pass, rollout flag is parsed as JSON;
+#  - review r2: restart counts only with exit 0 AND first line ok=True; health needs body ok=true; rollout rule matches StateSseRollout.
 param([Parameter(Mandatory)][string]$RunDir, [Parameter(Mandatory)][string]$Rel,
       [Parameter(Mandatory)][string]$StageHash, [Parameter(Mandatory)][string]$BackupHash,
       [string]$Root='C:\Users\Administrator\ghost-island-production\ro-stack',
@@ -26,15 +27,20 @@ function Invoke-DashRestart($tag) {
         -RedirectStandardOutput "$D\restart-$tag.out.log" -RedirectStandardError "$D\restart-$tag.err.log"
   $null = $p.Handle  # cache handle so ExitCode is available
   if (-not $p.WaitForExit($RestartTimeoutSec * 1000)) { Log "restart TIMEOUT after ${RestartTimeoutSec}s pid=$($p.Id) (left running, not killed)"; return 'TIMEOUT' }
-  Log "restart exit=$($p.ExitCode) $((Get-Content "$D\restart-$tag.out.log" -TotalCount 1 -EA 0))"
-  if ($p.ExitCode -eq 0) { return 'OK' } else { return 'FAIL' }
+  $first = Get-Content "$D\restart-$tag.out.log" -TotalCount 1 -EA 0
+  Log "restart exit=$($p.ExitCode) $first"
+  # restart-dashboard.ps1 exits 0 even when it prints ok=False, so both must hold.
+  if ($p.ExitCode -eq 0 -and "$first" -match '^ok=True\b') { return 'OK' } else { return 'FAIL' }
 }
 function Check {
   Start-Sleep 6; Log 'check begin'
   $u=(Get-NetUDPEndpoint -LocalPort 39111 -EA 0 | Select-Object -First 1).OwningProcess; $nm=if($u){(Get-Process -Id $u -EA 0).Name}else{$null}
-  $h=try{(Invoke-WebRequest http://127.0.0.1:8788/api/health -UseBasicParsing -TimeoutSec 5).StatusCode}catch{0}
-  $on=$false; try { $on = ((Get-Content (Join-Path $Root '.local\ro-stack\dashboard\state-sse-rollout.json') -Raw | ConvertFrom-Json).enabled -eq $true) } catch {}
-  Log "udp39111=$u($nm) health=$h rolloutEnabled=$on"; return ($nm -eq 'node' -and $h -eq 200 -and $on)
+  # /api/health answers 200 {"ok":false} when services are down, so require ok === true.
+  $h=0; $ok=$false; try { $w=Invoke-WebRequest http://127.0.0.1:8788/api/health -UseBasicParsing -TimeoutSec 5; $h=$w.StatusCode; $ok=(($w.Content | ConvertFrom-Json).ok -eq $true) } catch {}
+  # Same rule as StateSseRollout.settings(): missing file = enabled, unreadable/invalid = disabled, else enabled !== false.
+  $rf=Join-Path $Root '.local\ro-stack\dashboard\state-sse-rollout.json'; $on=$true
+  if (Test-Path -LiteralPath $rf) { try { $on = ((Get-Content -LiteralPath $rf -Raw | ConvertFrom-Json).enabled -ne $false) } catch { $on=$false } }
+  Log "udp39111=$u($nm) health=$h ok=$ok rolloutEnabled=$on"; return ($nm -eq 'node' -and $h -eq 200 -and $ok -and $on)
 }
 $copied = $false
 try {
