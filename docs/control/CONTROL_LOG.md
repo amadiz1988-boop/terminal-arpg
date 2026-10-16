@@ -1,3 +1,15 @@
+## G8L-211 I-18 RESULT | 2026-10-16 22:40:57 +08:00
+
+model=gpt-6.1-sol effort=high，已核對run.ps1。完成20次隔離dashboard restart完整SSE frame／權威full JSON驗證。Web origin/main=e390e569f8650322df3fcb247421b5a34771efc9，Native=91b7fa52ac00ffefeddef4043a98090d74a04a89，獨立schema test_g211_i18／3308、埠49180至49185。
+
+最終20次p50/max=1125.47/1279.99ms。stop至exit=13.31/16.38ms，module load至evaluate=162.91/233.47ms，evaluate至listen=689.39/826.86ms，SUB至Native full=58.54/123.34ms；每次各一SSE／SUB。第15輪max主要來自evaluate至listen826.86ms。前置兩組各20次分開保存，未混入正式樣本。
+
+歷史Gate2 PID18456：preload1792160110228至首SQL呼叫記錄1792160124122，中間13894ms，佔15691.23ms的88.55%；其後SQL記錄至SSE request401ms、request至SUB96ms、SUB至Native full106ms、Native full至客戶端full2ms。區間內模組／讀檔／排程／DB acquire確切原因【資料不足，無法確認】。I-18維持OPEN，沒有宣告產品已修復。
+
+產品分支／PR／產品推送：無，原因是歷史內因未證實且未重現15.7秒；#219與產品tracked檔案修改0。trace syntax、20次完整full／JSON與no-state-polling PASS；沒有產品fix，條件式test:g211-notify／vitest／lint／structure budget NOT RUN。自建Native9個、dashboard63個與測試DB PID1616均正常退出，無強制終止，未操作Gate2程序。Browser／Production／merge／deploy：無。全專案進行中分支數未確認。
+
+證據：E:/codex-task-data/g211-i18/REPORT.md、summary.json、results.json、logs/trace.jsonl、cleanup-verification.json、all-process-cleanup.json；E:/codex-task-data/g211-issues/ISSUES.md已新增I18。本機測試artifact與私密憑證不推送產品Git。CONTROL_LOG為唯一遠端Git寫入，最終SHA另存clog-result-sync.json，本筆原文同步Linear。下一步為再次取得慢啟動時補該輪startup內部span；目前無證據支持產品修正。
+
 ## 2026-10-16T22:41:26+08:00 | G8L-211 | ROUND7 START
 
 ???????????????????????????????
