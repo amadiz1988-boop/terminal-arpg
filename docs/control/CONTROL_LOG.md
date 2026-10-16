@@ -1,3 +1,6 @@
+G8L-211 HOTFIX MERGE START (model=gpt-6.1-sol effort=high)
+PR #218 fix/G8L-211-push-partial-state -> main (base 095a75d5), head 335ac8a393ca518ea99f94050de749ee8d50dcde; 211 hotfix exception to PR limit (專案管家 20:05). Focused sol-high re-review of db0b93a3..335ac8a3: MAJOR resolved, no new BLOCKER/MAJOR -> PASS. Merge: cursor-github squash, sha-locked to 335ac8a3, title 'G8L-211: ...'. CI status ignored per instruction; local verification in PR body.
+
 G8L-211 HOTFIX REVIEW RESULT (model=gpt-6.1-sol effort=high)
 review of 095a75d5..db0b93a3: FAIL, 1 MAJOR (FIX_MINIMAL): liveFrameCounters only spread in the projection branch of /api/state; the full branch returned legacy 0/0/0 counters. Confirmed fixed earlier: failure report bypasses canary whitelist, deaths dash, LOG dash without coords, setServices/setLoot guards. Offline tests 17/17.
 fix pushed: 335ac8a393ca518ea99f94050de749ee8d50dcde (full branch spreads liveFrameCounters(derived); new test asserts both branches + farming fixture 42/12345/6789). Local verify: first-packet 10/10, g211-notify 0, lint 0, no-state-polling 0, vitest 326/326.
