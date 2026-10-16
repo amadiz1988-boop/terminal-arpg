@@ -49,7 +49,7 @@
 | S4 | 缺欄位保留舊值：寫成協定規則——delta 只帶有變的欄位，網頁只更新帶到的欄位；full 才可清除欄位。網頁套用改成「每個欄位一個處理函式」，不再整份 merge 後整頁重畫。 | Web | 中高（app.js applyStateBody 拆分） |
 | S5 | 看不懂的資料（未知欄位、未知事件、單欄處理出錯）只記錄到安全網，不當斷線、不重連。斷線只認：SSE 真的關閉／onerror、TAKEN、gone。 | Web | 低（#211 hotfix 已有一半） |
 | S6 | 靜態顯示資料（物品名、地圖名、技能名）放網頁端的靜態表（隨網頁版本發佈，或登入時讀一次），推送只帶 id。拿掉 dashboard.mjs `localizedItemName` 在推送路徑上的補名。待確認：目前中文名來源表在哪、檔案多大。 | Web | 中 |
-| S7 | 分頁接手：新分頁 SUB 帶新 token → Native 換 owner、舊連線收 TAKEN → 舊分頁顯示「已在其他分頁開啟」並停止，不重連、不回登入倒數（待確認：使用者要不要舊分頁有「拿回來」按鈕）。 | Web（Native 已有 TAKEN） | 低 |
+| S7 | 分頁接手：新分頁 SUB 帶新 token → Native 換 owner、舊連線收 TAKEN → 舊分頁顯示「已在其他分頁開啟」並停止，不重連、不回登入倒數；舊分頁有「在這裡繼續」按鈕（已定案，見 §6 第 5 項）。 | Web（Native 已有 TAKEN） | 低 |
 | S8 | 背景分頁：連線照常保持，不因切到背景而斷；瀏覽器若真的關掉連線，回前景時走 S2 重新進場。不另做計時重抓。 | Web | 低中 |
 | S9 | 登入時允許讀一次資料庫（存檔、設定、靜態資料），之後不讀；抓漏安全網照舊只記錄。 | Web | 低 |
 | S10 | 心跳只判斷連線是否還活著（現有 relay ping 5 秒／靜默 15 秒，`pa-notify-relay.mjs` L36），漏一次不算斷線。 | Web | 低 |
@@ -81,10 +81,23 @@
 | #60（Native 接受 RESUME） | Native main 已含 RESUME 處理（tcp.hpp L387） | S2 之後網頁不再送 RESUME，#60 變成相容用；是否移除待確認。 |
 | fix/G8L-211-cmd-wake-latency（指令 631ms、HP 漏推） | 待確認（本次未讀分支內容） | 保留且重要：S1 拿掉 wake 重讀後，指令結果完全靠 Native 推，Native 等指令的延遲和 HP 漏推必須先修好，否則 S1 會讓指令變慢或漏。建議排在 S1 之前。 |
 
-## 6. 待確認清單
-1. OpenKore log projection 是否仍有畫面使用。
-2. 哪些指令結果 Native 目前沒推、只靠 wake 重讀。
-3. 物品／地圖中文名表的來源與大小。
-4. Native 端 RESUME 何時移除。
-5. 舊分頁被接手後是否需要「拿回來」按鈕。
-6. app.js 是否還有路徑送 resume=1。
+## 6. 待確認清單（2026-10-17 01:30 台北查證，依據 terminal-arpg main @ 10619bbc、正式機 ghost-island-production）
+| # | 問題 | 答案 | 證據 |
+|---|---|---|---|
+| 1 | OpenKore log projection 是否仍有畫面使用 | 程式還在呼叫，但正式機的 SERVER_AGENT 角色拿到的永遠是空結果，實際上沒有畫面靠它。S1 直接移除（kills/掉落/死亡/經驗改由 Native 推或登入時讀資料庫）。 | `dashboard.mjs` 呼叫 `refreshLogProjection`：L10600（/api/combat-snapshot）、L11118、L11215、L11441（/api/state）；`logProjectionSummary` 結果放進 body：L11147、L11244；app.js L9158 用 `state.kills` 畫 `#kills`；dashboard.mjs L2197 註解寫明正式機角色的 `logProjectionSummary()` 一律是空的，改讀資料庫。每次進場讀 /api/state 都還在多讀一次 log 檔。 |
+| 2 | 哪些指令結果 Native 沒推、只靠 wake 重讀 | Web 端：**所有**指令都走 wake 重讀。每個寫進 `persistent_agent_command` 的指令都會呼叫 `expectWake`，結果回來後重讀整份 state 再比差異。共約 50 種 action（start_farm、stop_farm、world_map_teleport、use_item、equip/unequip、service_*、allocate_*、dialog_*、talk_to_npc…）。哪一種的結果 Native 有推 delta、哪一種沒有，**要 Native 證據，請 Claude 提供**（見下方）。 | `dashboard.mjs` L4214 `stateSseBroker.expectWake(charId, commandId)`，在指令寫入之後、通知 Native 之前；`state-sse.mjs` L451-L600（expectWake／wake／wakeReadable，重讀 loadState 再 diff）。action 清單：dashboard.mjs 裡的 `action === '...'`。 |
+| 3 | 物品／地圖中文名表的來源與大小 | 物品：`.local/ro-stack/openkore/tables/twRO/items.txt`，在 OpenKore runtime 底下，**不在 repo 裡**。正式機上 406,013 bytes、14,792 行，其中 14,600 行有中文名。dashboard 啟動時讀進 `twroItemNames`（Map）。地圖：`public/ro/data/map-names.json`，43,010 bytes，約 1,000 筆，本來就是網頁靜態檔。S6：地圖表可以直接用。物品表要先轉成網頁靜態檔（約 400 KB，壓縮後更小，可以按 id 分段），並且收進 repo 跟網頁版本一起發佈。 | `dashboard.mjs` L337-L342（twroItemTablePath）、L535（loadTwroItemNames）、L594-L595（map-names.json）、L754-L759（localizedItemName，推送路徑有 11 處呼叫）；正式機檔案大小是 2026-10-17 01:30 實測的。 |
+| 4 | Native 端 RESUME 何時移除 | 建議時機：S2 上線、網頁不再送 RESUME 之後，Native log 連續 7 天 RESUME 次數是 0 才移除，在那之前保留相容。**要 Native 證據，請 Claude 提供**（見下方）。 | Native `persistent_agent_notify_tcp.hpp` L387 處理 RESUME（#60）。Web 現在還會送：見第 6 項。 |
+| 5 | 舊分頁被接手後是否需要「拿回來」按鈕 | **已定案：要。**舊分頁顯示「已在其他分頁開啟」，加一個「在這裡繼續」按鈕。按下去走 `takeOver()`：換新 token、重新進場（S2），由 Native 換 owner，原本的新分頁會收到 TAKEN。不自動重連。 | 使用者定案（專案管家 2026-10-17 01:09 轉達）；`state-delta.js` L509 `takeOver()`。S7 照這個修改。 |
+| 6 | app.js 是否還有路徑送 resume=1 | **有。**第一次連上之後，每次重連都會送 `resume=1` 加上 `lastEventId`／`lastCid`。§1 寫的「connect 一律 resume:false」只是 StateDelta 沒載入時的備用物件，實際走的不是它。S2 要把 `connect()` 改成永遠 resume:false，並拿掉 lastEventId／lastCid。 | `state-delta.js` L490-L505 `createStreamSession().connect()` 回傳 `resume = opened`，而 `accepted()` 會把 opened 設成 true；`app.js` L5275 先用 `StateDelta.createStreamSession`，L5277 才是備用；`app.js` L5443-L5450 組網址時帶 `&resume=1`、`&lastEventId`、`&lastCid`；`dashboard/service-push.mjs` L10 也用同一個 session。 |
+
+### 6.1 要請 Claude 提供的 Native 證據
+第 2 項（指令結果有沒有推）：
+- 每一種指令執行完之後，Native 會送哪些欄位的 delta（`persistent_agent_notify.hpp` 的欄位 bitmask 在哪裡標記，附行號），以及哪些 action 完全不標記、只回 PA_RESULT。
+- 每種 action 在真 Native 上跑一次的紀錄：從送出指令到收到 delta 的時間，以及 delta 帶了哪些欄位。至少要有 start_farm、stop_farm、world_map_teleport、use_item、equip、service_shop_buy、service_storage_deposit、allocate_stat_point。
+- PA_RESULT 帶不帶 char id（V1／V2 現況）。
+
+第 4 項（RESUME）：
+- 除了 Web relay，還有沒有其他 client 送 RESUME（附程式位置）。
+- Native log 裡 RESUME／SUB 的計數方式（哪一行 log），讓 S2 上線後可以數出 0 次。
+- 移除 RESUME 的處理後，舊 relay 送 RESUME 時 Native 會怎麼回（REJECT 還是當作 SUB）。
