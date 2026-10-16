@@ -1,3 +1,8 @@
+G8L-211: #55 RECONNECT-STRESS RECONCILE START 3.6s-estimate vs sim 196ms (fixture realism + per-char snapshot cost, 8af6183a local) model=gpt-6.1-sol effort=high
+- time: 2026-10-16 14:04 Taipei
+- 專案管家 14:03; prod read-only (SELECT on one is_test=1 char, copied into test_g211_stress only); no dashboard takeover, no state-stream; no prod writes
+- running CPU rerun (e9fae409f) finishes first; its numbers will be marked empty-fixture if fixtures prove unrealistic
+
 G8L-211: #55 RECONNECT-STRESS BEFORE RERUN START 8af6183a N=100/500/1000 x3 median, CPU=TotalProcessorTime delta (burst+30s) model=gpt-6.1-sol effort=high
 - time: 2026-10-16 13:55 Taipei
 - same fixture test_g211_stress, ports 6960/6181/5181/39160; no prod
