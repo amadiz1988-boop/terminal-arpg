@@ -1,3 +1,11 @@
+## 2026-10-16 09:04:16 (UTC+8) G8L-154 RESULT remote branch cleanup terminal-arpg - DONE (START f22e4eb1)
+
+- Deleted by me with git push origin --delete (no force), each verified right before (no open PR, live head == backup sha, squash merge commit ancestor of origin/main): 2 - fix/G8L-231-map-restart (9cdb2825, PR #97) and fix/G8L-240-party-chat-restore (794fa4d4, PR #129).
+- The other 89 of the 91 listed were already gone from origin before my delete loop (stale local origin/* refs; my 08:58 branch table was built without --prune). Not deleted by me; all 91 are now absent on origin (verified with ls-remote).
+- Skipped: none for check failures. (The loop log printed 'head moved' for some of the already-gone branches; that was a stale-variable bug in my script, not a real head change.)
+- Remote heads now: 284 total; fix/G8L-* = 16, exactly the keep set: 5 open PR (105-afk-stats, 197-dashboard-supply-launch, 211-log-confirm-order, 211-position-snapback, 257-gacha-x2), 6 closed-unmerged (191-stuck-farm-recovery, 193-storage-full-web, 257-appjs-prod-upstream, 257-dashboard-group-upstream, 257-recover-mixed-quarantine, 274-supply-readback), 5 no-PR (102-health-probe-log, 211-native-line, 227-world-tree-combat-entry, 228-error-screen-frame, 228-player-stats). ghost-island-rathena untouched.
+- Restore: E:\codex-task-data\branch-cleanup\backup-20261016.tsv (git push origin <head_sha>:refs/heads/<branch>). Local refs pruned.
+
 ## 2026-10-16 09:00:57 (UTC+8) G8L-154 START remote branch cleanup terminal-arpg: delete 91 merged fix/G8L-* branches
 
 Approved by 專案管家 08:59. Only fix/G8L-* branches whose PR is MERGED and not open. Kept: 6 closed-unmerged, 5 open-PR, 5 no-PR branches, everything in ghost-island-rathena. Restore backup (branch, head sha, PR, merge commit): E:\codex-task-data\branch-cleanup\backup-20261016.tsv (copy on box /workspace/branch-cleanup-backup.tsv). Restore: git push origin <head_sha>:refs/heads/<branch>. Per-branch check before delete: no open PR, head == backup sha, and head or squash merge commit is an ancestor of origin/main. Delete with git push origin --delete (no force). Remote heads before: 286.
