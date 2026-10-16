@@ -1,3 +1,14 @@
+## 2026-10-16 22:09:14 UTC+8 G8L-211 RCA WEB START
+
+- 工作：G8L-211 RCA Web 續行，依指定 PROMPT 的 I-09、I-08、I-10、I-07、I-05、I-14 完成禁區外來源修正與逐項提交。
+- 分支：fix/G8L-211-rca-web；已知工作 commit：5d21be79af4dfc02472b23c23b251a20a232620b；產品分支推送尚未執行。
+- model=UNKNOWN effort=UNKNOWN；當前介面缺少可核驗的實際 session 設定，未拿模型建議替代。
+- 同步：先前兩次 START 日誌推送因共用 control-log 並行更新遭遠端拒絕，未發布；先前 Linear 留言出現編碼損壞，本次重新以 UTF-8 發布並更正留言。
+- 部署、PR、合併、Browser、正式 DB／map／notify：禁止且未執行。
+- 測試：六項新增測試 18/18 PASS；每項完成時無輪詢檢查 PASS。追加既有回歸 48 項中 27 PASS、21 FAIL；基底 e390e569 的失敗名稱與數量完全相同，新增失敗 0，未擴修既有失敗。
+- 下一步：產出完整 STATUS，補齊禁區行號與後續接線、驗證報告，推送指定產品分支，再記錄結果。
+- 待決策：無。I-08、I-10、I-07、I-05 完整修復記 BLOCKED_BY_219。全專案進行中分支數未確認。
+
 ## 2026-10-16 22:08:17 (UTC+8) G8L-211 START I-17 live combat log push (contract design) model=claude-opus-5-5 medium (design c1)
 
 New worktree/branch feat/G8L-211-combat-frame from origin/main e5a39304. Contract E:\codex-task-data\g211-rca\CONTRACT-combat-frame.md: new t:'combat' frame on the existing hub, per-character contiguous cseq + gap rule, server time ms with clock source, own lane, owners only, fixed per-pass caps. No change to full/delta/gone or #60 owner/RESUME. s19 stash dropped (confirmed s19).
