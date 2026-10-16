@@ -635,6 +635,7 @@ function dashboardWorld() {
       playerWorldMapProjection: {farmRows: new Map(), townRows: new Map([['g8l_hub', {kind: 'town', townTeleportAvailable: true}]])},
       persistedRelocationPath: () => 'relocation.json', writeJsonAtomic: async (_, value) => { world.marker = value; },
       readPersistedRelocation: async () => world.marker,
+      clearPersistedRelocation: async () => { world.marker = null; },
       readCharacterControllerStatus: async () => status(),
       readPersistentAgentLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
         runtimePhase: world.phase}),

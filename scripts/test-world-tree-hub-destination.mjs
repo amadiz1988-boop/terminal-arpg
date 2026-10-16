@@ -366,8 +366,11 @@ for (const status of ['REJECTED', 'FAILED', 'CANCELLED', 'QUEUED', null]) {
     error => error.statusCode === 409 && error.message === 'SUPPLY_IN_PROGRESS');
   const stop = server.commands[0];
   assert.equal(stop.action, 'stop_farm');
-  assert.equal(server.marker().cancelled, true);
-  assert.equal(server.marker().manualIntent.requestId, failedId);
+  if (['REJECTED', 'FAILED', 'CANCELLED'].includes(status)) assert.equal(server.marker(), null);
+  else {
+    assert.equal(server.marker().cancelled, true);
+    assert.equal(server.marker().manualIntent.requestId, failedId);
+  }
   const marker = JSON.stringify(server.marker());
   if (status === null) server.commandRows.delete(stop.commandId);
   // Recovery has reached idle, with no in-memory work; also exercise durable dedupe after restart.
@@ -440,7 +443,8 @@ for (const restart of [false, true]) {
     // Route admission passes; fail either before Stop or after its confirmed receipt.
     return ++reads === (phase === 'IDLE' ? 2 : 3) ? {...controller, available:false} : controller;
   };
-  await assert.rejects(server.post({mapId:'g8l_hub', requestId:randomUUID()}),
+  const requestId = randomUUID();
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId}),
     error => error.statusCode === 409 && error.message === 'SERVER_AGENT_REQUIRED');
   assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0);
   assert.equal(server.commands.length, phase === 'IDLE' ? 0 : 1);
@@ -451,11 +455,80 @@ for (const restart of [false, true]) {
     context.farmOperations = createFarmOperationLifecycle();
     runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
   }
-  const automatic = await server.post({mapId:'g8l_hub', requestId:randomUUID(), preservePendingTeleport:true});
-  assert.equal(automatic.statusCode, 202, `${phase}, restart=${restart}: new request is accepted`);
+  const automatic = await server.post({mapId:'g8l_hub', requestId, preservePendingTeleport:true});
+  assert.equal(automatic.statusCode, 202, `${phase}, restart=${restart}: same request is accepted`);
   assert.equal(automatic.body.reason, 'WORLD_MAP_TELEPORT_QUEUED');
+  assert.equal((await server.post({mapId:'g8l_hub', requestId, preservePendingTeleport:true})).statusCode, 202);
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
 }
 console.log(JSON.stringify({result:'PASS', controllerRejectionRecovery:6}));
+
+// Other explicit preparation refusals also release only proven unqueued work.
+for (const failure of ['BUSY_MODE', 'BUSY_STANDBY', 'REVISION_CONFLICT', 'TIMEOUT',
+  'STOP_REJECTED', 'STOP_REVISION_UNAVAILABLE']) {
+  const stopped = ['REVISION_CONFLICT', 'STOP_REJECTED', 'STOP_REVISION_UNAVAILABLE'].includes(failure);
+  const server = await post({expose:true, mode:stopped ? 'AUTO_FARM' : 'PERSISTENT_IDLE'});
+  const {context} = server, requestId = randomUUID();
+  const readController = context.readCharacterControllerStatus;
+  const readLive = context.readPersistentAgentLiveStatusRow, wait = context.waitForResetCommand;
+  let reads = 0;
+  context.readCharacterControllerStatus = async (...args) => {
+    const current = await readController(...args);
+    reads++;
+    if (failure === 'BUSY_MODE' && reads > 1) return {...current, agentMode:'OTHER'};
+    if (failure === 'REVISION_CONFLICT' && reads > 2) return {...current, revision:current.revision + 1};
+    return current;
+  };
+  context.readPersistentAgentLiveStatusRow = async (...args) => {
+    const live = await readLive(...args);
+    if (failure === 'TIMEOUT') return {...live, resident:false};
+    if (failure === 'BUSY_STANDBY') return {...live, runtimePhase:'RECOVERY_BLOCKED'};
+    return live;
+  };
+  context.readAgentStateRow = async () => null;
+  context.sleep = async () => {}; // Forty real fence iterations; no wall-clock wait.
+  context.waitForResetCommand = async (...args) => {
+    const receipt = await wait(...args);
+    if (failure === 'STOP_REJECTED') Object.assign(receipt, {status:'REJECTED', reasonCode:'STOP_REFUSED'});
+    if (failure === 'STOP_REVISION_UNAVAILABLE') delete receipt.resultingRevision;
+    return receipt;
+  };
+  const reason = {BUSY_MODE:'WORLD_MAP_BUSY', BUSY_STANDBY:'WORLD_MAP_BUSY',
+    REVISION_CONFLICT:'revision_conflict', TIMEOUT:'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT',
+    STOP_REJECTED:'STOP_REFUSED', STOP_REVISION_UNAVAILABLE:'MANUAL_TRAVEL_REVISION_UNAVAILABLE'}[failure];
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId}),
+    error => error.message === reason && error.statusCode === (failure === 'STOP_REVISION_UNAVAILABLE' ? 503 : 409));
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0);
+  assert.equal(server.marker(), null, `${failure}: release own unqueued marker`);
+  context.readCharacterControllerStatus = readController;
+  context.readPersistentAgentLiveStatusRow = readLive;
+  context.waitForResetCommand = wait;
+  context.farmOperations = createFarmOperationLifecycle();
+  runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
+  assert.equal((await server.post({mapId:'g8l_hub',
+    requestId:failure === 'STOP_REJECTED' ? randomUUID() : requestId, preservePendingTeleport:true})).statusCode, 202);
+}
+console.log(JSON.stringify({result:'PASS', otherFenceRejectionRecovery:6}));
+
+// A stop send/receipt failure is unknown even if a subsequent lookup finds no row.
+for (const failure of ['SEND', 'RECEIPT']) {
+  const server = await post({expose:true, mode:'AUTO_FARM'});
+  const {context} = server, requestId = randomUUID();
+  if (failure === 'SEND') context.queueOwnershipCommand = async () => { throw new HttpError(409, 'WORLD_MAP_BUSY'); };
+  else context.waitForResetCommand = async (_, charId, id) => {
+    server.commandRows.delete(id);
+    throw new HttpError(409, 'WORLD_MAP_BUSY');
+  };
+  const reject = () => assert.rejects(server.post({mapId:'g8l_hub', requestId}),
+    error => error.statusCode === 409 && error.message === 'WORLD_MAP_BUSY');
+  await reject();
+  assert.equal(server.marker().manualIntent.requestId, requestId);
+  const marker = JSON.stringify(server.marker());
+  await reject();
+  assert.equal(JSON.stringify(server.marker()), marker, 'unknown send retains marker and failure dedupe');
+  assert.equal(server.commands.length, failure === 'SEND' ? 0 : 1);
+}
+console.log(JSON.stringify({result:'PASS', protectedUnknownStopDispatch:2}));
 
 // The same controller rejection cannot erase unknown/queued commands or another marker.
 for (const outcome of ['UNKNOWN', 'QUEUED', 'QUEUED_SWITCH_STOP', 'QUEUED_STOP',

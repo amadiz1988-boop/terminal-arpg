@@ -3791,7 +3791,7 @@ function queueManualRainbowIntent(account, mapId, kind, options = null) {
   if (!requestId) return queueManualRainbowIntentOnce(account, mapId, kind, null, expectedRevision, preservePendingTeleport);
   return teleportRequests.run(`${Number(account.accountId)}:${charId}:${requestId}`,
     () => queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport),
-    { findDurable: async () => {
+    { retryFailure: error => error?.manualTravelUnqueued === true, findDurable: async () => {
       // After a restart, read back every step this request id already created.
       for (const step of ['teleport', 'switch-stop']) {
         const command = await teleportStepCommand(account, charId, requestId, step);
@@ -3859,17 +3859,22 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
   // The same press after a restart: its cancel already ran, and its first stop may already exist.
   // Settle on that stop row instead of cancelling again (findDurable replayed a refused stop).
   const priorStop = replay ? await teleportStepCommand(account, charId, requestId, 'stop') : null;
+  let stopDispatchUnknown = false;
   const settleStop = async (commandId) => {
     const receipt = await waitForResetCommand(account, charId, commandId);
     farmOperations.assertCurrent();
-    if (receipt?.status !== 'CONFIRMED')
-      throw new HttpError(409, receipt?.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
+    if (['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(receipt?.status)) stopDispatchUnknown = false;
+    if (receipt?.status !== 'CONFIRMED') {
+      const error = new HttpError(409, receipt?.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
+      if (['REJECTED', 'FAILED', 'CANCELLED'].includes(receipt?.status)) await clearUnqueuedIntent();
+      throw error; // A refused stop remains the durable result of this request id.
+    }
     if (!Number.isSafeInteger(receipt.resultingRevision))
       throw new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE');
     return receipt.resultingRevision;
   };
   const clearUnqueuedIntent = async () => {
-    if (!requestId) return;
+    if (!requestId || stopDispatchUnknown) return;
     // Stop/activation may have settled, but unknown or in-flight work still owns the marker.
     const terminal = command => ['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status);
     const activationId = farmOperations.activation(charId);
@@ -3886,12 +3891,27 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       const settled = await readPersistedRelocation(account.accountId);
       farmOperations.assertCurrent();
       if (settled?.cancelled && settled.characterId === charId &&
-          settled.manualIntent?.requestId === requestId && settled.manualIntent.intentId === intentId)
+          settled.manualIntent?.requestId === requestId && settled.manualIntent.intentId === intentId) {
         await clearPersistedRelocation(account);
+        return true;
+      }
     }
   };
-  const fence = (work) => (replay ? farmOperations.run(charId, work, { allowStopped: true })
-    : farmOperations.cancel(charId, work));
+  const fence = (work) => {
+    const prepare = async () => {
+      try { return await work(); }
+      catch (error) {
+        // Only explicit preparation refusals qualify; transport/settling errors stay protected.
+        if ([409, 503].includes(error?.statusCode) &&
+            ['SERVER_AGENT_REQUIRED', 'WORLD_MAP_BUSY', 'revision_conflict',
+              'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT', 'MANUAL_TRAVEL_REVISION_UNAVAILABLE'].includes(error.message))
+          error.manualTravelUnqueued = await clearUnqueuedIntent() === true;
+        throw error;
+      }
+    };
+    return replay ? farmOperations.run(charId, prepare, { allowStopped: true })
+      : farmOperations.cancel(charId, prepare);
+  };
   refusePending();
   const fresh = await fence(async () => {
     pendingRelocations.delete(charId);
@@ -3912,10 +3932,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       farmOperations.assertCurrent();
       const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
       farmOperations.assertCurrent();
-      if (!current.available || current.controller !== SERVER_AGENT_OWNER) {
-        await clearUnqueuedIntent();
+      if (!current.available || current.controller !== SERVER_AGENT_OWNER)
         throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
-      }
       const live = await readPersistentAgentLiveStatusRow(charId);
       farmOperations.assertCurrent();
       const coherent = live?.resident === true && Number.isFinite(live.ageMs) &&
@@ -3961,6 +3979,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
           if (current.agentMode !== 'AUTO_FARM' &&
               !/^(DEATH_|SUPPLY|INVENTORY_MAINTENANCE|RETURN_TO_FARM)/.test(live.runtimePhase))
             throw new HttpError(409, 'WORLD_MAP_BUSY');
+          stopDispatchUnknown = true;
           const command = await queueOwnershipCommand(account, charId,
             { action: 'stop_farm', expectedRevision: current.revision,
               commandId: teleportStepCommandId(requestId, 'stop') });
@@ -3984,7 +4003,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     } catch (error) {
       if (error?.statusCode === 409 &&
           ['WORLD_MAP_TELEPORT_COOLDOWN', 'PLAYER_STATE_UNAVAILABLE'].includes(error.message))
-        await clearUnqueuedIntent();
+        error.manualTravelUnqueued = await clearUnqueuedIntent() === true;
       throw error;
     }
   }, { explicit: true });

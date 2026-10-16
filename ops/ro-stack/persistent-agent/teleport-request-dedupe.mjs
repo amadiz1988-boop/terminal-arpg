@@ -26,7 +26,7 @@ export function createTeleportRequestDedupe({ ttlMs = TELEPORT_REQUEST_TTL_MS, n
   return {
     get size() { return entries.size; },
     // findDurable(): result of the earlier press from durable storage, or null.
-    async run(key, task, { findDurable = async () => null } = {}) {
+    async run(key, task, { findDurable = async () => null, retryFailure = () => false } = {}) {
       prune();
       const hit = entries.get(key);
       if (hit) return hit.promise;
@@ -35,7 +35,9 @@ export function createTeleportRequestDedupe({ ttlMs = TELEPORT_REQUEST_TTL_MS, n
         return durable ?? task();
       })();
       entries.set(key, { at: now(), promise });
-      promise.catch(() => {});
+      promise.catch(error => {
+        if (entries.get(key)?.promise === promise && retryFailure(error)) entries.delete(key);
+      });
       return promise;
     },
   };
