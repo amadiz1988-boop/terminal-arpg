@@ -1,3 +1,7 @@
+## 2026-10-16 08:25:32 (UTC+8) G8L-154 PUSH START fix/G8L-154-deploy-item-worker-hang @eee9c271 (base main 0ff92837)
+
+New branch, one commit: add ops/ro-stack/deploy-item.ps1 (fixed) + DEPLOY_TOOLING_REVIEW.md entry for the 2026-10-16 07:48 G8L-112 itemA worker hang. Root cause: helper named RD; built-in alias rd = Remove-Item wins over functions, so RD ran Remove-Item without -Path and waited for input in a hidden window. Fix: rename to Invoke-DashRestart, log before each step, Start-Process + WaitForExit with file redirect and 180s timeout (no kill), finally always writes result.txt, -RunDir param. No new process gates. Mock tests: parse OK; restart fail -> ROLLED_BACK, prod restored. Open PRs 5/10. Normal push, no force.
+
 ## 2026-10-16 08:25:22 (UTC+8) G8L-112 DEPLOY RESULT itemD4 ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs (main 0ff92837) - PASS (START 5f5244c6)
 
 - Prod file is now 5EF74294, the same as stage. Backup D0723A0A.
