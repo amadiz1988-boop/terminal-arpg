@@ -1,3 +1,16 @@
+## 2026-10-17 01:02:36 (UTC+8) G8L-211 RESULT cause list (investigation, no change to prod) model=gpt-6.1-sol effort=high
+
+## 2026-10-17 01:02:36 (UTC+8) Cause list after 01:00 investigation (tools/logs/code only; prod unchanged)
+- C-1 (NEW at 390, test-condition + Native): 390 run stuck behind overlay "正在傳送到世界樹..." (screenshot 390-06). Opening a world-tree service from prt_fild08 queued world-map teleport a0b8c4f4 for 150153; map log WORLD_MAP_TELEPORT_SAVE_PENDING at line 13204, first WORLD_MAP_TELEPORT_CONFIRMED only at line 19505 (~6300 lines, est. ~7 min), no WARP for 150153. window-settings (15 s) + 19 x ~3 s UI_ACTION_TIMEOUT (contract, 6 services, gacha, 11 chats, dynamic-fields) are this one overlay. Pre-deploy 390 settings/contract PASS because 150153 was already in g8l_hub. Open question: why teleport save ack takes minutes (char-server save path).
+- C-2 (OLD, also in old map log: 1872 confirms): the same teleport receipt is re-logged ~every 45 s (150069 g128 x32, 150111 g146 x32, 150136 g411 x34, 150154 g41 x31, 150153 g271/g19). Harmless repeat or a re-dispatch loop - needs Native/dashboard read.
+- C-3 (OLD, pre-deploy FAIL both widths): world-tree services stuck "正在前往商人，等待伺服器確認" (1280-09). Server mirror keeps mode PERSISTENT_IDLE while Native reports SERVICE_INTERACTION -> STATE_SSE_SAFETY_MISS x2 (150153, field=mode). Mode change not reaching the Web via push.
+- C-4 (OLD, consequence of C-1/C-3): /api/automation 409 farm_relocation_in_progress x2 = pendingRelocations still holds 150153's teleport (dashboard.mjs:3346/3483) -> state-auto-farm/state-supply/dynamic-fields DOM_ASSERT_DEADLINE. Pre-deploy also FAIL.
+- C-5 (OLD, known): combat-log 1280 + combat_sse_unavailable 409 x4 = combat stream not enabled; Web combat relay/LOG push is #222 (unmerged) and Native #61 (merged d6ec39bc, not deployed). Pre-deploy FAIL.
+- C-6 (OLD): pet-single-instance DOM_ASSERT_DEADLINE both widths, pre-deploy FAIL; cause not yet found (C-1 overlay at 390).
+- C-7 reconnect first full > 1 s: 1237 ms (390) / 1525 ms (1280); initial connect full in 35-112 ms. Reconnect path (state-sse attach after stream close) slower than first attach.
+- C-8 heartbeat at +15.0 s just misses the 15 s check window: fix by sending heartbeat before the window (e.g. interval < window), never by widening the check.
+Next: fixes one at a time from this list (not started).
+
 ## 2026-10-17 01:01:03 (UTC+8) G8L-211 START receipt 128 x28 confirm + char 150153 state mismatch RCA (read-only, evidence copies in g211-deploy\accept) model=claude-opus-5-5 medium
 
 ## 2026-10-17 00:58:51 (UTC+8) G8L-211 RESULT prod acceptance FAIL (tools only; deploys stay, services up)
