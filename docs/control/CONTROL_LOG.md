@@ -1,3 +1,7 @@
+## 2026-10-16T14:53:09.015+08:00 | G8L-211 | RESULT i4-gap-gacha
+
+G8L-211: i4 gacha before-baseline RESULT model=gpt-6.1-sol effort=high. 150150 (borrowed roster login), GM @item 60000 5, draw refine x1 HTTP 202, inventory changed in DB; no main-screen change (#inventoryList/#weight) within 6.5 s, 42 poll reads in window: FAIL (no push). Time: 2026-10-16T14:53:09.015+08:00 (Asia/Taipei).
+
 ## 2026-10-16T14:53:00.446+08:00 | G8L-211 | RESULT i4-gap-auction
 
 G8L-211: i4 auction before-baseline RESULT model=gpt-6.1-sol effort=high. list#1 150150 409 ms SSE full PASS; list#2 325 ms SSE full PASS; search 207-222 ms request/response (read-only, N/A); buy 150126 (closes listing 5) 589 ms SSE delta but polls /api/events,/api/social in window FAIL; cancel listing 6 no screen change in 6.5 s (47 poll reads) FAIL. Spent: 150150 zeny -10000 fees, 150126 -100. Time: 2026-10-16T14:53:00.446+08:00 (Asia/Taipei).
