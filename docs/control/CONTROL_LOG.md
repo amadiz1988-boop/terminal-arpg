@@ -1,3 +1,14 @@
+## 2026-10-16 09:45 (Taipei) G8L-211 REVIEW RESULT r5（對應 START 5d87b24e）
+- head 6c0cfd4c；logic=ISSUES、perf=ISSUES。輸出 E:\codex-task-data\rv-web-211-r5\{logic,perf}\REVIEW.md。不合併。
+- r4 MAJOR A/B/C 兩審皆 FIXED（state-sse.mjs:654/666、:670/690、:648）。
+- 六條方向：(2)(4)(5) PASS；(1)(3)(6) MAJOR。
+- MAJOR1 方向1：wake 仍整包送 state+mirror（state-sse.mjs:755/757），cold 未變也重送（:671）。
+- MAJOR2 方向3：安全網每角色再掃全部 viewer O(V²)（:612/618/719），裸 wake 掃全部（:586）；41 viewer ≈3,400 次走訪。
+- MAJOR3 方向6：同角色重疊命令，A 更新刪掉 B 的 hint（:841/852），B 的裸 wake 0 次讀取（r4 minor 升 MAJOR）。
+- MAJOR4 方向6（perf）：41 個有效 hint、預設 8 併發、300 ms 讀取，最慢 1,833 ms，17 角色超過 1 秒（:765/772）；r9 測試用 64 併發未涵蓋。
+- MAJOR5 無 mirror 恢復不足：deadline 後只 fallback 一次（:745），:634 停熱讀、:722 跳過；cold 事件刷新 app.js:5562 健康時間，state-delta.js:219 丟棄 → fallback poll 永不觸發，畫面可無限期停舊值（重現 10 分鐘仍舊值）。
+- MINOR：clearWake 只在 dashboard.mjs:4450，17 秒 TTL 有界，不擋合併。
+
 ## 2026-10-16 09:35 (Taipei) G8L-211 REVIEW START r5
 - PR #211 head 6c0cfd4c；範圍 4d38e5d2..6c0cfd4c；雙審 Codex Sol 6.1 Ultra（logic＋perf），read-only，輸出 E:\codex-task-data\rv-web-211-r5\。
 - 核對 r4 三個 MAJOR、使用者 09:25 六條方向（任一不符=MAJOR）、無 mirror push viewer 恢復是否足夠。不合併。
