@@ -520,6 +520,18 @@ async function loadTwroItemNames() {
   }
 }
 
+const dashboardStartupTiming = new Map();
+function logDashboardStartupTiming(stage) {
+  const mark = {at: new Date().toISOString(), ms: performance.now()};
+  dashboardStartupTiming.set(stage, mark);
+  console.info(JSON.stringify({event: 'dashboard_startup_timing', stage, at: mark.at,
+    processElapsedMs: mark.ms,
+    ...Object.fromEntries(['preload_start', 'preload_end', 'first_sql_start'].flatMap(name => {
+      const previous = dashboardStartupTiming.get(name);
+      return previous ? [[`since_${name}_ms`, mark.ms - previous.ms]] : [];
+    }))}));
+}
+logDashboardStartupTiming('preload_start');
 const twroItemNames = await loadTwroItemNames();
 const edenCourseASequence = JSON.parse(
   await readFile(edenCourseASequencePath, 'utf8'),
@@ -737,6 +749,7 @@ async function loadSkillAutomationDefinitions() {
 }
 
 const skillAutomationDefinitions = await loadSkillAutomationDefinitions();
+logDashboardStartupTiming('preload_end');
 
 function localizedItemName(itemId, fallback) {
   const officialName = twroItemNames.get(Number(itemId));
@@ -1184,6 +1197,8 @@ function escapeSql(value) {
 async function executeSql(statement) {
   return await withWebLatencyStage('db', async () => {
   const started = performance.now();
+  const firstSql = !dashboardStartupTiming.has('first_sql_start');
+  if (firstSql) logDashboardStartupTiming('first_sql_start');
   databaseMetrics.total += 1;
   recordRate(databaseMetrics.rates);
   try {
@@ -1193,6 +1208,7 @@ async function executeSql(statement) {
     databaseMetrics.errors += 1;
     throw error;
   } finally {
+    if (firstSql) logDashboardStartupTiming('first_sql_end');
     databaseMetrics.latencies.push(performance.now() - started);
     if (databaseMetrics.latencies.length > 2_048)
       databaseMetrics.latencies.splice(
@@ -10606,6 +10622,8 @@ async function handleDashboardRequest(request, response) {
       query.set('view', url.searchParams.get('view') === 'full' ? 'full' : 'lean');
       if (url.searchParams.has('interest'))
         query.set('interest', String(url.searchParams.get('interest')));
+      connectionChatCache.claim(account);
+      connectionObservationCache.claim(account);
       stateSseBroker.subscribe({
         request,
         response,

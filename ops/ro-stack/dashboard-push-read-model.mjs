@@ -87,12 +87,18 @@ function createCharacterBaseline(load) {
       const name = key(account);
       let entry = cache.get(name);
       if (!entry) {
-        entry = {cid: Number(account?.characterId)};
+        entry = {cid: Number(account?.characterId), generation: 0, admissions: new WeakMap()};
         cache.set(name, entry);
         entry.pending = Promise.resolve().then(() => load(account)).then(value => {entry.value = value;})
           .catch(error => {if (cache.get(name) === entry) cache.delete(name); throw error;});
       }
+      entry.admissions.set(account, ++entry.generation);
       await entry.pending;
+    },
+    claim(account) {
+      const entry = cache.get(key(account)), generation = entry?.admissions.get(account);
+      if (generation !== undefined)
+        entry.subscribedGeneration = Math.max(entry.subscribedGeneration ?? 0, generation);
     },
     async read(account) {
       const entry = cache.get(key(account));
@@ -104,12 +110,14 @@ function createCharacterBaseline(load) {
       if (!['full', 'gone', 'released', 'service', 'reset'].includes(event.type)) return;
       for (let [name, entry] of cache) if (entry.cid === Number(event.cid)) {
         if (event.type === 'gone' || event.type === 'released') {
-          cache.delete(name);
+          // Entry SQL runs before relay attach. An old release cannot evict a newer admission.
+          if (event.type === 'gone' || entry.subscribedGeneration === entry.generation) cache.delete(name);
         } else {
           if (event.type === 'full') {
             if (entry.epoch && entry.epoch !== event.epoch) {
               // Retain admission identity, discard every old-epoch value and pending load.
-              entry = {cid: entry.cid, pending: Promise.resolve(), invalidated: true};
+              entry = {cid: entry.cid, admissions: entry.admissions, generation: entry.generation, subscribedGeneration: entry.subscribedGeneration,
+                pending: Promise.resolve(), invalidated: true};
               cache.set(name, entry);
             }
             entry.epoch = event.epoch;
@@ -125,6 +133,7 @@ function createCharacterBaseline(load) {
 export function createConnectionChatCache({load, input, project}) {
   const cache = createCharacterBaseline(load);
   return {
+    claim: account => cache.claim(account),
     async connect(account) {
       if (!account?.characterId) return;
       await cache.connect(account);
@@ -148,6 +157,7 @@ export function restrictChatCapability(current, pushed) {
 export function createConnectionObservationCache({load, state, reset, now = Date.now}) {
   const cache = createCharacterBaseline(async account => ({value: await load(account), at: now()}));
   return {
+    claim: account => cache.claim(account),
     connect: account => cache.connect(account),
     accept(event) {
       cache.accept(event, entry => {

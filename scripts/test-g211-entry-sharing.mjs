@@ -53,6 +53,7 @@ function rig() {
   const chat = vm.runInContext('connectionChatCache', context);
   const observation = vm.runInContext('connectionObservationCache', context);
   return {pool, calls, auth, chat, observation, listener: event => listener(event), connect: id => connect({token: String(id)}, true),
+    claim(account) {chat.claim(account); observation.claim(account);},
     domainCalls: () => calls.filter(c => !c.statement.includes('FROM web_sessions')).length,
     authCalls: () => calls.filter(c => c.statement.includes('FROM web_sessions')).length,
     revoke() {revoked = true;}, expire() {now = 1000001;},
@@ -178,12 +179,16 @@ test('round8 last relay viewer release evicts baseline; same epoch admission rel
   const h = rig(), a = await h.connect(7);
   const relay = new PaNotifyRelay({transport: {onEvent() {}, onState() {}, subscribe() {}, unsubscribe() {}}});
   relay.onEvent(h.listener);
+  h.claim(a);
   relay.subscribe(7, 'same'); relay.subscribe(7, 'same');
   h.emit({type: 'full', cid: 7, epoch: 'e1'});
   h.emit({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 99}}});
   relay.unsubscribe(7);
-  await h.connect(7);
+  h.claim(await h.connect(7));
+  relay.subscribe(7, 'same');
   assert.equal(h.domainCalls(), 8, 'remaining relay ref preserves shared admission');
+  relay.unsubscribe(7);
+  assert.notEqual(await h.observation.read(a), null, 'new viewer holds the remaining ref');
   relay.unsubscribe(7);
   assert.equal(await h.observation.read(a), null, 'no baseline survives unobserved interval');
   await Promise.all([h.connect(7), h.connect(7)]);
@@ -227,4 +232,70 @@ test('round7 gone during a pending load cannot restore the old baseline or delet
   await rejected;
   assert.equal((await cache.read(a)).questRuntime.revision, 2);
   assert.equal(calls, 2);
+});
+
+test('round9 subscription binds both caches; old release preserves newer admission for the same character only', async () => {
+  const h = rig(), a = await h.connect(7), other = await h.connect(8);
+  const relay = new PaNotifyRelay({transport: {onEvent() {}, onState() {}, subscribe() {}, unsubscribe() {}}});
+  relay.onEvent(h.listener);
+  h.claim(a); h.claim(other);
+  relay.subscribe(7, 'old'); relay.subscribe(8, 'other');
+  h.emit({type: 'full', cid: 7, epoch: 'e1'});
+  h.emit({type: 'full', cid: 8, epoch: 'e1'});
+  const newer = await h.connect(7);
+  relay.unsubscribe(7);
+  assert.notEqual(await h.observation.read(a), null);
+  relay.unsubscribe(8);
+  assert.equal(await h.observation.read(other), null, 'another character has no newer admission');
+  h.claim(newer); relay.subscribe(7, 'new');
+  h.emit({type: 'full', cid: 7, epoch: 'e2'});
+  h.emit({type: 'service', cid: 7, epoch: 'e2', state: {questRuntime: {revision: 2}}});
+  assert.equal((await h.observation.read(a)).questRuntime.revision, 2);
+  assert.equal((await h.chat.read(a)).outbound, true);
+  assert.equal(h.domainCalls(), 16);
+  assert.equal(h.authCalls(), 3, 'session authority remains one check per viewer');
+  relay.unsubscribe(7);
+  assert.equal(await h.observation.read(a), null);
+  await h.connect(7);
+  assert.equal(h.domainCalls(), 24, 'both baselines reload only on the next admission');
+});
+
+test('round9 startup timing logs four boundaries once and preserves SQL results/errors without logging statements', async () => {
+  for (const failFirst of [false, true]) {
+    let now = 100, calls = 0;
+    const logs = [], failure = Error('private failure');
+    const context = vm.createContext({Date, performance: {now: () => ++now},
+      console: {info: text => logs.push(JSON.parse(text))},
+      withWebLatencyStage: (_stage, run) => run(), recordRate() {},
+      databaseMetrics: {total: 0, errors: 0, rates: [], latencies: []}, databaseQueryCounter: {count() {}},
+      databasePool: {async queryText() {calls++; if (failFirst && calls === 1) throw failure; return ' value ';}}});
+    vm.runInContext(slice('const dashboardStartupTiming =', 'const twroItemNames ='), context);
+    vm.runInContext("logDashboardStartupTiming('preload_end')", context);
+    const execute = vm.runInContext(slice('async function executeSql(', 'async function sql(') + '; executeSql', context);
+    if (failFirst) await assert.rejects(execute('private SQL'), e => e === failure);
+    else assert.equal(await execute('private SQL'), 'value');
+    assert.equal(await execute('second private SQL'), 'value');
+    assert.deepEqual(logs.map(e => e.stage), ['preload_start', 'preload_end', 'first_sql_start', 'first_sql_end']);
+    assert.equal(logs[1].since_preload_start_ms, 1);
+    assert.ok(logs[2].since_preload_end_ms > 0);
+    assert.ok(logs[3].since_first_sql_start_ms > 0);
+    assert.ok(logs.every(e => Number.isFinite(Date.parse(e.at))));
+    assert.doesNotMatch(JSON.stringify(logs), /private|SELECT|password|token|secret/i);
+    assert.equal(calls, 2);
+  }
+});
+
+test('round9 an earlier viewer attaching cannot claim a later viewer admission', async () => {
+  const h = rig(), old = await h.connect(7);
+  h.claim(old);
+  const earlier = await h.connect(7), later = await h.connect(7);
+  h.claim(earlier);
+  h.listener({type: 'released', cid: 7});
+  assert.notEqual(await h.observation.read(later), null, 'later entry has not attached yet');
+  h.claim(later);
+  h.claim(earlier);
+  h.listener({type: 'released', cid: 7});
+  assert.equal(await h.observation.read(later), null, 'an old claim cannot downgrade the adopted generation');
+  assert.equal(h.domainCalls(), 8);
+  assert.equal(h.authCalls(), 3);
 });

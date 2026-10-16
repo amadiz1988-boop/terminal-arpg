@@ -173,6 +173,30 @@ test('round8 actual state route leaves pushPending on new epoch service with zer
   } finally {h.close();}
 });
 
+test('round9 new admission survives old last viewer release and state rebuilds from full/service with zero SQL', async () => {
+  const h = rig(), a = h.accounts[0];
+  try {
+    await h.cache.connect(a); h.cache.claim(a); h.full(a);
+    const before = h.reads();
+    // Entry finishes before SSE attaches. The old connection still owns the relay ref.
+    const newer = {...a};
+    await h.cache.connect(newer);
+    h.relay.unsubscribe(a.characterId);
+    h.cache.claim(newer);
+    h.relay.subscribe(a.characterId, 'new-viewer');
+    h.transport.emit(full(1, {hp: [11,20], owner: 'SERVER_AGENT', resident: true}, 'e2', a.characterId));
+    h.transport.emit({v: 1, t: 'service', cid: a.characterId, epoch: 'e2',
+      state: {onboarding: {step: 2}, eden: {milestones: []}, questRuntime: {revision: 2}}});
+    const result = await h.state(a, '/api/state?view=full&interest=QUEST_PAGE');
+    assert.equal(result.status, 200);
+    assert.equal(result.body.pushPending, undefined);
+    assert.equal(result.body.questRuntime.revision, 2);
+    assert.equal(h.reads(), before, 'entry stays shared; release and push add no SQL');
+    h.relay.unsubscribe(a.characterId);
+    assert.equal(await h.cache.read(a), null, 'the new last viewer still evicts its own baseline');
+  } finally {h.close();}
+});
+
 test('B30/B32/B33 controller/combat/position/events requests use mirror, with zero live-status DB reads per viewer', async () => {
   const h = rig();
   try {
