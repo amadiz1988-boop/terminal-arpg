@@ -1,3 +1,13 @@
+## 2026-10-17 01:33:25 +08:00 | 開始
+- Linear 任務：G8L-211
+- 做了什麼：沿既有 Native 工作樹核對 C3 服務 mode 提交與 #62 F1 同輪第二筆指令修補。model=gpt-6.1-sol effort=high（本次 CLI 指定），只核直接相關差異與必要測試，不重跑完整 build。
+- 動到的分支和 commit SHA：fix/G8L-211-service-mode-push c0442696338faa67b5bc7439b2941197982a6d82；fix/G8L-211-cmd-wake-latency 078d3a39 上兩個未提交檔。
+- 推送結果：C3 已推送；F1 尚未提交推送。
+- 有沒有部署：沒有。
+- 測試結果：沿用已完成 red/green 與編譯，核對實際來源是否一致；真 Native 尚未驗收。
+- 下一步打算做什麼：核收具體 finding 與直接回歸，接原分支修復、來源發布及後續整合；不與在途量測爭用 runtime。
+- 需要使用者決定的事：無。
+
 ## 2026-10-17 01:33:14 (UTC+8) G8L-211 PUSH START fix/G8L-211-service-mode-push head c0442696338faa67b5bc7439b2941197982a6d82 (C-3, new branch from main d6ec39bc) model=claude-sonnet-5-5 medium (fix s28)
 
 Red before: test-m1-supply-phase 168/3 failed; WireSource C3_SYNC_COMPARES_MODE FAIL. After: MSBuild 0 errors; Test-PaNotify x3 12005/0; Budget 47/0; Wire 206/0; m1-supply-phase 171/0; result-notification PASS; contract 910.
