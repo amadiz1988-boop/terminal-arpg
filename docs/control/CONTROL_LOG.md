@@ -1,3 +1,7 @@
+## G8L-211 I-18 START 更正 | 2026-10-16 22:40:57 +08:00
+
+model=gpt-6.1-sol effort=high，依run.ps1核對。首次START日誌565c3effe5b9c88bca49e3aaf48fbe90642432ec的中文因PowerShell傳入Python時編碼失真，保留原紀錄，本筆更正並重新同文同步Linear。原授權為PROMPT.md：Web origin/main e390e569f8650322df3fcb247421b5a34771efc9，隔離49180至49189、DB3308／test_g211_i18，20次逐段量測；確認Web根因且不改#219檔案才修。產品分支／PR／產品推送：無。當下最終20次已完成，p50/max=1125.47/1279.99ms，未重現15.7秒。歷史13894ms啟動區間內確切原因仍UNKNOWN。程序與DB均正常清理。部署／merge／Browser：無。下一步完成報告與RESULT同步，不做推測性產品修正。
+
 G8L-211 GATE2 RUN2 RESULT (5 PASS/1 FAIL) + #219 ROUND7 START (model=gpt-6.1-sol effort=high)
 Gate2 run2 on 9b9c30fa: items 1-5 PASS incl 22:05 same relay/token A/B auto-reconnect 0; restart first packet p50/max 1399/1622ms. Item 6 FAIL: post-entry non-safety SQL=0, /api/state=0, but entry reads 1 viewer 19 vs 4 viewers 73 (dashboard.mjs:5078 per-connection baseline, web-auth-session.mjs:37). Round7: share entry baseline across viewers + test, then sol-high re-review (rv-web-219-r7) and gate2 run3 chained. No browser/merge/deploy.
 
