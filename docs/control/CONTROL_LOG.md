@@ -1,3 +1,5 @@
+## 2026-10-16 11:47:06 (UTC+8) G8L-193 DEPLOY START FxOff: ops/ro-stack/stack.config.psd1 0072D493 -> F158C85F (removes WebTestFixtureCommandsEnabled). Backup only this file in g193-ammo\FxOff\backup. Worker: deploy-item.ps1 -RunDir g193-ammo\FxOff, detached, restart-dashboard. Then GM POST must be 503 and health 200. Closing early: idle PA characters do not attack under GM-only control (start_farm needs a player session), so firing could not be done in-window. model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 11:44:39 (UTC+8) G8L-193 DEPLOY RESULT FxOn: PASS. deploy-item.ps1 -RunDir g193-ammo\FxOn result.txt=PASS: prod hash F158C85F ok, copied 0072D493, restart-dashboard ok=True 5.6s (old pid 51748) at 11:44:17, check udp39111=51960(node) health 200 ok=true rollout on (11:44:24). Fixture ON 11:44:17; OFF deadline 12:14. START 14ef422a.
 
 [2026-10-16 11:44 +08] G8L-211 REVIEW START Web #211 r7 head=dc5ac7fe（3c56684b..dc5ac7fe，含 r14/r14c）logic+perf，逐條對照 r6 17 MAJOR＋六方向＋10:25/10:59 斷線規則 model=gpt-6.1-sol effort=high out=E:\codex-task-data\rv-web-211-r7
