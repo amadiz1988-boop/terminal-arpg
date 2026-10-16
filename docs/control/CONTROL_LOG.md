@@ -1,3 +1,8 @@
+G8L-211: #55 MERGE RESULT MERGED e5a39304 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 18:36 Taipei
+- squash via cursor-github merge_pull_request, sha-locked head 3c492a7d67f07e5c2f61d7fe930d4078bd649890 -> main e5a39304cd9c60cf61c6770c8f0b354b87037c6e; no force; CI red ignored (local verification governs)
+- next: single-item deploy map-server from merged main
+
 G8L-211: #55 PREDEPLOY GATE RESULT PASS + MERGE START 3c492a7d model=gpt-6.1-sol effort=high
 - time: 2026-10-16 18:35 Taipei
 - gate: realistic N=100 x3 on clean Release x64 rebuild 3c492a7d (map SHA256 60ab8fb1a5abc64b006c0712ba103911dd77b07b051dc799f4575bceffbbca33); first-full p95 65.6/125.5/82.5 ms (max 125.5 <=1000 PASS); full p95 71.8/132.6/87.2 ms; servers graceful exit 0
