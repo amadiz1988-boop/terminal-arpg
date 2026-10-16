@@ -1,3 +1,7 @@
+## 2026-10-16 08:44:38 (UTC+8) G8L-211 START step 6 Native (fix/G8L-211-step6-native on main e92d0c6)
+
+1) Result wake PA_RESULT_V1 -> 'PA_RESULT_V2 <char_id>' (UDP 127.0.0.1:39111, same send point), backward compatible with web command-wakeup.mjs (exact PA_RESULT_V1 only) via documented rollout choice. 2) pa_notify pushes cold fields web lacks: base/job level+exp, jobId/class, name, skillPoint, supplyCycle, grindTarget, farm stats, combatStream, item details (refine/cards/options); immediate for state/death, 300 ms batches for numbers; observe-only, flag-gated, no resident behavior change. 3) Extend Test-PaNotify, zero-subscriber cost ~0 (1000 chars, 1M marks, provider calls 0). Models: claude-sonnet-5-5 medium (code), claude-opus-5-5 medium (test/verify, design questions). Hidden windows. Normal push to fix branch only; no PR/merge/deploy/reviews; no prod dir/DB/conf/credentials; no 8788 or /api/health.
+
 ## 2026-10-16 08:44:36 (UTC+8) G8L-154 PUSH RESULT PR #214 @bc81d381 (r4) - PASS
 
 Fast-forward push ec3f6091..bc81d381; origin ref = bc81d38108afd1e5a47c8faa34dd6bb23d04f10b. Next: dual Codex Sol Ultra re-review on bc81d381.
