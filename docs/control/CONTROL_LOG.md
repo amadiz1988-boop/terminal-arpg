@@ -1,3 +1,13 @@
+## 2026-10-17 01:51:14 +08:00 | 開始（MERGE START #221）
+- Linear 任務：G8L-211
+- 做了什麼：PC10 核收 #221 四項定點修補，準備將來源修正合併 main。model=gpt-6-astra effort=medium；scope 為原 PR 19 檔與既有 regression，無新功能。
+- 動到的分支和 commit SHA：fix/G8L-211-rca-web=464a12ac0240c2e616bd5d3320b19d59a3086a69；main=284a7388ecf683bb48a2121b980768e12c406085；merge-tree=5b6f4c1a749158801e1268cf54c0522a38796b4a 無衝突。
+- 推送結果：來源 SHA 已在 origin；main 合併尚未執行。
+- 有沒有部署：沒有。
+- 測試結果：原修補 147 PASS；本輪 npm run test:g211-notify 427 PASS、0 FAIL、2 SKIP，153484ms，syntax 與 no-state-polling 通過。證據 E:/codex-task-data/g221-fix2/pc10-integration-notify.log。此為本機 harness/fixture，非真 Native 或 Player 驗收。GitHub CI failure 無 steps、logs 404，遠端 CI 不列 PASS；中控以已核相關本機測試作本次來源整合依據，不變更 GitHub 保護規則。
+- 下一步打算做什麼：以 expected head 合併 #221，核 main tree，再處理 #222 與 C1 相依整合，後續部署與真實驗收分開執行。
+- 需要使用者決定的事：無。
+
 ## 2026-10-17 01:47:46 +08:00 | 開始
 - Linear 任務：G8L-211（相依 G8L-285）
 - 做了什麼：PC10 核收 #221/#222 來源修補並開始順序整合前檢查。#221 GitHub CI run 38940745974 為 failure、job 無 steps 且 log 404，不能宣稱 CI 通過；先用既有工作樹補跑直接 notify suite 並確認合併差異。model=gpt-6-astra effort=medium。
