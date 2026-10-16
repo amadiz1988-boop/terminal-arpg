@@ -1,3 +1,7 @@
+## 2026-10-16 09:12:32 (UTC+8) G8L-257 DEPLOY START i4 ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs from main 004a379f (static, no restart)
+
+Whole file from main (stage 09CBA9AC). Prod 7C20EC88 equals pre-merge main, so the only change is #206. Backup of only this file goes to E:\codex-task-data\g257-deploy206\backup. Item 4/5, detached. No other DEPLOY START is open (G8L-112 FxOff RESULT 08:40). Rollback: restore the backup.
+
 ## 2026-10-16 09:12:32 (UTC+8) G8L-102 PUSH START fix/G8L-102-health-probe-log-v2 @cc35d749 (new branch, base main 6869f800)
 
 041d5461 conflicted with current main in ops/ro-stack/dashboard.mjs, so it was re-applied as a new commit on a new branch (old fix/G8L-102-health-probe-log left untouched, no force push). Change: extract testPort/serviceHealth/publicWorldHealth into dashboard/public-world-health.mjs (logic identical to main) and log PUBLIC_HEALTH_PROBE_FAILED {probe, reason, Taipei timestamp} when the world is offline; + doc + vitest. Tests: node --check dashboard.mjs PASS; vitest tests/ops/public-world-health.test.ts 15/15. Normal push, no force. Then PR (G8L-102:) and dual Codex Sol Ultra review.
