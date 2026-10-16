@@ -57,6 +57,9 @@ try {
   Assert-MapTask -Task (Get-ScheduledTask -TaskName $taskName -ErrorAction Stop) -LauncherPath $launcher
   if(-not (Test-Path -LiteralPath $helper)){throw 'GRACEFUL_HELPER_MISSING'}
   $info.old_map_pid=$oldMapId;$info.old_creation_ticks=$oldTicks;$info.native_path=$mapExe
+  # Pre-restart item_db total from the running map's log; the replacement must load exactly the same number.
+  $info.old_item_total=Get-MapItemTotal -Text (Read-MapSharedLog -Path $maps[0].stdout)
+  if($null -eq $info.old_item_total){throw 'OLD_MAP_ITEM_TOTAL_UNAVAILABLE'}
   $oldHash=(Get-FileHash -LiteralPath $mapExe -Algorithm SHA256).Hash
   $info.old_sha256=$oldHash
   if($CandidatePath -or $CandidateSha256){
@@ -83,7 +86,6 @@ try {
     param($pw)
     Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'MAP_DID_NOT_EXIT_GRACEFULLY' -Probe {
       $process=Get-CimInstance Win32_Process -Filter "ProcessId=$oldMapId"
-      if($process -and (Compare-MapProcessIdentity -Process $process -ExpectedPath $mapExe -ExpectedCreationTicks $oldTicks -Exiting) -eq 'Different'){throw 'OLD_MAP_PID_REUSED'}
       return (-not $process)
     }|Out-Null
     $info.milestones.old_exit=[datetime]::UtcNow.ToString('o')
@@ -129,6 +131,9 @@ try {
   $ready=Invoke-Phase 'ready' {
     param($pw)
     Wait-MapReady -NewMapId $context.new.id -OldMapId $oldMapId -ExpectedPath $mapExe -LogPath $context.new.stdout -MapPort 5122 -TimeoutMilliseconds $budget -ExpectedCreationTicks $context.new.creation_ticks -Milestones $info.milestones
+    $info.new_item_total=Get-MapItemTotal -Text (Read-MapSharedLog -Path $context.new.stdout)
+    # A mismatch fails the ready phase, so recovery restores the old exe and the deploy swaps its file back.
+    if($info.new_item_total -ne $info.old_item_total){throw ('MAP_ITEM_TOTAL_MISMATCH:old={0};new={1}' -f $info.old_item_total,$info.new_item_total)}
   }
   $info.char_connected=$ready.char_connected;$info.listening=$ready.listening
   $info.ready=$true;$info.map_port=5122

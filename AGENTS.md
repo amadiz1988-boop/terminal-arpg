@@ -223,8 +223,9 @@ Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使
 - 驗收一律先跑測試工具自動判定：g211-measure 雙向測試（伺服器數值變化→網頁 ≤1 秒跟著變）、重連次數（無反覆重連）、功能逐項 PASS/FAIL。
 - 工具全部通過後，最後才用真瀏覽器確認一次（瀏覽器是玩家端）。
 - 不可用瀏覽器當主要驗收，不設固定等待／觀察時間。
-- 上正式機前三關：審查 PASS、真 Native 重連測試、工具雙向測試通過。
-（使用者 2026-10-16 21:37–21:38 定案）
+- 上正式機前三關：審查 PASS、真 Native 重連測試、工具雙向測試通過。（使用者 2026-10-16 21:37–21:38 定案）
+- 主動通知（G8L-211）開發原則與沿革見 [G211_PUSH_PRINCIPLES.md](docs/control/G211_PUSH_PRINCIPLES.md)；新功能一律要對照這份。
+- 跨平台交接索引見 [HANDOFF_INDEX.md](docs/control/HANDOFF_INDEX.md)。
 
 ## Admin Access Boundary
 

@@ -16,10 +16,10 @@ export function auctionCatalog(entries) {
       icon: x.icon?.webPath ?? null, effect: kind === 'card' ? x.description || '效果資料缺漏' : null }];
   }));
 }
-export function createAuctionService({ sql, pool, character, catalog = () => {
+export function createAuctionService({ sql, pool, character, wake, catalog = () => {
   const { indexes } = getRoAssetPublicSnapshot(); return auctionCatalog([...indexes.equipment, ...indexes.items]);
 } }) {
-  const store = createAuctionWebStore(pool, { textCleanupQueue: true, playerTextMail: false });
+  const store = createAuctionWebStore(pool, { textCleanupQueue: true, playerTextMail: false, wake });
   const rows = async (query) => decodeAuctionRows(await sql(query));
   const validate = (account) => {
     if (!Number.isSafeInteger(account?.accountId) || !Number.isSafeInteger(account?.characterId) || account.accountId < 1 || account.characterId < 1) error('login_required', 401);

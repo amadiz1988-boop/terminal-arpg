@@ -62,7 +62,8 @@ function Wait-Fixture {
 try{
   [IO.Directory]::CreateDirectory($root)|Out-Null
   $log=Join-Path $root 'map.log'
-  $ready="Successfully logged on to Char Server`nServer is 'ready' and listening`n"
+  $items="[Status]: Done reading '6415' entries in 'db/re/item_db_usable.yml'`n[Status]: Done reading '12982' entries in 'db/re/item_db_equip.yml'`n[Status]: Done reading '9959' entries in 'db/re/item_db_etc.yml'`n[Status]: Done reading '63' entries in 'db/import/item_db.yml'`n"
+$ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and listening`n"
   Assert-Case 'missing-log' {Require ((Read-MapSharedLog $log) -eq '') 'MISSING_LOG_NOT_EMPTY'}
   Assert-Case 'writer-held-shared-read' {
     $writer=[IO.File]::Open($log,'Create','Write','Read')
@@ -437,7 +438,7 @@ try{
       if($mismatch -eq 'path'){$mock.oldPathAfterSignal='other.exe'}
       elseif($mismatch -eq 'same-path-500ms'){$mock.oldJitterTicks=[TimeSpan]::TicksPerMillisecond*500}
       else{$mock.oldJitterTicks=10000001;if($mismatch -eq 'missing-path-new-generation'){$mock.oldPathAfterSignal=$null}}
-      Expect-Error 'OLD_MAP_PID_REUSED' {Invoke-Entry -WithCandidate};Check-Cleanup
+      Expect-Error 'MAP_DID_NOT_EXIT_GRACEFULLY' {Invoke-Entry -WithCandidate};Check-Cleanup
       Require ($mock.startCount -eq 0 -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe' -and (Last-Receipt).recovery -eq 'FAILED') 'PID_REUSE_NOT_FAIL_CLOSED'
     }
   }
@@ -473,7 +474,14 @@ try{
   Assert-Case 'entry-signal-start-failure-cleans-task' {Reset-Entry;$mock.signalStartFails=$true;Expect-Error 'FIXTURE_SIGNAL_START_FAILED' {Invoke-Entry};Check-Cleanup}
   Assert-Case 'entry-signal-timeout-cleans-task-no-kill' {Reset-Entry;$mock.noSignalReceipt=$true;Expect-Error 'GRACEFUL_SIGNAL_TIMEOUT' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0) 'RESTART_AFTER_SIGNAL_FAILURE'}
   Assert-Case 'entry-stop-timeout-no-kill-or-swap' {Reset-Entry;$mock.neverExit=$true;$mock.expectCandidate=$true;Expect-Error 'MAP_DID_NOT_EXIT_GRACEFULLY' {Invoke-Entry -WithCandidate};Check-Cleanup;Require ($mock.startCount -eq 0 -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe') 'UNSAFE_STOP_TIMEOUT'}
-  Assert-Case 'entry-pid-reuse-before-stop-completes' {Reset-Entry;$mock.neverExit=$true;$mock.pidReused=$true;Expect-Error 'OLD_MAP_PID_REUSED' {Invoke-Entry};Check-Cleanup}
+  Assert-Case 'entry-pid-reuse-before-stop-completes' {Reset-Entry;$mock.neverExit=$true;$mock.pidReused=$true;Expect-Error 'MAP_DID_NOT_EXIT_GRACEFULLY' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0 -and (Last-Receipt).recovery_error -eq 'RECOVERY_MAP_PID_REUSED') 'PID_REUSE_NOT_FAIL_CLOSED'}
+  Assert-Case 'entry-old-item-total-missing-no-stop' {Reset-Entry;[IO.File]::WriteAllText((Join-Path $logs 'old.log'),"Server is 'ready' and listening");Expect-Error 'OLD_MAP_ITEM_TOTAL_UNAVAILABLE' {Invoke-Entry};Require (-not $mock.signaled -and $mock.startCount -eq 0) 'MISSING_ITEM_TOTAL_STOPPED_MAP';Check-Cleanup}
+  Assert-Case 'entry-item-total-mismatch-recovers-old-exe' {
+    Reset-Entry;[IO.File]::WriteAllText((Join-Path $logs 'old.log'),"[Status]: Done reading '100' entries in 'db/re/item_db_usable.yml'`nSuccessfully logged on to Char Server`nServer is 'ready' and listening`n")
+    Expect-Error 'MAP_ITEM_TOTAL_MISMATCH:old=100;new=29419' {Invoke-Entry -WithCandidate};Check-Cleanup
+    $r=Last-Receipt
+    Require ($r.recovery -eq 'OLD_VERSION_READY' -and $r.new_item_total -eq 29419 -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe') ('ITEM_MISMATCH_NOT_RECOVERED:'+$r.recovery_error)
+  }
   Assert-Case 'entry-port-release-timeout-no-launch' {Reset-Entry;$mock.portStuck=$true;Expect-Error 'MAP_PORT_NOT_RELEASED' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0) 'START_WITH_BUSY_PORT'}
   Assert-Case 'entry-old-launcher-stuck-no-ignore-new-start' {Reset-Entry;$mock.taskStuck=$true;Expect-Error 'MAP_TASK_READY_TIMEOUT' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0) 'START_WHILE_RUNNING'}
   Assert-Case 'entry-stale-state-after-start-no-false-ready' {Reset-Entry;$mock.staleState=$true;Expect-Error 'MAP_START_TIMEOUT' {Invoke-Entry};Check-Cleanup}

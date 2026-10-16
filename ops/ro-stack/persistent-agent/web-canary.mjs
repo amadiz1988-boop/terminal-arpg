@@ -223,6 +223,7 @@ export function createControllerStatus({
   farmTarget = null,
   liveStatus = null,
   farmRunning = null,
+  farmSession = null,
   unavailableReason = null,
 }) {
   const canary = Boolean(rollout?.allowed);
@@ -328,6 +329,15 @@ export function createControllerStatus({
     farmRunning: farmRunning === null ? null : farmActive,
     actions: { claim, startFarm, stopFarm, release },
     actionBlockers: blockers,
+    startFarmEvidence: {
+      agentMode, revision, farmActive,
+      farmSession,
+      liveStatus: liveStatus ? {
+        available: liveStatus.available, fresh: liveStatus.fresh,
+        resident: liveStatus.resident, revision: liveStatus.revision,
+        freshness: liveStatus.freshness ?? null,
+      } : null,
+    },
     unavailableReason,
   };
 }

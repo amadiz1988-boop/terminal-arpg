@@ -288,13 +288,13 @@ export function createAdminRescueTransport(deps) {
 }
 
 export function createAdminRescueRoute({ resolveContext, originAllowed, requestBody, json,
-  sql, escapeSql, instancesRoot, outputRoot, issueGrant, maxLiveAgeMs, ...deps }) {
+  sql, escapeSql, instancesRoot, outputRoot, issueGrant, maxLiveAgeMs, wake, ...deps }) {
   const lifecycle = createTestCharacterLifecycleRoute({ sql, escapeSql, resolveContext,
-    originAllowed, requestBody, json, issueGrant });
+    originAllowed, requestBody, json, issueGrant, wake });
   const audit = deps.audit ?? createRescueAudit({ sql, escapeSql });
   const store = deps.store ?? createRescueStorage({ sql, instancesRoot, outputRoot });
   const transport = createAdminRescueTransport({ ...deps, audit, store });
-  const recovery = createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant, backup: store.backup, maxLiveAgeMs });
+  const recovery = createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant, backup: store.backup, maxLiveAgeMs, wake });
   async function submitRecovery(input) {
     const charId = parseRecoveryCharId(input.charId);
     if (deps.locks?.has(charId)) fail(409, 'operation_in_progress');
