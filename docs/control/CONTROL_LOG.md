@@ -1,3 +1,6 @@
+## 2026-10-16 11:03:29 (UTC+8) G8L-154 PAUSE terminal-arpg branch archive (user priority 10:56 via 專案管家) model=none effort=none
+- Not started: no archive/ tag created, no remote branch deleted; 227 x2 and fix/G8L-228-error-screen-frame still on origin. No half-archived branch. Restore list: empty (no deletions). Stop point: E:\codex-task-data\branch-archive\PAUSE.md.
+
 ## 2026-10-16 11:03:29 (UTC+8) G8L-257 PAUSE gacha-slow investigation (user priority 10:56 via 專案管家) model=none effort=none
 - Not started: no START, no process, no branch/worktree, no measurement. Resume from step 0. Stop point: E:\codex-task-data\g257-slow\PAUSE.md. Fixture OFF (dashboard pid since FxOff2 09:32:26, not restarted).
 
