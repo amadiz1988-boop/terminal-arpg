@@ -1,3 +1,6 @@
+G8L-211 GATE 2 REAL-NATIVE RECONNECT START #219+#60 (model=gpt-6.1-sol effort=high)
+Gate 2 (real Native reconnect) for Web #219 + Native #60 together: hidden Codex window (gpt-6.1-sol, effort=high), E:\codex-task-data\g211-gate2. Non-production stack: login/char/map from #60 head 91b7fa52, test DB/characters, dashboard from #219 latest head on a loopback hub; no production ports (3307/5122/6122/6901/8788) or processes; no browser. Automated PASS/FAIL: reconnect count, TAKEN, RESUME, first packet <=1 s, two-way values <=1 s, no /api/state or DB per viewer. Cleans up its own processes.
+
 G8L-211 NATIVE PR #60 RE-REVIEW START (model=gpt-6.1-sol effort=high)
 Hidden Codex re-review (gpt-6.1-sol, effort=high, read-only) of Native PR #60 head 91b7fa52ac00ffefeddef4043a98090d74a04a89 (N-02..N-05; PR comment #issuecomment-6217078932). Scope: N-02 seq overflow ignored, N-03 same token latest connection takes over and an old connection can never take ownership back, regression tests incl. SUB/RESUME interleaving. Output E:\codex-task-data\rv-native-60-r2\REVIEW.md.
 
