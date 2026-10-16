@@ -1,3 +1,8 @@
+### 2026-10-16 12:02:54 +08 G8L-193: ROLLBACK item_db START
+- Reason: prod db/re/item_db.yml was replaced by 21,461-byte override without Imports footer (deploy START 41b6393e / RESULT ea24abb6); map (restart 11:34:34, PID 22332) loaded no item_db_usable/equip/etc items.
+- Plan: back up broken file to g257-deploy-itemdb\broken-override-item_db.yml, restore prev (6,090 B, sha256 3C90CDEA...), restart-map.ps1, verify item counts/ports/health/41 ACTIVE. db/import/item_db.yml untouched.
+- model=gpt-6.1-sol effort=high
+
 [2026-10-16 12:10 +08] G8L-257 CORRECTION（不改原條 e7dc9b9f）：MERGE RESULT 原標 [11:34 +08]；實際合併時間以 git main c47084ff 為準 = 2026-10-16 11:30:11 +08（squash #57）。Linear 5dbc3b5e createdAt=11:30:17 +08。
 
 ## 2026-10-16 12:02:35 (UTC+8) G8L-211 PUSH RESULT server-guard web - PASS; PR #216 head 70929eae (PUSH START a22a30cf) / RESULT impl v3 (START 7b2db57e) / REVIEW START r1 model=gpt-6.1-sol effort=high (Codex exec x2, logic+perf, launched by Grok Bot executor)
