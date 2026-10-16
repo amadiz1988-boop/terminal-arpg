@@ -1,3 +1,7 @@
+### 2026-10-16 12:25:36 +08 G8L-257: REVIEW START rv-58e PR #58 remote 6c2ad66b
+- Dual review logic+perf of d2e117c3..6c2ad66b (remote fix/G8L-257-trial-scripts), read-only, reports rv-58e\{logic,perf}\REPORT.md.
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:25:12 +08 G8L-257: EXCEPTION two open PRs (#58, #59) on G8L-257 accepted (專案管家 12:23)
 - #58 (trial scripts + map-server kill credit) and #59 (@resetstat command) are separate alignment items and deploy separately.
 
