@@ -1,3 +1,7 @@
+## 2026-10-16T12:47:10.668+08:00 | G8L-211 | START i2-missed-push
+
+G8L-211: item2 missed-push export/analysis tool START model=claude-opus-5.5 effort=medium. Per user 12:44 / 專案管家 12:45. Claude Code CLI hidden, output E:\codex-task-data\g211-tools\i2-missed-push. Does not touch #55/#211 code or branches; no deploy; GM only on is_test=1 (never 150075). Start time: 2026-10-16T12:47:10.668+08:00 (Asia/Taipei).
+
 ## 2026-10-16 12:46:10 (UTC+8) G8L-211: BASELINE-MEASURE START prod 1ec2bd36 model=claude-opus-5.5 effort=medium
 
 ## 2026-10-16 12:43:04 (UTC+8) G8L-211: BASELINE prod dashboard version (pre-#211 deploy, read-only). PID 41480 started 12:26:39; serving origin/main 1ec2bd36 (no #211 frontend). app.js 7cafa255, index.html 6b647f66, state-delta.js 25cb701c, dashboard.mjs = main dc4b97a5 (CRLF only). Live client still 5 s statePollMs + eventPollMs/15 s polls. Known prod-only difference: dashboard-db.mjs is old (95829772, 126 lines, 10/06), lacks main's DB_POOL_ACQUIRE_TIMEOUT; it will be replaced by main's version at deploy. model=gpt-6.1-sol effort=high
