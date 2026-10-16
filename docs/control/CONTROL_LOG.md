@@ -1,3 +1,7 @@
+## 2026-10-17 01:16:41 (UTC+8) G8L-211 RESULT C-1/C-2/C-3 RCA (E:\codex-task-data\g211-deploy\RCA-receipt-128.md) + START C-3 fix model=claude-opus-5-5 medium (RCA r27) / claude-sonnet-5-5 medium (fix s28)
+
+C-1: char did move (persistent_agent.cpp:17811/17835, ui-390.json:444); 7-min confirm cause unproven, accept has no map log -> need map log. C-3 Native: service start/end paths don't notify (persistent_agent.cpp:5593-5644, 5567-5576); push only on phase change (16580-16641, glue.inc:210-214). C-2 Native: chrif.cpp:230-235 re-logs/re-UPDATEs confirmed receipt each save; fix add producer.pending guard. Branch fix/G8L-211-service-mode-push at origin/main d6ec39bcc3a5ece8a2854108e6d8b93ba208ed71.
+
 ## 2026-10-17 01:17 (Taipei) G8L-285 CORRECTION (Codex 管家)
 - 01:00 START「#222 修審查」的 Linear 留言把「銜接」誤寫成「銘接」；以 CONTROL_LOG 版本「aid=0 銜接」為準。
 
