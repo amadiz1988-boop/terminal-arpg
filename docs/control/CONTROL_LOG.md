@@ -1,3 +1,10 @@
+## 2026-10-16 23:52 (Taipei) — G8L-285 RESULT re-review (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- Native PR #61 @b9965a5d: PASS (no BLOCKER/MAJOR/MINOR in fix diff 30527fc4..b9965a5d). r1 MAJOR FIXED: per-cid combat_qset_ owned by Notifier (persistent_agent_notify.hpp:1295-1297,1534-1535) survives CharState rebuild; T26 test-pa-notify.cpp:3794-3807 does 5x UNSUB/SUB in one poll with room=0. r1 MINOR aid FIXED: combat_head :1354-1360 always emits aid (0 unknown); T27 :3810-3822 (covers base only). r1 MINOR FORGOTTEN FIXED: PaNotifyNativeContract.md:287,325-333; WireSource I17_GAP_WHY_LIST_HAS_FORGOTTEN :295-298.
+- Contract (both in-repo docs + CONTRACT-combat-frame.md) MATCH code: FORGOTTEN=abandoned, RING_EVICTED/OVERSIZE=dropped; aid required; base scheduled, same-poll SUBs merge; re-SUB clears unsent gap; T28 :3825-3849.
+- SNAP confirmed state-full only (notify.hpp:981-988, 851-867), no combat base/replay. Web #222 @82ae56c5 does not rely on SNAP for combat (consumer not wired yet). Web follow-ups: [MINOR] combat-frame.mjs:30 rejects contract-legal aid=0 (repro: next ev -> awaiting-base); wiring must send a real upstream re-SUB (relay subscribe on same cid/token only bumps refs, pa-notify-relay.mjs:296-308) and route combat outside state awaitingFull gate.
+- Ran: WireSource 198/0, BudgetSource 47/0, node test-g285-combat-frame 22/22, diff --check OK. C++ not built/run. Read-only; no push/merge/deploy. Report: E:\codex-task-data\rv-native-61-r2\REPORT.md
+
 ## 2026-10-16 23:51 (Taipei) G8L-285 RESULT re-review aid=0 (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - VERDICT: CLEAN on PR #222 head d216591e282193c4feeed46f42e18f556d53dc12 (diff 82ae56c5..d216591e). No MAJOR/MINOR/NIT.
