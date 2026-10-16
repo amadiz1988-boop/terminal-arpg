@@ -237,7 +237,8 @@ export class StateSseBroker {
     viewer.attachingFull = null;
     viewer.attaching = true;
     viewer.relayAttached = true;
-    this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null });
+    const combatBase = new URLSearchParams(viewer.request?.url?.split('?')[1] ?? '').get('combat') === 'base';
+    this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null, combatBase });
     viewer.attaching = false;
     if (viewer.closed) return;
     const terminal = this.relay.terminal(viewer.characterId);

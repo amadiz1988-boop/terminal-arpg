@@ -291,7 +291,7 @@ export class PaNotifyRelay {
   onTaken(listener) { this.takenListeners.add(listener); return () => this.takenListeners.delete(listener); }
 
   // `token` identifies the one web connection that holds the character; a new token takes it over.
-  subscribe(characterId, token = null, { resume = false, lastSeq = null } = {}) {
+  subscribe(characterId, token = null, { resume = false, lastSeq = null, combatBase = false } = {}) {
     let channel = this.channels.get(characterId);
     if (!channel) {
       channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0 };
@@ -302,8 +302,16 @@ export class PaNotifyRelay {
       channel.awaitingFull = true; channel.gone = false; channel.ring = [];
       channel.token = token;
       this.transport.subscribe(characterId, token, resume, lastSeq);
-    }
+    } else if (combatBase) this.resubscribeCombat(characterId, token);
     channel.refs += 1;
+  }
+
+  // SNAP only refreshes state. Combat replay requires a real SUB without changing viewer refs.
+  resubscribeCombat(characterId, token) {
+    const channel = this.channels.get(characterId);
+    if (!channel || channel.token !== token || channel.refs < 1) return false;
+    this.transport.subscribe(characterId, token, false);
+    return true;
   }
 
   // Last viewer releases upstream ownership immediately; idle characters produce no notify work.
