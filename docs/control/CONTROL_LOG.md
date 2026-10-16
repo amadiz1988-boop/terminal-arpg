@@ -1,3 +1,7 @@
+G8L-211 HOTFIX REVIEW RESULT (model=gpt-6.1-sol effort=high)
+review of 095a75d5..db0b93a3: FAIL, 1 MAJOR (FIX_MINIMAL): liveFrameCounters only spread in the projection branch of /api/state; the full branch returned legacy 0/0/0 counters. Confirmed fixed earlier: failure report bypasses canary whitelist, deaths dash, LOG dash without coords, setServices/setLoot guards. Offline tests 17/17.
+fix pushed: 335ac8a393ca518ea99f94050de749ee8d50dcde (full branch spreads liveFrameCounters(derived); new test asserts both branches + farming fixture 42/12345/6789). Local verify: first-packet 10/10, g211-notify 0, lint 0, no-state-polling 0, vitest 326/326.
+
 G8L-211 HOTFIX REVIEW START (model=gpt-6.1-sol effort=high)
 small review of 095a75d5..db0b93a3 (remote SHA db0b93a3a9bb9df0a95216983415679a0c1c3d56, fix/G8L-211-push-partial-state), read-only, diff E:\codex-task-data\g211-hotfix\review2.diff; output E:\codex-task-data\g211-hotfix\review2-out.txt.
 
