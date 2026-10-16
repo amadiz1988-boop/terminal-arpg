@@ -5568,7 +5568,8 @@ function restartStatePolling({ loadQuest = true } = {}) {
   streamWatchdog = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
     return closeStateStream();
-  if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue() || stateStreamWaiting.waiting()) return;
+  if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
+  if (stateStreamWaiting.waiting()) return openStateStream();
   const interval = policyForInterest().statePollMs;
   if (!interval) return closeStateStream();
   openStateStream();

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import vm from 'node:vm';
-import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 const { StateSseBroker } = await import(process.env.G211_WAITING_BROKER ?? '../ops/ro-stack/state-sse.mjs');
 
@@ -19,24 +19,25 @@ function extract(name) {
   return app.slice(start, app.indexOf('\n}', start) + 2);
 }
 function browser(initialInterest = 'combat') {
-  let now = 1_000_000, next = 0;
-  const timers = new Map(), sources = [], redirects = [], visibilityListeners = [], stateRequests = [];
+  let now = 1_000_000, next = 0, tokenSerial = 0;
+  const timers = new Map(), sources = [], redirects = [], visibilityListeners = [], stateRequests = [], pageListeners = new Map();
   class Source {
-    constructor() { this.readyState = 1; this.listeners = new Map(); sources.push(this); }
+    constructor(url) { this.url = url; this.readyState = 1; this.listeners = new Map(); sources.push(this); }
     addEventListener(type, fn) { this.listeners.set(type, fn); }
     emit(type, data) { if (this.readyState !== 2) this.listeners.get(type)?.({ data: JSON.stringify(data) }); }
     close() { this.readyState = 2; this.onclose?.(); }
   }
   const c = vm.createContext({ console, URLSearchParams, AbortController, EventSource: Source, fetch() {},
     initialInterest, stateRequests,
-    crypto: { randomUUID: () => 'page.token' },
+    crypto: { randomUUID: () => tokenSerial++ ? `page.token.${tokenSerial}` : 'page.token' },
     Date: class extends Date { static now() { return now; } },
     document: { hidden: false, visibilityState: 'visible', addEventListener(type, fn) { if (type === 'visibilitychange') visibilityListeners.push(fn); } },
+    window: { addEventListener(type, fn) { pageListeners.set(type, fn); } },
     location: { assign: url => redirects.push(url) },
     setTimeout(fn, ms) { const id = ++next; timers.set(id, { fn, at: now + ms }); return id; },
     clearTimeout(id) { timers.delete(id); },
     setInterval() { return ++next; }, clearInterval() {},
-    $: () => ({ textContent: '', classList: { contains: () => false } }),
+    $: () => ({ textContent: '', classList: { contains: () => false, toggle() {} } }),
   });
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
   const realStateEventSource = c.StateDelta.StateEventSource;
@@ -50,28 +51,35 @@ function browser(initialInterest = 'combat') {
     let interest = initialInterest;
     const currentWebInterest = () => interest, setInventoryLoading = () => {};
     const refresh = async ({ full }) => stateRequests.push('/api/state?view=' + (full ? 'full' : 'lean') + '&interest=' + interest);
-    const stateStreamSession = StateDelta.createStreamSession(() => 'page.token');
+    const stateStreamSession = StateDelta.createStreamSession(() => crypto.randomUUID());
     const connectionLock = StateDelta.createConnectionLock({ isVisible: () => !document.hidden,
       onTimeout: () => location.assign('/?disconnected=1') });
-    const stateStreamResubscribe = StateDelta.createResubscriber({ reopen() {}, isVisible: () => !document.hidden });
+    const stateStreamResubscribe = StateDelta.createResubscriber({ reopen: () => openStateStream(), isVisible: () => !document.hidden });
     ${extract('connectionDropped')}
     const stateDeltaClient = StateDelta.createDeltaClient({ getState: () => lastState,
       apply: p => { lastState = { ...lastState, derived: { ...lastState.derived, ...p.derived } }; },
       fullState: p => { lastState = p; }, reconnect() {} });
     ${app.includes('const stateStreamWaiting =') ? app.slice(app.indexOf('const stateStreamWaiting ='), app.indexOf('// A dropped push stream locks')) : 'const stateStreamWaiting = { waiting: () => false };'}
     ${extract('closeStateStream')}
+    ${['showStateStreamTaken', 'stateStreamTakenOver', 'continueHere'].map(extract).join('\n')}
+    function closeCombatStream() {} const afkLabelHold = null;
+    const loadEventsOnce = () => {}, loadSocialOnce = () => {}, reportWebPresence = () => {};
+    function combatStreamAvailable() { return false; } function restartCombatDelivery() {}
     ${extract('reopenStateStream')}
     ${extract('openStateStream')}
     ${extract('restartStatePolling')}
     ${app.slice(app.indexOf("document.addEventListener('visibilitychange', () => {"), app.indexOf('// Opt-in per-hop trace'))}
+    ${app.slice(app.indexOf("window.addEventListener('pagehide', () => {"), app.indexOf("document.addEventListener('click', (event) => {", app.indexOf("window.addEventListener('pagehide', () => {")))}
     openStateStream();
-    this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting(), watchdog: streamWatchdog });
+    this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting(), watchdog: streamWatchdog, taken: stateStreamSession.isTaken() });
+    this.continueHere = continueHere;
     this.lock = () => connectionLock.lost();
     this.visibility = hidden => { document.hidden = hidden; document.visibilityState = hidden ? 'hidden' : 'visible'; document.dispatchVisibility(); restartStatePolling(); };
     this.interest = value => { interest = value; restartStatePolling(); };
   `, c);
   c.document.dispatchVisibility = () => visibilityListeners.forEach(fn => fn());
   return { c, sources, redirects, stateRequests, realStateEventSource, source: sources[0], now: () => now,
+    page: type => pageListeners.get(type)(),
     elapse(ms) { now += ms; }, // Suspended background: wall time passes before queued callbacks run.
     async advance(ms, broker) {
       now += ms;
@@ -99,6 +107,114 @@ async function rig() {
   return { b, transport, relay, broker, logs, response, reads: () => reads,
     close() { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); } };
 }
+// Actual TCP transport/relay/broker over one in-memory socket; never opens a port.
+function sharedRig(b) {
+  const sockets = [], commands = [];
+  let reads = 0;
+  const transport = new TcpHubTransport({ port: 1, pingMs: 600_000, connect() {
+    const socket = Object.assign(new EventEmitter(), { setEncoding() {}, setNoDelay() {},
+      write(line) { commands.push(line.trim()); return true; },
+      destroy() { this.destroyed = true; },
+    });
+    sockets.push(socket); return socket;
+  } });
+  const relay = new PaNotifyRelay({ transport, clock: b.now });
+  const broker = new StateSseBroker({ relay, clock: b.now, heartbeatMs: 600_000, changeCheckMs: 600_000,
+    loadState: async () => { reads++; throw Error('no DB/API reads'); } });
+  broker.applySettings({ delta: true });
+  transport.start();
+  function connect(page) {
+    const source = page.sources.at(-1), query = new URL(source.url, 'http://fixture').searchParams;
+    const response = Object.assign(new EventEmitter(), { frames: [], writeHead() {},
+      write(frame) {
+        this.frames.push(frame);
+        const type = frame.match(/^event: (.+)$/m)?.[1], data = frame.match(/^data: (.+)$/m)?.[1];
+        if (type && data) source.emit(type, JSON.parse(data));
+        return true;
+      },
+      end() { this.takenBeforeEnd = this.frames.at(-1)?.includes('event: taken\n'); this.writableEnded = true; if (source.readyState !== 2) source.onerror?.({}); },
+    });
+    source.onclose = () => response.emit('close');
+    assert.equal(broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true,
+      token: query.get('token'), resume: query.has('resume'), forceFull: query.has('full') }), true);
+    if (!transport.connected) sockets.at(-1).emit('connect');
+    return response;
+  }
+  return { broker, relay, sockets, commands, connect, reads: () => reads,
+    full: seq => sockets.at(-1).emit('data', JSON.stringify(full(seq, { hp: [4, 10] })) + '\n'),
+    close() { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); },
+  };
+}
+for (const receivesFull of [true, false]) test(`waiting pagehide at 10s -> pageshow at 15s reopens SSE; original deadline, full=${receivesFull}`, async () => {
+  const b = browser(), h = sharedRig(b);
+  try {
+    h.connect(b);
+    b.source.emit('degraded', { reason: 'no_mirror' });
+    await b.advance(10_000); b.page('pagehide');
+    assert.equal(b.source.readyState, 2);
+    assert.equal(h.broker.viewers.size, 0);
+    await b.advance(5000); b.page('pageshow');
+    assert.equal(b.sources.length, 2, 'pageshow reopens the waiting SSE');
+    const resumed = b.sources.at(-1); h.connect(b);
+    assert.equal(b.c.inspect().waiting, true);
+    resumed.emit('degraded', { reason: 'no_mirror' });
+    await b.advance(14_999);
+    assert.deepEqual(b.redirects, []);
+    if (receivesFull) {
+      h.full(1);
+      assert.equal(b.c.inspect().state.derived.hp, 4);
+      assert.equal(b.c.inspect().waiting, false);
+      await b.advance(60_000);
+      assert.deepEqual(b.redirects, []);
+    } else {
+      await b.advance(1);
+      assert.deepEqual(b.redirects, ['/?disconnected=1'], 'login at original 30s, never 45s');
+      assert.equal(resumed.readyState, 2);
+    }
+    assert.deepEqual(h.commands.filter(c => /^(SUB|RESUME) /.test(c)), ['SUB 7 page.token', 'SUB 7 page.token']);
+    assert.deepEqual(b.stateRequests, []);
+    assert.equal(h.reads(), 0);
+    assert.equal(h.sockets.length, 2, 'pagehide releases upstream; pageshow opens one replacement');
+  } finally { h.close(); }
+});
+test('same relay TCP + same token: last SUB wins, taken stops auto reconnect in both tabs, continue sends SUB', async () => {
+  const a = browser(), b = browser(), h = sharedRig(a);
+  try {
+    const ra = h.connect(a); h.full(1);
+    const rb = h.connect(b); h.full(2);
+    await a.advance(1500);
+    assert.equal(a.sources.length, 1, 'A auto-reconnects zero times after the old stream ends');
+    await a.advance(60_000); a.c.visibility(true); a.c.visibility(false); a.page('pageshow');
+    assert.equal(a.sources.length, 1, 'A auto-reconnects zero times');
+    assert.equal(a.c.inspect().taken, true);
+    assert.equal(ra.frames.filter(f => f.includes('event: taken\n')).length, 1);
+    assert.equal(ra.writableEnded, true);
+    assert.equal(ra.takenBeforeEnd, true);
+    assert.equal(b.c.inspect().taken, false, 'shared token does not poison the new owner');
+    assert.equal(h.broker.isTaken(7, 'page.token'), false);
+    assert.equal([...h.broker.viewers][0].response, rb);
+    assert.equal(h.relay.channels.get(7).refs, 1);
+    a.c.continueHere();
+    assert.equal(a.sources.length, 2, 'manual continue opens exactly once');
+    const resumed = h.connect(a); h.full(3);
+    await b.advance(1500);
+    assert.equal(b.sources.length, 1, 'B auto-reconnects zero times after the old stream ends');
+    await b.advance(60_000); b.c.visibility(true); b.c.visibility(false); b.page('pageshow');
+    assert.equal(b.sources.length, 1, 'B auto-reconnects zero times');
+    assert.equal(b.c.inspect().taken, true);
+    assert.equal(rb.frames.filter(f => f.includes('event: taken\n')).length, 1);
+    assert.equal(rb.writableEnded, true);
+    assert.equal(rb.takenBeforeEnd, true);
+    assert.equal(a.c.inspect().taken, false);
+    assert.equal(a.c.inspect().state.derived.hp, 4);
+    assert.equal([...h.broker.viewers][0].response, resumed);
+    assert.equal(h.relay.channels.get(7).refs, 1);
+    assert.deepEqual(h.commands.filter(c => /^(SUB|RESUME) /.test(c)), ['SUB 7 page.token', 'SUB 7 page.token.2']);
+    assert.equal(h.sockets.length, 1);
+    assert.equal(h.reads(), 0);
+    assert.deepEqual([...a.redirects, ...b.redirects, ...a.stateRequests, ...b.stateRequests], []);
+  } finally { h.close(); }
+});
 for (const delay of [3000, 10000]) test(`Native full delayed ${delay}ms: open, unlocked, shown data preserved, full applies; wait logged`, async () => {
   const h = await rig(); try {
     await h.b.advance(1500, h.broker);
