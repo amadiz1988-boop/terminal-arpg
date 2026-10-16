@@ -1,3 +1,7 @@
+## 2026-10-16 08:56:20 (UTC+8) G8L-257 CORRECTION r10 PUSH START d6d3a9b3 (事後更正)
+
+更正：08:27:31 的 G8L-257 PUSH START（clog commit d6d3a9b3，「PR #206 r10 fix/G8L-257-gacha-x2 a75d0505→b598d596」）記錯。a75d0505→b598d596 是已在 08:08:43 START、08:21:52 RESULT 完成的 gx10，08:27 當時並沒有任何推送。該 START 作廢，不需要對應的 RESULT。本條只新增，不改舊條目。
+
 ## 2026-10-16 08:56:03 (UTC+8) G8L-211 CORRECTION snapback r4-r7 PUSH START missing (事後更正)
 
 更正：fix/G8L-211-position-snapback 8fe79746 -> 3a131c8f（r4 9b0e08cf、r5 79e76f4a、r6 c24a42cf、r7 3a131c8f）只有 08:38:15 的 PUSH RESULT（clog commit 1568733f）在 origin/control-log 上，沒有 PUSH START。Linear 引用的 clog fcf12ce0（08:38:05「snapback r4-r7 PUSH START」）只在本機，不在 origin/control-log 任何歷史中，GitHub 上查不到。請以 1568733f 為準。本條只新增，不改舊條目。
