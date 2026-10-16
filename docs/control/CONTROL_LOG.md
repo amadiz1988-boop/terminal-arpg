@@ -1,3 +1,7 @@
+## 2026-10-16 09:19:29 (UTC+8) G8L-102 CORRECTION PUSH START e04e84a5 (09:12:32) missing model and start time (事後更正)
+
+補記：PR #215 的工作在 2026-10-16 09:10 (UTC+8) 開始（從 main 6869f800 建 worktree 並 cherry-pick 041d5461）。移植與衝突處理由 Codex Cli 管家直接執行，沒有另開 Codex 視窗，也沒有使用 Claude。審查模型為 Codex gpt-6.1-sol、model_reasoning_effort=ultra（rv-web-215-logic / rv-web-215-perf，09:13 啟動，兩份都 CLEAN）。本條只新增，不改舊條目。
+
 ## 2026-10-16 09:18:56 (UTC+8) G8L-102 MERGE RESULT Web PR #215 -> main 1ec2bd36 (squash of cc35d749) - PASS
 
 Merged via cursor-github merge_pull_request, sha-locked cc35d749911945fb6421276bc2489ec03f3cc509, squash, title G8L-102:. Merge sha 1ec2bd3624f1488ac410f815bcdf4704fc94ff25. NOT deployed: it changes ops/ro-stack/dashboard.mjs plus a new module, so it needs a two-file deploy and a dashboard restart (not trivial); waiting for 專案管家 to schedule it. Old branch fix/G8L-102-health-probe-log (041d5461) left in place.
