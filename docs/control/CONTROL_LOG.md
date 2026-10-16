@@ -1,3 +1,5 @@
+## 2026-10-16 11:12:47 G8L-257 PUSH START ghost-island-rathena fix/G8L-257-prod-game-values @be0a0bd5 (eden 12/26/40 + mob_db G8L-105 Zeny 掉落，正式機版本反向收進 main；專案管家 11:02 決定) model=none effort=none
+
 ## 2026-10-16 11:10 (Taipei) G8L-211 REVIEW RESULT r6
 - PR #211 head 3c56684b，Codex model=gpt-6.1-sol effort=ultra。logic=ISSUES（10 MAJOR）、perf=ISSUES（7 MAJOR）。不合併。報告 E:\codex-task-data\rv-web-211-r6\{logic,perf}\REVIEW.md。
 - r5：R1 full/mirror wake 與 cold 重送 PASS；R2 O(V^2) 安全網與 bare wake PASS；R3 重疊 hint 刪除 FAIL（state-sse.mjs:641）；R4 41 指令延遲 FAIL（perf 模擬 329ms，但測試只量到 write()，未量到畫面，scripts/test-g211-snapback-r12.mjs:19/193）；R5 無 mirror 恢復 FAIL（state-sse.mjs:923、app.js:5707）。
