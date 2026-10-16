@@ -1,3 +1,7 @@
+## 2026-10-16 08:37:32 (UTC+8) G8L-154 PUSH START PR #214 fix/G8L-154-deploy-item-worker-hang f04f41dd..ec3f6091 (r3)
+
+Addresses review r2 (logic+perf CHANGES_REQUIRED, 3 MAJOR): restart counts as OK only with exit 0 AND first line ok=True (restart-dashboard.ps1 exits 0 on ok=False); health requires body ok=true (dashboard answers 200 {ok:false} when services are down); rollout check uses the StateSseRollout rule (missing file = enabled, invalid = disabled, else enabled !== false). Mock tests: PASS / ok=False -> RESTART_FAIL rollback, prod restored / missing rollout file PASS / PROD_CHANGED untouched. Normal fast-forward push, no force.
+
 ## 2026-10-16 08:33:46 (UTC+8) G8L-112 DEPLOY RESULT itemFxOn fixture transport ON - PASS (START cb801e89)
 
 - stack.config.psd1 is now 0072D493 (only added WebTestFixtureCommandsEnabled = $true; parses OK). Backup F158C85F.
