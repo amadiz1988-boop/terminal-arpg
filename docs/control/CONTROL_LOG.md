@@ -1,3 +1,8 @@
+## 2026-10-16 22:02 Asia/Taipei — G8L-211 RCA Web 修正 START
+- 視窗 g211-rcaweb：model=gpt-6.1-sol effort=high，隱藏視窗。分支 fix/G8L-211-rca-web（獨立 worktree，基底 origin/main e390e569）。依 g211-rca\RCA.md 最小修法依序修 I-09 → I-08 → I-10 → I-07 → I-05 → I-14。
+- 不碰 #219 的檔案範圍（app.js、index.html、player-web-observability.js、state-delta.js、pa-notify-relay.mjs、state-sse.mjs、package.json）：必須碰的話該項停下回報 BLOCKED_BY_219。不加輪詢、重抓或讀 DB 補值。每項都要自動斷言 PASS 才往下做；不開瀏覽器。完成後 push 分支，開一個 PR，不合併、不部署。
+- g211-uiA2 續作：I-03/I-04/I-12 的工具斷言，以及 21:44／21:54 角色規則。
+
 G8L-211 FIX C PR #219 RE-REVIEW 3 RESULT gate 1 (model=gpt-6.1-sol effort=high)
 Gate 1 re-review 3 of PR #219 @9841d579: FAIL, 1 MAJOR (both previous MAJORs fixed): app.js:5488 ending the wait calls restartStatePolling(), which fires the quest-page /api/state?view=full&interest=quest read (app.js:5585) after a late full. Fix round 5 started: restore only SSE/watchdog when the wait ends, skip the quest refresh; regression test; local verify without browser.
 
