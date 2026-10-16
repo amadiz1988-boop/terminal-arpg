@@ -1,3 +1,7 @@
+## 2026-10-16 14:45:34 (UTC+8) G8L-211 STOP g211-tools i4-rare-tests
+
+i4 (relaunched 13:31 by _meta\relaunch.ps1, cmd pid 48060, claude-opus-5-5 medium) exited midway: no done.txt, no EXIT line in claude-out.txt; last files gap\RESULT.md, gap\clog-142729.md, gap\clog-143038.md (14:27-14:30). Not relaunched per 專案管家; the rare-scenario tests move to Codex. E:\codex-task-data\g211-tools\i4-rare-tests\gap\RESULT.md kept as reference.
+
 G8L-211: #55 RECONNECT-STRESS BEFORE RERUN RESULT r3 8af6183a UNCALIBRATED (empty fixture; superseded by calibrated run) model=gpt-6.1-sol effort=high
 - time: 2026-10-16 14:43 Taipei
 - 3x median N=100/500/1000: p50 79.95/75.07/77.98, p95 82.36/87.15/225.92, max 82.63/88.46/229.2 ms; map CPU-s 0.547/0.172/0.250; CPU-s/conn 0.00547/0.000344/0.000250; mem peak WS 466/566/690 MiB
