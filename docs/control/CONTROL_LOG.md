@@ -1,3 +1,7 @@
+## 2026-10-17 01:21:41 (Taipei) START cmd-status-latency (M1 M2 mt CMD_TRACE RESUME counter)
+- model=grok-bot-executor effort=default (requested claude-sonnet-5-5 medium not available to this executor)
+- branch fix/G8L-211-cmd-status-latency from origin/main d6ec39bc, worktree E:\codex-task-data\g211-cmdstatus\wt; not #62. No prod, no deploy, no merge.
+
 ## 2026-10-17T01:24:00+08:00 | G8L-211 | FIXTURE-WAKE RESULT | model=gpt-6.1-sol effort=high
 
 - PR #225 已合併（squash 1b1c09ac，鎖 head 21ed9c2e），未部署。內容：test-fixture／M1 fixture、Admin 隔離恢復、拍賣郵件清理、測試角色 unload/reload 補送既有 UDP wake；全 61 條指令路徑表在 docs/g211/command-wake-path-audit.md（直接 INSERT 5 處，原缺 wake 2 處＋接線 4 處，均已修）。獨立 sol-high 審查 CLEAN；測試 41 PASS/0 FAIL/1 SKIP；no-polling PASS；lint／舊測試對 base 新增 0。
