@@ -1,3 +1,5 @@
+[2026-10-16 11:23 +08] G8L-257 REVIEW START PR ghost-island-rathena#58 head=7f226796 logic+perf model=gpt-6.1-sol effort=high out=E:\codex-task-data\g257-align\rv-58
+
 [2026-10-16 11:22 +08] G8L-257 PUSH RESULT branch=fix/G8L-257-trial-scripts remote=7f226796 OK
 
 [2026-10-16 11:21 +08] G8L-257 RULE（專案管家 11:20）：之後不可整個印出 conf 檔，只能 grep 需要的行，帳密欄位一律遮掉。inter-server 帳密本次只出現在本機工具輸出、未外傳，遊戲未開放，先不換；對外開放前統一更換（記在 G8L-257）。後續小項：hub 的 map_index/map_cache 補進 tracked（列入 257 對齊清單）。
