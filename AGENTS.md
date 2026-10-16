@@ -17,6 +17,14 @@
 - 不要開新的 worktree，除非使用者明確同意。
 - Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
+### worktree 與磁碟空間規則（2026-10-17）
+因 `C:\Users\Administrator\.codex\worktrees` 曾膨脹約 250GB，所有 CLI 必須遵守：
+1. PR 合併或關閉後立即 `git worktree remove <路徑>` 並 `git worktree prune`；刪前確認無未提交改動，有則保留並回報。
+2. 同時存在的 worktree 最多 5 個（與進行中分支上限一致），超過須先收舊的才能開新的。
+3. Native 編譯產物不可每個 worktree 各留一份：用共用輸出位置，或部署／測試完成後刪除該 worktree 的建置輸出（build、x64、Release/Debug、.vs、obj）。
+4. 每日清理：已合併且超過 1 天未動的 worktree 自動移除；有未提交改動的只列出不刪。
+5. 測試暫存一律寫 `E:\codex-task-data\<任務>\`，用完刪大檔，路徑不可漏斜線。
+
 ### 提交與推送
 - 每完成一個段落，就 commit 並推到 origin，不要讓工作只留在本機。
 - 任務完成並驗收通過後，合併回 main，再刪除那條分支（本機和遠端都刪）。
