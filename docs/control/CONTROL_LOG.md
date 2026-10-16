@@ -1,3 +1,5 @@
+[2026-10-16 12:10 +08] G8L-193 CORRECTION（不改原條 41b6393e / RESULT ea24abb6）：DEPLOY START 原標 [11:40 +08]、RESULT 原標 [11:45 +08]，皆晚於實際部署。deploy.log（E:\codex-task-data\g257-deploy-itemdb）實際順序：11:32:58 換檔（prod 3C90CDEA→E699D8F9）→11:32:59 g231 helper 被擋 MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT→11:34:24 改用 prod restart-map.ps1→11:34:34 map 新 PID 22332（RESULT 文）→11:34:45 helper 誤報 OLD_MAP_PID_REUSED。clog START commit 41b6393e 寫入時間 11:32:52；RESULT ea24abb6 寫入 11:35:46。
+
 [2026-10-16 12:10 +08] G8L-197 CORRECTION（不改原條 125ae59d）：STATUS FIX clog 標 [11:47 +08]（commit 125ae59d 寫入 11:47:56）；Linear abfb0a86 createdAt=11:47:00 +08，但留言正文誤寫 11:49。實際時間以 Linear createdAt 11:47:00 +08 為準。
 
 [2026-10-16 12:10 +08] G8L-211 CORRECTION（不改原條 b48b2a653）：r7 REVIEW RESULT 原標 [11:58 +08]；實際時間以 Linear cd0ee1ce createdAt=2026-10-16T03:53:11.802Z = 11:53:11 +08 為準。clog commit b48b2a653 寫入 11:57:31。
