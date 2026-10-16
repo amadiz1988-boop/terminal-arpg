@@ -1,3 +1,7 @@
+### 2026-10-16 12:41:03 +08 G8L-257: PAUSE alignment remaining items (使用者 12:39)
+- 模擬器中未開放給玩家的內容不對齊；#59 resetstat 照做；剩餘清單重列待使用者同意。
+- Process check: no codex/node processes with g257 in command line; nothing closed.
+
 ## 2026-10-16 12:40:19 (UTC+8) G8L-211 REVIEW RESULT rv-native-55-r3 Native PR #55 head=8af6183a - logic ISSUES, perf ISSUES (START de44a4e94)
 
 logic (done 12:38:35) 2 MAJOR: L1 persistent_agent.cpp:16093 + persistent_agent_survival.inc:160 - after reconcile removal, AUTO_FARM -> RECOVERY_BLOCKED (cpp:16594) sends no PHASE/VITALS mark (only note_goal_blocked, cpp:804); r2 logic-3 FAIL. L2 persistent_agent.cpp:5232/8036/8055/8063 - navigation end pushes PHASE delta before persistent_agent_state_complete_navigation CAS (state.cpp:2039-2040) and activate_farm_runtime (cpp:5034); final mode/revision/AUTO_FARM phase never sent; test-pa-notify.cpp:2009 pre-sets final phase.
