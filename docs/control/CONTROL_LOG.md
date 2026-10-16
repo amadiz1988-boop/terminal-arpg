@@ -1,3 +1,11 @@
+## 2026-10-16 09:26:27 (UTC+8) G8L-257 TEST RESULT #206 prod gacha X on 150111 (main 004a379f) - PARTIAL; 6-machine spin BLOCKED (test window 09:15-09:26, done; map restart can go ahead)
+
+- Playwright bundled Chromium, fresh temp profile, headless, 1280x800 and 390x844 touch. Served app.js, gacha styles.css and world-tree-return.mjs match main 004a379f.
+- PASS: X on the gacha page opened at the World Tree stays at the World Tree (1280/390). X on the gacha page opened on the AFK map (prt_fild08) returns to the World Tree: 4 POSTs got 202, CONFIRMED, map g8l_hub. A fresh load with a new requestId shows no WORLD_MAP_BUSY. elementFromPoint hits closeBtn. No login or character-select screen.
+- BLOCKED: 150111 has 0 gacha tokens and the fixture transport is OFF (FxOff 08:40), so no spins ran. The 6-machine spin with X on the result screen is NOT_RUN. It needs 專案管家 to decide on a token grant (fixture ON or GM for is_test=1).
+- Notes: during the first 390 sample, 「另一個世界樹傳送正在進行」 flashed briefly and then cleared (the character stayed at the World Tree). While setting up the desktop c case, one POST /api/automation got 409, and a retry worked.
+- Linear stays In Progress. Evidence: E:\codex-task-data\g257-x206-retest\RESULT.md, shots\
+
 ## 2026-10-16 09:25:45 (UTC+8) G8L-211 RESULT r10 fix/G8L-211-position-snapback 4d38e5d2..fcdc7b00
 
 Fast-forward, no force. Cold reload: per-char bodyGen check drops a cold read that a newer full/body load overtook; accepted cold fields merged into viewer.body cache (whitelist only, hot/protected untouched); time/coldAt re-read and set before await so overlapping ticks read once per 30 s. New tests 5/5 fail on 4d38e5d2, pass after. Sonnet 5.5 medium fix, Opus 5.5 medium verify PASS. notify 206/206, lint 0, vitest 309/310 (g257 EPERM env). MINORs (hint early spend, clear only via getOwnershipCommand) left. No merge/deploy/reviews.
