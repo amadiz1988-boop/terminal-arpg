@@ -1,3 +1,9 @@
+## 2026-10-16 23:35 (Taipei) — G8L-285 RESULT review (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- (1) Native PR #61 @30527fc4: FAIL. MAJOR persistent_agent_notify.hpp:1296 — UNSUB/SUB in same poll under backpressure re-validates stale combat_q_ cid (cb_queued reset on new CharState) → queue grows per resubscribe, breaks one-entry-per-char (contract §5.3). MINOR :1358 aid omitted when unknown (contract §2.1 says required; also lost after forget). MINOR PaNotifyNativeContract.md:287 why enum lacks FORGOTTEN; abandoned vs dropped counting undocumented. B1 FORGOTTEN gap itself: range/sequencing/lifetime correct, no UAF, no double count. "Base on every SUB" is safe but is queued to next budgeted flush, not sync — reword contract. Source checks 47+197 PASS; C++ not built/run.
+- (2) Web PR #222 @dccc5153: FAIL. BLOCKER pa-notify-relay.mjs:406 — combat not in aux whitelist, all base/ev/gap dropped; applyCombatFrame only used by tests. MAJOR combat-frame.mjs:35 — gap why whitelist lacks FORGOTTEN/unknown → rejected, no gap marker, cs not advanced. MAJOR app.js:5600 — LOG still loads via /api/events → SQL (readPlayerCombatEvents) on enter/continueHere/pageshow. Consumer-level cs reset + eventId dedup OK (17/17 tests); no timer-based gap fallback.
+- Read-only; no code change/push/merge/deploy. Reports: E:\codex-task-data\rv-native-61\REPORT.md, E:\codex-task-data\rv-web-222\REPORT.md
+
 ## 2026-10-16T23:24:17+08:00 G8L-211 ROUND8 RESULT
 
 不確定事項：Gate2 第 5 項仍 FAIL；Browser layout／paint、Player／Production 未驗收。Native 最慢段依 PROMPT8 停修，供 Claude 接續。
