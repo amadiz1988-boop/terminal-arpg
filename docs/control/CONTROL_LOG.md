@@ -1,3 +1,5 @@
+## 2026-10-16 11:16:17 G8L-257 PUSH START fix/G8L-257-prod-only-files @b1743abe（resetnpc 照正式機註解，專案管家 11:15）model=none effort=none
+
 ## 2026-10-16 11:15:38 (UTC+8) G8L-257 RESULT RO_TEST_FIXTURE_COMMANDS_ENABLED user 1→0 + GM POST verify
 - Time: 2026-10-16 11:15:38 (Asia/Taipei).
 - RO_TEST_FIXTURE_COMMANDS_ENABLED user 1→0 (專案管家 11:11 同意; cleared 11:12; readback user=0).
