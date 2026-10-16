@@ -1,3 +1,8 @@
+## 2026-10-16 10:32:43 (UTC+8) G8L-211 START server-guard impl (user 10:25 item 5 ①②, per 專案管家 10:28) model=gpt-6.1-sol effort=high (Codex exec, launched by Grok Bot executor)
+- Branch fix/G8L-211-server-guard from terminal-arpg origin/main 1ec2bd36, worktree .codex\worktrees\g211-server-guard (separate from #211). Not merged, not deployed.
+- Scope: per-account rate limits (consumeRateLimit) on item-action, gacha, shop buy/sell, auction, mail claim; AFK resupply must not be limited. /api/item-action commandId required (UUID) + duplicate rejection (same payload -> original, different -> 409); all frontend callers updated.
+- Codex windows live before launch: 0/5. Prompt E:\codex-task-data\sg-impl\PROMPT.md.
+
 ## 2026-10-16 10:28:28 (UTC+8) G8L-257 TEST START run 5 (spin6e, new acceptance per 專案管家 10:22) 150111 (is_test=1), 1280 and 390, model=none effort=none (node + Playwright script, launched by Grok Bot executor)
 - Preflight: rerun 4 RESULT written (a94e23b0); no g257-spin6 node run live. Fixture OFF and stays OFF (150111 has ~145 tokens).
 - Cases per width (7 each, 14 total): World Tree m1-m6: spin each machine once, press X on result, must stay at World Tree. AFK map: open gacha, press X only (no spin), must return to World Tree. Never login/char-select.
