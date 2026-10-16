@@ -1,3 +1,7 @@
+## 2026-10-17 00:24:31 (UTC+8) G8L-211 RESULT cmd wake RCA + START Native fix model=claude-opus-5-5 medium (RCA r25) / claude-sonnet-5-5 medium (fix s26)
+
+RCA E:\codex-task-data\g211-cmd-wake\RCA.md: (1) 631ms = Gate2 test-fixture command path writes DB without UDP wake (Web test-fixture-command.mjs:199, only dashboard.mjs:4214 wakes) -> Native waits 1000ms poll; Native wake path itself handles within 10ms (persistent_agent_wake.hpp:38-45). Fix is Web (Codex). (2) push 354ms = Native 300ms coalesce (notify.hpp:385) + 100ms flush timer (glue.inc:336); relay 0-1ms. Native fix: flush that char's pending fields on command completion. (3) HP not pushed: data insufficient, suspect value-equal suppression notify.hpp:1486-1491.
+
 ## 2026-10-17 00:35 (Taipei) G8L-285 START #222 post-#219 接線 (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - 視窗 g285-post219，隱藏視窗。分支 fix/G8L-285-combat-log（head d216591e）merge origin/main 71fe7e64（不 rebase）。W1 relay/state-sse 放行 combat；combat 不經 awaitingFull gate；applyCombatFrame 接 LOG 面板；移除 /api/events LOG 載入；重新取得送真 SUB。只推送，不讀 DB、不輪詢。
