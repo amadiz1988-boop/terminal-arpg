@@ -1,3 +1,7 @@
+## 2026-10-16 17:13:26 (UTC+8) G8L-211 START native-supply-phase Native M1 SUPPLY live phase model=gpt-6.1-sol effort=high
+
+Implement (Codex exec, hidden) in fresh local worktree E:\codex-task-data\g211-supply-phase\wt, new local branch fix/G8L-211-native-supply-phase from c486fa5419b380a08db57dd6854279e74c640557. Authorized by 專案管家 17:12. Scope: during M1 supply route (M1_SUPPLY_BEGIN..end) live_runtime_phase reports SUPPLY (not DEATH_TOWN_MAINTENANCE/INVENTORY_MAINTENANCE/NAVIGATING); push on change, changed fields only. Edit only persistent_agent.cpp + new test files; persistent_agent_notify.hpp untouched (Claude). Fail-before/pass-after test (supply -> SUPPLY pushed, back to farm -> FARMING pushed). One commit 'G8L-211:'. Local MSBuild + Test-PaNotify/BudgetSource/WireSource + new test. No push/PR/deploy, #55 branch untouched.
+
 2026-10-16 17:13 G8L-211: #211 r14e7 AUDIT START 獨立新 codex exec 稽核遠端 2c8dbe83（資料夾 g211-audit-r14e7；同 r14e6m 規則＋r14e7 四項；只計 Web，Native 列 55-TODO）model=gpt-6.1-sol effort=high
 
 2026-10-16 17:13 G8L-211: #211 r14e7 PUSH RESULT OK 1dbf410d7..2c8dbe83b fast-forward（無 force），遠端 fix/G8L-211-position-snapback = 2c8dbe83b08bd84f0af8cf731078a87c4e2c8656
