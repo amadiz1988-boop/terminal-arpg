@@ -1,3 +1,13 @@
+## 2026-10-17 01:47:46 +08:00 | 開始
+- Linear 任務：G8L-211（相依 G8L-285）
+- 做了什麼：PC10 核收 #221/#222 來源修補並開始順序整合前檢查。#221 GitHub CI run 38940745974 為 failure、job 無 steps 且 log 404，不能宣稱 CI 通過；先用既有工作樹補跑直接 notify suite 並確認合併差異。model=gpt-6-astra effort=medium。
+- 動到的分支和 commit SHA：fix/G8L-211-rca-web=464a12ac0240c2e616bd5d3320b19d59a3086a69；fix/G8L-285-combat-log=ea0c4aaa1238e952eeb0641eabad6c9b1de6ae3d；main=284a7388ecf683bb48a2121b980768e12c406085。main 尚未變更。
+- 推送結果：兩條來源分支已推送並核對；本輪合併尚未執行。
+- 有沒有部署：沒有。
+- 測試結果：既有 #221 147、#222 158 離線測試通過；#221 merge-tree 無衝突；CI 原因尚未確認，補驗尚未執行。
+- 下一步打算做什麼：處理必要整合檢查後逐項合併；兩管家繼續 C1 修補與 Native F1 checkpoint，再接受控部署及真 Native/Browser 驗收。
+- 需要使用者決定的事：無。
+
 ## 2026-10-17 G8L-211 F1 PUSH START / claude管家
 
 PC10 授權在原 worktree C:/Users/Administrator/.codex/worktrees/g211-cmd-wake，原 branch fix/G8L-211-cmd-wake-latency，將已核收 F1 兩檔 checkpoint 並 fast-forward push；不整合 main。
