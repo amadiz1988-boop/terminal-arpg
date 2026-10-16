@@ -1,3 +1,14 @@
+## 2026-10-17 02:09:14 +08:00 | 開始
+- Linear 任務：G8L-285（關聯 G8L-211）
+- 做了什麼：MERGE START，核收 #222 source 4fa40a4 後合併 main。中控 model=gpt-6-astra effort=medium；實作 model=gpt-6.1-sol effort=high，依既有 session 與 launch 記錄。
+- 動到的分支和 commit SHA：fix/G8L-285-combat-log 4fa40a4ee8e5cdfb6bb4241219f8d1df6f130164 → main；merge-tree 無衝突，預計tree dc8874303ba4c076be99ad44cc82e6754b82bfd0。
+- 推送結果：來源已推送且 ls-remote 與 PR head 一致；main 合併尚未執行。
+- 有沒有部署：沒有。
+- 測試結果：限定直接46 PASS；完整 notify 427 PASS/0 FAIL/2原有Native harness SKIP；原L10已修，門檻未改。GitHub CI 38944809352 failure、job117121131857 steps空，原因UNKNOWN；依本機限定驗證接受來源整合，不改遠端保護。舊pollEvents測試3FAIL與lint69診斷保留揭露，非本次新增。正式驗收未跑。
+- 下一步打算做什麼：以expected head合併 #222，成功即通知原管家接C1衝突修正。產品G211維持進行中。
+- 需要使用者決定的事：無。
+
+
 ## 2026-10-17 02:06:43 +08:00 | 進行中
 - Linear 任務：G8L-211（關聯 G8L-285）
 - 做了什麼：中控續接既有工作線，核收 L10 FIRST_BROKEN_TRANSITION 為進場呼叫已退休 applyCombatStreamState，修正後單例 fixture 四欄 DOM 最大延遲316.5至388.7ms；完整 notify 回歸仍在跑，尚未核收新提交。C1 merge-tree 確認 app.js 與 main 衝突，已排在 #222 合入後由原 Codex 管家同工作樹處理。Native 管家持續 Opus 診斷，#63 後接原分支整合。
