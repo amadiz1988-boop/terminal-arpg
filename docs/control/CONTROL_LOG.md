@@ -1,3 +1,38 @@
+## 2026-10-17 G8L-211 F1 PUSH RESULT / claude管家
+
+PC10 唯一中控。本批 Codex CLI anthropic/claude-sonnet-5-5 / medium exit 0；F1 原 worktree 兩檔 checkpoint/push 完成。
+
+LAST_GOOD = 078d3a398daa0e12dbaba001dbdf08995e88e6f7
+CURRENT = abaa7723b4dd040c36b8f24dd8ea8db62b530821
+FIRST_BROKEN_TRANSITION = Notifier::expedite 同輪後續命令直接返回，欄位未入 immediate queue
+ROOT_CAUSE = 已核收 F1；舊測試在 flush 後補 completion 的假綠已移除
+MINIMAL_FIX = 保留現有 dirty bytes，精確兩檔 commit，fast-forward push 原 branch
+FILES_CHANGED = src/map/persistent_agent_notify.hpp、tools/pa-command-contract/test-pa-notify.cpp，+61/-2
+TESTS = 沿用 native-receive REPORT 的獨立 1248/0 OFFLINE_FAKE_ONLY，未重測未建置
+LIVE_ACCEPTANCE = NOT RUN
+GIT_CHECKPOINT = abaa7723b4dd040c36b8f24dd8ea8db62b530821，parent=078d3a398daa0e12dbaba001dbdf08995e88e6f7
+PRODUCTION_TOUCHED = NO
+READY / DONE = READY_SOURCE_PUSHED / PRODUCT_DONE=NO
+
+branch fix/G8L-211-cmd-wake-latency push rc=0；管家獨立 ls-remote 與 GitHub #62 head 均等於完整 SHA。原 worktree 乾淨，兩檔 SHA256 與核收報告完全一致。Native #62 body 已經 connector 更新並獨立讀回相同，open/unmerged；不合併 main。C3 remote 仍 c0442696338faa67b5bc7439b2941197982a6d82。
+
+ring 三 dirty 檔起訖 hashes 未變，未混入 commit。green-1 既有紀錄 13040 checks / 48 failed；green-2 紀錄缺完整 suite 摘要。T30/T31 新案例也失敗，不能只歸類舊政策斷言。既有合約 PaNotifyNativeContract.md:294 明記 owner or not 保留 ring，目前 dirty 改成無 owner 早退/最後 owner 離開釋放，交 PC10 核定續作；本批未修 ring。
+
+cmdstatus 目前 HEAD=d6ec39b，乾淨、0 新 commit、遠端無該分支。M1/M2、mt、CMD_TRACE 無新增實作；既有 TCP RESUME handler 在 notify_tcp.hpp:387，新增計數語意待 PC10 指定。交接曾列 .claude/，目前 Test-Path=false，未由本批刪除。
+
+最小續作：PC10 整合 F1/C3；ring 先核既有 replay 合約與失敗原因；M1/M2 診斷先核 authority/reconcile，再決定修補順序。hpp/test 是 F1、ring、mt 共檔，glue 是 ring/CMD_TRACE 交集，persistent_agent.cpp 是 C3/M1 交集。依 PC10 最新續作派工，本批回件後立即使用 Opus5.5/medium 唯讀診斷，不等普通 ACK。
+
+review 處置：
+- FIX_MINIMAL：修正 PR 草稿 literal newline、過度寬泛的每輪 frame 表述及 RESUME 漏讀，僅修交付文字。
+- NO_FIX：source 與既有核收完全一致；cached 全文未回顯的程序限制以提交前完整 diff、提交後完整 git show 及 blob 一致性核實，保留紀錄。
+- RETURN_TO_USER：ring candidate 的既有 FAIL 與 replay 保存差異，路由 PC10；本批唯讀不擴修。
+- NO_FIX：既有 queue/direct 共用單一額度未證明，保持限制，不在 checkpoint 任務擴改。
+
+Native 可觀測本機 branch=135、remote-tracking=63、remote heads=77、worktree=150。活動任務分支數 UNKNOWN，缺 active owner 的可靠清單；本批新增分支/worktree=0。F1 無未推成果；ring 原三檔未提交及 cmdstatus 原分支無遠端維持原狀，不代他線提交。
+
+證據：E:/codex-task-data/g211-f1-checkpoint-20261017/REPORT.md、PR62-BODY.md、events.jsonl、stderr.log；原核收 E:/codex-task-data/g211-native-receive/REPORT.md。
+START control-log=87c1781f；PUSH START=337c7162。Linear START=3c322da5-b65c-45b0-855a-ccea626e23ad；PUSH START=ccf5e8e4-e3ca-4c9f-b0b4-15333a1a73d0。RESULT 先 log 後 Linear。
+
 ## 2026-10-17 01:52:01 +08:00 | 完成（#221 來源整合）
 - Linear 任務：G8L-211
 - 做了什麼：PC10 以核對 head 合併 PR #221，重新 fetch 核對 origin/main 與預期 tree。此項完成限來源整合，G8L-211 保持進行中。
