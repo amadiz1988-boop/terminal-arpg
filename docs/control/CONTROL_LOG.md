@@ -1,3 +1,9 @@
+## 2026-10-16 12:40:19 (UTC+8) G8L-211 REVIEW RESULT rv-native-55-r3 Native PR #55 head=8af6183a - logic ISSUES, perf ISSUES (START de44a4e94)
+
+logic (done 12:38:35) 2 MAJOR: L1 persistent_agent.cpp:16093 + persistent_agent_survival.inc:160 - after reconcile removal, AUTO_FARM -> RECOVERY_BLOCKED (cpp:16594) sends no PHASE/VITALS mark (only note_goal_blocked, cpp:804); r2 logic-3 FAIL. L2 persistent_agent.cpp:5232/8036/8055/8063 - navigation end pushes PHASE delta before persistent_agent_state_complete_navigation CAS (state.cpp:2039-2040) and activate_farm_runtime (cpp:5034); final mode/revision/AUTO_FARM phase never sent; test-pa-notify.cpp:2009 pre-sets final phase.
+perf (done 12:40:05) 2 MAJOR: P1 persistent_agent_notify.hpp:632 (+:905, :398) - delta flush has no per-pass budget; 41 viewers x 25 chunks = 1,025 frames, 1,000 = 25,000 per flush (dir 3 / 12:06 fixed budget). P2 persistent_agent_notify.hpp:795/893 (+:438/:443) - full-bag reconnect snapshots serialize per character; 1,000 x 200-slot bags ~37 passes at 100 ms (glue:317) = >=3,600 ms before last first-full (dir 6).
+Both: r2 MAJORs otherwise PASS; 12:06 no re-read/poll PASS, safety net log-only PASS (glue:251/226), patrol 16/round, 0 viewers no run, PERSISTENT_AGENT_NOTIFY_PATROL PASS; death/revive/target change delta PASS (logic flags nav end). Read-only reruns: WireSource 185/0 fail, Test-PaCommandContract 910 pass, git diff --check pass; Test-PaNotify not rebuilt (author logs v4 run-1..3 10944/0 consistent). Non-blocking: perf-5 MINOR unfixed (notify.hpp:268/273, glue:106); browser latency NOT MEASURED. Reports E:\codex-task-data\rv-native-55-r3\{logic,perf}\REVIEW.md. No push/merge/deploy.
+
 ### 2026-10-16 12:38:12 +08 G8L-257: STOP Native #58 trial-script fix (使用者 12:36 定案)
 - rv-58e/引擎修正停止；不合併、不部署；PR #58 保持開啟、分支保留；正式機試煉腳本維持現狀。
 - 已知差異：GitHub 正本試煉腳本與正式機不一致，不再修。
