@@ -1,3 +1,8 @@
+## 2026-10-17 01:20 (UTC+8) G8L-211 CORRECTION C-8 PR #227 missing START/PR entries + misdated entry
+- Missing START (backfill): C-8 heartbeat fix was implemented on fix/G8L-211-c8-heartbeat before any START was written. model=gpt-6.1-sol effort=high. Change: ops/ro-stack/state-sse.mjs StateSseHub heartbeatMs 15000 -> 10000; new scripts/test-g211-c8-heartbeat.mjs.
+- Missing PR entry (backfill): PR #227 opened 2026-10-17 01:08 (UTC+8), head 57fbe3c0, base main 10619bbc. Not reviewed, not merged, not deployed at the time.
+- The entry titled "2026-10-17 01:35 (UTC+8) G8L-211 RESULT safe-point + SPEC section 6 + judgement" was written about 01:13; the 01:35 time is wrong. Content unchanged.
+
 ## 2026-10-17 01:17 +08:00 | 開始
 - Linear 任務：G8L-211
 - 做了什麼：依使用者明確授權，由 Project Control 10 接手中控，核對現有 Codex／Claude CLI 的任務、程序與輸出，沿現有工作線推進修復及完整驗收。model=gpt-6-astra effort=medium（本次 session turn_context 已核對）。
