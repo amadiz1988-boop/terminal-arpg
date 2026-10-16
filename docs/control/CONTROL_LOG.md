@@ -1,3 +1,7 @@
+## 2026-10-16 22:02:28 (UTC+8) G8L-211 RESULT RCA I-04/I-05 answer (read-only) + STOP s19 model=claude-opus-5-5 medium (I-05 read, i2) / claude-sonnet-5-5 medium (s19 stopped 21:59, partial in git stash, nothing committed/pushed)
+
+E:\codex-task-data\g211-rca\ANSWER-native-I04-I05.md. I-04: 91b7fa5 rule table (old conn RESUME->TAKEN, SNAP/UNSUB ignored, disconnect no effect). Web relay uses ONE shared TCP per Web process (pr219-pa-notify-relay.mjs:152-154,486); #219 always sends SUB so newest tab takes over; if Web sent RESUME for a new token, 91b7fa5 returns TAKEN to the new tab (tcp.hpp:390) -> optional fix: same-connection RESUME = SUB. I-05: main Native sends no combat frame (hub t=full/delta/gone only); combat events only go to SQL persistent_agent_combat_event; pa_notify only carries f.cstream and f.farm/kills. Build/run notes appended. Remote head unchanged 91b7fa5.
+
 G8L-211 GATE 2 REAL-NATIVE RECONNECT START #219+#60 (model=gpt-6.1-sol effort=high)
 Gate 2 (real Native reconnect) for Web #219 + Native #60 together: hidden Codex window (gpt-6.1-sol, effort=high), E:\codex-task-data\g211-gate2. Non-production stack: login/char/map from #60 head 91b7fa52, test DB/characters, dashboard from #219 latest head on a loopback hub; no production ports (3307/5122/6122/6901/8788) or processes; no browser. Automated PASS/FAIL: reconnect count, TAKEN, RESUME, first packet <=1 s, two-way values <=1 s, no /api/state or DB per viewer. Cleans up its own processes.
 
