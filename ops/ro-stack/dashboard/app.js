@@ -9704,7 +9704,8 @@ async function enterGameUnguarded(latencyTrace = null) {
   scheduleWorldMapWarmup();
 }
 async function act(action) {
-  const scope = lastState?.automationNative;
+  const scope = lastState?.automationNative, characterId = lastState?.character?.charId, generation = stateStreamSession.generation?.();
+  const isCurrent = () => !stateStreamSession.isTaken?.() && generation === stateStreamSession.generation?.() && characterId === lastState?.character?.charId && scope?.epoch === lastState?.automationNative?.epoch;
   const latencyTrace = beginLatencyInteraction(
     action === 'start' ? 'automation_start' : 'automation_stop',
   );
@@ -9728,9 +9729,13 @@ async function act(action) {
     });
   try {
     const result = await postAutomation();
+    if (!isCurrent()) return;
     applyAutomationController(result.controller ?? result.command?.controller, scope);
+    if (!await StateDelta.settleAutomationCommand(result.command, {isCurrent, query: $,
+      applyController: controller => applyAutomationController(controller, scope), sync: () => syncAutomationControls(lastState)})) return;
     void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
+    if (!isCurrent()) return;
     if (error.payload?.controller) applyAutomationController(error.payload.controller, scope);
     else syncAutomationControls(lastState);
     setAfkStatus(afkStatusLabel(lastState, taskInProgress()));

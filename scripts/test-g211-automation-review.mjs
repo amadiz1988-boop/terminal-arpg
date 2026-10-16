@@ -75,3 +75,60 @@ test('F1 newer Native full/delta supersedes older same-character controller acti
     assert.equal(h.query('#start').disabled, false, 'foreign character ignored');
   }
 });
+
+const flush = async () => {await Promise.resolve(); await Promise.resolve();};
+test('F2 QUEUED automation follows the original pushed terminal even before POST, without another state push', async () => {
+  for (const status of ['REJECTED', 'FAILED', 'CANCELLED', 'CONFIRMED'])
+    for (const early of [false, true]) for (const withController of [false, true]) {
+      let respond, reads = 0;
+      const h = fixture(() => {reads++; return new Promise(resolve => {respond = resolve;});});
+      h.frame('full', 1, 10, 'IDLE');
+      const operation = h.c.act('start');
+      const command = {commandId: 'start-1', charId: 7, status,
+        reasonCode: status === 'REJECTED' ? 'revision_conflict' : status.toLowerCase()};
+      const event = {characterId: 7, command,
+        ...(withController ? {controller: controller(10, status === 'CONFIRMED')} : {})};
+      if (early) h.command(event);
+      respond({command: {commandId: 'start-1', charId: 7, status: 'QUEUED'}});
+      await flush();
+      if (!early) {
+        assert.equal(h.query('#start').disabled, true);
+        assert.equal(h.query('#stop').disabled, true);
+        h.command({...event, characterId: 8});
+        h.command({...event, command: {...command, commandId: 'other'}});
+        await flush();
+        assert.equal(h.query('#start').disabled, true, 'unrelated events ignored');
+        h.command(event);
+      }
+      await operation;
+      const running = withController && status === 'CONFIRMED';
+      assert.equal(h.query('#start').disabled, running, `${status} early=${early} controller=${withController}`);
+      assert.equal(h.query('#stop').disabled, !running);
+      assert.match(h.query('#automationNotice').textContent,
+        status === 'CONFIRMED' ? /\u78ba\u8a8d/ : new RegExp(command.reasonCode));
+      assert.equal(h.c.completed.at(-1).success, status === 'CONFIRMED');
+      assert.equal(h.timers.size, 0, 'terminal removes its one-shot waiter');
+      assert.equal(reads, 1, 'only the automation POST');
+    }
+  // A late POST/command continuation cannot update a taken or replaced page scope.
+  for (const invalidate of ['taken', 'generation', 'character', 'epoch']) for (const afterPost of [false, true]) {
+    let respond;
+    const h = fixture(() => new Promise(resolve => {respond = resolve;}));
+    h.frame('full', 1, 10, 'IDLE');
+    const operation = h.c.act('start');
+    const posted = {command: {commandId: 'start-1', status: 'QUEUED'}, controller: controller(999, true)};
+    if (afterPost) {respond(posted); await flush();}
+    if (invalidate === 'taken') h.c.stateStreamSession.markTaken();
+    if (invalidate === 'generation') {h.c.stateStreamSession.markTaken(); h.c.stateStreamSession.takeOver();}
+    if (invalidate === 'character') h.c.lastState = {character: {charId: 8}, derived: {}};
+    if (invalidate === 'epoch') h.frame('full', 1, 1, 'IDLE', 'native.b');
+    h.query('#automationNotice').textContent = 'current-scope';
+    if (!afterPost) respond(posted);
+    h.command({characterId: 7, command: {commandId: 'start-1', charId: 7, status: 'CONFIRMED'}});
+    await flush();
+    for (const timer of h.timers) timer.fn();
+    await operation;
+    assert.equal(h.query('#automationNotice').textContent, 'current-scope', invalidate);
+    assert.equal(h.c.completed.length, 0);
+  }
+});

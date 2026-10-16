@@ -587,6 +587,21 @@
     // A map without coordinates is no position yet: keep the dash until x/y arrive.
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
+  // Follow only the original command bus entry; a result may precede its POST response.
+  async function settleAutomationCommand(command, {isCurrent, applyController, sync, query}) {
+    if (!command?.commandId) return true;
+    const bus = root.StateDelta.commands;
+    query('#automationNotice').textContent = '已送出，等待遊戲伺服器確認';
+    const terminal = bus.isTerminal(command) ? command : await bus.wait(command.commandId);
+    if (!isCurrent()) return false;
+    applyController(terminal?.controller);
+    sync();
+    if (!terminal) throw new Error('尚未收到遊戲伺服器確認，指令狀態未定');
+    if (terminal.status !== 'CONFIRMED') throw Object.assign(
+      new Error(terminal.reasonCode || terminal.status), {status: terminal.status === 'REJECTED' ? 409 : 400});
+    query('#automationNotice').textContent = '遊戲伺服器已確認掛機指令';
+    return true;
+  }
   function currentAutomationController(state, controller = state?.ownership, epoch = state?.automationControllerEpoch) {
     if (!controller) return null;
     const native = state?.automationNative, cid = state?.character?.charId;
@@ -612,5 +627,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
