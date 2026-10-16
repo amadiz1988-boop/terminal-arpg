@@ -1,3 +1,8 @@
+## 2026-10-16 09:57:34 (UTC+8) G8L-257 TEST START (rerun 3, spin6c) 6-machine gacha spin + X, 150111 (is_test=1), 1280 and 390, model=Grok Bot executor effort=low
+- Preflight: run 2 (spin6b) exited on its own 09:57:18 (exit=0, all harness errors, 0 gacha POSTs). No open DEPLOY START known to me; fixture OFF and stays OFF (150111 already has 150 tokens from 09:31:40 grant).
+- Harness: E:\codex-task-data\g257-spin6\spin6c.mjs (machine chosen by tab buttons, re-enter game before each case). Playwright bundled Chromium, fresh temp profile, headless; never Edge. Only 150111; never 150075, no other players, no DB writes.
+- Cases: for each of 6 machines spin once, press X on result. World Tree: X stays at World Tree. AFK map: X returns to World Tree. Never login/char-select. Shots: E:\codex-task-data\g257-spin6\shots.
+
 ## 2026-10-16 09:53:07 (UTC+8) G8L-112 CORRECTION FxOn2 RESULT dbe13438 GM status (model=none effort=none, 管家手寫更正)
 dbe13438 寫「GM GET 404」有誤。實際：GM GET 401、POST 403（transport 已開、未帶授權時的預期回應）。其餘內容不變。
 
