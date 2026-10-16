@@ -1,3 +1,6 @@
+G8L-211 NATIVE #60 R4 REVIEW RESULT: PASS
+2a612eba: diff test-only (+53). test-pa-notify.cpp:1063 A re-SUB, :1067 A full, :1068 B TAKEN, :1073-1078 later delta only to A; registered in main at :3771. Static review, tests not run. No merge/deploy.
+
 G8L-211 NATIVE #60 R4 REVIEW START (model=gpt-6.1-sol effort=high)
 Re-review #60 head 2a612eba (ff from 91b7fa52): test-only diff + test_tcp_resub_after_takeover covers old-A re-SUB takeback. E:\codex-task-data\rv-native-60-r4
 
