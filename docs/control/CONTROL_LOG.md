@@ -1,3 +1,7 @@
+### 2026-10-16 12:35:45 +08 G8L-193: PUSH START fix/G8L-193-restart-map-itemcount 96943aca
+- New branch from origin/main 1ec2bd36; restart-map.ps1 drops OLD_MAP_PID_REUSED, ready phase requires map log item_db total (re/import item_db + usable/equip/etc) = pre-restart total, else MAP_ITEM_TOTAL_MISMATCH -> recovery restores old exe; missing pre-restart total fails before stop. Phase count unchanged. test-restart-map.ps1 109/109 PASS. No force, not merged, not deployed.
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:35:35 +08 G8L-193: PR CLOSE RESULT PASS Web #184 (START 2455b04cf)
 - 12:35:08 pushed tag archive/fix/G8L-105-afk-stats -> a4074362 (branch fix/G8L-105-afk-stats kept at a4074362). 12:35:18 #184 closed (not merged) via update_pull_request.
 - model=gpt-6.1-sol effort=high
