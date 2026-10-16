@@ -560,6 +560,7 @@ let authenticated = false,
   },
   combatStream = null,
   combatStreamActive = false,
+  combatStreamBlocked = false,
   combatStreamReconnectTimer = null,
   combatStreamFailures = 0,
   combatStreamLastEventId = '',
@@ -5025,6 +5026,7 @@ function applyCombatStreamState(state) {
 
 function combatStreamAvailable() {
   return (
+    !combatStreamBlocked &&
     combatStreamConfig.enabled &&
     combatStreamConfig.eligible &&
     typeof EventSource === 'function'
@@ -5126,7 +5128,7 @@ function startCombatStream() {
     });
   if (combatStreamLastEventId)
     parameters.set('lastEventId', combatStreamLastEventId);
-  const source = new EventSource(
+  const source = new ((typeof fetch === 'function' && globalThis.StateDelta?.StateEventSource) || EventSource)(
     `${combatStreamConfig.endpoint ?? '/api/combat-stream'}?${parameters}`,
   );
   combatStream = source;
@@ -5165,11 +5167,16 @@ function startCombatStream() {
   source.addEventListener('resnapshot_required', () => {
     if (source === combatStream) void recoverCombatStream('server_resnapshot');
   });
-  source.onerror = () => {
+  source.onerror = (error) => {
     if (source !== combatStream) return;
     source.close();
     combatStream = null;
     combatStreamActive = false;
+    if (error?.status === 409 || !(typeof fetch === 'function' && globalThis.StateDelta?.StateEventSource)) {
+      combatStreamBlocked = true;
+      $('#logLatency').textContent = '等待伺服器戰鬥推送';
+      return;
+    }
     combatStreamFailures += 1;
     globalThis.playerWebObservability?.record('SSE', 'reconnect_count', combatStreamFailures, 'count', { event: 'error' });
     $('#logLatency').textContent = '即時連線恢復中';
@@ -5276,7 +5283,7 @@ function showStateStreamTaken(visible) {
   if (visible) $('#stateStreamTakenContinue')?.focus();
 }
 function stateStreamTakenOver() {
-  stateStreamSession.markTaken();
+  stateStreamSession.markTaken(); stateStreamWaiting.cancel();
   closeStateStream();
   stateStreamResubscribe?.reset();
   connectionLock?.restored();
@@ -5309,13 +5316,20 @@ for (const type of ['click', 'dblclick', 'pointerdown', 'submit', 'keydown', 'ke
     true,
   );
 function stateStreamHealthy() {
-  // Only heartbeat/full/delta/state events renew stateStreamSeenAt.
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
 function closeStateStream() {
   stateStream?.close();
   stateStream = null;
 }
+const stateStreamWaiting = globalThis.StateDelta.createFullWait({ setTimer: setTimeout, clearTimer: clearTimeout,
+  onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); },
+  onTimeout: () => {
+    if (stateStreamSession.isTaken()) return;
+    stateDeltaClient?.suspend(); closeStateStream(); connectionDropped();
+    stateStreamResubscribe?.reset(); location.assign('/?disconnected=1');
+  },
+});
 // A dropped push stream locks the screen and backs off; full unlocks, 30 s returns to login.
 const CONNECTION_LOCK_DEADLINE_MS = 30_000;
 function paintConnectionLock({ locked, attempts }) {
@@ -5361,6 +5375,7 @@ const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   clearTimer: (id) => clearTimeout(id),
 });
 function connectionDropped(retryAfterMs = 0) {
+  stateStreamWaiting.cancel();
   if (!connectionLock || connectionLock.isExpired?.() || stateStreamSession.isTaken()) return;
   setInventoryLoading(true);
   connectionLock.lost();
@@ -5380,6 +5395,7 @@ const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
   reconnect: (id) => reopenStateStream(id),
 });
 function reopenStateStream(lastId) {
+  if (stateStreamWaiting.waiting()) return;
   closeStateStream();
   // A resync / gap / epoch event that reaches a background tab does not reconnect: the screen locks and waits for visibilitychange.
   if (document.hidden) {
@@ -5400,7 +5416,6 @@ document.addEventListener('visibilitychange', () => {
     connectionLock?.pause();
   } else if (!stateStreamSession.isTaken()) {
     if (connectionLock?.isLocked()) {
-      // Whatever attempt was pending when the tab went away (it may have been left hanging) is replaced by the one immediate try.
       closeStateStream();
       const retryRemaining = stateStreamResubscribe?.retryRemaining?.() ?? 0;
       stateStreamResubscribe?.reset();
@@ -5411,23 +5426,16 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 // Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
-function traceStatePush(type, event, receivedAt) {
-  let sent = NaN;
-  try { sent = Number(JSON.parse(event.data).ts); } catch {}
-  (globalThis.__stateLatency ??= []).push({ type, wireMs: receivedAt - sent, applyMs: Date.now() - receivedAt });
-  if (globalThis.__stateLatency.length > 200) globalThis.__stateLatency.shift();
-}
+const traceStatePush = globalThis.StateDelta.traceStatePush;
 function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
-  if (connectionLock?.isExpired?.()) return;
+  if (stateStreamWaiting.expireIfDue() || connectionLock?.isExpired?.()) return;
   const interest = currentWebInterest();
   if (stateStreamSession.isTaken()) return;
   if (stateStreamResubscribe?.waiting()) return;
-  // Every background recovery waits for the tab to be visible again (the visibility handler makes the one immediate try).
   if (document.hidden && connectionLock?.isLocked()) return;
-  if (stateStream && stateStreamInterest === interest) return;
+  if (stateStream && (stateStreamWaiting.waiting() || stateStreamInterest === interest)) return;
   closeStateStream();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB) {
-    // Nothing is observed on purpose: not a drop.
     stateStreamResubscribe?.reset();
     connectionLock?.restored();
     return;
@@ -5456,7 +5464,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   });
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
-      if (stateStream !== stream || stateStreamSession.isTaken()) return;
+      if (stateStream !== stream || stateStreamSession.isTaken() || (type === 'full' && stateStreamWaiting.expireIfDue())) return;
       seen();
       const receivedAt = Date.now();
       let result = null;
@@ -5469,26 +5477,20 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
             Array.isArray(data.f?.inv?.d))
           setInventoryLoading(false);
       } catch (error) {
-        // G8L-211: a frame that cannot be parsed/applied is reported (console + safety net), never a stream drop.
         console.error('state push frame failed', type, error);
         if (typeof reportPushApplyFailure === 'function') reportPushApplyFailure('PUSH_FRAME_FAILED', error);
       }
-      // G8L-211 hotfix: a full that could not be rendered was already reported (console + safety net) by applyPushed.
-      // The stream is alive, so it is never a drop: no close, no reconnect; the screen keeps its last values and the bag
-      // stays loading until a full renders it.
       if (type === 'full' && result === 'full' && pushApplyFailed) pushApplyFailed = false;
-      // Only a full the client accepted as a baseline (valid, not a duplicate / ignored one) counts as Native ownership and unlocks.
-      const validFull = type === 'full' && result === 'full';
+      const validFull = type === 'full' && result === 'full', finishedWaiting = validFull && stateStreamWaiting.waiting();
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
-      if (validFull) stateStreamResubscribe?.reset();
+      if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
-      if (validFull) connectionLock?.restored();
+      if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
       else if (type === 'gone' && stateStream === stream) {
         closeStateStream();
         connectionDropped();
       }
     });
-  // 'patch' = only the /api/state fields that changed after a result wake (state-delta.js patchPartial).
   stream.addEventListener('patch', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
@@ -5496,7 +5498,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       stateDeltaClient?.handle('patch', JSON.parse(event.data));
     } catch {}
   });
-  // Native #55 position uses the shared freshness gate, without a follow-up GET.
   stream.addEventListener('position', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
@@ -5515,7 +5516,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       void reconcilePendingStatCommands();
     } catch {}
   });
-  // TODO(#55): reserved direct push bodies, no event-triggered GETs.
   for (const type of ['social','gameplay','voice','service','mail','diary','reset']) stream.addEventListener(type, event => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
@@ -5541,13 +5541,12 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       window.dispatchEvent(new CustomEvent(`native:${type}`, {detail: data}));
     } catch (error) { console.error('Native auxiliary push apply failed', error); }
   });
-  // The server gave up waiting for a Native full: keep the last data, show the notice, and resubscribe with backoff (no polling).
+  // Native has not supplied a full yet. Keep the live stream and shown data;
   stream.addEventListener('degraded', () => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
     stateStreamSession.degrade?.();
-    closeStateStream();
-    connectionDropped();
+    stateStreamWaiting.start(stream);
   });
   stream.addEventListener('taken', () => {
     if (stateStream === stream) stateStreamTakenOver();
@@ -5564,18 +5563,19 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     connectionDropped(error?.status === 503 ? error.retryAfterMs : 0);
   };
 }
-function restartStatePolling() {
+function restartStatePolling({ loadQuest = true } = {}) {
   clearInterval(streamWatchdog);
   streamWatchdog = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
     return closeStateStream();
-  if (stateStreamSession.isTaken()) return;
+  if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue()) return;
+  if (stateStreamWaiting.waiting()) return openStateStream();
   const interval = policyForInterest().statePollMs;
   if (!interval) return closeStateStream();
   openStateStream();
   // G8L-211: nothing here reads /api/state on a timer; silence detection only.
   streamWatchdog = setInterval(() => {
-    if (stateStreamSession.isTaken() || connectionLock?.isLocked()) return;
+    if (stateStreamSession.isTaken() || connectionLock?.isLocked() || stateStreamWaiting.waiting()) return;
     if (stateStream?.readyState === 1 && !stateStreamHealthy()) {
       stateDeltaClient?.suspend();
       closeStateStream();
@@ -5583,7 +5583,7 @@ function restartStatePolling() {
     }
   }, interval);
   // The quest page needs a domain revision Native does not push: one load on entering it, never repeated on a timer.
-  if (currentWebInterest() === ObservationInterest.QUEST_PAGE && lastState?.derived?.domainRevisions?.quest === undefined && !connectionLock?.isLocked())
+  if (loadQuest && currentWebInterest() === ObservationInterest.QUEST_PAGE && lastState?.derived?.domainRevisions?.quest === undefined && !connectionLock?.isLocked())
     void refresh({ full: true });
 }
 // G8L-211: the combat/native log is read ONCE on a user action (entering the game, opening the combat page, coming back to the
@@ -9108,7 +9108,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
       show($('#auth'));
       show($('#game'), false);
       clearInterval(streamWatchdog);
-      closeStateStream();
+      closeStateStream(); stateStreamWaiting.cancel();
       // Auth lost: a taken overlay must not cover the login form, and the next login starts a fresh session.
       stateStreamSession.takeOver();
       showStateStreamTaken(false);

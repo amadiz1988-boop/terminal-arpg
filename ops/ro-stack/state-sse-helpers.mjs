@@ -145,9 +145,9 @@ export function takenFrame(characterId) {
 // A connection that lost the character gets `taken` and is ended; its token is remembered so a
 // later resume (phone screen back on) is answered with `taken` instead of stealing it back.
 export function takeFrom(viewer, byToken = null) {
-  if (viewer.token === byToken) return this.close(viewer);
   this.metrics.taken += 1;
-  this.rememberTaken(viewer.characterId, viewer.token);
+  // A shared token still loses its old viewer, but must remain usable by the new one.
+  if (viewer.token !== byToken) this.rememberTaken(viewer.characterId, viewer.token);
   try { viewer.response.write(this.takenFrame(viewer.characterId)); } catch {}
   this.close(viewer);
 }

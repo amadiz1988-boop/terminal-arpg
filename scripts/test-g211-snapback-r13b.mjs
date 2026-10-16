@@ -1,4 +1,4 @@
-// G8L-211 r13b: the moment the push stream drops (error / close / gone / degraded / silent heartbeat) the whole screen locks
+// G8L-211 r13b: real push stream drops lock the screen; degraded waits on the open transport.
 // (overlay + inert root, last data kept), the client resubscribes in the background (doubling backoff, 30 s cap, jitter, never
 // /api/state polling), a full unlocks it (after the full is applied), and 30 s without a full sends the player to the login page.
 // The login page paints its server light from its own health check and never hangs.
@@ -74,10 +74,20 @@ const retryTimers = (h) => [h.timers.at(-1)];
 
 const triggers = {
   'EventSource error': (h) => h.streams.at(-1).onerror(),
-  degraded: (h) => h.fire('degraded', DEGRADED),
   gone: (h) => h.fire('gone', GONE),
   'silent stream (no heartbeat for two intervals)': (h) => { h.startPolling(); h.clock.now += 40_000; h.c.intervalFn(); },
 };
+
+test('waiting: degraded preserves interaction and shown values with one deadline and zero reads', () => {
+  const h = fixture(); h.fire('full', FULL); h.refreshes.length = 0;
+  h.fire('degraded', DEGRADED);
+  assert.equal(lockHidden(h), true);
+  assert.ok(h.bodyChildren.every(n => !n.inert));
+  assert.equal(h.streams.at(-1).readyState, 1);
+  assert.equal(h.c.lastState.character.charId, 7);
+  assert.deepEqual(h.refreshes, []);
+  assert.equal(h.live().length, 1);
+});
 
 for (const [name, trigger] of Object.entries(triggers)) {
   test(`lock: ${name} locks the whole screen at once, keeps the last data, no polling`, () => {
@@ -322,6 +332,7 @@ function lockedReaders() {
   const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     connectionLock: { isLocked: () => state.locked }, stateRefreshInFlight: null, stateRefreshInFlightFull: false,
     stateStreamSession: { isTaken: () => false, generation: () => 0, isRejected: () => false },
+    stateStreamWaiting: { expireIfDue: () => false, waiting: () => false },
     stateDeltaClient: { version: () => 0, authoritative: (x) => x }, currentWebInterest: () => 'COMBAT_PAGE',
     api: async (url) => { urls.push(url); return { startedAt: 0, needsCharacter: true }; },
     lastState: { grindTarget: { mapId: 'zz' } }, Date, performance, setTimeout, Promise,

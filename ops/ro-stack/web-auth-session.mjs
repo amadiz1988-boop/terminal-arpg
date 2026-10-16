@@ -30,6 +30,8 @@ export function createWebAuthSession(deps) {
   }
 
   // Only login / initial connect / reconnect may consult web_sessions.
+  // Reconnect must still check DB-side revocation and login.state: sessionCache
+  // has local logout/support invalidation, but no push for external changes.
   async function connectAccount(request) {
     const token = deps.cookie(request, 'ro_session');
     if (!token) return null;
