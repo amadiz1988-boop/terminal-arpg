@@ -58,7 +58,8 @@ export class StateSseBroker {
     loadState,
     checkChanges = null,
     onViewerHeartbeat = null,
-    heartbeatMs = 15_000,
+    // C-8: well inside the 15 s liveness window, also for a stream that just (re)attached.
+    heartbeatMs = 10_000,
     changeCheckMs = 5_000,
     refreshMs = 5_000,
     maximumViewersPerAccount = 4,
