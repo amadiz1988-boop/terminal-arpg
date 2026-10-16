@@ -1,3 +1,18 @@
+## 2026-10-16T22:53:20+08:00 | G8L-211 | ROUND7 RESULT
+
+不確定事項：真實 Gate2、Browser 與 Production 驗收未執行；總 entry SQL 仍有每 viewer 1 次 session 驗證。全專案進行中分支數未確認。全庫結構保留既有 test-gacha-transaction.mjs 868/800 行失敗。
+工作內容：依 PROMPT7 完成 accountId／characterId 共用聊天與觀察 domain 基線，並行共用 Promise；既有 service／reset 推播更新基線，保留 derived 合併，同 epoch 重連 full 保留更新；gone／新 epoch full 清除舊基線，普通 read 不補 SQL，僅後續 admission 載入。
+model=gpt-6.1-sol effort=high；來源 E:/codex-task-data/g211-fixC/run7.ps1。
+分支：fix/G8L-211-stream-waiting；commit d60a69bbc434db94fab9deb02519ade8b1099c7f；非 force push 成功，git ls-remote 與本機 HEAD 一致，工作樹乾淨。
+變更：7 檔、255 additions／21 deletions，含新增 scripts/test-g211-entry-sharing.mjs 與 test:g211-notify 接線。
+SQL fixture：同角色 1／4 viewers 的 domain mysql 呼叫均為 8（循序／並行）；修正前 4 viewers 為 32。4 不同角色為 32，各角色增至 4 viewers 後仍 32；進場後額外 SQL=0。此為 fake pool，與 Gate2 真實 SQL 分開。
+session 例外：保留 1 query／viewer，既有記憶體 invalidation 未涵蓋 DB 端 login.state／session 刪除撤銷的完整推播；已有快取也須在新連線驗證，保留拒絕回歸。
+測試：相關最終 74/74 PASS；最終 test:g211-notify 416 tests、415 pass、0 fail、1 skip，183471.1012 ms，涵蓋全部 33 個 G211 測試檔，REAL_NATIVE_NOTIFY_PASS；Vitest 23 files／326 tests PASS；lint PASS；check:no-state-polling PASS；結構工具測試 11/11 PASS；staged 結構 PASS；全庫結構既有 FAIL 分列。
+測試限制：NODE_OPTIONS=--test-skip-pattern=Chrome 排除 6 個 Browser 測試；獨立 NATIVE_RESULT_WAKE_HARNESS 未設定的 1 項 SKIP。首頁／API p50/p95／UI 反應／long task／掉幀 NOT_MEASURED。
+部署：未執行；Browser、merge、restart、Production 操作未執行。未新增分支或 worktree。
+下一步：R7.md 記錄 pushed SHA、命令、結果與驗證限制，交付中控接續真實 Gate2 重測；本輪 source 無未推送項目，R7.md 與診斷 log 依要求保留於本機任務目錄。
+待決策事項：無新增功能方向；不宣稱真實 Gate2、Browser 或 Production PASS。
+
 ## 2026-10-16T22:43:50+08:00 | G8L-211 | ROUND7 START CORRECTION
 
 不確定事項：本輪修正與測試尚未執行；全專案進行中分支數未確認。
