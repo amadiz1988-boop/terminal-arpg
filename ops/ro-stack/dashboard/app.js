@@ -1205,31 +1205,13 @@ function payloadByteSize(payload) {
 function enqueueWebExperienceTelemetry(payload) {
   try {
     const size = payloadByteSize(payload);
-    // Flush first when this payload would push the batch past the endpoint cap.
-    if (
-      webExperienceTelemetryQueue.length &&
-      webExperienceTelemetryQueuedBytes + size > WEB_EXPERIENCE_BATCH_BYTES
-    )
-      flushWebExperienceTelemetry();
+    // A telemetry upload validates the session. Buffer only until explicit input/navigation.
     webExperienceTelemetryQueue.push(payload);
     webExperienceTelemetryQueuedBytes += size;
-    if (webExperienceTelemetryQueue.length > WEB_EXPERIENCE_QUEUE_LIMIT) {
-      webExperienceTelemetryQueue.splice(
-        0,
-        webExperienceTelemetryQueue.length - WEB_EXPERIENCE_QUEUE_LIMIT,
-      );
-      webExperienceTelemetryQueuedBytes = webExperienceTelemetryQueue.reduce(
-        (total, item) => total + payloadByteSize(item),
-        0,
-      );
-    }
-    if (webExperienceTelemetryQueue.length >= WEB_EXPERIENCE_BATCH_AT)
-      flushWebExperienceTelemetry();
-    else if (webExperienceTelemetryFlushTimer === null)
-      webExperienceTelemetryFlushTimer = setTimeout(
-        flushWebExperienceTelemetry,
-        WEB_EXPERIENCE_FLUSH_MS,
-      );
+    while (webExperienceTelemetryQueue.length &&
+      (webExperienceTelemetryQueue.length > WEB_EXPERIENCE_QUEUE_LIMIT ||
+       webExperienceTelemetryQueuedBytes > WEB_EXPERIENCE_BATCH_BYTES))
+      webExperienceTelemetryQueuedBytes -= payloadByteSize(webExperienceTelemetryQueue.shift());
   } catch {}
 }
 
@@ -10720,6 +10702,7 @@ window.addEventListener('pageshow', () => {
   void loadEventsOnce();
 });
 document.addEventListener('click', (event) => {
+  flushWebExperienceTelemetry();
   const button = event.target.closest('button');
   if (!button || button.disabled || button.matches('[data-tab]')) return;
   if (button.matches('#selectLogout, #cardMergeCancel')) {

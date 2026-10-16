@@ -247,3 +247,5 @@ player-flow acceptance.** Reserved handlers and isolated Browser measurements do
 not prove Native support or Production correctness. Hidden-tab deadline pause and
 one foreground reconnect remain unchanged. Delta defaults ON; safety miss export
 and the 1 s test threshold remain, with the separately labelled V1 burst exception.
+
+Telemetry uploads also authenticate sessions: both browser telemetry queues now buffer locally and upload only on explicit input/navigation. The 5 s frame aggregation remains local and never performs a request.
