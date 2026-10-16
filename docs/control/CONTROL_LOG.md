@@ -1,3 +1,7 @@
+## 2026-10-16 08:24:29 (UTC+8) G8L-112 DEPLOY START itemD3 ops/ro-stack/dashboard/auction-client.mjs from main 0ff92837 (static, no restart)
+
+Whole file from main (stage CEC85EED, blob-checked). Backup of only this prod file (B52E60D3) in deployD3\backup. Adds auctionResultLines (hides reason OK); AUCTION_SAVE_PENDING keeps polling. Deployed before live-bootstrap.mjs, which imports it. No open G8L-211 DEPLOY START. Check: served ETag. Rollback: restore the backup.
+
 ## 2026-10-16 08:24:20 (UTC+8) G8L-112 DEPLOY RESULT itemD2 ops/ro-stack/dashboard/app.js (main 0ff92837) - PASS (START ad10c45b)
 
 - Prod file is now 3F9C2AC5, the same as stage. Backup B5FA7180.
