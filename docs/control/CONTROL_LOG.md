@@ -1,3 +1,7 @@
+G8L-211: #55 RECONNECT-STRESS R7 GATING REPORT START e2608923 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 17:57 Taipei
+- 專案管家 17:32 (玩家體驗管家): N=100 realistic first-packet gate, root cause of N=1000 first-packet (read-only code e2608923), Claude 0.3 s vs local 2.4-3.6 s conditions; REPORT + Native PR #55 comment
+
 2026-10-16 17:54 G8L-211: #211 r14e8 AUDIT START model=gpt-6.1-sol effort=high，獨立 read-only，遠端 707801d5（ls-remote 一致），E:\codex-task-data\g211-audit-r14e8。範圍只限：r14e7 的 10 項 Web (d) 是否歸 0、標題只三態、2c8dbe83..707801d5 diff 有無修出新問題；新類型只列出不計入、不開 r14e9。安全網依 15:05/17:51 長期保留、豁免。另：依使用者 17:51 已查 r14e8 RESULT/PROMPT、55-TODO.md、docs/g211，無「結案移除安全網」字樣，無須更正（55-TODO:86 已寫 log-only safety net 保留）。PR comment issuecomment-6212908968。ETA ~15 分。
 
 2026-10-16 17:53 G8L-211: #211 r14e8 PUSH RESULT OK 2c8dbe83..707801d5，ls-remote=707801d5440cb8bc2dcbb95cbee4002c43eeefb0。
