@@ -1,3 +1,8 @@
+### 2026-10-16 12:38:12 +08 G8L-257: STOP Native #58 trial-script fix (使用者 12:36 定案)
+- rv-58e/引擎修正停止；不合併、不部署；PR #58 保持開啟、分支保留；正式機試煉腳本維持現狀。
+- 已知差異：GitHub 正本試煉腳本與正式機不一致，不再修。
+- Process check at stop: no codex/node/shell processes with g257-align / rv-58e / rv-58f / wt-trial in command line; no native-build lock held; build-58e already BUILD_EXIT 0. Worktree and local commits left untouched.
+
 ### 2026-10-16 12:37:14 +08 G8L-193: REVIEW START rv-217 PR #217 remote 96943aca
 - Dual review logic+perf of 1ec2bd36..96943aca (remote fix/G8L-193-restart-map-itemcount), read-only, reports g193-review\rv-217\{logic,perf}\REPORT.md.
 - model=gpt-6.1-sol effort=high
