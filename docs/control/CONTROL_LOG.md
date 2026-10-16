@@ -1,3 +1,5 @@
+## 2026-10-17 01:01:03 (UTC+8) G8L-211 START receipt 128 x28 confirm + char 150153 state mismatch RCA (read-only, evidence copies in g211-deploy\accept) model=claude-opus-5-5 medium
+
 ## 2026-10-17 00:58:51 (UTC+8) G8L-211 RESULT prod acceptance FAIL (tools only; deploys stay, services up)
 
 - uncertain: g211-measure gave no two-way latency on prod (passive mode, 0 matched samples); A-suite 390 FAILs look like a tool cascade after window-settings timeout - unconfirmed.
