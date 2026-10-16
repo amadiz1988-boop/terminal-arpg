@@ -1,3 +1,7 @@
+## 2026-10-16 15:39:36 (UTC+8) G8L-211 PUSH START Native PR #55 fix/G8L-211-step6-native 89f8b02..e260892 (r7 commit set 1: review r4 1-5)
+
+64a26d9 every scanned entry counts (visit cap 2048/stage), IMMEDIATE = budgeted priority lane (128/window) never carrying POSITION, continuation budget 1024; e9ebc7c result wake: table miss = char 0, zero SQL; 1bdd39a ROUTE_FAILED final PHASE after CAS; f11c2b1 restored-command callers pass char_id (V2 wake kept, zero SQL, V1 unchanged); e260892 forget sends queued immediate (retire last PHASE) before gone. Log-only 5 s safety-net patrol kept (user 15:05). Sonnet 5.5 medium fix, Opus 5.5 medium verify PASS. Build EXIT 0; Test-PaNotify x3 PASS; WireSource/BudgetSource/result-notification/contract PASS. Fast-forward, no force.
+
 2026-10-16 15:29 G8L-211: #211 r14e6 START 修 B04 session 只在連線/重連驗證一次、B88 重連不經 /api/state 重讀、B89 stop 帶 ownership、A67/B43 逾時/失敗 0 次後續 GET 測試；不碰 Native B76-B87；起點遠端 5700f8b13 model=gpt-6.1-sol effort=high
 
 2026-10-16 15:29 G8L-211: 裁定（專案管家 15:28、玩家體驗管家確認）：A67/B43 world-tree-return 判 PASS＝一次 command POST＋結果由 command push 送達；POST 失敗或逾時不得自動重送或重讀、逾時後不得有 fallback GET，r14e6 需加測試證明（含失敗/逾時）0 次後續 GET；稽核清單明列「command POST＋push 結果」不計 (d)。B04：session 只在 connect/reconnect 驗證一次。B88：重連時 Native 已送 snapshot，Web 不得再經 /api/state 讀第二次
