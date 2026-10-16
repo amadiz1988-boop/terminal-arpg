@@ -1,3 +1,9 @@
+## 2026-10-17T01:22:00+08:00 | G8L-211 | CMD-LATENCY BASELINE START | model=gpt-6.1-sol effort=high
+
+- 專案管家 01:18：量修正前基準「下指令→伺服器開始變化」p50/p95/max，目標 p95<200ms。
+- 矩陣：notify 開／關 × 駐留角色 1／50／200，每組≥20 次；非正式 stack（gate2 runtime，test DB 3308），wake 開（UDP 測試埠），角色一律 is_test=1（可在測試 DB 新建），不碰正式埠／DB、不碰 150069、不用瀏覽器、視窗 Hidden、自啟程序收尾關閉。
+- 結果 E:/codex-task-data/g211-cmd-latency/BASELINE.md。修正後一輪等 Claude M1+M2 與 mt／CMD_TRACE。
+
 ## 2026-10-17 01:21:41 (Taipei) START cmd-status-latency (M1 M2 mt CMD_TRACE RESUME counter)
 - model=grok-bot-executor effort=default (requested claude-sonnet-5-5 medium not available to this executor)
 - branch fix/G8L-211-cmd-status-latency from origin/main d6ec39bc, worktree E:\codex-task-data\g211-cmdstatus\wt; not #62. No prod, no deploy, no merge.
