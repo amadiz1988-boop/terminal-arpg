@@ -1,3 +1,5 @@
+## 2026-10-17 00:37 (UTC+8) G8L-193 DEPLOY RESULT restart-map pair PASS: restart-map.ps1 5C440DA3, restart-map.lib.ps1 9446AEF0 (== main 1725e9d8); backup PROD\deploy-backups\G8L193-restartmap-1725e9d-20261017-0036\prev; no service restart; preflight with new helper OK (old pid 31552, old_item_total 29419, candidate 16C933F5).
+
 ## 2026-10-17 00:36 (UTC+8) G8L-193 DEPLOY START restart-map helper pair from main 1725e9d8 (#217, includes #195 lib already on main) model=gpt-6.1-sol effort=high
 
 - list: modify ops\ro-stack\restart-map.ps1 (2896A48A->5C440DA3) + ops\ro-stack\restart-map.lib.ps1 (63B89CB2->9446AEF0). Pair: merged restart-map.ps1 calls Compare-MapProcessIdentity/Get-MapItemTotal defined only in the new lib, so both go together (single-item rule for dependent files). Prod both == a6595320. Not loaded by any running service; no restart.
