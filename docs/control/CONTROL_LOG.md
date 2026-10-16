@@ -1,3 +1,19 @@
+## 2026-10-17 00:41:44 UTC+8 | G8L-285 | RESULT
+
+不確定事項：真 Native／瀏覽器／正式玩家驗收未執行；Vitest／lint 缺少本機依賴；全專案進行中分支數未確認。
+model=UNKNOWN effort=UNKNOWN；本 session 無可核實的實際設定記錄，未以建議模型代替。
+工作：完成 PR #222 的 combat relay／SSE 放行、LOG base／ev／gap 接線、缺漏合併、重播、去重與事件觸發真正 SUB；移除 LOG events API 載入與舊 combat HTTP transport，保留 #219 state 與 TAKEN 行為。
+分支：fix/G8L-285-combat-log；已知產品 commit 690954d1470a64e68cb767ce767d50f74db3900b。
+推送：git push origin fix/G8L-285-combat-log 成功；git ls-remote 核對遠端 SHA 為 690954d1470a64e68cb767ce767d50f74db3900b；產品工作樹乾淨。
+基底：本輪合併與測試起點 71fe7e64；工作期間共用 origin/main 更新至 569d58a9，額外七檔為規則／文件與 restart-map，沒有本輪 notify／LOG 模組；未合併無關增量。
+部署：未執行；未接觸正式機、真 DB、真 map-server、正式 notify port 或玩家角色，未開瀏覽器、未開／合 PR、未 push main。
+測試：focused 46 PASS／0 FAIL；notify 378 項，377 PASS／0 FAIL／1 SKIP，與基底 377 PASS／0 FAIL／1 SKIP 一致；投影 2 PASS／0 FAIL。notify SKIP 為未提供 G211_NATIVE_NOTIFY_HARNESS，未使用舊版本冒充要求版本。
+離線量測：64 筆事件經 fake hub、relay、broker、實際 app listener 進入 LOG DOM doubles；missed=0、reconnects=0，p50=0.4216 ms、p95=0.6468 ms、max=0.9151 ms；正式玩家與瀏覽器效能 NOT_MEASURED。
+檢查：no-state-polling PASS／unexpectedCount=0；變更 source 與測試 staged 結構預算均 PASS／0 violations；整庫僅保留基底既有 gacha 測試 868 > 800 違規；語法、debug-tool-evidence --final、git diff --check origin/main...HEAD 均 PASS。Vitest 缺少 vitest/config／vitest，lint 找不到 oxlint，兩者與基底同樣未跑到規則；未宣稱全綠。
+日誌：開始紀錄 4d76d71f1b535bc9f1db138b905bee869542ffd0 已推送並同步 Linear 134291b6-0b3b-4905-bac2-3fb5d1870e95；當時中文傳入 Python 出現問號，本筆以 UTF-8 補齊實際範圍，保留原紀錄。本筆日誌自身 SHA、推送與 Linear 結果待提交後於對話回報，不預報成功。
+下一步：本筆單獨提交至 origin/control-log，再將本筆原文同步 G8L-285、核對回件；完成 STATUS.md 與 done.txt。產品停在待審狀態，正式驗收 NOT_RUN。
+待決策：無；只完成 PROMPT 指定的離線交付，READY_FOR_REVIEW；未主張正式功能 DONE。
+
 ## 2026-10-17 00:39:28 (UTC+8) G8L-211 PUSH RESULT OK fix/G8L-211-cmd-wake-latency = 078d3a398daa0e12dbaba001dbdf08995e88e6f7, PR #62 opened (not merged, not deployed) model=claude-sonnet-5-5 medium. GATE2 item 5 x20 not run locally (no non-prod env here) -> handed to Codex with build/env params in PR comment.
 
 ## 2026-10-17 00:39:12 UTC+8 | G8L-211 | PR #221 POST219 RESULT
