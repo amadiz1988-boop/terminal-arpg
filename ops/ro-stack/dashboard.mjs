@@ -12807,7 +12807,7 @@ async function handleDashboardRequest(request, response) {
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs },
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes },
         },
       });
     }
