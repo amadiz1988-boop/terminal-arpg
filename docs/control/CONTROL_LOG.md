@@ -1,3 +1,11 @@
+## 2026-10-16 10:23:03 (UTC+8) G8L-257 TEST RESULT rerun 4 (START 5bd77675) - FAIL 9/24 PASS; card stays In Progress
+- Run 4 (spin6d) 10:12-10:20:21 exit=0. 11 draw POSTs (202), 150111 only; tokens ~145 left. Fixture stayed OFF. Never login/char-select in any case.
+- World Tree 1280: m1 FAIL (draw result screen not shown within 60 s; command still pending), m2 FAIL (tab click blocked while m1 command still pending), m3-m6 PASS (X stays at World Tree).
+- World Tree 390: m1-m5 PASS, m6 FAIL (result screen not shown within 60 s).
+- AFK map (prt_fild08) 1280 and 390: m1-m6 not spinnable - pull disabled with 請先前往世界樹 (draw only allowed at World Tree, by design). X-from-AFK not exercised in this run (09:13 run: X on AFK returns to World Tree PASS).
+- Open issue: draws sometimes take >60 s to show the result. AFK spin requirement needs a decision.
+- Shots: E:\codex-task-data\g257-spin6\shots; evidence.json; run4.log. Same text as Linear comment 10:23:03; clog written late (user PC unreachable at 10:23). No g257-spin6 node process live at write time.
+
 ## 2026-10-16 10:17:48 (UTC+8) G8L-211 START r13 (PR #211, on 8e1cb460): degrade without polling
 
 主動通知討論 10:17: after degrade no fallback polling (all viewers degrade at once when Native dies). Client keeps last data and shows 連線中斷，重新連線中; resubscribe with doubling backoff capped 30 s + jitter, visible tabs only, pause while hidden; on Native full return send one full then deltas; server counts degrades. No new entry into old fallback poll path; healthy-requires-full must not trigger it. Tests: zero /api/state polling when degraded, backoff cap+jitter, hidden tab no retry, recovery one full then deltas, degrade counter. Sonnet 5.5 medium fix, Opus 5.5 medium verify. One START + one RESULT; normal push, no merge/deploy/reviews.
