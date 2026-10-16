@@ -1,3 +1,11 @@
+### 2026-10-16 12:29:30 +08 G8L-193: INCIDENT REVIEW item_db 覆寫錯位（11:34–12:04）
+- 1. 11:34 把無 Imports 尾段的 21,461 B 覆寫檔整檔換上 db/re/item_db.yml，map 只載入 63 筆，usable/equip/etc 共 29,356 筆全部消失。
+- 2. 部署後檢查只看 restart 是否 ready、UDP 39110、五個埠、health 200、41 角 ACTIVE，這些全都不依賴物品資料庫，所以全數通過。
+- 3. 41 角掛機與 health 不會碰到未載入的物品，物品缺失要到 GM @item 失敗（12:01）才被發現。
+- 4. 根因是改錯位置：覆寫應放 db/import/item_db.yml，卻替換了 db/re 主檔，也沒有比對換前換後的載入筆數。
+- 5. 修正：restart-map.ps1 拿掉誤報的 OLD_MAP_PID_REUSED 檢查，改成 map log 物品總筆數＝換前筆數，不符就換回備份；步驟數不變（專案管家 12:28 核准）。
+- 6. 被換掉的檢查已兩次誤報（11:34、12:15）。
+
 ### 2026-10-16 12:27:11 +08 G8L-193: FIXTURE ammo test RESULT PASS (START cbaa81594)
 - FxOn3 PASS: stack.config 0072D493, restart-dashboard ok 8.2s (old pid 28068) 12:19:07, udp39111=19008 health 200. FxOff3 PASS: F158C85F, ok 5.1s (old pid 19008) 12:26:41, udp39111=41480 health 200; 12:26:56 GM POST 503 fixture_transport_disabled. Fixture ON 12:19:07 -> OFF 12:26:41 (7m34s).
 - GM 12:20:15-12:20:22 all EXECUTED/CONFIRMED: 150124 @item 1702 1, @item 1750 200; 150125 @item 13100 1, @item 13200 200 (deferred check from 58ba3ff3e: PASS). Map PID 25020.
