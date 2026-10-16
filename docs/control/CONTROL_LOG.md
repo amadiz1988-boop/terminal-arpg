@@ -1,3 +1,8 @@
+## 2026-10-17 01:27 (UTC+8) G8L-211 START C-1 web overlay time cap (fix/G8L-211-c1-overlay-cap)
+- model=gpt-6.1-sol effort=high
+- Order 專案管家 01:14 item 2: minimal independent Web fix. World-map travel overlay: full-page block capped; after the cap show waiting state, page usable, completion still by push. No re-send, no polling, no /api/state, no reload.
+- Folder E:\codex-task-data\g211-c1, worktree from origin/main 69d2970f. Then push, sol-high review, MERGE START, merge, single-item deploy.
+
 ## 2026-10-17 01:24 (UTC+8) G8L-211 PR #229 + MERGE START docs SPEC section 6 (7e60349d)
 - model=grok-bot-executor effort=default (docs only; content from gpt-6.1-sol high sec6 work d509ca325 + Claude Native answers)
 - PR #229 docs/G8L-211-spec-sec6 head 7e60349d, base main c6c9107c, 1 file docs/control/G211_ROBROWSER_SPEC.md (+32/-10). No code.
