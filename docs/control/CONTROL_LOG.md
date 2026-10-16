@@ -1,3 +1,7 @@
+## 2026-10-16 09:20:42 (UTC+8) G8L-102 DEPLOY START itemA ops/ro-stack/dashboard/public-world-health.mjs from main 1ec2bd36 (new file, static, no restart)
+
+New file only (did not exist on prod, nothing to back up); stage 96FC4AA8. Not imported by the running dashboard until itemB, so no runtime effect. Rollback: delete the file. Open deploys checked: G8L-257 i1-i5 all have RESULT; G8L-112 map-server restart not started (awaiting approval).
+
 ## 2026-10-16 09:19:29 (UTC+8) G8L-102 CORRECTION PUSH START e04e84a5 (09:12:32) missing model and start time (事後更正)
 
 補記：PR #215 的工作在 2026-10-16 09:10 (UTC+8) 開始（從 main 6869f800 建 worktree 並 cherry-pick 041d5461）。移植與衝突處理由 Codex Cli 管家直接執行，沒有另開 Codex 視窗，也沒有使用 Claude。審查模型為 Codex gpt-6.1-sol、model_reasoning_effort=ultra（rv-web-215-logic / rv-web-215-perf，09:13 啟動，兩份都 CLEAN）。本條只新增，不改舊條目。
