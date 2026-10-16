@@ -1,3 +1,5 @@
+## 2026-10-16 11:00:36 G8L-257 PUSH START ghost-island-rathena fix/G8L-257-prod-only-files @8378268 (batch1+2, model=none effort=none, by Codex Cli 管家)
+
 ## 2026-10-16 10:59 (Taipei) G8L-211 REVIEW START r6
 - PR #211 head 3c56684b（累積 6c0cfd4c..3c56684b）雙審 Codex model=gpt-6.1-sol effort=ultra（logic、perf），read-only worktree，輸出 E:\codex-task-data\rv-web-211-r6\。
 - 驗 r5 MAJOR 修正、09:25 六條方向、10:25 斷線五條、鎖定不打 /api/state、只有可見分頁重連、先 full 再解鎖、中文字串無 ? 損壞。不合併。
