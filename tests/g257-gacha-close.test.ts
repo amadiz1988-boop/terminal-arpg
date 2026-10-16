@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { createHubReturn } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 
 const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const app = read('ops/ro-stack/dashboard/poc/gacha-v1/app.js');
@@ -30,25 +31,74 @@ describe('G8L-257 gacha result X', () => {
     }
   });
 
-  it('opens the World Tree tab without claiming a teleport lock or showing a mask', async () => {
+  it.each(['prt_fild08', 'g8l_hub'])('waits for a delayed module listener before returning from %s', async (map) => {
     const returnPage = dashboard.match(/^async function returnToWorldTreePage\(\) \{[^]*?^}/m)![0];
-    const press = hub.match(/  const press = async \(event\) => \{[^]*?^  };/m)![0];
-    let opens = 0, trips = 0;
+    const moduleUrl = returnPage.match(/await import\('([^']+)'\)/)![1];
+    expect(read('ops/ro-stack/dashboard/index.html')).toContain(`src="/${moduleUrl.slice(2)}"`);
+    let opens = 0, posts = 0, reads = 0, shows = 0, hides = 0;
+    let release!: () => void, load!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const moduleGate = new Promise<void>(resolve => { load = resolve; });
+    const pending: Promise<void>[] = [];
+    const entry = new class extends EventTarget {
+      addEventListener(type: string, listener: EventListener) {
+        super.addEventListener(type, event => { pending.push(Promise.resolve(listener(event))); });
+      }
+      dispatchEvent(event: Event) { opens++; return super.dispatchEvent(event); }
+    }();
+    let flow!: ReturnType<typeof createHubReturn>;
     const context = {
       gameEntryBootstrap: true,
       $: () => ({ classList: { contains: () => false } }),
-      enterGame: async () => {},
-      CustomEvent: class { detail: unknown; constructor(_type: string, init: { detail: unknown }) { this.detail = init.detail; } },
-      document: { querySelector: () => ({ dispatchEvent: async (event: unknown) => { opens++; await pressFn(event); } }) },
-      button: null, worldTreeReturn: { run: async () => { trips++; } },
-      currentCharId: () => 150111, sync: () => {},
+      enterGame: async () => {}, CustomEvent,
+      document: { querySelector: (selector: string) => selector === '#returnWorldTree' ? null : entry,
+        querySelectorAll: () => [entry] },
+      window: { getServiceEntryIdentity: () => 150111 },
+      teleportLock: { held: false, claim: () => ({}), owns: () => true, release() {} },
+      domOverlay: () => ({ show: () => { shows++; }, hide: () => { hides++; } }), toast() {}, setInterval() {},
+      createHubReturn: (options: object) => (flow = createHubReturn({
+        ...options, storage: { length: 0, clear() {}, key: () => null,
+          getItem: () => null, setItem() {}, removeItem() {} }, newId: () => 'g257-return',
+        request: async (path: string, options: { body?: string } = {}) => {
+          if (path === '/api/world-map-teleport') {
+            posts++;
+            expect(JSON.parse(options.body!)).toEqual({ mapId: 'g8l_hub', requestId: 'g257-return', preservePendingTeleport: true });
+            await gate;
+            return { command: { commandId: 'g257-return', charId: 150111, status: 'CONFIRMED',
+              controller: { liveStatus: { fresh: true, map: 'g8l_hub' }, agentMode: 'PERSISTENT_IDLE' } } };
+          }
+          if (path.endsWith('/controller')) {
+            expect(++reads).toBe(1);
+            return { liveStatus: { fresh: true, map }, agentMode: 'PERSISTENT_IDLE' };
+          }
+          throw new Error('Unexpected post-action read: ' + path);
+        },
+      })),
+      loadReturnModule: async () => {
+        await moduleGate;
+        // Execute the module's actual initialization and addEventListener wiring only after load resolves.
+        runInNewContext(hub.slice(hub.indexOf('export const worldTreeReturn =')).replaceAll('export ', ''), context);
+      },
     };
-    const pressFn = runInNewContext(press + '\npress', context);
-    await runInNewContext(returnPage + '\nreturnToWorldTreePage()', context);
+    const returning = runInNewContext(returnPage.replace(`import('${moduleUrl}')`, 'loadReturnModule()') + '\nreturnToWorldTreePage()', context);
+    await Promise.resolve(); await Promise.resolve();
+    expect(opens).toBe(0);
+    expect(posts).toBe(0);
+    load();
+    await returning;
     expect(opens).toBe(1);
-    expect(trips).toBe(0);
-    await pressFn({});
-    expect(trips).toBe(1); // Ordinary World Tree presses retain their travel behavior.
+    await Promise.resolve(); await Promise.resolve();
+    expect(posts).toBe(map === 'g8l_hub' ? 0 : 1);
+    if (map !== 'g8l_hub') {
+      expect(flow.busy).toBe(true);
+      entry.dispatchEvent(new Event('click'));
+      expect(posts).toBe(1);
+    }
+    release();
+    await Promise.all(pending);
+    expect(flow.busy).toBe(false);
+    expect(shows).toBe(map === 'g8l_hub' ? 0 : 1);
+    expect(hides).toBe(shows);
   });
 
   it('keeps only X reachable through the result overlay without changing its painting', async () => {
@@ -84,15 +134,27 @@ describe('G8L-257 gacha result X', () => {
         socket!.send(JSON.stringify({ id: requestId, method, params }));
       });
       const css = read('ops/ro-stack/dashboard/poc/gacha-v1/styles.css');
-      const baseline = css.replace(/\/\* Preserve the result painting order;[^]*?(?=\.gr-show-stage)/, '');
-      const markup = read('ops/ro-stack/dashboard/poc/gacha-v1/index.html')
+      const baseline = css.replace(/\/\* Finished, transparent particles[^]*?\.gr-show \.gr-jet \{ pointer-events: none; }\n/, '');
+      const markup = read('ops/ro-stack/dashboard/poc/gacha-v1/live.html')
         .replace(/<link[^>]+>/g, '').replace(/<script[^]*?<\/script>/g, '')
         .replace('<div id="page"></div>', '<div id="page"><button class="pull">抽 1 次</button></div>')
         .replace('<div class="stage-host" id="stageHost"></div>',
-          '<div class="stage-host" id="stageHost"><div class="gr-stage"><div class="gr-show"><div class="gr-show-stage"><div class="gr-show-card">賞</div></div><div class="gr-show-name">測試獎品</div><button class="gr-show-ok">確定</button></div></div></div>');
-      const probe = `<script>document.body.dataset.viewport=innerWidth+','+innerHeight;
+          '<div class="stage-host" id="stageHost"><div class="gr-stage"><div class="gr-panel"></div><div class="gr-flash"></div></div></div>');
+      // Render the actual result DOM, including the full-width foot and decorative effects.
+      const reveal = app.match(/^class GachaReveal \{[^]*?^}/m)![0];
+      const render = `<script>
+        Math.random=()=>0.5;
+        const el=(tag,cls,text='')=>Object.assign(document.createElement(tag),{className:cls,textContent:text});
+        const TIER_RGB={E:'225 225 225'}, icon=()=> 'data:,';
+        ${reveal}
+        GachaReveal.prototype.show.call({results:[{id:6635,tier:'E',name:'鐵匠的祝福',qty:1}],
+          panel:document.querySelector('.gr-panel'),flash:document.querySelector('.gr-flash'),
+          stage:document.querySelector('.gr-stage'), effects:{dispose(){}}, close(){}},0);
+        </script>`;
+      const probe = `(() => {document.body.dataset.viewport=innerWidth+','+innerHeight;
         const x=document.querySelector('#closeBtn'), r=x.getBoundingClientRect();
-        document.body.dataset.x=String(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===x);
+        const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+        document.body.dataset.x=String(hit===x); document.body.dataset.top=hit?.className;
         const ok=document.querySelector('.gr-show-ok'), p=ok.getBoundingClientRect();
         document.body.dataset.ok=String(document.elementFromPoint(p.x+p.width/2,p.y+p.height/2)===ok);
         const win=document.querySelector('.win'), stage=document.querySelector('.stage-host');
@@ -106,27 +168,56 @@ describe('G8L-257 gacha result X', () => {
           blocked &&= !!document.elementFromPoint(r.x+dx,r.y+dy)?.closest('.gr-stage');
         }
         document.body.dataset.blocked=String(blocked);
-        </script>`;
-      for (const size of ['1280,800', '390,844']) {
+        })()`;
+      for (const [size, mobile] of [['1280,800', false], ['390,844', false], ['390,844', true]] as const) {
         const [width, height] = size.split(',').map(Number);
-        await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 500 });
+        await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 3 : 1, mobile });
+        await call('Emulation.setTouchEmulationEnabled', { enabled: mobile });
         const screenshots: string[] = [];
         for (const [label, styles] of [['baseline', baseline], ['fixed', css]]) {
-          const html = markup.replace('</head>', '<style>' + styles + '\n* { animation: none !important; }</style></head>') + probe;
-          await call('Page.navigate', { url: 'about:blank' });
-          const tree = await call<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree');
-          await call('Page.setDocumentContent', { frameId: tree.frameTree.frame.id, html });
+          if (label === 'baseline') {
+            // The live failure resized an already-open desktop result into portrait.
+            await call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: mobile ? 3 : 1, mobile });
+            // Keep the real forwards-filled particle end geometry, including its invisible hit box.
+            const html = markup.replace('</head>', '<style>' + styles + '\n* { animation: none !important; transition:none !important; } .gr-jet { transform: translate(var(--x),var(--y)) scale(var(--s)); opacity:0; }</style></head>') + render;
+            await call('Page.navigate', { url: 'about:blank' });
+            const tree = await call<{ frameTree: { frame: { id: string } } }>('Page.getFrameTree');
+            await call('Page.setDocumentContent', { frameId: tree.frameTree.frame.id, html });
+            await call('Runtime.evaluate', { expression: 'document.body.offsetHeight', returnByValue: true });
+            await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 3 : 1, mobile });
+            await call('Runtime.evaluate', { expression: 'new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))', awaitPromise: true });
+          } else {
+            // Compare the same settled document so random effects, focus and rasterization stay fixed.
+            await call('Runtime.evaluate', { expression: `document.querySelector('style').textContent=document.querySelector('style').textContent.replace(${JSON.stringify(baseline)},${JSON.stringify(css)})` });
+          }
+          await call('Runtime.evaluate', { expression: probe });
+          await call('Runtime.evaluate', { expression: `document.fonts.ready.then(()=>new Promise(resolve=>setTimeout(()=>{
+            document.querySelector('.gr-show-ok').focus({preventScroll:true}); requestAnimationFrame(()=>requestAnimationFrame(resolve));
+          },50)))`, awaitPromise: true });
           const dom = (await call<{ result: { value: string } }>('Runtime.evaluate', { expression: 'document.documentElement.outerHTML', returnByValue: true })).result.value;
           screenshots.push((await call<{ data: string }>('Page.captureScreenshot', { format: 'png' })).data);
           if (label === 'fixed') {
-            expect(dom, size).toContain('data-x="true"');
+            expect(dom.match(/<body[^>]*>/)?.[0], size).toContain('data-x="true"');
             expect(dom, size).toContain('data-blocked="true"');
+            await call('Runtime.evaluate', { expression: `document.querySelector('#closeBtn').onclick=()=>document.body.dataset.clicked='true'` });
+            const point = (await call<{ result: { value: { x: number; y: number } } }>('Runtime.evaluate', {
+              expression: `(()=>{const r=document.querySelector('#closeBtn').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`, returnByValue: true,
+            })).result.value;
+            await call('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
+            await call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 });
+            expect((await call<{ result: { value: string } }>('Runtime.evaluate', {
+              expression: 'document.body.dataset.clicked', returnByValue: true,
+            })).result.value).toBe('true');
+          } else if (width === 390) {
+            expect(dom.match(/<body[^>]*>/)?.[0], 'original portrait particle obstruction').toContain('data-top="gr-jet"');
           }
           expect(dom, size).toContain('data-below="true"');
           expect(dom, size).toContain('data-ok="true"');
           expect(dom, size).toContain('data-viewport="' + size + '"');
         }
-        expect(screenshots[1], size).toBe(screenshots[0]);
+        if (process.env.G257_EVIDENCE_DIR) screenshots.forEach((png, i) => writeFileSync(
+          join(process.env.G257_EVIDENCE_DIR!, `${size}-${mobile}-${i}.png`), Buffer.from(png, 'base64')));
+        expect(screenshots[1] === screenshots[0], size + ' painting unchanged').toBe(true);
       }
     } finally {
       socket?.close();

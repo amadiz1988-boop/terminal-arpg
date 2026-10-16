@@ -87,6 +87,8 @@ body.shock .bg video.main { transform: translate(var(--shock-dx), var(--shock-dy
 #closeBtn { anchor-name: --gacha-close; }
 body:has(.gr-show) .gr-stage, .gr-show { pointer-events: none; }
 .gr-show > * { pointer-events: auto; }
+/* Finished, transparent particles can overlap the portrait titlebar X. */
+.gr-show .gr-jet { pointer-events: none; }
 body:has(.gr-show) .gr-stage::before,
 body:has(.gr-show) .gr-stage::after,
 .gr-show::before, .gr-show::after {

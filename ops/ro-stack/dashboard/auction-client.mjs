@@ -37,6 +37,13 @@ export function auctionProjection(raw) {
   return state;
 }
 
+// G8L-112: Native sends reason "OK" on success; only real reasons are shown.
+const shownReason = (reason) => Boolean(reason) && reason !== 'OK';
+export function auctionResultLines(result, message) {
+  return [`指令 ${result.commandId}`, ...(shownReason(result.reason) ? [message(result.reason)] : []),
+    ...(result.ops || []).map((op, index) => `附件／步驟 ${index + 1}：${op.outcome || '待確認'}${shownReason(op.reason) ? '，' + op.reason : ''}`)];
+}
+
 export function createAuctionClient({ fetcher = fetch, storage = sessionStorage, uuid = () => crypto.randomUUID() } = {}) {
   let raw = null, busy = false, filter = {}, latestRead = 0;
   const key = () => `auction-command:${raw.accountId}:${raw.charId}`;
@@ -55,35 +62,58 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
     if (serial === latestRead) raw = value;
     return raw;
   }
-  async function reconcile() {
+  function acceptPush(snapshot) {
+    if (!snapshot || (raw && (snapshot.charId !== raw.charId || snapshot.accountId !== raw.accountId))) return false;
+    if (!Array.isArray(snapshot.mail) || !Array.isArray(snapshot.attachments) || !snapshot.items) return false;
+    latestRead += 1; // An in-flight opening read cannot overwrite this push.
+    raw = snapshot;
+    return true;
+  }
+  async function settle(command) {
     const p = pending(); if (!p) return null;
     let result = { state: 'PENDING', commandId: p.commandId, ops: [] };
-    {
-      try {
-        let { command } = await request(`/api/ro/agents/${raw.charId}/ownership/commands/${p.commandId}`);
-        if (['QUEUED','ACCEPTED'].includes(command?.status)) command = await waitForCommand(commandResults(), p.commandId) ?? command;
-        const receipt = parseAuctionReceipt(command.receipt, { ...p, accountId: raw.accountId, charId: raw.charId });
-        await refresh();
-        let state = auctionCompletion(command, receipt, raw);
-        if (state === 'AWAITING_RECORD_READBACK' && command.status === 'CONFIRMED' && command.recordReadback === true) state = 'CONFIRMED';
-        // PA admission can reject before creating an intent/receipt.
-        if (!receipt && command.status === 'REJECTED' && command.commandId === p.commandId && command.action === p.action && command.charId === raw.charId) state = 'REJECTED';
-        result = { state, commandId: p.commandId, reason: command.reasonCode || receipt?.reason, ops: receipt?.ops || [] };
-        if (['CONFIRMED', 'REJECTED'].includes(state)) { storage.removeItem(key()); return result; }
-        if (state === 'UNCERTAIN') return result;
-      } catch (error) { result.reason = error.message; }
-    }
+    const matches = row => row?.commandId === p.commandId && row.charId === raw.charId && row.action === p.action;
+    const project = command => {
+      if (!matches(command)) return result;
+      acceptPush(command.snapshot);
+      const receipt = parseAuctionReceipt(command.receipt, { ...p, accountId: raw.accountId, charId: raw.charId });
+      let state = auctionCompletion(command, receipt, raw);
+      if (state === 'AWAITING_RECORD_READBACK' && command.status === 'CONFIRMED' && command.recordReadback === true) state = 'CONFIRMED';
+      // PA admission can reject before creating an intent/receipt.
+      if (!receipt && command.status === 'REJECTED') state = 'REJECTED';
+      const reason = command.reasonCode || receipt?.reason;
+      // G8L-112: Native reports UNCERTAIN + AUCTION_SAVE_PENDING while the character
+      // save that commits the command is still in flight. Await its push;
+      // this interim receipt is not a final manual-review state.
+      if (state === 'UNCERTAIN' && reason === 'AUCTION_SAVE_PENDING') state = 'PENDING';
+      return { state, commandId: p.commandId, reason, ops: receipt?.ops || [] };
+    };
+    const finished = value => ['CONFIRMED', 'REJECTED', 'UNCERTAIN'].includes(value.state);
+    try {
+      result = project(command);
+      if (!finished(result)) {
+        const pushed = await waitForCommand(commandResults(), p.commandId, {
+          until: row => matches(row) && finished(project(row)),
+        });
+        if (pushed) result = project(pushed);
+      }
+      if (['CONFIRMED', 'REJECTED'].includes(result.state)) storage.removeItem(key());
+    } catch (error) { result.reason = error.message; }
     return result;
+  }
+  async function reconcile() {
+    const p = pending(); if (!p) return null;
+    try {
+      // One read for an explicit result check or page opening; later results are pushed.
+      const {command} = await request(`/api/ro/agents/${raw.charId}/ownership/commands/${p.commandId}`);
+      return settle(command);
+    } catch (error) {
+      return {state: 'PENDING', commandId: p.commandId, reason: error.message, ops: []};
+    }
   }
   return {
     get raw() { return raw; }, get pending() { return raw ? pending() : null; },
-    acceptPush(snapshot) {
-      if (!snapshot || (raw && (snapshot.charId !== raw.charId || snapshot.accountId !== raw.accountId))) return false;
-      if (!Array.isArray(snapshot.mail) || !Array.isArray(snapshot.attachments) || !snapshot.items) return false;
-      latestRead += 1; // An in-flight opening read cannot overwrite this push.
-      raw = snapshot;
-      return true;
-    },
+    acceptPush,
     get pendingText() { return raw ? pendingText() : null; }, refresh, reconcile,
     async sendText(fields) {
       if (!raw) throw new Error('login_required');
@@ -102,8 +132,6 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
       if (receipt.confirmed !== true || receipt.requestId !== body.requestId)
         throw new Error('MAIL_TEXT_PENDING');
       storage.removeItem(textKey());
-      // Delivery is committed even if a later mailbox refresh fails.
-      try { await refresh(); } catch {}
       return receipt;
     },
     async command(action, fields) {
@@ -115,16 +143,17 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
       busy = true;
       try {
         storage.setItem(key(), JSON.stringify({ commandId: body.commandId, action }));
-        try { await request(`/api/ro/agents/${raw.charId}/ownership/commands`, body); }
+        let response;
+        try { response = await request(`/api/ro/agents/${raw.charId}/ownership/commands`, body); }
         catch (error) {
           // An explicit validation/access rejection means this request was not
           // queued. Network/5xx and 409 retain the key for read-only recovery.
           if ([400, 401, 403, 422].includes(error.status)) { storage.removeItem(key()); throw error; }
         }
-        return await reconcile();
+        return await settle(response?.command);
       } finally { busy = false; }
     },
-    async write(kind, body) { const receipt = await request('/api/auction/' + kind, body); await refresh(); return receipt; },
+    async write(kind, body) { return request('/api/auction/' + kind, body); },
     claims(atts) { return atts.map((a) => ({ attachmentId: a.id, version: a.version, claimId: uuid() })); },
   };
 }

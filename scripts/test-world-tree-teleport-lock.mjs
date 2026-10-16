@@ -58,6 +58,43 @@ const worldTreeDom = () => fakeDom([
 ]);
 const memory = () => { const map = new Map();
   return {map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k)}; };
+
+test('automatic return only settles takeover from confirmed teleport and coherent newer live revision', async () => {
+  for (const interim of [
+    {command:{status:'QUEUED'}, revision:9, liveRevision:9, fresh:true},
+    {command:{status:'CONFIRMED'}, revision:9, liveRevision:9, fresh:true},
+    {command:{status:'CONFIRMED', resultingRevision:8}, revision:8, liveRevision:8, fresh:true},
+    {command:{status:'CONFIRMED', resultingRevision:8}, revision:9, liveRevision:7, fresh:true},
+    {command:{status:'CONFIRMED', resultingRevision:8}, revision:9, liveRevision:9, fresh:false},
+  ]) {
+    const lock = createTeleportLock({root:worldTreeDom()}), storage = memory();
+    let waited = false, visible = false, reads = 0, posts = 0;
+    const back = createHubReturn({lock, storage, commandPollMs:0,
+      newId:() => '123e4567-e89b-42d3-a456-426614174000',
+      overlay:{show() { visible = true; }, hide() { visible = false; }},
+      wait:async () => {
+        assert.equal(lock.held, true);
+        assert.equal(visible, true);
+        assert.equal(storage.map.size, 1);
+        assert.equal(waited, false, 'one bounded wait before coherent takeover');
+        waited = true;
+      },
+      request:async (path) => {
+        if (path === '/api/world-map-teleport') { posts++; return {command:{commandId:'c1'}}; }
+        if (path.includes('/ownership/commands/'))
+          return {command:waited ? {status:'CONFIRMED', resultingRevision:8} : interim.command};
+        if (++reads === 1) return {liveStatus:{fresh:true, map:'prontera'}};
+        return {revision:waited ? 9 : interim.revision, agentMode:'PERSISTENT_IDLE',
+          liveStatus:{fresh:waited || interim.fresh, map:'payon', revision:waited ? 9 : interim.liveRevision}};
+      }});
+    assert.equal((await back.run(2, {preservePendingTeleport:true})).status, 'SUPERSEDED');
+    assert.equal(waited, true, JSON.stringify(interim));
+    assert.equal(lock.held, false);
+    assert.equal(visible, false);
+    assert.equal(storage.map.size, 0);
+    assert.equal(posts, 1);
+  }
+});
 const CHAR = 150069;
 const AWAY = {liveStatus: {fresh: true, map: 'prt_fild08'}, agentMode: 'AUTO_FARM'};
 const HUB_IDLE = {liveStatus: {fresh: true, map: 'g8l_hub'}, agentMode: 'PERSISTENT_IDLE'};
@@ -553,10 +590,10 @@ test('every teleport launcher sends a request id and the server threads it into 
   const app = dash('app.js'), dashboard = read('../ops/ro-stack/dashboard.mjs'), back = dash('world-tree-return.mjs');
   assert.equal((app.match(/JSON\.stringify\(\{ mapId, requestId: crypto\.randomUUID\(\) \}\)/g) ?? []).length, 2,
     'World Map town and farm submits');
-  assert.match(back, /intent = \{charId, requestId:newId\(\)\};\s*storage\.setItem\(hubReturnPendingKey\(charId\), JSON\.stringify\(intent\)\);/);
-  assert.match(back, /body:JSON\.stringify\(\{mapId:HUB_MAP, requestId\}\)/);
-  for (const kind of ['farm', 'town'])
-    assert.match(dashboard, new RegExp(`queueManualRainbowIntent\\(account, body\\.mapId, '${kind}', body\\.requestId\\)`));
+  assert.match(back, /intent = \{charId, requestId:newId\(\)\};\s*(?:if \(preservePendingTeleport\) intent\.preservePendingTeleport = true;\s*)?storage\.setItem\(hubReturnPendingKey\(charId\), JSON\.stringify\(intent\)\);/);
+  assert.match(back, /body:JSON\.stringify\(\{mapId:HUB_MAP, requestId,/);
+  assert.match(dashboard, /queueManualRainbowIntent\(account, body\.mapId, 'farm', body\.requestId\)/);
+  assert.match(dashboard, /queueManualRainbowIntent\(account, body\.mapId, 'town', \{\s*requestId: body\.requestId, preservePendingTeleport: body\.preservePendingTeleport === true,\s*}\)/);
   for (const action of ['prepare_farm_switch', 'world_map_teleport'])
     assert.match(dashboard, new RegExp(`\\{ action: '${action}', expectedRevision: Number\\(controller\\.revision\\), commandId \\}`));
   assert.match(dashboard, /const commandId = teleportStepCommandId\(requestId, 'teleport'\);/);
@@ -593,11 +630,12 @@ function dashboardWorld() {
     const status = () => ({available: true, controller: 'SERVER_AGENT', agentMode: world.mode, revision: world.revision});
     const api = runInNewContext(`${rainbowSource}\n({queueManualRainbowIntent})`, {
       createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId,
-      HttpError: FakeHttpError, farmOperations, pendingRelocations: new Map(), deferredFarmResume: new Map(),
+      HttpError: FakeHttpError, farmOperations, pendingRelocations: new Map(), deferredFarmResume: new Map(), relocationRequests: new Set(),
       randomUUID: () => crypto.randomUUID(), LIVE_STATUS_MAX_AGE_MS: 15000, SERVER_AGENT_OWNER: 'SERVER_AGENT',
       playerWorldMapProjection: {farmRows: new Map(), townRows: new Map([['g8l_hub', {kind: 'town', townTeleportAvailable: true}]])},
       persistedRelocationPath: () => 'relocation.json', writeJsonAtomic: async (_, value) => { world.marker = value; },
       readPersistedRelocation: async () => world.marker,
+      clearPersistedRelocation: async () => { world.marker = null; },
       readCharacterControllerStatus: async () => status(),
       readPersistentAgentLiveStatusRow: async () => ({resident: true, ageMs: 0, revision: world.revision, hp: 100,
         runtimePhase: world.phase}),

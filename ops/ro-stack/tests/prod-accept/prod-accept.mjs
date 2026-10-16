@@ -113,7 +113,9 @@ export async function executeStep(page, step, context) {
       const start = performance.now();
       for (;;) {
         const raw = step.attr ? await target.getAttribute(step.attr) : await target.innerText();
-        const actual = raw === null || raw.trim() === '' ? NaN : Number(raw.trim());
+        const normalized = raw?.trim() ?? '';
+        const actual = /^-?(?:\d+|\d{1,3}([, \u00a0\u202f\u3000])\d{3}(?:\1\d{3})*)(?:\.\d+)?$/.test(normalized)
+          ? Number(normalized.replace(/[, \u00a0\u202f\u3000]/g, '')) : NaN;
         const pass = Number.isFinite(actual) && (step.compare === 'gte' ? actual >= step.expected : step.compare === 'lte' ? actual <= step.expected : actual === step.expected);
         if (pass) { context.row.actual = actual; break; }
         if (performance.now() - start >= timeout) throw Error('NUMBER_MISMATCH');
