@@ -1,3 +1,9 @@
+## 2026-10-16 23:20 (Taipei) — G8L-285 START review (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- (1) Native PR #61 ghost-island-rathena head 30527fc4 vs CONTRACT-combat-frame.md, incl. B1 (combat_forget → why=FORGOTTEN gap), deviation: base on every SUB.
+- (2) Web PR #222 terminal-arpg fix/G8L-285-combat-log head dccc5153 contract check: base-on-every-SUB (cs reset, eventId dedup, no dup LOG), gap incl. FORGOTTEN; push-only rules.
+- Read-only; no push/merge/deploy. Authorized by 專案管家 (standing grant).
+
 ## G8L-211 I-18 STEP2 RESULT | 2026-10-16 23:12:43 +08:00
 
 model=gpt-6.1-sol effort=high，已核對 run2.ps1。I-18 維持 OPEN，本輪結果 BLOCKED_BY_219。PROMPT2.md 明定必要檔案與 #219 重疊即停止，已在產品修改前執行此停止條款。
