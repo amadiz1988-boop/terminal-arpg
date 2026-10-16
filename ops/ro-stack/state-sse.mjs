@@ -327,6 +327,7 @@ export class StateSseBroker {
 
   // Index by character: one full visits only its viewers, with no global recompute fan-out.
   publish(event) {
+    if (event.type === 'released') return; // Local cache lifecycle, never a Native wire frame.
     this.metrics.published += 1;
     if (this.trace && event.ts) this.sample('hub-to-dashboard', this.clock() - Number(event.ts));
     const targets = this.byCharacter.get(event.cid);

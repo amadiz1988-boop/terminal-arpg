@@ -313,6 +313,7 @@ export class PaNotifyRelay {
     if (channel.retry) this.clearTimer(channel.retry);
     this.channels.delete(characterId);
     this.transport.unsubscribe(characterId, channel.token);
+    this.emit({ type: 'released', cid: characterId });
   }
 
   // The hub says another connection holds the character now: forget our subscription, tell the broker.
@@ -322,6 +323,7 @@ export class PaNotifyRelay {
       if (channel.retry) this.clearTimer(channel.retry);
       this.channels.delete(cid);
       this.transport.drop?.(cid);
+      this.emit({ type: 'released', cid });
     }
     for (const listener of this.takenListeners) listener({ cid, token });
   }

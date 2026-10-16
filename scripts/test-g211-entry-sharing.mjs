@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createWebAuthSession} from '../ops/ro-stack/web-auth-session.mjs';
+import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache,
   restrictChatCapability} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 
@@ -51,7 +52,7 @@ function rig() {
   const connect = vm.runInContext(slice('async function sessionAccount(request, connect = false)', '// C6:') + '; sessionAccount', context);
   const chat = vm.runInContext('connectionChatCache', context);
   const observation = vm.runInContext('connectionObservationCache', context);
-  return {pool, calls, auth, chat, observation, connect: id => connect({token: String(id)}, true),
+  return {pool, calls, auth, chat, observation, listener: event => listener(event), connect: id => connect({token: String(id)}, true),
     domainCalls: () => calls.filter(c => !c.statement.includes('FROM web_sessions')).length,
     authCalls: () => calls.filter(c => c.statement.includes('FROM web_sessions')).length,
     revoke() {revoked = true;}, expire() {now = 1000001;},
@@ -157,16 +158,56 @@ test('round7 failed load is shared and retried only by a later admission', async
   assert.equal(calls, 2);
 });
 
-test('round7 new epoch invalidates cold data without SQL; only the next admission loads it', async () => {
+test('round8 new epoch rebuilds from service push without another admission or SQL', async () => {
   const h = rig(), a = await h.connect(7);
   h.emit({type: 'full', cid: 7, epoch: 'e1'});
   h.emit({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 99}}});
   h.emit({type: 'full', cid: 7, epoch: 'e2'});
   assert.equal(await h.observation.read(a), null);
   assert.equal(h.domainCalls(), 8);
+  h.emit({type: 'service', cid: 7, epoch: 'e2', state: {onboarding: {step: 2}, questRuntime: {revision: 2}}});
+  assert.equal((await h.observation.read(a)).onboarding.step, 2);
+  assert.equal((await h.observation.read(a)).questRuntime.revision, 2);
+  assert.equal((await h.observation.read(a)).edenProgress, undefined, 'old epoch baseline stays discarded');
+  assert.equal(h.domainCalls(), 8, 'push rebuild never loads SQL');
+  await h.connect(7);
+  assert.equal(h.domainCalls(), 8, 'another active viewer shares the rebuilt projection');
+});
+
+test('round8 last relay viewer release evicts baseline; same epoch admission reloads once', async () => {
+  const h = rig(), a = await h.connect(7);
+  const relay = new PaNotifyRelay({transport: {onEvent() {}, onState() {}, subscribe() {}, unsubscribe() {}}});
+  relay.onEvent(h.listener);
+  relay.subscribe(7, 'same'); relay.subscribe(7, 'same');
+  h.emit({type: 'full', cid: 7, epoch: 'e1'});
+  h.emit({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 99}}});
+  relay.unsubscribe(7);
+  await h.connect(7);
+  assert.equal(h.domainCalls(), 8, 'remaining relay ref preserves shared admission');
+  relay.unsubscribe(7);
+  assert.equal(await h.observation.read(a), null, 'no baseline survives unobserved interval');
   await Promise.all([h.connect(7), h.connect(7)]);
-  assert.equal(h.domainCalls(), 16);
+  h.emit({type: 'full', cid: 7, epoch: 'e1'});
+  assert.equal(h.domainCalls(), 16, 'fresh entry loads once even with the same epoch');
   assert.equal((await h.observation.read(a)).onboarding.step, undefined);
+});
+
+test('round8 epoch switch during pending admission discards late old SQL and stale pushes', async () => {
+  let finish, calls = 0;
+  const cache = createConnectionObservationCache({load: () => {calls++; return new Promise(r => {finish = r;});},
+    state: () => null, reset: () => null});
+  const a = {accountId: 1, characterId: 7}, pending = cache.connect(a);
+  await Promise.resolve(); await Promise.resolve();
+  cache.accept({type: 'full', cid: 7, epoch: 'e1'});
+  cache.accept({type: 'full', cid: 7, epoch: 'e2'});
+  cache.accept({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 99}}});
+  assert.equal(await cache.read(a), null);
+  cache.accept({type: 'service', cid: 7, epoch: 'e2', state: {onboarding: {step: 2}}});
+  finish({onboarding: {step: 1}, edenProgress: {stale: true}}); await pending;
+  const view = await cache.read(a);
+  assert.equal(view.onboarding.step, 2);
+  assert.equal(view.edenProgress, undefined);
+  assert.equal(calls, 1);
 });
 
 test('round7 gone during a pending load cannot restore the old baseline or delete a newer admission', async () => {

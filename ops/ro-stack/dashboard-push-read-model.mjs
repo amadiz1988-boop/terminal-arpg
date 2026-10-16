@@ -3,7 +3,7 @@ export function createPushReadModel({mirror, now = Date.now}) {
   const cold = new Map();
   function accept(event) {
     const id = Number(event.cid), previous = cold.get(id);
-    if (event.type === 'gone') { cold.delete(id); return; }
+    if (event.type === 'gone' || event.type === 'released') { cold.delete(id); return; }
     // A reconnect full replaces the old auxiliary baseline, including absent fields.
     if (event.type === 'full') cold.set(id, {epoch: event.epoch});
     const entry = cold.get(id) ?? {epoch: event.epoch};
@@ -98,15 +98,23 @@ function createCharacterBaseline(load) {
       const entry = cache.get(key(account));
       if (!entry) return null;
       await entry.pending;
-      return cache.get(key(account)) === entry ? entry : null;
+      return cache.get(key(account)) === entry && !entry.invalidated ? entry : null;
     },
     accept(event, update = () => {}) {
-      if (!['full', 'gone', 'service', 'reset'].includes(event.type)) return;
-      for (const [name, entry] of cache) if (entry.cid === Number(event.cid)) {
-        if (event.type === 'gone' || (event.type === 'full' && entry.epoch && entry.epoch !== event.epoch)) {
+      if (!['full', 'gone', 'released', 'service', 'reset'].includes(event.type)) return;
+      for (let [name, entry] of cache) if (entry.cid === Number(event.cid)) {
+        if (event.type === 'gone' || event.type === 'released') {
           cache.delete(name);
         } else {
-          if (event.type === 'full') entry.epoch = event.epoch;
+          if (event.type === 'full') {
+            if (entry.epoch && entry.epoch !== event.epoch) {
+              // Retain admission identity, discard every old-epoch value and pending load.
+              entry = {cid: entry.cid, pending: Promise.resolve(), invalidated: true};
+              cache.set(name, entry);
+            }
+            entry.epoch = event.epoch;
+          } else if (entry.epoch !== event.epoch) continue;
+          if (event.type === 'service' && event.state) entry.invalidated = false;
           update(entry, event);
         }
       }
@@ -151,11 +159,11 @@ export function createConnectionObservationCache({load, state, reset, now = Date
     async read(account) {
       const entry = await cache.read(account);
       if (!entry) return null;
-      const baseline = entry.value.value;
+      const baseline = entry.value?.value ?? {};
       const pushed = {...entry.state, ...state(account.characterId)};
       return {...baseline, ...pushed, edenProgress: pushed?.eden ?? pushed?.edenProgress ?? baseline.edenProgress,
         reset: reset(account.characterId) ?? advanceResetCooldown(entry.reset ?? baseline.reset,
-          now() - (entry.resetAt ?? entry.value.at))};
+          now() - (entry.resetAt ?? entry.value?.at ?? now()))};
     },
   };
 }
