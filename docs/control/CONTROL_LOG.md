@@ -1,3 +1,13 @@
+## 2026-10-17 01:17 +08:00 | 開始
+- Linear 任務：G8L-211
+- 做了什麼：依使用者明確授權，由 Project Control 10 接手中控，核對現有 Codex／Claude CLI 的任務、程序與輸出，沿現有工作線推進修復及完整驗收。model=gpt-6-astra effort=medium（本次 session turn_context 已核對）。
+- 動到的分支和 commit SHA：產品分支尚未修改；交接基準 main c6c9107cdd58099fab5db3b4e67951e82e9d29b3；本窗 docs/G8L-233-prod-baseline 745ed9cfa35673d1a727f278c737b67734a8470a。
+- 推送結果：產品提交尚未執行；本筆日誌推送與同步結果於完成後回報。
+- 有沒有部署：沒有。
+- 測試結果：沒跑；既有驗收 FAIL，不能宣稱完成。
+- 下一步打算做什麼：正常在途不打斷，idle 先讀原因再一次完整續作；先修既有缺陷，沿審查、部署與工具及 Browser 驗收接續。
+- 需要使用者決定的事：回世界樹補滿血、Linear 升級與卡名待決；本次維持既定行為，不以此停止獨立修復。
+
 ## 2026-10-17 01:16 (Taipei) G8L-211 RESULT RCA active 1500ms + roBrowser Q2/Q4 (read-only, code conclusions)
 - model=grok-bot-executor effort=default (claude-opus-5-5 not available to executor). Native d6ec39bc, Web 10619bbc8. No code/prod/DB/8788.
 - 1500ms: start/stop farm transitions immediately (no tick/walk/cooldown). Suspects: A) wake poll runs per-runtime sync SQL loop (authority_read.inc:139-286) before process_commands (:287) -> O(resident N); B) live_status forced write only inside notify_confirmed (persistent_agent.cpp:766-769) else next-poll 1000ms throttled export (authority_read.inc:143) -> 1000-2000ms uniform. Fix M1 force export on start/stop confirm; M2 process_commands before per-runtime loop on wake. CMD_TRACE fields + frame 'mt' (mutation ms) proposed. Doc: E:\codex-task-data\g211-measure\RCA-active-1500ms.md
