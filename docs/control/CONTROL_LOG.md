@@ -1,3 +1,7 @@
+## 2026-10-16 08:56:03 (UTC+8) G8L-211 CORRECTION snapback r4-r7 PUSH START missing (事後更正)
+
+更正：fix/G8L-211-position-snapback 8fe79746 -> 3a131c8f（r4 9b0e08cf、r5 79e76f4a、r6 c24a42cf、r7 3a131c8f）只有 08:38:15 的 PUSH RESULT（clog commit 1568733f）在 origin/control-log 上，沒有 PUSH START。Linear 引用的 clog fcf12ce0（08:38:05「snapback r4-r7 PUSH START」）只在本機，不在 origin/control-log 任何歷史中，GitHub 上查不到。請以 1568733f 為準。本條只新增，不改舊條目。
+
 ## 2026-10-16 08:55:44 (UTC+8) G8L-211 START r9 (PR #211, on 9979dcdc): cold whitelist ruling + Codex round-3
 
 主動通知討論 08:54: keep NOT refreshing updatedAt/freshness/authoritativeAt; remove supplyCycle and questRuntime from cold whitelist (server strip + client filter); transitional reload never touches state (補給中/待機中, start/stop buttons). Codex r3 on 3a131c8f: (1) kills/exp/level update via 30 s cold reload while viewed, test; (2) command hints linger -> cid-less wake reloads every hinted char; wake only the changed char, clear hint at command end, overlapping multi-char test; (3) hint deleted at 10 s but command waits up to 12 s; keep hint until command ends, late-result test; (4) OFFLINE shows 離線 -> 待機中 per 07:53 ruling, test. Sonnet 5.5 medium fix, Opus 5.5 medium verify. One push, no force, no merge/deploy/reviews.
