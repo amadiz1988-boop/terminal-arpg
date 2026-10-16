@@ -1,3 +1,8 @@
+## 2026-10-16 23:49 (Taipei) G8L-285 START re-review aid=0 (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- Web PR #222 terminal-arpg head d216591e (from 82ae56c5): fix MINOR from rv-native-61-r2 (combat-frame.mjs accepts aid=0 as unknown, still rejects missing/invalid aid; new test). node --test g285-combat-frame + pa-notify-relay 39/39 PASS, git diff --check clean. Independent re-review scoped to this diff on pushed SHA.
+- Read-only review; no merge/deploy. Authorized by 專案管家 (standing grant).
+
 ## 2026-10-16T23:48:34+08:00 | G8L-211 | RESULT round9
 
 不確定事項：Production preload 15.7 秒實際歸因尚未量測，留待下次正式重啟觀察。Browser、真實 Player、Production 驗收未執行；Gate2 第 5 項未重測、未調整。
