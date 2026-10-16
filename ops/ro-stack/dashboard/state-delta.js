@@ -536,15 +536,25 @@
       },
       latest: (commandId) => seen.get(String(commandId))?.command ?? null,
       forget(commandId) { seen.delete(String(commandId)); },
-      wait(commandId, { timeoutMs = 60_000, until = isTerminal, onUpdate = null } = {}) {
+      // timeoutMs: null retains an observer until completion or explicit cancellation.
+      wait(commandId, { timeoutMs = 60_000, until = isTerminal, onUpdate = null, signal = null } = {}) {
         const id = String(commandId);
         return new Promise((resolve) => {
-          let timer = null;
-          const finish = (value) => { clearTimer(timer); waiters.get(id)?.delete(listener); if (!waiters.get(id)?.size) waiters.delete(id); resolve(value); };
+          let timer = null, finished = false;
+          const finish = (value) => {
+            if (finished) return;
+            finished = true;
+            clearTimer(timer); signal?.removeEventListener('abort', cancel);
+            waiters.get(id)?.delete(listener); if (!waiters.get(id)?.size) waiters.delete(id);
+            resolve(value);
+          };
+          const cancel = () => finish(null);
           const listener = (command) => { onUpdate?.(command); if (until(command)) finish(command); };
+          if (signal?.aborted) { finish(null); return; }
           if (!waiters.has(id)) waiters.set(id, new Set());
           waiters.get(id).add(listener);
-          timer = setTimer(() => finish(null), timeoutMs);
+          signal?.addEventListener('abort', cancel, { once: true });
+          if (timeoutMs !== null) timer = setTimer(() => finish(null), timeoutMs);
           const earlier = seen.get(id)?.command;
           if (earlier) listener(earlier);
         });

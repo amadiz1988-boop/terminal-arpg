@@ -7228,6 +7228,7 @@ async function selectWorldMap(mapId) {
     };
     submit.onclick = async () => {
       if (!worldMapTravelPresentation?.beginSubmission()) return;
+      const travelSignal = worldMapTravelLifetime.signal;
       submit.disabled = true;
       apply.disabled = true;
       try {
@@ -7236,6 +7237,7 @@ async function selectWorldMap(mapId) {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ mapId, requestId: crypto.randomUUID() }), // G8L-197: one press, one id
         });
+        if (travelSignal.aborted) return;
         if (result.reason === 'ALREADY_ON_TARGET_MAP') {
           worldMapTravelPresentation.preflightRejected();
           confirm.classList.add('hidden');
@@ -7253,6 +7255,7 @@ async function selectWorldMap(mapId) {
           state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
         result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? 300000 : 30000,
         result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? result.command : null);
+        if (travelSignal.aborted) return;
         if (result.reason === 'WORLD_MAP_FARM_START_QUEUED') {
           worldMapTravelPresentation.preflightRejected();
           closeWorldMap();
@@ -7260,14 +7263,17 @@ async function selectWorldMap(mapId) {
           void refresh({ full: false });
         } else {
           await refresh({ full: false });
+          if (travelSignal.aborted) return;
           worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.maps?.find(row => row.map === arrival.player.currentMap)?.name ||
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
         }
       } catch (error) {
+        if (travelSignal.aborted) return;
         if (error?.code === 'NON_JSON_RESPONSE') {
           try {
             const reconciledTarget = await reconcileFarmTargetAfterNonJsonResponse(mapId);
+            if (travelSignal.aborted) return;
             if (reconciledTarget?.mapId === mapId) {
               syncGrindTargetSummary(reconciledTarget);
               renderWorldMapNodes();
@@ -7278,13 +7284,16 @@ async function selectWorldMap(mapId) {
             }
           } catch {}
         }
+        if (travelSignal.aborted) return;
         if (!worldMapTravelPresentation.failed(error))
           worldMapTravelPresentation.preflightRejected();
         confirm.classList.add('hidden');
         showWorldMapNotice(farmTargetBlockedMessage(error.message));
       } finally {
-        submit.disabled = false;
-        apply.disabled = false;
+        if (!travelSignal.aborted) {
+          submit.disabled = false;
+          apply.disabled = false;
+        }
       }
     };
     submit.focus();
@@ -8831,6 +8840,7 @@ function syncAdminSurfaceLink(adminSurface) {
 // G8L-211: nothing polls for the arrival. The wait is settled by what Native pushes (map / phase on the state stream) and a
 // rejection by the pushed `command` row; the only read is the one availability load after the arrival (a user-action result).
 const pushedStateWaiters = new Set();
+let worldMapTravelLifetime = new AbortController();
 function settlePushedStateWaiters() {
   for (const waiter of [...pushedStateWaiters]) waiter();
 }
@@ -8838,29 +8848,41 @@ function pushedPlayerView() {
   const derived = lastState?.derived ?? {}, character = lastState?.character ?? {};
   return { currentMap: derived.map ?? character.map ?? null, phase: derived.runtimePhase ?? derived.phase ?? null };
 }
-async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null) {
+async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command = null) {
+  const signal = worldMapTravelLifetime.signal;
   const player = await new Promise((resolve, reject) => {
+    const commandObserver = new AbortController();
+    let settled = false;
     const settle = (fn, value) => {
+      if (settled) return;
+      settled = true;
       pushedStateWaiters.delete(check);
+      signal.removeEventListener('abort', cancel);
+      commandObserver.abort();
       fn(value);
     };
+    const cancel = () => settle(reject, signal.reason);
     const check = () => { if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
+    signal.addEventListener('abort', cancel, { once: true });
     pushedStateWaiters.add(check);
     // A slow arrival remains pending after the UI cap; only push confirms or rejects it.
     if (command?.commandId) {
       void globalThis.StateDelta?.commands?.wait(command.commandId, {
-        timeoutMs,
-        until: (row) => ['REJECTED', 'FAILED'].includes(row?.status),
+        timeoutMs: null,
+        signal: commandObserver.signal,
+        // This receipt continues recovery; keep observing subsequent authoritative results.
+        until: (row) => ['REJECTED', 'FAILED'].includes(row?.status) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED',
       }).then((row) => {
-        // SUPPLY_RESTART_RETRY_REQUIRED: Web recovery now follows the native paid receipt, so it is not a failure here.
-        if (row && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED') settle(reject, new Error(row.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE'));
+        if (row) settle(reject, new Error(row.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE'));
       });
     }
     check();
   });
-  const response = await fetch('/api/farm-map-availability', { cache: 'no-store' });
+  signal.throwIfAborted();
+  const response = await fetch('/api/farm-map-availability', { cache: 'no-store', signal });
   if (!response.ok) throw new Error('伺服器尚未確認傳送，請查看角色目前地圖');
   const state = await response.json();
+  signal.throwIfAborted();
   farmMapAvailabilityData = state;
   farmMapAvailabilityLoadedAt = Date.now();
   // The availability export can trail the Native push: the pushed map / phase are what the arrival is judged on.
@@ -8913,12 +8935,14 @@ function selectTownWorldMap(mapId) {
   };
   submit.onclick = async () => {
     if (!worldMapTravelPresentation?.beginSubmission()) return;
+    const travelSignal = worldMapTravelLifetime.signal;
     submit.disabled = true;
     try {
       const result = await api('/api/world-map-teleport', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ mapId, requestId: crypto.randomUUID() }), // G8L-197: one press, one id
       });
+      if (travelSignal.aborted) return;
       if (result.reason === 'ALREADY_ON_TARGET_MAP') {
         worldMapTravelPresentation.preflightRejected();
         confirm.classList.add('hidden');
@@ -8931,15 +8955,18 @@ function selectTownWorldMap(mapId) {
       });
       const arrival = await waitForWorldMapAuthority((state) =>
         state.player?.currentMap === mapId);
+      if (travelSignal.aborted) return;
       await refresh({ full: false });
+      if (travelSignal.aborted) return;
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
     } catch (error) {
+      if (travelSignal.aborted) return;
       if (!worldMapTravelPresentation.failed(error))
         worldMapTravelPresentation.preflightRejected();
       showWorldMapNotice(farmTargetBlockedMessage(error.message));
       confirm.classList.add('hidden');
-    } finally { submit.disabled = false; }
+    } finally { if (!travelSignal.aborted) submit.disabled = false; }
   };
   submit.focus();
 }
@@ -11561,7 +11588,7 @@ addEventListener('keydown', (event) => {
     closeWorldMapDetail();
   } else if (!$('#worldMapOverlay').classList.contains('hidden')) closeWorldMap();
 });
-addEventListener('pagehide', () => { clearWorldMapTravelBlockTimer(); worldMapTravelPresentation?.dispose(); heimdallMedia?.dispose(); });
+addEventListener('pagehide', () => { clearWorldMapTravelBlockTimer(); worldMapTravelLifetime.abort(); worldMapTravelLifetime = new AbortController(); worldMapTravelPresentation?.dispose(); heimdallMedia?.dispose(); });
 setInterval(() => {
   if (!$('#game').classList.contains('hidden'))
     $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt);
