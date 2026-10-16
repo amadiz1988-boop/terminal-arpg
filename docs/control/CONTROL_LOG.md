@@ -1,3 +1,7 @@
+## 2026-10-16 09:14:56 (UTC+8) G8L-211 START r10 (PR #211, on 4d38e5d2): Codex r4 cold-reload MAJORs
+
+(1) state-sse.mjs:661 late cold overwrites newer full: record per-char version at cold read start, discard if newer full arrived; interleaved test. (2) :666 accepted cold fields not merged into viewer.body cache, later hotFull restores old values: merge cold fields into cache keeping hot fields; cold-then-Native-full test. (3) :645 stale at/now across await, overlapping ticks double-read within 500 ms: re-read time/coldAt before each read, mark in-flight before await; overlapping-tick test. Sonnet 5.5 medium fix, Opus 5.5 medium verify. Same branch, no force, no merge/deploy/reviews.
+
 ## 2026-10-16 09:13:47 (UTC+8) G8L-257 DEPLOY RESULT i5 ops/ro-stack/dashboard.mjs (main 004a379f) - PASS (START 09:13:04)
 
 - Prod file is now 0263061C, the same as stage. Backup 915DF665 is in E:\codex-task-data\g257-deploy206\backup\dashboard.mjs.
