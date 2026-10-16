@@ -1,3 +1,7 @@
+## 2026-10-16T14:38:36.329+08:00 | G8L-211 | START i4-fixture-window-open
+
+G8L-211: i4 fixture window OPEN START model=gpt-6.1-sol effort=high. Pre-authorized (專案管家 14:20/14:28): one window, max 30 min (auto-restore at +26 min by watchdog, deadline +30), is_test=1 only, dashboard restart OK. Method: gap\fixture-window.ps1 (copy of g211-measure fixture-window.ps1, own state file, same global mutex G8L211-FixtureWindow) adds WebTestFixtureCommandsEnabled to stack.config.psd1 and restarts the dashboard (PID before 37564). g211-measure window is closed (14:25:44) and measurement idle. Use: gacha (150150), mass-EXP (150034), supplying 1.5s (150128), RECOVERY_BLOCKED (150129). Time: 2026-10-16T14:38:36.329+08:00 (Asia/Taipei).
+
 ## 2026-10-16T14:34:11.103+08:00 | G8L-211 | START i4-gap-auction
 
 G8L-211: i4 auction before-baseline START model=gpt-6.1-sol effort=high. g211-measure idle (parent 14:33). Borrowed roster logins (no is_test change): seller 150150, buyer 150126. Steps: list x2 (item 501 x1, unit 100, fee 5000 each, zeny spent), search, buy listing 1 (closes it), cancel listing 2. No fixture window. Script E:\codex-task-data\g211-tools\i4-rare-tests\gap\auction.mjs. Time: 2026-10-16T14:34:11.103+08:00 (Asia/Taipei).
