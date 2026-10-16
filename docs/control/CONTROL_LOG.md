@@ -1,3 +1,7 @@
+## 2026-10-16T14:53:18.018+08:00 | G8L-211 | RESULT i4-gap-mass-exp
+
+G8L-211: i4 mass-EXP before-baseline RESULT model=gpt-6.1-sol effort=high. 150034 GM @baselevelup 1: #base updated 1120 ms after DB, caused by poll GET /api/events: FAIL. Level restored to 35 via @baselevelup -1; base_exp 20753->0 not restorable (test char). Time: 2026-10-16T14:53:18.018+08:00 (Asia/Taipei).
+
 ## 2026-10-16T14:53:09.015+08:00 | G8L-211 | RESULT i4-gap-gacha
 
 G8L-211: i4 gacha before-baseline RESULT model=gpt-6.1-sol effort=high. 150150 (borrowed roster login), GM @item 60000 5, draw refine x1 HTTP 202, inventory changed in DB; no main-screen change (#inventoryList/#weight) within 6.5 s, 42 poll reads in window: FAIL (no push). Time: 2026-10-16T14:53:09.015+08:00 (Asia/Taipei).
