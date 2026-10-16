@@ -1,3 +1,7 @@
+## 2026-10-16 09:12:09 (UTC+8) G8L-257 DEPLOY START i3 ops/ro-stack/dashboard/app.js from main 004a379f (static, no restart)
+
+Whole file from main (stage BFF15F3B). Prod 3F9C2AC5 equals pre-merge main, so the only change is #206. Backup of only this file goes to E:\codex-task-data\g257-deploy206\backup. Item 3/5, detached. No other DEPLOY START is open (G8L-112 FxOff RESULT 08:40). Rollback: restore the backup.
+
 ## 2026-10-16 09:11:56 (UTC+8) G8L-257 DEPLOY RESULT i2 ops/ro-stack/dashboard/world-tree-return.mjs (main 004a379f) - PASS (START 09:11:43)
 
 - Prod file is now FFE7D344, the same as stage. Backup CD98DDC1 is in E:\codex-task-data\g257-deploy206\backup\dashboard__world-tree-return.mjs.
