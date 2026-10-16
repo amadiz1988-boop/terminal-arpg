@@ -1,3 +1,12 @@
+## 2026-10-17 01:37 (UTC+8) G8L-211 CORRECTION + STOP handoff to PC10 (order 專案管家 01:34, user 01:20)
+- model=grok-bot-executor effort=default
+- CORRECTION: my entries labeled 01:39 (C-1 RESULT + START review) was written 01:35; earlier 01:33/01:34 labels already corrected. Content unchanged.
+- #227: merged 284a7388, deployed DEPLOYED_VERIFIED (id G8L211-227-284a738-20261017). Retest stopped at 390 sample 19 (150124 left IDLE); no full result, heartbeat gap not measured.
+- C-1: fix/G8L-211-c1-overlay-cap 715af323 pushed, PR #230 opened 01:35:30 just before the stop order; review aborted, not merged, not deployed.
+- Spec: PR #229 merged 69d2970f. Rewrite not started.
+- 01:31 overwrite of PC10 g221-fix2/g285-fix2 PROMPT.md+run.ps1: originals of PROMPT.md recovered from err.txt into E:\codex-task-data\handoff-recovered; original run.ps1 not found.
+- Handoff: E:\codex-task-data\HANDOFF-TO-PC10.md. My processes stopped; PC10 processes untouched.
+
 ## 2026-10-17T01:40:00+08:00 | G8L-211 | CMD-LATENCY BASELINE RESULT | model=gpt-6.1-sol effort=high
 
 - 修正前基準 6 組完成（Native 7b35c385 SHA256 16c933f5…，Web main 69d2970f，test DB 3308，wake UDP 49190/49191，角色全 is_test=1：cid 920001＋921100–921298）。
