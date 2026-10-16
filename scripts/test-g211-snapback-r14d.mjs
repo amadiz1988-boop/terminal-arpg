@@ -436,7 +436,7 @@ test('8 [no polling]: app.js has no setInterval / setTimeout that reads the play
 // state-delta.js, unmodified) is served by scripts/measure-g211-real-dashboard-latency.mjs against the real broker/relay/SSE framing.
 const { measure, CHROME } = await import('./measure-g211-real-dashboard-latency.mjs');
 test('4 [L10]: real dashboard page in headless Chrome: Native publish -> DOM change < 1 s for the state label, HP, zeny and item count (8 rounds each); the page applies every frame without error', { skip: !CHROME, timeout: 180_000 }, async () => {
-  const result = await measure({ rounds: 8, log: () => {} });
+  const result = await measure({ rounds: 8, log: (line) => console.log('R14D fixture:', line) });
   console.log('R14D real dashboard publish -> DOM (ms):', JSON.stringify(result.stats));
   assert.deepEqual(result.errors, [], 'no page error while applying pushed frames');
   for (const [field, stats] of Object.entries(result.stats)) {

@@ -9132,7 +9132,6 @@ async function enter(latencyTrace = null, autoEnter = false) {
   if (autonomyNotice) autonomyNotice.textContent = session.characterAutonomy?.eligible
     ? '已同時綁定 Google 與 Discord，角色自主開放後即可使用。'
     : '同時綁定 Google 與 Discord，才能使用未來開放的角色自主。';
-  applyCombatStreamState(session.combatSse);
   characterReleaseUsed = Boolean(session.characterRelease?.used);
   if (!session.account) {
     showLoginPage(false, returnNotice ?? (health.ok === true ? '' : LOGIN_DOWN_MESSAGE));
