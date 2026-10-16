@@ -1,3 +1,5 @@
+## 2026-10-16 23:50:46 (UTC+8) G8L-211 MERGE PR #60 squash head 2a612eba37f758b8dcb1688a37966ba889c7f0a1 -> main 7b35c385b007c82d5fff63b8776395bed7792bb4 (no deploy)
+
 ## 2026-10-16 23:49 (Taipei) G8L-285 START re-review aid=0 (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - Web PR #222 terminal-arpg head d216591e (from 82ae56c5): fix MINOR from rv-native-61-r2 (combat-frame.mjs accepts aid=0 as unknown, still rejects missing/invalid aid; new test). node --test g285-combat-frame + pa-notify-relay 39/39 PASS, git diff --check clean. Independent re-review scoped to this diff on pushed SHA.
