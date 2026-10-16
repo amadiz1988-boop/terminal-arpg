@@ -1,3 +1,7 @@
+## 2026-10-16 09:46:23 (UTC+8) G8L-211 START r12 (PR #211, on 6c0cfd4c): Codex r5 dual Sol rules 1/3/6 MAJOR
+
+(1) wake/cold send only changed fields; cold diffs vs last-sent, nothing if unchanged. (2) safety net / cid-less wake not quadratic: byCharacter index, cid-less wake only hinted chars. (3) hints per command id, clear only completed command. (4) 41 pending commands worst case <1 s (targeted, non-starving reloads); test. (5) no-mirror recovery: separate connection-healthy vs has-full, cold doesn't extend hot health, bounded retries with backoff then explicit degrade; 10-min test. MINOR clearWake if cheap. Sonnet 5.5 medium fix, Opus 5.5 medium verify. One START + one RESULT; normal push, no merge/deploy/reviews.
+
 ## 2026-10-16 09:45 (Taipei) G8L-211 REVIEW RESULT r5（對應 START 5d87b24e）
 - head 6c0cfd4c；logic=ISSUES、perf=ISSUES。輸出 E:\codex-task-data\rv-web-211-r5\{logic,perf}\REVIEW.md。不合併。
 - r4 MAJOR A/B/C 兩審皆 FIXED（state-sse.mjs:654/666、:670/690、:648）。
