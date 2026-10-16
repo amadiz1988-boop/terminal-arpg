@@ -121,6 +121,11 @@
       version: () => version,
       adoptPosition(position) { adoptPosition(position?.map ?? hot?.derived?.map, position?.x, position?.y, Number(position?.updatedAt)); },
       positionVersion: () => positionVersion,
+      // A live-position sample older than the newest position time already accepted (a full's pt) must not repaint.
+      acceptsPosition(position) {
+        const incoming = Number(position?.updatedAt), shown = hot?.derived?.map;
+        return !(positionAt !== null && Number.isFinite(incoming) && incoming < positionAt && (position?.map === undefined || shown === undefined || position.map === shown));
+      },
       authoritative(body, since = null) {
         if ((!trusted && (since === null || since === version)) || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
         const live = body.derived, newer = positionAt !== null && Number(live?.updatedAt) > positionAt && live.map === hot.derived?.map && Number.isFinite(Number(live.playerX));

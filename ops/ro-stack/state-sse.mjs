@@ -80,7 +80,7 @@ const fingerprintParts = (value) =>
 // so it can still hold the entry coordinate) and the /api/state body (live status export). The newer sample wins
 // and `pt` names its time, so a safety-net full never carries a coordinate older than one already shown.
 export function freshestPosition(mirror, body) {
-  const f = mirror.f ?? {}, changed = mirror.changedAt ?? {}, d = body?.derived;
+  const f = mirror.f ?? {}, changed = { ...mirror.changedAt, ...mirror.sentAt }, d = body?.derived;
   const hasMirror = Number.isFinite(Number(f.x)) && Number.isFinite(Number(f.y));
   const mirrorAt = hasMirror ? Math.max(...['x', 'y', 'map'].map((key) => Number(changed[key] ?? mirror.updatedAt ?? 0))) : null;
   const bodyAt = Number(d?.updatedAt ?? d?.freshness?.authoritativeAt);
@@ -736,7 +736,8 @@ export class StateSseBroker {
       clearTimeout(timer);
       this.activeLoads -= 1;
       viewer.computing = false;
-      if (wakeAt) viewer.wakeQuiet = !changed;
+      // A wake that arrived while this read was in flight is not covered by it: keep one more fast reload.
+      if (wakeAt) viewer.wakeQuiet = !changed && !viewer.wakeAt;
       // Waiting viewers first, so a viewer that reloads quickly cannot keep the queue starved.
       this.pumpLoads();
       if (!viewer.closed && viewer.dirty) void this.recompute(viewer);

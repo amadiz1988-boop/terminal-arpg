@@ -5370,6 +5370,7 @@ function applyLivePosition(position) {
   if (stateStreamSession.isTaken()) return;
   if (!position?.available || !Number.isFinite(Number(position.x))) return;
   if (positionSampleUnchanged(position)) return;
+  if (stateDeltaClient && !stateDeltaClient.acceptsPosition(position)) return;
   const displayedAt = Number(
     minimapLive?.freshness?.authoritativeAt ?? minimapLive?.updatedAt ?? 0,
   );
