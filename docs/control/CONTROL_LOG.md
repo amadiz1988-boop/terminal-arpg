@@ -1,3 +1,6 @@
+## 2026-10-16 11:41:33 (UTC+8) G8L-211 START snapback r14c push dc5ac7fe to fix/G8L-211-position-snapback (model=claude-sonnet-5-5 effort=medium fix; verify claude-opus-5-5 effort=medium)
+- Scope: Codex r6 all items + 11:13 final ruling (keep 30 s TRANSITIONAL cold reload, remove 5 s hub-failure reload; 30 s -> login page, press login with valid session enters character directly). Normal push, no force, no merge/deploy/reviews.
+
 [2026-10-16 11:45 +08] G8L-193 DEPLOY RESULT item_db 49 NoConsume：換檔成功 prod 3C90CDEA -> E699D8F9；備份 E:\codex-task-data\g257-deploy-itemdb\prev\db\re\item_db.yml。不確定：restart 第一次用 g231 舊 helper 被擋（MAP_TASK_REQUIRES_SYSTEM_SERVICE_ACCOUNT，未動 map）；改用 prod ops\ro-stack\restart-map.ps1，map 於 11:34:34 起新 PID 22332，helper 收尾回報 OLD_MAP_PID_REUSED（後檢查誤判，map 實際已換新）。線上：3307/5122/6122/6901/8788 LISTEN、UDP 39110 owner=22332、/api/health 200。停機約 10 秒內。41 角 ACTIVE 待驗；射擊不減量驗收未跑。回 main：main 已有。
 
 [2026-10-16 11:40 +08] G8L-193 DEPLOY START item_db 49 NoConsume（箭/子彈）單項；檔 rathena\db\re\item_db.yml prod=3C90CDEA new=E699D8F9（main d2371a4/d3e7938）；備份只 item_db.yml -> E:\codex-task-data\g257-deploy-itemdb\prev；重啟 map（restart-map.ps1）；health 200 後用測試角色實測射擊不減量 model=gpt-6.1-sol effort=high
