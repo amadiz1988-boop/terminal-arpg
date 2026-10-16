@@ -1,3 +1,12 @@
+### 2026-10-16 12:27:11 +08 G8L-193: FIXTURE ammo test RESULT PASS (START cbaa81594)
+- FxOn3 PASS: stack.config 0072D493, restart-dashboard ok 8.2s (old pid 28068) 12:19:07, udp39111=19008 health 200. FxOff3 PASS: F158C85F, ok 5.1s (old pid 19008) 12:26:41, udp39111=41480 health 200; 12:26:56 GM POST 503 fixture_transport_disabled. Fixture ON 12:19:07 -> OFF 12:26:41 (7m34s).
+- GM 12:20:15-12:20:22 all EXECUTED/CONFIRMED: 150124 @item 1702 1, @item 1750 200; 150125 @item 13100 1, @item 13200 200 (deferred check from 58ba3ff3e: PASS). Map PID 25020.
+- Farm (~61 s each, map prt_fild08, AUTO_FARM_STOPPED kills from map log): 150124 1280 12:21:12-12:22:12 kills 11, 390 12:23:05-12:24:06 kills 12; 150125 1280 12:23:04-12:24:04 kills 18, 390 12:25:16-12:26:17 kills 12.
+- Ammo before -> after (state + DB read-only 12:26:57): 1750 equipped 200 -> 200; 13200 equipped 200 -> 200. NoConsume active. (state.kills field stays 0; kill counts taken from map log.)
+- Screenshots: g193-ammo\150124-farm-1280.png, 150124-farm-390.png, 150125-farm-1280.png, 150125-farm-390.png.
+- DB persistent_agent_state ACTIVE 41/41; health 200. 150075 untouched.
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:25:36 +08 G8L-257: REVIEW START rv-58e PR #58 remote 6c2ad66b
 - Dual review logic+perf of d2e117c3..6c2ad66b (remote fix/G8L-257-trial-scripts), read-only, reports rv-58e\{logic,perf}\REPORT.md.
 - model=gpt-6.1-sol effort=high
