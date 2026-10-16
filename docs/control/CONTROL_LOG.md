@@ -1,3 +1,6 @@
+G8L-211 DISCONNECT CHECK B RESUME START (model=gpt-6.1-sol effort=high)
+B resumed at 20:58 Taipei (correction from 專案管家 20:56: B keeps testing) from its checkpoint (DISCONNECT-partial*.md). A uses 150151 only, B uses 150111 only (both is_test=1). New rule in A, B, C and every later task: at most one test browser in total at any time, A's included (A and B take turns); close browser and driver right after each item; never touch the user's Chrome. Cleanup check at 20:57: the only test browser left was A's Playwright Chromium 41264 (in use); the user's Chrome 14356 untouched.
+
 G8L-211 NATIVE PR #60 REVIEW START (model=gpt-6.1-sol effort=high)
 Hidden Codex small review (gpt-6.1-sol, effort=high, read-only) of Native PR #60 ghost-island-rathena head e7faa18664137f3d52164a189bbe8887e3227c0d (notify_tcp.hpp RESUME parsing + test, +73). Checks: RESUME 3/4 words -> subscribe() + full; foreign token -> TAKEN only; malformed still ignored; coexists with Web relay always-SUB. Output E:\codex-task-data\rv-native-60\rev\REVIEW.md. PASS -> MERGE START, sha-locked squash, map-server single-item deploy batched with the C dashboard deploy; MAJOR -> report, no merge.
 
