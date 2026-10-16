@@ -1,3 +1,15 @@
+## G8L-211 I-18 STEP2 RESULT | 2026-10-16 23:12:43 +08:00
+
+model=gpt-6.1-sol effort=high，已核對 run2.ps1。I-18 維持 OPEN，本輪結果 BLOCKED_BY_219。PROMPT2.md 明定必要檔案與 #219 重疊即停止，已在產品修改前執行此停止條款。
+
+最新 fetch 後 origin/main／HEAD=e390e569f8650322df3fcb247421b5a34771efc9，origin/fix/G8L-211-stream-waiting=d60a69bbc434db94fab9deb02519ade8b1099c7f。git diff origin/main...origin/fix/G8L-211-stream-waiting --name-only 已包含 ops/ro-stack/dashboard.mjs。該檔擁有主模組／設定初始化、createDashboardDatabase 呼叫、首個頂層 sql 及 dashboardServer.listen；完整標記需要修改此檔。舊排除清單未包含此檔，已保存新差異並更正判讀。
+
+產品修改0，產品工作樹乾淨。fix/G8L-211-I18-startup-timing 未建立；新產品 commit／推送／PR 均無。log line format=NOT IMPLEMENTED。fake clock／log、test:g211-notify、vitest、lint、check:no-state-polling、structure budget 均 NOT RUN，原因為停止於產品修改前。無新增 SQL、輪詢、重取資料、服務程序或 DB 操作。Browser／Player／Production 未執行；merge／deploy 無。全專案進行中分支數未確認。
+
+已更新 E:/codex-task-data/g211-issues/ISSUES.md 的 I-18，保持 OPEN，承接 PR=https://github.com/amadiz1988-boop/terminal-arpg/pull/219。報告與證據：E:/codex-task-data/g211-i18/REPORT2.md、step2-preflight.json、excluded-pr219-files-step2.txt、pr219-dashboard-step2.diff。下一步由 #219 納入 log-only 計時與順序測試，再跑原指定完整驗證；本工作未編輯 #219 分支。
+
+START control-log 已推送 0a953ee3bf60c94de542da258d09db5fdf18471d，當次遠端 SHA 完全相符；Linear START comment=e6690e3e-ecb7-4920-b4a2-5e576db253e5，原文完全一致。RESULT 日誌自身 SHA 與 Linear 同步結果於執行後記入同步證據及 REPORT2.md。done2.txt 只代表本輪依停止條款完成回報，不代表產品修復完成。本地報告、測試 artifact 與憑證不推送產品 Git。
+
 ## G8L-211 I-18 STEP2 START | 2026-10-16 23:11:00 +08:00
 
 model=gpt-6.1-sol effort=high，已核對 run2.ps1。依 PROMPT2.md 執行啟動計時日誌任務，目前已完成 REPORT.md、專案規則與遠端差異的前置檢查，產品尚未修改。
