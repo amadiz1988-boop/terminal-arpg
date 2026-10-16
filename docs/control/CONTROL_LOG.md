@@ -1,3 +1,5 @@
+2026-10-16 17:59 G8L-211: #211 r14e8 AUDIT RESULT 遠端 707801d5 VERDICT: PASS，55TODO=0（新增）。獨立 codex exec gpt-6.1-sol high read-only，E:\codex-task-data\g211-audit-r14e8\AUDIT.md。A110 B08 B30 B32 B33 B55 B90 B91 B92 B93 全 FIXED（如 A110 app.js:1602-1603 不再自起重試、state-delta.js:366 既有 backoff、app.js:5337 30 秒回登入；B91 dashboard.mjs:11065,11147,11329 缺 Native 背包回 loading、app.js:5452 Native full 才解鎖；B92 app.js:11736 只送一次 POST）。標題項 FIXED：app.js:6647-6667 只回 掛機中／補給中／待機中，死亡類與未知→待機中，document.title 與 #status 共用 writer，1.5 s hold 保留。2c8dbe83..707801d5 回歸 0 項；NEW 0 項；安全網 state-sse.mjs 無差異，維持 (c)。稽核獨立跑測試 34 pass/0 fail。B76-B87 沿用既有 55-TODO。
+
 G8L-211: #55 RECONNECT-STRESS R7 GATING REPORT RESULT PASS r7-e2608923 model=gpt-6.1-sol effort=high
 - time: 2026-10-16 17:58 Taipei
 - clean build map-server SHA256 0494aa07...e596; realistic 2746 B/char (57-slot bag from real is_test=1 char); median of 3
