@@ -1,3 +1,9 @@
+## 2026-10-16 08:52:26 (UTC+8) G8L-257 PUSH START #206 fix/G8L-257-gacha-x2 83510bf6..ae998dba (gx12)
+
+- gx12 fixes gx11 perf P2: any failure in the dispatch-fence catch where teleport/switch-stop is proven not queued (e.g. availability SQL 503, a generic throw) now goes through the shared clearUnqueuedIntent cleanup. Markers stay protected when queue state is UNKNOWN or QUEUED, or the intent belongs to someone else.
+- Tests: gacha-close 4/4, hub-destination PASS (4 new recovery cases, 7 protected cases), teleport-lock 24/24, g171 4/4, node --check PASS, diff --check PASS.
+- merge-tree against origin/main 7206697f: exit 0 (0 = clean). Normal fast-forward push. No force, no amend. Report: E:\codex-task-data\g257-gx12\REPORT.md
+
 ## 2026-10-16 08:49:58 (UTC+8) G8L-154 MERGE RESULT Web PR #214 -> main 7206697f (squash of bc81d381) - PASS
 
 Merged via cursor-github merge_pull_request, sha-locked bc81d38108afd1e5a47c8faa34dd6bb23d04f10b, squash, title G8L-154:. Merge sha 7206697fb88791a8a072ba479733cf202bc3c1b7. Nothing deployed (tooling script; next single-item deploys should use ops/ro-stack/deploy-item.ps1 -RunDir from main). Remaining MINOR (rollout [{...}] / "Enabled" casing) not fixed.
