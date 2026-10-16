@@ -1,3 +1,11 @@
+## 2026-10-16 08:32:54 (UTC+8) G8L-257 PUSH START #206 fix/G8L-257-gacha-x2 b598d596..83510bf6 (0d316013 + gx11)
+
+- 0d316013 (08:16): a Codex fix run's commit on the same fence P2. 專案管家 08:32 kept it.
+- 83510bf6 (gx11): every pre-dispatch rejection exit, including MANUAL_TRAVEL_SETTLEMENT_TIMEOUT and revision_conflict, now goes through the shared clearUnqueuedIntent cleanup. Adds timeout and revision_conflict recovery regressions.
+- Tests: gacha-close 4/4, hub-destination PASS, teleport-lock 24/24, g171 4/4, node --check PASS.
+- Merges cleanly with origin/main 0ff92837 (merge-tree). Nothing else is writing in g257-gx3; only read-only review windows are running.
+- Normal fast-forward push. No force, no amend. Report: E:\codex-task-data\g257-gx11\REPORT.md
+
 ## 2026-10-16 08:32:07 (UTC+8) G8L-154 PUSH RESULT PR #214 @f04f41dd (r2) - PASS
 
 Fast-forward push eee9c271..f04f41dd; origin ref = f04f41dda669c6861ed3a67d90f7da4582b228cf. Next: dual Codex Sol Ultra re-review on f04f41dd.
