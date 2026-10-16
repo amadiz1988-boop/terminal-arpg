@@ -1,3 +1,6 @@
+G8L-211 FIX C PR #219 RE-REVIEW 3 START gate 1 (model=gpt-6.1-sol effort=high)
+Fix round 4 pushed 9841d5794019bba50110887603ddfcfc24f1cec6 (keep SSE + original deadline while waiting; connect-time SNAP bypasses the throttle, exactly one per reconnect; regression tests; browser tests NOT_RUN per user 21:44). Gate 1 re-review 3 of PR #219 @9841d579 started (read-only): E:\codex-task-data\rv-web-219-r3\REVIEW.md.
+
 ## 2026-10-16T21:51:59+08:00 G8L-211 FIX C R4 RESULT
 Unknown: Browser/live acceptance, homepage load, production API p50/p95, browser interaction latency, long tasks/frame drops and project-wide active branch count are NOT MEASURED.
 Work: Both REVIEW-219-r2 findings are FIX_MINIMAL. A waiting SSE and its original 30s deadline survive visibility/tab/interest changes; valid full applies and normal background policy resumes. The one connect-time SNAP bypasses the per-character throttle; no timed/repeated SNAP was added.
