@@ -1,3 +1,7 @@
+## 2026-10-16T21:45:40.374+08:00 | G8L-211 | MERGE RESULT Web PR #220 squash e390e569
+- G8L-211: MERGE RESULT Web PR #220 squash-merged. Head was `e21167ca293f0aa72556518c94faa3fafb3e56bd`; merge commit `e390e569f8650322df3fcb247421b5a34771efc9`. Title `G8L-211: AGENTS.md 加入驗收規則 (#220)`. Runner: Grok Bot executor, model=n/a effort=n/a (docs merge). Full timestamp 2026-10-16T21:45:40.374+08:00.
+- Method: cursor-github merge_pull_request squash sha-locked (no gh pr merge). Docs-only; no deploy.
+
 ## 2026-10-16T21:44:37.096+08:00 | G8L-211 | MERGE START Web PR #220 head e21167ca
 - G8L-211: MERGE START Web PR #220 `https://github.com/amadiz1988-boop/terminal-arpg/pull/220`, head `e21167ca293f0aa72556518c94faa3fafb3e56bd` (branch docs/G8L-211-acceptance-rule), base main `121f9de3`. Runner: Grok Bot executor, model=n/a effort=n/a (docs merge). Full timestamp 2026-10-16T21:44:37.096+08:00.
 - Gate: docs-only AGENTS.md 驗收規則；專案管家 authorized MERGE. PR open, mergeable=true, 1 commit, 1 file (+8/-8). CI ignored per standing rule.
