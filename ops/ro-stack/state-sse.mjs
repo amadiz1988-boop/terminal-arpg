@@ -335,7 +335,7 @@ export class StateSseBroker {
     for (const viewer of targets) {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
-      if (['position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
+      if (['combat','position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
         this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
         if (viewer.attaching) { viewer.attachingFull = event; continue; }

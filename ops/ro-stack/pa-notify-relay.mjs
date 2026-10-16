@@ -401,6 +401,11 @@ export class PaNotifyRelay {
 
   handle(event) {
     const channel = isObject(event) ? this.channels.get(Number(event.cid)) : null;
+    // Combat has its own epoch/base/cs tracker, including before a state full or after gone.
+    if (channel && event.v === 1 && event.t === 'combat') {
+      this.emit({ ...event, type: 'combat', cid: channel.cid });
+      return;
+    }
     // TODO(#55): reserved auxiliary Native push contract. These events do not
     // advance the full/delta sequence. No DB projection is fetched for them.
     if (channel && event.v === 1 && ['position', 'command', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary', 'reset'].includes(event.t)) {
