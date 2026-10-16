@@ -1,3 +1,8 @@
+## 2026-10-17 01:34 (Taipei) G8L-285 START #222 第二輪修正 (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- 視窗 g285-fix2，隱藏視窗。雙審查 136c468d 皆 CHANGES_REQUIRED（logic：MAJOR 背壓丟棄尾端事件無補回、MINOR older 標記位置；perf：MINOR 批次逐列 DOM 寫入）。最小修正＋測試，一般 push，再雙審查。
+- 專案管家 01:04：雙審查 PASS 才合併；不部署。只推送、不讀 DB。
+
 ## 2026-10-17 01:31:52 +08:00 | 完成
 - Linear 任務：G8L-211
 - 做了什麼：完成 C3 服務 mode 修復的來源核收與推送，僅此階段完成，整體驗收仍未完成。更正前筆修復 START 標題 01:30 為時間誤植，實際推送及 Linear 建立在 01:29，保留舊紀錄不改寫。
