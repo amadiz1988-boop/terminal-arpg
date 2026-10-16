@@ -102,10 +102,13 @@ const parseEventId = (value) => {
 // TRANSITIONAL G8L-211 step6-remove: cold-field reload whitelist. Native does not push these fields yet; until it does
 // (step 6) one /api/state read per viewed character, at most every COLD_RELOAD_MIN_MS, refreshes ONLY the fields below.
 // Everything else (position, phase/mode/owner, HP/SP, zeny, weight, item counts) is stripped here and ignored again by the client.
+// A command-result hint outlives the longest command wait (12 s in stat-command-queue.mjs) with a margin.
+export const WAKE_HINT_TTL_MS = 17_000;
+export const WAKE_HINT_GRACE_MS = 1_000;
 export const COLD_RELOAD_MIN_MS = 30_000; // TRANSITIONAL G8L-211 step6-remove
-export const COLD_TOP_KEYS = Object.freeze(['supplyCycle', 'grindTarget', 'world', 'combatStream', 'questRuntime', 'grindHubTransition', 'kills', 'deaths', 'items', 'baseExpGained', 'jobExpGained', 'startedAt', 'endedAt']); // TRANSITIONAL G8L-211 step6-remove
+export const COLD_TOP_KEYS = Object.freeze(['grindTarget', 'world', 'combatStream', 'grindHubTransition', 'kills', 'deaths', 'items', 'baseExpGained', 'jobExpGained', 'startedAt', 'endedAt']); // TRANSITIONAL G8L-211 step6-remove
 export const COLD_CHARACTER_KEYS = Object.freeze(['name', 'jobId', 'classId', 'baseLevel', 'jobLevel', 'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'baseLevelMaxed', 'jobLevelMaxed', 'skillPoint']); // TRANSITIONAL G8L-211 step6-remove
-export const COLD_DERIVED_KEYS = Object.freeze([...COLD_CHARACTER_KEYS, 'basicSkillLevel', 'basicSkillUpgradable', 'skills', 'questMissions', 'supplyCycle', 'grindTarget', 'combatStream', 'world']); // TRANSITIONAL G8L-211 step6-remove
+export const COLD_DERIVED_KEYS = Object.freeze([...COLD_CHARACTER_KEYS, 'basicSkillLevel', 'basicSkillUpgradable', 'skills', 'questMissions', 'grindTarget', 'combatStream', 'world']); // TRANSITIONAL G8L-211 step6-remove
 // Item detail keys that identify a slot or carry a count: never taken from a cold reload.
 export const COLD_ITEM_PROTECTED_KEYS = Object.freeze(['i', 'inventoryIndex', 'id', 'itemId', 'n', 'amount', 'quantity', 'count', 'inventoryGeneration']); // TRANSITIONAL G8L-211 step6-remove
 // domainRevisions['inventory'] is left out so a cold read can never mark the pushed inventory stale.
@@ -552,8 +555,24 @@ export class StateSseBroker {
 
   // The web enqueued this character's command: its result wake is expected, and the identity-less
   // PA_RESULT_V1 datagram may then move this character's viewers onto the fast path.
-  expectWake(characterId, ttlMs = 10_000) {
-    this.expectedWakes.set(Number(characterId), this.clock() + ttlMs);
+  // The hint lives until the command ends (clearWake) or the TTL, which must outlast the command's longest wait
+  // (waitForCommandResult: 12 s) plus a margin; a character's own wake reload that shows a change also consumes it.
+  expectWake(characterId, commandId = null, ttlMs = WAKE_HINT_TTL_MS) {
+    const id = Number(characterId);
+    const entry = this.expectedWakes.get(id) ?? { until: 0, ids: new Set() };
+    entry.ids.add(commandId ?? '');
+    entry.until = Math.max(entry.until, this.clock() + ttlMs);
+    this.expectedWakes.set(id, entry);
+  }
+
+  // The command ended (terminal status read): drop it from the character's hint. The hint then only survives a short
+  // grace, because the identity-less result datagram can arrive just after the web reads the terminal status.
+  clearWake(characterId, commandId = null) {
+    const id = Number(characterId);
+    const entry = this.expectedWakes.get(id);
+    if (!entry) return;
+    entry.ids.delete(commandId ?? '');
+    if (!entry.ids.size) entry.until = Math.min(entry.until, this.clock() + WAKE_HINT_GRACE_MS);
   }
 
   // PA_RESULT_V1 carries no character id (see docs/pa-command-wakeup-local.md), so a bare wake reaches only
@@ -561,7 +580,7 @@ export class StateSseBroker {
   wake({ characterId = null } = {}) {
     this.metrics.wakes += 1;
     const now = this.clock();
-    for (const [id, until] of this.expectedWakes) if (until <= now) this.expectedWakes.delete(id);
+    for (const [id, entry] of this.expectedWakes) if (entry.until <= now) this.expectedWakes.delete(id);
     for (const viewer of characterId !== null ? this.byCharacter.get(Number(characterId)) ?? [] : this.viewers) {
       if (characterId === null && !this.expectedWakes.has(viewer.characterId)) continue;
       viewer.dirty = true;
@@ -786,7 +805,7 @@ export class StateSseBroker {
       const hash = stateHash(result.body);
       const frames = this.metrics.frames;
       if (viewer.delta && this.writeFull(viewer, result.body, hash, wakeAt)) {
-        if (wakeAt && this.metrics.frames !== frames) this.sample('wake-to-frame', this.clock() - wakeAt);
+        if (wakeAt && this.metrics.frames !== frames) { this.sample('wake-to-frame', this.clock() - wakeAt); this.expectedWakes.delete(viewer.characterId); }
         return;
       }
       if (hash === viewer.hash) {
@@ -797,7 +816,7 @@ export class StateSseBroker {
       this.metrics.frames += 1;
       // A pushed-mode viewer's state is an API fallback, not a Native subscription confirmation: mark it.
       this.write(viewer, encodeSseEvent({ event: 'state', id: viewer.delta ? 'fallback' : 'legacy', data: result.body }));
-      if (wakeAt) this.sample('wake-to-frame', this.clock() - wakeAt);
+      if (wakeAt) { this.sample('wake-to-frame', this.clock() - wakeAt); this.expectedWakes.delete(viewer.characterId); } // the wake reload showed the change: the hint is spent
     } catch (error) {
       this.metrics.errors += 1;
       if (error?.timeout) this.metrics.timeouts += 1;

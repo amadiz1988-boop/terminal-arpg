@@ -6720,8 +6720,7 @@ const afkStatusSupplyStages = Object.freeze([
   'mapRoute',
 ]);
 function afkStatusLabel(state, activeTask = false) {
-  if (state?.derived?.runtimePhase === 'OFFLINE') return '離線';
-  if (activeTask || !state?.running) return '待機中';
+  if (activeTask || !state?.running || state?.derived?.runtimePhase === 'OFFLINE') return '待機中';
   const derived = state.derived,
     phase = derived?.runtimePhase,
     supplyPhase = derived?.supplyPhase,
@@ -6736,7 +6735,7 @@ function afkStatusLabel(state, activeTask = false) {
 }
 // G8L-211: the only writer of the title-bar #status; it accepts nothing but the
 // three AFK labels and skips identical writes so the bar never flickers.
-const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中', '離線']);
+const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
 function setAfkStatus(label) {
   if (!afkStatusLabels.includes(label)) return;
   if (afkLabelHold) afkLabelHold.show(label);

@@ -4447,6 +4447,7 @@ async function getOwnershipCommand(account, charId, commandId) {
     if (command.receipt?.schema === 'g8l-auction-close-v1')
       command.recordReadback = await auctionService.closeReadback(account, command.receipt);
   }
+  if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
   return command;
 }
 
@@ -4821,7 +4822,7 @@ async function queueOwnershipCommand(
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision));
-  stateSseBroker.expectWake(charId);
+  stateSseBroker.expectWake(charId, commandId);
   notifyPersistentAgentCommand();
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =

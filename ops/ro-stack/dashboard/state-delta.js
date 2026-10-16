@@ -86,9 +86,9 @@
 
   // TRANSITIONAL G8L-211 step6-remove: whitelist merge of the `cold` event (fields Native does not push yet). The lists
   // repeat the server's (state-sse.mjs COLD_*) on purpose: a protected field is dropped here even if a server sends it.
-  const COLD_TOP_KEYS = ['supplyCycle', 'grindTarget', 'world', 'combatStream', 'questRuntime', 'grindHubTransition', 'kills', 'deaths', 'items', 'baseExpGained', 'jobExpGained', 'startedAt', 'endedAt'];
+  const COLD_TOP_KEYS = ['grindTarget', 'world', 'combatStream', 'grindHubTransition', 'kills', 'deaths', 'items', 'baseExpGained', 'jobExpGained', 'startedAt', 'endedAt'];
   const COLD_CHARACTER_KEYS = ['name', 'jobId', 'classId', 'baseLevel', 'jobLevel', 'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'baseLevelMaxed', 'jobLevelMaxed', 'skillPoint'];
-  const COLD_DERIVED_KEYS = [...COLD_CHARACTER_KEYS, 'basicSkillLevel', 'basicSkillUpgradable', 'skills', 'questMissions', 'supplyCycle', 'grindTarget', 'combatStream', 'world'];
+  const COLD_DERIVED_KEYS = [...COLD_CHARACTER_KEYS, 'basicSkillLevel', 'basicSkillUpgradable', 'skills', 'questMissions', 'grindTarget', 'combatStream', 'world'];
   const COLD_ITEM_PROTECTED_KEYS = ['i', 'inventoryIndex', 'id', 'itemId', 'n', 'amount', 'quantity', 'count', 'inventoryGeneration'];
   const pick = (source, keys) => Object.fromEntries(keys.filter(key => source && typeof source === 'object' && source[key] !== undefined).map(key => [key, source[key]]));
   // Partial /api/state shape (like project()); null when there is nothing to apply. Items are only decorated: slots, ids

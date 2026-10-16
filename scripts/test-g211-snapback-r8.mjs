@@ -25,10 +25,10 @@ const MIRROR_FIELDS = { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_A
 const bodyFor = (cid, read) => ({
   character: { charId: cid, name: `char${cid}`, baseLevel: 50 + read, jobLevel: 10 + read, baseExp: 1000 * read, jobExp: 5 * read, skillPoint: read, jobId: 7,
     x: 4242, y: 4243, map: 'moc_fild99', hp: 1, maxHp: 1, sp: 1, maxSp: 1, zeny: 999_999_111, weight: 555, maxWeight: 556, str: 99 },
-  derived: { playerX: 4242, playerY: 4243, map: 'moc_fild99', runtimePhase: 'DEAD', mode: 'IDLE', owner: 'WEB', hp: 1, sp: 1, zeny: 999_999_111, weight: 555, updatedAt: 1, freshness: { authoritativeAt: 1 },
+  derived: { supplyCycle: { stage: 'storageAuto' }, playerX: 4242, playerY: 4243, map: 'moc_fild99', runtimePhase: 'DEAD', mode: 'IDLE', owner: 'WEB', hp: 1, sp: 1, zeny: 999_999_111, weight: 555, updatedAt: 1, freshness: { authoritativeAt: 1 },
     questMissions: [{ id: read }], skills: [{ id: 1, level: read }], inventory: [{ inventoryIndex: 1, itemId: 501, amount: 7777 }],
     domainRevisions: { quest: read, inventory: 99, live: read } },
-  running: false, kills: read, deaths: 0, items: [], baseExpGained: read, supplyCycle: { redPotionMin: read }, grindTarget: { map: 'g' }, world: { ok: true }, combatStream: { on: true },
+  questRuntime: { adapterStatus: { active: true } }, running: false, kills: read, deaths: 0, items: [], baseExpGained: read, supplyCycle: { redPotionMin: read }, grindTarget: { map: 'g' }, world: { ok: true }, combatStream: { on: true },
   inventory: [{ inventoryIndex: 1, itemId: 501, amount: 7777, refine: read, cards: [4001], inventoryGeneration: 9 }, { inventoryIndex: 2, itemId: 502, amount: 1 }],
   equipment: [{ id: 1 }],
 });
@@ -126,8 +126,24 @@ test('server side: the cold event carries only whitelisted fields, whatever the 
   assert.deepEqual(c.domainRevisions, { quest: 3, live: 3 }, 'inventory revision is stripped');
   assert.deepEqual(c.items, [{ inventoryIndex: 1, itemId: 501, detail: { refine: 3, cards: [4001] } }, { inventoryIndex: 2, itemId: 502, detail: {} }]);
   assert.equal(c.kills, 3);
-  assert.deepEqual(c.supplyCycle, { redPotionMin: 3 });
+  assert.ok(!('supplyCycle' in c) && !('questRuntime' in c), 'supplyCycle and questRuntime are state, never cold');
   assert.equal(fulls(r.responses.get(7)).length, baseFulls, 'no full, so no hot field reset');
+  r.close();
+});
+
+test('B1: kills, base/job exp and base/job level update from the 30 s cold reload while viewed, and not for an unviewed character', async () => {
+  const r = await rig({ characters: [7, 8] });
+  r.broker.close(r.viewers.get(8));
+  for (let i = 0; i < 6; i += 1) await r.advance(6000);
+  const [event] = colds(r.responses.get(7));
+  assert.ok(event, 'a cold event within ~30 s');
+  const { c } = event;
+  assert.equal(c.kills, 3);
+  assert.equal(c.character.baseExp, 3000);
+  assert.equal(c.character.jobExp, 15);
+  assert.equal(c.character.baseLevel, 53);
+  assert.equal(c.character.jobLevel, 13);
+  assert.equal(colds(r.responses.get(8)).length, 0, 'unviewed: nothing');
   r.close();
 });
 

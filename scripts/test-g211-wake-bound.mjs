@@ -68,7 +68,7 @@ test('more than 8 viewers under dense wakes: every viewer is served (waiting que
   await sleep(100);
   const baseline = new Map(loads);
   for (let id = 1; id <= 12; id += 1) broker.expectWake(id);
-  const wakes = setInterval(() => broker.wake(), 100);
+  const wakes = setInterval(() => { for (let id = 1; id <= 12; id += 1) broker.expectWake(id, `c${Date.now()}`); broker.wake(); }, 100); // each tick: new commands in flight (a reload that shows the change spends its hint)
   await sleep(3000);
   clearInterval(wakes);
   const counts = Array.from({ length: 12 }, (_, i) => (loads.get(i + 1) ?? 0) - (baseline.get(i + 1) ?? 0));

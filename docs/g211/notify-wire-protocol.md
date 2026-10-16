@@ -178,3 +178,15 @@ Protected fields are never taken, on either side: position (x/y/map), phase/mode
 slots/ids/counts, `inventory`/`equipment` arrays, `running`, `updatedAt`/`freshness` (they date the position), and
 `domainRevisions.inventory`. Items from a cold read only decorate a slot that already exists with the same index and itemId.
 Step 6 (Native pushes the cold fields) deletes everything in the table above.
+
+r9 ruling: a transitional reload never touches state. `supplyCycle` (top level and `derived.supplyCycle`) and `questRuntime`
+were REMOVED from both whitelists (server strip and client filter): the title-bar label and the start/stop buttons
+(`afkStatusLabel`, `taskInProgress`) are state, and a 30 s old DB value must never override pushed results. Still cold
+(and covered by tests): `kills`, `baseExp/jobExp`, `baseLevel/jobLevel`, within 30 s while viewed. `updatedAt`, `freshness`
+and `authoritativeAt` stay unrefreshed.
+
+Command-result wake hints (`expectWake(cid, commandId)`) live until the command ends: the dashboard calls
+`clearWake(cid, commandId)` when it reads a terminal status (CONFIRMED/REJECTED/CANCELLED), after which the hint only
+survives a 1 s grace (the identity-less result datagram can trail the status read). The TTL is 17 s (the 12 s command wait
+in `waitForCommandResult` plus a margin), and a wake reload that shows a change spends the hint. A cid-less wake therefore
+reloads only characters whose command is still in flight.
