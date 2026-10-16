@@ -1,3 +1,19 @@
+## 2026-10-17 G8L-211 Native瓶頸唯讀診斷 START / claude管家
+
+PC10 唯一中控，thread 01a12b4d-544b-7b93-bfc8-b377e045cb89。F1 前批已回件，控制日誌 RESULT52a88ba6；依連續派工直接接本段，不等普通 ACK。
+
+模型明確指定 Codex CLI/OpenCodex anthropic/claude-opus-5-5 / model_reasoning_effort=medium。
+
+範圍卡：唯讀核實 M1/M2 最小修法與 authority/reconcile 排序風險，列可執行修補範圍和直接測試；ring dirty/green-2 FAIL 只辨根因與 notify header 交集。驗收為每條結論有 exact source/log 證據，實測與推論分列，修補觸點與失敗案例可交 PC10 排序。問題等級正確。最小解為讀既有來源、基準與失敗紀錄，輸出限定本目錄的報告，不改程式、不重跑測試、不build、不啟runtime、不部署、不改玩法、不合併main。規模為少量報告，來源0檔修改。
+
+使用既有 E:/codex-task-data/g211-cmdstatus/wt，branch fix/G8L-211-cmd-status-latency，HEAD d6ec39bcc3a5ece8a2854108e6d8b93ba208ed71，乾淨。2026-10-17T01:55:11+08:00 查無指定 worktree 的競爭 writer，index.lock=false；CLI 開始時再核。
+
+必讀 E:/codex-task-data/g211-cmd-latency/BASELINE.md 與 E:/codex-task-data/g211-measure/RCA-active-1500ms.md。基準200人 ON p95 accepted3267ms/SSE3634.51ms，OFF accepted2377ms；兩模式觀察負載不同，不能計算 notify 純成本。基準 binary 是7b35c385，cmdstatus source是d6ec39b；F1 abaa7723、C3 c0442696 尚由PC整合。mt未實作，DB寫入不是首次狀態變化，舊RCA20至40ms為估計、非實測。
+
+容量約束：不新增worktree；新測試暫存限 E:/codex-task-data/<任務>/；本段不產生測試/Native build。保留 g211-cmd-wake、g211-svc-mode、g285-ring-release、C1/Web原wt及所有驗收依賴，不清理、不打斷正常CLI。後續build位置由PC安排，exe/符號/收據保留。容量盤點窗唯讀，本段不並行清理。
+
+SYNTHETIC_FIRST_TRIGGERED=YES。原 baseline/runtime 已存在，本段只讀不重演、不把歷史隔離環境當新runtime授權。將依debug-tooling-policy查工具並檢查報告，測試結果僅沿用其原層級。
+
 ## 2026-10-17 01:57:20 +08:00 | 完成（來源核收）／卡住（整合缺陷已派修）
 - Linear 任務：G8L-211、G8L-285
 - 做了什麼：PC10 合併 Native #62 並核 main；#63 merge-tree 發現單檔衝突，交 Claude 管家最小解衝突。Web #222 同步 main 後定點50通過，但完整 notify 出現一項實際頁面訂閱失敗，已交 Codex 管家修復，尚未合併。
