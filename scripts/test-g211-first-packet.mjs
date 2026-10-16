@@ -139,3 +139,12 @@ test('a pushed body without world/items does not throw in the render tail (prod 
   assert.match(tail, /if \(state\.world\) setServices\(state\.world\);/);
   assert.match(tail, /if \(Array\.isArray\(state\.items\)\) setLoot\(state\.items\);/);
 });
+
+test('both /api/state body branches (projection and full) carry the Native frame counters last', () => {
+  const dashboard = read('ops/ro-stack/dashboard.mjs');
+  const spreads = dashboard.match(/\.\.\.projectNativeFarmStats\(parsed, nativeFarm, derived\),\s*\.\.\.liveFrameCounters\((rawDerived|derived)\),/g) ?? [];
+  assert.equal(spreads.length, 2, 'projection and full branches');
+  const model = createPushReadModel({ mirror: () => ({ epoch: 'e', seq: 1, f: frames.farming.f, updatedAt: 1, sentAt: {} }) });
+  const snapshot = model.snapshot({ characterId: frames.farming.cid });
+  assert.deepEqual([snapshot.kills, snapshot.baseExpGained, snapshot.jobExpGained], [42, 12345, 6789]);
+});

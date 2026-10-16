@@ -11388,6 +11388,7 @@ async function handleDashboardRequest(request, response) {
         },
         combatStream: await combatStreamState(account, session, derived),
         ...projectNativeFarmStats(parsed, nativeFarm, derived),
+        ...liveFrameCounters(derived),
       });
     }
     if (url.pathname === '/api/rankings' && request.method === 'GET') {
