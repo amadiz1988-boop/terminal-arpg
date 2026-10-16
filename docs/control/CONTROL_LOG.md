@@ -1,3 +1,13 @@
+## 2026-10-17 01:52:01 +08:00 | 完成（#221 來源整合）
+- Linear 任務：G8L-211
+- 做了什麼：PC10 以核對 head 合併 PR #221，重新 fetch 核對 origin/main 與預期 tree。此項完成限來源整合，G8L-211 保持進行中。
+- 動到的分支和 commit SHA：fix/G8L-211-rca-web=464a12ac0240c2e616bd5d3320b19d59a3086a69；main=6cd3b055b2a9fc1241745dfc43ddc69de57ffbae；tree=5b6f4c1a749158801e1268cf54c0522a38796b4a。
+- 推送結果：成功，GitHub merge 回 merged=true，git fetch origin/main 核對一致。
+- 有沒有部署：沒有。
+- 測試結果：本機 notify 427 PASS、0 FAIL、2 SKIP；兩個跳過為需額外 Native harness 的案例。syntax/no-poll guard PASS；GitHub CI 未證實通過。真 Native/Browser 玩家驗收尚未完成。
+- 下一步打算做什麼：#222 merge-tree 與新 main 無衝突，核對相依差異；C1 由 Codex 管家修補，Native F1 由 Claude 管家完成推送核收；續接部署與驗收。
+- 需要使用者決定的事：無。
+
 ## 2026-10-17 01:51:14 +08:00 | 開始（MERGE START #221）
 - Linear 任務：G8L-211
 - 做了什麼：PC10 核收 #221 四項定點修補，準備將來源修正合併 main。model=gpt-6-astra effort=medium；scope 為原 PR 19 檔與既有 regression，無新功能。
