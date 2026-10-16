@@ -1,3 +1,7 @@
+## 2026-10-16 08:33:00 (UTC+8) G8L-112 DEPLOY START itemFxOn ops/ro-stack/stack.config.psd1 WebTestFixtureCommandsEnabled = $true (temporary, approved by 專案管家 08:31) + restart-dashboard
+
+Only change: add the line WebTestFixtureCommandsEnabled = $true (the key is absent now, which means false). Backup of only this file (F158C85F) in E:\codex-task-data\g112-voice\deployFxOn\backup. No open G8L-211 DEPLOY START. Detached restart-dashboard.ps1. Fixture commands only on is_test=1 150111/150123. Turned off again (separate item) within 30 min. Checks: /api/health 200, UDP 39111, GM API no longer 503.
+
 ## 2026-10-16 08:32:54 (UTC+8) G8L-257 PUSH START #206 fix/G8L-257-gacha-x2 b598d596..83510bf6 (0d316013 + gx11)
 
 - 0d316013 (08:16): a Codex fix run's commit on the same fence P2. 專案管家 08:32 kept it.
