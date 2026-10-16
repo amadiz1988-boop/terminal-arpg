@@ -1,3 +1,7 @@
+## 2026-10-16 14:55:11 (UTC+8) G8L-211: FIXTURE-WINDOW-2 START + BASELINE-MEASURE RERUN START prod 1ec2bd36 model=gpt-6.1-sol effort=high
+- Pre-check: no other fixture-window/watchdog process; fixture endpoint 503 fixture_transport_disabled; health 200; dashboard PID 6056; stack.config.psd1 SHA256 F158C85F...CA25.
+- Plan: back up only stack.config.psd1, enable WebTestFixtureCommandsEnabled, restart only dashboard, <=30 min, is_test=1 only (never 150075). Rerun N=10 avoiding i4 chars 150126,150146-150152 and N=41/max usable at 1280+390; record ACTIVE before open and after close; restore byte-identical, verify 503/health/ports.
+
 ## 2026-10-16 14:54:34 (UTC+8) G8L-211 NOTE r7 status + merge message (step 6 Native)
 
 Merge commit 89f8b02 message is "Merge commit 'd958545' into fix/G8L-211-step6-native" without the G8L-211: prefix. Left as is (no amend/rebase/force). From now on: fetch the remote head before starting, and merge messages start with G8L-211:. r7 fix run (claude-sonnet-5-5 medium, hidden): cmd pid 5532 / claude pid 52888 still running at 2026-10-16 14:54:34, working in C:\Users\Administrator\.codex\worktrees\g211-step6-native (E:\codex-task-data\g211-step6\s9).
