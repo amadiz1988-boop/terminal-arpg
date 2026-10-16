@@ -1,3 +1,7 @@
+## 2026-10-16T14:52:41.969+08:00 | G8L-211 | START i4-fixture-window-close
+
+G8L-211: i4 fixture window CLOSE START model=gpt-6.1-sol effort=high. Close executed at 14:52:04 (entry written after, at the time below): restore stack.config.psd1 from backup (sha F158C85F...), restart dashboard, verify fixture 503. Time: 2026-10-16T14:52:41.969+08:00 (Asia/Taipei).
+
 ## 2026-10-16T14:52:32.577+08:00 | G8L-211 | RESULT i4-fixture-window-open
 
 G8L-211: i4 fixture window OPEN RESULT model=gpt-6.1-sol effort=high. Opened 14:38:47 by gap\fixture-window.ps1; verify 14:38:52: health 200, ports 3307/5122/6122/6901/8788 up, fixture probe 404 command_not_found (=enabled), dashboard PID 37564->47292; watchdog auto-restore 15:04:47, deadline 15:08:47. Time: 2026-10-16T14:52:32.577+08:00 (Asia/Taipei).
