@@ -53,7 +53,7 @@ function rig({ clock = Date.now } = {}) {
     write(chunk) {
       response.writes.push(String(chunk));
       const type = eventOf(String(chunk));
-      if (['full', 'delta', 'gone'].includes(type)) view.client.handle(type, dataOf(String(chunk)));
+      if (['full', 'delta', 'gone', 'patch'].includes(type)) view.client.handle(type, dataOf(String(chunk)));
       return true;
     },
   };
@@ -76,7 +76,7 @@ test('periodic safety-net fulls never snap the character back to the entry coord
     await broker.flush();
     await sleep(5);
   }
-  const refreshes = response.writes.filter((chunk) => eventOf(chunk) === 'full' && dataOf(chunk).reason === 'refresh');
+  const refreshes = response.writes.filter((chunk) => ['full', 'patch'].includes(eventOf(chunk)) && dataOf(chunk).reason === 'refresh'); // a refresh sends only what changed (patch)
   assert.ok(refreshes.length >= 3, `safety-net fulls were sent (${refreshes.length})`);
   const seen = view.history.map((entry) => entry.split(',').map(Number));
   for (let i = 1; i < seen.length; i += 1) assert.ok(seen[i][0] >= seen[i - 1][0], `x went back: ${view.history.join(' ')}`);

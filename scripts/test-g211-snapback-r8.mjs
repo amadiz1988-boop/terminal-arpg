@@ -118,13 +118,13 @@ test('server side: the cold event carries only whitelisted fields, whatever the 
   const events = colds(r.responses.get(7));
   assert.equal(events.length, 1, 'one cold event');
   const { c } = events[0];
-  assert.deepEqual(Object.keys(c.character).sort(), ['baseExp', 'baseLevel', 'jobExp', 'jobId', 'jobLevel', 'name', 'skillPoint']);
+  assert.deepEqual(Object.keys(c.character).sort(), ['baseExp', 'baseLevel', 'jobExp', 'jobLevel', 'skillPoint'], 'only the changed whitelisted fields (name and jobId did not change)');
   for (const key of Object.keys(c.derived)) assert.ok(['questMissions', 'skills'].includes(key), `derived.${key}`);
   const text = JSON.stringify(c);
   for (const forbidden of ['4242', '4243', 'moc_fild99', 'DEAD', 'IDLE', '"WEB"', '999999111', '555', '556', '7777', 'runtimePhase', 'playerX', 'zeny', 'weight', 'running', 'equipment', 'authoritativeAt', 'updatedAt', '"hp"', '"sp"'])
     assert.ok(!text.includes(forbidden), `cold frame must not contain ${forbidden}`);
   assert.deepEqual(c.domainRevisions, { quest: 3, live: 3 }, 'inventory revision is stripped');
-  assert.deepEqual(c.items, [{ inventoryIndex: 1, itemId: 501, detail: { refine: 3, cards: [4001] } }, { inventoryIndex: 2, itemId: 502, detail: {} }]);
+  assert.deepEqual(c.items, [{ inventoryIndex: 1, itemId: 501, detail: { refine: 3, cards: [4001] } }], 'only the item whose detail changed');
   assert.equal(c.kills, 3);
   assert.ok(!('supplyCycle' in c) && !('questRuntime' in c), 'supplyCycle and questRuntime are state, never cold');
   assert.equal(fulls(r.responses.get(7)).length, baseFulls, 'no full, so no hot field reset');
@@ -156,10 +156,10 @@ test('another character\'s cold reload never reloads or sends to B\'s viewers', 
   assert.equal(colds(r.responses.get(7)).length, 1, 'A got its reload');
   assert.equal(colds(r.responses.get(8)).length, 0, 'B received nothing from A\'s reload');
   assert.equal(r.loads.get(8), base8, 'B was not reloaded');
-  assert.ok(!JSON.stringify(colds(r.responses.get(7))).includes('char8'));
+  assert.ok(colds(r.responses.get(7)).every((event) => event.cid === 7));
   await r.advance(20_000); // B at 31 s
   assert.equal(colds(r.responses.get(8)).length, 1);
-  assert.ok(JSON.stringify(colds(r.responses.get(8))).includes('char8') && !JSON.stringify(colds(r.responses.get(8))).includes('char7'));
+  assert.ok(colds(r.responses.get(8)).every((event) => event.cid === 8));
   r.close();
 });
 

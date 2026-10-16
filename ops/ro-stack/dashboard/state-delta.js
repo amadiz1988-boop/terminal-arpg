@@ -117,6 +117,23 @@
 
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
 
+  // The `patch` event: only the /api/state fields that changed after a result wake. Whatever Native pushes (the keys the hot
+  // baseline already holds: position, HP/SP, zeny, weight, phase, inventory, equipment) stays Native's; null when nothing is left.
+  function patchPartial(patch, hot) {
+    if (!patch || typeof patch !== 'object') return null;
+    const out = { ...patch, partial: true };
+    for (const part of ['character', 'derived']) if (patch[part] && typeof patch[part] === 'object') out[part] = omit(patch[part], Object.keys(hot?.[part] ?? {}));
+    if (hot?.running !== undefined) delete out.running;
+    if (hot?.inventory) {
+      delete out.inventory; delete out.inventoryGeneration; delete out.equipment;
+      if (out.derived) { delete out.derived.inventory; delete out.derived.inventoryGeneration; }
+      if (out.domainRevisions) out.domainRevisions = omit(out.domainRevisions, ['inventory']);
+    }
+    if (hot?.equipment) delete out.equipment;
+    const left = Object.keys(out).filter(key => key !== 'partial' && !(out[key] && typeof out[key] === 'object' && !Array.isArray(out[key]) && !Object.keys(out[key]).length));
+    return left.length ? out : null;
+  }
+
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
@@ -149,6 +166,8 @@
       lastId,
       lastCid,
       suspend() { trusted = false; },
+      // True once a full gave this client its baseline; a healthy connection alone does not mean the hot data is current.
+      hasFull: () => epoch !== null,
       version: () => version,
       adoptPosition(position) { adoptPosition(position?.map ?? hot?.derived?.map, position?.x, position?.y, Number(position?.updatedAt)); },
       positionVersion: () => positionVersion,
@@ -222,6 +241,14 @@
           apply(partial, { type, seq: last });
           return 'cold';
         }
+        if (type === 'patch') {
+          // Needs a baseline (a full); the ids and the hot baseline are not touched.
+          if (epoch === null || cid === null || data.cid !== cid) return 'ignored';
+          const partial = patchPartial(data.s, hot);
+          if (!partial) return 'ignored';
+          apply(partial, { type, seq: last });
+          return 'patch';
+        }
         if (type === 'heartbeat') {
           if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq)) {
             if (data.seq > last) { trusted = false; reconnect(lastId()); return 'tail-gap'; }
@@ -250,12 +277,16 @@
   // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
   // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
   function createStreamSession(newToken) {
-    let token = null, opened = false, taken = false, generation = 0, rejection = false;
+    let token = null, opened = false, taken = false, generation = 0, rejection = false, degraded = false, legacy = false;
     return {
+      // The server could not obtain a Native full in time: hot data is not vouched for until a full arrives.
+      degrade() { degraded = true; },
+      isDegraded: () => degraded,
+      isLegacy: () => legacy,
       isTaken: () => taken,
       generation: () => generation,
       isRejected: () => rejection,
-      accepted() { opened = true; rejection = false; },
+      accepted(kind) { opened = true; rejection = false; legacy = kind === 'legacy'; if (!legacy) degraded = false; },
       rejected() { opened = false; rejection = true; },
       connect() {
         token ??= newToken();
@@ -267,5 +298,5 @@
     };
   }
 
-  root.StateDelta = { project, coldPartial, COLD_KEYS: { top: COLD_TOP_KEYS, character: COLD_CHARACTER_KEYS, derived: COLD_DERIVED_KEYS, itemProtected: COLD_ITEM_PROTECTED_KEYS }, createLabelHold, createDeltaClient, createStreamSession, SUPPLY_LABEL };
+  root.StateDelta = { project, coldPartial, patchPartial, COLD_KEYS: { top: COLD_TOP_KEYS, character: COLD_CHARACTER_KEYS, derived: COLD_DERIVED_KEYS, itemProtected: COLD_ITEM_PROTECTED_KEYS }, createLabelHold, createDeltaClient, createStreamSession, SUPPLY_LABEL };
 })(globalThis);

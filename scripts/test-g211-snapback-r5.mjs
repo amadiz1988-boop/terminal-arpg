@@ -13,6 +13,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const dataOf = (chunk) => JSON.parse(chunk.split('\n').find((line) => line.startsWith('data: ')).slice(6));
 const eventOf = (chunk) => chunk.split('\n').find((line) => line.startsWith('event: '))?.slice(7);
 const fulls = (response) => response.writes.filter((chunk) => eventOf(chunk) === 'full').map(dataOf);
+const wakes = (response) => response.writes.filter((chunk) => ['full', 'patch'].includes(eventOf(chunk))).map(dataOf); // a wake sends the changed fields (patch)
 const fakeResponse = () => ({ writes: [], writeHead() {}, write(chunk) { this.writes.push(String(chunk)); return true; }, end() { this.writableEnded = true; }, once() {} });
 
 const DB = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
@@ -132,12 +133,12 @@ test('the real UDP PA_RESULT_V1 path: A\'s viewer sees the new state in < 1 s wi
   try {
   await sleep(1500); // the connect body reload settles
   const base = new Map(rig.loads);
-  const mark = fulls(rig.responses.get(7)).length;
+  const mark = wakes(rig.responses.get(7)).length;
   const t0 = Date.now();
   rig.broker.expectWake(7);
   udp.send('PA_RESULT_V1', port, '127.0.0.1');
   let hit;
-  while (!hit && Date.now() - t0 < 3000) { hit = fulls(rig.responses.get(7)).slice(mark).find((f) => f.reason === 'wake'); await sleep(5); }
+  while (!hit && Date.now() - t0 < 3000) { hit = wakes(rig.responses.get(7)).slice(mark).find((f) => f.reason === 'wake'); await sleep(5); }
   const latency = Date.now() - t0;
   console.log('R5 wake latency', latency);
   assert.ok(hit, 'a wake full reached A');

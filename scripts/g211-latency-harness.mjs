@@ -121,7 +121,7 @@ export async function createLatencyRig({ loadMs = 150, wakeLoadIntervalMs = 200,
       if (hint) broker.expectWake(7); // the web enqueued this character's command (the UDP wake itself has no identity)
       if (characterId !== null) broker.wake({ characterId }); // the identified wake a Native cid would give
       else udp.send('PA_RESULT_V1', udpPort, '127.0.0.1');
-      const hit = await waitFor((a) => a.type === 'full' && a.data.reason === 'wake' && starts[a.data.state?.n] >= t0);
+      const hit = await waitFor((a) => ['full', 'patch'].includes(a.type) && a.data.reason === 'wake' && starts[(a.data.s ?? a.data.state)?.n] >= t0);
       return hit.at - t0;
     },
     get loads() { return loads; },

@@ -132,6 +132,49 @@ export function coldFields(body) {
   return cold;
 }
 
+const same = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+// G8L-211: only the changed fields of a re-read /api/state body, against what the viewer already has. character and
+// derived are compared key by key (their timestamps ride along only when something else changed); other top-level keys
+// as a whole. A key that disappeared is not sent. null when nothing changed.
+export function diffBody(previous, next) {
+  if (!isObject(previous) || !isObject(next)) return null;
+  const out = {};
+  for (const key of Object.keys(next)) {
+    if (VOLATILE_KEYS.has(key)) continue;
+    if ((key === 'character' || key === 'derived') && isObject(previous[key]) && isObject(next[key])) {
+      const part = {};
+      for (const name of Object.keys(next[key])) if (!VOLATILE_KEYS.has(name) && !same(previous[key][name], next[key][name])) part[name] = next[key][name];
+      if (Object.keys(part).length) {
+        for (const name of VOLATILE_KEYS) if (next[key][name] !== undefined) part[name] = next[key][name];
+        out[key] = part;
+      }
+    } else if (!same(previous[key], next[key])) out[key] = next[key];
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// G8L-211 step6-remove: the cold whitelist fields that differ from what a viewer already has (items per slot, revisions per key).
+export function diffCold(previous, next) {
+  if (!next) return null;
+  const old = previous ?? {}, out = {};
+  for (const key of Object.keys(next)) {
+    if (key === 'character' || key === 'derived' || key === 'domainRevisions') {
+      const part = Object.fromEntries(Object.entries(next[key] ?? {}).filter(([name, value]) => !same(old[key]?.[name], value)));
+      if (Object.keys(part).length) out[key] = part;
+    } else if (key === 'items') {
+      const had = new Map((old.items ?? []).map((item) => [`${item.inventoryIndex}:${item.itemId}`, item.detail]));
+      const part = next.items.filter((item) => !same(had.get(`${item.inventoryIndex}:${item.itemId}`), item.detail));
+      if (part.length) out.items = part;
+    } else if (!same(old[key], next[key])) out[key] = next[key];
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+export const FULL_RETRY_MAX = 4;
+export const MAXIMUM_WAKE_LOADS = 64;
+
 export class StateSseBroker {
   constructor({
     loadState,
@@ -148,6 +191,8 @@ export class StateSseBroker {
     wakeLoadIntervalMs = 200,
     trace = false,
     maximumConcurrentLoads = 8,
+    maximumConcurrentWakeLoads = MAXIMUM_WAKE_LOADS,
+    fullRetryMax = FULL_RETRY_MAX,
     loadTimeoutMs = 10_000,
     maximumFailures = 3,
     clock = Date.now,
@@ -189,6 +234,13 @@ export class StateSseBroker {
     // A command-result wake is a real change signal: its load may follow the previous one after this short gap.
     this.wakeLoadIntervalMs = wakeLoadIntervalMs;
     this.expectedWakes = new Map();
+    // A command-result wake reads a pushed character once (not once per viewer) in its own bounded pool, so a burst of
+    // commands on many characters does not queue behind the global cap. characterId -> { at, lastAt, running, again, timer }.
+    this.wakeReads = new Map();
+    this.wakeQueue = new Set();
+    this.activeWakeLoads = 0;
+    this.maximumConcurrentWakeLoads = maximumConcurrentWakeLoads;
+    this.fullRetryMax = fullRetryMax;
     // Per-hop latency (off by default): hop -> { n, sum, max }; a function is called per sample instead of aggregating.
     this.trace = trace;
     this.latency = new Map();
@@ -204,7 +256,7 @@ export class StateSseBroker {
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, coldReloads: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, coldReloads: 0, wakeReads: 0, patches: 0, fullRetries: 0, degraded: 0 };
   }
 
   // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
@@ -365,6 +417,7 @@ export class StateSseBroker {
 
   requireFull(viewer, reason) {
     viewer.wantFull = reason;
+    viewer.fullTries = 0;
     viewer.fullDeadline = this.clock() + this.fullWaitMs;
     viewer.dirty = true;
   }
@@ -405,6 +458,8 @@ export class StateSseBroker {
   hotFull(viewer, mirror, reason) {
     if (viewer.closed || viewer.congested) return;
     viewer.wantFull = null;
+    viewer.degraded = false;
+    viewer.fullTries = 0;
     viewer.gone = false;
     viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
     this.bumpBodyGen(viewer.characterId); // TRANSITIONAL G8L-211 step6-remove
@@ -500,6 +555,9 @@ export class StateSseBroker {
       this.coldAt.delete(viewer.characterId); // TRANSITIONAL G8L-211 step6-remove
       this.reportedMisses.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
+      const wakeState = this.wakeReads.get(viewer.characterId);
+      if (wakeState && !wakeState.running) { clearTimeout(wakeState.timer); this.wakeReads.delete(viewer.characterId); }
+      this.wakeQueue.delete(viewer.characterId);
     }
     this.detach(viewer);
     if (!viewer.response.writableEnded) viewer.response.end();
@@ -531,7 +589,7 @@ export class StateSseBroker {
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           // A pushed viewer is vouched for by the live hub mirror (no periodic reload keeps lastSuccessAt fresh).
           const pushed = viewer.delta && this.relay?.healthy && mirror;
-          if ((pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, viewer.delta ? this.settings.safetyNetMs : 0)) && !viewer.congested) {
+          if ((pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, viewer.delta ? this.settings.safetyNetMs : 0)) && !viewer.congested && !viewer.degraded) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
         }
@@ -577,21 +635,127 @@ export class StateSseBroker {
     if (!entry.ids.size) entry.until = Math.min(entry.until, this.clock() + WAKE_HINT_GRACE_MS);
   }
 
-  // PA_RESULT_V1 carries no character id (see docs/pa-command-wakeup-local.md), so a bare wake reaches only
-  // viewers whose character has an unexpired expectWake hint; wake({characterId}) reaches that character's viewers.
+  // The wake reload showed a change. With a single command in flight the change is its result: the hint is spent. With
+  // overlapping commands the change cannot be attributed, so only the anonymous hint is spent and every named command id
+  // stays until that command ends (clearWake) or the TTL.
+  spendWake(characterId) {
+    const entry = this.expectedWakes.get(characterId);
+    if (!entry) return;
+    if (entry.ids.size > 1) entry.ids.delete('');
+    else entry.ids.clear();
+    if (!entry.ids.size) this.expectedWakes.delete(characterId);
+  }
+
+  // A viewer that already holds a full and a body takes a wake as a changed-fields patch from one read per character.
+  wakeReadable(viewer) {
+    return viewer.delta && !viewer.closed && !viewer.gone && !viewer.congested && !viewer.wantFull && Boolean(viewer.fullId) && Boolean(viewer.body);
+  }
+
+  // PA_RESULT_V1 carries no character id (see docs/pa-command-wakeup-local.md), so a bare wake reaches only the characters
+  // that have an unexpired expectWake hint; wake({characterId}) reaches that character's viewers. Both go through byCharacter.
   wake({ characterId = null } = {}) {
     this.metrics.wakes += 1;
     const now = this.clock();
     for (const [id, entry] of this.expectedWakes) if (entry.until <= now) this.expectedWakes.delete(id);
-    for (const viewer of characterId !== null ? this.byCharacter.get(Number(characterId)) ?? [] : this.viewers) {
-      if (characterId === null && !this.expectedWakes.has(viewer.characterId)) continue;
-      viewer.dirty = true;
-      viewer.wakeAt ||= now;
-      viewer.wakeHint = true;
-      // A trailing timer armed for the slow (periodic) interval must not hold a fast wake back.
-      if (viewer.trailing) { clearTimeout(viewer.trailing); viewer.trailing = null; }
+    const dirtied = [];
+    for (const id of characterId !== null ? [Number(characterId)] : [...this.expectedWakes.keys()]) {
+      let reads = false;
+      for (const viewer of this.byCharacter.get(id) ?? []) {
+        if (this.wakeReadable(viewer)) { reads = true; continue; }
+        viewer.dirty = true;
+        viewer.wakeAt ||= now;
+        viewer.wakeHint = true;
+        // A trailing timer armed for the slow (periodic) interval must not hold a fast wake back.
+        if (viewer.trailing) { clearTimeout(viewer.trailing); viewer.trailing = null; }
+        dirtied.push(viewer);
+      }
+      if (reads) this.scheduleWakeRead(id, now);
     }
-    void this.flush();
+    void this.flush(dirtied);
+  }
+
+  scheduleWakeRead(characterId, now = this.clock()) {
+    const state = this.wakeReads.get(characterId) ?? {};
+    this.wakeReads.set(characterId, state);
+    state.at ||= now;
+    if (state.running) { state.again = true; return; }
+    const wait = (state.lastAt ?? -Infinity) + Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) - now;
+    if (wait > 0) {
+      if (!state.timer) {
+        state.timer = setTimeout(() => { state.timer = null; void this.runWakeRead(characterId); }, wait);
+        state.timer.unref?.();
+      }
+      return;
+    }
+    clearTimeout(state.timer);
+    state.timer = null;
+    void this.runWakeRead(characterId);
+  }
+
+  async runWakeRead(characterId) {
+    const state = this.wakeReads.get(characterId);
+    if (!state || state.running) return;
+    const readers = [...(this.byCharacter.get(characterId) ?? [])].filter((viewer) => this.wakeReadable(viewer));
+    if (!readers.length) { this.wakeReads.delete(characterId); return; }
+    if (this.activeWakeLoads >= this.maximumConcurrentWakeLoads) { this.wakeQueue.add(characterId); return; }
+    this.wakeQueue.delete(characterId);
+    state.running = true;
+    state.again = false;
+    state.lastAt = this.clock();
+    const wakeAt = state.at;
+    state.at = 0;
+    this.sample('wake-to-load-start', state.lastAt - wakeAt);
+    this.activeWakeLoads += 1;
+    this.metrics.wakeReads += 1;
+    let timer;
+    try {
+      const result = await Promise.race([
+        this.loadState(readers[0]),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Object.assign(new Error('state_load_timeout'), { timeout: true })), this.loadTimeoutMs);
+          timer.unref?.();
+        }),
+      ]);
+      this.sample('wake-load', this.clock() - state.lastAt);
+      if (readers[0].closed) return;
+      if (result.status !== 200) return this.close(readers[0]);
+      if (Number(result.body?.character?.charId) !== characterId) { this.metrics.mismatches += 1; return this.close(readers[0]); }
+      this.bumpBodyGen(characterId); // TRANSITIONAL G8L-211 step6-remove
+      if (this.coldAt.has(characterId)) this.coldAt.set(characterId, this.clock()); // TRANSITIONAL G8L-211 step6-remove: a full body already carries the cold fields
+      let sent = false;
+      for (const viewer of [...(this.byCharacter.get(characterId) ?? [])]) {
+        if (!this.wakeReadable(viewer)) continue;
+        const previous = viewer.body;
+        viewer.body = viewer === readers[0] ? result.body : structuredClone(result.body);
+        viewer.failures = 0;
+        viewer.lastSuccessAt = this.clock();
+        const hash = stateHash(viewer.body);
+        if (hash === viewer.hash) { this.metrics.unchanged += 1; continue; }
+        viewer.hash = hash;
+        const changed = diffBody(previous, viewer.body);
+        if (!changed) continue;
+        this.metrics.frames += 1;
+        this.metrics.patches += 1;
+        this.write(viewer, encodeSseEvent({ event: 'patch', data: { v: 1, t: 'patch', cid: characterId, ts: this.clock(), reason: 'wake', s: changed } }));
+        sent = true;
+      }
+      if (sent) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(characterId); }
+    } catch (error) {
+      this.metrics.errors += 1;
+      if (error?.timeout) this.metrics.timeouts += 1;
+      readers[0].failures += 1;
+      if (readers[0].failures >= this.maximumFailures) this.close(readers[0]);
+    } finally {
+      clearTimeout(timer);
+      this.activeWakeLoads -= 1;
+      state.running = false;
+      if (!this.byCharacter.has(characterId)) this.wakeReads.delete(characterId);
+      else if (state.again) this.scheduleWakeRead(characterId);
+      for (const queued of this.wakeQueue) {
+        if (this.activeWakeLoads >= this.maximumConcurrentWakeLoads) break;
+        void this.runWakeRead(queued);
+      }
+    }
   }
 
   async tick() {
@@ -607,7 +771,7 @@ export class StateSseBroker {
       if (this.checkChanges && (!relaxed || startedAt - this.lastCheckAt >= this.settings.safetyNetMs)) {
         this.lastCheckAt = startedAt;
         this.metrics.checks += 1;
-        const ids = [...new Set([...this.viewers].map((viewer) => viewer.characterId))];
+        const ids = [...this.byCharacter.keys()];
         const current = await this.checkChanges(ids);
         for (const id of ids) {
           if (!this.byCharacter.has(id)) continue;
@@ -615,8 +779,7 @@ export class StateSseBroker {
           const before = this.fingerprints.get(id);
           // Legacy viewers react only to the original fields; hp/sp/zeny/weight drive the safety net alone.
           const legacyChanged = before !== undefined && before.legacy !== next.legacy;
-          for (const viewer of this.viewers)
-            if (viewer.characterId === id && !viewer.delta && legacyChanged) viewer.dirty = true;
+          if (legacyChanged) for (const viewer of this.byCharacter.get(id)) if (!viewer.delta) viewer.dirty = true;
           this.checkSafetyNet(id, next.full);
           this.fingerprints.set(id, next);
         }
@@ -647,7 +810,7 @@ export class StateSseBroker {
       // The time and coldAt are read again here: an earlier await in this loop (or an overlapping tick) may have moved them.
       const current = this.clock(), at = this.coldAt.get(characterId) ?? current;
       if (!(current - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove
-      const viewers = [...(this.byCharacter.get(characterId) ?? [])].filter((viewer) => viewer.delta && !viewer.closed && !viewer.gone && !viewer.wantFull);
+      const viewers = [...(this.byCharacter.get(characterId) ?? [])].filter((viewer) => viewer.delta && !viewer.closed && !viewer.gone && !viewer.wantFull && viewer.fullId);
       if (!viewers.length || this.activeLoads >= this.maximumConcurrentLoads) continue;
       this.coldAt.set(characterId, current);
       this.coldBusy.add(characterId);
@@ -667,9 +830,14 @@ export class StateSseBroker {
         const cold = coldFields(result.body);
         if (!cold) continue;
         this.metrics.coldReloads += 1;
-        for (const viewer of this.byCharacter.get(characterId) ?? []) if (viewer.body) this.mergeCold(viewer, cold);
-        const frame = encodeSseEvent({ event: 'cold', data: { v: 1, t: 'cold', cid: characterId, ts: this.clock(), c: cold } });
-        for (const viewer of this.byCharacter.get(characterId) ?? []) if (viewer.delta && !viewer.closed && !viewer.gone) this.write(viewer, frame);
+        // Only what differs from what this viewer already has; an unchanged cold read sends nothing.
+        for (const viewer of [...(this.byCharacter.get(characterId) ?? [])]) {
+          if (!viewer.body || !viewer.delta || viewer.closed || viewer.gone || !viewer.fullId) continue;
+          const changed = diffCold(coldFields(viewer.body), cold);
+          if (!changed) continue;
+          this.mergeCold(viewer, changed);
+          this.write(viewer, encodeSseEvent({ event: 'cold', data: { v: 1, t: 'cold', cid: characterId, ts: this.clock(), c: changed } }));
+        }
       } catch {
         this.metrics.errors += 1;
       } finally {
@@ -716,7 +884,7 @@ export class StateSseBroker {
   // so each mismatched field has its own safetyGraceMs. Unrelated activity cannot renew it. A miss is only logged
   // and counted: the safety net never sends, snapshots or reloads anything to the screen.
   checkSafetyNet(id, dbFingerprint) {
-    const pushed = [...this.viewers].filter((viewer) => viewer.delta && viewer.characterId === id);
+    const pushed = [...(this.byCharacter.get(id) ?? [])].filter((viewer) => viewer.delta);
     if (!pushed.length) return;
     const mirror = this.relay.mirror(id);
     if (!mirror) return;
@@ -735,7 +903,8 @@ export class StateSseBroker {
 
   // Pushed viewer after a /api/state load. true = handled; false = write the legacy `state`
   // event (the hub never answered, or the mirror is untrusted) so the page still updates.
-  writeFull(viewer, body, hash, wakeAt = 0) {
+  // A full is written only when one is required (a requested baseline, or no earlier body); otherwise only the changed fields.
+  writeFull(viewer, body, hash, wakeAt = 0, previous = undefined) {
     const mirror = this.relay.mirror(viewer.characterId);
     let reason = viewer.wantFull;
     if (!reason) {
@@ -743,9 +912,32 @@ export class StateSseBroker {
       reason = wakeAt ? 'wake' : 'refresh';
     }
     if (!mirror) {
-      if (viewer.wantFull && this.clock() < viewer.fullDeadline) return true;
+      if (viewer.wantFull) {
+        if (this.clock() < viewer.fullDeadline) return true;
+        // Bounded retries of the requested full with exponential backoff, then an explicit degrade (no periodic reloads).
+        if ((viewer.fullTries ?? 0) < this.fullRetryMax) {
+          viewer.fullTries = (viewer.fullTries ?? 0) + 1;
+          viewer.fullDeadline = this.clock() + this.fullWaitMs * 2 ** viewer.fullTries;
+          this.metrics.fullRetries += 1;
+          this.relay.requestSnapshot(viewer.characterId);
+          return false; // the page still gets the API fallback state (written once: the hash dedupes the retries)
+        }
+        viewer.degraded = true;
+        this.metrics.degraded += 1;
+        this.log(`STATE_SSE_FULL_DEGRADED ${JSON.stringify({ characterId: viewer.characterId, reason: viewer.wantFull, retries: viewer.fullTries })}`);
+        this.write(viewer, encodeSseEvent({ event: 'degraded', data: { v: 1, t: 'degraded', cid: viewer.characterId, reason: 'no_mirror' } }));
+      }
       viewer.wantFull = null;
       return false;
+    }
+    if (!viewer.wantFull && viewer.fullId && previous) {
+      viewer.hash = hash;
+      const changed = diffBody(previous, body);
+      if (!changed) return true;
+      this.metrics.frames += 1;
+      this.metrics.patches += 1;
+      this.write(viewer, encodeSseEvent({ event: 'patch', data: { v: 1, t: 'patch', cid: viewer.characterId, ts: this.clock(), reason, s: changed } }));
+      return true;
     }
     viewer.wantFull = null;
     viewer.hash = hash;
@@ -832,13 +1024,14 @@ export class StateSseBroker {
         viewer.dirty = true; // A fresh read after hub loss may use the normal fallback.
         return;
       }
+      const previous = viewer.body;
       viewer.body = result.body;
       this.bumpBodyGen(viewer.characterId); // TRANSITIONAL G8L-211 step6-remove
       if (this.coldAt.has(viewer.characterId)) this.coldAt.set(viewer.characterId, this.clock()); // TRANSITIONAL G8L-211 step6-remove: a full body already carries the cold fields
       const hash = stateHash(result.body);
       const frames = this.metrics.frames;
-      if (viewer.delta && this.writeFull(viewer, result.body, hash, wakeAt)) {
-        if (wakeAt && this.metrics.frames !== frames) { this.sample('wake-to-frame', this.clock() - wakeAt); this.expectedWakes.delete(viewer.characterId); }
+      if (viewer.delta && this.writeFull(viewer, result.body, hash, wakeAt, previous)) {
+        if (wakeAt && this.metrics.frames !== frames) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(viewer.characterId); }
         return;
       }
       if (hash === viewer.hash) {
@@ -849,7 +1042,7 @@ export class StateSseBroker {
       this.metrics.frames += 1;
       // A pushed-mode viewer's state is an API fallback, not a Native subscription confirmation: mark it.
       this.write(viewer, encodeSseEvent({ event: 'state', id: viewer.delta ? 'fallback' : 'legacy', data: result.body }));
-      if (wakeAt) { this.sample('wake-to-frame', this.clock() - wakeAt); this.expectedWakes.delete(viewer.characterId); } // the wake reload showed the change: the hint is spent
+      if (wakeAt) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(viewer.characterId); } // the wake reload showed the change: the anonymous hint is spent
     } catch (error) {
       this.metrics.errors += 1;
       if (error?.timeout) this.metrics.timeouts += 1;

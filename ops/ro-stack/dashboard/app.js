@@ -5481,7 +5481,10 @@ $('#stateStreamTakenContinue')?.addEventListener('click', continueHere);
 function stateStreamHealthy() {
   return Boolean(
     stateStream?.readyState === 1 &&
-      Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs,
+      Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs &&
+      // A connection with heartbeats is not a baseline: hot data needs a full (or the legacy state stream), and cold never counts.
+      !stateStreamSession.isDegraded?.() &&
+      (!stateDeltaClient || stateDeltaClient.hasFull() || stateStreamSession.isLegacy?.() === true),
   );
 }
 function closeStateStream() {
@@ -5556,10 +5559,24 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       } catch {}
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
     });
-  // TRANSITIONAL G8L-211 step6-remove: 'cold' = the low-frequency reload of fields Native does not push yet (whitelist merge, state-delta.js).
-  stream.addEventListener('cold', (event) => {
+  // 'patch' = only the /api/state fields that changed after a result wake (state-delta.js patchPartial).
+  stream.addEventListener('patch', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
+    try {
+      stateDeltaClient?.handle('patch', JSON.parse(event.data));
+    } catch {}
+  });
+  // The server gave up waiting for a Native full: the existing fallback poll takes over until a full arrives.
+  stream.addEventListener('degraded', () => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    stateDeltaClient?.suspend();
+    stateStreamSession.degrade?.();
+  });
+  // TRANSITIONAL G8L-211 step6-remove: 'cold' = the low-frequency reload of fields Native does not push yet (whitelist merge, state-delta.js).
+  // It must not renew the hot-data health time: only heartbeat/full/delta/state events do.
+  stream.addEventListener('cold', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
       stateDeltaClient?.handle('cold', JSON.parse(event.data));
     } catch {}
@@ -5579,7 +5596,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     try {
       const body = JSON.parse(event.data);
       // A pushed-mode API fallback (id 'fallback') never confirms Native ownership; only a plain legacy state does.
-      if (event.lastEventId !== 'fallback') stateStreamSession.accepted?.();
+      if (event.lastEventId !== 'fallback') stateStreamSession.accepted?.('legacy');
       void refresh({ full: false, pushed: body });
     } catch {}
   });
