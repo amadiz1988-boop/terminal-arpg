@@ -1,3 +1,14 @@
+## 2026-10-17 02:06:43 +08:00 | 進行中
+- Linear 任務：G8L-211（關聯 G8L-285）
+- 做了什麼：中控續接既有工作線，核收 L10 FIRST_BROKEN_TRANSITION 為進場呼叫已退休 applyCombatStreamState，修正後單例 fixture 四欄 DOM 最大延遲316.5至388.7ms；完整 notify 回歸仍在跑，尚未核收新提交。C1 merge-tree 確認 app.js 與 main 衝突，已排在 #222 合入後由原 Codex 管家同工作樹處理。Native 管家持續 Opus 診斷，#63 後接原分支整合。
+- 動到的分支和 commit SHA：本檢查未修改產品分支。已知 #222 1514598dd2e7e59d475c34afd279df33004ec5e7；C1 ba6c8102e71e89b45fddbc3c63b7cb6df29a6727；Native main 6bd533ae0eb431c3d2e6e21688ae3fd82cbcd105。
+- 推送結果：上述既有提交已推送；新修正仍在工作窗驗證。此日誌自身推送及 Linear 結果提交後另核對。
+- 有沒有部署：沒有。已讀 single-item-deploy-v2 與 deploy-211.ps1，後者沒有呼叫 backup-tables；下一次需重啟 Dashboard 時先由既有 backup-tables 入口備份規定18表，成功後才執行受控部署，不新增部署框架。
+- 測試結果：L10單例 fixture PASS，非正式 Native／玩家驗收；46項直接回歸由管家回報通過，完整入口待結果。C1唯讀整合預測有衝突，未改工作樹。Native延遲舊數字僅屬7b35c385，不移用到新來源。
+- 下一步打算做什麼：收 #222 新 SHA 與完整回歸，先記 MERGE START 並同步 Linear 後合併，再接 C1；#63 接原管家修衝突。部署備份表依 g211-deploy/pr217/AGENTS.md:167：web_sessions、web_support_session_events、web_support_session_action_events、web_account_activity、web_automation、web_accounts、account_external_identity、web_oauth_state、web_account_reauth、web_account_flags、web_rate_limit_locks、web_registration_events、char、web_preferences、web_character_releases、web_character_grants、web_voice_messages、inventory。實際執行前依本項來源及已授工具核對，當前未連DB。
+- 需要使用者決定的事：無。容量工作仍由「找出專案檔案膨脹原因」負責，保留活動工作樹。
+
+
 ## 2026-10-17 G8L-211 Native瓶頸唯讀診斷 START / claude管家
 
 PC10 唯一中控，thread 01a12b4d-544b-7b93-bfc8-b377e045cb89。F1 前批已回件，控制日誌 RESULT52a88ba6；依連續派工直接接本段，不等普通 ACK。
