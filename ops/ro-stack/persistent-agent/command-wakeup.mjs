@@ -71,7 +71,9 @@ export function createCommandResultWakeReceiver(value = process.env.PERSISTENT_A
             resolveWait = resolve;
             timer = setTimeout(() => { resolveWait = undefined; resolve(); }, ms);
           });
+          const signaled = pending;
           pending = false;
+          return signaled;
         },
         close() { listeners.delete(wake); wake(); clearTimeout(timer); },
       };
