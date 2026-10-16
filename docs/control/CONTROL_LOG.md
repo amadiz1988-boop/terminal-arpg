@@ -1,3 +1,12 @@
+G8L-211: #211 DEPLOY START Web dashboard (single item) 095a75d5 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 19:02 Taipei; deploy id G8L211-211-095a75d-20261016-1910; open DEPLOY START: none (#55 RESULT 96077371a)
+- list: 42 files under ops/ro-stack (37 modify, 5 new: dashboard-push-read-model.mjs, dashboard-query-monitor.mjs, dashboard/command-wait.mjs, dashboard/service-push.mjs, state-sse-helpers.mjs) — one interdependent dashboard set, node-loaded + served bundles
+- source: terminal-arpg main 095a75d5 (squash of #211 707801d5, base 1ec2bd36); every modified PROD file hash == 1ec2bd36 blob, so candidate = PROD + #211 only (base.json E:\codex-task-data\g211-deploy211\base.json)
+- excluded: ops/ro-stack/web-runtime-source-policy.mjs (modified in #211 but ABSENT on PROD and imported by nothing on PROD/candidate) -> back-to-main item
+- backup: only the 37 listed files -> PROD\deploy-backups\G8L211-211-095a75d-20261016-1910\prev\ + ABSENT list
+- method: i3-runbooks deploy-211.ps1 -Execute detached (dry run 0 blockers, verify PASS): dashboard-service.ps1 stop -> task Ready -> Start-ScheduledTask GhostIslandRO-CanonicalDashboard; env-name check; auto-restore on failure
+- checks: UDP 39110, TCP 3307/5122/6122/6901/8788, /api/health 200, ACTIVE 79 before/after; watch 10 min
+
 G8L-211: #211 MERGE RESULT MERGED 095a75d5 model=gpt-6.1-sol effort=high
 - time: 2026-10-16 19:04 Taipei
 - squash via cursor-github, sha-locked 707801d5440cb8bc2dcbb95cbee4002c43eeefb0 -> terminal-arpg main 095a75d569000b7329681714557f4e9c68835703; no force
