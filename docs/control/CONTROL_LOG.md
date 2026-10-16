@@ -1,3 +1,5 @@
+[2026-10-16 12:10 +08] G8L-257 對齊清單新增（專案管家 11:54 中控核對）：(1) 修掉 prod ops\ro-stack\restart-map.ps1 的 OLD_MAP_PID_REUSED 誤報；(2) 停用舊的 g231 restart helper（E:\codex-task-data\g231-deploy\new\restart-map.ps1；不刪檔）。
+
 [2026-10-16 12:10 +08] G8L-211 CORRECTION r14d 重複 Linear START：fc1a619e（createdAt 11:54:06 +08）與 a4a20ad2（createdAt 11:54:26 +08）。有效為較早的 fc1a619e（與 clog 5ddbe25a「Hidden-tab timer unchanged」一致）。後則 a4a20ad2 內容不同且寫「30 s timer keeps running (PM 11:59)」，該說法已被專案管家 ~12:00 作廢（改回使用者 10:59），故 a4a20ad2 作廢。
 
 [2026-10-16 12:10 +08] G8L-211 CORRECTION r14b/r14c 對照（不改原條 10e03dabc / 689a7f4f0；引用 head dc5ac7fe）：git fix/G8L-211-position-snapback 上，dc5ac7fe（2026-10-16 11:32:35 +08）commit message 為「snapback r14b」；其父 830ae507（11:07:37）為 snapback r14。沒有獨立的 r14c 程式 commit。clog START 10e03dabc（11:42:11）／RESULT 689a7f4f0（11:42:44）把推送同一 SHA dc5ac7fe 標成「r14c」——名稱誤標，實際推的是 r14b。
