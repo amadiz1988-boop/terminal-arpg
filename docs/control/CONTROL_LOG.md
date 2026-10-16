@@ -1,3 +1,9 @@
+G8L-211 #211 DEPLOY RESULT (model=gpt-6.1-sol effort=high)
+deploy id: G8L211-211-095a75d-20261016-1910; source: main 095a75d5 (#211 squash), 42 files (web-runtime-source-policy.mjs excluded: absent on prod, not imported); backup PROD\deploy-backups\G8L211-211-095a75d-20261016-1910\prev
+restart: dashboard detached, node pid 50864 owns 8788; health 200; ports 8788/UDP 39111 OK; map-server untouched (pid 52636, 5122/UDP 39110); ACTIVE 79=79; DEPLOYED_VERIFIED 19:02 (UTC+8)
+10-min watch: 19:03-19:12 min1..min10 health=200 owner=50864 (E:\codex-task-data\g211-deploy211\watch.log). Correction: minutes 5-10 were not yet logged when the interim summary said so; the log is now complete.
+acceptance: NOT PASSED — product BLOCKER found in real headed browser (150151): first packet map=null x/y=0, counters missing; app.js:9143 toLocaleString on undefined -> applyPushed false -> reconnect 1.4/5.3/11.1/21 s and /?disconnected=1 after 30 s; LOG title "null (0, 0)". Screenshot/result: E:\codex-task-data\g211-measure\run-headed\. No rollback (user 19:10); fix by hotfix branch fix/G8L-211-push-partial-state.
+
 ## 2026-10-16 19:19:21 (UTC+8) G8L-211 STOP Native first-packet POSITION fix model=claude-sonnet-5-5 medium (s15, killed ~19:18)
 
 Stopped per 19:17 correction (Codex: 3c492a7d full frames already carry map/x/y etc.; problem is in Web). s15 ran about 1 minute: no file changed, no test written, no commit, nothing pushed. Code check at e5a39304: full uses ALL_FIELDS (persistent_agent_notify.hpp:1030); POSITION fills map/x/y (persistent_agent_notify_glue.inc:128-131); FARM fills farm{gainB,gainJ} while farm_active (glue.inc:89-92, hpp:150-158).
