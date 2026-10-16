@@ -1,3 +1,6 @@
+G8L-211 GATE2 RE-RUN (22:25 rule) + I-18 START (model=gpt-6.1-sol effort=high)
+Gate 2 run2 restarted on #219 head 9b9c30fa (rv-web-219-r6 PASS) with 22:25 read rule (post-entry SQL=0, /api/state=0; entry reads 1 vs multi viewer recorded) and restart first packet <=30s. I-18: investigate dashboard restart 15.7s first packet, 20 runs non-prod ports 49180-49189, ISSUES.md I-18, small PR from main if Web cause (no #219 files). No merge/deploy. E:\codex-task-data\g211-i18
+
 ## 2026-10-16 22:27 Asia/Taipei — G8L-285 戰鬥紀錄推送 Web START
 - 視窗 g285-combat-log：model=gpt-6.1-sol effort=high，隱藏視窗，分支 fix/G8L-285-combat-log（獨立 worktree，基底 origin/main e390e569）。依 g211-rca\CONTRACT-combat-frame.md 寫：combat-frame 模組、假 hub 測試、工具斷言（延遲、漏推數=0、replay 去重）。
 - 從 G8L-211 搬過來：fix/G8L-211-rca-web 上沒有任何 I-17 commit，所以不需要 revert；已停掉的視窗留下的未 commit 檔已搬到新 worktree。上一個視窗寫過的 G8L-211 I-17 START（67b8ffde）作廢，改記在這張卡。
