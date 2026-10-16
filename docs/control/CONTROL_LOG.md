@@ -1,3 +1,6 @@
+## 2026-10-16 09:53:07 (UTC+8) G8L-112 CORRECTION FxOn2 RESULT dbe13438 GM status (model=none effort=none, 管家手寫更正)
+dbe13438 寫「GM GET 404」有誤。實際：GM GET 401、POST 403（transport 已開、未帶授權時的預期回應）。其餘內容不變。
+
 ## 2026-10-16 09:53:07 (UTC+8) G8L-257/G8L-102/G8L-112 CORRECTION missing model=/effort= on STARTs (model=none effort=none, 管家手寫更正)
 以下 START 漏寫 model=/effort=，補記實際值（皆為腳本執行，未啟動任何模型）：
 - G8L-257 TEST START 5990bb41（09:30:47）：model=none effort=none（node spin6b.mjs + Playwright，launch.ps1）。
