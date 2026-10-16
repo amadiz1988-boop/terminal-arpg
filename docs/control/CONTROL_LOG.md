@@ -1,3 +1,7 @@
+### 2026-10-16 12:47:34 +08 G8L-211: STOP server-guard #216 (使用者 12:44)
+- PR 保留、不合併不部署。
+- Closed gracefully (no hard-kill): PIDs 19312 powershell sg-fix1\run.ps1, 35128 cmd, 33004 node codex.js, 28832 codex.exe. Worktrees/branches left as-is; local uncommitted fix WIP remains in g211-server-guard (+ native ahead-1 local).
+
 ### 2026-10-16 12:47:33 +08 G8L-193: CORRECTION #184 close order
 - PR closed 12:35:18 before the Linear START was posted (12:36:21); clog START 2455b04cf was written first at 12:34:55; archive tag pushed 12:35:08 before close.
 
