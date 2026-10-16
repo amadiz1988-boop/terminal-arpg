@@ -550,6 +550,37 @@ body:has(#game:not(.hidden)) {
 #game .ro-equipment-window .equip-slot[data-side='left'] img { grid-column: 1; }
 #game .ro-equipment-window .equip-slot[data-side='right'] img { grid-column: 2; }
 #game .ro-equipment-window .equip-slot:not(.equipped) b { color: #8a97a8 !important; font-weight: 400 !important; }
+#game .ro-equipment-window .equip-costumes { padding: 0 12px 12px; }
+#game .ro-equipment-window .equip-costumes h3 {
+  margin: 0 0 8px;
+  color: var(--glass-ink);
+  font: 700 13px var(--glass-font);
+}
+#game .ro-equipment-window .equip-costume-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#game .ro-equipment-window .equip-costume-grid .equip-slot {
+  min-width: 0;
+  grid-template-columns: 28px minmax(0, 1fr);
+  min-height: 64px !important;
+  touch-action: manipulation;
+}
+#game .ro-equipment-window .equip-costume-grid .equip-slot::before { content: none; }
+#game .ro-equipment-window .equip-costume-grid .equip-slot :is(span, b) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#game .ro-equipment-window .equip-costume-grid .equipped { cursor: pointer; }
+#game .ro-equipment-window .equip-costume-grid .equipped:focus-visible {
+  outline: 2px solid var(--glass-ink);
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  #game .ro-equipment-window .equip-costume-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 #game .ro-equipment-window #paperdollStage {
   position: relative !important;
   left: auto !important;

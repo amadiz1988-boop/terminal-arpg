@@ -678,6 +678,13 @@
 .ro-release-actions button:active { transform: scale(0.97); }
 .ro-release-actions button:disabled { opacity: 0.55; cursor: progress; transform: none; }
 
+/* G8L-211: 「已在其他視窗開啟」 overlay; same card as the release dialog, above every game layer. */
+.ro-taken-backdrop { z-index: 100000; }
+.ro-taken-head { background: linear-gradient(rgb(82 130 196 / 88%), rgb(48 90 160 / 88%)); text-shadow: 0 1px 2px rgb(10 20 40 / 45%); }
+.ro-taken-card { width: min(360px, calc(100vw - 24px)); }
+.ro-taken-actions { grid-template-columns: 1fr; }
+.ro-release-primary { background: linear-gradient(#5a96d8, #3a6fb0); color: #fff; }
+
 
 #characterSelectForm .character-select-actions .ro-select-release:disabled {
   opacity: 0.55;

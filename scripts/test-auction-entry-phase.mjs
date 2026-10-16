@@ -20,46 +20,24 @@ function fixture() {
  liveStatus:{fresh:true,resident:true,revision:8,map:'g8l_hub',phase:'IDLE'}};
  return {ownership,controller};
 }
-async function enter(mutate=()=>{}, {doubleClick=false,identityChanged=false}={}) {
- const state=fixture();mutate(state);
- let listener,admitted=0;const calls=[],hint={textContent:''};
- const entry={addEventListener(_name,fn,capture){assert.equal(capture,true);listener=fn;},querySelector(){return hint;},click(){admitted++;}};
- const source=shell.slice(0,shell.indexOf('// Full-page same-origin')).replace(/^\uFEFF?import [^\r\n]*\r?\n/gm,'');
- const context={document:{querySelector:()=>entry},window:{getServiceEntryIdentity:()=>20},serviceRequest:async url=>{
-   calls.push(url);if(identityChanged)context.window.getServiceEntryIdentity=()=>21;
-   return url.endsWith('/ownership')?{ownership:state.ownership}:state.controller;
- }};
- vm.runInNewContext(source,context);
- const event={stopImmediatePropagation(){}};
- const attempt=listener(event);if(doubleClick)await listener(event);await attempt;
- return {admitted,hint:hint.textContent,calls};
-}
-test('actual live phase IDLE without live agentMode admits the World Tree entry',async()=>{
- const result=await enter();assert.equal(result.admitted,1);assert.equal(result.calls.length,2);
- assert.ok(result.calls.every(url=>url.endsWith('/ownership')||url.endsWith('/controller')));
+// G8L-112 (#179): the auction card no longer has its own pre-gate; it uses the shared service entry like
+// Merchant/Refine/Kafra/Card Synthesis. The mount still verifies the Native AUCTION snapshot on g8l_hub.
+test('auction card has no auction-only click pre-gate',()=>{
+ assert.ok(!shell.includes('stopImmediatePropagation'));assert.ok(!/addEventListener\('click'[^\n]*true\)/.test(shell));
+ assert.ok(!shell.includes('world-tree-return'));assert.ok(!shell.includes('auction-entry-flow'));
+ // The removed auction-only gate showed this refusal text; it must not come back.
+ assert.ok(!shell.includes('\u8acb\u5148\u5230\u4e16\u754c\u6a39'));
+ assert.ok(!/ownership|getControllerState|controller\.liveStatus/.test(shell));
 });
-test('rapid repeat click performs one admission check',async()=>{assert.equal((await enter(()=>{}, {doubleClick:true})).admitted,1);});
-for(const [name,mutate] of [
- ['wrong map',s=>s.controller.liveStatus.map='prontera'],
- ['stale live',s=>s.controller.liveStatus.fresh=false],
- ['not resident',s=>s.controller.liveStatus.resident=false],
- ['live revision mismatch',s=>s.controller.liveStatus.revision=7],
- ['controller revision mismatch',s=>s.controller.revision=7],
- ['ownership running',s=>s.ownership.agentMode='FARM'],
- ['owner not server',s=>s.ownership.owner='PLAYER'],
- ['ownership not server',s=>s.ownership.ownershipState='PLAYER'],
- ['owner disabled',s=>s.ownership.agentEnabled=false],
- ['controller disabled',s=>s.controller.agentEnabled=false],
- ['controller unavailable',s=>s.controller.available=false],
- ['controller not server',s=>s.controller.controller='PLAYER'],
- ['controller ownership not server',s=>s.controller.ownershipState='PLAYER'],
- ['wrong ownership character',s=>s.ownership.charId=21],
- ['wrong controller character',s=>s.controller.charId=21],
- ['missing live status',s=>delete s.controller.liveStatus],
- ['unknown live phase',s=>delete s.controller.liveStatus.phase],
- ['active live phase despite idle legacy field',s=>Object.assign(s.controller.liveStatus,{phase:'HUNT',agentMode:'PERSISTENT_IDLE'})],
-]) test('entry rejects '+name,async()=>{const r=await enter(mutate);assert.equal(r.admitted,0);assert.match(r.hint,/停止掛機/);});
-test('entry rejects character selection change during read',async()=>{assert.equal((await enter(()=>{},{identityChanged:true})).admitted,0);});
+test('auction registration has a close callback that clears its surface',()=>{
+ assert.match(shell,/registerServiceEntry\('AUCTION', \{preview:true, close\(\) \{ if \(auctionHost\) auctionHost\.textContent = '';/);
+});
+test('auction registers through the shared service entry with the g8l_hub AUCTION mount check',()=>{
+ assert.match(shell,/import \{registerServiceEntry\} from '\.\/service-entry\.mjs'/);
+ assert.match(shell,/registerServiceEntry\('AUCTION', \{preview:true/);
+ assert.match(shell,/s\.serviceKind === 'AUCTION' && s\.npcName === 'G8L_HubAuction' && s\.targetMap === 'g8l_hub'/);
+});
+test('fixture shape unchanged',()=>{assert.equal(fixture().controller.liveStatus.phase,'IDLE');});
 
 async function live(raw, pending=null) {
  const client={raw,pending,refresh:async()=>{}};

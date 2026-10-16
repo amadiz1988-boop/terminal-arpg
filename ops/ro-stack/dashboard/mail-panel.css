@@ -1,0 +1,30 @@
+/* G8L-112 standalone mail panel (main-screen 郵件 tab). */
+.mail-panel { display: grid; gap: 10px; padding: 10px; min-height: 280px; }
+.mail-toolbar { display: flex; gap: 8px; align-items: center; }
+.mail-count { flex: 1; font-size: 13px; opacity: .8; }
+.mail-btn { min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid rgb(60 90 130 / 30%); background: rgb(255 255 255 / 60%); color: inherit; font: inherit; cursor: pointer; }
+.mail-btn.primary { background: linear-gradient(rgb(90 130 190 / 85%), rgb(55 90 150 / 85%)); color: #fff; border-color: transparent; }
+.mail-btn.danger { color: #b3261e; }
+.mail-btn:disabled { opacity: .45; cursor: default; }
+.mail-list { display: grid; gap: 6px; }
+.mail-row { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: center; width: 100%; padding: 10px 12px; text-align: left; border-radius: 12px; border: 1px solid rgb(255 255 255 / 45%); background: rgb(255 255 255 / 45%); color: inherit; font: inherit; cursor: pointer; }
+.mail-row.unread .mail-row-title { font-weight: 700; }
+.mail-dot { color: #2f6fd6; font-size: 10px; }
+.mail-row-main { display: grid; min-width: 0; }
+.mail-row-title, .mail-row-from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-row-title { font-weight: 500; }
+.mail-row-from { opacity: .7; font-size: 12px; }
+.mail-row-meta { font-size: 12px; white-space: nowrap; }
+.mail-empty, .mail-hint, .mail-status { margin: 0; font-size: 13px; opacity: .8; }
+.mail-reader { display: grid; gap: 8px; justify-items: start; }
+.mail-reader-title { margin: 4px 0 0; font-size: 17px; }
+.mail-reader-from { margin: 0; font-size: 12px; opacity: .7; }
+.mail-reader-body { margin: 0; white-space: pre-wrap; line-height: 1.55; }
+.mail-attachments { margin: 0; padding: 8px 12px 8px 26px; border-radius: 10px; background: rgb(255 255 255 / 40%); width: 100%; box-sizing: border-box; }
+.mail-attachments .claimed { opacity: .55; }
+.mail-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mail-compose { display: grid; gap: 10px; }
+.mail-field { display: grid; gap: 4px; font-size: 13px; }
+.mail-field input, .mail-field textarea { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid rgb(60 90 130 / 30%); background: rgb(255 255 255 / 75%); }
+.mail-guild { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+@media (max-width: 600px) { .mail-panel { padding: 8px 4px; } .mail-btn { min-height: 44px; } .mail-row { padding: 12px; } }

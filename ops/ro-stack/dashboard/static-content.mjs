@@ -6,8 +6,9 @@ import { petFeatureHtml } from '../pet-feature.mjs';
 export function serveStaticContent(pathname, target, content, response, request, mime, securityHeaders) {
   const extension = extname(target).toLowerCase();
   if (extension === '.html') content = petFeatureHtml(content);
-  const cacheableCode = !pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
-    ['.js', '.mjs', '.css'].includes(extension);
+  const cacheableCode = pathname === '/world-tree-v3b.png' ||
+    (!pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
+      ['.js', '.mjs', '.css'].includes(extension));
   const headers = {
     'content-type': mime[extension] ?? 'application/octet-stream',
     'cache-control': cacheableCode ? 'public, max-age=300, must-revalidate' :

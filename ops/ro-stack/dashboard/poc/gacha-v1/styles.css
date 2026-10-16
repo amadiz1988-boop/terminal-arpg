@@ -82,6 +82,23 @@ body.shock .bg video.main { transform: translate(var(--shock-dx), var(--shock-dy
 .gr-flash-on { animation: gr-flash 520ms ease-out; }
 @keyframes gr-flash { 0% { opacity: 0; } 18% { opacity: .9; } 100% { opacity: 0; } }
 .gr-show { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+/* Preserve the result painting order; only the X hit area passes through.
+   Four transparent hit regions retain blank-space advance/close on the stage. */
+#closeBtn { anchor-name: --gacha-close; }
+body:has(.gr-show) .gr-stage, .gr-show { pointer-events: none; }
+.gr-show > * { pointer-events: auto; }
+/* Finished, transparent particles can overlap the portrait titlebar X. */
+.gr-show .gr-jet { pointer-events: none; }
+body:has(.gr-show) .gr-stage::before,
+body:has(.gr-show) .gr-stage::after,
+.gr-show::before, .gr-show::after {
+  content: ''; position: fixed; pointer-events: auto; z-index: -1;
+  position-anchor: --gacha-close;
+}
+body:has(.gr-show) .gr-stage::before { inset: 0 auto 0 0; right: anchor(left); }
+body:has(.gr-show) .gr-stage::after { inset: 0 0 0 auto; left: anchor(right); }
+.gr-show::before { inset: 0 auto auto; left: anchor(left); right: anchor(right); bottom: anchor(top); }
+.gr-show::after { inset: auto auto 0; left: anchor(left); right: anchor(right); top: anchor(bottom); }
 .gr-show-stage { position: relative; width: 200px; height: 200px; display: grid; place-items: center; }
 .gr-show-halo { position: absolute; inset: -30px; border-radius: 50%; background: radial-gradient(circle, rgb(var(--t) / 70%), transparent 66%); animation: gr-breathe 2.2s ease-in-out infinite; z-index: 1; }
 .gr-show-card { position: relative; z-index: 2; width: 150px; height: 150px; border-radius: 26px; display: grid; place-items: center; background: radial-gradient(circle at 50% 38%, rgb(var(--t) / 50%), rgb(18 22 34 / 95%) 74%); border: 2px solid rgb(var(--t)); animation: gr-card-in 700ms cubic-bezier(.2,1.3,.4,1) both; }

@@ -23,7 +23,7 @@ const context = vm.createContext({
   createLiveStatusView, LIVE_STATUS_SOURCE, LIVE_STATUS_MAX_AGE_MS: 15000, SERVER_AGENT_OWNER: 'SERVER_AGENT',
   runtimeMode: 'production',
   sql: async query => {
-    assert.match(query, /,weight,max_weight FROM persistent_agent_live_status WHERE char_id=150105 LIMIT 1;/);
+    assert.match(query, /,weight,max_weight,\(SELECT s\.target_rules [^]*?\) FROM persistent_agent_live_status WHERE char_id=150105 LIMIT 1;/);
     if (missing) return '';
     return [150105,2000163,1607,resident,102,102,23,23,9925,'g8l_hub',23,18,'IDLE',501,0,
       'SERVER_AGENT','SERVER_AGENT','PERSISTENT_IDLE','IDLE','2026-10-09 04:00:00',age,weight,maxWeight].join('\t');
@@ -64,7 +64,8 @@ console.log(`HUNT_LIVE_WEIGHT_PROJECTION_PASS checks=${checks}`);
 
 async function ammoRegression() {
   const results = [];
-  let firstFailedLayer = 'API', currentTest = 'source setup';
+  const firstFailedLayer = 'API';
+  let currentTest = 'source setup';
   const deadline = setTimeout(() => {
     console.log(JSON.stringify({result:'FAIL',firstFailedLayer,currentTest,error:'source test timeout'}));
     process.exit(1);
@@ -100,7 +101,9 @@ async function ammoRegression() {
     const context = vm.createContext({
       createHash, sql, runtimeMode:'production', nativeSupplyPolicyCommandEnabled:false,
       farmOperations:{assertCurrent(){}}, ownershipActions:new Set(['equip_item','unequip_item']),
-      rolloutGatedActions:new Set(), isKafraAction:()=>false, worldTree:{ownsAction:()=>false},
+      rolloutGatedActions:new Set(), isKafraAction:()=>false, isGachaAction:()=>false,
+      CHAT_ACTIONS:new Set(), EMOTION_ACTIONS:new Set(), AUCTION_ACTIONS:{},
+      notifyPersistentAgentCommand(){}, worldTree:{ownsAction:()=>false},
       commandIdPattern:/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
       escapeSql:value=>String(value).replaceAll("'", "''"),
       HttpError:class extends Error {constructor(status,code){super(code);this.status=status;}},
@@ -112,7 +115,7 @@ async function ammoRegression() {
         inventory:context.serverAgentInventoryItems({inventory:[row]},24)}),
     });
     vm.runInContext(catalog[0]+'\n'+['catalogEntry','serverAgentInventoryItems','findInventoryEntry',
-      'parseOwnershipCommandRow','getOwnershipCommand','queueOwnershipCommand','queueItemAction']
+      'parseOwnershipCommandRow','getOwnershipCommand','buildAgentCommandInsertSql','queueOwnershipCommand','queueItemAction']
       .map(actualFunction).join('\n'),context,{timeout:1000});
     const projection = () => context.serverAgentInventoryItems({inventory:[row]},24)[0];
     const equip = (input={}) => context.queueItemAction(account,{action:'equip',

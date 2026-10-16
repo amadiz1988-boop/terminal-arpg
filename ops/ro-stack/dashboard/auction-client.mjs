@@ -36,6 +36,13 @@ export function auctionProjection(raw) {
   return state;
 }
 
+// G8L-112: Native sends reason "OK" on success; only real reasons are shown.
+const shownReason = (reason) => Boolean(reason) && reason !== 'OK';
+export function auctionResultLines(result, message) {
+  return [`指令 ${result.commandId}`, ...(shownReason(result.reason) ? [message(result.reason)] : []),
+    ...(result.ops || []).map((op, index) => `附件／步驟 ${index + 1}：${op.outcome || '待確認'}${shownReason(op.reason) ? '，' + op.reason : ''}`)];
+}
+
 export function createAuctionClient({ fetcher = fetch, storage = sessionStorage, uuid = () => crypto.randomUUID(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   let raw = null, busy = false, filter = {}, latestRead = 0;
   const key = () => `auction-command:${raw.accountId}:${raw.charId}`;
@@ -66,7 +73,12 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
         if (state === 'AWAITING_RECORD_READBACK' && command.status === 'CONFIRMED' && command.recordReadback === true) state = 'CONFIRMED';
         // PA admission can reject before creating an intent/receipt.
         if (!receipt && command.status === 'REJECTED' && command.commandId === p.commandId && command.action === p.action && command.charId === raw.charId) state = 'REJECTED';
-        result = { state, commandId: p.commandId, reason: command.reasonCode || receipt?.reason, ops: receipt?.ops || [] };
+        const reason = command.reasonCode || receipt?.reason;
+        // G8L-112: Native reports UNCERTAIN + AUCTION_SAVE_PENDING while the character
+        // save that commits the command is still in flight. Keep polling; it is not
+        // a final manual-review state.
+        if (state === 'UNCERTAIN' && reason === 'AUCTION_SAVE_PENDING') state = 'PENDING';
+        result = { state, commandId: p.commandId, reason, ops: receipt?.ops || [] };
         if (['CONFIRMED', 'REJECTED'].includes(state)) { storage.removeItem(key()); return result; }
         if (state === 'UNCERTAIN') return result;
       } catch (error) { result.reason = error.message; }

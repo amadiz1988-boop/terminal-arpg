@@ -6,6 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import { loadScenario } from './scenario.mjs';
 import { loadSecrets, redactor, verifyTestCharacter } from './secrets.mjs';
+import { latencyInitScript, runLatencyProbe } from './latency-probe.mjs';
 
 const taiwanTime = () => new Date(Date.now() + 8 * 3600000).toISOString().replace('Z', '+08:00');
 const locate = (page, target) => {
@@ -39,6 +40,12 @@ function writeReports(out, report, redact) {
     '', '證據範圍：正式 Player 登入與操作流程。Native 交易、部署正確性與候選版本上線狀態未由本工具證明。',
     '', '| 視窗 | 步驟 | 結果 | 秒 | 錯誤 | console.error / pageerror | 截圖 |', '| --- | --- | --- | ---: | --- | --- | --- |'];
   for (const s of safe.steps) lines.push(`| ${cell(s.viewport)} | ${cell(s.id)} | ${s.status} | ${s.seconds} | ${cell(s.error)} | ${cell(s.consoleErrors.map(e => `${e.type}: ${e.message}`).join('\n'))} | ${s.screenshots.map(p => `[PNG](${p})`).join(', ')} |`);
+  const probes = safe.steps.filter(s => s.latency);
+  if (probes.length) {
+    lines.push('', '## Latency (state change -> screen update, ms)', '', 'frame = first task after the next requestAnimationFrame (frame committed; approximates paint, not a GPU present timestamp).', '', '| viewport | step | stream | samples | changed | state->frame p50/p95/max | server->recv p50/p95 | recv->DOM p50/p95 | DOM->frame p50/p95 |', '| --- | --- | --- | ---: | ---: | --- | --- | --- | --- |');
+    for (const s of probes) { const l = s.latency, f = x => `${x.p50Ms}/${x.p95Ms}`;
+      lines.push(`| ${cell(s.viewport)} | ${cell(s.id)} | ${l.stream} | ${l.completed} | ${l.screenChanged} | ${l.stateChangeToScreen.p50Ms}/${l.stateChangeToScreen.p95Ms}/${l.stateChangeToScreen.maxMs} | ${f(l.serverToReceive)} | ${f(l.receiveToDom)} | ${f(l.domToPaint)} |`); }
+  }
   lines.push('', '## 實際記錄', '', '```json', JSON.stringify(safe.viewports, null, 2), '```', '');
   fs.writeFileSync(path.join(out, 'REPORT.md'), lines.join('\n'));
 }
@@ -106,7 +113,9 @@ export async function executeStep(page, step, context) {
       const start = performance.now();
       for (;;) {
         const raw = step.attr ? await target.getAttribute(step.attr) : await target.innerText();
-        const actual = raw === null || raw.trim() === '' ? NaN : Number(raw.trim());
+        const normalized = raw?.trim() ?? '';
+        const actual = /^-?(?:\d+|\d{1,3}([, \u00a0\u202f\u3000])\d{3}(?:\1\d{3})*)(?:\.\d+)?$/.test(normalized)
+          ? Number(normalized.replace(/[, \u00a0\u202f\u3000]/g, '')) : NaN;
         const pass = Number.isFinite(actual) && (step.compare === 'gte' ? actual >= step.expected : step.compare === 'lte' ? actual <= step.expected : actual === step.expected);
         if (pass) { context.row.actual = actual; break; }
         if (performance.now() - start >= timeout) throw Error('NUMBER_MISMATCH');
@@ -125,6 +134,10 @@ export async function executeStep(page, step, context) {
       }
       break;
     }
+    case 'latency_probe':
+      try { context.row.latency = await runLatencyProbe(page, step, timeout); }
+      catch (error) { if (error.latency) context.row.latency = error.latency; throw error; }
+      break;
     case 'screenshot': await checkpoint(page, context.out, step.name, context.policy, context.row, step.target); break;
     default: throw Error('UNSUPPORTED_ACTION');
   }
@@ -135,7 +148,7 @@ export async function run({ scenarioFile, out }) {
   const toolRoot = path.dirname(fileURLToPath(import.meta.url));
   const sha256 = value => createHash('sha256').update(value).digest('hex');
   const report = { version: 1, running: true, startedAt: taiwanTime(), evidence: 'NOT_RUN', nativeTransactions: 'NOT_PROVEN',
-    toolHashes: Object.fromEntries(['prod-accept.mjs', 'scenario.mjs', 'secrets.mjs', 'package-lock.json'].map(f => [f, sha256(fs.readFileSync(path.join(toolRoot, f)))])),
+    toolHashes: Object.fromEntries(['prod-accept.mjs', 'scenario.mjs', 'secrets.mjs', 'latency-probe.mjs', 'package-lock.json'].map(f => [f, sha256(fs.readFileSync(path.join(toolRoot, f)))])),
     sourceHead: gitHead(path.dirname(fileURLToPath(import.meta.url))), steps: [], viewports: [] };
   let redact = value => String(value ?? ''), browser, credentials, current;
   const row = (viewport, id, action) => {
@@ -176,6 +189,7 @@ export async function run({ scenarioFile, out }) {
           p.on('console', msg => { if (msg.type() === 'error') current.consoleErrors.push({ type: 'console.error', message: redact(msg.text()) }); });
           p.on('pageerror', error => current.consoleErrors.push({ type: 'pageerror', message: redact(error.message) }));
         });
+        await context.addInitScript(latencyInitScript);
         page = await context.newPage();
         policy = screenshotPolicy(page, credentials);
         for (const step of scenario.steps) {

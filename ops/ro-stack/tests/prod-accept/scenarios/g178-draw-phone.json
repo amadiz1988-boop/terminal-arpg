@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "name": "G8L-171 #178 gacha real draw with slot sound and light orbs (phone)",
+  "baseUrl": "https://play.g8land.com",
+  "viewports": [ { "name": "phone390", "width": 390, "height": 844, "is_mobile": true, "has_touch": true, "device_scale_factor": 1 } ],
+  "steps": [
+    { "include": "common/login.json" },
+    { "include": "common/character-select.json" },
+    { "id": "hunt-tab", "action": "navigate_tab", "target": { "selector": "#gameNavigation button[data-tab=hunt]:visible" }, "more": { "selector": "#gameNavigation .nav-more-button" } },
+    { "id": "tree-tab-1", "action": "navigate_tab", "target": { "selector": "#gameNavigation button[data-tab=quests]:visible" }, "more": { "selector": "#gameNavigation .nav-more-button" } },
+    { "id": "travel-merchant", "action": "click", "target": { "selector": "[data-world-tree-service=merchant]:visible" } },
+    { "id": "on-hub", "action": "wait_for", "target": { "selector": ":text('伊格德拉希爾')" }, "timeout": 120000 },
+    { "id": "on-hub-shot", "action": "screenshot", "name": "00a-hub-merchant" },
+    { "id": "reload-home", "action": "goto", "url": "/" },
+    { "id": "select-enter-2", "action": "click", "target": { "selector": "#selectEnter" }, "timeout": 60000 },
+    { "id": "game-ready-2", "action": "wait_for", "target": { "selector": "#gameNavigation" }, "timeout": 90000 },
+    
+    { "id": "tree-tab", "action": "navigate_tab", "target": { "selector": "#gameNavigation button[data-tab=quests]:visible" }, "more": { "selector": "#gameNavigation .nav-more-button" } },
+    { "id": "open-gacha", "action": "click", "target": { "selector": "[data-world-tree-service=gacha]:visible" } },
+    { "id": "gacha-page", "action": "wait_for", "target": { "selector": "#closeBtn" }, "timeout": 120000 },
+    { "id": "gacha-open", "action": "wait_for", "target": { "selector": ".machine .pull:not([disabled])" }, "timeout": 120000 },
+    { "id": "wallet-enough", "action": "assert_number", "target": { "selector": "#wallet" }, "compare": "gte", "expected": 5 },
+    { "id": "gacha-checkpoint", "action": "screenshot", "name": "00-gacha-wallet" },
+    { "id": "sound-observe", "action": "eval_assert", "expression": "(()=>{if(window.__g178SoundEvents)return true;const events=window.__g178SoundEvents=[],seen=new WeakSet(),play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(...args){if(!seen.has(this)){seen.add(this);for(const type of ['play','playing','error'])this.addEventListener(type,()=>events.push({type,src:this.currentSrc||this.src,volume:this.volume,muted:this.muted,error:this.error?.code??null}));}return play.apply(this,args);};return true;})()" },
+    { "id": "draw-once", "action": "click", "target": { "selector": ".machine .pull:not([disabled]) >> nth=0" } },
+    { "id": "reel-shown", "action": "wait_for", "target": { "selector": ".gr-stage .gr-lane" }, "timeout": 30000 },
+    { "id": "orbs-canvas", "action": "wait_for", "target": { "selector": ".gr-stage canvas.csr-bb-effects" }, "timeout": 15000 },
+    { "id": "orbs-sized", "action": "eval_assert", "expression": "(()=>{const c=document.querySelector('.gr-stage canvas.csr-bb-effects');const r=c&&c.getBoundingClientRect();return !!r&&r.width>0&&r.height>0&&getComputedStyle(c).display!=='none';})()" },
+    { "id": "reel-checkpoint", "action": "screenshot", "name": "01-reel-orbs" },
+    { "id": "result-shown", "action": "wait_for", "target": { "selector": ".gr-show" }, "timeout": 45000 },
+    { "id": "sound-played", "action": "eval_assert", "expression": "(()=>{const events=window.__g178SoundEvents||[];return [/\\/EFF32[^/]*\\.wav(?:[?#]|$)/i,/\\/EFF33\\.mp3(?:[?#]|$)/i].every(pattern=>!events.some(e=>pattern.test(e.src)&&(e.type==='error'||e.error!==null))&&events.some(e=>pattern.test(e.src)&&e.type==='playing'&&e.volume>0&&!e.muted&&e.error===null));})()" },
+    { "id": "result-checkpoint", "action": "screenshot", "name": "02-draw-result" }
+  ]
+}

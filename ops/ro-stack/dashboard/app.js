@@ -21,6 +21,22 @@ function mountCharacterConfigEditor(characterId) {
   if (window.GhostIslandHuntSettings?.mount) mount();
   else window.addEventListener('ghost-island-hunt-settings-ready', mount, { once: true });
 }
+// G8L-112: prod mobile-nav decorates button contents before the shell reads mail.
+function renderAuctionMailBadge({ detail }) {
+  const { count, unread } = detail || {};
+  if (![count, unread].every(n => Number.isSafeInteger(n) && n >= 0)) return;
+  const button = document.querySelector('.tabs [data-tab="mail"]');
+  if (!button) return;
+  let badge = document.querySelector('#mainMailBadge');
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.id = 'mainMailBadge';
+    badge.setAttribute('aria-label', '郵件提醒');
+    button.append(badge);
+  }
+  badge.textContent = count >= 100 ? '!' : unread > 0 ? '●' : '';
+}
+window.addEventListener('auction:mail-summary', renderAuctionMailBadge);
 const rememberedAccountStorageKey = 'ghost-island.remembered-account.v1';
 function hydrateRememberedAccount() {
   try {
@@ -228,8 +244,8 @@ const jobNames = {
     musicEnabled: true,
     soundEnabled: true,
     muted: false,
-    musicVolume: 20,
-    soundVolume: 35,
+    musicVolume: 40,
+    soundVolume: 70,
     masterVolume: 100,
     damageFloatsEnabled: true,
     damageFloatSize: 14,
@@ -763,6 +779,10 @@ function roAssetTooltip(resolved, fallback = {}) {
   return lines.join('\n');
 }
 const equipmentSlotLabels = Object.freeze({
+  costumeHeadTop: '服飾頭上',
+  costumeHeadMid: '服飾頭中',
+  costumeHeadLow: '服飾頭下',
+  costumeGarment: '服飾披風',
   headTop: '頭上',
   headMid: '頭中',
   headLow: '頭下',
@@ -1203,6 +1223,7 @@ function flushWebExperienceTelemetry() {
   const events = webExperienceTelemetryQueue.splice(0, webExperienceTelemetryQueue.length);
   webExperienceTelemetryQueuedBytes = 0;
   try {
+    if (stateStreamSession?.isTaken()) return;
     void fetch('/api/web-experience/telemetry', {
       method: 'POST',
       cache: 'no-store',
@@ -1535,7 +1556,10 @@ window.__webLatencyTrace = Object.freeze({
   records: () => structuredClone(webLatencyTrace.records),
   clear: () => webLatencyTrace.records.splice(0),
 });
+let stateStreamSession = null;
 const api = async (url, options = {}) => {
+  const ownershipGeneration = stateStreamSession?.generation?.();
+  if (stateStreamSession?.isTaken()) throw new Error('連線已由其他視窗接管');
   const requestOptions = { cache: 'no-store', ...options },
     trace = requestOptions.latencyTrace ?? null,
     requestStartedAt = performance.now();
@@ -1560,6 +1584,8 @@ const api = async (url, options = {}) => {
   if (traceEnabled) webLatencyTrace.enabled = true;
   const responseContentType = r.headers.get('content-type') ?? '',
     responseText = await r.text();
+  if (stateStreamSession?.isTaken() || stateStreamSession?.generation?.() !== ownershipGeneration)
+    throw new Error('連線已由其他視窗接管');
   let data = null;
   if (
     /application\/json|\+json/i.test(responseContentType) ||
@@ -2119,12 +2145,12 @@ function setupCardArtPreview() {
     else inventoryItemClickTimer = setTimeout(() => openCardArtPreview(source, true), 240);
   };
   document.addEventListener('pointerover', (event) => {
-    if (cardArtTouchMode()) return;
+    if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
     const source = cardArtPreviewSourceNode(event.target);
     if (source && source !== cardArtPreviewAnchor) openCardArtPreview(source, false);
   });
   document.addEventListener('pointerout', (event) => {
-    if (cardArtTouchMode()) return;
+    if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
     const source = cardArtPreviewSourceNode(event.target);
     const panel = $('#cardArtPreviewPanel');
     if (panel?.contains(event.relatedTarget)) {
@@ -2154,7 +2180,7 @@ function setupCardArtPreview() {
       else openCardArtPreview(trigger, cardArtTouchMode());
       return;
     }
-    const inventoryItem = event.target.closest?.('.inventory-item[data-card-art-source]');
+    const inventoryItem = event.target.closest?.('.inventory-item[data-card-art-source], .equip-slot[data-card-art-source]');
     if (inventoryItem) {
       event.preventDefault();
       openInventoryDetail(inventoryItem);
@@ -2713,7 +2739,8 @@ async function prepareCharacterSelectionCore(character) {
     {
       classId: character.classId,
       appearance: character,
-      equipment: character.equipment ?? [],
+      // Equipment hydration may have finished first; never repaint stale gear.
+      equipment: characterShowcase.equipment ?? [],
     },
     'stand',
     0,
@@ -3878,9 +3905,15 @@ function localize(line) {
   for (const [from, to] of Object.entries(names))
     line = line.replaceAll(from, to);
   line = line
+    .replace(/^鎖定 (.+?)(?:\s+\(\d+\))?$/, (_, name) => `[索敵] 鎖定 ${monsterDisplayName(name)}`)
+    .replace(/^攻擊 (.+?)(?:\s+\(\d+\))?(?: 造成 (.+) 傷害)?$/, (_, name, damage) =>
+      `[攻擊] 攻擊 ${monsterDisplayName(name)}${damage ? ` 造成 ${damage} 傷害` : ''}`)
+    .replace(/^擊倒 (.+?)(?:\s+\(\d+\))?$/, (_, name) => `[擊倒] ${monsterDisplayName(name)}`)
+    .replace(/^拾取 (.+?) \(\d+\) × (\d+)$/, '[拾取] $1 × $2')
+    .replace(/^切換地圖：(.+)$/, (_, mapId) => `[地圖] 進入 ${mapDisplayLabel(mapId)}`)
     .replace(/^\[\s*(\d+)\/\s*(\d+)\]\s*/, '[HP $1% · SP $2%] ')
     .replace(
-      /Map Change: ([a-z0-9_@-]+)\.gat(?:\s*\((\d+),\s*(\d+)\))?/i,
+      /Map Change: ([a-z0-9_@-]+)(?:\.gat)?(?:\s*\((\d+),\s*(\d+)\))?/i,
       (_, mapId, x, y) =>
         `[地圖] 進入 ${mapDisplayLabel(mapId)}${x && y ? ` (${x}, ${y})` : ''}`,
     )
@@ -3961,6 +3994,10 @@ function localize(line) {
     )
     .replace(/You have died/, '[死亡] 你被擊倒')
     .replace(/Sending respawn\./, '[復活] 返回儲存點')
+    .replace(/^Fly Wing relocated$/, '蒼蠅翅膀傳送完成')
+    .replace(/^Server Agent session started$/, '角色自主已開始')
+    .replace(/^Server Agent session ended$/, '角色自主已結束')
+    .replace(/^NPC Interaction: (.+?)(?: \(cancelled\))?$/, (_, npc) => `與 ${npc} 互動${line.endsWith(' (cancelled)') ? '（已取消）' : ''}`)
     .replace(/\(Dmg: ([^)]+)\)/, '(傷害：$1)')
     .replace(/\(Delay: (\d+)ms\)/, '(延遲：$1ms)');
   return passiveProc
@@ -4002,8 +4039,8 @@ const passiveProcRules = Object.freeze([
   { handle: 'GS_CHAINACTION', hits: 2, name: '連鎖動作' },
 ]);
 function passiveProcName(line) {
-  if (!/You attack Monster/.test(line)) return '';
-  const hits = Number(line.match(/\(Dmg: [^)]+\*(\d+)\)/)?.[1] ?? 0);
+  if (!/You attack Monster|^攻擊 /.test(line)) return '';
+  const hits = Number(line.match(/(?:\(Dmg: |造成 )[^)]+\*(\d+)(?:\)| 傷害)/)?.[1] ?? 0);
   if (!hits) return '';
   const learned = new Set(
     (lastState?.derived?.skills ?? [])
@@ -4019,11 +4056,11 @@ function passiveProcName(line) {
 function eventClass(line) {
   if (passiveProcName(line)) return 'passive-proc';
   if (/You use /.test(line)) return 'active-skill';
-  if (/Item |inventory/.test(line)) return 'drop-event';
+  if (/Item |inventory|^拾取 |^\[拾取\]/.test(line)) return 'drop-event';
   if (/gained|level/.test(line)) return 'exp';
-  if (/attacks you|died/.test(line)) return 'hurt';
-  if (/You attack|attacking/.test(line)) return 'hit';
-  if (/route|Moving|Map Change/.test(line)) return 'route';
+  if (/attacks you|died|^擊倒 /.test(line)) return 'hurt';
+  if (/You attack|attacking|^(?:攻擊|鎖定) /.test(line)) return 'hit';
+  if (/route|Moving|Map Change|^切換地圖：/.test(line)) return 'route';
   return 'system';
 }
 const nativeLogPresentationState = {
@@ -4053,15 +4090,15 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
 });
 function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
-  if (/^(?:You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
-  if (!/^You attack Monster /i.test(text)) return true;
+  if (/^(?:鎖定 |You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
+  if (!/^(?:攻擊 |You attack Monster )/i.test(text)) return true;
   const damage = damageEvent(text);
   return Boolean(damage && Number(damage.total) > 0);
 }
 function damageEvent(line) {
-  if (!/You (?:attack|use)/.test(line)) return null;
-  const target = line.match(/Monster (.+?) \((\d+)\)/),
-    damage = line.match(/\(Dmg: ([^)]+)\)/);
+  if (!/You (?:attack|use)|^攻擊 /.test(line)) return null;
+  const target = line.match(/(?:Monster |^攻擊 )(.+?) \((\d+)\)/),
+    damage = line.match(/\(Dmg: ([^)]+)\)/) ?? line.match(/造成 (.+) 傷害$/);
   if (!target || !damage) return null;
   const expression = damage[1].trim();
   if (/^Miss!?$/i.test(expression))
@@ -4132,7 +4169,7 @@ function playMonsterSoundSequence(
     playCombatSound(key, baseDelay + offset, combatEventId, hitIndex, 0.88);
 }
 function playInterfaceEventSound(line) {
-  if (/^Fly Wing relocated$/.test(line)) {
+  if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
     if (worldMapTravelPresentation?.isTransitionActive()) return;
     playCombatSound('flyWing', 0, '', 0, 0.72);
     return;
@@ -4169,6 +4206,8 @@ function equipSoundKey(item) {
   return `equipItem${String((Math.abs(itemId) % 7) + 1).padStart(2, '0')}`;
 }
 function monsterNameFromLine(line, suffix) {
+  const native = line.match(/^擊倒 (.+?)(?:\s+\(\d+\))?$/);
+  if (native) return native[1];
   const match = line.match(new RegExp(`Monster (.+?)${suffix}`));
   return match?.[1]?.replace(/\s+\(\d+\)$/, '') ?? '';
 }
@@ -4270,7 +4309,7 @@ function presentCombatEvent(row, line) {
       monsterName = monsterNameFromLine(line, ' attacks you');
     playMonsterSoundSequence(monsterName, 'attack', 0, combatEventId, 0);
     playCombatSound(playerCombatVoice('damage'), 0, combatEventId, 0, 0.72);
-  } else if (/Target Monster .+ died/.test(line)) {
+  } else if (/Target Monster .+ died|^擊倒 /.test(line)) {
     const monsterName = monsterNameFromLine(line, ' died');
     playMonsterSoundSequence(monsterName, 'death');
   } else if (/You have died/.test(line))
@@ -4291,7 +4330,7 @@ function renderEventDelta(lines, reset = false) {
   for (const line of playerLogLines) {
     const row = eventNode(line);
     log.append(row);
-    if (!reset || !/^Fly Wing relocated$/.test(line))
+    if (!reset || !/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line))
       playInterfaceEventSound(line);
     if (!reset) requestAnimationFrame(() => presentCombatEvent(row, line));
   }
@@ -4430,6 +4469,7 @@ function renderSocialDelta(events, reset = false) {
 }
 async function pollSocial() {
   clearTimeout(socialTimer);
+  if (stateStreamSession?.isTaken()) return;
   const interest = currentWebInterest();
   if (!authenticated || interest === ObservationInterest.NO_WEB) {
     applyChatReadiness(false, '對話尚未連線');
@@ -4441,6 +4481,7 @@ async function pollSocial() {
   try {
     const query = socialCursor === null ? '' : `?cursor=${socialCursor}`,
       data = await api(`/api/social${query}`);
+    if (stateStreamSession?.isTaken()) return;
     socialCursor = data.cursor;
     renderSocialDelta(data.events, data.reset);
     socialPollFailures = 0;
@@ -4521,6 +4562,12 @@ function ensureOriginalMinimapManager() {
 }
 async function ensureMap(name) {
   if (!name) return;
+  if (globalThis.roWorldTreeMinimap?.appliesTo(name)) {
+    void globalThis.roWorldTreeMinimap.load().then(() => {
+      if (minimapLive?.map === name && !minimapFrame)
+        minimapFrame = requestAnimationFrame(paintMinimap);
+    });
+  }
   const originalManager = ensureOriginalMinimapManager();
   void originalManager?.load(name);
   if (mapFieldName === name) return;
@@ -4772,7 +4819,10 @@ function updateMinimapTargets(live, options = {}) {
   if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
 }
 function syncMinimapCanvas(canvas) {
-  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - 12);
+  const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
+    && globalThis.roWorldTreeMinimap.ready());
+  canvas.closest('.map-window')?.classList.toggle('world-tree-minimap', treeMap);
+  const available = Math.floor(canvas.closest('.minimap-wrap').clientWidth - (treeMap ? 0 : 12));
   if (available < 240) return;
   const original = ensureOriginalMinimapManager()?.state(mapFieldName),
     originalWidth = Number(original?.entry?.width),
@@ -4784,7 +4834,8 @@ function syncMinimapCanvas(canvas) {
     naturalWidth = useOriginal ? originalWidth : mapField?.width,
     naturalHeight = useOriginal ? originalHeight : mapField?.height;
   const width = available,
-    ratio = naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1,
+    ratio = (treeMap && Number.parseFloat(getComputedStyle(canvas).getPropertyValue('--world-tree-minimap-ratio')))
+      || (naturalWidth && naturalHeight ? naturalHeight / naturalWidth : 1),
     height = Math.max(240, Math.round(width * ratio));
   canvas.style.height = `${height}px`;
   if (canvas.width !== width || canvas.height !== height) {
@@ -4829,7 +4880,9 @@ function paintMinimap(now) {
   ctx.fillStyle = '#050805';
   ctx.fillRect(0, 0, width, height);
   if (mapField) {
-    const originalApi = originalMinimapApi(),
+    const treeMap = Boolean(globalThis.roWorldTreeMinimap?.appliesTo(mapFieldName)
+        && globalThis.roWorldTreeMinimap.ready()),
+      originalApi = originalMinimapApi(),
       originalManager = ensureOriginalMinimapManager(),
       background = originalManager?.state(mapFieldName),
       sourceWidth =
@@ -4840,7 +4893,7 @@ function paintMinimap(now) {
         background?.mode === 'RO_ORIGINAL'
           ? Number(background.entry?.height)
           : mapField.height,
-      baseRect = originalApi
+      baseRect = treeMap ? { x: 0, y: 0, width, height } : originalApi
         ? originalApi.fitRect(width, height, sourceWidth, sourceHeight)
         : { x: 0, y: 0, width, height },
       rect = originalApi
@@ -4852,14 +4905,19 @@ function paintMinimap(now) {
             { width, height },
           )
         : baseRect;
-    if (background?.mode === 'RO_ORIGINAL' && background.image)
-      ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
-    else
-      ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
-    canvas.dataset.backgroundMode = background?.mode ?? 'COLLISION_MAP';
+    if (treeMap)
+      globalThis.roWorldTreeMinimap.paint(ctx, rect);
+    else {
+      ctx.imageSmoothingEnabled = true;
+      if (background?.mode === 'RO_ORIGINAL' && background.image)
+        ctx.drawImage(background.image, rect.x, rect.y, rect.width, rect.height);
+      else
+        ctx.drawImage(terrainLayer(), rect.x, rect.y, rect.width, rect.height);
+    }
+    canvas.dataset.backgroundMode = treeMap ? 'WORLD_TREE_V3B' : background?.mode ?? 'COLLISION_MAP';
     canvas.dataset.fallbackReason = background?.reason ?? '';
     canvas.title =
-      background?.mode === 'RO_ORIGINAL'
+      treeMap ? '世界樹 V3B 小地圖' : background?.mode === 'RO_ORIGINAL'
         ? 'RO 原廠彩色小地圖'
         : `碰撞地圖${background?.reason ? `：${background.reason}` : ''}`;
     const projected = (x, y) =>
@@ -4871,6 +4929,11 @@ function paintMinimap(now) {
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(pixel.x, pixel.y, size / 2, 0, Math.PI * 2);
+      if (treeMap && size > 2) {
+        ctx.strokeStyle = '#0a1720';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
       ctx.fill();
     };
     const route = Array.isArray(live.route) ? live.route : [];
@@ -5020,8 +5083,9 @@ function closeCombatStream() {
   combatStreamActive = false;
 }
 
-function mergeCombatLive(live) {
+function mergeCombatLive(live, pushVersion = null) {
   if (!live || !lastState?.character) return;
+  live = stateDeltaClient?.authoritative({ derived: live }, pushVersion).derived ?? live;
   const mergedLive = mergeProjectedDerived(
     lastState.derived,
     live,
@@ -5046,12 +5110,13 @@ async function recoverCombatStream(reason = 'revision_gap', latencyTrace = null)
     combatStreamSeenIds.clear();
     eventCursor = null;
     $('#logLatency').textContent = '同步戰鬥快照';
+    const pushVersion = stateDeltaClient?.version();
     const snapshot = await api('/api/combat-snapshot', { latencyTrace });
     applyCombatStreamState(snapshot.combatStream);
     combatStreamSnapshotCursor = Number(snapshot.cursor ?? 0);
     combatStreamRevision = Number(snapshot.combatRevision ?? 0);
     eventCursor = combatStreamSnapshotCursor;
-    mergeCombatLive(snapshot.live);
+    mergeCombatLive(snapshot.live, pushVersion);
     if (
       authenticated &&
       currentWebInterest() === ObservationInterest.COMBAT_PAGE &&
@@ -5103,6 +5168,7 @@ function scheduleCombatStreamReconnect() {
 }
 
 function startCombatStream() {
+  if (stateStreamSession.isTaken()) return;
   if (
     combatStream ||
     !combatStreamAvailable() ||
@@ -5232,7 +5298,7 @@ function eventApiUrl({ cursor = eventCursor, forceHigh = false } = {}) {
 }
 
 function reportWebPresence(interest = currentWebInterest(), keepalive = false) {
-  if (!authenticated) return Promise.resolve();
+  if (!authenticated || stateStreamSession?.isTaken()) return Promise.resolve();
   return fetch('/api/web-presence', {
     method: 'POST',
     cache: 'no-store',
@@ -5252,7 +5318,7 @@ function reportWebPresence(interest = currentWebInterest(), keepalive = false) {
 
 const webActivityHeartbeatMs = 25000;
 function reportWebActivityPresence() {
-  if (!authenticated) return Promise.resolve();
+  if (!authenticated || stateStreamSession?.isTaken()) return Promise.resolve();
   const visibility =
     document.visibilityState === 'hidden' ? 'hidden' : 'visible';
   const interest = currentWebInterest();
@@ -5317,6 +5383,7 @@ function positionSampleUnchanged(position) {
   );
 }
 function applyLivePosition(position) {
+  if (stateStreamSession.isTaken()) return;
   if (!position?.available || !Number.isFinite(Number(position.x))) return;
   if (positionSampleUnchanged(position)) return;
   const displayedAt = Number(
@@ -5344,6 +5411,7 @@ function applyLivePosition(position) {
   if (Number.isFinite(Number(position.statusIntervalMs)))
     merged.statusIntervalMs = Number(position.statusIntervalMs);
   if (lastState) lastState = { ...lastState, derived: merged };
+  stateDeltaClient?.adoptPosition(position);
   renderMinimap(merged, { combatObserved });
 }
 async function pollLivePosition() {
@@ -5359,8 +5427,10 @@ async function pollLivePosition() {
   ) {
     positionInFlight = true;
     try {
+      const positionVersion = stateDeltaClient?.positionVersion();
       const position = await api(`/api/live-position?characterId=${id}`);
-      applyLivePosition(position);
+      // A push that carried map/coordinates (or a full/gone) during this read supersedes it; unrelated HP deltas do not.
+      if (stateDeltaClient?.positionVersion() === positionVersion) applyLivePosition(position);
     } catch {
       // A failed position probe never disturbs the minimap; the slower polls
       // remain the fallback and the next tick retries.
@@ -5389,6 +5459,40 @@ let stateStream = null,
   stateStreamSeenAt = 0,
   stateStreamRetryMs = 2_000,
   stateStreamRetryTimer = null;
+  // One active web connection per character; 'taken' means another window took the character over.
+stateStreamSession = globalThis.StateDelta?.createStreamSession(() => crypto.randomUUID()) ?? {
+    isTaken: () => false,
+    connect: () => ({ token: crypto.randomUUID(), resume: false }),
+    markTaken() {},
+    takeOver() {},
+  };
+function showStateStreamTaken(visible) {
+  $('#stateStreamTakenDialog')?.classList.toggle('hidden', !visible);
+  if (visible) $('#stateStreamTakenContinue')?.focus();
+}
+function stateStreamTakenOver() {
+  stateStreamSession.markTaken();
+  closeStateStream();
+  closeCombatStream();
+  stopWebActivityHeartbeat();
+  clearTimeout(positionTimer);
+  clearTimeout(eventTimer);
+  clearTimeout(socialTimer);
+  afkLabelHold?.cancel?.();
+  clearInterval(statePoll);
+  statePoll = null;
+  showStateStreamTaken(true);
+}
+function continueHere() {
+  stateStreamSession.takeOver();
+  stateDeltaClient?.suspend();
+  showStateStreamTaken(false);
+  restartStatePolling({ immediate: true });
+  restartEventPolling();
+  void pollSocial();
+  restartWebActivityHeartbeat();
+}
+$('#stateStreamTakenContinue')?.addEventListener('click', continueHere);
 function stateStreamHealthy() {
   return Boolean(
     stateStream?.readyState === 1 &&
@@ -5401,14 +5505,40 @@ function closeStateStream() {
   stateStream?.close();
   stateStream = null;
 }
-function openStateStream() {
+// G8L-211: pushed full/delta/resync events (state-delta.js). Deltas are applied straight to
+// the UI state, never via /api/state; the id is replayed as ?lastEventId= on every reopen.
+const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
+  getState: () => lastState,
+  apply: (partial) => {
+    void refresh({ full: false, pushed: partial });
+    if (partial.inventory?.some(item => !item.category)) void fillInventoryMetadata();
+  },
+  fullState: (body) => void refresh({ full: false, pushed: body }),
+  flashSupply: () => afkLabelHold?.flash(),
+  reconnect: (id) => reopenStateStream(id),
+});
+function reopenStateStream(lastId) {
+  closeStateStream();
+  openStateStream(lastId);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && stateStream && !stateStreamSession.isTaken())
+    reopenStateStream(stateDeltaClient?.lastId() ?? null);
+});
+function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const interest = currentWebInterest();
+  if (stateStreamSession.isTaken()) return;
   if (stateStream && stateStreamInterest === interest) return;
   closeStateStream();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB)
     return;
+  const { token, resume } = stateStreamSession.connect();
+  const lastCid = stateDeltaClient?.lastCid();
   const stream = new EventSource(
-    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}`,
+    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}` +
+      (resume ? '&resume=1' : '') +
+      (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
+      (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : ''),
   );
   stateStream = stream;
   stateStreamInterest = interest;
@@ -5416,21 +5546,50 @@ function openStateStream() {
     stateStreamSeenAt = Date.now();
     stateStreamRetryMs = 2_000;
   };
-  stream.addEventListener('heartbeat', seen);
-  stream.addEventListener('state', (event) => {
+  stream.addEventListener('heartbeat', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
     try {
-      void refresh({ full: false, pushed: JSON.parse(event.data) });
+      stateDeltaClient?.handle('heartbeat', JSON.parse(event.data));
+    } catch {}
+  });
+  for (const type of ['full', 'delta', 'resync', 'gone'])
+    stream.addEventListener(type, (event) => {
+      if (stateStream !== stream || stateStreamSession.isTaken()) return;
+      if (type === 'full' || type === 'gone') stateStreamSession.accepted?.();
+      seen();
+      try {
+        stateDeltaClient?.handle(type, JSON.parse(event.data));
+      } catch {}
+    });
+  stream.addEventListener('taken', () => {
+    if (stateStream === stream) stateStreamTakenOver();
+  });
+  stream.addEventListener('reject', () => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    stateStreamSession.rejected?.();
+    $('#automationNotice').textContent = '連線名額已滿，稍後自動重試';
+  });
+  stream.addEventListener('state', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    stateDeltaClient?.suspend();
+    seen();
+    try {
+      const body = JSON.parse(event.data);
+      // A pushed-mode API fallback (id 'fallback') never confirms Native ownership; only a plain legacy state does.
+      if (event.lastEventId !== 'fallback') stateStreamSession.accepted?.();
+      void refresh({ full: false, pushed: body });
     } catch {}
   });
   stream.onerror = () => {
-    if (stateStream !== stream) return;
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    stateDeltaClient?.suspend();
     stream.close();
     stateStream = null;
     stateStreamRetryTimer = setTimeout(() => {
       stateStreamRetryTimer = null;
       if (authenticated && !$('#game').classList.contains('hidden'))
-        openStateStream();
+        openStateStream(stateDeltaClient?.lastId() ?? null);
     }, stateStreamRetryMs);
     stateStreamRetryMs = Math.min(stateStreamRetryMs * 2, 300_000);
   };
@@ -5442,10 +5601,12 @@ function restartStatePolling({ immediate = false } = {}) {
   statePoll = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
     return closeStateStream();
+  if (stateStreamSession.isTaken()) return;
   const interval = policyForInterest().statePollMs;
   if (!interval) return closeStateStream();
   openStateStream();
   statePoll = setInterval(() => {
+    if (stateStreamSession.isTaken()) return;
     const full =
       currentWebInterest() === ObservationInterest.QUEST_PAGE &&
       lastState?.derived?.domainRevisions?.quest === undefined;
@@ -5456,6 +5617,7 @@ function restartStatePolling({ immediate = false } = {}) {
 }
 
 async function pollEvents() {
+  if (stateStreamSession.isTaken()) return;
   const interest = currentWebInterest();
   if (!authenticated || interest === ObservationInterest.NO_WEB) return;
   if (eventPollActive) {
@@ -5465,8 +5627,11 @@ async function pollEvents() {
   eventPollActive = true;
   const pollStartedAt = performance.now();
   const logGeneration = nativeLogGeneration;
+  const ownershipGeneration = stateStreamSession.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
     const data = await api(eventApiUrl());
+    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
+    if (data.live) data.live = stateDeltaClient?.authoritative({ derived: data.live }, pushVersion).derived ?? data.live;
     if (logGeneration !== nativeLogGeneration) {
       eventPollRestartRequested = true;
     } else {
@@ -6420,54 +6585,60 @@ function setEquipment(c, items = [], derived = lastState?.derived) {
     delete slot.dataset.action;
     delete slot.dataset.category;
     delete slot.dataset.iconFallback;
+    for (const key of ['cardArtSource', 'cardArtName', 'cardArtItemId', 'cardArtWidth', 'cardArtHeight',
+      'itemAssetRole', 'itemDescription', 'itemCategory', 'itemBinId', 'itemKey', 'itemAction']) delete slot.dataset[key];
+    delete slot.__roItemDetail;
     slot.removeAttribute('title');
     slot.removeAttribute('tabindex');
     slot.querySelector('b').textContent = '未裝備';
     slot.querySelector('img')?.remove();
   });
   for (const item of items) {
-    const slot = document.querySelector(
-      `.equip-slot[data-slot="${item.slot}"]`,
-    );
-    if (!slot) continue;
-    slot.classList.add('equipped');
-    const live = inventoryItems.find((candidate) =>
-      Number.isInteger(item.inventoryIndex)
-        ? Number(candidate.inventoryIndex) === Number(item.inventoryIndex)
-        : Number.isInteger(item.binId)
-          ? candidate.binId === item.binId
-          : candidate.itemId === item.itemId && candidate.equipped,
-    );
-    const liveIdentity = inventoryIdentityOf(live);
-    if (hasInventoryIdentity(liveIdentity)) {
-      slot.dataset.binId = live.binId ?? '';
-      slot.dataset.itemKey = live.itemKey ?? '';
-      slot.dataset.inventoryIndex = liveIdentity.inventoryIndex !== null
-        ? String(liveIdentity.inventoryIndex)
-        : '';
-      slot.dataset.inventoryGeneration = Number.isInteger(live.inventoryGeneration)
-        ? String(live.inventoryGeneration)
-        : '';
-      slot.dataset.action = 'unequip';
-      slot.dataset.category = 'equipment';
-      slot.tabIndex = 0;
-    }
-    const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
-    const displayName = resolved?.name ?? item.name;
-    slot.querySelector('b').textContent =
-      `${item.refine > 0 ? `+${item.refine} ` : ''}${displayName}`;
-    slot.title = `${equipmentTooltip(resolved, item, item.slot)}\n\n雙擊卸下`;
-    slot.dataset.assetStatus = resolved?.assetStatus ?? 'missing';
-    if (resolved?.assetStatus === 'ready' && resolved?.asset?.webPath) {
-      const icon = document.createElement('img');
-      icon.src = resolved.asset.webPath;
-      icon.alt = displayName;
-      icon.title = equipmentTooltip(resolved, item, item.slot);
-      icon.onerror = () => {
-        slot.dataset.assetStatus = 'missing';
-        icon.remove();
-      };
-      slot.prepend(icon);
+    const costumeSlots = equipmentSlotBits.filter(([bit, name]) => name.startsWith('costume') &&
+      (Number(item.equipMask || item.equipTarget) & bit) !== 0).map(([, name]) => name);
+    for (const name of costumeSlots.length ? costumeSlots : [item.slot]) {
+      const slot = document.querySelector(`.equip-slot[data-slot="${name}"]`);
+      if (!slot) continue;
+      slot.classList.add('equipped');
+      const live = inventoryItems.find((candidate) =>
+        Number.isInteger(item.inventoryIndex)
+          ? Number(candidate.inventoryIndex) === Number(item.inventoryIndex)
+          : Number.isInteger(item.binId)
+            ? candidate.binId === item.binId
+            : candidate.itemId === item.itemId && candidate.equipped,
+      );
+      const liveIdentity = inventoryIdentityOf(live);
+      if (hasInventoryIdentity(liveIdentity)) {
+        slot.dataset.binId = live.binId ?? '';
+        slot.dataset.itemKey = live.itemKey ?? '';
+        slot.dataset.inventoryIndex = liveIdentity.inventoryIndex !== null
+          ? String(liveIdentity.inventoryIndex)
+          : '';
+        slot.dataset.inventoryGeneration = Number.isInteger(live.inventoryGeneration)
+          ? String(live.inventoryGeneration)
+          : '';
+        slot.dataset.action = 'unequip';
+        slot.dataset.category = 'equipment';
+        slot.tabIndex = 0;
+      }
+      const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
+      attachItemDetailData(slot, { ...item, ...live, category: 'equipment', equipped: true }, resolved);
+      const displayName = resolved?.name ?? item.name;
+      slot.querySelector('b').textContent =
+        `${item.refine > 0 ? `+${item.refine} ` : ''}${displayName}`;
+      slot.title = `${equipmentTooltip(resolved, item, name)}\n\n雙擊卸下`;
+      slot.dataset.assetStatus = resolved?.assetStatus ?? 'missing';
+      if (resolved?.assetStatus === 'ready' && resolved?.asset?.webPath) {
+        const icon = document.createElement('img');
+        icon.src = resolved.asset.webPath;
+        icon.alt = displayName;
+        icon.title = equipmentTooltip(resolved, item, item.slot);
+        icon.onerror = () => {
+          slot.dataset.assetStatus = 'missing';
+          icon.remove();
+        };
+        slot.prepend(icon);
+      }
     }
   }
 }
@@ -6547,6 +6718,7 @@ const afkStatusSupplyStages = Object.freeze([
   'mapRoute',
 ]);
 function afkStatusLabel(state, activeTask = false) {
+  if (state?.derived?.runtimePhase === 'OFFLINE') return '離線';
   if (activeTask || !state?.running) return '待機中';
   const derived = state.derived,
     phase = derived?.runtimePhase,
@@ -6562,12 +6734,18 @@ function afkStatusLabel(state, activeTask = false) {
 }
 // G8L-211: the only writer of the title-bar #status; it accepts nothing but the
 // three AFK labels and skips identical writes so the bar never flickers.
-const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
+const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中', '離線']);
 function setAfkStatus(label) {
-  const element = $('#status');
-  if (!element || !afkStatusLabels.includes(label)) return;
-  if (element.textContent !== label) element.textContent = label;
+  if (!afkStatusLabels.includes(label)) return;
+  if (afkLabelHold) afkLabelHold.show(label);
+  else writeAfkStatus(label);
 }
+function writeAfkStatus(label) {
+  const element = $('#status');
+  if (element && element.textContent !== label) element.textContent = label;
+}
+// 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
+const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus });
 function setSupplyCycle(settings, live, inventory = []) {
   supplyCycleSettings = settings;
   const runtime = live?.supplyCycle,
@@ -8588,6 +8766,10 @@ function renderEden(eden, character) {
   $('#edenMilestones').replaceChildren(...milestones);
 }
 const equipmentSlotBits = [
+  [1024, 'costumeHeadTop'],
+  [2048, 'costumeHeadMid'],
+  [4096, 'costumeHeadLow'],
+  [8192, 'costumeGarment'],
   [256, 'headTop'],
   [512, 'headMid'],
   [1, 'headLow'],
@@ -8903,15 +9085,18 @@ async function beginDiscordLink() {
 }
 
 async function refreshOnce(full, latencyTrace = null, pushed = null) {
+  const ownershipGeneration = stateStreamSession?.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
-    const interest = currentWebInterest(),
-      incoming = pushed ?? await api(
+    const interest = currentWebInterest();
+    let incoming = pushed ?? await api(
         full
           ? `/api/state?view=full&interest=${encodeURIComponent(interest)}`
           : `/api/state?view=lean&interest=${encodeURIComponent(interest)}`,
         { latencyTrace },
-      ),
-      state = mergeDashboardState(lastState, incoming, 'state-poll');
+      );
+    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
+    if (!pushed) incoming = stateDeltaClient?.authoritative(incoming, pushVersion) ?? incoming;
+    const state = mergeDashboardState(lastState, incoming, 'state-poll');
     if (lastState?.character?.charId !== state.character?.charId)
       window.dispatchEvent(new Event('merchant-scope-reset'));
     lastState = state;
@@ -8935,7 +9120,9 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
     setAfkStatus(afkStatusLabel(state, activeTask));
     $('#start').disabled = activeTask || state.running;
     $('#stop').disabled = activeTask || !state.running;
-    $('#automationNotice').textContent = activeTask
+    $('#automationNotice').textContent = stateStreamSession.isRejected?.()
+      ? '連線名額已滿，稍後自動重試'
+      : activeTask
       ? '目前正在執行任務，完成後會自動恢復掛機。'
       : '';
     $('#kills').textContent = state.kills;
@@ -8969,11 +9156,15 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
     setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
     syncGrindTargetSummary(state.grindTarget);
   } catch (error) {
+    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
     if (/登入/.test(error.message)) {
       show($('#auth'));
       show($('#game'), false);
       clearInterval(statePoll);
       closeStateStream();
+      // Auth lost: a taken overlay must not cover the login form, and the next login starts a fresh session.
+      stateStreamSession.takeOver();
+      showStateStreamTaken(false);
       clearTimeout(eventTimer);
       closeCombatStream();
       clearTimeout(socialTimer);
@@ -8989,6 +9180,7 @@ async function refresh(options = {}) {
   const full = options?.full !== false,
     latencyTrace = options?.latencyTrace ?? null;
   // A pushed frame is applied directly; it never waits on or replaces a poll.
+  if (stateStreamSession.isTaken()) return;
   if (options?.pushed) return await refreshOnce(false, null, options.pushed);
   if (stateRefreshInFlight) {
     if (full && !stateRefreshInFlightFull) {
@@ -9005,6 +9197,26 @@ async function refresh(options = {}) {
     stateRefreshInFlight = null;
     stateRefreshInFlightFull = false;
   }
+}
+
+// A wire-only slot needs the existing full projection for category/name/action metadata.
+// Wait out older reads; coalesce later wire changes into one follow-up, never a retry loop.
+let inventoryMetadataFill = null, inventoryMetadataRequest = 0;
+function fillInventoryMetadata() {
+  inventoryMetadataRequest += 1;
+  if (inventoryMetadataFill) return inventoryMetadataFill;
+  const generation = stateStreamSession.generation?.();
+  inventoryMetadataFill = (async () => {
+    await stateRefreshInFlight;
+    let requested;
+    do {
+      if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== generation) return;
+      if (!lastState?.inventory?.some(item => !item.category)) return;
+      requested = inventoryMetadataRequest;
+      await refresh({ full: true });
+    } while (requested !== inventoryMetadataRequest);
+  })().finally(() => { inventoryMetadataFill = null; });
+  return inventoryMetadataFill;
 }
 
 function applyGameEntryLeanState(incoming) {
@@ -9259,7 +9471,10 @@ async function enter(latencyTrace = null, autoEnter = false) {
     `Base ${character.baseLevel} / Job ${character.jobLevel}`;
   renderCharacterSelectionSummary(character);
   setMusicContext('title');
-  await prepareCharacterSelectionCore(character);
+  // Paperdoll PNGs and title audio are decoration: never gate the select button on them.
+  const selectionCore = prepareCharacterSelectionCore(character).catch(() => false);
+  // Auto-entry keeps the old ordering so the form is never enterable twice.
+  if (autoEnter) await selectionCore;
   setCharacterSelectState('ready');
   $('#characterSelectError').textContent = returnNotice ?? '';
   show($('#auth'));
@@ -10212,13 +10427,22 @@ async function trackChatCommand(commandId, failPending) {
   }
   if (pendingChatRows.has(commandId)) $('#chatStatus').textContent = '尚未收到遊戲伺服器確認，訊息狀態未定';
 }
+// G8L-112: Opus first. Its encoder honours audioBitsPerSecond, so a full-length
+// clip fits the server byte limit. mp4 (Safari) is the last resort; its encoder
+// may ignore the bitrate, so voiceByteBudget() stops it before the limit.
 function preferredVoiceMimeType() {
   return [
-    'audio/mp4',
     'audio/webm;codecs=opus',
     'audio/webm',
     'audio/ogg;codecs=opus',
+    'audio/mp4',
   ].find((type) => window.MediaRecorder?.isTypeSupported(type));
+}
+// Bytes a recording may reach before it is stopped: 90% of the server limit,
+// leaving room for the final chunk and container trailer. 0 = server sent none.
+function voiceByteBudget(recorder) {
+  const maxBytes = Number(recorder?.maxBytes);
+  return Number.isSafeInteger(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes * 0.9) : 0;
 }
 function stopVoiceRecording() {
   clearTimeout(voiceStopTimer);
@@ -10237,9 +10461,15 @@ async function startVoiceRecording() {
     audio: { echoCancellation: true, noiseSuppression: true },
   });
   voiceChunks = [];
+  let voiceBytes = 0;
+  const byteBudget = voiceByteBudget(recorder),
+    maxBytes = Number(recorder.maxBytes) > 0 ? Number(recorder.maxBytes) : 0;
   mediaRecorder = new MediaRecorder(voiceStream, { mimeType, audioBitsPerSecond: recorder.audioBitsPerSecond });
   mediaRecorder.ondataavailable = (event) => {
-    if (event.data.size) voiceChunks.push(event.data);
+    if (!event.data.size) return;
+    voiceChunks.push(event.data);
+    voiceBytes += event.data.size;
+    if (byteBudget && voiceBytes >= byteBudget) stopVoiceRecording();
   };
   mediaRecorder.onstop = async () => {
     const durationMs = Math.max(250, Date.now() - voiceStartedAt),
@@ -10255,8 +10485,14 @@ async function startVoiceRecording() {
       $('#chatStatus').textContent = '沒有錄到聲音';
       return;
     }
+    if (maxBytes && blob.size > maxBytes) {
+      $('#chatStatus').textContent = '語音檔案太大';
+      return;
+    }
     $('#voiceRecord').disabled = true;
     $('#chatStatus').textContent = '正在上傳語音';
+    // G8L-112: keep the outcome visible; the channel reset below rewrites the hint.
+    let outcome = '';
     try {
       const result = await api('/api/social/voice', {
         method: 'POST',
@@ -10267,11 +10503,12 @@ async function startVoiceRecording() {
         body: blob,
       });
       $('#voiceRecord').dataset.lastVoiceId = result.voiceId;
-      $('#chatStatus').textContent = '語音已送出';
+      outcome = '語音已送出';
     } catch (error) {
-      $('#chatStatus').textContent = error.message;
+      outcome = error.message;
     } finally {
       selectChatSendChannel(currentChatSendChannel);
+      if (outcome) $('#chatStatus').textContent = outcome;
     }
   };
   voiceStartedAt = Date.now();
@@ -10301,6 +10538,8 @@ $('#logout').onclick = async () => {
   applyWebExperienceTelemetry({});
   flushWebExperienceTelemetry();
   closeCombatStream();
+  stateStreamSession.takeOver();
+  showStateStreamTaken(false);
   await reportWebPresence(ObservationInterest.NO_WEB);
   await api('/api/account', { method: 'DELETE' });
   location.reload();
@@ -11293,7 +11532,10 @@ async function returnToWorldTreePage() {
     $('#characterSelectError').textContent = error.message;
     return;
   }
-  document.querySelector('[data-tab="quests"]')?.click();
+  await import('./world-tree-return.mjs?v=g197-v4');
+  document.querySelector('[data-tab="quests"]')?.dispatchEvent(
+    new CustomEvent('click', { detail: { preservePendingTeleport: true } }),
+  );
 }
 const initialEntryTrace = beginLatencyInteraction('initial_entry', {
   startedAt: 0,

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "G8L-211 211-SKILL skill point real player acceptance (needs is_test=1 Novice with >=2 skill points and Basic Skill Lv<=7; each viewport spends 1 point)",
+  "baseUrl": "https://play.g8land.com",
+  "viewports": [
+    { "name": "desktop1280", "width": 1280, "height": 800, "is_mobile": false, "has_touch": false, "device_scale_factor": 1 },
+    { "name": "phone390", "width": 390, "height": 844, "is_mobile": true, "has_touch": true, "device_scale_factor": 1 }
+  ],
+  "steps": [
+    { "include": "common/login.json" },
+    { "include": "common/character-select.json" },
+    { "id": "skills-tab", "action": "navigate_tab", "target": { "selector": "#gameNavigation button[data-tab=skills]:visible" }, "more": { "selector": "#gameNavigation .nav-more-button" }, "timeout": 15000 },
+    { "id": "basic-skill-ready", "action": "wait_for", "target": { "selector": "#addBasicSkill" }, "timeout": 30000 },
+    { "id": "plus-enabled", "action": "eval_assert", "timeout": 30000, "expression": "document.querySelector('#addBasicSkill')?.disabled === false" },
+    { "id": "has-skill-point", "action": "eval_assert", "timeout": 15000, "expression": "(() => { const pts = Number((document.querySelector('#skillPoints')?.textContent ?? '').match(/\\d+/)?.[0]); const lv = Number((document.querySelector('#basicSkillLevel')?.textContent ?? '').match(/\\d+/)?.[0]); return pts >= 1; })()" },
+    { "id": "basic-below-max", "action": "eval_assert", "timeout": 15000, "expression": "(() => { const pts = Number((document.querySelector('#skillPoints')?.textContent ?? '').match(/\\d+/)?.[0]); const lv = Number((document.querySelector('#basicSkillLevel')?.textContent ?? '').match(/\\d+/)?.[0]); return Number.isFinite(lv) && lv < 9; })()" },
+    { "id": "record-before", "action": "eval_assert", "timeout": 15000, "expression": "(() => { const pts = Number((document.querySelector('#skillPoints')?.textContent ?? '').match(/\\d+/)?.[0]); const lv = Number((document.querySelector('#basicSkillLevel')?.textContent ?? '').match(/\\d+/)?.[0]); if (!(pts >= 1) || !Number.isFinite(lv)) return false; sessionStorage.setItem('g211SkillBefore', JSON.stringify({ pts, lv })); return true; })()" },
+    { "id": "before-checkpoint", "action": "screenshot", "name": "01-skill-before", "target": { "selector": "#addBasicSkill" } },
+    { "id": "add-basic-skill", "action": "click", "target": { "selector": "#addBasicSkill" } },
+    { "id": "server-confirmed", "action": "eval_assert", "timeout": 30000, "expression": "document.querySelector('#skillNotice')?.textContent === '伺服器已確認技能配點'" },
+    { "id": "point-spent", "action": "eval_assert", "timeout": 30000, "expression": "(() => { const b = JSON.parse(sessionStorage.getItem('g211SkillBefore') ?? 'null'); if (!b) return false; const pts = Number((document.querySelector('#skillPoints')?.textContent ?? '').match(/\\d+/)?.[0]); const lv = Number((document.querySelector('#basicSkillLevel')?.textContent ?? '').match(/\\d+/)?.[0]); return pts === b.pts - 1 && lv === b.lv + 1; })()" },
+    { "id": "after-checkpoint", "action": "screenshot", "name": "02-skill-after-add", "target": { "selector": "#addBasicSkill" } },
+    { "id": "reload-page", "action": "goto", "url": "/", "timeout": 90000 },
+    { "id": "reload-select-ready", "action": "wait_for", "target": { "selector": "#selectEnter" }, "timeout": 60000 },
+    { "id": "reload-select-enter", "action": "click", "target": { "selector": "#selectEnter" }, "timeout": 60000 },
+    { "id": "reload-game-ready", "action": "wait_for", "target": { "selector": "#gameNavigation" }, "timeout": 90000 },
+    { "id": "reload-player-identity", "action": "eval_assert", "expression": "Number(window.getServiceEntryIdentity?.()) === identity.characterId", "timeout": 30000 },
+    { "id": "reload-skills-tab", "action": "navigate_tab", "target": { "selector": "#gameNavigation button[data-tab=skills]:visible" }, "more": { "selector": "#gameNavigation .nav-more-button" }, "timeout": 15000 },
+    { "id": "reload-basic-ready", "action": "wait_for", "target": { "selector": "#addBasicSkill" }, "timeout": 30000 },
+    { "id": "level-persists", "action": "eval_assert", "timeout": 30000, "expression": "(() => { const b = JSON.parse(sessionStorage.getItem('g211SkillBefore') ?? 'null'); if (!b) return false; const pts = Number((document.querySelector('#skillPoints')?.textContent ?? '').match(/\\d+/)?.[0]); const lv = Number((document.querySelector('#basicSkillLevel')?.textContent ?? '').match(/\\d+/)?.[0]); return pts === b.pts - 1 && lv === b.lv + 1; })()" },
+    { "id": "reload-checkpoint", "action": "screenshot", "name": "03-skill-after-reload", "target": { "selector": "#addBasicSkill" } }
+  ]
+}

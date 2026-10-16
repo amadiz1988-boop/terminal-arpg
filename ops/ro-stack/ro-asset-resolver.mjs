@@ -108,6 +108,43 @@ function resolve(kind, query) {
   };
 }
 
+// Name-fallback index, built once per loaded index state. The previous linear
+// scan normalized every catalog value per inventory row and blocked the event
+// loop for seconds on unknown item ids.
+const itemNameIndexes = new WeakMap();
+function itemNameIndex(state) {
+  let index = itemNameIndexes.get(state);
+  if (index) return index;
+  const exact = new Map(), loose = new Map();
+  const add = (map, key, candidate) => {
+    if (!key) return;
+    const list = map.get(key);
+    if (!list) map.set(key, [candidate]);
+    else if (list[list.length - 1] !== candidate) list.push(candidate);
+  };
+  let order = 0;
+  for (const kind of ['items', 'equipment']) {
+    for (const entry of state.indexes[kind]) {
+      const candidate = { kind, entry, order: order++ };
+      for (const value of valuesFor(entry)) {
+        add(exact, normalized(value), candidate);
+        add(loose, normalizedLooseItemName(value), candidate);
+      }
+    }
+  }
+  index = { exact, loose };
+  itemNameIndexes.set(state, index);
+  return index;
+}
+function itemNameCandidates(state, normalizedBase, looseBase) {
+  const index = itemNameIndex(state);
+  const merged = new Map();
+  for (const candidate of [...(index.exact.get(normalizedBase) ?? []), ...(index.loose.get(looseBase) ?? [])])
+    merged.set(candidate.order, candidate);
+  return [...merged.values()].sort((a, b) => a.order - b.order)
+    .map(({ kind, entry }) => ({ kind, entry }));
+}
+
 export function resolveItemAsset(query) {
   const runtimeName = query && typeof query === 'object'
     ? String(query.name ?? '').trim()
@@ -121,11 +158,7 @@ export function resolveItemAsset(query) {
     const normalizedBase = normalized(baseName);
     const looseBase = normalizedLooseItemName(baseName);
     const state = loadIndexes();
-    const candidates = ['items', 'equipment'].flatMap((candidateKind) =>
-      state.indexes[candidateKind]
-        .filter((candidate) => valuesFor(candidate).some((value) =>
-          normalized(value) === normalizedBase || normalizedLooseItemName(value) === looseBase))
-        .map((candidate) => ({ kind: candidateKind, entry: candidate })));
+    const candidates = itemNameCandidates(state, normalizedBase, looseBase);
     const selected = requestedSlots === null
       ? candidates[0]
       : candidates.find(({ entry: candidate }) => Number(candidate.slots ?? 0) === requestedSlots)

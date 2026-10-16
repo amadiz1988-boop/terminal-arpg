@@ -83,7 +83,7 @@ try {
     param($pw)
     Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'MAP_DID_NOT_EXIT_GRACEFULLY' -Probe {
       $process=Get-CimInstance Win32_Process -Filter "ProcessId=$oldMapId"
-      if($process -and ($process.ExecutablePath -ine $mapExe -or ([datetime]$process.CreationDate).ToUniversalTime().Ticks -ne $oldTicks)){throw 'OLD_MAP_PID_REUSED'}
+      if($process -and (Compare-MapProcessIdentity -Process $process -ExpectedPath $mapExe -ExpectedCreationTicks $oldTicks -Exiting) -eq 'Different'){throw 'OLD_MAP_PID_REUSED'}
       return (-not $process)
     }|Out-Null
     $info.milestones.old_exit=[datetime]::UtcNow.ToString('o')
@@ -155,8 +155,8 @@ try {
       if($live.Count -gt 1){throw 'RECOVERY_DUPLICATE_MAP'}
       if($live.Count -eq 1){
         $process=$live[0]
-        $ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks
-        if($process.ProcessId -eq $oldMapId -and $process.ExecutablePath -ieq $mapExe -and $ticks -eq $oldTicks){
+        if($process.ProcessId -eq $oldMapId){
+          if((Compare-MapProcessIdentity -Process $process -ExpectedPath $mapExe -ExpectedCreationTicks $oldTicks -Exiting) -eq 'Different'){throw 'RECOVERY_MAP_PID_REUSED'}
           # Even a failed helper can have delivered SIGINT before its receipt failed.
           # Wait for an in-flight graceful exit before deciding to retain the old PID.
           try{
@@ -164,7 +164,7 @@ try {
               param($pw)
               Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'RECOVERY_OLD_STILL_RUNNING' -Probe {
                 $p=Get-CimInstance Win32_Process -Filter "ProcessId=$oldMapId"
-                if($p -and ($p.ExecutablePath -ine $mapExe -or ([datetime]$p.CreationDate).ToUniversalTime().Ticks -ne $oldTicks)){throw 'RECOVERY_MAP_PID_REUSED'}
+                if($p -and (Compare-MapProcessIdentity -Process $p -ExpectedPath $mapExe -ExpectedCreationTicks $oldTicks -Exiting) -eq 'Different'){throw 'RECOVERY_MAP_PID_REUSED'}
                 return (-not $p)
               }|Out-Null
               if(-not $info.milestones.Contains('old_exit')){$info.milestones.old_exit=[datetime]::UtcNow.ToString('o')}
@@ -174,14 +174,15 @@ try {
             $info.recovery='OLD_PROCESS_RETAINED'
           }
         }else{
-          if(-not $context.launch_requested -or $process.ExecutablePath -ine $mapExe -or $process.SessionId -ne 0 -or
-              -not $process.CreationDate -or ([datetime]$process.CreationDate).ToUniversalTime() -lt $context.launch_time){throw 'RECOVERY_MAP_IDENTITY_MISMATCH'}
+          $ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks
+          if(-not $context.launch_requested -or (Compare-MapProcessIdentity -Process $process -ExpectedPath $mapExe) -ne 'Same' -or $process.SessionId -ne 0 -or
+              $ticks -lt ($context.launch_time.Ticks-[TimeSpan]::TicksPerSecond)){throw 'RECOVERY_MAP_IDENTITY_MISMATCH'}
           Invoke-Phase 'recovery_stop' {param($pw);Request-MapSignal $process|Out-Null}|Out-Null
           Invoke-Phase 'recovery_exit' {
             param($pw)
             Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'RECOVERY_MAP_DID_NOT_EXIT' -Probe {
               $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($process.ProcessId)"
-              if($p -and ($p.ExecutablePath -ine $mapExe -or ([datetime]$p.CreationDate).ToUniversalTime().Ticks -ne $ticks)){throw 'RECOVERY_MAP_PID_REUSED'}
+              if($p -and (Compare-MapProcessIdentity -Process $p -ExpectedPath $mapExe -ExpectedCreationTicks $ticks -Exiting) -eq 'Different'){throw 'RECOVERY_MAP_PID_REUSED'}
               return (-not $p)
             }|Out-Null
           }|Out-Null

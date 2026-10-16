@@ -15,6 +15,12 @@ ok(() => assert.equal(toBp(12.34), 1234));
 ok(() => assert.equal(toBp(-3), 0));
 ok(() => assert.equal(toBp('x'), 0));
 ok(() => assert.equal(fromBp(1234), 12.34));
+// G8L-257: replay the reported weights through the actual supply formatter.
+ok(() => {
+  const carriedBp = carriedBpFrom({ carriedWeight: 8100, maxWeight: 26300 });
+  assert.equal(carriedBp, 3080);
+  assert.match(budgetText({ carriedBp, weights: {}, budget: 5620, cap: 88 }), /^身上 30\.8%/);
+});
 ok(() => assert.equal(budgetBp(80), 7900)); // strictly below the threshold: 80% -> 79%
 ok(() => assert.equal(budgetBp(99), 8700)); // cap clamps to 40..88, then -1%
 ok(() => assert.equal(budgetBp(80, 1000.2), 6899)); // carried share rounds up, never under-counts

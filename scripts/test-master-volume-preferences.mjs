@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {audioPrefs} from '../ops/ro-stack/dashboard/audio-prefs.mjs';
 const source = fs.readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const migration = fs.readFileSync(new URL('../sql-files/upgrades/2026-10-07-web-master-volume.sql', import.meta.url), 'utf8').replaceAll('\r\n','\n').trim();
 assert.ok(source.replaceAll('\r\n','\n').includes('await sql(`'+migration+'`);'), 'startup uses the same bounded instant DDL as the governed migration');
@@ -28,8 +29,10 @@ vm.runInContext(code + '\nthis.preferences={queryPreferences,savePreferences,def
 const {queryPreferences: read, savePreferences: save} = context.preferences;
 const checks = [];
 const check = async (name, run) => { await run(); checks.push({name, result:'PASS'}); };
-await check('new account defaults to 100 and cached read retains it', async () => {
+await check('new account defaults to master 100, music 40 and sound 70; cache retains them', async () => {
   const first = await read(1); assert.equal(first.masterVolume, 100);
+  assert.equal(first.musicVolume, 40); assert.equal(first.soundVolume, 70);
+  assert.equal(audioPrefs().musicVolume, 40); assert.equal(audioPrefs().soundVolume, 70);
   assert.equal((await read(1)).masterVolume, 100);
 });
 await check('zero persists through write, cache invalidation and SQL readback', async () => {

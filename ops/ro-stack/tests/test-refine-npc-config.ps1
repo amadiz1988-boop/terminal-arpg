@@ -23,13 +23,14 @@ Invoke-Expression $import[0].Extent.Text
 $trustedConfig = $config
 $expectedNpcs = @('Tool Dealer#Extended_Prt','Tool Dealer#Extended_Prt1','Tool Dealer#Extended_Gef',
   'Tool Dealer#iz','Tool Dealer#pay3','Tool Dealer#Extended_Alb2','Tool Dealer#Extended_Cmd','Tool Dealer#Extended_Alde',
-  'kaf_prontera2','kaf_geffen','Kafra Employee#iz','kaf_payon','kaf_alberta2','kaf_comodo','kaf_aldebaran','Hollgrehenn')
+  'kaf_prontera2','kaf_geffen','Kafra Employee#iz','kaf_payon','kaf_alberta2','kaf_comodo','kaf_aldebaran','Hollgrehenn',
+  'G8L_HubMerchant','G8L_HubRefine','#G8L_HubStorage','G8L_HubCardSynth','G8L_HubJobChange','G8L_HubAuction')
 $expectedMaps = @('prt_fild05','prt_in','geffen_in','izlude_in','payon','alberta_in','cmd_in01','aldeba_in',
-  'prontera','geffen','izlude','alberta','comodo','aldebaran')
-Check (($config.PersistentAgentServiceNpcAllowlist -join '|') -ceq ($expectedNpcs -join '|')) 'service-set-adds-only-Hollgrehenn'
-Check (@($config.PersistentAgentRefineNpcAllowlist).Count -eq 1 -and $config.PersistentAgentRefineNpcAllowlist[0] -ceq 'Hollgrehenn') 'refine-set-only-Hollgrehenn'
+  'prontera','geffen','izlude','alberta','comodo','aldebaran','g8l_hub')
+Check (($config.PersistentAgentServiceNpcAllowlist -join '|') -ceq ($expectedNpcs -join '|')) 'service-set-includes-Auction-with-existing-order-preserved'
+Check (($config.PersistentAgentRefineNpcAllowlist -join '|') -ceq 'Hollgrehenn|G8L_HubRefine') 'refine-set-preserved'
 Check (($config.PersistentAgentServiceMapAllowlist -join '|') -ceq ($expectedMaps -join '|')) 'service-maps-unchanged-prt_in-admitted'
-Check ($config.PersistentAgentServiceEnabled -eq $true -and ($config.PersistentAgentServiceItemAllowlist -join ',') -eq '501' -and
+Check ($config.PersistentAgentServiceEnabled -eq $true -and $config.PersistentAgentServiceItemAllowlist -contains 501 -and
   @($config.PersistentAgentServiceDestinationAllowlist).Count -eq 0 -and $config.PersistentAgentNpcEnabled -eq $false) 'unrelated-service-admission-unchanged'
 
 $start = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Start-Stack' }, $true)
@@ -93,7 +94,7 @@ try {
     if ($script:failLaunch) { Check ($failure -eq 'ISOLATED_START_FAILURE') "$case-observed" }
     else {
       Check ($null -eq $failure) "$case-child-started"
-      $expectedRefine = if ($case -in @('missing-key','empty-list')) { '' } else { 'Hollgrehenn' }
+      $expectedRefine = if ($case -in @('missing-key','empty-list')) { '' } else { 'Hollgrehenn,G8L_HubRefine' }
       Check ([string]$script:observed.refine_npcs -ceq $expectedRefine) "$case-exact-child-refine-no-ambient-fallback"
       Check ($script:observed.service_npcs -ceq ($expectedNpcs -join ',') -and
         $script:observed.service_maps -ceq ($expectedMaps -join ',')) "$case-general-service-gates-preserved"

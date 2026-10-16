@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "G8L-211 cleanup: stop AFK on test char",
+  "baseUrl": "https://play.g8land.com",
+  "viewports": [{ "name": "desktop1280", "width": 1280, "height": 800, "is_mobile": false, "has_touch": false, "device_scale_factor": 1 }],
+  "steps": [
+    { "include": "common/login.json" },
+    { "include": "common/character-select.json" },
+    { "id": "hunt-tab", "action": "click", "target": { "selector": "#gameNavigation button[data-tab=\"hunt\"]" } },
+    { "id": "stop-afk", "action": "eval_assert", "expression": "(() => { const b = document.querySelector('#stop'); if (b && !b.disabled) b.click(); return Boolean(b); })()", "timeout": 10000 },
+    { "id": "afk-stopped", "action": "wait_for", "target": { "selector": "#start:enabled" }, "state": "attached", "timeout": 30000 },
+    { "id": "stopped-checkpoint", "action": "screenshot", "name": "01-afk-stopped" }
+  ]
+}

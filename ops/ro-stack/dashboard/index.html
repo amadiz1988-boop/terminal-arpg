@@ -32,8 +32,10 @@
     <link rel="stylesheet" href="/game-background.css?v=glass-v1" />
     <link rel="stylesheet" href="/compact-bar.css?v=glass-v1" />
     <link rel="stylesheet" href="/chat-emotes.css?v=g239-v1" />
-    <link rel="stylesheet" href="/character-create-glass.css?v=g108-hair-v1" />
+    <link rel="stylesheet" href="/character-create-glass.css?v=g108-hair-v1-g211taken" />
     <link rel="stylesheet" href="/login-register.css?v=login-register-v1" />
+    <link rel="stylesheet" href="/mail-panel.css?v=g112-mail-v1" />
+    <link rel="stylesheet" href="/world-tree-minimap.css?v=g269-v3b-fix1" />
   </head>
   <body>
     <section id="auth" class="auth">
@@ -919,6 +921,15 @@
             </div>
           </div>
           </div>
+          <div class="equip-costumes" role="group" aria-labelledby="costumeEquipmentTitle">
+            <h3 id="costumeEquipmentTitle">服飾裝備</h3>
+            <div class="equip-costume-grid">
+              <div class="equip-slot" data-slot="costumeHeadTop" data-side="left" data-ro-primitive="RoEquipmentSlot"><span>服飾頭上</span><b>未裝備</b></div>
+              <div class="equip-slot" data-slot="costumeHeadMid" data-side="left" data-ro-primitive="RoEquipmentSlot"><span>服飾頭中</span><b>未裝備</b></div>
+              <div class="equip-slot" data-slot="costumeHeadLow" data-side="left" data-ro-primitive="RoEquipmentSlot"><span>服飾頭下</span><b>未裝備</b></div>
+              <div class="equip-slot" data-slot="costumeGarment" data-side="left" data-ro-primitive="RoEquipmentSlot"><span>服飾披風</span><b>未裝備</b></div>
+            </div>
+          </div>
           <div class="equipment-character-info">
             <strong id="paperdollName">讀取中</strong>
             <small id="paperdollDetails">外觀讀取中</small>
@@ -1016,7 +1027,7 @@
           </p>
         </div>
       </section>
-      <section id="mail" class="panel"><div class="window"><div class="titlebar">郵件</div><button id="mailOpen" type="button">開啟信箱</button></div></section>
+      <section id="mail" class="panel"><div class="window"><div class="titlebar">郵件</div><div id="mailPanel" class="mail-panel" aria-live="polite"></div></div></section>
       <section id="system" class="panel" data-pet-anchor="system">
         <div class="ro-subtabs" role="tablist" aria-label="系統設定" data-subtabs="system">
           <button type="button" role="tab" class="active" data-subtab="sound">聲音</button
@@ -1460,6 +1471,8 @@
     <script src="/ro-ui-kit.js?v=r013-item-quantity-detail" defer></script>
     <script src="/paperdoll-fit.js?v=g203-v6" defer></script>
     <script src="/original-minimap.js?v=ro-original-minimap-v1" defer></script>
+    <script src="/world-tree-frame.js?v=g269-v3b-fix1" defer></script>
+    <script src="/world-tree-minimap.js?v=g269-v3b-fix1" defer></script>
     <script src="/minimap-presence.js?v=ui5-1" defer></script>
     <script type="module" src="/hunt-settings.js?v=hunt-settings-v3"></script>
     <script src="/panel-subtabs.js?v=ia-v1" defer></script>
@@ -1471,8 +1484,19 @@
     <script src="/attack-sfx.js?v=g226-v1" defer></script>
     <script src="/item-optimistic.js?v=g201-v1" defer></script>
     <script src="/chat-channels.js?v=g252-v1-g239e-v1" defer></script>
+    <div id="stateStreamTakenDialog" class="ro-release-backdrop ro-taken-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="stateStreamTakenTitle">
+      <div class="ro-release-card ro-taken-card">
+        <header class="ro-release-head ro-taken-head"><b id="stateStreamTakenTitle">已在其他視窗開啟</b></header>
+        <div class="ro-release-footer">
+          <div class="ro-release-actions ro-taken-actions">
+            <button id="stateStreamTakenContinue" class="ro-release-primary" type="button">在這裡繼續</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/state-delta.js?v=g211-v2" defer></script>
     <script
-      src="/app.js?v=g203-v3-g201-v2-g198-exp-next-v1-g236-v2-g252-v1-g239e-v1-g267-g270-g273-v3-g271-g211sse"
+      src="/app.js?v=g203-v3-g201-v2-g198-exp-next-v1-g236-v2-g252-v1-g239e-v1-g267-g270-g273-v3-g271-g211sse-g211taken-g269-v3b-fix1"
       defer
       fetchpriority="high"
     ></script>
@@ -1492,6 +1516,7 @@
     <script type="module" src="/chat-emotes.mjs?v=g239-v1"></script>
     <script src="/mobile-nav.js?v=g243-v1" defer></script>
     <script src="/game-background.js?v=glass-v1" defer></script>
-    <script type="module" src="/auction-shell.mjs?v=auction-v1"></script>
+    <script type="module" src="/auction-shell.mjs?v=auction-v2"></script>
+    <script type="module" src="/mail-panel.mjs?v=g112-mail-v1"></script>
   </body>
 </html>

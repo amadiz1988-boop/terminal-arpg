@@ -2,7 +2,7 @@
 
 GitHub 固定入口：[main/docs/control/GROK_TEST_TOOL_INDEX.md](https://github.com/amadiz1988-boop/terminal-arpg/blob/main/docs/control/GROK_TEST_TOOL_INDEX.md)。設計與素材背景見 [GROK_MEMORY_INDEX.md](./GROK_MEMORY_INDEX.md)。本機根目錄與 P5／U97 版本保留盤點當時的意義；新工作先核當前 main 與對應 Linear。
 
-核對日期：2026-10-15，Asia/Taipei。G8L-255 修正路徑，逐項處置及額外缺檔見 [路徑稽核](../debugging/G8L-255-path-audit.md)。下文 G8L-178 交接盤點維持原 Done 狀態；其當時範圍限文件，沒有工具測試、SQL fixture、玩家操作、Browser、build、runtime 控制或部署。
+核對日期：2026-10-16，Asia/Taipei。G8L-255 修正路徑，逐項處置及額外缺檔見 [路徑稽核](../debugging/G8L-255-path-audit.md)。下文 G8L-178 交接盤點維持原 Done 狀態；其當時範圍限文件，沒有工具測試、SQL fixture、玩家操作、Browser、build、runtime 控制或部署。
 
 這份文件回答「工具做得到什麼、在哪裡、讀哪份說明書、結果能證明到哪裡」。能力以讀到的原始碼與手冊為準；歷史 PASS 保留日期，不代表目前正式環境通過。開工仍先讀當前 main 的 AGENTS.md 與對應 Linear。
 
@@ -282,18 +282,19 @@ DB 帳號必須為既有唯讀 `ro_backup`。瀏覽器啟動前與每個 viewpor
 | wait_for | `target`、`state=visible/hidden/attached/detached`，預設 visible |
 | assert_text | `target`、字串 `expected`；預設去除首尾空白後全等，`contains=true` 可含字串 |
 | assert_attr | `target`、`attr`、字串 `expected`，嚴格全等 |
-| assert_number | `target`、有限數字 `expected`、`compare=eq/gte/lte`；選填 `attr`，否則讀文字；空值與 NaN 失敗 |
+| assert_number | `target`、有限數字 `expected`、`compare=eq/gte/lte`；選填 `attr`，否則讀文字；接受一致的千分位（`,`／空白／NBSP／窄空白／全形空白），拒絕不一致或畸形分組；空值與非數字失敗 |
 | eval_assert | `expression`，回傳嚴格布林 true；可讀 `identity.characterId` 與 DOM，遵守站台 CSP |
 | screenshot | 安全檔名 `name`；選填 `target` 先捲動至該元素，保存原生 viewport PNG |
 | navigate_tab | `target`、`more`；目標未顯示時先點更多，再點目標分頁 |
+| latency_probe | `stream=events_poll\|state_poll`、僅 `target.selector`、`samples` 1–200；選填 `minSamples`／`domWaitMs`（≤10000）；被動觀察輪詢 state→畫面更新（server／recv／DOM／frame），寫入 REPORT Latency 表；樣本不足 FAIL |
 
 `{include: "common/login.json"}` 與 `{include: "common/character-select.json"}` 展開共用步驟。include 路徑以情境所在目錄為根，只接受根內 JSON 陣列，拒絕循環及逃逸。情境屬須事先審核的可執行測試程式碼，`eval_assert` 只撰寫讀取斷言；情境檔不作不可信上傳入口。
 
-`scenarios/eris-theme.json` 執行：登入 → 選角 → 系統（手機經更多）→ 介面 → 艾莉絲 → 檢查 `uiTheme=heroine-eris` 與 radio `aria-checked=true` → 掛機分頁 → 再檢查主題並記錄 `uiThemeVariant`。本入口不呼叫管理員／GM API；網路攔截阻擋明示的 Admin、KRM、deployment、lease 路徑。新增情境時維持普通測試玩家操作範圍。
+`scenarios/eris-theme.json` 執行：登入 → 選角 → 系統（手機經更多）→ 介面 → 艾莉絲 → 檢查 `uiTheme=heroine-eris` 與 radio `aria-checked=true` → 掛機分頁 → 再檢查主題並記錄 `uiThemeVariant`。另有 `g211-latency-baseline.json`（掛機後 `latency_probe`）、`g211-afk-stop.json`（停掛機）、`g178-draw-*.json`（轉蛋拉霸與真實播放音效）、`skill-point.json`。本入口不呼叫管理員／GM API；網路攔截阻擋明示的 Admin、KRM、deployment、lease 路徑。新增情境時維持普通測試玩家操作範圍。
 
 ### 輸出與限制
 
-每輪新目錄包含 `report.json`、`REPORT.md` 與 `<viewport>-<checkpoint>.png`。逐步欄位：viewport、id、action、PASS／FAIL、三位小數秒數、error、該步 console.error／pageerror、screenshots；失敗會保存 `<viewport>-FAIL-<step>.png`，截圖本身失敗時另記 screenshotError。步驟秒數涵蓋該步操作與截圖耗時。console errors 是觀察資料，獨立列出，步驟判定依動作／斷言結果。
+每輪新目錄包含 `report.json`、`REPORT.md` 與 `<viewport>-<checkpoint>.png`；含 `latency_probe` 時 REPORT 另附 Latency（state→frame p50/p95/max 等）表。逐步欄位：viewport、id、action、PASS／FAIL、三位小數秒數、error、該步 console.error／pageerror、screenshots；失敗會保存 `<viewport>-FAIL-<step>.png`，截圖本身失敗時另記 screenshotError。步驟秒數涵蓋該步操作與截圖耗時。console errors 是觀察資料，獨立列出，步驟判定依動作／斷言結果。
 
 JSON 另含台灣時間、source HEAD、執行器檔案 SHA256、展開後情境 SHA256、唯讀准入身分、viewport 實際 innerWidth／innerHeight／devicePixelRatio、最終 uiTheme／uiThemeVariant。執行中狀態為 RUNNING；全部結束才產生最終 PASS。任一步 FAIL 退出碼 1；當前 viewport 停在失敗點，其餘 viewport 繼續，step 0 身分查核失敗則全部中止。輸入／輸出目錄錯誤同樣回傳非零退出碼。
 

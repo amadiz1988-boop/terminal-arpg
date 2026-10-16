@@ -1,0 +1,277 @@
+// Ghost Island RO: server-authoritative web adapter for the Renewal Crusader quest.
+// Sources: npc/jobs/2-2/crusader.txt and npc/re/jobs/2-2/crusader.txt at rAthena e985006171d2eb320ee512a653f4c83aea3d81b6.
+
+-	script	#terminal_crusader_web	-1,{
+OnInit:
+	bindatcmd("terminal_crusader_sync",strnpcinfo(3)+"::OnSync",0,100);
+	end;
+
+S_RuntimePhase:
+	.@rows = query_sql("SELECT COALESCE(JSON_UNQUOTE(JSON_EXTRACT(state_json,'$.crusader.phase')),'') FROM web_quest_runtime WHERE char_id=" + getcharid(0) + " AND account_id=" + getcharid(3) + " LIMIT 1", .@phase$);
+	if (.@rows != 1) return "";
+	return .@phase$;
+
+S_RequirePhase2:
+	.@actual$ = callsub(S_RuntimePhase);
+	if (.@actual$ != getarg(0) && .@actual$ != getarg(1)) {
+		dispbottom "十字軍任務狀態已更新，這次操作未執行。";
+		return 0;
+	}
+	return 1;
+
+S_RequireSwordman:
+	if (Class != Job_Swordman || JobLevel < 40 || SkillPoint) {
+		dispbottom "角色未通過十字軍轉職資格驗證。";
+		return 0;
+	}
+	return 1;
+
+S_RosaryEquipped:
+	return getequipid(EQI_ACC_L) == 2608 || getequipid(EQI_ACC_R) == 2608;
+
+S_SpawnBattleWave1:
+	monster "job_cru",165,22,"Zombie",1015,1,strnpcinfo(3)+"::OnBattleMobDead";
+	monster "job_cru",168,22,"Zombie",1015,1,strnpcinfo(3)+"::OnBattleMobDead";
+	monster "job_cru",171,22,"Zombie",1015,1,strnpcinfo(3)+"::OnBattleMobDead";
+	monster "job_cru",165,25,"Zombie",1015,1,strnpcinfo(3)+"::OnBattleMobDead";
+	monster "job_cru",168,25,"Zombie",1015,1,strnpcinfo(3)+"::OnBattleMobDead";
+	monster "job_cru",171,25,"Zombie",1015,1,strnpcinfo(3)+"::OnBattleMobDead";
+	return;
+
+S_SpawnBattleWave2:
+	monster "job_cru",166,24,"Soldier Skeleton",1028,1,strnpcinfo(3)+"::OnBattleMobDead";
+	monster "job_cru",168,24,"Soldier Skeleton",1028,1,strnpcinfo(3)+"::OnBattleMobDead";
+	monster "job_cru",170,24,"Soldier Skeleton",1028,1,strnpcinfo(3)+"::OnBattleMobDead";
+	return;
+
+S_SpawnBattleWave3:
+	monster "job_cru",167,22,"Archer Skeleton",1016,1,strnpcinfo(3)+"::OnBattleMobDead";
+	monster "job_cru",169,22,"Mummy",1041,1,strnpcinfo(3)+"::OnBattleMobDead";
+	return;
+
+OnSync:
+	if (!getarraysize(.@atcmd_parameters$)) end;
+	.@action$ = strtolower(.@atcmd_parameters$[0]);
+
+	if (.@action$ == "navigate_guild") {
+		if (!callsub(S_RequirePhase2,"NAVIGATING","NAVIGATING") || !callsub(S_RequireSwordman)) end;
+		terminal_crusader_arrived = 1;
+		warp "prt_cas",251,75;
+		dispbottom "已抵達普隆德拉十字軍總部，請向 Senior Crusader 報到。";
+		end;
+	}
+	if (.@action$ == "accept") {
+		if (!callsub(S_RequirePhase2,"ACCEPTING","ACCEPTING") || !callsub(S_RequireSwordman)) end;
+		if (strcharinfo(3) != "prt_cas" || CRUS_Q != 0) end;
+		terminal_crusader_arrived = 0;
+		terminal_crusader_formal_started = 1;
+		terminal_crusader_job_level = JobLevel;
+		if (countitem(1004) > 0 && countitem(1009) > 0) {
+			delitem 1004,1;
+			delitem 1009,1;
+			terminal_crusader_shortcut = 1;
+			terminal_crusader_material_branch = 4;
+			CRUS_Q = 4;
+			setquest 3009;
+			dispbottom "騎士團徽章與神之手已由伺服器收取，正式材料試煉已通過。";
+			end;
+		}
+		.@branch = terminal_crusader_material_seed >= 1 && terminal_crusader_material_seed <= 3 ? terminal_crusader_material_seed : rand(1,3);
+		terminal_crusader_material_branch = .@branch;
+		CRUS_Q = .@branch;
+		setquest .@branch == 1 ? 3006 : .@branch == 2 ? 3007 : 3008;
+		dispbottom "Senior Crusader 已確認本次材料組。";
+		end;
+	}
+	if (.@action$ == "submit_materials") {
+		if (!callsub(S_RequirePhase2,"MATERIAL_SYNC","MATERIAL_SYNC") || !callsub(S_RequireSwordman)) end;
+		if (CRUS_Q == 1) setarray .@items[0],957,10,959,10,1099,10,901,10;
+		else if (CRUS_Q == 2) setarray .@items[0],932,10,1043,10,1098,10,1094,10;
+		else if (CRUS_Q == 3) setarray .@items[0],958,10,930,10,1041,10,1062,10;
+		else end;
+		for (.@i = 0; .@i < 8; .@i += 2) if (countitem(.@items[.@i]) < .@items[.@i+1]) end;
+		for (.@i = 0; .@i < 8; .@i += 2) delitem .@items[.@i],.@items[.@i+1];
+		changequest CRUS_Q == 1 ? 3006 : CRUS_Q == 2 ? 3007 : 3008,3009;
+		CRUS_Q = 4;
+		dispbottom "Senior Crusader 已收取完整材料。";
+		end;
+	}
+	if (.@action$ == "no_kill_start") {
+		if (!callsub(S_RequirePhase2,"NO_KILL_STARTING","NO_KILL_ACTIVE") || !callsub(S_RequireSwordman) || (CRUS_Q != 4 && CRUS_Q != 5)) end;
+		if (!callsub(S_RosaryEquipped)) { dispbottom "需要裝備念珠才能開始試煉。"; end; }
+		if (CRUS_Q == 4) {
+			if (checkquest(3009) == -1) end;
+			changequest 3009,3010;
+			CRUS_Q = 5;
+		}
+		else if (checkquest(3010) == -1) end;
+		terminal_crusader_quiz_set = terminal_crusader_material_seed >= 1 && terminal_crusader_material_seed <= 3 ? terminal_crusader_material_seed : rand(1,3);
+		terminal_crusader_no_kill_started = gettimetick(2);
+		terminal_crusader_no_kill_result = 0;
+		warp "job_cru",98,40;
+		dispbottom "禁止擊殺規則已啟用。角色將停止攻擊並穿越怪物走廊。";
+		end;
+	}
+	if (.@action$ == "no_kill_finish") {
+		if (!callsub(S_RequireSwordman) || CRUS_Q != 5) end;
+		if (!callsub(S_RosaryEquipped) || checkquest(3010) == -1) end;
+		getmapxy(.@map$,.@x,.@y,BL_PC);
+		if (.@map$ != "job_cru" || .@x < 95 || .@x > 101 || .@y < 102 || .@y > 108) end;
+		terminal_crusader_no_kill_result = 1;
+		CRUS_Q = 6;
+		changequest 3010,3011;
+		warp "prt_cas",238,94;
+		dispbottom "禁殺走廊已由伺服器確認通過。";
+		end;
+	}
+	if (.@action$ == "quiz_submit") {
+		if (!callsub(S_RequirePhase2,"QUIZ_SYNC","QUIZ_SYNC") || !callsub(S_RequireSwordman) || (CRUS_Q != 6 && CRUS_Q != 7)) end;
+		.@set = atoi(.@atcmd_parameters$[1]);
+		if (.@set != terminal_crusader_quiz_set || .@set < 1 || .@set > 3) end;
+		if (.@set == 1) setarray .@correct[0],3,0,0,3,2,1,1,2,1,0;
+		else if (.@set == 2) setarray .@correct[0],2,0,1,3,0,1,1,3,2,2;
+		else setarray .@correct[0],2,1,0,3,1,1,1,1,0,1;
+		.@score = 0;
+		for (.@i = 0; .@i < 10; ++.@i) if (atoi(.@atcmd_parameters$[.@i+2]) == .@correct[.@i]) .@score += 10;
+		.@passed = .@score >= 90 || (CRUS_Q == 7 && .@score >= 80);
+		if (.@passed) {
+			if (CRUS_Q == 6) changequest 3011,3013;
+			else changequest 3012,3013;
+			CRUS_Q = 8;
+			dispbottom "Gabriel Valentine 已確認十字軍知識測驗通過。";
+			end;
+		}
+		if (CRUS_Q == 6) changequest 3011,3012;
+		CRUS_Q = 7;
+		dispbottom "本次測驗未通過，前段禁殺試煉進度已保留。";
+		end;
+	}
+	if (.@action$ == "battle_start") {
+		if (!callsub(S_RequirePhase2,"BATTLE_STARTING","BATTLE_ACTIVE") || !callsub(S_RequireSwordman) || (CRUS_Q != 8 && CRUS_Q != 9)) end;
+		if (!callsub(S_RosaryEquipped)) { dispbottom "需要裝備念珠才能開始試煉。"; end; }
+		if (countitem(523) < 1) { dispbottom "需要 1 瓶聖水才能開始試煉。"; end; }
+		if (CRUS_Q == 9 && terminal_crusader_battle_started > 0 && terminal_crusader_battle_result == 0) end;
+		if (CRUS_Q == 8) {
+			if (checkquest(3013) == -1) end;
+			changequest 3013,3014;
+			CRUS_Q = 9;
+		}
+		else if (checkquest(3014) == -1) end;
+		delitem 523,1;
+		terminal_crusader_battle_started = gettimetick(2);
+		terminal_crusader_battle_wave = 1;
+		terminal_crusader_battle_kills = 0;
+		terminal_crusader_battle_result = 0;
+		killmonster "job_cru",strnpcinfo(3)+"::OnBattleMobDead";
+		warp "job_cru",168,21;
+		callsub S_SpawnBattleWave1;
+		deltimer strnpcinfo(3)+"::OnBattleTimeout";
+		addtimer 240000,strnpcinfo(3)+"::OnBattleTimeout";
+		dispbottom "四分鐘不死系戰鬥開始，聖水已消耗。";
+		end;
+	}
+	if (.@action$ == "commit") {
+		if (!callsub(S_RequirePhase2,"FINAL_READY","FINAL_READY") || !callsub(S_RequireSwordman)) end;
+		if (CRUS_Q != 10 || terminal_crusader_battle_result != 1 || checkquest(3015) == -1) end;
+		.@job_level = terminal_crusader_job_level;
+		completequest 3015;
+		callfunc "Job_Change",Job_Crusader;
+		callfunc "F_ClearJobVar";
+		getitem 504,.@job_level == 50 ? 12 : 6;
+		terminal_crusader_arrived = 0;
+		terminal_crusader_formal_started = 0;
+		terminal_crusader_material_branch = 0;
+		terminal_crusader_material_seed = 0;
+		terminal_crusader_shortcut = 0;
+		terminal_crusader_quiz_set = 0;
+		terminal_crusader_no_kill_started = 0;
+		terminal_crusader_no_kill_result = 0;
+		terminal_crusader_battle_started = 0;
+		terminal_crusader_battle_wave = 0;
+		terminal_crusader_battle_kills = 0;
+		terminal_crusader_battle_result = 0;
+		terminal_crusader_job_level = 0;
+		dispbottom "Senior Crusader 已確認資格，正式轉職為十字軍。";
+		end;
+	}
+	end;
+
+OnBattleMobDead:
+	if (CRUS_Q != 9 || terminal_crusader_battle_result != 0) end;
+	.@phase$ = callsub(S_RuntimePhase);
+	if (.@phase$ != "BATTLE_STARTING" && .@phase$ != "BATTLE_ACTIVE") end;
+	terminal_crusader_battle_kills += 1;
+	.@needed = terminal_crusader_battle_wave == 1 ? 6 : terminal_crusader_battle_wave == 2 ? 3 : 2;
+	if (terminal_crusader_battle_kills < .@needed && mobcount("job_cru",strnpcinfo(3)+"::OnBattleMobDead") > 0) end;
+	if (terminal_crusader_battle_wave == 1) {
+		terminal_crusader_battle_wave = 2;
+		terminal_crusader_battle_kills = 0;
+		callsub S_SpawnBattleWave2;
+		dispbottom "不死系戰鬥第二波開始。";
+		end;
+	}
+	if (terminal_crusader_battle_wave == 2) {
+		terminal_crusader_battle_wave = 3;
+		terminal_crusader_battle_kills = 0;
+		callsub S_SpawnBattleWave3;
+		dispbottom "不死系戰鬥第三波開始。";
+		end;
+	}
+	deltimer strnpcinfo(3)+"::OnBattleTimeout";
+	terminal_crusader_battle_wave = 4;
+	terminal_crusader_battle_kills = 0;
+	terminal_crusader_battle_result = 1;
+	terminal_crusader_battle_started = 0;
+	CRUS_Q = 10;
+	changequest 3014,3015;
+	warp "prt_cas",251,75;
+	dispbottom "四分鐘不死系戰鬥完成，請接受 Senior Crusader 的最終認可。";
+	end;
+
+OnBattleTimeout:
+	if (CRUS_Q == 9 && terminal_crusader_battle_result == 0) {
+		killmonster "job_cru",strnpcinfo(3)+"::OnBattleMobDead";
+		terminal_crusader_battle_started = 0;
+		terminal_crusader_battle_wave = 0;
+		terminal_crusader_battle_kills = 0;
+		terminal_crusader_battle_result = -1;
+		warp "prt_cas",261,101;
+		dispbottom "四分鐘期限已到，需重新準備念珠與聖水後再挑戰。";
+	}
+	end;
+
+OnPCDieEvent:
+	if (strcharinfo(3) != "job_cru") end;
+	if (CRUS_Q == 5) {
+		terminal_crusader_no_kill_started = 0;
+		terminal_crusader_no_kill_result = -1;
+		dispbottom "禁殺走廊因角色死亡中止，材料與資格檢查點已保留。";
+		end;
+	}
+	if (CRUS_Q == 9) {
+		deltimer strnpcinfo(3)+"::OnBattleTimeout";
+		killmonster "job_cru",strnpcinfo(3)+"::OnBattleMobDead";
+		terminal_crusader_battle_started = 0;
+		terminal_crusader_battle_wave = 0;
+		terminal_crusader_battle_kills = 0;
+		terminal_crusader_battle_result = -1;
+		dispbottom "不死系戰鬥因角色死亡中止，Quiz 檢查點已保留。";
+	}
+	end;
+
+OnPCLoginEvent:
+	if (CRUS_Q == 5 && terminal_crusader_no_kill_started > 0) {
+		terminal_crusader_no_kill_started = 0;
+		terminal_crusader_no_kill_result = -1;
+		dispbottom "禁殺走廊已從檢查點恢復，整備後可重新挑戰。";
+		end;
+	}
+	if (CRUS_Q == 9 && terminal_crusader_battle_started > 0) {
+		terminal_crusader_battle_started = 0;
+		terminal_crusader_battle_wave = 0;
+		terminal_crusader_battle_kills = 0;
+		terminal_crusader_battle_result = -1;
+		dispbottom "不死系戰鬥已從 Quiz 檢查點恢復，整備後可重新挑戰。";
+	}
+	end;
+}

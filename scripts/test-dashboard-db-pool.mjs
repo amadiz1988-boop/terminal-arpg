@@ -44,13 +44,15 @@ assert.deepEqual(database.config, {
   connectionLimit: 16,
   queueLimit: 256,
   connectTimeout: 15_000,
+  acquireTimeout: 2_500,
   idleTimeout: 60_000,
 });
 // Replace only the transport: queryText and the formatter still execute.
 // No socket or database connection is opened.
-database.pool.query = async () => [[header, header, [[1, 3, 10]], header], []];
+const connection = { release() {}, query: async () => [[header, header, [[1, 3, 10]], header], []] };
+database.pool.getConnection = async () => connection;
 assert.equal(await database.queryText('SET @fixture=1; SELECT 1,3,10;'), '1\t3\t10');
-database.pool.query = async () => [[header, header], []];
+connection.query = async () => [[header, header], []];
 assert.equal(await database.queryText('SET @fixture=1; SET @fixture=2;'), '');
 await database.close();
 await database.close();

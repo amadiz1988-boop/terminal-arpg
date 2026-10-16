@@ -29,6 +29,10 @@ $paMap = [ordered]@{
   PERSISTENT_AGENT_ENABLED                    = 'PersistentAgentEnabled'
   PERSISTENT_AGENT_ALLOWLIST                  = 'PersistentAgentAccountAllowlist'
   PERSISTENT_AGENT_CID_ALLOWLIST              = 'PersistentAgentCharacterAllowlist'
+  PERSISTENT_AGENT_RESULT_WAKE_PORT           = 'PersistentAgentResultWakePort'
+  PERSISTENT_AGENT_WAKE_PORT                  = 'PersistentAgentWakePort'
+  PERSISTENT_AGENT_NOTIFY_ENABLED             = 'PersistentAgentNotifyEnabled'
+  PERSISTENT_AGENT_NOTIFY_PORT                = 'PersistentAgentNotifyPort'
   PERSISTENT_AGENT_POLL_MS                    = 'PersistentAgentPollMilliseconds'
   PERSISTENT_AGENT_FARM_MAPS                  = 'PersistentAgentFarmMapAllowlist'
   PERSISTENT_AGENT_FARM_MOBS                  = 'PersistentAgentFarmMobAllowlist'
@@ -93,6 +97,7 @@ foreach ($envName in $paMap.Keys) {
   else { $value = [string]$value }
   Set-Item -Path "env:$envName" -Value $value
 }
+Set-Item -Path 'env:PERSISTENT_AGENT_GACHA_ENABLED' -Value '1'
 
 $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+$runId
 $out=Join-Path $logsRoot ($stamp+'-map.out.log')

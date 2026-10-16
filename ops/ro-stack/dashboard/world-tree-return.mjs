@@ -14,6 +14,7 @@ export const HUB_MAP = 'g8l_hub';
 export const HUB_RETURN_TIMEOUT_MS = 75000; // Dashboard relocation deadline is 60 s.
 export const HUB_RETURN_MESSAGES = Object.freeze({
   ARRIVED: '已回到世界樹',
+  SUPERSEDED: '已由較新的操作接手傳送',
   ALREADY_ON_HUB: '角色已在世界樹',
   TRAVELING: '正在傳送到世界樹…',
   HUB_RETURN_TIMEOUT: '伺服器尚未確認抵達世界樹，仍在持續核對，請稍候。',
@@ -59,16 +60,17 @@ export function createHubReturn({request = serviceRequest, wait = ms => new Prom
     } catch { return null; }
   }
   // Runs until arrival or a definitive refusal; every unknown outcome re-checks the same id.
-  async function settle(charId, requestId, token) {
+  async function settle(charId, requestId, token, preservePendingTeleport) {
     const controllerPath = `/api/ro/agents/${charId}/controller`;
     const started = now();
-    let first = null, nextPostAt = 0, nextCommandPollAt = 0, slowNoted = false;
+    let first = null, nextPostAt = 0, nextCommandPollAt = 0, slowNoted = false, confirmedRevision = null;
     for (;;) {
       if (!first && now() >= nextPostAt) {
         if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
         try {
           const result = await request('/api/world-map-teleport', {method:'POST',
-            headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP, requestId})});
+            headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP, requestId,
+              ...(preservePendingTeleport ? {preservePendingTeleport:true} : {})})});
           if (result?.reason === 'ALREADY_ON_TARGET_MAP') return 'ALREADY_ON_HUB';
           first = result?.command?.commandId ?? requestId;
         } catch (error) {
@@ -83,14 +85,24 @@ export function createHubReturn({request = serviceRequest, wait = ms => new Prom
           const status = (await request(`/api/ro/agents/${charId}/ownership/commands/${id}`).catch(() => null))?.command;
           if (['REJECTED', 'FAILED', 'CANCELLED'].includes(status?.status))
             throw refused(status.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
+          if (id === requestId && status?.status === 'CONFIRMED' && Number.isSafeInteger(status.resultingRevision))
+            confirmedRevision = status.resultingRevision;
         }
       }
-      if (atHubIdle(await request(controllerPath).catch(() => null))) return 'ARRIVED';
+      const controller = await request(controllerPath).catch(() => null);
+      if (atHubIdle(controller)) return 'ARRIVED';
+      // The confirmed teleport happened, but a newer server revision has already moved away.
+      // Finish this old intent so finally releases its overlay/lock instead of resending it.
+      if (preservePendingTeleport && confirmedRevision !== null && controller?.liveStatus?.fresh === true &&
+          controller.liveStatus.map && controller.liveStatus.map !== HUB_MAP &&
+          Number.isSafeInteger(controller.revision) && controller.revision > confirmedRevision &&
+          controller.liveStatus.revision === controller.revision)
+        return 'SUPERSEDED';
       if (!slowNoted && now() - started >= timeoutMs) { slowNoted = true; notify(HUB_RETURN_MESSAGES.HUB_RETURN_TIMEOUT); }
       await wait(pollMs);
     }
   }
-  async function run(charId) {
+  async function run(charId, {preservePendingTeleport = false} = {}) {
     if (busy) { notify(HUB_RETURN_MESSAGES.HUB_RETURN_BUSY); return {status:'BUSY'}; }
     // Claimed before the first await: no other World Tree entry can start in between.
     const token = lock.claim('hub-return');
@@ -108,11 +120,12 @@ export function createHubReturn({request = serviceRequest, wait = ms => new Prom
         if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
         // One press = one request id, stored before the POST so a lost response or reload reuses it (13:21).
         intent = {charId, requestId:newId()};
+        if (preservePendingTeleport) intent.preservePendingTeleport = true;
         storage.setItem(hubReturnPendingKey(charId), JSON.stringify(intent));
       }
       // The teleport animation locks every World Tree entry until the outcome is known (G8L-197 6b).
       show();
-      const status = await settle(charId, intent.requestId, token);
+      const status = await settle(charId, intent.requestId, token, intent.preservePendingTeleport === true);
       storage.removeItem(hubReturnPendingKey(charId));
       notify(HUB_RETURN_MESSAGES[status]);
       return {status};
@@ -155,9 +168,13 @@ export const worldTreeReturn = typeof document === 'undefined' ? null
 export const currentCharId = () => Number(globalThis.window?.getServiceEntryIdentity?.());
 if (worldTreeReturn) {
   const button = document.querySelector('#returnWorldTree');
-  const press = async () => {
+  const press = async (event) => {
+    // A service-page return opens the tab; it does not request another teleport.
+    if (event?.detail?.worldTreePageOnly) return;
     if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
-    try { await worldTreeReturn.run(currentCharId()); }
+    try { await worldTreeReturn.run(currentCharId(), {
+      preservePendingTeleport: event?.detail?.preservePendingTeleport === true,
+    }); }
     finally { button?.removeAttribute('aria-busy'); sync(); }
   };
   // Supply no longer disables the button: the press interrupts supply (user decision 12:05).

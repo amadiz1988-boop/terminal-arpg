@@ -28,6 +28,7 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
     paths: Object.freeze([GACHA_ASSET_RECORD_PATH, 'ops/ro-stack/dashboard.mjs', 'docs/ro-asset-index/equipment.json',
       'docs/ro-asset-index/items.json', 'ops/ro-stack/merchant-category-projection.mjs',
       'ops/ro-stack/player-gameplay-log.mjs',
+      'ops/ro-stack/dashboard/world-tree-v3b.png',
       'ops/ro-stack/dashboard/app-icon/apple-touch-icon.png',
       'ops/ro-stack/dashboard/app-icon/icon-192.png',
       'ops/ro-stack/dashboard/app-icon/icon-512.png']),
@@ -53,7 +54,7 @@ const IMPORT_MODULES = {
   '': 'account-admission account-external-identity admin-agent-control auction-media auction-read-model auction-service auction-web-store ' +
     'combat-sse cr-supply-config-test ' +
     'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing guarded-column-alter ' +
-    'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane password-account-gate pet-feature ro-asset-resolver ' +
+    'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane pa-notify-relay password-account-gate pet-feature ro-asset-resolver ' +
     'service-entry-admission state-sse support-session test-fixture-command web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation',
   'persistent-agent/': 'admin-fixture-navigation canonical-route-capability-filter ' +

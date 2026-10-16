@@ -1,0 +1,211 @@
+// G8L-211: client logic for the pushed full/delta/resync stream (classic script,
+// exposes globalThis.StateDelta). Pure of DOM so it is testable under node:vm.
+(function (root) {
+  const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
+  const SUPPLY_LABEL = '補給中';
+
+  // Native fields (DESIGN 3.1) -> the partial /api/state shape mergeDashboardState accepts.
+  function project(f, cid, previous, full = false) {
+    const character = { charId: cid };
+    const derived = {};
+    // setCharacter reads derived.* before character.*, so a value from a previous full would
+    // mask the pushed one; hp/sp/zeny/weight/position are written to both.
+    const pair = (value, cur, max, target = character) => {
+      if (Array.isArray(value) && value.length === 2) { target[cur] = value[0]; target[max] = value[1]; }
+    };
+    pair(f.hp, 'hp', 'maxHp');
+    pair(f.sp, 'sp', 'maxSp');
+    pair(f.hp, 'hp', 'maxHp', derived);
+    pair(f.sp, 'sp', 'maxSp', derived);
+    pair(f.weight, 'weight', 'maxWeight', derived);
+    if (f.zeny !== undefined) { character.zeny = f.zeny; derived.zeny = f.zeny; }
+    if (f.map !== undefined) character.map = f.map;
+    if (f.x !== undefined) { character.x = f.x; derived.playerX = f.x; }
+    if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
+    const out = { character, derived, partial: true };
+    if (f.phase !== undefined) {
+      derived.runtimePhase = f.phase;
+      // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
+      if (f.phase === 'AUTO_FARM' || f.phase === 'IDLE' || full) derived.supplyPhase = null;
+      const supplyPhase = derived.supplyPhase !== undefined ? derived.supplyPhase : previous?.derived?.supplyPhase;
+      out.running = Boolean(supplyPhase && supplyPhase !== 'IDLE') || farmRunningPhases.has(f.phase);
+    }
+    if (f.map !== undefined) derived.map = f.map;
+    // Stats, items and equipment (Native field names, see docs/g211/notify-wire-protocol.md):
+    // stats{str,agi,vit,int,dex,luk,points}, inv{gen,d:[item]} and equip:[item] in the /api/state shapes.
+    if (f.stats && typeof f.stats === 'object') {
+      for (const key of ['str', 'agi', 'vit', 'int', 'dex', 'luk'])
+        if (f.stats[key] !== undefined) { character[key] = f.stats[key]; derived[key] = f.stats[key]; }
+      if (f.stats.points !== undefined) { character.statusPoint = f.stats.points; derived.statusPoint = f.stats.points; }
+    }
+    if (Array.isArray(f.inv?.d)) {
+      const old = new Map((previous?.inventory ?? []).map(item => [item.inventoryIndex, item]));
+      const slots = new Map(full ? [] : old);
+      for (const item of f.inv.d) {
+        const index = item.i ?? item.inventoryIndex, id = item.id ?? item.itemId, amount = item.n ?? item.amount;
+        if (amount === 0) slots.delete(index);
+        else slots.set(index, { ...(old.get(index)?.itemId === id ? old.get(index) : {}), ...item, inventoryIndex: index, itemId: id, amount });
+      }
+      out.inventoryGeneration = f.inv.gen;
+      out.inventory = [...slots.values()].map(item => ({ ...item, inventoryGeneration: f.inv.gen }));
+      derived.inventory = out.inventory;
+      derived.inventoryGeneration = f.inv.gen;
+    }
+    if (Array.isArray(f.equip)) out.equipment = f.equip;
+    return out;
+  }
+
+  // 補給中 stays visible at least minMs. The title bar's single writer goes through show();
+  // flash() replays a supply that was missed (cycles.supply grew without a SUPPLY phase).
+  function createLabelHold({ minMs = 1500, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, write }) {
+    let shown = null, latest = null, holdUntil = 0, timer = null;
+    const put = (label) => { if (label !== shown) { shown = label; write(label); } };
+    const settle = () => {
+      timer = null;
+      if (now() >= holdUntil) { holdUntil = 0; put(latest); } else arm();
+    };
+    const arm = () => { clearTimer(timer); timer = setTimer(settle, Math.max(0, holdUntil - now())); };
+    return {
+      show(label) {
+        latest = label;
+        if (label === SUPPLY_LABEL && shown !== SUPPLY_LABEL) holdUntil = now() + minMs;
+        if (shown === SUPPLY_LABEL && label !== SUPPLY_LABEL && now() < holdUntil) { arm(); return; }
+        clearTimer(timer);
+        timer = null;
+        put(label);
+      },
+      flash() {
+        holdUntil = now() + minMs;
+        put(SUPPLY_LABEL);
+        arm();
+      },
+      cancel() { clearTimer(timer); timer = null; holdUntil = 0; },
+      pending: () => timer !== null,
+    };
+  }
+
+  // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
+  // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
+  function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
+    let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, hot = null, trusted = false, version = 0, positionVersion = 0, positionAt = null;
+    const remember = (partial, reset = false) => {
+      version += 1;
+      if (reset || partial.character?.map !== undefined || partial.character?.x !== undefined || partial.character?.y !== undefined || partial.derived?.map !== undefined) positionVersion += 1;
+      if (reset || partial.character?.map !== undefined || partial.character?.x !== undefined || partial.character?.y !== undefined || partial.derived?.map !== undefined) positionAt = null;
+      hot = { ...(reset ? {} : hot), ...partial, character: { ...(reset ? {} : hot?.character), ...partial.character }, derived: { ...(reset ? {} : hot?.derived), ...partial.derived } };
+    };
+    // Position is monotonic: a read/live sample newer than the cached one replaces it, an older one never does.
+    const adoptPosition = (map, x, y, at) => {
+      if (!hot || !Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return;
+      hot = { ...hot, character: { ...hot.character, ...(hot.character?.map !== undefined ? { map } : {}), x: Number(x), y: Number(y) }, derived: { ...hot.derived, map, playerX: Number(x), playerY: Number(y) } };
+      positionAt = Number.isFinite(at) ? at : positionAt;
+    };
+    const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
+    // The character the ids belong to; sent as ?lastCid= so a reconnect for another character never replays.
+    const lastCid = () => (epoch === null ? null : cid);
+    const noteCycles = (f) => {
+      const supply = f.cycles?.supply;
+      if (f.phase === 'SUPPLY' || f.phase === 'INVENTORY_MAINTENANCE') sawSupplyPhase = true;
+      if (Number.isFinite(supply)) {
+        if (supplyCycles !== null && supply > supplyCycles && !sawSupplyPhase) flashSupply?.();
+        supplyCycles = supply;
+        sawSupplyPhase = false;
+      }
+    };
+    return {
+      lastId,
+      lastCid,
+      suspend() { trusted = false; },
+      version: () => version,
+      adoptPosition(position) { adoptPosition(position?.map ?? hot?.derived?.map, position?.x, position?.y, Number(position?.updatedAt)); },
+      positionVersion: () => positionVersion,
+      authoritative(body, since = null) {
+        if ((!trusted && (since === null || since === version)) || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
+        const live = body.derived, newer = positionAt !== null && Number(live?.updatedAt) > positionAt && live.map === hot.derived?.map && Number.isFinite(Number(live.playerX));
+        if (newer) adoptPosition(live.map, live.playerX, live.playerY, Number(live.updatedAt));
+        const result = { ...body, ...hot, partial: body.partial, character: { ...body.character, ...hot.character }, derived: { ...body.derived, ...hot.derived } };
+        if (hot.inventory) {
+          const cold = new Map((body.inventory ?? []).map(item => [item.inventoryIndex, item]));
+          result.inventory = hot.inventory.map(item => ({ ...(cold.get(item.inventoryIndex)?.itemId === item.itemId ? cold.get(item.inventoryIndex) : {}), ...item }));
+          result.derived.inventory = result.inventory;
+        }
+        return result;
+      },
+      handle(type, data) {
+        if (!data || typeof data !== 'object') return 'ignored';
+        if (type === 'full') {
+          if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
+          // Any full is an authoritative reset (map change, teleport, respawn, reconnect, other character):
+          // the ids restart from it and its hot fields overwrite whatever was shown. A full for another
+          // character also forgets the supply baseline.
+          if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
+          if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
+          gone = false; trusted = true;
+          epoch = data.epoch;
+          last = data.seq;
+          cid = data.cid;
+          if (data.state) fullState(data.state, data);
+          noteCycles(data.f ?? {});
+          const projected = project(data.f ?? {}, cid, getState(), true);
+          remember(projected, true);
+          apply(projected, { type, seq: last });
+          return 'full';
+        }
+        if (type === 'gone') {
+          if (cid !== null && data.cid !== cid) return 'ignored';
+          if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
+          if (epoch === data.epoch && data.seq <= last) return 'dup';
+          epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
+          const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null }, running: false, partial: true };
+          remember(offline); apply(offline, { type, seq: last });
+          return 'gone';
+        }
+        if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
+        if (gone) return 'wait';
+        if (type === 'heartbeat') {
+          if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq)) {
+            if (data.seq > last) { trusted = false; reconnect(lastId()); return 'tail-gap'; }
+            if (data.seq === last) trusted = true;
+          }
+          return 'ok';
+        }
+        if (type !== 'delta') return 'ignored';
+        if (epoch === null) return 'wait';
+        if (cid !== null && data.cid !== undefined && data.cid !== cid) return 'ignored';
+        if (data.epoch !== epoch) { trusted = false; epoch = null; last = 0; reconnect(null); return 'epoch'; }
+        if (data.seq <= last) return 'dup';
+        if (data.seq > last + 1) { trusted = false; reconnect(lastId()); return 'gap'; }
+        last = data.seq;
+        trusted = true;
+        noteCycles(data.f ?? {});
+        const projected = project(data.f ?? {}, cid, getState());
+        remember(projected);
+        apply(projected, { type, seq: last });
+        return 'applied';
+      },
+    };
+  }
+
+  // One active web connection per character: `token` names this window's connection (kept across
+  // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
+  // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
+  function createStreamSession(newToken) {
+    let token = null, opened = false, taken = false, generation = 0, rejection = false;
+    return {
+      isTaken: () => taken,
+      generation: () => generation,
+      isRejected: () => rejection,
+      accepted() { opened = true; rejection = false; },
+      rejected() { opened = false; rejection = true; },
+      connect() {
+        token ??= newToken();
+        const resume = opened;
+        return { token, resume };
+      },
+      markTaken() { taken = true; generation += 1; },
+      takeOver() { taken = false; token = null; opened = false; rejection = false; generation += 1; },
+    };
+  }
+
+  root.StateDelta = { project, createLabelHold, createDeltaClient, createStreamSession, SUPPLY_LABEL };
+})(globalThis);

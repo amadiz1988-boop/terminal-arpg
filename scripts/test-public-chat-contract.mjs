@@ -56,7 +56,7 @@ await check('unsupported_channel_and_actions_501', () => {
     501, 'CAPABILITY_NOT_NATIVE');
 });
 await check('whisper_request_names_validated_target', () => {
-  assert.equal(WHISPER_CHAT_NATIVE_RECEIPT, false);
+  assert.equal(WHISPER_CHAT_NATIVE_RECEIPT, true);
   assert.deepEqual(normalizePublicChatRequest({ action: 'chat', channel: 'private', target: ' Alice ', message: ' hi ' }, fixedId, true),
     { message: 'hi', commandId: id(9), channel: 'private', action: 'social_whisper', target: 'Alice' });
   assert.equal(normalizePublicChatRequest({ action: 'chat', channel: 'private', target: '字'.repeat(7), message: 'x' }, fixedId, true).target, '字'.repeat(7));
@@ -182,7 +182,7 @@ const liveInput = { accountId: 2000163, charId: 150105, liveStatus: { fresh: tru
   stateRow: { charId: 150105, accountId: 2000163, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: 7 } };
 await check('global_fail_closed_without_native_receipt_flag', () => {
   assert.equal(GLOBAL_CHAT_NATIVE_RECEIPT, false); // CI never sets PA_NATIVE_GLOBAL_CHAT_ENABLED.
-  assert.deepEqual(enabledChatActions(), ['social_public']);
+  assert.deepEqual(enabledChatActions(), ['social_public', 'social_whisper']); // G8L-257: whisper receipt flag is on
   assert.deepEqual(enabledChatActions(false, false, '1'), ['social_public']);
   rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'global', message: 'x' }, fixedId), 501, 'CAPABILITY_NOT_NATIVE');
   assert.deepEqual(globalChatCapability(liveInput), { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
@@ -266,7 +266,7 @@ await check('guild_receipt_bound_to_action_and_addressed_members_only', () => {
 // receipt yet, so the shipped contract keeps party closed in both directions.
 await check('party_fail_closed_without_native_receipt', () => {
   assert.equal(PARTY_CHAT_NATIVE_RECEIPT, false);
-  assert.deepEqual(enabledChatActions(), ['social_public']);
+  assert.deepEqual(enabledChatActions(), ['social_public', 'social_whisper']);
   assert.deepEqual(enabledChatActions(false, true), ['social_public', 'social_party']);
   rejects(() => normalizePublicChatRequest({ action: 'chat', channel: 'party', message: 'x' }, fixedId), 501, 'CAPABILITY_NOT_NATIVE');
   const stateRow = { charId: 150105, accountId: 2000163, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: 7 };
@@ -486,14 +486,14 @@ const socialRoute = (method, env) => {
     json: (_r, status, payload) => ({ status, payload }), requestBody: async () => env.body,
     readSocialFeed, enabledChatActions, GLOBAL_CHAT_ACTION, sql: async () => '', decodeHexText: (h) => h, // G8L-245
     readPublicChatFeed: async (a, c) => { env.feedArgs = [a, c]; return { cursor: 'cur', reset: false, events: [] }; },
-    readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null), whisper: whisperChatCapability(null), global: globalChatCapability(null), guild: guildChatCapability(null) }),
+    readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null), whisper: whisperChatCapability(null, false), global: globalChatCapability(null), guild: guildChatCapability(null) }),
     domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
     submitPublicChat: async (a, b) => { env.submitted = [a, b]; return { commandId: id(9), status: 'QUEUED' }; },
     withEmotionFeed: (_a, readChat) => readChat, emotionCapability, // G8L-239
     submitEmotion: async (a, b) => { env.emotion = [a, b]; return { commandId: id(8), status: 'QUEUED' }; },
     readSocialEvents: forbidden('readSocialEvents'), productionLegacyOrCapabilityRefusal: forbidden('productionLegacyOrCapabilityRefusal'),
     queueSocialAction: forbidden('queueSocialAction'), readFile: forbidden('social.jsonl'),
-    voiceMessages: { outbound: () => false, config: { maxDurationMs: 15000, audioBitsPerSecond: 32000, stopLeadMs: 300 }, handleUpload: forbidden('voiceUpload'), handle: async () => false } }; // G8L-244
+    voiceMessages: { outbound: () => false, config: { maxDurationMs: 15000, audioBitsPerSecond: 32000, stopLeadMs: 300, maxBytes: 120000 }, handleUpload: forbidden('voiceUpload'), handle: async () => false } }; // G8L-244
   return new Function(...Object.keys(deps), 'return (async () => ' + body + ')();')(...Object.values(deps));
 };
 await check('get_social_uses_native_feed_not_legacy_readers', async () => {
@@ -507,7 +507,7 @@ await check('get_social_uses_native_feed_not_legacy_readers', async () => {
     globalText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     guildText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     emotion: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, voice: false, voiceMaxDurationMs: 15000,
-    voiceRecorder: { audioBitsPerSecond: 32000, stopLeadMs: 300 } });
+    voiceRecorder: { audioBitsPerSecond: 32000, stopLeadMs: 300, maxBytes: 120000 } });
   assert.deepEqual(env.legacy, []);
   const noChar = await socialRoute('GET', { legacy: [], account: { accountId: 1 } });
   assert.equal(noChar.status, 409);

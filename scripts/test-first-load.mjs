@@ -100,7 +100,7 @@ test('cache headers preserve Admin, images, maps, themes and HTML; validators tr
     assert.equal(result.status, 200); assert.equal(result.headers['cache-control'], policy);
     assert.equal(result.headers.etag, undefined); assert.equal(result.headers['x-frame-options'], 'DENY');
   }
-  for (const path of ['/app.js', '/module.mjs', '/style.css']) {
+  for (const path of ['/app.js', '/module.mjs', '/style.css', '/world-tree-v3b.png']) {
     const first = serve(path), tag = first.headers.etag;
     assert.equal(serve(path, { 'if-none-match': '"other", ' + tag }).status, 304);
     assert.equal(serve(path, { 'if-none-match': tag.slice(2) }).status, 304);

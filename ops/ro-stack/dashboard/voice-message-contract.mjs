@@ -37,7 +37,7 @@ function envPositiveInteger(value, fallback) {
 export const resolveVoiceRetentionMs = (env = {}) => envPositiveInteger(env[VOICE_RETENTION_ENV], VOICE_RETENTION_DEFAULT_MS);
 export const resolveVoiceMaxDurationMs = (env = {}) => resolveVoiceLimits(env).maxDurationMs;
 // Fail-closed release flag: flips to true only after Native live tests pass.
-export const VOICE_NATIVE_LIVE_VERIFIED = false;
+export const VOICE_NATIVE_LIVE_VERIFIED = true; // G8L-257: Native social_voice (#35) live in prod; flip back to false to close (sweep purges clips)
 export const VOICE_REPORT_REASONS = Object.freeze(['harassment', 'spam', 'inappropriate', 'other']);
 export const VOICE_TYPES = new Map([
   ['audio/webm', 'webm'],

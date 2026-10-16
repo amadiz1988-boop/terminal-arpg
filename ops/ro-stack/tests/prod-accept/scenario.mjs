@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const ACTIONS = ['goto', 'click', 'fill-secret', 'press', 'wait_for',
-  'assert_text', 'assert_attr', 'assert_number', 'eval_assert', 'screenshot', 'navigate_tab'];
+  'assert_text', 'assert_attr', 'assert_number', 'eval_assert', 'screenshot', 'navigate_tab', 'latency_probe'];
 const need = (ok, message) => { if (!ok) throw Error(message); };
 const text = value => typeof value === 'string' && value.length > 0;
 const targetOK = t => t && (text(t.selector) !== text(t.text)) &&
@@ -31,6 +31,10 @@ export function validateScenario(s) {
     if (step.action === 'assert_attr') need(text(step.attr), `ATTR:${step.id}`);
     if (step.action === 'assert_number') need(Number.isFinite(step.expected) && ['eq', 'gte', 'lte'].includes(step.compare ?? 'eq'), `EXPECTED_NUMBER:${step.id}`);
     if (step.action === 'eval_assert') need(text(step.expression), `EXPRESSION:${step.id}`);
+    if (step.action === 'latency_probe') need(['events_poll', 'state_poll'].includes(step.stream) && text(step.target?.selector) && step.target.text === undefined &&
+      Number.isInteger(step.samples) && step.samples > 0 && step.samples <= 200 &&
+      (step.minSamples === undefined || (Number.isInteger(step.minSamples) && step.minSamples > 0 && step.minSamples <= step.samples)) &&
+      (step.domWaitMs === undefined || (Number.isInteger(step.domWaitMs) && step.domWaitMs > 0 && step.domWaitMs <= 10000)), `LATENCY_PROBE:${step.id}`);
     if (step.action === 'screenshot') need(safeName(step.name), `SCREENSHOT_NAME:${step.id}`);
     if (step.action === 'navigate_tab') need(targetOK(step.more), `MORE_TARGET:${step.id}`);
     if (step.state !== undefined) need(['attached', 'detached', 'visible', 'hidden'].includes(step.state), `STATE:${step.id}`);

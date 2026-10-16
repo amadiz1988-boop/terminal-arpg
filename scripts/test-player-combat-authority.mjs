@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
 import * as gameplay from '../ops/ro-stack/player-gameplay-log.mjs';
 import { nativeLifeEventLine } from '../ops/ro-stack/web-observation.mjs';
@@ -54,7 +53,7 @@ test('BIGINT cursor and envelope sequences never round through Number',()=>{
   const e=project(hit('9007199254740993'));
   assert.equal(e.cursor,'9007199254740993');assert.equal(e.producerSequence,e.cursor);
   assert.equal(e.executionEpoch,'9007199254740993');assert.equal(e.id,`combat:${e.eventId}`);
-  assert.equal(e.at,at);assert.equal(e.isTest,true);assert.match(e.line,/Dmg: 42/);
+  assert.equal(e.at,at);assert.equal(e.isTest,true);assert.match(e.line,/造成 42 傷害/);
   assert.equal(project({...hit(1),cursor:1}),null);
 });
 test('only post-resolution facts with exact source attribution are admitted',()=>{
@@ -64,7 +63,7 @@ test('only post-resolution facts with exact source attribution are admitted',()=
     {producerSequence:'0'},{executionEpoch:1}])assert.equal(project({...hit(1),...patch}),null);
   for(const patch of [{damage:0},{hpAfter:99},{attribution:'HP_SAMPLE'},{evidenceKind:'INFERRED'},
     {sourceEntityId:0},{skillId:-1}])assert.equal(project({...hit(1),facts:{...hit(1).facts,...patch}}),null);
-  assert.match(project(kill(2)).line,/died/);assert.match(project(loot(3)).line,/x 2/);
+  assert.match(project(kill(2)).line,/^擊倒 /);assert.match(project(loot(3)).line,/× 2/);
   assert.equal(project({...kill(2),facts:{...kill(2).facts,attribution:'DISAPPEARED'}}),null);
   assert.equal(project({...loot(3),facts:{...loot(3).facts,evidenceKind:'PICKUP_INTENT'}}),null);
   assert.equal(project({...loot(3),facts:{...loot(3).facts,amount:0}}),null);
@@ -165,11 +164,9 @@ test('renderer ignores malformed cursor and Life namespace without poisoning val
   context.renderNativeCombatDelta([null,{...a,cursor:'x'},{...a,cursor:'18446744073709551616'},
     {...a,cursor:9007199254740992},{...a,id:'native:2'},{...a,eventId:2},a],false);assert.equal(rows.length,1);
 });
-test('combat damage/filter rendering stays byte-preserved; log history owns its presentation gate',()=>{
-  const old=execFileSync('git',['show','187bfa9db1415c741b813de89d7d6ad07ed1f5ad:ops/ro-stack/dashboard/app.js'],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
-  for(const name of ['eventClass','damageEvent','shouldRenderPlayerLog','renderEventDelta'])assert.equal(extract(name).replaceAll('\r\n','\n'),extract(name,old));
+test('Chinese combat and historical filters preserve the log history presentation gate',()=>{
   const context={};vm.createContext(context);vm.runInContext(extract('damageEvent')+'\n'+extract('shouldRenderPlayerLog'),context);
-  for(const line of ['You are now attacking Monster Poring (999)','You attack Monster Poring (999)',"Can't reach or damage target"])assert.equal(context.shouldRenderPlayerLog(line),false);
+  for(const line of ['鎖定 波利 (999)','攻擊 波利 (999)','You are now attacking Monster Poring (999)','You attack Monster Poring (999)',"Can't reach or damage target"])assert.equal(context.shouldRenderPlayerLog(line),false);
   for(const e of [project(hit(11)),project(kill(12)),project(loot(13))])assert.equal(context.shouldRenderPlayerLog(e.line),true);
 });
 test('Dashboard passes raw cursor and exposes missing-schema status without Life fallback',()=>{

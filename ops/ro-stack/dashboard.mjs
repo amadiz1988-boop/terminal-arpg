@@ -1,3 +1,4 @@
+import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
@@ -21,9 +22,11 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { ensureGuardedColumn, columnIsCurrentByKey } from './guarded-column-alter.mjs';
+import { ensureGuardedColumn } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
+import { installUnhandledRejectionLogging, nonOverlappingTask, startBackgroundInterval } from './dashboard-background.mjs';
+installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
@@ -138,6 +141,7 @@ import {
   buildW1CommandPayload,
   createControllerStatus,
   createLiveStatusView,
+  withDashboardSupplyPhase,
   createUnavailableControllerStatus,
   resolveFarmTarget,
 } from './persistent-agent/web-canary.mjs';
@@ -254,6 +258,7 @@ import {
   gateCombatSseForServerAgent,
 } from './combat-sse.mjs';
 import { StateSseBroker, StateSseRollout } from './state-sse.mjs';
+import { createPaNotifyRelayFromEnv } from './pa-notify-relay.mjs';
 import {
   CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
   createProductionTelemetry,
@@ -449,13 +454,16 @@ const combatSseBroker = new CombatSseBroker({
   loadFrame: loadCombatSseFrame,
 });
 const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath });
+// G8L-211: Native TCP hub relay; null without PERSISTENT_AGENT_EVENT_PORT. It connects only
+// when the rollout `delta` flag (default false) is on and a viewer subscribes.
 const stateSseBroker = new StateSseBroker({
   loadState: loadStateSsePayload,
   checkChanges: readStateSseFingerprints,
+  relay: createPaNotifyRelayFromEnv(),
+  settingsProvider: () => stateSseRollout.settings(),
 });
 persistentAgentResultWake.listen(() => stateSseBroker.wake());
 let rathenaMapCachePromise = null;
-let publicHealthCache = { at: 0, value: null, pending: null };
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const rankingClassIds = new Set([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
 const rankingCacheDurationMs = 60000;
@@ -663,7 +671,7 @@ const webExperienceRegistry = JSON.parse(
 const webExperienceFileHashes = Object.fromEntries(
   [
     ['dashboard.mjs', fileURLToPath(import.meta.url)],
-    ['dashboard/app.js', productionItemDropFile(root, '/app.js')],
+    ['dashboard/app.js', fileURLToPath(new URL('./dashboard/app.js', import.meta.url))],
     ['production-telemetry.mjs', join(dirname(webExperienceRegistryPath), 'production-telemetry.mjs')],
   ].map(([name, path]) => [
     name,
@@ -954,6 +962,7 @@ const databasePool = createDashboardDatabase({
   poolSize: process.env.RO_DB_POOL_SIZE,
   queueLimit: process.env.RO_DB_QUEUE_LIMIT,
   connectTimeoutMs: process.env.RO_DB_CONNECT_TIMEOUT_MS,
+  acquireTimeoutMs: process.env.RO_DB_ACQUIRE_TIMEOUT_MS,
   idleTimeoutMs: process.env.RO_DB_IDLE_TIMEOUT_MS,
 });
 
@@ -1413,8 +1422,7 @@ async function consumeQuestRuntimeCallbacks() {
     questCallbackPumpActive = false;
   }
 }
-const questCallbackTimer = setInterval(consumeQuestRuntimeCallbacks, 1_000);
-questCallbackTimer.unref();
+startBackgroundInterval(consumeQuestRuntimeCallbacks, 1_000, 'QUEST_CALLBACK_PUMP_FAILED');
 
 async function readQuestRuntimeForAccount(account) {
   try {
@@ -1997,9 +2005,10 @@ async function readPersistentAgentLiveStatusRow(charId) {
 }
 
 async function readPersistentAgentLiveStatusView(charId) {
-  return createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
+  const view = createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS,
   });
+  return withDashboardSupplyPhase(view, pendingRelocations.get(Number(charId))?.stage);
 }
 // M1 map-switch admission reads a native decision from the same authoritative
 // live-status exporter. The native stop_farm and teleport commands recheck it;
@@ -2517,7 +2526,7 @@ function serverAgentInventoryItems(readModel, jobId = 0) {
       amount: row.amount,
       equipped: row.equipMask !== 0,
       equipMask: row.equipMask,
-      equipTarget: row.equipMask,
+      equipTarget: Number(resolved?.equipMask ?? row.equipMask),
       itemType: -1,
       weaponType: '',
       identified: row.identified,
@@ -3772,16 +3781,17 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
 // G8L-197: one press = one request id. A duplicate never cancels or re-queues the first press;
 // it returns the original result. The first teleport command's command_id is the request id.
 const teleportRequests = createTeleportRequestDedupe();
+const manualRainbowAdmissions = new Map();
 function queueManualRainbowIntent(account, mapId, kind, options = null) {
   // G8L-220 admin rescue passes { expectedRevision }; G8L-197 routes pass the raw request id.
-  const { expectedRevision, requestId: rawRequestId = null } = options && typeof options === 'object'
+  const { expectedRevision, requestId: rawRequestId = null, preservePendingTeleport = false } = options && typeof options === 'object'
     ? options : { requestId: options };
   const charId = Number(account.characterId);
   const requestId = teleportRequestId(rawRequestId, () => new HttpError(422, 'invalid_request_id'));
-  if (!requestId) return queueManualRainbowIntentOnce(account, mapId, kind, null, expectedRevision);
+  if (!requestId) return queueManualRainbowIntentOnce(account, mapId, kind, null, expectedRevision, preservePendingTeleport);
   return teleportRequests.run(`${Number(account.accountId)}:${charId}:${requestId}`,
-    () => queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision),
-    { findDurable: async () => {
+    () => queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport),
+    { retryFailure: error => error?.manualTravelUnqueued === true, findDurable: async () => {
       // After a restart, read back every step this request id already created.
       for (const step of ['teleport', 'switch-stop']) {
         const command = await teleportStepCommand(account, charId, requestId, step);
@@ -3800,7 +3810,28 @@ function teleportStepCommand(account, charId, requestId, step) {
 }
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
-async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision) {
+async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport) {
+  const charId = Number(account.characterId);
+  const refusePending = (durable = null) => {
+    // After preparation, the count includes this request; another admission belongs to manual travel.
+    if (preservePendingTeleport && (durable || pendingRelocations.has(charId) || relocationRequests.has(charId) ||
+        (manualRainbowAdmissions.get(charId) ?? 0) > 1))
+      throw new HttpError(409, 'WORLD_MAP_BUSY');
+  };
+  // Claim synchronously before any await or cancellation. Independent tabs share this character admission.
+  refusePending();
+  if (preservePendingTeleport && manualRainbowAdmissions.has(charId))
+    throw new HttpError(409, 'WORLD_MAP_BUSY');
+  manualRainbowAdmissions.set(charId, (manualRainbowAdmissions.get(charId) ?? 0) + 1);
+  try {
+    return await queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport);
+  } finally {
+    const remaining = manualRainbowAdmissions.get(charId) - 1;
+    if (remaining) manualRainbowAdmissions.set(charId, remaining);
+    else manualRainbowAdmissions.delete(charId);
+  }
+}
+async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport) {
   const charId = Number(account.characterId);
   mapId = String(mapId ?? '').trim();
   const row = (kind === 'farm' ? playerWorldMapProjection.farmRows
@@ -3812,23 +3843,73 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
     const admitted = await readAgentStateRow(charId);
     if (admitted?.revision !== expectedRevision) throw new HttpError(409, 'stale_revision');
   }
+  const durable = await readPersistedRelocation(account.accountId);
   const { intent: manualIntent, replay } = manualTravelIntent(requestId
-    ? await readPersistedRelocation(account.accountId) : null, { charId, targetMap: mapId, kind, requestId }, randomUUID);
+    ? durable : null, { charId, targetMap: mapId, kind, requestId }, randomUUID);
+  // Recovery may not yet have rebuilt pendingRelocations. Protect unknown/in-flight intents,
+  // but a cancelled intent whose stop definitively failed no longer owns pending travel.
+  let pendingDurable = !replay && (!durable?.characterId || durable.characterId === charId) &&
+    (!durable?.cancelled || durable.manualIntent) ? durable : null;
+  if (preservePendingTeleport && pendingDurable?.cancelled && pendingDurable.manualIntent?.requestId) {
+    const stop = await teleportStepCommand(account, charId, pendingDurable.manualIntent.requestId, 'stop');
+    if (['REJECTED', 'FAILED', 'CANCELLED'].includes(stop?.status)) pendingDurable = null;
+  }
+  refusePending(pendingDurable);
   const intentId = manualIntent.intentId;
   // The same press after a restart: its cancel already ran, and its first stop may already exist.
   // Settle on that stop row instead of cancelling again (findDurable replayed a refused stop).
   const priorStop = replay ? await teleportStepCommand(account, charId, requestId, 'stop') : null;
+  let stopDispatchUnknown = false;
   const settleStop = async (commandId) => {
     const receipt = await waitForResetCommand(account, charId, commandId);
     farmOperations.assertCurrent();
-    if (receipt?.status !== 'CONFIRMED')
-      throw new HttpError(409, receipt?.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
+    if (['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(receipt?.status)) stopDispatchUnknown = false;
+    if (receipt?.status !== 'CONFIRMED') {
+      const error = new HttpError(409, receipt?.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
+      throw error; // A refused stop remains the durable result of this request id.
+    }
     if (!Number.isSafeInteger(receipt.resultingRevision))
       throw new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE');
     return receipt.resultingRevision;
   };
-  const fence = (work) => (replay ? farmOperations.run(charId, work, { allowStopped: true })
-    : farmOperations.cancel(charId, work));
+  const clearUnqueuedIntent = async () => {
+    if (!requestId || stopDispatchUnknown) return;
+    // Stop/activation may have settled, but unknown or in-flight work still owns the marker.
+    const terminal = command => ['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status);
+    const activationId = farmOperations.activation(charId);
+    const settledWork = await Promise.all([
+      teleportStepCommand(account, charId, requestId, 'stop'),
+      activationId ? getOwnershipCommand(account, charId, activationId) : null,
+    ]).catch(() => null);
+    if (!settledWork || (settledWork[0] !== null && !terminal(settledWork[0])) ||
+        (activationId && !terminal(settledWork[1]))) return;
+    // Only proven unqueued outcomes release this intent. Lookup failure is unknown.
+    const steps = await Promise.all(['teleport', 'switch-stop'].map(step =>
+      teleportStepCommand(account, charId, requestId, step))).catch(() => null);
+    if (steps?.every(command => command === null)) {
+      const settled = await readPersistedRelocation(account.accountId);
+      farmOperations.assertCurrent();
+      if (settled?.cancelled && settled.characterId === charId &&
+          settled.manualIntent?.requestId === requestId && settled.manualIntent.intentId === intentId) {
+        await clearPersistedRelocation(account);
+        return true;
+      }
+    }
+  };
+  const fence = (work) => {
+    const prepare = async () => {
+      try { return await work(); }
+      catch (error) {
+        // Every preparation exit checks evidence while still owning the character fence.
+        // Unknown/in-flight work is protected by the check, regardless of error code.
+        error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
+        throw error;
+      }
+    };
+    return replay ? farmOperations.run(charId, prepare, { allowStopped: true })
+      : farmOperations.cancel(charId, prepare);
+  };
+  refusePending();
   const fresh = await fence(async () => {
     pendingRelocations.delete(charId);
     deferredFarmResume.delete(charId);
@@ -3895,6 +3976,7 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
           if (current.agentMode !== 'AUTO_FARM' &&
               !/^(DEATH_|SUPPLY|INVENTORY_MAINTENANCE|RETURN_TO_FARM)/.test(live.runtimePhase))
             throw new HttpError(409, 'WORLD_MAP_BUSY');
+          stopDispatchUnknown = true;
           const command = await queueOwnershipCommand(account, charId,
             { action: 'stop_farm', expectedRevision: current.revision,
               commandId: teleportStepCommandId(requestId, 'stop') });
@@ -3911,7 +3993,15 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
     farmOperations.assertCurrent();
     if (marker?.manualIntent?.intentId !== intentId)
       throw new HttpError(409, 'farm_intent_cancelled');
-    return queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId });
+    try {
+      const result = await queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId });
+      if (result?.reason === 'ALREADY_ON_TARGET_MAP') await clearUnqueuedIntent();
+      return result;
+    } catch (error) {
+      // Every dispatch failure uses the same ownership and queue evidence as preparation.
+      error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
+      throw error;
+    }
   }, { explicit: true });
 }
 
@@ -4999,8 +5089,8 @@ await sql(`CREATE TABLE IF NOT EXISTS web_preferences (
   account_id INT UNSIGNED NOT NULL PRIMARY KEY,
   music_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
   sound_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
-  music_volume TINYINT UNSIGNED NOT NULL DEFAULT 20,
-  sound_volume TINYINT UNSIGNED NOT NULL DEFAULT 35,
+  music_volume TINYINT UNSIGNED NOT NULL DEFAULT 40,
+  sound_volume TINYINT UNSIGNED NOT NULL DEFAULT 70,
   master_volume TINYINT UNSIGNED NOT NULL DEFAULT 100,
   damage_floats_enabled TINYINT(1) UNSIGNED NOT NULL DEFAULT 1,
   damage_float_size TINYINT UNSIGNED NOT NULL DEFAULT 14,
@@ -5085,13 +5175,7 @@ SELECT c.char_id,'renewal_novice_kafra_tickets',${Date.now()}
 FROM \`char\` c JOIN web_accounts w ON w.account_id=c.account_id
 WHERE c.char_num=0;
 COMMIT;`);
-// One-time (G8L-230): sound is the UPDATE marker and must be altered first;
-// a failed music ALTER can then resume without overwriting deliberate 40/70.
-if (!(await columnIsCurrentByKey(sql, 'soundVolume'))) {
-  await sql(
-    `UPDATE web_preferences SET music_volume=20,sound_volume=35 WHERE music_volume=40 AND sound_volume=70;`,
-  );
-}
+// G8L-257: production defaults are 40/70; preserve every saved preference.
 await ensureGuardedColumn(sql, 'soundVolume');
 await ensureGuardedColumn(sql, 'musicVolume');
 
@@ -7660,6 +7744,10 @@ function equipmentRestriction(itemId, jobId, identified = true) {
   return '';
 }
 const equipSlots = [
+  [1024, 'costumeHeadTop'],
+  [2048, 'costumeHeadMid'],
+  [4096, 'costumeHeadLow'],
+  [8192, 'costumeGarment'],
   [256, 'headTop'],
   [512, 'headMid'],
   [1, 'headLow'],
@@ -10177,48 +10265,7 @@ async function queueSkillAutomation(account, input) {
   );
 }
 
-async function testPort(portNumber) {
-  return await new Promise((resolve) =>
-    import('node:net').then(({ createConnection }) => {
-      const socket = createConnection({ host: '127.0.0.1', port: portNumber });
-      const done = (v) => {
-        socket.destroy();
-        resolve(v);
-      };
-      socket.setTimeout(500, () => done(false));
-      socket.once('connect', () => done(true));
-      socket.once('error', () => done(false));
-    }),
-  );
-}
-async function serviceHealth() {
-  const [database, login, character, map] = await Promise.all(
-    [3307, 6901, 6122, 5122].map(testPort),
-  );
-  const online = Number(
-    await sql('SELECT COUNT(*) FROM `char` WHERE online=1;').catch(() => 0),
-  );
-  return { database, login, character, map, onlinePlayers: online };
-}
-async function publicWorldHealth() {
-  const now = Date.now();
-  if (publicHealthCache.value && now - publicHealthCache.at < 1000)
-    return publicHealthCache.value;
-  if (publicHealthCache.pending) return await publicHealthCache.pending;
-  publicHealthCache.pending = serviceHealth().then((services) => ({
-    online:
-      services.database && services.login && services.character && services.map,
-    onlinePlayers: services.onlinePlayers,
-  }));
-  try {
-    const value = await publicHealthCache.pending;
-    publicHealthCache = { at: Date.now(), value, pending: null };
-    return value;
-  } catch (error) {
-    publicHealthCache.pending = null;
-    throw error;
-  }
-}
+const { serviceHealth, publicWorldHealth } = createWorldHealth({ sql });
 
 // OPENKORE_WEB_REACHABLE = NO.
 // The production Web backend no longer has ANY capability to create, spawn,
@@ -10271,8 +10318,8 @@ async function setAutomationIntent(accountId, desired) {
 const defaultPreferences = Object.freeze({
   musicEnabled: true,
   soundEnabled: true,
-  musicVolume: 20,
-  soundVolume: 35,
+  musicVolume: 40,
+  soundVolume: 70,
   masterVolume: 100,
   damageFloatsEnabled: true,
   damageFloatSize: 14,
@@ -11184,19 +11231,23 @@ async function loadStateSsePayload(viewer) {
 }
 
 // One statement for every subscribed character, at most every 500 ms and only
-// while a stream is open: the fields behind the AFK label (afkStatusLabel).
+// while a stream is open: legacy = the fields behind the AFK label (afkStatusLabel); full adds current HP, SP, zeny, weight.
 async function readStateSseFingerprints(charIds) {
   const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
   const fingerprints = new Map();
   if (!ids.length) return fingerprints;
   const output = await sql(
     `SELECT char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
-      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount) ` +
+      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount),` +
+      `CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
+      `COALESCE(ownership_state,''),COALESCE(map,''),COALESCE(supply_item_id,''),COALESCE(supply_item_amount,''),` +
+      `COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,'')) ` +
       `FROM persistent_agent_live_status WHERE char_id IN (${ids.join(',')});`,
   );
   for (const line of String(output ?? '').split(/\r?\n/).filter(Boolean)) {
-    const [charId, fingerprint] = line.split('\t');
-    fingerprints.set(Number(charId), fingerprint);
+    const [charId, legacy, full] = line.split('\t');
+    // legacy = the original seven fields (what non-pushed viewers compare); full adds hp|sp|zeny|weight (delta safety net only).
+    fingerprints.set(Number(charId), { legacy, full });
   }
   return fingerprints;
 }
@@ -11782,8 +11833,10 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/state-stream' && request.method === 'GET') {
-      if (!account.characterId || !(await stateSseRollout.enabled()))
+      const stateSseSettings = await stateSseRollout.settings();
+      if (!account.characterId || !stateSseSettings.enabled)
         throw new HttpError(409, 'state_sse_unavailable');
+      stateSseBroker.applySettings(stateSseSettings);
       const query = new URLSearchParams();
       query.set('view', url.searchParams.get('view') === 'full' ? 'full' : 'lean');
       if (url.searchParams.has('interest'))
@@ -11795,6 +11848,12 @@ async function handleDashboardRequest(request, response) {
         characterId: account.characterId,
         query: query.toString(),
         headers: securityHeaders,
+        lastEventId: request.headers['last-event-id'] ?? url.searchParams.get('lastEventId'),
+        lastCid: url.searchParams.get('lastCid'),
+        // New clients send delta=1 + a per-connection token: one active connection per character.
+        optIn: url.searchParams.get('delta') === '1',
+        token: url.searchParams.get('token'),
+        resume: url.searchParams.get('resume') === '1',
       });
       return;
     }
@@ -12604,7 +12663,15 @@ async function handleDashboardRequest(request, response) {
         liveStatus: liveApplied.liveStatus,
         equipment: currentEquipment,
         inventory: mergedInventory,
-        derived: withLiveFreshness(derived, derived),
+        // G8L-211: derived.domainRevisions.stat must carry the same stat-domain
+        // revision as the lean/SSE views; the raw live revision made the browser
+        // drop every later stat snapshot, so confirmed presses never settled.
+        derived: withLiveFreshness(
+          statState
+            ? { ...derived, domainRevisions: { ...(derived?.domainRevisions ?? {}), stat: statState.statRevision } }
+            : derived,
+          derived,
+        ),
         onboarding,
         eden,
         questJournal,
@@ -12780,7 +12847,7 @@ async function handleDashboardRequest(request, response) {
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs },
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes },
         },
       });
     }
@@ -13038,7 +13105,9 @@ async function handleDashboardRequest(request, response) {
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
         return json(response, 409, { error: 'SERVER_AGENT_REQUIRED' });
       return json(response, 202,
-        await queueManualRainbowIntent(account, body.mapId, 'town', body.requestId));
+        await queueManualRainbowIntent(account, body.mapId, 'town', {
+          requestId: body.requestId, preservePendingTeleport: body.preservePendingTeleport === true,
+        }));
     }
     if (url.pathname === '/api/saved-town' && request.method === 'POST') {
       if (!account.characterId)
@@ -13312,38 +13381,26 @@ async function shutdownDashboard() {
   await databasePool.close();
   process.exit(0);
 }
-process.once('SIGTERM', () => void shutdownDashboard());
-process.once('SIGINT', () => void shutdownDashboard());
-dashboardServer.listen(port, host, async () => {
+const shutdownSafely = nonOverlappingTask(shutdownDashboard, 'DASHBOARD_SHUTDOWN_FAILED');
+process.once('SIGTERM', shutdownSafely);
+process.once('SIGINT', shutdownSafely);
+dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
   // W4 relocation coordinator runs in every mode: it only ever advances a Web
   // map selection that a SERVER_AGENT canary character actually made.
-  const relocationTimer = setInterval(() => {
-    void reconcilePersistedRelocations()
-      .then(() => reconcileRelocations())
-      .catch((error) => console.warn(`WEB_RELOCATION_RECOVERY_FAILED: ${error?.message ?? error}`));
-  }, 1000);
-  relocationTimer.unref();
-  const noviceOnboardingTimer = setInterval(() => {
-    void reconcileNoviceOnboarding().catch((error) =>
-      console.warn(`NOVICE_ONBOARDING_RECONCILE_FAILED: ${error?.message ?? error}`),
-    );
-  }, 1000);
-  noviceOnboardingTimer.unref();
+  startBackgroundInterval(async () => {
+    await reconcilePersistedRelocations();
+    await reconcileRelocations();
+  }, 1000, 'WEB_RELOCATION_RECOVERY_FAILED');
+  startBackgroundInterval(reconcileNoviceOnboarding, 1000, 'NOVICE_ONBOARDING_RECONCILE_FAILED');
   // G8L-108 direct Auto Farm for South Gate characters (bounded, idempotent, server-side only).
-  const directAutoFarmTimer = setInterval(() => {
+  startBackgroundInterval(async () => {
     if (isolatedTestMode) return;
-    void reconcileDirectAutoFarm().catch((error) =>
-      console.warn(`G8L108_DIRECT_AUTOFARM_RECONCILE_FAILED: ${error?.message ?? error}`),
-    );
-  }, 1000);
-  directAutoFarmTimer.unref();
+    await reconcileDirectAutoFarm();
+  }, 1000, 'G8L108_DIRECT_AUTOFARM_RECONCILE_FAILED');
   // R2: return + resume deferred AUTO_FARM restarts. Reuses the canonical
   // relocation coordinator; runs in every non-isolated mode.
-  const deferredFarmTimer = setInterval(() => {
-    void reconcileDeferredFarmRestores();
-  }, 5000);
-  deferredFarmTimer.unref();
+  startBackgroundInterval(reconcileDeferredFarmRestores, 5000, 'DEFERRED_FARM_RESTORE_FAILED');
   if (isolatedTestMode) {
     if (!isApprovedIsolatedDatabaseName(databaseName))
       console.warn(
@@ -13358,9 +13415,7 @@ dashboardServer.listen(port, host, async () => {
     console.log('WEB_LATENCY_TRACE_ISOLATED: automation recovery disabled');
     return;
   }
-  await restoreAutomationWorkers();
-  const automationRecoveryTimer = setInterval(() => {
-    void reconcileAutomationWorkers();
-  }, 30_000);
-  automationRecoveryTimer.unref();
+  // Register recovery even when initial discovery fails under pool pressure.
+  startBackgroundInterval(reconcileAutomationWorkers, 30_000, 'AUTOMATION_RECOVERY_FAILED');
+  void nonOverlappingTask(restoreAutomationWorkers, 'AUTOMATION_RESTORE_FAILED')();
 });

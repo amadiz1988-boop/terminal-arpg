@@ -70,13 +70,13 @@ export const GUARDED_COLUMNS = {
   },
   musicVolume: {
     table: 'web_preferences', column: 'music_volume',
-    columnType: 'tinyint(3) unsigned', nullable: false, columnDefault: '20',
-    definition: 'TINYINT UNSIGNED NOT NULL DEFAULT 20',
+    columnType: 'tinyint(3) unsigned', nullable: false, columnDefault: '40',
+    definition: 'TINYINT UNSIGNED NOT NULL DEFAULT 40',
   },
   soundVolume: {
     table: 'web_preferences', column: 'sound_volume',
-    columnType: 'tinyint(3) unsigned', nullable: false, columnDefault: '35',
-    definition: 'TINYINT UNSIGNED NOT NULL DEFAULT 35',
+    columnType: 'tinyint(3) unsigned', nullable: false, columnDefault: '70',
+    definition: 'TINYINT UNSIGNED NOT NULL DEFAULT 70',
   },
 };
 

@@ -51,7 +51,7 @@ const mp4 = (ms, scale = 1000) => {
 const rejects = (fn, status, code) => assert.throws(fn, (e) => e instanceof VoiceError && e.statusCode === status && e.code === code);
 
 await check('release_flag_and_retention_fail_closed', () => {
-  assert.equal(VOICE_NATIVE_LIVE_VERIFIED, false);
+  assert.equal(VOICE_NATIVE_LIVE_VERIFIED, true);
   assert.equal(VOICE_RETENTION_MS, 86400000);
   assert.equal(VOICE_RETENTION_DEFAULT_MS, 86400000);
   assert.equal(resolveVoiceRetentionMs({}), 86400000);
@@ -60,7 +60,9 @@ await check('release_flag_and_retention_fail_closed', () => {
   assert.equal(resolveVoiceRetentionMs({ RO_VOICE_RETENTION_MS: 'abc' }), 86400000);
   assert.equal(resolveVoiceConfig({ runtimeMode: 'production', env: {} }).retentionMs, 86400000);
   const prod = resolveVoiceConfig({ runtimeMode: 'production', env: { RO_VOICE_TEST_ENABLED: '1', RO_VOICE_TEST_RETENTION_MINUTES: '5' } });
-  assert.deepEqual(voiceCapability(prod, { outbound: true }), { outbound: false, reason: 'VOICE_NATIVE_UNVERIFIED' });
+  assert.deepEqual(voiceCapability(prod, { outbound: true }), { outbound: true, reason: null }); // G8L-257: release flag on
+  assert.deepEqual(voiceCapability(prod, { outbound: false, reason: 'CHAT_CHARACTER_OFFLINE' }), { outbound: false, reason: 'CHAT_CHARACTER_OFFLINE' });
+  assert.deepEqual(voiceCapability({ ...prod, verified: false }, { outbound: true }), { outbound: false, reason: 'VOICE_NATIVE_UNVERIFIED' });
   const testNoRetention = resolveVoiceConfig({ runtimeMode: 'isolated-test', env: { RO_VOICE_TEST_ENABLED: '1' } });
   assert.deepEqual(voiceCapability(testNoRetention, { outbound: true }), { outbound: true, reason: null });
   const testBadRetention = resolveVoiceConfig({ runtimeMode: 'isolated-test', env: { RO_VOICE_TEST_ENABLED: '1', RO_VOICE_TEST_RETENTION_MINUTES: 'abc' } });
@@ -354,12 +356,47 @@ await check('frontend_auto_stop_uses_server_config_not_literal', async () => {
   assert.match(block, /Math\.min\(voiceLimitMs, durationMs\)/);
   const dash = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
   assert.match(dash, /voiceMaxDurationMs: voiceMessages\.config\.maxDurationMs/);
-  assert.match(dash, /voiceRecorder: \{ audioBitsPerSecond: voiceMessages\.config\.audioBitsPerSecond, stopLeadMs: voiceMessages\.config\.stopLeadMs \}/);
+  assert.match(dash, /voiceRecorder: \{ audioBitsPerSecond: voiceMessages\.config\.audioBitsPerSecond, stopLeadMs: voiceMessages\.config\.stopLeadMs, maxBytes: voiceMessages\.config\.maxBytes \}/);
   // No literal duration limit anywhere else in the voice code.
   for (const name of ['dashboard/voice-message-contract.mjs', 'dashboard/voice-message-ui.mjs', 'voice-message-service.mjs', 'dashboard/voice-duration.mjs']) {
     const text = await readFile(new URL('../ops/ro-stack/' + name, import.meta.url), 'utf8');
     assert.doesNotMatch(text.replace(/\/\/.*$/gm, ''), /\b(15000|30000)\b/, name);
   }
+});
+await check('frontend_voice_mime_prefers_opus_and_stays_under_byte_limit', async () => {
+  // G8L-112: Chromium's mp4 encoder ignored the 32 kbps request; a 15 s clip hit 413.
+  const app = (await readFile(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+  const start = app.indexOf('function preferredVoiceMimeType'), end = app.indexOf('function stopVoiceRecording');
+  assert.ok(start > 0 && end > start);
+  const load = (supported) => new Function('window', app.slice(start, end) +
+    '\nreturn { preferredVoiceMimeType, voiceByteBudget };')({ MediaRecorder: { isTypeSupported: (type) => supported.includes(type) } });
+  assert.equal(load(['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm']).preferredVoiceMimeType(), 'audio/webm;codecs=opus');
+  assert.equal(load(['audio/mp4', 'audio/ogg;codecs=opus']).preferredVoiceMimeType(), 'audio/ogg;codecs=opus');
+  assert.equal(load(['audio/mp4']).preferredVoiceMimeType(), 'audio/mp4');
+  const { voiceByteBudget } = load([]);
+  assert.equal(voiceByteBudget({ maxBytes: VOICE_LIMITS.maxBytes }), Math.floor(VOICE_LIMITS.maxBytes * 0.9));
+  assert.ok(voiceByteBudget({ maxBytes: VOICE_LIMITS.maxBytes }) < VOICE_LIMITS.maxBytes);
+  for (const bad of [undefined, null, {}, { maxBytes: 0 }, { maxBytes: -1 }, { maxBytes: 'x' }, { maxBytes: 1.5 }])
+    assert.equal(voiceByteBudget(bad), 0);
+  const block = app.slice(app.indexOf('async function startVoiceRecording'), app.indexOf("$('#voiceRecord').onclick"));
+  assert.match(block, /const byteBudget = voiceByteBudget\(recorder\)/);
+  assert.match(block, /if \(byteBudget && voiceBytes >= byteBudget\) stopVoiceRecording\(\);/);
+  // A blob still over the limit is refused locally instead of uploading for a 413.
+  assert.ok(block.indexOf('blob.size > maxBytes') > 0 && block.indexOf('blob.size > maxBytes') < block.indexOf("api('/api/social/voice'"));
+  // The 120,000-byte production limit itself is unchanged.
+  const limits = JSON.parse(await readFile(new URL('../ops/ro-stack/config/voice-limits.json', import.meta.url), 'utf8'));
+  assert.equal(Math.ceil((limits.maxDurationMs / 1000) * (limits.audioBitsPerSecond / 8) * limits.sizeOverhead), 120000);
+});
+await check('frontend_voice_upload_outcome_stays_visible', async () => {
+  // G8L-112: the channel reset in finally used to overwrite 語音檔案太大 / 語音已送出.
+  const app = (await readFile(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
+  const block = app.slice(app.indexOf('async function startVoiceRecording'), app.indexOf("$('#voiceRecord').onclick"));
+  const fin = block.slice(block.indexOf('} finally {'));
+  assert.ok(fin.indexOf('selectChatSendChannel(currentChatSendChannel);') >= 0);
+  assert.ok(fin.indexOf("if (outcome) $('#chatStatus').textContent = outcome;") > fin.indexOf('selectChatSendChannel(currentChatSendChannel);'));
+  assert.match(block, /outcome = error\.message;/);
+  assert.match(block, /outcome = '語音已送出';/);
+  assert.doesNotMatch(block.slice(block.indexOf('try {', block.indexOf("'正在上傳語音'"))), /\$\('#chatStatus'\)\.textContent = error\.message/);
 });
 await check('dashboard_wiring_source_contract', async () => {
   const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');

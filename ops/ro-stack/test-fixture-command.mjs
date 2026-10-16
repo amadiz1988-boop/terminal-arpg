@@ -7,7 +7,7 @@ const validArguments = value => Buffer.byteLength(value, 'utf8') <= 200 &&
 const commandIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const m1HealthSnapshotPattern = /^d=([01]);hp=(\d+);max=(\d+);m=([a-z0-9_]{1,31});x=(\d+);y=(\d+)$/;
 const requestFields = new Set(['fixtureRole', 'accountId', 'characterId', 'command', 'arguments', 'requestId']);
-const fixtureRoles = new Set(['TEST_SUPERUSER', 'TEST_PLAYER']);
+const fixtureRoles = new Set(['TEST_SUPERUSER', 'TEST_PLAYER', 'TEST_PLAYER_150111']);
 
 export function fixtureTransportEnabled(kind, environment = process.env) {
   if (kind === 'M1_ACCEPTANCE') return environment.RO_M1_ACCEPTANCE_FIXTURE_ENABLED === '1';

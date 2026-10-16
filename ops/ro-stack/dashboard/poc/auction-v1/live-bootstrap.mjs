@@ -1,4 +1,4 @@
-import { createAuctionClient, auctionProjection } from '../../auction-client.mjs';
+import { createAuctionClient, auctionProjection, auctionResultLines } from '../../auction-client.mjs';
 const client = createAuctionClient();
 const messages = {
   MAIL_TEXT_PENDING: '上次寄信結果待確認，請重新開啟寫信以確認同一封信。',
@@ -9,6 +9,7 @@ const messages = {
   WATCH_LIMIT: '此類追蹤已達 10 筆，請先移除一筆。',
   AUCTION_UNAVAILABLE: '拍賣服務尚未就緒，請稍後重新整理。',
   MAIL_PROTECTED_OR_MISSING: '信件尚有未領附件或已不存在。',
+  AUCTION_SAVE_PENDING: '角色資料存檔中，結果稍後確認；請重新整理查詢，勿重送。',
 };
 const message = (code) => messages[code] || `操作未完成：${code}`;
 // G8L-171: dashboard app.js reopens the World Tree page for ?return=world-tree (plain / showed character select).
@@ -17,8 +18,7 @@ function showResult(result) {
   const states = { CONFIRMED: '交易已確認', REJECTED: '交易已拒絕', UNCERTAIN: '交易待人工確認，請勿重送', PENDING: '交易仍待確認', AWAITING_READBACK: '交易收據已收到，等待角色資料同步', AWAITING_RECORD_READBACK: '等待原單與退款紀錄確認' };
   const area = document.querySelector('#sheetBody'); area.replaceChildren();
   document.querySelector('#sheetTitle').textContent = states[result.state] || result.state;
-  for (const text of [`指令 ${result.commandId}`, ...(result.reason ? [message(result.reason)] : []),
-    ...result.ops.map((op, index) => `附件／步驟 ${index + 1}：${op.outcome || '待確認'}${op.reason ? '，' + op.reason : ''}`)]) {
+  for (const text of auctionResultLines(result, message)) {
     const p = document.createElement('p'); p.className = 'hint'; p.textContent = text; area.append(p);
   }
   document.querySelector('#sheet').hidden = false;
@@ -30,7 +30,7 @@ try {
   try { const response = await fetch('/api/preferences', { credentials: 'same-origin', cache: 'no-store' });
     if (response.ok) saved = { ...saved, ...(await response.json()).preferences, ...(typeof saved.muted === 'boolean' ? { muted: saved.muted } : {}) };
   } catch {}
-  let audio = { volume: saved.musicVolume ?? 20, muted: !!saved.muted || saved.musicEnabled === false }, saveTimer;
+  let audio = { volume: saved.musicVolume ?? 40, muted: !!saved.muted || saved.musicEnabled === false }, saveTimer;
   function saveAudio(value) {
     if (audio.volume === value.volume && audio.muted === value.muted) return;
     const patch = { musicVolume: value.volume, musicEnabled: !value.muted, muted: value.muted };
