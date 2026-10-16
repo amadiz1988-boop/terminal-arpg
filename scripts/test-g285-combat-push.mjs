@@ -257,6 +257,21 @@ test('near-limit Native envelope survives relay and broker metadata through the 
   } finally { h.close(); }
 });
 
+test('unknown base aid adopts the known account through projection while conflicts still reject', () => {
+  const rows = []; let requested = 0;
+  const log = createCombatLog({ renderEvent: row => rows.push(row), renderMarker() {}, requestBase: () => requested++ });
+  const ctx = { characterId: 150001, generation: 1 };
+  assert.equal(log.handle(base({ aid: 0 }), ctx), 'base');
+  assert.equal(log.handle(events([item(1)]), ctx), 'ev');
+  assert.equal(rows[0].accountId, 2000001);
+  assert.equal(requested, 0);
+  assert.equal(log.handle(gap(2, 2, { aid: 2000002 }), ctx), 'awaiting-base');
+  assert.equal(log.handle(events([item(2)], { aid: 2000002 }), ctx), 'awaiting-base');
+  assert.equal(log.handle(base({ aid: 2000002 }), ctx), 'awaiting-base');
+  assert.equal(rows.length, 1);
+  assert.equal(requested, 1);
+});
+
 test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows and no reconnects', async t => {
   const b = browser(), h = rig(), latencies = [];
   await b.settle();

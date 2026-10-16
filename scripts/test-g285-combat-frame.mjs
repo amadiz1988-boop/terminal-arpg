@@ -275,12 +275,13 @@ test('aid=0 means unknown account: base, ev and gap apply; missing or invalid ai
   assert.equal(hub.send(events([item(4)], { aid: 0 })).error, null);
   assert.equal(hub.character.last, 4);
   assert.equal(hub.state.counters.applied, 2);
-  assert.equal(hub.send(events([item(5)])).error, 'awaiting-base');
+  assert.equal(hub.send(events([item(5)])).error, null);
+  assert.equal(hub.character.aid, 2000001);
   const { aid: _omit, ...noAid } = base();
   for (const bad of [noAid, base({ aid: -1 }), base({ aid: 1.5 }), base({ aid: '0' }), base({ aid: null }),
     base({ aid: 0x100000000 }), events([item(5)], { aid: '0' })]) {
     assert.equal(parseCombatFrame(bad).error, 'envelope');
     assert.equal(hub.send(bad).error, 'envelope');
   }
-  assert.equal(hub.character.last, 4);
+  assert.equal(hub.character.last, 5);
 });

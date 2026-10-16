@@ -4,8 +4,7 @@ const eventTypes = ['COMBAT_HIT', 'MONSTER_KILL', 'LOOT_ACQUIRED', 'MONSTER_ZENY
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const uint = value => Number.isSafeInteger(value) && value >= 0;
 const id = value => uint(value) && value > 0 && value <= 0xffffffff;
-// Native always sends aid; 0 means the account is unknown, so it is valid but
-// still part of the base/ev/gap match like any other aid value.
+// Native always sends aid; 0 means unknown until full/ring supplies the account.
 const aid = value => uint(value) && value <= 0xffffffff;
 const decimal = value => typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value);
 const time = value => uint(value) && value <= 8640000000000000;
@@ -74,13 +73,15 @@ export function applyCombatFrame(state, input) {
   if (parsed.error) return reject(parsed.error);
   const { frame } = parsed;
   const previous = state.characters[frame.cid];
+  if (previous?.epoch === frame.epoch && previous.aid && frame.aid && previous.aid !== frame.aid)
+    return reject('awaiting-base');
   let character;
   if (frame.k === 'base') {
-    character = { epoch: frame.epoch, aid: frame.aid, last: 0, replay: frame.replay, older: frame.older,
+    character = { epoch: frame.epoch, aid: frame.aid || (previous?.epoch === frame.epoch ? previous.aid : 0), last: 0, replay: frame.replay, older: frame.older,
       firstReplay: true, events: previous?.events ?? [] };
   } else {
-    if (!previous || previous.epoch !== frame.epoch || previous.aid !== frame.aid) return reject('awaiting-base');
-    character = { ...previous, events: [...previous.events] };
+    if (!previous || previous.epoch !== frame.epoch) return reject('awaiting-base');
+    character = { ...previous, aid: frame.aid || previous.aid, events: [...previous.events] };
     if (frame.k === 'ev' && frame.ev.some(item => (item.cs <= character.replay) !== (item.replay === true)))
       return reject('replay-range');
   }
@@ -114,7 +115,7 @@ export function applyCombatFrame(state, input) {
       }
       if (duplicate) { counters.dedup += 1; continue; }
       seen.add(item.eventId);
-      const event = { ...item, accountId: frame.aid, charId: frame.cid, runtimeInstanceId: frame.epoch,
+      const event = { ...item, accountId: character.aid, charId: frame.cid, runtimeInstanceId: frame.epoch,
         occurredAt: new Date(item.atMs).toISOString() };
       character.events.push(event);
       entries.push({ kind: 'event', event });
