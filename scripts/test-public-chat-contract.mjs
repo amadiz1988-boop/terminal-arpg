@@ -493,7 +493,7 @@ const socialRoute = (method, env) => {
     submitEmotion: async (a, b) => { env.emotion = [a, b]; return { commandId: id(8), status: 'QUEUED' }; },
     readSocialEvents: forbidden('readSocialEvents'), productionLegacyOrCapabilityRefusal: forbidden('productionLegacyOrCapabilityRefusal'),
     queueSocialAction: forbidden('queueSocialAction'), readFile: forbidden('social.jsonl'),
-    voiceMessages: { outbound: () => false, config: { maxDurationMs: 15000, audioBitsPerSecond: 32000, stopLeadMs: 300 }, handleUpload: forbidden('voiceUpload'), handle: async () => false } }; // G8L-244
+    voiceMessages: { outbound: () => false, config: { maxDurationMs: 15000, audioBitsPerSecond: 32000, stopLeadMs: 300, maxBytes: 120000 }, handleUpload: forbidden('voiceUpload'), handle: async () => false } }; // G8L-244
   return new Function(...Object.keys(deps), 'return (async () => ' + body + ')();')(...Object.values(deps));
 };
 await check('get_social_uses_native_feed_not_legacy_readers', async () => {
@@ -507,7 +507,7 @@ await check('get_social_uses_native_feed_not_legacy_readers', async () => {
     globalText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     guildText: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' },
     emotion: { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' }, voice: false, voiceMaxDurationMs: 15000,
-    voiceRecorder: { audioBitsPerSecond: 32000, stopLeadMs: 300 } });
+    voiceRecorder: { audioBitsPerSecond: 32000, stopLeadMs: 300, maxBytes: 120000 } });
   assert.deepEqual(env.legacy, []);
   const noChar = await socialRoute('GET', { legacy: [], account: { accountId: 1 } });
   assert.equal(noChar.status, 409);

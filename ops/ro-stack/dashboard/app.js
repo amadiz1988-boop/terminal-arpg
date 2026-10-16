@@ -10411,13 +10411,22 @@ async function trackChatCommand(commandId, failPending) {
   }
   if (pendingChatRows.has(commandId)) $('#chatStatus').textContent = '尚未收到遊戲伺服器確認，訊息狀態未定';
 }
+// G8L-112: Opus first. Its encoder honours audioBitsPerSecond, so a full-length
+// clip fits the server byte limit. mp4 (Safari) is the last resort; its encoder
+// may ignore the bitrate, so voiceByteBudget() stops it before the limit.
 function preferredVoiceMimeType() {
   return [
-    'audio/mp4',
     'audio/webm;codecs=opus',
     'audio/webm',
     'audio/ogg;codecs=opus',
+    'audio/mp4',
   ].find((type) => window.MediaRecorder?.isTypeSupported(type));
+}
+// Bytes a recording may reach before it is stopped: 90% of the server limit,
+// leaving room for the final chunk and container trailer. 0 = server sent none.
+function voiceByteBudget(recorder) {
+  const maxBytes = Number(recorder?.maxBytes);
+  return Number.isSafeInteger(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes * 0.9) : 0;
 }
 function stopVoiceRecording() {
   clearTimeout(voiceStopTimer);
@@ -10436,9 +10445,15 @@ async function startVoiceRecording() {
     audio: { echoCancellation: true, noiseSuppression: true },
   });
   voiceChunks = [];
+  let voiceBytes = 0;
+  const byteBudget = voiceByteBudget(recorder),
+    maxBytes = Number(recorder.maxBytes) > 0 ? Number(recorder.maxBytes) : 0;
   mediaRecorder = new MediaRecorder(voiceStream, { mimeType, audioBitsPerSecond: recorder.audioBitsPerSecond });
   mediaRecorder.ondataavailable = (event) => {
-    if (event.data.size) voiceChunks.push(event.data);
+    if (!event.data.size) return;
+    voiceChunks.push(event.data);
+    voiceBytes += event.data.size;
+    if (byteBudget && voiceBytes >= byteBudget) stopVoiceRecording();
   };
   mediaRecorder.onstop = async () => {
     const durationMs = Math.max(250, Date.now() - voiceStartedAt),
@@ -10454,8 +10469,14 @@ async function startVoiceRecording() {
       $('#chatStatus').textContent = '沒有錄到聲音';
       return;
     }
+    if (maxBytes && blob.size > maxBytes) {
+      $('#chatStatus').textContent = '語音檔案太大';
+      return;
+    }
     $('#voiceRecord').disabled = true;
     $('#chatStatus').textContent = '正在上傳語音';
+    // G8L-112: keep the outcome visible; the channel reset below rewrites the hint.
+    let outcome = '';
     try {
       const result = await api('/api/social/voice', {
         method: 'POST',
@@ -10466,11 +10487,12 @@ async function startVoiceRecording() {
         body: blob,
       });
       $('#voiceRecord').dataset.lastVoiceId = result.voiceId;
-      $('#chatStatus').textContent = '語音已送出';
+      outcome = '語音已送出';
     } catch (error) {
-      $('#chatStatus').textContent = error.message;
+      outcome = error.message;
     } finally {
       selectChatSendChannel(currentChatSendChannel);
+      if (outcome) $('#chatStatus').textContent = outcome;
     }
   };
   voiceStartedAt = Date.now();
