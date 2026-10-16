@@ -1,3 +1,7 @@
+## 2026-10-16 09:07:05 (UTC+8) G8L-211 PUSH START fix/G8L-211-position-snapback 9979dcdc -> 4d38e5d2 (r9)
+
+Cold whitelist drops supplyCycle/questRuntime (server+client), freshness meta still excluded; kills/exp/level via cold test; hints per command id, cleared on terminal status (1 s grace) and spent on observed change, TTL 17 s (12 s wait + 5 s); OFFLINE shows 待機中. Sonnet 5.5 medium fix, Opus 5.5 medium verify PASS. notify 201/201, lint 0, vitest 309/310 (g257 EPERM env). Normal push, no force.
+
 ## 2026-10-16 09:06:54 (UTC+8) G8L-257 MERGE RESULT Web PR #206 -> main 004a379f (squash of ae998dba) - PASS (START 09:06:22)
 
 - Squash-merged with cursor-github merge_pull_request, sha-locked to ae998dba. Main is now 004a379f661cf6349e3fb6df09aac562e90b1a53.
