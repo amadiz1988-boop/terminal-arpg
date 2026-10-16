@@ -30,7 +30,7 @@ function rig() {
     return response;
   }
   return { transport, relay, broker, open, reads: () => reads,
-    close() { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop(); } };
+    close() { for (const viewer of broker.viewers) broker.close(viewer); relay.stop(); } };
 }
 
 test('relay and broker pass combat before full, during resync and after gone without changing state seq', () => {
@@ -310,6 +310,18 @@ test('gap reasons merge only within a segment; base, applied duplicate and unexp
   assert.equal(diagnostic[2], 1);
   assert.deepEqual({ ...diagnostic[4] }, { cid: 150001, epoch, from: 5, to: 5 });
   assert.equal(b.sources.length, 2);
+});
+
+test('retired combat recovery is removed and game hydration retains the shared push path', async () => {
+  assert.doesNotMatch(app, /\b(?:recoverCombatStream|combatStreamAvailable|eventPollActive|combatStreamSnapshotCursor|combatStreamSeenIds|renderGameplayLogDelta)\b/);
+  const calls = [], nodes = { '#game': { dataset: {} } };
+  const c = vm.createContext({ $: key => nodes[key],
+    beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {},
+    refresh: async () => calls.push('refresh'), restartCombatDelivery: () => calls.push('push') });
+  vm.runInContext('async ' + extract('hydrateGameEntryBackground'), c);
+  await vm.runInContext('hydrateGameEntryBackground()', c);
+  assert.deepEqual(calls, ['refresh', 'push']);
+  assert.equal(nodes['#game'].dataset.hydrationState, 'background-ready');
 });
 
 test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows and no reconnects', async t => {

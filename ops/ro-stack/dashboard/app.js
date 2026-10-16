@@ -540,7 +540,6 @@ let authenticated = false,
   sessionStartedAt = null,
   sessionEndedAt = null,
   streamWatchdog = null,
-  eventPollActive = false,
   eventPollFailures = 0,
   eventCursor = null,
   nativeLogCharacterId = 0,
@@ -553,21 +552,6 @@ let authenticated = false,
   nativeCombatEventIds = new Set(),
   gameplayLogCursor = null,
   gameplayStatusKey = null,
-  combatStreamConfig = {
-    enabled: false,
-    eligible: false,
-    transport: 'polling',
-  },
-  combatStream = null,
-  combatStreamActive = false,
-  combatStreamBlocked = false,
-  combatStreamReconnectTimer = null,
-  combatStreamFailures = 0,
-  combatStreamLastEventId = '',
-  combatStreamSnapshotCursor = null,
-  combatStreamRevision = 0,
-  combatStreamReconnects = [],
-  combatStreamSeenIds = new Set(),
   eventLines = [],
   socialLoadActive = false,
   socialCursor = null,
@@ -4362,24 +4346,6 @@ function renderEventDelta(lines, reset = false) {
   lastEventAt = performance.now();
   $('#logLatency').textContent = '即時';
 }
-// The ledger ID, not message text or a time window, identifies a combat fact.
-// Poll batches are ordered by ID; replayed/overlapping batches cannot replay a
-// hit, sound or loot row. Different IDs remain distinct even with identical text.
-function renderGameplayLogDelta(gameplayLog) {
-  if (!gameplayLog) return;
-  const log = $('#log');
-  for (const event of gameplayLog.events ?? []) {
-    if (!event?.id || !event?.at || !event?.line) continue;
-    log.append(eventNode(event.line, event.at));
-  }
-  if (gameplayLog.status?.key && gameplayLog.status.key !== gameplayStatusKey) {
-    log.append(eventNode(gameplayLog.status.line, gameplayLog.status.at));
-    gameplayStatusKey = gameplayLog.status.key;
-  }
-  gameplayLogCursor = gameplayLog.cursor ?? null;
-  while (log.childElementCount > 220) log.firstElementChild.remove();
-  log.scrollTop = log.scrollHeight;
-}
 function socialNode(entry) {
   const row = document.createElement('div');
   const channel = entry.channel || 'public';
@@ -5046,20 +5012,7 @@ function applyObservationPolicy(policy) {
   );
 }
 
-function applyCombatStreamState(state) {
-  if (!state) return;
-  const wasEligible = Boolean(combatStreamConfig.eligible);
-  combatStreamConfig = { ...combatStreamConfig, ...state };
-  if (Number.isInteger(Number(state.cursor)))
-    combatStreamSnapshotCursor = Number(state.cursor);
-  if (Number.isFinite(Number(state.combatRevision)))
-    combatStreamRevision = Number(state.combatRevision);
-  if (wasEligible !== Boolean(combatStreamConfig.eligible) && authenticated)
-    restartCombatDelivery();
-}
-
 // G8L-285: all combat rows arrive on the shared Native state stream.
-function combatStreamAvailable() { return false; }
 function closeCombatStream() {}
 function restartCombatDelivery() {}
 
@@ -7320,8 +7273,7 @@ function closeWorldMap() {
   worldMapZoom?.reset();
   document.body.classList.remove('world-map-open');
   void reportWebPresence();
-  if (combatStreamAvailable()) void recoverCombatStream('overlay_resume');
-  else restartCombatDelivery();
+  restartCombatDelivery();
   restartStatePolling();
   $('#openWorldMap').focus();
 }
@@ -8939,7 +8891,6 @@ function applyStateBody(incoming) {
   if (lastState?.character?.charId !== state.character?.charId)
     window.dispatchEvent(new Event('merchant-scope-reset'));
   lastState = state;
-  applyCombatStreamState(state.combatStream);
   if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
     lastQuestFullRevision = state.derived.domainRevisions.quest;
   if (state.needsCharacter) {
@@ -9048,7 +8999,6 @@ function applyGameEntryLeanState(incoming) {
   if (lastState?.character?.charId !== state.character?.charId)
     window.dispatchEvent(new Event('merchant-scope-reset'));
   lastState = state;
-  applyCombatStreamState(state.combatStream);
   sessionStartedAt = state.startedAt;
   sessionEndedAt = state.endedAt ?? null;
   currentRunning = Boolean(state.running);
@@ -9121,9 +9071,7 @@ async function hydrateGameEntryBackground() {
   try {
     await Promise.all([
       refresh({ full: false, latencyTrace }),
-      combatStreamAvailable()
-        ? recoverCombatStream('game_entry', latencyTrace)
-        : Promise.resolve(restartCombatDelivery()),
+      Promise.resolve(restartCombatDelivery()),
     ]);
     $('#game').dataset.hydrationState = 'background-ready';
   } finally {
@@ -10423,7 +10371,6 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
         : button.dataset.tab === 'inventory'
           ? beginLatencyInteraction('inventory_open')
           : null;
-    const previousInterest = currentWebInterest();
     if(window.ServiceEntryContext?.navigate(button.dataset.tab)===false)return;
     playCombatSound('uiOriginalButton', 0, '', 0, 0.38);
     document
@@ -10432,22 +10379,8 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
     button.classList.add('active');
     $(`#${button.dataset.tab}`).classList.add('active');
     const nextInterest = currentWebInterest();
-    if (
-      nextInterest === ObservationInterest.COMBAT_PAGE &&
-      previousInterest !== ObservationInterest.COMBAT_PAGE
-    ) {
-      // Preserve the Native cursor and dedupe set when returning to LOG.
-      combatStreamLastEventId = '';
-      combatStreamSeenIds.clear();
-    }
     void reportWebPresence();
-    if (
-      nextInterest === ObservationInterest.COMBAT_PAGE &&
-      previousInterest !== ObservationInterest.COMBAT_PAGE &&
-      combatStreamAvailable()
-    )
-      void recoverCombatStream('page_interest');
-    else restartCombatDelivery();
+    restartCombatDelivery();
     restartStatePolling();
     if (
       [
@@ -10499,19 +10432,10 @@ document.addEventListener('visibilitychange', async () => {
       })
     : null;
   await reportWebPresence(currentWebInterest(), document.hidden);
-  if (
-    !document.hidden &&
-    currentWebInterest() === ObservationInterest.COMBAT_PAGE &&
-    combatStreamAvailable()
-  ) {
-    await recoverCombatStream('foreground_resume', resumeTrace);
-    restartStatePolling();
-  } else {
-    restartCombatDelivery();
-    restartStatePolling();
-    if (!document.hidden && !connectionLock?.isLocked())
-      await refresh({ full: false, latencyTrace: resumeTrace });
-  }
+  restartCombatDelivery();
+  restartStatePolling();
+  if (!document.hidden && !connectionLock?.isLocked())
+    await refresh({ full: false, latencyTrace: resumeTrace });
   if (resumeTrace)
     void completeLatencyInteraction(resumeTrace, {
       visibleTarget: 'fresh-state',
@@ -10526,16 +10450,8 @@ window.addEventListener('pagehide', () => {
 });
 window.addEventListener('pageshow', () => {
   void reportWebPresence();
-  if (
-    currentWebInterest() === ObservationInterest.COMBAT_PAGE &&
-    combatStreamAvailable()
-  ) {
-    void recoverCombatStream('page_show');
-    restartStatePolling();
-  } else {
-    restartCombatDelivery();
-    restartStatePolling();
-  }
+  restartCombatDelivery();
+  restartStatePolling();
   void loadSocialOnce();
 });
 document.addEventListener('click', (event) => {
