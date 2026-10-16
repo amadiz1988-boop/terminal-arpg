@@ -1,3 +1,7 @@
+## 2026-10-16 21:40 Asia/Taipei — G8L-211 檢查組 START
+- 視窗：g211-uiA2（修測試工具 T-01～T-04＋重跑全功能，角色 150151／150153）、g211-rca（I-04/I-08/I-09/I-10/I-12/I-13 唯讀根因）；model=gpt-6.1-sol effort=high，隱藏視窗。B（g211-uiB，角色 150111）照跑。
+- 規則：只測不修產品；同時最多 1 個測試瀏覽器；只用 is_test=1；不碰 150075/150069；不印密碼/token。總表：E:\codex-task-data\g211-issues\ISSUES.md（第一版 21:36）。
+
 G8L-211 FIX C PR #219 RE-REVIEW RESULT gate 1 (model=gpt-6.1-sol effort=high)
 Gate 1 re-review of PR #219 @f6f8356e: FAIL, 2 MAJOR (previous MAJOR fixed). (1) app.js:5323 while waiting a background/tab switch still closes the SSE: upstream subscription drops, a full at 25 s is not applied, login at 30 s. (2) state-sse.mjs:259 / pa-notify-relay.mjs:370 same token + no mirror + reconnect within 100 ms: the single connect-time SNAP is swallowed by the 1 s throttle (0 SNAP sent). Fix round 4 started (hidden Codex, gpt-6.1-sol high): keep the SSE + deadline while waiting; connect-time SNAP bypasses the throttle (exactly one); regression tests; full local verify incl. Chrome tests and real Native harness. Gate 3 now 3 min real browser 0 disconnects (user 21:35).
 
