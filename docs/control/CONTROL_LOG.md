@@ -1,3 +1,8 @@
+G8L-211: #211 MERGE START 707801d5 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 19:03 Taipei; order per 專案管家 18:02 (#55 first: deployed 18:47, DEPLOY RESULT 96077371a)
+- plan: cursor-github merge_pull_request squash sha=707801d5440cb8bc2dcbb95cbee4002c43eeefb0 into terminal-arpg main (base 1ec2bd36); no force; CI red ignored (16:26 ruling)
+- local verification on 707801d5 (r14e8b RESULT.md): npm run test:g211-notify exit 0 (372 pass/1 skip/0 fail); npx vitest run --maxWorkers=1 exit 0 (all pass); npm run lint exit 0; check-structure-budget only pre-existing test-gacha-transaction.mjs 868>800 exception; r14e8 audit PASS 55-TODO=0, 34/0
+
 G8L-211: #55 DEPLOY RESULT PASS map-server e5a39304 model=gpt-6.1-sol effort=high
 - uncertain: map err.log has 2 lines "Group already has command resetstat" (conf/import/groups.yml:7) at boot — conf-side, not from this exe change (unverified whether old map logged the same); acceptance pending
 - result: restart-map 18:47:13-18:47:28 exit 0, graceful (GRACEFUL_SIGNAL_PROBE_OK), recovery NOT_NEEDED; old pid 25020 -> new 52636 session 0; char_connected
