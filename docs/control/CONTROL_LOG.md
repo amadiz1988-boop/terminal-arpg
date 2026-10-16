@@ -1,3 +1,7 @@
+## 2026-10-16 21:59:02 (UTC+8) G8L-211 START PR #60 N-03 rule 'newest connection takes over, old cannot take back' + RCA I-04/I-05 answer model=claude-sonnet-5-5 medium (fix s19) / claude-opus-5-5 medium (verify; I-05 read-only i2)
+
+Base 91b7fa5 (remote head). Same-token RESUME from a newer connection takes over (old gets TAKEN); from an older connection gets TAKEN; different token TAKEN. A/B/N-02/N-04/N-05 already in 91b7fa5. ANSWER file E:\codex-task-data\g211-rca\ANSWER-native-I04-I05.md (I-04 rule table, I-05 code conclusion).
+
 ## 2026-10-16 22:02 Asia/Taipei — G8L-211 RCA Web 修正 START
 - 視窗 g211-rcaweb：model=gpt-6.1-sol effort=high，隱藏視窗。分支 fix/G8L-211-rca-web（獨立 worktree，基底 origin/main e390e569）。依 g211-rca\RCA.md 最小修法依序修 I-09 → I-08 → I-10 → I-07 → I-05 → I-14。
 - 不碰 #219 的檔案範圍（app.js、index.html、player-web-observability.js、state-delta.js、pa-notify-relay.mjs、state-sse.mjs、package.json）：必須碰的話該項停下回報 BLOCKED_BY_219。不加輪詢、重抓或讀 DB 補值。每項都要自動斷言 PASS 才往下做；不開瀏覽器。完成後 push 分支，開一個 PR，不合併、不部署。
