@@ -1,3 +1,7 @@
+## 2026-10-16 19:17:43 (UTC+8) G8L-211 START Native production BLOCKER first packet map=null x/y=0 model=claude-sonnet-5-5 medium (fix s15) / claude-opus-5-5 medium (verify)
+
+Base e5a39304 (main; #55 squash-merged, remote fix branch was deleted, will be recreated by a normal push). subscribe/full frames carry full POSITION (map,x,y); later moves stay on the deferred lane; no DB reads. Fail-before test: first packet has name, map, x, y. SUPPLY code and safety net untouched.
+
 G8L-211: #211 DEPLOY START Web dashboard (single item) 095a75d5 model=gpt-6.1-sol effort=high
 - time: 2026-10-16 19:02 Taipei; deploy id G8L211-211-095a75d-20261016-1910; open DEPLOY START: none (#55 RESULT 96077371a)
 - list: 42 files under ops/ro-stack (37 modify, 5 new: dashboard-push-read-model.mjs, dashboard-query-monitor.mjs, dashboard/command-wait.mjs, dashboard/service-push.mjs, state-sse-helpers.mjs) — one interdependent dashboard set, node-loaded + served bundles
