@@ -10593,11 +10593,6 @@ function awaitPushed(check, timeoutMs) {
     waiter();
   });
 }
-// ONE read of the live projection after the player's own action has been confirmed by its pushed command row (no retry loop).
-async function confirmLiveOnce(predicate) {
-  const events = await api(eventApiUrl({ cursor: null }));
-  return events.live && predicate(events.live) ? events.live : null;
-}
 function currentStatDomainState() {
   const source = lastState?.derived ?? lastState?.character ?? {};
   const advertisedRevision =
@@ -11104,31 +11099,15 @@ $('#skillList').onclick = async (event) => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ skillId, ...characterCommandMeta('inventory') }),
     });
-    // The Native result arrives as a pushed `command` row; the live projection is read once after it.
+    // Only the pushed Native terminal command confirms the optimistic skill change.
     const settled = posted?.commandId
       ? await globalThis.StateDelta.commands.wait(posted.commandId, { timeoutMs: 15_000 })
       : null;
     if (settled && settled.status !== 'CONFIRMED') throw new Error(settled.reasonCode || '技能配點被拒絕');
-    const confirmed = await confirmLiveOnce(
-      (live) =>
-        Number(
-          live.skills?.find((skill) => Number(skill.id) === skillId)?.level ??
-            (skillId === 1 ? live.basicSkillLevel : 0) ??
-            0,
-        ) > before,
-    );
-    if (confirmed) {
-      const merged = mergeProjectedDerived(
-        lastState.derived,
-        confirmed,
-        'skill-confirmation',
-      );
-      lastState = { ...lastState, derived: merged };
-      setCharacter(lastState.character, merged);
+    if (settled?.status === 'CONFIRMED') {
       $('#skillNotice').textContent = '伺服器已確認技能配點';
     } else {
       $('#skillNotice').textContent = '伺服器尚未確認技能配點';
-      void refresh({ full: true });
     }
   } catch (error) {
     lastState = rollbackState;
@@ -11181,14 +11160,17 @@ $('#skillList').onchange = async (event) => {
     });
     const slotKey =
       mode === 'attack' ? 'attack' : mode === 'selfRecovery' ? 'self' : 'buff';
-    const confirmed = await confirmLiveOnce((live) => {
+    const confirmed = await awaitPushed(() => {
+      const live = lastState?.derived;
+      if (!live) return null;
       const slot = live.skillAutomation?.[slotKey];
-      return enabled
+      const matches = enabled
         ? slot?.handle === skillHandle &&
             Number(slot.minimumSp) === minimumSp &&
             (mode !== 'selfRecovery' || Number(slot.hpBelow) === hpBelow)
         : !slot;
-    });
+      return matches ? live : null;
+    }, 15_000);
     if (confirmed) {
       lastState = { ...lastState, derived: confirmed };
       setCharacter(lastState.character, confirmed);
