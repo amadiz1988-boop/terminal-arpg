@@ -67,4 +67,3 @@ export function projectPlayerCombatEvent(event, lineForEvent, { pushed = false }
     map:event.map,source:event.source,isTest:event.isTest,facts:cleanFacts,line,
   } : null;
 }
-
