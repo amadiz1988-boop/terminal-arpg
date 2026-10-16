@@ -1,3 +1,18 @@
+## 2026-10-16T20:59:46+08:00 G8L-211 FIX C RESULT
+不確定事項：正式 Native 根因、兩位角色精確重連時間與等待秒數、正式 Browser／Production／100 viewers 首包驗收均未確認；全專案進行中分支數未盤點。
+model=UNKNOWN effort=UNKNOWN；本次可用 session 證據未列實際模型及 effort，未猜測。
+工作：完成 degraded 等待與 30 秒上限、late full 套用、等待 count／seconds 日誌、fresh full SNAP 缺口、combat rollout／409 停止重試及 UTF-8 8192-byte telemetry 分批。
+分支：fix/G8L-211-stream-waiting；來源提交 7b67684fd00fb9fb5b4b2edf6be443e24cbcea4b；含 DONE.md 的最終提交 d46c5b1fa10147763cd98033b2788ec9c95c3ecb；既有 WIP 13725e1aa3c6ec084b664f5b11c353ea9b7a9dd1 保留於 ancestry。
+推送：上述產品及文件提交已推送 origin/fix/G8L-211-stream-waiting，ls-remote 核對最終 SHA 相同；main 未推送，PR 未建立；本筆日誌自身提交及推送尚未執行。
+部署：NOT_RUN；程序／排程啟停=0；DB 寫入=0；正式玩家操作=0；notify port 連線=0；Production 僅讀取指定 err/out／lifecycle／既有 telemetry log。
+測試：npm run -s test:g211-notify PASS，394 PASS／1 SKIP／0 FAIL；npx vitest run PASS，23 files／326 tests；npm run -s lint PASS；node scripts/check-no-state-polling.mjs PASS，0 state poll／0 periodic reread；npm run -s test:structure-budget PASS 11/11；debug evidence --final PASS sha256:26eb3f2ab145588c；git diff --check PASS。
+額外檢查：實際 check-structure-budget 唯一剩餘 FAIL 為基線既存 scripts/test-gacha-transaction.mjs 868/800 行，未擴修；app.js 11810/11811、state-sse.mjs 800/800。一次並行測試輪的 latency budget 為 616ms > 600ms，因果未確認，門檻未變，最終完整重播全綠。
+唯讀調查：四次指定 Dashboard 重啟均有 stop／child_start／start，未發現未處理例外或無紀錄退出的證據；部署原因及完整 OS crash history 未查核。150069 的 11 次、150075 的 2 次 degraded 行號及其時間缺口在 NATIVE.md，另列 150075 早一批 5 次。Native 查核 ref e5a39304cd9c60cf61c6770c8f0b354b87037c6e 與正式 exe 對應 UNKNOWN，未改 Native。
+交付：PR.md、NATIVE.md、RESTARTS.md、DONE.md 已在產品分支；精確 runtime 清單為 ops/ro-stack/dashboard/app.js、state-delta.js、player-web-observability.js、index.html，以及 ops/ro-stack/state-sse.mjs。done.txt 待本筆日誌與 Linear 同步完成後寫入，屬本機完成標記；.local/g211-control/ 為未提交的測試證據。
+START 編碼更正說明：開始紀錄 8197c948ce7057ff99a75ff785bf53fa15487caa 及相同 Linear 留言的中文受到命令輸入編碼影響。本筆依當下已完成證據補充完整繁中內容，舊紀錄未修改，沒有補造過去成功事件。
+下一步：交由 parent 建立 PR、審查及決定正式採用；SOURCE_CANDIDATE，LIVE_NOT_PROVEN。待決策：本 worker 範圍內無；正式 Native 首包與 Browser 驗收交由原 owner 接續。
+同步事件：本筆首次日誌提交 dff56e9a388c766cfcc4794ff42702229f6d54b7 推送因共用 control-log 已前進而遭 non-fast-forward 拒絕；未 force push，產品操作未重複。現已重新讀取遠端，重建僅含本筆日誌的提交。
+
 G8L-211 DISCONNECT CHECK B RESUME START (model=gpt-6.1-sol effort=high)
 B resumed at 20:58 Taipei (correction from 專案管家 20:56: B keeps testing) from its checkpoint (DISCONNECT-partial*.md). A uses 150151 only, B uses 150111 only (both is_test=1). New rule in A, B, C and every later task: at most one test browser in total at any time, A's included (A and B take turns); close browser and driver right after each item; never touch the user's Chrome. Cleanup check at 20:57: the only test browser left was A's Playwright Chromium 41264 (in use); the user's Chrome 14356 untouched.
 
