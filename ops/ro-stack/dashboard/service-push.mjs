@@ -1,0 +1,57 @@
+// Standalone service pages share the Dashboard's push protocol and recovery rules.
+import './state-delta.js';
+export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {},
+  onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.EventSource,
+  documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
+  newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout} = {}) {
+  if (!Number.isSafeInteger(characterId) || characterId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
+  let stream = null, stopped = false, silence = null;
+  const visible = () => !documentImpl.hidden;
+  const session = stateDelta.createStreamSession(newToken);
+  const lock = stateDelta.createConnectionLock({setTimer, clearTimer, isVisible: visible, onChange: onLock, onTimeout});
+  const retry = stateDelta.createResubscriber({reopen: () => open(), isVisible: visible, setTimer, clearTimer});
+  const close = () => {clearTimer(silence); silence = null; stream?.close(); stream = null;};
+  const lost = () => {close(); lock.lost(); retry.start();};
+  const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};
+  const client = stateDelta.createDeltaClient({apply() {}, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
+  function open() {
+    if (stopped || session.isTaken() || !visible()) return;
+    close();
+    const connection = session.connect();
+    const query = new URLSearchParams({delta: '1', token: connection.token, view: 'lean', full: '1'});
+    if (connection.resume) query.set('resume', '1');
+    const current = stream = new EventSourceImpl('/api/state-stream?' + query);
+    const listen = (type, consume) => current.addEventListener(type, event => {
+      if (stream !== current || stopped) return;
+      try {
+        const data = JSON.parse(event.data);
+        if (Number(data.cid ?? data.characterId) !== characterId && type !== 'heartbeat') return;
+        seen();
+        consume(data);
+      } catch {lost();}
+    });
+    for (const type of ['full', 'delta', 'heartbeat', 'resync']) listen(type, data => {
+      const result = client.handle(type, data);
+      if (type === 'full' && result === 'full') {session.accepted(); retry.reset(); lock.restored();}
+    });
+    listen('command', data => stateDelta.commands.deliver(data));
+    listen('mail', onMail);
+    listen('service', data => {if (data.command) stateDelta.commands.deliver(data); onService(data);});
+    for (const type of ['gone', 'degraded', 'reject']) listen(type, lost);
+    listen('taken', () => {session.markTaken(); close(); retry.reset(); lock.lost();});
+    current.onerror = () => {if (stream === current) lost();};
+  }
+  const visibility = () => {
+    if (!visible()) {close(); retry.hidden(); lock.lost(); lock.pause();}
+    else if (!stopped && !session.isTaken()) {lock.resume(); retry.reset(); open();}
+  };
+  const pagehide = () => {close(); retry.hidden(); lock.lost(); lock.pause();};
+  const pageshow = event => {if (event.persisted && !stopped && visible() && !session.isTaken()) {lock.resume(); retry.reset(); open();}};
+  const stop = () => {stopped = true; close(); retry.reset(); lock.restored(); documentImpl.removeEventListener('visibilitychange', visibility);
+    windowImpl.removeEventListener('pagehide', pagehide); windowImpl.removeEventListener('pageshow', pageshow);};
+  documentImpl.addEventListener('visibilitychange', visibility);
+  windowImpl.addEventListener('pagehide', pagehide);
+  windowImpl.addEventListener('pageshow', pageshow);
+  lock.lost(); open();
+  return {stop, isLocked: () => lock.isLocked()};
+}

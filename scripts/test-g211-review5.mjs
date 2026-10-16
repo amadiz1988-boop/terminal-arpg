@@ -170,11 +170,11 @@ test('B-F5: 1000 online characters, zero subscribers has zero upstream events/AP
   assert.equal(transport.subscriptions.size, 0); assert.equal(transport.ticker, null); assert.equal(transport.timer, null); assert.equal(sockets[0].destroyed, true); assert.equal(timers.length, 0); transport.stop();
 });
 
-test('B-F6: hub-down fallback and heartbeat honour false/drain and 30s timeout', async () => {
+test('B-F6: Native full and heartbeat honour false/drain and 30s timeout', async () => {
   let now = 100000;
   const h = brokerFixture({ clock: () => now, fullWaitMs: 0, minimumLoadIntervalMs: 0, heartbeatMs: 5 });
   try {
-    const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; v.dirty = true; v.hash = null; await h.broker.flush();
+    const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; h.transport.emit(full(1));
     const size = r.writes.length; for (let i = 0; i < 100; i++) { v.dirty = true; await h.broker.flush(); }
     assert.equal(r.writes.length, size); assert.equal(v.congested, true);
     r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.congested, false);
@@ -203,9 +203,9 @@ function appFixture() {
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
-  const c = vm.createContext({ setTimeout, clearTimeout, console: { error() {}, warn() {} },
+  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, setTimeout, clearTimeout, console: { error() {}, warn() {} },
     lastState: { character: { charId: 7, hp: 10 }, derived: { hp: 10, domainRevisions: { vitals: 10 } }, baseExpGained: 0, jobExpGained: 0 },
-    stateStreamSession: createStreamSession(() => 'page.a'),
+    stateStreamSession: createStreamSession(() => 'page.a'), connectionLock: null,
     api: () => { calls++; return new Promise(resolve => { resolveApi = resolve; }); },
     currentWebInterest: () => 'COMBAT_PAGE', window: { dispatchEvent() {} }, Event: class {},
     $: element, nodes, statCommandQueue: [], optimisticItemActions: new Map(), taskInProgress: () => false, afkStatusLabel: () => '掛機中', document: { activeElement: null }, duration: () => '',
@@ -241,11 +241,11 @@ test('A-F5/B-F3: API -> TAKEN -> resolve and API -> TAKEN -> takeBack -> resolve
 
 test('A-F5/B-F3: real app API blocks POST after TAKEN and direct presence/telemetry writers have gates', async () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8'); let fetches = 0;
-  const c = vm.createContext({ performance, fetch() { fetches++; }, Error });
+  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, performance, fetch() { fetches++; }, Error });
   vm.runInContext(source.slice(source.indexOf('let stateStreamSession = null;'), source.indexOf('const characterBaseStatKeys')), c);
   c.session = createStreamSession(() => 'page.a'); c.session.markTaken(); vm.runInContext('stateStreamSession = session', c);
   await assert.rejects(vm.runInContext("api('/api/automation', {method:'POST'})", c), /接管/); assert.equal(fetches, 0);
-  for (const name of ['reportWebPresence', 'reportWebActivityPresence']) {
+  for (const name of ['reportWebPresence']) {
     const body = source.slice(source.indexOf('function ' + name), source.indexOf('function ' + name) + 240); assert.ok(body.includes('stateStreamSession?.isTaken'));
   }
   assert.ok(source.includes("if (stateStreamSession?.isTaken()) return;\n    void fetch('/api/web-experience/telemetry'"));
@@ -301,14 +301,14 @@ test('A-F2: real transport new tab takes over, old button takes back, disconnect
 });
 
 
-test('B-F1: full arriving after completed API load and resync full bypass the default 1000ms interval', async () => {
+test('B-F1: Native connect and resync full bypass the API throttle with zero API loads', async () => {
   const h = brokerFixture();
   try {
-    const r = h.open(); await settle(); assert.equal(h.loads(), 1);
+    const r = h.open(); await settle(); assert.equal(h.loads(), 0);
     const before = performance.now(); h.transport.emit(full(1));
     assert.equal(frames(r, 'full').at(-1).seq, 1); assert.ok(performance.now() - before < 1000);
     h.transport.emit(delta(5)); const resyncAt = performance.now(); h.transport.emit(full(6));
-    assert.equal(frames(r, 'full').at(-1).seq, 6); assert.ok(performance.now() - resyncAt < 1000); assert.equal(h.loads(), 1);
+    assert.equal(frames(r, 'full').at(-1).seq, 6); assert.ok(performance.now() - resyncAt < 1000); assert.equal(h.loads(), 0);
   } finally { h.close(); }
 });
 

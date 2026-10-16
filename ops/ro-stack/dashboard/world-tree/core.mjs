@@ -2,6 +2,7 @@
 // Native owns identity, Zeny, items, capacity, legality and every result. This module
 // shapes the player's intent, re-checks it against fresh authority and verifies the
 // receipt plus authoritative readback. It never computes a price or a result.
+import {commandResults, waitForCommand} from '../command-wait.mjs';
 import {uuid, version} from '../refine-contract.mjs';
 const int = (x, min = 0) => Number.isSafeInteger(x) && x >= min;
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
@@ -96,7 +97,6 @@ export function readbackReady(handler, service, snapshot, receipt, pending) {
     handler.readbackReady(snapshot, receipt, pending);
 }
 
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function request(path, options) {
   const response = await fetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
   const body = await response.json();
@@ -109,9 +109,9 @@ async function request(path, options) {
 // A confirmed receipt is kept until the player acknowledges it, so closing the window
 // or skipping the reveal shows the same server result again.
 export class WorldTreeServiceController {
-  constructor({service, handler, request: send = request, storage = globalThis.localStorage, wait = delay,
-    newId = () => crypto.randomUUID(), update = () => {}, now = () => Date.now(), polls = 20, pollMs = 750}) {
-    Object.assign(this, {service, handler, request: send, storage, wait, newId, update, now, polls, pollMs,
+  constructor({service, handler, request: send = request, storage = globalThis.localStorage,
+    newId = () => crypto.randomUUID(), update = () => {}, now = () => Date.now()}) {
+    Object.assign(this, {service, handler, request: send, storage, newId, update, now,
       state: 'IDLE', detail: null, snapshot: null, pending: null, selection: null, result: null, busy: false, checking: false});
   }
   get path() { return `/api/${this.service.kind.toLowerCase()}`; }
@@ -195,8 +195,9 @@ export class WorldTreeServiceController {
     this.checking = true;
     try {
       const p = this.pending, action = this.handler.HANDLER.action;
-      for (let n = 0; n < this.polls; n++) {
-        const {command: c} = await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`);
+      {
+        let {command: c} = await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`);
+        if (['QUEUED','ACCEPTED'].includes(c?.status)) c = await waitForCommand(commandResults(), p.commandId) ?? c;
         if (c?.commandId !== p.commandId || c.action !== action) { this.pendingVerification('RECEIPT_IDENTITY_MISMATCH'); return; }
         if (c.reasonCode === 'SERVICE_RESULT_UNKNOWN' || /_RESULT_UNKNOWN$/.test(c.reasonCode ?? '')) { this.pendingVerification('SERVICE_RESULT_UNKNOWN', true); return; }
         if (c.status === 'REJECTED') {
@@ -215,7 +216,6 @@ export class WorldTreeServiceController {
           if (p.verificationPending) this.pendingVerification('CHECK_AGAIN');
           else this.emit('WAITING_CONFIRMATION');
         } else { this.pendingVerification('STATUS_UNKNOWN'); return; }
-        await this.wait(this.pollMs);
       }
       this.pendingVerification('CHECK_AGAIN');
     } catch (error) { this.pendingVerification(error.message); }

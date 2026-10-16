@@ -2,12 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   ACTIVE_ACCOUNT_SQL,
-  SESSION_RECHECK_MS,
   createFailureLimiter,
   createAdminTokenGate,
   createLoginFailureGate,
   secretsMatch,
-  sessionRecheckExpiry,
 } from '../ops/ro-stack/web-auth-throttle.mjs';
 
 test('secretsMatch accepts only the exact secret', () => {
@@ -66,12 +64,8 @@ test('login failure gate keeps the client budget and the account ceiling apart',
   assert.equal(gate.isBlocked('1.1.1.1', 'alice'), false);
   assert.equal(gate.isBlocked('8.8.8.8', 'alice'), false);
 });
-
-test('session recheck expires at the earlier of the session and 60 seconds', () => {
+test('session connection validation excludes inactive accounts', () => {
   assert.equal(ACTIVE_ACCOUNT_SQL, 'l.state=0');
-  assert.equal(SESSION_RECHECK_MS, 60_000);
-  assert.equal(sessionRecheckExpiry(1_000_000, 10_000), 70_000);
-  assert.equal(sessionRecheckExpiry(50_000, 10_000), 50_000);
 });
 
 test('admin token gate blocks one key after ten failures', () => {

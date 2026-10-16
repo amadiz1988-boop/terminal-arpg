@@ -228,21 +228,17 @@ export function createVoiceMessageService({
     return expired + rejected;
   }
 
-  let timer = null;
   async function init() {
     for (const statement of VOICE_SCHEMA_SQL) await sql(statement);
     await fs.mkdir(voiceRoot, { recursive: true });
-    await sweep();
-    if (!voiceFeatureReason(config)) {
-      timer = setInterval(() => void sweep().catch(() => {}), VOICE_SWEEP_INTERVAL_MS);
-      timer.unref?.();
-    }
+    // Retention sweep runs on explicit voice requests, never on a timer.
   }
 
   // Routes below /api/social/ other than the text chat routes.
   async function handle(url, request, response, account) {
     const path = url.pathname;
     try {
+      await sweep();
       if (path === '/api/social/voice-feed' && request.method === 'GET')
         return json(response, 200, await feed(account, url.searchParams.get('cursor'))), true;
       if (path === '/api/social/blocks' && request.method === 'GET')
@@ -274,5 +270,5 @@ export function createVoiceMessageService({
   // /api/social capability flag for the record button (no extra query).
   const outbound = (publicCapability) => voiceCapability(config, publicCapability).outbound === true;
 
-  return { config, outbound, init, sweep, handle, handleUpload, upload, feed, serve, report, block, unblock, listBlocks, stop: () => clearInterval(timer) };
+  return { config, outbound, init, sweep, handle, handleUpload, upload, feed, serve, report, block, unblock, listBlocks, stop() {} };
 }

@@ -88,9 +88,10 @@ assert.match(dashboard, /ADD COLUMN IF NOT EXISTS support_session_id CHAR\(36\) 
 assert.match(dashboard, /supportRequestContext = supportContextFromAccount\(await resolveRequestAccount\(\)\)/);
 assert.match(dashboard, /supportRequestContext \?\?= supportContextFromAccount\(account\)/);
 assert.doesNotMatch(dashboard, /supportRequestContext\s*=\s*await supportSessionFromRequest\(request\)/);
-assert.equal((dashboard.match(/await supportSessionFromRequest\(request\)/g) ?? []).length, 1);
-assert.match(dashboard, /effectiveAccountId:\s*context\.accountId,[\s\S]*effectiveCharId:\s*context\.characterId,[\s\S]*eventType:\s*'SUPPORT_SESSION_EXPIRED'/);
+assert.equal((dashboard.match(/await supportSessionFromRequest\(request\)/g) ?? []).length, 0);
+assert.match(dashboard, /supportContextFromAccount\(await webAuthSession\.sessionAccount\(request\)\)/);
 const sessionSource = await readFile(new URL('../ops/ro-stack/web-auth-session.mjs', import.meta.url), 'utf8');
+assert.match(sessionSource, /effectiveAccountId:\s*expired\.accountId,[\s\S]*effectiveCharId:\s*expired\.characterId,[\s\S]*eventType:\s*'SUPPORT_SESSION_EXPIRED'/);
 assert.match(dashboard, /createWebAuthSession\(\{[\s\S]*?recordSupportUsed,[\s\S]*?noteWebActivity,/);
 assert.match(sessionSource, /if \(account\.supportSessionId\) await deps\.recordSupportUsed/);
 assert.match(sessionSource, /else if \(!cached\) deps\.noteWebActivity\(account\.accountId\)/);

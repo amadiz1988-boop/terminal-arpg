@@ -11,7 +11,6 @@
   })();
   const queue = [];
   const recentErrors = new Map();
-  let flushTimer = null;
   let frameRunning = false;
   let frameLast = 0;
   let frameSamples = [];
@@ -21,7 +20,6 @@
   const correlationId = () => `corr_${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`.slice(0, 96);
   function eligible() { return globalThis.__webExperienceTelemetryConfig?.enabled === true && globalThis.__webExperienceTelemetryConfig?.eligible === true; }
   function flush() {
-    flushTimer = null;
     if (!queue.length || !eligible()) return;
     const events = queue.splice(0, queue.length);
     fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events }) }).catch(() => {});
@@ -30,8 +28,7 @@
     if (!eligible() || !Number.isFinite(Number(value)) || Number(value) < 0) return;
     queue.push({ kind: 'WEB_OBSERVABILITY', timestamp: Date.now(), sessionId, correlationId: correlationId(), route: route(), domain, metric, value: Number(value), unit, visibility: visibility(), context });
     if (queue.length > MAX_QUEUE) queue.splice(0, queue.length - MAX_QUEUE);
-    if (queue.length >= 12) flush();
-    else if (flushTimer === null) flushTimer = setTimeout(flush, FLUSH_MS);
+    // Buffer only. Upload authenticates the session, so only explicit input/navigation may flush.
   }
   globalThis.playerWebObservability = Object.freeze({ record });
   function flushFrames() {
@@ -62,6 +59,7 @@
     record('JS_RUNTIME_ERRORS', 'window_error', 1, 'count', { message, source: String(event.filename ?? '').slice(-160), line: Number(event.lineno) || null, column: Number(event.colno) || null });
   });
   addEventListener('unhandledrejection', (event) => record('JS_RUNTIME_ERRORS', 'unhandled_rejection', 1, 'count', { message: String(event.reason?.message ?? event.reason ?? 'unhandled rejection').slice(0, 160) }));
+  addEventListener('click', flush);
   addEventListener('pagehide', () => { flushFrames(); flush(); }, { capture: true });
   addEventListener('visibilitychange', () => { if (visibility() === 'hidden') { flushFrames(); flush(); } });
   frameRunning = true; requestAnimationFrame(frame); setInterval(flushFrames, FLUSH_MS); installPerformanceObservers();

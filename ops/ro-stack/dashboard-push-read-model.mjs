@@ -1,0 +1,124 @@
+// G8L-211: read-only projections of accepted relay frames. No timers or DB fallback.
+export function createPushReadModel({mirror, now = Date.now}) {
+  const cold = new Map();
+  function accept(event) {
+    const id = Number(event.cid), previous = cold.get(id);
+    if (event.type === 'gone') { cold.delete(id); return; }
+    // A reconnect full replaces the old auxiliary baseline, including absent fields.
+    if (event.type === 'full') cold.set(id, {epoch: event.epoch});
+    const entry = cold.get(id) ?? {epoch: event.epoch};
+    if (entry.epoch !== event.epoch) return;
+    if (event.type === 'delta' && ['rev','owner','own','mode','resident'].some(key => event.f?.[key] !== undefined))
+      delete entry.capabilities;
+    if (event.type === 'service' && event.state) {
+      entry.state = {...entry.state, ...event.state, derived: {...entry.state?.derived, ...event.state.derived}};
+      if (event.state.grindHubTransition?.authoritativeSavePoint !== undefined)
+        entry.savePoint = event.state.grindHubTransition.authoritativeSavePoint;
+    }
+    if (event.type === 'reset') {entry.reset = event.info; entry.resetAt = now();}
+    if (event.type === 'social' && event.capabilities) entry.capabilities = event.capabilities;
+    if (event.type === 'position') entry.position = {map: event.map, playerX: event.x, playerY: event.y, updatedAt: event.sentAt};
+    if (previous || event.type === 'full') cold.set(id, entry);
+  }
+  const extra = id => {
+    const live = mirror(Number(id)), entry = cold.get(Number(id));
+    return live && entry?.epoch === live.epoch ? entry : null;
+  };
+  function snapshot(account) {
+    const id = Number(account?.characterId), live = mirror(id);
+    if (!live?.f) return null;
+    const f = live.f, state = extra(id)?.state;
+    const result = {...state?.derived, name: state?.character?.name ?? state?.derived?.name ?? account.characterName, source: 'persistent_agent_live_status',
+      liveSource: 'persistent_agent_live_status', serverAgentReadModel: true, updatedAt: live.updatedAt,
+      webViewMode: 'live', webInterest: 'SERVER_AGENT_LIVE',
+      domainRevisions: {...state?.domainRevisions, live: f.rev ?? live.seq}};
+    for (const [key, value] of Object.entries({jobId: state?.character?.classId, baseLevel: state?.character?.baseLevel,
+      jobLevel: state?.character?.jobLevel, baseExp: state?.character?.baseExp, jobExp: state?.character?.jobExp,
+      map: f.map, playerX: f.x, playerY: f.y, zeny: f.zeny, runtimePhase: f.phase,
+      supplyItemId: f.supply?.item, supplyItemAmount: f.supply?.amount})) if (value !== undefined) result[key] = value;
+    for (const [key, max, pair] of [['hp','maxHp',f.hp], ['sp','maxSp',f.sp], ['weight','maxWeight',f.weight]])
+      if (Array.isArray(pair)) { result[key] = pair[0]; result[max] = pair[1]; }
+    if (f.stats) {
+      for (const key of ['str','agi','vit','int','dex','luk']) if (f.stats[key] !== undefined) result[key] = f.stats[key];
+      if (f.stats.points !== undefined) result.statusPoint = f.stats.points;
+    }
+    if (Array.isArray(f.inv?.d)) {
+      result.inventoryGeneration = f.inv.gen;
+      result.inventory = f.inv.d.map(item => ({...item, inventoryIndex: item.i ?? item.inventoryIndex,
+        itemId: item.id ?? item.itemId, amount: item.n ?? item.amount, inventoryGeneration: f.inv.gen}));
+      result.domainRevisions.inventory = f.inv.gen;
+    }
+    if (f.supply !== undefined) { result.supplyCycle = f.supply; result.supplyPhase = f.supply?.phase ?? null; }
+    if (f.phase === 'AUTO_FARM' || f.phase === 'IDLE') { result.supplyCycle = null; result.supplyPhase = null; }
+    const position = extra(id)?.position;
+    const positionAt = Math.max(live.sentAt?.x ?? 0, live.sentAt?.y ?? 0, live.sentAt?.map ?? 0);
+    if (position && position.updatedAt >= positionAt) Object.assign(result, position);
+    return result;
+  }
+  function chatInput(account, baseline) {
+    const live = mirror(Number(account.characterId)), f = live?.f;
+    if (!f) return {...baseline, liveStatus: {fresh: false, resident: false}};
+    return {stateRow: {...baseline?.stateRow, charId: Number(account.characterId), accountId: account.accountId,
+      ...(f.rev !== undefined ? {revision: f.rev} : {}), ...(f.owner !== undefined ? {controlOwner: f.owner} : {}),
+      ...(f.own !== undefined ? {ownershipState: f.own} : {}), ...(f.mode !== undefined ? {agentMode: f.mode} : {})},
+      liveStatus: {fresh: true, resident: f.resident === true || f.resident === 1}};
+  }
+  return {accept, snapshot, chatInput, state: id => extra(id)?.state, capabilities: id => extra(id)?.capabilities,
+    savePoint: id => extra(id)?.savePoint ?? null, reset: id => {
+      const entry = extra(id);
+      return advanceResetCooldown(entry?.reset, now() - entry?.resetAt);
+    }};
+}
+
+// A sessionAccount object is replaced at reconnect. Weak keys retire with its session.
+export function createConnectionChatCache({load, input, project}) {
+  const cache = new WeakMap();
+  return {
+    async connect(account) {
+      if (!account?.characterId) return;
+      const pending = load(account); cache.set(account, pending);
+      try { await pending; } catch (error) { cache.delete(account); throw error; }
+    },
+    async read(account) {
+      const baseline = await cache.get(account);
+      return project(account, input(account, baseline));
+    },
+  };
+}
+
+// Native capability revocation is immediate; existing receipt/feature gates stay authoritative.
+export function restrictChatCapability(current, pushed) {
+  return pushed?.outbound === false
+    ? {...current, outbound: false, reason: pushed.reason ?? 'CHAT_ACTOR_UNAVAILABLE'} : current;
+}
+
+// Cold projections are read once at connection admission. Ordinary reads never load.
+export function createConnectionObservationCache({load, state, reset, now = Date.now}) {
+  const cache = new WeakMap();
+  return {
+    async connect(account) {
+      const pending = load(account).then(value => ({value, at: now()}));
+      cache.set(account, pending);
+      try { await pending; } catch (error) { cache.delete(account); throw error; }
+    },
+    async read(account) {
+      const entry = await cache.get(account);
+      if (!entry) return null;
+      const baseline = entry.value;
+      const pushed = state(account.characterId);
+      return {...baseline, ...pushed, edenProgress: pushed?.eden ?? pushed?.edenProgress ?? baseline.edenProgress,
+        reset: reset(account.characterId) ?? advanceResetCooldown(baseline.reset, now() - entry.at)};
+    },
+  };
+}
+
+// Advance only the displayed countdown from an authoritative timestamp; no SQL or timer.
+function advanceResetCooldown(info, elapsedMs) {
+  if (!info || !Number.isFinite(info.serverNow)) return info ?? null;
+  const serverNow = info.serverNow + Math.max(0, Math.floor(elapsedMs / 1000));
+  const out = {...info, serverNow};
+  for (const type of ['stat', 'skill']) if (Number.isFinite(info[type]?.availableAt))
+    out[type] = {...info[type], remainingSeconds: Math.max(0, info[type].availableAt - serverNow),
+      available: info[type].availableAt <= serverNow};
+  return out;
+}

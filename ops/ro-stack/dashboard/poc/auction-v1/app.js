@@ -49,6 +49,7 @@ function liveFilterChanged() {
   clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);
 }
 function liveApply() { const data = LIVE.project(); FX.items = data.items; FX.me = data.me; FX.guildLeader = data.guildLeader; Object.assign(S, data); }
+if (LIVE) window.addEventListener('auction:native-update', () => {liveApply(); render();});
 async function liveWork(btn, work) {
   if (btn?.disabled || btn?.classList.contains('busy')) return;
   if (btn) { btn.disabled = true; btn.classList.add('busy'); }
@@ -667,4 +668,3 @@ document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { S.
 if (['market','sell','orders','mail'].includes(params.get('tab'))) S.tab = params.get('tab');
 applyVolume(); render(); loadFilm();
 })();
-

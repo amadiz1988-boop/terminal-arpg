@@ -23,10 +23,22 @@
     if (f.x !== undefined) { character.x = f.x; derived.playerX = f.x; }
     if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
     const out = { character, derived, partial: true };
+    if (f.kills !== undefined) out.kills = f.kills;
+    if (f.cycles !== undefined) derived.cycles = {...previous?.derived?.cycles, ...f.cycles};
+    if (f.supply !== undefined) {
+      derived.supplyCycle = f.supply == null ? null : {...previous?.derived?.supplyCycle, ...f.supply};
+      derived.supplyPhase = f.supply?.phase ?? (['storageAuto', 'sellAuto', 'buyAuto', 'mapRoute'].includes(f.supply?.stage) ? 'SUPPLY' : null);
+      if (f.supply?.item !== undefined) derived.supplyItemId = f.supply.item;
+      if (f.supply?.amount !== undefined) derived.supplyItemAmount = f.supply.amount;
+      if (f.phase === undefined && derived.supplyPhase && derived.supplyPhase !== 'IDLE') out.running = true;
+    }
     if (f.phase !== undefined) {
       derived.runtimePhase = f.phase;
       // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
-      if (f.phase === 'AUTO_FARM' || f.phase === 'IDLE' || full) derived.supplyPhase = null;
+      if (f.phase === 'AUTO_FARM' || f.phase === 'IDLE' || (full && f.supply === undefined)) {
+        derived.supplyPhase = null;
+        derived.supplyCycle = null;
+      }
       const supplyPhase = derived.supplyPhase !== undefined ? derived.supplyPhase : previous?.derived?.supplyPhase;
       out.running = Boolean(supplyPhase && supplyPhase !== 'IDLE') || farmRunningPhases.has(f.phase);
     }
@@ -59,7 +71,7 @@
   // flash() replays a supply that was missed (cycles.supply grew without a SUPPLY phase).
   function createLabelHold({ minMs = 1500, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, write }) {
     let shown = null, latest = null, holdUntil = 0, timer = null;
-    const put = (label) => { if (label !== shown) { shown = label; write(label); } };
+    const put = (label) => { if (label != null && label !== shown) { shown = label; write(label); } };
     const settle = () => {
       timer = null;
       if (now() >= holdUntil) { holdUntil = 0; put(latest); } else arm();
@@ -84,6 +96,121 @@
     };
   }
 
+  const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
+
+  function retryAfterMs(value, now = Date.now()) {
+    if (!value) return 0;
+    if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value) * 1000;
+    const at = Date.parse(value);
+    return Number.isFinite(at) ? Math.max(0, at - now) : 0;
+  }
+
+  // One HTTP attempt only. The existing reconnect backoff owns every subsequent
+  // attempt, including 503 Retry-After. Native EventSource hides response headers.
+  class StateEventSource {
+    constructor(url, {fetcher = fetch} = {}) {
+      this.readyState = 0;
+      this.listeners = new Map();
+      this.abort = new AbortController();
+      this.run(url, fetcher);
+    }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+      this.listeners.get(type).add(fn);
+    }
+    emit(type, event) {
+      for (const fn of this.listeners.get(type) ?? []) fn(event);
+      if (type === 'error') this.onerror?.(event);
+    }
+    close() { this.readyState = 2; this.abort.abort(); }
+    async run(url, fetcher) {
+      try {
+        const response = await fetcher(url, {headers: {accept: 'text/event-stream'}, cache: 'no-store',
+          credentials: 'same-origin', signal: this.abort.signal});
+        if (this.readyState === 2) return;
+        if (!response.ok) {
+          await response.body?.cancel();
+          throw Object.assign(new Error('state_stream_http'), {status: response.status,
+            retryAfterMs: response.status === 503 ? retryAfterMs(response.headers.get('retry-after')) : 0});
+        }
+        if (!response.headers.get('content-type')?.includes('text/event-stream')) throw new Error('state_stream_content_type');
+        this.readyState = 1;
+        const reader = response.body.getReader(), decoder = new TextDecoder();
+        let pending = '', type = 'message', data = [], id = '';
+        const line = text => {
+          if (!text) {
+            if (data.length) this.emit(type, {data: data.join('\n'), lastEventId: id});
+            type = 'message'; data = [];
+            return;
+          }
+          const colon = text.indexOf(':'), key = colon < 0 ? text : text.slice(0, colon);
+          const value = colon < 0 ? '' : text.slice(colon + 1).replace(/^ /, '');
+          if (key === 'event') type = value;
+          if (key === 'data') data.push(value);
+          if (key === 'id' && !value.includes('\0')) id = value;
+        };
+        try {
+          while (this.readyState === 1) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            pending += decoder.decode(chunk.value, {stream: true});
+            let at;
+            while ((at = pending.search(/[\r\n]/)) >= 0) {
+              if (pending[at] === '\r' && at === pending.length - 1) break;
+              const width = pending[at] === '\r' && pending[at + 1] === '\n' ? 2 : 1;
+              line(pending.slice(0, at)); pending = pending.slice(at + width);
+              if (this.readyState !== 1) break;
+            }
+          }
+        } finally { reader.releaseLock(); }
+        if (this.readyState !== 2) throw new Error('state_stream_closed');
+      } catch (error) {
+        if (this.readyState === 2) return;
+        this.readyState = 2;
+        this.emit('error', error);
+      }
+    }
+  }
+
+  // The `patch` event: only the /api/state fields that changed after a result wake. Whatever Native pushes (the keys the hot
+  // baseline already holds: position, HP/SP, zeny, weight, phase, inventory, equipment) stays Native's; null when nothing is left.
+  // `del` names the fields that disappeared from the re-read body ([key] or [character|derived, key] paths); they are carried as
+  // `removed` and deleted by the merge, minus whatever Native owns.
+  function removedPaths(del, hot) {
+    const safe = part => typeof part === 'string' && part !== '__proto__' && part !== 'constructor' && part !== 'prototype';
+    if (!Array.isArray(del)) return [];
+    return del.filter(path => {
+      if (!Array.isArray(path) || !path.every(safe)) return false;
+      if (path.length === 1) return !['partial', 'character', 'derived'].includes(path[0]) && hot?.[path[0]] === undefined;
+      return path.length === 2 && (path[0] === 'character' || path[0] === 'derived') && hot?.[path[0]]?.[path[1]] === undefined;
+    });
+  }
+  function removePaths(target, paths) {
+    if (!target || !Array.isArray(paths)) return target;
+    for (const path of paths) {
+      if (path.length === 1) delete target[path[0]];
+      else if (target[path[0]] && typeof target[path[0]] === 'object') delete target[path[0]][path[1]];
+    }
+    return target;
+  }
+  function patchPartial(patch, hot, del = null) {
+    if (!patch || typeof patch !== 'object') return null;
+    const out = { ...patch, partial: true };
+    const removed = removedPaths(del, hot);
+    for (const part of ['character', 'derived']) if (patch[part] && typeof patch[part] === 'object') out[part] = omit(patch[part], Object.keys(hot?.[part] ?? {}));
+    if (hot?.running !== undefined) delete out.running;
+    if (hot?.kills !== undefined) delete out.kills;
+    if (hot?.inventory) {
+      delete out.inventory; delete out.inventoryGeneration; delete out.equipment;
+      if (out.derived) { delete out.derived.inventory; delete out.derived.inventoryGeneration; }
+      if (out.domainRevisions) out.domainRevisions = omit(out.domainRevisions, ['inventory']);
+    }
+    if (hot?.equipment) delete out.equipment;
+    const left = Object.keys(out).filter(key => key !== 'partial' && !(out[key] && typeof out[key] === 'object' && !Array.isArray(out[key]) && !Object.keys(out[key]).length));
+    if (removed.length) out.removed = removed;
+    return left.length || removed.length ? out : null;
+  }
+
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
@@ -99,6 +226,11 @@
       if (!hot || !Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return;
       hot = { ...hot, character: { ...hot.character, ...(hot.character?.map !== undefined ? { map } : {}), x: Number(x), y: Number(y) }, derived: { ...hot.derived, map, playerX: Number(x), playerY: Number(y) } };
       positionAt = Number.isFinite(at) ? at : positionAt;
+    };
+    // A live-position sample older than the newest position time already accepted (a full's pt) must not repaint.
+    const acceptsPosition = (position) => {
+      const incoming = Number(position?.updatedAt), shown = hot?.derived?.map;
+      return !(positionAt !== null && Number.isFinite(incoming) && incoming < positionAt && (position?.map === undefined || shown === undefined || position.map === shown));
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
     // The character the ids belong to; sent as ?lastCid= so a reconnect for another character never replays.
@@ -116,9 +248,12 @@
       lastId,
       lastCid,
       suspend() { trusted = false; },
+      // True once a full gave this client its baseline; a healthy connection alone does not mean the hot data is current.
+      hasFull: () => epoch !== null,
       version: () => version,
       adoptPosition(position) { adoptPosition(position?.map ?? hot?.derived?.map, position?.x, position?.y, Number(position?.updatedAt)); },
       positionVersion: () => positionVersion,
+      acceptsPosition,
       authoritative(body, since = null) {
         if ((!trusted && (since === null || since === version)) || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
         const live = body.derived, newer = positionAt !== null && Number(live?.updatedAt) > positionAt && live.map === hot.derived?.map && Number.isFinite(Number(live.playerX));
@@ -140,14 +275,28 @@
           // character also forgets the supply baseline.
           if (cid !== null && data.cid !== cid) { supplyCycles = null; sawSupplyPhase = false; }
           if (cid === data.cid && epoch === data.epoch && data.seq < last) return 'dup';
+          // A requested/resume full of the same epoch and map whose position is older than the one already
+          // shown (the mirror still holds the entry coordinate) must not move the character back.
+          const shown = hot?.derived;
+          const pt = Number(data.pt);
+          const sameMap = data.f?.map === undefined || data.f.map === shown?.map;
+          const keep = positionAt !== null && cid === data.cid && epoch === data.epoch && sameMap && !(pt >= positionAt) && Number.isFinite(Number(shown?.playerX));
+          const keptPosition = keep ? { map: shown.map, x: shown.playerX, y: shown.playerY, at: positionAt, version: positionVersion } : null;
           gone = false; trusted = true;
           epoch = data.epoch;
           last = data.seq;
           cid = data.cid;
-          if (data.state) fullState(data.state, data);
-          noteCycles(data.f ?? {});
-          const projected = project(data.f ?? {}, cid, getState(), true);
+          let body = data.state, f = data.f ?? {};
+          if (keep) {
+            f = omit(f, ['x', 'y']);
+            if (body) body = { ...body, ...(body.derived ? { derived: omit(body.derived, ['playerX', 'playerY']) } : {}), ...(body.character ? { character: omit(body.character, ['x', 'y']) } : {}) };
+          }
+          if (body) fullState(body, data);
+          noteCycles(f);
+          const projected = project(f, cid, getState(), true);
           remember(projected, true);
+          if (keptPosition) { adoptPosition(keptPosition.map, keptPosition.x, keptPosition.y, keptPosition.at); positionVersion = keptPosition.version; }
+          else positionAt = Number.isFinite(pt) ? pt : null;
           apply(projected, { type, seq: last });
           return 'full';
         }
@@ -156,12 +305,37 @@
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
-          const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null }, running: false, partial: true };
+          const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false, partial: true };
           remember(offline); apply(offline, { type, seq: last });
           return 'gone';
         }
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
         if (gone) return 'wait';
+        // RESERVED (Native #55 contract pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta pushed on its
+        // own. TODO(#55): event name and shape are a placeholder. It follows the position freshness rules (acceptsPosition /
+        // positionAt): a sample older than the newest position already shown never moves the character back.
+        if (type === 'position') {
+          if (epoch === null || cid === null || Number(data.characterId) !== Number(cid)) return 'ignored';
+          if (!Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y))) return 'ignored';
+          const at = Number(data.sentAt);
+          if (!Number.isFinite(at)) return 'ignored';
+          const mapName = typeof data.map === 'string' && data.map ? data.map : undefined;
+          if (!acceptsPosition({ updatedAt: at, map: mapName })) return 'stale';
+          const x = Number(data.x), y = Number(data.y);
+          const partial = { character: { charId: cid, x, y, ...(mapName !== undefined ? { map: mapName } : {}) }, derived: { playerX: x, playerY: y, ...(mapName !== undefined ? { map: mapName } : {}) }, partial: true };
+          remember(partial);
+          positionAt = Number.isFinite(at) ? at : null;
+          apply(partial, { type, seq: last });
+          return 'position';
+        }
+        if (type === 'patch') {
+          // Needs a baseline (a full); the ids and the hot baseline are not touched.
+          if (epoch === null || cid === null || data.cid !== cid) return 'ignored';
+          const partial = patchPartial(data.s, hot, data.del);
+          if (!partial) return 'ignored';
+          apply(partial, { type, seq: last });
+          return 'patch';
+        }
         if (type === 'heartbeat') {
           if (epoch !== null && data.epoch === epoch && Number.isSafeInteger(data.seq)) {
             if (data.seq > last) { trusted = false; reconnect(lastId()); return 'tail-gap'; }
@@ -186,16 +360,99 @@
     };
   }
 
+  // Resubscribe after an explicit degrade (no Native full): reopen the state stream with a doubling backoff
+  // (base..cap) plus 0..50% jitter, only while the tab is visible; a hidden tab stops and resumes with a fresh short delay.
+  // Never polls /api/state. reset() (a full arrived) forgets the backoff.
+  function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, baseMs = 1000, capMs = 30_000 }) {
+    let attempt = 0, timer = null, paused = false, retryAt = 0;
+    const arm = () => {
+      const base = baseMs * 2 ** attempt;
+      attempt += 1;
+      // The cap applies to the wait including jitter (never above capMs).
+      const delay = Math.max(Math.min(capMs, Math.round(base * (1 + 0.5 * random()))), retryAt - now());
+      timer = setTimer(() => {
+        timer = null;
+        if (!isVisible()) { paused = true; return; }
+        reopen();
+      }, delay);
+      return delay;
+    };
+    return {
+      // The stream degraded (again): schedule the next reopen, or wait for the tab to become visible.
+      start(retryAfterMs = 0) {
+        retryAt = now() + Math.max(0, retryAfterMs);
+        clearTimer(timer); timer = null; paused = false;
+        if (!isVisible()) { paused = true; return 0; }
+        return arm();
+      },
+      hidden() { if (timer !== null) { clearTimer(timer); timer = null; paused = true; } },
+      visible() {
+        if (!paused) return 0;
+        paused = false; attempt = 0;
+        return arm();
+      },
+      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0; },
+      retryRemaining: () => Math.max(0, retryAt - now()),
+      waiting: () => timer !== null || paused,
+    };
+  }
+
+  // The push stream dropped (error/close/gone/degraded): the screen is locked until a full arrives again. Tracks the current
+  // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
+  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
+    let locked = false, attempts = 0, timer = null, probing = false, expired = false;
+    const arm = () => {
+      clearTimer(timer);
+      timer = setTimer(() => { timer = null; if (locked && isVisible()) { expired = true; onTimeout(); } }, deadlineMs);
+    };
+    return {
+      lost() {
+        if (expired) return false;
+        // Already locked: a reconnect attempt failed and the next one is being scheduled (attempt number N+1).
+        if (locked) {
+          attempts += 1;
+          // The immediate try made on returning to the foreground failed: the deadline restarts from this failure.
+          if (probing) { probing = false; if (isVisible()) arm(); }
+          onChange({ locked, attempts });
+          return false;
+        }
+        // First drop: the first reconnect attempt (number 1) is scheduled at once, so the text never says 0.
+        // A hidden tab keeps the lock but does not start the deadline; resume() starts it.
+        locked = true; attempts = 1;
+        if (isVisible()) arm();
+        onChange({ locked, attempts });
+        return true;
+      },
+      // The tab went to the background: the deadline stops (no redirect while nobody looks).
+      pause() { if (!locked) return false; clearTimer(timer); timer = null; probing = false; return true; },
+      // The tab is visible again and one immediate reconnect is made: a fresh deadline starts now (and restarts if that try fails).
+      resume() { if (!locked || expired) return false; probing = true; arm(); return true; },
+      restored() {
+        if (!locked || expired) return false;
+        locked = false; attempts = 0; probing = false; clearTimer(timer); timer = null;
+        onChange({ locked, attempts });
+        return true;
+      },
+      isLocked: () => locked,
+      isExpired: () => expired,
+      attempts: () => attempts,
+    };
+  }
+
   // One active web connection per character: `token` names this window's connection (kept across
   // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
   // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
   function createStreamSession(newToken) {
-    let token = null, opened = false, taken = false, generation = 0, rejection = false;
+    let token = null, opened = false, taken = false, generation = 0, rejection = false, degraded = false, legacy = false;
     return {
+      // The server could not obtain a Native full in time: hot data is not vouched for until a full arrives.
+      degrade() { degraded = true; },
+      isDegraded: () => degraded,
+      isLegacy: () => legacy,
       isTaken: () => taken,
       generation: () => generation,
       isRejected: () => rejection,
-      accepted() { opened = true; rejection = false; },
+      accepted(kind) { opened = true; rejection = false; legacy = kind === 'legacy'; if (!legacy) degraded = false; },
       rejected() { opened = false; rejection = true; },
       connect() {
         token ??= newToken();
@@ -207,5 +464,48 @@
     };
   }
 
-  root.StateDelta = { project, createLabelHold, createDeltaClient, createStreamSession, SUPPLY_LABEL };
+  // Command results pushed on the state stream (`command` events: the row of a command this page enqueued, sent when Native's result
+  // wake arrives). Transaction controllers wait here instead of polling the command status: wait() resolves with the first row
+  // that satisfies `until` (default: a terminal status) or null at timeoutMs (a one-shot timer, not a poll). A row pushed before
+  // wait() was called still counts, because the push can overtake the POST response. Nothing here reads the network.
+  const TERMINAL_COMMAND = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
+  function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000 } = {}) {
+    const waiters = new Map(), seen = new Map();
+    const isTerminal = (command) => TERMINAL_COMMAND.has(command?.status);
+    const trim = () => {
+      const limit = now() - keepMs;
+      for (const [id, entry] of seen) if (entry.at < limit || seen.size > keep) seen.delete(id); else break;
+    };
+    return {
+      isTerminal,
+      deliver(data) {
+        const command = data?.command ? { ...data.command,
+          ...(data.controller ? {controller: data.controller} : {}),
+          ...(data.snapshot ? {snapshot: data.snapshot} : {}) } : null;
+        const id = String(command?.commandId ?? data?.commandId ?? '');
+        if (!id || !command) return false;
+        seen.delete(id); seen.set(id, { command, at: now() });
+        trim();
+        for (const listener of [...(waiters.get(id) ?? [])]) listener(command);
+        return true;
+      },
+      latest: (commandId) => seen.get(String(commandId))?.command ?? null,
+      forget(commandId) { seen.delete(String(commandId)); },
+      wait(commandId, { timeoutMs = 60_000, until = isTerminal, onUpdate = null } = {}) {
+        const id = String(commandId);
+        return new Promise((resolve) => {
+          let timer = null;
+          const finish = (value) => { clearTimer(timer); waiters.get(id)?.delete(listener); if (!waiters.get(id)?.size) waiters.delete(id); resolve(value); };
+          const listener = (command) => { onUpdate?.(command); if (until(command)) finish(command); };
+          if (!waiters.has(id)) waiters.set(id, new Set());
+          waiters.get(id).add(listener);
+          timer = setTimer(() => finish(null), timeoutMs);
+          const earlier = seen.get(id)?.command;
+          if (earlier) listener(earlier);
+        });
+      },
+    };
+  }
+
+  root.StateDelta = { project, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

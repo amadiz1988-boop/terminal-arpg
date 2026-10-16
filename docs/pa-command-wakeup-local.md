@@ -122,8 +122,13 @@ variable, decimal 1..65535 on both processes. Unset, zero or invalid disables
 notifications. Choose a free port different from `PERSISTENT_AGENT_WAKE_PORT`.
 This source change does not enable either variable in a deployed launcher.
 
-The UDP payload is exactly ASCII `PA_RESULT_V1`, sent to and received on
-127.0.0.1. It contains no command ID, status, receipt or authority. A terminal
+The UDP payload is exactly ASCII `PA_RESULT_V1` (Native default) or `PA_RESULT_V2 <char_id>`
+(one space, decimal id without leading zero, at most 10 digits, nothing after it), sent to and
+received on 127.0.0.1. V2 names only the character whose state changed; the dashboard
+then wakes only that character's state-stream viewers. V1 has no id and wakes only
+characters with an in-flight command hint (no cid-less wake of every viewer). Any other
+payload (extra bytes, trailing space/newline, leading zero, non-digit, two ids, oversized)
+is ignored. Neither form contains a command ID, status, receipt or authority. A terminal
 command write signals only after successful persistence; transaction notifications
 are coalesced until COMMIT and discarded on rollback or failed COMMIT. All active
 Web waiters may re-read their own authorized command row when a hint arrives.

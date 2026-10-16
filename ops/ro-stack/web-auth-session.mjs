@@ -1,4 +1,4 @@
-import { ACTIVE_ACCOUNT_SQL, sessionRecheckExpiry } from './web-auth-throttle.mjs';
+import { ACTIVE_ACCOUNT_SQL } from './web-auth-throttle.mjs';
 import {
   SUPPORT_SESSION_CREATED_FROM,
   SUPPORT_SESSION_MODE,
@@ -16,14 +16,24 @@ export function createWebAuthSession(deps) {
   async function sessionAccount(request) {
     const token = deps.cookie(request, 'ro_session');
     if (!token) return null;
-    const now = clock(),
-      hash = deps.tokenHash(token),
-      cached = deps.sessionCache.get(hash);
-    if (cached && cached.expiresAt > now) {
-      if (cached.account?.supportSessionId)
-        await deps.recordSupportUsed(deps.supportContextFromAccount(cached.account), request);
-      return cached.account;
-    }
+    const hash = deps.tokenHash(token), cached = deps.sessionCache.get(hash);
+    if (!cached) return null;
+    if (cached.expiresAt <= clock()) { invalidate(hash); return null; }
+    if (cached.account?.supportSessionId)
+      await deps.recordSupportUsed(deps.supportContextFromAccount(cached.account), request);
+    return cached.account;
+  }
+
+  function invalidate(hash) {
+    deps.sessionCache.delete(hash);
+    deps.closeSession?.(hash);
+  }
+
+  // Only login / initial connect / reconnect may consult web_sessions.
+  async function connectAccount(request) {
+    const token = deps.cookie(request, 'ro_session');
+    if (!token) return null;
+    const now = clock(), hash = deps.tokenHash(token), cached = deps.sessionCache.get(hash);
     const output =
       await deps.sql(`SELECT l.account_id,l.userid,l.sex,c.char_id,c.name,c.char_num,c.hair,c.hair_color,s.expires_at,j.value,c.class,c.base_level,c.job_level,
     s.support_session_id,s.actor_admin_id,s.effective_char_id,s.support_reason,s.support_mode,s.created_from,s.created_at,s.support_revoked_at
@@ -31,7 +41,7 @@ export function createWebAuthSession(deps) {
     LEFT JOIN \`char\` c ON c.account_id=l.account_id AND ((s.support_session_id IS NOT NULL AND c.char_id=s.effective_char_id) OR (s.support_session_id IS NULL AND c.char_num=0))
     LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0
     WHERE s.token_hash='${hash}' AND ${ACTIVE_ACCOUNT_SQL} LIMIT 1;`);
-    if (!output) return null;
+    if (!output) { invalidate(hash); return null; }
     const row = output.split('\t');
     const expiresAt = Number(row[8]);
     const supportSessionId = row[13] && row[13] !== 'NULL' ? row[13] : null;
@@ -58,7 +68,7 @@ export function createWebAuthSession(deps) {
           occurredAt: now,
         }).catch(() => {});
       }
-      deps.sessionCache.delete(hash);
+      invalidate(hash);
       return null;
     }
     const account = {
@@ -85,7 +95,7 @@ export function createWebAuthSession(deps) {
       account.supportCreatedAt = Number(row[19]);
       account.supportExpiresAt = expiresAt;
     }
-    deps.sessionCache.set(hash, { account, expiresAt: sessionRecheckExpiry(expiresAt, now) });
+    deps.sessionCache.set(hash, { account, expiresAt });
     if (account.supportSessionId) await deps.recordSupportUsed(deps.supportContextFromAccount(account), request);
     else if (!cached) deps.noteWebActivity(account.accountId);
     return account;
@@ -102,5 +112,5 @@ export function createWebAuthSession(deps) {
     }
   }
 
-  return { allowLogin, sessionAccount, attemptLogin };
+  return { allowLogin, sessionAccount, connectAccount, invalidate, attemptLogin };
 }

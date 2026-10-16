@@ -346,7 +346,7 @@ export class PaNotifyRelay {
   mirror(characterId) {
     const channel = this.channels.get(characterId);
     if (!channel || channel.awaitingFull || channel.epoch === null) return null;
-    return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt };
+    return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt };
   }
 
   terminal(characterId) {
@@ -401,12 +401,23 @@ export class PaNotifyRelay {
 
   handle(event) {
     const channel = isObject(event) ? this.channels.get(Number(event.cid)) : null;
+    // TODO(#55): reserved auxiliary Native push contract. These events do not
+    // advance the full/delta sequence. No DB projection is fetched for them.
+    if (channel && event.v === 1 && ['position', 'command', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary', 'reset'].includes(event.t)) {
+      if (channel.awaitingFull || channel.gone || event.epoch !== channel.epoch) { this.metrics.dropped += 1; return; }
+      if (event.t === 'position' && (!Number.isFinite(event.x) || !Number.isFinite(event.y) || !Number.isFinite(event.sentAt) || typeof event.map !== 'string')) { this.metrics.dropped += 1; return; }
+      if (event.t === 'command' && (!isObject(event.command) || event.command.charId !== channel.cid || typeof event.command.commandId !== 'string')) { this.metrics.dropped += 1; return; }
+      this.emit({ ...event, type: event.t, cid: channel.cid });
+      return;
+    }
     const valid = channel && event.v === 1 && typeof event.epoch === 'string' && event.epoch &&
       Number.isSafeInteger(event.seq) && event.seq >= 0 && isObject(event.f) && (event.t === 'full' || event.t === 'delta');
     if (channel && event.v === 1 && event.t === 'gone' && typeof event.epoch === 'string' && event.epoch && Number.isSafeInteger(event.seq) && event.seq >= 0) { this.handleGone(channel, event); return; }
     if (!valid) { this.metrics.dropped += 1; return; }
     this.metrics.events += 1;
     const now = this.clock();
+    // Native send time (ms epoch) kept apart from the receive time: a late-arriving old sample must not look new.
+    const sent = Number.isFinite(event.ts) && event.ts > 1e12 && event.ts <= now ? event.ts : now;
     if (event.t === 'full') {
       // A full older than what the mirror already applied (same epoch) is stale.
       if (channel.epoch === event.epoch && (event.seq < channel.seq || (channel.gone && event.seq === channel.seq))) { this.metrics.dropped += 1; return; }
@@ -418,8 +429,9 @@ export class PaNotifyRelay {
       if (channel.retry) { this.clearTimer(channel.retry); channel.retry = null; }
       channel.updatedAt = now;
       channel.changedAt = Object.fromEntries(Object.keys(event.f).map(key => [key, now]));
+      channel.sentAt = Object.fromEntries(Object.keys(event.f).map(key => [key, sent]));
       channel.ring = [];
-      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f });
+      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt });
       return;
     }
     if (channel.gone) { this.metrics.dropped += 1; return; }
@@ -441,7 +453,7 @@ export class PaNotifyRelay {
       this.resync(channel, 'gap', channel.seq + 1, event.seq);
       return;
     }
-    for (const key of Object.keys(event.f)) if (JSON.stringify(channel.f?.[key]) !== JSON.stringify(event.f[key])) (channel.changedAt ??= {})[key] = now;
+    for (const key of Object.keys(event.f)) if (JSON.stringify(channel.f?.[key]) !== JSON.stringify(event.f[key])) { (channel.changedAt ??= {})[key] = now; (channel.sentAt ??= {})[key] = sent; }
     channel.f = mergeFields(channel.f, event.f);
     channel.seq = event.seq;
     channel.updatedAt = now;

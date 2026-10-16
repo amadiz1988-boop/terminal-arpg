@@ -1,4 +1,12 @@
+import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 // G8L-211: shared fixtures for the notify relay / broker tests.
+let actionSerial = 0;
+// A result hint has no read budget of its own. Model an explicit queued action
+// before exercising its one result read in latency/concurrency fixtures.
+export function wakeForAction(broker, characterId) {
+  broker.expectWake(characterId, `fixture-action-${++actionSerial}`);
+  broker.wake({ characterId });
+}
 export class FakeTransport {
   constructor() {
     this.subs = new Set();
@@ -75,4 +83,12 @@ export class FakeHubTransport extends FakeTransport {
     for (const fn of this.stateListeners) fn(true);
     for (const [cid, token] of this.tokens) this.subscribe(cid, token, true);
   }
+}
+
+// Use the real push relay for queue/admission fixtures that previously exercised
+// the removed non-delta adapter. Each subscription gets a Native baseline.
+export function nativeTestRelay() {
+  const relay = new PaNotifyRelay({transport: new FakeHub().connect()});
+  relay.transport.up(true);
+  return relay;
 }

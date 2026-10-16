@@ -1,9 +1,11 @@
+import {createQueryCounter, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
 import {readJobChangeModel, readJobChangeReadback} from './dashboard/job-change-server.mjs';
-import {newCharacterSql, createDirectAutoFarm, SOUTH_GATE_FARM_MAP, DIRECT_FARM_GRANT, DIRECT_FARM_DONE_GRANT}
+import {newCharacterSql}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
@@ -25,7 +27,7 @@ import { execFile } from 'node:child_process';
 import { ensureGuardedColumn } from './guarded-column-alter.mjs';
 import { createOpsControlPlane } from './ops-control-plane.mjs';
 import { createDashboardDatabase } from './dashboard-db.mjs';
-import { installUnhandledRejectionLogging, nonOverlappingTask, startBackgroundInterval } from './dashboard-background.mjs';
+import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboard-background.mjs';
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
@@ -89,7 +91,6 @@ import {
 } from 'node:perf_hooks';
 import { gzipSync, gunzipSync, inflateSync } from 'node:zlib';
 import {
-  automationRecoveryCandidates,
   isApprovedIsolatedDatabaseName,
   isIsolatedTestMode,
   isolatedWorkerStartRejection,
@@ -257,7 +258,7 @@ import {
   CombatSseRollout,
   gateCombatSseForServerAgent,
 } from './combat-sse.mjs';
-import { StateSseBroker, StateSseRollout } from './state-sse.mjs';
+import { StateSseBroker, StateSseRollout, wakeLoadLimit } from './state-sse.mjs';
 import { createPaNotifyRelayFromEnv } from './pa-notify-relay.mjs';
 import {
   CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
@@ -450,19 +451,34 @@ const tracedCharacterProjection = (options, builder) =>
 const combatSseRollout = new CombatSseRollout({
   configPath: combatSseRolloutPath,
 });
-const combatSseBroker = new CombatSseBroker({
-  loadFrame: loadCombatSseFrame,
-});
+const combatSseBroker = new CombatSseBroker();
 const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath });
 // G8L-211: Native TCP hub relay; null without PERSISTENT_AGENT_EVENT_PORT. It connects only
-// when the rollout `delta` flag (default false) is on and a viewer subscribes.
+// when the rollout `delta` flag (default true) is on and a viewer subscribes.
 const stateSseBroker = new StateSseBroker({
   loadState: loadStateSsePayload,
   checkChanges: readStateSseFingerprints,
+  // The stream renews the viewer's presence lease itself (no client heartbeat, no DB read): marker/registry work only.
+  onViewerHeartbeat: (viewer) => {
+    const interest = webViewerRegistry.current(viewer.characterId, viewer.presenceId);
+    if (interest) void updateWebPresence({ accountId: viewer.accountId, characterId: viewer.characterId }, viewer.presenceId, interest).catch(() => {});
+  },
   relay: createPaNotifyRelayFromEnv(),
   settingsProvider: () => stateSseRollout.settings(),
+  trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
+  maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
-persistentAgentResultWake.listen(() => stateSseBroker.wake());
+const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id)});
+// TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
+stateSseBroker.relay?.onEvent((event) => {
+  pushReadModel.accept(event);
+  if (event.type === 'gameplay' && event.combatFrame)
+    combatSseBroker.publish(event.cid, event.combatFrame);
+});
+// PA_RESULT_V2 names the character (wake only that one); PA_RESULT_V1 has no id (hint-targeted fallback, r12).
+persistentAgentResultWake.listen((hint) => {
+  stateSseBroker.wake({ characterId: hint?.characterId ?? null });
+});
 let rathenaMapCachePromise = null;
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const rankingClassIds = new Set([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
@@ -1010,7 +1026,7 @@ const discordAccountAuth = createDiscordAccountAuth({
   store: discordIdentityStore,
   provisionAccount: provisionOAuthAccount,
   env: process.env,
-  invalidateSession: (hash) => sessionCache.delete(hash),
+  invalidateSession: (hash) => webAuthSession.invalidate(hash),
 });
 const discordRouteHandler = createDiscordRouteHandler({
   auth: discordAccountAuth,
@@ -1026,7 +1042,7 @@ const googleAccountAuth = createGoogleAccountAuth({
   store: googleIdentityStore,
   env: process.env,
   provisionAccount: provisionOAuthAccount,
-  invalidateSession: (hash) => sessionCache.delete(hash),
+  invalidateSession: (hash) => webAuthSession.invalidate(hash),
 });
 const googleRouteHandler = createGoogleRouteHandler({
   auth: googleAccountAuth,
@@ -1152,6 +1168,7 @@ function eventLoopLagSummary({ reset = false } = {}) {
   return summary;
 }
 
+const databaseQueryCounter = createQueryCounter();
 const databaseMetrics = {
   total: 0,
   errors: 0,
@@ -1168,6 +1185,7 @@ async function executeSql(statement) {
   databaseMetrics.total += 1;
   recordRate(databaseMetrics.rates);
   try {
+    databaseQueryCounter.count(statement);
     return (await databasePool.queryText(statement)).trim();
   } catch (error) {
     databaseMetrics.errors += 1;
@@ -1204,7 +1222,7 @@ const opsControlPlane = createOpsControlPlane({
   dashboardPort: Number(port),
   sql,
 });
-opsControlPlane.start();
+// Ops status is sampled on explicit Admin requests only (G8L-211).
 
 async function readQuestAuthority({ charId, accountId, questId, adapterId }) {
   const requestedQuestId = Number.isSafeInteger(Number(questId)) && Number(questId) > 0
@@ -1422,7 +1440,7 @@ async function consumeQuestRuntimeCallbacks() {
     questCallbackPumpActive = false;
   }
 }
-startBackgroundInterval(consumeQuestRuntimeCallbacks, 1_000, 'QUEST_CALLBACK_PUMP_FAILED');
+// Retired no-op Quest callback pump removed (G8L-211).
 
 async function readQuestRuntimeForAccount(account) {
   try {
@@ -2107,22 +2125,9 @@ async function nativeDeathSupplyServicePlan(account) {
 // True when the character is owned by the native SERVER_AGENT controller. Used
 // by the combat terminal to pick the native Event Ledger source instead of the
 // OpenKore worker text log. Tolerates a missing read model and never throws.
-async function characterIsServerAgentControlled(account) {
-  const charId = Number(account?.characterId);
-  const accountId = Number(account?.accountId);
-  if (!Number.isSafeInteger(charId) || charId <= 0) return false;
-  if (!Number.isSafeInteger(accountId) || accountId <= 0) return false;
-  try {
-    const live = await readPersistentAgentLiveStatusRow(charId);
-    return (
-      live?.charId === charId &&
-      live?.accountId === accountId &&
-      live?.controlOwner === SERVER_AGENT_OWNER &&
-      live?.ownershipState === SERVER_AGENT_OWNER
-    );
-  } catch {
-    return false;
-  }
+function characterIsServerAgentControlled(account) {
+  const f = stateSseBroker.relay?.mirror(Number(account?.characterId))?.f;
+  return Boolean(f && f.owner === SERVER_AGENT_OWNER && f.own === SERVER_AGENT_OWNER);
 }
 
 // Native SERVER_AGENT combat terminal source. A SERVER_AGENT-owned character
@@ -2371,52 +2376,10 @@ function parseLiveQuestRows(output) {
 // Captured by the map-server from the exact strings the native script VM emits.
 // The Web only presents it and returns the chosen index over the generic dialog
 // command; it never reconstructs NPC rules, cost or text.
-function persistentAgentDialogSchemaUnavailable(error) {
-  return /persistent_agent_live_dialog.*(?:doesn't exist|does not exist)|Unknown table/i.test(
-    String(error?.message ?? error),
-  );
-}
-
 function decodeHexText(value) {
   const hex = String(value ?? '').trim();
   if (!hex) return '';
   return Buffer.from(hex, 'hex').toString('utf8');
-}
-
-function parseLiveDialogRow(output) {
-  const line = String(output ?? '').split(/\r?\n/)[0];
-  if (!line) return null;
-  const row = line.split('\t');
-  if (row.length < 11) return null;
-  return {
-    active: row[0] === '1',
-    npcId: Number(row[1]),
-    npcName: decodeHexText(row[2]),
-    npcMap: decodeHexText(row[3]),
-    phase: decodeHexText(row[4]),
-    message: decodeHexText(row[5]),
-    menuOptions: decodeHexText(row[6]),
-    menuCount: Number(row[7]),
-    canNext: row[8] === '1',
-    canClose: row[9] === '1',
-    waitingForInput: row[10] === '1',
-  };
-}
-
-async function readServerAgentDialog(charId) {
-  const numericCharId = Number(charId);
-  if (!Number.isSafeInteger(numericCharId) || numericCharId <= 0) return null;
-  try {
-    // HEX() keeps tabs/newlines inside the script text from corrupting the
-    // line-based CLI read; the Web decodes them back to the exact emitted text.
-    const output = await sql(
-      `SELECT active,npc_id,HEX(COALESCE(npc_name,'')),HEX(COALESCE(npc_map,'')),HEX(COALESCE(phase,'NONE')),HEX(COALESCE(message,'')),HEX(COALESCE(menu_options,'')),menu_count,can_next,can_close,waiting_for_input FROM persistent_agent_live_dialog WHERE char_id=${numericCharId} LIMIT 1;`,
-    );
-    return parseLiveDialogRow(output);
-  } catch (error) {
-    if (persistentAgentDialogSchemaUnavailable(error)) return null;
-    throw error;
-  }
 }
 
 function splitNativeDialogMenu(options) {
@@ -2557,7 +2520,7 @@ async function applyLiveStatusToCharacter(account, character) {
     return { character, liveStatus: null };
   let controller;
   try {
-    controller = await readCharacterControllerStatus(account, charId);
+    controller = pushedControllerStatus(account);
   } catch {
     return { character, liveStatus: null };
   }
@@ -2602,144 +2565,22 @@ async function applyLiveStatusToCharacter(account, character) {
   };
 }
 
-// Live snapshot resolution order:
-//   1. existing OpenKore worker status.json (non-canary path, unchanged)
-//   2. SERVER_AGENT live-status read model (fresh only)
-//   3. null (caller keeps save-driven values)
-async function currentCharacterLiveSnapshot(account, id, maximumAgeMs) {
-  const charId = Number(account?.characterId);
-  if (!Number.isSafeInteger(charId) || charId <= 0) return null;
-  let controller;
-  try {
-    controller = await readCharacterControllerStatus(account, charId);
-  } catch {
-    return null;
-  }
-  const isServerAgent =
-    controller.available && controller.controller === SERVER_AGENT_OWNER;
-  // P2-OPENKORE-EXIT-MAINLINE (rows 11/38): OpenKore status.json is never an
-  // authority in production. A SERVER_AGENT character resolves through the
-  // Persistent Agent read model below; a legacy OPENKORE controller or any
-  // unreadable agent state fails closed instead of falling back to status.json.
-  if (!isServerAgent) {
-    if (runtimeMode !== 'isolated-test') return null;
-    const openkoreSnapshot = await currentStatusSnapshot(id, maximumAgeMs);
-    return openkoreSnapshot ?? null;
-  }
-  const live = controller.liveStatus;
-  if (!live?.available || !live.fresh) return null;
-  // Concurrent read wave: the stored character row, the authoritative read
-  // model and the live dialog are independent reads. Serializing them would
-  // make the rapid minimap poll path pay one Database CLI round trip per step.
-  const [stored, readModel, dialog] = await Promise.all([
-    queryCharacter(account.accountId),
-    readServerAgentReadModel(charId),
-    readServerAgentDialog(charId),
-  ]);
-  if (!stored) return null;
-  const revision = Number(live.revision ?? 0);
-  const characterModel = readModel?.character ?? null;
-  const inventoryGeneration = Number(
-    characterModel?.inventoryGeneration ?? revision,
-  );
-  const jobId = Number(characterModel?.classId ?? stored.classId);
-  const inventory = readModel ? serverAgentInventoryItems(readModel, jobId) : [];
-  const skills = (readModel?.skills ?? []).map((skill) => ({
-    // Authoritative rAthena skill id, needed so an explicit skill-point command
-    // can target the same skill the Web is showing. The prerequisite/tree
-    // authority stays server-side; this is projection identity only.
-    id: skill.skillId,
-    handle: skill.handle,
-    level: skill.level,
-    upgradable: skill.upgradable,
-  }));
-  const basicSkill = skills.find((skill) => skill.handle === 'NV_BASIC');
-  const monsters = (readModel?.entities ?? [])
-    .filter((entity) => entity.kind === 'MONSTER')
-    .map((entity) => ({
-      id: entity.entityId,
-      mobId: entity.classId,
-      x: entity.x,
-      y: entity.y,
-      hp: entity.hp,
-    }));
-  const players = (readModel?.entities ?? [])
-    .filter((entity) => entity.kind === 'PLAYER')
-    .map((entity) => ({
-      id: entity.entityId,
-      x: entity.x,
-      y: entity.y,
-      name: entity.name,
-    }));
-  const questMissions = (readModel?.quests ?? [])
-    .filter((quest) => Number(quest.state) === 1 && Number(quest.goal) > 0)
-    .map((quest) => ({
-      mobId: quest.mobId,
-      mobName: null,
-      count: quest.count,
-      goal: quest.goal,
-    }));
-  return {
-    // Authoritative state timestamp: the live-status age is computed from the
-    // mapper's updated_at, so the minimap freshness shows real state age instead
-    // of a fabricated "just now".
-    updatedAt: Number.isFinite(Number(live.ageMs))
-      ? Date.now() - Math.max(0, Number(live.ageMs))
-      : Date.now(),
-    name: stored.name,
-    jobId,
-    baseLevel: Number(characterModel?.baseLevel ?? stored.baseLevel),
-    jobLevel: Number(characterModel?.jobLevel ?? stored.jobLevel),
-    baseExp: Number(characterModel?.baseExp ?? stored.baseExp),
-    jobExp: Number(characterModel?.jobExp ?? stored.jobExp),
-    baseExpMax: characterModel?.baseExpMax ?? null,
-    jobExpMax: characterModel?.jobExpMax ?? null,
-    baseLevelMaxed: characterModel?.baseLevelMaxed === true,
-    jobLevelMaxed: characterModel?.jobLevelMaxed === true,
-    zeny: live.zeny,
-    hp: live.hp,
-    maxHp: live.maxHp,
-    sp: live.sp,
-    maxSp: live.maxSp,
-    weight: live.weight,
-    maxWeight: live.maxWeight,
-    statusPoint: Number(characterModel?.statusPoint ?? stored.statusPoint),
-    skillPoint: Number(characterModel?.skillPoint ?? stored.skillPoint),
-    str: Number(characterModel?.str ?? stored.str),
-    agi: Number(characterModel?.agi ?? stored.agi),
-    vit: Number(characterModel?.vit ?? stored.vit),
-    int: Number(characterModel?.int ?? stored.int),
-    dex: Number(characterModel?.dex ?? stored.dex),
-    luk: Number(characterModel?.luk ?? stored.luk),
-    basicSkillLevel: Number(basicSkill?.level ?? 0),
-    basicSkillUpgradable: Number(basicSkill?.upgradable ?? 0),
-    map: live.map ?? stored.map,
-    playerX: live.x,
-    playerY: live.y,
-    inventory,
-    skills,
-    monsters,
-    players,
-    questMissions,
-    webViewMode: 'live',
-    webInterest: 'SERVER_AGENT_LIVE',
-    serverAgentReadModel: true,
-    npcDialog: serverAgentNpcDialog(dialog),
-    domainRevisions: {
-      live: revision,
-      stat: revision,
-      combat: revision,
-      inventory: inventoryGeneration,
-      quest: revision,
-    },
-    includedDomains: ['stat', 'combat', 'inventory', 'quest'],
-    source: LIVE_STATUS_SOURCE,
-    liveSource: LIVE_STATUS_SOURCE,
-    runtimePhase: live.phase,
-    supplyPhase: live.supplyPhase ?? null,
-    supplyItemId: live.supplyItemId,
-    supplyItemAmount: live.supplyItemAmount,
-  };
+// Live observation is the accepted Native mirror, including pushed dialog/cold fields.
+// Missing Native fields stay unavailable (#55); a viewer never fans out into DB reads.
+function pushedControllerStatus(account) {
+  const f = stateSseBroker.relay?.mirror(Number(account.characterId))?.f;
+  const snapshot = pushReadModel.snapshot(account);
+  return {available: Boolean(f), controller: f?.owner ?? null, agentMode: f?.mode ?? null,
+    revision: f?.rev ?? null, liveStatus: snapshot ? {available: true, fresh: true,
+      resident: f.resident === true || f.resident === 1, revision: f.rev ?? null,
+      freshness: {authoritativeAt: snapshot.updatedAt}, hp: snapshot.hp, maxHp: snapshot.maxHp,
+      sp: snapshot.sp, maxSp: snapshot.maxSp, zeny: snapshot.zeny, phase: snapshot.runtimePhase,
+      updatedAt: snapshot.updatedAt, ageMs: Math.max(0, Date.now() - snapshot.updatedAt),
+      supplyItemId: snapshot.supplyItemId, supplyItemAmount: snapshot.supplyItemAmount,
+      map: snapshot.map, x: snapshot.playerX, y: snapshot.playerY} : null};
+}
+async function currentCharacterLiveSnapshot(account, _id, _maximumAgeMs) {
+  return pushReadModel.snapshot(account);
 }
 // ---------------------------------------------------------------------------
 
@@ -2823,7 +2664,8 @@ async function queueCanaryAutomation(account, controller, body) {
           { includeFarmTarget: true });
         if ((hadPending || persisted?.targetMap) && current.available && current.controller === SERVER_AGENT_OWNER &&
             current.agentMode === 'PERSISTENT_IDLE')
-          return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED' };
+          return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED',
+            ownership: await getOwnershipStatus(account, charId), controller: current };
         return queueCanaryAutomation(account, current, body);
       });
     }
@@ -2877,6 +2719,10 @@ async function queueCanaryAutomation(account, controller, body) {
   return {
     executor: SERVER_AGENT_OWNER,
     command,
+    ...(action === W1_ACTION.STOP_FARM ? {
+      ownership: await getOwnershipStatus(account, charId),
+      controller: await readCharacterControllerStatus(account, charId, {includeFarmTarget: true}),
+    } : {}),
   };
 }
 
@@ -3115,146 +2961,6 @@ async function tryResumePaidFarmSwitch(account, intent, ownership, live) {
   });
   return command;
 }
-
-// A Dashboard restart must not erase a player-confirmed map change between
-// START_NAVIGATION and the arrival-triggered START_FARM. The intent file is
-// only a durable handoff marker; route resolution and commands remain on the
-// existing coordinator and native command contract.
-async function reconcilePersistedRelocations(selectedRow = null) {
-  if (isolatedTestMode) return;
-  let rows;
-  try {
-    rows = selectedRow ?? await sql(
-        "SELECT char_id,account_id,agent_mode FROM persistent_agent_state WHERE control_owner='SERVER_AGENT' AND ownership_state='SERVER_AGENT' AND agent_enabled=1 AND agent_mode IN ('PERSISTENT_IDLE','AUTO_FARM');",
-    );
-  } catch (error) {
-    if (agentStateSchemaUnavailable(error)) return;
-    throw error;
-  }
-  for (const line of String(rows ?? '').split(/\r?\n/)) {
-    if (!line) continue;
-    const [charIdText, accountIdText] = line.split('\t');
-    const charId = Number(charIdText);
-    const accountId = Number(accountIdText);
-    if (!farmOperations.owns(charId)) {
-      await farmOperations.run(charId, () => reconcilePersistedRelocations(line))
-        .catch((error) => { if (error.message !== 'farm_intent_cancelled') throw error; });
-      continue;
-    }
-    if (!Number.isSafeInteger(charId) || charId <= 0 ||
-        !Number.isSafeInteger(accountId) || accountId <= 0 ||
-        pendingRelocations.has(charId) ||
-        persistedRelocationRecoveryRunning.has(charId))
-      continue;
-    const intent = await readPersistedRelocation(accountId);
-    if (!intent || intent.cancelled || (intent.characterId && intent.characterId !== charId)) continue;
-    persistedRelocationRecoveryRunning.add(charId);
-    try {
-      const account = { accountId, characterId: charId };
-      const controller = await readCharacterControllerStatus(account, charId, {
-        includeFarmTarget: false,
-      });
-      if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
-        continue;
-      const live = controller.liveStatus ?? null;
-      const currentMap = live?.fresh && live.map ? String(live.map) : null;
-      if (!currentMap) continue;
-      if (nativeSupplyPolicyCommandEnabled && intent.kind === 'world-map-farm') {
-        const ownership = await getOwnershipStatus(account, charId).catch(() => null);
-        if (!ownership) continue;
-        const receipt = ownership.targetRules?._pendingFarmSwitch;
-        if (currentMap === intent.targetMap && controller.agentMode === 'AUTO_FARM' &&
-            !receipt) {
-          await clearPersistedRelocation(account);
-          continue;
-        }
-        if (receipt?.targetMap === intent.targetMap &&
-            (receipt.stage === 'ARRIVED_PAID' ||
-              receipt.stageBeforeBlock === 'ARRIVED_PAID')) {
-          if (!intent.paidResumeAttempted)
-            await tryResumePaidFarmSwitch(account, intent, ownership, live);
-          continue; // Native owns this paid arrival; never repeat transactions.
-        }
-        if (intent.paidResumeAttempted ||
-            !mayRetryFarmSwitch(intent, Number(controller.revision)))
-          continue;
-      }
-      if (controller.agentMode === 'AUTO_FARM' &&
-          intent.kind !== 'world-map-farm' && intent.kind !== 'world-map-town')
-        continue;
-      if (currentMap === intent.targetMap) {
-        if (intent.kind === 'world-map-town') {
-          await clearPersistedRelocation(account);
-          continue;
-        }
-        if (intent.kind === 'world-map-farm') {
-          if (farmSwitchReachedTarget({ currentMap, targetMap: intent.targetMap,
-            mode: controller.agentMode })) {
-            await clearPersistedRelocation(account);
-            continue;
-          }
-          if (nativeSupplyPolicyCommandEnabled) {
-            const preflight = await readFarmMapSupplyPreflight(account, controller);
-            if (!preflight.allowed) {
-              if (preflight.reason === 'SUPPLY_REQUIRED')
-                await queuePlayerWorldMapTeleport(account, controller,
-                  intent.targetMap, 'farm', { recovering: true });
-              continue;
-            }
-          }
-          const row = worldMapTeleportCatalog.get(intent.targetMap);
-          if (!row?.farmSelectionAvailable) {
-            await clearPersistedRelocation(account);
-            continue;
-          }
-          await writeJsonAtomic(join(instancesRoot, instanceId(accountId), 'grind-target.json'), {
-            mapId: intent.targetMap, name: row.name ?? intent.targetMap,
-            levelRange: mapRoutingIndex.maps?.[intent.targetMap]?.levelRange ?? null,
-            source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now(),
-          });
-          observationConfigCache.delete(`grind:${accountId}`);
-        }
-        const farmPayload = { targetMap: intent.targetMap, lootEnabled: true,
-          survivalEnabled: true, deathRecoveryEnabled: true };
-        const command = intent.kind === 'world-map-farm'
-          ? await queueArrivedFarmActivation(account, intent, Number(controller.revision))
-          : await queueOwnershipCommand(account, charId,
-            { action: 'start_farm', expectedRevision: Number(controller.revision) }, farmPayload);
-        if (!command) continue;
-        pendingRelocations.set(charId, {
-          accountId, charId, targetMap: intent.targetMap,
-          stage: 'WAIT_FARM', commandId: command.commandId,
-          attempts: 0, busy: false,
-          deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
-        });
-      } else if (intent.kind === 'world-map-farm' || intent.kind === 'world-map-town') {
-        if (nativeSupplyPolicyCommandEnabled && intent.kind === 'world-map-farm' &&
-            (await readFarmMapSupplyPreflight(account, controller)).reason ===
-              'SUPPLY_PREFLIGHT_UNAVAILABLE')
-          continue;
-        await queuePlayerWorldMapTeleport(account, controller, intent.targetMap,
-          intent.kind === 'world-map-town' ? 'town' : 'farm', { recovering: true, requestId: intent.requestId });
-      } else {
-        await queuePlayerWorldMapTeleport(account, controller, intent.targetMap,
-          'farm', { recovering: true });
-      }
-    } catch (error) {
-      if (error.message === 'farm_intent_cancelled') continue;
-      console.warn(`WEB_RELOCATION_RECOVERY_BLOCKED char=${charId} reason=${error?.message ?? error}`);
-      if (intent.kind === 'world-map-farm') {
-        const state = await readAgentStateRow(charId).catch(() => null);
-        await writePersistedRelocation({ accountId, characterId: charId }, intent.targetMap,
-          'world-map-farm', { parentFarmMap: intent.parentFarmMap,
-            blockedReason: String(error?.message ?? 'SUPPLY_SERVICE_UNAVAILABLE'),
-            retryAfter: Date.now() + 300_000,
-            attemptRevision: Number(state?.revision ?? -1),
-            attempts: intent.attempts + 1 });
-      }
-    } finally {
-      persistedRelocationRecoveryRunning.delete(charId);
-    }
-  }
-}
 // The coordinator deadline is route-aware (relocation-policy.mjs). A flat budget
 // would abandon a multi-map Web relocation before the native navigation runtime
 // (120000 ms per route step) can legitimately arrive, so arrival would never
@@ -3274,440 +2980,6 @@ function relocationAccount(pending) {
 // Safety standby and legacy idle keep their selected map without auto-resuming.
 const deferredFarmResume = new Map(); // charId -> { revision, targetMap, retryAt, attempts }
 const deferredFarmResumeRunning = new Set();
-
-async function reconcileDeferredFarmRestores(selectedRow = null) {
-  if (isolatedTestMode) return;
-  let rows;
-  try {
-    rows = selectedRow ?? await sql(
-      "SELECT char_id,account_id,revision,target_map,target_rules FROM persistent_agent_state WHERE control_owner='SERVER_AGENT' AND ownership_state='SERVER_AGENT' AND agent_enabled=1 AND agent_mode='PERSISTENT_IDLE' AND target_map IS NOT NULL AND target_map<>'' AND target_rules IS NOT NULL AND target_rules<>'';",
-    );
-  } catch (error) {
-    if (agentStateSchemaUnavailable(error)) return;
-    throw error;
-  }
-  const seen = new Set();
-  for (const line of String(rows ?? '').split(/\r?\n/)) {
-    if (!line) continue;
-    const parts = line.split('\t');
-    const charId = Number(parts[0]);
-    const accountId = Number(parts[1]);
-    const revision = Number(parts[2]);
-    const targetMap = String(parts[3] ?? '');
-    const targetRules = parts.slice(4).join('\t');
-    if (!Number.isSafeInteger(charId) || charId <= 0 || !targetMap) continue;
-    if (!farmOperations.owns(charId)) {
-      await farmOperations.run(charId, () => reconcileDeferredFarmRestores(line))
-        .catch((error) => { if (error.message !== 'farm_intent_cancelled') throw error; });
-      seen.add(charId);
-      continue;
-    }
-    seen.add(charId);
-    // Stale-intent protection: a changed revision or target means the deferred
-    // intent is no longer the one we observed.
-    const snapshot = deferredFarmResume.get(charId);
-    if (snapshot && (snapshot.revision !== revision || snapshot.targetMap !== targetMap))
-      deferredFarmResume.delete(charId);
-    const state = deferredFarmResume.get(charId);
-    if (state && Date.now() < state.retryAt) continue;
-    // One relocation in flight per character (canonical coordinator + this loop).
-    if (pendingRelocations.has(charId) || deferredFarmResumeRunning.has(charId)) continue;
-    let intent = null;
-    try {
-      intent = JSON.parse(targetRules);
-    } catch {
-      intent = null;
-    }
-    // The persisted rules must still describe this exact target map.
-    if (!intent || String(intent.targetMap ?? '') !== targetMap) continue;
-    const restore = intent._farmRestore;
-    if (restore?.version !== 1 || restore.state !== 'DEFERRED' ||
-        restore.reason !== 'OFF_TARGET_MAP' || restore.targetMap !== targetMap ||
-        intent._farmContinuationCancelled || intent._pendingFarmSwitch) continue;
-    deferredFarmResumeRunning.add(charId);
-    try {
-      const account = { accountId, characterId: charId };
-      const cancellation = await readPersistedRelocation(accountId);
-      if (cancellation?.cancelled && cancellation.characterId === charId) continue;
-      const controller = await readCharacterControllerStatus(account, charId, {
-        includeFarmTarget: false,
-      });
-      // Player takeover / authority loss -> abort and yield.
-      if (!controller.available || controller.controller !== SERVER_AGENT_OWNER ||
-          controller.agentMode !== 'PERSISTENT_IDLE') {
-        deferredFarmResume.delete(charId);
-        continue;
-      }
-      if (Number(controller.revision) !== revision) continue; // wait for a stable snapshot
-      const live = await readPersistentAgentLiveStatusView(charId);
-      farmOperations.assertCurrent();
-      const currentMap = live?.fresh && live.map ? String(live.map) : null;
-      if (!currentMap) continue;
-      if (currentMap === targetMap) {
-        // Already home: resume the ORIGINAL intent, no relocation.
-        await queueOwnershipCommand(
-          account,
-          charId,
-          { action: 'start_farm', expectedRevision: revision },
-          {
-            targetMap,
-            lootEnabled: intent.lootEnabled === true,
-            survivalEnabled: intent.survivalEnabled === true,
-            deathRecoveryEnabled: intent.deathRecoveryEnabled === true,
-          },
-        );
-      } else {
-        await queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm');
-      }
-      deferredFarmResume.set(charId, {
-        revision,
-        targetMap,
-        retryAt: Date.now() + 15000,
-        attempts: 0,
-      });
-    } catch (error) {
-      if (error.message === 'farm_intent_cancelled') continue;
-      const attempts = Number(deferredFarmResume.get(charId)?.attempts ?? 0) + 1;
-      const backoff = Math.min(120000, 5000 * 2 ** Math.min(attempts, 5));
-      deferredFarmResume.set(charId, {
-        revision,
-        targetMap,
-        retryAt: Date.now() + backoff,
-        attempts,
-      });
-      console.warn(
-        `WEB_DEFERRED_RESUME_BLOCKED char=${charId} target=${targetMap} attempt=${attempts}: ${error?.message ?? error}`,
-      );
-      if (attempts > 6) deferredFarmResume.delete(charId); // bounded retry, never infinite
-    } finally {
-      deferredFarmResumeRunning.delete(charId);
-    }
-  }
-  for (const charId of [...deferredFarmResume.keys()])
-    if (!selectedRow && !seen.has(charId)) deferredFarmResume.delete(charId);
-}
-
-async function reconcileRelocations(selectedCharId = null) {
-  for (const [charId, pending] of [...pendingRelocations]) {
-    if (selectedCharId !== null && charId !== selectedCharId) continue;
-    if (!farmOperations.owns(charId)) {
-      await farmOperations.run(charId, () => reconcileRelocations(charId))
-        .catch((error) => { if (error.message !== 'farm_intent_cancelled') throw error; });
-      continue;
-    }
-    if (pending.busy) continue;
-      if (Date.now() > pending.deadline) {
-        pendingRelocations.delete(charId);
-        if (pending.stage === 'WAIT_PREPARED_FARM' ||
-            pending.stage === 'WAIT_PAID_FARM_RESUME') {
-          const account = relocationAccount(pending);
-          const [state, prior] = await Promise.all([
-            readAgentStateRow(charId).catch(() => null),
-            readPersistedRelocation(account.accountId).catch(() => null),
-          ]);
-          await writePersistedRelocation(account, pending.targetMap,
-            'world-map-farm', { parentFarmMap: pending.parentFarmMap,
-              blockedReason: pending.stage === 'WAIT_PAID_FARM_RESUME'
-                ? 'SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED'
-                : 'SUPPLY_SERVICE_TIMEOUT',
-              retryAfter: Date.now() + 300_000,
-              attemptRevision: Number(state?.revision ?? pending.commandRevision),
-              attempts: Math.min(3, (prior?.attempts ?? 0) + 1),
-              paidResumeAttempted: pending.stage === 'WAIT_PAID_FARM_RESUME' ||
-                prior?.paidResumeAttempted === true })
-            .catch((writeError) => console.warn(
-              `WEB_RELOCATION_INTENT_PERSIST_FAILED char=${charId}: ${writeError?.message ?? writeError}`));
-        } else {
-          await clearPersistedRelocation(relocationAccount(pending));
-        }
-      console.warn(`WEB_RELOCATION_TIMEOUT char=${charId} stage=${pending.stage}`);
-      continue;
-    }
-    pending.busy = true;
-    try {
-      const account = relocationAccount(pending);
-      const [stateRow, live, savePoint, dialog] = await Promise.all([
-        readAgentStateRow(charId),
-        readPersistentAgentLiveStatusView(charId),
-        readCharacterSavePoint(account.accountId, charId),
-        readServerAgentDialog(charId),
-      ]);
-      if (
-        !stateRow ||
-        String(stateRow.controlOwner ?? '') !== SERVER_AGENT_OWNER
-      ) {
-        pendingRelocations.delete(charId);
-        await clearPersistedRelocation(account);
-        continue;
-      }
-      const mode = String(stateRow.agentMode ?? '');
-      const currentMap = live?.fresh && live.map ? String(live.map) : null;
-      const revision = Number(stateRow.revision);
-
-      if (pending.stage === 'WAIT_PREPARED_FARM') {
-        const prepared = await getOwnershipCommand(account, charId, pending.commandId);
-        if (['REJECTED', 'FAILED'].includes(prepared.status)) {
-          console.warn(`WORLD_MAP_SUPPLY_BLOCKED char=${charId} reason=${prepared.reasonCode}`);
-          if (prepared.reasonCode === 'SUPPLY_RESTART_RETRY_REQUIRED' &&
-              currentMap === pending.targetMap) {
-            const [intent, ownership] = await Promise.all([
-              readPersistedRelocation(account.accountId),
-              getOwnershipStatus(account, charId),
-            ]);
-            if (intent && await tryResumePaidFarmSwitch(account, intent,
-              ownership, live)) continue;
-          }
-          pendingRelocations.delete(charId);
-          const previous = await readPersistedRelocation(account.accountId);
-          await writePersistedRelocation(account, pending.targetMap, 'world-map-farm', {
-            parentFarmMap: pending.parentFarmMap,
-            blockedReason: prepared.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE',
-            retryAfter: Date.now() + 300_000,
-            attemptRevision: revision,
-            attempts: (previous?.attempts ?? 0) + 1,
-            paidResumeAttempted: previous?.paidResumeAttempted === true,
-          });
-          continue;
-        }
-        if (prepared.status === 'CONFIRMED' && farmSwitchReachedTarget({
-          currentMap, targetMap: pending.targetMap, mode })) {
-          pendingRelocations.delete(charId);
-          await clearPersistedRelocation(account);
-        }
-      } else if (pending.stage === 'WAIT_PAID_FARM_RESUME') {
-        const resumed = await getOwnershipCommand(account, charId, pending.commandId);
-        if (['REJECTED', 'FAILED'].includes(resumed.status)) {
-          pendingRelocations.delete(charId);
-          await writePersistedRelocation(account, pending.targetMap,
-            'world-map-farm', { parentFarmMap: pending.parentFarmMap,
-              blockedReason: resumed.reasonCode ||
-                'SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED',
-              retryAfter: Date.now() + 300_000,
-              attemptRevision: revision, attempts: 3,
-              paidResumeAttempted: true });
-          continue;
-        }
-        if (resumed.status === 'CONFIRMED' && farmSwitchReachedTarget({
-          currentMap, targetMap: pending.targetMap, mode })) {
-          pendingRelocations.delete(charId);
-          await clearPersistedRelocation(account);
-        }
-      } else if (pending.stage === 'WAIT_WORLD_MAP_IDLE') {
-        const stopped = await getOwnershipCommand(account, charId, pending.commandId);
-        if (['REJECTED', 'FAILED'].includes(stopped.status)) {
-          console.warn(`WORLD_MAP_TELEPORT_BLOCKED char=${charId} reason=${stopped.reasonCode}`);
-          pendingRelocations.delete(charId);
-          if (stopped.reasonCode !== 'SUPPLY_REQUIRED')
-            await clearPersistedRelocation(account);
-          continue;
-        }
-        if (stopped.status !== 'CONFIRMED' || mode !== 'PERSISTENT_IDLE') continue;
-        const queued = await queueOwnershipCommand(account, charId,
-          { action: 'world_map_teleport', expectedRevision: revision,
-            commandId: teleportStepCommandId(pending.requestId, 'teleport') },
-          { targetMap: pending.targetMap, kind: pending.kind,
-            anchorX: pending.landing?.x ?? 0, anchorY: pending.landing?.y ?? 0,
-            ...(nativeSupplyPolicyCommandEnabled && pending.kind === 'farm'
-              ? { supplyPolicy: await loadNativeSupplyPolicy(account) } : {}) });
-        pending.commandId = queued.commandId;
-        pending.stage = 'WAIT_WORLD_MAP_ARRIVAL';
-        pending.attempts = 0;
-      } else if (pending.stage === 'WAIT_WORLD_MAP_ARRIVAL') {
-        const teleport = await getOwnershipCommand(account, charId, pending.commandId);
-        if (['REJECTED', 'FAILED'].includes(teleport.status)) {
-          console.warn(`WORLD_MAP_TELEPORT_BLOCKED char=${charId} reason=${teleport.reasonCode}`);
-          pendingRelocations.delete(charId);
-          if (teleport.reasonCode !== 'SUPPLY_REQUIRED')
-            await clearPersistedRelocation(account);
-          continue;
-        }
-        if (teleport.status !== 'CONFIRMED' || currentMap !== pending.targetMap ||
-            mode !== 'PERSISTENT_IDLE') continue;
-        if (pending.kind === 'town') {
-          pendingRelocations.delete(charId);
-          await clearPersistedRelocation(account);
-          continue;
-        }
-        const grindTargetPath = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
-        await writeJsonAtomic(grindTargetPath, pending.grindTarget);
-        observationConfigCache.delete(`grind:${Number(account.accountId)}`);
-        const farmCommand = await queueArrivedFarmActivation(account, pending, revision);
-        if (!farmCommand) continue;
-        pending.commandId = farmCommand.commandId;
-        pending.stage = 'WAIT_FARM';
-        pending.attempts = 0;
-      } else if (pending.stage === 'WAIT_START_FARM') {
-        if (mode !== 'PERSISTENT_IDLE' || currentMap !== pending.targetMap)
-          continue;
-        const command = await queueOwnershipCommand(
-          account,
-          charId,
-          { action: 'start_farm', expectedRevision: revision },
-          {
-            targetMap: pending.targetMap,
-            lootEnabled: true,
-            survivalEnabled: true,
-            deathRecoveryEnabled: true,
-          },
-        );
-        pending.commandId = command.commandId;
-        pending.stage = 'WAIT_FARM';
-        pending.attempts = 0;
-      } else if (pending.stage === 'WAIT_IDLE') {
-        if (mode !== 'PERSISTENT_IDLE') continue;
-        const navigationCommand = await queueOwnershipCommand(
-          account,
-          charId,
-          { action: 'start_navigation', expectedRevision: revision },
-          { route: pending.route },
-        );
-        if (pending.routeEngine)
-          console.info('WEB_WEIGHTED_NAVIGATION_QUEUED ' + JSON.stringify({
-            charId, commandId: navigationCommand.commandId,
-            targetMap: pending.targetMap, engine: pending.routeEngine,
-            sourceDigest: pending.sourceDigest, routeDigest: pending.routeDigest,
-          }));
-        pending.stage = 'WAIT_ARRIVAL';
-        pending.attempts = 0;
-      } else if (pending.stage === 'WAIT_ARRIVAL') {
-        if (currentMap !== pending.targetMap || mode !== 'PERSISTENT_IDLE')
-          continue;
-        const command = await queueOwnershipCommand(
-          account,
-          charId,
-          { action: 'start_farm', expectedRevision: revision },
-          {
-            targetMap: pending.targetMap,
-            lootEnabled: true,
-            survivalEnabled: true,
-            deathRecoveryEnabled: true,
-          },
-        );
-        pending.commandId = command.commandId;
-        if (pending.routeEngine)
-          console.info('WEB_WEIGHTED_FARM_QUEUED ' + JSON.stringify({
-            charId, commandId: command.commandId,
-            targetMap: pending.targetMap, engine: pending.routeEngine,
-            routeDigest: pending.routeDigest,
-          }));
-        pending.stage = 'WAIT_FARM';
-        pending.attempts = 0;
-      } else if (pending.stage === 'WAIT_FARM') {
-        if (mode === 'AUTO_FARM' && currentMap === pending.targetMap) {
-          await clearPersistedRelocation(account);
-          pendingRelocations.delete(charId);
-        } else if (pending.commandId) {
-          const acknowledged = await getOwnershipCommand(account, charId, pending.commandId);
-          if (['REJECTED', 'FAILED'].includes(acknowledged?.status)) {
-            console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=${acknowledged.reasonCode ?? acknowledged.status}`);
-            await clearPersistedRelocation(account);
-            pendingRelocations.delete(charId);
-          }
-        }
-      } else if (pending.stage === 'RELOCATION' && pending.relocationPlan) {
-        // Cross-region relocation: wait for authoritative progress (revision
-        // bump) between commands; one existing contract action at a time.
-        if (pending.commandPending) {
-          const acknowledged = await getOwnershipCommand(account, charId, pending.commandId);
-          if (['REJECTED', 'FAILED'].includes(acknowledged?.status)) {
-            console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=${acknowledged.reasonCode ?? acknowledged.status}`);
-            pendingRelocations.delete(charId);
-            await clearPersistedRelocation(account);
-            continue;
-          }
-          if (acknowledged?.status !== 'CONFIRMED') continue;
-        }
-        const currentStep = pending.relocationPlan.steps[pending.relocationProgress.index];
-        if (mode !== 'PERSISTENT_IDLE' && currentStep?.kind !== 'START_FARM')
-          continue;
-        pending.commandPending = false;
-        const stageIndex = pending.relocationProgress.index;
-        const step = pending.relocationPlan.steps[stageIndex];
-        const expanded = existingCommandsForStep(step, { kafra: pending.kafraContext });
-        if (expanded.missing) {
-          console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=kafra_dialog_failed missing=${expanded.missing ?? 'none'}`);
-          pendingRelocations.delete(charId);
-          continue;
-        }
-        const sent = pending.commandIndexByStage[stageIndex] ?? 0;
-        const observation = {
-          currentMap,
-          agentMode: mode,
-          savePoint: savePoint?.map ?? null,
-          dialogClosed: dialog != null && dialog.active !== true,
-          commandSequenceComplete: sent >= expanded.commands.length,
-        };
-        const next = nextRelocationAction(pending.relocationPlan,
-          pending.relocationProgress, observation);
-        if (next.reason) {
-          console.warn(`WEB_RELOCATION_BLOCKED char=${charId} reason=${next.reason}`);
-          pendingRelocations.delete(charId);
-          continue;
-        }
-        if (next.done) {
-          pendingRelocations.delete(charId);
-          await clearPersistedRelocation(account);
-          continue;
-        }
-        const needsNextCommand = relocationStageNeedsCommand(
-          step, pending.relocationProgress, sent, expanded.commands.length,
-        );
-        if (!next.action && !needsNextCommand)
-          continue; // waiting for an authoritative observation
-        if (sent >= expanded.commands.length)
-          continue; // stage commands sent; wait for authoritative confirmation
-        const command = expanded.commands[sent];
-        let payload = command.payload;
-        // The unified planner already emits canonical {map,x,y,portalTo}
-        // routes. Dispatch that exact route; no second route serializer or
-        // OpenKore-derived re-planning is allowed at execution time.
-        const queued = await queueOwnershipCommand(
-          account,
-          charId,
-          { action: command.action, expectedRevision: revision },
-          payload,
-        );
-        pending.commandIndexByStage[stageIndex] = sent + 1;
-        pending.commandPending = true;
-        pending.commandId = queued.commandId;
-        pending.commandRevision = revision;
-      }
-    } catch (error) {
-      if (error.message === 'farm_intent_cancelled') continue;
-      pending.attempts = Number(pending.attempts ?? 0) + 1;
-      console.warn(
-        `WEB_RELOCATION_STEP_FAILED char=${charId} stage=${pending.stage} attempt=${pending.attempts}: ${error?.message ?? error}`,
-      );
-      if (pending.attempts > 6) {
-        pendingRelocations.delete(charId);
-        if (pending.stage === 'WAIT_PREPARED_FARM' ||
-            pending.stage === 'WAIT_PAID_FARM_RESUME') {
-          const account = relocationAccount(pending);
-          const [state, prior] = await Promise.all([
-            readAgentStateRow(charId).catch(() => null),
-            readPersistedRelocation(account.accountId).catch(() => null),
-          ]);
-          await writePersistedRelocation(account, pending.targetMap,
-            'world-map-farm', { parentFarmMap: pending.parentFarmMap,
-              blockedReason: pending.stage === 'WAIT_PAID_FARM_RESUME'
-                ? 'SUPPLY_PAID_ARRIVAL_RECONCILIATION_REQUIRED'
-                : 'SUPPLY_SERVICE_UNAVAILABLE',
-              retryAfter: Date.now() + 300_000,
-              attemptRevision: Number(state?.revision ?? pending.commandRevision),
-              attempts: Math.min(3, (prior?.attempts ?? 0) + 1),
-              paidResumeAttempted: pending.stage === 'WAIT_PAID_FARM_RESUME' ||
-                prior?.paidResumeAttempted === true })
-            .catch((writeError) => console.warn(
-              `WEB_RELOCATION_INTENT_PERSIST_FAILED char=${charId}: ${writeError?.message ?? writeError}`));
-        } else {
-          await clearPersistedRelocation(relocationAccount(pending));
-        }
-      }
-    } finally {
-      pending.busy = false;
-    }
-  }
-}
 
 // W4 server-side adapter: turn a Web world-map selection into a SERVER_AGENT
 // relocation. The browser sends only `mapId`; the server validates that the map
@@ -3763,7 +3035,7 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
     throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
   // Confirmation can precede the periodic live export. Keep this one start
   // request alive for the existing live-status freshness window.
-  for (let attempt = 0; attempt < 60; attempt++) {
+  {
     farmOperations.assertCurrent();
     const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
     if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
@@ -3773,7 +3045,6 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
       throw new HttpError(409, 'revision_conflict');
     if (fresh.liveStatus?.fresh && Number(fresh.liveStatus.revision) === confirmedRevision &&
         fresh.liveStatus.map === controller.liveStatus.map) return fresh;
-    if (attempt < 59) await sleep(250);
   }
   throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
 }
@@ -3924,8 +3195,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     }
     let confirmedRevision = null, stopped = false;
     if (priorStop) { confirmedRevision = await settleStop(priorStop.commandId); stopped = true; }
-    const deadline = Date.now() + 25000;
-    for (let attempt = 0; attempt < 40 && Date.now() < deadline; attempt++) {
+    {
       farmOperations.assertCurrent();
       const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
       farmOperations.assertCurrent();
@@ -3984,7 +3254,6 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
           confirmedRevision = await settleStop(command.commandId);
         }
       }
-      if (attempt < 39) await sleep(250);
     }
     throw new HttpError(409, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
   });
@@ -4526,6 +3795,7 @@ async function getOwnershipCommand(account, charId, commandId) {
     if (command.receipt?.schema === 'g8l-auction-close-v1')
       command.recordReadback = await auctionService.closeReadback(account, command.receipt);
   }
+  if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
   return command;
 }
 
@@ -4900,6 +4170,7 @@ async function queueOwnershipCommand(
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision));
+  stateSseBroker.expectWake(charId, commandId);
   notifyPersistentAgentCommand();
   const command = await getOwnershipCommand(account, charId, commandId);
   const expectedMatch =
@@ -5231,6 +4502,7 @@ const webAuthSession = createWebAuthSession({
   cookie,
   tokenHash,
   sessionCache,
+  closeSession: (hash) => stateSseBroker.closeSession(hash),
   sql,
   recordSupportUsed,
   recordSupportSessionEvent,
@@ -5758,40 +5030,10 @@ function adminActorFromRequest(request) {
   return localActor;
 }
 
-async function supportSessionFromRequest(request) {
-  const token = cookie(request, 'ro_session');
-  if (!token) return null;
-  const hash = tokenHash(token);
-  const now = Date.now();
-  const output = await sql(`SELECT s.support_session_id,s.actor_admin_id,s.account_id,s.effective_char_id,
-    s.support_reason,s.support_mode,s.created_from,s.created_at,s.expires_at,s.support_revoked_at
-    FROM web_sessions s WHERE s.token_hash='${hash}' AND s.support_session_id IS NOT NULL LIMIT 1;`, 'support_session_lookup');
-  if (!output) return null;
-  const row = output.split('\t');
-  const context = {
-    supportSessionId: row[0], actorAdminId: row[1], accountId: Number(row[2]),
-    characterId: Number(row[3]), reason: row[4] ?? '', mode: row[5] ?? SUPPORT_SESSION_MODE.OBSERVE_ONLY,
-    createdFrom: row[6] ?? SUPPORT_SESSION_CREATED_FROM, createdAt: Number(row[7]),
-    expiresAt: Number(row[8]), revokedAt: row[9] && row[9] !== 'NULL' ? Number(row[9]) : null,
-  };
-  if (context.revokedAt) return null;
-  if (context.expiresAt <= now) {
-    await sql(`UPDATE web_sessions SET support_revoked_at=${now} WHERE token_hash='${hash}' AND support_revoked_at IS NULL;`).catch(() => {});
-    await recordSupportSessionEvent({
-      ...context,
-      effectiveAccountId: context.accountId,
-      effectiveCharId: context.characterId,
-      eventType: 'SUPPORT_SESSION_EXPIRED',
-      occurredAt: now,
-    }).catch(() => {});
-    return null;
-  }
-  return context;
-}
 
 async function assertSupportSessionDispatchActive(request, context) {
   if (!context?.supportSessionId) return;
-  const current = await supportSessionFromRequest(request);
+  const current = supportContextFromAccount(await webAuthSession.sessionAccount(request));
   if (!current || current.supportSessionId !== context.supportSessionId)
     throw new HttpError(403, 'support_session_revoked');
 }
@@ -5811,8 +5053,14 @@ function supportContextFromAccount(account) {
   };
 }
 
-async function sessionAccount(request) {
-  return webAuthSession.sessionAccount(request);
+async function sessionAccount(request, connect = false) {
+  if (!connect) return webAuthSession.sessionAccount(request);
+  const account = await webAuthSession.connectAccount(request);
+  if (account) {
+    await Promise.all([connectionChatCache.connect(account), connectionObservationCache.connect(account),
+      discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null]);
+  }
+  return account;
 }
 
 // C6: Server Ops / Observatory authorization is owned by the OUTER security
@@ -6409,7 +5657,7 @@ async function withMapPlayerCount(live) {
 }
 
 // A SERVER_AGENT-owned character has no OpenKore worker text log, and the
-// combat SSE frame loader (loadCombatSseFrame) reads only that text-log
+// The retired combat SSE loader read only that text-log
 // projection. The native Event Ledger is delivered through /api/events
 // polling, so reporting SSE as ineligible for SERVER_AGENT characters keeps
 // the browser on the last-good native combat-log path instead of an empty
@@ -6434,67 +5682,6 @@ async function combatStreamState(account, session, snapshot) {
     combatRevision: Number(snapshot?.domainRevisions?.combat ?? 0),
     heartbeatMs: combatSseBroker.heartbeatMs,
     resumeWindowMs: combatSseBroker.resumeWindowMs,
-  };
-}
-
-async function loadCombatSseFrame({
-  characterId,
-  instanceId: id,
-  cursor,
-  combatRevision,
-}) {
-  const [session, rawLive] = await Promise.all([
-      refreshLogProjection(id),
-      currentStatusSnapshot(
-        id,
-        OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
-      ),
-    ]),
-    lines = session.projection.lines,
-    oldestCursor = session.projection.cursor - lines.length,
-    valid =
-      Number.isInteger(cursor) &&
-      cursor >= oldestCursor &&
-      cursor <= session.projection.cursor &&
-      session.projection.cursor - cursor <= logProjectionMaximumDelta;
-  if (!valid)
-    return {
-      reset: true,
-      reason: 'event_gap',
-      cursor: session.projection.cursor,
-    };
-  const start = cursor - oldestCursor,
-    deltaLines = lines.slice(start),
-    nextCombatRevision = Number(rawLive?.domainRevisions?.combat ?? 0),
-    liveRevision = revisionKeyForInterest(
-      rawLive,
-      ObservationInterest.COMBAT_PAGE,
-    ),
-    live = withLiveFreshness(
-      await tracedCharacterProjection(
-        {
-          characterId,
-          domain: 'live',
-          revision: liveRevision,
-          variant: ObservationInterest.COMBAT_PAGE,
-          ttlMs: OBSERVATION_POLICY.projectionCacheMs,
-        },
-        async () =>
-          await withMapPlayerCount(
-            projectLiveSnapshot(rawLive, ObservationInterest.COMBAT_PAGE),
-          ),
-      ),
-      rawLive,
-    );
-  return {
-    reset: false,
-    cursor: session.projection.cursor,
-    combatRevision: nextCombatRevision,
-    fromCombatRevision: Number(combatRevision ?? 0),
-    timestamp: Date.now(),
-    lines: coalesceCombatEventLines(deltaLines),
-    combatDelta: coalesceCombatEvents(deltaLines),
-    live,
   };
 }
 
@@ -6823,16 +6010,10 @@ async function ensureAdminServerAgentAutonomy(charId) {
     claimCommand = queued?.commandId ?? null;
   }
 
-  const deadline = Date.now() + ADMIN_ACTIVATION_DEADLINE_MS;
-  while (Date.now() < deadline) {
-    await sleep(ADMIN_ACTIVATION_POLL_MS);
-    snapshot = await readAdminAgentSnapshot(identity.charId);
-    decision = decideActivation({ stateRow: snapshot.stateRow, live: snapshot.live });
-    if (decision.phase === AGENT_PHASE.RESIDENT)
-      return { ok: true, blocker: null, account, snapshot, activated: Boolean(claimCommand), alreadyResident: false, claimCommand };
-    if (decision.phase === AGENT_PHASE.BLOCKED)
-      return { ok: false, blocker: decision.blocker, account, snapshot, activated: Boolean(claimCommand), alreadyResident: false, claimCommand };
-  }
+  snapshot = await readAdminAgentSnapshot(identity.charId);
+  decision = decideActivation({ stateRow: snapshot.stateRow, live: snapshot.live });
+  if (decision.phase === AGENT_PHASE.RESIDENT)
+    return { ok: true, blocker: null, account, snapshot, activated: Boolean(claimCommand), alreadyResident: false, claimCommand };
   return { ok: false, blocker: 'resident_not_confirmed', account, snapshot, activated: Boolean(claimCommand), alreadyResident: false, claimCommand };
 }
 
@@ -7176,36 +6357,6 @@ async function queryOnboardingProgress(charId) {
 async function noviceOnboardingRetired(_charId) {
   return true;
 }
-
-// G8L-108 direct Auto Farm. Uses the canonical controller read and the existing world-map farm
-// activation (persisted commandId, canonical rules, start_farm), so exactly-once stays Native/ledger.
-const reconcileDirectAutoFarm = createDirectAutoFarm({
-  listPending: async () => {
-    const rows = await sql(
-      `SELECT g.char_id,c.account_id FROM web_character_grants g JOIN \`char\` c ON c.char_id=g.char_id LEFT JOIN web_character_grants d ON d.char_id=g.char_id AND d.grant_key='${DIRECT_FARM_DONE_GRANT}' WHERE g.grant_key='${DIRECT_FARM_GRANT}' AND d.char_id IS NULL LIMIT 64;`,
-    );
-    return String(rows ?? '').split(/\r?\n/).filter(Boolean).map((line) => {
-      const [charId, accountId] = line.split('\t').map(Number);
-      return { charId, accountId };
-    }).filter((row) => Number.isSafeInteger(row.charId) && row.charId > 0 &&
-      Number.isSafeInteger(row.accountId) && row.accountId > 0);
-  },
-  readController: (account) => readCharacterControllerStatus(account, Number(account.characterId),
-    { includeFarmTarget: false }),
-  startFarm: async (account, controller) => {
-    const prior = await readPersistedRelocation(account.accountId);
-    return queuePlayerWorldMapTeleport(account, controller, SOUTH_GATE_FARM_MAP, 'farm',
-      { recovering: prior?.targetMap === SOUTH_GATE_FARM_MAP && Boolean(prior.activation) });
-  },
-  markDone: async (account, decision) => {
-    await sql(
-      `INSERT IGNORE INTO web_character_grants (char_id,grant_key,granted_at) VALUES (${Number(account.characterId)},'${DIRECT_FARM_DONE_GRANT}',${Date.now()});`,
-    );
-    console.log(`G8L108_DIRECT_AUTOFARM char=${Number(account.characterId)} result=${decision}`);
-  },
-  log: (charId, reason, attempts) =>
-    console.warn(`G8L108_DIRECT_AUTOFARM_RETRY char=${charId} reason=${reason} attempt=${attempts}`),
-});
 
 // Native CP2/CP3 Quest Sequence projection (read-only). Web consumes it; it
 // never executes. The tables arrive with migration 011, so until then this
@@ -8194,11 +7345,39 @@ function enforceSocialRateLimit(accountId, action) {
 // G8L-71 authoritative Player public chat. The session names the actor; the
 // server reads the current revision and queues one social_public PA command.
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
+const connectionObservationCache = createConnectionObservationCache({
+  load: async account => {
+    const [world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset] = await Promise.all([
+      publicWorldHealth(),
+      account.characterId ? queryOnboardingProgress(account.characterId) : null,
+      account.characterId ? queryEdenProgress(account.characterId) : null,
+      account.characterId ? readQuestRuntimeForAccount(account) : null,
+      account.characterId ? readEdenCourseARollout(sql, account.accountId, account.characterId) : null,
+      account.characterId ? readCharacterResetCooldowns(account.characterId) : null,
+    ]);
+    return {world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset};
+  },
+  state: id => pushReadModel.state(id), reset: id => pushReadModel.reset(id),
+});
+const connectionChatCache = createConnectionChatCache({
+  load: async account => {
+    const [stateRow, liveStatus] = await Promise.all([
+      readAgentStateRow(Number(account.characterId)), readPersistentAgentLiveStatusView(Number(account.characterId))]);
+    return {stateRow, liveStatus};
+  },
+  input: (account, baseline) => pushReadModel.chatInput(account, baseline),
+  project: (account, {stateRow, liveStatus}) => {
+    const input = {accountId: account.accountId, charId: Number(account.characterId), stateRow, liveStatus};
+    const pushed = pushReadModel.capabilities(account.characterId);
+    return {stateRow, ...restrictChatCapability(publicChatCapability(input), pushed?.publicText),
+      party: restrictChatCapability(partyChatCapability(input), pushed?.partyText),
+      whisper: restrictChatCapability(whisperChatCapability(input), pushed?.privateText),
+      global: restrictChatCapability(globalChatCapability(input), pushed?.globalText),
+      guild: restrictChatCapability(guildChatCapability(input), pushed?.guildText)};
+  },
+});
 async function readPublicChatCapability(account) {
-  const charId = Number(account.characterId);
-  const [stateRow, liveStatus] = await Promise.all([readAgentStateRow(charId), readPersistentAgentLiveStatusView(charId)]);
-  const input = { accountId: account.accountId, charId, stateRow, liveStatus };
-  return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input), whisper: whisperChatCapability(input), global: globalChatCapability(input), guild: guildChatCapability(input) };
+  return connectionChatCache.read(account);
 }
 async function submitPublicChat(account, body) {
   const charId = Number(account.characterId);
@@ -8432,207 +7611,6 @@ async function queueOnboardingAdvance(account) {
   if (!account.characterId) throw new Error('請先建立角色');
   const charId = Number(account.characterId);
   if (await noviceOnboardingRetired(charId)) throw new HttpError(409, 'onboarding_retired');
-  const [character, progress, payload, sequenceProjection] = await Promise.all([
-    queryCharacter(account.accountId),
-    queryOnboardingProgress(charId),
-    Promise.resolve().then(() => noviceOnboardingPayload()),
-    readQuestSequenceProjection(charId),
-  ]);
-  if (!character) throw new Error('找不到角色');
-  if (Number(character.classId) !== 0 || progress.graduated)
-    throw new HttpError(409, 'already_completed');
-  const controller = await readCharacterControllerStatus(account, charId, {
-    includeFarmTarget: false,
-  });
-  if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
-    throw new HttpError(409, 'server_agent_required');
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-  const checkpoint = sequenceProjection.available
-    ? sequenceProjection.checkpoint
-    : null;
-  if (checkpoint?.sequenceId === payload.sequenceId)
-    return {
-      executor: 'SERVER_AGENT',
-      source: 'persistent_agent',
-      resumed: true,
-      checkpoint: checkpoint.status,
-      sequenceId: payload.sequenceId,
-      revision: stateRow.revision,
-    };
-  const liveStatus = controller.liveStatus;
-  const authoritativeMap = liveStatus?.fresh && liveStatus.map
-    ? String(controller.liveStatus.map)
-    : '';
-  const authoritativeX = liveStatus?.fresh ? Number(liveStatus.x) : null;
-  const authoritativeY = liveStatus?.fresh ? Number(liveStatus.y) : null;
-  const spawnEntry = resolveNoviceSpawnEntry({
-    spawnMap: authoritativeMap,
-    sequenceId: payload.sequenceId,
-    s00StepIndex: 0,
-    s00Map: payload.steps[0]?.map,
-  });
-  if (spawnEntry.status !== 'PASS')
-    throw new HttpError(409, 'novice_spawn_unsupported');
-  const normalization = decideNormalizationAction({
-    authoritativeMap,
-    spawnX: authoritativeX,
-    spawnY: authoritativeY,
-    sequenceId: payload.sequenceId,
-    s00StepIndex: 0,
-    s00Map: payload.steps[0]?.map,
-  });
-  if (normalization.action === 'FAIL_CLOSED')
-    throw new HttpError(409, 'novice_spawn_unsupported');
-  if (normalization.action === 'WAIT_FOR_MAP')
-    return {
-      executor: 'SERVER_AGENT',
-      source: 'persistent_agent',
-      normalization: 'WAIT_FOR_MAP',
-      normalizationMap: 'iz_int',
-      authoritativeMap,
-      sequenceId: payload.sequenceId,
-      revision: stateRow.revision,
-    };
-  if (
-    controller.agentMode === 'AUTO_QUEST' &&
-    controller.targetRules?.sequenceId === payload.sequenceId
-  )
-    return {
-      executor: 'SERVER_AGENT',
-      source: 'persistent_agent',
-      resumed: true,
-      sequenceId: payload.sequenceId,
-      revision: stateRow.revision,
-    };
-  if (normalization.action === 'S00') {
-    const existingSequence = await readLatestNoviceCommand(
-      charId,
-      'start_quest_sequence',
-    );
-    if (
-      existingSequence?.payload?.sequenceId === payload.sequenceId &&
-      commandStatusIsLive(existingSequence)
-    )
-      return {
-        executor: 'SERVER_AGENT',
-        source: 'persistent_agent',
-        resumed: true,
-        sequenceId: payload.sequenceId,
-        command: existingSequence.commandId,
-        revision: stateRow.revision,
-      };
-    if (
-      existingSequence?.payload?.sequenceId === payload.sequenceId &&
-      existingSequence.status !== 'REJECTED'
-    )
-      throw new HttpError(409, 'command_rejected');
-    if (controller.agentMode !== 'PERSISTENT_IDLE')
-      throw new HttpError(409, 'command_rejected');
-    const command = await queueOwnershipCommand(account, charId, {
-      action: 'start_quest_sequence',
-      taskId: payload.taskId,
-      sequenceId: payload.sequenceId,
-      steps: payload.steps,
-      expectedRevision: Number(stateRow.revision),
-    });
-    return {
-      executor: 'SERVER_AGENT',
-      source: 'persistent_agent',
-      sequenceId: payload.sequenceId,
-      command: command.commandId,
-    };
-  }
-  if (controller.agentMode !== 'PERSISTENT_IDLE')
-    throw new HttpError(409, 'command_rejected');
-  const route = normalization.route;
-  const existingNavigation = await readLatestNoviceCommand(
-    charId,
-    'start_navigation',
-  );
-  const existingRoute = existingNavigation?.payload?.route;
-  const sameRoute = JSON.stringify(existingRoute) === JSON.stringify(route);
-  if (sameRoute && commandStatusIsLive(existingNavigation))
-    return {
-      executor: 'SERVER_AGENT',
-      source: 'persistent_agent',
-      normalization:
-        normalization.action === 'SECOND_LEG'
-          ? 'SECOND_LEG_ALREADY_QUEUED'
-          : 'FIRST_LEG_ALREADY_QUEUED',
-      normalizationMap: 'iz_int',
-      authoritativeMap,
-      sequenceId: payload.sequenceId,
-      command: existingNavigation.commandId,
-      revision: stateRow.revision,
-    };
-  if (sameRoute && existingNavigation.status !== 'REJECTED')
-    throw new HttpError(409, 'command_rejected');
-  if (sameRoute && existingNavigation.status === 'REJECTED')
-    throw new HttpError(409, 'command_rejected');
-  if (normalization.action === 'FIRST_LEG' || normalization.action === 'SECOND_LEG') {
-    const navigation = await queueOwnershipCommand(account, charId, {
-      action: 'start_navigation',
-      route,
-      expectedRevision: Number(stateRow.revision),
-    });
-    return {
-      executor: 'SERVER_AGENT',
-      source: 'persistent_agent',
-      normalization:
-        normalization.action === 'SECOND_LEG'
-          ? 'SECOND_LEG_QUEUED'
-          : 'FIRST_LEG_QUEUED',
-      normalizationMap: 'iz_int',
-      authoritativeMap,
-      sequenceId: payload.sequenceId,
-      command: navigation.commandId,
-    };
-  }
-  throw new HttpError(409, 'novice_spawn_unsupported');
-}
-
-// Fresh SERVER_AGENT Novices must continue onboarding after a navigation
-// command arrives. The native runtime owns movement and map authority; this
-// reconciliation only re-evaluates the existing idempotent Web transition.
-const noviceOnboardingReconcileRunning = new Set();
-
-async function reconcileNoviceOnboarding() {
-  if (isolatedTestMode) return;
-  // G8L-108: retired. Historical first-job intent never resumes onboarding.
-  if (await noviceOnboardingRetired(0)) return;
-  let rows;
-  try {
-    rows = await sql(
-      "SELECT s.char_id,s.account_id FROM persistent_agent_state s JOIN `char` c ON c.char_id=s.char_id LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.`key`='terminal_target_job$' AND j.`index`=0 WHERE s.control_owner='SERVER_AGENT' AND s.ownership_state='SERVER_AGENT' AND s.agent_enabled=1 AND s.agent_mode='PERSISTENT_IDLE' AND c.class=0 AND COALESCE(j.value,'')<>'';",
-    );
-  } catch (error) {
-    if (agentStateSchemaUnavailable(error)) return;
-    throw error;
-  }
-  for (const line of String(rows ?? '').split(/\r?\n/)) {
-    if (!line) continue;
-    const [charIdText, accountIdText] = line.split('\t');
-    const charId = Number(charIdText);
-    const accountId = Number(accountIdText);
-    if (!Number.isSafeInteger(charId) || charId <= 0 ||
-        !Number.isSafeInteger(accountId) || accountId <= 0 ||
-        noviceOnboardingReconcileRunning.has(charId))
-      continue;
-    noviceOnboardingReconcileRunning.add(charId);
-    try {
-      await queueOnboardingAdvance({ accountId, characterId: charId });
-    } catch (error) {
-      // Eligibility and in-flight command states are expected while the
-      // authoritative runtime is moving. The next bounded tick retries.
-      if (!(error instanceof HttpError) ||
-          !['already_completed', 'server_agent_required', 'agent_state_unavailable',
-            'command_rejected', 'novice_spawn_unsupported'].includes(error.message))
-        console.warn(`NOVICE_ONBOARDING_RECONCILE_FAILED: ${error?.message ?? error}`);
-    } finally {
-      noviceOnboardingReconcileRunning.delete(charId);
-    }
-  }
 }
 
 // Authoritative auto first-job graduation. Same protected native command path as
@@ -8642,30 +7620,6 @@ async function queueOnboardingGraduate(account) {
   if (!account.characterId) throw new Error('請先建立角色');
   const charId = Number(account.characterId);
   if (await noviceOnboardingRetired(charId)) throw new HttpError(409, 'onboarding_retired');
-  const [character, progress] = await Promise.all([
-    queryCharacter(account.accountId),
-    queryOnboardingProgress(charId),
-  ]);
-  if (!character) throw new Error('找不到角色');
-  if (Number(character.classId) !== 0 || progress.graduated)
-    throw new HttpError(409, 'already_completed');
-  const controller = await readCharacterControllerStatus(account, charId, {
-    includeFarmTarget: false,
-  });
-  if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
-    throw new HttpError(409, 'server_agent_required');
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-  const command = await queueOwnershipCommand(account, charId, {
-    action: 'run_server_command',
-    command: 'terminal_academy_graduate',
-    expectedRevision: Number(stateRow.revision),
-  });
-  return {
-    executor: 'SERVER_AGENT',
-    source: 'persistent_agent',
-    command: command.commandId,
-  };
 }
 
 async function queueOnboardingResume(account, questId) {
@@ -8716,24 +7670,7 @@ async function queueOnboardingResume(account, questId) {
   )
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
 
-  await setAutomationIntent(account.accountId, true);
-  const id = instanceId(account.accountId);
-  const session = await currentWorkerState(id);
-  if (!session.running) await startWorker(account);
-
-  const deadline = Date.now() + 25_000;
-  while (Date.now() < deadline) {
-    const [live, worker] = await Promise.all([
-      currentStatusSnapshot(id),
-      currentWorkerState(id),
-    ]);
-    if (worker.running && live) {
-      if (Number(live.jobId) !== 0) throw new Error('新生訓練已結束');
-      return await queueCharacterCommand(account, 'onboarding_resume', '1');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error('角色連線逾時，請再試一次');
+  throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
 // Stable ASCII identity for the native Eden membership NPC. The upstream
 // rAthena script name `Secretary Lime Evenor` contains spaces/sprites that the
@@ -8785,25 +7722,7 @@ async function queueEdenEnrollment(account) {
   )
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
 
-  await setAutomationIntent(account.accountId, true);
-  const id = instanceId(account.accountId);
-  const session = await currentWorkerState(id);
-  if (!session.running) await startWorker(account);
-
-  const deadline = Date.now() + 25_000;
-  while (Date.now() < deadline) {
-    const [live, worker] = await Promise.all([
-      currentStatusSnapshot(id),
-      currentWorkerState(id),
-    ]);
-    if (worker.running && live) {
-      if (Number(live.jobId) === 0)
-        throw new Error('請先完成一轉，再加入伊甸園');
-      return await queueCharacterCommand(account, 'eden_join', '1');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error('角色連線逾時，請再試一次');
+  throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
 
 function claimTaskCommandLock(accountId, charId = 0) {
@@ -8959,44 +7878,7 @@ async function queueEdenTask(account, taskId) {
       };
     }
 
-    await assertNotServerAgentOpenKoreFallback(
-      account,
-      Number(account.characterId),
-      'eden_native_transport_unavailable',
-    );
-    await setAutomationIntent(account.accountId, true);
-    const id = instanceId(account.accountId);
-    const session = await currentWorkerState(id);
-    if (!session.running) await startWorker(account);
-
-    const deadline = Date.now() + 25_000;
-    while (Date.now() < deadline) {
-      const [live, worker] = await Promise.all([
-        currentStatusSnapshot(id),
-        currentWorkerState(id),
-      ]);
-      if (worker.running && live) {
-        if (live.onboarding?.active || live.edenJourney?.active)
-          throw new HttpError(409, 'command_rejected');
-        queued = true;
-        return await queueCharacterCommand(
-          account,
-          isEquipment40
-            ? 'eden_equipment40'
-            : isEquipment26
-              ? 'eden_equipment26'
-              : 'eden_equipment12',
-          String(
-            (isEquipment26 && progress.trainingStage === 12) ||
-              (isEquipment40 && progress.trainingStage === 23)
-              ? 0
-              : progress.trainingStage,
-          ),
-        );
-      }
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-    throw new Error('角色連線逾時，請再試一次');
+    throw new HttpError(409, 'eden_native_transport_unavailable');
   } finally {
     if (!queued) releaseLock();
   }
@@ -9181,35 +8063,6 @@ async function withStatCommandLock(characterId, operation) {
     if (statCommandLocks.get(key) === current) statCommandLocks.delete(key);
   }
 }
-async function waitForCharacterCommandResult() {
-  // C4: the `.result` filesystem transport has been removed. Command outcomes
-  // are confirmed through the canonical persistent_agent_command queue
-  // (getOwnershipCommand), never through a file.
-  return null;
-}
-async function waitForStatDomainChange(
-  account,
-  statName,
-  beforeValue,
-  maximumRemainingPoints,
-  beforeRevision,
-) {
-  const id = instanceId(account.accountId),
-    deadline = Date.now() + statCommandConfirmationTimeoutMs;
-  while (Date.now() < deadline) {
-    const snapshot = await currentStatusSnapshot(id, 10_000),
-      state = statDomainState(account.characterId, snapshot);
-    if (
-      state &&
-      state.statRevision > beforeRevision &&
-      state[statName] > beforeValue &&
-      state.remainingStatPoints <= maximumRemainingPoints
-    )
-      return state;
-    await new Promise((resolve) => setTimeout(resolve, 40));
-  }
-  return null;
-}
 function rejectedStatResult(commandId, statName, reason, state) {
   return {
     commandId,
@@ -9328,30 +8181,8 @@ function applySupplyHub(config, mapId) {
   );
 }
 
-async function ensureGrindHubTransitionWorker(account, id) {
-  let [session, snapshot] = await Promise.all([
-    currentWorkerState(id),
-    currentStatusSnapshot(id),
-  ]);
-  if (session.running && Number(snapshot?.grindHubTransitionVersion) === 1)
-    return snapshot;
-  if (session.running) {
-    await stopWorker(account);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  await unlink(join(instancesRoot, id, 'status.json')).catch(() => {});
-  await startWorker(account);
-  const deadline = Date.now() + 25_000;
-  while (Date.now() < deadline) {
-    [session, snapshot] = await Promise.all([
-      currentWorkerState(id),
-      currentStatusSnapshot(id),
-    ]);
-    if (session.running && Number(snapshot?.grindHubTransitionVersion) === 1)
-      return snapshot;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new HttpError(409, '角色導航更新逾時，請再試一次');
+async function ensureGrindHubTransitionWorker() {
+  throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
 
 function countAuthoritativeRedPotions(inventory) {
@@ -10038,7 +8869,7 @@ async function queueCharacterReset(account, type, commandId) {
     if (prior) {
       if (prior.action !== action) throw new HttpError(409, 'idempotency_conflict');
       return { command: await waitForResetCommand(account, charId, commandId),
-        cooldowns: await readCharacterResetCooldowns(charId) };
+        cooldowns: pushReadModel.reset(charId) };
     }
     const controller = await readCharacterControllerStatus(account, charId, {
       includeFarmTarget: false,
@@ -10065,7 +8896,7 @@ async function queueCharacterReset(account, type, commandId) {
       action, expectedRevision: Number(state.revision), commandId,
     });
     return { command: await waitForResetCommand(account, charId, command.commandId),
-      cooldowns: await readCharacterResetCooldowns(charId) };
+      cooldowns: pushReadModel.reset(charId) };
   });
 }
 
@@ -10124,42 +8955,6 @@ async function allocateStatusPoint(account, statName, input = {}) {
     await queueCharacterCommand(account, 'stat', statName, {
       commandId,
       expectedRevision: state.statRevision,
-    });
-    const bridgeResult = await waitForCharacterCommandResult(account, commandId);
-    if (!bridgeResult?.ok)
-      return rememberStatCommandResult(
-        account.characterId,
-        commandId,
-        rejectedStatResult(
-          commandId,
-          statName,
-          bridgeResult ? 'command_rejected' : 'bridge_timeout',
-          state,
-        ),
-      );
-    const confirmed = await waitForStatDomainChange(
-      account,
-      statName,
-      current,
-      available - cost,
-      state.statRevision,
-    );
-    if (!confirmed)
-      return rememberStatCommandResult(
-        account.characterId,
-        commandId,
-        rejectedStatResult(commandId, statName, 'confirmation_timeout', state),
-      );
-    return rememberStatCommandResult(account.characterId, commandId, {
-      commandId,
-      stat: statName,
-      newValue: confirmed[statName],
-      remainingStatPoints: confirmed.remainingStatPoints,
-      statRevision: confirmed.statRevision,
-      accepted: true,
-      rejected: false,
-      reason: null,
-      statState: confirmed,
     });
   });
 }
@@ -10497,95 +9292,6 @@ async function savePreferences(accountId, input) {
   );
   preferenceCache.set(Number(accountId), { at: Date.now(), value: next });
   return next;
-}
-const automationRecoveryFailures = new Map();
-let automationRecoveryRunning = false;
-async function desiredAutomationAccounts() {
-  const output = await sql(
-    `SELECT a.account_id,c.char_id FROM web_automation a JOIN login l ON l.account_id=a.account_id JOIN \`char\` c ON c.account_id=a.account_id AND c.char_num=0 WHERE a.desired_running=1 AND l.state=0;`,
-  );
-  return output
-    ? output.split(/\r?\n/).map((line) => {
-        const [accountId, characterId] = line.split('\t').map(Number);
-        return { accountId, characterId };
-      }).filter((account) => Number.isSafeInteger(account.accountId) && Number.isSafeInteger(account.characterId))
-    : [];
-}
-async function restoreAutomationWorkers() {
-  // Isolated-test mode never restores production-derived intent.
-  const accounts = automationRecoveryCandidates(
-    await desiredAutomationAccounts(),
-    { runtimeMode },
-  );
-  let restored = 0;
-  for (const account of accounts) {
-    try {
-      const recoveryController = await readCharacterControllerStatus(account, Number(account.characterId), {
-        includeFarmTarget: false,
-      });
-      if (recoveryController.available && recoveryController.controller === SERVER_AGENT_OWNER)
-        continue;
-      const wasRunning = (await currentWorkerState(instanceId(account.accountId))).running;
-      await startWorker(account);
-      if (!wasRunning) restored += 1;
-    } catch (error) {
-      console.error(
-        `Unable to restore player_${account.accountId}:`,
-        error instanceof Error ? error.message : error,
-      );
-    }
-  }
-  if (restored) console.log(`Restored ${restored} automation worker(s).`);
-}
-async function reconcileAutomationWorkers() {
-  if (automationRecoveryRunning) return;
-  automationRecoveryRunning = true;
-  try {
-    const accounts = automationRecoveryCandidates(
-      await desiredAutomationAccounts(),
-      { runtimeMode },
-    );
-    const desiredIds = new Set(accounts.map((account) => account.accountId));
-    for (const accountId of automationRecoveryFailures.keys())
-      if (!desiredIds.has(accountId)) automationRecoveryFailures.delete(accountId);
-    for (const account of accounts) {
-      const reconcileController = await readCharacterControllerStatus(account, Number(account.characterId), {
-        includeFarmTarget: false,
-      });
-      if (reconcileController.available && reconcileController.controller === SERVER_AGENT_OWNER)
-        continue;
-      const id = instanceId(account.accountId);
-      if ((await currentWorkerState(id)).running) {
-        automationRecoveryFailures.delete(account.accountId);
-        continue;
-      }
-      const previous = automationRecoveryFailures.get(account.accountId) ?? {
-        attempts: 0,
-        retryAt: 0,
-      };
-      if (Date.now() < previous.retryAt) continue;
-      try {
-        await startWorker(account);
-        if (!(await currentWorkerState(id)).running)
-          throw new Error('worker process did not remain active');
-        automationRecoveryFailures.delete(account.accountId);
-        console.log(`Recovered idle automation worker ${id}.`);
-      } catch (error) {
-        const attempts = previous.attempts + 1;
-        const delayMs = Math.min(300_000, 30_000 * 2 ** Math.min(attempts - 1, 4));
-        automationRecoveryFailures.set(account.accountId, {
-          attempts,
-          retryAt: Date.now() + delayMs,
-        });
-        console.error(
-          `Unable to recover idle automation worker ${id}; retrying in ${Math.round(delayMs / 1000)}s:`,
-          error instanceof Error ? error.message : error,
-        );
-      }
-    }
-  } finally {
-    automationRecoveryRunning = false;
-  }
 }
 
 function safeTarget(base, pathname) {
@@ -11133,7 +9839,7 @@ async function revokeSupportSession(request, supportSessionId) {
     });
   }
   for (const [hash, cached] of sessionCache)
-    if (cached.account?.supportSessionId === supportSessionId) sessionCache.delete(hash);
+    if (cached.account?.supportSessionId === supportSessionId) webAuthSession.invalidate(hash);
   return { revoked: true, supportSessionId, revokedAt: now };
 }
 
@@ -11151,7 +9857,7 @@ async function revokeSupportSessionByHolder(request, context) {
     occurredAt: now,
   }).catch(() => {});
   for (const [hash, cached] of sessionCache)
-    if (cached.account?.supportSessionId === context.supportSessionId) sessionCache.delete(hash);
+    if (cached.account?.supportSessionId === context.supportSessionId) webAuthSession.invalidate(hash);
   return { revoked: true, supportSessionId: context.supportSessionId, revokedAt: now };
 }
 
@@ -11200,8 +9906,7 @@ const handleAdminRescueRequest = createAdminRescueRoute({
     writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },
 });
 
-// G8L-211: replays the subscriber's own GET /api/state (same cookies, so the
-// same auth) through the normal handler and captures the JSON body.
+// One result read for an explicitly queued action. Connect uses Native full only.
 async function loadStateSsePayload(viewer) {
   const chunks = [];
   const capture = Object.assign(new EventEmitter(), {
@@ -11227,27 +9932,50 @@ async function loadStateSsePayload(viewer) {
   });
   await handleDashboardRequest(request, capture);
   const text = Buffer.concat(chunks).toString('utf8');
-  return { status: capture.statusCode, body: capture.statusCode === 200 ? JSON.parse(text) : null };
+  const body = capture.statusCode === 200 ? JSON.parse(text) : null;
+  // Inventory always belongs to Native full/delta, including while its first bag is missing.
+  if (body) {
+    delete body.inventory;
+    delete body.inventoryGeneration;
+    if (body.derived) { delete body.derived.inventory; delete body.derived.inventoryGeneration; }
+    if (body.domainRevisions) delete body.domainRevisions.inventory;
+  }
+  return { status: capture.statusCode, body };
 }
 
-// One statement for every subscribed character, at most every 500 ms and only
-// while a stream is open: legacy = the fields behind the AFK label (afkStatusLabel); full adds current HP, SP, zeny, weight.
+// Safety net only (G8L-211 (c)): one statement for the budgeted slice of pushed characters, at most every 5 s and only while a
+// stream is open. The result is compared with the Native mirror and logged.
+// The session is not checked here: it is validated when the stream connects.
 async function readStateSseFingerprints(charIds) {
   const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
   const fingerprints = new Map();
   if (!ids.length) return fingerprints;
+  // Match readNativeFarmStats: latest FARM_SESSION_STARTED through its first
+  // FARM_SESSION_STOPPED, inclusive. This stays in the one budgeted query;
+  // a mismatch never starts a follow-up read. No session is unknown, not zero.
   const output = await sql(
-    `SELECT char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
-      `COALESCE(ownership_state,''),COALESCE(map,''),supply_item_id,supply_item_amount),` +
-      `CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
+    `WITH farm_start AS (` +
+      `SELECT char_id,MAX(event_id) AS event_id FROM persistent_life_event ` +
+      `WHERE char_id IN (${ids.join(',')}) AND event_type='FARM_SESSION_STARTED' GROUP BY char_id),` +
+      `farm_stop AS (SELECT e.char_id,MIN(e.event_id) AS event_id FROM persistent_life_event e ` +
+      `JOIN farm_start s ON s.char_id=e.char_id AND e.event_id>s.event_id ` +
+      `WHERE e.event_type='FARM_SESSION_STOPPED' GROUP BY e.char_id),` +
+      `farm_kills AS (SELECT e.char_id,COUNT(*) AS kills,MAX(e.event_id) AS event_id FROM persistent_life_event e ` +
+      `JOIN farm_start s ON s.char_id=e.char_id AND e.event_id>=s.event_id ` +
+      `LEFT JOIN farm_stop t ON t.char_id=e.char_id ` +
+      `WHERE e.event_type='MONSTER_KILL' AND (t.event_id IS NULL OR e.event_id<=t.event_id) GROUP BY e.char_id) ` +
+      `SELECT l.char_id,CONCAT_WS('|',COALESCE(runtime_phase,''),COALESCE(agent_mode,''),COALESCE(control_owner,''),` +
       `COALESCE(ownership_state,''),COALESCE(map,''),COALESCE(supply_item_id,''),COALESCE(supply_item_amount,''),` +
-      `COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,'')) ` +
-      `FROM persistent_agent_live_status WHERE char_id IN (${ids.join(',')});`,
+      `COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,''),` +
+      `IF(s.event_id IS NULL,'',COALESCE(k.kills,0))),l.revision,l.updated_at,` +
+      `COALESCE(s.event_id,''),COALESCE(t.event_id,''),COALESCE(k.event_id,'') ` +
+      `FROM persistent_agent_live_status l LEFT JOIN farm_start s ON s.char_id=l.char_id ` +
+      `LEFT JOIN farm_stop t ON t.char_id=l.char_id LEFT JOIN farm_kills k ON k.char_id=l.char_id ` +
+      `WHERE l.char_id IN (${ids.join(',')});`,
   );
   for (const line of String(output ?? '').split(/\r?\n/).filter(Boolean)) {
-    const [charId, legacy, full] = line.split('\t');
-    // legacy = the original seven fields (what non-pushed viewers compare); full adds hp|sp|zeny|weight (delta safety net only).
-    fingerprints.set(Number(charId), { legacy, full });
+    const [charId, full, revision, updatedAt, farmStartId, farmStopId, lastKillEventId] = line.split('\t');
+    fingerprints.set(Number(charId), { full, version: { revision, updatedAt, farmStartId, farmStopId, lastKillEventId } });
   }
   return fingerprints;
 }
@@ -11295,7 +10023,10 @@ async function handleDashboardRequest(request, response) {
     let resolvedAccount = null;
     const resolveRequestAccount = async () => {
       if (!accountResolved) {
-        resolvedAccount = await sessionAccount(request);
+        const connect = request.method === 'GET' && (
+          (url.pathname === '/api/session' && url.searchParams.get('view') === 'entry') ||
+          url.pathname === '/api/state-stream' || url.pathname === '/api/combat-stream');
+        resolvedAccount = await sessionAccount(request, connect);
         accountResolved = true;
       }
       return resolvedAccount;
@@ -11387,7 +10118,7 @@ async function handleDashboardRequest(request, response) {
       const token = cookie(request, 'ro_session');
       if (token) {
         const hash = tokenHash(token);
-        sessionCache.delete(hash);
+        webAuthSession.invalidate(hash);
         await sql(`DELETE FROM web_sessions WHERE token_hash='${hash}';`);
       }
       return json(
@@ -11423,6 +10154,16 @@ async function handleDashboardRequest(request, response) {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
       return json(response, 200, { ok: true });
+    }
+    // G8L-211: the push broker's load picture (loopback only); legacyViewers should normally be 0.
+    if (url.pathname === '/api/internal/db-query-counts' && request.method === 'GET') {
+      const result = queryCounterResponse(request, databaseQueryCounter, local => adminActorFromRequest({...local, headers: {...local.headers, host: 'localhost'}}));
+      return json(response, result.status, result.body);
+    }
+    if (url.pathname === '/api/internal/state-sse-stats') {
+      if (!loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
+      return json(response, 200, stateSseBroker.stats());
     }
     if (url.pathname === '/api/internal/health') {
       if (!loopbackRequest(request))
@@ -11725,7 +10466,7 @@ async function handleDashboardRequest(request, response) {
     }
     if (!account) return json(response, 401, { error: '請先登入' });
     const discord = discordAccountAuth.requiresAccessCheck
-      ? await discordAccountAuth.view(account)
+      ? discordAccountAuth.connectionView(account)
       : { accessGate: null };
     if (
       discord.accessGate &&
@@ -11834,7 +10575,7 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/state-stream' && request.method === 'GET') {
       const stateSseSettings = await stateSseRollout.settings();
-      if (!account.characterId || !stateSseSettings.enabled)
+      if (!account.characterId || !stateSseSettings.enabled || !stateSseSettings.delta || !stateSseBroker.relay || url.searchParams.get('delta') !== '1')
         throw new HttpError(409, 'state_sse_unavailable');
       stateSseBroker.applySettings(stateSseSettings);
       const query = new URLSearchParams();
@@ -11854,6 +10595,9 @@ async function handleDashboardRequest(request, response) {
         optIn: url.searchParams.get('delta') === '1',
         token: url.searchParams.get('token'),
         resume: url.searchParams.get('resume') === '1',
+        forceFull: url.searchParams.get('full') === '1',
+        sessionHash: cookie(request, 'ro_session') ? tokenHash(cookie(request, 'ro_session')) : null,
+        presenceId: validWebViewerId(url.searchParams.get('viewer')) ? String(url.searchParams.get('viewer')) : null,
       });
       return;
     }
@@ -12032,7 +10776,7 @@ async function handleDashboardRequest(request, response) {
       const body = await requestBody(request);
       const released = await releaseCharacter(account, body.password);
       const token = cookie(request, 'ro_session');
-      if (token) sessionCache.delete(tokenHash(token));
+      if (token) webAuthSession.invalidate(tokenHash(token));
       return json(response, 200, { released: true, ...released });
     }
     if (url.pathname === '/api/characters' && request.method === 'POST') {
@@ -12044,9 +10788,12 @@ async function handleDashboardRequest(request, response) {
         body.hairColor,
         body.sex,
       );
-      const token = cookie(request, 'ro_session');
-      if (token) sessionCache.delete(tokenHash(token));
-      const refreshed = await sessionAccount(request);
+      // Refresh character identity after creation, preserving the connection's validated session.
+      const character = await queryCharacter(account.accountId);
+      const refreshed = Object.assign(account, {characterId: character?.charId ?? null,
+        characterName: character?.name ?? null, characterSlot: 0, hair: character?.hair ?? 0,
+        hairColor: character?.hairColor ?? 0, targetJob: character?.targetJob ?? null,
+        classId: character?.classId ?? 0, baseLevel: character?.baseLevel ?? 1, jobLevel: character?.jobLevel ?? 1});
       // SERVER_AGENT product path: creation must not depend on an OpenKore
       // worker. Bootstrap the canonical SERVER_AGENT ownership (claim_agent
       // command) instead; a character is created authoritatively either way.
@@ -12211,11 +10958,13 @@ async function handleDashboardRequest(request, response) {
       return json(response, 202, dispatched);
     }
     if (url.pathname === '/api/state') {
+      const observation = await connectionObservationCache.read(account);
+      if (!observation) return json(response, 200, {partial: true, pushPending: true});
       if (!account.characterId)
         return json(response, 200, {
           account: { username: account.username },
           needsCharacter: true,
-          world: await publicWorldHealth(),
+          world: observation.world,
         });
       const id = instanceId(account.accountId),
         viewMode = String(url.searchParams.get('view') ?? 'full'),
@@ -12231,9 +10980,7 @@ async function handleDashboardRequest(request, response) {
           (hasExplicitInterest && interest !== ObservationInterest.QUEST_PAGE);
       if (viewMode === 'entry') {
         const [controller, combatSse] = await Promise.all([
-            readCharacterControllerStatus(account, Number(account.characterId), {
-              includeFarmTarget: false,
-            }),
+            pushedControllerStatus(account),
             combatSseRollout.state(account.characterId),
           ]),
           live = controller.liveStatus?.available
@@ -12314,6 +11061,8 @@ async function handleDashboardRequest(request, response) {
           },
         });
       }
+      if (!pushReadModel.snapshot(account))
+        return json(response, 200, {partial: true, character: {charId: account.characterId}, pushPending: true, inventoryLoading: true});
       if (projectionOnly) {
         const [session, rawSnapshot, world, supplyCycle, grindTarget] =
           await Promise.all([
@@ -12323,7 +11072,7 @@ async function handleDashboardRequest(request, response) {
               id,
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
-            publicWorldHealth(),
+            observation.world,
             readSupplyCycle(account),
             readGrindTarget(account),
           ]);
@@ -12342,41 +11091,13 @@ async function handleDashboardRequest(request, response) {
                   variant: interest,
                   ttlMs: OBSERVATION_POLICY.projectionCacheMs,
                 },
-                async () =>
-                  await withMapPlayerCount(
-                    projectLiveSnapshot(rawDerived, interest),
-                  ),
+                async () => projectLiveSnapshot(rawDerived, interest),
               ),
               rawDerived,
             );
-          const needsInventoryFallback =
-              interest === ObservationInterest.INVENTORY_PAGE &&
-              !Array.isArray(rawDerived.inventory),
-            inventoryBundle = needsInventoryFallback
-              ? await tracedCharacterProjection(
-                  {
-                    characterId: account.characterId,
-                    domain: 'inventory-db',
-                    revision: rawDerived.domainRevisions?.inventory ?? 0,
-                    variant: 'fallback',
-                    ttlMs: OBSERVATION_POLICY.authoritativeFallbackCacheMs,
-                  },
-                  async () => {
-                    const stored = await queryCharacter(account.accountId);
-                    if (!stored) return { equipment: [], inventory: [] };
-                    const [equipment, inventory] = await Promise.all([
-                      queryEquipment(stored.charId),
-                      queryInventory(stored.charId),
-                    ]);
-                    return { equipment, inventory };
-                  },
-                )
-              : { equipment: [], inventory: [] },
-            fallbackEquipment = inventoryBundle.equipment,
-            fallbackInventory = inventoryBundle.inventory;
           const parsed = logProjectionSummary(session.projection),
             mergedInventory = mergeLiveInventory(
-              fallbackInventory,
+              [],
               derived,
               Number(derived.jobId ?? 0),
             ),
@@ -12412,7 +11133,7 @@ async function handleDashboardRequest(request, response) {
             };
           const nativeFarm =
               rawDerived?.serverAgentReadModel === true
-                ? await readNativeFarmStats(account.characterId)
+                ? (pushReadModel.snapshot(account)?.nativeFarm ?? {available: false})
                 : { available: false };
           return json(response, 200, {
             partial: true,
@@ -12421,10 +11142,9 @@ async function handleDashboardRequest(request, response) {
             startedAt: nativeFarmStartedAt(nativeFarm, session.startedAt),
             endedAt: nativeFarmEndedAt(nativeFarm),
             character,
-            equipment: Array.isArray(rawDerived.inventory)
-              ? liveEquipment(mergedInventory)
-              : fallbackEquipment,
-            inventory: mergedInventory,
+            ...(Array.isArray(rawDerived.inventory) ? {
+              equipment: liveEquipment(mergedInventory), inventory: mergedInventory,
+            } : {inventoryLoading: true}),
             derived,
             supplyCycle,
             grindTarget,
@@ -12448,44 +11168,16 @@ async function handleDashboardRequest(request, response) {
               id,
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
-            publicWorldHealth(),
+            observation.world,
             readSupplyCycle(account),
             readGrindTarget(account),
-          ]),
-        questRevision = String(
+          ]);
+      if (!derived) return json(response, 200, {partial: true, pushPending: true, inventoryLoading: true});
+      const questRevision = String(
           derived?.domainRevisions?.quest ?? derived?.updatedAt ?? 0,
         ),
-        questBundle = await tracedCharacterProjection(
-          {
-            characterId: account.characterId,
-            domain: 'quest-full',
-            revision: questRevision,
-            variant: ObservationInterest.QUEST_PAGE,
-            ttlMs: OBSERVATION_POLICY.authoritativeFallbackCacheMs,
-          },
-          async () => {
-            const [
-              onboarding,
-              edenProgress,
-              questRuntime,
-              authoritativeSavePoint,
-              ownershipStatus,
-            ] = await Promise.all([
-              queryOnboardingProgress(account.characterId),
-              queryEdenProgress(account.characterId),
-              readQuestRuntimeForAccount(account),
-              readCharacterSavePoint(account.accountId),
-              getOwnershipStatusOrNull(account, Number(account.characterId)),
-            ]);
-            return {
-              onboarding,
-              edenProgress,
-              questRuntime,
-              authoritativeSavePoint,
-              ownershipStatus,
-            };
-          },
-        ),
+        questBundle = {...observation, authoritativeSavePoint: pushReadModel.savePoint(account.characterId),
+          ownershipStatus: pushedControllerStatus(account)},
         {
           onboarding,
           edenProgress,
@@ -12499,24 +11191,15 @@ async function handleDashboardRequest(request, response) {
           journal: `${questRevision}:${questRuntime?.revision ?? 0}`,
         }),
         statState = statDomainState(account.characterId, derived),
-        storedCharacter = derived
-          ? null
-          : await queryCharacter(account.accountId),
-        [equipment, inventory] = derived
-          ? [[], []]
-          : await Promise.all([
-              storedCharacter ? queryEquipment(storedCharacter.charId) : [],
-              storedCharacter ? queryInventory(storedCharacter.charId) : [],
-            ]),
         parsed = logProjectionSummary(session.projection),
         liveBase = session.projection.liveBase,
         liveJob = session.projection.liveJob,
         mergedInventory = mergeLiveInventory(
-          inventory,
+          [],
           derived,
-          Number(derived?.jobId ?? storedCharacter?.classId ?? 0),
+          Number(derived.jobId ?? 0),
         ),
-        currentEquipment = derived ? liveEquipment(mergedInventory) : equipment,
+        currentEquipment = liveEquipment(mergedInventory),
         baseCharacter = derived
           ? {
               charId: account.characterId,
@@ -12548,18 +11231,12 @@ async function handleDashboardRequest(request, response) {
               y: Number(derived.playerY ?? 0),
               online: true,
             }
-            : storedCharacter
-            ? {
-                ...storedCharacter,
-                baseLevel: Math.max(storedCharacter.baseLevel, liveBase),
-                jobLevel: Math.max(storedCharacter.jobLevel, liveJob),
-              }
             : null,
         liveApplied = await applyLiveStatusToCharacter(account, baseCharacter),
         character = liveApplied.character;
       const nativeFarm =
         derived?.serverAgentReadModel === true
-          ? await readNativeFarmStats(account.characterId)
+          ? (pushReadModel.snapshot(account)?.nativeFarm ?? {available: false})
           : { available: false };
       const eden = {
         ...edenProgress,
@@ -12638,21 +11315,7 @@ async function handleDashboardRequest(request, response) {
         openKoreJourney: derived?.edenJourney ?? null,
         localizedItemName,
       });
-      const persistentAgentRollout = await tracedCharacterProjection(
-        {
-          characterId: account.characterId,
-          domain: 'journal',
-          revision: domainRevisions.journal,
-          variant: 'eden-course-a-rollout',
-          ttlMs: OBSERVATION_POLICY.authoritativeFallbackCacheMs,
-        },
-        async () =>
-          await readEdenCourseARollout(
-            sql,
-            account.accountId,
-            account.characterId,
-          ),
-      );
+      const persistentAgentRollout = observation.persistentAgentRollout;
       eden.questJournal = questJournal;
       return json(response, 200, {
         account: { username: account.username },
@@ -12661,8 +11324,9 @@ async function handleDashboardRequest(request, response) {
         endedAt: nativeFarmEndedAt(nativeFarm),
         character,
         liveStatus: liveApplied.liveStatus,
-        equipment: currentEquipment,
-        inventory: mergedInventory,
+        ...(Array.isArray(derived?.inventory) ? {
+          equipment: currentEquipment, inventory: mergedInventory,
+        } : {inventoryLoading: true}),
         // G8L-211: derived.domainRevisions.stat must carry the same stat-domain
         // revision as the lean/SSE views; the raw live revision made the browser
         // drop every later stat snapshot, so confirmed presses never settled.
@@ -12705,22 +11369,10 @@ async function handleDashboardRequest(request, response) {
         ranking: await queryClassRanking(classId),
       });
     }
-    // MINIMAL POSITION PROJECTION. The minimap hot path must not depend on the
-    // heavy gameplay-event fan-out: this route performs exactly ONE read of the
-    // authoritative `persistent_agent_live_status` row and returns only the
-    // position facts. Reuse gate: no existing read is single-query (the
-    // controller read fans out to state+rollout+live, /api/events fans out to
-    // ~20), so a bounded projection is built here on the existing authority
-    // instead of adding a second one.
+    // Observation reads only the accepted Native relay mirror.
     if (url.pathname === '/api/live-position' && request.method === 'GET') {
-      const characterId = Number(account.characterId);
-      let live = null;
-      try {
-        live = await readPersistentAgentLiveStatusView(characterId);
-      } catch {
-        live = null;
-      }
-      return json(response, 200, projectLivePosition(live, { characterId }));
+      return json(response, 200, projectLivePosition(pushedControllerStatus(account).liveStatus,
+        {characterId: Number(account.characterId)}));
     }
     if (url.pathname === '/api/events') {
       const id = instanceId(account.accountId),
@@ -12753,8 +11405,7 @@ async function handleDashboardRequest(request, response) {
               variant: interest,
               ttlMs: OBSERVATION_POLICY.projectionCacheMs,
             },
-            async () =>
-              await withMapPlayerCount(projectLiveSnapshot(rawLive, interest)),
+            async () => projectLiveSnapshot(rawLive, interest),
           ),
           rawLive,
         ),
@@ -12785,7 +11436,7 @@ async function handleDashboardRequest(request, response) {
           (!rawLines.length &&
             (await characterIsServerAgentControlled(account)));
         if (serverAgentControlled) {
-          const [combat, commands, liveRow] = await Promise.all([
+          const [combat, commands] = await Promise.all([
             readNativeCombatLog(
               account,
               url.searchParams.get('cursor'),
@@ -12793,12 +11444,16 @@ async function handleDashboardRequest(request, response) {
             readPlayerGameplayCommands(
               sql, account, url.searchParams.get('gameplayCursor'),
             ),
-            readPersistentAgentLiveStatusRow(account.characterId),
           ]);
           nativeLog = combat;
+          const controller = pushedControllerStatus(account);
           gameplayLog = {
             ...commands,
-            status: playerGameplayLiveStatus(liveRow, account, LIVE_STATUS_MAX_AGE_MS),
+            status: playerGameplayLiveStatus({...controller.liveStatus,
+              charId: account.characterId, accountId: account.accountId,
+              controlOwner: controller.controller,
+              ownershipState: stateSseBroker.relay?.mirror(Number(account.characterId))?.f?.own,
+              agentMode: controller.agentMode, runtimePhase: rawLive?.runtimePhase}, account, LIVE_STATUS_MAX_AGE_MS),
           };
         }
       }
@@ -13134,27 +11789,9 @@ async function handleDashboardRequest(request, response) {
       return json(response, 202, await queueJobChangeAction(account, body));
     }
     if (url.pathname === '/api/npc-dialog' && request.method === 'GET') {
-      const charId = Number(account.characterId);
-      if (!Number.isSafeInteger(charId) || charId <= 0)
-        return json(response, 409, { error: 'character_required' });
-      const controllerStatus = await readCharacterControllerStatus(
-        account,
-        charId,
-        { includeFarmTarget: false },
-      );
-      if (
-        !controllerStatus.available &&
-        controllerStatus.unavailableReason === 'agent_status_unavailable'
-      )
-        return json(response, 503, {
-          error: '系統狀態暫時無法讀取，已停止操作以保護角色',
-        });
-      if (
-        controllerStatus.available &&
-        controllerStatus.controller === SERVER_AGENT_OWNER
-      )
-        return json(response, 200, serverAgentNpcDialog(await readServerAgentDialog(charId)));
-      return json(response, 200, { active: false, source: 'openkore' });
+      if (!account.characterId) return json(response, 409, {error: 'character_required'});
+      const snapshot = pushReadModel.snapshot(account);
+      return json(response, 200, snapshot?.npcDialog ?? {active: false, source: 'persistent_agent', unavailable: true});
     }
     if (url.pathname === '/api/npc-dialog' && request.method === 'POST') {
       if (!account.characterId)
@@ -13258,7 +11895,8 @@ async function handleDashboardRequest(request, response) {
       const infoCharId = Number(account.characterId);
       if (!Number.isSafeInteger(infoCharId) || infoCharId <= 0)
         return json(response, 409, { error: 'character_required' });
-      return json(response, 200, await readCharacterResetCooldowns(infoCharId));
+      const info = (await connectionObservationCache.read(account))?.reset;
+      return json(response, 200, info ?? {loading: true});
     }
     if (url.pathname === '/api/character-reset' && request.method === 'POST') {
       const body = await requestBody(request);
@@ -13278,7 +11916,7 @@ async function handleDashboardRequest(request, response) {
       if (command.action !== 'reset_character_stat' && command.action !== 'reset_character_skill')
         return json(response, 403, { error: 'ownership_conflict' });
       return json(response, 200, { command,
-        cooldowns: await readCharacterResetCooldowns(charId) });
+        cooldowns: pushReadModel.reset(charId) });
     }
     if (url.pathname === '/api/item-action' && request.method === 'POST') {
       if (!account.characterId)
@@ -13353,6 +11991,8 @@ async function handleDashboardRequest(request, response) {
     }
     return json(response, 404, { error: 'not_found' });
   } catch (error) {
+    const queueFull = queueFullResponse(error, requestMetricUrl, request.method);
+    if (queueFull) return json(response, queueFull.status, queueFull.body, queueFull.headers);
     console.error('Dashboard request failed:', error);
     const status = httpErrorStatus(error);
     const headers = Number(error?.retryAfter)
@@ -13386,36 +12026,7 @@ process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
-  // W4 relocation coordinator runs in every mode: it only ever advances a Web
-  // map selection that a SERVER_AGENT canary character actually made.
-  startBackgroundInterval(async () => {
-    await reconcilePersistedRelocations();
-    await reconcileRelocations();
-  }, 1000, 'WEB_RELOCATION_RECOVERY_FAILED');
-  startBackgroundInterval(reconcileNoviceOnboarding, 1000, 'NOVICE_ONBOARDING_RECONCILE_FAILED');
-  // G8L-108 direct Auto Farm for South Gate characters (bounded, idempotent, server-side only).
-  startBackgroundInterval(async () => {
-    if (isolatedTestMode) return;
-    await reconcileDirectAutoFarm();
-  }, 1000, 'G8L108_DIRECT_AUTOFARM_RECONCILE_FAILED');
-  // R2: return + resume deferred AUTO_FARM restarts. Reuses the canonical
-  // relocation coordinator; runs in every non-isolated mode.
-  startBackgroundInterval(reconcileDeferredFarmRestores, 5000, 'DEFERRED_FARM_RESTORE_FAILED');
-  if (isolatedTestMode) {
-    if (!isApprovedIsolatedDatabaseName(databaseName))
-      console.warn(
-        `ISOLATED_WORKER_START_REJECTED: database "${databaseName}" is not an approved isolated test database (expected test_*); every worker launch will be rejected`,
-      );
-    console.log(
-      `RO_RUNTIME_MODE=isolated-test: automation recovery disabled (db=${databaseName}, instanceRoot=${instancesRoot}); workers start only from the explicit fixture allowlist`,
-    );
-    return;
-  }
-  if (isolatedLatencyTrace) {
-    console.log('WEB_LATENCY_TRACE_ISOLATED: automation recovery disabled');
-    return;
-  }
-  // Register recovery even when initial discovery fails under pool pressure.
-  startBackgroundInterval(reconcileAutomationWorkers, 30_000, 'AUTOMATION_RECOVERY_FAILED');
-  void nonOverlappingTask(restoreAutomationWorkers, 'AUTOMATION_RESTORE_FAILED')();
+  // G8L-211: no background DB/state reconciliation. Native #55 owns relocation,
+  // direct farm, deferred restore and automation recovery pushes.
+
 });

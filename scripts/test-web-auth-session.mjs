@@ -109,24 +109,24 @@ function harness(options = {}) {
 
 test('missing token and inactive account row are rejected before caching', async () => {
   const noToken = harness();
-  assert.equal(await noToken.session.sessionAccount({ cookies: {} }), null);
+  assert.equal(await noToken.session.connectAccount({ cookies: {} }), null);
   assert.equal(noToken.sqlCalls.length, 0);
 
   const inactive = harness({ sql: () => null });
   const request = { cookies: { ro_session: 'token-1' } };
-  assert.equal(await inactive.session.sessionAccount(request), null);
+  assert.equal(await inactive.session.connectAccount(request), null);
   assert.equal(inactive.sessionCache.size, 0);
   assert.match(inactive.sqlCalls[0], /l\.state=0/);
   assert.match(inactive.sqlCalls[0], /token_hash='hash:token-1'/);
 });
 
-test('cache uses the earlier of session expiry and 60 seconds', async () => {
+test('connection cache retains the authoritative session expiry', async () => {
   const early = harness({
     clock: () => 1_000_000,
     sql: () => accountRow({ expiresAt: 1_030_000 }),
   });
   const request = { cookies: { ro_session: 'early' } };
-  const account = await early.session.sessionAccount(request);
+  const account = await early.session.connectAccount(request);
   assert.equal(account.accountId, 7);
   assert.equal(early.sessionCache.get('hash:early').expiresAt, 1_030_000);
 
@@ -134,8 +134,8 @@ test('cache uses the earlier of session expiry and 60 seconds', async () => {
     clock: () => 1_000_000,
     sql: () => accountRow({ expiresAt: 1_120_000 }),
   });
-  await minute.session.sessionAccount({ cookies: { ro_session: 'minute' } });
-  assert.equal(minute.sessionCache.get('hash:minute').expiresAt, 1_060_000);
+  await minute.session.connectAccount({ cookies: { ro_session: 'minute' } });
+  assert.equal(minute.sessionCache.get('hash:minute').expiresAt, 1_120_000);
 });
 
 test('support fields, expiry event, and repeated support use are preserved', async () => {
@@ -153,7 +153,7 @@ test('support fields, expiry event, and repeated support use are preserved', asy
     }),
   });
   const request = { cookies: { ro_session: 'support' } };
-  const account = await fresh.session.sessionAccount(request);
+  const account = await fresh.session.connectAccount(request);
   assert.equal(account.supportSessionId, 'support-1');
   assert.equal(account.actorAdminId, 'admin-1');
   assert.equal(account.characterId, 22);
@@ -187,7 +187,7 @@ test('support fields, expiry event, and repeated support use are preserved', asy
       })
       : 'ok',
   });
-  assert.equal(await expired.session.sessionAccount({ cookies: { ro_session: 'expired' } }), null);
+  assert.equal(await expired.session.connectAccount({ cookies: { ro_session: 'expired' } }), null);
   assert.match(expired.sqlCalls[1], /support_revoked_at=5000/);
   assert.equal(expired.events[0].eventType, 'SUPPORT_SESSION_EXPIRED');
   assert.equal(expired.events[0].supportSessionId, 'support-2');
@@ -205,13 +205,13 @@ test('presence is recorded only when the session was not already cached', async 
     clock: () => now,
     sql: () => accountRow({ expiresAt: now + 120_000 }),
   });
-  await box.session.sessionAccount({ cookies: { ro_session: 'player' } });
+  await box.session.connectAccount({ cookies: { ro_session: 'player' } });
   assert.deepEqual(box.presence, [7]);
-  await box.session.sessionAccount({ cookies: { ro_session: 'player' } });
+  await box.session.connectAccount({ cookies: { ro_session: 'player' } });
   assert.deepEqual(box.presence, [7]);
 
   now = box.sessionCache.get('hash:player').expiresAt + 1;
-  await box.session.sessionAccount({ cookies: { ro_session: 'player' } });
+  await box.session.connectAccount({ cookies: { ro_session: 'player' } });
   assert.deepEqual(box.presence, [7]);
 });
 

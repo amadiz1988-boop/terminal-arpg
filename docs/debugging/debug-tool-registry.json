@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g8l211-notify-no-poll",
+      "status": "READY",
+      "path": "scripts/check-no-state-polling.mjs",
+      "layers": ["API", "RECONCILE", "BROWSER"],
+      "covers": ["Dashboard timer/read inventory", "Removed fingerprint, session and full-retry paths", "Native relay and direct mailbox/diary/reset consumer regressions"],
+      "command": "node scripts/check-no-state-polling.mjs --json",
+      "test": "node --test scripts/test-check-no-state-polling.mjs scripts/test-g211-snapback-r14e2.mjs",
+      "limits": "Static guard plus isolated component fixtures. Bounded JSON output; no DB, secrets, Production, Native runtime or live Player acceptance.",
+      "gapIds": ["GAP-G211-NOTIFY-NO-POLL"]
+    },
+    {
       "id": "g171-costume-equipment-browser",
       "status": "READY",
       "path": "scripts/test-costume-equipment-browser.mjs",
@@ -1049,6 +1060,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G211-NOTIFY-NO-POLL",
+      "capability": "Dashboard notification delivery without timer-driven reads",
+      "layers": ["API", "RECONCILE", "BROWSER"],
+      "owner": "G8L-211 Web",
+      "requiredTool": "Register the existing no-poll guard and direct push component regressions",
+      "status": "CLOSED",
+      "closedBy": ["g8l211-notify-no-poll"]
+    },
     {
       "id": "GAP-G171-COSTUME-EQUIPMENT",
       "capability": "Gacha costume index, slots, private inventory icons and authoritative equip/unequip dispatch",

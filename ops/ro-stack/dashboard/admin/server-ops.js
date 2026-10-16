@@ -797,4 +797,4 @@ window.addEventListener('hashchange', () => { const t = location.hash.slice(1); 
 if (!TABS.some(([k]) => k === state.tab)) state.tab = 'overview';
 renderTabs(); renderLoading();
 refresh(true);
-setInterval(() => { if (!state.busy) refresh(); }, 10_000);
+// Status is loaded by the explicit Refresh action.

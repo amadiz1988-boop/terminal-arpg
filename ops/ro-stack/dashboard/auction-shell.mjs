@@ -10,14 +10,18 @@ async function refreshBadge() {
   try {
     const response = await fetch('/api/auction/mail/summary', { credentials: 'same-origin', cache: 'no-store' });
     if (!response.ok) return;
-    const { count, unread } = await response.json(), badge = document.querySelector('#mainMailBadge');
-    if (![count, unread].every(n => Number.isSafeInteger(n) && n >= 0)) return;
-    const game = document.querySelector('#game');
-    if (game) { game.dataset.auctionMailCount = String(count); game.dataset.auctionMailUnread = String(unread); }
-    if (badge) badge.textContent = count >= 100 ? '!' : unread > 0 ? '●' : '';
-    window.dispatchEvent(new CustomEvent('auction:mail-summary', {detail:{count, unread}}));
+    applyMailSummary(await response.json());
   } catch {}
 }
+function applyMailSummary({ count, unread } = {}) {
+  if (![count, unread].every(n => Number.isSafeInteger(n) && n >= 0)) return;
+  const game = document.querySelector('#game'), badge = document.querySelector('#mainMailBadge');
+  if (game) { game.dataset.auctionMailCount = String(count); game.dataset.auctionMailUnread = String(unread); }
+  if (badge) badge.textContent = count >= 100 ? '!' : unread > 0 ? '●' : '';
+  window.dispatchEvent(new CustomEvent('auction:mail-summary', {detail:{count, unread}}));
+}
+// TODO(#55): mail pushes carry both summary and mailbox snapshot, never a GET hint.
+window.addEventListener('native:mail', ({detail}) => applyMailSummary(detail?.summary));
 export function openAuction(tab = 'market') {
   location.assign('/poc/auction-v1/live.html?tab=' + (tab === 'mail' ? 'mail' : 'market'));
 }
@@ -41,10 +45,11 @@ registerServiceEntry('AUCTION', {preview:true, close() { if (auctionHost) auctio
   if (pending) { host.textContent = '正在確認拍賣場入口'; return activate; }
   return activate(snapshot);
 }});
-window.addEventListener('focus', refreshBadge);
-document.addEventListener('visibilitychange', refreshBadge);
 const game = document.querySelector('#game');
-if (game) new MutationObserver(refreshBadge).observe(game, { attributes: true, attributeFilter: ['class'] });
-const badgeTimer = setInterval(refreshBadge, 30000);
-window.addEventListener('pagehide', () => clearInterval(badgeTimer), { once: true });
+let entered = false;
+if (game) new MutationObserver(() => {
+  const visible = !game.classList.contains('hidden');
+  if (visible && !entered) void refreshBadge();
+  entered = visible;
+}).observe(game, { attributes: true, attributeFilter: ['class'] });
 void refreshBadge();
