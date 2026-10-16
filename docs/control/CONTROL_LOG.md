@@ -1,3 +1,7 @@
+## 2026-10-16 09:47:05 (UTC+8) G8L-211 PUSH START Native fix/G8L-211-step6-native 054f1f6c..7392e85c
+
+Fast-forward, normal push (no force), nothing to main. Commits: 0a71252 cold fields via pa_notify (lv/exp/nxt, job/name, skp, farm, grind, cstream, item detail rf/c/o/at/b/eq), 984a70a tests, 7392e85 contract doc (PERSISTENT_AGENT_RESULT_WAKE_FORMAT, default V1, V2 = 'PA_RESULT_V2 <char_id>'; rollout web-first). Models: claude-sonnet-5-5 medium (code), claude-opus-5-5 medium (verify PASS, 0 fixes). Build Release x64 EXIT 0; Test-PaNotify x3 PA_NOTIFY_CHECKS=10013 FAILED=0, wake v1 12/v2 13/junk 12 FAILED=0; WireSource 139 FAILED=0; zero-subscriber 1000 chars x 1M marks provider_calls=0. Codex independent verify PASS (V1 byte-identical).
+
 ## 2026-10-16 09:46:23 (UTC+8) G8L-211 START r12 (PR #211, on 6c0cfd4c): Codex r5 dual Sol rules 1/3/6 MAJOR
 
 (1) wake/cold send only changed fields; cold diffs vs last-sent, nothing if unchanged. (2) safety net / cid-less wake not quadratic: byCharacter index, cid-less wake only hinted chars. (3) hints per command id, clear only completed command. (4) 41 pending commands worst case <1 s (targeted, non-starving reloads); test. (5) no-mirror recovery: separate connection-healthy vs has-full, cold doesn't extend hot health, bounded retries with backoff then explicit degrade; 10-min test. MINOR clearWake if cheap. Sonnet 5.5 medium fix, Opus 5.5 medium verify. One START + one RESULT; normal push, no merge/deploy/reviews.
