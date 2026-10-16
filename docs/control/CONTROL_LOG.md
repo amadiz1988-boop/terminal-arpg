@@ -1,3 +1,7 @@
+## 2026-10-16 17:31:12 (UTC+8) G8L-211 PUSH START Native PR #55 fix/G8L-211-step6-native c486fa5..4d913ed (r8 review items 1,2,3 + BudgetSource CRLF) model=claude-sonnet-5-5 medium (fix s14) / claude-opus-5-5 medium (verify v8 PASS, fix 4d913ed)
+
+c25936e retire cancels deadline/full/continuation, last PHASE+gone only via IMMEDIATE, RESIDENT request_full cancels retire; a4e92dd BudgetSource \r?\n; 4d913ed owner SNAP during retire keeps the retire (regression found by Opus). Stray M1 commit 2a16bf7 excluded (local/g211-m1-supply). Fail-before on c486fa5: 3 tests. Build exit 0; Test-PaNotify x3 11141/0; BudgetSource 37/0; WireSource 190/0; result-notification PASS; contract 910. SUPPLY untouched; safety net kept. Fast-forward.
+
 2026-10-16 17:30 G8L-211: #211 r14e8 START model=gpt-6.1-sol effort=high。基底遠端 2c8dbe83。範圍只限 r14e7 稽核 10 項 Web (d)：A110（503 不得自起 timer，只走既有 reconnect backoff、30 秒規則內）、B08/B30/B32/B33/B55/B90（移除逐請求 DB 讀取，改登入/重連讀一次快取或 Native push）、B91（刪 DB 背包補包，等 Native full、背包 loading 擋使用）、B92（409 後不重讀不重送）、B93（刪死函式）。需 Native 者列 55-TODO。下一輪稽核只看 10 項歸 0 及是否修出新問題；新類型問題只列出回報，不開 r14e9。ETA：修 ~20 分，push+稽核 ~15 分。
 
 2026-10-16 17:28 G8L-211: CORRECTION 89f78df9a：其中時間註記（push 17:12／稽核 17:13）與結尾「B04/B88/B89 已修、A67/B43…、B18/B21/B29/B31…」一句沒有對照本次 AUDIT.md 確認，作廢。以 Web (d) 10 項（A110 B08 B30 B32 B33 B55 B90 B91 B92 B93）為準。Linear f6340960 已附同一更正。
