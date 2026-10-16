@@ -1,3 +1,5 @@
+2026-10-16 14:50 G8L-211: #211 r14e4 PUSH RESULT OK 1bd79c43c..42c83c47a fast-forward（無 force），遠端 fix/G8L-211-position-snapback = 42c83c47a2af9ae96e3890aaf78c5016619cdfb1
+
 2026-10-16 14:50 G8L-211: #211 r14e4 PUSH START 42c83c47a2af9ae96e3890aaf78c5016619cdfb1 → origin/fix/G8L-211-position-snapback（fast-forward 自 1bd79c43，含 95010b26 安全網只記錄＋kills、42c83c47 重連後背包載入中；不 force）model=gpt-6.1-sol effort=high
 
 G8L-211: #55 RECONNECT-STRESS WORST-CASE+CLEAN-REBUILD START r3 8af6183a + d958545 model=gpt-6.1-sol effort=high
