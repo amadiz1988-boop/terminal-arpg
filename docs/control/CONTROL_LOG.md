@@ -1,3 +1,10 @@
+## 2026-10-16 11:10 (Taipei) G8L-211 REVIEW RESULT r6
+- PR #211 head 3c56684b，Codex model=gpt-6.1-sol effort=ultra。logic=ISSUES（10 MAJOR）、perf=ISSUES（7 MAJOR）。不合併。報告 E:\codex-task-data\rv-web-211-r6\{logic,perf}\REVIEW.md。
+- r5：R1 full/mirror wake 與 cold 重送 PASS；R2 O(V^2) 安全網與 bare wake PASS；R3 重疊 hint 刪除 FAIL（state-sse.mjs:641）；R4 41 指令延遲 FAIL（perf 模擬 329ms，但測試只量到 write()，未量到畫面，scripts/test-g211-snapback-r12.mjs:19/193）；R5 無 mirror 恢復 FAIL（state-sse.mjs:923、app.js:5707）。
+- 六條方向：D1 FAIL（每 30 秒 cold reload、hub 失敗每 5 秒 reload，state-sse.mjs:797/800/821）；D2 PASS；D3 FAIL（wake 讀取隨 hint 數放大，64 並發對 DB pool 8，512 角色 2499ms，state-sse.mjs:659/700、dashboard-db.mjs:56）；D4 PASS；D5 PASS；D6 FAIL（cold 欄位最多等 30 秒，無瀏覽器上畫面前後數字）。
+- 斷線五條：Ra PASS；Rb FAIL（jitter 後最長 44850ms，state-delta.js:284；hidden 分頁 resync 仍直接重連，app.js:5598/5618/5624）；Rc FAIL（有效 session 時進角色選擇而非登入頁，app.js:5571/9625）；Rd FAIL（fallback state 或解析失敗的 full 也解鎖，app.js:5653/5707/5709；同 token replay 只回 heartbeat 會鎖死，app.js:5575、state-sse.mjs:398）；Re PASS（無退化）。
+- 另驗：鎖定中不打 /api/state PASS；只有可見分頁重連 FAIL；先 full 再解鎖 FAIL；中文字串 20 處無 ? 損壞 PASS。其他 MAJOR：舊 wake 讀取覆蓋較新 body（state-sse.mjs:712/729）；patch 不能刪欄位留舊值（state-sse.mjs:144/148）。
+
 ## 2026-10-16 11:03:29 (UTC+8) G8L-154 PAUSE terminal-arpg branch archive (user priority 10:56 via 專案管家) model=none effort=none
 - Not started: no archive/ tag created, no remote branch deleted; 227 x2 and fix/G8L-228-error-screen-frame still on origin. No half-archived branch. Restore list: empty (no deletions). Stop point: E:\codex-task-data\branch-archive\PAUSE.md.
 
