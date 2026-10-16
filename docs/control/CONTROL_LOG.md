@@ -1,3 +1,6 @@
+### 2026-10-16 14:17:02 +08 G8L-211: PUSH RESULT #55 remove obsolete continue_more wire checks d958545 → origin/fix/G8L-211-step6-native OK model=gpt-6.1-sol effort=low
+- f3480e2..d958545 fast-forward, no force; ls-remote branch = refs/pull/55/head = d958545ca2963968c728d9b69789905c16557975. WireSource 188/0, BudgetSource 14/0.
+
 ### 2026-10-16 14:16:26 +08 G8L-211: PUSH START #55 remove obsolete continue_more wire checks d958545 → origin/fix/G8L-211-step6-native (no force) model=gpt-6.1-sol effort=low
 - Parent = remote head f3480e2; fast-forward 1 commit. Deletes obsolete continue_more / arm(+1) / has_room break checks from Test-PaNotifyWireSource.ps1 (replacements already in Test-PaNotifyBudgetSource.ps1). Tests: WireSource 188/0, BudgetSource 14/0. Separate worktree E:\codex-task-data\g211-55-wire-cleanup\wt; Claude worktree untouched.
 
