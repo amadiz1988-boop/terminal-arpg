@@ -55,7 +55,7 @@ test('PING goes out every 5 s while connected; PONG is accepted and is not a bad
   assert.equal(transport.metrics.badLines, 0);
 });
 
-test('15 s without any downlink destroys the socket, reports hub down and reconnects with RESUME', () => {
+test('15 s without any downlink destroys the socket, reports hub down and reconnects with SUB', () => {
   const { transport, sockets, tickers, advance } = liveHarness();
   const states = [];
   transport.onState((up) => states.push(up));
@@ -76,7 +76,7 @@ test('15 s without any downlink destroys the socket, reports hub down and reconn
   transport.timer.fn();
   assert.equal(sockets.length, 2);
   sockets[1].emit('connect');
-  assert.equal(sockets[1].written[0], 'RESUME 7 tok-aaaaaaaa 5\n');
+  assert.equal(sockets[1].written[0], 'SUB 7 tok-aaaaaaaa\n');
   assert.deepEqual(states, [true, false, true]);
 });
 

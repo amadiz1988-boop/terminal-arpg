@@ -116,7 +116,7 @@ for(const inFlight of [false,true]) test('A-R2 actual continueHere starts one so
   assert.equal(calls,1); resolve({cursor:1,events:[]}); await settle();
   assert.equal(h.timers.size,0); assert.equal(c.socialLoadActive,false);
 });
-test('A-R4 actual page restart carries last id through broker to RESUME wire',()=>{
+test('A-R4 actual page restart carries last id through broker and sends Native-compatible SUB',()=>{
   const h=controlFixture(); const {transport,sockets}=transportFixture(); const relay=new PaNotifyRelay({transport});
   const broker=new StateSseBroker({relay,loadState:async()=>({status:200,body:{character:{charId:7}}})}); broker.applySettings({delta:true});
   try {
@@ -126,7 +126,7 @@ test('A-R4 actual page restart carries last id through broker to RESUME wire',()
     const query=new URL(h.streams.at(-1).url,'http://fixture').searchParams;
     assert.equal(query.get('lastEventId'),'e1:10'); assert.equal(query.get('lastCid'),'7');
     broker.subscribe({response:response(),accountId:7,characterId:7,optIn:true,token:query.get('token'),resume:query.get('resume')==='1',lastEventId:query.get('lastEventId')});
-    sockets[0].emit('connect'); assert.equal(sockets[0].writes[0],'RESUME 7 page.a 10\n');
+    sockets[0].emit('connect'); assert.equal(sockets[0].writes[0],'SUB 7 page.a\n');
   } finally { for(const v of [...broker.viewers])broker.close(v);relay.stop(); }
 });
 
@@ -155,7 +155,7 @@ for(const terminal of ['full','gone']) test('B-F2 pending fresh SUB ignores old 
     sockets[0].emit('close');timers.at(-1).fn();sockets[1].emit('connect');
     assert.equal(sockets[1].writes[0],'SUB 7 page.b\n');
     sockets[1].emit('data',JSON.stringify(full(3))+'\n');sockets[1].emit('close');timers.at(-1).fn();sockets[2].emit('connect');
-    assert.equal(sockets[2].writes[0],'RESUME 7 page.b 3\n');
+    assert.equal(sockets[2].writes[0],'SUB 7 page.b\n');
   }finally{transport.stop();}
 });
 test('B-F2 drain writes pending SUB once and write(false) still permits confirmation',()=>{

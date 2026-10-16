@@ -21,7 +21,7 @@ export class FakeTransport {
   onEvent(fn) { this.listeners.push(fn); }
   onState(fn) { this.stateListeners.push(fn); }
   onTaken(fn) { this.takenListeners.push(fn); }
-  subscribe(id, token = null, resume = false) { this.subs.add(id); this.tokens.set(id, token); this.calls.push([resume ? 'RESUME' : 'SUB', id, token]); }
+  subscribe(id, token = null) { this.subs.add(id); this.tokens.set(id, token); this.calls.push(['SUB', id, token]); }
   unsubscribe(id, token = null) { this.subs.delete(id); this.tokens.delete(id); this.calls.push(['UNSUB', id, token]); }
   drop(id) { this.subs.delete(id); this.tokens.delete(id); }
   requestSnapshot(id) { this.snapshots.push(id); return true; }
@@ -34,9 +34,9 @@ export const full = (seq, f = {}, epoch = 'e1', cid = 7) => ({ v: 1, t: 'full', 
 export const delta = (seq, f = {}, epoch = 'e1', cid = 7) => ({ v: 1, t: 'delta', cid, epoch, seq, ts: 1, u: 'imm', r: 'X', f });
 
 // Reference behaviour of the Native hub for the single-connection rule (docs/g211/notify-wire-protocol.md):
-// SUB takes the character over and sends TAKEN to the previous holder's connection; RESUME claims it only
-// while it is free or already ours (otherwise TAKEN to the requester); UNSUB only releases the named token;
-// a closed connection releases what it held. Every SUB/RESUME that is granted is answered with a full.
+// SUB takes the character over and sends TAKEN to the previous holder's connection.
+// The Web transport maps resume intent to SUB; Native drops unknown wire commands.
+// UNSUB only releases the named token; closing releases ownership. Every SUB gets a full.
 export class FakeHub {
   constructor({ epoch = 'e1', f = {} } = {}) {
     this.epoch = epoch;
@@ -63,8 +63,7 @@ export class FakeHubTransport extends FakeTransport {
     super.subscribe(cid, token, resume);
     if (!this.online) return;
     const holder = this.hub.holders.get(cid);
-    if (resume && holder && holder.token !== token) { this.taken(cid, token); return; }
-    if (!resume && holder && holder.token !== token) holder.conn.taken(cid, holder.token);
+    if (holder && holder.token !== token) holder.conn.taken(cid, holder.token);
     this.hub.holders.set(cid, { token, conn: this });
     this.emit(this.hub.fullFor(cid));
   }

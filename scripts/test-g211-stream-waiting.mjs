@@ -133,7 +133,7 @@ test('degraded restores a prior drop lock; a real onerror still closes and locks
   await b.advance(29_999); assert.equal(b.redirects.length, 0);
   await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
 });
-test('forceFull reconnect with an existing mirror immediately requests a fresh Native full without reads or another SUB', async () => {
+test('forceFull reconnect with an existing mirror immediately sends hotFull without reads, SNAP or another SUB', async () => {
   const h = await rig(); try {
     h.transport.emit(full(1, { hp: [4, 10] }));
     const frames = [];
@@ -144,8 +144,8 @@ test('forceFull reconnect with an existing mirror immediately requests a fresh N
     const snapshots = h.transport.snapshots.length;
     await h.b.advance(1000, h.broker); // existing per-character SNAP rate limit
     h.broker.subscribe({ response, accountId: 1, characterId: 7, token: 'page.token', optIn: true, forceFull: true });
-    assert.equal(h.transport.snapshots.length, snapshots + 1);
-    assert.equal(frames.filter(f => f.includes('event: full')).length, 0);
+    assert.equal(h.transport.snapshots.length, snapshots);
+    assert.equal(frames.filter(f => f.includes('event: full')).length, 1);
     h.transport.emit(full(2, { hp: [3, 10] }));
     assert.ok(frames.some(f => f.includes('event: full')));
     assert.equal(h.transport.calls.length, calls);

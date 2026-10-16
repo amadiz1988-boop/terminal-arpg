@@ -319,7 +319,7 @@ test('S7 [F1]: a resubscribe with the same token and a covered Last-Event-ID get
   assert.ok(of(plain, 'heartbeat').length >= 1);
   await sleep(20);
   const forced = resumeAs(true);
-  assert.equal(of(forced, 'full').length, 0, 'cached mirror cannot satisfy a new full request');
+  assert.equal(of(forced, 'full').length, 1, 'valid mirror immediately satisfies a full request');
   r.transport.emit(full(2, MIRROR));
   await sleep(20);
   assert.ok(of(forced, 'full').length >= 1, 'forced: a full is sent');

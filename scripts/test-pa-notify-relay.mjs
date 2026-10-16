@@ -52,20 +52,20 @@ test('duplicate and stale deltas are dropped without a resync', () => {
   assert.equal(events.length, 2);
 });
 
-test('a gap emits resync, requests one snapshot, drops deltas until the next full', () => {
+test('a gap emits resync and drops deltas until the next full, without snapshot retries', () => {
   const { relay, transport, events, tick } = relayHarness();
   relay.subscribe(7);
   transport.emit(full(10));
   transport.emit(delta(13, { zeny: 1 }));
   assert.equal(relay.metrics.gaps, 1);
   assert.deepEqual(events.at(-1), { type: 'resync', cid: 7, epoch: 'e1', expected: 11, got: 13, reason: 'gap' });
-  assert.deepEqual(transport.snapshots, [7]);
+  assert.deepEqual(transport.snapshots, []);
   assert.equal(relay.mirror(7), null, 'mirror untrusted while awaiting the full');
   transport.emit(delta(14, { zeny: 2 }));
-  assert.equal(transport.snapshots.length, 1, 'snapshot requests are rate limited');
+  assert.equal(transport.snapshots.length, 0, 'no SNAP outside connect');
   tick(1500);
   transport.emit(delta(15, { zeny: 3 }));
-  assert.equal(transport.snapshots.length, 2, 'retried after the retry window');
+  assert.equal(transport.snapshots.length, 0, 'no retry after the old retry window');
   transport.emit(full(16, { zeny: 9 }));
   assert.equal(relay.mirror(7).seq, 16);
   transport.emit(delta(17, { zeny: 10 }));
