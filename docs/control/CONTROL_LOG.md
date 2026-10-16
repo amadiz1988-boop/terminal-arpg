@@ -1,3 +1,12 @@
+G8L-211: #55 RECONNECT-STRESS RECONCILE RESULT wrong=sim (estimate = worst-case upper bound) model=gpt-6.1-sol effort=high
+- time: 2026-10-16 14:43 Taipei
+- fixtures were empty: 1000 chars had 0 inventory/cart/equip/skills, lv1 0 stats -> 746 B/char (1 full frame)
+- real is_test=1 prod char (prod SELECT only; heaviest is_test=1 char cid 150094: inventory 57, cart 0, equip 0, skill 1), copied to test_g211_stress cid 910001 -> 2740 B/char (1 full + 3 inv deltas), 3.67x sim; r3 8af6183a emit 0.276 ms/char (collect 0.122 / serialize 0.063 / send 0.090), 20x median; 0 SQL in snapshot path
+- 196 ms: sim at 746 B fits 1000 chars in ~2 ticks of the 384 KiB/100 ms byte budget. Real 2740 B needs about 7 ticks, so the projected N=1000 is about 600 ms (not measured yet)
+- 3.6 s: REVIEW assumes 200 slots x 78.45 B (refine/cards/options) = 15690 B/char -> 37 ticks x 100 ms = 3600 ms; arithmetic correct, but no is_test=1 prod char is near that (57 slots, 23.7 B/slot). Budget-bound, not CPU-bound
+- r3 8af6183a uncalibrated 3x median re-judged (14:29 criteria): CPU-s/char 0.0055/0.00034/0.00025 (not rising; values are at 15.6 ms timer granularity), mem/char ~0.25 MiB constant -> crit1 PASS (low confidence, empty fixture); crit2 NOT MEASURED
+- next: calibrated before r3 + after d958545 3xN with fixture restore per run (queued)
+
 2026-10-16 14:40 G8L-211: #211 r14e AUDIT RESULT 遠端 1bd79c43 VERDICT: FAIL (d)=18（獨立 codex exec gpt-6.1-sol high，E:\codex-task-data\g211-audit-r14e\AUDIT.md）。500ms fingerprint 輪詢與定期 session 驗證已刪。Web 可修：A67/B43 world-tree-return、B18 legacy 分支(S:428,977 F:5554,5558)、B21 south-gate reconciler、B29 legacy stat、B31 combat loader、B86 kills（本機 95010b26 已修未推）。Native #55 推播缺口 MAJOR：B76 position、B77 social、B78 voice、B79 mail/unread、B80 diary、B81 reset、B82 command 終態、B83 combatFrame、B84 full/service 映射、B85 inventory metadata、B87 continuation。下一輪修正再推、再稽核
 
 ## 2026-10-16T14:38:36.329+08:00 | G8L-211 | START i4-fixture-window-open
