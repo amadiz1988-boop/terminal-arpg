@@ -1,3 +1,9 @@
+## 2026-10-17 01:02:50 (UTC+8) G8L-211 START g211-measure active mode (prod, tools only) model=grok-bot-executor effort=high
+
+- add --active to existing g211-measure (measure.mjs -> measure-active.mjs, reuses lib-common/lib-viewer/lib-latency); no rewrite.
+- active: is_test=1 char 150124 (verified by SELECT), real player command POST /api/automation start/stop (queueCanaryAutomation -> shared enqueue + UDP wake); headless viewer 390/1280; DB live_status phase change -> visible #status DOM; >=20 samples/width; reconnect count from state-stream opens.
+- never 150069/150075/150111/150151; no notify-port attach; no deploy. Out E:\codex-task-data\g211-measure\active-*.
+
 ## 2026-10-17 01:02:36 (UTC+8) G8L-211 RESULT cause list (investigation, no change to prod) model=gpt-6.1-sol effort=high
 
 ## 2026-10-17 01:02:36 (UTC+8) Cause list after 01:00 investigation (tools/logs/code only; prod unchanged)
