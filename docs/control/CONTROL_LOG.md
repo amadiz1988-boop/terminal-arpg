@@ -1,3 +1,5 @@
+## 2026-10-16 09:32:46 (UTC+8) G8L-112 DEPLOY RESULT FxOff2: PASS. deploy-item.ps1 (main) result.txt=PASS: copied F158C85F, restart-dashboard ok=True 4.2s (old pid 35684) at 09:32:28, check udp39111 node / health ok=true / rollout on. GM POST 503 fixture_transport_disabled; /api/health 200 (09:32:35). Fixture ON 09:28:52 -> OFF 09:32:28 (3m36s).
+
 ## 2026-10-16 09:32:07 (UTC+8) G8L-112 DEPLOY START FxOff2: ops/ro-stack/stack.config.psd1 0072D493 -> F158C85F (removes WebTestFixtureCommandsEnabled). Backup only this file in deployFxOff2\backup. Worker: main deploy-item.ps1 -RunDir deployFxOff2, detached, restart-dashboard. Then GM POST must be 503 and health 200.
 
 ## 2026-10-16 09:30:47 (UTC+8) G8L-257 TEST START 6-machine gacha spin + X on result screen, 150111 (is_test=1), 1280 and 390
