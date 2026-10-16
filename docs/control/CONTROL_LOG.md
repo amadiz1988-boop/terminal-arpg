@@ -1,3 +1,13 @@
+## 2026-10-16 16:31:36 (UTC+8) G8L-211 REVIEW RESULT rv-native-55-r7 Native PR #55 head=e2608923 model=gpt-6.1-sol effort=high
+
+logic VERDICT: ISSUES (2 BLOCKER, 3 MAJOR); perf VERDICT: ISSUES (2 BLOCKER, 2 MAJOR). Both reviewers agree:
+- BLOCKER arm() calls compact_heap() synchronously, scanning/rebuilding the whole heap without charging visits (src/map/persistent_agent_notify.hpp:838, :842, :847): one move can scan 10,000 stale deadlines; per-pass work grows with N.
+- BLOCKER e260892 forget() calls emit() directly (persistent_agent_notify.hpp:740-741), bypassing the IMMEDIATE budget (imm_spent_); N forgets after budget exhaustion = N providers + 2N frames in one pass.
+- MAJOR real retire path loses the final PHASE: release sets resident=false (persistent_agent.cpp:8491) before notify_retire (persistent_agent_authority_read.inc:208); provider returns false (persistent_agent_notify_glue.inc:52/:61), notifier sends gone only (notify.hpp:1002). Test provider always returns true (tools/pa-command-contract/test-pa-notify.cpp:2677), so not covered.
+- MAJOR 1000-char reconnect test measures flush CPU only on a simulated clock (test-pa-notify.cpp:2839, :2858); sim bag p95 2,600 ms, wall-clock estimate incl. flush 3,694-3,796 ms (g211-step6\v6\run-1..3.log:52) > 3 s. First full p95 300 ms OK.
+- MAJOR (logic) RECONCILE removal (persistent_agent.cpp:16101) leaves farm-chase stop (:3419-3420, recovery_blocked_safe_idle) with no PHASE notify.
+PASS: result wake zero SQL on miss (persistent_agent_result_wake.inc:29), ROUTE_FAILED PHASE after CAS (persistent_agent.cpp:7961/:7972), no re-read/poll, safety net log-only/0-viewer skip/16 cap, full only on map/teleport/revive to own viewers, state.kills pushed (persistent_agent.cpp:16263, glue :94), no game-content change. Known B76-B87: B77-B80, B82, B83, B85, B87 still present; B81/B84 partial; B76/B86 Native side present, Web OPEN. Local verification (CI down): Claude build EXIT 0, Test-PaNotify 3 rounds 11113/0, BudgetSource 31/0, WireSource 190/0; reviewers re-ran BudgetSource 31/0, WireSource 190/0, git diff --check clean. Reports: E:\codex-task-data\rv-native-55-r7\{logic,perf}\REVIEW.md. No push/merge/deploy.
+
 2026-10-16 16:31 G8L-211: #211 merge-main AUDIT START 獨立新 codex exec 稽核遠端 1dbf410d（資料夾 g211-audit-r14e6m；同 r14e6 規則＋檢查合併 main 未帶回輪詢；只計 Web，Native B76-B87 列 55-TODO 不擋）。舊 g211-audit-r14e6（3b9fa903）已被取代不採計 model=gpt-6.1-sol effort=high
 
 2026-10-16 16:30 G8L-211: #211 merge-main PUSH RESULT OK 3b9fa9037..1dbf410d7 fast-forward（無 force），遠端 fix/G8L-211-position-snapback = 1dbf410d798c6222d95248675e3b188dc490d2a0
