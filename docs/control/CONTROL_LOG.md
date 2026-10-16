@@ -1,3 +1,7 @@
+## 2026-10-16T14:26:26.750+08:00 | G8L-211 | RESULT i4-map409-cause
+
+G8L-211: grind-target 409 on 150145 cause RESULT model=gpt-6.1-sol effort=high. Read-only (dashboard code + err log + persistent_agent_command). Cause: HttpError LEVEL_TOO_LOW from queuePlayerWorldMapTeleport (dashboard.mjs:4127); 150145 is base level 8, below the alt farm map level gate. Masked as 伺服器操作失敗 because LEVEL_TOO_LOW is not in the public-error allowlist. The gate runs after the fence already confirmed stop_farm (rev 14->15, 13:49:11) and configure_supply_policy (rev 15->17, 13:49:14), which explains the side effects. Dashboard/Web bug, not Native: not a #55 to-do; proposed web to-dos: map LEVEL_TOO_LOW to player text, and check map availability before any mutating step. Details: E:\codex-task-data\g211-tools\i4-rare-tests\gap\RESULT.md. Time: 2026-10-16T14:26:26.750+08:00 (Asia/Taipei).
+
 ## 2026-10-16 14:25:44 (UTC+8) G8L-211: FIXTURE-WINDOW RESULT
 - START clog f8543a6f5; standing pre-approval fixture window only. OPEN=2026-10-16 13:58:23.7043277 (UTC+8); CLOSE=2026-10-16 14:25:44.6736990 (UTC+8); elapsed 27m20.969s, before hard deadline 14:28:23.7286037.
 - Backed up only ops/ro-stack/stack.config.psd1 to E:/codex-task-data/g211-measure/fixture-backup/stack.config.psd1, temporarily added WebTestFixtureCommandsEnabled=true, then restored original bytes. SHA256 before/after F158C85FADDD4D53BD06E9C14E32322F74962C1C55C144200AACB8B36074CA25.
