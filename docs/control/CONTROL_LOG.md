@@ -1,3 +1,12 @@
+G8L-211: #55 DEPLOY RESULT PASS map-server e5a39304 model=gpt-6.1-sol effort=high
+- uncertain: map err.log has 2 lines "Group already has command resetstat" (conf/import/groups.yml:7) at boot — conf-side, not from this exe change (unverified whether old map logged the same); acceptance pending
+- result: restart-map 18:47:13-18:47:28 exit 0, graceful (GRACEFUL_SIGNAL_PROBE_OK), recovery NOT_NEEDED; old pid 25020 -> new 52636 session 0; char_connected
+- hash: 3D2A3BB84C86D3A78EB40A3A06DCF93A347A1F976884288A770F70DA7188A78F -> 2DF5B83A43A537FC9793AD8B1B209DB6D8A23174D5CA639918C5D2169AC67E97; boot log SVN Revision git_e5a39304..._dirty0_20261016T104113Z
+- downtime: offline 8.1 s (stop->ready 11.3 s)
+- online: UDP 39110 owner 52636; TCP 3307/5122/6122/6901/8788 listening (5122=52636); /api/health 200; ACTIVE 79 before = 79 after; only one map-server.exe; 10-min watch 18:48-18:57 health 200 every minute, same pid, no new err.log bytes
+- acceptance: RUNNING (server-side SUPPLY->AUTO_FARM via Web/DB observation)
+- back-to-main: prod map-server.exe == main e5a39304 build; backups E:\codex-task-data\g211-deploy55\G8L211-55-map-20261016\prev\... and map-server.exe.b77048ca2f8849b2bb8801ee6fea1b6c.bak
+
 G8L-211: #55 DEPLOY START map-server only e5a39304 model=gpt-6.1-sol effort=high
 - time: 2026-10-16 18:48 Taipei; open MERGE START/DEPLOY START: none (MERGE RESULT 2b5a02bfb)
 - list: modify C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena\map-server.exe only (loaded at map start via GhostIslandRO-CanonicalMap task/map-launcher); char/login/dashboard/DB untouched
