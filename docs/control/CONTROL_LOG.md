@@ -1,3 +1,5 @@
+## 2026-10-16 12:46:10 (UTC+8) G8L-211: BASELINE-MEASURE START prod 1ec2bd36 model=claude-opus-5.5 effort=medium
+
 ## 2026-10-16 12:43:04 (UTC+8) G8L-211: BASELINE prod dashboard version (pre-#211 deploy, read-only). PID 41480 started 12:26:39; serving origin/main 1ec2bd36 (no #211 frontend). app.js 7cafa255, index.html 6b647f66, state-delta.js 25cb701c, dashboard.mjs = main dc4b97a5 (CRLF only). Live client still 5 s statePollMs + eventPollMs/15 s polls. Known prod-only difference: dashboard-db.mjs is old (95829772, 126 lines, 10/06), lacks main's DB_POOL_ACQUIRE_TIMEOUT; it will be replaced by main's version at deploy. model=gpt-6.1-sol effort=high
 
 ### 2026-10-16 12:41:42 +08 G8L-193: REVIEW RESULT rv-217 PR #217 96943aca: logic ISSUES, perf CLEAN (START 865d4bcee)
