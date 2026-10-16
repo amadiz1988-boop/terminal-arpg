@@ -1,3 +1,9 @@
+G8L-211: #55 RECONNECT-STRESS BEFORE RERUN RESULT r3 8af6183a UNCALIBRATED (empty fixture; superseded by calibrated run) model=gpt-6.1-sol effort=high
+- time: 2026-10-16 14:43 Taipei
+- 3x median N=100/500/1000: p50 79.95/75.07/77.98, p95 82.36/87.15/225.92, max 82.63/88.46/229.2 ms; map CPU-s 0.547/0.172/0.250; CPU-s/conn 0.00547/0.000344/0.000250; mem peak WS 466/566/690 MiB
+- p95<=1s PASS; superseded linearity check FAIL by old rule; re-judged under 14:29 criteria in RECONCILE RESULT 1b603f47f
+- raw runs\before-20261016-135857; no prod
+
 G8L-211: #55 RECONNECT-STRESS RECONCILE RESULT wrong=sim (estimate = worst-case upper bound) model=gpt-6.1-sol effort=high
 - time: 2026-10-16 14:43 Taipei
 - fixtures were empty: 1000 chars had 0 inventory/cart/equip/skills, lv1 0 stats -> 746 B/char (1 full frame)
