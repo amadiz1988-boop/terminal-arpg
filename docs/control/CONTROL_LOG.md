@@ -1,3 +1,10 @@
+### 2026-10-16 13:29:30 +08 G8L-211: AUDIT RESULT dashboard timer/read r14d 06ea16ee model=gpt-6.1-sol effort=high FAIL (d)=109
+- (d): A table 59 + B table 50 = 109; full file:line list in E:\codex-task-data\g211-audit-r14d\AUDIT.md.
+- MAJOR 5s: SSE 5 s full re-read and front-end refresh interval removed (S:788,792; F:5777), but 5 s reads remain: deferred farm restore D:13386,3286; ops freshness/health O:321,310,313.
+- MAJOR 30s: cold reload removed (S:738,788,794,797); 30 s automation scan D:13402,10506 remains (d).
+- enabled=false: rejects new streams (D:11819,11820), no state-interval fallback; but delta=false switches viewers to legacy 500 ms fingerprint polling (S:489,493,497,499,746,768,775) and applySettings ignores enabled for existing viewers (S:489,491).
+- Other (d) examples: session revalidation on safety-net cadence S:509-516/D:11201; Native full → API state re-read S:458-472/D:11171; pending-full retry S:792,845; world-tree-return U/world-tree-return.mjs:83,88; position polling F:5456; social/voice/mail/diary/reset polling; transaction settle polling (merchant/kafra/refine/gacha/auction etc.); legacy novice/Eden branches D:8525,8659-9277 to delete.
+
 ### 2026-10-16 13:29:22 +08 G8L-211: #55 r4 L1/L2 RESULT model=gpt-6.1-sol effort=high PASS head 70921aaf
 - Files: src/map/persistent_agent_survival.inc (L1: VITALS mark + notify_phase after note_goal_blocked RECOVERY_BLOCKED_NO_LEGAL_ACTION), src/map/persistent_agent.cpp (L2: complete_navigation returns after quarantine on activate failure; else notify_mark PHASE immediate NAVIGATION_COMPLETE after CAS+activate_farm), tools/pa-command-contract/Test-PaNotifyWireSource.ps1 (+6 repro checks).
 - Repro Test-PaNotifyWireSource -L1L2Only: before 5 fail/1 pass → after 6/6 pass. Existing: Test-PaNotify 10944, result-wake 37, wire 185, Test-PaCommandContract 910, C++ contract matrix 187 = 12263 pass / 0 fail. Release x64 build OK (exit 0). Logs E:\codex-task-data\g211-55-l1l2\before.txt, after.txt.
