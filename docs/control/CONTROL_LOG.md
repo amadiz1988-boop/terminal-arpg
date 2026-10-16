@@ -1,3 +1,5 @@
+[2026-10-16 11:44 +08] G8L-211 REVIEW START Web #211 r7 head=dc5ac7fe（3c56684b..dc5ac7fe，含 r14/r14c）logic+perf，逐條對照 r6 17 MAJOR＋六方向＋10:25/10:59 斷線規則 model=gpt-6.1-sol effort=high out=E:\codex-task-data\rv-web-211-r7
+
 ## 2026-10-16 11:43:56 (UTC+8) G8L-193 DEPLOY START FxOn: ops/ro-stack/stack.config.psd1 F158C85F -> 0072D493 (only adds WebTestFixtureCommandsEnabled = true). 專案管家 11:41 approval, max 30 min ON. Backup only this file in g193-ammo\FxOn\backup. Worker: deploy-item.ps1 (FxOn2 copy) -RunDir g193-ammo\FxOn, detached, restart-dashboard. Purpose: NoConsume ammo acceptance (item_db 49, map 11:34:34 pid 22332). GM only on is_test=1: 150035 (Archer) and one is_test=1 gunslinger test char; never 150111 jobchange, never 150075. model=gpt-6.1-sol effort=high
 
 ## 2026-10-16 11:42:44 (UTC+8) G8L-211 RESULT snapback r14c (START 10e03dab) pushed dc5ac7fe (3c56684b..dc5ac7fe, includes r14 830ae507), normal push
