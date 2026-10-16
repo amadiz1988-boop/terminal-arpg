@@ -1,3 +1,6 @@
+## 2026-10-16 13:06:13 (UTC+8) G8L-211: BASELINE-MEASURE CORRECTION model=gpt-6.1-sol effort=high (Claude 額度用完 12:59)
+- Claude Opus 5.5 run stopped at its session limit after writing scripts + smoke only; Codex continues from the existing scripts in E:\codex-task-data\g211-measure.
+
 ### 2026-10-16 12:47:34 +08 G8L-105: CORRECTION 狀態改回 In Progress — #184 關閉未合併、未正式機實測；依 12:42 暫停
 
 ### 2026-10-16 12:47:34 +08 G8L-211: STOP server-guard #216 (使用者 12:44)
