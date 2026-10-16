@@ -1,3 +1,6 @@
+G8L-211 #219 ROUND6 START (model=gpt-6.1-sol effort=high)
+Round6 on fix/G8L-211-stream-waiting: (1) app.js:5571 reopen SSE on pageshow while waiting, original 30s deadline + regression test; (2) state-sse-helpers.mjs:148 send taken to old viewer before close on same relay/same token takeover, old tab auto-reconnect 0 + two-tab test. No polling/re-fetch/DB, SUB only. Then sol-high re-review on pushed SHA (rv-web-219-r6); gate2 run2 re-chained to new head. No browser/merge/deploy.
+
 ## 2026-10-16 22:11:11 UTC+8 G8L-211 RCA WEB RESULT
 
 - 工作：G8L-211 RCA Web 本輪允許範圍交付；I-09、I-14 來源測試 PASS；I-08、I-10、I-07、I-05 的禁區外部分已提交，完整功能 BLOCKED_BY_219。
