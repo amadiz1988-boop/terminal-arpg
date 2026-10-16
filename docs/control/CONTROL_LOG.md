@@ -1,3 +1,5 @@
+## 2026-10-16 11:43:56 (UTC+8) G8L-193 DEPLOY START FxOn: ops/ro-stack/stack.config.psd1 F158C85F -> 0072D493 (only adds WebTestFixtureCommandsEnabled = true). 專案管家 11:41 approval, max 30 min ON. Backup only this file in g193-ammo\FxOn\backup. Worker: deploy-item.ps1 (FxOn2 copy) -RunDir g193-ammo\FxOn, detached, restart-dashboard. Purpose: NoConsume ammo acceptance (item_db 49, map 11:34:34 pid 22332). GM only on is_test=1: 150035 (Archer) and one is_test=1 gunslinger test char; never 150111 jobchange, never 150075. model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 11:42:44 (UTC+8) G8L-211 RESULT snapback r14c (START 10e03dab) pushed dc5ac7fe (3c56684b..dc5ac7fe, includes r14 830ae507), normal push
 - Tests on dc5ac7fe: test:g211-notify 303 (302 pass, 0 fail, 1 pre-existing skip; check-no-state-polling exactly 1 TRANSITIONAL); lint exit 0; vitest 22 files 310/310 (1st run 309/310 = known g257 EPERM cleanup flake, rerun green). 26 new/changed tests fail on 830ae507.
 - Headless Chrome on-screen p50/max ms: state 2/2, HP 1/2, zeny 1/2, item 2/2.
