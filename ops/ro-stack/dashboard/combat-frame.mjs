@@ -25,8 +25,16 @@ export function parseCombatFrame(input) {
   try {
     const wire = typeof input === 'string' ? input : JSON.stringify(input);
     if (typeof wire !== 'string' || /[\r\n]/.test(wire)) throw new Error('invalid-wire');
-    if (new TextEncoder().encode(wire).length > COMBAT_FRAME_LIMITS.bytes) throw new Error('frame-bytes');
     frame = JSON.parse(wire);
+    // Relay/broker metadata is outside the Native 4096-byte envelope budget.
+    let nativeWire = wire;
+    if (object(frame) && ('type' in frame || 'characterId' in frame)) {
+      const native = { ...frame };
+      delete native.type;
+      delete native.characterId;
+      nativeWire = JSON.stringify(native);
+    }
+    if (new TextEncoder().encode(nativeWire).length > COMBAT_FRAME_LIMITS.bytes) throw new Error('frame-bytes');
   } catch (error) {
     return { error: error.message === 'frame-bytes' ? 'frame-bytes' : 'invalid-wire' };
   }

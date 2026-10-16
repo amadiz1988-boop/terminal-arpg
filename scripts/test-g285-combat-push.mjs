@@ -220,6 +220,43 @@ test('resubscription replay inserts the unseen hole into the real presentation b
   assert.equal(b.sources.length, 2);
 });
 
+test('near-limit Native envelope survives relay and broker metadata through the actual LOG', async () => {
+  const b = browser(), h = rig(); await b.settle();
+  try {
+    const response = h.open(), source = b.sources[0];
+    response.write = wire => {
+      response.frames.push(wire);
+      const data = wire.match(/^data: (.+)$/m)?.[1];
+      if (wire.includes('event: combat\n') && data) source.emit('combat', JSON.parse(data));
+      return true;
+    };
+    const frame = events(Array.from({ length: 8 }, (_, i) => item(i + 1, { map: 'a'.repeat(31) })));
+    // All added digits are valid uint64 fields, not padding or invented fields.
+    for (const event of frame.ev) {
+      while (Buffer.byteLength(JSON.stringify(frame)) < 4095 && event.producerSequence.length < 20) {
+        event.producerSequence = '1' + event.producerSequence;
+        event.eventId = `${epoch}:${event.producerSequence}`;
+      }
+    }
+    for (const event of frame.ev) {
+      for (const field of ['cursor', 'executionEpoch'])
+        while (Buffer.byteLength(JSON.stringify(frame)) < 4096 && event[field].length < 20) event[field] = '1' + event[field];
+    }
+    assert.equal(Buffer.byteLength(JSON.stringify(frame)), 4096);
+    h.transport.emit(base()); await b.settle();
+    h.transport.emit(frame); await b.settle();
+    const wire = response.frames.filter(f => f.includes('event: combat\n')).at(-1);
+    const payload = JSON.parse(wire.match(/^data: (.+)$/m)[1]);
+    assert.ok(Buffer.byteLength(JSON.stringify(payload)) > 4096);
+    assert.equal(b.nodes['#log'].children.filter(row => row.dataset.combatEventId).length, 8);
+    assert.equal(h.reads(), 0);
+    assert.equal(b.sources.length, 1);
+    const invalid = structuredClone(payload);
+    invalid.ev[0].map += 'a';
+    assert.equal((await import('../ops/ro-stack/dashboard/combat-frame.mjs')).parseCombatFrame(invalid).error, 'frame-bytes');
+  } finally { h.close(); }
+});
+
 test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows and no reconnects', async t => {
   const b = browser(), h = rig(), latencies = [];
   await b.settle();
