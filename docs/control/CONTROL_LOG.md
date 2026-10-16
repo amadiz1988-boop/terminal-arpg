@@ -1,3 +1,7 @@
+## 2026-10-16 08:21:12 (UTC+8) G8L-112 MERGE START Web PR #213 @ 375d7717 (squash, base main b35d0efd)
+
+Dual Codex Sol Ultra review: rv-web-213a VERDICT: CLEAN, rv-web-213b VERDICT: CLEAN (78 tests passed each). Sha-locked squash merge via cursor-github, message starting G8L-112:. 合併由專案管家決定，使用本機 CI（依使用者 2026-10-14 08:49 授權）
+
 ## 2026-10-16 08:14:25 (UTC+8) G8L-112 PUSH START fix/G8L-112-voice-mime-auction-msgs @375d7717 (base main b35d0efd)
 
 New branch; one commit covering (a) Opus-first voice mime + mp4 byte guard (limit unchanged 120000), (b) voice error stays visible, (c) auction result hides reason OK, (d) AUCTION_SAVE_PENDING keeps polling as PENDING. Tests: test-auction-result-messages (6/6), test-voice-message-contract (29/29), test-public-chat-contract (33/33). Open PRs 5/10. Then PR and dual Codex Sol review.
