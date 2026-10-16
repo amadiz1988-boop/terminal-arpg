@@ -18,6 +18,8 @@ GitHub 固定入口：[main/docs/control/GROK_MEMORY_INDEX.md](https://github.co
 
 主動通知（G8L-211）開發原則與沿革見 [G211_PUSH_PRINCIPLES.md](./G211_PUSH_PRINCIPLES.md)；新功能一律要對照這份。
 
+跨平台接手先看 [HANDOFF_INDEX.md](./HANDOFF_INDEX.md)（現況、分工、PR、規則、文件索引）。
+
 Grok 必須能讀取這台 Windows 主機的檔案。若其執行端沒有該能力，C／D／E 槽路徑只提供定位，內容仍須由已授權本機讀取端傳回。
 
 ## 2. 路徑根目錄
