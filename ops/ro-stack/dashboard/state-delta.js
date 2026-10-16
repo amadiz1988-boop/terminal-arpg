@@ -581,5 +581,17 @@
     // A map without coordinates is no position yet: keep the dash until x/y arrive.
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
-  root.StateDelta = { project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  function syncAutomationControls(state, {query, taskInProgress, message, rejected}) {
+    const actions = state?.ownership?.actions, blockers = state?.ownership?.actionBlockers ?? {};
+    const activeTask = taskInProgress(state?.derived);
+    query('#start').disabled = actions ? actions.startFarm !== true : activeTask || Boolean(state?.running);
+    query('#stop').disabled = actions ? actions.stopFarm !== true : activeTask || !state?.running;
+    query('#start').title = blockers.startFarm ? message(blockers.startFarm) : '';
+    query('#stop').title = blockers.stopFarm ? message(blockers.stopFarm) : '';
+    query('#automationNotice').textContent = rejected
+      ? '連線名額已滿，稍後自動重試'
+      : blockers.startFarm && !state?.running ? message(blockers.startFarm)
+      : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
+  }
+  root.StateDelta = { syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

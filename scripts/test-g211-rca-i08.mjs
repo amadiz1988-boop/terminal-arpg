@@ -63,3 +63,59 @@ test('I-08 HTTP error projection exposes blocker and same-request controller onl
   assert.equal(projected.body.controller, status);
   assert.equal(project({}).body.controller, undefined);
 });
+
+const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const extract = name => {
+  const start = app.indexOf(`function ${name}(`);
+  assert.ok(start >= 0);
+  return app.slice(start, app.indexOf('\n}', start) + 2);
+};
+function uiFixture(post) {
+  const nodes = new Map();
+  const $ = key => {if (!nodes.has(key)) nodes.set(key, {}); return nodes.get(key);};
+  const c = { $, taskInProgress: () => false, stateStreamSession: {},
+    farmTargetBlockedMessage: reason => reason, setAfkStatus() {}, afkStatusLabel() {},
+    beginLatencyInteraction: () => ({}), completeLatencyInteraction() {}, api: post,
+    refresh: () => assert.fail('automation must use its response or push, not reread state'),
+  };
+  c.StateDelta = runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '; StateDelta', {setTimeout, clearTimeout});
+  const ui = runInNewContext(`let lastState = {running:false, ownership:null};
+    ${extract('syncAutomationControls')}; ${extract('applyAutomationController')};
+    async ${extract('act')};
+    ({sync:syncAutomationControls, apply:applyAutomationController, act, state:()=>lastState})`, c);
+  return {ui, $};
+}
+test('I-08 entry and pushed state use one controller action/blocker pair, even when running disagrees', () => {
+  const {ui, $} = uiFixture();
+  const blocked = controller('PERSISTENT_IDLE', true);
+  ui.apply(blocked);
+  assert.equal($('#start').disabled, true);
+  assert.equal($('#start').title, 'task_already_active');
+  assert.equal(ui.state().ownership, blocked);
+  ui.sync({running:true, ownership:controller('PERSISTENT_IDLE', false)});
+  assert.equal($('#start').disabled, false);
+  assert.equal($('#start').title, '');
+  for (const name of ['applyGameEntryLeanState', 'applyStateBody'])
+    assert.match(extract(name), /syncAutomationControls\(state\)/);
+});
+test('I-08 automation 409 applies the exact response controller without another read', async () => {
+  const blocked = controller('PERSISTENT_IDLE', true);
+  const {ui, $} = uiFixture(async () => {throw Object.assign(Error('task_already_active'),
+    {status:409, payload:{controller:blocked}});});
+  await ui.act('start');
+  assert.equal(ui.state().ownership, blocked);
+  assert.equal($('#start').disabled, true);
+  assert.equal($('#stop').disabled, !blocked.actions.stopFarm);
+  assert.equal($('#start').title, blocked.actionBlockers.startFarm);
+});
+test('I-08 successful result uses its controller; queued response waits for push', async () => {
+  const allowed = controller('PERSISTENT_IDLE', false);
+  const {ui, $} = uiFixture(async () => ({controller:allowed}));
+  await ui.act('start');
+  assert.equal(ui.state().ownership, allowed);
+  assert.equal($('#start').disabled, false);
+  const queued = uiFixture(async () => ({command:{status:'QUEUED'}}));
+  await queued.ui.act('start');
+  assert.equal(queued.$('#start').disabled, true);
+  assert.equal(queued.$('#stop').disabled, true);
+});

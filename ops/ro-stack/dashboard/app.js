@@ -9147,13 +9147,7 @@ function applyStateBody(incoming) {
   syncAdminSurfaceLink(state.account?.adminSurface === true);
   const activeTask = taskInProgress(state.derived);
   setAfkStatus(afkStatusLabel(state, activeTask));
-  $('#start').disabled = activeTask || state.running;
-  $('#stop').disabled = activeTask || !state.running;
-  $('#automationNotice').textContent = stateStreamSession.isRejected?.()
-    ? '連線名額已滿，稍後自動重試'
-    : activeTask
-    ? '目前正在執行任務，完成後會自動恢復掛機。'
-    : '';
+  syncAutomationControls(state);
   // A counter the body does not carry keeps what the screen shows.
   for (const [selector, value] of [['#kills', state.kills],
     ['#baseExpGained', state.baseExpGained], ['#jobExpGained', state.jobExpGained]])
@@ -9230,7 +9224,13 @@ async function refresh(options = {}) {
     stateRefreshInFlightFull = false;
   }
 }
-
+function syncAutomationControls(state) {
+  StateDelta.syncAutomationControls(state, {query: $, taskInProgress,
+    message: farmTargetBlockedMessage, rejected: stateStreamSession.isRejected?.()});
+}
+function applyAutomationController(controller) {
+  if (controller) syncAutomationControls(lastState = { ...lastState, ownership: controller });
+}
 function applyGameEntryLeanState(incoming) {
   if (incoming?.contract !== 'GAME_ENTRY_LEAN_STATE' || !incoming.uiReady)
     throw new Error('最小遊戲狀態尚未就緒');
@@ -9244,9 +9244,7 @@ function applyGameEntryLeanState(incoming) {
   currentRunning = Boolean(state.running);
 
   setAfkStatus(afkStatusLabel(state, taskInProgress(state.derived)));
-  $('#start').disabled = Boolean(state.running);
-  $('#stop').disabled = !state.running;
-  $('#automationNotice').textContent = '';
+  syncAutomationControls(state);
   setCharacterHeader(state.character, state.derived);
   renderMinimap(state.derived, {
     combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
@@ -9745,10 +9743,12 @@ async function act(action) {
       latencyTrace,
     });
   try {
-    await postAutomation();
-    await refresh({ full: true });
+    const result = await postAutomation();
+    applyAutomationController(result.controller ?? result.command?.controller);
     void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
+    if (error.payload?.controller) applyAutomationController(error.payload.controller);
+    else syncAutomationControls(lastState);
     setAfkStatus(afkStatusLabel(lastState, taskInProgress()));
     $('#automationNotice').textContent = {
       nothing_to_stop: '目前沒有進行中的掛機。',
