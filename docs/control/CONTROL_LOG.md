@@ -1,3 +1,10 @@
+G8L-211: #55 RECONNECT-STRESS WORST-CASE+CLEAN-REBUILD START r3 8af6183a + d958545 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 14:48 Taipei
+- 專案管家 14:46 (玩家體驗管家): clean rebuild per SHA + SHA256; rerun any before run that used the possibly timing-patched wt binary
+- worst case: all 1000 chars 200-slot heavy bags (refine/cards/options), N=1000 x3 per SHA, clean fixture restore per run; numbers only, non-blocking; plus test that watched chars are sent before unwatched and unwatched get nothing
+- realistic pass: first packet p95<=1s AND full data<=3s; criterion 2 idle (viewers/no viewers)
+- local test_g211_stress only; no prod; extends running PROMPT5 job
+
 ## 2026-10-16 14:45:34 (UTC+8) G8L-211 STOP g211-tools i4-rare-tests
 
 i4 (relaunched 13:31 by _meta\relaunch.ps1, cmd pid 48060, claude-opus-5-5 medium) exited midway: no done.txt, no EXIT line in claude-out.txt; last files gap\RESULT.md, gap\clog-142729.md, gap\clog-143038.md (14:27-14:30). Not relaunched per 專案管家; the rare-scenario tests move to Codex. E:\codex-task-data\g211-tools\i4-rare-tests\gap\RESULT.md kept as reference.
