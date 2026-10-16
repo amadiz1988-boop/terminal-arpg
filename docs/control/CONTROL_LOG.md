@@ -1,3 +1,8 @@
+## 2026-10-17 01:02 (Taipei) G8L-285 START 獨立審查 #222 690954d1 (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- 視窗 rv-web-222-final，隱藏視窗，唯讀。審 71fe7e64...690954d1：relay/state-sse 放行 combat、繞過 awaitingFull、applyCombatFrame 接 LOG、移除 /api/events LOG、resubscribeCombat 真 SUB；含 vitest/oxlint。
+- 專案管家授權（使用者長期授權）。CLEAN 且 #221 合併後才走 MERGE START→合併；不部署。
+
 ## 2026-10-17 01:02 (Taipei) G8L-211 START 獨立審查 #221 037b8330 (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - 視窗 rv-web-221-final，隱藏視窗，唯讀。審整個 PR（71fe7e64...037b8330，含 I-09/I-08/I-10/I-07/I-05/I-14；先前都只有來源測試，沒有獨立審查）。
