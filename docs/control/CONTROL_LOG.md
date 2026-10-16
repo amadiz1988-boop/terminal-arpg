@@ -1,3 +1,43 @@
+## 2026-10-16 15:09:26 (UTC+8) G8L-211: FIXTURE-WINDOW-2 RESULT PARTIAL
+
+START clog 3fa709789. One authorized fixture window only; no reopening. Open 2026-10-16T14:57:42.2563739+08:00; close 2026-10-16T15:06:51.1595582+08:00; duration 548.903 sec. Dashboard PIDs 6056 -> 50548 -> 29156. Watchdog 43868, restore scheduled 2026-10-16T15:22:42.2625698+08:00; closed before schedule.
+Config original/backup/restored SHA256 F158C85FADDD4D53BD06E9C14E32322F74962C1C55C144200AACB8B36074CA25; restored match=true. Only stack.config.psd1 backed up into E:\codex-task-data\g211-measure\fixture-backup-2\stack.config.psd1. Old fixture-window.json preserved.
+Fixture HTTP 503 before -> 404 command_not_found open -> 503 fixture_transport_disabled closed. Health 200 open/closed. Ports 3307/5122/6122/6901/8788 all listening. Non-dashboard port owner PIDs unchanged.
+ACTIVE SELECT before=79, after=79, equal=true. SQL: SELECT COUNT(*) n FROM persistent_agent_state WHERE agent_enabled=1 AND control_owner='SERVER_AGENT'. Saved immediate-before and after SELECT receipts.
+Usable candidates=33 after excluding 150126,150146,150147,150148,150149,150150,150151,150152. Actual N=10 chars 150153,150154,150155,150156,150157,150158,150159,150160,150161,150162; N=10/390 prepared same chars but never entered measuring; N=33 rounds not started. Forbidden 150075 and excluded-character command events=0.
+Unchanged scenario.mjs. Each GM rechecks SELECT is_test=1 and account identity. 50 persisted GM EXECUTED; 29 persisted agent CONFIRMED; 8 start_farm REJECTED invalid_transition. Scenario summary 92/100 confirmed including 13 idle noops. measured taken=true=0; unknownTaken=0.
+
+| N | width | CPU samples | norm avg % | norm p95 % | raw avg % | private avg MiB | req/s | bytes | taken=true |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 1280 | 60 | 0.92 | 2.207 | 11.1 | 320.07 | 59.636 | 8543183 | 0 |
+| 10 | 390 | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
+| 33 | 1280 | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
+| 33 | 390 | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |
+
+| N | width | field | n | p50 ms | p95 ms | max ms |
+|---:|---:|---|---:|---:|---:|---:|
+| 10 | 1280 | hp | 29 | 1284.5 | 3685.5 | 3807.5 |
+| 10 | 1280 | sp | 35 | 2850.5 | 3685.5 | 3807.5 |
+| 10 | 1280 | phase | 25 | 1300 | 1755 | 1774 |
+| 10 | 390 | hp | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN |
+| 10 | 390 | sp | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN |
+| 10 | 390 | phase | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN |
+| 33 | 1280 | hp | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN |
+| 33 | 1280 | sp | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN |
+| 33 | 1280 | phase | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN |
+| 33 | 390 | hp | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN |
+| 33 | 390 | sp | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN |
+| 33 | 390 | phase | NOT_MEASURED | UNKNOWN | UNKNOWN | UNKNOWN |
+
+Latency start: immutable Native TEST_FIXTURE_COMMAND EXECUTED DB event for HP/SP; persistent_agent_command.confirmed_at for phase. End: uniquely matched visible DOM field transition in requestAnimationFrame. In-command mutation-to-event-record interval and physical display paint not measured. Nearest-rank percentiles; 15-second unique matching; full raw samples retained.
+
+Interruption: Measurement-only Node diagnostic activation emitted stderr; PowerShell ErrorActionPreference=Stop interrupted the command. finally restored the authorized single window. 10/390 had 10 ready viewers but never entered measuring. Exact pending await not confirmed.
+Exact blocking await before the 390 measuring stage remains UNKNOWN. No production fix or additional window attempted. All requested missing metrics remain null / NOT_MEASURED, with no substitute run. Browser/measurement/sampler/watchdog processes closed; dashboard/app.js/scenario source hashes unchanged. ACTIVE 79 -> 79; no other production changes.
+
+Review: pending 390 stage RETURN_TO_USER (new window required); diagnostic stderr interruption RETURN_TO_USER (single authorization consumed); Native invalid_transition NO_FIX (record existing behavior); old report provenance FIX_MINIMAL (separate fx2 state/roster/report).
+
+Evidence root E:\codex-task-data\g211-measure\run-fx2: RESULT.md, RESULT.json, roster-used.json, active-before.json, active-after.json, final-audit.json, close-recheck.json, interruption.txt, measurement.log, load-10-1280.jsonl, client-10-1280.json, scenario-10-1280.jsonl, latency-10-1280-samples.json, screenshot-10v-1280.png. State E:\codex-task-data\g211-measure\fixture-window-2.json. Missing screenshots for unmeasured rounds not fabricated.
+
 2026-10-16 15:06 G8L-211: 使用者裁定 15:05（專案管家轉）：(1) 安全網（5 秒取樣、只記錄）暫時保留以抓漏推；測試確認漏推 0 後整個移除，移除為 211 結案條件最後一步。(2) 登入頁伺服器狀態燈的定期檢查可保留，稽核不計入 (d)。r14e5 與之後所有稽核 prompt 依此更新
 
 ## 2026-10-16 14:57:52 (UTC+8) G8L-211: RESULT i4 AFTER acceptance items (玩家體驗管家 14:55)
