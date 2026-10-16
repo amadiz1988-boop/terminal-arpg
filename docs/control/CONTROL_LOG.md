@@ -1,3 +1,9 @@
+G8L-211: PROMPT6 PAUSE-2 (resumable, whole chain) model=gpt-6.1-sol effort=high
+- time: 2026-10-16 18:46 Taipei; PROMPT6 codex had self-resumed at 18:35; paused per 專案管家 18:02 until #55+#211 deploy+acceptance
+- stopped between rounds (worst-n1000-r2 cleanup.json: map 20332/char 29112/login 40492 graceful exit 0): coordinator 27600, phase6 14164, then run6.ps1 21900, cmd 50096, codex node 28268, codex 27212; runs/ untouched; stress ports free; only prod map-server 25020 remains
+- done: r7 15/15; before 12/15 (realistic all 10 incl n1000 r3, worst r1-r2); remaining before worst-n1000-r3, priority only/late; whole after (d958545); final check+report
+- resume: cd E:\codex-task-data\g211-reconnect-stress; python phase6.py --name before --resume E:\codex-task-data\g211-reconnect-stress\runs\phase6-before-20261016-174145 ; python phase6.py --name after ; then phase6-all.py final-check/report section (or relaunch run6.ps1 only if PROMPT6.md handles resume)
+
 G8L-211: #55 MERGE RESULT MERGED e5a39304 model=gpt-6.1-sol effort=high
 - time: 2026-10-16 18:36 Taipei
 - squash via cursor-github merge_pull_request, sha-locked head 3c492a7d67f07e5c2f61d7fe930d4078bd649890 -> main e5a39304cd9c60cf61c6770c8f0b354b87037c6e; no force; CI red ignored (local verification governs)
