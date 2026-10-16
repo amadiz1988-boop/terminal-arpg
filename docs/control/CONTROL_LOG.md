@@ -1,3 +1,5 @@
+## 2026-10-16 09:32:07 (UTC+8) G8L-112 DEPLOY START FxOff2: ops/ro-stack/stack.config.psd1 0072D493 -> F158C85F (removes WebTestFixtureCommandsEnabled). Backup only this file in deployFxOff2\backup. Worker: main deploy-item.ps1 -RunDir deployFxOff2, detached, restart-dashboard. Then GM POST must be 503 and health 200.
+
 ## 2026-10-16 09:30:47 (UTC+8) G8L-257 TEST START 6-machine gacha spin + X on result screen, 150111 (is_test=1), 1280 and 390
 - Preflight: no open DEPLOY START (MapExe RESULT 09:28:09, G8L-102 itemB RESULT 09:28:34, FxOn2 RESULT 09:29:03; fixture transport ON within the FxOn2 window).
 - Step 1: GM via /api/admin/test-fixture/command, only cid 150111 (acct 2000170): @item 60000 (gacha token), enough for >=12 spins. No other character, no raw DB writes, never 150075.
