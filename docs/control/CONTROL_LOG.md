@@ -1,3 +1,5 @@
+[2026-10-16 12:10 +08] G8L-197 CORRECTION（不改原條 125ae59d）：STATUS FIX clog 標 [11:47 +08]（commit 125ae59d 寫入 11:47:56）；Linear abfb0a86 createdAt=11:47:00 +08，但留言正文誤寫 11:49。實際時間以 Linear createdAt 11:47:00 +08 為準。
+
 [2026-10-16 12:10 +08] G8L-211 CORRECTION（不改原條 b48b2a653）：r7 REVIEW RESULT 原標 [11:58 +08]；實際時間以 Linear cd0ee1ce createdAt=2026-10-16T03:53:11.802Z = 11:53:11 +08 為準。clog commit b48b2a653 寫入 11:57:31。
 
 [2026-10-16 11:50:07 +08] G8L-197 PAUSE（專案管家 11:49，依 10:56 指示：非 211、非對齊，先暫停）。恢復時從標籤 archive/fix/G8L-197-dashboard-supply-launch（d3929aa2）拿回，對最新 main 重新開 PR。（補記；原文已在 Linear d3924be6，本條只補 clog）
