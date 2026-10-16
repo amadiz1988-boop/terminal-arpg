@@ -1,3 +1,7 @@
+## 2026-10-16 23:39:02 (UTC+8) G8L-285 PUSH START feat/G8L-285-combat-frame 30527fc..b9965a5dd83a3daebcee605ff920c753f186a7fa (fast-forward, #61 Codex review fixes) model=claude-sonnet-5-5 medium (fix s23/s24)
+
+Local verify: MSBuild Release x64 0 errors; Test-PaNotify x3 11447/0; BudgetSource 47/0; WireSource 198/0; result-notification PASS; contract 910 PASS. Red before on 30527fc: Test-PaNotify FAILED=2 (T26 queue dedupe, T27 aid), WireSource I17_GAP_WHY_LIST_HAS_FORGOTTEN failed.
+
 ## 2026-10-16T23:40+08:00 G8L-211 ROUND9 START
 
 Linear: G8L-211; model=gpt-6.1-sol effort=high (run9.ps1).
