@@ -1,3 +1,7 @@
+## 2026-10-16 12:30:10 (UTC+8) G8L-211 PUSH START Native PR #55 fix/G8L-211-step6-native 8e5a3f3a..8af6183 (r3 patrol + r4/r5 fixes + merge main)
+
+Fast-forward normal push, no force, no rebase. Commits: e86c27b patrol budget (16/pass, round-robin, 0 viewers no-run, PERSISTENT_AGENT_NOTIFY_PATROL switch); 2f9dca2 merge main d2e117c3; e4d1681/be8c14b/33af89e/bf3be42 r4 (reconnect full carries item records, supply 3->0 / return-to-farm / recovery-block phase hooks, gacha marks INVENTORY, state mapping doc); 2e3e16b merge main c47084ff; 7590ab4 r5 death/revive/target change/navigation end/M1 switch = changed-field marks, full only on map change/teleport/respawn/residency/resync (only that character's viewers); 8af6183 POST_SUPPLY_HIT hook order fix (main contract 910/910). Sonnet 5.5 medium fix, Opus 5.5 medium verify. Build EXIT 0; Test-PaNotify x3 10944 FAILED=0; WireSource 185 FAILED=0; test-result-notification PASS; Test-PaCommandContract 910 PASS.
+
 ### 2026-10-16 12:29:30 +08 G8L-193: INCIDENT REVIEW item_db 覆寫錯位（11:34–12:04）
 - 1. 11:34 把無 Imports 尾段的 21,461 B 覆寫檔整檔換上 db/re/item_db.yml，map 只載入 63 筆，usable/equip/etc 共 29,356 筆全部消失。
 - 2. 部署後檢查只看 restart 是否 ready、UDP 39110、五個埠、health 200、41 角 ACTIVE，這些全都不依賴物品資料庫，所以全數通過。
