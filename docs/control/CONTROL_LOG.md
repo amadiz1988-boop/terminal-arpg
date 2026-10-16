@@ -1,3 +1,6 @@
+G8L-211 FIX C PR #219 RE-REVIEW 3 RESULT gate 1 (model=gpt-6.1-sol effort=high)
+Gate 1 re-review 3 of PR #219 @9841d579: FAIL, 1 MAJOR (both previous MAJORs fixed): app.js:5488 ending the wait calls restartStatePolling(), which fires the quest-page /api/state?view=full&interest=quest read (app.js:5585) after a late full. Fix round 5 started: restore only SSE/watchdog when the wait ends, skip the quest refresh; regression test; local verify without browser.
+
 ## 2026-10-16 21:55:58 (UTC+8) G8L-211 PUSH RESULT PR #60 fix/G8L-211-native-resume e7faa18..91b7fa52ac00ffefeddef4043a98090d74a04a89 OK model=claude-sonnet-5-5 medium (fix) / claude-opus-5-5 medium (verify PASS)
 
 Fast-forward, remote head 91b7fa5. PR comment https://github.com/amadiz1988-boop/ghost-island-rathena/pull/60#issuecomment-6217078932. Not merged/deployed; needs review PASS, real Native+Web reconnect test, browser check.
