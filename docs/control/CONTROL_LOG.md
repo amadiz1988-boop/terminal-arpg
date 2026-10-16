@@ -1,3 +1,6 @@
+G8L-211 FIX C PR #219 RE-REVIEW START gate 1 (model=gpt-6.1-sol effort=high)
+Ruling 21:31 (user 21:30): no partial rush; full fix C; three gates before any prod deploy: (1) sol-high review PASS, (2) reconnect test against a real local Native (local test map-server / e5a39304 build, not the fake hub, no prod ports), (3) real browser 10 min 0 disconnects locally or in a test environment. Fix round 3 pushed f6f8356e87a4b8f5381c74aa009aaec7d7a0f7b9 (wait deadline kept across background/tab switches; 5 regression cases; g211-notify 399 pass/2 skip with 6 Chrome tests excluded, vitest 326, lint, no-polling, budget 11/11). Gate 1: re-review of PR #219 @f6f8356e started (read-only), output E:\codex-task-data\rv-web-219-r2\REVIEW.md.
+
 G8L-211 FIX C PR #219 REVIEW RESULT (model=gpt-6.1-sol effort=high)
 Review of PR #219 @3defe78a: FAIL, 1 MAJOR (FIX_MINIMAL): app.js:5322 closeStateStream() cancels the 30 s waiting deadline; degraded -> background (statePollMs=0 closes SSE) loses the cap (reproduced: 60 s, no login redirect). Other required behaviours OK; 82 tests pass. Fix round 3 started in hidden Codex window (gpt-6.1-sol high) on the same branch: keep the original deadline across intentional closes, regression test, full local verify, push; then focused re-review.
 
