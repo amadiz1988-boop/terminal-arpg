@@ -1,3 +1,14 @@
+## 2026-10-16T21:51:59+08:00 G8L-211 FIX C R4 RESULT
+Unknown: Browser/live acceptance, homepage load, production API p50/p95, browser interaction latency, long tasks/frame drops and project-wide active branch count are NOT MEASURED.
+Work: Both REVIEW-219-r2 findings are FIX_MINIMAL. A waiting SSE and its original 30s deadline survive visibility/tab/interest changes; valid full applies and normal background policy resumes. The one connect-time SNAP bypasses the per-character throttle; no timed/repeated SNAP was added.
+Branch: fix/G8L-211-stream-waiting; product SHA=9841d5794019bba50110887603ddfcfc24f1cec6; git push PASS and exact origin branch SHA verified. Eight files changed, 79 additions/18 deletions. No repo Markdown hand-off files added.
+Tests: npm run -s test:g211-notify PASS (403 passed, 1 existing optional socket-sender test skipped; Chrome tests filtered); real e5a39304 Native harness PASS (fixture characters 700001/700002). Vitest PASS (325 passed, 1 browser test skipped); lint PASS; no-state-polling PASS (0 polls, 0 periodic rereads); structure-budget tests PASS 11/11. Targeted wait/reconnect regression PASS 20/20. Both exact regression cases FAIL against original f6f8356e code as expected.
+Constraints: app.js=11810/11811 lines, state-sse.mjs=799/800 lines; index app query version waiting3 -> waiting4 byte-safe. NODE_OPTIONS=--test-skip-pattern=Chrome. Browser tests=NOT_RUN by explicit user instruction; no test Chrome process found in both process checks.
+Deployment/restart/merge: NOT_RUN. Production/database/player mutation: NOT_RUN. No second runtime was started; only the explicitly requested standalone Native test harness ran and exited gracefully.
+Reporting: START correction control-log=8d38bd2b251dc23729a4c7043dc9d4945208a2e5, push verified; Linear comment=280152db-9a50-4218-bc7a-417c87053917, exact body read back. An earlier encoding-damaged START was preserved and corrected by appending.
+Unpushed: existing untracked done.txt retained as historical local marker; .local harness/evidence are local only. R4.md and done4.txt are requested task-folder notes outside Git.
+Next: publish this RESULT to control-log and identical Linear comment, verify readback, finish R4.md and done4.txt. Source candidate READY; live/production completion NOT PROVEN. No decisions pending.
+
 ## 2026-10-16T21:47:35+08:00 G8L-211 FIX C R4 START correction
 Unknown: Browser/live acceptance and project-wide active branch count are NOT MEASURED.
 Work: Resume uncommitted edits per PROMPT4.md after the 21:45 stop. Fix waiting visibility/interest changes closing SSE and the connect-only SNAP throttled on reconnect within 100ms. model=gpt-6.1-sol effort=high, verified from this run's err4.txt header.
