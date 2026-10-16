@@ -208,19 +208,6 @@
       emit();
     }
 
-    async function pollPosition() {
-      if (!characterId || positionInFlight) return;
-      positionInFlight = true;
-      stats.positionRequests += 1;
-      try {
-        applyLive(await request(`/api/live-position?characterId=${encodeURIComponent(characterId)}`));
-      } catch (error) {
-        fail(error?.code === 'AUTH_REQUIRED' ? 'AUTH_REQUIRED' : 'LIVE_SOURCE_UNAVAILABLE', error);
-      } finally {
-        positionInFlight = false;
-      }
-    }
-
     async function pollEvents() {
       if (!characterId || eventInFlight) return;
       eventInFlight = true;
@@ -281,12 +268,11 @@
         cursor = Number(snapshot.cursor ?? 0);
         applyLive(snapshot.live);
         if (!startSse(snapshot.combatStream)) void pollEvents();
-        await pollPosition();
       } catch (error) {
         fail(error?.code === 'AUTH_REQUIRED' ? 'AUTH_REQUIRED' : 'LIVE_SOURCE_UNAVAILABLE', error);
       }
-      positionTimer = setInterval(() => void pollPosition(), positionIntervalMs);
-      if (!stream) eventTimer = setInterval(() => void pollEvents(), eventIntervalMs);
+      // Position updates require Native #55 push.
+
     }
 
     function stop() {

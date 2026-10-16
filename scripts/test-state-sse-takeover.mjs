@@ -76,7 +76,7 @@ test('hub down: the mirror is untrusted, pushed viewers get no periodic reload /
   delete body.n;
 });
 
-test('flag off: legacy viewers react only to the original seven fingerprint fields, never to hp/sp/zeny/weight', async () => {
+test('flag off: legacy viewers never react to fingerprint changes', async () => {
   let now = 1_000_000;
   let fingerprint = { legacy: 'A|B|C|D|m|1|2', full: 'A|B|C|D|m|1|2|10|5|100|700' };
   const n = node({ flag: false, clock: () => now, refreshMs: 10_000_000, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
@@ -96,11 +96,11 @@ test('flag off: legacy viewers react only to the original seven fingerprint fiel
   now += 600;
   await n.broker.tick();
   await sleep(10);
-  assert.ok(n.loads > loadsBefore, 'an original field still reloads');
+  assert.equal(n.loads, loadsBefore, 'original fields also never trigger timer reads');
   closeAll(n.broker);
 });
 
-test('flag off: plain-string fingerprints (existing callers) keep working as before', async () => {
+test('flag off: plain-string fingerprint changes also never reload', async () => {
   let now = 1_000_000;
   let fingerprint = 'A|B|C|D|m|1|2';
   const n = node({ flag: false, clock: () => now, refreshMs: 10_000_000, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
@@ -112,7 +112,7 @@ test('flag off: plain-string fingerprints (existing callers) keep working as bef
   now += 600;
   await n.broker.tick();
   await sleep(10);
-  assert.ok(n.loads > loadsBefore);
+  assert.equal(n.loads, loadsBefore);
   closeAll(n.broker);
 });
 

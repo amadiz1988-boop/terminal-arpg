@@ -3,11 +3,8 @@
 // and upload; this module only reads /api/social/voice-feed and the
 // report/block routes, so it adds nothing to app.js. While the server reports
 // the feature closed (VOICE_NATIVE_UNVERIFIED) it
-// renders nothing and only rechecks slowly.
+// renders nothing until an explicit load or Native push.
 const FEATURE_CLOSED = new Set(['VOICE_NATIVE_UNVERIFIED']);
-// UI refresh cadence (not game content): the background socialPollMs of app.js.
-const VOICE_FEED_POLL_MS = 2500;
-const VOICE_CLOSED_RECHECK_MS = 60000;
 const VOICE_ROWS_KEPT = 60;
 const REPORT_REASONS = [
   ['harassment', '騷擾'],
@@ -17,7 +14,7 @@ const REPORT_REASONS = [
 ];
 
 const rows = new Map();
-let cursor = null, timer = null, open = false, pendingVoiceId = null, active = false, inFlight = false;
+let cursor = null, open = false, pendingVoiceId = null, active = false, inFlight = false;
 
 const $ = (selector) => document.querySelector(selector);
 const status = (text) => {
@@ -230,13 +227,11 @@ function setOpen(next) {
 
 async function poll() {
   if (inFlight) return;
-  clearTimeout(timer);
   if (document.hidden) {
     active = false;
     return;
   }
   active = true;
-  let delay = VOICE_FEED_POLL_MS;
   inFlight = true;
   try {
     const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`;
@@ -245,7 +240,6 @@ async function poll() {
     if (FEATURE_CLOSED.has(reason)) {
       setOpen(false);
       cursor = null;
-      delay = VOICE_CLOSED_RECHECK_MS;
     } else {
       if (!open) setOpen(true);
       cursor = data.cursor ?? null;
@@ -260,14 +254,22 @@ async function poll() {
     // Logged out, no character or offline server: keep the closed state.
     if (error.status === 401 || error.status === 409) setOpen(false);
     cursor = null;
-    delay = VOICE_CLOSED_RECHECK_MS / 4;
   } finally {
     inFlight = false;
   }
-  timer = setTimeout(poll, delay);
+  // Native #55 voice push pending. Next user open/resume reads once.
 }
 
 function start() {
+  // TODO(#55): reserved authoritative voice-feed body; never refetch on push.
+  window.addEventListener('native:voice', ({detail: data}) => {
+    if (FEATURE_CLOSED.has(data?.capability?.reason)) { setOpen(false); return; }
+    setOpen(true);
+    cursor = data.cursor ?? cursor;
+    render(Array.isArray(data.events) ? data.events : [], data.reset === true);
+    const refused = data.rejected?.find(entry => entry.voiceId === pendingVoiceId);
+    if (refused) { pendingVoiceId = null; status(`伺服器拒絕：${refused.message}`); }
+  });
   const record = $('#voiceRecord');
   if (record)
     new MutationObserver(() => {

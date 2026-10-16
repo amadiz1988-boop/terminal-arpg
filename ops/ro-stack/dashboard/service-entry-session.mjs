@@ -1,3 +1,4 @@
+import {commandResults, waitForCommand} from './command-wait.mjs';
 import {SERVICE_KINDS, serviceEntryPayload, serviceEntryReady, serviceEntryPresentation} from './service-entry-contract.mjs';
 const key = id => `service-entry-pending-${id}`;
 const readyKey = id => `service-entry-ready-${id}`;
@@ -12,9 +13,9 @@ export async function serviceRequest(path, options = {}) {
 }
 // Closing the view invalidates callbacks only. It never cancels a Native command.
 export class ServiceEntrySession {
-  constructor({request = serviceRequest, storage = sessionStorage, wait = ms => new Promise(r => setTimeout(r, ms)),
-    newId = () => crypto.randomUUID(), update = () => {}, attempts = 90} = {}) {
-    Object.assign(this, {request, storage, wait, newId, update, attempts});
+  constructor({request = serviceRequest, storage = sessionStorage,
+    newId = () => crypto.randomUUID(), update = () => {}} = {}) {
+    Object.assign(this, {request, storage, newId, update});
     this.generation = 0; this.busy = false; this.state = 'IDLE';
   }
   emit(state, detail) { this.state = state; this.update(state, detail); }
@@ -57,10 +58,8 @@ export class ServiceEntrySession {
           // entries. Release it with the player's own stop command, then enter on the fresh revision.
           await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
             body:JSON.stringify({action:'stop'})});
-          for (let attempt = 0; attempt < 20 && current() && ownership?.agentMode === 'SERVICE_FAILED'; attempt++) {
-            await this.wait(500);
-            ({ownership} = await this.request(`/api/ro/agents/${charId}/ownership`));
-          }
+          // One read after Stop. An unsettled ownership requires the player's next explicit retry.
+          ({ownership} = await this.request(`/api/ro/agents/${charId}/ownership`));
           if (!current()) return false;
           if (ownership?.agentMode !== 'PERSISTENT_IDLE') throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
           controller = await this.request(`/api/ro/agents/${charId}/controller`);
@@ -91,14 +90,13 @@ export class ServiceEntrySession {
           throw error;
         }
       }
-      const localPolling = presentation === 'LOCAL' && this.attempts > 0;
-      for (let attempt = 0; attempt < this.attempts + (localPolling ? 3 : 0) && current(); attempt++) {
+      if (current()) {
         if(media && mediaResult && !['ended','cancelled'].includes(mediaResult))throw Error('SERVICE_ANIMATION_INCOMPLETE');
         let result;
         const commandPath = `/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`;
         try { result = await this.request(commandPath); }
         catch (error) {
-          if (!current() || error.status !== 404 || attempt !== 0 || settled) throw error;
+          if (!current() || error.status !== 404 || settled) throw error;
           // Lost POST before admission: replay the SAME persisted intent once.
           // Native/Web dedupe keeps it one logical operation even if admission raced.
           const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
@@ -108,7 +106,8 @@ export class ServiceEntrySession {
           if (!current()) return false;
           result = await this.request(commandPath);
         }
-        const {command} = result;
+        let {command} = result;
+        if (['QUEUED','ACCEPTED'].includes(command?.status)) command = await waitForCommand(commandResults(), intent.commandId, {timeoutMs: 90000}) ?? command;
         if (!current()) return false;
         if (command?.commandId !== intent.commandId || command.charId !== charId || command.action !== 'service_enter')
           throw Error('SERVICE_RECEIPT_MISMATCH');
@@ -119,6 +118,8 @@ export class ServiceEntrySession {
           terminalConfirmed = true;
           const readback = () => Promise.all([this.request(`/api/${serviceKind.toLowerCase()}${serviceKind === 'MERCHANT' ? '?view=state' : ''}`),
             this.request(`/api/ro/agents/${charId}/controller`)]);
+          if (!settled && command.receipt?.entryMode !== 'SAME_MAP') startMedia();
+          await media;
           const [snapshot, controller] = await readback();
           if (!current()) return false;
           if (serviceEntryReady(command, snapshot, intent, controller)) {
@@ -131,8 +132,8 @@ export class ServiceEntrySession {
             if (!current() || mediaResult === 'cancelled') return false;
             if(mediaResult !== 'ended' && mediaResult !== 'restored' && !(mediaResult === 'local' && command.receipt.entryMode === 'SAME_MAP'))
               throw Error('SERVICE_ANIMATION_INCOMPLETE');
-            // Arrival can become stale while the video is playing. Re-read before mount.
-            const [latest, latestController] = await readback();
+            // The single readback above follows media completion, so it gates mount.
+            const [latest, latestController] = [snapshot, controller];
             if (!current()) return false;
             if (serviceEntryReady(command, latest, intent, latestController)) {
               // Keep only the lookup identity for a settled view. Restore must revalidate
@@ -144,7 +145,7 @@ export class ServiceEntrySession {
             }
           }
         } else if (!['QUEUED','ACCEPTED'].includes(command.status)) throw Error('SERVICE_STATUS_UNKNOWN');
-        this.emit('WAITING_ARRIVAL'); await this.wait(localPolling && attempt < 4 ? 250 : 1000);
+        this.emit('WAITING_ARRIVAL'); // Native #55 result/readback pending, no polling.
       }
       if (current()) {
         // A terminal operation is safe to replace on an explicit retry. Never

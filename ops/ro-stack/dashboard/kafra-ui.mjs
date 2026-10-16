@@ -1,6 +1,6 @@
 import { kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './kafra-contract.mjs';
+import { followCommand, commandResults } from './command-wait.mjs';
 const key = id => `kafra-pending-${id}`;
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function requestJson(path, options) {
   const response = await fetch(path, { credentials: 'same-origin', ...options });
   const value = await response.json();
@@ -8,9 +8,9 @@ async function requestJson(path, options) {
   return value;
 }
 export class KafraController {
-  constructor({ request = requestJson, wait = delay, storage = sessionStorage,
+  constructor({ request = requestJson, results = commandResults(), storage = sessionStorage,
     newId = () => crypto.randomUUID(), update = () => {} } = {}) {
-    Object.assign(this, { request, wait, storage, newId, update, snapshot: null,
+    Object.assign(this, { request, results, storage, newId, update, snapshot: null,
       pending: null, busy: false, state: 'IDLE', detail: null });
   }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
@@ -63,40 +63,37 @@ export class KafraController {
     catch (error) { await this.readback().catch(() => {}); this.emit('UNCERTAIN', error.message); }
     finally { this.busy = false; this.emit(this.state, this.detail); }
   }
+  // G8L-211: no status polling. One explicit read of the command, then the pushed `command` rows; the dual projection is read once
+  // after the outcome. A lagging projection stays pending for an explicit check.
   async poll() {
     const intent = this.pending;
-    let confirmed = null, projectionAttempt = 0;
-    // The receipt is durable. Once confirmed, only the authoritative dual
-    // projection needs refetching; never submit the transaction again.
-    for (let attempt = 0; attempt < (confirmed ? 36 : 12); attempt++) {
-      const { command } = confirmed || await this.request(`/api/ro/agents/${intent.charId}/ownership/commands/${intent.commandId}`);
-      if (command.commandId !== intent.commandId || command.action !== intent.action) {
-        this.emit('UNCERTAIN', '交易回覆尚未可核對'); return;
-      }
-      const receipt = parseKafraReceipt(command.receipt);
-      if (command.status === 'REJECTED' && (!command.receipt || receipt?.outcome === 'REJECTED')) {
-        await this.readback(); this.clear(); this.emit('REJECTED', command.reasonCode || receipt?.reason); return;
-      }
-      // Pending commands without a receipt cannot settle either projection.
-      // Keep terminal and receipt-bearing error reconciliation unchanged.
-      if (!['QUEUED','ACCEPTED'].includes(command.status) || command.receipt)
-        await this.readback();
-      if (command.status === 'CONFIRMED' && command.resultingRevision === receipt?.resultingRevision &&
-          kafraReadbackReady(this.snapshot, receipt, intent)) {
-        this.clear(); this.emit('CONFIRMED', receipt); return;
-      }
-      if (command.status === 'CONFIRMED' && receipt?.outcome === 'CONFIRMED' &&
-          command.resultingRevision === receipt.resultingRevision) confirmed = { command };
-      if (receipt?.outcome === 'UNCERTAIN' || !['QUEUED','ACCEPTED','CONFIRMED'].includes(command.status)) {
-        this.emit('UNCERTAIN', '正在核對背包與倉庫，請稍後檢查同一筆交易'); return;
-      }
-      this.emit('WAITING_CONFIRMATION');
-      // Readback is accepted only by receipt identity, revision, generations
-      // and exact rows. Bounded backoff allows delayed Native projections.
-      if (attempt + 1 < (confirmed ? 36 : 12))
-        await this.wait(confirmed ? Math.min(1000 * 2 ** Math.floor(projectionAttempt++ / 4), 8000) : 1000);
-    }
-    this.emit('UNCERTAIN', '等待伺服器交易結果及最新背包、倉庫資料');
+    await followCommand({
+      read: async () => (await this.request(`/api/ro/agents/${intent.charId}/ownership/commands/${intent.commandId}`)).command,
+      results: this.results, commandId: intent.commandId, timeoutMs: 12_000,
+      decide: async (command) => {
+        if (command.commandId !== intent.commandId || command.action !== intent.action) {
+          this.emit('UNCERTAIN', '交易回覆尚未可核對'); return 'stop';
+        }
+        const receipt = parseKafraReceipt(command.receipt);
+        if (command.status === 'REJECTED' && (!command.receipt || receipt?.outcome === 'REJECTED')) {
+          await this.readback(); this.clear(); this.emit('REJECTED', command.reasonCode || receipt?.reason); return 'stop';
+        }
+        // Pending commands without a receipt cannot settle either projection.
+        if (!['QUEUED','ACCEPTED'].includes(command.status) || command.receipt) await this.readback();
+        const exact = command.status === 'CONFIRMED' && command.resultingRevision === receipt?.resultingRevision;
+        if (exact && kafraReadbackReady(this.snapshot, receipt, intent)) {
+          this.clear(); this.emit('CONFIRMED', receipt); return 'stop';
+        }
+        if (exact && receipt?.outcome === 'CONFIRMED') {
+          this.emit('UNCERTAIN', '等待伺服器交易結果及最新背包、倉庫資料'); return 'stop';
+        }
+        if (receipt?.outcome === 'UNCERTAIN' || !['QUEUED','ACCEPTED','CONFIRMED'].includes(command.status)) {
+          this.emit('UNCERTAIN', '正在核對背包與倉庫，請稍後檢查同一筆交易'); return 'stop';
+        }
+        this.emit('WAITING_CONFIRMATION');
+        return 'wait';
+      } });
+    if (this.state === 'WAITING_CONFIRMATION') this.emit('UNCERTAIN', '等待伺服器交易結果及最新背包、倉庫資料');
   }
 }
 export const reasons = {

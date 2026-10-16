@@ -521,57 +521,18 @@ const ObservationInterest = Object.freeze({
     HIDDEN: 'HIDDEN',
     NO_WEB: 'NO_WEB',
   }),
+  // G8L-211: the client reads nothing on a timer. statePollMs is now only the stream on/off switch and the watchdog cadence
+  // (0 = no stream); the former event/social/position poll cadences are gone (server keys of the same names are ignored).
   DEFAULT_OBSERVATION_POLICY = Object.freeze({
-    COMBAT_PAGE: {
-      eventPollMs: 300,
-      statePollMs: 5000,
-      socialPollMs: 1000,
-      positionPollMs: 500,
-    },
-    QUEST_PAGE: {
-      eventPollMs: 1000,
-      statePollMs: 5000,
-      socialPollMs: 1000,
-      positionPollMs: 0,
-    },
-    INVENTORY_PAGE: {
-      eventPollMs: 2500,
-      statePollMs: 5000,
-      socialPollMs: 1000,
-      positionPollMs: 0,
-    },
-    SOCIAL_PAGE: {
-      eventPollMs: 5000,
-      statePollMs: 5000,
-      socialPollMs: 750,
-      positionPollMs: 0,
-    },
-    OTHER_GAME_PAGE: {
-      eventPollMs: 5000,
-      statePollMs: 5000,
-      socialPollMs: 1000,
-      positionPollMs: 0,
-    },
-    IDLE_PAGE: {
-      eventPollMs: 5000,
-      statePollMs: 10000,
-      socialPollMs: 2500,
-      positionPollMs: 0,
-    },
-    HIDDEN: {
-      eventPollMs: 15000,
-      statePollMs: 0,
-      socialPollMs: 10000,
-      positionPollMs: 2000,
-    },
-    NO_WEB: {
-      eventPollMs: 0,
-      statePollMs: 0,
-      socialPollMs: 0,
-      positionPollMs: 0,
-    },
+    COMBAT_PAGE: { statePollMs: 5000 },
+    QUEST_PAGE: { statePollMs: 5000 },
+    INVENTORY_PAGE: { statePollMs: 5000 },
+    SOCIAL_PAGE: { statePollMs: 5000 },
+    OTHER_GAME_PAGE: { statePollMs: 5000 },
+    IDLE_PAGE: { statePollMs: 10000 },
+    HIDDEN: { statePollMs: 0 },
+    NO_WEB: { statePollMs: 0 },
   }),
-  POLL_RETRY_MAX_MS = 5000,
   webViewerId = createWebViewerId();
 let observationPolicy = DEFAULT_OBSERVATION_POLICY;
 let authenticated = false,
@@ -580,13 +541,8 @@ let authenticated = false,
   sessionStartedAt = null,
   sessionEndedAt = null,
   streamWatchdog = null,
-  eventTimer = null,
-  webActivityHeartbeatTimer = null,
   eventPollActive = false,
-  eventPollRestartRequested = false,
   eventPollFailures = 0,
-  positionTimer = null,
-  positionInFlight = false,
   eventCursor = null,
   nativeLogCharacterId = 0,
   nativeLogGeneration = 0,
@@ -614,9 +570,7 @@ let authenticated = false,
   combatStreamSeenIds = new Set(),
   combatStreamRecoveryPromise = null,
   eventLines = [],
-  socialTimer = null,
-  socialPollActive = false,
-  socialPollFailures = 0,
+  socialLoadActive = false,
   socialCursor = null,
   socialEvents = [],
   currentChatChannel = 'all',
@@ -722,7 +676,7 @@ let worldMapTravelPresentation = null;
 let serviceMusicActive = false;
 let worldMapTravelModulePromise = null;
 let worldMapOpenGeneration = 0;
-// Cooldowns arrive as a server snapshot; the countdown only paces a re-read.
+// Cooldowns arrive as a server snapshot; the countdown is local and never reads (the next press re-reads).
 let farmMapAvailabilityLoadedAt = 0;
 let worldMapCooldownTimer = null;
 function worldMapCooldownLeft(row) {
@@ -747,8 +701,16 @@ function startWorldMapCooldown(button, row, render, reselect) {
     const left = worldMapCooldownLeft(row);
     if (left > 0) { render(left); return; }
     clearInterval(worldMapCooldownTimer);
-    try { await reloadWorldMapAvailability(); } catch { return; }
-    if (button.isConnected) reselect();
+    // G8L-211: reaching zero only changes the control (a local countdown, no network). The availability is re-read by the
+    // player's next press, never by the timer.
+    if (button.tagName === 'BUTTON') {
+      render(0);
+      button.disabled = false;
+      button.onclick = async () => {
+        try { await reloadWorldMapAvailability(); } catch { return; }
+        if (button.isConnected) reselect();
+      };
+    } else reselect();
   };
   worldMapCooldownTimer = setInterval(() => void tick(), 1000);
   void tick();
@@ -4487,53 +4449,38 @@ function renderSocialDelta(events, reset = false) {
   applyChatFilter();
   if (events.length) feed.scrollTop = feed.scrollHeight;
 }
-async function pollSocial() {
-  clearTimeout(socialTimer);
+// G8L-211: the chat feed is read ONLY on a user action (entering the game, a resubscribe / reconnect, opening the chat tab, the
+// result of the player's own send). Nothing re-reads it on a timer; incoming messages of other players need the Native chat push
+// (#55: public/party/guild/whisper/global/system/emotion events with a cursor).
+async function loadSocialOnce() {
   if (stateStreamSession?.isTaken()) return;
   const interest = currentWebInterest();
   if (!authenticated || interest === ObservationInterest.NO_WEB) {
     applyChatReadiness(false, '對話尚未連線');
     return;
   }
-  if (socialPollActive) return;
-  socialPollActive = true;
-  const pollStartedAt = performance.now();
+  if (socialLoadActive) return;
+  socialLoadActive = true;
   try {
     const query = socialCursor === null ? '' : `?cursor=${socialCursor}`,
       data = await api(`/api/social${query}`);
     if (stateStreamSession?.isTaken()) return;
     socialCursor = data.cursor;
     renderSocialDelta(data.events, data.reset);
-    socialPollFailures = 0;
-    // Re-evaluate every poll: outbound capability can change while the
-    // inbound feed stays readable (for example, the character goes offline).
+    // Outbound capability can change while the inbound feed stays readable (for example, the character goes offline).
     const previousReady = chatReady, previousStatus = $('#chatStatus').textContent;
     chatCapabilities = data.capabilities ?? null;
     applyChatReadiness(true);
     // Keep send/receipt feedback while readiness is unchanged.
     if (previousReady && chatReady) $('#chatStatus').textContent = previousStatus;
   } catch (error) {
-    socialPollFailures += 1;
     applyChatReadiness(
       false,
-      /登入/.test(error.message) ? '請重新登入後使用對話' : '對話重新連線中',
+      /登入/.test(error.message) ? '請重新登入後使用對話' : '對話暫時無法讀取',
     );
   } finally {
-    socialPollActive = false;
+    socialLoadActive = false;
   }
-  const socialInterval = policyForInterest(interest).socialPollMs;
-  socialTimer = setTimeout(
-    pollSocial,
-    socialPollFailures
-      ? Math.min(
-          POLL_RETRY_MAX_MS,
-          socialInterval * 2 ** Math.min(socialPollFailures, 3),
-        )
-      : Math.max(
-          0,
-          socialInterval - (performance.now() - pollStartedAt),
-        ),
-  );
 }
 function parseFld2(bytes) {
   if (bytes.byteLength < 4) throw new Error('地圖檔標頭不完整');
@@ -5219,8 +5166,6 @@ function startCombatStream() {
     globalThis.playerWebObservability?.record('SSE', 'reconnect_count', combatStreamFailures, 'count', { event: 'ready' });
     eventCursor = Number(data.cursor);
     combatStreamRevision = Number(data.combatRevision ?? combatStreamRevision);
-    clearTimeout(eventTimer);
-    eventTimer = null;
     $('#logLatency').textContent = '即時連線';
   });
   source.addEventListener('combat_delta', (event) => {
@@ -5256,7 +5201,6 @@ function startCombatStream() {
     combatStreamFailures += 1;
     globalThis.playerWebObservability?.record('SSE', 'reconnect_count', combatStreamFailures, 'count', { event: 'error' });
     $('#logLatency').textContent = '即時連線恢復中';
-    restartEventPolling();
     scheduleCombatStreamReconnect();
   };
 }
@@ -5268,11 +5212,9 @@ function restartCombatDelivery() {
     combatStreamAvailable()
   ) {
     startCombatStream();
-    if (!combatStreamActive) restartEventPolling();
     return;
   }
   closeCombatStream();
-  restartEventPolling();
 }
 
 function currentWebInterest() {
@@ -5297,10 +5239,6 @@ function currentWebViewMode(interest = currentWebInterest()) {
 
 function policyForInterest(interest = currentWebInterest()) {
   return observationPolicy[interest] ?? observationPolicy.IDLE_PAGE;
-}
-
-function eventPollInterval(interest = currentWebInterest()) {
-  return policyForInterest(interest).eventPollMs;
 }
 
 function eventApiUrl({ cursor = eventCursor, forceHigh = false } = {}) {
@@ -5340,139 +5278,11 @@ function reportWebPresence(interest = currentWebInterest(), keepalive = false, t
     .finally(() => clearTimeout(abortTimer));
 }
 
-const webActivityHeartbeatMs = 25000;
-function reportWebActivityPresence() {
-  if (!authenticated || stateStreamSession?.isTaken()) return Promise.resolve();
-  const visibility =
-    document.visibilityState === 'hidden' ? 'hidden' : 'visible';
-  const interest = currentWebInterest();
-  return fetch('/api/web-presence', {
-    method: 'POST',
-    cache: 'no-store',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      visibility,
-      viewerId: webViewerId,
-      interest,
-      mode: currentWebViewMode(interest),
-    }),
-  })
-    .then((response) => {
-      if (!response.ok) throw new Error('Web activity heartbeat failed');
-    })
-    .catch(() => {});
-}
-function stopWebActivityHeartbeat() {
-  if (webActivityHeartbeatTimer !== null)
-    clearInterval(webActivityHeartbeatTimer);
-  webActivityHeartbeatTimer = null;
-}
-function restartWebActivityHeartbeat() {
-  stopWebActivityHeartbeat();
-  if (!authenticated) return;
-  void reportWebActivityPresence();
-  webActivityHeartbeatTimer = setInterval(
-    () => void reportWebActivityPresence(),
-    webActivityHeartbeatMs,
-  );
-}
+// G8L-211: no web-activity heartbeat. The presence lease is renewed by the state stream itself on the server (its own 15 s stream
+// heartbeat, no DB read); this page only reports a change of interest / visibility (a user action).
 
-function restartEventPolling() {
-  clearTimeout(eventTimer);
-  eventTimer = null;
-  if (!authenticated) return;
-  if (eventPollActive) {
-    eventPollRestartRequested = true;
-    return;
-  }
-  eventTimer = setTimeout(pollEvents, 0);
-}
-
-// MINIMAP POSITION DELIVERY. The authoritative position is projected by the
-// server to a single-row shape and delivered on the Web interest cadence
-// (`positionPollMs`). The marker is only repainted when the authoritative
-// sample actually changed, and an older sample can never move it backwards.
-function positionPollInterval(interest = currentWebInterest()) {
-  return Number(policyForInterest(interest).positionPollMs) || 0;
-}
-function positionSampleUnchanged(position) {
-  const current = minimapLive;
-  if (!current) return false;
-  return (
-    current.map === position.map &&
-    Number(current.playerX) === Number(position.x) &&
-    Number(current.playerY) === Number(position.y) &&
-    Number(current.updatedAt ?? current.freshness?.authoritativeAt ?? 0) ===
-      Number(position.updatedAt)
-  );
-}
-function applyLivePosition(position) {
-  if (stateStreamSession.isTaken()) return;
-  if (!position?.available || !Number.isFinite(Number(position.x))) return;
-  if (positionSampleUnchanged(position)) return;
-  if (stateDeltaClient && !stateDeltaClient.acceptsPosition(position)) return;
-  const displayedAt = Number(
-    minimapLive?.freshness?.authoritativeAt ?? minimapLive?.updatedAt ?? 0,
-  );
-  const incomingAt = Number(position.updatedAt);
-  if (
-    minimapLive?.map &&
-    position.map === minimapLive.map &&
-    Number.isFinite(displayedAt) &&
-    Number.isFinite(incomingAt) &&
-    incomingAt < displayedAt
-  )
-    return;
-  const base = lastState?.derived ?? {};
-  const combatObserved = Object.hasOwn(base, 'players');
-  const merged = {
-    ...base,
-    map: position.map ?? base.map,
-    playerX: position.x,
-    playerY: position.y,
-    updatedAt: Number.isFinite(incomingAt) ? incomingAt : base.updatedAt,
-  };
-  if (position.freshness) merged.freshness = position.freshness;
-  if (Number.isFinite(Number(position.statusIntervalMs)))
-    merged.statusIntervalMs = Number(position.statusIntervalMs);
-  if (lastState) lastState = { ...lastState, derived: merged };
-  stateDeltaClient?.adoptPosition(position);
-  renderMinimap(merged, { combatObserved });
-}
-async function pollLivePosition() {
-  positionTimer = null;
-  if (!authenticated) return;
-  const interval = positionPollInterval();
-  if (!interval) return;
-  const id = Number(lastState?.character?.charId);
-  if (
-    !positionInFlight &&
-    Number.isSafeInteger(id) &&
-    id > 0
-  ) {
-    positionInFlight = true;
-    try {
-      const positionVersion = stateDeltaClient?.positionVersion();
-      const position = await api(`/api/live-position?characterId=${id}`);
-      // A push that carried map/coordinates (or a full/gone) during this read supersedes it; unrelated HP deltas do not.
-      if (stateDeltaClient?.positionVersion() === positionVersion) applyLivePosition(position);
-    } catch {
-      // A failed position probe never disturbs the minimap; the slower polls
-      // remain the fallback and the next tick retries.
-    } finally {
-      positionInFlight = false;
-    }
-  }
-  if (authenticated && positionPollInterval())
-    positionTimer = setTimeout(() => void pollLivePosition(), interval);
-}
-function restartPositionPolling() {
-  if (positionTimer !== null) clearTimeout(positionTimer);
-  positionTimer = null;
-  if (!authenticated || $('#game').classList.contains('hidden')) return;
-  if (!positionPollInterval()) return;
-  void pollLivePosition();
-}
+// MINIMAP POSITION DELIVERY. The authoritative position arrives on the state stream (Native deltas, and the reserved `position`
+// event below); no position request is scheduled. An older sample never moves the marker backwards (state-delta.js acceptsPosition).
 
 // G8L-211: /api/state push. While the stream is open and has delivered a
 // frame or heartbeat within two heartbeats, the lean state poll tick is
@@ -5499,10 +5309,6 @@ function stateStreamTakenOver() {
   stateStreamResubscribe?.reset();
   connectionLock?.restored();
   closeCombatStream();
-  stopWebActivityHeartbeat();
-  clearTimeout(positionTimer);
-  clearTimeout(eventTimer);
-  clearTimeout(socialTimer);
   afkLabelHold?.cancel?.();
   clearInterval(streamWatchdog);
   streamWatchdog = null;
@@ -5513,9 +5319,8 @@ function continueHere() {
   stateDeltaClient?.suspend();
   showStateStreamTaken(false);
   restartStatePolling();
-  restartEventPolling();
-  void pollSocial();
-  restartWebActivityHeartbeat();
+  void loadEventsOnce();
+  void loadSocialOnce();
 }
 $('#stateStreamTakenContinue')?.addEventListener('click', continueHere);
 // Belt for the inert root: anything that still reaches the document while locked (programmatic clicks, hotkeys, stray forms) is dropped.
@@ -5597,8 +5402,10 @@ let pushApplyFailed = false;
 const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
   getState: () => lastState,
   apply: (partial) => {
+    // G8L-211: a pushed slot without category / name / action metadata is NOT followed by a full state read; the metadata
+    // arrives with the next explicit load (opening the inventory / equipment / character tabs reads the full state). Native #55
+    // should push the item metadata with the slot.
     if (!applyPushed(partial)) pushApplyFailed = true;
-    else if (partial.inventory?.some(item => !item.category)) void fillInventoryMetadata();
   },
   fullState: (body) => { if (!applyPushed(body)) pushApplyFailed = true; },
   flashSupply: () => afkLabelHold?.flash(),
@@ -5659,7 +5466,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const { token, resume } = stateStreamSession.connect();
   const lastCid = stateDeltaClient?.lastCid();
   const stream = new EventSource(
-    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}` +
+    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
       (resume ? '&resume=1' : '') +
       (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
       (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : '') +
@@ -5716,6 +5523,38 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       stateDeltaClient?.handle('patch', JSON.parse(event.data));
     } catch {}
   });
+  // RESERVED (G8L-211, Native #55 contract pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta pushed on
+  // its own. It goes through the same freshness rules as every position (state-delta.js acceptsPosition / positionAt).
+  // TODO(#55): the event name and shape are a placeholder until the contract update; nothing sends it yet.
+  stream.addEventListener('position', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    seen();
+    try {
+      stateDeltaClient?.handle('position', JSON.parse(event.data));
+    } catch {}
+  });
+  // RESERVED Native #55: the complete command row is pushed directly, with no wake-triggered command DB read.
+  // The transaction controllers wait for it instead of polling the command status.
+  stream.addEventListener('command', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    seen();
+    try {
+      const data = JSON.parse(event.data);
+      if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
+      globalThis.StateDelta?.commands?.deliver(data);
+    } catch {}
+  });
+  // TODO(#55): reserved direct push bodies, no event-triggered GETs.
+  for (const type of ['social','gameplay','voice','service']) stream.addEventListener(type, event => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    try {
+      const data = JSON.parse(event.data);
+      if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
+      if (type === 'social') renderSocialDelta(data.events ?? [], data.reset === true);
+      if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);
+      window.dispatchEvent(new CustomEvent(`native:${type}`, {detail: data}));
+    } catch (error) { console.error('Native auxiliary push apply failed', error); }
+  });
   // The server gave up waiting for a Native full: keep the last data, show the notice, and resubscribe with backoff (no polling).
   stream.addEventListener('degraded', () => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
@@ -5763,7 +5602,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
 }
 
 function restartStatePolling() {
-  restartPositionPolling();
   clearInterval(streamWatchdog);
   streamWatchdog = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
@@ -5787,94 +5625,67 @@ function restartStatePolling() {
     void refresh({ full: true });
 }
 
-async function pollEvents() {
+// G8L-211: the combat/native log is read ONCE on a user action (entering the game, opening the combat page, coming back to the
+// foreground, a resubscribe); never repeated on a timer. Live updates of it need the Native combat-event push (#55).
+async function loadEventsOnce() {
   if (stateStreamSession.isTaken()) return;
   const interest = currentWebInterest();
-  if (!authenticated || interest === ObservationInterest.NO_WEB) return;
-  if (eventPollActive) {
-    eventPollRestartRequested = true;
-    return;
-  }
+  if (!authenticated || interest === ObservationInterest.NO_WEB || connectionLock?.isLocked()) return;
+  if (eventPollActive) return;
   eventPollActive = true;
-  const pollStartedAt = performance.now();
   const logGeneration = nativeLogGeneration;
   const ownershipGeneration = stateStreamSession.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
     const data = await api(eventApiUrl());
     if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
     if (data.live) data.live = stateDeltaClient?.authoritative({ derived: data.live }, pushVersion).derived ?? data.live;
-    if (logGeneration !== nativeLogGeneration) {
-      eventPollRestartRequested = true;
-    } else {
-      eventPollFailures = 0;
-      // Other pages use a different cursor namespace. They cannot rewind LOG.
-      if (interest === ObservationInterest.COMBAT_PAGE) {
-        eventCursor = data.cursor;
-        updateNativeLogMap(data.live?.map);
-        if (Array.isArray(data.combatEvents)) {
-          renderNativeCombatDelta(data.combatEvents, data.reset);
-          if (data.combatOutlet?.available === false) {
-            nativeLogSyncedAt = lastEventAt = 0;
-            $('#logLatency').textContent = '紀錄暫時無法讀取';
-          } else {
-            nativeLogSyncedAt = Date.now();
-            renderNativeLogFreshness();
-          }
-        } else renderEventDelta(data.lines, data.reset);
-        renderGameplayLogDelta(data.gameplayLog);
-      }
-      if (data.interest === ObservationInterest.COMBAT_PAGE)
-        renderMinimap(data.live);
-      if (data.live && lastState?.character) {
-        const mergedLive = mergeProjectedDerived(
-          lastState.derived,
-          data.live,
-          'event-poll',
-        );
-        lastState = { ...lastState, derived: mergedLive };
-        if (statCommandQueue.length) {
-          renderStatQueueProjection();
-          void reconcilePendingStatCommands();
+    // The log was reset while this read was out (another character): its own entry loads it.
+    if (logGeneration !== nativeLogGeneration) return;
+    eventPollFailures = 0;
+    // Other pages use a different cursor namespace. They cannot rewind LOG.
+    if (interest === ObservationInterest.COMBAT_PAGE) {
+      eventCursor = data.cursor;
+      updateNativeLogMap(data.live?.map);
+      if (Array.isArray(data.combatEvents)) {
+        renderNativeCombatDelta(data.combatEvents, data.reset);
+        if (data.combatOutlet?.available === false) {
+          nativeLogSyncedAt = lastEventAt = 0;
+          $('#logLatency').textContent = '紀錄暫時無法讀取';
+        } else {
+          nativeLogSyncedAt = Date.now();
+          renderNativeLogFreshness();
         }
-        setCharacterHeader(lastState.character, mergedLive);
-        renderJobChange(lastState.character, mergedLive);
-        renderTaskActionLog(mergedLive);
-        const questRevision = mergedLive.domainRevisions?.quest;
-        if (
-          interest === ObservationInterest.QUEST_PAGE &&
-          questRevision !== undefined &&
-          String(questRevision) !== String(lastQuestFullRevision)
-        ) {
-          lastQuestFullRevision = questRevision;
-          void refresh({ full: true });
-        }
+      } else renderEventDelta(data.lines, data.reset);
+      renderGameplayLogDelta(data.gameplayLog);
+    }
+    if (data.interest === ObservationInterest.COMBAT_PAGE)
+      renderMinimap(data.live);
+    if (data.live && lastState?.character) {
+      const mergedLive = mergeProjectedDerived(
+        lastState.derived,
+        data.live,
+        'event-read',
+      );
+      lastState = { ...lastState, derived: mergedLive };
+      if (statCommandQueue.length) {
+        renderStatQueueProjection();
+        void reconcilePendingStatCommands();
       }
+      setCharacterHeader(lastState.character, mergedLive);
+      renderJobChange(lastState.character, mergedLive);
+      renderTaskActionLog(mergedLive);
+      // A new quest revision is NOT followed by a full state read here (that was an event-triggered re-read); the quest page loads
+      // its full state once when it is opened (tab click / restartStatePolling) and the revision is remembered for that.
+      const questRevision = mergedLive.domainRevisions?.quest;
+      if (interest === ObservationInterest.QUEST_PAGE && questRevision !== undefined) lastQuestFullRevision = questRevision;
     }
   } catch (error) {
     eventPollFailures += 1;
     if (/登入/.test(error.message)) return;
-    $('#logLatency').textContent = '重新連線中';
+    $('#logLatency').textContent = '紀錄暫時無法讀取';
   } finally {
     eventPollActive = false;
   }
-  if (combatStreamActive) return;
-  const modeInterval = eventPollInterval();
-  const restartImmediately = eventPollRestartRequested;
-  eventPollRestartRequested = false;
-  eventTimer = setTimeout(
-    pollEvents,
-    restartImmediately
-      ? 0
-      : eventPollFailures
-      ? Math.min(
-          POLL_RETRY_MAX_MS,
-          modeInterval * 2 ** Math.min(eventPollFailures, 4),
-        )
-      : Math.max(
-          0,
-          modeInterval - (performance.now() - pollStartedAt),
-        ),
-  );
 }
 
 function setCharacterHeader(c, derived) {
@@ -7295,17 +7106,12 @@ function syncAuthoritativeFarmTarget(status) {
     summary?.name ?? lastState?.grindTarget?.name ?? targetMap;
   $('#grindTargetSummary').textContent = `目標：${name}`;
 }
-async function reconcileFarmTargetAfterNonJsonResponse(mapId, timeoutMs = 4000) {
-  const targetMap = String(mapId ?? ''),
-    deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (connectionLock?.isLocked()) return null;
-    await refresh({ full: false });
-    if (String(lastState?.grindTarget?.mapId ?? '') === targetMap)
-      return lastState.grindTarget;
-    await new Promise((resolve) => setTimeout(resolve, 150));
-  }
-  return null;
+// A non-JSON reply to the farm-target press: one read of the state shows whether the server did take the target (no retry loop).
+async function reconcileFarmTargetAfterNonJsonResponse(mapId) {
+  const targetMap = String(mapId ?? '');
+  if (connectionLock?.isLocked()) return null;
+  await refresh({ full: false });
+  return String(lastState?.grindTarget?.mapId ?? '') === targetMap ? lastState.grindTarget : null;
 }
 function renderWorldMapNodes() {
   const view = farmMapAvailabilityData?.worldMap;
@@ -7442,7 +7248,7 @@ async function selectWorldMap(mapId) {
     apply.disabled = buttonState !== 'AVAILABLE';
     if (buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN')
       startWorldMapCooldown(apply, availability,
-        (left) => { apply.textContent = `${left} 秒後可再次傳送`; },
+        (left) => { apply.textContent = left > 0 ? `${left} 秒後可再次傳送` : '冷卻已結束，點擊重新確認'; },
         () => { if (selectedWorldMapId === mapId) void selectWorldMap(mapId); });
   }
   apply.onclick = () => {
@@ -8992,29 +8798,45 @@ function syncAdminSurfaceLink(adminSurface) {
   else headerRow.append(link);
 }
 
+// G8L-211: nothing polls for the arrival. The wait is settled by what Native pushes (map / phase on the state stream) and a
+// rejection by the pushed `command` row; the only read is the one availability load after the arrival (a user-action result).
+const pushedStateWaiters = new Set();
+function settlePushedStateWaiters() {
+  for (const waiter of [...pushedStateWaiters]) waiter();
+}
+function pushedPlayerView() {
+  const derived = lastState?.derived ?? {}, character = lastState?.character ?? {};
+  return { currentMap: derived.map ?? character.map ?? null, phase: derived.runtimePhase ?? derived.phase ?? null };
+}
 async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null) {
-  let nextCommandPollAt = 0;
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (command?.commandId && command?.charId && Date.now() >= nextCommandPollAt) {
-      const status = await api(`/api/ro/agents/${command.charId}/ownership/commands/${command.commandId}`);
-      if (status.command?.status === 'REJECTED' &&
-          status.command.reasonCode === 'SUPPLY_RESTART_RETRY_REQUIRED') {
-        command = null; // Web recovery now follows the native paid receipt.
-      } else if (['REJECTED', 'FAILED'].includes(status.command?.status))
-        throw new Error(status.command.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE');
-      nextCommandPollAt = Date.now() + 3000;
+  const player = await new Promise((resolve, reject) => {
+    let timer = null, rejection = null;
+    const settle = (fn, value) => {
+      clearTimeout(timer);
+      pushedStateWaiters.delete(check);
+      fn(value);
+    };
+    const check = () => { if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
+    pushedStateWaiters.add(check);
+    timer = setTimeout(() => settle(reject, new Error('伺服器尚未確認傳送，請查看角色目前地圖')), timeoutMs);
+    if (command?.commandId) {
+      void globalThis.StateDelta?.commands?.wait(command.commandId, {
+        timeoutMs,
+        until: (row) => ['REJECTED', 'FAILED'].includes(row?.status),
+      }).then((row) => {
+        // SUPPLY_RESTART_RETRY_REQUIRED: Web recovery now follows the native paid receipt, so it is not a failure here.
+        if (row && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED') settle(reject, new Error(row.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE'));
+      });
     }
-    const response = await fetch('/api/farm-map-availability', { cache: 'no-store' });
-    if (response.ok) {
-      const state = await response.json();
-      farmMapAvailabilityData = state;
-      farmMapAvailabilityLoadedAt = Date.now();
-      if (predicate(state)) return state;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 750));
-  }
-  throw new Error('伺服器尚未確認傳送，請查看角色目前地圖');
+    check();
+  });
+  const response = await fetch('/api/farm-map-availability', { cache: 'no-store' });
+  if (!response.ok) throw new Error('伺服器尚未確認傳送，請查看角色目前地圖');
+  const state = await response.json();
+  farmMapAvailabilityData = state;
+  farmMapAvailabilityLoadedAt = Date.now();
+  // The availability export can trail the Native push: the pushed map / phase are what the arrival is judged on.
+  return { ...state, player: { ...state.player, currentMap: player.currentMap, phase: player.phase ?? state.player?.phase } };
 }
 
 function showWorldMapArrival(name) {
@@ -9303,9 +9125,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
       // Auth lost: a taken overlay must not cover the login form, and the next login starts a fresh session.
       stateStreamSession.takeOver();
       showStateStreamTaken(false);
-      clearTimeout(eventTimer);
       closeCombatStream();
-      clearTimeout(socialTimer);
       applyChatReadiness(false, '請重新登入後使用對話');
     } else {
       // Surfaced, never swallowed: the caller sees `false` and a pushed full keeps the screen locked.
@@ -9383,6 +9203,7 @@ function applyPushed(incoming) {
   if (stateStreamSession.isTaken()) return false;
   try {
     applyStateBody(incoming);
+    settlePushedStateWaiters();
     return true;
   } catch (error) {
     console.error('pushed state apply failed', error);
@@ -9416,26 +9237,6 @@ async function refresh(options = {}) {
     stateRefreshInFlight = null;
     stateRefreshInFlightFull = false;
   }
-}
-
-// A wire-only slot needs the existing full projection for category/name/action metadata.
-// Wait out older reads; coalesce later wire changes into one follow-up, never a retry loop.
-let inventoryMetadataFill = null, inventoryMetadataRequest = 0;
-function fillInventoryMetadata() {
-  inventoryMetadataRequest += 1;
-  if (inventoryMetadataFill) return inventoryMetadataFill;
-  const generation = stateStreamSession.generation?.();
-  inventoryMetadataFill = (async () => {
-    await stateRefreshInFlight;
-    let requested;
-    do {
-      if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== generation) return;
-      if (!lastState?.inventory?.some(item => !item.category)) return;
-      requested = inventoryMetadataRequest;
-      await refresh({ full: true });
-    } while (requested !== inventoryMetadataRequest);
-  })().finally(() => { inventoryMetadataFill = null; });
-  return inventoryMetadataFill;
 }
 
 function applyGameEntryLeanState(incoming) {
@@ -9529,22 +9330,10 @@ async function hydrateGameEntryBackground() {
     });
   }
 }
+// One health read per login / reconnect action; a failure is shown as it is (no timed retry).
 async function readLoginHealth(latencyTrace = null) {
-  let lastError = null;
-  let lastHealth = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const health = await api('/api/health', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS });
-      if (health.ok === true) return health;
-      lastHealth = health;
-    } catch (error) {
-      lastError = error;
-    }
-    if (attempt === 0)
-      await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  if (lastHealth) return lastHealth;
-  throw lastError ?? new Error('伺服器健康檢查失敗');
+  const health = await api('/api/health', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS });
+  return health;
 }
 async function hydrateCharacterSelectionEquipment(charId) {
   try {
@@ -9637,7 +9426,6 @@ async function enter(latencyTrace = null, autoEnter = false) {
   if (autonomyNotice) autonomyNotice.textContent = session.characterAutonomy?.eligible
     ? '已同時綁定 Google 與 Discord，角色自主開放後即可使用。'
     : '同時綁定 Google 與 Discord，才能使用未來開放的角色自主。';
-  restartWebActivityHeartbeat();
   applyCombatStreamState(session.combatSse);
   characterReleaseUsed = Boolean(session.characterRelease?.used);
   if (!session.account) {
@@ -9924,18 +9712,18 @@ async function enterGameUnguarded(latencyTrace = null) {
     loadGameEntryLeanState(latencyTrace),
   ]);
   void refreshPersistentLife(gameEntryBootstrap?.character?.charId);
+  characterResetCharId = Number(gameEntryBootstrap?.character?.charId ?? lastState?.character?.charId ?? 0);
+  void refreshCharacterResetInfo().catch(() => {});
   clearInterval(streamWatchdog);
-  clearTimeout(eventTimer);
   closeCombatStream();
-  clearTimeout(socialTimer);
   eventCursor = null;
   gameplayLogCursor = null;
   gameplayStatusKey = null;
   socialCursor = null;
   eventPollFailures = 0;
-  socialPollFailures = 0;
   restartStatePolling();
-  void pollSocial();
+  void loadSocialOnce();
+  void loadEventsOnce(); // the combat page's log, once, on entering the game
   void hydrateGameEntryBackground().catch((error) => {
     console.error('GAME_ENTRY_BACKGROUND_HYDRATION_FAILED', error);
     restartCombatDelivery();
@@ -10702,20 +10490,15 @@ $('#chatForm').onsubmit = async (event) => {
 async function trackChatCommand(commandId, failPending) {
   const charId = Number(lastState?.character?.charId);
   if (!Number.isSafeInteger(charId) || charId <= 0) return;
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, attempt < 4 ? 250 : 500));
-    if (!pendingChatRows.has(commandId)) return;
-    let command = null;
-    try {
-      ({ command } = await api(`/api/ro/agents/${charId}/ownership/commands/${commandId}`));
-    } catch { continue; }
-    if (command?.status === 'REJECTED') return failPending(command.reasonCode || 'MESSAGE_REJECTED_BY_NATIVE_POLICY');
-    if (command?.status === 'CONFIRMED') {
-      $('#chatStatus').textContent = '遊戲伺服器已接受，正在同步對話';
-      return void pollSocial();
-    }
+  // The row arrives as a pushed `command` event (Native result wake); one social read follows a confirmation, nothing polls.
+  const command = await globalThis.StateDelta.commands.wait(commandId, { timeoutMs: 15_000 });
+  if (!pendingChatRows.has(commandId)) return;
+  if (command?.status === 'REJECTED') return failPending(command.reasonCode || 'MESSAGE_REJECTED_BY_NATIVE_POLICY');
+  if (command?.status === 'CONFIRMED') {
+    $('#chatStatus').textContent = '遊戲伺服器已接受，正在同步對話';
+    return void loadSocialOnce();
   }
-  if (pendingChatRows.has(commandId)) $('#chatStatus').textContent = '尚未收到遊戲伺服器確認，訊息狀態未定';
+  $('#chatStatus').textContent = '尚未收到遊戲伺服器確認，訊息狀態未定';
 }
 function preferredVoiceMimeType() {
   return [
@@ -10890,7 +10673,6 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
 );
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) webLatencyTrace.hiddenAt = performance.now();
-  void reportWebActivityPresence();
   const resumeTrace = !document.hidden
     ? beginLatencyInteraction('hidden_foreground_resume', {
         startedAt: webLatencyTrace.hiddenAt ?? performance.now(),
@@ -10918,16 +10700,12 @@ document.addEventListener('visibilitychange', async () => {
 });
 window.addEventListener('pagehide', () => {
   void reportWebPresence(ObservationInterest.NO_WEB, true);
-  stopWebActivityHeartbeat();
   closeCombatStream();
-  clearTimeout(eventTimer);
-  clearTimeout(socialTimer);
   clearInterval(streamWatchdog);
   closeStateStream();
 });
 window.addEventListener('pageshow', () => {
   void reportWebPresence();
-  void reportWebActivityPresence();
   if (
     currentWebInterest() === ObservationInterest.COMBAT_PAGE &&
     combatStreamAvailable()
@@ -10938,7 +10716,8 @@ window.addEventListener('pageshow', () => {
     restartCombatDelivery();
     restartStatePolling();
   }
-  void pollSocial();
+  void loadSocialOnce();
+  void loadEventsOnce();
 });
 document.addEventListener('click', (event) => {
   const button = event.target.closest('button');
@@ -10985,39 +10764,28 @@ const statHoldTiming = Object.freeze({
   minimumIntervalMs: 65,
   accelerationPerMs: 0.04,
 });
-async function waitForState(predicate, timeoutMs = 4000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (connectionLock?.isLocked()) return null;
-    const attemptStartedAt = performance.now();
-    const state = await api('/api/state');
-    if (predicate(state)) {
-      lastState = state;
-      return state;
-    }
-    await new Promise((resolve) =>
-      setTimeout(
-        resolve,
-        Math.max(0, 120 - (performance.now() - attemptStartedAt)),
-      ),
-    );
-  }
-  return null;
+// Resolves with the first truthy result of check() (run now and after every applied push) or null at timeoutMs (one-shot timer).
+function awaitPushed(check, timeoutMs) {
+  return new Promise((resolve) => {
+    let timer = null;
+    const waiter = () => {
+      const value = check();
+      if (value) done(value);
+    };
+    const done = (value) => {
+      clearTimeout(timer);
+      pushedStateWaiters.delete(waiter);
+      resolve(value);
+    };
+    pushedStateWaiters.add(waiter);
+    timer = setTimeout(() => done(null), timeoutMs);
+    waiter();
+  });
 }
-async function waitForLive(predicate, timeoutMs = 4000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const attemptStartedAt = performance.now();
-    const events = await api(eventApiUrl({ cursor: null }));
-    if (events.live && predicate(events.live)) return events.live;
-    await new Promise((resolve) =>
-      setTimeout(
-        resolve,
-        Math.max(0, 80 - (performance.now() - attemptStartedAt)),
-      ),
-    );
-  }
-  return null;
+// ONE read of the live projection after the player's own action has been confirmed by its pushed command row (no retry loop).
+async function confirmLiveOnce(predicate) {
+  const events = await api(eventApiUrl({ cursor: null }));
+  return events.live && predicate(events.live) ? events.live : null;
 }
 function currentStatDomainState() {
   const source = lastState?.derived ?? lastState?.character ?? {};
@@ -11447,15 +11215,16 @@ async function refreshCharacterResetInfo() {
     characterResetPending = characterResetPendingCommandId = null;
   renderCharacterResetState();
 }
-async function refreshPendingResetCommand() {
-  if (!characterResetPendingCommandId) return;
-  const result = await api(`/api/character-reset-command?commandId=${encodeURIComponent(characterResetPendingCommandId)}`);
-  if (result.command?.status === 'REJECTED' || result.command?.status === 'CANCELLED') {
+// A still-pending reset: its Native result arrives as a pushed `command` row (no status polling, no GET loop).
+function settleResetCommand(row) {
+  if (!row || row.commandId !== characterResetPendingCommandId) return;
+  if (row.status === 'REJECTED' || row.status === 'CANCELLED') {
     const notice = characterResetPending === 'stat' ? $('#statNotice') : $('#skillNotice');
-    notice.textContent = `重置未完成：${result.command.reasonCode ?? '伺服器拒絕'}`;
+    notice.textContent = `重置未完成：${row.reasonCode ?? '伺服器拒絕'}`;
     characterResetPending = characterResetPendingCommandId = null;
-  } else if (result.command?.status === 'CONFIRMED') {
+  } else if (row.status === 'CONFIRMED') {
     characterResetPendingCommandId = null;
+    void refreshCharacterResetInfo().catch(() => {});
     void refresh();
   }
   renderCharacterResetState();
@@ -11488,6 +11257,8 @@ async function submitCharacterReset(type) {
     }
     await refreshCharacterResetInfo();
     if (result.command?.status === 'CONFIRMED') void refresh();
+    else if (characterResetPendingCommandId)
+      void globalThis.StateDelta.commands.wait(characterResetPendingCommandId, { timeoutMs: 120_000 }).then(settleResetCommand);
   } catch (error) {
     notice.textContent = error.message;
   } finally {
@@ -11506,13 +11277,9 @@ setInterval(() => {
     characterResetPendingCommandId = null;
     closeCharacterResetDialog(false);
     renderCharacterResetState();
-    void refreshCharacterResetInfo().catch(() => {});
-  } else if (authenticated && !document.hidden && !$('#game').classList.contains('hidden') &&
-             (characterResetPending || performance.now() - characterResetFetchedAt > 15000)) {
-    void refreshCharacterResetInfo().catch(() => {});
-    if (characterResetPendingCommandId)
-      void refreshPendingResetCommand().catch(() => {});
   }
+  // G8L-211: the cooldown figures are server data read when the character is entered / switched and after a reset; this
+  // 1 s tick only repaints the local countdown (no timed read of the reset info or of its command).
   renderCharacterResetState();
 }, 1000);
 $('#skillList').onclick = async (event) => {
@@ -11546,12 +11313,17 @@ $('#skillList').onclick = async (event) => {
   button.disabled = true;
   $('#skillNotice').textContent = '技能配點確認中';
   try {
-    await api('/api/skill-point', {
+    const posted = await api('/api/skill-point', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ skillId, ...characterCommandMeta('inventory') }),
     });
-    const confirmed = await waitForLive(
+    // The Native result arrives as a pushed `command` row; the live projection is read once after it.
+    const settled = posted?.commandId
+      ? await globalThis.StateDelta.commands.wait(posted.commandId, { timeoutMs: 15_000 })
+      : null;
+    if (settled && settled.status !== 'CONFIRMED') throw new Error(settled.reasonCode || '技能配點被拒絕');
+    const confirmed = await confirmLiveOnce(
       (live) =>
         Number(
           live.skills?.find((skill) => Number(skill.id) === skillId)?.level ??
@@ -11623,7 +11395,7 @@ $('#skillList').onchange = async (event) => {
     });
     const slotKey =
       mode === 'attack' ? 'attack' : mode === 'selfRecovery' ? 'self' : 'buff';
-    const confirmed = await waitForLive((live) => {
+    const confirmed = await confirmLiveOnce((live) => {
       const slot = live.skillAutomation?.[slotKey];
       return enabled
         ? slot?.handle === skillHandle &&
@@ -11770,10 +11542,6 @@ setInterval(() => {
   else if (lastEventAt && performance.now() - lastEventAt > 2000 && currentRunning)
     $('#logLatency').textContent = '等待戰鬥事件';
 }, 1000);
-setInterval(() => {
-  if (!document.hidden && !$('#game').classList.contains('hidden') && persistentLifeState.charId)
-    void refreshPersistentLife(persistentLifeState.charId);
-}, 15000);
 setupFoldableWindows();
 setupTaskSections();
 setupCharacterShowcase();
@@ -11828,34 +11596,33 @@ function setItemActionNotice(message) {
   $('#equipmentItemNotice').textContent = message;
 }
 async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null) {
-  const deadline = Date.now() + 7000;
   const beforePosition = authoritativePositionOf(lastState?.derived);
   const nonConsumableTravelItem =
     action === 'use' && nonConsumableTravelItemIds.has(Number(before?.itemId));
-  let confirmed = false,
-    after = null,
-    latestLive = null;
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    const events = await api(eventApiUrl({ cursor: null }));
-    latestLive = events.live ?? latestLive;
-    after = events.live?.inventory?.find((entry) =>
-      inventoryMatchesIdentity(entry, trackedIdentity));
-    const afterPosition = authoritativePositionOf(events.live);
-    confirmed =
+  // G8L-211: the result is whatever Native pushes into the state (inventory / equipment / position deltas); it is awaited, never
+  // polled (the 60 ms /api/events loop is gone). The 7 s limit is a one-shot timer.
+  const hit = await awaitPushed(() => {
+    const live = lastState?.derived ?? null;
+    const entry = (lastState?.inventory ?? []).find((candidate) =>
+      inventoryMatchesIdentity(candidate, trackedIdentity)) ?? null;
+    const afterPosition = authoritativePositionOf(live);
+    const done =
       action === 'card'
-        ? !after || Number(after.amount) < Number(before?.amount ?? 0)
+        ? !entry || Number(entry.amount) < Number(before?.amount ?? 0)
         : action === 'equip'
-          ? after?.equipped === true
+          ? entry?.equipped === true
           : action === 'unequip'
-            ? after?.equipped === false
+            ? entry?.equipped === false
           : nonConsumableTravelItem
-            ? Boolean(after) &&
-              Number(after.amount) === Number(before?.amount) &&
+            ? Boolean(entry) &&
+              Number(entry.amount) === Number(before?.amount) &&
               authoritativePositionChanged(beforePosition, afterPosition)
-            : !after || Number(after.amount) < Number(before?.amount ?? 0);
-    if (confirmed) break;
-  }
+            : !entry || Number(entry.amount) < Number(before?.amount ?? 0);
+    return done ? { entry, live } : null;
+  }, 7000);
+  const confirmed = Boolean(hit);
+  const after = hit?.entry ?? null;
+  const latestLive = hit?.live ?? null;
   if (confirmed) {
     markExperienceAuthoritative(experienceTrace);
     if (action === 'use' && Number(before?.itemId) === 601)

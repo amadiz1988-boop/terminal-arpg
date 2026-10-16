@@ -45,6 +45,4 @@ window.addEventListener('focus', refreshBadge);
 document.addEventListener('visibilitychange', refreshBadge);
 const game = document.querySelector('#game');
 if (game) new MutationObserver(refreshBadge).observe(game, { attributes: true, attributeFilter: ['class'] });
-const badgeTimer = setInterval(refreshBadge, 30000);
-window.addEventListener('pagehide', () => clearInterval(badgeTimer), { once: true });
 void refreshBadge();

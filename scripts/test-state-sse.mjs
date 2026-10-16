@@ -87,7 +87,7 @@ test('pushes the first state, skips unchanged, pushes on wake when changed', asy
   h.server.close();
 });
 
-test('shared change check marks the character dirty when its fingerprint moves', async () => {
+test('legacy fingerprint changes never trigger a read; an explicit wake still does', async () => {
   let phase = 'AUTO_FARM';
   const h = harness({ fingerprints: (ids) => new Map(ids.map((id) => [id, phase])) });
   const url = await listen(h.server);
@@ -99,6 +99,9 @@ test('shared change check marks the character dirty when its fingerprint moves',
   const loadsBefore = h.loads;
   phase = 'SUPPLY';
   h.set({ character: { charId: 7 }, running: true, derived: { runtimePhase: 'SUPPLY' } });
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(h.loads, loadsBefore, 'fingerprint does not reload legacy viewers');
+  h.broker.wake({ characterId: 7 });
   assert.equal((await next('state')).derived.runtimePhase, 'SUPPLY');
   assert.ok(h.loads > loadsBefore);
   controller.abort();
@@ -184,6 +187,7 @@ test('M2: heartbeat stops when the last successful load is stale', async () => {
   await sleep(80);
   assert.ok(response.writes.some((w) => w.includes('event: heartbeat')), 'healthy: heartbeats');
   fail = true;
+  broker.wake({characterId: 7});
   await sleep(200);
   const count = response.writes.filter((w) => w.includes('event: heartbeat')).length;
   await sleep(150);
@@ -200,7 +204,7 @@ test('M2: a hung load times out, clears computing, and 3 failures close the view
   const viewer = [...broker.viewers][0];
   await sleep(45);
   assert.ok(broker.metrics.timeouts >= 1, 'timeout fires and frees the load slot for the next attempt');
-  await sleep(300);
+  for (let i = 0; i < 3; i++) { broker.wake({characterId: 7}); await sleep(50); }
   assert.equal(viewer.closed, true);
   assert.equal(broker.viewers.size, 0);
   assert.equal(response.writableEnded, true);
@@ -219,9 +223,10 @@ test('M2: consecutive thrown errors close the viewer; a success resets the count
   });
   sub(broker);
   const viewer = [...broker.viewers][0];
-  await sleep(40);
+  for (let i = 0; i < 2; i++) { await sleep(20); broker.wake({characterId: 7}); }
+  await sleep(20);
   assert.equal(viewer.closed, false, 'two failures then a success keep it open');
-  await sleep(400);
+  for (let i = 0; i < 3; i++) { broker.wake({characterId: 7}); await sleep(20); }
   assert.equal(viewer.closed, true);
 });
 

@@ -140,7 +140,7 @@ function appFixture() {
   const streams = [], timers = [], refreshes = [];
   const clock = { now: 1_000_000 };
   const document = { visibilityState: 'visible', hidden: false, addEventListener() {} };
-  const c = vm.createContext({
+  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date: { now: () => clock.now }, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
     setInterval: (fn) => { c.intervalFn = fn; return 1; }, clearInterval() {},
@@ -153,7 +153,7 @@ function appFixture() {
   c.stateDeltaClient = deltaContext.StateDelta.createDeltaClient({ getState: () => c.lastState, apply() {}, fullState() {}, reconnect() {}, flashSupply() {} });
   const slice = (from, to) => appSource.slice(appSource.indexOf(from), appSource.indexOf(to, appSource.indexOf(from) + from.length));
   vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
-  vm.runInContext(slice('function openStateStream(', 'async function pollEvents'), c);
+  vm.runInContext(slice('function openStateStream(', 'async function loadEventsOnce'), c);
   vm.runInContext('openStateStream()', c);
   const fire = (type, data) => streams.at(-1).listeners[type]?.({ data: JSON.stringify(data), lastEventId: '' });
   return { c, el, streams, timers, refreshes, clock, fire, startPolling: () => vm.runInContext('restartStatePolling()', c) };

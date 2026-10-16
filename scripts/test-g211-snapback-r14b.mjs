@@ -246,7 +246,7 @@ test('S3: the polling check allows no TRANSITIONAL reread and no periodic reread
 
 
 // ---- S5: a stale wake read never overwrites a newer body (F5) -----------------------------------------------------------
-test('S5 [F5]: a wake read that straddles a newer full/body is dropped and re-read; its older value is never sent', async () => {
+test('S5 [F5]: a wake read that straddles a newer full/body is dropped without re-reading; its older value is never sent', async () => {
   const r = await rig([7], { delay: { ms: (n) => (n === 3 ? 300 : 10) } });
   const response = r.responses.get(7), mark = response.writes.length;
   const stale = r.reads.get(7) ?? 0; // reads so far; the next one is #(stale + 1)
@@ -260,7 +260,7 @@ test('S5 [F5]: a wake read that straddles a newer full/body is dropped and re-re
   const sent = r.responses.get(7).writes.slice(mark).map((chunk) => chunk);
   assert.ok(!sent.some((chunk) => /"kills":5\b/.test(chunk)), 'the older wake result (kills 5) was never sent');
   assert.equal(r.broker.metrics.staleWakeReads, 1, 'the stale read was dropped');
-  assert.equal(r.broker.viewers.values().next().value.body.kills, 9, 'the newer body stands');
+  assert.equal(r.broker.viewers.values().next().value.body.kills, 1, 'cold fields keep the prior body until a pushed update or explicit action');
   r.close();
 });
 
@@ -340,7 +340,7 @@ function fixture() {
   el('#game').classes.clear();
   const streams = [], timers = [], refreshes = [], handlers = {}, assigned = [];
   const document = { visibilityState: 'visible', hidden: false, body: { children: [node('SECTION'), el('#connectionLock')] }, addEventListener(type, fn) { (handlers[type] ??= []).push(fn); } };
-  const c = vm.createContext({
+  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
@@ -354,7 +354,7 @@ function fixture() {
   vm.runInContext(slice('// Belt for the inert root', 'function stateStreamHealthy()'), c);
   vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
   vm.runInContext(slice('function reopenStateStream(', '// Opt-in per-hop trace'), c);
-  vm.runInContext(slice('function openStateStream(', 'async function pollEvents'), c);
+  vm.runInContext(slice('function openStateStream(', 'async function loadEventsOnce'), c);
   vm.runInContext('openStateStream()', c);
   const setVisible = (visible) => {
     document.hidden = !visible; document.visibilityState = visible ? 'visible' : 'hidden';

@@ -32,7 +32,7 @@ function appFixture() {
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
-  const c = vm.createContext({ setTimeout, clearTimeout, console: { error() {}, warn() {} },
+  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, setTimeout, clearTimeout, console: { error() {}, warn() {} },
     lastState: { character: { charId: 7, hp: 10 }, derived: { hp: 10, domainRevisions: { vitals: 10 } }, baseExpGained: 0, jobExpGained: 0 },
     stateStreamSession: createStreamSession(() => 'page.a'),
     api: () => { calls++; return new Promise(resolve => { resolveApi = resolve; }); },
@@ -49,7 +49,6 @@ function appFixture() {
   return { c, client, calls: () => calls, resolve: body => resolveApi(body) };
 }
 
-
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 function load(c, start, end) { vm.runInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c); }
 function controlFixture() {
@@ -65,10 +64,11 @@ function controlFixture() {
     EventSource: class { constructor(url){ this.url=url; this.listeners={}; streams.push(this); } addEventListener(t,fn){this.listeners[t]=fn;} close(){} },
   });
   for(const name of ['closeCombatStream','stopWebActivityHeartbeat','restartWebActivityHeartbeat','restartPositionPolling','restartEventPolling','applyChatReadiness','renderSocialDelta']) c[name]=()=>{};
-  load(c,'async function pollSocial()', 'function parseFld2');
+  c.loadEventsOnce = () => {}; c.socialLoadActive = false;
+  load(c,'async function loadSocialOnce()', 'function parseFld2');
   load(c,'function showStateStreamTaken', "$('#stateStreamTakenContinue')?.addEventListener");
   load(c,'function closeStateStream()', '// G8L-211: pushed full');
-  load(c,'function openStateStream(', 'async function pollEvents()');
+  load(c,'function openStateStream(', 'async function loadEventsOnce()');
   return {...h,timers,streams};
 }
 
@@ -137,33 +137,7 @@ test('r8 A-R2 HP-only deltas keep the position version; map/x/y and full bump it
   h.client.handle('full', full(6, { map: 'other', x: 2, y: 2 }));
   assert.equal(h.client.positionVersion(), base + 3);
 });
-test('r8 A-R2 renderer adopts newer position read across HP-only deltas', async () => {
-  const h = controlFixture(), c = h.c, renders = [];
-  Object.assign(c, { authenticated: true, positionTimer: null, positionInFlight: false, minimapLive: null,
-    policyForInterest: () => ({ positionPollMs: 500 }), setTimeout: () => 1, StateDelta: context.StateDelta });
-  c.renderMinimap = live => { renders.push(live.playerX); };
-  load(c, 'function positionPollInterval(', '// G8L-211: /api/state push.');
-  load(c, 'const stateDeltaClient =', 'function reopenStateStream');
-  const client = vm.runInContext('stateDeltaClient', c);
-  client.handle('full', full(1, { map: 'field', x: 1, y: 1 }));
-  for (let n = 0; n < 3; n++) {
-    const pending = vm.runInContext('pollLivePosition()', c);
-    client.handle('delta', delta(n + 2, { hp: [20 + n, 100] }));
-    h.resolve({ available: true, map: 'field', x: 10 + n, y: 20, updatedAt: 2000 + n });
-    await pending;
-    assert.equal(c.lastState.derived.playerX, 10 + n);
-  }
-  assert.equal(renders.at(-1), 12);
-});
-function positionFixture() {
-  const h = controlFixture(), c = h.c, renders = [];
-  Object.assign(c, { authenticated: true, positionTimer: null, positionInFlight: false, minimapLive: null,
-    policyForInterest: () => ({ positionPollMs: 500 }), setTimeout: () => 1, StateDelta: context.StateDelta });
-  c.renderMinimap = live => { c.minimapLive = live; renders.push(live.playerX); };
-  load(c, 'function positionPollInterval(', '// G8L-211: /api/state push.');
-  load(c, 'const stateDeltaClient =', 'function reopenStateStream');
-  return { ...h, renders, client: vm.runInContext('stateDeltaClient', c) };
-}
+
 const item = (i, n, id = 501) => ({ i, id, n });
 test('r8 fix8b interleaved: every field in one batch and across 300 ms batches ends at its latest value', () => {
   const h = appFixture(), s = () => h.c.lastState;
@@ -185,58 +159,7 @@ test('r8 fix8b interleaved: every field in one batch and across 300 ms batches e
   assert.deepEqual([s().character.hp, s().character.sp, s().character.zeny, s().derived.weight, s().derived.map, s().derived.playerX, s().derived.playerY], [30, 9, 90, 8, 'other', 7, 9]);
   assert.equal(s().inventoryGeneration, 3);
 });
-test('r8 fix8b interleaved: a position delta during a read discards the older read; HP batches do not', async () => {
-  const h = positionFixture(), c = h.c, client = h.client;
-  client.handle('full', full(1, { map: 'field', x: 1, y: 1, hp: [10, 100] }));
-  // HP batch lands while the read is in flight -> the read is newer than the last position change and is adopted.
-  let pending = vm.runInContext('pollLivePosition()', c);
-  client.handle('delta', delta(2, { hp: [20, 100] }));
-  h.resolve({ available: true, map: 'field', x: 10, y: 20, updatedAt: 2000 });
-  await pending;
-  assert.equal(c.lastState.derived.playerX, 10);
-  assert.equal(c.lastState.character.hp, 20, 'adopting a position never rolls HP back');
-  // Position delta lands while the next read is in flight -> that older read must not overwrite the pushed x/y.
-  pending = vm.runInContext('pollLivePosition()', c);
-  client.handle('delta', delta(3, { x: 55, y: 66 }));
-  client.handle('delta', delta(4, { hp: [25, 100] }));
-  h.resolve({ available: true, map: 'field', x: 11, y: 21, updatedAt: 2001 });
-  await pending;
-  assert.equal(c.lastState.derived.playerX, 55);
-  assert.equal(c.lastState.derived.playerY, 66);
-  assert.equal(c.lastState.character.hp, 25);
-  // A read that started after the position delta is adopted again.
-  pending = vm.runInContext('pollLivePosition()', c);
-  client.handle('delta', delta(5, { hp: [30, 100] }));
-  h.resolve({ available: true, map: 'field', x: 56, y: 67, updatedAt: 2002 });
-  await pending;
-  assert.deepEqual([c.lastState.derived.playerX, c.lastState.derived.playerY, c.lastState.character.hp], [56, 67, 30]);
-});
-test('r8 fix8b interleaved: a read older than the displayed sample, and a full mid-read, never regress the position', async () => {
-  const h = positionFixture(), c = h.c, client = h.client;
-  client.handle('full', full(1, { map: 'field', x: 1, y: 1 }));
-  let pending = vm.runInContext('pollLivePosition()', c);
-  h.resolve({ available: true, map: 'field', x: 10, y: 20, updatedAt: 3000 });
-  await pending;
-  // Out-of-order read (older updatedAt) on the same map is dropped even with no delta in between.
-  pending = vm.runInContext('pollLivePosition()', c);
-  h.resolve({ available: true, map: 'field', x: 3, y: 3, updatedAt: 2500 });
-  await pending;
-  assert.equal(c.lastState.derived.playerX, 10);
-  // A full (teleport) mid-read supersedes the read that began before it.
-  pending = vm.runInContext('pollLivePosition()', c);
-  client.handle('full', full(2, { map: 'town', x: 90, y: 91, hp: [40, 100], zeny: 7 }));
-  h.resolve({ available: true, map: 'field', x: 12, y: 22, updatedAt: 4000 });
-  await pending;
-  assert.deepEqual([c.lastState.derived.map, c.lastState.derived.playerX, c.lastState.derived.playerY, c.lastState.character.hp, c.lastState.derived.zeny], ['town', 90, 91, 40, 7]);
-  // 300 ms HP batches between reads keep the final state fully current.
-  for (let n = 0; n < 3; n++) {
-    client.handle('delta', delta(3 + n, { hp: [41 + n, 100], sp: [n, 50] }));
-    pending = vm.runInContext('pollLivePosition()', c);
-    h.resolve({ available: true, map: 'town', x: 91 + n, y: 91, updatedAt: 5000 + n });
-    await pending;
-  }
-  assert.deepEqual([c.lastState.character.hp, c.lastState.derived.sp, c.lastState.derived.playerX, c.lastState.derived.map], [43, 2, 93, 'town']);
-});
+
 function eventsPositionFixture() {
   const h = positionFixture(), c = h.c;
   Object.assign(c, { ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT_PAGE', QUEST_PAGE: 'QUEST_PAGE' },
@@ -244,34 +167,10 @@ function eventsPositionFixture() {
     eventApiUrl: () => '/api/events', eventPollInterval: () => 1000, eventTimer: null, POLL_RETRY_MAX_MS: 30000 });
   for (const name of ['updateNativeLogMap', 'renderNativeCombatDelta', 'renderNativeLogFreshness', 'renderEventDelta', 'renderGameplayLogDelta', 'setCharacterHeader', 'renderJobChange', 'renderTaskActionLog']) c[name] = () => {};
   load(c, 'function mergeCombatLive', 'async function recoverCombatStream');
-  load(c, 'async function pollEvents()', 'function setCharacterHeader');
+  load(c, 'async function loadEventsOnce()', 'function setCharacterHeader');
   return h;
 }
-test('r9 S2 a later events/live response never restores an older cached position', async () => {
-  const h = eventsPositionFixture(), c = h.c, client = h.client;
-  client.handle('full', full(1, { map: 'field', x: 1, y: 1, hp: [10, 100] }));
-  let pending = vm.runInContext('pollLivePosition()', c);
-  h.resolve({ available: true, map: 'field', x: 10, y: 20, updatedAt: 2000 });
-  await pending;
-  client.handle('delta', delta(2, { hp: [20, 100] }));
-  // events read started after the adopted position, newer sample
-  pending = vm.runInContext('pollEvents()', c);
-  h.resolve({ interest: 'COMBAT_PAGE', lines: [], live: { map: 'field', playerX: 11, playerY: 21, updatedAt: 2100, hp: 20 } });
-  await pending;
-  assert.deepEqual([c.lastState.derived.playerX, c.lastState.derived.playerY, c.lastState.character.hp], [11, 21, 20]);
-  // events read already in flight when a newer position is adopted: its older sample must not win
-  const resolvers = [];
-  c.api = () => new Promise(resolve => { resolvers.push(resolve); });
-  pending = vm.runInContext('pollEvents()', c);
-  const read = vm.runInContext('pollLivePosition()', c);
-  resolvers[1]({ available: true, map: 'field', x: 30, y: 40, updatedAt: 3000 });
-  await read;
-  assert.equal(c.lastState.derived.playerX, 30);
-  resolvers[0]({ interest: 'COMBAT_PAGE', lines: [], live: { map: 'field', playerX: 11, playerY: 21, updatedAt: 2100, hp: 20 } });
-  await pending;
-  assert.deepEqual([c.lastState.derived.playerX, c.lastState.derived.playerY], [30, 40]);
-  assert.equal(c.lastState.character.hp, 20);
-});
+
 test('r8 B-F3 gone then flag-off returns the viewer to legacy API loading', async () => {
   let now = 100000;
   const b = brokerFixture({ clock: () => now });

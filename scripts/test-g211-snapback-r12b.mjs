@@ -16,7 +16,8 @@ const MIRROR = { mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', 
 
 // The exact listener statement dashboard.mjs registers, run against the real broker.
 function dashboardListener(broker) {
-  const line = dashboardSource.split(/\r?\n/).find((l) => l.startsWith('persistentAgentResultWake.listen('));
+  const start = dashboardSource.indexOf('persistentAgentResultWake.listen(');
+  const line = dashboardSource.slice(start, dashboardSource.indexOf('let rathenaMapCachePromise', start)).trim();
   assert.ok(line, 'dashboard.mjs registers the result-wake listener');
   const body = line.replace(/^persistentAgentResultWake\.listen\(/, '(').replace(/\);\s*$/, ')');
   return new Function('stateSseBroker', `return ${body};`)(broker);
@@ -62,7 +63,8 @@ test('V2 <char_id> over real UDP wakes only that character, even when another ch
   try {
     const base = new Map(r.loads);
     const since = (cid) => r.loads.get(cid) - base.get(cid);
-    r.broker.expectWake(8); // 8 has a live hint, but the datagram names 7
+    r.broker.expectWake(7, 'explicit-action');
+    r.broker.expectWake(8); // the datagram names 7, never 8
     udp.send('PA_RESULT_V2 7', port, '127.0.0.1');
     await sleep(400);
     assert.equal(since(7), 1, 'the named character reloaded');

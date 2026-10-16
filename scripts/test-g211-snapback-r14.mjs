@@ -42,7 +42,7 @@ function fixture() {
   el('#game').classes.clear();
   const streams = [], timers = [], refreshes = [], handlers = {}, assigned = [];
   const document = { visibilityState: 'visible', hidden: false, body: { children: [node('SECTION'), el('#connectionLock')] }, addEventListener(type, fn) { (handlers[type] ??= []).push(fn); } };
-  const c = vm.createContext({
+  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
@@ -56,7 +56,7 @@ function fixture() {
   vm.runInContext(slice('// Belt for the inert root', 'function stateStreamHealthy()'), c);
   vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
   vm.runInContext(slice('function reopenStateStream(', '// Opt-in per-hop trace'), c);
-  vm.runInContext(slice('function openStateStream(', 'async function pollEvents'), c);
+  vm.runInContext(slice('function openStateStream(', 'async function loadEventsOnce'), c);
   vm.runInContext('openStateStream()', c);
   const setVisible = (visible) => {
     document.hidden = !visible; document.visibilityState = visible ? 'visible' : 'hidden';
@@ -143,7 +143,7 @@ function entryContext({ health, session, enterError = null, search = '?disconnec
   const entered = [], calls = [];
   const state = { health, session };
   const location = { search }; // replaceState drops the marker, as in a browser
-  const c = vm.createContext({
+  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     $, URLSearchParams, location, history: { replaceState() { location.search = ''; } }, document: { title: '', querySelector: () => ({}) }, sessionStorage: { removeItem() {}, getItem: () => null }, releaseReauthPendingKey: 'k', window: {},
     api: async (url, options) => {
       calls.push([url, options?.method ?? 'GET']);
@@ -274,17 +274,17 @@ function entryTimeoutContext() {
   const urls = [];
   const shows = [];
   const hang = (url, o) => { urls.push(url); return new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))); };
-  const c = vm.createContext({
+  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     $, urls, shows, stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/', assign() {} }, globalThis: {},
     setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false }, parseServerTiming: () => [], fetch: hang, authenticated: true, webViewerId: 'v', currentWebViewMode: () => 'm',
     ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, show: (t, on = true) => shows.push([t, on]), resetNativeLog() {}, resetCompletedQuestSection() {}, applyGameEntryBootstrap() {}, activateDeferredGameImages() {},
     loadGameplayModules: async () => {}, loadOfficialDamageAssets() {}, applyChatReadiness() {}, selectChatChannel() {}, selectChatSendChannel() {}, currentChatChannel: 'a', currentChatSendChannel: 'a', gameEntryBootstrap: {},
     applyGameEntryLeanState: (x) => x, normalizeGameEntryState: (x) => x, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, sessionStorage: { removeItem() {}, setItem() {} }, releaseReauthPendingKey: 'k',
-    refreshPersistentLife() {}, clearInterval() {}, closeCombatStream() {}, restartStatePolling() {}, pollSocial() {}, hydrateGameEntryBackground: async () => {}, scheduleWorldMapWarmup() {},
+    refreshPersistentLife() {}, clearInterval() {}, closeCombatStream() {}, restartStatePolling() {}, loadSocialOnce() {}, hydrateGameEntryBackground: async () => {}, scheduleWorldMapWarmup() {},
     accountPreferences: null, window: {}, streamWatchdog: null, eventTimer: null, socialTimer: null, eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: null, socialCursor: null, eventPollFailures: 0, socialPollFailures: 0,
   });
   vm.runInContext(FAST(slice('let connectionLock = null;', 'const characterBaseStatKeys')), c);
-  vm.runInContext(FAST(slice('function reportWebPresence(', 'const webActivityHeartbeatMs')), c);
+  vm.runInContext(FAST(slice('function reportWebPresence(', '// G8L-211: no web-activity heartbeat')), c);
   vm.runInContext(FAST(slice('async function loadGameEntryLeanState(', 'async function hydrateGameEntryBackground')), c);
   vm.runInContext(slice('// A network failure or timeout while entering', 'async function act('), c);
   vm.runInContext(slice("$('#characterSelectForm').onsubmit = async", "$('#selectLogout').onclick"), c);

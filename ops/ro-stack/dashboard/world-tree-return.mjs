@@ -1,3 +1,4 @@
+import {commandResults, waitForCommand} from './command-wait.mjs';
 // G8L-197 「回世界樹」 and off-hub World Tree entries without a Native SERVICE_ENTER kind (轉蛋).
 // Travel reuses the existing World Map town path: POST /api/world-map-teleport {mapId:'g8l_hub', requestId}
 // stops the farm first, including a supply cycle (user decision 12:05: a World Tree function interrupts
@@ -47,9 +48,8 @@ const refused = code => Object.assign(Error(code), {refused:true});
 const memoryStorage = (map = new Map()) => ({getItem: k => map.get(k) ?? null,
   setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k)});
 const NO_LOCK = {claim: () => ({}), owns: () => true, release() {}};
-export function createHubReturn({request = serviceRequest, wait = ms => new Promise(r => setTimeout(r, ms)),
-  now = Date.now, overlay = {show() {}, hide() {}}, notify = () => {}, timeoutMs = HUB_RETURN_TIMEOUT_MS,
-  pollMs = 750, commandPollMs = 3000, lock = NO_LOCK, newId = () => crypto.randomUUID(),
+export function createHubReturn({request = serviceRequest, now = Date.now, overlay = {show() {}, hide() {}}, notify = () => {}, timeoutMs = HUB_RETURN_TIMEOUT_MS,
+  lock = NO_LOCK, newId = () => crypto.randomUUID(),
   storage = globalThis.sessionStorage ?? memoryStorage()} = {}) {
   let busy = false;
   function pending(charId) {
@@ -58,37 +58,25 @@ export function createHubReturn({request = serviceRequest, wait = ms => new Prom
       return value?.charId === charId && typeof value.requestId === 'string' ? value : null;
     } catch { return null; }
   }
-  // Runs until arrival or a definitive refusal; every unknown outcome re-checks the same id.
+  // One submission/readback; uncertain outcomes retain this ID for an explicit retry.
   async function settle(charId, requestId, token) {
-    const controllerPath = `/api/ro/agents/${charId}/controller`;
-    const started = now();
-    let first = null, nextPostAt = 0, nextCommandPollAt = 0, slowNoted = false;
-    for (;;) {
-      if (!first && now() >= nextPostAt) {
-        if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
-        try {
-          const result = await request('/api/world-map-teleport', {method:'POST',
-            headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP, requestId})});
-          if (result?.reason === 'ALREADY_ON_TARGET_MAP') return 'ALREADY_ON_HUB';
-          first = result?.command?.commandId ?? requestId;
-        } catch (error) {
-          if (definitiveRefusal(error)) throw refused(error.message);
-          nextPostAt = now() + commandPollMs; // the same id is replayed; the server dedupes it
-        }
-      }
-      if (first && now() >= nextCommandPollAt) {
-        nextCommandPollAt = now() + commandPollMs;
-        // The first command (stop_farm or the teleport) and the teleport itself (command_id = request id).
-        for (const id of new Set([first, requestId])) {
-          const status = (await request(`/api/ro/agents/${charId}/ownership/commands/${id}`).catch(() => null))?.command;
-          if (['REJECTED', 'FAILED', 'CANCELLED'].includes(status?.status))
-            throw refused(status.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
-        }
-      }
-      if (atHubIdle(await request(controllerPath).catch(() => null))) return 'ARRIVED';
-      if (!slowNoted && now() - started >= timeoutMs) { slowNoted = true; notify(HUB_RETURN_MESSAGES.HUB_RETURN_TIMEOUT); }
-      await wait(pollMs);
+    if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
+    let result;
+    try {
+      result = await request('/api/world-map-teleport', {method:'POST',
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP, requestId})});
+    } catch (error) {
+      if (definitiveRefusal(error)) throw refused(error.message);
+      throw error; // Uncertain outcome keeps the original request ID for an explicit retry.
     }
+    if (result?.reason === 'ALREADY_ON_TARGET_MAP') return 'ALREADY_ON_HUB';
+    let command = result?.command;
+    if (!command || !['CONFIRMED','REJECTED','FAILED','CANCELLED'].includes(command.status))
+      command = await waitForCommand(commandResults(), command?.commandId ?? requestId, {timeoutMs});
+    if (['REJECTED','FAILED','CANCELLED'].includes(command?.status)) throw refused(command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
+    const controller = await request(`/api/ro/agents/${charId}/controller`);
+    if (atHubIdle(controller)) return 'ARRIVED';
+    throw Error('HUB_RETURN_TIMEOUT');
   }
   async function run(charId) {
     if (busy) { notify(HUB_RETURN_MESSAGES.HUB_RETURN_BUSY); return {status:'BUSY'}; }
@@ -163,13 +151,13 @@ if (worldTreeReturn) {
     finally { button?.removeAttribute('aria-busy'); sync(); }
   };
   // Supply no longer disables the button: the press interrupts supply (user decision 12:05).
-  // A pending request id from before a reload resumes on its own once the lock is free.
+  // A pending request ID from before a reload is retained for the next explicit press.
   function sync() {
     if (worldTreeReturn.busy) return;
-    if (worldTreeReturn.pending(currentCharId()) && !teleportLock.held) { void press(); return; }
     if (button) button.disabled = teleportLock.held;
   }
-  setInterval(sync, 500);
+  // Pending IDs are resumed only by the player's press, never on a timer.
+  sync();
   button?.addEventListener('click', press);
   // app.js opens the function panel synchronously; both entries share this return and its lock.
   document.querySelectorAll('[data-tab="quests"]').forEach(entry => entry.addEventListener('click', press));

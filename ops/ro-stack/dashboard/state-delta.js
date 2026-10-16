@@ -140,6 +140,11 @@
       hot = { ...hot, character: { ...hot.character, ...(hot.character?.map !== undefined ? { map } : {}), x: Number(x), y: Number(y) }, derived: { ...hot.derived, map, playerX: Number(x), playerY: Number(y) } };
       positionAt = Number.isFinite(at) ? at : positionAt;
     };
+    // A live-position sample older than the newest position time already accepted (a full's pt) must not repaint.
+    const acceptsPosition = (position) => {
+      const incoming = Number(position?.updatedAt), shown = hot?.derived?.map;
+      return !(positionAt !== null && Number.isFinite(incoming) && incoming < positionAt && (position?.map === undefined || shown === undefined || position.map === shown));
+    };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
     // The character the ids belong to; sent as ?lastCid= so a reconnect for another character never replays.
     const lastCid = () => (epoch === null ? null : cid);
@@ -161,11 +166,7 @@
       version: () => version,
       adoptPosition(position) { adoptPosition(position?.map ?? hot?.derived?.map, position?.x, position?.y, Number(position?.updatedAt)); },
       positionVersion: () => positionVersion,
-      // A live-position sample older than the newest position time already accepted (a full's pt) must not repaint.
-      acceptsPosition(position) {
-        const incoming = Number(position?.updatedAt), shown = hot?.derived?.map;
-        return !(positionAt !== null && Number.isFinite(incoming) && incoming < positionAt && (position?.map === undefined || shown === undefined || position.map === shown));
-      },
+      acceptsPosition,
       authoritative(body, since = null) {
         if ((!trusted && (since === null || since === version)) || !hot || (body.character?.charId !== undefined && Number(body.character.charId) !== Number(cid))) return body;
         const live = body.derived, newer = positionAt !== null && Number(live?.updatedAt) > positionAt && live.map === hot.derived?.map && Number.isFinite(Number(live.playerX));
@@ -223,6 +224,23 @@
         }
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
         if (gone) return 'wait';
+        // RESERVED (Native #55 contract pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta pushed on its
+        // own. TODO(#55): event name and shape are a placeholder. It follows the position freshness rules (acceptsPosition /
+        // positionAt): a sample older than the newest position already shown never moves the character back.
+        if (type === 'position') {
+          if (epoch === null || cid === null || Number(data.characterId) !== Number(cid)) return 'ignored';
+          if (!Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y))) return 'ignored';
+          const at = Number(data.sentAt);
+          if (!Number.isFinite(at)) return 'ignored';
+          const mapName = typeof data.map === 'string' && data.map ? data.map : undefined;
+          if (!acceptsPosition({ updatedAt: at, map: mapName })) return 'stale';
+          const x = Number(data.x), y = Number(data.y);
+          const partial = { character: { charId: cid, x, y, ...(mapName !== undefined ? { map: mapName } : {}) }, derived: { playerX: x, playerY: y, ...(mapName !== undefined ? { map: mapName } : {}) }, partial: true };
+          remember(partial);
+          positionAt = Number.isFinite(at) ? at : null;
+          apply(partial, { type, seq: last });
+          return 'position';
+        }
         if (type === 'patch') {
           // Needs a baseline (a full); the ids and the hot baseline are not touched.
           if (epoch === null || cid === null || data.cid !== cid) return 'ignored';
@@ -355,5 +373,45 @@
     };
   }
 
-  root.StateDelta = { project, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, SUPPLY_LABEL };
+  // Command results pushed on the state stream (`command` events: the row of a command this page enqueued, sent when Native's result
+  // wake arrives). Transaction controllers wait here instead of polling the command status: wait() resolves with the first row
+  // that satisfies `until` (default: a terminal status) or null at timeoutMs (a one-shot timer, not a poll). A row pushed before
+  // wait() was called still counts, because the push can overtake the POST response. Nothing here reads the network.
+  const TERMINAL_COMMAND = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
+  function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000 } = {}) {
+    const waiters = new Map(), seen = new Map();
+    const isTerminal = (command) => TERMINAL_COMMAND.has(command?.status);
+    const trim = () => {
+      const limit = now() - keepMs;
+      for (const [id, entry] of seen) if (entry.at < limit || seen.size > keep) seen.delete(id); else break;
+    };
+    return {
+      isTerminal,
+      deliver(data) {
+        const command = data?.command ?? null, id = String(command?.commandId ?? data?.commandId ?? '');
+        if (!id || !command) return false;
+        seen.delete(id); seen.set(id, { command, at: now() });
+        trim();
+        for (const listener of [...(waiters.get(id) ?? [])]) listener(command);
+        return true;
+      },
+      latest: (commandId) => seen.get(String(commandId))?.command ?? null,
+      forget(commandId) { seen.delete(String(commandId)); },
+      wait(commandId, { timeoutMs = 60_000, until = isTerminal, onUpdate = null } = {}) {
+        const id = String(commandId);
+        return new Promise((resolve) => {
+          let timer = null;
+          const finish = (value) => { clearTimer(timer); waiters.get(id)?.delete(listener); if (!waiters.get(id)?.size) waiters.delete(id); resolve(value); };
+          const listener = (command) => { onUpdate?.(command); if (until(command)) finish(command); };
+          if (!waiters.has(id)) waiters.set(id, new Set());
+          waiters.get(id).add(listener);
+          timer = setTimer(() => finish(null), timeoutMs);
+          const earlier = seen.get(id)?.command;
+          if (earlier) listener(earlier);
+        });
+      },
+    };
+  }
+
+  root.StateDelta = { project, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

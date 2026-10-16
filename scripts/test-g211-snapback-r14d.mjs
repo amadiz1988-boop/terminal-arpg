@@ -152,7 +152,7 @@ for (const count of [1, 41, 512]) {
   });
 }
 
-test('6 [E1]: a viewer with push OFF (explicit delta:false / old client) gets no 5 s reread either; it is counted as a legacy viewer; a real change still reloads once', async () => {
+test('6 [E1]: a viewer with push OFF (explicit delta:false / old client) gets no 5 s reread either; it is counted as a legacy viewer; fingerprint changes also never reload', async () => {
   const r = await rig([1, 2, 3], { delta: false });
   const base = r.sum();
   for (let i = 0; i < 120; i += 1) { r.state.now += 5000; await r.broker.tick(); }
@@ -162,12 +162,12 @@ test('6 [E1]: a viewer with push OFF (explicit delta:false / old client) gets no
   assert.equal(stats.legacyViewers, 3);
   assert.equal(stats.pushedViewers, 0);
   assert.equal(stats.periodicReads, 0);
-  // a changed DB fingerprint (the legacy change check) is not a timer reread: exactly one read per changed character
+  // r14e: a changed DB fingerprint cannot trigger any read, legacy viewers included.
   r.broker.checkChanges = async (ids) => new Map(ids.map((id) => [id, id === 2 ? DB.replace('|prt_fild08|', '|moc_fild01|') : DB]));
   const before = r.sum();
   r.state.now += 5000; await r.broker.tick(); await sleep(60);
   r.state.now += 5000; await r.broker.tick(); await sleep(60);
-  assert.equal(r.sum() - before, 1, 'only the changed character was read, once');
+  assert.equal(r.sum() - before, 0, 'legacy changes never cause reads');
   r.close();
 });
 
@@ -291,7 +291,7 @@ function fixture({ refreshResult = true } = {}) {
   el('#game').classes.clear();
   const streams = [], timers = [], refreshes = [], handlers = {}, assigned = [], intervals = [], errors = [], hold = { interest: 'COMBAT_PAGE', refreshResult, renderFails: false };
   const document = { visibilityState: 'visible', hidden: false, body: { children: [node('SECTION'), el('#connectionLock')] }, addEventListener(type, fn) { (handlers[type] ??= []).push(fn); } };
-  const c = vm.createContext({
+  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => hold.interest, document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
@@ -311,7 +311,7 @@ function fixture({ refreshResult = true } = {}) {
   if (!legacyApply) vm.runInContext('applyStateBody = (incoming) => { if (globalThis.__renderFails) throw new Error("render failed"); lastState = Object.assign({}, lastState, incoming); }', c);
   vm.runInContext(slice(legacyApply ? 'const stateDeltaClient =' : 'let pushApplyFailed', 'function reopenStateStream('), c);
   vm.runInContext(slice('function reopenStateStream(', '// Opt-in per-hop trace'), c);
-  vm.runInContext(slice('function openStateStream(', 'async function pollEvents'), c);
+  vm.runInContext(slice('function openStateStream(', 'async function loadEventsOnce'), c);
   vm.runInContext('openStateStream()', c);
   const setVisible = (visible) => {
     document.hidden = !visible; document.visibilityState = visible ? 'visible' : 'hidden';
@@ -356,7 +356,7 @@ test('3 [F4]: a pushed full that renders unlocks at once (control)', () => {
 
 test('3 [F4]: refreshOnce reports failure (false) and logs it instead of swallowing it; success returns true', async () => {
   const lamp = { textContent: '' };
-  const c = vm.createContext({
+  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     console: { error: (...args) => (c.__errors ??= []).push(args.join(' ')), log() {}, warn() {} }, StateDelta,
     $: (selector) => (selector === '#worldLamp' ? lamp : { classList: { contains: () => false }, textContent: '' }),
     stateStreamSession: StateDelta.createStreamSession(() => 'tok'), stateDeltaClient: { version: () => 0, authoritative: (body) => body },
@@ -425,7 +425,7 @@ test('8 [no polling]: entering the quest page loads the full once (its revision 
 
 test('8 [no polling]: app.js has no setInterval / setTimeout that reads the player state, and no restartStatePolling fallback branch', () => {
   assert.ok(!/statePoll\b/.test(appSource), 'the old statePoll timer is gone');
-  const body = slice('function restartStatePolling(', 'async function pollEvents');
+  const body = slice('function restartStatePolling(', 'async function loadEventsOnce');
   assert.ok(!/refresh\(\{ full \}\)/.test(body) && !/stateStreamHealthy\(\) \|\| stateStreamSession\.isDegraded/.test(body), 'the 5 s fallback branch is gone');
   assert.match(body, /No 5 s|nothing here reads \/api\/state on a timer/);
   assert.ok(!/addEventListener\('cold'/.test(appSource), 'no cold listener');

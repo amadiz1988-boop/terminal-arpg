@@ -1,6 +1,6 @@
 import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity } from './merchant-contract.mjs';
+import { waitForCommand, commandResults } from './command-wait.mjs';
 
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const pendingKey = (charId) => `merchant-pending-${charId}`;
 
 async function requestJson(path, options) {
@@ -15,10 +15,10 @@ async function requestJson(path, options) {
 }
 
 export class MerchantController {
-  constructor({ request = requestJson, wait = delay, storage = sessionStorage,
+  constructor({ request = requestJson, results = commandResults(), storage = sessionStorage,
     newId = () => crypto.randomUUID(), update = () => {} } = {}) {
     this.request = request;
-    this.wait = wait;
+    this.results = results;
     this.storage = storage;
     this.newId = newId;
     this.update = update;
@@ -216,75 +216,74 @@ export class MerchantController {
     return true;
   }
 
+  // G8L-211: no status polling. One explicit read of the command, then the pushed `command` rows; after a confirmation the merchant
+  // state is read once. A lagging projection stays pending for an explicit check.
   async checkResult() {
     if (!this.pending || this.busy && !this.snapshot) return;
     const life = this.lifecycle;
     const { charId, commandId } = this.pending;
-    for (let attempt = 0; attempt < 20; attempt += 1) {
+    const deadline = Date.now() + 20_000;
+    let command;
+    try {
+      ({ command } = await this.request(
+        `/api/ro/agents/${charId}/ownership/commands/${commandId}`));
       if (life !== this.lifecycle) return;
-      let command;
+    } catch (error) {
+      if (life !== this.lifecycle) return;
+      this.emit('UNCERTAIN', this.snapshot, error.message);
+      return;
+    }
+    while (['QUEUED', 'ACCEPTED'].includes(command.status)) {
+      this.emit('WAITING_CONFIRMATION', this.snapshot);
+      const status = command.status;
+      command = await waitForCommand(this.results, commandId,
+        { timeoutMs: Math.max(1, deadline - Date.now()), until: (next) => next.status !== status });
+      if (life !== this.lifecycle) return;
+      if (!command) { this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中'); return; }
+    }
+    if (command.status === 'REJECTED') {
+      this.storage.removeItem(pendingKey(charId));
+      this.pending = null;
+      this.emit('REJECTED', this.snapshot, command.reasonCode || '交易遭伺服器拒絕');
+      return;
+    }
+    if (command.status !== 'CONFIRMED') {
+      this.emit('UNCERTAIN', this.snapshot, '交易狀態無法確認');
+      return;
+    }
+    const receipt = command.receipt;
+    if (!receipt || receipt.commandId !== commandId || receipt.operation !== this.pending.operation) {
+      this.emit('UNCERTAIN', this.snapshot, '伺服器回執尚未可核對');
+      return;
+    }
+    {
+      if (life !== this.lifecycle) return;
       try {
-        ({ command } = await this.request(
-          `/api/ro/agents/${charId}/ownership/commands/${commandId}`));
+        const snapshot = await this.request('/api/merchant?view=state');
         if (life !== this.lifecycle) return;
-      } catch (error) {
+        if (snapshot.charId !== charId || (this.identity && merchantCatalogIdentity(snapshot) !== this.identity)) {
+          this.reset(); return;
+        }
+        this.applyState(snapshot);
+      }
+      catch (error) {
         if (life !== this.lifecycle) return;
         this.emit('UNCERTAIN', this.snapshot, error.message);
         return;
       }
-      if (command.status === 'REJECTED') {
+      if (this.snapshot.charId === charId &&
+          merchantReadbackReady(this.snapshot, receipt, commandId)) {
         this.storage.removeItem(pendingKey(charId));
         this.pending = null;
-        this.emit('REJECTED', this.snapshot, command.reasonCode || '交易遭伺服器拒絕');
-        return;
-      }
-      if (command.status === 'CONFIRMED') {
-        const receipt = command.receipt;
-        if (!receipt || receipt.commandId !== commandId ||
-            receipt.operation !== this.pending.operation) {
-          this.emit('UNCERTAIN', this.snapshot, '伺服器回執尚未可核對');
-          return;
-        }
-        for (let read = 0; read < 12; read += 1) {
-          if (life !== this.lifecycle) return;
-          try {
-            const snapshot = await this.request('/api/merchant?view=state');
-            if (life !== this.lifecycle) return;
-            if (snapshot.charId !== charId || (this.identity && merchantCatalogIdentity(snapshot) !== this.identity)) {
-              this.reset(); return;
-            }
-            this.applyState(snapshot);
-          }
-          catch (error) {
-            if (life !== this.lifecycle) return;
-            this.emit('UNCERTAIN', this.snapshot, error.message);
-            return;
-          }
-          if (this.snapshot.charId === charId &&
-              merchantReadbackReady(this.snapshot, receipt, commandId)) {
-            this.storage.removeItem(pendingKey(charId));
-            this.pending = null;
-            if (this.scopeKey) await this.selectCategory(this.category);
-            if (life !== this.lifecycle) return;
-            this.emit('CONFIRMED', this.snapshot, receipt);
-            return;
-          }
-          this.emit('WAITING_CONFIRMATION', this.snapshot);
-          await this.wait(1000);
-        }
+        if (this.scopeKey) await this.selectCategory(this.category);
         if (life !== this.lifecycle) return;
-        this.emit('UNCERTAIN', this.snapshot, '等待最新的背包與 Zeny 資料');
-        return;
-      }
-      if (!['QUEUED', 'ACCEPTED'].includes(command.status)) {
-        this.emit('UNCERTAIN', this.snapshot, '交易狀態無法確認');
+        this.emit('CONFIRMED', this.snapshot, receipt);
         return;
       }
       this.emit('WAITING_CONFIRMATION', this.snapshot);
-      await this.wait(1000);
     }
     if (life !== this.lifecycle) return;
-    this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中');
+    this.emit('UNCERTAIN', this.snapshot, '等待最新的背包與 Zeny 資料');
   }
 }
 

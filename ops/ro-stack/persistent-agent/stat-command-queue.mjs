@@ -1,24 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
 export async function waitForCommandResult({ getOwnershipCommand, sleep, resultWake }, account, charId, commandId, pollInterval = 1000) {
-  const deadline = Date.now() + 12000;
-  // Result notifications wake immediately; periodic recovery stays above 500ms.
-  const fallbackMs = Math.max(1000, Number(pollInterval) || 1000);
-  // Subscribe before reading so a completion during the DB read is retained.
-  const subscription = resultWake?.subscribe();
-  let command;
-  try {
-    do {
-      command = await getOwnershipCommand(account, charId, commandId);
-      if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) return command;
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) break;
-      const delay = Math.min(fallbackMs, remaining);
-      if (subscription) await subscription.wait(delay);
-      else await sleep(delay);
-    } while (Date.now() < deadline);
-    return command;
-  } finally { subscription?.close(); }
+  // One read for this explicit action. QUEUED stays pending; Native #55 carries the terminal result.
+  return getOwnershipCommand(account, charId, commandId);
 }
 
 export function createServerAgentStatQueue({

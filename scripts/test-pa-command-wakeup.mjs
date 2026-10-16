@@ -150,52 +150,7 @@ test('pending timeout prevents another INSERT; terminal rejection releases lock'
   assert.equal((await f.queue(account, 'str')).command.status, 'CONFIRMED');
 });
 
-test('command waiter recognizes all terminal states and keeps 1000ms fallback default', async () => {
-  for (const status of ['CONFIRMED', 'REJECTED', 'CANCELLED']) {
-    let waits = 0;
-    const result = await waitForCommandResult({ getOwnershipCommand: async () => ({ status }),
-      sleep: async () => { waits++; } }, account, 7, randomUUID());
-    assert.equal(result.status, status);
-    assert.equal(waits, 0);
-  }
-  let reads = 0, interval;
-  await waitForCommandResult({ getOwnershipCommand: async () => ({ status: ++reads === 1 ? 'QUEUED' : 'CONFIRMED' }),
-    sleep: async ms => { interval = ms; } }, account, 7, randomUUID());
-  assert.equal(interval, 1000);
-});
-
-test('fallback stays above 500ms for short inputs and preserves longer settings on both wait paths', async () => {
-  for (const requested of [undefined, 0, 10, 200, 400, 499, 500, 501, 999, 1000, 1500, 10000]) {
-    for (const subscribed of [false, true]) {
-      let reads = 0;
-      const delays = [], wait = async ms => { delays.push(ms); };
-      const result = await waitForCommandResult({ sleep: wait,
-        resultWake: subscribed ? { subscribe: () => ({ wait, close() {} }) } : undefined,
-        getOwnershipCommand: async () => ({ status: ++reads === 1 ? 'QUEUED' : 'CONFIRMED' }),
-      }, account, 7, randomUUID(), requested);
-      assert.equal(result.status, 'CONFIRMED');
-      assert.equal(delays.length, 1);
-      assert.ok(delays[0] > 500, `requested=${requested} subscribed=${subscribed}`);
-      assert.equal(delays[0], Math.max(1000, requested || 1000));
-    }
-  }
-});
-
-test('12-second deadline tail expires without another fallback DB read', async t => {
-  let now = 0;
-  const reads = [], delays = [];
-  t.mock.method(Date, 'now', () => now);
-  const result = await waitForCommandResult({
-    getOwnershipCommand: async () => { reads.push(now); now += 175; return { status: 'QUEUED' }; },
-    sleep: async ms => { delays.push(ms); now += ms; },
-  }, account, 7, randomUUID(), 500);
-  assert.equal(result.status, 'QUEUED');
-  assert.equal(now, 12000);
-  assert.ok(delays.at(-1) < 500, 'final timeout only exhausts the overall deadline');
-  assert.ok(delays.slice(0, -1).every(ms => ms >= 1000));
-  assert.ok(reads.every((time, i) => i === 0 || time - reads[i - 1] > 500));
-  assert.ok(reads.at(-1) < 12000);
-});
+test('r14e command read is single-shot for pending and all terminal states, without subscribing or sleeping', async () =>{ for (const status of ['QUEUED','ACCEPTED','CONFIRMED','REJECTED','CANCELLED','FAILED']) { let reads=0, waits=0; const command = await waitForCommandResult({getOwnershipCommand: async()=>{reads++;return {status};},sleep:async()=>{waits++;},resultWake:{subscribe(){throw Error('no timer or wake reread');}}},account,7,randomUUID()); assert.equal(command.status,status);assert.equal(reads,1);assert.equal(waits,0); } });
 
 async function resultChannel(t) {
   const probe = createSocket('udp4');
@@ -210,53 +165,6 @@ async function resultChannel(t) {
     sender.send(text, port, '127.0.0.1', error => error ? reject(error) : resolve()));
   return { receiver, send };
 }
-
-test('result UDP wakes concurrent readers; hint itself never supplies a result', async t => {
-  const { receiver, send } = await resultChannel(t);
-  let terminal = false, reads = 0;
-  const wait = () => waitForCommandResult({ resultWake: receiver, sleep,
-    getOwnershipCommand: async () => { reads++; return { status: terminal ? 'CONFIRMED' : 'QUEUED' }; }
-  }, account, 7, randomUUID(), 1000);
-  const start = performance.now();
-  const waits = [wait(), wait()];
-  await send(); await sleep(30);
-  assert.ok(reads >= 4);
-  terminal = true;
-  await send();
-  assert.deepEqual((await Promise.all(waits)).map(row => row.status), ['CONFIRMED', 'CONFIRMED']);
-  assert.ok(performance.now() - start < 800, 'notification must beat the 1000ms fallback');
-});
-
-test('notification during DB read is retained until the next wait', async t => {
-  const { receiver, send } = await resultChannel(t);
-  let reads = 0;
-  const start = performance.now();
-  const result = await waitForCommandResult({ resultWake: receiver, sleep,
-    getOwnershipCommand: async () => {
-      if (++reads === 1) { await send(); await sleep(30); return { status: 'QUEUED' }; }
-      return { status: 'REJECTED' };
-    }
-  }, account, 7, randomUUID(), 1000);
-  assert.equal(result.status, 'REJECTED');
-  assert.equal(reads, 2);
-  assert.ok(performance.now() - start < 800);
-});
-
-test('lost and malformed result notifications fall back to authoritative reads', async t => {
-  const { receiver, send } = await resultChannel(t);
-  let reads = 0;
-  const start = performance.now();
-  const pending = waitForCommandResult({ resultWake: receiver, sleep,
-    getOwnershipCommand: async () => ({ status: ++reads === 1 ? 'QUEUED' : 'CANCELLED' })
-  }, account, 7, randomUUID(), 10);
-  await send('PA_RESULT_V1 extra');
-  await send('PA_WAKE_V1');
-  await sleep(501);
-  assert.equal(reads, 1, 'lost or malformed hints cannot cause fallback reads at or below 500ms');
-  assert.equal((await pending).status, 'CANCELLED');
-  assert.equal(reads, 2);
-  assert.ok(performance.now() - start >= 950, 'short requests retain the 1000ms recovery interval');
-});
 
 test('PA_RESULT_V1 calls listeners with null; exact PA_RESULT_V2 <id> calls them with {characterId}', async t => {
   const { receiver, send } = await resultChannel(t);
@@ -278,31 +186,6 @@ test('malformed PA_RESULT_V2 datagrams are ignored', async t => {
   for (const text of bad) await send(text);
   await sleep(80);
   assert.equal(calls, 0, 'no listener was called for any malformed payload');
-});
-
-test('occupied result port preserves fallback without throwing', async t => {
-  const occupied = createSocket('udp4');
-  await new Promise(resolve => occupied.bind(0, '127.0.0.1', resolve));
-  const receiver = createCommandResultWakeReceiver(occupied.address().port);
-  t.after(() => { receiver.close(); occupied.close(); });
-  let reads = 0;
-  const result = await waitForCommandResult({ resultWake: receiver, sleep,
-    getOwnershipCommand: async () => ({ status: ++reads === 1 ? 'ACCEPTED' : 'CONFIRMED' })
-  }, account, 7, randomUUID());
-  assert.equal(result.status, 'CONFIRMED');
-  assert.equal(reads, 2);
-});
-
-test('waiter closes its subscription on terminal and DB error paths', async () => {
-  for (const fail of [false, true]) {
-    let closed = 0;
-    const pending = waitForCommandResult({ sleep,
-      resultWake: { subscribe: () => ({ close: () => closed++, wait: sleep }) },
-      getOwnershipCommand: async () => { if (fail) throw Error('DB_READ_FAILED'); return { status: 'CONFIRMED' }; }
-    }, account, 7, randomUUID());
-    if (fail) await assert.rejects(pending, /DB_READ_FAILED/); else await pending;
-    assert.equal(closed, 1);
-  }
 });
 
 test('actual Native socket sender wakes the Web authoritative result waiter',

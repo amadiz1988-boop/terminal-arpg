@@ -295,9 +295,9 @@ async function liveTransaction(operation, payload) {
   busy = true; transactionMessage = '正在等候伺服器收據'; renderPages();
   try {
     let result = await client.submit(operation, liveEntry, payload);
-    for (let attempt = 0; attempt < 10 && result.command?.status === 'QUEUED'; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      result = await client.readback(liveEntry.charId);
+    if (['QUEUED', 'ACCEPTED'].includes(result.command?.status)) {
+      const command = await globalThis.StateDelta?.commands?.wait(result.command.commandId, {timeoutMs: 15000});
+      if (command) result = {...result, command};
     }
     transactionMessage = await settleLive(result.command);
     outcome = {ok: result.command?.status === 'CONFIRMED' && !client.pending, delta: Number(result.command?.receipt?.currencyDelta) || 0};

@@ -1,3 +1,4 @@
+import {commandResults, waitForCommand} from './command-wait.mjs';
 import { auctionCommandRequest, parseAuctionReceipt, auctionCompletion, auctionMailText } from './auction-contract.mjs';
 
 export const safeId = (value) => {
@@ -36,7 +37,7 @@ export function auctionProjection(raw) {
   return state;
 }
 
-export function createAuctionClient({ fetcher = fetch, storage = sessionStorage, uuid = () => crypto.randomUUID(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+export function createAuctionClient({ fetcher = fetch, storage = sessionStorage, uuid = () => crypto.randomUUID() } = {}) {
   let raw = null, busy = false, filter = {}, latestRead = 0;
   const key = () => `auction-command:${raw.accountId}:${raw.charId}`;
   const pending = () => { try { return JSON.parse(storage.getItem(key())); } catch { return null; } };
@@ -54,12 +55,13 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
     if (serial === latestRead) raw = value;
     return raw;
   }
-  async function reconcile(attempts = 1) {
+  async function reconcile() {
     const p = pending(); if (!p) return null;
     let result = { state: 'PENDING', commandId: p.commandId, ops: [] };
-    for (let i = 0; i < attempts; i++) {
+    {
       try {
-        const { command } = await request(`/api/ro/agents/${raw.charId}/ownership/commands/${p.commandId}`);
+        let { command } = await request(`/api/ro/agents/${raw.charId}/ownership/commands/${p.commandId}`);
+        if (['QUEUED','ACCEPTED'].includes(command?.status)) command = await waitForCommand(commandResults(), p.commandId) ?? command;
         const receipt = parseAuctionReceipt(command.receipt, { ...p, accountId: raw.accountId, charId: raw.charId });
         await refresh();
         let state = auctionCompletion(command, receipt, raw);
@@ -70,7 +72,6 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
         if (['CONFIRMED', 'REJECTED'].includes(state)) { storage.removeItem(key()); return result; }
         if (state === 'UNCERTAIN') return result;
       } catch (error) { result.reason = error.message; }
-      if (i + 1 < attempts) await wait(750);
     }
     return result;
   }
@@ -113,7 +114,7 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
           // queued. Network/5xx and 409 retain the key for read-only recovery.
           if ([400, 401, 403, 422].includes(error.status)) { storage.removeItem(key()); throw error; }
         }
-        return await reconcile(8);
+        return await reconcile();
       } finally { busy = false; }
     },
     async write(kind, body) { const receipt = await request('/api/auction/' + kind, body); await refresh(); return receipt; },

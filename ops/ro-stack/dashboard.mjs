@@ -454,18 +454,31 @@ const combatSseBroker = new CombatSseBroker({
 });
 const stateSseRollout = new StateSseRollout({ configPath: stateSseRolloutPath });
 // G8L-211: Native TCP hub relay; null without PERSISTENT_AGENT_EVENT_PORT. It connects only
-// when the rollout `delta` flag (default false) is on and a viewer subscribes.
+// when the rollout `delta` flag (default true) is on and a viewer subscribes.
 const stateSseBroker = new StateSseBroker({
   loadState: loadStateSsePayload,
   checkChanges: readStateSseFingerprints,
-  checkSessions: readLiveSessionHashes,
+  // The stream renews the viewer's presence lease itself (no client heartbeat, no DB read): marker/registry work only.
+  onViewerHeartbeat: (viewer) => {
+    const interest = webViewerRegistry.current(viewer.characterId, viewer.presenceId);
+    if (interest) void updateWebPresence({ accountId: viewer.accountId, characterId: viewer.characterId }, viewer.presenceId, interest).catch(() => {});
+  },
   relay: createPaNotifyRelayFromEnv(),
   settingsProvider: () => stateSseRollout.settings(),
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
+// TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
+stateSseBroker.relay?.onEvent((event) => {
+  if (event.type === 'gameplay' && event.combatFrame)
+    combatSseBroker.publish(event.cid, event.combatFrame);
+});
 // PA_RESULT_V2 names the character (wake only that one); PA_RESULT_V1 has no id (hint-targeted fallback, r12).
-persistentAgentResultWake.listen((hint) => (hint?.characterId ? stateSseBroker.wake({ characterId: hint.characterId }) : stateSseBroker.wake()));
+persistentAgentResultWake.listen((hint) => {
+  if (!hint?.characterId) stateSseBroker.wake(); // Accepted V1 transition exception.
+  else if (stateSseBroker.consumeActionWake(hint.characterId))
+    stateSseBroker.wake({ characterId: hint.characterId });
+});
 let rathenaMapCachePromise = null;
 let publicHealthCache = { at: 0, value: null, pending: null };
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -1208,7 +1221,7 @@ const opsControlPlane = createOpsControlPlane({
   dashboardPort: Number(port),
   sql,
 });
-opsControlPlane.start();
+// Ops status is sampled on explicit Admin requests only (G8L-211).
 
 async function readQuestAuthority({ charId, accountId, questId, adapterId }) {
   const requestedQuestId = Number.isSafeInteger(Number(questId)) && Number(questId) > 0
@@ -1426,7 +1439,7 @@ async function consumeQuestRuntimeCallbacks() {
     questCallbackPumpActive = false;
   }
 }
-startBackgroundInterval(consumeQuestRuntimeCallbacks, 1_000, 'QUEST_CALLBACK_PUMP_FAILED');
+// Retired no-op Quest callback pump removed (G8L-211).
 
 async function readQuestRuntimeForAccount(account) {
   try {
@@ -3767,7 +3780,7 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
     throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
   // Confirmation can precede the periodic live export. Keep this one start
   // request alive for the existing live-status freshness window.
-  for (let attempt = 0; attempt < 60; attempt++) {
+  {
     farmOperations.assertCurrent();
     const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
     if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
@@ -3777,7 +3790,6 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
       throw new HttpError(409, 'revision_conflict');
     if (fresh.liveStatus?.fresh && Number(fresh.liveStatus.revision) === confirmedRevision &&
         fresh.liveStatus.map === controller.liveStatus.map) return fresh;
-    if (attempt < 59) await sleep(250);
   }
   throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
 }
@@ -3856,8 +3868,7 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
     }
     let confirmedRevision = null, stopped = false;
     if (priorStop) { confirmedRevision = await settleStop(priorStop.commandId); stopped = true; }
-    const deadline = Date.now() + 25000;
-    for (let attempt = 0; attempt < 40 && Date.now() < deadline; attempt++) {
+    {
       farmOperations.assertCurrent();
       const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
       farmOperations.assertCurrent();
@@ -3915,7 +3926,6 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
           confirmedRevision = await settleStop(command.commandId);
         }
       }
-      if (attempt < 39) await sleep(250);
     }
     throw new HttpError(409, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
   });
@@ -6748,16 +6758,10 @@ async function ensureAdminServerAgentAutonomy(charId) {
     claimCommand = queued?.commandId ?? null;
   }
 
-  const deadline = Date.now() + ADMIN_ACTIVATION_DEADLINE_MS;
-  while (Date.now() < deadline) {
-    await sleep(ADMIN_ACTIVATION_POLL_MS);
-    snapshot = await readAdminAgentSnapshot(identity.charId);
-    decision = decideActivation({ stateRow: snapshot.stateRow, live: snapshot.live });
-    if (decision.phase === AGENT_PHASE.RESIDENT)
-      return { ok: true, blocker: null, account, snapshot, activated: Boolean(claimCommand), alreadyResident: false, claimCommand };
-    if (decision.phase === AGENT_PHASE.BLOCKED)
-      return { ok: false, blocker: decision.blocker, account, snapshot, activated: Boolean(claimCommand), alreadyResident: false, claimCommand };
-  }
+  snapshot = await readAdminAgentSnapshot(identity.charId);
+  decision = decideActivation({ stateRow: snapshot.stateRow, live: snapshot.live });
+  if (decision.phase === AGENT_PHASE.RESIDENT)
+    return { ok: true, blocker: null, account, snapshot, activated: Boolean(claimCommand), alreadyResident: false, claimCommand };
   return { ok: false, blocker: 'resident_not_confirmed', account, snapshot, activated: Boolean(claimCommand), alreadyResident: false, claimCommand };
 }
 
@@ -8641,24 +8645,7 @@ async function queueOnboardingResume(account, questId) {
   )
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
 
-  await setAutomationIntent(account.accountId, true);
-  const id = instanceId(account.accountId);
-  const session = await currentWorkerState(id);
-  if (!session.running) await startWorker(account);
-
-  const deadline = Date.now() + 25_000;
-  while (Date.now() < deadline) {
-    const [live, worker] = await Promise.all([
-      currentStatusSnapshot(id),
-      currentWorkerState(id),
-    ]);
-    if (worker.running && live) {
-      if (Number(live.jobId) !== 0) throw new Error('新生訓練已結束');
-      return await queueCharacterCommand(account, 'onboarding_resume', '1');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error('角色連線逾時，請再試一次');
+  throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
 // Stable ASCII identity for the native Eden membership NPC. The upstream
 // rAthena script name `Secretary Lime Evenor` contains spaces/sprites that the
@@ -8710,25 +8697,7 @@ async function queueEdenEnrollment(account) {
   )
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
 
-  await setAutomationIntent(account.accountId, true);
-  const id = instanceId(account.accountId);
-  const session = await currentWorkerState(id);
-  if (!session.running) await startWorker(account);
-
-  const deadline = Date.now() + 25_000;
-  while (Date.now() < deadline) {
-    const [live, worker] = await Promise.all([
-      currentStatusSnapshot(id),
-      currentWorkerState(id),
-    ]);
-    if (worker.running && live) {
-      if (Number(live.jobId) === 0)
-        throw new Error('請先完成一轉，再加入伊甸園');
-      return await queueCharacterCommand(account, 'eden_join', '1');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error('角色連線逾時，請再試一次');
+  throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
 
 function claimTaskCommandLock(accountId, charId = 0) {
@@ -8884,44 +8853,7 @@ async function queueEdenTask(account, taskId) {
       };
     }
 
-    await assertNotServerAgentOpenKoreFallback(
-      account,
-      Number(account.characterId),
-      'eden_native_transport_unavailable',
-    );
-    await setAutomationIntent(account.accountId, true);
-    const id = instanceId(account.accountId);
-    const session = await currentWorkerState(id);
-    if (!session.running) await startWorker(account);
-
-    const deadline = Date.now() + 25_000;
-    while (Date.now() < deadline) {
-      const [live, worker] = await Promise.all([
-        currentStatusSnapshot(id),
-        currentWorkerState(id),
-      ]);
-      if (worker.running && live) {
-        if (live.onboarding?.active || live.edenJourney?.active)
-          throw new HttpError(409, 'command_rejected');
-        queued = true;
-        return await queueCharacterCommand(
-          account,
-          isEquipment40
-            ? 'eden_equipment40'
-            : isEquipment26
-              ? 'eden_equipment26'
-              : 'eden_equipment12',
-          String(
-            (isEquipment26 && progress.trainingStage === 12) ||
-              (isEquipment40 && progress.trainingStage === 23)
-              ? 0
-              : progress.trainingStage,
-          ),
-        );
-      }
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-    throw new Error('角色連線逾時，請再試一次');
+    throw new HttpError(409, 'eden_native_transport_unavailable');
   } finally {
     if (!queued) releaseLock();
   }
@@ -9112,28 +9044,11 @@ async function waitForCharacterCommandResult() {
   // (getOwnershipCommand), never through a file.
   return null;
 }
-async function waitForStatDomainChange(
-  account,
-  statName,
-  beforeValue,
-  maximumRemainingPoints,
-  beforeRevision,
-) {
-  const id = instanceId(account.accountId),
-    deadline = Date.now() + statCommandConfirmationTimeoutMs;
-  while (Date.now() < deadline) {
-    const snapshot = await currentStatusSnapshot(id, 10_000),
-      state = statDomainState(account.characterId, snapshot);
-    if (
-      state &&
-      state.statRevision > beforeRevision &&
-      state[statName] > beforeValue &&
-      state.remainingStatPoints <= maximumRemainingPoints
-    )
-      return state;
-    await new Promise((resolve) => setTimeout(resolve, 40));
-  }
-  return null;
+async function waitForStatDomainChange(account, statName, beforeValue, maximumRemainingPoints, beforeRevision) {
+  const snapshot = await currentStatusSnapshot(instanceId(account.accountId), 10_000);
+  const state = statDomainState(account.characterId, snapshot);
+  return state && state.statRevision > beforeRevision && state[statName] > beforeValue &&
+    state.remainingStatPoints <= maximumRemainingPoints ? state : null;
 }
 function rejectedStatResult(commandId, statName, reason, state) {
   return {
@@ -9253,30 +9168,8 @@ function applySupplyHub(config, mapId) {
   );
 }
 
-async function ensureGrindHubTransitionWorker(account, id) {
-  let [session, snapshot] = await Promise.all([
-    currentWorkerState(id),
-    currentStatusSnapshot(id),
-  ]);
-  if (session.running && Number(snapshot?.grindHubTransitionVersion) === 1)
-    return snapshot;
-  if (session.running) {
-    await stopWorker(account);
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  await unlink(join(instancesRoot, id, 'status.json')).catch(() => {});
-  await startWorker(account);
-  const deadline = Date.now() + 25_000;
-  while (Date.now() < deadline) {
-    [session, snapshot] = await Promise.all([
-      currentWorkerState(id),
-      currentStatusSnapshot(id),
-    ]);
-    if (session.running && Number(snapshot?.grindHubTransitionVersion) === 1)
-      return snapshot;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new HttpError(409, '角色導航更新逾時，請再試一次');
+async function ensureGrindHubTransitionWorker() {
+  throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
 
 function countAuthoritativeRedPotions(inventory) {
@@ -11196,18 +11089,9 @@ async function loadStateSsePayload(viewer) {
   return { status: capture.statusCode, body: capture.statusCode === 200 ? JSON.parse(text) : null };
 }
 
-// One statement for every subscribed character, at most every 500 ms and only
-// while a stream is open: legacy = the fields behind the AFK label (afkStatusLabel); full adds current HP, SP, zeny, weight.
-async function readLiveSessionHashes(hashes) {
-  const list = hashes.filter((hash) => /^[0-9a-f]{64}$/i.test(hash));
-  if (!list.length) return new Set();
-  const output = await sql(
-    `SELECT token_hash FROM web_sessions WHERE token_hash IN (${list.map((hash) => `'${hash}'`).join(',')}) ` +
-      `AND expires_at>${Date.now()} AND support_revoked_at IS NULL;`,
-  );
-  return new Set(String(output ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
-}
-
+// Safety net only (G8L-211 (c)): one statement for the budgeted slice of pushed characters, at most every 5 s and only while a
+// stream is open. The result is compared with the Native mirror and logged; `legacy` = the fields behind the AFK label, `full`
+// adds current HP, SP, zeny, weight. The session is not checked here: it is validated when the stream connects.
 async function readStateSseFingerprints(charIds) {
   const ids = charIds.filter((id) => Number.isSafeInteger(id) && id > 0);
   const fingerprints = new Map();
@@ -11839,6 +11723,7 @@ async function handleDashboardRequest(request, response) {
         resume: url.searchParams.get('resume') === '1',
         forceFull: url.searchParams.get('full') === '1',
         sessionHash: cookie(request, 'ro_session') ? tokenHash(cookie(request, 'ro_session')) : null,
+        presenceId: validWebViewerId(url.searchParams.get('viewer')) ? String(url.searchParams.get('viewer')) : null,
       });
       return;
     }
@@ -13369,36 +13254,7 @@ process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
-  // W4 relocation coordinator runs in every mode: it only ever advances a Web
-  // map selection that a SERVER_AGENT canary character actually made.
-  startBackgroundInterval(async () => {
-    await reconcilePersistedRelocations();
-    await reconcileRelocations();
-  }, 1000, 'WEB_RELOCATION_RECOVERY_FAILED');
-  startBackgroundInterval(reconcileNoviceOnboarding, 1000, 'NOVICE_ONBOARDING_RECONCILE_FAILED');
-  // G8L-108 direct Auto Farm for South Gate characters (bounded, idempotent, server-side only).
-  startBackgroundInterval(async () => {
-    if (isolatedTestMode) return;
-    await reconcileDirectAutoFarm();
-  }, 1000, 'G8L108_DIRECT_AUTOFARM_RECONCILE_FAILED');
-  // R2: return + resume deferred AUTO_FARM restarts. Reuses the canonical
-  // relocation coordinator; runs in every non-isolated mode.
-  startBackgroundInterval(reconcileDeferredFarmRestores, 5000, 'DEFERRED_FARM_RESTORE_FAILED');
-  if (isolatedTestMode) {
-    if (!isApprovedIsolatedDatabaseName(databaseName))
-      console.warn(
-        `ISOLATED_WORKER_START_REJECTED: database "${databaseName}" is not an approved isolated test database (expected test_*); every worker launch will be rejected`,
-      );
-    console.log(
-      `RO_RUNTIME_MODE=isolated-test: automation recovery disabled (db=${databaseName}, instanceRoot=${instancesRoot}); workers start only from the explicit fixture allowlist`,
-    );
-    return;
-  }
-  if (isolatedLatencyTrace) {
-    console.log('WEB_LATENCY_TRACE_ISOLATED: automation recovery disabled');
-    return;
-  }
-  // Register recovery even when initial discovery fails under pool pressure.
-  startBackgroundInterval(reconcileAutomationWorkers, 30_000, 'AUTOMATION_RECOVERY_FAILED');
-  void nonOverlappingTask(restoreAutomationWorkers, 'AUTOMATION_RESTORE_FAILED')();
+  // G8L-211: no background DB/state reconciliation. Native #55 owns relocation,
+  // direct farm, deferred restore and automation recovery pushes.
+
 });

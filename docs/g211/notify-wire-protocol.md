@@ -130,7 +130,7 @@ character's subscription is released with it (last viewer sends UNSUB immediatel
 
 | Flag | Where | Default | Effect |
 | --- | --- | --- | --- |
-| `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | **`true` (r14d)** | Push is ON unless the file says `"delta": false`. `false` (rollback switch only): viewers are "legacy" viewers; they are still never re-read on a timer, only when the DB change check sees a change, and `/api/internal/state-sse-stats` counts them (`legacyViewers`, normally 0). Only viewers that sent `delta=1` are pushed; an old client without it stays legacy. |
+| `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | **`true` (r14d)** | Push is ON unless the file says `"delta": false`. `false` (rollback switch only): viewers are "legacy" viewers; they are still never re-read on a timer, only on an explicit action or reconnect, and `/api/internal/state-sse-stats` counts them (`legacyViewers`, normally 0). Only viewers that sent `delta=1` are pushed; an old client without it stays legacy. |
 | `safetyNetMs` | same file | 5000 (clamped 5000–10000; 500 when delta is off) | Cadence of the log-only safety net (see below). |
 | `PERSISTENT_AGENT_EVENT_PORT` | Dashboard env | unset (no default port) | Hub TCP port; recommended **39112**. Unset = relay absent, `delta` has no effect. Must differ from `PERSISTENT_AGENT_WAKE_PORT` (UDP 39110) and `PERSISTENT_AGENT_RESULT_WAKE_PORT` (UDP 39111); 39110, 39111 and the configured wake ports are refused (`PA_NOTIFY_PORT_COLLISION` warning, relay stays absent). |
 | `PA_NOTIFY_HOST` | Dashboard env | `127.0.0.1` | Hub host. |
@@ -140,8 +140,7 @@ character's subscription is released with it (last viewer sends UNSUB immediatel
 Safety-net fingerprint (DB `persistent_agent_live_status` vs mirror), delta mode only:
 `phase|mode|owner|own|map|supply.item|supply.amount|hp|sp|zeny|weight` (hp/sp/weight are the current half of `[cur,max]`;
 NULL columns are `''` on both sides). A mirror lacking any of them is not judged, and neither is a mirror that is untrusted
-(hub down, gap, no full yet). The query also returns the original seven-field string unchanged; non-pushed viewers compare
-only that, so hp/sp/zeny/weight movement never triggers their reload.
+(hub down, gap, no full yet). The query also returns the original seven-field string unchanged; non-pushed viewers no longer run a change check (r14e).
 Each mismatched field gets a 2 s grace from its own last change. HP activity cannot renew phase grace. A persistent mismatch is logged once per overdue field signature; the signature and fingerprint are cleared when the character loses its last viewer.
 
 Flipping `delta` off moves pushed viewers to the legacy path immediately; flipping it on applies to new connections.
@@ -195,3 +194,56 @@ and answers with a Native full (a locked page resubscribing uses it).
 `PA_RESULT_V2 <char_id>` (see
 `docs/pa-command-wakeup-local.md`) names the character and wakes only that character's viewers; `PA_RESULT_V1` keeps
 the hint-targeted fallback.
+
+
+## r14e read classification and Native #55 dependency
+
+This section supersedes older descriptions of fingerprint reload, session validation,
+metadata filling and timed command reconciliation above. There are zero scheduled
+state rereads. `(a)` forwards Native bodies, `(b)` reads once for an explicit action
+or connect/reconnect, `(c)` is the fixed-budget log-only safety net. Rendering,
+transport keepalive, debounce of an explicit input and timeouts do not read state.
+
+- Native `full` and transport drain forward the Native mirror with the cached body;
+  neither starts another API read. Initial subscribe still reads its full once.
+- Session validation occurs at login, user requests and stream connect/reconnect.
+  The safety timer does not check sessions. Explicit logout closes its streams.
+- Identified result wakes are admitted once per explicit queued action at the
+  Dashboard receiver (`consumeActionWake`). Repeated wakes do not reconcile until
+  a projection appears. The explicitly accepted V1 transition exception remains.
+- `/api/live-position` polling is deleted. So are events/social polling, automatic
+  inventory metadata filling, mail/voice/diary/reset refresh timers, Admin refresh
+  and rescue loops, command/status wait loops and service projection retry loops.
+- The 200 ms combat producer no longer reads logs/status. Its interval only writes
+  transport keepalive. Native gameplay pushes call `publish(characterId, frame)`.
+- Background relocation discovery/reconcile, Direct Auto Farm, deferred farm restore
+  and automation restoration no longer run from Dashboard timers or startup.
+  Native must perform/notify these continuations before promotion.
+- Commands keep their exact persisted ID. A single read can leave the result pending;
+  there is no inferred success or automatic new command. A user Check Result reads
+  again; a pushed terminal command can finish the original wait. A readback that
+  trails the receipt remains unconfirmed until an explicit retry.
+
+### Needs Native #55 (reserved, NOT a confirmed Native contract)
+
+Auxiliary Native envelopes are reserved as `{v:1,t,cid,epoch,...}` on the existing
+hub transport. They require a live, trusted channel in the same epoch and do not
+advance the state full/delta sequence. Reconnect performs the initial authorized
+read; auxiliary replay/deduplication must be finalized with #55.
+
+| Reserved event | Required body / authority |
+| --- | --- |
+| `position` | `{characterId,x,y,map,sentAt}`; relay uses `cid`, browser uses `characterId`. Finite coordinates/time; existing acceptsPosition/positionAt freshness gates. |
+| `command` | `command` with commandId, charId, action, status, reasonCode, expectedRevision, resultingRevision, complete typed receipt. Must push terminal results including rejection. Browser waiters never fetch rows on a timer. |
+| `social` | Ordered cursor, events, reset and capability changes for chat/system/emotion/party/guild/whisper; browser renders the body directly. |
+| `gameplay` | Ordered cursor/lines plus combatFrame `{cursor,combatRevision,lines,combatDelta,live,timestamp}` for the existing combat SSE broker; never a DB-read hint. |
+| `voice` | Cursor/events/reset/capability/rejections; `native:voice` delivers directly to the voice UI. Retention runs on explicit voice requests, not on a sweep timer. |
+| `service` | Character/service/command identity, authoritative controller + domain snapshot and revisions, exact inventory/storage generation and typed receipt for Kafra, merchant, refine, card synthesis, job change, World Tree, auction and gacha. Generic `native:service` hook is reserved; controllers still verify one authorized readback and keep lagging data pending. |
+| State full/delta coverage | Job/level/EXP/skill/reset cooldown, item metadata, ownership/live phase, relocation/return-to-hub arrival, quest/domain revisions, diary/mail summary. Missing fields wait for explicit reads; no timer fills them. |
+| Native continuation | Relocation/deferred restore/direct-farm activation and restart recovery must execute under Native authority with terminal outcomes; Web background coordinators are disconnected. |
+
+**Promotion remains blocked until Native #55 is live with validated contracts and
+player-flow acceptance.** Reserved handlers and isolated Browser measurements do
+not prove Native support or Production correctness. Hidden-tab deadline pause and
+one foreground reconnect remain unchanged. Delta defaults ON; safety miss export
+and the 1 s test threshold remain, with the separately labelled V1 burst exception.

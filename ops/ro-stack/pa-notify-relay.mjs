@@ -401,6 +401,15 @@ export class PaNotifyRelay {
 
   handle(event) {
     const channel = isObject(event) ? this.channels.get(Number(event.cid)) : null;
+    // TODO(#55): reserved auxiliary Native push contract. These events do not
+    // advance the full/delta sequence. No DB projection is fetched for them.
+    if (channel && event.v === 1 && ['position', 'command', 'social', 'voice', 'gameplay', 'service'].includes(event.t)) {
+      if (channel.awaitingFull || channel.gone || event.epoch !== channel.epoch) { this.metrics.dropped += 1; return; }
+      if (event.t === 'position' && (!Number.isFinite(event.x) || !Number.isFinite(event.y) || !Number.isFinite(event.sentAt) || typeof event.map !== 'string')) { this.metrics.dropped += 1; return; }
+      if (event.t === 'command' && (!isObject(event.command) || event.command.charId !== channel.cid || typeof event.command.commandId !== 'string')) { this.metrics.dropped += 1; return; }
+      this.emit({ ...event, type: event.t, cid: channel.cid });
+      return;
+    }
     const valid = channel && event.v === 1 && typeof event.epoch === 'string' && event.epoch &&
       Number.isSafeInteger(event.seq) && event.seq >= 0 && isObject(event.f) && (event.t === 'full' || event.t === 'delta');
     if (channel && event.v === 1 && event.t === 'gone' && typeof event.epoch === 'string' && event.epoch && Number.isSafeInteger(event.seq) && event.seq >= 0) { this.handleGone(channel, event); return; }

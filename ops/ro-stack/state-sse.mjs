@@ -1,8 +1,10 @@
-// G8L-211: same-origin SSE for the player's /api/state payload. A pushed viewer's
-// hot fields arrive from Native; its /api/state body is re-read only on a command-result wake
-// for that character (identified, or hinted by expectWake), a connect/resume/drain, or a
-// detected safety-net miss. No viewer is re-read on a timer (the 5 s full reread is removed, G8L-211 E1); a legacy viewer
-// (rollout flag explicitly off) is re-read only when the shared change check sees a change, and is counted by stats().
+// G8L-211: same-origin SSE for the player's /api/state payload. Every read point is exactly one of:
+//  (a) forward what Native pushed (full / delta / gone / position; a Native full is forwarded as it is, never followed by a re-read),
+//  (b) a read caused by a user action: the connect / resume / drain full of that viewer, and one identified result read
+//      for an explicit queued action; the bare V1 wake fan-out is the accepted transition exception,
+//  (c) the log-only safety net (compare + log, fixed budget, no viewers no run, never reaches the screen).
+// Nothing re-reads on a timer (the 5 s full reread, the 30 s cold reload, the session revalidation and the legacy fingerprint
+// reload are all gone). The session is validated once when the stream connects (dashboard.mjs route), never while it is open.
 // A frame is written only when the payload hash changes.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -154,7 +156,7 @@ export class StateSseBroker {
   constructor({
     loadState,
     checkChanges = null,
-    checkSessions = null,
+    onViewerHeartbeat = null,
     heartbeatMs = 15_000,
     changeCheckMs = 500,
     refreshMs = 5_000,
@@ -197,8 +199,8 @@ export class StateSseBroker {
     relay?.onTaken?.(({ cid, token }) => this.markTaken(cid, token));
     this.loadState = loadState;
     this.checkChanges = checkChanges;
-    this.checkSessions = checkSessions;
-    this.lastSessionCheckAt = 0;
+    this.onViewerHeartbeat = onViewerHeartbeat;
+    this.lastSettingsAt = 0;
     this.heartbeatMs = heartbeatMs;
     this.changeCheckMs = changeCheckMs;
     this.refreshMs = refreshMs;
@@ -236,7 +238,7 @@ export class StateSseBroker {
   // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
   // (newest wins, the older gets `taken`) and, with the flag on, uses pushed full/delta. Legacy clients
   // (no opt-in) keep the old behaviour. `resume` re-claims the character with an existing token.
-  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false, forceFull = false, sessionHash = null }) {
+  subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false, forceFull = false, sessionHash = null, presenceId = null }) {
     const delta = optIn && Boolean(this.relay) && this.settings.delta;
     characterId = Number(characterId);
     if (optIn) {
@@ -279,7 +281,7 @@ export class StateSseBroker {
       response, request, query,
       accountId: Number(accountId),
       characterId,
-      optIn, token, resume, forceFull, sessionHash,
+      optIn, token, resume, forceFull, sessionHash, presenceId,
       dirty: true, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
       delta, wantFull: null, fullDeadline: 0, congested: false, congestedAt: 0, relayAttached: false,
     };
@@ -417,8 +419,9 @@ export class StateSseBroker {
         if (viewer.closed) return;
         if (viewer.delta) {
           const mirror = this.relay.mirror(viewer.characterId);
-          if (mirror) this.hotFull(viewer, mirror, 'drain');
-          else if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
+          // The drain full is Native's mirror plus the body the viewer already holds: no re-read after it.
+          if (mirror) { this.hotFull(viewer, mirror, 'drain'); return; }
+          if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
           else this.requireFull(viewer, 'drain');
         }
         viewer.hash = null; viewer.dirty = !viewer.gone;
@@ -463,13 +466,15 @@ export class StateSseBroker {
     for (const viewer of targets) {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
-      if (event.type === 'full') {
+      if (['position','command','social','voice','gameplay','service'].includes(event.type)) {
+        this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
+      } else if (event.type === 'full') {
         if (viewer.attaching) continue;
         const id = event.epoch + ':' + event.seq;
         if (viewer.fullId === id && !viewer.wantFull) continue;
+        // A Native full is forwarded as it is (with the body this viewer already holds); it is never followed by a re-read.
+        // Only a viewer that has no body yet is still waiting for its connect read, which is already queued.
         this.hotFull(viewer, event, viewer.wantFull ?? event.reason);
-        viewer.dirty = true;
-        void this.flush([viewer]);
       } else if (event.type === 'gone') {
         viewer.gone = true; viewer.wantFull = null; viewer.dirty = false;
         this.write(viewer, this.deltaFrame(event));
@@ -503,17 +508,6 @@ export class StateSseBroker {
   closeSession(sessionHash) {
     if (!sessionHash) return;
     for (const viewer of [...this.viewers]) if (viewer.sessionHash === sessionHash) this.close(viewer);
-  }
-
-  // Pushed viewers never reload /api/state, so their session row is re-checked on the safety-net cadence (one light query).
-  async revalidateSessions(now) {
-    if (!this.checkSessions || now - this.lastSessionCheckAt < this.settings.safetyNetMs) return;
-    const pushed = [...this.viewers].filter((viewer) => viewer.delta && viewer.sessionHash);
-    if (!pushed.length) return;
-    this.lastSessionCheckAt = now;
-    let valid;
-    try { valid = await this.checkSessions([...new Set(pushed.map((viewer) => viewer.sessionHash))]); } catch { this.metrics.errors += 1; return; }
-    for (const viewer of pushed) if (!valid.has(viewer.sessionHash)) this.close(viewer);
   }
 
   close(viewer) {
@@ -558,6 +552,7 @@ export class StateSseBroker {
           this.latency.clear();
         }
         for (const viewer of [...this.viewers]) {
+          if (viewer.presenceId && this.onViewerHeartbeat) { try { this.onViewerHeartbeat(viewer); } catch {} }
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           // A pushed viewer is vouched for by the live hub mirror (no periodic reload keeps lastSuccessAt fresh).
@@ -597,7 +592,17 @@ export class StateSseBroker {
     const entry = this.expectedWakes.get(id) ?? { until: 0, ids: new Set() };
     entry.ids.add(commandId ?? '');
     entry.until = Math.max(entry.until, this.clock() + ttlMs);
+    entry.actionRead = false;
     this.expectedWakes.set(id, entry);
+  }
+
+  // Identified results admit one state read for the queued explicit action.
+  // A repeated wake never retries until a projection becomes ready.
+  consumeActionWake(characterId) {
+    const entry = this.expectedWakes.get(Number(characterId));
+    if (!entry || entry.until <= this.clock() || entry.actionRead) return false;
+    entry.actionRead = true;
+    return true;
   }
 
   // The command ended (terminal status read): drop it from the character's hint. The hint then only survives a short
@@ -696,8 +701,8 @@ export class StateSseBroker {
       if (readers[0].closed) return;
       if (result.status !== 200) return this.close(readers[0]);
       if (Number(result.body?.character?.charId) !== characterId) { this.metrics.mismatches += 1; return this.close(readers[0]); }
-      // A newer full / body arrived while this read was out: this result is older and must not overwrite it. One follow-up read is merged.
-      if ((this.bodyGen.get(characterId) ?? 0) !== gen) { this.metrics.staleWakeReads += 1; state.again = true; return; }
+      // A newer full/body supersedes this result. Dropping it never starts another read.
+      if ((this.bodyGen.get(characterId) ?? 0) !== gen) { this.metrics.staleWakeReads += 1; return; }
       this.bumpBodyGen(characterId);
       let sent = false;
       for (const viewer of [...(this.byCharacter.get(characterId) ?? [])]) {
@@ -741,17 +746,17 @@ export class StateSseBroker {
     if (!this.viewers.size) return;
     this.checking = true;
     try {
-      if (this.settingsProvider) this.applySettings(await this.settingsProvider());
       const startedAt = this.clock();
-      // Legacy viewers (flag explicitly off / old client) keep the 500 ms fingerprint change check for their characters only.
-      // Pushed viewers are covered by the safety net alone: every safetyNetMs it compares at most safetyBudget characters (a rotating
-      // slice, so the cost per tick is fixed whatever the viewer count) and only logs; it never reaches the screen. No viewers, no run.
-      const legacyIds = [], pushedIds = [];
-      for (const [id, set] of this.byCharacter) {
-        let legacy = false;
-        for (const viewer of set) if (!viewer.delta) { legacy = true; break; }
-        (legacy ? legacyIds : pushedIds).push(id);
+      // The rollout file is read once per subscribe (dashboard.mjs route) and on the safety-net cadence, not every tick.
+      if (this.settingsProvider && startedAt - this.lastSettingsAt >= Math.max(this.settings.safetyNetMs, 5_000)) {
+        this.lastSettingsAt = startedAt;
+        this.applySettings(await this.settingsProvider());
       }
+      // The only periodic work is the budgeted, log-only safety net for pushed characters: every safetyNetMs it compares at most
+      // safetyBudget characters (a rotating slice, so the cost per tick is fixed whatever the viewer count) and only logs; it never
+      // reaches the screen. No viewers, no run. There is no change check, reload or session check for any viewer (legacy ones included).
+      const pushedIds = [];
+      for (const [id, set] of this.byCharacter) for (const viewer of set) if (viewer.delta) { pushedIds.push(id); break; }
       const safetyDue = this.settings.delta && this.relay?.healthy && pushedIds.length > 0 && startedAt - this.lastCheckAt >= this.settings.safetyNetMs;
       const slice = [];
       if (safetyDue) {
@@ -762,18 +767,13 @@ export class StateSseBroker {
         this.metrics.safetyChecks += 1;
         this.metrics.safetyCompared += slice.length;
       }
-      const ids = [...legacyIds, ...slice];
-      if (this.checkChanges && ids.length) {
+      if (this.checkChanges && slice.length) {
         this.metrics.checks += 1;
-        const current = await this.checkChanges(ids);
-        for (const id of ids) {
+        const current = await this.checkChanges(slice);
+        for (const id of slice) {
           if (!this.byCharacter.has(id)) continue;
           const next = fingerprintParts(current.get(id));
-          const before = this.fingerprints.get(id);
-          // Legacy viewers react only to the original fields; hp/sp/zeny/weight drive the safety net alone.
-          const legacyChanged = before !== undefined && before.legacy !== next.legacy;
-          if (legacyChanged) for (const viewer of this.byCharacter.get(id)) if (!viewer.delta) viewer.dirty = true;
-          if (slice.includes(id)) this.checkSafetyNet(id, next.full);
+          this.checkSafetyNet(id, next.full);
           this.fingerprints.set(id, next);
         }
       }
@@ -784,12 +784,25 @@ export class StateSseBroker {
     }
     const now = this.clock();
     for (const [id, entry] of this.expectedWakes) if (entry.until <= now) this.expectedWakes.delete(id);
-    await this.revalidateSessions(now);
     for (const viewer of this.viewers) {
       if (viewer.gone) continue;
       // No viewer is ever re-read on a timer, pushed or not (G8L-211 E1: the 5 s full reread is gone, it is not a fallback either).
-      // Only a wake, a pending full or a fingerprint change (legacy viewers) re-reads; a lost hub ends in the client's lock / login redirect.
-      if (viewer.wantFull && now >= viewer.fullDeadline) viewer.dirty = true;
+      // Only a command-result wake, a pending connect full or a drain re-reads; a lost hub ends in the client's lock / login redirect.
+      if (viewer.wantFull && now >= viewer.fullDeadline && !viewer.computing) {
+        // Retry only the Native snapshot request using the cached connect body.
+        // A timeout must never re-enter the API load path.
+        if (viewer.body) {
+          const hash = stateHash(viewer.body);
+          if (!this.writeFull(viewer, viewer.body, hash) && hash !== viewer.hash) {
+            // Deliver the already-read initial body at most once. This is not
+            // Native ownership confirmation and cannot unlock a locked page.
+            viewer.hash = hash;
+            this.metrics.frames += 1;
+            this.write(viewer, encodeSseEvent({ event: 'state', id: 'fallback', data: viewer.body }));
+          }
+        }
+        else this.close(viewer);
+      }
     }
     await this.flush();
   }
@@ -949,14 +962,16 @@ export class StateSseBroker {
       viewer.failures = 0;
       viewer.lastSuccessAt = this.clock();
       if ((viewer.hotRevision ?? 0) !== hotRevision && !this.relay?.mirror(viewer.characterId)) {
-        viewer.dirty = true; // A fresh read after hub loss may use the normal fallback.
+        viewer.dirty = false; // Reconnect owns the next initial read.
         return;
       }
       // A pushed viewer: a wake read installed a newer body while this ordinary read was out. This result is older and must not
-      // overwrite it (it would send the stale values after the fresh ones); one follow-up read is merged instead.
-      if (viewer.delta && (this.bodyGen.get(viewer.characterId) ?? 0) !== gen) {
+      // overwrite it (it would send the stale values after the fresh ones); no replacement read is started.
+      // A connect read already in flight may supply its first cold body while
+      // Native supplies the current hot mirror. It is still the same one read.
+      if (viewer.delta && viewer.body && (this.bodyGen.get(viewer.characterId) ?? 0) !== gen) {
         this.metrics.staleReads += 1;
-        viewer.dirty = true;
+        viewer.dirty = false;
         return;
       }
       const previous = viewer.body;

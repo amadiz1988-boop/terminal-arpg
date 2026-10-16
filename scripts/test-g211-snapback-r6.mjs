@@ -44,24 +44,26 @@ test('logout closes that session\'s stream immediately, and no other', async () 
   r.close();
 });
 
-test('session gone: stream closed within one safety-net interval, no full written', async () => {
+test('session expiry is checked on reconnect only, never on the safety timer', async () => {
   const valid = new Set(['sess-A']);
   const r = await rig(valid);
+  await r.advance(2);
   const fullsBefore = r.response.writes.filter((chunk) => eventOf(chunk) === 'full').length;
   valid.delete('sess-A');
   await r.advance(6);
-  assert.equal(r.response.writableEnded, true);
+  assert.notEqual(r.response.writableEnded, true);
+  assert.equal(r.sessionChecks.length, 0);
   assert.equal(r.response.writes.filter((chunk) => eventOf(chunk) === 'full').length, fullsBefore);
   r.close();
 });
 
-test('valid session keeps the stream open: light checks only, no periodic full', async () => {
+test('valid session keeps the stream open: zero timer checks and zero periodic full', async () => {
   const r = await rig(new Set(['sess-A']));
   await r.advance(2);
   const fullsBefore = r.response.writes.filter((chunk) => eventOf(chunk) === 'full').length;
   await r.advance(20);
   assert.notEqual(r.response.writableEnded, true);
   assert.equal(r.response.writes.filter((chunk) => eventOf(chunk) === 'full').length, fullsBefore);
-  assert.ok(r.sessionChecks.length >= 3 && r.sessionChecks.length <= 5, `session checks ${r.sessionChecks.length}`);
+  assert.equal(r.sessionChecks.length, 0);
   r.close();
 });

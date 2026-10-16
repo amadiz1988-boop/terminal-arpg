@@ -1,9 +1,10 @@
 // Functional transaction controller; rendering is intentionally a later UI step.
 import {jobChangePayload, jobChangeReadback} from './job-change-contract.mjs?v=g108-v2';
+import {followCommand, commandResults} from './command-wait.mjs';
 export class JobChangeSession {
-  constructor({request, storage, newId = () => crypto.randomUUID(), wait = ms => new Promise(r => setTimeout(r, ms)),
-    update = () => {}, attempts = 24}) {
-    Object.assign(this, {request, storage, newId, wait, update, attempts}); this.busy = false;
+  constructor({request, storage, newId = () => crypto.randomUUID(), results = commandResults(),
+    update = () => {}, timeoutMs = 6000}) {
+    Object.assign(this, {request, storage, newId, results, update, timeoutMs}); this.busy = false;
   }
   async confirm(snapshot, nextJob) {
     if (this.busy) return false;
@@ -36,21 +37,26 @@ export class JobChangeSession {
       }
       const {charId: ignoredId, accountId: ignoredAccount, ambiguous: ignoredAmbiguity, ...body} = intent;
       jobChangePayload(body);
-      for (let attempt = 0; attempt < this.attempts; attempt++) {
-        const {command} = await this.request(`/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`);
-        if (!command || command.commandId !== intent.commandId || command.charId !== charId ||
-            command.action !== 'service_job_change') throw Error('JOB_CHANGE_COMMAND_MISMATCH');
-        if (command.status === 'CONFIRMED') {
-          const readback = await this.request('/api/job_change/readback');
-          if (jobChangeReadback(command, readback, intent)) {
-            this.storage.removeItem(key); this.update('CONFIRMED', {receipt: command.receipt, readback, freshTransition}); return true;
-          }
-        } else if (command.status === 'REJECTED' && !intent.ambiguous &&
-          !String(command.reasonCode ?? '').includes('UNKNOWN')) {
-          this.storage.removeItem(key); this.update('REJECTED', command); return false;
-        } else if (!['QUEUED','ACCEPTED','REJECTED'].includes(command.status)) throw Error('JOB_CHANGE_STATUS_UNKNOWN');
-        this.update('PENDING_VERIFICATION', intent); await this.wait(250);
-      }
+      // G8L-211: one explicit read of the command, then the pushed `command` rows (no 250 ms status polling).
+      let done = null;
+      await followCommand({
+        read: async () => (await this.request(`/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`)).command,
+        results: this.results, commandId: intent.commandId, timeoutMs: this.timeoutMs,
+        decide: async command => {
+          if (!command || command.commandId !== intent.commandId || command.charId !== charId ||
+              command.action !== 'service_job_change') throw Error('JOB_CHANGE_COMMAND_MISMATCH');
+          if (command.status === 'CONFIRMED') {
+            const readback = await this.request('/api/job_change/readback');
+            if (jobChangeReadback(command, readback, intent)) {
+              this.storage.removeItem(key); this.update('CONFIRMED', {receipt: command.receipt, readback, freshTransition}); done = true; return 'stop';
+            }
+          } else if (command.status === 'REJECTED' && !intent.ambiguous &&
+            !String(command.reasonCode ?? '').includes('UNKNOWN')) {
+            this.storage.removeItem(key); this.update('REJECTED', command); done = false; return 'stop';
+          } else if (!['QUEUED','ACCEPTED','REJECTED'].includes(command.status)) throw Error('JOB_CHANGE_STATUS_UNKNOWN');
+          this.update('PENDING_VERIFICATION', intent); return ['CONFIRMED', 'REJECTED'].includes(command.status) ? 'stop' : 'wait';
+        }});
+      if (done !== null) return done;
       this.update('PENDING_VERIFICATION', intent); return false;
     } catch (error) {
       this.update(this.storage.getItem(key) ? 'PENDING_VERIFICATION' : 'REJECTED', {intent, reason: error.message}); return false;
