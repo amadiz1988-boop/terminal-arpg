@@ -1,3 +1,8 @@
+## 2026-10-16 10:28:28 (UTC+8) G8L-257 TEST START run 5 (spin6e, new acceptance per 專案管家 10:22) 150111 (is_test=1), 1280 and 390, model=none effort=none (node + Playwright script, launched by Grok Bot executor)
+- Preflight: rerun 4 RESULT written (a94e23b0); no g257-spin6 node run live. Fixture OFF and stays OFF (150111 has ~145 tokens).
+- Cases per width (7 each, 14 total): World Tree m1-m6: spin each machine once, press X on result, must stay at World Tree. AFK map: open gacha, press X only (no spin), must return to World Tree. Never login/char-select.
+- Harness: E:\codex-task-data\g257-spin6\spin6e.mjs (spin6d minimal changes: new case list, AFK no spin, wait up to 120 s for pending draw before next pull, result wait 150 s). Playwright bundled Chromium, fresh temp profile, headless; never Edge. Only 150111, no DB writes. Shots: shots\run5-*.
+
 ## 2026-10-16 10:23:03 (UTC+8) G8L-257 TEST RESULT rerun 4 (START 5bd77675) - FAIL 9/24 PASS; card stays In Progress
 - Run 4 (spin6d) 10:12-10:20:21 exit=0. 11 draw POSTs (202), 150111 only; tokens ~145 left. Fixture stayed OFF. Never login/char-select in any case.
 - World Tree 1280: m1 FAIL (draw result screen not shown within 60 s; command still pending), m2 FAIL (tab click blocked while m1 command still pending), m3-m6 PASS (X stays at World Tree).
