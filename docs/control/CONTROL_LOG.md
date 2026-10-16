@@ -1,3 +1,14 @@
+## 2026-10-16T21:04:12+08:00 G8L-211 FIX C ADDENDUM START
+model=gpt-6.1-sol effort=high；依本任務 run2.ps1 啟動記錄，未宣稱改變模型；session 內部設定未另行量測。
+工作：依 ADDENDUM.md 修正所有重連送 SUB、replay-null mirror hotFull、無 mirror 僅在 connect/reconnect 請求一次 snapshot；保留原等待 30 秒、combat 與 telemetry 修正。
+分支：fix/G8L-211-stream-waiting；已推送 HEAD d46c5b1fa10147763cd98033b2788ec9c95c3ecb，與 origin 同 SHA。
+推送：本次追加修改尚未執行；本條日誌尚未提交及推送，完成後另於對話與 done2.txt 記錄日誌 SHA 與同步結果。
+部署：不部署、不重啟、不修改 Native、不寫 DB、不連正式 notify port、不建立 PR、不推 main；本機 Native harness 可用性待查核，僅本機測試埠。
+測試：前次 notify 394 PASS／1 SKIP、Vitest 326 PASS；本輪回歸與五組指定驗證尚未執行。
+下一步：隔離 fixture 紅燈、最小修正、回歸及完整指定驗證、更新 PR.md／DONE.md、提交與非 force 推送。
+待決策：無；真實 Native 若缺合法可用 harness，依 ADDENDUM 明列原因與需求，保留 NOT_RUN。全專案進行中分支數未確認。
+
+
 G8L-211 NATIVE PR #60 REVIEW RESULT (model=gpt-6.1-sol effort=high)
 Review of Native PR #60 head e7faa186: FAIL, 2 MAJOR + 1 MINOR (E:\codex-task-data\rv-native-60\rev\REVIEW.md). MAJOR 1 notify_tcp.hpp:358 decimal_seq() accepts seq overflow (RESUME 9 t 18446744073709551616 still subscribes and queues a full). MAJOR 2 notify_tcp.hpp:382 same-token RESUME on an old connection A after SUB on new connection B takes ownership back, sends TAKEN to B and another full (no old/new connection rule for the same token). MINOR test-pa-notify.cpp:902 missing malformed cases (seq overflow, empty token, non-numeric cid) and SUB/RESUME interleaving. Items 1-3 OK otherwise (3/4-word RESUME -> subscribe + full; foreign token -> TAKEN only); MSVC /Zs syntax check passes. Not merged, not deployed; returned to 專案管家/Claude. Web fix C (always SUB) does not depend on #60.
 
