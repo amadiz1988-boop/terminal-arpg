@@ -1,3 +1,7 @@
+## 2026-10-16 21:32:39 (UTC+8) G8L-211 START PR #60 review fixes (2 MAJOR + MINOR) model=claude-sonnet-5-5 medium (fix s17) / claude-opus-5-5 medium (verify)
+
+Base e7faa18 (remote head). (1) RESUME seq must fit uint64 else ignored; (2) RESUME never takes a cid from a live owner on another connection (TAKEN to requester); old UNSUB/disconnect cannot release a newer connection's ownership; (3) more malformed + interleaved tests. Fail-before tests. Web/SUPPLY/safety net untouched.
+
 G8L-211 FIX C PR #219 RE-REVIEW START gate 1 (model=gpt-6.1-sol effort=high)
 Ruling 21:31 (user 21:30): no partial rush; full fix C; three gates before any prod deploy: (1) sol-high review PASS, (2) reconnect test against a real local Native (local test map-server / e5a39304 build, not the fake hub, no prod ports), (3) real browser 10 min 0 disconnects locally or in a test environment. Fix round 3 pushed f6f8356e87a4b8f5381c74aa009aaec7d7a0f7b9 (wait deadline kept across background/tab switches; 5 regression cases; g211-notify 399 pass/2 skip with 6 Chrome tests excluded, vitest 326, lint, no-polling, budget 11/11). Gate 1: re-review of PR #219 @f6f8356e started (read-only), output E:\codex-task-data\rv-web-219-r2\REVIEW.md.
 
