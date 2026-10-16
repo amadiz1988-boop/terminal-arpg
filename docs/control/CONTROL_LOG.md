@@ -1,3 +1,7 @@
+## 2026-10-16 14:32:40 (UTC+8) G8L-211 RESULT step 6 Native r6 (START f825efd8) - PASS, on remote via Codex @d958545
+
+L1/L2 by Codex 70921aaf. Mine: 3ad809f P1/P2 fixed per-pass budgets (delta 256, fulls 250, continuation 256; 1000 reconnect last first full 5200 -> 300 ms; 1000-char delta burst 1000 -> 256 frames/pass) and f3480e2 live-position push (map_moveblock hook, viewers only, changes only, 300 ms coalesce, shared budget, ts = Native send time, seq per char; 41 chars max 350 ms, 1000 chars max 600 ms). Pushed to fix/G8L-211-step6-native by Codex together with d958545 (removes 3 obsolete continue_more wire checks). Sonnet 5.5 medium; Opus 5.5 medium verify PASS (no defects). Tests at f3480e2: build EXIT 0, Test-PaNotify x3 11005 FAILED=0, BudgetSource 14/0, WireSource minus the 3 stale lines 188/0, result-notification PASS, contract 910. Open (r5 review): budget/IMMEDIATE/bag-drain items, result-wake SQL miss, ROUTE_FAILED phase.
+
 ## 2026-10-16 14:32:24 (UTC+8) G8L-211: CORRECTION to 0ee1425b3 roster range: roster.json = 41 chars = existing 150111,150123,150124 + 38 new 150126-150163 (not 150126-150166).
 
 ## 2026-10-16 14:32:08 (UTC+8) G8L-211: BASELINE-MEASURE MULTI RESULT PARTIAL prod 1ec2bd36 model=gpt-6.1-sol effort=high (START 48ce9ad9a)
