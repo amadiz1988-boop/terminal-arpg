@@ -1,3 +1,7 @@
+## 2026-10-17 00:38:47 (UTC+8) G8L-211 PUSH START fix/G8L-211-cmd-wake-latency head 078d3a398daa0e12dbaba001dbdf08995e88e6f7 (new branch from main d6ec39bc) model=claude-sonnet-5-5 medium (fix s26)
+
+Native: command completion sends that char's coalesced fields via IMMEDIATE lane (expedite). Red before 12 fails; sim latency p50 343->0 ms. Verify: MSBuild EXIT 0; Test-PaNotify x3 12325/0; Budget 47/0; Wire 198/0; result-notification PASS; contract 910.
+
 ## 2026-10-17 00:37:09 (UTC+8) G8L-211 START prod acceptance (tools only, no browser check) model=gpt-6.1-sol effort=high
 
 check-connection.mjs 390/1280 + g211-measure two-way latency + A suite (g211-uiA2) on is_test=1 char 150153; read-only server-log check for 150069. Out E:\codex-task-data\g211-deploy\accept.
