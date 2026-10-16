@@ -1,3 +1,10 @@
+## 2026-10-16 23:51 (Taipei) G8L-285 RESULT re-review aid=0 (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- VERDICT: CLEAN on PR #222 head d216591e282193c4feeed46f42e18f556d53dc12 (diff 82ae56c5..d216591e). No MAJOR/MINOR/NIT.
+- aid accepts 0..0xffffffff (0 = unknown per CONTRACT-combat-frame.md:69); missing/negative/fractional/string/null/over-range still rejected (envelope); base/ev/gap aid matching kept.
+- Tests: node --test g285-combat-frame (23) + pa-notify-relay (16) = 39/39 PASS; git diff --check clean; reviewer extra ad-hoc checks 64 PASS.
+- No merge/deploy. Report: E:\codex-task-data\rv-web-222-aid\REPORT.md
+
 ## 2026-10-16 23:50:46 (UTC+8) G8L-211 MERGE PR #60 squash head 2a612eba37f758b8dcb1688a37966ba889c7f0a1 -> main 7b35c385b007c82d5fff63b8776395bed7792bb4 (no deploy)
 
 ## 2026-10-16 23:49 (Taipei) G8L-285 START re-review aid=0 (Codex 管家)
