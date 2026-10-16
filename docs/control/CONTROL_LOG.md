@@ -1,3 +1,6 @@
+### 2026-10-16 13:14:24 +08 G8L-211: AUDIT START dashboard timer/read r14d 06ea16ee model=gpt-6.1-sol effort=high
+- Method: E:\codex-task-data\g211-dashboard-audit\AUDIT.md; rules 專案管家 12:43 / 主動通知討論 12:44; PASS only if (d)=0. Detached worktree E:\codex-task-data\g211-audit-r14d\wt, read-only.
+
 ### 2026-10-16 13:14:11 +08 G8L-211: PUSH RESULT #211 r14d 06ea16ee → origin/fix/G8L-211-position-snapback OK
 - dc5ac7fe4..06ea16eea fast-forward, no force; ls-remote = 06ea16eea59805346ede5aaf42d280c27c3e3765.
 
