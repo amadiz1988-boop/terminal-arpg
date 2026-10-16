@@ -1,3 +1,11 @@
+## 2026-10-17 01:35 (UTC+8) G8L-211 DEPLOY RESULT #227 state-sse.mjs DEPLOYED_VERIFIED (id G8L211-227-284a738-20261017)
+- uncertain: none for the swap; acceptance by g211-measure --active running.
+- result: 1 file swapped 01:31:23; dashboard pid 33324 -> 26448 (stop 01:31:24, start 01:31:29, ready 01:31:33 = ~9.3 s).
+- hash: ops\ro-stack\state-sse.mjs 78FBA058 -> 9A5A68C4 (= main 284a7388).
+- online: env names PASS; verify after PASS (ports 3307/6901/6122/5122/8788, health ok, active 79, map item totals).
+- backup: PROD\deploy-backups\G8L211-227-284a738-20261017\prev. Back-to-main: prod == main for this file.
+- acceptance: running (measure-active now also records state-stream heartbeat max gap vs 15 s window).
+
 ## 2026-10-17 01:35 (Taipei) G8L-285 CORRECTION (Codex 管家)
 - 01:34 START「#222 第二輪修正」作廢：我的 g285-fix2 視窗啟動後立即結束，沒有改任何檔。實際在 g285-combat-log\wt 修 #222 的是 01:29 由另一位執行者（PC10）啟動、同名資料夾 g285-fix2 的視窗。我在 01:31 誤覆寫了該資料夾的 PROMPT.md 與 run.ps1。我停止對 #222 的派工，不合併。
 
