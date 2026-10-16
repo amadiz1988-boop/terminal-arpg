@@ -1,3 +1,8 @@
+### 2026-10-16 13:29:22 +08 G8L-211: #55 r4 L1/L2 RESULT model=gpt-6.1-sol effort=high PASS head 70921aaf
+- Files: src/map/persistent_agent_survival.inc (L1: VITALS mark + notify_phase after note_goal_blocked RECOVERY_BLOCKED_NO_LEGAL_ACTION), src/map/persistent_agent.cpp (L2: complete_navigation returns after quarantine on activate failure; else notify_mark PHASE immediate NAVIGATION_COMPLETE after CAS+activate_farm), tools/pa-command-contract/Test-PaNotifyWireSource.ps1 (+6 repro checks).
+- Repro Test-PaNotifyWireSource -L1L2Only: before 5 fail/1 pass → after 6/6 pass. Existing: Test-PaNotify 10944, result-wake 37, wire 185, Test-PaCommandContract 910, C++ contract matrix 187 = 12263 pass / 0 fail. Release x64 build OK (exit 0). Logs E:\codex-task-data\g211-55-l1l2\before.txt, after.txt.
+- Claude e347502 (backup/g211-r6-e347502) untouched and not pushed; Claude continues P1/P2/live-position from 70921aaf after 13:30. Not touched: persistent_agent_notify.hpp, notify_glue.inc, PaNotifyNativeContract.md, test-pa-notify.cpp.
+
 ### 2026-10-16 13:29:13 +08 G8L-211: PUSH RESULT #55 r4 L1/L2 70921aaf → origin/fix/G8L-211-step6-native OK
 - 8af6183..70921aa fast-forward, no force; ls-remote branch = refs/pull/55/head = 70921aafe02ea41df2f4f54341b01b4c48f09c27. First attempt at 13:27:40 ran from the wrong cwd (terminal-arpg repo) and was rejected as bad object: nothing was pushed there.
 
