@@ -1,3 +1,5 @@
+[2026-10-16 11:30:28 +08] G8L-154 備註：227 兩條、228 一條分支的封存暫停（使用者 11:00 只保留 G8L-211 主線），待恢復時再重開本卡處理。（補記；原文已在 Linear 42a862d7，本條只補 clog）
+
 ## 2026-10-16 12:01:19 (UTC+8) G8L-193 DEPLOY START FxOff2: stack.config.psd1 0072D493 -> F158C85F. Backup only this file in g193-ammo\FxOff2\backup. deploy-item.ps1 detached, restart-dashboard; then GM POST 503 + health 200. Closing early: GM @item EXECUTION_FAILED for 1702/1750/13100/13200 because prod db/re/item_db.yml (21461 B, 63 entries, no Imports footer) replaced the stock re file at the 11:34 item_db deploy, so map pid 22332 loaded no item_db_usable/equip/etc (prev map: 6415/12982/9959). Ammo test blocked. model=gpt-6.1-sol effort=high
 
 ## 2026-10-16 12:01:10 (UTC+8) G8L-193 DEPLOY RESULT FxOn2: PASS. result.txt=PASS: copied 0072D493, restart-dashboard ok=True 3.7s (old pid 45284) at 11:58:15, udp39111=44784(node) health 200 (11:58:22). Fixture ON 11:58:15. START 9bf087bc5.
