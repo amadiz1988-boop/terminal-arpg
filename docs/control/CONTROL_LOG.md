@@ -1,3 +1,9 @@
+G8L-211: STRESS FIXTURE RESULT PASS model=gpt-6.1-sol effort=high
+- time: 2026-10-16 13:55 Taipei
+- :3307 test_g211_stress only (port + SELECT DATABASE() checked before writes): 1000 accounts / 1000 chars, all is_test=1, + 1000 agent state/allowlist rows, + 1 is_test=1 server identity; prod DB untouched
+- launcher fixed: windowless ConPTY (no CREATE_NO_WINDOW on the Native process), server:shutdown graceful stop; login 6960/char 6181/map 5181/notify 39160 PASS
+- first before round 8af6183a: p95 100/500/1000 = 98.27/99.51/196.26 ms; CPU sampling unreliable (N=100 read 0) -> rerun with CPU-time deltas
+
 ## 2026-10-16 13:55:30 (UTC+8) G8L-211: FIXTURE-WINDOW START (單項部署) model=gpt-6.1-sol effort=high
 - 專案管家 standing pre-approval: open prod GM fixture window (WebTestFixtureCommandsEnabled) max 30 min for scripted AFK->supply->idle on is_test=1 chars only (never 150075); back up only the changed config, restart only what is required (detached), then restore + restart + verify fixture 503; ports 3307/5122/6122/6901/8788 + health 200 after each restart.
 
