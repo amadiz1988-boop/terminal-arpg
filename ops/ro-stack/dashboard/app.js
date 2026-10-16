@@ -6645,18 +6645,17 @@ const afkStatusSupplyStages = Object.freeze([
   'mapRoute',
 ]);
 function afkStatusLabel(state, activeTask = false) {
-  if (activeTask || !state?.running || state?.derived?.runtimePhase === 'OFFLINE') return '待機中';
+  if (activeTask || !state?.running) return '待機中';
   const derived = state.derived,
     phase = derived?.runtimePhase,
     supplyPhase = derived?.supplyPhase,
     supplyActive =
       (supplyPhase && supplyPhase !== 'IDLE') ||
       afkStatusSupplyPhases.includes(phase);
+  if (!['AUTO_FARM', 'IDLE', ...afkStatusSupplyPhases].includes(phase) || /DEATH|STUCK|RESPAWNING|DEAD/.test(supplyPhase ?? '')) return '待機中';
   if (supplyActive) return '補給中';
   if (phase === 'AUTO_FARM') return '掛機中';
-  return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage)
-    ? '補給中'
-    : '掛機中';
+  return afkStatusSupplyStages.includes(derived?.supplyCycle?.stage) ? '補給中' : '待機中';
 }
 // G8L-211: the only writer of the title-bar #status accepts the three AFK labels.
 const afkStatusLabels = Object.freeze(['掛機中', '補給中', '待機中']);
@@ -6667,6 +6666,7 @@ function setAfkStatus(label) {
 }
 function writeAfkStatus(label) {
   const element = $('#status');
+  if (document.title !== label) document.title = label;
   if (element && element.textContent !== label) element.textContent = label;
 }
 // 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).

@@ -270,7 +270,8 @@ test('#status is written only through setAfkStatus with the three AFK labels', (
   assert.ok(start > 0);
   const $ = () => element;
   const element = { textContent: '待機中' };
-  const { afkStatusLabel, setAfkStatus } = new Function('$', `${block}; return { afkStatusLabel, setAfkStatus };`)($);
+  const document = { title: '待機中' };
+  const { afkStatusLabel, setAfkStatus } = new Function('$', 'document', `${block}; return { afkStatusLabel, setAfkStatus };`)($, document);
   const phases = ['AUTO_FARM', 'IDLE', 'SUPPLY', 'RETURN_TO_FARM', 'DEAD', 'NAVIGATING', undefined];
   const supply = [null, 'IDLE', 'BUYING', undefined];
   for (const running of [true, false, undefined])
@@ -280,7 +281,9 @@ test('#status is written only through setAfkStatus with the three AFK labels', (
           assert.ok(['掛機中', '補給中', '待機中'].includes(afkStatusLabel({ running, derived: { runtimePhase, supplyPhase } }, activeTask)));
   setAfkStatus('掛機中');
   assert.equal(element.textContent, '掛機中');
+  assert.equal(document.title, '掛機中');
   for (const bad of ['處理中', '控制層斷線', '同步角色狀態', '自動戰鬥中', '已停止', undefined]) setAfkStatus(bad);
   assert.equal(element.textContent, '掛機中');
+  assert.equal(document.title, '掛機中');
   assert.equal(afkStatusLabel(null), '待機中');
 });
