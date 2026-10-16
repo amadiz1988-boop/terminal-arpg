@@ -11065,6 +11065,7 @@ async function handleDashboardRequest(request, response) {
             controller.agentMode !== 'PERSISTENT_IDLE';
         return json(response, 200, {
           contract: 'GAME_ENTRY_LEAN_STATE',
+          world: observation.world,
           partial: true,
           firstPlayable: true,
           uiReady: true,
