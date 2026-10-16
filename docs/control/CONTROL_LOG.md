@@ -1,3 +1,7 @@
+## 2026-10-16T14:30:52.708+08:00 | G8L-211 | START latency-tool-into-repo
+
+G8L-211: latency measurement tool into Web repo START model=gpt-6.1-sol effort=medium. Per 專案管家 14:28 (user 14:25): add DB-change->screen latency tool (390/1280, 0/1/many viewers, p50/p95/max) from E:\codex-task-data\g211-measure to tools/ on existing PR #176 branch fix/G8L-211-log-confirm-order (PR #196 merged/closed; PR cap 10, no new PR; #211 branch untouched). FF push only, no force/merge/deploy; plus docs/control/GROK_MEMORY_INDEX.md entry. Low priority, no measurement or mainline resources used. Time: 2026-10-16T14:30:52.708+08:00 (Asia/Taipei).
+
 ## 2026-10-16T14:30:38.102+08:00 | G8L-211 | RESULT i4-dashboard-bugs-150145
 
 G8L-211: Dashboard bugs from 150145 grind-target 409 (專案管家 14:28 decision: 不併進 #211，211 上線後再修). Bug A: LEVEL_TOO_LOW is not in the public-error allowlist (dashboard.mjs ~5596-5614), so the player sees 伺服器操作失敗 instead of a level message. Bug B: the map level/availability check (playerWorldMapAvailability, dashboard.mjs 4121-4127) runs only after the relocation fence already confirmed stop_farm and ensureIdleFarmSupplyPolicy rewrote the supply policy (150145: rev 14->15 13:49:11, rev 15->17 13:49:14), so a request that will be refused still stops farming and rewrites supply policy. Model=gpt-6.1-sol effort=high. Time: 2026-10-16T14:30:38.102+08:00 (Asia/Taipei).
