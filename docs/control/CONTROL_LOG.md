@@ -1,3 +1,7 @@
+## 2026-10-16 15:40:19 (UTC+8) G8L-211 PUSH RESULT Native PR #55 @e2608923 - PASS (START caea047b)
+
+Fast-forward 89f8b02..e260892; origin ref = e26089236c339c79eb2cf33481d1e878d3392b85. Normal push, no force. Tests (Opus v6): build EXIT 0; Test-PaNotify x3 11113 FAILED=0; wake v1/v2/junk 12/13/12; BudgetSource 31/0; WireSource 190/0; result-notification PASS; contract 910. Reconnect N=100/500/1000: first packet p95 0/100/300 ms, full bag p95 200/1300/2600 ms (before 1000/5200/10500), frames/pass max 1124/1274/1274, 28 frames and 28 provider calls per char at every N; 2000 unwatched: 0 frames. Blocked scan per pass at N=10000: 10000 -> 2048 cap. Next: commit set 2 = B76-B87 (snapback-r14e2\55-TODO.md).
+
 ## 2026-10-16 15:39:36 (UTC+8) G8L-211 PUSH START Native PR #55 fix/G8L-211-step6-native 89f8b02..e260892 (r7 commit set 1: review r4 1-5)
 
 64a26d9 every scanned entry counts (visit cap 2048/stage), IMMEDIATE = budgeted priority lane (128/window) never carrying POSITION, continuation budget 1024; e9ebc7c result wake: table miss = char 0, zero SQL; 1bdd39a ROUTE_FAILED final PHASE after CAS; f11c2b1 restored-command callers pass char_id (V2 wake kept, zero SQL, V1 unchanged); e260892 forget sends queued immediate (retire last PHASE) before gone. Log-only 5 s safety-net patrol kept (user 15:05). Sonnet 5.5 medium fix, Opus 5.5 medium verify PASS. Build EXIT 0; Test-PaNotify x3 PASS; WireSource/BudgetSource/result-notification/contract PASS. Fast-forward, no force.
