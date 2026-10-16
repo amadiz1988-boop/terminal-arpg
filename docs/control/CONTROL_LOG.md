@@ -1,3 +1,5 @@
+[2026-10-16 11:34 +08] G8L-257 MERGE RESULT PR ghost-island-rathena#57 squash -> main c47084ff（不部署，與正式機一致）
+
 [2026-10-16 11:33 +08] G8L-257 MERGE START PR ghost-island-rathena#57 sha=fc14e4b4 squash（logic CLEAN + perf MINOR 已修 rv-57b CLEAN；與正式機相同，合併後不部署） model=gpt-6.1-sol effort=high
 
 ## 2026-10-16 11:29:47 (UTC+8) G8L-257 BACKFILL（補記，晚補於 2026-10-16 ~11:3x +08；原紀錄只在 Linear 588cf06c）10:51 唯讀核對 正式機 Native release vs main bf50202c → 有分歧，改回 In Progress model=none effort=none
