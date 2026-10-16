@@ -1,3 +1,10 @@
+## 2026-10-16 08:33:46 (UTC+8) G8L-112 DEPLOY RESULT itemFxOn fixture transport ON - PASS (START cb801e89)
+
+- stack.config.psd1 is now 0072D493 (only added WebTestFixtureCommandsEnabled = $true; parses OK). Backup F158C85F.
+- restart-dashboard.ps1 ran detached; ON at 08:33:23. New UDP 39111 owner is node pid 44192.
+- /api/health 200. GM API GET returns 404 for an unknown request (no longer 503 fixture_transport_disabled).
+- Must be OFF by 09:03.
+
 ## 2026-10-16 08:33:32 (UTC+8) G8L-257 PUSH RESULT #206 b598d596..83510bf6 - PASS (START 08:32:54)
 
 - Normal fast-forward push. Origin head is now 83510bf63d4505fe6a6f54a57268472203835d5e (includes 0d316013). No force, no amend.
