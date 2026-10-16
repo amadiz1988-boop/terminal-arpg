@@ -1,3 +1,5 @@
+## 2026-10-16 09:28:31 (UTC+8) G8L-112 DEPLOY START FxOn2: ops/ro-stack/stack.config.psd1 F158C85F -> 0072D493 (only adds WebTestFixtureCommandsEnabled = true; 09:09 approval, max 30 min). Backup only this file in deployFxOn2\backup. Worker: main ops/ro-stack/deploy-item.ps1 -RunDir deployFxOn2 (G8L-154 real test), detached, restart-dashboard. Is_test chars 150111/150123 only.
+
 ## 2026-10-16 09:28:09 (UTC+8) G8L-112 DEPLOY RESULT MapExe: PASS. restart-map 09:27:13-09:27:29: old map stopped gracefully, new map pid 38364 ready 09:27:28 (offline 8.4 s), char_connected, 5122 listening. Prod map-server.exe = 3D2A3BB8 (bf50202c). Backups: deployMapExe\backup (CB718774) + restart-map's own map-server.exe.a6445b35...bak. Checks 09:28: UDP 39110 owned by map-server 38364; /api/health 200; 41/41 SERVER_AGENT+ACTIVE (SELECT); map log 1 char login (no reconnect loop), 162 PersistentAgent lines, no MAP_ATTACH_FAILED/quarantine. No rollback needed.
 
 ## 2026-10-16 09:27:38 (UTC+8) G8L-102 DEPLOY START itemB ops/ro-stack/dashboard.mjs from main 1ec2bd36 (+ restart-dashboard), first real run of G8L-154 deploy-item.ps1 -RunDir
