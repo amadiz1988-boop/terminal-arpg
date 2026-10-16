@@ -1,3 +1,6 @@
+## 2026-10-17 01:17 (Taipei) G8L-285 CORRECTION (Codex 管家)
+- 01:00 START「#222 修審查」的 Linear 留言把「銜接」誤寫成「銘接」；以 CONTROL_LOG 版本「aid=0 銜接」為準。
+
 ## 2026-10-17 01:17 (Taipei) G8L-285 RESULT #222 修審查六項 (Codex 管家)
 - 視窗 g285-fix1 完成，一般 push：head 136c468d（1768e7cd confirmLiveOnce 改接推送終態；3a80094f replay 依 cursor 插入；44bbe553 上限只算 Native envelope；fe5653f8 aid=0 銜接；5ef9609c gap/漏推分列＋combat_unexplained_gap；aa20d8af 清死碼；9849c1c3、136c468d 只改測試）。
 - 測試：g285＋gameplay-log 39/0；notify 371 PASS/0 FAIL/1 SKIP；vitest 326/0；oxlint 新增 0；no-polling PASS。未用真 Native。
