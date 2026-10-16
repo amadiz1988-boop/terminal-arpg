@@ -1,3 +1,21 @@
+## 2026-10-16 08:30:05 (UTC+8) G8L-112 RESULT PR #213 retest (main 0ff92837, items D1-D4 deployed) - PARTIAL
+
+Chromium with fake media, fresh profiles. A = 150111, B = 150123 (both is_test=1, checked by SELECT). Screenshots: C:\Users\Administrator\step5-runs\g112-final-082605
+
+- Capability: voiceRecorder.maxBytes=120000 (limit unchanged); first mime = audio/webm;codecs=opus at both widths.
+- VOICE 15s upload: 1280 A->B PASS, B->A PASS; 390 A->B PASS, B->A PASS (202, audio/webm, 57,920-58,166 bytes, auto-stop at about 14.8 s, durationMs 14600-14660, status line 「語音已送出」 stays visible).
+- VOICE sender playback: 1280 A PASS, B PASS; 390 A PASS, B PASS (GET 200 audio/webm, currentTime>0).
+- VOICE receive+playback A<->B at 1280/390: FAIL / NOT TESTED. The characters are 10-16 cells apart (A (4,14) then (4,30), B (14,30)) and area range is 9. GM warp is blocked: POST /api/admin/test-fixture/command returns 503 fixture_transport_disabled (WebTestFixtureCommandsEnabled is off), and turning it on is a config change that needs approval. No character was moved.
+- WARNING: the 15s test clips were public area voice. Receipts show B's two clips at (14,30) delivered to 14 nearby characters including 150075, and A's 390 clip delivered to 150112-150114. No further public voice tests near the hub spawn.
+- LIST 1280 (B): PASS 「交易已確認」, no 操作未完成 line.
+- BUY 1280 (A buys B's listing 3): PASS 「交易已確認」 / 「附件／步驟 1：CONFIRMED」, no 「操作未完成：OK」.
+- MAIL CLAIM 1280 (A, item): PASS 「交易已確認」, no AUCTION_SAVE_PENDING / 待人工確認.
+- MAIL CLAIM 390 (B, zeny): PASS 「交易已確認」, no AUCTION_SAVE_PENDING.
+- BUY 390: NOT TESTED. Another listing needs a 5,000 Z fee and B now has 4,612 Z; GM zeny uses the same disabled fixture transport.
+- SELECT transfer check: listing 3 SOLD to 150111 at 1 Z; both attachments CLAIMED. 150111 zeny 4698 -> 4697, red potion 63 -> 64. 150123 zeny 9611 -> 4612 (-5000 fee +1 sale), red potion 78 -> 77. Money and item confirmed.
+
+Needs a decision: enable the test-fixture transport (config + dashboard restart) so the GM can warp 150111 next to 150123 (and give zeny for the 390 buy), preferably at a spot away from the hub spawn so clips do not reach real players.
+
 - 2026-10-16 08:27:31 +08:00 [Codex Cli 管家] G8L-257 PUSH START：PR #206 r10 fix/G8L-257-gacha-x2 a75d0505→b598d596（fast-forward；fence 控制器拒絕等派送前拒絕都清本次標記）。非 main、非 force。
 
 ## 2026-10-16 08:26:04 (UTC+8) G8L-154 PUSH RESULT fix/G8L-154-deploy-item-worker-hang @eee9c271 - PASS
