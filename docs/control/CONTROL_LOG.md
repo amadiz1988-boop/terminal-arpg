@@ -1,3 +1,8 @@
+## 2026-10-16 15:40:55 (UTC+8) G8L-211: FIXTURE-WINDOW-3 START + BASELINE-MEASURE RERUN-3 START prod 1ec2bd36 model=gpt-6.1-sol effort=high
+- 專案管家 15:15 approval. Offline fix done first (run-fx3\OFFLINE-FIX.md: stderr non-terminating, per-phase timeouts for ready->measuring hang, start_farm skips non-transitionable states, 26-min budget; dry-run incl. read-only 2-viewer@390 entered measuring).
+- Pre-check 15:40: no other fixture-window/watchdog process, fixture 503, health 200, dashboard PID 29156, stack.config.psd1 SHA256 F158C85F...CA25. ACTIVE recorded right before open.
+- Plan: N=10@390, N=33@1280, N=33@390 (33 = usable cap after excluding 150126,150146-150152,150075). Plus real-gameplay supply trigger (no direct-phase GM) on non-measured is_test=1 chars (150116/150125/150146-150152) -> time to 補給中 on screen, push vs poll.
+
 ## 2026-10-16 15:40:19 (UTC+8) G8L-211 PUSH RESULT Native PR #55 @e2608923 - PASS (START caea047b)
 
 Fast-forward 89f8b02..e260892; origin ref = e26089236c339c79eb2cf33481d1e878d3392b85. Normal push, no force. Tests (Opus v6): build EXIT 0; Test-PaNotify x3 11113 FAILED=0; wake v1/v2/junk 12/13/12; BudgetSource 31/0; WireSource 190/0; result-notification PASS; contract 910. Reconnect N=100/500/1000: first packet p95 0/100/300 ms, full bag p95 200/1300/2600 ms (before 1000/5200/10500), frames/pass max 1124/1274/1274, 28 frames and 28 provider calls per char at every N; 2000 unwatched: 0 frames. Blocked scan per pass at N=10000: 10000 -> 2048 cap. Next: commit set 2 = B76-B87 (snapback-r14e2\55-TODO.md).
