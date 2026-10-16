@@ -14,6 +14,9 @@ export function createCombatFrameState() {
 
 // A rejected frame never advances cs. Native must split batches and report a
 // single oversize event with gap/OVERSIZE; the receiver never invents that gap.
+// Known gap reasons are RING_EVICTED, OVERSIZE and FORGOTTEN; any other reason
+// string is treated as a generic explained gap so newer Native builds still
+// advance cs and show the missing marker.
 export function parseCombatFrame(input) {
   let frame;
   try {
@@ -32,7 +35,8 @@ export function parseCombatFrame(input) {
       return { error: 'base' };
   } else if (frame.k === 'gap') {
     if (!uint(frame.from) || frame.from < 1 || !uint(frame.to) || frame.to < frame.from ||
-        frame.dropped !== frame.to - frame.from + 1 || !['RING_EVICTED', 'OVERSIZE'].includes(frame.why))
+        frame.dropped !== frame.to - frame.from + 1 || typeof frame.why !== 'string' || frame.why.length < 1 ||
+        frame.why.length > 32)
       return { error: 'gap' };
   } else if (frame.k === 'ev') {
     if (!Array.isArray(frame.ev) || frame.ev.length < 1 || frame.ev.length > COMBAT_FRAME_LIMITS.events)

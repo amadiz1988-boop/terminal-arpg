@@ -47,7 +47,7 @@ test('consecutive cs apply, duplicate and old cs drop, unexplained jump marks mi
   assert.deepEqual(hub.state.counters, { applied: 3, dropped: 2, missed: 1, dedup: 0 });
 });
 
-for (const why of ['RING_EVICTED', 'OVERSIZE']) {
+for (const why of ['RING_EVICTED', 'OVERSIZE', 'FORGOTTEN', 'SOME_FUTURE_REASON']) {
   test(`explicit ${why} gap advances cs without unexplained missed counter`, () => {
     const hub = new FakeHub();
     hub.send(base());
@@ -59,6 +59,34 @@ for (const why of ['RING_EVICTED', 'OVERSIZE']) {
     assert.deepEqual(hub.state.counters, { applied: 2, dropped: 1, missed: 0, dedup: 0 });
   });
 }
+
+test('FORGOTTEN and unknown gaps are explained: later ev is not counted as unexplained', () => {
+  for (const why of ['FORGOTTEN', 'NEW_NATIVE_REASON']) {
+    const hub = new FakeHub();
+    hub.send(base());
+    hub.send(events([item(1)]));
+    const result = hub.send(gap(2, 4, { why }));
+    assert.equal(result.error, null);
+    assert.deepEqual(result.entries.map(entry => [entry.kind, entry.count, entry.unexplained]), [['missing', 3, false]]);
+    assert.equal(hub.character.last, 4);
+    const next = hub.send(events([item(5)]));
+    assert.deepEqual(next.entries.map(entry => entry.kind), ['event']);
+    assert.equal(hub.character.last, 5);
+    assert.deepEqual(hub.state.counters, { applied: 2, dropped: 0, missed: 0, dedup: 0 });
+  }
+});
+
+test('gap with missing or malformed why is still rejected without advancing cs', () => {
+  for (const why of [undefined, '', 7, 'X'.repeat(33)]) {
+    const hub = new FakeHub();
+    hub.send(base());
+    hub.send(events([item(1)]));
+    const frame = gap(2, 3);
+    if (why === undefined) delete frame.why; else frame.why = why;
+    assert.equal(hub.send(frame).error, 'gap');
+    assert.equal(hub.character.last, 1);
+  }
+});
 
 test('a jump before a gap counts only the unexplained prefix and displays the whole loss', () => {
   const hub = new FakeHub();
