@@ -1,3 +1,6 @@
+G8L-211: STRESS FIXTURE START 專案管家 13:36 授權例外：只在 :3307 test_g211_stress 批次建 1000 個 is_test=1 fixture 帳號＋角色，正式庫不碰 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 13:36 Taipei
+
 G8L-211: #55 RECONNECT-STRESS BEFORE RESULT BLOCKED 8af6183a model=gpt-6.1-sol effort=high
 - time: 2026-10-16 13:34 Taipei
 - build OK (Release x64, separate worktree E:\codex-task-data\g211-reconnect-stress\wt); no Native stack started; nothing measured (p50/p95/max/CPU/mem UNKNOWN)
