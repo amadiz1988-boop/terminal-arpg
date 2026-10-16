@@ -1,3 +1,6 @@
+G8L-211 FIX C PR #219 REVIEW START (model=gpt-6.1-sol effort=high)
+PR #219 opened (fix/G8L-211-stream-waiting head 3defe78a477f900be67fc0cf6cd2d713b85d0231 -> main 121f9de3; 6 runtime files: app.js, state-delta.js, player-web-observability.js, index.html, state-sse.mjs, pa-notify-relay.mjs). Fix C done: waiting instead of disconnect (30 s cap, logged), always SUB, one SNAP per (re)connect, combat-stream 409 stop, telemetry 413 batches. Local verify: g211-notify 401/402 (1 pre-existing skip) incl. real e5a39304 notify harness, vitest 326/326, lint, no-state-polling, structure-budget 11/11. Small read-only review started on remote SHA 3defe78a; output E:\codex-task-data\rv-web-219\REVIEW.md.
+
 ## 2026-10-16T21:16:30+08:00 G8L-211 FIX C ADDENDUM RESULT
 不確定事項：完整 map-server、100 viewers 首包、正式 Browser／Production acceptance 未驗證；全專案進行中分支數未確認。
 工作：重連與全部 TCP entry 重送統一 SUB、不附 seq；same-token replay-null 有 mirror 即 hotFull，無 mirror 僅 connect 單次 SNAP；移除 gap／delta／drain 補發，保留原等待 30 秒、combat／telemetry 修正。
