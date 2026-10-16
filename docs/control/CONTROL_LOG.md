@@ -1,3 +1,7 @@
+## 2026-10-17 00:37:09 (UTC+8) G8L-211 START prod acceptance (tools only, no browser check) model=gpt-6.1-sol effort=high
+
+check-connection.mjs 390/1280 + g211-measure two-way latency + A suite (g211-uiA2) on is_test=1 char 150153; read-only server-log check for 150069. Out E:\codex-task-data\g211-deploy\accept.
+
 ## 2026-10-17T00:40:00+08:00 | G8L-211 | FIXTURE-WAKE START | model=gpt-6.1-sol effort=high
 
 - 依 RCA（E:/codex-task-data/g211-cmd-wake/RCA.md §4.1）：test-fixture-command.mjs INSERT 後未送 UDP wake，Native 等 1000ms poll（gate2 第 5 項 Native 等待 p50 631ms 的來源）。
