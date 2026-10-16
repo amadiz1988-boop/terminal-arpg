@@ -1,3 +1,7 @@
+## 2026-10-16 09:18:35 (UTC+8) G8L-102 MERGE START Web PR #215 @ cc35d749 (squash, base main 6869f800)
+
+Dual Codex Sol Ultra review on the same head cc35d749: rv-web-215-logic VERDICT: CLEAN, rv-web-215-perf VERDICT: CLEAN (no findings). LOCAL_CI_PASS @cc35d749: node --check ops/ro-stack/dashboard.mjs PASS; vitest tests/ops/public-world-health.test.ts 15/15. No branch protection changes. Sha-locked squash merge via cursor-github, message starting G8L-102:. 合併由專案管家決定，使用本機 CI（依使用者 2026-10-14 08:49 授權）
+
 ## 2026-10-16 09:14:56 (UTC+8) G8L-211 START r10 (PR #211, on 4d38e5d2): Codex r4 cold-reload MAJORs
 
 (1) state-sse.mjs:661 late cold overwrites newer full: record per-char version at cold read start, discard if newer full arrived; interleaved test. (2) :666 accepted cold fields not merged into viewer.body cache, later hotFull restores old values: merge cold fields into cache keeping hot fields; cold-then-Native-full test. (3) :645 stale at/now across await, overlapping ticks double-read within 500 ms: re-read time/coldAt before each read, mark in-flight before await; overlapping-tick test. Sonnet 5.5 medium fix, Opus 5.5 medium verify. Same branch, no force, no merge/deploy/reviews.
