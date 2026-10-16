@@ -1,3 +1,8 @@
+## 2026-10-16 23:41 (Taipei) — G8L-285 START re-review (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- Native PR #61 ghost-island-rathena head b9965a5d (ff from 30527fc4): verify r1 fixes (MAJOR per-cid dedup across CharState rebuild + T26; MINOR aid always (0 unknown) + T27; MINOR FORGOTTEN in why list + WireSource check); contract additions in both docs + CONTRACT-combat-frame.md vs code (FORGOTTEN=abandoned, RING_EVICTED/OVERSIZE=dropped, aid required, scheduled base / same-round SUB merge, re-SUB clears unsent gap, T28); check Web #222 @82ae56c5 reliance on SNAP for combat.
+- Read-only; no push/merge/deploy. Authorized by 專案管家 (standing grant).
+
 ## 2026-10-16T23:40:06+08:00 | G8L-211 | START 編碼更正
 
 不確定事項：Production preload 15.7 秒分段尚未量測，下一次正式重啟再觀察。
