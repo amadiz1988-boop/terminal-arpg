@@ -1,3 +1,5 @@
+## 2026-10-17 00:35 (UTC+8) G8L-193 MERGE RESULT PR #217 head 96943aca -> main 1725e9d86ff4377c8d164c3840a7a2f5f34f8bf1 (parent 71fe7e64).
+
 ## 2026-10-17 00:33 (UTC+8) G8L-193 MERGE START PR #217 squash sha-locked head 96943acaa350de297fd4c61311e4ce55116f3048 into main 71fe7e64 (for G8L-211 map deploy). Gate: 專案管家 approval 12:28 + 00:27; local test-restart-map.ps1 on 71fe7e64 + #217 = 109/109 PASS (MOCK_ONLY, production_touched=false). model=gpt-6.1-sol effort=high
 
 ## 2026-10-17 00:26:32 UTC+8 | G8L-285 | START
