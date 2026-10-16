@@ -1,3 +1,9 @@
+## 2026-10-16 09:53:07 (UTC+8) G8L-102/G8L-112 CORRECTION deploy overlap (model=none effort=none, 管家手寫更正)
+- 違規：G8L-102 itemB START 27e8fe53（09:27:38）開始時，G8L-112 MapExe（START d82a97b4 09:27:00）尚未結案，其 RESULT 9b9909b2 在 09:28:09 才寫；itemB START 的事前檢查寫「no G8L-112 map restart START open」是錯的。
+- 違規：G8L-112 FxOn2 START 94d23400（09:28:31）早於 G8L-102 itemB RESULT 02277d4e（09:28:34）。
+- 實際影響：兩項皆 PASS，無回滾；但規則已違反。
+- 規則（即日起）：上一項 RESULT 寫入 clog 後，下一項才可寫 START；事前檢查須逐筆核對最新 START 都已有 RESULT。
+
 ## 2026-10-16 09:52:31 (UTC+8) G8L-257 TEST RESULT 6-machine gacha spin + X (START 5990bb41) - NOT_RUN (harness errors, 0 spins); card stays In Progress
 - Tokens: GM item 60000 x150 to 150111 only, EXECUTED 09:31:40 (revision 599 -> 600), before FxOff2 09:32:28. Fixture is not needed again.
 - Spin run 1 (09:32-09:46) and run 2 (09:46-, still finishing on its own; my node process, no hard kill): every case failed in the harness (character select not re-entered; wrong machine selector, strict-mode on .pull). 0 gacha POSTs, so the tokens are untouched. These are harness bugs, not product FAILs.
