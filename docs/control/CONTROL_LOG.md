@@ -1,3 +1,19 @@
+## 2026-10-16T23:48:34+08:00 | G8L-211 | RESULT round9
+
+不確定事項：Production preload 15.7 秒實際歸因尚未量測，留待下次正式重啟觀察。Browser、真實 Player、Production 驗收未執行；Gate2 第 5 項未重測、未調整。
+model=gpt-6.1-sol effort=high；來源 E:/codex-task-data/g211-fixC/run9.ps1 的 codex exec 命令列。
+工作：修正新進場取得共用基線後，舊最後 viewer 的 released 誤刪該基線。每進場物件保存 generation，實際 SSE 訂閱前 claim 自己版本，釋放只清除已採用的最新版本；新 epoch service 仍以零 SQL 重建實際 /api/state。I-18 加入 preload_start/end、first_sql_start/end 四筆純時間日誌，不輸出 SQL 或機密。
+分支：fix/G8L-211-stream-waiting；產品 SHA=feccf9fbc2cea50f315be15c56bd283f6153faa5。
+推送：已正常推送 origin/fix/G8L-211-stream-waiting；ls-remote 與本機 HEAD 相同，工作樹乾淨。未 force、未 amend，未合併 main、未開新分支／worktree。
+檔案：ops/ro-stack/dashboard-push-read-model.mjs、ops/ro-stack/dashboard.mjs、scripts/test-g211-entry-sharing.mjs、scripts/test-g211-snapback-r14e8.mjs；4 檔、127 additions／4 deletions。
+測試：指定交錯 RED 重現，最終相關回歸 81／81 PASS；notify 422 PASS／1 SKIP／0 FAIL，136988.6732 ms；Vitest 23 檔／326 PASS；lint、no-state-polling（unexpectedCount=0）、4 檔 staged structure budget、語法與 staged diff 檢查 PASS；structure-budget 自測 11／11 PASS。全庫既有 scripts/test-gacha-transaction.mjs 868／800 行超限維持 FAIL，與 R8 相同且未修改。
+測試限制：依指示排除 Chrome 名稱測試，NATIVE_RESULT_WAKE_HARNESS 未設定的一項既有測試 SKIP；不宣稱 Browser 或該 Native sender harness PASS。沒有測試加速、DB mutation 或新 runtime。
+部署：未執行，Production 未觸碰。沒有新增 polling、timer、重讀、DB fallback、/api/state 補洞或 POST 畫面更新；每 viewer 一次 session 權威驗證完整保留。
+紀錄：E:/codex-task-data/g211-fixC/R9.md 與 r9-*.log／json 保存命令與結果。前筆 START 中文管線編碼問題已另加更正 d6062917190271279a692b7cde5a73d8599cb75c，Linear readback 全文相同。
+本筆同步：本日誌自身提交／推送與 Linear 同文同步尚未執行，將在本次對話及 R9.md 回報最終結果。
+下一步：交回既有中控審查，依 PROMPT9 停於 source／local checks／Git 交付。
+待決策：無。全專案進行中分支數未確認；未推送項目僅工作樹外 R9.md 與測試證據，依任務保留本機。
+
 ## 2026-10-16 23:41 (Taipei) — G8L-285 START re-review (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - Native PR #61 ghost-island-rathena head b9965a5d (ff from 30527fc4): verify r1 fixes (MAJOR per-cid dedup across CharState rebuild + T26; MINOR aid always (0 unknown) + T27; MINOR FORGOTTEN in why list + WireSource check); contract additions in both docs + CONTRACT-combat-frame.md vs code (FORGOTTEN=abandoned, RING_EVICTED/OVERSIZE=dropped, aid required, scheduled base / same-round SUB merge, re-SUB clears unsent gap, T28); check Web #222 @82ae56c5 reliance on SNAP for combat.
