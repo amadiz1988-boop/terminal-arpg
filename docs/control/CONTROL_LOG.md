@@ -1,3 +1,9 @@
+## 2026-10-16 08:25:22 (UTC+8) G8L-112 DEPLOY RESULT itemD4 ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs (main 0ff92837) - PASS (START 5f5244c6)
+
+- Prod file is now 5EF74294, the same as stage. Backup D0723A0A.
+- No restart. GET /poc/auction-v1/live-bootstrap.mjs 200, and its ETag is the sha256 of the new prod file.
+- /api/health 200, UDP 39111 node 38936, rollout enabled.
+
 ## 2026-10-16 08:25:01 (UTC+8) G8L-112 DEPLOY START itemD4 ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs from main 0ff92837 (static, no restart)
 
 Whole file from main (stage 5EF74294, blob-checked). Backup of only this prod file (D0723A0A) in deployD4\backup. Uses auctionResultLines (already deployed in itemD3); adds the AUCTION_SAVE_PENDING message. No open G8L-211 DEPLOY START. Check: served ETag. Rollback: restore the backup.
