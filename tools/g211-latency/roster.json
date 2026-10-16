@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "createdAt": "2026-10-16T05:40:55.899Z",
+  "forbiddenCharId": 150075,
+  "characters": [
+    {
+      "index": 0,
+      "label": "test-accounts-20261015.json[22]",
+      "accountId": 2000208,
+      "charId": 150146,
+      "newAccount": true
+    },
+    {
+      "index": 1,
+      "label": "test-accounts-20261015.json[23]",
+      "accountId": 2000209,
+      "charId": 150147,
+      "newAccount": true
+    },
+    {
+      "index": 2,
+      "label": "test-accounts-20261015.json[24]",
+      "accountId": 2000210,
+      "charId": 150148,
+      "newAccount": true
+    },
+    {
+      "index": 3,
+      "label": "test-accounts-20261015.json[25]",
+      "accountId": 2000211,
+      "charId": 150149,
+      "newAccount": true
+    },
+    {
+      "index": 4,
+      "label": "test-accounts-20261015.json[26]",
+      "accountId": 2000212,
+      "charId": 150150,
+      "newAccount": true
+    },
+    {
+      "index": 5,
+      "label": "test-accounts-20261015.json[27]",
+      "accountId": 2000213,
+      "charId": 150151,
+      "newAccount": true
+    },
+    {
+      "index": 6,
+      "label": "test-accounts-20261015.json[28]",
+      "accountId": 2000214,
+      "charId": 150152,
+      "newAccount": true
+    },
+    {
+      "index": 7,
+      "label": "test-accounts-20261015.json[29]",
+      "accountId": 2000215,
+      "charId": 150153,
+      "newAccount": true
+    },
+    {
+      "index": 8,
+      "label": "test-accounts-20261015.json[30]",
+      "accountId": 2000216,
+      "charId": 150154,
+      "newAccount": true
+    },
+    {
+      "index": 9,
+      "label": "test-accounts-20261015.json[31]",
+      "accountId": 2000217,
+      "charId": 150155,
+      "newAccount": true
+    },
+    {
+      "index": 10,
+      "label": "test-accounts-20261015.json[32]",
+      "accountId": 2000218,
+      "charId": 150156,
+      "newAccount": true
+    },
+    {
+      "index": 11,
+      "label": "test-accounts-20261015.json[33]",
+      "accountId": 2000219,
+      "charId": 150157,
+      "newAccount": true
+    },
+    {
+      "index": 12,
+      "label": "test-accounts-20261015.json[34]",
+      "accountId": 2000220,
+      "charId": 150158,
+      "newAccount": true
+    },
+    {
+      "index": 13,
+      "label": "test-accounts-20261015.json[35]",
+      "accountId": 2000221,
+      "charId": 150159,
+      "newAccount": true
+    },
+    {
+      "index": 14,
+      "label": "test-accounts-20261015.json[36]",
+      "accountId": 2000222,
+      "charId": 150160,
+      "newAccount": true
+    },
+    {
+      "index": 15,
+      "label": "test-accounts-20261015.json[37]",
+      "accountId": 2000223,
+      "charId": 150161,
+      "newAccount": true
+    },
+    {
+      "index": 16,
+      "label": "test-accounts-20261015.json[38]",
+      "accountId": 2000224,
+      "charId": 150162,
+      "newAccount": true
+    },
+    {
+      "index": 17,
+      "label": "test-accounts-20261015.json[39]",
+      "accountId": 2000225,
+      "charId": 150163,
+      "newAccount": true
+    },
+    {
+      "index": 18,
+      "label": "test-player.env:TEST_PLAYER",
+      "accountId": 2000170,
+      "charId": 150111,
+      "newAccount": false
+    },
+    {
+      "index": 19,
+      "label": "test-accounts-20261015.json[0]",
+      "accountId": 2000185,
+      "charId": 150123,
+      "newAccount": false
+    },
+    {
+      "index": 20,
+      "label": "test-accounts-20261015.json[1]",
+      "accountId": 2000186,
+      "charId": 150124,
+      "newAccount": false
+    },
+    {
+      "index": 21,
+      "label": "test-accounts-20261015.json[2]",
+      "accountId": 2000188,
+      "charId": 150126,
+      "newAccount": true
+    },
+    {
+      "index": 22,
+      "label": "test-accounts-20261015.json[3]",
+      "accountId": 2000189,
+      "charId": 150127,
+      "newAccount": true
+    },
+    {
+      "index": 23,
+      "label": "test-accounts-20261015.json[4]",
+      "accountId": 2000190,
+      "charId": 150128,
+      "newAccount": true
+    },
+    {
+      "index": 24,
+      "label": "test-accounts-20261015.json[5]",
+      "accountId": 2000191,
+      "charId": 150129,
+      "newAccount": true
+    },
+    {
+      "index": 25,
+      "label": "test-accounts-20261015.json[6]",
+      "accountId": 2000192,
+      "charId": 150130,
+      "newAccount": true
+    },
+    {
+      "index": 26,
+      "label": "test-accounts-20261015.json[7]",
+      "accountId": 2000193,
+      "charId": 150131,
+      "newAccount": true
+    },
+    {
+      "index": 27,
+      "label": "test-accounts-20261015.json[8]",
+      "accountId": 2000194,
+      "charId": 150132,
+      "newAccount": true
+    },
+    {
+      "index": 28,
+      "label": "test-accounts-20261015.json[9]",
+      "accountId": 2000195,
+      "charId": 150133,
+      "newAccount": true
+    },
+    {
+      "index": 29,
+      "label": "test-accounts-20261015.json[10]",
+      "accountId": 2000196,
+      "charId": 150134,
+      "newAccount": true
+    },
+    {
+      "index": 30,
+      "label": "test-accounts-20261015.json[11]",
+      "accountId": 2000197,
+      "charId": 150135,
+      "newAccount": true
+    },
+    {
+      "index": 31,
+      "label": "test-accounts-20261015.json[12]",
+      "accountId": 2000198,
+      "charId": 150136,
+      "newAccount": true
+    },
+    {
+      "index": 32,
+      "label": "test-accounts-20261015.json[13]",
+      "accountId": 2000199,
+      "charId": 150137,
+      "newAccount": true
+    },
+    {
+      "index": 33,
+      "label": "test-accounts-20261015.json[14]",
+      "accountId": 2000200,
+      "charId": 150138,
+      "newAccount": true
+    },
+    {
+      "index": 34,
+      "label": "test-accounts-20261015.json[15]",
+      "accountId": 2000201,
+      "charId": 150139,
+      "newAccount": true
+    },
+    {
+      "index": 35,
+      "label": "test-accounts-20261015.json[16]",
+      "accountId": 2000202,
+      "charId": 150140,
+      "newAccount": true
+    },
+    {
+      "index": 36,
+      "label": "test-accounts-20261015.json[17]",
+      "accountId": 2000203,
+      "charId": 150141,
+      "newAccount": true
+    },
+    {
+      "index": 37,
+      "label": "test-accounts-20261015.json[18]",
+      "accountId": 2000204,
+      "charId": 150142,
+      "newAccount": true
+    },
+    {
+      "index": 38,
+      "label": "test-accounts-20261015.json[19]",
+      "accountId": 2000205,
+      "charId": 150143,
+      "newAccount": true
+    },
+    {
+      "index": 39,
+      "label": "test-accounts-20261015.json[20]",
+      "accountId": 2000206,
+      "charId": 150144,
+      "newAccount": true
+    },
+    {
+      "index": 40,
+      "label": "test-accounts-20261015.json[21]",
+      "accountId": 2000207,
+      "charId": 150145,
+      "newAccount": true
+    }
+  ],
+  "activeCountAtProvisioning": 79,
+  "activeCountVerifiedAt": "2026-10-16T05:57:38.020Z",
+  "activeCountAtPreflight": 79
+}

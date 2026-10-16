@@ -235,3 +235,10 @@ git -C C:/Users/Administrator/.codex/worktrees/g8l178-handoff show 6bf015ad6aa16
 - 檢查範圍：UTF-8、Markdown、檔案與原 session 存在性、指定 Git ref／SHA、商品分類數及文件 diff。沒有重跑歷史測試、Player／Browser／Native、materializer、build、部署或全素材 hash。
 - 原 `origin/docs/G8L-178-pc10-handoff` 已刪除；依使用者不新增分支要求，不為推送重建該遠端分支。文件先保存並在既有本機分支提交；正式納入 main 由 Grok 在現有合法路由處理。
 - 全專案進行中分支數未盤點。文件交付完成不把商人、符文盤、卡片、轉蛋、拍賣或其他產品任務改成 Done。
+
+## 11. 回應延遲量測工具（G8L-211）
+
+- 位置：`tools/g211-latency/`（說明見該目錄 `README.md`）。量「DB/伺服器狀態變化 → 畫面實際改變」的端對端延遲，分 390/1280 寬、0/1/多人（10、41）觀看負擔，記 p50/p95/max。
+- 怎麼跑：`npm install`、`npx playwright install chromium`、`node verify-accounts.mjs`，再 `node measure.mjs --pid <PID> --base http://127.0.0.1:8788 --levels 0,1,10 --widths 1280,390 --out <新資料夾>`；多角色「修改前／修改後」用 `after-run.ps1 -PID <PID> -URL <base> -OutDir <新資料夾>`。憑證只從 `RO_SECRETS_DIR`／env 讀，不進 repo。
+- 測試角色：只用 `is_test=1`，不碰 150075；`roster.json` 是固定名單，前後兩輪用同一份名單和 `scenario.mjs`；每個角色只開一個觀看視窗（10 人要 10 個不同角色，41 人要 41 個）；不足時用 `provision.mjs` 走正常註冊／創角補足。劇本需要另行授權的 GM fixture 窗口（≤30 分鐘、寫 START/RESULT、關後確認回 503），不可與其他量測重疊。
+- 以後直接重用這套工具，不要重做。
