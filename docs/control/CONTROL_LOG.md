@@ -1,3 +1,12 @@
+## 2026-10-17 00:40 (UTC+8) G8L-211 DEPLOY RESULT map-server 7b35c385 PASS (new helper #217)
+
+- uncertain: none.
+- result: map-server.exe 2DF5B83A -> 16C933F54C70BC5045B02BA7C1A7B7284B21FF99FA5A0D1BCB548E0AD6BEFB00 (stamp git_7b35c385b007c82d5fff63b8776395bed7792bb4_dirty0_20261016T161821Z); pid 31552 -> 41312; item total 29419 = 29419.
+- offline 11.86 s (old_exit 00:34:10.20 -> ready); stop request -> ready 16.75 s; char_connected 00:34:21.76.
+- online: 3307/5122/6122/6901/8788 listening, 5122 + UDP 39110 owner 41312, one map-server.exe, /api/health 200.
+- backup: E:\codex-task-data\g211-deploy\map\G8L211-map-7b35c38-20261017\prev + rathena\map-server.exe.3ffe7bbe4f974dd78718d512d21d539f.bak. Back-to-main: prod == ghost-island-rathena main 7b35c385 build (main now d6ec39bc with #61, not deployed).
+- acceptance: pending (after dashboard).
+
 ## 2026-10-17 00:38 (UTC+8) G8L-211 DEPLOY START map-server 7b35c385 retry with new helper (#217) model=gpt-6.1-sol effort=high
 
 - same list/source/backup as 00:24 START: map-server.exe 2DF5B83A -> 16C933F54C70BC5045B02BA7C1A7B7284B21FF99FA5A0D1BCB548E0AD6BEFB00 (stamp git_7b35c385..._dirty0_20261016T161821Z). Backup E:\codex-task-data\g211-deploy\map\G8L211-map-7b35c38-20261017\prev + helper .bak. restart-map.ps1 restart detached hidden; item total must stay 29419.
