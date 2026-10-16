@@ -1,3 +1,6 @@
+G8L-211 #219 ROUND8 RESULT + R8 REVIEW FAIL + I-18 BLOCKED_BY_219
+Round8 pushed a7dfb132 (5 files, +82/-11), notify 418/419 1 skip, vitest 326, lint, no-polling, structure staged PASS. Item 5 x20: POST p50/p95 8/18ms, Native (HTTP resp->accepted) 654/875, push 343/392, render 0.2/0.3; submit->screen 1020/1226, 13/20 >1000 -> slow segment Native, stopped per ruling (test config wake=0, effective poll floor 1000ms). rv-web-219-r8 FAIL: MAJOR read-model.mjs:106 old connection last-leave released deletes baseline already admitted by new connection -> pushPending. I-18 log-only PR blocked: needs dashboard.mjs which #219 touches -> to fold into #219. Gate2 run4 running on a7dfb132.
+
 ## 2026-10-16 23:25 (Taipei) G8L-285 RESULT fix MAJOR gap why (Codex 管家)
 - model=grok-bot-executor effort=default; re-reviews model=gpt-6.1-sol effort=high
 - PR #222 fix/G8L-285-combat-log dccc5153 -> de2208c5 -> 82ae56c5 (normal push, no force/amend/merge/deploy).
