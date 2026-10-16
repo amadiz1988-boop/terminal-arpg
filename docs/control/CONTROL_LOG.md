@@ -1,3 +1,5 @@
+[2026-10-16 11:58 +08] G8L-211 REVIEW RESULT Web #211 r7 head=dc5ac7fe logic=ISSUES perf=ISSUES。r6 17 MAJOR：12 FIXED，L4/L5/L10/F2/F3/F4 PARTIAL。六方向 D1/D3/D6 FAIL；斷線 Rc/Rd FAIL。新 MAJOR：full 套用失敗仍解鎖、一般讀取覆蓋較新 wake、延遲測試門檻放寬到約 3.4s、背景分頁暫停 30s 計時；E1 非推送 viewer 5s 全讀、E2 V1 wake 讀取放大、E3 讀取上限 5 導致 41 筆約 2.7s。不可合併。報告 E:\codex-task-data\rv-web-211-r7 model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 11:54:05 (UTC+8) G8L-211 START snapback r14d on dc5ac7fe: fix Codex r7 L4/F3, L5, F4, r12 <1000ms + real local dashboard latency (L10), V1 amplification F2/E2/E3, E1 delta flag default ON + legacy-viewer metric (model=claude-sonnet-5-5 effort=medium fix; verify claude-opus-5-5 effort=medium). Hidden-tab timer unchanged. Normal push, no force/merge/deploy/reviews.
 
 [2026-10-16 11:47 +08] G8L-197 STATUS FIX: Done 為誤標（關 #132 時一併標記），無正式機實測 PASS 紀錄，改回 In Progress model=gpt-6.1-sol effort=high
