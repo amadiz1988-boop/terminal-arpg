@@ -1,3 +1,14 @@
+## 2026-10-16T22:13:02+08:00 | G8L-211 | ROUND6 START
+
+不確定事項：本輪測試與推送尚未執行，全專案進行中分支數未確認。
+工作內容：依 PROMPT6.md 修正 pagehide/pageshow 等待恢復與同 token 接管 taken 兩項 MAJOR，新增隔離回歸並完成指定本機檢查。
+model=gpt-6.1-sol effort=high；依據 E:/codex-task-data/g211-fixC/run6.ps1 的本輪 codex exec 命令列。
+分支：fix/G8L-211-stream-waiting；已知來源 commit：1f630e343dd41131eac1b3f52a092c692443bc65；本輪提交與推送尚未執行。
+部署：不執行；Browser、merge、restart 不執行，依 PROMPT6.md。
+測試：尚未執行；預定 test:g211-notify、vitest、lint、check:no-state-polling、structure budget 與全部 g211 測試。
+下一步：先以既有 fixture 重現兩項缺陷，再最小修正、完整本機驗證、commit 與非 force push，結果寫入 R6.md。
+待決策事項：無新增遊戲內容或功能決策。
+
 G8L-211 #219 ROUND6 START (model=gpt-6.1-sol effort=high)
 Round6 on fix/G8L-211-stream-waiting: (1) app.js:5571 reopen SSE on pageshow while waiting, original 30s deadline + regression test; (2) state-sse-helpers.mjs:148 send taken to old viewer before close on same relay/same token takeover, old tab auto-reconnect 0 + two-tab test. No polling/re-fetch/DB, SUB only. Then sol-high re-review on pushed SHA (rv-web-219-r6); gate2 run2 re-chained to new head. No browser/merge/deploy.
 
