@@ -1,3 +1,6 @@
+G8L-211 FIX C PR #219 REVIEW RESULT (model=gpt-6.1-sol effort=high)
+Review of PR #219 @3defe78a: FAIL, 1 MAJOR (FIX_MINIMAL): app.js:5322 closeStateStream() cancels the 30 s waiting deadline; degraded -> background (statePollMs=0 closes SSE) loses the cap (reproduced: 60 s, no login redirect). Other required behaviours OK; 82 tests pass. Fix round 3 started in hidden Codex window (gpt-6.1-sol high) on the same branch: keep the original deadline across intentional closes, regression test, full local verify, push; then focused re-review.
+
 G8L-211 FIX C PR #219 REVIEW START (model=gpt-6.1-sol effort=high)
 PR #219 opened (fix/G8L-211-stream-waiting head 3defe78a477f900be67fc0cf6cd2d713b85d0231 -> main 121f9de3; 6 runtime files: app.js, state-delta.js, player-web-observability.js, index.html, state-sse.mjs, pa-notify-relay.mjs). Fix C done: waiting instead of disconnect (30 s cap, logged), always SUB, one SNAP per (re)connect, combat-stream 409 stop, telemetry 413 batches. Local verify: g211-notify 401/402 (1 pre-existing skip) incl. real e5a39304 notify harness, vitest 326/326, lint, no-state-polling, structure-budget 11/11. Small read-only review started on remote SHA 3defe78a; output E:\codex-task-data\rv-web-219\REVIEW.md.
 
