@@ -256,7 +256,7 @@ export class StateSseBroker {
     // A client that asks for a full (a locked screen resubscribing) gets one even when its ids are still covered.
     this.requireFull(viewer, last ? 'resume' : viewer.forceFull ? 'resubscribe' : 'connect');
     if (viewer.attachingFull || mirror) this.hotFull(viewer, viewer.attachingFull || mirror, viewer.wantFull);
-    else this.relay.requestSnapshot(viewer.characterId);
+    else this.relay.requestSnapshot(viewer.characterId, { connect: true });
   }
   detach(viewer) {
     if (!viewer.relayAttached) return;

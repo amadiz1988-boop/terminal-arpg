@@ -112,3 +112,26 @@ test('replay-null + no mirror requests at most one snapshot per connect, never o
     assert.equal(h.reads(), 0);
   } finally { h.close(); }
 });
+
+test('same token + no mirror reconnects within 100ms each send exactly one SNAP, with none on ticks/gap/delta/drain', async () => {
+  const h = brokerRig();
+  try {
+    h.open({ resume: true, forceFull: true });
+    assert.deepEqual(h.transport.snapshots, [7]);
+    for (let i = 1; i <= 4; i++) {
+      await h.advance(25);
+      const r = h.open({ resume: true, forceFull: true });
+      assert.equal(h.transport.snapshots.length, i + 1, 'exactly one SNAP per rapid reconnect');
+      const v = [...h.broker.viewers][0];
+      h.transport.emit(delta(i)); await h.broker.tick();
+      r.write = () => false; h.broker.write(v, ': congested\n\n');
+      r.write = () => true; r.emit('drain');
+      assert.equal(h.transport.snapshots.length, i + 1, 'no delta/tick/drain SNAP');
+    }
+    assert.equal(h.transport.calls.length, 1, 'same upstream token/channel reused');
+    h.transport.emit(full(20)); h.transport.emit(delta(23));
+    for (let i = 0; i < 10; i++) { await h.advance(3000); h.transport.emit(delta(24 + i)); }
+    assert.equal(h.transport.snapshots.length, 5, 'no gap or timed SNAP retries');
+    assert.equal(h.reads(), 0);
+  } finally { h.close(); }
+});

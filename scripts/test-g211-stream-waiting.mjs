@@ -20,17 +20,17 @@ function extract(name) {
 }
 function browser() {
   let now = 1_000_000, next = 0;
-  const timers = new Map(), sources = [], redirects = [];
+  const timers = new Map(), sources = [], redirects = [], visibilityListeners = [];
   class Source {
     constructor() { this.readyState = 1; this.listeners = new Map(); sources.push(this); }
     addEventListener(type, fn) { this.listeners.set(type, fn); }
-    emit(type, data) { this.listeners.get(type)?.({ data: JSON.stringify(data) }); }
+    emit(type, data) { if (this.readyState !== 2) this.listeners.get(type)?.({ data: JSON.stringify(data) }); }
     close() { this.readyState = 2; this.onclose?.(); }
   }
   const c = vm.createContext({ console, URLSearchParams, AbortController, EventSource: Source, fetch() {},
     crypto: { randomUUID: () => 'page.token' },
     Date: class extends Date { static now() { return now; } },
-    document: { hidden: false, visibilityState: 'visible' },
+    document: { hidden: false, visibilityState: 'visible', addEventListener(type, fn) { if (type === 'visibilitychange') visibilityListeners.push(fn); } },
     location: { assign: url => redirects.push(url) },
     setTimeout(fn, ms) { const id = ++next; timers.set(id, { fn, at: now + ms }); return id; },
     clearTimeout(id) { timers.delete(id); },
@@ -46,7 +46,8 @@ function browser() {
     const authenticated = true, policyForInterest = () => ({ statePollMs: document.hidden ? 0 : 5000 });
     const webViewerId = 'viewer', ObservationInterest = { NO_WEB: 'none', COMBAT_PAGE: 'combat' };
     let lastState = { character: { charId: 7 }, derived: { hp: 9 } };
-    const currentWebInterest = () => 'combat', setInventoryLoading = () => {};
+    let interest = 'combat';
+    const currentWebInterest = () => interest, setInventoryLoading = () => {};
     const stateStreamSession = StateDelta.createStreamSession(() => 'page.token');
     const connectionLock = StateDelta.createConnectionLock({ isVisible: () => !document.hidden,
       onTimeout: () => location.assign('/?disconnected=1') });
@@ -57,13 +58,17 @@ function browser() {
       fullState: p => { lastState = p; }, reconnect() {} });
     ${app.includes('const stateStreamWaiting =') ? app.slice(app.indexOf('const stateStreamWaiting ='), app.indexOf('// A dropped push stream locks')) : 'const stateStreamWaiting = { waiting: () => false };'}
     ${extract('closeStateStream')}
+    ${extract('reopenStateStream')}
     ${extract('openStateStream')}
     ${extract('restartStatePolling')}
+    ${app.slice(app.indexOf("document.addEventListener('visibilitychange', () => {"), app.indexOf('// Opt-in per-hop trace'))}
     openStateStream();
     this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting() });
     this.lock = () => connectionLock.lost();
-    this.visibility = hidden => { document.hidden = hidden; document.visibilityState = hidden ? 'hidden' : 'visible'; restartStatePolling(); };
+    this.visibility = hidden => { document.hidden = hidden; document.visibilityState = hidden ? 'hidden' : 'visible'; document.dispatchVisibility(); restartStatePolling(); };
+    this.interest = value => { interest = value; restartStatePolling(); };
   `, c);
+  c.document.dispatchVisibility = () => visibilityListeners.forEach(fn => fn());
   return { c, sources, redirects, realStateEventSource, source: sources[0], now: () => now,
     elapse(ms) { now += ms; }, // Suspended background: wall time passes before queued callbacks run.
     async advance(ms, broker) {
@@ -142,7 +147,7 @@ test('degraded restores a prior drop lock; a real onerror still closes and locks
 test('degraded -> 20s -> background preserves the original deadline and redirects by 30s', async () => {
   const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
   await b.advance(20_000); b.c.visibility(true);
-  assert.equal(b.source.readyState, 2);
+  assert.equal(b.source.readyState, 1);
   assert.equal(b.c.inspect().waiting, true);
   await b.advance(9999); assert.deepEqual(b.redirects, []);
   await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
@@ -154,7 +159,7 @@ test('degraded -> background -> foreground -> full before the deadline ends wait
   await b.advance(20_000); b.c.visibility(true);
   await b.advance(5000); b.c.visibility(false);
   const resumed = b.sources.at(-1);
-  assert.notEqual(resumed, b.source);
+  assert.equal(resumed, b.source);
   resumed.emit('degraded', { reason: 'no_mirror' });
   await b.advance(4000);
   resumed.emit('full', full(1, { hp: [4, 10] }));
@@ -164,7 +169,7 @@ test('degraded -> background -> foreground -> full before the deadline ends wait
   assert.deepEqual(b.redirects, []);
   assert.equal(b.c.inspect().locked, false);
 });
-test('replacement stream degraded cannot restart the original waiting deadline', async () => {
+test('visibility switches and duplicate degraded cannot restart the original waiting deadline', async () => {
   const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
   await b.advance(20_000); b.c.visibility(true);
   await b.advance(5000); b.c.visibility(false);
@@ -172,6 +177,38 @@ test('replacement stream degraded cannot restart the original waiting deadline',
   await b.advance(4999); assert.deepEqual(b.redirects, []);
   await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
   assert.equal(resumed.readyState, 2);
+});
+test('waiting 20s -> background -> Native full at 25s applies on the same SSE, then background policy resumes without login', async () => {
+  const h = await rig(); try {
+    await h.b.advance(1500, h.broker);
+    await h.b.advance(20_000, h.broker); h.b.c.visibility(true);
+    assert.equal(h.b.source.readyState, 1);
+    assert.equal(h.transport.subs.has(7), true, 'upstream remains subscribed');
+    assert.equal(h.relay.channels.get(7).refs, 1);
+    await h.b.advance(5000, h.broker);
+    h.transport.emit(full(1, { hp: [4, 10] }));
+    assert.equal(h.b.c.inspect().state.derived.hp, 4);
+    assert.equal(h.b.c.inspect().waiting, false);
+    assert.equal(h.b.sources.length, 1, 'wait uses the original SSE');
+    assert.equal(h.b.source.readyState, 2, 'full ends wait and restores background close policy');
+    assert.equal(h.transport.subs.has(7), false);
+    await h.b.advance(60_000, h.broker);
+    assert.deepEqual(h.b.redirects, []);
+    h.b.c.visibility(false);
+    assert.equal(h.b.sources.length, 2, 'foreground can open normally after waiting ends');
+    assert.equal(h.reads(), 0);
+  } finally { h.close(); }
+});
+test('waiting tab/interest switches retain the SSE and deadline, then apply the latest interest after full', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+  await b.advance(20_000); b.c.interest('inventory'); b.c.interest('none');
+  assert.equal(b.source.readyState, 1); assert.equal(b.sources.length, 1);
+  await b.advance(5000); b.source.emit('full', full(1, { hp: [4, 10] }));
+  assert.equal(b.c.inspect().state.derived.hp, 4);
+  assert.equal(b.c.inspect().waiting, false);
+  assert.equal(b.source.readyState, 2, 'NO_WEB policy restored after full');
+  await b.advance(60_000); assert.deepEqual(b.redirects, []);
+  b.c.interest('inventory'); assert.equal(b.sources.length, 2);
 });
 test('foreground checks an elapsed deadline even when background callbacks were suspended', async () => {
   const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });

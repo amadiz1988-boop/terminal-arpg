@@ -5319,7 +5319,6 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
 function closeStateStream() {
-  // Visibility/interest changes close transport only; full or a real drop ends the wait.
   stateStream?.close();
   stateStream = null;
 }
@@ -5434,7 +5433,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   if (stateStreamSession.isTaken()) return;
   if (stateStreamResubscribe?.waiting()) return;
   if (document.hidden && connectionLock?.isLocked()) return;
-  if (stateStream && stateStreamInterest === interest) return;
+  if (stateStream && (stateStreamWaiting.waiting() || stateStreamInterest === interest)) return;
   closeStateStream();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB) {
     stateStreamResubscribe?.reset();
@@ -5482,11 +5481,11 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (typeof reportPushApplyFailure === 'function') reportPushApplyFailure('PUSH_FRAME_FAILED', error);
       }
       if (type === 'full' && result === 'full' && pushApplyFailed) pushApplyFailed = false;
-      const validFull = type === 'full' && result === 'full';
+      const validFull = type === 'full' && result === 'full', finishedWaiting = validFull && stateStreamWaiting.waiting();
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
       if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
-      if (validFull) connectionLock?.restored();
+      if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling(); }
       else if (type === 'gone' && stateStream === stream) {
         closeStateStream();
         connectionDropped();
@@ -5569,7 +5568,7 @@ function restartStatePolling() {
   streamWatchdog = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
     return closeStateStream();
-  if (stateStreamSession.isTaken()) return;
+  if (stateStreamSession.isTaken() || stateStreamWaiting.expireIfDue() || stateStreamWaiting.waiting()) return;
   const interval = policyForInterest().statePollMs;
   if (!interval) return closeStateStream();
   openStateStream();

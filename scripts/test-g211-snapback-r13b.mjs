@@ -332,6 +332,7 @@ function lockedReaders() {
   const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     connectionLock: { isLocked: () => state.locked }, stateRefreshInFlight: null, stateRefreshInFlightFull: false,
     stateStreamSession: { isTaken: () => false, generation: () => 0, isRejected: () => false },
+    stateStreamWaiting: { expireIfDue: () => false, waiting: () => false },
     stateDeltaClient: { version: () => 0, authoritative: (x) => x }, currentWebInterest: () => 'COMBAT_PAGE',
     api: async (url) => { urls.push(url); return { startedAt: 0, needsCharacter: true }; },
     lastState: { grindTarget: { mapId: 'zz' } }, Date, performance, setTimeout, Promise,

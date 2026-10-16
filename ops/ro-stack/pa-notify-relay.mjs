@@ -363,11 +363,12 @@ export class PaNotifyRelay {
     return channel.ring.filter((entry) => entry.seq > lastSeq);
   }
 
-  requestSnapshot(characterId) {
+  requestSnapshot(characterId, { connect = false } = {}) {
     const channel = this.channels.get(characterId);
     if (!channel || channel.gone) return false;
     const now = this.clock();
-    if (channel.lastSnapshotAt && now - channel.lastSnapshotAt < this.snapshotRetryMs) return false;
+    // Each SSE connect gets one request even when the previous connection just asked.
+    if (!connect && channel.lastSnapshotAt && now - channel.lastSnapshotAt < this.snapshotRetryMs) return false;
     channel.lastSnapshotAt = now;
     this.metrics.snapshots += 1;
     return this.transport.requestSnapshot(characterId);
