@@ -1560,6 +1560,8 @@ let stateStreamSession = null;
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
+const GAME_ENTRY_TIMEOUT_MS = 8_000;
+const OAUTH_BEGIN_TIMEOUT_MS = 8_000;
 const api = async (url, options = {}) => {
   // While the push stream is down the screen is locked: no state-changing request leaves the page, whatever the UI does.
   if (connectionLock?.isLocked() && String(options.method ?? 'GET').toUpperCase() !== 'GET')
@@ -5315,12 +5317,15 @@ function eventApiUrl({ cursor = eventCursor, forceHigh = false } = {}) {
   return `/api/events?${parameters}`;
 }
 
-function reportWebPresence(interest = currentWebInterest(), keepalive = false) {
+function reportWebPresence(interest = currentWebInterest(), keepalive = false, timeoutMs = 0) {
   if (!authenticated || stateStreamSession?.isTaken()) return Promise.resolve();
+  const controller = timeoutMs > 0 ? new AbortController() : null;
+  const abortTimer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   return fetch('/api/web-presence', {
     method: 'POST',
     cache: 'no-store',
     keepalive,
+    ...(controller ? { signal: controller.signal } : {}),
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       viewerId: webViewerId,
@@ -5331,7 +5336,8 @@ function reportWebPresence(interest = currentWebInterest(), keepalive = false) {
     .then((response) => {
       if (!response.ok) throw new Error('Web presence update failed');
     })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => clearTimeout(abortTimer));
 }
 
 const webActivityHeartbeatMs = 25000;
@@ -5567,6 +5573,7 @@ connectionLock = globalThis.StateDelta?.createConnectionLock({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (id) => clearTimeout(id),
   deadlineMs: CONNECTION_LOCK_DEADLINE_MS,
+  isVisible: () => document.visibilityState !== 'hidden',
   onChange: paintConnectionLock,
   onTimeout: () => location.assign('/?disconnected=1'),
 });
@@ -5604,9 +5611,19 @@ document.addEventListener('visibilitychange', () => {
     reopenStateStream(stateDeltaClient?.lastId() ?? null);
 });
 // A degraded stream is closed (stateStream null): only visible tabs retry; hidden stops, visible resumes with a fresh short delay.
+// While locked and hidden the 30 s deadline pauses and nothing reconnects; coming back reconnects once at once (a fresh
+// deadline and a backoff restarted from 1 s if that try fails; a full unlocks).
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stateStreamResubscribe?.hidden();
-  else if (!stateStream && !stateStreamSession.isTaken()) stateStreamResubscribe?.visible();
+  if (document.hidden) {
+    stateStreamResubscribe?.hidden();
+    connectionLock?.pause();
+  } else if (!stateStream && !stateStreamSession.isTaken()) {
+    if (connectionLock?.isLocked()) {
+      stateStreamResubscribe?.reset();
+      connectionLock.resume();
+      openStateStream(stateDeltaClient?.lastId() ?? null);
+    } else stateStreamResubscribe?.visible();
+  }
 });
 // Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
 function traceStatePush(type, event, receivedAt) {
@@ -9184,12 +9201,15 @@ const googleMessages = {
 };
 const releaseReauthPendingKey = 'ghost-island.release-reauth-pending.v1';
 let releaseReauthVerified = false;
+let disconnectedReturn = false;
 function oauthReturnNotice() {
   const params = new URLSearchParams(location.search);
   if (params.get('disconnected') === '1') {
-    // Sent here by the connection lock after 30 s without a full: show why, and drop the marker so a reload is clean.
+    // Sent here by the connection lock after 30 s without a full: drop the marker so a reload is clean, and go straight
+    // back into the character if the session is still valid (the down message is shown only while the server is unhealthy).
     history.replaceState({}, document.title, location.pathname);
-    return LOGIN_DOWN_MESSAGE;
+    disconnectedReturn = true;
+    return null;
   }
   const google = params.get('google');
   const discord = params.get('discord');
@@ -9202,11 +9222,25 @@ function oauthReturnNotice() {
   }
   return discordReturnNotice();
 }
+// Starting OAuth must not hang: the begin call aborts after OAUTH_BEGIN_TIMEOUT_MS and reports the server-down message; the
+// buttons that started it are disabled meanwhile and always re-enabled.
+async function guardedOAuthBegin(buttons, begin, showError) {
+  const controls = buttons.map((id) => $(id)).filter(Boolean);
+  for (const control of controls) control.disabled = true;
+  try {
+    await begin();
+  } catch (error) {
+    showError(entryErrorMessage(error));
+  } finally {
+    for (const control of controls) control.disabled = false;
+  }
+}
 async function beginOAuthAccountAction(provider, action) {
   const result = await api(`/api/account/${provider}/${action}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: '{}',
+    timeoutMs: OAUTH_BEGIN_TIMEOUT_MS,
   });
   if (!result.authorizationUrl) throw new Error('驗證尚未就緒');
   location.assign(result.authorizationUrl);
@@ -9216,6 +9250,7 @@ async function beginDiscordLink() {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: '{}',
+    timeoutMs: OAUTH_BEGIN_TIMEOUT_MS,
   });
   if (!result.authorizationUrl) throw new Error('Discord 綁定尚未就緒');
   location.assign(result.authorizationUrl);
@@ -9429,7 +9464,7 @@ function applyGameEntryBootstrap(bootstrap) {
 async function loadGameEntryLeanState(latencyTrace) {
   const incoming = await api(
     `/api/state?view=entry&interest=${encodeURIComponent(ObservationInterest.COMBAT_PAGE)}`,
-    { latencyTrace },
+    { latencyTrace, timeoutMs: GAME_ENTRY_TIMEOUT_MS },
   );
   return applyGameEntryLeanState(normalizeGameEntryState(incoming));
 }
@@ -9522,7 +9557,13 @@ async function enter(latencyTrace = null, autoEnter = false) {
   authenticated = Boolean(session.account);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
   syncSupportDebugBanner(session.supportSession);
-  const returnNotice = oauthReturnNotice();
+  let returnNotice = oauthReturnNotice();
+  // Back from the 30 s redirect with a healthy server and a valid session: straight into the character, never stopping at character select.
+  if (disconnectedReturn) {
+    disconnectedReturn = false;
+    if (health.ok === true) autoEnter = true;
+    else if (session.account) returnNotice = LOGIN_DOWN_MESSAGE;
+  }
   syncDiscordUi(session.discord);
   syncGoogleUi(session.google);
   accountCredentials = session.credentials ?? accountCredentials;
@@ -9624,13 +9665,21 @@ async function enter(latencyTrace = null, autoEnter = false) {
   show($('#auth'));
   show($('#loginForm'), false);
   show($('#characterForm'), false);
-  show($('#characterSelectForm'));
+  show($('#characterSelectForm'), !autoEnter); // auto-entry goes straight into the game: character select is never shown
   show($('#game'), false);
   setAuthLoading(false);
   void hydrateCharacterSelectionEquipment(character.charId);
   if (releaseReauthVerified && sessionStorage.getItem(releaseReauthPendingKey)) openCharacterRelease();
   void loadAccountAudio();
-  if (autoEnter) await enterGame(latencyTrace); else scheduleGameplayModuleWarmup();
+  if (autoEnter) {
+    try {
+      await enterGame(latencyTrace);
+    } catch (error) {
+      // enterGame already put the entry screen back; show the character select with the error so it can be retried.
+      show($('#characterSelectForm'));
+      $('#characterSelectError').textContent = entryErrorMessage(error);
+    }
+  } else scheduleGameplayModuleWarmup();
 }
 const persistentLifeState = { charId: null, data: null, timelineOpen: false };
 
@@ -9781,7 +9830,22 @@ async function dismissPersistentLife() {
   }
 }
 
+// A network failure or timeout while entering/starting something reads as the same server-down message as the login page.
+function entryErrorMessage(error) {
+  const serverDown = error?.code === 'SERVER_UNREACHABLE' || error?.name === 'TypeError' || error?.name === 'AbortError';
+  return serverDown ? LOGIN_DOWN_MESSAGE : (error?.message || LOGIN_DOWN_MESSAGE);
+}
 async function enterGame(latencyTrace = null) {
+  try {
+    await enterGameUnguarded(latencyTrace);
+  } catch (error) {
+    // Failed (timeout/unreachable/...): back to the entry screen so the player is not left on an empty game view.
+    show($('#game'), false);
+    show($('#auth'));
+    throw error;
+  }
+}
+async function enterGameUnguarded(latencyTrace = null) {
   resetNativeLog(gameEntryBootstrap?.character?.charId);
   resetCompletedQuestSection();
   show($('#auth'), false);
@@ -9799,7 +9863,7 @@ async function enterGame(latencyTrace = null) {
   selectChatChannel(currentChatChannel);
   selectChatSendChannel(currentChatSendChannel);
   await Promise.all([
-    reportWebPresence(ObservationInterest.COMBAT_PAGE),
+    reportWebPresence(ObservationInterest.COMBAT_PAGE, false, GAME_ENTRY_TIMEOUT_MS),
     loadGameEntryLeanState(latencyTrace),
   ]);
   void refreshPersistentLife(gameEntryBootstrap?.character?.charId);
@@ -9965,8 +10029,8 @@ $('#googleLoginButton')?.addEventListener('click', () => {
   location.assign('/auth/google');
 });
 $('#googleLinkButton')?.addEventListener('click', () => {
-  void beginOAuthAccountAction('google', 'link').catch((error) => {
-    $('#googleSettingsNotice').textContent = error.message;
+  void guardedOAuthBegin(['#googleLinkButton'], () => beginOAuthAccountAction('google', 'link'), (message) => {
+    $('#googleSettingsNotice').textContent = message;
   });
 });
 $('#googleUnlinkButton')?.addEventListener('click', async () => {
@@ -9982,13 +10046,13 @@ $('#googleUnlinkButton')?.addEventListener('click', async () => {
   }
 });
 $('#discordRequiredLink')?.addEventListener('click', () => {
-  void beginDiscordLink().catch((error) => {
-    $('#discordRequiredMessage').textContent = error.message;
+  void guardedOAuthBegin(['#discordRequiredLink'], beginDiscordLink, (message) => {
+    $('#discordRequiredMessage').textContent = message;
   });
 });
 $('#discordLinkButton')?.addEventListener('click', () => {
-  void beginDiscordLink().catch((error) => {
-    $('#discordSettingsNotice').textContent = error.message;
+  void guardedOAuthBegin(['#discordLinkButton'], beginDiscordLink, (message) => {
+    $('#discordSettingsNotice').textContent = message;
   });
 });
 $('#discordUnlinkButton')?.addEventListener('click', async () => {
@@ -10224,9 +10288,9 @@ $('#selectRelease').onclick = openCharacterRelease;
 for (const [id, provider] of [['#characterReleaseGoogle', 'google'], ['#characterReleaseDiscord', 'discord']])
   $(id).onclick = () => {
     sessionStorage.setItem(releaseReauthPendingKey, '1');
-    void beginOAuthAccountAction(provider, 'reauth').catch((error) => {
+    void guardedOAuthBegin(['#characterReleaseGoogle', '#characterReleaseDiscord'], () => beginOAuthAccountAction(provider, 'reauth'), (message) => {
       sessionStorage.removeItem(releaseReauthPendingKey);
-      $('#characterReleaseError').textContent = error.message;
+      $('#characterReleaseError').textContent = message;
     });
   };
 $('#characterReleaseCancel').onclick = closeCharacterRelease;
@@ -10291,7 +10355,7 @@ $('#characterSelectForm').onsubmit = async (event) => {
     await enterGame(entryTrace);
     $('#characterSelectError').textContent = '';
   } catch (error) {
-    $('#characterSelectError').textContent = error.message;
+    $('#characterSelectError').textContent = entryErrorMessage(error);
   } finally {
     $('#selectEnter').disabled = false;
     void completeLatencyInteraction(entryTrace, { visibleTarget: 'game' });
@@ -11656,7 +11720,7 @@ async function returnToWorldTreePage() {
   } catch (error) {
     show($('#game'), false);
     show($('#auth'));
-    $('#characterSelectError').textContent = error.message;
+    $('#characterSelectError').textContent = entryErrorMessage(error);
     return;
   }
   document.querySelector('[data-tab="quests"]')?.dispatchEvent(

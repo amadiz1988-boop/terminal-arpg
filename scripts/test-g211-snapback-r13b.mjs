@@ -231,7 +231,7 @@ function loginContext({ health, sessionError = null }) {
     LOGIN_REQUEST_TIMEOUT_MS: 8000,
   });
   vm.runInContext(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('async function readLoginHealth(', 'async function hydrateCharacterSelectionEquipment')}`, c);
-  vm.runInContext(slice('function oauthReturnNotice()', 'async function beginOAuthAccountAction'), c);
+  vm.runInContext('let disconnectedReturn = false;' + slice('function oauthReturnNotice()', 'async function beginOAuthAccountAction'), c);
   vm.runInContext(slice('// The light follows the health check result', "  if (session.discord?.accessGate) {") + '}', c);
   return { c, $ };
 }
@@ -248,11 +248,11 @@ test('login page: the server light is red when the health check says down, green
   assert.equal(ok.$('#authError').textContent, '');
 });
 
-test('login page: the redirect param only sets the message; the light still comes from the health check', async () => {
+test('login page: the redirect param adds no message of its own; the light and message follow the health check', async () => {
   const healthy = loginContext({ health: { ok: true } });
   healthy.c.location.search = '?disconnected=1';
   await vm.runInContext('enter()', healthy.c);
-  assert.equal(healthy.$('#authError').textContent, 'DOWN', 'message shown after the redirect');
+  assert.equal(healthy.$('#authError').textContent, '', 'r14: healthy and no session: the normal login form, no message');
   assert.equal(healthy.$('#loginServerStatus').dataset.state, 'ok', 'a healthy server is not painted red just because of the param');
   const broken = loginContext({ health: { ok: false } });
   broken.c.location.search = '?disconnected=1';

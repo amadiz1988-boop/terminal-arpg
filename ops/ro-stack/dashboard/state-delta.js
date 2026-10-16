@@ -309,21 +309,36 @@
 
   // The push stream dropped (error/close/gone/degraded): the screen is locked until a full arrives again. Tracks the current
   // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
-  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000, onChange = () => {}, onTimeout = () => {} } = {}) {
-    let locked = false, attempts = 0, timer = null;
+  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
+    let locked = false, attempts = 0, timer = null, probing = false;
+    const arm = () => {
+      clearTimer(timer);
+      timer = setTimer(() => { timer = null; if (locked && isVisible()) onTimeout(); }, deadlineMs);
+    };
     return {
       lost() {
         // Already locked: a reconnect attempt failed and the next one is being scheduled (attempt number N+1).
-        if (locked) { attempts += 1; onChange({ locked, attempts }); return false; }
+        if (locked) {
+          attempts += 1;
+          // The immediate try made on returning to the foreground failed: the deadline restarts from this failure.
+          if (probing) { probing = false; if (isVisible()) arm(); }
+          onChange({ locked, attempts });
+          return false;
+        }
         // First drop: the first reconnect attempt (number 1) is scheduled at once, so the text never says 0.
+        // A hidden tab keeps the lock but does not start the deadline; resume() starts it.
         locked = true; attempts = 1;
-        timer = setTimer(() => { timer = null; if (locked) onTimeout(); }, deadlineMs);
+        if (isVisible()) arm();
         onChange({ locked, attempts });
         return true;
       },
+      // The tab went to the background: the deadline stops (no redirect while nobody looks).
+      pause() { if (!locked) return false; clearTimer(timer); timer = null; probing = false; return true; },
+      // The tab is visible again and one immediate reconnect is made: a fresh deadline starts now (and restarts if that try fails).
+      resume() { if (!locked) return false; probing = true; arm(); return true; },
       restored() {
         if (!locked) return false;
-        locked = false; attempts = 0; clearTimer(timer); timer = null;
+        locked = false; attempts = 0; probing = false; clearTimer(timer); timer = null;
         onChange({ locked, attempts });
         return true;
       },
