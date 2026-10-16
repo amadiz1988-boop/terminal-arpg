@@ -1,3 +1,7 @@
+## 2026-10-16 09:12:53 (UTC+8) G8L-257 DEPLOY RESULT i4 ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs (main 004a379f) - PASS (START 09:12:32)
+
+- Prod file is now 09CBA9AC, the same as stage. Backup 7C20EC88 is in E:\codex-task-data\g257-deploy206\backup\persistent-agent__teleport-request-dedupe.mjs.
+
 ## 2026-10-16 09:12:32 (UTC+8) G8L-257 DEPLOY START i4 ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs from main 004a379f (static, no restart)
 
 Whole file from main (stage 09CBA9AC). Prod 7C20EC88 equals pre-merge main, so the only change is #206. Backup of only this file goes to E:\codex-task-data\g257-deploy206\backup. Item 4/5, detached. No other DEPLOY START is open (G8L-112 FxOff RESULT 08:40). Rollback: restore the backup.
