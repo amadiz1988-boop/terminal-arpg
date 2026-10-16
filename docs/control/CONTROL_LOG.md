@@ -1,3 +1,5 @@
+[2026-10-16 11:27 +08] G8L-211 REVIEW RESULT Native #55 r2 head=8e5a3f3 logic=ISSUES(6 MAJOR) perf=ISSUES(4 MAJOR/1 MINOR) model=gpt-6.1-sol effort=high reports=E:\codex-task-data\rv-native-55-r2. MAJOR: 方向1 換圖/換目標整包推；方向3 巡查無每輪上限；方向5/6 缺證據；重連快照未送真實物品紀錄；移除 reconcile 後補給/回掛機相位無 hook；轉蛋後 INVENTORY 未標記。
+
 [2026-10-16 11:25 +08] G8L-257 REVIEW RESULT PR ghost-island-rathena#57 head=be0a0bd5 logic=CLEAN perf=ISSUES(MAJOR0/MINOR1: mob-drop-zeny-source-harness 37/0->35/2，fixture 讀正式版 mob_db，需固定換 Zeny 前 fixture) model=gpt-6.1-sol effort=high reports=E:\codex-task-data\g257-align\rv-57
 
 [2026-10-16 11:23 +08] G8L-257 REVIEW START PR ghost-island-rathena#58 head=7f226796 logic+perf model=gpt-6.1-sol effort=high out=E:\codex-task-data\g257-align\rv-58
