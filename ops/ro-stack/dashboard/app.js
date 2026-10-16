@@ -1491,7 +1491,6 @@ window.__webLatencyTrace = Object.freeze({
   clear: () => webLatencyTrace.records.splice(0),
 });
 let stateStreamSession = null;
-let loginConnectionRetry = null;
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
@@ -1499,8 +1498,7 @@ const GAME_ENTRY_TIMEOUT_MS = 8_000;
 const OAUTH_BEGIN_TIMEOUT_MS = 8_000;
 const api = async (url, options = {}) => {
   // While the push stream is down the screen is locked: no state-changing request leaves the page, whatever the UI does.
-  const loginAttempt = (String(url) === '/api/account' && options.method === 'POST') || String(url) === '/api/session?view=entry';
-  if (connectionLock?.isLocked() && !(loginAttempt && options.connectionRetry) && String(options.method ?? 'GET').toUpperCase() !== 'GET')
+  if (connectionLock?.isLocked() && String(options.method ?? 'GET').toUpperCase() !== 'GET')
     throw new Error('連線中斷，請等待重新連線');
   // Nor is /api/state read while locked (waitForState and other one-shot readers): recovery comes only from the push stream.
   if (connectionLock?.isLocked() && /^\/api\/state(?:[?#]|$)/.test(String(url)))
@@ -1517,7 +1515,6 @@ const api = async (url, options = {}) => {
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
-  delete requestOptions.connectionRetry;
   let abortTimer = null;
   if (timeoutMs > 0) {
     // Login-side requests must never hang: abort after timeoutMs and report the same down message as a failed request.
@@ -1603,11 +1600,6 @@ const api = async (url, options = {}) => {
     error.code = data.code ?? serverError;
     error.payload = data;
     error.retryAfterMs = r.status === 503 ? (globalThis.StateDelta?.retryAfterMs(r.headers.get('retry-after')) ?? 0) : 0;
-    if (loginAttempt && r.status === 503 && error.code === 'DB_QUEUE_FULL' && !options.connectionRetry && connectionLock) {
-      loginConnectionRetry = globalThis.StateDelta.createAttemptRetry({firstError: error, lock: connectionLock,
-        isVisible: () => !document.hidden, attempt: () => api(url, {...options, connectionRetry: true})});
-      try { return await loginConnectionRetry.promise; } finally { loginConnectionRetry = null; }
-    }
     throw error;
   }
   return data;
@@ -5342,7 +5334,7 @@ connectionLock = globalThis.StateDelta?.createConnectionLock({
   deadlineMs: CONNECTION_LOCK_DEADLINE_MS,
   isVisible: () => document.visibilityState !== 'hidden',
   onChange: paintConnectionLock,
-  onTimeout: () => { closeStateStream(); stateStreamResubscribe?.reset(); if (typeof loginConnectionRetry !== 'undefined') loginConnectionRetry?.cancel(); location.assign('/?disconnected=1'); },
+  onTimeout: () => { closeStateStream(); stateStreamResubscribe?.reset(); location.assign('/?disconnected=1'); },
 });
 const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   reopen: () => {
@@ -5387,10 +5379,6 @@ document.addEventListener('visibilitychange', () => {
 });
 // Hidden pauses recovery; foreground resumes once, respecting Retry-After.
 document.addEventListener('visibilitychange', () => {
-  if (typeof loginConnectionRetry !== 'undefined' && loginConnectionRetry) {
-    if (document.hidden) loginConnectionRetry.hidden(); else loginConnectionRetry.visible();
-    return;
-  }
   if (document.hidden) {
     stateStreamResubscribe?.hidden();
     connectionLock?.pause();
@@ -11745,35 +11733,26 @@ document.addEventListener('dblclick', async (event) => {
     if (experience) experience.visibleAt = performance.now();
   }
   try {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      if (inventoryLoading) return;
-      try {
-        await api('/api/item-action', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          latencyTrace: experience,
-          body: JSON.stringify({
-            action,
-            binId: trackedIdentity.binId,
-            itemKey: trackedIdentity.itemKey,
-            inventoryIndex: trackedIdentity.inventoryIndex ?? undefined,
-            inventoryGeneration: Number.isInteger(before?.inventoryGeneration)
-              ? before.inventoryGeneration
-              : undefined,
-            targetBinId: action === 'card' ? identity.binId : undefined,
-            targetItemKey: action === 'card' ? identity.itemKey : undefined,
-            targetInventoryIndex: action === 'card'
-              ? (identity.inventoryIndex ?? undefined)
-              : undefined,
-            ...characterCommandMeta('inventory'),
-          }),
-        });
-        break;
-      } catch (error) {
-        if (error.status !== 409 || attempt === 2) throw error;
-        await refresh({ full: true });
-      }
-    }
+    await api('/api/item-action', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      latencyTrace: experience,
+      body: JSON.stringify({
+        action,
+        binId: trackedIdentity.binId,
+        itemKey: trackedIdentity.itemKey,
+        inventoryIndex: trackedIdentity.inventoryIndex ?? undefined,
+        inventoryGeneration: Number.isInteger(before?.inventoryGeneration)
+          ? before.inventoryGeneration
+          : undefined,
+        targetBinId: action === 'card' ? identity.binId : undefined,
+        targetItemKey: action === 'card' ? identity.itemKey : undefined,
+        targetInventoryIndex: action === 'card'
+          ? (identity.inventoryIndex ?? undefined)
+          : undefined,
+        ...characterCommandMeta('inventory'),
+      }),
+    });
     setItemActionNotice('指令已送出，伺服器確認中');
     item.classList.remove('pending');
     const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey);

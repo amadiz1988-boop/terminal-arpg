@@ -189,74 +189,8 @@ test('r14e7 fetch stream parses fragmented UTF8/CRLF and multi-line data, closes
   assert.equal(received[0].lastEventId, 'e:1'); assert.equal(stream.readyState, 2);
 });
 
-test('r14e7 login Retry-After uses existing backoff, counts attempts, returns to login at 30s, cancels all work', async () => {
-  const time = clock(), attempts = [], pages = []; let tries = 1, retry;
-  const lock = D.createConnectionLock({...time, isVisible: () => true,
-    onChange: state => attempts.push(state.attempts), onTimeout() {retry.cancel(); pages.push('/?disconnected=1');}});
-  const error = {status: 503, retryAfterMs: 7000};
-  retry = D.createAttemptRetry({...time, random: () => 0, lock, firstError: error, isVisible: () => true,
-    attempt: async () => {tries++; throw error;}});
-  const result = retry.promise.catch(e => e.message);
-  assert.equal(lock.isLocked(), true); assert.deepEqual(attempts, [1]);
-  await time.tick(6999); assert.equal(tries, 1);
-  await time.tick(1); assert.equal(tries, 2); assert.equal(attempts.at(-1), 2);
-  await time.tick(23000); assert.deepEqual(pages, ['/?disconnected=1']);
-  assert.equal(await result, 'connection_attempt_expired');
-  const gaveUp = tries; await time.tick(120000); assert.equal(tries, gaveUp); assert.equal(time.pending.size, 0);
-});
-
-test('r14e7 successful retry cancels deadline; Retry-After above the budget yields zero retries', async () => {
-  for (const wait of [2000, 31000]) {
-    const time = clock(); let tries = 1, expired = 0, retry;
-    const lock = D.createConnectionLock({...time, onTimeout() {expired++; retry.cancel();}});
-    retry = D.createAttemptRetry({...time, random: () => 0, lock, firstError: {status: 503, retryAfterMs: wait},
-      isVisible: () => true, attempt: async () => {tries++; return 'connected';}});
-    const result = retry.promise.catch(e => e.message);
-    await time.tick(30000);
-    assert.equal(await result, wait < 30000 ? 'connected' : 'connection_attempt_expired');
-    assert.equal(tries, wait < 30000 ? 2 : 1); assert.equal(expired, wait < 30000 ? 0 : 1);
-    assert.equal(time.pending.size, 0);
-  }
-});
-
-test('r14e7 actual login API retries only its queue-full attempt, with visible lock and no work after timeout', async () => {
-  const time = clock(), calls = [], painted = [], pages = [], c = vm.createContext({
-    connectionLock: null, loginConnectionRetry: null, inventoryLoading: false, stateStreamSession: null,
-    document: {hidden: false}, performance, Headers, URL, AbortController,
-    location: {href: 'http://fixture/'}, LOGIN_DOWN_MESSAGE: 'down',
-    setTimeout: time.setTimer, clearTimeout: time.clearTimer,
-    StateDelta: {...D, createAttemptRetry: opts => D.createAttemptRetry({...opts, ...time, random: () => 0})},
-    fetch: async (url, options) => {
-      calls.push([url, options.method]);
-      return new Response(JSON.stringify({error: 'DB_QUEUE_FULL', code: 'DB_QUEUE_FULL'}),
-        {status: 503, headers: {'content-type': 'application/json', 'retry-after': '5'}});
-    },
-  });
-  c.connectionLock = D.createConnectionLock({...time, onChange: state => painted.push(state), onTimeout() {
-    c.loginConnectionRetry?.cancel(); pages.push('/?disconnected=1');
-  }});
-  vm.runInContext(app.slice(app.indexOf('const api = async'), app.indexOf('const characterBaseStatKeys')) + '\nglobalThis.call = api;', c);
-  const result = c.call('/api/account', {method: 'POST', body: '{}'}).catch(error => error.message);
-  await settle(); assert.equal(calls.length, 1); assert.equal(painted.at(-1).locked, true);
-  await time.tick(4999); assert.equal(calls.length, 1);
-  await time.tick(1); assert.equal(calls.length, 2); assert.equal(painted.at(-1).attempts, 2);
-  await time.tick(25000); assert.equal(await result, 'connection_attempt_expired');
-  assert.deepEqual(pages, ['/?disconnected=1']);
-  const ended = calls.length; await time.tick(60000); assert.equal(calls.length, ended);
-  assert.ok(calls.every(([url]) => url === '/api/account'));
-});
-
-test('r14e7 hidden retry pauses its lock, respects Retry-After on return, and succeeds once', async () => {
-  const time = clock(); let visible = true, tries = 0, expired = 0;
-  const lock = D.createConnectionLock({...time, isVisible: () => visible, onTimeout: () => expired++});
-  const retry = D.createAttemptRetry({...time, random: () => 0, lock, firstError: {status: 503, retryAfterMs: 10000},
-    isVisible: () => visible, attempt: async () => {tries++; return 'ok';}});
-  await time.tick(1000); visible = false; retry.hidden();
-  await time.tick(2000); visible = true; retry.visible();
-  await time.tick(6999); assert.equal(tries, 0);
-  await time.tick(1); assert.equal(await retry.promise, 'ok'); assert.equal(tries, 1);
-  assert.equal(lock.isLocked(), false); assert.equal(expired, 0); assert.equal(time.pending.size, 0);
-});
+// r14e8 supersedes the HTTP automatic retry contract. The four retry cases
+// now live in test-g211-snapback-r14e8.mjs with zero-timer/no-resend assertions.
 
 test('r14e7 pushed chat capability revocation applies without DB refresh and preserves existing Native receipt gates', () => {
   const open = {outbound: true, reason: null}, closed = {outbound: false, reason: 'CAPABILITY_NOT_NATIVE'};

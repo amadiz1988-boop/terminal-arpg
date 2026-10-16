@@ -1,5 +1,5 @@
 import {createQueryCounter, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
-import {createPushReadModel, createConnectionChatCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
+import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
@@ -2125,22 +2125,9 @@ async function nativeDeathSupplyServicePlan(account) {
 // True when the character is owned by the native SERVER_AGENT controller. Used
 // by the combat terminal to pick the native Event Ledger source instead of the
 // OpenKore worker text log. Tolerates a missing read model and never throws.
-async function characterIsServerAgentControlled(account) {
-  const charId = Number(account?.characterId);
-  const accountId = Number(account?.accountId);
-  if (!Number.isSafeInteger(charId) || charId <= 0) return false;
-  if (!Number.isSafeInteger(accountId) || accountId <= 0) return false;
-  try {
-    const live = await readPersistentAgentLiveStatusRow(charId);
-    return (
-      live?.charId === charId &&
-      live?.accountId === accountId &&
-      live?.controlOwner === SERVER_AGENT_OWNER &&
-      live?.ownershipState === SERVER_AGENT_OWNER
-    );
-  } catch {
-    return false;
-  }
+function characterIsServerAgentControlled(account) {
+  const f = stateSseBroker.relay?.mirror(Number(account?.characterId))?.f;
+  return Boolean(f && f.owner === SERVER_AGENT_OWNER && f.own === SERVER_AGENT_OWNER);
 }
 
 // Native SERVER_AGENT combat terminal source. A SERVER_AGENT-owned character
@@ -2389,52 +2376,10 @@ function parseLiveQuestRows(output) {
 // Captured by the map-server from the exact strings the native script VM emits.
 // The Web only presents it and returns the chosen index over the generic dialog
 // command; it never reconstructs NPC rules, cost or text.
-function persistentAgentDialogSchemaUnavailable(error) {
-  return /persistent_agent_live_dialog.*(?:doesn't exist|does not exist)|Unknown table/i.test(
-    String(error?.message ?? error),
-  );
-}
-
 function decodeHexText(value) {
   const hex = String(value ?? '').trim();
   if (!hex) return '';
   return Buffer.from(hex, 'hex').toString('utf8');
-}
-
-function parseLiveDialogRow(output) {
-  const line = String(output ?? '').split(/\r?\n/)[0];
-  if (!line) return null;
-  const row = line.split('\t');
-  if (row.length < 11) return null;
-  return {
-    active: row[0] === '1',
-    npcId: Number(row[1]),
-    npcName: decodeHexText(row[2]),
-    npcMap: decodeHexText(row[3]),
-    phase: decodeHexText(row[4]),
-    message: decodeHexText(row[5]),
-    menuOptions: decodeHexText(row[6]),
-    menuCount: Number(row[7]),
-    canNext: row[8] === '1',
-    canClose: row[9] === '1',
-    waitingForInput: row[10] === '1',
-  };
-}
-
-async function readServerAgentDialog(charId) {
-  const numericCharId = Number(charId);
-  if (!Number.isSafeInteger(numericCharId) || numericCharId <= 0) return null;
-  try {
-    // HEX() keeps tabs/newlines inside the script text from corrupting the
-    // line-based CLI read; the Web decodes them back to the exact emitted text.
-    const output = await sql(
-      `SELECT active,npc_id,HEX(COALESCE(npc_name,'')),HEX(COALESCE(npc_map,'')),HEX(COALESCE(phase,'NONE')),HEX(COALESCE(message,'')),HEX(COALESCE(menu_options,'')),menu_count,can_next,can_close,waiting_for_input FROM persistent_agent_live_dialog WHERE char_id=${numericCharId} LIMIT 1;`,
-    );
-    return parseLiveDialogRow(output);
-  } catch (error) {
-    if (persistentAgentDialogSchemaUnavailable(error)) return null;
-    throw error;
-  }
 }
 
 function splitNativeDialogMenu(options) {
@@ -2627,7 +2572,8 @@ function pushedControllerStatus(account) {
   const snapshot = pushReadModel.snapshot(account);
   return {available: Boolean(f), controller: f?.owner ?? null, agentMode: f?.mode ?? null,
     revision: f?.rev ?? null, liveStatus: snapshot ? {available: true, fresh: true,
-      resident: f.resident === true || f.resident === 1, hp: snapshot.hp, maxHp: snapshot.maxHp,
+      resident: f.resident === true || f.resident === 1, revision: f.rev ?? null,
+      freshness: {authoritativeAt: snapshot.updatedAt}, hp: snapshot.hp, maxHp: snapshot.maxHp,
       sp: snapshot.sp, maxSp: snapshot.maxSp, zeny: snapshot.zeny, phase: snapshot.runtimePhase,
       updatedAt: snapshot.updatedAt, ageMs: Math.max(0, Date.now() - snapshot.updatedAt),
       supplyItemId: snapshot.supplyItemId, supplyItemAmount: snapshot.supplyItemAmount,
@@ -5110,7 +5056,10 @@ function supportContextFromAccount(account) {
 async function sessionAccount(request, connect = false) {
   if (!connect) return webAuthSession.sessionAccount(request);
   const account = await webAuthSession.connectAccount(request);
-  if (account) await connectionChatCache.connect(account);
+  if (account) {
+    await Promise.all([connectionChatCache.connect(account), connectionObservationCache.connect(account),
+      discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null]);
+  }
   return account;
 }
 
@@ -7396,6 +7345,20 @@ function enforceSocialRateLimit(accountId, action) {
 // G8L-71 authoritative Player public chat. The session names the actor; the
 // server reads the current revision and queues one social_public PA command.
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
+const connectionObservationCache = createConnectionObservationCache({
+  load: async account => {
+    const [world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset] = await Promise.all([
+      publicWorldHealth(),
+      account.characterId ? queryOnboardingProgress(account.characterId) : null,
+      account.characterId ? queryEdenProgress(account.characterId) : null,
+      account.characterId ? readQuestRuntimeForAccount(account) : null,
+      account.characterId ? readEdenCourseARollout(sql, account.accountId, account.characterId) : null,
+      account.characterId ? readCharacterResetCooldowns(account.characterId) : null,
+    ]);
+    return {world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset};
+  },
+  state: id => pushReadModel.state(id), reset: id => pushReadModel.reset(id),
+});
 const connectionChatCache = createConnectionChatCache({
   load: async account => {
     const [stateRow, liveStatus] = await Promise.all([
@@ -10503,7 +10466,7 @@ async function handleDashboardRequest(request, response) {
     }
     if (!account) return json(response, 401, { error: '請先登入' });
     const discord = discordAccountAuth.requiresAccessCheck
-      ? await discordAccountAuth.view(account)
+      ? discordAccountAuth.connectionView(account)
       : { accessGate: null };
     if (
       discord.accessGate &&
@@ -10995,11 +10958,13 @@ async function handleDashboardRequest(request, response) {
       return json(response, 202, dispatched);
     }
     if (url.pathname === '/api/state') {
+      const observation = await connectionObservationCache.read(account);
+      if (!observation) return json(response, 200, {partial: true, pushPending: true});
       if (!account.characterId)
         return json(response, 200, {
           account: { username: account.username },
           needsCharacter: true,
-          world: await publicWorldHealth(),
+          world: observation.world,
         });
       const id = instanceId(account.accountId),
         viewMode = String(url.searchParams.get('view') ?? 'full'),
@@ -11097,7 +11062,7 @@ async function handleDashboardRequest(request, response) {
         });
       }
       if (!pushReadModel.snapshot(account))
-        return json(response, 200, {partial: true, character: {charId: account.characterId}, pushPending: true});
+        return json(response, 200, {partial: true, character: {charId: account.characterId}, pushPending: true, inventoryLoading: true});
       if (projectionOnly) {
         const [session, rawSnapshot, world, supplyCycle, grindTarget] =
           await Promise.all([
@@ -11107,7 +11072,7 @@ async function handleDashboardRequest(request, response) {
               id,
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
-            publicWorldHealth(),
+            observation.world,
             readSupplyCycle(account),
             readGrindTarget(account),
           ]);
@@ -11130,34 +11095,9 @@ async function handleDashboardRequest(request, response) {
               ),
               rawDerived,
             );
-          const needsInventoryFallback =
-              interest === ObservationInterest.INVENTORY_PAGE &&
-              !Array.isArray(rawDerived.inventory),
-            inventoryBundle = needsInventoryFallback
-              ? await tracedCharacterProjection(
-                  {
-                    characterId: account.characterId,
-                    domain: 'inventory-db',
-                    revision: rawDerived.domainRevisions?.inventory ?? 0,
-                    variant: 'fallback',
-                    ttlMs: OBSERVATION_POLICY.authoritativeFallbackCacheMs,
-                  },
-                  async () => {
-                    const stored = await queryCharacter(account.accountId);
-                    if (!stored) return { equipment: [], inventory: [] };
-                    const [equipment, inventory] = await Promise.all([
-                      queryEquipment(stored.charId),
-                      queryInventory(stored.charId),
-                    ]);
-                    return { equipment, inventory };
-                  },
-                )
-              : { equipment: [], inventory: [] },
-            fallbackEquipment = inventoryBundle.equipment,
-            fallbackInventory = inventoryBundle.inventory;
           const parsed = logProjectionSummary(session.projection),
             mergedInventory = mergeLiveInventory(
-              fallbackInventory,
+              [],
               derived,
               Number(derived.jobId ?? 0),
             ),
@@ -11202,10 +11142,9 @@ async function handleDashboardRequest(request, response) {
             startedAt: nativeFarmStartedAt(nativeFarm, session.startedAt),
             endedAt: nativeFarmEndedAt(nativeFarm),
             character,
-            equipment: Array.isArray(rawDerived.inventory)
-              ? liveEquipment(mergedInventory)
-              : fallbackEquipment,
-            inventory: mergedInventory,
+            ...(Array.isArray(rawDerived.inventory) ? {
+              equipment: liveEquipment(mergedInventory), inventory: mergedInventory,
+            } : {inventoryLoading: true}),
             derived,
             supplyCycle,
             grindTarget,
@@ -11229,44 +11168,16 @@ async function handleDashboardRequest(request, response) {
               id,
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
-            publicWorldHealth(),
+            observation.world,
             readSupplyCycle(account),
             readGrindTarget(account),
-          ]),
-        questRevision = String(
+          ]);
+      if (!derived) return json(response, 200, {partial: true, pushPending: true, inventoryLoading: true});
+      const questRevision = String(
           derived?.domainRevisions?.quest ?? derived?.updatedAt ?? 0,
         ),
-        questBundle = await tracedCharacterProjection(
-          {
-            characterId: account.characterId,
-            domain: 'quest-full',
-            revision: questRevision,
-            variant: ObservationInterest.QUEST_PAGE,
-            ttlMs: OBSERVATION_POLICY.authoritativeFallbackCacheMs,
-          },
-          async () => {
-            const [
-              onboarding,
-              edenProgress,
-              questRuntime,
-              authoritativeSavePoint,
-              ownershipStatus,
-            ] = await Promise.all([
-              queryOnboardingProgress(account.characterId),
-              queryEdenProgress(account.characterId),
-              readQuestRuntimeForAccount(account),
-              pushReadModel.savePoint(account.characterId),
-              pushedControllerStatus(account),
-            ]);
-            return {
-              onboarding,
-              edenProgress,
-              questRuntime,
-              authoritativeSavePoint,
-              ownershipStatus,
-            };
-          },
-        ),
+        questBundle = {...observation, authoritativeSavePoint: pushReadModel.savePoint(account.characterId),
+          ownershipStatus: pushedControllerStatus(account)},
         {
           onboarding,
           edenProgress,
@@ -11280,24 +11191,15 @@ async function handleDashboardRequest(request, response) {
           journal: `${questRevision}:${questRuntime?.revision ?? 0}`,
         }),
         statState = statDomainState(account.characterId, derived),
-        storedCharacter = derived
-          ? null
-          : await queryCharacter(account.accountId),
-        [equipment, inventory] = derived
-          ? [[], []]
-          : await Promise.all([
-              storedCharacter ? queryEquipment(storedCharacter.charId) : [],
-              storedCharacter ? queryInventory(storedCharacter.charId) : [],
-            ]),
         parsed = logProjectionSummary(session.projection),
         liveBase = session.projection.liveBase,
         liveJob = session.projection.liveJob,
         mergedInventory = mergeLiveInventory(
-          inventory,
+          [],
           derived,
-          Number(derived?.jobId ?? storedCharacter?.classId ?? 0),
+          Number(derived.jobId ?? 0),
         ),
-        currentEquipment = derived ? liveEquipment(mergedInventory) : equipment,
+        currentEquipment = liveEquipment(mergedInventory),
         baseCharacter = derived
           ? {
               charId: account.characterId,
@@ -11329,12 +11231,6 @@ async function handleDashboardRequest(request, response) {
               y: Number(derived.playerY ?? 0),
               online: true,
             }
-            : storedCharacter
-            ? {
-                ...storedCharacter,
-                baseLevel: Math.max(storedCharacter.baseLevel, liveBase),
-                jobLevel: Math.max(storedCharacter.jobLevel, liveJob),
-              }
             : null,
         liveApplied = await applyLiveStatusToCharacter(account, baseCharacter),
         character = liveApplied.character;
@@ -11419,21 +11315,7 @@ async function handleDashboardRequest(request, response) {
         openKoreJourney: derived?.edenJourney ?? null,
         localizedItemName,
       });
-      const persistentAgentRollout = await tracedCharacterProjection(
-        {
-          characterId: account.characterId,
-          domain: 'journal',
-          revision: domainRevisions.journal,
-          variant: 'eden-course-a-rollout',
-          ttlMs: OBSERVATION_POLICY.authoritativeFallbackCacheMs,
-        },
-        async () =>
-          await readEdenCourseARollout(
-            sql,
-            account.accountId,
-            account.characterId,
-          ),
-      );
+      const persistentAgentRollout = observation.persistentAgentRollout;
       eden.questJournal = questJournal;
       return json(response, 200, {
         account: { username: account.username },
@@ -11442,8 +11324,9 @@ async function handleDashboardRequest(request, response) {
         endedAt: nativeFarmEndedAt(nativeFarm),
         character,
         liveStatus: liveApplied.liveStatus,
-        equipment: currentEquipment,
-        inventory: mergedInventory,
+        ...(Array.isArray(derived?.inventory) ? {
+          equipment: currentEquipment, inventory: mergedInventory,
+        } : {inventoryLoading: true}),
         // G8L-211: derived.domainRevisions.stat must carry the same stat-domain
         // revision as the lean/SSE views; the raw live revision made the browser
         // drop every later stat snapshot, so confirmed presses never settled.
@@ -11486,22 +11369,10 @@ async function handleDashboardRequest(request, response) {
         ranking: await queryClassRanking(classId),
       });
     }
-    // MINIMAL POSITION PROJECTION. The minimap hot path must not depend on the
-    // heavy gameplay-event fan-out: this route performs exactly ONE read of the
-    // authoritative `persistent_agent_live_status` row and returns only the
-    // position facts. Reuse gate: no existing read is single-query (the
-    // controller read fans out to state+rollout+live, /api/events fans out to
-    // ~20), so a bounded projection is built here on the existing authority
-    // instead of adding a second one.
+    // Observation reads only the accepted Native relay mirror.
     if (url.pathname === '/api/live-position' && request.method === 'GET') {
-      const characterId = Number(account.characterId);
-      let live = null;
-      try {
-        live = await readPersistentAgentLiveStatusView(characterId);
-      } catch {
-        live = null;
-      }
-      return json(response, 200, projectLivePosition(live, { characterId }));
+      return json(response, 200, projectLivePosition(pushedControllerStatus(account).liveStatus,
+        {characterId: Number(account.characterId)}));
     }
     if (url.pathname === '/api/events') {
       const id = instanceId(account.accountId),
@@ -11565,7 +11436,7 @@ async function handleDashboardRequest(request, response) {
           (!rawLines.length &&
             (await characterIsServerAgentControlled(account)));
         if (serverAgentControlled) {
-          const [combat, commands, liveRow] = await Promise.all([
+          const [combat, commands] = await Promise.all([
             readNativeCombatLog(
               account,
               url.searchParams.get('cursor'),
@@ -11573,12 +11444,16 @@ async function handleDashboardRequest(request, response) {
             readPlayerGameplayCommands(
               sql, account, url.searchParams.get('gameplayCursor'),
             ),
-            readPersistentAgentLiveStatusRow(account.characterId),
           ]);
           nativeLog = combat;
+          const controller = pushedControllerStatus(account);
           gameplayLog = {
             ...commands,
-            status: playerGameplayLiveStatus(liveRow, account, LIVE_STATUS_MAX_AGE_MS),
+            status: playerGameplayLiveStatus({...controller.liveStatus,
+              charId: account.characterId, accountId: account.accountId,
+              controlOwner: controller.controller,
+              ownershipState: stateSseBroker.relay?.mirror(Number(account.characterId))?.f?.own,
+              agentMode: controller.agentMode, runtimePhase: rawLive?.runtimePhase}, account, LIVE_STATUS_MAX_AGE_MS),
           };
         }
       }
@@ -12020,7 +11895,8 @@ async function handleDashboardRequest(request, response) {
       const infoCharId = Number(account.characterId);
       if (!Number.isSafeInteger(infoCharId) || infoCharId <= 0)
         return json(response, 409, { error: 'character_required' });
-      return json(response, 200, await readCharacterResetCooldowns(infoCharId));
+      const info = (await connectionObservationCache.read(account))?.reset;
+      return json(response, 200, info ?? {loading: true});
     }
     if (url.pathname === '/api/character-reset' && request.method === 'POST') {
       const body = await requestBody(request);

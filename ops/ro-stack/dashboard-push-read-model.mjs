@@ -1,5 +1,5 @@
 // G8L-211: read-only projections of accepted relay frames. No timers or DB fallback.
-export function createPushReadModel({mirror}) {
+export function createPushReadModel({mirror, now = Date.now}) {
   const cold = new Map();
   function accept(event) {
     const id = Number(event.cid), previous = cold.get(id);
@@ -15,7 +15,7 @@ export function createPushReadModel({mirror}) {
       if (event.state.grindHubTransition?.authoritativeSavePoint !== undefined)
         entry.savePoint = event.state.grindHubTransition.authoritativeSavePoint;
     }
-    if (event.type === 'reset') entry.reset = event.info;
+    if (event.type === 'reset') {entry.reset = event.info; entry.resetAt = now();}
     if (event.type === 'social' && event.capabilities) entry.capabilities = event.capabilities;
     if (event.type === 'position') entry.position = {map: event.map, playerX: event.x, playerY: event.y, updatedAt: event.sentAt};
     if (previous || event.type === 'full') cold.set(id, entry);
@@ -63,8 +63,11 @@ export function createPushReadModel({mirror}) {
       ...(f.own !== undefined ? {ownershipState: f.own} : {}), ...(f.mode !== undefined ? {agentMode: f.mode} : {})},
       liveStatus: {fresh: true, resident: f.resident === true || f.resident === 1}};
   }
-  return {accept, snapshot, chatInput, capabilities: id => extra(id)?.capabilities,
-    savePoint: id => extra(id)?.savePoint ?? null, reset: id => extra(id)?.reset ?? null};
+  return {accept, snapshot, chatInput, state: id => extra(id)?.state, capabilities: id => extra(id)?.capabilities,
+    savePoint: id => extra(id)?.savePoint ?? null, reset: id => {
+      const entry = extra(id);
+      return advanceResetCooldown(entry?.reset, now() - entry?.resetAt);
+    }};
 }
 
 // A sessionAccount object is replaced at reconnect. Weak keys retire with its session.
@@ -87,4 +90,35 @@ export function createConnectionChatCache({load, input, project}) {
 export function restrictChatCapability(current, pushed) {
   return pushed?.outbound === false
     ? {...current, outbound: false, reason: pushed.reason ?? 'CHAT_ACTOR_UNAVAILABLE'} : current;
+}
+
+// Cold projections are read once at connection admission. Ordinary reads never load.
+export function createConnectionObservationCache({load, state, reset, now = Date.now}) {
+  const cache = new WeakMap();
+  return {
+    async connect(account) {
+      const pending = load(account).then(value => ({value, at: now()}));
+      cache.set(account, pending);
+      try { await pending; } catch (error) { cache.delete(account); throw error; }
+    },
+    async read(account) {
+      const entry = await cache.get(account);
+      if (!entry) return null;
+      const baseline = entry.value;
+      const pushed = state(account.characterId);
+      return {...baseline, ...pushed, edenProgress: pushed?.eden ?? pushed?.edenProgress ?? baseline.edenProgress,
+        reset: reset(account.characterId) ?? advanceResetCooldown(baseline.reset, now() - entry.at)};
+    },
+  };
+}
+
+// Advance only the displayed countdown from an authoritative timestamp; no SQL or timer.
+function advanceResetCooldown(info, elapsedMs) {
+  if (!info || !Number.isFinite(info.serverNow)) return info ?? null;
+  const serverNow = info.serverNow + Math.max(0, Math.floor(elapsedMs / 1000));
+  const out = {...info, serverNow};
+  for (const type of ['stat', 'skill']) if (Number.isFinite(info[type]?.availableAt))
+    out[type] = {...info[type], remainingSeconds: Math.max(0, info[type].availableAt - serverNow),
+      available: info[type].availableAt <= serverNow};
+  return out;
 }

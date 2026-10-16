@@ -397,32 +397,6 @@
     };
   }
 
-  // Login/session entry may retry only the failed connection attempt, through
-  // the same backoff and visible-time lock used by SSE. No independent ticker.
-  function createAttemptRetry({attempt, firstError, lock, isVisible, ...timers}) {
-    let done = false, resolve, reject;
-    const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
-    const finish = (error, value) => {
-      if (done) return;
-      done = true; backoff.reset();
-      if (!lock.isExpired?.()) lock.restored();
-      if (error) reject(error); else resolve(value);
-    };
-    const failed = error => {
-      if (done) return;
-      if (error?.status !== 503 || lock.isExpired?.()) { finish(error); return; }
-      lock.lost(); backoff.start(error.retryAfterMs);
-    };
-    const backoff = createResubscriber({isVisible, ...timers, reopen: async () => {
-      if (done || lock.isExpired?.()) return;
-      try { finish(null, await attempt()); } catch (error) { failed(error); }
-    }});
-    failed(firstError);
-    return {promise, cancel: () => finish(new Error('connection_attempt_expired')),
-      hidden() { backoff.hidden(); lock.pause(); },
-      visible() { if (!done) { lock.resume(); backoff.visible(); } }};
-  }
-
   // The push stream dropped (error/close/gone/degraded): the screen is locked until a full arrives again. Tracks the current
   // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
@@ -533,5 +507,5 @@
     };
   }
 
-  root.StateDelta = { project, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createAttemptRetry, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { project, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
