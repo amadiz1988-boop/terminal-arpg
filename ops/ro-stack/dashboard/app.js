@@ -5485,7 +5485,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
       if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
-      if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling(); }
+      if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
       else if (type === 'gone' && stateStream === stream) {
         closeStateStream();
         connectionDropped();
@@ -5563,7 +5563,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     connectionDropped(error?.status === 503 ? error.retryAfterMs : 0);
   };
 }
-function restartStatePolling() {
+function restartStatePolling({ loadQuest = true } = {}) {
   clearInterval(streamWatchdog);
   streamWatchdog = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
@@ -5582,7 +5582,7 @@ function restartStatePolling() {
     }
   }, interval);
   // The quest page needs a domain revision Native does not push: one load on entering it, never repeated on a timer.
-  if (currentWebInterest() === ObservationInterest.QUEST_PAGE && lastState?.derived?.domainRevisions?.quest === undefined && !connectionLock?.isLocked())
+  if (loadQuest && currentWebInterest() === ObservationInterest.QUEST_PAGE && lastState?.derived?.domainRevisions?.quest === undefined && !connectionLock?.isLocked())
     void refresh({ full: true });
 }
 // G8L-211: the combat/native log is read ONCE on a user action (entering the game, opening the combat page, coming back to the

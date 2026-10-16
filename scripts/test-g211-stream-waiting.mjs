@@ -18,9 +18,9 @@ function extract(name) {
   // App functions in this region end at column zero (nested blocks indented).
   return app.slice(start, app.indexOf('\n}', start) + 2);
 }
-function browser() {
+function browser(initialInterest = 'combat') {
   let now = 1_000_000, next = 0;
-  const timers = new Map(), sources = [], redirects = [], visibilityListeners = [];
+  const timers = new Map(), sources = [], redirects = [], visibilityListeners = [], stateRequests = [];
   class Source {
     constructor() { this.readyState = 1; this.listeners = new Map(); sources.push(this); }
     addEventListener(type, fn) { this.listeners.set(type, fn); }
@@ -28,6 +28,7 @@ function browser() {
     close() { this.readyState = 2; this.onclose?.(); }
   }
   const c = vm.createContext({ console, URLSearchParams, AbortController, EventSource: Source, fetch() {},
+    initialInterest, stateRequests,
     crypto: { randomUUID: () => 'page.token' },
     Date: class extends Date { static now() { return now; } },
     document: { hidden: false, visibilityState: 'visible', addEventListener(type, fn) { if (type === 'visibilitychange') visibilityListeners.push(fn); } },
@@ -44,10 +45,11 @@ function browser() {
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0;
     let inventoryLoading = false, pushApplyFailed = false, streamWatchdog = null;
     const authenticated = true, policyForInterest = () => ({ statePollMs: document.hidden ? 0 : 5000 });
-    const webViewerId = 'viewer', ObservationInterest = { NO_WEB: 'none', COMBAT_PAGE: 'combat' };
+    const webViewerId = 'viewer', ObservationInterest = { NO_WEB: 'none', COMBAT_PAGE: 'combat', QUEST_PAGE: 'quest' };
     let lastState = { character: { charId: 7 }, derived: { hp: 9 } };
-    let interest = 'combat';
+    let interest = initialInterest;
     const currentWebInterest = () => interest, setInventoryLoading = () => {};
+    const refresh = async ({ full }) => stateRequests.push('/api/state?view=' + (full ? 'full' : 'lean') + '&interest=' + interest);
     const stateStreamSession = StateDelta.createStreamSession(() => 'page.token');
     const connectionLock = StateDelta.createConnectionLock({ isVisible: () => !document.hidden,
       onTimeout: () => location.assign('/?disconnected=1') });
@@ -63,13 +65,13 @@ function browser() {
     ${extract('restartStatePolling')}
     ${app.slice(app.indexOf("document.addEventListener('visibilitychange', () => {"), app.indexOf('// Opt-in per-hop trace'))}
     openStateStream();
-    this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting() });
+    this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting(), watchdog: streamWatchdog });
     this.lock = () => connectionLock.lost();
     this.visibility = hidden => { document.hidden = hidden; document.visibilityState = hidden ? 'hidden' : 'visible'; document.dispatchVisibility(); restartStatePolling(); };
     this.interest = value => { interest = value; restartStatePolling(); };
   `, c);
   c.document.dispatchVisibility = () => visibilityListeners.forEach(fn => fn());
-  return { c, sources, redirects, realStateEventSource, source: sources[0], now: () => now,
+  return { c, sources, redirects, stateRequests, realStateEventSource, source: sources[0], now: () => now,
     elapse(ms) { now += ms; }, // Suspended background: wall time passes before queued callbacks run.
     async advance(ms, broker) {
       now += ms;
@@ -209,6 +211,25 @@ test('waiting tab/interest switches retain the SSE and deadline, then apply the 
   assert.equal(b.source.readyState, 2, 'NO_WEB policy restored after full');
   await b.advance(60_000); assert.deepEqual(b.redirects, []);
   b.c.interest('inventory'); assert.equal(b.sources.length, 2);
+});
+test('quest without a revision: degraded then Native full at 25s restores SSE/watchdog with zero state requests', async () => {
+  const b = browser('quest');
+  b.source.emit('degraded', { reason: 'no_mirror' });
+  await b.advance(25_000);
+  assert.equal(b.c.inspect().waiting, true);
+  b.source.emit('full', full(1, { hp: [4, 10] }));
+  assert.equal(b.c.inspect().state.derived.domainRevisions?.quest, undefined);
+  assert.equal(b.c.inspect().state.derived.hp, 4);
+  assert.equal(b.c.inspect().waiting, false);
+  assert.equal(b.c.inspect().locked, false);
+  assert.ok(b.c.inspect().watchdog, 'watchdog restored after the wait');
+  assert.equal(b.source.readyState, 1);
+  assert.equal(b.sources.length, 1, 'same-interest SSE stays open');
+  await b.advance(60_000);
+  assert.deepEqual(b.redirects, []);
+  assert.deepEqual(b.stateRequests, [], 'late full never triggers /api/state');
+  b.c.interest('quest');
+  assert.deepEqual(b.stateRequests, ['/api/state?view=full&interest=quest'], 'explicit quest entry still loads its revision');
 });
 test('foreground checks an elapsed deadline even when background callbacks were suspended', async () => {
   const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
