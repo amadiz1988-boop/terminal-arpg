@@ -1,3 +1,7 @@
+## 2026-10-16 17:33:56 (UTC+8) G8L-211 REVIEW START rv-native-55-r9 Native PR #55 head=4d913edb model=gpt-6.1-sol effort=high
+
+Dual re-review (logic + perf, 2 separate codex exec), read-only, hidden, fresh detached CRLF worktree E:\codex-task-data\rv-native-55-r9\wt at remote head 4d913edbe8a6b7b656c42fc746abbc02716dda8f (ls-remote match). Authorized by 專案管家 17:33 (Step A). Scope only c486fa54..4d913ed: c25936e (retire cancels deadline/full/continuation, final PHASE+gone only via IMMEDIATE; RESIDENT mid-retire cancels retire and sends full), a4e92dd (regex \r?\n), 4d913ed (owner SNAP mid-retire keeps final PHASE). Checks r8 B1-B3 and r7 items 2/3 FIXED; rulings on (i) double-queued continuation after RESIDENT cancel, (ii) epoch change mid-retire gone only, (iii) BudgetSource :76 0x08; BudgetSource re-run on CRLF checkout. Author local: Test-PaNotify 3 rounds 11141/0, BudgetSource 37/0. No push/merge/deploy.
+
 ## 2026-10-16 17:31:32 (UTC+8) G8L-211 PUSH RESULT Native PR #55 fix/G8L-211-step6-native c486fa5..4d913edbe8a6b7b656c42fc746abbc02716dda8f OK model=claude-sonnet-5-5 medium (fix) / claude-opus-5-5 medium (verify PASS)
 
 Fast-forward, remote head 4d913ed (ls-remote). r8 items 1,2,3 + BudgetSource CRLF + 4d913ed SNAP-during-retire fix. PR comment https://github.com/amadiz1988-boop/ghost-island-rathena/pull/55#issuecomment-6212519081. M1 SUPPLY not included (local/g211-m1-supply, handed to Codex).
