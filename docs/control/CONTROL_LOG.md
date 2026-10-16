@@ -1,3 +1,7 @@
+## 2026-10-16 09:47:50 (UTC+8) G8L-211 PUSH RESULT Native fix/G8L-211-step6-native @7392e85c - PASS
+
+Fast-forward 054f1f6..7392e85; origin ref = 7392e85c72e1cb662185ad6f2045c820fd298791. Normal push, no force, nothing to main. 09:25 direction audit (claude-opus-5-5 medium): deltas only, subscribers only, nothing when unviewed, no broadcast/polling/periodic full, Native load independent of viewer count, no new state values, V1 default byte-identical - all COMPLIANT, 0 fixes; Test-PaNotify 10013 FAILED=0, WireSource 139 FAILED=0. No PR opened yet (none exists); no merge/deploy/reviews.
+
 ## 2026-10-16 09:47:05 (UTC+8) G8L-211 PUSH START Native fix/G8L-211-step6-native 054f1f6c..7392e85c
 
 Fast-forward, normal push (no force), nothing to main. Commits: 0a71252 cold fields via pa_notify (lv/exp/nxt, job/name, skp, farm, grind, cstream, item detail rf/c/o/at/b/eq), 984a70a tests, 7392e85 contract doc (PERSISTENT_AGENT_RESULT_WAKE_FORMAT, default V1, V2 = 'PA_RESULT_V2 <char_id>'; rollout web-first). Models: claude-sonnet-5-5 medium (code), claude-opus-5-5 medium (verify PASS, 0 fixes). Build Release x64 EXIT 0; Test-PaNotify x3 PA_NOTIFY_CHECKS=10013 FAILED=0, wake v1 12/v2 13/junk 12 FAILED=0; WireSource 139 FAILED=0; zero-subscriber 1000 chars x 1M marks provider_calls=0. Codex independent verify PASS (V1 byte-identical).
