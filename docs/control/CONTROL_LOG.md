@@ -1,3 +1,5 @@
+[2026-10-16 11:25 +08] G8L-257 REVIEW RESULT PR ghost-island-rathena#57 head=be0a0bd5 logic=CLEAN perf=ISSUES(MAJOR0/MINOR1: mob-drop-zeny-source-harness 37/0->35/2，fixture 讀正式版 mob_db，需固定換 Zeny 前 fixture) model=gpt-6.1-sol effort=high reports=E:\codex-task-data\g257-align\rv-57
+
 [2026-10-16 11:23 +08] G8L-257 REVIEW START PR ghost-island-rathena#58 head=7f226796 logic+perf model=gpt-6.1-sol effort=high out=E:\codex-task-data\g257-align\rv-58
 
 [2026-10-16 11:22 +08] G8L-257 PUSH RESULT branch=fix/G8L-257-trial-scripts remote=7f226796 OK
