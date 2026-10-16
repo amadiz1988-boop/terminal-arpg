@@ -1,4 +1,4 @@
-// G8L-211 r5: the screen is moved by push. The 5 s safety net compares and logs; it sends a full only on a real miss.
+// G8L-211 r5: the screen is moved by push. The 5 s safety net compares and logs; on a real miss it logs and sends nothing (r11).
 // A command-result wake reloads only the viewers of the character it names (or hints at); PA_RESULT_V1 itself names none.
 import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
@@ -56,24 +56,44 @@ test('nothing missed: no full reaches the screen and nothing is reloaded over 12
   rig.close();
 });
 
-test('a miss (mirror vs DB disagree past the grace) logs the field names and sends exactly one full', async () => {
-  let now = 1_000_000, db = DB;
-  const rig = pushedRig({ clock: () => now, fingerprint: () => db });
+test('r11: over 70 s with nothing missed there is no periodic full or delta, and the only periodic read is the 30 s cold reload', async () => {
+  let now = 1_000_000;
+  const rig = pushedRig({ clock: () => now });
   await sleep(30);
-  const before = fulls(rig.responses.get(7)).length;
+  now += 1500; await rig.broker.tick(); await sleep(30);
+  const writes = rig.responses.get(7).writes.length, loads = rig.loads.get(7);
+  for (let second = 1; second <= 70; second += 1) { now += 1000; await rig.broker.tick(); await sleep(2); }
+  const added = rig.responses.get(7).writes.slice(writes).map(eventOf).filter(Boolean).filter((name) => name !== 'heartbeat');
+  assert.deepEqual(added.filter((name) => name === 'full' || name === 'delta'), [], 'no periodic full or delta');
+  assert.ok(rig.loads.get(7) - loads <= 3, `reads in 70 s: ${rig.loads.get(7) - loads} (30 s cold cadence at most)`);
+  assert.deepEqual(rig.logs, []);
+  rig.close();
+});
+
+test('a miss (mirror vs DB disagree past the grace) is logged and produces zero events to any viewer', async () => {
+  let now = 1_000_000, db = DB;
+  const rig = pushedRig({ clock: () => now, fingerprint: (id) => (id === 7 ? db : DB), characters: [7, 8] });
+  await sleep(1200);
+  now += 1500; await rig.broker.tick(); await sleep(1200); // settle the connect body reloads
+  const raw = (cid) => rig.responses.get(cid).writes.length;
+  const base = new Map([[7, raw(7)], [8, raw(8)]]);
+  const loads = new Map(rig.loads);
+  const snaps = rig.transport.snapshots.length;
   db = DB.replace('|10|5|100|700', '|10|5|100|650'); // weight the push never reflected
   now += 6000;
   await rig.broker.tick();
-  await sleep(30);
-  assert.equal(rig.logs.length, 1);
+  await sleep(1300);
+  assert.equal(rig.logs.length, 1, 'the log line is written');
+  assert.match(rig.logs[0], /^STATE_SSE_SAFETY_MISS /);
   const logged = JSON.parse(rig.logs[0].replace('STATE_SSE_SAFETY_MISS ', ''));
+  assert.equal(logged.characterId, 7);
   assert.deepEqual(logged.fields, ['weight']);
-  const added = fulls(rig.responses.get(7)).slice(before);
-  assert.deepEqual(added.map((f) => f.reason), ['safety-miss']);
-  now += 6000;
-  await rig.broker.tick();
-  await sleep(30);
-  assert.equal(fulls(rig.responses.get(7)).length, before + 1, 'the same miss does not repeat');
+  assert.equal(rig.broker.metrics.safetyMisses, 1);
+  for (const cid of [7, 8]) assert.equal(raw(cid), base.get(cid), `viewer ${cid}: no full, delta, cold or any frame written`);
+  assert.deepEqual([...rig.loads], [...loads], 'no /api/state reload either');
+  assert.equal(rig.transport.snapshots.length, snaps, 'no snapshot request to the hub');
+  now += 6000; await rig.broker.tick(); await sleep(50);
+  assert.equal(rig.logs.length, 1, 'the same miss is logged once');
   rig.close();
 });
 

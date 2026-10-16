@@ -199,7 +199,7 @@ test('heartbeat carries epoch and seq for pushed viewers', async () => {
   closeAll(h.broker);
 });
 
-test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_SSE_SAFETY_MISS and answered with a full', async () => {
+test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_SSE_SAFETY_MISS and sends nothing to the screen', async () => {
   let now = 100_000;
   let dbFingerprint = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
   const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, dbFingerprint])) });
@@ -219,10 +219,9 @@ test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_
   await h.broker.tick();
   assert.equal(h.broker.metrics.safetyMisses, 1);
   assert.match(h.logs[0], /^STATE_SSE_SAFETY_MISS \{.*"characterId":7/);
-  assert.deepEqual(h.transport.snapshots, [7]);
+  assert.deepEqual(h.transport.snapshots, [], 'the safety net requests no snapshot');
   await sleep(10);
-  const fulls = frames(response, 'full');
-  assert.equal(dataOf(fulls.at(-1)).reason, 'safety-miss');
+  assert.equal(frames(response, 'full').some((f) => dataOf(f).reason === 'safety-miss'), false);
   now += 6000;
   await h.broker.tick();
   assert.equal(h.broker.metrics.safetyMisses, 1, 'the same miss is reported once');

@@ -615,10 +615,9 @@ export class StateSseBroker {
           const before = this.fingerprints.get(id);
           // Legacy viewers react only to the original fields; hp/sp/zeny/weight drive the safety net alone.
           const legacyChanged = before !== undefined && before.legacy !== next.legacy;
-          const fullChanged = before !== undefined && before.full !== next.full;
           for (const viewer of this.viewers)
             if (viewer.characterId === id && !viewer.delta && legacyChanged) viewer.dirty = true;
-          this.checkSafetyNet(id, next.full, fullChanged);
+          this.checkSafetyNet(id, next.full);
           this.fingerprints.set(id, next);
         }
       }
@@ -714,16 +713,13 @@ export class StateSseBroker {
   }
 
   // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
-  // so each mismatched field has its own safetyGraceMs. Unrelated activity cannot renew it. A miss is logged,
-  // counted, and answered with a snapshot + full.
-  checkSafetyNet(id, dbFingerprint, changed) {
+  // so each mismatched field has its own safetyGraceMs. Unrelated activity cannot renew it. A miss is only logged
+  // and counted: the safety net never sends, snapshots or reloads anything to the screen.
+  checkSafetyNet(id, dbFingerprint) {
     const pushed = [...this.viewers].filter((viewer) => viewer.delta && viewer.characterId === id);
     if (!pushed.length) return;
     const mirror = this.relay.mirror(id);
-    if (!mirror) {
-      if (changed) for (const viewer of pushed) viewer.dirty = true;
-      return;
-    }
+    if (!mirror) return;
     const mirrored = mirrorFingerprint(mirror.f);
     if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
     const keys = ['phase', 'mode', 'owner', 'own', 'map', 'supply', 'supply', 'hp', 'sp', 'zeny', 'weight'];
@@ -735,8 +731,6 @@ export class StateSseBroker {
     this.reportedMisses.set(id, signature);
     this.metrics.safetyMisses += 1;
     this.log(`STATE_SSE_SAFETY_MISS ${JSON.stringify({ characterId: id, fields, epoch: mirror.epoch, seq: mirror.seq, db: dbFingerprint, mirror: mirrored, misses: this.metrics.safetyMisses })}`);
-    this.relay.requestSnapshot(id);
-    for (const viewer of pushed) this.requireFull(viewer, 'safety-miss');
   }
 
   // Pushed viewer after a /api/state load. true = handled; false = write the legacy `state`
