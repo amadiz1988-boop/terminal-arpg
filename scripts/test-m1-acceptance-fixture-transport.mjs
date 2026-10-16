@@ -14,10 +14,10 @@ const dashboardSource = await readFile(new URL('../ops/ro-stack/dashboard.mjs', 
 const launcherSource = await readFile(new URL('../ops/ro-stack/dashboard-service.ps1', import.meta.url), 'utf8');
 const configSource = await readFile(new URL('../ops/ro-stack/stack.config.psd1', import.meta.url), 'utf8');
 assert.match(dashboardSource, /fixtureTransportEnabled\(\(isM1Submit \|\| m1ResultMatch\) \? 'M1_ACCEPTANCE' : 'GENERIC'\)/);
-assert.match(configSource, /WebM1AcceptanceFixtureEnabled\s*=\s*\$false/);
+assert.match(configSource, /WebM1AcceptanceFixtureEnabled\s*=\s*\$true/);
 assert.match(launcherSource, /RO_M1_ACCEPTANCE_FIXTURE_ENABLED=if\(\$stackConfig\.WebM1AcceptanceFixtureEnabled\)/);
 assert.match(launcherSource, /RO_M1_ACCEPTANCE_FIXTURE_ENABLED=\$previousM1AcceptanceFixture/);
-assert.match(launcherSource, /ValidateSet\('start','stop','health','probe'\)/);
+assert.match(launcherSource, /ValidateSet\('start','stop','health','probe','supervise'\)/);
 assert.match(launcherSource, /lifecycle-audit\.log/);
 assert.match(launcherSource, /web-experience-canary\.json/);
 assert.match(launcherSource, /RedirectStandardInput \$stdin -RedirectStandardOutput \$stdout -RedirectStandardError \$stderr/);
@@ -32,8 +32,9 @@ function fixture({ testFlag = 1, accountId = 2000163, event = 'PREREQUISITES_REA
   issuerGroup = 99, issuerTestFlag = 1, issuerAccountId = 2000164, targetGroup = 0,
   healthBefore = 'M1_HEALTH_BEFORE\t2000163\t150105\td=1;hp=0;max=71;m=prt_fild01;x=59;y=336\t2026-09-27 12:00:00.000',
   healthAfter = 'M1_HEALTH_AFTER\t2000163\t150105\td=0;hp=71;max=71;m=prt_fild01;x=59;y=336\t2026-09-27 12:00:01.000',
-  auditFails = false, registryValue = registry } = {}) {
+  auditFails = false, registryValue = registry, insertFails = false, wakeEnabled = true } = {}) {
   const sqlLog = [], grants = [], audits = [];
+  const wakeOrder = [];
   let queued = null, commandStatus = 'QUEUED';
   const sql = async statement => {
     sqlLog.push(statement);
@@ -44,15 +45,20 @@ function fixture({ testFlag = 1, accountId = 2000163, event = 'PREREQUISITES_REA
         ? `${issuerAccountId}\t${issuerGroup}\t${issuerTestFlag}`
         : `${accountId}\t${targetGroup}\t${testFlag}`;
     if (statement.includes('INSERT IGNORE INTO persistent_agent_command')) {
+      if (insertFails) throw Error('insert unavailable');
+      await Promise.resolve();
       const id = statement.match(/VALUES \('([0-9a-f-]{36})'/)?.[1];
       const hash = statement.match(/'([0-9a-f]{64})',7,'QUEUED'/)?.[1];
       const payload = statement.match(/'prepare_m1_acceptance_fixture',\s*'([^']+)'/)?.[1];
       assert.ok(id && hash && payload);
       queued = { id, hash, payload: JSON.parse(payload) };
+      wakeOrder.push('insert');
       return '';
     }
-    if (statement.includes('FROM persistent_agent_command c'))
+    if (statement.includes('FROM persistent_agent_command c')) {
+      if (queued) wakeOrder.push('read');
       return queued ? `${queued.id}\t150105\tprepare_m1_acceptance_fixture\t7\t${commandStatus}\t\t\t\t\t${queued.hash}\t${JSON.stringify(queued.payload)}` : '';
+    }
     if (statement.includes("event_type IN ('M1_HEALTH_BEFORE','M1_HEALTH_AFTER')"))
       return [healthBefore, healthAfter].filter(Boolean).join('\n');
     if (statement.includes('FROM persistent_agent_rollout_event'))
@@ -61,14 +67,31 @@ function fixture({ testFlag = 1, accountId = 2000163, event = 'PREREQUISITES_REA
   };
   const transport = createM1AcceptanceFixtureTransport({ sql, escapeSql: String,
     audit: async value => { if (auditFails) throw Error('audit unavailable'); audits.push(value); },
-    nativeGrant: async value => { grants.push(value); }, registry: registryValue });
-  return { transport, grants, audits, sqlLog, get queued() { return queued; },
+    nativeGrant: async value => { grants.push(value); }, registry: registryValue,
+    wake: wakeEnabled ? () => { wakeOrder.push('wake'); } : undefined });
+  return { transport, grants, audits, sqlLog, wakeOrder, get queued() { return queued; },
     set commandStatus(value) { commandStatus = value; } };
 }
 
 const valid = fixture();
 const submitted = await valid.transport.submit(request, local);
 assert.equal(submitted.status, 202);
+assert.deepEqual(valid.wakeOrder, ['insert', 'wake', 'read']);
+for (const [body, context, options, status] of [
+  [request, cloud, {}, 403],
+  [request, local, { testFlag: 0 }, 403],
+  [{ profile: 'OTHER' }, local, {}, 422],
+]) {
+  const refused = fixture(options);
+  assert.equal((await refused.transport.submit(body, context)).status, status);
+  assert.deepEqual(refused.wakeOrder, []);
+}
+const failedInsert = fixture({ insertFails: true });
+await assert.rejects(failedInsert.transport.submit(request, local), /insert unavailable/);
+assert.deepEqual(failedInsert.wakeOrder, []);
+const noWake = fixture({ wakeEnabled: false });
+assert.equal((await noWake.transport.submit(request, local)).status, 202);
+assert.deepEqual(noWake.wakeOrder, ['insert', 'read']);
 assert.equal(submitted.body.targetCharId, 150105);
 assert.deepEqual(Object.keys(valid.queued.payload).sort(), ['adminSessionId', 'targetCharId', 'profile'].sort());
 assert.equal(valid.queued.payload.targetCharId, 150105);
@@ -97,6 +120,7 @@ const noAudit = fixture({ auditFails: true });
 await assert.rejects(noAudit.transport.submit(request, local), /audit unavailable/);
 assert.equal(noAudit.grants.length, 0);
 assert.equal(noAudit.queued, null);
+assert.deepEqual(noAudit.wakeOrder, []);
 valid.commandStatus = 'CONFIRMED';
 assert.equal((await valid.transport.result(valid.queued.id, local)).body.state, 'CONFIRMED');
 assert.equal((await valid.transport.result(valid.queued.id, local)).body.profile, 'M1_FLY_SUPPLY_V1');

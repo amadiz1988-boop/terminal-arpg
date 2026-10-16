@@ -3734,6 +3734,7 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
 
 
 const auctionService = createAuctionService({ sql, pool: databasePool.pool,
+  wake: notifyPersistentAgentCommand,
   character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS) });
 
 async function queueServiceEntryCommand(
@@ -9778,6 +9779,7 @@ async function handleAdminTestFixtureCommand(url, request, response) {
       sql, escapeSql, registry,
       audit: (event) => recordRolloutEvent(sql, event),
       nativeGrant: grantNativeTestFixtureCommand,
+      wake: notifyPersistentAgentCommand,
     });
     const result = (isSubmit || isM1Submit)
       ? await transport.submit(await requestBody(request),
@@ -9928,6 +9930,7 @@ async function grantNativeQuarantineRecovery({ sessionId, actorAdminId, authMeth
 }
 
 const handleAdminRescueRequest = createAdminRescueRoute({
+  wake: notifyPersistentAgentCommand,
   resolveContext: adminRecoveryTransportContext, originAllowed: mutationOriginAllowed,
   requestBody, json, sql, escapeSql, instancesRoot,
   outputRoot: join(root, '.local', 'ro-stack', 'admin-rescue'),

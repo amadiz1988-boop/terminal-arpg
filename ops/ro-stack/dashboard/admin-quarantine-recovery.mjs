@@ -51,7 +51,7 @@ function parseState(output) {
   };
 }
 
-export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant, backup, maxLiveAgeMs = 15000 }) {
+export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant, backup, maxLiveAgeMs = 15000, wake = () => {} }) {
   async function readState(charId) {
     return parseState(await sql(`SELECT s.account_id,s.revision,s.control_owner,s.ownership_state,
       s.runtime_state,s.agent_enabled,c.online,
@@ -149,6 +149,7 @@ export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant,
               AND p.command_status IN ('QUEUED','ACCEPTED'));
         SELECT ROW_COUNT();`);
       if (inserted !== '1') throw new AdminRecoveryError(409, 'COMMAND_ADMISSION_FAILED');
+      wake();
       await audit({ adminIdentity: actor, source, requestId, charId, commandId,
         action: ADMIN_RECOVERY_ACTION, beforeState, result: 'QUEUED', afterState: null, timestamp });
       return { status: 202, body: { ok: true, charId, commandId, requestId, state: 'QUEUED', backupId } };

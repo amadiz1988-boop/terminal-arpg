@@ -59,10 +59,12 @@ assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'ACCEPTED' }).state, 'QUEUED');
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'CONFIRMED' }).state, 'EXECUTED');
 
-function fakeTransport({ testFlag = 1, accountOverride = null } = {}) {
+function fakeTransport({ testFlag = 1, accountOverride = null, revision = 7,
+  insertFails = false, wakeEnabled = true } = {}) {
   const statements = [];
   const events = [];
   const grants = [];
+  const wakeOrder = [];
   let queued = null;
   const sql = async (statement) => {
     statements.push(statement);
@@ -74,16 +76,20 @@ function fakeTransport({ testFlag = 1, accountOverride = null } = {}) {
     if (statement.includes('SELECT account_id,revision FROM persistent_agent_state')) {
       const charId = Number(statement.match(/char_id=(\d+)/)?.[1]);
       const fixture = registry.identities.find((entry) => entry.characterId === charId);
-      return fixture ? `${fixture.accountId}\t7` : '';
+      return fixture ? `${fixture.accountId}\t${revision}` : '';
     }
     if (statement.includes('INSERT IGNORE INTO persistent_agent_command')) {
+      if (insertFails) throw new Error('insert unavailable');
+      await Promise.resolve();
       const match = statement.match(/VALUES \('([0-9a-f-]{36})',(\d+),'test_fixture_atcommand',\s*'([^']+)','([0-9a-f]{64})',7,'QUEUED'/);
       assert.ok(match, 'native queue schema and payload hash');
       queued = { requestId: match[1], charId: Number(match[2]), payload: JSON.parse(match[3]), hash: match[4] };
+      wakeOrder.push('insert');
       return '';
     }
     if (statement.includes('FROM persistent_agent_command c')) {
       if (!queued) return '';
+      wakeOrder.push('read');
       return `${queued.requestId}\t${queued.charId}\ttest_fixture_atcommand\t7\tQUEUED\t\t\t\t\t${queued.hash}\t${JSON.stringify(queued.payload)}`;
     }
     if (statement.includes('FROM persistent_agent_rollout_event'))
@@ -93,8 +99,9 @@ function fakeTransport({ testFlag = 1, accountOverride = null } = {}) {
   return {
     service: createTestFixtureCommandTransport({ sql, escapeSql: (value) => String(value).replaceAll("'", "''"),
       audit: async (event) => { events.push(event); },
-      nativeGrant: async (normalized) => { grants.push(normalized); }, registry }),
-    statements, events, grants, get queued() { return queued; },
+      nativeGrant: async (normalized) => { grants.push(normalized); }, registry,
+      wake: wakeEnabled ? () => { wakeOrder.push('wake'); } : undefined }),
+    statements, events, grants, wakeOrder, get queued() { return queued; },
   };
 }
 
@@ -102,6 +109,7 @@ for (const role of ['TEST_SUPERUSER', 'TEST_PLAYER']) {
   const fake = fakeTransport();
   const response = await fake.service.submit({ fixtureRole: role, command: 'heal' }, admin);
   assert.equal(response.status, 202);
+  assert.deepEqual(fake.wakeOrder, ['insert', 'wake', 'read']);
   assert.equal(response.body.state, 'QUEUED');
   assert.equal(response.body.fixtureRole, role);
   assert.equal(fake.queued.payload.actorCharId, registry.identities.find((entry) => entry.logicalRole === role).characterId);
@@ -130,6 +138,17 @@ assert.equal(denied.events[0].errorCode, 'admin_auth_required');
 const fakeGroup = fakeTransport();
 assert.equal((await fakeGroup.service.submit({ ...request, groupId: 99 }, admin)).status, 422);
 assert.equal(fakeGroup.queued, null);
+for (const refused of [nonTest, wrongAccount, denied, fakeGroup])
+  assert.deepEqual(refused.wakeOrder, []);
+const notResident = fakeTransport({ revision: -1 });
+assert.equal((await notResident.service.submit(request, admin)).status, 409);
+assert.deepEqual(notResident.wakeOrder, []);
+const failedInsert = fakeTransport({ insertFails: true });
+await assert.rejects(failedInsert.service.submit(request, admin), /insert unavailable/);
+assert.deepEqual(failedInsert.wakeOrder, []);
+const noWake = fakeTransport({ wakeEnabled: false });
+assert.equal((await noWake.service.submit(request, admin)).status, 202);
+assert.deepEqual(noWake.wakeOrder, ['insert', 'read']);
 let insertedWithoutAudit = false;
 const failClosed = createTestFixtureCommandTransport({
   sql: async (statement) => {
@@ -166,6 +185,7 @@ assert.equal(result.body.resolvedGroup, 99);
 assert.equal('adminSessionId' in result.body, false);
 
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+assert.match(dashboard, /nativeGrant: grantNativeTestFixtureCommand,\s*wake: notifyPersistentAgentCommand/);
 assert.match(dashboard, /const adminTestFixtureTransportContext = createAdminTestFixtureContext/);
 assert.match(dashboard, /if \(!adminContext \|\| \(\(isM1Submit \|\| m1ResultMatch\)/);
 assert.match(dashboard, /if \(await handleAdminTestFixtureCommand\(url, request, response\)\) return/);
