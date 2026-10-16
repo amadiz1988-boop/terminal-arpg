@@ -1,3 +1,7 @@
+## 2026-10-16 21:55:58 (UTC+8) G8L-211 PUSH RESULT PR #60 fix/G8L-211-native-resume e7faa18..91b7fa52ac00ffefeddef4043a98090d74a04a89 OK model=claude-sonnet-5-5 medium (fix) / claude-opus-5-5 medium (verify PASS)
+
+Fast-forward, remote head 91b7fa5. PR comment https://github.com/amadiz1988-boop/ghost-island-rathena/pull/60#issuecomment-6217078932. Not merged/deployed; needs review PASS, real Native+Web reconnect test, browser check.
+
 ## 2026-10-16 21:55:35 (UTC+8) G8L-211 PUSH START PR #60 fix/G8L-211-native-resume e7faa18..91b7fa5 (review 2 MAJOR + MINOR; N-02..N-05) model=claude-sonnet-5-5 medium (fix s17/s18) / claude-opus-5-5 medium (verify v10 PASS)
 
 3155474 tests (red on e7faa18: 11662/36 failed); 30cd1b7 seq canonical uint64, RESUME never takes a cid from a live owner (TAKEN), release needs conn+token; 91b7fa5 test-only first packet latency over real loopback TCP, N=100 p95 ~3-5 ms (<=1000). HEAD: Build exit 0; Test-PaNotify x3 11666/0; BudgetSource 37/0; WireSource 190/0; result-notification PASS; contract 910. Web/SUPPLY/safety net untouched. Fast-forward.
