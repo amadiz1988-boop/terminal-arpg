@@ -1,3 +1,7 @@
+## 2026-10-16 12:16:17 (UTC+8) G8L-211 RESULT step 6 Native r3 patrol budget (START bcd8f2f7) - CODE DONE, NOT YET PUSHED
+
+Committed locally as e86c27bd on fix/G8L-211-step6-native (parent 8e5a3f3a): 16 owners per pass, round-robin id cursor (survives add/remove), zero owners = no run, switch PERSISTENT_AGENT_NOTIFY_PATROL (default on; 0/false/off/no = off, body never runs), still log-only. Measured per pass (glue-shaped body, s4): 1 owner 1.9 us; 100/1000/10000 owners 16 visited, 7-22 us (base 8e5a3f3a visited all: 10000 owners 115.9 us loop only). Zero owners 0 body runs; switch off 0 runs. Sonnet 5.5 medium; tests Test-PaNotify 10889 FAILED=0 x3, WireSource 167 FAILED=0. Folded into the r4 batch (merge main d2e117c3 2f9dca2, r4 fixes e4d1681/be8c14b/33af89e/bf3be42, merge main c47084ff 2e3e16b), now under Opus 5.5 medium verification; that push will get its own PUSH START and PUSH RESULT.
+
 ### 2026-10-16 12:15 +08 G8L-193: DEPLOY NoConsume import item_db START
 - Item: prod ro-stack\.local\ro-stack\rathena\db\import\item_db.yml 19,665 B sha256 0BD324A7... -> stage 21,282 B sha256 06D631CD... (g193-ammo\NoConsume\stage-item_db.yml).
 - Change: Flags/NoConsume: true merged into the existing entries of the 51 ammo ids from broken-override-item_db.yml (601,602,1750-1770,1772-1776,13200-13202,13208,13210-13222,13228-13232,1200000). 49 added, 601/602 already had it. +98 lines only, 63 entries kept, no duplicates, no Imports change; db/re untouched.
