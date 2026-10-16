@@ -1,3 +1,8 @@
+[2026-10-16 12:04:23 +08] G8L-257 REVIEW START rv-58d PR ghost-island-rathena#58 head=3dfb8a52 dual review logic+perf model=gpt-6.1-sol effort=high out=E:\codex-task-data\g257-align\rv-58d
+- Backfill: START was missing; real start time = CreationTime of rv-58d\logic\PROMPT.md and rv-58d\perf\PROMPT.md (both 2026-10-16 12:04:23 +08).
+- Target: base d2e117c3..head 3dfb8a52 (commits 7f226796, 6d19324d, cdbed041, 3dfb8a52); worktree E:\codex-task-data\g257-align\wt-trial.
+- Scope: fix rv-58c (dropped queue lost own kills; delayed cross-player kill credited; single-file reload left monsters untracked). Read-only; no merge/deploy.
+
 ### 2026-10-16 12:16:43 +08 G8L-193: DEPLOY NoConsume import item_db RESULT PASS (START 02df6f588)
 - Correction to START: START commit time is 12:14:23 (heading "12:15" was not a real time).
 - 12:14:55 backup ok (g193-ammo\NoConsume\backup\item_db.yml = 0BD324A7...), prod db/import/item_db.yml swapped -> 06D631CD... (21,282 B).
