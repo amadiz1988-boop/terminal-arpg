@@ -1,3 +1,7 @@
+G8L-211: #55 RECONNECT-STRESS BEFORE RERUN START 8af6183a N=100/500/1000 x3 median, CPU=TotalProcessorTime delta (burst+30s) model=gpt-6.1-sol effort=high
+- time: 2026-10-16 13:55 Taipei
+- same fixture test_g211_stress, ports 6960/6181/5181/39160; no prod
+
 G8L-211: STRESS FIXTURE RESULT PASS model=gpt-6.1-sol effort=high
 - time: 2026-10-16 13:55 Taipei
 - :3307 test_g211_stress only (port + SELECT DATABASE() checked before writes): 1000 accounts / 1000 chars, all is_test=1, + 1000 agent state/allowlist rows, + 1 is_test=1 server identity; prod DB untouched
