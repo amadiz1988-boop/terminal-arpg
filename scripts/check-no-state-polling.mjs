@@ -130,11 +130,21 @@ export const SERVER_SCAN_FILES = ['ops/ro-stack/state-sse.mjs'];
 // A timer whose callback re-enters the load path, or the time comparison that marks a viewer dirty for a reread.
 export const SERVER_TIMER_BODY = /\b(?:tick|recompute|flush|loadState|checkChanges)\s*\(/;
 export const SERVER_REREAD_LINE = /\bviewer\.lastLoadAt\s*>=/g;
+// TRANSITIONAL G8L-211 step6-remove: the low-frequency cold-field reload (>= 30 s, viewed characters only) that stands in for
+// the fields Native does not push yet. It is allowlisted ONLY while its line carries the tag; step 8 deletes the code and this
+// entry together. An untagged comparison against coldReloadMs is reported as `untagged-cold-reload` and can never be allowed.
+export const TRANSITIONAL_TAG = 'TRANSITIONAL G8L-211 step6-remove';
+export const SERVER_COLD_RELOAD_LINE = /-\s*\w+\s*>=\s*this\.coldReloadMs\b/g;
 export function findServerRereads(text, file) {
   const found = [];
   for (const match of text.matchAll(TIMER))
     if (SERVER_TIMER_BODY.test(callBody(text, match.index + match[0].length - 1))) found.push(`server-timer::${file}::${entryText(text, match.index)}`);
   for (const match of text.matchAll(SERVER_REREAD_LINE)) found.push(`server-reread::${file}::${entryText(text, match.index)}`);
+  for (const match of text.matchAll(SERVER_COLD_RELOAD_LINE)) {
+    const lineEnd = text.indexOf('\n', match.index);
+    const tagged = text.slice(text.lastIndexOf('\n', match.index) + 1, lineEnd < 0 ? undefined : lineEnd).includes(TRANSITIONAL_TAG);
+    found.push(`${tagged ? 'server-transitional' : 'untagged-cold-reload'}::${file}::${entryText(text, match.index)}`);
+  }
   return found;
 }
 export const SERVER_ALLOWLIST = Object.freeze([
@@ -143,6 +153,8 @@ export const SERVER_ALLOWLIST = Object.freeze([
   // Trailing coalescing timer for a deferred reload (minimumLoadIntervalMs), not an extra poll.
   'server-timer::ops/ro-stack/state-sse.mjs::viewer.trailing = setTimeout(() => {',
   // The per-viewer reread: legacy / hub-down viewers reload every refreshMs (5 s); pushed viewers with a healthy hub never do (only a pending full).
+  // TRANSITIONAL G8L-211 step6-remove: counted and flagged; the step 8 removal patch must delete the line and this entry.
+  'server-transitional::ops/ro-stack/state-sse.mjs::if (!(now - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove',
   'server-reread::ops/ro-stack/state-sse.mjs::const periodic = !(viewer.delta && this.relay?.healthy) && now - viewer.lastLoadAt >= this.refreshMs;',
 ]);
 
@@ -225,5 +237,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     for (const entry of unexpected) console.error(`  ${entry}`);
     process.exit(1);
   }
-  console.log(`check-no-state-polling: ${result.statePolls.length} state poll(s), ${result.timers.length} timer(s), ${result.server.length} server reread(s), ${Object.keys(result.panelFetches).length} panel file(s); no new ones`);
+  const transitional = result.server.filter((line) => line.startsWith('server-transitional::')).length;
+  console.log(`check-no-state-polling: ${result.statePolls.length} state poll(s), ${result.timers.length} timer(s), ${result.server.length} server reread(s) (${transitional} TRANSITIONAL, step 8 must remove), ${Object.keys(result.panelFetches).length} panel file(s); no new ones`);
 }

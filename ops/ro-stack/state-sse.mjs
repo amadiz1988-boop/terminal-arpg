@@ -99,6 +99,36 @@ const parseEventId = (value) => {
   return match ? { epoch: match[1], seq: Number(match[2]) } : null;
 };
 
+// TRANSITIONAL G8L-211 step6-remove: cold-field reload whitelist. Native does not push these fields yet; until it does
+// (step 6) one /api/state read per viewed character, at most every COLD_RELOAD_MIN_MS, refreshes ONLY the fields below.
+// Everything else (position, phase/mode/owner, HP/SP, zeny, weight, item counts) is stripped here and ignored again by the client.
+export const COLD_RELOAD_MIN_MS = 30_000; // TRANSITIONAL G8L-211 step6-remove
+export const COLD_TOP_KEYS = Object.freeze(['supplyCycle', 'grindTarget', 'world', 'combatStream', 'questRuntime', 'grindHubTransition', 'kills', 'deaths', 'items', 'baseExpGained', 'jobExpGained', 'startedAt', 'endedAt']); // TRANSITIONAL G8L-211 step6-remove
+export const COLD_CHARACTER_KEYS = Object.freeze(['name', 'jobId', 'classId', 'baseLevel', 'jobLevel', 'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'baseLevelMaxed', 'jobLevelMaxed', 'skillPoint']); // TRANSITIONAL G8L-211 step6-remove
+export const COLD_DERIVED_KEYS = Object.freeze([...COLD_CHARACTER_KEYS, 'basicSkillLevel', 'basicSkillUpgradable', 'skills', 'questMissions', 'supplyCycle', 'grindTarget', 'combatStream', 'world']); // TRANSITIONAL G8L-211 step6-remove
+// Item detail keys that identify a slot or carry a count: never taken from a cold reload.
+export const COLD_ITEM_PROTECTED_KEYS = Object.freeze(['i', 'inventoryIndex', 'id', 'itemId', 'n', 'amount', 'quantity', 'count', 'inventoryGeneration']); // TRANSITIONAL G8L-211 step6-remove
+// domainRevisions['inventory'] is left out so a cold read can never mark the pushed inventory stale.
+const COLD_REVISION_PROTECTED = new Set(['inventory']); // TRANSITIONAL G8L-211 step6-remove
+const pickKeys = (source, keys) => {
+  const out = {};
+  if (source && typeof source === 'object') for (const key of keys) if (source[key] !== undefined) out[key] = source[key];
+  return out;
+};
+// TRANSITIONAL G8L-211 step6-remove: explicit whitelist merge source; nothing outside the lists above is copied.
+export function coldFields(body) {
+  if (!body || typeof body !== 'object') return null;
+  const cold = { character: pickKeys(body.character, COLD_CHARACTER_KEYS), derived: pickKeys(body.derived, COLD_DERIVED_KEYS), ...pickKeys(body, COLD_TOP_KEYS) };
+  const revisions = body.domainRevisions ?? body.derived?.domainRevisions;
+  if (revisions && typeof revisions === 'object')
+    cold.domainRevisions = Object.fromEntries(Object.entries(revisions).filter(([key]) => !COLD_REVISION_PROTECTED.has(key)));
+  if (Array.isArray(body.inventory))
+    cold.items = body.inventory
+      .map((item) => ({ inventoryIndex: item?.inventoryIndex ?? item?.i, itemId: item?.itemId ?? item?.id, detail: Object.fromEntries(Object.entries(item ?? {}).filter(([key]) => !COLD_ITEM_PROTECTED_KEYS.includes(key))) }))
+      .filter((item) => item.inventoryIndex !== undefined && item.itemId !== undefined);
+  return cold;
+}
+
 export class StateSseBroker {
   constructor({
     loadState,
@@ -122,6 +152,7 @@ export class StateSseBroker {
     settingsProvider = null,
     fullWaitMs = 1_500,
     safetyGraceMs = 2_000,
+    coldReloadMs = COLD_RELOAD_MIN_MS, // TRANSITIONAL G8L-211 step6-remove
     log = (line) => console.warn(line),
   }) {
     this.relay = relay;
@@ -133,6 +164,10 @@ export class StateSseBroker {
     this.fullWaitMs = fullWaitMs;
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
+    // TRANSITIONAL G8L-211 step6-remove: configurable, never below COLD_RELOAD_MIN_MS.
+    this.coldReloadMs = Number.isFinite(Number(coldReloadMs)) ? Math.max(COLD_RELOAD_MIN_MS, Number(coldReloadMs)) : COLD_RELOAD_MIN_MS;
+    this.coldAt = new Map(); // TRANSITIONAL G8L-211 step6-remove: characterId -> last cold-field refresh time
+    this.coldBusy = new Set(); // TRANSITIONAL G8L-211 step6-remove
     this.lastCheckAt = 0;
     this.reportedMisses = new Map();
     relay?.onEvent((event) => this.publish(event));
@@ -165,7 +200,7 @@ export class StateSseBroker {
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, coldReloads: 0 };
   }
 
   // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
@@ -220,6 +255,7 @@ export class StateSseBroker {
     };
     this.viewers.add(viewer);
     if (!this.byCharacter.has(characterId)) this.byCharacter.set(characterId, new Set());
+    if (!this.coldAt.has(characterId)) this.coldAt.set(characterId, this.clock()); // TRANSITIONAL G8L-211 step6-remove
     this.byCharacter.get(characterId).add(viewer);
     this.metrics.accepted += 1;
     const close = () => this.close(viewer);
@@ -456,6 +492,7 @@ export class StateSseBroker {
     siblings?.delete(viewer);
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
+      this.coldAt.delete(viewer.characterId); // TRANSITIONAL G8L-211 step6-remove
       this.reportedMisses.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
     }
@@ -577,7 +614,46 @@ export class StateSseBroker {
       const periodic = !(viewer.delta && this.relay?.healthy) && now - viewer.lastLoadAt >= this.refreshMs;
       if (periodic || (viewer.wantFull && now >= viewer.fullDeadline)) viewer.dirty = true;
     }
+    void this.coldReloads(now); // TRANSITIONAL G8L-211 step6-remove
     await this.flush();
+  }
+
+  // TRANSITIONAL G8L-211 step6-remove: Native does not push the cold fields yet. For each character that has pushed viewers
+  // right now, one /api/state read (through one of its own viewers) every coldReloadMs; the whitelisted fields go to that
+  // character's viewers as a `cold` event. No viewers, no read; one character's read never reaches another character's viewers.
+  async coldReloads(now) {
+    if (!this.relay?.healthy) return;
+    for (const [characterId, at] of [...this.coldAt]) {
+      if (!(now - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove
+      const viewers = [...(this.byCharacter.get(characterId) ?? [])].filter((viewer) => viewer.delta && !viewer.closed && !viewer.gone && !viewer.wantFull);
+      if (!viewers.length || this.activeLoads >= this.maximumConcurrentLoads) continue;
+      this.coldAt.set(characterId, now);
+      this.coldBusy.add(characterId);
+      this.activeLoads += 1;
+      let timer;
+      try {
+        const result = await Promise.race([
+          this.loadState(viewers[0]),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(Object.assign(new Error('state_load_timeout'), { timeout: true })), this.loadTimeoutMs);
+            timer.unref?.();
+          }),
+        ]);
+        if (result?.status !== 200 || Number(result.body?.character?.charId) !== characterId) continue;
+        const cold = coldFields(result.body);
+        if (!cold) continue;
+        this.metrics.coldReloads += 1;
+        const frame = encodeSseEvent({ event: 'cold', data: { v: 1, t: 'cold', cid: characterId, ts: this.clock(), c: cold } });
+        for (const viewer of this.byCharacter.get(characterId) ?? []) if (viewer.delta && !viewer.closed && !viewer.gone) this.write(viewer, frame);
+      } catch {
+        this.metrics.errors += 1;
+      } finally {
+        clearTimeout(timer);
+        this.activeLoads -= 1;
+        this.coldBusy.delete(characterId);
+        this.pumpLoads();
+      }
+    }
   }
 
   // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
@@ -706,6 +782,7 @@ export class StateSseBroker {
         return;
       }
       viewer.body = result.body;
+      if (this.coldAt.has(viewer.characterId)) this.coldAt.set(viewer.characterId, this.clock()); // TRANSITIONAL G8L-211 step6-remove: a full body already carries the cold fields
       const hash = stateHash(result.body);
       const frames = this.metrics.frames;
       if (viewer.delta && this.writeFull(viewer, result.body, hash, wakeAt)) {

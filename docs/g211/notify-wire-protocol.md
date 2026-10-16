@@ -154,3 +154,27 @@ Flipping `delta` off moves pushed viewers back to the fingerprint path immediate
 Safety-net miss log line: `STATE_SSE_SAFETY_MISS {"characterId":..,"epoch":..,"seq":..,"db":"..","mirror":"..","misses":n}`.
 Removal criterion (DESIGN §12.7): 7 days with `safetyMisses == 0` and ≥ 1,000 phase switches, then apply
 `docs/g211/remove-fingerprint-path.patch`.
+
+## TRANSITIONAL cold-field reload (G8L-211 r8) and the step 6 removal list
+
+Native does not push every field the screen shows (level/exp, job, name, skill points, supply/grind settings, farm stats,
+combat stream, world/health, domain revisions, quest/mail panels, item details beyond `i/id/n`). Until it does (step 6),
+the Web runs a low-frequency reload of **only those cold fields**. Every piece is marked `TRANSITIONAL G8L-211 step6-remove`
+in code and is removed together with the fingerprint path (step 8):
+
+| Piece | Where |
+| --- | --- |
+| `COLD_*` whitelists, `coldFields()` | `ops/ro-stack/state-sse.mjs` |
+| `coldReloadMs` option (clamped to ≥ 30000), `coldAt`, `coldBusy`, `coldReloads()`, its call in `tick()`, the reset in `subscribe/close/recompute`, metric `coldReloads` | `ops/ro-stack/state-sse.mjs` |
+| `cold` SSE event: `{v:1,t:"cold",cid,ts,c:{character,derived,domainRevisions,items,...top}}` (no `id`, no seq) | server → browser |
+| `coldPartial()`, `COLD_*` lists, the `cold` branch in `handle()`, `StateDelta.COLD_KEYS` | `ops/ro-stack/dashboard/state-delta.js` |
+| the `cold` event listener | `ops/ro-stack/dashboard/app.js` |
+| the `server-transitional::` allowlist entry and the `untagged-cold-reload` rule | `scripts/check-no-state-polling.mjs` (the step 8 removal patch must delete the entry; the check output counts it) |
+| tests | `scripts/test-g211-snapback-r8.mjs`, the TRANSITIONAL test in `scripts/test-check-no-state-polling.mjs` |
+
+Rules: per character, only while that character has a pushed viewer (no viewer, no read); one read per character, never
+more often than every 30 s (a normal body load also restarts the clock); the event goes to that character's viewers only.
+Protected fields are never taken, on either side: position (x/y/map), phase/mode/owner, HP/SP, zeny, weight, item
+slots/ids/counts, `inventory`/`equipment` arrays, `running`, `updatedAt`/`freshness` (they date the position), and
+`domainRevisions.inventory`. Items from a cold read only decorate a slot that already exists with the same index and itemId.
+Step 6 (Native pushes the cold fields) deletes everything in the table above.

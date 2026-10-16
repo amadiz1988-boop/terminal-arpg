@@ -68,3 +68,16 @@ test('panel fetches: a higher endpoint count or a new file fails, a lower count 
   const counts = scanAll(root).panelFetches;
   assert.ok(Object.keys(counts).length >= 20, 'the panel modules of INVENTORY B4 are covered');
 });
+
+// TRANSITIONAL G8L-211 step6-remove: the cold-field reload is allowlisted by its tag; an untagged copy fails.
+test('server: the TRANSITIONAL cold reload is counted and allowlisted, an untagged cold reload or a second tagged copy fails', () => {
+  const current = scanAll(root).server;
+  const tagged = current.filter((line) => line.startsWith('server-transitional::ops/ro-stack/state-sse.mjs::'));
+  assert.equal(tagged.length, 1);
+  assert.ok(tagged[0].endsWith('TRANSITIONAL G8L-211 step6-remove'));
+  assert.ok(SERVER_ALLOWLIST.includes(tagged[0]));
+  const untagged = findServerRereads('if (!(now - at >= this.coldReloadMs)) continue;', 'ops/ro-stack/state-sse.mjs');
+  assert.deepEqual(untagged.map((line) => line.split('::')[0]), ['untagged-cold-reload']);
+  assert.deepEqual(check(untagged, SERVER_ALLOWLIST), untagged);
+  assert.deepEqual(check([...tagged, ...tagged], SERVER_ALLOWLIST), tagged, 'a second copy is not allowed');
+});

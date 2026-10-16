@@ -5556,6 +5556,14 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       } catch {}
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
     });
+  // TRANSITIONAL G8L-211 step6-remove: 'cold' = the low-frequency reload of fields Native does not push yet (whitelist merge, state-delta.js).
+  stream.addEventListener('cold', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    seen();
+    try {
+      stateDeltaClient?.handle('cold', JSON.parse(event.data));
+    } catch {}
+  });
   stream.addEventListener('taken', () => {
     if (stateStream === stream) stateStreamTakenOver();
   });
