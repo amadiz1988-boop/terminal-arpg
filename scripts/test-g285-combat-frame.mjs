@@ -266,3 +266,21 @@ test('CLI accepts JSON and JSONL on stdin and returns failing exit codes for bad
     assert.match(result.stdout + result.stderr, /FAIL/);
   }
 });
+
+test('aid=0 means unknown account: base, ev and gap apply; missing or invalid aid is rejected', () => {
+  const hub = new FakeHub();
+  assert.equal(hub.send(base({ aid: 0 })).error, null);
+  assert.equal(hub.send(events([item(1)], { aid: 0 })).error, null);
+  assert.equal(hub.send(gap(2, 3, { aid: 0, why: 'FORGOTTEN' })).error, null);
+  assert.equal(hub.send(events([item(4)], { aid: 0 })).error, null);
+  assert.equal(hub.character.last, 4);
+  assert.equal(hub.state.counters.applied, 2);
+  assert.equal(hub.send(events([item(5)])).error, 'awaiting-base');
+  const { aid: _omit, ...noAid } = base();
+  for (const bad of [noAid, base({ aid: -1 }), base({ aid: 1.5 }), base({ aid: '0' }), base({ aid: null }),
+    base({ aid: 0x100000000 }), events([item(5)], { aid: '0' })]) {
+    assert.equal(parseCombatFrame(bad).error, 'envelope');
+    assert.equal(hub.send(bad).error, 'envelope');
+  }
+  assert.equal(hub.character.last, 4);
+});

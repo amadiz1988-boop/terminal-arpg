@@ -4,6 +4,9 @@ const eventTypes = ['COMBAT_HIT', 'MONSTER_KILL', 'LOOT_ACQUIRED', 'MONSTER_ZENY
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const uint = value => Number.isSafeInteger(value) && value >= 0;
 const id = value => uint(value) && value > 0 && value <= 0xffffffff;
+// Native always sends aid; 0 means the account is unknown, so it is valid but
+// still part of the base/ev/gap match like any other aid value.
+const aid = value => uint(value) && value <= 0xffffffff;
 const decimal = value => typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value);
 const time = value => uint(value) && value <= 8640000000000000;
 const compareCursor = (a, b) => a.cursor.length - b.cursor.length || a.cursor.localeCompare(b.cursor);
@@ -27,7 +30,7 @@ export function parseCombatFrame(input) {
   } catch (error) {
     return { error: error.message === 'frame-bytes' ? 'frame-bytes' : 'invalid-wire' };
   }
-  if (!object(frame) || frame.v !== 1 || frame.t !== 'combat' || !id(frame.cid) || !id(frame.aid) ||
+  if (!object(frame) || frame.v !== 1 || frame.t !== 'combat' || !id(frame.cid) || !aid(frame.aid) ||
       typeof frame.epoch !== 'string' || frame.epoch.length !== 36 || !time(frame.ts) ||
       ['seq', 'u', 'r', 'f'].some(key => key in frame)) return { error: 'envelope' };
   if (frame.k === 'base') {
