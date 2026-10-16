@@ -1,3 +1,5 @@
+[2026-10-16 11:33 +08] G8L-257 MERGE START PR ghost-island-rathena#57 sha=fc14e4b4 squash（logic CLEAN + perf MINOR 已修 rv-57b CLEAN；與正式機相同，合併後不部署） model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 11:29:47 (UTC+8) G8L-257 BACKFILL（補記，晚補於 2026-10-16 ~11:3x +08；原紀錄只在 Linear 588cf06c）10:51 唯讀核對 正式機 Native release vs main bf50202c → 有分歧，改回 In Progress model=none effort=none
 - 執行檔：map-server.exe 3D2A3BB8 = g112-mapbuild（bf50202c）一致；char-server.exe E204F6E3 = d2-build e92d0c6（bf50202c 祖先，src/char/common/config 無差異，原始碼等價）；login-server.exe 1066B6E5（10/12 22:15）找不到建置紀錄，之後 main 有 src/common 變更（795d99d、a4463b3、9037fbd、9aa9724、9d9e457）→ 不是從 main 建置。
 - 資料檔 21 檔不同（忽略換行）：conf/groups.yml、conf/voice_limits.json、db/import/item_db.yml、db/re/mob_db.yml、npc/custom/g8l_hub_services.generated.txt、npc/other/Global_Functions.txt、npc/scripts_custom.conf、npc/quests/skills/*_skills.txt 12 檔、npc/re/quests/eden/eden_quests.txt。
