@@ -142,8 +142,8 @@ export const SERVER_ALLOWLIST = Object.freeze([
   'server-timer::ops/ro-stack/state-sse.mjs::this.timer = setInterval(() => void this.tick(), this.changeCheckMs);',
   // Trailing coalescing timer for a deferred reload (minimumLoadIntervalMs), not an extra poll.
   'server-timer::ops/ro-stack/state-sse.mjs::viewer.trailing = setTimeout(() => {',
-  // THE unconditional per-viewer reread: every viewer reloads /api/state every refreshMs (5 s) / safetyNetMs when pushed.
-  'server-reread::ops/ro-stack/state-sse.mjs::if (now - viewer.lastLoadAt >= this.refreshFor(viewer) || (viewer.wantFull && now >= viewer.fullDeadline)) viewer.dirty = true;',
+  // The per-viewer reread: legacy / hub-down viewers reload every refreshMs (5 s); pushed viewers with a healthy hub never do (only a pending full).
+  'server-reread::ops/ro-stack/state-sse.mjs::const periodic = !(viewer.delta && this.relay?.healthy) && now - viewer.lastLoadAt >= this.refreshMs;',
 ]);
 
 // ---- (4) panel fetch refresh sites: '/api/...' endpoint literals per dashboard file ----

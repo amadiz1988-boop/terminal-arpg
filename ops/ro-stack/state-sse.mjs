@@ -1,8 +1,8 @@
-// G8L-211: same-origin SSE for the player's /api/state payload. A viewer is
-// re-read when the command-result wake fires (no identity: every viewer), when
-// the shared change check sees its character's status fingerprint move, or at
-// the regular state poll cadence; a frame is written only when the payload
-// hash changes.
+// G8L-211: same-origin SSE for the player's /api/state payload. A pushed viewer's
+// hot fields arrive from Native; its /api/state body is re-read only on a command-result wake
+// for that character (identified, or hinted by expectWake), a connect/resume/drain, or a
+// detected safety-net miss. Legacy viewers keep the shared change check and the regular poll
+// cadence. A frame is written only when the payload hash changes.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { encodeSseEvent } from './combat-sse.mjs';
@@ -112,7 +112,6 @@ export class StateSseBroker {
     takenTtlMs = 30 * 60_000,
     minimumLoadIntervalMs = 1_000,
     wakeLoadIntervalMs = 200,
-    fastReloadsPerSecond = 10,
     trace = false,
     maximumConcurrentLoads = 8,
     loadTimeoutMs = 10_000,
@@ -148,10 +147,6 @@ export class StateSseBroker {
     // A command-result wake is a real change signal: its load may follow the previous one after this short gap.
     this.wakeLoadIntervalMs = wakeLoadIntervalMs;
     this.expectedWakes = new Map();
-    // Global budget for identity-free fast reloads (token bucket); hinted viewers bypass it.
-    this.fastReloadsPerSecond = fastReloadsPerSecond;
-    this.fastTokens = fastReloadsPerSecond;
-    this.fastTokensAt = clock();
     // Per-hop latency (off by default): hop -> { n, sum, max }; a function is called per sample instead of aggregating.
     this.trace = trace;
     this.latency = new Map();
@@ -431,10 +426,6 @@ export class StateSseBroker {
     void this.flush();
   }
 
-  refreshFor(viewer) {
-    return viewer.delta && this.relay?.healthy ? this.settings.safetyNetMs : this.refreshMs;
-  }
-
   close(viewer) {
     if (viewer.closed) return;
     viewer.closed = true;
@@ -476,7 +467,9 @@ export class StateSseBroker {
         for (const viewer of [...this.viewers]) {
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
-          if (now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, viewer.delta ? this.settings.safetyNetMs : 0) && !viewer.congested) {
+          // A pushed viewer is vouched for by the live hub mirror (no periodic reload keeps lastSuccessAt fresh).
+          const pushed = viewer.delta && this.relay?.healthy && mirror;
+          if ((pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, viewer.delta ? this.settings.safetyNetMs : 0)) && !viewer.congested) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
         }
@@ -500,24 +493,25 @@ export class StateSseBroker {
     }
   }
 
-  // Extra hint: the web enqueued this character's command, so its result wake is expected and keeps the fast path.
+  // The web enqueued this character's command: its result wake is expected, and the identity-less
+  // PA_RESULT_V1 datagram may then move this character's viewers onto the fast path.
   expectWake(characterId, ttlMs = 10_000) {
     this.expectedWakes.set(Number(characterId), this.clock() + ttlMs);
   }
 
-  // PA_RESULT_V1 carries no identity, so a bare wake marks every viewer dirty; see loadIntervalFor for the rate bound.
+  // PA_RESULT_V1 carries no character id (see docs/pa-command-wakeup-local.md), so a bare wake reaches only
+  // viewers whose character has an unexpired expectWake hint; wake({characterId}) reaches that character's viewers.
   wake({ characterId = null } = {}) {
     this.metrics.wakes += 1;
     const now = this.clock();
     for (const [id, until] of this.expectedWakes) if (until <= now) this.expectedWakes.delete(id);
-    for (const viewer of this.viewers) {
-      if (characterId !== null && viewer.characterId !== Number(characterId)) continue;
+    for (const viewer of characterId !== null ? this.byCharacter.get(Number(characterId)) ?? [] : this.viewers) {
+      if (characterId === null && !this.expectedWakes.has(viewer.characterId)) continue;
       viewer.dirty = true;
       viewer.wakeAt ||= now;
-      // An identified or expected wake always keeps the short gap; an identity-less one only while this viewer's wake reloads change it.
-      if (characterId !== null || this.expectedWakes.has(viewer.characterId)) viewer.wakeHint = true;
+      viewer.wakeHint = true;
       // A trailing timer armed for the slow (periodic) interval must not hold a fast wake back.
-      if (viewer.trailing && this.fastWake(viewer)) { clearTimeout(viewer.trailing); viewer.trailing = null; }
+      if (viewer.trailing) { clearTimeout(viewer.trailing); viewer.trailing = null; }
     }
     void this.flush();
   }
@@ -558,7 +552,9 @@ export class StateSseBroker {
     const now = this.clock();
     for (const viewer of this.viewers) {
       if (viewer.gone) continue;
-      if (now - viewer.lastLoadAt >= this.refreshFor(viewer) || (viewer.wantFull && now >= viewer.fullDeadline)) viewer.dirty = true;
+      // A pushed viewer with a healthy hub has no periodic reload: only a wake, a miss or a pending full re-reads it.
+      const periodic = !(viewer.delta && this.relay?.healthy) && now - viewer.lastLoadAt >= this.refreshMs;
+      if (periodic || (viewer.wantFull && now >= viewer.fullDeadline)) viewer.dirty = true;
     }
     await this.flush();
   }
@@ -578,25 +574,25 @@ export class StateSseBroker {
     if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
     const keys = ['phase', 'mode', 'owner', 'own', 'map', 'supply', 'supply', 'hp', 'sp', 'zeny', 'weight'];
     const db = dbFingerprint.split('|'), native = mirrored.split('|');
-    const overdue = keys.map((key, i) => db[i] !== native[i] && this.clock() - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i + ':' + db[i] + '#' + native[i] : null).filter(Boolean);
-    if (!overdue.length) return;
-    const signature = overdue.join('|');
+    const fields = [...new Set(keys.filter((key, i) => db[i] !== native[i] && this.clock() - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs))];
+    if (!fields.length) return;
+    const signature = keys.map((key, i) => fields.includes(key) ? i + ':' + db[i] + '#' + native[i] : null).filter(Boolean).join('|');
     if (this.reportedMisses.get(id) === signature) return;
     this.reportedMisses.set(id, signature);
     this.metrics.safetyMisses += 1;
-    this.log(`STATE_SSE_SAFETY_MISS ${JSON.stringify({ characterId: id, epoch: mirror.epoch, seq: mirror.seq, db: dbFingerprint, mirror: mirrored, misses: this.metrics.safetyMisses })}`);
+    this.log(`STATE_SSE_SAFETY_MISS ${JSON.stringify({ characterId: id, fields, epoch: mirror.epoch, seq: mirror.seq, db: dbFingerprint, mirror: mirrored, misses: this.metrics.safetyMisses })}`);
     this.relay.requestSnapshot(id);
     for (const viewer of pushed) this.requireFull(viewer, 'safety-miss');
   }
 
   // Pushed viewer after a /api/state load. true = handled; false = write the legacy `state`
   // event (the hub never answered, or the mirror is untrusted) so the page still updates.
-  writeFull(viewer, body, hash) {
+  writeFull(viewer, body, hash, wakeAt = 0) {
     const mirror = this.relay.mirror(viewer.characterId);
     let reason = viewer.wantFull;
     if (!reason) {
       if (hash === viewer.hash) { this.metrics.unchanged += 1; return true; }
-      reason = 'refresh';
+      reason = wakeAt ? 'wake' : 'refresh';
     }
     if (!mirror) {
       if (viewer.wantFull && this.clock() < viewer.fullDeadline) return true;
@@ -633,34 +629,15 @@ export class StateSseBroker {
     }
   }
 
-  // A wake may use the short gap only while wake loads keep changing the viewer (or the wake is identified/expected):
-  // an identity-less wake burst over unchanged state falls back to minimumLoadIntervalMs after one reload.
-  fastWake(viewer) {
-    return Boolean(viewer.wakeAt) && (viewer.wakeHint || !viewer.wakeQuiet);
-  }
-
-  // Identity-free wakes cannot tell whose state changed, so viewers that keep changing share a global fast-reload budget.
-  takeFastToken() {
-    const now = this.clock();
-    this.fastTokens = Math.min(this.fastReloadsPerSecond, this.fastTokens + (now - this.fastTokensAt) * this.fastReloadsPerSecond / 1000);
-    this.fastTokensAt = now;
-    if (this.fastTokens < 1) return false;
-    this.fastTokens -= 1;
-    return true;
-  }
-
   loadIntervalFor(viewer) {
-    return this.fastWake(viewer) ? Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) : this.minimumLoadIntervalMs;
+    return viewer.wakeHint ? Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) : this.minimumLoadIntervalMs;
   }
 
   // Wake-driven dirties are coalesced: at most one load per viewer per
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
     if (!viewer.dirty || viewer.computing || viewer.closed || viewer.congested || viewer.gone) return;
-    let wait = viewer.lastLoadAt + this.loadIntervalFor(viewer) - this.clock();
-    if (wait <= 0 && this.activeLoads < this.maximumConcurrentLoads && !viewer.wakeHint && this.clock() - viewer.lastLoadAt < this.minimumLoadIntervalMs && !this.takeFastToken()) {
-      wait = viewer.lastLoadAt + this.minimumLoadIntervalMs - this.clock(); // over budget: fall back to the normal gap
-    }
+    const wait = viewer.lastLoadAt + this.loadIntervalFor(viewer) - this.clock();
     if (wait > 0 || this.activeLoads >= this.maximumConcurrentLoads) {
       this.metrics.deferred += 1;
       if (!viewer.trailing) {
@@ -678,11 +655,10 @@ export class StateSseBroker {
     const wakeAt = viewer.wakeAt;
     viewer.wakeAt = 0;
     viewer.wakeHint = false;
-    const hashBefore = viewer.hash;
     if (wakeAt) this.sample('wake-to-load-start', viewer.lastLoadAt - wakeAt);
     this.activeLoads += 1;
     const hotRevision = viewer.hotRevision ?? 0;
-    let timer, changed = false;
+    let timer;
     try {
       const result = await Promise.race([
         this.loadState(viewer),
@@ -706,14 +682,12 @@ export class StateSseBroker {
       viewer.lastSuccessAt = this.clock();
       if ((viewer.hotRevision ?? 0) !== hotRevision && !this.relay?.mirror(viewer.characterId)) {
         viewer.dirty = true; // A fresh read after hub loss may use the normal fallback.
-        changed = true;
         return;
       }
       viewer.body = result.body;
       const hash = stateHash(result.body);
       const frames = this.metrics.frames;
-      if (viewer.delta && this.writeFull(viewer, result.body, hash)) {
-        changed = viewer.hash !== hashBefore;
+      if (viewer.delta && this.writeFull(viewer, result.body, hash, wakeAt)) {
         if (wakeAt && this.metrics.frames !== frames) this.sample('wake-to-frame', this.clock() - wakeAt);
         return;
       }
@@ -722,7 +696,6 @@ export class StateSseBroker {
         return;
       }
       viewer.hash = hash;
-      changed = true;
       this.metrics.frames += 1;
       // A pushed-mode viewer's state is an API fallback, not a Native subscription confirmation: mark it.
       this.write(viewer, encodeSseEvent({ event: 'state', id: viewer.delta ? 'fallback' : 'legacy', data: result.body }));
@@ -736,8 +709,6 @@ export class StateSseBroker {
       clearTimeout(timer);
       this.activeLoads -= 1;
       viewer.computing = false;
-      // A wake that arrived while this read was in flight is not covered by it: keep one more fast reload.
-      if (wakeAt) viewer.wakeQuiet = !changed && !viewer.wakeAt;
       // Waiting viewers first, so a viewer that reloads quickly cannot keep the queue starved.
       this.pumpLoads();
       if (!viewer.closed && viewer.dirty) void this.recompute(viewer);

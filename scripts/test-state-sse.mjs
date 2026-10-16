@@ -73,12 +73,12 @@ test('pushes the first state, skips unchanged, pushes on wake when changed', asy
   const next = reader(response);
   assert.equal((await next('state')).running, true);
   const loadsBefore = h.loads;
-  h.broker.wake();
+  h.broker.wake({ characterId: 7 });
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.ok(h.loads > loadsBefore);
   assert.equal(h.broker.metrics.frames, 1, 'unchanged state is not re-sent');
   h.set({ character: { charId: 7 }, running: false, derived: { runtimePhase: 'IDLE' } });
-  h.broker.wake();
+  h.broker.wake({ characterId: 7 });
   assert.equal((await next('state')).running, false);
   controller.abort();
   await new Promise((resolve) => setTimeout(resolve, 30));
@@ -113,7 +113,7 @@ test('ends the stream when the session no longer authorizes /api/state', async (
   const next = reader(response);
   await next('state');
   ok = false;
-  h.broker.wake();
+  h.broker.wake({ characterId: 7 });
   assert.equal(await next('state'), null);
   assert.equal(h.broker.viewers.size, 0);
   h.server.close();
@@ -144,7 +144,7 @@ test('M1: wake bursts are coalesced to one load per viewer per interval (trailin
   sub(broker);
   await sleep(20);
   assert.equal(loads, 1);
-  for (let i = 0; i < 20; i += 1) broker.wake();
+  for (let i = 0; i < 20; i += 1) broker.wake({ characterId: 7 });
   await sleep(50);
   assert.equal(loads, 1, 'no immediate reload inside the minimum interval');
   await sleep(300);
@@ -232,7 +232,7 @@ test('M3: closes the stream when the replay answers for another character', asyn
   await sleep(20);
   assert.equal(response.writes.filter((w) => w.includes('event: state')).length, 1);
   charId = 8;
-  broker.wake();
+  broker.wake({ characterId: 7 });
   await sleep(20);
   assert.equal(broker.viewers.size, 0);
   assert.equal(response.writableEnded, true);

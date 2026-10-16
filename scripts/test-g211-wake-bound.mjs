@@ -1,15 +1,15 @@
-// G8L-211: PA_RESULT_V1 is identity-free, so wake() must not multiply the state-load rate, and the load queue must stay fair.
+// G8L-211: PA_RESULT_V1 is identity-free, so a bare wake() reaches only viewers whose character has an expectWake hint; the load queue must stay fair.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function rig({ viewers, loadMs, stateOf, wakeLoadIntervalMs = 200, fastReloadsPerSecond }) {
+function rig({ viewers, loadMs, stateOf, wakeLoadIntervalMs = 200 }) {
   const loads = new Map();
   const frames = new Map();
   const broker = new StateSseBroker({
-    heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs, maximumConcurrentLoads: 8, ...(fastReloadsPerSecond ? { fastReloadsPerSecond } : {}),
+    heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 1000, wakeLoadIntervalMs, maximumConcurrentLoads: 8,
     loadState: async (viewer) => {
       loads.set(viewer.characterId, (loads.get(viewer.characterId) ?? 0) + 1);
       await sleep(loadMs);
@@ -25,7 +25,7 @@ function rig({ viewers, loadMs, stateOf, wakeLoadIntervalMs = 200, fastReloadsPe
   return { broker, loads, frames, close };
 }
 
-test('41 viewers x 5 identity-free wakes/s: unchanged viewers stay near the 1000 ms baseline, the changing one stays fast', { timeout: 30_000 }, async () => {
+test('41 viewers x 5 identity-free wakes/s: only the hinted (changing) viewer reloads, and it stays fast; the others get nothing', { timeout: 30_000 }, async () => {
   let version = 0;
   const bumpedAt = new Map();
   const { broker, loads, frames, close } = rig({ viewers: 41, loadMs: 10, stateOf: (id) => (id === 1 ? version : 0) });
@@ -35,16 +35,16 @@ test('41 viewers x 5 identity-free wakes/s: unchanged viewers stay near the 1000
   const start = Date.now();
   const SECONDS = 4;
   const bump = setInterval(() => { version += 1; bumpedAt.set(version, Date.now()); }, 250);
-  const wakes = setInterval(() => broker.wake(), 200); // no characterId, no expectWake: the production hint
+  const wakes = setInterval(() => { broker.expectWake(1); broker.wake(); }, 200); // bare UDP wake; only character 1's command is in flight
   await sleep(SECONDS * 1000);
   clearInterval(bump); clearInterval(wakes);
   const elapsed = (Date.now() - start) / 1000;
   const reloads = total();
   console.log('WAKE-BOUND', JSON.stringify({ elapsed, reloads, perSecond: Math.round(reloads / elapsed), viewer1: (loads.get(1) ?? 0) - (baseline.get(1) ?? 0) }));
-  assert.ok(reloads / elapsed < 205 / 3, `reload rate ${reloads / elapsed}/s far below the 205/s unbounded case`);
+  assert.ok(reloads / elapsed < 30, `reload rate ${reloads / elapsed}/s: only the hinted viewer reloads`);
   for (let id = 2; id <= 41; id += 1) {
     const n = (loads.get(id) ?? 0) - (baseline.get(id) ?? 0);
-    assert.ok(n <= Math.ceil(elapsed) + 2, `unchanged viewer ${id} reloaded ${n} times in ${elapsed}s`);
+    assert.equal(n, 0, `unhinted viewer ${id} reloaded ${n} times in ${elapsed}s`);
   }
   // The changing viewer keeps getting frames within the budget after each change.
   const seen = frames.get(1) ?? [];
@@ -77,19 +77,14 @@ test('more than 8 viewers under dense wakes: every viewer is served (waiting que
   close();
 });
 
-test('41 viewers whose state changes on every load x 5 identity-free wakes/s: total reload rate stays near baseline + the fast budget', { timeout: 30_000 }, async () => {
+test('41 viewers whose state changes on every load x 5 bare wakes/s without any hint: no reload at all', { timeout: 30_000 }, async () => {
   let n = 0;
   const { broker, loads, close } = rig({ viewers: 41, loadMs: 10, stateOf: () => (n += 1) });
   await sleep(300);
-  const baseline = new Map(loads);
-  const total = () => [...loads.values()].reduce((a, b) => a + b, 0) - [...baseline.values()].reduce((a, b) => a + b, 0);
-  const start = Date.now();
+  const baseline = [...loads.values()].reduce((a, b) => a + b, 0);
   const wakes = setInterval(() => broker.wake(), 200);
-  await sleep(4000);
+  await sleep(3000);
   clearInterval(wakes);
-  const elapsed = (Date.now() - start) / 1000;
-  const perSecond = total() / elapsed;
-  console.log('WAKE-BOUND all-changing', JSON.stringify({ elapsed, perSecond: Math.round(perSecond) }));
-  assert.ok(perSecond < 60, `reload rate ${perSecond}/s must stay near 41/s baseline + 10/s budget`);
+  assert.equal([...loads.values()].reduce((a, b) => a + b, 0) - baseline, 0, 'an identity-less wake without an expectWake hint reloads nobody');
   close();
 });

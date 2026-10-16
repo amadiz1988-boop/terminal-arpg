@@ -41,7 +41,7 @@ test('client: a stale live-position poll after a full with pt is rejected', () =
   assert.equal(client.acceptsPosition({ map: 'town', x: 5, y: 5, updatedAt: 1000 }), true, 'another map is not compared');
 });
 
-test('wake received while an unchanged read is in flight keeps one fast reload: worst latency < 1000 ms with 300 ms loads', { timeout: 15_000 }, async () => {
+test('identified wake received while an unchanged read is in flight keeps a fast reload: worst latency < 1000 ms with 300 ms loads', { timeout: 15_000 }, async () => {
   let version = 0;
   const frames = [];
   const broker = new StateSseBroker({
@@ -52,11 +52,11 @@ test('wake received while an unchanged read is in flight keeps one fast reload: 
   const response = { writeHead() {}, end() {}, once() {}, write(chunk) { if (String(chunk).includes('event: state')) frames.push({ at: Date.now(), body: String(chunk) }); return true; } };
   broker.subscribe({ response, accountId: 1, characterId: 1, optIn: false, token: 'tok-1-aaaaaa' });
   await sleep(1500);
-  broker.wake(); // W1: the read starts and finds nothing new
+  broker.wake({ characterId: 1 }); // W1: the read starts and finds nothing new
   await sleep(150);
   version = 1; // the change lands after that read took its snapshot
   const changedAt = Date.now();
-  broker.wake(); // W2, no characterId and no hint
+  broker.wake({ characterId: 1 }); // W2 arrives during the in-flight read
   await sleep(1800);
   const frame = frames.find((f) => f.at >= changedAt && f.body.includes('"state":1}'));
   assert.ok(frame, 'the changed state was pushed');

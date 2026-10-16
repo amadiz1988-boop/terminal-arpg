@@ -131,7 +131,7 @@ character's subscription is released with it (last viewer sends UNSUB immediatel
 | Flag | Where | Default | Effect |
 | --- | --- | --- | --- |
 | `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | `false` | `false`: existing fingerprint path exactly as before (legacy viewers compare only the original seven fields); relay never connects. `true`: only viewers that sent `delta=1` are pushed, other viewers stay on `state`. |
-| `safetyNetMs` | same file | 500 (delta off) / 5000 (delta on, clamped 5000–10000) | Fingerprint compare cadence and reload cadence for pushed viewers. |
+| `safetyNetMs` | same file | 500 (delta off) / 5000 (delta on, clamped 5000–10000) | Fingerprint compare cadence for pushed viewers (compare and log only; a full is sent to the screen only on a detected miss, never as a periodic reload). |
 | `PERSISTENT_AGENT_EVENT_PORT` | Dashboard env | unset (no default port) | Hub TCP port; recommended **39112**. Unset = relay absent, `delta` has no effect. Must differ from `PERSISTENT_AGENT_WAKE_PORT` (UDP 39110) and `PERSISTENT_AGENT_RESULT_WAKE_PORT` (UDP 39111); 39110, 39111 and the configured wake ports are refused (`PA_NOTIFY_PORT_COLLISION` warning, relay stays absent). |
 | `PA_NOTIFY_HOST` | Dashboard env | `127.0.0.1` | Hub host. |
 
