@@ -1,3 +1,9 @@
+### 2026-10-16 12:20:13 +08 G8L-257: PUSH START fix/G8L-257-resetstat-cmd
+- Repo ghost-island-rathena, new remote branch fix/G8L-257-resetstat-cmd, HEAD 3e62229b (a2a29a9b, 3e62229b on c47084ff). No force. Then PR to main; no merge/deploy (deploy after #55 and item_db fix).
+- Tests on 3e62229b: validate_resetstat.py STATIC_REVIEW_PASS; pa-command-contract PA_COMMAND_CONTRACT_PASS cases=187. map-server load/in-game NOT RUN.
+- Approval: standing grant + 專案管家 12:17.
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:19:37 +08 G8L-257: resetstat player command NOTE known limit (shared save path)
 - Branch fix/G8L-257-resetstat-cmd (base c47084ff): a2a29a9b player @resetstat via bindatcmd, own char var last_stat_reset_cmd_at, 8h cooldown with time-left message; groups.yml Player loses resetstat, Support (Id 2, GM-only, 0 accounts) keeps it; 3e62229b refusals use only @resetstat_gate (2 s) and @resetstat_exp (in-memory), only success writes the permanent var. resetnpc stays commented out (b1743abe). persistent_agent.cpp untouched.
 - Known limit accepted by 專案管家 12:14: right after a successful reset, until char-server ACKs the save, any script end with vars_dirty resends a full char save (script.cpp:4520 -> intif.cpp:412 -> chrif.cpp:162/180/507). The 2 s gate cannot stop it; shared save path not changed.
