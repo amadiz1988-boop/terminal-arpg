@@ -1,3 +1,16 @@
+## 2026-10-16T23:24:17+08:00 G8L-211 ROUND8 RESULT
+
+不確定事項：Gate2 第 5 項仍 FAIL；Browser layout／paint、Player／Production 未驗收。Native 最慢段依 PROMPT8 停修，供 Claude 接續。
+Linear: G8L-211；model=gpt-6.1-sol effort=high，來源為 run8.ps1。
+工作：修復最後 viewer 離開後 stale baseline、新 epoch service 無法重建導致永久 pushPending。變更限 dashboard-push-read-model.mjs、pa-notify-relay.mjs、state-sse.mjs 與兩份既有測試。保留每 viewer 一次 session check，產品新增 polling／refetch／timer／觀察 SQL 重讀=0，POST data 未更新畫面。
+分支：fix/G8L-211-stream-waiting；commit=a7dfb132b56391e3499baad9ea1f543f8c607126。git push origin fix/G8L-211-stream-waiting 非 force 成功，ls-remote=a7dfb132b56391e3499baad9ea1f543f8c607126，工作樹乾淨。
+測試：新增 RED 3／3 失敗後修正，相關 76／76 PASS，實際 state route／entry 20／20 PASS；最終 notify 418 PASS／1 SKIP／0 FAIL，Vitest 326 PASS，lint exit 0，no-state-polling PASS，structure test 11／11 PASS，staged structure PASS。全庫既有 test-gacha-transaction.mjs 868／800 超限仍 FAIL，未修改。
+Gate2：20／20 HTTP 202 與 Native CONFIRMED，HP SSE／DOM 相符；p50／p95 ms：POST=8.42／17.98，Native=654／875，confirm→SSE=343／392，VM render=0.19／0.28，submit→VM render=1019.97／1226.47，max=1337.89，13／20 超過 1000 ms。Native response→accepted=652／874，accepted→confirmed=1／2。render 是實際 app HP DOM 寫入與 fixture DOM，Browser layout／paint 未量測。
+隔離環境：既有 Gate2 Native 91b7fa52ac00ffefeddef4043a98090d74a04a89，原 exe hash 已核對，沒有 rebuild。僅 49190 至 49196 與 test_g211_gate2 schema；正式程序 inventory 起訖相符。所有本輪程序已退出，Native graceful exit 0、forced=false，測試埠無 listener，四份 import conf bytes 已還原。前置工具失敗與完整 20 筆有效樣本全部保留，無挑選 PASS 重跑。
+部署／merge／Browser：未執行。Native 程式未修改。下一步：Claude 依 R8.md 接續 Native 慢段；本輪兩項 source 修正已推送，Gate2 第 5 項維持 FAIL。待決策：本輪無新增功能決策。
+證據：E:/codex-task-data/g211-fixC/R8.md；E:/codex-task-data/g211-gate2/r8-latency/measurement/results.json、samples.json、evidence-summary.json 與 logs／cleanup 收據。
+未推送項目：本機報告、logs、含測試密鑰的適配器，不納入產品 Git。全專案進行中分支數未確認。本筆日誌自身 SHA 與 Linear 同文同步結果於本次對話／R8.md 補記，不遞迴建立回報。
+
 ## 2026-10-16 23:20 (Taipei) G8L-285 START fix MAJOR gap why (Codex 管家)
 - model=grok-bot-executor effort=default (fix by executor directly; re-review afterwards by gpt-6.1-sol high)
 - Web PR #222 terminal-arpg fix/G8L-285-combat-log head dccc5153: combat-frame.mjs:35 accept gap why=FORGOTTEN and any unknown reason string, handled as normal explained gap; add tests. Relay W1 hookup and app.js /api/events untouched (wait for #219).
