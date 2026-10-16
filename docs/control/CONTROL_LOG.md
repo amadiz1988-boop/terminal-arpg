@@ -1,3 +1,7 @@
+## 2026-10-16 09:12:21 (UTC+8) G8L-257 DEPLOY RESULT i3 ops/ro-stack/dashboard/app.js (main 004a379f) - PASS (START 09:12:09)
+
+- Prod file is now BFF15F3B, the same as stage. Backup 3F9C2AC5 is in E:\codex-task-data\g257-deploy206\backup\dashboard__app.js.
+
 ## 2026-10-16 09:12:09 (UTC+8) G8L-257 DEPLOY START i3 ops/ro-stack/dashboard/app.js from main 004a379f (static, no restart)
 
 Whole file from main (stage BFF15F3B). Prod 3F9C2AC5 equals pre-merge main, so the only change is #206. Backup of only this file goes to E:\codex-task-data\g257-deploy206\backup. Item 3/5, detached. No other DEPLOY START is open (G8L-112 FxOff RESULT 08:40). Rollback: restore the backup.
