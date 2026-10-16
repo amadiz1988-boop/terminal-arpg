@@ -1,3 +1,7 @@
+## 2026-10-16 10:12:45 (UTC+8) G8L-211 START step 6 Native r2 fix (PR #55 fix/G8L-211-step6-native @7392e85c)
+
+Codex dual Sol review of PR #55 = ISSUES MAJOR (E:\codex-task-data\rv-native-55\{logic,perf}\REVIEW.md): full swallows pending inventory deltas; V2 cid cache cleared; cold sync O(N) incl. 0-subscriber chars; safety net still pushes to screen (must be log-only); lostexp no notify; inventory chunking > 1 s. Fix every MAJOR (+cheap MINORs), each with a test failing on 7392e85c, per 09:25 six rules (changed fields only, viewers only, nothing unviewed, load not growing with viewers/characters, safety net log-only, < 1 s). Sonnet 5.5 medium fix, Opus 5.5 medium verify, hidden windows. Then normal push to PR #55 branch (no force); no merge/deploy/reviews. Stray test-output dirs E:\codex-task-datag211-step6s1run-1..3 removed. One RESULT will follow.
+
 ## 2026-10-16 10:12:10 (UTC+8) G8L-257 TEST START (rerun 4, spin6d) 6-machine gacha spin + X, 150111 (is_test=1), 1280 and 390, model=Grok Bot executor effort=low
 - Preflight: run 3 RESULT written; no run in flight. Fixture OFF and stays OFF (150 tokens from 09:31:40).
 - Harness: E:\codex-task-data\g257-spin6\spin6d.mjs (spin6c + return-to-hub/skip-start precondition fix). Playwright bundled Chromium, fresh temp profile, headless; never Edge. Only 150111; never 150075, no DB writes.
