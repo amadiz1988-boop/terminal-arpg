@@ -1,3 +1,5 @@
+2026-10-16 15:55 G8L-211: CORRECTION 15:52 的 r14e6 PUSH START（88fe3bff）未執行推送：推送前發現結構上限 gate FAIL（state-sse.mjs 970>800；test-gacha-transaction.mjs 868>800 為 origin/main 既有、未在 baseline、本 PR 未改動）。改為先做 r14e6b 純搬移拆分 state-sse.mjs，完成後以新 SHA 重寫 PUSH START。r14e6b START model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 15:40:55 (UTC+8) G8L-211: FIXTURE-WINDOW-3 START + BASELINE-MEASURE RERUN-3 START prod 1ec2bd36 model=gpt-6.1-sol effort=high
 - 專案管家 15:15 approval. Offline fix done first (run-fx3\OFFLINE-FIX.md: stderr non-terminating, per-phase timeouts for ready->measuring hang, start_farm skips non-transitionable states, 26-min budget; dry-run incl. read-only 2-viewer@390 entered measuring).
 - Pre-check 15:40: no other fixture-window/watchdog process, fixture 503, health 200, dashboard PID 29156, stack.config.psd1 SHA256 F158C85F...CA25. ACTIVE recorded right before open.
