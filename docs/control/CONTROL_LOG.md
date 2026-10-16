@@ -1,3 +1,7 @@
+## 2026-10-16T14:52:50.687+08:00 | G8L-211 | RESULT i4-fixture-window-close
+
+G8L-211: i4 fixture window CLOSE RESULT model=gpt-6.1-sol effort=high. Closed 14:52:09 (open 13 min 22 s). Verify: config sha restored F158C85FADDD4D53BD06E9C14E32322F74962C1C55C144200AACB8B36074CA25, WebTestFixtureCommandsEnabled absent, health 200, fixture probe 503 fixture_transport_disabled, dashboard PID 6056; watchdog exited; 0 active support sessions. Time: 2026-10-16T14:52:50.687+08:00 (Asia/Taipei).
+
 ## 2026-10-16T14:52:41.969+08:00 | G8L-211 | START i4-fixture-window-close
 
 G8L-211: i4 fixture window CLOSE START model=gpt-6.1-sol effort=high. Close executed at 14:52:04 (entry written after, at the time below): restore stack.config.psd1 from backup (sha F158C85F...), restart dashboard, verify fixture 503. Time: 2026-10-16T14:52:41.969+08:00 (Asia/Taipei).
