@@ -1,3 +1,15 @@
+## 2026-10-16T22:43:50+08:00 | G8L-211 | ROUND7 START CORRECTION
+
+不確定事項：本輪修正與測試尚未執行；全專案進行中分支數未確認。
+更正原因：前筆 ROUND7 START 經 PowerShell 管線寫檔時中文被轉為問號，保留原紀錄，以本筆補正工作資訊。
+工作內容：依 PROMPT7.md 修正 Gate2 item 6，同角色多 viewer 共用一次 domain 基線，沿用推播更新；查核 session 記憶體驗證與撤銷，增加 fake pool SQL 計數回歸並完成指定本機驗證。
+model=gpt-6.1-sol effort=high；來源 E:/codex-task-data/g211-fixC/run7.ps1 的本輪 codex exec 命令列。
+分支：fix/G8L-211-stream-waiting；已知 commit 9b9c30fa1a452f2e2f9df1a091197539645eabb9；本輪提交與推送尚未執行。
+部署：不執行；Browser、merge、restart 不執行，依 PROMPT7.md。
+測試：尚未執行；預定 1/4 viewer 同角色及不同角色 fake pool、test:g211-notify、vitest、lint、check:no-state-polling、structure budget 與全部 G211 測試。
+下一步：重現 SQL 增長、最小修正、完整本機驗證、commit 與非 force push，R7.md 寫入 pushed SHA。
+待決策事項：無新增功能方向；保留 round6 修正。
+
 ## G8L-211 I-18 RESULT | 2026-10-16 22:40:57 +08:00
 
 model=gpt-6.1-sol effort=high，已核對run.ps1。完成20次隔離dashboard restart完整SSE frame／權威full JSON驗證。Web origin/main=e390e569f8650322df3fcb247421b5a34771efc9，Native=91b7fa52ac00ffefeddef4043a98090d74a04a89，獨立schema test_g211_i18／3308、埠49180至49185。
