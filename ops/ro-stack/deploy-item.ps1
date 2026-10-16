@@ -10,7 +10,8 @@
 #  - result.txt is always written (finally), so a dead worker is distinguishable from a running one;
 #  - review r1: no rollback when nothing was copied (PROD_CHANGED), a restart timeout never starts a second restart,
 #    logging can't block rollback/result, rollback only counts as done when restart AND check pass, rollout flag is parsed as JSON;
-#  - review r2: restart counts only with exit 0 AND first line ok=True; health needs body ok=true; rollout rule matches StateSseRollout.
+#  - review r2: restart counts only with exit 0 AND first line ok=True; health needs body ok=true; rollout rule matches StateSseRollout
+#    (r3: empty/null config = disabled, only boolean false disables).
 param([Parameter(Mandatory)][string]$RunDir, [Parameter(Mandatory)][string]$Rel,
       [Parameter(Mandatory)][string]$StageHash, [Parameter(Mandatory)][string]$BackupHash,
       [string]$Root='C:\Users\Administrator\ghost-island-production\ro-stack',
@@ -39,7 +40,13 @@ function Check {
   $h=0; $ok=$false; try { $w=Invoke-WebRequest http://127.0.0.1:8788/api/health -UseBasicParsing -TimeoutSec 5; $h=$w.StatusCode; $ok=(($w.Content | ConvertFrom-Json).ok -eq $true) } catch {}
   # Same rule as StateSseRollout.settings(): missing file = enabled, unreadable/invalid = disabled, else enabled !== false.
   $rf=Join-Path $Root '.local\ro-stack\dashboard\state-sse-rollout.json'; $on=$true
-  if (Test-Path -LiteralPath $rf) { try { $on = ((Get-Content -LiteralPath $rf -Raw | ConvertFrom-Json).enabled -ne $false) } catch { $on=$false } }
+  # JSON.parse failure (empty/whitespace/invalid) or null -> disabled; only boolean false disables.
+  if (Test-Path -LiteralPath $rf) { try {
+      $raw = Get-Content -LiteralPath $rf -Raw
+      if ([string]::IsNullOrWhiteSpace($raw)) { $on=$false } else {
+        $cfg = $raw | ConvertFrom-Json
+        if ($null -eq $cfg) { $on=$false } else { $v = $cfg.enabled; $on = -not ($v -is [bool] -and -not $v) } }
+  } catch { $on=$false } }
   Log "udp39111=$u($nm) health=$h ok=$ok rolloutEnabled=$on"; return ($nm -eq 'node' -and $h -eq 200 -and $ok -and $on)
 }
 $copied = $false

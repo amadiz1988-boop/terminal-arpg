@@ -14,5 +14,5 @@
   4. `finally` 一律寫 result.txt；沒有 result 就代表 worker 已異常結束。
   5. 部署目錄改成參數 `-RunDir`，不再寫死。
   6. 審查 r1 後補強：還沒複製就失敗（如 PROD_CHANGED）不回滾、不重啟；重啟逾時不再啟動第二次重啟（避免重疊），結果記 RESTART_TIMEOUT 交人工處理；寫紀錄失敗不影響回滾和 result；回滾要重啟和檢查都通過才算 ROLLED_BACK；rollout 旗標改用 JSON 判斷。
-  7. 審查 r2 後補強：重啟要結束碼 0 且輸出 `ok=True` 才算成功；health 要回應內容 `ok` 為 true；rollout 判斷與 StateSseRollout 相同（沒有檔案 = 開，格式錯誤 = 關）。
+  7. 審查 r2 後補強：重啟要結束碼 0 且輸出 `ok=True` 才算成功；health 要回應內容 `ok` 為 true；rollout 判斷與 StateSseRollout 相同（沒有檔案 = 開，格式錯誤、空檔或 null = 關，只有布林 false 才算關閉設定）。
 - 沒有新增任何流程關卡；單項部署步驟不變。
