@@ -1,3 +1,7 @@
+## 2026-10-16 17:05:13 (UTC+8) G8L-211 START Native PR #55 M1 SUPPLY phase model=claude-sonnet-5-5 medium (fix s13) / claude-opus-5-5 medium (verify)
+
+Base c486fa5. M1_SUPPLY_BEGIN live_runtime_phase reported DEATH_TOWN_MAINTENANCE/INVENTORY_MAINTENANCE/NAVIGATING instead of SUPPLY; fix: SUPPLY for the whole supply route, immediate changed-field push, FARMING on return. Test fails before / passes after. One commit. Safety net untouched.
+
 ## 2026-10-16 17:03:39 (UTC+8) G8L-211 PUSH RESULT Native PR #55 fix/G8L-211-step6-native e260892..c486fa5419b380a08db57dd6854279e74c640557 OK model=claude-sonnet-5-5 medium (fix) / claude-opus-5-5 medium (verify PASS)
 
 Fast-forward, remote head = c486fa5 (ls-remote). Batch 1 = r7 items 1,2,3,5. PR comment https://github.com/amadiz1988-boop/ghost-island-rathena/pull/55#issuecomment-6212005668 (also e260892: #issuecomment-6211369049). wip/ branches not pushed. Next: M1 SUPPLY (separate commit).
