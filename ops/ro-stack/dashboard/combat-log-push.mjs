@@ -12,7 +12,7 @@ export function combatEventLine(event, { monsterName = () => '', itemName = () =
   return null;
 }
 
-export function createCombatLog({ renderEvent, renderMarker, requestBase, lineForEvent = combatEventLine }) {
+export function createCombatLog({ renderEvent, renderMarker, requestBase, diagnose = () => {}, lineForEvent = combatEventLine }) {
   let state = createCombatFrameState(), generation, requested = false;
   return {
     handle(frame, context) {
@@ -31,6 +31,8 @@ export function createCombatLog({ renderEvent, renderMarker, requestBase, lineFo
           const row = projectPlayerCombatEvent(entry.event, lineForEvent, { pushed: true });
           if (row) renderEvent(row, entry.event.replay === true);
         } else {
+          if (entry.unexplained) diagnose('combat_unexplained_gap', entry.count,
+            { cid: entry.cid, epoch: entry.epoch, from: entry.from, to: entry.to });
           const character = state.characters[frame.cid];
           const replay = frame.k === 'gap' && frame.from <= character.replay;
           renderMarker(entry, replay);

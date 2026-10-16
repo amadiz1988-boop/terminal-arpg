@@ -4080,23 +4080,30 @@ const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCo
   renderMarker: (entry, replay) => {
     const log = $('#log'), previous = log.lastElementChild;
     let row;
-    if (entry.kind === 'missing' && previous?.dataset.combatGap === String(replay)) {
+    if (entry.kind === 'missing' && !entry.unexplained && previous?.dataset.combatGap === String(replay) &&
+        previous.dataset.mergeKey === entry.mergeKey && previous.dataset.unexplained === 'false') {
       row = previous;
       row.dataset.count = String(Number(row.dataset.count) + entry.count);
-      row.querySelector('span').textContent = `缺 ${row.dataset.count} 行`;
+      row.dataset.why = JSON.stringify([...new Set([...JSON.parse(row.dataset.why), ...entry.why])]);
+      row.querySelector('span').textContent = `略過 ${row.dataset.count} 筆`;
     } else {
       row = eventNode(entry.line);
       if (entry.kind === 'missing') {
         row.dataset.combatGap = String(replay);
         row.dataset.count = String(entry.count);
+        row.dataset.mergeKey = entry.mergeKey;
+        row.dataset.unexplained = String(entry.unexplained);
+        row.dataset.why = JSON.stringify(entry.why);
       }
       if (replay) row.classList.add('combat-replay');
       log.append(row);
     }
+    if (entry.kind === 'missing') row.title = row.dataset.why;
     while (log.childElementCount > 220) log.firstElementChild.remove();
     log.scrollTop = log.scrollHeight;
   },
   requestBase: () => requestCombatBase(),
+  diagnose: (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context),
   lineForEvent: event => combatEventLine(event, {
     monsterName: id => monsterDisplayName('', id),
     itemName: id => localizedItemDisplayName({ itemId: id }),

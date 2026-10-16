@@ -42,7 +42,7 @@ test('consecutive cs apply, duplicate and old cs drop, unexplained jump marks mi
   hub.send(events([item(2), item(1)]));
   const result = hub.send(events([item(4)]));
   assert.deepEqual(result.entries.map(entry => entry.kind), ['missing', 'event']);
-  assert.equal(result.entries[0].line, '缺 1 行');
+  assert.equal(result.entries[0].line, '漏推 1 筆');
   assert.equal(hub.character.last, 4);
   assert.deepEqual(hub.state.counters, { applied: 3, dropped: 2, missed: 1, dedup: 0 });
 });
@@ -52,7 +52,7 @@ for (const why of ['RING_EVICTED', 'OVERSIZE', 'FORGOTTEN', 'SOME_FUTURE_REASON'
     const hub = new FakeHub();
     hub.send(base());
     hub.send(events([item(1)]));
-    assert.equal(hub.send(gap(2, 3, { why })).entries[0].line, '缺 2 行');
+    assert.equal(hub.send(gap(2, 3, { why })).entries[0].line, '略過 2 筆');
     hub.send(gap(2, 3, { why }));
     hub.send(events([item(4)]));
     assert.equal(hub.character.last, 4);
@@ -102,11 +102,11 @@ test('gap with missing or malformed why is still rejected without advancing cs',
   }
 });
 
-test('a jump before a gap counts only the unexplained prefix and displays the whole loss', () => {
+test('a jump before a gap displays unexplained prefix separately from explained loss', () => {
   const hub = new FakeHub();
   hub.send(base());
   const result = hub.send(gap(3, 5));
-  assert.equal(result.entries[0].line, '缺 5 行');
+  assert.deepEqual(result.entries.map(entry => entry.line), ['漏推 2 筆', '略過 3 筆']);
   assert.equal(hub.state.counters.missed, 2);
   assert.equal(hub.character.last, 5);
 });

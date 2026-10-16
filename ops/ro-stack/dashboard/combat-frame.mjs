@@ -78,7 +78,7 @@ export function applyCombatFrame(state, input) {
   let character;
   if (frame.k === 'base') {
     character = { epoch: frame.epoch, aid: frame.aid || (previous?.epoch === frame.epoch ? previous.aid : 0), last: 0, replay: frame.replay, older: frame.older,
-      firstReplay: true, events: previous?.events ?? [] };
+      markerGroup: (previous?.markerGroup ?? 0) + 1, firstReplay: true, events: previous?.events ?? [] };
   } else {
     if (!previous || previous.epoch !== frame.epoch) return reject('awaiting-base');
     character = { ...previous, aid: frame.aid || previous.aid, events: [...previous.events] };
@@ -86,28 +86,28 @@ export function applyCombatFrame(state, input) {
       return reject('replay-range');
   }
   const entries = [];
-  const missing = (count, unexplained) => {
+  const missing = (from, to, unexplained, why = []) => {
+    const count = to - from + 1;
     if (unexplained) counters.missed += count;
-    entries.push({ kind: 'missing', count, unexplained, line: `缺 ${count} 行` });
+    if (unexplained) character.markerGroup += 1;
+    entries.push({ kind: 'missing', count, unexplained, why, from, to, cid: frame.cid, epoch: frame.epoch,
+      mergeKey: `${frame.cid}:${frame.epoch}:${character.markerGroup}`, line: `${unexplained ? '漏推' : '略過'} ${count} 筆` });
   };
   if (frame.k === 'gap') {
     if (frame.to <= character.last) counters.dropped += 1;
     // Partial overlap: only the not-yet-consumed tail (last+1..to) is new loss.
     else {
-      if (frame.from <= character.last) missing(frame.to - character.last, false);
-      else if (frame.from > character.last + 1) {
-        missing(frame.to - character.last, false);
-        entries.at(-1).unexplained = true;
-        counters.missed += frame.from - character.last - 1;
-      } else missing(frame.dropped, false);
+      if (frame.from > character.last + 1) missing(character.last + 1, frame.from - 1, true);
+      missing(Math.max(frame.from, character.last + 1), frame.to, false, [frame.why]);
       character.last = frame.to;
     }
   } else if (frame.k === 'ev') {
     const seen = new Set(character.events.map(event => event.eventId));
     for (const item of frame.ev) {
       if (item.cs <= character.last) { counters.dropped += 1; continue; }
-      if (item.cs > character.last + 1) missing(item.cs - character.last - 1, true);
+      if (item.cs > character.last + 1) missing(character.last + 1, item.cs - 1, true);
       character.last = item.cs;
+      character.markerGroup += 1;
       const duplicate = seen.has(item.eventId);
       if (item.replay && character.firstReplay) {
         character.firstReplay = false;

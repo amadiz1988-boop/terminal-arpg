@@ -129,7 +129,7 @@ class Node {
   remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); }
 }
 function browser() {
-  const sources = [], nodes = { '#log': new Node(), '#logLatency': new Node() };
+  const sources = [], diagnostics = [], nodes = { '#log': new Node(), '#logLatency': new Node() };
   class Source {
     listeners = new Map(); readyState = 1;
     constructor(url) { this.url = url; sources.push(this); }
@@ -138,6 +138,7 @@ function browser() {
     close() { this.readyState = 2; }
   }
   const c = vm.createContext({ console, createCombatLog, combatEventLine, URLSearchParams, Date,
+    playerWebObservability: { record: (...args) => diagnostics.push(args) },
     Promise, EventSource: Source, setTimeout, clearTimeout,
     document: { hidden: false, createElement: () => new Node() },
     performance: { now: () => 1 }, $: key => nodes[key],
@@ -173,7 +174,7 @@ function browser() {
     this.take = () => { taken = true; };
     this.reopen = requestCombatBase;
   `, c);
-  return { c, sources, nodes, async settle() { await vm.runInContext('combatLogReady', c); await Promise.resolve(); } };
+  return { c, sources, nodes, diagnostics, async settle() { await vm.runInContext('combatLogReady', c); await Promise.resolve(); } };
 }
 
 test('actual app listener + projection + LOG DOM render combat while state is awaiting full', async () => {
@@ -185,7 +186,7 @@ test('actual app listener + projection + LOG DOM render combat while state is aw
   assert.ok(b.nodes['#log'].children.some(row => row.children[1]?.textContent.includes('造成 37 傷害')));
   source.emit('combat', gap(2, 3)); await b.settle();
   source.emit('combat', gap(4, 5)); await b.settle();
-  assert.equal(b.nodes['#log'].lastElementChild.children[1].textContent, '缺 4 行');
+  assert.equal(b.nodes['#log'].lastElementChild.children[1].textContent, '略過 4 筆');
   assert.equal(b.sources.length, 1, 'explained gaps do not reconnect');
   source.emit('combat', events([item(7)])); await b.settle();
   assert.equal(b.sources.length, 2, 'unexplained gap opens an explicit base subscription despite waiting full');
@@ -270,6 +271,45 @@ test('unknown base aid adopts the known account through projection while conflic
   assert.equal(log.handle(base({ aid: 2000002 }), ctx), 'awaiting-base');
   assert.equal(rows.length, 1);
   assert.equal(requested, 1);
+});
+
+test('gap reasons merge only within a segment; base, applied duplicate and unexplained loss split actual LOG rows', async () => {
+  const b = browser(); await b.settle();
+  const source = b.sources[0];
+  const send = async frame => { source.emit('combat', frame); await b.settle(); };
+  const markers = () => b.nodes['#log'].children.filter(row => row.dataset.combatGap !== undefined);
+  await send(base({ replay: 2 }));
+  await send(gap(1, 1, { why: 'OVERSIZE' }));
+  await send(gap(2, 2, { why: 'FUTURE_REASON' }));
+  assert.equal(markers().length, 1);
+  assert.equal(markers()[0].children[1].textContent, '略過 2 筆');
+  assert.deepEqual(JSON.parse(markers()[0].dataset.why), ['OVERSIZE', 'FUTURE_REASON']);
+  await send(gap(3, 3)); // replay -> live boundary
+  assert.equal(markers().length, 2);
+  await send(base());
+  await send(gap(1, 1));
+  assert.equal(markers().length, 3, 'base ends merging even when no event row is appended');
+  await send(events([item(2)]));
+  await send(gap(3, 3));
+  assert.equal(markers().length, 4);
+  await send(base({ replay: 1 }));
+  await send(gap(1, 1));
+  await send(events([item(2)])); // new cs but already displayed eventId, still applied
+  await send(gap(3, 3));
+  assert.equal(markers().length, 6);
+  await send(gap(3, 3)); // stale duplicate must not break merging
+  await send(gap(4, 4, { why: 'FORGOTTEN' }));
+  assert.equal(markers().length, 6);
+  assert.equal(markers().at(-1).children[1].textContent, '略過 2 筆');
+  await send(gap(6, 7)); // unexplained prefix 5, explained 6..7
+  assert.equal(markers().length, 8);
+  assert.equal(markers().at(-2).children[1].textContent, '漏推 1 筆');
+  assert.equal(markers().at(-1).children[1].textContent, '略過 2 筆');
+  const diagnostic = b.diagnostics.find(args => args[1] === 'combat_unexplained_gap');
+  assert.ok(diagnostic);
+  assert.equal(diagnostic[2], 1);
+  assert.deepEqual({ ...diagnostic[4] }, { cid: 150001, epoch, from: 5, to: 5 });
+  assert.equal(b.sources.length, 2);
 });
 
 test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows and no reconnects', async t => {
