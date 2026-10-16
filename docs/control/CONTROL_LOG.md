@@ -1,3 +1,7 @@
+## 2026-10-16 20:34:49 (UTC+8) G8L-211 START investigation (read-only) Native reconnect full >1.5 s -> Web no mirror (150069) model=claude-opus-5-5 medium (read code, i1)
+
+Base main e5a39304. Read only: no edit/commit/push, no production dirs/DB/8788. Looking at SUB->request_full path, gone/non-resident/retire, dedup, lane order and budgets, has_room, hub relay mirror conditions.
+
 G8L-211 FIX C START (model=gpt-6.1-sol effort=high)
 Hidden Codex fix window C (gpt-6.1-sol, effort=high), worktree E:\codex-task-data\g211-fixC\wt, branch fix/G8L-211-stream-waiting from 13725e1aa (main 121f9de3 + 413 WIP). Scope (專案管家 20:33/20:34): 1) degraded/no mirror = waiting (keep stream + last values, no lock; capped at 30 s then login; recorded in safety net count+seconds; no DB, no /api/state, no timer); Native reasons for no full within 1.5 s with 150069/150075 timeline for Claude (target N<=100 first packet <=1 s). 2) combat-stream not opened when not enabled; no retry after 409. 3) telemetry 413 batches <=8KB, event-driven only. 4) check the four restarts 19:01/19:50/19:56/20:15 for crashes. Tests: Native full delayed 3 s / 10 s no kick, >30 s login. Then PR, sol-high review, sha-locked squash, one batched deploy (one dashboard restart), 390 observation after restart + multi-tab, 150069 server-log 10 min 0 drops + test char 10 min.
 
