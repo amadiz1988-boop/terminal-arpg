@@ -1,3 +1,14 @@
+## 2026-10-17 00:25:01 UTC+8 | G8L-211 | PR #221 POST219 START
+
+model=gpt-6.1-sol effort=high；依 E:/codex-task-data/g221-post219/run.ps1 的 codex exec 命令列。
+分支：fix/G8L-211-rca-web；已知工作提交 494c7d13251caf16e772b3327f949a61f352c79a。
+工作：依 g221-post219/PROMPT.md 完成 PR #221 的 I-08、I-10、I-07、I-05 前端接線與離線 Node VM／DOM doubles 測試。
+測試：尚未執行本輪修正測試；main 71fe7e64 已以 no-ff 合併，無衝突。
+下一步：四項依序獨立提交、測試基底比較並一般推送原分支。
+部署：未執行；Browser、正式 DB／map／notify／Production 全未操作。
+本筆日誌自身尚未提交／推送；最終 SHA、推送及 Linear 同步結果於對話與 STATUS.md 回報。
+待決策：無；全專案進行中分支數未確認。
+
 ## 2026-10-17 00:24:31 (UTC+8) G8L-211 RESULT cmd wake RCA + START Native fix model=claude-opus-5-5 medium (RCA r25) / claude-sonnet-5-5 medium (fix s26)
 
 RCA E:\codex-task-data\g211-cmd-wake\RCA.md: (1) 631ms = Gate2 test-fixture command path writes DB without UDP wake (Web test-fixture-command.mjs:199, only dashboard.mjs:4214 wakes) -> Native waits 1000ms poll; Native wake path itself handles within 10ms (persistent_agent_wake.hpp:38-45). Fix is Web (Codex). (2) push 354ms = Native 300ms coalesce (notify.hpp:385) + 100ms flush timer (glue.inc:336); relay 0-1ms. Native fix: flush that char's pending fields on command completion. (3) HP not pushed: data insufficient, suspect value-equal suppression notify.hpp:1486-1491.
