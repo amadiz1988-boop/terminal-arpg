@@ -1,3 +1,5 @@
+## 2026-10-17 01:02:56 (UTC+8) G8L-211 CORRECTION to 01:02:36 cause-list entry: two quoted Chinese UI strings were garbled by encoding. C-1 overlay text = 'teleporting to World Tree...'; C-3 panel text = 'going to merchant, waiting for server confirmation'. ISSUES.md fixed; content otherwise unchanged.
+
 ## 2026-10-17 01:02:50 (UTC+8) G8L-211 START g211-measure active mode (prod, tools only) model=grok-bot-executor effort=high
 
 - add --active to existing g211-measure (measure.mjs -> measure-active.mjs, reuses lib-common/lib-viewer/lib-latency); no rewrite.
