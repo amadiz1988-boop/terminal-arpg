@@ -1,3 +1,4 @@
+import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211: the state push must reach the browser in under 1 s. Budget (Web side): hub delta = Native's own
 // coalescing (300 ms) + a few ms of hops; command-result wake = wakeLoadIntervalMs + one /api/state load + hops.
 import assert from 'node:assert/strict';
@@ -32,7 +33,7 @@ test('tracing is off by default and an unsubscribed broker does no work on a wak
   const broker = new StateSseBroker({ loadState: async () => { loads += 1; return { status: 200, body: {} }; } });
   assert.equal(broker.trace, false);
   broker.wake();
-  broker.wake({ characterId: 7 });
+  wakeForAction(broker, 7);
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(loads, 0);
   assert.equal(broker.timer, null);
@@ -54,7 +55,7 @@ test('a wake for one character only reloads that character\'s viewers at the fas
   }
   await sleep(150);
   const before = new Map(starts);
-  broker.wake({ characterId: 3 });
+  wakeForAction(broker, 3);
   await sleep(150);
   const loadsOf = (id) => (starts.get(id) ?? 0) - (before.get(id) ?? 0);
   assert.equal(loadsOf(3), 1, 'the woken character reloads inside the fast interval');

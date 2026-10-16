@@ -35,7 +35,7 @@ test('41 viewers x 5 identity-free wakes/s: only the hinted (changing) viewer re
   const start = Date.now();
   const SECONDS = 4;
   const bump = setInterval(() => { version += 1; bumpedAt.set(version, Date.now()); }, 250);
-  const wakes = setInterval(() => { broker.expectWake(1); broker.wake(); }, 200); // bare UDP wake; only character 1's command is in flight
+  const wakes = setInterval(() => { broker.expectWake(1, `action-${Date.now()}`); broker.wake(); }, 200); // bare UDP wake; only character 1's command is in flight
   await sleep(SECONDS * 1000);
   clearInterval(bump); clearInterval(wakes);
   const elapsed = (Date.now() - start) / 1000;

@@ -170,11 +170,11 @@ test('B-F5: 1000 online characters, zero subscribers has zero upstream events/AP
   assert.equal(transport.subscriptions.size, 0); assert.equal(transport.ticker, null); assert.equal(transport.timer, null); assert.equal(sockets[0].destroyed, true); assert.equal(timers.length, 0); transport.stop();
 });
 
-test('B-F6: hub-down fallback and heartbeat honour false/drain and 30s timeout', async () => {
+test('B-F6: Native full and heartbeat honour false/drain and 30s timeout', async () => {
   let now = 100000;
   const h = brokerFixture({ clock: () => now, fullWaitMs: 0, minimumLoadIntervalMs: 0, heartbeatMs: 5 });
   try {
-    const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; v.dirty = true; v.hash = null; await h.broker.flush();
+    const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; h.transport.emit(full(1));
     const size = r.writes.length; for (let i = 0; i < 100; i++) { v.dirty = true; await h.broker.flush(); }
     assert.equal(r.writes.length, size); assert.equal(v.congested, true);
     r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.congested, false);

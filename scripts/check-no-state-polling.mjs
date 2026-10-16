@@ -97,9 +97,6 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(",
   "interval::ops/ro-stack/dashboard/app.js::minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);",
   "interval::ops/ro-stack/dashboard/app.js::streamWatchdog = setInterval(() => {",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::setTimeout(refresh, 500);",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::setTimeout(refresh, 300);",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::setTimeout(refresh, 300);",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
@@ -175,6 +172,7 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/refine-session.mjs": 3,
   "ops/ro-stack/dashboard/ro-asset-resolver.js": 1,
   "ops/ro-stack/dashboard/service-entry-session.mjs": 10,
+  "ops/ro-stack/dashboard/service-push.mjs": 1,
   "ops/ro-stack/dashboard/supply-weight-api.mjs": 1,
   "ops/ro-stack/dashboard/voice-message-ui.mjs": 6,
   "ops/ro-stack/dashboard/world-tree/core.mjs": 3,
@@ -191,9 +189,9 @@ export function checkPanelFetches(counts, baseline = PANEL_FETCH_BASELINE) {
 export function findRemovedReads(text, file) {
   const found = [];
   const patterns = file.endsWith('/app.js') && !file.includes('/poc/')
-    ? [/\/api\/live-position\b/, /\b(?:pollEvents|pollSocial|pollLivePosition|fillInventoryMetadata)\s*\(/, /\b(?:positionTimer|eventTimer|socialTimer|webActivityHeartbeatTimer)\s*=/, /webExperienceTelemetryFlushTimer\s*=\s*setTimeout/]
-    : file.endsWith('/state-sse.mjs') ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/]
-    : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/]
+    ? [/\/api\/live-position\b/, /\b(?:pollEvents|pollSocial|pollLivePosition|fillInventoryMetadata)\s*\(/, /\b(?:positionTimer|eventTimer|socialTimer|webActivityHeartbeatTimer)\s*=/, /webExperienceTelemetryFlushTimer\s*=\s*setTimeout/, /\/api\/combat-snapshot\b/, /\bstatCommandReconcileAt\b/]
+    : file.endsWith('/state-sse.mjs') ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/]
+    : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/]
     : [];
   for (const pattern of patterns) if (pattern.test(text)) found.push(`removed-read::${file}::${pattern}`);
   return found;
@@ -227,6 +225,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for (const [flag, lines] of Object.entries(print)) if (process.argv.includes(flag)) { console.log(lines.join('\n')); process.exit(0); }
   if (process.argv.includes('--print-panels')) { console.log(JSON.stringify(result.panelFetches, null, 2)); process.exit(0); }
   const unexpected = checkAll(result);
+  if (process.argv.includes('--json')) {
+    console.log(JSON.stringify({result: unexpected.length ? 'FAIL' : 'PASS', firstBrokenLayer: unexpected.length ? 'WEB_SOURCE' : null,
+      unexpectedCount: unexpected.length, unexpected: unexpected.slice(0, 30),
+      timerSites: result.timers.length, serverSites: result.server.length, panelFiles: Object.keys(result.panelFetches).length}));
+    process.exit(unexpected.length ? 1 : 0);
+  }
   if (unexpected.length) {
     console.error('NEW_STATE_POLLING: timer-driven refresh / per-viewer reread / panel fetch outside the allowlist (use the SSE stream, or justify and add to the allowlist):');
     for (const entry of unexpected) console.error(`  ${entry}`);

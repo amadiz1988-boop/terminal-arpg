@@ -1,3 +1,4 @@
+import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 r5: the screen is moved by push. The 5 s safety net compares and logs; on a real miss it logs and sends nothing (r11).
 // A command-result wake reloads only the viewers of the character it names (or hints at); PA_RESULT_V1 itself names none.
 import assert from 'node:assert/strict';
@@ -104,7 +105,7 @@ test('a result wake for character A (identified, or hinted) does not reload char
   const base = new Map(rig.loads);
   const since = (cid) => rig.loads.get(cid) - base.get(cid);
   await sleep(1100);
-  rig.broker.wake({ characterId: 7 });
+  wakeForAction(rig.broker, 7);
   await sleep(100);
   assert.equal(since(7), 1);
   assert.equal(since(8), 0, 'identified wake');

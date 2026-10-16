@@ -1,3 +1,4 @@
+import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 r14d (USER 12:01 / 12:06 final, PM 12:01 / 12:03; Codex r7 logic + perf reviews).
 //  1 no 30 s TRANSITIONAL cold reload     2 an ordinary load never overwrites a newer wake result (L5 [9,5])
 //  3 a failed full apply never unlocks / is never swallowed (F4)      6 no timed reread at all (5 s / 30 s / pushed / legacy); delta default ON
@@ -124,7 +125,7 @@ test('2 [L5]: an ordinary load that was out while a wake read installed newer va
   await sleep(30);
   assert.equal(calls, settled + 1, 'the ordinary read is out');
   broker.expectWake(7, 'cmd-1');
-  broker.wake({ characterId: 7 }); // the command result: a wake read finishes first with the newer value
+  wakeForAction(broker, 7); // the command result: a wake read finishes first with the newer value
   await sleep(100);
   const kills = () => of(response, 'patch').map((chunk) => dataOf(chunk).s?.kills).filter((value) => value !== undefined);
   assert.deepEqual(kills(), [9], 'the wake result is on screen');
@@ -159,7 +160,8 @@ test('6 [E1]: a viewer with push OFF (explicit delta:false / old client) gets no
   await sleep(30);
   assert.equal(r.sum() - base, 0, 'no timed reread');
   const stats = r.broker.stats();
-  assert.equal(stats.legacyViewers, 3);
+  assert.equal(stats.legacyViewers, 0);
+  assert.equal(stats.viewers, 0, 'disabled subscriptions are rejected');
   assert.equal(stats.pushedViewers, 0);
   assert.equal(stats.periodicReads, 0);
   // r14e: a changed DB fingerprint cannot trigger any read, legacy viewers included.

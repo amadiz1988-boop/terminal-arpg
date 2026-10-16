@@ -129,7 +129,7 @@ test('A-R4 actual page restart carries last id through broker to RESUME wire',()
   } finally { for(const v of [...broker.viewers])broker.close(v);relay.stop(); }
 });
 
-test('B-F1 deferred broker API cannot roll back newer full/delta after hub down; fresh fallback still works',async()=>{
+test('B-F1 deferred API cannot roll back newer full/delta after hub down; only Native full resumes delivery',async()=>{
   const pending=[]; const h=brokerFixture({minimumLoadIntervalMs:0,fullWaitMs:0,loadState:()=>new Promise(resolve=>pending.push(resolve))});
   try {
     const r=h.open(); h.transport.emit(full(1)); h.transport.emit(delta(2,{hp:[20,100]})); h.transport.up(false);
@@ -137,7 +137,9 @@ test('B-F1 deferred broker API cannot roll back newer full/delta after hub down;
     assert.equal(frames(r,'state').length,0,'stale in-flight body must be dropped');
     const v=[...h.broker.viewers][0]; if(!pending.length){v.dirty=true;void h.broker.flush();}
     pending.shift()({status:200,body:{character:{charId:7,hp:30},derived:{hp:30}}}); await settle();
-    assert.equal(frames(r,'state').at(-1).derived.hp,30);
+    assert.equal(frames(r,'state').length,0, 'fresh body cannot replace the missing Native authority');
+    h.transport.up(true); h.transport.emit(full(3,{hp:[40,100]}));
+    assert.equal(frames(r,'full').at(-1).f.hp[0],40);
   } finally { h.close(); for(const resolve of pending)resolve({status:200,body:{character:{charId:7}}}); await settle(); }
 });
 for(const terminal of ['full','gone']) test('B-F2 pending fresh SUB ignores old '+terminal+' before drain/disconnect',()=>{

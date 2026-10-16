@@ -1,0 +1,222 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {EventEmitter} from 'node:events';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {findRemovedReads} from './check-no-state-polling.mjs';
+import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
+import {StateSseBroker} from '../ops/ro-stack/state-sse.mjs';
+import {FakeTransport, full} from './g211-notify-fixtures.mjs';
+import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
+import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
+import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
+const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const settle = () => new Promise(resolve => setImmediate(resolve));
+function rig({mirror = true} = {}) {
+  let now = 1_000_000, reads = 0, checks = 0;
+  const transport = new FakeTransport(), relay = new PaNotifyRelay({transport, clock: () => now});
+  transport.up();
+  const broker = new StateSseBroker({relay, clock: () => now, minimumLoadIntervalMs: 0, heartbeatMs: 600_000, changeCheckMs: 600_000,
+    loadState: async () => ({status: 200, body: {character: {charId: 7}, cold: ++reads}}),
+    checkChanges: async ids => { checks++; return new Map(ids.map(id => [id, 'different'])); }, log() {}});
+  broker.applySettings({enabled: true, delta: true});
+  const response = Object.assign(new EventEmitter(), {writes: [], writeHead(status) {this.status = status;}, write(x) {this.writes.push(String(x)); return true;}, end() {this.writableEnded = true;}});
+  broker.subscribe({response, accountId: 1, characterId: 7, optIn: true, token: 'fixture-7'});
+  if (mirror) transport.emit(full(1, {map: 'field', x: 1, y: 2}));
+  return {broker, relay, transport, response, reads: () => reads, checks: () => checks,
+    advance: async () => {now += 5000; await broker.tick();},
+    close: () => {for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop();}};
+}
+for (const off of [{enabled: false, delta: true}, {enabled: true, delta: false}])
+  test(`r14e2: ${JSON.stringify(off)} closes existing viewers, rejects new ones, no reads or fallback`, async () => {
+    const h = rig();
+    try {
+      await settle(); const before = h.reads(), frames = h.response.writes.length;
+      h.broker.applySettings(off);
+      for (let i = 0; i < 120; i++) await h.advance();
+      assert.equal(h.broker.viewers.size, 0); assert.equal(h.response.writableEnded, true);
+      assert.equal(h.transport.subs.size, 0); assert.equal(h.reads(), before);
+      assert.equal(h.response.writes.length, frames); assert.equal(h.checks(), 0);
+      const r = {...h.response, writes: [], writableEnded: false};
+      assert.equal(h.broker.subscribe({response: r, characterId: 7, accountId: 1}), false);
+      assert.equal(r.status, 503); assert.equal(h.reads(), before);
+    } finally {h.close();}
+  });
+test('r14e2: missing full has one timeout, one initial read, one snapshot request; no retry loop or fallback', async () => {
+  const h = rig({mirror: false});
+  try {
+    await settle(); const snapshots = h.transport.snapshots.length;
+    for (let i = 0; i < 120; i++) await h.advance();
+    assert.equal(h.reads(), 1); assert.equal(h.transport.snapshots.length, snapshots);
+    assert.equal(h.response.writes.filter(x => x.includes('event: degraded\n')).length, 1);
+    assert.equal(h.response.writes.filter(x => x.includes('event: state\n')).length, 0);
+    h.transport.emit(full(2, {zeny: 9})); await settle();
+    assert.equal(h.reads(), 1);
+    assert.equal(h.response.writes.filter(x => x.includes('event: full\n')).length, 1);
+  } finally {h.close();}
+});
+test('r14e2: repeated V1/V2 hints cannot poll an unchanged projection; a new named action gets one read', async () => {
+  const h = rig();
+  try {
+    await settle(); const before = h.reads();
+    h.broker.wake({characterId: 7}); await settle(); assert.equal(h.reads(), before, 'unsolicited hint');
+    h.broker.expectWake(7, 'one'); h.broker.wake({characterId: 7}); await settle();
+    for (let i = 0; i < 100; i++) {h.broker.expectWake(7, 'one'); h.broker.wake(); h.broker.wake({characterId: 7}); await h.advance();}
+    assert.equal(h.reads(), before + 1, 'a replay of the same action cannot renew the budget');
+    h.broker.expectWake(7, 'two'); h.broker.wake({characterId: 7}); await settle();
+    assert.equal(h.reads(), before + 2);
+  } finally {h.close();}
+});
+test('r14e2: Native full after connect never carries the cached API body or rereads it, including drain', async () => {
+  const h = rig();
+  try {
+    await settle(); const before = h.reads();
+    h.transport.emit(full(2, {hp: [3, 10]}));
+    h.response.emit('drain'); await settle();
+    const chunks = h.response.writes.filter(x => x.includes('event: full\n'));
+    const latest = JSON.parse(chunks.at(-1).split('\n').find(x => x.startsWith('data: ')).slice(6));
+    assert.equal(latest.seq, 2); assert.equal(latest.state, undefined); assert.equal(h.reads(), before);
+  } finally {h.close();}
+});
+test('r14e2: social/whisper/guild, voice, mail, diary and reset reach real app handlers through relay+SSE without GETs', async () => {
+  const h = rig(), handlers = {}, applied = [], emitted = [];
+  const stream = {addEventListener: (name, fn) => handlers[name] = fn};
+  const context = {stream, stateStream: stream, stateStreamSession: {isTaken: () => false},
+    lastState: {character: {charId: 7}}, socialCursor: null, chatCapabilities: null, seen() {},
+    renderSocialDelta: events => applied.push(...events.map(e => e.channel)), applyChatReadiness() {},
+    renderEventDelta: lines => applied.push(...lines), persistentLifeState: {},
+    applyPushed: () => applied.push('service-state'), StateDelta: {commands: {deliver: () => applied.push('service-command')}},
+    renderPersistentLife() {applied.push('diary');}, applyCharacterResetInfo() {applied.push('reset');},
+    window: {dispatchEvent: event => emitted.push(event)}, CustomEvent: class {constructor(type, options) {this.type = type; this.detail = options.detail;}},
+    fetch() {throw Error('push must never read');}, console};
+  const begin = source.indexOf("  for (const type of ['social','gameplay','voice','service'");
+  const end = source.indexOf('  // The server gave up', begin);
+  vm.runInNewContext(source.slice(begin, end), context);
+  try {
+    await settle(); const before = h.reads(), mark = h.response.writes.length;
+    const bodies = {social: {events: [{channel: 'whisper'}, {channel: 'guild'}], capabilities: {whisper: true}, cursor: '2'},
+      gameplay: {lines: ['combat']}, voice: {events: [{voiceId: 'voice'}]}, service: {state: {partial: true}, command: {commandId: 'service'}},
+      mail: {summary: {count: 2, unread: 1}}, diary: {diary: {session: {sessionId: 's'}}}, reset: {info: {stat: {remainingSeconds: 30}}}};
+    for (const [t, body] of Object.entries(bodies)) {
+      h.transport.emit({v: 1, t, cid: 7, epoch: 'e1', ...body});
+      h.transport.emit({v: 1, t, cid: 8, epoch: 'e1', ...body});
+      h.transport.emit({v: 1, t, cid: 7, epoch: 'old', ...body});
+    }
+    for (const chunk of h.response.writes.slice(mark)) {
+      const type = /^event: (.*)$/m.exec(chunk)?.[1], data = /^data: (.*)$/m.exec(chunk)?.[1];
+      handlers[type]?.({data});
+    }
+    assert.equal(h.reads(), before); assert.equal(emitted.length, 7);
+    assert.deepEqual(applied, ['whisper', 'guild', 'combat', 'service-state', 'service-command', 'diary', 'reset']);
+    assert.equal(context.socialCursor, '2');
+    assert.equal(context.persistentLifeState.data.session.sessionId, 's');
+  } finally {h.close();}
+});
+test('r14e2: standalone minimap consumes Native position/gameplay and never falls back to events GET', async () => {
+  const streams = [], requests = [];
+  const ctx = {URLSearchParams, crypto: {randomUUID: () => 'poc-fixture'},
+    fetch: async url => {requests.push(url); return {ok: true, status: 200, json: async () => ({live: {map: 'field', x: 1, y: 2}})};},
+    EventSource: class {constructor(url) {this.url = url; this.handlers = {}; streams.push(this);} addEventListener(k, f) {this.handlers[k] = f;} close() {}}};
+  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js', import.meta.url), 'utf8'), ctx);
+  const adapter = ctx.minimapLiveReadonlyAdapter.createLiveReadOnlyAdapter();
+  try {
+    await adapter.start(7); assert.equal(requests.length, 1);
+    assert.match(streams[0].url, /^\/api\/state-stream\?/);
+    const fire = (t, data) => streams[0].handlers[t]({data: JSON.stringify(data)});
+    fire('position', {characterId: 7, map: 'field', x: 8, y: 9, sentAt: 20});
+    assert.equal(adapter.getState().player.x, 8);
+    fire('position', {characterId: 7, map: 'field', x: 3, y: 4, sentAt: 10});
+    assert.equal(adapter.getState().player.x, 8);
+    fire('gameplay', {characterId: 7, lines: ['You are now attacking Monster Poring (123)'], live: {map: 'field', x: 8, y: 9}});
+    assert.equal(adapter.getState().combatEvents.length, 1);
+    streams[0].onerror(); assert.equal(requests.length, 1);
+  } finally {adapter.stop();}
+});
+test('r14e2: registered source guard emits bounded JSON and rejects full-retry/retired novice regressions', () => {
+  const script = fileURLToPath(new URL('./check-no-state-polling.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [script, '--json'], {encoding: 'utf8', timeout: 10_000});
+  assert.equal(result.status, 0, result.stderr);
+  const data = JSON.parse(result.stdout); assert.equal(data.result, 'PASS'); assert.equal(data.firstBrokenLayer, null);
+  for (const text of ['this.fullRetryMax = 4', 'viewer.fullTries++'])
+    assert.equal(findRemovedReads(text, 'ops/ro-stack/state-sse.mjs').length, 1);
+  assert.equal(findRemovedReads('async function reconcileNoviceOnboarding() {}', 'ops/ro-stack/dashboard.mjs').length, 1);
+});
+test('r14e2: gap recovery opens transport without snapshot GET; stat reconciliation consumes pushed identities only', async () => {
+  let connections = 0, reads = 0;
+  const ctx = {closeCombatStream() {}, combatStreamLastEventId: 'old', combatStreamSeenIds: new Set(),
+    eventCursor: 2, combatStreamSnapshotCursor: 2, combatStreamRevision: 2, $: () => ({}),
+    authenticated: true, currentWebInterest: () => 'combat', ObservationInterest: {COMBAT_PAGE: 'combat'},
+    document: {visibilityState: 'visible'}, startCombatStream: () => connections++, api() {reads++; throw Error('forbidden read');}};
+  vm.runInNewContext(source.slice(source.indexOf('async function recoverCombatStream('), source.indexOf('function rememberCombatEventId(')), ctx);
+  for (let i = 0; i < 20; i++) await ctx.recoverCombatStream('revision_gap');
+  assert.equal(connections, 20); assert.equal(reads, 0);
+  const intent = {commandId: 's', characterId: 7, reflected: true}, outcomes = [];
+  const stats = {statCommandQueue: [intent], StateDelta: {commands: {latest: () => ({commandId: 's', charId: 8, status: 'CONFIRMED'})}},
+    settleStatIntent: (_intent, outcome) => outcomes.push(outcome), rejectStatIntent: () => outcomes.push('rejected'),
+    renderStatQueueProjection() {}, $: () => ({}), api() {throw Error('stat must never fetch');}};
+  vm.runInNewContext(source.slice(source.indexOf('function reconcilePendingStatCommands('), source.indexOf('function observeStatSnapshot(')), stats);
+  stats.reconcilePendingStatCommands(); assert.equal(outcomes.length, 0);
+  stats.StateDelta.commands.latest = () => ({commandId: 's', charId: 7, status: 'CONFIRMED'});
+  stats.reconcilePendingStatCommands(); assert.equal(outcomes[0].accepted, true);
+});
+test('r14e2: standalone service pages receive command/mail/service pushes and preserve hidden-tab lock/recovery', async () => {
+  const streams = [], timers = [], documentHandlers = {}, windowHandlers = {}, applied = [];
+  const setTimer = (fn, ms) => {const t = {fn, ms, live: true}; timers.push(t); return t;};
+  const clearTimer = t => {if (t) t.live = false;};
+  const documentImpl = {hidden: false, addEventListener: (k, f) => documentHandlers[k] = f, removeEventListener: k => delete documentHandlers[k]};
+  const windowImpl = {addEventListener: (k, f) => windowHandlers[k] = f, removeEventListener: k => delete windowHandlers[k]};
+  const stateDelta = {...globalThis.StateDelta, commands: globalThis.StateDelta.createCommandBus({setTimer, clearTimer})};
+  const control = connectServicePush({characterId: 7, documentImpl, windowImpl, stateDelta, setTimer, clearTimer, newToken: () => 'service-7', onTimeout: () => applied.push('timeout'),
+    onMail: data => applied.push(data.summary.unread), onService: () => applied.push('service'),
+    EventSourceImpl: class {constructor(url) {this.url = url; this.handlers = {}; streams.push(this);} addEventListener(k, f) {this.handlers[k] = f;} close() {this.closed = true;}}});
+  const fire = (t, body) => streams.at(-1).handlers[t]({data: JSON.stringify(body)});
+  try {
+    assert.equal(control.isLocked(), true);
+    fire('full', {v: 1, cid: 7, epoch: 'e1', seq: 1, f: {}}); assert.equal(control.isLocked(), false);
+    const waiting = stateDelta.commands.wait('id');
+    fire('command', {cid: 7, command: {commandId: 'id', charId: 7, status: 'CONFIRMED'}});
+    assert.equal((await waiting).status, 'CONFIRMED');
+    fire('mail', {cid: 7, summary: {unread: 2}}); fire('service', {cid: 7}); assert.deepEqual(applied, [2, 'service']);
+    documentImpl.hidden = true; documentHandlers.visibilitychange();
+    assert.equal(streams[0].closed, true); assert.equal(control.isLocked(), true);
+    assert.equal(timers.filter(t => t.live && t.ms === 30_000).length, 0);
+    documentImpl.hidden = false; documentHandlers.visibilitychange(); assert.equal(streams.length, 2, 'one immediate foreground connect');
+    assert.ok(streams[1].url.includes('resume=1'));
+    streams[1].onerror(); assert.equal(control.isLocked(), true);
+    const reconnect = timers.findLast(t => t.live && t.ms < 30_000); reconnect.fn();
+    fire('full', {v: 1, cid: 7, epoch: 'e1', seq: 2, f: {}}); assert.equal(control.isLocked(), false);
+    windowHandlers.pagehide(); windowHandlers.pageshow({persisted: true}); assert.equal(streams.length, 4);
+    fire('taken', {cid: 7}); assert.equal(control.isLocked(), true);
+    const count = streams.length; documentHandlers.visibilitychange(); assert.equal(streams.length, count, 'taken never auto-reclaims');
+  } finally {control.stop();}
+});
+class Element {
+  constructor(tag) {this.tagName = tag; this.children = []; this.dataset = {}; this.classList = {contains: () => false};}
+  append(...nodes) {this.children.push(...nodes);}
+  replaceChildren() {this.children = [];}
+  querySelector() {return null;}
+}
+const mailbox = () => ({accountId: 1, charId: 7, items: {}, mail: [], attachments: [], market: [], myListings: [], orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: []});
+test('r14e2: pushed mailbox updates rendered list; unread badge consumes summary directly, zero requests', async () => {
+  let requests = 0;
+  const client = createAuctionClient({fetcher: async () => {requests++; throw Error('unexpected GET');}, storage: {getItem: () => null}});
+  const host = new Element('main');
+  globalThis.document = {createElement: tag => new Element(tag)};
+  try {
+    const panel = createMailPanel({host, client});
+    const snapshot = mailbox(); snapshot.mail.push({id: '1', sender_name: 'A', title: 'hello', body: 'body', createdAt: 1});
+    assert.equal(panel.push(snapshot), true); assert.equal(panel.model.unread, 1);
+    assert.equal(host.children[1].children.length, 1, 'one rendered mail row');
+    assert.equal(panel.push({...snapshot, charId: 8}), false);
+    const shell = readFileSync(new URL('../ops/ro-stack/dashboard/auction-shell.mjs', import.meta.url), 'utf8');
+    const game = new Element('section'), badge = new Element('span'), events = [];
+    const ctx = {document: {querySelector: s => s === '#game' ? game : badge},
+      window: {dispatchEvent: e => events.push(e)}, CustomEvent: class {constructor(type, options) {this.type = type; this.detail = options.detail;}}};
+    vm.runInNewContext(shell.slice(shell.indexOf('function applyMailSummary('), shell.indexOf('// TODO(#55)')), ctx);
+    vm.runInNewContext('applyMailSummary({count: 2, unread: 1})', ctx);
+    assert.equal(badge.textContent, '●'); assert.equal(game.dataset.auctionMailUnread, '1');
+    assert.equal(events[0].detail.unread, 1); assert.equal(requests, 0);
+  } finally {delete globalThis.document;}
+});

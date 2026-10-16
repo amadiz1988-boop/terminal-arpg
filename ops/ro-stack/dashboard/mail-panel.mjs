@@ -58,7 +58,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     finally { loading = false; render(); }
   }
   async function act(fn, done) {
-    try { await fn(); await client.refresh().catch(() => {}); model = mailListModel(auctionProjection(client.raw)); if (done) done(); }
+    try { await fn(); model = mailListModel(auctionProjection(client.raw)); if (done) done(); }
     catch (error) { status = mailMessage(error.message); render(); return; }
     render(); say(status);
   }
@@ -140,7 +140,12 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     host.append(el('p', 'mail-status', status));
   }
   render();
-  return {load, render, get model() { return model; }};
+  return {load, render, push(snapshot) {
+    if (!client.acceptPush(snapshot)) return false;
+    model = mailListModel(auctionProjection(client.raw));
+    render();
+    return true;
+  }, get model() { return model; }};
 }
 if (typeof document !== 'undefined') {
   const host = document.querySelector('#mailPanel');
@@ -151,6 +156,9 @@ if (typeof document !== 'undefined') {
       if (event.target?.closest?.('[data-tab="mail"]')) { loaded = true; void panel.load(); }
     });
     if (document.querySelector('#mail.active')) { loaded = true; void panel.load(); }
-    window.addEventListener('auction:mail-summary', () => { if (loaded && document.querySelector('#mail.active')) void panel.load(); });
+    window.addEventListener('native:mail', ({detail}) => {
+      if (Number(detail?.characterId) !== Number(window.getServiceEntryIdentity?.())) return;
+      if (detail.snapshot) panel.push(detail.snapshot);
+    });
   }
 }

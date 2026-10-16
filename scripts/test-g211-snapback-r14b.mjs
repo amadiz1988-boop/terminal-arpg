@@ -1,3 +1,4 @@
+import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 r14b: Codex r6 review items (logic F1-F10, perf F1-F7) and the PM rulings.
 //  S1 overlapping hints (R3)            S2 wake reads: V2 = that character, pool-bounded, no viewer scaling (D3/F2)
 //  S3 no 5 s hub-failure reload (D1/F3/R5) S4 cold reload: unchanged -> zero frames, 30 s gate (TRANSITIONAL, kept)
@@ -128,7 +129,7 @@ test('S2 [D3]: 512 viewed characters: an identified (V2) wake reads that charact
   const response = r.responses.get(77), mark = response.writes.length;
   r.broker.expectWake(77, 'cmd-77');
   const t0 = Date.now();
-  r.broker.wake({ characterId: 77 });
+  wakeForAction(r.broker, 77);
   while (!of({ writes: response.writes.slice(mark) }, 'patch').length && Date.now() - t0 < 3000) await sleep(5);
   const ms = Date.now() - t0;
   console.log('R14B V2 wake, 512 characters, 300 ms read:', ms, 'ms; reads', r.sum() - base);
@@ -136,7 +137,7 @@ test('S2 [D3]: 512 viewed characters: an identified (V2) wake reads that charact
   assert.ok(ms < 1000, `single V2 wake took ${ms} ms`);
   // a V2 wake for a character nobody has hinted still only touches that character
   const before = r.sum();
-  r.broker.wake({ characterId: 400 });
+  wakeForAction(r.broker, 400);
   await sleep(500);
   assert.equal(r.sum() - before, 1);
   r.close();
@@ -147,7 +148,7 @@ test('S2 [D3]: reads == characters actually woken: 10 woken -> 10 reads; repeate
   const r = await rig(Array.from({ length: 512 }, (_, i) => i + 1), { delay });
   delay.ms = 20;
   let base = r.sum();
-  for (let cid = 1; cid <= 10; cid += 1) r.broker.wake({ characterId: cid });
+  for (let cid = 1; cid <= 10; cid += 1) wakeForAction(r.broker, cid);
   await sleep(500);
   assert.equal(r.sum() - base, 10, 'ten woken characters, ten reads');
   r.state.now += 1500;
@@ -156,9 +157,9 @@ test('S2 [D3]: reads == characters actually woken: 10 woken -> 10 reads; repeate
   await sleep(100);
   assert.equal(r.sum() - base, 0, 'a bare wake with no hints reads nothing (512 viewers are irrelevant)');
   r.state.now += 1500;
-  r.broker.wake({ characterId: 5 });
-  r.broker.wake({ characterId: 5 });
-  r.broker.wake({ characterId: 5 });
+  wakeForAction(r.broker, 5);
+  wakeForAction(r.broker, 5);
+  wakeForAction(r.broker, 5);
   await sleep(300);
   assert.ok(r.sum() - base <= 2, `repeated wakes of one character are coalesced (${r.sum() - base})`);
   r.close();
@@ -178,7 +179,7 @@ test('S2 [D3]: one woken character is one read regardless of the other viewers',
   state.now += 1500; await broker.tick(); await sleep(60);
   state.now += 1500;
   const before = reads;
-  broker.wake({ characterId: 3 });
+  wakeForAction(broker, 3);
   await sleep(60);
   assert.equal(reads - before, 1);
   for (const viewer of [...broker.viewers]) broker.close(viewer);
@@ -192,7 +193,7 @@ test('S2 [D3]: wake reads never exceed the pool-bound concurrency (40 woken char
   const limit = sse.wakeLoadLimit();
   let peak = 0;
   const sampler = setInterval(() => { peak = Math.max(peak, r.broker.activeWakeLoads); }, 2);
-  for (let cid = 1; cid <= 40; cid += 1) r.broker.wake({ characterId: cid });
+  for (let cid = 1; cid <= 40; cid += 1) wakeForAction(r.broker, cid);
   await sleep(1200);
   clearInterval(sampler);
   assert.equal(r.sum() - base, 40, 'every woken character read once');
@@ -253,7 +254,7 @@ test('S5 [F5]: a wake read that straddles a newer full/body is dropped without r
   r.broker.loadState = (() => { const inner = r.broker.loadState; let calls = 0; return async (viewer) => { calls += 1; const mine = calls; const value = r.values.get(7).kills; await sleep(mine === 1 ? 300 : 10); return { status: 200, body: { character: { charId: viewer.characterId }, kills: mine === 1 ? 5 : value } }; }; })();
   r.values.set(7, { kills: 9 });
   r.broker.expectWake(7, 'cmd');
-  r.broker.wake({ characterId: 7 }); // read #1 is slow and will say kills 5 (older)
+  wakeForAction(r.broker, 7); // read #1 is slow and will say kills 5 (older)
   await sleep(50);
   r.transport.emit(full(2, { ...MIRROR, hp: [8, 10] }, 'e1', 7)); // a newer Native full + its body read (kills 9)
   await sleep(500);
@@ -272,7 +273,7 @@ test('S6 [F6]: a field that disappears from the re-read body is named in the pat
   const r = await rig([7], { bodyOf: () => structuredClone(current) });
   const response = r.responses.get(7), mark = response.writes.length;
   current = bodies.without;
-  r.broker.wake({ characterId: 7 });
+  wakeForAction(r.broker, 7);
   await sleep(80);
   const patches = of({ writes: response.writes.slice(mark) }, 'patch').map(dataOf);
   assert.equal(patches.length, 1, 'one patch');

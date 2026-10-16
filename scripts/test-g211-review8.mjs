@@ -89,7 +89,7 @@ function deliver8(r, stream) {
 }
 const resumeFlag = h => new URL(h.streams.at(-1).url, 'http://fixture').searchParams.get('resume');
 
-test('r8 A-R1 delta fallback state neither confirms Native ownership nor clears REJECT', async () => {
+test('r8 A-R1 missing full never sends fallback state or clears REJECT', async () => {
   const h = controlFixture(), c = h.c;
   c.stateStreamSession = createStreamSession(() => 'page.a');
   const b = brokerFixture({ fullWaitMs: 0 });
@@ -101,7 +101,7 @@ test('r8 A-R1 delta fallback state neither confirms Native ownership nor clears 
     assert.equal(c.stateStreamSession.isRejected(), true);
     await settle(); b.broker.tick?.(); await settle();
     assert.equal(frames(r, 'full').length, 0);
-    assert.ok(r.writes.some(x => x.includes('event: state\n') && x.includes('id: fallback\n')), 'delta fallback state is marked');
+    assert.ok(!r.writes.some(x => x.includes('event: state\n')), 'no API fallback state');
     deliver8(r, stream);
     assert.equal(c.stateStreamSession.isRejected(), true, 'fallback keeps the rejection');
     assert.equal(c.stateStreamSession.connect().resume, false, 'fresh SUB intent kept');
@@ -171,7 +171,7 @@ function eventsPositionFixture() {
   return h;
 }
 
-test('r8 B-F3 gone then flag-off returns the viewer to legacy API loading', async () => {
+test('r8 B-F3 gone then flag-off closes the stream without an API load', async () => {
   let now = 100000;
   const b = brokerFixture({ clock: () => now });
   try {
@@ -184,9 +184,10 @@ test('r8 B-F3 gone then flag-off returns the viewer to legacy API loading', asyn
     now += 5000;
     b.broker.applySettings({ delta: false });
     await settle();
-    assert.ok(b.loads() > before, 'legacy load resumes');
-    assert.ok(frames(r, 'state').length >= 1, 'legacy state delivered');
-    assert.equal([...b.broker.viewers][0].gone, false);
+    assert.equal(b.loads(), before, 'no disable-triggered load');
+    assert.equal(frames(r, 'state').length, 0, 'no fallback state');
+    assert.equal(b.broker.viewers.size, 0);
+    assert.equal(r.writableEnded, true);
     assert.equal(b.transport.subs.size, 0);
   } finally { b.close(); }
 });

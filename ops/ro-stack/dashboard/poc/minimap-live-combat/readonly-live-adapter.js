@@ -149,13 +149,7 @@
     const EventSourceImpl = options.EventSourceImpl ?? root.EventSource;
     const viewerId = options.viewerId ??
       (root.crypto?.randomUUID ? root.crypto.randomUUID() : `poc-${Date.now()}`);
-    const positionIntervalMs = 500;
-    const eventIntervalMs = 300;
     let characterId = null;
-    let positionTimer = null;
-    let eventTimer = null;
-    let positionInFlight = false;
-    let eventInFlight = false;
     let cursor = null;
     let stream = null;
     let state = { status: 'LOADING', source: 'LIVE_READ_ONLY', combatEvents: [] };
@@ -208,45 +202,42 @@
       emit();
     }
 
-    async function pollEvents() {
-      if (!characterId || eventInFlight) return;
-      eventInFlight = true;
-      stats.eventRequests += 1;
-      try {
-        const params = new URLSearchParams({
-          viewer: viewerId,
-          interest: 'COMBAT_PAGE',
-          view: 'high',
-        });
-        if (Number.isInteger(cursor)) params.set('cursor', String(cursor));
-        const payload = await request(`/api/events?${params}`);
-        if (payload.reset) state = { ...state, combatEvents: [] };
-        cursor = Number(payload.cursor ?? cursor ?? 0);
-        applyLive(payload.live);
-        applyEvents(payload.lines, 'Dashboard /api/events');
-      } catch (error) {
-        fail(error?.code === 'AUTH_REQUIRED' ? 'AUTH_REQUIRED' : 'COMBAT_STREAM_DISCONNECTED', error);
-      } finally {
-        eventInFlight = false;
-      }
-    }
-
-    function startSse(combatStream) {
-      if (!EventSourceImpl || !combatStream?.eligible) return false;
+    function startSse() {
+      if (!EventSourceImpl) return false;
       const params = new URLSearchParams({
         viewer: viewerId,
         interest: 'COMBAT_PAGE',
-        cursor: String(cursor ?? 0),
-        revision: String(combatStream.combatRevision ?? 0),
+        delta: '1', token: viewerId, view: 'lean',
       });
-      stream = new EventSourceImpl(`${combatStream.endpoint ?? '/api/combat-stream'}?${params}`);
+      stream = new EventSourceImpl(`/api/state-stream?${params}`);
       stats.sseConnections += 1;
-      stream.addEventListener('combat_delta', (event) => {
+      for (const type of ['full', 'delta']) stream.addEventListener(type, event => {
+        try {
+          const payload = JSON.parse(event.data), f = payload.f;
+          if (Number(payload.cid) !== characterId || !f) return;
+          const x = f.x ?? state.player?.x, y = f.y ?? state.player?.y, map = f.map ?? state.map;
+          if (x !== undefined && y !== undefined && map)
+            applyLive({characterId, map, x, y, updatedAt: payload.pt ?? payload.ts,
+              hp: f.hp?.[0] ?? state.player?.hp, maxHp: f.hp?.[1] ?? state.player?.hpMax});
+        } catch (error) { fail('COMBAT_STREAM_DISCONNECTED', error); }
+      });
+      // TODO(#55): both reserved bodies arrive through the same Native relay.
+      stream.addEventListener('position', (event) => {
         try {
           const payload = JSON.parse(event.data);
+          if (Number(payload.characterId) !== characterId) return;
+          if (Number(payload.sentAt) < Number(state.authoritativeAt)) return;
+          applyLive({...payload, updatedAt: payload.sentAt});
+        } catch (error) { fail('COMBAT_STREAM_DISCONNECTED', error); }
+      });
+      stream.addEventListener('gameplay', (event) => {
+        try {
+          const pushed = JSON.parse(event.data);
+          if (Number(pushed.characterId) !== characterId) return;
+          const payload = pushed.combatFrame ?? pushed;
           cursor = Number(payload.cursor ?? cursor ?? 0);
           applyLive(payload.live);
-          applyEvents(payload.lines, 'Dashboard /api/combat-stream');
+          applyEvents(payload.lines, 'Native gameplay push');
         } catch (error) {
           fail('COMBAT_STREAM_DISCONNECTED', error);
         }
@@ -267,7 +258,7 @@
         const snapshot = await request('/api/combat-snapshot');
         cursor = Number(snapshot.cursor ?? 0);
         applyLive(snapshot.live);
-        if (!startSse(snapshot.combatStream)) void pollEvents();
+        if (!startSse()) fail('COMBAT_STREAM_DISCONNECTED', 'NATIVE_PUSH_REQUIRED');
       } catch (error) {
         fail(error?.code === 'AUTH_REQUIRED' ? 'AUTH_REQUIRED' : 'LIVE_SOURCE_UNAVAILABLE', error);
       }
@@ -276,10 +267,6 @@
     }
 
     function stop() {
-      if (positionTimer !== null) clearInterval(positionTimer);
-      if (eventTimer !== null) clearInterval(eventTimer);
-      positionTimer = null;
-      eventTimer = null;
       if (stream) stream.close();
       stream = null;
     }

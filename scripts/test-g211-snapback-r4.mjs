@@ -1,3 +1,4 @@
+import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 snapback r4: Native send time vs relay receive time, client position watermark, wake received during a read.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -52,11 +53,11 @@ test('identified wake received while an unchanged read is in flight keeps a fast
   const response = { writeHead() {}, end() {}, once() {}, write(chunk) { if (String(chunk).includes('event: state')) frames.push({ at: Date.now(), body: String(chunk) }); return true; } };
   broker.subscribe({ response, accountId: 1, characterId: 1, optIn: false, token: 'tok-1-aaaaaa' });
   await sleep(1500);
-  broker.wake({ characterId: 1 }); // W1: the read starts and finds nothing new
+  wakeForAction(broker, 1); // W1: the read starts and finds nothing new
   await sleep(150);
   version = 1; // the change lands after that read took its snapshot
   const changedAt = Date.now();
-  broker.wake({ characterId: 1 }); // W2 arrives during the in-flight read
+  wakeForAction(broker, 1); // W2 arrives during the in-flight read
   await sleep(1800);
   const frame = frames.find((f) => f.at >= changedAt && f.body.includes('"state":1}'));
   assert.ok(frame, 'the changed state was pushed');

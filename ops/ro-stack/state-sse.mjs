@@ -1,7 +1,7 @@
 // G8L-211: same-origin SSE for the player's /api/state payload. Every read point is exactly one of:
 //  (a) forward what Native pushed (full / delta / gone / position; a Native full is forwarded as it is, never followed by a re-read),
 //  (b) a read caused by a user action: the connect / resume / drain full of that viewer, and one identified result read
-//      for an explicit queued action; the bare V1 wake fan-out is the accepted transition exception,
+//      for an explicit queued action; repeated V1/V2 hints never renew that read budget,
 //  (c) the log-only safety net (compare + log, fixed budget, no viewers no run, never reaches the screen).
 // Nothing re-reads on a timer (the 5 s full reread, the 30 s cold reload, the session revalidation and the legacy fingerprint
 // reload are all gone). The session is validated once when the stream connects (dashboard.mjs route), never while it is open.
@@ -22,8 +22,7 @@ export class StateSseRollout {
     return (await this.settings()).enabled;
   }
 
-  // `delta` (default ON; only an explicit false turns it off) switches viewers to pushed full/delta events; `safetyNetMs` is
-  // then clamped to 5000-10000. With delta off the fingerprint cadence stays 500 ms.
+  // Either switch disables the stream. There is no fingerprint transport.
   async settings() {
     const now = this.clock();
     if (this.cached && now - this.cached.at < this.cacheMs) return this.cached.value;
@@ -33,17 +32,16 @@ export class StateSseRollout {
       const delta = file.delta !== false;
       value = {
         enabled: file.enabled !== false, delta,
-        safetyNetMs: delta ? Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)) : SAFETY_NET_OFF_MS,
+        safetyNetMs: Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)),
       };
     } catch (error) {
-      if (error.code !== 'ENOENT') value = { enabled: false, delta: false, safetyNetMs: SAFETY_NET_OFF_MS };
+      if (error.code !== 'ENOENT') value = { enabled: false, delta: false, safetyNetMs: 5_000 };
     }
     this.cached = { at: now, value };
     return value;
   }
 }
 
-const SAFETY_NET_OFF_MS = 500;
 const MAX_TAKEN_CHARACTERS = 512;
 
 // Timestamps change on every read; they must not count as a state change.
@@ -75,9 +73,7 @@ export function mirrorFingerprint(f) {
 // Session token of one web connection (not a credential): client generated, URL/line safe.
 export const validToken = (value) => /^[A-Za-z0-9._:-]{1,64}$/.test(String(value ?? ''));
 
-// Legacy viewers compare only the original seven fingerprint fields; `full` (delta mode safety net) adds hp|sp|zeny|weight.
-const fingerprintParts = (value) =>
-  value && typeof value === 'object' ? { legacy: value.legacy ?? null, full: value.full ?? null } : { legacy: value ?? null, full: value ?? null };
+const safetyFingerprint = (value) => value && typeof value === 'object' ? value.full ?? null : value ?? null;
 
 // A full is built from two position sources: the Native mirror (exact only as of the last full/position delta,
 // so it can still hold the entry coordinate) and the /api/state body (live status export). The newer sample wins
@@ -141,7 +137,6 @@ export const SAFETY_FIELD_PATHS = Object.freeze(['phase', 'mode', 'owner', 'own'
 export const safetyMissLine = ({ characterId, field, server, native, detectedAt, epoch, seq }) =>
   JSON.stringify({ event: SAFETY_MISS_EVENT, characterId, field, serverValueHash: createHash('sha256').update(String(server)).digest('hex').slice(0, 12), serverValue: String(server).slice(0, 40), nativeValue: String(native).slice(0, 40), detectedAt, epoch, seq });
 
-export const FULL_RETRY_MAX = 4;
 // Wake reads share the dashboard DB pool (dashboard-db.mjs: default 8, at most 16 connections) with every other query, so they
 // may use the pool size minus a headroom for those queries; never a fixed fan-out of their own.
 export const WAKE_POOL_HEADROOM = 3;
@@ -158,7 +153,7 @@ export class StateSseBroker {
     checkChanges = null,
     onViewerHeartbeat = null,
     heartbeatMs = 15_000,
-    changeCheckMs = 500,
+    changeCheckMs = 5_000,
     refreshMs = 5_000,
     maximumViewersPerAccount = 4,
     maximumViewers = 512,
@@ -169,7 +164,6 @@ export class StateSseBroker {
     trace = false,
     maximumConcurrentLoads = 8,
     maximumConcurrentWakeLoads = MAXIMUM_WAKE_LOADS,
-    fullRetryMax = FULL_RETRY_MAX,
     loadTimeoutMs = 10_000,
     maximumFailures = 3,
     clock = Date.now,
@@ -185,7 +179,7 @@ export class StateSseBroker {
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
     this.settingsProvider = settingsProvider;
-    this.settings = { delta: false, safetyNetMs: SAFETY_NET_OFF_MS };
+    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000 };
     this.fullWaitMs = fullWaitMs;
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
@@ -216,7 +210,6 @@ export class StateSseBroker {
     this.wakeQueue = new Set();
     this.activeWakeLoads = 0;
     this.maximumConcurrentWakeLoads = maximumConcurrentWakeLoads;
-    this.fullRetryMax = fullRetryMax;
     // Per-hop latency (off by default): hop -> { n, sum, max }; a function is called per sample instead of aggregating.
     this.trace = trace;
     this.latency = new Map();
@@ -232,13 +225,18 @@ export class StateSseBroker {
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, fullRetries: 0, degraded: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, degraded: 0 };
   }
 
   // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
   // (newest wins, the older gets `taken`) and, with the flag on, uses pushed full/delta. Legacy clients
   // (no opt-in) keep the old behaviour. `resume` re-claims the character with an existing token.
   subscribe({ response, accountId, characterId, request, query = '', headers = {}, lastEventId = request?.headers?.['last-event-id'] ?? null, lastCid = null, optIn = false, token = null, resume = false, forceFull = false, sessionHash = null, presenceId = null }) {
+    if (!this.settings.enabled) {
+      response.writeHead(503, { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers });
+      response.end(JSON.stringify({ error: 'state_stream_disabled' }));
+      return false;
+    }
     const delta = optIn && Boolean(this.relay) && this.settings.delta;
     characterId = Number(characterId);
     if (optIn) {
@@ -393,9 +391,8 @@ export class StateSseBroker {
 
   requireFull(viewer, reason) {
     viewer.wantFull = reason;
-    viewer.fullTries = 0;
+    viewer.fullExpired = false;
     viewer.fullDeadline = this.clock() + this.fullWaitMs;
-    viewer.dirty = true;
   }
 
   deltaFrame(event) {
@@ -422,7 +419,11 @@ export class StateSseBroker {
           // The drain full is Native's mirror plus the body the viewer already holds: no re-read after it.
           if (mirror) { this.hotFull(viewer, mirror, 'drain'); return; }
           if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
-          else this.requireFull(viewer, 'drain');
+          else {
+            this.requireFull(viewer, 'drain');
+            this.relay.requestSnapshot(viewer.characterId);
+          }
+          return;
         }
         viewer.hash = null; viewer.dirty = !viewer.gone;
         void this.flush([viewer]);
@@ -436,7 +437,7 @@ export class StateSseBroker {
     if (viewer.closed || viewer.congested) return;
     viewer.wantFull = null;
     viewer.degraded = false;
-    viewer.fullTries = 0;
+    viewer.fullExpired = false;
     viewer.gone = false;
     viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
     this.bumpBodyGen(viewer.characterId);
@@ -445,7 +446,9 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...(viewer.body ? { state: position.state } : {}) } }));
+    const initial = viewer.body && !viewer.initialBodyDelivered;
+    if (initial) viewer.initialBodyDelivered = true;
+    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...(initial ? { state: position.state } : {}) } }));
   }
 
   // Cheap when `trace` is off: one property test.
@@ -466,7 +469,7 @@ export class StateSseBroker {
     for (const viewer of targets) {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
-      if (['position','command','social','voice','gameplay','service'].includes(event.type)) {
+      if (['position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
         this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
         if (viewer.attaching) continue;
@@ -492,16 +495,13 @@ export class StateSseBroker {
   }
 
   applySettings(settings) {
-    const was = this.settings.delta;
-    this.settings = { delta: Boolean(settings?.delta), safetyNetMs: settings?.safetyNetMs ?? SAFETY_NET_OFF_MS };
-    if (!was || this.settings.delta) return;
-    // Flag switched off: pushed viewers fall back to the fingerprint path immediately.
-    for (const viewer of this.viewers) {
-      if (!viewer.delta) continue;
-      this.detach(viewer);
-      Object.assign(viewer, { delta: false, wantFull: null, gone: false, dirty: true, hash: null });
-    }
-    void this.flush();
+    this.settings = {
+      enabled: settings?.enabled !== false && settings?.delta !== false,
+      delta: settings?.delta !== false,
+      safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
+    };
+    // Existing streams stop too. No load or alternative transport is started.
+    if (!this.settings.enabled) for (const viewer of [...this.viewers]) this.close(viewer);
   }
 
   // Logout / revocation: end that session's streams now.
@@ -590,9 +590,10 @@ export class StateSseBroker {
   expectWake(characterId, commandId = null, ttlMs = WAKE_HINT_TTL_MS) {
     const id = Number(characterId);
     const entry = this.expectedWakes.get(id) ?? { until: 0, ids: new Set() };
-    entry.ids.add(commandId ?? '');
+    const key = commandId ?? '';
+    if (!entry.ids.has(key)) (entry.unread ??= new Set()).add(key);
+    entry.ids.add(key);
     entry.until = Math.max(entry.until, this.clock() + ttlMs);
-    entry.actionRead = false;
     this.expectedWakes.set(id, entry);
   }
 
@@ -600,8 +601,8 @@ export class StateSseBroker {
   // A repeated wake never retries until a projection becomes ready.
   consumeActionWake(characterId) {
     const entry = this.expectedWakes.get(Number(characterId));
-    if (!entry || entry.until <= this.clock() || entry.actionRead) return false;
-    entry.actionRead = true;
+    if (!entry || entry.until <= this.clock() || !entry.unread?.size) return false;
+    entry.unread.delete(entry.unread.values().next().value);
     return true;
   }
 
@@ -639,6 +640,9 @@ export class StateSseBroker {
     const targets = characterId !== null ? [Number(characterId)] : [...this.expectedWakes].filter(([, entry]) => entry.until > now).map(([id]) => id);
     const dirtied = [];
     for (const id of targets) {
+      // One read budget belongs to an enqueued user action, never to the
+      // number of result hints or viewers. Repeated V1/V2 hints cannot poll.
+      if (!this.consumeActionWake(id)) continue;
       let reads = false;
       for (const viewer of this.byCharacter.get(id) ?? []) {
         if (this.wakeReadable(viewer)) { reads = true; continue; }
@@ -772,8 +776,8 @@ export class StateSseBroker {
         const current = await this.checkChanges(slice);
         for (const id of slice) {
           if (!this.byCharacter.has(id)) continue;
-          const next = fingerprintParts(current.get(id));
-          this.checkSafetyNet(id, next.full);
+          const next = safetyFingerprint(current.get(id));
+          this.checkSafetyNet(id, next);
           this.fingerprints.set(id, next);
         }
       }
@@ -788,20 +792,12 @@ export class StateSseBroker {
       if (viewer.gone) continue;
       // No viewer is ever re-read on a timer, pushed or not (G8L-211 E1: the 5 s full reread is gone, it is not a fallback either).
       // Only a command-result wake, a pending connect full or a drain re-reads; a lost hub ends in the client's lock / login redirect.
-      if (viewer.wantFull && now >= viewer.fullDeadline && !viewer.computing) {
-        // Retry only the Native snapshot request using the cached connect body.
-        // A timeout must never re-enter the API load path.
-        if (viewer.body) {
-          const hash = stateHash(viewer.body);
-          if (!this.writeFull(viewer, viewer.body, hash) && hash !== viewer.hash) {
-            // Deliver the already-read initial body at most once. This is not
-            // Native ownership confirmation and cannot unlock a locked page.
-            viewer.hash = hash;
-            this.metrics.frames += 1;
-            this.write(viewer, encodeSseEvent({ event: 'state', id: 'fallback', data: viewer.body }));
-          }
-        }
-        else this.close(viewer);
+      if (viewer.wantFull && !viewer.fullExpired && now >= viewer.fullDeadline && !viewer.computing) {
+        viewer.fullExpired = true;
+        viewer.degraded = true;
+        this.metrics.degraded += 1;
+        this.log(`STATE_SSE_FULL_DEGRADED ${JSON.stringify({ characterId: viewer.characterId, reason: viewer.wantFull })}`);
+        this.write(viewer, encodeSseEvent({ event: 'degraded', data: { v: 1, t: 'degraded', cid: viewer.characterId, reason: 'no_mirror' } }));
       }
     }
     await this.flush();
@@ -852,23 +848,9 @@ export class StateSseBroker {
       reason = wakeAt ? 'wake' : 'refresh';
     }
     if (!mirror) {
-      if (viewer.wantFull) {
-        if (this.clock() < viewer.fullDeadline) return true;
-        // Bounded retries of the requested full with exponential backoff, then an explicit degrade (no periodic reloads).
-        if ((viewer.fullTries ?? 0) < this.fullRetryMax) {
-          viewer.fullTries = (viewer.fullTries ?? 0) + 1;
-          viewer.fullDeadline = this.clock() + this.fullWaitMs * 2 ** viewer.fullTries;
-          this.metrics.fullRetries += 1;
-          this.relay.requestSnapshot(viewer.characterId);
-          return false; // the page still gets the API fallback state (written once: the hash dedupes the retries)
-        }
-        viewer.degraded = true;
-        this.metrics.degraded += 1;
-        this.log(`STATE_SSE_FULL_DEGRADED ${JSON.stringify({ characterId: viewer.characterId, reason: viewer.wantFull, retries: viewer.fullTries })}`);
-        this.write(viewer, encodeSseEvent({ event: 'degraded', data: { v: 1, t: 'degraded', cid: viewer.characterId, reason: 'no_mirror' } }));
-      }
-      viewer.wantFull = null;
-      return false;
+      // Keep the single connect read for the arriving full. Missing Native
+      // fulls never request another snapshot or API read on a timer.
+      return true;
     }
     if (!viewer.wantFull && viewer.fullId && previous) {
       viewer.hash = hash;
@@ -886,6 +868,7 @@ export class StateSseBroker {
     const position = freshestPosition(mirror, body);
     const data = { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, ts: this.clock(), pt: position.pt, reason, f: position.f, state: position.state };
     viewer.fullId = `${mirror.epoch}:${mirror.seq}`;
+    viewer.initialBodyDelivered = true;
     this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data }));
     return true;
   }
@@ -989,8 +972,9 @@ export class StateSseBroker {
       }
       viewer.hash = hash;
       this.metrics.frames += 1;
-      // A pushed-mode viewer's state is an API fallback, not a Native subscription confirmation: mark it.
-      this.write(viewer, encodeSseEvent({ event: 'state', id: viewer.delta ? 'fallback' : 'legacy', data: result.body }));
+      // One-shot response for the broker's non-Native adapter. The Dashboard
+      // route requires Native push and never admits this adapter.
+      this.write(viewer, encodeSseEvent({ event: 'state', id: 'legacy', data: result.body }));
       if (wakeAt) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(viewer.characterId); } // the wake reload showed the change: the anonymous hint is spent
     } catch (error) {
       this.metrics.errors += 1;

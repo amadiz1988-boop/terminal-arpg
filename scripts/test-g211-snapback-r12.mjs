@@ -1,3 +1,4 @@
+import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211 r12: (1) a wake sends only the changed fields and an unchanged cold read sends nothing; (2) the safety net and a
 // cid-less wake use the per-character index (no quadratic scans); (3) overlapping commands on one character keep their own
 // hints; (4) 41 pending commands still reach the screen in < 1 s with 300 ms reads; (5) with no Native mirror the requested
@@ -68,7 +69,7 @@ test('1: a wake sends only the changed fields (no state, no mirror), and nothing
   const mark = response.writes.length;
   r.values.set(7, { kills: 5, level: 50 });
   r.broker.expectWake(7);
-  r.broker.wake({ characterId: 7 });
+  wakeForAction(r.broker, 7);
   await sleep(80);
   const sent = response.writes.slice(mark).map((chunk) => ({ event: eventOf(chunk), data: dataOf(chunk) }));
   assert.equal(sent.length, 1);
@@ -76,12 +77,12 @@ test('1: a wake sends only the changed fields (no state, no mirror), and nothing
   assert.deepEqual(sent[0].data.s, { kills: 5 }, 'only the changed field');
   assert.ok(!('f' in sent[0].data) && !('state' in sent[0].data), 'no mirror, no whole state');
   r.state.now += 1500;
-  r.broker.wake({ characterId: 7 });
+  wakeForAction(r.broker, 7);
   await sleep(80);
   assert.equal(response.writes.length, mark + 1, 'an unchanged body sends nothing');
   r.state.now += 1500;
   r.values.set(7, { kills: 5, level: 51, at: 99 });
-  r.broker.wake({ characterId: 7 });
+  wakeForAction(r.broker, 7);
   await sleep(80);
   const second = of(response, 'patch').at(-1);
   assert.deepEqual(second.s, { character: { baseLevel: 51 } }, 'a timestamp alone is not a change');
@@ -192,7 +193,7 @@ test('6: 41 pending commands on 41 characters, results arriving one after anothe
   let peak = 0;
   for (const cid of hinted) {
     wokeAt.set(cid, Date.now());
-    r.broker.wake({ characterId: cid });
+    wakeForAction(r.broker, cid);
     peak = Math.max(peak, r.broker.activeWakeLoads);
     await sleep(60);
   }
@@ -249,7 +250,7 @@ test('5: no mirror for 10 minutes: bounded retries of the requested full, one ex
   assert.ok(r.reads.get(7) <= 8, `reads ${r.reads.get(7)} are bounded (no periodic reload)`);
   assert.equal(of(response, 'cold').length, 0, 'cold never reaches a viewer without a full');
   assert.equal(of(response, 'full').length, 0);
-  assert.ok(of(response, 'state').length >= 1, 'the API fallback state was written');
+  assert.equal(of(response, 'state').length, 0, 'no fallback body while Native is missing');
   // The mirror appears much later: the viewer recovers with a full and is no longer degraded.
   r.transport.emit(full(2, MIRROR, 'e1', 7));
   await sleep(30);
@@ -258,10 +259,10 @@ test('5: no mirror for 10 minutes: bounded retries of the requested full, one ex
   r.close();
 });
 
-test('5: no mirror at first, the mirror appears within the retry window: recovered, never degraded', async () => {
-  const r = await rig([7], { mirror: false, broker: { minimumLoadIntervalMs: 0 } });
+test('5: mirror arrives before the single full deadline: recovered, never degraded', async () => {
+  const r = await rig([7], { mirror: false, broker: { minimumLoadIntervalMs: 0, fullWaitMs: 10_000 } });
   const response = r.responses.get(7);
-  for (let second = 0; second < 10; second += 1) await r.advance(1000);
+  await r.advance(1000);
   r.transport.emit(full(2, MIRROR, 'e1', 7));
   await sleep(30);
   for (let second = 0; second < 120; second += 1) await r.advance(1000);

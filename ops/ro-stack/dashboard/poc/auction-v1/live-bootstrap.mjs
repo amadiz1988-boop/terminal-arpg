@@ -1,4 +1,5 @@
 import { createAuctionClient, auctionProjection } from '../../auction-client.mjs';
+import { connectServicePush } from '../../service-push.mjs';
 const client = createAuctionClient();
 const messages = {
   MAIL_TEXT_PENDING: '上次寄信結果待確認，請重新開啟寫信以確認同一封信。',
@@ -25,6 +26,10 @@ function showResult(result) {
 }
 try {
   await client.refresh();
+  connectServicePush({characterId: client.raw.charId,
+    onMail: data => {if (data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
+    onService: data => {if (data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
+    onLock: ({locked}) => {document.querySelector('#auction').inert = locked;}});
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('ro-audio') || '{}'); } catch {}
   try { const response = await fetch('/api/preferences', { credentials: 'same-origin', cache: 'no-store' });

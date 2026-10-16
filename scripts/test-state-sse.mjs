@@ -1,3 +1,4 @@
+import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211: /api/state SSE broker + three-label #status writer.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -73,12 +74,12 @@ test('pushes the first state, skips unchanged, pushes on wake when changed', asy
   const next = reader(response);
   assert.equal((await next('state')).running, true);
   const loadsBefore = h.loads;
-  h.broker.wake({ characterId: 7 });
+  wakeForAction(h.broker, 7);
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.ok(h.loads > loadsBefore);
   assert.equal(h.broker.metrics.frames, 1, 'unchanged state is not re-sent');
   h.set({ character: { charId: 7 }, running: false, derived: { runtimePhase: 'IDLE' } });
-  h.broker.wake({ characterId: 7 });
+  wakeForAction(h.broker, 7);
   assert.equal((await next('state')).running, false);
   controller.abort();
   await new Promise((resolve) => setTimeout(resolve, 30));
@@ -101,7 +102,7 @@ test('legacy fingerprint changes never trigger a read; an explicit wake still do
   h.set({ character: { charId: 7 }, running: true, derived: { runtimePhase: 'SUPPLY' } });
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(h.loads, loadsBefore, 'fingerprint does not reload legacy viewers');
-  h.broker.wake({ characterId: 7 });
+  wakeForAction(h.broker, 7);
   assert.equal((await next('state')).derived.runtimePhase, 'SUPPLY');
   assert.ok(h.loads > loadsBefore);
   controller.abort();
@@ -116,7 +117,7 @@ test('ends the stream when the session no longer authorizes /api/state', async (
   const next = reader(response);
   await next('state');
   ok = false;
-  h.broker.wake({ characterId: 7 });
+  wakeForAction(h.broker, 7);
   assert.equal(await next('state'), null);
   assert.equal(h.broker.viewers.size, 0);
   h.server.close();
@@ -147,7 +148,7 @@ test('M1: wake bursts are coalesced to one load per viewer per interval (trailin
   sub(broker);
   await sleep(20);
   assert.equal(loads, 1);
-  for (let i = 0; i < 20; i += 1) broker.wake({ characterId: 7 });
+  for (let i = 0; i < 20; i += 1) wakeForAction(broker, 7);
   await sleep(50);
   assert.equal(loads, 1, 'no immediate reload inside the minimum interval');
   await sleep(300);
@@ -187,7 +188,7 @@ test('M2: heartbeat stops when the last successful load is stale', async () => {
   await sleep(80);
   assert.ok(response.writes.some((w) => w.includes('event: heartbeat')), 'healthy: heartbeats');
   fail = true;
-  broker.wake({characterId: 7});
+  wakeForAction(broker, 7);
   await sleep(200);
   const count = response.writes.filter((w) => w.includes('event: heartbeat')).length;
   await sleep(150);
@@ -204,7 +205,7 @@ test('M2: a hung load times out, clears computing, and 3 failures close the view
   const viewer = [...broker.viewers][0];
   await sleep(45);
   assert.ok(broker.metrics.timeouts >= 1, 'timeout fires and frees the load slot for the next attempt');
-  for (let i = 0; i < 3; i++) { broker.wake({characterId: 7}); await sleep(50); }
+  for (let i = 0; i < 3; i++) { wakeForAction(broker, 7); await sleep(50); }
   assert.equal(viewer.closed, true);
   assert.equal(broker.viewers.size, 0);
   assert.equal(response.writableEnded, true);
@@ -223,10 +224,10 @@ test('M2: consecutive thrown errors close the viewer; a success resets the count
   });
   sub(broker);
   const viewer = [...broker.viewers][0];
-  for (let i = 0; i < 2; i++) { await sleep(20); broker.wake({characterId: 7}); }
+  for (let i = 0; i < 2; i++) { await sleep(20); wakeForAction(broker, 7); }
   await sleep(20);
   assert.equal(viewer.closed, false, 'two failures then a success keep it open');
-  for (let i = 0; i < 3; i++) { broker.wake({characterId: 7}); await sleep(20); }
+  for (let i = 0; i < 3; i++) { wakeForAction(broker, 7); await sleep(20); }
   assert.equal(viewer.closed, true);
 });
 
@@ -240,7 +241,7 @@ test('M3: closes the stream when the replay answers for another character', asyn
   await sleep(20);
   assert.equal(response.writes.filter((w) => w.includes('event: state')).length, 1);
   charId = 8;
-  broker.wake({ characterId: 7 });
+  wakeForAction(broker, 7);
   await sleep(20);
   assert.equal(broker.viewers.size, 0);
   assert.equal(response.writableEnded, true);

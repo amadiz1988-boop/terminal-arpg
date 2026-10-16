@@ -228,11 +228,9 @@ export function createVoiceMessageService({
     return expired + rejected;
   }
 
-  let timer = null;
   async function init() {
     for (const statement of VOICE_SCHEMA_SQL) await sql(statement);
     await fs.mkdir(voiceRoot, { recursive: true });
-    await sweep();
     // Retention sweep runs on explicit voice requests, never on a timer.
   }
 
@@ -272,5 +270,5 @@ export function createVoiceMessageService({
   // /api/social capability flag for the record button (no extra query).
   const outbound = (publicCapability) => voiceCapability(config, publicCapability).outbound === true;
 
-  return { config, outbound, init, sweep, handle, handleUpload, upload, feed, serve, report, block, unblock, listBlocks, stop: () => clearInterval(timer) };
+  return { config, outbound, init, sweep, handle, handleUpload, upload, feed, serve, report, block, unblock, listBlocks, stop() {} };
 }

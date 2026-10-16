@@ -568,7 +568,6 @@ let authenticated = false,
   combatStreamRevision = 0,
   combatStreamReconnects = [],
   combatStreamSeenIds = new Set(),
-  combatStreamRecoveryPromise = null,
   eventLines = [],
   socialLoadActive = false,
   socialCursor = null,
@@ -5052,34 +5051,17 @@ function mergeCombatLive(live, pushVersion = null) {
 }
 
 async function recoverCombatStream(reason = 'revision_gap', latencyTrace = null) {
-  if (combatStreamRecoveryPromise) return await combatStreamRecoveryPromise;
-  const recovery = (async () => {
-    closeCombatStream();
-    combatStreamLastEventId = '';
-    combatStreamSeenIds.clear();
-    eventCursor = null;
-    $('#logLatency').textContent = '同步戰鬥快照';
-    const pushVersion = stateDeltaClient?.version();
-    const snapshot = await api('/api/combat-snapshot', { latencyTrace });
-    applyCombatStreamState(snapshot.combatStream);
-    combatStreamSnapshotCursor = Number(snapshot.cursor ?? 0);
-    combatStreamRevision = Number(snapshot.combatRevision ?? 0);
-    eventCursor = combatStreamSnapshotCursor;
-    mergeCombatLive(snapshot.live, pushVersion);
-    if (
-      authenticated &&
-      currentWebInterest() === ObservationInterest.COMBAT_PAGE &&
-      document.visibilityState === 'visible'
-    )
-      startCombatStream(reason);
-  })();
-  combatStreamRecoveryPromise = recovery;
-  try {
-    return await recovery;
-  } finally {
-    if (combatStreamRecoveryPromise === recovery)
-      combatStreamRecoveryPromise = null;
-  }
+  closeCombatStream();
+  combatStreamLastEventId = '';
+  combatStreamSeenIds.clear();
+  eventCursor = null;
+  combatStreamSnapshotCursor = 0;
+  combatStreamRevision = 0;
+  $('#logLatency').textContent = '等待伺服器戰鬥推送';
+  // A gap never fetches a projection. Native #55 supplies the reset/frame;
+  // reopening only establishes the transport for its next pushed body.
+  if (authenticated && currentWebInterest() === ObservationInterest.COMBAT_PAGE &&
+      document.visibilityState === 'visible') startCombatStream(reason);
 }
 
 function rememberCombatEventId(eventId) {
@@ -5524,16 +5506,32 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const data = JSON.parse(event.data);
       if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
       globalThis.StateDelta?.commands?.deliver(data);
+      void reconcilePendingStatCommands();
     } catch {}
   });
   // TODO(#55): reserved direct push bodies, no event-triggered GETs.
-  for (const type of ['social','gameplay','voice','service']) stream.addEventListener(type, event => {
+  for (const type of ['social','gameplay','voice','service','mail','diary','reset']) stream.addEventListener(type, event => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
       const data = JSON.parse(event.data);
       if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
-      if (type === 'social') renderSocialDelta(data.events ?? [], data.reset === true);
+      seen();
+      if (type === 'social') {
+        socialCursor = data.cursor ?? socialCursor;
+        if (data.capabilities) { chatCapabilities = data.capabilities; applyChatReadiness(true); }
+        renderSocialDelta(data.events ?? [], data.reset === true);
+      }
       if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);
+      if (type === 'service') {
+        if (data.state) applyPushed(data.state);
+        if (data.command) globalThis.StateDelta?.commands?.deliver(data);
+      }
+      if (type === 'diary' && data.diary) {
+        persistentLifeState.charId = Number(data.characterId);
+        persistentLifeState.data = data.diary;
+        renderPersistentLife();
+      }
+      if (type === 'reset' && data.info) applyCharacterResetInfo(data.info, Number(data.characterId));
       window.dispatchEvent(new CustomEvent(`native:${type}`, {detail: data}));
     } catch (error) { console.error('Native auxiliary push apply failed', error); }
   });
@@ -9749,7 +9747,6 @@ async function act(action) {
       reject: error.status === 409,
     });
   }
-  setTimeout(refresh, 500);
 }
 async function resumeOnboarding(questId) {
   $('#questNotice').textContent = '正在核對任務進度與正確返回地點';
@@ -9768,7 +9765,6 @@ async function resumeOnboarding(questId) {
     };
     $('#questNotice').textContent = messages[error.message] ?? error.message;
   }
-  setTimeout(refresh, 300);
 }
 async function runEdenTask(taskId) {
   const startedAt = Date.now();
@@ -9846,7 +9842,6 @@ async function runEdenTask(taskId) {
       visibleTarget: 'edenNotice',
     });
   }
-  setTimeout(refresh, 300);
 }
 
 $('#discordLoginButton')?.addEventListener('click', () => {
@@ -10736,11 +10731,9 @@ let statHoldDelay = null,
   statHoldPointerId = null,
   statHoldButton = null,
   statAuthoritativeState = null,
-  statCharacterId = null,
-  statCommandReconcileAt = 0;
+  statCharacterId = null;
 const statCommandQueue = [];
 const statCommandQueueLimit = 20;
-const statCommandWaitMs = 15000; // Server wait: 12s, plus 3s transport margin.
 const statHoldTiming = Object.freeze({
   initialDelayMs: 380,
   initialIntervalMs: 220,
@@ -10820,20 +10813,10 @@ function rejectStatIntent(intent, reason) {
   }
   settleStatIntent(intent, { accepted: false, reason });
 }
-async function reconcilePendingStatCommands() {
-  const now = Date.now();
-  if (now < statCommandReconcileAt) return;
-  const intent = statCommandQueue.filter(entry => entry.awaitingLive &&
-    !entry.confirmed && !entry.checkingCommand)
-    .sort((a, b) => (a.lastCommandCheckAt ?? 0) - (b.lastCommandCheckAt ?? 0))[0];
-  if (!intent) return;
-  statCommandReconcileAt = now + 1000;
-  intent.lastCommandCheckAt = now;
-  intent.checkingCommand = true;
-  try {
-    const { command } = await api(`/api/ro/agents/${intent.characterId}/ownership/commands/${intent.commandId}`);
-    if (!statCommandQueue.includes(intent) || command?.commandId !== intent.commandId) return;
-    intent.commandNotFoundCount = 0;
+function reconcilePendingStatCommands() {
+  for (const intent of [...statCommandQueue]) {
+    const command = globalThis.StateDelta?.commands?.latest(intent.commandId);
+    if (!command || command.commandId !== intent.commandId || Number(command.charId) !== intent.characterId) continue;
     if (['REJECTED', 'CANCELLED'].includes(command.status)) {
       rejectStatIntent(intent, command.reasonCode ?? 'command_rejected');
       $('#statNotice').textContent = '伺服器已拒絕能力配點';
@@ -10842,25 +10825,7 @@ async function reconcilePendingStatCommands() {
       if (intent.reflected) settleStatIntent(intent, { accepted: true, commandId: intent.commandId });
     }
     renderStatQueueProjection();
-  } catch (error) {
-    if (!statCommandQueue.includes(intent) || intent.confirmed) return;
-    if (error.status === 404 && error.payload?.error === 'command_not_found') {
-      intent.commandNotFoundCount = (intent.commandNotFoundCount ?? 0) + 1;
-      if (intent.commandNotFoundCount >= 2 && Date.now() - intent.lastSentAt >= statCommandWaitMs) {
-        if (!intent.absenceReplay) {
-          intent.absenceReplay = true;
-          intent.commandNotFoundCount = 0;
-          await processStatCommandQueue(intent);
-        } else {
-          rejectStatIntent(intent, 'command_not_found');
-          $('#statNotice').textContent = '能力配點指令未找到，已取消預估配點';
-          renderStatQueueProjection();
-        }
-        return;
-      }
-    } else intent.commandNotFoundCount = 0;
-    $('#statNotice').textContent = `能力配點確認失敗：${error.message}`;
-  } finally { intent.checkingCommand = false; }
+  }
 }
 function observeStatSnapshot(value, revision) {
   if (!value || !['str', 'agi', 'vit', 'int', 'dex', 'luk', 'statusPoint']
@@ -11191,6 +11156,10 @@ async function refreshCharacterResetInfo() {
   if (!Number.isSafeInteger(charId) || charId <= 0) return;
   const info = await api('/api/status-reset-info');
   if (charId !== Number(lastState?.character?.charId ?? 0)) return;
+  applyCharacterResetInfo(info, charId);
+}
+function applyCharacterResetInfo(info, charId) {
+  if (charId !== Number(lastState?.character?.charId)) return;
   characterResetInfo = info;
   characterResetFetchedAt = performance.now();
   characterResetCharId = charId;
@@ -11207,8 +11176,8 @@ function settleResetCommand(row) {
     characterResetPending = characterResetPendingCommandId = null;
   } else if (row.status === 'CONFIRMED') {
     characterResetPendingCommandId = null;
-    void refreshCharacterResetInfo().catch(() => {});
-    void refresh();
+    // Cooldown and stat/skill state arrive in Native reset/full/delta bodies.
+    // A terminal command alone cannot supply those values.
   }
   renderCharacterResetState();
 }
@@ -11238,9 +11207,8 @@ async function submitCharacterReset(type) {
       notice.textContent = result.command?.status === 'CONFIRMED'
         ? '伺服器已確認重置，正在同步冷卻。' : '伺服器仍在處理重置。';
     }
-    await refreshCharacterResetInfo();
-    if (result.command?.status === 'CONFIRMED') void refresh();
-    else if (characterResetPendingCommandId)
+    if (result.info) applyCharacterResetInfo(result.info, charId);
+    if (characterResetPendingCommandId)
       void globalThis.StateDelta.commands.wait(characterResetPendingCommandId, { timeoutMs: 120_000 }).then(settleResetCommand);
   } catch (error) {
     notice.textContent = error.message;

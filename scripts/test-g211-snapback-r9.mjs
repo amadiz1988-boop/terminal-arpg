@@ -97,12 +97,12 @@ test('41 overlapping hints: after 40 commands end, one wake reloads only the one
   r.state.now += 1500;
   r.broker.wake();
   await sleep(100);
-  assert.equal(r.delta(before)[0], 2, 'a named hint stays until its own command ends (a change cannot be attributed to it)');
+  assert.equal(r.delta(before)[0], 1, 'a named action has exactly one read budget, even before command end');
   r.broker.clearWake(r.ids[0], `cmd-${r.ids[0]}`);
   r.state.now += 2000;
   r.broker.wake();
   await sleep(100);
-  assert.equal(r.delta(before)[0], 2, 'its own clearWake ended it');
+  assert.equal(r.delta(before)[0], 1, 'clearWake cannot grant another read');
   r.close();
 });
 
@@ -117,7 +117,7 @@ test('an anonymous hint is spent by a wake reload that shows a change; a named o
   r.state.now += 1500;
   r.broker.wake();
   await sleep(100);
-  assert.deepEqual(r.delta(before), [1, 1, 1, 2, 2], 'anonymous hints are spent; named ones wait for their command end');
+  assert.deepEqual(r.delta(before), [1, 1, 1, 1, 1], 'every action budget is spent, including named commands');
   r.close();
 });
 

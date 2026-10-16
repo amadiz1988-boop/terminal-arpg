@@ -126,7 +126,7 @@ test('real publish path: a same-map teleport full beats the cached /api/state po
   const fulls = response.writes.filter((chunk) => eventOf(chunk) === 'full').map(dataOf);
   const last = fulls.at(-1);
   assert.deepEqual([last.f.x, last.f.y, last.pt], [90, 90, 1100], 'full carries the mirror position and its time');
-  assert.deepEqual([last.state.derived.playerX, last.state.derived.playerY], [90, 90]);
+  assert.equal(last.state, undefined, 'Native full never repeats the cached API body');
   assert.equal(view.history.at(-1), '90,90', `client shows the teleport target: ${view.history}`);
   assert.ok(live.playerX === 97, 'live body was not the source');
   assert.equal(broker.metrics.fulls >= 2, true);

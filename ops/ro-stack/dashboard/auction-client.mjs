@@ -77,6 +77,13 @@ export function createAuctionClient({ fetcher = fetch, storage = sessionStorage,
   }
   return {
     get raw() { return raw; }, get pending() { return raw ? pending() : null; },
+    acceptPush(snapshot) {
+      if (!snapshot || (raw && (snapshot.charId !== raw.charId || snapshot.accountId !== raw.accountId))) return false;
+      if (!Array.isArray(snapshot.mail) || !Array.isArray(snapshot.attachments) || !snapshot.items) return false;
+      latestRead += 1; // An in-flight opening read cannot overwrite this push.
+      raw = snapshot;
+      return true;
+    },
     get pendingText() { return raw ? pendingText() : null; }, refresh, reconcile,
     async sendText(fields) {
       if (!raw) throw new Error('login_required');

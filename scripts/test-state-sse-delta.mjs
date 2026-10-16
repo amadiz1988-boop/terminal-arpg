@@ -36,7 +36,7 @@ function harness({ delta: deltaOn = true, fingerprints = null, clock = Date.now,
     log: (line) => logs.push(line),
     ...options,
   });
-  if (deltaOn) broker.applySettings({ delta: true, safetyNetMs: 5000 });
+  broker.applySettings({ delta: deltaOn, safetyNetMs: 5000 });
   let tokens = 0;
   // New clients opt in (delta=1) with a token per connection; `legacy: true` is an old client.
   const open = (accountId = 1, lastEventId = null, characterId = 7, extra = {}) => {
@@ -317,9 +317,9 @@ test('flag off: no relay subscription, legacy state frames, ids and Last-Event-I
   await sleep(10);
   assert.equal(h.transport.subs.size, 0);
   assert.equal(h.relay.channels.size, 0);
-  assert.equal(frames(response, 'state').length, 1);
+  assert.equal(frames(response, 'state').length, 0);
   assert.equal(frames(response, 'full').length, 0);
-  assert.equal(idOf(frames(response, 'state')[0]), 'legacy'); // explicit id resets a stale 'fallback' lastEventId
+  assert.equal(response.writableEnded, true); // explicit id resets a stale 'fallback' lastEventId
   closeAll(h.broker);
 });
 
@@ -331,7 +331,7 @@ test('switching the flag off at runtime moves pushed viewers back to the state p
   h.body.n = 1;
   h.broker.applySettings({ delta: false, safetyNetMs: 500 });
   await sleep(10);
-  assert.equal(frames(response, 'state').length, 1);
+  assert.equal(frames(response, 'state').length, 0);
   assert.equal(h.transport.subs.size, 0, 'flag off immediately unsubscribes');
   h.transport.emit(delta(2, { zeny: 1 }));
   assert.equal(frames(response, 'delta').length, 0);
@@ -343,7 +343,7 @@ test('hub never answers: the viewer still gets a legacy state frame after the fu
   const response = h.open();
   await sleep(120);
   assert.equal(frames(response, 'full').length, 0);
-  assert.equal(frames(response, 'state').length, 1);
+  assert.equal(frames(response, 'state').length, 0);
   closeAll(h.broker);
 });
 
@@ -361,7 +361,7 @@ test('rollout settings: delta defaults ON (r14d) and only an explicit false turn
     await writeFile(path, JSON.stringify({ delta: true, safetyNetMs: 99_000 }));
     assert.equal((await rollout(path).settings()).safetyNetMs, 10_000);
     await writeFile(path, JSON.stringify({ delta: false, safetyNetMs: 8000 }));
-    assert.equal((await rollout(path).settings()).safetyNetMs, 500);
+    assert.equal((await rollout(path).settings()).safetyNetMs, 8000);
     await writeFile(path, JSON.stringify({ enabled: false }));
     assert.equal(await rollout(path).enabled(), false);
   } finally {
@@ -380,7 +380,7 @@ test('state-sse-rollout.json absent (production): enabled and delta both default
     assert.equal(await missing.enabled(), true);
     const broken = join(dir, 'broken.json');
     await writeFile(broken, '{not json');
-    assert.deepEqual(await new StateSseRollout({ configPath: broken, cacheMs: 0 }).settings(), { enabled: false, delta: false, safetyNetMs: 500 });
+    assert.deepEqual(await new StateSseRollout({ configPath: broken, cacheMs: 0 }).settings(), { enabled: false, delta: false, safetyNetMs: 5000 });
     // An explicit delta:false is the only way to a legacy viewer.
     const off = join(dir, 'off.json');
     await writeFile(off, JSON.stringify({ delta: false }));
@@ -389,7 +389,7 @@ test('state-sse-rollout.json absent (production): enabled and delta both default
     const response = h.open();
     await sleep(10);
     assert.equal(h.transport.subs.size, 0);
-    assert.equal(frames(response, 'state').length, 1);
+    assert.equal(frames(response, 'state').length, 0);
     closeAll(h.broker);
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -80,7 +80,7 @@ Web ordering rules (per character): `full` always accepted (older same-epoch `fu
 when `seq == last+1` and same epoch; `seq <= last` is a duplicate (dropped); `seq > last+1` is a gap → `resync`
 to viewers + `SNAP`; deltas are dropped until the next `full`; a `delta` with another epoch → mirror reset + `SNAP`.
 When the hub connection drops, every mirror becomes untrusted immediately (no replay, no safety-net judgement, viewers
-get the legacy `state` frame) until the hub answers the re-sent `RESUME` with a `full`.
+retain their last data and lock) until the hub answers the re-sent `RESUME` with a `full`.
 A same-epoch gone with seq <= applied seq is dropped. An effective gone is terminal even across gaps/epochs: send SSE gone, display offline, clear the ring, ignore deltas and await a newer full without SNAP, legacy fallback or reconnect.
 HP coalescing (300 ms) is Native's job; Web applies every event it gets.
 
@@ -88,8 +88,7 @@ HP coalescing (300 ms) is Native's job; Web applies every event it gets.
 
 Query parameters of the new client: `delta=1` (opt-in), `token=<session token>`, `resume=1` (token already used by this
 window), `lastEventId=<epoch>:<seq>` with `lastCid=<cid>` (a last id whose `lastCid` is not this character is ignored).
-Without `delta=1` the viewer is a legacy client: the old `state`-only behaviour (including the old per-account cap), never
-`full`/`delta`, not part of the takeover rule.
+The Dashboard route requires `delta=1` and an available relay. Missing relay, either disabled flag, or an old client receives `state_sse_unavailable`; there is no legacy polling transport.
 
 Events `full`, `delta`, `gone`, `resync`, `heartbeat`, `taken`, `reject` plus the legacy `state`. `id:` is `<epoch>:<seq>`.
 Reconnect with `Last-Event-ID` header (native EventSource) or `?lastEventId=<epoch>:<seq>` (manual reopen):
@@ -97,9 +96,7 @@ same epoch and covered by the 64-entry ring → replay only; otherwise a `full`.
 `full.data = {v,t:"full",cid,epoch,seq,ts,reason,f:<mirror>,state:<GET /api/state body>}`. Any `full` (map change,
 teleport, respawn, reconnect) is an authoritative reset: the client restarts its ids at the full's `seq` and its hot
 fields overwrite what was shown.
-A `full` the hub sends on its own (map change, teleport, respawn) is written to each pushed viewer at once from the mirror, without `state` and
-without waiting for the per-viewer load throttle, and deltas keep flowing; the `/api/state` body follows as a second `full` with the same id
-(`reason:"refresh"`). Connect/resume/resync waiters also receive the hot full immediately, with an optional cached body; API enrichment follows in the background under the existing load limit. Full dispatch indexes viewers by character and never flushes all viewers per event.
+A Native full is forwarded at once. Only the initial connect/resume read may contribute its body once; later Native fulls and transport drains carry no cached API body and never start another API read. If Native has not supplied a mirror, the single initial body is held until it does. One deadline emits `degraded`, without retrying snapshots or reading API state. Full dispatch indexes viewers by character.
 `heartbeat.data = {timestamp,epoch,seq}`; `epoch` and `seq` are left out while the viewer waits for a full (no spurious tail-gap). `taken.data = {v:1,cid}`: this connection lost the character; the server ends the
 stream, the client closes its EventSource, stops reconnecting and polling, and shows the overlay 「已在其他視窗開啟」 with the
 button 「在這裡繼續」, which opens a fresh connection (new token, no `resume`) and so takes the character over again. Logout or loss of the login clears the overlay and the session.
@@ -130,8 +127,8 @@ character's subscription is released with it (last viewer sends UNSUB immediatel
 
 | Flag | Where | Default | Effect |
 | --- | --- | --- | --- |
-| `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | **`true` (r14d)** | Push is ON unless the file says `"delta": false`. `false` (rollback switch only): viewers are "legacy" viewers; they are still never re-read on a timer, only on an explicit action or reconnect, and `/api/internal/state-sse-stats` counts them (`legacyViewers`, normally 0). Only viewers that sent `delta=1` are pushed; an old client without it stays legacy. |
-| `safetyNetMs` | same file | 5000 (clamped 5000–10000; 500 when delta is off) | Cadence of the log-only safety net (see below). |
+| `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | **`true` (r14d)** | Either `delta:false` or `enabled:false` closes existing streams and refuses new ones. No alternative transport or read is started. |
+| `safetyNetMs` | same file | 5000 (always clamped 5000–10000) | Cadence of the log-only safety net (see below). |
 | `PERSISTENT_AGENT_EVENT_PORT` | Dashboard env | unset (no default port) | Hub TCP port; recommended **39112**. Unset = relay absent, `delta` has no effect. Must differ from `PERSISTENT_AGENT_WAKE_PORT` (UDP 39110) and `PERSISTENT_AGENT_RESULT_WAKE_PORT` (UDP 39111); 39110, 39111 and the configured wake ports are refused (`PA_NOTIFY_PORT_COLLISION` warning, relay stays absent). |
 | `PA_NOTIFY_HOST` | Dashboard env | `127.0.0.1` | Hub host. |
 
@@ -140,10 +137,10 @@ character's subscription is released with it (last viewer sends UNSUB immediatel
 Safety-net fingerprint (DB `persistent_agent_live_status` vs mirror), delta mode only:
 `phase|mode|owner|own|map|supply.item|supply.amount|hp|sp|zeny|weight` (hp/sp/weight are the current half of `[cur,max]`;
 NULL columns are `''` on both sides). A mirror lacking any of them is not judged, and neither is a mirror that is untrusted
-(hub down, gap, no full yet). The query also returns the original seven-field string unchanged; non-pushed viewers no longer run a change check (r14e).
+(hub down, gap, no full yet). The query returns only this extended string; the legacy seven-field expression is deleted.
 Each mismatched field gets a 2 s grace from its own last change. HP activity cannot renew phase grace. A persistent mismatch is logged once per overdue field signature; the signature and fingerprint are cleared when the character loses its last viewer.
 
-Flipping `delta` off moves pushed viewers to the legacy path immediately; flipping it on applies to new connections.
+Applying either disabled flag closes every current viewer; the hot file is observed on the safety cadence. Re-enabling admits a new connection.
 
 ### Safety net (r14d, USER 12:06)
 
@@ -177,14 +174,7 @@ Accepted V1 -> V2 transition exception (ruling 11:43 / 12:03): a bare `PA_RESULT
 
 r9 ruling kept: a stray `supplyCycle` / `questRuntime` can never come from a reload path any more, since there is none.
 
-Command-result wake hints (`expectWake(cid, commandId)`) live until the command ends: the dashboard calls
-`clearWake(cid, commandId)` when it reads a terminal status (CONFIRMED/REJECTED/CANCELLED), after which the hint only
-survives a 1 s grace (the identity-less result datagram can trail the status read). The TTL is 17 s (the 12 s command wait
-in `waitForCommandResult` plus a margin). A wake reload that shows a change cannot be attributed to a command, so it spends
-only the anonymous hint (`expectWake(cid)` without a command id); a named hint is removed by its own `clearWake` (only that
-id) or the TTL. A cid-less wake therefore reloads only characters whose command is still in flight. Wake read volume (r14b): one read per woken character, never per viewer; an identified wake touches that character only and
-does not scan the hints; reads run at most `wakeLoadLimit(RO_DB_POOL_SIZE)` = pool size (default 8, max 16) minus 3 at a
-time. A read that straddles a newer full/body is dropped and followed by one merged read.
+Command-result read budget: a successful enqueue registers `expectWake(cid, commandId)`. Each registered action permits at most one result read shared by that character's viewers. `consumeActionWake` spends it before starting/queueing the read. Duplicate V1/V2 hints and repeated registration of the same still-recorded ID cannot renew it, even if the projection is unchanged. The TTL is 17 s; terminal status leaves a 1 s grace. Coalescing can use fewer reads than actions, never more. At most `wakeLoadLimit(RO_DB_POOL_SIZE)` reads run concurrently (pool size, default 8 / max 16, minus 3). A read straddling a newer full/body is dropped without a replacement read. There is no V1 repeated-read exception.
 
 `patch` frames (r14b): `{v:1,t:"patch",cid,ts,reason,s:{changed fields},del?:[["derived","npcDialog"],["questRuntime"]]}`.
 `del` lists fields that disappeared from the re-read body (`[key]` or `[character|derived, key]`); the client deletes them
@@ -196,7 +186,7 @@ and answers with a Native full (a locked page resubscribing uses it).
 the hint-targeted fallback.
 
 
-## r14e read classification and Native #55 dependency
+## r14e2 read classification and Native #55 dependency
 
 This section supersedes older descriptions of fingerprint reload, session validation,
 metadata filling and timed command reconciliation above. There are zero scheduled
@@ -204,13 +194,10 @@ state rereads. `(a)` forwards Native bodies, `(b)` reads once for an explicit ac
 or connect/reconnect, `(c)` is the fixed-budget log-only safety net. Rendering,
 transport keepalive, debounce of an explicit input and timeouts do not read state.
 
-- Native `full` and transport drain forward the Native mirror with the cached body;
-  neither starts another API read. Initial subscribe still reads its full once.
+- Initial subscribe reads once. Native `full` and drain forward the mirror; after that initial response they carry no API body and never reread. Missing full has one timeout and zero timer-driven snapshot retries.
 - Session validation occurs at login, user requests and stream connect/reconnect.
   The safety timer does not check sessions. Explicit logout closes its streams.
-- Identified result wakes are admitted once per explicit queued action at the
-  Dashboard receiver (`consumeActionWake`). Repeated wakes do not reconcile until
-  a projection appears. The explicitly accepted V1 transition exception remains.
+- V1 and V2 result hints share the broker action budget. Repeated hints cannot poll until a projection appears. A newly enqueued command grants one new read.
 - `/api/live-position` polling is deleted. So are events/social polling, automatic
   inventory metadata filling, mail/voice/diary/reset refresh timers, Admin refresh
   and rescue loops, command/status wait loops and service projection retry loops.
@@ -238,14 +225,17 @@ read; auxiliary replay/deduplication must be finalized with #55.
 | `social` | Ordered cursor, events, reset and capability changes for chat/system/emotion/party/guild/whisper; browser renders the body directly. |
 | `gameplay` | Ordered cursor/lines plus combatFrame `{cursor,combatRevision,lines,combatDelta,live,timestamp}` for the existing combat SSE broker; never a DB-read hint. |
 | `voice` | Cursor/events/reset/capability/rejections; `native:voice` delivers directly to the voice UI. Retention runs on explicit voice requests, not on a sweep timer. |
-| `service` | Character/service/command identity, authoritative controller + domain snapshot and revisions, exact inventory/storage generation and typed receipt for Kafra, merchant, refine, card synthesis, job change, World Tree, auction and gacha. Generic `native:service` hook is reserved; controllers still verify one authorized readback and keep lagging data pending. |
+| `service` | Character/service/command identity, authoritative controller + domain snapshot and revisions, exact inventory/storage generation and typed receipt for Kafra, merchant, refine, card synthesis, job change, World Tree, auction and gacha. `native:service` applies its `state` directly and delivers its `command` to waiting controllers. Emit the terminal command only with committed projections; controllers verify their one authorized readback and keep lagging data pending. |
+| Standalone service pages | `service-push.mjs` opens the same state stream for auction/gacha, delivers command rows and mail/service snapshots, and reuses stream tokens, connection lock and visible-only resubscription. GACHA `snapshot` uses `/api/gacha` shape and optional `readback` uses the Kafra shape. Auction/mail `snapshot` uses the complete auction raw projection. No page depends on a command bus without a live source. |
+| `mail` | `{summary:{count,unread},snapshot}`; snapshot uses the complete `/api/auction/snapshot` shape. Summary updates both badges and snapshot updates the visible mail list directly, without a summary-triggered GET. Include recipient and sender changes from Web-side mail writes. |
+| `diary` | `{diary}` using the `persistent-life/latest` response shape; directly replaces the character's diary view. |
+| `reset` | `{info}` using `status-reset-info` shape, including stat/skill remainingSeconds; starts the local countdown, without a command-triggered refetch. Stats/skills also need full/delta coverage. |
 | State full/delta coverage | Job/level/EXP/skill/reset cooldown, item metadata, ownership/live phase, relocation/return-to-hub arrival, quest/domain revisions, diary/mail summary. Missing fields wait for explicit reads; no timer fills them. |
 | Native continuation | Relocation/deferred restore/direct-farm activation and restart recovery must execute under Native authority with terminal outcomes; Web background coordinators are disconnected. |
 
 **Promotion remains blocked until Native #55 is live with validated contracts and
 player-flow acceptance.** Reserved handlers and isolated Browser measurements do
 not prove Native support or Production correctness. Hidden-tab deadline pause and
-one foreground reconnect remain unchanged. Delta defaults ON; safety miss export
-and the 1 s test threshold remain, with the separately labelled V1 burst exception.
+one foreground reconnect remain unchanged. Delta defaults ON. The one-action read budget removes V1 read amplification; simultaneous multi-character action reads still queue under the DB pool limit. This is separate from Native push latency.
 
 Telemetry uploads also authenticate sessions: both browser telemetry queues now buffer locally and upload only on explicit input/navigation. The 5 s frame aggregation remains local and never performs a request.
