@@ -1,3 +1,16 @@
+## 2026-10-16 22:11:11 UTC+8 G8L-211 RCA WEB RESULT
+
+- 工作：G8L-211 RCA Web 本輪允許範圍交付；I-09、I-14 來源測試 PASS；I-08、I-10、I-07、I-05 的禁區外部分已提交，完整功能 BLOCKED_BY_219。
+- 分支：fix/G8L-211-rca-web；工作 commit／已推送遠端 HEAD：5d21be79af4dfc02472b23c23b251a20a232620b。六個提交依 I-09、I-08、I-10、I-07、I-05、I-14 順序，推送成功並以 git ls-remote 核對。
+- 變更：13 個 Git 檔案；既有 resultWake 有期限等待、同次 controller/farm session 診斷、傳送鎖 holder 診斷、進場 world 投影、combat SSE eligibility 統一、登入進場後語音動態單次載入。禁區、package.json、遊戲數值未改。
+- model=UNKNOWN effort=UNKNOWN；本介面缺少實際 session 設定證據。
+- 部署、PR、合併、Browser、正式 DB／map／notify：禁止且未執行。
+- 測試：六項新增測試 18/18 PASS；每項無輪詢檢查 PASS；git diff --check PASS；debug registry/report checker PASS。追加回歸 48 項中 27 PASS、21 FAIL；以基底 e390e569 對照同名同數 21 項失敗，新增失敗 0，整套回歸維持 FAIL。
+- 證據：E:/codex-task-data/g211-rcaweb/STATUS.md、regression-comparison.json、regression-current.tap、regression-baseline.tap；STATUS 含逐項 SHA、命令、檔案與 BLOCKED_BY_219 的 app.js 行號／接線。
+- 先前同步：START 日誌 44c22245f56ae81a615c47bfcc22fd8578a307d1 已發布；Linear START 留言 c6494573-74fb-42d9-bd23-4dc688baa21e 已更新為 UTF-8 原文。先前兩次共用分支推送競態失敗如實保留於該筆紀錄。
+- 下一步：由 #219 owner 接續四項 app.js 接線；歷史 holder／Native producer 證據缺口保留 UNKNOWN。本輪不另做 Native、正式環境或 Browser 驗收。完成本次 RESULT 同文留言、STATUS 最終檢查後寫 done.txt。
+- 待決策：無；READY / DONE = NO，四項完整修復仍 BLOCKED_BY_219。產品提交無未推送項目；STATUS／測試證據為工作樹外派工輸出。全專案進行中分支數未確認。
+
 G8L-211 RULE (a) REVIEWS RESULT
 #60 r3 @91b7fa52 FAIL: MAJOR test-pa-notify.cpp:1011 missing assertion that old A re-SUB takes back (A full, B TAKEN, events only to A); impl 1-4 no defects. #219 r4 @1f630e34 FAIL: MAJOR app.js:5571 pagehide during waiting then pageshow does not reopen SSE (waiting() early return) -> login at 30s. #219 TAKEN check FAIL: state-sse-helpers.mjs:148 same-token takeover closes old viewer without taken -> app.js:5563 auto-retry (A reconnects 1). Items 1,2,4 pass. Gate 2 still running; continuation chained. No merge/deploy.
 
