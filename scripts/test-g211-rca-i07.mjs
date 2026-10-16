@@ -18,6 +18,7 @@ test('I-07 entry returns the exact cached world projection, including unhealthy 
       SERVER_AGENT_OWNER: 'SERVER_AGENT', optionalNumber: value => value,
       pushedControllerStatus: () => {reads++; return {controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', liveStatus: null};},
       combatSseRollout: {state: async () => ({enabled: false})},
+      combatSseStateForAccount: async () => ({enabled: false}),
       projectGameEntryLeanSnapshot: value => value,
       json: (_response, status, body) => ({status, body}),
       publicWorldHealth: () => assert.fail('entry must use the existing cache'),

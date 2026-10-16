@@ -11015,7 +11015,7 @@ async function handleDashboardRequest(request, response) {
       if (viewMode === 'entry') {
         const [controller, combatSse] = await Promise.all([
             pushedControllerStatus(account),
-            combatSseRollout.state(account.characterId),
+            combatSseStateForAccount(account, null),
           ]),
           live = controller.liveStatus?.available
             ? controller.liveStatus
