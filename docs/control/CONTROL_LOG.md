@@ -1,3 +1,14 @@
+## 2026-10-17 01:56:58 +08:00 | 開始 | G8L-285 關聯 G8L-211 整合 L10 定點修復
+- Linear 任務：G8L-285，關聯 G8L-211。
+- 工作內容：PC10 將既有 #222 工作樹交本窗獨佔，定位整合後唯一 L10 真頁 fixture 失敗。先查 FIRST_BROKEN_TRANSITION，再修最小產品缺陷或已證實 fixture 缺檔；保留完整案例與原一秒斷言。
+- 執行設定：Codex CLI 命令列 model=gpt-6.1-sol effort=high；START 日誌與 Linear 同步後才啟動產品施工。
+- 分支／已知 SHA：fix/G8L-285-combat-log，1514598dd2e7e59d475c34afd279df33004ec5e7，既有 E:/codex-task-data/g285-combat-log/wt，PR #222。PC10 已結束對此工作樹的寫入與測試，起始乾淨，未觀察到競爭 CLI。
+- 推送結果：本批尚未新增產品提交或推送；保留 PC10 整合 commit 及既有歷史。
+- 部署：未執行；本批不合併、不部署、不改 C1 工作樹，不派 Native。
+- 測試：PC10 整合 notify 入口為 426 PASS／1 FAIL／2 SKIP，唯一失敗為 test-g211-snapback-r14d.mjs L10 未訂閱 /api/state-stream；同入口 #221 原有 427／0／2 為對照。新測試只使用已授 headlessChrome HTTP fixture，無正式 Browser／DB／runtime；全部新暫存置本批 E 槽 tmp。
+- 下一步：定點重現 L10，對比 main6cd3b055 與實際 app／模組，最小修補、定點及相關回歸、原分支提交推送更新 #222，完成日誌與 Linear 同文回件 PC10。
+- 待決策事項：無。PC10 唯一中控；不新增分支／worktree，不清理既有成果，進行中全專案分支數未確認。
+
 ## 2026-10-17 01:55:33 +08:00 | 開始（MERGE START Native #62、#63）
 - Linear 任務：G8L-211
 - 做了什麼：PC10 接收 Claude 管家已推送 F1，準備按 #62 再 #63 順序整合已核收來源；每次核對 expected head 與合併樹。model=gpt-6-astra effort=medium。
