@@ -1,3 +1,5 @@
+2026-10-16 17:54 G8L-211: #211 r14e8 AUDIT START model=gpt-6.1-sol effort=high，獨立 read-only，遠端 707801d5（ls-remote 一致），E:\codex-task-data\g211-audit-r14e8。範圍只限：r14e7 的 10 項 Web (d) 是否歸 0、標題只三態、2c8dbe83..707801d5 diff 有無修出新問題；新類型只列出不計入、不開 r14e9。安全網依 15:05/17:51 長期保留、豁免。另：依使用者 17:51 已查 r14e8 RESULT/PROMPT、55-TODO.md、docs/g211，無「結案移除安全網」字樣，無須更正（55-TODO:86 已寫 log-only safety net 保留）。PR comment issuecomment-6212908968。ETA ~15 分。
+
 2026-10-16 17:53 G8L-211: #211 r14e8 PUSH RESULT OK 2c8dbe83..707801d5，ls-remote=707801d5440cb8bc2dcbb95cbee4002c43eeefb0。
 
 2026-10-16 17:52 G8L-211: #211 r14e8 PUSH START 2c8dbe83..707801d5（fast-forward）。158db3a2 移除 503 自起重送與觀察/逐請求 DB 讀取（A110 B08 B30 B32 B33 B55 B90 B91 B92 B93），707801d5 標題限定 掛機中／補給中／待機中（死亡類→待機中，未知→待機中，1.5 s 補給 hold 保留）。本機：test:g211-notify 372 pass/1 skip、vitest 326/326、lint、dashboard syntax、no-state-polling PASS、r14e8 9/9、title+sse 19/19；structure 僅既有 gacha 868。55-TODO 新增 0。
