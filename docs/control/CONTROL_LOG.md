@@ -1,3 +1,7 @@
+### 2026-10-16 12:47:31 +08 G8L-257: STOP alignment entirely incl. re-list (使用者 12:42)
+- #59 resetstat 收尾停下：PR #59 保持開啟、不合併不部署。
+- Process check at stop: no Codex/node/pwsh processes with g257-relist / g257-align / g-resetstat in command line; nothing closed. Worktrees and branches left as-is.
+
 ## 2026-10-16T12:47:43.629+08:00 | G8L-211 | START i6-reconnect-load
 
 G8L-211: item6 1000-char reconnect snapshot load harness START model=claude-opus-5.5 effort=medium. Per user 12:44 / 專案管家 12:45. Claude Code CLI hidden, output E:\codex-task-data\g211-tools\i6-reconnect-load. Does not touch #55/#211 code or branches; no deploy; GM only on is_test=1 (never 150075). Start time: 2026-10-16T12:47:43.629+08:00 (Asia/Taipei).
