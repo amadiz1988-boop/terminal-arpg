@@ -1,3 +1,8 @@
+### 2026-10-16 12:12:54 +08 G8L-193: ROLLBACK item_db NOTE DB 41 ACTIVE (RESULT f4999ae6a)
+- Read-only DB check (SET SESSION TRANSACTION READ ONLY): persistent_agent_state runtime_state ACTIVE = 41 (only state present). Map PID 16812, UDP 39110 owner 16812.
+- Linear backfill: START = comment 929fa372, RESULT = comment 2c051bcb (both posted 12:10-12:11).
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:07 +08 G8L-193: ROLLBACK item_db RESULT PASS (START 3aeaf7205)
 - 12:03:15 broken override (21,461 B, sha256 E699D8F9...) kept at g257-deploy-itemdb\broken-override-item_db.yml; prev restored to prod db/re/item_db.yml: 6,090 B, sha256 3C90CDEA... = prev. db/import/item_db.yml untouched, NoConsume not applied.
 - restart-map.ps1 -Action restart at 12:04:37 (first launch 12:03:15 failed: missing -Action, no effect). Old map PID 22332 -> new PID 16812, started 12:04:44, ready 12:04:53 (offline 10.45 s), char_connected=true.
