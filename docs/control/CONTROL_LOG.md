@@ -1,3 +1,8 @@
+### 2026-10-16 12:47:32 +08 G8L-193: STOP restart-map item-count PR #217 (使用者 12:42)
+- PR 保持開啟、不合併不部署；修正輪未完成。
+- #184 封存已完成（tag archive/fix/G8L-105-afk-stats）。卡片 Done、截圖已附。
+- Process check at stop: no Codex/node/pwsh processes with g193-restartmap-wt / g193-review\rv-217b in command line; rv-217b folder absent; nothing closed. Worktrees and branches left as-is.
+
 ### 2026-10-16 12:47:31 +08 G8L-257: STOP alignment entirely incl. re-list (使用者 12:42)
 - #59 resetstat 收尾停下：PR #59 保持開啟、不合併不部署。
 - Process check at stop: no Codex/node/pwsh processes with g257-relist / g257-align / g-resetstat in command line; nothing closed. Worktrees and branches left as-is.
