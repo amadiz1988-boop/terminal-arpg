@@ -1,3 +1,7 @@
+## 2026-10-16T14:32:39.152+08:00 | G8L-211 | CORRECTION i4-session-check fixture-window status
+
+G8L-211: CORRECTION for clog c03eeb074 (RESULT i4-session-check at 2026-10-16T14:25:53.556+08:00). That entry said the fixture window was still open (belongs to g211-measure). Actual state: fixture window already CLOSED at 2026-10-16 14:25:44.6736990 (UTC+8) per FIXTURE-WINDOW RESULT clog 76c0e6709; closed authenticated fixture probe verified HTTP 503 fixture_transport_disabled. Old entry not edited. Time: 2026-10-16T14:32:39.152+08:00 (Asia/Taipei).
+
 ## 2026-10-16 14:32:40 (UTC+8) G8L-211 RESULT step 6 Native r6 (START f825efd8) - PASS, on remote via Codex @d958545
 
 L1/L2 by Codex 70921aaf. Mine: 3ad809f P1/P2 fixed per-pass budgets (delta 256, fulls 250, continuation 256; 1000 reconnect last first full 5200 -> 300 ms; 1000-char delta burst 1000 -> 256 frames/pass) and f3480e2 live-position push (map_moveblock hook, viewers only, changes only, 300 ms coalesce, shared budget, ts = Native send time, seq per char; 41 chars max 350 ms, 1000 chars max 600 ms). Pushed to fix/G8L-211-step6-native by Codex together with d958545 (removes 3 obsolete continue_more wire checks). Sonnet 5.5 medium; Opus 5.5 medium verify PASS (no defects). Tests at f3480e2: build EXIT 0, Test-PaNotify x3 11005 FAILED=0, BudgetSource 14/0, WireSource minus the 3 stale lines 188/0, result-notification PASS, contract 910. Open (r5 review): budget/IMMEDIATE/bag-drain items, result-wake SQL miss, ROUTE_FAILED phase.
