@@ -1,3 +1,11 @@
+## 2026-10-16 10:38:29 (UTC+8) G8L-257 TEST RESULT run 5 (START 59bc30d8) - PASS 14/14; card -> Done
+- Run 5 (spin6e) exited 10:34:52 exit=0. 150111 only, fixture OFF throughout, 15 POSTs all 202. Never login/char-select in any case.
+- World Tree 1280: m1 PASS, m2 PASS, m3 PASS, m4 PASS, m5 PASS, m6 PASS (spin once, X on result, stays at World Tree).
+- World Tree 390: m1 PASS, m2 PASS, m3 PASS, m4 PASS, m5 PASS, m6 PASS.
+- AFK map X only (no spin): 1280 PASS, 390 PASS (X returns to World Tree).
+- Shots: E:\codex-task-data\g257-spin6\shots\run5-{tree-m1..m6-result,tree-m1..m6-after-x,afk-open,afk-m0-after-x}-{1280,390}.png; evidence.json; run5.log.
+- Investigation only (no code change), origin/main 1ec2bd36: World Tree gacha entry off-hub auto-runs 回世界樹 then opens (gacha-shell.mjs:16-22), auction uses Native service_enter (auction-shell.mjs:3-5,29-42). 請先前往世界樹 only shows inside gacha page opened off-hub (poc/gacha-v1/app.js:49). Gacha does not stop AFK via service_enter / travel film like auction; difference reported, not changed.
+
 ## 2026-10-16 10:32:43 (UTC+8) G8L-211 START server-guard impl (user 10:25 item 5 ①②, per 專案管家 10:28) model=gpt-6.1-sol effort=high (Codex exec, launched by Grok Bot executor)
 - Branch fix/G8L-211-server-guard from terminal-arpg origin/main 1ec2bd36, worktree .codex\worktrees\g211-server-guard (separate from #211). Not merged, not deployed.
 - Scope: per-account rate limits (consumeRateLimit) on item-action, gacha, shop buy/sell, auction, mail claim; AFK resupply must not be limited. /api/item-action commandId required (UUID) + duplicate rejection (same payload -> original, different -> 409); all frontend callers updated.
