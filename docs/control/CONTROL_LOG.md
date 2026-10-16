@@ -1,3 +1,5 @@
+## 2026-10-16 09:29:03 (UTC+8) G8L-112 DEPLOY RESULT FxOn2: PASS. deploy-item.ps1 (main) -RunDir deployFxOn2 result.txt=PASS: hash prod F158C85F ok, copied 0072D493, restart-dashboard ok=True 4.6s (old pid 45904) at 09:28:52, check udp39111 node / health 200 ok=true / rollout on. GM GET 404 (transport enabled). Fixture ON 09:28:52; OFF deadline 09:58. G8L-154: deploy-item.ps1 -RunDir worked end-to-end (no hang).
+
 ## 2026-10-16 09:28:34 (UTC+8) G8L-102 DEPLOY RESULT itemB ops/ro-stack/dashboard.mjs (main 1ec2bd36) + dashboard restart - PASS (START 09:27:38)
 
 - deploy-item.ps1 (G8L-154, main) -RunDir worker, detached: 09:27:48 copied 2A500201 = stage; restart begin 09:27:48.407; restart-dashboard.ps1 exit=0 ok=True elapsed 3.6s, old pid 21628 graceful exit; check 09:28:00 UDP 39111 = node pid 45904, /api/health 200 ok=true, state-sse rollout enabled; result.txt PASS. No hang: G8L-154 fix confirmed in a real deploy.
