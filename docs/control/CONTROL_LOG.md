@@ -1,3 +1,15 @@
+## 2026-10-16 14:54:34 (UTC+8) G8L-211 NOTE r7 status + merge message (step 6 Native)
+
+Merge commit 89f8b02 message is "Merge commit 'd958545' into fix/G8L-211-step6-native" without the G8L-211: prefix. Left as is (no amend/rebase/force). From now on: fetch the remote head before starting, and merge messages start with G8L-211:. r7 fix run (claude-sonnet-5-5 medium, hidden): cmd pid 5532 / claude pid 52888 still running at 2026-10-16 14:54:34, working in C:\Users\Administrator\.codex\worktrees\g211-step6-native (E:\codex-task-data\g211-step6\s9).
+
+## 2026-10-16 14:45:00 (UTC+8) G8L-211 PUSH RESULT (backfill) Native fix/G8L-211-step6-native d958545..89f8b02 - PASS
+
+One fast-forward push of 2 commits at about 14:45 (2889c8e was committed locally at 14:33:36 and was NOT pushed separately). origin ref = 89f8b0244cbcef979e55ab30fffad24c294d6360. Normal push, no force. 2889c8e verification by Opus is still pending (part of r7).
+
+## 2026-10-16 14:44:50 (UTC+8) G8L-211 PUSH START (backfill) Native fix/G8L-211-step6-native d958545..89f8b02
+
+2889c8e G8L-211: r6 add-ons (lock in-place revive ALIVE/HP/SP/phase delta; save-point respawn one full to own viewer; state.kills pushed with FARM bit), claude-sonnet-5-5 medium; 89f8b02 merge of remote d958545. Only committed objects pushed; r7 worktree changes untouched. Entry written late (backfill).
+
 ## 2026-10-16T14:53:34.949+08:00 | G8L-211 | RESULT i4-gap-supplying
 
 G8L-211: i4 supplying 1.5s before-baseline RESULT model=gpt-6.1-sol effort=high. NOT_OBSERVED. GM on farming chars 150128/150129/150116 = TARGET_NOT_RESIDENT; @clearitem not allowed; @delitem 501 1000 on idle 150125 + farm start gave no SUPPLY phase in 90 s. Needs a different trigger in a later window. Time: 2026-10-16T14:53:34.949+08:00 (Asia/Taipei).
