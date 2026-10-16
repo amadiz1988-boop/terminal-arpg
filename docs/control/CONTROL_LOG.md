@@ -1,3 +1,6 @@
+G8L-211 RULE (a) REVIEWS RESULT
+#60 r3 @91b7fa52 FAIL: MAJOR test-pa-notify.cpp:1011 missing assertion that old A re-SUB takes back (A full, B TAKEN, events only to A); impl 1-4 no defects. #219 r4 @1f630e34 FAIL: MAJOR app.js:5571 pagehide during waiting then pageshow does not reopen SSE (waiting() early return) -> login at 30s. #219 TAKEN check FAIL: state-sse-helpers.mjs:148 same-token takeover closes old viewer without taken -> app.js:5563 auto-retry (A reconnects 1). Items 1,2,4 pass. Gate 2 still running; continuation chained. No merge/deploy.
+
 ## 2026-10-16 22:09:14 UTC+8 G8L-211 RCA WEB START
 
 - 工作：G8L-211 RCA Web 續行，依指定 PROMPT 的 I-09、I-08、I-10、I-07、I-05、I-14 完成禁區外來源修正與逐項提交。
