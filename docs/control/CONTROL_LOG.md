@@ -1,3 +1,7 @@
+## 2026-10-16 08:53:21 (UTC+8) G8L-211 PUSH RESULT fix/G8L-211-position-snapback 3a131c8f..9979dcdc
+
+Fast-forward. No merge/deploy/reviews by me.
+
 ## 2026-10-16 08:53:08 (UTC+8) G8L-211 PUSH START fix/G8L-211-position-snapback 3a131c8f -> 9979dcdc (r8 TRANSITIONAL cold reload)
 
 Per viewed character, >=30 s clamp, whitelist-only 'cold' event (server + client), protected fields never sent/applied, B unaffected by A, zero load without viewers; tagged TRANSITIONAL G8L-211 step6-remove, docs removal list, check-no-state-polling counts it (1 TRANSITIONAL). Sonnet 5.5 medium fix, Opus 5.5 medium verify PASS WITH NOTES (0 blockers). notify 191/191, lint 0, vitest 310/310. Normal push, no force.
