@@ -1,3 +1,5 @@
+## 2026-10-16 09:08:39 (UTC+8) G8L-112 PUSH RESULT: PASS. fix/G8L-112-fixture-warp-map-attach pushed @354f1f5; ghost-island-rathena PR #54 opened (2 files, +17).
+
 ## 2026-10-16 09:08:14 (UTC+8) G8L-112 PUSH START ghost-island-rathena fix/G8L-112-fixture-warp-map-attach @354f1f5 (base main e92d0c6). Root cause of voice recipients=[]: process_test_fixture_atcommand (persistent_agent.cpp ~12267) runs @warp -> pc_setpos removes the headless (fd=0) session from the block grid; no LoadEndAck so it never re-attaches. Fix: attach_map_block(sd) after successful fixture command before save (+MAP_ATTACH_FAILED log), +static check in Test-PaCommandContract.ps1 (910 PASS). Codex-authored; dual Codex Sol Ultra review rv-native-112a/b VERDICT: CLEAN. No deploy (retest needs fixture reopen).
 
 ## 2026-10-16 09:07:45 (UTC+8) G8L-257 DEPLOY START i1 ops/ro-stack/dashboard/poc/gacha-v1/styles.css from main 004a379f (static, no restart)
