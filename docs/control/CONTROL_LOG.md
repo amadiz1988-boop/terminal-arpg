@@ -1,3 +1,15 @@
+## 2026-10-16T22:20:12+08:00 | G8L-211 | ROUND6 RESULT
+
+不確定事項：Browser 與 Production 驗收未執行，全專案進行中分支數未確認；全庫結構檢查保留既有 test-gacha-transaction.mjs 868/800 行失敗。
+工作內容：完成 PROMPT6 兩項 MAJOR。waiting 頁面恢復重開已關閉 SSE，保留原 30 秒期限；同 relay 同 token 接管先送 taken 再關閉舊 viewer，共用 token 不記為失權，手動繼續走 SUB。
+分支：fix/G8L-211-stream-waiting；commit：9b9c30fa1a452f2e2f9df1a091197539645eabb9；非 force push 成功，git ls-remote 核對遠端 SHA 一致。
+檔案：ops/ro-stack/dashboard/app.js、ops/ro-stack/dashboard/index.html、ops/ro-stack/state-sse-helpers.mjs、scripts/test-g211-stream-waiting.mjs，4 檔 130 additions / 13 deletions。
+測試：新增回歸修正前 3/3 失敗並捕捉指定缺陷，修正後相關測試 47/47 通過；test:g211-notify 408 tests，407 pass、0 fail、1 skip，涵蓋全部 32 個 G211 測試檔；vitest 23 files / 326 tests PASS；lint PASS；check:no-state-polling PASS；structure-budget tests 11/11 PASS；staged structure budget PASS。全庫 structure budget FAIL 為原始 HEAD 已有 868 行檔案超限，本輪未變更，NO_FIX。
+測試限制：NODE_OPTIONS=--test-skip-pattern=Chrome，6 項 Browser 測試排除；G211_NATIVE_NOTIFY_HARNESS=.local/g211-control/native-e5/harness.exe，REAL_NATIVE_NOTIFY_PASS；獨立 NATIVE_RESULT_WAKE_HARNESS 未設定的 1 項為 SKIP。
+部署：未執行；Browser、merge、restart 未執行；Production 未觸碰。
+下一步：R6.md 保存命令、結果、pushed SHA 與檢查結果，交付中控審查；本輪 source 無未推送項目。
+待決策事項：無新增功能決策；全庫既有超限與 Browser/Production 驗收分列，不宣稱全產品 DONE。
+
 ## 2026-10-16 22:19:17 (UTC+8) G8L-211 RESULT I-17 combat frame contract (design only) model=claude-opus-5-5 medium (c1 design, c2 revision for user 22:12 Native-only ring)
 
 E:\codex-task-data\g211-rca\CONTRACT-combat-frame.md. t:'combat' frames k:base/ev/gap on the existing hub; per-owner contiguous cs (cs = ring index - base); atMs/ts = std::chrono::system_clock UTC ms; own budgeted lane after continuations (8 events/frame, 4096 B/frame, 256 frames/pass, 262144 B/pass, 2048 visits); per-character ring of last 64 committed events kept for every combat-observed character (fixed cost, viewer-independent), no frame without owner; on owned=true base + ring replay (replay:true); gap only for RING_EVICTED/OVERSIZE; push after successful SQL write (cursor from LastInsertId); no SQL read; no change to full/delta/gone or hub SUB/RESUME/TAKEN. Missed-push measured by Native counters. Implementation not started (waiting for Codex).
