@@ -1,3 +1,10 @@
+## 2026-10-16 08:23:45 (UTC+8) G8L-112 DEPLOY RESULT itemD1 ops/ro-stack/dashboard.mjs (main 0ff92837) - PASS (START 14481479)
+
+- Prod file is now 915DF665, the same as stage. Backup 48CF9D19.
+- restart-dashboard.ps1 ran detached at 08:23:27. Old pid 43196 got a graceful signal and exited; new UDP 39111 owner is node pid 38936.
+- Checks: /api/health 200, state-sse-rollout enabled=true.
+- The voiceRecorder.maxBytes capability is checked in the browser tests (final RESULT).
+
 ## 2026-10-16 08:23:14 (UTC+8) G8L-112 DEPLOY START itemD1 ops/ro-stack/dashboard.mjs from main 0ff92837 (+ restart-dashboard)
 
 Whole file from main (stage 915DF665, blob-checked; differs from prod only at line 12810: voiceRecorder adds maxBytes). Backup of only this prod file (48CF9D19) in E:\codex-task-data\g112-voice\deployD1\backup. No open G8L-211 DEPLOY START. Detached restart-dashboard.ps1. Checks: /api/health 200, UDP 39111 owned by node, rollout flag on. Rollback: restore the backup and restart the dashboard.
