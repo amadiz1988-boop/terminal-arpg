@@ -1,3 +1,13 @@
+## 2026-10-16T21:47:35+08:00 G8L-211 FIX C R4 START correction
+Unknown: Browser/live acceptance and project-wide active branch count are NOT MEASURED.
+Work: Resume uncommitted edits per PROMPT4.md after the 21:45 stop. Fix waiting visibility/interest changes closing SSE and the connect-only SNAP throttled on reconnect within 100ms. model=gpt-6.1-sol effort=high, verified from this run's err4.txt header.
+Branch: fix/G8L-211-stream-waiting; known source HEAD=f6f8356e87a4b8f5381c74aa009aaec7d7a0f7b9; product commit/push not yet executed.
+Deployment/restart: NOT_RUN, explicitly excluded.
+Tests: pending required local checks with NODE_OPTIONS=--test-skip-pattern=Chrome; exclude Vitest's actual Chrome test. Native harness=.local/g211-control/native-e5/harness.exe.
+Next: inspect existing changes, validate exact repros, run all required checks, commit and push existing branch without force or merge.
+Decision pending: none. Browser tests=NOT_RUN by explicit user instruction.
+Correction: the immediately preceding START entry was damaged by PowerShell stdin encoding. This new entry supplies the full text; existing history is preserved.
+
 ## 2026-10-16T21:47:07+08:00 G8L-211 FIX C R4 START
 ??????Browser????????????????????
 ?????? PROMPT4.md ?? 21:45 ???????????????????? SSE ? 100ms ??? SNAP ????????model=gpt-6.1-sol effort=high?????? err4.txt session header?
