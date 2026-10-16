@@ -49,7 +49,7 @@ function fixture() {
     setInterval: () => 1, clearInterval() {}, $: el, refresh: (arg) => { refreshes.push(arg); return Promise.resolve(); }, fillInventoryMetadata() {}, restartPositionPolling() {}, policyForInterest: () => ({ statePollMs: 5000 }),
     EventSource: class { constructor(url) { this.url = url; this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() { this.closed = true; this.readyState = 2; } },
     crypto: { randomUUID: () => 'tok' }, URL, encodeURIComponent, StateDelta: deltaContext.StateDelta,
-    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamHeartbeatMs: 15_000, statePoll: null,
+    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamHeartbeatMs: 15_000, streamWatchdog: null,
     stateStreamSession: deltaContext.StateDelta.createStreamSession(() => 'tok'), lastState: { character: { charId: 7 } }, connectionLock: null,
   });
   c.stateDeltaClient = deltaContext.StateDelta.createDeltaClient({ getState: () => c.lastState, apply() {}, fullState() {}, reconnect() {}, flashSupply() {} });
@@ -281,7 +281,7 @@ function entryTimeoutContext() {
     loadGameplayModules: async () => {}, loadOfficialDamageAssets() {}, applyChatReadiness() {}, selectChatChannel() {}, selectChatSendChannel() {}, currentChatChannel: 'a', currentChatSendChannel: 'a', gameEntryBootstrap: {},
     applyGameEntryLeanState: (x) => x, normalizeGameEntryState: (x) => x, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, sessionStorage: { removeItem() {}, setItem() {} }, releaseReauthPendingKey: 'k',
     refreshPersistentLife() {}, clearInterval() {}, closeCombatStream() {}, restartStatePolling() {}, pollSocial() {}, hydrateGameEntryBackground: async () => {}, scheduleWorldMapWarmup() {},
-    accountPreferences: null, window: {}, statePoll: null, eventTimer: null, socialTimer: null, eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: null, socialCursor: null, eventPollFailures: 0, socialPollFailures: 0,
+    accountPreferences: null, window: {}, streamWatchdog: null, eventTimer: null, socialTimer: null, eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: null, socialCursor: null, eventPollFailures: 0, socialPollFailures: 0,
   });
   vm.runInContext(FAST(slice('let connectionLock = null;', 'const characterBaseStatKeys')), c);
   vm.runInContext(FAST(slice('function reportWebPresence(', 'const webActivityHeartbeatMs')), c);

@@ -16,10 +16,9 @@ export const TIMER = /\b(setInterval|setTimeout)\(/g;
 // Body of a timer callback that reads state: refresh()/refreshOnce(), a /api/state fetch, or the poll helpers.
 export const STATE_READ = /\brefresh(?:Once)?\(|\/api\/state(?!-stream)\b|\bpollState\(|\bloadState\(/;
 
+// G8L-211 (USER 12:06): the web client has NO timer-driven read of the player state. The list is empty and may not grow.
+// (The old 5 s /api/state fallback is gone; a stream watchdog timer exists but never calls refresh/fetch.)
 export const ALLOWLIST = Object.freeze([
-  // File + trimmed text of the timer line (node scripts/check-no-state-polling.mjs --print lists the current ones).
-  // The player state poll: skipped while the SSE stream is healthy; removed with the fingerprint path.
-  'ops/ro-stack/dashboard/app.js::statePoll = setInterval(() => {',
   // Admin ops panel and the auction proof-of-concept refresh their own panels, not the player state.
   'ops/ro-stack/dashboard/admin/server-ops.js::setInterval(() => { if (!state.busy) refresh(); }, 10_000);',
   'ops/ro-stack/dashboard/poc/auction-v1/app.js::clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);',
@@ -103,7 +102,7 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "interval::ops/ro-stack/dashboard/app.js::webActivityHeartbeatTimer = setInterval(",
   "timeout-poll::ops/ro-stack/dashboard/app.js::eventTimer = setTimeout(pollEvents, 0);",
   "timeout-poll::ops/ro-stack/dashboard/app.js::positionTimer = setTimeout(() => void pollLivePosition(), interval);",
-  "interval::ops/ro-stack/dashboard/app.js::statePoll = setInterval(() => {",
+  "interval::ops/ro-stack/dashboard/app.js::streamWatchdog = setInterval(() => {",
   "timeout-poll::ops/ro-stack/dashboard/app.js::eventTimer = setTimeout(",
   "timeout-poll::ops/ro-stack/dashboard/app.js::setTimeout(refresh, 500);",
   "timeout-poll::ops/ro-stack/dashboard/app.js::setTimeout(refresh, 300);",
@@ -129,33 +128,26 @@ export const SERVER_SCAN_FILES = ['ops/ro-stack/state-sse.mjs'];
 // A timer whose callback re-enters the load path, or the time comparison that marks a viewer dirty for a reread.
 export const SERVER_TIMER_BODY = /\b(?:tick|recompute|flush|loadState|checkChanges)\s*\(/;
 export const SERVER_REREAD_LINE = /\bviewer\.lastLoadAt\s*>=/g;
-// TRANSITIONAL G8L-211 step6-remove: the low-frequency cold-field reload (>= 30 s, viewed characters only) that stands in for
-// the fields Native does not push yet. It is allowlisted ONLY while its line carries the tag; step 8 deletes the code and this
-// entry together. An untagged comparison against coldReloadMs is reported as `untagged-cold-reload` and can never be allowed.
-export const TRANSITIONAL_TAG = 'TRANSITIONAL G8L-211 step6-remove';
-export const SERVER_COLD_RELOAD_LINE = /-\s*\w+\s*>=\s*this\.coldReloadMs\b/g;
+// G8L-211 (USER 12:06): no TRANSITIONAL cold reload, no 5 s per-viewer reread, no periodic server reread of any kind. A line that
+// mentions the old tag, the cold reload interval or a lastLoadAt/refreshMs timer comparison is reported and can never be allowed.
+export const TRANSITIONAL_TAG = 'TRANSITIONAL G8L-211';
+export const SERVER_COLD_RELOAD_LINE = /\bcoldReload\w*|\bcoldAt\b|\bcoldBusy\b|\bcoldFields\b|TRANSITIONAL G8L-211/g;
+export const SERVER_PERIODIC_LINE = /\bnow\s*-\s*viewer\.lastLoadAt\s*>=|\bperiodic\s*=|-\s*\w+\s*>=\s*this\.refreshMs\b/g;
 export function findServerRereads(text, file) {
   const found = [];
   for (const match of text.matchAll(TIMER))
     if (SERVER_TIMER_BODY.test(callBody(text, match.index + match[0].length - 1))) found.push(`server-timer::${file}::${entryText(text, match.index)}`);
   for (const match of text.matchAll(SERVER_REREAD_LINE)) found.push(`server-reread::${file}::${entryText(text, match.index)}`);
-  for (const match of text.matchAll(SERVER_COLD_RELOAD_LINE)) {
-    const lineEnd = text.indexOf('\n', match.index);
-    const tagged = text.slice(text.lastIndexOf('\n', match.index) + 1, lineEnd < 0 ? undefined : lineEnd).includes(TRANSITIONAL_TAG);
-    found.push(`${tagged ? 'server-transitional' : 'untagged-cold-reload'}::${file}::${entryText(text, match.index)}`);
-  }
+  for (const match of text.matchAll(SERVER_PERIODIC_LINE)) found.push(`server-periodic-reread::${file}::${entryText(text, match.index)}`);
+  for (const match of text.matchAll(SERVER_COLD_RELOAD_LINE)) found.push(`server-transitional::${file}::${entryText(text, match.index)}`);
   return found;
 }
 export const SERVER_ALLOWLIST = Object.freeze([
-  // The shared change-check / safety-net timer (500 ms; only runs while a stream is open).
+  // The shared change-check / safety-net timer (500 ms; only runs while a stream is open). Legacy viewers' fingerprint change check
+  // and the budgeted log-only safety net run inside it; neither is a timed full reread.
   'server-timer::ops/ro-stack/state-sse.mjs::this.timer = setInterval(() => void this.tick(), this.changeCheckMs);',
   // Trailing coalescing timer for a deferred reload (minimumLoadIntervalMs), not an extra poll.
   'server-timer::ops/ro-stack/state-sse.mjs::viewer.trailing = setTimeout(() => {',
-  // The per-viewer reread: only legacy viewers (rollout flag off / no delta opt-in) reload every refreshMs (5 s). Pushed (delta) viewers never
-  // reload periodically, hub healthy or not (r14b: the 5 s hub-failure reload is gone); a lost hub ends in the client lock / login redirect.
-  // TRANSITIONAL G8L-211 step6-remove: counted and flagged; the step 8 removal patch must delete the line and this entry.
-  'server-transitional::ops/ro-stack/state-sse.mjs::if (!(current - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove',
-  'server-reread::ops/ro-stack/state-sse.mjs::const periodic = !viewer.delta && now - viewer.lastLoadAt >= this.refreshMs;',
 ]);
 
 // ---- (4) panel fetch refresh sites: '/api/...' endpoint literals per dashboard file ----
@@ -237,6 +229,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     for (const entry of unexpected) console.error(`  ${entry}`);
     process.exit(1);
   }
-  const transitional = result.server.filter((line) => line.startsWith('server-transitional::')).length;
-  console.log(`check-no-state-polling: ${result.statePolls.length} state poll(s), ${result.timers.length} timer(s), ${result.server.length} server reread(s) (${transitional} TRANSITIONAL, step 8 must remove), ${Object.keys(result.panelFetches).length} panel file(s); no new ones`);
+  const count = (kind) => result.server.filter((line) => line.startsWith(kind)).length;
+  console.log(`check-no-state-polling: ${result.statePolls.filter((line) => !ALLOWLIST.includes(line)).length} state poll(s) of the player state, ${count('server-transitional::')} TRANSITIONAL, ${count('server-periodic-reread::') + count('server-reread::')} periodic server reread(s), ${result.timers.length} timer(s), ${Object.keys(result.panelFetches).length} panel file(s); none of the removed paths is back`);
 }

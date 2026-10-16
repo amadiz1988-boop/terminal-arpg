@@ -218,7 +218,10 @@ test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_
   h.transport.snapshots.length = 0;
   await h.broker.tick();
   assert.equal(h.broker.metrics.safetyMisses, 1);
-  assert.match(h.logs[0], /^STATE_SSE_SAFETY_MISS \{.*"characterId":7/);
+  assert.match(h.logs[0], /^\{"event":"g211\.safety_miss".*"characterId":7/);
+  const line = JSON.parse(h.logs[0]);
+  assert.equal(line.field, 'phase', 'the machine-readable line names the field path');
+  assert.ok(line.serverValueHash && line.detectedAt && !Number.isNaN(Date.parse(line.detectedAt)), 'hash and ISO detection time');
   assert.deepEqual(h.transport.snapshots, [], 'the safety net requests no snapshot');
   await sleep(10);
   assert.equal(frames(response, 'full').some((f) => dataOf(f).reason === 'safety-miss'), false);
@@ -344,7 +347,7 @@ test('hub never answers: the viewer still gets a legacy state frame after the fu
   closeAll(h.broker);
 });
 
-test('rollout settings: delta defaults off and safetyNetMs clamps to 5000-10000 only when delta is on', async () => {
+test('rollout settings: delta defaults ON (r14d) and only an explicit false turns it off; safetyNetMs clamps to 5000-10000 only when delta is on', async () => {
   const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -352,7 +355,7 @@ test('rollout settings: delta defaults off and safetyNetMs clamps to 5000-10000 
   try {
     const path = join(dir, 'r.json');
     const rollout = (file) => new StateSseRollout({ configPath: file, cacheMs: 0 });
-    assert.deepEqual(await rollout(path).settings(), { enabled: true, delta: false, safetyNetMs: 500 });
+    assert.deepEqual(await rollout(path).settings(), { enabled: true, delta: true, safetyNetMs: 5000 }, 'absent file: delta ON by default');
     await writeFile(path, JSON.stringify({ delta: true, safetyNetMs: 100 }));
     assert.deepEqual(await rollout(path).settings(), { enabled: true, delta: true, safetyNetMs: 5000 });
     await writeFile(path, JSON.stringify({ delta: true, safetyNetMs: 99_000 }));
@@ -366,21 +369,23 @@ test('rollout settings: delta defaults off and safetyNetMs clamps to 5000-10000 
   }
 });
 
-test('state-sse-rollout.json absent (production): enabled defaults on but delta stays off, and so does an unreadable file', async () => {
+test('state-sse-rollout.json absent (production): enabled and delta both default on (r14d); an unreadable file turns the stream off', async () => {
   const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const dir = await mkdtemp(join(tmpdir(), 'g211-rollout-absent-'));
   try {
     const missing = new StateSseRollout({ configPath: join(dir, 'nope', 'state-sse-rollout.json'), cacheMs: 0 });
-    assert.deepEqual(await missing.settings(), { enabled: true, delta: false, safetyNetMs: 500 });
+    assert.deepEqual(await missing.settings(), { enabled: true, delta: true, safetyNetMs: 5000 });
     assert.equal(await missing.enabled(), true);
     const broken = join(dir, 'broken.json');
     await writeFile(broken, '{not json');
     assert.deepEqual(await new StateSseRollout({ configPath: broken, cacheMs: 0 }).settings(), { enabled: false, delta: false, safetyNetMs: 500 });
-    // With a relay present and the file absent, a viewer still takes the legacy path.
+    // An explicit delta:false is the only way to a legacy viewer.
+    const off = join(dir, 'off.json');
+    await writeFile(off, JSON.stringify({ delta: false }));
     const h = harness({ delta: false });
-    h.broker.applySettings(await missing.settings());
+    h.broker.applySettings(await new StateSseRollout({ configPath: off, cacheMs: 0 }).settings());
     const response = h.open();
     await sleep(10);
     assert.equal(h.transport.subs.size, 0);

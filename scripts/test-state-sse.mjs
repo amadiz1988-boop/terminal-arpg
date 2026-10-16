@@ -171,10 +171,13 @@ test('M1: concurrent replay loads are capped globally', async () => {
   for (const viewer of [...broker.viewers]) broker.close(viewer);
 });
 
+// r14d: there is no timed reread any more, so these legacy-viewer failure tests drive each load with a changing DB fingerprint.
+const changing = () => { let n = 0; return async (ids) => new Map(ids.map((id) => [id, 'fp' + (n += 1)])); };
+
 test('M2: heartbeat stops when the last successful load is stale', async () => {
   let fail = false;
   const broker = new StateSseBroker({
-    minimumLoadIntervalMs: 0, refreshMs: 40, heartbeatMs: 30, changeCheckMs: 10, maximumFailures: 1000,
+    minimumLoadIntervalMs: 0, refreshMs: 40, heartbeatMs: 30, changeCheckMs: 10, maximumFailures: 1000, checkChanges: changing(),
     loadState: async () => { if (fail) throw new Error('db'); return { status: 200, body: { character: { charId: 7 } } }; },
   });
   const response = sub(broker);
@@ -190,7 +193,7 @@ test('M2: heartbeat stops when the last successful load is stale', async () => {
 
 test('M2: a hung load times out, clears computing, and 3 failures close the viewer', async () => {
   const broker = new StateSseBroker({
-    minimumLoadIntervalMs: 0, loadTimeoutMs: 30, refreshMs: 20, heartbeatMs: 60_000, changeCheckMs: 10,
+    minimumLoadIntervalMs: 0, loadTimeoutMs: 30, refreshMs: 20, heartbeatMs: 60_000, changeCheckMs: 10, checkChanges: changing(),
     loadState: () => new Promise(() => {}),
   });
   const response = sub(broker);
@@ -207,7 +210,7 @@ test('M2: a hung load times out, clears computing, and 3 failures close the view
 test('M2: consecutive thrown errors close the viewer; a success resets the count', async () => {
   let calls = 0;
   const broker = new StateSseBroker({
-    minimumLoadIntervalMs: 0, refreshMs: 15, heartbeatMs: 60_000, changeCheckMs: 5,
+    minimumLoadIntervalMs: 0, refreshMs: 15, heartbeatMs: 60_000, changeCheckMs: 5, checkChanges: changing(),
     loadState: async () => {
       calls += 1;
       if (calls === 3) return { status: 200, body: { character: { charId: 7 } } };

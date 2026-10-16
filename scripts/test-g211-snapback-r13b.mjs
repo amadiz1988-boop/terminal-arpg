@@ -51,7 +51,7 @@ function fixture() {
     $: el, refresh: (arg) => { refreshes.push(arg); return Promise.resolve(); }, fillInventoryMetadata: () => {}, restartPositionPolling() {}, policyForInterest: () => ({ statePollMs: 5000 }),
     EventSource: class { constructor(url) { this.url = url; this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() { this.closed = true; this.readyState = 2; } },
     crypto: { randomUUID: () => 'tok' }, URL, encodeURIComponent, StateDelta: deltaContext.StateDelta,
-    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamHeartbeatMs: 15_000, statePoll: null,
+    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamHeartbeatMs: 15_000, streamWatchdog: null,
     stateStreamSession: deltaContext.StateDelta.createStreamSession(() => 'tok'), lastState: { character: { charId: 7 } }, connectionLock: null,
     applied: [],
   });
@@ -326,7 +326,7 @@ function lockedReaders() {
     api: async (url) => { urls.push(url); return { startedAt: 0, needsCharacter: true }; },
     lastState: { grindTarget: { mapId: 'zz' } }, Date, performance, setTimeout, Promise,
     authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE', COMBAT_PAGE: 'COMBAT_PAGE' },
-    $: () => ({ classList: { contains: () => false }, textContent: '' }), restartPositionPolling() {}, clearInterval() {}, setInterval: () => 1, statePoll: null,
+    $: () => ({ classList: { contains: () => false }, textContent: '' }), restartPositionPolling() {}, clearInterval() {}, setInterval: () => 1, streamWatchdog: null,
     policyForInterest: () => ({ statePollMs: 5000 }), openStateStream() {}, closeStateStream() {}, show() {},
     mergeDashboardState: (a, b) => b, applyCombatStreamState() {}, window: { dispatchEvent() {} }, Event: class {},
     document: { hidden: false, addEventListener: (type, fn) => handlers.push(fn) },

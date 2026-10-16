@@ -130,13 +130,12 @@ character's subscription is released with it (last viewer sends UNSUB immediatel
 
 | Flag | Where | Default | Effect |
 | --- | --- | --- | --- |
-| `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | `false` | `false`: existing fingerprint path exactly as before (legacy viewers compare only the original seven fields); relay never connects. `true`: only viewers that sent `delta=1` are pushed, other viewers stay on `state`. |
-| `safetyNetMs` | same file | 500 (delta off) / 5000 (delta on, clamped 5000–10000) | Fingerprint compare cadence for pushed viewers (compare and log only: a detected miss writes `STATE_SSE_SAFETY_MISS` and bumps `safetyMisses`; it never sends a full, delta, cold event, snapshot request or reload to any viewer). |
+| `delta` | `runtime/dashboard/state-sse-rollout.json` (hot, 1 s cache) | **`true` (r14d)** | Push is ON unless the file says `"delta": false`. `false` (rollback switch only): viewers are "legacy" viewers; they are still never re-read on a timer, only when the DB change check sees a change, and `/api/internal/state-sse-stats` counts them (`legacyViewers`, normally 0). Only viewers that sent `delta=1` are pushed; an old client without it stays legacy. |
+| `safetyNetMs` | same file | 5000 (clamped 5000–10000; 500 when delta is off) | Cadence of the log-only safety net (see below). |
 | `PERSISTENT_AGENT_EVENT_PORT` | Dashboard env | unset (no default port) | Hub TCP port; recommended **39112**. Unset = relay absent, `delta` has no effect. Must differ from `PERSISTENT_AGENT_WAKE_PORT` (UDP 39110) and `PERSISTENT_AGENT_RESULT_WAKE_PORT` (UDP 39111); 39110, 39111 and the configured wake ports are refused (`PA_NOTIFY_PORT_COLLISION` warning, relay stays absent). |
 | `PA_NOTIFY_HOST` | Dashboard env | `127.0.0.1` | Hub host. |
 
-`delta` defaults off independently of `enabled`: production has no `state-sse-rollout.json`, so `enabled` defaults on while `delta` stays `false`
-(a missing or unreadable file never turns `delta` on).
+`delta` defaults ON (r14d). A missing `state-sse-rollout.json` means enabled and delta on; only an explicit `"delta": false` turns push off, and an unreadable file turns the stream off (`enabled:false`).
 
 Safety-net fingerprint (DB `persistent_agent_live_status` vs mirror), delta mode only:
 `phase|mode|owner|own|map|supply.item|supply.amount|hp|sp|zeny|weight` (hp/sp/weight are the current half of `[cur,max]`;
@@ -145,53 +144,39 @@ NULL columns are `''` on both sides). A mirror lacking any of them is not judged
 only that, so hp/sp/zeny/weight movement never triggers their reload.
 Each mismatched field gets a 2 s grace from its own last change. HP activity cannot renew phase grace. A persistent mismatch is logged once per overdue field signature; the signature and fingerprint are cleared when the character loses its last viewer.
 
-Flipping `delta` off moves pushed viewers back to the fingerprint path immediately; flipping it on applies to new connections.
+Flipping `delta` off moves pushed viewers to the legacy path immediately; flipping it on applies to new connections.
+
+### Safety net (r14d, USER 12:06)
+
+Every 5 s (`safetyNetMs`) the broker compares the DB fingerprint with the Native mirror for a **fixed-size slice** of the characters that have pushed viewers (`safetyBudget`, default 25 characters per tick, rotating cursor, so the cost per tick does not depend on the number of viewers; everyone is covered within ceil(n/25) rounds). Compare only, log only: a miss never sends a frame, snapshot request or reload to the screen. With nobody viewing, the timer is stopped and nothing runs. Each missed field is one stable JSON line:
+
+```
+{"event":"g211.safety_miss","characterId":7,"field":"character.weight","serverValueHash":"<12 hex of sha256>","serverValue":"650","nativeValue":"700","detectedAt":"2026-10-16T04:00:09.000Z","epoch":"e1","seq":3}
+```
+
+`node scripts/g211-export-safety-misses.mjs <log...> [--format csv|json] [--out file]` turns logs into a miss list (character, field, time, hashes). Counters: `safetyMisses`, `safetyChecks`, `safetyCompared`.
 
 ## Metrics / logs
 
 `relay.metrics`: `events gaps snapshots dropped resets` (+ `relay.reconnects`, transport `connects badLines`).
-`broker.metrics`: `published replayed fulls frames taken takenRejected congested congestedClosed staleClosed droppedWrites safetyMisses`.
-Safety-net miss log line: `STATE_SSE_SAFETY_MISS {"characterId":..,"epoch":..,"seq":..,"db":"..","mirror":"..","misses":n}`.
+`broker.metrics`: `published replayed fulls frames taken takenRejected congested congestedClosed staleClosed droppedWrites safetyMisses safetyChecks safetyCompared staleReads staleWakeReads`. `broker.stats()` (loopback `GET /api/internal/state-sse-stats`) adds `viewers pushedViewers legacyViewers periodicReads`; `legacyViewers` should normally be 0 and `periodicReads` is always 0 (no timed reread exists).
+Safety-net miss log line: one JSON object per field, see "Safety net" above.
 Removal criterion (DESIGN §12.7): 7 days with `safetyMisses == 0` and ≥ 1,000 phase switches, then apply
 `docs/g211/remove-fingerprint-path.patch`.
 
-## TRANSITIONAL cold-field reload (G8L-211 r8) and the step 6 removal list
+## Removed in r14d: every timed reread and the 30 s cold reload (USER 12:01 / 12:06 final)
 
-Native does not push every field the screen shows (level/exp, job, name, skill points, supply/grind settings, farm stats,
-combat stream, world/health, domain revisions, quest/mail panels, item details beyond `i/id/n`). Until it does (step 6),
-the Web runs a low-frequency reload of **only those cold fields**. Every piece is marked `TRANSITIONAL G8L-211 step6-remove`
-in code and is removed together with the fingerprint path (step 8):
+The web shows **only what the server pushed** (plus the initial full on subscribe / resubscribe). Removed in one go (steps 6–8 merged into #211):
 
-| Piece | Where |
-| --- | --- |
-| `COLD_*` whitelists, `coldFields()` | `ops/ro-stack/state-sse.mjs` |
-| `coldReloadMs` option (clamped to ≥ 30000), `coldAt`, `coldBusy`, `coldReloads()`, its call in `tick()`, the reset in `subscribe/close/recompute`, metric `coldReloads` | `ops/ro-stack/state-sse.mjs` |
-| `cold` SSE event: `{v:1,t:"cold",cid,ts,c:{character,derived,domainRevisions,items,...top}}` (no `id`, no seq) | server → browser |
-| `coldPartial()`, `COLD_*` lists, the `cold` branch in `handle()`, `StateDelta.COLD_KEYS` | `ops/ro-stack/dashboard/state-delta.js` |
-| the `cold` event listener | `ops/ro-stack/dashboard/app.js` |
-| the `server-transitional::` allowlist entry and the `untagged-cold-reload` rule | `scripts/check-no-state-polling.mjs` (the step 8 removal patch must delete the entry; the check output counts it) |
-| tests | `scripts/test-g211-snapback-r8.mjs`, the TRANSITIONAL test in `scripts/test-check-no-state-polling.mjs` |
+- the client's 5 s `/api/state` polling and its `restartStatePolling` fallback (only a stream watchdog timer is left; it never reads state, a silent stream becomes the lock overlay + resubscribe);
+- the server's 5 s per-viewer full reread (also for legacy viewers) and the 30 s TRANSITIONAL cold-field reload with its `cold` SSE event, `coldFields`, `COLD_*` lists and client merge;
+- `scripts/check-no-state-polling.mjs` now asserts **0 state polls, 0 TRANSITIONAL, 0 periodic server rereads** and fails if one is reintroduced.
 
-Rules: per character, only while that character has a pushed viewer (no viewer, no read); one read per character, never
-more often than every 30 s (a normal body load also restarts the clock); the event goes to that character's viewers only.
-Protected fields are never taken, on either side: position (x/y/map), phase/mode/owner, HP/SP, zeny, weight, item
-slots/ids/counts, `inventory`/`equipment` arrays, `running`, `updatedAt`/`freshness` (they date the position), and
-`domainRevisions.inventory`. Items from a cold read only decorate a slot that already exists with the same index and itemId.
-Step 6 (Native pushes the cold fields) deletes everything in the table above.
+**Accepted consequence:** fields Native does not push yet (level/exp, job, name, skill points, supply/grind settings, farm stats, combat stream, world/health, domain revisions, quest/mail panels, item details) do **not** update automatically until Native #55 pushes them. They refresh on subscribe / resubscribe (the initial full body) and on a command-result wake read. **#211 deploys only after Native #55 is live.** The quest page, whose domain revision is not pushed, loads its full state once on entering the page (user-triggered, never on a timer).
 
-r14b ruling (project manager, 11:13, agreed with the direction owner): the 30 s TRANSITIONAL cold reload is KEPT. It reloads
-cold fields only and sends nothing when nothing changed (`diffCold` against what the viewer already holds: an unchanged
-read writes zero frames). `check-no-state-polling` stays at exactly 1 TRANSITIONAL entry. It is removed only after the
-Native #55 step 6 production test confirms that these fields are pushed. The only periodic server read that was removed
-in r14b is the 5 s reload of a pushed (delta) viewer while the hub is unhealthy (`tick()`); a lost hub now ends in the
-client's lock / login redirect, and a viewer with no Native mirror gets a bounded number of full retries and then an
-explicit `degraded` event (no further reads). Legacy viewers (rollout flag off / no `delta=1` opt-in) keep the old cadence.
+Accepted V1 -> V2 transition exception (ruling 11:43 / 12:03): a bare `PA_RESULT_V1` wake reads every still-pending hinted character (F2/E2: 861 reads for 41 commands closed one after another; E3: ~2.8 s to apply 41 results that end at the same instant under the DB-pool bound). It is not fixed here; `PA_RESULT_V2 <char_id>` is one read per character (322 ms worst, 41 staggered commands). The V1-burst test is labelled `[V1 exception]` in `scripts/test-g211-snapback-r12.mjs`; every other latency test keeps the 1 s threshold.
 
-r9 ruling: a transitional reload never touches state. `supplyCycle` (top level and `derived.supplyCycle`) and `questRuntime`
-were REMOVED from both whitelists (server strip and client filter): the title-bar label and the start/stop buttons
-(`afkStatusLabel`, `taskInProgress`) are state, and a 30 s old DB value must never override pushed results. Still cold
-(and covered by tests): `kills`, `baseExp/jobExp`, `baseLevel/jobLevel`, within 30 s while viewed. `updatedAt`, `freshness`
-and `authoritativeAt` stay unrefreshed.
+r9 ruling kept: a stray `supplyCycle` / `questRuntime` can never come from a reload path any more, since there is none.
 
 Command-result wake hints (`expectWake(cid, commandId)`) live until the command ends: the dashboard calls
 `clearWake(cid, commandId)` when it reads a terminal status (CONFIRMED/REJECTED/CANCELLED), after which the hint only

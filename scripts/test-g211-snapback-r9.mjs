@@ -135,38 +135,8 @@ const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
 vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
 
-test('A: supplyCycle and questRuntime are on neither cold whitelist', () => {
-  for (const list of [sse.COLD_TOP_KEYS, sse.COLD_DERIVED_KEYS]) for (const key of ['supplyCycle', 'questRuntime']) assert.ok(!list.includes(key), key);
-  const keys = JSON.parse(JSON.stringify(deltaContext.StateDelta.COLD_KEYS));
-  for (const list of [keys.top, keys.derived]) for (const key of ['supplyCycle', 'questRuntime']) assert.ok(!list.includes(key), `client ${key}`);
-});
 
-test('A: a hostile cold event cannot change the state label or the start/stop buttons', () => {
-  let state = { running: true, derived: { runtimePhase: undefined, supplyPhase: 'IDLE', supplyCycle: { stage: 'idle' } }, questRuntime: { adapterStatus: { active: false } } };
-  const before = buttons(state);
-  assert.deepEqual(before, { label: '掛機中', start: false, stop: true });
-  const applied = [];
-  const c = deltaContext.StateDelta.createDeltaClient({ getState: () => state, apply: (partial) => applied.push(JSON.parse(JSON.stringify(partial))), fullState() {}, reconnect() {}, flashSupply() {} });
-  c.handle('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' }, state: { character: { charId: 7 } } });
-  applied.length = 0;
-  c.handle('cold', { v: 1, t: 'cold', cid: 7, c: { supplyCycle: { stage: 'storageAuto' }, questRuntime: { adapterStatus: { active: true } }, derived: { supplyCycle: { stage: 'storageAuto' } }, kills: 5 } });
-  const [partial] = applied;
-  assert.ok(partial, 'the whitelisted kills still applied');
-  assert.equal(partial.kills, 5);
-  assert.ok(!('supplyCycle' in partial) && !('questRuntime' in partial) && !('supplyCycle' in partial.derived), 'ignored client-side');
-  state = { ...state, ...partial, derived: { ...state.derived, ...partial.derived } };
-  assert.deepEqual(buttons(state), before, 'label and buttons did not move');
-  // Control: the same values arriving as real state (not cold) do move them, so the check above is meaningful.
-  assert.notDeepEqual(buttons({ ...state, derived: { ...state.derived, supplyCycle: { stage: 'storageAuto' } } }), before);
-  assert.notDeepEqual(buttons({ ...state, questRuntime: { adapterStatus: { active: true } } }), before);
-});
 
-test('A: the server strips supplyCycle/questRuntime from a cold frame', () => {
-  const body = { character: { charId: 7, name: 'a' }, derived: { supplyCycle: { stage: 'x' }, skills: [] }, supplyCycle: { a: 1 }, questRuntime: { adapterStatus: { active: true } }, kills: 2 };
-  const cold = sse.coldFields(body);
-  assert.ok(!('supplyCycle' in cold) && !('questRuntime' in cold) && !('supplyCycle' in cold.derived));
-  assert.equal(cold.kills, 2);
-});
 
 test('B4: OFFLINE shows 待機中 (never 離線) and the label list has three entries', () => {
   assert.equal(page.afkStatusLabel({ running: true, derived: { runtimePhase: 'OFFLINE' } }), '待機中');

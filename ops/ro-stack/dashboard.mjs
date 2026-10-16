@@ -11401,6 +11401,12 @@ async function handleDashboardRequest(request, response) {
         return json(response, 404, { error: 'not_found' });
       return json(response, 200, { ok: true });
     }
+    // G8L-211: the push broker's load picture (loopback only); legacyViewers should normally be 0.
+    if (url.pathname === '/api/internal/state-sse-stats') {
+      if (!loopbackRequest(request))
+        return json(response, 404, { error: 'not_found' });
+      return json(response, 200, stateSseBroker.stats());
+    }
     if (url.pathname === '/api/internal/health') {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });

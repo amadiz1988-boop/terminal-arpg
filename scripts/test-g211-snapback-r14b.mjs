@@ -201,7 +201,7 @@ test('S2 [D3]: wake reads never exceed the pool-bound concurrency (40 woken char
 });
 
 // ---- S3: no 5 s hub-failure reload (D1 / F3 / R5) -------------------------------------------------------------------------
-test('S3 [D1/R5]: hub down for 10 minutes: a pushed viewer is never re-read periodically (zero /api/state reads), a legacy viewer keeps its cadence', async () => {
+test('S3 [D1/R5]: hub down for 10 minutes: a pushed viewer is never re-read periodically (zero /api/state reads), a legacy viewer is not re-read on a timer either (r14d: the 5 s reread is removed)', async () => {
   const r = await rig([1]);
   const before = r.sum();
   r.transport.up(false);
@@ -212,8 +212,8 @@ test('S3 [D1/R5]: hub down for 10 minutes: a pushed viewer is never re-read peri
   const legacy = await rig([2]);
   legacy.broker.applySettings({ delta: false });
   const base = legacy.sum();
-  for (let i = 0; i < 4; i += 1) { legacy.state.now += 6000; await legacy.broker.tick(); await sleep(20); }
-  assert.ok(legacy.sum() - base >= 1, 'legacy viewers (rollout flag off) keep the regular cadence');
+  for (let i = 0; i < 24; i += 1) { legacy.state.now += 6000; await legacy.broker.tick(); await sleep(2); }
+  assert.equal(legacy.sum() - base, 0, 'a legacy viewer (rollout flag off) gets no timed reread when nothing changed');
   legacy.close();
 });
 
@@ -232,34 +232,18 @@ test('S3 [R5]: no Native mirror: bounded full retries, one explicit degrade, the
   r.close();
 });
 
-test('S3: the polling check allows exactly one TRANSITIONAL reread and the periodic hub-failure line is gone', async () => {
+test('S3: the polling check allows no TRANSITIONAL reread and no periodic reread at all (r14d)', async () => {
   const check = await import('./check-no-state-polling.mjs');
   const root = fileURLToPath(new URL('..', import.meta.url));
   const result = check.scanAll(root);
   assert.deepEqual(check.checkAll(result), []);
-  assert.equal(result.server.filter((line) => line.startsWith('server-transitional::')).length, 1);
+  assert.equal(result.server.filter((line) => line.startsWith('server-transitional::')).length, 0);
+  assert.equal(result.server.filter((line) => /^server-(?:periodic-)?reread::/.test(line)).length, 0);
   const source = readFileSync(new URL(process.env.G211_STATE_SSE_FILE ?? '../ops/ro-stack/state-sse.mjs', import.meta.url), 'utf8');
   assert.ok(!/viewer\.delta && this\.relay\?\.healthy\)\s*&&\s*now - viewer\.lastLoadAt/.test(source), 'the hub-failure periodic reload is removed');
   assert.ok(!/setInterval\([^)]*loadState/.test(source));
 });
 
-// ---- S4: cold reload kept: unchanged -> zero frames --------------------------------------------------------------------
-test('S4 [D1, TRANSITIONAL kept]: a cold read every 30 s only; nothing changed -> zero frames; a changed cold field -> one cold event with just that field', async () => {
-  const r = await rig([7], { bodyOf: (cid, v) => ({ character: { charId: cid, name: 'Hero', baseLevel: 50 }, derived: { playerX: 4 }, kills: v.kills, deaths: 0 }) });
-  const response = r.responses.get(7);
-  const reads0 = r.reads.get(7), mark = response.writes.length;
-  r.state.now += 20_000; await r.broker.tick(); await sleep(20);
-  assert.equal(r.reads.get(7), reads0, 'no cold read before 30 s');
-  r.state.now += 12_000; await r.broker.tick(); await sleep(40);
-  assert.equal(r.reads.get(7), reads0 + 1, 'one cold read after 30 s');
-  assert.deepEqual(response.writes.slice(mark).filter((chunk) => ['cold', 'patch', 'full', 'state'].includes(eventOf(chunk))), [], 'unchanged cold read sends zero frames');
-  r.values.set(7, { kills: 12 });
-  r.state.now += 31_000; await r.broker.tick(); await sleep(40);
-  const colds = of({ writes: response.writes.slice(mark) }, 'cold');
-  assert.equal(colds.length, 1);
-  assert.deepEqual(dataOf(colds[0]).c, { kills: 12 });
-  r.close();
-});
 
 // ---- S5: a stale wake read never overwrites a newer body (F5) -----------------------------------------------------------
 test('S5 [F5]: a wake read that straddles a newer full/body is dropped and re-read; its older value is never sent', async () => {
@@ -360,10 +344,10 @@ function fixture() {
     Date, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
-    setInterval: () => 1, clearInterval() {}, $: el, refresh: (arg) => { refreshes.push(arg); return Promise.resolve(); }, fillInventoryMetadata() {}, restartPositionPolling() {}, policyForInterest: () => ({ statePollMs: 5000 }),
+    setInterval: () => 1, clearInterval() {}, $: el, refresh: (arg) => { refreshes.push(arg); return Promise.resolve(true); }, fillInventoryMetadata() {}, restartPositionPolling() {}, policyForInterest: () => ({ statePollMs: 5000 }),
     EventSource: class { constructor(url) { this.url = url; this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() { this.closed = true; this.readyState = 2; } },
     crypto: { randomUUID: () => 'tok' }, URL, encodeURIComponent, StateDelta,
-    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamHeartbeatMs: 15_000, statePoll: null,
+    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamHeartbeatMs: 15_000, streamWatchdog: null,
     stateStreamSession: StateDelta.createStreamSession(() => 'tok'), lastState: { character: { charId: 7 } }, connectionLock: null,
   });
   c.stateDeltaClient = StateDelta.createDeltaClient({ getState: () => c.lastState, apply() {}, fullState() {}, reconnect: (id) => c.reopenStateStream(id), flashSupply() {} });

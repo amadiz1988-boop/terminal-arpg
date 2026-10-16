@@ -1,8 +1,9 @@
 // G8L-211: same-origin SSE for the player's /api/state payload. A pushed viewer's
 // hot fields arrive from Native; its /api/state body is re-read only on a command-result wake
 // for that character (identified, or hinted by expectWake), a connect/resume/drain, or a
-// detected safety-net miss. Legacy viewers keep the shared change check and the regular poll
-// cadence. A frame is written only when the payload hash changes.
+// detected safety-net miss. No viewer is re-read on a timer (the 5 s full reread is removed, G8L-211 E1); a legacy viewer
+// (rollout flag explicitly off) is re-read only when the shared change check sees a change, and is counted by stats().
+// A frame is written only when the payload hash changes.
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { encodeSseEvent } from './combat-sse.mjs';
@@ -19,15 +20,15 @@ export class StateSseRollout {
     return (await this.settings()).enabled;
   }
 
-  // `delta` (default off) switches viewers to pushed full/delta events; `safetyNetMs` is
+  // `delta` (default ON; only an explicit false turns it off) switches viewers to pushed full/delta events; `safetyNetMs` is
   // then clamped to 5000-10000. With delta off the fingerprint cadence stays 500 ms.
   async settings() {
     const now = this.clock();
     if (this.cached && now - this.cached.at < this.cacheMs) return this.cached.value;
-    let value = { enabled: true, delta: false, safetyNetMs: SAFETY_NET_OFF_MS };
+    let value = { enabled: true, delta: true, safetyNetMs: 5_000 };
     try {
       const file = JSON.parse(await readFile(this.configPath, 'utf8'));
-      const delta = file.delta === true;
+      const delta = file.delta !== false;
       value = {
         enabled: file.enabled !== false, delta,
         safetyNetMs: delta ? Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)) : SAFETY_NET_OFF_MS,
@@ -99,39 +100,9 @@ const parseEventId = (value) => {
   return match ? { epoch: match[1], seq: Number(match[2]) } : null;
 };
 
-// TRANSITIONAL G8L-211 step6-remove: cold-field reload whitelist. Native does not push these fields yet; until it does
-// (step 6) one /api/state read per viewed character, at most every COLD_RELOAD_MIN_MS, refreshes ONLY the fields below.
-// Everything else (position, phase/mode/owner, HP/SP, zeny, weight, item counts) is stripped here and ignored again by the client.
 // A command-result hint outlives the longest command wait (12 s in stat-command-queue.mjs) with a margin.
 export const WAKE_HINT_TTL_MS = 17_000;
 export const WAKE_HINT_GRACE_MS = 1_000;
-export const COLD_RELOAD_MIN_MS = 30_000; // TRANSITIONAL G8L-211 step6-remove
-export const COLD_TOP_KEYS = Object.freeze(['grindTarget', 'world', 'combatStream', 'grindHubTransition', 'kills', 'deaths', 'items', 'baseExpGained', 'jobExpGained', 'startedAt', 'endedAt']); // TRANSITIONAL G8L-211 step6-remove
-export const COLD_CHARACTER_KEYS = Object.freeze(['name', 'jobId', 'classId', 'baseLevel', 'jobLevel', 'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'baseLevelMaxed', 'jobLevelMaxed', 'skillPoint']); // TRANSITIONAL G8L-211 step6-remove
-export const COLD_DERIVED_KEYS = Object.freeze([...COLD_CHARACTER_KEYS, 'basicSkillLevel', 'basicSkillUpgradable', 'skills', 'questMissions', 'grindTarget', 'combatStream', 'world']); // TRANSITIONAL G8L-211 step6-remove
-// Item detail keys that identify a slot or carry a count: never taken from a cold reload.
-export const COLD_ITEM_PROTECTED_KEYS = Object.freeze(['i', 'inventoryIndex', 'id', 'itemId', 'n', 'amount', 'quantity', 'count', 'inventoryGeneration']); // TRANSITIONAL G8L-211 step6-remove
-// domainRevisions['inventory'] is left out so a cold read can never mark the pushed inventory stale.
-const COLD_REVISION_PROTECTED = new Set(['inventory']); // TRANSITIONAL G8L-211 step6-remove
-const pickKeys = (source, keys) => {
-  const out = {};
-  if (source && typeof source === 'object') for (const key of keys) if (source[key] !== undefined) out[key] = source[key];
-  return out;
-};
-// TRANSITIONAL G8L-211 step6-remove: explicit whitelist merge source; nothing outside the lists above is copied.
-export function coldFields(body) {
-  if (!body || typeof body !== 'object') return null;
-  const cold = { character: pickKeys(body.character, COLD_CHARACTER_KEYS), derived: pickKeys(body.derived, COLD_DERIVED_KEYS), ...pickKeys(body, COLD_TOP_KEYS) };
-  const revisions = body.domainRevisions ?? body.derived?.domainRevisions;
-  if (revisions && typeof revisions === 'object')
-    cold.domainRevisions = Object.fromEntries(Object.entries(revisions).filter(([key]) => !COLD_REVISION_PROTECTED.has(key)));
-  if (Array.isArray(body.inventory))
-    cold.items = body.inventory
-      .map((item) => ({ inventoryIndex: item?.inventoryIndex ?? item?.i, itemId: item?.itemId ?? item?.id, detail: Object.fromEntries(Object.entries(item ?? {}).filter(([key]) => !COLD_ITEM_PROTECTED_KEYS.includes(key))) }))
-      .filter((item) => item.inventoryIndex !== undefined && item.itemId !== undefined);
-  return cold;
-}
-
 const same = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
@@ -161,22 +132,12 @@ export function diffBody(previous, next) {
 const patchFrame = (cid, ts, reason, changed) =>
   encodeSseEvent({ event: 'patch', data: { v: 1, t: 'patch', cid, ts, reason, s: changed.s, ...(changed.del.length ? { del: changed.del } : {}) } });
 
-// G8L-211 step6-remove: the cold whitelist fields that differ from what a viewer already has (items per slot, revisions per key).
-export function diffCold(previous, next) {
-  if (!next) return null;
-  const old = previous ?? {}, out = {};
-  for (const key of Object.keys(next)) {
-    if (key === 'character' || key === 'derived' || key === 'domainRevisions') {
-      const part = Object.fromEntries(Object.entries(next[key] ?? {}).filter(([name, value]) => !same(old[key]?.[name], value)));
-      if (Object.keys(part).length) out[key] = part;
-    } else if (key === 'items') {
-      const had = new Map((old.items ?? []).map((item) => [`${item.inventoryIndex}:${item.itemId}`, item.detail]));
-      const part = next.items.filter((item) => !same(had.get(`${item.inventoryIndex}:${item.itemId}`), item.detail));
-      if (part.length) out.items = part;
-    } else if (!same(old[key], next[key])) out[key] = next[key];
-  }
-  return Object.keys(out).length ? out : null;
-}
+// Safety-net miss log: one JSON object per line and per field ({"event":"g211.safety_miss",...}); scripts/g211-export-safety-misses.mjs reads it.
+export const SAFETY_MISS_EVENT = 'g211.safety_miss';
+export const SAFETY_KEYS = Object.freeze(['phase', 'mode', 'owner', 'own', 'map', 'supply', 'supply', 'hp', 'sp', 'zeny', 'weight']);
+export const SAFETY_FIELD_PATHS = Object.freeze(['phase', 'mode', 'owner', 'own', 'character.map', 'supply.item', 'supply.amount', 'character.hp', 'character.sp', 'character.zeny', 'character.weight']);
+export const safetyMissLine = ({ characterId, field, server, native, detectedAt, epoch, seq }) =>
+  JSON.stringify({ event: SAFETY_MISS_EVENT, characterId, field, serverValueHash: createHash('sha256').update(String(server)).digest('hex').slice(0, 12), serverValue: String(server).slice(0, 40), nativeValue: String(native).slice(0, 40), detectedAt, epoch, seq });
 
 export const FULL_RETRY_MAX = 4;
 // Wake reads share the dashboard DB pool (dashboard-db.mjs: default 8, at most 16 connections) with every other query, so they
@@ -214,7 +175,7 @@ export class StateSseBroker {
     settingsProvider = null,
     fullWaitMs = 1_500,
     safetyGraceMs = 2_000,
-    coldReloadMs = COLD_RELOAD_MIN_MS, // TRANSITIONAL G8L-211 step6-remove
+    safetyBudget = 25,
     log = (line) => console.warn(line),
   }) {
     this.relay = relay;
@@ -226,13 +187,12 @@ export class StateSseBroker {
     this.fullWaitMs = fullWaitMs;
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
-    // TRANSITIONAL G8L-211 step6-remove: configurable, never below COLD_RELOAD_MIN_MS.
-    this.coldReloadMs = Number.isFinite(Number(coldReloadMs)) ? Math.max(COLD_RELOAD_MIN_MS, Number(coldReloadMs)) : COLD_RELOAD_MIN_MS;
-    this.coldAt = new Map(); // TRANSITIONAL G8L-211 step6-remove: characterId -> last cold-field refresh time
-    this.coldBusy = new Set(); // TRANSITIONAL G8L-211 step6-remove
-    this.bodyGen = new Map(); // TRANSITIONAL G8L-211 step6-remove: characterId -> count of fulls/body loads; a cold read that straddles one is dropped
+    // characterId -> count of installed bodies (wake reads and ordinary loads); a read that straddles a newer install is dropped.
+    this.bodyGen = new Map();
     this.lastCheckAt = 0;
     this.reportedMisses = new Map();
+    this.safetyBudget = Math.max(1, Math.floor(Number(safetyBudget) || 25)); // characters compared per safety tick
+    this.safetyCursor = 0;
     relay?.onEvent((event) => this.publish(event));
     relay?.onTaken?.(({ cid, token }) => this.markTaken(cid, token));
     this.loadState = loadState;
@@ -270,7 +230,7 @@ export class StateSseBroker {
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, coldReloads: 0, wakeReads: 0, staleWakeReads: 0, patches: 0, fullRetries: 0, degraded: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, fullRetries: 0, degraded: 0 };
   }
 
   // `optIn` (the client sent delta=1) is a new client: it holds the character through one connection
@@ -325,7 +285,6 @@ export class StateSseBroker {
     };
     this.viewers.add(viewer);
     if (!this.byCharacter.has(characterId)) this.byCharacter.set(characterId, new Set());
-    if (!this.coldAt.has(characterId)) this.coldAt.set(characterId, this.clock()); // TRANSITIONAL G8L-211 step6-remove
     this.byCharacter.get(characterId).add(viewer);
     this.metrics.accepted += 1;
     const close = () => this.close(viewer);
@@ -477,7 +436,7 @@ export class StateSseBroker {
     viewer.fullTries = 0;
     viewer.gone = false;
     viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
-    this.bumpBodyGen(viewer.characterId); // TRANSITIONAL G8L-211 step6-remove
+    this.bumpBodyGen(viewer.characterId);
     viewer.fullId = mirror.epoch + ':' + mirror.seq;
     viewer.lastSuccessAt = this.clock();
     if (viewer.body) viewer.hash = stateHash(viewer.body);
@@ -567,7 +526,6 @@ export class StateSseBroker {
     siblings?.delete(viewer);
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
-      this.coldAt.delete(viewer.characterId); // TRANSITIONAL G8L-211 step6-remove
       this.reportedMisses.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
       const wakeState = this.wakeReads.get(viewer.characterId);
@@ -604,7 +562,9 @@ export class StateSseBroker {
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           // A pushed viewer is vouched for by the live hub mirror (no periodic reload keeps lastSuccessAt fresh).
           const pushed = viewer.delta && this.relay?.healthy && mirror;
-          if ((pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, viewer.delta ? this.settings.safetyNetMs : 0)) && !viewer.congested && !viewer.degraded) {
+          // A legacy viewer is never reloaded on a timer, so its last load says nothing about the link: it is vouched for until a load fails.
+          const vouched = viewer.delta ? pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs) : viewer.failures === 0;
+          if (vouched && !viewer.congested && !viewer.degraded) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
           }
         }
@@ -738,8 +698,7 @@ export class StateSseBroker {
       if (Number(result.body?.character?.charId) !== characterId) { this.metrics.mismatches += 1; return this.close(readers[0]); }
       // A newer full / body arrived while this read was out: this result is older and must not overwrite it. One follow-up read is merged.
       if ((this.bodyGen.get(characterId) ?? 0) !== gen) { this.metrics.staleWakeReads += 1; state.again = true; return; }
-      this.bumpBodyGen(characterId); // TRANSITIONAL G8L-211 step6-remove
-      if (this.coldAt.has(characterId)) this.coldAt.set(characterId, this.clock()); // TRANSITIONAL G8L-211 step6-remove: a full body already carries the cold fields
+      this.bumpBodyGen(characterId);
       let sent = false;
       for (const viewer of [...(this.byCharacter.get(characterId) ?? [])]) {
         if (!this.wakeReadable(viewer)) continue;
@@ -784,12 +743,28 @@ export class StateSseBroker {
     try {
       if (this.settingsProvider) this.applySettings(await this.settingsProvider());
       const startedAt = this.clock();
-      // With every viewer pushed and the hub up, the fingerprint compare is only a safety net.
-      const relaxed = this.settings.delta && this.relay?.healthy && [...this.viewers].every((viewer) => viewer.delta);
-      if (this.checkChanges && (!relaxed || startedAt - this.lastCheckAt >= this.settings.safetyNetMs)) {
+      // Legacy viewers (flag explicitly off / old client) keep the 500 ms fingerprint change check for their characters only.
+      // Pushed viewers are covered by the safety net alone: every safetyNetMs it compares at most safetyBudget characters (a rotating
+      // slice, so the cost per tick is fixed whatever the viewer count) and only logs; it never reaches the screen. No viewers, no run.
+      const legacyIds = [], pushedIds = [];
+      for (const [id, set] of this.byCharacter) {
+        let legacy = false;
+        for (const viewer of set) if (!viewer.delta) { legacy = true; break; }
+        (legacy ? legacyIds : pushedIds).push(id);
+      }
+      const safetyDue = this.settings.delta && this.relay?.healthy && pushedIds.length > 0 && startedAt - this.lastCheckAt >= this.settings.safetyNetMs;
+      const slice = [];
+      if (safetyDue) {
+        const start = this.safetyCursor % pushedIds.length;
+        for (let i = 0; i < Math.min(this.safetyBudget, pushedIds.length); i += 1) slice.push(pushedIds[(start + i) % pushedIds.length]);
+        this.safetyCursor = (start + slice.length) % pushedIds.length;
         this.lastCheckAt = startedAt;
+        this.metrics.safetyChecks += 1;
+        this.metrics.safetyCompared += slice.length;
+      }
+      const ids = [...legacyIds, ...slice];
+      if (this.checkChanges && ids.length) {
         this.metrics.checks += 1;
-        const ids = [...this.byCharacter.keys()];
         const current = await this.checkChanges(ids);
         for (const id of ids) {
           if (!this.byCharacter.has(id)) continue;
@@ -798,7 +773,7 @@ export class StateSseBroker {
           // Legacy viewers react only to the original fields; hp/sp/zeny/weight drive the safety net alone.
           const legacyChanged = before !== undefined && before.legacy !== next.legacy;
           if (legacyChanged) for (const viewer of this.byCharacter.get(id)) if (!viewer.delta) viewer.dirty = true;
-          this.checkSafetyNet(id, next.full);
+          if (slice.includes(id)) this.checkSafetyNet(id, next.full);
           this.fingerprints.set(id, next);
         }
       }
@@ -812,92 +787,23 @@ export class StateSseBroker {
     await this.revalidateSessions(now);
     for (const viewer of this.viewers) {
       if (viewer.gone) continue;
-      // A pushed (delta) viewer never reloads periodically, healthy hub or not: only a wake or a pending full re-reads it, and a
-      // lost hub ends in the client's lock / login redirect. Only legacy viewers (rollout flag off, no opt-in) keep the cadence.
-      const periodic = !viewer.delta && now - viewer.lastLoadAt >= this.refreshMs;
-      if (periodic || (viewer.wantFull && now >= viewer.fullDeadline)) viewer.dirty = true;
+      // No viewer is ever re-read on a timer, pushed or not (G8L-211 E1: the 5 s full reread is gone, it is not a fallback either).
+      // Only a wake, a pending full or a fingerprint change (legacy viewers) re-reads; a lost hub ends in the client's lock / login redirect.
+      if (viewer.wantFull && now >= viewer.fullDeadline) viewer.dirty = true;
     }
-    void this.coldReloads(now); // TRANSITIONAL G8L-211 step6-remove
     await this.flush();
   }
 
-  // TRANSITIONAL G8L-211 step6-remove: Native does not push the cold fields yet. For each character that has pushed viewers
-  // right now, one /api/state read (through one of its own viewers) every coldReloadMs; the whitelisted fields go to that
-  // character's viewers as a `cold` event. No viewers, no read; one character's read never reaches another character's viewers.
-  async coldReloads(now) {
-    if (!this.relay?.healthy) return;
-    for (const characterId of [...this.coldAt.keys()]) {
-      // The time and coldAt are read again here: an earlier await in this loop (or an overlapping tick) may have moved them.
-      const current = this.clock(), at = this.coldAt.get(characterId) ?? current;
-      if (!(current - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove
-      const viewers = [...(this.byCharacter.get(characterId) ?? [])].filter((viewer) => viewer.delta && !viewer.closed && !viewer.gone && !viewer.wantFull && viewer.fullId);
-      if (!viewers.length || this.activeLoads >= this.maximumConcurrentLoads) continue;
-      this.coldAt.set(characterId, current);
-      this.coldBusy.add(characterId);
-      const gen = this.bodyGen.get(characterId) ?? 0;
-      this.activeLoads += 1;
-      let timer;
-      try {
-        const result = await Promise.race([
-          this.loadState(viewers[0]),
-          new Promise((_, reject) => {
-            timer = setTimeout(() => reject(Object.assign(new Error('state_load_timeout'), { timeout: true })), this.loadTimeoutMs);
-            timer.unref?.();
-          }),
-        ]);
-        if (result?.status !== 200 || Number(result.body?.character?.charId) !== characterId) continue;
-        if ((this.bodyGen.get(characterId) ?? 0) !== gen) continue; // a newer full/body arrived during the read: this one is older
-        const cold = coldFields(result.body);
-        if (!cold) continue;
-        this.metrics.coldReloads += 1;
-        // Only what differs from what this viewer already has; an unchanged cold read sends nothing.
-        for (const viewer of [...(this.byCharacter.get(characterId) ?? [])]) {
-          if (!viewer.body || !viewer.delta || viewer.closed || viewer.gone || !viewer.fullId) continue;
-          const changed = diffCold(coldFields(viewer.body), cold);
-          if (!changed) continue;
-          this.mergeCold(viewer, changed);
-          this.write(viewer, encodeSseEvent({ event: 'cold', data: { v: 1, t: 'cold', cid: characterId, ts: this.clock(), c: changed } }));
-        }
-      } catch {
-        this.metrics.errors += 1;
-      } finally {
-        clearTimeout(timer);
-        this.activeLoads -= 1;
-        this.coldBusy.delete(characterId);
-        this.pumpLoads();
-      }
-    }
+  // Observable load picture: legacyViewers (not pushed) should normally be 0; periodicReads is the number of timer-driven full
+  // rereads, which no longer exist (always 0, kept so a dashboard can alarm on it).
+  stats() {
+    let legacyViewers = 0;
+    for (const viewer of this.viewers) if (!viewer.delta) legacyViewers += 1;
+    return { ...this.metrics, viewers: this.viewers.size, pushedViewers: this.viewers.size - legacyViewers, legacyViewers, periodicReads: 0 };
   }
 
-  bumpBodyGen(characterId) { // TRANSITIONAL G8L-211 step6-remove
+  bumpBodyGen(characterId) {
     this.bodyGen.set(characterId, (this.bodyGen.get(characterId) ?? 0) + 1);
-  }
-
-  // TRANSITIONAL G8L-211 step6-remove: keep the cached body in step with an accepted cold event, so a later hotFull
-  // does not bring the old values back. Only the whitelisted fields; hot and protected fields are never touched.
-  mergeCold(viewer, cold) {
-    const body = viewer.body;
-    const hashed = viewer.hash === stateHash(body);
-    for (const key of Object.keys(cold)) {
-      if (key === 'character' || key === 'derived') {
-        if (body[key] && typeof body[key] === 'object') Object.assign(body[key], cold[key]);
-      } else if (key === 'domainRevisions') {
-        const merged = { ...(body.domainRevisions ?? body.derived?.domainRevisions), ...cold.domainRevisions };
-        body.domainRevisions = merged;
-        if (body.derived && typeof body.derived === 'object') body.derived.domainRevisions = merged;
-      } else if (key === 'items') {
-        for (const list of [body.inventory, body.derived?.inventory]) {
-          if (!Array.isArray(list)) continue;
-          for (const item of cold.items) {
-            const target = list.find((entry) => (entry?.inventoryIndex ?? entry?.i) === item.inventoryIndex && (entry?.itemId ?? entry?.id) === item.itemId);
-            if (target) Object.assign(target, item.detail);
-          }
-        }
-      } else if (COLD_TOP_KEYS.includes(key) && key !== 'items') {
-        body[key] = cold[key];
-      }
-    }
-    if (hashed) viewer.hash = stateHash(body);
   }
 
   // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
@@ -910,15 +816,16 @@ export class StateSseBroker {
     if (!mirror) return;
     const mirrored = mirrorFingerprint(mirror.f);
     if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
-    const keys = ['phase', 'mode', 'owner', 'own', 'map', 'supply', 'supply', 'hp', 'sp', 'zeny', 'weight'];
+    const keys = SAFETY_KEYS;
     const db = dbFingerprint.split('|'), native = mirrored.split('|');
-    const fields = [...new Set(keys.filter((key, i) => db[i] !== native[i] && this.clock() - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs))];
-    if (!fields.length) return;
-    const signature = keys.map((key, i) => fields.includes(key) ? i + ':' + db[i] + '#' + native[i] : null).filter(Boolean).join('|');
+    const missed = keys.map((key, i) => (db[i] !== native[i] && this.clock() - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i : -1)).filter((i) => i >= 0);
+    if (!missed.length) return;
+    const signature = missed.map((i) => i + ':' + db[i] + '#' + native[i]).join('|');
     if (this.reportedMisses.get(id) === signature) return;
     this.reportedMisses.set(id, signature);
     this.metrics.safetyMisses += 1;
-    this.log(`STATE_SSE_SAFETY_MISS ${JSON.stringify({ characterId: id, fields, epoch: mirror.epoch, seq: mirror.seq, db: dbFingerprint, mirror: mirrored, misses: this.metrics.safetyMisses })}`);
+    const detectedAt = new Date(this.clock()).toISOString();
+    for (const i of missed) this.log(safetyMissLine({ characterId: id, field: SAFETY_FIELD_PATHS[i], server: db[i], native: native[i], detectedAt, epoch: mirror.epoch, seq: mirror.seq }));
   }
 
   // Pushed viewer after a /api/state load. true = handled; false = write the legacy `state`
@@ -1018,6 +925,7 @@ export class StateSseBroker {
     if (wakeAt) this.sample('wake-to-load-start', viewer.lastLoadAt - wakeAt);
     this.activeLoads += 1;
     const hotRevision = viewer.hotRevision ?? 0;
+    const gen = this.bodyGen.get(viewer.characterId) ?? 0;
     let timer;
     try {
       const result = await Promise.race([
@@ -1044,10 +952,16 @@ export class StateSseBroker {
         viewer.dirty = true; // A fresh read after hub loss may use the normal fallback.
         return;
       }
+      // A pushed viewer: a wake read installed a newer body while this ordinary read was out. This result is older and must not
+      // overwrite it (it would send the stale values after the fresh ones); one follow-up read is merged instead.
+      if (viewer.delta && (this.bodyGen.get(viewer.characterId) ?? 0) !== gen) {
+        this.metrics.staleReads += 1;
+        viewer.dirty = true;
+        return;
+      }
       const previous = viewer.body;
       viewer.body = result.body;
-      this.bumpBodyGen(viewer.characterId); // TRANSITIONAL G8L-211 step6-remove
-      if (this.coldAt.has(viewer.characterId)) this.coldAt.set(viewer.characterId, this.clock()); // TRANSITIONAL G8L-211 step6-remove: a full body already carries the cold fields
+      this.bumpBodyGen(viewer.characterId);
       const hash = stateHash(result.body);
       const frames = this.metrics.frames;
       if (viewer.delta && this.writeFull(viewer, result.body, hash, wakeAt, previous)) {

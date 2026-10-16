@@ -85,10 +85,10 @@ test('a miss (mirror vs DB disagree past the grace) is logged and produces zero 
   await rig.broker.tick();
   await sleep(1300);
   assert.equal(rig.logs.length, 1, 'the log line is written');
-  assert.match(rig.logs[0], /^STATE_SSE_SAFETY_MISS /);
-  const logged = JSON.parse(rig.logs[0].replace('STATE_SSE_SAFETY_MISS ', ''));
+  const logged = JSON.parse(rig.logs[0]);
+  assert.equal(logged.event, 'g211.safety_miss');
   assert.equal(logged.characterId, 7);
-  assert.deepEqual(logged.fields, ['weight']);
+  assert.equal(logged.field, 'character.weight');
   assert.equal(rig.broker.metrics.safetyMisses, 1);
   for (const cid of [7, 8]) assert.equal(raw(cid), base.get(cid), `viewer ${cid}: no full, delta, cold or any frame written`);
   assert.deepEqual([...rig.loads], [...loads], 'no /api/state reload either');

@@ -579,7 +579,7 @@ let authenticated = false,
   petSettingsSaveTimer = null,
   sessionStartedAt = null,
   sessionEndedAt = null,
-  statePoll = null,
+  streamWatchdog = null,
   eventTimer = null,
   webActivityHeartbeatTimer = null,
   eventPollActive = false,
@@ -5504,15 +5504,15 @@ function stateStreamTakenOver() {
   clearTimeout(eventTimer);
   clearTimeout(socialTimer);
   afkLabelHold?.cancel?.();
-  clearInterval(statePoll);
-  statePoll = null;
+  clearInterval(streamWatchdog);
+  streamWatchdog = null;
   showStateStreamTaken(true);
 }
 function continueHere() {
   stateStreamSession.takeOver();
   stateDeltaClient?.suspend();
   showStateStreamTaken(false);
-  restartStatePolling({ immediate: true });
+  restartStatePolling();
   restartEventPolling();
   void pollSocial();
   restartWebActivityHeartbeat();
@@ -5532,7 +5532,7 @@ for (const type of ['click', 'dblclick', 'pointerdown', 'submit', 'keydown', 'ke
     true,
   );
 function stateStreamHealthy() {
-  // Only heartbeat/full/delta/state events renew stateStreamSeenAt; cold never does.
+  // Only heartbeat/full/delta/state events renew stateStreamSeenAt.
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
 function closeStateStream() {
@@ -5592,13 +5592,15 @@ function connectionDropped() {
 }
 // G8L-211: pushed full/delta/resync events (state-delta.js). Deltas are applied straight to
 // the UI state, never via /api/state; the id is replayed as ?lastEventId= on every reopen.
+// Set by the apply callbacks below when a pushed frame could not be applied to the screen; read by the stream listeners.
+let pushApplyFailed = false;
 const stateDeltaClient = globalThis.StateDelta?.createDeltaClient({
   getState: () => lastState,
   apply: (partial) => {
-    void refresh({ full: false, pushed: partial });
-    if (partial.inventory?.some(item => !item.category)) void fillInventoryMetadata();
+    if (!applyPushed(partial)) pushApplyFailed = true;
+    else if (partial.inventory?.some(item => !item.category)) void fillInventoryMetadata();
   },
-  fullState: (body) => void refresh({ full: false, pushed: body }),
+  fullState: (body) => { if (!applyPushed(body)) pushApplyFailed = true; },
   flashSupply: () => afkLabelHold?.flash(),
   reconnect: (id) => reopenStateStream(id),
 });
@@ -5682,9 +5684,18 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       seen();
       const receivedAt = Date.now();
       let result = null;
+      pushApplyFailed = false;
       try {
         result = stateDeltaClient?.handle(type, JSON.parse(event.data));
       } catch {}
+      // A full that could not be applied to the screen is no recovery: the lock stays and the resubscribe backoff goes on.
+      if (type === 'full' && result === 'full' && pushApplyFailed) {
+        pushApplyFailed = false;
+        stateDeltaClient?.suspend();
+        closeStateStream();
+        connectionDropped();
+        return;
+      }
       // Only a full the client accepted as a baseline (valid, not a duplicate / ignored one) counts as Native ownership and unlocks.
       const validFull = type === 'full' && result === 'full';
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
@@ -5713,14 +5724,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     closeStateStream();
     connectionDropped();
   });
-  // TRANSITIONAL G8L-211 step6-remove: 'cold' = the low-frequency reload of fields Native does not push yet (whitelist merge, state-delta.js).
-  // It must not renew the hot-data health time: only heartbeat/full/delta/state events do.
-  stream.addEventListener('cold', (event) => {
-    if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    try {
-      stateDeltaClient?.handle('cold', JSON.parse(event.data));
-    } catch {}
-  });
   stream.addEventListener('taken', () => {
     if (stateStream === stream) stateStreamTakenOver();
   });
@@ -5741,9 +5744,14 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const body = JSON.parse(event.data);
       if (!fallback) stateStreamSession.accepted?.('legacy');
       // A legacy 'state' push is a whole snapshot: it unlocks once it has been applied.
+      // Unlock only when the snapshot was really applied; a failed apply keeps the lock and the resubscribe backoff going.
       Promise.resolve(refresh({ full: false, pushed: body }))
-        .catch(() => {})
-        .then(() => { if (!fallback) connectionLock?.restored(); });
+        .catch((error) => { console.error('state snapshot apply failed', error); return false; })
+        .then((applied) => {
+          if (fallback) return;
+          if (applied) connectionLock?.restored();
+          else if (stateStream === stream) { closeStateStream(); connectionDropped(); }
+        });
     } catch {}
   });
   stream.onerror = () => {
@@ -5754,33 +5762,29 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   };
 }
 
-function restartStatePolling({ immediate = false } = {}) {
+function restartStatePolling() {
   restartPositionPolling();
-  clearInterval(statePoll);
-  statePoll = null;
+  clearInterval(streamWatchdog);
+  streamWatchdog = null;
   if (!authenticated || $('#game').classList.contains('hidden'))
     return closeStateStream();
   if (stateStreamSession.isTaken()) return;
   const interval = policyForInterest().statePollMs;
   if (!interval) return closeStateStream();
   openStateStream();
-  statePoll = setInterval(() => {
-    if (stateStreamSession.isTaken()) return;
-    const full =
-      currentWebInterest() === ObservationInterest.QUEST_PAGE &&
-      lastState?.derived?.domainRevisions?.quest === undefined;
-    if (connectionLock?.isLocked()) return;
+  // G8L-211: nothing here reads /api/state on a timer any more (the 5 s fallback is removed). The screen only shows what the
+  // server pushed; this watchdog only notices a stream that is open but silent and turns it into the lock overlay + resubscribe.
+  streamWatchdog = setInterval(() => {
+    if (stateStreamSession.isTaken() || connectionLock?.isLocked()) return;
     if (stateStream?.readyState === 1 && !stateStreamHealthy()) {
-      // Open but silent for two heartbeats: the connection is dead. Lock and resubscribe instead of polling.
       stateDeltaClient?.suspend();
       closeStateStream();
       connectionDropped();
-      return;
     }
-    if (!full && (stateStreamHealthy() || stateStreamSession.isDegraded?.())) return;
-    void refresh({ full });
   }, interval);
-  if (immediate && !connectionLock?.isLocked()) void refresh({ full: false });
+  // The quest page needs a domain revision Native does not push: one load on entering it, never repeated on a timer.
+  if (currentWebInterest() === ObservationInterest.QUEST_PAGE && lastState?.derived?.domainRevisions?.quest === undefined && !connectionLock?.isLocked())
+    void refresh({ full: true });
 }
 
 async function pollEvents() {
@@ -7742,7 +7746,7 @@ function closeWorldMap() {
   void reportWebPresence();
   if (combatStreamAvailable()) void recoverCombatStream('overlay_resume');
   else restartCombatDelivery();
-  restartStatePolling({ immediate: true });
+  restartStatePolling();
   $('#openWorldMap').focus();
 }
 function syncMapInfoToLive(live) {
@@ -9275,7 +9279,7 @@ async function beginDiscordLink() {
 }
 
 async function refreshOnce(full, latencyTrace = null, pushed = null) {
-  if (!pushed && connectionLock?.isLocked()) return;
+  if (!pushed && connectionLock?.isLocked()) return false;
   const ownershipGeneration = stateStreamSession?.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
     const interest = currentWebInterest();
@@ -9285,74 +9289,16 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
           : `/api/state?view=lean&interest=${encodeURIComponent(interest)}`,
         { latencyTrace },
       );
-    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
+    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return false;
     if (!pushed) incoming = stateDeltaClient?.authoritative(incoming, pushVersion) ?? incoming;
-    const state = mergeDashboardState(lastState, incoming, 'state-poll');
-    if (Array.isArray(incoming.removed)) globalThis.StateDelta?.removePaths(state, incoming.removed);
-    if (lastState?.character?.charId !== state.character?.charId)
-      window.dispatchEvent(new Event('merchant-scope-reset'));
-    lastState = state;
-    applyCombatStreamState(state.combatStream);
-    if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
-      lastQuestFullRevision = state.derived.domainRevisions.quest;
-    if (state.needsCharacter) {
-      show($('#auth'));
-      show($('#loginForm'), false);
-      show($('#characterForm'));
-      show($('#game'), false);
-      return;
-    }
-    sessionStartedAt = state.startedAt;
-    sessionEndedAt = state.endedAt ?? null;
-    currentRunning = state.running;
-
-    mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId);
-    syncAdminSurfaceLink(state.account?.adminSurface === true);
-    const activeTask = taskInProgress(state.derived);
-    setAfkStatus(afkStatusLabel(state, activeTask));
-    $('#start').disabled = activeTask || state.running;
-    $('#stop').disabled = activeTask || !state.running;
-    $('#automationNotice').textContent = stateStreamSession.isRejected?.()
-      ? '連線名額已滿，稍後自動重試'
-      : activeTask
-      ? '目前正在執行任務，完成後會自動恢復掛機。'
-      : '';
-    $('#kills').textContent = state.kills;
-    $('#deaths').textContent = state.deaths;
-    $('#baseExpGained').textContent = state.baseExpGained.toLocaleString();
-    $('#jobExpGained').textContent = state.jobExpGained.toLocaleString();
-    $('#duration').textContent = duration(state.startedAt, state.endedAt);
-    setCharacter(state.character, state.derived);
-    if (statCommandQueue.length) void reconcilePendingStatCommands();
-    renderMinimap(state.derived, {
-      combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
-    });
-    if (!incoming.partial) {
-      renderOnboarding(
-        state.onboarding,
-        state.character,
-        state.running,
-        state.derived,
-      );
-      renderJobQuest(state.questRuntime, state.character);
-      renderEden(state.eden, state.character);
-    }
-    setMusicContext(state.character?.map);
-    const editingChat = document.activeElement === $('#chatInput');
-    if (!editingChat) {
-      setInventory(state.inventory);
-      setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment);
-    }
-    setServices(state.world);
-    setLoot(state.items);
-    setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
-    syncGrindTargetSummary(state.grindTarget);
+    applyStateBody(incoming);
+    return true;
   } catch (error) {
-    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return;
+    if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return false;
     if (/登入/.test(error.message)) {
       show($('#auth'));
       show($('#game'), false);
-      clearInterval(statePoll);
+      clearInterval(streamWatchdog);
       closeStateStream();
       // Auth lost: a taken overlay must not cover the login form, and the next login starts a fresh session.
       stateStreamSession.takeOver();
@@ -9362,10 +9308,89 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
       clearTimeout(socialTimer);
       applyChatReadiness(false, '請重新登入後使用對話');
     } else {
+      // Surfaced, never swallowed: the caller sees `false` and a pushed full keeps the screen locked.
+      console.error('state apply failed', error);
       $('#worldLamp').textContent = '無法連線';
     }
   }
+  return false;
 }
+// Applies one state body (polled, pushed or a pushed partial) to the screen. Throws when the merge or a render fails.
+function applyStateBody(incoming) {
+  const state = mergeDashboardState(lastState, incoming, 'state-poll');
+  if (Array.isArray(incoming.removed)) globalThis.StateDelta?.removePaths(state, incoming.removed);
+  if (lastState?.character?.charId !== state.character?.charId)
+    window.dispatchEvent(new Event('merchant-scope-reset'));
+  lastState = state;
+  applyCombatStreamState(state.combatStream);
+  if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
+    lastQuestFullRevision = state.derived.domainRevisions.quest;
+  if (state.needsCharacter) {
+    show($('#auth'));
+    show($('#loginForm'), false);
+    show($('#characterForm'));
+    show($('#game'), false);
+    return;
+  }
+  sessionStartedAt = state.startedAt;
+  sessionEndedAt = state.endedAt ?? null;
+  currentRunning = state.running;
+
+  mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId);
+  syncAdminSurfaceLink(state.account?.adminSurface === true);
+  const activeTask = taskInProgress(state.derived);
+  setAfkStatus(afkStatusLabel(state, activeTask));
+  $('#start').disabled = activeTask || state.running;
+  $('#stop').disabled = activeTask || !state.running;
+  $('#automationNotice').textContent = stateStreamSession.isRejected?.()
+    ? '連線名額已滿，稍後自動重試'
+    : activeTask
+    ? '目前正在執行任務，完成後會自動恢復掛機。'
+    : '';
+  $('#kills').textContent = state.kills;
+  $('#deaths').textContent = state.deaths;
+  $('#baseExpGained').textContent = state.baseExpGained.toLocaleString();
+  $('#jobExpGained').textContent = state.jobExpGained.toLocaleString();
+  $('#duration').textContent = duration(state.startedAt, state.endedAt);
+  setCharacter(state.character, state.derived);
+  if (statCommandQueue.length) void reconcilePendingStatCommands();
+  renderMinimap(state.derived, {
+    combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
+  });
+  if (!incoming.partial) {
+    renderOnboarding(
+      state.onboarding,
+      state.character,
+      state.running,
+      state.derived,
+    );
+    renderJobQuest(state.questRuntime, state.character);
+    renderEden(state.eden, state.character);
+  }
+  setMusicContext(state.character?.map);
+  const editingChat = document.activeElement === $('#chatInput');
+  if (!editingChat) {
+    setInventory(state.inventory);
+    setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment);
+  }
+  setServices(state.world);
+  setLoot(state.items);
+  setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
+  syncGrindTargetSummary(state.grindTarget);
+}
+// A pushed frame is applied synchronously; true only when it really reached the screen (a pushed full unlocks on this).
+function applyPushed(incoming) {
+  if (stateStreamSession.isTaken()) return false;
+  try {
+    applyStateBody(incoming);
+    return true;
+  } catch (error) {
+    console.error('pushed state apply failed', error);
+    $('#worldLamp').textContent = '無法連線';
+    return false;
+  }
+}
+
 let stateRefreshInFlight = null,
   stateRefreshInFlightFull = false;
 async function refresh(options = {}) {
@@ -9899,7 +9924,7 @@ async function enterGameUnguarded(latencyTrace = null) {
     loadGameEntryLeanState(latencyTrace),
   ]);
   void refreshPersistentLife(gameEntryBootstrap?.character?.charId);
-  clearInterval(statePoll);
+  clearInterval(streamWatchdog);
   clearTimeout(eventTimer);
   closeCombatStream();
   clearTimeout(socialTimer);
@@ -10881,7 +10906,7 @@ document.addEventListener('visibilitychange', async () => {
     restartStatePolling();
   } else {
     restartCombatDelivery();
-    restartStatePolling({ immediate: !document.hidden });
+    restartStatePolling();
     if (!document.hidden && !connectionLock?.isLocked())
       await refresh({ full: false, latencyTrace: resumeTrace });
   }
@@ -10897,7 +10922,7 @@ window.addEventListener('pagehide', () => {
   closeCombatStream();
   clearTimeout(eventTimer);
   clearTimeout(socialTimer);
-  clearInterval(statePoll);
+  clearInterval(streamWatchdog);
   closeStateStream();
 });
 window.addEventListener('pageshow', () => {
@@ -10911,7 +10936,7 @@ window.addEventListener('pageshow', () => {
     restartStatePolling();
   } else {
     restartCombatDelivery();
-    restartStatePolling({ immediate: true });
+    restartStatePolling();
   }
   void pollSocial();
 });

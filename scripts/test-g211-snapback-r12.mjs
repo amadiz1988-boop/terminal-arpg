@@ -88,19 +88,6 @@ test('1: a wake sends only the changed fields (no state, no mirror), and nothing
   r.close();
 });
 
-test('1: an unchanged cold read sends nothing; a changed one sends only the changed fields', async () => {
-  const r = await rig();
-  const response = r.responses.get(7);
-  await r.advance(31_000);
-  await r.advance(31_000);
-  assert.equal(of(response, 'cold').length, 0, 'identical cold data is not resent');
-  r.values.set(7, { kills: 9, level: 50 });
-  await r.advance(31_000);
-  const colds = of(response, 'cold');
-  assert.equal(colds.length, 1);
-  assert.deepEqual(colds[0].c, { kills: 9 });
-  r.close();
-});
 
 
 test('1: the client applies a partial patch, and leaves what Native pushes to Native', () => {
@@ -195,14 +182,41 @@ function appliedProbe(responses, cids) {
   return appliedAt;
 }
 
-test('6: 41 pending commands on 41 characters with 300 ms reads: one read per hinted character, concurrency bounded by the DB pool, measured to client-applied (r14b)', { timeout: 20_000 }, async () => {
+test('6: 41 pending commands on 41 characters, results arriving one after another (identified V2 wakes, 300 ms reads): every frame is client-applied < 1000 ms after its own wake', { timeout: 30_000 }, async () => {
+  const hinted = Array.from({ length: 41 }, (_, i) => i + 1), others = Array.from({ length: 30 }, (_, i) => 100 + i);
+  const r = await rig([...hinted, ...others], { loadMs: 300 });
+  const base = r.sum();
+  const appliedAt = appliedProbe(r.responses, hinted);
+  for (const cid of hinted) { r.values.set(cid, { kills: 7, level: 50 }); r.broker.expectWake(cid, `cmd-${cid}`); }
+  const wokeAt = new Map();
+  let peak = 0;
+  for (const cid of hinted) {
+    wokeAt.set(cid, Date.now());
+    r.broker.wake({ characterId: cid });
+    peak = Math.max(peak, r.broker.activeWakeLoads);
+    await sleep(60);
+  }
+  for (let i = 0; i < 400 && appliedAt.size < hinted.length; i += 1) await sleep(5);
+  const worst = Math.max(...hinted.map((cid) => appliedAt.get(cid) - wokeAt.get(cid)));
+  console.log('R12 41 pending (V2, staggered): worst wake -> client-applied', worst, 'ms, peak concurrent reads', peak);
+  assert.equal(appliedAt.size, 41, 'every frame was applied by the client');
+  assert.ok(peak <= sse.wakeLoadLimit(), `peak ${peak} within the pool bound`);
+  assert.ok(worst < 1000, `worst ${worst} ms < 1000`);
+  await sleep(100);
+  assert.equal(r.sum() - base, 41, 'one read per hinted character, none for the other 30 viewed characters');
+  r.close();
+});
+
+// V1 EXCEPTION (ruling 11:43 / 12:03): a bare PA_RESULT_V1 wake with 41 commands ending at the same instant cannot be served inside
+// 1 s under the DB-pool bound (ceil(41 / limit) x 300 ms). Accepted transition cost until Native sends V2 (PA_RESULT_V2 <char_id>);
+// this test only pins the schedule, it is NOT the 1 s acceptance test.
+test('6 [V1 exception]: 41 results at one instant through a bare V1 wake: one read per hinted character, concurrency bounded by the DB pool, schedule-bound (not a 1 s test)', { timeout: 20_000 }, async () => {
   const hinted = Array.from({ length: 41 }, (_, i) => i + 1), others = Array.from({ length: 30 }, (_, i) => 100 + i);
   const r = await rig([...hinted, ...others], { loadMs: 300 });
   const base = r.sum();
   const appliedAt = appliedProbe(r.responses, hinted);
   for (const cid of hinted) { r.values.set(cid, { kills: 7, level: 50 }); r.broker.expectWake(cid, `cmd-${cid}`); }
   const limit = sse.wakeLoadLimit();
-  assert.equal(r.broker.maximumConcurrentWakeLoads, limit, 'default wake concurrency is the pool size minus headroom');
   let peak = 0;
   const t0 = Date.now();
   r.broker.wake();
@@ -211,7 +225,7 @@ test('6: 41 pending commands on 41 characters with 300 ms reads: one read per hi
     await sleep(5);
   }
   const worst = Math.max(...[...appliedAt.values()].map((at) => at - t0));
-  console.log('R12 41 pending: worst client-applied', worst, 'ms, peak concurrent reads', peak, 'limit', limit);
+  console.log('R12 41 pending (V1 exception): worst client-applied', worst, 'ms, peak concurrent reads', peak, 'limit', limit);
   assert.equal(appliedAt.size, 41, 'every frame was applied by the client');
   assert.ok(peak <= limit, `peak ${peak} <= ${limit}`);
   assert.ok(worst < Math.ceil(41 / limit) * 300 + 700, `worst ${worst} ms follows the pool-bounded schedule`);

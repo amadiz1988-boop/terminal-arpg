@@ -84,37 +84,6 @@
     };
   }
 
-  // TRANSITIONAL G8L-211 step6-remove: whitelist merge of the `cold` event (fields Native does not push yet). The lists
-  // repeat the server's (state-sse.mjs COLD_*) on purpose: a protected field is dropped here even if a server sends it.
-  const COLD_TOP_KEYS = ['grindTarget', 'world', 'combatStream', 'grindHubTransition', 'kills', 'deaths', 'items', 'baseExpGained', 'jobExpGained', 'startedAt', 'endedAt'];
-  const COLD_CHARACTER_KEYS = ['name', 'jobId', 'classId', 'baseLevel', 'jobLevel', 'baseExp', 'jobExp', 'baseExpMax', 'jobExpMax', 'baseLevelMaxed', 'jobLevelMaxed', 'skillPoint'];
-  const COLD_DERIVED_KEYS = [...COLD_CHARACTER_KEYS, 'basicSkillLevel', 'basicSkillUpgradable', 'skills', 'questMissions', 'grindTarget', 'combatStream', 'world'];
-  const COLD_ITEM_PROTECTED_KEYS = ['i', 'inventoryIndex', 'id', 'itemId', 'n', 'amount', 'quantity', 'count', 'inventoryGeneration'];
-  const pick = (source, keys) => Object.fromEntries(keys.filter(key => source && typeof source === 'object' && source[key] !== undefined).map(key => [key, source[key]]));
-  // Partial /api/state shape (like project()); null when there is nothing to apply. Items are only decorated: slots, ids
-  // and counts come from `previous`, a cold item that matches no current slot is dropped, nothing is added or removed.
-  function coldPartial(cold, previous) {
-    if (!cold || typeof cold !== 'object') return null;
-    const out = { ...pick(cold, COLD_TOP_KEYS), character: pick(cold.character, COLD_CHARACTER_KEYS), derived: pick(cold.derived, COLD_DERIVED_KEYS), partial: true };
-    delete out.items;
-    if (cold.domainRevisions && typeof cold.domainRevisions === 'object') {
-      out.domainRevisions = Object.fromEntries(Object.entries(cold.domainRevisions).filter(([key]) => key !== 'inventory'));
-      out.derived.domainRevisions = out.domainRevisions;
-    }
-    if (Array.isArray(cold.items) && Array.isArray(previous?.inventory)) {
-      const details = new Map(cold.items.map(item => [`${item?.inventoryIndex}:${item?.itemId}`, item?.detail]));
-      let changed = false;
-      const inventory = previous.inventory.map(item => {
-        const detail = details.get(`${item.inventoryIndex}:${item.itemId}`);
-        if (!detail || typeof detail !== 'object') return item;
-        changed = true;
-        return { ...item, ...omit(detail, COLD_ITEM_PROTECTED_KEYS) };
-      });
-      if (changed) { out.inventory = inventory; out.derived.inventory = inventory; }
-    }
-    return out;
-  }
-
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
 
   // The `patch` event: only the /api/state fields that changed after a result wake. Whatever Native pushes (the keys the hot
@@ -254,14 +223,6 @@
         }
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
         if (gone) return 'wait';
-        if (type === 'cold') {
-          // TRANSITIONAL G8L-211 step6-remove: neither the ids nor the hot baseline are touched.
-          if (epoch === null || cid === null || data.cid !== cid) return 'ignored';
-          const partial = coldPartial(data.c, getState());
-          if (!partial) return 'ignored';
-          apply(partial, { type, seq: last });
-          return 'cold';
-        }
         if (type === 'patch') {
           // Needs a baseline (a full); the ids and the hot baseline are not touched.
           if (epoch === null || cid === null || data.cid !== cid) return 'ignored';
@@ -394,5 +355,5 @@
     };
   }
 
-  root.StateDelta = { project, coldPartial, patchPartial, removePaths, COLD_KEYS: { top: COLD_TOP_KEYS, character: COLD_CHARACTER_KEYS, derived: COLD_DERIVED_KEYS, itemProtected: COLD_ITEM_PROTECTED_KEYS }, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, SUPPLY_LABEL };
+  root.StateDelta = { project, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, SUPPLY_LABEL };
 })(globalThis);

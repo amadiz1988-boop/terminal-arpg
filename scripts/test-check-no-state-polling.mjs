@@ -41,21 +41,21 @@ test('timers: a new setInterval, and a new setTimeout that polls, fail; a UI-onl
 });
 
 test('timers: one more of an allowlisted timer line than listed fails', () => {
-  const entry = TIMER_ALLOWLIST.find((line) => line.startsWith('interval::') && line.includes('statePoll'));
+  const entry = TIMER_ALLOWLIST.find((line) => line.startsWith('interval::') && line.includes('streamWatchdog'));
   assert.ok(entry);
   assert.deepEqual(check([entry, entry], TIMER_ALLOWLIST), [entry]);
 });
 
-test('server: the unconditional per-viewer reread and its timers are named in the allowlist, a new one fails', () => {
+test('server: no periodic reread exists any more (r14d); only the two named timers remain, and a reintroduced reread fails', () => {
   const current = scanAll(root).server;
-  assert.ok(current.some((line) => line.startsWith('server-reread::ops/ro-stack/state-sse.mjs::') && line.includes('viewer.lastLoadAt >=')));
+  assert.deepEqual(current.filter((line) => /^server-(?:periodic-)?reread::|^server-transitional::/.test(line)), [], 'no 5 s reread, no cold reload');
   assert.equal(current.length, SERVER_ALLOWLIST.length);
   const added = findServerRereads(
-    'setInterval(() => { for (const v of vs) if (Date.now() - v.lastLoadAt >= 1) {} void this.recompute(v); }, 100);\nif (now - viewer.lastLoadAt >= 2000) viewer.dirty = true;',
+    'setInterval(() => { for (const v of vs) if (Date.now() - v.lastLoadAt >= 1) {} void this.recompute(v); }, 100); if (now - viewer.lastLoadAt >= 2000) viewer.dirty = true; const periodic = !viewer.delta && now - viewer.lastLoadAt >= this.refreshMs;',
     'ops/ro-stack/state-sse.mjs',
   );
   assert.deepEqual(check(added, SERVER_ALLOWLIST), added);
-  assert.equal(added.length, 2);
+  assert.ok(added.length >= 3);
   assert.deepEqual(findServerRereads('setInterval(() => { for (const v of vs) v.response.write(beat); }, 100);', 'x.mjs'), [], 'heartbeat writes are not rereads');
 });
 
@@ -69,15 +69,14 @@ test('panel fetches: a higher endpoint count or a new file fails, a lower count 
   assert.ok(Object.keys(counts).length >= 20, 'the panel modules of INVENTORY B4 are covered');
 });
 
-// TRANSITIONAL G8L-211 step6-remove: the cold-field reload is allowlisted by its tag; an untagged copy fails.
-test('server: the TRANSITIONAL cold reload is counted and allowlisted, an untagged cold reload or a second tagged copy fails', () => {
-  const current = scanAll(root).server;
-  const tagged = current.filter((line) => line.startsWith('server-transitional::ops/ro-stack/state-sse.mjs::'));
-  assert.equal(tagged.length, 1);
-  assert.ok(tagged[0].endsWith('TRANSITIONAL G8L-211 step6-remove'));
-  assert.ok(SERVER_ALLOWLIST.includes(tagged[0]));
-  const untagged = findServerRereads('if (!(now - at >= this.coldReloadMs)) continue;', 'ops/ro-stack/state-sse.mjs');
-  assert.deepEqual(untagged.map((line) => line.split('::')[0]), ['untagged-cold-reload']);
-  assert.deepEqual(check(untagged, SERVER_ALLOWLIST), untagged);
-  assert.deepEqual(check([...tagged, ...tagged], SERVER_ALLOWLIST), tagged, 'a second copy is not allowed');
+test('the removed paths stay removed: an old TRANSITIONAL cold reload line or a 5 s reread fails the check; the client has 0 state polls', () => {
+  for (const line of ['if (!(current - at >= this.coldReloadMs)) continue; // TRANSITIONAL G8L-211 step6-remove', 'void this.coldReloads(now);', 'const periodic = !viewer.delta && now - viewer.lastLoadAt >= this.refreshMs;', 'if (now - viewer.lastLoadAt >= this.refreshMs) viewer.dirty = true;']) {
+    const found = findServerRereads(line, 'ops/ro-stack/state-sse.mjs');
+    assert.ok(found.length >= 1, line);
+    assert.deepEqual(check(found, SERVER_ALLOWLIST), found, 'cannot be allowlisted by accident');
+  }
+  assert.deepEqual(scan(root).filter((entry) => entry.startsWith('ops/ro-stack/dashboard/app.js')), [], 'app.js has no timer that reads the player state');
+  assert.deepEqual([...ALLOWLIST].filter((entry) => entry.startsWith('ops/ro-stack/dashboard/app.js')), []);
+  // The old 5 s client poll, in its original shape, is reported.
+  assert.equal(findStatePolls('streamWatchdog = setInterval(() => { if (!full) return; void refresh({ full }); }, interval);', 'ops/ro-stack/dashboard/app.js').length, 1);
 });
