@@ -1,3 +1,10 @@
+G8L-211: #55 PREDEPLOY GATE RESULT PASS + MERGE START 3c492a7d model=gpt-6.1-sol effort=high
+- time: 2026-10-16 18:35 Taipei
+- gate: realistic N=100 x3 on clean Release x64 rebuild 3c492a7d (map SHA256 60ab8fb1a5abc64b006c0712ba103911dd77b07b051dc799f4575bceffbbca33); first-full p95 65.6/125.5/82.5 ms (max 125.5 <=1000 PASS); full p95 71.8/132.6/87.2 ms; servers graceful exit 0
+- conditions: real login/char/map processes + real notify socket, realistic stress-DB data 57-slot bag ~2746 B/char; first packet = reconnect -> first full frame per char at client. Claude 0.3 s = Test-PaNotify N=1000 synthetic, FakeTransport room=SIZE_MAX, simulated clock, flush CPU only (no backpressure)
+- raw: E:\codex-task-data\g211-reconnect-stress\runs\phase6-gate-3c492a7d-20261016-182107
+- merge plan: cursor-github merge_pull_request squash sha=3c492a7d67f07e5c2f61d7fe930d4078bd649890; no force; CI red ignored per 16:26 ruling; local verification MSBuild 0, Test-PaNotify 3x11141/0, BudgetSource 37/0, WireSource 190/0, supply-phase 158/0
+
 G8L-211: PROMPT6 PAUSE (resumable) model=gpt-6.1-sol effort=high
 - time: 2026-10-16 18:20 Taipei; ordered by 專案管家 18:02 to free stress ports for #55 gate
 - stopped coordinator phase6-all.py pid 1412 then phase6.py --name before pid 17924 between rounds (no server/node children alive; all round servers exited graceful exit 0); runs/ untouched
