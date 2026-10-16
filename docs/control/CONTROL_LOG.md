@@ -1,3 +1,7 @@
+## 2026-10-16 16:22:01 (UTC+8) G8L-211 REVIEW START rv-native-55-r7 Native PR #55 head=e2608923 model=gpt-6.1-sol effort=high
+
+Dual review (logic + perf, 2 separate codex exec), read-only, fresh detached worktree E:\codex-task-data\rv-native-55-r7\wt at remote head e26089236c339c79eb2cf33481d1e878d3392b85 (ls-remote match), base origin/main c47084ff. Authorized by 專案管家 16:20. CI down (GitHub billing); local verification by Claude stands in: build EXIT 0, Test-PaNotify 3 rounds 11113/0, BudgetSource 31/0, WireSource 190/0. Checks: r4 BLOCKER/MAJOR fixed (visit-cap budgets, IMMEDIATE lane w/o POSITION, result wake zero SQL, ROUTE_FAILED PHASE, reconnect bag latency); live position push; 12:06 rules; reconnect criteria (per-char cost not growing with N, ~0 idle at 0 viewers, first p95 <=1 s, full <=3 s, watched first); state.kills; forget path; B76-B87 status noted separately; no game-content change. No push/merge/deploy.
+
 2026-10-16 16:21 G8L-211: CORRECTION（專案管家 16:21，不改舊紀錄）：(1) 15:52 r14e6 PUSH START 88fe3bff 的 clog 寫入被中斷，commit 6a00a6b57 未進 control-log 分支，CONTROL_LOG 缺此筆；Linear b15200aa（15:55 補貼）有原文。該次未推送，88fe3bff 後由 16:09 r14e6b PUSH START 3b9fa903 一併推上。(2) 第 3 窗：clog 有 15:40 FIXTURE-WINDOW-3 START（8bc9fc243）與 16:07 RESULT（298612d4a），非本執行者所寫；若關窗前另需一筆 START 未寫，以本筆記為缺漏，由開窗者補明時間
 
 ## 2026-10-16 16:21:26 (UTC+8) G8L-211 START Native PR #55 batch A (B76 position, B84 service.state cold fields, B85 inv/equip rows, r14e3 kills) model=claude-sonnet-5-5 medium (fix, pid 22644) / claude-opus-5-5 medium (verify)
