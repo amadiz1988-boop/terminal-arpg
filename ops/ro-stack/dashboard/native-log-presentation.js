@@ -2,6 +2,7 @@
   'use strict';
   function createPresentation(deps) {
     const { state } = deps;
+    const validCursor = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
     function formatLogTime(sourceAt) {
       if (sourceAt === undefined) return new Date().toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' });
       if (/Z$/.test(String(sourceAt))) {
@@ -49,6 +50,11 @@
         : '目前沒有戰鬥紀錄';
     }
     function renderNativeCombatDelta(events, reset = false) {
+      const ordered = events.filter(event => validCursor(event?.cursor))
+        .sort((a, b) => BigInt(a.cursor) < BigInt(b.cursor) ? -1 : BigInt(a.cursor) > BigInt(b.cursor) ? 1 : 0);
+      renderNativeCombatBatch(ordered.map(row => ({ kind: 'event', row })), reset);
+    }
+    function renderNativeCombatBatch(entries, reset = false) {
       if (reset) {
         state.nativeCombatEventId = '0';
         deps.nativeCombatEventIds.clear();
@@ -57,10 +63,37 @@
       }
       const log = deps.$('#log');
       let appended = false;
-      const validCursor = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
-      const ordered = events.filter(event => validCursor(event?.cursor))
-        .sort((a, b) => BigInt(a.cursor) < BigInt(b.cursor) ? -1 : BigInt(a.cursor) > BigInt(b.cursor) ? 1 : 0);
-      for (const event of ordered) {
+      for (const entry of entries) {
+        if (entry.kind !== 'event') {
+          const before = entry.cursor && Array.from(log.children).find(node =>
+            node.dataset?.combatCursor && BigInt(node.dataset.combatCursor) >= BigInt(entry.cursor));
+          const previous = before ? log.children[Array.from(log.children).indexOf(before) - 1] : log.lastElementChild;
+          let row;
+          if (entry.kind === 'missing' && !entry.unexplained && previous?.dataset.combatGap === String(entry.replay) &&
+              previous.dataset.mergeKey === entry.mergeKey && previous.dataset.unexplained === 'false') {
+            row = previous;
+            row.dataset.count = String(Number(row.dataset.count) + entry.count);
+            row.dataset.why = JSON.stringify([...new Set([...JSON.parse(row.dataset.why), ...entry.why])]);
+            row.querySelector('span').textContent = `略過 ${row.dataset.count} 筆`;
+          } else {
+            row = deps.eventNode(entry.line);
+            if (entry.kind === 'missing') {
+              row.dataset.combatGap = String(entry.replay);
+              row.dataset.count = String(entry.count);
+              row.dataset.mergeKey = entry.mergeKey;
+              row.dataset.unexplained = String(entry.unexplained);
+              row.dataset.why = JSON.stringify(entry.why);
+            }
+            if (entry.replay) row.classList.add('combat-replay');
+            if (before) log.insertBefore(row, before);
+            else log.append(row);
+          }
+          if (entry.kind === 'missing') row.title = row.dataset.why;
+          appended = true;
+          continue;
+        }
+        const event = entry.row;
+        if (!validCursor(event?.cursor)) continue;
         if (Number(event.charId) !== state.nativeLogCharacterId) continue;
         if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[1-9][0-9]{0,19}$/i.test(event.eventId ?? '') ||
             event.id !== `combat:${event.eventId}` || !event.at || !event.line) continue;
@@ -98,7 +131,7 @@
       }
     }
     return { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
-      renderNativeLogFreshness, renderNativeCombatDelta };
+      renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch };
   }
   global.GhostIslandNativeLog = Object.freeze({ createPresentation });
 })(globalThis);

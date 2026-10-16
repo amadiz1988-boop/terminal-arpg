@@ -350,3 +350,151 @@ test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows a
       p50Ms: latencies[31], p95Ms: latencies[60], maxMs: latencies.at(-1) }));
   } finally { h.close(); }
 });
+
+test('drain recovers a dropped combat tail through same-token SUB with no subsequent live event', () => {
+  const h = rig(), rows = [];
+  let requests = 0;
+  const log = createCombatLog({ renderEvent: row => rows.push(row.cursor), renderMarker() {}, requestBase() { requests++; } });
+  const ctx = { characterId: 150001, generation: 1 };
+  try {
+    const response = h.open();
+    let block = false;
+    response.write = wire => {
+      response.frames.push(wire);
+      if (wire.includes('event: combat\n')) log.handle(JSON.parse(wire.match(/^data: (.+)$/m)[1]), ctx);
+      return !block;
+    };
+    h.transport.emit(full(10, {}, epoch, 150001));
+    h.transport.emit(base());
+    block = true;
+    h.transport.emit(events([item(1)])); // write(false) still accepts this event
+    h.transport.emit(events([item(2)])); // the last live event is dropped
+    assert.deepEqual(rows, ['1']);
+    assert.equal(h.broker.metrics.droppedWrites, 1);
+    const subscribe = h.transport.subscribe.bind(h.transport);
+    h.transport.subscribe = (...args) => {
+      subscribe(...args);
+      h.transport.emit(base({ replay: 2 }));
+      h.transport.emit(events([item(1, { replay: true }), item(2, { replay: true })]));
+    };
+    block = false;
+    response.emit('drain');
+    assert.deepEqual(rows, ['1', '2']);
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
+    assert.deepEqual(h.transport.calls.at(-1), ['SUB', 150001, 'page.a']);
+    assert.equal(h.relay.channels.get(150001).refs, 1);
+    assert.equal(h.relay.channels.get(150001).seq, 10);
+    assert.equal(requests, 0);
+    assert.equal(h.reads(), 0);
+    response.emit('drain');
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
+  } finally { h.close(); }
+});
+
+test('older marker precedes the actual insertion point of a complete replay into newer LOG rows', async () => {
+  const b = browser(); await b.settle();
+  let source = b.sources[0];
+  source.emit('combat', base({ replay: 64 })); await b.settle();
+  source.emit('combat', events([item(64, { cursor: '100', producerSequence: '100', eventId: `${epoch}:100`, replay: true })])); await b.settle();
+  source = b.sources[1];
+  source.emit('combat', base({ replay: 64, older: 36 })); await b.settle();
+  for (let cs = 1; cs <= 64; cs += 8) {
+    source.emit('combat', events(Array.from({ length: 8 }, (_, i) => {
+      const cursor = String(72 + cs + i);
+      return item(cs + i, { cursor, producerSequence: cursor, eventId: `${epoch}:${cursor}`, replay: true });
+    })));
+    await b.settle();
+  }
+  const nodes = b.nodes['#log'].children;
+  const marker = nodes.findIndex(n => n.children[1]?.textContent === '更早紀錄未保留');
+  const rows = nodes.filter(n => n.dataset.combatEventId);
+  assert.equal(rows.length, 64);
+  assert.deepEqual(rows.map(n => n.dataset.combatCursor), Array.from({ length: 64 }, (_, i) => String(73 + i)));
+  assert.ok(marker >= 0 && marker < nodes.indexOf(rows[0]), `older=${marker}, firstReplay=${nodes.indexOf(rows[0])}`);
+  assert.equal(new Set(rows.map(n => n.dataset.combatEventId)).size, 64);
+});
+
+test('drain defers SUB while the recovery full is blocked and retries a dropped replay on the next drain', () => {
+  const h = rig();
+  try {
+    const response = h.open();
+    h.transport.emit(full(10, {}, epoch, 150001));
+    response.write = () => false;
+    h.transport.emit(base());
+    h.transport.emit(events([item(1)]));
+    response.emit('drain'); // recovery full is accepted but blocks again
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
+    const subscribe = h.transport.subscribe.bind(h.transport);
+    let blockReplay = true;
+    h.transport.subscribe = (...args) => {
+      subscribe(...args);
+      response.write = () => !blockReplay;
+      h.transport.emit(base({ replay: 1 }));
+      h.transport.emit(events([item(1, { replay: true })]));
+    };
+    response.write = () => true;
+    response.emit('drain'); // base blocks; replay tail is dropped
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
+    blockReplay = false;
+    response.write = () => true;
+    response.emit('drain');
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 3);
+    assert.equal([...h.broker.viewers][0].combatReplayNeeded, false);
+    assert.equal(h.relay.channels.get(150001).refs, 1);
+    assert.equal(h.reads(), 0);
+  } finally { h.close(); }
+});
+
+for (const boundary of ['accepted-only', 'taken', 'closed']) {
+  test(`drain cannot issue a combat SUB after ${boundary}`, () => {
+    const h = rig();
+    try {
+      const response = h.open();
+      h.transport.emit(full(10, {}, epoch, 150001));
+      response.write = () => false;
+      h.transport.emit(base());
+      if (boundary !== 'accepted-only') h.transport.emit(events([item(1)]));
+      if (boundary === 'taken') h.transport.taken(150001, 'page.a');
+      if (boundary === 'closed') h.broker.close([...h.broker.viewers][0]);
+      const count = h.transport.calls.filter(c => c[0] === 'SUB').length;
+      response.write = () => true;
+      response.emit('drain');
+      assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, count);
+      assert.equal(h.reads(), 0);
+    } finally { h.close(); }
+  });
+}
+
+test('each 8-event frame trims and scrolls once, including a 64-row replay and steady-state LOG', async t => {
+  const b = browser(); await b.settle();
+  const source = b.sources[0], node = b.nodes['#log'];
+  let heights = 0, scrolls = 0;
+  Object.defineProperty(node, 'scrollHeight', { get() { heights++; return 100; } });
+  Object.defineProperty(node, 'scrollTop', { set() { scrolls++; } });
+  source.emit('combat', base({ replay: 64, older: 36 })); await b.settle();
+  for (let cs = 1; cs <= 240; cs += 8) {
+    const before = [heights, scrolls];
+    source.emit('combat', events(Array.from({ length: 8 }, (_, i) => item(cs + i, cs <= 64 ? { replay: true } : {}))));
+    await b.settle();
+    assert.deepEqual([heights - before[0], scrolls - before[1]], [1, 1]);
+    if (cs === 57) assert.equal(node.children.filter(n => n.dataset.combatEventId).length, 64);
+  }
+  assert.equal(node.children.length, 220);
+  assert.equal(new Set(node.children.map(n => n.dataset.combatEventId)).size, 220);
+  t.diagnostic(JSON.stringify({ evidence: 'OFFLINE_DOM_COUNTERS', frames: 30, heights, scrolls }));
+});
+
+test('a missing marker and event segment retain DOM order within one frame scroll', async () => {
+  const b = browser(); await b.settle();
+  const source = b.sources[0], node = b.nodes['#log'];
+  source.emit('combat', base()); await b.settle();
+  source.emit('combat', events([item(1)])); await b.settle();
+  let scrolls = 0;
+  Object.defineProperty(node, 'scrollTop', { set() { scrolls++; } });
+  source.emit('combat', events([item(3), item(4)])); await b.settle();
+  const marker = node.children.findIndex(n => n.children[1]?.textContent === '漏推 1 筆');
+  const third = node.children.findIndex(n => n.dataset.combatCursor === '3');
+  assert.ok(marker >= 0 && marker < third);
+  assert.deepEqual(node.children.filter(n => n.dataset.combatCursor).map(n => n.dataset.combatCursor), ['1', '3', '4']);
+  assert.equal(scrolls, 1);
+});

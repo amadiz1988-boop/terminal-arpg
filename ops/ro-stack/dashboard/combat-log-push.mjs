@@ -12,7 +12,7 @@ export function combatEventLine(event, { monsterName = () => '', itemName = () =
   return null;
 }
 
-export function createCombatLog({ renderEvent, renderMarker, requestBase, diagnose = () => {}, lineForEvent = combatEventLine }) {
+export function createCombatLog({ renderEvent, renderMarker, renderBatch, requestBase, diagnose = () => {}, lineForEvent = combatEventLine }) {
   let state = createCombatFrameState(), generation, requested = false;
   return {
     handle(frame, context) {
@@ -26,17 +26,24 @@ export function createCombatLog({ renderEvent, renderMarker, requestBase, diagno
       const result = applyCombatFrame(state, frame);
       state = result.state;
       if (frame.k === 'base' && !result.error) requested = false;
-      for (const entry of result.entries) {
+      const batch = [];
+      for (const [index, entry] of result.entries.entries()) {
         if (entry.kind === 'event') {
           const row = projectPlayerCombatEvent(entry.event, lineForEvent, { pushed: true });
-          if (row) renderEvent(row, entry.event.replay === true);
+          if (row) batch.push({ kind: 'event', row: { ...row, replay: entry.event.replay === true } });
         } else {
           if (entry.unexplained) diagnose('combat_unexplained_gap', entry.count,
             { cid: entry.cid, epoch: entry.epoch, from: entry.from, to: entry.to });
           const character = state.characters[frame.cid];
           const replay = frame.k === 'gap' && frame.from <= character.replay;
-          renderMarker(entry, replay);
+          const next = result.entries.slice(index + 1).find(e => e.kind === 'event');
+          batch.push({ ...entry, cursor: entry.cursor ?? next?.event.cursor, replay });
         }
+      }
+      if (renderBatch) renderBatch(batch);
+      else for (const entry of batch) {
+        if (entry.kind === 'event') renderEvent(entry.row, entry.row.replay);
+        else renderMarker(entry, entry.replay);
       }
       // Keep every displayed ID, bounded above the LOG's 220 DOM rows.
       const character = state.characters[frame.cid];

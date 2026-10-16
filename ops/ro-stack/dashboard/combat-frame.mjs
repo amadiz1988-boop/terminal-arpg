@@ -111,7 +111,7 @@ export function applyCombatFrame(state, input) {
       const duplicate = seen.has(item.eventId);
       if (item.replay && character.firstReplay) {
         character.firstReplay = false;
-        if (character.older > 0 && !duplicate) entries.push({ kind: 'older', line: '更早紀錄未保留' });
+        if (character.older > 0 && !duplicate) entries.push({ kind: 'older', cursor: item.cursor, line: '更早紀錄未保留' });
       }
       if (duplicate) { counters.dedup += 1; continue; }
       seen.add(item.eventId);
