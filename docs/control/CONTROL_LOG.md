@@ -1,3 +1,8 @@
+## 2026-10-17 00:36 (UTC+8) G8L-193 DEPLOY START restart-map helper pair from main 1725e9d8 (#217, includes #195 lib already on main) model=gpt-6.1-sol effort=high
+
+- list: modify ops\ro-stack\restart-map.ps1 (2896A48A->5C440DA3) + ops\ro-stack\restart-map.lib.ps1 (63B89CB2->9446AEF0). Pair: merged restart-map.ps1 calls Compare-MapProcessIdentity/Get-MapItemTotal defined only in the new lib, so both go together (single-item rule for dependent files). Prod both == a6595320. Not loaded by any running service; no restart.
+- backup: PROD\deploy-backups\G8L193-restartmap-1725e9d-20261017-0036\prev\ops\ro-stack\.
+
 ## 2026-10-17 00:35 (UTC+8) G8L-193 MERGE RESULT PR #217 head 96943aca -> main 1725e9d86ff4377c8d164c3840a7a2f5f34f8bf1 (parent 71fe7e64).
 
 ## 2026-10-17 00:33 (UTC+8) G8L-193 MERGE START PR #217 squash sha-locked head 96943acaa350de297fd4c61311e4ce55116f3048 into main 71fe7e64 (for G8L-211 map deploy). Gate: 專案管家 approval 12:28 + 00:27; local test-restart-map.ps1 on 71fe7e64 + #217 = 109/109 PASS (MOCK_ONLY, production_touched=false). model=gpt-6.1-sol effort=high
