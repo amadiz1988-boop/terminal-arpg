@@ -1,3 +1,6 @@
+G8L-211 FIX C PR #219 RE-REVIEW RESULT gate 1 (model=gpt-6.1-sol effort=high)
+Gate 1 re-review of PR #219 @f6f8356e: FAIL, 2 MAJOR (previous MAJOR fixed). (1) app.js:5323 while waiting a background/tab switch still closes the SSE: upstream subscription drops, a full at 25 s is not applied, login at 30 s. (2) state-sse.mjs:259 / pa-notify-relay.mjs:370 same token + no mirror + reconnect within 100 ms: the single connect-time SNAP is swallowed by the 1 s throttle (0 SNAP sent). Fix round 4 started (hidden Codex, gpt-6.1-sol high): keep the SSE + deadline while waiting; connect-time SNAP bypasses the throttle (exactly one); regression tests; full local verify incl. Chrome tests and real Native harness. Gate 3 now 3 min real browser 0 disconnects (user 21:35).
+
 ## 2026-10-16 21:32:39 (UTC+8) G8L-211 START PR #60 review fixes (2 MAJOR + MINOR) model=claude-sonnet-5-5 medium (fix s17) / claude-opus-5-5 medium (verify)
 
 Base e7faa18 (remote head). (1) RESUME seq must fit uint64 else ignored; (2) RESUME never takes a cid from a live owner on another connection (TAKEN to requester); old UNSUB/disconnect cannot release a newer connection's ownership; (3) more malformed + interleaved tests. Fail-before tests. Web/SUPPLY/safety net untouched.
