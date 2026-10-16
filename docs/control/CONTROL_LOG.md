@@ -1,3 +1,10 @@
+### 2026-10-16 12:24:18 +08 G8L-257: PUSH START fix/G8L-257-trial-scripts (PR #58)
+- Repo ghost-island-rathena, branch fix/G8L-257-trial-scripts, remote 7f226796 -> local HEAD 6c2ad66b (6d19324d, cdbed041, 3dfb8a52, 6c2ad66b fast-forward on 7f226796). No force, no amend.
+- Content: trial kill credit by GID (map-server: mob_record_killgid + setmobowner owner char id + pending timer; unitkill silent flag), knight wave/no-kill lists split, crusader refills instead of alive-shortcut. Monster counts/rewards/timers unchanged.
+- Checks on 6c2ad66b: native-build.ps1 Release x64 BUILD_EXIT 0; static checks (brackets, labels, builtins, names<=32) PASS; git diff --check clean; LF. map-server load/in-game NOT RUN (no DB run).
+- Approval: standing grant + 專案管家 12:23.
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:21:00 +08 G8L-257: PUSH RESULT PASS fix/G8L-257-resetstat-cmd (START b6ca69c84)
 - 12:20:35 pushed new branch, no force: remote fix/G8L-257-resetstat-cmd = 3e622296e987 (parent a2a29a996c74, base c47084ff). Old local name fix/G8L-resetstat-cmd was never pushed.
 - PR #59 to main opened 12:20:50: G8L-257: player @resetstat command with dedicated 8h cooldown (3 files, +35/-1). Body has known limit + tests. Not merged, not deployed (after #55 and item_db fix).
