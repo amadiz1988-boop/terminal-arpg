@@ -62,10 +62,9 @@
         .sort((a, b) => BigInt(a.cursor) < BigInt(b.cursor) ? -1 : BigInt(a.cursor) > BigInt(b.cursor) ? 1 : 0);
       for (const event of ordered) {
         if (Number(event.charId) !== state.nativeLogCharacterId) continue;
-        if (BigInt(event.cursor) <= BigInt(state.nativeCombatEventId) ||
-            !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[1-9][0-9]{0,19}$/i.test(event.eventId ?? '') ||
+        if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[1-9][0-9]{0,19}$/i.test(event.eventId ?? '') ||
             event.id !== `combat:${event.eventId}` || !event.at || !event.line) continue;
-        state.nativeCombatEventId = event.cursor;
+        if (BigInt(event.cursor) > BigInt(state.nativeCombatEventId)) state.nativeCombatEventId = event.cursor;
         if (deps.nativeCombatEventIds.has(event.eventId)) continue;
         deps.nativeCombatEventIds.add(event.eventId);
         while (deps.nativeCombatEventIds.size > 5000) deps.nativeCombatEventIds.delete(deps.nativeCombatEventIds.values().next().value);
@@ -74,12 +73,16 @@
         const occurredAt = Date.parse(event.occurredAt);
         const historical = reset || event.replay === true || !Number.isFinite(occurredAt) || Date.now() - occurredAt > 5000 || event.map !== state.nativeLogMap;
         const group = [historical ? '歷史紀錄' : '戰鬥紀錄', event.map, event.executionEpoch].join('|');
-        if (group !== state.nativeLogGroup) {
+        const before = Array.from(log.children).find(node => node.dataset?.combatCursor && BigInt(node.dataset.combatCursor) > BigInt(event.cursor));
+        if (!before && group !== state.nativeLogGroup) {
           log.append(deps.eventNode((historical ? '歷史紀錄' : '戰鬥紀錄') + ' · ' + deps.mapDisplayName(event.map), event.occurredAt));
           state.nativeLogGroup = group;
         }
         const row = deps.eventNode(event.line, event.occurredAt);
-        log.append(row);
+        row.dataset.combatCursor = event.cursor;
+        row.dataset.combatEventId = event.eventId;
+        if (before) log.insertBefore(row, before);
+        else log.append(row);
         state.nativeLogOccurredAt = Math.max(state.nativeLogOccurredAt, Number.isFinite(occurredAt) ? occurredAt : 0);
         appended = true;
         if (!historical) {

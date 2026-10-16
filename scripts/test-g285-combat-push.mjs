@@ -121,6 +121,7 @@ class Node {
   children = []; dataset = {}; textContent = ''; className = '';
   classList = { add() {}, contains: () => false, toggle() {} };
   append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+  insertBefore(node, reference) { node.parent = this; this.children.splice(this.children.indexOf(reference), 0, node); }
   get childElementCount() { return this.children.length; }
   get firstElementChild() { return this.children[0]; }
   get lastElementChild() { return this.children.at(-1); }
@@ -201,6 +202,22 @@ test('LOG source has no events API/DB fallback or legacy combat transport', () =
   assert.doesNotMatch(app, /function loadEventsOnce\(|loadEventsOnce\(\)|function eventApiUrl\(|\/api\/events\?|\/api\/combat-stream/);
   assert.match(read('ops/ro-stack/dashboard/index.html'), /type="module" src="\/combat-frame\.mjs/);
   assert.doesNotMatch(read('ops/ro-stack/dashboard/combat-log-push.mjs'), /setTimeout|setInterval|fetch\(|\/api\//);
+});
+
+test('resubscription replay inserts the unseen hole into the real presentation by cursor exactly once', async () => {
+  const b = browser(); await b.settle();
+  let source = b.sources[0];
+  source.emit('combat', base()); await b.settle();
+  source.emit('combat', events([item(1)])); await b.settle();
+  source.emit('combat', events([item(3)])); await b.settle();
+  source = b.sources[1];
+  source.emit('combat', base({ replay: 3 })); await b.settle();
+  source.emit('combat', events([1, 2, 3].map(cs => item(cs, { replay: true })))); await b.settle();
+  const rows = b.nodes['#log'].children.filter(row => row.children[1]?.textContent.includes('造成 37 傷害'));
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map(row => row.dataset.combatCursor), ['1', '2', '3']);
+  assert.deepEqual(rows.map(row => row.dataset.combatEventId), [1, 2, 3].map(cs => `${epoch}:${cs}`));
+  assert.equal(b.sources.length, 2);
 });
 
 test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows and no reconnects', async t => {
