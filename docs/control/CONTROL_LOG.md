@@ -1,3 +1,8 @@
+## 2026-10-17 01:00 (Taipei) G8L-211 START #221 修審查 F1/F2 (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- 視窗 g221-fix1，隱藏視窗。rv-web-221-final CHANGES_REQUIRED：F1 舊 controller.actions 蓋掉較新 Native 狀態；F2 QUEUED 被拒後按鈕持續停用。最小修正＋測試，一般 push，之後獨立 sol-high 複審。
+- 專案管家 00:54：先不合併。不部署。
+
 ## 2026-10-17 01:02 (Taipei) G8L-285 START 獨立審查 #222 690954d1 (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - 視窗 rv-web-222-final，隱藏視窗，唯讀。審 71fe7e64...690954d1：relay/state-sse 放行 combat、繞過 awaitingFull、applyCombatFrame 接 LOG、移除 /api/events LOG、resubscribeCombat 真 SUB；含 vitest/oxlint。
