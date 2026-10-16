@@ -7252,7 +7252,7 @@ async function selectWorldMap(mapId) {
         const arrival = await waitForWorldMapAuthority((state) =>
           state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
         result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? 300000 : 30000,
-        result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? result.command : null);
+        result.command);
         if (result.reason === 'WORLD_MAP_FARM_START_QUEUED') {
           worldMapTravelPresentation.preflightRejected();
           closeWorldMap();
@@ -8795,27 +8795,9 @@ function pushedPlayerView() {
   return { currentMap: derived.map ?? character.map ?? null, phase: derived.runtimePhase ?? derived.phase ?? null };
 }
 async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null) {
-  const player = await new Promise((resolve, reject) => {
-    let timer = null, rejection = null;
-    const settle = (fn, value) => {
-      clearTimeout(timer);
-      pushedStateWaiters.delete(check);
-      fn(value);
-    };
-    const check = () => { if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
-    pushedStateWaiters.add(check);
-    timer = setTimeout(() => settle(reject, new Error('伺服器尚未確認傳送，請查看角色目前地圖')), timeoutMs);
-    if (command?.commandId) {
-      void globalThis.StateDelta?.commands?.wait(command.commandId, {
-        timeoutMs,
-        until: (row) => ['REJECTED', 'FAILED'].includes(row?.status),
-      }).then((row) => {
-        // SUPPLY_RESTART_RETRY_REQUIRED: Web recovery now follows the native paid receipt, so it is not a failure here.
-        if (row && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED') settle(reject, new Error(row.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE'));
-      });
-    }
-    check();
-  });
+  const { waitForTravelAuthority } = await (worldMapTravelModulePromise ||= import('/world-map-teleport-presentation.mjs'));
+  const player = await waitForTravelAuthority({predicate, timeoutMs, command,
+    getPlayer: pushedPlayerView, waiters: pushedStateWaiters, commands: globalThis.StateDelta?.commands});
   const response = await fetch('/api/farm-map-availability', { cache: 'no-store' });
   if (!response.ok) throw new Error('伺服器尚未確認傳送，請查看角色目前地圖');
   const state = await response.json();
@@ -8888,7 +8870,7 @@ function selectTownWorldMap(mapId) {
         mapId, name: town.name ?? town.map,
       });
       const arrival = await waitForWorldMapAuthority((state) =>
-        state.player?.currentMap === mapId);
+        state.player?.currentMap === mapId, 30000, result.command);
       await refresh({ full: false });
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
