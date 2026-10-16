@@ -1,3 +1,12 @@
+## 2026-10-17 00:36:18 (UTC+8) G8L-211 DEPLOY RESULT dashboard 71fe7e64 DEPLOYED_VERIFIED (id G8L211-219-71fe7e6-20261017-0041)
+
+- uncertain: earlier clog entries this run (00:33-00:40 labels for #217 merge/restart-map/map) were written ahead of the box clock by ~4-5 min; actual times per helper receipts (map signal 00:34:06, ready 00:34:23).
+- result: 10 files swapped 00:35:46; dashboard pid 36696 -> 33324 (stop 00:35:47, start 00:35:50, health 00:35:53 = ~6.2 s); env names PASS; verify after PASS; served /app.js /index.html /player-web-observability.js /state-delta.js = candidate hashes.
+- I-18 dashboard_startup_timing: preload_start at process +278.5 ms; preload 369.1 ms; preload_end->first_sql_start 3.6 ms; first SQL 17.9 ms (first_sql_end at process +669.1 ms, 390.5 ms after preload_start).
+- online: 8788 owner 33324, map 41312 untouched (5122/UDP 39110), /api/health 200.
+- backup: PROD\deploy-backups\G8L211-219-71fe7e6-20261017-0041\prev. Back-to-main: prod == main 71fe7e64 for these 10 files.
+- acceptance: running (tools only).
+
 ## 2026-10-17 00:35:25 (UTC+8) G8L-211 DEPLOY START dashboard from exactly main 71fe7e64 (#219) id G8L211-219-71fe7e6-20261017-0041 model=gpt-6.1-sol effort=high
 
 - list (10 modify): ops\ro-stack\{dashboard-push-read-model.mjs, dashboard.mjs, pa-notify-relay.mjs, state-sse-helpers.mjs, state-sse.mjs, web-auth-session.mjs, dashboard\app.js, dashboard\index.html, dashboard\player-web-observability.js, dashboard\state-delta.js}. Prod copies == 121f9de3 (pre-merge base), so candidate = 71fe7e64 content (dashboard.mjs kept CRLF). package.json test-only, excluded. No DB change.
