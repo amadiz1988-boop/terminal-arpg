@@ -472,6 +472,8 @@ const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.m
 // TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
 stateSseBroker.relay?.onEvent((event) => {
   pushReadModel.accept(event);
+  connectionChatCache.accept(event);
+  connectionObservationCache.accept(event);
   if (event.type === 'gameplay' && event.combatFrame)
     combatSseBroker.publish(event.cid, event.combatFrame);
 });

@@ -77,17 +77,53 @@ export function createPushReadModel({mirror, now = Date.now}) {
     }};
 }
 
-// A sessionAccount object is replaced at reconnect. Weak keys retire with its session.
+// Admission shares both completed and in-flight loads across authenticated viewers.
+// Account + character scope prevents a different owner from inheriting the baseline.
+function createCharacterBaseline(load) {
+  const cache = new Map();
+  const key = account => `${account?.accountId ?? ''}:${account?.characterId ?? ''}`;
+  return {
+    async connect(account) {
+      const name = key(account);
+      let entry = cache.get(name);
+      if (!entry) {
+        entry = {cid: Number(account?.characterId)};
+        cache.set(name, entry);
+        entry.pending = Promise.resolve().then(() => load(account)).then(value => {entry.value = value;})
+          .catch(error => {if (cache.get(name) === entry) cache.delete(name); throw error;});
+      }
+      await entry.pending;
+    },
+    async read(account) {
+      const entry = cache.get(key(account));
+      if (!entry) return null;
+      await entry.pending;
+      return cache.get(key(account)) === entry ? entry : null;
+    },
+    accept(event, update = () => {}) {
+      if (!['full', 'gone', 'service', 'reset'].includes(event.type)) return;
+      for (const [name, entry] of cache) if (entry.cid === Number(event.cid)) {
+        if (event.type === 'gone' || (event.type === 'full' && entry.epoch && entry.epoch !== event.epoch)) {
+          cache.delete(name);
+        } else {
+          if (event.type === 'full') entry.epoch = event.epoch;
+          update(entry, event);
+        }
+      }
+    },
+  };
+}
+
 export function createConnectionChatCache({load, input, project}) {
-  const cache = new WeakMap();
+  const cache = createCharacterBaseline(load);
   return {
     async connect(account) {
       if (!account?.characterId) return;
-      const pending = load(account); cache.set(account, pending);
-      try { await pending; } catch (error) { cache.delete(account); throw error; }
+      await cache.connect(account);
     },
+    accept: event => cache.accept(event),
     async read(account) {
-      const baseline = await cache.get(account);
+      const baseline = (await cache.read(account))?.value;
       return project(account, input(account, baseline));
     },
   };
@@ -99,22 +135,27 @@ export function restrictChatCapability(current, pushed) {
     ? {...current, outbound: false, reason: pushed.reason ?? 'CHAT_ACTOR_UNAVAILABLE'} : current;
 }
 
-// Cold projections are read once at connection admission. Ordinary reads never load.
+// Cold projections are read once per character admission, shared across connections.
+// Accepted domain pushes replace cached fields even across a reconnect full.
 export function createConnectionObservationCache({load, state, reset, now = Date.now}) {
-  const cache = new WeakMap();
+  const cache = createCharacterBaseline(async account => ({value: await load(account), at: now()}));
   return {
-    async connect(account) {
-      const pending = load(account).then(value => ({value, at: now()}));
-      cache.set(account, pending);
-      try { await pending; } catch (error) { cache.delete(account); throw error; }
+    connect: account => cache.connect(account),
+    accept(event) {
+      cache.accept(event, entry => {
+        if (event.type === 'service' && event.state) entry.state = {...entry.state, ...event.state,
+          derived: {...entry.state?.derived, ...event.state.derived}};
+        if (event.type === 'reset') {entry.reset = event.info; entry.resetAt = now();}
+      });
     },
     async read(account) {
-      const entry = await cache.get(account);
+      const entry = await cache.read(account);
       if (!entry) return null;
-      const baseline = entry.value;
-      const pushed = state(account.characterId);
+      const baseline = entry.value.value;
+      const pushed = {...entry.state, ...state(account.characterId)};
       return {...baseline, ...pushed, edenProgress: pushed?.eden ?? pushed?.edenProgress ?? baseline.edenProgress,
-        reset: reset(account.characterId) ?? advanceResetCooldown(baseline.reset, now() - entry.at)};
+        reset: reset(account.characterId) ?? advanceResetCooldown(entry.reset ?? baseline.reset,
+          now() - (entry.resetAt ?? entry.value.at))};
     },
   };
 }

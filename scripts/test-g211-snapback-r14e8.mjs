@@ -150,8 +150,8 @@ test('B08/B55 16 viewers x 20 lean/full/reset observations add zero DB reads; pu
     assert.equal(pushed.onboarding.step, 2); assert.equal(pushed.eden.member, true); assert.equal(pushed.questRuntime.revision, 2);
     assert.equal((await h.reset(a, '/api/status-reset-info')).body.stat.remainingSeconds, 80);
     assert.equal(h.reads(), before);
-    await h.cache.connect({...a}); assert.equal(h.reads(), before + 6);
-    assert.equal(await h.cache.read({...a}), null, 'new connection cannot inherit another connection baseline');
+    await h.cache.connect({...a}); assert.equal(h.reads(), before, 'reconnect shares the character baseline');
+    assert.equal((await h.cache.read({...a})).questRuntime.revision, 2, 'same identity receives the pushed projection');
   } finally {h.close();}
 });
 test('B30/B32/B33 controller/combat/position/events requests use mirror, with zero live-status DB reads per viewer', async () => {
