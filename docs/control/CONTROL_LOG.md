@@ -1,3 +1,10 @@
+## 2026-10-17 01:30 (UTC+8) G8L-211 MERGE RESULT #227 merged 284a7388 + DEPLOY START id G8L211-227-284a738-20261017
+- model=gpt-6.1-sol effort=high (review); deploy by executor with deploy-211.ps1 -Execute (detached).
+- Merge: squash 284a7388 (from 57fbe3c0), PR comment posted. Open PRs 4/10.
+- List (1 modify): ops\ro-stack\state-sse.mjs, node-loaded, needs dashboard restart. Prod sha256 78FBA058 (== main blob c19432d1) -> candidate 9A5A68C4 (blob 925824c4, = 284a7388). No DB.
+- Dry run PASS 01:30 (ExpectedActive 79; the old default 41 is stale). Backup PROD\deploy-backups\<id>\prev. Restart = dashboard-service.ps1 stop + Start-ScheduledTask. Rollback only if service truly down.
+- CORRECTION: my entries labeled 01:33 (review RESULT) and 01:34 (MERGE START) were actually written 01:28 (clock label ahead ~5 min). Content unchanged.
+
 ## 2026-10-17 01:30 +08:00 | 開始
 - Linear 任務：G8L-211、G8L-285
 - 做了什麼：使用者確認 Grok 已停止新增派工、合併和部署，由 PC10 統一接手。沿原工作樹修正 #221 的 gone 權限、語音進場世代、V2 喚醒篩選與測試契約，以及 #222 的背壓尾端遺失、older 位置和批次呈現；沿用 roBrowser 已定案規格。model=gpt-6.1-sol effort=high（本次派工命令指定）。
