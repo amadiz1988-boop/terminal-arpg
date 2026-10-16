@@ -1,3 +1,7 @@
+## 2026-10-16 08:54:45 (UTC+8) G8L-211 START r9 cold whitelist ruling (PR #211, on 9979dcdc)
+
+主動通知討論 08:54: keep NOT refreshing updatedAt/freshness/authoritativeAt; remove supplyCycle (whole) and questRuntime from cold whitelist on server strip and client filter. Transitional reload must never touch state (補給中/待機中 labels, start/stop buttons). Tests: cold events cannot change state label or buttons. Update notify-wire-protocol.md. Sonnet 5.5 medium fix, Opus 5.5 medium verify. Same branch, no force, no merge/deploy/reviews.
+
 ## 2026-10-16 08:53:21 (UTC+8) G8L-211 PUSH RESULT fix/G8L-211-position-snapback 3a131c8f..9979dcdc
 
 Fast-forward. No merge/deploy/reviews by me.
