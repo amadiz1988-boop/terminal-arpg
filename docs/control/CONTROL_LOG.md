@@ -1,3 +1,7 @@
+## 2026-10-16 09:20:51 (UTC+8) G8L-102 DEPLOY RESULT itemA ops/ro-stack/dashboard/public-world-health.mjs (main 1ec2bd36) - PASS (START 09:20:42)
+
+Prod file now 96FC4AA8 = stage. No restart; dashboard not yet importing it (itemB next).
+
 ## 2026-10-16 09:20:42 (UTC+8) G8L-102 DEPLOY START itemA ops/ro-stack/dashboard/public-world-health.mjs from main 1ec2bd36 (new file, static, no restart)
 
 New file only (did not exist on prod, nothing to back up); stage 96FC4AA8. Not imported by the running dashboard until itemB, so no runtime effect. Rollback: delete the file. Open deploys checked: G8L-257 i1-i5 all have RESULT; G8L-112 map-server restart not started (awaiting approval).
