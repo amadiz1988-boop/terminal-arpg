@@ -1,3 +1,7 @@
+## 2026-10-16 23:08:36 (UTC+8) G8L-285 PUSH START feat/G8L-285-combat-frame head 30527fc47e2732b5e04480fa227a8c6e67387517 (new branch, base main e5a39304) model=claude-sonnet-5-5 medium (fix s20/s21) / claude-opus-5-5 medium (verify v20; B1 fixed in s21)
+
+Local verify at head: MSBuild Release x64 0 errors; Test-PaNotify x3 11430/0; BudgetSource 47/0; WireSource 197/0; result-notification PASS; contract 910 PASS. Red before: 79 fails (T1-T24 on e5a39304) + 6 (T25 B1).
+
 G8L-211 RULING 23:07 APPLIED: ROUND8 RESTART + I-18 TIMING PR START (model=gpt-6.1-sol effort=high)
 Round8 restarted (killed its own pids 47988,34436,8288,31612,38604,24876,48488,51020,19960 at ~1 min, no commits): 2 MAJORs, then item 5 four-segment timing x20 (POST/Native/push/render), minimal fix, no screen update from POST, stop+report if Native. Item 6: 1 session/viewer accepted, rule written to GATE2 (RULING-2307.md). I-18: log-only startup timing preload->first SQL, small PR from main, not touching #219 files. No merge/deploy.
 
