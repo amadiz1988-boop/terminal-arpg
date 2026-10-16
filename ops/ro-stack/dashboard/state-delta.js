@@ -466,15 +466,21 @@
   // A live stream waiting for a Native baseline has its own deadline, separate
   // from dropped-connection backoff. Repeated degraded events never extend it.
   function createFullWait({ onWaiting, onTimeout, setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000 }) {
-    let timer = null;
+    let timer = null, deadline = 0, waitingStream = null;
+    const expire = () => { clearTimer(timer); timer = null; const stream = waitingStream; waitingStream = null; onTimeout(stream); };
     return {
       waiting: () => timer !== null,
+      expireIfDue() {
+        if (timer === null || Date.now() < deadline) return false;
+        expire(); return true;
+      },
       start(stream) {
         if (timer !== null) return;
         onWaiting();
-        timer = setTimer(() => { timer = null; onTimeout(stream); }, deadlineMs);
+        waitingStream = stream; deadline = Date.now() + deadlineMs;
+        timer = setTimer(expire, deadlineMs);
       },
-      cancel() { clearTimer(timer); timer = null; },
+      cancel() { clearTimer(timer); timer = null; waitingStream = null; },
     };
   }
 

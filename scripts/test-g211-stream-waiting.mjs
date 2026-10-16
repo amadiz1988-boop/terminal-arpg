@@ -34,6 +34,7 @@ function browser() {
     location: { assign: url => redirects.push(url) },
     setTimeout(fn, ms) { const id = ++next; timers.set(id, { fn, at: now + ms }); return id; },
     clearTimeout(id) { timers.delete(id); },
+    setInterval() { return ++next; }, clearInterval() {},
     $: () => ({ textContent: '', classList: { contains: () => false } }),
   });
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
@@ -41,25 +42,30 @@ function browser() {
   c.StateDelta.StateEventSource = Source;
   vm.runInContext(`
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0;
-    let inventoryLoading = false, pushApplyFailed = false;
+    let inventoryLoading = false, pushApplyFailed = false, streamWatchdog = null;
+    const authenticated = true, policyForInterest = () => ({ statePollMs: document.hidden ? 0 : 5000 });
     const webViewerId = 'viewer', ObservationInterest = { NO_WEB: 'none', COMBAT_PAGE: 'combat' };
     let lastState = { character: { charId: 7 }, derived: { hp: 9 } };
     const currentWebInterest = () => 'combat', setInventoryLoading = () => {};
     const stateStreamSession = StateDelta.createStreamSession(() => 'page.token');
-    const connectionLock = StateDelta.createConnectionLock({ onTimeout: () => location.assign('/?disconnected=1') });
-    const stateStreamResubscribe = StateDelta.createResubscriber({ reopen() {} });
-    const connectionDropped = () => { connectionLock.lost(); };
+    const connectionLock = StateDelta.createConnectionLock({ isVisible: () => !document.hidden,
+      onTimeout: () => location.assign('/?disconnected=1') });
+    const stateStreamResubscribe = StateDelta.createResubscriber({ reopen() {}, isVisible: () => !document.hidden });
+    ${extract('connectionDropped')}
     const stateDeltaClient = StateDelta.createDeltaClient({ getState: () => lastState,
       apply: p => { lastState = { ...lastState, derived: { ...lastState.derived, ...p.derived } }; },
       fullState: p => { lastState = p; }, reconnect() {} });
     ${app.includes('const stateStreamWaiting =') ? app.slice(app.indexOf('const stateStreamWaiting ='), app.indexOf('// A dropped push stream locks')) : 'const stateStreamWaiting = { waiting: () => false };'}
     ${extract('closeStateStream')}
     ${extract('openStateStream')}
+    ${extract('restartStatePolling')}
     openStateStream();
     this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting() });
     this.lock = () => connectionLock.lost();
+    this.visibility = hidden => { document.hidden = hidden; document.visibilityState = hidden ? 'hidden' : 'visible'; restartStatePolling(); };
   `, c);
   return { c, sources, redirects, realStateEventSource, source: sources[0], now: () => now,
+    elapse(ms) { now += ms; }, // Suspended background: wall time passes before queued callbacks run.
     async advance(ms, broker) {
       now += ms;
       if (broker) await broker.tick();
@@ -133,6 +139,55 @@ test('degraded restores a prior drop lock; a real onerror still closes and locks
   await b.advance(29_999); assert.equal(b.redirects.length, 0);
   await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
 });
+test('degraded -> 20s -> background preserves the original deadline and redirects by 30s', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+  await b.advance(20_000); b.c.visibility(true);
+  assert.equal(b.source.readyState, 2);
+  assert.equal(b.c.inspect().waiting, true);
+  await b.advance(9999); assert.deepEqual(b.redirects, []);
+  await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
+  assert.equal(b.c.inspect().locked, true);
+  await b.advance(30_000); assert.deepEqual(b.redirects, ['/?disconnected=1']);
+});
+test('degraded -> background -> foreground -> full before the deadline ends waiting normally', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+  await b.advance(20_000); b.c.visibility(true);
+  await b.advance(5000); b.c.visibility(false);
+  const resumed = b.sources.at(-1);
+  assert.notEqual(resumed, b.source);
+  resumed.emit('degraded', { reason: 'no_mirror' });
+  await b.advance(4000);
+  resumed.emit('full', full(1, { hp: [4, 10] }));
+  assert.equal(b.c.inspect().state.derived.hp, 4);
+  assert.equal(b.c.inspect().waiting, false);
+  await b.advance(60_000);
+  assert.deepEqual(b.redirects, []);
+  assert.equal(b.c.inspect().locked, false);
+});
+test('replacement stream degraded cannot restart the original waiting deadline', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+  await b.advance(20_000); b.c.visibility(true);
+  await b.advance(5000); b.c.visibility(false);
+  const resumed = b.sources.at(-1); resumed.emit('degraded', { reason: 'no_mirror' });
+  await b.advance(4999); assert.deepEqual(b.redirects, []);
+  await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
+  assert.equal(resumed.readyState, 2);
+});
+test('foreground checks an elapsed deadline even when background callbacks were suspended', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+  await b.advance(20_000); b.c.visibility(true); b.elapse(40_000);
+  b.c.visibility(false);
+  assert.deepEqual(b.redirects, ['/?disconnected=1']);
+  assert.equal(b.sources.length, 1, 'expired wait does not open another stream');
+});
+test('a full delivered after a suspended deadline cannot restore the connection', async () => {
+  const b = browser(); b.source.emit('degraded', { reason: 'no_mirror' });
+  await b.advance(20_000); b.c.visibility(true);
+  await b.advance(5000); b.c.visibility(false); b.elapse(5001);
+  b.sources.at(-1).emit('full', full(1, { hp: [4, 10] }));
+  assert.deepEqual(b.redirects, ['/?disconnected=1']);
+  assert.equal(b.c.inspect().state.derived.hp, 9, 'late full is not applied');
+});
 test('forceFull reconnect with an existing mirror immediately sends hotFull without reads, SNAP or another SUB', async () => {
   const h = await rig(); try {
     h.transport.emit(full(1, { hp: [4, 10] }));
@@ -162,7 +217,6 @@ test('combat rollout disabled never opens; actual HTTP 409 blocks page retries, 
     let combatStream = null, combatStreamActive = false, combatStreamReconnectTimer = null;
     let combatStreamFailures = 0, combatStreamLastEventId = '', combatStreamSnapshotCursor = 0;
     let combatStreamRevision = 0, eventCursor = 0, combatStreamReconnects = [];
-    const authenticated = true;
     ${['combatStreamAvailable', 'startCombatStream', 'scheduleCombatStreamReconnect', 'applyCombatStreamState', 'restartCombatDelivery', 'closeCombatStream'].map(extract).join('\n')}
     this.startCombat = startCombatStream;
     this.applyCombat = applyCombatStreamState;

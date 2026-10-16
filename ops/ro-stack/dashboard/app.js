@@ -5283,7 +5283,7 @@ function showStateStreamTaken(visible) {
   if (visible) $('#stateStreamTakenContinue')?.focus();
 }
 function stateStreamTakenOver() {
-  stateStreamSession.markTaken();
+  stateStreamSession.markTaken(); stateStreamWaiting.cancel();
   closeStateStream();
   stateStreamResubscribe?.reset();
   connectionLock?.restored();
@@ -5319,14 +5319,14 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
 function closeStateStream() {
-  stateStreamWaiting.cancel();
+  // Visibility/interest changes close transport only; full or a real drop ends the wait.
   stateStream?.close();
   stateStream = null;
 }
 const stateStreamWaiting = globalThis.StateDelta.createFullWait({ setTimer: setTimeout, clearTimer: clearTimeout,
   onWaiting: () => { connectionLock?.restored(); stateStreamResubscribe?.reset(); },
-  onTimeout: stream => {
-    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+  onTimeout: () => {
+    if (stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend(); closeStateStream(); connectionDropped();
     stateStreamResubscribe?.reset(); location.assign('/?disconnected=1');
   },
@@ -5376,6 +5376,7 @@ const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   clearTimer: (id) => clearTimeout(id),
 });
 function connectionDropped(retryAfterMs = 0) {
+  stateStreamWaiting.cancel();
   if (!connectionLock || connectionLock.isExpired?.() || stateStreamSession.isTaken()) return;
   setInventoryLoading(true);
   connectionLock.lost();
@@ -5428,7 +5429,7 @@ document.addEventListener('visibilitychange', () => {
 // Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
 const traceStatePush = globalThis.StateDelta.traceStatePush;
 function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
-  if (connectionLock?.isExpired?.()) return;
+  if (stateStreamWaiting.expireIfDue() || connectionLock?.isExpired?.()) return;
   const interest = currentWebInterest();
   if (stateStreamSession.isTaken()) return;
   if (stateStreamResubscribe?.waiting()) return;
@@ -5464,7 +5465,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   });
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
-      if (stateStream !== stream || stateStreamSession.isTaken()) return;
+      if (stateStream !== stream || stateStreamSession.isTaken() || (type === 'full' && stateStreamWaiting.expireIfDue())) return;
       seen();
       const receivedAt = Date.now();
       let result = null;
@@ -9107,7 +9108,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
       show($('#auth'));
       show($('#game'), false);
       clearInterval(streamWatchdog);
-      closeStateStream();
+      closeStateStream(); stateStreamWaiting.cancel();
       // Auth lost: a taken overlay must not cover the login form, and the next login starts a fresh session.
       stateStreamSession.takeOver();
       showStateStreamTaken(false);
