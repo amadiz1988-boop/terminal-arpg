@@ -9210,8 +9210,8 @@ function syncAutomationControls(state) {
   StateDelta.syncAutomationControls(state, {query: $, taskInProgress,
     message: farmTargetBlockedMessage, rejected: stateStreamSession.isRejected?.()});
 }
-function applyAutomationController(controller) {
-  if (controller) syncAutomationControls(lastState = { ...lastState, ownership: controller });
+function applyAutomationController(controller, scope = lastState?.automationNative) {
+  if (controller) syncAutomationControls(lastState = StateDelta.withAutomationController(lastState, controller, scope));
 }
 function applyGameEntryLeanState(incoming) {
   if (incoming?.contract !== 'GAME_ENTRY_LEAN_STATE' || !incoming.uiReady)
@@ -9704,6 +9704,7 @@ async function enterGameUnguarded(latencyTrace = null) {
   scheduleWorldMapWarmup();
 }
 async function act(action) {
+  const scope = lastState?.automationNative;
   const latencyTrace = beginLatencyInteraction(
     action === 'start' ? 'automation_start' : 'automation_stop',
   );
@@ -9727,10 +9728,10 @@ async function act(action) {
     });
   try {
     const result = await postAutomation();
-    applyAutomationController(result.controller ?? result.command?.controller);
+    applyAutomationController(result.controller ?? result.command?.controller, scope);
     void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
-    if (error.payload?.controller) applyAutomationController(error.payload.controller);
+    if (error.payload?.controller) applyAutomationController(error.payload.controller, scope);
     else syncAutomationControls(lastState);
     setAfkStatus(afkStatusLabel(lastState, taskInProgress()));
     $('#automationNotice').textContent = {

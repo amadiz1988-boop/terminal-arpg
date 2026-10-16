@@ -5,7 +5,7 @@
   const SUPPLY_LABEL = '補給中';
 
   // Native fields (DESIGN 3.1) -> the partial /api/state shape mergeDashboardState accepts.
-  function project(f, cid, previous, full = false) {
+  function project(f, cid, previous, full = false, epoch = previous?.automationNative?.epoch) {
     const character = { charId: cid };
     const derived = {};
     // setCharacter reads derived.* before character.*, so a value from a previous full would
@@ -23,6 +23,12 @@
     if (f.x !== undefined) { character.x = f.x; derived.playerX = f.x; }
     if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
     const out = { character, derived, partial: true };
+    if (epoch !== undefined) {
+      const prior = previous?.automationNative;
+      out.automationNative = {charId: cid, epoch,
+        revision: f.rev ?? (prior?.epoch === epoch && Number(prior.charId) === Number(cid) ? prior.revision : null)};
+      if (!prior) out.automationControllerEpoch = epoch;
+    }
     if (f.kills !== undefined) out.kills = f.kills;
     // G8L-211 first-packet completeness: identity, level and exp fields of a full reach the screen fields.
     if (f.name !== undefined && f.name !== null) character.name = f.name;
@@ -310,7 +316,7 @@
           }
           if (body) fullState(body, data);
           noteCycles(f);
-          const projected = project(f, cid, getState(), true);
+          const projected = project(f, cid, getState(), true, epoch);
           remember(projected, true);
           if (keptPosition) { adoptPosition(keptPosition.map, keptPosition.x, keptPosition.y, keptPosition.at); positionVersion = keptPosition.version; }
           else positionAt = Number.isFinite(pt) ? pt : null;
@@ -369,7 +375,7 @@
         last = data.seq;
         trusted = true;
         noteCycles(data.f ?? {});
-        const projected = project(data.f ?? {}, cid, getState());
+        const projected = project(data.f ?? {}, cid, getState(), false, epoch);
         remember(projected);
         apply(projected, { type, seq: last });
         return 'applied';
@@ -581,8 +587,21 @@
     // A map without coordinates is no position yet: keep the dash until x/y arrive.
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
+  function currentAutomationController(state, controller = state?.ownership, epoch = state?.automationControllerEpoch) {
+    if (!controller) return null;
+    const native = state?.automationNative, cid = state?.character?.charId;
+    if (cid !== undefined && Number(controller.charId) !== Number(cid)) return null;
+    if (native && (epoch !== native.epoch ||
+      (native.revision != null && Number(controller.revision) < Number(native.revision)))) return null;
+    return controller;
+  }
+  function withAutomationController(state, controller, scope = state?.automationNative) {
+    if (!currentAutomationController(state, controller, scope?.epoch)) return state;
+    return {...state, ownership: controller, automationControllerEpoch: scope?.epoch};
+  }
   function syncAutomationControls(state, {query, taskInProgress, message, rejected}) {
-    const actions = state?.ownership?.actions, blockers = state?.ownership?.actionBlockers ?? {};
+    const controller = currentAutomationController(state);
+    const actions = controller?.actions, blockers = controller?.actionBlockers ?? {};
     const activeTask = taskInProgress(state?.derived);
     query('#start').disabled = actions ? actions.startFarm !== true : activeTask || Boolean(state?.running);
     query('#stop').disabled = actions ? actions.stopFarm !== true : activeTask || !state?.running;
@@ -593,5 +612,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
