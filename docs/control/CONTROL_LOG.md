@@ -1,3 +1,8 @@
+## 2026-10-16 09:06:54 (UTC+8) G8L-257 MERGE RESULT Web PR #206 -> main 004a379f (squash of ae998dba) - PASS (START 09:06:22)
+
+- Squash-merged with cursor-github merge_pull_request, sha-locked to ae998dba. Main is now 004a379f661cf6349e3fb6df09aac562e90b1a53.
+- Prod files to deploy one at a time: ops/ro-stack/dashboard.mjs, dashboard/app.js, dashboard/poc/gacha-v1/styles.css, dashboard/world-tree-return.mjs, persistent-agent/teleport-request-dedupe.mjs. Only one dashboard restart, after the last item.
+
 ## 2026-10-16 09:06:22 (UTC+8) G8L-257 MERGE START Web PR #206 @ ae998dba (squash, base main 7206697f)
 
 - LOCAL_CI_PASS @ ae998dba: gacha-close 4/4, hub-destination PASS, teleport-lock 24/24, g171 4/4, node --check PASS, diff --check PASS (E:\codex-task-data\g257-gx12\REPORT.md).
