@@ -61,7 +61,7 @@ for (const why of ['RING_EVICTED', 'OVERSIZE', 'FORGOTTEN', 'SOME_FUTURE_REASON'
 }
 
 test('FORGOTTEN and unknown gaps are explained: later ev is not counted as unexplained', () => {
-  for (const why of ['FORGOTTEN', 'NEW_NATIVE_REASON']) {
+  for (const why of ['FORGOTTEN', 'NEW_NATIVE_REASON', 'X'.repeat(200)]) {
     const hub = new FakeHub();
     hub.send(base());
     hub.send(events([item(1)]));
@@ -76,8 +76,22 @@ test('FORGOTTEN and unknown gaps are explained: later ev is not counted as unexp
   }
 });
 
+test('partially overlapping gap marks only the unconsumed tail and advances cs', () => {
+  for (const why of ['FORGOTTEN', 'NEW_NATIVE_REASON', 'RING_EVICTED']) {
+    const hub = new FakeHub();
+    hub.send(base());
+    hub.send(events([item(1), item(2), item(3)]));
+    const result = hub.send(gap(2, 5, { why }));
+    assert.equal(result.error, null);
+    assert.deepEqual(result.entries.map(entry => [entry.kind, entry.count, entry.unexplained]), [['missing', 2, false]]);
+    assert.equal(hub.character.last, 5);
+    assert.deepEqual(hub.send(events([item(6)])).entries.map(entry => entry.kind), ['event']);
+    assert.deepEqual(hub.state.counters, { applied: 4, dropped: 0, missed: 0, dedup: 0 });
+  }
+});
+
 test('gap with missing or malformed why is still rejected without advancing cs', () => {
-  for (const why of [undefined, '', 7, 'X'.repeat(33)]) {
+  for (const why of [undefined, '', 7, null]) {
     const hub = new FakeHub();
     hub.send(base());
     hub.send(events([item(1)]));

@@ -35,8 +35,7 @@ export function parseCombatFrame(input) {
       return { error: 'base' };
   } else if (frame.k === 'gap') {
     if (!uint(frame.from) || frame.from < 1 || !uint(frame.to) || frame.to < frame.from ||
-        frame.dropped !== frame.to - frame.from + 1 || typeof frame.why !== 'string' || frame.why.length < 1 ||
-        frame.why.length > 32)
+        frame.dropped !== frame.to - frame.from + 1 || typeof frame.why !== 'string' || frame.why.length < 1)
       return { error: 'gap' };
   } else if (frame.k === 'ev') {
     if (!Array.isArray(frame.ev) || frame.ev.length < 1 || frame.ev.length > COMBAT_FRAME_LIMITS.events)
@@ -81,9 +80,10 @@ export function applyCombatFrame(state, input) {
   };
   if (frame.k === 'gap') {
     if (frame.to <= character.last) counters.dropped += 1;
-    else if (frame.from <= character.last) return reject('overlapping-gap');
+    // Partial overlap: only the not-yet-consumed tail (last+1..to) is new loss.
     else {
-      if (frame.from > character.last + 1) {
+      if (frame.from <= character.last) missing(frame.to - character.last, false);
+      else if (frame.from > character.last + 1) {
         missing(frame.to - character.last, false);
         entries.at(-1).unexplained = true;
         counters.missed += frame.from - character.last - 1;
