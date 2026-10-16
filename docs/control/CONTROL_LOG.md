@@ -1,3 +1,11 @@
+## 2026-10-16 23:25 (Taipei) G8L-285 RESULT fix MAJOR gap why (Codex 管家)
+- model=grok-bot-executor effort=default; re-reviews model=gpt-6.1-sol effort=high
+- PR #222 fix/G8L-285-combat-log dccc5153 -> de2208c5 -> 82ae56c5 (normal push, no force/amend/merge/deploy).
+- combat-frame.mjs: gap why accepts FORGOTTEN and any non-empty string (frame byte limit still applies); partial-overlap gap (from<=last<to) marks the unconsumed tail and advances cs. Missing/non-string/empty why still rejected.
+- Tests: test-g285-combat-frame 22/22 PASS, test-pa-notify-relay 16/16 PASS, git diff --check clean.
+- Re-review rv-web-222b on de2208c5: FAIL (2 MAJOR: 32-char why cap; partial-overlap rejected) -> fixed. Re-review rv-web-222c on 82ae56c5 (gap scope only): PASS, no findings.
+- Out of scope, unchanged: relay W1 hookup BLOCKER and app.js /api/events MAJOR (wait for #219).
+
 ## 2026-10-16 23:35 (Taipei) — G8L-285 RESULT review (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - (1) Native PR #61 @30527fc4: FAIL. MAJOR persistent_agent_notify.hpp:1296 — UNSUB/SUB in same poll under backpressure re-validates stale combat_q_ cid (cb_queued reset on new CharState) → queue grows per resubscribe, breaks one-entry-per-char (contract §5.3). MINOR :1358 aid omitted when unknown (contract §2.1 says required; also lost after forget). MINOR PaNotifyNativeContract.md:287 why enum lacks FORGOTTEN; abandoned vs dropped counting undocumented. B1 FORGOTTEN gap itself: range/sequencing/lifetime correct, no UAF, no double count. "Base on every SUB" is safe but is queued to next budgeted flush, not sync — reword contract. Source checks 47+197 PASS; C++ not built/run.
