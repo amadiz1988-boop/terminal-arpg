@@ -1,3 +1,7 @@
+## 2026-10-16 10:45:57 (UTC+8) G8L-211 START server-guard v2 (user ruling 10:43) model=gpt-6.1-sol effort=high (Codex exec, launched by Grok Bot executor)
+- 1) Audit rathena main (bf50202c, fresh worktree g211-server-guard-native, not g211-step6) for web paths bypassing rAthena checks (item_delay/canuseitem tick, equip, shop/trade/storage conditions). 2) Native fix for any bypass on fix/G8L-211-server-guard (ghost-island-rathena). 3) Web: only commandId dedupe (incl. /api/item-action, old callers kept working) + one per-character cap derived from a named rAthena conf key. No custom item/gacha intervals.
+- No push, no merge, no deploy. Codex live before launch: 0/5. Prompt E:\codex-task-data\sg-impl2\PROMPT.md.
+
 ## 2026-10-16 10:45:48 (UTC+8) G8L-211 RESULT server-guard impl v1 (START 6258b0d8) - ABORTED, superseded by user ruling 10:43
 - User 10:43 (via 專案管家): follow rAthena / original client, no invented rules; drop custom item/gacha/shop limits. Codex v1 killed mid-run at ~10:45, nothing committed or pushed. Partial diff kept at E:\codex-task-data\sg-impl\aborted-v1.diff; worktree reset to 1ec2bd36.
 
