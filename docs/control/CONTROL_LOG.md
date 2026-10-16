@@ -1,3 +1,5 @@
+## 2026-10-16 08:39:26 (UTC+8) G8L-112 DEPLOY START FxOff: restore ops/ro-stack/stack.config.psd1 from deployFxOn backup (F158C85F; removes WebTestFixtureCommandsEnabled). Only this file backed up (current 0072D493 -> deployFxOff\backup). Detached dashboard restart. No open 211 deploy.
+
 ## 2026-10-16 08:38:15 (UTC+8) G8L-211 PUSH RESULT fix/G8L-211-position-snapback 8fe79746..3a131c8f
 
 Fast-forward. No merge/deploy/reviews by me. NOTE deploy gate: with periodic reload removed, cold fields (levels/exp, skill points, farm stats, quest/mail domains, item metadata) stay frozen in delta mode until Native pushes them (step 6); result wake needs Native PA_RESULT_V2 <char_id>.
