@@ -1,3 +1,9 @@
+### 2026-10-16 12:15 +08 G8L-193: DEPLOY NoConsume import item_db START
+- Item: prod ro-stack\.local\ro-stack\rathena\db\import\item_db.yml 19,665 B sha256 0BD324A7... -> stage 21,282 B sha256 06D631CD... (g193-ammo\NoConsume\stage-item_db.yml).
+- Change: Flags/NoConsume: true merged into the existing entries of the 51 ammo ids from broken-override-item_db.yml (601,602,1750-1770,1772-1776,13200-13202,13208,13210-13222,13228-13232,1200000). 49 added, 601/602 already had it. +98 lines only, 63 entries kept, no duplicates, no Imports change; db/re untouched.
+- Backup only this file to g193-ammo\NoConsume\backup. Detached worker run.ps1: prod ops\ro-stack\restart-map.ps1 -Action restart; check map log 6415/12982/9959 + import 63, UDP 39110, ports 3307/5122/6122/6901/8788, health 200, 41 IDLE_READY; item load fail -> restore backup + restart. Old map PID 16812. Approval: standing grant + 專案管家 12:02.
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:12:54 +08 G8L-193: ROLLBACK item_db NOTE DB 41 ACTIVE (RESULT f4999ae6a)
 - Read-only DB check (SET SESSION TRANSACTION READ ONLY): persistent_agent_state runtime_state ACTIVE = 41 (only state present). Map PID 16812, UDP 39110 owner 16812.
 - Linear backfill: START = comment 929fa372, RESULT = comment 2c051bcb (both posted 12:10-12:11).
