@@ -85,6 +85,15 @@ test('r14e7 currentCharacterLiveSnapshot reads only the trusted mirror, missing 
   } finally {relay.stop();}
 });
 
+test('r14e7 inactive/unknown supply stage preserves the existing title-stage allowlist', () => {
+  for (const stage of ['IDLE', 'route', 'unknown', null]) {
+    const patch = D.project({supply: {stage}}, 7, {running: false, derived: {runtimePhase: 'IDLE'}});
+    assert.equal(patch.derived.supplyPhase, null);
+    assert.equal(patch.running, undefined);
+    assert.equal(label({running: false, derived: patch.derived}), '待機中');
+  }
+});
+
 test('r14e7 N viewers x idle ticks produce zero extra DB reads; push/reconnect changes chat without per-request reads', async () => {
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport});
   const model = createPushReadModel({mirror: id => relay.mirror(id)}); relay.onEvent(e => model.accept(e));

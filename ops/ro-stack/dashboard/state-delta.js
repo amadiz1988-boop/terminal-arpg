@@ -27,7 +27,7 @@
     if (f.cycles !== undefined) derived.cycles = {...previous?.derived?.cycles, ...f.cycles};
     if (f.supply !== undefined) {
       derived.supplyCycle = f.supply == null ? null : {...previous?.derived?.supplyCycle, ...f.supply};
-      derived.supplyPhase = f.supply?.phase ?? (f.supply?.stage ? 'SUPPLY' : null);
+      derived.supplyPhase = f.supply?.phase ?? (['storageAuto', 'sellAuto', 'buyAuto', 'mapRoute'].includes(f.supply?.stage) ? 'SUPPLY' : null);
       if (f.supply?.item !== undefined) derived.supplyItemId = f.supply.item;
       if (f.supply?.amount !== undefined) derived.supplyItemAmount = f.supply.amount;
       if (f.phase === undefined && derived.supplyPhase && derived.supplyPhase !== 'IDLE') out.running = true;
