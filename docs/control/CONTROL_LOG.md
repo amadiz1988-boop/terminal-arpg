@@ -1,3 +1,12 @@
+G8L-211: #55 DEPLOY START map-server only e5a39304 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 18:48 Taipei; open MERGE START/DEPLOY START: none (MERGE RESULT 2b5a02bfb)
+- list: modify C:\Users\Administrator\ghost-island-production\ro-stack\.local\ro-stack\rathena\map-server.exe only (loaded at map start via GhostIslandRO-CanonicalMap task/map-launcher); char/login/dashboard/DB untouched
+- source: Native main e5a39304 = prod bf50202c + #56 + #57 + #55; Release x64 Rebuild, SVNVERSION git_e5a39304cd9c60cf61c6770c8f0b354b87037c6e_dirty0_20261016T104113Z, dirty=0, built 18:45
+- hash: prod 3D2A3BB84C86D3A78EB40A3A06DCF93A347A1F976884288A770F70DA7188A78F -> candidate 2DF5B83A43A537FC9793AD8B1B209DB6D8A23174D5CA639918C5D2169AC67E97
+- backup: E:\codex-task-data\g211-deploy55\G8L211-55-map-20261016\prev\.local\ro-stack\rathena\map-server.exe (3D2A3BB8 verified) + restart-map own .bak
+- old map pid 25020 session 0 (task GhostIslandRO-CanonicalMap, Running); preflight OK; ACTIVE before 79; stress test servers all stopped (only prod map running)
+- method: restart-map.ps1 -Action restart -CandidatePath/-CandidateSha256 detached hidden; checks UDP 39110, TCP 3307/5122/6122/6901/8788, /api/health 200, ACTIVE equal; watch 10 min; rollback only on real outage
+
 G8L-211: PROMPT6 PAUSE-2 (resumable, whole chain) model=gpt-6.1-sol effort=high
 - time: 2026-10-16 18:46 Taipei; PROMPT6 codex had self-resumed at 18:35; paused per 專案管家 18:02 until #55+#211 deploy+acceptance
 - stopped between rounds (worst-n1000-r2 cleanup.json: map 20332/char 29112/login 40492 graceful exit 0): coordinator 27600, phase6 14164, then run6.ps1 21900, cmd 50096, codex node 28268, codex 27212; runs/ untouched; stress ports free; only prod map-server 25020 remains
