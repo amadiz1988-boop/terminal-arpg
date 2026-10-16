@@ -1,3 +1,15 @@
+## 2026-10-16T23:40:06+08:00 | G8L-211 | START 編碼更正
+
+不確定事項：Production preload 15.7 秒分段尚未量測，下一次正式重啟再觀察。
+model=gpt-6.1-sol effort=high；來源 E:/codex-task-data/g211-fixC/run9.ps1 的 codex exec 命令列。
+工作：依 PROMPT9 修正舊連線釋放誤刪較新進場基線，補指定交錯回歸；I-18 加入 preload 與首次 SQL 時間日誌。
+分支：fix/G8L-211-stream-waiting；已知且已推送產品 SHA=a7dfb132b56391e3499baad9ea1f543f8c607126。
+推送：本輪產品提交尚未執行；前筆 START 日誌 c0b32fe6d47e24db22d6fd6d598ea346c8277366 已推送且已同步 Linear，但 PowerShell 至 Python 的編碼導致中文變成問號。本筆新增原文更正，保留前筆紀錄。
+部署：禁止；Browser、合併與 Gate2 第 5 項調整均不執行。
+測試：先 RED 重現，再執行指定 notify suite、vitest、lint、no-state-polling、changed-file structure budget。
+下一步：最小修正、保存命令與結果至 R9.md，正常 commit／push 至既有任務分支並核對遠端 SHA。
+待決策：無；全專案進行中分支數未確認。
+
 ## 2026-10-16 23:39:46 (UTC+8) G8L-285 PUSH RESULT OK feat/G8L-285-combat-frame = b9965a5dd83a3daebcee605ff920c753f186a7fa (ff from 30527fc), PR #61 comment issuecomment-6219042808 model=claude-sonnet-5-5 medium
 
 ## 2026-10-16T23:39:35+08:00 | G8L-211 | START round9
