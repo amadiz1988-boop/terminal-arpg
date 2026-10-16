@@ -1,3 +1,9 @@
+G8L-211 HOTFIX DEPLOY START (model=gpt-6.1-sol effort=high)
+deploy id G8L211-HF1-754a2f8-20261016-1949; source fix/G8L-211-push-partial-state 754a2f82ba7c5edc8f2b5cc4546c66a268a0c82a (pushed, no force; 0df0d9c8 + review fixes).
+review: gpt-6.1-sol high on remote 0df0d9c8 -> FAIL with 2 MAJOR + 1 MINOR, all FIX_MINIMAL, all fixed in 754a2f82: (1) failure report bypassed by canary telemetry whitelist -> dedicated report POST for every account; (2) deaths showed 0 -> always "—"; (3) map without coords -> "—" (was "(0, 0)").
+files (7, single-item, approved scope): ops/ro-stack/{dashboard-push-read-model.mjs, dashboard.mjs, dashboard/app.js, dashboard/index.html (cache version), dashboard/state-delta.js, web-experience/action-labels.mjs, web-experience/action-registry.json}; base manifest = PROD hashes (== 095a75d5; registry differs only by CRLF); backup PROD\deploy-backups\<id>\prev; dashboard restart (detached worker, dashboard-service.ps1 stop -> Start-ScheduledTask); dry run PASS, no blockers.
+local verify on 754a2f82: test:g211-notify exit 0, check:no-state-polling 0, lint 0, vitest 326/326, first-packet 8/8 (red on 095a75d5).
+
 G8L-211 HOTFIX PUSH START/RESULT (model=gpt-6.1-sol effort=high)
 branch fix/G8L-211-push-partial-state from main 095a75d5 -> pushed 0df0d9c8679142be50a84c99eb893c4e9708b016 (no force). PR slots full: PR + merge follow later (no PR closed).
 scope (Web only, no DB read, no notify port): state-delta.js project + dashboard-push-read-model.mjs map every Native full field (name/job/lv/exp/nxt/skp/kills/farm.gainB/gainJ, map/x/y/hp/sp/zeny/weight/stats/inv) to screen fields; /api/state entry omits live fields until the mirror has a full; client merge never blanks shown values (incl. map/coords); counters guarded, deaths "—", LOG title "—" until position; failed render -> console + safety-net miss line (state_push_apply_failed registered), no reconnect; cache version bumped (index.html).
