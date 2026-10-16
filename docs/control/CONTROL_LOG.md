@@ -1,3 +1,6 @@
+G8L-211 RULING 23:07 APPLIED: ROUND8 RESTART + I-18 TIMING PR START (model=gpt-6.1-sol effort=high)
+Round8 restarted (killed its own pids 47988,34436,8288,31612,38604,24876,48488,51020,19960 at ~1 min, no commits): 2 MAJORs, then item 5 four-segment timing x20 (POST/Native/push/render), minimal fix, no screen update from POST, stop+report if Native. Item 6: 1 session/viewer accepted, rule written to GATE2 (RULING-2307.md). I-18: log-only startup timing preload->first SQL, small PR from main, not touching #219 files. No merge/deploy.
+
 G8L-211 #219 ROUND8 START (model=gpt-6.1-sol effort=high)
 Round8 on d60a69bbc: fix r7 MAJORs (read-model :88 stale cache after last viewer, :106 baseline rebuild after epoch switch) + regression tests; item 5 Web submit->SSE >=20 runs p50/p95 + breakdown, fix if Web; item 6 share session check only if safe, else document. Then sol-high r8 + gate2 run4 chained. No browser/merge/deploy.
 
