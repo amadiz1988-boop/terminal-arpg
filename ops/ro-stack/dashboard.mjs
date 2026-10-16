@@ -1,3 +1,4 @@
+import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
 import {jobChangePayload, parseJobChangeReceipt} from './dashboard/job-change-contract.mjs';
@@ -463,7 +464,6 @@ const stateSseBroker = new StateSseBroker({
 });
 persistentAgentResultWake.listen(() => stateSseBroker.wake());
 let rathenaMapCachePromise = null;
-let publicHealthCache = { at: 0, value: null, pending: null };
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const rankingClassIds = new Set([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
 const rankingCacheDurationMs = 60000;
@@ -10265,48 +10265,7 @@ async function queueSkillAutomation(account, input) {
   );
 }
 
-async function testPort(portNumber) {
-  return await new Promise((resolve) =>
-    import('node:net').then(({ createConnection }) => {
-      const socket = createConnection({ host: '127.0.0.1', port: portNumber });
-      const done = (v) => {
-        socket.destroy();
-        resolve(v);
-      };
-      socket.setTimeout(500, () => done(false));
-      socket.once('connect', () => done(true));
-      socket.once('error', () => done(false));
-    }),
-  );
-}
-async function serviceHealth() {
-  const [database, login, character, map] = await Promise.all(
-    [3307, 6901, 6122, 5122].map(testPort),
-  );
-  const online = Number(
-    await sql('SELECT COUNT(*) FROM `char` WHERE online=1;').catch(() => 0),
-  );
-  return { database, login, character, map, onlinePlayers: online };
-}
-async function publicWorldHealth() {
-  const now = Date.now();
-  if (publicHealthCache.value && now - publicHealthCache.at < 1000)
-    return publicHealthCache.value;
-  if (publicHealthCache.pending) return await publicHealthCache.pending;
-  publicHealthCache.pending = serviceHealth().then((services) => ({
-    online:
-      services.database && services.login && services.character && services.map,
-    onlinePlayers: services.onlinePlayers,
-  }));
-  try {
-    const value = await publicHealthCache.pending;
-    publicHealthCache = { at: Date.now(), value, pending: null };
-    return value;
-  } catch (error) {
-    publicHealthCache.pending = null;
-    throw error;
-  }
-}
+const { serviceHealth, publicWorldHealth } = createWorldHealth({ sql });
 
 // OPENKORE_WEB_REACHABLE = NO.
 // The production Web backend no longer has ANY capability to create, spawn,
