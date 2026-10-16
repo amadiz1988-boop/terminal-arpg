@@ -14,7 +14,7 @@ const REPORT_REASONS = [
 ];
 
 const rows = new Map();
-let cursor = null, open = false, pendingVoiceId = null, active = false, inFlight = false;
+let cursor = null, open = false, pendingVoiceId = null, active = false, inFlight = false, generation = 0;
 
 const $ = (selector) => document.querySelector(selector);
 const status = (text) => {
@@ -233,10 +233,11 @@ async function poll() {
   }
   active = true;
   inFlight = true;
+  const entryGeneration = generation;
   try {
     const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`;
     const data = await request(`/api/social/voice-feed${query}`);
-    if ($('#game')?.classList.contains('hidden') !== false) return;
+    if (entryGeneration !== generation || $('#game')?.classList.contains('hidden') !== false) return;
     const reason = data.capability?.reason ?? null;
     if (FEATURE_CLOSED.has(reason)) {
       setOpen(false);
@@ -252,11 +253,12 @@ async function poll() {
       }
     }
   } catch (error) {
+    if (entryGeneration !== generation) return;
     // Logged out, no character or offline server: keep the closed state.
     if (error.status === 401 || error.status === 409) setOpen(false);
     cursor = null;
   } finally {
-    inFlight = false;
+    if (entryGeneration === generation) inFlight = false;
   }
   // Native #55 voice push pending. Next user open/resume reads once.
 }
@@ -267,7 +269,8 @@ function start() {
   const game = $('#game');
   if (game) new MutationObserver(() => {
     if (game.classList.contains('hidden')) {
-      active = false; cursor = null; setOpen(false);
+      generation++; inFlight = false;
+      active = false; cursor = null; pendingVoiceId = null; setOpen(false);
     } else if (!active) void poll();
   }).observe(game, {attributes: true, attributeFilter: ['class']});
   // TODO(#55): reserved authoritative voice-feed body; never refetch on push.

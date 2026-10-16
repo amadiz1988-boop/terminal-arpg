@@ -38,7 +38,8 @@ function fixture(post = async () => ({})) {
   vm.runInContext(app.slice(start, end), c);
   const frame = (type, seq, rev, phase, epoch = 'native.a', cid = 7) => client.handle(type,
     {cid, seq, epoch, f: {rev, phase, mode: phase === 'IDLE' ? 'PERSISTENT_IDLE' : 'AUTO_FARM'}});
-  return {c, query, timers, frame, command: data => c.commandEvent({data: JSON.stringify(data)})};
+  return {c, query, timers, frame, gone: (seq, epoch = 'native.a') => client.handle('gone', {cid: 7, seq, epoch}),
+    command: data => c.commandEvent({data: JSON.stringify(data)})};
 }
 const controller = (revision, running, charId = 7) => ({charId, revision,
   actions: {startFarm: !running, stopFarm: running}, actionBlockers: {}});
@@ -77,6 +78,32 @@ test('F1 newer Native full/delta supersedes older same-character controller acti
 });
 
 const flush = async () => {await Promise.resolve(); await Promise.resolve();};
+test('R1 full with controller actions -> gone -> new full invalidates old permissions and keeps offline controls locked', () => {
+  for (const running of [false, true]) {
+    const h = fixture();
+    h.frame('full', 1, 10, running ? 'AUTO_FARM' : 'IDLE');
+    h.c.applyAutomationController(controller(10, running));
+    assert.equal(h.query('#start').disabled, running);
+    assert.equal(h.query('#stop').disabled, !running);
+    assert.equal(h.gone(2), 'gone');
+    assert.equal(h.c.lastState.derived.runtimePhase, 'OFFLINE');
+    assert.equal(h.c.lastState.ownership, undefined, 'gone removes the previous controller');
+    assert.equal(h.query('#start').disabled, true, 'non-resident cannot start');
+    assert.equal(h.query('#stop').disabled, true, 'non-resident cannot stop');
+    h.c.applyAutomationController(controller(999, true));
+    assert.equal(h.query('#stop').disabled, true, 'late online response ignored');
+    // Same epoch/revision still needs a new controller after the offline lifecycle.
+    h.frame('full', 3, 10, running ? 'IDLE' : 'AUTO_FARM');
+    assert.equal(h.query('#start').disabled, !running);
+    assert.equal(h.query('#stop').disabled, running);
+    const gated = controller(10, !running);
+    gated.actions = {startFarm: false, stopFarm: false};
+    h.c.applyAutomationController(gated);
+    assert.equal(h.query('#start').disabled, true, 'fresh server gate retained');
+    assert.equal(h.query('#stop').disabled, true);
+  }
+});
+
 test('F2 QUEUED automation follows the original pushed terminal even before POST, without another state push', async () => {
   for (const status of ['REJECTED', 'FAILED', 'CANCELLED', 'CONFIRMED'])
     for (const early of [false, true]) for (const withController of [false, true]) {

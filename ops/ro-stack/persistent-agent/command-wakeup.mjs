@@ -58,9 +58,10 @@ export function createCommandResultWakeReceiver(value = process.env.PERSISTENT_A
       listeners.add(callback);
       return () => listeners.delete(callback);
     },
-    subscribe() {
+    subscribe(characterId = null) {
       let pending = false, resolveWait, timer;
-      const wake = () => {
+      const wake = (hint) => {
+        if (characterId !== null && hint?.characterId != null && Number(hint.characterId) !== Number(characterId)) return;
         pending = true;
         if (resolveWait) { const resolve = resolveWait; resolveWait = undefined; clearTimeout(timer); resolve(); }
       };

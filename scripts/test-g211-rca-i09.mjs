@@ -1,10 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {EventEmitter} from 'node:events';
+import {runInNewContext} from 'node:vm';
 import {waitForCommandResult} from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 import {createCommandResultWakeReceiver} from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
 
 const account = {accountId: 2, characterId: 7};
 const id = 'supply-policy-command';
+function memoryReceiver() {
+  const socket = new EventEmitter();
+  socket.bind = socket.unref = socket.close = () => {};
+  const source = readFileSync(new URL('../ops/ro-stack/persistent-agent/command-wakeup.mjs', import.meta.url), 'utf8')
+    .replace("import { createSocket } from 'node:dgram';", '').replaceAll('export function', 'function');
+  const receiver = runInNewContext(`${source}; createCommandResultWakeReceiver(12345)`,
+    {createSocket: () => socket, setTimeout, clearTimeout});
+  let subscriptions = 0;
+  const subscribe = receiver.subscribe;
+  receiver.subscribe = (...args) => {
+    const subscription = subscribe(...args);
+    subscriptions++;
+    return {...subscription, close() {subscription.close(); subscriptions--;}};
+  };
+  return {receiver, subscriptions: () => subscriptions,
+    fire: text => socket.emit('message', Buffer.from(text), {address: '127.0.0.1'})};
+}
 function wakeFixture() {
   let pending = false, resolve, closed = 0, listener = false;
   return {
@@ -100,4 +120,39 @@ test('I-09 timer expiration is distinguishable from a result hint, including ear
   await waitForCommandResult({resultWake: {subscribe: () => ({wait: async () => false, close() {}})},
     getOwnershipCommand: async () => {reads++; return {status: 'QUEUED'};}}, account, 7, id);
   assert.equal(reads, 1);
+});
+
+test('P1 actual receiver filters V2 per waiting character and retains V1 broadcast compatibility', async () => {
+  const h = memoryReceiver(), reads = new Map(), status = new Map([[7, 'QUEUED'], [8, 'ACCEPTED']]);
+  const deps = {resultWake: h.receiver, timeoutMs: 500,
+    getOwnershipCommand: async (a, charId, commandId) => {
+      assert.equal(a, account); assert.equal(commandId, `command-${charId}`);
+      reads.set(charId, (reads.get(charId) ?? 0) + 1);
+      return {commandId, status: status.get(charId)};
+    }};
+  const a = waitForCommandResult(deps, account, 7, 'command-7');
+  const b = waitForCommandResult(deps, account, 8, 'command-8');
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  try {
+    await flush();
+    h.fire('PA_RESULT_V2 99'); await flush();
+    assert.deepEqual([...reads], [[7, 1], [8, 1]], 'unrelated V2 does not reread any waiter');
+    status.set(7, 'CONFIRMED');
+    h.fire('PA_RESULT_V2 7'); await flush();
+    assert.deepEqual([...reads], [[7, 2], [8, 1]], 'A hint cannot reread B');
+    assert.equal((await a).status, 'CONFIRMED');
+    assert.equal(h.subscriptions(), 1);
+    h.fire('PA_RESULT_V2 7'); await flush();
+    assert.equal(reads.get(7), 2, 'terminal subscription removed');
+    assert.equal(reads.get(8), 1);
+    h.fire('PA_RESULT_V1'); await flush();
+    assert.equal(reads.get(8), 2, 'V1 still authorizes pending waiters to reread');
+    status.set(8, 'REJECTED');
+    h.fire('PA_RESULT_V2 8');
+    assert.equal((await b).status, 'REJECTED');
+    assert.equal(reads.get(8), 3);
+    assert.equal(h.subscriptions(), 0);
+    h.fire('PA_RESULT_V1'); await flush();
+    assert.deepEqual([...reads], [[7, 2], [8, 3]]);
+  } finally {h.receiver.close(); await Promise.allSettled([a, b]);}
 });

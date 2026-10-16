@@ -328,7 +328,8 @@
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
-          const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false, partial: true };
+          const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false, partial: true,
+            removed: [['ownership'], ['automationControllerEpoch']] };
           remember(offline); apply(offline, { type, seq: last });
           return 'gone';
         }
@@ -603,7 +604,7 @@
     return true;
   }
   function currentAutomationController(state, controller = state?.ownership, epoch = state?.automationControllerEpoch) {
-    if (!controller) return null;
+    if (!controller || state?.derived?.runtimePhase === 'OFFLINE') return null;
     const native = state?.automationNative, cid = state?.character?.charId;
     if (cid !== undefined && Number(controller.charId) !== Number(cid)) return null;
     if (native && (epoch !== native.epoch ||
@@ -618,8 +619,9 @@
     const controller = currentAutomationController(state);
     const actions = controller?.actions, blockers = controller?.actionBlockers ?? {};
     const activeTask = taskInProgress(state?.derived);
-    query('#start').disabled = actions ? actions.startFarm !== true : activeTask || Boolean(state?.running);
-    query('#stop').disabled = actions ? actions.stopFarm !== true : activeTask || !state?.running;
+    const offline = state?.derived?.runtimePhase === 'OFFLINE';
+    query('#start').disabled = offline || (actions ? actions.startFarm !== true : activeTask || Boolean(state?.running));
+    query('#stop').disabled = offline || (actions ? actions.stopFarm !== true : activeTask || !state?.running);
     query('#start').title = blockers.startFarm ? message(blockers.startFarm) : '';
     query('#stop').title = blockers.stopFarm ? message(blockers.stopFarm) : '';
     query('#automationNotice').textContent = rejected

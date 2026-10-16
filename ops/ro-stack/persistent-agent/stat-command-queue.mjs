@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 export async function waitForCommandResult({ getOwnershipCommand, resultWake, timeoutMs = 12000 }, account, charId, commandId) {
   // Subscribe before reading: a result committed during that read must not be lost.
   // Hints only trigger an authorized read of this command; they never prove success.
-  const subscription = resultWake?.subscribe();
+  const subscription = resultWake?.subscribe(charId);
   const deadline = performance.now() + Math.max(0, Math.min(12000, timeoutMs));
   try {
     let command = await getOwnershipCommand(account, charId, commandId);
