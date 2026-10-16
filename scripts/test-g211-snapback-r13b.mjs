@@ -59,7 +59,7 @@ function fixture() {
   c.stateDeltaClient = deltaContext.StateDelta.createDeltaClient({ getState: () => c.lastState, apply: record, fullState: record, reconnect() {}, flashSupply() {} });
   vm.runInContext(slice('// Belt for the inert root', 'function stateStreamHealthy()'), c);
   vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
-  vm.runInContext(slice('function openStateStream(', 'async function loadEventsOnce'), c);
+  vm.runInContext(slice('function openStateStream(', 'function setCharacterHeader'), c);
   vm.runInContext('openStateStream()', c);
   const fire = (type, data) => streams.at(-1).listeners[type]?.({ data: JSON.stringify(data), lastEventId: '' });
   const live = () => timers.filter((t) => t.live);
@@ -344,7 +344,7 @@ function lockedReaders() {
     reportWebActivityPresence() {}, reportWebPresence: async () => {}, beginLatencyInteraction: () => null, completeLatencyInteraction() {},
     webLatencyTrace: {}, restartCombatDelivery() {}, combatStreamAvailable: () => false, recoverCombatStream: async () => {},
   });
-  vm.runInContext(slice('function restartStatePolling(', 'async function loadEventsOnce'), c);
+  vm.runInContext(slice('function restartStatePolling(', 'function setCharacterHeader'), c);
   vm.runInContext(slice('async function refreshOnce(', 'function applyGameEntryLeanState'), c);
   vm.runInContext(slice('async function reconcileFarmTargetAfterNonJsonResponse(', 'function '), c);
 

@@ -69,7 +69,7 @@ function controlFixture() {
   load(c,'async function loadSocialOnce()', 'function parseFld2');
   load(c,'function showStateStreamTaken', "$('#stateStreamTakenContinue')?.addEventListener");
   load(c,'function closeStateStream()', '// G8L-211: pushed full');
-  load(c,'function openStateStream(', 'async function loadEventsOnce()');
+  load(c,'function openStateStream(', 'function setCharacterHeader');
   return {...h,timers,streams};
 }
 
@@ -80,12 +80,11 @@ function deliver(r, stream) {
     if (type && data) stream.listeners[type]?.({data});
   }
 }
-for (const empty of [false, true]) test('r7 A-R1 ring replay restores authority before a new events read, empty='+empty, async()=>{
+for (const empty of [false, true]) test('r7 A-R1 ring replay restores authority before another cold projection, empty='+empty, async()=>{
   const h=controlFixture(), c=h.c;
   Object.assign(c,{eventPollActive:false,eventPollRestartRequested:false,nativeLogGeneration:1,eventPollFailures:0,
     eventApiUrl:()=>'/api/events',eventPollInterval:()=>1000,combatStreamActive:false});
   for(const n of ['updateNativeLogMap','renderNativeCombatDelta','renderNativeLogFreshness','renderEventDelta','renderGameplayLogDelta'])c[n]=()=>{};
-  load(c,'async function loadEventsOnce()', 'function setCharacterHeader');
   const b=brokerFixture({loadState:()=>new Promise(()=>{})});
   try {
     vm.runInContext('openStateStream()',c);
@@ -98,8 +97,7 @@ for (const empty of [false, true]) test('r7 A-R1 ring replay restores authority 
     assert.equal(frames(resumed,'full').length,0);
     assert.equal(frames(resumed,'delta').length,empty?0:1);
     deliver(resumed,h.streams.at(-1));
-    const pending=vm.runInContext('loadEventsOnce()',c);
-    h.resolve({interest:'COMBAT_PAGE',lines:[],live:{hp:10,cold:'kept',domainRevisions:{vitals:10}}}); await pending;
+    c.lastState = {...c.lastState, ...h.client.authoritative({derived:{hp:10,cold:'kept',domainRevisions:{vitals:10}}})};
     assert.equal(c.lastState.derived.hp,empty?20:30);
     assert.equal(c.lastState.derived.cold,'kept');
     assert.equal(h.client.lastId(),empty?'e1:1':'e1:2');

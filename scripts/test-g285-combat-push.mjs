@@ -1,0 +1,231 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import vm from 'node:vm';
+import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
+import { createCombatLog, combatEventLine } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
+import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+import { base, events, item, gap, epoch } from './fixtures/g285-combat-frame.mjs';
+
+const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+const app = read('ops/ro-stack/dashboard/app.js');
+function extract(name) {
+  const start = app.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, name);
+  return app.slice(start, app.indexOf('\n}', start) + 2);
+}
+function rig() {
+  const transport = new FakeTransport(), relay = new PaNotifyRelay({ transport });
+  let reads = 0;
+  const broker = new StateSseBroker({ relay, changeCheckMs: 600000, heartbeatMs: 600000,
+    loadState: async () => { reads++; throw Error('DB/API forbidden'); } });
+  broker.applySettings({ delta: true });
+  function open(extra = {}) {
+    const response = Object.assign(new EventEmitter(), { frames: [], writeHead() {},
+      write(frame) { this.frames.push(frame); return true; }, end() {} });
+    broker.subscribe({ response, accountId: 2000001, characterId: 150001,
+      optIn: true, token: 'page.a', request: { url: '/api/state-stream?combat=base' }, ...extra });
+    return response;
+  }
+  return { transport, relay, broker, open, reads: () => reads,
+    close() { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop(); } };
+}
+
+test('relay and broker pass combat before full, during resync and after gone without changing state seq', () => {
+  const h = rig();
+  try {
+    const r = h.open(), viewer = [...h.broker.viewers][0];
+    assert.ok(viewer.wantFull);
+    h.transport.emit(base());
+    assert.equal(h.relay.channels.get(150001).seq, 0);
+    h.transport.emit(full(10, {}, epoch, 150001));
+    h.relay.resync(h.relay.channels.get(150001), 'gap', 11, 12);
+    h.transport.emit(events([item(1)]));
+    h.transport.emit({ v: 1, t: 'gone', cid: 150001, epoch, seq: 11 });
+    h.transport.emit(gap(2, 3));
+    const combat = r.frames.filter(f => f.includes('event: combat\n'));
+    assert.equal(combat.length, 3);
+    assert.ok(combat.every(f => !/^id:/m.test(f)), 'combat never changes state Last-Event-ID');
+    assert.equal(h.relay.channels.get(150001).seq, 11);
+    assert.equal(h.reads(), 0);
+    const before = combat.length;
+    h.transport.emit(base({ cid: 999 }));
+    assert.equal(r.frames.filter(f => f.includes('event: combat\n')).length, before);
+  } finally { h.close(); }
+});
+
+test('same-token combat connect sends SUB again, preserves refs, and TAKEN cannot resubscribe', () => {
+  const h = rig();
+  try {
+    h.open();
+    const old = [...h.broker.viewers][0];
+    h.open({ resume: true });
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
+    assert.equal(h.relay.channels.get(150001).refs, 1);
+    assert.equal(h.relay.resubscribeCombat(150001, 'wrong'), false);
+    h.transport.taken(150001, 'page.a');
+    const count = h.transport.calls.length;
+    assert.equal(h.relay.resubscribeCombat(150001, 'page.a'), false);
+    h.open({ resume: true });
+    assert.equal(h.transport.calls.length, count);
+    assert.ok(old.closed);
+    assert.equal(h.reads(), 0);
+  } finally { h.close(); }
+});
+
+test('combat resubscription writes real SUB on the TCP transport, never SNAP', () => {
+  const writes = [], sockets = [];
+  const transport = new TcpHubTransport({ port: 39112, connect: () => {
+    const socket = Object.assign(new EventEmitter(), { setNoDelay() {}, setEncoding() {},
+      write(line) { writes.push(line.trim()); return true; }, destroy() {}, end() {} });
+    sockets.push(socket); return socket;
+  } });
+  const relay = new PaNotifyRelay({ transport });
+  try {
+    transport.start();
+    relay.subscribe(150001, 'page.a');
+    sockets[0].emit('connect');
+    assert.equal(relay.resubscribeCombat(150001, 'page.a'), true);
+    assert.deepEqual(writes.filter(x => x.startsWith('SUB')), ['SUB 150001 page.a', 'SUB 150001 page.a']);
+    assert.ok(!writes.some(x => x.startsWith('SNAP')));
+  } finally { relay.stop(); }
+});
+
+test('explained replay gaps continue; missing base and unexplained jumps request one event-driven rebuild', () => {
+  const rows = [], markers = []; let subs = 0;
+  const log = createCombatLog({ renderEvent: (row, replay) => rows.push({ row, replay }),
+    renderMarker: (entry, replay) => markers.push({ ...entry, replay }), requestBase: () => subs++ });
+  const ctx = { characterId: 150001, generation: 1, taken: false };
+  log.handle(events([item(1)]), ctx);
+  log.handle(events([item(2)]), ctx);
+  assert.equal(subs, 1);
+  log.handle(base({ replay: 4 }), ctx);
+  log.handle(gap(1, 2), ctx);
+  log.handle(events([item(3, { replay: true }), item(4, { replay: true })]), ctx);
+  assert.equal(subs, 1, 'explained gap does not restart replay');
+  assert.equal(markers[0].count, 2);
+  assert.equal(markers[0].replay, true);
+  assert.equal(rows.length, 2);
+  log.handle(events([item(6)]), ctx);
+  assert.equal(subs, 2);
+  log.handle(events([item(8)]), ctx);
+  assert.equal(subs, 2, 'one request while waiting for new base');
+  log.handle(base({ replay: 0 }), ctx);
+  log.handle(events([item(9)]), { ...ctx, taken: true });
+  assert.equal(subs, 2);
+});
+
+class Node {
+  children = []; dataset = {}; textContent = ''; className = '';
+  classList = { add() {}, contains: () => false, toggle() {} };
+  append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+  get childElementCount() { return this.children.length; }
+  get firstElementChild() { return this.children[0]; }
+  get lastElementChild() { return this.children.at(-1); }
+  querySelector(selector) { return selector === 'span' ? this.children[1] : null; }
+  remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); }
+}
+function browser() {
+  const sources = [], nodes = { '#log': new Node(), '#logLatency': new Node() };
+  class Source {
+    listeners = new Map(); readyState = 1;
+    constructor(url) { this.url = url; sources.push(this); }
+    addEventListener(type, fn) { this.listeners.set(type, fn); }
+    emit(type, data) { this.listeners.get(type)?.({ data: JSON.stringify(data) }); }
+    close() { this.readyState = 2; }
+  }
+  const c = vm.createContext({ console, createCombatLog, combatEventLine, URLSearchParams, Date,
+    Promise, EventSource: Source, setTimeout, clearTimeout,
+    document: { hidden: false, createElement: () => new Node() },
+    performance: { now: () => 1 }, $: key => nodes[key],
+  });
+  vm.runInContext(read('ops/ro-stack/dashboard/native-log-presentation.js'), c);
+  const start = app.indexOf('const nativeLogPresentationState =');
+  const presentation = app.slice(start, app.indexOf('function shouldRenderPlayerLog(', start))
+    .replace("import('/combat-log-push.mjs?v=g285-v1')", 'Promise.resolve({ createCombatLog, combatEventLine })');
+  vm.runInContext(`
+    const window = globalThis, authenticated = true, eventLines = [], nativeCombatEventIds = new Set();
+    let nativeLogCharacterId = 150001, nativeLogGeneration = 1, nativeLogMap = 'prt_fild08', nativeLogGroup = '';
+    let nativeLogSyncedAt = 0, nativeLogOccurredAt = 0, eventCursor = null, gameplayLogCursor = null;
+    let gameplayStatusKey = null, nativeCombatEventId = '0', lastEventAt = 0, eventPollFailures = 0;
+    const eventClass = () => '', localize = x => x, mapDisplayName = x => x;
+    const shouldRenderPlayerLog = () => true, renderEventDelta = () => {};
+    const playInterfaceEventSound = () => {}, requestAnimationFrame = () => {}, presentCombatEvent = () => {};
+    const monsterDisplayName = () => '波利', localizedItemDisplayName = () => '道具';
+    ${presentation}
+    let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0;
+    let inventoryLoading = false, pushApplyFailed = false, taken = false;
+    const stateStreamSession = { isTaken: () => taken, connect: () => ({ token: 'page.a', resume: false }) };
+    const stateStreamWaiting = { expireIfDue: () => false, waiting: () => true };
+    const stateStreamResubscribe = { waiting: () => false };
+    const connectionLock = { isLocked: () => false, isExpired: () => false };
+    const stateDeltaClient = { lastId: () => null, lastCid: () => null,
+      handle() { throw Error('combat must bypass state delta client'); } };
+    const currentWebInterest = () => 'combat', webViewerId = 'fixture';
+    const ObservationInterest = { NO_WEB: 'none' }, setInventoryLoading = () => {};
+    ${extract('closeStateStream')}
+    ${extract('requestCombatBase')}
+    ${extract('openStateStream')}
+    openStateStream();
+    this.take = () => { taken = true; };
+    this.reopen = requestCombatBase;
+  `, c);
+  return { c, sources, nodes, async settle() { await vm.runInContext('combatLogReady', c); await Promise.resolve(); } };
+}
+
+test('actual app listener + projection + LOG DOM render combat while state is awaiting full', async () => {
+  const b = browser(); await b.settle();
+  const source = b.sources[0];
+  assert.ok(source.url.includes('combat=base'));
+  source.emit('combat', base({ replay: 1 })); await b.settle();
+  source.emit('combat', events([item(1, { replay: true })])); await b.settle();
+  assert.ok(b.nodes['#log'].children.some(row => row.children[1]?.textContent.includes('造成 37 傷害')));
+  source.emit('combat', gap(2, 3)); await b.settle();
+  source.emit('combat', gap(4, 5)); await b.settle();
+  assert.equal(b.nodes['#log'].lastElementChild.children[1].textContent, '缺 4 行');
+  assert.equal(b.sources.length, 1, 'explained gaps do not reconnect');
+  source.emit('combat', events([item(7)])); await b.settle();
+  assert.equal(b.sources.length, 2, 'unexplained gap opens an explicit base subscription despite waiting full');
+  const count = b.nodes['#log'].children.length;
+  source.emit('combat', events([item(8)])); await b.settle();
+  assert.equal(b.nodes['#log'].children.length, count, 'stale transport cannot append');
+  b.c.take(); b.c.reopen();
+  b.sources[1].emit('combat', base()); await b.settle();
+  assert.equal(b.sources.length, 2, 'TAKEN never auto-SUBs');
+  assert.equal(b.nodes['#log'].children.length, count);
+});
+
+test('LOG source has no events API/DB fallback or legacy combat transport', () => {
+  assert.doesNotMatch(app, /function loadEventsOnce\(|loadEventsOnce\(\)|function eventApiUrl\(|\/api\/events\?|\/api\/combat-stream/);
+  assert.match(read('ops/ro-stack/dashboard/index.html'), /type="module" src="\/combat-frame\.mjs/);
+  assert.doesNotMatch(read('ops/ro-stack/dashboard/combat-log-push.mjs'), /setTimeout|setInterval|fetch\(|\/api\//);
+});
+
+test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows and no reconnects', async t => {
+  const b = browser(), h = rig(), latencies = [];
+  await b.settle();
+  try {
+    const response = h.open(), source = b.sources[0];
+    response.write = wire => {
+      response.frames.push(wire);
+      const type = wire.match(/^event: (.+)$/m)?.[1], data = wire.match(/^data: (.+)$/m)?.[1];
+      if (type && data) source.emit(type, JSON.parse(data));
+      return true;
+    };
+    h.transport.emit(base()); await b.settle();
+    for (let cs = 1; cs <= 64; cs++) {
+      const before = performance.now();
+      h.transport.emit(events([item(cs)])); await b.settle();
+      latencies.push(performance.now() - before);
+    }
+    const rendered = b.nodes['#log'].children.filter(row => row.children[1]?.textContent.includes('造成 37 傷害'));
+    assert.equal(rendered.length, 64);
+    assert.equal(b.sources.length, 1);
+    assert.equal(h.reads(), 0);
+    latencies.sort((a, c) => a - c);
+    t.diagnostic(JSON.stringify({ evidence: 'OFFLINE_ONLY', events: 64, missed: 0, reconnects: 0,
+      p50Ms: latencies[31], p95Ms: latencies[60], maxMs: latencies.at(-1) }));
+  } finally { h.close(); }
+});

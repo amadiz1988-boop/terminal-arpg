@@ -313,7 +313,7 @@ function fixture({ refreshResult = true } = {}) {
   if (!legacyApply) vm.runInContext('applyStateBody = (incoming) => { if (globalThis.__renderFails) throw new Error("render failed"); lastState = Object.assign({}, lastState, incoming); }', c);
   vm.runInContext(slice(legacyApply ? 'const stateDeltaClient =' : 'let pushApplyFailed', 'function reopenStateStream('), c);
   vm.runInContext(slice('function reopenStateStream(', '// Opt-in per-hop trace'), c);
-  vm.runInContext(slice('function openStateStream(', 'async function loadEventsOnce'), c);
+  vm.runInContext(slice('function openStateStream(', 'function setCharacterHeader'), c);
   vm.runInContext('openStateStream()', c);
   const setVisible = (visible) => {
     document.hidden = !visible; document.visibilityState = visible ? 'visible' : 'hidden';
@@ -423,7 +423,7 @@ test('8 [no polling]: entering the quest page loads the full once (its revision 
 
 test('8 [no polling]: app.js has no setInterval / setTimeout that reads the player state, and no restartStatePolling fallback branch', () => {
   assert.ok(!/statePoll\b/.test(appSource), 'the old statePoll timer is gone');
-  const body = slice('function restartStatePolling(', 'async function loadEventsOnce');
+  const body = slice('function restartStatePolling(', 'function setCharacterHeader');
   assert.ok(!/refresh\(\{ full \}\)/.test(body) && !/stateStreamHealthy\(\) \|\| stateStreamSession\.isDegraded/.test(body), 'the 5 s fallback branch is gone');
   assert.match(body, /No 5 s|nothing here reads \/api\/state on a timer/);
   assert.ok(!/addEventListener\('cold'/.test(appSource), 'no cold listener');

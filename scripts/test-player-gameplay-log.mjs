@@ -132,8 +132,9 @@ Object.assign(timeContext, timeContext.GhostIslandNativeLog.createPresentation({
 }));
 const node = timeContext.eventNode('掛機停止指令已確認', at2);
 assert.equal(node.children[0].textContent, '10:01:00');
-assert.match(app, /parameters\.set\('gameplayCursor', gameplayLogCursor\)/);
-assert.match(app, /renderGameplayLogDelta\(data\.gameplayLog\)/);
+assert.doesNotMatch(app, /parameters\.set\('gameplayCursor', gameplayLogCursor\)/);
+assert.doesNotMatch(app, /renderGameplayLogDelta\(data\.gameplayLog\)/);
+assert.match(app, /stream\.addEventListener\('combat'/);
 assert.match(dashboard, /readPlayerGameplayCommands\(\s*sql, account, url\.searchParams\.get\('gameplayCursor'\)/);
 assert.match(dashboard, /gameplayLog,/);
 const combatContext = {
