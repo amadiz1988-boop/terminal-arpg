@@ -1,3 +1,13 @@
+## 2026-10-16 14:29:48 (UTC+8) G8L-211 REVIEW RESULT rv-native-55-r4 Native PR #55 head=d958545c model=gpt-6.1-sol effort=high
+
+logic VERDICT: ISSUES (2 BLOCKER, 2 MAJOR); perf VERDICT: ISSUES (2 BLOCKER, 2 MAJOR). Both reviewers agree:
+- BLOCKER budget does not bound queue scans: blocked/backpressured continuation entries are checked but not charged (src/map/persistent_agent_notify.hpp:970, also :663/:666/:822); per-pass work still grows with watched characters (P1 only partially fixed).
+- BLOCKER IMMEDIATE notifications call emit() directly (persistent_agent_notify.hpp:624, :908, :910): bypass every send budget and carry pending POSITION early, breaking the 300 ms coalesce/budget.
+- MAJOR V2 result-wake adds SQL re-read on cache miss (src/map/persistent_agent_result_wake.inc:29, :46, :63), violates 12:06 no re-read rule.
+- MAJOR (logic) navigation failure path sends stale mode/revision, no PHASE after ROUTE_FAILED CAS (persistent_agent.cpp:5232, :7960-7961; persistent_agent_state.cpp:2062-2063).
+- MAJOR (perf) 1000-char reconnect: first full p95 300 ms, full-bag continuation p95 ~10,500 ms (persistent_agent_notify.hpp:404, :413, :930; matches g211-step6\v5\run-1.log:31).
+PASS: L1 RECOVERY_BLOCKED PHASE (persistent_agent_survival.inc:160-163), L2 (persistent_agent.cpp:8055-8068), P2, safety net log-only / 0-viewer skip / 16 cap, full only on map change/teleport/revive to viewers, state.kills pushed (persistent_agent.cpp:16258-16259, glue :91, test :1568/:1573), no game-content change. Reports: E:\codex-task-data\rv-native-55-r4\{logic,perf}\REVIEW.md. No push/merge/deploy.
+
 ## 2026-10-16T14:27:29.557+08:00 | G8L-211 | RESULT i4-gap-scenarios
 
 G8L-211: i4 rare-scenario gap fill RESULT model=gpt-6.1-sol effort=high. NOT RUN, nothing mutated, no fixture window opened. lib/coord.mjs reports g211-measure busy (codex run5 active); its fixture window (13:58:23-14:25:44) is closed and back to 503, so nothing to reuse. Per scenario: gacha and auction BLOCKED (support sessions denied; player logins stored only for roster accounts 2000188-2000225, non-roster is_test chars have none); trade BLOCKED (no web trade, native needs two game clients); mail BLOCKED (MAIL_TEXT_DISABLED, only auction/system mail); mass-EXP, supplying 1.5s, RECOVERY_BLOCKED NOT_RUN (measure busy; supply/RECOVERY_BLOCKED GM fixtures not in suite yet). Details and candidate non-roster chars: E:\codex-task-data\g211-tools\i4-rare-tests\gap\RESULT.md. Time: 2026-10-16T14:27:29.557+08:00 (Asia/Taipei).
