@@ -1,3 +1,8 @@
+## 2026-10-17 01:33 (UTC+8) G8L-211 RESULT review PR #227 57fbe3c0 VERDICT: CLEAN
+- model=gpt-6.1-sol effort=high. REPORT E:\codex-task-data\rv-web-227\REPORT.md. 0 findings.
+- Prod wiring uses 10 s (dashboard.mjs builds StateSseBroker without heartbeatMs); client window 15000 and lock 30000 unchanged; no polling/DB read per heartbeat; timers cleared on last close, no duplicates; new test fails on 15000.
+- Tests: c8 1/1; 25 heartbeat test files 223/223 (7 notify-port cases skipped by rule); no-polling unexpected 0; diff --check 0; oxlint project config BLOCKED (baseline react-compiler rule), empty config 0 errors. merge-tree on main c6c9107c clean.
+
 ## 2026-10-17 01:27 (UTC+8) G8L-211 START C-1 web overlay time cap (fix/G8L-211-c1-overlay-cap)
 - model=gpt-6.1-sol effort=high
 - Order 專案管家 01:14 item 2: minimal independent Web fix. World-map travel overlay: full-page block capped; after the cap show waiting state, page usable, completion still by push. No re-send, no polling, no /api/state, no reload.
