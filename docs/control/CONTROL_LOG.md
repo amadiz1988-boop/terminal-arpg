@@ -1,3 +1,7 @@
+## 2026-10-16 11:19:39 (UTC+8) G8L-211 RESULT step 6 Native r2 fix - PR #55 @8e5a3f3a - PASS (START 234bed83)
+
+Normal fast-forward push 7392e85..8e5a3f3, no force, PR #55 updated; no merge/deploy/reviews. Commits: 0a413a8 V2 char_id from command row, helper table evicts one entry (no wholesale clear), send after COMMIT; f47b04f full keeps pending inventory slots, all chunks in one flush (200 slots 7900 ms -> 300 ms), farm tick O(N) cold sync removed, patrol owners-only once/s LOG-ONLY (NOTIFY_HOOK_MISS), pc_lostexp/pc_setparam/grind hooks, caches released on unsubscribe; 65ba19d tests+contract; 8e5a3f3 default V1 does no char_id lookup (no table, no row read). Every fix has a test failing on 7392e85c. Sonnet 5.5 medium fix, Opus 5.5 medium verify PASS. Build EXIT 0; Test-PaNotify x3 10093 FAILED=0; wake v1 12/v2 13/junk 12; WireSource 162 FAILED=0; test-result-notification PASS; zero-subscriber 1000x1M provider_calls=0; zero-owner patrol visits=0 at 1000 and 100000 chars. Open: patrol is ~6 int compares/owner/s (linear in viewers; user decides); end-to-end <1 s not measured live. Stray E:\codex-task-datag211-step6s1run-1..3 removed.
+
 ## 2026-10-16 11:19:06 G8L-211 REVIEW START Native #55 r2 @8e5a3f3 logic+perf（六條方向＋10:25 斷線規則＋7392e85c MAJOR a–f）model=gpt-6.1-sol effort=high out=E:\codex-task-data\rv-native-55-r2
 
 ## 2026-10-16 11:17:37 G8L-257 START 試煉腳本最小修正 fix/G8L-257-trial-scripts（只清自己的怪、knight 不累積、變數名 ≤32、hub 地圖設定進追蹤 conf；不動 groups.yml）base d2e117c3 model=gpt-6.1-sol effort=high
