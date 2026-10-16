@@ -1,3 +1,7 @@
+## 2026-10-16 10:12:01 (UTC+8) G8L-257 TEST RESULT rerun 3 (START df1e647d) - NOT_RUN (harness precondition, 0 spins); card stays In Progress
+- Run 3 (spin6c) exited 10:11:28 exit=0. 24/24 cases FAIL in harness: 150111 was left hunting on prt_fild08 by run 2, so tree cases hit HUB_PRECONDITION and afk cases timed out clicking disabled #start. 0 gacha POSTs; tokens untouched. Not a product FAIL.
+- Fix: spin6d.mjs = spin6c + tree case presses 回世界樹 first if not at hub; afk case skips #start if already on an AFK map. Rerun next.
+
 ## 2026-10-16 09:57:34 (UTC+8) G8L-257 TEST START (rerun 3, spin6c) 6-machine gacha spin + X, 150111 (is_test=1), 1280 and 390, model=Grok Bot executor effort=low
 - Preflight: run 2 (spin6b) exited on its own 09:57:18 (exit=0, all harness errors, 0 gacha POSTs). No open DEPLOY START known to me; fixture OFF and stays OFF (150111 already has 150 tokens from 09:31:40 grant).
 - Harness: E:\codex-task-data\g257-spin6\spin6c.mjs (machine chosen by tab buttons, re-enter game before each case). Playwright bundled Chromium, fresh temp profile, headless; never Edge. Only 150111; never 150075, no other players, no DB writes.
