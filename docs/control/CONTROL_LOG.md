@@ -1,3 +1,7 @@
+## 2026-10-16T14:30:38.102+08:00 | G8L-211 | RESULT i4-dashboard-bugs-150145
+
+G8L-211: Dashboard bugs from 150145 grind-target 409 (專案管家 14:28 decision: 不併進 #211，211 上線後再修). Bug A: LEVEL_TOO_LOW is not in the public-error allowlist (dashboard.mjs ~5596-5614), so the player sees 伺服器操作失敗 instead of a level message. Bug B: the map level/availability check (playerWorldMapAvailability, dashboard.mjs 4121-4127) runs only after the relocation fence already confirmed stop_farm and ensureIdleFarmSupplyPolicy rewrote the supply policy (150145: rev 14->15 13:49:11, rev 15->17 13:49:14), so a request that will be refused still stops farming and rewrites supply policy. Model=gpt-6.1-sol effort=high. Time: 2026-10-16T14:30:38.102+08:00 (Asia/Taipei).
+
 ## 2026-10-16 14:29:48 (UTC+8) G8L-211 REVIEW RESULT rv-native-55-r4 Native PR #55 head=d958545c model=gpt-6.1-sol effort=high
 
 logic VERDICT: ISSUES (2 BLOCKER, 2 MAJOR); perf VERDICT: ISSUES (2 BLOCKER, 2 MAJOR). Both reviewers agree:
