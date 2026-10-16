@@ -1,3 +1,14 @@
+## 2026-10-17T00:00+08:00 G8L-211 ROUND9 RESULT
+
+Linear: G8L-211; model=gpt-6.1-sol effort=high.
+Push: feccf9fbc2cea50f315be15c56bd283f6153faa5 on fix/G8L-211-stream-waiting (normal push, no force/amend). Fix: per-admission generation + claim before SUB; release deletes baseline only if no newer admission. Regression r14e8 round9 (RED before, PASS after). I-18 dashboard_startup_timing log (preload_start/end, first_sql_start/end), log only.
+Local: notify 422 PASS/1 SKIP/0 FAIL; vitest 326 PASS; lint PASS; no-state-polling unexpectedCount=0; structure budget changed 4 files PASS (full-repo pre-existing test-gacha-transaction.mjs 868/800 unchanged).
+Re-review sol-high on feccf9fb: VERDICT PASS, no findings (133/133 tests).
+Gate 2 run4 (a7dfb132, wake=0): 1-4 PASS, 6 PASS (19/22), 22:05 PASS; 5 FAIL p50/p95 1031/1090 ms (Native 653/714, push 359/406).
+Prod wake (read-only): prod map log "command wake enabled on 127.0.0.1:39110 (UDP)" -> ON.
+Gate 2 run5 (feccf9fb, wake ON 49190/49191): 1-4 PASS, 6 PASS (19/22), 22:05 PASS; 5 FAIL-NATIVE p50/p95 1029/1074 ms (POST 7.7/8.7, Native 631/698, push 354/417, render 0.18/0.27). Item 5 stopped -> Claude via PM.
+Merge/Deploy/Browser: not executed.
+
 ## 2026-10-16 23:57:38 (UTC+8) G8L-285 MERGE PR #61 squash head 6e3dc6876a40b5f814dc3897ac42f05e043e22d5 -> main d6ec39bcc3a5ece8a2854108e6d8b93ba208ed71 (no deploy). Gate: Codex re-review of b9965a5d PASS 23:48 (sol-high), applies to 6e3dc687 per project manager.
 
 ## 2026-10-16 23:56:03 (UTC+8) G8L-285 PUSH RESULT OK feat/G8L-285-combat-frame = 6e3dc6876a40b5f814dc3897ac42f05e043e22d5 (ff, merge main 7b35c38). PR #61 NOT merged: Codex re-review of b9965a5 not found in E:\codex-task-data\rv-native-61 (newest REPORT.md is the 23:17 FAIL).
