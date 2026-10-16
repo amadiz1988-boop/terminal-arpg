@@ -1,3 +1,7 @@
+## 2026-10-16 10:59 (Taipei) G8L-211 REVIEW START r6
+- PR #211 head 3c56684b（累積 6c0cfd4c..3c56684b）雙審 Codex model=gpt-6.1-sol effort=ultra（logic、perf），read-only worktree，輸出 E:\codex-task-data\rv-web-211-r6\。
+- 驗 r5 MAJOR 修正、09:25 六條方向、10:25 斷線五條、鎖定不打 /api/state、只有可見分頁重連、先 full 再解鎖、中文字串無 ? 損壞。不合併。
+
 ## 2026-10-16 10:59:25 (UTC+8) G8L-211 PAUSE server-guard v2 (START 1e90d7db; user priority change 10:56 via 專案管家) model=gpt-6.1-sol effort=high (Codex exec stopped by Grok Bot executor)
 - Stop point: Codex v2 killed ~10:57 mid-run, before SUMMARY.md, before tests/lint, before any review. WIP committed LOCAL only (--no-verify, untested, not pushed): web fix/G8L-211-server-guard 3078c035 (dashboard.mjs, dashboard/app.js, new item-action-admission.mjs + test-server-command-admission.mjs, callers in scripts) on base 1ec2bd36; native fix/G8L-211-server-guard bad18a79 (clif.cpp/.hpp, npc.cpp, persistent_agent.cpp) on base bf50202c. Codex live after stop: 0 of mine.
 - Part A (read-only, rathena main bf50202c) done: shop buy/sell final zeny+amount checks persistent_agent.cpp:6100-6145, merchant_sell_identity 5857-5869; auction zeny via g8l_auction_core.hpp quote_listing/purchase/order (buyer/fee zeny short), list/fill ownership+quantity persistent_agent.cpp:15084-15136; mail claim owner/state/version/capacity/zeny cap 15179-15199; gacha wallet/cost persistent_agent_gacha.hpp:343,417 + char gacha_draw.inc revision/inventory-hash/weekly counter 56-110. Note: mail item claim takes before-snapshot after pc_additem (15192-15196) - verify.
