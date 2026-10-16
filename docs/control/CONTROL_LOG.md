@@ -1,3 +1,5 @@
+[2026-10-16 11:32 +08] G8L-257 PUSH RESULT PR#57 remote=fc14e4b4 ; REVIEW RESULT rv-57b diff-only CLEAN (harness 37/0)
+
 [2026-10-16 11:31 +08] G8L-257 PUSH START PR ghost-island-rathena#57 branch=fix/G8L-257-prod-game-values sha=fc14e4b4（pin pre-Zeny fixture；harness 37/0；diff review CLEAN rv-57b） model=gpt-6.1-sol effort=high
 
 [2026-10-16 11:27 +08] G8L-211 REVIEW RESULT Native #55 r2 head=8e5a3f3 logic=ISSUES(6 MAJOR) perf=ISSUES(4 MAJOR/1 MINOR) model=gpt-6.1-sol effort=high reports=E:\codex-task-data\rv-native-55-r2. MAJOR: 方向1 換圖/換目標整包推；方向3 巡查無每輪上限；方向5/6 缺證據；重連快照未送真實物品紀錄；移除 reconcile 後補給/回掛機相位無 hook；轉蛋後 INVENTORY 未標記。
