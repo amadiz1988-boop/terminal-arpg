@@ -171,31 +171,26 @@ test('client: a degraded stream triggers zero /api/state polling over a long sim
   assert.deepEqual(h.refreshes, [], 'the fallback poll never fires while degraded');
 });
 
-test('client: degraded keeps the last data, shows the lock overlay (not the AFK status), resubscribes; a full clears it', () => {
+test('client: degraded keeps the last data and open stream without lock or resubscribe; a full clears waiting', () => {
   const h = appFixture();
   h.fire('full', FULL);
   const first = h.streams.at(-1);
   h.refreshes.length = 0;
   h.fire('degraded', DEGRADED);
-  assert.equal(first.closed, true, 'the degraded stream is closed');
-  assert.equal(h.el('#connectionLock').classes.has('hidden'), false, 'r13b: the degraded stream locks the screen');
+  assert.notEqual(first.closed, true, 'the waiting stream remains open');
+  assert.equal(h.el('#connectionLock').classes.has('hidden'), true, 'waiting keeps the screen unlocked');
   assert.equal(h.el('#status').textContent, '待機中', 'the AFK label is not touched');
   assert.equal(h.c.lastState.character.charId, 7, 'the last data stays');
   assert.deepEqual(h.refreshes, [], 'nothing cleared or reloaded');
-  const retry = h.timers.filter((t) => t.live && t.ms < 30_000).at(-1);
-  assert.ok(retry.ms >= 1000 && retry.ms <= 1500, `first retry in ${retry.ms} ms`);
+  assert.equal(h.timers.filter(t => t.live && t.ms < 30_000).length, 0, 'waiting never schedules a reconnect');
   const count = h.streams.length;
-  h.c.openStateStream(); // e.g. a page switch must not bypass the backoff
+  h.c.openStateStream();
   assert.equal(h.streams.length, count);
-  retry.fn();
-  assert.equal(h.streams.length, count + 1, 'the retry reopens the state stream');
   h.fire('degraded', DEGRADED);
-  const second = h.timers.filter((t) => t.live && t.ms < 30_000).at(-1);
-  assert.ok(second.ms >= 2000 && second.ms <= 3000, `second retry in ${second.ms} ms`);
-  second.fn();
-  h.fire('full', FULL);
-  assert.equal(h.el('#connectionLock').classes.has('hidden'), true, 'the full unlocks');
+  assert.equal(h.timers.filter(t => t.live).length, 1, 'duplicate degraded retains the one deadline');
+  h.fire('full', {...FULL, seq: FULL.seq + 1});
+  assert.equal(h.el('#connectionLock').classes.has('hidden'), true);
+  assert.equal(h.timers.filter(t => t.live).length, 0, 'late full cancels waiting');
   h.fire('degraded', DEGRADED);
-  const afterFull = h.timers.filter((t) => t.live && t.ms < 30_000).at(-1);
-  assert.ok(afterFull.ms <= 1500, `the backoff was reset by the full (${afterFull.ms} ms)`);
+  assert.equal(h.timers.filter(t => t.live && t.ms === 30_000).length, 1, 'a new episode gets one fresh deadline');
 });

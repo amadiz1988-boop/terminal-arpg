@@ -159,10 +159,10 @@ test('a last id for another character is ignored and the connect gets a full', a
   assert.equal(frames(same, 'full').length, 0, 'same character: replay');
   assert.equal(frames(same, 'delta').length, 2);
   const other = n.open({ lastEventId: 'e1:3', lastCid: '8', token: 'tok-1-aaaaaa', resume: true });
-  assert.equal(frames(other, 'full').length, 0, 'wait for the new Native full');
+  assert.equal(frames(other, 'full').length, 1, 'mirror immediately supplies a full without replay');
   n.transport.emit(full(6));
   await sleep(10);
-  assert.equal(frames(other, 'full').length, 1, 'another character: no replay');
+  assert.equal(frames(other, 'full').length, 2, 'later Native full also delivered');
   assert.equal(frames(other, 'delta').length, 0);
   closeAll(n.broker);
 });
@@ -308,7 +308,7 @@ test('cross-node takeover through the hub: node B takes the character, node A cl
   for (const { broker, relay } of [A, B]) { closeAll(broker); relay.stop(); }
 });
 
-test('resume against a node that never saw the takeover: the hub answers RESUME with TAKEN', async () => {
+test('resume against a node that never saw the takeover sends SUB and takes the current holder over', async () => {
   const hub = new FakeHub();
   const A = node({ hub, lingerMs: 5 });
   const B = node({ hub, lingerMs: 5 });
@@ -321,10 +321,10 @@ test('resume against a node that never saw the takeover: the hub answers RESUME 
   await sleep(10);
   const late = A.open({ token: 'tok-a-aaaaaa', resume: true });
   await sleep(10);
-  assert.equal(frames(late, 'taken').length, 1, 'the hub says someone else holds it');
-  assert.equal(late.writableEnded, true);
-  assert.equal(hub.holders.get(7).token, 'tok-b-bbbbbb');
-  assert.equal(frames(b, 'taken').length, 0);
+  assert.equal(frames(late, 'taken').length, 0);
+  assert.equal(frames(late, 'full').length, 1);
+  assert.equal(hub.holders.get(7).token, 'tok-a-aaaaaa');
+  assert.equal(frames(b, 'taken').length, 1);
   for (const { broker, relay } of [A, B]) { closeAll(broker); relay.stop(); }
 });
 
@@ -344,7 +344,7 @@ test('resume with nobody holding: the hub grants it', async () => {
   A.relay.stop();
 });
 
-test('hub reconnect re-sends RESUME for the holder; a holder that lost the character meanwhile is told', async () => {
+test('hub reconnect re-sends SUB for the holder and receives a new full', async () => {
   const hub = new FakeHub();
   const A = node({ hub });
   const a = A.open({ token: 'tok-a-aaaaaa' });
@@ -354,9 +354,11 @@ test('hub reconnect re-sends RESUME for the holder; a holder that lost the chara
   hub.holders.set(7, { token: 'tok-other-xxxx', conn: hub.connect() }); // another node took it while we were away
   A.transport.reconnect();
   await sleep(10);
-  assert.equal(A.transport.calls.at(-1)[0], 'RESUME');
-  assert.equal(frames(a, 'taken').length, 1);
-  assert.equal(A.broker.viewers.size, 0);
+  assert.equal(A.transport.calls.at(-1)[0], 'SUB');
+  assert.equal(frames(a, 'taken').length, 0);
+  assert.equal(hub.holders.get(7).token, 'tok-a-aaaaaa');
+  assert.equal(A.relay.mirror(7).seq, 2);
+  closeAll(A.broker);
   A.relay.stop();
 });
 

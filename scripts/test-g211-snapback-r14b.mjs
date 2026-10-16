@@ -319,7 +319,7 @@ test('S7 [F1]: a resubscribe with the same token and a covered Last-Event-ID get
   assert.ok(of(plain, 'heartbeat').length >= 1);
   await sleep(20);
   const forced = resumeAs(true);
-  assert.equal(of(forced, 'full').length, 0, 'cached mirror cannot satisfy a new full request');
+  assert.equal(of(forced, 'full').length, 1, 'valid mirror immediately satisfies a full request');
   r.transport.emit(full(2, MIRROR));
   await sleep(20);
   assert.ok(of(forced, 'full').length >= 1, 'forced: a full is sent');
@@ -428,9 +428,9 @@ test('C2 [F7]: a degraded / gone event while hidden does not reconnect either', 
     const before = h.streams.length;
     h.fire(type, type === 'gone' ? { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 6 } : { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror' });
     assert.equal(h.streams.length, before);
-    assert.equal(h.live().length, 0);
+    assert.equal(h.live().length, type === 'degraded' ? 1 : 0, 'waiting has one hard deadline; gone has no hidden retry');
     h.setVisible(true);
-    assert.equal(h.streams.length, before + 1);
+    assert.equal(h.streams.length, before + (type === 'degraded' ? 0 : 1), 'waiting preserves its transport across visibility');
   }
 });
 
