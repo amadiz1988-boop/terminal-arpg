@@ -1,3 +1,6 @@
+### 2026-10-16 13:13:36 +08 G8L-211: PUSH START #211 r14d 06ea16ee → origin/fix/G8L-211-position-snapback (no force)
+- model=n/a effort=n/a (git push only); FF verified: remote dc5ac7fe is ancestor of 06ea16ee (1 commit).
+
 ## 2026-10-16T13:06:20.664+08:00 | G8L-211 | RESULT i6-reconnect-load
 
 G8L-211: item6 1000-char reconnect snapshot load harness RESULT model=claude-opus-5.5 effort=medium. DONE (harness ready, not run on Native/prod). Files: E:\codex-task-data\g211-tools\i6-reconnect-load\reconnect-load.mjs, mock-hub.mjs, REPORT.md, runs\. Dry-run vs local mock only: N=5 reconnect p50/p95/max 16.3/16.3/16.3 ms PASS; N=5 cold 2 nodes 26.5/26.8/26.8 ms PASS; gone+budget case FAIL as designed. Prod port 39112 refused by guard (SUB takes ownership from live dashboard, so not read-only). Real P2 run needs a TEST map-server on #55 r4+ with ~1000 resident test characters. Result time: 2026-10-16T13:06:20.664+08:00 (Asia/Taipei).
