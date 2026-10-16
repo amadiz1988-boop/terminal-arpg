@@ -1,3 +1,6 @@
+## 2026-10-16 10:45:48 (UTC+8) G8L-211 RESULT server-guard impl v1 (START 6258b0d8) - ABORTED, superseded by user ruling 10:43
+- User 10:43 (via 專案管家): follow rAthena / original client, no invented rules; drop custom item/gacha/shop limits. Codex v1 killed mid-run at ~10:45, nothing committed or pushed. Partial diff kept at E:\codex-task-data\sg-impl\aborted-v1.diff; worktree reset to 1ec2bd36.
+
 ## 2026-10-16 10:38:29 (UTC+8) G8L-257 TEST RESULT run 5 (START 59bc30d8) - PASS 14/14; card -> Done
 - Run 5 (spin6e) exited 10:34:52 exit=0. 150111 only, fixture OFF throughout, 15 POSTs all 202. Never login/char-select in any case.
 - World Tree 1280: m1 PASS, m2 PASS, m3 PASS, m4 PASS, m5 PASS, m6 PASS (spin once, X on result, stays at World Tree).
