@@ -1,3 +1,6 @@
+G8L-211 HOTFIX MERGE RESULT (model=gpt-6.1-sol effort=high)
+PR #218 squash-merged, sha-locked 335ac8a3 -> main head 121f9de37f2339d8e231b55057bebf4d13b42421 ('G8L-211: hotfix first packet and partial push ... (#218)'). Tree of main == 335ac8a3 (git diff empty). Next: single-file deploy of dashboard.mjs from main 121f9de3 (only diff vs prod db0b93a3), re-check 390px, then 413 + acceptance.
+
 G8L-211 HOTFIX MERGE START (model=gpt-6.1-sol effort=high)
 PR #218 fix/G8L-211-push-partial-state -> main (base 095a75d5), head 335ac8a393ca518ea99f94050de749ee8d50dcde; 211 hotfix exception to PR limit (專案管家 20:05). Focused sol-high re-review of db0b93a3..335ac8a3: MAJOR resolved, no new BLOCKER/MAJOR -> PASS. Merge: cursor-github squash, sha-locked to 335ac8a3, title 'G8L-211: ...'. CI status ignored per instruction; local verification in PR body.
 
