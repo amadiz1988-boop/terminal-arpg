@@ -1,3 +1,7 @@
+## 2026-10-16 08:26:04 (UTC+8) G8L-154 PUSH RESULT fix/G8L-154-deploy-item-worker-hang @eee9c271 - PASS
+
+Normal push, new branch; origin ref = eee9c2711f8b063b61c3ab5a9e62569e4e3605e1. PR #214 opened (G8L-154:, base main 0ff92837). Open PRs 6/10. Next: dual Codex Sol Ultra review (logic + perf).
+
 ## 2026-10-16 08:25:32 (UTC+8) G8L-154 PUSH START fix/G8L-154-deploy-item-worker-hang @eee9c271 (base main 0ff92837)
 
 New branch, one commit: add ops/ro-stack/deploy-item.ps1 (fixed) + DEPLOY_TOOLING_REVIEW.md entry for the 2026-10-16 07:48 G8L-112 itemA worker hang. Root cause: helper named RD; built-in alias rd = Remove-Item wins over functions, so RD ran Remove-Item without -Path and waited for input in a hidden window. Fix: rename to Invoke-DashRestart, log before each step, Start-Process + WaitForExit with file redirect and 180s timeout (no kill), finally always writes result.txt, -RunDir param. No new process gates. Mock tests: parse OK; restart fail -> ROLLED_BACK, prod restored. Open PRs 5/10. Normal push, no force.
