@@ -1,3 +1,11 @@
+## 2026-10-16 09:06:22 (UTC+8) G8L-257 MERGE START Web PR #206 @ ae998dba (squash, base main 7206697f)
+
+- LOCAL_CI_PASS @ ae998dba: gacha-close 4/4, hub-destination PASS, teleport-lock 24/24, g171 4/4, node --check PASS, diff --check PASS (E:\codex-task-data\g257-gx12\REPORT.md).
+- Dual Codex Sol 6.1 Ultra review on the same head, both CLEAN: E:\codex-task-data\g257-gx12-rev-logic\REVIEW.md and E:\codex-task-data\g257-gx12-rev-perf\REVIEW.md.
+- GitHub reports mergeable=true. No branch-protection changes. No other MERGE START is open.
+- 合併由專案管家決定，使用本機 CI（依使用者 2026-10-14 08:49 授權）
+- Merge with cursor-github merge_pull_request: squash, sha-locked to ae998dba1b54f1ca646f2c38bc78081681d41132.
+
 ## 2026-10-16 09:04:16 (UTC+8) G8L-154 RESULT remote branch cleanup terminal-arpg - DONE (START f22e4eb1)
 
 - Deleted by me with git push origin --delete (no force), each verified right before (no open PR, live head == backup sha, squash merge commit ancestor of origin/main): 2 - fix/G8L-231-map-restart (9cdb2825, PR #97) and fix/G8L-240-party-chat-restore (794fa4d4, PR #129).
