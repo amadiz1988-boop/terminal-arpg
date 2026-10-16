@@ -1,3 +1,7 @@
+## 2026-10-16T14:34:11.103+08:00 | G8L-211 | START i4-gap-auction
+
+G8L-211: i4 auction before-baseline START model=gpt-6.1-sol effort=high. g211-measure idle (parent 14:33). Borrowed roster logins (no is_test change): seller 150150, buyer 150126. Steps: list x2 (item 501 x1, unit 100, fee 5000 each, zeny spent), search, buy listing 1 (closes it), cancel listing 2. No fixture window. Script E:\codex-task-data\g211-tools\i4-rare-tests\gap\auction.mjs. Time: 2026-10-16T14:34:11.103+08:00 (Asia/Taipei).
+
 ## 2026-10-16T14:33:42.830+08:00 | G8L-211 | PUSH RESULT latency-tool-into-repo
 
 G8L-211: PUSH RESULT model=gpt-6.1-sol effort=medium. Remote: 83e3e1e412d1863caab7b220960f9d3aaa06b9a7	refs/heads/fix/G8L-211-log-confirm-order. Files: tools/g211-latency/ (README.md, measure*.mjs, provision.mjs, scenario.mjs, roster.json, after-run.ps1, libs), docs/control/GROK_MEMORY_INDEX.md section 11. Checks: node --check all 18 .mjs PASS, PS parse 3/3 PASS, structure budget staged PASS, check-no-state-polling no new. oxlint not installed locally (not run). No secrets committed (credentials via RO_SECRETS_DIR/env). Time: 2026-10-16T14:33:42.830+08:00 (Asia/Taipei).
