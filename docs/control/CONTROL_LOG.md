@@ -1,3 +1,6 @@
+## 2026-10-16 13:28:51 (UTC+8) G8L-211: BASELINE-MEASURE MULTI START prod 1ec2bd36 model=gpt-6.1-sol effort=high
+- 專案管家 13:28 scope added: true server-event (HP drop / AFK->supply->idle phase) -> DOM latency per field; N=10 and N=41 distinct is_test=1 characters (create more via normal web flow if needed); roster.json + scenario + after-run.ps1 for identical before/after. Supersedes 10V-RERUN START 55b0319b7 (that run was restarted after ~1 min, no results).
+
 ### 2026-10-16 13:27:40 +08 G8L-211: PUSH START #55 r4 L1/L2 70921aaf → origin/fix/G8L-211-step6-native (no force)
 - model=n/a effort=n/a (git push only); parent 8af6183a = remote head, fast-forward 1 commit.
 
