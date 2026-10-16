@@ -1,3 +1,6 @@
+## 2026-10-16 11:03:29 (UTC+8) G8L-257 PAUSE gacha-slow investigation (user priority 10:56 via 專案管家) model=none effort=none
+- Not started: no START, no process, no branch/worktree, no measurement. Resume from step 0. Stop point: E:\codex-task-data\g257-slow\PAUSE.md. Fixture OFF (dashboard pid since FxOff2 09:32:26, not restarted).
+
 ## 2026-10-16 11:02:29 (UTC+8) G8L-211 RESUME/START server-guard v3 (resumes PAUSE e01e3ecc; user 11:00 via 專案管家) model=gpt-6.1-sol effort=high (Codex exec, launched by Grok Bot executor)
 - Base: WIP local commits web 3078c035 / native bad18a79 (unpushed, --no-verify) to be squashed into one hook-passing commit per repo.
 - Scope (rAthena / original client, no invented rules): 1) per-character web command cap derived from a named rAthena conf key; native actions via rAthena's own delay checks. 2) commandId required on all web commands, duplicate executes once. 3) buy/sell zeny/weight via rAthena checks. 4) write routes reject superseded (taken-over) tabs. 5) move: server validates path, client waypoints not trusted. Plus native bypass list.
