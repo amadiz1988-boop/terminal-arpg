@@ -1,3 +1,9 @@
+### 2026-10-16 12:24:54 +08 G8L-257: PUSH RESULT PASS fix/G8L-257-trial-scripts (START 7cf167501)
+- 12:24:46 pushed fast-forward, no force: remote fix/G8L-257-trial-scripts 7f226796 -> 6c2ad66b01d1 (PR #58). Not merged, not deployed.
+- Next: rv-58e dual review (logic+perf) on remote 6c2ad66b.
+- Linear: PUSH START 6462629e.
+- model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 12:24:39 (UTC+8) G8L-211 REVIEW RESULT r1 server-guard (START 16f0981f; PR #216 head 70929eae + native local 5e92e93) - logic CHANGES_REQUIRED 6 MAJOR, perf CHANGES_REQUIRED 3 MAJOR / START fix1 model=gpt-6.1-sol effort=high (Codex exec, launched by Grok Bot executor)
 - logic: 1) playerCommandCap built before class HttpError (TDZ, dashboard would not start); 2) takeover check live but service-entry/merchant/kafra/refine/auction/world-tree/supply-weight transports send no state token (+ automation recovery lacks commandId); 3) idempotency memory-only, high-level routes (automation, onboarding, eden) drop caller commandId -> re-dispatch after restart/expiry; 4) cap only on whitelisted POST, config PUT + voice bypass; 5) native NPC gate blocked by leftover npc_shopid after PA buy/sell; 6) takeover check after DELETE /api/account.
 - perf: 1) same as logic 1; 2) global 10,000-entry dedupe store -> one character can cause 503 for all; 3) consumeRateLimit full-Map scan per request above 10,000 keys.
