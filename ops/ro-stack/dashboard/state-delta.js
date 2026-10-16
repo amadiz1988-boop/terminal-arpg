@@ -273,6 +273,40 @@
     };
   }
 
+  // Resubscribe after an explicit degrade (no Native full): reopen the state stream with a doubling backoff
+  // (base..cap) plus 0..50% jitter, only while the tab is visible; a hidden tab stops and resumes with a fresh short delay.
+  // Never polls /api/state. reset() (a full arrived) forgets the backoff.
+  function createResubscriber({ reopen, isVisible, random = Math.random, setTimer = setTimeout, clearTimer = clearTimeout, baseMs = 1000, capMs = 30_000 }) {
+    let attempt = 0, timer = null, paused = false;
+    const arm = () => {
+      const base = Math.min(capMs, baseMs * 2 ** attempt);
+      attempt += 1;
+      const delay = Math.round(base * (1 + 0.5 * random()));
+      timer = setTimer(() => {
+        timer = null;
+        if (!isVisible()) { paused = true; return; }
+        reopen();
+      }, delay);
+      return delay;
+    };
+    return {
+      // The stream degraded (again): schedule the next reopen, or wait for the tab to become visible.
+      start() {
+        clearTimer(timer); timer = null; paused = false;
+        if (!isVisible()) { paused = true; return 0; }
+        return arm();
+      },
+      hidden() { if (timer !== null) { clearTimer(timer); timer = null; paused = true; } },
+      visible() {
+        if (!paused) return 0;
+        paused = false; attempt = 0;
+        return arm();
+      },
+      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; },
+      waiting: () => timer !== null || paused,
+    };
+  }
+
   // One active web connection per character: `token` names this window's connection (kept across
   // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
   // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
@@ -298,5 +332,5 @@
     };
   }
 
-  root.StateDelta = { project, coldPartial, patchPartial, COLD_KEYS: { top: COLD_TOP_KEYS, character: COLD_CHARACTER_KEYS, derived: COLD_DERIVED_KEYS, itemProtected: COLD_ITEM_PROTECTED_KEYS }, createLabelHold, createDeltaClient, createStreamSession, SUPPLY_LABEL };
+  root.StateDelta = { project, coldPartial, patchPartial, COLD_KEYS: { top: COLD_TOP_KEYS, character: COLD_CHARACTER_KEYS, derived: COLD_DERIVED_KEYS, itemProtected: COLD_ITEM_PROTECTED_KEYS }, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, SUPPLY_LABEL };
 })(globalThis);

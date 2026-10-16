@@ -249,14 +249,13 @@ function clientFixture() {
     Date: { now: () => clock.now }, setTimeout() { return 1; }, clearTimeout() {}, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB' }, currentWebInterest: () => 'COMBAT_PAGE',
     $: () => ({ classList: { contains: () => false, toggle() {} }, focus() {}, addEventListener() {} }), refresh: () => {}, fillInventoryMetadata: () => {}, reopenStateStream() {},
     EventSource: class { constructor() { this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() {} },
-    crypto: { randomUUID: () => 'tok' }, URL, encodeURIComponent,
+    crypto: { randomUUID: () => 'tok' }, URL, StateDelta: deltaContext.StateDelta, document: { visibilityState: 'visible', hidden: false }, encodeURIComponent,
     stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamRetryMs: 2000, stateStreamRetryTimer: null, stateStreamHeartbeatMs: 15_000,
     stateStreamSession: deltaContext.StateDelta.createStreamSession(() => 'tok'),
   });
   c.stateDeltaClient = deltaContext.StateDelta.createDeltaClient({ getState: () => null, apply() {}, fullState() {}, reconnect() {}, flashSupply() {} });
   const slice = (from, to) => appSource.slice(appSource.indexOf(from), appSource.indexOf(to, appSource.indexOf(from) + from.length));
-  vm.runInContext(slice('function stateStreamHealthy()', 'function closeStateStream()'), c);
-  vm.runInContext(slice('function closeStateStream()', '// G8L-211: pushed full'), c);
+  vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
   vm.runInContext(slice('function openStateStream(', 'function restartStatePolling'), c);
   vm.runInContext('openStateStream()', c);
   const stream = streams.at(-1);
@@ -264,13 +263,13 @@ function clientFixture() {
   return { c, clock, fire, healthy: () => vm.runInContext('stateStreamHealthy()', c), seenAt: () => vm.runInContext('stateStreamSeenAt', c) };
 }
 
-test('5: cold events never extend hot-data health, and a connection without a full is not healthy', () => {
+test('5: cold events never extend hot-data health', () => {
   const h = clientFixture();
   h.fire('cold', { v: 1, t: 'cold', cid: 7, c: { kills: 1 } });
   assert.equal(h.seenAt(), 0, 'a cold event does not renew the health time');
   assert.equal(h.healthy(), false);
   h.fire('heartbeat', { timestamp: 1 });
-  assert.equal(h.healthy(), false, 'heartbeats without a full do not vouch for the hot data (the fallback poll keeps running)');
+  assert.equal(h.healthy(), true, 'heartbeats vouch for the stream (r13: no polling fallback for a missing full)');
   h.fire('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } });
   assert.equal(h.healthy(), true);
   h.clock.now += 40_000;
@@ -278,13 +277,11 @@ test('5: cold events never extend hot-data health, and a connection without a fu
   assert.equal(h.healthy(), false, 'only 40 s later: cold did not keep it healthy');
 });
 
-test('5: an explicit degrade makes the client use its fallback until a full arrives', () => {
+test('5: an explicit degrade closes the stream (resubscribe, r13)', () => {
   const h = clientFixture();
   h.fire('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } });
   assert.equal(h.healthy(), true);
   h.fire('degraded', { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror' });
-  h.fire('heartbeat', { timestamp: 1 });
-  assert.equal(h.healthy(), false);
-  h.fire('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 2, f: { phase: 'AUTO_FARM' } });
-  assert.equal(h.healthy(), true);
+  assert.equal(h.healthy(), false, 'the stream is closed while it resubscribes');
+  assert.equal(vm.runInContext('stateStreamSession.isDegraded()', h.c), true);
 });

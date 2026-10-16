@@ -5458,6 +5458,8 @@ function showStateStreamTaken(visible) {
 function stateStreamTakenOver() {
   stateStreamSession.markTaken();
   closeStateStream();
+  stateStreamResubscribe?.reset();
+  showStateStreamNotice(false);
   closeCombatStream();
   stopWebActivityHeartbeat();
   clearTimeout(positionTimer);
@@ -5479,19 +5481,28 @@ function continueHere() {
 }
 $('#stateStreamTakenContinue')?.addEventListener('click', continueHere);
 function stateStreamHealthy() {
-  return Boolean(
-    stateStream?.readyState === 1 &&
-      Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs &&
-      // A connection with heartbeats is not a baseline: hot data needs a full (or the legacy state stream), and cold never counts.
-      !stateStreamSession.isDegraded?.() &&
-      (!stateDeltaClient || stateDeltaClient.hasFull() || stateStreamSession.isLegacy?.() === true),
-  );
+  // Only heartbeat/full/delta/state events renew stateStreamSeenAt; cold never does.
+  return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
 function closeStateStream() {
   clearTimeout(stateStreamRetryTimer);
   stateStreamRetryTimer = null;
   stateStream?.close();
   stateStream = null;
+}
+// Degraded (no Native full): keep the last data on screen, show a separate notice (not the #status AFK label), and resubscribe
+// with backoff instead of polling /api/state.
+const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
+  reopen: () => openStateStream(stateDeltaClient?.lastId() ?? null),
+  isVisible: () => document.visibilityState !== 'hidden',
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (id) => clearTimeout(id),
+});
+function showStateStreamNotice(visible) {
+  const notice = $('#stateStreamNotice');
+  if (!notice) return;
+  notice.textContent = visible ? '即時連線暫時中斷，畫面為最後一次資料，正在自動重新連線' : '';
+  notice.classList.toggle('hidden', !visible);
 }
 // G8L-211: pushed full/delta/resync events (state-delta.js). Deltas are applied straight to
 // the UI state, never via /api/state; the id is replayed as ?lastEventId= on every reopen.
@@ -5513,6 +5524,11 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && stateStream && !stateStreamSession.isTaken())
     reopenStateStream(stateDeltaClient?.lastId() ?? null);
 });
+// A degraded stream is closed (stateStream null): only visible tabs retry; hidden stops, visible resumes with a fresh short delay.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stateStreamResubscribe?.hidden();
+  else if (!stateStream && !stateStreamSession.isTaken()) stateStreamResubscribe?.visible();
+});
 // Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
 function traceStatePush(type, event, receivedAt) {
   let sent = NaN;
@@ -5523,6 +5539,7 @@ function traceStatePush(type, event, receivedAt) {
 function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const interest = currentWebInterest();
   if (stateStreamSession.isTaken()) return;
+  if (stateStreamResubscribe?.waiting()) return;
   if (stateStream && stateStreamInterest === interest) return;
   closeStateStream();
   if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB)
@@ -5552,6 +5569,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken()) return;
       if (type === 'full' || type === 'gone') stateStreamSession.accepted?.();
+      if (type === 'full') { stateStreamResubscribe?.reset(); showStateStreamNotice(false); }
       seen();
       const receivedAt = Date.now();
       try {
@@ -5567,11 +5585,14 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       stateDeltaClient?.handle('patch', JSON.parse(event.data));
     } catch {}
   });
-  // The server gave up waiting for a Native full: the existing fallback poll takes over until a full arrives.
+  // The server gave up waiting for a Native full: keep the last data, show the notice, and resubscribe with backoff (no polling).
   stream.addEventListener('degraded', () => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
     stateStreamSession.degrade?.();
+    closeStateStream();
+    showStateStreamNotice(true);
+    stateStreamResubscribe?.start();
   });
   // TRANSITIONAL G8L-211 step6-remove: 'cold' = the low-frequency reload of fields Native does not push yet (whitelist merge, state-delta.js).
   // It must not renew the hot-data health time: only heartbeat/full/delta/state events do.
@@ -5629,7 +5650,7 @@ function restartStatePolling({ immediate = false } = {}) {
     const full =
       currentWebInterest() === ObservationInterest.QUEST_PAGE &&
       lastState?.derived?.domainRevisions?.quest === undefined;
-    if (!full && stateStreamHealthy()) return;
+    if (!full && (stateStreamHealthy() || stateStreamSession.isDegraded?.())) return;
     void refresh({ full });
   }, interval);
   if (immediate) void refresh({ full: false });
