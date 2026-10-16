@@ -1,3 +1,7 @@
+## 2026-10-16 22:21:05 (UTC+8) G8L-211 START I-17 combat frame implementation model=claude-sonnet-5-5 medium (fix s20) / claude-opus-5-5 medium (verify)
+
+Branch feat/G8L-211-combat-frame at origin/main e5a39304, per CONTRACT-combat-frame.md (N1/N3/N4 accepted, measured by tests). Tests first (red count recorded), then implement. Hub owner/RESUME logic, full/delta/gone, SUPPLY and safety net untouched.
+
 ## 2026-10-16T22:21:06+08:00 | G8L-211 | GATE2 RESULT FAIL | model=gpt-6.1-sol effort=high
 
 - 真實非正式 login/char/map + dashboard + MariaDB；Native pinned 91b7fa52ac00ffefeddef4043a98090d74a04a89，Web final fetch 1f630e343dd41131eac1b3f52a092c692443bc65（首次 9841d5794019bba50110887603ddfcfc24f1cec6）。產品 tracked source 無變更、產品分支無推送、部署無。
