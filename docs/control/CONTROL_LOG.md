@@ -1,3 +1,14 @@
+## 2026-10-17 01:45:02 +08:00 | 開始 | G8L-211 C1 晚到拒絕最小修正
+- Linear 任務：G8L-211。
+- 工作內容：依 PC10 派工，在既有 C1 分支修復 rv-web-c1/REPORT.md 唯一 finding；補給傳送超過 300000ms 後的權威拒絕須解除 pending，完成及離頁須清理等待，保留晚到成功。
+- 執行設定：Codex CLI 命令列 model=gpt-6.1-sol effort=high；START 同步成功後啟動，尚未執行產品修補。
+- 分支／已知 SHA：fix/G8L-211-c1-overlay-cap，715af323b2d4bde3a9c0d77335e7fab1787237a3；既有 PR #230。
+- 推送結果：本批產品尚未提交／推送；既有來源遠端 SHA 已於前輪核對。
+- 部署：未執行；本批不合併、不部署，不派 Native 修補。
+- 測試：重現證據 E:/codex-task-data/rv-web-c1/repro-c1-late-reject.mjs 已證明晚到拒絕後 active=true、waiters=1、無法重開地圖；本批將先紅後綠並執行直接 Node 回歸，不啟 Browser／DB／runtime／notify port。
+- 下一步：完成同文 Linear START 後，沿原工作目錄由 CLI 最小修補、定點重播、逐檔提交與同分支推送、核對遠端 SHA，最後同文完成日誌與 Linear 回件 PC10。
+- 待決策事項：無。PC10 唯一中控；全專案進行中分支數未確認。
+
 ## 2026-10-17 G8L-211 F1 CHECKPOINT START / claude管家
 
 PC10 派工來源：thread 01a12b4d-544b-7b93-bfc8-b377e045cb89。本批使用 Codex CLI/OpenCodex anthropic/claude-sonnet-5-5，model_reasoning_effort=medium。
