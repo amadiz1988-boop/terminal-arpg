@@ -1,3 +1,14 @@
+## 2026-10-17T01:24:00+08:00 | G8L-211 | FIXTURE-WAKE RESULT | model=gpt-6.1-sol effort=high
+
+- PR #225 已合併（squash 1b1c09ac，鎖 head 21ed9c2e），未部署。內容：test-fixture／M1 fixture、Admin 隔離恢復、拍賣郵件清理、測試角色 unload/reload 補送既有 UDP wake；全 61 條指令路徑表在 docs/g211/command-wake-path-audit.md（直接 INSERT 5 處，原缺 wake 2 處＋接線 4 處，均已修）。獨立 sol-high 審查 CLEAN；測試 41 PASS/0 FAIL/1 SKIP；no-polling PASS；lint／舊測試對 base 新增 0。
+- Native #62（078d3a39）獨立 sol-high 審查 FINDINGS：F1 P2 同一輪同角色第二筆指令仍等 COALESCE（模擬 398ms，persistent_agent_notify.hpp:804）；F2 P2（來自 #61）無觀看者仍打包戰鬥事件（1000 cid 約 5.4MB ring）。依專案管家 01:04 #62 暫停待 Claude 修 F1。
+- 第 5 項（非正式 stack，wake 開 UDP 49190/49191，notify 49163，map-server.exe=g211-cmd-wake worktree 078d3a39 SHA256 f2baa6ed…，Web 21ed9c2e＝main 1b1c09ac 同 tree，cid 920001 is_test=1）：
+  - 連發 20 次 p50/p95/max(ms)：POST→accepted 27/51/82；accepted→confirmed 6/10/10；confirmed→push 4/397/404；push→SSE 0/0/1；總計 61/428/441；>1000ms 0。
+  - 隨機 0-500ms 間隔 20 次：34/48/56；5/9/10；3/4/5；0/0/0；總計 40/59/68；>1000ms 0。
+  - HP 12 次（heal ±10）：12/12 於 6 秒內有 frame，送出值皆≠上次值，總計 p50/max 39/57ms，無 suppression 樣本。
+- 缺口：Native 端 command wake 直接收包未量到（PktMon 無 loopback 事件），只有 Web 送出 53 次、result wake 收 52 次與 accepted p50 27-34ms 間接證據。連發組 9 筆仍走 co 路徑（335-404ms）＝F1 現象。
+- 報告 E:/codex-task-data/g211-fixture-wake/GATE5.md；自啟程序全部停止；未連正式埠、未用 150069、未開瀏覽器。
+
 ## 2026-10-17 01:19 (Taipei) G8L-285 START 雙審查 #222 136c468d (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - 視窗 rv-web-222-r2-logic、rv-web-222-r2-perf，隱藏視窗，唯讀，不開瀏覽器。審整個 PR，核對前輪六項。
