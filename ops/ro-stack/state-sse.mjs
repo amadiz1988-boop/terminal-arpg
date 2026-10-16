@@ -234,8 +234,7 @@ export class StateSseBroker {
   // otherwise forward the Native full. Connect never loads /api/state.
   attach(viewer, last, resume = false) {
     // A full the hub answers inside subscribe() belongs to the connect full below, not to a native one.
-    viewer.attachingFull = null;
-    viewer.attaching = true;
+    viewer.attachingFull = null; viewer.attaching = true;
     viewer.relayAttached = true;
     const combatBase = new URLSearchParams(viewer.request?.url?.split('?')[1] ?? '').get('combat') === 'base';
     this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null, combatBase });

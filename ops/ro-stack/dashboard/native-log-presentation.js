@@ -72,7 +72,7 @@
         if (!deps.shouldRenderPlayerLog(event.line)) continue;
         deps.eventLines.push(event.line);
         const occurredAt = Date.parse(event.occurredAt);
-        const historical = reset || !Number.isFinite(occurredAt) || Date.now() - occurredAt > 5000 || event.map !== state.nativeLogMap;
+        const historical = reset || event.replay === true || !Number.isFinite(occurredAt) || Date.now() - occurredAt > 5000 || event.map !== state.nativeLogMap;
         const group = [historical ? '歷史紀錄' : '戰鬥紀錄', event.map, event.executionEpoch].join('|');
         if (group !== state.nativeLogGroup) {
           log.append(deps.eventNode((historical ? '歷史紀錄' : '戰鬥紀錄') + ' · ' + deps.mapDisplayName(event.map), event.occurredAt));

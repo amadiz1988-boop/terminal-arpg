@@ -82,6 +82,7 @@ export function playerGameplayLiveStatus(row, account, maxAgeMs = 15_000) {
 // read here. Fixed schema: combat-outlet-native-contract.json (G8L-25).
 export { PLAYER_COMBAT_EVENT_TYPES, combatCursor, decodePlayerCombatCursor, encodePlayerCombatCursor, projectPlayerCombatEvent } from './dashboard/player-combat-event.mjs';
 import { combatCursor, projectPlayerCombatEvent } from './dashboard/player-combat-event.mjs';
+const positive = value => Number.isSafeInteger(value) && value > 0;
 
 export async function readPlayerCombatEvents(sql, account, requestedCursor, limit, lineForEvent) {
   const accountId=Number(account?.accountId),charId=Number(account?.characterId);
