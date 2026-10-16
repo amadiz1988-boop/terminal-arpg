@@ -1,8 +1,24 @@
 import { randomUUID } from 'node:crypto';
 
-export async function waitForCommandResult({ getOwnershipCommand, sleep, resultWake }, account, charId, commandId, pollInterval = 1000) {
-  // One read for this explicit action. QUEUED stays pending; Native #55 carries the terminal result.
-  return getOwnershipCommand(account, charId, commandId);
+export async function waitForCommandResult({ getOwnershipCommand, resultWake, timeoutMs = 12000 }, account, charId, commandId) {
+  // Subscribe before reading: a result committed during that read must not be lost.
+  // Hints only trigger an authorized read of this command; they never prove success.
+  const subscription = resultWake?.subscribe(charId);
+  const deadline = performance.now() + Math.max(0, Math.min(12000, timeoutMs));
+  try {
+    let command = await getOwnershipCommand(account, charId, commandId);
+    while (subscription && ['QUEUED', 'ACCEPTED'].includes(command.status)) {
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) break;
+      const signaled = await subscription.wait(remaining);
+      // Expiration preserves the last pending row. No timeout-driven DB reread.
+      if (!signaled || performance.now() >= deadline) break;
+      command = await getOwnershipCommand(account, charId, commandId);
+    }
+    return command;
+  } finally {
+    subscription?.close();
+  }
 }
 
 export function createServerAgentStatQueue({

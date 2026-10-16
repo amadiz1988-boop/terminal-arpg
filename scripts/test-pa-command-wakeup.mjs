@@ -150,7 +150,27 @@ test('pending timeout prevents another INSERT; terminal rejection releases lock'
   assert.equal((await f.queue(account, 'str')).command.status, 'CONFIRMED');
 });
 
-test('r14e command read is single-shot for pending and all terminal states, without subscribing or sleeping', async () =>{ for (const status of ['QUEUED','ACCEPTED','CONFIRMED','REJECTED','CANCELLED','FAILED']) { let reads=0, waits=0; const command = await waitForCommandResult({getOwnershipCommand: async()=>{reads++;return {status};},sleep:async()=>{waits++;},resultWake:{subscribe(){throw Error('no timer or wake reread');}}},account,7,randomUUID()); assert.equal(command.status,status);assert.equal(reads,1);assert.equal(waits,0); } });
+test('r14e command read subscribes before reading; no hint or terminal result never causes another read', async () => {
+  for (const status of ['QUEUED', 'ACCEPTED', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']) {
+    let reads = 0, waits = 0, subscribed = false, closed = 0;
+    const command = {status};
+    const result = await waitForCommandResult({timeoutMs: 2,
+      getOwnershipCommand: async () => {assert.equal(subscribed, true); reads++; return command;},
+      resultWake: {subscribe(charId) {
+        assert.equal(charId, 7); subscribed = true;
+        return {async wait(ms) {
+          waits++; assert.ok(ms > 0 && ms <= 2);
+          await sleep(ms);
+          return false;
+        }, close() {closed++;}};
+      }},
+    }, account, 7, randomUUID());
+    assert.equal(result, command);
+    assert.equal(reads, 1, 'expiration never triggers a DB reread');
+    assert.ok(['QUEUED', 'ACCEPTED'].includes(status) ? waits <= 1 : waits === 0);
+    assert.equal(closed, 1);
+  }
+});
 
 async function resultChannel(t) {
   const probe = createSocket('udp4');

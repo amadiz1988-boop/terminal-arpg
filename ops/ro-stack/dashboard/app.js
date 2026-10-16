@@ -7252,7 +7252,7 @@ async function selectWorldMap(mapId) {
         const arrival = await waitForWorldMapAuthority((state) =>
           state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
         result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? 300000 : 30000,
-        result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? result.command : null);
+        result.command);
         if (result.reason === 'WORLD_MAP_FARM_START_QUEUED') {
           worldMapTravelPresentation.preflightRejected();
           closeWorldMap();
@@ -8795,27 +8795,9 @@ function pushedPlayerView() {
   return { currentMap: derived.map ?? character.map ?? null, phase: derived.runtimePhase ?? derived.phase ?? null };
 }
 async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null) {
-  const player = await new Promise((resolve, reject) => {
-    let timer = null, rejection = null;
-    const settle = (fn, value) => {
-      clearTimeout(timer);
-      pushedStateWaiters.delete(check);
-      fn(value);
-    };
-    const check = () => { if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
-    pushedStateWaiters.add(check);
-    timer = setTimeout(() => settle(reject, new Error('伺服器尚未確認傳送，請查看角色目前地圖')), timeoutMs);
-    if (command?.commandId) {
-      void globalThis.StateDelta?.commands?.wait(command.commandId, {
-        timeoutMs,
-        until: (row) => ['REJECTED', 'FAILED'].includes(row?.status),
-      }).then((row) => {
-        // SUPPLY_RESTART_RETRY_REQUIRED: Web recovery now follows the native paid receipt, so it is not a failure here.
-        if (row && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED') settle(reject, new Error(row.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE'));
-      });
-    }
-    check();
-  });
+  const { waitForTravelAuthority } = await (worldMapTravelModulePromise ||= import('/world-map-teleport-presentation.mjs'));
+  const player = await waitForTravelAuthority({predicate, timeoutMs, command,
+    getPlayer: pushedPlayerView, waiters: pushedStateWaiters, commands: globalThis.StateDelta?.commands});
   const response = await fetch('/api/farm-map-availability', { cache: 'no-store' });
   if (!response.ok) throw new Error('伺服器尚未確認傳送，請查看角色目前地圖');
   const state = await response.json();
@@ -8888,7 +8870,7 @@ function selectTownWorldMap(mapId) {
         mapId, name: town.name ?? town.map,
       });
       const arrival = await waitForWorldMapAuthority((state) =>
-        state.player?.currentMap === mapId);
+        state.player?.currentMap === mapId, 30000, result.command);
       await refresh({ full: false });
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
@@ -9147,13 +9129,7 @@ function applyStateBody(incoming) {
   syncAdminSurfaceLink(state.account?.adminSurface === true);
   const activeTask = taskInProgress(state.derived);
   setAfkStatus(afkStatusLabel(state, activeTask));
-  $('#start').disabled = activeTask || state.running;
-  $('#stop').disabled = activeTask || !state.running;
-  $('#automationNotice').textContent = stateStreamSession.isRejected?.()
-    ? '連線名額已滿，稍後自動重試'
-    : activeTask
-    ? '目前正在執行任務，完成後會自動恢復掛機。'
-    : '';
+  syncAutomationControls(state);
   // A counter the body does not carry keeps what the screen shows.
   for (const [selector, value] of [['#kills', state.kills],
     ['#baseExpGained', state.baseExpGained], ['#jobExpGained', state.jobExpGained]])
@@ -9230,7 +9206,13 @@ async function refresh(options = {}) {
     stateRefreshInFlightFull = false;
   }
 }
-
+function syncAutomationControls(state) {
+  StateDelta.syncAutomationControls(state, {query: $, taskInProgress,
+    message: farmTargetBlockedMessage, rejected: stateStreamSession.isRejected?.()});
+}
+function applyAutomationController(controller, scope = lastState?.automationNative) {
+  if (controller) syncAutomationControls(lastState = StateDelta.withAutomationController(lastState, controller, scope));
+}
 function applyGameEntryLeanState(incoming) {
   if (incoming?.contract !== 'GAME_ENTRY_LEAN_STATE' || !incoming.uiReady)
     throw new Error('最小遊戲狀態尚未就緒');
@@ -9244,9 +9226,8 @@ function applyGameEntryLeanState(incoming) {
   currentRunning = Boolean(state.running);
 
   setAfkStatus(afkStatusLabel(state, taskInProgress(state.derived)));
-  $('#start').disabled = Boolean(state.running);
-  $('#stop').disabled = !state.running;
-  $('#automationNotice').textContent = '';
+  syncAutomationControls(state);
+  if (incoming.world) setServices(incoming.world);
   setCharacterHeader(state.character, state.derived);
   renderMinimap(state.derived, {
     combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
@@ -9723,6 +9704,8 @@ async function enterGameUnguarded(latencyTrace = null) {
   scheduleWorldMapWarmup();
 }
 async function act(action) {
+  const scope = lastState?.automationNative, characterId = lastState?.character?.charId, generation = stateStreamSession.generation?.();
+  const isCurrent = () => !stateStreamSession.isTaken?.() && generation === stateStreamSession.generation?.() && characterId === lastState?.character?.charId && scope?.epoch === lastState?.automationNative?.epoch;
   const latencyTrace = beginLatencyInteraction(
     action === 'start' ? 'automation_start' : 'automation_stop',
   );
@@ -9745,10 +9728,16 @@ async function act(action) {
       latencyTrace,
     });
   try {
-    await postAutomation();
-    await refresh({ full: true });
+    const result = await postAutomation();
+    if (!isCurrent()) return;
+    applyAutomationController(result.controller ?? result.command?.controller, scope);
+    if (!await StateDelta.settleAutomationCommand(result.command, {isCurrent, query: $,
+      applyController: controller => applyAutomationController(controller, scope), sync: () => syncAutomationControls(lastState)})) return;
     void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
+    if (!isCurrent()) return;
+    if (error.payload?.controller) applyAutomationController(error.payload.controller, scope);
+    else syncAutomationControls(lastState);
     setAfkStatus(afkStatusLabel(lastState, taskInProgress()));
     $('#automationNotice').textContent = {
       nothing_to_stop: '目前沒有進行中的掛機。',

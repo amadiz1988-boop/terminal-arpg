@@ -2215,7 +2215,7 @@ async function readNativeFarmStats(characterId) {
   try {
     startRow = await sql(
       `SELECT e.event_id,ROUND(UNIX_TIMESTAMP(e.occurred_at)*1000),e.facts,s.status,` +
-        `ROUND(UNIX_TIMESTAMP(s.ended_at)*1000) FROM persistent_life_event e ` +
+        `ROUND(UNIX_TIMESTAMP(s.ended_at)*1000),e.session_id FROM persistent_life_event e ` +
         `JOIN persistent_life_session s ON s.session_id=e.session_id ` +
         `WHERE e.char_id=${charId} AND e.event_type='FARM_SESSION_STARTED' ` +
         `ORDER BY e.event_id DESC LIMIT 1;`,
@@ -2276,6 +2276,10 @@ async function readNativeFarmStats(characterId) {
     return {
       available: true,
       active,
+      sessionId: startColumns[5] || null,
+      sessionStatus,
+      startId,
+      stopId: stopId || null,
       startedAt: Number.isFinite(startedAt) ? startedAt : null,
       endedAt: Number.isFinite(endedAt) ? endedAt : null,
       baseExp: Number(startFacts.baseExp ?? 0),
@@ -2657,6 +2661,10 @@ async function readCharacterControllerStatus(
       farmTarget,
       liveStatus,
       farmRunning: nativeFarm.available ? nativeFarm.active === true : null,
+      farmSession: nativeFarm.available ? {
+        sessionId: nativeFarm.sessionId, status: nativeFarm.sessionStatus,
+        startId: nativeFarm.startId, stopId: nativeFarm.stopId,
+      } : null,
     });
     if (status.controller === SERVER_AGENT_OWNER && status.ownershipState === SERVER_AGENT_OWNER &&
         status.canary && status.agentEnabled && status.liveStatus?.fresh && status.liveStatus.resident === true &&
@@ -2723,13 +2731,14 @@ async function queueCanaryAutomation(account, controller, body) {
     action === W1_ACTION.START_FARM
       ? controller.actions.startFarm
       : controller.actions.stopFarm;
-  if (!allowed)
-    throw new HttpError(
-      409,
-      (action === W1_ACTION.START_FARM
-        ? controller.actionBlockers.startFarm
-        : controller.actionBlockers.stopFarm) ?? 'invalid_transition',
-    );
+  if (!allowed) {
+    const blocker = (action === W1_ACTION.START_FARM
+      ? controller.actionBlockers.startFarm
+      : controller.actionBlockers.stopFarm) ?? 'invalid_transition';
+    const error = new HttpError(409, blocker);
+    if (blocker === 'task_already_active') error.automationController = controller;
+    throw error;
+  }
   // A farm target that is not the character's authoritative current map is a
   // relocation, not a direct start: rAthena only accepts start_farm on the
   // target map, so reuse the W4 coordinator (STOP_FARM -> START_NAVIGATION ->
@@ -11029,7 +11038,7 @@ async function handleDashboardRequest(request, response) {
       if (viewMode === 'entry') {
         const [controller, combatSse] = await Promise.all([
             pushedControllerStatus(account),
-            combatSseRollout.state(account.characterId),
+            combatSseStateForAccount(account, null),
           ]),
           live = controller.liveStatus?.available
             ? controller.liveStatus
@@ -11079,6 +11088,7 @@ async function handleDashboardRequest(request, response) {
             controller.agentMode !== 'PERSISTENT_IDLE';
         return json(response, 200, {
           contract: 'GAME_ENTRY_LEAN_STATE',
+          world: observation.world,
           partial: true,
           firstPlayable: true,
           uiReady: true,
@@ -12052,7 +12062,13 @@ async function handleDashboardRequest(request, response) {
     return json(
       response,
       status,
-      codedErrorBody(error, status, HttpError, publicErrorMessage),
+      {
+        ...codedErrorBody(error, status, HttpError, publicErrorMessage),
+        ...(error.automationController ? {
+          code: 'task_already_active', blocker: 'task_already_active',
+          controller: error.automationController,
+        } : {}),
+      },
       headers,
     );
   }
