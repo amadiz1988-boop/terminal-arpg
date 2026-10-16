@@ -1,3 +1,10 @@
+## 2026-10-17T01:40:00+08:00 | G8L-211 | CMD-LATENCY BASELINE RESULT | model=gpt-6.1-sol effort=high
+
+- 修正前基準 6 組完成（Native 7b35c385 SHA256 16c933f5…，Web main 69d2970f，test DB 3308，wake UDP 49190/49191，角色全 is_test=1：cid 920001＋921100–921298）。
+- 下指令→伺服器開始變化 p50/p95/max ms：notify 開 1/50/200 角＝43/56/107、136/170/174、2161/3267/3463；notify 關＝14/45/71、486/665/670、1998/2377/3937。200 角兩種都 >1000ms（開 20/20、關 19/20）。notify 開時 confirmed→push p50 346–368ms。
+- 目標 p95<200ms：只有 1 角兩組與 50 角 notify 開達標。
+- 依使用者 01:20／專案管家 01:34 停工交接 PC10：自啟程序全部關閉，無程式碼分支；交接寫在 E:/codex-task-data/HANDOFF-TO-PC10.md。報告 E:/codex-task-data/g211-cmd-latency/BASELINE.md。修正後一輪未做。
+
 ## 2026-10-17 01:39 (UTC+8) G8L-211 RESULT C-1 implement 715af323 + START review
 - implement model=gpt-6.1-sol effort=high: DONE, branch fix/G8L-211-c1-overlay-cap 715af323 pushed (app.js +58/-8, styles.css +14, new test). Full-page lock max 3000 ms then closable "waiting for server confirmation" hint; close does not cancel; completion by push only; 30 s/300 s arrival-wait reject timer removed. Tests: c1 6/6, snapback set 59/59, vitest 326/326, no-polling 0, oxlint project config BLOCKED (baseline), new diagnostics 0. STATUS E:\codex-task-data\g211-c1\STATUS.md.
 - Deviation: the implementer ran scripts/test-g211-snapback-r14.mjs, which launches headless Chrome (4 login-page cases, local only, no prod). Breaks the no-browser rule; stopped; not counted as acceptance.
