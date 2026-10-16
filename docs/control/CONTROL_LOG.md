@@ -1,3 +1,9 @@
+## 2026-10-17 01:35 (UTC+8) G8L-211 RESULT safe-point + SPEC section 6 + judgement model=gpt-6.1-sol effort=high
+- Safe point (per 01:09 order): C-8 PR #227 open (head 57fbe3c0), not reviewed, not merged, not deployed. C-7 and C-1 overlay not started. Prod unchanged.
+- SPEC section 6 answered with evidence on branch docs/G8L-211-spec-sec6 (d509ca325), pushed, no PR. Item 5 decided (old tab "continue here" button). Items 2 and 4 list the Native evidence needed from Claude.
+- Item 6 finding: reconnects DO send resume=1 + lastEventId/lastCid (state-delta.js createStreamSession: resume = opened). The SPEC section 1 "resume:false" is only the fallback.
+- Judgement file: E:\codex-task-data\g211-rewrite\C7C8-JUDGEMENT.md. C-8 independent (#227). C-7 into rewrite S2+S3. C-1 Native + independent Web overlay cap. C-6 not yet investigated.
+
 ## 2026-10-17 01:07:54 (UTC+8) G8L-211 RESULT g211-measure active mode on prod (tools only)
 
 - tool: measure.mjs --active -> measure-active.mjs (reuses lib-common/lib-viewer/lib-latency; existing modes unchanged). Run: node measure.mjs --active --samples 22 --widths 390,1280 --out active-run1. Raw: active-run1\RESULT.json, active-390-samples.json, active-1280-samples.json, active-run1.log.
