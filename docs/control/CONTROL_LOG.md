@@ -1,3 +1,10 @@
+## 2026-10-16 14:57:52 (UTC+8) G8L-211: RESULT i4 AFTER acceptance items (玩家體驗管家 14:55)
+
+G8L-211: RESULT model=gpt-6.1-sol effort=low. Recorded in gap\RESULT.md section 6 (AFTER acceptance items). 玩家體驗管家 14:55 ruling is final:
+(1) RECOVERY_BLOCKED showing 「待機中」 is CORRECT; add no new label. But: ① that 待機中 must arrive by push, not polling; ② backend auto-restore to 待機中 follows user 07:53 retry-cap/cooldown ruling.
+(2) Next supplying window: trigger by letting HP or potions drop below supply threshold; no GM commands.
+Earlier FAIL note about missing RECOVERY_BLOCKED label (section 5, 150118) marked SUPERSEDED; poll FAIL remains until push verified.
+
 ## 2026-10-16 14:56:56 (UTC+8) G8L-211: CORRECTION to STOP 75e491833 (i4-rare-tests attribution + fixture ACTIVE)
 
 G8L-211: CORRECTION model=gpt-6.1-sol effort=low.
