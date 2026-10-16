@@ -11202,8 +11202,7 @@ async function readLiveSessionHashes(hashes) {
     `SELECT token_hash FROM web_sessions WHERE token_hash IN (${list.map((hash) => `'${hash}'`).join(',')}) ` +
       `AND expires_at>${Date.now()} AND support_revoked_at IS NULL;`,
   );
-  return new Set(String(output ?? '').split(/?
-/).map((line) => line.trim()).filter(Boolean));
+  return new Set(String(output ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
 }
 
 async function readStateSseFingerprints(charIds) {
