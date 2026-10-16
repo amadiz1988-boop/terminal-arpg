@@ -160,7 +160,6 @@ function appFixture() {
 }
 const FULL = { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } };
 const DEGRADED = { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror' };
-const NOTICE = '即時連線暫時中斷，畫面為最後一次資料，正在自動重新連線';
 
 test('client: a degraded stream triggers zero /api/state polling over a long simulated period', () => {
   const h = appFixture();
@@ -172,19 +171,18 @@ test('client: a degraded stream triggers zero /api/state polling over a long sim
   assert.deepEqual(h.refreshes, [], 'the fallback poll never fires while degraded');
 });
 
-test('client: degraded keeps the last data, shows a separate notice (not the AFK status), resubscribes; a full clears it', () => {
+test('client: degraded keeps the last data, shows the lock overlay (not the AFK status), resubscribes; a full clears it', () => {
   const h = appFixture();
   h.fire('full', FULL);
   const first = h.streams.at(-1);
   h.refreshes.length = 0;
   h.fire('degraded', DEGRADED);
   assert.equal(first.closed, true, 'the degraded stream is closed');
-  assert.equal(h.el('#stateStreamNotice').textContent, NOTICE);
-  assert.equal(h.el('#stateStreamNotice').classes.has('hidden'), false);
+  assert.equal(h.el('#connectionLock').classes.has('hidden'), false, 'r13b: the degraded stream locks the screen');
   assert.equal(h.el('#status').textContent, '待機中', 'the AFK label is not touched');
   assert.equal(h.c.lastState.character.charId, 7, 'the last data stays');
   assert.deepEqual(h.refreshes, [], 'nothing cleared or reloaded');
-  const retry = h.timers.filter((t) => t.live).at(-1);
+  const retry = h.timers.filter((t) => t.live && t.ms < 30_000).at(-1);
   assert.ok(retry.ms >= 1000 && retry.ms <= 1500, `first retry in ${retry.ms} ms`);
   const count = h.streams.length;
   h.c.openStateStream(); // e.g. a page switch must not bypass the backoff
@@ -192,13 +190,12 @@ test('client: degraded keeps the last data, shows a separate notice (not the AFK
   retry.fn();
   assert.equal(h.streams.length, count + 1, 'the retry reopens the state stream');
   h.fire('degraded', DEGRADED);
-  const second = h.timers.filter((t) => t.live).at(-1);
+  const second = h.timers.filter((t) => t.live && t.ms < 30_000).at(-1);
   assert.ok(second.ms >= 2000 && second.ms <= 3000, `second retry in ${second.ms} ms`);
   second.fn();
   h.fire('full', FULL);
-  assert.equal(h.el('#stateStreamNotice').classes.has('hidden'), true, 'the full hides the notice');
-  assert.equal(h.el('#stateStreamNotice').textContent, '');
+  assert.equal(h.el('#connectionLock').classes.has('hidden'), true, 'the full unlocks');
   h.fire('degraded', DEGRADED);
-  const afterFull = h.timers.filter((t) => t.live).at(-1);
+  const afterFull = h.timers.filter((t) => t.live && t.ms < 30_000).at(-1);
   assert.ok(afterFull.ms <= 1500, `the backoff was reset by the full (${afterFull.ms} ms)`);
 });

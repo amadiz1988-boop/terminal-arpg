@@ -13,7 +13,7 @@
     <link rel="manifest" href="/app-icon/manifest.json" />
     <meta name="apple-mobile-web-app-title" content="鬼島傳說" />
     <script src="/ui-theme.js?v=ui-theme-v1"></script>
-    <link rel="stylesheet" href="/styles.css?v=g245-v1-g117ts-g267-g270" />
+    <link rel="stylesheet" href="/styles.css?v=g245-v1-g117ts-g267-g270-g211lock" />
     <link rel="stylesheet" href="/pet-feature.css?v=g271-v1" />
     <link rel="stylesheet" href="/ro-ui-kit.css?v=r017-select-shadow" />
     <link rel="stylesheet" href="/ui-theme.css?v=ui-theme-v1-chat-readable" />
@@ -524,7 +524,6 @@
             ><span id="status">待機中</span>
           </div>
           <p id="automationNotice" class="notice"></p>
-          <p id="stateStreamNotice" class="notice hidden" role="status"></p>
           <div class="session-grid">
             <div><span>掛機時間</span><b id="duration">00:00:00</b></div>
             <div><span>擊倒怪物</span><b id="kills">0</b></div>
@@ -1463,6 +1462,13 @@
         </button>
       </div>
     </main>
+    <div id="connectionLock" class="connection-lock hidden" role="alertdialog" aria-modal="true" aria-live="assertive" aria-labelledby="connectionLockTitle" aria-describedby="connectionLockText" tabindex="-1">
+      <div class="connection-lock-box">
+        <span class="connection-lock-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <strong id="connectionLockTitle">與伺服器的連線中斷，正在重新連線</strong>
+        <p id="connectionLockText">正在自動重新連線，已嘗試 <span id="connectionLockCount">0</span> 次</p>
+      </div>
+    </div>
     <audio
       id="bgm"
       data-src="/ro/client/bgm/01-title.mp3"
@@ -1495,9 +1501,9 @@
         </div>
       </div>
     </div>
-    <script src="/state-delta.js?v=g211-v2" defer></script>
+    <script src="/state-delta.js?v=g211-v3" defer></script>
     <script
-      src="/app.js?v=g203-v3-g201-v2-g198-exp-next-v1-g236-v2-g252-v1-g239e-v1-g267-g270-g273-v3-g271-g211sse-g211taken-g269-v3b-fix1"
+      src="/app.js?v=g203-v3-g201-v2-g198-exp-next-v1-g236-v2-g252-v1-g239e-v1-g267-g270-g273-v3-g271-g211sse-g211taken-g269-v3b-fix1-g211lock"
       defer
       fetchpriority="high"
     ></script>

@@ -1557,20 +1557,45 @@ window.__webLatencyTrace = Object.freeze({
   clear: () => webLatencyTrace.records.splice(0),
 });
 let stateStreamSession = null;
+let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
+const LOGIN_DOWN_MESSAGE = '伺服器連線中斷，請稍後再試或重新登入';
+const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
 const api = async (url, options = {}) => {
+  // While the push stream is down the screen is locked: no state-changing request leaves the page, whatever the UI does.
+  if (connectionLock?.isLocked() && String(options.method ?? 'GET').toUpperCase() !== 'GET')
+    throw new Error('連線中斷，請等待重新連線');
   const ownershipGeneration = stateStreamSession?.generation?.();
   if (stateStreamSession?.isTaken()) throw new Error('連線已由其他視窗接管');
   const requestOptions = { cache: 'no-store', ...options },
     trace = requestOptions.latencyTrace ?? null,
+    timeoutMs = requestOptions.timeoutMs ?? 0,
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
+  delete requestOptions.timeoutMs;
+  let abortTimer = null;
+  if (timeoutMs > 0) {
+    // Login-side requests must never hang: abort after timeoutMs and report the same down message as a failed request.
+    const controller = new AbortController();
+    requestOptions.signal = controller.signal;
+    abortTimer = setTimeout(() => controller.abort(), timeoutMs);
+  }
   if (trace) {
     const headers = new Headers(requestOptions.headers ?? {});
     headers.set('x-interaction-id', trace.interactionId);
     requestOptions.headers = headers;
   }
-  const r = await fetch(url, requestOptions),
-    responseReceivedAt = performance.now(),
+  let r;
+  try {
+    r = await fetch(url, requestOptions);
+  } catch (cause) {
+    clearTimeout(abortTimer);
+    if (!timeoutMs) throw cause;
+    const error = new Error(LOGIN_DOWN_MESSAGE);
+    error.code = 'SERVER_UNREACHABLE';
+    error.cause = cause;
+    throw error;
+  }
+  const responseReceivedAt = performance.now(),
     traceEnabled = r.headers.get('x-web-latency-trace') === 'on';
   try {
     globalThis.playerWebObservability?.record(
@@ -1583,7 +1608,13 @@ const api = async (url, options = {}) => {
   } catch {}
   if (traceEnabled) webLatencyTrace.enabled = true;
   const responseContentType = r.headers.get('content-type') ?? '',
-    responseText = await r.text();
+    responseText = await r.text().catch((cause) => {
+      if (!timeoutMs) throw cause;
+      const error = new Error(LOGIN_DOWN_MESSAGE);
+      error.code = 'SERVER_UNREACHABLE';
+      error.cause = cause;
+      throw error;
+    }).finally(() => clearTimeout(abortTimer));
   if (stateStreamSession?.isTaken() || stateStreamSession?.generation?.() !== ownershipGeneration)
     throw new Error('連線已由其他視窗接管');
   let data = null;
@@ -5459,7 +5490,7 @@ function stateStreamTakenOver() {
   stateStreamSession.markTaken();
   closeStateStream();
   stateStreamResubscribe?.reset();
-  showStateStreamNotice(false);
+  connectionLock?.restored();
   closeCombatStream();
   stopWebActivityHeartbeat();
   clearTimeout(positionTimer);
@@ -5480,6 +5511,19 @@ function continueHere() {
   restartWebActivityHeartbeat();
 }
 $('#stateStreamTakenContinue')?.addEventListener('click', continueHere);
+// Belt for the inert root: anything that still reaches the document while locked (programmatic clicks, hotkeys, stray forms) is dropped.
+for (const type of ['click', 'dblclick', 'pointerdown', 'submit', 'keydown', 'keypress', 'keyup', 'input', 'change'])
+  document.addEventListener(
+    type,
+    (event) => {
+      if (!connectionLock?.isLocked()) return;
+      const overlay = $('#connectionLock');
+      event.preventDefault();
+      if (!overlay?.contains?.(event.target)) event.stopImmediatePropagation();
+      else if (type === 'keydown' && event.key === 'Tab') overlay.focus?.();
+    },
+    true,
+  );
 function stateStreamHealthy() {
   // Only heartbeat/full/delta/state events renew stateStreamSeenAt; cold never does.
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
@@ -5490,19 +5534,56 @@ function closeStateStream() {
   stateStream?.close();
   stateStream = null;
 }
-// Degraded (no Native full): keep the last data on screen, show a separate notice (not the #status AFK label), and resubscribe
-// with backoff instead of polling /api/state.
+// The push stream dropped (error/close/gone/degraded): lock the whole screen (overlay + inert), keep the last data visible, and
+// resubscribe with backoff in the background (never /api/state polling). A full unlocks; no full within 30 s of the drop sends
+// the player to the login page.
+const CONNECTION_LOCK_DEADLINE_MS = 30_000;
+function paintConnectionLock({ locked, attempts }) {
+  const overlay = $('#connectionLock');
+  if (!overlay) return;
+  const count = $('#connectionLockCount');
+  if (count) count.textContent = String(attempts);
+  overlay.classList.toggle('hidden', !locked);
+  setConnectionLockInert(locked);
+  if (locked) overlay.focus?.();
+}
+const connectionLockInerted = [];
+function setConnectionLockInert(on) {
+  if (!on) {
+    for (const node of connectionLockInerted.splice(0)) {
+      node.inert = false;
+      node.removeAttribute?.('aria-hidden');
+    }
+    return;
+  }
+  const overlay = $('#connectionLock');
+  for (const node of [...(document.body?.children ?? [])]) {
+    if (node === overlay || node.inert || /^(SCRIPT|STYLE|LINK)$/.test(node.tagName)) continue;
+    node.inert = true;
+    node.setAttribute?.('aria-hidden', 'true');
+    connectionLockInerted.push(node);
+  }
+}
+connectionLock = globalThis.StateDelta?.createConnectionLock({
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (id) => clearTimeout(id),
+  deadlineMs: CONNECTION_LOCK_DEADLINE_MS,
+  onChange: paintConnectionLock,
+  onTimeout: () => location.assign('/?disconnected=1'),
+});
 const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
-  reopen: () => openStateStream(stateDeltaClient?.lastId() ?? null),
+  reopen: () => {
+    connectionLock?.attempt();
+    openStateStream(stateDeltaClient?.lastId() ?? null);
+  },
   isVisible: () => document.visibilityState !== 'hidden',
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (id) => clearTimeout(id),
 });
-function showStateStreamNotice(visible) {
-  const notice = $('#stateStreamNotice');
-  if (!notice) return;
-  notice.textContent = visible ? '即時連線暫時中斷，畫面為最後一次資料，正在自動重新連線' : '';
-  notice.classList.toggle('hidden', !visible);
+function connectionDropped() {
+  if (!connectionLock || stateStreamSession.isTaken()) return;
+  connectionLock.lost();
+  stateStreamResubscribe?.start();
 }
 // G8L-211: pushed full/delta/resync events (state-delta.js). Deltas are applied straight to
 // the UI state, never via /api/state; the id is replayed as ?lastEventId= on every reopen.
@@ -5542,8 +5623,12 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   if (stateStreamResubscribe?.waiting()) return;
   if (stateStream && stateStreamInterest === interest) return;
   closeStateStream();
-  if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB)
+  if (typeof EventSource !== 'function' || interest === ObservationInterest.NO_WEB) {
+    // Nothing is observed on purpose: not a drop.
+    stateStreamResubscribe?.reset();
+    connectionLock?.restored();
     return;
+  }
   const { token, resume } = stateStreamSession.connect();
   const lastCid = stateDeltaClient?.lastCid();
   const stream = new EventSource(
@@ -5569,13 +5654,19 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken()) return;
       if (type === 'full' || type === 'gone') stateStreamSession.accepted?.();
-      if (type === 'full') { stateStreamResubscribe?.reset(); showStateStreamNotice(false); }
+      if (type === 'full') stateStreamResubscribe?.reset();
       seen();
       const receivedAt = Date.now();
       try {
         stateDeltaClient?.handle(type, JSON.parse(event.data));
       } catch {}
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
+      // The unlock comes only after the full has been applied; a 'gone' (terminal frame) counts as a drop.
+      if (type === 'full') connectionLock?.restored();
+      else if (type === 'gone' && stateStream === stream) {
+        closeStateStream();
+        connectionDropped();
+      }
     });
   // 'patch' = only the /api/state fields that changed after a result wake (state-delta.js patchPartial).
   stream.addEventListener('patch', (event) => {
@@ -5591,8 +5682,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     stateDeltaClient?.suspend();
     stateStreamSession.degrade?.();
     closeStateStream();
-    showStateStreamNotice(true);
-    stateStreamResubscribe?.start();
+    connectionDropped();
   });
   // TRANSITIONAL G8L-211 step6-remove: 'cold' = the low-frequency reload of fields Native does not push yet (whitelist merge, state-delta.js).
   // It must not renew the hot-data health time: only heartbeat/full/delta/state events do.
@@ -5618,20 +5708,17 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const body = JSON.parse(event.data);
       // A pushed-mode API fallback (id 'fallback') never confirms Native ownership; only a plain legacy state does.
       if (event.lastEventId !== 'fallback') stateStreamSession.accepted?.('legacy');
-      void refresh({ full: false, pushed: body });
+      // A legacy 'state' push is a whole snapshot: it unlocks once it has been applied.
+      Promise.resolve(refresh({ full: false, pushed: body }))
+        .catch(() => {})
+        .then(() => connectionLock?.restored());
     } catch {}
   });
   stream.onerror = () => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
-    stream.close();
-    stateStream = null;
-    stateStreamRetryTimer = setTimeout(() => {
-      stateStreamRetryTimer = null;
-      if (authenticated && !$('#game').classList.contains('hidden'))
-        openStateStream(stateDeltaClient?.lastId() ?? null);
-    }, stateStreamRetryMs);
-    stateStreamRetryMs = Math.min(stateStreamRetryMs * 2, 300_000);
+    closeStateStream();
+    connectionDropped();
   };
 }
 
@@ -5650,6 +5737,14 @@ function restartStatePolling({ immediate = false } = {}) {
     const full =
       currentWebInterest() === ObservationInterest.QUEST_PAGE &&
       lastState?.derived?.domainRevisions?.quest === undefined;
+    if (connectionLock?.isLocked()) return;
+    if (stateStream?.readyState === 1 && !stateStreamHealthy()) {
+      // Open but silent for two heartbeats: the connection is dead. Lock and resubscribe instead of polling.
+      stateDeltaClient?.suspend();
+      closeStateStream();
+      connectionDropped();
+      return;
+    }
     if (!full && (stateStreamHealthy() || stateStreamSession.isDegraded?.())) return;
     void refresh({ full });
   }, interval);
@@ -9093,6 +9188,11 @@ const releaseReauthPendingKey = 'ghost-island.release-reauth-pending.v1';
 let releaseReauthVerified = false;
 function oauthReturnNotice() {
   const params = new URLSearchParams(location.search);
+  if (params.get('disconnected') === '1') {
+    // Sent here by the connection lock after 30 s without a full: show why, and drop the marker so a reload is clean.
+    history.replaceState({}, document.title, location.pathname);
+    return LOGIN_DOWN_MESSAGE;
+  }
   const google = params.get('google');
   const discord = params.get('discord');
   if (!google && !discord) return null;
@@ -9354,7 +9454,7 @@ async function readLoginHealth(latencyTrace = null) {
   let lastHealth = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const health = await api('/api/health', { latencyTrace });
+      const health = await api('/api/health', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS });
       if (health.ok === true) return health;
       lastHealth = health;
     } catch (error) {
@@ -9406,13 +9506,17 @@ $('#supportDebugEnd')?.addEventListener('click', async () => {
   window.location.reload();
 });
 
+// The light follows the health check result itself; a redirect (?disconnected=1) never sets it.
+function paintLoginServerStatus(ok) {
+  $('#loginServerStatus').textContent = ok ? '伺服器正常' : '無法連線';
+  $('#loginServerStatus').dataset.state = ok ? 'ok' : 'down';
+}
 async function enter(latencyTrace = null, autoEnter = false) {
   const [session, health] = await Promise.all([
-    api('/api/session?view=entry', { latencyTrace }),
+    api('/api/session?view=entry', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS }),
     readLoginHealth(latencyTrace),
   ]);
-  $('#loginServerStatus').textContent = health.ok ? '伺服器正常' : '無法連線';
-  $('#loginServerStatus').dataset.state = health.ok ? 'ok' : 'down';
+  paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
   authenticated = Boolean(session.account);
   applyWebExperienceTelemetry(session.webExperienceTelemetry);
@@ -9438,7 +9542,7 @@ async function enter(latencyTrace = null, autoEnter = false) {
     show($('#characterSelectForm'), false);
     syncAudioControls();
     $('#loginSubmit').disabled = false;
-    $('#authError').textContent = returnNotice ?? '';
+    $('#authError').textContent = returnNotice ?? (health.ok === true ? '' : LOGIN_DOWN_MESSAGE);
     return;
   }
   if (session.discord?.accessGate) {
@@ -9913,7 +10017,7 @@ $('#loginForm').onsubmit = async (event) => {
   $('#authError').textContent = '正在連線';
   try {
     const result = await api('/api/account', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), latencyTrace,
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS,
     });
     persistRememberedAccount($('#username').value);
     $('#authError').textContent = '';
@@ -9921,7 +10025,11 @@ $('#loginForm').onsubmit = async (event) => {
     if (result?.registered) showCharacterCreate();
   } catch (error) {
     setAuthLoading(false);
-    if (!loginRegister?.handleError(error)) $('#authError').textContent = error.message;
+    const serverDown = error?.code === 'SERVER_UNREACHABLE' || error?.status >= 500 || error?.name === 'TypeError';
+    if (serverDown) {
+      paintLoginServerStatus(false);
+      $('#authError').textContent = LOGIN_DOWN_MESSAGE;
+    } else if (!loginRegister?.handleError(error)) $('#authError').textContent = error.message;
   } finally {
     submit.disabled = false;
     void completeLatencyInteraction(latencyTrace, {
@@ -11565,9 +11673,8 @@ enter(initialEntryTrace).then(
   },
 ).catch((error) => {
   setAuthLoading(false);
-  $('#loginServerStatus').textContent = '無法連線';
-  $('#loginServerStatus').dataset.state = 'down';
-  $('#authError').textContent = error.message;
+  paintLoginServerStatus(false);
+  $('#authError').textContent = LOGIN_DOWN_MESSAGE;
   $('#loginSubmit').disabled = false;
 });
 function setItemActionNotice(message) {

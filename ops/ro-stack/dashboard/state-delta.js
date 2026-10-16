@@ -307,6 +307,30 @@
     };
   }
 
+  // The push stream dropped (error/close/gone/degraded): the screen is locked until a full arrives again. Counts reconnect
+  // attempts for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
+  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000, onChange = () => {}, onTimeout = () => {} } = {}) {
+    let locked = false, attempts = 0, timer = null;
+    return {
+      lost() {
+        if (locked) return false;
+        locked = true; attempts = 0;
+        timer = setTimer(() => { timer = null; if (locked) onTimeout(); }, deadlineMs);
+        onChange({ locked, attempts });
+        return true;
+      },
+      attempt() { if (!locked) return; attempts += 1; onChange({ locked, attempts }); },
+      restored() {
+        if (!locked) return false;
+        locked = false; attempts = 0; clearTimer(timer); timer = null;
+        onChange({ locked, attempts });
+        return true;
+      },
+      isLocked: () => locked,
+      attempts: () => attempts,
+    };
+  }
+
   // One active web connection per character: `token` names this window's connection (kept across
   // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
   // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
@@ -332,5 +356,5 @@
     };
   }
 
-  root.StateDelta = { project, coldPartial, patchPartial, COLD_KEYS: { top: COLD_TOP_KEYS, character: COLD_CHARACTER_KEYS, derived: COLD_DERIVED_KEYS, itemProtected: COLD_ITEM_PROTECTED_KEYS }, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, SUPPLY_LABEL };
+  root.StateDelta = { project, coldPartial, patchPartial, COLD_KEYS: { top: COLD_TOP_KEYS, character: COLD_CHARACTER_KEYS, derived: COLD_DERIVED_KEYS, itemProtected: COLD_ITEM_PROTECTED_KEYS }, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, SUPPLY_LABEL };
 })(globalThis);
