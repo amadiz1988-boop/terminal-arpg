@@ -1,3 +1,8 @@
+## 2026-10-17 01:34 (Taipei) G8L-211 START #221 第二輪修正 (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- 視窗 g221-fix2，隱藏視窗。雙審查 8c3d4785 皆 CHANGES_REQUIRED（logic：R1 gone 後舊 actions、R2 語音跨登出、R3 wakeup 回歸；perf：P1 通知擴散重讀、P2 同 R3）。最小修正＋測試，一般 push，再雙審查。
+- 專案管家 01:18：雙審查 PASS 才合併；不部署。
+
 ## 2026-10-17 01:30 (UTC+8) G8L-211 MERGE RESULT #227 merged 284a7388 + DEPLOY START id G8L211-227-284a738-20261017
 - model=gpt-6.1-sol effort=high (review); deploy by executor with deploy-211.ps1 -Execute (detached).
 - Merge: squash 284a7388 (from 57fbe3c0), PR comment posted. Open PRs 4/10.
