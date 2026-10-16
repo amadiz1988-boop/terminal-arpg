@@ -1,3 +1,7 @@
+## 2026-10-16 21:55:35 (UTC+8) G8L-211 PUSH START PR #60 fix/G8L-211-native-resume e7faa18..91b7fa5 (review 2 MAJOR + MINOR; N-02..N-05) model=claude-sonnet-5-5 medium (fix s17/s18) / claude-opus-5-5 medium (verify v10 PASS)
+
+3155474 tests (red on e7faa18: 11662/36 failed); 30cd1b7 seq canonical uint64, RESUME never takes a cid from a live owner (TAKEN), release needs conn+token; 91b7fa5 test-only first packet latency over real loopback TCP, N=100 p95 ~3-5 ms (<=1000). HEAD: Build exit 0; Test-PaNotify x3 11666/0; BudgetSource 37/0; WireSource 190/0; result-notification PASS; contract 910. Web/SUPPLY/safety net untouched. Fast-forward.
+
 G8L-211 FIX C PR #219 RE-REVIEW 3 START gate 1 (model=gpt-6.1-sol effort=high)
 Fix round 4 pushed 9841d5794019bba50110887603ddfcfc24f1cec6 (keep SSE + original deadline while waiting; connect-time SNAP bypasses the throttle, exactly one per reconnect; regression tests; browser tests NOT_RUN per user 21:44). Gate 1 re-review 3 of PR #219 @9841d579 started (read-only): E:\codex-task-data\rv-web-219-r3\REVIEW.md.
 
