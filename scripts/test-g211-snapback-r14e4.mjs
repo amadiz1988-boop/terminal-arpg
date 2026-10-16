@@ -201,7 +201,9 @@ test('r14e4: a bag row render failure keeps loading and disabled until a later f
   assert.equal(h.$('#inventoryList').inert, true);
   assert.match(h.names(), /背包載入中/);
   h.c.document.createElement = create;
-  h.timers.filter(t => t.live && t.ms < 30000).at(-1).fn();
+  // G8L-211 hotfix: the failed render is no stream drop; the next full arrives on the same stream.
+  assert.equal(h.streams.length, 1, 'no reconnect');
+  assert.equal(h.streams.at(-1).closed ?? false, false);
   h.full(2, [newItem]);
   assert.match(h.names(), /NEW_POTION/);
   assert.equal(h.$('#cardArtPreviewAction').disabled, false);

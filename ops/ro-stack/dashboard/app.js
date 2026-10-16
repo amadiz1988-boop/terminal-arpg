@@ -1685,6 +1685,10 @@ function stateDomainIsFresh(previousRevisions, incomingRevisions, domain) {
   const previous = Number(previousRevisions?.[domain]);
   return !Number.isFinite(previous) || incoming >= previous;
 }
+// G8L-211 hotfix: the push merge guard and the LOG title label live in state-delta.js (tested there).
+function pushedValueOmitted(...args) { return globalThis.StateDelta?.pushedValueOmitted(...args) ?? false; }
+function withoutOmittedFields(previous, incoming) { return globalThis.StateDelta?.withoutOmittedFields(previous, incoming) ?? incoming; }
+function logPositionLabel(live, mapFieldError = '') { return globalThis.StateDelta?.logPositionLabel(live, mapFieldError, mapNames) ?? '—'; }
 function mergeProjectedDerived(previous, incoming, source = 'delta') {
   if (!incoming) return previous ?? null;
   if (!previous) return incoming;
@@ -1707,6 +1711,7 @@ function mergeProjectedDerived(previous, incoming, source = 'delta') {
       });
       continue;
     }
+    if (pushedValueOmitted(previous, incoming, field, value)) continue;
     merged[field] = value;
   }
   merged.domainRevisions = mergeDomainRevisions(
@@ -1753,11 +1758,11 @@ function mergeDashboardState(previous, incoming, source = 'state') {
   );
   const merged = {
     ...previous,
-    ...incoming,
+    ...withoutOmittedFields(previous, incoming),
     derived,
     character: mergePartialCharacter(
       previous?.character,
-      incoming.character,
+      withoutOmittedFields(previous?.character, incoming.character),
       derived,
     ),
     domainRevisions: mergeDomainRevisions(
@@ -4745,14 +4750,14 @@ function updateMinimapTargets(live, options = {}) {
   $('#mapPlayerCount').textContent = String(
     Number.isFinite(mapPlayerCount) ? mapPlayerCount : 0,
   );
-  $('#mapPosition').textContent = mapFieldError
+  $('#mapPosition').textContent = (live.map === undefined || live.map === null || live.map === '')
+    ? '—'
+    : mapFieldError
     ? `${mapNames[live.map] ?? live.map} · ${mapFieldError}`
     : compactMinimapViewport()
       ? `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY})`
       : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY}) · 視野怪物 ${retainStale ? (minimapLive?.monsters?.length ?? monsters.length) : monsters.length}${retainStale ? ' · 狀態更新延遲' : ''}`;
-  $('#logMapPosition').textContent = mapFieldError
-    ? `${mapNames[live.map] ?? live.map} · ${mapFieldError}`
-    : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY})`;
+  $('#logMapPosition').textContent = logPositionLabel(live, mapFieldError);
   noteMinimapFreshness(live);
   startMinimapFreshnessClock();
   renderMinimapFreshness();
@@ -5452,15 +5457,19 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (!pushApplyFailed && type === 'full' && result === 'full' &&
             Array.isArray(data.f?.inv?.d))
           setInventoryLoading(false);
-      } catch { if (type === 'full') pushApplyFailed = true; }
-      // A full that could not be applied to the screen is no recovery: the lock stays and the resubscribe backoff goes on.
-      if (type === 'full' && result === 'full' && pushApplyFailed) {
-        pushApplyFailed = false;
-        stateDeltaClient?.suspend();
-        closeStateStream();
-        connectionDropped();
-        return;
+      } catch (error) {
+        // G8L-211: a frame that cannot be parsed/applied is reported (console + safety net), never a stream drop.
+        console.error('state push frame failed', type, error);
+        try {
+          sendWebExperienceTelemetry({ actionId: 'state_push_apply_failed', success: false,
+            errorCode: 'PUSH_FRAME_FAILED', partial: type !== 'full',
+            detail: String(error?.message ?? error).slice(0, 200), authoritySource: 'STATE_STREAM' });
+        } catch {}
       }
+      // G8L-211 hotfix: a full that could not be rendered was already reported (console + safety net) by applyPushed.
+      // The stream is alive, so it is never a drop: no close, no reconnect; the screen keeps its last values and the bag
+      // stays loading until a full renders it.
+      if (type === 'full' && result === 'full' && pushApplyFailed) pushApplyFailed = false;
       // Only a full the client accepted as a baseline (valid, not a duplicate / ignored one) counts as Native ownership and unlocks.
       const validFull = type === 'full' && result === 'full';
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
@@ -9138,10 +9147,12 @@ function applyStateBody(incoming) {
     : activeTask
     ? '目前正在執行任務，完成後會自動恢復掛機。'
     : '';
-  $('#kills').textContent = state.kills;
-  $('#deaths').textContent = state.deaths;
-  $('#baseExpGained').textContent = state.baseExpGained.toLocaleString();
-  $('#jobExpGained').textContent = state.jobExpGained.toLocaleString();
+  // A counter the body does not carry keeps what the screen shows.
+  for (const [selector, value] of [['#kills', state.kills], ['#deaths', state.deaths],
+    ['#baseExpGained', state.baseExpGained], ['#jobExpGained', state.jobExpGained]])
+    if (Number.isFinite(Number(value)) && value !== null && value !== '')
+      $(selector).textContent = selector === '#kills' || selector === '#deaths' ? Number(value) : Number(value).toLocaleString();
+    else if (selector === '#deaths') $(selector).textContent = '—';
   $('#duration').textContent = duration(state.startedAt, state.endedAt);
   setCharacter(state.character, state.derived);
   if (statCommandQueue.length) void reconcilePendingStatCommands();
@@ -9177,9 +9188,16 @@ function applyPushed(incoming) {
     settlePushedStateWaiters();
     return true;
   } catch (error) {
+    // G8L-211 hotfix: one frame that fails to render is recorded (console + server safety-net telemetry)
+    // and is not a broken stream: only a real disconnect reconnects.
     console.error('pushed state apply failed', error);
-    $('#worldLamp').textContent = '無法連線';
-    return false;
+    pushApplyFailed = true;
+    try {
+      sendWebExperienceTelemetry({ actionId: 'state_push_apply_failed', success: false,
+        errorCode: 'PUSH_APPLY_FAILED', partial: incoming?.partial === true,
+        detail: String(error?.message ?? error).slice(0, 200), authoritySource: 'STATE_STREAM' });
+    } catch {}
+    return true;
   }
 }
 
