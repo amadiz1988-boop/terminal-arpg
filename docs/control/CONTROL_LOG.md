@@ -1,3 +1,8 @@
+## 2026-10-16 11:42:44 (UTC+8) G8L-211 RESULT snapback r14c (START 10e03dab) pushed dc5ac7fe (3c56684b..dc5ac7fe, includes r14 830ae507), normal push
+- Tests on dc5ac7fe: test:g211-notify 303 (302 pass, 0 fail, 1 pre-existing skip; check-no-state-polling exactly 1 TRANSITIONAL); lint exit 0; vitest 22 files 310/310 (1st run 309/310 = known g257 EPERM cleanup flake, rerun green). 26 new/changed tests fail on 830ae507.
+- Headless Chrome on-screen p50/max ms: state 2/2, HP 1/2, zeny 1/2, item 2/2.
+- Opus verify: all r6 items and (a),(d)-(g) PASS. Open for PM: legacy non-delta 5 s reread kept (not the hub-failure reload; default rollout delta=false); V1 wake read amplification 569 reads/41 in-flight chars (needs Native PA_RESULT_V2); 41-command V1 burst 2768 ms due to DB-pool bound (rule 6 vs D3).
+
 ## 2026-10-16 11:41:33 (UTC+8) G8L-211 START snapback r14c push dc5ac7fe to fix/G8L-211-position-snapback (model=claude-sonnet-5-5 effort=medium fix; verify claude-opus-5-5 effort=medium)
 - Scope: Codex r6 all items + 11:13 final ruling (keep 30 s TRANSITIONAL cold reload, remove 5 s hub-failure reload; 30 s -> login page, press login with valid session enters character directly). Normal push, no force, no merge/deploy/reviews.
 
