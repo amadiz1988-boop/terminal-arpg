@@ -1,3 +1,5 @@
+2026-10-16 15:26 G8L-211: #211 r14e5 AUDIT RESULT 遠端 5700f8b1 VERDICT: FAIL (d)=17（獨立 codex exec gpt-6.1-sol high，E:\codex-task-data\g211-audit-r14e5\AUDIT.md）。r14e 的 B18/B21/B29/B31 legacy 已刪、B86 Web 端 kills 已接。Web 側 5：A67/B43 world-tree-return（U/world-tree-return.mjs:66,73,78,98，已改單次 POST＋command push，只因規則明列而計 (d)，待裁定）、B04 一般 API 快取過期後重驗 session（web-auth-session.mjs:28；dashboard.mjs:10140,10484）、B88 重連背包接受內部重讀 /api/state（app.js:5471-5473；dashboard.mjs:10032,10051,11279；state-sse.mjs:861,920,952）、B89 SERVICE_FAILED 後 stop 回應缺 ownership（service-entry-session.mjs:58,61,63；dashboard.mjs:2838,2889,12158）。Native #55 缺口 12：B76-B87（55-TODO.md）。安全網依 15:05 裁定為 (c)、狀態燈不計。依指示兩輪後回報，未再修
+
 2026-10-16 15:12 G8L-211: #211 r14e5 AUDIT START 獨立新 codex exec 稽核遠端 5700f8b1（資料夾 g211-audit-r14e5，方法同 r14d/r14e＋背包載入中規則＋15:05 裁定：安全網只記錄暫留為 (c)、登入頁狀態燈不計 (d)；Web 與 Native #55 缺口分列）model=gpt-6.1-sol effort=high
 
 2026-10-16 15:11 G8L-211: #211 r14e5 PUSH RESULT OK 42c83c47a..5700f8b13 fast-forward（無 force），遠端 fix/G8L-211-position-snapback = 5700f8b13afc072462a08e4408019709de575922
