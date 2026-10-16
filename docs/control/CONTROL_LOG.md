@@ -1,3 +1,9 @@
+### 2026-10-16 12:18:13 +08 G8L-193: FIXTURE ammo test START (after NoConsume RESULT 58ba3ff3e)
+- Window <= 30 min: FxOn3 stack.config.psd1 F158C85F -> 0072D493 (only WebTestFixtureCommandsEnabled = true), deploy-item.ps1 detached + restart-dashboard; backup only this file in g193-ammo\FxOn3\backup. Close with FxOff3 (0072D493 -> F158C85F) then GM POST must be 503 + health 200.
+- GM only on is_test=1 chars: 150124 (Archer) @item 1702 + 1750; 150125 (Gunslinger) @item 13100 + 13200. 150075 and all others untouched.
+- farm.mjs ~60 s per char (equip + start/stop automation, Playwright fresh profile, play.g8land.com) at 1280 and 390; ammo/kills before/after from state + DB read-only. PASS = ammo unchanged and kills > 0. Also verifies the @item and NoConsume checks deferred from 58ba3ff3e.
+- model=gpt-6.1-sol effort=high
+
 [2026-10-16 12:04:23 +08] G8L-257 REVIEW START rv-58d PR ghost-island-rathena#58 head=3dfb8a52 dual review logic+perf model=gpt-6.1-sol effort=high out=E:\codex-task-data\g257-align\rv-58d
 - Backfill: START was missing; real start time = CreationTime of rv-58d\logic\PROMPT.md and rv-58d\perf\PROMPT.md (both 2026-10-16 12:04:23 +08).
 - Target: base d2e117c3..head 3dfb8a52 (commits 7f226796, 6d19324d, cdbed041, 3dfb8a52); worktree E:\codex-task-data\g257-align\wt-trial.
