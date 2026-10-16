@@ -1,3 +1,8 @@
+## 2026-10-16 14:31:59 (UTC+8) G8L-211: FIXTURE-WINDOW RESULT PASS model=gpt-6.1-sol effort=high (START f8543a6f5)
+- Opened 13:58:23 (stack.config.psd1 WebTestFixtureCommandsEnabled on; backup fixture-backup\stack.config.psd1; dashboard only restarted 41480->45368; ports 3307/5122/6122/6901/8788 up, health 200).
+- Closed 14:25:44 (27 min): config restored byte-identical SHA256 F158C85F...CA25, dashboard restarted ->37564, fixture endpoint 503, ports up, health 200.
+- GM used only on is_test=1 roster chars; 150075 never touched.
+
 ## 2026-10-16T14:30:55.886+08:00 | G8L-211 | RESULT i4-scope-trade-mail-removed
 
 G8L-211: Trade and text mail removed from the before-#211 rare-scenario requirement (專案管家 14:28). Reasons: trade has no web feature (native trade needs two live game clients); text mail is disabled on prod (MAIL_TEXT_DISABLED, only auction/system mail). Before text mail is ever enabled, it must first be converted to push and then re-tested (專案管家 14:29). Recorded in E:\codex-task-data\g211-tools\i4-rare-tests\gap\RESULT.md. Model=gpt-6.1-sol effort=high. Time: 2026-10-16T14:30:55.886+08:00 (Asia/Taipei).
