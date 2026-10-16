@@ -1,3 +1,5 @@
+## 2026-10-17 00:21 (UTC+8) G8L-211 MERGE START PR #219 squash sha-locked head feccf9fbc2cea50f315be15c56bd283f6153faa5 into main (base 121f9de3). Gate: sol-high re-review PASS feccf9fb, 玩家體驗管家 PASS 00:13, local CI in lieu of GitHub CI.
+
 ## 2026-10-17 00:20 (UTC+8) G8L-211 START merge #219 + deploy map 7b35c385 + dashboard + prod tool acceptance model=gpt-6.1-sol effort=high
 
 Auth: 專案管家 00:13 under 長期授權; 玩家體驗管家 PASS #219 feccf9fb 00:13. Order: merge #219 -> map-server (ghost-island-rathena 7b35c385, not d6ec39bc) -> dashboard (post-merge main) -> g211-measure two-way + check-connection 390/1280 + A suite + 150069 log read. One item at a time per 單項部署. Folder E:\codex-task-data\g211-deploy.
