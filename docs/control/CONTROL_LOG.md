@@ -1,3 +1,8 @@
+## 2026-10-16 08:33:32 (UTC+8) G8L-257 PUSH RESULT #206 b598d596..83510bf6 - PASS (START 08:32:54)
+
+- Normal fast-forward push. Origin head is now 83510bf63d4505fe6a6f54a57268472203835d5e (includes 0d316013). No force, no amend.
+- Next: dual Ultra review (logic and perf) on d8970ea0..83510bf6 in E:\codex-task-data\g257-gx11-rev-logic and g257-gx11-rev-perf.
+
 ## 2026-10-16 08:33:00 (UTC+8) G8L-112 DEPLOY START itemFxOn ops/ro-stack/stack.config.psd1 WebTestFixtureCommandsEnabled = $true (temporary, approved by 專案管家 08:31) + restart-dashboard
 
 Only change: add the line WebTestFixtureCommandsEnabled = $true (the key is absent now, which means false). Backup of only this file (F158C85F) in E:\codex-task-data\g112-voice\deployFxOn\backup. No open G8L-211 DEPLOY START. Detached restart-dashboard.ps1. Fixture commands only on is_test=1 150111/150123. Turned off again (separate item) within 30 min. Checks: /api/health 200, UDP 39111, GM API no longer 503.
