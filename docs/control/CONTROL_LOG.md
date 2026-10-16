@@ -1,3 +1,7 @@
+## 2026-10-16 16:37:17 (UTC+8) G8L-211 START Native PR #55 batch 1 = r7 review items 1,2,3,5 model=claude-sonnet-5-5 medium (fix) / claude-opus-5-5 medium (verify)
+
+Batch A paused at 16:34 (wip/g211-batchA cfeae69, local only, unverified). Base e260892. 1 compact_heap budget; 2 forget via IMMEDIATE budget; 3 last PHASE before resident=false + failing test; 5 chase stop PHASE. Item 4 waived (N=1000 p95 <=5 s). Each item fails before / passes after. Safety net kept.
+
 ## 2026-10-16 16:31:36 (UTC+8) G8L-211 REVIEW RESULT rv-native-55-r7 Native PR #55 head=e2608923 model=gpt-6.1-sol effort=high
 
 logic VERDICT: ISSUES (2 BLOCKER, 3 MAJOR); perf VERDICT: ISSUES (2 BLOCKER, 2 MAJOR). Both reviewers agree:
