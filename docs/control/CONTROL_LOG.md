@@ -1,3 +1,7 @@
+### 2026-10-16 12:25:03 +08 G8L-257: CORRECTION rv-58d reviewed an unpushed local SHA
+- rv-58d (START 828723b9e) dual review ran on local unpushed 3dfb8a52, which violates the rule that reviews run on a pushed remote SHA. Its result does not count. 3dfb8a52 is now on the remote inside 6c2ad66b; rv-58e reviews remote 6c2ad66b. (rv-58b/rv-58c also ran on local 6d19324d/cdbed041 and likewise do not count.)
+- model=gpt-6.1-sol effort=high
+
 ### 2026-10-16 12:24:54 +08 G8L-257: PUSH RESULT PASS fix/G8L-257-trial-scripts (START 7cf167501)
 - 12:24:46 pushed fast-forward, no force: remote fix/G8L-257-trial-scripts 7f226796 -> 6c2ad66b01d1 (PR #58). Not merged, not deployed.
 - Next: rv-58e dual review (logic+perf) on remote 6c2ad66b.
