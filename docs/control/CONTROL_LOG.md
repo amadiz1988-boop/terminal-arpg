@@ -1,3 +1,16 @@
+## 2026-10-17 01:54:05 +08:00 | 完成 | G8L-211 C1 晚到拒絕最小修正
+- Linear 任務：G8L-211。
+- 工作內容：完成 rv-web-c1/REPORT.md 唯一 finding 的 FIX_MINIMAL。pending travel 持續接收權威 REJECTED／FAILED，成功、失敗及 pagehide 清理 arrival／command observers；關閉小提示保留晚到成功。原三秒鎖頁上限與其他命令有限等待契約保留。
+- 執行設定：Codex CLI model=gpt-6.1-sol effort=high；session 01a145d3-2ea0-7c42-967d-877c1c4762bf，runner exit 0。PC10 唯一中控。
+- 分支／commit SHA：fix/G8L-211-c1-overlay-cap，ba6c8102e71e89b45fddbc3c63b7cb6df29a6727，parent 715af323b2d4bde3a9c0d77335e7fab1787237a3；既有 PR #230。三個修改檔為 app.js、state-delta.js、test-g211-c1-overlay-cap.mjs。
+- 推送結果：成功；本機 HEAD、git ls-remote 同名遠端及 PR #230 head 均為上述完整 SHA，工作樹乾淨。產品無未推送修改。
+- 部署：未執行，未合併 main，未新增分支／worktree／PR。#221／#222 整合交 PC10；Native 後續交 Claude 管家。
+- 測試：新增回歸修前 14 項中 5 FAIL；修後 focused 23/23、state-delta 12/12、直接 snapback 59/59，共 94 項 PASS；strict unhandled rejection、no-poll unexpectedCount=0、JS syntax、git diff check 通過。既有 326/326 Vitest 證據沿用，未重跑全量審查／測試。
+- 限制：原 lint 設定 react/react-compiler 無法解析；相容設定 51 項診斷均指向 pinned 原有程式行，新增測試 0 項，沒有宣稱全檔 lint PASS。Browser／Live acceptance 未執行；實機延遲 NOT_MEASURED，Production 未動。
+- 證據：E:/codex-task-data/g211-c1/fix-late-reject-20261017/STATUS.md、done.txt、err.txt、runner-exit.json。管家核對最終產品 diff、遠端 SHA 與同一提交收據，未重開完整 review。
+- 下一步：完整來源回件 PC10，由 PC10 依 #221→#222→C1 次序整合及安排正式驗收。本批不自行接其他 scope。
+- 待決策事項：無；全專案進行中分支數未確認。本批來源交付完成，整體玩家功能 DONE 尚待正式驗收。
+
 ## 2026-10-17 G8L-211 F1 PUSH RESULT / claude管家
 
 PC10 唯一中控。本批 Codex CLI anthropic/claude-sonnet-5-5 / medium exit 0；F1 原 worktree 兩檔 checkpoint/push 完成。
