@@ -1,3 +1,11 @@
+## 2026-10-16T23:40+08:00 G8L-211 ROUND9 START
+
+Linear: G8L-211; model=gpt-6.1-sol effort=high (run9.ps1).
+Work: PROMPT9 - fix r8 MAJOR dashboard-push-read-model.mjs:106 (old connection's last-viewer release deletes a baseline a newer connection already loaded -> /api/state stays pushPending); release deletes only if no newer connection loaded it; regression test for that order. Add I-18 startup timing log (log only) in ops/ro-stack/dashboard.mjs between dashboard preload and first SQL.
+Item 5 (ruling 23:29): prod wake checked read-only - prod map log 20261016-184720 "PersistentAgent: command wake enabled on 127.0.0.1:39110 (UDP)". Gate 2 run 5 with wake ON (own test UDP port), four-segment timing x20. If total >1 s with wake on -> stop item 5, hand to Claude via PM.
+Base: origin/fix/G8L-211-stream-waiting a7dfb132. Then independent sol-high re-review on pushed SHA; gate 2 run 5 after run 4 finishes (non-prod, is_test=1 only, never 150069, never prod notify port).
+Merge/Deploy/Browser: not executed, forbidden.
+
 G8L-211 #219 ROUND8 RESULT + R8 REVIEW FAIL + I-18 BLOCKED_BY_219
 Round8 pushed a7dfb132 (5 files, +82/-11), notify 418/419 1 skip, vitest 326, lint, no-polling, structure staged PASS. Item 5 x20: POST p50/p95 8/18ms, Native (HTTP resp->accepted) 654/875, push 343/392, render 0.2/0.3; submit->screen 1020/1226, 13/20 >1000 -> slow segment Native, stopped per ruling (test config wake=0, effective poll floor 1000ms). rv-web-219-r8 FAIL: MAJOR read-model.mjs:106 old connection last-leave released deletes baseline already admitted by new connection -> pushPending. I-18 log-only PR blocked: needs dashboard.mjs which #219 touches -> to fold into #219. Gate2 run4 running on a7dfb132.
 
