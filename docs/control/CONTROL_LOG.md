@@ -1,3 +1,7 @@
+## 2026-10-16 22:22 Asia/Taipei — G8L-211 I-05/I-17 Web 戰鬥 frame START
+- 視窗 g211-i17：model=gpt-6.1-sol effort=high，隱藏視窗，分支 fix/G8L-211-rca-web（PR #221）。依 CONTRACT-combat-frame.md 寫：combat-frame 解析／序號／去重模組、假 hub 測試、工具斷言（atMs → LOG 延遲、漏推數=0、replay 去重）。
+- #219 的檔案不碰：W1（pa-notify-relay.mjs 白名單）和 app.js 接線，等 #219 合併後 rebase 再做。不讀 DB、不加輪詢、不猜合約外欄位、不開瀏覽器。
+
 ## 2026-10-16T22:20:12+08:00 | G8L-211 | ROUND6 RESULT
 
 不確定事項：Browser 與 Production 驗收未執行，全專案進行中分支數未確認；全庫結構檢查保留既有 test-gacha-transaction.mjs 868/800 行失敗。
