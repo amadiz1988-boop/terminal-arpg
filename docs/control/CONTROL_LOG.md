@@ -1,3 +1,10 @@
+### 2026-10-16 12:07 +08 G8L-193: ROLLBACK item_db RESULT PASS (START 3aeaf7205)
+- 12:03:15 broken override (21,461 B, sha256 E699D8F9...) kept at g257-deploy-itemdb\broken-override-item_db.yml; prev restored to prod db/re/item_db.yml: 6,090 B, sha256 3C90CDEA... = prev. db/import/item_db.yml untouched, NoConsume not applied.
+- restart-map.ps1 -Action restart at 12:04:37 (first launch 12:03:15 failed: missing -Action, no effect). Old map PID 22332 -> new PID 16812, started 12:04:44, ready 12:04:53 (offline 10.45 s), char_connected=true.
+- Map log: item_db_usable 6415, item_db_equip 12982, item_db_etc 9959, import 63.
+- UDP 39110 owned by 16812; listening 3307/5122(16812)/6122/6901/8788; /api/health 200 {ok:true}; 41/41 PersistentAgent IDLE_READY in new map log.
+- model=gpt-6.1-sol effort=high
+
 [2026-10-16 12:00 +08] G8L-211 RULING（使用者 10:59；專案管家 ~12:00 更正，作廢專案管家 11:58「背景照算」）：背景分頁暫停 30 秒計時、不重連；回到前景先重連一次，失敗才開始 30 秒倒數。另：delta 預設開啟；舊 5 秒全量重讀只留到第 8 步當退路，正常觀看者不可走舊路徑；V1 讀取放大與 41 筆約 2.7s 在 V1 過渡期標為例外；方向第 3、6 條驗收以 V2 開啟後正式機實測為準；延遲門檻維持 1 秒（不可放寬到 3.4s）。
 
 [2026-10-16 12:10 +08] G8L-257 對齊清單新增（專案管家 11:54 中控核對）：(1) 修掉 prod ops\ro-stack\restart-map.ps1 的 OLD_MAP_PID_REUSED 誤報；(2) 停用舊的 g231 restart helper（E:\codex-task-data\g231-deploy\new\restart-map.ps1；不刪檔）。
