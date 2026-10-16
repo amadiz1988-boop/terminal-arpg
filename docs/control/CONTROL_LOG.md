@@ -1,3 +1,6 @@
+G8L-211 GATE2 RUN2 RESULT (5 PASS/1 FAIL) + #219 ROUND7 START (model=gpt-6.1-sol effort=high)
+Gate2 run2 on 9b9c30fa: items 1-5 PASS incl 22:05 same relay/token A/B auto-reconnect 0; restart first packet p50/max 1399/1622ms. Item 6 FAIL: post-entry non-safety SQL=0, /api/state=0, but entry reads 1 viewer 19 vs 4 viewers 73 (dashboard.mjs:5078 per-connection baseline, web-auth-session.mjs:37). Round7: share entry baseline across viewers + test, then sol-high re-review (rv-web-219-r7) and gate2 run3 chained. No browser/merge/deploy.
+
 ### 2026-10-16T22:37:05+08:00 G8L-211 Gate2 round6 續測 RESULT
 
 model=gpt-6.1-sol effort=high；依本輪實際 Codex launcher command line，host PID 46340。
