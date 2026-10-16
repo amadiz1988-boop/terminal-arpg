@@ -1,3 +1,5 @@
+2026-10-16 16:45 G8L-211: #211 r14e7 START 起點遠端 1dbf410d：(1) Web SUPPLY 對應 push 的 supply/cycle stage，標題列不依賴輪詢 supplyCycle (2) 每位觀看者 DB 讀取改 Native push/連線時讀一次快取，pool 大小不變 (3) mysql2 Queue limit → 503＋Retry-After 只用於單次登入/重連、計入 30 秒斷線規則、不成定時重試 (4) dashboard 記憶體查詢計數器、只限 localhost 讀；不碰 Native model=gpt-6.1-sol effort=high
+
 2026-10-16 16:44 G8L-211: #211 merge-main AUDIT RESULT 遠端 1dbf410d VERDICT: PASS（Web (d)=0）55TODO=12（Native B76-B87 等 #55 r7，不擋）。獨立 codex exec gpt-6.1-sol high，E:\codex-task-data\g211-audit-r14e6m\AUDIT.md。安全網依 15:05 裁定為 (c)、登入頁狀態燈不計、回世界樹依 15:28 裁定為 command POST＋push（失敗/逾時 0 GET）
 
 ## 2026-10-16 16:37:17 (UTC+8) G8L-211 START Native PR #55 batch 1 = r7 review items 1,2,3,5 model=claude-sonnet-5-5 medium (fix) / claude-opus-5-5 medium (verify)
