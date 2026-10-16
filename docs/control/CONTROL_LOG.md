@@ -1,3 +1,7 @@
+## 2026-10-16 17:12:45 (UTC+8) G8L-211 STOP+START Native PR #55 model=claude-sonnet-5-5 medium (fix s14) / claude-opus-5-5 medium (verify)
+
+STOP M1 SUPPLY (s13 killed 17:12, 專案管家 17:11; SUPPLY handed to Codex): partial work on local branch local/g211-m1-supply 8b7e915, unverified, not pushed; fix branch reset to c486fa5. START r8 review fixes (1) emit_final bypass via deadline/full lane, (2) continuation send_gone drops last PHASE, (3) BLOCKER resident again during retire; plus BudgetSource CRLF regex. 3 fail-before tests. SUPPLY code untouched.
+
 ## 2026-10-16 17:10:33 (UTC+8) G8L-211 REVIEW RESULT rv-native-55-r8 Native PR #55 batch 1 head=c486fa54 model=gpt-6.1-sol effort=high
 
 logic VERDICT: FAIL (3 new BLOCKER, 1 MAJOR); perf VERDICT: FAIL (2 new BLOCKER, 1 MAJOR). Batch FAIL.
