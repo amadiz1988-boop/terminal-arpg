@@ -24,6 +24,23 @@
     if (f.y !== undefined) { character.y = f.y; derived.playerY = f.y; }
     const out = { character, derived, partial: true };
     if (f.kills !== undefined) out.kills = f.kills;
+    // G8L-211 first-packet completeness: identity, level and exp fields of a full reach the screen fields.
+    if (f.name !== undefined && f.name !== null) character.name = f.name;
+    if (f.job !== undefined && f.job !== null) { character.classId = f.job; derived.jobId = f.job; }
+    if (Array.isArray(f.lv) && f.lv.length === 2) {
+      character.baseLevel = f.lv[0]; character.jobLevel = f.lv[1]; derived.baseLevel = f.lv[0]; derived.jobLevel = f.lv[1];
+    }
+    if (Array.isArray(f.exp) && f.exp.length === 2) {
+      character.baseExp = f.exp[0]; character.jobExp = f.exp[1]; derived.baseExp = f.exp[0]; derived.jobExp = f.exp[1];
+    }
+    if (Array.isArray(f.nxt) && f.nxt.length === 2) { derived.baseExpMax = f.nxt[0]; derived.jobExpMax = f.nxt[1]; }
+    if (f.skp !== undefined && f.skp !== null) { character.skillPoint = f.skp; derived.skillPoint = f.skp; }
+    // Farm session counters exist only while farming (farm is null otherwise; the screen keeps what it shows).
+    if (f.farm && typeof f.farm === 'object') {
+      if (f.farm.kills !== undefined && f.farm.kills !== null) out.kills = f.farm.kills;
+      if (f.farm.gainB !== undefined && f.farm.gainB !== null) out.baseExpGained = f.farm.gainB;
+      if (f.farm.gainJ !== undefined && f.farm.gainJ !== null) out.jobExpGained = f.farm.gainJ;
+    }
     if (f.cycles !== undefined) derived.cycles = {...previous?.derived?.cycles, ...f.cycles};
     if (f.supply !== undefined) {
       derived.supplyCycle = f.supply == null ? null : {...previous?.derived?.supplyCycle, ...f.supply};
@@ -507,5 +524,34 @@
     };
   }
 
-  root.StateDelta = { project, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+
+  // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
+  // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
+  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError']);
+  function pushedValueOmitted(previous, incoming, field, value) {
+    if (PUSH_CLEARABLE_FIELDS.has(field)) return false;
+    if (value === undefined || value === null)
+      return previous?.[field] !== undefined && previous?.[field] !== null;
+    // Coordinates sent with an explicit null map belong to no map: keep the previous position.
+    return ['playerX', 'playerY', 'x', 'y'].includes(field) && Boolean(incoming) && Object.hasOwn(incoming, 'map') &&
+      incoming.map === null && previous?.map !== undefined && previous?.map !== null;
+  }
+  function withoutOmittedFields(previous, incoming) {
+    if (!previous || !incoming) return incoming;
+    const kept = {};
+    for (const [field, value] of Object.entries(incoming))
+      if (!pushedValueOmitted(previous, incoming, field, value)) kept[field] = value;
+    return kept;
+  }
+  // LOG title: — until a real position arrives; never "null (0, 0)".
+  function logPositionLabel(live, mapFieldError = '', mapNames = {}) {
+    const map = live?.map;
+    if (map === undefined || map === null || map === '') return '—';
+    const name = mapNames[map] ?? map;
+    if (mapFieldError) return `${name} · ${mapFieldError}`;
+    const known = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+    // A map without coordinates is no position yet: keep the dash until x/y arrive.
+    return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
+  }
+  root.StateDelta = { project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

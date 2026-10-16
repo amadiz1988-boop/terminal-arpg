@@ -326,24 +326,24 @@ const FULL = { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 5, f: { phase: 'AUTO_F
 const locked = (h) => !h.el('#connectionLock').classes.has('hidden');
 
 // ---- 3: a failed full apply never unlocks, and is never swallowed (F4) --------------------------------------------------------------
-test('3 [F4]: a pushed full that cannot be applied to the screen keeps the lock, closes the stream, schedules the resubscribe and logs the error', () => {
+test('3 [F4] (G8L-211 hotfix): a pushed full that cannot be rendered is reported, never a drop: no close, no reconnect', () => {
   const h = fixture();
   h.fire('full', FULL);
   h.streams.at(-1).onerror();
   assert.equal(locked(h), true);
   h.timers.at(-1).fn(); // the resubscribe opens a new stream (asks for a full)
-  const opened = h.streams.length;
+  const opened = h.streams.length, liveTimers = h.timers.filter((t) => t.live).length;
   h.setRenderFails(true);
   h.fire('full', { ...FULL, seq: 6 });
-  assert.equal(locked(h), true, 'a full that failed to render does not unlock');
-  assert.equal(h.streams.at(-1).closed, true, 'the stream is dropped');
+  assert.notEqual(h.streams.at(-1).closed, true, 'the stream stays open');
+  assert.equal(h.streams.length, opened, 'no new stream');
+  assert.equal(h.timers.filter((t) => t.live).length <= liveTimers, true, 'no resubscribe scheduled');
   assert.ok(h.errors.some((line) => /pushed state apply failed/.test(line)), 'the error is surfaced, not swallowed');
-  assert.ok(h.timers.some((t) => t.live), 'a resubscribe is pending');
-  h.timers.filter((t) => t.live).at(-1).fn();
-  assert.ok(h.streams.length > opened, 'and it reconnects');
+  assert.equal(locked(h), false, 'the stream is alive: the screen is not left to the 30 s disconnect');
   h.setRenderFails(false);
   h.fire('full', { ...FULL, seq: 7 });
-  assert.equal(locked(h), false, 'the next full that really renders unlocks');
+  assert.equal(locked(h), false, 'the next full renders');
+  assert.equal(h.streams.length, opened);
 });
 
 test('3 [F4]: a pushed full that renders unlocks at once (control)', () => {

@@ -258,7 +258,7 @@ import {
   CombatSseRollout,
   gateCombatSseForServerAgent,
 } from './combat-sse.mjs';
-import { StateSseBroker, StateSseRollout, wakeLoadLimit } from './state-sse.mjs';
+import { StateSseBroker, StateSseRollout, wakeLoadLimit, safetyMissLine } from './state-sse.mjs';
 import { createPaNotifyRelayFromEnv } from './pa-notify-relay.mjs';
 import {
   CANARY_ACTIONS as WEB_EXPERIENCE_CANARY_ACTIONS,
@@ -2578,6 +2578,28 @@ function pushedControllerStatus(account) {
       updatedAt: snapshot.updatedAt, ageMs: Math.max(0, Date.now() - snapshot.updatedAt),
       supplyItemId: snapshot.supplyItemId, supplyItemAmount: snapshot.supplyItemAmount,
       map: snapshot.map, x: snapshot.playerX, y: snapshot.playerY} : null};
+}
+const pushApplyMissAt = new Map();
+function recordPushApplyMiss(characterId, event, now = Date.now()) {
+  const id = Number(characterId);
+  if (!Number.isSafeInteger(id) || now - (pushApplyMissAt.get(id) ?? 0) < 1_000) return false;
+  pushApplyMissAt.set(id, now);
+  const mirror = stateSseBroker.relay?.mirror(id);
+  try {
+    stateSseBroker.log(safetyMissLine({characterId: id, field: 'client.push_apply', server: 'APPLY_FAILED',
+      native: String(event?.errorCode ?? 'PUSH_APPLY_FAILED'), detectedAt: now, epoch: mirror?.epoch ?? null, seq: mirror?.seq ?? null}));
+  } catch {}
+  return true;
+}
+function optionalNumber(value) {
+  return value === undefined || value === null ? undefined : Number(value);
+}
+// Counters carried by the Native frame (relay mirror); absent ones are omitted, never zeroed.
+function liveFrameCounters(snapshot) {
+  const counters = {};
+  for (const key of ['kills', 'baseExpGained', 'jobExpGained'])
+    if (Number.isFinite(Number(snapshot?.[key])) && snapshot[key] !== null) counters[key] = Number(snapshot[key]);
+  return counters;
 }
 async function currentCharacterLiveSnapshot(account, _id, _maximumAgeMs) {
   return pushReadModel.snapshot(account);
@@ -10661,6 +10683,9 @@ async function handleDashboardRequest(request, response) {
       let lastResult = { accepted: false, reason: 'NO_EVENTS' };
       const eligible = webExperienceTelemetry.isEligible(identity);
       for (const event of legacyEvents) {
+        // G8L-211: a pushed frame the browser could not render is a missed push for the safety-net report
+        // (one line per character per second); it is never a stream drop.
+        if (event?.actionId === 'state_push_apply_failed') recordPushApplyMiss(account.characterId, event);
         try {
           lastResult = webExperienceTelemetry.record(event, identity);
         } catch {
@@ -10993,13 +11018,14 @@ async function handleDashboardRequest(request, response) {
             jobId: account.classId,
             baseLevel: account.baseLevel,
             jobLevel: account.jobLevel,
-            hp: live?.hp ?? 0,
-            maxHp: live?.maxHp ?? 0,
-            sp: live?.sp ?? 0,
-            maxSp: live?.maxSp ?? 0,
-            map: live?.map ?? null,
-            playerX: live?.x ?? 0,
-            playerY: live?.y ?? 0,
+            // No mirror yet: omit live fields (never null/0) so the client keeps "—" until the full arrives.
+            hp: live?.hp,
+            maxHp: live?.maxHp,
+            sp: live?.sp,
+            maxSp: live?.maxSp,
+            map: live?.map ?? undefined,
+            playerX: live?.x,
+            playerY: live?.y,
             webViewMode: controller.agentMode,
             webInterest: ObservationInterest.COMBAT_PAGE,
             statusIntervalMs: live?.statusIntervalMs ?? null,
@@ -11016,13 +11042,13 @@ async function handleDashboardRequest(request, response) {
             targetJob: account.targetJob,
             baseLevel: Number(derived.baseLevel ?? account.baseLevel ?? 1),
             jobLevel: Number(derived.jobLevel ?? account.jobLevel ?? 1),
-            hp: Number(derived.hp ?? 0),
-            maxHp: Number(derived.maxHp ?? 0),
-            sp: Number(derived.sp ?? 0),
-            maxSp: Number(derived.maxSp ?? 0),
-            map: derived.map ?? null,
-            x: Number(derived.playerX ?? 0),
-            y: Number(derived.playerY ?? 0),
+            hp: optionalNumber(derived.hp),
+            maxHp: optionalNumber(derived.maxHp),
+            sp: optionalNumber(derived.sp),
+            maxSp: optionalNumber(derived.maxSp),
+            map: derived.map ?? undefined,
+            x: optionalNumber(derived.playerX),
+            y: optionalNumber(derived.playerY),
             online: live?.fresh === true,
           },
           running =
@@ -11157,6 +11183,7 @@ async function handleDashboardRequest(request, response) {
               rawDerived,
             ),
             ...projectNativeFarmStats(parsed, nativeFarm, derived),
+            ...liveFrameCounters(rawDerived),
           });
         }
       }
@@ -11361,6 +11388,7 @@ async function handleDashboardRequest(request, response) {
         },
         combatStream: await combatStreamState(account, session, derived),
         ...projectNativeFarmStats(parsed, nativeFarm, derived),
+        ...liveFrameCounters(derived),
       });
     }
     if (url.pathname === '/api/rankings' && request.method === 'GET') {

@@ -36,6 +36,13 @@ export function createPushReadModel({mirror, now = Date.now}) {
       jobLevel: state?.character?.jobLevel, baseExp: state?.character?.baseExp, jobExp: state?.character?.jobExp,
       map: f.map, playerX: f.x, playerY: f.y, zeny: f.zeny, runtimePhase: f.phase,
       supplyItemId: f.supply?.item, supplyItemAmount: f.supply?.amount})) if (value !== undefined) result[key] = value;
+    // First packet completeness (#211): Native fields win over the service echo; counters come only from the frame.
+    for (const [key, value] of Object.entries({jobId: f.job, baseLevel: Array.isArray(f.lv) ? f.lv[0] : undefined,
+      jobLevel: Array.isArray(f.lv) ? f.lv[1] : undefined, baseExp: Array.isArray(f.exp) ? f.exp[0] : undefined,
+      jobExp: Array.isArray(f.exp) ? f.exp[1] : undefined, skillPoint: f.skp, kills: f.kills,
+      baseExpGained: f.farm?.gainB, jobExpGained: f.farm?.gainJ, name: f.name,
+      baseExpMax: Array.isArray(f.nxt) ? f.nxt[0] : undefined, jobExpMax: Array.isArray(f.nxt) ? f.nxt[1] : undefined}))
+      if (value !== undefined && value !== null) result[key] = value;
     for (const [key, max, pair] of [['hp','maxHp',f.hp], ['sp','maxSp',f.sp], ['weight','maxWeight',f.weight]])
       if (Array.isArray(pair)) { result[key] = pair[0]; result[max] = pair[1]; }
     if (f.stats) {

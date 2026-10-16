@@ -110,14 +110,16 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
   vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
   // Run the actual merge and the actual kills DOM assignment from app.js.
   const dom = {textContent: ''};
-  const render = {state: null, $: selector => {assert.equal(selector, '#kills'); return dom;},
+  const render = {state: null, $: selector => (selector === '#kills' ? dom : {textContent: ''}),
     mergeProjectedDerived: (a, b) => ({...a, ...b}), mergePartialCharacter: (a, b) => ({...a, ...b}),
-    mergeDomainRevisions: (a, b) => ({...a, ...b}), stateDomainIsFresh: () => true, reportInvalidCharacterStatPayload() {}};
+    mergeDomainRevisions: (a, b) => ({...a, ...b}), stateDomainIsFresh: () => true, reportInvalidCharacterStatPayload() {},
+    withoutOmittedFields: (previous, incoming) => incoming};
   const start = source.indexOf('function mergeDashboardState('), end = source.indexOf('\nfunction ', start + 1);
   vm.runInNewContext(source.slice(start, end), render);
   const paint = incoming => {
     render.state = render.mergeDashboardState(render.state, incoming, 'push');
-    vm.runInNewContext(source.match(/\$\('#kills'\)\.textContent = state\.kills;/)[0], render);
+    // G8L-211 hotfix: the guarded counter loop (a counter the body does not carry keeps what the screen shows).
+    vm.runInNewContext(source.match(/for \(const \[selector, value\] of \[\['#kills'[\s\S]*?'\\u2014';|for \(const \[selector, value\] of \[\['#kills'[\s\S]*?'\u2014';/)[0], render);
   };
   const client = context.StateDelta.createDeltaClient({apply: paint, fullState: paint, getState: () => render.state,
     reconnect() {throw Error('unexpected reconnect');}});
