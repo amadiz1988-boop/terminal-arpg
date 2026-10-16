@@ -1,3 +1,10 @@
+## 2026-10-16 14:32:08 (UTC+8) G8L-211: BASELINE-MEASURE MULTI RESULT PARTIAL prod 1ec2bd36 model=gpt-6.1-sol effort=high (START 48ce9ad9a)
+- Roster 41 distinct is_test=1 chars (150126-150166 via normal web registration, jobtest_ prefix -> is_test=1, no DB writes); ACTIVE=79. roster.json/scenario.mjs/after-run.ps1 in E:\codex-task-data\g211-measure.
+- Dashboard PID CPU norm avg/p95 (raw avg) / private MiB avg / req/s / bytes per 60 s: N=0 0.14/0.41 (1.7%) / 357 / 0 / 0; N=1 0.09/0.26 (1.1%) / 355 / 6.0 / 683 KB; N=10 1.06/2.23 (12.8%) / 360 / 59.5 / 7.0 MB (1280; 390 similar: 1.29/2.35, 65.2 req/s, 7.9 MB).
+- End-to-end Native DB event -> visible DOM p50/p95/max ms: N=1 1280 HP 648/878/899 SP 648/878/899 phase 787/1078/1162 (n=20 each); N=1 390 HP 624/817/817 (19) SP 621/806/817 phase 779/1034/1077. N=10 1280 HP 1034/3317/3450 (34) SP same (37) phase 1044/1958/2008 (34); N=10 390 HP 1057/3214/3248 (37) SP 1090/3087/3248 (40) phase 1143/1987/2042 (24).
+- Earlier 141/413 (390) and 114.5/307.5 (1280) ms = snapshot authoritativeAt -> DOM delivery of an already-fetched snapshot, NOT end-to-end.
+- NOT DONE: N=41 (fixture window closed 14:25 before it ran). N=1/N=10 rounds used 150146+ which overlapped i4 rare-test viewers on 150146-150152 -> N=10 to be redone without overlap; needs a new fixture window. Measurement idle since 14:29.
+
 ## 2026-10-16 14:31:59 (UTC+8) G8L-211: FIXTURE-WINDOW RESULT PASS model=gpt-6.1-sol effort=high (START f8543a6f5)
 - Opened 13:58:23 (stack.config.psd1 WebTestFixtureCommandsEnabled on; backup fixture-backup\stack.config.psd1; dashboard only restarted 41480->45368; ports 3307/5122/6122/6901/8788 up, health 200).
 - Closed 14:25:44 (27 min): config restored byte-identical SHA256 F158C85F...CA25, dashboard restarted ->37564, fixture endpoint 503, ports up, health 200.
