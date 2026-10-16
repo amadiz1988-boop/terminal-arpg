@@ -1,3 +1,10 @@
+## 2026-10-16 11:15:38 (UTC+8) G8L-257 RESULT RO_TEST_FIXTURE_COMMANDS_ENABLED user 1→0 + GM POST verify
+- Time: 2026-10-16 11:15:38 (Asia/Taipei).
+- RO_TEST_FIXTURE_COMMANDS_ENABLED user 1→0 (專案管家 11:11 同意; cleared 11:12; readback user=0).
+- GM POST http://127.0.0.1:8788/api/admin/test-fixture/command (admin token from env, not printed): status=503 body={"error":"fixture_transport_disabled"}; charId=150111 (is_test=1) only; command=@alive (not executed); never 150075.
+- Dashboard pid=51748 (listening :8788). No dashboard restart; no other process touched.
+- model=none effort=none
+
 ## 2026-10-16 11:15:15 G8L-257 REVIEW RESULT PR #56 @8378268 logic=ISSUES perf=ISSUES (model=gpt-6.1-sol effort=ultra, start 11:01 end 11:14)。22/23 檔與正式機一致；scripts_custom.conf 差 resetnpc（來自 base）。P1：killmonster 全圖清怪（crusader/knight）、玩家 @resetstat 繞過 8 小時冷卻（與正式機相同）。P2：knight 殘留怪 16N、3 個變數名超過 32 字元、g8l_hub 地圖設定未在 repo。報告 E:\codex-task-data\g257-align\rv-56。未合併，交專案管家決定。
 
 ## 2026-10-16 11:13:32 G8L-257 REVIEW START ghost-island-rathena PR #57 @be0a0bd5 logic+perf model=gpt-6.1-sol effort=high out=E:\codex-task-data\g257-align\rv-57
