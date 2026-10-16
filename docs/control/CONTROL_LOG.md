@@ -1,3 +1,19 @@
+## 2026-10-17 G8L-211 F1 CHECKPOINT START / claude管家
+
+PC10 派工來源：thread 01a12b4d-544b-7b93-bfc8-b377e045cb89。本批使用 Codex CLI/OpenCodex anthropic/claude-sonnet-5-5，model_reasoning_effort=medium。
+
+範圍卡：提交既有 F1 兩檔，推送原 fix/G8L-211-cmd-wake-latency，更新 Native #62 並核遠端 SHA；ring FAIL/cmdstatus 僅唯讀盤點。驗收為 hash 與既有核收一致、無競爭 writer、提交恰兩檔、remote SHA 一致。問題等級：正確。最小解：保留已驗證 bytes 和有效測試，以既有 worktree checkpoint。規模：來源零改寫，少量任務紀錄。不開 branch/worktree、不 merge/deploy、不啟 runtime、不讀 Production 目錄、不重跑測試、不混入 ring 三檔。
+
+已讀 E:/codex-task-data/HANDOFF-CLAUDE-TO-PC10.md、g211-native-receive/REPORT.md。核收 READY_SOURCE；1248/0 為既有 OFFLINE_FAKE_ONLY fixture，Live NOT RUN。
+
+起始 HEAD 078d3a398daa0e12dbaba001dbdf08995e88e6f7，git status 僅兩檔 M。
+- src/map/persistent_agent_notify.hpp SHA256 D6088D09A3FA588D576235F04C0F21FDFFF0C68851DB36D215FB7BBC5204BE20
+- tools/pa-command-contract/test-pa-notify.cpp SHA256 80A2BE471EB0FBD3DA9DFF0D2D67BAE6865D0209337D49908299275339B5F1EE
+
+2026-10-17T01:44:47+08:00 查無針對原 worktree 的 CLI/writer、Claude CLI、codex exec 或相關 build；Native 與 clog-wt index.lock 均不存在。共用 Codex app-server/exec-server 維持運作。此為當次程序觀測，提交前再次核對來源。
+
+WORKLINE=G8L-211-F1-CHECKPOINT; OWNER=claude管家; PC=PC10; PHASE=START; PRODUCTION_TOUCHED=NO; LIVE_ACCEPTANCE=NOT RUN。
+
 ## 2026-10-17 01:39:12 +08:00 | 完成
 - Linear 任務：G8L-211、G8L-285
 - 做了什麼：完成派工檔覆蓋事件的核對與恢復。兩個PROMPT從原session的Get-Content stdout還原，run依PC10原始啟動工具呼叫重建；覆蓋版本另存保留，沒有重跑腳本或更動產品碼。
