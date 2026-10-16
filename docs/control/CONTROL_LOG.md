@@ -1,3 +1,9 @@
+## 2026-10-16 08:24:20 (UTC+8) G8L-112 DEPLOY RESULT itemD2 ops/ro-stack/dashboard/app.js (main 0ff92837) - PASS (START ad10c45b)
+
+- Prod file is now 3F9C2AC5, the same as stage. Backup B5FA7180.
+- No restart. GET /app.js 200, and its ETag is the sha256 of the new prod file.
+- /api/health 200, UDP 39111 node 38936, rollout enabled.
+
 ## 2026-10-16 08:23:54 (UTC+8) G8L-112 DEPLOY START itemD2 ops/ro-stack/dashboard/app.js from main 0ff92837 (static, no restart)
 
 Whole file from main (stage 3F9C2AC5, blob-checked). Backup of only this prod file (B5FA7180) in deployD2\backup. Opus-first voice mime, byte guard, visible voice outcome. Static file is read from disk on every request, so no restart. Checks: served ETag = sha256 of the new file, /api/health 200. No open G8L-211 DEPLOY START. Rollback: restore the backup.
