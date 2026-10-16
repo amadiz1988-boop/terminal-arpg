@@ -1,3 +1,7 @@
+## 2026-10-16 09:21:39 (UTC+8) G8L-211 CORRECTION r9 duplicate START
+
+r9 has two START entries: 354adc3d (08:54:45) and 3b0380ab (08:55:44). 354adc3d is VOID: 3b0380ab supersedes it (same cold whitelist ruling plus Codex round-3 items 1-4). The valid r9 START is 3b0380ab. Old entries left unedited.
+
 ## 2026-10-16 09:20:51 (UTC+8) G8L-102 DEPLOY RESULT itemA ops/ro-stack/dashboard/public-world-health.mjs (main 1ec2bd36) - PASS (START 09:20:42)
 
 Prod file now 96FC4AA8 = stage. No restart; dashboard not yet importing it (itemB next).
