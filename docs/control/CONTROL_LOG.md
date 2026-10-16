@@ -1,3 +1,18 @@
+## 2026-10-17 01:07:54 (UTC+8) G8L-211 RESULT g211-measure active mode on prod (tools only)
+
+- tool: measure.mjs --active -> measure-active.mjs (reuses lib-common/lib-viewer/lib-latency; existing modes unchanged). Run: node measure.mjs --active --samples 22 --widths 390,1280 --out active-run1. Raw: active-run1\RESULT.json, active-390-samples.json, active-1280-samples.json, active-run1.log.
+- char 150124 (acct 2000186, is_test=1 by SELECT); 44 real player commands POST /api/automation start/stop (HTTP 202 all; queueCanaryAutomation -> shared enqueue + UDP wake). Phase IDLE<->AUTO_FARM; start IDLE, end IDLE (restored).
+- server value change = persistent_agent_live_status.updated_at at the runtime_phase change (DB polled 25 ms, detect lag max 31 ms); screen = headless viewer #status visible text = expected label (MutationObserver + rAF). Clock offsets db 1 ms, browser 1.5 ms (same host).
+
+| width | samples matched | server->screen p50/p95/max ms | command->screen p50/p95/max ms | command->server p50/p95/max ms | reconnects | taken |
+|---:|---:|---|---|---|---:|---:|
+| 390 | 22/22 | 496.5 / 637.5 / 645.5 | 1961.5 / 2526.5 / 2576.5 | 1500 / 1916 / 1949 | 0 | 0 |
+| 1280 | 22/22 | 529.5 / 673.5 / 699.5 | 2097.5 / 2657.5 / 2878.5 | 1562 / 2197 / 2242 | 0 | 0 |
+
+- state-stream opens: 1 per width (0 during samples) -> reconnects 0; negative samples 0; no-server-change 0; no-DOM 0.
+- uncertain: DB updated_at is the live_status write time, not Native's mutation time; push may be emitted before/after that write. Phase change is the measured value (automation start/stop); zeny/heal not used (no player zeny/heal command found that changes value reversibly). command->server ~1.5 s includes Native automation start/stop handling, not only pickup.
+- browser: headless Chromium only, closed (browserClosed=true). Forbidden chars untouched; notify port not attached. No deploy, no repo change (tool lives in E:\codex-task-data\g211-measure, not in repo).
+
 ## 2026-10-17T01:08:00+08:00 | G8L-211 | MERGE START #225 | model=gpt-6.1-sol effort=high
 
 - PR #225「G8L-211: test-fixture 指令送 wake」head 21ed9c2e77754363f2c59ed90b8bf9ca1ccba710，base main 569d58a9。
