@@ -1,3 +1,8 @@
+## 2026-10-17 01:14 (Taipei) G8L-211 START RCA active 1500ms + roBrowser Q2/Q4 (read-only)
+- model=grok-bot-executor effort=default (requested claude-opus-5-5 medium: not available to this executor; read by executor directly)
+- Native read-only worktree E:\codex-task-data\g211-measure\wt-ro @ origin/main d6ec39bc; Web read via git show origin/main 10619bbc8. No prod dir/DB/conf, no 8788, no code change.
+- Outputs: E:\codex-task-data\g211-measure\RCA-active-1500ms.md, E:\codex-task-data\g211-rca\ANSWER-robrowser-Q2-Q4.md
+
 ## 2026-10-17 01:35 (UTC+8) G8L-211 RESULT safe-point + SPEC section 6 + judgement model=gpt-6.1-sol effort=high
 - Safe point (per 01:09 order): C-8 PR #227 open (head 57fbe3c0), not reviewed, not merged, not deployed. C-7 and C-1 overlay not started. Prod unchanged.
 - SPEC section 6 answered with evidence on branch docs/G8L-211-spec-sec6 (d509ca325), pushed, no PR. Item 5 decided (old tab "continue here" button). Items 2 and 4 list the Native evidence needed from Claude.
