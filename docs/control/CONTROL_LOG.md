@@ -1,3 +1,15 @@
+## 2026-10-16 22:30:18 UTC+8 | G8L-285 | WEB OFFLINE RESULT
+
+不確定事項：Native 實機、Browser、Production 與玩家體驗量測均未執行；#219 接線為 WAITING_219；全專案進行中分支數未確認。
+model=gpt-6.1-sol effort=high；參數來源 E:/codex-task-data/g285-combat-log/run.ps1。既有 START 由管理者寫入，本筆為本次完成紀錄。
+工作：完成純 combat frame 消費模組、假 hub 測試、JSON/JSONL 離線斷言工具與 g285 fixture；產品變更 4 檔 470 行。依契約處理 base/ev/gap、per-cid cs、eventId 去重、64 筆 replay、8 筆/4096 UTF-8 B 上限。
+分支：fix/G8L-285-combat-log；產品 commit dccc5153a61fdc3cc00bebb4ba0b18b0247e6ad5，git push -u origin fix/G8L-285-combat-log 成功，git ls-remote 已確認相同 SHA。
+測試：node --test scripts/test-g285-combat-frame.mjs 17/17 PASS；4 檔 node --check PASS；node scripts/check-no-state-polling.mjs 各階段 PASS；node scripts/check-structure-budget.mjs --staged PASS；git diff --cached --check PASS。JSON 與 JSONL stdin CLI 成功 exit 0，畸形 frame／缺 LOG exit 1，均由離線測試驗證。
+量測：OFFLINE_CONSUMER_ONLY，合成 fixture 漏推=0、replay received/applied/dedup=2/1/1，2 筆即時 LOG 延遲 100/300 ms（p50=100、p95/max=300）；不代表實機成績。LOG 時計同源須明示 sameClock:true；契約 <1000 ms 目標適用 Native ts-atMs，未增訂 LOG 門檻。
+限制：未讀 DB、未使用 /api/events、未新增輪詢或重抓、未開 Browser；未修改 #219 禁區；未開 PR、合併或部署，Production 未觸碰。本筆日誌自身提交與推送尚未執行，最終 SHA 與 Linear 同步結果於 STATUS.md／對話回報。
+下一步：#219 合併後處理 pa-notify-relay.mjs:404-407 combat 白名單及 bypass full/gone/state epoch 閘門，app.js:5519-5530 gameplay handler 接模組與 typed renderer，再更新 nativeLogSyncedAt（現有 :5611-5616）；精確接線與依賴列於 STATUS.md WAITING_219。該階段及 Native／Browser／Production 驗收本輪未執行。
+待決策事項：無新增遊戲方向；本輪僅 source/offline scope READY，整體功能 DONE=NO。
+
 ## G8L-211 I-18 START | 2026-10-16 22:28 +08:00
 
 model=gpt-6.1-sol effort=high????? run.ps1 ????????20 ??? dashboard restart ?????Web=origin/main e390e569f???????????? SHA????????????????????????49180?49189?DB 127.0.0.1:3308 schema=test_g211_i18?PR #219 ????????????? outlier?Web ?????????????????? PR?Native ??????? Browser?merge?deploy?
