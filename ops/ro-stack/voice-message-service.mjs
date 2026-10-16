@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { createItemActionAdmission } from './item-action-admission.mjs';
 // G8L-244 voice message service: storage, social_voice command, authorized
 // feed and playback, report, Web block list and retention. Dashboard helpers
 // are injected so the routes stay testable without a server.
@@ -49,6 +51,7 @@ export function createVoiceMessageService({
   readPublicChatCapability, queueOwnershipCommand, randomUUID, json, securityHeaders,
   fs, runtimeMode, env = process.env, now = Date.now, config = resolveVoiceConfig({ runtimeMode, env }),
 }) {
+  const admitUpload = createItemActionAdmission({ HttpError: VoiceError });
   const fileFor = (voiceId, extension) => join(voiceRoot, `${voiceId}.${extension}`);
   const charIdOf = (account) => {
     const id = Number(account?.characterId);
@@ -64,18 +67,21 @@ export function createVoiceMessageService({
 
   async function upload(account, request) {
     const charId = charIdOf(account);
+    const commandId = String(request.headers['x-command-id'] ?? '').toLowerCase();
+    if (!isVoiceId(commandId)) throw new VoiceError(422, 'invalid_command_id');
     const { capability: open, stateRow } = await capability(account);
     if (!open.outbound) {
       request.resume?.();
       throw new VoiceError(open.reason === 'CHAT_CHARACTER_OFFLINE' ? 409 : 501, open.reason);
     }
     const { mime, extension } = normalizeVoiceUpload(request.headers, config);
-    enforceSocialRateLimit(account.accountId, VOICE_RATE_LIMIT_KEY);
     const data = await requestBinary(request, config.maxBytes).catch((error) => {
       throw /語音檔案太大/.test(error?.message) ? new VoiceError(413, 'VOICE_TOO_LARGE') : error;
     });
     const durationMs = validateVoiceData(mime, data, config);
-    const voiceId = String(randomUUID()).toLowerCase(), commandId = String(randomUUID()).toLowerCase();
+    return admitUpload(account, { commandId, mime, sha256: createHash('sha256').update(data).digest('hex') }, async () => {
+    enforceSocialRateLimit(account.accountId, VOICE_RATE_LIMIT_KEY);
+    const voiceId = String(randomUUID()).toLowerCase();
     const target = fileFor(voiceId, extension), createdAt = now();
     await fs.writeFile(target, data, { flag: 'wx' });
     try {
@@ -89,6 +95,7 @@ export function createVoiceMessageService({
       await fs.unlink(target).catch(() => {});
       throw error;
     }
+    }, '/api/social/voice');
   }
 
   async function blockedSenders(account) {

@@ -1228,7 +1228,7 @@ function flushWebExperienceTelemetry() {
       method: 'POST',
       cache: 'no-store',
       keepalive: true,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' },
       body: JSON.stringify({ events }),
     }).catch(() => {});
   } catch {}
@@ -1564,6 +1564,18 @@ const api = async (url, options = {}) => {
     trace = requestOptions.latencyTrace ?? null,
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(requestOptions.method)) {
+    const headers = new Headers(requestOptions.headers ?? {});
+    headers.set('x-state-token', stateStreamSession?.connect?.().token ?? '');
+    requestOptions.headers = headers;
+    if (requestOptions.method === 'POST' &&
+        /^\/api\/(?:ro\/agents\/\d+\/ownership\/commands|quest-runtime\/[^?]+|item-action|social|status-point|skill-point|skill-automation|supply-cycle|grind-target|world-map-teleport|saved-town|job-change|job-target|npc-dialog|character-reset|automation|onboarding\/(?:resume|advance|graduate)|eden\/(?:enroll|task)|gacha\/(?:draw|redeem)|assassin-quest\/(?:action|commit))$/.test(url)) {
+      const body = JSON.parse(requestOptions.body ?? '{}');
+      body.commandId ??= crypto.randomUUID();
+      requestOptions.body = JSON.stringify(body);
+      options.body = requestOptions.body;
+    }
+  }
   if (trace) {
     const headers = new Headers(requestOptions.headers ?? {});
     headers.set('x-interaction-id', trace.interactionId);
@@ -1597,6 +1609,7 @@ const api = async (url, options = {}) => {
       data = null;
     }
   }
+  if (r.status === 409 && data?.code === 'state_session_taken') stateStreamTakenOver();
   if (trace && (traceEnabled || trace.captureRequests))
     trace.requests.push({
       endpoint: new URL(url, location.href).pathname,
@@ -5287,7 +5300,7 @@ function reportWebPresence(interest = currentWebInterest(), keepalive = false) {
     method: 'POST',
     cache: 'no-store',
     keepalive,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' },
     body: JSON.stringify({
       viewerId: webViewerId,
       interest,
@@ -5309,7 +5322,7 @@ function reportWebActivityPresence() {
   return fetch('/api/web-presence', {
     method: 'POST',
     cache: 'no-store',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' },
     body: JSON.stringify({
       visibility,
       viewerId: webViewerId,
@@ -10481,7 +10494,7 @@ async function startVoiceRecording() {
       const result = await api('/api/social/voice', {
         method: 'POST',
         headers: {
-          'content-type': recorderMime,
+          'content-type': recorderMime, 'x-command-id': crypto.randomUUID(),
           'x-ro-voice-duration': String(Math.min(voiceLimitMs, durationMs)),
         },
         body: blob,
@@ -11715,6 +11728,7 @@ document.addEventListener('dblclick', async (event) => {
     if (experience) experience.visibleAt = performance.now();
   }
   try {
+    const commandMeta = characterCommandMeta('inventory');
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         await api('/api/item-action', {
@@ -11734,7 +11748,7 @@ document.addEventListener('dblclick', async (event) => {
             targetInventoryIndex: action === 'card'
               ? (identity.inventoryIndex ?? undefined)
               : undefined,
-            ...characterCommandMeta('inventory'),
+            ...commandMeta,
           }),
         });
         break;

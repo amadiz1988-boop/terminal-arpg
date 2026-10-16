@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -402,7 +403,7 @@ async function executeAutomation(options, traceId, scenario) {
     return blockedResult(scenario, traceId, 'PRECONDITION_NOT_AUTO_FARM', `mode=${before.mode ?? 'UNKNOWN'}`);
   const response = await api.request('/api/automation', {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action }),
   });
   const command = commandFromBody(response.body);
   const apiStep = transition('HTTP -> Controller', response.status >= 200 && response.status < 300,
@@ -469,7 +470,7 @@ async function executeChangeMap(options, traceId) {
   if (!target) return blockedResult('change-farm-map', traceId, 'TARGET_MAP_REQUIRED');
   const response = await api.request('/api/grind-target', {
     method: 'POST',
-    body: JSON.stringify({ mapId: target }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), mapId: target }),
   });
   const command = commandFromBody(response.body);
   const apiStep = transition('HTTP -> Controller', response.status >= 200 && response.status < 300,
@@ -545,7 +546,7 @@ async function executeWing(options, traceId, itemId) {
   const response = await api.request('/api/item-action', {
     method: 'POST',
     body: JSON.stringify({
-      action: 'use', itemId, inventoryIndex: item.inventoryIndex,
+      commandId: randomUUID(), action: 'use', itemId, inventoryIndex: item.inventoryIndex,
       binId: item.binId, inventoryGeneration: item.inventoryGeneration,
     }),
   });

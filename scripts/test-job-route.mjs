@@ -41,7 +41,7 @@ if (
 
 await request('/api/job-change', {
   method: 'POST',
-  body: JSON.stringify({ action: 'route', job }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'route', job }),
 });
 
 const transitions = [];
@@ -65,7 +65,7 @@ if (!live?.jobRoute?.arrived)
 
 await request('/api/job-change', {
   method: 'POST',
-  body: JSON.stringify({ action: 'talk', job }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'talk', job }),
 });
 const dialogDeadline = Date.now() + 10_000;
 while (Date.now() < dialogDeadline) {
@@ -84,11 +84,11 @@ const dialogEvidence = {
 };
 await request('/api/job-change', {
   method: 'POST',
-  body: JSON.stringify({ action: 'close' }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'close' }),
 });
 await request('/api/job-change', {
   method: 'POST',
-  body: JSON.stringify({ action: 'resume' }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'resume' }),
 });
 
 const returnDeadline =

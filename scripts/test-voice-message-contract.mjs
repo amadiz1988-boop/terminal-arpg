@@ -218,7 +218,8 @@ function harness({ config = OPEN, capability = { outbound: true, reason: null, s
   return { env, service };
 }
 const account = { accountId: 2000163, characterId: 150105 };
-const uploadRequest = (body = webm(), headers = {}) => ({ headers: { 'content-type': 'audio/webm', 'x-ro-voice-duration': '1500', ...headers }, body, resume() {} });
+let uploadSequence = 501;
+const uploadRequest = (body = webm(), headers = {}) => ({ headers: { 'content-type': 'audio/webm', 'x-command-id': id(++uploadSequence), 'x-ro-voice-duration': '1500', ...headers }, body, resume() {} });
 
 await check('upload_stores_clip_then_queues_social_voice', async () => {
   const { env, service } = harness();
@@ -407,6 +408,16 @@ await check('dashboard_wiring_source_contract', async () => {
   assert.match(html, /<script type="module" src="\/voice-message-ui\.mjs\?v=g244-v1"><\/script>/);
   const ui = await readFile(new URL('../ops/ro-stack/dashboard/voice-message-ui.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(ui, /innerHTML|insertAdjacentHTML|outerHTML/);
+});
+
+await check('voice_uuid_is_required_and_duplicate_bytes_execute_once', async () => {
+  const { env, service } = harness();
+  await assert.rejects(service.upload(account, uploadRequest(webm(), { 'x-command-id': '' })), e => e.statusCode === 422);
+  assert.equal(env.queued.length, 0);
+  const request = uploadRequest();
+  const [a, b] = await Promise.all([service.upload(account, request), service.upload(account, uploadRequest(webm(), { 'x-command-id': request.headers['x-command-id'] }))]);
+  assert.equal(a, b); assert.equal(env.queued.length, 1); assert.equal(env.files.size, 1);
+  await assert.rejects(service.upload(account, uploadRequest(webm(2000), { 'x-command-id': request.headers['x-command-id'] })), e => e.statusCode === 409);
 });
 
 console.log('VOICE_MESSAGE_CONTRACT_PASS checks=' + checks);

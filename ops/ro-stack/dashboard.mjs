@@ -1,3 +1,4 @@
+import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
@@ -424,6 +425,7 @@ const openKoreAmmoItemTypes = Object.freeze({
 let databaseQueue = Promise.resolve();
 const accountGate = createSerializedAccountGate();
 const loginClientAttempts = new Map();
+const playerCommandCap = createPlayerCommandCap({ consume: (...a) => consumeRateLimit(...a), HttpError });
 const loginFailures = createLoginFailureGate();
 const sessionCache = new Map();
 const socialRateLimits = new Map();
@@ -941,6 +943,7 @@ class HttpError extends Error {
 }
 
 const serviceEntryAdmission = createServiceEntryAdmission({ HttpError });
+const submitPlayerCommand = createItemActionAdmission({ HttpError });
 
 const passwordLoginEnabled = passwordLoginEnabledFrom(process.env);
 
@@ -8143,7 +8146,6 @@ async function queueItemAction(account, input) {
     ),
   );
 }
-
 // G8L-239 emotes: session-bound social_emotion PA command + Native emotion receipts (emotion-contract.mjs).
 const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER }),
   withEmotionFeed = createEmotionFeed({ sql, decodeHexText, windowMinutes: PUBLIC_CHAT_WINDOW_MINUTES });
@@ -8233,7 +8235,6 @@ async function readPublicChatFeed(account, cursorText) {
   });
   return selectPublicChatFeed(rows, viewer, cursorText);
 }
-
 // P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a
 // Web quest action has no native SERVER_AGENT path yet, fail explicitly with a
 // bounded code so the gap stays visible instead of silently regressing.
@@ -8249,7 +8250,6 @@ async function assertNotServerAgentOpenKoreFallback(account, charId, code) {
   )
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
 }
-
 async function queueJobChangeAction(account, input) {
   const action = String(input.action ?? ''),
     job = String(input.job ?? ''),
@@ -8275,7 +8275,6 @@ async function queueJobChangeAction(account, input) {
     if (!Number.isInteger(choice) || choice < 1 || choice > 20)
       throw new Error('無效的 NPC 選項');
   }
-
   // P2I controller routing. Both first-job route/talk content and resume
   // targets are canonical Quest Runtime content; a SERVER_AGENT character runs
   // them through native navigation/dialog primitives. A SERVER_AGENT character
@@ -8296,7 +8295,6 @@ async function queueJobChangeAction(account, input) {
     controller.unavailableReason === 'agent_status_unavailable'
   )
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
-
   // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore .cmd
   // for first-job NPC route/talk/dialog. Legacy OPENKORE controllers get a
   // migration-required refusal; only isolated/closed-test diagnostics may use it.
@@ -8316,7 +8314,6 @@ async function queueJobChangeAction(account, input) {
     return await queueCharacterCommand(account, 'npc_close', '1');
   return await queueCharacterCommand(account, 'job_resume', '1');
 }
-
 // Native first-job route/talk/resume. Only canonical content is used: the Web
 // never supplies coordinates or a job-specific Persistent Agent action. The
 // academy dialog is driven by the same generic dialog primitives the P2H bridge
@@ -8591,12 +8588,10 @@ async function queueOnboardingAdvance(account) {
   }
   throw new HttpError(409, 'novice_spawn_unsupported');
 }
-
 // Fresh SERVER_AGENT Novices must continue onboarding after a navigation
 // command arrives. The native runtime owns movement and map authority; this
 // reconciliation only re-evaluates the existing idempotent Web transition.
 const noviceOnboardingReconcileRunning = new Set();
-
 async function reconcileNoviceOnboarding() {
   if (isolatedTestMode) return;
   // G8L-108: retired. Historical first-job intent never resumes onboarding.
@@ -8634,7 +8629,6 @@ async function reconcileNoviceOnboarding() {
     }
   }
 }
-
 // Authoritative auto first-job graduation. Same protected native command path as
 // advance: the Web only expresses intent; the bound rAthena NPC command owns the
 // `jobchange` and the terminal_target_job$ mapping. Idempotent by native state.
@@ -8667,7 +8661,6 @@ async function queueOnboardingGraduate(account) {
     command: command.commandId,
   };
 }
-
 async function queueOnboardingResume(account, questId) {
   if (!account.characterId) throw new Error('請先建立角色');
   const [character, progress] = await Promise.all([
@@ -8688,7 +8681,6 @@ async function queueOnboardingResume(account, questId) {
     throw new HttpError(409, 'prerequisite_incomplete');
   if (Number(character.classId) !== 0 || progress.graduated)
     throw new Error('新生訓練已結束，無法再次傳送或領取獎勵');
-
   // P2I native onboarding resume. The official resume relocation is already a
   // bound rAthena NPC command (`terminal_onboarding_resume`); the SERVER_AGENT
   // runs it directly through the generic server-command primitive. The bound
@@ -8715,12 +8707,10 @@ async function queueOnboardingResume(account, questId) {
     controller.unavailableReason === 'agent_status_unavailable'
   )
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
-
   await setAutomationIntent(account.accountId, true);
   const id = instanceId(account.accountId);
   const session = await currentWorkerState(id);
   if (!session.running) await startWorker(account);
-
   const deadline = Date.now() + 25_000;
   while (Date.now() < deadline) {
     const [live, worker] = await Promise.all([
@@ -8741,7 +8731,6 @@ async function queueOnboardingResume(account, questId) {
 // duplicate() alias at the same cell instead of relaxing the payload contract.
 const EDEN_SECRETARY_NPC = 'terminal_eden_secretary';
 const EDEN_SECRETARY_MAP = 'moc_para01';
-
 async function queueEdenEnrollment(account) {
   if (!account.characterId) throw new Error('請先建立角色');
   const character = await queryCharacter(account.accountId);
@@ -8784,12 +8773,10 @@ async function queueEdenEnrollment(account) {
     controller.unavailableReason === 'agent_status_unavailable'
   )
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
-
   await setAutomationIntent(account.accountId, true);
   const id = instanceId(account.accountId);
   const session = await currentWorkerState(id);
   if (!session.running) await startWorker(account);
-
   const deadline = Date.now() + 25_000;
   while (Date.now() < deadline) {
     const [live, worker] = await Promise.all([
@@ -8805,7 +8792,6 @@ async function queueEdenEnrollment(account) {
   }
   throw new Error('角色連線逾時，請再試一次');
 }
-
 function claimTaskCommandLock(accountId, charId = 0) {
   const key = Number(accountId),
     now = Date.now(),
@@ -8822,7 +8808,6 @@ function claimTaskCommandLock(accountId, charId = 0) {
   taskCommandLocks.set(key, now + 5000);
   return () => taskCommandLocks.delete(key);
 }
-
 async function queueEdenTask(account, taskId) {
   if (!account.characterId) throw new Error('請先建立角色');
   const releaseLock = claimTaskCommandLock(account.accountId, account.characterId);
@@ -8832,7 +8817,6 @@ async function queueEdenTask(account, taskId) {
       throw new HttpError(409, 'not_available');
     if (!['member', 'equipment12', 'equipment26', 'equipment40'].includes(taskId))
       throw new HttpError(409, 'not_available');
-
     if (taskId === 'equipment12') {
       const gate = await readEdenCourseARollout(
         sql,
@@ -8849,7 +8833,6 @@ async function queueEdenTask(account, taskId) {
         throw new HttpError(403, gate.reason);
       }
     }
-
     const character = await queryCharacter(account.accountId);
     if (!character) throw new Error('找不到角色');
     const progress = await queryEdenProgress(
@@ -8861,7 +8844,6 @@ async function queueEdenTask(account, taskId) {
       queued = true;
       return await queueEdenEnrollment(account);
     }
-
     const isEquipment26 = taskId === 'equipment26';
     const isEquipment40 = taskId === 'equipment40';
     if (
@@ -8886,7 +8868,6 @@ async function queueEdenTask(account, taskId) {
         ![0, 1, 2, 3, 4, 5, 11].includes(progress.trainingStage))
     )
       throw new HttpError(409, 'not_available');
-
     const inventoryOutput = await sql(
       `SELECT c.inventory_slots,COUNT(i.id) FROM \`char\` c LEFT JOIN inventory i ON i.char_id=c.char_id WHERE c.char_id=${Number(account.characterId)} GROUP BY c.char_id,c.inventory_slots;`,
     );
@@ -8900,7 +8881,6 @@ async function queueEdenTask(account, taskId) {
         : edenEquipment12Rewards.length;
     if (inventorySlots - inventoryCount < requiredSlots)
       throw new HttpError(409, 'inventory_full');
-
     const ownership = await getOwnershipStatusOrNull(
       account,
       Number(account.characterId),
@@ -8958,7 +8938,6 @@ async function queueEdenTask(account, taskId) {
         ),
       };
     }
-
     await assertNotServerAgentOpenKoreFallback(
       account,
       Number(account.characterId),
@@ -8968,7 +8947,6 @@ async function queueEdenTask(account, taskId) {
     const id = instanceId(account.accountId);
     const session = await currentWorkerState(id);
     if (!session.running) await startWorker(account);
-
     const deadline = Date.now() + 25_000;
     while (Date.now() < deadline) {
       const [live, worker] = await Promise.all([
@@ -9035,7 +9013,6 @@ async function readSocialEvents(id, fallbackSender = '') {
         ),
     );
 }
-
 async function socialEventRevision(id) {
   try {
     const metadata = await stat(join(instancesRoot, id, 'social.jsonl'));
@@ -9044,7 +9021,6 @@ async function socialEventRevision(id) {
     return 'missing';
   }
 }
-
 const baseStats = new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']);
 const statCommandConfirmationTimeoutMs = 5_000;
 const statCommandResultCacheMs = 60_000;
@@ -9229,7 +9205,6 @@ async function queueCharacterCommand() {
   // production Web backend. SERVER_AGENT uses `persistent_agent_command`.
   throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
 }
-
 async function readGrindTarget(account) {
   const key = `grind:${Number(account.accountId)}`,
     now = Date.now(),
@@ -9280,7 +9255,6 @@ async function readGrindTarget(account) {
     throw error;
   }
 }
-
 async function readCharacterSavePoint(accountId, charId = null) {
   const output = await sql(
     `SELECT save_map,save_x,save_y FROM \`char\` WHERE account_id=${Number(accountId)} AND ${Number.isSafeInteger(Number(charId)) && Number(charId) > 0 ? `char_id=${Number(charId)}` : 'char_num=0'} LIMIT 1;`,
@@ -9295,7 +9269,6 @@ async function readCharacterSavePoint(accountId, charId = null) {
     ? { map, x, y }
     : null;
 }
-
 function supplyHubForMap(mapId) {
   const normalizedMapId = String(mapId ?? '');
   return normalizedMapId
@@ -9306,18 +9279,15 @@ function supplyHubForMap(mapId) {
       )
     : supplyHubs.prontera;
 }
-
 function configLineValue(config, name) {
   return config.match(new RegExp(`^${name}(?:[\\t ]+(.*))?$`, 'm'))?.[1]?.trim() ?? '';
 }
-
 async function writeJsonAtomic(path, value) {
   await mkdir(dirname(path), { recursive: true });
   const pendingPath = `${path}.pending-${randomUUID()}`;
   await writeFile(pendingPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
   await rename(pendingPath, path);
 }
-
 function applySupplyHub(config, mapId) {
   const hub = supplyHubForMap(mapId);
   config = replaceConfigLine(config, 'storageAuto_npc', hub.storageNpc);
@@ -9327,7 +9297,6 @@ function applySupplyHub(config, mapId) {
     (block) => block.replace(/^\s*npc\s+.*$/m, `\tnpc ${hub.shopNpc}`),
   );
 }
-
 async function ensureGrindHubTransitionWorker(account, id) {
   let [session, snapshot] = await Promise.all([
     currentWorkerState(id),
@@ -9353,7 +9322,6 @@ async function ensureGrindHubTransitionWorker(account, id) {
   }
   throw new HttpError(409, '角色導航更新逾時，請再試一次');
 }
-
 function countAuthoritativeRedPotions(inventory) {
   if (!Array.isArray(inventory))
     throw new HttpError(503, '角色背包狀態無法確認');
@@ -9367,14 +9335,12 @@ function countAuthoritativeRedPotions(inventory) {
   }
   return count;
 }
-
 function grindTargetRedPotionShortage(count, redPotionMin) {
   const threshold = Math.max(1, Number(redPotionMin ?? 20));
   if (!Number.isFinite(count) || !Number.isFinite(threshold))
     throw new HttpError(503, '角色背包狀態無法確認');
   return count < threshold;
 }
-
 async function authoritativeGrindRedPotions(charId) {
   const id = Number(charId);
   if (!Number.isSafeInteger(id) || id <= 0)
@@ -9390,7 +9356,6 @@ async function authoritativeGrindRedPotions(charId) {
     throw new HttpError(503, '角色背包狀態無法確認');
   return countAuthoritativeRedPotions(inventory);
 }
-
 async function saveGrindTarget(account, requestedMapId) {
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId))
@@ -9405,7 +9370,6 @@ async function saveGrindTarget(account, requestedMapId) {
   if (!eligibility.farmSelectionAvailable)
     throw new HttpError(409, 'farm_map_not_released');
   const map = eligibility.map;
-
   const id = await ensureWorker(account);
   const [snapshot, supplyCycle, savePoint] = await Promise.all([
     ensureGrindHubTransitionWorker(account, id),
@@ -9427,7 +9391,6 @@ async function saveGrindTarget(account, requestedMapId) {
   const redPotions = await authoritativeGrindRedPotions(account.characterId);
   if (grindTargetRedPotionShortage(redPotions, supplyCycle.redPotionMin))
     throw new HttpError(409, '紅色藥水不足，請先完成補給後再出發');
-
   const target = {
     mapId,
     name: map.name,
@@ -9513,7 +9476,6 @@ async function saveGrindTarget(account, requestedMapId) {
   await queueCharacterCommand(account, 'supply_cycle_reload', '1');
   return target;
 }
-
 const supplyCycleDefaults = Object.freeze({
   enabled: false,
   returnWeight: 75,
@@ -9662,7 +9624,6 @@ async function saveSupplyCycle(account, input) {
     buyBlock,
   );
   await writeFile(configPath, config, 'utf8');
-
   const pickupLines = [
     '# Managed by the player supply-cycle settings.',
     'all 1',
@@ -9674,7 +9635,6 @@ async function saveSupplyCycle(account, input) {
     if (rule.action === 'discard') pickupLines.push(`${rule.itemId} -1`);
   }
   await writeFile(pickupPath, `${pickupLines.join('\n')}\n`, 'utf8');
-
   const managedStart = '# BEGIN PLAYER SUPPLY RULES',
     managedEnd = '# END PLAYER SUPPLY RULES';
   let itemControl = await readFile(itemControlPath, 'utf8');
@@ -9722,10 +9682,8 @@ async function saveSupplyCycle(account, input) {
   await queueCharacterCommand(account, 'supply_cycle_reload', '1');
   return settings;
 }
-
 const configOnlyExecution = () => ({ applied: false, controller: 'CONFIG_ONLY',
   reason: 'CONFIG_ONLY_NO_EXECUTOR_COMMAND' });
-
 async function nativeSupplyConfigExecution(account, config) {
   if (!nativeSupplyPolicyCommandEnabled) return configOnlyExecution();
   const charId = Number(account.characterId);
@@ -9749,7 +9707,6 @@ async function nativeSupplyConfigExecution(account, config) {
       migratePotionWeights(config, ownership.targetRules?.supplyWeightFacts) : null,
     weightFacts: ownership.targetRules?.supplyWeightContractVersion === 1 ? ownership.targetRules?.supplyWeightFacts : null };
 }
-
 async function configureSavedNativeSupplyPolicy(account, execution) {
   if (!execution.editable) return execution;
   try {
@@ -9768,7 +9725,6 @@ async function configureSavedNativeSupplyPolicy(account, execution) {
     return { ...execution, reason: error?.message || 'SUPPLY_POLICY_UNAVAILABLE' };
   }
 }
-
 // Character-scoped config is the durable source. The native command applies
 // supply policy to a resident agent only after the deployment gate is enabled.
 async function readCharacterZeny(account) {
@@ -9777,7 +9733,6 @@ async function readCharacterZeny(account) {
     return /^\d+$/.test(output) ? Number(output) : null;
   } catch { return null; }
 }
-
 async function readPlayerConfig(account) {
   if (!account?.characterId) throw new HttpError(409, '請先建立角色');
   const result = await loadCanonicalConfig({
@@ -9797,7 +9752,6 @@ async function readPlayerConfig(account) {
     ...supplyWeightDisplay(execution.weightFacts, await readCharacterZeny(account), await readPersistentAgentLiveStatusView(Number(account.characterId)).catch(() => null)),
   };
 }
-
 async function savePlayerConfig(account, body) {
   if (!account?.characterId) throw new HttpError(409, '請先建立角色');
   const config = body?.config;
@@ -9858,7 +9812,6 @@ async function savePlayerConfig(account, body) {
     execution,
   };
 }
-
 // SERVER_AGENT stat allocation: explicit player intent executed by rAthena's
 // native status-up path over persistent_agent_command. The browser supplies only
 // the stat name; the command revision is read from persistent_agent_state.
@@ -9873,7 +9826,6 @@ const queueServerAgentStatPoint = createServerAgentStatQueue({
     return statDomainState(charId, { str, agi, vit, int, dex, luk, statusPoint, updatedAt });
   },
 });
-
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
 // revalidates the job skill tree, prerequisites, available points and maximum
 // level; the Web never dictates the resulting level.
@@ -9901,7 +9853,6 @@ async function queueServerAgentSkillPoint(account, skillId, input = {}) {
     command,
   };
 }
-
 // SERVER_AGENT generic native NPC dialog. talk/next/select/close are the exact
 // PA dialog actions; the Web supplies only identities/indices and never dialog
 // text or NPC rules. Controller routing happens in the request handler so an
@@ -9977,7 +9928,6 @@ async function queueServerAgentNpcDialog(account, input = {}) {
   }
   throw new HttpError(422, 'invalid_transition');
 }
-
 const characterResetCooldownSeconds = 8 * 60 * 60;
 async function readCharacterResetCooldowns(charId) {
   const id = Number(charId);
@@ -10014,11 +9964,9 @@ async function readCharacterResetCooldowns(charId) {
     skill: state(skillText),
   };
 }
-
 async function waitForResetCommand(account, charId, commandId, pollInterval = 1000) {
   return waitForCommandResult({ getOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval);
 }
-
 async function queueCharacterReset(account, type, commandId) {
   const charId = Number(account.characterId);
   if (!Number.isSafeInteger(charId) || charId <= 0)
@@ -10068,7 +10016,6 @@ async function queueCharacterReset(account, type, commandId) {
       cooldowns: await readCharacterResetCooldowns(charId) };
   });
 }
-
 async function allocateStatusPoint(account, statName, input = {}) {
   if (!baseStats.has(statName)) throw new Error('無效的能力值');
   const requestedCommandId = String(input?.commandId ?? '').toLowerCase(),
@@ -10264,9 +10211,7 @@ async function queueSkillAutomation(account, input) {
     `${definition.handle},${level},${minimumSp},${hpBelow}`,
   );
 }
-
 const { serviceHealth, publicWorldHealth } = createWorldHealth({ sql });
-
 // OPENKORE_WEB_REACHABLE = NO.
 // The production Web backend no longer has ANY capability to create, spawn,
 // hand off to, or return an OpenKore worker. The `openkore-instance.ps1`
@@ -10587,13 +10532,11 @@ async function reconcileAutomationWorkers() {
     automationRecoveryRunning = false;
   }
 }
-
 function safeTarget(base, pathname) {
   const target = normalize(join(base, pathname));
   const rel = relative(base, target);
   return !rel.startsWith('..') && !isAbsolute(rel) ? target : null;
 }
-
 async function loadRathenaMapCache() {
   if (!rathenaMapCachePromise) {
     rathenaMapCachePromise = (async () => {
@@ -11633,6 +11576,14 @@ async function handleDashboardRequest(request, response) {
       });
     }
     const account = await resolveRequestAccount();
+    // Check takeover before every player write, including cached command replies.
+    if (account?.characterId && mutationMethods.has(request.method ?? 'GET') &&
+        !stateSseBroker.canWrite(Number(account.characterId), request.headers['x-state-token']))
+      return json(response, 409, { error: 'state_session_taken', code: 'state_session_taken' });
+    const dispatch = async () => {
+      let reply;
+      const json = (_response, status, data, headers = {}) => (reply = { status, data, headers });
+      const route = async () => {
     if (url.pathname === '/api/kafra' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readKafraSnapshot(account));
@@ -12000,8 +11951,24 @@ async function handleDashboardRequest(request, response) {
     if (ownershipCommandsMatch && request.method === 'POST') {
       const charId = Number(ownershipCommandsMatch[1]);
       const body = await requestBody(request);
+      // External callers name a destination; internal callers keep server-resolved routes.
+      if (hasClientPath(body)) throw new HttpError(422, 'client_path_forbidden');
+      let resolved = null;
+      if (body.action === 'start_navigation') {
+        if (Object.keys(body).some(key => key.startsWith('_'))) throw new HttpError(422, 'client_path_forbidden');
+        const targetMap = String(body.targetMap ?? ''), x = Number(body.x), y = Number(body.y);
+        if (!/^[a-z0-9_]{1,31}$/.test(targetMap) || !Number.isSafeInteger(x) ||
+            !Number.isSafeInteger(y) || x < 0 || y < 0 || x > 32767 || y > 32767)
+          throw new HttpError(422, 'invalid_destination');
+        const controller = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+        if (!controller.liveStatus?.fresh || !controller.liveStatus.map)
+          throw new HttpError(409, 'agent_position_unavailable');
+        const route = buildTerminalRoute(await serverAgentWarpGraph(), controller.liveStatus.map, targetMap, x, y);
+        if (!route) throw new HttpError(409, 'route_unavailable');
+        resolved = { route };
+      }
       return json(response, 202, {
-        command: await queueOwnershipCommand(account, charId, body),
+        command: await queueOwnershipCommand(account, charId, body, resolved),
       });
     }
     const ownershipCommandMatch = url.pathname.match(
@@ -13123,7 +13090,7 @@ async function handleDashboardRequest(request, response) {
       if (controller.liveStatus.map !== mapId)
         throw new HttpError(409, 'SAVED_TOWN_REQUIRES_PRESENCE');
       const command = await queueOwnershipCommand(account, Number(account.characterId),
-        { action: 'set_saved_town', expectedRevision: Number(controller.revision) },
+        { action: 'set_saved_town', commandId: body.commandId, expectedRevision: Number(controller.revision) },
         { targetMap: mapId, saveX: 19, saveY: 16 });
       return json(response, 202, { command, targetMap: mapId });
     }
@@ -13352,6 +13319,15 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, { ok: true, action: body.action });
     }
     return json(response, 404, { error: 'not_found' });
+      };
+      await route();
+      return reply;
+    };
+    if (account && isPlayerCommandRoute(url.pathname, request.method)) playerCommandCap(account, url.pathname);
+    const reply = account && isPlayerCommandRoute(url.pathname, request.method)
+      ? await submitPlayerCommand(account, await requestBody(request), dispatch, url.pathname)
+      : await dispatch();
+    if (reply) return json(response, reply.status, reply.data, reply.headers);
   } catch (error) {
     console.error('Dashboard request failed:', error);
     const status = httpErrorStatus(error);

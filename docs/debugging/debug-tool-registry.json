@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g211-server-command-admission",
+      "status": "READY",
+      "path": "scripts/test-server-command-admission.mjs",
+      "layers": ["API", "AUTH", "OWNERSHIP", "COMMAND_DISPATCH", "BROWSER"],
+      "covers": ["Required UUID and concurrent payload replay/conflict", "Actual Dashboard HTTP handler and destination-only movement admission", "SSE takeover write rejection and existing browser lock state"],
+      "command": "node scripts/test-server-command-admission.mjs",
+      "test": "node scripts/test-server-command-admission.mjs",
+      "limits": "Offline actual-function VM and transport doubles only. No Dashboard startup, runtime, DB, Production or real Browser acceptance. Replay retention, cross-process durability and overall request cap are not proven.",
+      "gapIds": ["GAP-G211-SERVER-COMMAND-ADMISSION"]
+    },
+    {
       "id": "g171-costume-equipment-browser",
       "status": "READY",
       "path": "scripts/test-costume-equipment-browser.mjs",
@@ -1049,6 +1060,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G211-SERVER-COMMAND-ADMISSION",
+      "status": "CLOSED",
+      "capability": "Offline HTTP command UUID, payload replay, takeover and destination boundary regression",
+      "owner": "G8L-211",
+      "layers": ["API", "AUTH", "OWNERSHIP", "COMMAND_DISPATCH", "BROWSER"],
+      "requiredTool": "Replay the actual request handler, stream ownership decision and browser transport without a runtime",
+      "closedBy": ["g211-server-command-admission"]
+    },
     {
       "id": "GAP-G171-COSTUME-EQUIPMENT",
       "capability": "Gacha costume index, slots, private inventory icons and authoritative equip/unequip dispatch",
