@@ -1,3 +1,7 @@
+## 2026-10-17 00:38 (UTC+8) G8L-211 DEPLOY START map-server 7b35c385 retry with new helper (#217) model=gpt-6.1-sol effort=high
+
+- same list/source/backup as 00:24 START: map-server.exe 2DF5B83A -> 16C933F54C70BC5045B02BA7C1A7B7284B21FF99FA5A0D1BCB548E0AD6BEFB00 (stamp git_7b35c385..._dirty0_20261016T161821Z). Backup E:\codex-task-data\g211-deploy\map\G8L211-map-7b35c38-20261017\prev + helper .bak. restart-map.ps1 restart detached hidden; item total must stay 29419.
+
 ## 2026-10-17 00:37 (UTC+8) G8L-193 DEPLOY RESULT restart-map pair PASS: restart-map.ps1 5C440DA3, restart-map.lib.ps1 9446AEF0 (== main 1725e9d8); backup PROD\deploy-backups\G8L193-restartmap-1725e9d-20261017-0036\prev; no service restart; preflight with new helper OK (old pid 31552, old_item_total 29419, candidate 16C933F5).
 
 ## 2026-10-17 00:36 (UTC+8) G8L-193 DEPLOY START restart-map helper pair from main 1725e9d8 (#217, includes #195 lib already on main) model=gpt-6.1-sol effort=high
