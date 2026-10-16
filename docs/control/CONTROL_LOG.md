@@ -1,3 +1,8 @@
+## 2026-10-16 09:30:47 (UTC+8) G8L-257 TEST START 6-machine gacha spin + X on result screen, 150111 (is_test=1), 1280 and 390
+- Preflight: no open DEPLOY START (MapExe RESULT 09:28:09, G8L-102 itemB RESULT 09:28:34, FxOn2 RESULT 09:29:03; fixture transport ON within the FxOn2 window).
+- Step 1: GM via /api/admin/test-fixture/command, only cid 150111 (acct 2000170): @item 60000 (gacha token), enough for >=12 spins. No other character, no raw DB writes, never 150075.
+- Step 2: Playwright bundled Chromium, fresh temp profile, headless. 1280x800 and 390x844 touch. For each of the 6 machines, spin once and press X on the result screen: at the World Tree X stays at the World Tree; on the AFK map X returns to the World Tree; never login or character select. Screenshots in E:\codex-task-data\g257-spin6\shots.
+
 ## 2026-10-16 09:29:03 (UTC+8) G8L-112 DEPLOY RESULT FxOn2: PASS. deploy-item.ps1 (main) -RunDir deployFxOn2 result.txt=PASS: hash prod F158C85F ok, copied 0072D493, restart-dashboard ok=True 4.6s (old pid 45904) at 09:28:52, check udp39111 node / health 200 ok=true / rollout on. GM GET 404 (transport enabled). Fixture ON 09:28:52; OFF deadline 09:58. G8L-154: deploy-item.ps1 -RunDir worked end-to-end (no hang).
 
 ## 2026-10-16 09:28:34 (UTC+8) G8L-102 DEPLOY RESULT itemB ops/ro-stack/dashboard.mjs (main 1ec2bd36) + dashboard restart - PASS (START 09:27:38)
