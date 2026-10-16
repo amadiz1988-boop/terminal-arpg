@@ -1,3 +1,7 @@
+## 2026-10-16 09:35 (Taipei) G8L-211 REVIEW START r5
+- PR #211 head 6c0cfd4c；範圍 4d38e5d2..6c0cfd4c；雙審 Codex Sol 6.1 Ultra（logic＋perf），read-only，輸出 E:\codex-task-data\rv-web-211-r5\。
+- 核對 r4 三個 MAJOR、使用者 09:25 六條方向（任一不符=MAJOR）、無 mirror push viewer 恢復是否足夠。不合併。
+
 ## 2026-10-16 09:34:05 (UTC+8) G8L-211 RESULT r11 fix/G8L-211-position-snapback fcdc7b00..6c0cfd4c (same r10 cycle, START 67c33e01; user 09:25 safety-net rule added after the r10 push)
 
 Fast-forward, no force. Safety net now only compares + logs STATE_SSE_SAFETY_MISS + counts: removed requireFull('safety-miss'), relay.requestSnapshot and dirty marking. New test (miss -> zero events to any viewer) fails on fcdc7b00, passes after. Sonnet 5.5 medium fix, Opus 5.5 medium verify PASS. notify 207/207, lint 0, vitest 310/310. No merge/deploy/reviews.
