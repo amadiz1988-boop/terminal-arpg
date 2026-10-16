@@ -549,8 +549,9 @@
     if (map === undefined || map === null || map === '') return '—';
     const name = mapNames[map] ?? map;
     if (mapFieldError) return `${name} · ${mapFieldError}`;
-    const x = Number(live.playerX), y = Number(live.playerY);
-    return Number.isFinite(x) && Number.isFinite(y) ? `${name} (${x}, ${y})` : name;
+    const known = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
+    // A map without coordinates is no position yet: keep the dash until x/y arrive.
+    return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
   root.StateDelta = { project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

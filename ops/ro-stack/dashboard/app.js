@@ -1187,6 +1187,15 @@ function flushWebExperienceTelemetry() {
     }).catch(() => {});
   } catch {}
 }
+// G8L-211: a pushed frame that failed to render goes to the server safety-net miss log (every account, not only the
+// telemetry canary); the server keeps one line per character per second. A write on failure only, never a state read.
+function reportPushApplyFailure(errorCode, error) {
+  try {
+    void fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ actionId: 'state_push_apply_failed',
+        success: false, errorCode, authoritySource: 'STATE_STREAM', detail: String(error?.message ?? error).slice(0, 200) }] }) }).catch(() => {});
+  } catch {}
+}
 function payloadByteSize(payload) {
   try {
     return JSON.stringify(payload).length;
@@ -5460,11 +5469,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       } catch (error) {
         // G8L-211: a frame that cannot be parsed/applied is reported (console + safety net), never a stream drop.
         console.error('state push frame failed', type, error);
-        try {
-          sendWebExperienceTelemetry({ actionId: 'state_push_apply_failed', success: false,
-            errorCode: 'PUSH_FRAME_FAILED', partial: type !== 'full',
-            detail: String(error?.message ?? error).slice(0, 200), authoritySource: 'STATE_STREAM' });
-        } catch {}
+        if (typeof reportPushApplyFailure === 'function') reportPushApplyFailure('PUSH_FRAME_FAILED', error);
       }
       // G8L-211 hotfix: a full that could not be rendered was already reported (console + safety net) by applyPushed.
       // The stream is alive, so it is never a drop: no close, no reconnect; the screen keeps its last values and the bag
@@ -9148,11 +9153,11 @@ function applyStateBody(incoming) {
     ? '目前正在執行任務，完成後會自動恢復掛機。'
     : '';
   // A counter the body does not carry keeps what the screen shows.
-  for (const [selector, value] of [['#kills', state.kills], ['#deaths', state.deaths],
+  for (const [selector, value] of [['#kills', state.kills],
     ['#baseExpGained', state.baseExpGained], ['#jobExpGained', state.jobExpGained]])
     if (Number.isFinite(Number(value)) && value !== null && value !== '')
-      $(selector).textContent = selector === '#kills' || selector === '#deaths' ? Number(value) : Number(value).toLocaleString();
-    else if (selector === '#deaths') $(selector).textContent = '—';
+      $(selector).textContent = selector === '#kills' ? Number(value) : Number(value).toLocaleString();
+  $('#deaths').textContent = '—'; // no Native deaths counter yet: always a dash
   $('#duration').textContent = duration(state.startedAt, state.endedAt);
   setCharacter(state.character, state.derived);
   if (statCommandQueue.length) void reconcilePendingStatCommands();
@@ -9192,11 +9197,7 @@ function applyPushed(incoming) {
     // and is not a broken stream: only a real disconnect reconnects.
     console.error('pushed state apply failed', error);
     pushApplyFailed = true;
-    try {
-      sendWebExperienceTelemetry({ actionId: 'state_push_apply_failed', success: false,
-        errorCode: 'PUSH_APPLY_FAILED', partial: incoming?.partial === true,
-        detail: String(error?.message ?? error).slice(0, 200), authoritySource: 'STATE_STREAM' });
-    } catch {}
+    if (typeof reportPushApplyFailure === 'function') reportPushApplyFailure('PUSH_APPLY_FAILED', error);
     return true;
   }
 }

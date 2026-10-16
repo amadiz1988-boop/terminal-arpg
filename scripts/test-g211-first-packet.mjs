@@ -79,7 +79,7 @@ test('a real position change still applies', () => {
 
 test('LOG title shows — until a position arrives, never "null (0, 0)"', () => {
   assert.equal(typeof context.logPositionLabel, 'function', 'logPositionLabel exists');
-  for (const live of [{}, { map: null, playerX: 0, playerY: 0 }, { map: undefined }, { map: '' }])
+  for (const live of [{}, { map: null, playerX: 0, playerY: 0 }, { map: undefined }, { map: '' }, { map: 'izlude' }, { map: 'izlude', playerX: null, playerY: null }])
     assert.equal(context.logPositionLabel(live, ''), '\u2014');
   assert.equal(context.logPositionLabel({ map: 'prt_fild08', playerX: 171, playerY: 233 }, ''), 'prt_fild08 (171, 233)');
   assert.doesNotMatch(context.logPositionLabel({ map: null, playerX: 0, playerY: 0 }, ''), /null/);
