@@ -1,3 +1,8 @@
+## 2026-10-17 00:32 (Taipei) G8L-211 START #221 post-#219 收尾 (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- 視窗 g221-post219，隱藏視窗。分支 fix/G8L-211-rca-web（head 5d21be79）merge origin/main 71fe7e64（不 rebase，避免 force push），完成 I-08/I-10/I-07 前端與 I-05（不含 DB/api-events；LOG 由 #222）。跑 notify/vitest/lint/no-polling/結構預算，push 後獨立 sol-high 審查。
+- 專案管家 00:13–00:21 授權（使用者長期授權）。不部署、不碰正式機。
+
 ## 2026-10-17 00:24 (UTC+8) G8L-211 DEPLOY START map-server only ghost-island-rathena main 7b35c385 (#60) model=gpt-6.1-sol effort=high
 
 - list: modify .local\ro-stack\rathena\map-server.exe only (GhostIslandRO-CanonicalMap). dashboard/char/login/DB untouched.
