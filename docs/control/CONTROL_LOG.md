@@ -1,3 +1,10 @@
+## 2026-10-16 16:07:16 (UTC+8) G8L-211: FIXTURE-WINDOW-3 RESULT + BASELINE-MEASURE RERUN-3 RESULT PARTIAL model=gpt-6.1-sol effort=high (START 8bc9fc243)
+- Window: opened 15:43:21 (dashboard 29156->41488). Run was interrupted, so closed manually at 16:06:25 via fixture-window.ps1 Close (before 16:09 watchdog): stack.config.psd1 restored byte-identical F158C85F...CA25, only dashboard restarted ->33324, fixture 503 fixture_transport_disabled, health 200, ports 3307/5122/6122/6901/8788 up. ACTIVE before 79 / after 79 (equal). No separate close-START entry was written before the urgent close.
+- N=10@390 (150153-150162, taken=true 0): CPU norm avg/p95 0.58/1.31% (raw 6.9%), private 338 MiB avg, 62.2 req/s, 8.0 MB/60 s. Latency Native DB event->visible DOM p50/p95/max ms: HP 837/2772/2886 (n=38), SP 880/2707/2887 (40), phase 1257/2044/2156 (20). Scenario PARTIAL_SCRIPT (10 commands failed).
+- N=33@1280 and N=33@390: FAILED in 'preparing' (3 attempts: 15:46-15:55, retry, final-attempt). Viewer login/game-entry Playwright TimeoutError on 150129, 150131 (x2), 150134 so not all 33 viewers became ready; 33@390 later skipped for window budget. N=33 is the usable cap (excluding 150075,150126,150146-150152). Not measured.
+- Supply (real gameplay, 150146/150147, not GM): NOT_OBSERVED n=0. 150146 supply_required=1 at 15:58:05.007 but phase stayed NAVIGATING/INVENTORY_CAPACITY_BLOCKED; SUPPLY only visible in polled GET /api/events, 0 via SSE push; 補給中 never rendered. Appended gap\RESULT.md 6.x.
+- Files: E:\codex-task-data\g211-measure\run-fx3\ (RESULT.md/json, retry\, final-attempt\, supply\, screenshot-10v-390.png, fixture-window-3.json).
+
 2026-10-16 15:55 G8L-211: CORRECTION 15:52 的 r14e6 PUSH START（88fe3bff）未執行推送：推送前發現結構上限 gate FAIL（state-sse.mjs 970>800；test-gacha-transaction.mjs 868>800 為 origin/main 既有、未在 baseline、本 PR 未改動）。改為先做 r14e6b 純搬移拆分 state-sse.mjs，完成後以新 SHA 重寫 PUSH START。r14e6b START model=gpt-6.1-sol effort=high
 
 ## 2026-10-16 15:40:55 (UTC+8) G8L-211: FIXTURE-WINDOW-3 START + BASELINE-MEASURE RERUN-3 START prod 1ec2bd36 model=gpt-6.1-sol effort=high
