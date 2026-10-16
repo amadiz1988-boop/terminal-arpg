@@ -143,9 +143,10 @@ function nativeLogPresentation(context){
 }
 function renderer(){
   const rows=[];const log={append:r=>{if(!/^(歷史紀錄|戰鬥紀錄|位置切換)/.test(r.line))rows.push(r);},get childElementCount(){return rows.length;},
+    get children(){return rows;},insertBefore:(row,before)=>rows.splice(rows.indexOf(before),0,row),
     get firstElementChild(){return {remove(){rows.shift();}};},scrollTop:0,scrollHeight:10};
   const context={eventPollFailures:0,mapDisplayName:x=>x,nativeLogCharacterId:account.characterId,nativeLogGeneration:0,nativeLogMap:'prt_fild05',nativeLogGroup:'',nativeLogSyncedAt:0,nativeLogOccurredAt:0,nativeCombatEventId:'0',nativeCombatEventIds:new Set(),eventLines:[],lastEventAt:0,
-    $:id=>id==='#log'?log:{textContent:''},performance:{now:()=>1},eventNode:(line,at)=>({line,at}),
+    $:id=>id==='#log'?log:{textContent:''},performance:{now:()=>1},eventNode:(line,at)=>({line,at,dataset:{}}),
     shouldRenderPlayerLog:()=>true,renderEventDelta:()=>{rows.length=0;},playInterfaceEventSound:()=>{},
     requestAnimationFrame:f=>f(),presentCombatEvent:()=>{}};
   vm.createContext(context);const presentation=nativeLogPresentation(context);for(const name of ['renderNativeCombatDelta','updateNativeLogMap','renderNativeLogFreshness','resetNativeLog'])context[name]=presentation[name];return {rows,context};
@@ -217,7 +218,7 @@ test('real caller + Browser URL/poll/render upgrade old Life cursor then reconne
 
 test('fresh effects only, historical map/epoch boundaries and foreign character rejection',()=>{
  const {context}=renderer(),drawn=[],effects=[];
- const log={append:r=>drawn.push(r),childElementCount:0,scrollHeight:0};
+ const log={append:r=>drawn.push(r),children:drawn,insertBefore:(row,before)=>drawn.splice(drawn.indexOf(before),0,row),childElementCount:0,scrollHeight:0};
  context.$=()=>log;context.playInterfaceEventSound=l=>effects.push(l);
  const fresh={...project(hit(10)),occurredAt:new Date().toISOString()};
  context.renderNativeCombatDelta([fresh],true);

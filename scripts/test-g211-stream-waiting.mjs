@@ -384,7 +384,10 @@ test('forceFull reconnect with an existing mirror immediately sends hotFull with
 test('retired combat rollout has no HTTP transport or timed reconnect path', () => {
   assert.doesNotMatch(app, /function startCombatStream\(|function scheduleCombatStreamReconnect\(|\/api\/combat-stream/);
   assert.match(app, /combat=base/);
+  assert.doesNotMatch(app, /\b(?:combatStreamAvailable|recoverCombatStream)\b/);
   const b = browser();
-  vm.runInContext(`${extract('combatStreamAvailable')} this.legacyCombatAvailable = combatStreamAvailable;`, b.c);
-  assert.equal(b.c.legacyCombatAvailable(), false);
+  const count = b.sources.length;
+  b.page('pageshow');
+  assert.equal(b.sources.length, count, 'page show retains the shared stream without legacy recovery');
+  assert.deepEqual(b.stateRequests, []);
 });
