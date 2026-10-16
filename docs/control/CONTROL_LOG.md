@@ -1,3 +1,19 @@
+## 2026-10-16 08:09:19 (UTC+8) G8L-112 RESULT auction/chat retest after itemA/B/C deploys (main b35d0efd) - PARTIAL
+
+Characters: 150111 GachaFixture2000170 (A, seller) and 150123 G257審查2158 (B, buyer, is_test=1). Playwright bundled Chromium, fresh profiles. Screenshots: C:\Users\Administrator\step5-runs\auction-buy-074954, g112-chat-080017, g112-chat-080658.
+
+- BUY 1280: PASS (listing 2 SOLD to 150123). BUY 390: PASS (listing 1 SOLD, 「交易已確認」).
+- Mail claim (UI, 1280): both claimed. SELECT: all 4 attachments CLAIMED, ledger MAIL_CLAIM x4. 150123 red potion 76 -> 78, zeny 9613 -> 9611. 150111 zeny 4696 -> 4698. Money and item transfer confirmed: PASS.
+- Unlist: both 150111 listings were SOLD, so there was nothing to unlist.
+- WHISPER 1280: A->B PASS, B->A PASS. WHISPER 390: A->B PASS, B->A PASS (send status 「遊戲伺服器已確認送出。」, received on the other side).
+- VOICE 15s upload 1280: FAIL. VOICE 15s upload 390: FAIL. POST /api/social/voice returns 413 VOICE_TOO_LARGE. maxBytes = 15s x 32kbps/8 x 2 = 120000 bytes. preferredVoiceMimeType() picks audio/mp4 first. The same 15s with audio/webm;codecs=opus is 57,920 bytes (fits), so the mp4 recording goes over the limit. A 5s clip is accepted (202, native CONFIRMED) at both widths.
+- VOICE receive+playback 1280/390: NOT TESTED (FAIL). Voice is area-scoped (range 9). A is at g8l_hub (4,14) and B at (14,30), so recipients=[]. 回世界樹 did not move them. No character was moved; no GM or DB write.
+
+UI bugs found:
+1. auction-v1 live-bootstrap.mjs showResult(): when a CONFIRMED result has reason "OK", message() falls back to 「操作未完成：OK」, so a successful buy shows an error line.
+2. Mail claim showed 「交易待人工確認，請勿重送」 + AUCTION_SAVE_PENDING even though the claims had committed (the readback came before the save).
+3. app.js voice onstop: selectChatSendChannel() in finally overwrites #chatStatus, so the 413 「語音檔案太大」 error is never shown to the player.
+
 ## 2026-10-16 08:08:43 (UTC+8) G8L-257 PUSH START #206 fix/G8L-257-gacha-x2 a75d0505..b598d596 (gx10)
 
 - gx10 fixes gx9 perf P2: the controller-unavailable SERVER_AGENT_REQUIRED rejection now clears the marker via clearUnqueuedIntent in the same character fence. It only clears when cancelled/characterId/requestId/intentId all match and stop/activation/teleport/switch-stop never ran.
