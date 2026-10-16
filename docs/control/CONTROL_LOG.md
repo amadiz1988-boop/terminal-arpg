@@ -1,3 +1,13 @@
+## 2026-10-17 G8L-211 F1 PUSH START / claude管家
+
+PC10 授權在原 worktree C:/Users/Administrator/.codex/worktrees/g211-cmd-wake，原 branch fix/G8L-211-cmd-wake-latency，將已核收 F1 兩檔 checkpoint 並 fast-forward push；不整合 main。
+
+基線 local HEAD 與 git ls-remote remote HEAD 均為 078d3a398daa0e12dbaba001dbdf08995e88e6f7；既有 Native #62 open / unmerged / head branch 正確。diff 已讀：2 files / +61 -2；暫存區空。來源 SHA256 與 native-receive/REPORT.md 相同。再次發現 hash/HEAD/remote/writer 漂移即停止提交並回報，不盲推。
+
+Codex CLI 執行者 anthropic/claude-sonnet-5-5 / medium。預定 commit: G8L-211: 修正同輪第二筆命令的即時通知。精確 stage 僅 src/map/persistent_agent_notify.hpp、tools/pa-command-contract/test-pa-notify.cpp；commit 前檢查 cached stat 與完整 cached diff。禁止 force/rebase/reset、額外分支/worktree、merge/deploy、runtime 與 Production。
+
+既有測試繼續沿用 1248/0 OFFLINE_FAKE_ONLY；不重跑。ring 三 dirty 檔將前後核 hash。GitHub CLI 無登入，#62 metadata 更新由管家使用已連接 GitHub 工具完成。
+
 ## 2026-10-17 01:45:02 +08:00 | 開始 | G8L-211 C1 晚到拒絕最小修正
 - Linear 任務：G8L-211。
 - 工作內容：依 PC10 派工，在既有 C1 分支修復 rv-web-c1/REPORT.md 唯一 finding；補給傳送超過 300000ms 後的權威拒絕須解除 pending，完成及離頁須清理等待，保留晚到成功。
