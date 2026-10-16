@@ -1,3 +1,7 @@
+## 2026-10-16T14:52:32.577+08:00 | G8L-211 | RESULT i4-fixture-window-open
+
+G8L-211: i4 fixture window OPEN RESULT model=gpt-6.1-sol effort=high. Opened 14:38:47 by gap\fixture-window.ps1; verify 14:38:52: health 200, ports 3307/5122/6122/6901/8788 up, fixture probe 404 command_not_found (=enabled), dashboard PID 37564->47292; watchdog auto-restore 15:04:47, deadline 15:08:47. Time: 2026-10-16T14:52:32.577+08:00 (Asia/Taipei).
+
 2026-10-16 14:50 G8L-211: #211 r14e4 PUSH RESULT OK 1bd79c43c..42c83c47a fast-forward（無 force），遠端 fix/G8L-211-position-snapback = 42c83c47a2af9ae96e3890aaf78c5016619cdfb1
 
 2026-10-16 14:50 G8L-211: #211 r14e4 PUSH START 42c83c47a2af9ae96e3890aaf78c5016619cdfb1 → origin/fix/G8L-211-position-snapback（fast-forward 自 1bd79c43，含 95010b26 安全網只記錄＋kills、42c83c47 重連後背包載入中；不 force）model=gpt-6.1-sol effort=high
