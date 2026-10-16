@@ -5,7 +5,7 @@ import { createSocket } from 'node:dgram';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
-import { createCommandWakeNotifier, createCommandResultWakeReceiver } from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
+const { createCommandWakeNotifier, createCommandResultWakeReceiver } = await import(process.env.G211_COMMAND_WAKEUP ?? '../ops/ro-stack/persistent-agent/command-wakeup.mjs');
 import { createServerAgentStatQueue, waitForCommandResult } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
@@ -69,6 +69,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     '({withStatCommandLock, queueOwnershipCommand})',
   ].join('\n'), {
     HttpError, createHash, randomUUID, statCommandLocks: new Map(),
+    stateSseBroker: { expectWake() {}, clearWake() {} }, // G8L-211 wake hints; not under test here
     farmOperations: { assertCurrent() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['allocate_stat_point']), rolloutGatedActions: new Set(),
     commandIdPattern: /^[a-f0-9-]{36}$/,
@@ -255,6 +256,28 @@ test('lost and malformed result notifications fall back to authoritative reads',
   assert.equal((await pending).status, 'CANCELLED');
   assert.equal(reads, 2);
   assert.ok(performance.now() - start >= 950, 'short requests retain the 1000ms recovery interval');
+});
+
+test('PA_RESULT_V1 calls listeners with null; exact PA_RESULT_V2 <id> calls them with {characterId}', async t => {
+  const { receiver, send } = await resultChannel(t);
+  const seen = [];
+  receiver.listen(hint => seen.push(hint));
+  await send(); await send('PA_RESULT_V2 7'); await send('PA_RESULT_V2 4294967295'); await send('PA_RESULT_V2 9007199254');
+  await sleep(60);
+  assert.deepEqual(seen, [null, { characterId: 7 }, { characterId: 4294967295 }, { characterId: 9007199254 }]);
+});
+
+test('malformed PA_RESULT_V2 datagrams are ignored', async t => {
+  const { receiver, send } = await resultChannel(t);
+  let calls = 0;
+  receiver.listen(() => calls++);
+  const bad = ['PA_RESULT_V2', 'PA_RESULT_V2 ', 'PA_RESULT_V2 7 ', 'PA_RESULT_V2 7\n', 'PA_RESULT_V2  7', 'PA_RESULT_V2 07',
+    'PA_RESULT_V2 0', 'PA_RESULT_V2 -1', 'PA_RESULT_V2 +7', 'PA_RESULT_V2 7x', 'PA_RESULT_V2 x', 'PA_RESULT_V2 7 8',
+    'PA_RESULT_V2 12345678901', 'PA_RESULT_V2 99999999999999999999', 'PA_RESULT_V2\t7', 'pa_result_v2 7', 'PA_RESULT_V2 7\0',
+    'PA_RESULT_V3 7', 'PA_RESULT_V1 7', 'PA_RESULT_V1\n', ' PA_RESULT_V1', 'PA_RESULT_V2 ٧'];
+  for (const text of bad) await send(text);
+  await sleep(80);
+  assert.equal(calls, 0, 'no listener was called for any malformed payload');
 });
 
 test('occupied result port preserves fallback without throwing', async t => {

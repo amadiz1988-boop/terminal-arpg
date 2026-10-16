@@ -463,7 +463,8 @@ const stateSseBroker = new StateSseBroker({
   settingsProvider: () => stateSseRollout.settings(),
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
 });
-persistentAgentResultWake.listen(() => stateSseBroker.wake());
+// PA_RESULT_V2 names the character (wake only that one); PA_RESULT_V1 has no id (hint-targeted fallback, r12).
+persistentAgentResultWake.listen((hint) => (hint?.characterId ? stateSseBroker.wake({ characterId: hint.characterId }) : stateSseBroker.wake()));
 let rathenaMapCachePromise = null;
 let publicHealthCache = { at: 0, value: null, pending: null };
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

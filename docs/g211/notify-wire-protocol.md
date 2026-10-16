@@ -189,4 +189,6 @@ Command-result wake hints (`expectWake(cid, commandId)`) live until the command 
 `clearWake(cid, commandId)` when it reads a terminal status (CONFIRMED/REJECTED/CANCELLED), after which the hint only
 survives a 1 s grace (the identity-less result datagram can trail the status read). The TTL is 17 s (the 12 s command wait
 in `waitForCommandResult` plus a margin), and a wake reload that shows a change spends the hint. A cid-less wake therefore
-reloads only characters whose command is still in flight.
+reloads only characters whose command is still in flight. `PA_RESULT_V2 <char_id>` (see
+`docs/pa-command-wakeup-local.md`) names the character and wakes only that character's viewers; `PA_RESULT_V1` keeps
+the hint-targeted fallback.
