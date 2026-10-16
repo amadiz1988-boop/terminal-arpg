@@ -1,3 +1,5 @@
+2026-10-16 16:44 G8L-211: #211 merge-main AUDIT RESULT 遠端 1dbf410d VERDICT: PASS（Web (d)=0）55TODO=12（Native B76-B87 等 #55 r7，不擋）。獨立 codex exec gpt-6.1-sol high，E:\codex-task-data\g211-audit-r14e6m\AUDIT.md。安全網依 15:05 裁定為 (c)、登入頁狀態燈不計、回世界樹依 15:28 裁定為 command POST＋push（失敗/逾時 0 GET）
+
 ## 2026-10-16 16:37:17 (UTC+8) G8L-211 START Native PR #55 batch 1 = r7 review items 1,2,3,5 model=claude-sonnet-5-5 medium (fix) / claude-opus-5-5 medium (verify)
 
 Batch A paused at 16:34 (wip/g211-batchA cfeae69, local only, unverified). Base e260892. 1 compact_heap budget; 2 forget via IMMEDIATE budget; 3 last PHASE before resident=false + failing test; 5 chase stop PHASE. Item 4 waived (N=1000 p95 <=5 s). Each item fails before / passes after. Safety net kept.
