@@ -1,3 +1,7 @@
+## 2026-10-16T13:06:20.664+08:00 | G8L-211 | RESULT i6-reconnect-load
+
+G8L-211: item6 1000-char reconnect snapshot load harness RESULT model=claude-opus-5.5 effort=medium. DONE (harness ready, not run on Native/prod). Files: E:\codex-task-data\g211-tools\i6-reconnect-load\reconnect-load.mjs, mock-hub.mjs, REPORT.md, runs\. Dry-run vs local mock only: N=5 reconnect p50/p95/max 16.3/16.3/16.3 ms PASS; N=5 cold 2 nodes 26.5/26.8/26.8 ms PASS; gone+budget case FAIL as designed. Prod port 39112 refused by guard (SUB takes ownership from live dashboard, so not read-only). Real P2 run needs a TEST map-server on #55 r4+ with ~1000 resident test characters. Result time: 2026-10-16T13:06:20.664+08:00 (Asia/Taipei).
+
 ## 2026-10-16 13:06:13 (UTC+8) G8L-211: BASELINE-MEASURE CORRECTION model=gpt-6.1-sol effort=high (Claude 額度用完 12:59)
 - Claude Opus 5.5 run stopped at its session limit after writing scripts + smoke only; Codex continues from the existing scripts in E:\codex-task-data\g211-measure.
 
