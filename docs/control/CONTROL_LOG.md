@@ -1,3 +1,7 @@
+## 2026-10-16T14:30:55.886+08:00 | G8L-211 | RESULT i4-scope-trade-mail-removed
+
+G8L-211: Trade and text mail removed from the before-#211 rare-scenario requirement (專案管家 14:28). Reasons: trade has no web feature (native trade needs two live game clients); text mail is disabled on prod (MAIL_TEXT_DISABLED, only auction/system mail). Before text mail is ever enabled, it must first be converted to push and then re-tested (專案管家 14:29). Recorded in E:\codex-task-data\g211-tools\i4-rare-tests\gap\RESULT.md. Model=gpt-6.1-sol effort=high. Time: 2026-10-16T14:30:55.886+08:00 (Asia/Taipei).
+
 ## 2026-10-16T14:30:52.708+08:00 | G8L-211 | START latency-tool-into-repo
 
 G8L-211: latency measurement tool into Web repo START model=gpt-6.1-sol effort=medium. Per 專案管家 14:28 (user 14:25): add DB-change->screen latency tool (390/1280, 0/1/many viewers, p50/p95/max) from E:\codex-task-data\g211-measure to tools/ on existing PR #176 branch fix/G8L-211-log-confirm-order (PR #196 merged/closed; PR cap 10, no new PR; #211 branch untouched). FF push only, no force/merge/deploy; plus docs/control/GROK_MEMORY_INDEX.md entry. Low priority, no measurement or mainline resources used. Time: 2026-10-16T14:30:52.708+08:00 (Asia/Taipei).
