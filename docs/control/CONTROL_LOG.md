@@ -1,3 +1,7 @@
+## 2026-10-16T14:21:18.019+08:00 | G8L-211 | START i4-gap-fill
+
+G8L-211: i4 rare-scenario gap fill START model=gpt-6.1-sol effort=high. Scope (專案管家 14:20): (1) check/revoke leftover i4 support/GM session, (2) read-only cause of grind-target 409 on 150145, (3) gacha/auction/trade/mail/mass-EXP/supplying 1.5s/RECOVERY_BLOCKED before-baseline via i4-rare-tests run.mjs on is_test=1 chars outside g211-measure roster; GM on is_test=1 only; never 150075 or real players; no deploy, no code push; respects lib/coord.mjs. Time: 2026-10-16T14:21:18.019+08:00 (Asia/Taipei).
+
 2026-10-16 14:21 G8L-211: #211 r14e PUSH START 1bd79c43cb3f506a42f25db67a238ad2cf34f205 → origin/fix/G8L-211-position-snapback（fast-forward 自 06ea16ee，含 e52dab5d、67964cc4、1bd79c43；不 force）model=gpt-6.1-sol effort=high
 
 ## 2026-10-16 14:18:53 (UTC+8) G8L-211 REVIEW START rv-native-55-r4 Native PR #55 head=d958545c model=gpt-6.1-sol effort=high
