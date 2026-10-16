@@ -1,3 +1,7 @@
+## 2026-10-16 22:25:02 (UTC+8) G8L-285 START combat log live push (Native t:'combat' frame) model=claude-sonnet-5-5 medium (fix s20, running since 22:21) / claude-opus-5-5 medium (verify)
+
+Renamed from G8L-211/I-17 per 22:24 correction: branch feat/G8L-285-combat-frame (unpushed, renamed from feat/G8L-211-combat-frame), commits/PR prefix G8L-285:. Prior: contract E:\codex-task-data\g211-rca\CONTRACT-combat-frame.md (G8L-211 clog 3ef672a7 START, c404fcd0 RESULT; implementation START aeb0c01a).
+
 ## 2026-10-16 22:22:23 UTC+8 | G8L-211 | I-17 START
 
 ﻿model=gpt-6.1-sol effort=high；參數來源 E:/codex-task-data/g211-i17/run.ps1。
