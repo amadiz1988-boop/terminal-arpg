@@ -1,3 +1,10 @@
+## 2026-10-17 00:24 (UTC+8) G8L-211 DEPLOY START map-server only ghost-island-rathena main 7b35c385 (#60) model=gpt-6.1-sol effort=high
+
+- list: modify .local\ro-stack\rathena\map-server.exe only (GhostIslandRO-CanonicalMap). dashboard/char/login/DB untouched.
+- source: 7b35c385b007c82d5fff63b8776395bed7792bb4, clean, Release x64 Rebuild, stamp git_7b35c385b007c82d5fff63b8776395bed7792bb4_dirty0_20261016T161821Z (embedded), SHA256 16C933F54C70BC5045B02BA7C1A7B7284B21FF99FA5A0D1BCB548E0AD6BEFB00. git diff 2a612eba..7b35c385 empty (gate-2 tree); gate-2 exe was built from 91b7fa52 = same src (only test-pa-notify.cpp +53).
+- prod before 2DF5B83A...7E97 (= e5a39304 build). Backup E:\codex-task-data\g211-deploy\map\G8L211-map-7b35c38-20261017\prev\.local\ro-stack\rathena\map-server.exe + restart-map .bak.
+- method: restart-map.ps1 -Action restart -CandidatePath/-CandidateSha256, detached hidden; rollback only on real outage.
+
 ## 2026-10-17 00:23 (UTC+8) G8L-211 MERGE RESULT PR #219 squash head feccf9fbc2cea50f315be15c56bd283f6153faa5 -> main 71fe7e64fb9795eba8bd437dd285243d049ca781 (not deployed yet).
 
 ## 2026-10-17 00:21 (UTC+8) G8L-211 MERGE START PR #219 squash sha-locked head feccf9fbc2cea50f315be15c56bd283f6153faa5 into main (base 121f9de3). Gate: sol-high re-review PASS feccf9fb, 玩家體驗管家 PASS 00:13, local CI in lieu of GitHub CI.
