@@ -1,3 +1,10 @@
+## 2026-10-17T00:40:00+08:00 | G8L-211 | FIXTURE-WAKE START | model=gpt-6.1-sol effort=high
+
+- 依 RCA（E:/codex-task-data/g211-cmd-wake/RCA.md §4.1）：test-fixture-command.mjs INSERT 後未送 UDP wake，Native 等 1000ms poll（gate2 第 5 項 Native 等待 p50 631ms 的來源）。
+- 範圍：terminal-arpg 新分支 fix/G8L-211-fixture-wake（最新 main），test-fixture transport 比照 dashboard.mjs:4214 送 wake（沿用 notifyPersistentAgentCommand），最小改動＋測試；相關測試、lint、no-polling 檢查；push＋PR「G8L-211: test-fixture 指令送 wake」；pushed SHA 交獨立 gpt-6.1-sol high 審查。
+- CLEAN 才重跑 gate2 第 5 項：非正式 stack、wake 開、測試 UDP 埠（非 39110）、Native main 7b35c385＋Web main，四段計時 20 次；只用 is_test=1 角色，不碰 150069，不連 map→dashboard notify 埠。
+- 不合併、不部署。
+
 ## 2026-10-17 00:36:18 (UTC+8) G8L-211 DEPLOY RESULT dashboard 71fe7e64 DEPLOYED_VERIFIED (id G8L211-219-71fe7e6-20261017-0041)
 
 - uncertain: earlier clog entries this run (00:33-00:40 labels for #217 merge/restart-map/map) were written ahead of the box clock by ~4-5 min; actual times per helper receipts (map signal 00:34:06, ready 00:34:23).
