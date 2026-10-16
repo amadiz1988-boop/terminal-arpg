@@ -36,7 +36,7 @@ function brokerFixture(options = {}) {
   return { broker, relay, transport, open, close, loads: () => loads };
 }
 
-test('A-F1/F2/B-F4: plain JSON full/delta/gone; fresh SUB, confirmed reconnect RESUME with last seq', () => {
+test('A-F1/F2/B-F4: plain JSON full/delta/gone; fresh and confirmed reconnect both send SUB', () => {
   const { transport, sockets, timers } = transportFixture();
   try {
     const events = []; transport.onEvent(e => events.push(e));
@@ -46,7 +46,7 @@ test('A-F1/F2/B-F4: plain JSON full/delta/gone; fresh SUB, confirmed reconnect R
     sockets[0].emit('data', JSON.stringify({ v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 12 }) + '\n');
     assert.deepEqual(events.map(e => e.t), ['full', 'delta', 'gone']);
     sockets[0].emit('close'); timers.at(-1).fn(); sockets[1].emit('connect');
-    assert.equal(sockets[1].writes[0], 'RESUME 7 page.a 12\n');
+    assert.equal(sockets[1].writes[0], 'SUB 7 page.a\n');
     sockets[1].emit('close'); transport.subscribe(7, 'new.page'); timers.at(-1).fn(); sockets[2].emit('connect');
     assert.equal(sockets[2].writes[0], 'SUB 7 new.page\n', 'fresh takeover while disconnected stays SUB');
   } finally { transport.stop(); }
@@ -261,8 +261,7 @@ function wireHub() {
       write(text) {
         commands.push(text.trim()); const [verb, idText, token] = text.trim().split(' '), cid = Number(idText), owner = holders.get(cid);
         if (verb === 'PING') line(this, 'PONG');
-        if (verb === 'SUB' || verb === 'RESUME') {
-          if (verb === 'RESUME' && owner && owner.token !== token) { line(this, 'TAKEN ' + cid + ' ' + token); return true; }
+        if (verb === 'SUB') {
           if (owner && owner.token !== token) line(owner.socket, 'TAKEN ' + cid + ' ' + owner.token);
           holders.set(cid, { socket: this, token }); const seq = (seqs.get(cid) ?? 0) + 1; seqs.set(cid, seq); line(this, JSON.stringify(full(seq, {}, 'e1', cid)));
         }
@@ -276,7 +275,7 @@ function wireHub() {
   return { connect, commands, holders };
 }
 
-test('A-F2: real transport new tab takes over, old button takes back, disconnect RESUME has last seq, fresh page SUB', async () => {
+test('A-F2: real transport new tab takes over, old button takes back, disconnect and fresh page send SUB', async () => {
   const hub = wireHub(); const nodes = [];
   function page(name) {
     let serial = 0; const session = createStreamSession(() => name + '.' + ++serial);
@@ -294,8 +293,9 @@ test('A-F2: real transport new tab takes over, old button takes back, disconnect
     const a = page('a'), b = page('b'); const old = a.open(); await settle(); b.open(); await settle();
     assert.equal(a.session.isTaken(), true); const oldWrites = old.writes.length;
     a.session.takeOver(); a.open(); await settle(); assert.equal(b.session.isTaken(), true); assert.equal(old.writes.length, oldWrites);
-    const seq = a.last(); a.broker.close([...a.broker.viewers][0]); a.open(); await settle();
-    assert.ok(hub.commands.includes('RESUME 7 a.2 ' + seq)); assert.equal(a.session.isTaken(), false);
+    const before = hub.commands.length; a.broker.close([...a.broker.viewers][0]); a.open(); await settle();
+    assert.ok(hub.commands.slice(before).includes('SUB 7 a.2')); assert.equal(a.session.isTaken(), false);
+    assert.equal(hub.commands.some(c => c.startsWith('RESUME ')), false);
     const fresh = page('fresh'); fresh.open(); await settle(); assert.ok(hub.commands.includes('SUB 7 fresh.1')); assert.equal(a.session.isTaken(), true);
   } finally { for (const p of nodes) { for (const v of [...p.broker.viewers]) p.broker.close(v); p.relay.stop(); } }
 });

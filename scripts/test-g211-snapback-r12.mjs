@@ -311,11 +311,11 @@ test('5: cold events never extend hot-data health', () => {
   assert.equal(h.healthy(), false, 'only 40 s later: cold did not keep it healthy');
 });
 
-test('5: an explicit degrade closes the stream (resubscribe, r13)', () => {
+test('5: an explicit degrade keeps the live stream while awaiting a Native full', () => {
   const h = clientFixture();
   h.fire('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 1, f: { phase: 'AUTO_FARM' } });
   assert.equal(h.healthy(), true);
   h.fire('degraded', { v: 1, t: 'degraded', cid: 7, reason: 'no_mirror' });
-  assert.equal(h.healthy(), false, 'the stream is closed while it resubscribes');
+  assert.equal(vm.runInContext('stateStream.readyState', h.c), 1, 'waiting retains the open transport');
   assert.equal(vm.runInContext('stateStreamSession.isDegraded()', h.c), true);
 });

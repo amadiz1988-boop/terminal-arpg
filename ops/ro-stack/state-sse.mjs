@@ -255,22 +255,19 @@ export class StateSseBroker {
     }
     // A client that asks for a full (a locked screen resubscribing) gets one even when its ids are still covered.
     this.requireFull(viewer, last ? 'resume' : viewer.forceFull ? 'resubscribe' : 'connect');
-    if (viewer.attachingFull) this.hotFull(viewer, viewer.attachingFull, viewer.wantFull);
-    if (!mirror) this.relay.requestSnapshot(viewer.characterId);
+    if (viewer.attachingFull || mirror) this.hotFull(viewer, viewer.attachingFull || mirror, viewer.wantFull);
+    else this.relay.requestSnapshot(viewer.characterId, { connect: true });
   }
-
   detach(viewer) {
     if (!viewer.relayAttached) return;
     viewer.relayAttached = false;
     this.relay.unsubscribe(viewer.characterId);
   }
-
   requireFull(viewer, reason) {
     viewer.wantFull = reason;
-    viewer.fullExpired = false;
+    viewer.fullExpired = viewer.waitingAt !== undefined;
     viewer.fullDeadline = this.clock() + this.fullWaitMs;
   }
-
   deltaFrame(event) {
     const { type, cid, epoch, seq, ts, u, r, f, expected, got, reason, retryMs } = event;
     const data = type === 'resync' ? { v: 1, t: type, cid, epoch, expected, got, reason } : { v: 1, t: type, cid, epoch, seq, ts, u, r, f, retryMs };
@@ -295,7 +292,6 @@ export class StateSseBroker {
         if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
         else {
           this.requireFull(viewer, 'drain');
-          this.relay.requestSnapshot(viewer.characterId);
         }
       });
     }
@@ -305,6 +301,7 @@ export class StateSseBroker {
   // Hot-field baselines bypass API admission and its load throttle.
   hotFull(viewer, mirror, reason) {
     if (viewer.closed || viewer.congested) return;
+    if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'full');
     viewer.wantFull = null;
     viewer.degraded = false;
     viewer.fullExpired = false;
@@ -330,6 +327,7 @@ export class StateSseBroker {
 
   // Index by character: one full visits only its viewers, with no global recompute fan-out.
   publish(event) {
+    if (event.type === 'released') return; // Local cache lifecycle, never a Native wire frame.
     this.metrics.published += 1;
     if (this.trace && event.ts) this.sample('hub-to-dashboard', this.clock() - Number(event.ts));
     const targets = this.byCharacter.get(event.cid);
@@ -378,6 +376,7 @@ export class StateSseBroker {
   }
 
   close(viewer) {
+    if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'closed');
     if (viewer.closed) return;
     viewer.closed = true;
     clearTimeout(viewer.trailing);
@@ -660,13 +659,20 @@ export class StateSseBroker {
         viewer.fullExpired = true;
         viewer.degraded = true;
         this.metrics.degraded += 1;
-        this.log(`STATE_SSE_FULL_DEGRADED ${JSON.stringify({ characterId: viewer.characterId, reason: viewer.wantFull })}`);
+        viewer.waitingAt = now;
+        this.metrics.waitingCount = (this.metrics.waitingCount ?? 0) + 1;
+        this.log(`STATE_SSE_FULL_DEGRADED ${JSON.stringify({ characterId: viewer.characterId, reason: viewer.wantFull, source: 'no_mirror', mirrorAvailable: Boolean(this.relay?.mirror(viewer.characterId)), hubHealthy: Boolean(this.relay?.healthy), at: now, count: this.metrics.waitingCount, waitedSeconds: 0 })}`);
         this.write(viewer, encodeSseEvent({ event: 'degraded', data: { v: 1, t: 'degraded', cid: viewer.characterId, reason: 'no_mirror' } }));
       }
     }
     await this.flush();
   }
-
+  finishWaiting(viewer, outcome) {
+    const waitedSeconds = Math.max(0, this.clock() - viewer.waitingAt) / 1000;
+    this.metrics.waitingSeconds = (this.metrics.waitingSeconds ?? 0) + waitedSeconds;
+    this.log(`STATE_SSE_FULL_WAIT ${JSON.stringify({ characterId: viewer.characterId, source: 'no_mirror', at: this.clock(), count: this.metrics.waitingCount, waitedSeconds, outcome })}`);
+    delete viewer.waitingAt;
+  }
   // Observable load picture: legacyViewers (not pushed) should normally be 0; periodicReads is the number of timer-driven full
   // rereads, which no longer exist (always 0, kept so a dashboard can alarm on it).
   stats() {

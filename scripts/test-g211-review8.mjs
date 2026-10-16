@@ -54,7 +54,7 @@ function load(c, start, end) { vm.runInContext(app.slice(app.indexOf(start), app
 function controlFixture() {
   const h = appFixture(), c = h.c, timers = new Set(), streams = [];
   const element = () => ({classList:{contains:()=>false,toggle(){}},focus(){},addEventListener(){}});
-  Object.assign(c, { authenticated:true, performance, $:element, clearInterval(){}, setInterval:()=>1,
+  Object.assign(c, { StateDelta: { ...context.StateDelta, createConnectionLock() {}, createResubscriber() {} }, authenticated:true, performance, $:element, clearInterval(){}, setInterval:()=>1,
     setTimeout(fn){ const t={fn}; timers.add(t); return t; }, clearTimeout:t=>timers.delete(t),
     socialTimer:null, socialPollActive:false, socialCursor:null, socialPollFailures:0, chatReady:false, chatCapabilities:null,
     ObservationInterest:{NO_WEB:'NO_WEB',COMBAT_PAGE:'COMBAT_PAGE'}, policyForInterest:()=>({socialPollMs:1000,statePollMs:1000}),

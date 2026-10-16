@@ -89,7 +89,7 @@ for (const delayed of [false, true]) test(`r14e6 B88: ${delayed ? 'delayed' : 's
   } finally {for (const v of [...broker.viewers]) broker.close(v); relay.stop();}
 });
 
-test('r14e6 B88: a cached mirror cannot satisfy reconnect before its new Native bag arrives', async () => {
+test('r14e6 B88: reconnect sends the valid mirror immediately, then applies the new Native bag', async () => {
   const transport = new FakeTransport(), relay = new PaNotifyRelay({transport}); transport.up(true);
   let reads = 0;
   const broker = new StateSseBroker({relay, loadState: async () => {reads++; throw Error('forbidden connect read');}});
@@ -101,10 +101,11 @@ test('r14e6 B88: a cached mirror cannot satisfy reconnect before its new Native 
     const next = response();
     broker.subscribe({response: next, accountId: 1, characterId: 7, optIn: true, token: 'bag', forceFull: true});
     await settle();
-    assert.equal(next.writes.filter(s => s.includes('event: full\n')).length, 0);
+    const cached = next.writes.filter(s => s.includes('event: full\n'));
+    assert.equal(cached.length, 1); assert.equal(JSON.parse(cached[0].split('data: ')[1]).f.inv.g, 1);
     transport.emit(full(2, {inv: {g: 2, d: []}})); await settle();
     const frames = next.writes.filter(s => s.includes('event: full\n'));
-    assert.equal(frames.length, 1); assert.equal(JSON.parse(frames[0].split('data: ')[1]).f.inv.g, 2);
+    assert.equal(frames.length, 2); assert.equal(JSON.parse(frames[1].split('data: ')[1]).f.inv.g, 2);
     assert.equal(reads, 0);
   } finally {for (const v of [...broker.viewers]) broker.close(v); relay.stop();}
 });

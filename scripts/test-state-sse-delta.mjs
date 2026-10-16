@@ -131,13 +131,14 @@ test('Last-Event-ID the ring cannot bridge (other epoch / too old) falls back to
   for (let seq = 1; seq <= 80; seq += 1) h.transport.emit(delta(seq, { zeny: seq }));
   await sleep(10);
   for (const lastId of ['e1:2', 'zz:80', 'garbage']) {
+    const nextSeq = h.relay.mirror(7).seq + 1;
     const response = h.open(1, lastId, 7, { token: 'tok-1-aaaaaa', resume: true });
-    assert.equal(frames(response, 'full').length, 0, 'wait for the new Native full');
-    h.transport.emit(full(80));
+    assert.equal(frames(response, 'full').length, 1, 'valid mirror immediately supplies a full');
+    h.transport.emit(full(nextSeq));
     await sleep(10);
-    assert.equal(frames(response, 'full').length, 1, lastId);
+    assert.equal(frames(response, 'full').length, 2, lastId);
     assert.equal(frames(response, 'delta').length, 0, lastId);
-    assert.equal(idOf(frames(response, 'full')[0]), 'e1:80');
+    assert.equal(idOf(frames(response, 'full').at(-1)), `e1:${nextSeq}`);
   }
   closeAll(h.broker);
 });

@@ -129,8 +129,8 @@ test('r14e7 N viewers x idle ticks produce zero extra DB reads; push/reconnect c
     transport.emit({v: 1, t: 'delta', cid: 7, epoch: relay.mirror(7).epoch, seq: 2, f: {rev: 2, resident: false}});
     assert.equal((await cache.read(viewers[0])).outbound, false);
     assert.equal((await cache.read(viewers[0])).stateRow.revision, 2); assert.equal(reads, before);
-    await cache.connect({...account}); assert.equal(reads, before + 2);
-    assert.equal(counter.snapshot()['SELECT:persistent_agent_state'], 33);
+    await cache.connect({...account}); assert.equal(reads, before, 'reconnect shares the character baseline');
+    assert.equal(counter.snapshot()['SELECT:persistent_agent_state'], 32);
   } finally {for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop();}
 });
 

@@ -22,7 +22,7 @@ function transportHarness() {
   return { transport, sockets };
 }
 
-test('SUB, RESUME and UNSUB carry the token; a reconnect re-sends RESUME for every holder', () => {
+test('SUB and UNSUB carry the token; resume intent sends SUB without last sequence', () => {
   const { transport, sockets } = transportHarness();
   transport.subscribe(7, 'tok-a-aaaaaa');
   sockets[0].emit('connect');
@@ -30,7 +30,7 @@ test('SUB, RESUME and UNSUB carry the token; a reconnect re-sends RESUME for eve
   transport.subscribe(8, 'tok-b-bbbbbb');
   assert.equal(sockets[0].written.at(-1), 'SUB 8 tok-b-bbbbbb\n');
   transport.subscribe(8, 'tok-c-cccccc', true, 10);
-  assert.equal(sockets[0].written.at(-1), 'RESUME 8 tok-c-cccccc 10\n');
+  assert.equal(sockets[0].written.at(-1), 'SUB 8 tok-c-cccccc\n');
   transport.unsubscribe(8, 'tok-c-cccccc');
   assert.equal(sockets[0].written.at(-1), 'UNSUB 8 tok-c-cccccc\n');
   sockets[0].emit('close');
