@@ -1,3 +1,6 @@
+### 2026-10-16 12:25:12 +08 G8L-257: EXCEPTION two open PRs (#58, #59) on G8L-257 accepted (專案管家 12:23)
+- #58 (trial scripts + map-server kill credit) and #59 (@resetstat command) are separate alignment items and deploy separately.
+
 ### 2026-10-16 12:25:03 +08 G8L-257: CORRECTION rv-58d reviewed an unpushed local SHA
 - rv-58d (START 828723b9e) dual review ran on local unpushed 3dfb8a52, which violates the rule that reviews run on a pushed remote SHA. Its result does not count. 3dfb8a52 is now on the remote inside 6c2ad66b; rv-58e reviews remote 6c2ad66b. (rv-58b/rv-58c also ran on local 6d19324d/cdbed041 and likewise do not count.)
 - model=gpt-6.1-sol effort=high
