@@ -1,3 +1,5 @@
+## 2026-10-16 11:15:15 G8L-257 REVIEW RESULT PR #56 @8378268 logic=ISSUES perf=ISSUES (model=gpt-6.1-sol effort=ultra, start 11:01 end 11:14)。22/23 檔與正式機一致；scripts_custom.conf 差 resetnpc（來自 base）。P1：killmonster 全圖清怪（crusader/knight）、玩家 @resetstat 繞過 8 小時冷卻（與正式機相同）。P2：knight 殘留怪 16N、3 個變數名超過 32 字元、g8l_hub 地圖設定未在 repo。報告 E:\codex-task-data\g257-align\rv-56。未合併，交專案管家決定。
+
 ## 2026-10-16 11:13:32 G8L-257 REVIEW START ghost-island-rathena PR #57 @be0a0bd5 logic+perf model=gpt-6.1-sol effort=high out=E:\codex-task-data\g257-align\rv-57
 
 ## 2026-10-16 11:13:00 G8L-257 PUSH RESULT origin fix/G8L-257-prod-game-values = be0a0bd5efd5 (expect be0a0bd5)
