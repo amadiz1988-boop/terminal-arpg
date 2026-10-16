@@ -1,3 +1,13 @@
+## 2026-10-17 01:39:12 +08:00 | 完成
+- Linear 任務：G8L-211、G8L-285
+- 做了什麼：完成派工檔覆蓋事件的核對與恢復。兩個PROMPT從原session的Get-Content stdout還原，run依PC10原始啟動工具呼叫重建；覆蓋版本另存保留，沒有重跑腳本或更動產品碼。
+- 動到的分支和 commit SHA：產品HEAD不變，#221 464a12ac0240c2e616bd5d3320b19d59a3086a69、#222 ea0c4aaa1238e952eeb0641eabad6c9b1de6ae3d。
+- 推送結果：兩產品origin與HEAD一致；本次只有control-log紀錄推送，派工檔留既有E槽交付目錄。
+- 有沒有部署：本次沒有；#227既有部署已完成，部分量測不當作完整驗收。
+- 測試結果：原session在01:29:42/43讀原派工，01:31:38/49才被覆蓋；原worker均完成退出、工作樹乾淨。恢復前核SHA256防止覆蓋新差異，四檔恢復後SHA載於E:/codex-task-data/handoff-recovered/pc10-restore-receipt.json。未宣稱可排除所有未觀察寫入。
+- 下一步打算做什麼：單一CLI管家核收直接回歸與來源歸屬，解除派工檔衝突；依現有修正接整合與驗收，Claude交接仍待讀取。
+- 需要使用者決定的事：無。
+
 ## 2026-10-17 01:38:28 (UTC+8) G8L-211 HANDOFF to PC10 written E:\codex-task-data\HANDOFF-CLAUDE-TO-PC10.md. C-3 PR #63 c0442696 pushed; C-1/C-2 not started (RCA only).
 
 ## 2026-10-17 01:38:01 +08:00 | 開始
