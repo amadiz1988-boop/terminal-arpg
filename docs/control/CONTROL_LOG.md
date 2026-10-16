@@ -1,3 +1,7 @@
+## 2026-10-16T14:53:34.949+08:00 | G8L-211 | RESULT i4-gap-supplying
+
+G8L-211: i4 supplying 1.5s before-baseline RESULT model=gpt-6.1-sol effort=high. NOT_OBSERVED. GM on farming chars 150128/150129/150116 = TARGET_NOT_RESIDENT; @clearitem not allowed; @delitem 501 1000 on idle 150125 + farm start gave no SUPPLY phase in 90 s. Needs a different trigger in a later window. Time: 2026-10-16T14:53:34.949+08:00 (Asia/Taipei).
+
 ## 2026-10-16T14:53:26.532+08:00 | G8L-211 | RESULT i4-gap-recovery-blocked
 
 G8L-211: i4 RECOVERY_BLOCKED before-baseline RESULT model=gpt-6.1-sol effort=high. 150118: GM @zeny -all, @heal to low HP, start farm; RECOVERY_BLOCKED reached, lasted 7.3 s; #status changed 953 ms after DB via SSE delta but polls /api/events,/api/live-position in window, and screen shows 待機中 (no RECOVERY_BLOCKED label): FAIL. Time: 2026-10-16T14:53:26.532+08:00 (Asia/Taipei).
