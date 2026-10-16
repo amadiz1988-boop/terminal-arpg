@@ -1,3 +1,5 @@
+2026-10-16 17:39 G8L-211: #211 r14e8 範圍追加一項（專案管家＋玩家體驗管家 17:38）：網頁標題只能是掛機中／補給中／待機中三種之一，死亡類一律對到待機中，不可有第四種字。先確認 Web 對應，再補測試跑過 RESPAWNING／DEAD／死亡卡住類／DEATH_RETURN_IN_PROGRESS／SUPPLY／AUTO_FARM／未知值，證明只會是三種之一，不符就一起修。r14e8 主修正已在跑，此項在它完成後用 r14e8b（同一 worktree、同一次 push）接著做；稽核也查這一項。
+
 ## 2026-10-16 17:37:50 (UTC+8) G8L-211 REVIEW RESULT rv-native-55-r9 Native PR #55 head=4d913edb model=gpt-6.1-sol effort=high
 
 logic VERDICT: PASS; perf VERDICT: PASS (0 new BLOCKER). r8 B1 (deadline/full bypass, persistent_agent_notify.hpp:755-756, test :2829), B2 (continuation clears final PHASE, :756/:1095, test :2871), B3 (re-resident stale gone, :721/:725/:901, test :2902), r7 item 2 (forget via IMMEDIATE, :761/:878/:891) and item 3 (final PHASE after resident=false, glue:52, :751/:1015/:1018, SNAP keep :829, tests :2979/:2931) all FIXED (both).
