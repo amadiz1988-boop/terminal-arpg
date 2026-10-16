@@ -1,3 +1,10 @@
+## 2026-10-16 08:08:43 (UTC+8) G8L-257 PUSH START #206 fix/G8L-257-gacha-x2 a75d0505..b598d596 (gx10)
+
+- gx10 fixes gx9 perf P2: the controller-unavailable SERVER_AGENT_REQUIRED rejection now clears the marker via clearUnqueuedIntent in the same character fence. It only clears when cancelled/characterId/requestId/intentId all match and stop/activation/teleport/switch-stop never ran.
+- New regression test: after the controller recovers, a hub return with a new requestId gets 202.
+- Tests: g257-gacha-close 4/4, hub-destination PASS (controllerRejectionRecovery=6, protected=9), teleport-lock 24/24, g171 4/4, diff --check PASS, node --check PASS. npm run lint NOT_RUN: oxlint/tsgolint missing on this box, and the diff is outside lint scope (ops/, scripts/).
+- Normal fast-forward push. No force, no amend. Report: E:\codex-task-data\g257-gx10\REPORT.md
+
 ## 2026-10-16 07:58:49 (UTC+8) G8L-112 DEPLOY RESULT itemC ops/ro-stack/dashboard/voice-message-contract.mjs (main b35d0efd) - PASS (START 16663d64)
 
 - Prod file is now F9C8C1D6, the same as stage. Backup 75E2F9FE is in deployC\backup.
