@@ -1,3 +1,13 @@
+G8L-211: #55 RECONNECT-STRESS R7 GATING REPORT RESULT PASS r7-e2608923 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 17:58 Taipei
+- clean build map-server SHA256 0494aa07...e596; realistic 2746 B/char (57-slot bag from real is_test=1 char); median of 3
+- gates: N=100 first p95 95.3 ms PASS, full 99.8 ms PASS; N=1000 full p95 3202.7 ms <=5 s PASS
+- non-blocking TODO: N=1000 first p95 3186.5 ms; worst 200-slot full p95 8607.4 ms (first 1344.2)
+- priority PASS (unwatched frames 0; late-watched p95 247 ms behind 950 backlog); idle 0 data frames subscribed and disconnected
+- root cause confirmed: fulls and bags share the per-node send buffer (has_room hpp:904/1058 -> tcp.hpp:195-199), not the byte budget (hpp:893); fix = all first packets before bags
+- Claude 0.3 s = FakeTransport room=SIZE_MAX + simulated clock (test-pa-notify.cpp:26,44,2193); no backpressure
+- REPORT-r7-gating.md; PR #55 comment 6212976299; r3/d958545 clean reruns still running
+
 G8L-211: #55 RECONNECT-STRESS R7 GATING REPORT START e2608923 model=gpt-6.1-sol effort=high
 - time: 2026-10-16 17:57 Taipei
 - 專案管家 17:32 (玩家體驗管家): N=100 realistic first-packet gate, root cause of N=1000 first-packet (read-only code e2608923), Claude 0.3 s vs local 2.4-3.6 s conditions; REPORT + Native PR #55 comment
