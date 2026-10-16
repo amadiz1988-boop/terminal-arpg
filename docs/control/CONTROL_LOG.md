@@ -1,3 +1,6 @@
+G8L-211 NATIVE PR #60 REVIEW RESULT (model=gpt-6.1-sol effort=high)
+Review of Native PR #60 head e7faa186: FAIL, 2 MAJOR + 1 MINOR (E:\codex-task-data\rv-native-60\rev\REVIEW.md). MAJOR 1 notify_tcp.hpp:358 decimal_seq() accepts seq overflow (RESUME 9 t 18446744073709551616 still subscribes and queues a full). MAJOR 2 notify_tcp.hpp:382 same-token RESUME on an old connection A after SUB on new connection B takes ownership back, sends TAKEN to B and another full (no old/new connection rule for the same token). MINOR test-pa-notify.cpp:902 missing malformed cases (seq overflow, empty token, non-numeric cid) and SUB/RESUME interleaving. Items 1-3 OK otherwise (3/4-word RESUME -> subscribe + full; foreign token -> TAKEN only); MSVC /Zs syntax check passes. Not merged, not deployed; returned to 專案管家/Claude. Web fix C (always SUB) does not depend on #60.
+
 ## 2026-10-16T20:59:46+08:00 G8L-211 FIX C RESULT
 不確定事項：正式 Native 根因、兩位角色精確重連時間與等待秒數、正式 Browser／Production／100 viewers 首包驗收均未確認；全專案進行中分支數未盤點。
 model=UNKNOWN effort=UNKNOWN；本次可用 session 證據未列實際模型及 effort，未猜測。
