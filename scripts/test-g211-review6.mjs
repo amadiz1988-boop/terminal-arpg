@@ -41,7 +41,7 @@ function appFixture() {
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, setTimeout, clearTimeout, console: { error() {}, warn() {} },
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, setTimeout, clearTimeout, console: { error() {}, warn() {} },
     lastState: { character: { charId: 7, hp: 10 }, derived: { hp: 10, domainRevisions: { vitals: 10 } }, baseExpGained: 0, jobExpGained: 0 },
     stateStreamSession: createStreamSession(() => 'page.a'), connectionLock: null,
     api: () => { calls++; return new Promise(resolve => { resolveApi = resolve; }); },

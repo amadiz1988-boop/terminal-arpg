@@ -277,7 +277,7 @@ const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-sta
 function clientFixture() {
   const clock = { now: 1_000_000 };
   const streams = [];
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date: { now: () => clock.now }, setTimeout() { return 1; }, clearTimeout() {}, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB' }, currentWebInterest: () => 'COMBAT_PAGE',
     $: () => ({ classList: { contains: () => false, toggle() {} }, focus() {}, addEventListener() {} }), refresh: () => {}, fillInventoryMetadata: () => {}, reopenStateStream() {},
     EventSource: class { constructor() { this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() {} },

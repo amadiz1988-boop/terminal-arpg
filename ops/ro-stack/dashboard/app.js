@@ -612,6 +612,7 @@ let authenticated = false,
   cardMergeReturnFocus = null,
   inventoryItemClickTimer = null,
   inventoryItems = [],
+  inventoryLoading = true,
   pendingItemCommands = new Set(),
   optimisticItemActions = new Map(),
   inventoryCategory = 'consumable',
@@ -1512,6 +1513,10 @@ const api = async (url, options = {}) => {
   // Nor is /api/state read while locked (waitForState and other one-shot readers): recovery comes only from the push stream.
   if (connectionLock?.isLocked() && /^\/api\/state(?:[?#]|$)/.test(String(url)))
     throw new Error('連線中斷，請等待重新連線');
+  // Entry carries identity/vitals only; bag recovery waits for Native, including direct one-shot callers.
+  if (inventoryLoading && (/^\/api\/item-action(?:[?#]|$)/.test(String(url)) ||
+      (/^\/api\/state(?:[?#]|$)/.test(String(url)) && new URL(url, location.href).searchParams.get('view') !== 'entry')))
+    throw new Error('背包載入中，等待遊戲伺服器同步');
   const ownershipGeneration = stateStreamSession?.generation?.();
   if (stateStreamSession?.isTaken()) throw new Error('連線已由其他視窗接管');
   const requestOptions = { cache: 'no-store', ...options },
@@ -2172,6 +2177,7 @@ function setupCardArtPreview() {
       closeCardArtPreview();
   });
   $('#cardArtPreviewAction')?.addEventListener('click', () => {
+    if (inventoryLoading) return;
     const source = cardArtPreviewAnchor?.closest('.inventory-item') ?? cardArtPreviewAnchor;
     if (!source) return;
     const actionButton = $('#cardArtPreviewAction');
@@ -5356,6 +5362,7 @@ const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
 });
 function connectionDropped() {
   if (!connectionLock || stateStreamSession.isTaken()) return;
+  setInventoryLoading(true);
   connectionLock.lost();
   stateStreamResubscribe?.start();
 }
@@ -5428,6 +5435,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     return;
   }
   const { token, resume } = stateStreamSession.connect();
+  setInventoryLoading(true);
   const lastCid = stateDeltaClient?.lastCid();
   const stream = new EventSource(
     `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
@@ -5435,7 +5443,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
       (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : '') +
       // A locked screen resubscribing needs a Native full even when its ids are still covered by a replay.
-      (connectionLock?.isLocked() ? '&full=1' : ''),
+      (connectionLock?.isLocked() || inventoryLoading ? '&full=1' : ''),
   );
   stateStream = stream;
   stateStreamInterest = interest;
@@ -5455,10 +5463,15 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       seen();
       const receivedAt = Date.now();
       let result = null;
+      let data = null;
       pushApplyFailed = false;
       try {
-        result = stateDeltaClient?.handle(type, JSON.parse(event.data));
-      } catch {}
+        data = JSON.parse(event.data);
+        result = stateDeltaClient?.handle(type, data);
+        if (!pushApplyFailed && type === 'full' && result === 'full' &&
+            (Array.isArray(data.f?.inv?.d) || Array.isArray(data.state?.inventory)))
+          setInventoryLoading(false);
+      } catch { if (type === 'full') pushApplyFailed = true; }
       // A full that could not be applied to the screen is no recovery: the lock stays and the resubscribe backoff goes on.
       if (type === 'full' && result === 'full' && pushApplyFailed) {
         pushApplyFailed = false;
@@ -7552,6 +7565,14 @@ function syncMapInfoToLive(live) {
   });
 }
 function renderInventoryList(target, category) {
+  if (inventoryLoading) {
+    const loading = document.createElement('p');
+    loading.className = 'inventory-empty';
+    loading.textContent = '背包載入中，等待遊戲伺服器同步';
+    loading.setAttribute('role', 'status');
+    target.replaceChildren(loading);
+    return;
+  }
   const filtered = inventoryItems.filter((item) => item.category === category);
   target.replaceChildren(
     ...(filtered.length
@@ -7643,9 +7664,27 @@ function renderInventory() {
 function equippedItemEntries() {
   return inventoryItems.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
 }
+function setInventoryLoading(loading) {
+  inventoryLoading = loading;
+  if (loading) {
+    inventoryItems = [];
+    optimisticItemActions.clear();
+    clearTimeout(inventoryItemClickTimer);
+    closeCardArtPreview({ restoreFocus: false });
+    closeCardMergeDialog({ restoreFocus: false });
+  } else setInventory(lastState?.inventory ?? []);
+  for (const node of [$('#inventoryList'), $('#equipmentInventoryList'), ...document.querySelectorAll('.equip-slot')]) {
+    node.inert = loading;
+    node.setAttribute('aria-busy', String(loading));
+    node.setAttribute('aria-disabled', String(loading));
+    node.style.opacity = loading ? '0.5' : '';
+  }
+  $('#cardArtPreviewAction').disabled = loading;
+  if (loading) setInventory([]);
+}
 function setInventory(items = []) {
-  inventoryItems = globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
-  $('#inventoryTotal').textContent = `${inventoryItems.length} 種`;
+  inventoryItems = inventoryLoading ? [] : globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
+  $('#inventoryTotal').textContent = inventoryLoading ? '載入中' : `${inventoryItems.length} 種`;
   renderInventory();
 }
 const questStatusNames = Object.freeze({
@@ -9081,7 +9120,7 @@ async function beginDiscordLink() {
 }
 
 async function refreshOnce(full, latencyTrace = null, pushed = null) {
-  if (!pushed && connectionLock?.isLocked()) return false;
+  if (!pushed && (connectionLock?.isLocked() || inventoryLoading)) return false;
   const ownershipGeneration = stateStreamSession?.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
     const interest = currentWebInterest();
@@ -9092,6 +9131,7 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
         { latencyTrace },
       );
     if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return false;
+    if (!pushed && inventoryLoading) return false;
     if (!pushed) incoming = stateDeltaClient?.authoritative(incoming, pushVersion) ?? incoming;
     applyStateBody(incoming);
     return true;
@@ -11643,6 +11683,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
 document.addEventListener('dblclick', async (event) => {
   const item = event.target.closest('.inventory-item, .equip-slot.equipped');
   if (!item) return;
+  if (inventoryLoading) return;
   clearTimeout(inventoryItemClickTimer);
   closeCardArtPreview({ restoreFocus: false });
   const blockedReason = item.dataset.blockedReason || '';
@@ -11719,6 +11760,7 @@ document.addEventListener('dblclick', async (event) => {
   }
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (inventoryLoading) return;
       try {
         await api('/api/item-action', {
           method: 'POST',

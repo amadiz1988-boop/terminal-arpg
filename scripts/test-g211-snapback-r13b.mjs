@@ -43,7 +43,7 @@ function fixture() {
     visibilityState: 'visible', hidden: false, body: { children: bodyChildren },
     addEventListener(type, fn) { (handlers[type] ??= []).push(fn); },
   };
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date: { now: () => clock.now }, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
@@ -195,7 +195,7 @@ test('lock: a full before 30 s cancels the redirect; the unlock happens only aft
 
 test('lock: a mutating api() call is refused while locked, GET is not', async () => {
   const calls = [];
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/' }, globalThis: {},
     setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false },
     fetch: async (url, o) => { calls.push([url, o?.method ?? 'GET']); return { ok: true, status: 200, headers: { get: (k) => (k === 'content-type' ? 'application/json' : null) }, text: async () => '{"ok":true}' }; },
@@ -209,7 +209,7 @@ test('lock: a mutating api() call is refused while locked, GET is not', async ()
 });
 
 test('login: a request that never answers aborts at the timeout with the down message', async () => {
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/' }, globalThis: {},
     setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false }, parseServerTiming: () => [],
     fetch: (url, o) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))),
@@ -223,7 +223,7 @@ test('login: a request that never answers aborts at the timeout with the down me
 function loginContext({ health, sessionError = null }) {
   const els = new Map();
   const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', dataset: {}, disabled: false, value: '', classList: { add() {}, remove() {}, toggle() {} } }).get(s);
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     $, URLSearchParams, location: { search: '' }, history: { replaceState() {} }, document: { title: '' }, sessionStorage: { removeItem() {} }, releaseReauthPendingKey: 'k',
     api: async (url) => { if (url.startsWith('/api/health')) { if (health instanceof Error) throw health; return health; } if (sessionError) throw sessionError; return { account: null }; },
     setTimeout, applyObservationPolicy() {}, applyWebExperienceTelemetry() {}, syncSupportDebugBanner() {}, syncDiscordUi() {}, syncGoogleUi() {},
@@ -266,7 +266,7 @@ test('login page: a failed or timed-out login shows the message and re-enables t
   for (const error of [Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' }), Object.assign(new Error('boom'), { status: 502 }), new TypeError('Failed to fetch')]) {
     const els = new Map();
     const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', dataset: {}, disabled: false, value: 'a' }).get(s);
-    const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
       $, window: {}, event: null, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, setAuthLoading() {}, persistRememberedAccount() {},
       api: async () => { throw error; }, enter: async () => {}, showCharacterCreate() {}, LOGIN_REQUEST_TIMEOUT_MS: 8000,
     });
@@ -280,7 +280,7 @@ test('login page: a failed or timed-out login shows the message and re-enables t
   const wrong = Object.assign(new Error('密碼錯誤'), { status: 401 });
   const els = new Map();
   const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', dataset: {}, disabled: false, value: 'a' }).get(s);
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, window: {}, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, setAuthLoading() {}, persistRememberedAccount() {}, api: async () => { throw wrong; }, enter: async () => {}, LOGIN_REQUEST_TIMEOUT_MS: 8000 });
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, window: {}, beginLatencyInteraction: () => ({}), completeLatencyInteraction: async () => {}, setAuthLoading() {}, persistRememberedAccount() {}, api: async () => { throw wrong; }, enter: async () => {}, LOGIN_REQUEST_TIMEOUT_MS: 8000 });
   vm.runInContext(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('// The light follows the health check result', 'async function enter(')}`, c);
   vm.runInContext(slice("$('#loginForm').onsubmit = async", '// Character creation (CI-824'), c);
   await $('#loginForm').onsubmit({ preventDefault() {} });
@@ -319,7 +319,7 @@ test('layout: overlay is full-viewport with wrapping text and no horizontal scro
 function lockedReaders() {
   const urls = [], handlers = [];
   const state = { locked: true };
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     connectionLock: { isLocked: () => state.locked }, stateRefreshInFlight: null, stateRefreshInFlightFull: false,
     stateStreamSession: { isTaken: () => false, generation: () => 0, isRejected: () => false },
     stateDeltaClient: { version: () => 0, authoritative: (x) => x }, currentWebInterest: () => 'COMBAT_PAGE',
@@ -375,7 +375,7 @@ test('lock: an action finally refresh() / waitForState / reconcile loop request 
 
 test('lock: api() refuses a GET /api/state while locked (belt for any other reader)', async () => {
   const calls = [];
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/' }, globalThis: {},
     setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false }, parseServerTiming: () => [],
     fetch: async (url) => { calls.push(url); return { ok: true, status: 200, headers: { get: () => 'application/json' }, text: async () => '{}' }; },
@@ -395,7 +395,7 @@ test('login: a non-network initial-entry error keeps its own message; network/ti
     const els = new Map();
     const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', disabled: true }).get(s);
     const lights = [];
-    const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, setAuthLoading() {}, paintLoginServerStatus: (v) => lights.push(v), LOGIN_DOWN_MESSAGE: 'DOWN', Promise, failure: error });
+    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, setAuthLoading() {}, paintLoginServerStatus: (v) => lights.push(v), LOGIN_DOWN_MESSAGE: 'DOWN', Promise, failure: error });
     await vm.runInContext(`Promise.reject(failure)${m}`, c);
     assert.equal($('#authError').textContent, down ? 'DOWN' : error.message);
     assert.deepEqual(lights, down ? [false] : []);

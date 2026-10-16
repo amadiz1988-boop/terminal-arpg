@@ -140,7 +140,7 @@ function appFixture() {
   const streams = [], timers = [], refreshes = [];
   const clock = { now: 1_000_000 };
   const document = { visibilityState: 'visible', hidden: false, addEventListener() {} };
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date: { now: () => clock.now }, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
     setInterval: (fn) => { c.intervalFn = fn; return 1; }, clearInterval() {},

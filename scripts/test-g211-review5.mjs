@@ -203,7 +203,7 @@ function appFixture() {
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, setTimeout, clearTimeout, console: { error() {}, warn() {} },
+  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, setTimeout, clearTimeout, console: { error() {}, warn() {} },
     lastState: { character: { charId: 7, hp: 10 }, derived: { hp: 10, domainRevisions: { vitals: 10 } }, baseExpGained: 0, jobExpGained: 0 },
     stateStreamSession: createStreamSession(() => 'page.a'), connectionLock: null,
     api: () => { calls++; return new Promise(resolve => { resolveApi = resolve; }); },
@@ -241,7 +241,7 @@ test('A-F5/B-F3: API -> TAKEN -> resolve and API -> TAKEN -> takeBack -> resolve
 
 test('A-F5/B-F3: real app API blocks POST after TAKEN and direct presence/telemetry writers have gates', async () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8'); let fetches = 0;
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, performance, fetch() { fetches++; }, Error });
+  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, performance, fetch() { fetches++; }, Error });
   vm.runInContext(source.slice(source.indexOf('let stateStreamSession = null;'), source.indexOf('const characterBaseStatKeys')), c);
   c.session = createStreamSession(() => 'page.a'); c.session.markTaken(); vm.runInContext('stateStreamSession = session', c);
   await assert.rejects(vm.runInContext("api('/api/automation', {method:'POST'})", c), /接管/); assert.equal(fetches, 0);

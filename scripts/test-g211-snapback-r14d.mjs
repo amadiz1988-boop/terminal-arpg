@@ -293,7 +293,7 @@ function fixture({ refreshResult = true } = {}) {
   el('#game').classes.clear();
   const streams = [], timers = [], refreshes = [], handlers = {}, assigned = [], intervals = [], errors = [], hold = { interest: 'COMBAT_PAGE', refreshResult, renderFails: false };
   const document = { visibilityState: 'visible', hidden: false, body: { children: [node('SECTION'), el('#connectionLock')] }, addEventListener(type, fn) { (handlers[type] ??= []).push(fn); } };
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => hold.interest, document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
@@ -358,7 +358,7 @@ test('3 [F4]: a pushed full that renders unlocks at once (control)', () => {
 
 test('3 [F4]: refreshOnce reports failure (false) and logs it instead of swallowing it; success returns true', async () => {
   const lamp = { textContent: '' };
-  const c = vm.createContext({ webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     console: { error: (...args) => (c.__errors ??= []).push(args.join(' ')), log() {}, warn() {} }, StateDelta,
     $: (selector) => (selector === '#worldLamp' ? lamp : { classList: { contains: () => false }, textContent: '' }),
     stateStreamSession: StateDelta.createStreamSession(() => 'tok'), stateDeltaClient: { version: () => 0, authoritative: (body) => body },

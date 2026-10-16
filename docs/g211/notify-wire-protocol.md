@@ -242,3 +242,18 @@ not prove Native support or Production correctness. Hidden-tab deadline pause an
 one foreground reconnect remain unchanged. Delta defaults ON. The one-action read budget removes V1 read amplification; simultaneous multi-character action reads still queue under the DB pool limit. This is separate from Native push latency.
 
 Telemetry uploads also authenticate sessions: both browser telemetry queues now buffer locally and upload only on explicit input/navigation. The 5 s frame aggregation remains local and never performs a request.
+
+### r14e4: inventory waits for the Native full
+
+Initial connection, reconnect and a dropped stream put both bag lists into
+「背包載入中」: old rows are hidden, item/equipment controls are inert and visibly
+disabled, and open item/card dialogs close. Late renders, patches and deltas do
+not end this wait. Only an accepted, successfully applied Native `full` containing
+`f.inv.d` (including `[]`) or `state.inventory` renders the bag and enables actions.
+A full without inventory can restore the connection lock while the bag remains
+loading. The subscription requests `full=1`; it never fills the bag with a GET.
+During the wait, state reads and item-action calls are blocked at the Web API
+entry; the identity/vitals-only `view=entry` bootstrap remains available.
+The safety net remains log-only; session checks, disconnect deadlines and hidden
+tab recovery rules are unchanged. Regression: `scripts/test-g211-snapback-r14e4.mjs`,
+also included in `npm run test:g211-notify`. Production/live acceptance is not run.
