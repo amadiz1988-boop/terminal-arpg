@@ -1,3 +1,9 @@
+G8L-211 HOTFIX PUSH START/RESULT (model=gpt-6.1-sol effort=high)
+branch fix/G8L-211-push-partial-state from main 095a75d5 -> pushed 0df0d9c8679142be50a84c99eb893c4e9708b016 (no force). PR slots full: PR + merge follow later (no PR closed).
+scope (Web only, no DB read, no notify port): state-delta.js project + dashboard-push-read-model.mjs map every Native full field (name/job/lv/exp/nxt/skp/kills/farm.gainB/gainJ, map/x/y/hp/sp/zeny/weight/stats/inv) to screen fields; /api/state entry omits live fields until the mirror has a full; client merge never blanks shown values (incl. map/coords); counters guarded, deaths "—", LOG title "—" until position; failed render -> console + safety-net miss line (state_push_apply_failed registered), no reconnect; cache version bumped (index.html).
+evidence: Native full from 3c492a7d wire.ndjson carries map/x/y/kills/exp/lv/name -> all gaps were Web-side.
+local verify: test:g211-notify exit 0; check:no-state-polling exit 0; lint exit 0; vitest 23 files/326 tests pass; new scripts/test-g211-first-packet.mjs 8/8 pass, on 095a75d5 2 pass/6 fail (red as required); structure budget: only pre-existing test-gacha-transaction.mjs violation (same on 095a75d5).
+
 G8L-211 #211 DEPLOY RESULT (model=gpt-6.1-sol effort=high)
 deploy id: G8L211-211-095a75d-20261016-1910; source: main 095a75d5 (#211 squash), 42 files (web-runtime-source-policy.mjs excluded: absent on prod, not imported); backup PROD\deploy-backups\G8L211-211-095a75d-20261016-1910\prev
 restart: dashboard detached, node pid 50864 owns 8788; health 200; ports 8788/UDP 39111 OK; map-server untouched (pid 52636, 5122/UDP 39110); ACTIVE 79=79; DEPLOYED_VERIFIED 19:02 (UTC+8)
