@@ -1,0 +1,180 @@
+// Isolated production broker -> relay -> actual app listeners / delta client.
+// No runtime, DB, player authentication or notify-port connections.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import vm from 'node:vm';
+import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { FakeTransport, full } from './g211-notify-fixtures.mjs';
+const { StateSseBroker } = await import(process.env.G211_WAITING_BROKER ?? '../ops/ro-stack/state-sse.mjs');
+
+const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const app = process.env.G211_WAITING_BASELINE
+  ? readFileSync(process.env.G211_WAITING_BASELINE, 'utf8') : read('ops/ro-stack/dashboard/app.js');
+function extract(name) {
+  const start = app.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `app defines ${name}`);
+  // App functions in this region end at column zero (nested blocks indented).
+  return app.slice(start, app.indexOf('\n}', start) + 2);
+}
+function browser() {
+  let now = 1_000_000, next = 0;
+  const timers = new Map(), sources = [], redirects = [];
+  class Source {
+    constructor() { this.readyState = 1; this.listeners = new Map(); sources.push(this); }
+    addEventListener(type, fn) { this.listeners.set(type, fn); }
+    emit(type, data) { this.listeners.get(type)?.({ data: JSON.stringify(data) }); }
+    close() { this.readyState = 2; this.onclose?.(); }
+  }
+  const c = vm.createContext({ console, URLSearchParams, AbortController, EventSource: Source, fetch() {},
+    crypto: { randomUUID: () => 'page.token' },
+    Date: class extends Date { static now() { return now; } },
+    document: { hidden: false, visibilityState: 'visible' },
+    location: { assign: url => redirects.push(url) },
+    setTimeout(fn, ms) { const id = ++next; timers.set(id, { fn, at: now + ms }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    $: () => ({ textContent: '', classList: { contains: () => false } }),
+  });
+  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
+  const realStateEventSource = c.StateDelta.StateEventSource;
+  c.StateDelta.StateEventSource = Source;
+  vm.runInContext(`
+    let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0;
+    let inventoryLoading = false, pushApplyFailed = false;
+    const webViewerId = 'viewer', ObservationInterest = { NO_WEB: 'none', COMBAT_PAGE: 'combat' };
+    let lastState = { character: { charId: 7 }, derived: { hp: 9 } };
+    const currentWebInterest = () => 'combat', setInventoryLoading = () => {};
+    const stateStreamSession = StateDelta.createStreamSession(() => 'page.token');
+    const connectionLock = StateDelta.createConnectionLock({ onTimeout: () => location.assign('/?disconnected=1') });
+    const stateStreamResubscribe = StateDelta.createResubscriber({ reopen() {} });
+    const connectionDropped = () => { connectionLock.lost(); };
+    const stateDeltaClient = StateDelta.createDeltaClient({ getState: () => lastState,
+      apply: p => { lastState = { ...lastState, derived: { ...lastState.derived, ...p.derived } }; },
+      fullState: p => { lastState = p; }, reconnect() {} });
+    ${app.includes('const stateStreamWaiting =') ? app.slice(app.indexOf('const stateStreamWaiting ='), app.indexOf('// A dropped push stream locks')) : 'const stateStreamWaiting = { waiting: () => false };'}
+    ${extract('closeStateStream')}
+    ${extract('openStateStream')}
+    openStateStream();
+    this.inspect = () => ({ locked: connectionLock.isLocked(), state: lastState, waiting: stateStreamWaiting.waiting() });
+    this.lock = () => connectionLock.lost();
+  `, c);
+  return { c, sources, redirects, realStateEventSource, source: sources[0], now: () => now,
+    async advance(ms, broker) {
+      now += ms;
+      if (broker) await broker.tick();
+      for (const [id, t] of [...timers]) if (t.at <= now && timers.delete(id)) t.fn();
+    } };
+}
+async function rig() {
+  const b = browser(), transport = new FakeTransport(), logs = [];
+  const relay = new PaNotifyRelay({ transport, clock: b.now }); transport.up();
+  let reads = 0;
+  const broker = new StateSseBroker({ relay, clock: b.now, log: line => logs.push(line),
+    changeCheckMs: 600_000, heartbeatMs: 600_000,
+    loadState: async () => { reads++; throw Error('no reads allowed'); } });
+  broker.applySettings({ delta: true });
+  const response = Object.assign(new EventEmitter(), {
+    writeHead() {}, write(frame) {
+      const event = frame.match(/^event: (.+)$/m)?.[1], data = frame.match(/^data: (.+)$/m)?.[1];
+      if (event && data) b.source.emit(event, JSON.parse(data));
+      return true;
+    }, end() { this.writableEnded = true; },
+  });
+  b.source.onclose = () => response.emit('close');
+  broker.subscribe({ response, accountId: 1, characterId: 7, token: 'page.token', optIn: true, forceFull: true });
+  return { b, transport, relay, broker, logs, response, reads: () => reads,
+    close() { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); } };
+}
+for (const delay of [3000, 10000]) test(`Native full delayed ${delay}ms: open, unlocked, shown data preserved, full applies; wait logged`, async () => {
+  const h = await rig(); try {
+    await h.b.advance(1500, h.broker);
+    assert.equal(h.b.c.inspect().locked, false);
+    assert.equal(h.b.source.readyState, 1);
+    assert.equal(h.b.c.inspect().state.derived.hp, 9);
+    assert.equal(h.b.c.inspect().waiting, true);
+    await h.b.advance(delay - 1500, h.broker);
+    h.transport.emit(full(1, { hp: [4, 10] }));
+    assert.equal(h.b.c.inspect().state.derived.hp, 4);
+    assert.equal(h.b.c.inspect().waiting, false);
+    assert.equal(h.b.c.inspect().locked, false);
+    assert.equal(h.b.source.readyState, 1);
+    assert.equal(h.b.redirects.length, 0);
+    assert.equal(h.broker.stats().waitingCount, 1);
+    assert.equal(h.broker.stats().waitingSeconds, (delay - 1500) / 1000);
+    assert.ok(h.logs.some(l => l.startsWith('STATE_SSE_FULL_WAIT ') && l.includes('"outcome":"full"')));
+    assert.equal(h.reads(), 0);
+  } finally { h.close(); }
+});
+test('waiting >30s closes then redirects; duplicate degraded cannot extend it; close logs seconds', async () => {
+  const h = await rig(); try {
+    await h.b.advance(1500, h.broker);
+    await h.b.advance(20_000, h.broker);
+    h.b.source.emit('degraded', { reason: 'no_mirror' });
+    await h.b.advance(9999, h.broker);
+    assert.equal(h.b.redirects.length, 0);
+    assert.equal(h.b.c.inspect().locked, false);
+    await h.b.advance(1, h.broker);
+    assert.deepEqual(h.b.redirects, ['/?disconnected=1']);
+    assert.equal(h.b.source.readyState, 2);
+    assert.equal(h.broker.stats().waitingSeconds, 30);
+    assert.equal(h.broker.stats().waitingCount, 1);
+    assert.equal(h.reads(), 0);
+  } finally { h.close(); }
+});
+test('degraded restores a prior drop lock; a real onerror still closes and locks', async () => {
+  const b = browser(); b.c.lock();
+  b.source.emit('degraded', { reason: 'no_mirror' });
+  assert.equal(b.c.inspect().locked, false);
+  await b.advance(10_000);
+  b.source.onerror({ status: 503 });
+  assert.equal(b.source.readyState, 2);
+  assert.equal(b.c.inspect().locked, true);
+  await b.advance(29_999); assert.equal(b.redirects.length, 0);
+  await b.advance(1); assert.deepEqual(b.redirects, ['/?disconnected=1']);
+});
+test('forceFull reconnect with an existing mirror immediately requests a fresh Native full without reads or another SUB', async () => {
+  const h = await rig(); try {
+    h.transport.emit(full(1, { hp: [4, 10] }));
+    const frames = [];
+    const response = Object.assign(new EventEmitter(), {
+      writeHead() {}, write(frame) { frames.push(frame); return true; }, end() {},
+    });
+    const calls = h.transport.calls.length;
+    const snapshots = h.transport.snapshots.length;
+    await h.b.advance(1000, h.broker); // existing per-character SNAP rate limit
+    h.broker.subscribe({ response, accountId: 1, characterId: 7, token: 'page.token', optIn: true, forceFull: true });
+    assert.equal(h.transport.snapshots.length, snapshots + 1);
+    assert.equal(frames.filter(f => f.includes('event: full')).length, 0);
+    h.transport.emit(full(2, { hp: [3, 10] }));
+    assert.ok(frames.some(f => f.includes('event: full')));
+    assert.equal(h.transport.calls.length, calls);
+    assert.equal(h.reads(), 0);
+  } finally { h.close(); }
+});
+test('combat rollout disabled never opens; actual HTTP 409 blocks page retries, config changes and reentry', async () => {
+  const b = browser();
+  let requests = 0;
+  b.c.StateDelta.StateEventSource = b.realStateEventSource;
+  b.c.fetch = async () => { requests++; return new Response('', { status: 409 }); };
+  vm.runInContext(`
+    let combatStreamConfig = { enabled: true, eligible: false }, combatStreamBlocked = false;
+    let combatStream = null, combatStreamActive = false, combatStreamReconnectTimer = null;
+    let combatStreamFailures = 0, combatStreamLastEventId = '', combatStreamSnapshotCursor = 0;
+    let combatStreamRevision = 0, eventCursor = 0, combatStreamReconnects = [];
+    const authenticated = true;
+    ${['combatStreamAvailable', 'startCombatStream', 'scheduleCombatStreamReconnect', 'applyCombatStreamState', 'restartCombatDelivery', 'closeCombatStream'].map(extract).join('\n')}
+    this.startCombat = startCombatStream;
+    this.applyCombat = applyCombatStreamState;
+    this.combat = () => combatStream;
+  `, b.c);
+  b.c.startCombat(); assert.equal(requests, 0);
+  b.c.applyCombat({ eligible: true });
+  assert.equal(requests, 1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(b.c.combat(), null);
+  for (let i = 0; i < 10; i++) b.c.startCombat();
+  b.c.applyCombat({ eligible: false }); b.c.applyCombat({ eligible: true });
+  await b.advance(70_000);
+  assert.equal(requests, 1);
+});

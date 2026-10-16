@@ -97,14 +97,16 @@ test('r14e: hub return preserves uncertain intent and clears definitive refusal 
  }
 });
 test('r14e: telemetry aggregation never sends a timer/background session request',()=>{
- const listeners=new Map();let requests=0;const intervals=[];
+ const listeners=new Map();let requests=0;const bodies=[];const intervals=[];
  const c={setTimeout(){throw Error('telemetry must not schedule authenticated uploads');},setInterval:fn=>intervals.push(fn),clearTimeout(){},requestAnimationFrame(){},
   sessionStorage:{getItem:()=>null,setItem(){}},location:{pathname:'/',hash:''},document:{visibilityState:'visible'},performance:{getEntriesByType:()=>[]},
-  addEventListener:(name,fn)=>{const list=listeners.get(name)??[];list.push(fn);listeners.set(name,list);},fetch:async()=>{requests++;},
+  addEventListener:(name,fn)=>{const list=listeners.get(name)??[];list.push(fn);listeners.set(name,list);},fetch:async(url,init)=>{requests++;bodies.push(init.body);},
   __webExperienceTelemetryConfig:{enabled:true,eligible:true}};
  vm.runInNewContext(readFileSync(new URL(process.env.G211_OBSERVABILITY ?? '../ops/ro-stack/dashboard/player-web-observability.js',import.meta.url),'utf8'),c);
  for(let i=0;i<100;i++)c.playerWebObservability.record('SSE','received',1);
  for(const tick of intervals)for(let i=0;i<100;i++)tick();
  assert.equal(requests,0,'Native events, queue pressure and timer ticks only buffer locally');
- listeners.get('click')[0]();assert.equal(requests,1,'explicit input uploads one bounded batch');
+ listeners.get('click')[0]();assert.ok(requests>0,'explicit input uploads bounded batches');
+ assert.ok(bodies.every(body=>Buffer.byteLength(body)<=8192),'every batch fits the server byte limit');
+ assert.equal(bodies.reduce((n,body)=>n+JSON.parse(body).events.length,0),64,'all queued events are handed off once');
 });

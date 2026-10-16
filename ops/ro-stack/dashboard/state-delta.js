@@ -456,6 +456,28 @@
     };
   }
 
+  function traceStatePush(type, event, receivedAt) {
+    let sent = NaN;
+    try { sent = Number(JSON.parse(event.data).ts); } catch {}
+    (root.__stateLatency ??= []).push({ type, wireMs: receivedAt - sent, applyMs: Date.now() - receivedAt });
+    if (root.__stateLatency.length > 200) root.__stateLatency.shift();
+  }
+
+  // A live stream waiting for a Native baseline has its own deadline, separate
+  // from dropped-connection backoff. Repeated degraded events never extend it.
+  function createFullWait({ onWaiting, onTimeout, setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000 }) {
+    let timer = null;
+    return {
+      waiting: () => timer !== null,
+      start(stream) {
+        if (timer !== null) return;
+        onWaiting();
+        timer = setTimer(() => { timer = null; onTimeout(stream); }, deadlineMs);
+      },
+      cancel() { clearTimer(timer); timer = null; },
+    };
+  }
+
   // One active web connection per character: `token` names this window's connection (kept across
   // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
   // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
@@ -553,5 +575,5 @@
     // A map without coordinates is no position yet: keep the dash until x/y arrive.
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
-  root.StateDelta = { project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

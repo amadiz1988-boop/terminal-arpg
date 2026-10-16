@@ -237,7 +237,7 @@ test('r14e2: social/whisper/guild, voice, mail, diary and reset reach real app h
     window: {dispatchEvent: event => emitted.push(event)}, CustomEvent: class {constructor(type, options) {this.type = type; this.detail = options.detail;}},
     fetch() {throw Error('push must never read');}, console};
   const begin = source.indexOf("  for (const type of ['social','gameplay','voice','service'");
-  const end = source.indexOf('  // The server gave up', begin);
+  const end = source.indexOf('  // Native has not supplied', begin);
   vm.runInNewContext(source.slice(begin, end), context);
   try {
     await settle(); const before = h.reads(), mark = h.response.writes.length;
