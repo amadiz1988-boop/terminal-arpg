@@ -1,3 +1,12 @@
+### 2026-10-16 12:41:42 +08 G8L-193: REVIEW RESULT rv-217 PR #217 96943aca: logic ISSUES, perf CLEAN (START 865d4bcee)
+- logic MAJOR-1: mismatch recovery restores only the exe; single-item-deploy.mjs:208 returns DEPLOYED_RESTART_FAILED without rolling back the data file, so a bad item_db stays and the recovered map reloads it.
+- logic MAJOR-2: a partial/rotated old log (e.g. only import 63) becomes the baseline, so a 63-vs-63 regression passes; need full-load evidence before stop.
+- logic MAJOR-4: PID reused by a non-map process -> old_exit timeout, recovery lists only map-server.exe and still starts the task (pre-existing recovery gap, now reachable without the removed throw).
+- logic MINOR-3: totals sum the whole log, so an in-process item reload doubles the baseline (58,838) and false-mismatches; use the last load round. Also: ready with no item lines yet mismatches immediately.
+- perf CLEAN: one full shared read per log, no polling, phase count unchanged.
+- Reviewers could not run the mock suite (DotSourceNotSupported in their sandbox); local run 109/109 PASS. Not merged, not deployed.
+- model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 12:41:36 (UTC+8) G8L-211 START step 6 Native r6 fix (PR #55 @8af6183a, review r3 4 MAJOR)
 
 E:\codex-task-data\rv-native-55-r3\{logic,perf}\REVIEW.md. L1 AUTO_FARM->RECOVERY_BLOCKED must push PHASE/VITALS (persistent_agent.cpp:16093/16594, persistent_agent_survival.inc:160; WireSource must read survival.inc). L2 navigation-end PHASE pushed only after complete_navigation CAS and activate_farm_runtime with final mode/rev/AUTO_FARM; fix test-pa-notify.cpp:2009 to mark before phase change. P1 delta flush fixed per-pass budget, leftovers round-robin next pass. P2 reconnect full snapshots round-robin with fixed per-pass budget; 1000 chars reconnecting at once: last first-full < 1 s. Before/after numbers (41/1000 chars frames/pass, latency). Sonnet 5.5 medium fix, Opus 5.5 medium verify, hidden windows. Fast-forward normal push same branch, no force; no merge/deploy/reviews; no production. One RESULT will follow.
