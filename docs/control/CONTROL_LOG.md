@@ -1,3 +1,6 @@
+G8L-211 #219 ROUND8 START (model=gpt-6.1-sol effort=high)
+Round8 on d60a69bbc: fix r7 MAJORs (read-model :88 stale cache after last viewer, :106 baseline rebuild after epoch switch) + regression tests; item 5 Web submit->SSE >=20 runs p50/p95 + breakdown, fix if Web; item 6 share session check only if safe, else document. Then sol-high r8 + gate2 run4 chained. No browser/merge/deploy.
+
 G8L-211 GATE2 RUN3 RESULT (FAIL 4/6) + R7 REVIEW FAIL
 Gate2 run3 on d60a69bbc: 1 reconnect PASS, 2 TAKEN PASS, 3 RESUME PASS, 4 first packet PASS (SSE 65/95ms, hub 459/572, restart 1017/1122), 5 two-way FAIL (Native->SSE 356ms; Web heal submit->SSE 1032ms >1000), 6 reads FAIL (entry 19/22 for 1/4 viewers: auth 1/4, non-auth 18/18; post-entry non-safety SQL 0, /api/state 0). 22:05 assertions PASS. rv-web-219-r7 FAIL: MAJOR dashboard-push-read-model.mjs:88 stale shared cache after last viewer; :106 baseline not rebuilt after epoch switch.
 
