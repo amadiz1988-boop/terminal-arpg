@@ -588,6 +588,80 @@ for (const failure of [new HttpError(409, 'new_preparation_rejection'),
 }
 console.log(JSON.stringify({result:'PASS', unlistedPreparationRejectionRecovery:3}));
 
+// Dispatch availability failures release only proven unqueued intents, including after rebuild.
+for (const generic of [false, true])
+for (const rebuild of [false, true]) {
+  const server = await post({expose:true});
+  const {context} = server, requestId = randomUUID(), sql = context.sql;
+  const failure = generic ? new Error('availability_reader_failed')
+    : new HttpError(503, 'db_temporarily_unavailable');
+  let clears = 0;
+  const clear = context.clearPersistedRelocation;
+  context.clearPersistedRelocation = async (...args) => {
+    assert.equal(context.farmOperations.owns(2), true, 'dispatch cleanup owns character fence');
+    assert.equal(server.marker().manualIntent.requestId, requestId);
+    clears++;
+    return clear(...args);
+  };
+  context.sql = async () => { throw failure; };
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId, preservePendingTeleport:true}),
+    error => error === failure && error.manualTravelUnqueued === true);
+  assert.equal(clears, 1);
+  assert.equal(server.marker(), null);
+  assert.equal(server.commands.length, 0);
+  context.sql = sql;
+  context.clearPersistedRelocation = clear;
+  if (rebuild) {
+    context.farmOperations = createFarmOperationLifecycle();
+    runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
+  }
+  const recoveryId = randomUUID();
+  const result = await server.post({mapId:'g8l_hub', requestId:recoveryId, preservePendingTeleport:true});
+  assert.equal(result.statusCode, 202);
+  assert.equal(result.body.reason, 'WORLD_MAP_TELEPORT_QUEUED');
+  assert.equal(server.commands[0].commandId, recoveryId);
+  assert.equal((await server.post({mapId:'g8l_hub', requestId:recoveryId,
+    preservePendingTeleport:true})).statusCode, 202);
+  assert.equal(server.commands.length, 1, 'new request recovery dedupes');
+}
+console.log(JSON.stringify({result:'PASS', dispatchAvailabilityNewRequestRecovery:4}));
+
+// The same dispatch catch protects unknown/queued work and every other marker identity.
+for (const outcome of ['UNKNOWN', 'QUEUED', 'QUEUED_SWITCH_STOP',
+  'OTHER_CHARACTER', 'OTHER_REQUEST', 'OTHER_INTENT', 'CLEANUP_READ_FAILURE']) {
+  const server = await post({expose:true});
+  const {context} = server, requestId = randomUUID(), readCommand = context.getOwnershipCommand;
+  const failure = new HttpError(503, 'db_temporarily_unavailable');
+  let protectedMarker, clears = 0;
+  context.clearPersistedRelocation = async () => { clears++; };
+  context.sql = async () => {
+    const marker = server.marker();
+    if (outcome.startsWith('OTHER_')) await context.writeJsonAtomic('', {...marker,
+      characterId:outcome === 'OTHER_CHARACTER' ? 999 : marker.characterId,
+      manualIntent:{...marker.manualIntent,
+        ...(outcome === 'OTHER_REQUEST' ? {requestId:randomUUID()} : {}),
+        ...(outcome === 'OTHER_INTENT' ? {intentId:randomUUID()} : {})}});
+    protectedMarker = JSON.stringify(server.marker());
+    context.getOwnershipCommand = async (account, charId, id) => {
+      if (outcome === 'UNKNOWN' && id === requestId) throw new HttpError(503, 'queue_state_unknown');
+      const queuedId = {QUEUED:requestId, QUEUED_SWITCH_STOP:teleportStepCommandId(requestId, 'switch-stop')}[outcome];
+      if (id === queuedId) return {commandId:id, status:'QUEUED'};
+      return readCommand(account, charId, id);
+    };
+    if (outcome === 'CLEANUP_READ_FAILURE') context.readPersistedRelocation = async () => {
+      throw new Error('cleanup_read_failed');
+    };
+    throw failure;
+  };
+  const body = {mapId:'g8l_hub', requestId, preservePendingTeleport:true};
+  await assert.rejects(server.post(body), error => error === failure && error.manualTravelUnqueued === false);
+  assert.equal(clears, 0);
+  assert.equal(JSON.stringify(server.marker()), protectedMarker, outcome);
+  await assert.rejects(server.post(body), error => error === failure, 'protected failure stays deduped');
+  assert.equal(server.commands.length, 0);
+}
+console.log(JSON.stringify({result:'PASS', protectedDispatchAvailabilityMarkers:7}));
+
 // A stop send/receipt failure is unknown even if a subsequent lookup finds no row.
 for (const failure of ['SEND', 'RECEIPT']) {
   const server = await post({expose:true, mode:'AUTO_FARM'});

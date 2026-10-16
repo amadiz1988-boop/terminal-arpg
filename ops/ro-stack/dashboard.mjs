@@ -3998,9 +3998,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       if (result?.reason === 'ALREADY_ON_TARGET_MAP') await clearUnqueuedIntent();
       return result;
     } catch (error) {
-      if (error?.statusCode === 409 &&
-          ['WORLD_MAP_TELEPORT_COOLDOWN', 'PLAYER_STATE_UNAVAILABLE'].includes(error.message))
-        error.manualTravelUnqueued = await clearUnqueuedIntent() === true;
+      // Every dispatch failure uses the same ownership and queue evidence as preparation.
+      error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
       throw error;
     }
   }, { explicit: true });
