@@ -30,3 +30,25 @@ test('I-07 entry returns the exact cached world projection, including unhealthy 
     assert.equal(reads, 1);
   }
 });
+
+test('I-07 actual entry renderer applies incoming world once and keeps the lamp when world is omitted', () => {
+  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const start = app.indexOf('function applyGameEntryLeanState(');
+  const body = app.slice(start, app.indexOf('\n}', start) + 2);
+  const nodes = new Map(), worlds = [];
+  const apply = runInNewContext(`let lastState = null, sessionStartedAt, sessionEndedAt, currentRunning;
+    ${body}; applyGameEntryLeanState`, {
+    $: key => {if (!nodes.has(key)) nodes.set(key, {dataset:{}}); return nodes.get(key);},
+    window:{dispatchEvent() {}}, Event:class {}, mergeDashboardState:(previous, incoming)=>({...previous,...incoming}),
+    applyCombatStreamState() {}, setAfkStatus() {}, afkStatusLabel() {}, taskInProgress() {},
+    syncAutomationControls() {}, setServices: world => worlds.push(world),
+    setCharacterHeader() {}, renderMinimap() {}, setMusicContext() {},
+  });
+  const entry = {contract:'GAME_ENTRY_LEAN_STATE', uiReady:true, character:{charId:7}, hydratedDomains:[]};
+  for (const world of [{online:true}, {online:false}]) {
+    apply({...entry, world});
+    assert.equal(worlds.at(-1), world);
+  }
+  apply(entry);
+  assert.equal(worlds.length, 2, 'no stale merged world replay or invented health');
+});

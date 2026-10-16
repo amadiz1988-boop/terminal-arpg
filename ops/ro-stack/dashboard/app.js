@@ -9227,6 +9227,7 @@ function applyGameEntryLeanState(incoming) {
 
   setAfkStatus(afkStatusLabel(state, taskInProgress(state.derived)));
   syncAutomationControls(state);
+  if (incoming.world) setServices(incoming.world);
   setCharacterHeader(state.character, state.derived);
   renderMinimap(state.derived, {
     combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
