@@ -1,3 +1,6 @@
+[2026-10-16 11:21 +08] G8L-257 RULE（專案管家 11:20）：之後不可整個印出 conf 檔，只能 grep 需要的行，帳密欄位一律遮掉。inter-server 帳密本次只出現在本機工具輸出、未外傳，遊戲未開放，先不換；對外開放前統一更換（記在 G8L-257）。後續小項：hub 的 map_index/map_cache 補進 tracked（列入 257 對齊清單）。
+[2026-10-16 11:21 +08] G8L-257 PUSH START branch=fix/G8L-257-trial-scripts sha=7f226796 model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 11:20:22 (UTC+8) G8L-211 START step 6 Native r3 patrol budget (PR #55 @8e5a3f3a)
 
 專案管家 11:19: keep the log-only safety-net patrol but give each pass a fixed budget (fixed sample count and/or time cap), round-robin cursor across passes until every owner is checked; still LOG-ONLY, no marks/pushes. Acceptance: per-pass timing for 1 / 100 / 1000 viewers roughly equal; test fails on 8e5a3f3a. Sonnet 5.5 medium fix, Opus 5.5 medium verify, hidden windows. Normal push to PR #55 branch, no force; no merge/deploy/reviews. One RESULT will follow.
