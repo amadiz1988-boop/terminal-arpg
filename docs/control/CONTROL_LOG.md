@@ -1,3 +1,7 @@
+## 2026-10-16T12:47:27.090+08:00 | G8L-211 | START i4-rare-tests
+
+G8L-211: item4 rare-scenario push tests START model=claude-opus-5.5 effort=medium. Per user 12:44 / 專案管家 12:45. Claude Code CLI hidden, output E:\codex-task-data\g211-tools\i4-rare-tests. Does not touch #55/#211 code or branches; no deploy; GM only on is_test=1 (never 150075). Start time: 2026-10-16T12:47:27.090+08:00 (Asia/Taipei).
+
 ## 2026-10-16T12:47:18.946+08:00 | G8L-211 | START i3-runbooks
 
 G8L-211: item3 #55/#211 single-item deploy+rollback runbooks (dry-run only) START model=claude-opus-5.5 effort=medium. Per user 12:44 / 專案管家 12:45. Claude Code CLI hidden, output E:\codex-task-data\g211-tools\i3-runbooks. Does not touch #55/#211 code or branches; no deploy; GM only on is_test=1 (never 150075). Start time: 2026-10-16T12:47:18.946+08:00 (Asia/Taipei).
