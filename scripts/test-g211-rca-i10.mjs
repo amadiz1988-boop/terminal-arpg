@@ -35,8 +35,8 @@ async function appPresentation() {
   const lock = lockFixture(), service = lock.claim('service-entry'), nodes = new Map();
   const $ = key => {
     if (!nodes.has(key)) nodes.set(key, {dataset:{}, classList:{add() {}, remove() {}, contains:()=>true},
-      setAttribute(name, value) {if (key === '#worldMapOverlay' && name === 'aria-busy')
-        value === 'true' ? lock.acquire('world-map') : lock.release('world-map');},
+      setAttribute(name, value) {if (key === '#worldMapOverlay' && name === 'aria-busy') {
+        if (value === 'true') lock.acquire('world-map'); else lock.release('world-map');}},
       querySelector: () => $('#layout'), addEventListener() {}, pause() {}});
     return nodes.get(key);
   };
