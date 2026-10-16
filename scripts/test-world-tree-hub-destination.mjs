@@ -80,31 +80,17 @@ async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'pr
 const idle = await post();
 console.log(JSON.stringify({ endpoint: '/api/world-map-teleport', mapId: 'g8l_hub',
   statusCode: idle.statusCode, body: idle.body }));
-assert.equal(idle.statusCode, 202);
-assert.equal(hub.kind, 'town');
-assert.equal(hub.townTeleportAvailable, true);
-assert.equal(hub.kafraSaveService, false);
-assert.deepEqual({ x: hub.landing.x, y: hub.landing.y }, { x: 19, y: 16 });
+assert.equal(idle.statusCode, 202); assert.equal(hub.kind, 'town'); assert.equal(hub.townTeleportAvailable, true); assert.equal(hub.kafraSaveService, false); assert.deepEqual({ x: hub.landing.x, y: hub.landing.y }, { x: 19, y: 16 });
 for (const options of [{}, { mode: 'AUTO_FARM', phase: 'COMBAT', currentMap: 'moc_fild01' },
   { mode: 'AUTO_FARM', phase: 'SUPPLY_BUY' }]) {
   const result = Object.keys(options).length ? await post(options) : idle;
-  assert.equal(result.statusCode, 202, JSON.stringify(result));
-  assert.equal(result.body.reason, 'WORLD_MAP_TELEPORT_QUEUED');
-  assert.equal(result.body.cost, 0);
-  assert.equal(result.body.cooldownSeconds, 0);
-  assert.equal(result.commands.at(-1).action, 'world_map_teleport');
-  assert.deepEqual(JSON.parse(JSON.stringify(result.commands.at(-1).payload)),
-    { targetMap: 'g8l_hub', kind: 'town', anchorX: 19, anchorY: 16 });
-  assert.equal(result.commands.length, options.mode === 'AUTO_FARM' ? 2 : 1);
+  assert.equal(result.statusCode, 202, JSON.stringify(result)); assert.equal(result.body.reason, 'WORLD_MAP_TELEPORT_QUEUED'); assert.equal(result.body.cost, 0); assert.equal(result.body.cooldownSeconds, 0); assert.equal(result.commands.at(-1).action, 'world_map_teleport'); assert.deepEqual(JSON.parse(JSON.stringify(result.commands.at(-1).payload)),
+    { targetMap: 'g8l_hub', kind: 'town', anchorX: 19, anchorY: 16 }); assert.equal(result.commands.length, options.mode === 'AUTO_FARM' ? 2 : 1);
 }
 const sameMap = await post({ currentMap: 'g8l_hub' });
-assert.equal(sameMap.statusCode, 202);
-assert.equal(sameMap.body.reason, 'ALREADY_ON_TARGET_MAP');
-assert.equal(sameMap.commands.length, 0);
+assert.equal(sameMap.statusCode, 202); assert.equal(sameMap.body.reason, 'ALREADY_ON_TARGET_MAP'); assert.equal(sameMap.commands.length, 0);
 const invalid = await post({ mapId: 'unknown' });
-assert.equal(invalid.statusCode, 409);
-assert.equal(invalid.commands.length, 0);
-assert.equal(worldMapTeleportDecision({ kind: 'town', currentMap: 'prontera', targetMap: 'payon',
+assert.equal(invalid.statusCode, 409); assert.equal(invalid.commands.length, 0); assert.equal(worldMapTeleportDecision({ kind: 'town', currentMap: 'prontera', targetMap: 'payon',
   baseLevel: 1, zeny: 0, currentIsTown: true, availableAt: 3600, nowSeconds: 0 }).reason,
   'WORLD_MAP_TELEPORT_COOLDOWN');
 console.log(JSON.stringify({ result: 'PASS', layers: ['DATA_INDEX', 'API', 'COMMAND_DISPATCH'],
@@ -115,9 +101,7 @@ console.log(JSON.stringify({ result: 'PASS', layers: ['DATA_INDEX', 'API', 'COMM
 const returnSource = await readFile(join(stack, 'dashboard/world-tree-return.mjs'), 'utf8');
 const appSource = await readFile(process.env.G197_APP_SOURCE ?? join(stack, 'dashboard/app.js'), 'utf8');
 const html = await readFile(join(stack, 'dashboard/index.html'), 'utf8');
-assert.match(html, /data-tab\s*=\s*["']quests["'][\s\S]{0,40}>世界樹<\/button\b/);
-assert.match(html, /id="returnWorldTree"/);
-assert.match(html, /src="\/world-tree-return\.mjs\?v=g197-v4"/);
+assert.match(html, /data-tab\s*=\s*["']quests["'][\s\S]{0,40}>世界樹<\/button\b/); assert.match(html, /id="returnWorldTree"/); assert.match(html, /src="\/world-tree-return\.mjs\?v=g197-v4"/);
 const navStart = appSource.indexOf("document.querySelectorAll('[data-tab]').forEach((button) =>");
 const navEnd = appSource.indexOf("document.addEventListener('visibilitychange'", navStart);
 assert.ok(navStart >= 0 && navEnd > navStart, 'actual navigation handler found');
@@ -181,8 +165,7 @@ async function buttonCase({mode = 'PERSISTENT_IDLE', phase = 'IDLE', entry = 'qu
   assert.equal(posts.length, onHub ? 0 : 1, 'independent return shares the pending request');
   arrived = true; releaseArrival();
   await Promise.all(handlers);
-  assert.equal(lock.held, false);
-  assert.equal(back.disabled, false, 'independent return is usable after arrival');
+  assert.equal(lock.held, false); assert.equal(back.disabled, false, 'independent return is usable after arrival');
 }
 for (const options of [{}, {mode: 'AUTO_FARM', phase: 'COMBAT'}, {mode: 'AUTO_FARM', phase: 'SUPPLY_BUY'},
   {entry: 'return'}, {onHub: true}]) await buttonCase(options);
@@ -226,25 +209,13 @@ async function competingTabs({duringAdmission = false} = {}) {
         throw Object.assign(Error(error.message), {status:error.statusCode}); }
     }});
   const result = await tabB.run(account.characterId, {preservePendingTeleport:true});
-  assert.equal(response.statusCode, 409);
-  assert.equal(result.reason, 'WORLD_MAP_BUSY');
-  assert.equal(cancels, beforeCancels, 'auto return never cancels the original generation');
-  assert.equal(context.pendingRelocations.get(account.characterId), beforePending);
-  assert.equal(JSON.stringify(server.marker()), beforeMarker, 'no durable intent overwrite');
-  assert.equal(server.commandRows.has(secondId), false);
-  assert.equal(storage.size, 0, 'definitive refusal clears the second tab intent');
+  assert.equal(response.statusCode, 409); assert.equal(result.reason, 'WORLD_MAP_BUSY'); assert.equal(cancels, beforeCancels, 'auto return never cancels the original generation'); assert.equal(context.pendingRelocations.get(account.characterId), beforePending); assert.equal(JSON.stringify(server.marker()), beforeMarker, 'no durable intent overwrite'); assert.equal(server.commandRows.has(secondId), false); assert.equal(storage.size, 0, 'definitive refusal clears the second tab intent');
   release();
   await first;
-  assert.equal(server.commands.length, 1);
-  assert.equal(server.commandRows.get(firstId).status, 'QUEUED');
-  assert.equal(context.pendingRelocations.get(account.characterId).targetMap, 'payon');
-  assert.equal(server.marker().targetMap, 'payon');
+  assert.equal(server.commands.length, 1); assert.equal(server.commandRows.get(firstId).status, 'QUEUED'); assert.equal(context.pendingRelocations.get(account.characterId).targetMap, 'payon'); assert.equal(server.marker().targetMap, 'payon');
   // An explicit destination change retains the existing replacement behavior.
   const manual = await server.post({mapId:'g8l_hub', requestId:randomUUID()});
-  assert.equal(manual.statusCode, 202);
-  assert.equal(context.pendingRelocations.get(account.characterId).targetMap, 'g8l_hub');
-  assert.equal(server.marker().targetMap, 'g8l_hub');
-  assert.equal(server.commands.length, 2);
+  assert.equal(manual.statusCode, 202); assert.equal(context.pendingRelocations.get(account.characterId).targetMap, 'g8l_hub'); assert.equal(server.marker().targetMap, 'g8l_hub'); assert.equal(server.commands.length, 2);
 }
 await competingTabs();
 await competingTabs({duringAdmission:true});
@@ -299,29 +270,16 @@ async function admissionInterleaving(manualHttpFirst) {
   if (manualHttpFirst) lookupRelease.resolve();
   else pendingManual = manual();
   await stopEntered.promise;
-  assert.equal(cancels, 1);
-  assert.equal(context.pendingRelocations.size, 0);
-  assert.equal(context.relocationRequests.size, 0);
+  assert.equal(cancels, 1); assert.equal(context.pendingRelocations.size, 0); assert.equal(context.relocationRequests.size, 0);
   const marker = JSON.stringify(server.marker());
   assert.equal(server.marker().manualIntent.targetMap, 'payon');
   readRelease.resolve();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(cancels, 1, 'auto-return must not invalidate the manual generation');
   const automatic = await pendingAuto;
-  assert.equal(automatic.error?.statusCode, 409);
-  assert.equal(automatic.error?.message, 'WORLD_MAP_BUSY');
-  assert.equal(cancels, 1, 'auto-return must not invalidate the manual generation');
-  assert.equal(JSON.stringify(server.marker()), marker, 'manual cancellation marker is preserved');
-  assert.equal(server.commands.length, 1, 'only the original stop is queued');
-  assert.equal(server.commands[0].action, 'stop_farm');
+  assert.equal(automatic.error?.statusCode, 409); assert.equal(automatic.error?.message, 'WORLD_MAP_BUSY'); assert.equal(cancels, 1, 'auto-return must not invalidate the manual generation'); assert.equal(JSON.stringify(server.marker()), marker, 'manual cancellation marker is preserved'); assert.equal(server.commands.length, 1, 'only the original stop is queued'); assert.equal(server.commands[0].action, 'stop_farm');
   stopRelease.resolve();
-  assert.equal((await pendingManual).statusCode, 202, 'manual stop settles without cancellation');
-  assert.equal(server.commands.length, 2);
-  assert.equal(server.commands[1].commandId, manualId);
-  assert.equal(server.commands[1].payload.targetMap, 'payon');
-  assert.equal(server.commandRows.has(autoId), false);
-  assert.equal(context.pendingRelocations.get(account.characterId).targetMap, 'payon');
-  assert.equal(server.marker().targetMap, 'payon');
+  assert.equal((await pendingManual).statusCode, 202, 'manual stop settles without cancellation'); assert.equal(server.commands.length, 2); assert.equal(server.commands[1].commandId, manualId); assert.equal(server.commands[1].payload.targetMap, 'payon'); assert.equal(server.commandRows.has(autoId), false); assert.equal(context.pendingRelocations.get(account.characterId).targetMap, 'payon'); assert.equal(server.marker().targetMap, 'payon');
 }
 await admissionInterleaving(false);
 await admissionInterleaving(true);
@@ -345,13 +303,7 @@ console.log(JSON.stringify({result:'PASS', admissionInterleavings:2,
   context.farmOperations.cancel = (...args) => { cancels++; return cancel(...args); };
   await assert.rejects(server.post({mapId:'g8l_hub', requestId:autoId, preservePendingTeleport:true}),
     error => error.statusCode === 409 && error.message === 'WORLD_MAP_BUSY');
-  assert.equal(cancels, 0);
-  assert.equal(JSON.stringify(server.marker()), marker);
-  assert.equal(server.commands.length, 1);
-  assert.equal(server.commandRows.get(manualId).status, 'QUEUED');
-  assert.equal(server.commandRows.has(autoId), false);
-  assert.equal((await server.post({mapId:'payon', requestId:manualId})).statusCode, 202);
-  assert.equal(server.commands.length, 1, 'same request replay preserves its original command');
+  assert.equal(cancels, 0); assert.equal(JSON.stringify(server.marker()), marker); assert.equal(server.commands.length, 1); assert.equal(server.commandRows.get(manualId).status, 'QUEUED'); assert.equal(server.commandRows.has(autoId), false); assert.equal((await server.post({mapId:'payon', requestId:manualId})).statusCode, 202); assert.equal(server.commands.length, 1, 'same request replay preserves its original command');
 }
 console.log(JSON.stringify({result:'PASS', restartWindow:'DURABLE_MARKER_PRESERVED'}));
 
@@ -368,8 +320,7 @@ for (const status of ['REJECTED', 'FAILED', 'CANCELLED', 'QUEUED', null]) {
   assert.equal(stop.action, 'stop_farm');
   if (['REJECTED', 'FAILED', 'CANCELLED'].includes(status)) assert.equal(server.marker(), null);
   else {
-    assert.equal(server.marker().cancelled, true);
-    assert.equal(server.marker().manualIntent.requestId, failedId);
+    assert.equal(server.marker().cancelled, true); assert.equal(server.marker().manualIntent.requestId, failedId);
   }
   const marker = JSON.stringify(server.marker());
   if (status === null) server.commandRows.delete(stop.commandId);
@@ -386,20 +337,13 @@ for (const status of ['REJECTED', 'FAILED', 'CANCELLED', 'QUEUED', null]) {
     const replayFailure = () => assert.rejects(server.post({mapId:'g8l_hub', requestId:failedId}),
       error => error.statusCode === 409 && error.message === 'SUPPLY_IN_PROGRESS');
     await replayFailure();
-    assert.equal(JSON.stringify(server.marker()), marker);
-    assert.equal((await automatic()).statusCode, 202, `${status}: idle auto-return is accepted`);
-    assert.equal((await automatic()).statusCode, 202, 'same auto-return requestId replays acceptance');
+    assert.equal(JSON.stringify(server.marker()), marker); assert.equal((await automatic()).statusCode, 202, `${status}: idle auto-return is accepted`); assert.equal((await automatic()).statusCode, 202, 'same auto-return requestId replays acceptance');
     runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
     await replayFailure();
-    assert.equal((await automatic()).statusCode, 202, 'same requestId also replays after restart');
-    assert.equal(server.commands.length, 2, 'one failed stop and one new teleport');
-    assert.equal(server.commands[1].commandId, autoId);
-    assert.equal(server.commands[1].action, 'world_map_teleport');
-    assert.equal(stop.status, status, 'original failed command is unchanged');
+    assert.equal((await automatic()).statusCode, 202, 'same requestId also replays after restart'); assert.equal(server.commands.length, 2, 'one failed stop and one new teleport'); assert.equal(server.commands[1].commandId, autoId); assert.equal(server.commands[1].action, 'world_map_teleport'); assert.equal(stop.status, status, 'original failed command is unchanged');
   } else {
     await assert.rejects(automatic(), error => error.statusCode === 409 && error.message === 'WORLD_MAP_BUSY');
-    assert.equal(JSON.stringify(server.marker()), marker);
-    assert.equal(server.commands.length, 1, 'unknown/in-flight stop cannot be replaced');
+    assert.equal(JSON.stringify(server.marker()), marker); assert.equal(server.commands.length, 1, 'unknown/in-flight stop cannot be replaced');
   }
 }
 console.log(JSON.stringify({result:'PASS', failedStopRecovery:3, protectedStopMarkers:2}));
@@ -417,18 +361,15 @@ for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM']) {
   await assert.rejects(server.post({mapId:'payon', requestId:rejectedId}),
     error => error.statusCode === 409 && error.message === reason);
   context.readPersistentAgentLiveStatusView = snapshot;
-  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0);
-  assert.equal(server.commands.length, mode === 'AUTO_FARM' ? 1 : 0);
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0); assert.equal(server.commands.length, mode === 'AUTO_FARM' ? 1 : 0);
   if (mode === 'AUTO_FARM') assert.equal(server.commands[0].status, 'CONFIRMED');
   assert.equal(server.marker(), null, 'terminal pre-dispatch rejection clears its durable marker');
   const automatic = () => server.post({mapId:'g8l_hub', requestId:autoId, preservePendingTeleport:true});
-  assert.equal((await automatic()).statusCode, 202);
-  assert.equal((await automatic()).statusCode, 202, 'same auto-return requestId replays 202');
+  assert.equal((await automatic()).statusCode, 202); assert.equal((await automatic()).statusCode, 202, 'same auto-return requestId replays 202');
   // A fresh dedupe/lifecycle must also replay the accepted command from durable transport.
   context.farmOperations = createFarmOperationLifecycle();
   runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
-  assert.equal((await automatic()).statusCode, 202, 'same requestId replays after fixture restart');
-  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
+  assert.equal((await automatic()).statusCode, 202, 'same requestId replays after fixture restart'); assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
 }
 
 // A controller failure inside the preparation fence must release a proven unqueued intent.
@@ -446,8 +387,7 @@ for (const restart of [false, true]) {
   const requestId = randomUUID();
   await assert.rejects(server.post({mapId:'g8l_hub', requestId}),
     error => error.statusCode === 409 && error.message === 'SERVER_AGENT_REQUIRED');
-  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0);
-  assert.equal(server.commands.length, phase === 'IDLE' ? 0 : 1);
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0); assert.equal(server.commands.length, phase === 'IDLE' ? 0 : 1);
   if (phase !== 'IDLE') assert.equal(server.commands[0].status, 'CONFIRMED');
   assert.equal(server.marker(), null, 'controller refusal clears only proven unqueued work');
   context.readCharacterControllerStatus = readController;
@@ -456,10 +396,7 @@ for (const restart of [false, true]) {
     runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
   }
   const automatic = await server.post({mapId:'g8l_hub', requestId, preservePendingTeleport:true});
-  assert.equal(automatic.statusCode, 202, `${phase}, restart=${restart}: same request is accepted`);
-  assert.equal(automatic.body.reason, 'WORLD_MAP_TELEPORT_QUEUED');
-  assert.equal((await server.post({mapId:'g8l_hub', requestId, preservePendingTeleport:true})).statusCode, 202);
-  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
+  assert.equal(automatic.statusCode, 202, `${phase}, restart=${restart}: same request is accepted`); assert.equal(automatic.body.reason, 'WORLD_MAP_TELEPORT_QUEUED'); assert.equal((await server.post({mapId:'g8l_hub', requestId, preservePendingTeleport:true})).statusCode, 202); assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
 }
 console.log(JSON.stringify({result:'PASS', controllerRejectionRecovery:6}));
 
@@ -498,8 +435,7 @@ for (const failure of ['BUSY_MODE', 'BUSY_STANDBY', 'REVISION_CONFLICT', 'TIMEOU
     STOP_REJECTED:'STOP_REFUSED', STOP_REVISION_UNAVAILABLE:'MANUAL_TRAVEL_REVISION_UNAVAILABLE'}[failure];
   await assert.rejects(server.post({mapId:'g8l_hub', requestId}),
     error => error.message === reason && error.statusCode === (failure === 'STOP_REVISION_UNAVAILABLE' ? 503 : 409));
-  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0);
-  assert.equal(server.marker(), null, `${failure}: release own unqueued marker`);
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 0); assert.equal(server.marker(), null, `${failure}: release own unqueued marker`);
   context.readCharacterControllerStatus = readController;
   context.readPersistentAgentLiveStatusRow = readLive;
   context.waitForResetCommand = wait;
@@ -538,13 +474,9 @@ for (const rebuild of [false, true]) {
   await assert.rejects(server.post({mapId:'g8l_hub', requestId:rejectedId, preservePendingTeleport:true}),
     error => error.statusCode === 409 && error.message ===
       (combat ? 'revision_conflict' : 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT'));
-  assert.equal(clears, 1);
-  assert.equal(server.marker(), null);
-  assert.equal(server.commands.length, combat ? 1 : 0);
+  assert.equal(clears, 1); assert.equal(server.marker(), null); assert.equal(server.commands.length, combat ? 1 : 0);
   if (combat) {
-    assert.equal(server.commands[0].action, 'stop_farm');
-    assert.equal(server.commands[0].status, 'CONFIRMED');
-    assert.equal(server.commands[0].resultingRevision, 8);
+    assert.equal(server.commands[0].action, 'stop_farm'); assert.equal(server.commands[0].status, 'CONFIRMED'); assert.equal(server.commands[0].resultingRevision, 8);
   } else assert.equal(polls, 39);
   context.readCharacterControllerStatus = readController;
   context.readPersistentAgentLiveStatusRow = readLive;
@@ -555,13 +487,8 @@ for (const rebuild of [false, true]) {
   const recoveryId = randomUUID();
   assert.notEqual(recoveryId, rejectedId);
   const result = await server.post({mapId:'g8l_hub', requestId:recoveryId, preservePendingTeleport:true});
-  assert.equal(result.statusCode, 202);
-  assert.equal(result.body.reason, 'WORLD_MAP_TELEPORT_QUEUED');
-  assert.equal(server.commands.at(-1).commandId, recoveryId);
-  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
-  assert.equal((await server.post({mapId:'g8l_hub', requestId:recoveryId,
-    preservePendingTeleport:true})).statusCode, 202);
-  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1, 'recovery dedupes');
+  assert.equal(result.statusCode, 202); assert.equal(result.body.reason, 'WORLD_MAP_TELEPORT_QUEUED'); assert.equal(server.commands.at(-1).commandId, recoveryId); assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1); assert.equal((await server.post({mapId:'g8l_hub', requestId:recoveryId,
+    preservePendingTeleport:true})).statusCode, 202); assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1, 'recovery dedupes');
 }
 console.log(JSON.stringify({result:'PASS', settlementNewRequestRecovery:4}));
 
@@ -579,9 +506,7 @@ for (const failure of [new HttpError(409, 'new_preparation_rejection'),
   };
   context.readPersistentAgentLiveStatusRow = async () => { throw failure; };
   await assert.rejects(server.post({mapId:'g8l_hub', requestId:randomUUID()}), error => error === failure);
-  assert.equal(clears, 1);
-  assert.equal(server.marker(), null);
-  assert.equal(server.commands.length, 0);
+  assert.equal(clears, 1); assert.equal(server.marker(), null); assert.equal(server.commands.length, 0);
   context.readPersistentAgentLiveStatusRow = readLive;
   assert.equal((await server.post({mapId:'g8l_hub', requestId:randomUUID(),
     preservePendingTeleport:true})).statusCode, 202);
@@ -606,9 +531,7 @@ for (const rebuild of [false, true]) {
   context.sql = async () => { throw failure; };
   await assert.rejects(server.post({mapId:'g8l_hub', requestId, preservePendingTeleport:true}),
     error => error === failure && error.manualTravelUnqueued === true);
-  assert.equal(clears, 1);
-  assert.equal(server.marker(), null);
-  assert.equal(server.commands.length, 0);
+  assert.equal(clears, 1); assert.equal(server.marker(), null); assert.equal(server.commands.length, 0);
   context.sql = sql;
   context.clearPersistedRelocation = clear;
   if (rebuild) {
@@ -617,12 +540,8 @@ for (const rebuild of [false, true]) {
   }
   const recoveryId = randomUUID();
   const result = await server.post({mapId:'g8l_hub', requestId:recoveryId, preservePendingTeleport:true});
-  assert.equal(result.statusCode, 202);
-  assert.equal(result.body.reason, 'WORLD_MAP_TELEPORT_QUEUED');
-  assert.equal(server.commands[0].commandId, recoveryId);
-  assert.equal((await server.post({mapId:'g8l_hub', requestId:recoveryId,
-    preservePendingTeleport:true})).statusCode, 202);
-  assert.equal(server.commands.length, 1, 'new request recovery dedupes');
+  assert.equal(result.statusCode, 202); assert.equal(result.body.reason, 'WORLD_MAP_TELEPORT_QUEUED'); assert.equal(server.commands[0].commandId, recoveryId); assert.equal((await server.post({mapId:'g8l_hub', requestId:recoveryId,
+    preservePendingTeleport:true})).statusCode, 202); assert.equal(server.commands.length, 1, 'new request recovery dedupes');
 }
 console.log(JSON.stringify({result:'PASS', dispatchAvailabilityNewRequestRecovery:4}));
 

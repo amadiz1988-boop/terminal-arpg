@@ -510,7 +510,6 @@ function createWebViewerId() {
       .join('');
   }
 }
-
 const ObservationInterest = Object.freeze({
     IDLE_PAGE: 'IDLE_PAGE',
     COMBAT_PAGE: 'COMBAT_PAGE',
@@ -1050,12 +1049,10 @@ const webExperienceTelemetry = {
 let minimapTelemetryLastAt = 0;
 let minimapTelemetryLastPosition = null;
 let minimapFreshnessTelemetryLastAt = 0;
-
 function minimapMotionApi() {
   const api = globalThis.minimapPresence;
   return api && typeof api.updateMotionTrack === 'function' ? api : null;
 }
-
 function minimapMotionRumSnapshot() {
   const api = minimapMotionApi();
   return api
@@ -1080,7 +1077,6 @@ function minimapMotionRumSnapshot() {
       };
 }
 globalThis.minimapRUM = minimapMotionRumSnapshot;
-
 function noteMinimapDeliveryGap(live, now) {
   const map = String(live?.map ?? '');
   const authoritativeAt = Number(
@@ -1107,7 +1103,6 @@ function noteMinimapDeliveryGap(live, now) {
   if (gapMs >= 500) globalThis.playerWebObservability?.record('MINIMAP', gapMs >= 2000 ? 'snapshot_gap_gt2000_ms' : gapMs >= 1000 ? 'snapshot_gap_gt1000_ms' : 'snapshot_gap_gt500_ms', gapMs, 'ms', { map });
   return gapMs;
 }
-
 function applyWebExperienceTelemetry(config = {}) {
   webExperienceTelemetry.enabled = config.enabled === true;
   // Canary sampling is not authentication. Anonymous entry must never post
@@ -1128,7 +1123,6 @@ function applyWebExperienceTelemetry(config = {}) {
 
   }
 }
-
 function telemetryActionForInteraction(name) {
   return {
     automation_start: 'automation_start',
@@ -1143,13 +1137,11 @@ function telemetryActionForInteraction(name) {
     minimap_freshness: 'minimap_freshness',
   }[name] ?? null;
 }
-
 function browserDeviceClass() {
   if (window.innerWidth <= 600) return 'mobile';
   if (window.innerWidth <= 1024) return 'tablet';
   return 'desktop';
 }
-
 function telemetryAuthorityDuration(trace) {
   const timing = trace?.requests?.at(-1)?.serverTiming ?? {};
   const stages = ['db', 'projection', 'bridge'];
@@ -1214,7 +1206,6 @@ function enqueueWebExperienceTelemetry(payload) {
       webExperienceTelemetryQueuedBytes -= payloadByteSize(webExperienceTelemetryQueue.shift());
   } catch {}
 }
-
 function sendWebExperienceTelemetry(event) {
   if (!webExperienceTelemetry.enabled || !webExperienceTelemetry.eligible)
     return;
@@ -1397,7 +1388,6 @@ function observeVisibleChange(node, timeoutMs = 3000) {
     });
   });
 }
-
 function beginLatencyInteraction(name, options = {}) {
   return {
     interactionId: crypto.randomUUID(),
@@ -1879,7 +1869,6 @@ const rankingState = {
   entries: [],
   generatedAt: 0,
 };
-
 function showcaseAsset(layer, action, equipment = characterShowcase.equipment) {
   const rightHand = equipment.find((item) => item.slot === 'rightHand');
   const resolvedWeapon = rightHand
@@ -1891,7 +1880,6 @@ function showcaseAsset(layer, action, equipment = characterShowcase.equipment) {
   const entry = layer?.[actionKey] ?? layer?.[action] ?? layer?.stand;
   return entry?.src ? entry : null;
 }
-
 function createItemIcon(item, preResolved = null) {
   const holder = document.createElement('span');
   holder.className = 'item-icon item-icon-fallback item-icon-missing';
@@ -1920,7 +1908,6 @@ function createItemIcon(item, preResolved = null) {
   holder.append(image);
   return holder;
 }
-
 function verifiedCardArt(resolved) {
   const asset =
     resolved?.asset?.assetRole === 'card-art' ? resolved.asset : resolved?.cardArt;
@@ -1958,7 +1945,6 @@ function descriptionArtOf(resolved) {
   if (icon?.webPath) return { asset: icon, role: icon.assetRole ?? 'item-icon' };
   return null;
 }
-
 function attachCardArtPreviewData(node, item, resolved) {
   const art = verifiedCardArt(resolved);
   if (!art) return null;
@@ -1977,7 +1963,6 @@ function attachCardArtPreviewData(node, item, resolved) {
   node.__roItemDetail = { item, resolved };
   return art;
 }
-
 function attachItemDetailData(node, item, resolved) {
   const art = descriptionArtOf(resolved);
   if (!art) return null;
