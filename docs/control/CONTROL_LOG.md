@@ -1,3 +1,12 @@
+## 2026-10-17 00:27 (UTC+8) G8L-211 DEPLOY RESULT map-server 7b35c385 NOT DEPLOYED (helper false OLD_MAP_PID_REUSED, auto-recovered to old exe)
+
+- uncertain: none about service state; new exe was never swapped in.
+- result: restart-map.ps1 signal 00:22:44 -> old_exit phase threw OLD_MAP_PID_REUSED at 00:22:45 (same known false report as G8L-193 11:34/12:15; fix PR #195 not deployed) -> recovery kept old exe and restarted it: OLD_VERSION_READY pid 52636 -> 31552 at 00:22:53.
+- hash: prod map-server.exe still 2DF5B83A...7E97 (e5a39304 build); candidate 16C933F5...FB00 not applied. Backup copy kept at g211-deploy\map\G8L211-map-7b35c38-20261017\prev.
+- offline: ~9.8 s (signal 00:22:44.09 -> ready 00:22:53.91).
+- online: 3307/5122/6122/6901/8788 listening, 5122 + UDP 39110 owner 31552, one map-server.exe, health 200.
+- acceptance: not run. Dashboard deploy and prod tests held; back to 專案管家. Receipt .local\ro-stack\logs\g211-map-7b35c38-032b9690e00a40dcbc220e24af3cd4f9.json
+
 ## 2026-10-17 00:25:01 UTC+8 | G8L-211 | PR #221 POST219 START
 
 model=gpt-6.1-sol effort=high；依 E:/codex-task-data/g221-post219/run.ps1 的 codex exec 命令列。
