@@ -1,3 +1,7 @@
+### 2026-10-16 12:34:55 +08 G8L-193: PR CLOSE START Web #184 (draft, fix/G8L-105-afk-stats a4074362)
+- Free a PR slot for the restart-map item-total check (專案管家 12:28). Tag archive/fix/G8L-105-afk-stats at a4074362 and push the tag; branch NOT deleted; close via update_pull_request state=closed.
+- model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 12:32:57 (UTC+8) G8L-211 REVIEW START rv-native-55-r3 Native PR #55 head=8af6183a model=gpt-6.1-sol effort=high
 
 Dual review (logic + perf), read-only, fresh detached worktree E:\codex-task-data\rv-native-55-r3\wt at remote head 8af6183a720d925d2d1cd399c6f46db3e206a9ca (git fetch + ls-remote match), base origin/main c47084ff. Checks: r2 MAJORs 1-5 fixed; user 12:06 ruling (no re-read/poll path, safety net log-only, no run at 0 viewers, fixed budget); death/revive/nav end/target change no full; six directions. No push/merge/deploy.
