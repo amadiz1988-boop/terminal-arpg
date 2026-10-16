@@ -7389,14 +7389,25 @@ async function ensureWorldMapTravelPresentation() {
   const media = await ensureHeimdallMedia();
   if (worldMapTravelPresentation) return worldMapTravelPresentation;
   worldMapTravelPresentation = createWorldMapTeleportPresentation({
-    playPresentation: destination => media.play(destination),
+    playPresentation: destination => worldMapTravelWaiting ? Promise.resolve() : media.play(destination),
     stopPresentation: () => media.stop(),
-    showFallback: destination => media.showFallback(destination),
+    showFallback: destination => { if (!worldMapTravelWaiting) media.showFallback(destination); },
     pauseBgm: () => $('#bgm').pause(),
     resumeBgm: (mapId) => setMusicContext(mapId ||
       farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map),
     onStage: (stage) => {
-      const locked = ['PREFLIGHT_PENDING', 'TELEPORT_CONFIRMED',
+      if (stage === 'PREFLIGHT_PENDING') {
+        worldMapTravelWaiting = false;
+        clearWorldMapTravelBlockTimer();
+        worldMapTravelBlockTimer = setTimeout(releaseWorldMapTravelBlock, 3000);
+      }
+      if (['IDLE', 'MAP_PORTAL_OPEN', 'ARRIVED'].includes(stage)) {
+        clearWorldMapTravelBlockTimer();
+        worldMapTravelWaiting = false;
+        delete $('#worldMapOverlay').dataset.travelWaiting;
+        $('#worldMapOverlay').setAttribute('aria-modal', 'true');
+      }
+      const locked = !worldMapTravelWaiting && ['PREFLIGHT_PENDING', 'TELEPORT_CONFIRMED',
         'FINAL_TELEPORT', 'WAIT_FOR_ARRIVAL'].includes(stage);
       $('#worldMapOverlay').dataset.travelState = stage;
       $('#worldMapOverlay').setAttribute('aria-busy', String(locked));
@@ -7418,6 +7429,7 @@ async function ensureWorldMapTravelPresentation() {
       }
       if (stage === 'IDLE' || stage === 'MAP_PORTAL_OPEN') showWorldMapTravelFilm(false);
       if (label !== undefined) $('#worldMapStatus').textContent = label;
+      if (stage === 'WAIT_FOR_ARRIVAL' || worldMapTravelWaiting) releaseWorldMapTravelBlock();
     },
     onComplete: ({ mapId, name }) => {
       showWorldMapTravelFilm(false);
@@ -7435,6 +7447,15 @@ async function ensureWorldMapTravelPresentation() {
   worldMapTravelPresentation.preflightAccepted = (destination) => {
     worldMapTravelFilmTarget = destination?.name || destination?.mapId || '';
     return acceptTravel(destination);
+  };
+  const acceptArrival = worldMapTravelPresentation.authoritativeArrival;
+  worldMapTravelPresentation.authoritativeArrival = (...args) => {
+    const accepted = acceptArrival(...args);
+    if (accepted) {
+      clearWorldMapTravelBlockTimer();
+      if (worldMapTravelPresentation.isTransitionActive()) releaseWorldMapTravelBlock();
+    }
+    return accepted;
   };
   // The confirm click is the player's gesture; it unlocks film playback with sound.
   $('#worldMapConfirmSubmit').addEventListener('click', primeWorldMapTravelFilm, true);
@@ -7461,6 +7482,28 @@ function prepareWorldMapTravelFilm(priority = 'low') {
 function primeWorldMapTravelFilm() { heimdallMedia?.unlock(); }
 function showWorldMapTravelFilm(visible) {
   if (!visible) heimdallMedia?.stop();
+}
+// This deadline only releases presentation locks; the pushed arrival keeps its owner.
+let worldMapTravelBlockTimer = null;
+let worldMapTravelWaiting = false;
+function clearWorldMapTravelBlockTimer() {
+  clearTimeout(worldMapTravelBlockTimer);
+  worldMapTravelBlockTimer = null;
+}
+function releaseWorldMapTravelBlock() {
+  clearWorldMapTravelBlockTimer();
+  worldMapTravelWaiting = true;
+  showWorldMapTravelFilm(false);
+  const overlay = $('#worldMapOverlay');
+  overlay.dataset.travelWaiting = 'true';
+  overlay.setAttribute('aria-busy', 'false');
+  overlay.setAttribute('aria-modal', 'false');
+  overlay.querySelector('.world-map-layout').inert = false;
+  $('#closeWorldMap').disabled = false;
+  $('#worldMapConfirmCancel').disabled = false;
+  $('#worldMapConfirm').classList.add('hidden');
+  document.body.classList.remove('world-map-open');
+  showWorldMapNotice('等待伺服器確認抵達');
 }
 function showWorldMapNotice(message) {
   $('#worldMapStatus').textContent = message;
@@ -7499,7 +7542,8 @@ async function openWorldMap() {
   $('#closeWorldMap').focus();
 }
 function closeWorldMap() {
-  if (worldMapTravelPresentation?.isTransitionActive()) return;
+  if (worldMapTravelPresentation?.isTransitionActive() && !worldMapTravelWaiting) return;
+  clearWorldMapTravelBlockTimer();
   showWorldMapTravelFilm(false);
   worldMapOpenGeneration += 1;
   worldMapTravelPresentation?.cancel();
@@ -8796,15 +8840,13 @@ function pushedPlayerView() {
 }
 async function waitForWorldMapAuthority(predicate, timeoutMs = 30000, command = null) {
   const player = await new Promise((resolve, reject) => {
-    let timer = null, rejection = null;
     const settle = (fn, value) => {
-      clearTimeout(timer);
       pushedStateWaiters.delete(check);
       fn(value);
     };
     const check = () => { if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
     pushedStateWaiters.add(check);
-    timer = setTimeout(() => settle(reject, new Error('伺服器尚未確認傳送，請查看角色目前地圖')), timeoutMs);
+    // A slow arrival remains pending after the UI cap; only push confirms or rejects it.
     if (command?.commandId) {
       void globalThis.StateDelta?.commands?.wait(command.commandId, {
         timeoutMs,
@@ -11519,7 +11561,7 @@ addEventListener('keydown', (event) => {
     closeWorldMapDetail();
   } else if (!$('#worldMapOverlay').classList.contains('hidden')) closeWorldMap();
 });
-addEventListener('pagehide', () => { worldMapTravelPresentation?.dispose(); heimdallMedia?.dispose(); });
+addEventListener('pagehide', () => { clearWorldMapTravelBlockTimer(); worldMapTravelPresentation?.dispose(); heimdallMedia?.dispose(); });
 setInterval(() => {
   if (!$('#game').classList.contains('hidden'))
     $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt);
