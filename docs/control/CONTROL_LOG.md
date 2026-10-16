@@ -1,3 +1,7 @@
+## 2026-10-16 14:33:13 (UTC+8) G8L-211 START step 6 Native r7 fix (PR #55 @d958545, review r4: 2 BLOCKER + 3 MAJOR)
+
+E:\codex-task-data\rv-native-55-r4\{logic,perf}\REVIEW.md. (1) blocked/congested continuations scanned but unbudgeted, per-pass work grows with watched chars; (2) IMMEDIATE emits bypass budget and pull POSITION early (breaks 300 ms coalesce); (3) result-wake cache miss re-queries SQL; (4) ROUTE_FAILED sends no PHASE / stale mode+revision; (5) 1000 reconnect full bag p95 10.5 s -> target: first packet p95 < 1 s, full bag p95 < 3 s per viewer, watched first, unwatched nothing, per-char cost flat; numbers for N=100/500/1000. Also stacks the 14:03 adds (in-place revive delta lock, save-point respawn full lock, state.kills push). Keep L1, L2, P2, log-only safety net. Repro test per item. Sonnet 5.5 medium fix, Opus 5.5 medium verify, hidden windows. Fast-forward push, no force; no merge/deploy/reviews. One RESULT will follow.
+
 ## 2026-10-16T14:32:39.152+08:00 | G8L-211 | CORRECTION i4-session-check fixture-window status
 
 G8L-211: CORRECTION for clog c03eeb074 (RESULT i4-session-check at 2026-10-16T14:25:53.556+08:00). That entry said the fixture window was still open (belongs to g211-measure). Actual state: fixture window already CLOSED at 2026-10-16 14:25:44.6736990 (UTC+8) per FIXTURE-WINDOW RESULT clog 76c0e6709; closed authenticated fixture probe verified HTTP 503 fixture_transport_disabled. Old entry not edited. Time: 2026-10-16T14:32:39.152+08:00 (Asia/Taipei).
