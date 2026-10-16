@@ -109,7 +109,7 @@ export const TIMER_ALLOWLIST = Object.freeze([
 ]);
 
 // ---- (3) server side: per-viewer timer rereads in state-sse.mjs ----
-export const SERVER_SCAN_FILES = ['ops/ro-stack/state-sse.mjs'];
+export const SERVER_SCAN_FILES = ['ops/ro-stack/state-sse.mjs', 'ops/ro-stack/state-sse-helpers.mjs'];
 // A timer whose callback re-enters the load path, or the time comparison that marks a viewer dirty for a reread.
 export const SERVER_TIMER_BODY = /\b(?:tick|recompute|flush|loadState|checkChanges)\s*\(/;
 export const SERVER_REREAD_LINE = /\bviewer\.lastLoadAt\s*>=/g;
@@ -190,7 +190,7 @@ export function findRemovedReads(text, file) {
   const found = [];
   const patterns = file.endsWith('/app.js') && !file.includes('/poc/')
     ? [/\/api\/live-position\b/, /\b(?:pollEvents|pollSocial|pollLivePosition|fillInventoryMetadata)\s*\(/, /\b(?:positionTimer|eventTimer|socialTimer|webActivityHeartbeatTimer)\s*=/, /webExperienceTelemetryFlushTimer\s*=\s*setTimeout/, /\/api\/combat-snapshot\b/, /\bstatCommandReconcileAt\b/]
-    : file.endsWith('/state-sse.mjs') ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/]
+    : SERVER_SCAN_FILES.includes(file) ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/]
     : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/]
     : [];
   for (const pattern of patterns) if (pattern.test(text)) found.push(`removed-read::${file}::${pattern}`);
@@ -204,7 +204,7 @@ export function scanAll(root) {
   const server = [];
   for (const file of SERVER_SCAN_FILES) server.push(...findServerRereads(readFileSync(join(root, file), 'utf8'), file));
   const removed = [];
-  for (const file of ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', 'ops/ro-stack/state-sse.mjs'])
+  for (const file of ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', ...SERVER_SCAN_FILES])
     removed.push(...findRemovedReads(readFileSync(join(root, file), 'utf8'), file));
   return { statePolls: scan(root), timers, server, removed, panelFetches: countApiLiterals(root) };
 }
