@@ -103,7 +103,6 @@ export const TIMER_ALLOWLIST = Object.freeze([
   "interval::ops/ro-stack/dashboard/app.js::webActivityHeartbeatTimer = setInterval(",
   "timeout-poll::ops/ro-stack/dashboard/app.js::eventTimer = setTimeout(pollEvents, 0);",
   "timeout-poll::ops/ro-stack/dashboard/app.js::positionTimer = setTimeout(() => void pollLivePosition(), interval);",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::stateStreamRetryTimer = setTimeout(() => {",
   "interval::ops/ro-stack/dashboard/app.js::statePoll = setInterval(() => {",
   "timeout-poll::ops/ro-stack/dashboard/app.js::eventTimer = setTimeout(",
   "timeout-poll::ops/ro-stack/dashboard/app.js::setTimeout(refresh, 500);",

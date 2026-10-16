@@ -1558,11 +1558,14 @@ window.__webLatencyTrace = Object.freeze({
 });
 let stateStreamSession = null;
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
-const LOGIN_DOWN_MESSAGE = '伺服器連線中斷，請稍後再試或重新登入';
+const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
 const api = async (url, options = {}) => {
   // While the push stream is down the screen is locked: no state-changing request leaves the page, whatever the UI does.
   if (connectionLock?.isLocked() && String(options.method ?? 'GET').toUpperCase() !== 'GET')
+    throw new Error('連線中斷，請等待重新連線');
+  // Nor is /api/state read while locked (waitForState and other one-shot readers): recovery comes only from the push stream.
+  if (connectionLock?.isLocked() && /^\/api\/state(?:[?#]|$)/.test(String(url)))
     throw new Error('連線中斷，請等待重新連線');
   const ownershipGeneration = stateStreamSession?.generation?.();
   if (stateStreamSession?.isTaken()) throw new Error('連線已由其他視窗接管');
@@ -5472,9 +5475,7 @@ function restartPositionPolling() {
 const stateStreamHeartbeatMs = 15_000;
 let stateStream = null,
   stateStreamInterest = null,
-  stateStreamSeenAt = 0,
-  stateStreamRetryMs = 2_000,
-  stateStreamRetryTimer = null;
+  stateStreamSeenAt = 0;
   // One active web connection per character; 'taken' means another window took the character over.
 stateStreamSession = globalThis.StateDelta?.createStreamSession(() => crypto.randomUUID()) ?? {
     isTaken: () => false,
@@ -5529,8 +5530,6 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
 function closeStateStream() {
-  clearTimeout(stateStreamRetryTimer);
-  stateStreamRetryTimer = null;
   stateStream?.close();
   stateStream = null;
 }
@@ -5542,7 +5541,7 @@ function paintConnectionLock({ locked, attempts }) {
   const overlay = $('#connectionLock');
   if (!overlay) return;
   const count = $('#connectionLockCount');
-  if (count) count.textContent = String(attempts);
+  if (count) count.textContent = String(Math.max(1, attempts));
   overlay.classList.toggle('hidden', !locked);
   setConnectionLockInert(locked);
   if (locked) overlay.focus?.();
@@ -5573,7 +5572,6 @@ connectionLock = globalThis.StateDelta?.createConnectionLock({
 });
 const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   reopen: () => {
-    connectionLock?.attempt();
     openStateStream(stateDeltaClient?.lastId() ?? null);
   },
   isVisible: () => document.visibilityState !== 'hidden',
@@ -5641,7 +5639,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   stateStreamInterest = interest;
   const seen = () => {
     stateStreamSeenAt = Date.now();
-    stateStreamRetryMs = 2_000;
   };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
@@ -5748,7 +5745,7 @@ function restartStatePolling({ immediate = false } = {}) {
     if (!full && (stateStreamHealthy() || stateStreamSession.isDegraded?.())) return;
     void refresh({ full });
   }, interval);
-  if (immediate) void refresh({ full: false });
+  if (immediate && !connectionLock?.isLocked()) void refresh({ full: false });
 }
 
 async function pollEvents() {
@@ -7263,6 +7260,7 @@ async function reconcileFarmTargetAfterNonJsonResponse(mapId, timeoutMs = 4000) 
   const targetMap = String(mapId ?? ''),
     deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    if (connectionLock?.isLocked()) return null;
     await refresh({ full: false });
     if (String(lastState?.grindTarget?.mapId ?? '') === targetMap)
       return lastState.grindTarget;
@@ -9224,6 +9222,7 @@ async function beginDiscordLink() {
 }
 
 async function refreshOnce(full, latencyTrace = null, pushed = null) {
+  if (!pushed && connectionLock?.isLocked()) return;
   const ownershipGeneration = stateStreamSession?.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
     const interest = currentWebInterest();
@@ -9321,6 +9320,8 @@ async function refresh(options = {}) {
   // A pushed frame is applied directly; it never waits on or replaces a poll.
   if (stateStreamSession.isTaken()) return;
   if (options?.pushed) return await refreshOnce(false, null, options.pushed);
+  // Locked (push stream down): never read /api/state, whoever asks (resume, action follow-ups, reconcile loops).
+  if (connectionLock?.isLocked()) return;
   if (stateRefreshInFlight) {
     if (full && !stateRefreshInFlightFull) {
       await stateRefreshInFlight;
@@ -10764,7 +10765,7 @@ document.addEventListener('visibilitychange', async () => {
   } else {
     restartCombatDelivery();
     restartStatePolling({ immediate: !document.hidden });
-    if (!document.hidden)
+    if (!document.hidden && !connectionLock?.isLocked())
       await refresh({ full: false, latencyTrace: resumeTrace });
   }
   if (resumeTrace)
@@ -10845,6 +10846,7 @@ const statHoldTiming = Object.freeze({
 async function waitForState(predicate, timeoutMs = 4000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    if (connectionLock?.isLocked()) return null;
     const attemptStartedAt = performance.now();
     const state = await api('/api/state');
     if (predicate(state)) {
@@ -11673,8 +11675,10 @@ enter(initialEntryTrace).then(
   },
 ).catch((error) => {
   setAuthLoading(false);
-  paintLoginServerStatus(false);
-  $('#authError').textContent = LOGIN_DOWN_MESSAGE;
+  // Only network / timeout / 5xx mean "server down"; any other failure keeps its own message.
+  const serverDown = error?.code === 'SERVER_UNREACHABLE' || error?.status >= 500 || error?.name === 'TypeError';
+  if (serverDown) paintLoginServerStatus(false);
+  $('#authError').textContent = serverDown ? LOGIN_DOWN_MESSAGE : (error?.message || LOGIN_DOWN_MESSAGE);
   $('#loginSubmit').disabled = false;
 });
 function setItemActionNotice(message) {

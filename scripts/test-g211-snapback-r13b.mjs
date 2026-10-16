@@ -51,7 +51,7 @@ function fixture() {
     $: el, refresh: (arg) => { refreshes.push(arg); return Promise.resolve(); }, fillInventoryMetadata: () => {}, restartPositionPolling() {}, policyForInterest: () => ({ statePollMs: 5000 }),
     EventSource: class { constructor(url) { this.url = url; this.readyState = 1; this.listeners = {}; streams.push(this); } addEventListener(type, fn) { this.listeners[type] = fn; } close() { this.closed = true; this.readyState = 2; } },
     crypto: { randomUUID: () => 'tok' }, URL, encodeURIComponent, StateDelta: deltaContext.StateDelta,
-    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamRetryMs: 2000, stateStreamRetryTimer: null, stateStreamHeartbeatMs: 15_000, statePoll: null,
+    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamHeartbeatMs: 15_000, statePoll: null,
     stateStreamSession: deltaContext.StateDelta.createStreamSession(() => 'tok'), lastState: { character: { charId: 7 } }, connectionLock: null,
     applied: [],
   });
@@ -91,7 +91,7 @@ for (const [name, trigger] of Object.entries(triggers)) {
     assert.ok(roots.every((n) => n.inert === true && n.attrs['aria-hidden'] === 'true'), 'every root is inert + aria-hidden (nothing clickable or focusable)');
     assert.equal(h.el('#connectionLock').inert, false, 'the overlay itself stays interactive');
     assert.equal(h.el('#connectionLock').focused, true, 'focus moves to the overlay');
-    assert.equal(h.el('#connectionLockCount').textContent, '0');
+    assert.equal(h.el('#connectionLockCount').textContent, '1', 'first attempt is shown as 第 1 次, never 0');
     assert.equal(h.c.lastState.character.charId, 7, 'last data kept');
     assert.deepEqual(h.refreshes, [], 'no /api/state');
   });
@@ -113,17 +113,30 @@ test('lock: the guards drop clicks/keys outside the overlay while locked, and no
   assert.equal(inside.prevented, true, 'Tab inside the overlay keeps the focus trapped');
 });
 
-test('lock: the attempt counter updates with every reconnect attempt', () => {
+test('lock: the attempt number starts at 1 and counts up with every failed reconnect attempt', () => {
   const h = fixture();
   h.fire('full', FULL);
   h.streams.at(-1).onerror();
-  assert.equal(h.el('#connectionLockCount').textContent, '0');
+  assert.equal(h.el('#connectionLockCount').textContent, '1', 'shown as soon as the first attempt is scheduled');
   for (let n = 1; n <= 4; n += 1) {
-    retryTimers(h).at(-1).fn(); // the retry reopens the stream
+    retryTimers(h).at(-1).fn(); // the retry reopens the stream: still attempt n
     assert.equal(h.el('#connectionLockCount').textContent, String(n));
-    h.streams.at(-1).onerror(); // and it fails again
+    h.streams.at(-1).onerror(); // it fails again: attempt n + 1 is scheduled
+    assert.equal(h.el('#connectionLockCount').textContent, String(n + 1));
   }
   assert.equal(lockHidden(h), false);
+});
+
+test('texts: title, subtitle and login message are exactly the ruling (code points)', () => {
+  const cp = (t) => [...t].map((ch) => ch.codePointAt(0).toString(16)).join(' ');
+  const title = html.match(/id="connectionLockTitle">([^<]*)</)?.[1];
+  assert.equal(cp(title), cp('與伺服器的連線中斷'));
+  const sub = html.match(/id="connectionLockText">(.*?)<\/p>/)?.[1];
+  assert.equal(cp(sub), cp('正在重新連線…（第 <span id="connectionLockCount">1</span> 次）'));
+  assert.ok(sub.includes('\u2026') && sub.includes('\uFF08') && sub.includes('\uFF09'));
+  const msg = appSource.match(/const LOGIN_DOWN_MESSAGE = '([^']*)'/)?.[1];
+  assert.equal(cp(msg), cp('無法連上伺服器，請稍後再試'));
+  assert.ok(msg.includes('\uFF0C'));
 });
 
 test('lock: backoff doubles 1,2,4,8,16 then caps at 30 s, each +0..50% jitter; zero polling in between', () => {
@@ -299,7 +312,94 @@ test('layout: overlay is full-viewport with wrapping text and no horizontal scro
   assert.match(css, /@keyframes connection-lock-dot/);
   assert.match(html, /id="connectionLock"[^>]*role="alertdialog"[^>]*aria-modal="true"[^>]*tabindex="-1"/);
   assert.match(html, /id="connectionLockTitle"/);
-  assert.match(html, /id="connectionLockText">[^<]*<span id="connectionLockCount">0<\/span>/);
+  assert.match(html, /id="connectionLockText">[^<]*<span id="connectionLockCount">1<\/span>/);
+});
+
+// B2: while locked nothing reads /api/state, whoever asks.
+function lockedReaders() {
+  const urls = [], handlers = [];
+  const state = { locked: true };
+  const c = vm.createContext({
+    connectionLock: { isLocked: () => state.locked }, stateRefreshInFlight: null, stateRefreshInFlightFull: false,
+    stateStreamSession: { isTaken: () => false, generation: () => 0, isRejected: () => false },
+    stateDeltaClient: { version: () => 0, authoritative: (x) => x }, currentWebInterest: () => 'COMBAT_PAGE',
+    api: async (url) => { urls.push(url); return { startedAt: 0, needsCharacter: true }; },
+    lastState: { grindTarget: { mapId: 'zz' } }, Date, performance, setTimeout, Promise,
+    authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE', COMBAT_PAGE: 'COMBAT_PAGE' },
+    $: () => ({ classList: { contains: () => false }, textContent: '' }), restartPositionPolling() {}, clearInterval() {}, setInterval: () => 1, statePoll: null,
+    policyForInterest: () => ({ statePollMs: 5000 }), openStateStream() {}, closeStateStream() {}, show() {},
+    mergeDashboardState: (a, b) => b, applyCombatStreamState() {}, window: { dispatchEvent() {} }, Event: class {},
+    document: { hidden: false, addEventListener: (type, fn) => handlers.push(fn) },
+    reportWebActivityPresence() {}, reportWebPresence: async () => {}, beginLatencyInteraction: () => null, completeLatencyInteraction() {},
+    webLatencyTrace: {}, restartCombatDelivery() {}, combatStreamAvailable: () => false, recoverCombatStream: async () => {},
+  });
+  vm.runInContext(slice('function restartStatePolling(', 'async function pollEvents'), c);
+  vm.runInContext(slice('async function refreshOnce(', '// A wire-only slot'), c);
+  vm.runInContext(slice('async function reconcileFarmTargetAfterNonJsonResponse(', 'function '), c);
+  vm.runInContext(slice('async function waitForState(', 'async function waitForLive'), c);
+  vm.runInContext(slice("document.addEventListener('visibilitychange', async () => {", "window.addEventListener('pagehide'"), c);
+  return { c, urls, state, handlers };
+}
+
+test('lock: restartStatePolling immediate / refresh / refreshOnce while locked request no /api/state', async () => {
+  const h = lockedReaders();
+  vm.runInContext('restartStatePolling({ immediate: true })', h.c);
+  await vm.runInContext('refresh({ full: false })', h.c);
+  await vm.runInContext('refreshOnce(false)', h.c);
+  assert.deepEqual(h.urls, [], 'zero /api/state while locked');
+  h.state.locked = false;
+  await vm.runInContext('refresh({ full: false })', h.c);
+  assert.equal(h.urls.length, 1, 'control: an unlocked refresh does read /api/state');
+});
+
+test('lock: the real visibilitychange (resume) handler reads no /api/state while locked, and does when unlocked', async () => {
+  const h = lockedReaders();
+  assert.equal(h.handlers.length, 1);
+  await h.handlers[0]();
+  assert.deepEqual(h.urls, [], 'resume while locked: zero /api/state');
+  h.state.locked = false;
+  await h.handlers[0]();
+  assert.ok(h.urls.length >= 1, 'control: an unlocked resume reads /api/state');
+});
+
+test('lock: an action finally refresh() / waitForState / reconcile loop request no /api/state while locked', async () => {
+  const h = lockedReaders();
+  await vm.runInContext('(async () => { try { throw new Error("x"); } catch {} finally { await refresh({ full: false }); } })()', h.c);
+  assert.equal(await vm.runInContext('waitForState(() => false, 300)', h.c), null);
+  assert.equal(await vm.runInContext("reconcileFarmTargetAfterNonJsonResponse('m', 300)", h.c), null);
+  assert.deepEqual(h.urls, [], 'zero /api/state while locked');
+  h.state.locked = false;
+  await vm.runInContext('waitForState(() => true, 300)', h.c);
+  assert.equal(h.urls.length, 1, 'control: an unlocked waitForState does read');
+});
+
+test('lock: api() refuses a GET /api/state while locked (belt for any other reader)', async () => {
+  const calls = [];
+  const c = vm.createContext({
+    stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/' }, globalThis: {},
+    setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false }, parseServerTiming: () => [],
+    fetch: async (url) => { calls.push(url); return { ok: true, status: 200, headers: { get: () => 'application/json' }, text: async () => '{}' }; },
+  });
+  vm.runInContext(slice('let connectionLock = null;', 'const characterBaseStatKeys'), c);
+  vm.runInContext('connectionLock = { isLocked: () => true }', c);
+  await assert.rejects(() => vm.runInContext("api('/api/state?view=lean')", c), /連線中斷/);
+  assert.deepEqual(calls, []);
+  await vm.runInContext("api('/api/session')", c);
+  assert.deepEqual(calls, ['/api/session']);
+});
+
+test('login: a non-network initial-entry error keeps its own message; network/timeout/5xx use the down message', async () => {
+  const m = appSource.match(/\.catch\(\(error\) => \{\s*setAuthLoading\(false\);[\s\S]*?\n\}\);/)?.[0];
+  assert.ok(m, 'initial entry catch');
+  for (const [error, down] of [[Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' }), true], [Object.assign(new Error('x'), { status: 503 }), true], [new TypeError('f'), true], [new Error('角色資料尚未完整，請重試登入'), false]]) {
+    const els = new Map();
+    const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', disabled: true }).get(s);
+    const lights = [];
+    const c = vm.createContext({ $, setAuthLoading() {}, paintLoginServerStatus: (v) => lights.push(v), LOGIN_DOWN_MESSAGE: 'DOWN', Promise, failure: error });
+    await vm.runInContext(`Promise.reject(failure)${m}`, c);
+    assert.equal($('#authError').textContent, down ? 'DOWN' : error.message);
+    assert.deepEqual(lights, down ? [false] : []);
+  }
 });
 
 // Real layout check in headless Chrome (skipped where Chrome is not installed): static fixture = the real styles.css + the

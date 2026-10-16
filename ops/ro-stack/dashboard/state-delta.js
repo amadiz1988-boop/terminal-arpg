@@ -307,19 +307,20 @@
     };
   }
 
-  // The push stream dropped (error/close/gone/degraded): the screen is locked until a full arrives again. Counts reconnect
-  // attempts for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
+  // The push stream dropped (error/close/gone/degraded): the screen is locked until a full arrives again. Tracks the current
+  // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000, onChange = () => {}, onTimeout = () => {} } = {}) {
     let locked = false, attempts = 0, timer = null;
     return {
       lost() {
-        if (locked) return false;
-        locked = true; attempts = 0;
+        // Already locked: a reconnect attempt failed and the next one is being scheduled (attempt number N+1).
+        if (locked) { attempts += 1; onChange({ locked, attempts }); return false; }
+        // First drop: the first reconnect attempt (number 1) is scheduled at once, so the text never says 0.
+        locked = true; attempts = 1;
         timer = setTimer(() => { timer = null; if (locked) onTimeout(); }, deadlineMs);
         onChange({ locked, attempts });
         return true;
       },
-      attempt() { if (!locked) return; attempts += 1; onChange({ locked, attempts }); },
       restored() {
         if (!locked) return false;
         locked = false; attempts = 0; clearTimer(timer); timer = null;
