@@ -3866,7 +3866,6 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     if (['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(receipt?.status)) stopDispatchUnknown = false;
     if (receipt?.status !== 'CONFIRMED') {
       const error = new HttpError(409, receipt?.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
-      if (['REJECTED', 'FAILED', 'CANCELLED'].includes(receipt?.status)) await clearUnqueuedIntent();
       throw error; // A refused stop remains the durable result of this request id.
     }
     if (!Number.isSafeInteger(receipt.resultingRevision))
@@ -3901,11 +3900,9 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     const prepare = async () => {
       try { return await work(); }
       catch (error) {
-        // Only explicit preparation refusals qualify; transport/settling errors stay protected.
-        if ([409, 503].includes(error?.statusCode) &&
-            ['SERVER_AGENT_REQUIRED', 'WORLD_MAP_BUSY', 'revision_conflict',
-              'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT', 'MANUAL_TRAVEL_REVISION_UNAVAILABLE'].includes(error.message))
-          error.manualTravelUnqueued = await clearUnqueuedIntent() === true;
+        // Every preparation exit checks evidence while still owning the character fence.
+        // Unknown/in-flight work is protected by the check, regardless of error code.
+        error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
         throw error;
       }
     };

@@ -510,6 +510,84 @@ for (const failure of ['BUSY_MODE', 'BUSY_STANDBY', 'REVISION_CONFLICT', 'TIMEOU
 }
 console.log(JSON.stringify({result:'PASS', otherFenceRejectionRecovery:6}));
 
+// Review A/B: a NEW automatic request recovers with both retained and rebuilt coordinators.
+for (const failure of ['STALE_IDLE', 'CONFIRMED_STOP_REVISION'])
+for (const rebuild of [false, true]) {
+  const combat = failure === 'CONFIRMED_STOP_REVISION';
+  const server = await post({expose:true, mode:combat ? 'AUTO_FARM' : 'PERSISTENT_IDLE',
+    phase:combat ? 'COMBAT' : 'IDLE'});
+  const {context} = server, rejectedId = randomUUID();
+  const readController = context.readCharacterControllerStatus, readLive = context.readPersistentAgentLiveStatusRow;
+  const clear = context.clearPersistedRelocation;
+  let reads = 0, polls = 0, clears = 0;
+  context.clearPersistedRelocation = async (...args) => {
+    assert.equal(context.farmOperations.owns(2), true, 'cleanup remains inside character fence');
+    clears++;
+    return clear(...args);
+  };
+  context.readCharacterControllerStatus = async (...args) => {
+    const current = await readController(...args);
+    if (combat && ++reads === 3) server.setController('prontera', current.revision + 1);
+    return combat && reads === 3 ? {...current, revision:current.revision + 1} : current;
+  };
+  context.readPersistentAgentLiveStatusRow = async (...args) => {
+    const live = await readLive(...args);
+    return combat ? live : {...live, ageMs:16000};
+  };
+  context.sleep = async () => { polls++; }; // Execute all settlement polls with isolated transport.
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId:rejectedId, preservePendingTeleport:true}),
+    error => error.statusCode === 409 && error.message ===
+      (combat ? 'revision_conflict' : 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT'));
+  assert.equal(clears, 1);
+  assert.equal(server.marker(), null);
+  assert.equal(server.commands.length, combat ? 1 : 0);
+  if (combat) {
+    assert.equal(server.commands[0].action, 'stop_farm');
+    assert.equal(server.commands[0].status, 'CONFIRMED');
+    assert.equal(server.commands[0].resultingRevision, 8);
+  } else assert.equal(polls, 39);
+  context.readCharacterControllerStatus = readController;
+  context.readPersistentAgentLiveStatusRow = readLive;
+  if (rebuild) {
+    context.farmOperations = createFarmOperationLifecycle();
+    runInNewContext('teleportRequests.run = createTeleportRequestDedupe().run', context);
+  }
+  const recoveryId = randomUUID();
+  assert.notEqual(recoveryId, rejectedId);
+  const result = await server.post({mapId:'g8l_hub', requestId:recoveryId, preservePendingTeleport:true});
+  assert.equal(result.statusCode, 202);
+  assert.equal(result.body.reason, 'WORLD_MAP_TELEPORT_QUEUED');
+  assert.equal(server.commands.at(-1).commandId, recoveryId);
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1);
+  assert.equal((await server.post({mapId:'g8l_hub', requestId:recoveryId,
+    preservePendingTeleport:true})).statusCode, 202);
+  assert.equal(server.commands.filter(row => row.action === 'world_map_teleport').length, 1, 'recovery dedupes');
+}
+console.log(JSON.stringify({result:'PASS', settlementNewRequestRecovery:4}));
+
+// Unlisted failures must use the same evidence gate, preserving the original error.
+for (const failure of [new HttpError(409, 'new_preparation_rejection'),
+  new HttpError(503, 'new_reader_failure'), new Error('reader_failed')]) {
+  const server = await post({expose:true});
+  const {context} = server, readLive = context.readPersistentAgentLiveStatusRow;
+  const clear = context.clearPersistedRelocation;
+  let clears = 0;
+  context.clearPersistedRelocation = async (...args) => {
+    assert.equal(context.farmOperations.owns(2), true);
+    clears++;
+    return clear(...args);
+  };
+  context.readPersistentAgentLiveStatusRow = async () => { throw failure; };
+  await assert.rejects(server.post({mapId:'g8l_hub', requestId:randomUUID()}), error => error === failure);
+  assert.equal(clears, 1);
+  assert.equal(server.marker(), null);
+  assert.equal(server.commands.length, 0);
+  context.readPersistentAgentLiveStatusRow = readLive;
+  assert.equal((await server.post({mapId:'g8l_hub', requestId:randomUUID(),
+    preservePendingTeleport:true})).statusCode, 202);
+}
+console.log(JSON.stringify({result:'PASS', unlistedPreparationRejectionRecovery:3}));
+
 // A stop send/receipt failure is unknown even if a subsequent lookup finds no row.
 for (const failure of ['SEND', 'RECEIPT']) {
   const server = await post({expose:true, mode:'AUTO_FARM'});
