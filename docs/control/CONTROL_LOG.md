@@ -1,3 +1,5 @@
+[2026-10-16 12:00 +08] G8L-211 RULING（使用者 10:59；專案管家 ~12:00 更正，作廢專案管家 11:58「背景照算」）：背景分頁暫停 30 秒計時、不重連；回到前景先重連一次，失敗才開始 30 秒倒數。另：delta 預設開啟；舊 5 秒全量重讀只留到第 8 步當退路，正常觀看者不可走舊路徑；V1 讀取放大與 41 筆約 2.7s 在 V1 過渡期標為例外；方向第 3、6 條驗收以 V2 開啟後正式機實測為準；延遲門檻維持 1 秒（不可放寬到 3.4s）。
+
 [2026-10-16 12:10 +08] G8L-257 對齊清單新增（專案管家 11:54 中控核對）：(1) 修掉 prod ops\ro-stack\restart-map.ps1 的 OLD_MAP_PID_REUSED 誤報；(2) 停用舊的 g231 restart helper（E:\codex-task-data\g231-deploy\new\restart-map.ps1；不刪檔）。
 
 [2026-10-16 12:10 +08] G8L-211 CORRECTION r14d 重複 Linear START：fc1a619e（createdAt 11:54:06 +08）與 a4a20ad2（createdAt 11:54:26 +08）。有效為較早的 fc1a619e（與 clog 5ddbe25a「Hidden-tab timer unchanged」一致）。後則 a4a20ad2 內容不同且寫「30 s timer keeps running (PM 11:59)」，該說法已被專案管家 ~12:00 作廢（改回使用者 10:59），故 a4a20ad2 作廢。
