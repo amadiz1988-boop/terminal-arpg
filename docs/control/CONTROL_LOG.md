@@ -1,3 +1,7 @@
+## 2026-10-16 08:55:44 (UTC+8) G8L-211 START r9 (PR #211, on 9979dcdc): cold whitelist ruling + Codex round-3
+
+主動通知討論 08:54: keep NOT refreshing updatedAt/freshness/authoritativeAt; remove supplyCycle and questRuntime from cold whitelist (server strip + client filter); transitional reload never touches state (補給中/待機中, start/stop buttons). Codex r3 on 3a131c8f: (1) kills/exp/level update via 30 s cold reload while viewed, test; (2) command hints linger -> cid-less wake reloads every hinted char; wake only the changed char, clear hint at command end, overlapping multi-char test; (3) hint deleted at 10 s but command waits up to 12 s; keep hint until command ends, late-result test; (4) OFFLINE shows 離線 -> 待機中 per 07:53 ruling, test. Sonnet 5.5 medium fix, Opus 5.5 medium verify. One push, no force, no merge/deploy/reviews.
+
 ## 2026-10-16 08:54:45 (UTC+8) G8L-211 START r9 cold whitelist ruling (PR #211, on 9979dcdc)
 
 主動通知討論 08:54: keep NOT refreshing updatedAt/freshness/authoritativeAt; remove supplyCycle (whole) and questRuntime from cold whitelist on server strip and client filter. Transitional reload must never touch state (補給中/待機中 labels, start/stop buttons). Tests: cold events cannot change state label or buttons. Update notify-wire-protocol.md. Sonnet 5.5 medium fix, Opus 5.5 medium verify. Same branch, no force, no merge/deploy/reviews.
