@@ -154,7 +154,7 @@ export const SERVER_ALLOWLIST = Object.freeze([
   'server-timer::ops/ro-stack/state-sse.mjs::viewer.trailing = setTimeout(() => {',
   // The per-viewer reread: legacy / hub-down viewers reload every refreshMs (5 s); pushed viewers with a healthy hub never do (only a pending full).
   // TRANSITIONAL G8L-211 step6-remove: counted and flagged; the step 8 removal patch must delete the line and this entry.
-  'server-transitional::ops/ro-stack/state-sse.mjs::if (!(now - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove',
+  'server-transitional::ops/ro-stack/state-sse.mjs::if (!(current - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove',
   'server-reread::ops/ro-stack/state-sse.mjs::const periodic = !(viewer.delta && this.relay?.healthy) && now - viewer.lastLoadAt >= this.refreshMs;',
 ]);
 

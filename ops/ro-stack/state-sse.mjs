@@ -171,6 +171,7 @@ export class StateSseBroker {
     this.coldReloadMs = Number.isFinite(Number(coldReloadMs)) ? Math.max(COLD_RELOAD_MIN_MS, Number(coldReloadMs)) : COLD_RELOAD_MIN_MS;
     this.coldAt = new Map(); // TRANSITIONAL G8L-211 step6-remove: characterId -> last cold-field refresh time
     this.coldBusy = new Set(); // TRANSITIONAL G8L-211 step6-remove
+    this.bodyGen = new Map(); // TRANSITIONAL G8L-211 step6-remove: characterId -> count of fulls/body loads; a cold read that straddles one is dropped
     this.lastCheckAt = 0;
     this.reportedMisses = new Map();
     relay?.onEvent((event) => this.publish(event));
@@ -406,6 +407,7 @@ export class StateSseBroker {
     viewer.wantFull = null;
     viewer.gone = false;
     viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
+    this.bumpBodyGen(viewer.characterId); // TRANSITIONAL G8L-211 step6-remove
     viewer.fullId = mirror.epoch + ':' + mirror.seq;
     viewer.lastSuccessAt = this.clock();
     if (viewer.body) viewer.hash = stateHash(viewer.body);
@@ -642,12 +644,15 @@ export class StateSseBroker {
   // character's viewers as a `cold` event. No viewers, no read; one character's read never reaches another character's viewers.
   async coldReloads(now) {
     if (!this.relay?.healthy) return;
-    for (const [characterId, at] of [...this.coldAt]) {
-      if (!(now - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove
+    for (const characterId of [...this.coldAt.keys()]) {
+      // The time and coldAt are read again here: an earlier await in this loop (or an overlapping tick) may have moved them.
+      const current = this.clock(), at = this.coldAt.get(characterId) ?? current;
+      if (!(current - at >= this.coldReloadMs) || this.coldBusy.has(characterId)) continue; // TRANSITIONAL G8L-211 step6-remove
       const viewers = [...(this.byCharacter.get(characterId) ?? [])].filter((viewer) => viewer.delta && !viewer.closed && !viewer.gone && !viewer.wantFull);
       if (!viewers.length || this.activeLoads >= this.maximumConcurrentLoads) continue;
-      this.coldAt.set(characterId, now);
+      this.coldAt.set(characterId, current);
       this.coldBusy.add(characterId);
+      const gen = this.bodyGen.get(characterId) ?? 0;
       this.activeLoads += 1;
       let timer;
       try {
@@ -659,9 +664,11 @@ export class StateSseBroker {
           }),
         ]);
         if (result?.status !== 200 || Number(result.body?.character?.charId) !== characterId) continue;
+        if ((this.bodyGen.get(characterId) ?? 0) !== gen) continue; // a newer full/body arrived during the read: this one is older
         const cold = coldFields(result.body);
         if (!cold) continue;
         this.metrics.coldReloads += 1;
+        for (const viewer of this.byCharacter.get(characterId) ?? []) if (viewer.body) this.mergeCold(viewer, cold);
         const frame = encodeSseEvent({ event: 'cold', data: { v: 1, t: 'cold', cid: characterId, ts: this.clock(), c: cold } });
         for (const viewer of this.byCharacter.get(characterId) ?? []) if (viewer.delta && !viewer.closed && !viewer.gone) this.write(viewer, frame);
       } catch {
@@ -673,6 +680,37 @@ export class StateSseBroker {
         this.pumpLoads();
       }
     }
+  }
+
+  bumpBodyGen(characterId) { // TRANSITIONAL G8L-211 step6-remove
+    this.bodyGen.set(characterId, (this.bodyGen.get(characterId) ?? 0) + 1);
+  }
+
+  // TRANSITIONAL G8L-211 step6-remove: keep the cached body in step with an accepted cold event, so a later hotFull
+  // does not bring the old values back. Only the whitelisted fields; hot and protected fields are never touched.
+  mergeCold(viewer, cold) {
+    const body = viewer.body;
+    const hashed = viewer.hash === stateHash(body);
+    for (const key of Object.keys(cold)) {
+      if (key === 'character' || key === 'derived') {
+        if (body[key] && typeof body[key] === 'object') Object.assign(body[key], cold[key]);
+      } else if (key === 'domainRevisions') {
+        const merged = { ...(body.domainRevisions ?? body.derived?.domainRevisions), ...cold.domainRevisions };
+        body.domainRevisions = merged;
+        if (body.derived && typeof body.derived === 'object') body.derived.domainRevisions = merged;
+      } else if (key === 'items') {
+        for (const list of [body.inventory, body.derived?.inventory]) {
+          if (!Array.isArray(list)) continue;
+          for (const item of cold.items) {
+            const target = list.find((entry) => (entry?.inventoryIndex ?? entry?.i) === item.inventoryIndex && (entry?.itemId ?? entry?.id) === item.itemId);
+            if (target) Object.assign(target, item.detail);
+          }
+        }
+      } else if (COLD_TOP_KEYS.includes(key) && key !== 'items') {
+        body[key] = cold[key];
+      }
+    }
+    if (hashed) viewer.hash = stateHash(body);
   }
 
   // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
@@ -801,6 +839,7 @@ export class StateSseBroker {
         return;
       }
       viewer.body = result.body;
+      this.bumpBodyGen(viewer.characterId); // TRANSITIONAL G8L-211 step6-remove
       if (this.coldAt.has(viewer.characterId)) this.coldAt.set(viewer.characterId, this.clock()); // TRANSITIONAL G8L-211 step6-remove: a full body already carries the cold fields
       const hash = stateHash(result.body);
       const frames = this.metrics.frames;
