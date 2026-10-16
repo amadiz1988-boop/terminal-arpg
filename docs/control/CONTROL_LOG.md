@@ -1,3 +1,7 @@
+## 2026-10-16 17:06:15 (UTC+8) G8L-211 REVIEW START rv-native-55-r8 Native PR #55 batch 1 head=c486fa54 model=gpt-6.1-sol effort=high
+
+Dual review (logic + perf, 2 separate codex exec), read-only, hidden, fresh detached worktree E:\codex-task-data\rv-native-55-r8\wt at remote head c486fa5419b380a08db57dd6854279e74c640557 (ls-remote match). Authorized by 專案管家 17:05. Scope only e2608923..c486fa54: a4013da (arm no whole-heap compact), 8fb2583 (forget via IMMEDIATE budget), 249e52d (final PHASE after resident=false), c486fa5 (final PHASE on chase stop) = r7 items 1/2/3/5. Per item FIXED/NOT; new BLOCKERs fail, other new findings go to next batch. Pass = both pass. Local verification (CI down): MSBuild exit 0, Test-PaNotify 3 rounds 11130/0, BudgetSource 37/0, WireSource 190/0; N=1000 reconnect full p95 ~3.85 s, first 300 ms. No push/merge/deploy.
+
 ## 2026-10-16 17:05:13 (UTC+8) G8L-211 START Native PR #55 M1 SUPPLY phase model=claude-sonnet-5-5 medium (fix s13) / claude-opus-5-5 medium (verify)
 
 Base c486fa5. M1_SUPPLY_BEGIN live_runtime_phase reported DEATH_TOWN_MAINTENANCE/INVENTORY_MAINTENANCE/NAVIGATING instead of SUPPLY; fix: SUPPLY for the whole supply route, immediate changed-field push, FARMING on return. Test fails before / passes after. One commit. Safety net untouched.
