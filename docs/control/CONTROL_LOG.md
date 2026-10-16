@@ -1,3 +1,8 @@
+G8L-211: #55 RECONNECT-STRESS BEFORE START 8af6183a N=100/500/1000 model=gpt-6.1-sol effort=high
+- time: 2026-10-16 13:23 Taipei
+- local simulated map-server only (separate worktree, non-prod ports); prod 39112 untouched; no push
+- auth: 專案管家 13:21 relaying 主動通知討論
+
 ### 2026-10-16 13:16:22 +08 G8L-211: #55 r4 L1/L2 START model=gpt-6.1-sol effort=high 分工：Codex 負責 L1/L2；Claude 13:30 後從此 HEAD 接 P1/P2/live-position；不同時改同一檔案
 - Base: pushed #55 head 8af6183a (fix/G8L-211-step6-native). Claude has unpushed local e347502 (backup/g211-r6-e347502, L1+L2+P1+P2): not pushed, not modified; only its L1 (survival.inc) and L2 (persistent_agent.cpp NAVIGATION_COMPLETE) parts ported here as reference. Worktree E:\codex-task-data\g211-55-l1l2\wt.
 
