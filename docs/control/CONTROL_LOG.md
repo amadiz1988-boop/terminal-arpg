@@ -1,3 +1,20 @@
+## 2026-10-17 00:39:12 UTC+8 | G8L-211 | PR #221 POST219 RESULT
+
+model=gpt-6.1-sol effort=high；依 E:/codex-task-data/g221-post219/run.ps1 的 codex exec 命令列。
+分支：fix/G8L-211-rca-web；已知工作提交 037b8330554acee5d8957ae118f6a511a07ebb87。
+工作：完成 PR #221 被 #219 阻擋的四項前端收尾。I-08 共用同次 controller actions/blockers 並直接套用 409 controller；I-10 接一般傳送 command 的 REJECTED/FAILED/CANCELLED 終態與既有 onStage，保留其他 holder 並顯示 reasons；I-07 entry 呼叫既有 setServices；I-05 沿用 #219 的 409 停重試並補 VM 測試，LOG／戰鬥 renderer 留給 #222。
+來源：origin/main 71fe7e64 以 no-ff 合併，merge 494c7d13251caf16e772b3327f949a61f352c79a，無衝突；I-08 535ecf441、I-10 60a296d7b、I-07 2cd6f2342、I-05 a999655dc；驗證修正 037b8330554acee5d8957ae118f6a511a07ebb87。
+推送：origin/fix/G8L-211-rca-web 已一般推送至 037b8330554acee5d8957ae118f6a511a07ebb87，ls-remote 與本機 HEAD 一致。產品來源無未推送項目，工作樹乾淨；沒有 force、rebase、amend、推送 main、開／合 PR。
+測試：RCA 26 PASS；notify 44 檔 398 tests，397 PASS／1 SKIP／0 FAIL，133479.4524 ms；main 基底 372 tests，370 PASS／1 SKIP／1 FAIL（既有 identified wake timeout），本分支新增失敗 0。Browser 禁令以名稱排除 5 個 Chrome 案例；另 1 SKIP 為未設定 Native harness。
+測試：Vitest 本分支及 main 均 23 檔／326 PASS；變更檔 lint 本分支 141 errors／main 146 errors，新錯誤 0，兩邊 exit 1 如實保留。no-state-polling unexpectedCount=0；17 個變更檔依 canonical R5 規則全部 PASS，app.js 11794/11811 行；git diff --check PASS。
+驗證修正：review5 VM fixture 載入真實共用 helper，I-10 測試表達式修正；25 項定向重播與完整 notify 已通過。基底 overlay 僅處理文字原始碼，LFS 資產由現有 checkout 讀取；最終 Vitest 基底重跑通過。首輪失敗證據均保留，未宣稱首輪通過。
+限制：本輪是 SOURCE／離線測試交付，玩家 Browser／正式驗收未執行；首頁載入、API p50/p95、玩家操作反應、long task／掉幀 NOT_MEASURED；完整功能 DONE=NO。沒有新增 DB、輪詢、/api/events、/api/state 補洞、計時重抓或改遊戲數值／掉落／價格。
+輸出：E:/codex-task-data/g221-post219/STATUS.md 及測試證據；done.txt 於完成報告核對後寫入。測試相依重用既有 node_modules junction，未下載套件、未另開 worktree／runtime。
+下一步：交回已推送 PR #221 來源與 STATUS 供既定審查；本輪無部署授權，不續做部署或完整 LOG。
+部署：未執行；Browser、正式 DB／map／notify／Production 全未操作。
+本筆日誌自身尚未提交／推送；最終 SHA、推送及 Linear 同步結果於對話與 STATUS.md 回報。
+待決策：無；全專案進行中分支數未確認。
+
 ## 2026-10-17 00:38:47 (UTC+8) G8L-211 PUSH START fix/G8L-211-cmd-wake-latency head 078d3a398daa0e12dbaba001dbdf08995e88e6f7 (new branch from main d6ec39bc) model=claude-sonnet-5-5 medium (fix s26)
 
 Native: command completion sends that char's coalesced fields via IMMEDIATE lane (expedite). Red before 12 fails; sim latency p50 343->0 ms. Verify: MSBuild EXIT 0; Test-PaNotify x3 12325/0; Budget 47/0; Wire 198/0; result-notification PASS; contract 910.
