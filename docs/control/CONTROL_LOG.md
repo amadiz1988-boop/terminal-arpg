@@ -1,3 +1,7 @@
+## 2026-10-16 20:54:54 (UTC+8) G8L-211 PUSH START Native fix/G8L-211-native-resume (new branch) e5a39304..e7faa18 model=claude-sonnet-5-5 medium (fix s16) / claude-opus-5-5 medium (verify v9 PASS)
+
+RESUME <cid> <token> [<seq>] handled as SUB; foreign token -> TAKEN to requester, no full; malformed ignored. Fail-before on e5a39304: test_tcp_resume 13 failed (11165/13). HEAD: Build exit 0; Test-PaNotify x3 11178/0; BudgetSource 37/0; WireSource 190/0; result-notification PASS; contract 910. Contract md has no command table (header protocol comment updated). Normal push of a new branch; PR to main next.
+
 ## 2026-10-16 20:41:32 (UTC+8) G8L-211 START Native hub accepts RESUME (fix 1, approved 20:40) model=claude-sonnet-5-5 medium (fix s16) / claude-opus-5-5 medium (verify)
 
 New branch fix/G8L-211-native-resume from origin/main e5a39304. RESUME <cid> <token> [<seq>] = SUB; other token owns -> TAKEN, no full; malformed ignored. Fail-before tests first. Web, SUPPLY, safety net untouched. PR to main after local verification.
