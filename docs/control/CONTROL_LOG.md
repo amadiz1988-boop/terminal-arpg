@@ -1,3 +1,6 @@
+G8L-211 NATIVE PR #60 RE-REVIEW START (model=gpt-6.1-sol effort=high)
+Hidden Codex re-review (gpt-6.1-sol, effort=high, read-only) of Native PR #60 head 91b7fa52ac00ffefeddef4043a98090d74a04a89 (N-02..N-05; PR comment #issuecomment-6217078932). Scope: N-02 seq overflow ignored, N-03 same token latest connection takes over and an old connection can never take ownership back, regression tests incl. SUB/RESUME interleaving. Output E:\codex-task-data\rv-native-60-r2\REVIEW.md.
+
 ## 2026-10-16 21:59:02 (UTC+8) G8L-211 START PR #60 N-03 rule 'newest connection takes over, old cannot take back' + RCA I-04/I-05 answer model=claude-sonnet-5-5 medium (fix s19) / claude-opus-5-5 medium (verify; I-05 read-only i2)
 
 Base 91b7fa5 (remote head). Same-token RESUME from a newer connection takes over (old gets TAKEN); from an older connection gets TAKEN; different token TAKEN. A/B/N-02/N-04/N-05 already in 91b7fa5. ANSWER file E:\codex-task-data\g211-rca\ANSWER-native-I04-I05.md (I-04 rule table, I-05 code conclusion).
