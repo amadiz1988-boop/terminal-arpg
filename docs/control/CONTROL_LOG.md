@@ -1,3 +1,7 @@
+## 2026-10-16 12:32:57 (UTC+8) G8L-211 REVIEW START rv-native-55-r3 Native PR #55 head=8af6183a model=gpt-6.1-sol effort=high
+
+Dual review (logic + perf), read-only, fresh detached worktree E:\codex-task-data\rv-native-55-r3\wt at remote head 8af6183a720d925d2d1cd399c6f46db3e206a9ca (git fetch + ls-remote match), base origin/main c47084ff. Checks: r2 MAJORs 1-5 fixed; user 12:06 ruling (no re-read/poll path, safety net log-only, no run at 0 viewers, fixed budget); death/revive/nav end/target change no full; six directions. No push/merge/deploy.
+
 ## 2026-10-16 12:30:54 (UTC+8) G8L-211 PUSH RESULT Native PR #55 @8af6183a - PASS (START cf1d0c4d)
 
 Fast-forward 8e5a3f3..8af6183; origin ref = 8af6183a720d925d2d1cd399c6f46db3e206a9ca. Normal push, no force, branch contains main c47084ff. Before/after (Native, simulated clock): return-to-farm phase push never -> 0 ms; reconnect 200-slot bag never (0 records) -> same flush (199 records); patrol per pass at 1/100/1000/10000 viewers: base 0.05/6.6/101/890 us -> head 0.05/1.2/1.8/2.5 us; per-mark cost flat 1.4-2.6 us. Gaps: browser end-to-end timing not measured (no servers); web origin/main still maps gone to 離線 (web side). No merge/deploy/reviews.
