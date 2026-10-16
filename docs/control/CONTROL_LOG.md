@@ -1,3 +1,8 @@
+## 2026-10-16 09:52:31 (UTC+8) G8L-257 TEST RESULT 6-machine gacha spin + X (START 5990bb41) - NOT_RUN (harness errors, 0 spins); card stays In Progress
+- Tokens: GM item 60000 x150 to 150111 only, EXECUTED 09:31:40 (revision 599 -> 600), before FxOff2 09:32:28. Fixture is not needed again.
+- Spin run 1 (09:32-09:46) and run 2 (09:46-, still finishing on its own; my node process, no hard kill): every case failed in the harness (character select not re-entered; wrong machine selector, strict-mode on .pull). 0 gacha POSTs, so the tokens are untouched. These are harness bugs, not product FAILs.
+- Fix ready: E:\codex-task-data\g257-spin6\spin6c.mjs (machine chosen by the tab buttons, re-enters the game before each case). Relaunch after run 2 exits.
+
 ## 2026-10-16 09:49:51 (UTC+8) G8L-211 REVIEW START PR #55 Native step6 (head 7392e85c)
 
 雙審 Codex Sol 6.1 Ultra（邏輯＋效能），新唯讀 worktree E:\codex-task-data\rv-native-55\wt（detached 7392e85c），不動 g211-step6。審查含使用者 09:25 六條方向（不符＝MAJOR）與 V2 未載入指令結果不送 wake 是否需先修。輸出 E:\codex-task-data\rv-native-55\{logic,perf}\REVIEW.md。不合併。
