@@ -1,3 +1,8 @@
+## 2026-10-17 01:17 (Taipei) G8L-285 RESULT #222 修審查六項 (Codex 管家)
+- 視窗 g285-fix1 完成，一般 push：head 136c468d（1768e7cd confirmLiveOnce 改接推送終態；3a80094f replay 依 cursor 插入；44bbe553 上限只算 Native envelope；fe5653f8 aid=0 銜接；5ef9609c gap/漏推分列＋combat_unexplained_gap；aa20d8af 清死碼；9849c1c3、136c468d 只改測試）。
+- 測試：g285＋gameplay-log 39/0；notify 371 PASS/0 FAIL/1 SKIP；vitest 326/0；oxlint 新增 0；no-polling PASS。未用真 Native。
+- 下一步：sol-high 雙審查（logic＋perf）；PASS 才 MERGE START→合併，不部署。
+
 ## 2026-10-17 01:17 (Taipei) G8L-211 RESULT #221 修審查 F1/F2 (Codex 管家)
 - 視窗 g221-fix1 完成，一般 push：head 8c3d4785（F1 9a934033：落後 revision/跨 epoch 的 controller.actions 不再覆蓋較新 Native 狀態；F2 8c3d4785：QUEUED 沿原 commandId 等推送終態，解除按鈕並更新 automationNotice）。
 - 測試：RCA＋automation 28/0；notify 399 PASS/0 FAIL/1 SKIP；vitest 326/0；oxlint 新增 0；no-polling PASS；結構預算 PASS；diff --check PASS。
