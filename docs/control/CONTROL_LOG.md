@@ -1,3 +1,8 @@
+## 2026-10-16 11:02:29 (UTC+8) G8L-211 RESUME/START server-guard v3 (resumes PAUSE e01e3ecc; user 11:00 via 專案管家) model=gpt-6.1-sol effort=high (Codex exec, launched by Grok Bot executor)
+- Base: WIP local commits web 3078c035 / native bad18a79 (unpushed, --no-verify) to be squashed into one hook-passing commit per repo.
+- Scope (rAthena / original client, no invented rules): 1) per-character web command cap derived from a named rAthena conf key; native actions via rAthena's own delay checks. 2) commandId required on all web commands, duplicate executes once. 3) buy/sell zeny/weight via rAthena checks. 4) write routes reject superseded (taken-over) tabs. 5) move: server validates path, client waypoints not trusted. Plus native bypass list.
+- Web: PUSH START -> push -> PUSH RESULT -> PR 'G8L-211:'. Native: push only after #55 merges + rebase. Then dual review gpt-6.1-sol ultra (logic, perf). No merge/deploy. Codex live before launch: 4 (cap 2 for this item, 1 reserved for 211).
+
 ## 2026-10-16 11:01:34 G8L-257 REVIEW START ghost-island-rathena PR #56 @8378268 logic+perf model=gpt-6.1-sol effort=ultra out=E:\codex-task-data\g257-align\rv-56
 
 ## 2026-10-16 11:01:07 G8L-257 更正 PUSH RESULT 9f6988c1：remote 欄位空白是查詢指令路徑錯誤；實際 origin fix/G8L-257-prod-only-files = 837826806955 PASS
