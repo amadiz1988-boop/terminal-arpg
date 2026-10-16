@@ -1,3 +1,6 @@
+G8L-211 HOTFIX HF3 DEPLOY RESULT (model=gpt-6.1-sol effort=high)
+deploy id G8L211-HF3-121f9de-20261016-2015: RESULT DEPLOYED_VERIFIED at 20:15:52 Taipei. health 200, :8788 owner 36696, ACTIVE 79; 10-min watch E:\codex-task-data\g211-hotfix\deploy\watch3.log. 390px headed recheck on 150151 (wall0 20:20:00 Taipei, 70 s, 338 samples, every second title 待機中, no navigation): one GET /api/state + one /api/state-stream (no reconnect); LOG title 普隆德拉原野 08 (32, 180), never null; first-packet counters Lv 17/10, EXP 5,431/7,981, kills 0, deaths —, gained 121/91. Console: known 413 telemetry (fix next) and 9x 409 /api/combat-stream (investigating, no behavior change). Shots E:\codex-task-data\g211-measure\run-headed-390-hf3b\shot-5s/30s/65s.png.
+
 G8L-211 HOTFIX HF3 DEPLOY START (model=gpt-6.1-sol effort=high)
 deploy id G8L211-HF3-121f9de-20261016-2015 from merged main 121f9de37f2339d8e231b55057bebf4d13b42421 (PR #218). Only file differing from prod HF2: ops/ro-stack/dashboard.mjs (full /api/state branch spreads Native frame counters; review MAJOR fix, re-review PASS). prod 3B325D2A6287 -> 18E5A7E4AF97. Backup PROD\deploy-backups\G8L211-HF3-121f9de-20261016-2015\prev; detached worker; dashboard restart; dry run PASS.
 
