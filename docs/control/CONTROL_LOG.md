@@ -1,3 +1,5 @@
+[2026-10-16 11:40 +08] G8L-193 DEPLOY START item_db 49 NoConsume（箭/子彈）單項；檔 rathena\db\re\item_db.yml prod=3C90CDEA new=E699D8F9（main d2371a4/d3e7938）；備份只 item_db.yml -> E:\codex-task-data\g257-deploy-itemdb\prev；重啟 map（restart-map.ps1）；health 200 後用測試角色實測射擊不減量 model=gpt-6.1-sol effort=high
+
 [2026-10-16 11:37 +08] G8L-197 PUSH RESULT tag archive/fix/G8L-197-dashboard-supply-launch=d3929aa2 OK；Web PR #132 已關閉（未合併，分支保留），釋出 PR 名額給 server-guard（專案管家 11:31）
 
 [2026-10-16 11:36 +08] G8L-197 PUSH START tag archive/fix/G8L-197-dashboard-supply-launch -> d3929aa2（PR 名額：關 Web #132，分支保留，專案管家 11:31 同意） model=gpt-6.1-sol effort=high
