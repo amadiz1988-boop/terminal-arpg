@@ -1,3 +1,7 @@
+## 2026-10-16 09:34:05 (UTC+8) G8L-211 RESULT r11 fix/G8L-211-position-snapback fcdc7b00..6c0cfd4c (same r10 cycle, START 67c33e01; user 09:25 safety-net rule added after the r10 push)
+
+Fast-forward, no force. Safety net now only compares + logs STATE_SSE_SAFETY_MISS + counts: removed requireFull('safety-miss'), relay.requestSnapshot and dirty marking. New test (miss -> zero events to any viewer) fails on fcdc7b00, passes after. Sonnet 5.5 medium fix, Opus 5.5 medium verify PASS. notify 207/207, lint 0, vitest 310/310. No merge/deploy/reviews.
+
 ## 2026-10-16 09:32:56 (UTC+8) G8L-112 RESULT voice retest after Native bf50202c: PASS. Run C:\Users\Administrator\step5-runs\g112-fx-092937 (16 screenshots). 1280: A->B send PASS, B receive+playback PASS (and B->A PASS). 390: A->B send PASS, B receive+playback PASS (and B->A PASS). Receipts CONFIRMED with recipients: 9947eb9f/89dc8f71 150111->[150123], bc5ecc21/546b6e37 150123->[150111], addressedCount 1 (no real player). Warp g8l_hub 4,1 / 4,2, 0 other chars within 9 cells (150075 at 20,30). With the 390 buy PASS (g112-fx-083426), all G8L-112 close conditions met -> Done. G8L-154: main deploy-item.ps1 -RunDir PASS twice (FxOn2, FxOff2).
 
 ## 2026-10-16 09:32:46 (UTC+8) G8L-112 DEPLOY RESULT FxOff2: PASS. deploy-item.ps1 (main) result.txt=PASS: copied F158C85F, restart-dashboard ok=True 4.2s (old pid 35684) at 09:32:28, check udp39111 node / health ok=true / rollout on. GM POST 503 fixture_transport_disabled; /api/health 200 (09:32:35). Fixture ON 09:28:52 -> OFF 09:32:28 (3m36s).
