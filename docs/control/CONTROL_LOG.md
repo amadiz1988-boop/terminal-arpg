@@ -1,3 +1,6 @@
+G8L-211 HOTFIX HF3 DEPLOY START (model=gpt-6.1-sol effort=high)
+deploy id G8L211-HF3-121f9de-20261016-2015 from merged main 121f9de37f2339d8e231b55057bebf4d13b42421 (PR #218). Only file differing from prod HF2: ops/ro-stack/dashboard.mjs (full /api/state branch spreads Native frame counters; review MAJOR fix, re-review PASS). prod 3B325D2A6287 -> 18E5A7E4AF97. Backup PROD\deploy-backups\G8L211-HF3-121f9de-20261016-2015\prev; detached worker; dashboard restart; dry run PASS.
+
 G8L-211 HOTFIX MERGE RESULT (model=gpt-6.1-sol effort=high)
 PR #218 squash-merged, sha-locked 335ac8a3 -> main head 121f9de37f2339d8e231b55057bebf4d13b42421 ('G8L-211: hotfix first packet and partial push ... (#218)'). Tree of main == 335ac8a3 (git diff empty). Next: single-file deploy of dashboard.mjs from main 121f9de3 (only diff vs prod db0b93a3), re-check 390px, then 413 + acceptance.
 
