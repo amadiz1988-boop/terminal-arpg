@@ -1,3 +1,8 @@
+## 2026-10-17 00:35 (Taipei) G8L-285 START #222 post-#219 接線 (Codex 管家)
+- model=gpt-6.1-sol effort=high
+- 視窗 g285-post219，隱藏視窗。分支 fix/G8L-285-combat-log（head d216591e）merge origin/main 71fe7e64（不 rebase）。W1 relay/state-sse 放行 combat；combat 不經 awaitingFull gate；applyCombatFrame 接 LOG 面板；移除 /api/events LOG 載入；重新取得送真 SUB。只推送，不讀 DB、不輪詢。
+- 對應 Native #61（ghost-island-rathena main d6ec39bc）。專案管家授權（使用者長期授權）。不部署、不碰正式機、不連 notify port。
+
 ## 2026-10-17 00:32 (Taipei) G8L-211 START #221 post-#219 收尾 (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - 視窗 g221-post219，隱藏視窗。分支 fix/G8L-211-rca-web（head 5d21be79）merge origin/main 71fe7e64（不 rebase，避免 force push），完成 I-08/I-10/I-07 前端與 I-05（不含 DB/api-events；LOG 由 #222）。跑 notify/vitest/lint/no-polling/結構預算，push 後獨立 sol-high 審查。
