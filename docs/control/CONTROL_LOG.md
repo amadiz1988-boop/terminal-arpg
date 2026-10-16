@@ -1,3 +1,7 @@
+## 2026-10-16 09:25:45 (UTC+8) G8L-211 RESULT r10 fix/G8L-211-position-snapback 4d38e5d2..fcdc7b00
+
+Fast-forward, no force. Cold reload: per-char bodyGen check drops a cold read that a newer full/body load overtook; accepted cold fields merged into viewer.body cache (whitelist only, hot/protected untouched); time/coldAt re-read and set before await so overlapping ticks read once per 30 s. New tests 5/5 fail on 4d38e5d2, pass after. Sonnet 5.5 medium fix, Opus 5.5 medium verify PASS. notify 206/206, lint 0, vitest 309/310 (g257 EPERM env). MINORs (hint early spend, clear only via getOwnershipCommand) left. No merge/deploy/reviews.
+
 ## 2026-10-16 09:21:39 (UTC+8) G8L-211 CORRECTION r9 duplicate START
 
 r9 has two START entries: 354adc3d (08:54:45) and 3b0380ab (08:55:44). 354adc3d is VOID: 3b0380ab supersedes it (same cold whitelist ruling plus Codex round-3 items 1-4). The valid r9 START is 3b0380ab. Old entries left unedited.
