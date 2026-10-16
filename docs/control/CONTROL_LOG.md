@@ -1,3 +1,8 @@
+## 2026-10-16 23:20 (Taipei) G8L-285 START fix MAJOR gap why (Codex 管家)
+- model=grok-bot-executor effort=default (fix by executor directly; re-review afterwards by gpt-6.1-sol high)
+- Web PR #222 terminal-arpg fix/G8L-285-combat-log head dccc5153: combat-frame.mjs:35 accept gap why=FORGOTTEN and any unknown reason string, handled as normal explained gap; add tests. Relay W1 hookup and app.js /api/events untouched (wait for #219).
+- Normal push to same branch; no force/amend/merge/deploy. Authorized by 專案管家 (standing grant).
+
 ## 2026-10-16 23:20 (Taipei) — G8L-285 START review (Codex 管家)
 - model=gpt-6.1-sol effort=high
 - (1) Native PR #61 ghost-island-rathena head 30527fc4 vs CONTRACT-combat-frame.md, incl. B1 (combat_forget → why=FORGOTTEN gap), deviation: base on every SUB.
