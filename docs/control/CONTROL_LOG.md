@@ -1,3 +1,12 @@
+### 2026-10-16 12:16:43 +08 G8L-193: DEPLOY NoConsume import item_db RESULT PASS (START 02df6f588)
+- Correction to START: START commit time is 12:14:23 (heading "12:15" was not a real time).
+- 12:14:55 backup ok (g193-ammo\NoConsume\backup\item_db.yml = 0BD324A7...), prod db/import/item_db.yml swapped -> 06D631CD... (21,282 B).
+- restart-map.ps1 -Action restart 12:14:55; script threw OLD_MAP_PID_REUSED at 12:15:14 (same known false report as 11:34), but map did restart: old PID 16812 -> new PID 25020 started 12:15:05, log 20261016-121505-c04e5f72...-map.out.log. No rollback needed.
+- Map log: item_db_usable 6415, item_db_equip 12982, item_db_etc 9959 (unchanged), db/import/item_db.yml 63; no item_db errors; 41 IDLE_READY.
+- 12:16:40 UDP 39110 owner 25020; listen 3307/5122(25020)/6122/6901/8788; /api/health 200 {ok:true}; DB read-only persistent_agent_state ACTIVE 41/41.
+- Not yet verified here: @item 1702/1750/13100/13200 and NoConsume in combat need the fixture window -> verified in the ammo fixture item next.
+- model=gpt-6.1-sol effort=high
+
 ## 2026-10-16 12:16:17 (UTC+8) G8L-211 RESULT step 6 Native r3 patrol budget (START bcd8f2f7) - CODE DONE, NOT YET PUSHED
 
 Committed locally as e86c27bd on fix/G8L-211-step6-native (parent 8e5a3f3a): 16 owners per pass, round-robin id cursor (survives add/remove), zero owners = no run, switch PERSISTENT_AGENT_NOTIFY_PATROL (default on; 0/false/off/no = off, body never runs), still log-only. Measured per pass (glue-shaped body, s4): 1 owner 1.9 us; 100/1000/10000 owners 16 visited, 7-22 us (base 8e5a3f3a visited all: 10000 owners 115.9 us loop only). Zero owners 0 body runs; switch off 0 runs. Sonnet 5.5 medium; tests Test-PaNotify 10889 FAILED=0 x3, WireSource 167 FAILED=0. Folded into the r4 batch (merge main d2e117c3 2f9dca2, r4 fixes e4d1681/be8c14b/33af89e/bf3be42, merge main c47084ff 2e3e16b), now under Opus 5.5 medium verification; that push will get its own PUSH START and PUSH RESULT.
