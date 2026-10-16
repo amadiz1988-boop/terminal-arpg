@@ -1,3 +1,5 @@
+2026-10-16 14:25 G8L-211: #211 r14e PUSH RESULT OK 06ea16eea..1bd79c43c fast-forward（無 force），遠端 fix/G8L-211-position-snapback = 1bd79c43cb3f506a42f25db67a238ad2cf34f205
+
 ## 2026-10-16T14:21:18.019+08:00 | G8L-211 | START i4-gap-fill
 
 G8L-211: i4 rare-scenario gap fill START model=gpt-6.1-sol effort=high. Scope (專案管家 14:20): (1) check/revoke leftover i4 support/GM session, (2) read-only cause of grind-target 409 on 150145, (3) gacha/auction/trade/mail/mass-EXP/supplying 1.5s/RECOVERY_BLOCKED before-baseline via i4-rare-tests run.mjs on is_test=1 chars outside g211-measure roster; GM on is_test=1 only; never 150075 or real players; no deploy, no code push; respects lib/coord.mjs. Time: 2026-10-16T14:21:18.019+08:00 (Asia/Taipei).
