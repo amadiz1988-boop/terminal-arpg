@@ -1,3 +1,7 @@
+## 2026-10-16 17:45:42 (UTC+8) G8L-211 PUSH START native-supply-phase onto #55 commit=3c492a7d model=gpt-6.1-sol effort=high
+
+Authorized by 專案管家 17:33 (Step B, after r9 dual PASS). Cherry-pick of local b92b636d (fix/G8L-211-native-supply-phase, Native M1 SUPPLY live phase) onto remote head 4d913edbe8a6b7b656c42fc746abbc02716dda8f in worktree E:\codex-task-data\g211-supply-pick\wt -> 3c492a7d67f07e5c2f61d7fe930d4078bd649890; no conflicts; Claude's local/g211-m1-supply 2a16bf7 NOT included; persistent_agent_notify.hpp untouched (files: src/map/persistent_agent.cpp +18/-1, new tools/pa-command-contract/test-m1-supply-phase.py/.cpp). Local verification on 3c492a7d: MSBuild Rebuild Release x64 exit 0 (map sha256 60ab8fb1), Test-PaNotify 3 rounds 11141/0 (+wake 12/13/12), BudgetSource 37/0, WireSource 190/0 (L1/L2 7/0), test-m1-supply-phase 158/0, M1SupplyAlignment 20 source + policy PASS. Plan: fast-forward push 3c492a7d to fix/G8L-211-step6-native (no force), then one sol-high review of this commit on the remote SHA.
+
 2026-10-16 17:39 G8L-211: #211 r14e8 範圍追加一項（專案管家＋玩家體驗管家 17:38）：網頁標題只能是掛機中／補給中／待機中三種之一，死亡類一律對到待機中，不可有第四種字。先確認 Web 對應，再補測試跑過 RESPAWNING／DEAD／死亡卡住類／DEATH_RETURN_IN_PROGRESS／SUPPLY／AUTO_FARM／未知值，證明只會是三種之一，不符就一起修。r14e8 主修正已在跑，此項在它完成後用 r14e8b（同一 worktree、同一次 push）接著做；稽核也查這一項。
 
 ## 2026-10-16 17:37:50 (UTC+8) G8L-211 REVIEW RESULT rv-native-55-r9 Native PR #55 head=4d913edb model=gpt-6.1-sol effort=high
