@@ -1,3 +1,12 @@
+## 2026-10-16 09:53:07 (UTC+8) G8L-257/G8L-102/G8L-112 CORRECTION missing model=/effort= on STARTs (model=none effort=none, 管家手寫更正)
+以下 START 漏寫 model=/effort=，補記實際值（皆為腳本執行，未啟動任何模型）：
+- G8L-257 TEST START 5990bb41（09:30:47）：model=none effort=none（node spin6b.mjs + Playwright，launch.ps1）。
+- G8L-102 itemA START f5cdaab0（09:20:42）：model=none effort=none（手動複製單檔）。
+- G8L-102 itemB START 27e8fe53（09:27:38）：model=none effort=none（deploy-item.ps1 -RunDir）。
+- G8L-112 MapExe START d82a97b4（09:27:00）：model=none effort=none（restart-map.ps1）。
+- G8L-112 FxOn2 START 94d23400（09:28:31）：model=none effort=none（deploy-item.ps1 -RunDir）。
+- 規則（即日起）：每一筆 START 都寫 model=／effort=；無模型時寫 model=none effort=none。
+
 ## 2026-10-16 09:53:07 (UTC+8) G8L-102/G8L-112 CORRECTION deploy overlap (model=none effort=none, 管家手寫更正)
 - 違規：G8L-102 itemB START 27e8fe53（09:27:38）開始時，G8L-112 MapExe（START d82a97b4 09:27:00）尚未結案，其 RESULT 9b9909b2 在 09:28:09 才寫；itemB START 的事前檢查寫「no G8L-112 map restart START open」是錯的。
 - 違規：G8L-112 FxOn2 START 94d23400（09:28:31）早於 G8L-102 itemB RESULT 02277d4e（09:28:34）。
