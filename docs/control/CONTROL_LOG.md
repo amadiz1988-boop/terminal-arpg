@@ -1,3 +1,9 @@
+## 2026-10-17 00:35:25 (UTC+8) G8L-211 DEPLOY START dashboard from exactly main 71fe7e64 (#219) id G8L211-219-71fe7e6-20261017-0041 model=gpt-6.1-sol effort=high
+
+- list (10 modify): ops\ro-stack\{dashboard-push-read-model.mjs, dashboard.mjs, pa-notify-relay.mjs, state-sse-helpers.mjs, state-sse.mjs, web-auth-session.mjs, dashboard\app.js, dashboard\index.html, dashboard\player-web-observability.js, dashboard\state-delta.js}. Prod copies == 121f9de3 (pre-merge base), so candidate = 71fe7e64 content (dashboard.mjs kept CRLF). package.json test-only, excluded. No DB change.
+- prereq: prod Native already 7b35c385 (pid 41312). Dry run 0 blockers, verify PASS, BaseManifest hashes match.
+- method: deploy-211.ps1 -Execute detached (backup PROD\deploy-backups\<id>\prev, dashboard-service stop -> Start-ScheduledTask, env-name check, auto-restore on failure).
+
 ## 2026-10-17 00:40 (UTC+8) G8L-211 DEPLOY RESULT map-server 7b35c385 PASS (new helper #217)
 
 - uncertain: none.
