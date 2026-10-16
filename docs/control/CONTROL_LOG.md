@@ -1,3 +1,9 @@
+## 2026-10-17 01:24 (UTC+8) G8L-211 PR #229 + MERGE START docs SPEC section 6 (7e60349d)
+- model=grok-bot-executor effort=default (docs only; content from gpt-6.1-sol high sec6 work d509ca325 + Claude Native answers)
+- PR #229 docs/G8L-211-spec-sec6 head 7e60349d, base main c6c9107c, 1 file docs/control/G211_ROBROWSER_SPEC.md (+32/-10). No code.
+- Adds: section 6 items 2/4 from E:\codex-task-data\g211-rca\ANSWER-robrowser-Q2-Q4.md; section 1 fix (reconnect sends resume=1); S2 resume:false; decisions of 專案管家 01:14 (S1 drop OpenKore projection, item table static file in repo, RESUME counter then remove after 7 days of 0 with explicit REJECT, continue-here button, mt field later).
+- Merge: cursor-github merge_pull_request squash sha=7e60349d, title G8L-211:. Open PRs 6/10.
+
 ## 2026-10-17T01:22:00+08:00 | G8L-211 | CMD-LATENCY BASELINE START | model=gpt-6.1-sol effort=high
 
 - 專案管家 01:18：量修正前基準「下指令→伺服器開始變化」p50/p95/max，目標 p95<200ms。
