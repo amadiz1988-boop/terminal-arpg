@@ -1,3 +1,7 @@
+## 2026-10-16 12:41:36 (UTC+8) G8L-211 START step 6 Native r6 fix (PR #55 @8af6183a, review r3 4 MAJOR)
+
+E:\codex-task-data\rv-native-55-r3\{logic,perf}\REVIEW.md. L1 AUTO_FARM->RECOVERY_BLOCKED must push PHASE/VITALS (persistent_agent.cpp:16093/16594, persistent_agent_survival.inc:160; WireSource must read survival.inc). L2 navigation-end PHASE pushed only after complete_navigation CAS and activate_farm_runtime with final mode/rev/AUTO_FARM; fix test-pa-notify.cpp:2009 to mark before phase change. P1 delta flush fixed per-pass budget, leftovers round-robin next pass. P2 reconnect full snapshots round-robin with fixed per-pass budget; 1000 chars reconnecting at once: last first-full < 1 s. Before/after numbers (41/1000 chars frames/pass, latency). Sonnet 5.5 medium fix, Opus 5.5 medium verify, hidden windows. Fast-forward normal push same branch, no force; no merge/deploy/reviews; no production. One RESULT will follow.
+
 ### 2026-10-16 12:41:03 +08 G8L-257: PAUSE alignment remaining items (使用者 12:39)
 - 模擬器中未開放給玩家的內容不對齊；#59 resetstat 照做；剩餘清單重列待使用者同意。
 - Process check: no codex/node processes with g257 in command line; nothing closed.
