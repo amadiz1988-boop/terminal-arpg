@@ -218,6 +218,14 @@ CANONICAL_TEST_CONTROL = ADMIN / TEST TRANSPORT → SERVER_AGENT / TEST FIXTURE 
 
 Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使用已認證的伺服器端傳輸，由 rAthena 裁定指令權限及世界狀態。Fixture 設定使用 TEST_SUPERUSER；最終玩家流程驗收使用 TEST_PLAYER，GM fixture 結果不得計入玩家流程 PASS。工具用法見[測試工具手冊](docs/testing/TEST_TOOL_MANUAL.md)；Web 發現的 bug 先寫成自動重現測試，再修正並重播。
 
+## 驗收規則
+
+- 驗收一律先跑測試工具自動判定：g211-measure 雙向測試（伺服器數值變化→網頁 ≤1 秒跟著變）、重連次數（無反覆重連）、功能逐項 PASS/FAIL。
+- 工具全部通過後，最後才用真瀏覽器確認一次（瀏覽器是玩家端）。
+- 不可用瀏覽器當主要驗收，不設固定等待／觀察時間。
+- 上正式機前三關：審查 PASS、真 Native 重連測試、工具雙向測試通過。
+（使用者 2026-10-16 21:37–21:38 定案）
+
 ## Admin Access Boundary
 
 `ADMIN_ACCESS_BOUNDARY_FROZEN = YES`。Admin Browser 的登入與身分權威為 `CLOUDFLARE_ACCESS_EDGE`；Dashboard 不另建 Admin Browser 身分系統、不要求重新登入，也不要求 Cloudflare identity header、JWT 或 Gmail 地址映射。Player host、普通 Player 與 Support-only 均不得讀取 Admin data。`server_admin_api` 的無憑證 loopback `GET /api/admin/server/status` 以 HTTP 403 視為健康，沒有 Admin data 或寫入權限。未符合明定重啟條件，不得重開 Admin Browser identity 深查。完整邊界、六項重啟條件與免密碼測試規則見 `docs/project-control/admin-access-boundary.md`；本文件仍為 policy authority。
@@ -342,13 +350,10 @@ GIT CHECKPOINT EXISTS
 ```
 
 不能只有 `source changed` 或 `production currently works` 就宣告永久完成。
-
 面向玩家的 Web 功能與修正：
 DONE 必須有 BROWSER_UI_PASS，並在 PR 與正式驗收記錄「決策權與完成定義」列出的玩家體驗量測值。
-
 ### 15. Reporting Discipline
 報告分清 `FACT` / `INFERENCE` / `UNKNOWN`。Evidence 不足時寫 `UNKNOWN`，不得猜測。Worker completion report 不寫聊天式回顧，固定使用：
-
 ```text
 LAST_GOOD =
 CURRENT =
@@ -362,18 +367,14 @@ GIT_CHECKPOINT =
 PRODUCTION_TOUCHED =
 READY / DONE =
 ```
-
 偵錯報告另加 `DEBUG_TOOLING_MANDATORY_V1` 欄位（`DEBUG_TOOL_GATE`、`DEBUG_TOOL_IDS`、
 `DEBUG_TOOL_COMMAND`、`DEBUG_TOOL_RESULT`、`DEBUG_TOOL_EVIDENCE`、`DEBUG_TOOL_CHECK`，
 不使用或缺口時另填理由與 gap 欄位），格式見 `docs/debugging/debug-tooling-policy.md`。
-
 ## Single Runtime Policy 鐵律
-
 Project Control 於 2026-09-18 生效：`EXTRA_TEST_SERVER_ALLOWED = NO`、
 `SECOND_RATHENA_STACK_ALLOWED = NO`。唯一授權 runtime 為 canonical
 login 6901／char 6122／map 5122／dashboard 8788，DB `ragnarok`，穩態必須是
 login／char／map 各一。
-
 - 退休所有測試 runtime 慣例（6902／6123／5123／8792、6904／6124／5124、
   6905／6125／5125）與 `.tmp-*` rAthena live stack；任何 Workline 不得自行重建。
 - 需要載入新版 binary 時，只允許受控重啟 canonical instance，不得 old + new
@@ -396,5 +397,4 @@ login／char／map 各一。
   從 VSCode／Kilo／CMD 直接啟動繞過 launcher；只檢查 live process + TCP
   listener，不掃磁碟，fail-safe 不 kill canonical port holder，終止前寫 audit，
   cloudflared 只稽核不 kill。
-
 完整決策、restart 清單與操作指令見 [Single Runtime Policy](docs/single-runtime-policy.md)。
