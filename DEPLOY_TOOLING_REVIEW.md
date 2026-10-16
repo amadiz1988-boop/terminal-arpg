@@ -10,7 +10,8 @@
 - 程式修正（本 PR，ops/ro-stack/deploy-item.ps1）：
   1. 重啟函式改名為 `Invoke-DashRestart`，不再撞到內建別名。
   2. 每一步先寫紀錄再執行，停住時可看出卡在哪一步。
-  3. 重啟改用 `Start-Process` 加等待與檔案導向，不再用管線攔截，並加逾時（預設 180 秒，逾時只記錄、不強制結束）。
+  3. 重啟改用 `Start-Process` 加等待與檔案導向，不再用管線攔截，並加逾時（預設 180 秒，逾時只記錄、不強制結束、不再啟動另一次重啟）。
   4. `finally` 一律寫 result.txt；沒有 result 就代表 worker 已異常結束。
   5. 部署目錄改成參數 `-RunDir`，不再寫死。
+  6. 審查 r1 後補強：還沒複製就失敗（如 PROD_CHANGED）不回滾、不重啟；重啟逾時不再啟動第二次重啟（避免重疊），結果記 RESTART_TIMEOUT 交人工處理；寫紀錄失敗不影響回滾和 result；回滾要重啟和檢查都通過才算 ROLLED_BACK；rollout 旗標改用 JSON 判斷。
 - 沒有新增任何流程關卡；單項部署步驟不變。

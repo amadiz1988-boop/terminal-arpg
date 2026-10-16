@@ -7,7 +7,9 @@
 #  - every step is logged BEFORE it runs, so a stall shows the exact step;
 #  - restart-dashboard.ps1 runs via Start-Process + WaitForExit with file redirection instead of a captured pipe
 #    (a pipe read can block on handles inherited by the restarted node process), with a hard timeout;
-#  - result.txt is always written (finally), so a dead worker is distinguishable from a running one.
+#  - result.txt is always written (finally), so a dead worker is distinguishable from a running one;
+#  - review r1: no rollback when nothing was copied (PROD_CHANGED), a restart timeout never starts a second restart,
+#    logging can't block rollback/result, rollback only counts as done when restart AND check pass, rollout flag is parsed as JSON.
 param([Parameter(Mandatory)][string]$RunDir, [Parameter(Mandatory)][string]$Rel,
       [Parameter(Mandatory)][string]$StageHash, [Parameter(Mandatory)][string]$BackupHash,
       [string]$Root='C:\Users\Administrator\ghost-island-production\ro-stack',
@@ -15,32 +17,48 @@ param([Parameter(Mandatory)][string]$RunDir, [Parameter(Mandatory)][string]$Rel,
       [int]$RestartTimeoutSec=180)
 $ErrorActionPreference='Stop'; $D=$RunDir; $T=Join-Path $Root $Rel; $n=Split-Path $Rel -Leaf
 $script:result = 'WORKER_EXITED_EARLY'
-function Log($m){ "$((Get-Date).ToString('HH:mm:ss.fff')) $m" | Add-Content -Encoding UTF8 "$D\worker.log" }
+function Log($m){ try { "$((Get-Date).ToString('HH:mm:ss.fff')) $m" | Add-Content -Encoding UTF8 "$D\worker.log" } catch {} }
+# Returns 'OK', 'FAIL' (helper exited non-zero) or 'TIMEOUT' (helper still running; never killed, never overlapped).
 function Invoke-DashRestart($tag) {
   Log "restart begin ($tag)"
   $p = Start-Process powershell.exe -WindowStyle Hidden -PassThru `
         -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$RestartScript`"") `
         -RedirectStandardOutput "$D\restart-$tag.out.log" -RedirectStandardError "$D\restart-$tag.err.log"
   $null = $p.Handle  # cache handle so ExitCode is available
-  if (-not $p.WaitForExit($RestartTimeoutSec * 1000)) { Log "restart TIMEOUT after ${RestartTimeoutSec}s pid=$($p.Id) (left running, not killed)"; return $false }
-  Log "restart exit=$($p.ExitCode) $((Get-Content "$D\restart-$tag.out.log" -TotalCount 1 -EA 0))"; return ($p.ExitCode -eq 0)
+  if (-not $p.WaitForExit($RestartTimeoutSec * 1000)) { Log "restart TIMEOUT after ${RestartTimeoutSec}s pid=$($p.Id) (left running, not killed)"; return 'TIMEOUT' }
+  Log "restart exit=$($p.ExitCode) $((Get-Content "$D\restart-$tag.out.log" -TotalCount 1 -EA 0))"
+  if ($p.ExitCode -eq 0) { return 'OK' } else { return 'FAIL' }
 }
 function Check {
   Start-Sleep 6; Log 'check begin'
-  $u=(Get-NetUDPEndpoint -LocalPort 39111 -EA 0).OwningProcess; $nm=(Get-Process -Id $u -EA 0).Name
+  $u=(Get-NetUDPEndpoint -LocalPort 39111 -EA 0 | Select-Object -First 1).OwningProcess; $nm=if($u){(Get-Process -Id $u -EA 0).Name}else{$null}
   $h=try{(Invoke-WebRequest http://127.0.0.1:8788/api/health -UseBasicParsing -TimeoutSec 5).StatusCode}catch{0}
-  $f=Get-Content (Join-Path $Root '.local\ro-stack\dashboard\state-sse-rollout.json') -Raw -EA 0
-  Log "udp39111=$u($nm) health=$h rollout=$f"; return ($nm -eq 'node' -and $h -eq 200 -and $f -match '"enabled":true')
+  $on=$false; try { $on = ((Get-Content (Join-Path $Root '.local\ro-stack\dashboard\state-sse-rollout.json') -Raw | ConvertFrom-Json).enabled -eq $true) } catch {}
+  Log "udp39111=$u($nm) health=$h rolloutEnabled=$on"; return ($nm -eq 'node' -and $h -eq 200 -and $on)
 }
-Log "worker start pid=$PID rel=$Rel"
+$copied = $false
 try {
-  Log 'hash prod'; if((Get-FileHash $T).Hash -ne $BackupHash){throw 'PROD_CHANGED'}
-  Log 'copy'; Copy-Item "$D\stage\$n" $T -Force; $h=(Get-FileHash $T).Hash; Log "copied $h"; if($h -ne $StageHash){throw 'HASH_FAIL'}
-  if(-not (Invoke-DashRestart 'deploy')){throw 'RESTART_FAIL'}
+  Log "worker start pid=$PID rel=$Rel"
+  Log 'hash prod'; if((Get-FileHash $T).Hash -ne $BackupHash){ $script:result='PROD_CHANGED (nothing copied, no rollback, no restart)'; return }
+  Log 'copy'; $copied = $true; Copy-Item "$D\stage\$n" $T -Force; $h=(Get-FileHash $T).Hash; Log "copied $h"; if($h -ne $StageHash){throw 'HASH_FAIL'}
+  $r = Invoke-DashRestart 'deploy'
+  if ($r -eq 'TIMEOUT') { $script:result='RESTART_TIMEOUT (staged file in place, restart still running; no rollback started to avoid overlap)'; return }
+  if ($r -ne 'OK') { throw 'RESTART_FAIL' }
   if(-not (Check)){throw 'CHECK_FAIL'}
   $script:result = 'PASS'
 } catch {
-  $err=$_.Exception.Message; Log "ERROR $err -> rollback"
-  try { Copy-Item "$D\backup\$n" $T -Force; [void](Invoke-DashRestart 'rollback'); $c=Check; $script:result="ROLLED_BACK check=$c err=$err" }
-  catch { $script:result="ROLLBACK_FAILED err=$err rb=$($_.Exception.Message)" }
-} finally { Log "result $script:result"; $script:result | Set-Content -Encoding UTF8 "$D\result.txt" }
+  $err=$_.Exception.Message; Log "ERROR $err"
+  if (-not $copied) { $script:result="FAILED_BEFORE_COPY err=$err (no rollback)" }
+  else {
+    try {
+      Log 'rollback copy'; Copy-Item "$D\backup\$n" $T -Force
+      $rr = Invoke-DashRestart 'rollback'
+      if ($rr -eq 'TIMEOUT') { $script:result="ROLLBACK_RESTART_TIMEOUT err=$err (backup in place, restart still running)" }
+      elseif ($rr -eq 'OK' -and (Check)) { $script:result="ROLLED_BACK err=$err" }
+      else { $script:result="ROLLBACK_FAILED restart=$rr err=$err" }
+    } catch { $script:result="ROLLBACK_FAILED err=$err rb=$($_.Exception.Message)" }
+  }
+} finally {
+  Log "result $script:result"
+  try { $script:result | Set-Content -Encoding UTF8 "$D\result.txt" } catch { try { [IO.File]::WriteAllText("$D\result.txt", $script:result) } catch {} }
+}
