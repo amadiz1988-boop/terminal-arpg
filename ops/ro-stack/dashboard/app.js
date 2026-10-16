@@ -1187,9 +1187,11 @@ function flushWebExperienceTelemetry() {
     }).catch(() => {});
   } catch {}
 }
-// G8L-211: a pushed frame that failed to render goes to the server safety-net miss log (every account, not only the
-// telemetry canary); the server keeps one line per character per second. A write on failure only, never a state read.
+// G8L-211: a frame that failed to render -> server safety-net miss log (every account; a write on failure only).
+let pushApplyFailureReportedAt = 0;
 function reportPushApplyFailure(errorCode, error) {
+  if (Date.now() - pushApplyFailureReportedAt < 5_000) return; // console keeps every one; the report is throttled
+  pushApplyFailureReportedAt = Date.now();
   try {
     void fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
       headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ actionId: 'state_push_apply_failed',
@@ -9180,8 +9182,8 @@ function applyStateBody(incoming) {
     setInventory(state.inventory);
     setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment);
   }
-  setServices(state.world);
-  setLoot(state.items);
+  if (state.world) setServices(state.world); // G8L-211: a pushed body without world/items keeps what is shown
+  if (Array.isArray(state.items)) setLoot(state.items);
   setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
   syncGrindTargetSummary(state.grindTarget);
 }

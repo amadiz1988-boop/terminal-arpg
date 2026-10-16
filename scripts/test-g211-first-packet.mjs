@@ -133,3 +133,9 @@ test('an idle full (farm=null) does not crash and does not blank shown counters'
   assert.equal(next.jobExpGained, 5);
   assert.equal(next.kills, frames.idle.f.kills);
 });
+
+test('a pushed body without world/items does not throw in the render tail (prod 150151, 19:52)', () => {
+  const tail = extract('applyStateBody');
+  assert.match(tail, /if \(state\.world\) setServices\(state\.world\);/);
+  assert.match(tail, /if \(Array\.isArray\(state\.items\)\) setLoot\(state\.items\);/);
+});
