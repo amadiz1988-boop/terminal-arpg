@@ -1,3 +1,12 @@
+## 2026-10-16 14:56:56 (UTC+8) G8L-211: CORRECTION to STOP 75e491833 (i4-rare-tests attribution + fixture ACTIVE)
+
+G8L-211: CORRECTION model=gpt-6.1-sol effort=low.
+- STOP 75e491833 (14:45, i4 rare tests moved to Codex) wrongly lists gap\RESULT.md, gap\clog-142729.md and gap\clog-143038.md, and the 14:27-14:30 entries, as Claude's last files.
+- Those were written by the Codex executor (gpt-6.1-sol high).
+- The Claude i4 run (cmd PID 48060) had already exited.
+- In addition, the i4 fixture window 14:38:47-14:52:09 did not record the ACTIVE count before opening; after closing it was 79. So there's no before/after comparison for that window.
+- Old entry not edited.
+
 ## 2026-10-16 14:55:11 (UTC+8) G8L-211: FIXTURE-WINDOW-2 START + BASELINE-MEASURE RERUN START prod 1ec2bd36 model=gpt-6.1-sol effort=high
 - Pre-check: no other fixture-window/watchdog process; fixture endpoint 503 fixture_transport_disabled; health 200; dashboard PID 6056; stack.config.psd1 SHA256 F158C85F...CA25.
 - Plan: back up only stack.config.psd1, enable WebTestFixtureCommandsEnabled, restart only dashboard, <=30 min, is_test=1 only (never 150075). Rerun N=10 avoiding i4 chars 150126,150146-150152 and N=41/max usable at 1280+390; record ACTIVE before open and after close; restore byte-identical, verify 503/health/ports.
