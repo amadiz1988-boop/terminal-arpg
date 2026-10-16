@@ -1,3 +1,17 @@
+### 2026-10-16T22:37:05+08:00 G8L-211 Gate2 round6 續測 RESULT
+
+model=gpt-6.1-sol effort=high；依本輪實際 Codex launcher command line，host PID 46340。
+
+Web 9b9c30fa1a452f2e2f9df1a091197539645eabb9，Native 91b7fa52ac00ffefeddef4043a98090d74a04a89。沿用非正式 schema test_g211_gate2，3308 為其他 owner 既有測試 DB，保留不停止；本輪 Native/Web 49160 至 49165。
+
+六項：1 PASS，2 PASS，3 PASS，4 PASS，5 PASS，6 FAIL。22:05 同 relay/TCP、同起始 token A/B：A 自動重連=0；A continue 送 SUB 1 次並持有，B TAKEN、自動重連=0；兩段各觀察 5400 ms。
+
+三組各 n=10，首包 p50/max ms：client 157.63/191.60；hub 456.80/596.50；restart 1399.32/1621.61，restart 採 <=30000 ms。雙向：Native 效應至 SSE 371.00 ms，Web 提交至 SSE 998.25 ms，CONFIRMED/EXECUTED。
+
+依 22:25，進場後 SQL=0、/api/state=0，允許 safety SQL 每窗 2 次。但初始讀取 1 viewer=19、4 viewers=73，增加 54；排除 session auth 仍 18→69。第 6 項因進場讀取增長 FAIL，RETURN_TO_USER，由父任務/Web owner 處理，未修改產品碼。
+
+完整證據 E:/codex-task-data/g211-gate2/GATE2.md 及 round2b/。所有本輪 33 個記錄 PID 已不存在，測試服務埠無 LISTEN；正式 PID 起訖相同。全程 no browser、no merge、no deploy。產品 worktree 乾淨。Gate2 FAIL；本次驗收工作完成。
+
 ## 2026-10-16 22:30:18 UTC+8 | G8L-285 | WEB OFFLINE RESULT
 
 不確定事項：Native 實機、Browser、Production 與玩家體驗量測均未執行；#219 接線為 WAITING_219；全專案進行中分支數未確認。
