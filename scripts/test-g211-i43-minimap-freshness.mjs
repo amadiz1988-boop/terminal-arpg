@@ -61,7 +61,7 @@ function rig() {
     lastState: null, mapNames: {}, mapInfoData: null, mapFieldError: '',
     webExperienceTelemetry: { enabled: false, eligible: false, actions: new Set() },
     minimapLive: null, minimapFrame: null, minimapTracks: new Map(), minimapMotionLastMap: '', minimapMotionLastAuthoritativeAt: null,
-    minimapMotionLastReceivedAt: null, minimapMotionGaps: [], minimapFreshness: null, minimapFreshnessTimer: null,
+    minimapMotionLastReceivedAt: null, minimapMotionGaps: [], minimapFreshnessTimer: null,
     minimapCombatObserved: true, minimapPlayerStale: false, lastLiveHp: null, damageFlashUntil: 0,
     minimapTelemetryLastAt: 0, minimapTelemetryLastPosition: null, minimapFreshnessTelemetryLastAt: 0,
     EventSource: class {
