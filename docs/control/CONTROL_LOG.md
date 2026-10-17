@@ -1,3 +1,7 @@
+## 2026-10-17 18:39:26 (UTC+8) G8L-211 MERGE START Web PR #247 CI 恢復全綠 @ 76c1b3569d192b0c7cb39bc26185aa238231ed9b (merge commit, base main 870706bd)
+
+GitHub CI 因付款問題停跑期間累積的測試／工具落後一次補齊；GitHub CI run 39024635301 PASS。獨立審查 rv-247：BLOCKER 0／MAJOR 0／MINOR 5，未發現為變綠而放寬（priority gate 5→2 理由成立；Linux 略過範圍精確；AGENTS.md 逐字搬移；StateSseRollout 純搬移）；7 個變異全抓到。產品行為未改。
+
 ## 2026-10-17 18:07 +08:00 | 中止（DEPLOY STOPPED，未換檔）| G8L-211 Native map-server 單項 b6087199 → dfe1c490
 - 不確定事項：兩套非 canonical 測試 runtime 的 owner run 未確認（只看到父程序）。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear 任務：G8L-211。id＝G8L211-map-dfe1c490。Linear START 由中控發（e5d26e5f-3f21-4208-bf86-578eb32329f0）；本 run 未呼叫 Linear。DEPLOY START 未寫入 control-log（停在第 3 步前置）。
