@@ -67,6 +67,7 @@ Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追�
 
 ## Complete Web promotion payload
 
+單項部署不適用，只用於 KRM 歷史回復（單項部署見 single-item-deploy-v2）。
 WEB_DEPLOYMENT_MANIFEST = COMPLETE_PROMOTION_PAYLOAD
 MULTI_MANIFEST_SINGLE_PROMOTION = FORBIDDEN
 PRECOPY_OUTSIDE_LEASE = FORBIDDEN
@@ -76,6 +77,7 @@ Normal and first GitHub promotions require the `web-complete-v1` contract in `do
 
 ## Native first-promotion entry
 
+單項部署不適用，只用於 KRM 歷史回復（單項部署見 single-item-deploy-v2）。
 NATIVE_PROMOTION_PATH = AVAILABLE. Native candidates are built only through `scripts/build-native-candidate.py`, admitted with a pinned `scripts/prepare-native-candidate.mjs` manifest, and deployed only through `ops/ro-stack/deploy-native-candidate.mjs` using an owned first-promotion lease.
 The default entry is read-only; actual mutation requires explicit Production
 authority and `--execute true`. Native precedes Web. Exact hashes, 18-capability
@@ -170,20 +172,18 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 
 ## 部署與容量
 
-### 單項部署流程（2026-10-15 使用者定案，deploy skill v2 02:06 核准；舊工具停用、視窗一律隱藏）
-一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組一套替代。開始前查 control-log 未結案 DEPLOY START 與 RESTART-LOCK；有在途部署或鎖就停等，由專案管家／管家序列執行。完整九步、路徑對照與查核指令見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
+### 單項部署流程（2026-10-15 使用者定案，2026-10-17 v2.1 修訂；視窗一律隱藏）
+一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組替代。開始前查 control-log 未結案 DEPLOY START 與 RESTART-LOCK，有就停等。工具只用 deploy-211 系列（Web；尚未入 repo，在 E:dex-task-datag211-toolsi3-runbooks）、restart-map.ps1（map）、backup-tables.ps1、runtime-guard.ps1；single-item-deploy.mjs、deploy-item.ps1 停用。完整九步見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
 
-1. 列清單：每檔／表列精確路徑、增改刪、理由、相依組合及載入方式；所需既有正式檔缺失即停報，明列新增者記 ABSENT；操作限於清單。
-2. 確認來源／建置：exe 嵌入 SVNVERSION=git_<commit>_dirty<0/1>_<UTC>；本次 record.json 記完整來源 commit、建置 commit、dirty、建置時間、產物 SHA256。不追查舊 exe 來源，查不到記 UNKNOWN。
-3. 確認啟停：記命令列、PID、session、launcher／排程、工作目錄及自動／手動啟動方式；僅用優雅停止，停不下來即停報，重啟途中禁止硬殺。
-   改啟動方式（排程、服務、啟動腳本）時，逐項核對並保留原腳本的全部環境變數與旗標；部署後確認實際程序中的 `PA_NATIVE_SUPPLY_POLICY_ENABLED`、OAuth 等設定已生效，查核僅記錄變數名稱，不輸出值。
-4. 備份：候選先齊備，只備份列明檔案至 `<id>/prev/<原相對路徑>` 並確認可讀；DB 只 dump 實際受影響表並列還原方式；dashboard 啟動 SQL 尚在時備份 18 張表：web_sessions、web_support_session_events、web_support_session_action_events、web_account_activity、web_automation、web_accounts、account_external_identity、web_oauth_state、web_account_reauth、web_account_flags、web_rate_limit_locks、web_registration_events、`char`、web_preferences、web_character_releases、web_character_grants、web_voice_messages、inventory（dashboard.mjs 頂層啟動 SQL 寫入／建立／ALTER 的表；login 只讀不列）。char 與 inventory 為 MyISAM，交易不能回滾。
-5. 換上：以正式機自身副本套本項 patch，保留正式機專有差異，禁止以 main 整檔覆蓋（G8L-257 drift）；相依檔一起換、一起還原，部分失敗還原已動範圍並停報。換 exe 前先優雅停止（map 在 session 0，經臨時排程送 Ctrl+C；無論成功或失敗都刪除該排程），確認 PID 已退出、5122 已釋放，且自動啟動未搶先拉起舊版。
-6. 啟動：只啟動／重啟本項所需服務，純前端依原載入方式生效；`GhostIslandRO-CanonicalDashboard` 排程、`deploy-dashboard-checkpoint.ps1` 與本項 Dashboard 重啟一律經 `dashboard-service.ps1 start` 並保留全部設定，直接啟動 node 的方式停用。換完 map 等 GhostIslandRO-CanonicalMap 回到 Ready，立即 Start-ScheduledTask（早送會被 IgnoreNew 丟棄），核對唯一實例；本節取代舊「map-server 只經 restart-map.ps1 重啟」規則。
-7. 確認上線：生效或重啟後 1 分鐘內，/api/health 須回 ok:true，核對程序路徑、重啟後的新 PID、各埠（3307、6901、6122、5122、8788）OwningProcess，map 另查本次 connected；未觀察到記 UNKNOWN，無關既有異常另列。
-   列出正式機應運行的全部程序與排程逐一核對；執行啟動後驗證腳本，依獨立清單核對實際程序中的必要變數名稱（含 `GOOGLE_*`、`DISCORD_*`、`PA_*`、`WEB_EXPERIENCE_*`），只記名稱、不印值；少任一名稱即部署 FAILED，回滾上一項，此為上線檢查。
-8. 只測本項：功能 smoke 另跑，換 map 加測傳送；smoke 不擋部署，功能失敗另記缺陷並往前修。服務掛掉或上線檢查缺少必要變數名稱時回滾本項。
-9. 紀錄：DEPLOY START／RESULT 與 Linear 依上方同文回報規則記部署 id、檔案清單、備份路徑、實際啟停時間、新 PID、上線／smoke／還原結果；第一行列不確定事項，未完成照實記階段。
+1. 列清單：每檔／表列精確路徑、增改刪、理由、相依及載入方式；ABSENT 明記。換／重啟哪些程序由差異決定：Web 只有 node import 的檔才重啟 Dashboard（app.js 視為靜態）；Native 看 `git diff <正式 exe commit>..<候選> -- src/map src/char src/login src/common`，只動 map 就只換 map。
+2. 確認來源：Web 每檔「正式機（換行正規化）＝本項基準 commit」才整檔換上；不等就先上漏掉的前序項目，正式機專有內容停報，禁止 main 整檔覆蓋（G8L-257）。Native exe 必含 `git_<完整 commit>_dirty0_` 字串，沒有就重建；record.json 記 commit、dirty、時間、SHA256；舊 exe 來源查不到記 UNKNOWN。
+3. 確認啟停：`runtime-guard.ps1 -Action Inventory` 須 SINGLE_RUNTIME_OK；記命令列、PID、session、排程、工作目錄；只用優雅停止，停不下來即停報，重啟途中禁止硬殺。改啟動方式時保留原腳本全部環境變數與旗標。
+4. 備份：只備份列明檔案至 `<id>/prev/<原相對路徑>`；DB 只 dump 本項寫入的表；本項改到 dashboard 啟動 SQL 時另備 18 張表：web_sessions、web_support_session_events、web_support_session_action_events、web_account_activity、web_automation、web_accounts、account_external_identity、web_oauth_state、web_account_reauth、web_account_flags、web_rate_limit_locks、web_registration_events、`char`、web_preferences、web_character_releases、web_character_grants、web_voice_messages、inventory（backup-tables.ps1 加 `-AllowTargetOverride`；char、inventory 為 MyISAM）。
+5. 換上：以正式機自身副本為準，保留正式機專有差異；相依檔一起換、一起還原，部分失敗還原已動範圍並停報。換 exe 前確認 PID 退出、埠釋放、自動啟動未搶先。
+6. 啟動：只啟動本項所需服務。Dashboard 經 `dashboard-service.ps1 stop` → 排程 Ready → `Start-ScheduledTask`（排程跑 `dashboard-service.ps1 start`）；map 經 `restart-map.ps1 -Action restart`。重啟 char 時，起 map 前 char err log 不得有 `PA_ATOMIC_`，否則換回舊 char。
+7. 確認上線（1 分鐘內）：/api/health ok:true；新 PID、路徑、3307／6901／6122／5122／8788 OwningProcess；Dashboard 核對必要變數名稱（`GOOGLE_*`、`DISCORD_*`、`PA_*`、`WEB_EXPERIENCE_*`，只記名稱、不印值）；map 核對 connected、物品筆數不變、`AUTH_REJECTED_BY_CHAR`＝0 且無新 QUARANTINED。任一不符即 FAILED，回滾本項。
+8. 只測本項：一條本項 smoke，換 map 加測傳送；smoke 不擋部署，失敗另記缺陷往前修。全功能套件與長時間觀察另開任務。
+9. 紀錄：DEPLOY START／RESULT 與 Linear 依同文回報規則記 id、清單、來源比對、備份、啟停時間、新 PID、上線／smoke／還原結果，並寫「本項後這些檔的正式機＝main <commit>」；第一行列不確定事項，未完成照實記階段。
 
 ### Storage Growth Containment V1
 
