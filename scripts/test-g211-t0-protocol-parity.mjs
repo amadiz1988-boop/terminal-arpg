@@ -1,15 +1,39 @@
 // G8L-211 T0: protocol parity. The same wire script goes to the real Native notify hub and to the Web fake hub;
 // the answers are compared frame by frame (kind, key order, reason/urgency, f key set and value types, control
-// lines). Volatile values follow rules instead of equality: epoch is one non-empty string per run, ts is a wall
-// clock near now, seq rises per character, a full is at most 1200 bytes (Native max_frame_bytes).
+// lines) plus the protocol values the Web relies on (frame.v: bag shape inv.n / inv.d absent|empty|count, logout
+// resident flag, combat base aid zero|set). Volatile values follow rules instead of equality: epoch is one non-empty
+// string per run, ts is a wall clock near now, seq is +1 per character (the relay resyncs on any other step), a full
+// is at most 1200 bytes (Native max_frame_bytes).
 // Contract: docs/g211/notify-wire-protocol.md. Native: src/map/persistent_agent_notify{,_tcp}.hpp.
 //
-// Default (CI, no Native): FakeHub (scripts/g211-notify-fixtures.mjs) behind a loopback wire adapter is compared
-// with the committed Native transcript scripts/fixtures/g211-t0-native-transcript.json. PASS = the differences are
-// exactly the reviewed list in that file; a new difference, or one that disappeared, fails (update the list on purpose).
-// Native mode (optional): G211_T0_NATIVE_DRIVER=<module> exporting start() -> {port,cid,nonResidentCid},
-// triggers {hp,jump,buffs,unload} and stop(); it owns the isolated stack. Every difference is a FAIL.
-// G211_T0_OUT=<dir> writes transcripts and diffs; G211_T0_RECORD=1 rewrites the committed transcript (Native mode).
+// Default (CI, no Native; part of npm run test:g211-notify): FakeHub (scripts/g211-notify-fixtures.mjs) behind a
+// loopback wire adapter is compared with the committed Native transcript scripts/fixtures/g211-t0-native-transcript.json.
+// PASS = every known difference is verdict ACCEPTABLE with a note, and the differences are exactly that list, both the
+// native and the fake side of each one. A new or changed difference fails; a re-recorded one is UNREVIEWED until a
+// person reviews it, so it never becomes "known" by itself.
+//
+// Native mode (optional, needs the pinned Native build, see "Reproducing Native mode"): G211_T0_NATIVE_DRIVER=<module>
+// exporting start() -> {port,cid,nonResidentCid,build}, triggers {hp,jump,buffs,unload} and stop(); it owns the
+// isolated stack. Every difference is a FAIL. G211_T0_OUT=<dir> writes native-raw.json, native.json, fake.json and
+// diffs.json; G211_T0_RECORD=1 rewrites the committed transcript. G211_T0_FROM_RAW=<native-raw.json> rewrites it from
+// an earlier raw capture without Native (use it when the normalization gains a field), keeping recordedAt and build.
+//
+// Reproducing Native mode (the driver is NOT in the repo: it holds machine paths and test secrets, and the task folder
+// it lives in is cleaned after merge, AGENTS storage rule 7). To redo a capture, rebuild a driver with this contract:
+//   1. Build Native at the commit in the transcript's "native.commit"
+//      (sha256 of login/char/map exes and DLLs are recorded there); never use the canonical stack or ports
+//      3307/5122/6122/6901/8788/39112 (the script and the driver refuse them).
+//   2. Start an isolated stack on spare ports (the 2026-10-17 run used its own MariaDB on 3308, schema test_g211_t0,
+//      ports 49210-49219) with one resident test character (cid 921911, aid 2921911, 8 equipped items, no farm) and one
+//      unused character id (921912); start() returns the notify hub TCP port and those ids.
+//   3. triggers map to the same inputs the fake gets: hp = lose 10 hp, jump = warp to (190,205), buffs = grow the state
+//      past 1200 bytes (level/stats/zeny/buffs; S16 is recorded but not compared), unload = fixture_unload (logout).
+//      Native decides everything; the 2026-10-17 driver sent test_fixture_atcommand rows through the admin/test transport.
+//   4. G211_T0_NATIVE_DRIVER=<driver.mjs> G211_T0_OUT=<dir> node scripts/test-g211-t0-protocol-parity.mjs, then
+//      review the DIFF lines; put verdict ACCEPTABLE + note on the justified ones in the transcript file.
+//   The 2026-10-17 capture (driver, setup, native.py, trace-server.mjs port guard) is in E:/codex-task-data/g211-t0/ and
+//   E:/codex-task-data/g211-reconnect-bench-20261017/ until cleanup; native-raw.json of that run was used to re-derive
+//   the committed transcript with G211_T0_FROM_RAW.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -18,6 +42,7 @@ import { pathToFileURL } from 'node:url';
 import { FakeHub, serveFakeHubWire } from './g211-notify-fixtures.mjs';
 import { base as combatFixtureBase } from './fixtures/g285-combat-frame.mjs';
 
+const RECORDED_CIDS = { cid: 921911, nonResidentCid: 921912, nonResidentCid2: 921913 }; // the Native run behind the committed transcript
 const GOLDEN = new URL('./fixtures/g211-t0-native-transcript.json', import.meta.url);
 const FORBIDDEN_PORTS = new Set([3307, 5122, 6122, 6901, 8788, 39112]);
 const MAX_FRAME_BYTES = 1200;
@@ -59,8 +84,10 @@ class Wire {
 // ---- fake hub on the wire: serveFakeHubWire feeds each line to the FakeHub Native line parser ----
 function fakeTarget(cids) {
   // The Native test character carries a bag (S01 full has inv) and no farm session (farm null); the others are not resident.
-  const inv = { gen: 3, n: 3, d: [{ i: 2, id: 501, n: 5 }, { i: 3, id: 1201, n: 1 }, { i: 4, id: 2301, n: 1, eq: 16 }] };
-  const hub = new FakeHub({ aid: 2921911, nonResident: [cids.nonResidentCid, cids.nonResidentCid2], f: { phase: 'AUTO_FARM', hp: [10, 10], inv } });
+  // Same bag as the Native transcript (8 equipped items): n and the detail delta are locked against it (v.inv).
+  const items = [[1201, 2], [2101, 32], [2220, 256], [2301, 16], [2401, 64], [2501, 4], [2607, 8], [2607, 128]];
+  const inv = { gen: 1, n: items.length, d: items.map(([id, eq], i) => ({ i, id, n: 1, eq })) };
+  const hub = new FakeHub({ aid: 2921911, nonResident: [cids.nonResidentCid, cids.nonResidentCid2], f: { phase: 'AUTO_FARM', hp: [10, 10], resident: true, inv } });
   const state = { hp: [10, 10] };
   const buffs = Array.from({ length: 48 }, (_, i) => ({ sc: 10 + i, ms: 240000 + i }));
   const equip = Array.from({ length: 16 }, (_, i) => [2 ** i, 1101 + i, 0]);
@@ -157,6 +184,14 @@ function normalize(run, cids) {
       if ('u' in o) frame.u = o.u;
       if (o.f && typeof o.f === 'object') frame.f = Object.fromEntries(Object.keys(o.f).sort().map((k) => [k, typeOf(o.f[k])]));
       if (o.t === 'full') frame.over1200 = Buffer.byteLength(line) > MAX_FRAME_BYTES;
+      // Protocol values the Web relies on, compared exactly (not just by type): bag shape (r14e4 unlocks the bag only
+      // from a full whose inv.d is an array; MAP full has no d so the bag is not rebuilt), the logout resident flag,
+      // and a combat base for a character that is not resident (aid 0). The number of bag items sent stays visible.
+      const v = {};
+      if (o.f?.inv && typeof o.f.inv === 'object') v.inv = { n: o.f.inv.n, d: !('d' in o.f.inv) ? 'absent' : Array.isArray(o.f.inv.d) ? (o.f.inv.d.length || 'empty') : typeOf(o.f.inv.d) };
+      if (o.f && 'resident' in o.f) v.resident = o.f.resident;
+      if (o.t === 'combat' && 'aid' in o) v.aid = o.aid === 0 ? 'zero' : 'set';
+      if (Object.keys(v).length) frame.v = v;
       // Natural HP/SP regeneration: a coalesced VITALS delta nobody asked for. Timing-dependent, so it is listed
       // per step but kept out of the frame-by-frame comparison.
       if (o.t === 'delta' && o.u === 'co' && o.r === 'VITALS' && o.f && Object.keys(o.f).every((k) => k === 'hp' || k === 'sp')) frame.regen = true;
@@ -166,7 +201,8 @@ function normalize(run, cids) {
       if (!Number.isSafeInteger(o.ts) || o.ts < run.startedAt - 1000 || o.ts > at + 1000) rules.push(`${where}: ts ${o.ts} not a wall clock between run start and arrival`);
       if (['full', 'delta', 'gone'].includes(o.t)) {
         if (!Number.isSafeInteger(o.seq)) rules.push(`${where}: seq not an integer`);
-        else { const prev = seqs.get(o.cid); if (prev !== undefined && o.seq <= prev) rules.push(`${where}: seq ${o.seq} after ${prev} (must rise per character)`); seqs.set(o.cid, o.seq); }
+        // The relay treats seq !== last + 1 as a gap and resyncs, so the rule is +1 per character, not just "rising".
+        else { const prev = seqs.get(o.cid); if (prev !== undefined && o.seq !== prev + 1) rules.push(`${where}: seq ${o.seq} after ${prev} (must be +1 per character)`); seqs.set(o.cid, o.seq); }
       }
       if (frame.over1200) rules.push(`${where}: full is ${Buffer.byteLength(line)} bytes > ${MAX_FRAME_BYTES}`);
       return frame;
@@ -201,6 +237,7 @@ function compare(native, fake) {
           if (JSON.stringify(a.keys) !== JSON.stringify(b.keys)) diffs.push({ id: `${at}|keys`, native: a.keys, fake: b.keys });
           if (JSON.stringify(a.types) !== JSON.stringify(b.types)) diffs.push({ id: `${at}|types`, native: a.types, fake: b.types });
           for (const k of ['r', 'u', 'over1200']) if (a[k] !== b[k]) diffs.push({ id: `${at}|${k}`, native: a[k] ?? null, fake: b[k] ?? null });
+          if (JSON.stringify(a.v ?? null) !== JSON.stringify(b.v ?? null)) diffs.push({ id: `${at}|v`, native: a.v ?? null, fake: b.v ?? null });
           if (a.f || b.f) {
             const af = a.f ?? {}, bf = b.f ?? {};
             const onlyNative = Object.keys(af).filter((k) => !(k in bf)), onlyFake = Object.keys(bf).filter((k) => !(k in af));
@@ -232,6 +269,17 @@ const golden = fs.existsSync(GOLDEN) ? JSON.parse(fs.readFileSync(GOLDEN, 'utf8'
 const serializeTranscript = (g) => '{\n' + Object.entries(g).map(([k, v]) => `"${k}": ` + (Array.isArray(v) && v.length && typeof v[0] === 'object'
   ? '[\n' + v.map((x) => '  ' + JSON.stringify(x)).join(',\n') + '\n]' : JSON.stringify(v))).join(',\n') + '\n}\n';
 
+// Rewrites the committed transcript. A difference id that is not already in the file is written as UNREVIEWED:
+// the CI self-check fails until a person sets verdict ACCEPTABLE and a note (a new difference never becomes known by itself).
+function writeGolden({ native, fake, diffs, build, recordedAt }) {
+  const known = new Map((golden?.knownDiffs ?? []).map((d) => [d.id, d]));
+  fs.writeFileSync(GOLDEN, serializeTranscript({
+    note: 'G8L-211 T0 normalized Native transcript (volatile values removed). Regenerate with the Native driver and G211_T0_RECORD=1.',
+    recordedAt, native: build, steps: native.steps, rules: native.rules, knownFakeRules: fake.rules,
+    knownDiffs: diffs.map((d) => ({ ...d, verdict: known.get(d.id)?.verdict ?? 'UNREVIEWED', note: known.get(d.id)?.note ?? '' })),
+  }));
+}
+
 async function runFake(cids) {
   const target = fakeTarget(cids);
   await target.start();
@@ -253,14 +301,7 @@ if (process.env.G211_T0_NATIVE_DRIVER) {
     write('native.json', native);
     write('fake.json', fake);
     write('diffs.json', { native: info.build ?? null, diffs, nativeRules: native.rules, fakeRules: fake.rules });
-    if (process.env.G211_T0_RECORD === '1') {
-      const known = new Map((golden?.knownDiffs ?? []).map((d) => [d.id, d]));
-      fs.writeFileSync(GOLDEN, serializeTranscript({
-        note: 'G8L-211 T0 normalized Native transcript (volatile values removed). Regenerate with the Native driver and G211_T0_RECORD=1.',
-        recordedAt: new Date().toISOString(), native: info.build ?? null, steps: native.steps, rules: native.rules, knownFakeRules: fake.rules,
-        knownDiffs: diffs.map((d) => ({ ...d, verdict: known.get(d.id)?.verdict ?? 'UNREVIEWED', note: known.get(d.id)?.note ?? '' })),
-      }));
-    }
+    if (process.env.G211_T0_RECORD === '1') writeGolden({ native, fake, diffs, build: info.build ?? null, recordedAt: new Date().toISOString() });
     const count = (side, pick = () => true) => side.steps.reduce((n, s) => n + s.frames.filter(pick).length, 0);
     console.log(`T0 native=${count(native)} frames (regen ${count(native, (f) => f.regen)}) fake=${count(fake)} frames diffs=${diffs.length} nativeRules=${native.rules.length} fakeRules=${fake.rules.length}`);
     for (const d of diffs) console.log('DIFF ' + d.id + ' native=' + JSON.stringify(d.native) + ' fake=' + JSON.stringify(d.fake));
@@ -272,10 +313,25 @@ if (process.env.G211_T0_NATIVE_DRIVER) {
     await driver.stop();
   }
   process.exit(exitCode);
+} else if (process.env.G211_T0_FROM_RAW) {
+  // Re-normalize an existing raw Native capture (native-raw.json written by a Native run with G211_T0_OUT) into the
+  // committed transcript, e.g. after the normalization gained a field. No Native needed; recordedAt/build are kept.
+  assert.ok(golden, 'missing ' + GOLDEN.pathname);
+  const raw = JSON.parse(fs.readFileSync(path.resolve(process.env.G211_T0_FROM_RAW), 'utf8'));
+  const fake = await runFake(RECORDED_CIDS);
+  const native = normalize(raw, RECORDED_CIDS);
+  const diffs = compare(native, fake);
+  writeGolden({ native, fake, diffs, build: golden.native, recordedAt: golden.recordedAt });
+  console.log(`T0 transcript rewritten from raw: ${diffs.length} differences, ${diffs.filter((d) => !golden.knownDiffs.some((k) => k.id === d.id)).length} new (UNREVIEWED)`);
 } else {
   // CI self-check: no Native. The fake must differ from the recorded Native transcript exactly as reviewed.
   assert.ok(golden, 'missing ' + GOLDEN.pathname);
-  const cids = { cid: 921911, nonResidentCid: 921912, nonResidentCid2: 921913 };
+  // Only reviewed, explained differences may stand. A freshly recorded one is UNREVIEWED and fails here until a person
+  // marks it ACCEPTABLE with a note; FAKE_WRONG / NATIVE_WRONG mean the fake or Native still has to be fixed.
+  const unreviewed = golden.knownDiffs.filter((d) => d.verdict !== 'ACCEPTABLE' || !String(d.note ?? '').trim()).map((d) => `${d.id} [${d.verdict}]`);
+  assert.deepEqual(unreviewed, [], 'known differences must be ACCEPTABLE with a note (review them in scripts/fixtures/g211-t0-native-transcript.json)');
+  assert.deepEqual(golden.rules, [], 'the recorded Native transcript violates the protocol rules');
+  const cids = RECORDED_CIDS;
   const fake = await runFake(cids);
   const again = await runFake(cids);
   assert.deepEqual(again.steps, fake.steps, 'fake transcript must be deterministic');
@@ -286,7 +342,9 @@ if (process.env.G211_T0_NATIVE_DRIVER) {
   for (const id of added) console.log('NEW_DIFF ' + id + ' ' + JSON.stringify(diffs.find((d) => d.id === id)));
   for (const id of gone) console.log('RESOLVED_DIFF ' + id + ' (update scripts/fixtures/g211-t0-native-transcript.json)');
   assert.deepEqual({ added, gone }, { added: [], gone: [] }, 'fake vs Native differences changed');
-  for (const d of golden.knownDiffs) assert.equal(JSON.stringify(diffs.find((x) => x.id === d.id).fake), JSON.stringify(d.fake), 'fake side of ' + d.id + ' changed');
+  // Both sides of every known difference are pinned: a difference that stays the same id but changes either side
+  // (e.g. the fake drops a field Native has, so the "only Native" list grows) is a new difference.
+  for (const d of golden.knownDiffs) assert.equal(JSON.stringify({ native: diffs.find((x) => x.id === d.id).native, fake: diffs.find((x) => x.id === d.id).fake }), JSON.stringify({ native: d.native, fake: d.fake }), 'native/fake sides of ' + d.id + ' changed');
   const fakeRules = golden.knownFakeRules ?? [];
   assert.deepEqual(fake.rules, fakeRules, 'fake rule violations changed');
   console.log(`T0 fake self-check PASS: ${diffs.length} reviewed differences vs Native ${golden.native?.commit?.slice(0, 8) ?? 'UNKNOWN'} (FAKE_WRONG ${golden.knownDiffs.filter((d) => d.verdict === 'FAKE_WRONG').length}, NATIVE_WRONG ${golden.knownDiffs.filter((d) => d.verdict === 'NATIVE_WRONG').length}, ACCEPTABLE ${golden.knownDiffs.filter((d) => d.verdict === 'ACCEPTABLE').length})`);
