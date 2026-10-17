@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
 import { newCharacterSql } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
+import { reservedNameHit, RESERVED_NAME_MESSAGE } from '../ops/ro-stack/reserved-name-guard.mjs';
 
 const source = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8').replace(/\r\n/g, '\n');
 const start = source.indexOf('const renewalStartStatusPoints = 48;');
@@ -35,10 +36,10 @@ function harness({ accountChars = '', nameTaken = '', delayMs = 0 } = {}) {
     return '';
   };
   const factory = new Function(
-    'sql', 'escapeSql', 'HttpError', 'randomInt', 'Buffer', 'newCharacterSql',
+    'sql', 'escapeSql', 'HttpError', 'randomInt', 'Buffer', 'newCharacterSql', 'reservedNameHit', 'RESERVED_NAME_MESSAGE',
     [characterPatternSource, allowedJobsSource, startPointsSource, block, 'return createCharacter;'].join('\n'),
   );
-  return { create: factory(sql, escapeSql, HttpError, randomInt, Buffer, newCharacterSql), writes };
+  return { create: factory(sql, escapeSql, HttpError, randomInt, Buffer, newCharacterSql, reservedNameHit, RESERVED_NAME_MESSAGE), writes };
 }
 const account = { accountId: 501, characterId: null };
 const rejects = async (promise, prefix) => {
@@ -77,6 +78,14 @@ let checks = 0;
 await rejects(harness().create(account, '鬼島傳說鬼島傳說', 1, 0, 'M', 'mage'), '角色名稱過長'); checks += 1;
 await harness().create(account, '鬼島傳說鬼島傳', 1, 0, 'M', 'mage'); checks += 1; // 7 CJK = 21 bytes
 await rejects(harness().create(account, 'Server', 1, 0, 'M', 'mage'), '角色名稱為系統保留字'); checks += 1;
+// G8L-211 P1: reserved words (GM, test, 測試...) are rejected before any SQL.
+for (const name of ['GM', '測試員', 'TestBot']) {
+  const { create, writes } = harness();
+  await rejects(create(account, name, 1, 0, 'M', 'mage'), '名稱不能使用保留字');
+  assert.equal(writes.length, 0, name + ' reaches no SQL write');
+  checks += 2;
+}
+await harness().create(account, 'Sigma', 1, 0, 'M', 'mage'); checks += 1;
 await rejects(harness().create(account, 'ab cd', 1, 0, 'M', 'mage'), '角色名稱需為'); checks += 1;
 await harness().create(account, 'NoJob', 1, 0, 'M'); checks += 1; // no aspiration required (G8L-108)
 for (const [h, existingAccount] of [

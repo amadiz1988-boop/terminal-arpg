@@ -13,6 +13,7 @@ import {newCharacterSql}
   from './persistent-agent/south-gate-spawn.mjs';
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
+import {reservedNameHit, RESERVED_NAME_MESSAGE} from './reserved-name-guard.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
 import {serveStaticContent} from './dashboard/static-content.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
@@ -409,7 +410,6 @@ const mime = {
 const accountPattern = /^[a-zA-Z0-9_]{4,23}$/;
 const passwordPattern = /^[a-zA-Z0-9!@#$%^&*_.-]{8,32}$/;
 const characterPattern = /^[\p{L}\p{N}_]{2,24}$/u;
-const automatedTestAccountPattern = /^(?:jobtest_|gate2_)/i;
 const jobQuestAdapters = createJobQuestAdapterRegistry([
   ASSASSIN_JOB_ADAPTER,
   ROGUE_JOB_ADAPTER,
@@ -4510,9 +4510,7 @@ await sql(`CREATE TABLE IF NOT EXISTS web_registration_events (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`INSERT IGNORE INTO web_rate_limit_locks (limit_name,touched_at)
 VALUES ('registration',${Date.now()});`);
-await sql(`INSERT IGNORE INTO web_account_flags (account_id,is_test,updated_at)
-SELECT account_id,1,${Date.now()} FROM login
-WHERE userid REGEXP '^(jobtest_|gate2_)';`);
+// G8L-211 P1: is_test=1 comes only from the server test-identity path, never from a name prefix.
 await sql(`ALTER TABLE \`char\`
   ADD INDEX IF NOT EXISTS ranking_class_level_idx
   (\`class\`,base_level,job_level,base_exp,job_exp,char_id);`);
@@ -4923,6 +4921,7 @@ function publicErrorMessage(error) {
     '角色名稱已被使用',
     '角色名稱過長',
     '角色名稱為系統保留字',
+    '名稱不能使用保留字',
     '角色建立中',
     '此帳號已有角色',
     '請選擇一轉志願職業',
@@ -5246,6 +5245,7 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
       enabled: passwordLoginEnabled, accountExists: false, password, passwordConfirm,
     });
     if (rejected) throw new HttpError(rejected.status, rejected.message, 0, rejected.code);
+    if (!developerRegistration && reservedNameHit(username)) throw new HttpError(400, RESERVED_NAME_MESSAGE, 0, 'RESERVED_NAME');
     if (!developerRegistration) {
       try {
         await assertRegistrationAllowed(registrationClient);
@@ -5266,7 +5266,7 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
   }
   const row = output.split('\t');
   await sql(
-    `INSERT IGNORE INTO web_account_flags (account_id,is_test,updated_at) VALUES (${Number(row[0])},${automatedTestAccountPattern.test(username) ? 1 : 0},${Date.now()});`,
+    `INSERT IGNORE INTO web_account_flags (account_id,is_test,updated_at) VALUES (${Number(row[0])},0,${Date.now()});`,
   );
   if (Number(row[3] ?? 0) !== 0) throw new Error('帳號目前無法登入');
   if (registered) {
@@ -5487,6 +5487,7 @@ async function createCharacterOnce(account, name, hair, hairColor, sex) {
     throw new Error('角色名稱過長：最多 23 位元組，中文每字算 3 位元組');
   if (reservedCharacterNames.has(name.toLowerCase()))
     throw new Error('角色名稱為系統保留字');
+  if (reservedNameHit(name)) throw new HttpError(400, RESERVED_NAME_MESSAGE, 0, 'RESERVED_NAME');
   const existing = await sql(
     `SELECT char_id FROM \`char\` WHERE account_id=${Number(account.accountId)} AND char_num=0 LIMIT 1;`,
   );

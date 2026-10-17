@@ -86,7 +86,7 @@ const MUTATIONS = [
   ['拿掉邊界判斷（開頭／結尾不看下一字）', /const boundaryAt = [^\n]*\n/, 'const boundaryAt = () => true;\n', /誤擋 "Contest"/],
   ['拿掉 NFKC（全形不轉半形）', ".normalize('NFKC')", '', /漏擋 "Ｇｍ"/],
   ['拿掉小寫→大寫切詞', /\n\s*if \(!prev\.upper && cur\.upper\) return true;/, '', /漏擋 "SigmaGM"/],
-  ['拿掉 \\p{Cf} 移除', /\.replace\(\/\\p\{Cf\}\/gu, ''\)/, '', /漏擋 "G\\u200bM"/],
+  ['拿掉 \\p{Cf} 移除', /\.replace\(\/\\p\{Cf\}\/gu, ''\)/, '', /漏擋 "G​M"/],
   ['拿掉中文開頭／結尾比對', /\n\s*if \(token\.startsWith\(word\) \|\| token\.endsWith\(word\)\)[^\n]*/, '', /漏擋 "測試員"/],
 ];
 for (const [label, from, to, expected] of MUTATIONS) {
