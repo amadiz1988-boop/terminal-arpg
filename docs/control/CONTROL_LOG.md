@@ -1,3 +1,13 @@
+## 2026-10-17 19:35 +08:00 | 中止（DEPLOY STOPPED，未換檔）| G8L-211 安靜時段 window1 項目 1 Native map-server b6087199 → dfe1c490（項目 2 dashboard-service.ps1 未開始）
+- 不確定事項：g211-p-equip 測試 run 的派工者與預計結束時間未確認（只看到父程序）。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear 任務：G8L-211。id＝G8L211-window1-item1。Linear START 由中控發（f63ebaf0）；本 run 未呼叫 Linear。DEPLOY START 未寫入（停在第 3 步）。
+- 已確認（第 1～2 步）：候選 E:\codex-task-data\native-build-dfe1c490\out\map-server.exe SHA256 7b41379b…7bdfcfe、SVN git_dfe1c4904a855fc22bdb61c2a9eeb2889fe00cde_dirty0_20261017T084302Z、record.json dirty0；三個 DLL 與正式機相同。正式機 map＝53C10617（git_b6087199…_dirty0_20261017T073615Z）。git diff b6087199..dfe1c490 --stat -- src/map src/char src/login src/common：只有 src/map/persistent_agent.cpp（+3/-1，#64）；dfe1c490 在 Native origin/main。
+- 第 3 步：control-log（origin 8a71f71d）無未結案 DEPLOY START／RESTART-LOCK。19:32:03 Inventory＝SINGLE_RUNTIME_OK；19:33:15 起出現測試 runtime E:\codex-task-data\g211-p-equip\run-20261017\runtime\（login 27308／char 31996／map 34280，父 python native.py 40860 ← node run.mjs …live-after after 10，PID 9828）；restart-map preflight 因此回 MAP_IDENTITY_MISMATCH；19:33:38 Inventory＝UNAUTHORIZED_RATHENA_RUNTIME。
+- 處置：停報。沒有停任何程序、沒有跑 restart-map restart，正式機沒有變動（map 仍 53060／b6087199，char 33516、login 27296 未動）。只做了：備份副本 item1\prev\.local\ro-stack\rathena\map-server.exe（SHA 53C10617）與換前 SELECT 基準（常駐 79＝真實 15＋is_test 64，QUARANTINED 0）。證據：E:\codex-task-data\deploys\G8L211-window1\item1\inventory-1.json、inventory-2.json、preflight.json。
+- 項目 2（dashboard-service.ps1 → main cae10dbe）：依「項目 1 PASS 才做」未開始，部署前量測也未做。
+- 部署：未執行。測試：未執行。
+- 下一步：中控確認 g211-p-equip run 結束（或由 owner 停掉），Inventory＝SINGLE_RUNTIME_OK 後重派；建議重派時中控先凍結測試 runtime 派工。待決策：無。
+
 ## 2026-10-17 19:27:56 (UTC+8) G8L-211 MERGE RESULT Native PR #65 MERGED → Native main 3740491b919a25b031f2d12a804fdbbcd5ff3587
 
 head 021cd9c4（--match-head-commit）。exe 未重建、未部署（依賴 W2 已部署；N1、N-NEWCHAR 接續）。
