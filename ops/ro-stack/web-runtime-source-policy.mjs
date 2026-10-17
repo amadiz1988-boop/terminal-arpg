@@ -52,18 +52,19 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
 export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_MODULES = {
   '': 'account-admission account-external-identity admin-agent-control auction-media auction-read-model auction-service auction-web-store ' +
-    'combat-sse cr-supply-config-test ' +
+    'combat-sse cr-supply-config-test dashboard-background dashboard-push-read-model dashboard-query-monitor ' +
     'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing guarded-column-alter ' +
-    'http-error-status isolated-runtime job-name-resolver oauth-account-auth ops-control-plane pa-notify-relay password-account-gate pet-feature ro-asset-resolver ' +
-    'service-entry-admission state-sse state-sse-helpers support-session test-fixture-command web-auth-session web-auth-throttle ' +
+    'http-error-status isolated-runtime item-action-admission job-name-resolver oauth-account-auth ops-control-plane pa-notify-relay password-account-gate pet-feature production-item-drop-files ro-asset-resolver ' +
+    'service-entry-admission state-sse state-sse-helpers support-session test-fixture-command voice-message-service web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation',
-  'persistent-agent/': 'admin-fixture-navigation canonical-route-capability-filter ' +
+  'config/': 'voice-limits',
+  'persistent-agent/': 'admin-fixture-navigation await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
     'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
     'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight kafra-content map-route ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection quest-journal-contract ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
-    'south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services teleport-request-dedupe web-canary world-map-destination-list ' +
+    'south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
     'world-map-teleport-catalog world-map-teleport-policy',
   'quest-runtime/': 'agent-events assassin-adapter assassin-service contracts crusader-adapter crusader-service ' +
     'event-log first-job-content job-adapter-contract job-quest-service knight-adapter knight-service ' +
