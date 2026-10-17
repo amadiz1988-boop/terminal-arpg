@@ -7,12 +7,16 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { classify } from './ci-change-classifier.mjs';
-import { LIMITS, checkRegistry, run, scanRepo, toRegistryEntries } from './check-flow-registry.mjs';
+import * as guard from './check-flow-registry.mjs';
+
+const { KNOWN_GAPS = [], LIMITS, checkRegistry, run, scanRepo, toRegistryEntries } = guard;
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TODAY = '2026-10-17';
 // The UNTRIAGED ceiling this PR shipped with. LIMITS.untriagedMax may only go down from here; raising it fails this file.
 const UNTRIAGED_CEILING_AT_INTRODUCTION = 354;
+// The same for flows that have no code row yet (review #260 r2).
+const FLOWS_WITHOUT_ENTRIES_AT_INTRODUCTION = 91;
 
 const FILES = {
   'ops/ro-stack/dashboard.mjs': `import './state-sse.mjs';
@@ -65,6 +69,7 @@ fetch('/api/preferences', { method: 'POST' });
 setInterval(() => tickClock(), 1000);
 setTimeout(() => closeDialog(), 300);
 `,
+  'ops/ro-stack/dashboard/index.html': '<!doctype html><html><body>\n<script src="/app.js?v=1" defer></script>\n</body></html>\n',
   'ops/ro-stack/tests/test-ignored.mjs': `fetch('/api/never-scanned');\nsetInterval(() => {}, 1);\n`,
   'native/src/map/persistent_agent_notify.hpp': `publish(cid, frame(cid, aid, "full", seq, ts, "imm", reason, body));
 publish(cid, frame(cid, aid, "reset", seq, ts, "imm", reason, body));
@@ -224,6 +229,113 @@ test('review #260 evasions fail: named-callback setTimeout loop, rAF/rIC loops, 
   assert.ok(has(verdict(root, { files: { [other]: "export const bind = (source) => source.addEventListener('rv261', () => {});\n" } }), 'UNREGISTERED_FLOW', 'sse-event'), 'a stream handed to a file that never names EventSource');
 }));
 
+test('review #260 r2 evasions fail: a loader passed as a value, on-properties, observers/BroadcastChannel, timer aliases, template names', () => withRepo({}, (root) => {
+  const caught = (add, kind = 'client-timer') => verdict(root, { files: app(add) }).problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === kind);
+  const cases = [
+    'window.onfocus = refresh;\n',
+    'document.onvisibilitychange = () => refreshCharacterResetInfo();\n', // not a wrapper name: the on-property is the trigger
+    'new IntersectionObserver(refresh).observe(document.body);\n',
+    'new MutationObserver(loadGameEntryLeanState).observe(document.body, { childList: true });\n',
+    'new ResizeObserver(() => refreshCharacterResetInfo()).observe(document.body);\n',
+    "const rvBc = new BroadcastChannel('rv'); rvBc.onmessage = refresh;\n",
+    "const rvBc2 = new BroadcastChannel('rv'); rvBc2.onmessage = () => refreshCharacterResetInfo();\n",
+    "existingChannel.addEventListener('message', () => refreshCharacterResetInfo());\n",
+    'panel.onPoll = refresh;\n', // obj.cb = loader
+    'const rvR = refresh; rvR();\n', // alias
+    "button.addEventListener('mouseenter', refreshState);\n", // a DOM event, but the loader is handed over as a value
+    'export const hooks = { refreshState };\n',
+    'setTimeout(refresh, 3000);\n',
+    "document.addEventListener('visibilitychange', refresh);\n",
+    "await new Promise((r) => AbortSignal.timeout(3000).addEventListener('abort', r));\n",
+    'const rvT = window.setTimeout; function rvL() { refreshCharacterResetInfo(); rvT(rvL, 3000); }\n',
+    'const { setInterval: rvEvery } = window; rvEvery(() => refreshCharacterResetInfo(), 3000);\n',
+    'window.addEventListener(`focus`, () => refreshCharacterResetInfo());\n',
+    'window.addEventListener(`pageshow`, () => refreshCharacterResetInfo());\n',
+    'scheduler.postTask(() => refreshCharacterResetInfo(), { delay: 3000 });\n',
+  ];
+  for (const add of cases) assert.ok(caught(add), `client-timer not caught: ${add}`);
+  assert.ok(caught("const rvF = window.fetch; rvF('/x');\n", 'client-call'), 'a fetch alias');
+  // not flows: property names, typeof checks, strings and template text that only mention a loader or timer
+  for (const add of ['state.refresh = 1;\n', 'if (typeof fetch === "function") ok();\n', "const label = 'refresh setTimeout';\n", 'const html = `<b>${name}</b> refresh`;\n', 'refreshButton.type = "button";\n'])
+    assert.equal(verdict(root, { files: app(add) }).ok, true, `false positive: ${add}`);
+}));
+
+test('review #260 r2: dynamic imports resolve a ?query, a /root path and a template path; a computed one must be registered', () => withRepo({}, (root) => {
+  const routeIn = (file) => verdict(root, { files: server(`const m = await import(${file});\n`) }).problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === 'route' && p.key.includes('/api/rv-dyn'));
+  const mod = "export const rvRoute = (u) => u.pathname === '/api/rv-dyn';\n";
+  writeFileSync(join(root, 'ops/ro-stack/rv-dyn.mjs'), mod);
+  assert.ok(routeIn("'./rv-dyn.mjs?v=1'"), 'a ?v= query on the import path');
+  assert.ok(routeIn('`./rv-${name}.mjs`'), 'a template path is resolved against the directory');
+  const computed = verdict(root, { files: server('const m = await import(modulePath);\n') });
+  assert.ok(computed.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === 'import'), JSON.stringify(computed.problems));
+  writeFileSync(join(root, 'ops/ro-stack/dashboard/krm-panel.mjs'), "fetch('/api/rv-krm');\n");
+  const clientAbs = verdict(root, { files: app("import('/krm-panel.mjs?v=2');\n") });
+  assert.ok(clientAbs.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.key.includes('/api/rv-krm')), 'a client /root import of an excluded-looking file is scanned');
+}));
+
+test('review #260 r2: a front-end file loaded by an HTML <script src> or a script path string is scanned even with an excluded name; inline script fails', () => withRepo({}, (root) => {
+  const krm = 'ops/ro-stack/dashboard/krm-rv260.js';
+  writeFileSync(join(root, krm), "setInterval(() => fetch('/api/state'), 3000);\n");
+  assert.equal(verdict(root).ok, true, 'an unreferenced krm-* file is not production code');
+  const html = 'ops/ro-stack/dashboard/index.html';
+  const page = (body) => ({ [html]: `<!doctype html><html><body>\n${body}\n<script src="/app.js?v=1" defer></script>\n</body></html>\n` });
+  const viaHtml = verdict(root, { files: page('<script\n  src="/krm-rv260.js?v=rv"\n  defer></script>') });
+  assert.ok(viaHtml.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.file === krm), JSON.stringify(viaHtml.problems));
+  const viaString = verdict(root, { files: app("loadDeferredScript('/krm-rv260.js?v=rv');\n") });
+  assert.ok(viaString.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.file === krm), 'a script path string in client code');
+  const inline = verdict(root, { files: page("<script>setInterval(() => fetch('/api/state'), 3000);</script>") });
+  assert.ok(inline.problems.some((p) => p.code === 'HTML_INLINE_SCRIPT'), JSON.stringify(inline.problems));
+  const handler = verdict(root, { files: page('<body onfocus="refresh()">') });
+  assert.ok(handler.problems.some((p) => p.code === 'HTML_INLINE_SCRIPT'), 'an on*= attribute is inline script too');
+}));
+
+test('review #260 r2: an /api/internal route that calls the guard but ignores its answer is unguarded', () => withRepo({}, (root) => {
+  const add = "export const y = (request, url) => {\n  if (url.pathname === '/api/internal/ignored') { directLoopbackRequest(request); return 'open'; }\n};\n";
+  const result = verdict(root, { files: server(add) });
+  assert.ok(result.problems.some((p) => p.code === 'INTERNAL_UNGUARDED' && p.key.includes('/api/internal/ignored')), JSON.stringify(result.problems));
+  const awaited = server("export const z = async (request, url) => {\n  if (url.pathname === '/api/internal/awaited') {\n    await loopbackRequest(request);\n    return 'open';\n  }\n};\n");
+  assert.ok(verdict(root, { files: awaited }).problems.some((p) => p.code === 'INTERNAL_UNGUARDED' && p.key.includes('/api/internal/awaited')));
+}));
+
+test('known gaps are printed as WARN on every run, each is listed in the docs, and one past its date fails', () => withRepo({}, (root) => {
+  assert.ok(KNOWN_GAPS.length > 0);
+  const doc = readFileSync(join(REPO, 'docs/g211/flow-registry.md'), 'utf8');
+  for (const gap of KNOWN_GAPS) {
+    assert.match(gap.id, /^GAP-\d+$/);
+    assert.ok(doc.includes(gap.id), `${gap.id} is not in docs/g211/flow-registry.md`);
+    assert.ok(!gap.until || /^\d{4}-\d{2}-\d{2}$/.test(gap.until), gap.id);
+  }
+  assert.ok(KNOWN_GAPS.some((gap) => /sql/.test(gap.text) && gap.until && /G8L-\d+/.test(gap.text)), 'the server-timer sql gap carries a G8L id and a date');
+  mkdirSync(join(root, 'docs/g211'), { recursive: true });
+  writeFileSync(join(root, 'docs/g211/flow-registry.json'), JSON.stringify(registryFrom(scanRepo(root, NATIVE(root)))));
+  const env = { NATIVE_REPO: join(root, 'native') };
+  const out = run({ root, args: [], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 } });
+  assert.equal(out.code, 0, out.out);
+  for (const gap of KNOWN_GAPS) assert.ok(out.out.includes(`WARN known gap ${gap.id}`), `${gap.id} not printed`);
+  assert.deepEqual(JSON.parse(run({ root, args: ['--json'], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 } }).out).knownGaps, KNOWN_GAPS.map((g) => g.id));
+  const dated = KNOWN_GAPS.filter((g) => g.until).map((g) => g.until).sort()[0];
+  const late = new Date(Date.parse(dated) + 86400000).toISOString().slice(0, 10);
+  const expired = run({ root, args: [], env, today: late, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 0 } });
+  assert.equal(expired.code, 1);
+  assert.match(expired.out, /KNOWN_GAP_EXPIRED/);
+}));
+
+test('flows without code rows have a ceiling that may only go down', () => withRepo({}, (root) => {
+  assert.ok(Number.isInteger(LIMITS.flowsWithoutEntriesMax), 'LIMITS.flowsWithoutEntriesMax exists');
+  assert.ok(LIMITS.flowsWithoutEntriesMax <= FLOWS_WITHOUT_ENTRIES_AT_INTRODUCTION, `LIMITS.flowsWithoutEntriesMax was raised to ${LIMITS.flowsWithoutEntriesMax}`);
+  const reg = JSON.parse(readFileSync(join(REPO, 'docs/g211/flow-registry.json'), 'utf8'));
+  const used = new Set(reg.entries.map((e) => e.flow));
+  assert.equal(LIMITS.flowsWithoutEntriesMax, reg.flows.filter((f) => !used.has(f.id)).length, 'the ceiling equals the committed count');
+  mkdirSync(join(root, 'docs/g211'), { recursive: true });
+  writeFileSync(join(root, 'docs/g211/flow-registry.json'), JSON.stringify(registryFrom(scanRepo(root, NATIVE(root)), { flows: [{ id: 'F001' }, { id: 'F002' }, { id: 'F003' }] })));
+  const env = { NATIVE_REPO: join(root, 'native') };
+  const over = run({ root, args: [], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 1 } });
+  assert.equal(over.code, 1); assert.match(over.out, /FLOWS_WITHOUT_ENTRIES_OVER_BASELINE/);
+  const slack = run({ root, args: [], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 3 } });
+  assert.equal(slack.code, 1); assert.match(slack.out, /FLOWS_WITHOUT_ENTRIES_CEILING_SLACK/);
+  assert.equal(run({ root, args: [], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0, flowsWithoutEntriesMax: 2 } }).code, 0);
+}));
+
 test('exclude: a test-* file imported by production code is scanned, and the registry cannot widen exclude', () => withRepo({}, (root) => {
   const life = 'ops/ro-stack/dashboard/test-character-lifecycle.mjs';
   const result = verdict(root, { files: { [life]: `${FILES[life]}export const hidden = (url) => url.pathname === '/api/admin/rv260-hidden';\n` } });
@@ -313,6 +425,10 @@ test('mutation on this repo: an extra unregistered route / fetch / timer / SSE e
     ['ops/ro-stack/dashboard/app.js', '\nfunction zzIdle(){ requestIdleCallback(zzIdle); }\n', 'client-timer'],
     ['ops/ro-stack/dashboard/app.js', "\nfunction zzL(stateStream){ stateStream.addEventListener('zz260', () => {}); }\n", 'sse-event'],
     ['ops/ro-stack/dashboard/test-character-lifecycle.mjs', "\nexport const zzPath = '/api/admin/zz260-hidden';\n", 'route'],
+    ['ops/ro-stack/dashboard/app.js', '\nwindow.onfocus = refresh;\n', 'client-timer'],
+    ['ops/ro-stack/dashboard/app.js', '\nnew IntersectionObserver(refresh).observe(document.body);\n', 'client-timer'],
+    ['ops/ro-stack/dashboard/app.js', '\ndocument.onvisibilitychange = () => refreshCharacterResetInfo();\n', 'client-timer'],
+    ['ops/ro-stack/dashboard/app.js', '\nwindow.addEventListener(`focus`, () => refreshCharacterResetInfo());\n', 'client-timer'],
   ];
   for (const [rel, add, kind] of cases) {
     const result = mutate(rel, add);
