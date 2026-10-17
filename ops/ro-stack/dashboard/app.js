@@ -9600,6 +9600,7 @@ async function act(action) {
     setAfkStatus(afkStatusLabel(lastState, taskInProgress()));
     $('#automationNotice').textContent = {
       nothing_to_stop: '目前沒有進行中的掛機。',
+      farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
     }[error.message] ?? error.message;
     void completeLatencyInteraction(latencyTrace, {
       success: false,
