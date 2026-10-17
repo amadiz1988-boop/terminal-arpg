@@ -1,3 +1,7 @@
+## 2026-10-17 19:24:04 (UTC+8) G8L-211 MERGE START Web PR #243 Q1 打開網頁看不改變遊戲狀態 @ 1f65e85f826e385696e9285d4ab146781fce6c57 (merge commit)
+
+三輪審查（rv-243、r2）＋修正（fix-r1、fix-r2：派工失敗重讀投影）；合併前量測 g211-q1-measure：看＝0 遊戲寫入、0 PA（main 為 100／40 句＋10 個 PA）、授權任務按鈕 202×5／200×5、任務頁與重連首包不退化。merge main（#244、#245、#247、#249、#250）後 package.json 測試清單取聯集；本機 g211-notify 492/0；GitHub CI run 39028245866 PASS。
+
 ## 2026-10-17 19:15:36 (UTC+8) G8L-211 MERGE RESULT Web PR #249 MERGED → main bf7f049d71670137f73d51c7afac3c742f3c6d99
 
 head 6f04478e（--match-head-commit）。未部署；屬安全修正，排入 Web 鏈最前段，部署後從外部驗證 /api/internal/* 回 404。
