@@ -36,7 +36,9 @@ const view0 = {u: 7,
 // Players only move (3 cells on the wire), one monster leaves, one engages.
 const view1 = {...view0, m: view0.m.filter(t => t[0] !== 7).map(t => (t[0] === 8 ? [8, 1002, t[2], t[3], 1] : t)),
   p: view0.p.map(t => (t[0] === 150071 ? [150071, 96, 94, t[3], 0] : t))};
-const view2 = {...view1, u: 8, p: view1.p.map(t => (t[0] === 150070 ? [150070, 106, 104, t[3], 0] : t))};
+// Monster 9 leaves (a dm the drained viewer of B2 misses while it is congested).
+const view1b = {...view1, m: view1.m.filter(t => t[0] !== 9)};
+const view2 = {...view1b, u: 8, p: view1b.p.map(t => (t[0] === 150070 ? [150070, 106, 104, t[3], 0] : t))};
 // Worst case of §3.1c: 48 players, every name 11 Chinese characters (NAME_LENGTH 24 = 23 bytes in a 2-byte client
 // encoding), 7-digit char ids and 3-digit coordinates.
 const crowd = {u: 120, lost: 3, m: [], p: Array.from({length: 48}, (_, i) =>
@@ -60,8 +62,10 @@ function run({join = null, drain = false} = {}) {
   const ctx = loadBrowserState(), pipe = scenario(view0);
   let page = pageClient(ctx), response = pipe.open({token: 'tok-near-k'}), feed = feeder(page, response);
   pipe.pump();
-  const steps = [() => pipe.hub.teleport(7, {x: 101}), () => pipe.hub.setNear(7, view1), () => pipe.hub.setNear(7, view2)];
+  const steps = [() => pipe.hub.teleport(7, {x: 101}), () => pipe.hub.setNear(7, view1), () => pipe.hub.setNear(7, view1b),
+    () => pipe.hub.setNear(7, view2)];
   steps.forEach((step, i) => {
+    // B2: the step-1 write is the one the socket refuses (still delivered); the step-2 dm is dropped until the drain full.
     if (drain && i === 1) response.backpressure = true;
     step();
     if (join?.step === i) {
@@ -69,7 +73,7 @@ function run({join = null, drain = false} = {}) {
       page = pageClient(ctx); response = pipe.open({token: join.token ?? 'tok-near-k'}); feed = feeder(page, response);
     }
     pipe.pump();
-    if (drain && i === 1) { response.backpressure = false; response.handlers.drain(); }
+    if (drain && i === 2) { response.backpressure = false; response.handlers.drain(); }
   });
   feed.feed();
   return {ctx, pipe, page, fulls: feed.seen.filter(e => e.event === 'full'), direct: pathA(ctx, pipe)};
@@ -86,12 +90,13 @@ for (const [label, options, reason] of B_RUNS)
   test(`WN-8 path A == path B: ${label}`, () => {
     const {ctx, pipe, page, fulls, direct} = run(options);
     const want = shown(direct);
-    assert.equal(want.monsters?.length, 19, `ANCHOR:path A monsters ${want.monsters?.length}`);
+    assert.equal(want.monsters?.length, 18, `ANCHOR:path A monsters ${want.monsters?.length}`);
     assert.equal(want.players?.length, 10);
     assert.equal(want.players.find(p => p.id === 150071).name, names[1], 'path A: the 3-cell move kept the name');
     assert.ok(pipe.native.some(frame => frame.f?.near?.p?.some(t => t.length === 3)), 'ANCHOR:a 3-cell player went over the wire');
     assert.ok(fulls.length >= 1, 'ANCHOR:the page got an SSE full');
     if (reason) assert.ok(fulls.some(e => e.data.reason === reason), `ANCHOR:full reasons ${fulls.map(e => e.data.reason)}`);
+    if (options.drain) assert.ok(pipe.broker.metrics.droppedWrites >= 1, 'ANCHOR:B2 dropped a write while congested');
     if (options.join?.after) {
       const first = fulls[0].data.f.near;
       assert.ok(first.m.length + first.p.length < 30, `ANCHOR:the first SSE full holds a partial set (${first.m.length + first.p.length})`);

@@ -58,6 +58,10 @@ test('WN-1 apply order r -> dm/dp -> m/p -> u -> lost: full at 48 with one dm an
   assert.equal(s.lost, 0, 'a dm before the upsert keeps it under the cap (upsert first would drop one and count lost)');
   assert.ok(!s.m.some(t => t[0] === 100) && s.m.some(t => t[0] === 999));
   assert.deepEqual(warnings, []);
+  // dm before m: an id deleted and upserted in one batch (Native never sends it, the order still defines it) stays.
+  s = N.mergeNear(s, {k: 3, dm: [101], m: [mob(101, 9, 9)], dp: [150100], p: [pc(150100, 8, 8, 'x')]});
+  assert.deepEqual(plain(s.m.find(t => t[0] === 101)), mob(101, 9, 9), 'delete runs before upsert');
+  assert.deepEqual(plain(s.p.find(t => t[0] === 150100)), pc(150100, 8, 8, 'x'), 'delete runs before upsert (players)');
   // r clears first, then the batch applies; u and lost set after.
   s = N.mergeNear(s, {k: 4, r: 1, m: [mob(7)], u: 9, lost: 2});
   assert.deepEqual(plain(s), {u: 9, lost: 2, m: [mob(7)], p: []});
