@@ -113,7 +113,7 @@ test('W1: service pages reopen within 100 ms of a drop, back off from the second
   const time = clock(), streams = [];
   const documentImpl = {hidden: false, addEventListener() {}, removeEventListener() {}};
   const windowImpl = {addEventListener() {}, removeEventListener() {}};
-  const stateDelta = {...globalThis.StateDelta, commands: globalThis.StateDelta.createCommandBus({setTimer: time.setTimer, clearTimer: time.clearTimer})};
+  const stateDelta = {...D, commands: D.createCommandBus({setTimer: time.setTimer, clearTimer: time.clearTimer})};
   const control = connectServicePush({characterId: 7, documentImpl, windowImpl, stateDelta, setTimer: time.setTimer, clearTimer: time.clearTimer,
     now: time.now, newToken: () => 'service-7', onTimeout() {},
     EventSourceImpl: class {constructor(url) {this.url = url; this.handlers = {}; streams.push(this);} addEventListener(k, f) {this.handlers[k] = f;} close() {this.closed = true;}}});
