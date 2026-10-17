@@ -26,7 +26,7 @@ const mails = [
 ];
 const attachments = [{ id: '31', mailId: '3', kind: 'ITEM', itemId: 1201, amount: 1, uniqueId: '77', itemJson: '{"refine":4,"cards":[0,0,0,0]}', zeny: 0, state: 'UNCLAIMED', version: '1', frozen: false }];
 const sqlFake = async (q) => {
-  if (q.includes("'liveRevision'")) return hex({ charId: account.characterId, accountId: account.accountId, name: '測試員', revision: '5', liveRevision: '5', characterRevision: '5', map: 'g8l_hub', resident: 1, owner: 'SERVER_AGENT', ageMs: 10 });
+  if (q.includes("'liveRevision'")) return hex({ charId: account.characterId, accountId: account.accountId, name: '測試員', revision: '5', liveRevision: '5', characterRevision: '5', inventoryGeneration: '3', zeny: 1000, map: 'g8l_hub', resident: 1, owner: 'SERVER_AGENT', ageMs: 10 });
   if (/FROM g8l_mail_attachment a JOIN g8l_mail m/.test(q)) return attachments.filter((a) => mails.some((m) => m.id === a.mailId)).map(hex).join('\n');
   if (/FROM g8l_mail m WHERE/.test(q)) return mails.map(hex).join('\n');
   return '';
