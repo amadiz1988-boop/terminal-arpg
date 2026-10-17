@@ -224,8 +224,8 @@
       "path": "scripts/test-gacha-transaction.mjs",
       "layers": ["API", "COMMAND_DISPATCH", "RECONCILE", "BROWSER"],
       "covers": ["Actual page retry/query handlers with original UUID, revision and nested payload", "Reload authoritative not-found unlock and persisted UNCERTAIN no-resend", "Actual read-only preview HTTP module graph and MIME closure", "Native gacha adapter freshness and exact DRAW inventory readback; optional production C++ helper output"],
-      "command": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs",
-      "test": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs",
+      "command": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs",
+      "test": "node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs",
       "limits": "Source/component tests use real page/client/queue functions with injected DOM/SQL/HTTP edges. Preview is a private-art-independent loopback static child on an ephemeral port, stopped in finally. No actual Browser, Native, DB, Production or Player acceptance.",
       "gapIds": ["GAP-G8L125-GACHA-WEB-RETRY-PREVIEW"]
     },
