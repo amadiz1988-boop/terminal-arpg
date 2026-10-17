@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { test } from 'node:test';
 import { projectLiveSnapshot } from '../ops/ro-stack/web-observation.mjs';
+import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 
 const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
@@ -23,11 +24,6 @@ function fixture({ next = [1000, 2000, 0, 0], oldSchema = false, failure = null 
       if (oldSchema && query.includes('base_exp_next')) throw Error("Unknown column 'base_exp_next' in 'SELECT'");
       return [...row, ...(oldSchema ? [] : next)].join('\t');
     },
-    SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_SOURCE: 'fixture', runtimeMode: 'production',
-    readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
-      liveStatus: { available: true, fresh: true, revision: 9, ageMs: 0 } }),
-    queryCharacter: async () => ({ name: 'fixture', classId: 1, baseLevel: 1, jobLevel: 1 }),
-    readServerAgentDialog: async () => null, serverAgentInventoryItems: () => [], serverAgentNpcDialog: () => null,
     $: (selector) => {
       if (!nodes.has(selector)) nodes.set(selector, { style: {} });
       return nodes.get(selector);
@@ -35,13 +31,15 @@ function fixture({ next = [1000, 2000, 0, 0], oldSchema = false, failure = null 
     window: {}, nativeLogCharacterId: 2, updateNativeLogMap: () => {}, jobNames: {}, mapNames: {},
     pct: (v, m) => `${m > 0 ? Math.min(100, v / m * 100) : 0}%`,
   });
+  // G8L-211: currentCharacterLiveSnapshot is a projection of pushed relay frames (no SQL). The SQL read model that still
+  // parses persistent_agent_live_character is replayed as written; the pushed leg is covered by its own test below.
   const functions = ['persistentAgentReadModelSchemaUnavailable', 'parseLiveCharacterRow',
     'parseLiveInventoryRows', 'parseLiveSkillRows', 'parseLiveEntityRows', 'parseLiveQuestRows',
-    'readServerAgentReadModel', 'currentCharacterLiveSnapshot'].map((name) => actual(dashboard, name));
+    'readServerAgentReadModel'].map((name) => actual(dashboard, name));
   functions.push(...['finiteNumber', 'expProgressText', 'expProgressDetail', 'setCharacterHeader'].map((name) => actual(app, name)));
   vm.runInContext(functions.join('\n'), context);
   return { context, nodes, queries,
-    snapshot: () => vm.runInContext('currentCharacterLiveSnapshot({accountId:1,characterId:2}, "fixture", 15000)', context),
+    snapshot: async () => (await vm.runInContext('readServerAgentReadModel(2)', context)).character,
     render: (snapshot) => {
       context.snapshot = snapshot;
       vm.runInContext('setCharacterHeader({charId:2,name:"fixture",classId:1}, snapshot)', context);
@@ -49,7 +47,7 @@ function fixture({ next = [1000, 2000, 0, 0], oldSchema = false, failure = null 
   };
 }
 
-test('Native EXP requirements pass through SQL, snapshot, interests and header', async () => {
+test('Native EXP requirements pass through SQL, read model, interests and header', async () => {
   const f = fixture();
   const snapshot = await f.snapshot();
   assert.equal(snapshot.baseExpMax, 1000);
@@ -64,6 +62,31 @@ test('Native EXP requirements pass through SQL, snapshot, interests and header',
     assert.equal(f.nodes.get('#baseBar').style.width, '25%');
   }
   assert.equal(f.queries.filter((q) => q.includes('FROM persistent_agent_live_character')).length, 1);
+});
+
+test('pushed Native frame carries EXP requirements through the push snapshot, interests and header', async () => {
+  const f = fixture();
+  const frame = { f: { nxt: [1000, 2000], exp: [250, 1000], lv: [30, 20], job: 1, map: 'prt_fild08', x: 12, y: 34, name: 'fixture' },
+    epoch: 'e1', seq: 1, updatedAt: 1000, sentAt: {} };
+  const snapshot = createPushReadModel({ mirror: (id) => id === 2 ? frame : null }).snapshot({ characterId: 2, characterName: 'fixture' });
+  assert.equal(snapshot.baseExpMax, 1000);
+  assert.equal(snapshot.jobExpMax, 2000);
+  for (const interest of ['COMBAT_PAGE', 'IDLE_PAGE', 'INVENTORY_PAGE', 'QUEST_PAGE']) {
+    const projected = projectLiveSnapshot(snapshot, interest);
+    assert.equal(projected.baseExpMax, 1000);
+    f.render(projected);
+    assert.match(f.nodes.get('#baseExp').textContent, /25\.0%/);
+    assert.match(f.nodes.get('#jobExp').textContent, /50\.0%/);
+  }
+});
+
+// FOUND by G8L-211 CI recovery: the pushed snapshot (dashboard-push-read-model.mjs snapshot()) never sets baseLevelMaxed /
+// jobLevelMaxed, which only the SQL read model above fills. A pushed frame at max level therefore shows 同步中, not MAX.
+// Skipped until control decides whether Native frames will carry the flags; see G8L-211 CI recovery STATUS.
+test('pushed snapshot keeps Native max flags so a maxed level displays MAX', { skip: 'product gap: push snapshot has no baseLevelMaxed/jobLevelMaxed' }, () => {
+  const frame = { f: { nxt: [0, 0], exp: [0, 0], lv: [99, 50] }, epoch: 'e1', seq: 1, updatedAt: 1000, sentAt: {} };
+  const snapshot = createPushReadModel({ mirror: () => frame }).snapshot({ characterId: 2 });
+  assert.equal(snapshot.baseLevelMaxed, true);
 });
 
 for (const [baseMax, jobMax] of [[1, 0], [0, 1], [1, 1]]) {

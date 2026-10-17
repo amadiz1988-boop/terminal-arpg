@@ -5,6 +5,11 @@ const request = (url, body) => ({ url, method: body ? 'POST' : 'GET', body: body
 const storageSetup = `const storage = new Map(); const localStorageAdapter = {
   getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) };`;
 
+// Controllers read the Native command through command-wait.mjs and send writes through state-write.mjs (G8L-211).
+const commandSources = ['ops/ro-stack/dashboard/command-wait.mjs', 'ops/ro-stack/dashboard/state-write.mjs'];
+const commandDeclarations = ['TERMINAL_STATUSES', 'isTerminalCommand', 'commandResults', 'waitForCommand', 'followCommand',
+  'mutation', 'stateWriteOptions', 'stateFetch'];
+
 function definition(action, name, group, declarations, files, before, expression, exchanges, checks, extra = {}) {
   return { actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name, group,
     sourceFiles: files, declarations, bindings: { before },
@@ -15,8 +20,8 @@ function definition(action, name, group, declarations, files, before, expression
 }
 
 function merchantDefinitions(actions) {
-  const files = ['ops/ro-stack/dashboard/merchant-contract.mjs', 'ops/ro-stack/dashboard/merchant-ui.mjs'];
-  const declarations = ['integer', 'merchantCatalogIdentity', 'merchantCommandPayload', 'merchantReadbackReady', 'pendingKey', 'requestJson', 'MerchantController'];
+  const files = ['ops/ro-stack/dashboard/merchant-contract.mjs', ...commandSources, 'ops/ro-stack/dashboard/merchant-ui.mjs'];
+  const declarations = [...commandDeclarations, 'integer', 'merchantCatalogIdentity', 'merchantCommandPayload', 'merchantReadbackReady', 'pendingKey', 'requestJson', 'MerchantController'];
   const row = { itemId: 501, inventoryIndex: 2, inventoryGeneration: 8, amount: 2, unitPrice: 10, maxQuantityPerCommand: 100, category: 'popular' };
   const shop = { npcName: '#G8L_HubShop', targetMap: 'g8l_hub', shopType: 'NORMAL_ZENY', buy: [row], sell: [row] };
   const before = { charId: 1, revision: 10, inventoryGeneration: 8, zeny: 100, consistent: true, available: true,
@@ -25,7 +30,7 @@ function merchantDefinitions(actions) {
   const state = snapshot => ({ ...snapshot, shops: [{ ...snapshot.shops[0], buy: [] }] });
   const categoryPath = '/api/merchant?category=popular&npcName=%23G8L_HubShop&targetMap=g8l_hub';
   const result = [];
-  for (const action of actions.filter(a => a.kind === 'request' && a.file === files[1] && a.callee === 'this.request')) {
+  for (const action of actions.filter(a => a.kind === 'request' && a.file === files.at(-1) && a.callee === 'this.request')) {
     if (action.owner === 'refresh' || action.owner === 'selectCategory') {
       const d = definition(action, action.owner === 'refresh' ? '商店開啟與商品讀回' : '商店分類商品讀回', 'merchant', declarations, files, before,
         action.owner === 'refresh' ? 'subject.refresh()' : "subject.selectCategory('popular')",
@@ -66,8 +71,8 @@ function merchantDefinitions(actions) {
 }
 
 function kafraDefinitions(actions) {
-  const files = ['ops/ro-stack/dashboard/kafra-contract.mjs', 'ops/ro-stack/dashboard/kafra-ui.mjs'];
-  const declarations = ['int', 'uuid', 'canonical', 'isKafraAction', 'sameIdentity', 'validItemIdentity', 'normalizeKafraPayload',
+  const files = ['ops/ro-stack/dashboard/kafra-contract.mjs', ...commandSources, 'ops/ro-stack/dashboard/kafra-ui.mjs'];
+  const declarations = [...commandDeclarations, 'int', 'uuid', 'canonical', 'isKafraAction', 'sameIdentity', 'validItemIdentity', 'normalizeKafraPayload',
     'kafraCommandPayload', 'parseKafraReceipt', 'receiptMatchesIntent', 'rowsMatch', 'kafraReadbackReady', 'key', 'requestJson', 'KafraController'];
   const identity = { internalId: 1, itemId: 501, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0,
     favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0, 0, 0, 0],
@@ -76,7 +81,7 @@ function kafraDefinitions(actions) {
     inventory: [], storage: [], capacity: 600, usedSlots: 0, consistent: true, available: true,
     service: { npc: '#G8L_HubStorage', map: 'g8l_hub', storageMenuIndex: 1 } };
   const result = [];
-  for (const action of actions.filter(a => a.kind === 'request' && a.file === files[1] && a.callee === 'this.request')) {
+  for (const action of actions.filter(a => a.kind === 'request' && a.file === files.at(-1) && a.callee === 'this.request')) {
     if (action.owner === 'readback') {
       const before = { ...empty, storage: [{ storageIndex: 0, itemId: 501, amount: 2, itemIdentity: identity }], usedSlots: 1 };
       result.push(definition(action, '倉庫開啟與容量讀回', 'kafra', declarations, files, before, 'subject.readback()',
