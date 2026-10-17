@@ -357,6 +357,12 @@ export class PaNotifyRelay {
     return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt };
   }
 
+  // A viewer holds this character's channel, so a full/delta can still arrive (W-SETTLE waits only then).
+  watching(characterId) {
+    const channel = this.channels.get(characterId);
+    return Boolean(channel && !channel.gone);
+  }
+
   terminal(characterId) {
     const channel = this.channels.get(characterId);
     return channel?.gone ? { type: 'gone', cid: characterId, epoch: channel.epoch, seq: channel.seq } : null;
