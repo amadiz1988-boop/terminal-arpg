@@ -1,3 +1,11 @@
+## 2026-10-17 19:58:07 (UTC+8) G8L-211 MERGE RESULT Native PR #66 MERGED → Native main 7b44d64214ae88970ca119a27f030d9850000596
+
+head aa106442（--match-head-commit）。#67 base 已改為 main。
+
+## 2026-10-17 19:58:07 (UTC+8) G8L-211 MERGE START Native PR #67 @ 6ff3f6c84ef14fd2082a37b0ae8af27c9e826f09
+
+(a) 喚醒時先 process_commands 再 export；(b) EQUIP／UNEQUIP 後世代正確、eq:0 明確送出；(c) 玩家補給行程中 IG_MF_NOTELEPORT／IG_MF_NORETURN 道具回 SUPPLY_IN_PROGRESS。改前 18 中 8 FAIL→18/0；變異 6/6。審查 MINOR（67-1 部署相依：與 Web 補給中擋翅膀同批；67-2 文件語意），記 I-27。
+
 ## 2026-10-17 19:57:36 (UTC+8) G8L-211 MERGE START Native PR #66 P-ITEMGEN @ aa106442a2e08cd2a6e9fb214e4472ac04444f74 (merge commit, base main 3740491b)
 
 use_item／equip／unequip／card_insert 改核對格子物品編號＋數量>0（同 rAthena pc_useitem），整包世代只當觀測；服務交易不動。改前 16 中 12 FAIL→改後 16/0；變異 M1–M5 全 FAIL。審查 rv-n66-67：#66 MINOR（同編號不同實體分不出，與 rAthena 一致，接受，I-27）。exe 未建置、未部署。
