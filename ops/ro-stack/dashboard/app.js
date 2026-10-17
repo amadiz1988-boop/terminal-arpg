@@ -8899,12 +8899,17 @@ const googleMessages = {
 const releaseReauthPendingKey = 'ghost-island.release-reauth-pending.v1';
 let releaseReauthVerified = false;
 let disconnectedReturn = false;
+// Sent here by the connection lock after 30 s without a full: drop the marker so a reload is clean.
+function takeDisconnectedReturn() {
+  if (new URLSearchParams(location.search).get('disconnected') !== '1') return false;
+  history.replaceState({}, document.title, location.pathname);
+  return true;
+}
 function oauthReturnNotice() {
   const params = new URLSearchParams(location.search);
-  if (params.get('disconnected') === '1') {
-    // Sent here by the connection lock after 30 s without a full: drop the marker so a reload is clean. enter() then always shows
-    // the login page (no auto-entry, no character select); pressing the button re-enters on a still-valid session.
-    history.replaceState({}, document.title, location.pathname);
+  if (takeDisconnectedReturn()) {
+    // enter() then always shows the login page (no auto-entry, no character select); pressing the button re-enters on a
+    // still-valid session.
     disconnectedReturn = true;
     return null;
   }
@@ -9265,12 +9270,13 @@ function showLoginPage(resume, message) {
   $('#authError').textContent = message;
 }
 async function enter(latencyTrace = null, autoEnter = false) {
-  const [session, health] = await Promise.all([
-    api('/api/session?view=entry', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS }),
-    readLoginHealth(latencyTrace),
-  ]).catch((error) => {
+  const entryRead = api('/api/session?view=entry', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS });
+  const healthRead = readLoginHealth(latencyTrace);
+  const [session, health] = await Promise.all([entryRead, healthRead]).catch((error) => {
     // A 429 here is the server turning entries away (busy); the password login's own 429s keep their text.
     if (error?.status === 429) error.serverBusy = true;
+    // Busy: the light still follows the health check when it answers (only to 伺服器正常: a busy server is never painted red).
+    if (loginServerBusy(error)) healthRead.then((answer) => { if (answer?.ok === true) paintLoginServerStatus(true); }, () => {});
     throw error;
   });
   paintLoginServerStatus(health.ok === true);
@@ -11411,6 +11417,9 @@ enter(initialEntryTrace).then(
   setAuthLoading(false);
   // Only network / timeout / 5xx mean "server down" (a busy 503/429 is not); any other failure keeps its own message.
   const busy = loginServerBusy(error);
+  // Back from the 30 s redirect and still busy: the resume form (no password asked); a press enters on the session, or enter()
+  // falls back to the password login when there is none.
+  if (busy && takeDisconnectedReturn()) return showLoginPage(true, LOGIN_BUSY_MESSAGE);
   const serverDown = !busy && (error?.code === 'SERVER_UNREACHABLE' || error?.status >= 500 || error?.name === 'TypeError');
   if (serverDown) paintLoginServerStatus(false);
   $('#authError').textContent = busy ? LOGIN_BUSY_MESSAGE : serverDown ? LOGIN_DOWN_MESSAGE : (error?.message || LOGIN_DOWN_MESSAGE);

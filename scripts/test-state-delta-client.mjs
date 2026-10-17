@@ -359,6 +359,34 @@ test('c1: last try spread 0..500ms across tabs dropped at the same instant', () 
   assert.ok(Math.max(...fires) - Math.min(...fires) >= 400, `spread ${fires}`);
 });
 
+test('c1: a cut last try that fails schedules nothing more until reset', () => {
+  // Spread 0.999 on the cut try, 0 on the next start: without the latch 30 s - 27 s - 2.5 s = 0.5 s is still left for another try.
+  let random = 0.999;
+  const time = fakeClock(), opened = [];
+  const lock = C1.createConnectionLock({ ...time });
+  const retry = C1.createResubscriber({ ...time, random: () => random, isVisible: () => true, reopen: () => opened.push(time.now()) });
+  lock.restored(); retry.reset(); time.tick(10_000);
+  const drop = time.now();
+  lock.lost();
+  const cut = retry.start(40_000, { admission: true, notAfter: lock.remaining() });
+  assert.ok(cut >= 26_900 && cut <= 27_000, `cut to the last try: ${cut}`);
+  time.runRetry();
+  random = 0;
+  time.tick(20); // the last try fails fast
+  assert.equal(retry.start(0, { notAfter: lock.remaining() }), null, 'no second try after the cut one');
+  assert.equal(retry.start(1000, { admission: true, notAfter: lock.remaining() }), null, 'whatever the error says');
+  assert.equal(retry.waiting(), false);
+  assert.deepEqual(opened.map((at) => at - drop), [cut]);
+  // reset() (the stream came back) ends the latch: the next drop is scheduled again.
+  retry.reset(); lock.restored(); time.tick(10_000); lock.lost();
+  assert.equal(typeof retry.start(0, { notAfter: lock.remaining() }), 'number');
+  assert.equal(retry.waiting(), true);
+  // A first start with less than 2.5 s left (back from hidden near the deadline): nothing, not an at-once try.
+  retry.reset();
+  assert.equal(retry.start(0, { notAfter: 2400 }), null);
+  assert.equal(retry.waiting(), false);
+});
+
 test('c1: stream url carries notAfter = remaining - 1.7s', () => {
   const a = c1AppRig();
   a.connect();
@@ -372,7 +400,7 @@ test('c1: stream url carries notAfter = remaining - 1.7s', () => {
 });
 
 // Login page: the entry reads, the password login and the resume press, with a fake api().
-function c1LoginRig(route) {
+function c1LoginRig(route, { search = '', health = async () => ({ ok: true }) } = {}) {
   const nodes = new Map();
   const node = (selector) => {
     if (!nodes.has(selector)) nodes.set(selector, { textContent: '', value: 'player', dataset: {}, disabled: false, noValidate: false, classList: { contains: () => false } });
@@ -380,11 +408,12 @@ function c1LoginRig(route) {
   };
   const c = vm.createContext({ $: node, show() {}, setAuthLoading() {}, setMusicContext() {}, syncAudioControls() {}, window: {}, console: { error() {} },
     beginLatencyInteraction: () => null, completeLatencyInteraction: async () => {}, persistRememberedAccount() {}, showCharacterCreate() {},
-    readLoginHealth: async () => ({ ok: true }), initialEntryTrace: null, worldTreeReturnRequested: false, authenticated: false,
+    readLoginHealth: health, initialEntryTrace: null, URLSearchParams, document: { title: '' },
+    location: { search, pathname: '/' }, history: { replaceState: (state, title, url) => { c.location.search = ''; c.replaced = url; } }, worldTreeReturnRequested: false, authenticated: false,
     api: async (url, options) => { const answer = route(url, options); if (answer instanceof Error) throw answer; return answer; } });
   vm.runInContext(appSlice('const LOGIN_DOWN_MESSAGE', 'const api = async'), c);
   vm.runInContext(appSlice('// The light follows the health check result itself', 'async function enter('), c);
-  vm.runInContext(appFunction('async function enter(') + appFunction('function entryErrorMessage(') + appFunction('async function submitLoginResume('), c);
+  vm.runInContext(appFunction('function takeDisconnectedReturn(') + appFunction('async function enter(') + appFunction('function entryErrorMessage(') + appFunction('async function submitLoginResume('), c);
   vm.runInContext(appSlice("$('#loginForm').onsubmit = async", '\n};\n') + '\n};', c);
   return { c, node, initial: () => vm.runInContext(appSlice('enter(initialEntryTrace).then(', '\n});\n') + '\n});', c),
     submit: () => node('#loginForm').onsubmit({ preventDefault() {} }) };
@@ -426,6 +455,38 @@ test('c1-ui: login 503/429 shows busy text, lamp not red, no password prompt', a
     assert.equal(page.node('#authError').textContent, DOWN, `${error.status ?? error.name}: down`);
     assert.equal(page.node('#loginServerStatus').dataset.state, 'down');
   }
+});
+
+test('c1-ui: first open after the 30 s redirect while busy keeps the resume form; the light follows health, never red', async () => {
+  const BUSY = '伺服器忙碌，請稍後再登入';
+  const calls = [];
+  const page = c1LoginRig((url, options) => { calls.push(`${options?.method ?? 'GET'} ${url}`); return httpError(503, 'DB_QUEUE_FULL'); },
+    { search: '?disconnected=1' });
+  page.initial(); await settle();
+  assert.equal(page.node('#authError').textContent, BUSY);
+  assert.equal(vm.runInContext('sessionResume', page.c), true, 'no password asked');
+  assert.equal(page.node('#loginForm').noValidate, true);
+  assert.equal(page.c.location.search, '', 'the redirect marker is dropped (a reload is clean, the press is not sent back here)');
+  assert.equal(page.node('#loginServerStatus').dataset.state, 'ok', 'the health answer still paints the light');
+  // The press is a resume press (no POST /api/account); still busy: same text, still no password.
+  await page.submit();
+  assert.ok(!calls.includes('POST /api/account'), calls.join());
+  assert.equal(page.node('#authError').textContent, BUSY);
+  assert.equal(vm.runInContext('sessionResume', page.c), true);
+  // A health check that does not answer ok leaves the light as it is (never 無法連線 for a busy server).
+  for (const health of [async () => ({ ok: false }), async () => { throw httpError(503, 'DB_QUEUE_FULL'); }]) {
+    const slow = c1LoginRig(() => httpError(429, 'CONNECT_ADMISSION_RATE'), { search: '?disconnected=1', health });
+    slow.initial(); await settle();
+    assert.equal(slow.node('#authError').textContent, BUSY);
+    assert.notEqual(slow.node('#loginServerStatus').dataset.state, 'down');
+    assert.notEqual(slow.node('#loginServerStatus').dataset.state, 'ok');
+  }
+  // A plain first open (no redirect) while busy: busy text, the light from health, the normal form.
+  const plain = c1LoginRig(() => httpError(503, 'DB_QUEUE_FULL'));
+  plain.initial(); await settle();
+  assert.equal(plain.node('#authError').textContent, BUSY);
+  assert.equal(plain.node('#loginServerStatus').dataset.state, 'ok');
+  assert.equal(vm.runInContext('sessionResume', plain.c), false);
 });
 
 test('c1-ui: quest page marked 503 re-reads once after RA, lamp unchanged', async () => {

@@ -451,11 +451,12 @@
   // notAfter (ms left before the lock sends the player to the login page): no try is scheduled later than notAfter minus
   // lastTryMs (the 1.5 s the server may wait for a Native full + 1 s) minus 0..spreadMs, so the last try can still unlock the
   // screen and tabs dropped together do not make it at the same instant; when that is not in the future nothing is scheduled
-  // (null) and the deadline decides. Never polls /api/state. reset() (a full arrived, or the page reconnects at once itself)
-  // forgets the backoff; the first reset() after a drop (or closed()) is when the connection came back. createConnectionLock
-  // mirrors the immediate-try rule for its attempt count.
+  // (null) and the deadline decides. A wait cut short by notAfter is the last try: until reset(), start() schedules nothing
+  // (null), so a last try that fails fast is not followed by another one in the same window. Never polls /api/state.
+  // reset() (a full arrived, or the page reconnects at once itself) forgets the backoff; the first reset() after a drop (or
+  // closed()) is when the connection came back. createConnectionLock mirrors the immediate-try rule for its attempt count.
   function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, firstMs = 100, baseMs = 1000, capMs = 30_000, stableMs = 10_000, lastTryMs = 2500, spreadMs = 500 }) {
-    let attempt = 0, timer = null, paused = false, retryAt = 0, down = false, upAt = -Infinity, marked = false, deadlineAt = Infinity;
+    let attempt = 0, timer = null, paused = false, retryAt = 0, down = false, upAt = -Infinity, marked = false, deadlineAt = Infinity, last = false;
     const arm = () => {
       const jitter = random();
       const wait = attempt === 0 ? firstMs * jitter : baseMs * 2 ** (attempt - 1) * (1 + 0.5 * jitter);
@@ -467,7 +468,7 @@
       if (Number.isFinite(deadlineAt)) {
         const latest = deadlineAt - now() - lastTryMs - Math.round(spreadMs * random());
         if (latest <= 0) return null;
-        delay = Math.min(delay, latest);
+        if (latest < delay) { delay = latest; last = true; }
       }
       timer = setTimer(() => {
         timer = null;
@@ -482,6 +483,7 @@
       start(retryAfterMs = 0, { admission = false, notAfter = Infinity } = {}) {
         // The first drop since the connection came back: no immediate try if it lasted less than stableMs.
         if (!down) { down = true; if (now() - upAt < stableMs) attempt = 1; }
+        if (last) return null;
         retryAt = now() + Math.max(0, retryAfterMs);
         marked = admission === true;
         deadlineAt = now() + notAfter;
@@ -499,7 +501,7 @@
         paused = false; attempt = 0; deadlineAt = Infinity;
         return arm();
       },
-      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0; marked = false; deadlineAt = Infinity; if (down) { down = false; upAt = now(); } },
+      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0; marked = false; deadlineAt = Infinity; last = false; if (down) { down = false; upAt = now(); } },
       retryRemaining: () => Math.max(0, retryAt - now()),
       waiting: () => timer !== null || paused,
     };
