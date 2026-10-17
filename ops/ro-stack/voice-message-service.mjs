@@ -118,11 +118,15 @@ export function createVoiceMessageService({
     since: () => now() - Math.min(config.retentionMs, PUBLIC_CHAT_WINDOW_MINUTES * 60000) });
   async function feed(account, cursorText) {
     const viewer = charIdOf(account);
+    // The shared read is requested before this feed's own reads: one rejected shared read fails every
+    // feed sharing it, so a burst of feeds must not crowd it out of the DB queue (#266).
+    const rows = voiceFeatureReason(config) ? null : voiceRows(viewer, cursorText);
+    rows?.catch(() => {}); // awaited below; never left unhandled when capability() throws
     const { capability: open } = await capability(account);
-    if (voiceFeatureReason(config)) return { cursor: null, reset: true, events: [], capability: open };
+    if (!rows) return { cursor: null, reset: true, events: [], capability: open };
     const since = now() - Math.min(config.retentionMs, PUBLIC_CHAT_WINDOW_MINUTES * 60000);
     const [{ clips, scan }, blocked, own] = await Promise.all([
-      voiceRows(viewer, cursorText),
+      rows,
       blockedSenders(account),
       sql(`SELECT v.voice_id,c.command_status,c.reason_code FROM web_social_voice v JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.char_id=${viewer} AND v.created_at>=${since} AND c.command_status='REJECTED' LIMIT 20;`),
     ]);

@@ -61,14 +61,20 @@ if (flag('mutate')) {
     { id: 'no-resident', from: "row.resident === 1 || (row.resident === 0 && row.charId === viewer)", to: 'true', expect: ['S0-3 '] },
     { id: 'no-single-flight', from: 'const waiting = pending.get(key);', to: 'const waiting = null;', expect: ['S0-2 ', 'S0-7 '] },
     { id: 'no-scan-advance', from: 'if (!advance) return feed;', to: 'return feed;', expect: ['S0-8 ', 'S0-8b ', 'S0-9 ', 'S0-9b '] },
+    // Voice service only: the shared read requested after capability() and the per-viewer reads (pre-fix order).
+    { id: 'voice-shared-late', voice: [['voiceFeatureReason(config) ? null : voiceRows(viewer, cursorText);', 'voiceFeatureReason(config) ? null : Promise.resolve();'],
+      ['      rows,\n      blockedSenders(account),', '      voiceRows(viewer, cursorText),\n      blockedSenders(account),']], expect: ['S0-7b ', 'S0-7c '] },
   ];
   let bad = 0;
   for (const m of MUTATIONS) {
-    if (!original.includes(m.from)) { console.log(`FAIL mutation ${m.id}: anchor missing`); bad += 1; continue; }
+    const voiceLf = voiceOriginal.replace(/\r\n/g, '\n');
+    if ((m.from && !original.includes(m.from)) || (m.voice ?? []).some(([from]) => !voiceLf.includes(from))) {
+      console.log(`FAIL mutation ${m.id}: anchor missing`); bad += 1; continue;
+    }
     const path = join(dir, `social-feed-rows.${m.id}.mjs`), voicePath = join(dir, `voice-message-service.${m.id}.mjs`);
-    writeFileSync(path, original.replace(m.from, m.to).replace(/from '\.\//g, `from '${base}`));
-    writeFileSync(voicePath, voiceOriginal.replace("from './dashboard/social-feed-rows.mjs'", `from '${toUrl(path)}'`)
-      .replace(/from '\.\//g, `from '${stackBase}`));
+    writeFileSync(path, (m.from ? original.replace(m.from, m.to) : original).replace(/from '\.\//g, `from '${base}`));
+    writeFileSync(voicePath, (m.voice ?? []).reduce((text, [from, to]) => text.replace(from, to), voiceLf)
+      .replace("from './dashboard/social-feed-rows.mjs'", `from '${toUrl(path)}'`).replace(/from '\.\//g, `from '${stackBase}`));
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--port', String(port), '--schema', schema,
       '--feed-module', path, '--voice-module', voicePath], { encoding: 'utf8', windowsHide: true });
     const failed = child.stdout.split(/\r?\n/).filter((line) => line.startsWith('FAIL '));
