@@ -8,6 +8,7 @@
 // A frame is written only when the payload hash changes.
 import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
+import { holdCombat, heldCombatFrames } from './combat-backpressure.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
@@ -269,16 +270,21 @@ export class StateSseBroker {
         else {
           this.requireFull(viewer, 'drain');
         }
-        // write(false) accepted its frame; only pushes skipped while congested
-        // need replay. A full that congests again leaves this for the next drain.
-        if (viewer.combatReplayNeeded && !viewer.congested && !viewer.closed &&
-            viewer.relayAttached && !this.isTaken(viewer.characterId, viewer.token)) {
-          viewer.combatReplayNeeded = false;
-          this.relay.resubscribeCombat(viewer.characterId, viewer.token);
-        }
+        // Held combat goes out in order, past the limit as one gap, never as a Native re-SUB (I-21 SUB storm);
+        // congested again = held again until the next drain.
+        const held = heldCombatFrames(viewer.combatHold); viewer.combatHold = null;
+        for (const frame of held) this.pushCombat(viewer, frame);
       });
     }
     return true;
+  }
+
+  // Like rAthena to its clients: a congested reader keeps one replay's worth and is told what it skipped past
+  // that; Native is not asked to replay it (I-21).
+  pushCombat(viewer, event) {
+    const frame = encodeSseEvent({event: 'combat', data: {...event, characterId: event.cid}});
+    if (viewer.congested) { this.metrics.droppedWrites += 1; viewer.combatHold = holdCombat(viewer.combatHold, event, Buffer.byteLength(frame)); }
+    else this.write(viewer, frame);
   }
 
   // Hot-field baselines bypass API admission and its load throttle.
@@ -319,8 +325,8 @@ export class StateSseBroker {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
       if (['combat','position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
-        if (event.type === 'combat' && viewer.congested) viewer.combatReplayNeeded = true;
-        this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
+        if (event.type === 'combat') this.pushCombat(viewer, event);
+        else this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
         if (viewer.attaching) { viewer.attachingFull = event; continue; }
         const id = event.epoch + ':' + event.seq;
