@@ -32,6 +32,7 @@ import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboar
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
+import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
@@ -470,6 +471,12 @@ const stateSseBroker = new StateSseBroker({
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id)});
+// G8L-211 W-SETTLE: wait for this character's next Native live push to reach a confirmed revision
+// (event-driven on the relay mirror, ≤3 s, no DB read, no SUB). Callers then read once.
+function awaitLiveRevision(charId, revision, timeoutMs) {
+  return awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,
+    { onAbort: wake => farmOperations.onSuperseded(wake) });
+}
 // TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
 stateSseBroker.relay?.onEvent((event) => {
   pushReadModel.accept(event);
@@ -3085,19 +3092,20 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
   const confirmedRevision = Number(applied.command.resultingRevision);
   if (applied.command.resultingRevision == null || !Number.isSafeInteger(confirmedRevision))
     throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
-  // Confirmation can precede the periodic live export. Keep this one start
-  // request alive for the existing live-status freshness window.
-  {
-    farmOperations.assertCurrent();
-    const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
-    if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
-        fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)
-      throw new HttpError(409, 'WORLD_MAP_BUSY');
-    if (Number(fresh.revision) !== confirmedRevision)
-      throw new HttpError(409, 'revision_conflict');
-    if (fresh.liveStatus?.fresh && Number(fresh.liveStatus.revision) === confirmedRevision &&
-        fresh.liveStatus.map === controller.liveStatus.map) return fresh;
-  }
+  // Confirmation can precede the live export. Wait for the next Native live push that
+  // carries this revision (Native exports the row before it pushes), then read once.
+  // No push within the cap: fail closed. Never re-read the DB after a timed wait.
+  const pushed = await awaitLiveRevision(charId, confirmedRevision);
+  farmOperations.assertCurrent();
+  if (!pushed) throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
+  const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+  if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
+      fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)
+    throw new HttpError(409, 'WORLD_MAP_BUSY');
+  if (Number(fresh.revision) !== confirmedRevision)
+    throw new HttpError(409, 'revision_conflict');
+  if (fresh.liveStatus?.fresh && Number(fresh.liveStatus.revision) === confirmedRevision &&
+      fresh.liveStatus.map === controller.liveStatus.map) return fresh;
   throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
 }
 
@@ -3247,7 +3255,10 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     }
     let confirmedRevision = null, stopped = false;
     if (priorStop) { confirmedRevision = await settleStop(priorStop.commandId); stopped = true; }
-    {
+    // At most 2 rounds: round 1 stops a farming character, round 2 checks again. After a confirmed
+    // Stop, wait for the Native live push carrying its revision (event-driven, ≤3 s), then read once.
+    for (let round = 0; round < 2; round++) {
+      if (confirmedRevision !== null) await awaitLiveRevision(charId, confirmedRevision);
       farmOperations.assertCurrent();
       const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
       farmOperations.assertCurrent();
@@ -3261,7 +3272,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         (confirmedRevision === null || current.revision === confirmedRevision);
       if (confirmedRevision !== null && current.revision > confirmedRevision)
         throw new HttpError(409, 'revision_conflict');
-      // Let the existing death lifecycle reach a living resident; never reissue Stop.
+      // Dead (hp 0) or incoherent: refuse with 409 now, no wait loop. Stop is sent at most once.
       if (coherent && Number(live.hp) > 0) {
         if (current.agentMode === 'PERSISTENT_IDLE' && live.runtimePhase === 'IDLE') return current;
         if (current.agentMode === 'PERSISTENT_IDLE' &&
@@ -3304,8 +3315,10 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
               commandId: teleportStepCommandId(requestId, 'stop') });
           stopped = true;
           confirmedRevision = await settleStop(command.commandId);
+          continue;
         }
       }
+      break;
     }
     throw new HttpError(409, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
   });
