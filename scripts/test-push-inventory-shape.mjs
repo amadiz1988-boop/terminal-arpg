@@ -203,3 +203,24 @@ test('the server read model converts with the browser state-delta.js function (o
   assert.equal(globalThis.StateDelta.nativeSlot.toString(), browser.nativeSlot.toString());
   assert.match(read('ops/ro-stack/dashboard-push-read-model.mjs'), /^import '\.\/dashboard\/state-delta\.js';$/m);
 });
+
+test('a confirmed equip keeps the pushed inventory generation, so the next unequip is not stale (real confirmItemAction)', async () => {
+  // Live run 2026-10-17: equip CONFIRMED, then unequip REJECTED stale_inventory with the pre-equip generation 15.
+  const context = vm.createContext({
+    awaitPushed: async (check) => check(), markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
+    setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(),
+  });
+  vm.runInContext(['var inventoryItems, lastState, selectedCardBinId, selectedCardItemKey, selectedCardInventoryIndex;',
+    'const nonConsumableTravelItemIds = new Set([601, 602]);', constant(client, 'equipmentSlotBits'),
+    ...['inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',
+      'equippedItemEntries', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
+  const pushed = [{ inventoryIndex: 0, itemId: 501, amount: 12, category: 'consumable', inventoryGeneration: 16 },
+    { inventoryIndex: 1, itemId: 1201, amount: 1, category: 'equipment', equipped: true, equipMask: 2, inventoryGeneration: 16 }];
+  context.lastState = { inventory: pushed, derived: { inventoryGeneration: 16 }, character: {} };
+  context.inventoryItems = pushed.map((item) => ({ ...item, equipped: false, equipMask: 0, inventoryGeneration: 15 }));
+  const identity = { itemKey: '', binId: null, inventoryIndex: 1 };
+  assert.equal(await context.confirmItemAction('equip', identity, context.inventoryItems[1]), true);
+  assert.deepEqual(plain(context.inventoryItems.map((item) => [item.inventoryIndex, item.inventoryGeneration])), [[0, 16], [1, 16]]);
+  assert.deepEqual(plain(context.lastState.inventory.map((item) => [item.inventoryIndex, item.inventoryGeneration])), [[0, 16], [1, 16]]);
+  assert.equal(context.inventoryItems[1].equipped, true);
+});
