@@ -43,7 +43,7 @@ const fixture = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"
 <main id="game" class="desktop"><header class="brand">本機 Fixture · 服飾裝備</header>${equipment}${preview}</main>
 <script src="/ro-ui-kit.js"></script><script>
 const $ = (s) => document.querySelector(s);
-let cardArtPreviewHideTimer, cardArtPreviewAnchor, cardArtPreviewReturnFocus, inventoryItemClickTimer;
+let cardArtPreviewHideTimer, cardArtPreviewAnchor, cardArtPreviewReturnFocus, inventoryItemClickTimer, inventoryLoading = false;
 const roAssetDebug = false, lastState = null, jobNames = { 0: '初心者' }, characterShowcase = {};
 const inventoryItems = ${JSON.stringify(items)};
 const assets = ${JSON.stringify(resolved)};

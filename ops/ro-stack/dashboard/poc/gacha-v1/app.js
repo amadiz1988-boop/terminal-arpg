@@ -4,6 +4,7 @@
 // demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
 import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs?v=g171-v2';
+import { connectServicePush } from '../../service-push.mjs';
 // Card synthesis reel sound (EFF32 per crossing, EFF33 on landing) and its BBOnline light effect, shared as is.
 import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
 import '../../ro-asset-resolver.js';
@@ -67,7 +68,7 @@ const closedReason = (operation, machineId) => {
 const canTransact = (operation) => LIVE && liveEntry?.available === true && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
 const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncertain && client.pending.charId === liveEntry?.charId;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
-let liveEntry = null, pools, gods, exchange, page = params.get('page') === 'exchange' ? 'exchange' : 'gacha', machineIndex = 0, busy = false, showNotice = false;
+let liveEntry = null, servicePush = null, pools, gods, exchange, page = params.get('page') === 'exchange' ? 'exchange' : 'gacha', machineIndex = 0, busy = false, showNotice = false;
 let redeemSnapshot = null, cardCatalog = null, selectedRedeem = null, redeemAmount = 1;
 let revealOpen = false;
 const sel = {};
@@ -263,6 +264,14 @@ async function refreshEntry() {
   const response = await fetch('/api/gacha', {credentials: 'same-origin', cache: 'no-store'});
   if (!response.ok) throw Error('GACHA_UNAVAILABLE');
   liveEntry = await response.json();
+  if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId,
+    onLock: ({locked}) => {$('#win').inert = locked;},
+    onService: data => {
+      if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId) return;
+      liveEntry = data.snapshot;
+      if (data.readback) redeemSnapshot = data.readback;
+      if (pools) renderPages();
+    }});
   redeemSnapshot = null;
   if (liveEntry.onHub && (page === 'exchange' || client.pending?.operation === 'redeem')) {
     const readback = await fetch('/api/kafra', {credentials: 'same-origin', cache: 'no-store'}).catch(() => null);
@@ -295,9 +304,9 @@ async function liveTransaction(operation, payload) {
   busy = true; transactionMessage = '正在等候伺服器收據'; renderPages();
   try {
     let result = await client.submit(operation, liveEntry, payload);
-    for (let attempt = 0; attempt < 10 && result.command?.status === 'QUEUED'; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      result = await client.readback(liveEntry.charId);
+    if (['QUEUED', 'ACCEPTED'].includes(result.command?.status)) {
+      const command = await globalThis.StateDelta?.commands?.wait(result.command.commandId, {timeoutMs: 15000});
+      if (command) result = {...result, command};
     }
     transactionMessage = await settleLive(result.command);
     outcome = {ok: result.command?.status === 'CONFIRMED' && !client.pending, delta: Number(result.command?.receipt?.currencyDelta) || 0};

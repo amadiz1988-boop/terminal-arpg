@@ -308,18 +308,8 @@ export function createAuthoritativeJobChangeCommitter({
         JSON.stringify(adapter.finalCommit.command),
       );
     }
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-      const observed = await authorityReader({
-        ...identity,
-        questId: adapter.finalCommit.completionQuestId,
-        adapterId: adapter.id,
-      });
-      if (adapter.finalCommit.isComplete(observed)) {
-        return adapter.finalCommit.result(observed);
-      }
-    }
+    const observed = await authorityReader({ ...identity, questId: adapter.finalCommit.completionQuestId, adapterId: adapter.id });
+    if (adapter.finalCommit.isComplete(observed)) return adapter.finalCommit.result(observed);
     throw new Error('JOB_CHANGE_NOT_CONFIRMED');
   };
 }

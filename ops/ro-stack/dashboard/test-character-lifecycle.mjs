@@ -4,8 +4,8 @@ import { createTestFixtureCommandTransport, fixtureTransportEnabled } from '../t
 // Shares the admitted Admin grant and Native command ledger. No character or
 // ownership SQL is written here; Native disables residency before logging out.
 export function createTestCharacterLifecycleRoute({ sql, escapeSql, resolveContext,
-  originAllowed, requestBody, json, issueGrant }) {
-  const transport = createTestFixtureCommandTransport({ sql, escapeSql, registry: {},
+  originAllowed, requestBody, json, issueGrant, wake }) {
+  const transport = createTestFixtureCommandTransport({ sql, escapeSql, registry: {}, wake,
     nativeGrant: n => issueGrant({ sessionId: n.adminSessionId,
       actorAdminId: n.adminActorId, authMethod: n.adminAuthMethod }),
     audit: async e => {

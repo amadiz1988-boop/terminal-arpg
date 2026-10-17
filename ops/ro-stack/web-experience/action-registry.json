@@ -529,6 +529,20 @@
       "isStateFreshnessSensitive": true,
       "openKoreDependent": false,
       "currentMeasurementSupport": "PARTIAL: shares canonical combat stream path; target-specific distribution pending"
+    },
+    {
+      "actionId": "state_push_apply_failed",
+      "category": "STATE",
+      "displayName": "推送畫面套用失敗",
+      "immediacyClass": "BACKGROUND",
+      "authoritySource": ["SSE"],
+      "visibleResult": "單一推送幀無法套用時保留舊值並記入安全網報告，不重連",
+      "expectedFrequency": "rare; failure only",
+      "supportsRapidAction": false,
+      "isPlayerBlocking": false,
+      "isStateFreshnessSensitive": true,
+      "openKoreDependent": false,
+      "currentMeasurementSupport": "FULL: console + safety-net miss line"
     }
   ],
   "stateFreshnessDomains": [

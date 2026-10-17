@@ -124,7 +124,6 @@ function mergeQueuedCombat(left, right, maxLines) {
 
 export class CombatSseBroker {
   constructor({
-    loadFrame,
     tickMs = 200,
     heartbeatMs = 20_000,
     resumeWindowMs = 30_000,
@@ -136,8 +135,6 @@ export class CombatSseBroker {
     maximumViewersPerCharacter = 8,
     clock = Date.now,
   } = {}) {
-    if (typeof loadFrame !== 'function') throw new TypeError('loadFrame required');
-    this.loadFrame = loadFrame;
     this.tickMs = tickMs;
     this.heartbeatMs = heartbeatMs;
     this.resumeWindowMs = resumeWindowMs;
@@ -333,30 +330,26 @@ export class CombatSseBroker {
       },
     });
     this.writeRaw(viewer, ready);
-    this.schedule(hub, 0);
+    if (!hub.timer) {
+      // Transport keepalive only. Performs no state or log reads.
+      hub.timer = setInterval(() => {
+        for (const current of [...hub.viewers.values()]) this.writeRaw(current, `: heartbeat ${this.clock()}\n\n`);
+      }, this.heartbeatMs);
+      hub.timer.unref?.();
+    }
     return true;
   }
 
-  schedule(hub, delay = this.tickMs) {
-    if (hub.timer || !hub.viewers.size) return;
-    hub.timer = setTimeout(() => {
-      hub.timer = null;
-      void this.tick(hub);
-    }, delay);
-    hub.timer.unref?.();
+  // TODO(#55): Native gameplay event carries a complete combatFrame, not a hint.
+  publish(characterId, frame) {
+    const hub = this.hubs.get(Number(characterId));
+    if (hub?.viewers.size) void this.publishFrame(hub, frame);
   }
 
-  async tick(hub) {
+  async publishFrame(hub, frame) {
     if (hub.ticking || !hub.viewers.size) return;
     hub.ticking = true;
     try {
-      const frame = await this.loadFrame({
-        accountId: hub.accountId,
-        characterId: hub.characterId,
-        instanceId: hub.instanceId,
-        cursor: hub.cursor,
-        combatRevision: hub.combatRevision,
-      });
       if (frame?.reset) {
         for (const viewer of [...hub.viewers.values()])
           this.requireResnapshot(hub, viewer, frame.reason ?? 'event_gap');
@@ -417,7 +410,6 @@ export class CombatSseBroker {
       this.metrics.producerErrors += 1;
     } finally {
       hub.ticking = false;
-      this.schedule(hub);
     }
   }
 
@@ -519,7 +511,7 @@ export class CombatSseBroker {
     viewer.closed = true;
     hub.viewers.delete(viewer.id);
     if (!hub.viewers.size) {
-      if (hub.timer) clearTimeout(hub.timer);
+      if (hub.timer) clearInterval(hub.timer);
       hub.timer = null;
       hub.cleanupTimer = setTimeout(() => {
         if (!hub.viewers.size) this.hubs.delete(hub.characterId);

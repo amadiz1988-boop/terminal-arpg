@@ -6,6 +6,7 @@ const LABELS = Object.freeze({
   unequip_item: '脫下裝備',
   use_item: '使用道具',
   npc_dialog_action: 'NPC 對話操作',
+  state_push_apply_failed: '推送畫面套用失敗',
   minimap_freshness: '更新即時小地圖',
   skill_allocate: '技能操作',
   equipment_change: '裝備變更',

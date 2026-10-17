@@ -202,17 +202,9 @@ export function classifyRescueResult(kind, response) {
 
 // Poll until a final phase or the deadline passes. → { phase, code?, status?, polls }
 export async function pollRescueResult({ fetchResult, kind, intervalMs = 1500, timeoutMs = 60_000, sleep, now = () => Date.now(), onProgress = () => {} }) {
-  const start = now();
-  let polls = 0;
-  let last = { phase: 'pending', status: 'QUEUED' };
-  while (now() - start < timeoutMs) {
-    await sleep(intervalMs);
-    polls += 1;
-    last = classifyRescueResult(kind, await fetchResult());
-    if (last.phase !== 'pending') return { ...last, polls };
-    onProgress(last);
-  }
-  return { phase: 'timeout', status: last.status, code: 'confirmation_timeout', polls };
+  // One read for this Admin action. Pending remains explicit; no timed reconciliation.
+  const result = classifyRescueResult(kind, await fetchResult());
+  return {...result, polls: 1};
 }
 
 export function createRescueApi({ fetchImpl = globalThis.fetch, actions = RESCUE_ACTIONS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), intervalMs = 1500, requestId = () => newRequestId() } = {}) {

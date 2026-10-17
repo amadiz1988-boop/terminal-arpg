@@ -17,6 +17,19 @@
 - 不要開新的 worktree，除非使用者明確同意。
 - Parallel Codex runs may each use one new dedicated worktree when the user requested parallel dispatch; remove it after merge.
 
+### worktree 與磁碟空間規則（2026-10-17）
+因 `C:\Users\Administrator\.codex\worktrees` 曾膨脹約 250GB、`E:\codex-task-data` 曾達約 180GB（各任務資料夾常留完整 Native 編譯約 2GB，例如 g186-all 20GB、g211-reconnect-stress 14.5GB），所有 CLI 必須遵守：
+1. PR 合併或關閉後立即 `git worktree remove <路徑>` 並 `git worktree prune`；刪前確認無未提交改動，有則保留並回報。
+2. 同時存在的 worktree 最多 5 個（與進行中分支上限一致），超過須先收舊的才能開新的。
+3. Native 編譯產物不可每個 worktree 各留一份：用共用輸出位置，或部署／測試完成後刪除該 worktree 的建置輸出（build、x64、Release/Debug、.vs、obj）。
+4. 每日清理：已合併且超過 1 天未動的 worktree 自動移除；有未提交改動的只列出不刪。
+5. 測試暫存一律寫 `E:\codex-task-data\<任務>\`，用完刪大檔，路徑不可漏斜線。
+6. 任務資料夾只留證據（.md、日誌、JSON、截圖），不可放完整編譯輸出、repo 複本、node_modules、大量快照；需要 exe 時只留用到的那一個檔。
+7. 任務結束（PR 合併或關閉）就刪該資料夾內的編譯產物與暫存，只留報告。
+8. 部署備份（prev exe）只留最近一份，新版確認穩定後刪更舊的。
+9. 壓力／重連測試的大量日誌要有上限或測完壓縮／刪除，只留結果摘要。
+10. 單一任務資料夾超過 1 GB 要在回報中說明原因。
+
 ### 提交與推送
 - 每完成一個段落，就 commit 並推到 origin，不要讓工作只留在本機。
 - 任務完成並驗收通過後，合併回 main，再刪除那條分支（本機和遠端都刪）。
@@ -218,6 +231,15 @@ CANONICAL_TEST_CONTROL = ADMIN / TEST TRANSPORT → SERVER_AGENT / TEST FIXTURE 
 
 Native Client 可保留為歷史參考或選用傳輸。測試與管理控制使用已認證的伺服器端傳輸，由 rAthena 裁定指令權限及世界狀態。Fixture 設定使用 TEST_SUPERUSER；最終玩家流程驗收使用 TEST_PLAYER，GM fixture 結果不得計入玩家流程 PASS。工具用法見[測試工具手冊](docs/testing/TEST_TOOL_MANUAL.md)；Web 發現的 bug 先寫成自動重現測試，再修正並重播。
 
+## 驗收規則
+
+- 驗收一律先跑測試工具自動判定：g211-measure 雙向測試（伺服器數值變化→網頁 ≤1 秒跟著變）、重連次數（無反覆重連）、功能逐項 PASS/FAIL。
+- 工具全部通過後，最後才用真瀏覽器確認一次（瀏覽器是玩家端）。
+- 不可用瀏覽器當主要驗收，不設固定等待／觀察時間。
+- 上正式機前三關：審查 PASS、真 Native 重連測試、工具雙向測試通過。（使用者 2026-10-16 21:37–21:38 定案）
+- 主動通知（G8L-211）開發原則與沿革見 [G211_PUSH_PRINCIPLES.md](docs/control/G211_PUSH_PRINCIPLES.md)；新功能一律要對照這份。
+- 跨平台交接索引見 [HANDOFF_INDEX.md](docs/control/HANDOFF_INDEX.md)。
+
 ## Admin Access Boundary
 
 `ADMIN_ACCESS_BOUNDARY_FROZEN = YES`。Admin Browser 的登入與身分權威為 `CLOUDFLARE_ACCESS_EDGE`；Dashboard 不另建 Admin Browser 身分系統、不要求重新登入，也不要求 Cloudflare identity header、JWT 或 Gmail 地址映射。Player host、普通 Player 與 Support-only 均不得讀取 Admin data。`server_admin_api` 的無憑證 loopback `GET /api/admin/server/status` 以 HTTP 403 視為健康，沒有 Admin data 或寫入權限。未符合明定重啟條件，不得重開 Admin Browser identity 深查。完整邊界、六項重啟條件與免密碼測試規則見 `docs/project-control/admin-access-boundary.md`；本文件仍為 policy authority。
@@ -342,13 +364,10 @@ GIT CHECKPOINT EXISTS
 ```
 
 不能只有 `source changed` 或 `production currently works` 就宣告永久完成。
-
 面向玩家的 Web 功能與修正：
 DONE 必須有 BROWSER_UI_PASS，並在 PR 與正式驗收記錄「決策權與完成定義」列出的玩家體驗量測值。
-
 ### 15. Reporting Discipline
 報告分清 `FACT` / `INFERENCE` / `UNKNOWN`。Evidence 不足時寫 `UNKNOWN`，不得猜測。Worker completion report 不寫聊天式回顧，固定使用：
-
 ```text
 LAST_GOOD =
 CURRENT =
@@ -362,18 +381,14 @@ GIT_CHECKPOINT =
 PRODUCTION_TOUCHED =
 READY / DONE =
 ```
-
 偵錯報告另加 `DEBUG_TOOLING_MANDATORY_V1` 欄位（`DEBUG_TOOL_GATE`、`DEBUG_TOOL_IDS`、
 `DEBUG_TOOL_COMMAND`、`DEBUG_TOOL_RESULT`、`DEBUG_TOOL_EVIDENCE`、`DEBUG_TOOL_CHECK`，
 不使用或缺口時另填理由與 gap 欄位），格式見 `docs/debugging/debug-tooling-policy.md`。
-
 ## Single Runtime Policy 鐵律
-
 Project Control 於 2026-09-18 生效：`EXTRA_TEST_SERVER_ALLOWED = NO`、
 `SECOND_RATHENA_STACK_ALLOWED = NO`。唯一授權 runtime 為 canonical
 login 6901／char 6122／map 5122／dashboard 8788，DB `ragnarok`，穩態必須是
 login／char／map 各一。
-
 - 退休所有測試 runtime 慣例（6902／6123／5123／8792、6904／6124／5124、
   6905／6125／5125）與 `.tmp-*` rAthena live stack；任何 Workline 不得自行重建。
 - 需要載入新版 binary 時，只允許受控重啟 canonical instance，不得 old + new
@@ -396,5 +411,4 @@ login／char／map 各一。
   從 VSCode／Kilo／CMD 直接啟動繞過 launcher；只檢查 live process + TCP
   listener，不掃磁碟，fail-safe 不 kill canonical port holder，終止前寫 audit，
   cloudflared 只稽核不 kill。
-
 完整決策、restart 清單與操作指令見 [Single Runtime Policy](docs/single-runtime-policy.md)。

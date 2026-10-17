@@ -1,0 +1,200 @@
+{
+  "source": "3c492a7d gate run realistic-n100-r1 wire.ndjson first full (idle, farm=null); farming = same frame with farm fields per Native contract (e5a39304)",
+  "idle": {
+    "v": 1,
+    "t": "full",
+    "cid": 910001,
+    "aid": 2910001,
+    "epoch": "4815163c-c94b-11f1-a20c-7c5079dfe165",
+    "seq": 5,
+    "ts": 1792146177259,
+    "u": "imm",
+    "r": "SUB",
+    "f": {
+      "buffs": [
+        {
+          "sc": 54,
+          "ms": -1
+        }
+      ],
+      "cstream": {
+        "on": false
+      },
+      "cycles": {
+        "supply": 0,
+        "death": 0
+      },
+      "dead": false,
+      "equip": [],
+      "exp": [
+        28351,
+        24222
+      ],
+      "farm": null,
+      "grind": null,
+      "hp": [
+        2122,
+        2122
+      ],
+      "inv": {
+        "gen": 0,
+        "n": 57,
+        "d": []
+      },
+      "job": 17,
+      "kills": 0,
+      "lv": [
+        57,
+        10
+      ],
+      "map": "izlude",
+      "mode": "PERSISTENT_IDLE",
+      "name": "G211Stress910001",
+      "nxt": [
+        53084,
+        28800
+      ],
+      "own": "SERVER_AGENT",
+      "owner": "SERVER_AGENT",
+      "phase": "IDLE",
+      "resident": true,
+      "respawning": false,
+      "rev": 56,
+      "rstate": "ACTIVE",
+      "skp": 9,
+      "slots": [
+        57,
+        100
+      ],
+      "sp": [
+        297,
+        297
+      ],
+      "stats": {
+        "str": 20,
+        "agi": 40,
+        "vit": 20,
+        "int": 1,
+        "dex": 30,
+        "luk": 1,
+        "points": 93
+      },
+      "supply": {
+        "item": 0,
+        "amount": 0,
+        "required": false,
+        "reason": ""
+      },
+      "weight": [
+        29440,
+        30000
+      ],
+      "x": 188,
+      "y": 205,
+      "zeny": 19420
+    }
+  },
+  "farming": {
+    "v": 1,
+    "t": "full",
+    "cid": 910001,
+    "aid": 2910001,
+    "epoch": "4815163c-c94b-11f1-a20c-7c5079dfe165",
+    "seq": 5,
+    "ts": 1792146177259,
+    "u": "imm",
+    "r": "SUB",
+    "f": {
+      "buffs": [
+        {
+          "sc": 54,
+          "ms": -1
+        }
+      ],
+      "cstream": {
+        "on": false
+      },
+      "cycles": {
+        "supply": 0,
+        "death": 0
+      },
+      "dead": false,
+      "equip": [],
+      "exp": [
+        28351,
+        24222
+      ],
+      "farm": {
+        "kills": 42,
+        "skillKills": 7,
+        "pickups": 19,
+        "gainB": 12345,
+        "gainJ": 6789,
+        "upMs": 600000,
+        "rateB": 74070,
+        "rateJ": 40734
+      },
+      "grind": null,
+      "hp": [
+        2122,
+        2122
+      ],
+      "inv": {
+        "gen": 0,
+        "n": 57,
+        "d": []
+      },
+      "job": 17,
+      "kills": 42,
+      "lv": [
+        57,
+        10
+      ],
+      "map": "prt_fild08",
+      "mode": "PERSISTENT_FARM",
+      "name": "G211Stress910001",
+      "nxt": [
+        53084,
+        28800
+      ],
+      "own": "SERVER_AGENT",
+      "owner": "SERVER_AGENT",
+      "phase": "AUTO_FARM",
+      "resident": true,
+      "respawning": false,
+      "rev": 56,
+      "rstate": "ACTIVE",
+      "skp": 9,
+      "slots": [
+        57,
+        100
+      ],
+      "sp": [
+        297,
+        297
+      ],
+      "stats": {
+        "str": 20,
+        "agi": 40,
+        "vit": 20,
+        "int": 1,
+        "dex": 30,
+        "luk": 1,
+        "points": 93
+      },
+      "supply": {
+        "item": 0,
+        "amount": 0,
+        "required": false,
+        "reason": ""
+      },
+      "weight": [
+        29440,
+        30000
+      ],
+      "x": 171,
+      "y": 233,
+      "zeny": 19420
+    }
+  }
+}

@@ -1,24 +1,24 @@
 import { randomUUID } from 'node:crypto';
 
-export async function waitForCommandResult({ getOwnershipCommand, sleep, resultWake }, account, charId, commandId, pollInterval = 1000) {
-  const deadline = Date.now() + 12000;
-  // Result notifications wake immediately; periodic recovery stays above 500ms.
-  const fallbackMs = Math.max(1000, Number(pollInterval) || 1000);
-  // Subscribe before reading so a completion during the DB read is retained.
-  const subscription = resultWake?.subscribe();
-  let command;
+export async function waitForCommandResult({ getOwnershipCommand, resultWake, timeoutMs = 12000 }, account, charId, commandId) {
+  // Subscribe before reading: a result committed during that read must not be lost.
+  // Hints only trigger an authorized read of this command; they never prove success.
+  const subscription = resultWake?.subscribe(charId);
+  const deadline = performance.now() + Math.max(0, Math.min(12000, timeoutMs));
   try {
-    do {
-      command = await getOwnershipCommand(account, charId, commandId);
-      if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) return command;
-      const remaining = deadline - Date.now();
+    let command = await getOwnershipCommand(account, charId, commandId);
+    while (subscription && ['QUEUED', 'ACCEPTED'].includes(command.status)) {
+      const remaining = deadline - performance.now();
       if (remaining <= 0) break;
-      const delay = Math.min(fallbackMs, remaining);
-      if (subscription) await subscription.wait(delay);
-      else await sleep(delay);
-    } while (Date.now() < deadline);
+      const signaled = await subscription.wait(remaining);
+      // Expiration preserves the last pending row. No timeout-driven DB reread.
+      if (!signaled || performance.now() >= deadline) break;
+      command = await getOwnershipCommand(account, charId, commandId);
+    }
     return command;
-  } finally { subscription?.close(); }
+  } finally {
+    subscription?.close();
+  }
 }
 
 export function createServerAgentStatQueue({

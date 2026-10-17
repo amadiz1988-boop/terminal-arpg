@@ -131,7 +131,7 @@ test('app.js wiring: delta=1 + token, taken stops stream and polling, overlay te
   assert.match(source, /stream\.addEventListener\('taken', \(\) => \{\s*if \(stateStream === stream\) stateStreamTakenOver\(\);/);
   const takenOver = source.slice(source.indexOf('function stateStreamTakenOver'), source.indexOf('function continueHere'));
   assert.match(takenOver, /closeStateStream\(\)/);
-  assert.match(takenOver, /clearInterval\(statePoll\)/);
+  assert.match(takenOver, /clearInterval\(streamWatchdog\)/);
   assert.match(source, /if \(stateStream !== stream \|\| stateStreamSession\.isTaken\(\)\) return;/, 'no auto-retry once taken');
   assert.match(source, /if \(stateStreamSession\.isTaken\(\)\) return;\s*if \(options\?\.pushed\)/, 'no refresh while taken');
   assert.match(source, /addEventListener\('click', continueHere\)/);

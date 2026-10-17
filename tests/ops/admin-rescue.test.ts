@@ -294,6 +294,7 @@ describe('rescue files and missing player instance', () => {
     const end=source.indexOf('\nasync function queuePlayerWorldMapTeleport',start);
     let writes=0, cancellations=0;
     const select=runInNewContext(source.slice(start,end)+'\nqueueManualRainbowIntentOnce',{
+      manualRainbowAdmissions:new Map(),
       playerWorldMapProjection:{farmRows:new Map([['prt_fild08',{kind:'farm',farmSelectionAvailable:true}]] )},
       farmOperations:{cancel:async(_id:number,work:()=>Promise<unknown>)=>{cancellations++;return work();}},randomUUID,
       readAgentStateRow:async()=>({revision:107}),

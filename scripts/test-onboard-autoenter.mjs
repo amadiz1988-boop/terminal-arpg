@@ -75,7 +75,7 @@ function harness({ session = validSession(), postError, sessionError, leanError,
     gameEntryBootstrap: { character: { charId: 999 } }, // stale prior bootstrap must not bypass gates
     releaseReauthVerified: false, releaseReauthPendingKey: 'release', jobNames: {},
     accountPreferences: null, currentChatChannel: 'world', currentChatSendChannel: 'world',
-    statePoll: null, eventTimer: null, socialTimer: null,
+    streamWatchdog: null, eventTimer: null, socialTimer: null,
     eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: null, socialCursor: null,
     eventPollFailures: 0, socialPollFailures: 0,
   };

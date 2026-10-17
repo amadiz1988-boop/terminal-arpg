@@ -316,13 +316,7 @@ export function createOpsControlPlane({
 
   function start() {
     if (timer) return;
-    tickCount += 1;
-    tick().catch(() => {});
-    timer = setInterval(() => {
-      tickCount += 1;
-      tick().catch((error) => console.warn(`${logPrefix} tick failed: ${error?.message ?? error}`));
-    }, Math.max(2_000, intervalMs));
-    if (typeof timer.unref === 'function') timer.unref();
+    // DB and health probes run only from an explicit status request.
   }
 
   function stop() {
@@ -340,7 +334,7 @@ export function createOpsControlPlane({
   }
 
   async function buildStatus() {
-    refreshIfStale();
+    await tick(); // One sample for this explicit Admin status request.
     const connectivity = await buildConnectivity();
     const anyDown = connectivity.some((c) => c.applicationHealth === HEALTH.DOWN);
     const anyDegraded = connectivity.some((c) => c.applicationHealth === HEALTH.DEGRADED);

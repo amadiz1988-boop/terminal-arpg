@@ -276,8 +276,8 @@ try {
 } finally {
   if (evaluate)
     await evaluate(`fetch('/api/supply-cycle',{
-      method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({...${JSON.stringify({
+      method:'POST',headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
+      body:JSON.stringify({commandId:crypto.randomUUID(),...${JSON.stringify({
         enabled: false,
         returnWeight: 75,
         store: true,

@@ -7,13 +7,13 @@
       content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
     />
     <meta name="theme-color" content="#566d8b" />
-    <title>鬼島傳說｜冒險掛機</title>
+    <title>待機中</title>
     <link rel="icon" type="image/png" sizes="192x192" href="/app-icon/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/app-icon/apple-touch-icon.png" />
     <link rel="manifest" href="/app-icon/manifest.json" />
     <meta name="apple-mobile-web-app-title" content="鬼島傳說" />
     <script src="/ui-theme.js?v=ui-theme-v1"></script>
-    <link rel="stylesheet" href="/styles.css?v=g245-v1-g117ts-g267-g270" />
+    <link rel="stylesheet" href="/styles.css?v=g245-v1-g117ts-g267-g270-g211lock" />
     <link rel="stylesheet" href="/pet-feature.css?v=g271-v1" />
     <link rel="stylesheet" href="/ro-ui-kit.css?v=r017-select-shadow" />
     <link rel="stylesheet" href="/ui-theme.css?v=ui-theme-v1-chat-readable" />
@@ -1462,6 +1462,13 @@
         </button>
       </div>
     </main>
+    <div id="connectionLock" class="connection-lock hidden" role="alertdialog" aria-modal="true" aria-live="assertive" aria-labelledby="connectionLockTitle" aria-describedby="connectionLockText" tabindex="-1">
+      <div class="connection-lock-box">
+        <span class="connection-lock-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <strong id="connectionLockTitle">與伺服器的連線中斷</strong>
+        <p id="connectionLockText">正在重新連線…（第 <span id="connectionLockCount">1</span> 次）</p>
+      </div>
+    </div>
     <audio
       id="bgm"
       data-src="/ro/client/bgm/01-title.mp3"
@@ -1480,7 +1487,7 @@
     <script src="/world-map-grid.js?v=g236-v1" defer></script>
     <script src="/rainbow-item-search.js?v=g236-v4" defer></script>
     <script src="/map-zoom.js?v=g212-v3" defer></script>
-    <script src="/native-log-presentation.js?v=g126-module-v1" defer></script>
+    <script src="/native-log-presentation.js?v=g126-module-v1-g285-replay" defer></script>
     <script src="/attack-sfx.js?v=g226-v1" defer></script>
     <script src="/item-optimistic.js?v=g201-v1" defer></script>
     <script src="/chat-channels.js?v=g252-v1-g239e-v1" defer></script>
@@ -1494,16 +1501,17 @@
         </div>
       </div>
     </div>
-    <script src="/state-delta.js?v=g211-v2" defer></script>
+    <script type="module" src="/combat-frame.mjs?v=g285-v1"></script>
+    <script src="/state-delta.js?v=g211-v9-waiting-r3" defer></script>
     <script
-      src="/app.js?v=g203-v3-g201-v2-g198-exp-next-v1-g236-v2-g252-v1-g239e-v1-g267-g270-g273-v3-g271-g211sse-g211taken-g269-v3b-fix1"
+      src="/app.js?v=g203-v3-g201-v2-g198-exp-next-v1-g236-v2-g252-v1-g239e-v1-g267-g270-g273-v3-g271-g211sse-g211taken-g269-v3b-fix1-g211lock-r14d-hf2-waiting6-g285-v1"
       defer
       fetchpriority="high"
     ></script>
     <script type="module" src="/login-register.mjs?v=login-register-v1"></script>
     <script type="module" src="/voice-message-ui.mjs?v=g244-v1"></script>
     <script src="/login-ambient.js?v=lofi-v1" defer></script>
-    <script src="/player-web-observability.js?v=v1" defer></script>
+    <script src="/player-web-observability.js?v=v2-413" defer></script>
     <script type="module" src="/merchant-ui.mjs?v=merchant-v1"></script>
     <script type="module" src="/refine-ui.mjs?v=refine-v1"></script>
     <script type="module" src="/card-synthesis-ui.mjs?v=g106-20261007"></script>

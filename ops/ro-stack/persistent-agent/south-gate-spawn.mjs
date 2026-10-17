@@ -36,50 +36,6 @@ export function newCharacterSql({accountId, name, hair, hairColor, sex, now, sta
   ];
 }
 
-// Direct Auto Farm means: once claim_agent has made SERVER_AGENT resident, the existing
-// world-map farm activation (start_farm with canonical rules) runs on the spawn field once.
-// The player may take over first; a different map or mode is never overridden.
-export function directAutoFarmDecision(controller) {
-  if (!controller?.available || controller.controller !== 'SERVER_AGENT' ||
-      controller.ownershipState !== 'SERVER_AGENT' || controller.agentEnabled !== true) return 'WAIT_SERVER_AGENT';
-  const live = controller.liveStatus;
-  if (!live?.fresh || live.resident !== true || !live.map) return 'WAIT_RESIDENT';
-  if (controller.agentMode === 'AUTO_FARM') return 'DONE_FARMING';
-  if (controller.agentMode !== 'PERSISTENT_IDLE') return 'DONE_PLAYER_CONTROL';
-  if (live.map !== SOUTH_GATE_FARM_MAP) return 'DONE_PLAYER_MOVED';
-  return 'START';
-}
-
-// One bounded reconciliation pass. Effects are injected so the Dashboard keeps its canonical
-// controller read, world-map farm activation and command ledger; this owns no second engine.
-export function createDirectAutoFarm({listPending, readController, startFarm, markDone,
-  now = () => Date.now(), retryMs = 5000, maxAttempts = 5, log = () => {}}) {
-  const state = new Map(), running = new Set();
-  return async function reconcile() {
-    for (const {charId, accountId} of await listPending()) {
-      const entry = state.get(charId) ?? {attempts: 0, nextAt: 0};
-      if (running.has(charId) || entry.attempts >= maxAttempts || now() < entry.nextAt) continue;
-      running.add(charId);
-      try {
-        const account = {accountId, characterId: charId};
-        const controller = await readController(account);
-        const decision = directAutoFarmDecision(controller);
-        if (decision.startsWith('DONE')) { await markDone(account, decision); state.delete(charId); continue; }
-        if (decision !== 'START') continue;
-        try { await startFarm(account, controller); entry.nextAt = now() + retryMs; }
-        catch (error) {
-          // An activation already in flight is the same logical start; never count it as a failure.
-          if (error?.message !== 'farm_relocation_in_progress') {
-            entry.attempts += 1; log(charId, error?.message ?? String(error), entry.attempts);
-          }
-          entry.nextAt = now() + retryMs;
-        }
-        state.set(charId, entry);
-      } finally { running.delete(charId); }
-    }
-  };
-}
-
 // rAthena map.cpp map_gat2cell: gat 0/2/3/4/6 walkable, 1 and 5 are not.
 export const WALKABLE_GAT = Object.freeze(new Set([0, 2, 3, 4, 6]));
 

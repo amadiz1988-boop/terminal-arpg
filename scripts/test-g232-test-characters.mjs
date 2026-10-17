@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createTestFixtureCommandTransport, normalizeTestFixtureCommand } from '../ops/ro-stack/test-fixture-command.mjs';
-import { createTestCharacterLifecycleRoute } from '../ops/ro-stack/dashboard/test-character-lifecycle.mjs';
+import { createAdminRescueRoute } from '../ops/ro-stack/dashboard/admin-rescue.mjs';
 
 const admin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'test-admin', authMethod: 'LOCAL_ADMIN_TOKEN', sessionId: randomUUID() };
 const body = { accountId: 2000171, characterId: 150112, command: 'zeny', arguments: '1000000' };
@@ -40,9 +40,10 @@ for (const flag of [0,1]) {
 const originalEnv=process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;
 try {
 for (const operation of ['unload','reload']) for (const flag of [0,1]) {
-  const db=backend(flag); let response;
+  const db=backend(flag); let response; let wakes=0;
   const requestId=randomUUID();
-  const route=createTestCharacterLifecycleRoute({ ...db,escapeSql:s=>String(s).replaceAll("'","''"),
+  const route=createAdminRescueRoute({ ...db,escapeSql:s=>String(s).replaceAll("'","''"),
+    audit:async()=>{},store:{}, wake:()=>{assert.equal(db.writes.length,1);wakes++;},
     resolveContext:()=>admin,originAllowed:()=>true,requestBody:async()=>({requestId}),
     issueGrant:async()=>{},json:(_r,status,value)=>{response={status,value};} });
   process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED='1';
@@ -50,6 +51,7 @@ for (const operation of ['unload','reload']) for (const flag of [0,1]) {
     {method:'POST'},{}),true);
   assert.equal(response.status,flag?202:403);
   assert.equal(db.writes.length,flag?1:0);
+  assert.equal(wakes,flag?1:0);
   if(flag) {
     assert.match(db.writes[0],new RegExp(`fixture_${operation}`));
     assert.ok(db.audits.some(q=>q.includes(`'TEST_FIXTURE_COMMAND_NAME'`)&&q.includes(`'fixture_${operation}'`)));
@@ -58,6 +60,7 @@ for (const operation of ['unload','reload']) for (const flag of [0,1]) {
     await route(url,{method:'POST'},{});
     assert.equal(response.status,202);assert.equal(response.value.state,'QUEUED');
     assert.equal(db.writes.length,1);assert.equal(db.writes[0],queued);
+    assert.equal(wakes,1,'lifecycle replay must not wake');
     db.advance();await route(url,{method:'POST'},{});
     assert.equal(response.status,202);assert.equal(response.value.state,'EXECUTED');
     assert.equal(db.writes.length,1);

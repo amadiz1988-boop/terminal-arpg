@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
@@ -63,12 +64,14 @@ describe('G8L-257 gacha result X', () => {
             posts++;
             expect(JSON.parse(options.body!)).toEqual({ mapId: 'g8l_hub', requestId: 'g257-return', preservePendingTeleport: true });
             await gate;
-            return { command: { commandId: 'g257-return' } };
+            return { command: { commandId: 'g257-return', charId: 150111, status: 'CONFIRMED',
+              controller: { liveStatus: { fresh: true, map: 'g8l_hub' }, agentMode: 'PERSISTENT_IDLE' } } };
           }
-          if (path.endsWith('/controller')) return {
-            liveStatus: { fresh: true, map: reads++ ? 'g8l_hub' : map }, agentMode: 'PERSISTENT_IDLE',
-          };
-          return { command: { status: 'CONFIRMED' } };
+          if (path.endsWith('/controller')) {
+            expect(++reads).toBe(1);
+            return { liveStatus: { fresh: true, map }, agentMode: 'PERSISTENT_IDLE' };
+          }
+          throw new Error('Unexpected post-action read: ' + path);
         },
       })),
       loadReturnModule: async () => {
@@ -219,7 +222,8 @@ describe('G8L-257 gacha result X', () => {
     } finally {
       socket?.close();
       if (chrome.exitCode === null) { chrome.kill(); await once(chrome, 'exit'); }
-      rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      // Async removal lets Windows release the browser profile handles between retries.
+      await rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   }, 45000);
 });

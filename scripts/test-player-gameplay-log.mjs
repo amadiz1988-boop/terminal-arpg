@@ -89,30 +89,9 @@ function extractFunction(source, name) {
   }
   throw new Error(`unclosed ${name}`);
 }
-const rendered = [];
-const log = {
-  append(node) { rendered.push(node); },
-  get childElementCount() { return rendered.length; },
-  get firstElementChild() { return rendered[0]; },
-  scrollHeight: 100,
-  scrollTop: 0,
-};
-const context = {
-  $: () => log,
-  gameplayLogCursor: null,
-  gameplayStatusKey: null,
-  eventNode: (line, at) => ({ line, at }),
-};
-vm.createContext(context);
-vm.runInContext(extractFunction(app, 'renderGameplayLogDelta'), context);
-context.renderGameplayLogDelta({ ...initial, status: playerGameplayLiveStatus(live, account) });
-assert.equal(context.gameplayLogCursor, initial.cursor);
-assert.deepEqual(rendered.map(({ line }) => line), [
-  '掛機啟動指令已確認', '掛機停止指令已確認', '目前正在掛機',
-]);
-assert.deepEqual(rendered.map(({ at }) => at), [at1, at2, at2]);
-context.renderGameplayLogDelta({ cursor: initial.cursor, events: [], status: playerGameplayLiveStatus(live, account) });
-assert.equal(rendered.length, 3);
+// This legacy command projection remains server-side; the Player LOG now renders
+// Native combat pushes, covered through actual presentation in test-g285-combat-push.
+assert.doesNotMatch(app, /function renderGameplayLogDelta\(/);
 const nodes = [];
 const timeContext = {
   document: { createElement() {
@@ -132,8 +111,9 @@ Object.assign(timeContext, timeContext.GhostIslandNativeLog.createPresentation({
 }));
 const node = timeContext.eventNode('掛機停止指令已確認', at2);
 assert.equal(node.children[0].textContent, '10:01:00');
-assert.match(app, /parameters\.set\('gameplayCursor', gameplayLogCursor\)/);
-assert.match(app, /renderGameplayLogDelta\(data\.gameplayLog\)/);
+assert.doesNotMatch(app, /parameters\.set\('gameplayCursor', gameplayLogCursor\)/);
+assert.doesNotMatch(app, /renderGameplayLogDelta\(data\.gameplayLog\)/);
+assert.match(app, /stream\.addEventListener\('combat'/);
 assert.match(dashboard, /readPlayerGameplayCommands\(\s*sql, account, url\.searchParams\.get\('gameplayCursor'\)/);
 assert.match(dashboard, /gameplayLog,/);
 const combatContext = {

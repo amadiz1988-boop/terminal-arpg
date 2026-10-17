@@ -15,6 +15,7 @@ export function createOAuthAccountAuth({
   provider, oauth, store, now = () => Date.now(), invalidateSession = () => {},
   provisionAccount = null, decorateView = async (view) => view, requiresAccessCheck = false,
 }) {
+  const views = new WeakMap();
   const code = (suffix) => provider + '_' + suffix;
   const flowCookieName = 'gi_' + provider + '_flow';
   const secure = oauth.redirectUri?.startsWith('https:') ?? false;
@@ -36,6 +37,9 @@ export function createOAuthAccountAuth({
     provider,
     configured: oauth.configured,
     requiresAccessCheck,
+    connectionView(account) {
+      return views.get(account) ?? {accessGate: requiresAccessCheck ? code('access_unavailable') : null};
+    },
     async view(account = null) {
       const row = account && !account.supportSessionId ? await store.identity(account.accountId) : null;
       const identity = row ? {
@@ -44,10 +48,12 @@ export function createOAuthAccountAuth({
         linkedAt: Number(row.linked_at),
         lastLoginAt: row.last_login_at == null ? null : Number(row.last_login_at),
       } : null;
-      return decorateView({
+      const view = await decorateView({
         configured: oauth.configured, linked: Boolean(identity), identity,
         managementAllowed: Boolean(account && !account.supportSessionId),
       }, account, identity);
+      if (account) views.set(account, view);
+      return view;
     },
     async begin(request, intent, account = null) {
       assertHost(request);

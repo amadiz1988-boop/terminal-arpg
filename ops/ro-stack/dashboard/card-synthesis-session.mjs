@@ -1,8 +1,8 @@
 import {cardSynthesisPayload, receiptMatches, cardSynthesisReadbackReady, CARD_SYNTHESIS_ACTION} from './card-synthesis-contract.mjs';
 import {uuid} from './refine-contract.mjs';
+import {followCommand, readbackAfterConfirm, commandResults} from './command-wait.mjs';
 // Same transaction discipline as RefineController: the command id is persisted before
 // the POST, retries only re-read that id, and only a terminal Native rejection unlocks it.
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const key = id => `card-synthesis-pending-${id}`;
 async function request(path, options) {
   const response = await fetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
@@ -11,8 +11,8 @@ async function request(path, options) {
   return body;
 }
 export class CardSynthesisController {
-  constructor({request: send = request, storage = localStorage, wait = delay, newId = () => crypto.randomUUID(), update = () => {}, now = () => Date.now()} = {}) {
-    Object.assign(this, {request: send, storage, wait, newId, update, now, state: 'IDLE', snapshot: null, pending: null, busy: false, checking: false, selection: null});
+  constructor({request: send = request, storage = localStorage, results = commandResults(), newId = () => crypto.randomUUID(), update = () => {}, now = () => Date.now()} = {}) {
+    Object.assign(this, {request: send, storage, results, newId, update, now, state: 'IDLE', snapshot: null, pending: null, busy: false, checking: false, selection: null});
   }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
   async read() { const s = await this.request('/api/card_synthesis'); this.snapshot = s; this.loadedAt = this.now(); return s; }
@@ -63,26 +63,29 @@ export class CardSynthesisController {
     } finally { this.busy = false; this.emit(this.state, this.detail); }
   }
   finish(state, detail) { this.storage.removeItem(key(this.pending.charId)); this.pending = null; this.selection = null; this.emit(state, detail); }
+  // G8L-211: no status polling. One explicit read of the command, then the pushed `command` rows.
   async checkResult() {
     if (!this.pending || this.pending.invalid || this.checking) return;
     this.checking = true;
     try {
       const p = this.pending;
-      for (let n = 0; n < 20; n++) {
-        const {command: c} = await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`);
-        if (c?.commandId !== p.commandId || c.action !== CARD_SYNTHESIS_ACTION) { this.emit('UNCERTAIN', '回執身分不符'); return; }
-        if (c.status === 'REJECTED') { this.finish('REJECTED', c.reasonCode); return; }
-        if (c.reasonCode === 'CARD_SYNTHESIS_RESULT_UNKNOWN') { this.emit('UNCERTAIN', '伺服器結果待核對'); return; }
-        if (c.status === 'CONFIRMED') {
-          if (!receiptMatches(c.receipt, p) || c.resultingRevision !== c.receipt.resultingRevision) { this.emit('UNCERTAIN', '回執尚未可核對'); return; }
-          await this.read();
-          if (cardSynthesisReadbackReady(this.snapshot, c.receipt, p)) { this.finish('CONFIRMED', c.receipt); return; }
-          this.emit('RECONCILING', '等待背包與 Zeny 核對');
-        } else if (['QUEUED', 'ACCEPTED'].includes(c.status)) this.emit('WAITING_CONFIRMATION');
-        else { this.emit('UNCERTAIN', '合成狀態待確認'); return; }
-        await this.wait(750);
-      }
-      this.emit(this.state === 'RECONCILING' ? 'RECONCILING' : 'UNCERTAIN', '請使用「檢查結果」追蹤原合成');
+      const {verdict} = await followCommand({
+        read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
+        results: this.results, commandId: p.commandId, timeoutMs: 15000,
+        decide: async c => {
+          if (c?.commandId !== p.commandId || c.action !== CARD_SYNTHESIS_ACTION) { this.emit('UNCERTAIN', '回執身分不符'); return 'stop'; }
+          if (c.status === 'REJECTED') { this.finish('REJECTED', c.reasonCode); return 'stop'; }
+          if (c.reasonCode === 'CARD_SYNTHESIS_RESULT_UNKNOWN') { this.emit('UNCERTAIN', '伺服器結果待核對'); return 'stop'; }
+          if (c.status === 'CONFIRMED') {
+            if (!receiptMatches(c.receipt, p) || c.resultingRevision !== c.receipt.resultingRevision) { this.emit('UNCERTAIN', '回執尚未可核對'); return 'stop'; }
+            const ready = await readbackAfterConfirm({read: () => this.read(), ready: () => cardSynthesisReadbackReady(this.snapshot, c.receipt, p), results: this.results});
+            if (ready) { this.finish('CONFIRMED', c.receipt); return 'stop'; }
+            this.emit('RECONCILING', '請使用「檢查結果」追蹤原合成'); return 'stop';
+          }
+          if (['QUEUED', 'ACCEPTED'].includes(c.status)) { this.emit('WAITING_CONFIRMATION'); return 'wait'; }
+          this.emit('UNCERTAIN', '合成狀態待確認'); return 'stop';
+        }});
+      if (verdict === 'timeout') this.emit('UNCERTAIN', '請使用「檢查結果」追蹤原合成');
     } catch (error) { this.emit('UNCERTAIN', error.message); }
     finally { this.checking = false; this.emit(this.state, this.detail); }
   }

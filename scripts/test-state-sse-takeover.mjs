@@ -46,7 +46,7 @@ function node({ hub = null, clock = Date.now, lingerMs = 60_000, flag = true, ..
   return { transport, relay, broker, open, logs, get loads() { return loads; } };
 }
 
-test('hub down: the mirror is untrusted, viewers fall back to legacy state frames and no safety miss is counted', async () => {
+test('hub down: the mirror is untrusted, pushed viewers get no periodic reload / state frame (r14b) and no safety miss is counted', async () => {
   let now = 100_000;
   const fingerprint = { legacy: 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|1|2', full: 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|1|2|10|5|100|700' };
   const n = node({ clock: () => now, fullWaitMs: 20, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
@@ -57,6 +57,7 @@ test('hub down: the mirror is untrusted, viewers fall back to legacy state frame
   assert.equal(frames(response, 'full').length, 1);
   n.transport.up(false);
   assert.equal(n.relay.mirror(7), null, 'untrusted the moment the hub drops');
+  const loadsBefore = n.loads;
   now += 70_000;
   body.n = 1;
   await n.broker.tick();
@@ -64,7 +65,8 @@ test('hub down: the mirror is untrusted, viewers fall back to legacy state frame
   await sleep(10);
   assert.equal(n.broker.metrics.safetyMisses, 0, 'no miss against a stale mirror');
   assert.deepEqual(n.logs, []);
-  assert.ok(frames(response, 'state').length >= 1, 'legacy state frame while the hub is down');
+  assert.equal(frames(response, 'state').length, 0, 'no reload and no state frame while the hub is down: the client locks / redirects instead');
+  assert.equal(n.loads, loadsBefore, 'no /api/state read at all while the hub is down');
   assert.equal(frames(response, 'full').length, 1, 'no new full carrying the stale mirror');
   n.transport.up(true);
   assert.equal(n.relay.mirror(7), null, 'still untrusted until the hub answers the re-SUB');
@@ -74,13 +76,14 @@ test('hub down: the mirror is untrusted, viewers fall back to legacy state frame
   delete body.n;
 });
 
-test('flag off: legacy viewers react only to the original seven fingerprint fields, never to hp/sp/zeny/weight', async () => {
+test('flag off: legacy viewers are rejected and fingerprint changes do no work', async () => {
   let now = 1_000_000;
   let fingerprint = { legacy: 'A|B|C|D|m|1|2', full: 'A|B|C|D|m|1|2|10|5|100|700' };
   const n = node({ flag: false, clock: () => now, refreshMs: 10_000_000, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
   const response = n.open({ legacy: true });
   await sleep(10);
-  assert.equal(frames(response, 'state').length, 1);
+  assert.equal(frames(response, 'state').length, 0);
+  assert.equal(n.loads, 0); assert.equal(n.broker.viewers.size, 0);
   await n.broker.tick(); // baseline
   const loadsBefore = n.loads;
   for (const tail of ['|9|5|100|700', '|10|4|100|700', '|10|5|99|700', '|10|5|100|699']) {
@@ -94,11 +97,11 @@ test('flag off: legacy viewers react only to the original seven fingerprint fiel
   now += 600;
   await n.broker.tick();
   await sleep(10);
-  assert.ok(n.loads > loadsBefore, 'an original field still reloads');
+  assert.equal(n.loads, loadsBefore, 'original fields also never trigger timer reads');
   closeAll(n.broker);
 });
 
-test('flag off: plain-string fingerprints (existing callers) keep working as before', async () => {
+test('flag off: plain-string fingerprint changes also never reload', async () => {
   let now = 1_000_000;
   let fingerprint = 'A|B|C|D|m|1|2';
   const n = node({ flag: false, clock: () => now, refreshMs: 10_000_000, checkChanges: async (ids) => new Map(ids.map((id) => [id, fingerprint])) });
@@ -110,15 +113,16 @@ test('flag off: plain-string fingerprints (existing callers) keep working as bef
   now += 600;
   await n.broker.tick();
   await sleep(10);
-  assert.ok(n.loads > loadsBefore);
+  assert.equal(n.loads, loadsBefore);
   closeAll(n.broker);
 });
 
-test('delta is opt-in per viewer: an old client stays on legacy state frames while the flag is on, a new one is pushed', async () => {
+test('delta is required: an old client is rejected while a new one receives Native pushes', async () => {
   const n = node();
   const old = n.open({ legacy: true });
   await sleep(10);
-  assert.equal(frames(old, 'state').length, 1);
+  assert.equal(frames(old, 'state').length, 0);
+  assert.equal(old.writableEnded, true); assert.equal(n.loads, 0);
   assert.equal(n.transport.subs.size, 0, 'legacy viewer does not subscribe to the hub');
   const fresh = n.open({ accountId: 2 });
   n.transport.emit(full(1));
@@ -128,25 +132,20 @@ test('delta is opt-in per viewer: an old client stays on legacy state frames whi
   n.transport.emit(delta(2, { zeny: 1 }));
   assert.equal(frames(old, 'delta').length + frames(old, 'full').length, 0, 'old client never sees full/delta');
   assert.equal(frames(fresh, 'delta').length, 1);
-  assert.equal(n.broker.viewers.size, 2, 'a legacy viewer is not part of the single-connection rule');
+  assert.equal(n.broker.viewers.size, 1, 'only the Native subscriber is admitted');
   closeAll(n.broker);
 });
 
-test('flag off + new client: legacy state frames, no hub, but the single-connection rule still applies', async () => {
-  const n = node({ flag: false });
-  const a = n.open();
+test('flag off rejects new clients and resumes without loading or attaching the hub', async () => {
+  const n = node({flag: false});
+  for (const options of [{}, {}, {token: 'tok-1-aaaaaa', resume: true}]) {
+    const r = n.open(options);
+    assert.equal(r.writableEnded, true);
+    assert.equal(frames(r, 'state').length + frames(r, 'full').length + frames(r, 'taken').length, 0);
+  }
   await sleep(10);
-  assert.equal(frames(a, 'state').length, 1);
-  const b = n.open();
-  n.transport.emit(full(1));
-  await sleep(10);
-  assert.equal(frames(a, 'taken').length, 1);
-  assert.equal(frames(b, 'state').length, 1);
-  assert.equal(n.transport.subs.size, 0);
-  assert.equal(n.relay.channels.size, 0);
-  const resumed = n.open({ token: 'tok-1-aaaaaa', resume: true });
-  assert.equal(frames(resumed, 'taken').length, 1, 'a connection that lost the character stays out without a hub');
-  closeAll(n.broker);
+  assert.equal(n.loads, 0); assert.equal(n.broker.viewers.size, 0);
+  assert.equal(n.transport.subs.size, 0); assert.equal(n.relay.channels.size, 0);
 });
 
 test('a last id for another character is ignored and the connect gets a full', async () => {
@@ -160,8 +159,10 @@ test('a last id for another character is ignored and the connect gets a full', a
   assert.equal(frames(same, 'full').length, 0, 'same character: replay');
   assert.equal(frames(same, 'delta').length, 2);
   const other = n.open({ lastEventId: 'e1:3', lastCid: '8', token: 'tok-1-aaaaaa', resume: true });
+  assert.equal(frames(other, 'full').length, 1, 'mirror immediately supplies a full without replay');
+  n.transport.emit(full(6));
   await sleep(10);
-  assert.equal(frames(other, 'full').length, 1, 'another character: no replay');
+  assert.equal(frames(other, 'full').length, 2, 'later Native full also delivered');
   assert.equal(frames(other, 'delta').length, 0);
   closeAll(n.broker);
 });
@@ -307,7 +308,7 @@ test('cross-node takeover through the hub: node B takes the character, node A cl
   for (const { broker, relay } of [A, B]) { closeAll(broker); relay.stop(); }
 });
 
-test('resume against a node that never saw the takeover: the hub answers RESUME with TAKEN', async () => {
+test('resume against a node that never saw the takeover sends SUB and takes the current holder over', async () => {
   const hub = new FakeHub();
   const A = node({ hub, lingerMs: 5 });
   const B = node({ hub, lingerMs: 5 });
@@ -320,10 +321,10 @@ test('resume against a node that never saw the takeover: the hub answers RESUME 
   await sleep(10);
   const late = A.open({ token: 'tok-a-aaaaaa', resume: true });
   await sleep(10);
-  assert.equal(frames(late, 'taken').length, 1, 'the hub says someone else holds it');
-  assert.equal(late.writableEnded, true);
-  assert.equal(hub.holders.get(7).token, 'tok-b-bbbbbb');
-  assert.equal(frames(b, 'taken').length, 0);
+  assert.equal(frames(late, 'taken').length, 0);
+  assert.equal(frames(late, 'full').length, 1);
+  assert.equal(hub.holders.get(7).token, 'tok-a-aaaaaa');
+  assert.equal(frames(b, 'taken').length, 1);
   for (const { broker, relay } of [A, B]) { closeAll(broker); relay.stop(); }
 });
 
@@ -343,7 +344,7 @@ test('resume with nobody holding: the hub grants it', async () => {
   A.relay.stop();
 });
 
-test('hub reconnect re-sends RESUME for the holder; a holder that lost the character meanwhile is told', async () => {
+test('hub reconnect re-sends SUB for the holder and receives a new full', async () => {
   const hub = new FakeHub();
   const A = node({ hub });
   const a = A.open({ token: 'tok-a-aaaaaa' });
@@ -353,17 +354,19 @@ test('hub reconnect re-sends RESUME for the holder; a holder that lost the chara
   hub.holders.set(7, { token: 'tok-other-xxxx', conn: hub.connect() }); // another node took it while we were away
   A.transport.reconnect();
   await sleep(10);
-  assert.equal(A.transport.calls.at(-1)[0], 'RESUME');
-  assert.equal(frames(a, 'taken').length, 1);
-  assert.equal(A.broker.viewers.size, 0);
+  assert.equal(A.transport.calls.at(-1)[0], 'SUB');
+  assert.equal(frames(a, 'taken').length, 0);
+  assert.equal(hub.holders.get(7).token, 'tok-a-aaaaaa');
+  assert.equal(A.relay.mirror(7).seq, 2);
+  closeAll(A.broker);
   A.relay.stop();
 });
 
-test('the DB query keeps the original seven-field expression and a COALESCEd extended one in the order mirrorFingerprint joins them', () => {
+test('the safety query has only the extended expression in mirrorFingerprint order', () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-  assert.ok(source.includes("COALESCE(map,''),supply_item_id,supply_item_amount),"), 'legacy expression unchanged');
+  assert.ok(!source.includes("COALESCE(map,''),supply_item_id,supply_item_amount),"), 'legacy expression removed');
   assert.ok(source.includes("COALESCE(supply_item_id,''),COALESCE(supply_item_amount,''),"));
-  assert.ok(source.includes("COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,''))"));
+  assert.ok(source.includes("COALESCE(hp,''),COALESCE(sp,''),COALESCE(zeny,''),COALESCE(weight,''),"));
   const fields = { phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'm', supply: {}, hp: [1, 2], sp: [3, 4], zeny: 5, weight: [6, 7] };
   assert.equal(mirrorFingerprint(fields), 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|m|||1|3|5|6');
 });

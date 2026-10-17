@@ -370,6 +370,11 @@ export class CharacterViewerRegistry {
     return this.demand(key, now);
   }
 
+  // The viewer's last reported interest, or null when it has no live lease.
+  current(characterId, viewerId) {
+    return this.prune(characterId)?.get(viewerId)?.interest ?? null;
+  }
+
   prune(characterId, now = this.clock()) {
     const key = Number(characterId);
     const viewers = this.characters.get(key);

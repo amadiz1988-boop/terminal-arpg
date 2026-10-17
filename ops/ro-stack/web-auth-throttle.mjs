@@ -38,11 +38,6 @@ export function createFailureLimiter({ windowMs, max, maxKeys = 10_000, clock = 
 }
 
 export const ACTIVE_ACCOUNT_SQL = 'l.state=0';
-export const SESSION_RECHECK_MS = 60_000;
-
-export function sessionRecheckExpiry(sessionExpiresAt, now) {
-  return Math.min(Number(sessionExpiresAt), Number(now) + SESSION_RECHECK_MS);
-}
 
 // Failed password checks only. One client cannot spend another client's budget,
 // and a distributed flood still hits the per-account ceiling.

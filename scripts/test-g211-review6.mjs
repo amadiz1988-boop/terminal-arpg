@@ -1,3 +1,4 @@
+import { wakeForAction } from './g211-notify-fixtures.mjs';
 // G8L-211: contract regressions for review4 F1-F8 and web-B F1-F8. No runtime/DB.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -8,6 +9,8 @@ import vm from 'node:vm';
 import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
+import { createCombatLog } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
+import { base as combatBase, events as combatEvents, item as combatItem } from './fixtures/g285-combat-frame.mjs';
 const context = { setTimeout, clearTimeout };
 vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
 const { createDeltaClient, createStreamSession, project } = context.StateDelta;
@@ -41,9 +44,9 @@ function appFixture() {
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
-  const c = vm.createContext({ setTimeout, clearTimeout, console: { error() {}, warn() {} },
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, setTimeout, clearTimeout, console: { error() {}, warn() {} },
     lastState: { character: { charId: 7, hp: 10 }, derived: { hp: 10, domainRevisions: { vitals: 10 } }, baseExpGained: 0, jobExpGained: 0 },
-    stateStreamSession: createStreamSession(() => 'page.a'),
+    stateStreamSession: createStreamSession(() => 'page.a'), connectionLock: null,
     api: () => { calls++; return new Promise(resolve => { resolveApi = resolve; }); },
     currentWebInterest: () => 'COMBAT_PAGE', window: { dispatchEvent() {} }, Event: class {},
     $: element, nodes, statCommandQueue: [], optimisticItemActions: new Map(), taskInProgress: () => false, afkStatusLabel: () => '掛機中', document: { activeElement: null }, duration: () => '',
@@ -58,64 +61,55 @@ function appFixture() {
   return { c, client, calls: () => calls, resolve: body => resolveApi(body) };
 }
 
-
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 function load(c, start, end) { vm.runInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c); }
-function liveFixture() {
-  const h = appFixture(), c = h.c;
-  Object.assign(c, { authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT_PAGE', QUEST_PAGE: 'QUEST_PAGE' },
-    eventPollActive: false, eventPollRestartRequested: false, nativeLogGeneration: 1, eventPollFailures: 0, combatStreamActive: false,
-    eventApiUrl: () => '/api/events', eventPollInterval: () => 1000, eventTimer: null, performance,
-    setTimeout: () => 1, clearTimeout() {}, POLL_RETRY_MAX_MS: 30000, renders: [] });
-  for (const name of ['updateNativeLogMap','renderNativeCombatDelta','renderNativeLogFreshness','renderEventDelta','renderGameplayLogDelta','setCharacterHeader','renderJobChange','renderTaskActionLog']) c[name] = () => {};
-  c.renderMinimap = live => c.renders.push(live);
-  load(c, 'function mergeCombatLive', 'async function recoverCombatStream');
-  load(c, 'async function pollEvents()', 'function setCharacterHeader');
-  return h;
-}
-for (const suspend of [false, true]) test('A-R1 deferred events live preserves newer hot fields and accepts cold fields, suspend=' + suspend, async () => {
-  const h = liveFixture(); h.client.handle('full', full(1));
-  const pending = vm.runInContext('pollEvents()', h.c);
-  h.client.handle('delta', delta(2, {hp:[20,100]})); if (suspend) h.client.suspend();
-  h.resolve({ interest:'COMBAT_PAGE', lines:[], live:{hp:10, cold:'kept', domainRevisions:{vitals:10}} }); await pending;
-  assert.equal(h.c.lastState.derived.hp,20); assert.equal(h.c.lastState.derived.cold,'kept');
-  assert.ok(h.c.renders.every(live => live.hp === 20)); assert.equal(h.client.lastId(),'e1:2');
+// G8L-285 removes both legacy events reads and combat-live merges. Real
+// combat frames now render rows independently of all authoritative state fields.
+for (const suspend of [false, true]) test('A-R1 combat push cannot roll back hot fields, suspend=' + suspend, () => {
+  const h = appFixture(), rows = [];
+  h.client.handle('full', full(1));
+  h.client.handle('delta', delta(2, {hp:[20,100]}));
+  if (suspend) h.client.suspend();
+  const log = createCombatLog({renderEvent: row => rows.push(row), renderMarker() {}, requestBase() {}});
+  const ctx = {characterId:150001,generation:1,taken:false};
+  log.handle(combatBase(),ctx); log.handle(combatEvents([combatItem(1)]),ctx);
+  assert.equal(h.c.lastState.derived.hp,20); assert.equal(h.client.lastId(),'e1:2');
+  assert.equal(rows.length,1); assert.equal(h.calls(),0);
 });
-test('A-R1 real combat live merge preserves notify hot fields', () => {
-  const h=liveFixture(); h.client.handle('full',full(1)); h.client.handle('delta',delta(2,{hp:[20,100]}));
-  vm.runInContext('mergeCombatLive({hp:10,cold:"combat",domainRevisions:{vitals:10}})',h.c);
-  assert.equal(h.c.lastState.derived.hp,20); assert.equal(h.c.lastState.derived.cold,'combat');
+test('A-R1 retired LOG live readers remain absent', () => {
+  assert.doesNotMatch(app,/function mergeCombatLive\(|function loadEventsOnce\(/);
 });
 function controlFixture() {
   const h = appFixture(), c = h.c, timers = new Set(), streams = [];
   const element = () => ({classList:{contains:()=>false,toggle(){}},focus(){},addEventListener(){}});
-  Object.assign(c, { authenticated:true, performance, $:element, clearInterval(){}, setInterval:()=>1,
+  Object.assign(c, { StateDelta: { ...context.StateDelta, createConnectionLock() {}, createResubscriber() {} }, authenticated:true, performance, $:element, clearInterval(){}, setInterval:()=>1,
     setTimeout(fn){ const t={fn}; timers.add(t); return t; }, clearTimeout:t=>timers.delete(t),
     socialTimer:null, socialPollActive:false, socialCursor:null, socialPollFailures:0, chatReady:false, chatCapabilities:null,
     ObservationInterest:{NO_WEB:'NO_WEB',COMBAT_PAGE:'COMBAT_PAGE'}, policyForInterest:()=>({socialPollMs:1000,statePollMs:1000}),
-    positionTimer:null,eventTimer:null,statePoll:null,afkLabelHold:null, POLL_RETRY_MAX_MS:30000,
+    positionTimer:null,eventTimer:null,streamWatchdog:null,afkLabelHold:null, POLL_RETRY_MAX_MS:30000,
     stateStream:null,stateStreamInterest:null,stateStreamRetryTimer:null,stateStreamSeenAt:0,stateStreamRetryMs:2000,
     interest:'COMBAT_PAGE', currentWebInterest:()=>c.interest,
     EventSource: class { constructor(url){ this.url=url; this.listeners={}; streams.push(this); } addEventListener(t,fn){this.listeners[t]=fn;} close(){} },
   });
   for(const name of ['closeCombatStream','stopWebActivityHeartbeat','restartWebActivityHeartbeat','restartPositionPolling','restartEventPolling','applyChatReadiness','renderSocialDelta']) c[name]=()=>{};
-  load(c,'async function pollSocial()', 'function parseFld2');
+  c.loadEventsOnce = () => {}; c.socialLoadActive = false;
+  load(c,'async function loadSocialOnce()', 'function parseFld2');
   load(c,'function showStateStreamTaken', "$('#stateStreamTakenContinue')?.addEventListener");
   load(c,'function closeStateStream()', '// G8L-211: pushed full');
-  load(c,'function openStateStream(', 'async function pollEvents()');
+  load(c,'function openStateStream(', 'function setCharacterHeader');
   return {...h,timers,streams};
 }
-for(const inFlight of [false,true]) test('A-R2 actual continueHere restarts one social loop, inFlight=' + inFlight,async()=>{
+for(const inFlight of [false,true]) test('A-R2 actual continueHere starts one social read and no timer, inFlight=' + inFlight,async()=>{
   const h=controlFixture(); const c=h.c; let calls=0, resolve;
   c.api=()=>{calls++; return new Promise(r=>{resolve=r;});};
   c.restartStatePolling=()=>{};
-  if(inFlight) void vm.runInContext('pollSocial()',c);
-  else c.socialTimer=c.setTimeout(()=>{},1000);
+  if(inFlight) void vm.runInContext('loadSocialOnce()',c);
+
   vm.runInContext('stateStreamTakenOver(); continueHere(); continueHere()',c);
   assert.equal(calls,1); resolve({cursor:1,events:[]}); await settle();
-  assert.equal(h.timers.size,1); assert.equal(c.socialPollActive,false);
+  assert.equal(h.timers.size,0); assert.equal(c.socialLoadActive,false);
 });
-test('A-R4 actual page restart carries last id through broker to RESUME wire',()=>{
+test('A-R4 actual page restart carries last id through broker and sends Native-compatible SUB',()=>{
   const h=controlFixture(); const {transport,sockets}=transportFixture(); const relay=new PaNotifyRelay({transport});
   const broker=new StateSseBroker({relay,loadState:async()=>({status:200,body:{character:{charId:7}}})}); broker.applySettings({delta:true});
   try {
@@ -125,42 +119,23 @@ test('A-R4 actual page restart carries last id through broker to RESUME wire',()
     const query=new URL(h.streams.at(-1).url,'http://fixture').searchParams;
     assert.equal(query.get('lastEventId'),'e1:10'); assert.equal(query.get('lastCid'),'7');
     broker.subscribe({response:response(),accountId:7,characterId:7,optIn:true,token:query.get('token'),resume:query.get('resume')==='1',lastEventId:query.get('lastEventId')});
-    sockets[0].emit('connect'); assert.equal(sockets[0].writes[0],'RESUME 7 page.a 10\n');
+    sockets[0].emit('connect'); assert.equal(sockets[0].writes[0],'SUB 7 page.a\n');
   } finally { for(const v of [...broker.viewers])broker.close(v);relay.stop(); }
 });
-function inventoryFixture() {
-  const h=appFixture(), c=h.c;
-  function element(){return {dataset:{},classList:{add(){}},children:[],append(...x){this.children.push(...x);},replaceChildren(...x){this.children=x;}};}
-  Object.assign(c,{inventoryItems:[],inventoryCategory:'consumable', document:{activeElement:null,createElement:element},
-    attachCardArtPreviewData:()=>null, attachItemDetailData(){}, createItemIcon:element, equipmentTooltip:()=>'',
-    inventoryMatchesIdentity:()=>false,selectedCardIdentity:()=>null, StateDelta:context.StateDelta});
-  c.nodes.set('#inventoryList',element());c.nodes.set('#equipmentInventoryList',element());
-  load(c,'function renderInventoryList', 'const questStatusNames');
-  load(c,'const stateDeltaClient =', 'function reopenStateStream');
-  const client=vm.runInContext('stateDeltaClient',c);
-  return {...h,client};
-}
-for(const replace of [false,true]) test('A-R3 new/replaced slot fills metadata and real renderer shows row, replace='+replace,async()=>{
-  const h=inventoryFixture();
-  h.c.lastState.inventory=replace?[{inventoryIndex:2,itemId:502,amount:1,category:'etc',name:'Old'}]:[];
-  h.client.handle('full',full(1));
-  h.client.handle('delta',delta(2,{inv:{gen:2,d:[{i:2,id:501,n:3}]}}));
-  await settle(); assert.equal(h.calls(),1,'unknown item triggers metadata fill immediately');
-  h.resolve({character:{charId:7},derived:{},inventory:[{inventoryIndex:2,itemId:501,amount:2,category:'consumable',name:'Red Potion',usable:true}],baseExpGained:0,jobExpGained:0});
-  await settle();
-  const row=h.c.nodes.get('#inventoryList').children[0];
-  assert.equal(row.className,'inventory-item'); assert.equal(row.dataset.itemAmount,'3'); assert.equal(row.dataset.inventoryGeneration,'2');
-  assert.equal(row.children[1].children[0].textContent,'Red Potion'); assert.equal(h.client.lastId(),'e1:2');
-});
-test('B-F1 deferred broker API cannot roll back newer full/delta after hub down; fresh fallback still works',async()=>{
+
+test('B-F1 deferred API cannot roll back newer full/delta after hub down; only Native full resumes delivery',async()=>{
   const pending=[]; const h=brokerFixture({minimumLoadIntervalMs:0,fullWaitMs:0,loadState:()=>new Promise(resolve=>pending.push(resolve))});
   try {
-    const r=h.open(); h.transport.emit(full(1)); h.transport.emit(delta(2,{hp:[20,100]})); h.transport.up(false);
+    const r=h.open(); h.transport.emit(full(1));
+    wakeForAction(h.broker,7); // explicit action owns the deferred read
+    h.transport.emit(delta(2,{hp:[20,100]})); h.transport.up(false);
     pending.shift()({status:200,body:{character:{charId:7,hp:10},derived:{hp:10}}}); await settle();
     assert.equal(frames(r,'state').length,0,'stale in-flight body must be dropped');
     const v=[...h.broker.viewers][0]; if(!pending.length){v.dirty=true;void h.broker.flush();}
     pending.shift()({status:200,body:{character:{charId:7,hp:30},derived:{hp:30}}}); await settle();
-    assert.equal(frames(r,'state').at(-1).derived.hp,30);
+    assert.equal(frames(r,'state').length,0, 'fresh body cannot replace the missing Native authority');
+    h.transport.up(true); h.transport.emit(full(3,{hp:[40,100]}));
+    assert.equal(frames(r,'full').at(-1).f.hp[0],40);
   } finally { h.close(); for(const resolve of pending)resolve({status:200,body:{character:{charId:7}}}); await settle(); }
 });
 for(const terminal of ['full','gone']) test('B-F2 pending fresh SUB ignores old '+terminal+' before drain/disconnect',()=>{
@@ -173,7 +148,7 @@ for(const terminal of ['full','gone']) test('B-F2 pending fresh SUB ignores old 
     sockets[0].emit('close');timers.at(-1).fn();sockets[1].emit('connect');
     assert.equal(sockets[1].writes[0],'SUB 7 page.b\n');
     sockets[1].emit('data',JSON.stringify(full(3))+'\n');sockets[1].emit('close');timers.at(-1).fn();sockets[2].emit('connect');
-    assert.equal(sockets[2].writes[0],'RESUME 7 page.b 3\n');
+    assert.equal(sockets[2].writes[0],'SUB 7 page.b\n');
   }finally{transport.stop();}
 });
 test('B-F2 drain writes pending SUB once and write(false) still permits confirmation',()=>{
@@ -183,17 +158,4 @@ test('B-F2 drain writes pending SUB once and write(false) still permits confirma
     sockets[0].emit('data',JSON.stringify(full(2))+'\n');assert.equal(transport.subscriptions.get(7).established,true);
     assert.equal(sockets[0].writes.filter(x=>x==='SUB 7 page.b\n').length,1);
   }finally{transport.stop();}
-});
-
-test('A-R3 replacement during metadata fill schedules one follow-up and renders the latest item',async()=>{
-  const h=inventoryFixture(); h.client.handle('full',full(1));
-  h.client.handle('delta',delta(2,{inv:{gen:2,d:[{i:2,id:501,n:3}]}})); await settle();
-  assert.equal(h.calls(),1);
-  h.client.handle('delta',delta(3,{inv:{gen:3,d:[{i:2,id:502,n:4}]}}));
-  h.resolve({character:{charId:7},derived:{},inventory:[{inventoryIndex:2,itemId:501,amount:3,category:'consumable',name:'Red Potion'}],baseExpGained:0,jobExpGained:0}); await settle();
-  assert.equal(h.calls(),2,'coalesce another changed slot into a fresh fill after the stale metadata read');
-  h.resolve({character:{charId:7},derived:{},inventory:[{inventoryIndex:2,itemId:502,amount:4,category:'consumable',name:'Orange Potion'}],baseExpGained:0,jobExpGained:0}); await settle();
-  const row=h.c.nodes.get('#inventoryList').children[0]; assert.equal(row.className,'inventory-item');
-  assert.equal(row.dataset.inventoryGeneration,'3'); assert.equal(row.children[1].children[0].textContent,'Orange Potion');
-  assert.equal(h.calls(),2,'no repeating fill after metadata is present');
 });

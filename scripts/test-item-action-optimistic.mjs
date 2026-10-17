@@ -38,6 +38,7 @@ function createHarness(app, { seed = 7 } = {}) {
   context.globalThis = context;
   vm.runInContext(optimisticSource, context);
   vm.runInContext(`
+    var inventoryLoading = false;
     var inventoryItems = [], pendingItemCommands = new Set(), optimisticItemActions = new Map();
     var lastState = { character: {}, equipment: [] }, inventoryItemClickTimer = null, selectedCardBinId = null,
       selectedCardItemKey = null, selectedCardInventoryIndex = null;

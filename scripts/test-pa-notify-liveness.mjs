@@ -1,3 +1,4 @@
+import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 // G8L-211 review2 fixes: PING/PONG + 15 s downlink watchdog, `gone`, limit-before-takeover, client cid guard.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -54,7 +55,7 @@ test('PING goes out every 5 s while connected; PONG is accepted and is not a bad
   assert.equal(transport.metrics.badLines, 0);
 });
 
-test('15 s without any downlink destroys the socket, reports hub down and reconnects with RESUME', () => {
+test('15 s without any downlink destroys the socket, reports hub down and reconnects with SUB', () => {
   const { transport, sockets, tickers, advance } = liveHarness();
   const states = [];
   transport.onState((up) => states.push(up));
@@ -75,7 +76,7 @@ test('15 s without any downlink destroys the socket, reports hub down and reconn
   transport.timer.fn();
   assert.equal(sockets.length, 2);
   sockets[1].emit('connect');
-  assert.equal(sockets[1].written[0], 'RESUME 7 tok-aaaaaaaa 5\n');
+  assert.equal(sockets[1].written[0], 'SUB 7 tok-aaaaaaaa\n');
   assert.deepEqual(states, [true, false, true]);
 });
 
@@ -122,9 +123,10 @@ const fakeResponse = () => {
 
 test('a 429 does not take the character from the old window; a replacing window is not counted against the limit', () => {
   const broker = new StateSseBroker({
-    relay: null, heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, maximumViewersPerAccount: 1,
+    relay: nativeTestRelay(), heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, maximumViewersPerAccount: 1,
     loadState: async () => ({ status: 200, body: {} }),
   });
+  broker.applySettings({delta: true});
   const first = fakeResponse();
   assert.equal(broker.subscribe({ response: first, accountId: 1, characterId: 7, optIn: true, token: 'tok-1-aaaaaa' }), true);
   const other = fakeResponse();

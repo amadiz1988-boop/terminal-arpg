@@ -16,12 +16,10 @@ export const TIMER = /\b(setInterval|setTimeout)\(/g;
 // Body of a timer callback that reads state: refresh()/refreshOnce(), a /api/state fetch, or the poll helpers.
 export const STATE_READ = /\brefresh(?:Once)?\(|\/api\/state(?!-stream)\b|\bpollState\(|\bloadState\(/;
 
+// G8L-211 (USER 12:06): the web client has NO timer-driven read of the player state. The list is empty and may not grow.
+// (The old 5 s /api/state fallback is gone; a stream watchdog timer exists but never calls refresh/fetch.)
 export const ALLOWLIST = Object.freeze([
-  // File + trimmed text of the timer line (node scripts/check-no-state-polling.mjs --print lists the current ones).
-  // The player state poll: skipped while the SSE stream is healthy; removed with the fingerprint path.
-  'ops/ro-stack/dashboard/app.js::statePoll = setInterval(() => {',
-  // Admin ops panel and the auction proof-of-concept refresh their own panels, not the player state.
-  'ops/ro-stack/dashboard/admin/server-ops.js::setInterval(() => { if (!state.busy) refresh(); }, 10_000);',
+  // Auction search debounce follows a user keystroke once; it never reschedules itself.
   'ops/ro-stack/dashboard/poc/auction-v1/app.js::clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);',
 ]);
 
@@ -94,56 +92,46 @@ export function findTimerPolls(text, file) {
   return found;
 }
 export const TIMER_ALLOWLIST = Object.freeze([
-  "interval::ops/ro-stack/dashboard/admin/server-ops.js::setInterval(() => { if (!state.busy) refresh(); }, 10_000);",
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
   "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(",
   "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::socialTimer = setTimeout(",
   "interval::ops/ro-stack/dashboard/app.js::minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);",
-  "interval::ops/ro-stack/dashboard/app.js::webActivityHeartbeatTimer = setInterval(",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::eventTimer = setTimeout(pollEvents, 0);",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::positionTimer = setTimeout(() => void pollLivePosition(), interval);",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::stateStreamRetryTimer = setTimeout(() => {",
-  "interval::ops/ro-stack/dashboard/app.js::statePoll = setInterval(() => {",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::eventTimer = setTimeout(",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::setTimeout(refresh, 500);",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::setTimeout(refresh, 300);",
-  "timeout-poll::ops/ro-stack/dashboard/app.js::setTimeout(refresh, 300);",
+  "interval::ops/ro-stack/dashboard/app.js::streamWatchdog = setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
   "interval::ops/ro-stack/dashboard/app.js::setInterval(() => {",
-  "interval::ops/ro-stack/dashboard/auction-shell.mjs::const badgeTimer = setInterval(refreshBadge, 30000);",
   "interval::ops/ro-stack/dashboard/card-synthesis-reveal.mjs::this.smokeTimers = [setInterval(() => { jet(); jet(); }, 110), setInterval(roll, 260)];",
   "interval::ops/ro-stack/dashboard/card-synthesis-reveal.mjs::this.smokeTimers = [setInterval(() => { jet(); jet(); }, 110), setInterval(roll, 260)];",
   "interval::ops/ro-stack/dashboard/pet-companion.js::setInterval(updateInactivity, 1000);",
   "interval::ops/ro-stack/dashboard/player-web-observability.js::frameRunning = true; requestAnimationFrame(frame); setInterval(flushFrames, FLUSH_MS); installPerformanceObservers();",
   "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/app.js::clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);",
   "timeout-poll::ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs::saveTimer = setTimeout(() => fetch('/api/preferences', { method: 'POST', credentials: 'same-origin', keepalive: true,",
-  "interval::ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js::positionTimer = setInterval(() => void pollPosition(), positionIntervalMs);",
-  "interval::ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js::if (!stream) eventTimer = setInterval(() => void pollEvents(), eventIntervalMs);",
-  "timeout-poll::ops/ro-stack/dashboard/voice-message-ui.mjs::timer = setTimeout(poll, delay);",
-  "interval::ops/ro-stack/dashboard/world-tree-return.mjs::setInterval(sync, 500);",
 ]);
 
 // ---- (3) server side: per-viewer timer rereads in state-sse.mjs ----
-export const SERVER_SCAN_FILES = ['ops/ro-stack/state-sse.mjs'];
+export const SERVER_SCAN_FILES = ['ops/ro-stack/state-sse.mjs', 'ops/ro-stack/state-sse-helpers.mjs'];
 // A timer whose callback re-enters the load path, or the time comparison that marks a viewer dirty for a reread.
 export const SERVER_TIMER_BODY = /\b(?:tick|recompute|flush|loadState|checkChanges)\s*\(/;
 export const SERVER_REREAD_LINE = /\bviewer\.lastLoadAt\s*>=/g;
+// G8L-211 (USER 12:06): no TRANSITIONAL cold reload, no 5 s per-viewer reread, no periodic server reread of any kind. A line that
+// mentions the old tag, the cold reload interval or a lastLoadAt/refreshMs timer comparison is reported and can never be allowed.
+export const TRANSITIONAL_TAG = 'TRANSITIONAL G8L-211';
+export const SERVER_COLD_RELOAD_LINE = /\bcoldReload\w*|\bcoldAt\b|\bcoldBusy\b|\bcoldFields\b|TRANSITIONAL G8L-211/g;
+export const SERVER_PERIODIC_LINE = /\bnow\s*-\s*viewer\.lastLoadAt\s*>=|\bperiodic\s*=|-\s*\w+\s*>=\s*this\.refreshMs\b/g;
 export function findServerRereads(text, file) {
   const found = [];
   for (const match of text.matchAll(TIMER))
     if (SERVER_TIMER_BODY.test(callBody(text, match.index + match[0].length - 1))) found.push(`server-timer::${file}::${entryText(text, match.index)}`);
   for (const match of text.matchAll(SERVER_REREAD_LINE)) found.push(`server-reread::${file}::${entryText(text, match.index)}`);
+  for (const match of text.matchAll(SERVER_PERIODIC_LINE)) found.push(`server-periodic-reread::${file}::${entryText(text, match.index)}`);
+  for (const match of text.matchAll(SERVER_COLD_RELOAD_LINE)) found.push(`server-transitional::${file}::${entryText(text, match.index)}`);
   return found;
 }
 export const SERVER_ALLOWLIST = Object.freeze([
-  // The shared change-check / safety-net timer (500 ms; only runs while a stream is open).
+  // Shared budgeted log-only safety-net timer; no legacy fingerprint reload exists.
   'server-timer::ops/ro-stack/state-sse.mjs::this.timer = setInterval(() => void this.tick(), this.changeCheckMs);',
   // Trailing coalescing timer for a deferred reload (minimumLoadIntervalMs), not an extra poll.
   'server-timer::ops/ro-stack/state-sse.mjs::viewer.trailing = setTimeout(() => {',
-  // THE unconditional per-viewer reread: every viewer reloads /api/state every refreshMs (5 s) / safetyNetMs when pushed.
-  'server-reread::ops/ro-stack/state-sse.mjs::if (now - viewer.lastLoadAt >= this.refreshFor(viewer) || (viewer.wantFull && now >= viewer.fullDeadline)) viewer.dirty = true;',
 ]);
 
 // ---- (4) panel fetch refresh sites: '/api/...' endpoint literals per dashboard file ----
@@ -184,6 +172,7 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/refine-session.mjs": 3,
   "ops/ro-stack/dashboard/ro-asset-resolver.js": 1,
   "ops/ro-stack/dashboard/service-entry-session.mjs": 10,
+  "ops/ro-stack/dashboard/service-push.mjs": 1,
   "ops/ro-stack/dashboard/supply-weight-api.mjs": 1,
   "ops/ro-stack/dashboard/voice-message-ui.mjs": 6,
   "ops/ro-stack/dashboard/world-tree/core.mjs": 3,
@@ -196,16 +185,32 @@ export function checkPanelFetches(counts, baseline = PANEL_FETCH_BASELINE) {
     .map(([file, n]) => `panel-fetch::${file}::${n} endpoint literal(s), allowed ${baseline[file] ?? 0}`);
 }
 
+// Removed paths are forbidden even if someone adds their old timer to an allowlist.
+export function findRemovedReads(text, file) {
+  const found = [];
+  const patterns = file.endsWith('/app.js') && !file.includes('/poc/')
+    ? [/\/api\/live-position\b/, /\b(?:pollEvents|pollSocial|pollLivePosition|fillInventoryMetadata)\s*\(/, /\b(?:positionTimer|eventTimer|socialTimer|webActivityHeartbeatTimer)\s*=/, /webExperienceTelemetryFlushTimer\s*=\s*setTimeout/, /\/api\/combat-snapshot\b/, /\bstatCommandReconcileAt\b/]
+    : SERVER_SCAN_FILES.includes(file) ? [/\brevalidateSessions\s*\(/, /\bcheckSessions\s*[:=(]/, /if\s*\(legacyChanged\)/, /\bSAFETY_NET_OFF_MS\b|\bfullTries\b|\bfullRetryMax\b/]
+    : file.endsWith('/dashboard.mjs') ? [/startBackgroundInterval\s*\(.*(?:reconcile|restore)/, /while\s*\(Date\.now\(\)\s*<\s*deadline\)/, /\basync function reconcileNoviceOnboarding\b/]
+    : [];
+  for (const pattern of patterns) if (pattern.test(text)) found.push(`removed-read::${file}::${pattern}`);
+  return found;
+}
+
 export function scanAll(root) {
   const timers = [];
   for (const scanRoot of SCAN_ROOTS)
     for (const path of walk(join(root, scanRoot))) timers.push(...findTimerPolls(readFileSync(path, 'utf8'), relative(root, path).replace(/\\/g, '/')));
   const server = [];
   for (const file of SERVER_SCAN_FILES) server.push(...findServerRereads(readFileSync(join(root, file), 'utf8'), file));
-  return { statePolls: scan(root), timers, server, panelFetches: countApiLiterals(root) };
+  const removed = [];
+  for (const file of ['ops/ro-stack/dashboard/app.js', 'ops/ro-stack/dashboard.mjs', ...SERVER_SCAN_FILES])
+    removed.push(...findRemovedReads(readFileSync(join(root, file), 'utf8'), file));
+  return { statePolls: scan(root), timers, server, removed, panelFetches: countApiLiterals(root) };
 }
 export function checkAll(result) {
   return [
+    ...(result.removed ?? []),
     ...check(result.statePolls),
     ...check(result.timers, TIMER_ALLOWLIST),
     ...check(result.server, SERVER_ALLOWLIST),
@@ -220,10 +225,17 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for (const [flag, lines] of Object.entries(print)) if (process.argv.includes(flag)) { console.log(lines.join('\n')); process.exit(0); }
   if (process.argv.includes('--print-panels')) { console.log(JSON.stringify(result.panelFetches, null, 2)); process.exit(0); }
   const unexpected = checkAll(result);
+  if (process.argv.includes('--json')) {
+    console.log(JSON.stringify({result: unexpected.length ? 'FAIL' : 'PASS', firstBrokenLayer: unexpected.length ? 'WEB_SOURCE' : null,
+      unexpectedCount: unexpected.length, unexpected: unexpected.slice(0, 30),
+      timerSites: result.timers.length, serverSites: result.server.length, panelFiles: Object.keys(result.panelFetches).length}));
+    process.exit(unexpected.length ? 1 : 0);
+  }
   if (unexpected.length) {
     console.error('NEW_STATE_POLLING: timer-driven refresh / per-viewer reread / panel fetch outside the allowlist (use the SSE stream, or justify and add to the allowlist):');
     for (const entry of unexpected) console.error(`  ${entry}`);
     process.exit(1);
   }
-  console.log(`check-no-state-polling: ${result.statePolls.length} state poll(s), ${result.timers.length} timer(s), ${result.server.length} server reread(s), ${Object.keys(result.panelFetches).length} panel file(s); no new ones`);
+  const count = (kind) => result.server.filter((line) => line.startsWith(kind)).length;
+  console.log(`check-no-state-polling: ${result.statePolls.filter((line) => !ALLOWLIST.includes(line)).length} state poll(s) of the player state, ${count('server-transitional::')} TRANSITIONAL, ${count('server-periodic-reread::') + count('server-reread::')} periodic server reread(s), ${result.timers.length} timer(s), ${Object.keys(result.panelFetches).length} panel file(s); none of the removed paths is back`);
 }

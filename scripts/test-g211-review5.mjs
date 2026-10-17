@@ -36,7 +36,7 @@ function brokerFixture(options = {}) {
   return { broker, relay, transport, open, close, loads: () => loads };
 }
 
-test('A-F1/F2/B-F4: plain JSON full/delta/gone; fresh SUB, confirmed reconnect RESUME with last seq', () => {
+test('A-F1/F2/B-F4: plain JSON full/delta/gone; fresh and confirmed reconnect both send SUB', () => {
   const { transport, sockets, timers } = transportFixture();
   try {
     const events = []; transport.onEvent(e => events.push(e));
@@ -46,7 +46,7 @@ test('A-F1/F2/B-F4: plain JSON full/delta/gone; fresh SUB, confirmed reconnect R
     sockets[0].emit('data', JSON.stringify({ v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 12 }) + '\n');
     assert.deepEqual(events.map(e => e.t), ['full', 'delta', 'gone']);
     sockets[0].emit('close'); timers.at(-1).fn(); sockets[1].emit('connect');
-    assert.equal(sockets[1].writes[0], 'RESUME 7 page.a 12\n');
+    assert.equal(sockets[1].writes[0], 'SUB 7 page.a\n');
     sockets[1].emit('close'); transport.subscribe(7, 'new.page'); timers.at(-1).fn(); sockets[2].emit('connect');
     assert.equal(sockets[2].writes[0], 'SUB 7 new.page\n', 'fresh takeover while disconnected stays SUB');
   } finally { transport.stop(); }
@@ -170,11 +170,11 @@ test('B-F5: 1000 online characters, zero subscribers has zero upstream events/AP
   assert.equal(transport.subscriptions.size, 0); assert.equal(transport.ticker, null); assert.equal(transport.timer, null); assert.equal(sockets[0].destroyed, true); assert.equal(timers.length, 0); transport.stop();
 });
 
-test('B-F6: hub-down fallback and heartbeat honour false/drain and 30s timeout', async () => {
+test('B-F6: Native full and heartbeat honour false/drain and 30s timeout', async () => {
   let now = 100000;
   const h = brokerFixture({ clock: () => now, fullWaitMs: 0, minimumLoadIntervalMs: 0, heartbeatMs: 5 });
   try {
-    const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; v.dirty = true; v.hash = null; await h.broker.flush();
+    const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; h.transport.emit(full(1));
     const size = r.writes.length; for (let i = 0; i < 100; i++) { v.dirty = true; await h.broker.flush(); }
     assert.equal(r.writes.length, size); assert.equal(v.congested, true);
     r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.congested, false);
@@ -203,9 +203,9 @@ function appFixture() {
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
-  const c = vm.createContext({ setTimeout, clearTimeout, console: { error() {}, warn() {} },
+  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, setTimeout, clearTimeout, console: { error() {}, warn() {} },
     lastState: { character: { charId: 7, hp: 10 }, derived: { hp: 10, domainRevisions: { vitals: 10 } }, baseExpGained: 0, jobExpGained: 0 },
-    stateStreamSession: createStreamSession(() => 'page.a'),
+    stateStreamSession: createStreamSession(() => 'page.a'), connectionLock: null,
     api: () => { calls++; return new Promise(resolve => { resolveApi = resolve; }); },
     currentWebInterest: () => 'COMBAT_PAGE', window: { dispatchEvent() {} }, Event: class {},
     $: element, nodes, statCommandQueue: [], optimisticItemActions: new Map(), taskInProgress: () => false, afkStatusLabel: () => '掛機中', document: { activeElement: null }, duration: () => '',
@@ -214,6 +214,9 @@ function appFixture() {
   vm.runInContext(source.slice(source.indexOf('const characterBaseStatKeys'), source.indexOf('function characterCommandMeta')), c);
   vm.runInContext(source.slice(source.indexOf('const afkStatusSupplyPhases'), source.indexOf('// G8L-211: the only writer')), c);
   c.setAfkStatus = label => { c.label = label; };
+  c.StateDelta = context.StateDelta;
+  c.farmTargetBlockedMessage = reason => reason;
+  vm.runInContext(source.slice(source.indexOf('function syncAutomationControls('), source.indexOf('function applyAutomationController(')), c);
   vm.runInContext(source.slice(source.indexOf('async function refreshOnce'), source.indexOf('let stateRefreshInFlight')), c);
   const client = createDeltaClient({ getState: () => c.lastState, apply: p => vm.runInContext('lastState = mergeDashboardState(lastState, next)', Object.assign(c, { next: p })), fullState() {}, reconnect() {} });
   c.stateDeltaClient = client;
@@ -241,11 +244,11 @@ test('A-F5/B-F3: API -> TAKEN -> resolve and API -> TAKEN -> takeBack -> resolve
 
 test('A-F5/B-F3: real app API blocks POST after TAKEN and direct presence/telemetry writers have gates', async () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8'); let fetches = 0;
-  const c = vm.createContext({ performance, fetch() { fetches++; }, Error });
+  const c = vm.createContext({ inventoryLoading: false, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, performance, fetch() { fetches++; }, Error });
   vm.runInContext(source.slice(source.indexOf('let stateStreamSession = null;'), source.indexOf('const characterBaseStatKeys')), c);
   c.session = createStreamSession(() => 'page.a'); c.session.markTaken(); vm.runInContext('stateStreamSession = session', c);
   await assert.rejects(vm.runInContext("api('/api/automation', {method:'POST'})", c), /接管/); assert.equal(fetches, 0);
-  for (const name of ['reportWebPresence', 'reportWebActivityPresence']) {
+  for (const name of ['reportWebPresence']) {
     const body = source.slice(source.indexOf('function ' + name), source.indexOf('function ' + name) + 240); assert.ok(body.includes('stateStreamSession?.isTaken'));
   }
   assert.ok(source.includes("if (stateStreamSession?.isTaken()) return;\n    void fetch('/api/web-experience/telemetry'"));
@@ -261,8 +264,7 @@ function wireHub() {
       write(text) {
         commands.push(text.trim()); const [verb, idText, token] = text.trim().split(' '), cid = Number(idText), owner = holders.get(cid);
         if (verb === 'PING') line(this, 'PONG');
-        if (verb === 'SUB' || verb === 'RESUME') {
-          if (verb === 'RESUME' && owner && owner.token !== token) { line(this, 'TAKEN ' + cid + ' ' + token); return true; }
+        if (verb === 'SUB') {
           if (owner && owner.token !== token) line(owner.socket, 'TAKEN ' + cid + ' ' + owner.token);
           holders.set(cid, { socket: this, token }); const seq = (seqs.get(cid) ?? 0) + 1; seqs.set(cid, seq); line(this, JSON.stringify(full(seq, {}, 'e1', cid)));
         }
@@ -276,7 +278,7 @@ function wireHub() {
   return { connect, commands, holders };
 }
 
-test('A-F2: real transport new tab takes over, old button takes back, disconnect RESUME has last seq, fresh page SUB', async () => {
+test('A-F2: real transport new tab takes over, old button takes back, disconnect and fresh page send SUB', async () => {
   const hub = wireHub(); const nodes = [];
   function page(name) {
     let serial = 0; const session = createStreamSession(() => name + '.' + ++serial);
@@ -294,21 +296,22 @@ test('A-F2: real transport new tab takes over, old button takes back, disconnect
     const a = page('a'), b = page('b'); const old = a.open(); await settle(); b.open(); await settle();
     assert.equal(a.session.isTaken(), true); const oldWrites = old.writes.length;
     a.session.takeOver(); a.open(); await settle(); assert.equal(b.session.isTaken(), true); assert.equal(old.writes.length, oldWrites);
-    const seq = a.last(); a.broker.close([...a.broker.viewers][0]); a.open(); await settle();
-    assert.ok(hub.commands.includes('RESUME 7 a.2 ' + seq)); assert.equal(a.session.isTaken(), false);
+    const before = hub.commands.length; a.broker.close([...a.broker.viewers][0]); a.open(); await settle();
+    assert.ok(hub.commands.slice(before).includes('SUB 7 a.2')); assert.equal(a.session.isTaken(), false);
+    assert.equal(hub.commands.some(c => c.startsWith('RESUME ')), false);
     const fresh = page('fresh'); fresh.open(); await settle(); assert.ok(hub.commands.includes('SUB 7 fresh.1')); assert.equal(a.session.isTaken(), true);
   } finally { for (const p of nodes) { for (const v of [...p.broker.viewers]) p.broker.close(v); p.relay.stop(); } }
 });
 
 
-test('B-F1: full arriving after completed API load and resync full bypass the default 1000ms interval', async () => {
+test('B-F1: Native connect and resync full bypass the API throttle with zero API loads', async () => {
   const h = brokerFixture();
   try {
-    const r = h.open(); await settle(); assert.equal(h.loads(), 1);
+    const r = h.open(); await settle(); assert.equal(h.loads(), 0);
     const before = performance.now(); h.transport.emit(full(1));
     assert.equal(frames(r, 'full').at(-1).seq, 1); assert.ok(performance.now() - before < 1000);
     h.transport.emit(delta(5)); const resyncAt = performance.now(); h.transport.emit(full(6));
-    assert.equal(frames(r, 'full').at(-1).seq, 6); assert.ok(performance.now() - resyncAt < 1000); assert.equal(h.loads(), 1);
+    assert.equal(frames(r, 'full').at(-1).seq, 6); assert.ok(performance.now() - resyncAt < 1000); assert.equal(h.loads(), 0);
   } finally { h.close(); }
 });
 

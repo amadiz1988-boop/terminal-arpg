@@ -18,7 +18,17 @@ export function createCommandWakeNotifier(value = process.env.PERSISTENT_AGENT_W
   };
 }
 
-// Hints carry no result or identity. Every waiter re-reads its authorized DB row.
+// V1 'PA_RESULT_V1' carries no identity; V2 'PA_RESULT_V2 <char_id>' names the character. Neither carries a result:
+// every waiter re-reads its authorized DB row. Anything else (extra bytes, leading zero, two ids, oversized) is ignored.
+const RESULT_V2 = /^PA_RESULT_V2 ([1-9][0-9]{0,9})$/;
+export function parseResultWake(text) {
+  if (text === 'PA_RESULT_V1') return { characterId: null };
+  const match = RESULT_V2.exec(text);
+  if (!match) return null;
+  const characterId = Number(match[1]);
+  return Number.isSafeInteger(characterId) && characterId > 0 ? { characterId } : null;
+}
+
 export function createCommandResultWakeReceiver(value = process.env.PERSISTENT_AGENT_RESULT_WAKE_PORT) {
   const port = /^\d+$/.test(String(value ?? '')) ? Number(value) : 0;
   const listeners = new Set();
@@ -31,8 +41,11 @@ export function createCommandResultWakeReceiver(value = process.env.PERSISTENT_A
       socket = createSocket('udp4');
       socket.on('error', close);
       socket.on('message', (message, remote) => {
-        if (remote.address !== '127.0.0.1' || message.toString() !== 'PA_RESULT_V1') return;
-        for (const wake of listeners) wake();
+        if (remote.address !== '127.0.0.1') return;
+        const parsed = parseResultWake(message.toString('latin1'));
+        if (!parsed) return;
+        const hint = parsed.characterId === null ? null : { characterId: parsed.characterId };
+        for (const wake of listeners) wake(hint);
       });
       socket.bind(port, '127.0.0.1');
       socket.unref();
@@ -40,14 +53,15 @@ export function createCommandResultWakeReceiver(value = process.env.PERSISTENT_A
   }
   return {
     close,
-    // G8L-211: long-lived listener for the state stream; same identity-free hint.
+    // G8L-211: long-lived listener for the state stream; callback gets {characterId} (V2) or null (V1).
     listen(callback) {
       listeners.add(callback);
       return () => listeners.delete(callback);
     },
-    subscribe() {
+    subscribe(characterId = null) {
       let pending = false, resolveWait, timer;
-      const wake = () => {
+      const wake = (hint) => {
+        if (characterId !== null && hint?.characterId != null && Number(hint.characterId) !== Number(characterId)) return;
         pending = true;
         if (resolveWait) { const resolve = resolveWait; resolveWait = undefined; clearTimeout(timer); resolve(); }
       };
@@ -58,7 +72,9 @@ export function createCommandResultWakeReceiver(value = process.env.PERSISTENT_A
             resolveWait = resolve;
             timer = setTimeout(() => { resolveWait = undefined; resolve(); }, ms);
           });
+          const signaled = pending;
           pending = false;
+          return signaled;
         },
         close() { listeners.delete(wake); wake(); clearTimeout(timer); },
       };

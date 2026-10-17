@@ -206,3 +206,10 @@ function Get-MapReplacement {
   if([IO.File]::GetCreationTimeUtc($entry[0].stdout) -lt $LaunchTime){throw 'REPLACEMENT_MAP_LOG_NOT_NEW'}
   return [pscustomobject]@{id=$entry[0].id;stdout=$entry[0].stdout;creation_ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks}
 }
+function Get-MapItemTotal {
+  # Sum of item_db entries the map log reports (main + usable/equip/etc + import); $null when none were logged.
+  param([Parameter(Mandatory=$true)][AllowEmptyString()][string]$Text)
+  $found=$false;[long]$total=0
+  foreach($m in [regex]::Matches($Text,"Done reading '(\d+)' entries in 'db/(?:re|pre-re|import)/item_db(?:_usable|_equip|_etc)?\.yml'")){$found=$true;$total+=[long]$m.Groups[1].Value}
+  if($found){return $total};return $null
+}

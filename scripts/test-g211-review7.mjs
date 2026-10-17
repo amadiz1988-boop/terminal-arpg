@@ -1,3 +1,4 @@
+import {nativeTestRelay} from './g211-notify-fixtures.mjs';
 // G8L-211 round 7 regressions. Real app/broker with isolated transport and DOM doubles.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -22,7 +23,7 @@ function brokerFixture(options = {}) {
   const broker = new StateSseBroker({ relay, minimumLoadIntervalMs: 1000, changeCheckMs: 60000, heartbeatMs: 60000,
     loadState: async viewer => { loads++; return { status: 200, body: { character: { charId: viewer.characterId }, cold: 'kept' } }; }, ...options });
   broker.applySettings({ delta: true, safetyNetMs: 5000 });
-  const open = (cid = 7, token = 'token.' + cid, extra = {}) => { const r = response(); broker.subscribe({ response: r, accountId: cid, characterId: cid, optIn: true, token, ...extra }); return r; };
+  const open = (cid = 7, token = 'token.' + cid, extra = {}) => { const r = response(); broker.applySettings({delta: true}); broker.subscribe({ response: r, accountId: cid, characterId: cid, optIn: true, token, ...extra }); return r; };
   const close = () => { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop(); };
   return { broker, relay, transport, open, close, loads: () => loads };
 }
@@ -32,7 +33,7 @@ function appFixture() {
   let resolveApi, calls = 0;
   const nodes = new Map();
   const element = selector => { if (!nodes.has(selector)) nodes.set(selector, { classList: { toggle() {} }, textContent: '', disabled: false }); return nodes.get(selector); };
-  const c = vm.createContext({ setTimeout, clearTimeout, console: { error() {}, warn() {} },
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, setTimeout, clearTimeout, console: { error() {}, warn() {} },
     lastState: { character: { charId: 7, hp: 10 }, derived: { hp: 10, domainRevisions: { vitals: 10 } }, baseExpGained: 0, jobExpGained: 0 },
     stateStreamSession: createStreamSession(() => 'page.a'),
     api: () => { calls++; return new Promise(resolve => { resolveApi = resolve; }); },
@@ -49,26 +50,26 @@ function appFixture() {
   return { c, client, calls: () => calls, resolve: body => resolveApi(body) };
 }
 
-
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 function load(c, start, end) { vm.runInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c); }
 function controlFixture() {
   const h = appFixture(), c = h.c, timers = new Set(), streams = [];
   const element = () => ({classList:{contains:()=>false,toggle(){}},focus(){},addEventListener(){}});
-  Object.assign(c, { authenticated:true, performance, $:element, clearInterval(){}, setInterval:()=>1,
+  Object.assign(c, { StateDelta: { ...context.StateDelta, createConnectionLock() {}, createResubscriber() {} }, authenticated:true, performance, $:element, clearInterval(){}, setInterval:()=>1,
     setTimeout(fn){ const t={fn}; timers.add(t); return t; }, clearTimeout:t=>timers.delete(t),
     socialTimer:null, socialPollActive:false, socialCursor:null, socialPollFailures:0, chatReady:false, chatCapabilities:null,
     ObservationInterest:{NO_WEB:'NO_WEB',COMBAT_PAGE:'COMBAT_PAGE'}, policyForInterest:()=>({socialPollMs:1000,statePollMs:1000}),
-    positionTimer:null,eventTimer:null,statePoll:null,afkLabelHold:null, POLL_RETRY_MAX_MS:30000,
+    positionTimer:null,eventTimer:null,streamWatchdog:null,afkLabelHold:null, POLL_RETRY_MAX_MS:30000,
     stateStream:null,stateStreamInterest:null,stateStreamRetryTimer:null,stateStreamSeenAt:0,stateStreamRetryMs:2000,
     interest:'COMBAT_PAGE', currentWebInterest:()=>c.interest,
     EventSource: class { constructor(url){ this.url=url; this.listeners={}; streams.push(this); } addEventListener(t,fn){this.listeners[t]=fn;} close(){} },
   });
   for(const name of ['closeCombatStream','stopWebActivityHeartbeat','restartWebActivityHeartbeat','restartPositionPolling','restartEventPolling','applyChatReadiness','renderSocialDelta']) c[name]=()=>{};
-  load(c,'async function pollSocial()', 'function parseFld2');
+  c.loadEventsOnce = () => {}; c.socialLoadActive = false;
+  load(c,'async function loadSocialOnce()', 'function parseFld2');
   load(c,'function showStateStreamTaken', "$('#stateStreamTakenContinue')?.addEventListener");
   load(c,'function closeStateStream()', '// G8L-211: pushed full');
-  load(c,'function openStateStream(', 'async function pollEvents()');
+  load(c,'function openStateStream(', 'function setCharacterHeader');
   return {...h,timers,streams};
 }
 
@@ -79,12 +80,11 @@ function deliver(r, stream) {
     if (type && data) stream.listeners[type]?.({data});
   }
 }
-for (const empty of [false, true]) test('r7 A-R1 ring replay restores authority before a new events read, empty='+empty, async()=>{
+for (const empty of [false, true]) test('r7 A-R1 ring replay restores authority before another cold projection, empty='+empty, async()=>{
   const h=controlFixture(), c=h.c;
   Object.assign(c,{eventPollActive:false,eventPollRestartRequested:false,nativeLogGeneration:1,eventPollFailures:0,
     eventApiUrl:()=>'/api/events',eventPollInterval:()=>1000,combatStreamActive:false});
   for(const n of ['updateNativeLogMap','renderNativeCombatDelta','renderNativeLogFreshness','renderEventDelta','renderGameplayLogDelta'])c[n]=()=>{};
-  load(c,'async function pollEvents()', 'function setCharacterHeader');
   const b=brokerFixture({loadState:()=>new Promise(()=>{})});
   try {
     vm.runInContext('openStateStream()',c);
@@ -97,8 +97,7 @@ for (const empty of [false, true]) test('r7 A-R1 ring replay restores authority 
     assert.equal(frames(resumed,'full').length,0);
     assert.equal(frames(resumed,'delta').length,empty?0:1);
     deliver(resumed,h.streams.at(-1));
-    const pending=vm.runInContext('pollEvents()',c);
-    h.resolve({interest:'COMBAT_PAGE',lines:[],live:{hp:10,cold:'kept',domainRevisions:{vitals:10}}}); await pending;
+    c.lastState = {...c.lastState, ...h.client.authoritative({derived:{hp:10,cold:'kept',domainRevisions:{vitals:10}}})};
     assert.equal(c.lastState.derived.hp,empty?20:30);
     assert.equal(c.lastState.derived.cold,'kept');
     assert.equal(h.client.lastId(),empty?'e1:1':'e1:2');
@@ -115,34 +114,14 @@ test('r7 A-R1 consecutive delta alone re-arms authority; unrelated heartbeat doe
   h.client.handle('delta',delta(2,{hp:[20,100]}));
   assert.equal(h.client.authoritative({derived:{hp:10}}).derived.hp,20);
 });
-for(const pushed of [true,false])test('r7 A-R2 deferred position preserves map full with fallback, pushed='+pushed,async()=>{
-  const h=appFixture(),c=h.c;const renders=[];
-  Object.assign(c,{authenticated:true,positionTimer:null,positionInFlight:false,minimapLive:null,
-    policyForInterest:()=>({positionPollMs:500}),setTimeout:()=>1,StateDelta:context.StateDelta});
-  c.renderMinimap=live=>{c.minimapLive=live;renders.push({map:live.map,x:live.playerX,y:live.playerY});};
-  load(c,'function positionPollInterval(', '// G8L-211: /api/state push.');
-  load(c,'const stateDeltaClient =', 'function reopenStateStream');
-  const client=vm.runInContext('stateDeltaClient',c);
-  client.handle('full',full(1,{map:'oldmap',x:1,y:1}));
-  if(!pushed)client.suspend();
-  const pending=vm.runInContext('pollLivePosition()',c);
-  if(pushed)client.handle('full',{...full(2,{map:'newmap',x:20,y:20}),ts:300});
-  h.resolve({available:true,map:'oldmap',x:10,y:10,updatedAt:200});await pending;
-  assert.equal(c.positionTimer,1,'next position poll remains scheduled');
-  assert.equal(c.positionInFlight,false);
-  assert.equal(c.lastState.derived.map,pushed?'newmap':'oldmap');
-  assert.equal(c.lastState.derived.playerX,pushed?20:10);
-  assert.equal(renders.at(-1).map,pushed?'newmap':'oldmap');
-  assert.equal(renders.at(-1).x,pushed?20:10);
-  if(pushed){assert.equal(c.lastState.character.map,'newmap');assert.equal(c.lastState.character.x,20);}
-});
-for(const competitor of [true,false])test('r7 B-F1 legacy state resume preserves current holder, competitor='+competitor,async()=>{
+
+for(const competitor of [true,false])test('r7 B-F1 Native full resume preserves current holder, competitor='+competitor,async()=>{
   const h=controlFixture(),c=h.c; let nextToken=0;
   c.stateStreamSession=createStreamSession(()=> 'page.'+(++nextToken));
-  const broker=new StateSseBroker({changeCheckMs:60000,heartbeatMs:60000,loadState:async()=>({status:200,body:{character:{charId:7},derived:{},baseExpGained:0,jobExpGained:0}})});
-  const open=()=>{const q=new URL(h.streams.at(-1).url,'http://fixture').searchParams;const r=response();broker.subscribe({response:r,accountId:7,characterId:7,optIn:true,token:q.get('token'),resume:q.get('resume')==='1'});return r;};
+  const broker=new StateSseBroker({relay:nativeTestRelay(),changeCheckMs:60000,heartbeatMs:60000,loadState:async()=>({status:200,body:{character:{charId:7},derived:{},baseExpGained:0,jobExpGained:0}})});
+  const open=()=>{const q=new URL(h.streams.at(-1).url,'http://fixture').searchParams;const r=response();broker.applySettings({delta: true}); broker.subscribe({response:r,accountId:7,characterId:7,optIn:true,token:q.get('token'),resume:q.get('resume')==='1'});return r;};
   try {
-    vm.runInContext('openStateStream()',c);const a=open();await settle();assert.equal(frames(a,'state').length,1);deliver(a,h.streams.at(-1));
+    vm.runInContext('openStateStream()',c);const a=open();await settle();assert.ok(frames(a,'full').length >= 1);deliver(a,h.streams.at(-1));
     broker.close([...broker.viewers][0]);
     const b=response();if(competitor)broker.subscribe({response:b,accountId:7,characterId:7,optIn:true,token:'page.b'});
     vm.runInContext('closeStateStream();openStateStream()',c);const resumed=open();

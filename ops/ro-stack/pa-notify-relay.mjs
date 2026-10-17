@@ -69,7 +69,7 @@ export class TcpHubTransport {
     this.destroySocket();
   }
 
-  // SUB takes the character over; `resume` (RESUME) only claims it while nobody else holds it.
+  // Resume is a Web intent; the current Native parser only accepts SUB on the wire.
   subscribe(characterId, token = null, resume = false, lastSeq = null) {
     const entry = { token, established: resume, seq: lastSeq, sent: false };
     this.subscriptions.set(characterId, entry);
@@ -97,8 +97,7 @@ export class TcpHubTransport {
   }
 
   subscriptionLine(id, entry) {
-    const line = subLine(entry.established && entry.token ? 'RESUME' : 'SUB', id, entry.token);
-    return entry.established && entry.token && Number.isSafeInteger(entry.seq) ? line + ' ' + entry.seq : line;
+    return subLine('SUB', id, entry.token);
   }
 
   requestSnapshot(characterId) { return this.connected ? this.send(`SNAP ${characterId}`) : false; }
@@ -163,8 +162,7 @@ export class TcpHubTransport {
       this.lastRxAt = this.clock();
       this.startPing(socket);
       this.metrics.connects += 1;
-      // The hub answers every SUB/RESUME with a full event, so reconnect re-syncs by itself.
-      // Fresh intents stay SUB; confirmed holders RESUME so another node can retain a later takeover.
+      // Native answers every SUB with a full, including holders re-sent after TCP reconnect.
       this.emitState(true);
       for (const [id, entry] of this.subscriptions) this.send(this.subscriptionLine(id, entry));
     });
@@ -293,7 +291,7 @@ export class PaNotifyRelay {
   onTaken(listener) { this.takenListeners.add(listener); return () => this.takenListeners.delete(listener); }
 
   // `token` identifies the one web connection that holds the character; a new token takes it over.
-  subscribe(characterId, token = null, { resume = false, lastSeq = null } = {}) {
+  subscribe(characterId, token = null, { resume = false, lastSeq = null, combatBase = false } = {}) {
     let channel = this.channels.get(characterId);
     if (!channel) {
       channel = { cid: characterId, token, refs: 0, epoch: null, seq: 0, f: null, ring: [], awaitingFull: true, lastSnapshotAt: 0, updatedAt: 0 };
@@ -304,8 +302,16 @@ export class PaNotifyRelay {
       channel.awaitingFull = true; channel.gone = false; channel.ring = [];
       channel.token = token;
       this.transport.subscribe(characterId, token, resume, lastSeq);
-    }
+    } else if (combatBase) this.resubscribeCombat(characterId, token);
     channel.refs += 1;
+  }
+
+  // SNAP only refreshes state. Combat replay requires a real SUB without changing viewer refs.
+  resubscribeCombat(characterId, token) {
+    const channel = this.channels.get(characterId);
+    if (!channel || channel.token !== token || channel.refs < 1) return false;
+    this.transport.subscribe(characterId, token, false);
+    return true;
   }
 
   // Last viewer releases upstream ownership immediately; idle characters produce no notify work.
@@ -315,6 +321,7 @@ export class PaNotifyRelay {
     if (channel.retry) this.clearTimer(channel.retry);
     this.channels.delete(characterId);
     this.transport.unsubscribe(characterId, channel.token);
+    this.emit({ type: 'released', cid: characterId });
   }
 
   // The hub says another connection holds the character now: forget our subscription, tell the broker.
@@ -324,6 +331,7 @@ export class PaNotifyRelay {
       if (channel.retry) this.clearTimer(channel.retry);
       this.channels.delete(cid);
       this.transport.drop?.(cid);
+      this.emit({ type: 'released', cid });
     }
     for (const listener of this.takenListeners) listener({ cid, token });
   }
@@ -346,7 +354,7 @@ export class PaNotifyRelay {
   mirror(characterId) {
     const channel = this.channels.get(characterId);
     if (!channel || channel.awaitingFull || channel.epoch === null) return null;
-    return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt };
+    return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt };
   }
 
   terminal(characterId) {
@@ -365,11 +373,12 @@ export class PaNotifyRelay {
     return channel.ring.filter((entry) => entry.seq > lastSeq);
   }
 
-  requestSnapshot(characterId) {
+  requestSnapshot(characterId, { connect = false } = {}) {
     const channel = this.channels.get(characterId);
     if (!channel || channel.gone) return false;
     const now = this.clock();
-    if (channel.lastSnapshotAt && now - channel.lastSnapshotAt < this.snapshotRetryMs) return false;
+    // Each SSE connect gets one request even when the previous connection just asked.
+    if (!connect && channel.lastSnapshotAt && now - channel.lastSnapshotAt < this.snapshotRetryMs) return false;
     channel.lastSnapshotAt = now;
     this.metrics.snapshots += 1;
     return this.transport.requestSnapshot(characterId);
@@ -388,7 +397,6 @@ export class PaNotifyRelay {
     channel.awaitingFull = true;
     channel.ring = [];
     this.emit({ type: 'resync', cid: channel.cid, epoch: channel.epoch, expected, got, reason });
-    this.requestSnapshot(channel.cid);
   }
 
   // The character left the map-server: nothing to mirror until the hub sends a full again.
@@ -401,12 +409,28 @@ export class PaNotifyRelay {
 
   handle(event) {
     const channel = isObject(event) ? this.channels.get(Number(event.cid)) : null;
+    // Combat has its own epoch/base/cs tracker, including before a state full or after gone.
+    if (channel && event.v === 1 && event.t === 'combat') {
+      this.emit({ ...event, type: 'combat', cid: channel.cid });
+      return;
+    }
+    // TODO(#55): reserved auxiliary Native push contract. These events do not
+    // advance the full/delta sequence. No DB projection is fetched for them.
+    if (channel && event.v === 1 && ['position', 'command', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary', 'reset'].includes(event.t)) {
+      if (channel.awaitingFull || channel.gone || event.epoch !== channel.epoch) { this.metrics.dropped += 1; return; }
+      if (event.t === 'position' && (!Number.isFinite(event.x) || !Number.isFinite(event.y) || !Number.isFinite(event.sentAt) || typeof event.map !== 'string')) { this.metrics.dropped += 1; return; }
+      if (event.t === 'command' && (!isObject(event.command) || event.command.charId !== channel.cid || typeof event.command.commandId !== 'string')) { this.metrics.dropped += 1; return; }
+      this.emit({ ...event, type: event.t, cid: channel.cid });
+      return;
+    }
     const valid = channel && event.v === 1 && typeof event.epoch === 'string' && event.epoch &&
       Number.isSafeInteger(event.seq) && event.seq >= 0 && isObject(event.f) && (event.t === 'full' || event.t === 'delta');
     if (channel && event.v === 1 && event.t === 'gone' && typeof event.epoch === 'string' && event.epoch && Number.isSafeInteger(event.seq) && event.seq >= 0) { this.handleGone(channel, event); return; }
     if (!valid) { this.metrics.dropped += 1; return; }
     this.metrics.events += 1;
     const now = this.clock();
+    // Native send time (ms epoch) kept apart from the receive time: a late-arriving old sample must not look new.
+    const sent = Number.isFinite(event.ts) && event.ts > 1e12 && event.ts <= now ? event.ts : now;
     if (event.t === 'full') {
       // A full older than what the mirror already applied (same epoch) is stale.
       if (channel.epoch === event.epoch && (event.seq < channel.seq || (channel.gone && event.seq === channel.seq))) { this.metrics.dropped += 1; return; }
@@ -418,12 +442,13 @@ export class PaNotifyRelay {
       if (channel.retry) { this.clearTimer(channel.retry); channel.retry = null; }
       channel.updatedAt = now;
       channel.changedAt = Object.fromEntries(Object.keys(event.f).map(key => [key, now]));
+      channel.sentAt = Object.fromEntries(Object.keys(event.f).map(key => [key, sent]));
       channel.ring = [];
-      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f });
+      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt });
       return;
     }
     if (channel.gone) { this.metrics.dropped += 1; return; }
-    if (channel.epoch === null) { this.metrics.dropped += 1; this.requestSnapshot(channel.cid); return; }
+    if (channel.epoch === null) { this.metrics.dropped += 1; return; }
     if (event.epoch !== channel.epoch) {
       this.metrics.resets += 1;
       channel.epoch = event.epoch;
@@ -433,7 +458,7 @@ export class PaNotifyRelay {
       this.metrics.dropped += 1;
       return;
     }
-    if (channel.awaitingFull) { this.metrics.dropped += 1; this.requestSnapshot(channel.cid); return; }
+    if (channel.awaitingFull) { this.metrics.dropped += 1; return; }
     if (event.seq <= channel.seq) { this.metrics.dropped += 1; return; }
     if (event.seq !== channel.seq + 1) {
       this.metrics.gaps += 1;
@@ -441,7 +466,7 @@ export class PaNotifyRelay {
       this.resync(channel, 'gap', channel.seq + 1, event.seq);
       return;
     }
-    for (const key of Object.keys(event.f)) if (JSON.stringify(channel.f?.[key]) !== JSON.stringify(event.f[key])) (channel.changedAt ??= {})[key] = now;
+    for (const key of Object.keys(event.f)) if (JSON.stringify(channel.f?.[key]) !== JSON.stringify(event.f[key])) { (channel.changedAt ??= {})[key] = now; (channel.sentAt ??= {})[key] = sent; }
     channel.f = mergeFields(channel.f, event.f);
     channel.seq = event.seq;
     channel.updatedAt = now;

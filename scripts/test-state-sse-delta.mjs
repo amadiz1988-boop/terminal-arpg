@@ -36,7 +36,7 @@ function harness({ delta: deltaOn = true, fingerprints = null, clock = Date.now,
     log: (line) => logs.push(line),
     ...options,
   });
-  if (deltaOn) broker.applySettings({ delta: true, safetyNetMs: 5000 });
+  broker.applySettings({ delta: deltaOn, safetyNetMs: 5000 });
   let tokens = 0;
   // New clients opt in (delta=1) with a token per connection; `legacy: true` is an old client.
   const open = (accountId = 1, lastEventId = null, characterId = 7, extra = {}) => {
@@ -49,7 +49,7 @@ function harness({ delta: deltaOn = true, fingerprints = null, clock = Date.now,
 }
 const closeAll = (broker) => { for (const viewer of [...broker.viewers]) broker.close(viewer); };
 
-test('connect: full is sent once the hub snapshot arrives, with id epoch:seq, mirror fields and the /api/state body', async () => {
+test('connect: full is sent once the hub snapshot arrives, with id epoch:seq and Native fields, zero /api/state reads', async () => {
   const h = harness();
   const response = h.open();
   await sleep(10);
@@ -64,7 +64,8 @@ test('connect: full is sent once the hub snapshot arrives, with id epoch:seq, mi
   assert.equal(data.t, 'full');
   assert.equal(data.reason, 'connect');
   assert.equal(data.f.zeny, 5);
-  assert.equal(data.state.running, true);
+  assert.equal(data.state, undefined);
+  assert.equal(h.loads, 0);
   closeAll(h.broker);
 });
 
@@ -130,11 +131,14 @@ test('Last-Event-ID the ring cannot bridge (other epoch / too old) falls back to
   for (let seq = 1; seq <= 80; seq += 1) h.transport.emit(delta(seq, { zeny: seq }));
   await sleep(10);
   for (const lastId of ['e1:2', 'zz:80', 'garbage']) {
+    const nextSeq = h.relay.mirror(7).seq + 1;
     const response = h.open(1, lastId, 7, { token: 'tok-1-aaaaaa', resume: true });
+    assert.equal(frames(response, 'full').length, 1, 'valid mirror immediately supplies a full');
+    h.transport.emit(full(nextSeq));
     await sleep(10);
-    assert.equal(frames(response, 'full').length, 1, lastId);
+    assert.equal(frames(response, 'full').length, 2, lastId);
     assert.equal(frames(response, 'delta').length, 0, lastId);
-    assert.equal(idOf(frames(response, 'full')[0]), 'e1:80');
+    assert.equal(idOf(frames(response, 'full').at(-1)), `e1:${nextSeq}`);
   }
   closeAll(h.broker);
 });
@@ -199,7 +203,7 @@ test('heartbeat carries epoch and seq for pushed viewers', async () => {
   closeAll(h.broker);
 });
 
-test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_SSE_SAFETY_MISS and answered with a full', async () => {
+test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_SSE_SAFETY_MISS and sends nothing to the screen', async () => {
   let now = 100_000;
   let dbFingerprint = 'AUTO_FARM|AUTO_FARM|SERVER_AGENT|SERVER_AGENT|prt_fild08|501|12|10|5|100|700';
   const h = harness({ clock: () => now, fingerprints: async (ids) => new Map(ids.map((id) => [id, dbFingerprint])) });
@@ -218,11 +222,13 @@ test('safety net: a DB fingerprint the mirror disagrees with is logged as STATE_
   h.transport.snapshots.length = 0;
   await h.broker.tick();
   assert.equal(h.broker.metrics.safetyMisses, 1);
-  assert.match(h.logs[0], /^STATE_SSE_SAFETY_MISS \{.*"characterId":7/);
-  assert.deepEqual(h.transport.snapshots, [7]);
+  assert.match(h.logs[0], /^\{"event":"g211\.safety_miss".*"characterId":7/);
+  const line = JSON.parse(h.logs[0]);
+  assert.equal(line.field, 'phase', 'the machine-readable line names the field path');
+  assert.ok(line.serverValueHash && line.detectedAt && !Number.isNaN(Date.parse(line.detectedAt)), 'hash and ISO detection time');
+  assert.deepEqual(h.transport.snapshots, [], 'the safety net requests no snapshot');
   await sleep(10);
-  const fulls = frames(response, 'full');
-  assert.equal(dataOf(fulls.at(-1)).reason, 'safety-miss');
+  assert.equal(frames(response, 'full').some((f) => dataOf(f).reason === 'safety-miss'), false);
   now += 6000;
   await h.broker.tick();
   assert.equal(h.broker.metrics.safetyMisses, 1, 'the same miss is reported once');
@@ -315,9 +321,9 @@ test('flag off: no relay subscription, legacy state frames, ids and Last-Event-I
   await sleep(10);
   assert.equal(h.transport.subs.size, 0);
   assert.equal(h.relay.channels.size, 0);
-  assert.equal(frames(response, 'state').length, 1);
+  assert.equal(frames(response, 'state').length, 0);
   assert.equal(frames(response, 'full').length, 0);
-  assert.equal(idOf(frames(response, 'state')[0]), 'legacy'); // explicit id resets a stale 'fallback' lastEventId
+  assert.equal(response.writableEnded, true); // explicit id resets a stale 'fallback' lastEventId
   closeAll(h.broker);
 });
 
@@ -329,7 +335,7 @@ test('switching the flag off at runtime moves pushed viewers back to the state p
   h.body.n = 1;
   h.broker.applySettings({ delta: false, safetyNetMs: 500 });
   await sleep(10);
-  assert.equal(frames(response, 'state').length, 1);
+  assert.equal(frames(response, 'state').length, 0);
   assert.equal(h.transport.subs.size, 0, 'flag off immediately unsubscribes');
   h.transport.emit(delta(2, { zeny: 1 }));
   assert.equal(frames(response, 'delta').length, 0);
@@ -341,11 +347,11 @@ test('hub never answers: the viewer still gets a legacy state frame after the fu
   const response = h.open();
   await sleep(120);
   assert.equal(frames(response, 'full').length, 0);
-  assert.equal(frames(response, 'state').length, 1);
+  assert.equal(frames(response, 'state').length, 0);
   closeAll(h.broker);
 });
 
-test('rollout settings: delta defaults off and safetyNetMs clamps to 5000-10000 only when delta is on', async () => {
+test('rollout settings: delta defaults ON (r14d) and only an explicit false turns it off; safetyNetMs clamps to 5000-10000 only when delta is on', async () => {
   const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -353,13 +359,13 @@ test('rollout settings: delta defaults off and safetyNetMs clamps to 5000-10000 
   try {
     const path = join(dir, 'r.json');
     const rollout = (file) => new StateSseRollout({ configPath: file, cacheMs: 0 });
-    assert.deepEqual(await rollout(path).settings(), { enabled: true, delta: false, safetyNetMs: 500 });
+    assert.deepEqual(await rollout(path).settings(), { enabled: true, delta: true, safetyNetMs: 5000 }, 'absent file: delta ON by default');
     await writeFile(path, JSON.stringify({ delta: true, safetyNetMs: 100 }));
     assert.deepEqual(await rollout(path).settings(), { enabled: true, delta: true, safetyNetMs: 5000 });
     await writeFile(path, JSON.stringify({ delta: true, safetyNetMs: 99_000 }));
     assert.equal((await rollout(path).settings()).safetyNetMs, 10_000);
     await writeFile(path, JSON.stringify({ delta: false, safetyNetMs: 8000 }));
-    assert.equal((await rollout(path).settings()).safetyNetMs, 500);
+    assert.equal((await rollout(path).settings()).safetyNetMs, 8000);
     await writeFile(path, JSON.stringify({ enabled: false }));
     assert.equal(await rollout(path).enabled(), false);
   } finally {
@@ -367,25 +373,27 @@ test('rollout settings: delta defaults off and safetyNetMs clamps to 5000-10000 
   }
 });
 
-test('state-sse-rollout.json absent (production): enabled defaults on but delta stays off, and so does an unreadable file', async () => {
+test('state-sse-rollout.json absent (production): enabled and delta both default on (r14d); an unreadable file turns the stream off', async () => {
   const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const dir = await mkdtemp(join(tmpdir(), 'g211-rollout-absent-'));
   try {
     const missing = new StateSseRollout({ configPath: join(dir, 'nope', 'state-sse-rollout.json'), cacheMs: 0 });
-    assert.deepEqual(await missing.settings(), { enabled: true, delta: false, safetyNetMs: 500 });
+    assert.deepEqual(await missing.settings(), { enabled: true, delta: true, safetyNetMs: 5000 });
     assert.equal(await missing.enabled(), true);
     const broken = join(dir, 'broken.json');
     await writeFile(broken, '{not json');
-    assert.deepEqual(await new StateSseRollout({ configPath: broken, cacheMs: 0 }).settings(), { enabled: false, delta: false, safetyNetMs: 500 });
-    // With a relay present and the file absent, a viewer still takes the legacy path.
+    assert.deepEqual(await new StateSseRollout({ configPath: broken, cacheMs: 0 }).settings(), { enabled: false, delta: false, safetyNetMs: 5000 });
+    // An explicit delta:false is the only way to a legacy viewer.
+    const off = join(dir, 'off.json');
+    await writeFile(off, JSON.stringify({ delta: false }));
     const h = harness({ delta: false });
-    h.broker.applySettings(await missing.settings());
+    h.broker.applySettings(await new StateSseRollout({ configPath: off, cacheMs: 0 }).settings());
     const response = h.open();
     await sleep(10);
     assert.equal(h.transport.subs.size, 0);
-    assert.equal(frames(response, 'state').length, 1);
+    assert.equal(frames(response, 'state').length, 0);
     closeAll(h.broker);
   } finally {
     await rm(dir, { recursive: true, force: true });
