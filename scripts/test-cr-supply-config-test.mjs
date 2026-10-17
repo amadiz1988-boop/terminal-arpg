@@ -15,13 +15,14 @@ process.on('uncaughtException', error => {
 setTimeout(() => { throw Error('source test timeout'); }, 15000).unref();
 let checks = 0;
 const eq = (a, b) => { assert.deepEqual(a, b); checks++; };
-function fixture(role = 'CR1', overrides = {}) {
+function fixture(role = 'TEST_PLAYER', overrides = {}) {
   const target = CR_SUPPLY_TARGETS[role];
   const state = { config: defaultCanonicalConfig(7), receipt: null, saves: 0,
     revision: 20, pending: false, wrongPolicy: false, wrongChar: false, fresh: true, writes: [] };
   state.policy = nativeSupplyPolicy(state.config);
   const commands = new Map(), locks = new Map();
-  const deps = { locks, readIdentity: async () => ({ ...target, charId: target.characterId }),
+  const deps = { locks, isTestCharacter: async () => true,
+    readIdentity: async () => ({ ...target, charId: target.characterId }),
     readConfig: async () => ({ config: clone(state.config), execution: { editable: true } }),
     readNative: async () => ({ controller: { charId: target.characterId, controller: 'SERVER_AGENT',
       revision: state.revision, liveStatus: { fresh: state.fresh, resident: true, revision: state.revision } },
@@ -54,7 +55,7 @@ function fixture(role = 'CR1', overrides = {}) {
   const get = () => service.request({ method: 'GET', body: { role }, adminContext: admin });
   return { state, deps, commands, locks, call, prepare, restore, get };
 }
-for (const role of ['CR1', 'CR2']) {
+for (const role of ['TEST_PLAYER']) {
   const f = fixture(role), original = clone(f.state.config), body = f.prepare();
   eq((await f.call(body)).status, 200);
   eq(f.state.receipt.phase, 'PREPARED');
@@ -79,9 +80,10 @@ for (const context of [null, {}, { ...admin, supportSessionId: randomUUID() }, {
 eq((await denied.call(denied.prepare(), { supportSession: true })).status, 403);
 eq((await denied.call(denied.prepare(), { originAllowed: false })).status, 403);
 eq((await denied.call(denied.prepare(), { method: 'DELETE' })).status, 405);
-for (const role of ['TEST_PLAYER', 'CR3', '__proto__', 'constructor'])
+// G8L-211: CR1 was real player 150069; CR1/CR2 are no longer targets.
+for (const role of ['CR1', 'CR2', 'CR3', '__proto__', 'constructor'])
   eq((await denied.call(denied.prepare({ role }))).status, 403);
-eq((await denied.call(denied.prepare({ accountId: 2000102 }))).status, 422);
+eq((await denied.call(denied.prepare({ accountId: 2000163 }))).status, 422);
 eq((await denied.call(denied.prepare({ expectedRevision: 6 }))).status, 409);
 for (const settings of [{ minAmount: 0, buy: { 501: 200 } }, { minAmount: 30001, buy: { 501: 30001 } },
   { minAmount: 50, buy: { 501: 49 } }, { minAmount: 50, buy: { 501: 30001 } },
@@ -91,8 +93,8 @@ for (const settings of [{ minAmount: 0, buy: { 501: 200 } }, { minAmount: 30001,
   { minAmount: 50, buy: { 501: 200 }, weight: 80 }])
   eq((await denied.call(denied.prepare({ settings }))).status, 422);
 eq(denied.state.saves, 0); eq(denied.state.receipt, null);
-// CR2 lawful prerequisite: existing stock 300, buy minimum 301, refill target 333.
-const cr2 = fixture('CR2');
+// Lawful prerequisite: existing stock 300, buy minimum 301, refill target 333.
+const cr2 = fixture('TEST_PLAYER');
 cr2.state.inventory = [{ itemId: 501, amount: 300 }];
 for (const row of cr2.state.config.combat.itemUse) row.conditions.hp = '<60%';
 const cr2Original = clone(cr2.state.config), cr2Inventory = clone(cr2.state.inventory);
@@ -105,13 +107,20 @@ eq(cr2.state.inventory, cr2Inventory); eq(cr2.state.config.combat, cr2Original.c
 eq((await cr2.call(cr2.restore())).status, 200);
 eq(cr2.state.config.supply, cr2Original.supply);
 eq(cr2.state.config.combat, cr2Original.combat); eq(cr2.state.inventory, cr2Inventory);
-const upper = fixture('CR2');
+const upper = fixture('TEST_PLAYER');
 eq((await upper.call(upper.prepare({ settings: { minAmount: 30000, buy: { 501: 30000 } } }))).status, 200);
 eq(nativeSupplyPolicy(upper.state.config).buyRules.find(row => row.itemId === 501),
   { itemId: 501, minAmount: 30000, maxAmount: 30000 });
-eq((await fixture('CR1', { readIdentity: async () => ({ accountId: 2000102, charId: 150069, name: 'changed' }) })
+eq((await fixture('TEST_PLAYER', { readIdentity: async () => ({ accountId: 2000102, charId: 150105 }) })
   .call(denied.prepare())).status, 403);
-const busy = fixture(); busy.locks.set(150069, 'other'); eq((await busy.call(busy.prepare())).status, 409);
+// G8L-211: a target that is not is_test=1 (or an unwired check) is refused before any read/write.
+for (const isTestCharacter of [async () => false, undefined]) {
+  const notTest = fixture('TEST_PLAYER', { isTestCharacter });
+  eq((await notTest.call(notTest.prepare())).status, 403);
+  eq((await notTest.get()).status, 403);
+  eq(notTest.state.saves, 0); eq(notTest.state.receipt, null);
+}
+const busy = fixture(); busy.locks.set(150105, 'other'); eq((await busy.call(busy.prepare())).status, 409);
 const stale = fixture(); stale.state.fresh = false; eq((await stale.call(stale.prepare())).status, 409);
 const pending = fixture(); pending.state.pending = true;
 eq((await pending.call(pending.prepare())).status, 202);
@@ -132,14 +141,14 @@ for (const property of ['wrongPolicy', 'wrongChar', 'rejected']) {
   const f = fixture(); f.state[property] = true; eq((await f.call(f.prepare())).status, 409);
   assert.ok(f.state.receipt.originalSupply); checks++;
 }
-const noCommand = fixture('CR1', { saveConfig: async (_a, body) => ({ config: body.config, execution: { reason: 'NATIVE_UNAVAILABLE' } }) });
+const noCommand = fixture('TEST_PLAYER', { saveConfig: async (_a, body) => ({ config: body.config, execution: { reason: 'NATIVE_UNAVAILABLE' } }) });
 eq((await noCommand.call(noCommand.prepare())).status, 503);
 const drift = fixture(); await drift.call(drift.prepare());
 drift.state.config.supply.weightTriggerPercent = 88;
 eq((await drift.call(drift.restore())).status, 409); eq(drift.state.saves, 1);
-const auditFail = fixture('CR1', { store: { read: async () => null, write: async () => { throw Error('disk unavailable'); } } });
+const auditFail = fixture('TEST_PLAYER', { store: { read: async () => null, write: async () => { throw Error('disk unavailable'); } } });
 eq((await auditFail.call(auditFail.prepare())).status, 503); eq(auditFail.state.saves, 0);
-const saveFail = fixture('CR1', { saveConfig: async () => { throw Object.assign(Error('conflict'), { statusCode: 409 }); } });
+const saveFail = fixture('TEST_PLAYER', { saveConfig: async () => { throw Object.assign(Error('conflict'), { statusCode: 409 }); } });
 eq((await saveFail.call(saveFail.prepare())).status, 409); assert.ok(saveFail.state.receipt.originalSupply); checks++;
 // Durable bounded snapshot survives module/transport recreation.
 const temp = await mkdtemp(join(tmpdir(), 'g106-cr-supply-'));
@@ -147,26 +156,29 @@ try {
   const f = fixture(); const deps = { ...f.deps, store: undefined, instancesRoot: temp };
   // The mock also checks the durable snapshot exists before saving config.
   deps.saveConfig = async (account, body) => {
-    f.state.receipt = JSON.parse(await readFile(join(temp, 'player_2000102/config/character_150069.json.cr-supply-test.json')));
+    f.state.receipt = JSON.parse(await readFile(join(temp, 'player_2000163/config/character_150105.json.cr-supply-test.json')));
     return f.deps.saveConfig(account, body);
   };
   const durable = createCrSupplyConfigTestTransport(deps);
   eq((await durable.request({ method: 'POST', body: f.prepare(), adminContext: admin })).status, 200);
   const restarted = createCrSupplyConfigTestTransport(deps);
-  const snapshot = await restarted.request({ method: 'GET', body: { role: 'CR1' }, adminContext: admin });
+  const snapshot = await restarted.request({ method: 'GET', body: { role: 'TEST_PLAYER' }, adminContext: admin });
   eq(snapshot.body.receipt.phase, 'PREPARED');
 } finally { await rm(temp, { recursive: true, force: true }); }
 // Exercise the actual route with server-resolved Admin authority, never a player session.
-const ctx = createAdminTestFixtureContext({ adminActorFromRequest: r => r.actor,
-  loopbackRequest: r => r.local, isAdminSurfaceHost: r => r.headers.host === 'admin.g8land.com' });
+const ctx = createAdminTestFixtureContext({ adminAuthFromRequest: r => r.identity ?? null });
+const access = { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
 const routed = fixture(), output = [], route = createCrSupplyConfigTestRoute({ ...routed.deps,
   enabled: () => true,
   resolveAdminContext: ctx, requestBody: async r => r.body,
   json: (_response, status, body) => output.push({ status, body }) });
-const url = new URL('https://admin.g8land.com/api/admin/test-fixture/cr-supply-config?role=CR1');
+const url = new URL('https://admin.g8land.com/api/admin/test-fixture/cr-supply-config?role=TEST_PLAYER');
 await route(url, { method: 'GET', headers: { host: 'play.g8land.com' }, actor: 'forged', local: true }, {});
 eq(output.pop().status, 403);
+// G8L-211: the Admin Host header alone is not an identity.
 await route(url, { method: 'POST', headers: { host: 'admin.g8land.com' }, body: routed.prepare() }, {});
+eq(output.pop().status, 403); eq(routed.state.saves, 0);
+await route(url, { method: 'POST', headers: { host: 'admin.g8land.com' }, identity: access, body: routed.prepare() }, {});
 eq(output.pop().status, 200);
 // The HTTP entry stays closed until the existing generic fixture flag is exactly 1.
 const priorFlag = process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;
@@ -181,13 +193,13 @@ try {
     if (value === undefined) delete process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;
     else process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED = value;
     for (const method of ['GET', 'POST']) {
-      eq(await gatedRoute(url, { method, headers: { host: 'admin.g8land.com' }, body: gated.prepare() }, {}), true);
+      eq(await gatedRoute(url, { method, headers: { host: 'admin.g8land.com' }, identity: access, body: gated.prepare() }, {}), true);
       eq(gatedOutput.pop(), { status: 503, body: { error: 'fixture_transport_disabled' } });
     }
   }
   eq(disabledReads, 0); eq(gated.state.saves, 0); eq(gated.state.writes, []);
   process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED = '1';
-  await gatedRoute(url, { method: 'GET', headers: { host: 'admin.g8land.com' } }, {});
+  await gatedRoute(url, { method: 'GET', headers: { host: 'admin.g8land.com' }, identity: access }, {});
   eq(gatedOutput.pop().status, 200); eq(gated.state.saves, 0);
 } finally {
   if (priorFlag === undefined) delete process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;

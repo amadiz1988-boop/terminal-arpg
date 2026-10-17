@@ -197,17 +197,18 @@ assert.ok(dashboard.indexOf("if (url.pathname.startsWith('/api/admin/')") <
 assert.match(dashboard, /CREATE TABLE IF NOT EXISTS web_admin_sessions/);
 assert.match(dashboard, /const createdFrom = \['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1'/);
 assert.match(dashboard, /'\$\{createdFrom\}',\$\{createdAt\}/);
-const adminContextFor = createAdminTestFixtureContext({
-  adminActorFromRequest: (req) => req.localActor ?? null,
-  loopbackRequest: (req) => req.socket.remoteAddress === '127.0.0.1',
-  isAdminSurfaceHost: (req) => req.headers.host === 'admin.g8land.com',
-});
-const fixtureRequest = (host, localActor = null) =>
-  ({ headers: { host }, localActor, socket: { remoteAddress: '127.0.0.1' } });
+// G8L-211: the context carries only what admin-access-auth resolved; Host grants nothing
+// (full loopback/token/JWT matrix: scripts/test-g211-admin-auth.mjs).
+const adminContextFor = createAdminTestFixtureContext({ adminAuthFromRequest: (req) => req.identity ?? null });
+const fixtureRequest = (host, identity = null) =>
+  ({ headers: { host }, identity, socket: { remoteAddress: '127.0.0.1' } });
 assert.equal(adminContextFor(fixtureRequest('play.g8land.com')), null);
-assert.equal(adminContextFor(fixtureRequest('play.g8land.com', 'local-admin')), null);
-assert.equal(adminContextFor(fixtureRequest('127.0.0.1:8788', 'local-admin')).actorAdminId, 'local-admin');
-assert.equal(adminContextFor(fixtureRequest('admin.g8land.com')).actorAdminId, 'CLOUDFLARE_ACCESS_EDGE');
+assert.equal(adminContextFor(fixtureRequest('admin.g8land.com')), null);
+assert.equal(adminContextFor(fixtureRequest('admin.g8land.com', { actorAdminId: 'x', authMethod: 'PLAYER' })), null);
+assert.equal(adminContextFor(fixtureRequest('127.0.0.1:8788',
+  { actorAdminId: 'local-admin', authMethod: 'LOCAL_ADMIN_TOKEN' })).actorAdminId, 'local-admin');
+assert.equal(adminContextFor(fixtureRequest('admin.g8land.com',
+  { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' })).authMethod, 'CLOUDFLARE_ACCESS_EDGE');
 const grantStart = dashboard.indexOf('async function grantNativeTestFixtureCommand(normalized) {');
 const grantEnd = dashboard.indexOf('\n}', grantStart);
 assert.ok(grantStart > 0 && grantEnd > grantStart);

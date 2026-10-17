@@ -55,6 +55,7 @@ import {readGachaEntry} from './gacha-media.mjs';
 import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, handleGachaRequest, readGachaNativeModel } from './gacha-transaction.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
+import { createAdminAuth, createCloudflareAccessVerifier, createFixtureTargetGuard } from './admin-access-auth.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
@@ -5176,14 +5177,15 @@ async function recordSupportUsed(context, request) {
   }).catch(() => {});
 }
 
+// G8L-211: Host never authorizes (admin-access-auth.mjs). Admin is a direct loopback
+// socket with RO_LOCAL_ADMIN_TOKEN, or a Cloudflare Access JWT verified at the request entry.
+const cloudflareAccess = createCloudflareAccessVerifier();
+const adminAuth = createAdminAuth({ verify: cloudflareAccess.verify, tokenGate: adminTokenGate, clientAddress,
+  localActor: () => normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID),
+  localToken: () => process.env.RO_LOCAL_ADMIN_TOKEN });
+if (!cloudflareAccess.enabled) console.warn(`Admin Cloudflare Access JWT disabled: ${cloudflareAccess.reason}`);
 function adminActorFromRequest(request) {
-  if (isAdminSurfaceHost(request)) return 'CLOUDFLARE_ACCESS_EDGE';
-  if (!loopbackRequest(request)) return null;
-  const localActor = normalizeSupportActor(process.env.RO_LOCAL_ADMIN_ACTOR_ID);
-  const supplied = String(request.headers['x-ro-local-admin-token'] ?? '');
-  if (!localActor || !adminTokenGate.allow(clientAddress(request), supplied, process.env.RO_LOCAL_ADMIN_TOKEN))
-    return null;
-  return localActor;
+  return adminAuth.identity(request)?.actorAdminId ?? null;
 }
 
 
@@ -9571,8 +9573,7 @@ function isAdminSurfaceHost(request) {
 }
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
-  if (pathname.startsWith('/admin/') &&
-      !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
+  if (pathname.startsWith('/admin/') && !adminActorFromRequest(request))
     return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
@@ -9642,9 +9643,12 @@ function sessionCookie(token, request, maxAgeSeconds = 604800) {
 // The route is resolved here and delivered through the existing ownership
 // command contract. No player session, projection write, Social dispatch or
 // second navigation executor is introduced.
+const fixtureTargetIsTest = createFixtureTargetGuard({ sql });
 async function runAdminFixtureNavigation(charId, input) {
   const id = Number(charId);
   const identity = await readAdminCharacterIdentity(id);
+  if (!await fixtureTargetIsTest(id, identity.accountId))
+    throw new HttpError(403, 'fixture_identity_rejected');
   const parsed = parseAdminFixtureNavigationInput(input);
   if (!parsed.ok) throw new HttpError(422, parsed.reason);
   if (!mapRoutingIndex.maps?.[parsed.targetMap])
@@ -9780,7 +9784,7 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   );
   if (!match) return false;
   const requestedCharId = Number(match[1]);
-  if (!isAdminSurfaceHost(request)) {
+  if (!adminActorFromRequest(request)) {
     await recordRolloutEvent(sql, {
       accountId: 0,
       charId: requestedCharId,
@@ -9839,9 +9843,10 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   return true;
 }
 
-const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost });
+const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminAuthFromRequest: request => adminAuth.identity(request) });
 const handleCrSupplyConfigTest = createCrSupplyConfigTestRoute({ instancesRoot,
-  readIdentity: readAdminCharacterIdentity, readConfig: readPlayerConfig, saveConfig: savePlayerConfig,
+  readIdentity: readAdminCharacterIdentity, isTestCharacter: fixtureTargetIsTest,
+  readConfig: readPlayerConfig, saveConfig: savePlayerConfig,
   readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId),
     ownership: await getOwnershipStatus(account, account.characterId) }),
   readCommand: (account, id) => getOwnershipCommand(account, account.characterId, id), locks: adminAgentOperationLocks,
@@ -10164,16 +10169,16 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
+    await adminAuth.resolve(request);
     if (petRouteDisabled(url.pathname)) return json(response, 403, petsDisabledBody);
     if (await discordRouteHandler(url, request, response)) return;
     if (await googleRouteHandler(url, request, response)) return;
-    if (url.pathname.startsWith('/api/admin/') && !isAdminSurfaceHost(request) &&
+    if (url.pathname.startsWith('/api/admin/') &&
         request.headers['x-ro-local-admin-token'] && adminTokenGate.isBlocked(clientAddress(request))) {
       response.setHeader('retry-after', '300');
       return json(response, 429, { error: 'admin_auth_throttled' });
     }
-    if (url.pathname.startsWith('/api/admin/') &&
-        !isAdminSurfaceHost(request) && !adminActorFromRequest(request)) {
+    if (url.pathname.startsWith('/api/admin/') && !adminActorFromRequest(request)) {
       return json(response, 403, { error: 'admin_auth_required' });
     }
     if (!url.pathname.startsWith('/api/')) {
@@ -10324,7 +10329,7 @@ async function handleDashboardRequest(request, response) {
     }
     // G8L-211: the push broker's load picture (loopback only); legacyViewers should normally be 0.
     if (url.pathname === '/api/internal/db-query-counts' && request.method === 'GET') {
-      const result = queryCounterResponse(request, databaseQueryCounter, local => adminActorFromRequest({...local, headers: {...local.headers, host: 'localhost'}}));
+      const result = queryCounterResponse(request, databaseQueryCounter, adminActorFromRequest);
       return json(response, result.status, result.body);
     }
     if (url.pathname === '/api/internal/state-sse-stats') {
@@ -10398,7 +10403,7 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/admin/web-experience/observatory') {
-      if (!isAdminSurfaceHost(request) && !loopbackRequest(request))
+      if (!adminActorFromRequest(request))
         return json(response, 404, { error: 'not_found' });
       const snapshot = playerWebObservatory.snapshot({ windowMs: 15 * 60_000 });
       const activeSessions = webPresenceSummary().viewers;

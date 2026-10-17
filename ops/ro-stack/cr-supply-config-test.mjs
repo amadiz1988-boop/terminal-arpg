@@ -1,5 +1,7 @@
-// CR1/CR2 supply prerequisites only. Existing player config and Native command
-// remain authoritative; this transport creates no player session or GM grant.
+// Supply prerequisites for the canonical is_test TEST_PLAYER only. Existing player
+// config and Native command remain authoritative; this transport creates no player
+// session or GM grant. G8L-211: the former CR1 target was real player 150069 and is
+// removed; every target is re-checked as is_test=1 before any read or write.
 import { readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
@@ -8,9 +10,9 @@ import { clone, defaultConfigRow } from './dashboard/config-schema.mjs';
 import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
 import { fixtureTransportEnabled } from './test-fixture-command.mjs';
 
+// docs/project-control/canonical-test-fixtures.json TEST_PLAYER (testFlag true).
 export const CR_SUPPLY_TARGETS = Object.freeze({
-  CR1: Object.freeze({ accountId: 2000102, characterId: 150069, name: '賴清德' }),
-  CR2: Object.freeze({ accountId: 2000111, characterId: 150075, name: '蕭美琴' }),
+  TEST_PLAYER: Object.freeze({ accountId: 2000163, characterId: 150105 }),
 });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const HEAL = ['501', '502', '503', '504'];
@@ -22,16 +24,14 @@ const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).
 const resultStatus = native => native.verified ? 200 :
   ['QUEUED', 'ACCEPTED'].includes(native.command?.status) ? 202 : native.command ? 409 : 503;
 
-// The existing fixture context resolver, extracted without changing authority.
-export function createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost }) {
+// Fixture/recovery admin context. G8L-211: authority is only what admin-access-auth
+// resolved (direct loopback + local token, or a verified Access JWT); never Host.
+export function createAdminTestFixtureContext({ adminAuthFromRequest }) {
   return request => {
-    const localActor = adminActorFromRequest(request);
-    const localHost = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(String(request.headers.host ?? ''));
-    if (localActor && localHost && loopbackRequest(request))
-      return { context: 'ADMIN_TRANSPORT', actorAdminId: localActor, authMethod: 'LOCAL_ADMIN_TOKEN' };
-    if (isAdminSurfaceHost(request))
-      return { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
-    return null;
+    const identity = adminAuthFromRequest(request);
+    if (!identity?.actorAdminId || !['LOCAL_ADMIN_TOKEN', 'CLOUDFLARE_ACCESS_EDGE'].includes(identity.authMethod))
+      return null;
+    return { context: 'ADMIN_TRANSPORT', actorAdminId: identity.actorAdminId, authMethod: identity.authMethod };
   };
 }
 
@@ -59,7 +59,7 @@ export function crSupplySettings(config, settings) {
   return next;
 }
 
-export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
+export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity, isTestCharacter,
   readConfig, saveConfig, readNative, readCommand, locks = new Map(), store }) {
   const storage = store ?? {
     async read(target) {
@@ -100,9 +100,11 @@ export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
       if (!only(body, keys)) fail(422, 'cr_supply_request_invalid');
       const target = Object.hasOwn(CR_SUPPLY_TARGETS, body.role) ? CR_SUPPLY_TARGETS[body.role] : null;
       if (!target) fail(403, 'cr_supply_target_denied');
+      if (typeof isTestCharacter !== 'function' ||
+          !await isTestCharacter(target.characterId, target.accountId)) fail(403, 'cr_supply_target_not_test');
       const identity = await readIdentity(target.characterId);
-      if (identity?.accountId !== target.accountId || identity?.charId !== target.characterId ||
-          identity?.name !== target.name) fail(403, 'cr_supply_identity_mismatch');
+      if (identity?.accountId !== target.accountId || identity?.charId !== target.characterId)
+        fail(403, 'cr_supply_identity_mismatch');
       const account = { accountId: target.accountId, characterId: target.characterId };
       if (locks.has(target.characterId)) fail(409, 'operation_in_progress');
       locks.set(target.characterId, 'cr_supply_config_test');

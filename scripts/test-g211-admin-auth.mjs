@@ -148,7 +148,7 @@ test('dashboard resolves the Access JWT at the entry and never authorizes by Hos
   const uses = dashboard.split('isAdminSurfaceHost(request)').length - 1 -
     (dashboard.split('function isAdminSurfaceHost(request)').length - 1);
   assert.equal(uses, 2, 'isAdminSurfaceHost(request) used only for routing/UI');
-  assert.match(region('async function serveFile(', 'async function serveRuntimeMapField('),
+  assert.match(region('async function serveFile(', 'async function serveMediaRange('),
     /pathname === '\/' && isAdminSurfaceHost\(request\)/);
   assert.match(handler, /adminSurface: isAdminSurfaceHost\(request\)/);
   assert.doesNotMatch(crSupply.createAdminTestFixtureContext.toString(), /isAdminSurfaceHost|headers\.host/);
@@ -290,7 +290,7 @@ test('Access key cache: shared, bounded, no per-request network', async () => {
   assert.equal((await verify(jwt(claims(), { kid: 'unknown-x' }))).reason, 'unknown_key');
   assert.equal(fetcher.calls.length, 2);
   now += 3_600_000;
-  assert.equal((await verify(jwt())).ok, true);
+  assert.equal((await verify(jwt(claims({ exp: now / 1000 + 600, iat: now / 1000, nbf: now / 1000 })))).ok, true);
   assert.equal(fetcher.calls.length, 3, 'refresh after refreshAfterMs');
 });
 

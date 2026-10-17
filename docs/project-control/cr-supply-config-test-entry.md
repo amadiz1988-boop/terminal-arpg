@@ -1,12 +1,13 @@
-# CR1／CR2 補給測試設定入口
+# 補給測試設定入口（TEST_PLAYER）
+
+> G8L-211（2026-10-18）：原 CR1（150069）是真人角色，CR1／CR2 已從目標移除。現在唯一目標是 canonical TEST_PLAYER（2000163／150105），每次請求先確認 is_test=1，否則 403 `cr_supply_target_not_test`。下方 CR 文字保留為 G106 歷史紀錄，role 一律改用 `TEST_PLAYER`。Admin 身分見 `admin-access-boundary.md` 的 G8L-211 節（Host 標頭不授權）。
 
 G106 Web／Test 來源交件。PC 與 HUNT 合併正式發布；本窗不部署、不操作 CR 角色。
 用途限本次低藥水補給前置，snapshot／apply／restore 沿用正常設定與 Native authority。
 
-| role | 名稱 | accountId | characterId |
-| --- | --- | --- | --- |
-| CR1 | 賴清德 | 2000102 | 150069 |
-| CR2 | 蕭美琴 | 2000111 | 150075 |
+| role | accountId | characterId |
+| --- | --- | --- |
+| TEST_PLAYER | 2000163 | 150105 |
 
 ## API 與執行順序
 
