@@ -8863,12 +8863,14 @@ const queueServerAgentStatPoint = createServerAgentStatQueue({
   sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
   // G8L-211 P-STAT-0: N-STAT admits a stat point by the stat domain key and leaves revision
   // unchanged, so resultingRevision no longer says whether the export covers this command. The
-  // CONFIRMED receipt does: an export whose stat is at least receipt.value includes it (points only
-  // raise a stat; a reset is its own command). One PK read joins the receipt and the export; it runs
-  // only after CONFIRMED, never on admission. Old Native writes no receipt: omit the snapshot (SSE ACKs).
+  // CONFIRMED receipt and the export time do: an export written after this confirm (same Native
+  // CURRENT_TIMESTAMP(3); a tie is unknown) whose stat is at least receipt.value includes it. The
+  // time also keeps an older export from before a not yet exported reset out. One PK read joins
+  // the receipt and the export; it runs only after CONFIRMED, never on admission. Old Native
+  // writes no receipt: omit the snapshot (SSE ACKs).
   readConfirmedStatState: async (account, charId, command, stat) => {
     if (!baseStats.has(stat) || !commandIdPattern.test(String(command?.commandId ?? ''))) return null;
-    const output = await sql(`SELECT l.str,l.agi,l.vit,l.\`int\`,l.dex,l.luk,l.status_point,ROUND(UNIX_TIMESTAMP(l.updated_at)*1000),IF(OCTET_LENGTH(c.result_json)<=256,HEX(c.result_json),'') FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id JOIN persistent_agent_live_character l ON l.char_id=c.char_id WHERE c.command_id='${escapeSql(command.commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} AND c.action='allocate_stat_point' AND c.command_status='CONFIRMED' LIMIT 1;`);
+    const output = await sql(`SELECT l.str,l.agi,l.vit,l.\`int\`,l.dex,l.luk,l.status_point,ROUND(UNIX_TIMESTAMP(l.updated_at)*1000),IF(OCTET_LENGTH(c.result_json)<=256,HEX(c.result_json),'') FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id JOIN persistent_agent_live_character l ON l.char_id=c.char_id WHERE c.command_id='${escapeSql(command.commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} AND c.action='allocate_stat_point' AND c.command_status='CONFIRMED' AND l.updated_at>c.confirmed_at LIMIT 1;`);
     if (!output) return null;
     const fields = output.split('\t');
     const [str, agi, vit, int, dex, luk, statusPoint, updatedAt] = fields.slice(0, 8).map(Number);
