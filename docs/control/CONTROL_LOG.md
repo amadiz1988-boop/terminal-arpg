@@ -1,3 +1,7 @@
+## 2026-10-18 04:43:46 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #274 MERGED → d526bfd5ed540cc006f39675a2660ae860f6c273
+
+head e419aaa38ff76cc965da6051fc72eea5e53f6107（--match-head-commit）。
+
 ## 2026-10-18 04:43:30 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #274 @ e419aaa38ff76cc965da6051fc72eea5e53f6107
 
 I-43 小地圖凍結修正（freshness 不再黏住；斷線 15 秒內顯示資料延遲）。審查 rv-274 0 MAJOR→fix1 修 2 MINOR→rv-274-r2 PASS。GitHub Actions 因帳號額度未啟動；本機照 ci.yml：tooling/gacha/notify/debugreg/budget/exp/scenario/ungated 全 PASS，KRM 838 pass／2 fail（Windows 專屬：executable token port、reparse point，與本 PR 無關）。
