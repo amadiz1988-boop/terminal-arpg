@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const DIR = fileURLToPath(new URL('../deploy/', import.meta.url));
+const DIR = fileURLToPath(new URL('../deploy-211/', import.meta.url));
 const FAMILY = ['deploy-211', 'rollback-211', 'deploy-55', 'rollback-55', 'verify', 'record-version'];
 const WORKERS = ['deploy-211', 'rollback-211', 'deploy-55', 'rollback-55'];
 const RUN_ROOT_DEFAULT = String.raw`E:\codex-task-data\g211-tools\i3-runbooks\runs`;
 const read = (name) => fs.readFileSync(`${DIR}${name}.ps1`, 'utf8');
 
-test('the six deploy tools are in ops/ro-stack/deploy', () => {
+test('the six deploy tools are in ops/ro-stack/deploy-211', () => {
   for (const name of FAMILY) assert.ok(fs.existsSync(`${DIR}${name}.ps1`), `${name}.ps1 missing`);
 });
 
