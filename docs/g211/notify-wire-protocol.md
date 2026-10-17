@@ -138,6 +138,9 @@ changed. One `near` value is one batch of ops (every key optional):
 | `lost` | int | Candidates over the cap (48) that were cut; sent when it changed, `lost:0` included. Logged only, never on screen. |
 
 - Apply order: `r` -> `dm`/`dp` -> `m`/`p` -> `u` -> `lost`. Unknown keys and extra tuple cells are ignored.
+- Over the cap (only when Native breaks its own 48): the reducer drops rows until 48 are left and adds each drop to `lost`. Rows this op did not
+  touch go first, then rows it touched; inside each group: monsters not engaged (`eng` 0), then players, then engaged monsters (`eng` 1),
+  each oldest first. So an engaged monster is the last thing dropped; plain "oldest first" is not used.
 - Every full (whatever its reason: SUB, map change, same-map teleport, SNAP, re-baseline) resets the Native NearDiff:
   the full carries `{k,r:1,u}` and the entities follow as continuation deltas, every `p` row 5 cells until the next `r`.
 - State (relay mirror, read model `derived.near`, browser `derived.near`): `S = {u, lost, m:[[id,mobId,x,y,eng]], p:[[cid,x,y,name,fl]]}`,

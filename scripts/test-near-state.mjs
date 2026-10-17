@@ -102,6 +102,28 @@ test('WN-1 contract breaks: 49th entry drops the oldest and counts lost (warn on
   assert.ok(warnings.some(w => w.includes('NEAR_BAD_TUPLE')));
 });
 
+test('WN-1 over the cap drop order: untouched before touched; not engaged monsters, then players, then engaged monsters (wire doc)', () => {
+  const {N} = near();
+  // 1 engaged monster (oldest) + 47 players, then a new monster: the oldest player goes, the engaged monster stays.
+  let s = fullThen(N, {k: 2, m: [mob(1, 1, 1, 1)], p: Array.from({length: 47}, (_, i) => pc(150500 + i))});
+  s = N.mergeNear(s, {k: 3, m: [mob(2)]});
+  assert.equal(s.m.length + s.p.length, 48);
+  assert.equal(s.lost, 1);
+  assert.ok(s.m.some(t => t[0] === 1 && t[4] === 1), 'the engaged monster (oldest row) is kept');
+  assert.ok(!s.p.some(t => t[0] === 150500), 'the oldest player is dropped instead');
+  // A not engaged monster goes before any player, even when it is newer than the players.
+  s = fullThen(N, {k: 2, p: Array.from({length: 47}, (_, i) => pc(150600 + i))}, {k: 3, m: [mob(3)]});
+  s = N.mergeNear(s, {k: 4, p: [pc(150700)]});
+  assert.ok(!s.m.some(t => t[0] === 3), 'the not engaged monster is dropped first');
+  assert.equal(s.p.length, 48);
+  assert.equal(s.lost, 1);
+  // Only engaged monsters: untouched oldest goes, the row this op touched stays.
+  s = fullThen(N, {k: 2, m: Array.from({length: 48}, (_, i) => mob(200 + i, 1, 1, 1))});
+  s = N.mergeNear(s, {k: 3, m: [mob(300, 1, 1, 1)]});
+  assert.ok(!s.m.some(t => t[0] === 200) && s.m.some(t => t[0] === 300), 'oldest engaged monster dropped, new one stays');
+  assert.equal(s.lost, 1);
+});
+
 test('WN-1 a 3-cell player without a known name is stored as [cid,x,y,"",0] and warned once', () => {
   const {N, warnings} = near();
   let s = fullThen(N, {k: 2, p: [[150400, 5, 6]]});
@@ -118,6 +140,8 @@ test('WN-1 §3.1b rows: full S / full m:[] / full without near / full null / del
   assert.deepEqual(plain(N.mergeNear(null, S)), plain(S), 'SSE full carrying S: = S');
   assert.deepEqual(plain(N.mergeNear(null, {...plain(S), m: []})), {...plain(S), m: []}, 'full m:[]: monsters cleared');
   assert.deepEqual(plain(N.mergeNear(null, undefined)), plain(N.emptyNear()), 'full without near: cleared');
+  // Also over a non-empty prev (relay mergeFields reaches it with an explicit near:undefined): cleared, never kept.
+  assert.deepEqual(plain(N.mergeNear(S, undefined)), plain(N.emptyNear()), 'undefined op over a non-empty state: cleared');
   assert.deepEqual(warnings, [], 'an absent near is no warning');
   assert.deepEqual(plain(N.mergeNear(null, null)), plain(N.emptyNear()), 'full near:null: cleared');
   assert.ok(warnings.some(w => w.includes('NEAR_NOT_OBJECT')), 'null is warned');

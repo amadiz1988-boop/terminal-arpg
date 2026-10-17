@@ -544,6 +544,12 @@ for (const [label, f, expected] of WN7_CASES)
     assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (${label})`);
   });
 
+test('WN-7 NATIVE_FIELDS.near carries derived.near next to the three fields computed from it (W6-D field gate and the model table stay in step)', () => {
+  const row = StateApply.NATIVE_FIELDS.near;
+  for (const path of ['derived.near', 'derived.monsters', 'derived.players', 'derived.mapPlayerCount'])
+    assert.ok(row.includes(path), `MISSING_FIELD:near lacks ${path} (got ${row.join(',')})`);
+});
+
 test('WN-7 gone empties near cell by cell (minimap, not ALL); a full is ALL (W6 allows it)', () => {
   const state = nearStart();
   let gone = null;
