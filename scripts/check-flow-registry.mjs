@@ -4,6 +4,8 @@
 // whose code is gone fails too (STALE_REGISTRY). Keys are "file + code text", never line numbers. Rules: docs/g211/flow-registry.md.
 // A false positive goes in the registry `allow` list (reason + G8L id each, and the count may never exceed LIMITS.allowMax) -
 // there is no wildcard skip. Native frames are read from NATIVE_REPO (git ref NATIVE_REF, default origin/main); unset = skipped with a warning.
+// Also: SSE events must pair (sent <-> listened, Native aux type <-> Native producer) or carry orphan:"reason", and every
+// /api/internal route sits behind a loopback helper that rejects tunnelled (cf-*) requests (internal-guard).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
@@ -13,12 +15,35 @@ import { TIMEOUT_POLL_BODY, callBody } from './check-no-state-polling.mjs';
 export const REGISTRY_PATH = 'docs/g211/flow-registry.json';
 export const SERVER_ENTRY = 'ops/ro-stack/dashboard.mjs';
 export const CLIENT_ROOT = 'ops/ro-stack/dashboard';
-// Ceilings live here, not in the registry, so raising one shows up in review. Both may only go down.
-export const LIMITS = Object.freeze({ untriagedMax: 354, allowMax: 0 });
+// Ceilings live here, not in the registry, so raising one shows up in review. Both may only go down: the CLI run also fails
+// when UNTRIAGED is below the ceiling (lower it), and the unit test pins the ceiling this guard shipped with.
+export const LIMITS = Object.freeze({ untriagedMax: 328, allowMax: 0 });
+// Owned here, not by the registry (a registry `exclude` fails). A file that production code imports is scanned anyway.
 export const DEFAULT_EXCLUDE = Object.freeze([
   '(^|/)test-[^/]*$', '\\.test\\.mjs$', '(^|/)tests/', '(^|/)krm-[^/]*$', '(^|/)deploy[^/]*(/|$)', '(^|/)dev-console/', '/poc/[^/]+/preview-server\\.mjs$',
 ]);
-export const DEFAULT_WRAPPERS = Object.freeze(['api', 'request', 'post', 'stateFetch']);
+// Network wrappers and the whole-state loaders (F017 refresh family): every call site is a registered flow. The registry
+// `wrappers` list can only add names.
+export const DEFAULT_WRAPPERS = Object.freeze([
+  'api', 'request', 'post', 'stateFetch', 'serviceRequest', 'requestJson',
+  'refresh', 'refreshOnce', 'refreshState', 'loadState', 'pollState', 'loadGameEntryLeanState',
+]);
+// Page lifecycle events: a listener is a trigger (hooking a loader to one is the "refetch on focus" pattern).
+const LIFECYCLE_EVENTS = ['focus', 'visibilitychange', 'pageshow', 'pagehide', 'online', 'offline', 'storage'];
+// Standard DOM/window events. Any other addEventListener name is an SSE listen, whatever the receiver is called, unless
+// the client dispatches that name itself (CustomEvent/Event).
+const DOM_EVENTS = new Set(`abort afterprint animationcancel animationend animationiteration animationstart auxclick beforeinput
+beforeprint beforeunload blur cancel canplay canplaythrough change click close compositionend compositionstart compositionupdate
+contextmenu copy cut dblclick DOMContentLoaded drag dragend dragenter dragleave dragover dragstart drop durationchange emptied
+ended error focus focusin focusout fullscreenchange fullscreenerror gotpointercapture hashchange input invalid keydown keypress
+keyup languagechange load loadeddata loadedmetadata loadend loadstart lostpointercapture message messageerror mousedown
+mouseenter mouseleave mousemove mouseout mouseover mouseup offline online open orientationchange pagehide pageshow paste pause
+play playing pointercancel pointerdown pointerenter pointerleave pointermove pointerout pointerover pointerup popstate progress
+ratechange readystatechange reset resize scroll scrollend search seeked seeking select selectionchange selectstart slotchange
+stalled storage submit suspend timeupdate toggle touchcancel touchend touchmove touchstart transitioncancel transitionend
+transitionrun transitionstart unhandledrejection unload visibilitychange volumechange waiting wheel`.split(/\s+/));
+const EVENTSOURCE_BUILTIN = new Set(['open', 'error', 'message']);
+const GUARD_NAME = /(?:loopback|local)\w*request$/i;
 const KIND_ORDER = ['route', 'client-call', 'client-timer', 'server-timer', 'sse-event', 'relay-frame', 'native-frame', 'udp'];
 const NETWORK_PRIMITIVES = ['fetch', 'sendBeacon', 'EventSourceImpl', 'StateEventSource', 'EventSource', 'WebSocket'];
 const SINGLE_USE_KINDS = new Set(['route', 'sse-event', 'relay-frame', 'udp']);
@@ -131,18 +156,25 @@ function clientCallSites({ code }, wrappers) {
     const open = m.index + m[0].length - 1;
     const before = code.slice(code.lastIndexOf('\n', m.index) + 1, m.index);
     const after = code.slice(open + callBody(code, open).length).trimStart();
-    if (/^(?:(?:async|static|function|get|set)\s+)*$/.test(before) && after.startsWith('{')) continue; // a definition, not a call
+    if (/^\s*(?:(?:export|default|async|static|function|get|set)\s+)*$/.test(before) && after.startsWith('{')) continue; // a definition (or an indented method), not a call
     found.push({ kind: 'client-call', multi: true, key: `${m[1]}(${normalizePath(firstArg(code, open).replace(/\s+/g, ' ').trim()).slice(0, 70)}` });
   }
   if (/\bnew\s+XMLHttpRequest\b/.test(code)) found.push({ kind: 'client-call', multi: true, key: 'new XMLHttpRequest' });
+  for (const m of code.matchAll(/\blocation\.reload\s*\(/g)) found.push({ kind: 'client-call', multi: true, key: `reload::${lineAt(code, m.index)}` }); // a full page reload re-reads everything
   return found;
 }
+// Every timer is registered (a pure-UI one as flow UI): a named callback (`setTimeout(loop, 3000)`) hides what it reads.
+const POLL_BODY = new RegExp(`${TIMEOUT_POLL_BODY.source}|\\blocation\\.(?:assign|reload|replace)\\b|\\b(?:serviceRequest|requestJson|stateFetch)\\s*\\(`);
+const TIMER_LABEL = { setInterval: 'interval', requestAnimationFrame: 'raf', requestIdleCallback: 'idle' };
 function clientTimers({ code }) {
   const found = [];
-  for (const m of code.matchAll(/\b(setInterval|setTimeout)\(/g)) {
-    const poll = m[1] === 'setInterval' ? 'interval' : TIMEOUT_POLL_BODY.test(callBody(code, m.index + m[0].length - 1)) ? 'timeout-poll' : null;
-    if (poll) found.push({ kind: 'client-timer', multi: true, key: `${poll}::${lineAt(code, m.index)}` });
+  for (const m of code.matchAll(/\b(setInterval|setTimeout|requestAnimationFrame|requestIdleCallback)\s*\(/g)) {
+    if (/\bfunction\s+$/.test(code.slice(Math.max(0, m.index - 12), m.index))) continue; // a polyfill definition, not a call
+    const label = TIMER_LABEL[m[1]] ?? (POLL_BODY.test(callBody(code, m.index + m[0].length - 1)) ? 'timeout-poll' : 'timeout');
+    found.push({ kind: 'client-timer', multi: true, key: `${label}::${lineAt(code, m.index)}` });
   }
+  const lifecycle = new RegExp(`\\baddEventListener\\(\\s*['"](?:${LIFECYCLE_EVENTS.join('|')})['"]`, 'g');
+  for (const m of code.matchAll(lifecycle)) found.push({ kind: 'client-timer', multi: true, key: `trigger::${lineAt(code, m.index)}` });
   return found;
 }
 function serverTimers({ code }) {
@@ -160,16 +192,23 @@ function sseSendEntries({ code }) {
   for (const m of code.matchAll(/\[([^\]]+)\]\.includes\(\s*(?:type|event\.type)\b/g)) quoted(m[1]).forEach((name) => names.add(name));
   return [...names].map((name) => ({ kind: 'sse-event', key: `send:${name}` }));
 }
-function sseListenEntries({ code }) {
-  if (!/EventSource/.test(code)) return [];
+// Names the client dispatches itself; a template (`native:${type}`) contributes its prefix as `native:*`.
+export const dispatchedNames = ({ code }) => [...code.matchAll(/\bnew\s+(?:Custom)?Event\(\s*(?:['"]([\w:-]+)['"]|`([\w-]{2,}[:-])\$\{)/g)].map((m) => m[1] ?? `${m[2]}*`);
+const isDispatched = (dispatched, name) => dispatched.has(name) || [...dispatched].some((d) => d.endsWith('*') && name.startsWith(d.slice(0, -1)));
+// Any receiver: a stream is often a parameter (`stateStream`) or lives in a file that never names EventSource.
+function sseListenEntries({ code }, dispatched = new Set()) {
+  const streams = new Set([...code.matchAll(/\b([\w$]+)\s*=\s*(?=(?:[\w$.]+\s*=\s*)*new\s+\w*EventSource\w*\s*\()/g)].map((m) => m[1]));
   const names = new Set();
-  for (const m of code.matchAll(/\b(?:stream|source|es|eventSource|sse|current)\.addEventListener\(\s*(?:'([\w:-]+)'|"([\w:-]+)"|(\w+))/g)) {
-    if (m[1] || m[2]) names.add(m[1] ?? m[2]);
-    else {
-      const arrays = [...code.slice(Math.max(0, m.index - 400), m.index).matchAll(/\bof\s*\[([^\]]*)\]/g)];
-      const list = arrays.length ? quoted(arrays[arrays.length - 1][1]) : [];
-      (list.length ? list : [`<${m[3]}>`]).forEach((name) => names.add(name));
-    }
+  for (const m of code.matchAll(/(?<![\w$])(?:([\w$]+)\s*\.\s*)?addEventListener\(\s*(?:'([\w:-]+)'|"([\w:-]+)"|(\w+))/g)) {
+    const isStream = Boolean(m[1]) && (streams.has(m[1]) || /stream|source|sse|^es$/i.test(m[1]));
+    const name = m[2] ?? m[3];
+    if (name) { if ((isStream || !DOM_EVENTS.has(name)) && !isDispatched(dispatched, name)) names.add(name); continue; }
+    if (!isStream) continue;
+    const near = (from, to) => [...code.slice(Math.max(0, from), to).matchAll(/\bof\s*\[([^\]]*)\]/g)];
+    const before = near(m.index - 400, m.index); const after = near(m.index, m.index + 600);
+    const array = before.length ? before[before.length - 1] : after[0];
+    const list = array ? quoted(array[1]) : [];
+    (list.length ? list : [`<${m[4]}>`]).forEach((n) => names.add(n));
   }
   return [...names].map((name) => ({ kind: 'sse-event', key: `listen:${name}` }));
 }
@@ -177,7 +216,50 @@ function relayEntries({ code }) {
   const names = new Set();
   for (const m of code.matchAll(/\b(?:t|type|line|verb)\s*===?\s*['"]([\w:]+)['"]/g)) names.add(m[1]);
   for (const m of code.matchAll(/['"]([A-Z]{3,}[: ]?)['"]/g)) names.add(m[1].trim());
+  // Native aux types the relay forwards (`[...].includes(event.t)`); each needs a Native producer (see checkRegistry).
+  for (const m of code.matchAll(/\[([^\]]+)\]\.includes\(\s*(?:event\.)?t\b/g)) quoted(m[1]).forEach((name) => names.add(`aux:${name}`));
   return [...names].map((name) => ({ kind: 'relay-frame', key: name }));
+}
+
+// ---- internal-guard: a loopback helper must reject tunnelled requests; an /api/internal route must call one ----
+function functionDefs({ code }) {
+  const defs = [];
+  for (const m of code.matchAll(/\bfunction\s+([\w$]+)\s*\(|\b(?:const|let)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>/g)) {
+    const paren = m.index + m[0].length - 1;
+    const open = m[1] ? code.indexOf('{', paren + callBody(code, paren).length) : code.indexOf('{', m.index + m[0].length);
+    const arrowExpr = !m[1] && !/^\s*\{/.test(code.slice(m.index + m[0].length));
+    const end = arrowExpr ? code.indexOf('\n', m.index) : (() => { let d = 0; for (let i = open; i < code.length; i += 1) { if (code[i] === '{') d += 1; else if (code[i] === '}' && --d === 0) return i + 1; } return code.length; })();
+    defs.push({ name: m[1] ?? m[2], body: code.slice(m.index, end < 0 ? undefined : end) });
+  }
+  return defs;
+}
+const rejectsTunnel = (body) => /['"]cf-['"]/.test(body) || (/cf-ray/.test(body) && /cf-connecting-ip/.test(body));
+function internalGuard(serverTexts) {
+  const defs = new Map();
+  for (const { file, t } of serverTexts) for (const d of functionDefs(t)) { if (!defs.has(d.name)) defs.set(d.name, []); defs.get(d.name).push({ ...d, file }); }
+  const safe = new Set();
+  const calls = (body, name) => new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}\\s*\\(`).test(body);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [name, list] of defs) {
+      if (safe.has(name)) continue;
+      // Only a loopback helper can be safe by itself (clientAddress reads cf-* headers to trust them); others inherit it.
+      if (list.every((d) => (GUARD_NAME.test(name) && rejectsTunnel(d.body)) || [...safe].some((s) => s !== name && calls(d.body, s)))) { safe.add(name); changed = true; }
+    }
+  }
+  const problems = [];
+  for (const [name, list] of defs) if (GUARD_NAME.test(name) && !safe.has(name)) problems.push({ code: 'INTERNAL_GUARD_UNSAFE', kind: 'internal-guard', file: list[0].file, key: name, detail: 'a loopback helper must reject cf-*/forwarded requests (or call one that does)' });
+  for (const { file, t } of serverTexts) {
+    const lines = t.code.split('\n');
+    for (const m of t.code.matchAll(/['"`](\/api\/internal\/[^'"`\s]*)['"`]/g)) {
+      const at = t.code.slice(0, m.index).split('\n').length - 1;
+      const line = lines[at];
+      if (!/pathname/.test(line) && !/^\s*:/.test(t.code.slice(m.index + m[0].length))) continue; // a URL some client probes, not a route
+      const window = lines.slice(at, at + 6).join('\n');
+      if (![...safe].some((s) => calls(window, s))) problems.push({ code: 'INTERNAL_UNGUARDED', kind: 'route', file, key: `${methodNear(t.code, m.index)} ${normalizePath(m[1])}`, detail: 'call a cf-*-rejecting loopback helper (directLoopbackRequest) within 5 lines' });
+    }
+  }
+  return problems;
 }
 function udpEntries({ code }) {
   return [...new Set(code.match(/\bPA_[A-Z]+(?:_[A-Z]+)*_V\d+\b/g) ?? [])].map((name) => ({ kind: 'udp', key: name }));
@@ -228,34 +310,39 @@ export function scanRepo(root, opts = {}) {
   const skip = (opts.exclude ?? DEFAULT_EXCLUDE).map((s) => new RegExp(s));
   const excluded = (rel) => skip.some((re) => re.test(rel));
   const readText = opts.readText ?? ((rel) => readFileSync(join(root, rel), 'utf8'));
-  const wrappers = opts.wrappers ?? DEFAULT_WRAPPERS;
+  const wrappers = [...new Set([...DEFAULT_WRAPPERS, ...(opts.wrappers ?? [])])];
   const cache = new Map();
   const load = (rel) => { if (!cache.has(rel)) cache.set(rel, tokenize(readText(rel))); return cache.get(rel); };
+  const imports = (rel) => [...load(rel).code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => posix.normalize(posix.join(posix.dirname(rel), m[1])));
   const out = [];
   const add = (file, items) => { for (const it of items) out.push({ kind: it.kind, file, key: it.key, multi: it.multi }); };
+  // Breadth-first over local imports. exclude never applies here: whatever production imports is production code.
+  const reach = (roots) => {
+    const seen = new Set(); const queue = [...roots];
+    while (queue.length) {
+      const rel = queue.shift();
+      if (seen.has(rel) || !/\.(?:js|mjs)$/.test(rel) || !existsSync(join(root, rel))) continue;
+      seen.add(rel); queue.push(...imports(rel));
+    }
+    return [...seen];
+  };
 
-  const serverFiles = [];
-  const queue = [SERVER_ENTRY];
-  for (const seen = new Set(); queue.length;) {
-    const rel = queue.shift();
-    if (seen.has(rel) || excluded(rel) || !existsSync(join(root, rel))) continue;
-    seen.add(rel); serverFiles.push(rel);
-    for (const m of load(rel).code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g)) queue.push(posix.normalize(posix.join(posix.dirname(rel), m[1])));
-  }
-  for (const rel of serverFiles) {
-    const t = load(rel);
+  const serverFiles = reach([SERVER_ENTRY]);
+  const serverTexts = serverFiles.map((rel) => ({ file: rel, t: load(rel) }));
+  for (const { file: rel, t } of serverTexts) {
     add(rel, [...routeEntries(t), ...serverTimers(t), ...udpEntries(t)]);
     if (/sse[\w-]*\.mjs$/.test(rel)) add(rel, sseSendEntries(t));
     if (/pa-notify-relay\.mjs$/.test(rel)) add(rel, relayEntries(t));
   }
   const clientDir = join(root, CLIENT_ROOT);
-  if (existsSync(clientDir))
-    for (const path of walk(clientDir)) {
-      const rel = relative(root, path).replace(/\\/g, '/');
-      if (excluded(rel)) continue;
-      const t = load(rel);
-      add(rel, [...clientLiteralEntries(t), ...clientCallSites(t, wrappers), ...clientTimers(t), ...sseListenEntries(t)]);
-    }
+  const clientAll = existsSync(clientDir) ? [...walk(clientDir)].map((path) => relative(root, path).replace(/\\/g, '/')) : [];
+  const inClient = (rel) => rel.startsWith(`${CLIENT_ROOT}/`);
+  const clientFiles = reach([...clientAll.filter((rel) => !excluded(rel)), ...serverFiles.filter(inClient)]).filter(inClient).sort();
+  const dispatched = new Set(clientFiles.flatMap((rel) => dispatchedNames(load(rel))));
+  for (const rel of clientFiles) {
+    const t = load(rel);
+    add(rel, [...clientLiteralEntries(t), ...clientCallSites(t, wrappers), ...clientTimers(t), ...sseListenEntries(t, dispatched)]);
+  }
   const nativeSkipped = !opts.nativeRepo;
   if (!nativeSkipped) for (const it of nativeEntries(opts.nativeRepo, opts.nativeRef)) out.push(it);
 
@@ -265,7 +352,7 @@ export function scanRepo(root, opts = {}) {
     if (!it.multi) { if (seen.has(id)) continue; seen.add(id); }
     entries.push({ kind: it.kind, file: it.file, key: it.key });
   }
-  return { entries, nativeSkipped };
+  return { entries, nativeSkipped, internal: internalGuard(serverTexts) };
 }
 
 // ---- registry <-> scan ----
@@ -278,8 +365,9 @@ export function toRegistryEntries(entries, flowFor = () => 'UNTRIAGED') {
     .sort((a, b) => kindRank(a.kind) - kindRank(b.kind) || a.file.localeCompare(b.file) || a.key.localeCompare(b.key))
     .map(({ n, ...e }) => ({ ...e, ...(n > 1 ? { n } : {}), flow: flowFor(e) }));
 }
-export function checkRegistry(scan, registry, { today = new Date().toISOString().slice(0, 10), limits = LIMITS } = {}) {
+export function checkRegistry(scan, registry, { today = new Date().toISOString().slice(0, 10), limits = LIMITS, tight = false } = {}) {
   const problems = [];
+  if (registry.exclude !== undefined) problems.push({ code: 'EXCLUDE_IN_REGISTRY', detail: 'exclude is owned by DEFAULT_EXCLUDE in scripts/check-flow-registry.mjs; remove it from the registry' });
   const flowIds = new Set(['UI', 'UNTRIAGED', ...(registry.flows ?? []).map((f) => f.id)]);
   const isNative = (e) => e.file.startsWith('native:');
   const live = (e) => !(scan.nativeSkipped && isNative(e));
@@ -291,9 +379,11 @@ export function checkRegistry(scan, registry, { today = new Date().toISOString()
     if (e.flow === 'UNTRIAGED') untriaged += n;
     if (e.residual !== undefined && !(/^\d{4}-\d{2}-\d{2}$/.test(e.residual) && today <= e.residual))
       problems.push({ code: 'RESIDUAL_EXPIRED', kind: e.kind, file: e.file, key: e.key, detail: `residual=${e.residual}` });
+    if (e.orphan !== undefined && !String(e.orphan).trim()) problems.push({ code: 'ORPHAN_REASON_MISSING', kind: e.kind, file: e.file, key: e.key });
     registered.set(idOf(e), (registered.get(idOf(e)) ?? 0) + n);
   }
   if (untriaged > limits.untriagedMax) problems.push({ code: 'UNTRIAGED_OVER_BASELINE', detail: `UNTRIAGED=${untriaged}, ceiling ${limits.untriagedMax}; give new entries a real flow id (F###, P-xxx or UI)` });
+  if (tight && untriaged < limits.untriagedMax) problems.push({ code: 'UNTRIAGED_CEILING_SLACK', detail: `UNTRIAGED=${untriaged} < ceiling ${limits.untriagedMax}; lower LIMITS.untriagedMax to ${untriaged}` });
 
   const allow = registry.allow ?? [];
   if (allow.length > limits.allowMax) problems.push({ code: 'ALLOW_OVER_BUDGET', detail: `allow=${allow.length}, ceiling ${limits.allowMax}` });
@@ -316,25 +406,44 @@ export function checkRegistry(scan, registry, { today = new Date().toISOString()
     if (!live({ file })) continue;
     for (let k = scanned.get(id) ?? 0; k < r; k += 1) problems.push({ code: 'STALE_REGISTRY', kind, file, key });
   }
+
+  // SSE pairing: sent <-> listened on the Web side; a Native aux type the relay forwards <-> a Native producer (needs NATIVE_REPO).
+  const orphanOk = new Set((registry.entries ?? []).filter((e) => String(e.orphan ?? '').trim()).map(idOf));
+  const names = (prefix, kind = 'sse-event') => new Set(scan.entries.filter((e) => e.kind === kind && e.key.startsWith(prefix)).map((e) => e.key.slice(prefix.length)));
+  const sent = names('send:'); const heard = names('listen:'); const produced = names('frame:', 'native-frame');
+  const orphan = (e, detail) => { if (!orphanOk.has(idOf(e))) problems.push({ code: 'SSE_ORPHAN', kind: e.kind, file: e.file, key: e.key, detail }); };
+  const once = new Set();
+  for (const e of scan.entries) {
+    if (once.has(idOf(e))) continue;
+    once.add(idOf(e));
+    if (e.kind === 'sse-event' && e.key.startsWith('send:') && !heard.has(e.key.slice(5))) orphan(e, 'sent, but no client listens; add the listener or orphan:"reason"');
+    if (e.kind === 'sse-event' && e.key.startsWith('listen:') && !sent.has(e.key.slice(7)) && !EVENTSOURCE_BUILTIN.has(e.key.slice(7))) orphan(e, 'listened, but no server sends it; add the sender or orphan:"reason"');
+    if (!scan.nativeSkipped && e.kind === 'relay-frame' && e.key.startsWith('aux:') && !produced.has(e.key.slice(4))) orphan(e, 'the relay forwards this Native aux type, but Native never sends it; orphan:"reason"');
+  }
+  problems.push(...(scan.internal ?? []));
   return { ok: problems.length === 0, problems, untriaged };
 }
 export const formatProblem = (p) => [p.code, p.kind && `kind=${p.kind}`, p.file && `file=${p.file}`, p.key && `key=${p.key}`, p.detail].filter(Boolean).join(' ');
 
-export function run({ root, args = [], env = process.env, today }) {
+export function run({ root, args = [], env = process.env, today, limits = LIMITS }) {
   const lines = [];
   const registryFile = join(root, REGISTRY_PATH);
   const registry = existsSync(registryFile) ? JSON.parse(readFileSync(registryFile, 'utf8')) : null;
-  const scan = scanRepo(root, { exclude: registry?.exclude, wrappers: registry?.wrappers, nativeRepo: env.NATIVE_REPO, nativeRef: env.NATIVE_REF || 'origin/main' });
+  const scan = scanRepo(root, { wrappers: registry?.wrappers, nativeRepo: env.NATIVE_REPO, nativeRef: env.NATIVE_REF || 'origin/main' });
   if (args.includes('--print-inventory')) return { code: 0, out: scan.entries.map((e) => `${e.kind}\t${e.file}\t${e.key}`).join('\n') };
-  const result = registry ? checkRegistry(scan, registry, { today }) : { ok: false, problems: [{ code: 'REGISTRY_MISSING', detail: REGISTRY_PATH }] };
+  const result = registry ? checkRegistry(scan, registry, { today, limits, tight: true }) : { ok: false, problems: [{ code: 'REGISTRY_MISSING', detail: REGISTRY_PATH }] };
   const messages = result.problems.map(formatProblem);
+  // Not a failure yet: these flows still need their code rows (follow-up registration, see docs/g211/flow-registry.md).
+  const used = new Set((registry?.entries ?? []).map((e) => e.flow));
+  const flowsWithoutEntries = (registry?.flows ?? []).map((f) => f.id).filter((id) => !used.has(id));
   if (args.includes('--json'))
-    return { code: result.ok ? 0 : 1, out: JSON.stringify({ result: result.ok ? 'PASS' : 'FAIL', firstBrokenLayer: result.ok ? null : result.problems[0].kind ?? result.problems[0].code, entries: scan.entries.length, nativeSkipped: scan.nativeSkipped, unexpectedCount: messages.length, unexpected: messages.slice(0, 30) }) };
+    return { code: result.ok ? 0 : 1, out: JSON.stringify({ result: result.ok ? 'PASS' : 'FAIL', firstBrokenLayer: result.ok ? null : result.problems[0].kind ?? result.problems[0].code, entries: scan.entries.length, nativeSkipped: scan.nativeSkipped, unexpectedCount: messages.length, unexpected: messages.slice(0, 30), flowsWithoutEntries }) };
   if (scan.nativeSkipped) lines.push('WARN native frames not checked: NATIVE_REPO is not set (CI has no Native checkout)');
+  if (flowsWithoutEntries.length) lines.push(`WARN ${flowsWithoutEntries.length} flows have no code rows yet: ${flowsWithoutEntries.join(', ')}`);
   if (!result.ok) {
     lines.push('FLOW_REGISTRY: the code and docs/g211/flow-registry.json disagree. Register the flow (kind/file/key + flow id F###, P-xxx or UI) or remove the stale row; see docs/g211/flow-registry.md.');
     for (const m of messages) lines.push(`  ${m}`);
-  } else lines.push(`check-flow-registry: ${scan.entries.length} flow entries match the registry (UNTRIAGED ${result.untriaged}/${LIMITS.untriagedMax})`);
+  } else lines.push(`check-flow-registry: ${scan.entries.length} flow entries match the registry (UNTRIAGED ${result.untriaged}/${limits.untriagedMax})`);
   return { code: result.ok ? 0 : 1, out: lines.join('\n') };
 }
 

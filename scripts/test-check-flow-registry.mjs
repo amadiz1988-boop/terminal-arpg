@@ -204,7 +204,7 @@ test('allow: needs reason and a G8L id, must still match something, and is cappe
   assert.deepEqual(codes(verdict(root, { files: {}, registry: allow() }, { check: limits })), ['ALLOW_STALE:route']);
 }));
 
-test('review #260 evasions fail: named-callback setTimeout loop, rAF/rIC loops, timed reload, a loader on a new trigger, any EventSource receiver', () => withRepo({}, (root) => {
+test('review #260 evasions fail: named-callback setTimeout loop, rAF/rIC loops, timed reload, a loader on a new trigger, any EventSource receiver', () => withRepo({ 'ops/ro-stack/dashboard/other-panel.mjs': 'export {};\n' }, (root) => {
   const has = (result, code, kind) => result.problems.some((p) => p.code === code && p.kind === kind);
   const cases = [
     ['function loop() { tick(); setTimeout(loop, 3000); }\n', 'client-timer'],
@@ -257,11 +257,10 @@ test('SSE pairing: a sent event nobody listens to (or the reverse) needs orphan:
   assert.deepEqual(codes(verdict(root, { files, registry: registerAll('') })), ['ORPHAN_REASON_MISSING:sse-event', 'SSE_ORPHAN:sse-event']);
   assert.equal(verdict(root, { files, registry: registerAll('kept for the admin tool, G8L-211') }).ok, true);
   const hpp = 'native/src/map/persistent_agent_notify.hpp';
-  const noProducer = { [hpp]: FILES[hpp].replace('publish(cid, frame(cid, aid, "reset", seq, ts, "imm", reason, body));\n', '') };
-  const result = verdict(root, { files: noProducer, registry: (registry) => ({ ...registry, entries: registry.entries.filter((e) => e.key !== 'frame:reset') }) });
+  writeFileSync(join(root, hpp), FILES[hpp].replace('publish(cid, frame(cid, aid, "reset", seq, ts, "imm", reason, body));\n', '')); // Native is read from disk
+  const result = verdict(root);
   assert.deepEqual(codes(result), ['SSE_ORPHAN:relay-frame'], JSON.stringify(result.problems));
-  const skipped = scanRepo(root, { readText: (rel) => (rel in noProducer ? noProducer[rel] : readFileSync(join(root, rel), 'utf8')) });
-  assert.equal(checkRegistry(skipped, registryFrom(scanRepo(root, NATIVE(root))), { today: TODAY }).ok, true, 'without NATIVE_REPO the producer check is skipped');
+  assert.equal(checkRegistry(scanRepo(root, {}), registryFrom(scanRepo(root, NATIVE(root))), { today: TODAY }).ok, true, 'without NATIVE_REPO the producer check is skipped');
 }));
 
 test('the UNTRIAGED ceiling is tight and may only go down; flows without code rows are listed', () => withRepo({}, (root) => {
@@ -317,6 +316,19 @@ test('mutation on this repo: an extra unregistered route / fetch / timer / SSE e
     assert.equal(result.ok, false, `${kind} mutation passed`);
     assert.ok(result.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === kind), `${kind}: ${JSON.stringify(result.problems)}`);
   }
+});
+
+test('mutation on this repo: dropping the cf-* rejection from directLoopbackRequest fails internal-guard (F143/F144)', () => {
+  const reg = JSON.parse(readFileSync(join(REPO, 'docs/g211/flow-registry.json'), 'utf8'));
+  const rel = 'ops/ro-stack/dashboard-query-monitor.mjs';
+  const text = readFileSync(join(REPO, rel), 'utf8');
+  const cut = "  return !Object.keys(headers).some(name => name.startsWith('cf-') || PROXY_HEADERS.includes(name));";
+  assert.ok(text.includes(cut), 'directLoopbackRequest changed; update this mutation');
+  const scanned = scanRepo(REPO, { readText: (r) => (r === rel ? text.replace(cut, '  return true;') : readFileSync(join(REPO, r), 'utf8')) });
+  const problems = checkRegistry(scanned, reg, { today: TODAY }).problems;
+  for (const name of ['directLoopbackRequest', 'loopbackRequest']) assert.ok(problems.some((p) => p.code === 'INTERNAL_GUARD_UNSAFE' && p.key === name), name);
+  for (const path of ['/api/internal/health', '/api/internal/probe', '/api/internal/state-sse-stats', '/api/internal/db-query-counts'])
+    assert.ok(problems.some((p) => p.code === 'INTERNAL_UNGUARDED' && p.key.endsWith(path)), path);
 });
 
 test('CLI: --json carries result/firstBrokenLayer/unexpected, --print-inventory lists rows, a failure exits 1', () => withRepo({}, (root) => {
