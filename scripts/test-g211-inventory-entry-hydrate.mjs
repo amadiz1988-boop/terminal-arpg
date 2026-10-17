@@ -182,7 +182,7 @@ function page(broker) {
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function rig(initial = []) {
+function rig(initial = [], { answerSub = true } = {}) {
   const transport = new FakeTransport(), relay = new PaNotifyRelay({ transport });
   transport.up();
   let reads = 0;
@@ -201,8 +201,9 @@ function rig(initial = []) {
       f: { inv: { gen: GEN, d: rows.map(row => row.slot) } } });
   };
   const subscribe = transport.subscribe.bind(transport);
-  transport.subscribe = (id, token) => { subscribe(id, token); queueMicrotask(() => pushBag(id === CID ? [...bag.values()] : [], true)); };
-  return { relay, broker, pushBag, reads: () => reads };
+  const answer = () => pushBag([...bag.values()], true);
+  transport.subscribe = (id, token) => { subscribe(id, token); if (answerSub && id === CID) queueMicrotask(answer); };
+  return { relay, broker, pushBag, answer, reads: () => reads };
 }
 
 const leanBody = () => ({ character: { charId: CID }, derived: {}, world: WORLD, onboarding: { step: 'fixture-onboarding' },
@@ -211,8 +212,8 @@ const leanBody = () => ({ character: { charId: CID }, derived: {}, world: WORLD,
     inventoryGeneration: GEN })) }, 0) });
 const stateReads = (browser, view = '') => browser.requests.filter(url => url.startsWith(`/api/state${view}`)).length;
 // Entry as the page runs it; Native answers the stream's SUB with a full and the bag detail before the hydrate read answers.
-async function enterGame() {
-  const { broker, pushBag, reads } = rig(BAG);
+async function enterGame(options) {
+  const { broker, pushBag, answer, reads } = rig(BAG, options);
   const browser = page(broker);
   const entering = browser.context.enter();
   await flush(); await flush(); await flush();
@@ -221,7 +222,7 @@ async function enterGame() {
     if (stateReads(browser, '?view=lean')) browser.lean(leanBody());
     await entering;
   };
-  return { broker, pushBag, reads, browser, finish, close: () => { for (const v of [...broker.viewers]) broker.close(v); } };
+  return { broker, pushBag, answer, reads, browser, finish, close: () => { for (const v of [...broker.viewers]) broker.close(v); } };
 }
 
 test('entry: the pushed full and bag deltas alone draw all four categories', async () => {
@@ -264,6 +265,19 @@ test('an item first seen on the push and five inventory tab clicks keep the cate
   // Each switch to the inventory tab reopens the stream (interest in the URL; P-INTEREST scope, listed in STATUS).
   assert.equal(browser.sources.filter(source => source.url.includes('interest=INVENTORY_PAGE')).length, 5);
   assert.equal(reads(), 0, 'the broker served the bag from the relay mirror');
+  close();
+});
+
+test('the hydrate answering before the full shows no bag from the DB body; only the Native full shows it', async () => {
+  const { browser, answer, finish, close } = await enterGame({ answerSub: false });
+  await finish(); // the entry hydrate body (with its inventory rows) is applied while the full is still awaited
+  assert.equal(browser.context.inspect().lastState.onboarding?.step, 'fixture-onboarding');
+  assert.equal(browser.context.inspect().inventoryLoading, true);
+  assert.deepEqual(browser.counts(), { consumable: 0, equipment: 0, etc: 0, card: 0, total: '載入中' });
+  answer();
+  await flush();
+  assert.equal(browser.context.inspect().inventoryLoading, false);
+  assert.deepEqual(browser.counts(), { ...expected(BAG), total: `${BAG.length} 種` });
   close();
 });
 
