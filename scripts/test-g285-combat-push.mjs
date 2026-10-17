@@ -179,6 +179,7 @@ function browser() {
     this.take = () => { taken = true; };
     this.reopen = requestCombatBase;
     this.damageAccumulation = damageAccumulation;
+    this.renderEventDelta = renderEventDelta;
   `, c);
   return { c, sources, nodes, diagnostics, async settle() { await vm.runInContext('combatLogReady', c); await Promise.resolve(); } };
 }
@@ -519,6 +520,7 @@ test('WC-4 epoch change clears the actual LOG DOM; new epoch rows follow at the 
   assert.equal(eventRows(log).at(-1).dataset.combatCursor, '900220');
   floats.append(new Node()); b.c.damageAccumulation.set('A', 1);
   source.emit('combat', base({ epoch: epochB })); await b.settle();
+  assert.equal(b.nodes['#logLatency'].title, '目前沒有戰鬥紀錄', 'the cleared LOG no longer reports the old epoch time');
   source.emit('combat', events([itemB(1), itemB(2), itemB(3)], { epoch: epochB })); await b.settle();
   assert.equal(eventRows(log).filter(n => n.dataset.combatEventId.startsWith(`${epoch}:`)).length, 0, 'no epoch A row survives');
   assert.deepEqual(log.children.slice(-3).map(n => n.dataset.combatEventId), [1, 2, 3].map(cs => `${epochB}:${cs}`));
@@ -557,4 +559,17 @@ test('WC-6 after an epoch change the 220-row trim drops the oldest new-epoch row
   const ids = eventRows(log).map(n => n.dataset.combatEventId).join(',');
   assert.ok(ids === Array.from({ length: 220 }, (_, i) => `${epochB}:${i + 11}`).join(','), `rows: ${ids.slice(0, 120)}...${ids.slice(-120)}`);
   assert.equal(log.lastElementChild.dataset.combatEventId, `${epochB}:230`);
+});
+
+test('WC-8 the first base after entry and a rejected new-epoch base never clear the LOG', async () => {
+  const b = browser(); await b.settle();
+  const log = b.nodes['#log'], source = b.sources[0];
+  b.c.renderEventDelta(['位置切換：prt_fild08']);
+  source.emit('combat', base()); await b.settle();
+  assert.equal(log.children.length, 1, 'entry already cleared the LOG; its first base keeps what is shown');
+  source.emit('combat', events([item(1, { cursor: '900001' })])); await b.settle();
+  const shown = log.children.length;
+  source.emit('combat', base({ epoch: epochB, replay: 65 })); await b.settle();
+  assert.equal(log.children.length, shown, 'a base the frame state rejects clears nothing');
+  assert.equal(eventRows(log).at(-1).dataset.combatCursor, '900001');
 });

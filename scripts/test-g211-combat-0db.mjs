@@ -80,6 +80,8 @@ test('WC-1 the combat-table read path is deleted, not just bypassed', () => {
   assert.doesNotMatch(dashboard, /readNativeCombatLog|nativeCombatEventLineForRow|readPlayerCombatEvents|persistent_agent_combat_event/);
   assert.doesNotMatch(read('ops/ro-stack/player-gameplay-log.mjs'), /persistent_agent_combat_event/);
   assert.equal('readPlayerCombatEvents' in gameplay, false);
+  // The combat:v1: HTTP cursor only served the table read.
+  assert.equal('decodePlayerCombatCursor' in gameplay || 'encodePlayerCombatCursor' in gameplay, false);
   // The push path still projects through the shared re-export.
   assert.equal(typeof gameplay.projectPlayerCombatEvent, 'function');
 });
