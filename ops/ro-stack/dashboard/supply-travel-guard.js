@@ -4,7 +4,8 @@
 // Inputs are the raw pushed runtime phase (app.js afkStatusSupplyPhases) and supplyPhase, the same two
 // conditions the title bar uses for 補給中 (afkStatusLabel), never the title text, which holds 補給中 for a
 // minimum time after supply ends. A frame with f.supply but no f.phase leaves phase at AUTO_FARM, so
-// supplyPhase must count too. DEATH/STUCK supply stages show 待機中 on the title bar but stay blocked when
+// supplyPhase must count too. The server's supplyPhase comes from the push read model, which applies the
+// browser's StateDelta.supplyOverlay to the same frames in the same order (same data). DEATH/STUCK supply stages show 待機中 on the title bar but stay blocked when
 // the phase itself is a supply phase (Native refuses there as well).
 // Native #67 refuses the whole travel item group with the same SUPPLY_IN_PROGRESS code as a backstop.
 (function (root) {
