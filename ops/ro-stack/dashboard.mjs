@@ -34,6 +34,7 @@ import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './pe
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
+if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
@@ -10329,6 +10330,7 @@ async function handleDashboardRequest(request, response) {
         return json(response, 404, { error: 'not_found' });
       return json(response, 200, {
         services: await serviceHealth(),
+        commandWakeEnabled: notifyPersistentAgentCommand.enabled,
         runtime: {
           pid: process.pid,
           uptimeSeconds: process.uptime(),
