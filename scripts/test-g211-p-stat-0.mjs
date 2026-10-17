@@ -22,19 +22,29 @@ class HttpError extends Error {
 
 // G8L-211 P-STAT-0: fake DB behind the real dashboard reader. native 'domain' mirrors N-STAT (#81): the admission
 // leaves revision as it was and CONFIRMED writes result_json {stat,value,points,applied}. native 'revision' mirrors the
-// old Native: revision+1 and no result_json. The live export lags the command until exportLive() runs.
+// old Native: revision+1 and no result_json. Both write confirmed_at, and the live export writes updated_at, from the
+// same CURRENT_TIMESTAMP(3) clock (db.now, ms). The export lags the command until exportLive() runs. The WHERE
+// conditions are applied only when the query has them, like the real tables.
 function statDb(native) {
   const char = { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, status_point: 100 };
-  const db = { native, revision: 1, char, live: { ...char, revision: 1, updated_at: 1700000000000 },
-    commands: new Map(), queries: [] };
-  db.allocate = (stat, commandId = randomUUID()) => {
+  const db = { native, revision: 1, char, now: 1700000000000, commands: new Map(), queries: [] };
+  db.live = { ...char, revision: 1, updated_at: db.now };
+  db.allocate = (stat, commandId = randomUUID(), { sameMs = false } = {}) => {
     char[stat]++; char.status_point -= 2;
     if (native === 'revision') db.revision++;
     db.commands.set(commandId, { charId: 7, accountId: 1, action: 'allocate_stat_point', status: 'CONFIRMED',
+      confirmedAt: sameMs ? db.now : ++db.now,
       resultJson: native === 'domain' ? JSON.stringify({ stat, value: char[stat], points: char.status_point, applied: 1 }) : null });
     return { commandId, status: 'CONFIRMED', resultingRevision: db.revision, reasonCode: null };
   };
-  db.exportLive = () => { db.live = { ...char, revision: db.revision, updated_at: db.live.updated_at + 1 }; };
+  db.resetStats = () => { // reset_character_stat CONFIRMED; Native exports it later
+    for (const key of keys) { char.status_point += 2 * (char[key] - 1); char[key] = 1; }
+    db.commands.set(randomUUID(), { charId: 7, accountId: 1, action: 'reset_character_stat', status: 'CONFIRMED',
+      confirmedAt: ++db.now, resultJson: null });
+  };
+  db.exportLive = ({ sameMs = false } = {}) => {
+    db.live = { ...char, revision: db.revision, updated_at: sameMs ? db.now : ++db.now };
+  };
   db.sql = async query => {
     db.queries.push(query);
     const where = query.slice(query.indexOf(' WHERE '));
@@ -42,8 +52,11 @@ function statDb(native) {
     if (number('char_id') !== 7 || number('account_id') !== 1) return '';
     const id = where.match(/c\.command_id='([^']*)'/)?.[1];
     const command = id === undefined ? null : db.commands.get(id);
-    if (id !== undefined && (!command || (/c\.action='allocate_stat_point'/.test(where) && command.action !== 'allocate_stat_point')))
-      return '';
+    if (id !== undefined && !command) return '';
+    const action = where.match(/c\.action='([a-z_]+)'/)?.[1], status = where.match(/c\.command_status='([A-Z]+)'/)?.[1];
+    if (command && ((action && command.action !== action) || (status && command.status !== status))) return '';
+    if (/l\.updated_at>c\.confirmed_at/.test(where) && !(db.live.updated_at > command?.confirmedAt)) return '';
+    if (/l\.updated_at>=c\.confirmed_at/.test(where) && !(db.live.updated_at >= command?.confirmedAt)) return '';
     const cap = Number(query.match(/OCTET_LENGTH\(c\.result_json\)<=(\d+)/)?.[1] ?? Infinity);
     const select = query.slice(7, query.indexOf(' FROM '));
     return [...select.matchAll(/l\.revision|l\.(?:str|agi|vit|dex|luk|status_point)\b|l\.`int`|l\.updated_at|HEX\(/g)].map(([token]) => {
@@ -83,6 +96,43 @@ test('P-STAT-0 new Native: the receipt, not the unchanged revision, decides whet
   db.exportLive();
   assert.equal((await reader(owner, 7, command, 'str')).str, 3, 'a newer export at or above the receipt value is current');
   assert.equal((await reader(owner, 7, later, 'str')).str, 3);
+});
+
+test('P-STAT-0 a stat reset not yet exported: the older, higher export never passes as this point', async () => {
+  const db = statDb('domain'), reader = dashboardReader(db);
+  for (let i = 0; i < 4; i++) db.allocate('str');
+  db.exportLive();
+  assert.equal(db.live.str, 5);
+  db.resetStats();
+  const command = db.allocate('str');
+  assert.equal(JSON.parse(db.commands.get(command.commandId).resultJson).value, 2);
+  assert.equal(await reader(owner, 7, command, 'str'), null, 'export STR 5 predates the reset and this point');
+  db.exportLive();
+  const state = await reader(owner, 7, command, 'str');
+  assert.equal(state.str, 2);
+  assert.equal(state.statusPoint, 98);
+});
+
+test('P-STAT-0 an export in the same millisecond as the confirm is not proof that it follows it', async () => {
+  const db = statDb('domain'), reader = dashboardReader(db);
+  const command = db.allocate('str');
+  db.exportLive({ sameMs: true });
+  assert.equal(await reader(owner, 7, command, 'str'), null);
+  db.exportLive();
+  assert.equal((await reader(owner, 7, command, 'str')).str, 2);
+});
+
+test('P-STAT-0 only a CONFIRMED allocate_stat_point row is read as this receipt', async () => {
+  const db = statDb('domain'), reader = dashboardReader(db);
+  const command = db.allocate('str');
+  db.exportLive();
+  const row = db.commands.get(command.commandId);
+  for (const change of [{ status: 'ACCEPTED' }, { status: 'REJECTED' }, { action: 'allocate_skill_point' }, { action: 'reset_character_stat' }]) {
+    Object.assign(row, { status: 'CONFIRMED', action: 'allocate_stat_point' }, change);
+    assert.equal(await reader(owner, 7, command, 'str'), null, JSON.stringify(change));
+  }
+  Object.assign(row, { status: 'CONFIRMED', action: 'allocate_stat_point' });
+  assert.equal((await reader(owner, 7, command, 'str')).str, 2);
 });
 
 test('P-STAT-0 old Native: no receipt means no snapshot, even when the export already covers the revision', async () => {
@@ -126,6 +176,7 @@ test('P-STAT-0 one PK read per CONFIRMED command, scoped by command, character a
   assert.match(query, /c\.char_id=7\b/);
   assert.match(query, /s\.account_id=1\b/);
   assert.match(query, /OCTET_LENGTH\(c\.result_json\)<=256/);
+  assert.match(query, /l\.updated_at>c\.confirmed_at/, 'the export must be written after this confirm');
   assert.equal(await reader({ accountId: 2 }, 7, command, 'str'), null, 'another account never sees the receipt');
   db.queries.length = 0;
   for (const commandId of ["x' OR '1'='1", '', undefined])
