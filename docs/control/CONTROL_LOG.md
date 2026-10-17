@@ -1,3 +1,7 @@
+## 2026-10-18 06:18:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #280 MERGED → 81fe6499733850dfd1f6d98fe92c9eb81945863c
+
+head d4e4a20b06660c2812c9ba7b5427612ae97a7b11（--match-head-commit）。
+
 ## 2026-10-18 06:18:42 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #280 @ d4e4a20b06660c2812c9ba7b5427612ae97a7b11
 
 I-50：KRM 本機 Windows 測試的 junction 清理殘留修正（只改測試）。審查 rv-280 PASS：KRM 844 測 838 過 0 失敗 6 既有 skip、無 skip 掩蓋。另 3 項失敗為未 npm ci（缺 acorn），已在 localci.sh 註明。
