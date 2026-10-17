@@ -12,7 +12,7 @@ G8L-231 來源候選已補上排程安全重啟工具，操作與離線證據界
 | 用途 | 唯一工具（不另寫部署腳本） |
 | --- | --- |
 | Web 檔（後端／靜態） | `ops\ro-stack\deploy-211\deploy-211.ps1` 系列（dry run → `-Execute`；含 `verify.ps1`、`record-version.ps1`、`rollback-211.ps1`；map 專用 `deploy-55.ps1`／`rollback-55.ps1`）；run 紀錄寫 `-RunRoot`（預設 `E:\codex-task-data\g211-tools\i3-runbooks\runs`，在 repo 外；dry run 與 `-Execute` 要用同一個）；用法見 [RUNBOOK](../../ops/ro-stack/deploy-211/RUNBOOK.md) |
-| map-server.exe | PROD `ops\ro-stack\restart-map.ps1 -Action preflight`，再 `-Action restart -CandidatePath -CandidateSha256`；成功後只留最新 2 份 `map-server.exe.<guid>.bak`（失敗不清） |
+| map-server.exe | PROD `ops\ro-stack\restart-map.ps1 -Action preflight`，再 `-Action restart -CandidatePath -CandidateSha256`；成功後只留最新 2 份 `map-server.exe.<guid>.bak`（失敗不清）。**修剪待部署後生效**：PROD 的 restart-map.ps1／restart-map.lib.ps1 目前沒有 `Remove-OldMapBackups`，須另開一項把兩支一起換上（.ps1 走手動最小流程）；在那之前 .bak 不會自動修剪（只換 ps1、沒換 lib 也安全，僅記 `bak_cleanup_error`） |
 | char／login exe | 停 map → 停 char → 換 → 起 char → 上游閘門 → 起 map（沿用 d1-group 順序，使用前移入 repo） |
 | DB 表、單一 runtime、環境名稱 | `backup-tables.ps1 … -AllowTargetOverride`；`runtime-guard.ps1 -Action Inventory`（唯讀）；PROD `check-dashboard-environment.ps1`（僅正式機） |
 
@@ -31,8 +31,8 @@ G8L-231 來源候選已補上排程安全重啟工具，操作與離線證據界
 ## v2.2 補充（2026-10-17，G8L-211）
 
 - 預演同補三關：正式前，同一份候選（同 SHA256，換了就重預演）先在隔離環境（`is_test=1`、自有 port 與 schema、不碰正式埠與真人角色）預演一次，並用這同一次預演補齊三關：審查 PASS、真 Native 重連、工具雙向（g211-measure）；同時跑部署工具 dry run（不加 `-Execute`）至 0 blocker。三關任一未過不上正式機，不另開第二輪測試。
-- runtime 鎖：正式部署期間 `E:\codex-task-data\QUIET-WINDOW.txt` 存在＝安靜時段（中控於 DEPLOY START 前建立、RESULT 後刪除）。存在時不准啟動任何隔離 login／char／map（需 runtime 的測試寫「量測待安靜時段結束後補」）；已在跑的不強殺，量完優雅關閉。`runtime-guard.ps1 -Action Inventory` 因測試 runtime 回 `UNAUTHORIZED_RATHENA_RUNTIME` 是正確擋法：中控先排空測試 runtime、部署期間不派新的 runtime 測試，排空後才開始。
-- Linear：部署工作環境沒有 `LINEAR_API_KEY`，不呼叫 Linear；DEPLOY START／RESULT 文字交中控，由中控用連接器同文留言。
+- runtime 鎖：`E:\codex-task-data\QUIET-WINDOW.txt` 存在＝安靜時段。**建立者與刪除者都是中控**：預演與三關通過、測試 runtime 已優雅排空後，中控於 DEPLOY START 前建立（內容寫部署項目與開始時間）；全部部署項目結束（最後一項 RESULT 之後）才由中控刪除。部署工作只檢查、不建立也不刪除。順序：預演（隔離 runtime）→ 優雅關閉 → 中控建 QUIET-WINDOW → DEPLOY START。存在時不准啟動任何隔離 login／char／map（需 runtime 的測試寫「量測待安靜時段結束後補」）；已在跑的不強殺，量完優雅關閉。`runtime-guard.ps1 -Action Inventory` 因測試 runtime 回 `UNAUTHORIZED_RATHENA_RUNTIME` 是正確擋法：中控先排空測試 runtime、部署期間不派新的 runtime 測試，排空後才開始。
+- Linear 與 control-log 閘門：部署工作環境沒有 `LINEAR_API_KEY`，不呼叫 Linear、不碰 CONTROL_LOG。部署工作在 `<id>\` 寫 `START.md`／`RESULT.md` 交中控；中控推 control-log（DEPLOY START／RESULT，只動 CONTROL_LOG.md）並用連接器同文發 Linear 留言、核對遠端 SHA 與留言內容。**部署工作必須等中控回報「START clog 已推送＋Linear START 留言成功」才可加 `-Execute`**（對應 AGENTS 開始紀錄推送及 Linear 留言兩者都成功才可執行高風險動作）；未收到回報就停等，不因逾時自行執行。RESULT 照同順序：部署工作交 `RESULT.md`，中控推 clog 並發留言；同步失敗由中控如實記錄。
 - 小項最小流程（仍走第 1～9 步，每步縮到最小）：
   - 單檔靜態（如 `ro-asset-resolver`）：清單 1 檔；`deploy-211.ps1` dry run → `-Execute`；不重啟、不備 18 表；上線檢查＝`/api/health` 加實際送出的 bytes＝候選；smoke＝抓該 URL 一次。
   - ps1 單行（如 `dashboard-service.ps1`）：`deploy-211` 不收 `.ps1`（`FILE_TYPE_NOT_IN_211_SCOPE`），走手動最小流程：正式機本檔＝本項基準才整檔換上（G8L-257）；先備份該檔到 `<id>\prev\`；換檔後由使用它的排程重新載入（Dashboard 經 `dashboard-service.ps1 stop` → 排程 Ready → `Start-ScheduledTask`）；上線檢查＝health＋新 PID。

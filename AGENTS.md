@@ -174,8 +174,8 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 ## 部署與容量
 
 ### 單項部署流程（2026-10-15 使用者定案，2026-10-17 v2.2 修訂；視窗一律隱藏）
-一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組替代。開始前查 control-log 未結案 DEPLOY START 與 RESTART-LOCK，有就停等。工具只用 `ops\ro-stack\deploy-211\` 的 deploy-211 系列（Web）、restart-map.ps1（map，.bak 只留最新 2 份）、backup-tables.ps1、runtime-guard.ps1；single-item-deploy.mjs、deploy-item.ps1 停用。完整九步與小項最小流程見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
-v2.2 三條：(a) 正式前同一份候選在隔離環境預演一次，同時補齊三關（審查、真 Native 重連、工具雙向），候選 SHA 變了就重預演；(b) 部署期間 `E:\codex-task-data\QUIET-WINDOW.txt` 存在＝不准啟動隔離 rathena，中控先排空測試 runtime 再開始；(c) 部署工作不呼叫 Linear，START／RESULT 文字交中控發。
+一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組替代。開始前查 control-log 未結案 DEPLOY START 與 RESTART-LOCK，有就停等。工具只用 `ops\ro-stack\deploy-211\` 的 deploy-211 系列（Web）、restart-map.ps1（map，成功後 .bak 只留最新 2 份，PROD 部署該腳本後才生效）、backup-tables.ps1、runtime-guard.ps1；single-item-deploy.mjs、deploy-item.ps1 停用。完整九步與小項最小流程見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
+v2.2 三條：(a) 正式前同一份候選在隔離環境預演一次，同時補齊三關（審查、真 Native 重連、工具雙向），候選 SHA 變了就重預演；(b) 部署期間 `E:\codex-task-data\QUIET-WINDOW.txt` 存在＝不准啟動隔離 rathena；檔由中控排空測試 runtime 後建（內容寫項目與開始時間）、全部項目結束後由中控刪，部署工作只檢查；(c) 部署工作不呼叫 Linear、不碰 CONTROL_LOG，在 `<id>\` 寫 START.md／RESULT.md 交中控，等中控回報「START clog 已推送＋Linear START 留言成功」才可 `-Execute`。
 
 1. 列清單：每檔／表列精確路徑、增改刪、理由、相依及載入方式；ABSENT 明記。換／重啟哪些程序由差異決定：Web 只有 node import 的檔才重啟 Dashboard（app.js 視為靜態）；Native 看 `git diff <正式 exe commit>..<候選> -- src/map src/char src/login src/common`，只動 map 就只換 map。
 2. 確認來源：Web 每檔「正式機（換行正規化）＝本項基準 commit」才整檔換上；不等就先上漏掉的前序項目，正式機專有內容停報，禁止 main 整檔覆蓋（G8L-257）。Native exe 必含 `git_<完整 commit>_dirty0_` 字串，沒有就重建；record.json 記 commit、dirty、時間、SHA256；舊 exe 來源查不到記 UNKNOWN。
