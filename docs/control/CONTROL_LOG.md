@@ -1,3 +1,7 @@
+## 2026-10-18 00:53:21 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #268 @ 05f2c023e7596ff6eb4bc27a4445b32938f44061
+
+連線與通訊鐵律寫進開發規則：agents-connection.md 12 條＋允許例外＋做事順序；AGENTS.md 優先適用段與索引；CLAUDE.md 匯入；三輪審查 CLEAN
+
 ## 2026-10-17 23:36:11 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #70 MERGED → 7e06ab93839efcc18f1a67317078730751a857ab
 
 head 7f23bd3b53f2395b97e556dfa14a099178a8e3a4（--match-head-commit）。
