@@ -34,7 +34,7 @@ const TEXT = '補給中，完成後再操作';
 const account = { accountId: 1, characterId: 2 };
 
 // queueItemAction with the push mirror phase as the only phase input; records every queued command.
-function itemHarness({ itemId = 602, phase = 'SUPPLY', mode = 'AUTO_FARM', inventoryIndex = 3 } = {}) {
+function itemHarness({ itemId = 602, phase = 'SUPPLY', supplyPhase, mode = 'AUTO_FARM', inventoryIndex = 3 } = {}) {
   const commands = [];
   let revision = 8;
   const item = { itemId, inventoryIndex, inventoryGeneration: 44 };
@@ -42,7 +42,7 @@ function itemHarness({ itemId = 602, phase = 'SUPPLY', mode = 'AUTO_FARM', inven
     ...(guard ? { isSupplyTravelBlocked: guard.isSupplyTravelBlocked, isSupplyTravelItemBlocked: guard.isSupplyTravelItemBlocked,
       SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT } : {}),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', instanceId: () => 'test',
-    currentCharacterLiveSnapshot: async () => ({ serverAgentReadModel: true, runtimePhase: phase, inventory: [item] }),
+    currentCharacterLiveSnapshot: async () => ({ serverAgentReadModel: true, runtimePhase: phase, supplyPhase, inventory: [item] }),
     findInventoryEntry: rows => rows[0], equipmentRestriction: () => null,
     farmOperations: createFarmOperationLifecycle(), pendingRelocations: new Map(), relocationRequests: new Set(),
     readPersistedRelocation: async () => null,
@@ -164,8 +164,36 @@ test('(e) button check and server check give the same answer for every phase, eq
   }
   // The server reads the raw pushed phase through the shared function, never the title text.
   const serverUse = fn('queueItemAction');
-  assert.match(serverUse, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase\)/);
+  assert.match(serverUse, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase, snapshot\?\.supplyPhase\)/);
   assert.doesNotMatch(serverUse, /afkStatusLabel|補給中'/);
+});
+
+// Review MINOR-1: the title bar also shows 補給中 from derived.supplyPhase (a frame with f.supply but no f.phase leaves
+// the phase at AUTO_FARM), so the shared check takes the same two inputs.
+test('(e) supplyPhase leg: button, server and title bar agree for every phase x supplyPhase', async () => {
+  const supplyPhases = [undefined, null, 'IDLE', 'SUPPLY', 'RETURN_TO_FARM', 'MAP_ROUTE', 'DEATH_RETURN', 'STUCK_RECOVERY'];
+  for (const phase of [...PHASES, undefined]) for (const supplyPhase of supplyPhases) {
+    const title = afkStatusLabel({ running: true, derived: { runtimePhase: phase, supplyPhase } }) === '補給中';
+    const diverges = /DEATH|STUCK/.test(supplyPhase ?? '') && titlePhases.includes(phase); // recorded divergence above
+    const label = `${phase} / ${supplyPhase}`;
+    const button = guard?.isSupplyTravelBlocked(phase, supplyPhase);
+    if (!diverges) assert.equal(button, title, `title bar: ${label}`);
+    for (const itemId of [601, 602]) {
+      assert.equal(guard?.isSupplyTravelItemBlocked(itemId, phase, supplyPhase), button, `button ${itemId} ${label}`);
+      const error = await refused(itemHarness({ itemId, phase, supplyPhase, mode: 'PERSISTENT_IDLE' }));
+      assert.equal(error?.publicCode === 'SUPPLY_IN_PROGRESS', button, `server ${itemId} ${label}`);
+    }
+  }
+});
+
+test('(e) phase still AUTO_FARM while a supply stage is pushed: both wings are refused with 0 stop_farm', async () => {
+  for (const itemId of [601, 602]) {
+    const h = itemHarness({ itemId, phase: 'AUTO_FARM', supplyPhase: 'SUPPLY' });
+    assertSupplyRefusal(await refused(h), h.commands);
+  }
+  const done = itemHarness({ itemId: 602, phase: 'AUTO_FARM', supplyPhase: null });
+  await done.run();
+  assert.deepEqual(done.commands.map(c => c.action), ['stop_farm', 'use_item'], 'supply over: the old path is unchanged');
 });
 
 test('(e) title bar still holds 補給中 but the phase is AUTO_FARM: button and server both allow the wing', async () => {
