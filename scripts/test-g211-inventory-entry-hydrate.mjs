@@ -39,7 +39,9 @@ const serverContext = vm.createContext({ resolveItemAsset, twroItemNames: new Ma
 vm.runInContext([constant('equipmentCatalog'), constant('inventoryCatalog'),
   ...['localizedItemName', 'indexedCatalogEntry', 'catalogEntry', 'equipmentRestriction', 'serverAgentInventoryItems'].map(name => fn(server, name)),
   'const noviceOnlyEquipmentIds = new Set(); const noviceEquipmentJobIds = new Set();',
-  ...(factsName && factsName !== 'catalogEntry' ? [fn(server, factsName)] : [])].join('\n'), serverContext);
+  // The facts function is loaded whenever it exists (serverAgentInventoryItems uses it), wired to the broker or not.
+  ...[...new Set(['inventoryItemFacts', factsName])].filter(name => name && name !== 'catalogEntry' &&
+    new RegExp(`^function ${name}\\(`, 'm').test(server)).map(name => fn(server, name))].join('\n'), serverContext);
 const itemFacts = factsName ? vm.runInContext(factsName, serverContext) : undefined;
 
 // The I-07 entry branch of /api/state (the one read on the entry critical path) with the cached world projection.
@@ -174,21 +176,26 @@ function page(broker) {
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function rig() {
+function rig(initial = []) {
   const transport = new FakeTransport(), relay = new PaNotifyRelay({ transport });
   transport.up();
   let reads = 0;
   const broker = new StateSseBroker({ relay, itemFacts, heartbeatMs: 600_000, changeCheckMs: 600_000,
     loadState: async () => { reads++; throw Error('no state body reads'); } });
   broker.applySettings({ delta: true });
-  // Native full (bag header d:[]) then the bag detail as deltas r=SUB, as the hub sends a subscriber (g211-notify-fixtures).
+  // Native answers a SUB with a full (bag header d:[]) and the bag detail as deltas r=SUB (g211-notify-fixtures FakeHub);
+  // a later bag change is a delta to the owner.
   let seq = 0;
+  const bag = new Map(initial.map(row => [row.slot.i, row]));
   const pushBag = (rows, isFull = false) => {
+    for (const row of rows) bag.set(row.slot.i, row);
     if (isFull) transport.emit({ v: 1, t: 'full', cid: CID, epoch: 'e1', seq: ++seq, ts: 1, r: 'SUB',
-      f: { phase: 'AUTO_FARM', hp: [10, 10], job: 0, map: 'prt_fild07', x: 17, y: 64, inv: { gen: GEN, n: BAG.length, d: [] } } });
+      f: { phase: 'AUTO_FARM', hp: [10, 10], job: 0, map: 'prt_fild07', x: 17, y: 64, inv: { gen: GEN, n: bag.size, d: [] } } });
     transport.emit({ v: 1, t: 'delta', cid: CID, epoch: 'e1', seq: ++seq, ts: 1, u: 'imm', r: 'SUB',
       f: { inv: { gen: GEN, d: rows.map(row => row.slot) } } });
   };
+  const subscribe = transport.subscribe.bind(transport);
+  transport.subscribe = (id, token) => { subscribe(id, token); queueMicrotask(() => pushBag(id === CID ? [...bag.values()] : [], true)); };
   return { relay, broker, pushBag, reads: () => reads };
 }
 
@@ -199,13 +206,11 @@ const leanBody = () => ({ character: { charId: CID }, derived: {}, world: WORLD,
 const stateReads = (browser, view = '') => browser.requests.filter(url => url.startsWith(`/api/state${view}`)).length;
 // Entry as the page runs it; Native answers the stream's SUB with a full and the bag detail before the hydrate read answers.
 async function enterGame() {
-  const { broker, pushBag, reads } = rig();
+  const { broker, pushBag, reads } = rig(BAG);
   const browser = page(broker);
   const entering = browser.context.enter();
-  await flush(); await flush();
+  await flush(); await flush(); await flush();
   assert.equal(browser.sources.length, 1, 'entry opened one state stream');
-  pushBag(BAG, true);
-  await flush();
   const finish = async () => {
     if (stateReads(browser, '?view=lean')) browser.lean(leanBody());
     await entering;
@@ -250,7 +255,8 @@ test('an item first seen on the push and five inventory tab clicks keep the cate
     assert.deepEqual(browser.counts(), { ...expected(all), total: `${all.length} 種` }, `tab click ${i}`);
   }
   assert.equal(stateReads(browser), before, 'tab clicks read no /api/state');
-  assert.equal(browser.sources.length, 11, 'each tab change reopens the stream (P-INTEREST scope, listed in STATUS)');
+  // Each switch to the inventory tab reopens the stream (interest in the URL; P-INTEREST scope, listed in STATUS).
+  assert.equal(browser.sources.filter(source => source.url.includes('interest=INVENTORY_PAGE')).length, 5);
   assert.equal(reads(), 0, 'the broker served the bag from the relay mirror');
   close();
 });
