@@ -1,12 +1,12 @@
-// G8L-211: end-to-end latency harness for the state push path with simulated input: a loopback TCP hub
-// (stand-in for the map-server on 39112), the real TcpHubTransport/PaNotifyRelay/StateSseBroker, a real HTTP
+// G8L-211: end-to-end latency harness for the state push path with simulated input: the shared FakeHub Native
+// model on loopback TCP (stand-in for the map-server on 39112), the real TcpHubTransport/PaNotifyRelay/StateSseBroker, a real HTTP
 // SSE response, the real UDP result-wake receiver and the browser-side StateDelta client. Per-hop times come
 // from the broker trace and from timestamps taken at each boundary.
 import { readFileSync } from 'node:fs';
 import { createSocket } from 'node:dgram';
 import { createServer, get } from 'node:http';
-import { createServer as createTcpServer } from 'node:net';
 import vm from 'node:vm';
+import { FakeHub, serveFakeHubWire } from './g211-notify-fixtures.mjs';
 import { createCommandResultWakeReceiver } from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
 import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
@@ -26,26 +26,9 @@ const freeUdpPort = async () => {
 };
 
 export async function createLatencyRig({ loadMs = 150, wakeLoadIntervalMs = 200, minimumLoadIntervalMs = 1000, clientCallbacks = {} } = {}) {
-  let seq = 0, hubSocket = null;
-  const hub = createTcpServer((socket) => {
-    hubSocket = socket;
-    socket.setNoDelay(true);
-    socket.setEncoding('utf8');
-    let buffer = '';
-    socket.on('data', (chunk) => {
-      buffer += chunk;
-      for (let i = buffer.indexOf('\n'); i >= 0; i = buffer.indexOf('\n')) {
-        const line = buffer.slice(0, i);
-        buffer = buffer.slice(i + 1);
-        if (/^(SUB|RESUME) 7 /.test(line)) {
-          seq += 1;
-          socket.write(JSON.stringify({ v: 1, t: 'full', cid: 7, epoch: 'h1', seq, ts: Date.now(), r: 'sub', f: { phase: 'AUTO_FARM', hp: [100, 100], map: 'field', x: 1, y: 1 } }) + '\n');
-        }
-      }
-    });
-    socket.on('error', () => {});
-  });
-  const hubPort = await listen(hub);
+  const fakeHub = new FakeHub({ epoch: 'h1', f: { phase: 'AUTO_FARM', hp: [100, 100], map: 'field', x: 1, y: 1 } });
+  const hub = await serveFakeHubWire(fakeHub);
+  const hubPort = hub.address().port;
   const transport = new TcpHubTransport({ port: hubPort });
   transport.start();
   const relay = new PaNotifyRelay({ transport });
@@ -106,14 +89,12 @@ export async function createLatencyRig({ loadMs = 150, wakeLoadIntervalMs = 200,
   return {
     arrivals, samples, broker,
     // Native emits any delta (no wait for the browser).
-    emitDelta(f) { seq += 1; hubSocket.write(JSON.stringify({ v: 1, t: 'delta', cid: 7, epoch: 'h1', seq, ts: Date.now(), u: 'imm', r: 'X', f }) + '\n'); },
+    emitDelta(f) { fakeHub.push(7, f); },
     // Native emits a delta carrying `ts`; resolves with its arrival at the browser.
     async hubDelta(f) {
-      seq += 1;
-      const ts = Date.now(), mine = seq;
-      hubSocket.write(JSON.stringify({ v: 1, t: 'delta', cid: 7, epoch: 'h1', seq: mine, ts, u: 'imm', r: 'X', f }) + '\n');
+      const sent = fakeHub.push(7, f), mine = sent.at(-1).seq;
       const hit = await waitFor((a) => a.type === 'delta' && a.data.seq === mine);
-      return { ts, rx: hit.at, applyMs: hit.applyMs };
+      return { ts: sent[0].ts, rx: hit.at, applyMs: hit.applyMs };
     },
     // The map-server reports a command result over UDP; resolves with the time until a state frame read after it reaches the browser.
     async wake({ hint = true, characterId = null } = {}) {
@@ -128,7 +109,7 @@ export async function createLatencyRig({ loadMs = 150, wakeLoadIntervalMs = 200,
     async close() {
       request.destroy(); udp.close(); receiver.close();
       for (const viewer of [...broker.viewers]) broker.close(viewer);
-      transport.stop(); hubSocket?.destroy();
+      transport.stop(); for (const socket of hub.sockets) socket.destroy();
       http.closeAllConnections?.();
       await Promise.all([new Promise((r) => http.close(r)), new Promise((r) => hub.close(r))]);
     },
