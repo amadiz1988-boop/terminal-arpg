@@ -4937,9 +4937,13 @@ function loopbackRequest(request) {
 const PLAYER_REFUSAL_CODES = new Set([
   'WORLD_MAP_TELEPORT_COOLDOWN', 'WORLD_MAP_BUSY', 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'SERVER_AGENT_REQUIRED',
   'revision_conflict', 'farm_activation_settling', 'task_already_active', 'agent_quarantined', 'not_resident',
+  'LEVEL_TOO_LOW', 'INSUFFICIENT_ZENY', 'PLAYER_STATE_UNAVAILABLE', 'ALREADY_ON_TARGET_MAP', 'FARM_MAP_NOT_ELIGIBLE',
+  'MANUAL_TRAVEL_STOP_UNCONFIRMED', 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT',
 ]);
+// The code is the message's first word: INSUFFICIENT_ZENY carries "required=… current=…" after it, which stays off the wire.
 function playerRefusalCode(error, status) {
-  return status >= 400 && status < 500 && PLAYER_REFUSAL_CODES.has(error?.message) ? { code: error.message } : {};
+  const code = String(error?.message ?? '').split(' ', 1)[0];
+  return status >= 400 && status < 500 && PLAYER_REFUSAL_CODES.has(code) ? { code } : {};
 }
 // END PLAYER_REFUSAL_CODES
 function publicErrorMessage(error) {
