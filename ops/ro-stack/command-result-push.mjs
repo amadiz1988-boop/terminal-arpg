@@ -11,7 +11,7 @@ import { AUCTION_ACTIONS } from './dashboard/auction-contract.mjs';
 import { GACHA_ACTIONS } from './gacha-transaction.mjs';
 
 export const COMMAND_PUSH_TTL_MS = 150_000;
-const REGISTER_REJECT_LOG_MAX = 32; // log lines only; metrics.registerRejected keeps counting
+const REGISTER_REJECT_LOG_MAX = 32; // log lines per TTL window only; metrics.registerRejected keeps counting
 export const COMMAND_LINE_MAX_BYTES = 4096;
 export const COMMAND_RECEIPT_MAX_BYTES = 3584;
 const STORAGE_OMIT_KEYS = Object.freeze(['inventoryBefore', 'inventoryAfter', 'storageBefore', 'storageAfter', 'reconciliation']);
@@ -86,7 +86,7 @@ export function createCommandResultPush({ sql, broker, receiptActions = STATIC_R
   let count = 0;
   const metrics = { registered: 0, registerRejected: 0, expired: 0, wakes: 0, queries: 0, rows: 0, frames: 0,
     receiptTruncated: 0, unregisteredReasons: 0, errors: 0 };
-  let rejectLogged = 0;
+  let rejectLogged = 0, rejectWindowAt = 0;
   const active = () => (broker.settings?.commandSource ?? 'web') !== 'native';
   const viewers = (cid) => [...(broker.byCharacter?.get(cid) ?? [])].filter((viewer) => viewer.delta && !viewer.closed);
   const classify = (row) => commandOutcome(row, { onUnregistered: (reason) => {
@@ -115,6 +115,7 @@ export function createCommandResultPush({ sql, broker, receiptActions = STATIC_R
     if (count >= globalLimit) for (const other of [...inflight.keys()]) prune(other, now);
     if ((inflight.get(cid)?.size ?? 0) >= perCharacterLimit || count >= globalLimit) {
       metrics.registerRejected += 1;
+      if (now - rejectWindowAt >= ttlMs) { rejectWindowAt = now; rejectLogged = 0; } // the cap renews once per TTL window
       if (rejectLogged < REGISTER_REJECT_LOG_MAX) { rejectLogged += 1; log(`COMMAND_PUSH_REGISTER_REJECTED ${JSON.stringify({ characterId: cid, perCharacter: inflight.get(cid)?.size ?? 0, total: count })}`); }
       return false;
     }

@@ -17,8 +17,13 @@ const MUTANTS = [
   ['GET route returns the view', 'dashboard.mjs', 'G211_DASHBOARD', PUSH, 'command: await getOwnershipCommandView(', 'command: await getOwnershipCommand('],
   ['internal callers keep the parsed reader', 'dashboard.mjs', 'G211_DASHBOARD', INTERNAL, 'const getOwnershipCommand = readOwnershipCommand;', 'const getOwnershipCommand = getOwnershipCommandView;'],
   ['QUEUED/ACCEPTED(NULL) not pushed', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, "const quiet = row.status === 'QUEUED' || (row.status === 'ACCEPTED' && row.reasonCode === null);", 'const quiet = false;'],
-  ['(status, reason) dedupe', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (!quiet && (entry.lastSent?.status !== row.status || entry.lastSent?.reason !== row.reasonCode)) {', 'if (!quiet) {'],
-  ['terminal leaves the list', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (isTerminalOutcome(classify(row))) settle(row);\n    }', 'classify(row);\n    }'],
+  ['(status, reason) dedupe', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, '(entry.lastSent?.status !== row.status || entry.lastSent?.reason !== row.reasonCode)', 'true'],
+  ['terminal leaves the list', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (isTerminalOutcome(outcome)) settle(row);', ''],
+  ['m1 rank guard (a lower rank never overwrites)', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'rank >= (entry.rank ?? 0) && ', ''],
+  ['m3 register-rejected log written', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (rejectLogged < REGISTER_REJECT_LOG_MAX) {', 'if (false) {'],
+  ['m3 register-rejected log capped', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (rejectLogged < REGISTER_REJECT_LOG_MAX) {', 'if (true) {'],
+  ['m3 log cap renews per TTL window', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, '{ rejectWindowAt = now; rejectLogged = 0; }', '{ rejectWindowAt = now; }'],
+  ['m4 V2 read limited to its character', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'charId !== null && `c.char_id=${Number(charId)}`', 'false'],
   ['0 viewers → 0 reads', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'const viewers = (cid) => [...(broker.byCharacter?.get(cid) ?? [])].filter((viewer) => viewer.delta && !viewer.closed);', 'const viewers = () => [{ accountId: 0 }];'],
   ['wakes during a query fold into one', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'if (state) { state.again = true; return state.running; }', 'if (state) return query([...(prune(cid)?.keys() ?? [])], cid);'],
   ['receipt whitelist (TP null)', 'command-result-push.mjs', 'G211_CMD_PUSH', PUSH, 'const allowed = receiptActions instanceof Set ? receiptActions.has(row.action) : receiptActions.includes(row.action);', 'const allowed = true;'],
@@ -31,9 +36,10 @@ const MUTANTS = [
   ['relay R1 ignores awaitingFull/gone', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, "if (this.commandSource === 'web' || !validCommandFrame(event, channel.cid))", "if (channel.awaitingFull || channel.gone || this.commandSource === 'web' || !validCommandFrame(event, channel.cid))"],
   ['relay R1 shape check', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, 'COMMAND_STATUSES.has(event.command.status) && Buffer.byteLength(JSON.stringify(event)) <= 4096', 'true'],
   ['relay default web drops Native', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, "commandSource = 'web' })", "commandSource = 'both' })"],
-  ['broker marks dropped command', 'state-sse.mjs', 'G211_STATE_SSE', REPLAY, "if ((event.type === 'command' || event.type === 'service') && viewer.congested) viewer.commandReplayNeeded = true;", ''],
-  ['cr sent once', 'state-sse.mjs', 'G211_STATE_SSE', REPLAY, '))) viewer.commandReplayNeeded = false;', ')));'],
-  ['broker passes commandSource to relay', 'state-sse.mjs', 'G211_STATE_SSE', PUSH, 'this.relay?.setCommandSource?.(this.settings.commandSource);', ''],
+  // The cr mark lives in state-sse-helpers.mjs: its mutant is spliced into a state-sse copy (see below).
+  ['broker marks dropped command', 'state-sse-helpers.mjs', 'G211_STATE_SSE', REPLAY, "if (event.type === 'command' || event.type === 'service') viewer.commandReplayNeeded = true;", ''],
+  ['cr sent once', 'state-sse-helpers.mjs', 'G211_STATE_SSE', REPLAY, 'export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; }', 'export function clearCommandReplay() {}'],
+  ['broker passes commandSource to relay', 'state-sse-helpers.mjs', 'G211_STATE_SSE', PUSH, 'relay?.setCommandSource?.(source);', ''],
   ['stat UNKNOWN_CLOSED is not a rejection', 'persistent-agent/stat-command-queue.mjs', 'G211_STAT_QUEUE', PUSH, "rejected = outcome === 'REJECTED'", "rejected = ['REJECTED', 'CANCELLED'].includes(command.status)"],
   ['outcome: CANCELLED+UNCERTAIN is UNKNOWN_CLOSED', 'dashboard/command-outcome.mjs', 'G211_CMD_OUTCOME', PUSH, "UNCERTAIN_REASONS.has(reason) ? 'UNKNOWN_CLOSED' : 'REJECTED'", "'REJECTED'"],
 ];
@@ -53,8 +59,13 @@ try {
   MUTANTS.forEach(([name, rel, env, tests, find, replace], index) => {
     const file = src(rel), text = readFileSync(file, 'utf8');
     if (text.split(find).length !== 2) throw new Error(`mutation anchor not unique: ${name}`);
-    const copy = join(dir, `m${index}-${rel.replaceAll('/', '_')}`);
+    let copy = join(dir, `m${index}-${rel.replaceAll('/', '_')}`);
     writeFileSync(copy, absolutize(text.replace(find, () => replace), file));
+    if (rel === 'state-sse-helpers.mjs') { // a state-sse copy that imports the mutated helpers
+      const sse = src('state-sse.mjs'), host = join(dir, `m${index}-state-sse.mjs`);
+      writeFileSync(host, absolutize(readFileSync(sse, 'utf8'), sse).replace(pathToFileURL(file).href, pathToFileURL(copy).href));
+      copy = host;
+    }
     const result = run(tests, { [env]: pathToFileURL(copy).href });
     const killed = result.status !== 0;
     if (!killed) survived += 1;
