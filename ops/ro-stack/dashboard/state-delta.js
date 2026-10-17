@@ -153,8 +153,10 @@
         if (this.readyState === 2) return;
         if (!response.ok) {
           await response.body?.cancel();
+          // x-ro-admission: 1 marks a 503/429 of the connect gate (its Retry-After is the whole wait, see createResubscriber).
           throw Object.assign(new Error('state_stream_http'), {status: response.status,
-            retryAfterMs: response.status === 503 || response.status === 429 ? retryAfterMs(response.headers.get('retry-after')) : 0});
+            retryAfterMs: response.status === 503 || response.status === 429 ? retryAfterMs(response.headers.get('retry-after')) : 0,
+            admission: response.headers.get('x-ro-admission') === '1'});
         }
         if (!response.headers.get('content-type')?.includes('text/event-stream')) throw new Error('state_stream_content_type');
         this.readyState = 1;
@@ -402,18 +404,29 @@
   // (a server or proxy that accepts and drops at once) goes straight to the backoff, so a flapping stream is never retried faster
   // than the 1 s step. From then on a doubling backoff (base..cap) plus 0..50% jitter, only while the tab is visible; a hidden tab
   // stops and resumes with a fresh immediate try. A Retry-After is the floor of the wait plus the same 0..50% jitter (the jitter
-  // never goes past capMs). Never polls /api/state. reset() (a full arrived, or the page reconnects at once itself) forgets the
-  // backoff; the first reset() after a drop (or closed()) is when the connection came back. createConnectionLock mirrors the
-  // immediate-try rule for its attempt count.
-  function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, firstMs = 100, baseMs = 1000, capMs = 30_000, stableMs = 10_000 }) {
-    let attempt = 0, timer = null, paused = false, retryAt = 0, down = false, upAt = -Infinity;
+  // never goes past capMs). A Retry-After of the connect gate (admission: the 503/429 carried x-ro-admission) is the whole wait,
+  // without the backoff: the gate knows when it has room; an unmarked one (DB_QUEUE_FULL, ...) keeps the backoff as the floor.
+  // notAfter (ms left before the lock sends the player to the login page): no try is scheduled later than notAfter minus
+  // lastTryMs (the 1.5 s the server may wait for a Native full + 1 s) minus 0..spreadMs, so the last try can still unlock the
+  // screen and tabs dropped together do not make it at the same instant; when that is not in the future nothing is scheduled
+  // (null) and the deadline decides. Never polls /api/state. reset() (a full arrived, or the page reconnects at once itself)
+  // forgets the backoff; the first reset() after a drop (or closed()) is when the connection came back. createConnectionLock
+  // mirrors the immediate-try rule for its attempt count.
+  function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, firstMs = 100, baseMs = 1000, capMs = 30_000, stableMs = 10_000, lastTryMs = 2500, spreadMs = 500 }) {
+    let attempt = 0, timer = null, paused = false, retryAt = 0, down = false, upAt = -Infinity, marked = false, deadlineAt = Infinity;
     const arm = () => {
       const jitter = random();
       const wait = attempt === 0 ? firstMs * jitter : baseMs * 2 ** (attempt - 1) * (1 + 0.5 * jitter);
       attempt += 1;
       const floor = Math.max(0, retryAt - now());
       // The cap applies to the wait including jitter (never above capMs); a Retry-After above the cap still holds.
-      const delay = Math.max(Math.min(capMs, Math.round(wait)), floor && Math.max(floor, Math.min(capMs, Math.round(floor * (1 + 0.5 * jitter)))));
+      const after = floor && Math.max(floor, Math.min(capMs, Math.round(floor * (1 + 0.5 * jitter))));
+      let delay = marked && floor ? after : Math.max(Math.min(capMs, Math.round(wait)), after);
+      if (Number.isFinite(deadlineAt)) {
+        const latest = deadlineAt - now() - lastTryMs - Math.round(spreadMs * random());
+        if (latest <= 0) return null;
+        delay = Math.min(delay, latest);
+      }
       timer = setTimer(() => {
         timer = null;
         if (!isVisible()) { paused = true; return; }
@@ -422,11 +435,14 @@
       return delay;
     };
     return {
-      // The stream degraded (again): schedule the next reopen, or wait for the tab to become visible.
-      start(retryAfterMs = 0) {
+      // The stream degraded (again): schedule the next reopen (its delay; null: none before the deadline), or wait for the tab
+      // to become visible.
+      start(retryAfterMs = 0, { admission = false, notAfter = Infinity } = {}) {
         // The first drop since the connection came back: no immediate try if it lasted less than stableMs.
         if (!down) { down = true; if (now() - upAt < stableMs) attempt = 1; }
         retryAt = now() + Math.max(0, retryAfterMs);
+        marked = admission === true;
+        deadlineAt = now() + notAfter;
         clearTimer(timer); timer = null; paused = false;
         if (!isVisible()) { paused = true; return 0; }
         return arm();
@@ -435,12 +451,13 @@
       // The page closed (or has not yet opened) its stream itself, as a lock.lost() without start() (service pages): the next
       // reset() is the connection coming back.
       closed() { down = true; },
+      // Back from hidden on a page that is not locked: no deadline is running.
       visible() {
         if (!paused) return 0;
-        paused = false; attempt = 0;
+        paused = false; attempt = 0; deadlineAt = Infinity;
         return arm();
       },
-      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0; if (down) { down = false; upAt = now(); } },
+      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0; marked = false; deadlineAt = Infinity; if (down) { down = false; upAt = now(); } },
       retryRemaining: () => Math.max(0, retryAt - now()),
       waiting: () => timer !== null || paused,
     };
@@ -451,9 +468,10 @@
   // `down`/`upAt` mirror createResubscriber (which is told the same events: lost() with start() or closed(), restored()/resume()
   // with reset()), so the count knows whether the try scheduled after a drop is the uncounted immediate one.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
-    let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity;
+    let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, deadlineAt = 0;
     const arm = () => {
       clearTimer(timer);
+      deadlineAt = now() + deadlineMs;
       timer = setTimer(() => { timer = null; if (locked && isVisible()) { expired = true; onTimeout(); } }, deadlineMs);
     };
     const up = () => { if (down) { down = false; upAt = now(); } };
@@ -495,7 +513,28 @@
       },
       isLocked: () => locked,
       isExpired: () => expired,
+      // Milliseconds before onTimeout(); Infinity while no deadline runs (not locked, or locked in a hidden tab).
+      remaining: () => (timer === null ? Infinity : Math.max(0, deadlineAt - now())),
       attempts: () => attempts,
+    };
+  }
+
+  // G8L-211 C1: a quest page full read the connect gate turned away (busy(retryAfterMs): a marked 503/429) or that came back
+  // still loading (pending(): pushPending) is read again on a push, never on a timer: push(type) is true for the first push
+  // event at or after the Retry-After (any type), or for the next full (pending). At most `max` re-reads until reset() (a read
+  // that applied, or the player opening the page again).
+  function createQuestReread({ now = () => Date.now(), max = 2 } = {}) {
+    let left = max, due = null, fullOnly = false;
+    const wait = (at, onFull) => { if (left <= 0) return false; due = at; fullOnly = onFull; return true; };
+    return {
+      busy: (retryAfterMs) => wait(now() + Math.max(0, Number(retryAfterMs) || 0), false),
+      pending: () => wait(now(), true),
+      push(type) {
+        if (due === null || now() < due || (fullOnly && type !== 'full')) return false;
+        due = null; left -= 1;
+        return true;
+      },
+      reset() { left = max; due = null; fullOnly = false; },
     };
   }
 
@@ -675,5 +714,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, createQuestReread, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

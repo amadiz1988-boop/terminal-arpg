@@ -168,7 +168,9 @@ test('texts: title, subtitle and login message are exactly the ruling (code poin
   assert.ok(msg.includes('\uFF0C'));
 });
 
-test('lock: first retry 0..100 ms, then backoff doubles 1,2,4,8,16 and caps at 30 s, each +0..50% jitter; zero polling in between', () => {
+// G8L-211 C1: while locked no try is scheduled later than the 30 s deadline minus 2.5 s (minus a 0..0.5 s spread), so the
+// backoff steps past that are cut to the last try before the deadline.
+test('lock: first retry 0..100 ms, then backoff doubles 1,2,4,8,16, each +0..50% jitter, never past the deadline minus 2.5 s; zero polling in between', () => {
   const h = fixture();
   h.fire('full', FULL);
   h.streams.at(-1).onerror();
@@ -181,11 +183,12 @@ test('lock: first retry 0..100 ms, then backoff doubles 1,2,4,8,16 and caps at 3
     h.streams.at(-1).onerror();
   }
   assert.ok(delays[0] >= 0 && delays[0] <= 100, `attempt 1 is immediate: ${delays[0]}`);
+  const lastTry = 30_000 - 2500;
   delays.slice(1).forEach((ms, i) => {
-    const base = Math.min(30_000, 1000 * 2 ** i);
-    assert.ok(ms >= base && ms <= Math.min(30_000, base * 1.5), `attempt ${i + 2}: ${ms} in [${base}, ${Math.min(30_000, base * 1.5)}]`);
+    const base = Math.min(30_000, 1000 * 2 ** i), low = Math.min(base, lastTry - 500 - 100), high = Math.min(base * 1.5, lastTry);
+    assert.ok(ms >= low && ms <= high, `attempt ${i + 2}: ${ms} in [${low}, ${high}]`);
   });
-  assert.ok(delays[6] >= 30_000 && delays.every((ms) => ms <= 30_000), 'the whole wait including jitter is capped at 30 s');
+  assert.ok(delays[6] >= lastTry - 600 && delays.every((ms) => ms <= lastTry), 'no try later than the deadline minus 2.5 s');
   assert.deepEqual(h.refreshes, []);
 });
 
@@ -422,14 +425,19 @@ test('lock: api() refuses a GET /api/state while locked (belt for any other read
 test('login: a non-network initial-entry error keeps its own message; network/timeout/5xx use the down message', async () => {
   const m = appSource.match(/\.catch\(\(error\) => \{\s*setAuthLoading\(false\);[\s\S]*?\n\}\);/)?.[0];
   assert.ok(m, 'initial entry catch');
-  for (const [error, down] of [[Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' }), true], [Object.assign(new Error('x'), { status: 503 }), true], [new TypeError('f'), true], [new Error('角色資料尚未完整，請重試登入'), false]]) {
+  // G8L-211 C1: a 503 of the Dashboard itself (JSON) is busy, not down; a non-JSON 503 (a proxy) and other 5xx stay down.
+  const busyFn = appSource.slice(appSource.indexOf('function loginServerBusy('), appSource.indexOf('\n}\n', appSource.indexOf('function loginServerBusy(')) + 2);
+  for (const [error, down] of [[Object.assign(new Error('x'), { code: 'SERVER_UNREACHABLE' }), true], [Object.assign(new Error('x'), { status: 502 }), true],
+    [Object.assign(new Error('x'), { status: 503, code: 'NON_JSON_RESPONSE' }), true], [new TypeError('f'), true], [new Error('角色資料尚未完整，請重試登入'), false],
+    [Object.assign(new Error('DB_QUEUE_FULL'), { status: 503, code: 'DB_QUEUE_FULL' }), 'busy']]) {
     const els = new Map();
     const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', disabled: true }).get(s);
     const lights = [];
-    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, setAuthLoading() {}, paintLoginServerStatus: (v) => lights.push(v), LOGIN_DOWN_MESSAGE: 'DOWN', Promise, failure: error });
+    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, setAuthLoading() {}, paintLoginServerStatus: (v) => lights.push(v), LOGIN_DOWN_MESSAGE: 'DOWN', LOGIN_BUSY_MESSAGE: 'BUSY', Promise, failure: error });
+    vm.runInContext(busyFn, c);
     await vm.runInContext(`Promise.reject(failure)${m}`, c);
-    assert.equal($('#authError').textContent, down ? 'DOWN' : error.message);
-    assert.deepEqual(lights, down ? [false] : []);
+    assert.equal($('#authError').textContent, down === 'busy' ? 'BUSY' : down ? 'DOWN' : error.message);
+    assert.deepEqual(lights, down === true ? [false] : []);
   }
 });
 

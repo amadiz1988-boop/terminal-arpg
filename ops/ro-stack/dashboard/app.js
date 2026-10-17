@@ -1495,6 +1495,7 @@ const stateStreamHeld = () => stateStreamSession?.connect?.().resume === true;
 globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', takenOver: () => { if (stateStreamHeld()) stateStreamTakenOver(); } };
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
+const LOGIN_BUSY_MESSAGE = '伺服器忙碌，請稍後再登入';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
 const GAME_ENTRY_TIMEOUT_MS = 8_000;
 const OAUTH_BEGIN_TIMEOUT_MS = 8_000;
@@ -1617,7 +1618,9 @@ const api = async (url, options = {}) => {
     error.status = r.status;
     error.code = data.code ?? serverError;
     error.payload = data;
-    error.retryAfterMs = r.status === 503 ? (globalThis.StateDelta?.retryAfterMs(r.headers.get('retry-after')) ?? 0) : 0;
+    error.retryAfterMs = r.status === 503 || r.status === 429 ? (globalThis.StateDelta?.retryAfterMs(r.headers.get('retry-after')) ?? 0) : 0;
+    // A 503/429 of the connect gate: busy, not broken (its Retry-After is when to come back).
+    error.admission = r.headers.get('x-ro-admission') === '1';
     throw error;
   }
   return data;
@@ -5184,12 +5187,21 @@ const stateStreamResubscribe = globalThis.StateDelta?.createResubscriber({
   setTimer: (fn, ms) => setTimeout(fn, ms),
   clearTimer: (id) => clearTimeout(id),
 });
-function connectionDropped(retryAfterMs = 0) {
+// admission: the 503/429 came from the connect gate (its Retry-After alone sets the wait). The next try is never scheduled so
+// late that its full could miss the 30 s deadline (createResubscriber notAfter).
+function connectionDropped(retryAfterMs = 0, { admission = false } = {}) {
   stateStreamWaiting.cancel();
   if (!connectionLock || connectionLock.isExpired?.() || stateStreamSession.isTaken()) return;
   setInventoryLoading(true);
   connectionLock.lost();
-  stateStreamResubscribe?.start(retryAfterMs);
+  stateStreamResubscribe?.start(retryAfterMs, { admission, notAfter: connectionLock.remaining?.() ?? Infinity });
+}
+// C1: a quest page full read the connect gate turned away (marked 503/429) or that came back still loading (pushPending) is read
+// again on a push of this stream, never on a timer: the first push after its Retry-After, or the next full. At most twice.
+const questReread = globalThis.StateDelta.createQuestReread();
+function rereadQuestOnPush(type) {
+  if (currentWebInterest() !== ObservationInterest.QUEST_PAGE || connectionLock?.isLocked()) return;
+  if (questReread.push(type)) void refresh({ full: true });
 }
 // G8L-211: pushed full/delta apply directly; reconnect carries lastEventId.
 // Set by the apply callbacks below when a pushed frame could not be applied to the screen; read by the stream listeners.
@@ -5230,7 +5242,7 @@ document.addEventListener('visibilitychange', () => {
       const retryRemaining = stateStreamResubscribe?.retryRemaining?.() ?? 0;
       stateStreamResubscribe?.reset();
       connectionLock.resume();
-      if (retryRemaining > 0) stateStreamResubscribe?.start(retryRemaining);
+      if (retryRemaining > 0) stateStreamResubscribe?.start(retryRemaining, { notAfter: connectionLock.remaining?.() ?? Infinity });
       else openStateStream(stateDeltaClient?.lastId() ?? null);
     } else if (!stateStream) stateStreamResubscribe?.visible();
   }
@@ -5253,12 +5265,16 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   const { token, resume } = stateStreamSession.connect();
   setInventoryLoading(true);
   const lastCid = stateDeltaClient?.lastCid();
+  // Locked: how long the server may keep this connect waiting (ms) so the full can still arrive before the 30 s deadline
+  // (1.5 s full wait + 0.2 s network). The server only ever shortens its own queue deadline with it.
+  const deadlineLeft = connectionLock?.isLocked() ? connectionLock.remaining?.() ?? Infinity : Infinity;
   const stream = new ((typeof fetch === 'function' && globalThis.StateDelta?.StateEventSource) || EventSource)(
     `/api/state-stream?view=lean&combat=base&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
       (resume ? '&resume=1' : '') +
       (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
       (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : '') +
-      (connectionLock?.isLocked() || inventoryLoading ? '&full=1' : ''),
+      (connectionLock?.isLocked() || inventoryLoading ? '&full=1' : '') +
+      (Number.isFinite(deadlineLeft) ? `&notAfter=${Math.max(0, Math.round(deadlineLeft - 1700))}` : ''),
   );
   stateStream = stream;
   stateStreamInterest = interest;
@@ -5271,6 +5287,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     try {
       stateDeltaClient?.handle('heartbeat', JSON.parse(event.data));
     } catch {}
+    rereadQuestOnPush('heartbeat');
   });
   // A Native gone is not a disconnect: the stream is live and Native answered that the character is not on the map-server
   // (NOT_RESIDENT: not loaded yet / map-server restarting; FORGET: logged out). Like roBrowser waiting for its map data: no
@@ -5307,6 +5324,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();
         setAfkStatus('待機中');
       }
+      if (stateStream === stream && (type !== 'full' || validFull)) rereadQuestOnPush(type);
     });
   stream.addEventListener('patch', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
@@ -5392,7 +5410,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
     closeStateStream();
-    connectionDropped(error?.status === 503 ? error.retryAfterMs : 0);
+    connectionDropped(error?.retryAfterMs ?? 0, { admission: error?.admission === true });
   };
 }
 function restartStatePolling({ loadQuest = true } = {}) {
@@ -8938,8 +8956,12 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
       );
     if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return false;
     if (!pushed && inventoryLoading) return false;
+    const questPage = full && !pushed && interest === ObservationInterest.QUEST_PAGE;
+    // C1: the server is still loading the quest bundle: keep what is shown and read again after the next full.
+    if (questPage && incoming?.pushPending === true) { questReread.pending(); return false; }
     if (!pushed) incoming = stateDeltaClient?.authoritative(incoming, pushVersion) ?? incoming;
     applyStateBody(incoming);
+    if (questPage) questReread.reset();
     return true;
   } catch (error) {
     if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return false;
@@ -8953,6 +8975,9 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
       showStateStreamTaken(false);
       closeCombatStream();
       applyChatReadiness(false, '請重新登入後使用對話');
+    } else if (error?.admission === true && (error.status === 503 || error.status === 429)) {
+      // C1: the connect gate is busy, the connection is not broken: the light stays; the quest page reads again after Retry-After.
+      if (full && !pushed && currentWebInterest() === ObservationInterest.QUEST_PAGE) questReread.busy(error.retryAfterMs);
     } else {
       // Surfaced, never swallowed: the caller sees `false` and a pushed full keeps the screen locked.
       console.error('state apply failed', error);
@@ -9206,6 +9231,12 @@ function paintLoginServerStatus(ok) {
   $('#loginServerStatus').textContent = ok ? '伺服器正常' : '無法連線';
   $('#loginServerStatus').dataset.state = ok ? 'ok' : 'down';
 }
+// G8L-211 C1: a 503 of the Dashboard itself (a JSON body: DB_QUEUE_FULL, the connect gate, ...) or a 429 of the entry reads means
+// the server is up but busy: the busy text replaces the down message, the light stays as the health check left it and the
+// form keeps its mode (a resume press stays a press without password).
+function loginServerBusy(error) {
+  return error?.code !== 'NON_JSON_RESPONSE' && (error?.status === 503 || error?.serverBusy === true);
+}
 // The login page. `resume` = a valid session exists (back from the 30 s redirect): the form then needs no credentials, so its
 // field validation is off until the press has been answered.
 let sessionResume = false;
@@ -9227,7 +9258,11 @@ async function enter(latencyTrace = null, autoEnter = false) {
   const [session, health] = await Promise.all([
     api('/api/session?view=entry', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS }),
     readLoginHealth(latencyTrace),
-  ]);
+  ]).catch((error) => {
+    // A 429 here is the server turning entries away (busy); the password login's own 429s keep their text.
+    if (error?.status === 429) error.serverBusy = true;
+    throw error;
+  });
   paintLoginServerStatus(health.ok === true);
   applyObservationPolicy(session.observationPolicy);
   authenticated = Boolean(session.account);
@@ -9756,8 +9791,9 @@ async function submitLoginResume() {
     await enter(latencyTrace, true);
   } catch (error) {
     setAuthLoading(false);
-    paintLoginServerStatus(false);
-    $('#authError').textContent = entryErrorMessage(error);
+    const busy = loginServerBusy(error);
+    if (!busy) paintLoginServerStatus(false);
+    $('#authError').textContent = busy ? LOGIN_BUSY_MESSAGE : entryErrorMessage(error);
   } finally {
     submit.disabled = false;
     void completeLatencyInteraction(latencyTrace, { visibleTarget: 'auth' });
@@ -9786,7 +9822,8 @@ $('#loginForm').onsubmit = async (event) => {
   } catch (error) {
     setAuthLoading(false);
     const serverDown = error?.code === 'SERVER_UNREACHABLE' || error?.status >= 500 || error?.name === 'TypeError';
-    if (serverDown) {
+    if (loginServerBusy(error)) $('#authError').textContent = LOGIN_BUSY_MESSAGE;
+    else if (serverDown) {
       paintLoginServerStatus(false);
       $('#authError').textContent = LOGIN_DOWN_MESSAGE;
     } else if (!loginRegister?.handleError(error)) $('#authError').textContent = error.message;
@@ -10472,6 +10509,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       ].includes(nextInterest)
     ) {
       try {
+        if (nextInterest === ObservationInterest.QUEST_PAGE) questReread.reset();
         await refresh({ full: true, latencyTrace });
       } catch (error) {
         if (latencyTrace)
@@ -11360,10 +11398,11 @@ enter(initialEntryTrace).then(
   },
 ).catch((error) => {
   setAuthLoading(false);
-  // Only network / timeout / 5xx mean "server down"; any other failure keeps its own message.
-  const serverDown = error?.code === 'SERVER_UNREACHABLE' || error?.status >= 500 || error?.name === 'TypeError';
+  // Only network / timeout / 5xx mean "server down" (a busy 503/429 is not); any other failure keeps its own message.
+  const busy = loginServerBusy(error);
+  const serverDown = !busy && (error?.code === 'SERVER_UNREACHABLE' || error?.status >= 500 || error?.name === 'TypeError');
   if (serverDown) paintLoginServerStatus(false);
-  $('#authError').textContent = serverDown ? LOGIN_DOWN_MESSAGE : (error?.message || LOGIN_DOWN_MESSAGE);
+  $('#authError').textContent = busy ? LOGIN_BUSY_MESSAGE : serverDown ? LOGIN_DOWN_MESSAGE : (error?.message || LOGIN_DOWN_MESSAGE);
   $('#loginSubmit').disabled = false;
 });
 function setItemActionNotice(message) {

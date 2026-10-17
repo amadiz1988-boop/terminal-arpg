@@ -164,7 +164,9 @@ export class StateSseBroker {
         : [...this.viewers].filter((viewer) => !replaced(viewer)).length >= this.maximumViewers ? 'state_stream_global_limit' : null;
     if (error) {
       this.metrics.rejected += 1;
-      response.writeHead(429, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '30', ...headers });
+      // G8L-211 C1: the account limit frees up as soon as one of its own windows closes; a full server needs a little longer.
+      const global = error === 'state_stream_global_limit';
+      response.writeHead(global ? 503 : 429, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': global ? '5' : '2', ...headers });
       response.end(JSON.stringify({ error }));
       return false;
     }

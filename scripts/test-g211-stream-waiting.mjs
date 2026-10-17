@@ -56,6 +56,7 @@ function browser(initialInterest = 'combat') {
       onTimeout: () => location.assign('/?disconnected=1') });
     const stateStreamResubscribe = StateDelta.createResubscriber({ reopen: () => openStateStream(), isVisible: () => !document.hidden });
     ${extract('connectionDropped')}
+    ${app.includes('function rereadQuestOnPush(') ? 'const questReread = StateDelta.createQuestReread();' + extract('rereadQuestOnPush') : ''}
     const stateDeltaClient = StateDelta.createDeltaClient({ getState: () => lastState,
       apply: p => { lastState = { ...lastState, derived: { ...lastState.derived, ...p.derived } }; },
       fullState: p => { lastState = p; }, reconnect() {} });
