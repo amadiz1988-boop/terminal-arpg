@@ -81,6 +81,7 @@ export function createPlayerCommandCap({ consume, HttpError, store = new Map(), 
     if (!account?.characterId) return;
     if (consume(store, String(account.characterId), PLAYER_COMMAND_WINDOW_MS, PLAYER_COMMAND_MAX)) return;
     log(`[G8L-211] PLAYER_COMMAND_RATE_LIMITED char=${Number(account.characterId)} path=${path}`);
-    throw new HttpError(429, 'PLAYER_COMMAND_RATE_LIMITED', 1);
+    // P-IR-0: coded so the browser can tell the player this one press was not sent.
+    throw new HttpError(429, '操作太快，這次沒有送出', 1, 'PLAYER_COMMAND_RATE_LIMITED');
   };
 }
