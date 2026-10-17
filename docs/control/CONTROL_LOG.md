@@ -1,3 +1,7 @@
+## 2026-10-17 21:43:23 (UTC+8) G8L-211 MERGE START Native PR #68 N-ARRIVE-N1 @ 2e28d3f67d791edfd20fe9a5fdcbd1a3af0c273f (merge commit)
+
+直接傳送抵達後由 Native 開始掛機（先寫 DB 再開始、確認最新指令、受理才作廢舊意圖、TP fence 只 +1）。審查 rv-n68 MINOR 4 → fix-r1（PREPARE 失敗必推 arv、farmRules 走 start_farm 嚴格檢查、旗標名稱）→ rv-n68-r2 CLEAN。離線 41/41、變異 23/23；真 Native：T11×2 PASS、V1 5/5（抵達→AUTO_FARM 2–5 ms）、V6 PASS、V7 已量。I-32（char PREPARE 失敗留 ACCEPTED 列＝永久 fence）為既有問題、不擋，歸 N3-TP。exe 未建置、未部署；部署相依 W2、W-GT、HUNT 開關。
+
 ## 2026-10-17 21:07:26 (UTC+8) G8L-211 MERGE RESULT Web PR #252 MERGED → main bc50a504254b6d7f3c2dc51dda35faa3864f0a86
 
 head 6e7e8fb6（--match-head-commit）。未部署。下一步：P-INVHYDRATE（I-29）、W2 最後同步、整合預演。
