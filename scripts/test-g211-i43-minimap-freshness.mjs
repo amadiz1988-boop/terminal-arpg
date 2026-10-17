@@ -16,6 +16,9 @@ import { full, delta } from './g211-notify-fixtures.mjs';
 
 const read = (file) => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8');
 const app = read('app.js');
+// The real numbers: the client liveness window (app.js) and the server heartbeat cadence (state-sse.mjs default).
+const appHeartbeatMs = Number(/^const stateStreamHeartbeatMs = ([\d_]+);/m.exec(app)?.[1].replaceAll('_', ''));
+const serverHeartbeatMs = Number(/^\s*heartbeatMs = ([\d_]+),/m.exec(readFileSync(new URL('../ops/ro-stack/state-sse.mjs', import.meta.url), 'utf8'))?.[1].replaceAll('_', ''));
 const slice = (start, end) => {
   const from = app.indexOf(start);
   assert.notEqual(from, -1, `app.js has ${start}`);
@@ -56,7 +59,7 @@ function rig() {
     document: { visibilityState: 'visible', hidden: false, body: { children: [] }, addEventListener() {}, querySelector: node },
     authenticated: true, inventoryLoading: false, webViewerId: 'fixture', interest: 'COMBAT_PAGE',
     ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT_PAGE' }, policyForInterest: () => ({ statePollMs: 1000 }),
-    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamSeenStream: null, stateStreamHeartbeatMs: 15_000,
+    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamSeenStream: null, stateStreamHeartbeatMs: appHeartbeatMs,
     nativeLogGeneration: 1, nativeLogCharacterId: 7, nativeLogSyncedAt: 0, renderNativeLogFreshness() {}, combatLogReady: Promise.resolve({ handle: (f) => f.k }),
     lastState: null, mapNames: {}, mapInfoData: null, mapFieldError: '',
     webExperienceTelemetry: { enabled: false, eligible: false, actions: new Set() },
@@ -160,10 +163,12 @@ test('I-43 B: on a healthy stream the banner shows no 資料延遲 and no growin
   const { r } = walk(8000);
   const first = r.banner();
   assert.deepEqual(first, { text: '即時', state: 'live' }, 'right after the deltas the minimap is live');
-  // Standing still: no frames, only the stream heartbeat every 15 s keeps the stream healthy.
+  // Standing still: no frames, only the server heartbeat (state-sse.mjs, every serverHeartbeatMs) keeps the stream live.
   const seen = [];
   for (let i = 0; i < 4; i += 1) {
-    r.time.tick(15_000);
+    r.time.tick(serverHeartbeatMs - 100);
+    seen.push(r.banner()); // just before the next heartbeat
+    r.time.tick(100);
     r.send('heartbeat', { epoch: 'e1', seq: 6 });
     r.time.tick(1_000);
     seen.push(r.banner());
@@ -175,15 +180,15 @@ test('I-43 B: on a healthy stream the banner shows no 資料延遲 and no growin
   assert.deepEqual(new Set(seen.map((b) => b.text)).size, 1, `the shown value does not keep counting up: ${seen.map((b) => b.text).join(' / ')}`);
 });
 
-test('I-43: a silent stream (no frame, no heartbeat for two heartbeats) shows 資料延遲 counted from the last frame and holds the markers', () => {
+test('I-43: a silent stream (no frame, no heartbeat for one liveness window) shows 資料延遲 counted from the last frame and holds the markers', () => {
   const { r } = walk(8000);
   assert.equal(r.selfX(), 105);
-  r.time.tick(29_000);
-  assert.notEqual(r.banner().state, 'stale', 'within two heartbeats the stream is still healthy');
-  r.time.tick(2_000);
+  r.time.tick(appHeartbeatMs - 100);
+  assert.notEqual(r.banner().state, 'stale', 'within the liveness window the stream is still live');
+  r.time.tick(200);
   const b = r.banner();
   assert.equal(b.state, 'stale');
-  assert.equal(b.text, '資料延遲 31.0s', 'age = time since the last frame or heartbeat received on this page');
+  assert.equal(b.text, `資料延遲 ${((appHeartbeatMs + 100) / 1000).toFixed(1)}s`, 'age = time since the last frame or heartbeat received on this page');
   // A re-render while the stream is silent (e.g. map info finished loading) keeps the last markers.
   vm.runInContext('updateMinimapTargets({ ...minimapLive, playerX: 120 }, { combatObserved: true })', r.c);
   assert.equal(r.stale(), true, 'silent stream: players/monsters held, not refreshed');
@@ -194,6 +199,7 @@ test('I-43: a closed stream counts 資料延遲 from the last frame; the next st
   const { r } = walk(300);
   r.time.tick(1_000);
   r.stream().onerror({});
+  assert.deepEqual(r.banner(), { text: '資料延遲 1.0s', state: 'stale' }, 'the SSE drop shows at once (the next 250 ms clock tick)');
   r.time.tick(4_000);
   const b = r.banner();
   assert.equal(b.state, 'stale');
@@ -217,5 +223,44 @@ test('I-43: a frame on the reconnected stream is live even before the lock lifts
   assert.equal(vm.runInContext('connectionLock.isLocked()', r.c), true, 'precondition: still locked when the frame renders');
   assert.equal(r.selfX(), 112, 'the frame that just arrived moves the marker');
   assert.equal(r.stale(), false);
+  assert.deepEqual(r.banner(), { text: '即時', state: 'live' });
+});
+
+// Review MINOR-1 (rv-274): stale gates only the nearby lists. A body without players (the reconnect /api/state read, a
+// POSITION-only body) is not combatObserved and moves the self marker even while the stream is down.
+test('I-43: while the stream is down, a body without the nearby lists still moves the self marker', () => {
+  const { r } = walk(300);
+  r.stream().onerror({});
+  r.time.tick(1_000);
+  assert.equal(r.banner().state, 'stale', 'precondition: the push stream is not live');
+  r.read(300, 120);
+  assert.equal(r.selfX(), 120, 'a body that carries no players is not held by the stale state');
+  assert.equal(r.stale(), false, 'without the nearby lists there is nothing stale to hold');
+});
+
+// Review MINOR-2 (rv-274): the hub drops while the SSE stays open. state-sse.mjs then withholds the heartbeat (a heartbeat
+// vouches for the data); nothing closes the stream, and the watchdog only trips after two windows. The minimap must leave
+// 即時 as soon as one liveness window (C-8: the server heartbeat is well inside it) passes with no heartbeat.
+test('I-43: hub down on an open stream (heartbeats withheld): 資料延遲 after one liveness window, before the watchdog window', () => {
+  assert.ok(serverHeartbeatMs > 0 && serverHeartbeatMs < appHeartbeatMs, `C-8: server heartbeat ${serverHeartbeatMs} ms is inside the ${appHeartbeatMs} ms window`);
+  const { r } = walk(8000);
+  for (let i = 0; i < 3; i += 1) {
+    r.time.tick(serverHeartbeatMs);
+    r.send('heartbeat', { epoch: 'e1', seq: 6 });
+    assert.deepEqual(r.banner(), { text: '即時', state: 'live' }, 'heartbeats at the server cadence keep it live');
+  }
+  // Hub down: the server stops writing heartbeats; the stream stays open.
+  r.time.tick(appHeartbeatMs - 100);
+  assert.equal(r.banner().state, 'live', 'one late heartbeat inside the window is not a delay');
+  r.time.tick(200);
+  assert.equal(vm.runInContext('stateStream?.readyState', r.c), 1, 'precondition: the SSE is still open');
+  assert.equal(vm.runInContext('stateStreamHealthy()', r.c), true, 'precondition: the 2-window watchdog has not tripped yet');
+  assert.deepEqual(r.banner(), { text: `資料延遲 ${((appHeartbeatMs + 100) / 1000).toFixed(1)}s`, state: 'stale' }, 'heartbeat timeout shows at once, not 30 s later');
+  vm.runInContext('updateMinimapTargets({ ...minimapLive, playerX: 130 }, { combatObserved: true })', r.c);
+  assert.equal(r.stale(), true, 'heartbeat timeout: players/monsters held, not refreshed');
+  assert.equal(r.selfX(), 105, 'heartbeat timeout: the last pushed marker is held');
+  // The hub is back: the next heartbeat makes it live again.
+  r.time.tick(1_000);
+  r.send('heartbeat', { epoch: 'e1', seq: 6 });
   assert.deepEqual(r.banner(), { text: '即時', state: 'live' });
 });
