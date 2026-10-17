@@ -115,7 +115,7 @@ test('foreground: one immediate reconnect; a full unlocks and cancels the deadli
   assert.deepEqual(h.refreshes.filter((r) => r.pushed === undefined), [], 'zero polling reads');
 });
 
-test('foreground: if the immediate try fails the 30 s timer restarts from that failure and the backoff restarts at 1 s', () => {
+test('foreground: if the immediate try fails the 30 s timer restarts from that failure and the backoff restarts (1 s, then 2 s)', () => {
   const h = fixture();
   h.fire('full', FULL);
   h.streams.at(-1).onerror();
@@ -129,7 +129,12 @@ test('foreground: if the immediate try fails the 30 s timer restarts from that f
   assert.equal(resumeDeadline.live, false, 'the old timer is replaced');
   assert.equal(h.deadline().length, 1, 'exactly one 30 s timer, restarted at the failure');
   const retry = h.timers.at(-1);
+  // The foreground try was the immediate one: no second 0..100 ms try (G8L-211 W1 review MINOR-2/4).
   assert.ok(retry.live && retry.ms >= 1000 && retry.ms <= 1500, `backoff restarted at 1 s (+jitter): ${retry.ms}`);
+  retry.fn(); h.streams.at(-1).onerror();
+  const next = h.timers.at(-1);
+  assert.ok(next.live && next.ms >= 2000 && next.ms <= 3000, `then 2 s (+jitter): ${next.ms}`);
+  assert.equal(h.deadline().length, 1, 'that failure does not restart the deadline again');
   assert.deepEqual(h.assigned, []);
   h.deadline()[0].fn();
   assert.deepEqual(h.assigned, ['/?disconnected=1'], 'the restarted deadline still redirects after 30 s');
