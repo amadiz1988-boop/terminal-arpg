@@ -392,7 +392,7 @@ test('existing API admission handles service_enter before generic NPC payload pa
   assert.ok(source.indexOf("} else if (action === 'service_enter')")<source.indexOf("} else if (action.startsWith('service_')"));
   assert.match(source,/command\.receipt = parseServiceEntryReceipt/);
   for(const name of ['ownershipActions','rolloutGatedActions'])assert.match(source.slice(source.indexOf(`const ${name}`),source.indexOf(']);',source.indexOf(`const ${name}`))),/'service_enter'/);
-  const a=source.indexOf('async function getOwnershipCommand('),b=source.indexOf('\nfunction buildAgentCommandInsertSql',a);// G8L-242 (PR #126, 79ad7b27) inserted buildAgentCommandInsertSql between getOwnershipCommand and queueOwnershipCommand; end the slice there so only getOwnershipCommand is evaluated
+  const a=source.indexOf('async function readOwnershipCommand('),b=source.indexOf('\n// TODO(G8L-211): the manual-travel block',a);// G8L-211 W2-A renamed the server-internal reader (getOwnershipCommand is now its alias, followed by the browser view); end the slice before the alias so only the reader is evaluated
   const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
     sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false,
     AUCTION_ACTIONS,isGachaAction,worldTree:createWorldTreeServer({HttpError:Error}),

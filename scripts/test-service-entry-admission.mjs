@@ -18,6 +18,7 @@ import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
+import { createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
@@ -55,7 +56,7 @@ function database() {
     if (db.fail?.(query)) throw Error('fixture_transport_failure');
     const charId = Number(query.match(/(?:c\.)?char_id=(\d+)/)?.[1]);
     const accountId = Number(query.match(/(?:s\.)?account_id=(\d+)/)?.[1]);
-    const commandId = query.match(/(?:c\.)?command_id='([^']+)'/)?.[1];
+    const commandId = query.match(/(?:c\.)?command_id(?:='| IN \(')([^']+)'/)?.[1]; // G8L-211 W2-A view: command_id IN ('<id>')
     const row = db.rows.get(commandId);
     const owned = row && row.charId === charId && db.owners.get(charId)?.accountId === accountId;
     if (query.startsWith('SELECT c.payload_hash')) return owned ? row.hash : '';
@@ -93,7 +94,9 @@ function database() {
       return '';
     }
     if (query.startsWith('SELECT c.command_id,c.char_id'))
-      return owned ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '', ''].join('\t') : '';
+      return owned ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '',
+        // G8L-211 W2-A command view: the same SELECT carries the receipt hex (9th column).
+        query.includes('HEX(COALESCE(CASE') && row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : ''].join('\t') : '';
     if (query.startsWith('SELECT HEX(')) return owned && row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '';
     if (query.startsWith('SELECT payload_hash')) return row?.hash ?? '';
     throw Error(`Unexpected SQL: ${query}`);
@@ -144,6 +147,7 @@ function dashboard(db = database(), limits = {}) {
       return response;
     },
   };
+  ctx.commandResultPush = createCommandResultPush({ sql: db.sql, broker: ctx.stateSseBroker });
   const api = runInNewContext(`${extracted}\nconst serviceEntryAdmission = createServiceEntryAdmission({HttpError});
     const submitPlayerCommand = createItemActionAdmission({ HttpError, now: playerCommandNow });
     const playerCommandCap = createPlayerCommandCap({ consume: (store, key, windowMs, maximum) => consumeRateLimit(store, key, windowMs, maximum, playerCommandNow()), HttpError, log });
