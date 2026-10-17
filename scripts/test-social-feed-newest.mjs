@@ -506,13 +506,17 @@ async function measure() {
   const voiceConfig = { verified: true, retentionMs: 86400000, ...resolveVoiceLimits({}) };
   const voiceFeedOf = (sqlFn) => createVoiceMessageService({ sql: sqlFn, decodeHexText, voiceRoot: tmpdir(),
     readPublicChatCapability: async () => ({ outbound: true, reason: null }), json: () => {}, fs: {}, runtimeMode: 'isolated-test', config: voiceConfig }).feed;
-  const legacyVoice = (sqlFn) => (viewer) => {
+  const { selectVoiceFeed } = await import(toUrl(join(stack, 'dashboard/voice-message-contract.mjs')));
+  // Pre-S0 voice feed: the three SQL, then the old per-reader parse + selection.
+  const legacyVoice = (sqlFn) => async (viewer) => {
     const since = Date.now() - 30 * 60000;
-    return Promise.all([
+    const [feedOut, blockedOut] = await Promise.all([
       sqlFn(`SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),v.voice_id,v.char_id,v.created_at FROM web_social_voice v FORCE INDEX (created_idx) STRAIGHT_JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.created_at>=${since} AND c.action='social_voice' AND c.command_status='CONFIRMED' AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`),
       sqlFn(`SELECT blocked_char_id FROM web_social_blocks WHERE account_id=${2000000 + viewer} LIMIT 200;`),
       sqlFn(`SELECT v.voice_id,c.command_status,c.reason_code FROM web_social_voice v JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.char_id=${viewer} AND v.created_at>=${since} AND c.command_status='REJECTED' LIMIT 20;`),
     ]);
+    const rows = feedOut.split(/\r?\n/).filter(Boolean).map((line) => { const p = line.split('\t'); return [p[0], p[1], p[2], decodeHexText(p[3]), p[4], p[5], p[6]]; });
+    return selectVoiceFeed(rows, viewer, null, { blocked: new Set(blockedOut.split(/\r?\n/).filter(Boolean).map(Number)), config: voiceConfig, now: Date.now() });
   };
   const voicePaths = { legacy: legacyVoice(exec), current: ((feed) => (viewer) => feed({ accountId: 2000000 + viewer, characterId: viewer }, null))(voiceFeedOf(exec)) };
   const voiceTimes = { legacy: [], current: [] };
