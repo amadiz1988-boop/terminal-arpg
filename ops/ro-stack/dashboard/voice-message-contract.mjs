@@ -200,12 +200,15 @@ export function voiceVisible(event, viewerCharId, blockedCharIds = new Set()) {
 }
 
 const compareKey = (a, b) => a.at - b.at || (a.commandId < b.commandId ? -1 : a.commandId > b.commandId ? 1 : 0);
-export function selectVoiceFeed(rows, viewerCharId, cursorText, {
+export function selectVoiceFeed(rows, viewerCharId, cursorText, options = {}) {
+  return selectVoiceEvents(rows.map((row) => parseVoiceReceipt(row, options.config?.maxDurationMs)), viewerCharId, cursorText, options);
+}
+// The same selection over clips already parsed (G8L-211 S0: one parse per shared read).
+export function selectVoiceEvents(events, viewerCharId, cursorText, {
   blocked = new Set(), config, now, limit = PUBLIC_CHAT_FEED_LIMIT,
 } = {}) {
   const seen = new Set(), visible = [];
-  for (const row of rows) {
-    const event = parseVoiceReceipt(row, config?.maxDurationMs);
+  for (const event of events) {
     if (!event || seen.has(event.commandId) || voiceExpired(event, config, now) ||
         !voiceVisible(event, viewerCharId, blocked)) continue;
     seen.add(event.commandId);
@@ -220,12 +223,15 @@ export function selectVoiceFeed(rows, viewerCharId, cursorText, {
   return {
     reset: !cursor,
     cursor: last ? encodePublicChatCursor(last) : (cursor ? String(cursorText) : PUBLIC_CHAT_EMPTY_CURSOR),
-    // Never the recipient list or another character's id.
-    events: selected.map((event) => ({
-      type: 'voice', channel: 'public', sender: event.sender, message: '語音訊息',
-      at: event.at, commandId: event.commandId, voiceId: event.voiceId, durationMs: event.durationMs,
-      map: event.map, own: event.senderCharId === Number(viewerCharId),
-    })),
+    events: selected.map((event) => projectVoiceEvent(event, viewerCharId)),
+  };
+}
+// Browser event for one visible clip (GET and push). Never the recipient list or another character's id.
+export function projectVoiceEvent(event, viewerCharId) {
+  return {
+    type: 'voice', channel: 'public', sender: event.sender, message: '語音訊息',
+    at: event.at, commandId: event.commandId, voiceId: event.voiceId, durationMs: event.durationMs,
+    map: event.map, own: event.senderCharId === Number(viewerCharId),
   };
 }
 

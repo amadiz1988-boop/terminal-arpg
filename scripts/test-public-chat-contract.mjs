@@ -5,10 +5,11 @@ import {
   GLOBAL_CHAT_ACTION, GLOBAL_CHAT_NATIVE_RECEIPT, enabledChatActions, globalChatCapability,
   GUILD_CHAT_ACTION, GUILD_CHAT_NATIVE_RECEIPT, guildChatCapability,
   normalizePublicChatRequest, partyChatCapability, publicChatCapability, parsePublicChatReceipt,
-  publicChatVisible, selectPublicChatFeed, decodePublicChatCursor, whisperChatCapability,
+  publicChatVisible, selectChatEvents, selectPublicChatFeed, decodePublicChatCursor, whisperChatCapability,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { createSocialFeedReader } from '../ops/ro-stack/dashboard/social-feed-rows.mjs';
 import { readSocialFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
-import { EMOTION_ACTIONS, emotionCapability } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import { EMOTION_ACTIONS, emotionCapability, mergeEmotionEvents } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 
 // G8L-71 authoritative Player public chat (+ G8L-241 whisper): pure contract + extracted route code.
 let checks = 0;
@@ -332,7 +333,15 @@ function routes(env) {
     PUBLIC_CHAT_WINDOW_MINUTES: 30, normalizePublicChatRequest: (b, n) => normalizePublicChatRequest(b, n, true, undefined, on, guildOn),
     publicChatCapability, partyChatCapability, globalChatCapability: (i) => globalChatCapability(i, on),
     guildChatCapability: (i) => guildChatCapability(i, guildOn),
-    selectPublicChatFeed: (r, v, c, l) => selectPublicChatFeed(r, v, c, l, true, undefined, on, guildOn), whisperChatCapability: (i) => whisperChatCapability(i, true),
+    selectChatEvents: (e, v, c, l) => selectChatEvents(e, v, c, l, enabledChatActions(true, undefined, on, guildOn)), whisperChatCapability: (i) => whisperChatCapability(i, true),
+    mergeEmotionEvents, socialFeed: createSocialFeedReader({ sql: async (q) => { env.sql.push(q); return env.rows; },
+      decodeHexText: (h) => Buffer.from(h, 'hex').toString('utf8') }),
+    connectionChatCache: { read: async (a) => {
+      const stateRow = await env.state(Number(a.characterId));
+      const input = { accountId: a.accountId, charId: Number(a.characterId), stateRow, liveStatus: env.live };
+      return { stateRow, ...publicChatCapability(input), party: partyChatCapability(input), whisper: whisperChatCapability(input, true),
+        global: globalChatCapability(input, on), guild: guildChatCapability(input, guildOn) };
+    } },
     readAgentStateRow: async (c) => env.state(c), readPersistentAgentLiveStatusView: async () => env.live,
     enforceSocialRateLimit: (a, k) => { env.rate.push([a, k]); if (env.rateFail) throw new Error('訊息發送過快'); },
     queueOwnershipCommand: async (...a) => { env.queued.push(a); return { commandId: a[2].commandId, status: 'QUEUED' }; },
@@ -411,31 +420,38 @@ await check('submit_guild_queues_social_guild_with_own_rate_key', async () => {
   assert.deepEqual((await r.readPublicChatCapability(account)).guild, { outbound: true, inbound: true, reason: null });
   assert.deepEqual((await routes(baseEnv()).readPublicChatCapability(account)).guild, { outbound: false, inbound: false, reason: 'CAPABILITY_NOT_NATIVE' });
   const hex = Buffer.from(guildReceipt({ charId: 150300, accountId: 6, recipients: [150105, 150300] }), 'utf8').toString('hex').toUpperCase();
-  const genv = { ...baseEnv(), guild: true, rows: [id(3), '150300', '3000', hex, 'social_guild'].join('\t') };
+  const genv = { ...baseEnv(), guild: true, rows: [id(3), '150300', '3000', hex, 'social_guild', 'CONFIRMED', '1', '1'].join('\t') };
   assert.deepEqual((await routes(genv).readPublicChatFeed(account, null)).events.map((e) => [e.commandId, e.channel]), [[id(3), 'guild']]);
   assert.match(genv.sql[0], /c\.action IN \('social_public','social_whisper','social_guild'\)/);
   assert.deepEqual((await routes({ ...baseEnv(), rows: genv.rows }).readPublicChatFeed(account, null)).events, []);
 });
-await check('feed_query_bounded_indexed_and_viewer_scoped', async () => {
+// G8L-211 S0: the SQL is viewer independent (newest window, shared); the viewer rules run in socialRowEligible.
+await check('feed_query_bounded_indexed_viewer_independent', async () => {
   const hex = (t) => Buffer.from(t, 'utf8').toString('hex').toUpperCase();
   const env = baseEnv();
-  env.rows = [[id(1), '150200', '1000', hex(receipt({ charId: 150200, accountId: 5, recipients: [150105] })), 'social_public'].join('\t'),
-    [id(2), '150300', '2000', hex(receipt({ charId: 150300, accountId: 6, recipients: [150999] })), 'social_public'].join('\t'),
-    [id(3), '150200', '3000', hex(whisperReceipt({ charId: 150200, accountId: 5, sender: 'Alice', target: 'TEST_PLAYER', targetCharId: 150105, recipients: [150105] })), 'social_whisper'].join('\t'),
-    [id(4), '150200', '4000', hex(whisperReceipt({ charId: 150200, accountId: 5, sender: 'Alice', target: 'Bob', targetCharId: 150300, recipients: [150300] })), 'social_whisper'].join('\t')].join('\n');
+  const line = (cols, status = 'CONFIRMED', resident = '1', fresh = '1') => [...cols, status, resident, fresh].join('\t');
+  env.rows = [line([id(1), '150200', '1000', hex(receipt({ charId: 150200, accountId: 5, recipients: [150105] })), 'social_public']),
+    line([id(2), '150300', '2000', hex(receipt({ charId: 150300, accountId: 6, recipients: [150999] })), 'social_public']),
+    line([id(3), '150200', '3000', hex(whisperReceipt({ charId: 150200, accountId: 5, sender: 'Alice', target: 'TEST_PLAYER', targetCharId: 150105, recipients: [150105] })), 'social_whisper']),
+    line([id(4), '150200', '4000', hex(whisperReceipt({ charId: 150200, accountId: 5, sender: 'Alice', target: 'Bob', targetCharId: 150300, recipients: [150300] })), 'social_whisper']),
+    // Offline sender: hidden from others; the viewer's own offline line stays; outside the window / NULL result never.
+    line([id(5), '150200', '5000', hex(receipt({ charId: 150200, accountId: 5, recipients: [150105] })), 'social_public'], 'CONFIRMED', '0'),
+    line([id(6), '150105', '6000', hex(receipt({ charId: 150105, accountId: 2000163, recipients: [] })), 'social_public'], 'CONFIRMED', '0'),
+    line([id(7), '150200', '7000', hex(receipt({ charId: 150200, accountId: 5, recipients: [150105] })), 'social_public'], 'CONFIRMED', '1', '0'),
+    line([id(8), '150200', '8000', 'NULL', 'social_public'])].join('\n');
   const r = routes(env);
   const feed = await r.readPublicChatFeed(account, null);
-  assert.deepEqual(feed.events.map((e) => [e.commandId, e.channel]), [[id(1), 'public'], [id(3), 'private']]);
+  assert.deepEqual(feed.events.map((e) => [e.commandId, e.channel]), [[id(1), 'public'], [id(3), 'private'], [id(6), 'public']]);
   const q = env.sql[0];
   assert.match(q, /FORCE INDEX \(ix_agent_command_pending\)/);
   assert.match(q, /c\.command_status='CONFIRMED'/);
   assert.match(q, /INTERVAL 30 MINUTE/);
   assert.match(q, /c\.action IN \('social_public','social_whisper'\)/);
-  assert.match(q, /HEX\(c\.result_json\),c\.action FROM/);
-  assert.match(q, /s\.resident=1 OR s\.char_id=150105/);
-  assert.match(q, /LIMIT 600;$/);
+  assert.match(q, /HEX\(c\.result_json\),c\.action,c\.command_status,IF\(s\.char_id IS NULL,NULL,s\.resident=1\),c\.requested_at>=/);
+  assert.doesNotMatch(q, /150105/);
+  assert.match(q, /ORDER BY c\.confirmed_at DESC,c\.command_id DESC LIMIT 600;$/);
   const hexGlobal = Buffer.from(globalReceipt({ charId: 150300, accountId: 6 }), 'utf8').toString('hex').toUpperCase();
-  const genv = { ...baseEnv(), global: true, rows: [id(3), '150300', '3000', hexGlobal, 'social_global'].join('\t') };
+  const genv = { ...baseEnv(), global: true, rows: line([id(3), '150300', '3000', hexGlobal, 'social_global']) };
   const gfeed = await routes(genv).readPublicChatFeed(account, null);
   assert.deepEqual(gfeed.events.map((e) => [e.commandId, e.channel]), [[id(3), 'global']]);
   assert.match(genv.sql[0], /c\.action IN \('social_public','social_whisper','social_global'\)/);
@@ -489,7 +505,7 @@ const socialRoute = (method, env) => {
     readPublicChatCapability: async () => ({ outbound: true, reason: null, party: partyChatCapability(null), whisper: whisperChatCapability(null, false), global: globalChatCapability(null), guild: guildChatCapability(null) }),
     domainRevisionTracker: { observe: (_c, v) => ({ social: v.social }) },
     submitPublicChat: async (a, b) => { env.submitted = [a, b]; return { commandId: id(9), status: 'QUEUED' }; },
-    withEmotionFeed: (_a, readChat) => readChat, emotionCapability, // G8L-239
+    socialFeed: { db: { sql: async () => '', decodeHexText: (h) => h } }, emotionCapability, // G8L-239; G8L-211 S0 shared reads
     submitEmotion: async (a, b) => { env.emotion = [a, b]; return { commandId: id(8), status: 'QUEUED' }; },
     readSocialEvents: forbidden('readSocialEvents'), productionLegacyOrCapabilityRefusal: forbidden('productionLegacyOrCapabilityRefusal'),
     queueSocialAction: forbidden('queueSocialAction'), readFile: forbidden('social.jsonl'),
@@ -536,7 +552,7 @@ await check('non_public_and_forbidden_inputs_never_reach_queue', async () => {
 await check('route_and_queue_source_contract', () => {
   const get = source.slice(source.indexOf("url.pathname === '/api/social' && request.method === 'GET'"), source.indexOf("url.pathname === '/api/social/voice' && request.method === 'POST'"))
     .replace(/^\s*\/\/.*$/gm, '');
-  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), withEmotionFeed\(account, \(chat\) => readPublicChatFeed\(account, chat\)\)/);
+  assert.match(get, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\), socialFeed\.db, /);
   assert.match(get, /publicText: \{ outbound: capability\.outbound, inbound: true/);
   assert.match(get, /privateText: capability\.whisper,/);
   assert.match(get, /guildText: capability\.guild,/);

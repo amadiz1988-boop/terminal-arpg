@@ -6,10 +6,11 @@ import { createItemActionAdmission } from './item-action-admission.mjs';
 import { join } from 'node:path';
 import {
   VOICE_ACTION, VOICE_BLOCK_LIST_MAX, VOICE_RATE_LIMIT_KEY, VoiceError, isVoiceId, normalizeVoiceReport,
-  normalizeVoiceUpload, parseVoiceReceipt, resolveVoiceConfig, selectOwnVoiceRejections, selectVoiceFeed, validateVoiceData,
+  normalizeVoiceUpload, parseVoiceReceipt, resolveVoiceConfig, selectOwnVoiceRejections, selectVoiceEvents, validateVoiceData,
   voiceByteRange, voiceCapability, voiceErrorBody, voiceExpired, voiceFeatureReason, voiceVisible, VOICE_TYPES,
 } from './dashboard/voice-message-contract.mjs';
 import { PUBLIC_CHAT_WINDOW_MINUTES } from './dashboard/public-chat-contract.mjs';
+import { createSocialVoiceRows } from './dashboard/social-feed-rows.mjs';
 
 export const VOICE_SWEEP_INTERVAL_MS = 60000;
 const VOICE_SWEEP_BATCH = 200;
@@ -112,19 +113,21 @@ export function createVoiceMessageService({
     return [[commandId, charId, at, text, voiceId, storedCharId, createdAt], rest];
   }
 
+  // G8L-211 P-SOCIAL S0: newest window, viewer-independent and shared by concurrent feeds.
+  const voiceRows = createSocialVoiceRows({ sql, decodeHexText, maxDurationMs: config.maxDurationMs,
+    since: () => now() - Math.min(config.retentionMs, PUBLIC_CHAT_WINDOW_MINUTES * 60000) });
   async function feed(account, cursorText) {
     const viewer = charIdOf(account);
     const { capability: open } = await capability(account);
     if (voiceFeatureReason(config)) return { cursor: null, reset: true, events: [], capability: open };
     const since = now() - Math.min(config.retentionMs, PUBLIC_CHAT_WINDOW_MINUTES * 60000);
-    const [output, blocked, own] = await Promise.all([
-      sql(`SELECT ${receiptColumns} FROM web_social_voice v FORCE INDEX (created_idx) STRAIGHT_JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.created_at>=${since} AND c.action='${VOICE_ACTION}' AND c.command_status='CONFIRMED' AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`),
+    const [rows, blocked, own] = await Promise.all([
+      voiceRows(viewer, cursorText),
       blockedSenders(account),
       sql(`SELECT v.voice_id,c.command_status,c.reason_code FROM web_social_voice v JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.char_id=${viewer} AND v.created_at>=${since} AND c.command_status='REJECTED' LIMIT 20;`),
     ]);
-    const rows = lines(output).map((line) => receiptRow(line)[0]);
     return {
-      ...selectVoiceFeed(rows, viewer, cursorText, { blocked, config, now: now() }),
+      ...selectVoiceEvents(rows, viewer, cursorText, { blocked, config, now: now() }),
       rejected: selectOwnVoiceRejections(lines(own).map((line) => line.split('	'))),
       capability: open,
     };

@@ -39,12 +39,13 @@ import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-con
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
-import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions, globalChatCapability, guildChatCapability, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectPublicChatFeed, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
+import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapability, guildChatCapability, normalizePublicChatRequest, partyChatCapability, publicChatCapability, selectChatEvents, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
-import {EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapability} from './dashboard/emotion-contract.mjs';
+import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability, mergeEmotionEvents} from './dashboard/emotion-contract.mjs';
+import {createSocialFeedReader} from './dashboard/social-feed-rows.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -7453,8 +7454,7 @@ async function queueItemAction(account, input) {
 }
 
 // G8L-239 emotes: session-bound social_emotion PA command + Native emotion receipts (emotion-contract.mjs).
-const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER }),
-  withEmotionFeed = createEmotionFeed({ sql, decodeHexText, windowMinutes: PUBLIC_CHAT_WINDOW_MINUTES });
+const submitEmotion = createEmotionSubmit({ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER });
 const allowedSocialChannels = new Set([
   'public',
   'private',
@@ -7554,20 +7554,16 @@ async function submitPublicChat(account, body) {
   }, request.target === null ? { message: request.message } : { target: request.target, message: request.message });
   return { commandId: command.commandId, status: command.status, transport: 'persistent_agent_command' };
 }
-// Inbound reads Native-confirmed receipts of resident senders (plus the viewer)
-// through the (char_id,command_status,requested_at) index, bounded by time.
+// G8L-211 P-SOCIAL S0: inbound chat + emotion is one viewer-independent read of the
+// newest Native-confirmed receipts, shared by concurrent readers; who sees a row is
+// socialRowEligible (resident sender or the viewer, window, action) + the contract
+// selectors, the same rule push uses.
+const socialFeed = createSocialFeedReader({ sql, decodeHexText });
 async function readPublicChatFeed(account, cursorText) {
   const viewer = Number(account.characterId);
-  const output = await sql(
-    `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),c.action FROM persistent_agent_live_status s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${PUBLIC_CHAT_WINDOW_MINUTES} MINUTE WHERE (s.resident=1 OR s.char_id=${viewer}) AND c.action IN (${enabledChatActions().map((action) => `'${action}'`).join(',')}) AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`,
-  );
-  const rows = (output ? output.split(/\r?\n/) : []).filter(Boolean).map((line) => {
-    const [commandId, charId, at, hex, action] = line.split('\t');
-    let text = '';
-    try { text = decodeHexText(hex); } catch { text = ''; }
-    return [commandId, charId, at, text, action];
-  });
-  return selectPublicChatFeed(rows, viewer, cursorText);
+  const rows = await socialFeed.commandRows(viewer, cursorText, enabledChatActions());
+  const chat = selectChatEvents(rows.chat, viewer, cursorText);
+  return rows.emotion ? mergeEmotionEvents(chat, rows.emotion, viewer, cursorText) : chat;
 }
 
 // P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a
@@ -11682,7 +11678,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const [feed, capability] = await Promise.all([
-        readSocialFeed(url.searchParams.get('cursor'), withEmotionFeed(account, (chat) => readPublicChatFeed(account, chat)), { sql, decodeHexText }, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe + emotion feed
+        readSocialFeed(url.searchParams.get('cursor'), (chat) => readPublicChatFeed(account, chat), socialFeed.db, enabledChatActions().includes(GLOBAL_CHAT_ACTION)), // G8L-245: + system feed; G8L-239: global mirror dedupe; G8L-211 S0: shared reads
         readPublicChatCapability(account),
       ]);
       const socialRevision = domainRevisionTracker.observe(account.characterId, {

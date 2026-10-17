@@ -103,14 +103,26 @@ export function emotionVisible(event, viewerCharId) {
 
 const compareKey = (a, b) => a.at - b.at || (a.commandId < b.commandId ? -1 : a.commandId > b.commandId ? 1 : 0);
 
+// Browser event for one visible receipt (GET and push).
+export function projectEmotionEvent(event, viewerCharId) {
+  return {
+    type: 'emotion', channel: 'public', sender: event.sender, emotionId: event.emotionId,
+    message: emotionById(event.emotionId).label, at: event.at, commandId: event.commandId, map: event.map,
+    own: event.senderCharId === Number(viewerCharId),
+  };
+}
+
 // Emotion receipts share the chat cursor key space (confirmed_at, command_id)
 // of persistent_agent_command, so they merge into the chat feed under one
 // cursor. A stream that hit the limit caps the merged window at its last row,
 // so the returned cursor never skips rows of the other stream.
 export function mergeEmotionFeed(chat, rows, viewerCharId, cursorText, limit = PUBLIC_CHAT_FEED_LIMIT) {
+  return mergeEmotionEvents(chat, rows.map((row) => parseEmotionReceipt(row)), viewerCharId, cursorText, limit);
+}
+// The same merge over receipts already parsed (G8L-211 S0: one parse per shared read).
+export function mergeEmotionEvents(chat, events, viewerCharId, cursorText, limit = PUBLIC_CHAT_FEED_LIMIT) {
   const seen = new Set(), visible = [];
-  for (const row of rows) {
-    const event = parseEmotionReceipt(row);
+  for (const event of events) {
     if (!event || seen.has(event.commandId) || !emotionVisible(event, viewerCharId)) continue;
     seen.add(event.commandId);
     visible.push(event);
@@ -118,11 +130,7 @@ export function mergeEmotionFeed(chat, rows, viewerCharId, cursorText, limit = P
   visible.sort(compareKey);
   const cursor = decodePublicChatCursor(cursorText);
   const emotions = (cursor ? visible.filter((event) => compareKey(event, cursor) > 0).slice(0, limit) : visible.slice(-limit))
-    .map((event) => ({
-      type: 'emotion', channel: 'public', sender: event.sender, emotionId: event.emotionId,
-      message: emotionById(event.emotionId).label, at: event.at, commandId: event.commandId, map: event.map,
-      own: event.senderCharId === Number(viewerCharId),
-    }));
+    .map((event) => projectEmotionEvent(event, viewerCharId));
   let merged = [...chat.events, ...emotions].sort(compareKey);
   if (cursor) {
     const caps = [chat.events, emotions].filter((events) => events.length >= limit).map((events) => events.at(-1));
@@ -151,24 +159,5 @@ export function createEmotionSubmit({ readCapability, enforceRateLimit, queueCom
       action: request.action, commandId: request.commandId, expectedRevision: capability.stateRow.revision,
     }, { emotionId: request.emotionId });
     return { commandId: command.commandId, status: command.status, transport: 'persistent_agent_command' };
-  };
-}
-export function emotionFeedSql(viewer, windowMinutes) {
-  return `SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),c.action FROM persistent_agent_live_status s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id AND c.command_status='CONFIRMED' AND c.requested_at>=CURRENT_TIMESTAMP(3)-INTERVAL ${Number(windowMinutes)} MINUTE WHERE (s.resident=1 OR s.char_id=${Number(viewer)}) AND c.action IN ('${EMOTION_ACTION}') AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`;
-}
-// Wraps the chat feed reader; without Native receipts it is the chat reader itself.
-export function createEmotionFeed({ sql, decodeHexText, windowMinutes, nativeReceipt = EMOTION_NATIVE_RECEIPT }) {
-  return (account, readChat) => async (cursorText) => {
-    const chat = await readChat(cursorText);
-    if (!nativeReceipt) return chat;
-    const viewer = Number(account.characterId);
-    const output = await sql(emotionFeedSql(viewer, windowMinutes));
-    const rows = (output ? output.split(/\r?\n/) : []).filter(Boolean).map((line) => {
-      const [commandId, charId, at, hex, action] = line.split('\t');
-      let text = '';
-      try { text = decodeHexText(hex); } catch { text = ''; }
-      return [commandId, charId, at, text, action];
-    });
-    return mergeEmotionFeed(chat, rows, viewer, cursorText);
   };
 }

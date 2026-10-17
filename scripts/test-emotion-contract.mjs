@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  EMOTION_ACTION, EMOTION_ACTIONS, EMOTION_CATALOG, EMOTION_NATIVE_RECEIPT, createEmotionFeed, createEmotionSubmit,
-  emotionCapability, emotionFeedSql, emotionVisible, mergeEmotionFeed, normalizeEmotionRequest, parseEmotionReceipt,
+  EMOTION_ACTION, EMOTION_ACTIONS, EMOTION_CATALOG, EMOTION_NATIVE_RECEIPT, createEmotionSubmit,
+  emotionCapability, emotionVisible, mergeEmotionEvents, mergeEmotionFeed, normalizeEmotionRequest, parseEmotionReceipt,
 } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
-import { PublicChatError, parsePublicChatReceipt, selectPublicChatFeed } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { PublicChatError, parsePublicChatReceipt, selectChatEvents, selectPublicChatFeed } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { createSocialFeedReader } from '../ops/ro-stack/dashboard/social-feed-rows.mjs';
 import { emoteErrorText, emoteReadiness, emoteText, mountEmotePicker } from '../ops/ro-stack/dashboard/chat-emotes.mjs';
 
 // G8L-239 emotes: pure contract, Dashboard wiring and the picker with DOM doubles.
@@ -167,40 +168,47 @@ await check('merge_caps_at_truncated_stream_so_cursor_never_skips', () => {
     [row(2, 2000), row(4, 4000)], 150200, null, 2);
   assert.deepEqual(reset.events.map((e) => e.commandId), [id(3), id(4)]);
 });
-await check('feed_wrapper_is_identity_without_receipt_and_bounded_sql_with_it', async () => {
-  const chat = { reset: true, cursor: 'c', events: [] };
-  const queries = [];
-  const off = createEmotionFeed({ sql: async (q) => queries.push(q), decodeHexText: (h) => h, windowMinutes: 30 });
-  assert.equal(await off(account, async () => chat)(null), chat);
-  assert.equal(queries.length, 0);
+// G8L-211 S0: emotion rows come from the same viewer-independent read as chat (one SQL).
+await check('social_reader_reads_emotion_with_chat_in_one_sql_only_when_open', async () => {
   const hex = (t) => Buffer.from(t, 'utf8').toString('hex').toUpperCase();
-  const on = createEmotionFeed({ sql: async (q) => { queries.push(q); return [id(2), '150200', '2000', hex(receipt({ charId: 150200, recipients: [150105] })), 'social_emotion'].join('\t'); },
-    decodeHexText: (h) => Buffer.from(h, 'hex').toString('utf8'), windowMinutes: 30, nativeReceipt: true });
-  const out = await on(account, async () => selectPublicChatFeed([], 150105, null))(null);
+  const line = [id(2), '150200', '2000', hex(receipt({ charId: 150200, recipients: [150105] })), 'social_emotion', 'CONFIRMED', '1', '1'].join('\t');
+  const decodeHexText = (h) => Buffer.from(h, 'hex').toString('utf8');
+  const queries = [];
+  const off = createSocialFeedReader({ sql: async (q) => { queries.push(q); return line; }, decodeHexText, emotionReceipt: false });
+  const closed = await off.commandRows(150105, null, ['social_public']);
+  assert.equal(closed.emotion, null);
+  assert.deepEqual(closed.chat, []);
+  assert.match(queries[0], /c\.action IN \('social_public'\)/);
+  const on = createSocialFeedReader({ sql: async (q) => { queries.push(q); return line; }, decodeHexText, emotionReceipt: true });
+  const rows = await on.commandRows(150105, null, ['social_public']);
+  const out = mergeEmotionEvents(selectChatEvents(rows.chat, 150105, null), rows.emotion, 150105, null);
   assert.deepEqual(out.events.map((e) => [e.commandId, e.type, e.own]), [[id(2), 'emotion', false]]);
-  const q = queries[0];
-  assert.equal(q, emotionFeedSql(150105, 30));
+  assert.equal(queries.length, 2);
+  const q = queries[1];
   assert.match(q, /FORCE INDEX \(ix_agent_command_pending\)/);
   assert.match(q, /c\.command_status='CONFIRMED'/);
   assert.match(q, /INTERVAL 30 MINUTE/);
-  assert.match(q, /c\.action IN \('social_emotion'\)/);
-  assert.match(q, /s\.resident=1 OR s\.char_id=150105/);
-  assert.match(q, /LIMIT 600;$/);
+  assert.match(q, /c\.action IN \('social_public','social_emotion'\)/);
+  assert.doesNotMatch(q, /150105/); // viewer independent
+  assert.match(q, /ORDER BY c\.confirmed_at DESC,c\.command_id DESC LIMIT 600;$/);
+  // The parsed-event merge is the row merge.
+  assert.deepEqual(mergeEmotionEvents({ reset: true, cursor: 'c', events: [] }, [parseEmotionReceipt(row(3, 3000))], 150105, null),
+    mergeEmotionFeed({ reset: true, cursor: 'c', events: [] }, [row(3, 3000)], 150105, null));
 });
 
 await check('dashboard_wiring_routes_emotion_through_contract_only', async () => {
   const source = await read('ops/ro-stack/dashboard.mjs');
-  assert.match(source, /import \{EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapability\} from '\.\/dashboard\/emotion-contract\.mjs';/);
+  assert.match(source, /import \{EMOTION_ACTIONS, createEmotionSubmit, emotionCapability, mergeEmotionEvents\} from '\.\/dashboard\/emotion-contract\.mjs';/);
   assert.doesNotMatch(source, /allowedEmotionIds/);
   assert.match(source, /for \(const action of \[\.\.\.GACHA_ACTIONS, \.\.\.EMOTION_ACTIONS\]\) ownershipActions\.add\(action\);/);
   assert.match(source, /action === 'resume_paid_farm_switch' \|\| CHAT_ACTIONS\.has\(action\) \|\| EMOTION_ACTIONS\.has\(action\)\) \{\n\s*\/\/ Only trusted server paths/);
   assert.match(source, /createEmotionSubmit\(\{ readCapability: readPublicChatCapability, enforceRateLimit: enforceSocialRateLimit, queueCommand: queueOwnershipCommand, newCommandId: randomUUID, HttpError, serverAgentOwner: SERVER_AGENT_OWNER \}\)/);
-  assert.match(source, /createEmotionFeed\(\{ sql, decodeHexText, windowMinutes: PUBLIC_CHAT_WINDOW_MINUTES \}\)/);
+  assert.match(source, /return rows\.emotion \? mergeEmotionEvents\(chat, rows\.emotion, viewer, cursorText\) : chat;/);
   assert.match(source, /emotion: emotionCapability\(capability\),/);
   assert.match(source, /await \(body\?\.action === 'emotion' \? submitEmotion : submitPublicChat\)\(account, body\)/);
-  // dashboard.mjs keeps CRLF bytes (no whole-file EOL churn).
+  // dashboard.mjs keeps its CRLF bytes (no whole-file EOL churn; main already has some LF-only lines).
   const raw = await readFile('ops/ro-stack/dashboard.mjs', 'utf8');
-  assert.equal((raw.match(/(?<!\r)\n/g) || []).length, 0);
+  assert.ok((raw.match(/\r\n/g) || []).length > 10 * (raw.match(/(?<!\r)\n/g) || []).length);
 });
 
 // Picker with DOM doubles.

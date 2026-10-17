@@ -211,9 +211,13 @@ export function decodePublicChatCursor(text) {
 export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUBLIC_CHAT_FEED_LIMIT,
   whisperReceipt = WHISPER_CHAT_NATIVE_RECEIPT, partyReceipt = PARTY_CHAT_NATIVE_RECEIPT, globalReceipt = GLOBAL_CHAT_NATIVE_RECEIPT,
   guildReceipt = GUILD_CHAT_NATIVE_RECEIPT) {
-  const seen = new Set(), visible = [], actions = enabledChatActions(whisperReceipt, partyReceipt, globalReceipt, guildReceipt);
-  for (const row of rows) {
-    const event = parsePublicChatReceipt(row);
+  return selectChatEvents(rows.map((row) => parsePublicChatReceipt(row)), viewerCharId, cursorText, limit,
+    enabledChatActions(whisperReceipt, partyReceipt, globalReceipt, guildReceipt));
+}
+// The same selection over receipts already parsed (G8L-211 S0: one parse per shared read).
+export function selectChatEvents(events, viewerCharId, cursorText, limit = PUBLIC_CHAT_FEED_LIMIT, actions = enabledChatActions()) {
+  const seen = new Set(), visible = [];
+  for (const event of events) {
     if (!event || seen.has(event.commandId) || !publicChatVisible(event, viewerCharId) ||
         !actions.includes(chatChannels[event.channel].action)) continue;
     seen.add(event.commandId);
@@ -228,12 +232,16 @@ export function selectPublicChatFeed(rows, viewerCharId, cursorText, limit = PUB
   return {
     reset: !cursor,
     cursor: last ? encodePublicChatCursor(last) : (cursor ? String(cursorText) : PUBLIC_CHAT_EMPTY_CURSOR),
-    // Whisper events add the recipient name, which both participants already know.
-    events: selected.map((event) => ({
-      type: 'chat', channel: event.channel, sender: event.sender, message: event.message,
-      at: event.at, commandId: event.commandId, map: event.map,
-      own: event.senderCharId === Number(viewerCharId),
-      ...(event.target ? { target: event.target } : {}),
-    })),
+    events: selected.map((event) => projectChatEvent(event, viewerCharId)),
+  };
+}
+// Browser event for one visible receipt (GET and push). Whisper events add the
+// recipient name, which both participants already know.
+export function projectChatEvent(event, viewerCharId) {
+  return {
+    type: 'chat', channel: event.channel, sender: event.sender, message: event.message,
+    at: event.at, commandId: event.commandId, map: event.map,
+    own: event.senderCharId === Number(viewerCharId),
+    ...(event.target ? { target: event.target } : {}),
   };
 }

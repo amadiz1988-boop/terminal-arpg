@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { performance } from 'node:perf_hooks';
+import { performance, monitorEventLoopDelay } from 'node:perf_hooks';
 import { tmpdir } from 'node:os';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,6 +103,7 @@ function dashboardFeed(sqlFn) {
   const deps = {
     sql: sqlFn, PUBLIC_CHAT_WINDOW_MINUTES: chat.PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions,
     selectPublicChatFeed: chat.selectPublicChatFeed, mergeEmotionFeed: emotion.mergeEmotionFeed,
+    selectChatEvents: chat.selectChatEvents, mergeEmotionEvents: emotion.mergeEmotionEvents,
     createSocialFeedReader: feedModule?.createSocialFeedReader,
   };
   const code = [fn('decodeHexText', false), readerLine, fn('readPublicChatFeed', true),
@@ -350,42 +351,53 @@ async function main() {
   if (flag('measure')) await measure();
 }
 
+// Pre-S0 path (legacy SQL + selector) and the current dashboard code, interleaved in one run.
 async function measure() {
   const V = VIEWERS[0];
   const report = {};
-  for (const [label, rowCount, filler] of [['700rows', 700, 2000], ['50rows', 50, 2000]]) {
+  const { decodeHexText } = dashboardFeed(exec);
+  const paths = { legacy: (viewer) => legacyChatFeed(viewer, null, decodeHexText) };
+  for (const [label, rowCount, filler] of [['700rows', 700, 2000], ['50rows', 50, 2000], ['700rows_31status', 700, 0]]) {
     await reset({ filler });
     await insertCommands(Array.from({ length: rowCount }, (_, i) => ({
       id: uuid(i + 1, 10), sender: SENDERS[i % SENDERS.length], action: 'social_public',
       receipt: publicReceipt(SENDERS[i % SENDERS.length], [V, VIEWERS[1]], 'x' + i), ageSec: rowCount - i,
     })));
-    const { readPublicChatFeed } = dashboardFeed(exec);
-    for (let i = 0; i < 10; i += 1) await readPublicChatFeed({ characterId: V }, null);
-    const times = [];
-    for (let i = 0; i < 200; i += 1) {
+    const current = dashboardFeed(exec);
+    paths.current = (viewer) => current.readPublicChatFeed({ characterId: viewer }, null);
+    const times = { legacy: [], current: [] };
+    for (let i = 0; i < 320; i += 1) for (const name of ['legacy', 'current']) {
       const t0 = performance.now();
-      await readPublicChatFeed({ characterId: V }, null);
-      times.push(performance.now() - t0);
+      await paths[name](V);
+      if (i >= 20) times[name].push(performance.now() - t0);
     }
-    report[label] = { p50: r2(pct(times, 0.5)), p95: r2(pct(times, 0.95)), liveStatusRows: 20 + 10 + 1 + filler };
+    for (const name of ['legacy', 'current'])
+      report[`${label}_${name}`] = { p50: r2(pct(times[name], 0.5)), p95: r2(pct(times[name], 0.95)), liveStatusRows: 20 + 10 + 1 + filler };
     // 500 simultaneous readers (Dashboard restart storm) through the Dashboard pool defaults (8 connections, queue 64).
-    const c = counting(), storm = dashboardFeed(c.sql);
-    const t0 = performance.now(), lat = [];
-    const outcomes = await Promise.allSettled(Array.from({ length: 500 }, (_, i) => {
-      const s = performance.now();
-      return storm.readPublicChatFeed({ characterId: VIEWERS[i % VIEWERS.length] }, null).finally(() => lat.push(performance.now() - s));
-    }));
-    report[label + '_storm500'] = { sql: c.log.length, errors: outcomes.filter((o) => o.status === 'rejected').length,
-      firstError: String(outcomes.find((o) => o.status === 'rejected')?.reason?.message ?? '').slice(0, 80) || null,
-      p50: r2(pct(lat, 0.5)), p95: r2(pct(lat, 0.95)), wallMs: r2(performance.now() - t0) };
-    // Same 500 readers arriving one I/O turn apart (HTTP-like): SQL count stays bounded.
+    for (const name of ['legacy', 'current']) {
+      const c = counting(), fresh = dashboardFeed(c.sql);
+      const read = name === 'legacy' ? (viewer) => legacyChatFeed(viewer, null, decodeHexText).finally(() => c.log.push('legacy'))
+        : (viewer) => fresh.readPublicChatFeed({ characterId: viewer }, null);
+      const loop = monitorEventLoopDelay({ resolution: 1 });
+      loop.enable();
+      const t0 = performance.now(), lat = [];
+      const outcomes = await Promise.allSettled(Array.from({ length: 500 }, (_, i) => {
+        const started = performance.now();
+        return read(VIEWERS[i % VIEWERS.length]).finally(() => lat.push(performance.now() - started));
+      }));
+      loop.disable();
+      report[`${label}_storm500_${name}`] = { sql: c.log.length, errors: outcomes.filter((o) => o.status === 'rejected').length,
+        firstError: String(outcomes.find((o) => o.status === 'rejected')?.reason?.message ?? '').slice(0, 80) || null,
+        p50: r2(pct(lat, 0.5)), p95: r2(pct(lat, 0.95)), wallMs: r2(performance.now() - t0), eventLoopMaxMs: r2(loop.max / 1e6) };
+    }
+    // The same 500 readers arriving one I/O turn apart (HTTP-like): SQL count stays bounded.
     const c2 = counting(), stagger = dashboardFeed(c2.sql), pending = [];
     for (let i = 0; i < 500; i += 1) {
       pending.push(stagger.readPublicChatFeed({ characterId: VIEWERS[i % VIEWERS.length] }, null).catch(() => null));
       await new Promise((resolve) => setImmediate(resolve));
     }
     await Promise.all(pending);
-    report[label + '_staggered500'] = { sql: c2.log.length };
+    report[label + '_staggered500_current'] = { sql: c2.log.length };
   }
   console.log('MEASURE ' + JSON.stringify(report));
   const out = arg('measure-out', '');
