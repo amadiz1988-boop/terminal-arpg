@@ -1,3 +1,7 @@
+## 2026-10-17 21:07:26 (UTC+8) G8L-211 MERGE RESULT Web PR #252 MERGED → main bc50a504254b6d7f3c2dc51dda35faa3864f0a86
+
+head 6e7e8fb6（--match-head-commit）。未部署。下一步：P-INVHYDRATE（I-29）、W2 最後同步、整合預演。
+
 ## 2026-10-17 21:06:49 (UTC+8) G8L-211 MERGE START Web PR #252 P-EQUIP @ 6e7e8fb6dc707a60c2e7cee6b51afb50bf61bdf1 (merge commit, base main 6f2ce3ca)
 
 推送背包欄位轉成網頁形狀（eq→equipped 等）；relay 與前端改整格取代（Native FACT：slot 物件只由 item_json 產生，i/id/n 必送，缺欄＝0）。審查 rv-252（MAJOR 1）→ fix-r1 → rv-252-r2 CLEAN。測試改前 4 FAIL→12/12；變異 5/5。GitHub CI 因帳務額度暫停，本機依 ci.yml 全跑：g211-notify 520/0，KRM 2 失敗為環境（tmp 無 .git／Windows junction，main 同樣）。真 Native 穿脫 10/10 待整合預演（Native 34e87edd）。
