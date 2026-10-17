@@ -1,3 +1,14 @@
+## 2026-10-17 11:58:02 +08:00 | 開始（MERGE START Native #63）| G8L-211 C-3 agent_mode 變化推送到網頁
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5（使用者授權中控自行合併）。
+- Linear 任務：G8L-211。
+- 工作內容：以 merge commit 合併 ghost-island-rathena PR #63 到 Native main（merge-tree --write-tree + commit-tree，一般 push）。
+- 分支與 SHA：fix/G8L-211-service-mode-push head 1ce8e3b5f74d15522067c5e808841312be48c908；Native origin/main 6bd533ae0eb431c3d2e6e21688ae3fd82cbcd105（已是 head 祖先）；merge-tree 無衝突，tree 1d5764e0（= head tree）。
+- 審查：第一輪 opus high FINDINGS（MINOR×2，E:\codex-task-data\rv-native-63-20261017\REPORT.md）→ 修正 1ce8e3b（E:\codex-task-data\native-63-fix-20261017\STATUS.md：ps1 源碼檢查 208 PASS、CRLF 模擬 PASS）→ 第二輪 opus high VERDICT=CLEAN（E:\codex-task-data\rv-native-63-r2-20261017\REPORT.md）。
+- 測試限制：C++ harness 部分 NOT_RUN（見修正 STATUS）；真 Native 重連、正式機未測。已知 Web 缺口：前端 state-delta.js 不讀 f.mode，mode-only 幀暫不改變畫面（另案）。
+- 部署：無。
+- 下一步：合併後寫 RESULT。
+- 待決策：Native 部署時機（#61、#62、#63 都已／將在 main，未部署）。
+
 ## 2026-10-17 11:33:01 +08:00 | 開始 | G8L-211 全力推進：#216 修審查、Native #63 審查、roBrowser 重寫拆分計畫、g211-measure 修正、worktree 清理
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5 派 Claude CLI。使用者 2026-10-17 指示：全力做 G8L-211（底層連線問題）；同意中控開 worktree、清已合併且無未提交改動的 worktree；本對話已改 bypass。
 - Linear 任務：G8L-211。
