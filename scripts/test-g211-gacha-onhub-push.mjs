@@ -114,6 +114,9 @@ test('r2 §1：新的 viewer 收到自己的 full／gone 之後以它為準，�
     h.relay.subscribe(7, 'gacha.7');
     h.transport.emit(full(3, {map: 'pay_dun00', phase: 'AUTO_FARM'}));
     assert.equal((await media.readGachaEntry(account, h.reader, {enabled: false})).onHub, false, 'mirror 優先');
+    h.transport.emit(delta(9, {map: 'pay_dun00'}));        // gap → 等全量，mirror 不可信
+    assert.equal(h.relay.mirror(7), null);
+    assert.equal(h.relay.released(7), null, '新 channel 收到 full 後，離開時留下的位置就作廢');
     h.transport.emit({v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 4, r: 'NOT_RESIDENT'});
     const entry = await media.readGachaEntry(account, h.reader, {enabled: false});
     assert.equal(h.db.calls, 1, 'gone 之後 mirror 不可信、留下的位置也作廢 → 讀 live 列');
@@ -143,4 +146,22 @@ test('r2 §1：離開時留下的位置有上限（留最新、丟最舊），�
 
 test('r2 §1：dashboard 的 onHub reader 帶入 relay.released', () => {
   assert.match(dashboard, /const gachaLive = gachaHubLive\(\(id\) => stateSseBroker\.relay\?\.mirror\(id\), jobChangeReaders\.readLive, \(id\) => stateSseBroker\.relay\?\.released\(id\) \?\? null\);/);
+});
+
+test('r2 §1：新 viewer 第一個收到的是 gone（角色不在 map）→ 留下的位置作廢；不可信的 mirror（hub 斷線等全量）離開時不留', async () => {
+  const h = r2Arrival();
+  try {
+    h.relay.subscribe(7, 'gacha.7');
+    h.transport.emit({v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 3, r: 'NOT_RESIDENT'});
+    assert.equal(h.relay.released(7), null);
+    await media.readGachaEntry(account, h.reader, {enabled: false});
+    assert.equal(h.db.calls, 1);
+  } finally { h.relay.stop(); }
+  const u = rig();
+  try {
+    u.arrive();
+    u.transport.up(false);           // hub 斷線：事件會遺失，mirror 從這一刻起不可信
+    u.relay.unsubscribe(7);
+    assert.equal(u.relay.released(7), null, '不可信的位置不留');
+  } finally { u.relay.stop(); }
 });
