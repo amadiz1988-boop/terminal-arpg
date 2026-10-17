@@ -334,3 +334,42 @@ test('verifier rejects oversize, HS256 and non-RS256 tokens before any key fetch
   assert.equal(fetcher.calls.length, 0);
   assert.equal((await verify(jwt(claims({ aud: AUD })))).ok, true);
 });
+
+test('Access key cache: a slow refresh never blocks a token whose kid is already cached', async () => {
+  need();
+  let now = Date.now(), release;
+  const hung = new Promise(resolve => { release = resolve; });
+  let calls = 0;
+  const keys = auth.createAccessKeyCache({ certsUrl: `${ISSUER}/cdn-cgi/access/certs`, clock: () => now,
+    fetchImpl: async () => { calls++; if (calls > 1) await hung; return new Response(JSON.stringify({ keys: [jwk] })); } });
+  const verify = auth.createAccessJwtVerifier({ issuer: ISSUER, audiences: [AUD], keys, clock: () => now });
+  assert.equal((await verify(jwt())).ok, true);
+  now += 3_600_001;
+  const fresh = claims({ exp: now / 1000 + 600, iat: now / 1000, nbf: now / 1000 });
+  const raced = await Promise.race([verify(jwt(fresh)),
+    new Promise(resolve => setTimeout(() => resolve('BLOCKED_ON_REFRESH'), 300))]);
+  release();
+  assert.equal(raced?.ok, true, 'known kid answered from cache while the refresh runs');
+  assert.equal(calls, 2, 'the stale cache still starts one background refresh');
+});
+
+test('admin static pages: case, trailing dot and double slash do not skip the identity check', async () => {
+  const { dirname, extname, isAbsolute, join, normalize, relative, resolve } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const webRoot = join(root, 'ops/ro-stack/dashboard');
+  const serve = identity => runInNewContext(region('function safeTarget(base, pathname) {', 'async function loadRathenaMapCache(') +
+    region('async function serveFile(', 'async function serveMediaRange(') + '\nserveFile', {
+    root, webRoot, publicRoot: join(root, 'public'), productionItemDropFile: () => null, readFile,
+    normalize, join, relative, isAbsolute, extname, securityHeaders: {}, mime: { '.html': 'text/html' },
+    isAdminSurfaceHost: () => false, adminActorFromRequest: () => identity,
+    serveServiceEntryMedia: () => false, serveRuntimeMapField: async () => false,
+    serveStaticContent: () => true, serveMediaRange: () => true,
+  });
+  const anonymous = serve(null), admin = serve('developer-admin');
+  for (const path of ['/admin/server-ops.html', '/ADMIN/server-ops.html', '/Admin/server-ops.html',
+    '/admin./server-ops.html', '//admin/server-ops.html', '/admin::$DATA/server-ops.html']) {
+    assert.equal(await anonymous(path, {}, request('play.g8land.com')), false, path);
+  }
+  assert.equal(await admin('/admin/server-ops.html', {}, request('admin.g8land.com')), true);
+});
