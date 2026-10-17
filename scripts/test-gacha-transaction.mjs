@@ -46,7 +46,10 @@ function fixture() {
   // G8L-211: queue/read tell the push broker which Native command to expect and when its wake hint ends.
   const stateSseBroker = { expectWake: (charId, commandId) => wakes.push({ op: 'expect', charId, commandId }),
     clearWake: (charId, commandId) => wakes.push({ op: 'clear', charId, commandId }) };
-  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker,
+  // G8L-211 W2-A: queue registers the command with the result push, which tells the broker to expect the wake hint.
+  const commandResultPush = { register: (charId, commandId) => stateSseBroker.expectWake(charId, commandId), unregister: () => {},
+    readView: (viewer, charId, commandId) => functions.getOwnershipCommand(viewer, charId, commandId) };
+  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush,
     notifyPersistentAgentCommand: createCommandWakeNotifier(0),
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     decodeHexText: (hex) => Buffer.from(hex, 'hex').toString(),
@@ -63,7 +66,8 @@ function fixture() {
         machines: { refine: { admission: { '1': true, '10': true } } } }),
     }); },
   };
-  const functions = runInNewContext(`(function() { ${section('async function getOwnershipCommand(', '// P2I canonical job-commit transport.')}
+  let functions;
+  functions = runInNewContext(`(function() { ${section('async function readOwnershipCommand(', '// P2I canonical job-commit transport.')}
     return { queueOwnershipCommand, getOwnershipCommand }; })()`, { ...deps, AUCTION_ACTIONS, Object, JSON });
   return { ...functions, rows, wakes, get inserts() { return inserts; }, get admissions() { return admissions; },
     move(map, fresh = true) { live = { map, fresh }; }, closeNative() { nativeAvailable = false; } };
@@ -140,7 +144,7 @@ test('real queue checks admission once; duplicate ids read original receipt even
 });
 
 test('actual Dashboard HTTP route rejects unauthenticated/disabled, queues once and reads Native rejection', async () => {
-  const f = fixture(), deps = { ...gacha, ...f, HttpError, requestBody: async (req) => { let body = ''; for await (const c of req) body += c; return JSON.parse(body || '{}'); },
+  const f = fixture(), deps = { ...gacha, ...f, getOwnershipCommandView: f.getOwnershipCommand, HttpError, requestBody: async (req) => { let body = ''; for await (const c of req) body += c; return JSON.parse(body || '{}'); },
     jobChangeReaders: { readLive: async () => ({ fresh: true, map: 'g8l_hub' }) },
     json: (res, code, value, headers = {}) => { res.writeHead(code, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(value)); } };
   const route = runInNewContext(`(async function(request, response, account, url) {
