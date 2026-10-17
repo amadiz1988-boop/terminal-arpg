@@ -136,10 +136,10 @@ test('a mirror full written after the teleport (drain, as on connect) still carr
 });
 
 // Controls: the slots are kept only within the same epoch while the mirror is in step; anything else starts over.
-function wireRig() {
+function wireRig(token) {
   const transport = new FakeTransport();
   const relay = new PaNotifyRelay({ transport, clock: () => 1000, setTimer: () => ({}), clearTimer: () => {} });
-  relay.subscribe(CID);
+  relay.subscribe(CID, token);
   transport.emit(full(10, { inv: { gen: 44, n: 3, d: [] } }));
   transport.emit(delta(11, { inv: BAG }));
   assert.deepEqual(slotsOf(relay.mirror(CID).f), ['2:601x20', '5:501x97', '9:1101x1']);
@@ -167,6 +167,23 @@ test('control: after gone the next full without d does not resurrect the slots',
   transport.emit({ v: 1, t: 'gone', cid: CID, epoch: 'e1', seq: 12, ts: 1, r: 'NOT_RESIDENT', f: {} });
   transport.emit({ ...full(13, { inv: MAP_INV }), r: 'LOAD' });
   assert.equal(relay.mirror(CID).f.inv.d, undefined);
+});
+
+test('control: a viewer with another token takes over the channel, the next full without d does not keep the slots', () => {
+  const { transport, relay } = wireRig('page.a');
+  relay.subscribe(CID, 'page.b');
+  transport.emit({ ...full(12, { inv: MAP_INV }), r: 'MAP' });
+  assert.equal(relay.mirror(CID).seq, 12, 'the takeover full was applied');
+  assert.equal(relay.mirror(CID).f.inv.d, undefined, 'the bag is re-read by the new SUB, not inherited from the old token');
+});
+
+test('control: an item consumed by the teleport (Fly Wing, n:0 delta after the MAP full) is gone from the kept slots', () => {
+  const { transport, relay } = wireRig('page.a');
+  transport.emit({ ...full(12, { inv: { gen: 45, n: 2 } }), r: 'MAP' });
+  assert.deepEqual(slotsOf(relay.mirror(CID).f), ['2:601x20', '5:501x97', '9:1101x1'], 'kept until Native says otherwise');
+  transport.emit(delta(13, { inv: { gen: 45, n: 2, d: [{ i: 2, id: 601, n: 0 }] } }));
+  assert.deepEqual(slotsOf(relay.mirror(CID).f), ['5:501x97', '9:1101x1'], 'the vanished slot is deleted by its n:0 delta');
+  assert.equal(relay.mirror(CID).f.inv.n, 2);
 });
 
 test('control: a fresh-baseline full (SUB/SNAP, inv d:[]) still replaces the slot set', () => {
