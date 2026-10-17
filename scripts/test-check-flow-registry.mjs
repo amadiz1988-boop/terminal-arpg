@@ -133,13 +133,12 @@ test('native frames: skipped with a warning when NATIVE_REPO is unset, checked w
   const reg = registryFrom(scanRepo(root, NATIVE(root)));
   assert.equal(checkRegistry(none, reg, { today: TODAY }).ok, true, 'native rows are not stale when native is skipped');
   const hpp = 'native/src/map/persistent_agent_notify.hpp';
-  const files = { [hpp]: `${FILES[hpp]}publish(cid, frame(cid, aid, "gone", seq, ts, "imm", reason, ""));\n` };
-  const frameFailure = checkRegistry(scanRepo(root, { ...NATIVE(root), readText: (rel) => files[rel] ?? readFileSync(join(root, rel), 'utf8') }), reg, { today: TODAY });
-  assert.deepEqual(codes(frameFailure), ['UNREGISTERED_FLOW:native-frame']);
+  writeFileSync(join(root, hpp), `${FILES[hpp]}publish(cid, frame(cid, aid, "gone", seq, ts, "imm", reason, ""));\n`);
+  assert.deepEqual(codes(checkRegistry(scanRepo(root, NATIVE(root)), reg, { today: TODAY })), ['UNREGISTERED_FLOW:native-frame']);
+  writeFileSync(join(root, hpp), FILES[hpp]);
   const cpp = 'native/src/char/char.cpp';
-  const wakes = { [cpp]: `${FILES[cpp]}if(other)pa_wake::notify_result(cid);\n` };
-  const wakeFailure = checkRegistry(scanRepo(root, { ...NATIVE(root), readText: (rel) => wakes[rel] ?? readFileSync(join(root, rel), 'utf8') }), reg, { today: TODAY });
-  assert.deepEqual(codes(wakeFailure), ['UNREGISTERED_FLOW:native-frame']);
+  writeFileSync(join(root, cpp), `${FILES[cpp]}if(other)pa_wake::notify_result(cid);\n`);
+  assert.deepEqual(codes(checkRegistry(scanRepo(root, NATIVE(root)), reg, { today: TODAY })), ['UNREGISTERED_FLOW:native-frame']);
 }));
 
 test('a registered flow whose code is gone is STALE_REGISTRY', () => withRepo({}, (root) => {

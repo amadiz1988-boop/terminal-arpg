@@ -75,6 +75,10 @@ jobs:
         if: steps.classify.outputs.mode != 'docs'
         run: npm run test:g211-notify
 
+      - name: Flow registry guard (every route, fetch, timer, SSE event, frame and UDP datagram is registered)
+        if: steps.classify.outputs.mode != 'docs'
+        run: npm run check:flow-registry
+
       - name: Debug tool registry paths
         run: node scripts/check-debug-tool-evidence.mjs --registry-only --repository-paths-only
 
