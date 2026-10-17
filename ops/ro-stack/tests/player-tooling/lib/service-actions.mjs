@@ -5,9 +5,10 @@ const request = (url, body) => ({ url, method: body ? 'POST' : 'GET', body: body
 const storageSetup = `const storage = new Map(); const localStorageAdapter = {
   getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) };`;
 
-// Controllers read the Native command through command-wait.mjs and send writes through state-write.mjs (G8L-211).
-const commandSources = ['ops/ro-stack/dashboard/command-wait.mjs', 'ops/ro-stack/dashboard/state-write.mjs'];
-const commandDeclarations = ['TERMINAL_STATUSES', 'isTerminalCommand', 'commandResults', 'waitForCommand', 'followCommand',
+// Controllers read the Native command through command-wait.mjs, classify it with command-outcome.mjs and send writes
+// through state-write.mjs (G8L-211).
+const commandSources = ['ops/ro-stack/dashboard/command-outcome.mjs', 'ops/ro-stack/dashboard/command-wait.mjs', 'ops/ro-stack/dashboard/state-write.mjs'];
+const commandDeclarations = ['PROGRESS_REASONS', 'UNCERTAIN_REASONS', 'TERMINAL', 'commandOutcome', 'isSettled', 'COMMAND_OUTCOME_TEXT', 'TERMINAL_STATUSES', 'isTerminalCommand', 'commandResults', 'waitForCommand', 'followCommand',
   'mutation', 'stateWriteOptions', 'stateFetch'];
 
 function definition(action, name, group, declarations, files, before, expression, exchanges, checks, extra = {}) {
@@ -21,7 +22,7 @@ function definition(action, name, group, declarations, files, before, expression
 
 function merchantDefinitions(actions) {
   const files = ['ops/ro-stack/dashboard/merchant-contract.mjs', ...commandSources, 'ops/ro-stack/dashboard/merchant-ui.mjs'];
-  const declarations = [...commandDeclarations, 'integer', 'merchantCatalogIdentity', 'merchantCommandPayload', 'merchantReadbackReady', 'pendingKey', 'requestJson', 'MerchantController'];
+  const declarations = [...commandDeclarations, 'integer', 'merchantCatalogIdentity', 'merchantCommandPayload', 'merchantReadbackReady', 'parseMerchantReceipt', 'pendingKey', 'requestJson', 'MerchantController'];
   const row = { itemId: 501, inventoryIndex: 2, inventoryGeneration: 8, amount: 2, unitPrice: 10, maxQuantityPerCommand: 100, category: 'popular' };
   const shop = { npcName: '#G8L_HubShop', targetMap: 'g8l_hub', shopType: 'NORMAL_ZENY', buy: [row], sell: [row] };
   const before = { charId: 1, revision: 10, inventoryGeneration: 8, zeny: 100, consistent: true, available: true,
@@ -51,7 +52,7 @@ function merchantDefinitions(actions) {
       const payload = { action: operation === 'BUY' ? 'service_shop_buy' : 'service_shop_sell', commandId,
         expectedRevision: 10, npcName: shop.npcName, targetMap: shop.targetMap, itemId: 501, quantity: 1,
         ...(operation === 'SELL' ? { inventoryIndex: 2, inventoryGeneration: 8 } : {}) };
-      const command = { commandId, status: 'CONFIRMED', resultingRevision: 11, receipt };
+      const command = { commandId, action: payload.action, status: 'CONFIRMED', resultingRevision: 11, receipt };
       const exchanges = [{ request: request(`/api/ro/agents/1/ownership/commands/${commandId}`), response: { command } },
         { request: request('/api/merchant?view=state'), response: state(after) }];
       if (action.owner === 'submit') exchanges.unshift({ request: request('/api/ro/agents/1/ownership/commands', payload),
@@ -73,7 +74,7 @@ function merchantDefinitions(actions) {
 function kafraDefinitions(actions) {
   const files = ['ops/ro-stack/dashboard/kafra-contract.mjs', ...commandSources, 'ops/ro-stack/dashboard/kafra-ui.mjs'];
   const declarations = [...commandDeclarations, 'int', 'uuid', 'canonical', 'isKafraAction', 'sameIdentity', 'validItemIdentity', 'normalizeKafraPayload',
-    'kafraCommandPayload', 'parseKafraReceipt', 'receiptMatchesIntent', 'rowsMatch', 'kafraReadbackReady', 'key', 'requestJson', 'KafraController'];
+    'kafraCommandPayload', 'SLOT_ARRAYS', 'transferable', 'parseKafraReceipt', 'receiptMatchesIntent', 'rowsMatch', 'slotMatches', 'sideMatches', 'kafraReadbackReady', 'key', 'requestJson', 'KafraController'];
   const identity = { internalId: 1, itemId: 501, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0,
     favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0, 0, 0, 0],
     options: Array.from({ length: 5 }, () => ({ id: 0, value: 0, param: 0 })) };
