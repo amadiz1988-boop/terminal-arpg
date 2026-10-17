@@ -13,6 +13,10 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   const close = () => {clearTimer(silence); silence = null; stream?.close(); stream = null;};
   const lost = () => {close(); lock.lost(); retry.start();};
   const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};
+  const taken = () => {session.markTaken(); close(); retry.reset(); lock.lost();};
+  // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one,
+  // but only once this page's stream was accepted (#216 r3): before its first full it never held the character.
+  const writer = globalThis.stateWriter = {token: () => session.connect().token, takenOver: () => {if (session.connect().resume) taken();}};
   const client = stateDelta.createDeltaClient({apply() {}, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
   function open() {
     if (stopped || session.isTaken() || !visible()) return;
@@ -38,7 +42,7 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
     listen('mail', onMail);
     listen('service', data => {if (data.command) stateDelta.commands.deliver(data); onService(data);});
     for (const type of ['gone', 'degraded', 'reject']) listen(type, lost);
-    listen('taken', () => {session.markTaken(); close(); retry.reset(); lock.lost();});
+    listen('taken', taken);
     current.onerror = () => {if (stream === current) lost();};
   }
   const visibility = () => {
@@ -47,7 +51,9 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   };
   const pagehide = () => {close(); retry.hidden(); lock.lost(); lock.pause();};
   const pageshow = event => {if (event.persisted && !stopped && visible() && !session.isTaken()) {lock.resume(); retry.reset(); open();}};
-  const stop = () => {stopped = true; close(); retry.reset(); lock.restored(); documentImpl.removeEventListener('visibilitychange', visibility);
+  const stop = () => {stopped = true; close(); retry.reset(); lock.restored();
+    if (globalThis.stateWriter === writer) delete globalThis.stateWriter;
+    documentImpl.removeEventListener('visibilitychange', visibility);
     windowImpl.removeEventListener('pagehide', pagehide); windowImpl.removeEventListener('pageshow', pageshow);};
   documentImpl.addEventListener('visibilitychange', visibility);
   windowImpl.addEventListener('pagehide', pagehide);

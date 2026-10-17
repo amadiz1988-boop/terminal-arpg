@@ -86,7 +86,7 @@ async function stopWorker() {
   try {
     await request('/api/automation', {
       method: 'POST',
-      body: JSON.stringify({ action: 'stop' }),
+      body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'stop' }),
     });
   } catch {}
 }

@@ -85,7 +85,7 @@ const sessions = await Promise.all(
     }
     await request(
       '/api/automation',
-      { method: 'POST', body: JSON.stringify({ action: 'start' }) },
+      { method: 'POST', body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'start' }) },
       session,
     );
     return session;
@@ -210,7 +210,7 @@ try {
         .map((session) =>
           request(
             '/api/automation',
-            { method: 'POST', body: JSON.stringify({ action: 'stop' }) },
+            { method: 'POST', body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'stop' }) },
             session,
           ).catch(() => null),
         ),

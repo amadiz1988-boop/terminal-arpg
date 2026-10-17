@@ -36,7 +36,7 @@ await request('/api/account', {
 });
 await request('/api/automation', {
   method: 'POST',
-  body: JSON.stringify({ action: 'start' }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'start' }),
 });
 let before = await request('/api/state');
 for (
@@ -52,7 +52,7 @@ if (!before.running || !before.character?.online)
 if (before.character.statusPoint < 2) throw new Error('測試角色能力點不足');
 await request('/api/status-point', {
   method: 'POST',
-  body: JSON.stringify({ stat: 'str' }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), stat: 'str' }),
 });
 let allocated = null;
 for (let attempt = 0; attempt < 40; attempt++) {

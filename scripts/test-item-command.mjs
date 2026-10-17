@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
@@ -34,7 +35,7 @@ const restoredAction = item.equipped ? 'equip' : 'unequip';
 const post = (action) => api('/api/item-action', {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ action, binId: item.binId }),
+  body: JSON.stringify({ action, binId: item.binId, commandId: randomUUID() }),
 });
 
 await post(firstAction);

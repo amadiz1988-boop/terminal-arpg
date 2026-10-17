@@ -235,8 +235,8 @@ try {
 } finally {
   if (evaluate)
     await evaluate(`fetch('/api/automation',{
-      method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({action:'stop'})
+      method:'POST',headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
+      body:JSON.stringify({commandId:crypto.randomUUID(),action:'stop'})
     }).catch(()=>{})`).catch(() => {});
   socket?.close();
   browser.kill();

@@ -1,10 +1,11 @@
 import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity } from './merchant-contract.mjs';
 import { waitForCommand, commandResults } from './command-wait.mjs';
+import {stateFetch} from './state-write.mjs';
 
 const pendingKey = (charId) => `merchant-pending-${charId}`;
 
 async function requestJson(path, options) {
-  const response = await fetch(path, { credentials: 'same-origin', ...options });
+  const response = await stateFetch(path, { credentials: 'same-origin', ...options });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(body.error || `HTTP ${response.status}`);

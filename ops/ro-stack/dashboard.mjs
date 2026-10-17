@@ -1,3 +1,4 @@
+import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
 import {createQueryCounter, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
@@ -972,6 +973,8 @@ class HttpError extends Error {
 }
 
 const serviceEntryAdmission = createServiceEntryAdmission({ HttpError });
+const submitPlayerCommand = createItemActionAdmission({ HttpError });
+const playerCommandCap = createPlayerCommandCap({ consume: (...a) => consumeRateLimit(...a), HttpError });
 
 const passwordLoginEnabled = passwordLoginEnabledFrom(process.env);
 
@@ -10426,6 +10429,15 @@ async function handleDashboardRequest(request, response) {
       });
     }
     const account = await resolveRequestAccount();
+    // Check takeover before every player write, including cached command replies. Web presence is keyed by
+    // viewerId, not game state: a new tab reports it before its stream takes over, and the stream only renews it.
+    if (account?.characterId && mutationMethods.has(request.method ?? 'GET') && url.pathname !== '/api/web-presence' &&
+        !stateSseBroker.canWrite(Number(account.characterId), request.headers['x-state-token']))
+      return json(response, 409, { error: 'state_session_taken', code: 'state_session_taken' });
+    const dispatch = async () => {
+      let reply;
+      const json = (_response, status, data, headers = {}) => (reply = { status, data, headers });
+      const route = async () => {
     if (url.pathname === '/api/kafra' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readKafraSnapshot(account));
@@ -10801,8 +10813,24 @@ async function handleDashboardRequest(request, response) {
     if (ownershipCommandsMatch && request.method === 'POST') {
       const charId = Number(ownershipCommandsMatch[1]);
       const body = await requestBody(request);
+      // External callers name a destination; internal callers keep server-resolved routes.
+      if (hasClientPath(body)) throw new HttpError(422, 'client_path_forbidden');
+      let resolved = null;
+      if (body.action === 'start_navigation') {
+        if (Object.keys(body).some(key => key.startsWith('_'))) throw new HttpError(422, 'client_path_forbidden');
+        const targetMap = String(body.targetMap ?? ''), x = Number(body.x), y = Number(body.y);
+        if (!/^[a-z0-9_]{1,31}$/.test(targetMap) || !Number.isSafeInteger(x) ||
+            !Number.isSafeInteger(y) || x < 0 || y < 0 || x > 32767 || y > 32767)
+          throw new HttpError(422, 'invalid_destination');
+        const controller = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+        if (!controller.liveStatus?.fresh || !controller.liveStatus.map)
+          throw new HttpError(409, 'agent_position_unavailable');
+        const route = buildTerminalRoute(await serverAgentWarpGraph(), controller.liveStatus.map, targetMap, x, y);
+        if (!route) throw new HttpError(409, 'route_unavailable');
+        resolved = { route };
+      }
       return json(response, 202, {
-        command: await queueOwnershipCommand(account, charId, body),
+        command: await queueOwnershipCommand(account, charId, body, resolved),
       });
     }
     const ownershipCommandMatch = url.pathname.match(
@@ -11839,7 +11867,7 @@ async function handleDashboardRequest(request, response) {
       if (controller.liveStatus.map !== mapId)
         throw new HttpError(409, 'SAVED_TOWN_REQUIRES_PRESENCE');
       const command = await queueOwnershipCommand(account, Number(account.characterId),
-        { action: 'set_saved_town', expectedRevision: Number(controller.revision) },
+        { action: 'set_saved_town', commandId: body.commandId, expectedRevision: Number(controller.revision) },
         { targetMap: mapId, saveX: 19, saveY: 16 });
       return json(response, 202, { command, targetMap: mapId });
     }
@@ -12051,6 +12079,15 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, { ok: true, action: body.action });
     }
     return json(response, 404, { error: 'not_found' });
+      };
+      await route();
+      return reply;
+    };
+    if (account && isPlayerCommandRoute(url.pathname, request.method)) playerCommandCap(account, url.pathname);
+    const reply = account && isPlayerCommandRoute(url.pathname, request.method)
+      ? await submitPlayerCommand(account, await requestBody(request), dispatch, url.pathname)
+      : await dispatch();
+    if (reply) return json(response, reply.status, reply.data, reply.headers);
   } catch (error) {
     const queueFull = queueFullResponse(error, requestMetricUrl, request.method);
     if (queueFull) return json(response, queueFull.status, queueFull.body, queueFull.headers);

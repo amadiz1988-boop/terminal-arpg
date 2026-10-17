@@ -1167,7 +1167,7 @@ function flushWebExperienceTelemetry() {
       method: 'POST',
       cache: 'no-store',
       keepalive: true,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' },
       body: JSON.stringify({ events }),
     }).catch(() => {});
   } catch {}
@@ -1179,7 +1179,7 @@ function reportPushApplyFailure(errorCode, error) {
   pushApplyFailureReportedAt = Date.now();
   try {
     void fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
-      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ actionId: 'state_push_apply_failed',
+      headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' }, body: JSON.stringify({ events: [{ actionId: 'state_push_apply_failed',
         success: false, errorCode, authoritySource: 'STATE_STREAM', detail: String(error?.message ?? error).slice(0, 200) }] }) }).catch(() => {});
   } catch {}
 }
@@ -1487,6 +1487,12 @@ window.__webLatencyTrace = Object.freeze({
   clear: () => webLatencyTrace.records.splice(0),
 });
 let stateStreamSession = null;
+// G8L-211 #216 r3: a 409 state_session_taken means another tab took this one over only once this tab's stream was
+// accepted (connect().resume, the same rule the server applies to a resubscription). Before that the tab never held the
+// character (refresh, duplicated tab): the write fails as retryable and this tab's own subscription takes over.
+const stateStreamHeld = () => stateStreamSession?.connect?.().resume === true;
+// G8L-211: module writes outside api() (state-write.mjs) send this tab's stream token and lock on a 409 takeover.
+globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', takenOver: () => { if (stateStreamHeld()) stateStreamTakenOver(); } };
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
@@ -1511,6 +1517,18 @@ const api = async (url, options = {}) => {
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(requestOptions.method)) {
+    const headers = new Headers(requestOptions.headers ?? {});
+    headers.set('x-state-token', stateStreamSession?.connect?.().token ?? '');
+    requestOptions.headers = headers;
+    if (requestOptions.method === 'POST' &&
+        /^\/api\/(?:ro\/agents\/\d+\/ownership\/commands|quest-runtime\/[^?]+|item-action|social|status-point|skill-point|skill-automation|supply-cycle|grind-target|world-map-teleport|saved-town|job-change|job-target|npc-dialog|character-reset|automation|onboarding\/(?:resume|advance|graduate)|eden\/(?:enroll|task)|gacha\/(?:draw|redeem)|assassin-quest\/(?:action|commit))$/.test(url)) {
+      const body = JSON.parse(requestOptions.body ?? '{}');
+      body.commandId ??= crypto.randomUUID();
+      requestOptions.body = JSON.stringify(body);
+      options.body = requestOptions.body;
+    }
+  }
   let abortTimer = null;
   if (timeoutMs > 0) {
     // Login-side requests must never hang: abort after timeoutMs and report the same down message as a failed request.
@@ -1566,6 +1584,10 @@ const api = async (url, options = {}) => {
     } catch {
       data = null;
     }
+  }
+  if (r.status === 409 && data?.code === 'state_session_taken') {
+    if (stateStreamHeld()) stateStreamTakenOver();
+    else data.error = '連線接手中，請稍後再試';
   }
   if (trace && (traceEnabled || trace.captureRequests))
     trace.requests.push({
@@ -5030,7 +5052,7 @@ function reportWebPresence(interest = currentWebInterest(), keepalive = false, t
     cache: 'no-store',
     keepalive,
     ...(controller ? { signal: controller.signal } : {}),
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' },
     body: JSON.stringify({
       viewerId: webViewerId,
       interest,
@@ -5061,9 +5083,11 @@ let stateStream = null,
   // One active web connection per character; 'taken' means another window took the character over.
 stateStreamSession = globalThis.StateDelta?.createStreamSession(() => crypto.randomUUID()) ?? {
     isTaken: () => false,
-    connect: () => ({ token: crypto.randomUUID(), resume: false }),
+    // Writes must send the same token the stream subscribed with, or the server refuses them as another tab.
+    token: null,
+    connect() { this.token ??= crypto.randomUUID(); return { token: this.token, resume: false }; },
     markTaken() {},
-    takeOver() {},
+    takeOver() { this.token = null; },
   };
 function showStateStreamTaken(visible) {
   $('#stateStreamTakenDialog')?.classList.toggle('hidden', !visible);
@@ -10368,7 +10392,7 @@ async function startVoiceRecording() {
       const result = await api('/api/social/voice', {
         method: 'POST',
         headers: {
-          'content-type': recorderMime,
+          'content-type': recorderMime, 'x-command-id': crypto.randomUUID(),
           'x-ro-voice-duration': String(Math.min(voiceLimitMs, durationMs)),
         },
         body: blob,
