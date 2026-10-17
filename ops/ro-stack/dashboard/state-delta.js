@@ -749,6 +749,15 @@
     farm_map_not_released: '此地圖尚未開放自動掛機', farm_map_not_farmable: '此地圖不能掛機', farm_target_unresolved: '請先選擇掛機地圖',
     farm_route_unavailable: '目前無法自動前往此掛機地圖', farm_activation_settling: '掛機正在切換，請稍候', farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
     task_already_active: '角色已在掛機中或正在進行其他動作', agent_quarantined: '角色暫時無法執行，請稍後再試', not_resident: '角色目前不在線上，請稍後再試',
+    // World Map (rainbow bridge) refusals: the server sends each as body.code (dashboard.mjs PLAYER_REFUSAL_CODES).
+    WORLD_MAP_TELEPORT_COOLDOWN: '傳送冷卻中，請稍候幾秒再重試。', WORLD_MAP_BUSY: '角色正在進行其他傳送或行動，請等目前動作結束後再重試。',
+    WORLD_MAP_DESTINATION_UNAVAILABLE: '這個地點目前無法前往', SERVER_AGENT_REQUIRED: '角色自主尚未接管此角色，無法傳送',
+    LEVEL_TOO_LOW: '等級不足，無法前往這個地圖', INSUFFICIENT_ZENY: 'Zeny 不足，無法支付傳送費', PLAYER_STATE_UNAVAILABLE: '角色狀態暫時無法確認，請稍後再試',
+    ALREADY_ON_TARGET_MAP: '角色已經在這個地圖', FARM_MAP_NOT_ELIGIBLE: '此地圖目前不能掛機',
+    MANUAL_TRAVEL_STOP_UNCONFIRMED: '掛機尚未確認停止，請稍後再試', MANUAL_TRAVEL_SETTLEMENT_TIMEOUT: '傳送尚未確認完成，請稍後確認角色位置',
+    // Automatic-task rollout gate (hunt start).
+    rollout_disabled: '系統自動任務尚未開放給測試帳號', rollout_not_allowlisted: '此角色尚未開放自動任務',
+    rollout_schema_unavailable: '自動任務開放設定尚未就緒', rollout_identity_invalid: '角色識別資料無效，無法啟動自動任務',
   });
   const AUTOMATION_REASON_FALLBACK = '這次操作沒有完成，請稍後再試';
   // (code, message): a refused request's body.code first; an unknown code falls back to the server's own (generic) line.
@@ -758,6 +767,8 @@
     if (message !== undefined && String(message ?? '').trim() !== text) return automationReasonText(message);
     return !text || /^[A-Za-z0-9_.:-]+$/.test(text) ? AUTOMATION_REASON_FALLBACK : text;
   }
+  // The plain text for a known refusal code, or undefined: the World Map page uses the same table and keeps its own generic line.
+  const knownReasonText = (code) => Object.hasOwn(AUTOMATION_REASON_TEXT, String(code ?? '').trim()) ? AUTOMATION_REASON_TEXT[String(code).trim()] : undefined;
   function currentAutomationController(state, controller = state?.ownership, epoch = state?.automationControllerEpoch) {
     if (!controller || state?.derived?.runtimePhase === 'OFFLINE') return null;
     const native = state?.automationNative, cid = state?.character?.charId;
@@ -784,5 +795,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { automationReasonText, withAutomationController, syncAutomationControls, project, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

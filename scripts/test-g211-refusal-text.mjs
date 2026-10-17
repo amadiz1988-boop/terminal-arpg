@@ -26,7 +26,7 @@ function refused(reason, extra = {}) {
   const body = {...refusal(new HttpError(409, reason), 409), ...codedErrorBody(new HttpError(409, reason), 409, HttpError, publicErrorMessage), ...extra};
   return Object.assign(new Error(String(body.error)), {status: 409, code: body.code ?? body.error, payload: body});
 }
-const ASCII_CODE = /[A-Za-z_]{4,}/;
+const ASCII_CODE = /(?!Zeny(?![A-Za-z]))[A-Za-z_]{4,}/; // 貨幣名 Zeny 是畫面既有用字，不算代碼
 
 test('A3 彩虹橋：冷卻 409 顯示「傳送冷卻中」，不是通用文字，也沒有英文代碼', () => {
   const text = worldMap.text(refused('WORLD_MAP_TELEPORT_COOLDOWN'));
@@ -37,7 +37,7 @@ test('A3 彩虹橋：冷卻 409 顯示「傳送冷卻中」，不是通用文字
 });
 
 test('A3 彩虹橋：未知碼只顯示通用文字；伺服器直接回原因碼當 error 時也不外露', () => {
-  assert.equal(worldMap.text(refused('MANUAL_TRAVEL_SETTLEMENT_TIMEOUT')), '伺服器操作失敗');
+  assert.equal(worldMap.text(refused('MANUAL_TRAVEL_REVISION_UNAVAILABLE')), '伺服器操作失敗');
   const direct = Object.assign(new Error('SERVER_AGENT_REQUIRED'), {status: 409, code: 'SERVER_AGENT_REQUIRED'});
   assert.doesNotMatch(worldMap.text(direct), ASCII_CODE);
   const unknownDirect = Object.assign(new Error('SOME_NEW_REASON'), {status: 409, code: 'SOME_NEW_REASON'});
@@ -65,7 +65,7 @@ test('A3 補：彩虹橋其餘被拒原因都顯示白話原因，沒有英文�
     const text = worldMap.text(refused(reason));
     assert.notEqual(text, '伺服器操作失敗', reason);
     assert.doesNotMatch(text, ASCII_CODE, reason);
-    assert.doesNotMatch(text, /required|current|d{3}/, `${reason}：金額不上畫面`);
+    assert.doesNotMatch(text, /required|current|[0-9]{3}/, `${reason}：金額不上畫面`);
   }
 });
 

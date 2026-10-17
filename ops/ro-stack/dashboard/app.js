@@ -6619,20 +6619,14 @@ function farmTargetBlockedMessage(reason) {
       ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : reason);
 }
 // G8L-211: a refused World Map press. The server puts a listed reason in body.code (api() error.code) and keeps the generic
-// error line; a known code shows its plain reason, anything else the generic line, so no code reaches the screen.
-const worldMapRefusalMessages = Object.freeze({
-  WORLD_MAP_TELEPORT_COOLDOWN: '傳送冷卻中，請稍候幾秒再重試。',
-  WORLD_MAP_BUSY: '角色正在進行其他傳送或行動，請等目前動作結束後再重試。',
-  WORLD_MAP_DESTINATION_UNAVAILABLE: '這個地點目前無法前往',
-  SERVER_AGENT_REQUIRED: '角色自主尚未接管此角色，無法傳送',
-  revision_conflict: '角色狀態剛更新，請再按一次',
-  farm_activation_settling: '掛機正在切換，請稍候',
-});
+// error line; a known code shows its plain reason (the table shared with the hunt notice, StateDelta.knownReasonText),
+// anything else the generic line, so no code reaches the screen.
 function worldMapRefusalText(error) {
   for (const key of [error?.code, error?.message]) {
     const code = String(key ?? '').trim();
-    if (Object.hasOwn(worldMapRefusalMessages, code)) return worldMapRefusalMessages[code];
     if (Object.hasOwn(farmTargetRouteBlockerMessages, code)) return farmTargetRouteBlockerMessages[code];
+    const known = StateDelta.knownReasonText(code);
+    if (known !== undefined) return known;
   }
   const shown = String(farmTargetBlockedMessage(error?.message) ?? '').trim();
   return !shown || /^[A-Za-z0-9_.:= -]+$/.test(shown) ? '伺服器操作失敗' : shown;
