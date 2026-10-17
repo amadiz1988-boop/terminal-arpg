@@ -30,7 +30,7 @@ Host 只用來分流畫面（admin 網域根目錄導向 Server Ops、玩家頁�
 
 | 類別 | 路由 | 收什麼 |
 |---|---|---|
-| 工具 | `/api/admin/test-fixture/*`（GM 送出與結果、M1、cr-supply-config）、`/api/admin/test-identity*`、`/api/admin/characters/<id>/agent/fixture-navigation` | 只收第 1 種，且 Host 必須是 `localhost`／`127.0.0.1`／`[::1]`（可帶 port）；**Access JWT 一律 403** |
+| 工具 | `/api/admin/test-fixture/*`（GM 送出與結果、M1、cr-supply-config、測試角色 unload/reload）、`/api/admin/test-identity`、`/api/admin/test-identity/*`、`/api/admin/characters/<id>/agent/fixture-navigation` | 只收第 1 種，且 Host 必須是 `localhost`／`127.0.0.1`／`[::1]`（可帶 port）；**Access JWT 一律 403** |
 | 人用 | recovery、rescue、support session、名冊、`/admin/*` 靜態頁等其餘 `/api/admin/*` | 第 1 或第 2 種；Host 不授權也不拒絕 |
 
 工具類的 Host 條件只拒絕、不授權（防 DNS rebinding）。入口閘門依路徑判斷（`isAdminToolRoute`），之後新增的 test-identity 路由自動落在工具類。開發註冊豁免（`developerRegistrationAllowed`）同樣只認管理身分，或「直連 loopback＋localhost Host」。

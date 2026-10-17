@@ -287,9 +287,11 @@ export function createAdminRescueTransport(deps) {
   return { submit, result, state };
 }
 
-export function createAdminRescueRoute({ resolveContext, originAllowed, requestBody, json,
-  sql, escapeSql, instancesRoot, outputRoot, issueGrant, maxLiveAgeMs, wake, ...deps }) {
-  const lifecycle = createTestCharacterLifecycleRoute({ sql, escapeSql, resolveContext,
+// G8L-211: recovery/rescue are human routes (resolveContext: Access JWT or local token);
+// the test-character lifecycle is a tool route (resolveToolContext: local token only).
+export function createAdminRescueRoute({ resolveContext, resolveToolContext = () => null, originAllowed,
+  requestBody, json, sql, escapeSql, instancesRoot, outputRoot, issueGrant, maxLiveAgeMs, wake, ...deps }) {
+  const lifecycle = createTestCharacterLifecycleRoute({ sql, escapeSql, resolveContext: resolveToolContext,
     originAllowed, requestBody, json, issueGrant, wake });
   const audit = deps.audit ?? createRescueAudit({ sql, escapeSql });
   const store = deps.store ?? createRescueStorage({ sql, instancesRoot, outputRoot });

@@ -10067,7 +10067,8 @@ async function grantNativeQuarantineRecovery({ sessionId, actorAdminId, authMeth
 
 const handleAdminRescueRequest = createAdminRescueRoute({
   wake: notifyPersistentAgentCommand,
-  resolveContext: adminRecoveryTransportContext, originAllowed: mutationOriginAllowed,
+  resolveContext: adminRecoveryTransportContext, resolveToolContext: adminTestFixtureTransportContext,
+  originAllowed: mutationOriginAllowed,
   requestBody, json, sql, escapeSql, instancesRoot,
   outputRoot: join(root, '.local', 'ro-stack', 'admin-rescue'),
   issueGrant: grantNativeQuarantineRecovery, locks: adminAgentOperationLocks,
