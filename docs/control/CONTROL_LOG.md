@@ -1,3 +1,12 @@
+## 2026-10-17 18:07 +08:00 | 中止（DEPLOY STOPPED，未換檔）| G8L-211 Native map-server 單項 b6087199 → dfe1c490
+- 不確定事項：兩套非 canonical 測試 runtime 的 owner run 未確認（只看到父程序）。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear 任務：G8L-211。id＝G8L211-map-dfe1c490。Linear START 由中控發（e5d26e5f-3f21-4208-bf86-578eb32329f0）；本 run 未呼叫 Linear。DEPLOY START 未寫入 control-log（停在第 3 步前置）。
+- 已確認（第 1～2 步）：候選 E:\codex-task-data\native-build-dfe1c490\out\map-server.exe SHA256 7b41379b…7bdfcfe，SVN git_dfe1c4904a855fc22bdb61c2a9eeb2889fe00cde_dirty0_20261017T084302Z，record.json dirty0；libmysql／pcre8／zlib 與正式機相同。正式機 map＝53C10617（git_b6087199…_dirty0_20261017T073615Z）。git diff b6087199..dfe1c490 --stat -- src/map src/char src/login src/common：只有 src/map/persistent_agent.cpp（+3/-1，#64）。
+- 第 3 步：control-log 無未結案 DEPLOY START／RESTART-LOCK（OK）。runtime-guard Inventory（18:07）＝**UNAUTHORIZED_RATHENA_RUNTIME**，violations：login／char／map 各 3 份。canonical：login 27296、char 33516、map 53060。非 canonical 兩套：(1) E:\codex-task-data\g211-n2\runtime\ login 38212／char 51172／map 16308（17:53 起，父 45708）；(2) E:\codex-task-data\g211-q1-measure-20261017\runtime\ login 44592／char 28540／map 28624（18:00 起，父 39088＝python q1-native.py）。
+- 處置：依 single-item-deploy-v2 第 3 步停報；沒有停任何程序，沒有跑 restart-map，正式機沒有變動（map 仍 53060／b6087199）。證據：E:\codex-task-data\deploys\G8L211-map-dfe1c490\inventory-1.json。
+- 部署：未執行。測試：未執行。備份：未做（不需要）。
+- 下一步：中控確認兩套測試 runtime 的 owner run 結束（或由 owner 停掉）後，Inventory＝SINGLE_RUNTIME_OK 再重派本項。待決策：無。
+
 ## 2026-10-17 16:48:57 (UTC+8) G8L-211 MERGE RESULT Web PR #239 W3a MERGED → main 870706bdd2fe0511638a7c60b88be91b49f030f3
 
 head 06d82c86（--match-head-commit）。未部署。
