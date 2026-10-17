@@ -1,3 +1,7 @@
+## 2026-10-17 16:48:37 (UTC+8) G8L-211 MERGE START Web PR #239 W3a @ 06d82c86030b9c7a0464e6bfdcbc8a42c3c35309 (merge commit, base main 12d3907b)
+
+Native gone（角色離開視野）不當成斷線，玩家顯示待機中；gone 結束 full 等待並清 degraded。四輪審查，rv-w3a-r4：BLOCKER 0／MAJOR 0／MINOR 1（app.js pin，已於 06d82c86 重新 pin）；變異 3/3；g211-notify 466/0；service-entry-admission 21/21（合併 main 後）。test-game-glass-contract styles.css 基準在 main 本身即失敗（ISSUES I-20），非本分支。GitHub CI 因帳號付款問題未啟動。追蹤：真 Native 量測 gone 是否帶新 seq。
+
 ## 2026-10-17 16:45:30 (UTC+8) G8L-211 MERGE RESULT Web PR #241 MERGED → main 12d3907b1dfc82ceee833ed0780146bc619af621
 
 head c962e7cb（--match-head-commit）。未部署；部署前置：Native #64（dfe1c490）先上。
