@@ -1,3 +1,10 @@
+## 2026-10-17 15:34:53 +08:00 | 完成（RESULT #236）| G8L-211 T0 協定一致性測試已合併
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5。
+- Linear 任務：G8L-211。
+- 結果：PR #236 合進 main：91b34b86 → 09d269fdd61d9139db6e6d00704696df4e95d73e（gh pr merge --merge，--match-head-commit dd24fdbc）。
+- MERGE START：control-log 29f82830。部署：無。
+- 下一步：W3a（建在 T0 上）修審查後整合 main、再審、合併。
+
 ## 2026-10-17 15:34:31 +08:00 | 開始（MERGE START #236）| G8L-211 T0 真 Native 與假 hub 協定一致性測試＋假 hub 對齊（只改測試）
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5。
 - Linear 任務：G8L-211。
