@@ -1,3 +1,10 @@
+## 2026-10-17 15:32:52 +08:00 | 完成（RESULT #238）| G8L-211 單項部署流程 v2.1 已合併
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5。
+- Linear 任務：G8L-211。
+- 結果：PR #238 以 gh pr merge --merge（--match-head-commit c427928c）合進 main：6a66b61d → 91b34b86d74808965e9369add9c6ecbc1ba85d42。之後部署照 v2.1。
+- 附註：E 槽 worktree 清理（e2）移除了 control-log 工具依賴的 g211-web/wt 與 clog-wt（紀錄都已推送，無遺失）；clog.ps1 改用 E:\codex-task-data\main-ro\wt 為 repo 並重建 clog-wt。
+- MERGE START：control-log d555a4a0。部署：無。
+
 ## 2026-10-17 15:31:54 +08:00 | 開始（MERGE START #238）| G8L-211 單項部署流程 v2.1（文件）
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5（使用者 2026-10-17：部署 skill 可改，大方向不變、最小路徑、有效率）。
 - Linear 任務：G8L-211。
