@@ -295,6 +295,8 @@ const NATIVE_CASES = [
   ['inv new item id', {inv: {gen: 2, d: [slot(7, 607, 1)]}}, ['inv:7', 'invTotal', 'supplyRules']],
   ['equip refine', {equip: [[2, 1201, 0], [16, 2301, 5], [64, 2401, 0]]}, ['equip:armor']],
   ['equip swap', {equip: [[2, 1201, 0], [16, 2301, 4], [64, 2402, 0]]}, ['equip:shoes', 'paperdoll']],
+  // W-LOOK (costume paperdoll v5 §3.4): the shown look (head_top, head_mid, head_bottom, robe) repaints the doll only.
+  ['lk (W-LOOK)', {lk: [20516, 0, 5, 23]}, ['paperdoll']],
 ];
 const stamp = derived => ({character: {charId: 7}, derived, partial: true});
 // [label, Native f key it stands for (or null), body, exact cells, options]. Bodies are the shapes W6-B (mode, slots),
@@ -493,10 +495,10 @@ function wireProtocolFields() {
   for (const extra of row.match(/plus `(\w+)` and `(\w+)`/)?.slice(1) ?? []) names.push(extra);
   return names;
 }
-// DESIGN v2.1 §1.5: persistent_agent_notify_glue.inc:54-193 (g211-n3aq) plus the designed near/notice/sk.
+// DESIGN v2.1 §1.5: persistent_agent_notify_glue.inc:54-193 (g211-n3aq) plus the designed near/notice/sk and lk (W-LOOK).
 const designNativeFields = ['phase', 'mode', 'owner', 'own', 'rstate', 'rev', 'arv', 'resident', 'hp', 'sp', 'zeny', 'exp', 'lv',
   'nxt', 'name', 'job', 'skp', 'farm', 'kills', 'grind', 'cstream', 'inv', 'weight', 'slots', 'supply', 'map', 'x', 'y', 'dead',
-  'respawning', 'cycles', 'stats', 'equip', 'buffs', 'near', 'notice', 'sk'];
+  'respawning', 'cycles', 'stats', 'equip', 'buffs', 'near', 'notice', 'sk', 'lk'];
 
 test('W6-D gate: wire protocol and design Native fields are all in the table or known-not-drawn', () => {
   const names = wireProtocolFields();
