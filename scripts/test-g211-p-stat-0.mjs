@@ -63,7 +63,7 @@ ${between(dashboard, 'function decodeHexText(', '\nfunction splitNativeDialogMen
 ${config}\nqueueServerAgentStatPoint`, {
     createServerAgentStatQueue: deps => deps.readConfirmedStatState, parseStatPointReceipt, Buffer,
     HttpError, baseStats: new Set(keys), commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-    withStatCommandLock() {}, getOwnershipCommand() {}, readAgentStateRow() {},
+    withStatCommandLock() {}, getOwnershipCommand() {}, readOwnershipCommand() {}, readAgentStateRow() {}, // W2-A renames the reader
     queueOwnershipCommand() {}, waitForResetCommand() {},
     sql: db.sql, statDomainState: (_id, value) => value,
   });

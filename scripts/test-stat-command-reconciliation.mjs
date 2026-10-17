@@ -467,7 +467,7 @@ test('dashboard reader requires the command receipt and a live export covering i
   const reader = runInNewContext(`${config}\nqueueServerAgentStatPoint`, {
     createServerAgentStatQueue: deps => deps.readConfirmedStatState, parseStatPointReceipt,
     HttpError, baseStats: new Set(keys), commandIdPattern: /./,
-    withStatCommandLock() {}, getOwnershipCommand() {}, readAgentStateRow() {},
+    withStatCommandLock() {}, getOwnershipCommand() {}, readOwnershipCommand() {}, readAgentStateRow() {}, // W2-A renames the reader
     queueOwnershipCommand() {}, waitForResetCommand() {},
     escapeSql: String, decodeHexText: value => Buffer.from(String(value ?? ''), 'hex').toString('utf8'),
     sql: async query => { assert.match(query, /char_id=7/); assert.match(query, /account_id=1/); return row; },
