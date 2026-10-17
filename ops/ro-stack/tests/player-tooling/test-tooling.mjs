@@ -41,11 +41,12 @@ export function defaultProtocolDefinitions(inventory) {
   const stateDeclarations = ['normalizeGameEntryState', 'applyGameEntryLeanState', 'mergeDashboardState',
     'mergeProjectedDerived', 'mergePartialCharacter', 'stateDomainIsFresh', 'mergeDomainRevisions',
     'reportInvalidCharacterStatPayload', 'finiteNumber', 'characterBaseStatKeys', 'liveFieldsByStateDomain',
-    'stateDomainForLiveField', 'applyCombatStreamState', 'agentOwnsCharacter', 'characterCommandMeta'];
+    'stateDomainForLiveField', 'characterCommandMeta', 'pushedValueOmitted', 'withoutOmittedFields'];
   const stateBindings = () => ({ lastState: { character: { charId: 1 }, derived: { domainRevisions: { inventory: 10 } } },
     sessionStartedAt: 0, sessionEndedAt: null, currentRunning: false,
     lastInvalidCharacterStatSignature: '',
-    noops: ['renderMinimap', 'setCharacterHeader', 'setMusicContext'], fixedReturns: { 'crypto.randomUUID': id },
+    noops: ['renderMinimap', 'setCharacterHeader', 'setMusicContext', 'setAfkStatus', 'afkStatusLabel', 'taskInProgress',
+      'syncAutomationControls', 'setServices'], fixedReturns: { 'crypto.randomUUID': id },
     selectors: { '#status': {}, '#start': {}, '#stop': {}, '#automationNotice': {}, '#game': { dataset: {} } } });
   const stateAfter = extra => ({ account: { accountId: 1 }, character: { charId: 1, str: 2, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0 },
     derived: { str: 2, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0, skills: [{ id: 1, level: 2 }], domainRevisions: { inventory: 11, stat: 11 } },
@@ -63,48 +64,7 @@ export function defaultProtocolDefinitions(inventory) {
         { expression: 'lastState.derived.domainRevisions.inventory', equals: 11 }] };
   };
   for (const action of inventory.actions) {
-    if (action.kind === 'request' && action.owner === 'pollLivePosition') {
-      const response = { available: true, map: 'prontera', x: 12, y: 34, updatedAt: 1000 };
-      definitions.push({ actionId: action.id, sourceHash: action.sourceHash, status: 'READY',
-        name: '小地圖位置來源閉環', bindings: { id: 1, minimapLive: null,
-          lastState: { character: { charId: 1 }, derived: {} }, noops: ['renderMinimap'] },
-        declarations: ['positionSampleUnchanged', 'applyLivePosition'], updateFunction: 'applyLivePosition',
-        expectedRequest: { url: '/api/live-position?characterId=1', method: 'GET', body: null },
-        expectedResponse: response, stateChecks: [{ expression: 'lastState.derived.playerX', equals: 12 },
-          { expression: 'lastState.derived.playerY', equals: 34 }, { expression: 'lastState.derived.updatedAt', equals: 1000 }] });
-    }
-    if (action.kind === 'incoming' && action.event === 'ready') definitions.push({
-      actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name: 'SSE ready 來源閉環',
-      event: 'ready', expectedEvent: { cursor: 12, combatRevision: 7 }, bindings: {
-        source: 'fixture', combatStream: 'fixture', combatStreamActive: false, combatStreamFailures: 0,
-        eventCursor: 0, combatStreamRevision: 0, eventTimer: null, noops: ['clearTimeout'],
-        selectors: { '#logLatency': { textContent: '' } } },
-      stateChecks: [{ expression: 'eventCursor', equals: 12 }, { expression: 'combatStreamActive', equals: true }] });
-    if (action.kind === 'incoming' && action.event === 'combat_delta') definitions.push({
-      actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name: 'SSE 戰鬥事件及權威 revision 投影',
-      event: 'combat_delta', expectedEvent: { eventId: 'fixture-event-1', characterId: 1, fromCursor: 12,
-        cursor: 13, combatRevision: 8, timestamp: 1000, lines: [], live: { hp: 600, domainRevisions: { combat: 11 } } },
-      declarations: ['rememberCombatEventId', 'mergeCombatLive', 'renderEventDelta', 'mergeProjectedDerived',
-        'stateDomainIsFresh', 'mergeDomainRevisions', 'characterBaseStatKeys', 'liveFieldsByStateDomain', 'stateDomainForLiveField'],
-      bindings: { source: 'fixture', combatStream: 'fixture', combatStreamSeenIds: new Set(), statCommandQueue: [],
-        combatStreamSnapshotCursor: 12, combatStreamRevision: 7, combatStreamLastEventId: '', eventCursor: 12,
-        lastState: { character: { charId: 1 }, derived: { hp: 1000, domainRevisions: { combat: 10 } } },
-        noops: ['setCharacterHeader', 'renderJobChange', 'renderTaskActionLog', 'renderMinimap'],
-        selectors: { '#logLatency': { textContent: '' }, '#log': {} } },
-      stateChecks: [{ expression: 'eventCursor', equals: 13 }, { expression: 'combatStreamRevision', equals: 8 },
-        { expression: 'lastState.derived.hp', equals: 600 },
-        { expression: 'lastState.derived.domainRevisions.combat', equals: 11 },
-        { expression: 'combatStreamSeenIds.has("fixture-event-1")', equals: true }] });
     if (action.kind !== 'request') continue;
-    if (action.owner === 'pollEvents') definitions.push({ actionId: action.id, sourceHash: action.sourceHash,
-      status: 'READY', name: 'log 游標與事件更新', declarations: ['eventApiUrl', 'renderGameplayLogDelta'],
-      bindings: { eventCursor: null, gameplayLogCursor: null, gameplayStatusKey: '', webViewerId: 'fixture',
-        fixedReturns: { currentWebInterest: 'COMBAT_PAGE', currentWebViewMode: 'high', eventNode: { fixtureNode: true } },
-        selectors: { '#log': { memoryChildren: true, childElementCount: 0, scrollHeight: 0 } } },
-      expectedRequest: { url: '/api/events?viewer=fixture&interest=COMBAT_PAGE&view=high', method: 'GET', body: null },
-      expectedResponse: { gameplayLog: { cursor: 'log-1', events: [{ id: 1, at: 1000, line: 'fixture-event' }] } },
-      updateFunction: 'renderGameplayLogDelta', updateArguments: '__response.gameplayLog',
-      stateChecks: [{ expression: 'gameplayLogCursor', equals: 'log-1' }, { expression: "$('#log').childElementCount", equals: 1 }] });
     if (action.endpoint === '/api/status-point') {
       const payload = { commandId: id, characterId: 1, stat: 'str', expectedRevision: 10 };
       const definition = mutation(action, '能力加點訊號及狀態投影', payload, { payload, latencyTrace: null });
@@ -127,7 +87,7 @@ export function defaultProtocolDefinitions(inventory) {
     }
     if (action.endpoint === '/api/social' && action.argumentSource?.join('').includes("action: 'chat'"))
       definitions.push(mutation(action, '聊天 command identity', { action: 'chat', channel: 'public', message: 'fixture', commandId: id },
-        { channel: 'public', message: 'fixture', commandId: id }));
+        { channel: 'public', message: 'fixture', commandId: id, definition: {} }));
   }
   return [...definitions, ...commonActionDefinitions(inventory, { mutation, stateBindings, stateDeclarations, stateAfter }),
     ...serviceActionDefinitions(inventory)];

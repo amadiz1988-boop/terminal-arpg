@@ -3423,6 +3423,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId) || !['farm', 'town'].includes(kind))
     throw new HttpError(400, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
+  await releaseSettledTownPending(account, charId);
   const previous = pendingRelocations.get(charId);
   let replacementActivation = null;
   if (!recovering && previous?.kind === 'farm' && kind === 'farm' &&
@@ -3574,8 +3575,25 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   }
 }
 
+// G8L-211 W-RELOC: a town / World Tree teleport pending ends with its command, but nothing else clears it any more
+// (reconcileRelocations is gone). The player's next press reads that one command once (no loop, no timer): a
+// terminal command releases the pending and its durable intent; anything else, or an unreadable row, keeps the guard.
+async function releaseSettledTownPending(account, charId) {
+  const pending = pendingRelocations.get(charId);
+  if (!pending || pending.kind !== 'town' || pending.stage !== 'WAIT_WORLD_MAP_ARRIVAL' || !pending.commandId) return;
+  const command = await getOwnershipCommand(account, charId, pending.commandId).catch(() => null);
+  if (!['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status)) return;
+  if (pendingRelocations.get(charId) !== pending) return;
+  pendingRelocations.delete(charId);
+  const durable = await readPersistedRelocation(account.accountId);
+  if (durable?.kind === 'world-map-town' && durable.characterId === charId && durable.targetMap === pending.targetMap)
+    await clearPersistedRelocation(account);
+}
+
 async function queueServerAgentRelocation(account, controller, requestedMapId) {
   const charId = Number(account.characterId);
+  // W-RELOC: one settle read here; the has/add admission check below stays synchronous after it.
+  if (!relocationRequests.has(charId)) await releaseSettledTownPending(account, charId);
   // Serialize admission before the first async read or intent write.
   if (pendingRelocations.has(charId) || relocationRequests.has(charId))
     throw new HttpError(409, 'farm_relocation_in_progress');

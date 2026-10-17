@@ -50,7 +50,7 @@ jobs:
 
       - name: Gacha adapter and transaction contracts (offline)
         if: steps.classify.outputs.mode != 'docs'
-        run: node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
+        run: node --test scripts/test-gacha-transaction.mjs scripts/test-gacha-exchange-ui.mjs scripts/test-gacha-adapter.mjs scripts/test-gacha-preview.mjs
 
       - name: KRM tests
         if: steps.classify.outputs.mode != 'docs'

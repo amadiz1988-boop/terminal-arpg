@@ -26,7 +26,13 @@ export function assertTerminalMutation(command, expected, readback) {
 
 function evaluateChecks(checks, client) {
   for (const check of checks ?? []) {
-    const actual = client.evaluate(check.expression);
+    let actual;
+    try { actual = client.evaluate(check.expression); }
+    catch (error) {
+      // A client error swallowed by the real code path (console.error) is the cause of a failed read.
+      if (client.diagnostics.length) throw new Error(`${error.message}; CLIENT_DIAGNOSTIC_ERROR:${client.diagnostics[0]}`);
+      throw error;
+    }
     if (!equal(actual, check.equals)) throw new Error(`STATE_CHECK_FAILED:${check.expression}`);
   }
 }

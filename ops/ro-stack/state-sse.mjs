@@ -7,7 +7,6 @@
 // reload are all gone). The session is validated once when the stream connects (dashboard.mjs route), never while it is open.
 // A frame is written only when the payload hash changes.
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { encodeSseEvent } from './combat-sse.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
@@ -15,43 +14,12 @@ import {
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
   rejectTaken, markTaken, checkSafetyNet,
 } from './state-sse-helpers.mjs';
+export { StateSseRollout } from './state-sse-rollout.mjs';
 export {
   stateHash, mirrorFingerprint, validToken, freshestPosition, WAKE_HINT_TTL_MS,
   WAKE_HINT_GRACE_MS, diffBody, SAFETY_MISS_EVENT, SAFETY_KEYS, SAFETY_FIELD_PATHS,
   safetyMissLine, WAKE_POOL_HEADROOM, wakeLoadLimit, MAXIMUM_WAKE_LOADS,
 } from './state-sse-helpers.mjs';
-
-export class StateSseRollout {
-  constructor({ configPath, clock = Date.now, cacheMs = 1_000 } = {}) {
-    this.configPath = configPath;
-    this.clock = clock;
-    this.cacheMs = cacheMs;
-    this.cached = null;
-  }
-
-  async enabled() {
-    return (await this.settings()).enabled;
-  }
-
-  // Either switch disables the stream. There is no fingerprint transport.
-  async settings() {
-    const now = this.clock();
-    if (this.cached && now - this.cached.at < this.cacheMs) return this.cached.value;
-    let value = { enabled: true, delta: true, safetyNetMs: 5_000 };
-    try {
-      const file = JSON.parse(await readFile(this.configPath, 'utf8'));
-      const delta = file.delta !== false;
-      value = {
-        enabled: file.enabled !== false, delta,
-        safetyNetMs: Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)),
-      };
-    } catch (error) {
-      if (error.code !== 'ENOENT') value = { enabled: false, delta: false, safetyNetMs: 5_000 };
-    }
-    this.cached = { at: now, value };
-    return value;
-  }
-}
 
 export class StateSseBroker {
   constructor({
