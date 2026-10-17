@@ -14,6 +14,8 @@ const fixture=(name,parameters)=>{
   fs.writeFileSync(file,'[CmdletBinding()]\nparam('+parameters+')\n'+
     "throw 'DEPLOYMENT_BODY_MUST_NOT_EXECUTE'\n",'utf8');return file;
 };
+// readDashboardEntryParameters parses the entry's param block with powershell.exe (Windows PowerShell AST); ubuntu CI has no such binary.
+const needsWindowsPowerShell=process.platform!=='win32'&&'requires Windows PowerShell (powershell.exe)';
 const common='[switch]$Deploy,[switch]$Rollback,[string]$Manifest,[string]$ProductionRoot,[string]$OwnerTaskId';
 try {
   await test('the exact Web-only PowerShell adapter is tooling and look-alikes remain refused',()=>{
@@ -27,7 +29,7 @@ try {
     const r=spawnSync('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',script],{windowsHide:true,encoding:'utf8',timeout:30000});
     assert.equal(r.status,0,r.stderr||r.stdout);assert.equal(JSON.parse(r.stdout.trim()).pass,true);
   });
-  await test('the real entry supports every deploy, rollback, continuation, recovery and KRM caller',()=>{
+  await test('the real entry supports every deploy, rollback, continuation, recovery and KRM caller',{skip:needsWindowsPowerShell},()=>{
     const actual=new URL('../deploy-dashboard-manifest.ps1',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1');
     const all=[dashboardManifestArgs(options),dashboardManifestArgs({...options,v2:false}),
       dashboardManifestArgs({...options,rollback:true,receiptPath:'receipt.json'}),
@@ -41,7 +43,7 @@ try {
       ['-TestMode','-V2TestRunRoot','root','-RecoveryTestContextSha256','hash']];
     for(const args of all)assert.doesNotThrow(()=>assertDashboardEntryArguments(actual,args));
   });
-  await test('actual PowerShell binding rejects the unsupported V2 argument before entering its body',()=>{
+  await test('actual PowerShell binding rejects the unsupported V2 argument before entering its body',{skip:needsWindowsPowerShell},()=>{
     const file=fixture('missing-v2',common);
     const result=spawnSync('powershell.exe',['-NoProfile','-File',file,...dashboardManifestArgs(options)],{
       windowsHide:true,encoding:'utf8',timeout:10000});
@@ -51,30 +53,30 @@ try {
     assert.throws(()=>assertDashboardEntryArguments(file,dashboardManifestArgs(options)),
       /G95_DASHBOARD_ENTRY_PARAMETERS_MISSING:V2Transaction$/);
   });
-  await test('inspection admits compatible named parameters without evaluating the body',()=>{
+  await test('inspection admits compatible named parameters without evaluating the body',{skip:needsWindowsPowerShell},()=>{
     const file=fixture('compatible',common+',[string]$V2Transaction');
     assert.ok(readDashboardEntryParameters(file).includes('V2Transaction'));
     assert.doesNotThrow(()=>assertDashboardEntryArguments(file,dashboardManifestArgs(options)));
   });
-  await test('normal rollback binds receipt and retained legacy transaction entry',()=>{
+  await test('normal rollback binds receipt and retained legacy transaction entry',{skip:needsWindowsPowerShell},()=>{
     const file=fixture('legacy',common+',[string]$G95Transaction,[string]$ReceiptPath');
     const args=dashboardManifestArgs({...options,v2:false,rollback:true,receiptPath:'receipt.json'});
     assert.equal(args[0],'-Rollback');
     assert.deepEqual(args.slice(-2),['-ReceiptPath','receipt.json']);
     assert.doesNotThrow(()=>assertDashboardEntryArguments(file,args));
   });
-  await test('resume rollback requires its distinct switch',()=>{
+  await test('resume rollback requires its distinct switch',{skip:needsWindowsPowerShell},()=>{
     const file=fixture('resume',common+',[string]$V2Transaction,[string]$ReceiptPath');
     const args=dashboardManifestArgs({...options,rollback:true,rollbackContinuation:true,receiptPath:'receipt.json'});
     assert.throws(()=>assertDashboardEntryArguments(file,args),/PARAMETERS_MISSING:V2RollbackContinuation$/);
   });
-  await test('payload recovery has a real named entry and does not require a deploy receipt',()=>{
+  await test('payload recovery has a real named entry and does not require a deploy receipt',{skip:needsWindowsPowerShell},()=>{
     const args=dashboardManifestArgs({...options,rollback:true,payloadRecovery:true});
     assert.ok(args.includes('-V2PayloadRecovery'));assert.ok(!args.includes('-ReceiptPath'));
     const actual=new URL('../deploy-dashboard-manifest.ps1',import.meta.url).pathname.replace(/^\/([A-Za-z]:)/,'$1');
     assert.doesNotThrow(()=>assertDashboardEntryArguments(actual,args));
   });
-  await test('PowerShell parameter matching is case insensitive',()=>{
+  await test('PowerShell parameter matching is case insensitive',{skip:needsWindowsPowerShell},()=>{
     const file=fixture('lowercase',(common+',[string]$V2Transaction').toLowerCase());
     assert.doesNotThrow(()=>assertDashboardEntryArguments(file,dashboardManifestArgs(options)));
   });
