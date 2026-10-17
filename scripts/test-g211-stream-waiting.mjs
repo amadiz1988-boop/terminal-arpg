@@ -381,28 +381,13 @@ test('forceFull reconnect with an existing mirror immediately sends hotFull with
     assert.equal(h.reads(), 0);
   } finally { h.close(); }
 });
-test('combat rollout disabled never opens; actual HTTP 409 blocks page retries, config changes and reentry', async () => {
+test('retired combat rollout has no HTTP transport or timed reconnect path', () => {
+  assert.doesNotMatch(app, /function startCombatStream\(|function scheduleCombatStreamReconnect\(|\/api\/combat-stream/);
+  assert.match(app, /combat=base/);
+  assert.doesNotMatch(app, /\b(?:combatStreamAvailable|recoverCombatStream)\b/);
   const b = browser();
-  let requests = 0;
-  b.c.StateDelta.StateEventSource = b.realStateEventSource;
-  b.c.fetch = async () => { requests++; return new Response('', { status: 409 }); };
-  vm.runInContext(`
-    let combatStreamConfig = { enabled: true, eligible: false }, combatStreamBlocked = false;
-    let combatStream = null, combatStreamActive = false, combatStreamReconnectTimer = null;
-    let combatStreamFailures = 0, combatStreamLastEventId = '', combatStreamSnapshotCursor = 0;
-    let combatStreamRevision = 0, eventCursor = 0, combatStreamReconnects = [];
-    ${['combatStreamAvailable', 'startCombatStream', 'scheduleCombatStreamReconnect', 'applyCombatStreamState', 'restartCombatDelivery', 'closeCombatStream'].map(extract).join('\n')}
-    this.startCombat = startCombatStream;
-    this.applyCombat = applyCombatStreamState;
-    this.combat = () => combatStream;
-  `, b.c);
-  b.c.startCombat(); assert.equal(requests, 0);
-  b.c.applyCombat({ eligible: true });
-  assert.equal(requests, 1);
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(b.c.combat(), null);
-  for (let i = 0; i < 10; i++) b.c.startCombat();
-  b.c.applyCombat({ eligible: false }); b.c.applyCombat({ eligible: true });
-  await b.advance(70_000);
-  assert.equal(requests, 1);
+  const count = b.sources.length;
+  b.page('pageshow');
+  assert.equal(b.sources.length, count, 'page show retains the shared stream without legacy recovery');
+  assert.deepEqual(b.stateRequests, []);
 });

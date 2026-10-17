@@ -35,7 +35,7 @@ const stateBody = () => ({
 });
 
 const PROBE = `(() => {
-  const ids = ['status', 'hpText', 'zeny', 'inventoryTotal'], shown = {};
+  const ids = ['status', 'hpText', 'zeny', 'inventoryTotal', 'authError', 'characterSelectError'], shown = {};
   const post = (body) => navigator.sendBeacon('/__report', JSON.stringify(body));
   const scan = () => {
     const seen = [];
@@ -105,10 +105,11 @@ export async function measure({ rounds = 8, log = () => {} } = {}) {
   if (port === 8788) throw new Error('refusing port 8788');
   const dir = mkdtempSync(join(tmpdir(), 'g211-real-dash-'));
   const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', `--user-data-dir=${join(dir, 'profile')}`, `http://127.0.0.1:${port}/`], { stdio: 'ignore', windowsHide: true });
+  log('fixture started: ' + JSON.stringify({ serverPid: process.pid, chromePid: chrome.pid, port, dir, tmp: tmpdir() }));
   const result = { rounds, port, samples: { label: [], hp: [], zeny: [], items: [] }, errors: [] };
   try {
     for (let i = 0; i < 600 && !broker.viewers.size; i += 1) await sleep(25);
-    if (!broker.viewers.size) throw new Error('the real page never subscribed to /api/state-stream; reports: ' + JSON.stringify(reports.slice(0, 12)));
+    if (!broker.viewers.size) throw new Error('the real page never subscribed to /api/state-stream; reports: ' + JSON.stringify(reports.slice(-12)));
     const mirror = { phase: 'AUTO_FARM', mode: 'AUTO_FARM', owner: 'SERVER_AGENT', own: 'SERVER_AGENT', map: 'prt_fild08', supply: { item: 501, amount: 10 }, hp: [90, 100], sp: [50, 60], zeny: 1000, weight: [700, 2000], x: 100, y: 100, inv: { gen: 1, d: baseInventory.map((entry) => ({ i: entry.inventoryIndex, id: entry.itemId, n: entry.amount })) } };
     log('page subscribed');
     transport.emit(full(1, mirror, 'e1', CID));
@@ -153,10 +154,12 @@ export async function measure({ rounds = 8, log = () => {} } = {}) {
   } finally {
     chrome.kill();
     for (const viewer of [...broker.viewers]) broker.close(viewer);
+    relay.stop();
     server.close();
     server.closeAllConnections?.();
     await sleep(300);
-    try { rmSync(dir, { recursive: true, force: true }); } catch { log('temp dir cleanup failed: ' + dir); }
+    try { rmSync(dir, { recursive: true, force: true }); log('temp dir cleaned: ' + dir); } catch { log('temp dir cleanup failed: ' + dir); }
+    log('fixture closed: ' + JSON.stringify({ chromePid: chrome.pid, port, serverListening: server.listening, chromeExitCode: chrome.exitCode, chromeSignalCode: chrome.signalCode }));
   }
   const stats = (values) => { const s = [...values].sort((a, b) => a - b); return { n: s.length, p50: s[Math.floor((s.length - 1) * 0.5)], max: s.at(-1) }; };
   result.stats = Object.fromEntries(Object.entries(result.samples).map(([field, values]) => [field, stats(values)]));

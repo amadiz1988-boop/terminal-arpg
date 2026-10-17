@@ -9,6 +9,8 @@ import vm from 'node:vm';
 import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
+import { createCombatLog } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
+import { base as combatBase, events as combatEvents, item as combatItem } from './fixtures/g285-combat-frame.mjs';
 const context = { setTimeout, clearTimeout };
 vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
 const { createDeltaClient, createStreamSession, project } = context.StateDelta;
@@ -61,30 +63,21 @@ function appFixture() {
 
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 function load(c, start, end) { vm.runInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c); }
-function liveFixture() {
-  const h = appFixture(), c = h.c;
-  Object.assign(c, { authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT_PAGE', QUEST_PAGE: 'QUEST_PAGE' },
-    eventPollActive: false, eventPollRestartRequested: false, nativeLogGeneration: 1, eventPollFailures: 0, combatStreamActive: false,
-    eventApiUrl: () => '/api/events', eventPollInterval: () => 1000, eventTimer: null, performance,
-    setTimeout: () => 1, clearTimeout() {}, POLL_RETRY_MAX_MS: 30000, renders: [] });
-  for (const name of ['updateNativeLogMap','renderNativeCombatDelta','renderNativeLogFreshness','renderEventDelta','renderGameplayLogDelta','setCharacterHeader','renderJobChange','renderTaskActionLog']) c[name] = () => {};
-  c.renderMinimap = live => c.renders.push(live);
-  load(c, 'function mergeCombatLive', 'async function recoverCombatStream');
-  load(c, 'async function loadEventsOnce()', 'function setCharacterHeader');
-  return h;
-}
-for (const suspend of [false, true]) test('A-R1 deferred events live preserves newer hot fields and accepts cold fields, suspend=' + suspend, async () => {
-  const h = liveFixture(); h.client.handle('full', full(1));
-  const pending = vm.runInContext('loadEventsOnce()', h.c);
-  h.client.handle('delta', delta(2, {hp:[20,100]})); if (suspend) h.client.suspend();
-  h.resolve({ interest:'COMBAT_PAGE', lines:[], live:{hp:10, cold:'kept', domainRevisions:{vitals:10}} }); await pending;
-  assert.equal(h.c.lastState.derived.hp,20); assert.equal(h.c.lastState.derived.cold,'kept');
-  assert.ok(h.c.renders.every(live => live.hp === 20)); assert.equal(h.client.lastId(),'e1:2');
+// G8L-285 removes both legacy events reads and combat-live merges. Real
+// combat frames now render rows independently of all authoritative state fields.
+for (const suspend of [false, true]) test('A-R1 combat push cannot roll back hot fields, suspend=' + suspend, () => {
+  const h = appFixture(), rows = [];
+  h.client.handle('full', full(1));
+  h.client.handle('delta', delta(2, {hp:[20,100]}));
+  if (suspend) h.client.suspend();
+  const log = createCombatLog({renderEvent: row => rows.push(row), renderMarker() {}, requestBase() {}});
+  const ctx = {characterId:150001,generation:1,taken:false};
+  log.handle(combatBase(),ctx); log.handle(combatEvents([combatItem(1)]),ctx);
+  assert.equal(h.c.lastState.derived.hp,20); assert.equal(h.client.lastId(),'e1:2');
+  assert.equal(rows.length,1); assert.equal(h.calls(),0);
 });
-test('A-R1 real combat live merge preserves notify hot fields', () => {
-  const h=liveFixture(); h.client.handle('full',full(1)); h.client.handle('delta',delta(2,{hp:[20,100]}));
-  vm.runInContext('mergeCombatLive({hp:10,cold:"combat",domainRevisions:{vitals:10}})',h.c);
-  assert.equal(h.c.lastState.derived.hp,20); assert.equal(h.c.lastState.derived.cold,'combat');
+test('A-R1 retired LOG live readers remain absent', () => {
+  assert.doesNotMatch(app,/function mergeCombatLive\(|function loadEventsOnce\(/);
 });
 function controlFixture() {
   const h = appFixture(), c = h.c, timers = new Set(), streams = [];
@@ -103,7 +96,7 @@ function controlFixture() {
   load(c,'async function loadSocialOnce()', 'function parseFld2');
   load(c,'function showStateStreamTaken', "$('#stateStreamTakenContinue')?.addEventListener");
   load(c,'function closeStateStream()', '// G8L-211: pushed full');
-  load(c,'function openStateStream(', 'async function loadEventsOnce()');
+  load(c,'function openStateStream(', 'function setCharacterHeader');
   return {...h,timers,streams};
 }
 for(const inFlight of [false,true]) test('A-R2 actual continueHere starts one social read and no timer, inFlight=' + inFlight,async()=>{

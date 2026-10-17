@@ -71,7 +71,7 @@ function fixture() {
   vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
   vm.runInContext(slice('let pushApplyFailed = false;', 'function reopenStateStream('), c);
   vm.runInContext(slice('function reopenStateStream(', '// Opt-in per-hop trace'), c);
-  vm.runInContext(slice('function openStateStream(', 'async function loadEventsOnce'), c);
+  vm.runInContext(slice('function openStateStream(', 'function setCharacterHeader'), c);
   // Exercise the real read admission, without the unrelated world render dependencies.
   vm.runInContext(slice('async function refreshOnce(', '// Applies one state body'), c);
   c.applyStateBody = body => c.applyPushed(body);

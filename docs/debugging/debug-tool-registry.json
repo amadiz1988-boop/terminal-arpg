@@ -21,9 +21,9 @@
       "status": "READY",
       "path": "scripts/check-no-state-polling.mjs",
       "layers": ["API", "RECONCILE", "BROWSER"],
-      "covers": ["Dashboard timer/read inventory", "Removed fingerprint, session and full-retry paths", "Native relay and direct mailbox/diary/reset consumer regressions"],
+      "covers": ["Dashboard timer/read inventory", "Removed fingerprint, session and full-retry paths", "Native relay and direct mailbox/diary/reset consumer regressions", "Combat drain replay recovery, ordered markers and per-frame LOG scroll counters"],
       "command": "node scripts/check-no-state-polling.mjs --json",
-      "test": "node --test scripts/test-check-no-state-polling.mjs scripts/test-g211-snapback-r14e2.mjs",
+      "test": "node --test scripts/test-check-no-state-polling.mjs scripts/test-g211-snapback-r14e2.mjs scripts/test-g285-combat-push.mjs",
       "limits": "Static guard plus isolated component fixtures. Bounded JSON output; no DB, secrets, Production, Native runtime or live Player acceptance.",
       "gapIds": ["GAP-G211-NOTIFY-NO-POLL"]
     },

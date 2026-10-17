@@ -235,10 +235,10 @@ export class StateSseBroker {
   // otherwise forward the Native full. Connect never loads /api/state.
   attach(viewer, last, resume = false) {
     // A full the hub answers inside subscribe() belongs to the connect full below, not to a native one.
-    viewer.attachingFull = null;
-    viewer.attaching = true;
+    viewer.attachingFull = null; viewer.attaching = true;
     viewer.relayAttached = true;
-    this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null });
+    const combatBase = new URLSearchParams(viewer.request?.url?.split('?')[1] ?? '').get('combat') === 'base';
+    this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null, combatBase });
     viewer.attaching = false;
     if (viewer.closed) return;
     const terminal = this.relay.terminal(viewer.characterId);
@@ -289,10 +289,17 @@ export class StateSseBroker {
         viewer.congested = false;
         if (viewer.closed) return;
         const mirror = this.relay.mirror(viewer.characterId);
-        if (mirror) { this.hotFull(viewer, mirror, 'drain'); return; }
-        if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
+        if (mirror) this.hotFull(viewer, mirror, 'drain');
+        else if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
         else {
           this.requireFull(viewer, 'drain');
+        }
+        // write(false) accepted its frame; only pushes skipped while congested
+        // need replay. A full that congests again leaves this for the next drain.
+        if (viewer.combatReplayNeeded && !viewer.congested && !viewer.closed &&
+            viewer.relayAttached && !this.isTaken(viewer.characterId, viewer.token)) {
+          viewer.combatReplayNeeded = false;
+          this.relay.resubscribeCombat(viewer.characterId, viewer.token);
         }
       });
     }
@@ -336,7 +343,8 @@ export class StateSseBroker {
     for (const viewer of targets) {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
-      if (['position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
+      if (['combat','position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
+        if (event.type === 'combat' && viewer.congested) viewer.combatReplayNeeded = true;
         this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
         if (viewer.attaching) { viewer.attachingFull = event; continue; }
