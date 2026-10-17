@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
-import { costumeRoutes, plain, read, settle, showcaseManifest } from './lib/look-fixtures.mjs';
+import { costumeAction, costumeRoutes, headView, plain, read, robeView, settle, showcaseManifest } from './lib/look-fixtures.mjs';
 import { bagRow, createPaperdollApp } from './lib/paperdoll-app-rig.mjs';
 
 // 2234 normal head top (View 17), 5001 normal head mid (View 30), 20516 costume head top (View 900), 20700 costume robe (View 23).
@@ -187,6 +187,34 @@ test('W4 garment in 8 directions: the robe sheet goes to garmentBack or garmentF
     'paperdollShieldFrontLayer'].map((id) => html.indexOf(`id="${id}"`));
   assert.deepEqual([...order].sort((x, y) => x - y), order, 'garmentBack after hair/shield back, before body; garmentFront after body');
   assert.match(read('ops/ro-stack/dashboard/styles.css'), /\.hide-showcase-equipment \.paperdoll-equipment-layer/);
+});
+
+test('W4 rv1 MAJOR-1: a bow wielder\'s attack shows the costume (the doll also loads bowAttack)', async () => {
+  const head = headView(900, 3);
+  for (const sex of ['male', 'female']) head.layers[sex].bowAttack = costumeAction(`head-900-${sex}-bowAttack`, 77);
+  const r = await rig({ routes: costumeRoutes({ head: { 900: head } }) });
+  r.delta({ lk: [900, 0, 0, 0] });
+  await settle(16);
+  assert.equal(r.c.CostumeSprites.peek('head', 900, 'male', 'bowAttack').state, 'ready', 'bowAttack requested and loaded');
+  const input = r.c.RoPaperdollFit.paperdollInput(r.c.lastState);
+  const layers = r.c.currentShowcaseLayers(input);
+  const bow = [{ slot: 'rightHand', weaponType: 'bow' }];
+  assert.match(r.c.showcaseAsset(layers.headTop, 'attack', bow)?.src ?? '', /head-900-male-bowAttack/);
+});
+
+test('W4 rv1 MINOR-4: a split garment entry (backSrc/frontSrc, no src) is drawn in both garment layers', async () => {
+  const split = robeView(23, 'novice-male', 5);
+  for (const entry of Object.values(split.layers['novice-male'])) {
+    entry.backSrc = entry.src.replace(/\.([0-9a-f]{16})\.png$/, '-back.$1.png');
+    entry.frontSrc = entry.src.replace(/\.([0-9a-f]{16})\.png$/, '-front.$1.png');
+    delete entry.src; delete entry.frontDirections;
+  }
+  const r = await rig({ routes: costumeRoutes({ robe: { 23: { 'novice-male': split } } }) });
+  r.delta({ lk: [0, 0, 0, 23], equip: [[8192, 20700, 0]] });
+  await settle(16);
+  r.frame(900);
+  assert.match(r.layer('paperdollGarmentBackLayer'), /robe-23-novice-male-stand-back/);
+  assert.match(r.layer('paperdollGarmentFrontLayer'), /robe-23-novice-male-stand-front/);
 });
 
 test('W4 static: no copy of the character or the equipment in characterShowcase; the doll reads lastState only', () => {

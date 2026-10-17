@@ -163,6 +163,33 @@ test('W3 a loaded action and the index becoming ready notify app.js once each, w
   assert.deepEqual(changes, [['index'], ['head:900']]);
 });
 
+test('W3 rv1 MINOR-1: an action entry without any sheet URL counts as settled, so the View still notifies', async () => {
+  const view = headView(900, 2);
+  view.layers.male.walk = { frameCounts: [1], anchors: [[]], delay: 100 }; // no src/backSrc/frontSrc
+  const routes = costumeRoutes({ head: { 900: view } });
+  const { sprites, changes } = loader({ routes });
+  sprites.request('paperdoll', [need(900, 'male', ['stand', 'walk'])]);
+  await settle(12);
+  assert.deepEqual(changes, [['index'], ['head:900']]);
+  assert.equal(sprites.peek('head', 900, 'male', 'walk').state, 'missing');
+});
+
+test('W3 rv1 MINOR-3: a View evicted while queued and requested again is fetched once (stale queue entries are dropped)', async () => {
+  const routes = costumeRoutes({ head: manyHeads(2) });
+  const net = createFetch(routes);
+  const held = [];
+  const slowFetch = (url) => (url.endsWith('index.json') ? net.fetch(url) : new Promise((resolve) => held.push(() => resolve(net.fetch(url)))));
+  const images = createImage();
+  const c = vm.createContext({ console: { debug() {}, log() {} }, setImmediate, Promise });
+  vm.runInContext(read(FILE), c);
+  const sprites = c.CostumeSprites.create({ fetch: slowFetch, Image: images.Image, maxViews: 1, maxInFlight: 1 });
+  for (const view of [1000, 1001, 1000, 1001]) { sprites.request('ranking', [need(view)]); await settle(6); }
+  for (let i = 0; i < 10 && held.length; i += 1) { held.splice(0).forEach((go) => go()); await settle(8); }
+  const jsons = net.calls.filter((url) => url.includes('/head/1001.'));
+  assert.equal(jsons.length, 1, `View 1001 json fetched ${jsons.length} times`);
+  assert.equal(sprites.peek('head', 1001, 'male', 'stand').state, 'ready');
+});
+
 test('W3 static: costume-sprites.js has no interval and no self-rescheduling timer (rule 1)', () => {
   const source = read(FILE).replace(/\/\/.*$/gm, '');
   for (const word of ['setInterval', 'setTimeout', 'requestAnimationFrame', 'EventSource', '/api/']) assert.ok(!source.includes(word), word);
