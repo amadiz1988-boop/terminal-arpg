@@ -58,38 +58,67 @@ function nameUnits(name) {
   return units;
 }
 
-// 切詞邊界：非英數字、字母↔數字、拉丁↔中日韓、小寫→大寫（SigmaGM → sigma｜gm）。
-function boundaryBetween(prev, cur) {
+// 切詞邊界：非英數字、字母↔數字、拉丁↔中日韓、小寫→大寫（SigmaGM → sigma｜gm）、
+// 縮寫（大寫＋大寫小寫，GMTest → GM｜Test；GMaster 仍是 G｜Master）。
+function boundaryBetween(prev, cur, next) {
   if (prev.kind === 'other' || cur.kind === 'other') return true;
   if (prev.kind !== cur.kind) return true;
   if (prev.kind === 'alpha') {
     if (!prev.upper && cur.upper) return true;
+    if (prev.upper && cur.upper && next && next.kind === 'alpha' && !next.upper) return true;
   }
   return false;
+}
+
+// 整段能不能完全拆成禁字（GMTEST → gm＋test）。
+function spellsOnlyReservedWords(text) {
+  const reachable = [true];
+  for (let end = 1; end <= text.length; end++) {
+    reachable[end] = RESERVED_WORDS.some((word) => end >= word.length && reachable[end - word.length] && text.slice(end - word.length, end) === word);
+  }
+  return reachable[text.length];
 }
 
 export function reservedNameHit(name) {
   if (typeof name !== 'string' || name === '') return null;
   const units = nameUnits(name);
   const chars = units.map((u) => u.ch);
-  const boundaryAt = (i) => i <= 0 || i >= units.length || boundaryBetween(units[i - 1], units[i]);
+  const boundaryAt = (i) => i <= 0 || i >= units.length || boundaryBetween(units[i - 1], units[i], units[i + 1]);
   const tokens = [];
-  let current = '';
+  let current = null;
   units.forEach((unit, i) => {
-    if (i > 0 && boundaryBetween(units[i - 1], unit) && current) { tokens.push(current); current = ''; }
-    if (unit.kind !== 'other') current += unit.ch;
+    if (i > 0 && boundaryBetween(units[i - 1], unit, units[i + 1]) && current) { tokens.push(current); current = null; }
+    if (unit.kind === 'other') return;
+    if (!current) current = { text: '', kind: unit.kind, allUpper: true, sepBefore: i > 0 && units[i - 1].kind === 'other' };
+    current.text += unit.ch;
+    if (!unit.upper) current.allUpper = false;
   });
   if (current) tokens.push(current);
   for (const word of RESERVED_WORDS) {
-    if (tokens.includes(word)) return { word, rule: '獨立詞' };
+    if (tokens.some((token) => token.text === word)) return { word, rule: '獨立詞' };
     const end = units.length - word.length;
     if (chars.slice(0, word.length).join('') === word && boundaryAt(word.length)) return { word, rule: '開頭' };
     if (end > 0 && chars.slice(end).join('') === word && boundaryAt(end)) return { word, rule: '結尾' };
   }
+  // 全大寫連寫整段由禁字拼成（GMTEST）；沒有邊界的其他連寫（testuser1、TESTCON）照設計放行。
+  for (const token of tokens) {
+    if (token.kind === 'alpha' && token.allUpper && spellsOnlyReservedWords(token.text)) return { word: token.text, rule: '全大寫拼接' };
+  }
+  // 非英數字隔開的連續單字母詞（G_M、T_E_S_T）：隔開去掉後正好是禁字。
+  const singleLetterRuns = [];
+  for (const token of tokens) {
+    const single = token.kind === 'alpha' && token.text.length === 1;
+    if (single && token.sepBefore && singleLetterRuns.length && singleLetterRuns.at(-1).open) singleLetterRuns.at(-1).text += token.text;
+    else singleLetterRuns.push({ text: single ? token.text : '', open: single });
+    if (!single) singleLetterRuns.at(-1).open = false;
+  }
+  for (const run of singleLetterRuns) {
+    if (RESERVED_WORDS.includes(run.text)) return { word: run.text, rule: '單字母隔開' };
+  }
   for (const word of RESERVED_CJK_WORDS) {
     const folded = foldCjk(word);
     for (const token of tokens) {
-      if (token.startsWith(folded) || token.endsWith(folded)) return { word, rule: token === folded ? '獨立詞' : '中文開頭或結尾' };
+      if (token.text.startsWith(folded) || token.text.endsWith(folded)) return { word, rule: token.text === folded ? '獨立詞' : '中文開頭或結尾' };
     }
   }
   return null;

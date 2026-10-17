@@ -36,7 +36,7 @@ export const LOOKALIKE_PASS = ['Σίγμα', 'Тест', 'Мария', 'Café', 
 export const KNOWN_FALSE_BLOCK = ['ProTest', 'myGM'];
 // 其餘詞（gamemaster、tester、testing、测试、管理員、管理员、客服、官方、admin）每個至少一個必擋例。
 export const EXTRA_BLOCK = ['gamemaster', 'Tester_01', 'testing', '测试', '管理員', '管理员', '客服小美', '非官方',
-  'TheGM', 'GM_Lee', 'Admin', 'AdminBob', 'gm2024', 'test_user', 'G​M', 'ＧＭ＿ｂｏｔ', 'Bob測試'];
+  'TheGM', 'GM_Lee', 'Admin', 'AdminBob', 'gm2024', 'test_user', 'G​M', 'ＧＭ＿ｂｏｔ', 'Bob測試', 'te\u200Bst', 'ad\u200Bmin'];
 export const EXTRA_PASS = ['Magma', 'Ogmios', 'Attest', 'Tested', 'Testy', 'Admiral', 'Badminton', 'Agm', 'AGM',
   'Pigment', 'Segment', 'Fragment', 'Detest', 'Smithgm2', 'Gamer', 'Master', 'testuser1', 'Administrator', '測量', '官員'];
 
@@ -130,13 +130,18 @@ const MUTATIONS = [
   ['拿掉相容正規化（NFKD／NFKC 換成 NFD／NFC，全形不轉半形）',
     /\.normalize\('NFKD'\)(\.replace\(\/\\p\{M\}\/gu, ''\))\.normalize\('NFKC'\)/, ".normalize('NFD')$1.normalize('NFC')", /漏擋 "Ｇｍ"/],
   ['拿掉小寫→大寫切詞', /\n\s*if \(!prev\.upper && cur\.upper\) return true;/, '', /漏擋 "SigmaGM"/],
-  ['拿掉 \\p{Cf} 移除', /\.replace\(\/\\p\{Cf\}\/gu, ''\)/, '', /漏擋 "G\u200BM"/],
+  ['拿掉 \\p{Cf} 移除', /\.replace\(\/\\p\{Cf\}\/gu, ''\)/, '', /漏擋 "te\u200Bst"/],
   ['拿掉外觀相同字母的對照', /\n\s*ch = CONFUSABLE\.get\(ch\) \?\? ch;/, '', /漏擋 "G\u039C"/],
   ['拿掉組合符號移除（NFKD 後）', /\.normalize\('NFKD'\)\.replace\(\/\\p\{M\}\/gu, ''\)/, '', /漏擋 "ADM\u0130N"/],
   ['拿掉簡繁對照', /\n\s*ch = CJK_VARIANT\.get\(ch\) \?\? ch;/, '', /漏擋 "测試"/],
-  ['拿掉獨立詞相等（只剩開頭／結尾）', /\n\s*if \(tokens\.includes\(word\)\) return [^\n]*/, '', /漏擋 "a_gm_b"/],
+  ['拿掉獨立詞相等（只剩開頭／結尾）', /\n\s*if \(tokens\.some\(\(token\) => token\.text === word\)\) return [^\n]*/, '', /漏擋 "a_gm_b"/],
   ['拿掉不同字類之間的邊界（拉丁↔中文、字母↔數字）', /\n\s*if \(prev\.kind !== cur\.kind\) return true;/, '', /漏擋 "中gm"/],
-  ['拿掉中文開頭／結尾比對', /\n\s*if \(token\.startsWith\(folded\) \|\| token\.endsWith\(folded\)\)[^\n]*/, '', /漏擋 "測試員"/],
+  ['拿掉縮寫切詞（大寫＋大寫小寫）', /\n\s*if \(prev\.upper && cur\.upper && next[^\n]*/, '', /漏擋 "GMTest"/],
+  ['拿掉全大寫拼接', /\n\s*if \(token\.kind === 'alpha' && token\.allUpper[^\n]*/, '', /漏擋 "GMTEST"/],
+  ['拿掉單字母詞隔開', /\n\s*if \(RESERVED_WORDS\.includes\(run\.text\)\)[^\n]*/, '', /漏擋 "G_M"/],
+  ['全大寫拼接放寬到小寫（gmtest 也擋）', /token\.kind === 'alpha' && token\.allUpper && /, "token.kind === 'alpha' && ", /誤擋 "gmtest"/],
+  ['單字母詞隔開放寬到前後多一個單字母也擋（X_G_M）', /RESERVED_WORDS\.includes\(run\.text\)/, 'RESERVED_WORDS.some((word) => run.text.includes(word))', /誤擋 "X_G_M"/],
+  ['拿掉中文開頭／結尾比對', /\n\s*if \(token\.text\.startsWith\(folded\) \|\| token\.text\.endsWith\(folded\)\)[^\n]*/, '', /漏擋 "測試員"/],
 ];
 for (const [label, from, to, expected] of MUTATIONS) {
   test(`變異：${label} → 對照表 FAIL`, async () => {
