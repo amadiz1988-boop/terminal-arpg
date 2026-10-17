@@ -282,6 +282,8 @@ const NATIVE_CASES = [
   ['stats every key, same points', {stats: {str: 11, agi: 21, vit: 6, int: 31, dex: 16, luk: 2, points: 12}}, STAT_ALL.slice(0, 6)],
   ['stats points', {stats: {points: 11}}, STAT_ALL],
   ['farm', {farm: {kills: 3, gainB: 10, gainJ: 5}}, ['counters']],
+  ['farm base exp gain only', {farm: {gainB: 10}}, ['counters']],
+  ['farm job exp gain only', {farm: {gainJ: 5}}, ['counters']],
   ['kills', {kills: 9}, ['counters']],
   ['phase', {phase: 'AUTO_FARM'}, ['afk', 'automation', 'supplyStage']],
   ['rev', {rev: 5}, ['automation']],
@@ -308,6 +310,10 @@ const BODY_CASES = [
     hit: 1, flee: 1, fleeBonus: 1, critical: 1, aspd: 150}), ['derivedStats']],
   ['stat bonus', null, stamp({strBonus: 1, agiBonus: 1, vitBonus: 1, intBonus: 1, dexBonus: 1, lukBonus: 1}), STAT_ALL.slice(0, 6)],
   ['level maxed (#262)', 'nxt', stamp({baseLevelMaxed: true, jobLevelMaxed: true}), ['level']],
+  ['base exp only (derived)', 'exp', stamp({baseExp: 100}), ['level']],
+  ['base exp only (character)', 'exp', {character: {charId: 7, baseExp: 100}, partial: true}, ['level']],
+  ['job exp only (derived)', 'exp', stamp({jobExp: 50}), ['level']],
+  ['job exp only (character)', 'exp', {character: {charId: 7, jobExp: 50}, partial: true}, ['level']],
   ['notice (W-A)', 'notice', {character: {charId: 7}, notice: {id: 1, kind: 'server', at: 1, text: 'restart'}, partial: true}, ['notice']],
   ['world (body carries it)', null, {world: {online: 52}, partial: true}, ['services']],
   ['world same value (body carries it: setServices)', null, {world: {online: 51}, partial: true}, ['services']],
@@ -359,6 +365,22 @@ for (const [label, f, expected] of NATIVE_CASES)
     expectCells(push(first.next, f).dirty, [], `${label} repeated`);
   });
 
+// project() writes most fields to both character.* and derived.*; a patch or service state can carry either half alone
+// (patchPartial drops only the keys Native already pushed), so each half must reach the same cells on its own.
+// Not stats: mergePartialCharacter copies derived.<stat> over character.<stat>, so a character-only stat is no change.
+const SPLIT_FIELDS = ['hp', 'sp', 'zeny', 'map', 'x', 'y', 'exp', 'lv', 'job', 'skp'];
+for (const [label, f, expected] of NATIVE_CASES.filter(([, f]) => SPLIT_FIELDS.includes(Object.keys(f)[0])))
+  test(`row: ${label} carried by character.* alone and by derived.* alone -> ${expected.join(',')}`, () => {
+    const state = startState(), projected = StateDelta.project(f, 7, state, false);
+    const halves = [['character.*', {character: projected.character, partial: true}],
+      ['derived.*', {character: {charId: 7}, derived: projected.derived, partial: true}]];
+    for (const [half, incoming] of halves) {
+      const keys = Object.keys(half === 'derived.*' ? incoming.derived : incoming.character).filter(key => key !== 'charId');
+      if (!keys.length) assert.fail(`ANCHOR:${label} has no ${half} path`);
+      expectCells(body(state, incoming).dirty, expected, `${label} via ${half} ${keys.join(',')}`);
+    }
+  });
+
 for (const [label, , incoming, expected] of BODY_CASES)
   test(`row: body ${label} -> ${expected === ALL ? ALL : expected.join(',') || 'no cell'}`, () => {
     const unknown = [];
@@ -400,6 +422,11 @@ test('row: removed paths (gone frame, patch del) dirty the cells of the deleted 
   expectCells(body(state, del([['grindTarget']]), {onUnknown}).dirty, [], 'del of a path the model does not hold');
   expectCells(body(state, del([['removed']]), {onUnknown}).dirty, [], 'del of the removed key itself');
   assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (del)`);
+  // A malformed removed list cannot be mapped to cells: whole page, logged as "removed".
+  expectCells(body(state, {partial: true, removed: [['derived', 'hp', 'deep']]}, {onUnknown}).dirty, ALL, 'removed path of 3 parts');
+  expectCells(body(state, {partial: true, removed: 'ownership'}, {onUnknown}).dirty, ALL, 'removed not a list');
+  assert.deepEqual(unknown, ['removed', 'removed'], `UNREPORTED:removed ${unknown.join(',')}`);
+  unknown.length = 0;
   // A deleted path outside the table: whole page, logged by its path (not as "removed").
   expectCells(body(state, del([['derived', 'fooBar']]), {onUnknown}).dirty, ALL, 'del unknown path');
   assert.deepEqual(unknown, ['derived.fooBar'], `UNREPORTED:derived.fooBar ${unknown.join(',')}`);

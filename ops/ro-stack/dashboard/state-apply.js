@@ -44,12 +44,17 @@
     loot: {handler: 'setLoot', nodes: ['#lootSummary']},
     supplyForm: {handler: 'renderSupplyForm', nodes: []},
     grind: {handler: 'syncGrindTargetSummary', nodes: []},
+    // applyStateBody's !partial branch (app.js renderOnboarding / renderJobQuest / renderEden).
+    onboarding: {handler: 'renderOnboarding', nodes: []},
+    jobQuest: {handler: 'renderJobQuest', nodes: []},
+    eden: {handler: 'renderEden', nodes: []},
   });
 
   // Model path (what project()/an /api/state body writes; 'character.x' / 'derived.x' / top-level key) -> cells.
   // compare: 'value' = dirty only when the merged value changed; 'incoming' = dirty when the incoming body carries
   // it (world/items: the merged state keeps them, so only a body that brings them repaints); 'inventory' /
-  // 'equipment' = keyed diff; 'meta' = no cell.
+  // 'equipment' = keyed diff; 'meta' = no cell; 'removed' = the cells of each deleted path. serviceOnly: dirty only for a
+  // service frame state (options.service), a partial push carrying it changes the model only.
   const statPaths = Object.fromEntries(STAT_KEYS.flatMap(key => [
     [`character.${key}`, {cells: [`stat:${key}`]}], [`derived.${key}`, {cells: [`stat:${key}`]}],
     [`derived.${key}Bonus`, {cells: [`stat:${key}`]}]]));
@@ -101,8 +106,17 @@
     items: {compare: 'incoming', when: incoming => Array.isArray(incoming.items), cells: ['loot']},
     supplyCycle: {cells: ['supplyForm']},
     grindTarget: {cells: ['grind']},
-    // Painted only on a full (applyStateBody's !partial branch); a partial carrying them changes the model only.
-    onboarding: {compare: 'meta'}, questRuntime: {compare: 'meta'}, eden: {compare: 'meta'},
+    // Service frame state rows (job change NPC, grind hub move; r14e7). renderJobChange draws the NPC dialog and route.
+    'derived.npcDialog': {cells: ['jobChange']}, 'derived.jobRoute': {cells: ['jobChange', 'jobRoute']},
+    grindHubTransition: {cells: ['grind']},
+    // Painted on a full and on a service frame state (both reach applyStateBody's !partial branch in main; r14e8);
+    // a partial push carrying them changes the model only.
+    onboarding: {cells: ['onboarding'], serviceOnly: true}, questRuntime: {cells: ['jobQuest'], serviceOnly: true},
+    eden: {cells: ['eden'], serviceOnly: true},
+    // Merge guard input (mergeDashboardState) and the command meta; no screen reads it.
+    domainRevisions: {compare: 'meta'}, 'derived.domainRevisions': {compare: 'meta'},
+    // gone frame / patch del (DESIGN §2.3): the model drops these paths; dirty = the cells of each deleted path.
+    removed: {compare: 'removed'},
     // Generation keys: a change is decided by generationChanged() (whole page), never by a cell.
     partial: {compare: 'meta'}, 'character.charId': {compare: 'meta'}, account: {compare: 'meta'},
   });
@@ -233,19 +247,31 @@
   }
 
   // incoming: the body handed to applyPushed (project() output, a service state, a GET body); previous/next: the
-  // state before/after mergeDashboardState. Returns ALL (whole page, synchronously) or a Set of cells.
-  // options.full: the caller got a full (project() marks it partial too). options.onUnknown(paths): model paths outside the table; the caller logs each once (W6-B/W6-C fall back to ALL).
+  // state before/after mergeDashboardState and StateDelta.removePaths(incoming.removed). Returns ALL (whole page,
+  // synchronously) or a Set of cells.
+  // options.full: the caller got a full (project() marks it partial too). options.service: a service frame state
+  // (app.js 'service' listener; no partial flag), painted cell by cell like a partial, plus its serviceOnly rows.
+  // options.onUnknown(paths): model paths outside the table; the caller logs each once (W6-B/W6-C fall back to ALL).
   function dirtyCells(incoming, previous, next, options = {}) {
     if (!isObject(incoming)) return new Set();
-    if (options.full || incoming.partial !== true || generationChanged(previous, next)) return ALL;
+    if (options.full || (incoming.partial !== true && !options.service) || generationChanged(previous, next)) return ALL;
     const cells = new Set(), unknown = [];
     let inventoryDone = false;
-    const visit = path => {
+    const visit = (path, deleted = false) => {
       const rule = MODEL_CELLS[path];
       if (!rule) { unknown.push(path); return; }
+      if (rule.serviceOnly && !options.service) return;
       const compare = rule.compare ?? 'value';
       if (compare === 'meta') return;
-      if (compare === 'inventory') {
+      if (compare === 'removed') {
+        if (deleted) return; // a deleted 'removed' key is model bookkeeping, not a screen path
+        if (!Array.isArray(incoming.removed)) { unknown.push(path); return; }
+        for (const removed of incoming.removed) {
+          if (Array.isArray(removed) && (removed.length === 1 || removed.length === 2) && removed.every(part => typeof part === 'string'))
+            visit(removed.join('.'), true);
+          else unknown.push(path);
+        }
+      } else if (compare === 'inventory') {
         if (!inventoryDone) inventoryCells(previous, next, cells);
         inventoryDone = true;
       } else if (compare === 'equipment') equipmentCells(previous, next, cells);
