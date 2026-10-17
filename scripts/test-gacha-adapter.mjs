@@ -159,8 +159,11 @@ test('ACCEPTED draw intent stays pending across reload, forbids resend, and late
   const client=createGachaClient({storage:store,newId:() => id,request:async () => {throw Error('timeout');}});
   await assert.rejects(client.submit('draw',e,r.request));
   const intent={...copy(r),status:'ACCEPTED',outcome:'UNCERTAIN',mutated:null,reason:'GACHA_EXECUTING',drawCommit:r};
-  const c={...command(intent),resultingRevision:null};
-  assert.ok(parseGachaReceipt(intent,{account,command:c}));assert.ok(client.isUncertain(c));assert.equal(client.settle(c,account.accountId,finalSnapshot(r)),false);
+  // G8L-211 W2-B rule A1 (指令結果推送合約 v0.4 §1.1): the intent receipt says outcome UNCERTAIN while the row is still the
+  // PROGRESS reason GACHA_EXECUTING, which is not an unknown result; only the DB reason (e.g. after a quarantine) is.
+  assert.equal(client.isUncertain({...command(intent),resultingRevision:null}),false);
+  const c={...command(intent),reasonCode:'AGENT_QUARANTINED_RESULT_UNKNOWN',resultingRevision:null};
+  assert.ok(parseGachaReceipt(intent,{account,command:{...c,reasonCode:intent.reason}}));assert.ok(client.isUncertain(c));assert.equal(client.settle(c,account.accountId,finalSnapshot(r)),false);
   const reload=createGachaClient({storage:store});assert.ok(reload.pending.uncertain);
   await assert.rejects(reload.submit('draw',e,r.request),/GACHA_RESULT_UNKNOWN/);
   assert.equal(reload.settle({...command(r),receipt:{...r,accountId:2}},account.accountId,finalSnapshot(r)),false);
@@ -171,7 +174,7 @@ test('persisted draw uncertainty clears only on the exact Native zero-effect tim
   const r=receipt(),store=storage(),e=entry();
   const client=createGachaClient({storage:store,newId:() => id,request:async () => {throw Error('timeout');}});
   await assert.rejects(client.submit('draw',e,r.request));
-  assert.ok(client.isUncertain({...command(r),status:'ACCEPTED',receipt:{...r,status:'ACCEPTED',outcome:'UNCERTAIN'}}));
+  assert.ok(client.isUncertain({...command(r),status:'ACCEPTED',reasonCode:'GACHA_RESULT_UNKNOWN',receipt:{...r,status:'ACCEPTED',outcome:'UNCERTAIN'}}));
   const cancel={schema:r.schema,commandId:id,requestId:id,operation:'GACHA_DRAW',accountId:r.accountId,charId:r.charId,
     resultingRevision:7,status:'REJECTED',outcome:'REJECTED',reason:'GACHA_CHAR_TIMEOUT',mutated:false,
     currencyItemId:60000,currencyDelta:0,currencyBefore:null,currencyAfter:null,inventoryGenerationAfter:null,

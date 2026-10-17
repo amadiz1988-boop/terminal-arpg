@@ -159,6 +159,8 @@ export class ServiceEntrySession {
             // A new entry needs the validated same-Hub receipt to waive its film.
             // A settled view only reopens after the original receipt and the service readback match.
             if (!settled && command.receipt.entryMode !== 'SAME_MAP') startMedia();
+            await media; // the film plays in the TRANSITION state
+            if (!current()) return false;
             if (!media) mediaResult = settled ? 'restored' : 'local';
             if (!mediaResult) this.emit('WAITING_MEDIA');
             await media;

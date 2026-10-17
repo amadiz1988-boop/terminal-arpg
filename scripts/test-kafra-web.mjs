@@ -170,7 +170,8 @@ test('uncertain refreshes both sides, persists intent and resumes by GET only', 
   const request = async (path, options) => {
     if (options?.method === 'POST') { posts++; return {}; }
     if (path === '/api/kafra') { reads++; return s; }
-    return { command: { commandId, action: 'service_storage_deposit', status: 'ACCEPTED', receipt: {
+    // G8L-211 W2-B rule A1: the DB reason (not the receipt's own outcome) makes the row UNCERTAIN.
+    return { command: { commandId, action: 'service_storage_deposit', status: 'ACCEPTED', reasonCode: 'STORAGE_RESULT_UNKNOWN', receipt: {
       commandId, accountId: 8, charId: 7, storId: 0, operation: 'DEPOSIT', outcome: 'UNCERTAIN', reason: 'STORAGE_RESULT_UNKNOWN' } } };
   };
   const c = new KafraController({ storage: saved, request, newId: () => commandId }); c.snapshot = s;
@@ -260,13 +261,17 @@ test('network loss retains pending intent; storage failure sends nothing', async
     newId: () => commandId, request: async (path, options) => { if (options?.method === 'POST') posts++; return s; } });
   broken.snapshot = s; await broken.submit(s.inventory[1], 'DEPOSIT', 2); assert.equal(posts, 1);
 });
-test('contradictory final status and receipt remain uncertain', async () => {
+// G8L-211 W2-B rule A1 (指令結果推送合約 v0.4 §1.1): the DB status decides, never the receipt's own outcome. A REJECTED status
+// with a contradictory CONFIRMED receipt is REJECTED (Native produces no further effect), after the one readback that shows
+// the current inventory and storage.
+test('a REJECTED status decides over a contradictory receipt, after one readback', async () => {
   const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p);
+  let reads = 0;
   const c = new KafraController({ storage: store(), newId: () => commandId, wait: async () => {},
-    request: async (path, options) => options?.method === 'POST' ? {} : path === '/api/kafra' ? after :
+    request: async (path, options) => options?.method === 'POST' ? {} : path === '/api/kafra' ? (reads++, after) :
       { command: { commandId, action: p.action, status: 'REJECTED', receipt } } });
   c.snapshot = s; await c.submit(s.inventory[1], 'DEPOSIT', 2);
-  assert.equal(c.state, 'UNCERTAIN'); assert.equal(c.pending.commandId, commandId);
+  assert.equal(c.state, 'REJECTED'); assert.equal(c.pending, null); assert.equal(reads, 1); assert.equal(c.snapshot, after);
 });
 test('confirmed command waits for both readbacks and matching resulting revision', async () => {
   const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p);

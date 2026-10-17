@@ -128,7 +128,9 @@ test('F2 QUEUED automation follows the original pushed terminal even before POST
         h.command(event);
       }
       await operation;
-      const running = withController && status === 'CONFIRMED';
+      // G8L-211 W2-B B5 (指令結果推送合約 v0.4 §9.1): a pushed row is used as sent; a controller riding on it is not merged.
+      // The controls follow the pushed live fields (F1 above), so the command alone never marks the farm running.
+      const running = false;
       assert.equal(h.query('#start').disabled, running, `${status} early=${early} controller=${withController}`);
       assert.equal(h.query('#stop').disabled, !running);
       assert.match(h.query('#automationNotice').textContent,
