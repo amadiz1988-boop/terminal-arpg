@@ -159,6 +159,7 @@ test('voice: service feed reads the shared newest window; selection unchanged', 
     runtimeMode: 'isolated-test', now: () => now, config });
   const feeds = await Promise.all(Array.from({ length: 20 }, () => service.feed({ accountId: 2000, characterId: 150105 }, null)));
   assert.equal(statements.filter((text) => /FORCE INDEX \(created_idx\)/.test(text)).length, 1);
+  assert.match(statements[0], /FORCE INDEX \(created_idx\)/, 'the shared feed read is requested before any per-viewer read');
   assert.deepEqual(feeds[0].events.map((e) => e.voiceId), [id(101), id(103)]);
   const rows = createSocialVoiceRows({ sql: async () => lines, decodeHexText, since: () => now - 60000, maxDurationMs: config.maxDurationMs });
   const tuples = parseSocialRows('voice', lines, decodeHexText).map((row) => row.tuple);

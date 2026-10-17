@@ -326,6 +326,19 @@ async function main() {
     await Promise.all(VIEWERS.map((viewer) => service.feed({ accountId: 2000000 + viewer, characterId: viewer }, null)));
     const feedSql = c.log.filter((text) => /FROM web_social_voice v FORCE INDEX \(created_idx\)/.test(text)).length;
     check(feedSql === 1, 'S0-7 20 concurrent voice feeds -> 1 feed SQL', `feedSql=${feedSql} total=${c.log.length}`);
+    // One failure of the shared read fails every feed sharing it, so it is requested before any per-viewer SQL.
+    check(/FROM web_social_voice v FORCE INDEX \(created_idx\)/.test(c.log[0] ?? ''), 'S0-7b shared voice feed SQL is issued before per-viewer SQL',
+      `first=${String(c.log[0]).slice(0, 60)}`);
+    // 100 simultaneous voice feeds through the Dashboard pool (8 connections + queue 64): the shared read is admitted,
+    // so the feeds whose own two reads were admitted succeed (pre-fix: the shared read is rejected and all 100 fail).
+    const inflight = [];
+    const shared100 = voiceService((text) => { const run = exec(text); inflight.push(run.catch(() => {})); return run; });
+    const burstShared = await Promise.allSettled(Array.from({ length: 100 }, (_, i) =>
+      shared100.feed({ accountId: 2000000 + VIEWERS[i % 20], characterId: VIEWERS[i % 20] }, null)));
+    await Promise.all(inflight); // a failed feed leaves its other reads in the pool
+    const ok100 = burstShared.filter((o) => o.status === 'fulfilled').length;
+    check(ok100 >= 30, 'S0-7c 100 simultaneous voice feeds (pool 8+64): shared read admitted, >= 30 feeds succeed',
+      `ok=${ok100} firstError=${String(burstShared.find((o) => o.status === 'rejected')?.reason?.message ?? '').slice(0, 40)}`);
   }
   // ⑥b voice equivalence on < 600 clips with blocks: same events as the pre-S0 selection.
   await reset();
