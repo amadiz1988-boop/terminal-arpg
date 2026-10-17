@@ -1,3 +1,15 @@
+## 2026-10-17 12:44:55 +08:00 | 開始（MERGE START #216）| G8L-211 伺服器端指令守門（state token、commandId、每角色上限）
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5（使用者授權中控自行合併）。
+- Linear 任務：G8L-211。
+- 工作內容：以 merge commit 合併 PR #216 到 main（merge-tree --write-tree + commit-tree，一般 push）。
+- 分支與 SHA：fix/G8L-211-server-guard head d75a783ab6369c26b9359f6e7fcb89c7a41e394b；origin/main 93eb87c35a89aa645f033c9688241010bc1f726d（已是 head 祖先）；merge-tree 無衝突，tree 7f878842（= head tree）；44 檔 +1013/−88。
+- 審查：整合 4bb648a7 → 第一輪 FINDINGS（BLOCKER 2／MAJOR 2／MINOR 3）→ ced428e0 → 第二輪 FINDINGS（MAJOR 2／MINOR 2）→ 1514d7a0 → 第三輪 FINDINGS（MINOR 1）→ d75a783a → 第四輪 opus high VERDICT=CLEAN（E:\codex-task-data\rv-216-r4-20261017\REPORT.md；測試 59/59＋84/84、輪詢檢查 PASS、變異 41/41 KILLED）。
+- 測試（fix-r3）：admission 30/30（改前 FAIL 5）、test:g211-notify 427/0/2、check-no-state-polling PASS。真瀏覽器、真 Native 重連、g211-measure 未跑。
+- 已知影響：無 token 的 headless 工具在有分頁持有角色時會收到 409；E 槽 g211-measure 的 measure-active／scenario／supply-* 已改頁內 api()（只做 node --check）。
+- 部署：無。
+- 下一步：合併後寫 RESULT；接著派伺服器端重連閘門（W1 審查 MAJOR-1）與連線上限／429 重新設計。
+- 待決策：部署時機。
+
 ## 2026-10-17 11:58:34 +08:00 | 完成（RESULT Native #63）| G8L-211 C-3 agent_mode 變化推送 已合併
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5。
 - Linear 任務：G8L-211。
