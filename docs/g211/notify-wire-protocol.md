@@ -223,7 +223,7 @@ read; auxiliary replay/deduplication must be finalized with #55.
 
 | Reserved event | Required body / authority |
 | --- | --- |
-| `position` | `{characterId,x,y,map,sentAt}`; relay uses `cid`, browser uses `characterId`. Finite coordinates/time; existing acceptsPosition/positionAt freshness gates. |
+| `position` (P-RETIRE: Native sends none and the browser has no listener; adopt or delete is decided in W3) | `{characterId,x,y,map,sentAt}`; relay uses `cid`, browser uses `characterId`. Finite coordinates/time; existing acceptsPosition/positionAt freshness gates. |
 | `command` | `command` with commandId, charId, action, status, reasonCode, expectedRevision, resultingRevision, complete typed receipt. Must push terminal results including rejection. Browser waiters never fetch rows on a timer. |
 | `social` | Ordered cursor, events, reset and capability changes for chat/system/emotion/party/guild/whisper; browser renders the body directly. |
 | `gameplay` | Ordered cursor/lines plus combatFrame `{cursor,combatRevision,lines,combatDelta,live,timestamp}` for the existing combat SSE broker; never a DB-read hint. |
@@ -232,7 +232,7 @@ read; auxiliary replay/deduplication must be finalized with #55.
 | Standalone service pages | `service-push.mjs` opens the same state stream for auction/gacha, delivers command rows and mail/service snapshots, and reuses stream tokens, connection lock and visible-only resubscription. GACHA `snapshot` uses `/api/gacha` shape and optional `readback` uses the Kafra shape. Auction/mail `snapshot` uses the complete auction raw projection. No page depends on a command bus without a live source. |
 | `mail` | `{summary:{count,unread},snapshot}`; snapshot uses the complete `/api/auction/snapshot` shape. Summary updates both badges and snapshot updates the visible mail list directly, without a summary-triggered GET. Include recipient and sender changes from Web-side mail writes. |
 | `diary` | `{diary}` using the `persistent-life/latest` response shape; directly replaces the character's diary view. |
-| `reset` | `{info}` using `status-reset-info` shape, including stat/skill remainingSeconds; starts the local countdown, without a command-triggered refetch. Stats/skills also need full/delta coverage. |
+| `reset` (P-RETIRE: Native sends none and the browser has no listener; adopt or delete is decided in W3) | `{info}` using `status-reset-info` shape, including stat/skill remainingSeconds; starts the local countdown, without a command-triggered refetch. Stats/skills also need full/delta coverage. |
 | State full/delta coverage | Job/level/EXP/skill/reset cooldown, item metadata, ownership/live phase, relocation/return-to-hub arrival, quest/domain revisions, diary/mail summary. Missing fields wait for explicit reads; no timer fills them. |
 | Native continuation | Relocation/deferred restore/direct-farm activation and restart recovery must execute under Native authority with terminal outcomes; Web background coordinators are disconnected. |
 

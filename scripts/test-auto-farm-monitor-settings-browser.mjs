@@ -56,8 +56,6 @@ const server = createServer(async (req, res) => {
     if (path === '/api/health') return json({ ok: true });
     if (path === '/api/session') return json({ account, character, equipment: [] });
     if (path === '/api/state') return json(state);
-    if (path === '/api/combat-snapshot') return json({ cursor: 0, combatRevision: 1,
-      combatStream: state.combatStream, live });
     if (path === '/api/combat-stream') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
       res.write('event: ready\ndata: {"cursor":0,"combatRevision":1}\n\n');
@@ -77,7 +75,6 @@ const server = createServer(async (req, res) => {
     if (path === '/api/events') return json({ cursor: 1, reset: true,
       lines: ['[10:24:01] 攻擊 波利，造成 128 傷害', '[10:24:02] 獲得 Base EXP 54 / Job EXP 32', '[10:24:03] 撿取 紅色藥草 x1'],
       live, interest: 'COMBAT_PAGE' });
-    if (path === '/api/live-position') return json({ ...live, characterId: 1 });
     if (path.endsWith('/persistent-life/latest')) return json({ available: false });
     if (path.endsWith('/controller')) return json({ available: true, charId: 1,
       controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', resident: true,

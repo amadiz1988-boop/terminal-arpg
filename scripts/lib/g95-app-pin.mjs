@@ -33,7 +33,8 @@ import assert from 'node:assert/strict';
 // G8L-211 W-RELOC: automation error table shows Chinese text for farm_relocation_in_progress (app.js +1); previous identity: 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
 // G8L-211 #244 merge main (#245 W-UI + #247): re-pinned to the merged app.js (W-UI +6 and W-RELOC +1); previous identities: fda188608cf38c5dcc7aaea4ff148586f1c8f3f0c3f5de10c7b9ff2ee4e94d8d (main), cd6f52fcc19723a6f3e3903eddb6f7d7384878a0de916f7a21c298366194c052 (W-RELOC).
 // G8L-211 P-RENDER: setLoot no longer looks up the empty-list placeholder as an item name, and the ro-asset-resolver.js cache-bust moved to r007-g211-item-name-index (app.js +4/-2); previous identity: dd8e87032319d95e7783bedf4345e5e0b17c4f8340b87fc71ebe7a16f8992316.
-export const G95_APP_SHA256 = 'c59211312637c118a8b83c0b52371a61e5445d651473a9582a0825eeb140cbb4';
+// G8L-211 P-RETIRE: removed the browser listeners for the producer-less `position` and `reset` push events (app.js -10); previous identity: c59211312637c118a8b83c0b52371a61e5445d651473a9582a0825eeb140cbb4.
+export const G95_APP_SHA256 = '60e017febf2c51780ef4d2e700a758b57fc94a7ebda87f87c983c4558dee2575';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

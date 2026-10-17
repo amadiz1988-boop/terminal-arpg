@@ -225,7 +225,7 @@ test('r14e2: Native full after connect never carries the cached API body or rere
     assert.equal(latest.seq, 2); assert.equal(latest.state, undefined); assert.equal(h.reads(), before);
   } finally {h.close();}
 });
-test('r14e2: social/whisper/guild, voice, mail, diary and reset reach real app handlers through relay+SSE without GETs', async () => {
+test('r14e2: social/whisper/guild, voice, mail and diary reach real app handlers through relay+SSE without GETs; the producer-less reset has none', async () => {
   const h = rig(), handlers = {}, applied = [], emitted = [];
   const stream = {addEventListener: (name, fn) => handlers[name] = fn};
   const context = {stream, stateStream: stream, stateStreamSession: {isTaken: () => false},
@@ -253,8 +253,9 @@ test('r14e2: social/whisper/guild, voice, mail, diary and reset reach real app h
       const type = /^event: (.*)$/m.exec(chunk)?.[1], data = /^data: (.*)$/m.exec(chunk)?.[1];
       handlers[type]?.({data});
     }
-    assert.equal(h.reads(), before); assert.equal(emitted.length, 7);
-    assert.deepEqual(applied, ['whisper', 'guild', 'combat', 'service-state', 'service-command', 'diary', 'reset']);
+    assert.equal(h.reads(), before); assert.equal(emitted.length, 6);
+    assert.deepEqual(applied, ['whisper', 'guild', 'combat', 'service-state', 'service-command', 'diary']);
+    assert.equal(handlers.reset, undefined);
     assert.equal(context.socialCursor, '2');
     assert.equal(context.persistentLifeState.data.session.sessionId, 's');
   } finally {h.close();}

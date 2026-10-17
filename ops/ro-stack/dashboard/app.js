@@ -5330,13 +5330,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       }
     }).catch(error => console.error('combat push frame failed', error));
   });
-  stream.addEventListener('position', (event) => {
-    if (stateStream !== stream || stateStreamSession.isTaken()) return;
-    seen();
-    try {
-      stateDeltaClient?.handle('position', JSON.parse(event.data));
-    } catch {}
-  });
   // Native #55 command rows go directly to the transaction waiters.
   stream.addEventListener('command', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
@@ -5348,7 +5341,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       void reconcilePendingStatCommands();
     } catch {}
   });
-  for (const type of ['social','gameplay','voice','service','mail','diary','reset']) stream.addEventListener(type, event => {
+  for (const type of ['social','gameplay','voice','service','mail','diary']) stream.addEventListener(type, event => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
       const data = JSON.parse(event.data);
@@ -5369,7 +5362,6 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         persistentLifeState.data = data.diary;
         renderPersistentLife();
       }
-      if (type === 'reset' && data.info) applyCharacterResetInfo(data.info, Number(data.characterId));
       window.dispatchEvent(new CustomEvent(`native:${type}`, {detail: data}));
     } catch (error) { console.error('Native auxiliary push apply failed', error); }
   });

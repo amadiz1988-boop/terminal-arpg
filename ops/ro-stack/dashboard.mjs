@@ -55,7 +55,7 @@ import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
-import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
+import { createAuctionService, readAuctionCharacter } from './auction-service.mjs';
 import { serveAuctionMedia } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
@@ -241,7 +241,6 @@ import {
   nativeFarmStartedAt,
   nativeLifeEventLine,
   parseLifeEventFacts,
-  projectLivePosition,
   projectGameEntryLeanSnapshot,
   projectLiveSnapshot,
   projectNativeFarmStats,
@@ -6510,54 +6509,6 @@ async function noviceOnboardingRetired(_charId) {
   return true;
 }
 
-// Native CP2/CP3 Quest Sequence projection (read-only). Web consumes it; it
-// never executes. The tables arrive with migration 011, so until then this
-// honestly reports unavailable instead of fabricating progress.
-async function readQuestSequenceProjection(charId) {
-  const id = Number(charId);
-  const tableCount = Number(
-    (await sql(
-      `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('persistent_agent_live_quest_sequence','persistent_agent_quest_checkpoint');`,
-    )) || 0,
-  );
-  if (tableCount < 2)
-    return { available: false, reason: 'migration_011_pending', projection: null, checkpoint: null };
-  let projection = null;
-  const rows = await sql(
-    `SELECT sequence_id,root_step_index,step_index,frame_depth,status,COALESCE(blocked_reason,''),checkpoint_at,last_transition_at,ROUND(TIMESTAMPDIFF(MICROSECOND,updated_at,CURRENT_TIMESTAMP(3))/1000) FROM persistent_agent_live_quest_sequence WHERE char_id=${id} LIMIT 1;`,
-  );
-  if (rows) {
-    const [
-      sequenceId, rootStepIndex, stepIndex, frameDepth, status, blockedReason,
-      checkpointAt, lastTransitionAt, ageMs,
-    ] = rows.split('\t');
-    projection = {
-      sequenceId,
-      rootStepIndex: Number(rootStepIndex),
-      stepIndex: Number(stepIndex),
-      frameDepth: Number(frameDepth),
-      status,
-      blockedReason: blockedReason || null,
-      checkpointAt: Number(checkpointAt) || null,
-      lastTransitionAt: Number(lastTransitionAt) || null,
-      ageMs: Number(ageMs) || 0,
-    };
-  }
-  let checkpoint = null;
-  const checkpointRows = await sql(
-    `SELECT sequence_id,status,COALESCE(blocked_reason,''),updated_at FROM persistent_agent_quest_checkpoint WHERE char_id=${id} LIMIT 1;`,
-  );
-  if (checkpointRows) {
-    const [sequenceId, status, blockedReason, updatedAt] = checkpointRows.split('\t');
-    checkpoint = {
-      sequenceId,
-      status,
-      blockedReason: blockedReason || null,
-      updatedAt,
-    };
-  }
-  return { available: true, projection, checkpoint };
-}
 
 const edenEquipment12Quests = Object.freeze({
   7128: {
@@ -10649,10 +10600,6 @@ async function handleDashboardRequest(request, response) {
         'cache-control': 'private, no-store',
       });
     }
-    if (url.pathname === '/api/auction' && request.method === 'GET') {
-      try { return json(response, 200, await readAuctionEntry(sql, account), { 'cache-control': 'private, no-store' }); }
-      catch (error) { throw new HttpError(error.status || error.statusCode || 503, error.status || error.statusCode ? error.message : 'AUCTION_UNAVAILABLE'); }
-    }
     if (url.pathname.startsWith('/api/auction/')) {
       try {
         if (url.pathname === '/api/auction/mail/summary' && request.method === 'GET')
@@ -10711,31 +10658,6 @@ async function handleDashboardRequest(request, response) {
         );
       }
       return json(response, 200, await readPersistentLifeDiary(account, charId));
-    }
-    if (
-      url.pathname === '/api/combat-snapshot' &&
-      request.method === 'GET'
-    ) {
-      const id = instanceId(account.accountId),
-        [logSession, rawLive] = await Promise.all([
-          refreshLogProjection(id),
-          currentCharacterLiveSnapshot(
-            account,
-            id,
-            OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
-          ),
-        ]),
-        combatStream = await combatStreamState(account, logSession, rawLive);
-      return json(response, 200, {
-        characterId: Number(account.characterId),
-        cursor: combatStream.cursor,
-        combatRevision: combatStream.combatRevision,
-        combatStream,
-        live: withLiveFreshness(
-          projectLiveSnapshot(rawLive, ObservationInterest.COMBAT_PAGE),
-          rawLive,
-        ),
-      });
     }
     if (url.pathname === '/api/state-stream' && request.method === 'GET') {
       const stateSseSettings = await stateSseRollout.settings();
@@ -11563,11 +11485,6 @@ async function handleDashboardRequest(request, response) {
         ranking: await queryClassRanking(classId),
       });
     }
-    // Observation reads only the accepted Native relay mirror.
-    if (url.pathname === '/api/live-position' && request.method === 'GET') {
-      return json(response, 200, projectLivePosition(pushedControllerStatus(account).liveStatus,
-        {characterId: Number(account.characterId)}));
-    }
     if (url.pathname === '/api/events') {
       const id = instanceId(account.accountId),
         viewerId = String(url.searchParams.get('viewer') ?? ''),
@@ -12065,12 +11982,6 @@ async function handleDashboardRequest(request, response) {
         await queueOnboardingResume(account, body.questId),
       );
     }
-    if (url.pathname === '/api/quest-sequence' && request.method === 'GET') {
-      const sequenceCharId = Number(account.characterId);
-      if (!Number.isSafeInteger(sequenceCharId) || sequenceCharId <= 0)
-        return json(response, 409, { error: 'character_required' });
-      return json(response, 200, await readQuestSequenceProjection(sequenceCharId));
-    }
     if (url.pathname === '/api/onboarding/advance' && request.method === 'POST')
       return json(response, 202, await queueOnboardingAdvance(account));
     if (url.pathname === '/api/onboarding/graduate' && request.method === 'POST')
@@ -12098,19 +12009,6 @@ async function handleDashboardRequest(request, response) {
       const commandId = String(body.commandId ?? '').toLowerCase();
       const result = await queueCharacterReset(account, type, commandId);
       return json(response, result.command.status === 'CONFIRMED' ? 200 : 202, result);
-    }
-    if (url.pathname === '/api/character-reset-command' && request.method === 'GET') {
-      const charId = Number(account.characterId);
-      if (!Number.isSafeInteger(charId) || charId <= 0)
-        return json(response, 409, { error: 'character_required' });
-      const commandId = String(url.searchParams.get('commandId') ?? '').toLowerCase();
-      if (!commandIdPattern.test(commandId))
-        return json(response, 422, { error: 'invalid_command_id' });
-      const command = await getOwnershipCommand(account, charId, commandId);
-      if (command.action !== 'reset_character_stat' && command.action !== 'reset_character_skill')
-        return json(response, 403, { error: 'ownership_conflict' });
-      return json(response, 200, { command,
-        cooldowns: pushReadModel.reset(charId) });
     }
     if (url.pathname === '/api/item-action' && request.method === 'POST') {
       if (!account.characterId)

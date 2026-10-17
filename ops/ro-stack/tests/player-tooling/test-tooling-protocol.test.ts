@@ -8,7 +8,7 @@ import { priorityGate } from './lib/priority-gate.mjs';
 
 const clientText = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
 const inventory = await discoverPlayerActions(process.cwd());
-// G8L-211: the polled /api/live-position read is gone (position is a pushed `position` event). The same request -> parser ->
+// G8L-211: the polled /api/live-position read is gone (position travels in the Native full/delta frame). The same request -> parser ->
 // state-update chain is exercised on the current one-shot authoritative read, refreshOnce(full) -> applyStateBody.
 const stateRead = defaultProtocolDefinitions(inventory).find(d => d.name === '角色完整狀態讀回');
 const position = inventory.actions.find(a => a.id === stateRead.actionId);
@@ -20,8 +20,10 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     for (const endpoint of ['/api/item-action', '/api/status-point', '/api/skill-point', '/api/social'])
       expect(inventory.actions.some(a => a.endpoint === endpoint)).toBe(true);
     expect(inventory.actions.some(a => a.kind === 'subscription' && a.endpoint?.startsWith('/api/state-stream'))).toBe(true);
-    for (const event of ['position', 'combat', 'command', 'patch'])
+    for (const event of ['combat', 'command', 'patch'])
       expect(inventory.actions.some(a => a.kind === 'incoming' && a.event === event)).toBe(true);
+    // P-RETIRE: Native sends no `position` event, so the browser has no listener for it either.
+    expect(inventory.actions.some(a => a.kind === 'incoming' && a.event === 'position')).toBe(false);
     const newer = scanClientSource("button.onclick=()=>api('/api/new-player-action',{method:'POST'});", 'new.js');
     expect(coverageReport({ ...inventory, actions: newer.actions }, []).result).toBe('UNCOVERED');
     expect(coverageReport(inventory, generateDefinitions(inventory)).covered).toBe(0);

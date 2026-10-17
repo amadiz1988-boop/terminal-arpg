@@ -5,7 +5,6 @@
 // (start/stop/subscribe/unsubscribe/requestSnapshot/onEvent/onState) so Redis can replace TCP.
 import { connect as netConnect } from 'node:net';
 
-export const WIRE_EVENT_PREFIX = 'PA_EVT_V1 ';
 const MAX_LINE_BYTES = 64 * 1024;
 
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
@@ -253,7 +252,7 @@ export class TcpHubTransport {
         continue;
       }
       let event;
-      try { event = JSON.parse(line.startsWith(WIRE_EVENT_PREFIX) ? line.slice(WIRE_EVENT_PREFIX.length) : line); } catch { this.metrics.badLines += 1; continue; }
+      try { event = JSON.parse(line); } catch { this.metrics.badLines += 1; continue; }
       const entry = this.subscriptions.get(Number(event?.cid));
       // A late old-owner frame cannot acknowledge an ownership command still in pending.
       if (entry && !entry.sent) continue;

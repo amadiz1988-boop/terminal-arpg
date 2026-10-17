@@ -116,7 +116,6 @@ function dashboard(db = database(), limits = {}) {
     AUCTION_ACTIONS, serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
     farmOperations: { assertCurrent() {db.fenceChecks=(db.fenceChecks||0)+1;if(db.fenceError)throw db.fenceError;}, recordActivation() {} },
-    readAuctionEntry: async (sql, actor) => { db.entryActors ??= [];db.entryActors.push(plain(actor));return {charId:actor.characterId, available:false, services:[], consistent:false}; },
     ownershipActions: new Set(['service_enter', 'stop', 'claim_agent', 'release_agent']),
     worldTree: createWorldTreeServer({ HttpError: Error }),
     rolloutGatedActions: new Set(['service_enter', 'claim_agent']),

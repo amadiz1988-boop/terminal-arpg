@@ -129,30 +129,3 @@ export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
     inventoryGeneration: safe(after.inventoryGeneration) ? Number(after.inventoryGeneration) : null,
     consistent, inventory, reason: consistent ? null : 'AUCTION_READ_MODEL_STALE' };
 }
-
-// ServiceEntrySession consumes this only after its original command receipt.
-// The endpoint and availability must come from Native, never from the catalog.
-export async function readAuctionEntry(sql, account, character = readAuctionCharacter) {
-  const snapshot = await character(sql, account);
-  const unavailable = () => ({ ...snapshot, available: false, services: [], consistent: false });
-  if (!snapshot.consistent || snapshot.map !== 'g8l_hub') return unavailable();
-  const cid = account.characterId, aid = account.accountId;
-  if (![cid, aid].every(v => Number.isSafeInteger(v) && v > 0)) error('login_required', 401);
-  const rows = decodeAuctionRows(await sql(`SELECT HEX(JSON_OBJECT('catalog',r.catalog_json,
-    'revision',CAST(r.revision AS CHAR),'generation',CAST(r.inventory_generation AS CHAR),
-    'ageMs',TIMESTAMPDIFF(MICROSECOND,r.updated_at,CURRENT_TIMESTAMP(3))/1000))
-    FROM persistent_agent_live_refine r JOIN \`char\` c ON c.char_id=r.char_id AND c.account_id=r.account_id
-    WHERE r.char_id=${cid} AND r.account_id=${aid}`));
-  if (rows.length !== 1) return unavailable();
-  let projection;
-  try { projection = JSON.parse(rows[0].catalog); } catch { return unavailable(); }
-  const row = rows[0];
-  if (row.ageMs < 0 || row.ageMs > 15000 || row.ageMs == null ||
-      row.revision !== String(snapshot.revision) || row.generation !== String(snapshot.inventoryGeneration) ||
-      projection.available !== true || projection.accountId !== aid || projection.charId !== cid ||
-      projection.revision !== row.revision || projection.inventoryGeneration !== row.generation ||
-      !Array.isArray(projection.auctionServices)) return unavailable();
-  const services = projection.auctionServices.filter(s => s?.serviceKind === 'AUCTION' &&
-    s.npcName === 'G8L_HubAuction' && s.targetMap === snapshot.map);
-  return { ...snapshot, available: services.length === 1, services };
-}
