@@ -1,3 +1,13 @@
+## 2026-10-17 22:24 +08:00 | 開始（DEPLOY START，重派）| G8L-211 N5-0 指令佇列索引 ix_agent_command_queued → main ca36b999（#255，只動 DB、不重啟）
+- 不確定事項：DDL 開頭與結尾需短暫 metadata lock；若有長交易占用表，5 秒後逾時（exit 3），表不變，不重試，停報。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-n5-0-index；Linear 由中控發，本 run 不呼叫 Linear。第一次 22:05 因 g211-adm-e3 測試 runtime 停報（done-run1.txt）。
+- 第 1 步清單：只有正式 DB ragnarok（127.0.0.1:3307）表 persistent_agent_command 新增索引 ix_agent_command_queued (command_status, requested_at, command_id)，ALGORITHM=INPLACE, LOCK=NONE，IF NOT EXISTS。不換任何檔、不重啟任何程序。
+- 第 2 步來源：git show ca36b999 取出到 deploys\G8L211-n5-0-index\stage\ops\ro-stack\：apply-command-queued-index.mjs（0970fa9f）、sql\017-…sql（6e182731）、sql\rollback\017-…-rollback.sql（aa935d57），SHA256 與 ca36b999 相同。撿指令 SQL 取自 Native dfe1c490 src/map/persistent_agent_state.cpp:1178（action 清單 66 個，PROD conf＝dfe1c490 conf）。
+- 第 3 步：control-log origin 無未結案 DEPLOY START／RESTART-LOCK；22:22 runtime-guard Inventory＝SINGLE_RUNTIME_OK（login 27296／char 33516／map 37496，violations 0）。
+- 第 4 步備份：DB dump N/A：只加次要索引，不改任何列資料；還原用 rollback sql（DROP KEY IF EXISTS，online）。18 表 N/A：不重啟 Dashboard、啟動 SQL 未變。
+- 計畫：換前只做 SELECT／SHOW／EXPLAIN（列數、SHOW INDEX、撿指令 SQL EXPLAIN、10 次 p50／p95）→ node stage/ops/ro-stack/apply-command-queued-index.mjs --action apply --execute true --host 127.0.0.1 --port 3307 --database ragnarok --user rathena_local --lock-wait 5 --secret-file <PROD>\.local\ro-stack\secrets.json → 換後同樣量測、/api/health、map SINGLE、AUTH_REJECTED_BY_CHAR=0、最近 5 分鐘 QUEUED→ACCEPTED。失敗：跑 rollback，記 FAILED。
+- 部署：本筆推送後才執行。測試：未執行。
+
 ## 2026-10-17 22:02:46 (UTC+8) G8L-211 MERGE RESULT Web PR #255 MERGED → main ca36b9993914b76334d0e0c227ebfc02a32f6333
 
 head 8dc16e5c（--match-head-commit）。未套用到正式 DB；下一步：單項部署（只動 DB、不重啟，離峰、lock_wait 5 秒）。
