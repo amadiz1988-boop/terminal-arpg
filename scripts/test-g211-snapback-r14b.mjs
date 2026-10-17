@@ -387,7 +387,7 @@ test('C1 [Rb]: the whole reconnect wait, jitter included, never exceeds 30 s (ra
   const sub = StateDelta.createResubscriber({ reopen() {}, isVisible: () => true, random: () => 0.99, setTimer: (fn, ms) => { timers.push(ms); fire = fn; return timers.length; }, clearTimer() {} });
   sub.start();
   for (let i = 0; i < 9; i += 1) { fire(); sub.start(); }
-  assert.deepEqual(timers.slice(0, 5), [1495, 2990, 5980, 11960, 23920], 'jitter still spreads the early attempts');
+  assert.deepEqual(timers.slice(0, 6), [99, 1495, 2990, 5980, 11960, 23920], 'jitter still spreads the early attempts');
   assert.ok(timers.every((ms) => ms <= 30_000), `max ${Math.max(...timers)}`);
   assert.equal(Math.max(...timers), 30_000);
 });
