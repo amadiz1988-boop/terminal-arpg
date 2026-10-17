@@ -11599,8 +11599,8 @@ document.addEventListener('dblclick', async (event) => {
     setEquipment(lastState?.character, equippedItemEntries());
     if (experience) experience.visibleAt = performance.now();
   }
-  const itemCommand = characterCommandMeta('inventory');
   try {
+    const itemCommand = characterCommandMeta('inventory');
     const posted = await api('/api/item-action', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

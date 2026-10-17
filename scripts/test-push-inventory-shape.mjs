@@ -261,8 +261,10 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
   // Live run 2026-10-17: equip CONFIRMED, then unequip REJECTED stale_inventory with the pre-equip generation 15.
   const context = vm.createContext({
     awaitPushed: async (check) => check(), markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
-    setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(),
+    setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(), setTimeout, clearTimeout, AbortController,
   });
+  // W2 fix3: confirmItemAction also follows the pushed command row (StateDelta.raceItemCommand, index.html load order).
+  for (const file of ['state-delta.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
   vm.runInContext(['var inventoryItems, lastState, selectedCardBinId, selectedCardItemKey, selectedCardInventoryIndex;',
     'const nonConsumableTravelItemIds = new Set([601, 602]);', constant(client, 'equipmentSlotBits'),
     ...['inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',
