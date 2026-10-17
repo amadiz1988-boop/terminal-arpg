@@ -45,7 +45,7 @@ import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability, mergeEmotionEvents} from './dashboard/emotion-contract.mjs';
-import {advanceFeedCursor, createSocialFeedReader} from './dashboard/social-feed-rows.mjs';
+import {createSocialFeedReader, feedOrReenter} from './dashboard/social-feed-rows.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -7560,10 +7560,13 @@ async function submitPublicChat(account, body) {
 // selectors, the same rule push uses.
 const socialFeed = createSocialFeedReader({ sql, decodeHexText });
 async function readPublicChatFeed(account, cursorText) {
-  const viewer = Number(account.characterId);
-  const rows = await socialFeed.commandRows(viewer, cursorText, enabledChatActions());
-  const chat = selectChatEvents(rows.chat, viewer, rows.cursor); // rows.cursor: null after a gap re-entry (#266 M3)
-  return advanceFeedCursor(rows.emotion ? mergeEmotionEvents(chat, rows.emotion, viewer, rows.cursor) : chat, rows.cursor, rows.scan);
+  const viewer = Number(account.characterId), actions = enabledChatActions();
+  const read = (cursor) => socialFeed.commandRows(viewer, cursor, actions);
+  // #266 M3/M4: a cursor read that is a gap (600 rows or a page of visible events after it) re-enters with the newest window.
+  return feedOrReenter(read(cursorText), read, (rows, cursor) => {
+    const chat = selectChatEvents(rows.chat, viewer, cursor);
+    return rows.emotion ? mergeEmotionEvents(chat, rows.emotion, viewer, cursor) : chat;
+  });
 }
 
 // P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a

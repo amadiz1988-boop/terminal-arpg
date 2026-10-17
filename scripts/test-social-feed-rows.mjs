@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  advanceFeedCursor, createSharedQuery, createSocialFeedReader, createSocialVoiceRows, parseSocialRows, socialCommandFeedSql,
+  advanceFeedCursor, createSharedQuery, createSocialFeedReader, createSocialVoiceRows, feedOrReenter, parseSocialRows, socialCommandFeedSql,
   socialEventFor, socialFeedScan, socialRowColumnsSql, socialRowEligible, socialRowJoinSql, socialVoiceFeedSql,
 } from '../ops/ro-stack/dashboard/social-feed-rows.mjs';
 import {
@@ -205,14 +205,15 @@ test('cursor advance: to the last scanned row whenever every visible row up to i
 test('dashboard wiring: one reader, shared db for the system feed, no per-viewer feed SQL left', () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.match(source, /^const socialFeed = createSocialFeedReader\(\{ sql, decodeHexText \}\);$/m);
-  assert.match(source, /const rows = await socialFeed\.commandRows\(viewer, cursorText, enabledChatActions\(\)\);/);
-  assert.match(source, /return advanceFeedCursor\(rows\.emotion \? mergeEmotionEvents\(chat, rows\.emotion, viewer, rows\.cursor\) : chat, rows\.cursor, rows\.scan\);/);
+  assert.match(source, /const read = \(cursor\) => socialFeed\.commandRows\(viewer, cursor, actions\);/);
+  assert.match(source, /return feedOrReenter\(read\(cursorText\), read, \(rows, cursor\) => \{\n\s*const chat = selectChatEvents\(rows\.chat, viewer, cursor\);\n\s*return rows\.emotion \? mergeEmotionEvents\(chat, rows\.emotion, viewer, cursor\) : chat;/);
   assert.match(source, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\), socialFeed\.db, /);
   assert.doesNotMatch(source, /s\.resident=1 OR s\.char_id=/);
   assert.doesNotMatch(source, /withEmotionFeed|createEmotionFeed/);
   const voice = readFileSync(new URL('../ops/ro-stack/voice-message-service.mjs', import.meta.url), 'utf8');
   assert.match(voice, /createSocialVoiceRows\(\{ sql, decodeHexText, maxDurationMs: config\.maxDurationMs,/);
-  assert.match(voice, /\.\.\.advanceFeedCursor\(selectVoiceEvents\(clips, viewer, cursor, \{ blocked, config, now: now\(\) \}\), cursor, scan\),/);
+  assert.match(voice, /const select = \(\{ clips \}, cursor\) => selectVoiceEvents\(clips, viewer, cursor, \{ blocked, config, now: now\(\) \}\);/);
+  assert.match(voice, /\.\.\.await feedOrReenter\(rows, \(cursor\) => voiceRows\(viewer, cursor\), select\),/);
   assert.doesNotMatch(voice, /ORDER BY c\.confirmed_at,c\.command_id LIMIT 600/);
 });
 
@@ -225,15 +226,20 @@ test('gap: a full cursor read re-enters with the newest window (chat and voice),
   const statements = [];
   const reader = createSocialFeedReader({ sql: async (text) => { statements.push(text); return / DESC LIMIT 600;$/.test(text) ? newestRows : cursorRows; }, decodeHexText });
   const cursor = `1010.${id(10)}`;
-  const rows = await reader.commandRows(150105, cursor, actions);
-  assert.equal(rows.cursor, null, 'the gap read continues without the cursor');
-  const feed = advanceFeedCursor(selectChatEvents(rows.chat, 150105, rows.cursor), rows.cursor, rows.scan);
-  assert.equal(feed.reset, true);
+  const chatFeed = (r) => {
+    const read = (c) => r.commandRows(150105, c, actions);
+    return feedOrReenter(read(cursor), read, (rows, c) => selectChatEvents(rows.chat, 150105, c));
+  };
+  const feed = await chatFeed(reader);
+  assert.equal(feed.reset, true, 'the gap read continues without the cursor');
   assert.deepEqual(feed.events.map((e) => e.message), ['v2600']);
   assert.equal(statements.length, 2);
   assert.match(statements[1], / DESC LIMIT 600;$/);
-  const short = createSocialFeedReader({ sql: async () => cursorRows.split('\n').slice(0, 599).join('\n'), decodeHexText });
-  assert.equal((await short.commandRows(150105, cursor, actions)).cursor, cursor, 'fewer than 600 rows after the cursor: no gap');
+  const shortStatements = [];
+  const short = createSocialFeedReader({ sql: async (text) => { shortStatements.push(text); return cursorRows.split('\n').slice(0, 599).join('\n'); }, decodeHexText });
+  const delta = await chatFeed(short);
+  assert.equal(delta.reset, false, 'fewer than 600 rows after the cursor: no gap');
+  assert.equal(shortStatements.length, 1);
   // Voice: the same rule on the shared voice read.
   const voiceLine = (n, recipients) => [id(n), '150200', String(1000 + n), hex(JSON.stringify({ schema: 'pa-voice-v1', channel: 'public', scope: 'area',
     authority: 'rathena.persistent_agent.voice_area', charId: 150200, accountId: 1, sender: 'P', map: 'prontera', voiceId: id(5000 + n), durationMs: 1000, recipients })),
@@ -242,9 +248,11 @@ test('gap: a full cursor read re-enters with the newest window (chat and voice),
   const voice = createSocialVoiceRows({ sql: async (text) => { voiceStatements.push(text);
     return / DESC LIMIT 600;$/.test(text) ? voiceLine(3000, [150105]) : Array.from({ length: 600 }, (_, i) => voiceLine(11 + i, [150999])).join('\n'); },
   decodeHexText, since: () => 0, maxDurationMs: resolveVoiceLimits({}).maxDurationMs });
-  const got = await voice(150105, cursor);
-  assert.equal(got.cursor, null);
-  assert.deepEqual(got.clips.map((c) => c.voiceId), [id(8000)]);
+  const config = { verified: true, retentionMs: 86400000, ...resolveVoiceLimits({}) };
+  const got = await feedOrReenter(voice(150105, cursor), (c) => voice(150105, c),
+    ({ clips }, c) => selectVoiceEvents(clips, 150105, c, { config, now: 9000000 }));
+  assert.equal(got.reset, true);
+  assert.deepEqual(got.events.map((e) => e.voiceId), [id(8000)]);
   assert.equal(voiceStatements.length, 2);
 });
 

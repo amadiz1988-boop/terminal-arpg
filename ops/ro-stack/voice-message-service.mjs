@@ -10,7 +10,7 @@ import {
   voiceByteRange, voiceCapability, voiceErrorBody, voiceExpired, voiceFeatureReason, voiceVisible, VOICE_TYPES,
 } from './dashboard/voice-message-contract.mjs';
 import { PUBLIC_CHAT_WINDOW_MINUTES } from './dashboard/public-chat-contract.mjs';
-import { advanceFeedCursor, createSharedQuery, createSocialVoiceRows } from './dashboard/social-feed-rows.mjs';
+import { createSharedQuery, createSocialVoiceRows, feedOrReenter } from './dashboard/social-feed-rows.mjs';
 
 export const VOICE_SWEEP_INTERVAL_MS = 60000;
 const VOICE_SWEEP_BATCH = 200;
@@ -206,10 +206,11 @@ export function createVoiceMessageService({
     const { capability: open } = await capability(account);
     if (!rows) return { cursor: null, reset: true, events: [], capability: open };
     // #266 M2: no per-viewer SQL: blocks from memory, own rejections from one shared read.
-    // cursor: null after a gap re-entry (#266 M3).
-    const [{ clips, scan, cursor }, blocked, own] = await Promise.all([rows, blockedSenders(account), ownRejections(viewer)]);
+    const [blocked, own] = await Promise.all([blockedSenders(account), ownRejections(viewer)]);
+    // #266 M3/M4: a cursor read that is a gap (600 rows or a page of visible clips after it) re-enters with the newest window.
+    const select = ({ clips }, cursor) => selectVoiceEvents(clips, viewer, cursor, { blocked, config, now: now() });
     return {
-      ...advanceFeedCursor(selectVoiceEvents(clips, viewer, cursor, { blocked, config, now: now() }), cursor, scan),
+      ...await feedOrReenter(rows, (cursor) => voiceRows(viewer, cursor), select),
       rejected: selectOwnVoiceRejections(own),
       capability: open,
     };

@@ -63,8 +63,12 @@ if (flag('mutate')) {
     // #266 M3: the cursor stays at the last returned event (a needless re-entry follows) / no gap re-entry (old pages).
     { id: 'no-scan-advance', from: 'if (!scan?.last || (decodePublicChatCursor(cursorText) && feed.events.length >= limit)) return feed;', to: 'return feed;',
       expect: ['S0-14 ', 'S0-15 '] },
-    { id: 'no-gap-reentry', from: 'return cursor && parsed.scan.full ? { ...(await read(null)), cursor: null } : { ...parsed, cursor };',
-      to: 'return { ...parsed, cursor };', expect: ['S0-8b ', 'S0-9b ', 'S0-11 ', 'S0-12 '] },
+    { id: 'no-gap-reentry', from: 'const feed = rows.scan.full ? null : select(rows, rows.cursor);',
+      to: 'const feed = select(rows, rows.cursor);', expect: ['S0-8b ', 'S0-9b ', 'S0-11 ', 'S0-12 '] },
+    // #266 M4: a page (>= 120) of visible events after the cursor is paged through instead of re-entering / the threshold moves.
+    { id: 'no-page-reentry', from: 'if (feed && feed.events.length < limit) return', to: 'if (feed) return', expect: ['S0-16 ', 'S0-17 '] },
+    { id: 'page-threshold-gt', from: 'if (feed && feed.events.length < limit) return', to: 'if (feed && feed.events.length <= limit) return',
+      expect: ['S0-16 ', 'S0-17 '] },
     // Voice service only (#266 M2). r1's 'voice-shared-late' is gone with the per-viewer SQL it guarded the order against.
     { id: 'block-cache-off', voice: [['const known = cache.get(id);', 'const known = null;']], expect: ['S0-7e '] },
     { id: 'block-no-invalidate', voice: [['finally { blocks.invalidate(accountId); }', 'finally { void accountId; }']], expect: ['S0-13 '] },
