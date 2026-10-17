@@ -5,13 +5,15 @@
 //   node scripts/test-command-queued-index.mjs --stage all      load, baseline, apply under concurrent INSERT,
 //                                                               idempotency, check, rollback, re-apply
 // Isolated MariaDB only (default 127.0.0.1:3308, schema test_g211_n5idx). Production ports are refused.
+//   node scripts/test-command-queued-index.mjs --stage lock     MAJOR-1: apply script must fail fast (<= ~5 s) while a transaction
+//                                                               holds the table, not block other queries long, and succeed afterwards
 //   node scripts/test-command-queued-index.mjs --stage teardown drop the throwaway user and schema
 // Setup/teardown go through the mariadb client as root (no password, isolated instance); the test itself connects as a
 // throwaway schema-scoped user, because mysql2 cannot use root's auth plugin here. Needs mysql2 (package.json dependency).
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import mysql from 'mysql2/promise';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,7 +46,7 @@ const actionList = actions.map((a) => `'${a}'`).join(',');
 const POLL = 'SELECT `command_id`,`char_id`,`action`,`payload`,`expected_revision` FROM `persistent_agent_command` ' +
   `WHERE \`command_status\`='QUEUED' AND \`action\` IN (${actionList}) ORDER BY \`requested_at\`,\`command_id\` LIMIT 32`;
 
-const testUser = 'n5idx_test';
+const testUser = 'n5_' + schema.replace(/^test_(g211_)?/, '').slice(0, 24);
 const testPassword = 'n5idx-' + schema;
 const conn = () => mysql.createConnection({
   host: '127.0.0.1', port, user: testUser, password: testPassword,
@@ -56,6 +58,17 @@ function adminSql(sql) {
     { input: sql, encoding: 'utf8', windowsHide: true, env: { ...process.env, MYSQL_PWD: '' } });
   if (r.status !== 0) throw new Error('ADMIN_SQL_FAILED: ' + (r.stderr ?? '').trim().split(/\r?\n/)[0]);
 }
+const applyScript = join(root, arg('apply-script', 'ops/ro-stack/apply-command-queued-index.mjs'));
+const runApply = (extra, timeoutMs, env = {}) => new Promise((resolve) => {
+  const t0 = process.hrtime.bigint();
+  const child = spawn(process.execPath, [applyScript, '--port', String(port), '--database', schema, '--user', testUser, ...extra],
+    { windowsHide: true, env: { ...process.env, RO_DB_PASSWORD: testPassword, ...env } });
+  let out = '', killed = false;
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  const timer = setTimeout(() => { killed = true; child.kill(); }, timeoutMs);
+  child.on('close', (code) => { clearTimeout(timer); resolve({ code, killed, out, ms: Number(process.hrtime.bigint() - t0) / 1e6 }); });
+});
 let failures = 0;
 const check = (ok, label, detail = '') => {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail ? ' :: ' + detail : ''));
@@ -165,13 +178,58 @@ async function applyConcurrently(c, label) {
   await c.query("DELETE FROM persistent_agent_command WHERE payload='{\"probe\":1}'");
 }
 
+async function lockStage() {
+  // MAJOR-1: Production lock_wait_timeout is 86400 s. A transaction that holds the table must make the apply script
+  // fail fast (default 5 s), leave the table as before, and not stall other queries for long; once released, apply works.
+  const holder = await conn();
+  await holder.query('BEGIN');
+  await holder.query('SELECT COUNT(*) FROM persistent_agent_command'); // shared MDL until COMMIT
+  await holder.query('SET SESSION lock_wait_timeout=86400'); // like Production
+  const probe = await conn();
+  let probeError = null;
+  const applying = runApply(['--action', 'apply', '--execute', 'true'], 20000);
+  await new Promise((r) => setTimeout(r, 1500)); // let the DDL queue for its metadata lock
+  const t0 = process.hrtime.bigint();
+  await probe.query('SET SESSION lock_wait_timeout=15'); // safety net so a broken apply script cannot hang the test
+  try {
+  await probe.query('SELECT COUNT(*) FROM persistent_agent_command');
+  await probe.query("INSERT INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) " +
+    "VALUES (UUID(),150001,?, '{\"probe\":2}', SHA2(RAND(),256), 1,'CONFIRMED', NOW(3))", [actions[0]]);
+  } catch (e) { probeError = e.message; }
+  const probeMs = Number(process.hrtime.bigint() - t0) / 1e6;
+  const res = await applying;
+  console.log(JSON.stringify({ stage: 'lock', apply_exit: res.code, apply_ms: Math.round(res.ms), probe_blocked_ms: Math.round(probeMs), killed: res.killed }));
+  check(!res.killed && res.ms < 12000, 'lock: apply gives up within ~5 s while a transaction holds the table', `ms=${Math.round(res.ms)} killed=${res.killed}`);
+  check(res.code === 3 && /DDL_LOCK_WAIT_TIMEOUT/.test(res.out), 'lock: explicit DDL_LOCK_WAIT_TIMEOUT exit code 3', `exit=${res.code}`);
+  check(/"error":"DDL_LOCK_WAIT_TIMEOUT".*"index_present":false/.test(res.out) && !(await indexColumns(probe)).some((i) => i.startsWith('ix_agent_command_queued')),
+    'lock: table stays BEFORE (no index)');
+  check(probeError === null && probeMs < 9000, 'lock: other queries on the table are blocked only briefly', `blocked_ms=${Math.round(probeMs)} error=${probeError}`);
+  const after = process.hrtime.bigint();
+  await probe.query('SELECT COUNT(*) FROM persistent_agent_command');
+  check(Number(process.hrtime.bigint() - after) / 1e6 < 1000, 'lock: table readable immediately after the timeout');
+  await holder.query('COMMIT');
+  const ok = await runApply(['--action', 'apply', '--execute', 'true'], 60000);
+  check(ok.code === 0 && /"ok":true/.test(ok.out), 'lock: apply succeeds once the transaction is released', `exit=${ok.code} ms=${Math.round(ok.ms)}`);
+  const rb = await runApply(['--action', 'rollback', '--execute', 'true'], 60000);
+  check(rb.code === 0 && /"ok":true/.test(rb.out), 'lock: rollback through the script works');
+  // Guards: bounded --lock-wait, and no password means refuse (nothing connects).
+  const big = await runApply(['--action', 'status', '--lock-wait', '31'], 10000);
+  check(big.code !== 0 && /LOCK_WAIT_MUST_BE_1_TO_30/.test(big.out), 'lock: --lock-wait above 30 is refused');
+  const nopw = await runApply(['--action', 'status', '--secret-file', join(root, 'no-such-secret.json')], 10000, { RO_DB_PASSWORD: '' });
+  check(nopw.code !== 0 && /NO_DB_PASSWORD/.test(nopw.out), 'lock: no password -> refuse (no wrong-user default)');
+  await probe.query("DELETE FROM persistent_agent_command WHERE payload='{\"probe\":2}'");
+  await probe.end();
+  await holder.end();
+}
+
 if (stage === 'teardown') {
   adminSql(`DROP DATABASE IF EXISTS \`${schema}\`; DROP USER IF EXISTS '${testUser}'@'127.0.0.1';`);
   console.log('TEARDOWN done');
   process.exit(0);
 }
-if (stage === 'load' || stage === 'all') await load();
+if (stage === 'load' || stage === 'all' || stage === 'lock') await load();
 if (stage === 'load') process.exit(0);
+if (stage === 'lock') { await lockStage(); console.log(failures === 0 ? 'COMMAND_QUEUED_APPLY_LOCK = PASS' : `COMMAND_QUEUED_APPLY_LOCK = FAIL (${failures})`); process.exit(failures === 0 ? 0 : 1); }
 const c = await conn();
 if (stage === 'check') assertT11(await measure(c, 'check'));
 if (stage === 'all') {
