@@ -1,0 +1,14 @@
+{
+  "name": "g211-latency",
+  "version": "1.0.0",
+  "private": true,
+  "description": "G8L-211 DB-change -> screen latency and viewer-load measurement",
+  "type": "module",
+  "scripts": {
+    "check": "node --check measure.mjs && node --check measure-multi.mjs && node --check scenario.mjs && node --check lib-latency.mjs"
+  },
+  "dependencies": {
+    "mysql2": "^3.24.6",
+    "playwright": "^1.64.1"
+  }
+}

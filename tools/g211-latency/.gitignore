@@ -1,0 +1,10 @@
+node_modules/
+# outputs / local state: write to E:codex-task-data<task>, never here
+run*/
+RESULT.*
+screenshot-*.png
+*.jsonl
+latency-*-samples.json
+fixture-window.json
+roster.json
+.local-browsers/

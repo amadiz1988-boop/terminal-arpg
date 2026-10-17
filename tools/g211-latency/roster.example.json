@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "_note": "Template only. Copy to E:codex-task-datag211-latency\roster.json and fill real is_test=1 account/char IDs (one distinct character per viewer). Never commit the real file. No passwords here.",
+  "createdAt": "<ISO time>",
+  "forbiddenCharId": 150075,
+  "characters": [
+    {
+      "index": 0,
+      "label": "test-accounts-YYYYMMDD.json[0]",
+      "accountId": "<ACCOUNT_ID>",
+      "charId": "<CHAR_ID>",
+      "newAccount": false
+    },
+    {
+      "index": 1,
+      "label": "test-accounts-YYYYMMDD.json[1]",
+      "accountId": "<ACCOUNT_ID>",
+      "charId": "<CHAR_ID>",
+      "newAccount": false
+    }
+  ]
+}

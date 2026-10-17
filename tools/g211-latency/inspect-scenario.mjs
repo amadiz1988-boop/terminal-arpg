@@ -1,0 +1,2 @@
+import {openDb,select} from './lib-common.mjs';
+const db=await openDb();try{for(const q of ["SHOW COLUMNS FROM persistent_agent_live_status","SELECT s.agent_mode,s.target_rules,v.runtime_phase,v.hp,v.sp FROM persistent_agent_state s JOIN persistent_agent_live_status v ON v.char_id=s.char_id WHERE s.char_id=150146","SHOW TABLES LIKE '%life%'","SELECT event_type,error_code,created_at FROM persistent_agent_rollout_event WHERE char_id=150146 ORDER BY event_id DESC LIMIT 10"]){console.log(JSON.stringify(await select(db,q)));}}finally{await db.end();}

@@ -101,6 +101,7 @@ open PR 共 11 條（上限 10，已超 1）。
 - [AGENTS.md](../../AGENTS.md) — 代理規則與驗收規則
 - [GROK_MEMORY_INDEX.md](./GROK_MEMORY_INDEX.md) — 專案共同記憶
 - [G211_PUSH_PRINCIPLES.md](./G211_PUSH_PRINCIPLES.md) — 211 推送原則與沿革
+- [tools/g211-latency](../../tools/g211-latency/README.md) — g211-measure 的繼任：真機延遲量測工具（從 #176 拆出，尚未實跑）
 - [G211_ROBROWSER_SPEC.md](./G211_ROBROWSER_SPEC.md) — Web 推送照 roBrowser 連線重寫規格（使用者 2026-10-17 01:07 定案，只學設計不複製程式碼／GPL v3）
 - [G211_ROBROWSER_REPORT.md](./G211_ROBROWSER_REPORT.md) — roBrowser 連線機制研究報告
 - [MAINLINE_INTEGRATION_PLAN.md](./MAINLINE_INTEGRATION_PLAN.md)
