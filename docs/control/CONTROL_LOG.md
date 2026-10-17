@@ -1,3 +1,7 @@
+## 2026-10-18 05:13:37 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #270 @ 6e2b24380a8f281fcc029740060a7e1ccd34c780
+
+W6-A 推送欄位 handler 表（只新增 state-apply.js＋測試）。審查 rv-270 0 MAJOR→fix1（變異 62/62）→rv-270-r2 PASS→sync1 merge main（僅 package.json 測試清單衝突，兩邊保留），w6a＋g211-notify 全過。GitHub Actions 因帳號額度未啟動；先前本機 ci.yml 全跑：僅 snapback-r12 時間敏感（I-48，單獨 2/2 PASS）與 KRM Windows 專屬 2 項，均與本 PR 無關。
+
 ## 2026-10-18 04:43:46 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #274 MERGED → d526bfd5ed540cc006f39675a2660ae860f6c273
 
 head e419aaa38ff76cc965da6051fc72eea5e53f6107（--match-head-commit）。
