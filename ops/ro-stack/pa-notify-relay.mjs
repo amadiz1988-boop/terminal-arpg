@@ -278,10 +278,17 @@ export class TcpHubTransport {
   }
 }
 
+// G8L-211 W2 fix3 (整合預演 r2 §1): the last pushed position of a character whose last viewer just left. A page that leaves
+// for another page (World Tree → gacha) closes its stream before the next page subscribes; for that gap the World Tree
+// check keeps the pushed map instead of the trailing live row. Bounded (newest kept, oldest dropped) and short-lived.
+export const RELEASED_POSITION_LIMIT = 1024;
+export const RELEASED_POSITION_TTL_MS = 10_000;
+
 export class PaNotifyRelay {
   constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, commandSource = 'web' }) {
     Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer });
     this.channels = new Map();
+    this.releasedPositions = new Map(); // characterId -> { map, rev, at }
     this.listeners = new Set();
     this.healthy = false;
     this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0, droppedCommands: 0, commandEvents: 0 };
@@ -331,6 +338,7 @@ export class PaNotifyRelay {
     if (!channel || --channel.refs > 0) return;
     if (channel.retry) this.clearTimer(channel.retry);
     this.channels.delete(characterId);
+    this.keepReleasedPosition(characterId, channel);
     this.transport.unsubscribe(characterId, channel.token);
     this.emit({ type: 'released', cid: characterId });
   }
@@ -366,6 +374,21 @@ export class PaNotifyRelay {
     const channel = this.channels.get(characterId);
     if (!channel || channel.awaitingFull || channel.epoch === null) return null;
     return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt };
+  }
+
+  keepReleasedPosition(characterId, channel) {
+    this.releasedPositions.delete(characterId);
+    if (channel.awaitingFull || channel.gone || channel.epoch === null || typeof channel.f?.map !== 'string') return;
+    this.releasedPositions.set(characterId, { map: channel.f.map, rev: channel.f.rev ?? null, at: this.clock() });
+    while (this.releasedPositions.size > RELEASED_POSITION_LIMIT) this.releasedPositions.delete(this.releasedPositions.keys().next().value);
+  }
+
+  // The position kept when the last viewer left, while still recent and no newer full / gone of a new channel replaced it.
+  released(characterId) {
+    const entry = this.releasedPositions.get(characterId);
+    if (!entry) return null;
+    if (this.clock() - entry.at >= RELEASED_POSITION_TTL_MS) { this.releasedPositions.delete(characterId); return null; }
+    return { map: entry.map, rev: entry.rev };
   }
 
   // A viewer holds this character's channel, so a full/delta can still arrive (W-SETTLE waits only then).
@@ -422,6 +445,7 @@ export class PaNotifyRelay {
     if (channel.epoch === event.epoch && event.seq <= channel.seq) { this.metrics.dropped += 1; return; }
     this.metrics.events += 1;
     const r = typeof event.r === 'string' && event.r ? event.r : undefined;
+    this.releasedPositions.delete(channel.cid);
     Object.assign(channel, { awaitingFull: true, gone: true, goneReason: r, epoch: event.epoch, seq: event.seq, f: null, ring: [] });
     this.emit({ type: 'gone', cid: channel.cid, epoch: event.epoch, seq: event.seq, r });
   }
@@ -461,6 +485,7 @@ export class PaNotifyRelay {
       channel.epoch = event.epoch;
       channel.seq = event.seq;
       channel.f = { ...event.f };
+      this.releasedPositions.delete(channel.cid);
       channel.awaitingFull = false;
       channel.gone = false;
       if (channel.retry) { this.clearTimer(channel.retry); channel.retry = null; }

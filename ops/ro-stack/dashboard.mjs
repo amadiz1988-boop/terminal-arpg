@@ -2958,7 +2958,7 @@ const jobChangeReaders = {
 async function readJobChangeSnapshot(account) {
   return readJobChangeModel(account, jobChangeReaders);
 }
-const gachaLive = gachaHubLive((id) => stateSseBroker.relay?.mirror(id), jobChangeReaders.readLive);
+const gachaLive = gachaHubLive((id) => stateSseBroker.relay?.mirror(id), jobChangeReaders.readLive, (id) => stateSseBroker.relay?.released(id) ?? null);
 
 async function readCardSynthesisSnapshot(account) {
   return readCardSynthesisModel(account, { readState: readAgentStateRow,

@@ -56,12 +56,15 @@ export async function serveGachaMedia(request, response, relative, root = defaul
 }
 
 // G8L-211: World Tree check from the accepted relay mirror, the same pushed state the page shows (0 SQL). The live
-// status row is exported every 500 ms, so right after the 「回世界樹」 arrival it still names the field map. The row
-// is read only when no mirror is held (nobody watching, awaiting a full, gone): a single read on a player's click.
-export function gachaHubLive(mirrorOf, readLive) {
+// status row is exported every 500 ms, so right after the 「回世界樹」 arrival it still names the field map. When the
+// last viewer has just left (the page switched to the gacha page, r2 §1), the position the relay kept then is used.
+// The row is read only when neither is held (nobody watched lately, awaiting a full, gone): a single read on a click.
+export function gachaHubLive(mirrorOf, readLive, releasedOf = () => null) {
   return async (charId) => {
     const f = mirrorOf(charId)?.f;
-    return typeof f?.map === 'string' ? { fresh: true, map: f.map, revision: f.rev ?? null } : readLive(charId);
+    if (typeof f?.map === 'string') return { fresh: true, map: f.map, revision: f.rev ?? null };
+    const kept = releasedOf(charId);
+    return typeof kept?.map === 'string' ? { fresh: true, map: kept.map, revision: kept.rev ?? null } : readLive(charId);
   };
 }
 
