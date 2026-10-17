@@ -29,7 +29,8 @@ import assert from 'node:assert/strict';
 // 475c39231; every app.js change since then arrived through merged cards (G8L-211 #211/#216/#218/#219, G8L-285, G8L-257, G8L-112 #213),
 // none through this change (app.js untouched here). Previous identity (G8L-112): 3815bb1493cf7dd6b4fd2b87b2c89050b2ce42ddf69e41e800e4c211429c96cd.
 // G8L-211 W3a #239: merge origin/main and re-pin the merged app.js; previous identity: 3815bb1493cf7dd6b4fd2b87b2c89050b2ce42ddf69e41e800e4c211429c96cd.
-export const G95_APP_SHA256 = '57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312';
+// G8L-211 W-RELOC: automation error table shows Chinese text for farm_relocation_in_progress (app.js +1); previous identity: 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
+export const G95_APP_SHA256 = 'cd6f52fcc19723a6f3e3903eddb6f7d7384878a0de916f7a21c298366194c052';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
