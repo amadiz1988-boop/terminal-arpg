@@ -124,7 +124,6 @@ function rig() {
   };
   return {accounts, transport, relay, model, context, cache, reads: () => reads,
     state: run(slice("    if (url.pathname === '/api/state') {", "    if (url.pathname === '/api/rankings'")),
-    position: run(slice("    if (url.pathname === '/api/live-position'", "    if (url.pathname === '/api/events')")),
     reset: run(slice("    if (url.pathname === '/api/status-reset-info'", "    if (url.pathname === '/api/character-reset'")),
     events: run(slice("    if (url.pathname === '/api/events')", "    if (url.pathname === '/api/social'")),
     full(account, fields = {}) {transport.emit(full(1, {hp: [10,20], map: 'field', x: 3, y: 4,
@@ -197,7 +196,7 @@ test('round9 new admission survives old last viewer release and state rebuilds f
   } finally {h.close();}
 });
 
-test('B30/B32/B33 controller/combat/position/events requests use mirror, with zero live-status DB reads per viewer', async () => {
+test('B30/B32/B33 controller/combat/events requests use mirror, with zero live-status DB reads per viewer', async () => {
   const h = rig();
   try {
     const combat = vm.runInContext(slice('async function combatSseStateForAccount(', 'async function combatStreamState(') + '; combatSseStateForAccount', h.context);
@@ -205,14 +204,11 @@ test('B30/B32/B33 controller/combat/position/events requests use mirror, with ze
     const before = h.reads();
     for (let tick = 0; tick < 20; tick++) for (const a of h.accounts) {
       assert.equal((await combat(a, null)).eligible, false);
-      const p = (await h.position(a, '/api/live-position')).body;
-      assert.equal(p.available, true); assert.equal(p.map, 'field'); assert.equal(p.x, 3);
       const e = await h.events(a, '/api/events?interest=COMBAT_PAGE&viewer=fixture');
       assert.equal(e.status, 200); assert.ok(e.body.gameplayLog.status);
     }
     assert.equal(h.reads(), before);
     h.transport.up(false);
-    assert.equal((await h.position(h.accounts[0], '/api/live-position')).body.available, false);
     assert.equal(h.reads(), before);
   } finally {h.close();}
 });

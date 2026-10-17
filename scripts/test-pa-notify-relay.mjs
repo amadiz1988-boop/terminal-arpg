@@ -170,7 +170,7 @@ test('transport opens nothing until the first subscription (idle cost zero)', ()
   assert.equal(sockets.length, 1);
 });
 
-test('transport re-SUBs everything on connect, parses PA_EVT_V1 lines, ignores noise', () => {
+test('transport re-SUBs everything on connect, parses plain JSON lines, ignores noise and the retired PA_EVT_V1 prefix', () => {
   const { transport, sockets } = transportHarness();
   const seen = [];
   transport.onEvent((event) => seen.push(event));
@@ -181,11 +181,11 @@ test('transport re-SUBs everything on connect, parses PA_EVT_V1 lines, ignores n
   assert.deepEqual(sockets[0].written, ['SUB 7\n', 'SUB 8\n']);
   transport.subscribe(9);
   assert.equal(sockets[0].written.at(-1), 'SUB 9\n');
-  const line = `PA_EVT_V1 ${JSON.stringify(delta(1, { zeny: 1 }))}\n`;
+  const line = `${JSON.stringify(delta(1, { zeny: 1 }))}\n`;
   sockets[0].emit('data', line.slice(0, 20));
-  sockets[0].emit('data', line.slice(20) + 'garbage\nPA_EVT_V1 {bad\n' + line);
+  sockets[0].emit('data', line.slice(20) + 'garbage\nPA_EVT_V1 ' + line + line);
   assert.equal(seen.length, 2);
-  assert.equal(transport.metrics.badLines, 2);
+  assert.equal(transport.metrics.badLines, 2, 'garbage and the prefixed line are both bad lines');
   transport.requestSnapshot(7);
   assert.equal(sockets[0].written.at(-1), 'SNAP 7\n');
   transport.unsubscribe(9);

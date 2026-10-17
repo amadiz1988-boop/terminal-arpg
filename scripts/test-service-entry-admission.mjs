@@ -376,9 +376,14 @@ test('AUCTION actual POST retains HUNT fence, dedupe and strict route intent',as
   assert.equal((await blocked.post(body)).statusCode,409);assert.equal(blocked.db.inserts,0);
   const invalid=dashboard();assert.equal((await invalid.post({...body,targetMap:'g8l_hub'})).statusCode,422);assert.equal(invalid.db.inserts,0);
 });
-test('AUCTION GET projection is authenticated, account-bound and no-store',async()=>{
+test('G8L-211 P-RETIRE: residual GET routes are gone (login still required, then 404, no handler runs)',async()=>{
   const f=dashboard();
-  async function get(actor){const request=Readable.from([]);Object.assign(request,{url:'/api/auction',method:'GET',headers:{host:'fixture.test'},account:actor});const response=new EventEmitter();await f.handleDashboardRequest(request,response);return response;}
-  assert.equal((await get(null)).statusCode,401);assert.equal(f.db.entryActors,undefined);
-  const reply=await get(account);assert.equal(reply.statusCode,200);assert.deepEqual(f.db.entryActors,[account]);assert.equal(reply.headers['cache-control'],'private, no-store');assert.equal(reply.body.available,false);
+  async function get(actor,path){const request=Readable.from([]);Object.assign(request,{url:path,method:'GET',headers:{host:'fixture.test'},account:actor});const response=new EventEmitter();await f.handleDashboardRequest(request,response);return response;}
+  const paths=['/api/auction','/api/combat-snapshot','/api/live-position?characterId=1','/api/quest-sequence','/api/character-reset-command?commandId=00000000-0000-4000-8000-000000000000'],anon={},authed={},bodies={},unknown=(await get(account,'/api/no-such-route')).body;
+  for(const path of paths){anon[path]=(await get(null,path)).statusCode;const reply=await get(account,path);authed[path]=reply.statusCode;bodies[path]=reply.body;}
+  assert.deepEqual(anon,Object.fromEntries(paths.map(path=>[path,401])));
+  assert.deepEqual(authed,Object.fromEntries(paths.map(path=>[path,404])));
+  assert.deepEqual(bodies,Object.fromEntries(paths.map(path=>[path,unknown])),'same body as any unknown route');
+  assert.deepEqual(f.errors,[],'no retired handler body ran');
+  assert.equal(f.db.entryActors,undefined,'readAuctionEntry never runs');
 });
