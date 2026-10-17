@@ -153,7 +153,7 @@ function appFixture() {
   c.stateDeltaClient = deltaContext.StateDelta.createDeltaClient({ getState: () => c.lastState, apply() {}, fullState() {}, reconnect() {}, flashSupply() {} });
   const slice = (from, to) => appSource.slice(appSource.indexOf(from), appSource.indexOf(to, appSource.indexOf(from) + from.length));
   vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
-  vm.runInContext(slice('function openStateStream(', 'async function loadEventsOnce'), c);
+  vm.runInContext(slice('function openStateStream(', 'function setCharacterHeader'), c);
   vm.runInContext('openStateStream()', c);
   const fire = (type, data) => streams.at(-1).listeners[type]?.({ data: JSON.stringify(data), lastEventId: '' });
   return { c, el, streams, timers, refreshes, clock, fire, startPolling: () => vm.runInContext('restartStatePolling()', c) };

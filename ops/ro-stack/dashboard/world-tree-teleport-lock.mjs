@@ -30,6 +30,7 @@ export function createTeleportLock({root, entries = TELEPORT_LOCK_ENTRIES} = {})
   root.addEventListener('click', guard, true);
   return {
     get held() { return holders.size > 0; },
+    get reasons() { return [...holders].map(holder => typeof holder === 'string' ? holder : holder.reason); },
     addEntries(...more) { for (const entry of more) selectors.add(entry); apply(); },
     claim(reason) {
       if (holders.size) return null;

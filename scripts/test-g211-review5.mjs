@@ -214,6 +214,9 @@ function appFixture() {
   vm.runInContext(source.slice(source.indexOf('const characterBaseStatKeys'), source.indexOf('function characterCommandMeta')), c);
   vm.runInContext(source.slice(source.indexOf('const afkStatusSupplyPhases'), source.indexOf('// G8L-211: the only writer')), c);
   c.setAfkStatus = label => { c.label = label; };
+  c.StateDelta = context.StateDelta;
+  c.farmTargetBlockedMessage = reason => reason;
+  vm.runInContext(source.slice(source.indexOf('function syncAutomationControls('), source.indexOf('function applyAutomationController(')), c);
   vm.runInContext(source.slice(source.indexOf('async function refreshOnce'), source.indexOf('let stateRefreshInFlight')), c);
   const client = createDeltaClient({ getState: () => c.lastState, apply: p => vm.runInContext('lastState = mergeDashboardState(lastState, next)', Object.assign(c, { next: p })), fullState() {}, reconnect() {} });
   c.stateDeltaClient = client;

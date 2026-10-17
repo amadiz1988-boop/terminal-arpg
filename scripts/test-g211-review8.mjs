@@ -68,7 +68,7 @@ function controlFixture() {
   load(c,'async function loadSocialOnce()', 'function parseFld2');
   load(c,'function showStateStreamTaken', "$('#stateStreamTakenContinue')?.addEventListener");
   load(c,'function closeStateStream()', '// G8L-211: pushed full');
-  load(c,'function openStateStream(', 'async function loadEventsOnce()');
+  load(c,'function openStateStream(', 'function setCharacterHeader');
   return {...h,timers,streams};
 }
 
@@ -160,17 +160,6 @@ test('r8 fix8b interleaved: every field in one batch and across 300 ms batches e
   assert.deepEqual([s().character.hp, s().character.sp, s().character.zeny, s().derived.weight, s().derived.map, s().derived.playerX, s().derived.playerY], [30, 9, 90, 8, 'other', 7, 9]);
   assert.equal(s().inventoryGeneration, 3);
 });
-
-function eventsPositionFixture() {
-  const h = positionFixture(), c = h.c;
-  Object.assign(c, { ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT_PAGE', QUEST_PAGE: 'QUEST_PAGE' },
-    eventPollActive: false, eventPollRestartRequested: false, nativeLogGeneration: 1, eventPollFailures: 0, combatStreamActive: false,
-    eventApiUrl: () => '/api/events', eventPollInterval: () => 1000, eventTimer: null, POLL_RETRY_MAX_MS: 30000 });
-  for (const name of ['updateNativeLogMap', 'renderNativeCombatDelta', 'renderNativeLogFreshness', 'renderEventDelta', 'renderGameplayLogDelta', 'setCharacterHeader', 'renderJobChange', 'renderTaskActionLog']) c[name] = () => {};
-  load(c, 'function mergeCombatLive', 'async function recoverCombatStream');
-  load(c, 'async function loadEventsOnce()', 'function setCharacterHeader');
-  return h;
-}
 
 test('r8 B-F3 gone then flag-off closes the stream without an API load', async () => {
   let now = 100000;

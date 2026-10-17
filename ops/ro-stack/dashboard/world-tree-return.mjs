@@ -96,7 +96,11 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     if (busy) { notify(HUB_RETURN_MESSAGES.HUB_RETURN_BUSY); return {status:'BUSY'}; }
     // Claimed before the first await: no other World Tree entry can start in between.
     const token = lock.claim('hub-return');
-    if (!token) { notify(HUB_RETURN_MESSAGES.WORLD_TREE_TELEPORT_BUSY); return {status:'BUSY'}; }
+    if (!token) {
+      const blockers = lock.reasons ?? [];
+      notify(HUB_RETURN_MESSAGES.WORLD_TREE_TELEPORT_BUSY + (blockers.length ? `（${blockers.join('、')}）` : ''));
+      return {status:'BUSY', blockers};
+    }
     busy = true;
     let shown = false;
     const show = () => { if (!shown) { overlay.show(HUB_RETURN_MESSAGES.TRAVELING); shown = true; } };

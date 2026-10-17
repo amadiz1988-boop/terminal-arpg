@@ -359,7 +359,7 @@ function fixture() {
   vm.runInContext(slice('// Belt for the inert root', 'function stateStreamHealthy()'), c);
   vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c);
   vm.runInContext(slice('function reopenStateStream(', '// Opt-in per-hop trace'), c);
-  vm.runInContext(slice('function openStateStream(', 'async function loadEventsOnce'), c);
+  vm.runInContext(slice('function openStateStream(', 'function setCharacterHeader'), c);
   vm.runInContext('openStateStream()', c);
   const setVisible = (visible) => {
     document.hidden = !visible; document.visibilityState = visible ? 'visible' : 'hidden';
