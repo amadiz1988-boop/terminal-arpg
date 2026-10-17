@@ -614,7 +614,7 @@ export class StateSseBroker {
     this.checking = true;
     try {
       const startedAt = this.clock();
-      this.confirmSafetyPending();
+      confirmSafetyPending.call(this);
       // The rollout file is read once per subscribe (dashboard.mjs route) and on the safety-net cadence, not every tick.
       if (this.settingsProvider && startedAt - this.lastSettingsAt >= Math.max(this.settings.safetyNetMs, 5_000)) {
         this.lastSettingsAt = startedAt;
@@ -686,10 +686,6 @@ export class StateSseBroker {
 
   checkSafetyNet(id, sample) {
     return checkSafetyNet.call(this, id, sample);
-  }
-
-  confirmSafetyPending() {
-    return confirmSafetyPending.call(this);
   }
 
   writeFull(viewer, body, hash, wakeAt = 0, previous = undefined) {
