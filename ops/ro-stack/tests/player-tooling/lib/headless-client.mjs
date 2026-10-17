@@ -36,6 +36,34 @@ export function clientDeclaration(sourceText, name) {
   throw new Error(`CLIENT_DECLARATION_MISSING:${name}`);
 }
 
+// Top-level state that loaded code reads and that the real client initialises to a plain literal
+// (`let connectionLock = null`, a message constant, ...). The source's own initial value is used, so a
+// new module-level guard in api() does not need a hand-copied fixture; names the scenario binds win.
+const literalCache = new Map();
+function literalGlobalNames(sourceText) {
+  let names = literalCache.get(sourceText);
+  if (!names) {
+    const source = ts.createSourceFile('app.js', sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+    names = new Set();
+    for (const statement of source.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      for (const declaration of statement.declarationList.declarations) {
+        const init = declaration.initializer;
+        if (init && (init.kind === ts.SyntaxKind.NullKeyword || init.kind === ts.SyntaxKind.TrueKeyword ||
+            init.kind === ts.SyntaxKind.FalseKeyword || ts.isStringLiteralLike(init) || ts.isNumericLiteral(init)))
+          names.add(declaration.name.getText(source));
+      }
+    }
+    if (literalCache.size >= 4) literalCache.delete(literalCache.keys().next().value);
+    literalCache.set(sourceText, names);
+  }
+  return names;
+}
+export function literalGlobalsUsedBy(sourceText, text, skip = new Set()) {
+  const literals = literalGlobalNames(sourceText);
+  return [...new Set(text.match(/[A-Za-z_$][\w$]*/g))].filter(id => literals.has(id) && !skip.has(id));
+}
+
 // Execute the checked-out client's real request builder and JSON parser in a DOM-free VM.
 // Injected bindings are scenario setup, never an alternative implementation of the function under test.
 /** @param {string} sourceText
@@ -70,21 +98,39 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
   }
   const diagnostics = [];
   const context = vm.createContext({ performance, Headers, URL, URLSearchParams, JSON, Math,
-    Number, String, Boolean, Date, Set, Map, structuredClone,
+    Number, String, Boolean, Date, Set, Map, structuredClone, setTimeout, clearTimeout, AbortController, crypto: globalThis.crypto,
     console: { log() {}, warn() {}, error: (...args) => diagnostics.push(args.map(String).join(' ')) },
     location: { href: 'http://127.0.0.1:8788/' }, webLatencyTrace: { enabled: false },
     parseServerTiming: () => [], ...setup, fetch });
-  const names = sourceText.includes('const api =') ? ['api', ...declarations] : declarations;
-  for (const name of new Set(names))
-    vm.runInContext(clientDeclaration(sourceText, name), context, { timeout: 1000 });
+  const hasApi = sourceText.includes('const api =');
+  // inventoryLoading starts true in the source (waiting for Native); a scenario that sends a request is past that.
+  if (hasApi && !('inventoryLoading' in context)) context.inventoryLoading = false;
+  const names = hasApi ? ['api', ...declarations] : declarations;
+  const initialised = new Set(declarations);
+  // Module-level state with a plain-literal initial value that the loaded code or a replayed callback reads:
+  // taken from the source (as `let`, the client reassigns some of it) unless the scenario binds it.
+  const loadLiteralGlobals = (text) => {
+    for (const id of literalGlobalsUsedBy(sourceText, text, new Set([...Object.keys(context), ...initialised]))) {
+      initialised.add(id);
+      const declaration = clientDeclaration(sourceText, id).replace(/^const /, 'let ');
+      vm.runInContext(declaration, context, { timeout: 1000 });
+    }
+  };
+  for (const name of new Set(names)) {
+    const text = clientDeclaration(sourceText, name);
+    loadLiteralGlobals(text);
+    vm.runInContext(text, context, { timeout: 1000 });
+  }
   return {
     context,
     diagnostics,
     request(args) {
       // Argument text comes from the current source AST, not a duplicated request encoder.
+      loadLiteralGlobals(args.join(','));
       return vm.runInContext(`api(${args.join(',')})`, context, { timeout: 1000 });
     },
     event(callbackSource, event) {
+      loadLiteralGlobals(callbackSource);
       context.__incomingEvent = event;
       return vm.runInContext(`(${callbackSource})(__incomingEvent)`, context, { timeout: 1000 });
     },

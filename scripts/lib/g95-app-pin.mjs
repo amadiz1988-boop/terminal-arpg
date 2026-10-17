@@ -34,7 +34,11 @@ import assert from 'node:assert/strict';
 // 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
 // G8L-211 W2-B r1: re-pinned for the review fixes in app.js (hunt/stop refusal text via StateDelta.automationReasonText, world-tree-return
 // import ?v=g197-v5); previous identity (W2-B): 1ca4ab955fee7d5b571bfe0a212822f4786a5a36aed998c133d4edcb3c09b656.
-export const G95_APP_SHA256 = '8c848f9997291d1c25aec56608e93d2931f54450e55ecaff6153b46d40c9b1c8';
+// G8L-211 W-UI: openWorldMap ends a waiting travel presentation so the rainbow bridge reopens after close (app.js +6); previous identity: 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
+// G8L-211 W-RELOC: automation error table shows Chinese text for farm_relocation_in_progress (app.js +1); previous identity: 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
+// G8L-211 #244 merge main (#245 W-UI + #247): re-pinned to the merged app.js (W-UI +6 and W-RELOC +1); previous identities: fda188608cf38c5dcc7aaea4ff148586f1c8f3f0c3f5de10c7b9ff2ee4e94d8d (main), cd6f52fcc19723a6f3e3903eddb6f7d7384878a0de916f7a21c298366194c052 (W-RELOC).
+// G8L-211 W2-B sync-main (20261017): merged #244/#245 (W-RELOC, W-UI) with W2-B; re-pinned to the merged app.js (W2-B r1 automationReasonText + #245 openWorldMap + #244 text now in state-delta.js); previous identities: 8c848f9997291d1c25aec56608e93d2931f54450e55ecaff6153b46d40c9b1c8 (W2-B r1), dd8e87032319d95e7783bedf4345e5e0b17c4f8340b87fc71ebe7a16f8992316 (main).
+export const G95_APP_SHA256 = '968219ae81dbea0e7c136824b8c4e33b9345fa6f61a7b099093619ca1380b77f';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

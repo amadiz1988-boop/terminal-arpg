@@ -7310,6 +7310,14 @@ function showWorldMapNotice(message) {
 }
 async function openWorldMap() {
   const presentation = await ensureWorldMapTravelPresentation();
+  // G8L-211 W-UI: close only hides a waiting travel (the pushed arrival still completes it). Opening again is the
+  // player leaving that wait: end its presentation and its UI observers, send nothing, cancel nothing in Native.
+  if (worldMapTravelWaiting && presentation.isTransitionActive()) {
+    presentation.dispose();
+    worldMapTravelLifetime.abort();
+    worldMapTravelLifetime = new AbortController();
+    setMusicContext(farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map);
+  }
   if (!presentation.open()) return;
   const generation = ++worldMapOpenGeneration;
   $('#worldMapNotice').classList.add('hidden');

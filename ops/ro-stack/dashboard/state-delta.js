@@ -89,7 +89,6 @@
     if (Array.isArray(f.equip)) out.equipment = f.equip;
     return out;
   }
-
   // 補給中 stays visible at least minMs. The title bar's single writer goes through show();
   // flash() replays a supply that was missed (cycles.supply grew without a SUPPLY phase).
   function createLabelHold({ minMs = 1500, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, write }) {
@@ -118,16 +117,13 @@
       pending: () => timer !== null,
     };
   }
-
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
-
   function retryAfterMs(value, now = Date.now()) {
     if (!value) return 0;
     if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value) * 1000;
     const at = Date.parse(value);
     return Number.isFinite(at) ? Math.max(0, at - now) : 0;
   }
-
   // One HTTP attempt only. The existing reconnect backoff owns every subsequent
   // attempt, including a 503/429 Retry-After. Native EventSource hides response headers.
   class StateEventSource {
@@ -194,7 +190,6 @@
       }
     }
   }
-
   // The `patch` event: only the /api/state fields that changed after a result wake. Whatever Native pushes (the keys the hot
   // baseline already holds: position, HP/SP, zeny, weight, phase, inventory, equipment) stays Native's; null when nothing is left.
   // `del` names the fields that disappeared from the re-read body ([key] or [character|derived, key] paths); they are carried as
@@ -233,7 +228,6 @@
     if (removed.length) out.removed = removed;
     return left.length || removed.length ? out : null;
   }
-
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
@@ -402,7 +396,6 @@
       },
     };
   }
-
   // Resubscribe after an explicit degrade (no Native full): the first reopen after a drop is immediate (0..firstMs jitter, so a
   // Dashboard restart is not hit by every page at once) only if the connection had stayed up for stableMs; one that dropped sooner
   // (a server or proxy that accepts and drops at once) goes straight to the backoff, so a flapping stream is never retried faster
@@ -451,7 +444,6 @@
       waiting: () => timer !== null || paused,
     };
   }
-
   // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again. Tracks the current
   // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
   // `down`/`upAt` mirror createResubscriber (which is told the same events: lost() with start() or closed(), restored()/resume()
@@ -504,14 +496,12 @@
       attempts: () => attempts,
     };
   }
-
   function traceStatePush(type, event, receivedAt) {
     let sent = NaN;
     try { sent = Number(JSON.parse(event.data).ts); } catch {}
     (root.__stateLatency ??= []).push({ type, wireMs: receivedAt - sent, applyMs: Date.now() - receivedAt });
     if (root.__stateLatency.length > 200) root.__stateLatency.shift();
   }
-
   // A live stream waiting for a Native baseline has its own deadline, separate
   // from dropped-connection backoff. Repeated degraded events never extend it.
   function createFullWait({ onWaiting, onTimeout, setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000 }) {
@@ -532,7 +522,6 @@
       cancel() { clearTimer(timer); timer = null; waitingStream = null; },
     };
   }
-
   // One active web connection per character: `token` names this window's connection (kept across
   // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
   // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
@@ -747,7 +736,7 @@
     quarantined: '角色暫時無法執行，請稍後再試', command_rejected: '已有指令正在執行，這次操作已拒絕',
     idempotency_conflict: '這次操作已送出，請稍候', ownership_not_found: '找不到角色的自動代理狀態，請重新整理頁面',
     farm_map_not_released: '此地圖尚未開放自動掛機', farm_map_not_farmable: '此地圖不能掛機', farm_target_unresolved: '請先選擇掛機地圖',
-    farm_route_unavailable: '目前無法自動前往此掛機地圖', farm_activation_settling: '掛機正在切換，請稍候', farm_relocation_in_progress: '角色正在移動，請稍候',
+    farm_route_unavailable: '目前無法自動前往此掛機地圖', farm_activation_settling: '掛機正在切換，請稍候', farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
   });
   const AUTOMATION_REASON_FALLBACK = '這次操作沒有完成，請稍後再試';
   function automationReasonText(code) {
