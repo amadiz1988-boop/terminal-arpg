@@ -224,3 +224,16 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
   assert.deepEqual(plain(context.lastState.inventory.map((item) => [item.inventoryIndex, item.inventoryGeneration])), [[0, 16], [1, 16]]);
   assert.equal(context.inventoryItems[1].equipped, true);
 });
+
+test('catalog fields of a known item survive a full (reconnect / map change): the bag rows stay double-clickable', () => {
+  // Live run 2026-10-17: after a map restart the full's d:[] emptied the bag, the slot deltas had no category and the
+  // equipment list rendered nothing.
+  const { project } = stateDelta();
+  const shown = { inventory: [{ inventoryIndex: 1, itemId: 1201, amount: 1, category: 'equipment', name: '短劍', equippable: true,
+    usable: false, equipTarget: 2, inventoryGeneration: 7 }] };
+  const full = project({ inv: { gen: 8, d: [] } }, CID, shown, true, 'e2');
+  assert.deepEqual(plain(full.inventory), []);
+  const delta = project({ inv: { gen: 8, d: [{ i: 4, id: 1201, n: 1 }] } }, CID, full, false, 'e2');
+  assert.deepEqual(pick(delta.inventory[0], ['inventoryIndex', 'category', 'name', 'equippable', 'equipTarget', 'equipped']),
+    { inventoryIndex: 4, category: 'equipment', name: '短劍', equippable: true, equipTarget: 2, equipped: false });
+});
