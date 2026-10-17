@@ -1,3 +1,16 @@
+## 2026-10-17 13:15:06 +08:00 | 開始（MERGE START W1）| G8L-211 斷線後第一次重連立即（00:58 驗收首包超標主因）
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5（使用者授權中控自行合併）。
+- Linear 任務：G8L-211。
+- 工作內容：以 merge commit 合併分支 fix/G8L-211-reconnect-immediate 到 main（無 GitHub PR；merge-tree --write-tree + commit-tree，一般 push）。
+- 分支與 SHA：head 6cf8c8d7db68d68661597f394e3de34ee0b2dd99；origin/main 8f483de0f745c1c76a26ba6ba7d908d638491aa0（已是 head 祖先）；merge-tree 無衝突，tree 9dd33ce0（= head tree）。產品檔只改 ops/ro-stack/dashboard/state-delta.js。
+- 改前量測（隔離、真 Native）：main 強制重連首包 p50 1459／1419 ms，40/40 >1000 ms；超過的部分 100% 是前端重連等待（E:\codex-task-data\g211-reconnect-bench-20261017\REPORT.md）。
+- 改後量測（同 harness、同 exe，head fc8e1b01）：p50 184／183 ms、max 233／291 ms，40/40 ≤1000 ms；首次連線無退化；異常 0（E:\codex-task-data\g211-w1-bench-20261017\REPORT.md）。
+- 審查：第一輪 opus high FINDINGS（MAJOR-1 伺服器重連閘門另案、MINOR 4）→ 修正 fc8e1b01 → 第二輪 opus high FINDINGS（MINOR 3，可單獨合併；E:\codex-task-data\rv-w1-r2-20261017\REPORT.md）→ 整合 main（含 #216）＋MINOR-C 測試修正 6cf8c8d7。MINOR-A（恢復 10 秒內再斷走退避）為刻意取捨；MINOR-B（429 Retry-After 30）由連線准入 PR 處理。
+- 測試（6cf8c8d7）：test:g211-notify 444/0/2、admission 30/30、reconnect-immediate 6/6、flap 11/11、snapback 全系列 203/203、check-no-state-polling PASS。
+- 部署：無。
+- 下一步：合併後寫 RESULT。
+- 待決策：部署時機（main 未部署：#222、#230、#216、W1）。
+
 ## 2026-10-17 12:45:31 +08:00 | 完成（RESULT #216）| G8L-211 伺服器端指令守門 已合併
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5。
 - Linear 任務：G8L-211。
