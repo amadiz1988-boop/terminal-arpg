@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { newCharacterSql, SOUTH_GATE_SPAWN, SOUTH_GATE_SAVE_POINT,
   DIRECT_FARM_GRANT, STARTER_ITEMS } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
+import { reservedNameHit, RESERVED_NAME_MESSAGE } from '../ops/ro-stack/reserved-name-guard.mjs';
 const source = (await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 const between = (a, b) => { const i = source.indexOf(a), j = source.indexOf(b, i + a.length); assert.ok(i >= 0 && j > i, a); return source.slice(i, j); };
 let checks = 0; const t = async (name, fn) => { await fn(); checks++; console.log('PASS', name); };
@@ -23,7 +24,7 @@ await t('new character SQL: Native random South Gate spawn, Hub save point, no f
 await t('real createCharacter ignores the creation-time first-job target and writes only the generated batch', async () => {
   const writes = [];
   const create = runInNewContext(between('const renewalStartStatusPoints = 48;', '\n// Fresh-Web-character SERVER_AGENT bootstrap') + '\ncreateCharacter', {
-    characterPattern: /^[\w\u4e00-\u9fff]{2,24}$/u, escapeSql, newCharacterSql, Date, Buffer,
+    characterPattern: /^[\w\u4e00-\u9fff]{2,24}$/u, escapeSql, newCharacterSql, Date, Buffer, reservedNameHit, RESERVED_NAME_MESSAGE,
     HttpError: class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } },
     sql: async q => { writes.push(q); return q.startsWith('SELECT') ? '' : ''; },
   });

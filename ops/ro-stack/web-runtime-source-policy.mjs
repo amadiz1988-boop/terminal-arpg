@@ -54,7 +54,7 @@ const IMPORT_MODULES = {
   '': 'account-admission account-external-identity admin-agent-control auction-media auction-read-model auction-service auction-web-store ' +
     'combat-backpressure combat-sse cr-supply-config-test dashboard-background dashboard-push-read-model dashboard-query-monitor ' +
     'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing guarded-column-alter ' +
-    'http-error-status isolated-runtime item-action-admission job-name-resolver oauth-account-auth ops-control-plane pa-notify-relay password-account-gate pet-feature production-item-drop-files ro-asset-resolver ' +
+    'http-error-status isolated-runtime item-action-admission job-name-resolver oauth-account-auth ops-control-plane pa-notify-relay password-account-gate pet-feature production-item-drop-files reserved-name-guard ro-asset-resolver ' +
     'service-entry-admission state-sse state-sse-helpers state-sse-rollout support-session test-fixture-command voice-message-service web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation',
   'config/': 'voice-limits',
