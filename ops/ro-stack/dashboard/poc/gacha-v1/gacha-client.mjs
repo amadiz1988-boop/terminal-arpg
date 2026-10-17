@@ -1,6 +1,7 @@
 // Keep the original UUID and payload through network timeouts and page reloads.
 // HTTP 202 is queue acknowledgement; only Native final status is displayed.
 import { validItemIdentity, sameIdentity } from '../../kafra-contract.mjs';
+import {stateFetch} from '../../state-write.mjs';
 
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
@@ -117,7 +118,7 @@ export function gachaDrawReadback(r, before, snapshot) {
   for (const v of r.rewards) rewards.set(v.itemId, (rewards.get(v.itemId) || 0) + v.amount);
   return added.size === rewards.size && [...rewards].every(([id, amount]) => added.get(id) === amount);
 }
-export function createGachaClient({ request = fetch, storage = sessionStorage, newId = () => crypto.randomUUID() } = {}) {
+export function createGachaClient({ request = stateFetch, storage = sessionStorage, newId = () => crypto.randomUUID() } = {}) {
   const key = 'ghost-island.gacha.pending.v1';
   const read = () => { try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; } };
   let pending = read();

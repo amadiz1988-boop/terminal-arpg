@@ -37,7 +37,8 @@
   function flush() {
     if (!queue.length || !eligible()) return;
     for (const events of batches(queue.splice(0, queue.length))) {
-      fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events }) }).catch(() => {});
+      // G8L-211: the server admits writes only with this tab's state-stream token (app.js stateWriter).
+      fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true, headers: { 'content-type': 'application/json', 'x-state-token': globalThis.stateWriter?.token() ?? '' }, body: JSON.stringify({ events }) }).catch(() => {});
     }
   }
   function record(domain, metric, value, unit = 'ms', context = {}) {

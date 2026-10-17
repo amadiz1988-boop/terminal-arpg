@@ -162,6 +162,8 @@ test('HTTP writes obey local, remote, disconnected and omitted-token takeover', 
   assert.equal(broker.canWrite(30, undefined), false, 'omitting the losing token cannot bypass the decision');
   assert.equal(broker.canWrite(31, undefined), true, 'other character unaffected');
   assert.equal(broker.canWrite(30, current), true, 'winner may reconnect');
+  // Stale-tab guard only, not authorization (the session cookie is): an unused token is admitted while no tab holds.
+  assert.equal(broker.canWrite(30, 'unused-token-1234'), true);
 });
 
 test('real ownership route rejects client paths and resolves only destination intents', async () => {
@@ -247,6 +249,21 @@ test('real browser transport retains UUID on retry and opens the existing takeov
   denied = true;
   await assert.rejects(vm.runInContext("api('/api/automation', options)", c));
   assert.equal(locked, 1);
+  // Module writes (state-write.mjs) read the same token and lock through the same dialog.
+  assert.equal(c.stateWriter.token(), 'page-token-1234');
+  c.stateWriter.takenOver();
+  assert.equal(locked, 2);
+});
+
+test('fallback stream session keeps one token for stream and writes until takeover (m3)', () => {
+  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const at = app.indexOf('stateStreamSession = globalThis.StateDelta?.createStreamSession');
+  const c = vm.createContext({ crypto: { randomUUID } });
+  vm.runInContext(app.slice(at, app.indexOf('\n  };', at) + 5), c);
+  const first = c.stateStreamSession.connect().token;
+  assert.equal(c.stateStreamSession.connect().token, first);
+  c.stateStreamSession.takeOver();
+  assert.notEqual(c.stateStreamSession.connect().token, first);
 });
 
 test('per-character command cap is derived from rAthena item_use_interval and only limits the 11th write per second', async () => {
@@ -263,4 +280,121 @@ test('per-character command cap is derived from rAthena item_use_interval and on
   assert.equal(consume(store, '150111', 1000, 10, t0 + 950), false, '11th within one second is limited');
   assert.equal(consume(store, '150112', 1000, 10, t0 + 950), true, 'other character unaffected');
   assert.equal(consume(store, '150111', 1000, 10, t0 + 1000), true, 'window slides');
+});
+
+// #216 review B1/B2: page modules outside app.js api() write through state-write.mjs. The actual handler and
+// the actual StateSseBroker answer them while this tab's stream holds the character; GETs are not guarded.
+const dashboardModule = path => new URL(`../ops/ro-stack/dashboard/${path}`, import.meta.url).href;
+function liveHandler(broker, gets = {}) {
+  const normalized = source.replaceAll('\r\n', '\n');
+  const start = normalized.indexOf('async function handleDashboardRequest(');
+  const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
+  const command = body => ({ commandId: body.commandId ?? body.requestId, charId: 30, status: 'REJECTED', reasonCode: 'TEST_STOP' });
+  const run = vm.runInNewContext(handler + '\nhandleDashboardRequest', {
+    URL, performance, HttpError, console: { error() {} }, queueFullResponse: () => null,
+    mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
+    discordRouteHandler: async () => false, googleRouteHandler: async () => false,
+    mutationOriginAllowed: () => true, sessionAccount: async () => account,
+    supportContextFromAccount: () => null, handleAdminRescueRequest: async () => false,
+    handleAdminTestFixtureCommand: async () => false, handleCrSupplyConfigTest: async () => false,
+    handleAdminFixtureNavigationRequest: async () => false, handleGachaRequest: async () => false,
+    getOwnershipCommand: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
+    worldTree: { serviceForRoute: () => null }, discordAccountAuth: { requiresAccessCheck: false },
+    stateSseBroker: broker, playerCommandCap: () => {}, isPlayerCommandRoute, hasClientPath,
+    submitPlayerCommand: createItemActionAdmission({ HttpError }), SERVER_AGENT_OWNER: 'SERVER_AGENT',
+    readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
+    queueCanaryAutomation: async (_a, _s, body) => ({ command: command(body) }),
+    queueManualRainbowIntent: async (_a, _m, _k, { requestId }) => ({ command: command({ requestId }) }),
+    queueOwnershipCommand: async (_a, _c, body) => command(body),
+    savePlayerConfig: async (_a, body) => ({ revision: body.expectedRevision + 1 }),
+    requestBody: async request => request.body, json: (_r, status, data) => ({ status, data }),
+    httpErrorStatus: e => e.status ?? e.statusCode ?? 500,
+    codedErrorBody: e => ({ error: e.message }), publicErrorMessage: e => e.message,
+  });
+  const replies = [];
+  const fetch = async (path, options = {}) => {
+    const method = String(options.method ?? 'GET').toUpperCase();
+    const reply = method === 'GET' ? { status: 200, data: gets[path] ?? {} } : await run({ method, url: path,
+      headers: Object.fromEntries(new Headers(options.headers)), body: JSON.parse(options.body ?? '{}') }, { once() {} });
+    if (method !== 'GET') replies.push({ path, status: reply.status, code: reply.data?.code ?? reply.data?.error,
+      body: JSON.parse(options.body ?? '{}') });
+    return new Response(JSON.stringify(reply.data), { status: reply.status, headers: { 'content-type': 'application/json' } });
+  };
+  return { fetch, replies };
+}
+async function withPage(server, token, body) {
+  const saved = globalThis.fetch; let takeovers = 0;
+  globalThis.fetch = server.fetch;
+  globalThis.stateWriter = { token: () => token, takenOver: () => { takeovers++; } };
+  try { await body(); } finally { globalThis.fetch = saved; delete globalThis.stateWriter; }
+  return takeovers;
+}
+const memoryStorage = (map = new Map()) => ({ getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: k => map.delete(k) });
+
+test('module writes from the holding tab pass the real guard and carry commandIds (B1/B2)', async () => {
+  const broker = new StateSseBroker({ loadState: async () => ({ status: 200, body: {} }) });
+  const token = 'tab-token-123456';
+  broker.viewers.add({ optIn: true, characterId: 30, token });
+  const server = liveHandler(broker, { '/api/ro/agents/30/ownership': { ownership: { charId: 30, agentMode: 'SERVICE_FAILED' } } });
+  const { serviceRequest, ServiceEntrySession } = await import(dashboardModule('service-entry-session.mjs'));
+  const { createHubReturn } = await import(dashboardModule('world-tree-return.mjs'));
+  const { createFetchAdapter } = await import(dashboardModule('supply-weight-api.mjs'));
+  const takeovers = await withPage(server, token, async () => {
+    // Kafra, Merchant, Refine, Card Synthesis, Job Change and World Tree services share this command route.
+    await serviceRequest('/api/ro/agents/30/ownership/commands', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'service_enter', commandId: randomUUID(), expectedRevision: 3, serviceKind: 'KAFRA' }) });
+    assert.equal(await new ServiceEntrySession({ storage: memoryStorage() }).enter('KAFRA', 30, () => 'ended'), false);
+    assert.equal((await createHubReturn({ storage: memoryStorage() }).run(30)).status, 'FAILED');
+    await createFetchAdapter().putConfig({ expectedRevision: 4, config: {} });
+    // The server still refuses a command without an id: the 202s above are not a relaxed check.
+    await assert.rejects(serviceRequest('/api/automation', { method: 'POST', body: JSON.stringify({ action: 'stop' }) }), { status: 422 });
+  });
+  assert.deepEqual(server.replies.map(r => [r.path, r.status]), [['/api/ro/agents/30/ownership/commands', 202],
+    ['/api/automation', 202], ['/api/world-map-teleport', 202], ['/api/config', 200], ['/api/automation', 422]]);
+  assert.match(server.replies[1].body.commandId, /^[0-9a-f-]{36}$/);
+  assert.equal(server.replies[2].body.commandId, server.replies[2].body.requestId);
+  assert.equal(takeovers, 0);
+});
+
+test('a module write from the losing tab is refused and opens the takeover lock', async () => {
+  const broker = new StateSseBroker({ loadState: async () => ({ status: 200, body: {} }) });
+  const old = 'old-token-123456';
+  broker.viewers.add({ optIn: true, characterId: 30, token: 'new-token-123456' });
+  broker.markTaken(30, old);
+  const server = liveHandler(broker);
+  const { serviceRequest } = await import(dashboardModule('service-entry-session.mjs'));
+  const { createFetchAdapter } = await import(dashboardModule('supply-weight-api.mjs'));
+  const takeovers = await withPage(server, old, async () => {
+    await assert.rejects(serviceRequest('/api/ro/agents/30/ownership/commands', { method: 'POST',
+      body: JSON.stringify({ action: 'service_enter', commandId: randomUUID() }) }), { status: 409 });
+    await assert.rejects(createFetchAdapter().putConfig({ expectedRevision: 4, config: {} }), { status: 409 });
+  });
+  assert.deepEqual(server.replies.map(r => r.code), ['state_session_taken', 'state_session_taken']);
+  assert.equal(takeovers, 2);
+});
+
+test('every page write transport outside app.js api() sends the stream token', () => {
+  const read = path => readFileSync(new URL(`../ops/ro-stack/dashboard/${path}`, import.meta.url), 'utf8');
+  for (const file of ['service-entry-session.mjs', 'kafra-ui.mjs', 'merchant-ui.mjs', 'refine-session.mjs',
+    'card-synthesis-session.mjs', 'world-tree/core.mjs', 'supply-weight-api.mjs', 'voice-message-ui.mjs',
+    'auction-client.mjs', 'poc/gacha-v1/gacha-client.mjs', 'poc/auction-v1/live-bootstrap.mjs']) {
+    const text = read(file);
+    assert.match(text, /^import \{stateFetch\} from '(?:\.\/|(?:\.\.\/)+)state-write\.mjs';$/m, file);
+    for (const call of text.matchAll(/(?<![\w.])fetch\(([^;]{0,200})/g))
+      assert.doesNotMatch(call[1], /method/, `${file} raw fetch write`);
+  }
+  assert.match(read('player-web-observability.js'), /'x-state-token': globalThis\.stateWriter\?\.token\(\) \?\? ''/);
+  assert.match(read('service-push.mjs'), /globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, takenOver: taken\}/);
+});
+
+test('one character filling its replay store cannot refuse another character (M1)', async () => {
+  const f = setup({ maxEntries: 2 }), other = { ...account, characterId: 31 };
+  const stuck = { ...account }; let release;
+  const pending = () => new Promise(resolve => { release = resolve; });
+  f.submit(stuck, input(), pending); f.submit(stuck, input(), pending);
+  await Promise.resolve();
+  await assert.rejects(f.submit(stuck, input()), { status: 503 });
+  assert.equal((await f.submit(other, input())).status, 'QUEUED');
+  assert.equal((await f.submit({ ...account, accountId: 21 }, input())).status, 'QUEUED');
+  release();
 });

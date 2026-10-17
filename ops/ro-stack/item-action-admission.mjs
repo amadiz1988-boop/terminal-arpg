@@ -7,32 +7,42 @@ const stable = value => Array.isArray(value) ? value.map(stable)
 
 // Request admission precedes mutable inventory resolution. Native's durable UUID
 // uniqueness still owns execution after cache expiry or Dashboard restart.
+// The store is per character: one character's commands can never fill another's.
+// Replies are kept long enough for client retries; maxEntries is twice the per-character
+// command cap over the retention window, so a capped player never hits 503.
 export function createItemActionAdmission({ HttpError, queueItemAction,
-  now = () => performance.now(), maxEntries = 10000, retentionMs = 15 * 60 * 1000,
+  now = () => performance.now(), retentionMs = 120 * 1000,
+  maxEntries = 2 * PLAYER_COMMAND_MAX * retentionMs / PLAYER_COMMAND_WINDOW_MS,
 } = {}) {
-  const entries = new Map();
+  const characters = new Map();
+  const expired = (entry, time) => entry.settled && time - entry.finished >= retentionMs;
+  const prune = (entries, time) => { for (const [id, entry] of entries) if (expired(entry, time)) entries.delete(id); };
+  let sweptAt = now();
   return async (account, input, operation = queueItemAction, namespace = '/api/item-action') => {
     if (!account?.characterId) throw new HttpError(409, 'character_required');
     const body = JSON.parse(JSON.stringify(input ?? {}));
     if (!uuid.test(String(body.commandId))) throw new HttpError(422, 'invalid_command_id');
     body.commandId = body.commandId.toLowerCase();
-    const key = `${Number(account.accountId)}:${Number(account.characterId)}:${body.commandId}`;
+    const owner = `${Number(account.accountId)}:${Number(account.characterId)}`;
     const hash = createHash('sha256').update(namespace + '\0' + JSON.stringify(stable(body))).digest('hex');
     const time = now();
-    const prior = entries.get(key);
-    if (prior && (!prior.settled || time - prior.finished < retentionMs)) {
+    if (time - sweptAt >= retentionMs) {
+      sweptAt = time;
+      for (const [id, entries] of characters) { prune(entries, time); if (!entries.size) characters.delete(id); }
+    }
+    let entries = characters.get(owner);
+    const prior = entries?.get(body.commandId);
+    if (prior && !expired(prior, time)) {
       if (prior.hash !== hash) throw new HttpError(409, 'idempotency_conflict');
       return prior.promise;
     }
-    if (prior) entries.delete(key);
-    if (entries.size >= maxEntries) {
-      for (const [id, entry] of entries)
-        if (entry.settled && time - entry.finished >= retentionMs) entries.delete(id);
-    }
+    if (!entries) characters.set(owner, entries = new Map());
+    if (prior) entries.delete(body.commandId);
+    if (entries.size >= maxEntries) prune(entries, time);
     // Never discard an active/unexpired identity to admit another mutation.
     if (entries.size >= maxEntries) throw new HttpError(503, 'ITEM_ACTION_ADMISSION_CAPACITY');
     const entry = { hash, settled: false, finished: 0, promise: null };
-    entries.set(key, entry);
+    entries.set(body.commandId, entry);
     entry.promise = Promise.resolve().then(() => operation(account, body))
       .finally(() => { entry.settled = true; entry.finished = now(); });
     return entry.promise;

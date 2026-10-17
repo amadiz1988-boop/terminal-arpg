@@ -1487,6 +1487,8 @@ window.__webLatencyTrace = Object.freeze({
   clear: () => webLatencyTrace.records.splice(0),
 });
 let stateStreamSession = null;
+// G8L-211: module writes outside api() (state-write.mjs) send this tab's stream token and lock on a 409 takeover.
+globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', takenOver: () => stateStreamTakenOver() };
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
@@ -5074,9 +5076,11 @@ let stateStream = null,
   // One active web connection per character; 'taken' means another window took the character over.
 stateStreamSession = globalThis.StateDelta?.createStreamSession(() => crypto.randomUUID()) ?? {
     isTaken: () => false,
-    connect: () => ({ token: crypto.randomUUID(), resume: false }),
+    // Writes must send the same token the stream subscribed with, or the server refuses them as another tab.
+    token: null,
+    connect() { this.token ??= crypto.randomUUID(); return { token: this.token, resume: false }; },
     markTaken() {},
-    takeOver() {},
+    takeOver() { this.token = null; },
   };
 function showStateStreamTaken(visible) {
   $('#stateStreamTakenDialog')?.classList.toggle('hidden', !visible);

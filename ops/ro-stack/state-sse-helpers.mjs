@@ -117,6 +117,8 @@ export function holderOf(characterId, token) {
 
 // Reuse the stream ownership decision for HTTP writes. A legacy headless
 // caller is admitted only when no tab owns or has lost this character.
+// This only stops a stale tab after a takeover; it is not authorization (the
+// session cookie is). Any unused well-formed token is admitted while no tab holds.
 export function canWrite(characterId, token) {
   if (!validToken(token)) {
     for (const old of this.taken.get(characterId)?.keys() ?? []) this.isTaken(characterId, old);

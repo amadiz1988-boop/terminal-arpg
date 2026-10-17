@@ -1,5 +1,6 @@
 import { createAuctionClient, auctionProjection, auctionResultLines } from '../../auction-client.mjs';
 import { connectServicePush } from '../../service-push.mjs';
+import {stateFetch} from '../../state-write.mjs';
 const client = createAuctionClient();
 const messages = {
   MAIL_TEXT_PENDING: '上次寄信結果待確認，請重新開啟寫信以確認同一封信。',
@@ -42,7 +43,7 @@ try {
     saved = { ...saved, ...patch }; audio = { ...value };
     try { localStorage.setItem('ro-audio', JSON.stringify(saved)); } catch {}
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => fetch('/api/preferences', { method: 'POST', credentials: 'same-origin', keepalive: true,
+    saveTimer = setTimeout(() => stateFetch('/api/preferences', { method: 'POST', credentials: 'same-origin', keepalive: true,
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).catch(() => {}), 250);
   }
   window.AUCTION_LIVE = {

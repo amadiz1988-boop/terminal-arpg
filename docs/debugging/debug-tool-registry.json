@@ -21,10 +21,10 @@
       "status": "READY",
       "path": "scripts/test-server-command-admission.mjs",
       "layers": ["API", "AUTH", "OWNERSHIP", "COMMAND_DISPATCH", "BROWSER"],
-      "covers": ["Required UUID and concurrent payload replay/conflict", "Actual Dashboard HTTP handler and destination-only movement admission", "SSE takeover write rejection and existing browser lock state"],
+      "covers": ["Required UUID and concurrent payload replay/conflict", "Actual Dashboard HTTP handler and destination-only movement admission", "SSE takeover write rejection and existing browser lock state", "Page module writes outside app.js api() through the actual handler and StateSseBroker", "Per-character replay store isolation"],
       "command": "node scripts/test-server-command-admission.mjs",
       "test": "node scripts/test-server-command-admission.mjs",
-      "limits": "Offline actual-function VM and transport doubles only. No Dashboard startup, runtime, DB, Production or real Browser acceptance. Replay retention, cross-process durability and overall request cap are not proven.",
+      "limits": "Offline actual-function VM and transport doubles only. No Dashboard startup, runtime, DB, Production or real Browser acceptance. Cross-process durability and overall request cap are not proven. The takeover check stops stale tabs only; it is not authorization.",
       "gapIds": ["GAP-G211-SERVER-COMMAND-ADMISSION"]
     },
     {
