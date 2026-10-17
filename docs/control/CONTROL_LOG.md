@@ -1,3 +1,14 @@
+## 2026-10-17 22:25 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-211 N5-0 指令佇列索引 ix_agent_command_queued → main ca36b999（#255，只動 DB、不重啟）
+- 不確定事項：換後「QUEUED→ACCEPTED 有在流動」＝UNKNOWN：22:19:44～22:24:44 這 5 分鐘沒有任何新指令（最後一筆是 20:30:46 的項目 A smoke，已 CONFIRMED）。目前 QUEUED 0 筆，沒有卡住的指令；依規定不寫 DB，所以沒有造測試指令。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-n5-0-index；START control-log 231a3d65；Linear 由中控發，本 run 不呼叫 Linear。
+- 第 1 步換前（22:23:41，只用 SELECT／SHOW／EXPLAIN）：persistent_agent_command 有 232168 列，QUEUED 0 筆。索引只有 PRIMARY、ix_agent_command_pending、ix_agent_command_service_history。撿指令 SQL（Native dfe1c490 persistent_agent_state.cpp:1178，66 個 action）的 EXPLAIN：type=ALL，rows 223190，Using where; Using filesort。跑 10 次（profiling）：p50 88.12 ms，p95 98.66 ms（81.65～98.66）。
+- 第 3 步套用：22:23:49 node stage/ops/ro-stack/apply-command-queued-index.mjs --action apply --execute true（127.0.0.1:3307 ragnarok rathena_local，--lock-wait 5，--secret-file PROD secrets.json）→ exit 0，ddl_ms 451，index_present true。沒有逾時。
+- 第 4 步換後（22:23:57～22:24:45）：SHOW INDEX 有 ix_agent_command_queued (command_status, requested_at, command_id)。同一句 EXPLAIN：type=ref，key=ix_agent_command_queued，rows 1，不再 filesort。10 次：p50 0.22 ms，p95 0.23 ms。列數仍是 232168。/api/health {"ok":true}。runtime-guard Inventory＝SINGLE_RUNTIME_OK（login 27296／char 33516／map 37496，violations 0）。埠：3307=9348、6901=27296、6122=33516、5122=37496、8788=26772，都沒變。map 37496 本次 log：AUTH_REJECTED_BY_CHAR=0、QUARANTINED=0；err log 還是 19:37 的 147 bytes，沒有新錯誤。
+- 備份：DB dump N/A（只加次要索引，沒改資料）；還原用 rollback sql（aa935d57）。18 表 N/A。沒有重啟、沒有換檔。還原：不需要。
+- 證據：deploys\G8L211-n5-0-index\before-raw.txt、after-raw.txt、apply-out.txt、flow-after*.txt。
+- 本項後正式 DB 有 ix_agent_command_queued（main ca36b999）。
+- 注意：KRM 歷史回復或 precheck 前，要先跑 --action rollback --execute true（不然 sql-4 會被判成 AMBIGUOUS）。
+
 ## 2026-10-17 22:24 +08:00 | 開始（DEPLOY START，重派）| G8L-211 N5-0 指令佇列索引 ix_agent_command_queued → main ca36b999（#255，只動 DB、不重啟）
 - 不確定事項：DDL 開頭與結尾需短暫 metadata lock；若有長交易占用表，5 秒後逾時（exit 3），表不變，不重試，停報。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-n5-0-index；Linear 由中控發，本 run 不呼叫 Linear。第一次 22:05 因 g211-adm-e3 測試 runtime 停報（done-run1.txt）。
