@@ -139,6 +139,7 @@ USE \`${schema}\`;
 ${referenceTable('persistent_agent_command')}
 ALTER TABLE persistent_agent_command ADD KEY IF NOT EXISTS ix_agent_command_queued (command_status, requested_at, command_id);
 ${referenceTable('persistent_agent_live_status')}
+CREATE TABLE \`char\` (char_id INT UNSIGNED NOT NULL PRIMARY KEY, name VARCHAR(30) NOT NULL);
 ${VOICE_SCHEMA_SQL.join('\n')}`);
 const db = createDashboardDatabase({ host: '127.0.0.1', port, user: testUser, password: testPassword, database: schema });
 const exec = (text) => db.queryText(text);
@@ -151,9 +152,10 @@ const check = (ok, label, detail = '') => {
   results.push({ label, ok });
   if (!ok) failures += 1;
 };
+// settled(): every statement this log started has finished (a failed feed leaves its other reads in the pool).
 const counting = () => {
-  const log = [];
-  return { log, sql: async (text) => { log.push(text); return await exec(text); } };
+  const log = [], inflight = [];
+  return { log, settled: () => Promise.all(inflight), sql: (text) => { log.push(text); const run = exec(text); inflight.push(run.catch(() => {})); return run; } };
 };
 const pct = (xs, p) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.max(0, Math.ceil(xs.length * p) - 1))];
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -178,23 +180,25 @@ const voiceReceipt = (sender, voiceId, recipients) => JSON.stringify({ schema: '
   voiceId, durationMs: VOICE_MS, recipients });
 
 async function reset({ filler = 0 } = {}) {
-  await exec('DELETE FROM persistent_agent_command; DELETE FROM persistent_agent_live_status; DELETE FROM web_social_voice; DELETE FROM web_social_blocks;');
+  await exec('DELETE FROM persistent_agent_command; DELETE FROM persistent_agent_live_status; DELETE FROM web_social_voice; DELETE FROM web_social_blocks; DELETE FROM `char`;');
   const status = [...VIEWERS, ...SENDERS].map((id) => `(${id},${2000000 + id},1)`);
   status.push(`(${OFFLINE_SENDER},${2000000 + OFFLINE_SENDER},0)`);
   for (let i = 0; i < filler; i += 1) status.push(`(${160000 + i},${3000000 + i},${i % 4 === 0 ? 1 : 0})`);
   for (let i = 0; i < status.length; i += 500)
     await exec(`INSERT INTO persistent_agent_live_status (char_id,account_id,resident) VALUES ${status.slice(i, i + 500).join(',')};`);
 }
-// rows: {id, sender, action, receipt|null, status, ageSec (requested_at = now - ageSec), confirmLagMs}
+// rows: {id, sender, action, receipt|null, status, reason, ageSec (requested_at = now - ageSec), confirmLagMs}
+// One base time per call, so the 200-row batches of one call do not drift apart (S0-10 spacing).
 async function insertCommands(rows) {
-  const ago = (ms) => `CURRENT_TIMESTAMP(3)-INTERVAL ${Math.round(ms) * 1000} MICROSECOND`;
+  const base = (await exec('SELECT CURRENT_TIMESTAMP(3);')).trim();
+  const ago = (ms) => `TIMESTAMP'${base}'-INTERVAL ${Math.round(ms) * 1000} MICROSECOND`;
   for (let i = 0; i < rows.length; i += 200) {
     const values = rows.slice(i, i + 200).map((r) => {
       const status = r.status ?? 'CONFIRMED', ms = r.ageSec * 1000;
       const confirmed = status === 'QUEUED' ? 'NULL' : ago(ms - (r.confirmLagMs ?? 100));
-      return `(${q(r.id)},${r.sender},${q(r.action)},'{}','${'0'.repeat(64)}',1,${q(status)},${ago(ms)},${confirmed},${r.receipt === null ? 'NULL' : q(r.receipt)})`;
+      return `(${q(r.id)},${r.sender},${q(r.action)},'{}','${'0'.repeat(64)}',1,${q(status)},${ago(ms)},${confirmed},${r.receipt === null ? 'NULL' : q(r.receipt)},${r.reason ? q(r.reason) : 'NULL'})`;
     });
-    await exec(`INSERT INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at,confirmed_at,result_json) VALUES ${values.join(',')};`);
+    await exec(`INSERT INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at,confirmed_at,result_json,reason_code) VALUES ${values.join(',')};`);
   }
 }
 
@@ -210,6 +214,13 @@ async function legacyChatFeed(viewer, cursorText, decodeHexText) {
   });
   return chat.selectPublicChatFeed(rows, viewer, cursorText);
 }
+
+// Same events and reset as the pre-S0 read; the opaque cursor may only be further on (#266: a read that returned every row
+// the viewer may see moves the cursor past the rows hidden from it). S0-14/S0-15 pin that no row is skipped.
+const cursorKey = (text) => { const m = /^(\d+)\.([0-9a-f-]{36})$/.exec(String(text ?? '')); return m ? [Number(m[1]), m[2]] : [-1, '']; };
+const notBehind = (a, b) => { const [x, y] = [cursorKey(a), cursorKey(b)]; return x[0] > y[0] || (x[0] === y[0] && x[1] >= y[1]); };
+const sameFeed = (before, after) => JSON.stringify(before.events) === JSON.stringify(after.events) && before.reset === after.reset &&
+  notBehind(after.cursor, before.cursor);
 
 await main().catch((error) => { console.error(error); failures += 1; });
 await db.close();
@@ -292,7 +303,7 @@ async function main() {
       const cursor = mid ? `${mid.at}.${mid.commandId}` : null;
       const beforeDelta = cursor ? await legacyChatFeed(viewer, cursor, decodeHexText) : before;
       const afterDelta = cursor ? await readPublicChatFeed({ characterId: viewer }, cursor) : after;
-      if (JSON.stringify(before) === JSON.stringify(after) && JSON.stringify(beforeDelta) === JSON.stringify(afterDelta)) same += 1;
+      if (sameFeed(before, after) && sameFeed(beforeDelta, afterDelta)) same += 1;
       else differ.push(viewer);
     }
     check(differ.length === 0, 'S0-4 same visible feed as the pre-S0 GET for every viewer (no cursor + cursor)', `same=${same} differ=${differ.join(',')}`);
@@ -323,7 +334,7 @@ async function main() {
       voices.slice(i, i + 200).map((v) => `(${q(v.voice)},${q(v.id)},${2000000 + v.sender},${v.sender},'audio/webm','webm',1000,${VOICE_MS},${nowMs - v.ageSec * 1000})`).join(',')};`);
   const voiceService = (sqlFn) => createVoiceMessageService({
     sql: sqlFn, decodeHexText: dashboardFeed(sqlFn).decodeHexText, voiceRoot: tmpdir(), readPublicChatCapability: async () => ({ outbound: true, reason: null }),
-    json: () => {}, fs: {}, runtimeMode: 'isolated-test', config: { verified: true, retentionMs: 86400000, ...resolveVoiceLimits({}) },
+    enforceSocialRateLimit: () => {}, json: () => {}, fs: {}, runtimeMode: 'isolated-test', config: { verified: true, retentionMs: 86400000, ...resolveVoiceLimits({}) },
   });
   {
     const feed = await voiceService(counting().sql).feed({ accountId: 2000000 + V, characterId: V }, null);
@@ -335,16 +346,57 @@ async function main() {
     // One failure of the shared read fails every feed sharing it, so it is requested before any per-viewer SQL.
     check(/FROM web_social_voice v FORCE INDEX \(created_idx\)/.test(c.log[0] ?? ''), 'S0-7b shared voice feed SQL is issued before per-viewer SQL',
       `first=${String(c.log[0]).slice(0, 60)}`);
-    // 100 simultaneous voice feeds through the Dashboard pool (8 connections + queue 64): the shared read is admitted,
-    // so the feeds whose own two reads were admitted succeed (pre-fix: the shared read is rejected and all 100 fail).
+    // 100 simultaneous voice feeds through the Dashboard pool (8 connections + queue 64): no per-viewer SQL is left (#266 M2),
+    // so every feed succeeds (S0 r1: 2 per-viewer reads each, >= 30 succeeded; pre-S0: the shared read was rejected, 0).
     const inflight = [];
     const shared100 = voiceService((text) => { const run = exec(text); inflight.push(run.catch(() => {})); return run; });
     const burstShared = await Promise.allSettled(Array.from({ length: 100 }, (_, i) =>
       shared100.feed({ accountId: 2000000 + VIEWERS[i % 20], characterId: VIEWERS[i % 20] }, null)));
     await Promise.all(inflight); // a failed feed leaves its other reads in the pool
     const ok100 = burstShared.filter((o) => o.status === 'fulfilled').length;
-    check(ok100 >= 30, 'S0-7c 100 simultaneous voice feeds (pool 8+64): shared read admitted, >= 30 feeds succeed',
+    check(ok100 === 100, 'S0-7c 100 simultaneous voice feeds (pool 8+64): 0 errors',
       `ok=${ok100} firstError=${String(burstShared.find((o) => o.status === 'rejected')?.reason?.message ?? '').slice(0, 40)}`);
+    // #266 M2: N simultaneous feeds of N different accounts (cold block cache) cost the same few SQL for N=20 and N=200;
+    // a second burst of the same accounts reads no block list at all (feed + rejections, both shared).
+    const kinds = (log) => ({ total: log.length, feed: log.filter((t) => /command_status='CONFIRMED'/.test(t)).length,
+      blocks: log.filter((t) => /FROM web_social_blocks/.test(t)).length, rejected: log.filter((t) => /command_status='REJECTED'/.test(t)).length });
+    const burst = (svc, n) => Promise.allSettled(Array.from({ length: n }, (_, i) => svc.feed({ accountId: 3000000 + i, characterId: VIEWERS[i % 20] }, null)));
+    const cold = {};
+    for (const n of [20, 200]) {
+      const log = counting();
+      await burst(voiceService(log.sql), n);
+      await log.settled();
+      cold[n] = kinds(log.log);
+    }
+    check(cold[20].total <= 4 && cold[200].total <= 4, 'S0-7d N simultaneous voice feeds (cold): SQL total independent of N (<= 4 for N=20 and N=200)',
+      JSON.stringify(cold));
+    const warmLog = counting(), warm = voiceService(warmLog.sql);
+    await burst(warm, 200);
+    await warmLog.settled();
+    const firstBurst = warmLog.log.length;
+    await burst(warm, 200);
+    await warmLog.settled();
+    const second = kinds(warmLog.log.slice(firstBurst));
+    check(second.blocks === 0 && second.total === 2, 'S0-7e second burst of the same 200 accounts: 0 block-list SQL, 2 shared SQL in all', JSON.stringify(second));
+    // The real route (handle) runs the retention sweep first: one sweep per interval for everyone, not 2 SQL per request.
+    const routeLog = counting(), route = voiceService(routeLog.sql);
+    await Promise.allSettled(Array.from({ length: 200 }, (_, i) => route.handle(new URL('http://127.0.0.1/api/social/voice-feed'), { method: 'GET', headers: {} }, {},
+      { accountId: 3000000 + i, characterId: VIEWERS[i % 20] })));
+    await routeLog.settled();
+    check(routeLog.log.length <= 6, 'S0-7f 200 simultaneous GET /api/social/voice-feed (handle + retention sweep): SQL total <= 6',
+      `sql=${routeLog.log.length} sweep=${routeLog.log.filter((t) => /SELECT v\.voice_id,v\.file_ext/.test(t)).length}`);
+    // #266 M2: the in-memory block list follows this service's own writes (the only writer of web_social_blocks):
+    // a block hides the sender on the very next feed, an unblock shows it again.
+    await exec(`INSERT INTO \`char\` (char_id,name) VALUES ${SENDERS.map((s) => `(${s},'P${s}')`).join(',')};`);
+    const own = voiceService(counting().sql), viewerAccount = { accountId: 2000000 + V, characterId: V }, target = voices.at(-1);
+    const hears = async () => (await own.feed(viewerAccount, null)).events.some((e) => e.sender === 'P' + target.sender);
+    const heard = await hears();
+    await own.block(viewerAccount, { voiceId: target.voice });
+    const afterBlock = await hears();
+    await own.unblock(viewerAccount, { name: 'P' + target.sender });
+    const afterUnblock = await hears();
+    check(heard && !afterBlock && afterUnblock, 'S0-13 block / unblock take effect on the next voice feed (cache follows the writes)',
+      `before=${heard} afterBlock=${afterBlock} afterUnblock=${afterUnblock}`);
   }
   // ⑥b voice equivalence on < 600 clips with blocks: same events as the pre-S0 selection.
   await reset();
@@ -354,6 +406,7 @@ async function main() {
       status: i % 9 === 0 ? 'REJECTED' : 'CONFIRMED', receiptNull: i % 11 === 0, noVoiceRow: i % 13 === 0 };
   });
   await insertCommands(vmixed.map((v) => ({ id: v.id, sender: v.sender, action: 'social_voice', status: v.status, ageSec: v.ageSec,
+    reason: v.status === 'REJECTED' ? 'VOICE_SENDER_MUTED' : null,
     receipt: v.receiptNull ? null : voiceReceipt(v.sender, v.voice, v.recipients) })));
   await exec(`INSERT INTO web_social_voice (voice_id,command_id,account_id,char_id,mime_type,file_ext,byte_size,duration_ms,created_at) VALUES ${
     vmixed.filter((v) => !v.noVoiceRow).map((v) => `(${q(v.voice)},${q(v.id)},${2000000 + v.sender},${v.sender},'audio/webm','webm',1000,${VOICE_MS},${nowMs - v.ageSec * 1000})`).join(',')};`);
@@ -362,24 +415,35 @@ async function main() {
     const service = voiceService(counting().sql);
     const { decodeHexText } = dashboardFeed(counting().sql);
     const differ = [];
+    let rejectedSeen = 0;
     for (const viewer of [...VIEWERS, ...SENDERS]) {
       const account = { accountId: 2000000 + viewer, characterId: viewer };
       const blocked = new Set((await exec(`SELECT blocked_char_id FROM web_social_blocks WHERE account_id=${account.accountId};`)).split(/\r?\n/).filter(Boolean).map(Number));
       const since = Date.now() - 30 * 60000;
       const legacy = await exec(`SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),v.voice_id,v.char_id,v.created_at FROM web_social_voice v FORCE INDEX (created_idx) STRAIGHT_JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.created_at>=${since} AND c.action='social_voice' AND c.command_status='CONFIRMED' AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`);
       const rows = legacy.split(/\r?\n/).filter(Boolean).map((line) => { const p = line.split('\t'); return [p[0], p[1], p[2], decodeHexText(p[3]), p[4], p[5], p[6]]; });
-      const { selectVoiceFeed } = await import(toUrl(join(stack, 'dashboard/voice-message-contract.mjs')));
+      const { selectVoiceFeed, selectOwnVoiceRejections } = await import(toUrl(join(stack, 'dashboard/voice-message-contract.mjs')));
       const before = selectVoiceFeed(rows, viewer, null, { blocked, config: { verified: true, retentionMs: 86400000, ...resolveVoiceLimits({}) }, now: Date.now() });
       const after = await service.feed(account, null);
-      if (JSON.stringify(before.events) !== JSON.stringify(after.events) || before.cursor !== after.cursor) differ.push(viewer);
+      // Pre-S0 own rejections: the per-viewer SQL (LIMIT 20) + selectOwnVoiceRejections.
+      const legacyOwn = await exec(`SELECT v.voice_id,c.command_status,c.reason_code FROM web_social_voice v JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.char_id=${viewer} AND v.created_at>=${since} AND c.command_status='REJECTED' LIMIT 20;`);
+      const beforeOwn = selectOwnVoiceRejections(legacyOwn.split(/\r?\n/).filter(Boolean).map((line) => line.split('\t')));
+      const sorted = (list) => JSON.stringify([...list].sort((a, b) => (a.voiceId < b.voiceId ? -1 : 1)));
+      if (!sameFeed(before, after) || sorted(beforeOwn) !== sorted(after.rejected)) differ.push(viewer);
+      rejectedSeen += beforeOwn.length;
     }
-    check(differ.length === 0, 'S0-6b voice feed visibility equals the pre-S0 selection (blocks, rejected, NULL, no row)', `differ=${differ.join(',')}`);
+    check(differ.length === 0 && rejectedSeen > 0, 'S0-6b voice feed visibility and own rejections equal the pre-S0 reads (blocks, rejected, NULL, no row)',
+      `differ=${differ.join(',')} rejected=${rejectedSeen}`);
   }
 
   // ⑧⑨ #266 review M1: a full LIMIT of rows hidden from V never holds V's cursor in place (chat ⑧, voice ⑨).
   //   a) V's first read finds none of V's rows in the newest 600: the next read, after one new row for V,
   //      returns exactly that row (not V's 25 minute old rows from the oldest end of the window).
-  //   b) a page whose cursor is followed by 600 rows hidden from V gets V's next row within 2 reads.
+  //   b) a page whose cursor is followed by 600 rows hidden from V gets V's next row in ONE read (#266 M3: re-entry).
+  // ⑪⑫ #266 M3 (rule 11): a cursor 2000 rows behind + one new row for V -> ONE read returns exactly that row with
+  //   reset:true (the newest window), never a page of old rows (chat ⑪, voice ⑫).
+  // ⑭⑮ #266 M3: a read that returned every row V may see moves V's cursor past the rows hidden from V, so 500 + 200 hidden
+  //   rows around V's two rows give a plain delta (reset:false), not a needless re-entry (chat ⑭, voice ⑮).
   const hiddenRows = (from, tag) => Array.from({ length: 600 }, (_, i) => ({ n: 200 + i, tag, sender: SENDERS[i % SENDERS.length],
     to: [VIEWERS[1]], text: 'hidden' + i, ageSec: from - i }));
   const chatFeed = dashboardFeed(counting().sql).readPublicChatFeed, chatRead = (cursor) => chatFeed({ characterId: V }, cursor);
@@ -395,9 +459,12 @@ async function main() {
         list.slice(i, i + 200).map((r) => `(${q(uuid(r.n, r.tag + 1))},${q(uuid(r.n, r.tag))},${2000000 + r.sender},${r.sender},'audio/webm','webm',1000,${VOICE_MS},${now - r.ageSec * 1000})`).join(',')};`);
   }
   const label = (e) => e.message === '語音訊息' ? e.voiceId : e.message;
-  for (const [id, name, insert, read, tag, wanted] of [
-    ['S0-8', 'chat', insertChat, chatRead, 11, (r) => r.text],
-    ['S0-9', 'voice', insertVoice, voiceRead, 21, (r) => uuid(r.n, r.tag + 1)],
+  const cursorAt = async (r) => `${(await exec(`SELECT ROUND(UNIX_TIMESTAMP(confirmed_at)*1000) FROM persistent_agent_command WHERE command_id='${uuid(r.n, r.tag)}';`)).trim()}.${uuid(r.n, r.tag)}`;
+  const hiddenSpan = (n0, count, tag, from, step) => Array.from({ length: count }, (_, i) => ({ n: n0 + i, tag, sender: SENDERS[i % SENDERS.length],
+    to: [VIEWERS[1]], text: 'h' + (n0 + i), ageSec: from - i * step }));
+  for (const [id, name, insert, read, tag, wanted, gapId, deltaId] of [
+    ['S0-8', 'chat', insertChat, chatRead, 11, (r) => r.text, 'S0-11', 'S0-14'],
+    ['S0-9', 'voice', insertVoice, voiceRead, 21, (r) => uuid(r.n, r.tag + 1), 'S0-12', 'S0-15'],
   ]) {
     await reset();
     const old = Array.from({ length: 100 }, (_, i) => ({ n: 1 + i, tag, sender: SENDERS[i % SENDERS.length], to: [V], text: 'old' + i, ageSec: 1500 - i }));
@@ -413,15 +480,26 @@ async function main() {
     await reset();
     const a0 = { n: 1, tag, sender: SENDERS[0], to: [V], text: 'a0', ageSec: 1500 }, z = { n: 901, tag, sender: SENDERS[1], to: [V], text: 'z', ageSec: 1 };
     await insert([a0, ...hiddenRows(1400, tag), z]);
-    const atA0 = (await exec(`SELECT ROUND(UNIX_TIMESTAMP(confirmed_at)*1000) FROM persistent_agent_command WHERE command_id='${uuid(1, tag)}';`)).trim();
-    let cursor = `${atA0}.${uuid(1, tag)}`;
-    const got = [];
-    for (let i = 0; i < 2; i += 1) {
-      const feed = await read(cursor);
-      got.push(...feed.events.map(label));
-      cursor = feed.cursor;
-    }
-    check(got.join() === wanted(z), `${id}b ${name}: cursor followed by 600 hidden rows -> V's next row within 2 reads`, `got=${got.join() || 'none'}`);
+    const once = await read(await cursorAt(a0));
+    check(once.events.map(label).join() === wanted(z), `${id}b ${name}: cursor followed by 600 hidden rows -> V's next row in 1 read`,
+      `got=${once.events.map(label).join() || 'none'} reset=${once.reset}`);
+
+    await reset();
+    await insert([a0, ...hiddenSpan(2000, 2000, tag, 1499, 0.5), z]);
+    const gap = await read(await cursorAt(a0));
+    check(gap.reset === true && gap.events.map(label).join() === wanted(z),
+      `${gapId} ${name}: cursor 2000 rows behind -> 1 read returns the newest row for V with reset (re-entry, no old page)`,
+      `events=${gap.events.length}:${gap.events.slice(0, 2).map(label).join()} reset=${gap.reset}`);
+
+    await reset();
+    const v1 = { n: 1, tag, sender: SENDERS[0], to: [V], text: 'v1', ageSec: 1500 }, v2 = { n: 3500, tag, sender: SENDERS[1], to: [V], text: 'v2', ageSec: 1 };
+    await insert([v1, ...hiddenSpan(2000, 500, tag, 1400, 1)]);
+    const r1 = await read(null);
+    await insert([...hiddenSpan(3000, 200, tag, 800, 1), v2]);
+    const r2 = await read(r1.cursor);
+    check(r1.events.map(label).join() === wanted(v1) && r2.reset === false && r2.events.map(label).join() === wanted(v2),
+      `${deltaId} ${name}: 500 hidden rows after V's row, then 200 more + 1 for V -> next read is a delta with that row`,
+      `r1=${r1.events.map(label).join()} r2=${r2.events.map(label).join() || 'none'} reset=${r2.reset}`);
   }
 
   // ⑩ coverage seconds of the newest LIMIT 600 rows (design v3.1 §2.3, r6): rows at R per second, >= 1000 rows;
@@ -468,20 +546,20 @@ async function measure() {
     }
     for (const name of ['legacy', 'current'])
       report[`${label}_${name}`] = { p50: r2(pct(times[name], 0.5)), p95: r2(pct(times[name], 0.95)), liveStatusRows: 20 + 10 + 1 + filler };
-    // 500 simultaneous readers (Dashboard restart storm) through the Dashboard pool defaults (8 connections, queue 64).
-    for (const name of ['legacy', 'current']) {
+    // 500 / 1000 simultaneous readers (Dashboard restart storm) through the Dashboard pool defaults (8 connections, queue 64).
+    for (const size of [500, 1000]) for (const name of ['legacy', 'current']) {
       const c = counting(), fresh = dashboardFeed(c.sql);
       const read = name === 'legacy' ? (viewer) => legacyChatFeed(viewer, null, decodeHexText).finally(() => c.log.push('legacy'))
         : (viewer) => fresh.readPublicChatFeed({ characterId: viewer }, null);
       const loop = monitorEventLoopDelay({ resolution: 1 });
       loop.enable();
       const t0 = performance.now(), lat = [];
-      const outcomes = await Promise.allSettled(Array.from({ length: 500 }, (_, i) => {
+      const outcomes = await Promise.allSettled(Array.from({ length: size }, (_, i) => {
         const started = performance.now();
         return read(VIEWERS[i % VIEWERS.length]).finally(() => lat.push(performance.now() - started));
       }));
       loop.disable();
-      report[`${label}_storm500_${name}`] = { sql: c.log.length, errors: outcomes.filter((o) => o.status === 'rejected').length,
+      report[`${label}_storm${size}_${name}`] = { sql: c.log.length, errors: outcomes.filter((o) => o.status === 'rejected').length,
         firstError: String(outcomes.find((o) => o.status === 'rejected')?.reason?.message ?? '').slice(0, 80) || null,
         p50: r2(pct(lat, 0.5)), p95: r2(pct(lat, 0.95)), wallMs: r2(performance.now() - t0), eventLoopMaxMs: r2(loop.max / 1e6) };
     }
@@ -508,11 +586,11 @@ async function measure() {
     readPublicChatCapability: async () => ({ outbound: true, reason: null }), json: () => {}, fs: {}, runtimeMode: 'isolated-test', config: voiceConfig }).feed;
   const { selectVoiceFeed } = await import(toUrl(join(stack, 'dashboard/voice-message-contract.mjs')));
   // Pre-S0 voice feed: the three SQL, then the old per-reader parse + selection.
-  const legacyVoice = (sqlFn) => async (viewer) => {
+  const legacyVoice = (sqlFn) => async (viewer, account = 2000000 + viewer) => {
     const since = Date.now() - 30 * 60000;
     const [feedOut, blockedOut] = await Promise.all([
       sqlFn(`SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),v.voice_id,v.char_id,v.created_at FROM web_social_voice v FORCE INDEX (created_idx) STRAIGHT_JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.created_at>=${since} AND c.action='social_voice' AND c.command_status='CONFIRMED' AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`),
-      sqlFn(`SELECT blocked_char_id FROM web_social_blocks WHERE account_id=${2000000 + viewer} LIMIT 200;`),
+      sqlFn(`SELECT blocked_char_id FROM web_social_blocks WHERE account_id=${account} LIMIT 20;`),
       sqlFn(`SELECT v.voice_id,c.command_status,c.reason_code FROM web_social_voice v JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.char_id=${viewer} AND v.created_at>=${since} AND c.command_status='REJECTED' LIMIT 20;`),
     ]);
     const rows = feedOut.split(/\r?\n/).filter(Boolean).map((line) => { const p = line.split('\t'); return [p[0], p[1], p[2], decodeHexText(p[3]), p[4], p[5], p[6]]; });
@@ -527,18 +605,30 @@ async function measure() {
   }
   for (const name of ['legacy', 'current'])
     report[`voice700_${name}`] = { p50: r2(pct(voiceTimes[name], 0.5)), p95: r2(pct(voiceTimes[name], 0.95)) };
-  for (const name of ['legacy', 'current']) {
-    const c = counting();
-    const read = name === 'legacy' ? legacyVoice(c.sql)
-      : ((feed) => (viewer) => feed({ accountId: 2000000 + viewer, characterId: viewer }, null))(voiceFeedOf(c.sql));
-    const t0 = performance.now(), lat = [];
-    const outcomes = await Promise.allSettled(Array.from({ length: 500 }, (_, i) => {
+  // N different accounts at once (cold block cache), then the same N again (warm); route = handle() with the retention sweep.
+  const voiceStorm = async (key, size, read, c) => {
+    const log = c.log;
+    const t0 = performance.now(), lat = [], from = log.length;
+    const outcomes = await Promise.allSettled(Array.from({ length: size }, (_, i) => {
       const started = performance.now();
-      return read(VIEWERS[i % VIEWERS.length]).finally(() => lat.push(performance.now() - started));
+      return read(VIEWERS[i % VIEWERS.length], 3000000 + i).finally(() => lat.push(performance.now() - started));
     }));
-    report[`voice700_storm500_${name}`] = { sql: c.log.length, errors: outcomes.filter((o) => o.status === 'rejected').length,
+    await c.settled();
+    report[key] = { sql: log.length - from, errors: outcomes.filter((o) => o.status === 'rejected').length,
       firstError: String(outcomes.find((o) => o.status === 'rejected')?.reason?.message ?? '').slice(0, 80) || null,
       p50: r2(pct(lat, 0.5)), p95: r2(pct(lat, 0.95)), wallMs: r2(performance.now() - t0) };
+  };
+  for (const size of [500, 1000]) {
+    const legacyLog = counting();
+    await voiceStorm(`voice700_storm${size}_legacy`, size, legacyVoice(legacyLog.sql), legacyLog);
+    const currentLog = counting(), feed = voiceFeedOf(currentLog.sql);
+    const read = (viewer, account) => feed({ accountId: account, characterId: viewer }, null);
+    await voiceStorm(`voice700_storm${size}_current`, size, read, currentLog);
+    await voiceStorm(`voice700_storm${size}_current_warm`, size, read, currentLog);
+    const routeLog = counting(), service = createVoiceMessageService({ sql: routeLog.sql, decodeHexText, voiceRoot: tmpdir(),
+      readPublicChatCapability: async () => ({ outbound: true, reason: null }), json: () => {}, fs: {}, runtimeMode: 'isolated-test', config: voiceConfig });
+    await voiceStorm(`voice700_route${size}_current`, size, (viewer, account) => service.handle(new URL('http://127.0.0.1/api/social/voice-feed'),
+      { method: 'GET', headers: {} }, {}, { accountId: account, characterId: viewer }), routeLog);
   }
   report.coverage = coverageReport;
   console.log('MEASURE ' + JSON.stringify(report));

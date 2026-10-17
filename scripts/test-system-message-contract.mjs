@@ -109,6 +109,10 @@ await check('social_feed_merges_chat_and_system_by_time', async () => {
   // Pre-G8L-245 cursor (chat only) keeps chat delta and starts the system window.
   await readSocialFeed(chatCursor, chatFeed(false), db(env));
   assert.match(env.sql[3], /DESC LIMIT 120;$/);
+  // #266 M3: a chat re-entry from a valid cursor (gap) also resets the browser feed, so the system window restarts too.
+  const reentry = await readSocialFeed(first.cursor, chatFeed(true), db(env));
+  assert.equal(reentry.reset, true);
+  assert.match(env.sql[4], /DESC LIMIT 120;$/);
   const missing = await readSocialFeed(first.cursor, chatFeed(false), db({ sql: [], error: new Error("Table 'x.persistent_agent_system_message' doesn't exist") }));
   assert.deepEqual(missing.systemText, { outbound: false, inbound: false, reason: 'SYSTEM_FEED_UNAVAILABLE' });
   assert.equal(missing.cursor, chatCursor + '~6');

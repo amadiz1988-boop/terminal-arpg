@@ -3,7 +3,9 @@
 // concurrent readers share it. Real-SQL counterpart: scripts/test-social-feed-newest.mjs (isolated MariaDB).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   advanceFeedCursor, createSharedQuery, createSocialFeedReader, createSocialVoiceRows, parseSocialRows, socialCommandFeedSql,
   socialEventFor, socialFeedScan, socialRowColumnsSql, socialRowEligible, socialRowJoinSql, socialVoiceFeedSql,
@@ -12,7 +14,7 @@ import {
   PUBLIC_CHAT_EMPTY_CURSOR, enabledChatActions, selectChatEvents, selectPublicChatFeed,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { selectVoiceEvents, selectVoiceFeed } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
-import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
+import * as voiceServiceModule from '../ops/ro-stack/voice-message-service.mjs';
 import { resolveVoiceLimits } from '../ops/ro-stack/config/voice-limits.mjs';
 
 const id = (n) => n.toString(16).padStart(8, '0') + '-0000-4000-8000-000000000000';
@@ -27,6 +29,7 @@ const whisperReceipt = (sender, target, message) => JSON.stringify({ schema: 'pa
 const chatLine = ({ n, sender, action = 'social_public', receipt, status = 'CONFIRMED', resident = '1', fresh = '1', at = 1000 + n }) =>
   [id(n), String(sender), String(at), receipt === null ? 'NULL' : hex(receipt), action, status, resident, fresh].join('\t');
 const actions = enabledChatActions();
+const { createVoiceMessageService } = voiceServiceModule;
 
 test('eligibility is the pre-S0 GET WHERE, condition by condition', () => {
   const row = (over) => parseSocialRows('chat', chatLine({ n: 1, sender: 150200, receipt: publicReceipt(150200, [150105], 'x'), ...over }), decodeHexText)[0];
@@ -166,8 +169,8 @@ test('voice: service feed reads the shared newest window; selection unchanged', 
   assert.deepEqual(selectVoiceEvents((await rows(150105, null)).clips, 150105, null, { config, now }), selectVoiceFeed(tuples, 150105, null, { config, now }));
 });
 
-// #266 M1: hidden rows never hold the cursor in place (real-SQL counterpart: S0-8/S0-9 in test-social-feed-newest.mjs).
-test('cursor advance: past a full LIMIT of hidden rows, never past an unreturned visible row', async () => {
+// #266 M1/M3: hidden rows never hold the cursor in place (real-SQL counterpart: S0-8/S0-9/S0-14/S0-15 in test-social-feed-newest.mjs).
+test('cursor advance: to the last scanned row whenever every visible row up to it was returned, never past an unreturned one', async () => {
   const hidden = (n) => chatLine({ n, sender: 150200, receipt: publicReceipt(150200, [150999], 'h' + n) });
   const mine = (n) => chatLine({ n, sender: 150200, receipt: publicReceipt(150200, [150105], 'v' + n) });
   const read = async (lines, cursor) => {
@@ -186,15 +189,16 @@ test('cursor advance: past a full LIMIT of hidden rows, never past an unreturned
   const feed = await read(someMine, key(10));
   assert.deepEqual(feed.events.map((e) => e.message), ['v11', 'v111', 'v211', 'v311', 'v411', 'v511']);
   assert.equal(feed.cursor, key(610));
-  // Not a full LIMIT: the SQL saw everything after the cursor, the cursor stays (pre-S0 behaviour).
-  assert.equal((await read(full.slice(0, 599), key(10))).cursor, key(10));
+  // Not a full LIMIT: the SQL saw everything after the cursor and every visible row was returned: last scanned row (#266 M3),
+  // so the next read only re-enters when 600 rows really arrived after this read.
+  assert.equal((await read(full.slice(0, 599), key(10))).cursor, key(609));
   // The feed limit was reached: visible rows may remain in the scan, the cursor is the last returned event.
   const allMine = Array.from({ length: 600 }, (_, i) => mine(11 + i));
   const capped = await read(allMine, key(10));
   assert.equal(capped.events.length, 120);
   assert.equal(capped.cursor, key(130));
-  // No cursor with events: newest window as before (cursor = newest visible event).
-  assert.equal((await read(someMine, null)).cursor, key(511));
+  // No cursor with events: the newest visible rows were returned, nothing newer is visible: last scanned row.
+  assert.equal((await read(someMine, null)).cursor, key(610));
   assert.deepEqual(socialFeedScan([]), { last: null, full: false });
 });
 
@@ -202,12 +206,138 @@ test('dashboard wiring: one reader, shared db for the system feed, no per-viewer
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.match(source, /^const socialFeed = createSocialFeedReader\(\{ sql, decodeHexText \}\);$/m);
   assert.match(source, /const rows = await socialFeed\.commandRows\(viewer, cursorText, enabledChatActions\(\)\);/);
-  assert.match(source, /return advanceFeedCursor\(rows\.emotion \? mergeEmotionEvents\(chat, rows\.emotion, viewer, cursorText\) : chat, cursorText, rows\.scan\);/);
+  assert.match(source, /return advanceFeedCursor\(rows\.emotion \? mergeEmotionEvents\(chat, rows\.emotion, viewer, rows\.cursor\) : chat, rows\.cursor, rows\.scan\);/);
   assert.match(source, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\), socialFeed\.db, /);
   assert.doesNotMatch(source, /s\.resident=1 OR s\.char_id=/);
   assert.doesNotMatch(source, /withEmotionFeed|createEmotionFeed/);
   const voice = readFileSync(new URL('../ops/ro-stack/voice-message-service.mjs', import.meta.url), 'utf8');
   assert.match(voice, /createSocialVoiceRows\(\{ sql, decodeHexText, maxDurationMs: config\.maxDurationMs,/);
-  assert.match(voice, /\.\.\.advanceFeedCursor\(selectVoiceEvents\(clips, viewer, cursorText, \{ blocked, config, now: now\(\) \}\), cursorText, scan\),/);
+  assert.match(voice, /\.\.\.advanceFeedCursor\(selectVoiceEvents\(clips, viewer, cursor, \{ blocked, config, now: now\(\) \}\), cursor, scan\),/);
   assert.doesNotMatch(voice, /ORDER BY c\.confirmed_at,c\.command_id LIMIT 600/);
+});
+
+// #266 M3 (rule 11): a cursor read that filled the LIMIT is a gap: the same request re-enters with the newest window.
+test('gap: a full cursor read re-enters with the newest window (chat and voice), a short one stays a delta', async () => {
+  const hidden = (n) => chatLine({ n, sender: 150200, receipt: publicReceipt(150200, [150999], 'h' + n) });
+  const mine = (n) => chatLine({ n, sender: 150200, receipt: publicReceipt(150200, [150105], 'v' + n) });
+  const cursorRows = Array.from({ length: 600 }, (_, i) => hidden(11 + i)).join('\n');
+  const newestRows = [...Array.from({ length: 599 }, (_, i) => hidden(2000 + i)), mine(2600)].join('\n');
+  const statements = [];
+  const reader = createSocialFeedReader({ sql: async (text) => { statements.push(text); return / DESC LIMIT 600;$/.test(text) ? newestRows : cursorRows; }, decodeHexText });
+  const cursor = `1010.${id(10)}`;
+  const rows = await reader.commandRows(150105, cursor, actions);
+  assert.equal(rows.cursor, null, 'the gap read continues without the cursor');
+  const feed = advanceFeedCursor(selectChatEvents(rows.chat, 150105, rows.cursor), rows.cursor, rows.scan);
+  assert.equal(feed.reset, true);
+  assert.deepEqual(feed.events.map((e) => e.message), ['v2600']);
+  assert.equal(statements.length, 2);
+  assert.match(statements[1], / DESC LIMIT 600;$/);
+  const short = createSocialFeedReader({ sql: async () => cursorRows.split('\n').slice(0, 599).join('\n'), decodeHexText });
+  assert.equal((await short.commandRows(150105, cursor, actions)).cursor, cursor, 'fewer than 600 rows after the cursor: no gap');
+  // Voice: the same rule on the shared voice read.
+  const voiceLine = (n, recipients) => [id(n), '150200', String(1000 + n), hex(JSON.stringify({ schema: 'pa-voice-v1', channel: 'public', scope: 'area',
+    authority: 'rathena.persistent_agent.voice_area', charId: 150200, accountId: 1, sender: 'P', map: 'prontera', voiceId: id(5000 + n), durationMs: 1000, recipients })),
+  'social_voice', 'CONFIRMED', id(5000 + n), '150200', '9000000'].join('\t');
+  const voiceStatements = [];
+  const voice = createSocialVoiceRows({ sql: async (text) => { voiceStatements.push(text);
+    return / DESC LIMIT 600;$/.test(text) ? voiceLine(3000, [150105]) : Array.from({ length: 600 }, (_, i) => voiceLine(11 + i, [150999])).join('\n'); },
+  decodeHexText, since: () => 0, maxDurationMs: resolveVoiceLimits({}).maxDurationMs });
+  const got = await voice(150105, cursor);
+  assert.equal(got.cursor, null);
+  assert.deepEqual(got.clips.map((c) => c.voiceId), [id(8000)]);
+  assert.equal(voiceStatements.length, 2);
+});
+
+// #266 M2: voice block lists in memory. One PK read for the misses of the same moment, LRU bound, and the writes of this
+// service (the only writer) drop the entry; a load that was running across a write is not cached.
+test('voice block cache: batched misses, LRU bound, invalidation beats an in-flight load', async () => {
+  const { createVoiceBlockCache } = voiceServiceModule;
+  assert.equal(typeof createVoiceBlockCache, 'function', 'createVoiceBlockCache exported');
+  const table = new Map([[1, [150201, 150202]], [2, [150203]]]);
+  const started = [];
+  const sql = (text) => {
+    const ids = [...text.matchAll(/\b(\d+)\b/g)].map((m) => Number(m[1]));
+    const snapshot = [...table].filter(([account]) => ids.includes(account)).flatMap(([account, list]) => list.map((c) => `${account}\t${c}`)).join('\n');
+    return new Promise((resolve, reject) => started.push({ text, resolve: () => resolve(snapshot), reject }));
+  };
+  const flush = async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); };
+  const cache = createVoiceBlockCache({ sql, max: 3 });
+  const first = [1, 2, 7].map((account) => cache.get(account));
+  await flush();
+  assert.equal(started.length, 1, 'the misses of the same moment share one read');
+  assert.match(started[0].text, /FROM web_social_blocks/);
+  assert.match(started[0].text, /account_id IN \(1,2,7\)/);
+  started[0].resolve();
+  assert.deepEqual((await Promise.all(first)).map((set) => [...set]), [[150201, 150202], [150203], []]);
+  assert.deepEqual([...(await cache.get(1))], [150201, 150202]);
+  assert.equal(started.length, 1, 'a hit reads nothing');
+  // A write during a load: the loaded (older) list is not cached, the next read loads again.
+  cache.invalidate(1);
+  const during = cache.get(1);
+  await flush();
+  assert.equal(started.length, 2);
+  table.set(1, [150201, 150202, 150209]);
+  cache.invalidate(1);
+  started[1].resolve();
+  await during;
+  const fresh = cache.get(1);
+  await flush();
+  assert.equal(started.length, 3, 'the list loaded across the write is not used for later reads');
+  started[2].resolve();
+  assert.deepEqual([...(await fresh)], [150201, 150202, 150209]);
+  // LRU: at most 3 accounts; 1 was used last, 2 and 7 go first.
+  const more = [8, 9].map((account) => cache.get(account));
+  await flush();
+  started[3].resolve();
+  await Promise.all(more);
+  const misses = started.length;
+  await cache.get(1);
+  assert.equal(started.length, misses, 'recently used account kept');
+  const evicted = cache.get(2);
+  await flush();
+  assert.equal(started.length, misses + 1, 'least recently used account dropped');
+  started.at(-1).resolve();
+  await evicted;
+  // A failed read reaches its readers and caches nothing.
+  const failing = cache.get(42);
+  await flush();
+  started.at(-1).reject(new Error('DB_DOWN'));
+  await assert.rejects(failing, /DB_DOWN/);
+  const retry = cache.get(42);
+  await flush();
+  started.at(-1).resolve();
+  assert.deepEqual([...(await retry)], []);
+});
+
+test('voice feed: no per-viewer SQL (blocks cached, own rejections from one shared read)', async () => {
+  const config = { verified: true, retentionMs: 86400000, ...resolveVoiceLimits({}) };
+  const statements = [];
+  const rejected = [[id(301), 150105], [id(302), 150106], [id(303), 150105]].map(([voiceId, charId]) => [voiceId, 'REJECTED', 'VOICE_SENDER_MUTED', charId].join('\t')).join('\n');
+  const service = createVoiceMessageService({ sql: async (text) => { statements.push(text); return /command_status='REJECTED'/.test(text) ? rejected : ''; },
+    decodeHexText, voiceRoot: '.', readPublicChatCapability: async () => ({ outbound: true, reason: null }), json: () => {}, fs: {},
+    runtimeMode: 'isolated-test', now: () => 10_000_000, config });
+  const feeds = await Promise.all([150105, 150106, 150107].map((charId, i) => service.feed({ accountId: 2000 + i, characterId: charId }, null)));
+  assert.deepEqual(feeds.map((f) => f.rejected.map((r) => r.voiceId)), [[id(301), id(303)], [id(302)], []]);
+  assert.equal(statements.filter((t) => /command_status='REJECTED'/.test(t)).length, 1);
+  assert.equal(statements.filter((t) => /web_social_blocks/.test(t)).length, 1);
+  assert.doesNotMatch(statements.join('\n'), /v\.char_id=\d/, 'no per-viewer predicate left');
+  const again = statements.length;
+  await service.feed({ accountId: 2000, characterId: 150105 }, null);
+  assert.equal(statements.slice(again).filter((t) => /web_social_blocks/.test(t)).length, 0, 'a known account reads no block list');
+});
+
+// The block cache is exact only while voice-message-service.mjs is the only writer of web_social_blocks.
+test('web_social_blocks is written only by the voice message service', () => {
+  const root = fileURLToPath(new URL('../ops/', import.meta.url)), writers = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.(mjs|js|cjs|sql|ps1|py|cmd|bat|sh)$/.test(entry.name) &&
+        /(INSERT|DELETE|UPDATE|REPLACE)[^;]*web_social_blocks/i.test(readFileSync(path, 'utf8'))) writers.push(path.slice(root.length).replace(/\\/g, '/'));
+    }
+  };
+  walk(root);
+  assert.deepEqual(writers, ['ro-stack/voice-message-service.mjs']);
 });
