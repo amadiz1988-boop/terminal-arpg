@@ -4931,6 +4931,17 @@ function mutationOriginAllowed(request) {
 function loopbackRequest(request) {
   return directLoopbackRequest(request);
 }
+// G8L-211: 4xx refusals whose reason code the page maps to plain player text (rainbow bridge, hunt). The public `error`
+// stays the generic line; `code` lets the page show the reason. An unlisted code is not sent, so the page keeps the
+// generic line and no code reaches the screen.
+const PLAYER_REFUSAL_CODES = new Set([
+  'WORLD_MAP_TELEPORT_COOLDOWN', 'WORLD_MAP_BUSY', 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'SERVER_AGENT_REQUIRED',
+  'revision_conflict', 'farm_activation_settling', 'task_already_active', 'agent_quarantined', 'not_resident',
+]);
+function playerRefusalCode(error, status) {
+  return status >= 400 && status < 500 && PLAYER_REFUSAL_CODES.has(error?.message) ? { code: error.message } : {};
+}
+// END PLAYER_REFUSAL_CODES
 function publicErrorMessage(error) {
   const message = error instanceof Error ? error.message : '';
   const allowed = [
@@ -12235,6 +12246,7 @@ async function handleDashboardRequest(request, response) {
       response,
       status,
       {
+        ...playerRefusalCode(error, status),
         ...codedErrorBody(error, status, HttpError, publicErrorMessage),
         ...(error.automationController ? {
           code: 'task_already_active', blocker: 'task_already_active',
