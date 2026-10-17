@@ -38,6 +38,9 @@ const account = { accountId: 1, characterId: 2 };
 const guardGlobals = () => guard ? { isSupplyTravelBlocked: guard.isSupplyTravelBlocked,
   isSupplyTownTravelBlocked: guard.isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT } : {};
 
+// The first frame is a full, the rest deltas; `{ full: f }` is a later full (a reconnect or a map change).
+const frameType = (f, n) => (!n || f.full ? 'full' : 'delta');
+const frameBody = f => f.full ?? f;
 // Native frames through the real relay mirror and the real push read model, in push order (as dashboard.mjs wires them).
 function serverReadModel(frames, cid = account.characterId) {
   const transport = new FakeTransport();
@@ -45,7 +48,7 @@ function serverReadModel(frames, cid = account.characterId) {
   const model = createPushReadModel({ mirror: id => relay.mirror(id) });
   relay.onEvent(event => model.accept(event));
   relay.subscribe(cid);
-  frames.forEach((f, n) => transport.emit({ v: 1, t: n ? 'delta' : 'full', cid, epoch: 'e1', seq: n + 1, ts: 1, f }));
+  frames.forEach((f, n) => transport.emit({ v: 1, t: frameType(f, n), cid, epoch: 'e1', seq: n + 1, ts: 1, f: frameBody(f) }));
   return model;
 }
 // The browser side of the same frames (real StateDelta client), as app.js keeps them in lastState.
@@ -53,7 +56,7 @@ function browserState(frames, cid = account.characterId) {
   let state = { derived: {}, running: true };
   const client = globalThis.StateDelta.createDeltaClient({ getState: () => state, fullState() {}, reconnect() {}, flashSupply() {},
     apply(patch) { state = { ...state, ...patch, derived: { ...state.derived, ...patch.derived } }; } });
-  frames.forEach((f, n) => client.handle(n ? 'delta' : 'full', { cid, epoch: 'e1', seq: n + 1, f }));
+  frames.forEach((f, n) => client.handle(frameType(f, n), { cid, epoch: 'e1', seq: n + 1, f: frameBody(f) }));
   return state;
 }
 const supplyFrames = (phase, supplyPhase) =>
@@ -290,4 +293,59 @@ test('the button check and the hub exception live only in the shared module', ()
   const html = read('../ops/ro-stack/dashboard/index.html');
   const at = html.indexOf('src="/supply-travel-guard.js');
   assert.ok(at > 0 && at < html.indexOf('src="/app.js?v='), 'the shared check loads before app.js');
+});
+
+// ---- review rv-276 MINOR-2: 補給中 is Native's supply owner flag, not a phase string ----
+// Native pushes `supplyOwns` (pa_journey::supply_flow_owns, journey-supply addendum v4 §3.7: flags only, 0 SQL) on
+// the state frame. While a frame carries it, the server (town, reset), the wing check and the button layer follow it
+// and ignore the phase; a full without it (Native before the field ships) falls back to the phase check, which is
+// registered for removal.
+const owner = (phase, owns, supplyPhase) => [{ phase, supplyOwns: owns }, ...(supplyPhase === undefined ? [] : [{ supply: { phase: supplyPhase } }])];
+const OWNER_CASES = [
+  ['flag true, phase AUTO_FARM (supply leg before the first hit)', owner('AUTO_FARM', true), true],
+  ['flag true, phase SUPPLY_HOME_REQUIRED (internal journey blocked, title 待機中; Native refuses too)', owner('SUPPLY_HOME_REQUIRED', true), true],
+  ['flag false, phase RETURN_TO_FARM (N-REPOS map-exit wait: an arrival, not supply)', owner('RETURN_TO_FARM', false), false],
+  ['flag false, phase SUPPLY', owner('SUPPLY', false), false],
+  ['flag false, a supply stage pushed', owner('AUTO_FARM', false, 'MAP_ROUTE'), false],
+  ['flag false, DEATH_TOWN_MAINTENANCE', owner('DEATH_TOWN_MAINTENANCE', false), false],
+  ['flag set by a later delta', [{ phase: 'AUTO_FARM', supplyOwns: false }, { supplyOwns: true }], true],
+  ['flag kept by a delta without it', [{ phase: 'AUTO_FARM', supplyOwns: true }, { hp: [1, 2] }], true],
+  ['flag cleared by a delta', [{ phase: 'SUPPLY', supplyOwns: true }, { supplyOwns: false }], false],
+  ['a full without the flag drops the old one (phase fallback: AUTO_FARM)', [{ phase: 'AUTO_FARM', supplyOwns: true }, { full: { phase: 'AUTO_FARM' } }], false],
+  ['a full without the flag drops the old one (phase fallback: SUPPLY)', [{ phase: 'AUTO_FARM', supplyOwns: false }, { full: { phase: 'SUPPLY' } }], true],
+];
+
+test('MINOR-2: with the owner flag, server town / reset and the button layer follow the flag, never the phase (same frames)', async () => {
+  const wrong = [];
+  for (const [label, frames, supplying] of OWNER_CASES) {
+    const state = browserState(frames);
+    const answers = {
+      serverTown: (await refused(townHarness({ frames }).run))?.publicCode === 'SUPPLY_IN_PROGRESS',
+      serverReset: (await refused(resetHarness({ frames }).run))?.publicCode === 'SUPPLY_IN_PROGRESS',
+      buttonTown: !(await pressTown(state, TOWN)).sent,
+      buttonReset: !(await pressReset(state)).sent,
+    };
+    for (const [layer, answer] of Object.entries(answers)) if (answer !== supplying) wrong.push(`${layer} ${label}: ${answer}`);
+    if ((await refused(townHarness({ frames, mapId: HUB }).run))?.publicCode === 'SUPPLY_IN_PROGRESS') wrong.push(`server hub ${label}`);
+    if (!(await pressTown(state, HUB)).sent) wrong.push(`button hub ${label}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('MINOR-2: the shared function takes the flag first; without it the phase fallback is unchanged and registered for removal', () => {
+  assert.equal(guard.isSupplyTravelBlocked('RETURN_TO_FARM', null, false), false);
+  assert.equal(guard.isSupplyTravelBlocked('AUTO_FARM', null, true), true);
+  assert.equal(guard.isSupplyTravelItemBlocked(601, 'SUPPLY', 'SUPPLY', false), false, 'the wing check follows the same flag');
+  assert.equal(guard.isSupplyTravelItemBlocked(602, 'IDLE', null, true), true);
+  assert.equal(guard.isSupplyTownTravelBlocked(HUB, 'AUTO_FARM', null, true), false, 'the hub is never refused');
+  for (const phase of PHASES) for (const supplyPhase of SUPPLY_PHASES)
+    for (const absent of [undefined, null]) assert.equal(guard.isSupplyTravelBlocked(phase, supplyPhase, absent), guard.isSupplyTravelBlocked(phase, supplyPhase));
+  assert.deepEqual({ ...guard.SUPPLY_PHASE_FALLBACK }, { removeIn: 'P-ASYNC-4', field: 'supplyOwns', native: 'pa_journey::supply_flow_owns' });
+});
+
+test('MINOR-2: every caller hands the pushed flag to the shared check (server town / reset / wing, button town / reset / wing)', () => {
+  assert.match(fn('refuseWhileSupplying'), /snapshot\?\.supplyFlowOwns/);
+  assert.match(source, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase, snapshot\?\.supplyPhase, snapshot\?\.supplyFlowOwns\)/);
+  assert.match(fn('supplyTravelRefused', app), /derived\?\.supplyFlowOwns/);
+  assert.doesNotMatch(app, /isSupplyTravelItemBlocked\([^)]*supplyPhase\)/, 'no wing call without the flag');
 });
