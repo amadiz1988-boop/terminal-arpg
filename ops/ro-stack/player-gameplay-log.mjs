@@ -80,4 +80,4 @@ export function playerGameplayLiveStatus(row, account, maxAgeMs = 15_000) {
 
 // Native Combat Observation Outlet V1 projection, shared with the push LOG. Combat
 // rows reach the Web only by push (W-COMBAT-0DB); nothing here reads the DB table.
-export { PLAYER_COMBAT_EVENT_TYPES, combatCursor, decodePlayerCombatCursor, encodePlayerCombatCursor, projectPlayerCombatEvent } from './dashboard/player-combat-event.mjs';
+export { PLAYER_COMBAT_EVENT_TYPES, combatCursor, projectPlayerCombatEvent } from './dashboard/player-combat-event.mjs';

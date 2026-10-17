@@ -61,6 +61,7 @@
         state.nativeCombatEventId = '0';
         deps.nativeCombatEventIds.clear();
         state.nativeLogGroup = '';
+        state.nativeLogOccurredAt = 0;
         deps.renderEventDelta([], true);
       }
       const log = deps.$('#log');
