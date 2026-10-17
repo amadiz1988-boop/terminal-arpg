@@ -5,6 +5,17 @@
     // Gap reasons stay in data-why for diagnostics; the tooltip says in Chinese who skipped the rows.
     const gapTitle = why => [...new Set(why.map(code => code === 'SLOW_VIEWER' ? '連線忙碌，部分戰鬥紀錄略過' : '伺服器未送出部分戰鬥紀錄'))].join('；');
     const validCursor = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
+    // P-LOGVIEW: like OpenKore's console the newest row stays in view. Scrolling up pauses that (rows keep
+    // arriving and the oldest are still dropped); scrolling back to the bottom resumes it. Only scroll events
+    // decide, so a new row costs one layout read and no timer.
+    let following = true, watchedLog = null;
+    function followLog(log) {
+      if (watchedLog !== log && typeof log.addEventListener === 'function') {
+        watchedLog = log;
+        log.addEventListener('scroll', () => { following = log.scrollHeight - log.scrollTop - log.clientHeight <= 24; }, { passive: true });
+      }
+      if (following) log.scrollTop = log.scrollHeight;
+    }
     function formatLogTime(sourceAt) {
       if (sourceAt === undefined) return new Date().toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' });
       if (/Z$/.test(String(sourceAt))) {
@@ -128,12 +139,12 @@
       while (deps.eventLines.length > 1000) deps.eventLines.shift();
       while (log.childElementCount > 220) log.firstElementChild.remove();
       if (appended) {
-        log.scrollTop = log.scrollHeight;
+        followLog(log);
         state.lastEventAt = deps.performance.now();
       }
     }
     return { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
-      renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch };
+      renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch, followLog };
   }
   global.GhostIslandNativeLog = Object.freeze({ createPresentation });
 })(globalThis);

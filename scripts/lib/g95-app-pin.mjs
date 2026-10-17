@@ -36,7 +36,8 @@ import assert from 'node:assert/strict';
 // G8L-211 P-EQUIP: confirmItemAction carries the pushed bag generation to every slot (app.js only); previous identity: 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
 // G8L-211 P-EQUIP review r1: confirmItemAction comment only (generation is an observed value since Native #66); previous identity: 0b68b3bd1e07c601a2ecc904564a4076c631c208f17c33735b2ab73fc0114187.
 // G8L-211 P-EQUIP merge main 6f2ce3caf: re-pinned to the merged app.js (main P-RENDER + P-EQUIP); previous identities: c59211312637c118a8b83c0b52371a61e5445d651473a9582a0825eeb140cbb4 (main), 1dc5faa6be4d4f368c25f0ee5c598e0c0fa5fee12c7b22e7b0f3079010b3e27c (P-EQUIP).
-export const G95_APP_SHA256 = 'bb0e057ce43f2a11e1fab75b1796b9c5c1244fa3111d42d1af6300916169f48b';
+// G8L-211 P-LOGVIEW: combat LOG is live only; requestCombatBase and combat=base removed, renderEventDelta uses followLog, combat-log-push cache-bust g211logview (app.js +5/-11); previous identity: bb0e057ce43f2a11e1fab75b1796b9c5c1244fa3111d42d1af6300916169f48b.
+export const G95_APP_SHA256 = '6b17dd6edeb9ee60e880e59688c909fa71cffd88e87a86695a6274c52e09bf7c';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

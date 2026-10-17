@@ -207,8 +207,7 @@ export class StateSseBroker {
     // A full the hub answers inside subscribe() belongs to the connect full below, not to a native one.
     viewer.attachingFull = null; viewer.attaching = true;
     viewer.relayAttached = true;
-    const combatBase = new URLSearchParams(viewer.request?.url?.split('?')[1] ?? '').get('combat') === 'base';
-    this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null, combatBase });
+    this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null });
     viewer.attaching = false;
     if (viewer.closed) return;
     const terminal = this.replayableGone(viewer.characterId);

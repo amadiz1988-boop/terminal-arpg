@@ -12,20 +12,33 @@ export function combatEventLine(event, { monsterName = () => '', itemName = () =
   return null;
 }
 
-export function createCombatLog({ renderEvent, renderMarker, renderBatch, requestBase, diagnose = () => {}, lineForEvent = combatEventLine }) {
-  let state = createCombatFrameState(), generation, requested = false;
+// P-LOGVIEW: live only, like OpenKore's console. base marks where live starts (its replayed ring is history and is
+// skipped); an event of an epoch without base starts the LOG at that event. A hole is at most one marker row, never
+// a resubscription: nothing here can reopen the stream.
+function startLive(state, frame) {
+  const started = applyCombatFrame(state, { v: 1, t: 'combat', k: 'base', cid: frame.cid, aid: frame.aid,
+    epoch: frame.epoch, ts: frame.ts, cs: 0, replay: 0, older: 0 });
+  if (started.error) return null;
+  started.state.characters[frame.cid].last = Math.min(...frame.ev.map(item => item.cs)) - 1;
+  return started.state;
+}
+
+export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagnose = () => {}, lineForEvent = combatEventLine }) {
+  let state = createCombatFrameState(), generation;
   return {
     handle(frame, context) {
       if (context.taken || Number(frame.cid) !== Number(context.characterId)) return 'ignored';
       if (generation !== context.generation) {
         generation = context.generation;
         state = createCombatFrameState();
-        requested = false;
       }
-      const missed = state.counters.missed;
-      const result = applyCombatFrame(state, frame);
+      let result = applyCombatFrame(state, frame);
+      if (result.error === 'awaiting-base' && frame.k === 'ev') {
+        const live = startLive(state, frame);
+        if (live) result = applyCombatFrame(live, frame);
+      }
       state = result.state;
-      if (frame.k === 'base' && !result.error) requested = false;
+      if (frame.k === 'base' && !result.error) state.characters[frame.cid].last = frame.replay;
       const batch = [];
       for (const [index, entry] of result.entries.entries()) {
         if (entry.kind === 'event') {
@@ -48,12 +61,6 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, reques
       // Keep every displayed ID, bounded above the LOG's 220 DOM rows.
       const character = state.characters[frame.cid];
       if (character?.events.length > 5000) character.events = character.events.slice(-5000);
-      // Explained gaps continue on cs. Missing base/epoch or an unexplained hole
-      // requests a new SUB once, from this event, never from a timer.
-      if (!requested && (result.error === 'awaiting-base' || state.counters.missed > missed)) {
-        requested = true;
-        requestBase();
-      }
       return result.error ?? frame.k;
     },
   };

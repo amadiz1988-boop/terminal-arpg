@@ -120,16 +120,17 @@ test('after recovery the combat log has no duplicates, every cs is shown or expl
     const missing = client.markers.filter(m => m.kind === 'missing');
     assert.ok(missing.length > 0, 'the skipped part is shown as a marker');
     assert.ok(missing.every(m => m.unexplained === false && m.why.includes('SLOW_VIEWER')), JSON.stringify(missing.slice(0, 3)));
-    // Every cs up to the last one Native sent is rendered or covered by an explained marker (nothing silently lost).
+    // Every live cs after the base (its replay 8 is history, P-LOGVIEW) up to the last one Native sent is rendered
+    // or covered by an explained marker (nothing silently lost).
     const shown = client.rows.length + missing.reduce((n, m) => n + m.count, 0);
-    assert.equal(shown, h.hub.cs.get(150001));
+    assert.equal(shown, h.hub.cs.get(150001) - 8);
     // State recovers through the mirror full on drain (no Native round trip): the last full is the mirror seq.
     const fulls = response.delivered.filter(f => f.includes('event: full\n')).map(frameData);
     assert.equal(fulls.at(-1).seq, h.relay.mirror(150001).seq);
   } finally { h.close(); }
 });
 
-test('a base and replay held while congested are written on drain in order, nothing skipped', () => {
+test('a base held while congested is written on drain in order, its replay never (P-LOGVIEW)', () => {
   const h = rig([150001], 1e9);
   try {
     h.hub.pump();
@@ -143,8 +144,8 @@ test('a base and replay held while congested are written on drain in order, noth
     response.hwm = 1e9;
     response.consume(1e9);
     response.consume(1e9);
-    const frames = combatFrames(response).slice(-3);
-    assert.deepEqual(frames.map(f => [f.k, f.ev?.map(e => e.cs)]), [['base', undefined], ['ev', [1, 2]], ['ev', [3]]]);
+    const frames = combatFrames(response).slice(-2);
+    assert.deepEqual(frames.map(f => [f.k, f.ev?.map(e => e.cs)]), [['base', undefined], ['ev', [3]]]);
     assert.equal(h.subs(), 1);
   } finally { h.close(); }
 });
@@ -167,17 +168,21 @@ function burstRig(options = {}) {
   return { hub, relay, broker, response, close() { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop(); } };
 }
 
-test('connect burst over a 16 KiB high-water mark: a reader that drains at once gets all 64 replayed events', () => {
+// P-LOGVIEW: the relay no longer forwards the replay, so the same Native answer no longer congests the reader.
+test('connect burst: Native base + 64 replayed events (~26 KiB) reach the reader as the base alone, no congestion', () => {
   const h = burstRig();
   try {
     for (const frame of h.hub.answer) h.hub.emit(frame); // one synchronous socket read
     const evBytes = h.hub.answer.slice(2).map(frame => Buffer.byteLength(JSON.stringify(frame)));
     assert.ok(evBytes.every(n => n > 3000 && n < 4096), `frames are real-sized: ${evBytes}`);
-    assert.ok(h.response.needDrain, 'the burst really congests the stream');
-    for (let i = 0; i < 50 && h.response.queue.length; i += 1) h.response.consume(1e9); // drains at once
+    assert.ok(!h.response.needDrain, 'the replay no longer congests the stream');
+    for (let i = 0; i < 50 && h.response.queue.length; i += 1) h.response.consume(1e9);
+    assert.deepEqual(combatFrames(h.response).map(f => f.k), ['base']);
+    h.hub.emit(events([item(65)], { cid: 150001 }));
+    h.response.consume(1e9);
     const client = clientLog(150001);
     client.feed(combatFrames(h.response));
-    assert.equal(client.rows.length, 64, JSON.stringify(client.markers.map(m => [m.line, m.from, m.to])));
+    assert.deepEqual(client.rows.map(r => r.cursor), ['65']);
     assert.deepEqual(client.markers.filter(m => m.kind === 'missing'), []);
     assert.equal(h.hub.calls.filter(c => c[0] === 'SUB').length, 1);
   } finally { h.close(); }
@@ -202,21 +207,22 @@ test('a slow reader past the hold limit: held frames in order, then one gap over
   const h = burstRig();
   try {
     for (const frame of h.hub.answer) h.hub.emit(frame);
-    for (let f = 0; f < 8; f += 1) h.hub.emit(events(Array.from({ length: 8 }, (_, i) => item(65 + f * 8 + i)), { cid: 150001 }));
+    // The replay is not forwarded (P-LOGVIEW), so live combat alone congests: 16 frames, cs 65..192.
+    for (let f = 0; f < 16; f += 1) h.hub.emit(events(Array.from({ length: 8 }, (_, i) => item(65 + f * 8 + i)), { cid: 150001 }));
     for (let i = 0; i < 50 && h.response.queue.length; i += 1) h.response.consume(1e9);
     const frames = combatFrames(h.response);
     const gaps = frames.filter(f => f.k === 'gap');
     assert.equal(gaps.length, 1, JSON.stringify(gaps));
     const shown = frames.filter(f => f.k === 'ev').flatMap(f => f.ev.map(e => e.cs));
-    assert.deepEqual(shown, Array.from({ length: gaps[0].from - 1 }, (_, i) => i + 1), 'held frames go out whole and in order');
-    assert.deepEqual([gaps[0].to, gaps[0].why], [128, 'SLOW_VIEWER']);
-    const held = shown.filter(cs => cs > 40); // what was written before the congestion is cs 1..40
-    assert.equal(held.length, 64, `exactly one Native replay is held: ${shown.length}`);
+    assert.deepEqual(shown, Array.from({ length: gaps[0].from - 65 }, (_, i) => i + 65), 'held frames go out whole and in order');
+    assert.deepEqual([gaps[0].to, gaps[0].why], [192, 'SLOW_VIEWER']);
+    const held = shown.filter(cs => cs > 104); // what was written before the congestion is cs 65..104
+    assert.equal(held.length, 64, `exactly one hold limit is held: ${shown.length}`);
     assert.equal(h.hub.calls.filter(c => c[0] === 'SUB').length, 1);
   } finally { h.close(); }
 });
 
-test('epoch change while skipping: the gap covers only the new epoch, the client asks for a base itself', () => {
+test('epoch change while skipping: the gap covers only the new epoch, the client continues live without a base', () => {
   const other = '87654321-4321-4321-4321-cba987654321';
   const skip = skipCombat(skipCombat(null, events([item(5), item(6), item(7)])),
     events([item(1, { eventId: `${other}:1` }), item(2, { eventId: `${other}:2` })], { epoch: other }));
@@ -225,7 +231,9 @@ test('epoch change while skipping: the gap covers only the new epoch, the client
   const client = clientLog(150001);
   client.feed([base({ replay: 0 }), events([item(1), item(2), item(3), item(4)]), ...frames, ...frames]);
   assert.equal(client.rows.length, 4);
-  assert.equal(client.rebuilds(), 1, 'one base request for the new epoch, not one per frame');
+  client.feed([events([item(3, { eventId: `${other}:3`, cursor: '903' })], { epoch: other })]);
+  assert.equal(client.rows.length, 5, 'the new epoch starts at its first live event');
+  assert.equal(client.rebuilds(), 0, 'live only: never a base request (P-LOGVIEW)');
 });
 
 test('hold limit: 64 events or 32 KiB, whichever comes first; once skipping, later frames join the gap (order kept)', () => {

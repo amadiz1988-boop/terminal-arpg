@@ -4072,7 +4072,7 @@ const nativeLogPresentationState = {
   get eventPollFailures() { return eventPollFailures; }
 };
 const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
-  renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch } = window.GhostIslandNativeLog.createPresentation({
+  renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch, followLog } = window.GhostIslandNativeLog.createPresentation({
   state: nativeLogPresentationState, document, performance, eventLines, nativeCombatEventIds,
   $: (...args) => $(...args), eventClass, localize, mapDisplayName,
   eventNode: (...args) => eventNode(...args), shouldRenderPlayerLog,
@@ -4081,9 +4081,8 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
   requestAnimationFrame: (...args) => requestAnimationFrame(...args),
   presentCombatEvent: (...args) => presentCombatEvent(...args)
 });
-const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCombatLog, combatEventLine }) => createCombatLog({
+const combatLogReady = import('/combat-log-push.mjs?v=g285-v1-g211logview').then(({ createCombatLog, combatEventLine }) => createCombatLog({
   renderBatch: entries => renderNativeCombatBatch(entries),
-  requestBase: () => requestCombatBase(),
   diagnose: (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context),
   lineForEvent: event => combatEventLine(event, {
     monsterName: id => monsterDisplayName('', id),
@@ -4339,7 +4338,7 @@ function renderEventDelta(lines, reset = false) {
   while (log.childElementCount > 220) {
     log.firstElementChild.remove();
   }
-  log.scrollTop = log.scrollHeight;
+  followLog(log);
   lastEventAt = performance.now();
   $('#logLatency').textContent = '即時';
 }
@@ -5010,14 +5009,9 @@ function applyObservationPolicy(policy) {
 }
 
 // G8L-285: all combat rows arrive on the shared Native state stream.
+// P-LOGVIEW: live only; a combat gap or missing base never reopens the stream.
 function closeCombatStream() {}
 function restartCombatDelivery() {}
-
-function requestCombatBase() {
-  if (!authenticated || stateStreamSession.isTaken() || document.hidden) return;
-  closeStateStream();
-  openStateStream();
-}
 
 function currentWebInterest() {
   if (!authenticated || $('#game').classList.contains('hidden'))
@@ -5254,7 +5248,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   setInventoryLoading(true);
   const lastCid = stateDeltaClient?.lastCid();
   const stream = new ((typeof fetch === 'function' && globalThis.StateDelta?.StateEventSource) || EventSource)(
-    `/api/state-stream?view=lean&combat=base&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
+    `/api/state-stream?view=lean&interest=${encodeURIComponent(interest)}&delta=1&token=${encodeURIComponent(token)}&viewer=${encodeURIComponent(webViewerId)}` +
       (resume ? '&resume=1' : '') +
       (resume && lastId ? `&lastEventId=${encodeURIComponent(lastId)}` : '') +
       (resume && lastId && lastCid ? `&lastCid=${encodeURIComponent(lastCid)}` : '') +

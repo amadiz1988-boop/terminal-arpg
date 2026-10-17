@@ -383,7 +383,7 @@ test('forceFull reconnect with an existing mirror immediately sends hotFull with
 });
 test('retired combat rollout has no HTTP transport or timed reconnect path', () => {
   assert.doesNotMatch(app, /function startCombatStream\(|function scheduleCombatStreamReconnect\(|\/api\/combat-stream/);
-  assert.match(app, /combat=base/);
+  assert.doesNotMatch(app, /combat=base/); // P-LOGVIEW: live only, connect asks for no combat history
   assert.doesNotMatch(app, /\b(?:combatStreamAvailable|recoverCombatStream)\b/);
   const b = browser();
   const count = b.sources.length;
