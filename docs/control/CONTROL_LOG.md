@@ -1,3 +1,15 @@
+## 2026-10-17 11:19:12 +08:00 | 開始 | G8L-211 中控並行派工：延遲量測工具拆出、兩支過時測試修正、Native #63 整合
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5 派 Claude CLI。使用者 2026-10-17 同意中控自行開 worktree 與決定派工。
+- Linear 任務：G8L-211。
+- 工作內容：
+  1. feat/G8L-211-latency-tool（新 worktree E:\codex-task-data\g211-latency-tool\wt，基於 main 93eb87c3）：從 #176（83e3e1e4）只拆出 tools/g211-latency，roster 改範本、實檔放 E 槽；sonnet medium。依據 E:\codex-task-data\pr-176-tools-20261017\REPORT.md。
+  2. fix/G8L-211-stale-baseline-tests（新 worktree E:\codex-task-data\g211-stale-tests\wt，基於 main 93eb87c3）：只改 test-world-map-teleport-presentation、test-rainbow-world-map 兩支綁死舊基準的斷言，不改產品程式；sonnet medium。依據 E:\codex-task-data\main-known-fail-rca-20261017\REPORT.md（VERDICT=測試過時）。
+  3. Native PR #63 fix/G8L-211-service-mode-push（既有 worktree g211-svc-mode，head c0442696）merge origin/main 6bd533ae，解 persistent_agent_notify_glue.inc 衝突；opus high。建置輸出結束前刪除。
+- 進行中另有：#216 整合（opus high）、worktree 唯讀盤點。
+- 推送：尚未。部署：無。
+- 下一步：各自完成後派獨立審查。
+- 待決策：Native #59、#58、#44 遊戲內容，#45 log_zeny；部署時機。
+
 ## 2026-10-17 11:05:26 +08:00 | 開始 | G8L-211 #216 伺服器端指令守門與新 main 整合；#176 量測工具比對
 - 執行者：桌面 Claude 專案管家 model=claude-opus-5-5 派 Claude CLI（#216 整合 claude-opus-5-5 high；#176 比對 claude-sonnet-5-5 medium，唯讀）。使用者 2026-10-17 授權管家自行決定 PR 去留與派工。
 - Linear 任務：G8L-211。
