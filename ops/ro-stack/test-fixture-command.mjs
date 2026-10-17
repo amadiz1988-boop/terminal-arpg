@@ -34,8 +34,10 @@ export function resolveCanonicalTestFixture(registry, role) {
   return { ok: true, role, accountId, charId };
 }
 
+// G8L-211 (testtool design v3 §2.0-2): a tool route; only the local admin token, never an Access JWT.
 export function normalizeTestFixtureCommand(body, registry, adminContext, requestId) {
   if (!adminContext?.actorAdminId || adminContext.context !== 'ADMIN_TRANSPORT' ||
+      adminContext.authMethod !== 'LOCAL_ADMIN_TOKEN' ||
       !sessionIdPattern.test(String(adminContext.sessionId ?? '')))
     return { ok: false, status: 403, error: 'admin_auth_required' };
   if (!body || typeof body !== 'object' || Array.isArray(body) ||
@@ -211,7 +213,8 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
   }
 
   async function result(requestId, role, adminContext) {
-    if (!adminContext?.actorAdminId || adminContext.context !== 'ADMIN_TRANSPORT')
+    if (!adminContext?.actorAdminId || adminContext.context !== 'ADMIN_TRANSPORT' ||
+        adminContext.authMethod !== 'LOCAL_ADMIN_TOKEN')
       return { status: 403, body: { error: 'admin_auth_required' } };
     if (!commandIdPattern.test(String(requestId ?? '')))
       return { status: 422, body: { error: 'invalid_request_id' } };

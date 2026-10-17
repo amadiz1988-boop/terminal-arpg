@@ -112,7 +112,7 @@ test('dashboard gates password self-registration and wires both providers', () =
   const source = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8').replace(/\r\n/g, '\n');
   assert.match(source, /passwordAccountRejection\(\{\n\s+enabled: passwordLoginEnabled, accountExists: false, password, passwordConfirm,/);
   assert.match(source, /function developerRegistrationAllowed\(request\) \{\n\s+if \(adminActorFromRequest\(request\)\) return true;/);
-  assert.match(source, /function developerRegistrationAllowed\(request\) \{\n\s+if \(adminActorFromRequest\(request\)\) return true;\n\s+return loopbackRequest\(request\);/);
+  assert.match(source, /function developerRegistrationAllowed\(request\) \{\n\s+if \(adminActorFromRequest\(request\)\) return true;\n\s+return directLocalRequest\(request\);/);
   assert.match(source, /if \(await googleRouteHandler\(url, request, response\)\) return;/);
   assert.match(source, /provisionAccount: provisionOAuthAccount,\n/);
   assert.match(source, /await ensureGuardedColumn\(sql, 'oauthIntent'\);/);

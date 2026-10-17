@@ -4,6 +4,7 @@
 //     RS256 signature against the team's public keys, iss, aud and exp.
 // The tunnel connects from 127.0.0.1, so a loopback socket alone is never authority.
 // Host still routes the Admin surface (redirect, UI link) but grants nothing.
+// Tool routes (isAdminToolRoute) take only (a), with a localhost Host.
 import { createPublicKey, verify as verifySignature } from 'node:crypto';
 import { directLoopbackRequest } from './dashboard-query-monitor.mjs';
 
@@ -139,32 +140,53 @@ export function createCloudflareAccessVerifier({ env = process.env, fetchImpl, c
     verify: createAccessJwtVerifier({ issuer: config.issuer, audiences: config.audiences, keys, clock }) };
 }
 
+// Tool routes (testtool design v3 §2.0-2): test fixtures (GM, M1, CR supply), test
+// identities and fixture navigation. They act on test characters for scripts, never
+// for a person in a browser, so they take only a direct loopback socket with
+// RO_LOCAL_ADMIN_TOKEN and never an Access JWT. Human routes (recovery, rescue,
+// support session, roster, /admin pages) take either way in.
+const TOOL_ROUTE = /^\/api\/admin\/(?:test-fixture|test-identity)(?:\/|$)|^\/api\/admin\/characters\/[^/]+\/agent\/fixture-navigation\/?$/i;
+export const isAdminToolRoute = pathname => TOOL_ROUTE.test(String(pathname ?? ''));
+// "Really local": a direct loopback socket whose Host also names this machine. The
+// Host check only ever refuses (a DNS-rebound browser page reaches 127.0.0.1 with
+// its own Host); it never grants anything.
+const LOCAL_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
+export function directLocalRequest(request) {
+  return directLoopbackRequest(request) && LOCAL_HOST.test(String(request.headers?.host ?? ''));
+}
+
 // resolve() runs once per request at the HTTP entry (only does work when the
 // Access assertion header is present); identity() is the synchronous answer every
-// admin gate reads. One request records at most one local-token failure.
+// admin gate reads, tool() the stricter one for tool routes. One request records at
+// most one local-token failure.
 export function createAdminAuth({ verify = null, tokenGate, clientAddress, localActor, localToken }) {
   const resolved = new WeakMap();
+  function identity(request) {
+    if (!request || typeof request !== 'object') return null;
+    if (resolved.has(request)) return resolved.get(request);
+    let found = null;
+    if (directLoopbackRequest(request)) {
+      const actor = localActor();
+      const supplied = String(request.headers?.['x-ro-local-admin-token'] ?? '');
+      if (actor && supplied && tokenGate.allow(clientAddress(request), supplied, localToken()))
+        found = Object.freeze({ actorAdminId: actor, authMethod: LOCAL_ADMIN_TOKEN });
+    }
+    resolved.set(request, found);
+    return found;
+  }
   return {
     async resolve(request) {
       const assertion = request?.headers?.[ACCESS_JWT_HEADER];
       if (assertion === undefined) return null;
       const result = verify ? await verify(String(assertion)) : { ok: false, reason: 'access_jwt_disabled' };
-      const identity = result.ok ? Object.freeze({ actorAdminId: ACCESS_EDGE, authMethod: ACCESS_EDGE }) : null;
-      resolved.set(request, identity);
-      return identity;
+      const found = result.ok ? Object.freeze({ actorAdminId: ACCESS_EDGE, authMethod: ACCESS_EDGE }) : null;
+      resolved.set(request, found);
+      return found;
     },
-    identity(request) {
-      if (!request || typeof request !== 'object') return null;
-      if (resolved.has(request)) return resolved.get(request);
-      let identity = null;
-      if (directLoopbackRequest(request)) {
-        const actor = localActor();
-        const supplied = String(request.headers?.['x-ro-local-admin-token'] ?? '');
-        if (actor && supplied && tokenGate.allow(clientAddress(request), supplied, localToken()))
-          identity = Object.freeze({ actorAdminId: actor, authMethod: LOCAL_ADMIN_TOKEN });
-      }
-      resolved.set(request, identity);
-      return identity;
+    identity,
+    tool(request) {
+      const found = identity(request);
+      return found?.authMethod === LOCAL_ADMIN_TOKEN && directLocalRequest(request) ? found : null;
     },
   };
 }

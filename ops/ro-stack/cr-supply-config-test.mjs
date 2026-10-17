@@ -24,16 +24,18 @@ const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).
 const resultStatus = native => native.verified ? 200 :
   ['QUEUED', 'ACCEPTED'].includes(native.command?.status) ? 202 : native.command ? 409 : 503;
 
-// Fixture/recovery admin context. G8L-211: authority is only what admin-access-auth
-// resolved (direct loopback + local token, or a verified Access JWT); never Host.
-export function createAdminTestFixtureContext({ adminAuthFromRequest }) {
-  return request => {
-    const identity = adminAuthFromRequest(request);
-    if (!identity?.actorAdminId || !['LOCAL_ADMIN_TOKEN', 'CLOUDFLARE_ACCESS_EDGE'].includes(identity.authMethod))
-      return null;
-    return { context: 'ADMIN_TRANSPORT', actorAdminId: identity.actorAdminId, authMethod: identity.authMethod };
-  };
-}
+// Admin transport contexts. G8L-211: authority is only what admin-access-auth resolved;
+// never Host. Fixture (tool) routes take only the local admin token (adminAuth.tool:
+// direct loopback, localhost Host), never an Access JWT; recovery (human) takes either.
+const adminTransportContext = (adminAuthFromRequest, methods) => request => {
+  const identity = adminAuthFromRequest(request);
+  if (!identity?.actorAdminId || !methods.includes(identity.authMethod)) return null;
+  return { context: 'ADMIN_TRANSPORT', actorAdminId: identity.actorAdminId, authMethod: identity.authMethod };
+};
+export const createAdminTestFixtureContext = ({ adminAuthFromRequest }) =>
+  adminTransportContext(adminAuthFromRequest, ['LOCAL_ADMIN_TOKEN']);
+export const createAdminRecoveryContext = ({ adminAuthFromRequest }) =>
+  adminTransportContext(adminAuthFromRequest, ['LOCAL_ADMIN_TOKEN', 'CLOUDFLARE_ACCESS_EDGE']);
 
 export function crSupplySettings(config, settings) {
   if (!only(settings, ['minAmount', 'buy']) || !Number.isInteger(settings.minAmount) ||
@@ -91,7 +93,7 @@ export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
     try {
       if (supportSession || adminContext?.supportSessionId ||
           adminContext?.context !== 'ADMIN_TRANSPORT' || !adminContext.actorAdminId ||
-          !['LOCAL_ADMIN_TOKEN', 'CLOUDFLARE_ACCESS_EDGE'].includes(adminContext.authMethod))
+          adminContext.authMethod !== 'LOCAL_ADMIN_TOKEN')
         fail(403, 'admin_auth_required');
       if (!originAllowed) fail(403, 'origin_denied');
       if (!['GET', 'POST'].includes(method)) fail(405, 'method_not_allowed');

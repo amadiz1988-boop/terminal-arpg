@@ -54,8 +54,9 @@ import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
 import {readGachaEntry} from './gacha-media.mjs';
 import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, handleGachaRequest, readGachaNativeModel } from './gacha-transaction.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
-import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
-import { createAdminAuth, createCloudflareAccessVerifier, createFixtureTargetGuard } from './admin-access-auth.mjs';
+import { createAdminTestFixtureContext, createAdminRecoveryContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
+import { createAdminAuth, createCloudflareAccessVerifier, createFixtureTargetGuard, directLocalRequest,
+  isAdminToolRoute } from './admin-access-auth.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
@@ -1013,11 +1014,12 @@ const databasePool = createDashboardDatabase({
 });
 
 // Development side (user decision 2026-10-02) keeps absolute account
-// registration rights: the Cloudflare Access admin host, a local admin token, or
-// a direct local request that did not pass through the Cloudflare tunnel.
+// registration rights: a verified admin identity (Cloudflare Access JWT or the local
+// admin token), or a direct local request: loopback socket, no tunnel/proxy headers
+// and a localhost Host. G8L-211: Host never grants here; it only refuses.
 function developerRegistrationAllowed(request) {
   if (adminActorFromRequest(request)) return true;
-  return loopbackRequest(request);
+  return directLocalRequest(request);
 }
 // First Google or Discord sign-in creates the Ghost Island account (the only
 // player registration path since 2026-10-02). Runs inside the identity
@@ -9786,7 +9788,8 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   );
   if (!match) return false;
   const requestedCharId = Number(match[1]);
-  if (!adminActorFromRequest(request)) {
+  // Tool route (testtool design v3 §2.0-2): direct loopback + local admin token only.
+  if (!adminAuth.tool(request)) {
     await recordRolloutEvent(sql, {
       accountId: 0,
       charId: requestedCharId,
@@ -9845,7 +9848,7 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
   return true;
 }
 
-const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminAuthFromRequest: request => adminAuth.identity(request) });
+const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminAuthFromRequest: request => adminAuth.tool(request) });
 const handleCrSupplyConfigTest = createCrSupplyConfigTestRoute({ instancesRoot,
   readIdentity: readAdminCharacterIdentity, isTestCharacter: fixtureTargetIsTest,
   readConfig: readPlayerConfig, saveConfig: savePlayerConfig,
@@ -9889,7 +9892,7 @@ async function handleAdminTestFixtureCommand(url, request, response) {
   const m1ResultMatch = url.pathname.match(/^\/api\/admin\/test-fixture\/m1-acceptance\/([0-9a-f-]{36})$/i);
   if (!isSubmit && !resultMatch && !isM1Submit && !m1ResultMatch) return false;
   const adminContext = adminTestFixtureTransportContext(request);
-  if (!adminContext || ((isM1Submit || m1ResultMatch) && adminContext.authMethod !== 'LOCAL_ADMIN_TOKEN')) {
+  if (!adminContext) {
     json(response, 403, { error: 'admin_auth_required' });
     return true;
   }
@@ -10034,9 +10037,11 @@ async function revokeSupportSessionByHolder(request, context) {
   return { revoked: true, supportSessionId: context.supportSessionId, revokedAt: now };
 }
 
+// Recovery is a human route: a verified Access JWT or the local admin token.
 function adminRecoveryTransportContext(request) {
-  return adminTestFixtureTransportContext(request);
+  return adminRecoveryContext(request);
 }
+const adminRecoveryContext = createAdminRecoveryContext({ adminAuthFromRequest: request => adminAuth.identity(request) });
 
 async function grantNativeQuarantineRecovery({ sessionId, actorAdminId, authMethod }) {
   // This short-lived Native command grant is neither a Browser nor a Player session.
@@ -10183,6 +10188,10 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname.startsWith('/api/admin/') && !adminActorFromRequest(request)) {
       return json(response, 403, { error: 'admin_auth_required' });
     }
+    // Tool routes (test fixtures, test identities, fixture navigation): direct loopback
+    // + local admin token + localhost Host only; a verified Access JWT is still 403.
+    if (isAdminToolRoute(url.pathname) && !adminAuth.tool(request))
+      return json(response, 403, { error: 'admin_auth_required' });
     if (!url.pathname.startsWith('/api/')) {
       if (await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
