@@ -213,3 +213,17 @@ function Get-MapItemTotal {
   foreach($m in [regex]::Matches($Text,"Done reading '(\d+)' entries in 'db/(?:re|pre-re|import)/item_db(?:_usable|_equip|_etc)?\.yml'")){$found=$true;$total+=[long]$m.Groups[1].Value}
   if($found){return $total};return $null
 }
+
+function Remove-OldMapBackups {
+  # Keeps the newest -Keep `<exe>.<32hex>.bak` files (by LastWriteTime, which the entry stamps when it retires an exe) plus -Current; returns removed names.
+  param([Parameter(Mandatory=$true)][string]$ExePath,[ValidateRange(1,20)][int]$Keep=2,[string]$Current)
+  $dir=Split-Path -Parent $ExePath;$leaf=Split-Path -Leaf $ExePath
+  $pattern='^'+[regex]::Escape($leaf)+'\.[0-9a-f]{32}\.bak$'
+  $baks=@(Get-ChildItem -LiteralPath $dir -File|Where-Object {$_.Name -match $pattern}|Sort-Object LastWriteTimeUtc -Descending)
+  $removed=@()
+  foreach($file in @($baks|Select-Object -Skip $Keep)){
+    if($Current -and $file.FullName -ieq $Current){continue}
+    Remove-Item -LiteralPath $file.FullName;$removed+=$file.Name
+  }
+  return $removed
+}

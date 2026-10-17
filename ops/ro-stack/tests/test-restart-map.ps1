@@ -609,7 +609,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     Require ((Test-Path -LiteralPath $oldest) -and @(Get-Baks).Count -eq 3) 'CURRENT_BAK_REMOVED'
   }
   Assert-Case 'entry-restart-trims-bak-to-two-and-keeps-this-restarts-backup' {
-    Reset-Entry;Seed-Baks 4
+    Reset-Entry;Seed-Baks 4;[IO.File]::SetLastWriteTimeUtc($mapExe,[datetime]::UtcNow.AddDays(-30))   # old build time: retention must order by retirement time
     $receipt=Invoke-Entry -WithCandidate|ConvertFrom-Json;Check-Cleanup
     Require ($receipt.ready -and $receipt.backup_path -and (Test-Path -LiteralPath $receipt.backup_path)) 'THIS_RESTART_BACKUP_LOST'
     Require (@(Get-Baks).Count -eq 2 -and (Get-Baks|Select-Object -First 1).FullName -eq $receipt.backup_path) 'BAK_NOT_TRIMMED_BY_ENTRY'
