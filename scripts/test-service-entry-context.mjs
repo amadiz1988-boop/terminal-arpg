@@ -414,6 +414,9 @@ test('G8L-211: Merchant stays unmounted until the Native result is pushed; no re
   f.tabs.merchant.click();await tick();
   assert.equal(f.posts.length,1);assert.equal(f.mounts,0);
   assert.equal(f.panels.merchant.dataset.serviceState,'TRANSITION');
+  // The transition video ends BEFORE any push: still no mount, still not READY (only the push may finish the entry).
+  f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
+  assert.equal(f.mounts,0);assert.notEqual(f.panels.merchant.dataset.serviceState,'READY');
   assert.deepEqual(requests.filter(path=>/\/controller$|\/snapshot$|\?view=state/.test(path)),[]);
   assert.equal(f.panels.merchant.dataset.serviceError,undefined);
   // The Native result arrives by push: only now does the entry finish.
