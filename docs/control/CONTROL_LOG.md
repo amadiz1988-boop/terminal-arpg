@@ -1,3 +1,7 @@
+## 2026-10-17 20:20:51 (UTC+8) G8L-211 MERGE RESULT Web PR #251 MERGED → main 6f2ce3cafb9a358e42d221f2007a20dc50e13ad1
+
+head 466e202b（--match-head-commit）。ro-asset-resolver.js 單檔部署排入下一個安靜時段（P-WAKE ps1 之後）。
+
 ## 2026-10-17 20:20:28 (UTC+8) G8L-211 MERGE START Web PR #251 P-RENDER @ 466e202b525abfcf852a5dc3d0238bb1a7af1a9a (merge commit)
 
 ro-asset-resolver.js 名稱索引＋有上限負快取，setLoot 佔位不查名稱；結果與舊版逐一相同（40 萬筆對照）。隔離 what-if：頁面套用 ~350→3 ms。審查 rv-251 MINOR 3（MINOR-1/2 已補測試、MINOR-3 記入 PR）；SINGLE_FILE_DEPLOY=SAFE。GitHub CI 因帳務額度暫停，本機依 ci.yml 全跑：vitest 63/0、gacha 55/0、KRM 831/1（Windows reparse-point 清理，環境因素、ubuntu 綠，先前已審）、notify 508/0、structure／debug／EXP／scenario PASS。
