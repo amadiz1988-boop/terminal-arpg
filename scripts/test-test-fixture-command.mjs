@@ -24,11 +24,12 @@ assert.equal('groupId' in admitted.payload, false);
 assert.equal('targetCharId' in admitted.payload, false);
 assert.equal('requestId' in admitted.payload, false);
 
+// Testtool design v3 §2.1-3: TEST_PLAYER (150105) forbids "GM fixture setup" in the registry.
 const playerFixture = normalizeTestFixtureCommand({ fixtureRole: 'TEST_PLAYER', command: 'item', arguments: '512 1' },
   registry, admin, randomUUID());
-assert.equal(playerFixture.ok, true);
-assert.equal(playerFixture.payload.command, 'item');
-assert.equal('groupId' in playerFixture.payload, false);
+assert.equal(playerFixture.ok, false);
+assert.equal(playerFixture.status, 403);
+assert.equal(playerFixture.error, 'protected_identity');
 
 // Preserve the deployed G8L-255 registry role alongside main's explicit identities.
 const deployedRole = 'TEST_PLAYER_150111';
@@ -243,7 +244,7 @@ if (process.env.GI_NATIVE_COMMAND_CONTRACT) {
   assert.deepEqual(Object.keys(admitted.payload).sort(),
     [...Object.keys(action.payload.required), ...Object.keys(action.payload.optional)].sort());
   const withoutArguments = normalizeTestFixtureCommand(
-    { fixtureRole: 'TEST_PLAYER', command: 'heal' }, registry, admin, randomUUID());
+    { fixtureRole: 'TEST_SUPERUSER', command: 'heal' }, registry, admin, randomUUID());
   assert.deepEqual(Object.keys(withoutArguments.payload).sort(),
     Object.keys(action.payload.required).sort());
 }
