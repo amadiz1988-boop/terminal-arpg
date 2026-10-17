@@ -4,6 +4,12 @@
   const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
 
+  // I-22: at max level Native sends nxt = MAX_LEVEL_BASE_EXP / MAX_LEVEL_JOB_EXP (pc_nextbaseexp / pc_nextjobexp), exactly
+  // when pc_is_maxbaselv / pc_is_maxjoblv; the SQL writer stores that predicate as base/job_level_maxed. No nxt: unknown.
+  const MAX_LEVEL_BASE_EXP = 99999999, MAX_LEVEL_JOB_EXP = 999999999;
+  const levelMaxedFromNext = nxt => Array.isArray(nxt) && nxt.length === 2
+    ? {baseLevelMaxed: Number(nxt[0]) === MAX_LEVEL_BASE_EXP, jobLevelMaxed: Number(nxt[1]) === MAX_LEVEL_JOB_EXP} : {};
+
   // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes. The server read model
   // imports this file for the same two functions. Native slot (persistent_agent_notify.hpp item_json, the only writer):
   // i index, id nameid, n amount and, since Native #67, always eq worn position mask (struct item.equip); rf refine,
@@ -77,7 +83,7 @@
     if (Array.isArray(f.exp) && f.exp.length === 2) {
       character.baseExp = f.exp[0]; character.jobExp = f.exp[1]; derived.baseExp = f.exp[0]; derived.jobExp = f.exp[1];
     }
-    if (Array.isArray(f.nxt) && f.nxt.length === 2) { derived.baseExpMax = f.nxt[0]; derived.jobExpMax = f.nxt[1]; }
+    if (Array.isArray(f.nxt) && f.nxt.length === 2) { derived.baseExpMax = f.nxt[0]; derived.jobExpMax = f.nxt[1]; Object.assign(derived, levelMaxedFromNext(f.nxt)); }
     if (f.skp !== undefined && f.skp !== null) { character.skillPoint = f.skp; derived.skillPoint = f.skp; }
     // Farm session counters exist only while farming (farm is null otherwise; the screen keeps what it shows).
     if (f.farm && typeof f.farm === 'object') {
@@ -717,5 +723,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, levelMaxedFromNext, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

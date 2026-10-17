@@ -1,7 +1,7 @@
 // G8L-211: read-only projections of accepted relay frames. No timers or DB fallback.
 // P-EQUIP: the browser's Native slot converter, captured at import (tests swap globalThis.StateDelta later).
 import './dashboard/state-delta.js';
-const {nativeSlot} = globalThis.StateDelta;
+const {nativeSlot, levelMaxedFromNext} = globalThis.StateDelta;
 
 // classify(itemId) -> {category, equipTarget}: catalog facts a Native slot does not carry (P-EQUIP).
 export function createPushReadModel({mirror, now = Date.now, classify = () => undefined}) {
@@ -48,6 +48,7 @@ export function createPushReadModel({mirror, now = Date.now, classify = () => un
       baseExpGained: f.farm?.gainB, jobExpGained: f.farm?.gainJ, name: f.name,
       baseExpMax: Array.isArray(f.nxt) ? f.nxt[0] : undefined, jobExpMax: Array.isArray(f.nxt) ? f.nxt[1] : undefined}))
       if (value !== undefined && value !== null) result[key] = value;
+    Object.assign(result, levelMaxedFromNext(f.nxt)); // I-22: same rule as the SQL max flags, no query
     for (const [key, max, pair] of [['hp','maxHp',f.hp], ['sp','maxSp',f.sp], ['weight','maxWeight',f.weight]])
       if (Array.isArray(pair)) { result[key] = pair[0]; result[max] = pair[1]; }
     if (f.stats) {
