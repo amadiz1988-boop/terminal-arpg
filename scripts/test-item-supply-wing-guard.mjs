@@ -28,7 +28,7 @@ class HttpError extends Error {
     super(message); this.statusCode = statusCode; this.retryAfter = retryAfter; this.publicCode = publicCode;
   }
 }
-const publicErrorMessage = vm.runInNewContext(`${fn('publicErrorMessage')}; publicErrorMessage`);
+const publicErrorMessage = vm.runInNewContext(`${fn('publicErrorMessage')}; publicErrorMessage`, { Error });
 const body = (error, status = error.statusCode) => codedErrorBody(error, status, HttpError, publicErrorMessage);
 const TEXT = '補給中，完成後再操作';
 const account = { accountId: 1, characterId: 2 };
@@ -112,7 +112,7 @@ test('(d) 429 carries code PLAYER_COMMAND_RATE_LIMITED, a Chinese sentence and r
 });
 
 test('(m3) a missing inventory index is a coded 503 with a Chinese sentence, nothing queued', async () => {
-  const h = itemHarness({ itemId: 501, phase: 'AUTO_FARM', inventoryIndex: undefined });
+  const h = itemHarness({ itemId: 501, phase: 'AUTO_FARM', inventoryIndex: null });
   const error = await refused(h);
   assert.equal(error?.statusCode, 503);
   assert.deepEqual(body(error), { error: '背包資料尚未就緒，請稍後再試', code: 'INVENTORY_INDEX_UNAVAILABLE' });
