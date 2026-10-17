@@ -44,13 +44,14 @@ export class StateSseBroker {
     maximumFailures = 3,
     clock = Date.now,
     relay = null,
+    itemFacts = null, // itemId -> item facts (category, name, ...) for every pushed bag slot; none: the bare Native slot
     settingsProvider = null,
     fullWaitMs = 1_500,
     safetyGraceMs = 2_000,
     safetyBudget = 25,
     log = (line) => console.warn(line),
   }) {
-    this.relay = relay;
+    this.relay = relay; this.itemFacts = itemFacts;
     this.congestedCloseMs = congestedCloseMs;
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
@@ -244,8 +245,13 @@ export class StateSseBroker {
     viewer.fullExpired = viewer.waitingAt !== undefined;
     viewer.fullDeadline = this.clock() + this.fullWaitMs;
   }
+  // G8L-211 P-INVHYDRATE: like rAthena's inventory list on map entry, a bag slot reaches the browser with what the screen draws
+  // (dashboard inventoryItemFacts, the /api/state rule), so no follow-up read completes it. Native keys win; the mirror stays bare.
+  withItemFacts(f) {
+    return this.itemFacts && Array.isArray(f?.inv?.d) ? { ...f, inv: { ...f.inv, d: f.inv.d.map(slot => ({ ...this.itemFacts(slot.id ?? slot.itemId), ...slot })) } } : f;
+  }
   deltaFrame(event) {
-    const { type, cid, epoch, seq, ts, u, r, f, expected, got, reason, retryMs } = event;
+    const { type, cid, epoch, seq, ts, u, r, expected, got, reason, retryMs } = event, f = this.withItemFacts(event.f);
     const data = type === 'resync' ? { v: 1, t: type, cid, epoch, expected, got, reason } : { v: 1, t: type, cid, epoch, seq, ts, u, r, f, retryMs };
     return encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
   }
@@ -302,7 +308,7 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } }));
+    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: this.withItemFacts(position.f), reason } }));
   }
 
   // Cheap when `trace` is off: one property test.

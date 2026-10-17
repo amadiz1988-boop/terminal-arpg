@@ -15,15 +15,17 @@
     [16, 'armor'], [32, 'leftHand'], [64, 'shoes'], [128, 'accessoryLeft'],
   ];
   const equipSlotOf = mask => equipSlotBits.find(([bit]) => (Number(mask) & bit) !== 0)?.[1] ?? 'unknown';
-  // catalog: {category, equipTarget} from the item catalog (server only); the browser keeps what /api/state gave.
+  // catalog: item facts {category, name, aegisName, equipTarget, slotCount, equipLocations} (dashboard inventoryItemFacts):
+  // the server read model passes them; a pushed browser slot carries them itself (P-INVHYDRATE, the stream broker adds them).
   // equipTarget is the catalog equip mask, else the worn mask (as serverAgentInventoryItems).
-  function nativeSlot(item, generation, catalog) {
+  function nativeSlot(item, generation, catalog = item.category === undefined ? undefined : item) {
     const equipMask = Number(item.eq ?? 0);
     const out = {...item, inventoryIndex: item.i ?? item.inventoryIndex, itemId: item.id ?? item.itemId,
       amount: item.n ?? item.amount, inventoryGeneration: generation, equipped: equipMask !== 0, equipMask,
       refine: Number(item.rf ?? 0), cardIds: Array.isArray(item.c) ? item.c.map(Number) : []};
     if (catalog) Object.assign(out, {category: catalog.category, equipTarget: Number(catalog.equipTarget ?? equipMask),
-      usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'});
+      usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'},
+      Object.fromEntries(['name', 'aegisName', 'slotCount', 'equipLocations'].filter(key => catalog[key] !== undefined).map(key => [key, catalog[key]])));
     return out;
   }
   // Catalog facts of an item id (not job dependent) seen in an /api/state body; a full's d:[] empties the bag, so the slots

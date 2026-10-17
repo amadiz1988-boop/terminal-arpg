@@ -1505,8 +1505,9 @@ const api = async (url, options = {}) => {
   // Nor is /api/state read while locked (waitForState and other one-shot readers): recovery comes only from the push stream.
   if (connectionLock?.isLocked() && /^\/api\/state(?:[?#]|$)/.test(String(url)))
     throw new Error('連線中斷，請等待重新連線');
-  // Entry carries identity/vitals only; bag recovery waits for Native, including direct one-shot callers.
-  if (inventoryLoading && (/^\/api\/item-action(?:[?#]|$)/.test(String(url)) ||
+  // Entry carries identity/vitals only; bag recovery waits for Native, including direct one-shot callers. The one entry
+  // hydrate (entryHydrate: the entry body's deferred domains) still reads; the bag it carries stays hidden until the full.
+  if (inventoryLoading && !options.entryHydrate && (/^\/api\/item-action(?:[?#]|$)/.test(String(url)) ||
       (/^\/api\/state(?:[?#]|$)/.test(String(url)) && new URL(url, location.href).searchParams.get('view') !== 'entry')))
     throw new Error('背包載入中，等待遊戲伺服器同步');
   const ownershipGeneration = stateStreamSession?.generation?.();
@@ -1517,6 +1518,7 @@ const api = async (url, options = {}) => {
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
+  delete requestOptions.entryHydrate;
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(requestOptions.method)) {
     const headers = new Headers(requestOptions.headers ?? {});
     headers.set('x-state-token', stateStreamSession?.connect?.().token ?? '');
@@ -8935,8 +8937,10 @@ async function beginDiscordLink() {
   location.assign(result.authorizationUrl);
 }
 
-async function refreshOnce(full, latencyTrace = null, pushed = null) {
-  if (!pushed && (connectionLock?.isLocked() || inventoryLoading)) return false;
+// inventoryLoading (a full is awaited) holds back repeated whole reads; the one entry hydrate (`entry`, the deferred
+// domains of the entry body) is not one of them. A lock holds back every read.
+async function refreshOnce(full, latencyTrace = null, pushed = null, entry = false) {
+  if (!pushed && (connectionLock?.isLocked() || (inventoryLoading && !entry))) return false;
   const ownershipGeneration = stateStreamSession?.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
     const interest = currentWebInterest();
@@ -8944,10 +8948,10 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
         full
           ? `/api/state?view=full&interest=${encodeURIComponent(interest)}`
           : `/api/state?view=lean&interest=${encodeURIComponent(interest)}`,
-        { latencyTrace },
+        { latencyTrace, entryHydrate: entry },
       );
     if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return false;
-    if (!pushed && inventoryLoading) return false;
+    if (!pushed && inventoryLoading && !entry) return false;
     if (!pushed) incoming = stateDeltaClient?.authoritative(incoming, pushVersion) ?? incoming;
     applyStateBody(incoming);
     return true;
@@ -9064,7 +9068,7 @@ async function refresh(options = {}) {
     return await stateRefreshInFlight;
   }
   stateRefreshInFlightFull = full;
-  stateRefreshInFlight = refreshOnce(full, latencyTrace);
+  stateRefreshInFlight = refreshOnce(full, latencyTrace, null, options?.entry === true);
   try {
     return await stateRefreshInFlight;
   } finally {
@@ -9156,7 +9160,7 @@ async function hydrateGameEntryBackground() {
   const latencyTrace = beginLatencyInteraction('game_entry_background_hydration');
   try {
     await Promise.all([
-      refresh({ full: false, latencyTrace }),
+      refresh({ full: false, latencyTrace, entry: true }),
       Promise.resolve(restartCombatDelivery()),
     ]);
     $('#game').dataset.hydrationState = 'background-ready';
