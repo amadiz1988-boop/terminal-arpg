@@ -120,6 +120,24 @@ test('q1: a retryable failure keeps the advance pending for the next quest page'
   assert.deepEqual(h.dispatched, [11]);
 });
 
+test('q1: dispatch fails (501) after the save: the shown revision is the DB revision, not 409', async () => {
+  const h = rig({steps: {11: 1}, testAccounts: [1]});
+  const account = {accountId: 1, characterId: 11};
+  h.hold.gate = Promise.reject(Object.assign(new Error('NATIVE_CAPABILITY_GAP'), {status: 501}));
+  h.hold.gate.catch(() => {});
+  const originalError = console.error; console.error = () => {};
+  const shown = await h.openQuestPage(account).finally(() => {console.error = originalError;});
+  const stored = Number((await h.db.sql('SELECT char_id,account_id,HEX(state_json),revision,updated_at FROM web_quest_runtime WHERE char_id=11 AND account_id=1 LIMIT 1;')).split('	')[3]);
+  assert.ok(stored > 0, 'reconcile and the lease were saved before dispatch threw');
+  assert.equal(shown.revision, stored, 'the response carries the DB revision');
+  h.hold.gate = null;
+  const again = await h.openQuestPage(account);
+  assert.equal(again.revision, stored, 'the next quest page shows it too');
+  assert.deepEqual(h.dispatched, [], 'the saved lease stops any re-dispatch');
+  const result = await h.service.act({charId: 11, accountId: 1}, {action: 'NEXT', expectedRevision: again.revision});
+  assert.ok(result.questRuntime.revision > stored);
+});
+
 test('q1: a non-retryable failure is not retried', async () => {
   const h = rig({steps: {11: 1}, testAccounts: [1]});
   const account = {accountId: 1, characterId: 11};

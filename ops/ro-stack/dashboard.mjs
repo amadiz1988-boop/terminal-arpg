@@ -1525,17 +1525,35 @@ async function advanceQuestPageRuntime(account, questRuntime) {
   if (!adapterId) return;
   pendingQuestAdvance.delete(questRuntime);
   const run = (async () => {
-    try {
-      if (!(await isSecondJobClosedTestAuthorized(account))) return;
-      const service = registeredJobQuestService(adapterId);
-      const advanced = await withAvailableCareerTargets(
-        identity,
-        await service.reconcile(identity),
-        service.adapter.id,
-      );
+    let authorized = false;
+    const swapIn = (advanced) => {
       for (const field of Object.keys(questRuntime)) delete questRuntime[field];
       Object.assign(questRuntime, advanced);
+    };
+    try {
+      if (!(await isSecondJobClosedTestAuthorized(account))) return;
+      authorized = true;
+      const service = registeredJobQuestService(adapterId);
+      swapIn(
+        await withAvailableCareerTargets(
+          identity,
+          await service.reconcile(identity),
+          service.adapter.id,
+        ),
+      );
     } catch (error) {
+      // Reconcile may have saved (revision moved) before dispatch threw (e.g. 501/503):
+      // re-read the stored state read-only so the shown revision matches the DB and the
+      // first quest button is not STALE_REVISION. The lease is saved, so no re-dispatch.
+      if (authorized) {
+        try {
+          const service = registeredJobQuestService(adapterId);
+          const { questRuntime: stored } = await service.project(identity);
+          swapIn(await withAvailableCareerTargets(identity, stored, service.adapter.id));
+        } catch (rereadError) {
+          console.error('Quest page advance re-read failed:', rereadError);
+        }
+      }
       // Busy or raced: keep it pending for the next quest page. Anything else is logged only.
       if (retryableQuestAdvance.test(`${error?.code ?? ''} ${error?.message ?? ''}`))
         pendingQuestAdvance.set(questRuntime, adapterId);
