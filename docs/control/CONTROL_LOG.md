@@ -1,3 +1,7 @@
+## 2026-10-17 16:41:18 (UTC+8) G8L-211 MERGE RESULT Native PR #64 MERGED → Native main dfe1c4904a855fc22bdb61c2a9eeb2889fe00cde
+
+head 0bfee1a9（--match-head-commit）。exe 未重建、未部署；下一個 Native 部署項需以 dfe1c490 重建（SVNVERSION git_dfe1c490…_dirty0_）。
+
 ## 2026-10-17 16:40:50 (UTC+8) G8L-211 MERGE START Native PR #64 @ 0bfee1a9606b09e4927e146f1bbf9923644c8ca1 (merge commit, base main b6087199)
 
 configure_supply_policy 確認後 notify_confirmed（P8 第一次設定掛機地圖 503 的 Native 端）。審查 rv-n64-20261017 VERDICT FINDINGS 0/0/2 可合併；2 MINOR 已修（0bfee1a9：測試改計所有 notify_* 且=1、註解），變異 2/2 FAIL；WireSource 210/0、Test-PaNotify 全 PASS。中控決定合併；exe 未重建、未部署（下一個 Native 部署項）。
