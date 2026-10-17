@@ -2,6 +2,8 @@
   'use strict';
   function createPresentation(deps) {
     const { state } = deps;
+    // Gap reasons stay in data-why for diagnostics; the tooltip says in Chinese who skipped the rows.
+    const gapTitle = why => [...new Set(why.map(code => code === 'SLOW_VIEWER' ? '連線忙碌，部分戰鬥紀錄略過' : '伺服器未送出部分戰鬥紀錄'))].join('；');
     const validCursor = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
     function formatLogTime(sourceAt) {
       if (sourceAt === undefined) return new Date().toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' });
@@ -88,7 +90,7 @@
             if (before) log.insertBefore(row, before);
             else log.append(row);
           }
-          if (entry.kind === 'missing') row.title = row.dataset.why;
+          if (entry.kind === 'missing') row.title = gapTitle(JSON.parse(row.dataset.why));
           appended = true;
           continue;
         }

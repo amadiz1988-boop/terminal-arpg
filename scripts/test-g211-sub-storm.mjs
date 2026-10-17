@@ -9,6 +9,7 @@ import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createCombatLog } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 import { base, events, item, epoch } from './fixtures/g285-combat-frame.mjs';
+import { skipCombat, combatSkipFrames, holdCombat, heldCombatFrames, COMBAT_HOLD } from '../ops/ro-stack/combat-backpressure.mjs';
 
 // Native-like hub: every SUB is answered (on the next pump) with full + base + 8 replayed events, and
 // combat cs restarts per subscription like the I-17 contract; live events continue from there.
@@ -60,9 +61,9 @@ class SlowResponse extends EventEmitter {
   end() { this.writableEnded = true; }
 }
 
-function rig(characters, hwm = 900) {
+function rig(characters, hwm = 900, options = {}) {
   const hub = new NativeHub(), relay = new PaNotifyRelay({ transport: hub });
-  const broker = new StateSseBroker({ relay, changeCheckMs: 600000, heartbeatMs: 600000, maximumViewers: 100000, maximumViewersPerAccount: 4,
+  const broker = new StateSseBroker({ relay, changeCheckMs: 600000, heartbeatMs: 600000, maximumViewers: 100000, maximumViewersPerAccount: 4, ...options,
     loadState: async () => { throw Error('DB/API forbidden'); } });
   broker.applySettings({ delta: true });
   const responses = new Map();
@@ -86,10 +87,10 @@ function clientLog(cid) {
 }
 
 // Combat arrives faster than the reader consumes, so the stream congests and drains over and over.
-function run(h, steps, { liveEvery = 1, consumePerStep = 700 } = {}) {
+function run(h, steps, { liveEvery = 1, bursts = 1, consumePerStep = 700 } = {}) {
   for (let step = 0; step < steps; step += 1) {
     h.hub.pump();
-    if (step % liveEvery === 0) for (const cid of h.responses.keys()) h.hub.live(cid, 3);
+    if (step % liveEvery === 0) for (const cid of h.responses.keys()) for (let b = 0; b < bursts; b += 1) h.hub.live(cid, 3);
     for (const response of h.responses.values()) response.consume(consumePerStep);
   }
   h.hub.pump();
@@ -109,7 +110,7 @@ test('I-21 repro: a slow reader that congests and drains repeatedly causes no fu
 test('after recovery the combat log has no duplicates, every cs is shown or explained, no client rebuild', () => {
   const h = rig([150001]);
   try {
-    run(h, 200);
+    run(h, 200, { bursts: 2 }); // twice the frames the reader consumes: the hold overflows
     const response = h.responses.get(150001), frames = combatFrames(response);
     const client = clientLog(150001);
     client.feed(frames);
@@ -128,7 +129,7 @@ test('after recovery the combat log has no duplicates, every cs is shown or expl
   } finally { h.close(); }
 });
 
-test('a base skipped while congested is delivered on drain, followed by one explained gap', () => {
+test('a base and replay held while congested are written on drain in order, nothing skipped', () => {
   const h = rig([150001], 1e9);
   try {
     h.hub.pump();
@@ -142,11 +143,110 @@ test('a base skipped while congested is delivered on drain, followed by one expl
     response.hwm = 1e9;
     response.consume(1e9);
     response.consume(1e9);
-    const frames = combatFrames(response).slice(-2);
-    assert.deepEqual(frames.map(f => f.k), ['base', 'gap']);
-    assert.deepEqual([frames[1].from, frames[1].to, frames[1].dropped], [1, 3, 3]);
+    const frames = combatFrames(response).slice(-3);
+    assert.deepEqual(frames.map(f => [f.k, f.ev?.map(e => e.cs)]), [['base', undefined], ['ev', [1, 2]], ['ev', [3]]]);
     assert.equal(h.subs(), 1);
   } finally { h.close(); }
+});
+
+// Native's answer to a connect (PR #248 review MAJOR-1): full + base(replay 64) + 8 ev frames of ~3.3 KB arrive in
+// one socket read (fixture items are ~410 B, like the S1/S2 trace) and pass Node's 16 KiB high-water mark; the reader drains < 1 ms later. Nothing may be skipped.
+class BurstHub extends FakeTransport {
+  subscribe(id, token = null) {
+    super.subscribe(id, token);
+    this.answer = [full(11, { hp: [10, 10] }, epoch, id), base({ cid: id, replay: 64, older: 0 }),
+      ...Array.from({ length: 8 }, (_, f) => events(Array.from({ length: 8 }, (_, i) => item(f * 8 + i + 1, { replay: true })), { cid: id }))];
+  }
+}
+function burstRig(options = {}) {
+  const hub = new BurstHub(), relay = new PaNotifyRelay({ transport: hub });
+  const broker = new StateSseBroker({ relay, changeCheckMs: 600000, heartbeatMs: 600000, loadState: async () => { throw Error('DB/API forbidden'); }, ...options });
+  broker.applySettings({ delta: true });
+  const response = new SlowResponse(16384);
+  broker.subscribe({ response, accountId: 3150001, characterId: 150001, optIn: true, token: 'page.a', request: { url: '/api/state-stream?combat=base' } });
+  return { hub, relay, broker, response, close() { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop(); } };
+}
+
+test('connect burst over a 16 KiB high-water mark: a reader that drains at once gets all 64 replayed events', () => {
+  const h = burstRig();
+  try {
+    for (const frame of h.hub.answer) h.hub.emit(frame); // one synchronous socket read
+    const evBytes = h.hub.answer.slice(2).map(frame => Buffer.byteLength(JSON.stringify(frame)));
+    assert.ok(evBytes.every(n => n > 3000 && n < 4096), `frames are real-sized: ${evBytes}`);
+    assert.ok(h.response.needDrain, 'the burst really congests the stream');
+    for (let i = 0; i < 50 && h.response.queue.length; i += 1) h.response.consume(1e9); // drains at once
+    const client = clientLog(150001);
+    client.feed(combatFrames(h.response));
+    assert.equal(client.rows.length, 64, JSON.stringify(client.markers.map(m => [m.line, m.from, m.to])));
+    assert.deepEqual(client.markers.filter(m => m.kind === 'missing'), []);
+    assert.equal(h.hub.calls.filter(c => c[0] === 'SUB').length, 1);
+  } finally { h.close(); }
+});
+
+test('a reader that does not drain: combat past the hold limit becomes one gap, and congestedClose still ends it', () => {
+  let now = 0;
+  const h = burstRig({ clock: () => now, congestedCloseMs: 30_000 });
+  try {
+    for (const frame of h.hub.answer) h.hub.emit(frame);
+    // Live combat keeps coming while the reader sits on its buffer: 8 more frames (cs 65..128).
+    for (let f = 0; f < 8; f += 1) h.hub.emit(events(Array.from({ length: 8 }, (_, i) => item(65 + f * 8 + i)), { cid: 150001 }));
+    now = 29_999; h.broker.sweepStale();
+    assert.equal(h.broker.viewers.size, 1);
+    now = 30_000; h.broker.sweepStale();
+    assert.equal(h.broker.viewers.size, 0, 'a reader that never drains is closed after congestedCloseMs');
+    assert.equal(h.broker.metrics.congestedClosed, 1);
+  } finally { h.close(); }
+});
+
+test('a slow reader past the hold limit: held frames in order, then one gap over exactly the excess', () => {
+  const h = burstRig();
+  try {
+    for (const frame of h.hub.answer) h.hub.emit(frame);
+    for (let f = 0; f < 8; f += 1) h.hub.emit(events(Array.from({ length: 8 }, (_, i) => item(65 + f * 8 + i)), { cid: 150001 }));
+    for (let i = 0; i < 50 && h.response.queue.length; i += 1) h.response.consume(1e9);
+    const frames = combatFrames(h.response);
+    const gaps = frames.filter(f => f.k === 'gap');
+    assert.equal(gaps.length, 1, JSON.stringify(gaps));
+    const shown = frames.filter(f => f.k === 'ev').flatMap(f => f.ev.map(e => e.cs));
+    assert.deepEqual(shown, Array.from({ length: gaps[0].from - 1 }, (_, i) => i + 1), 'held frames go out whole and in order');
+    assert.deepEqual([gaps[0].to, gaps[0].why], [128, 'SLOW_VIEWER']);
+    const held = shown.filter(cs => cs > 40); // what was written before the congestion is cs 1..40
+    assert.equal(held.length, 64, `exactly one Native replay is held: ${shown.length}`);
+    assert.equal(h.hub.calls.filter(c => c[0] === 'SUB').length, 1);
+  } finally { h.close(); }
+});
+
+test('epoch change while skipping: the gap covers only the new epoch, the client asks for a base itself', () => {
+  const other = '87654321-4321-4321-4321-cba987654321';
+  const skip = skipCombat(skipCombat(null, events([item(5), item(6), item(7)])),
+    events([item(1, { eventId: `${other}:1` }), item(2, { eventId: `${other}:2` })], { epoch: other }));
+  const frames = combatSkipFrames(skip);
+  assert.deepEqual(frames.map(f => [f.k, f.epoch, f.from, f.to]), [['gap', other, 1, 2]]);
+  const client = clientLog(150001);
+  client.feed([base({ replay: 0 }), events([item(1), item(2), item(3), item(4)]), ...frames, ...frames]);
+  assert.equal(client.rows.length, 4);
+  assert.equal(client.rebuilds(), 1, 'one base request for the new epoch, not one per frame');
+});
+
+test('hold limit: 64 events or 32 KiB, whichever comes first; once skipping, later frames join the gap (order kept)', () => {
+  assert.deepEqual({ ...COMBAT_HOLD }, { events: 64, bytes: 32768 });
+  const frame = (from, count) => events(Array.from({ length: count }, (_, i) => item(from + i)));
+  const shape = hold => heldCombatFrames(hold).map(f => f.k === 'gap' ? `gap ${f.from}-${f.to}` : f.ev.map(e => e.cs).join(','));
+  // Bytes: nine 1-event frames of 4000 B pass 32 KiB at the ninth.
+  let hold = null;
+  for (let cs = 1; cs <= 9; cs += 1) hold = holdCombat(hold, frame(cs, 1), 4000);
+  assert.deepEqual(shape(hold), ['1', '2', '3', '4', '5', '6', '7', '8', 'gap 9-9']);
+  // Events: 61 held, 8 more do not fit, 3 more would fit but must not jump ahead of the gap.
+  hold = null;
+  for (let cs = 1; cs <= 56; cs += 8) hold = holdCombat(hold, frame(cs, 8), 100);
+  hold = holdCombat(hold, frame(57, 5), 100);
+  hold = holdCombat(hold, frame(62, 8), 100);
+  hold = holdCombat(hold, frame(70, 3), 100);
+  assert.deepEqual(shape(hold).slice(-2), ['57,58,59,60,61', 'gap 62-72']);
+  // The newest base restarts the hold.
+  hold = holdCombat(hold, base({ replay: 1 }), 100);
+  hold = holdCombat(hold, events([item(1, { replay: true })]), 100);
+  assert.deepEqual(heldCombatFrames(hold).map(f => f.k), ['base', 'ev']);
 });
 
 test('N=500 slow viewers: SUB count equals connects, independent of drains', () => {
