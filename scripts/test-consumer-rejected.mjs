@@ -17,7 +17,8 @@ import { createAuctionClient } from '../ops/ro-stack/dashboard/auction-client.mj
 const root = fileURLToPath(new URL('..', import.meta.url));
 const vmContext = { setTimeout, clearTimeout };
 vmContext.globalThis = vmContext;
-runInNewContext(readFileSync(join(root, 'ops/ro-stack/dashboard/state-delta.js'), 'utf8'), vmContext);
+for (const file of ['state-delta.js', 'state-delta-commands.js']) // index.html order
+  runInNewContext(readFileSync(join(root, 'ops/ro-stack/dashboard', file), 'utf8'), vmContext);
 const id = '623e4567-e89b-42d3-a456-426614174000';
 const flush = async (n = 6) => { for (let i = 0; i < n; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
 const memory = () => { const m = new Map(); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };

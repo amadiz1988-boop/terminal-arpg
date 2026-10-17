@@ -22,3 +22,11 @@ test('b3: the job-change page renders CLOSED with the closed text, never as a re
   assert.match(read('job-change-ui.mjs'), /state === 'CLOSED'\) \{ notice\.textContent = String\(detail/);
   assert.ok(read('job-change-session.mjs').includes("this.update('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED)"));
 });
+
+test('state-delta-commands.js loads once, right after state-delta.js and before app.js (app.js skips a missing replay)', () => {
+  const html = read('index.html');
+  const at = (name) => html.indexOf(`src="/${name}?v=`);
+  assert.equal(html.split('src="/state-delta-commands.js?v=').length, 2);
+  assert.ok(at('state-delta.js') >= 0 && at('state-delta.js') < at('state-delta-commands.js') && at('state-delta-commands.js') < at('app.js'));
+  assert.match(html, /<script src="\/state-delta-commands\.js\?v=[\w-]+" defer><\/script>/);
+});

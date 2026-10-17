@@ -17,7 +17,8 @@ const ROUNDS = Number(args[args.indexOf('--rounds') + 1]) > 0 ? Number(args[args
 const CID = 7, AID = 8;
 const vmContext = { setTimeout, clearTimeout };
 vmContext.globalThis = vmContext;
-runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), vmContext);
+for (const file of ['state-delta.js', 'state-delta-commands.js']) // index.html order
+  runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8'), vmContext);
 const SD = vmContext.StateDelta;
 globalThis.StateDelta = SD; // consumer modules read globalThis.StateDelta.commands
 const { createHubReturn } = await import('../ops/ro-stack/dashboard/world-tree-return.mjs');
