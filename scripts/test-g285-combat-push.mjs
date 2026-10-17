@@ -411,7 +411,7 @@ test('combat held behind a recovery full that blocks again is held again and sen
     h.transport.emit(events([item(1)]));
     response.emit('drain'); // recovery full is accepted but blocks again; the held frame is held again
     assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
-    assert.deepEqual([...h.broker.viewers][0].combatHold.frames.map(f => f.ev[0].cs), [1]);
+    assert.deepEqual([...h.broker.viewers][0].combatHold.frames.map(f => f.event.ev[0].cs), [1]);
     response.write = function (frame) { this.frames.push(frame); return true; };
     response.emit('drain');
     const combat = response.frames.filter(f => f.includes('event: combat\n')).map(f => JSON.parse(f.match(/^data: (.+)$/m)[1]));

@@ -264,6 +264,20 @@ test('hold limit: 64 events or 8 full SSE frames, whichever comes first; past it
   for (let cs = 73; cs <= 96; cs += 8) hold = holdCombat(hold, frame(cs, 8), 100);
   assert.deepEqual(shape(hold).slice(0, 2), ['gap 1-32', '33,34,35,36,37,38,39,40']);
   assert.equal(shape(hold).at(-1), '89,90,91,92,93,94,95,96');
+  // The hold never goes past either limit after any push: 64 small frames, then big ones that each evict several.
+  hold = null;
+  for (let cs = 1; cs <= 64; cs += 1) hold = holdCombat(hold, frame(cs, 1), 100);
+  for (let cs = 65; cs <= 65 + 8 * 4; cs += 8) {
+    hold = holdCombat(hold, frame(cs, 8), 100);
+    assert.ok(hold.events <= COMBAT_HOLD.events, `hold.events=${hold.events}`);
+    assert.ok(hold.bytes <= COMBAT_HOLD.bytes, `hold.bytes=${hold.bytes}`);
+    assert.equal(heldCombatFrames(hold).filter(f => f.k === 'ev').flatMap(f => f.ev).length, hold.events);
+  }
+  assert.equal(shape(hold).at(-1), '97,98,99,100,101,102,103,104');
+  for (let cs = 1; cs <= 12; cs += 1) {
+    hold = holdCombat(hold, frame(200 + cs, 1), 4000);
+    assert.ok(hold.bytes <= COMBAT_HOLD.bytes, `hold.bytes=${hold.bytes}`);
+  }
   // The newest base restarts the hold and stays first: base, gap, newest.
   hold = holdCombat(hold, base({ replay: 1 }), 100);
   hold = holdCombat(hold, events([item(1, { replay: true })]), 100);
