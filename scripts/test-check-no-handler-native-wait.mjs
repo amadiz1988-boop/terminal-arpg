@@ -210,6 +210,164 @@ test('table 2: one more farm.waitCommand( (W injected into admin-rescue) is a ne
   assert.match(sites[0], /admin-rescue\.mjs::.*::call:farm\.waitCommand$/);
 });
 
+// ---- table 3 (review rv-276-r2 MAJOR-1 / MINOR-1): computed keys resolve, and what cannot be resolved fails closed ----
+// A computed key that is a constant resolves to its name; one that is not makes the member match every name. A value the
+// flow cannot know (a catch binding, the result of an unknown call, a member under an unknown key, a thrown value) is
+// never "known empty": calling it is a dynamic row, and a value that carries a wait (a function returning one, an object
+// holding one) is a row wherever it is handed on, thrown or stored. eval, Function and vm are recognised by value.
+const RESCUE_HELPER = (body) => ({ [HELPER]: `export async function handleRescue(deps) { ${body} }\n` });
+const FAIL_CLOSED = [
+  // computed keys (review U, U2-U5 and variants)
+  ['U computed key from a const', { body: "  const K = 'go'; const o = { [K]: waitForCommandResult };\n  await o.go();" }, [`${S}handle::call:o\\.go$`]],
+  ['U2 dispatch table with computed keys, unknown key', { top: "const STOP = 'stop', START = 'start';",
+    body: '  const table = { [STOP]: waitForCommandResult, [START]: noop };\n  await table[name]();' }, [`${S}handle::call:table\\[name\\]$`]],
+  ['U3 class static method under a computed const key', { top: "const K = 'go';\nclass Svc { static [K]() { return waitForCommandResult(); } }", body: '  await Svc.go();' },
+    [`${S}handle::call:Svc\\.go$`]],
+  ['U4 computed key from an unknown value, computed call', { body: '  const K = name; const o = { [K]: waitForCommandResult };\n  await o[K]();' }, [`${S}handle::call:o\\[K\\]$`]],
+  ['U5 Symbol key', { body: '  const K = Symbol(); const o = { [K]: waitForCommandResult };\n  await o[K]();' }, [`${S}handle::call:o\\[K\\]$`]],
+  ['computed key from a template literal', { body: '  const o = { [`go`]: waitForCommandResult };\n  await o.go();' }, [`${S}handle::call:o\\.go$`]],
+  ['computed key from a string concatenation', { body: "  const o = { ['g' + 'o']: waitForCommandResult };\n  await o.go();" }, [`${S}handle::call:o\\.go$`]],
+  ['computed key from a template with a const part', { top: "const P = 'g';", body: '  const o = { [`${P}o`]: waitForCommandResult };\n  await o.go();' }, [`${S}handle::call:o\\.go$`]],
+  ['computed method name', { top: "const K = 'go';", body: '  const o = { [K]() { return waitForCommandResult(); } };\n  await o.go();' }, [`${S}handle::call:o\\.go$`]],
+  ['computed getter name', { top: "const K = 'go';", body: '  const o = { get [K]() { return waitForCommandResult; } };\n  await o.go();' }, [`${S}handle::call:o\\.go$`]],
+  ['class instance method under an unknown key, called through this[k]', { top:
+    'const K = Symbol();\nclass Svc { [K]() { return waitForCommandResult(); } run() { return this[K](); } }\nconst svc = new Svc();', body: '  await svc.run();' },
+  [`${S}handle::call:svc\\.run$`]],
+  ['class static method under a Symbol key', { top: 'const SYM = Symbol();\nclass Svc { static [SYM]() { return waitForCommandResult(); } }', body: '  await Svc[SYM]();' },
+    [`${S}handle::call:Svc\\[SYM\\]$`]],
+  ['element access with a const key', { body: "  const K = 'go'; const o = { go: waitForCommandResult, no: noop };\n  await o[K]();" }, [`${S}handle::call:o\\[K\\]$`]],
+  ['element access with a computed const key', { body: "  const o = { go: waitForCommandResult };\n  await o[`g${'o'}`]();" }, [`${S}handle::call:o\\[`]],
+  ['computed key in destructuring', { body: "  const K = 'go'; const { [K]: f } = { go: waitForCommandResult };\n  await f();" }, [`${S}handle::call:f$`]],
+  ['an object with a wait under an unknown key handed to another module', { top: "import { handleRescue } from './fixture-helper.mjs';",
+    body: '  await handleRescue({ [name]: waitForCommandResult });', extra: RESCUE_HELPER('return deps.go(1);') }, [`${S}handle::pass:handleRescue#0$`]],
+  ['an object with a wait under a const computed key handed on, called by name there', { top: "import { handleRescue } from './fixture-helper.mjs';\nconst K = 'go';",
+    body: '  await handleRescue({ [K]: waitForCommandResult });', extra: RESCUE_HELPER('return deps.go(1);') },
+  [`${S}handle::pass:handleRescue#0$`, 'fixture-helper\\.mjs::handleRescue::call:deps\\.go$']],
+  ['member stored under an unknown key', { body: '  deps[name] = waitForCommandResult;\n  await deps[name]();' }, [`${S}handle::escape:deps\\[name\\]=$`]],
+  // values that cannot be known (review D, A, C and variants)
+  ['D catch binding of a thrown wait', { body: "  try { throw waitForCommandResult; } catch (e) { await e({}, 1, 2, 'c'); }" },
+    [`${S}handle::escape:throw$`, `${S}handle::dynamic:e$`]],
+  ['catch binding destructured', { body: '  try { throw { f: waitForCommandResult }; } catch ({ f }) { await f(); }' }, [`${S}handle::escape:throw$`, `${S}handle::dynamic:f$`]],
+  ['thrown in a helper, called from the catch binding in the handler', { top: 'function boom() { throw waitForCommandResult; }',
+    body: '  try { boom(); } catch (e) { await e(); }' }, [`${S}boom::escape:throw$`, `${S}handle::dynamic:e$`]],
+  ['Promise.reject of the wait', { body: '  await Promise.reject(waitForCommandResult).catch((e) => e());' }, [`${S}handle::pass:Promise\\.reject#0$`]],
+  ['A thunk via a parameter, its result aliased then called', { top: 'function run(get) { const f = get(); return f({}, 1, 2, "c"); }',
+    body: '  await run(() => waitForCommandResult);' }, [`${S}handle::pass:run#0$`, `${S}run::dynamic:f$`]],
+  ['thunk handed on by name', { top: 'const getW = () => waitForCommandResult;\nfunction run(get) { const f = get(); return f(); }', body: '  await run(getW);' },
+    [`${S}handle::pass:run#0$`, `${S}run::dynamic:f$`]],
+  ['thunk returning a factory of the wait, handed to a timer', { body: '  setTimeout(() => () => waitForCommandResult, 0);' }, [`${S}handle::pass:setTimeout#0$`]],
+  ['object method returning the wait, handed to an unknown member', { body: '  await deps.run({ get() { return waitForCommandResult; } });' }, [`${S}handle::pass:deps\\.run#0$`]],
+  ['C factory injected in an object, other module', { top: "import { handleRescue } from './fixture-helper.mjs';",
+    body: '  await handleRescue({ make: () => waitForCommandResult });', extra: RESCUE_HELPER('const s = deps.make(); return s(1);') },
+  [`${S}handle::pass:handleRescue#0$`, 'fixture-helper\\.mjs::handleRescue::dynamic:s$']],
+  ['function returning the wait stored on a member', { body: '  deps.get = () => waitForCommandResult;\n  await deps.get()();' }, [`${S}handle::escape:deps\\.get=$`]],
+  ['indirect reference: member under an unknown key of an unknown object', { body: '  const f = deps[name];\n  await f();' }, [`${S}handle::dynamic:f$`]],
+  ['indirect reference: result of an unknown call', { body: '  const f = deps.pick(name);\n  await f();' }, [`${S}handle::dynamic:f$`]],
+  ['indirect reference: awaited result of an unknown call', { body: '  const f = await deps.load();\n  await f();' }, [`${S}handle::dynamic:f$`]],
+  ['indirect reference: alias of an alias of an unknown call result', { body: '  const g = deps.pick(name); const f = flag ? g : noop;\n  await f();' }, [`${S}handle::dynamic:f$`]],
+  ['indirect reference in a helper module that imports a wait', { top: "import { viaGet } from './fixture-helper.mjs';", body: '  await viaGet(deps.get);',
+    extra: { [HELPER]: `${WAIT_IMPORT}\nexport function viaGet(get) { const f = get(); return f(); }\nexport const unused = waitForCommandResult;\n` } },
+  ['fixture-helper\\.mjs::viaGet::dynamic:f$']],
+  // eval, Function and vm by value; createRequire (review E, F, G, H, S)
+  ['E aliased eval', { body: "  const e = eval; await e('waitForCommandResult()');" }, [`${S}handle::dynamic:e$`]],
+  ['F globalThis.eval', { body: "  await globalThis.eval('waitForCommandResult()');" }, [`${S}handle::dynamic:globalThis\\.eval$`]],
+  ['G vm.runInThisContext', { top: "import vm from 'node:vm';", body: "  await vm.runInThisContext('waitForCommandResult()');" }, [`${S}handle::dynamic:vm\\.runInThisContext$`]],
+  ['vm named import under another name', { top: "import { runInThisContext as run } from 'vm';", body: "  await run('waitForCommandResult()');" }, [`${S}handle::dynamic:run$`]],
+  ['vm.Script then runInThisContext', { top: "import * as vm from 'node:vm';", body: "  await new vm.Script('waitForCommandResult()').runInThisContext();" },
+    [`${S}handle::dynamic:new vm\\.Script$`]],
+  ['S aliased Function constructor', { body: "  const F = Function; const g = new F('return 1'); await g();" }, [`${S}handle::dynamic:new F$`]],
+  ['Function through a function constructor property', { body: "  await (() => null).constructor('return 1')();" }, [`${S}handle::dynamic:`]],
+  ['H createRequire', { top: "import { createRequire } from 'node:module';\nconst req = createRequire(import.meta.url);", body: "  await req('./fixture-cjs.cjs').settle(1);",
+    extra: { 'ops/ro-stack/fixture-cjs.cjs': "const q = require('./persistent-agent/stat-command-queue.mjs');\nexports.settle = (x) => q.waitForCommandResult({}, 1, 2, x);\n" } },
+  [`${S}handle::dynamic:req$`]],
+  ['createRequire through the module namespace', { top: "import * as mod from 'module';", body: "  await mod.createRequire(import.meta.url)('./fixture-cjs.cjs').settle(1);" },
+    [`${S}handle::dynamic:mod\\.createRequire\\(import\\.meta\\.url\\)$`]],
+  ['eval in a module without any wait, reached from the handler (code can import anything)', { top: "import { runCode } from './fixture-helper.mjs';",
+    body: "  await runCode('1');", extra: { [HELPER]: 'export function runCode(s) { return eval(s); }\n' } }, ['fixture-helper\\.mjs::runCode::dynamic:eval$']],
+];
+// The gate of the principle: an unresolvable call fails closed when its module or its import graph has a wait. A module
+// that neither has nor imports one can only receive a wait through a call argument or a store, which is a row there.
+const FAIL_CLOSED_CONTROLS = [
+  ['indirect call in a module with no wait in its import graph, handed nothing that waits', { top: "import { viaGet } from './fixture-helper.mjs';",
+    body: '  await viaGet(noop);', extra: { [HELPER]: 'export function viaGet(get) { const f = get(); return f(); }\n' } }],
+  ['computed keys on a closed table without waits', { top: "const A = 'a';", body: '  const table = { [A]: plain, [name]: noop };\n  table[name]();' }],
+  ['a function returning a plain value handed on', { body: '  setTimeout(() => plain, 0);\n  await deps.run({ get() { return plain; } });' }],
+  ['a thrown error that is not a wait', { body: "  try { throw new Error('x'); } catch (e) { response.setHeader('x', String(e)); }" }],
+];
+
+test('table 3: computed keys and every value the flow cannot know fail closed (fixture trees)', () => {
+  assert.ok(guard);
+  const misses = [];
+  for (const [label, spec, expected] of FAIL_CLOSED) {
+    const sites = unexpectedSites(fixture(spec));
+    for (const pattern of expected) if (!sites.some(site => new RegExp(pattern).test(site))) misses.push(`${label}: no row ${pattern} in [${sites.join(' | ')}]`);
+  }
+  assert.deepEqual(misses, []);
+});
+
+test('table 3 controls: a module with no wait in its import graph, closed tables and plain values are no row', () => {
+  assert.ok(guard);
+  const found = FAIL_CLOSED_CONTROLS.map(([label, spec]) => [label, unexpectedSites(fixture(spec))]).filter(([, sites]) => sites.length);
+  assert.deepEqual(found, []);
+});
+
+// Real tree (review R1-R4 and the hand-made waits around the two seeds: the result-wake subscription and a promise that
+// resolves on a relay / result-wake event).
+const REAL_FAIL_CLOSED = [
+  ['R1 the result-wake primitive: subscribe().wait()', 'const sub = persistentAgentResultWake.subscribe(2); await sub.wait(12000); sub.close();', `${R}call:sub\\.wait$`],
+  ['R1 the same, chained', 'await persistentAgentResultWake.subscribe(2).wait(12000);', `${R}call:persistentAgentResultWake\\.subscribe\\(2\\)\\.wait$`],
+  ['a promise resolved by a relay event (hand-made live-revision wait)',
+    'await new Promise((resolve) => { stateSseBroker.relay?.onEvent((event) => { if (Number(event?.cid) === 2) resolve(true); }); });', `${R}call:new Promise$`],
+  ['a promise resolved by a result wake', 'await new Promise((resolve) => persistentAgentResultWake.listen(resolve));', `${R}call:new Promise$`],
+  ['R2 thunk via a parameter', 'const viaGet = (g) => { const f = g(); return f(account, 2, "c"); }; await viaGet(() => waitForResetCommand);', `${R}pass:viaGet#0$`],
+  ['R3 computed key from a const', 'const K = "go"; const o = { [K]: waitForResetCommand }; await o.go(account, 2, "c");', `${R}call:o\\.go$`],
+  ['R4 catch binding', 'try { throw queueCanaryAutomation; } catch (e) { await e(account, null, { action: "stop" }); }', `${R}escape:throw$`],
+  ['dispatch table with computed keys', 'const table = { ["stop"]: queueCanaryAutomation }; await table[url.searchParams.get("a")](account, null, {});',
+    `${R}call:table\\[url\\.searchParams\\.get\\("a"\\)\\]$`],
+];
+test('table 3: the real tree, the review cases and the hand-made waits around the seeds are new rows', () => {
+  assert.ok(guard);
+  const misses = [];
+  for (const [label, statement, pattern] of REAL_FAIL_CLOSED) {
+    const sites = result(edit(tree(), DASH, intoKafra(statement))).unexpected.map(site => site.site);
+    if (!sites.some(site => new RegExp(pattern).test(site))) misses.push(`${label}: no row ${pattern} in [${sites.join(' | ')}]`);
+  }
+  assert.deepEqual(misses, []);
+});
+
+// ---- review rv-276-r2 MINOR-2: a row is one call, not a count of equal texts in a scope ----
+const RESET_STOP_WAIT = '      const stopped = await waitForResetCommand(account, charId, stop.commandId);\n';
+const RESET_PRIOR_WAIT = '      return { command: await waitForResetCommand(account, charId, commandId),\n';
+const RESET_COMMAND = '    const command = await queueOwnershipCommand(account, charId, {\n';
+test('review MINOR-2: removing one wait and adding another in the same scope is one new row and one stale row', () => {
+  assert.ok(guard);
+  const swap = edit(tree(), DASH, text => {
+    assert.ok(text.includes(RESET_STOP_WAIT) && text.includes(RESET_COMMAND));
+    return text.replace(RESET_STOP_WAIT, "      const stopped = { status: 'CONFIRMED' };\n")
+      .replace(RESET_COMMAND, `    await waitForResetCommand(account, charId, state.revision);\n${RESET_COMMAND}`);
+  });
+  const outcome = result(swap);
+  assert.deepEqual(outcome.unexpected.map(site => site.site), [`${DASH}::queueCharacterReset::call:waitForResetCommand`]);
+  assert.deepEqual(outcome.stale.map(row => row.site), [`${DASH}::queueCharacterReset::call:waitForResetCommand`]);
+});
+test('review MINOR-2: the same call text moved into another branch is one new row and one stale row', () => {
+  assert.ok(guard);
+  const moved = edit(tree(), DASH, text => {
+    assert.ok(text.includes(RESET_PRIOR_WAIT) && text.includes(RESET_COMMAND));
+    return text.replace(RESET_PRIOR_WAIT, '      return { command: prior,\n')
+      .replace(RESET_COMMAND, `    if (state.revision) await waitForResetCommand(account, charId, commandId);\n${RESET_COMMAND}`);
+  });
+  const outcome = result(moved);
+  assert.equal(outcome.unexpected.length, 1, outcome.unexpected.map(site => `${site.site} ${site.at}`).join('\n'));
+  assert.equal(outcome.stale.length, 1, outcome.stale.map(row => `${row.site} ${row.at}`).join('\n'));
+});
+test('review MINOR-2: every allowlist row names one call (no two rows share site and position)', () => {
+  assert.ok(guard);
+  const keys = allowlist().entries.map(row => `${row.site}|${row.at}`);
+  assert.ok(allowlist().entries.every(row => typeof row.at === 'string'), 'every row has its position text');
+  assert.equal(new Set(keys).size, keys.length);
+});
+
 // ---- the allowlist ----
 test('the real tree passes: every wait reached from a handler is on the allowlist and every row still exists', () => {
   assert.ok(guard);
