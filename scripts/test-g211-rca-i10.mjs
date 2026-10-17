@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createTeleportLock} from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
 import {createHubReturn, hubReturnPendingKey} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
-import {createWorldMapTeleportPresentation, waitForTravelAuthority} from '../ops/ro-stack/dashboard/world-map-teleport-presentation.mjs';
+import {createWorldMapTeleportPresentation} from '../ops/ro-stack/dashboard/world-map-teleport-presentation.mjs';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
@@ -68,17 +68,30 @@ test('I-10 actual app onStage exits busy on failed, arrived and dispose, retaini
     assert.deepEqual(lock.reasons, ['service-entry']);
   }
 });
+function appAuthorityWaiter(commands) {
+  const context = {AbortController, StateDelta: {commands}, fetch: async () => ({ok: true, json: async () => ({player: {}})})};
+  const api = runInNewContext(`let lastState = null, farmMapAvailabilityData = null, farmMapAvailabilityLoadedAt = 0;
+    const pushedStateWaiters = new Set(); let worldMapTravelLifetime = new AbortController();
+    ${extract('settlePushedStateWaiters')}
+    ${extract('pushedPlayerView')}
+    async ${extract('waitForWorldMapAuthority')}
+    ({wait: waitForWorldMapAuthority, waiters: pushedStateWaiters, settle: settlePushedStateWaiters,
+      push(map) {lastState = {derived: {map}};}})`, context);
+  return api;
+}
 test('I-10 terminal command immediately ends app busy without arrival, reads or clearing other holders', async () => {
   for (const status of ['FAILED', 'REJECTED', 'CANCELLED']) {
     const {presentation:p, $, lock} = await appPresentation();
     p.open(); p.beginSubmission(); p.preflightAccepted({mapId:'g8l_hub'});
-    const waiters = new Set(); let receive, accepted;
-    const pending = waitForTravelAuthority({predicate: () => false, timeoutMs:1000,
-      command:{commandId:'travel-1'}, getPlayer:()=>({currentMap:'prt_fild08'}), waiters,
-      commands:{wait(id, options) {assert.equal(id, 'travel-1'); accepted = options.until;
-        return new Promise(resolve => {receive = resolve;});}}});
+    let receive, accepted, waitOptions;
+    const waiter = appAuthorityWaiter({wait(id, options) {assert.equal(id, 'travel-1'); accepted = options.until; waitOptions = options;
+      return new Promise(resolve => {receive = resolve;});}});
+    waiter.push('prt_fild08');
+    const pending = waiter.wait(() => false, 1000, {commandId:'travel-1'});
+    const waiters = waiter.waiters;
     const row = {commandId:'travel-1', status, reasonCode:'NATIVE_REFUSED'};
     assert.equal(accepted(row), true);
+    assert.equal(waitOptions.timeoutMs, null);
     receive(row);
     await assert.rejects(pending, error => {p.failed(error); return /NATIVE_REFUSED/.test(error.message);});
     assert.equal($('#layout').inert, false);
@@ -89,18 +102,18 @@ test('I-10 terminal command immediately ends app busy without arrival, reads or 
   assert.match(app, /300000 : 30000,\s*result.command\)/);
 });
 test('I-10 pending or unknown result keeps busy until authoritative arrival, terminal or dispose', async () => {
-  const waiters = new Set(); let player = {currentMap:'old'}, accept;
-  const pending = waitForTravelAuthority({predicate: ({player}) => player.currentMap === 'g8l_hub',
-    timeoutMs:1000, command:{commandId:'original'}, getPlayer:()=>player, waiters,
-    commands:{wait(_id, {until}) {accept=until; return Promise.resolve(null);}}});
+  let accept;
+  const waiter = appAuthorityWaiter({wait(_id, {until}) {accept=until; return Promise.resolve(null);}});
+  waiter.push('old');
+  const pending = waiter.wait(({player}) => player.currentMap === 'g8l_hub', 1000, {commandId:'original'});
   await Promise.resolve();
   assert.equal(accept({status:'ACCEPTED'}), false);
   assert.equal(accept({status:'FAILED', reasonCode:'SUPPLY_RESTART_RETRY_REQUIRED'}), false);
-  assert.equal(waiters.size, 1);
-  player = {currentMap:'g8l_hub'};
-  for (const check of waiters) check();
-  assert.equal(await pending, player);
-  assert.equal(waiters.size, 0);
+  assert.equal(waiter.waiters.size, 1);
+  waiter.push('g8l_hub');
+  waiter.settle();
+  assert.equal((await pending).player.currentMap, 'g8l_hub');
+  assert.equal(waiter.waiters.size, 0);
 });
 
 test('I-10 settled failed presentation releases only hub-return and retains ambiguous command identity', async () => {
