@@ -1,3 +1,14 @@
+## 2026-10-17 10:35:49 +08:00 | 開始（MERGE START #230）| G8L-211 C-1 世界地圖傳送遮罩最多 3 秒
+- 執行者：桌面 Claude 專案管家 model=claude-opus-5-5（使用者 2026-10-17 授權管家自行合併；本次使用者指示「先修 MINOR-1、再審、乾淨才合併」）。
+- Linear 任務：G8L-211。
+- 工作內容：以 merge commit 合併 PR #230 到 main（git merge-tree --write-tree + commit-tree，一般 push）。
+- 分支與 SHA：fix/G8L-211-c1-overlay-cap head 135a14bed3a8d08d84629dc042a3dda80d8a4002；origin/main 34753a62c07b653afa94321691b1da9ef9b6557e（已是 head 祖先）；merge-tree 無衝突，tree 34969b02f757299ae94975d296e262a1dcfddd77（= head tree）。
+- 審查：第一輪 Claude CLI sonnet medium FINDINGS（MINOR×1，E:\codex-task-data\rv-web-230-20261017\REPORT.md）→ 修正 135a14bed（E:\codex-task-data\g211-c1\fix-minor1-20261017\STATUS.md）→ 第二輪 Claude CLI opus high VERDICT=CLEAN（E:\codex-task-data\rv-web-230-r2-20261017\REPORT.md，含 5/5 變異測試被抓到）。
+- 測試（135a14bed）：test:g211-notify 427/0/2、c1-overlay-cap 23/0/0、rca-i10 6/0/0、snapback 4/0/0、state-delta client+takeover 18/0/0、no-poll PASS。真瀏覽器、真 Native 重連未跑。審查另記 test-world-map-teleport-presentation／test-rainbow-world-map 各 1 項 FAIL，為 origin/main 既有失敗，非本 PR 造成。
+- 部署：無，本批不部署。
+- 下一步：合併後寫 RESULT。
+- 待決策：#222／#230 部署時機。
+
 ## 2026-10-17 10:23:48 +08:00 | 完成 | G8L-211 C-1 #230 與新 main（含 #222）整合
 - Linear 任務：G8L-211。
 - 工作內容：Claude CLI（model=claude-sonnet-5-5 effort=medium；Codex gpt-6.1-sol 啟動即 429 失敗、未動任何檔，改派）在原 C1 工作樹 merge origin/main 34753a62，解 app.js 三處傳送等待衝突（保留 C-1 鎖頁 3 秒／晚到拒絕處理，吸收 main 傳 command 與 CANCELLED 終態），並在 main 新增的 scripts/test-g211-rca-i10.mjs 補沙盒 stub（無 app 行為變動）。
