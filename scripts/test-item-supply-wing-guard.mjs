@@ -1,6 +1,7 @@
 // G8L-211 P-IR-0: Butterfly Wing (602) and Fly Wing (601) are refused while supplying, at the server layer,
 // with one shared check (dashboard/supply-travel-guard.js) that the button layer will also call. Offline:
-// the real queueItemAction / publicErrorMessage source runs under node:vm; no Dashboard, SQL or runtime.
+// the real queueItemAction / publicErrorMessage source runs under node:vm on the real relay mirror and push read
+// model (no mocked snapshot); no Dashboard, SQL or runtime.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -9,6 +10,9 @@ import { createItemActionAdmission, createPlayerCommandCap } from '../ops/ro-sta
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
+import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import { FakeTransport } from './g211-notify-fixtures.mjs';
 
 // Loaded dynamically so a missing module is a behavioural FAIL per case, not a crash of the whole file.
 await import('../ops/ro-stack/dashboard/supply-travel-guard.js').catch(() => {});
@@ -33,16 +37,41 @@ const body = (error, status = error.statusCode) => codedErrorBody(error, status,
 const TEXT = '補給中，完成後再操作';
 const account = { accountId: 1, characterId: 2 };
 
-// queueItemAction with the push mirror phase as the only phase input; records every queued command.
-function itemHarness({ itemId = 602, phase = 'SUPPLY', supplyPhase, mode = 'AUTO_FARM', inventoryIndex = 3 } = {}) {
+// Review r2 MAJOR-1: the server snapshot is never mocked. Native frames go through the real relay mirror
+// (mergeFields) and the real push read model, in push order, exactly as dashboard.mjs wires them.
+function serverReadModel(frames, cid = account.characterId) {
+  const transport = new FakeTransport();
+  const relay = new PaNotifyRelay({ transport, clock: () => 1000, setTimer: () => ({}), clearTimer: () => {} });
+  const model = createPushReadModel({ mirror: id => relay.mirror(id) });
+  relay.onEvent(event => model.accept(event));
+  relay.subscribe(cid);
+  frames.forEach((f, n) => transport.emit({ v: 1, t: n ? 'delta' : 'full', cid, epoch: 'e1', seq: n + 1, ts: 1, f }));
+  return model;
+}
+// The browser side of the same frames: the real StateDelta client and the title bar label.
+function browserState(frames, cid = account.characterId) {
+  let state = { derived: {}, running: false };
+  const client = globalThis.StateDelta.createDeltaClient({ getState: () => state, fullState() {}, reconnect() {}, flashSupply() {},
+    apply(patch) { state = { ...state, ...patch, derived: { ...state.derived, ...patch.derived } }; } });
+  frames.forEach((f, n) => client.handle(n ? 'delta' : 'full', { cid, epoch: 'e1', seq: n + 1, f }));
+  return state;
+}
+// One supply frame after the phase full: supplyPhase undefined sends none, null ends the cycle.
+const supplyFrames = (phase, supplyPhase) =>
+  [{ phase }, ...(supplyPhase === undefined ? [] : [{ supply: supplyPhase === null ? null : { phase: supplyPhase } }])];
+
+// queueItemAction reading the real push read model; records every queued command.
+function itemHarness({ itemId = 602, phase = 'SUPPLY', supplyPhase, frames = supplyFrames(phase, supplyPhase),
+  mode = 'AUTO_FARM', inventoryIndex = 3 } = {}) {
   const commands = [];
   let revision = 8;
-  const item = { itemId, inventoryIndex, inventoryGeneration: 44 };
+  const slot = inventoryIndex === null ? { id: itemId, n: 1 } : { i: inventoryIndex, id: itemId, n: 1 };
+  const model = serverReadModel([{ ...frames[0], inv: { gen: 44, d: [slot] } }, ...frames.slice(1)]);
   const context = vm.createContext({ HttpError, Number, Set, Map, Date,
     ...(guard ? { isSupplyTravelBlocked: guard.isSupplyTravelBlocked, isSupplyTravelItemBlocked: guard.isSupplyTravelItemBlocked,
       SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT } : {}),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', instanceId: () => 'test',
-    currentCharacterLiveSnapshot: async () => ({ serverAgentReadModel: true, runtimePhase: phase, supplyPhase, inventory: [item] }),
+    currentCharacterLiveSnapshot: async () => model.snapshot(account),
     findInventoryEntry: rows => rows[0], equipmentRestriction: () => null,
     farmOperations: createFarmOperationLifecycle(), pendingRelocations: new Map(), relocationRequests: new Set(),
     readPersistedRelocation: async () => null,
@@ -183,6 +212,44 @@ test('(e) supplyPhase leg: button, server and title bar agree for every phase x 
       const error = await refused(itemHarness({ itemId, phase, supplyPhase, mode: 'PERSISTENT_IDLE' }));
       assert.equal(error?.publicCode === 'SUPPLY_IN_PROGRESS', button, `server ${itemId} ${label}`);
     }
+  }
+});
+
+// Review r2 MAJOR-1: the same Native frames, in the same order, reach the title bar (browser StateDelta) and the
+// server check (relay mirror + push read model). Both sides must hold the same phase and supplyPhase and the wing
+// answer must equal the title bar 補給中.
+const SEQUENCES = [
+  ['supply delta after an AUTO_FARM full (reviewer case)', [{ phase: 'AUTO_FARM' }, { supply: { phase: 'SUPPLY', stage: 'mapRoute' } }], true],
+  ['stage-only supply delta (stage -> SUPPLY)', [{ phase: 'AUTO_FARM', cycles: { supply: 1 } }, { supply: { stage: 'buyAuto', item: 501, amount: 10 } }], true],
+  ['supply delta after an IDLE full', [{ phase: 'IDLE' }, { supply: { phase: 'RETURN_TO_FARM' } }], true],
+  ['an unrelated delta keeps the supply', [{ phase: 'AUTO_FARM' }, { supply: { phase: 'SUPPLY' } }, { hp: [5, 10] }], true],
+  ['phase itself is a supply phase', [{ phase: 'SUPPLY', supply: { phase: 'SUPPLY' } }, { phase: 'RETURN_TO_FARM' }], true],
+  ['AUTO_FARM pushed again ends the supply', [{ phase: 'AUTO_FARM' }, { supply: { stage: 'buyAuto' } }, { phase: 'AUTO_FARM', cycles: { supply: 2 } }], false],
+  ['supply null ends the supply', [{ phase: 'AUTO_FARM' }, { supply: { phase: 'SUPPLY' } }, { supply: null }], false],
+  ['phase and supply in one delta: phase AUTO_FARM wins', [{ phase: 'AUTO_FARM' }, { phase: 'AUTO_FARM', supply: { phase: 'SUPPLY' } }], false],
+  ['full with AUTO_FARM and a supply object', [{ phase: 'AUTO_FARM', supply: { phase: 'SUPPLY' } }], false],
+  ['supply delta without phase or stage', [{ phase: 'AUTO_FARM' }, { supply: { phase: 'SUPPLY' } }, { supply: { item: 501 } }], false],
+  ['DEATH supply stage shows 待機中', [{ phase: 'AUTO_FARM' }, { supply: { phase: 'DEATH_RETURN' } }], false],
+];
+
+test('(e) same frames, same data: server read model and title bar agree on phase, supplyPhase and 補給中', async () => {
+  for (const [name, frames, supplying] of SEQUENCES) {
+    const browser = browserState(frames).derived;
+    const server = serverReadModel(frames).snapshot(account);
+    assert.equal(server.runtimePhase, browser.runtimePhase, `phase: ${name}`);
+    assert.equal(server.supplyPhase ?? null, browser.supplyPhase ?? null, `supplyPhase: ${name}`);
+    assert.equal(afkStatusLabel(browserState(frames)) === '補給中', supplying, `title bar: ${name}`);
+    assert.equal(guard?.isSupplyTravelBlocked(browser.runtimePhase, browser.supplyPhase), supplying, `button: ${name}`);
+    for (const itemId of [601, 602]) {
+      const h = itemHarness({ itemId, frames, mode: 'PERSISTENT_IDLE' });
+      const error = await refused(h);
+      assert.equal(error?.publicCode === 'SUPPLY_IN_PROGRESS', supplying, `server ${itemId}: ${name}`);
+      if (supplying) assertSupplyRefusal(error, h.commands);
+    }
+    // An ordinary item is never refused by the supply check.
+    const potion = itemHarness({ itemId: 501, frames });
+    await potion.run();
+    assert.deepEqual(potion.commands.map(c => c.action), ['use_item'], `potion: ${name}`);
   }
 });
 
