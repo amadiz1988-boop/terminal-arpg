@@ -1,3 +1,11 @@
+## 2026-10-17 11:58:34 +08:00 | 完成（RESULT Native #63）| G8L-211 C-3 agent_mode 變化推送 已合併
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5。
+- Linear 任務：G8L-211。
+- 結果：ghost-island-rathena PR #63 以 merge commit 合進 Native main：6bd533ae0eb431c3d2e6e21688ae3fd82cbcd105 → b608719948760f6024533272f50bcfa27f7551b4（parents 6bd533ae + 1ce8e3b5，tree 1d5764e0 = PR head tree）。推送前 ls-remote 核對 main／head 一致，推送後 ls-remote main = b6087199。
+- MERGE START：control-log 8cc7a2a5。
+- 部署：無。Native main 已含 #60、#61、#62、#63，正式機仍為 map 7b35c385，都未部署。
+- 下一步：Web 端讀 f.mode（另案）；Native 部署排程待使用者決定。
+
 ## 2026-10-17 11:58:02 +08:00 | 開始（MERGE START Native #63）| G8L-211 C-3 agent_mode 變化推送到網頁
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5（使用者授權中控自行合併）。
 - Linear 任務：G8L-211。
