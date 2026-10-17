@@ -25,8 +25,8 @@ test('unauthenticated non-admin surface is rejected before producer', () => {
   const start = dashboard.indexOf('async function handleAdminFixtureNavigationRequest');
   const end = dashboard.indexOf('async function handleDashboardRequest', start);
   const region = dashboard.slice(start, end);
-  // G8L-211: verified admin identity, never the Host header.
-  assert.ok(region.includes("if (!adminActorFromRequest(request))"));
+  // G8L-211: tool route (design v3 §2.0-2): direct loopback + local admin token, never Host or an Access JWT.
+  assert.ok(region.includes("if (!adminAuth.tool(request))"));
   assert.ok(!region.includes('isAdminSurfaceHost('));
   assert.ok(region.includes("error: 'admin_auth_required'"));
 });

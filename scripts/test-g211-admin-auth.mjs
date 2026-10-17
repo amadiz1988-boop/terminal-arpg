@@ -60,7 +60,7 @@ function region(start, end) {
   assert.ok(from >= 0 && to > from, `dashboard region ${start}`);
   return dashboard.slice(from, to);
 }
-function dashboardAuth(overrides = {}) {
+function dashboardAuth(overrides = {}, { source: extraSource = '', exports = '', globals = {} } = {}) {
   const fetcher = certsFetch();
   const actorStart = dashboard.indexOf('function adminActorFromRequest(');
   const wiring = dashboard.indexOf('const cloudflareAccess = createCloudflareAccessVerifier(');
@@ -68,23 +68,29 @@ function dashboardAuth(overrides = {}) {
   const actor = dashboard.slice(actorFrom, dashboard.indexOf('async function assertSupportSessionDispatchActive(', actorFrom));
   const fixtureLine = region('const adminTestFixtureTransportContext =', '\n');
   const source = region('const adminSurfaceHosts =', 'async function serveFile(') +
-    region('function loopbackRequest(', 'function publicErrorMessage(') + actor + '\n' + fixtureLine + '\n' +
-    region('function adminRecoveryTransportContext(', 'async function grantNativeQuarantineRecovery(') +
+    region('function loopbackRequest(', 'function publicErrorMessage(') +
+    region('function developerRegistrationAllowed(', '// First Google or Discord') + actor + '\n' + fixtureLine + '\n' +
+    region('function adminRecoveryTransportContext(', 'async function grantNativeQuarantineRecovery(') + extraSource +
     '\n({ adminActorFromRequest, adminTestFixtureTransportContext, adminRecoveryTransportContext,' +
+    ` developerRegistrationAllowed, ${exports}` +
     ' resolve: typeof adminAuth === "undefined" ? async () => null : r => adminAuth.resolve(r) })';
   return runInNewContext(source, {
     process: { env: { ...env, ...overrides } }, normalizeSupportActor, directLoopbackRequest,
-    createAdminTestFixtureContext: crSupply.createAdminTestFixtureContext, adminTokenGate: createAdminTokenGate(),
+    createAdminTestFixtureContext: crSupply.createAdminTestFixtureContext,
+    createAdminRecoveryContext: crSupply.createAdminRecoveryContext,
+    isAdminToolRoute: auth?.isAdminToolRoute, directLocalRequest: auth?.directLocalRequest,
+    adminTokenGate: createAdminTokenGate(),
     clientAddress: r => r.socket.remoteAddress, createAdminAuth: auth?.createAdminAuth,
     createCloudflareAccessVerifier: () => auth.createCloudflareAccessVerifier({ env: { ...env, ...overrides },
       fetchImpl: fetcher.fetchImpl }),
+    ...globals,
   });
 }
 async function admitted(req, overrides) {
   const wired = dashboardAuth(overrides);
   await wired.resolve(req);
   return { actor: wired.adminActorFromRequest(req), fixture: wired.adminTestFixtureTransportContext(req),
-    recovery: wired.adminRecoveryTransportContext(req) };
+    recovery: wired.adminRecoveryTransportContext(req), registration: wired.developerRegistrationAllowed(req) };
 }
 const denied = result => {
   assert.equal(result.actor, null);
@@ -113,11 +119,13 @@ test('right token only over a direct loopback socket (not the tunnel, not remote
   denied(await admitted(request('localhost:8788', { token: LOCAL_TOKEN, address: '192.0.2.1' })));
 });
 
-test('valid Cloudflare Access JWT through the tunnel → CLOUDFLARE_ACCESS_EDGE', async () => {
+test('valid Cloudflare Access JWT through the tunnel → CLOUDFLARE_ACCESS_EDGE on human routes only', async () => {
   const result = await admitted(request('admin.g8land.com', { tunnel: true, assertion: jwt() }));
   assert.equal(result.actor, 'CLOUDFLARE_ACCESS_EDGE');
-  assert.equal(result.fixture?.authMethod, 'CLOUDFLARE_ACCESS_EDGE');
   assert.equal(result.recovery?.context, 'ADMIN_TRANSPORT');
+  assert.equal(result.recovery?.authMethod, 'CLOUDFLARE_ACCESS_EDGE');
+  // Design v3 §2.0-2: tool routes (test fixtures, CR supply, fixture navigation) never take a JWT.
+  assert.equal(result.fixture, null);
 });
 
 test('fake signature / expired / wrong aud / wrong iss / alg none JWT → 403', async () => {
@@ -165,6 +173,7 @@ test('admin fixture-navigation with forged Host → 403 before the producer', as
   const fetcher = certsFetch();
   const ctx = runInNewContext(wired, {
     process: { env }, normalizeSupportActor, directLoopbackRequest, adminTokenGate: createAdminTokenGate(),
+    directLocalRequest: auth?.directLocalRequest,
     clientAddress: r => r.socket.remoteAddress, createAdminAuth: auth?.createAdminAuth,
     createCloudflareAccessVerifier: () => auth.createCloudflareAccessVerifier({ env, fetchImpl: fetcher.fetchImpl }),
     recordRolloutEvent: async () => {}, sql: async () => '', console,
@@ -180,7 +189,17 @@ test('admin fixture-navigation with forged Host → 403 before the producer', as
     assert.equal(output.pop()?.status, 403);
   }
   assert.equal(calls.length, 0);
-  const allowed = request('admin.g8land.com', { tunnel: true, assertion: jwt() });
+  // Review n-1: fixture navigation is a tool route. A valid Access JWT, or the right token
+  // with a non-localhost Host, is refused; only direct loopback + token + localhost passes.
+  for (const refused of [request('admin.g8land.com', { tunnel: true, assertion: jwt() }),
+    request('play.g8land.com', { token: LOCAL_TOKEN }), request('admin.g8land.com', { token: LOCAL_TOKEN })]) {
+    refused.method = 'POST';
+    await ctx.resolve(refused);
+    assert.equal(await ctx.handle(url, refused, {}), true);
+    assert.equal(output.pop()?.status, 403, refused.headers.host);
+  }
+  assert.equal(calls.length, 0);
+  const allowed = request('127.0.0.1:8788', { token: LOCAL_TOKEN });
   allowed.method = 'POST';
   await ctx.resolve(allowed);
   await ctx.handle(url, allowed, {});
@@ -372,4 +391,160 @@ test('admin static pages: case, trailing dot and double slash do not skip the id
     assert.equal(await anonymous(path, {}, request('play.g8land.com')), false, path);
   }
   assert.equal(await admin('/admin/server-ops.html', {}, request('admin.g8land.com')), true);
+});
+
+// ---- Design v3 §2.0-2: tool routes take only direct loopback + local token + localhost Host ----
+
+const TOOL_PATHS = ['/api/admin/test-fixture/command', `/api/admin/test-fixture/command/${randomUUID()}`,
+  '/api/admin/test-fixture/m1-acceptance', `/api/admin/test-fixture/m1-acceptance/${randomUUID()}`,
+  '/api/admin/test-fixture/cr-supply-config', '/api/admin/test-identity', '/api/admin/test-identity/purge',
+  '/api/admin/test-identity/runs/abc/stream', '/api/admin/characters/150105/agent/fixture-navigation'];
+const HUMAN_PATHS = ['/api/admin/characters/150105/agent/recover', '/api/admin/support-sessions',
+  '/api/admin/web-experience/observatory', '/api/admin/test-fixtures', '/api/admin/roster'];
+
+test('tool routes: a valid Access JWT never passes; human recovery still takes it', async () => {
+  const viaAccess = await admitted(request('admin.g8land.com', { tunnel: true, assertion: jwt() }));
+  assert.equal(viaAccess.actor, 'CLOUDFLARE_ACCESS_EDGE');
+  assert.equal(viaAccess.recovery?.authMethod, 'CLOUDFLARE_ACCESS_EDGE');
+  assert.equal(viaAccess.fixture, null, 'tool context refuses CLOUDFLARE_ACCESS_EDGE');
+  // The fixture context itself refuses a JWT identity even if a caller hands one over.
+  const toolContext = crSupply.createAdminTestFixtureContext({ adminAuthFromRequest: () =>
+    ({ actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' }) });
+  assert.equal(toolContext({ headers: { host: 'localhost' } }), null);
+});
+
+test('tool routes: right token over direct loopback still needs a localhost Host (deny-only)', async () => {
+  for (const host of ['play.g8land.com', 'admin.g8land.com', 'evil.example:8788', 'localhost.evil.example',
+    '127.0.0.1.nip.io', 'localhost:8788@evil.example', '']) {
+    const result = await admitted(request(host, { token: LOCAL_TOKEN }));
+    assert.equal(result.fixture, null, `tool context refuses Host ${JSON.stringify(host)}`);
+    // Human routes: Host grants nothing and refuses nothing; the token is the authority.
+    assert.equal(result.recovery?.authMethod, 'LOCAL_ADMIN_TOKEN', host);
+  }
+  for (const host of ['localhost', 'localhost:8788', '127.0.0.1', '127.0.0.1:8788', '[::1]:8788', 'LOCALHOST:8788']) {
+    const result = await admitted(request(host, { token: LOCAL_TOKEN }));
+    assert.equal(result.fixture?.authMethod, 'LOCAL_ADMIN_TOKEN', host);
+  }
+  denied(await admitted(request('localhost:8788', { token: LOCAL_TOKEN, tunnel: true })));
+  denied(await admitted(request('localhost:8788', { token: 'wrong-token' })));
+});
+
+test('tool routes: every test-fixture / test-identity / fixture-navigation path is classified', () => {
+  need();
+  assert.equal(typeof auth.isAdminToolRoute, 'function');
+  for (const path of TOOL_PATHS) assert.equal(auth.isAdminToolRoute(path), true, path);
+  for (const path of HUMAN_PATHS) assert.equal(auth.isAdminToolRoute(path), false, path);
+  // The dashboard entry refuses every tool path without the tool identity, after the JWT
+  // is resolved and before any tool handler runs (future test-identity routes included).
+  const handler = region('async function handleDashboardRequest(', 'const dashboardServer = createServer(');
+  const gate = handler.indexOf('isAdminToolRoute(url.pathname) && !adminAuth.tool(request)');
+  assert.ok(gate > 0, 'entry gate on isAdminToolRoute');
+  assert.ok(handler.indexOf('await adminAuth.resolve(request)') < gate);
+  assert.ok(gate < handler.indexOf('handleAdminFixtureNavigationRequest(url, request, response)'));
+  assert.ok(gate < handler.indexOf('handleAdminTestFixtureCommand(url, request, response)'));
+  assert.ok(gate < handler.indexOf('handleCrSupplyConfigTest(url, request, response)'));
+});
+
+function fixtureCommandHandler() {
+  const transportCalls = [], output = [];
+  const fakeTransport = () => ({
+    submit: async (...args) => { transportCalls.push(['submit', ...args]); return { status: 202, body: {} }; },
+    result: async (...args) => { transportCalls.push(['result', ...args]); return { status: 200, body: {} }; },
+  });
+  const wired = dashboardAuth({}, {
+    source: '\n' + region('async function handleAdminTestFixtureCommand(', 'async function createSupportSession(')
+      .replaceAll('import.meta.url', JSON.stringify(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url).href)),
+    exports: 'handle: handleAdminTestFixtureCommand,',
+    globals: { json: (_r, status, body) => output.push({ status, body }), fixtureTransportEnabled: () => true,
+      readFile: async () => JSON.stringify(registry), createTestFixtureCommandTransport: fakeTransport,
+      createM1AcceptanceFixtureTransport: fakeTransport, requestBody: async () => ({}), randomUUID, console, URL,
+      sql: async () => '', escapeSql: String, recordRolloutEvent: async () => {},
+      grantNativeTestFixtureCommand: async () => {}, notifyPersistentAgentCommand: () => {} },
+  });
+  return { wired, transportCalls, output };
+}
+
+test('GM result GET and M1 submit/result with a valid Access JWT → 403 before the transport', async () => {
+  const routes = [['POST', '/api/admin/test-fixture/command'],
+    ['GET', `/api/admin/test-fixture/command/${randomUUID()}?fixtureRole=TEST_SUPERUSER`],
+    ['POST', '/api/admin/test-fixture/m1-acceptance'], ['GET', `/api/admin/test-fixture/m1-acceptance/${randomUUID()}`]];
+  for (const [method, path] of routes) {
+    const { wired, transportCalls, output } = fixtureCommandHandler();
+    const url = new URL(`https://admin.g8land.com${path}`);
+    for (const refused of [request('admin.g8land.com', { tunnel: true, assertion: jwt() }),
+      request('play.g8land.com', { token: LOCAL_TOKEN })]) {
+      refused.method = method;
+      await wired.resolve(refused);
+      assert.equal(await wired.handle(url, refused, {}), true);
+      assert.equal(output.pop()?.status, 403, `${method} ${path} via ${refused.headers.host}`);
+    }
+    assert.equal(transportCalls.length, 0, path);
+    const local = request('127.0.0.1:8788', { token: LOCAL_TOKEN });
+    local.method = method;
+    await wired.resolve(local);
+    await wired.handle(url, local, {});
+    assert.ok([200, 202].includes(output.pop()?.status), path);
+    assert.equal(transportCalls.length, 1, path);
+  }
+});
+
+test('fixture transports refuse CLOUDFLARE_ACCESS_EDGE themselves (defense in depth)', async () => {
+  const access = { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
+    authMethod: 'CLOUDFLARE_ACCESS_EDGE', sessionId: randomUUID() };
+  const grants = [];
+  const transport = createTestFixtureCommandTransport({
+    sql: async statement => /is_test/.test(statement) ? '2000164\t1' : '',
+    escapeSql: value => String(value).replaceAll("'", "''"), registry, audit: async () => {},
+    nativeGrant: async grant => grants.push(grant), wake: () => {},
+  });
+  const submitted = await transport.submit({ fixtureRole: 'TEST_SUPERUSER', command: 'heal' }, access);
+  assert.equal(submitted.status, 403);
+  assert.deepEqual(grants, []);
+  const read = await transport.result(randomUUID(), 'TEST_SUPERUSER', access);
+  assert.equal(read.status, 403);
+  // CR supply: a JWT context never reaches a config read or write.
+  const target = crSupply.CR_SUPPLY_TARGETS.TEST_PLAYER;
+  const { state, deps } = supplyDeps(target, true);
+  let reads = 0;
+  const cr = crSupply.createCrSupplyConfigTestTransport({ ...deps,
+    readConfig: async (...args) => { reads++; return deps.readConfig(...args); } });
+  for (const method of ['GET', 'POST']) {
+    const result = await cr.request({ method, adminContext: { context: 'ADMIN_TRANSPORT',
+      actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' },
+    body: method === 'GET' ? { role: 'TEST_PLAYER' } : { role: 'TEST_PLAYER', operation: 'PREPARE',
+      requestId: randomUUID(), expectedRevision: state.config.revision, settings: { minAmount: 50, buy: { 501: 200 } } } });
+    assert.equal(result.status, 403, method);
+  }
+  assert.equal(reads, 0);
+  assert.equal(state.saves, 0);
+});
+
+test('M1 acceptance fixture on a non-is_test TEST_PLAYER row → 403, no Native grant', async () => {
+  const { createM1AcceptanceFixtureTransport } = await import('../ops/ro-stack/test-fixture-command.mjs');
+  const grants = [];
+  const transport = createM1AcceptanceFixtureTransport({
+    sql: async statement => /is_test/.test(statement) ? '2000163\t0\t5' : '',
+    escapeSql: value => String(value).replaceAll("'", "''"), registry, audit: async () => {},
+    nativeGrant: async grant => grants.push(grant), wake: () => {},
+  });
+  const result = await transport.submit({ profile: 'M1_FLY_SUPPLY_V1' }, { context: 'ADMIN_TRANSPORT',
+    actorAdminId: 'developer-admin', authMethod: 'LOCAL_ADMIN_TOKEN', sessionId: randomUUID() });
+  assert.equal(result.status, 403);
+  assert.deepEqual(grants, []);
+});
+
+test('developer registration exemption: Host neither grants nor survives a tunnel (PR #273 item 7)', async () => {
+  // Forged Admin Host: from a remote address, through the tunnel, or on a direct loopback
+  // socket whose Host is not localhost (DNS rebinding) → no exemption.
+  for (const req of [request('admin.g8land.com', { address: '192.0.2.1' }), request('admin.g8land.com', { tunnel: true }),
+    request('admin.g8land.com'), request('play.g8land.com'), request('localhost:8788', { tunnel: true }),
+    request('admin.g8land.com', { tunnel: true, assertion: 'x.y.z' })])
+    assert.equal((await admitted(req)).registration, false, JSON.stringify(req.headers));
+  // A really local request, the local admin token, or a verified Access JWT keep it.
+  assert.equal((await admitted(request('localhost:8788'))).registration, true);
+  assert.equal((await admitted(request('127.0.0.1:8788'))).registration, true);
+  assert.equal((await admitted(request('play.g8land.com', { token: LOCAL_TOKEN }))).registration, true);
+  assert.equal((await admitted(request('admin.g8land.com', { tunnel: true, assertion: jwt() }))).registration, true);
+  assert.doesNotMatch(region('function developerRegistrationAllowed(', '// First Google or Discord'),
+    /isAdminSurfaceHost|headers\.host/);
 });

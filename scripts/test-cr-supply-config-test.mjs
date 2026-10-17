@@ -7,7 +7,9 @@ import { CR_SUPPLY_TARGETS, createCrSupplyConfigTestTransport, createCrSupplyCon
   createAdminTestFixtureContext } from '../ops/ro-stack/cr-supply-config-test.mjs';
 import { defaultCanonicalConfig, clone, validateCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
-const admin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
+// G8L-211 design v3 §2.0-2: the CR route is a tool route (direct loopback + local admin token only).
+const admin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'developer-admin', authMethod: 'LOCAL_ADMIN_TOKEN' };
+const accessAdmin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
 process.on('uncaughtException', error => {
   console.error(JSON.stringify({ result: 'FAIL', layer: 'SOURCE_SYNTHETIC', error: String(error.message).slice(0, 400) }));
   process.exit(1);
@@ -75,7 +77,7 @@ for (const role of ['TEST_PLAYER']) {
   eq((await f.call(f.prepare())).status, 200);
 }
 const denied = fixture();
-for (const context of [null, {}, { ...admin, supportSessionId: randomUUID() }, { ...admin, authMethod: 'PLAYER' }])
+for (const context of [null, {}, { ...admin, supportSessionId: randomUUID() }, { ...admin, authMethod: 'PLAYER' }, accessAdmin])
   eq((await denied.call(denied.prepare(), { adminContext: context })).status, 403);
 eq((await denied.call(denied.prepare(), { supportSession: true })).status, 403);
 eq((await denied.call(denied.prepare(), { originAllowed: false })).status, 403);
@@ -167,7 +169,8 @@ try {
 } finally { await rm(temp, { recursive: true, force: true }); }
 // Exercise the actual route with server-resolved Admin authority, never a player session.
 const ctx = createAdminTestFixtureContext({ adminAuthFromRequest: r => r.identity ?? null });
-const access = { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
+const access = { actorAdminId: 'developer-admin', authMethod: 'LOCAL_ADMIN_TOKEN' };
+const jwtIdentity = { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
 const routed = fixture(), output = [], route = createCrSupplyConfigTestRoute({ ...routed.deps,
   enabled: () => true,
   resolveAdminContext: ctx, requestBody: async r => r.body,
@@ -178,7 +181,10 @@ eq(output.pop().status, 403);
 // G8L-211: the Admin Host header alone is not an identity.
 await route(url, { method: 'POST', headers: { host: 'admin.g8land.com' }, body: routed.prepare() }, {});
 eq(output.pop().status, 403); eq(routed.state.saves, 0);
-await route(url, { method: 'POST', headers: { host: 'admin.g8land.com' }, identity: access, body: routed.prepare() }, {});
+// A verified Access JWT is a human identity: tool routes refuse it.
+await route(url, { method: 'POST', headers: { host: 'admin.g8land.com' }, identity: jwtIdentity, body: routed.prepare() }, {});
+eq(output.pop().status, 403); eq(routed.state.saves, 0);
+await route(url, { method: 'POST', headers: { host: '127.0.0.1:8788' }, identity: access, body: routed.prepare() }, {});
 eq(output.pop().status, 200);
 // The HTTP entry stays closed until the existing generic fixture flag is exactly 1.
 const priorFlag = process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;

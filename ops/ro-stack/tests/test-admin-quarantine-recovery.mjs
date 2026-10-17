@@ -11,6 +11,7 @@ import {
 } from '../dashboard/admin-quarantine-recovery.mjs';
 import { createRescueAudit, createAdminRescueRoute } from '../dashboard/admin-rescue.mjs';
 import { createAdminTestFixtureContext } from '../cr-supply-config-test.mjs';
+import * as crSupply from '../cr-supply-config-test.mjs';
 import { createAdminAuth, createCloudflareAccessVerifier } from '../admin-access-auth.mjs';
 import { createAdminTokenGate } from '../web-auth-throttle.mjs';
 import { normalizeSupportActor } from '../support-session.mjs';
@@ -240,18 +241,21 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   const contextEnd = dashboard.indexOf('async function grantNativeQuarantineRecovery(', contextStart);
   assert.ok(hostStart >= 0 && hostEnd > hostStart && loopbackEnd > loopbackStart &&
     actorEnd > actorStart && fixtureEnd > fixtureStart && contextStart >= 0 && contextEnd > contextStart);
-  const contextFor = runInNewContext(
+  const wired = runInNewContext(
     dashboard.slice(hostStart, hostEnd) + dashboard.slice(loopbackStart, loopbackEnd) +
-      dashboard.slice(actorStart, actorEnd) +
-      '\nconst adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminAuthFromRequest: request => adminAuth.identity(request) });\n' +
+      dashboard.slice(actorStart, actorEnd) + '\n' +
+      dashboard.slice(fixtureStart, dashboard.indexOf('\n', fixtureStart)) + '\n' +
       dashboard.slice(contextStart, contextEnd) +
-      '\nadminRecoveryTransportContext',
+      '\n({ adminRecoveryTransportContext, adminTestFixtureTransportContext })',
     { process: { env: { RO_ADMIN_HOSTS: 'admin.g8land.com',
       RO_LOCAL_ADMIN_ACTOR_ID: 'developer-admin', RO_LOCAL_ADMIN_TOKEN: 'fixture-token' } },
-    normalizeSupportActor, createAdminTestFixtureContext, directLoopbackRequest, adminTokenGate: createAdminTokenGate(),
+    normalizeSupportActor, createAdminTestFixtureContext, createAdminRecoveryContext: crSupply.createAdminRecoveryContext,
+    directLoopbackRequest,
+    adminTokenGate: createAdminTokenGate(),
     createAdminAuth, createCloudflareAccessVerifier: () => createCloudflareAccessVerifier({ env: {} }), console,
     clientAddress: (request) => request.socket.remoteAddress },
   );
+  const contextFor = wired.adminRecoveryTransportContext;
   const request = (host, token = null, address = '127.0.0.1') => ({
     headers: { host, ...(token ? { 'x-ro-local-admin-token': token } : {}) },
     socket: { remoteAddress: address },
@@ -263,7 +267,12 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   assert.equal(contextFor(request('localhost:8788', 'fixture-token'))?.authMethod, 'LOCAL_ADMIN_TOKEN');
   assert.equal(contextFor(request('127.0.0.1:8788', 'fixture-token'))?.actorAdminId, 'developer-admin');
   assert.equal(contextFor(request('localhost:8788', 'fixture-token', '192.0.2.1')), null);
+  // Recovery is a human route: Host neither grants nor refuses, the token is the authority.
   assert.equal(contextFor(request('play.g8land.com', 'fixture-token'))?.authMethod, 'LOCAL_ADMIN_TOKEN');
+  // Tool routes (design v3 §2.0-2) also refuse a non-localhost Host (DNS rebinding), even with the token.
+  assert.equal(wired.adminTestFixtureTransportContext(request('play.g8land.com', 'fixture-token')), null);
+  assert.equal(wired.adminTestFixtureTransportContext(request('127.0.0.1:8788', 'fixture-token'))?.authMethod,
+    'LOCAL_ADMIN_TOKEN');
   assert.equal(contextFor({ ...request('localhost:8788', 'fixture-token'), headers: { host: 'localhost:8788',
     'x-ro-local-admin-token': 'fixture-token', 'cf-ray': 'tunnel' } }), null);
   assert.equal(contextFor(request('admin.evil.example')), null);

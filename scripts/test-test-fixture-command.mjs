@@ -10,8 +10,9 @@ import {
 } from '../ops/ro-stack/test-fixture-command.mjs';
 
 const registry = JSON.parse(await readFile(new URL('../docs/project-control/canonical-test-fixtures.json', import.meta.url)));
-const admin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
-  sessionId: randomUUID(), authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
+// G8L-211 design v3 §2.0-2: test-fixture routes are tool routes (local admin token only).
+const admin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'developer-admin',
+  sessionId: randomUUID(), authMethod: 'LOCAL_ADMIN_TOKEN' };
 const id = randomUUID();
 const request = { fixtureRole: 'TEST_SUPERUSER', command: 'warp', arguments: 'prontera 150 150' };
 const admitted = normalizeTestFixtureCommand(request, registry, admin, id);
@@ -53,6 +54,8 @@ assert.equal(normalizeTestFixtureCommand({ ...request, groupId: 99 }, registry, 
 assert.equal(normalizeTestFixtureCommand({ ...request, adminSessionId: randomUUID() }, registry, admin, randomUUID()).status, 422);
 assert.equal(normalizeTestFixtureCommand({ ...request, arguments: 'prontera\n@kickall' }, registry, admin, randomUUID()).status, 422);
 assert.equal(normalizeTestFixtureCommand(request, { identities: [] }, admin, randomUUID()).status, 403);
+assert.equal(normalizeTestFixtureCommand(request, registry, { ...admin, actorAdminId: 'CLOUDFLARE_ACCESS_EDGE',
+  authMethod: 'CLOUDFLARE_ACCESS_EDGE' }, randomUUID()).status, 403);
 assert.equal(normalizeTestFixtureCommand({ fixtureRole: 'TEST_SUPERUSER', command: 'kickall' }, registry, admin, randomUUID()).ok, true);
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'REJECTED', reasonCode: 'test_fixture_command_scope_denied' }).state, 'COMMAND_NOT_ALLOWED');
 assert.equal(testFixtureCommandResult({ action: 'test_fixture_atcommand', status: 'REJECTED', reasonCode: 'atcommand_permission_denied' }).state, 'DENIED');
@@ -119,7 +122,7 @@ for (const role of ['TEST_SUPERUSER', 'TEST_PLAYER']) {
   assert.equal(fake.events[0].errorCode, 'heal');
   assert.equal(fake.events[0].commandId, fake.queued.requestId);
   assert.equal(fake.events[0].charId, fake.queued.charId);
-  assert.equal(fake.grants[0].adminAuthMethod, 'CLOUDFLARE_ACCESS_EDGE');
+  assert.equal(fake.grants[0].adminAuthMethod, 'LOCAL_ADMIN_TOKEN');
   assert.equal(fake.grants[0].adminSessionId, admin.sessionId);
   assert.ok(fake.statements.some((statement) => statement.includes("'test_fixture_atcommand'")));
   assert.ok(!fake.statements.some((statement) => statement.includes('groupId')));
@@ -187,7 +190,7 @@ assert.equal('adminSessionId' in result.body, false);
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 assert.match(dashboard, /nativeGrant: grantNativeTestFixtureCommand,\s*wake: notifyPersistentAgentCommand/);
 assert.match(dashboard, /const adminTestFixtureTransportContext = createAdminTestFixtureContext/);
-assert.match(dashboard, /if \(!adminContext \|\| \(\(isM1Submit \|\| m1ResultMatch\)/);
+assert.match(dashboard, /const adminContext = adminTestFixtureTransportContext\(request\);\s*if \(!adminContext\) \{/);
 assert.match(dashboard, /if \(await handleAdminTestFixtureCommand\(url, request, response\)\) return/);
 assert.match(dashboard, /fixtureTransportEnabled\(\(isM1Submit \|\| m1ResultMatch\) \? 'M1_ACCEPTANCE' : 'GENERIC'\)/);
 assert.ok(dashboard.indexOf("supportRequestContext && url.pathname.startsWith('/api/admin/')") <
@@ -208,7 +211,7 @@ assert.equal(adminContextFor(fixtureRequest('admin.g8land.com', { actorAdminId: 
 assert.equal(adminContextFor(fixtureRequest('127.0.0.1:8788',
   { actorAdminId: 'local-admin', authMethod: 'LOCAL_ADMIN_TOKEN' })).actorAdminId, 'local-admin');
 assert.equal(adminContextFor(fixtureRequest('admin.g8land.com',
-  { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' })).authMethod, 'CLOUDFLARE_ACCESS_EDGE');
+  { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' })), null);
 const grantStart = dashboard.indexOf('async function grantNativeTestFixtureCommand(normalized) {');
 const grantEnd = dashboard.indexOf('\n}', grantStart);
 assert.ok(grantStart > 0 && grantEnd > grantStart);
@@ -222,7 +225,7 @@ assert.equal(grantSql.length, 2);
 assert.match(grantSql[0], /CREATE TABLE IF NOT EXISTS web_admin_sessions/);
 assert.match(grantSql[1], /INSERT INTO web_admin_sessions/);
 assert.ok(grantSql[1].includes(admitted.adminSessionId));
-assert.ok(grantSql[1].includes("'CLOUDFLARE_ACCESS_EDGE'"));
+assert.ok(grantSql[1].includes("'LOCAL_ADMIN_TOKEN'"));
 await grant({ ...admitted, createdFrom: 'M1_ECONOMY_SETUP_V1' });
 assert.ok(grantSql.at(-1).includes("'M1_ECONOMY_SETUP_V1'"));
 assert.doesNotMatch(grantSql.join('\n'), /password|ro_session|cookie/i);
