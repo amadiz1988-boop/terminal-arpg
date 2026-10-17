@@ -44,7 +44,10 @@ const warmPage = snapshot(disk);
 // Restart storm: a fresh process (cold cache) receiving `pages` concurrent first loads over HTTP.
 const stormDisk = countingDisk();
 const storm = await loadServeFile({ source, root, webRoot, publicRoot, disk: stormDisk });
+const serverMs = [];
 const server = createServer((req, res) => {
+  const t0 = performance.now();
+  res.on('finish', () => serverMs.push(performance.now() - t0));
   void storm.serve(new URL(req.url, 'http://loopback').pathname, res, req).then(handled => {
     if (!handled) { res.writeHead(404); res.end(); }
   });
@@ -65,7 +68,7 @@ try {
   }));
 } finally { server.closeAllConnections(); await new Promise(done => server.close(done)); }
 const stormMs = performance.now() - started;
-latencies.sort((a, b) => a - b);
+latencies.sort((a, b) => a - b); serverMs.sort((a, b) => a - b);
 
 // Film Range playback: 10 x 1 MiB ranges of a 24 MiB mp4 (over a 16 MiB per-file cap).
 const filmRoot = await mkdtemp(join(tmpdir(), 'g211-static-film-'));
@@ -88,7 +91,9 @@ console.log('G211_P_STATIC_MEASUREMENT ' + JSON.stringify({
   coldPage, warmPage,
   storm: { pages, requests: latencies.length, wallMs: Math.round(stormMs),
     p50Ms: +percentile(latencies, 0.5).toFixed(2), p95Ms: +percentile(latencies, 0.95).toFixed(2),
-    p99Ms: +percentile(latencies, 0.99).toFixed(2), ...snapshot(stormDisk) },
+    p99Ms: +percentile(latencies, 0.99).toFixed(2),
+    serverP50Ms: +percentile(serverMs, 0.5).toFixed(2), serverP95Ms: +percentile(serverMs, 0.95).toFixed(2),
+    serverP99Ms: +percentile(serverMs, 0.99).toFixed(2), ...snapshot(stormDisk) },
   film,
   n1000: { diskReadsPerWarmPage: diskReadsPerPage(warmPage), bytesPerWarmPage: warmPage.readBytes + warmPage.streamBytes,
     diskReadsFor1000Pages: diskReadsPerPage(coldPage) + 999 * diskReadsPerPage(warmPage),

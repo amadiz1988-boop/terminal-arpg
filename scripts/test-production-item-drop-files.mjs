@@ -8,26 +8,28 @@ import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {test} from 'node:test';
 import {productionItemDropFile} from '../ops/ro-stack/production-item-drop-files.mjs';
+import {createStaticFileCache} from '../ops/ro-stack/dashboard/static-content.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(join(root, 'docs/control/G8L-236-production-payload.json')));
 const source = readFileSync(join(root, 'ops/ro-stack/dashboard.mjs'), 'utf8');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const safeTarget = source.match(/function safeTarget\(base, pathname\) \{[\s\S]*?\n\}/)[0];
-const serveFile = source.slice(source.indexOf('async function serveFile('), source.indexOf('async function serveMediaRange('));
+const serveFileStart = source.indexOf('async function serveFile(');
+const serveFile = source.slice(serveFileStart, source.indexOf('\n}', serveFileStart) + 2);
 const context = vm.createContext({root, webRoot: join(root, 'ops/ro-stack/dashboard'),
-  publicRoot: join(root, 'public'), productionItemDropFile, readFile,
+  publicRoot: join(root, 'public'), productionItemDropFile, readFile, staticFiles: createStaticFileCache(),
   normalize, join, relative, isAbsolute, extname, securityHeaders: {},
   isAdminSurfaceHost: request => request?.admin === true, adminActorFromRequest: () => null,
   mime: {'.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8'},
   serveServiceEntryMedia: () => false, serveRuntimeMapField: () => false,
   // serveFile delegates the 200 response to serveStaticContent (outside the sliced source).
-  serveStaticContent: (pathname, target, content, response, request, mimeMap, headers) => {
-    response.writeHead(200, {...headers, 'content-type': mimeMap[extname(target)] ?? 'application/octet-stream'});
-    response.end(content); return true;
+  serveStaticContent: (pathname, file, response, request, mimeMap, headers) => {
+    response.writeHead(200, {...headers, 'content-type': mimeMap[extname(file.target)] ?? 'application/octet-stream'});
+    response.end(file.content); return true;
   },
-  serveMediaRange: () => {throw new Error('unexpected media route');},
+  serveStaticRange: () => {throw new Error('unexpected media route');},
 });
 vm.runInContext(`${safeTarget}\n${serveFile}\nglobalThis.handler = serveFile;`, context);
 const urlFor = path => path.startsWith('public/') ? `/${path.slice(7)}` : `/${path.split('/').at(-1)}`;

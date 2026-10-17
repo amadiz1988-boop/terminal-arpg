@@ -8,10 +8,13 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
-import { serveStaticContent } from '../ops/ro-stack/dashboard/static-content.mjs';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+import { createStaticFileCache, fileFromBytes, serveStaticContent, serveStaticRange } from '../ops/ro-stack/dashboard/static-content.mjs';
 
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const ambient = await readFile(new URL('../ops/ro-stack/dashboard/login-ambient.js', import.meta.url), 'utf8');
+const dashboardFile = target => new URL('../ops/ro-stack/dashboard/' + target.split('/').at(-1), import.meta.url);
 export function loadStatic(source = dashboard) {
   const start = source.indexOf('async function serveFile(');
   const end = source.indexOf('\n}', start) + 2;
@@ -19,11 +22,14 @@ export function loadStatic(source = dashboard) {
     extname, root: '.', publicRoot: '/public', webRoot: '/dashboard',
     isAdminSurfaceHost: () => false, adminActorFromRequest: () => false,
     productionItemDropFile: () => null, safeTarget: (base, name) => base + '/' + name,
-    readFile: async target => readFile(new URL('../ops/ro-stack/dashboard/' + target.split('/').at(-1), import.meta.url)),
+    readFile: async target => readFile(dashboardFile(target)),
+    staticFiles: createStaticFileCache({ fs: { readFile: async target => readFile(dashboardFile(target)),
+      stat: async target => stat(dashboardFile(target)),
+      createReadStream: (target, options) => createReadStream(dashboardFile(target), options) } }),
     mime: { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html' },
     securityHeaders: { 'x-content-type-options': 'nosniff' },
     serveServiceEntryMedia: () => false, serveRuntimeMapField: () => false,
-    serveStaticContent: async (...args) => (await import('../ops/ro-stack/dashboard/static-content.mjs')).serveStaticContent(...args),
+    serveStaticContent, serveStaticRange,
   });
 }
 export function response() {
@@ -54,12 +60,13 @@ test('actual static handler permits short player script caching and conditional 
   const serve = loadStatic(), first = response();
   assert.equal(await serve('/game-background.js', first, { method: 'GET', headers: {} }), true);
   assert.equal(first.headers['cache-control'], 'public, max-age=300, must-revalidate');
-  assert.match(first.headers.etag, /^W\/"[a-f0-9]{64}"$/);
+  assert.match(first.headers.etag, /^"[a-f0-9]{64}"$/);
   const warm = response();
   await serve('/game-background.js', warm, { method: 'GET', headers: { 'if-none-match': first.headers.etag } });
   assert.equal(warm.status, 304); assert.equal(warm.body, undefined);
   const html = response(); await serve('/', html, { method: 'GET', headers: {} });
-  assert.equal(html.headers['cache-control'], 'no-store'); assert.equal(html.headers.etag, undefined);
+  // G8L-211 P-STATIC: HTML short cache = revalidate every time against its ETag.
+  assert.equal(html.headers['cache-control'], 'no-cache'); assert.match(html.headers.etag, /^"[a-f0-9]{64}"$/);
   assert.equal(html.headers['x-content-type-options'], 'nosniff');
   assert.equal(await serve('/admin/server-ops.js', response(), { headers: {} }), false);
 });
@@ -88,22 +95,25 @@ test('cache headers preserve Admin, images, maps, themes and HTML; validators tr
   const body = Buffer.from('same bytes'), mime = { '.js': 'text/javascript' };
   const serve = (path, headers = {}, content = body, method = 'GET') => {
     const result = response();
-    serveStaticContent(path, path, content, result, { method, headers }, mime, { 'x-frame-options': 'DENY' });
+    serveStaticContent(path, fileFromBytes(path, content), result, { method, headers }, mime, { 'x-frame-options': 'DENY' });
     return result;
   };
   for (const [path, policy] of [
-    ['/admin/private.js', 'no-store'], ['/index.html', 'no-store'],
-    ['/ro/client/ui/a.png', 'public, max-age=3600'], ['/ro/data/maps/a.json', 'no-store'],
+    ['/admin/private.js', 'no-store'], ['/index.html', 'no-cache'],
+    ['/ro/client/ui/a.png', 'public, max-age=3600'], ['/ro/data/maps/a.json', 'no-cache'],
     ['/assets/ui-themes/theme.jpg', 'public, max-age=86400'],
   ]) {
+    // G8L-211 P-STATIC: every non-Admin file carries a validator; Admin stays uncached.
     const result = serve(path, { 'if-none-match': '*' });
-    assert.equal(result.status, 200); assert.equal(result.headers['cache-control'], policy);
-    assert.equal(result.headers.etag, undefined); assert.equal(result.headers['x-frame-options'], 'DENY');
+    assert.equal(result.status, policy === 'no-store' ? 200 : 304, path);
+    assert.equal(result.headers['cache-control'], policy);
+    assert.equal(result.headers.etag === undefined, policy === 'no-store', path);
+    assert.equal(result.headers['x-frame-options'], 'DENY');
   }
   for (const path of ['/app.js', '/module.mjs', '/style.css', '/world-tree-v3b.png']) {
     const first = serve(path), tag = first.headers.etag;
     assert.equal(serve(path, { 'if-none-match': '"other", ' + tag }).status, 304);
-    assert.equal(serve(path, { 'if-none-match': tag.slice(2) }).status, 304);
+    assert.equal(serve(path, { 'if-none-match': 'W/' + tag }).status, 304);
     assert.equal(serve(path, { 'if-none-match': '*' }, body, 'HEAD').status, 304);
     assert.equal(serve(path, {}, body, 'HEAD').body, undefined);
     const changed = serve(path, { 'if-none-match': tag }, Buffer.from('changed bytes'));

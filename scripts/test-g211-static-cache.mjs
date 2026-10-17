@@ -109,11 +109,11 @@ test('memory is bounded: total cached bytes stay under the cap; files over the p
   assert.equal(disk.readFile, 0, 'an over-cap file is never read whole into memory');
   assert.equal(disk.streams, 1);
   // Least recently used goes first: refill past the cap and the oldest entry is the one dropped.
-  const { serve: serve2, disk: disk2, staticFiles: files2 } = await harness({ maxBytes: 3 * MiB + 64, maxEntryBytes: 4 * MiB });
+  const { serve: serve2, disk: disk2, staticFiles: files2 } = await harness({ maxBytes: 3 * MiB + 30, maxEntryBytes: 4 * MiB });
   await request(serve2, '/app.js'); await request(serve2, '/styles.css');
   await request(serve2, '/app.js');
   await request(serve2, '/film.mp4', { range: 'bytes=0-0' });
-  assert.ok(files2.stats().bytes <= 3 * MiB + 64);
+  assert.ok(files2.stats().bytes <= 3 * MiB + 30); // app.js 20 B + styles.css 16 B + film 3 MiB > cap
   disk2.reset();
   await request(serve2, '/app.js');
   assert.equal(reads(disk2), 0, 'recently used entry survives');

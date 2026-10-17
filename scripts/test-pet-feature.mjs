@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
 import { test } from 'node:test';
 import { petRouteDisabled, petPreferenceRequest, petsDisabledBody, petFeatureHtml } from '../ops/ro-stack/pet-feature.mjs';
-import { serveStaticContent } from '../ops/ro-stack/dashboard/static-content.mjs';
+import { createStaticFileCache, serveStaticContent } from '../ops/ro-stack/dashboard/static-content.mjs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const server = read('ops/ro-stack/dashboard.mjs');
@@ -88,13 +88,18 @@ test('preference route refuses pet-only writes, preserves pet data on mixed audi
   assert.match(write, /^INSERT INTO web_preferences/);
 });
 
-test('HTML is OFF before JS; static delivery supplies the server value and remains no-store', () => {
+test('HTML is OFF before JS; static delivery supplies the server value and revalidates every load', async () => {
   assert.match(html, /<html[^>]*data-pets-enabled="false"/);
   for (const enabled of [false, true]) assert.match(petFeatureHtml(Buffer.from(html), enabled).toString(),
     new RegExp(`data-pets-enabled="${enabled}"`));
   const response = { writeHead(status, headers) { this.status = status; this.headers = headers; }, end(body) { this.body = body; } };
-  serveStaticContent('/', 'index.html', Buffer.from(html), response, { method: 'GET', headers: {} }, { '.html': 'text/html' }, {});
-  assert.equal(response.status, 200); assert.equal(response.headers['cache-control'], 'no-store');
+  // G8L-211 P-STATIC: the cache applies the server value once at load; HTML is no-cache + ETag.
+  const fs = { readFile: async () => Buffer.from(html),
+    stat: async () => ({ isFile: () => true, size: html.length, mtimeMs: 1, ino: 1, mtime: new Date(1) }) };
+  const file = await createStaticFileCache({ fs }).load('index.html');
+  serveStaticContent('/', file, response, { method: 'GET', headers: {} }, { '.html': 'text/html' }, {});
+  assert.equal(response.status, 200); assert.equal(response.headers['cache-control'], 'no-cache');
+  assert.match(response.headers.etag, /^"[a-f0-9]{64}"$/);
   assert.match(response.body.toString(), new RegExp(`data-pets-enabled="${process.env.G8L_PETS_ENABLED === '1'}"`));
 });
 

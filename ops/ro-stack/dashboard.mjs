@@ -14,7 +14,7 @@ import {newCharacterSql}
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
-import {serveStaticContent} from './dashboard/static-content.mjs';
+import {createStaticFileCache, serveStaticContent, serveStaticRange} from './dashboard/static-content.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
@@ -9569,6 +9569,8 @@ function isAdminSurfaceHost(request) {
     .toLowerCase();
   return adminSurfaceHosts.has(host);
 }
+// G8L-211 P-STATIC: one bounded in-memory copy per static file; see static-content.mjs.
+const staticFiles = createStaticFileCache();
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
   if (pathname.startsWith('/admin/') &&
@@ -9591,41 +9593,14 @@ async function serveFile(pathname, response, request) {
     target = productionItemDropFile(root, pathname) ?? safeTarget(base, requested);
   if (!target) return false;
   try {
-    // Theme films are streamed in byte ranges; iOS Safari requires 206 for video.
-    if (extname(target).toLowerCase() === '.mp4') return await serveMediaRange(target, response, request);
-    const content = await readFile(target);
-    if (serveServiceEntryMedia(pathname, content, response, request, securityHeaders)) return true;
-    return serveStaticContent(pathname, target, content, response, request, mime, securityHeaders);
+    const file = await staticFiles.load(target);
+    if (extname(target).toLowerCase() === '.mp4')
+      return serveStaticRange(pathname, file, response, request, mime, securityHeaders);
+    if (file.content && serveServiceEntryMedia(pathname, file.content, response, request, securityHeaders)) return true;
+    return serveStaticContent(pathname, file, response, request, mime, securityHeaders);
   } catch {
     return await serveRuntimeMapField(pathname, response);
   }
-}
-async function serveMediaRange(target, response, request) {
-  const content = await readFile(target);
-  const size = content.length;
-  const headers = {
-    'content-type': mime['.mp4'],
-    'accept-ranges': 'bytes',
-    'cache-control': 'public, max-age=86400',
-    ...securityHeaders,
-  };
-  const match = /^bytes=(\d*)-(\d*)$/.exec(String(request?.headers?.range ?? '').trim());
-  if (!match || (!match[1] && !match[2])) {
-    response.writeHead(200, { ...headers, 'content-length': size });
-    response.end(content);
-    return true;
-  }
-  let start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
-  let end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
-  if (!(start <= end && start < size)) {
-    response.writeHead(416, { ...headers, 'content-range': `bytes */${size}` });
-    response.end();
-    return true;
-  }
-  response.writeHead(206, { ...headers, 'content-range': `bytes ${start}-${end}/${size}`,
-    'content-length': end - start + 1 });
-  response.end(content.subarray(start, end + 1));
-  return true;
 }
 function sessionCookie(token, request, maxAgeSeconds = 604800) {
   const secure =
