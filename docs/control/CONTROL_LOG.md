@@ -1,3 +1,7 @@
+## 2026-10-18 06:41:47 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #78 MERGED → 1ad30b05245dde87ee66091950c80d9149696c42
+
+head de0d56c7fb0466964eba9fd0131000357007b402（--match-head-commit）。
+
 ## 2026-10-18 06:41:35 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #78 @ de0d56c7fb0466964eba9fd0131000357007b402
 
 測試工具 P2（Native GM 允許表）：只作用 is_test=1；150069／150075 保護；社交隔離 0 SQL；GM 給道具白名單到 bonus 類型＋狀態＋目標參數（item_db 放行 24553→21218，含卡片欄／套裝）；傳送 mapflag 白名單。安全審查 4 輪：rv-n78→fix1→r2→fix2→r3→fix3→r4（MAJOR 結案、21218 件無漏網）→fix4 封住 3 個 0 件潛在寫法並 merge main。Actions 因額度不跑，以本機輸出把關。
