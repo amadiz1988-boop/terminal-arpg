@@ -7,7 +7,6 @@
 // reload are all gone). The session is validated once when the stream connects (dashboard.mjs route), never while it is open.
 // A frame is written only when the payload hash changes.
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { encodeSseEvent } from './combat-sse.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
@@ -15,43 +14,12 @@ import {
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
   rejectTaken, markTaken, checkSafetyNet, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay,
 } from './state-sse-helpers.mjs';
+export { StateSseRollout } from './state-sse-rollout.mjs';
 export {
   stateHash, mirrorFingerprint, validToken, freshestPosition, WAKE_HINT_TTL_MS,
   WAKE_HINT_GRACE_MS, diffBody, SAFETY_MISS_EVENT, SAFETY_KEYS, SAFETY_FIELD_PATHS,
   safetyMissLine, WAKE_POOL_HEADROOM, wakeLoadLimit, MAXIMUM_WAKE_LOADS,
 } from './state-sse-helpers.mjs';
-
-export class StateSseRollout {
-  constructor({ configPath, clock = Date.now, cacheMs = 1_000 } = {}) {
-    this.configPath = configPath;
-    this.clock = clock;
-    this.cacheMs = cacheMs;
-    this.cached = null;
-  }
-
-  async enabled() {
-    return (await this.settings()).enabled;
-  }
-
-  // Either switch disables the stream. There is no fingerprint transport.
-  async settings() {
-    const now = this.clock();
-    if (this.cached && now - this.cached.at < this.cacheMs) return this.cached.value;
-    let value = { enabled: true, delta: true, safetyNetMs: 5_000 };
-    try {
-      const file = JSON.parse(await readFile(this.configPath, 'utf8'));
-      const delta = file.delta !== false;
-      value = {
-        enabled: file.enabled !== false, delta, ...(file.commandSource !== undefined ? { commandSource: file.commandSource } : {}),
-        safetyNetMs: Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)),
-      };
-    } catch (error) {
-      if (error.code !== 'ENOENT') value = { enabled: false, delta: false, safetyNetMs: 5_000 };
-    }
-    this.cached = { at: now, value };
-    return value;
-  }
-}
 
 export class StateSseBroker {
   constructor({
@@ -242,7 +210,7 @@ export class StateSseBroker {
     this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null, combatBase });
     viewer.attaching = false;
     if (viewer.closed) return;
-    const terminal = this.relay.terminal(viewer.characterId);
+    const terminal = this.replayableGone(viewer.characterId);
     if (terminal) { viewer.gone = true; viewer.dirty = false; this.write(viewer, this.deltaFrame(terminal)); return; }
     const mirror = this.relay.mirror(viewer.characterId);
     const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
@@ -259,6 +227,11 @@ export class StateSseBroker {
     this.requireFull(viewer, last ? 'resume' : viewer.forceFull ? 'resubscribe' : 'connect');
     if (viewer.attachingFull || mirror) this.hotFull(viewer, viewer.attachingFull || mirror, viewer.wantFull);
     else this.relay.requestSnapshot(viewer.characterId, { connect: true });
+  }
+  // The relay's copy of Native's last gone, only while the hub is up. With the hub down Native cannot be reached: the
+  // viewer waits for the re-SUB answer (full or gone) and locks like a resident one (30 s rule), not unlocked by a cache.
+  replayableGone(characterId) {
+    return this.relay.healthy ? this.relay.terminal(characterId) : null;
   }
   detach(viewer) {
     if (!viewer.relayAttached) return;
@@ -290,8 +263,9 @@ export class StateSseBroker {
         viewer.congested = false;
         if (viewer.closed) return;
         const mirror = this.relay.mirror(viewer.characterId);
+        const terminal = viewer.gone && this.replayableGone(viewer.characterId);
         if (mirror) this.hotFull(viewer, mirror, 'drain');
-        else if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
+        else if (terminal) this.write(viewer, this.deltaFrame(terminal));
         else {
           this.requireFull(viewer, 'drain');
         }
@@ -354,7 +328,10 @@ export class StateSseBroker {
         // A Native full is forwarded without an API body or a follow-up read.
         this.hotFull(viewer, event, viewer.wantFull ?? event.reason);
       } else if (event.type === 'gone') {
+        // Native answered: the wait ends like a full (a viewer degraded while the hub was down must get heartbeats again).
+        if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'gone');
         viewer.gone = true; viewer.wantFull = null; viewer.dirty = false;
+        viewer.degraded = false; viewer.fullExpired = false;
         this.write(viewer, this.deltaFrame(event));
       } else if (event.type === 'reject') {
         this.requireFull(viewer, 'reject');
@@ -432,7 +409,8 @@ export class StateSseBroker {
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           // A pushed viewer is vouched for by the live hub mirror (no periodic reload keeps lastSuccessAt fresh).
-          const pushed = viewer.delta && this.relay?.healthy && mirror;
+          // So is a viewer whose character is not resident (gone): Native answered and sends the full itself later.
+          const pushed = viewer.delta && this.relay?.healthy && (mirror || viewer.gone);
           const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);
           if (vouched && !viewer.congested && !viewer.degraded) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }

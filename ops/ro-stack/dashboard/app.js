@@ -5272,6 +5272,13 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       stateDeltaClient?.handle('heartbeat', JSON.parse(event.data));
     } catch {}
   });
+  // A Native gone is not a disconnect: the stream is live and Native answered that the character is not on the map-server
+  // (NOT_RESIDENT: not loaded yet / map-server restarting; FORGET: logged out). Like roBrowser waiting for its map data: no
+  // lock, no resubscribe, no timer and no read; Native sends the full by itself once the character is resident, and that
+  // full ends the state. No deadline (only the character is waited on); the player can log the character in, pick another
+  // or leave. Only the stream closing (onerror) or a takeover is a disconnect. The player sees no extra status text: the
+  // character status stays one of the three AFK labels (gone shows 待機中), the next Native full updates it as usual.
+  // A reconnect gets the relay's copy of that gone ('dup') only while the hub is up, so it lifts the lock; hub down: 30 s rule.
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken() || (type === 'full' && stateStreamWaiting.expireIfDue())) return;
@@ -5296,9 +5303,9 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
-      else if (type === 'gone' && stateStream === stream) {
-        closeStateStream();
-        connectionDropped();
+      else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
+        stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();
+        setAfkStatus('待機中');
       }
     });
   stream.addEventListener('patch', (event) => {
@@ -7284,6 +7291,14 @@ function showWorldMapNotice(message) {
 }
 async function openWorldMap() {
   const presentation = await ensureWorldMapTravelPresentation();
+  // G8L-211 W-UI: close only hides a waiting travel (the pushed arrival still completes it). Opening again is the
+  // player leaving that wait: end its presentation and its UI observers, send nothing, cancel nothing in Native.
+  if (worldMapTravelWaiting && presentation.isTransitionActive()) {
+    presentation.dispose();
+    worldMapTravelLifetime.abort();
+    worldMapTravelLifetime = new AbortController();
+    setMusicContext(farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map);
+  }
   if (!presentation.open()) return;
   const generation = ++worldMapOpenGeneration;
   $('#worldMapNotice').classList.add('hidden');
@@ -9585,6 +9600,7 @@ async function act(action) {
     setAfkStatus(afkStatusLabel(lastState, taskInProgress()));
     $('#automationNotice').textContent = {
       nothing_to_stop: '目前沒有進行中的掛機。',
+      farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
     }[error.message] ?? error.message;
     void completeLatencyInteraction(latencyTrace, {
       success: false,

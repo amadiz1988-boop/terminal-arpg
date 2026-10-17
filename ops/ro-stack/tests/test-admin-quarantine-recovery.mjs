@@ -13,6 +13,7 @@ import { createRescueAudit, createAdminRescueRoute } from '../dashboard/admin-re
 import { createAdminTestFixtureContext } from '../cr-supply-config-test.mjs';
 import { createAdminTokenGate } from '../web-auth-throttle.mjs';
 import { normalizeSupportActor } from '../support-session.mjs';
+import { directLoopbackRequest } from '../dashboard-query-monitor.mjs';
 
 const actor = { actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
 const quarantined = '2000021\t7\tSERVER_AGENT\tQUARANTINED\tQUARANTINED\t1\t0\t0\tprontera\t100\tPERSISTENT_IDLE\t\t\tlast_error\t0\t0\t7\t0';
@@ -246,7 +247,7 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
       '\nadminRecoveryTransportContext',
     { process: { env: { RO_ADMIN_HOSTS: 'admin.g8land.com',
       RO_LOCAL_ADMIN_ACTOR_ID: 'developer-admin', RO_LOCAL_ADMIN_TOKEN: 'fixture-token' } },
-    normalizeSupportActor, createAdminTestFixtureContext, adminTokenGate: createAdminTokenGate(),
+    normalizeSupportActor, createAdminTestFixtureContext, directLoopbackRequest, adminTokenGate: createAdminTokenGate(),
     clientAddress: (request) => request.socket.remoteAddress },
   );
   const request = (host, token = null, address = '127.0.0.1') => ({

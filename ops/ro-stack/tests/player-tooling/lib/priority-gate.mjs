@@ -7,7 +7,8 @@ export function priorityGate(inventory, required, definitions, results, minimumS
     ['登入／選角', /登入表單|session與健康/, 5], ['進入遊戲', /進入遊戲狀態/, 1],
     ['移動／地圖', /小地圖|世界地圖/, 4], ['聊天／隊伍頻道', /聊天|隊伍頻道/, 3],
     ['道具使用／穿脫', /道具 (use|equip|unequip)/, 3], ['能力加點', /能力加點/, 1], ['技能加點', /技能加點/, 1],
-    ['補給', /補給設定|補給表單|HP60補給往返/, 6], ['掛機開關／控制', /角色控制|自動操作/, 5],
+    ['補給', /補給設定|補給表單|HP60補給往返/, 6], // G8L-270 removed the player-Web claim/start_farm/stop_farm controls; only the automation start/stop remain.
+    ['掛機開關／控制', /角色控制|自動操作/, 2],
     ['log與推送', /log |SSE /, 3], ['背包／裝備／技能／log頁籤', /玩家頁籤/, 4],
     ['倉庫存取', /倉庫/, 5], ['商店買賣', /商店/, 7],
   ].map(([name, pattern, minimum]) => ({ name, minimum,
