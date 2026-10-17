@@ -1,3 +1,7 @@
+## 2026-10-18 03:49:55 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #74 MERGED → b8229ef7e15da3718e66269a847707baf16c4739
+
+head bea2b1ee12be48cd359c5ce7303cdc12ebbfbda6（--match-head-commit）。
+
 ## 2026-10-18 03:49:34 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #74 @ bea2b1ee12be48cd359c5ce7303cdc12ebbfbda6
 
 N5-B 只匯出有變的角色：閒置 500 人 SQL/s 1913→7.8、全員掛機 890→121；撿指令 p95 2364→8 ms（閒置）／301→51 ms（掛機）；讀模型分 9 組只寫有變的、zeny_watched；兩輪審查＋小修
