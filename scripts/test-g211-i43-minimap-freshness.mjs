@@ -205,3 +205,17 @@ test('I-43: a closed stream counts 資料延遲 from the last frame; the next st
   assert.equal(r.selfX(), 110, 'the reconnect full moves the marker');
   assert.equal(r.stale(), false);
 });
+
+test('I-43: a frame on the reconnected stream is live even before the lock lifts; a reopened stream with no frame yet is not', () => {
+  const { r } = walk(300);
+  r.stream().onerror({});
+  r.time.tick(1_000); // the resubscriber reopens (0-250 ms); nothing has arrived on the new stream yet
+  assert.equal(vm.runInContext('connectionLock.isLocked()', r.c), true, 'precondition: the screen is locked');
+  assert.equal(r.banner().state, 'stale', 'an open stream that has delivered nothing is not live, however recent the old stream was');
+  // The first frame on the new stream carries the nearby lists (I-35 shape) and arrives while the lock is still on.
+  r.send('service', { characterId: 7, state: { partial: true, derived: { map: 'prt_fild06', playerX: 112, playerY: 100, players: [], monsters: [] } } });
+  assert.equal(vm.runInContext('connectionLock.isLocked()', r.c), true, 'precondition: still locked when the frame renders');
+  assert.equal(r.selfX(), 112, 'the frame that just arrived moves the marker');
+  assert.equal(r.stale(), false);
+  assert.deepEqual(r.banner(), { text: '即時', state: 'live' });
+});
