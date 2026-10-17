@@ -185,9 +185,9 @@ test('I-43: a silent stream (no frame, no heartbeat for two heartbeats) shows �
   assert.equal(b.state, 'stale');
   assert.equal(b.text, '資料延遲 31.0s', 'age = time since the last frame or heartbeat received on this page');
   // A re-render while the stream is silent (e.g. map info finished loading) keeps the last markers.
-  vm.runInContext('updateMinimapTargets(minimapLive, { combatObserved: true })', r.c);
+  vm.runInContext('updateMinimapTargets({ ...minimapLive, playerX: 120 }, { combatObserved: true })', r.c);
   assert.equal(r.stale(), true, 'silent stream: players/monsters held, not refreshed');
-  assert.equal(r.selfX(), 105);
+  assert.equal(r.selfX(), 105, 'silent stream: the last pushed marker is held (retainStale)');
 });
 
 test('I-43: a closed stream counts 資料延遲 from the last frame; the next stream frame makes it live again', () => {
