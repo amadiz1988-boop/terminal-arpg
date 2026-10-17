@@ -80,13 +80,49 @@ test('pushed Native frame carries EXP requirements through the push snapshot, in
   }
 });
 
-// FOUND by G8L-211 CI recovery: the pushed snapshot (dashboard-push-read-model.mjs snapshot()) never sets baseLevelMaxed /
-// jobLevelMaxed, which only the SQL read model above fills. A pushed frame at max level therefore shows 同步中, not MAX.
-// Skipped until control decides whether Native frames will carry the flags; see G8L-211 CI recovery STATUS.
-test('pushed snapshot keeps Native max flags so a maxed level displays MAX', { skip: 'product gap: push snapshot has no baseLevelMaxed/jobLevelMaxed' }, () => {
-  const frame = { f: { nxt: [0, 0], exp: [0, 0], lv: [99, 50] }, epoch: 'e1', seq: 1, updatedAt: 1000, sentAt: {} };
-  const snapshot = createPushReadModel({ mirror: () => frame }).snapshot({ characterId: 2 });
-  assert.equal(snapshot.baseLevelMaxed, true);
+// I-22 (was a skipped product gap): Native frames carry no max flags, only nxt = pc_nextbaseexp/pc_nextjobexp, and Native
+// returns the sentinel MAX_LEVEL_BASE_EXP 99999999 / MAX_LEVEL_JOB_EXP 999999999 exactly when pc_is_maxbaselv/pc_is_maxjoblv
+// (pc.cpp), the same predicate the SQL writer stores in base_level_maxed/job_level_maxed. The push read model derives the
+// flags from that sentinel, with no SQL and no timer.
+const pushedFrame = (nxt) => ({ f: { nxt, exp: [0, 0], lv: [99, 50], job: 1 }, epoch: 'e1', seq: 1, updatedAt: 1000, sentAt: {} });
+const pushedSnapshot = (nxt) => createPushReadModel({ mirror: () => pushedFrame(nxt) }).snapshot({ characterId: 2 });
+
+for (const [baseMax, jobMax] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+  test(`pushed snapshot max flags equal the SQL path for the same Native values: ${baseMax}/${jobMax}`, async () => {
+    const next = [baseMax ? 99999999 : 1000, jobMax ? 999999999 : 2000];
+    const sqlProjected = projectLiveSnapshot(await fixture({ next: [...next, baseMax, jobMax] }).snapshot(), 'COMBAT_PAGE');
+    const snapshot = pushedSnapshot(next);
+    assert.equal(snapshot.baseLevelMaxed, Boolean(baseMax));
+    assert.equal(snapshot.jobLevelMaxed, Boolean(jobMax));
+    assert.equal(snapshot.baseLevelMaxed, sqlProjected.baseLevelMaxed);
+    assert.equal(snapshot.jobLevelMaxed, sqlProjected.jobLevelMaxed);
+    const f = fixture();
+    f.render(projectLiveSnapshot(snapshot, 'COMBAT_PAGE'));
+    assert.equal(f.nodes.get('#baseExp').textContent === 'MAX', Boolean(baseMax));
+    assert.equal(f.nodes.get('#jobExp').textContent === 'MAX', Boolean(jobMax));
+    if (baseMax) assert.equal(f.nodes.get('#baseBar').style.width, '100%');
+  });
+}
+
+test('pushed snapshot without nxt sets no max flag, so the header never shows MAX', () => {
+  const snapshot = createPushReadModel({ mirror: () => ({ f: { lv: [99, 50] }, epoch: 'e1', seq: 1, updatedAt: 1000, sentAt: {} }) }).snapshot({ characterId: 2 });
+  assert.equal('baseLevelMaxed' in snapshot, false);
+  assert.equal('jobLevelMaxed' in snapshot, false);
+  const f = fixture();
+  f.render(snapshot);
+  assert.notEqual(f.nodes.get('#baseExp').textContent, 'MAX');
+});
+
+test('client full/delta projection carries the same max flags as the server push snapshot', () => {
+  const { StateDelta } = globalThis;
+  for (const nxt of [[1000, 2000], [99999999, 2000], [1000, 999999999], [99999999, 999999999]]) {
+    const projected = StateDelta.project({ nxt, lv: [99, 50] }, 2, null, true);
+    const snapshot = pushedSnapshot(nxt);
+    assert.equal(projected.derived.baseLevelMaxed, nxt[0] === 99999999);
+    assert.equal(snapshot.baseLevelMaxed, projected.derived.baseLevelMaxed);
+    assert.equal(projected.derived.jobLevelMaxed, nxt[1] === 999999999);
+    assert.equal(snapshot.jobLevelMaxed, projected.derived.jobLevelMaxed);
+  }
 });
 
 for (const [baseMax, jobMax] of [[1, 0], [0, 1], [1, 1]]) {
