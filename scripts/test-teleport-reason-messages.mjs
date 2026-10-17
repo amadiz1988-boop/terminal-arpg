@@ -92,7 +92,8 @@ for (const code of TELEPORT_CONTEXT_REASONS.filter((c) => c !== 'RUNTIME_RESTART
   assert.match(teleportReasonMessage(code), /傳送/, `CONTEXT_MESSAGE_NOT_ABOUT_TELEPORT ${code}`);
 // The restart-unknown result must not tell the player the teleport failed or to resend blindly.
 const restartUnknown = teleportReasonMessage('RUNTIME_RESTARTED_RESULT_UNKNOWN');
-assert.match(restartUnknown, /可能已|無法確認/, 'RESTART_UNKNOWN_NOT_UNCERTAIN');
+assert.match(restartUnknown, /無法確認/, 'RESTART_UNKNOWN_NOT_UNCERTAIN');
+assert.match(restartUnknown, /可能已到達/, 'RESTART_UNKNOWN_HIDES_MAY_HAVE_ARRIVED');
 assert.match(restartUnknown, /沒有扣費/, 'RESTART_UNKNOWN_NO_CHARGE');
 assert.match(restartUnknown, /先.*(查看|確認).*(所在|位置|地圖)/, 'RESTART_UNKNOWN_NO_CHECK_ADVICE');
 assert.notEqual(restartUnknown, TELEPORT_GENERIC_MESSAGE, 'RESTART_UNKNOWN_IS_GENERIC');
