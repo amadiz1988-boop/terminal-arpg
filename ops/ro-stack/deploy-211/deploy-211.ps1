@@ -1,0 +1,344 @@
+# deploy-211.ps1 - single-item deploy of Web PR #211 (dashboard) files.
+#
+# SAFE BY DEFAULT: without -Execute this is a DRY RUN. It writes only to <RunRoot>\<DeployId>\ (-RunRoot, outside the repo),
+# never to PROD, and runs only read-only probes (record-version.ps1, verify.ps1).
+#
+#   Dry run :  .\deploy-211.ps1 -DeployId <id> -CandidateDir <dir> -SourceCommit <40-hex> [-BaseManifest <json>]
+#   Execute :  .\deploy-211.ps1 -DeployId <id> -CandidateDir <same dir> -SourceCommit <same> -Execute
+#              (refuses unless the dry run for <id> exists, had no blockers, and every PROD/candidate hash is unchanged)
+#
+# <CandidateDir> mirrors PROD-relative paths and holds ONLY this item's files, each one = PROD's own current copy
+# + the #211 patch (never a whole-file copy from main; AGENTS.md step 5 / G8L-257 drift), e.g.
+#   <dir>\ops\ro-stack\state-sse.mjs           -> PROD\ops\ro-stack\state-sse.mjs           (backend, needs restart)
+#   <dir>\ops\ro-stack\dashboard\app.js        -> PROD\ops\ro-stack\dashboard\app.js        -> URL /app.js
+#   <dir>\public\ro\...                        -> PROD\public\ro\...                        -> URL /ro/...
+# -RemovePaths lists PROD-relative files this item deletes (backed up first, restored by rollback).
+# -BaseManifest (optional, recommended): JSON {"<rel path>":"<PROD sha256 the patch was applied to>"}; any
+#   mismatch = PROD drifted since the candidate was made = blocker.
+#
+# Restart decision: a dashboard restart is needed when any listed file is loaded by node at start (anything under
+# ops\ro-stack\ outside dashboard\, or a dashboard\ module imported by the backend, found by scanning imports);
+# -RestartDashboard forces it. Static-only items are not restarted (they take effect on the next page load).
+# Restart = dashboard-service.ps1 stop, wait for GhostIslandRO-CanonicalDashboard Ready, Start-ScheduledTask
+# (the task runs dashboard-service.ps1 start in session 0 with its own settings; node is never started directly).
+#
+# -Execute relaunches itself DETACHED (hidden, Win32_Process.Create) with -Worker and returns at once. The worker:
+#   record-version (before) -> verify (before, must PASS) -> back up ONLY the listed files to
+#   PROD\deploy-backups\<id>\prev\<rel> (hash-checked; ABSENT ones listed) -> swap (temp copy + rename, hash-checked;
+#   partial failure restores what was touched and stops) -> dashboard restart if needed -> required environment
+#   names (check-dashboard-environment.ps1; missing = FAILED = automatic restore of this item) -> served-bytes check
+#   -> verify (after, polled, item totals vs before) -> record-version (after) -> result.json.
+[CmdletBinding()]
+param(
+  [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$DeployId,
+  [Parameter(Mandatory=$true)][string]$CandidateDir,
+  [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$SourceCommit,
+  [string]$BaseManifest,
+  [string[]]$RemovePaths=@(),
+  [switch]$RestartDashboard,
+  [switch]$DryRun,
+  [switch]$Execute,
+  [switch]$Worker,
+  [int]$ExpectedActive=41,
+  [ValidateRange(10,600)][int]$VerifyTimeoutSeconds=120,
+  [string]$Origin='http://127.0.0.1:8788',
+  [string]$ProductionRoot='C:\Users\Administrator\ghost-island-production\ro-stack',
+  [string]$RunRoot='E:\codex-task-data\g211-tools\i3-runbooks\runs'
+)
+$ErrorActionPreference='Stop'
+if($DryRun -and $Execute){throw 'Use either -DryRun or -Execute, not both.'}
+if($Worker -and -not $Execute){throw 'WORKER_REQUIRES_EXECUTE'}
+$mode=if($Execute){'EXECUTE'}else{'DRY_RUN'}
+$RemovePaths=@($RemovePaths|ForEach-Object{$_ -split ','}|ForEach-Object{$_.Trim().Trim('"')}|Where-Object{$_})   # -File passes one string
+$here=$PSScriptRoot
+$run=Join-Path $RunRoot $DeployId
+$planPath=Join-Path $run 'plan.json'
+$backupRoot=Join-Path $ProductionRoot "deploy-backups\$DeployId"
+$opsRoot=Join-Path $ProductionRoot 'ops\ro-stack'
+$service=Join-Path $opsRoot 'dashboard-service.ps1'
+$envCheck=Join-Path $opsRoot 'check-dashboard-environment.ps1'
+$taskName='GhostIslandRO-CanonicalDashboard'
+$allowedExt='.mjs','.js','.css','.html','.json','.gz','.svg','.png','.webp','.jpg','.woff2','.txt'
+$ps=(Get-Command powershell.exe).Source
+New-Item -ItemType Directory -Force -Path $run|Out-Null
+$logPath=Join-Path $run $(if($Worker){'deploy.log'}else{"$($mode.ToLower()).log"})
+function L([string]$m){$line="$([DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('yyyy-MM-ddTHH:mm:ss.fffzzz')) [$mode] $m";Add-Content -LiteralPath $logPath -Encoding utf8 -Value $line;Write-Host $line}
+function Sha([string]$p){if(Test-Path -LiteralPath $p -PathType Leaf){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}else{'ABSENT'}}
+function BytesSha([byte[]]$b){$s=[Security.Cryptography.SHA256]::Create();try{([BitConverter]::ToString($s.ComputeHash($b))).Replace('-','')}finally{$s.Dispose()}}
+function Save([string]$name,$obj){[IO.File]::WriteAllText((Join-Path $run $name),($obj|ConvertTo-Json -Depth 10),[Text.UTF8Encoding]::new($false))}
+function Now8{[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('o')}
+function Invoke-Child([string]$file,[string[]]$arguments,[string]$stdout,[string]$stderr){
+  $p=Start-Process -FilePath $ps -ArgumentList (@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',('"'+$file+'"'))+$arguments) -NoNewWindow -Wait -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+  return $p.ExitCode
+}
+function Get-Url([string]$rel){
+  $r=$rel -replace '\\','/'
+  if($r -like 'ops/ro-stack/dashboard/*'){return '/'+$r.Substring('ops/ro-stack/dashboard/'.Length)}
+  if($r -like 'public/*'){return '/ro/'+$r.Substring('public/'.Length)}
+  return $null
+}
+function Get-BackendLoaded{
+  # Names of dashboard\ modules node loads at start: imported from ops\ro-stack\**\*.mjs outside dashboard\, then
+  # transitively from those modules. Heuristic (string scan); -RestartDashboard overrides.
+  $dash=Join-Path $opsRoot 'dashboard'
+  $loaded=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+  foreach($f in Get-ChildItem -LiteralPath $opsRoot -Recurse -Filter *.mjs -File|Where-Object{-not $_.FullName.StartsWith($dash+'\',[StringComparison]::OrdinalIgnoreCase) -and $_.FullName -notmatch '\\(tests|node_modules)\\'}){
+    foreach($m in [regex]::Matches([IO.File]::ReadAllText($f.FullName),'\./dashboard/([\w./-]+\.(?:mjs|js|json))')){[void]$loaded.Add($m.Groups[1].Value.Replace('/','\'))}
+  }
+  $queue=[Collections.Generic.Queue[string]]::new([string[]]@($loaded))
+  while($queue.Count){
+    $p=Join-Path $dash $queue.Dequeue()
+    if(-not (Test-Path -LiteralPath $p -PathType Leaf) -or $p -notlike '*.mjs'){continue}
+    $base=Split-Path -Parent $p
+    foreach($m in [regex]::Matches([IO.File]::ReadAllText($p),'[''"](\.{1,2}/[\w./-]+\.(?:mjs|js|json))[''"]')){
+      $full=[IO.Path]::GetFullPath((Join-Path $base $m.Groups[1].Value))
+      if($full.StartsWith($dash+'\',[StringComparison]::OrdinalIgnoreCase)){$r=$full.Substring($dash.Length+1);if($loaded.Add($r)){$queue.Enqueue($r)}}
+    }
+  }
+  return $loaded
+}
+
+# ------------------------------------------------------------------ plan (both modes)
+function Get-Plan{
+  $blockers=@();$uncertain=@();$files=@()
+  $prodFull=[IO.Path]::GetFullPath($ProductionRoot)
+  $cand=if(Test-Path -LiteralPath $CandidateDir -PathType Container){(Resolve-Path -LiteralPath $CandidateDir).Path.TrimEnd('\')}else{$null}
+  if(-not $cand){$blockers+='CANDIDATE_DIR_MISSING'}
+  elseif($cand.StartsWith($prodFull,[StringComparison]::OrdinalIgnoreCase)){$blockers+='CANDIDATE_MUST_NOT_LIVE_UNDER_PROD'}
+  if(-not $SourceCommit){$blockers+='NO_SOURCE_COMMIT(-SourceCommit <full 40-hex commit> is required; record.json must name the source)'}
+  $base=$null
+  if($BaseManifest){try{$base=Get-Content -LiteralPath $BaseManifest -Raw|ConvertFrom-Json}catch{$blockers+='BASE_MANIFEST_UNREADABLE'}}
+  else{$uncertain+='no -BaseManifest: cannot prove each candidate was made from PROD''s current copy (PROD + only this item); compare the dry-run prod_sha256 values with the hashes the patch was applied to before executing'}
+  $loaded=Get-BackendLoaded
+  $entries=@()
+  if($cand){foreach($f in Get-ChildItem -LiteralPath $cand -Recurse -File){$entries+=[ordered]@{rel=$f.FullName.Substring($cand.Length+1);src=$f.FullName;action='put'}}}
+  foreach($r in $RemovePaths){$entries+=[ordered]@{rel=$r.Replace('/','\').TrimStart('\');src=$null;action='delete'}}
+  if(-not $entries.Count){$blockers+='EMPTY_ITEM(no files)'}
+  $restart=[bool]$RestartDashboard
+  foreach($e in $entries){
+    $rel=$e.rel
+    $target=[IO.Path]::GetFullPath((Join-Path $ProductionRoot $rel))
+    $ok=$target.StartsWith($prodFull+'\',[StringComparison]::OrdinalIgnoreCase)
+    $scope=if($rel -like 'ops\ro-stack\dashboard\*'){'static_or_module'}elseif($rel -like 'public\*'){'static'}elseif($rel -like 'ops\ro-stack\*'){'backend'}else{'out_of_scope'}
+    if(-not $ok -or $scope -eq 'out_of_scope'){$blockers+="OUT_OF_ITEM_SCOPE($rel) - only ops\ro-stack\** (dashboard backend/static) and public\** belong to #211";continue}
+    if($rel -match '\\(\.local|deploy-backups|node_modules)\\'){$blockers+="FORBIDDEN_PATH($rel)";continue}
+    if($e.action -eq 'put' -and [IO.Path]::GetExtension($rel).ToLower() -notin $allowedExt){$blockers+="FILE_TYPE_NOT_IN_211_SCOPE($rel) - .ps1/.psd1/.exe/... are separate items"}
+    $loadedHere=$scope -eq 'backend' -or ($scope -eq 'static_or_module' -and $loaded.Contains($rel.Substring('ops\ro-stack\dashboard\'.Length)))
+    if($loadedHere){$restart=$true}
+    $prodSha=Sha $target
+    $newSha=if($e.action -eq 'put'){Sha $e.src}else{'ABSENT'}
+    $act=if($e.action -eq 'delete'){if($prodSha -eq 'ABSENT'){$blockers+="DELETE_TARGET_ABSENT($rel)"};'delete'}elseif($prodSha -eq 'ABSENT'){'add'}else{'modify'}
+    if($act -eq 'modify' -and $prodSha -eq $newSha){$blockers+="UNCHANGED($rel) - drop it from the item"}
+    if($base){
+      $want=$base.PSObject.Properties[$rel.Replace('\','/')];if(-not $want){$want=$base.PSObject.Properties[$rel]}
+      if(-not $want){$blockers+="NOT_IN_BASE_MANIFEST($rel)"}elseif(([string]$want.Value).ToUpper() -ne $prodSha){$blockers+="PROD_DRIFTED_SINCE_PATCH_BASE($rel prod=$prodSha base=$($want.Value))"}
+    }
+    $files+=[ordered]@{rel=$rel;target=$target;action=$act;prod_sha256=$prodSha;candidate=$e.src;candidate_sha256=$newSha;url=Get-Url $rel;loaded_by_node_at_start=$loadedHere;backup=if($prodSha -ne 'ABSENT'){Join-Path $backupRoot "prev\$rel"}else{'ABSENT'}}
+  }
+  if(Test-Path -LiteralPath $backupRoot){$blockers+='BACKUP_DIR_ALREADY_EXISTS(pick a new DeployId)'}
+  if($restart){
+    if(-not (Test-Path -LiteralPath $service)){$blockers+='DASHBOARD_SERVICE_PS1_MISSING'}
+    try{$t=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop;$a=@($t.Actions)[0]
+      if("$($a.Arguments)" -notmatch 'dashboard-service\.ps1"?\s+start'){$blockers+='DASHBOARD_TASK_NOT_DASHBOARD_SERVICE_START'}
+    }catch{$blockers+='DASHBOARD_TASK_MISSING'}
+    $uncertain+='dashboard restart: players lose the page/SSE for the restart window (~10-30 s); the restart uses dashboard-service.ps1 stop (its own Stop-Process of the owned node) and Start-ScheduledTask GhostIslandRO-CanonicalDashboard'
+  }else{$uncertain+='static-only: no restart; browsers pick up new bytes on next load (check ?v= cache-bust tokens in index.html if a file is long-cached)'}
+  $listen=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)
+  return [ordered]@{
+    item='Web PR #211 (ghost-island-production) dashboard';deploy_id=$DeployId;mode=$mode;time_taiwan=Now8
+    uncertain=$uncertain;blockers=$blockers;source_commit=$SourceCommit;candidate_dir=$cand;base_manifest=$BaseManifest
+    restart_dashboard=$restart;files=$files
+    dashboard_process=if($listen.Count){$p=Get-CimInstance Win32_Process -Filter "ProcessId=$($listen[0].OwningProcess)";[ordered]@{pid=[int]$p.ProcessId;session=[int]$p.SessionId;start=([datetime]$p.CreationDate).ToString('o');command_line=$p.CommandLine}}else{$null}
+    backup_root=$backupRoot
+    restart_command=if($restart){"powershell -NoProfile -File `"$service`" stop ; (wait task Ready) ; Start-ScheduledTask -TaskName $taskName"}else{'none (static only)'}
+  }
+}
+
+if(-not $Worker){
+  $plan=Get-Plan
+  if($mode -eq 'DRY_RUN'){
+    & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-dryrun" -OutFile (Join-Path $run 'dryrun-version.json')|Out-Null
+    & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-dryrun" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'dryrun-verify.json')|Out-Null
+    $dv=Get-Content -LiteralPath (Join-Path $run 'dryrun-verify.json') -Raw|ConvertFrom-Json
+    $plan.dryrun_verify=$dv.result
+    # The worker requires verify PASS before touching anything; surface it now so -Execute refuses early.
+    if($dv.result -ne 'PASS'){$plan.blockers=@($plan.blockers)+"VERIFY_NOT_PASS_NOW($(@($dv.not_pass) -join ','); see dryrun-verify.json)"}
+    Save 'plan.json' $plan
+    L "DRY RUN ONLY - nothing written to PROD, nothing restarted. plan=$planPath"
+    foreach($f in $plan.files){L "$($f.action) $($f.rel)  prod=$($f.prod_sha256) -> $($f.candidate_sha256)  url=$($f.url) node_load=$($f.loaded_by_node_at_start)"}
+    L "would back up -> $backupRoot\prev\<rel>"
+    L "restart      -> $($plan.restart_command)"
+    L "verify now   -> $($plan.dryrun_verify)"
+    foreach($u in $plan.uncertain){L "UNCERTAIN: $u"}
+    foreach($b in $plan.blockers){L "BLOCKER: $b"}
+    L "To execute: .\deploy-211.ps1 -DeployId $DeployId -CandidateDir `"$CandidateDir`" -SourceCommit $SourceCommit -Execute"
+    if($plan.blockers.Count){exit 2}else{exit 0}
+  }
+  if(-not (Test-Path -LiteralPath $planPath)){L 'REFUSED: no dry-run plan for this DeployId. Run without -Execute first.';exit 3}
+  $old=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  if($old.mode -ne 'DRY_RUN'){L 'REFUSED: plan.json is not a dry-run plan.';exit 3}
+  if(@($old.blockers).Count){L "REFUSED: dry-run plan has blockers: $(@($old.blockers) -join '; ')";exit 3}
+  if($plan.blockers.Count){L "REFUSED: blockers now: $($plan.blockers -join '; ')";exit 3}
+  $a=(@($old.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
+  $b=(@($plan.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
+  if($a -ne $b){L 'REFUSED: file list or hashes changed since the dry run.';exit 3}
+  $args2=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',"`"$PSCommandPath`"",'-DeployId',$DeployId,'-CandidateDir',"`"$($plan.candidate_dir)`"",'-SourceCommit',$SourceCommit,'-Execute','-Worker','-ExpectedActive',$ExpectedActive,'-VerifyTimeoutSeconds',$VerifyTimeoutSeconds,'-Origin',$Origin,'-ProductionRoot',"`"$ProductionRoot`"",'-RunRoot',"`"$RunRoot`"")
+  if($BaseManifest){$args2+=@('-BaseManifest',"`"$BaseManifest`"")}
+  if($RemovePaths.Count){$args2+=@('-RemovePaths',('"'+($RemovePaths -join ',')+'"'))}
+  if($RestartDashboard){$args2+='-RestartDashboard'}
+  $si=New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}
+  $r=Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine=("`"$ps`" "+($args2 -join ' '));CurrentDirectory=$here;ProcessStartupInformation=$si}
+  if($r.ReturnValue -ne 0){L "DETACH_FAILED rv=$($r.ReturnValue)";exit 4}
+  Set-Content -LiteralPath (Join-Path $run 'worker.pid') -Value $r.ProcessId
+  L "DETACHED worker pid=$($r.ProcessId). Progress: $(Join-Path $run 'deploy.log'); result: $(Join-Path $run 'result.json')"
+  exit 0
+}
+
+# ------------------------------------------------------------------ worker helpers
+function Restart-DashboardViaService([string]$tag){
+  # stop via dashboard-service.ps1, then the canonical task runs dashboard-service.ps1 start (session 0, own settings).
+  $old=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)|Select-Object -First 1 -ExpandProperty OwningProcess
+  $info=[ordered]@{old_pid=$old;stop_at=Now8}
+  $code=Invoke-Child $service @('stop') (Join-Path $run "$tag-stop.out.txt") (Join-Path $run "$tag-stop.err.txt")
+  $info.stop_exit=$code
+  if($code -ne 0){throw "DASHBOARD_STOP_FAILED(exit $code)"}
+  $deadline=(Get-Date).AddSeconds(30)
+  while(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 500}
+  if(@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue).Count){throw 'DASHBOARD_PORT_NOT_RELEASED'}
+  while((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready' -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 500}
+  if((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready'){throw 'DASHBOARD_TASK_NOT_READY(IgnoreNew would drop the start)'}
+  Start-ScheduledTask -TaskName $taskName
+  $info.start_at=Now8
+  $deadline=(Get-Date).AddSeconds(60);$new=$null
+  do{
+    Start-Sleep -Seconds 1
+    $l=@(Get-NetTCPConnection -State Listen -LocalPort 8788 -ErrorAction SilentlyContinue)
+    if($l.Count -and [int]$l[0].OwningProcess -ne [int]$old){
+      try{$h=Invoke-WebRequest -UseBasicParsing -Uri "$Origin/api/health" -TimeoutSec 5;if([int]$h.StatusCode -eq 200){$new=[int]$l[0].OwningProcess}}catch{}
+    }
+  }while(-not $new -and (Get-Date) -lt $deadline)
+  $info.new_pid=$new;$info.ready_at=Now8
+  return $info
+}
+function Restore-Files($list,[string]$why){
+  # Put back every listed file from the backup; delete ones that did not exist before. Returns per-file outcome.
+  $out=@()
+  foreach($f in $list){
+    try{
+      if($f.prod_sha256 -eq 'ABSENT'){if(Test-Path -LiteralPath $f.target){Remove-Item -LiteralPath $f.target -Force};$out+="$($f.rel)=removed"}
+      else{
+        $tmp="$($f.target).g211restore.tmp";Copy-Item -LiteralPath $f.backup -Destination $tmp -Force
+        if((Sha $tmp) -ne $f.prod_sha256){Remove-Item -LiteralPath $tmp -Force;throw 'BACKUP_HASH_MISMATCH'}
+        Move-Item -LiteralPath $tmp -Destination $f.target -Force;$out+="$($f.rel)=restored"
+      }
+    }catch{$out+="$($f.rel)=RESTORE_FAILED($($_.Exception.Message))"}
+  }
+  L "restore ($why): $($out -join ', ')"
+  return $out
+}
+
+# ------------------------------------------------------------------ worker (detached, -Execute)
+$lock=[IO.File]::Open((Join-Path $run 'worker.lock'),'CreateNew','Write','None')
+$result=[ordered]@{deploy_id=$DeployId;item='Web PR #211 dashboard';source_commit=$SourceCommit;status='STARTED';uncertain=@();stages=[ordered]@{}}
+$touched=@()
+try{
+  $plan=Get-Plan
+  $result.uncertain=$plan.uncertain
+  if($plan.blockers.Count){throw "BLOCKED: $($plan.blockers -join '; ')"}
+  $dry=Get-Content -LiteralPath $planPath -Raw|ConvertFrom-Json
+  $a=(@($dry.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
+  $b=(@($plan.files)|ForEach-Object{"$($_.rel)|$($_.prod_sha256)|$($_.candidate_sha256)"}|Sort-Object) -join ';'
+  if($a -ne $b){throw 'HASH_CHANGED_SINCE_DRY_RUN'}
+
+  L 'record-version before'
+  & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-before" -OutFile (Join-Path $run 'version-before.json')|Out-Null
+  L 'verify before'
+  & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-before" -ExpectedActive $ExpectedActive -OutFile (Join-Path $run 'verify-before.json')|Out-Null
+  $vb=Get-Content -LiteralPath (Join-Path $run 'verify-before.json') -Raw|ConvertFrom-Json
+  $result.stages.verify_before=$vb.result
+  if($vb.result -ne 'PASS'){throw "PRE_VERIFY_NOT_PASS($(@($vb.not_pass) -join ','))  - nothing touched"}
+
+  L "backup listed files -> $backupRoot\prev"
+  $absent=@()
+  foreach($f in $plan.files){
+    if($f.prod_sha256 -eq 'ABSENT'){$absent+=$f.rel;continue}
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $f.backup)|Out-Null
+    Copy-Item -LiteralPath $f.target -Destination $f.backup
+    if((Sha $f.backup) -ne $f.prod_sha256){throw "BACKUP_HASH_MISMATCH($($f.rel)) - nothing swapped"}
+  }
+  New-Item -ItemType Directory -Force -Path $backupRoot|Out-Null
+  Set-Content -LiteralPath (Join-Path $backupRoot 'ABSENT.txt') -Encoding utf8 -Value $(if($absent.Count){$absent}else{'(none)'})
+  $result.stages.backup=[ordered]@{root=$backupRoot;absent_before=$absent}
+  Save 'record.json' ([ordered]@{deploy_id=$DeployId;item=$result.item;source_commit=$SourceCommit;restart_dashboard=$plan.restart_dashboard;files=@($plan.files|ForEach-Object{[ordered]@{rel=$_.rel;target=$_.target;action=$_.action;prev_sha256=$_.prod_sha256;new_sha256=$_.candidate_sha256;backup=$_.backup;url=$_.url}})})
+
+  L 'swap'
+  $result.stages.swap_started=Now8
+  try{
+    foreach($f in $plan.files){
+      $touched+=$f
+      if($f.action -eq 'delete'){Remove-Item -LiteralPath $f.target -Force;continue}
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $f.target)|Out-Null
+      $tmp="$($f.target).g211deploy.tmp";Copy-Item -LiteralPath $f.candidate -Destination $tmp -Force
+      if((Sha $tmp) -ne $f.candidate_sha256){Remove-Item -LiteralPath $tmp -Force;throw "CANDIDATE_HASH_MISMATCH($($f.rel))"}
+      Move-Item -LiteralPath $tmp -Destination $f.target -Force
+      if((Sha $f.target) -ne $f.candidate_sha256){throw "SWAP_HASH_MISMATCH($($f.rel))"}
+    }
+  }catch{
+    $result.stages.partial_restore=Restore-Files $touched 'partial swap failure'
+    $result.status='FAILED_SWAP_RESTORED';throw
+  }
+  $result.stages.swap_done=Now8
+  L "swapped $($plan.files.Count) file(s)"
+
+  if($plan.restart_dashboard){
+    L 'dashboard restart (dashboard-service.ps1 stop -> Start-ScheduledTask)'
+    $rs=$null
+    try{$rs=Restart-DashboardViaService 'restart'}catch{$rs=[ordered]@{error=$_.Exception.Message}}
+    $result.stages.restart=$rs
+    L "restart: old=$($rs.old_pid) new=$($rs.new_pid) error=$($rs.error)"
+    $envRes=$null
+    if($rs.new_pid){
+      $o=Join-Path $run 'env-check.out.json';$e=Join-Path $run 'env-check.err.txt'
+      $code=Invoke-Child $envCheck @('-TargetPid',$rs.new_pid) $o $e
+      try{$envRes=Get-Content -LiteralPath $o -Raw|ConvertFrom-Json}catch{}
+      $result.stages.environment=[ordered]@{exit=$code;status=if($envRes){$envRes.status}else{$null};missing=if($envRes){$envRes.missing}else{$null};error=if($envRes){$envRes.error}else{'NO_OUTPUT'}}
+      L "required environment names: $($result.stages.environment.status) missing=$(@($result.stages.environment.missing) -join ',')"
+    }
+    if(-not $rs.new_pid -or -not $envRes -or $envRes.status -ne 'PASS'){
+      # single-item-deploy-v2: service will not start, or a required name is missing => FAILED, restore this item.
+      $result.status=if(-not $rs.new_pid){'FAILED_DASHBOARD_NOT_UP'}else{'FAILED_REQUIRED_ENVIRONMENT'}
+      $result.stages.auto_restore=Restore-Files $plan.files $result.status
+      try{$result.stages.auto_restore_restart=Restart-DashboardViaService 'restore'}catch{$result.stages.auto_restore_restart=[ordered]@{error=$_.Exception.Message}}
+      L "auto restore restart new_pid=$($result.stages.auto_restore_restart.new_pid) error=$($result.stages.auto_restore_restart.error)"
+    }
+  }
+
+  # What the browser now receives for each changed static file (served bytes vs candidate bytes).
+  $served=[ordered]@{}
+  foreach($f in $plan.files){
+    if(-not $f.url -or $f.action -eq 'delete'){continue}
+    try{$x=Invoke-WebRequest -UseBasicParsing -Uri ($Origin+$f.url) -TimeoutSec 10;$s=BytesSha $x.RawContentStream.ToArray();$served[$f.url]=[ordered]@{status=[int]$x.StatusCode;sha256=$s;matches_candidate=($s -eq $f.candidate_sha256)}}
+    catch{$served[$f.url]=[ordered]@{status='ERROR';error=$_.Exception.Message}}
+  }
+  $result.stages.served=$served
+
+  L 'verify after (polled)'
+  $deadline=(Get-Date).AddSeconds($VerifyTimeoutSeconds)
+  do{
+    & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'verify.ps1') -Label "$DeployId-after" -ExpectedActive $ExpectedActive -BaselineFile (Join-Path $run 'verify-before.json') -OutFile (Join-Path $run 'verify-after.json')|Out-Null
+    $va=Get-Content -LiteralPath (Join-Path $run 'verify-after.json') -Raw|ConvertFrom-Json
+    if($va.result -eq 'PASS'){break}
+    Start-Sleep -Seconds 10
+  }while((Get-Date) -lt $deadline)
+  $result.stages.verify_after=[ordered]@{result=$va.result;not_pass=$va.not_pass}
+  L "verify after: $($va.result) $(@($va.not_pass) -join ',')"
+  & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $here 'record-version.ps1') -Label "$DeployId-after" -OutFile (Join-Path $run 'version-after.json')|Out-Null
+  if($result.status -eq 'STARTED'){$result.status=if($va.result -eq 'PASS'){'DEPLOYED_VERIFIED'}else{'DEPLOYED_VERIFY_NOT_PASS (check first; rollback only if the service is down: .\rollback-211.ps1 -DeployId '+$DeployId+')'}}
+}catch{
+  $result.status=if($result.status -eq 'STARTED'){'STOPPED'}else{$result.status};$result.error=$_.Exception.Message;L "ERROR $($_.Exception.Message)"
+}finally{
+  $result.finished=Now8
+  Save 'result.json' $result
+  L "RESULT $($result.status)"
+  $lock.Dispose()
+}
