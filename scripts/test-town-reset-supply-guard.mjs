@@ -67,7 +67,7 @@ function recorders(names, log, results = {}) {
   }]));
 }
 
-// ---- server: POST /api/world-map-teleport (route block as shipped) + queueManualRainbowIntent entry ----
+// ---- server: POST /api/world-map-teleport (route block as shipped; the only town entry) ----
 const routeStart = source.indexOf("    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {");
 const routeBlock = source.slice(routeStart, source.indexOf("\n    if (url.pathname ===", routeStart + 10));
 function townHarness({ mapId = TOWN, phase = 'SUPPLY', supplyPhase, frames = supplyFrames(phase, supplyPhase) } = {}) {
@@ -85,19 +85,6 @@ function townHarness({ mapId = TOWN, phase = 'SUPPLY', supplyPhase, frames = sup
   const run = () => context.route({ pathname: '/api/world-map-teleport' }, { method: 'POST' }, {}, account);
   return { run, log };
 }
-// The real queueManualRainbowIntent with every later step recorded: a refusal must come before all of them.
-function townEntryHarness({ mapId = TOWN, kind = 'town', phase = 'SUPPLY', supplyPhase } = {}) {
-  const log = [];
-  const context = vm.createContext({ HttpError, Number, String, ...guardGlobals(), pushReadModel: serverReadModel(supplyFrames(phase, supplyPhase)),
-    teleportRequestId: raw => { log.push('teleportRequestId'); return raw; },
-    teleportRequests: { run: (_key, work) => { log.push('teleportRequests.run'); return work(); } },
-    ...recorders(['queueManualRainbowIntentOnce', 'teleportStepCommand'], log, { queueManualRainbowIntentOnce: { command: { status: 'QUEUED' } } }),
-  });
-  vm.runInContext(`${fn('refuseWhileSupplying')}\n${fn('queueManualRainbowIntent')}`, context);
-  const run = () => context.queueManualRainbowIntent(account, mapId, kind, { requestId: 'r1' });
-  return { run, log };
-}
-
 // ---- server: queueCharacterReset (POST /api/character-reset calls it with no read before) ----
 const RESET_DEPS = ['getOwnershipCommand', 'readCharacterControllerStatus', 'readCharacterResetCooldowns', 'readAgentStateRow',
   'queueOwnershipCommand', 'waitForResetCommand'];
@@ -139,8 +126,6 @@ test('town (not hub) while supplying: 409 SUPPLY_IN_PROGRESS, 0 SQL, 0 stop_farm
   for (const [phase, supplyPhase] of SUPPLY_CASES) {
     const h = townHarness({ phase, supplyPhase });
     assertSupplyRefusal(await refused(h.run), h.log, `route ${phase}/${supplyPhase}`);
-    const entry = townEntryHarness({ phase, supplyPhase });
-    assertSupplyRefusal(await refused(entry.run), entry.log, `queueManualRainbowIntent ${phase}/${supplyPhase}`);
   }
 });
 
@@ -150,9 +135,6 @@ test('World Tree hub return while supplying is not refused (user 12:05: it may i
     const result = await h.run();
     assert.equal(result?.status, 202, `${phase}/${supplyPhase}`);
     assert.deepEqual(h.log, ['readCharacterControllerStatus', 'queueManualRainbowIntent'], 'hub keeps its existing path');
-    const entry = townEntryHarness({ mapId: HUB, phase, supplyPhase });
-    await entry.run();
-    assert.ok(entry.log.includes('queueManualRainbowIntentOnce'));
   }
 });
 
@@ -162,10 +144,11 @@ test('regression: town outside supply, death supply and farm selection keep thei
     assert.equal((await h.run())?.status, 202, `${phase}/${supplyPhase}`);
     assert.deepEqual(h.log, ['readCharacterControllerStatus', 'queueManualRainbowIntent']);
   }
-  // kind 'farm' (F102, P-ASYNC-5) is untouched by this batch even while supplying.
-  const farm = townEntryHarness({ kind: 'farm', phase: 'SUPPLY' });
-  await farm.run();
-  assert.ok(farm.log.includes('queueManualRainbowIntentOnce'));
+  // Farm selection (F102, P-ASYNC-5) and the shared queueManualRainbowIntent are untouched by this batch.
+  assert.doesNotMatch(fn('queueManualRainbowIntent'), /refuseWhileSupplying/);
+  const grind = source.slice(source.indexOf("    if (url.pathname === '/api/grind-target'"), routeStart);
+  assert.ok(grind.length > 0);
+  assert.doesNotMatch(grind, /refuseWhileSupplying/);
 });
 
 test('reset while supplying: 409 SUPPLY_IN_PROGRESS, 0 SQL, 0 stop_farm, lock not taken (stat and skill)', async () => {
@@ -189,9 +172,6 @@ test('regression: reset outside supply keeps the existing path; input validation
 });
 
 test('the server guard runs before any await, SQL or Stop in both entries', () => {
-  const town = fn('queueManualRainbowIntent');
-  assert.match(town, /^function queueManualRainbowIntent\([^)]*\) \{\n(?:\s*\/\/.*\n)*\s*if \(kind === 'town'\) refuseWhileSupplying\(account, mapId\);/,
-    'first statement of queueManualRainbowIntent');
   const at = routeBlock.indexOf('refuseWhileSupplying(account, body.mapId)');
   assert.ok(at > 0 && at < routeBlock.indexOf('readCharacterControllerStatus'), 'route: before the controller read');
   const reset = fn('queueCharacterReset');
@@ -236,10 +216,12 @@ async function pressTown(state, mapId, { changeTo } = {}) {
   if (opened) await h.$('#worldMapConfirmSubmit').onclick();
   return { ...h, opened, sent: h.calls.some(([url]) => url === '/api/world-map-teleport') };
 }
-async function pressReset(state, type = 'stat') {
+async function pressReset(state, type = 'stat', { changeTo } = {}) {
   const h = appHarness(state);
+  let confirms = 0;
+  h.context.confirmCharacterReset = async () => { confirms++; if (changeTo) h.context.lastState = changeTo; return true; };
   await h.context.submitCharacterReset(type);
-  return { ...h, sent: h.calls.some(([url]) => url === '/api/character-reset'),
+  return { ...h, confirms, sent: h.calls.some(([url]) => url === '/api/character-reset'),
     notice: h.$(type === 'stat' ? '#statNotice' : '#skillNotice').textContent };
 }
 
@@ -253,6 +235,7 @@ test('button layer: town (not hub) and reset while supplying send nothing and sh
     for (const type of ['stat', 'skill']) {
       const reset = await pressReset(state, type);
       assert.equal(reset.sent, false, `reset ${type} ${phase}/${supplyPhase}`);
+      assert.equal(reset.confirms, 0, 'the reset confirm dialog does not open');
       assert.equal(reset.notice, TEXT);
     }
     assert.equal((await pressTown(state, HUB)).sent, true, `hub ${phase}/${supplyPhase}`);
@@ -262,6 +245,11 @@ test('button layer: town (not hub) and reset while supplying send nothing and sh
   assert.equal(late.opened, true);
   assert.equal(late.sent, false);
   assert.deepEqual(late.notices, [TEXT]);
+  // Supply starts while the reset confirm is open: the send is refused too.
+  const lateReset = await pressReset(browserState(supplyFrames('AUTO_FARM')), 'skill', { changeTo: browserState(supplyFrames('RETURN_TO_FARM')) });
+  assert.equal(lateReset.confirms, 1);
+  assert.equal(lateReset.sent, false);
+  assert.equal(lateReset.notice, TEXT);
   // Outside supply both buttons send exactly one request.
   const idle = browserState(supplyFrames('AUTO_FARM'));
   assert.deepEqual((await pressTown(idle, TOWN)).calls.map(([url, payload]) => [url, payload.mapId]), [['/api/world-map-teleport', TOWN]]);

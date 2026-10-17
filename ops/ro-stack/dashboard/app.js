@@ -8700,6 +8700,10 @@ function selectTownWorldMap(mapId) {
     }
     return;
   }
+  if (supplyTravelRefused(mapId)) {
+    showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT);
+    return;
+  }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
   $('#worldMapConfirmTitle').textContent = `是否前往 ${town.name ?? town.map}？抵達後回城待機。`;
@@ -8714,6 +8718,11 @@ function selectTownWorldMap(mapId) {
     trigger?.focus();
   };
   submit.onclick = async () => {
+    if (supplyTravelRefused(mapId)) {
+      confirm.classList.add('hidden');
+      showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT);
+      return;
+    }
     if (!worldMapTravelPresentation?.beginSubmission()) return;
     const travelSignal = worldMapTravelLifetime.signal;
     submit.disabled = true;
@@ -8749,6 +8758,17 @@ function selectTownWorldMap(mapId) {
     } finally { if (!travelSignal.aborted) submit.disabled = false; }
   };
   submit.focus();
+}
+// P-ASYNC-1 (I-27): the server's 補給中 check (supply-travel-guard.js) on the pushed phase, never the title text.
+// Town travel passes its mapId (the World Tree hub is never refused); reset passes none. Without the shared
+// script the press goes to the server, which refuses with the same code.
+function supplyTravelRefused(townMapId = null) {
+  const guard = globalThis.SupplyTravelGuard;
+  if (!guard) return false;
+  const derived = lastState?.derived;
+  return townMapId === null
+    ? guard.isSupplyTravelBlocked(derived?.runtimePhase, derived?.supplyPhase)
+    : guard.isSupplyTownTravelBlocked(townMapId, derived?.runtimePhase, derived?.supplyPhase);
 }
 function syncDiscordUi(discord, { required = false } = {}) {
   const state = discord ?? {};
@@ -11032,12 +11052,19 @@ async function submitCharacterReset(type) {
   if (characterResetBusy || characterResetPending || characterResetDialogResolve ||
       resetRemainingSeconds(type) !== 0) return;
   const stat = type === 'stat';
+  const notice = stat ? $('#statNotice') : $('#skillNotice');
+  // P-ASYNC-1: checked before the confirm dialog and again at send time (supply can start while it is open).
+  const supplyRefused = () => {
+    if (!supplyTravelRefused()) return false;
+    notice.textContent = globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT;
+    return true;
+  };
+  if (supplyRefused()) return;
   const charId = characterResetCharId;
   if (!await confirmCharacterReset(type) ||
-      charId !== characterResetCharId || resetRemainingSeconds(type) !== 0) return;
+      charId !== characterResetCharId || resetRemainingSeconds(type) !== 0 || supplyRefused()) return;
   characterResetBusy = true;
   renderCharacterResetState();
-  const notice = stat ? $('#statNotice') : $('#skillNotice');
   notice.textContent = stat ? '正在重置能力值' : '正在重置技能點';
   try {
     const result = await api('/api/character-reset', {

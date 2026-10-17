@@ -2,8 +2,9 @@ import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createP
 import {createQueryCounter, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
+// P-ASYNC-1: the same check refuses town travel (not the hub) and character reset.
 import './dashboard/supply-travel-guard.js';
-const {isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT} = globalThis.SupplyTravelGuard;
+const {isSupplyTravelBlocked, isSupplyTravelItemBlocked, isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT} = globalThis.SupplyTravelGuard;
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
@@ -9015,6 +9016,15 @@ async function waitForResetCommand(account, charId, commandId, pollInterval = 10
   return waitForCommandResult({ getOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval);
 }
 
+// P-ASYNC-1 (I-27): while supplying, town travel (POST /api/world-map-teleport; the World Tree hub is never refused)
+// and character reset are refused at their entry, before any SQL or Stop, so the supply continuation is never cancelled.
+// Push read model (0 SQL), same check as the button layer (supply-travel-guard.js); Native refuses both while supplying too.
+function refuseWhileSupplying(account, townMapId = null) {
+  const snapshot = pushReadModel.snapshot(account);
+  if (townMapId === null ? isSupplyTravelBlocked(snapshot?.runtimePhase, snapshot?.supplyPhase)
+    : isSupplyTownTravelBlocked(townMapId, snapshot?.runtimePhase, snapshot?.supplyPhase))
+    throw new HttpError(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS');
+}
 async function queueCharacterReset(account, type, commandId) {
   const charId = Number(account.characterId);
   if (!Number.isSafeInteger(charId) || charId <= 0)
@@ -9023,6 +9033,7 @@ async function queueCharacterReset(account, type, commandId) {
     throw new HttpError(422, 'invalid_reset_type');
   if (!commandIdPattern.test(commandId))
     throw new HttpError(422, 'invalid_command_id');
+  refuseWhileSupplying(account);
   return withStatCommandLock(charId, async () => {
     let prior = null;
     try {
@@ -11962,6 +11973,8 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
+      // P-ASYNC-1: before the controller read below, so a refusal costs 0 SQL.
+      refuseWhileSupplying(account, body.mapId);
       const controller = await readCharacterControllerStatus(account,
         Number(account.characterId), { includeFarmTarget: false });
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)

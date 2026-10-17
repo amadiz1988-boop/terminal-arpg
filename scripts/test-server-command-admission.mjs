@@ -305,6 +305,8 @@ function liveHandler(broker, gets = {}, extra = {}) {
     readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
     queueCanaryAutomation: async (_a, _s, body) => ({ command: command(body) }),
     queueManualRainbowIntent: async (_a, _m, _k, { requestId }) => ({ command: command({ requestId }) }),
+    // P-ASYNC-1 supply guard at the town route entry: never supplying here (test-town-reset-supply-guard covers it).
+    refuseWhileSupplying: () => {},
     queueOwnershipCommand: async (_a, _c, body) => command(body),
     savePlayerConfig: async (_a, body) => ({ revision: body.expectedRevision + 1 }),
     requestBody: async request => request.body, json: (_r, status, data) => ({ status, data }),

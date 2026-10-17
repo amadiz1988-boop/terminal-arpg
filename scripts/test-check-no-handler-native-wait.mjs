@@ -119,7 +119,7 @@ test('allowlist rules against the base: a new row or a moved batch is loosening;
   assert.ok(guard);
   const base = allowlist();
   const grown = structuredClone(base);
-  grown.entries.push({ ...grown.entries[0] });
+  grown.entries.push({ ...grown.entries.find(row => row.site.endsWith('::queueCanaryAutomation::waitForResetCommand')) });
   const files = edit(tree(), DASH, intoFunction('queueCanaryAutomation', '  await waitForResetCommand(account, 1, "x");'));
   const outcome = result(files, grown, base);
   assert.deepEqual(outcome.unexpected, [], 'the grown list covers the new call');

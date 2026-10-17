@@ -1,0 +1,22 @@
+{
+  "about": "G8L-211 F136：server 程式在請求裡等 Native 的既有位置（scripts/check-no-handler-native-wait.mjs）。只能減：拆掉等待就刪那一列；不准新增、不准改晚拆除批次。依據 P-ASYNC 設計 v3.2 §3 允許清單；mainLine＝main 479600e3e 行號（只供對照，比對用 site）。",
+  "entries": [
+    { "site": "ops/ro-stack/dashboard.mjs::stopCharacterActivityForRelease::waitForResetCommand", "mainLine": 5360, "removeIn": "P-ASYNC-R", "why": "F023 刪角：等 stop_farm" },
+    { "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::waitForResetCommand", "mainLine": 2789, "removeIn": "P-ASYNC-2", "why": "F110 停止：等 start_farm 啟動結束" },
+    { "site": "ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport::.waitCommand", "mainLine": 198, "removeIn": "P-ASYNC-2", "why": "F126 救援停止：farm.waitCommand（注入的 W）" },
+    { "site": "ops/ro-stack/dashboard.mjs::configureSavedNativeSupplyPolicy::waitForResetCommand", "mainLine": 8758, "removeIn": "P-ASYNC-3", "why": "F108／F109 設定：等 configure_supply_policy（經 3165 ensureIdleFarmSupplyPolicy 的那條在 P-ASYNC-5 不再呼叫）" },
+    { "site": "ops/ro-stack/dashboard.mjs::queueItemAction::waitForResetCommand", "mainLine": 7391, "removeIn": "P-ASYNC-4", "why": "F036 602：等 stop_farm" },
+    { "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::waitForResetCommand", "mainLine": 9036, "removeIn": "P-ASYNC-4", "why": "F043 重置：同 commandId 重播時等結果" },
+    { "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::waitForResetCommand", "mainLine": 9053, "removeIn": "P-ASYNC-4", "why": "F043 重置：等 stop_farm" },
+    { "site": "ops/ro-stack/dashboard.mjs::queueCharacterReset::waitForResetCommand", "mainLine": 9063, "removeIn": "P-ASYNC-4", "why": "F043 重置：等 reset 指令" },
+    { "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::waitForResetCommand", "mainLine": 3271, "removeIn": "P-ASYNC-5", "why": "F101／F102 settleStop（3333、3393 經它）：town 分支在 P-ASYNC-4 改單一指令後不再經過，呼叫點本身 farm 分支用到 P-ASYNC-5" },
+    { "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::waitForResetCommand", "mainLine": 3327, "removeIn": "P-ASYNC-5", "why": "F101／F102 等 start_farm 啟動結束：town 分支 P-ASYNC-4 拆出，farm 分支 P-ASYNC-5" },
+    { "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::awaitLiveRevision", "mainLine": 3337, "removeIn": "P-ASYNC-5", "why": "F101／F102 ALR：town 分支 P-ASYNC-4 拆出，farm 分支 P-ASYNC-5" },
+    { "site": "ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::awaitLiveRevision", "mainLine": 3174, "removeIn": "P-ASYNC-5", "why": "F102／F110 開始他圖：等補給設定的 live revision" },
+    { "site": "ops/ro-stack/dashboard.mjs::awaitLiveRevision::awaitLiveRevisionOnRelay", "mainLine": 481, "removeIn": "P-ASYNC-6", "why": "ALR 包裝本身（480-483）" },
+    { "site": "ops/ro-stack/dashboard.mjs::waitForResetCommand::waitForCommandResult", "mainLine": 9015, "removeIn": "P-ASYNC-6", "why": "W 包裝本身（9014-9016）" },
+    { "site": "ops/ro-stack/dashboard.mjs::handleAdminRescueRequest::inject:waitCommand=waitForResetCommand", "mainLine": 10072, "removeIn": "P-ASYNC-6", "why": "W 注入 admin-rescue 的點" },
+    { "site": "ops/ro-stack/persistent-agent/stat-command-queue.mjs::createServerAgentStatQueue::waitForResetCommand", "mainLine": 49, "removeIn": "P-STAT", "why": "配點：等前一筆在途配點（47-52）" },
+    { "site": "ops/ro-stack/persistent-agent/stat-command-queue.mjs::createServerAgentStatQueue::waitForResetCommand", "mainLine": 60, "removeIn": "P-STAT", "why": "配點：等這一筆配點" }
+  ]
+}
