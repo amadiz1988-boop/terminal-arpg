@@ -91,6 +91,7 @@ test('triggers: event names through const, for-of, forEach and ?:, unknown names
   has("addEventListener(opts.event ?? 'x', f);", 'client-timer', 'trigger::');
   has("window.addEventListener('focusin', f);", 'client-timer', 'trigger::');
   has("document.addEventListener('blur', f);", 'client-timer', 'trigger::');
+  has("addEventListener('blur', f);", 'client-timer', 'trigger::'); // a bare addEventListener is window's
   has("document.body.addEventListener('focusout', f);", 'client-timer', 'trigger::');
   lacks("input.addEventListener('focusin', f);", 'client-timer', 'trigger::');
   has("el.addEventListener('message', f);", 'client-timer', 'trigger::');
@@ -132,6 +133,7 @@ test('server timers: optional call, aliases, node:timers / timers / timers/promi
   has("import { setInterval as tick } from 'node:timers';\ntick(f, 1);", 'server-timer', 'tick(f, 1);', false);
   has("import { setInterval as tick } from 'node:timers';", 'server-timer', 'import timers', false);
   has("import * as T from 'timers';\nT.setTimeout(f, 1);", 'server-timer', 'T.setTimeout(f, 1);', false);
+  has("import * as T from 'node:timers';\nconst s = T.setInterval;\ns(f, 1);", 'server-timer', 's(f, 1);', false);
   has("import { setTimeout as sleep } from 'node:timers/promises';", 'server-timer', 'import timers/promises', false);
   has("const { setTimeout: s } = require('node:timers');\ns(f, 1);", 'server-timer', 's(f, 1);', false);
   has("const T = await import('node:timers');\nT.setInterval(f, 1);", 'server-timer', 'T.setInterval(f, 1);', false);
