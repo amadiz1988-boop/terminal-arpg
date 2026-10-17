@@ -19,7 +19,7 @@ function rig(options) {
   const model = createPushReadModel({mirror: id => relay.mirror(id)});
   relay.onEvent(event => model.accept(event));
   Object.assign(context, {...observation, URLSearchParams, Date, response: {}, request: {method: 'GET'},
-    pushReadModel: model, stateSseBroker: {relay},
+    pushReadModel: model, stateSseBroker: {relay, byCharacter: new Map()},
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000,
     queryCharacter: stub({charId: 7}), queryEquipment: stub([]), queryInventory: stub([]),
     readPersistentAgentLiveStatusRow: stub(null), readPersistentAgentLiveStatusView: stub(null),
@@ -53,11 +53,10 @@ function rig(options) {
       context.account = account; context.url = new URL(path, 'http://fixture');
       return vm.runInContext(`(async () => {${route}})()`, context);
     },
-    // Connect the way every stream/entry does, then let the Native full frame arrive.
+    // Connect the way every stream/entry does (E3: no character load), then the Native full arrives.
     async connect(account) {
       relay.subscribe(account.characterId, 'fixture');
       transport.up(true);
-      await h.cache.connect(account);
       transport.emit(full(1, {hp: [10, 20], map: 'field', x: 3, y: 4, phase: 'AUTO_FARM', owner: 'SERVER_AGENT',
         own: 'SERVER_AGENT', mode: 'AUTO_FARM', resident: true, inv: {gen: 1, d: [{i: 2, id: 501, n: 3}]}}, 'e1', account.characterId));
     },
@@ -76,8 +75,6 @@ test('q1 handler: no way of viewing but the quest page advances (0 calls, 0 writ
       const result = await h.state(account, path);
       assert.equal(result.status, 200, path);
     }
-    // Three stream connects (state, combat, events) plus the session entry all end in this call.
-    for (let n = 0; n < 4; n++) await h.cache.connect({...account});
     assert.deepEqual(h.advanceCalls, [], 'the quest-page step is not called');
     assert.deepEqual(h.db.writes(), [], 'no non-SELECT');
     assert.deepEqual(h.dispatched, [], 'no PA command');

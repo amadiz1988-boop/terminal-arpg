@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {QuestRuntimeService} from '../ops/ro-stack/quest-runtime/service.mjs';
 import {JobQuestService} from '../ops/ro-stack/quest-runtime/job-quest-service.mjs';
 import {MariaDbQuestRuntimeStore} from '../ops/ro-stack/quest-runtime/store.mjs';
-import {createConnectionObservationCache} from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import {createConnectionObservationCache, createConnectionResetCache} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 
 export const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 export function slice(start, end) {
@@ -87,7 +87,8 @@ export function rig({steps = {}, testAccounts = [], seed = []} = {}) {
     },
     jobQuestAdapters: {careerProjection: () => ({careerDetail: {adapterId: 'ASSASSIN'}})},
     isolatedAutomationAccountAllowlist: new Set(), isolatedAutomationCharacterAllowlist: new Set(),
-    createConnectionObservationCache, pushReadModel: {state: () => ({}), reset: () => null},
+    createConnectionObservationCache, createConnectionResetCache, pushReadModel: {state: () => ({}), reset: () => null},
+    stateSseBroker: {relay: null, byCharacter: new Map()},
     publicWorldHealth: async () => ({ok: true}), queryOnboardingProgress: async () => null,
     queryEdenProgress: async () => null, readEdenCourseARollout: async () => null,
     readCharacterResetCooldowns: async () => null,
@@ -116,9 +117,8 @@ export function rig({steps = {}, testAccounts = [], seed = []} = {}) {
         currentObjective: {type: 'GO_MAP', map: 'prontera'}}, state.revision);
       db.statements.length = 0;
     },
-    // Every viewing path (session entry, state entry/lean/full, stream connects) reads this cache.
+    // The quest page reads this cache (E3: connects and other views never load it).
     async view(account) {
-      await cache.connect(account);
       return await cache.read(account);
     },
     // Quest page full: the same cached read, then the authorized advance step BEFORE the

@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import * as observation from '../ops/ro-stack/web-observation.mjs';
-import {createPushReadModel, createConnectionObservationCache} from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import {createPushReadModel, createConnectionObservationCache, createConnectionResetCache} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {createOAuthAccountAuth} from '../ops/ro-stack/oauth-account-auth.mjs';
 import {playerGameplayLiveStatus} from '../ops/ro-stack/player-gameplay-log.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
@@ -90,11 +90,12 @@ function rig() {
   const db = value => async () => {reads++; return value;};
   const context = {...observation, URLSearchParams, Date, response: {}, request: {method: 'GET'},
     observationInterestFromInput: value => value,
-    createConnectionObservationCache, pushReadModel: model, stateSseBroker: {relay},
+    createConnectionObservationCache, createConnectionResetCache, pushReadModel: model, stateSseBroker: {relay, byCharacter: new Map()},
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000,
     sql: db(''), queryCharacter: db({charId: 7}), queryEquipment: db([]), queryInventory: db([]),
     readPersistentAgentLiveStatusRow: db(null), readPersistentAgentLiveStatusView: db(null),
-    publicWorldHealth: db({online: true, onlinePlayers: 16}), queryOnboardingProgress: db({step: 1}),
+    // The shared, 1 s cached world probe (E3 reads it per view); not a per-viewer DB read.
+    publicWorldHealth: async () => ({online: true, onlinePlayers: 16}), queryOnboardingProgress: db({step: 1}),
     queryEdenProgress: db({milestones: []}), readQuestRuntimeForAccount: db({revision: 1}), advanceQuestPageRuntime: async () => {},
     readEdenCourseARollout: db({allowed: true}), readCharacterResetCooldowns: db({stat: {remainingSeconds: 20}}),
     instanceId: () => 'fixture', validWebViewerId: () => true, updateWebPresence: async () => ({}),
@@ -116,7 +117,8 @@ function rig() {
   vm.runInContext(slice('function characterIsServerAgentControlled(', '\n// Native SERVER_AGENT combat terminal source'), context);
   vm.runInContext(slice('function pushedControllerStatus(', 'async function currentCharacterLiveSnapshot('), context);
   const cache = vm.runInContext(slice('const connectionObservationCache =', 'const connectionChatCache =') + '; connectionObservationCache', context);
-  relay.onEvent(event => cache.accept(event));
+  const resetCache = vm.runInContext('connectionResetCache', context);
+  relay.onEvent(event => {cache.accept(event); resetCache.accept(event);});
   context.connectionObservationCache = cache;
   const run = code => async (account, path) => {
     context.account = account; context.url = new URL(path, 'http://fixture');
@@ -132,10 +134,16 @@ function rig() {
       inv: {gen: 1, d: [{i: 2, id: 501, n: 3}]}, ...fields}, 'e1', account.characterId));},
     close() {relay.stop();}};
 }
-test('B08/B55 16 viewers x 20 lean/full/reset observations add zero DB reads; push and reconnect replace cold state', async () => {
+test('B08/B55 E3 16 viewers x 20 lean/full/reset observations: one load per character, then zero DB reads; push replaces cold state', async () => {
   const h = rig();
   try {
-    for (const a of h.accounts) {await h.cache.connect(a); h.full(a);}
+    for (const a of h.accounts) h.full(a);
+    assert.equal(h.reads(), 0, 'connect and lean views load nothing');
+    for (const a of h.accounts) {
+      assert.equal((await h.state(a, '/api/state?view=full&interest=QUEST_PAGE')).status, 200);
+      assert.equal((await h.reset(a, '/api/status-reset-info')).body.stat.remainingSeconds, 20);
+    }
+    assert.equal(h.reads(), 16 * 5, 'quest bundle (4) and reset (1), once per character on first use');
     const before = h.reads();
     for (let tick = 0; tick < 20; tick++) for (const a of h.accounts) {
       for (const path of ['/api/state?view=lean&interest=INVENTORY_PAGE', '/api/state?view=full&interest=QUEST_PAGE'])
@@ -150,18 +158,17 @@ test('B08/B55 16 viewers x 20 lean/full/reset observations add zero DB reads; pu
     const pushed = (await h.state(a, '/api/state?view=full&interest=QUEST_PAGE')).body;
     assert.equal(pushed.onboarding.step, 2); assert.equal(pushed.eden.member, true); assert.equal(pushed.questRuntime.revision, 2);
     assert.equal((await h.reset(a, '/api/status-reset-info')).body.stat.remainingSeconds, 80);
+    assert.equal((await h.cache.read({...a})).questRuntime.revision, 2, 'another viewer of the same identity shares it');
     assert.equal(h.reads(), before);
-    await h.cache.connect({...a}); assert.equal(h.reads(), before, 'reconnect shares the character baseline');
-    assert.equal((await h.cache.read({...a})).questRuntime.revision, 2, 'same identity receives the pushed projection');
   } finally {h.close();}
 });
-test('round8 actual state route leaves pushPending on new epoch service with zero SQL', async () => {
+test('E3 actual state route reloads the quest bundle once on a new epoch; the new epoch push overlays it', async () => {
   const h = rig(), a = h.accounts[0];
   try {
-    await h.cache.connect(a); h.full(a);
+    h.full(a);
+    await h.state(a, '/api/state?view=full&interest=QUEST_PAGE');
     const before = h.reads(), fields = h.relay.mirror(a.characterId).f;
     h.transport.emit(full(1, fields, 'e2', a.characterId));
-    assert.equal((await h.state(a, '/api/state?view=full&interest=QUEST_PAGE')).body.pushPending, true);
     h.transport.emit({v: 1, t: 'service', cid: a.characterId, epoch: 'e2',
       state: {onboarding: {step: 2}, eden: {milestones: []}, questRuntime: {revision: 2}}});
     const result = await h.state(a, '/api/state?view=full&interest=QUEST_PAGE');
@@ -169,31 +176,32 @@ test('round8 actual state route leaves pushPending on new epoch service with zer
     assert.equal(result.body.pushPending, undefined);
     assert.equal(result.body.onboarding.step, 2);
     assert.equal(result.body.questRuntime.revision, 2);
-    assert.equal(h.reads(), before);
+    assert.equal(h.reads(), before + 4, 'the old-epoch bundle is read again once');
+    await h.state(a, '/api/state?view=full&interest=QUEST_PAGE');
+    assert.equal(h.reads(), before + 4);
   } finally {h.close();}
 });
 
-test('round9 new admission survives old last viewer release and state rebuilds from full/service with zero SQL', async () => {
-  const h = rig(), a = h.accounts[0];
+test('E3 a release while the broker holds the character keeps the bundle; the last viewer leaving evicts it', async () => {
+  const h = rig(), a = h.accounts[0], broker = h.context.stateSseBroker;
   try {
-    await h.cache.connect(a); h.cache.claim(a); h.full(a);
+    h.full(a);
+    await h.state(a, '/api/state?view=full&interest=QUEST_PAGE');
     const before = h.reads();
-    // Entry finishes before SSE attaches. The old connection still owns the relay ref.
-    const newer = {...a};
-    await h.cache.connect(newer);
+    // A newer viewer is attached in the broker when the old relay ref is released.
+    broker.byCharacter.set(a.characterId, new Set(['newer']));
     h.relay.unsubscribe(a.characterId);
-    h.cache.claim(newer);
     h.relay.subscribe(a.characterId, 'new-viewer');
-    h.transport.emit(full(1, {hp: [11,20], owner: 'SERVER_AGENT', resident: true}, 'e2', a.characterId));
-    h.transport.emit({v: 1, t: 'service', cid: a.characterId, epoch: 'e2',
-      state: {onboarding: {step: 2}, eden: {milestones: []}, questRuntime: {revision: 2}}});
+    h.transport.emit(full(1, {hp: [11,20], owner: 'SERVER_AGENT', resident: true}, 'e1', a.characterId));
+    h.transport.emit({v: 1, t: 'service', cid: a.characterId, epoch: 'e1', state: {questRuntime: {revision: 2}}});
     const result = await h.state(a, '/api/state?view=full&interest=QUEST_PAGE');
-    assert.equal(result.status, 200);
     assert.equal(result.body.pushPending, undefined);
     assert.equal(result.body.questRuntime.revision, 2);
-    assert.equal(h.reads(), before, 'entry stays shared; release and push add no SQL');
+    assert.equal(h.reads(), before, 'held release and same-epoch full add no SQL');
+    broker.byCharacter.delete(a.characterId);
     h.relay.unsubscribe(a.characterId);
-    assert.equal(await h.cache.read(a), null, 'the new last viewer still evicts its own baseline');
+    await h.cache.read(a);
+    assert.equal(h.reads(), before + 4, 'the unheld release evicted it; the next use reloads');
   } finally {h.close();}
 });
 
@@ -236,20 +244,21 @@ test('B55 cached cooldown ages locally, and pushed reset replaces the countdown 
   const native = {epoch: 'e1', f: {}};
   const model = createPushReadModel({mirror: () => native, now: () => at});
   model.accept({type: 'full', cid: 7, epoch: 'e1'});
-  const cache = createConnectionObservationCache({load: async () => {
-    reads++; return {reset: {serverNow: 100, stat: {availableAt: 120}}};
-  }, state: id => model.state(id), reset: id => model.reset(id), now: () => at});
-  const account = {characterId: 7}; await cache.connect(account);
-  at = 5000; assert.equal((await cache.read(account)).reset.stat.remainingSeconds, 15);
+  const cache = createConnectionResetCache({load: async () => {
+    reads++; return {serverNow: 100, stat: {availableAt: 120}};
+  }, reset: id => model.reset(id), mirror: () => native, held: () => true, now: () => at});
+  const account = {characterId: 7}; await cache.read(account);
+  at = 5000; assert.equal((await cache.read(account)).stat.remainingSeconds, 15);
   model.accept({type: 'reset', cid: 7, epoch: 'e1', info: {serverNow: 105, stat: {availableAt: 185}}});
-  at = 10000; assert.equal((await cache.read(account)).reset.stat.remainingSeconds, 75);
-  at = 100000; assert.equal((await cache.read(account)).reset.stat.available, true);
+  at = 10000; assert.equal((await cache.read(account)).stat.remainingSeconds, 75);
+  at = 100000; assert.equal((await cache.read(account)).stat.available, true);
   assert.equal(reads, 1);
 });
 test('B91 missing Native inventory stays loading with no DB backfill; only Native full restores exact slot/generation', async () => {
   const h = rig(), a = h.accounts[0];
   try {
-    await h.cache.connect(a); h.full(a, {inv: undefined});
+    h.full(a, {inv: undefined});
+    await h.cache.read(a); // E3: the quest page's own bundle, read once; not an inventory backfill.
     const before = h.reads();
     for (const path of ['/api/state?view=lean&interest=INVENTORY_PAGE','/api/state?view=full&interest=QUEST_PAGE']) {
       const result = (await h.state(a, path)).body;

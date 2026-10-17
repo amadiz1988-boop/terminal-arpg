@@ -77,71 +77,111 @@ export function createPushReadModel({mirror, now = Date.now}) {
     }};
 }
 
-// Admission shares both completed and in-flight loads across authenticated viewers.
-// Account + character scope prevents a different owner from inheriting the baseline.
-function createCharacterBaseline(load) {
+// G8L-211 E3: a character bundle is read on its first real use, never on connect. One load per
+// account + character is shared by every reader and kept until gone, a release nobody holds
+// (`held` = the broker still has a viewer), a full of another epoch, or the idle/size sweep.
+const BUNDLE_IDLE_MS = 60_000, BUNDLE_MAX_BYTES = 32 * 1024 * 1024;
+function createLazyBundle({load, mirror, held = () => false, now = Date.now, update = () => {}}) {
   const cache = new Map();
-  const key = account => `${account?.accountId ?? ''}:${account?.characterId ?? ''}`;
+  let bytes = 0;
+  const key = account => `${account.accountId ?? ''}:${account.characterId}`;
+  const drop = (name, entry) => {
+    if (cache.get(name) !== entry) return;
+    cache.delete(name);
+    bytes -= entry.bytes ?? 0;
+  };
+  // No timer: an added entry checks the two least recently used, a kept load checks the byte cap.
+  function sweepIdle() {
+    let checked = 0;
+    for (const [name, entry] of cache) {
+      if (checked++ === 2) break;
+      if (!entry.loading && !held(entry.cid) && now() - entry.usedAt > BUNDLE_IDLE_MS) drop(name, entry);
+    }
+  }
+  function capBytes() {
+    for (const [name, entry] of cache) {
+      if (bytes <= BUNDLE_MAX_BYTES) break;
+      if (!entry.loading) drop(name, entry);
+    }
+  }
+  // A load that saw a full or an epoch change is read once more; twice inconsistent → null (loading).
+  async function fill(name, account, entry) {
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        // Pushes from before this (re)read are dropped; pushes arriving during it are kept.
+        Object.assign(entry, {epoch: mirror(entry.cid)?.epoch, sawFull: false, pushed: {}});
+        entry.value = await load(account);
+        if (cache.get(name) !== entry) return entry; // gone / released meanwhile: answer, keep nothing
+        if (!entry.sawFull && entry.epoch === mirror(entry.cid)?.epoch) {
+          entry.bytes = Buffer.byteLength(JSON.stringify(entry.value) ?? '');
+          bytes += entry.bytes;
+          capBytes();
+          return entry;
+        }
+      }
+      drop(name, entry);
+      return null;
+    } catch (error) {
+      drop(name, entry);
+      throw error;
+    } finally {
+      entry.loading = false;
+    }
+  }
   return {
-    async connect(account) {
+    // A reader that leaves (signal) stops waiting; the shared load still finishes and is kept.
+    async read(account, {signal} = {}) {
+      if (!account?.characterId) return null;
       const name = key(account);
       let entry = cache.get(name);
-      if (!entry) {
-        entry = {cid: Number(account?.characterId), generation: 0, admissions: new WeakMap()};
+      if (entry && !entry.loading) {
+        entry.usedAt = now();
+        cache.delete(name);
         cache.set(name, entry);
-        entry.pending = Promise.resolve().then(() => load(account)).then(value => {entry.value = value;})
-          .catch(error => {if (cache.get(name) === entry) cache.delete(name); throw error;});
+        return entry;
       }
-      entry.admissions.set(account, ++entry.generation);
-      await entry.pending;
+      if (!entry) {
+        entry = {cid: Number(account.characterId), loading: true, usedAt: now(), pushed: {}};
+        cache.set(name, entry);
+        sweepIdle();
+        entry.pending = fill(name, account, entry);
+      }
+      if (!signal) return entry.pending;
+      signal.throwIfAborted();
+      let leave;
+      const left = new Promise((_resolve, reject) => {
+        leave = () => reject(signal.reason);
+        signal.addEventListener('abort', leave, {once: true});
+      });
+      try { return await Promise.race([entry.pending, left]); } finally { signal.removeEventListener('abort', leave); }
     },
-    claim(account) {
-      const entry = cache.get(key(account)), generation = entry?.admissions.get(account);
-      if (generation !== undefined)
-        entry.subscribedGeneration = Math.max(entry.subscribedGeneration ?? 0, generation);
-    },
-    async read(account) {
-      const entry = cache.get(key(account));
-      if (!entry) return null;
-      await entry.pending;
-      return cache.get(key(account)) === entry && !entry.invalidated ? entry : null;
-    },
-    accept(event, update = () => {}) {
+    accept(event) {
       if (!['full', 'gone', 'released', 'service', 'reset'].includes(event.type)) return;
-      for (let [name, entry] of cache) if (entry.cid === Number(event.cid)) {
-        if (event.type === 'gone' || event.type === 'released') {
-          // Entry SQL runs before relay attach. An old release cannot evict a newer admission.
-          if (event.type === 'gone' || entry.subscribedGeneration === entry.generation) cache.delete(name);
-        } else {
-          if (event.type === 'full') {
-            if (entry.epoch && entry.epoch !== event.epoch) {
-              // Retain admission identity, discard every old-epoch value and pending load.
-              entry = {cid: entry.cid, admissions: entry.admissions, generation: entry.generation, subscribedGeneration: entry.subscribedGeneration,
-                pending: Promise.resolve(), invalidated: true};
-              cache.set(name, entry);
-            }
-            entry.epoch = event.epoch;
-          } else if (entry.epoch !== event.epoch) continue;
-          if (event.type === 'service' && event.state) entry.invalidated = false;
+      const cid = Number(event.cid);
+      for (const [name, entry] of cache) {
+        if (entry.cid !== cid) continue;
+        if (event.type === 'gone' || (event.type === 'released' && !held(cid))) drop(name, entry);
+        else if (event.type === 'full') {
+          if (entry.loading) entry.sawFull = true;
+          // An entry read while the mirror was null (epoch undefined) is never confirmed by a full.
+          else if (entry.epoch === undefined || entry.epoch !== event.epoch) drop(name, entry);
+        } else if (event.type !== 'released' && entry.epoch !== undefined && entry.epoch === event.epoch)
           update(entry, event);
-        }
       }
     },
   };
 }
 
-export function createConnectionChatCache({load, input, project}) {
-  const cache = createCharacterBaseline(load);
+// Chat bundle: the 2 capability rows, read on the first chat use (feed, send, emotion, voice).
+export function createConnectionChatCache({load, input, project, mirror, held, now}) {
+  const bundle = createLazyBundle({load, mirror, held, now});
   return {
-    claim: account => cache.claim(account),
-    async connect(account) {
-      if (!account?.characterId) return;
-      await cache.connect(account);
-    },
-    accept: event => cache.accept(event),
-    async read(account) {
-      const baseline = (await cache.read(account))?.value;
-      return project(account, input(account, baseline));
+    accept: event => bundle.accept(event),
+    async read(account, options) {
+      const baseline = (await bundle.read(account, options))?.value;
+      // agentEnabled exists only in the loaded rows (Native frames lack it): never judge without them.
+      return project(account, baseline ? input(account, baseline)
+        : {stateRow: null, liveStatus: {fresh: false, resident: false}});
     },
   };
 }
@@ -152,28 +192,37 @@ export function restrictChatCapability(current, pushed) {
     ? {...current, outbound: false, reason: pushed.reason ?? 'CHAT_ACTOR_UNAVAILABLE'} : current;
 }
 
-// Cold projections are read once per character admission, shared across connections.
-// Accepted domain pushes replace cached fields even across a reconnect full.
-export function createConnectionObservationCache({load, state, reset, now = Date.now}) {
-  const cache = createCharacterBaseline(async account => ({value: await load(account), at: now()}));
+// Quest bundle (onboarding, eden, quest runtime, rollout): read when the quest page opens.
+// Accepted service pushes replace cached fields.
+export function createConnectionObservationCache({load, state, mirror, held, now}) {
+  const bundle = createLazyBundle({load, mirror, held, now, update(entry, event) {
+    if (event.type === 'service' && event.state) entry.pushed.state = {...entry.pushed.state, ...event.state,
+      derived: {...entry.pushed.state?.derived, ...event.state.derived}};
+  }});
   return {
-    claim: account => cache.claim(account),
-    connect: account => cache.connect(account),
-    accept(event) {
-      cache.accept(event, entry => {
-        if (event.type === 'service' && event.state) entry.state = {...entry.state, ...event.state,
-          derived: {...entry.state?.derived, ...event.state.derived}};
-        if (event.type === 'reset') {entry.reset = event.info; entry.resetAt = now();}
-      });
-    },
-    async read(account) {
-      const entry = await cache.read(account);
+    accept: event => bundle.accept(event),
+    async read(account, options) {
+      const entry = await bundle.read(account, options);
       if (!entry) return null;
-      const baseline = entry.value?.value ?? {};
-      const pushed = {...entry.state, ...state(account.characterId)};
-      return {...baseline, ...pushed, edenProgress: pushed?.eden ?? pushed?.edenProgress ?? baseline.edenProgress,
-        reset: reset(account.characterId) ?? advanceResetCooldown(entry.reset ?? baseline.reset,
-          now() - (entry.resetAt ?? entry.value?.at ?? now()))};
+      const baseline = entry.value ?? {}, pushed = {...entry.pushed.state, ...state(account.characterId)};
+      return {...baseline, ...pushed, edenProgress: pushed?.eden ?? pushed?.edenProgress ?? baseline.edenProgress};
+    },
+  };
+}
+
+// Reset bundle (1 row): read by the reset info view; a reset push replaces the countdown.
+export function createConnectionResetCache({load, reset, mirror, held, now = Date.now}) {
+  const bundle = createLazyBundle({load: async account => ({info: await load(account), at: now()}), mirror, held, now,
+    update(entry, event) {
+      if (event.type === 'reset') Object.assign(entry.pushed, {info: event.info, at: now()});
+    }});
+  return {
+    accept: event => bundle.accept(event),
+    async read(account, options) {
+      const entry = await bundle.read(account, options);
+      if (!entry) return null;
+      return reset(account.characterId) ?? advanceResetCooldown(entry.pushed.info ?? entry.value.info,
+        now() - (entry.pushed.at ?? entry.value.at));
     },
   };
 }

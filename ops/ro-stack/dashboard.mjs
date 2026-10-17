@@ -1,6 +1,6 @@
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
 import {createQueryCounter, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
-import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
+import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, createConnectionResetCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
@@ -483,6 +483,7 @@ stateSseBroker.relay?.onEvent((event) => {
   pushReadModel.accept(event);
   connectionChatCache.accept(event);
   connectionObservationCache.accept(event);
+  connectionResetCache.accept(event);
   if (event.type === 'gameplay' && event.combatFrame)
     combatSseBroker.publish(event.cid, event.combatFrame);
 });
@@ -5207,11 +5208,9 @@ function supportContextFromAccount(account) {
 
 async function sessionAccount(request, connect = false) {
   if (!connect) return webAuthSession.sessionAccount(request);
+  // G8L-211 E3: connect is the session check only; character data is read where a view uses it.
   const account = await webAuthSession.connectAccount(request);
-  if (account) {
-    await Promise.all([connectionChatCache.connect(account), connectionObservationCache.connect(account),
-      discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null]);
-  }
+  if (account) await (discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null);
   return account;
 }
 
@@ -7497,21 +7496,27 @@ function enforceSocialRateLimit(accountId, action) {
 // G8L-71 authoritative Player public chat. The session names the actor; the
 // server reads the current revision and queues one social_public PA command.
 // Native rAthena accepts or rejects it; no optimistic success is produced here.
-const connectionObservationCache = createConnectionObservationCache({
+// G8L-211 E3: each bundle loads on first use per account + character (never on connect) and is
+// shared until gone / a release nobody holds / a new epoch. The world health is read directly.
+const connectionObservationCache = createConnectionObservationCache({...bundleRelay(),
   load: async account => {
-    const [world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset] = await Promise.all([
-      publicWorldHealth(),
-      account.characterId ? queryOnboardingProgress(account.characterId) : null,
-      account.characterId ? queryEdenProgress(account.characterId) : null,
-      account.characterId ? readQuestRuntimeForAccount(account) : null,
-      account.characterId ? readEdenCourseARollout(sql, account.accountId, account.characterId) : null,
-      account.characterId ? readCharacterResetCooldowns(account.characterId) : null,
+    const [onboarding, edenProgress, questRuntime, persistentAgentRollout] = await Promise.all([
+      queryOnboardingProgress(account.characterId),
+      queryEdenProgress(account.characterId),
+      readQuestRuntimeForAccount(account),
+      readEdenCourseARollout(sql, account.accountId, account.characterId),
     ]);
-    return {world, onboarding, edenProgress, questRuntime, persistentAgentRollout, reset};
+    return {onboarding, edenProgress, questRuntime, persistentAgentRollout};
   },
-  state: id => pushReadModel.state(id), reset: id => pushReadModel.reset(id),
+  state: id => pushReadModel.state(id),
 });
-const connectionChatCache = createConnectionChatCache({
+function bundleRelay() {
+  return {mirror: id => stateSseBroker.relay?.mirror(Number(id)) ?? null,
+    held: id => stateSseBroker.byCharacter.has(Number(id))};
+}
+const connectionResetCache = createConnectionResetCache({...bundleRelay(),
+  load: account => readCharacterResetCooldowns(account.characterId), reset: id => pushReadModel.reset(id)});
+const connectionChatCache = createConnectionChatCache({...bundleRelay(),
   load: async account => {
     const [stateRow, liveStatus] = await Promise.all([
       readAgentStateRow(Number(account.characterId)), readPersistentAgentLiveStatusView(Number(account.characterId))]);
@@ -10578,18 +10583,8 @@ async function handleDashboardRequest(request, response) {
     }
     supportRequestContext ??= supportContextFromAccount(account);
     if (url.pathname === '/api/session') {
-      const discord = await discordAccountAuth.view(account);
-      const google = await googleAccountAuth.view(account);
       const sessionView = String(url.searchParams.get('view') ?? 'full');
-      const entryView = sessionView === 'entry';
-      const character = entryView && account?.characterId
-        ? await queryCharacter(account.accountId)
-        : null;
-      const equipment = !entryView && account?.characterId
-        ? await queryEquipment(account.characterId)
-        : [];
-      return json(response, 200, {
-        account: account
+      const accountView = account
           ? {
               accountId: account.accountId,
               username: account.username,
@@ -10603,7 +10598,22 @@ async function handleDashboardRequest(request, response) {
               jobLevel: account.jobLevel,
               adminSurface: isAdminSurfaceHost(request),
             }
-          : null,
+          : null;
+      // G8L-211 E3 (F146): character select paints the paperdoll from equipment only.
+      if (sessionView === 'equipment')
+        return json(response, 200, { account: accountView,
+          equipment: account?.characterId ? await queryEquipment(account.characterId) : [] });
+      const discord = await discordAccountAuth.view(account);
+      const google = await googleAccountAuth.view(account);
+      const entryView = sessionView === 'entry';
+      const character = entryView && account?.characterId
+        ? await queryCharacter(account.accountId)
+        : null;
+      const equipment = !entryView && account?.characterId
+        ? await queryEquipment(account.characterId)
+        : [];
+      return json(response, 200, {
+        account: accountView,
         supportSession: supportRequestContext
           ? supportContextView(supportRequestContext)
           : null,
@@ -10746,8 +10756,6 @@ async function handleDashboardRequest(request, response) {
       query.set('view', url.searchParams.get('view') === 'full' ? 'full' : 'lean');
       if (url.searchParams.has('interest'))
         query.set('interest', String(url.searchParams.get('interest')));
-      connectionChatCache.claim(account);
-      connectionObservationCache.claim(account);
       stateSseBroker.subscribe({
         request,
         response,
@@ -11143,13 +11151,11 @@ async function handleDashboardRequest(request, response) {
       return json(response, 202, dispatched);
     }
     if (url.pathname === '/api/state') {
-      const observation = await connectionObservationCache.read(account);
-      if (!observation) return json(response, 200, {partial: true, pushPending: true});
       if (!account.characterId)
         return json(response, 200, {
           account: { username: account.username },
           needsCharacter: true,
-          world: observation.world,
+          world: await publicWorldHealth(),
         });
       const id = instanceId(account.accountId),
         viewMode = String(url.searchParams.get('view') ?? 'full'),
@@ -11164,9 +11170,10 @@ async function handleDashboardRequest(request, response) {
           !fullStateRequested ||
           (hasExplicitInterest && interest !== ObservationInterest.QUEST_PAGE);
       if (viewMode === 'entry') {
-        const [controller, combatSse] = await Promise.all([
+        const [controller, combatSse, world] = await Promise.all([
             pushedControllerStatus(account),
             combatSseStateForAccount(account, null),
+            publicWorldHealth(),
           ]),
           live = controller.liveStatus?.available
             ? controller.liveStatus
@@ -11216,7 +11223,7 @@ async function handleDashboardRequest(request, response) {
             controller.agentMode !== 'PERSISTENT_IDLE';
         return json(response, 200, {
           contract: 'GAME_ENTRY_LEAN_STATE',
-          world: observation.world,
+          world,
           partial: true,
           firstPlayable: true,
           uiReady: true,
@@ -11259,7 +11266,7 @@ async function handleDashboardRequest(request, response) {
               id,
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
-            observation.world,
+            publicWorldHealth(),
             readSupplyCycle(account),
             readGrindTarget(account),
           ]);
@@ -11348,7 +11355,7 @@ async function handleDashboardRequest(request, response) {
           });
         }
       }
-      const [session, derived, world, supplyCycle, grindTarget] =
+      const [session, derived, world, supplyCycle, grindTarget, observation] =
           await Promise.all([
             refreshLogProjection(id),
             currentCharacterLiveSnapshot(
@@ -11356,11 +11363,14 @@ async function handleDashboardRequest(request, response) {
               id,
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
-            observation.world,
+            publicWorldHealth(),
             readSupplyCycle(account),
             readGrindTarget(account),
+            // G8L-211 E3: the quest bundle is read here, on the quest page, not on connect.
+            connectionObservationCache.read(account),
           ]);
       if (!derived) return json(response, 200, {partial: true, pushPending: true, inventoryLoading: true});
+      if (!observation) return json(response, 200, {partial: true, pushPending: true});
       // G8L-211 Q1: only the explicit quest page advances, and before this response is
       // built. Awaiting here (not after the response) keeps the first quest button off
       // STALE_REVISION. See advanceQuestPageRuntime for the als.exit note (B).
@@ -12089,7 +12099,7 @@ async function handleDashboardRequest(request, response) {
       const infoCharId = Number(account.characterId);
       if (!Number.isSafeInteger(infoCharId) || infoCharId <= 0)
         return json(response, 409, { error: 'character_required' });
-      const info = (await connectionObservationCache.read(account))?.reset;
+      const info = await connectionResetCache.read(account);
       return json(response, 200, info ?? {loading: true});
     }
     if (url.pathname === '/api/character-reset' && request.method === 'POST') {

@@ -323,7 +323,11 @@ test('e3: load spanning an epoch change is discarded and re-read once, then pend
 test('e3: one waiter disconnect does not fail the shared load', async () => {
   let finish, loads = 0;
   const live = {epoch: 'e1', f: {}};
-  const cache = readModel.createConnectionObservationCache({load: () => {loads++; return new Promise(r => {finish = r;});},
+  const cache = readModel.createConnectionObservationCache({load: () => {
+    // Only the first load is parked; a wrongly repeated load answers at once (and is counted).
+    if (++loads > 1) return Promise.resolve({questRuntime: {revision: 6}});
+    return new Promise(r => {finish = r;});
+  },
     state: () => null, mirror: () => live, held: () => true});
   const a = {accountId: 1, characterId: 7}, gone = new AbortController();
   const leaving = cache.read(a, {signal: gone.signal}), staying = cache.read({...a});

@@ -22,7 +22,7 @@ export function connectionAttemptPath(url, method) {
   if (!url) return false;
   return (method === 'POST' && url.pathname === '/api/account') || (method === 'GET' &&
     (['/api/state-stream', '/api/combat-stream'].includes(url.pathname) ||
-      (url.pathname === '/api/session' && url.searchParams.get('view') === 'entry')));
+      (url.pathname === '/api/session' && ['entry', 'equipment'].includes(url.searchParams.get('view')))));
 }
 
 export function queueFullResponse(error, url, method) {

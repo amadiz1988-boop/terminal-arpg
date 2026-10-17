@@ -1,11 +1,13 @@
-// G8L-211 round7: real admission/load wiring, fake mysql pool, no sockets or Browser.
+// G8L-211 round7 → E3: real connect/load wiring, fake mysql pool, no sockets or Browser.
+// Connect validates the session only; the quest and chat bundles load once on first use and are
+// shared by every viewer of the same account + character.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createWebAuthSession} from '../ops/ro-stack/web-auth-session.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
-import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache,
+import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, createConnectionResetCache,
   restrictChatCapability} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -17,7 +19,7 @@ function slice(start, end) {
 
 function rig() {
   let listener, now = 1000, revoked = false;
-  const calls = [], mirrors = new Map(), sessionCache = new Map();
+  const calls = [], mirrors = new Map(), sessionCache = new Map(), byCharacter = new Map();
   const pool = {async query(statement, args = []) {
     calls.push({statement, args});
     if (statement.includes('FROM web_sessions')) {
@@ -33,10 +35,10 @@ function rig() {
   const model = createPushReadModel({mirror: id => mirrors.get(id), now: () => now});
   const auth = createWebAuthSession({cookie: request => request.token, tokenHash: token => token,
     sessionCache, sql, clock: () => now, noteWebActivity() {}, closeSession() {}});
-  const context = vm.createContext({createConnectionChatCache, createConnectionObservationCache,
+  const context = vm.createContext({createConnectionChatCache, createConnectionObservationCache, createConnectionResetCache,
     restrictChatCapability, pushReadModel: model, webAuthSession: auth,
-    stateSseBroker: {relay: {onEvent(fn) {listener = fn;}}}, combatSseBroker: {publish() {}},
-    discordAccountAuth: {requiresAccessCheck: false},
+    stateSseBroker: {relay: {onEvent(fn) {listener = fn;}, mirror: id => mirrors.get(id) ?? null}, byCharacter},
+    combatSseBroker: {publish() {}}, discordAccountAuth: {requiresAccessCheck: false},
     publicWorldHealth: read('world'), queryOnboardingProgress: read('onboarding'),
     queryEdenProgress: read('eden'), readQuestRuntimeForAccount: a => read('quest')(a.characterId),
     readEdenCourseARollout: (_sql, _account, id) => read('rollout')(id),
@@ -52,8 +54,10 @@ function rig() {
   const connect = vm.runInContext(slice('async function sessionAccount(request, connect = false)', '// C6:') + '; sessionAccount', context);
   const chat = vm.runInContext('connectionChatCache', context);
   const observation = vm.runInContext('connectionObservationCache', context);
-  return {pool, calls, auth, chat, observation, listener: event => listener(event), connect: id => connect({token: String(id)}, true),
-    claim(account) {chat.claim(account); observation.claim(account);},
+  return {pool, calls, auth, chat, observation, byCharacter, listener: event => listener(event),
+    connect: id => connect({token: String(id)}, true),
+    // First use of both bundles, as the quest page and the chat feed do.
+    use: account => Promise.all([observation.read(account), chat.read(account)]),
     domainCalls: () => calls.filter(c => !c.statement.includes('FROM web_sessions')).length,
     authCalls: () => calls.filter(c => c.statement.includes('FROM web_sessions')).length,
     revoke() {revoked = true;}, expire() {now = 1000001;},
@@ -64,52 +68,58 @@ function rig() {
     }};
 }
 
-for (const concurrent of [false, true]) test(`round7 same character: 1 vs 4 viewers share domain SQL (${concurrent ? 'concurrent' : 'sequential'})`, async t => {
+for (const concurrent of [false, true]) test(`E3 same character: 1 vs 4 viewers connect with 0 domain SQL and share one load (${concurrent ? 'concurrent' : 'sequential'})`, async t => {
   const counts = [];
   for (const n of [1, 4]) {
     const h = rig(), accounts = [];
     if (concurrent) accounts.push(...await Promise.all(Array.from({length: n}, () => h.connect(7))));
     else for (let i = 0; i < n; i++) accounts.push(await h.connect(7));
     assert.equal(new Set(accounts).size, n, 'distinct DB-validated connection account objects');
-    assert.equal(h.domainCalls(), 8, 'two chat and six observation loader mysql calls, once per character');
+    assert.equal(h.domainCalls(), 0, 'connect loads nothing');
     assert.equal(h.authCalls(), n, 'one security validation per viewer is retained');
-    counts.push(h.domainCalls());
     h.emit({type: 'full', cid: 7, epoch: 'e1'});
+    if (concurrent) await Promise.all(accounts.map(h.use));
+    else for (const a of accounts) await h.use(a);
+    assert.equal(h.domainCalls(), 6, 'four quest and two chat reads, once per character');
+    counts.push(h.domainCalls());
     const before = h.calls.length;
     for (let tick = 0; tick < 20; tick++) for (const a of accounts) {
       assert.equal((await h.chat.read(a)).outbound, true);
       assert.equal((await h.observation.read(a)).onboarding.characterId, 7);
     }
-    assert.equal(h.calls.length, before, 'post-entry SQL stays zero');
+    assert.equal(h.calls.length, before, 'later reads stay at zero SQL');
     t.diagnostic(JSON.stringify({viewers: n, domainMysql: h.domainCalls(), authMysql: h.authCalls(), total: h.calls.length}));
   }
   assert.equal(counts[0], counts[1]);
 });
 
-test('round7 different characters: one baseline per identity, repeated viewers add no domain SQL', async () => {
+test('E3 different characters: one bundle per identity; another account never reads a cached bundle', async () => {
   const h = rig();
   const accounts = await Promise.all([7, 8, 9, 10].map(id => h.connect(id)));
-  assert.equal(h.domainCalls(), 32);
+  for (const a of accounts) h.emit({type: 'full', cid: a.characterId, epoch: 'e1'});
+  await Promise.all(accounts.map(h.use));
+  assert.equal(h.domainCalls(), 24);
   for (const a of accounts) {
     const view = await h.observation.read(a);
     assert.equal(view.onboarding.characterId, a.characterId);
     assert.equal(view.questRuntime.characterId, a.characterId);
     assert.equal((await h.chat.read(a)).stateRow.characterId, a.characterId);
   }
-  await Promise.all([7, 8, 9, 10].flatMap(id => [h.connect(id), h.connect(id), h.connect(id)]));
-  assert.equal(h.domainCalls(), 32);
-  assert.equal(h.authCalls(), 16);
-  const otherOwner = {accountId: 99, characterId: 7};
-  assert.equal(await h.observation.read(otherOwner), null, 'another account cannot read a cached baseline');
+  const again = await Promise.all([7, 8, 9, 10].flatMap(id => [h.connect(id), h.connect(id)]));
+  await Promise.all(again.map(h.use));
+  assert.equal(h.domainCalls(), 24);
+  assert.equal(h.authCalls(), 12);
+  await h.observation.read({accountId: 99, characterId: 7});
+  assert.equal(h.domainCalls(), 28, 'another account loads its own bundle instead of inheriting one');
 });
 
-test('round7 push replaces the shared baseline; reconnect full cannot restore stale domain values', async () => {
+test('E3 push replaces the shared bundle; a same-epoch full keeps it; gone drops it without refetching', async () => {
   const h = rig(), a = await h.connect(7);
   h.emit({type: 'full', cid: 7, epoch: 'e1'});
+  await h.use(a);
   h.emit({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 2}, eden: {member: true}, questRuntime: {revision: 2}, derived: {baseLevel: 10}}});
   h.emit({type: 'service', cid: 7, epoch: 'e1', state: {derived: {jobLevel: 5}}});
-  h.emit({type: 'reset', cid: 7, epoch: 'e1', info: {serverNow: 1, stat: {availableAt: 80}}});
-  // No read occurs between push and reconnect. Accepted updates must survive the new full.
+  // A reconnect full of the same epoch keeps the bundle and the pushes it accepted.
   const b = await h.connect(7);
   h.emit({type: 'full', cid: 7, epoch: 'e1'});
   for (const account of [a, b]) {
@@ -119,23 +129,20 @@ test('round7 push replaces the shared baseline; reconnect full cannot restore st
     assert.equal(view.questRuntime.revision, 2);
     assert.equal(view.derived.baseLevel, 10);
     assert.equal(view.derived.jobLevel, 5);
-    assert.equal(view.reset.stat.availableAt, 80);
   }
-  assert.equal(h.domainCalls(), 8);
+  assert.equal(h.domainCalls(), 6);
   h.emit({type: 'gone', cid: 7, epoch: 'e1'});
-  assert.equal(await h.observation.read(a), null);
-  assert.equal((await h.chat.read(a)).outbound, false);
-  assert.equal(h.domainCalls(), 8, 'invalidation never refetches');
-  await Promise.all([h.connect(7), h.connect(7)]);
-  assert.equal(h.domainCalls(), 16, 'new admission after gone loads a single fresh baseline');
+  assert.equal(h.domainCalls(), 6, 'invalidation never refetches by itself');
+  await Promise.all([h.observation.read(a), h.observation.read(b)]);
+  assert.equal(h.domainCalls(), 10, 'the next use after gone loads a single fresh quest bundle');
 });
 
-test('round7 rejected session cannot use the domain baseline; expiry and explicit logout still deny', async () => {
+test('E3 rejected session cannot reach a bundle; expiry and explicit logout still deny', async () => {
   const h = rig();
   await h.connect(7);
   h.revoke();
   assert.equal(await h.connect(7), null, 'cached session must not hide DB-side revocation');
-  assert.equal(h.domainCalls(), 8);
+  assert.equal(h.domainCalls(), 0);
   assert.equal(await h.auth.sessionAccount({token: '7'}), null);
   const h2 = rig();
   await h2.connect(7);
@@ -145,119 +152,87 @@ test('round7 rejected session cannot use the domain baseline; expiry and explici
   assert.equal(await h2.auth.sessionAccount({token: '7'}), null);
 });
 
-test('round7 failed load is shared and retried only by a later admission', async () => {
+test('E3 failed load is shared and retried only by a later read', async () => {
   let calls = 0, fail = true;
   const cache = createConnectionObservationCache({load: async () => {calls++; if (fail) throw Error('query failed'); return {};},
-    state: () => null, reset: () => null});
+    state: () => null, mirror: () => null, held: () => false});
   const a = {accountId: 1, characterId: 7};
-  const result = await Promise.allSettled([cache.connect(a), cache.connect({...a})]);
+  const result = await Promise.allSettled([cache.read(a), cache.read({...a})]);
   assert.deepEqual(result.map(r => r.status), ['rejected', 'rejected']);
   assert.equal(calls, 1);
-  assert.equal(await cache.read(a), null);
-  assert.equal(calls, 1);
-  fail = false; await cache.connect({...a});
+  fail = false;
+  assert.deepEqual(await cache.read({...a}), {edenProgress: undefined});
   assert.equal(calls, 2);
 });
 
-test('round8 new epoch rebuilds from service push without another admission or SQL', async () => {
+test('E3 new epoch drops the bundle; the next use reloads once', async () => {
   const h = rig(), a = await h.connect(7);
   h.emit({type: 'full', cid: 7, epoch: 'e1'});
+  await h.use(a);
   h.emit({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 99}}});
-  h.emit({type: 'full', cid: 7, epoch: 'e2'});
-  assert.equal(await h.observation.read(a), null);
-  assert.equal(h.domainCalls(), 8);
-  h.emit({type: 'service', cid: 7, epoch: 'e2', state: {onboarding: {step: 2}, questRuntime: {revision: 2}}});
-  assert.equal((await h.observation.read(a)).onboarding.step, 2);
-  assert.equal((await h.observation.read(a)).questRuntime.revision, 2);
-  assert.equal((await h.observation.read(a)).edenProgress, undefined, 'old epoch baseline stays discarded');
-  assert.equal(h.domainCalls(), 8, 'push rebuild never loads SQL');
-  await h.connect(7);
-  assert.equal(h.domainCalls(), 8, 'another active viewer shares the rebuilt projection');
-});
-
-test('round8 last relay viewer release evicts baseline; same epoch admission reloads once', async () => {
-  const h = rig(), a = await h.connect(7);
-  const relay = new PaNotifyRelay({transport: {onEvent() {}, onState() {}, subscribe() {}, unsubscribe() {}}});
-  relay.onEvent(h.listener);
-  h.claim(a);
-  relay.subscribe(7, 'same'); relay.subscribe(7, 'same');
-  h.emit({type: 'full', cid: 7, epoch: 'e1'});
-  h.emit({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 99}}});
-  relay.unsubscribe(7);
-  h.claim(await h.connect(7));
-  relay.subscribe(7, 'same');
-  assert.equal(h.domainCalls(), 8, 'remaining relay ref preserves shared admission');
-  relay.unsubscribe(7);
-  assert.notEqual(await h.observation.read(a), null, 'new viewer holds the remaining ref');
-  relay.unsubscribe(7);
-  assert.equal(await h.observation.read(a), null, 'no baseline survives unobserved interval');
-  await Promise.all([h.connect(7), h.connect(7)]);
-  h.emit({type: 'full', cid: 7, epoch: 'e1'});
-  assert.equal(h.domainCalls(), 16, 'fresh entry loads once even with the same epoch');
-  assert.equal((await h.observation.read(a)).onboarding.step, undefined);
-});
-
-test('round8 epoch switch during pending admission discards late old SQL and stale pushes', async () => {
-  let finish, calls = 0;
-  const cache = createConnectionObservationCache({load: () => {calls++; return new Promise(r => {finish = r;});},
-    state: () => null, reset: () => null});
-  const a = {accountId: 1, characterId: 7}, pending = cache.connect(a);
-  await Promise.resolve(); await Promise.resolve();
-  cache.accept({type: 'full', cid: 7, epoch: 'e1'});
-  cache.accept({type: 'full', cid: 7, epoch: 'e2'});
-  cache.accept({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 99}}});
-  assert.equal(await cache.read(a), null);
-  cache.accept({type: 'service', cid: 7, epoch: 'e2', state: {onboarding: {step: 2}}});
-  finish({onboarding: {step: 1}, edenProgress: {stale: true}}); await pending;
-  const view = await cache.read(a);
-  assert.equal(view.onboarding.step, 2);
-  assert.equal(view.edenProgress, undefined);
-  assert.equal(calls, 1);
-});
-
-test('round7 gone during a pending load cannot restore the old baseline or delete a newer admission', async () => {
-  let failOld, calls = 0;
-  const cache = createConnectionObservationCache({load: () => {
-    calls++;
-    if (calls === 1) return new Promise((_resolve, reject) => {failOld = reject;});
-    return Promise.resolve({questRuntime: {revision: 2}});
-  }, state: () => null, reset: () => null});
-  const a = {accountId: 1, characterId: 7};
-  const old = cache.connect(a);
-  const rejected = assert.rejects(old, /old query failed/);
-  await Promise.resolve();
-  cache.accept({type: 'gone', cid: 7});
-  await cache.connect({...a});
-  failOld(Error('old query failed'));
-  await rejected;
-  assert.equal((await cache.read(a)).questRuntime.revision, 2);
-  assert.equal(calls, 2);
-});
-
-test('round9 subscription binds both caches; old release preserves newer admission for the same character only', async () => {
-  const h = rig(), a = await h.connect(7), other = await h.connect(8);
-  const relay = new PaNotifyRelay({transport: {onEvent() {}, onState() {}, subscribe() {}, unsubscribe() {}}});
-  relay.onEvent(h.listener);
-  h.claim(a); h.claim(other);
-  relay.subscribe(7, 'old'); relay.subscribe(8, 'other');
-  h.emit({type: 'full', cid: 7, epoch: 'e1'});
-  h.emit({type: 'full', cid: 8, epoch: 'e1'});
-  const newer = await h.connect(7);
-  relay.unsubscribe(7);
-  assert.notEqual(await h.observation.read(a), null);
-  relay.unsubscribe(8);
-  assert.equal(await h.observation.read(other), null, 'another character has no newer admission');
-  h.claim(newer); relay.subscribe(7, 'new');
   h.emit({type: 'full', cid: 7, epoch: 'e2'});
   h.emit({type: 'service', cid: 7, epoch: 'e2', state: {questRuntime: {revision: 2}}});
-  assert.equal((await h.observation.read(a)).questRuntime.revision, 2);
-  assert.equal((await h.chat.read(a)).outbound, true);
-  assert.equal(h.domainCalls(), 16);
-  assert.equal(h.authCalls(), 3, 'session authority remains one check per viewer');
+  const view = await h.observation.read(a);
+  assert.equal(view.onboarding.step, undefined, 'the old epoch push is gone with its bundle');
+  assert.equal(view.onboarding.characterId, 7);
+  assert.equal(view.questRuntime.revision, 2, 'the new epoch push still overlays the reloaded bundle');
+  assert.equal(h.domainCalls(), 10);
+  await h.observation.read(await h.connect(7));
+  assert.equal(h.domainCalls(), 10, 'another viewer shares the reloaded bundle');
+});
+
+test('E3 last relay viewer release evicts the bundle; a release while held keeps it', async () => {
+  const h = rig(), a = await h.connect(7);
+  const relay = new PaNotifyRelay({transport: {onEvent() {}, onState() {}, subscribe() {}, unsubscribe() {}}});
+  relay.onEvent(h.listener);
+  relay.subscribe(7, 'same');
+  h.emit({type: 'full', cid: 7, epoch: 'e1'});
+  await h.use(a);
+  h.byCharacter.set(7, new Set(['newer viewer']));
   relay.unsubscribe(7);
-  assert.equal(await h.observation.read(a), null);
-  await h.connect(7);
-  assert.equal(h.domainCalls(), 24, 'both baselines reload only on the next admission');
+  await h.use(a);
+  assert.equal(h.domainCalls(), 6, 'the broker still holds the character');
+  h.byCharacter.delete(7);
+  relay.subscribe(7, 'same');
+  relay.unsubscribe(7);
+  await h.use(a);
+  assert.equal(h.domainCalls(), 12, 'no bundle survives an unobserved interval');
+});
+
+test('E3 epoch switch during a pending load discards late old SQL and stale pushes', async () => {
+  let finish, calls = 0, live = {epoch: 'e1'};
+  const cache = createConnectionObservationCache({load: () => {calls++; return new Promise(r => {finish = r;});},
+    state: () => null, mirror: () => live, held: () => true});
+  const a = {accountId: 1, characterId: 7}, pending = cache.read(a);
+  await Promise.resolve();
+  live = {epoch: 'e2'};
+  cache.accept({type: 'full', cid: 7, epoch: 'e2'});
+  cache.accept({type: 'service', cid: 7, epoch: 'e1', state: {onboarding: {step: 99}}});
+  finish({onboarding: {step: 1}, edenProgress: {stale: true}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 2, 'the old-epoch result is read once more');
+  cache.accept({type: 'service', cid: 7, epoch: 'e2', state: {onboarding: {step: 2}}});
+  finish({onboarding: {step: 1}});
+  const view = await pending;
+  assert.equal(view.onboarding.step, 2, 'a push that arrived during the re-read is kept');
+  assert.equal(view.edenProgress, undefined);
+});
+
+test('E3 gone during a pending load answers that reader but keeps nothing', async () => {
+  let finish, calls = 0;
+  const cache = createConnectionObservationCache({load: () => {
+    calls++;
+    if (calls === 1) return new Promise(resolve => {finish = resolve;});
+    return Promise.resolve({questRuntime: {revision: 2}});
+  }, state: () => null, mirror: () => ({epoch: 'e1'}), held: () => true});
+  const a = {accountId: 1, characterId: 7};
+  const old = cache.read(a);
+  await Promise.resolve();
+  cache.accept({type: 'gone', cid: 7});
+  finish({questRuntime: {revision: 1}});
+  assert.equal((await old).questRuntime.revision, 1);
+  assert.equal((await cache.read({...a})).questRuntime.revision, 2);
+  assert.equal(calls, 2);
 });
 
 test('round9 startup timing logs four boundaries once and preserves SQL results/errors without logging statements', async () => {
@@ -283,19 +258,4 @@ test('round9 startup timing logs four boundaries once and preserves SQL results/
     assert.doesNotMatch(JSON.stringify(logs), /private|SELECT|password|token|secret/i);
     assert.equal(calls, 2);
   }
-});
-
-test('round9 an earlier viewer attaching cannot claim a later viewer admission', async () => {
-  const h = rig(), old = await h.connect(7);
-  h.claim(old);
-  const earlier = await h.connect(7), later = await h.connect(7);
-  h.claim(earlier);
-  h.listener({type: 'released', cid: 7});
-  assert.notEqual(await h.observation.read(later), null, 'later entry has not attached yet');
-  h.claim(later);
-  h.claim(earlier);
-  h.listener({type: 'released', cid: 7});
-  assert.equal(await h.observation.read(later), null, 'an old claim cannot downgrade the adopted generation');
-  assert.equal(h.domainCalls(), 8);
-  assert.equal(h.authCalls(), 3);
 });

@@ -104,20 +104,23 @@ test('r14e7 N viewers x idle ticks produce zero extra DB reads; push/reconnect c
     counter.count('SELECT * FROM persistent_agent_live_status WHERE char_id=7');
     return {stateRow: {accountId: a.accountId, charId: a.characterId, controlOwner: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: 1}, liveStatus: {fresh: true, resident: true}};
-  }, input: (a,b) => model.chatInput(a,b), project: (a,input) => ({...publicChatCapability({accountId: a.accountId, charId: a.characterId, ...input}), stateRow: input.stateRow})});
+  }, input: (a,b) => model.chatInput(a,b), project: (a,input) => ({...publicChatCapability({accountId: a.accountId, charId: a.characterId, ...input}), stateRow: input.stateRow}),
+  mirror: id => relay.mirror(id), held: id => broker.byCharacter.has(id)});
   const broker = new StateSseBroker({relay, maximumViewersPerAccount: 64, clock: () => idleNow,
     loadState: async () => {stateReads++; return {status: 200, body: {}};}});
   broker.applySettings({delta: true});
   const viewers = Array.from({length: 32}, (_, index) => ({...account, characterId: 7 + index}));
   try {
     for (const viewer of viewers) {
-      await cache.connect(viewer);
       broker.subscribe({response: {writeHead() {}, write() {return true;}, once() {}, end() {}},
         request: {headers: {}}, characterId: viewer.characterId, accountId: 1, optIn: true, token: `fixture-${viewer.characterId}`});
     }
     transport.up(true);
     for (const viewer of viewers) transport.emit(full(1, {resident: true, rev: 1, hp: [10,20]}, 'e1', viewer.characterId));
     assert.equal(broker.viewers.size, 32);
+    assert.equal(reads, 0, 'E3: connecting loads no chat rows');
+    for (const viewer of viewers) assert.equal((await cache.read(viewer)).outbound, true);
+    assert.equal(reads, 64, 'first chat use reads 2 per character');
     const before = reads;
     for (let tick = 0; tick < 120; tick++) {
       idleNow += 1000; await broker.tick();
@@ -129,7 +132,7 @@ test('r14e7 N viewers x idle ticks produce zero extra DB reads; push/reconnect c
     transport.emit({v: 1, t: 'delta', cid: 7, epoch: relay.mirror(7).epoch, seq: 2, f: {rev: 2, resident: false}});
     assert.equal((await cache.read(viewers[0])).outbound, false);
     assert.equal((await cache.read(viewers[0])).stateRow.revision, 2); assert.equal(reads, before);
-    await cache.connect({...account}); assert.equal(reads, before, 'reconnect shares the character baseline');
+    await cache.read({...account}); assert.equal(reads, before, 'another viewer shares the character bundle');
     assert.equal(counter.snapshot()['SELECT:persistent_agent_state'], 32);
   } finally {for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop();}
 });
