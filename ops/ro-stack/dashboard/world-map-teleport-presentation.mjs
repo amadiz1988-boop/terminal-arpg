@@ -1,29 +1,5 @@
 // Presentation-only sequencing. The Dashboard response and live projection
 // remain the authority for accepting travel and confirming arrival.
-export function waitForTravelAuthority({predicate, timeoutMs, command, getPlayer, waiters, commands}) {
-  return new Promise((resolve, reject) => {
-    let timer = null, settled = false;
-    const settle = (fn, value) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      waiters.delete(check);
-      fn(value);
-    };
-    const check = () => {const player = getPlayer(); if (predicate({player})) settle(resolve, player);};
-    const terminal = row => ['REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) &&
-      row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
-    const failed = row => {if (terminal(row)) settle(reject, new Error(row.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'));};
-    waiters.add(check);
-    timer = setTimeout(() => settle(reject, new Error('伺服器尚未確認傳送，請查看角色目前地圖')), timeoutMs);
-    if (command?.commandId) {
-      failed(command);
-      if (!settled && commands?.wait)
-        void commands.wait(command.commandId, {timeoutMs, until: terminal}).then(failed);
-    }
-    if (!settled) check();
-  });
-}
 export function createWorldMapTeleportPresentation(adapter) {
   let state = 'IDLE';
   let generation = 0;
