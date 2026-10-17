@@ -80,6 +80,12 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     // Response fast path (unchanged): the POST response itself carries the arrival controller.
     const response = result?.command ? {...result.command, controller: result.controller ?? result.command.controller} : null;
     if (own(response) && response.status === 'CONFIRMED' && atHubIdle(response.controller)) return 'ARRIVED';
+    // Main's newer-intent rule on the response controller (unchanged): a newer revision already left for another map.
+    const later = response?.controller;
+    if (preservePendingTeleport && own(response) && response.status === 'CONFIRMED' && Number.isSafeInteger(response.resultingRevision) &&
+        later?.liveStatus?.fresh === true && later.liveStatus.map && later.liveStatus.map !== HUB_MAP &&
+        Number.isSafeInteger(later.revision) && later.revision > response.resultingRevision &&
+        later.liveStatus.revision === later.revision) return 'SUPERSEDED';
     const bus = results ?? commandResults();
     if (own(response)) bus?.deliver?.({command: response});
     // C3 join: the pushed live fields decide arrival; the command row only adds failure and the newer-intent rule.

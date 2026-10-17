@@ -1,8 +1,10 @@
 import {commandResults, commandOutcome} from './command-wait.mjs';
-import {SERVICE_KINDS, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict, serviceSnapshotPath,
+import {SERVICE_KINDS, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict,
   serviceSnapshotMatches} from './service-entry-contract.mjs';
 import {stateFetch} from './state-write.mjs';
 const key = id => `service-entry-pending-${id}`;
+// W2-B: the one read after the receipt and film is LAST_GOOD's readback URL (MERCHANT ?view=state); World Tree kinds use /api/<kind>.
+const serviceSnapshotPath = kind => `/api/${String(kind).toLowerCase()}${kind === 'MERCHANT' ? '?view=state' : ''}`;
 const readyKey = id => `service-entry-ready-${id}`;
 export async function serviceRequest(path, options = {}) {
   const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 12000);

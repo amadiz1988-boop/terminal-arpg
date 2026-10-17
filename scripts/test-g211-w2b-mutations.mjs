@@ -21,7 +21,7 @@ const MUTANTS = [
   ['bus B6 rank', 'state-delta.js', BUS, '        if (prior && rankOf(command) < rankOf(prior)) return false;\n', ''],
   ['bus B2 dedupe', 'state-delta.js', BUS, "        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null)) {", '        if (false) {'],
   ['bus B3 pending keeps UNCERTAIN', 'state-delta.js', BUS, '.filter(([id]) => !isTerminal(seen.get(id)?.command))', '.filter(([id]) => !isSettled(seen.get(id)?.command))'],
-  ['waitJoin re-evaluates on live updates', 'state-delta.js', [...BUS, ...HUB], '        evaluate((join) => join.charId === cid);\n', ''],
+  ['waitJoin re-evaluates on live updates', 'state-delta.js', [...BUS, ...HUB], 'live.set(cid, next); evaluate((join) => join.charId === cid);', 'live.set(cid, next);'],
   ['C8 cr:1 replays', 'state-delta.js', BUS, '        if (data?.cr === 1) return replay();\n', ''],
   ['player hunt stops at UNCERTAIN (B4)', 'state-delta.js', CONSUMER, ': await bus.wait(command.commandId, {until: bus.isSettled, charId: command.charId});', ': await bus.wait(command.commandId, {charId: command.charId});'],
   ['hub return needs mode PERSISTENT_IDLE', 'world-tree-return.mjs', HUB, "(live.mode === 'PERSISTENT_IDLE' || (live.mode === undefined", "(true || (live.mode === undefined"],

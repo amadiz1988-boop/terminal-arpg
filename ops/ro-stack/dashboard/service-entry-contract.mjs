@@ -80,10 +80,6 @@ export function serviceEntryLiveVerdict(command, intent, live) {
   if (rev !== null && rev >= r.resultingRevision && live.map !== r.targetMap) return 'WAIT';
   return 'READY'; // rev older than the receipt or not pushed (Native without #63): trust the receipt.
 }
-// The one read after the receipt and film: LAST_GOOD's readback URL (MERCHANT ?view=state). World Tree kinds use /api/<kind>.
-export function serviceSnapshotPath(serviceKind) {
-  return `/api/${String(serviceKind).toLowerCase()}${serviceKind === 'MERCHANT' ? '?view=state' : ''}`;
-}
 export function serviceSnapshotMatches(snapshot, receipt, intent) {
   const r = parseServiceEntryReceipt(receipt);
   if (!r || !snapshot?.consistent || !snapshot.available || snapshot.charId !== intent.charId ||

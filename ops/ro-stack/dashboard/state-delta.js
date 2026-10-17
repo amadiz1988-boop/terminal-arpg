@@ -558,28 +558,22 @@
     };
   }
 
-  // Command results pushed on the state stream (`command` events: the row of a command this page enqueued, sent when Native's result
-  // wake arrives). Transaction controllers wait here instead of polling the command status: wait() resolves with the first row
-  // that satisfies `until` (default: a terminal status) or null at timeoutMs (a one-shot timer, not a poll). A row pushed before
-  // wait() was called still counts, because the push can overtake the POST response. Nothing here reads the network.
-  // G8L-211 W2-B (指令結果推送合約 v0.4 §1.1, §1.4, §9.1): rows are classified only by status + reasonCode (rule A1). This copy
-  // of dashboard/command-outcome.mjs exists because a classic script cannot import it; test-command-bus-rank asserts parity.
+  // Command results pushed on the state stream (`command` events, the row of a command this page enqueued). Controllers wait here
+  // instead of polling: wait() resolves with the first row satisfying `until` (default terminal) or null at timeoutMs (one-shot
+  // timer); a row pushed before wait() still counts (the push can overtake the POST response). Nothing here reads the network.
+  // W2-B (指令結果推送合約 v0.4 §1.1, §1.4, §9.1): only status + reasonCode classify (rule A1). Copy of dashboard/command-outcome.mjs
+  // (a classic script cannot import it); test-command-bus-rank asserts parity.
   const TERMINAL_COMMAND = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
   const PROGRESS_REASONS = new Set(['GACHA_EXECUTING', 'STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING', 'AUCTION_SAVE_PENDING']);
-  const UNCERTAIN_REASONS = new Set([
-    'SERVICE_ENTRY_RESULT_UNKNOWN', 'MERCHANT_RESULT_UNKNOWN', 'REFINE_RESULT_UNKNOWN', 'CARD_SYNTHESIS_RESULT_UNKNOWN',
-    'STORAGE_RESULT_UNKNOWN', 'STORAGE_ACCOUNT_CONFLICT', 'JOB_CHANGE_RESULT_UNKNOWN', 'GACHA_RESULT_UNKNOWN',
-    'AUCTION_RESULT_UNKNOWN', 'AUCTION_INTENT_UNKNOWN', 'AUCTION_RECEIPT_UNKNOWN', 'AUCTION_SAVE_LIFECYCLE_LOST',
-    'AUCTION_SAVE_TIMEOUT', 'AUCTION_SESSION_DIVERGED', 'AUCTION_CONFIRM_FAILED',
-    'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN',
-  ]);
+  const UNCERTAIN_REASONS = new Set(['SERVICE_ENTRY_RESULT_UNKNOWN', 'MERCHANT_RESULT_UNKNOWN', 'REFINE_RESULT_UNKNOWN',
+    'CARD_SYNTHESIS_RESULT_UNKNOWN', 'STORAGE_RESULT_UNKNOWN', 'STORAGE_ACCOUNT_CONFLICT', 'JOB_CHANGE_RESULT_UNKNOWN', 'GACHA_RESULT_UNKNOWN',
+    'AUCTION_RESULT_UNKNOWN', 'AUCTION_INTENT_UNKNOWN', 'AUCTION_RECEIPT_UNKNOWN', 'AUCTION_SAVE_LIFECYCLE_LOST', 'AUCTION_SAVE_TIMEOUT',
+    'AUCTION_SESSION_DIVERGED', 'AUCTION_CONFIRM_FAILED', 'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN']);
   function commandOutcome(command) {
     const status = command?.status, reason = command?.reasonCode || null;
-    if (status === 'CONFIRMED') return 'CONFIRMED';
-    if (status === 'REJECTED') return 'REJECTED';
+    if (status === 'CONFIRMED' || status === 'REJECTED') return status;
     if (status === 'CANCELLED' || status === 'FAILED') return UNCERTAIN_REASONS.has(reason) ? 'UNKNOWN_CLOSED' : 'REJECTED';
-    if (status === 'ACCEPTED' && UNCERTAIN_REASONS.has(reason)) return 'UNCERTAIN';
-    return 'PENDING';
+    return status === 'ACCEPTED' && UNCERTAIN_REASONS.has(reason) ? 'UNCERTAIN' : 'PENDING';
   }
   // PENDING(0) < UNCERTAIN(1) < terminal(2): a lower rank never replaces a higher one (B6).
   const outcomeRank = (outcome) => (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome) ? 2 : outcome === 'UNCERTAIN' ? 1 : 0);
@@ -594,23 +588,18 @@
       const limit = now() - keepMs;
       for (const [id, entry] of seen) if (entry.at < limit || seen.size > keep) seen.delete(id); else break;
     };
-    const watch = (id, charId) => {
+    const watch = (id, charId) => { // B3/C8 bookkeeping: who observes which id, for which character
       const entry = watched.get(id) ?? { count: 0, at: 0, charId: null };
-      entry.count += 1; entry.at = now();
-      if (Number.isSafeInteger(charId) && charId > 0) entry.charId = charId;
-      watched.set(id, entry);
-      return () => { if (--entry.count <= 0) watched.delete(id); };
+      entry.count += 1; entry.at = now(); if (Number.isSafeInteger(charId) && charId > 0) entry.charId = charId;
+      watched.set(id, entry); return () => { if (--entry.count <= 0) watched.delete(id); };
     };
     const evaluate = (filter) => { for (const join of [...joins]) if (filter(join)) join.check(); };
     return {
-      isTerminal,
-      isSettled,
-      outcome: commandOutcome,
+      isTerminal, isSettled, outcome: commandOutcome,
       // B5: a pushed row is used as sent (no controller/snapshot merge). B6: a lower rank is ignored. B2: the same
       // (commandId, status, reasonCode) twice notifies nobody; a later copy carrying a receipt the first lacked (rt:1) is kept.
       deliver(data) {
-        const command = data?.command ? { ...data.command } : null;
-        const id = String(command?.commandId ?? '');
+        const command = data?.command ? { ...data.command } : null, id = String(command?.commandId ?? '');
         if (!id || !command) return false;
         const prior = seen.get(id)?.command;
         if (prior && rankOf(command) < rankOf(prior)) return false;
@@ -618,8 +607,7 @@
           if (!prior.receipt && command.receipt) seen.get(id).command = command;
           return false;
         }
-        seen.delete(id); seen.set(id, { command, at: now() });
-        trim();
+        seen.delete(id); seen.set(id, { command, at: now() }); trim();
         for (const listener of [...(waiters.get(id) ?? [])]) listener(command);
         evaluate((join) => join.id === id);
         return true;
@@ -634,13 +622,11 @@
       charOf: (commandId) => watched.get(String(commandId))?.charId ?? seen.get(String(commandId))?.command?.charId ?? null,
       // Native live fields per character, from the delta client's accepted full/delta/position/gone (no reads).
       observe(charId, type, fields = {}) {
-        const cid = Number(charId);
-        if (!Number.isSafeInteger(cid) || cid <= 0) return;
+        const cid = Number(charId); if (!Number.isSafeInteger(cid) || cid <= 0) return;
         const prior = type === 'full' || type === 'gone' ? {} : (live.get(cid) ?? {});
         const next = { ...prior, version: (live.get(cid)?.version ?? 0) + 1, gone: type === 'gone' };
         for (const key of LIVE_FIELDS) if (fields?.[key] !== undefined && fields[key] !== null) next[key] = fields[key];
-        live.set(cid, next);
-        evaluate((join) => join.charId === cid);
+        live.set(cid, next); evaluate((join) => join.charId === cid);
       },
       live: (charId) => live.get(Number(charId)) ?? null,
       // timeoutMs: null retains an observer until completion or explicit cancellation.
@@ -679,12 +665,10 @@
           } };
           const done = (value) => {
             if (!joins.delete(join)) return;
-            clearTimer(timer); signal?.removeEventListener('abort', cancel); unwatch?.();
-            resolve(value);
+            clearTimer(timer); signal?.removeEventListener('abort', cancel); unwatch?.(); resolve(value);
           };
           const cancel = () => done(null);
-          joins.add(join);
-          unwatch = watch(id, cid);
+          joins.add(join); unwatch = watch(id, cid);
           if (signal?.aborted) { done(null); return; }
           signal?.addEventListener('abort', cancel, { once: true });
           if (timeoutMs !== null) timer = setTimer(() => done(null), timeoutMs);
@@ -695,35 +679,26 @@
   }
 
   // C8 (§9.2): one read of every pending command when results may have been lost: (1) the first accepted full after each open(),
-  // (2) an accepted full whose epoch differs from the previous one (once per connection generation and epoch), (3) a full marked
-  // cr:1 (the server dropped command frames while this viewer was congested; once per drain), and a command frame with lost>0 (C9).
-  // read(charId, commandId) is one GET; its row goes to deliver. A 503 waits its Retry-After once, only inside the waiter's deadline.
-  function createCommandReplay({ bus, read, charId, setTimer = setTimeout, now = () => Date.now(), maxRetryMs = 10_000 }) {
+  // (2) an accepted full with a new epoch (once per connection generation and epoch), (3) a full marked cr:1 (command frames were
+  // dropped while congested; once per drain), and a command frame with lost>0 (C9). read(charId, commandId) is one GET whose row
+  // goes to deliver. A 503 waits its Retry-After once, and only if the id still has an observer (inside the waiter's deadline).
+  function createCommandReplay({ bus, read, charId, setTimer = setTimeout, maxRetryMs = 10_000 }) {
     let generation = 0, firstFull = false, lastEpoch = null, replayedFor = null;
     async function readOne(id, retried = false) {
       const cid = bus.charOf(id) ?? charId();
       if (!Number.isSafeInteger(cid) || cid <= 0) return;
-      try {
-        const command = await read(cid, id);
-        if (command) bus.deliver({ command });
-      } catch (error) {
+      try { const command = await read(cid, id); if (command) bus.deliver({ command }); } catch (error) {
         const wait = Number(error?.retryAfterMs);
         if (retried || error?.status !== 503 || !Number.isFinite(wait) || wait < 0 || wait > maxRetryMs) return;
         setTimer(() => { if (bus.pending().includes(id)) void readOne(id, true); }, wait);
       }
     }
-    function replay() {
-      const ids = bus.pending();
-      for (const id of ids) void readOne(id);
-      return ids.length;
-    }
+    const replay = () => { const ids = bus.pending(); for (const id of ids) void readOne(id); return ids.length; };
     return {
       opened() { generation += 1; firstFull = true; },
-      // data: an accepted full. Returns the number of reads started.
-      full(data) {
+      full(data) { // an accepted full; returns the number of reads started
         const epoch = typeof data?.epoch === 'string' ? data.epoch : null, key = `${generation}:${epoch}`;
-        const epochChanged = lastEpoch !== null && epoch !== null && epoch !== lastEpoch;
-        const first = firstFull;
+        const epochChanged = lastEpoch !== null && epoch !== null && epoch !== lastEpoch, first = firstFull;
         firstFull = false;
         if (epoch !== null) lastEpoch = epoch;
         if ((first || epochChanged) && replayedFor !== key) { replayedFor = key; return replay(); }
@@ -763,10 +738,7 @@
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
   // Player text for the two non-final outcomes (§6.5); same wording as dashboard/command-outcome.mjs COMMAND_OUTCOME_TEXT.
-  const COMMAND_OUTCOME_TEXT = Object.freeze({
-    UNCERTAIN: '結果未定，勿重送',
-    UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準',
-  });
+  const COMMAND_OUTCOME_TEXT = Object.freeze({ UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
   // Follow only the original command bus entry; a result may precede its POST response. C4: the pushed row carries no
   // controller; the pushed live fields settle the controls. UNCERTAIN stops waiting but keeps an observer for a later result.
   async function settleAutomationCommand(command, {isCurrent, applyController, sync, query}) {
@@ -783,10 +755,8 @@
     if (outcome === 'UNCERTAIN') {
       void bus.wait(command.commandId, {timeoutMs: null, charId: command.charId}).then(final => {
         if (!final || !isCurrent()) return;
-        sync();
-        const later = bus.outcome(final);
-        query('#automationNotice').textContent = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令'
-          : COMMAND_OUTCOME_TEXT[later] ?? final.reasonCode ?? final.status;
+        sync(); const later = bus.outcome(final);
+        query('#automationNotice').textContent = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令' : COMMAND_OUTCOME_TEXT[later] ?? final.reasonCode ?? final.status;
       });
       throw Object.assign(new Error(COMMAND_OUTCOME_TEXT.UNCERTAIN), {status: 409});
     }

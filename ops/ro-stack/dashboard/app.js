@@ -5277,7 +5277,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   );
   stateStream = stream;
   stateStreamInterest = interest;
-  commandReplayClient()?.opened();
+  (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
   const seen = () => {
     stateStreamSeenAt = Date.now();
   };
@@ -5316,7 +5316,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (type === 'full' && result === 'full' && pushApplyFailed) pushApplyFailed = false;
       const validFull = type === 'full' && result === 'full', finishedWaiting = validFull && stateStreamWaiting.waiting();
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
-      if (validFull) commandReplayClient()?.full(data);
+      if (validFull) (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.full(data);
       if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
@@ -5362,7 +5362,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const data = JSON.parse(event.data);
       if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
       globalThis.StateDelta?.commands?.deliver(data);
-      if (Number(data.lost) > 0) commandReplayClient()?.lost();
+      if (Number(data.lost) > 0) (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.lost();
       void reconcilePendingStatCommands();
     } catch {}
   });
@@ -5381,7 +5381,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (type === 'service') {
         if (data.state) applyPushed(data.state);
         // C7: a service frame's command row is handled like a command frame.
-        if (data.command) { globalThis.StateDelta?.commands?.deliver(data); void reconcilePendingStatCommands(); }
+        if (data.command) { globalThis.StateDelta?.commands?.deliver(data); if (typeof reconcilePendingStatCommands === 'function') void reconcilePendingStatCommands(); }
       }
       if (type === 'diary' && data.diary) {
         persistentLifeState.charId = Number(data.characterId);

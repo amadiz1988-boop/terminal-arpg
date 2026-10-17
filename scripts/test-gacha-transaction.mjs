@@ -566,9 +566,7 @@ test('UNCERTAIN survives reload and not-found; page offers query and forbids ret
   const c = createGachaClient({ storage, request });
   await assert.rejects(c.submit('draw', entry, pagePayload));
   const commandId = c.pending.body.commandId;
-  // G8L-211 W2-B rule A1: the DB reason classifies; the receipt's own outcome alone does not.
-  assert.equal(c.isUncertain({ commandId, status: 'ACCEPTED', reasonCode: 'GACHA_EXECUTING', receipt: { commandId, status: 'ACCEPTED', outcome: 'UNCERTAIN' } }), false);
-  assert.equal(c.isUncertain({ commandId, status: 'ACCEPTED', reasonCode: 'GACHA_RESULT_UNKNOWN', receipt: { commandId, status: 'ACCEPTED', outcome: 'UNCERTAIN' } }), true);
+  assert.equal(c.isUncertain({ commandId, status: 'ACCEPTED', reasonCode: 'GACHA_EXECUTING', receipt: { commandId, status: 'ACCEPTED', outcome: 'UNCERTAIN' } }), false); assert.equal(c.isUncertain({ commandId, status: 'ACCEPTED', reasonCode: 'GACHA_RESULT_UNKNOWN', receipt: { commandId, status: 'ACCEPTED', outcome: 'UNCERTAIN' } }), true); // G8L-211 W2-B rule A1: the DB reason classifies, not the receipt outcome
   const reload = createGachaClient({ storage, request }), page = appHarness(reload, entry);
   const [query, retry] = pageButtons(page); assert.equal(query.disabled, false); assert.equal(retry.disabled, true);
   retry.onclick(); await nextTurn(); assert.equal(posts, 1);

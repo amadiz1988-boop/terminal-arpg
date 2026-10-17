@@ -32,7 +32,7 @@ import assert from 'node:assert/strict';
 // G8L-211 W2-B: re-pinned for the command-result push frontend in app.js (C7 service-event row, C8 one read of pending commands
 // on first full / new epoch / cr:1 / lost>0, app.js:9675 quarantine text), merged over main 870706bdd; previous identity (W3a #239):
 // 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
-export const G95_APP_SHA256 = 'e82030cb2819cf8dce8aac435a82ecfc86559934b403a14441bb3347dc550827';
+export const G95_APP_SHA256 = '1ca4ab955fee7d5b571bfe0a212822f4786a5a36aed998c133d4edcb3c09b656';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

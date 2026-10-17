@@ -156,9 +156,14 @@ for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carri
   assert.equal(stopped.ownership.revision, 21);
 });
 
-test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up GET', async () => {
+// G8L-211 W2-B (指令結果推送合約 v0.4 §6): readiness joins the receipt with the pushed live fields, then READY reads the service once.
+test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up GET of the stop', async () => {
+  const previous = globalThis.StateDelta, ctx = {setTimeout, clearTimeout}; vm.runInNewContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
+  const bus = ctx.StateDelta.createCommandBus(); globalThis.StateDelta = {commands: bus};
+  bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 21, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true});
   const calls = [], session = new ServiceEntrySession({storage: storage(), newId: () => id, request: async (path, options) => {
     calls.push([path, options?.method ?? 'GET']);
+    if (path === '/api/merchant?view=state') return {charId: 7, revision: 21, available: true, consistent: true, map: 'g8l_hub', shops: [{npcName: 'Tool Dealer', targetMap: 'g8l_hub'}]};
     if (!options) return {ownership: {...idle, agentMode: 'SERVICE_FAILED', revision: 20}};
     if (path === '/api/automation') return {ownership: idle, controller};
     assert.equal(JSON.parse(options.body).expectedRevision, 21);
@@ -166,20 +171,23 @@ test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up 
       command: {commandId: id, charId: 7, action: 'service_enter', status: 'CONFIRMED', resultingRevision: 21,
         receipt: {operation: 'SERVICE_ENTER', status: 'CONFIRMED', commandId: id, serviceKind: 'MERCHANT', npcName: 'Tool Dealer', targetMap: 'g8l_hub', originMap: 'g8l_hub', entryMode: 'SAME_MAP', travelMode: 'HUB_DIRECT', ready: true, resultingRevision: 21, x: 19, y: 16}}};
   }});
-  assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), true);
-  assert.deepEqual(calls.map(c => c[1]), ['GET','POST','POST']);
+  try {
+    assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), true);
+    assert.deepEqual(calls.map(c => c[1]), ['GET','POST','POST','GET']); assert.equal(calls[3][0], '/api/merchant?view=state');
+  } finally {globalThis.StateDelta = previous;}
 });
 
 for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale-revision'])
   test(`r14e6 B89: queued stop ${outcome} consumes one command push, no GET or resend`, async () => {
     const previous = globalThis.StateDelta, calls = [], stopId = 'stop-fixture';
     let waits = 0;
-    globalThis.StateDelta = {commands: {wait: async (commandId, {until}) => {
+    // W2-B C2: the stop result is joined with the pushed live fields (rev, mode); no controller rides on the row.
+    globalThis.StateDelta = {commands: {deliver() {}, waitJoin: async (commandId, predicate) => {
       waits++; assert.equal(commandId, stopId);
       const command = {commandId: stopId, charId: outcome === 'wrong-character' ? 8 : 7, action: 'stop_farm',
-        status: outcome === 'rejected' ? 'REJECTED' : 'CONFIRMED', resultingRevision: 21,
-        controller: {...controller, revision: outcome === 'stale-revision' ? 20 : 21}};
-      return outcome !== 'timeout' && until(command) ? command : null;
+        status: outcome === 'rejected' ? 'REJECTED' : 'CONFIRMED', resultingRevision: 21};
+      const live = {mode: 'PERSISTENT_IDLE', rev: outcome === 'stale-revision' ? 20 : 21};
+      return outcome !== 'timeout' && predicate(command, live) ? {command, live} : null;
     }}};
     try {
       const session = new ServiceEntrySession({storage: storage(), newId: () => id, request: async (path, options) => {
@@ -207,7 +215,7 @@ for (const outcome of ['success','failure','transport-timeout','push-timeout']) 
       if (!options) return {...controller, liveStatus: {...controller.liveStatus, map: 'field'}};
       if (outcome === 'failure') throw Object.assign(Error('WORLD_MAP_BUSY'), {status: 409});
       if (outcome === 'transport-timeout') throw Object.assign(Error('request_timeout'), {name: 'AbortError'});
-      if (outcome === 'success') bus.deliver({command: {commandId: id, charId: 7, status: 'CONFIRMED', controller}});
+      if (outcome === 'success') {bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 22}); bus.deliver({command: {commandId: id, charId: 7, status: 'CONFIRMED'}});}
       return {command: {commandId: id, charId: 7, status: 'QUEUED'}};
     }});
     assert.equal((await control.run(7)).status, outcome === 'success' ? 'ARRIVED' : 'FAILED');
