@@ -224,6 +224,26 @@ test('caps: file cap stops the run before an index is written', () => {
   } finally { rmSync(w.root, { recursive: true, force: true }); }
 });
 
+test('extraction is planned in sorted, de-duplicated batches of at most --max-extract per GrfCL call', async () => {
+  const { extractBatches } = await import(new URL('./build-ro-costume-paperdoll.mjs', import.meta.url));
+  assert.equal(typeof extractBatches, 'function');
+  const paths = ['e', 'a', 'c', 'b', 'a', 'd', 'g', 'f', 'i', 'h'];
+  const batches = extractBatches(paths, 4);
+  assert.deepEqual(batches, [['a', 'b', 'c', 'd'], ['e', 'f', 'g', 'h'], ['i']]);
+  assert.deepEqual(extractBatches([], 4), []);
+  // The full gacha pool needs ~17,500 entries: every call stays under the per-call cap.
+  const many = Array.from({ length: 17_500 }, (_, i) => `p${String(i).padStart(5, '0')}`);
+  const big = extractBatches(many, 4000);
+  assert.equal(big.length, 5);
+  assert.ok(big.every((batch) => batch.length <= 4000));
+  assert.deepEqual(big.flat(), many);
+  // extract() must go through the batch plan, one PowerShell call per batch.
+  const text = readFileSync(generator, 'utf8');
+  const body = text.slice(text.indexOf('function extract('), text.indexOf('export function loadTables'));
+  assert.match(body, /extractBatches\(/);
+  assert.doesNotMatch(body, /need\.length > args\.maxExtract/);
+});
+
 test('full pool run needs --all; no selection is a usage error', () => {
   const w = workspace();
   try {
