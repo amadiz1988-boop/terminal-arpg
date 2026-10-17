@@ -1,0 +1,101 @@
+// G8L-211 測試工具 P1（DESIGN v3 §3.2）：公開註冊帳號名與角色名的保留字規則。
+// 必擋／必放／已知漏擋／已知誤擋四張表照設計逐條驗；變異（拿掉邊界、NFKC、大小寫切詞、\p{Cf} 移除）
+// 各自要讓這張表失敗。
+//   node --test scripts/test-g211-reserved-name-guard.mjs
+//   node scripts/test-g211-reserved-name-guard.mjs --table   印出 PR 用的完整對照表
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+
+const modulePath = new URL('../ops/ro-stack/reserved-name-guard.mjs', import.meta.url);
+
+export const MUST_BLOCK = ['GM', 'gm_abc', 'abc_GM', 'SigmaGM', 'GM123', '123gm', 'Ｇｍ', 'ｔｅｓｔ', 'TestBot',
+  'my_test', '測試', '測試員', '小測試', 'jobtest_x', 'gate2_x', 'admin_x', '官方客服'];
+export const MUST_PASS = ['Sigma', 'Contest', 'Latest', 'Gmail', 'Dogma', 'Enigma', 'Stigma', 'Testament', 'Protester'];
+// 設計 §3.2-2 明列「先接受」：禁字只防冒充，不是隔離邊界（P1 之後 is_test 不看名稱）。
+export const KNOWN_LEAK = ['TESTCON', 'GMaster', '小測試員'];
+export const KNOWN_FALSE_BLOCK = ['ProTest', 'myGM'];
+// 其餘詞（gamemaster、tester、testing、测试、管理員、管理员、客服、官方、admin）每個至少一個必擋例。
+export const EXTRA_BLOCK = ['gamemaster', 'Tester_01', 'testing', '测试', '管理員', '管理员', '客服小美', '非官方',
+  'TheGM', 'GM_Lee', 'Admin', 'AdminBob', 'gm2024', 'test_user', 'G​M', 'ＧＭ＿ｂｏｔ', 'Bob測試'];
+export const EXTRA_PASS = ['Magma', 'Ogmios', 'Attest', 'Tested', 'Testy', 'Admiral', 'Badminton', 'Agm', 'AGM',
+  'Pigment', 'Segment', 'Fragment', 'Detest', 'Smithgm2', 'Gamer', 'Master', 'testuser1', 'Administrator', '測量', '官員'];
+
+async function loadGuard(source) {
+  if (source === undefined) return import(modulePath);
+  return import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+}
+
+function sweep(guard) {
+  const wrong = [];
+  for (const name of [...MUST_BLOCK, ...EXTRA_BLOCK, ...KNOWN_FALSE_BLOCK])
+    if (!guard.reservedNameHit(name)) wrong.push(`漏擋 ${JSON.stringify(name)}`);
+  for (const name of [...MUST_PASS, ...EXTRA_PASS, ...KNOWN_LEAK])
+    if (guard.reservedNameHit(name)) wrong.push(`誤擋 ${JSON.stringify(name)}`);
+  return wrong;
+}
+
+if (process.argv.includes('--table')) {
+  const guard = await loadGuard();
+  const rows = [['必擋', MUST_BLOCK], ['必擋（其餘禁字）', EXTRA_BLOCK], ['必放', MUST_PASS], ['必放（相近字）', EXTRA_PASS],
+    ['已知漏擋（先接受）', KNOWN_LEAK], ['已知誤擋（先接受）', KNOWN_FALSE_BLOCK]];
+  console.log('| 類別 | 名稱 | 結果 | 命中 |\n|---|---|---|---|');
+  for (const [kind, names] of rows) for (const name of names) {
+    const hit = guard.reservedNameHit(name);
+    console.log(`| ${kind} | \`${JSON.stringify(name).slice(1, -1)}\` | ${hit ? '擋' : '放'} | ${hit ? `${hit.word}（${hit.rule}）` : '—'} |`);
+  }
+  process.exit(0);
+}
+
+test('設計 §3.2 必擋表全部擋下', async () => {
+  const { reservedNameHit } = await loadGuard();
+  for (const name of [...MUST_BLOCK, ...EXTRA_BLOCK]) assert.ok(reservedNameHit(name), `應擋 ${JSON.stringify(name)}`);
+});
+
+test('設計 §3.2 必放表全部放行（Sigma、Contest 不誤擋）', async () => {
+  const { reservedNameHit } = await loadGuard();
+  for (const name of [...MUST_PASS, ...EXTRA_PASS]) assert.equal(reservedNameHit(name), null, `應放 ${JSON.stringify(name)}`);
+});
+
+test('已知漏擋與誤擋照設計先接受，行為固定', async () => {
+  const { reservedNameHit } = await loadGuard();
+  for (const name of KNOWN_LEAK) assert.equal(reservedNameHit(name), null, name);
+  for (const name of KNOWN_FALSE_BLOCK) assert.ok(reservedNameHit(name), name);
+});
+
+test('禁字表涵蓋設計列的每一個字', async () => {
+  const { RESERVED_WORDS, RESERVED_CJK_WORDS } = await loadGuard();
+  assert.deepEqual([...RESERVED_WORDS].sort(),
+    ['admin', 'gamemaster', 'gate2', 'gm', 'jobtest', 'test', 'tester', 'testing'].sort());
+  assert.deepEqual([...RESERVED_CJK_WORDS].sort(), ['測試', '测试', '管理員', '管理员', '客服', '官方'].sort());
+});
+
+test('錯誤訊息白話、不含英文代碼', async () => {
+  const { RESERVED_NAME_MESSAGE } = await loadGuard();
+  assert.equal(RESERVED_NAME_MESSAGE, '名稱不能使用保留字（例如 GM、測試、test）');
+  assert.doesNotMatch(RESERVED_NAME_MESSAGE, /[A-Z_]{3,}/);
+});
+
+test('空值與非字串不擋也不丟例外（格式檢查另由既有規則負責）', async () => {
+  const { reservedNameHit } = await loadGuard();
+  for (const value of ['', null, undefined, 42]) assert.equal(reservedNameHit(value), null);
+});
+
+// 變異：每一條都要讓上面的表失敗，證明表真的量得到該規則。
+const MUTATIONS = [
+  ['拿掉邊界判斷（開頭／結尾不看下一字）', /const boundaryAt = [^\n]*\n/, 'const boundaryAt = () => true;\n', /誤擋 "Contest"/],
+  ['拿掉 NFKC（全形不轉半形）', ".normalize('NFKC')", '', /漏擋 "Ｇｍ"/],
+  ['拿掉小寫→大寫切詞', /\n\s*if \(!prev\.upper && cur\.upper\) return true;/, '', /漏擋 "SigmaGM"/],
+  ['拿掉 \\p{Cf} 移除', /\.replace\(\/\\p\{Cf\}\/gu, ''\)/, '', /漏擋 "G\\u200bM"/],
+  ['拿掉中文開頭／結尾比對', /\n\s*if \(token\.startsWith\(word\) \|\| token\.endsWith\(word\)\)[^\n]*/, '', /漏擋 "測試員"/],
+];
+for (const [label, from, to, expected] of MUTATIONS) {
+  test(`變異：${label} → 對照表 FAIL`, async () => {
+    const source = readFileSync(modulePath, 'utf8');
+    const mutated = source.replace(from, to);
+    assert.notEqual(mutated, source, `變異點不存在：${label}`);
+    const wrong = sweep(await loadGuard(mutated));
+    assert.ok(wrong.length > 0, `${label} 沒被抓到`);
+    assert.match(wrong.join('\n'), expected);
+  });
+}
