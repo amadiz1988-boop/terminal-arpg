@@ -143,6 +143,16 @@ export class FakeHub {
     this.send(cid, this.native('delta', cid, 'RELEASED', { mode: s.mode ?? 'IDLE', own: s.own ?? 'SERVER_AGENT', owner: s.owner ?? 'SERVER_AGENT', phase: 'IDLE', resident: false, rev: s.rev ?? 1, rstate: s.rstate ?? 'IDLE', ...phase }));
     this.send(cid, this.gone(cid, 'FORGET'));
   }
+  // The character becomes resident (login, map-server back): the owner gets a full without asking, then the bag detail
+  // ("waits for the next full, which Native sends once it is resident again"). r is the mark reason; not modelled.
+  load(cid) {
+    if (this.resident(cid)) return null;
+    this.nonResident.delete(cid);
+    if (!this.holders.has(cid)) return null;
+    const frame = this.send(cid, this.cap(this.native('full', cid, 'LOAD', this.stateFor(true))));
+    this.bagDetail(cid, 'LOAD');
+    return frame;
+  }
   release(conn) {
     conn.online = false;
     for (const [cid, holder] of this.holders) if (holder.conn === conn) this.holders.delete(cid);
