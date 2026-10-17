@@ -9573,7 +9573,9 @@ function isAdminSurfaceHost(request) {
 }
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
-  if (pathname.startsWith('/admin/') && !adminActorFromRequest(request))
+  // NTFS ignores case and trailing dots, and join() folds repeated slashes, so
+  // /ADMIN/, /admin./ and //admin/ all reach dashboard/admin: gate them all.
+  if (/^\/+admin\.*(?:[/:]|$)/i.test(pathname) && !adminActorFromRequest(request))
     return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under

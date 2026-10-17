@@ -31,9 +31,12 @@ export function cloudflareAccessConfig(env = process.env) {
 
 // Public keys are fetched lazily and shared by every request: steady state is 0
 // network calls per request. A refetch happens only when the cache is older than
-// refreshAfterMs or a token names an unknown kid, single-flight and never more
-// than once per minFetchIntervalMs. A failed refetch keeps the last good keys
-// until maxStaleMs; after that every token is rejected until a fetch succeeds.
+// refreshAfterMs (in the background: a cached kid never waits on it) or a token
+// names an unknown kid (that request waits), single-flight and never more than
+// once per minFetchIntervalMs. A failed refetch keeps the last good keys until
+// maxStaleMs; after that every token is rejected until a fetch succeeds. If the
+// first fetch after start fails, Access logins are refused until the next attempt
+// (at most minFetchIntervalMs later): fail closed.
 export function createAccessKeyCache({ certsUrl, fetchImpl = globalThis.fetch, clock = Date.now,
   maxKeys = 16, maxBytes = 65_536, refreshAfterMs = 3_600_000, minFetchIntervalMs = 60_000,
   maxStaleMs = 86_400_000, timeoutMs = 5_000 }) {
@@ -79,9 +82,13 @@ export function createAccessKeyCache({ certsUrl, fetchImpl = globalThis.fetch, c
   }
   return {
     async key(kid) {
-      if (fetchedAt === null || !keys.has(kid) || clock() - fetchedAt >= refreshAfterMs) await refresh();
-      if (fetchedAt === null || clock() - fetchedAt >= maxStaleMs) return null;
-      return keys.get(kid) ?? null;
+      const usable = () => fetchedAt !== null && clock() - fetchedAt < maxStaleMs;
+      if (usable() && keys.has(kid)) {
+        if (clock() - fetchedAt >= refreshAfterMs) refresh();
+        return keys.get(kid);
+      }
+      await refresh();
+      return usable() ? keys.get(kid) ?? null : null;
     },
     stats: () => ({ ...counters, keys: keys.size, fetchedAt }),
   };
