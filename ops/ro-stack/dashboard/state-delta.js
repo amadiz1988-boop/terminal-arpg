@@ -256,6 +256,8 @@
       return !(positionAt !== null && Number.isFinite(incoming) && incoming < positionAt && (position?.map === undefined || shown === undefined || position.map === shown));
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
+    // G8L-211 W2-B: accepted Native live fields reach the command bus, where waitJoin checks them (no reads).
+    const observeLive = (type, f) => root.StateDelta?.commands?.observe?.(cid, type, f);
     // The character the ids belong to; sent as ?lastCid= so a reconnect for another character never replays.
     const lastCid = () => (epoch === null ? null : cid);
     const noteCycles = (f) => {
@@ -321,6 +323,7 @@
           if (keptPosition) { adoptPosition(keptPosition.map, keptPosition.x, keptPosition.y, keptPosition.at); positionVersion = keptPosition.version; }
           else positionAt = Number.isFinite(pt) ? pt : null;
           apply(projected, { type, seq: last });
+          observeLive('full', f);
           return 'full';
         }
         if (type === 'gone') {
@@ -331,6 +334,7 @@
           const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false, partial: true,
             removed: [['ownership'], ['automationControllerEpoch']] };
           remember(offline); apply(offline, { type, seq: last });
+          observeLive('gone', {});
           return 'gone';
         }
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
@@ -350,6 +354,7 @@
           remember(partial);
           positionAt = Number.isFinite(at) ? at : null;
           apply(partial, { type, seq: last });
+          if (mapName !== undefined) observeLive('position', { map: mapName });
           return 'position';
         }
         if (type === 'patch') {
@@ -379,6 +384,7 @@
         const projected = project(data.f ?? {}, cid, getState(), false, epoch);
         remember(projected);
         apply(projected, { type, seq: last });
+        observeLive('delta', data.f ?? {});
         return 'applied';
       },
     };
@@ -543,38 +549,96 @@
   // wake arrives). Transaction controllers wait here instead of polling the command status: wait() resolves with the first row
   // that satisfies `until` (default: a terminal status) or null at timeoutMs (a one-shot timer, not a poll). A row pushed before
   // wait() was called still counts, because the push can overtake the POST response. Nothing here reads the network.
+  // G8L-211 W2-B (指令結果推送合約 v0.4 §1.1, §1.4, §9.1): rows are classified only by status + reasonCode (rule A1). This copy
+  // of dashboard/command-outcome.mjs exists because a classic script cannot import it; test-command-bus-rank asserts parity.
   const TERMINAL_COMMAND = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
+  const PROGRESS_REASONS = new Set(['GACHA_EXECUTING', 'STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING', 'AUCTION_SAVE_PENDING']);
+  const UNCERTAIN_REASONS = new Set([
+    'SERVICE_ENTRY_RESULT_UNKNOWN', 'MERCHANT_RESULT_UNKNOWN', 'REFINE_RESULT_UNKNOWN', 'CARD_SYNTHESIS_RESULT_UNKNOWN',
+    'STORAGE_RESULT_UNKNOWN', 'STORAGE_ACCOUNT_CONFLICT', 'JOB_CHANGE_RESULT_UNKNOWN', 'GACHA_RESULT_UNKNOWN',
+    'AUCTION_RESULT_UNKNOWN', 'AUCTION_INTENT_UNKNOWN', 'AUCTION_RECEIPT_UNKNOWN', 'AUCTION_SAVE_LIFECYCLE_LOST',
+    'AUCTION_SAVE_TIMEOUT', 'AUCTION_SESSION_DIVERGED', 'AUCTION_CONFIRM_FAILED',
+    'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN',
+  ]);
+  function commandOutcome(command) {
+    const status = command?.status, reason = command?.reasonCode || null;
+    if (status === 'CONFIRMED') return 'CONFIRMED';
+    if (status === 'REJECTED') return 'REJECTED';
+    if (status === 'CANCELLED' || status === 'FAILED') return UNCERTAIN_REASONS.has(reason) ? 'UNKNOWN_CLOSED' : 'REJECTED';
+    if (status === 'ACCEPTED' && UNCERTAIN_REASONS.has(reason)) return 'UNCERTAIN';
+    return 'PENDING';
+  }
+  // PENDING(0) < UNCERTAIN(1) < terminal(2): a lower rank never replaces a higher one (B6).
+  const outcomeRank = (outcome) => (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome) ? 2 : outcome === 'UNCERTAIN' ? 1 : 0);
+  const rankOf = (command) => outcomeRank(commandOutcome(command));
+  const isSettled = (command) => commandOutcome(command) !== 'PENDING';
+  // Native live fields a join may read (wire protocol `f`); a full replaces them, a delta merges.
+  const LIVE_FIELDS = ['map', 'mode', 'phase', 'rev', 'owner', 'own', 'resident'];
   function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000 } = {}) {
-    const waiters = new Map(), seen = new Map();
+    const waiters = new Map(), seen = new Map(), live = new Map(), joins = new Set(), watched = new Map();
     const isTerminal = (command) => TERMINAL_COMMAND.has(command?.status);
     const trim = () => {
       const limit = now() - keepMs;
       for (const [id, entry] of seen) if (entry.at < limit || seen.size > keep) seen.delete(id); else break;
     };
+    const watch = (id, charId) => {
+      const entry = watched.get(id) ?? { count: 0, at: 0, charId: null };
+      entry.count += 1; entry.at = now();
+      if (Number.isSafeInteger(charId) && charId > 0) entry.charId = charId;
+      watched.set(id, entry);
+      return () => { if (--entry.count <= 0) watched.delete(id); };
+    };
+    const evaluate = (filter) => { for (const join of [...joins]) if (filter(join)) join.check(); };
     return {
       isTerminal,
+      isSettled,
+      outcome: commandOutcome,
+      // B5: a pushed row is used as sent (no controller/snapshot merge). B6: a lower rank is ignored. B2: the same
+      // (commandId, status, reasonCode) twice notifies nobody; a later copy carrying a receipt the first lacked (rt:1) is kept.
       deliver(data) {
-        const command = data?.command ? { ...data.command,
-          ...(data.controller ? {controller: data.controller} : {}),
-          ...(data.snapshot ? {snapshot: data.snapshot} : {}) } : null;
-        const id = String(command?.commandId ?? data?.commandId ?? '');
+        const command = data?.command ? { ...data.command } : null;
+        const id = String(command?.commandId ?? '');
         if (!id || !command) return false;
+        const prior = seen.get(id)?.command;
+        if (prior && rankOf(command) < rankOf(prior)) return false;
+        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null)) {
+          if (!prior.receipt && command.receipt) seen.get(id).command = command;
+          return false;
+        }
         seen.delete(id); seen.set(id, { command, at: now() });
         trim();
         for (const listener of [...(waiters.get(id) ?? [])]) listener(command);
+        evaluate((join) => join.id === id);
         return true;
       },
       latest: (commandId) => seen.get(String(commandId))?.command ?? null,
       forget(commandId) { seen.delete(String(commandId)); },
+      // B3: watched ids whose last seen row is not terminal (UNCERTAIN included), newest first, at most 8.
+      pending(limit = 8) {
+        return [...watched].filter(([id]) => !isTerminal(seen.get(id)?.command))
+          .sort((a, b) => b[1].at - a[1].at).slice(0, limit).map(([id]) => id);
+      },
+      charOf: (commandId) => watched.get(String(commandId))?.charId ?? seen.get(String(commandId))?.command?.charId ?? null,
+      // Native live fields per character, from the delta client's accepted full/delta/position/gone (no reads).
+      observe(charId, type, fields = {}) {
+        const cid = Number(charId);
+        if (!Number.isSafeInteger(cid) || cid <= 0) return;
+        const prior = type === 'full' || type === 'gone' ? {} : (live.get(cid) ?? {});
+        const next = { ...prior, version: (live.get(cid)?.version ?? 0) + 1, gone: type === 'gone' };
+        for (const key of LIVE_FIELDS) if (fields?.[key] !== undefined && fields[key] !== null) next[key] = fields[key];
+        live.set(cid, next);
+        evaluate((join) => join.charId === cid);
+      },
+      live: (charId) => live.get(Number(charId)) ?? null,
       // timeoutMs: null retains an observer until completion or explicit cancellation.
-      wait(commandId, { timeoutMs = 60_000, until = isTerminal, onUpdate = null, signal = null } = {}) {
+      wait(commandId, { timeoutMs = 60_000, until = isTerminal, onUpdate = null, signal = null, charId = null } = {}) {
         const id = String(commandId);
         return new Promise((resolve) => {
-          let timer = null, finished = false;
+          let timer = null, finished = false, unwatch = null;
           const finish = (value) => {
             if (finished) return;
             finished = true;
-            clearTimer(timer); signal?.removeEventListener('abort', cancel);
+            clearTimer(timer); signal?.removeEventListener('abort', cancel); unwatch?.();
             waiters.get(id)?.delete(listener); if (!waiters.get(id)?.size) waiters.delete(id);
             resolve(value);
           };
@@ -583,15 +647,79 @@
           if (signal?.aborted) { finish(null); return; }
           if (!waiters.has(id)) waiters.set(id, new Set());
           waiters.get(id).add(listener);
+          unwatch = watch(id, charId);
           signal?.addEventListener('abort', cancel, { once: true });
           if (timeoutMs !== null) timer = setTimer(() => finish(null), timeoutMs);
           const earlier = seen.get(id)?.command;
           if (earlier) listener(earlier);
         });
       },
+      // §5.4 waitJoin: resolves {command, live} once predicate(command | null, live | null) holds, evaluated when this command's
+      // row is delivered and after every live update of charId; null at timeoutMs (the flow's one deadline). No reads, no loop.
+      waitJoin(commandId, predicate, { charId, timeoutMs = 60_000, signal = null } = {}) {
+        const id = String(commandId), cid = Number(charId);
+        return new Promise((resolve) => {
+          let timer = null, unwatch = null;
+          const join = { id, charId: cid, check() {
+            const result = { command: seen.get(id)?.command ?? null, live: live.get(cid) ?? null };
+            if (predicate(result.command, result.live)) done(result);
+          } };
+          const done = (value) => {
+            if (!joins.delete(join)) return;
+            clearTimer(timer); signal?.removeEventListener('abort', cancel); unwatch?.();
+            resolve(value);
+          };
+          const cancel = () => done(null);
+          joins.add(join);
+          unwatch = watch(id, cid);
+          if (signal?.aborted) { done(null); return; }
+          signal?.addEventListener('abort', cancel, { once: true });
+          if (timeoutMs !== null) timer = setTimer(() => done(null), timeoutMs);
+          join.check();
+        });
+      },
     };
   }
 
+  // C8 (§9.2): one read of every pending command when results may have been lost: (1) the first accepted full after each open(),
+  // (2) an accepted full whose epoch differs from the previous one (once per connection generation and epoch), (3) a full marked
+  // cr:1 (the server dropped command frames while this viewer was congested; once per drain), and a command frame with lost>0 (C9).
+  // read(charId, commandId) is one GET; its row goes to deliver. A 503 waits its Retry-After once, only inside the waiter's deadline.
+  function createCommandReplay({ bus, read, charId, setTimer = setTimeout, now = () => Date.now(), maxRetryMs = 10_000 }) {
+    let generation = 0, firstFull = false, lastEpoch = null, replayedFor = null;
+    async function readOne(id, retried = false) {
+      const cid = bus.charOf(id) ?? charId();
+      if (!Number.isSafeInteger(cid) || cid <= 0) return;
+      try {
+        const command = await read(cid, id);
+        if (command) bus.deliver({ command });
+      } catch (error) {
+        const wait = Number(error?.retryAfterMs);
+        if (retried || error?.status !== 503 || !Number.isFinite(wait) || wait < 0 || wait > maxRetryMs) return;
+        setTimer(() => { if (bus.pending().includes(id)) void readOne(id, true); }, wait);
+      }
+    }
+    function replay() {
+      const ids = bus.pending();
+      for (const id of ids) void readOne(id);
+      return ids.length;
+    }
+    return {
+      opened() { generation += 1; firstFull = true; },
+      // data: an accepted full. Returns the number of reads started.
+      full(data) {
+        const epoch = typeof data?.epoch === 'string' ? data.epoch : null, key = `${generation}:${epoch}`;
+        const epochChanged = lastEpoch !== null && epoch !== null && epoch !== lastEpoch;
+        const first = firstFull;
+        firstFull = false;
+        if (epoch !== null) lastEpoch = epoch;
+        if ((first || epochChanged) && replayedFor !== key) { replayedFor = key; return replay(); }
+        if (data?.cr === 1) return replay();
+        return 0;
+      },
+      lost: () => replay(),
+    };
+  }
 
   // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
   // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
@@ -621,18 +749,36 @@
     // A map without coordinates is no position yet: keep the dash until x/y arrive.
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
-  // Follow only the original command bus entry; a result may precede its POST response.
+  // Player text for the two non-final outcomes (§6.5); same wording as dashboard/command-outcome.mjs COMMAND_OUTCOME_TEXT.
+  const COMMAND_OUTCOME_TEXT = Object.freeze({
+    UNCERTAIN: '結果未定，勿重送',
+    UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準',
+  });
+  // Follow only the original command bus entry; a result may precede its POST response. C4: the pushed row carries no
+  // controller; the pushed live fields settle the controls. UNCERTAIN stops waiting but keeps an observer for a later result.
   async function settleAutomationCommand(command, {isCurrent, applyController, sync, query}) {
     if (!command?.commandId) return true;
     const bus = root.StateDelta.commands;
     query('#automationNotice').textContent = '已送出，等待遊戲伺服器確認';
-    const terminal = bus.isTerminal(command) ? command : await bus.wait(command.commandId);
+    const settled = bus.isSettled(command) ? command
+      : await bus.wait(command.commandId, {until: bus.isSettled, charId: command.charId});
     if (!isCurrent()) return false;
-    applyController(terminal?.controller);
+    applyController(settled?.controller);
     sync();
-    if (!terminal) throw new Error('尚未收到遊戲伺服器確認，指令狀態未定');
-    if (terminal.status !== 'CONFIRMED') throw Object.assign(
-      new Error(terminal.reasonCode || terminal.status), {status: terminal.status === 'REJECTED' ? 409 : 400});
+    if (!settled) throw new Error('尚未收到遊戲伺服器確認，指令狀態未定');
+    const outcome = bus.outcome(settled);
+    if (outcome === 'UNCERTAIN') {
+      void bus.wait(command.commandId, {timeoutMs: null, charId: command.charId}).then(final => {
+        if (!final || !isCurrent()) return;
+        sync();
+        const later = bus.outcome(final);
+        query('#automationNotice').textContent = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令'
+          : COMMAND_OUTCOME_TEXT[later] ?? final.reasonCode ?? final.status;
+      });
+      throw Object.assign(new Error(COMMAND_OUTCOME_TEXT.UNCERTAIN), {status: 409});
+    }
+    if (outcome === 'UNKNOWN_CLOSED') throw Object.assign(new Error(COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED), {status: 409});
+    if (outcome !== 'CONFIRMED') throw Object.assign(new Error(settled.reasonCode || settled.status), {status: 409});
     query('#automationNotice').textContent = '遊戲伺服器已確認掛機指令';
     return true;
   }
@@ -662,5 +808,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, createCommandReplay, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
