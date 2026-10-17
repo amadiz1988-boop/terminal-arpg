@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { createStaticFileCache, fileFromBytes, serveStaticContent, serveStaticRange } from '../ops/ro-stack/dashboard/static-content.mjs';
+import { createStaticFileCache, fileFromBytes, isAdminPath, serveStaticContent, serveStaticRange } from '../ops/ro-stack/dashboard/static-content.mjs';
 
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const ambient = await readFile(new URL('../ops/ro-stack/dashboard/login-ambient.js', import.meta.url), 'utf8');
@@ -29,7 +29,7 @@ export function loadStatic(source = dashboard) {
     mime: { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html' },
     securityHeaders: { 'x-content-type-options': 'nosniff' },
     serveServiceEntryMedia: () => false, serveRuntimeMapField: () => false,
-    serveStaticContent, serveStaticRange,
+    isAdminPath, serveStaticContent, serveStaticRange,
   });
 }
 export function response() {

@@ -14,7 +14,7 @@ import {newCharacterSql}
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
-import {createStaticFileCache, serveStaticContent, serveStaticRange} from './dashboard/static-content.mjs';
+import {createStaticFileCache, isAdminPath, serveStaticContent, serveStaticRange} from './dashboard/static-content.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
@@ -9573,7 +9573,7 @@ function isAdminSurfaceHost(request) {
 const staticFiles = createStaticFileCache();
 async function serveFile(pathname, response, request) {
   const isPublic = pathname.startsWith('/ro/');
-  if (pathname.startsWith('/admin/') &&
+  if (isAdminPath(pathname) &&
       !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
     return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so

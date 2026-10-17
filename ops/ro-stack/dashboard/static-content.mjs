@@ -83,8 +83,15 @@ export function createStaticFileCache({ fs = defaultFs, maxBytes = STATIC_CACHE_
   };
 }
 
+// NTFS opens the admin directory for /ADMIN/, /admin./, /admin / and /admin::$INDEX_ALLOCATION/ alike,
+// so the gate and the cache policy compare the first segment the way the filesystem resolves it.
+export function isAdminPath(pathname) {
+  const first = String(pathname).split('/')[1] ?? '';
+  return first.split(':')[0].replace(/[. ]+$/, '').toLowerCase() === 'admin';
+}
+
 function cachePolicy(pathname, extension, file) {
-  if (pathname.startsWith('/admin/')) return 'no-store';
+  if (isAdminPath(pathname)) return 'no-store';
   if (file.immutable) return IMMUTABLE;
   if (pathname === '/world-tree-v3b.png' || (!pathname.startsWith('/ro/') && ['.js', '.mjs', '.css'].includes(extension)))
     return 'public, max-age=300, must-revalidate';
@@ -110,7 +117,22 @@ function send(file, response, request, status, headers, start = 0, end = file.si
   response.writeHead(status, { ...headers, 'content-length': end - start + 1 });
   if (request.method === 'HEAD') { response.end(); return true; }
   if (file.content) { response.end(file.content.subarray(start, end + 1)); return true; }
-  pipeline(file.stream(start, end), response, () => {});
+  // A file changed or failed mid-stream: the promised length cannot be met, so close the
+  // connection instead of letting keep-alive reuse it, and leave a trace (client aborts stay quiet).
+  // The short check runs on the source's 'end', before pipeline ends the response: once the response
+  // finishes, Node detaches the socket and a later destroy() no longer reaches it.
+  const stream = file.stream(start, end), length = end - start + 1;
+  let sent = 0, short = false;
+  const cut = code => {
+    if (short) return; short = true;
+    console.warn('G211_STATIC_STREAM_SHORT', file.target, `${sent}/${length}`, code);
+    response.destroy();
+  };
+  stream.on('data', chunk => { sent += chunk.length; });
+  stream.once('end', () => { if (sent !== length) cut('SHORT'); });
+  pipeline(stream, response, error => {
+    if (error && !short && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') cut(error.code ?? 'ERROR');
+  });
   return true;
 }
 
@@ -138,7 +160,10 @@ export function serveStaticRange(pathname, file, response, request, mime, securi
   const ifRange = request?.headers?.['if-range'];
   const match = /^bytes=(\d*)-(\d*)$/.exec(range);
   if (!range && notModified(file, request)) { response.writeHead(304, headers); response.end(); return true; }
-  if (!match || (!match[1] && !match[2]) || (ifRange && ifRange !== file.etag && ifRange !== file.lastModified))
+  // If-Range needs a strong validator (RFC 9110 13.1.5); a weak ETag never satisfies it.
+  const rangeValid = !ifRange || (!file.etag.startsWith('W/') && ifRange === file.etag) ||
+    (Boolean(file.lastModified) && ifRange === file.lastModified);
+  if (!match || (!match[1] && !match[2]) || !rangeValid)
     return send(file, response, request, 200, headers);
   const size = file.size;
   const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));

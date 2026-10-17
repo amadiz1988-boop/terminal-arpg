@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import {createRequire} from 'node:module';
 import {spawn} from 'node:child_process';
 import {createFixture} from './world-tree-browser-fixture.mjs';
@@ -10,6 +9,7 @@ import {input as refineInput} from './fixtures/refine.mjs';
 import {refineSnapshot} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {snapshot as kafraSnapshot} from './kafra-test-data.mjs';
 import {getRoAssetPublicSnapshot} from '../ops/ro-stack/ro-asset-resolver.mjs';
+import {createStaticFileCache, serveStaticRange} from '../ops/ro-stack/dashboard/static-content.mjs';
 const require=createRequire(import.meta.url), {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const repo=path.resolve(import.meta.dirname,'..'), dash=path.join(repo,'ops/ro-stack/dashboard');
 const output=path.resolve(process.env.G106_EVIDENCE_ROOT||'');
@@ -21,10 +21,9 @@ const fixture=createFixture({realPage:{index,registry:fs.readFileSync(path.join(
   publicRoot:process.env.RO_CLIENT_PUBLIC});
 fixture.state.delayMs=100; fixture.state.job={classId:0,baseLevel:10,jobLevel:10,skillPoint:0};
 const serve=fixture.server.listeners('request')[0];fixture.server.removeAllListeners('request');
-const serverSource=fs.readFileSync(path.join(repo,'ops/ro-stack/dashboard.mjs'),'utf8');
-const mediaCode=serverSource.slice(serverSource.indexOf('async function serveMediaRange('),serverSource.indexOf('async function serveVoice('));
-const mediaContext=vm.createContext({readFile:fs.promises.readFile,mime:{'.mp4':'video/mp4'},securityHeaders:{}});
-vm.runInContext(mediaCode+';this.serveMediaRange=serveMediaRange;',mediaContext);
+// G8L-211 P-STATIC: Dashboard films go through static-content's cache and serveStaticRange (small caps: films stream).
+const mediaFiles=createStaticFileCache({maxBytes:8*1024*1024,maxEntryBytes:1024*1024});
+const serveFilm=async(pathname,file,res,req)=>serveStaticRange(pathname,await mediaFiles.load(file),res,req,{'.mp4':'video/mp4'},{});
 const types={'.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav','.jpg':'image/jpeg','.png':'image/png','.json':'application/json'};
 const preferences={musicEnabled:true,soundEnabled:true,musicVolume:40,soundVolume:70,masterVolume:100};
 const styles=[...index.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>`<link rel="stylesheet" href="${m[1]}">`).join('');
@@ -54,7 +53,7 @@ fixture.server.on('request',async(req,res)=>{try{
   if(p==='/api/ro-assets'){res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify(getRoAssetPublicSnapshot()));}
   let file=assets.get(p);
   if(!file&&p.startsWith('/assets/')&&process.env.G106_EXISTING_DASHBOARD_ASSETS_ROOT){const candidate=path.resolve(process.env.G106_EXISTING_DASHBOARD_ASSETS_ROOT,'.'+p.slice('/assets'.length));if(candidate.startsWith(path.resolve(process.env.G106_EXISTING_DASHBOARD_ASSETS_ROOT)+path.sep)&&fs.existsSync(candidate))file=candidate;}
-  if(file){if(p.endsWith('.mp4'))return await mediaContext.serveMediaRange(file,res,req);const b=fs.readFileSync(file);res.writeHead(200,{'content-type':types[path.extname(file).toLowerCase()]||'application/octet-stream','content-length':b.length});return res.end(b);}
+  if(file){if(p.endsWith('.mp4'))return await serveFilm(p,file,res,req);const b=fs.readFileSync(file);res.writeHead(200,{'content-type':types[path.extname(file).toLowerCase()]||'application/octet-stream','content-length':b.length});return res.end(b);}
   return serve(req,res);
 }catch(e){res.writeHead(500);res.end(e.message);}});
 const checks=[],errors=[],http=[];let browser,card,currentPage;
@@ -62,7 +61,7 @@ const step=(name,detail={})=>checks.push({name,result:'PASS',...detail});
 try{
  await new Promise(r=>fixture.server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${fixture.server.address().port}`;
  for(const e of sources.filter(e=>e.url.startsWith('/assets/')||e.url.includes('bbonline'))){const r=await fetch(origin+e.url,{headers:e.url.endsWith('.mp4')?{range:'bytes=10-39'}:{}});assert.equal(r.status,e.url.endsWith('.mp4')?206:200);assert.equal(r.headers.get('content-type'),types[path.extname(e.url).toLowerCase()]);if(e.url.endsWith('.mp4'))assert.equal((await r.arrayBuffer()).byteLength,30);else await r.arrayBuffer();http.push({url:e.url,status:r.status,type:r.headers.get('content-type')});}
- step('20 service/effect assets MIME; six films use actual Dashboard serveMediaRange and return 206');
+ step('20 service/effect assets MIME; six films use the shared static-content serveStaticRange and return 206');
  browser=await chromium.launch({headless:true,channel:process.env.G106_BROWSER_CHANNEL||'msedge'});
  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
   const context=await browser.newContext({viewport,hasTouch:viewport.width===390});const page=await context.newPage();currentPage=page;page.setDefaultTimeout(15000);
