@@ -134,7 +134,8 @@ test('F2 QUEUED automation follows the original pushed terminal even before POST
       assert.equal(h.query('#start').disabled, running, `${status} early=${early} controller=${withController}`);
       assert.equal(h.query('#stop').disabled, !running);
       assert.match(h.query('#automationNotice').textContent,
-        status === 'CONFIRMED' ? /\u78ba\u8a8d/ : new RegExp(command.reasonCode));
+        status === 'CONFIRMED' ? /\u78ba\u8a8d/ : /[\u4e00-\u9fff]/);
+      if (status !== 'CONFIRMED') assert.doesNotMatch(h.query('#automationNotice').textContent, /[A-Za-z_]{4,}/, 'no English code in #automationNotice');
       assert.equal(h.c.completed.at(-1).success, status === 'CONFIRMED');
       assert.equal(h.timers.size, 0, 'terminal removes its one-shot waiter');
       assert.equal(reads, 1, 'only the automation POST');

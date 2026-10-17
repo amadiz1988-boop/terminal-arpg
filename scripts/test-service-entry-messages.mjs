@@ -116,7 +116,7 @@ for (const [code, text] of Object.entries(HUB_RETURN_MESSAGES)) {
   assert.equal(hubReturnMessage(code), text);
 }
 assert.equal(hubReturnMessage('SERVICE_ENTRY_COMBAT_RESTRICTED'), combat);
-assert.match(serviceEntryMessage('SOME_NEW_CODE'), /SOME_NEW_CODE/);
+assert.doesNotMatch(serviceEntryMessage('SOME_NEW_CODE'), /SOME_NEW_CODE|[A-Za-z]{4,}/, 'an unknown code never reaches the player text');
 assert.ok(/[一-鿿]/.test(serviceEntryMessage('SOME_NEW_CODE')));
 assert.ok(serviceEntryMessage(undefined).length > 0);
 assert.equal(serviceEntryMessage('伺服器操作失敗'), '伺服器操作失敗');

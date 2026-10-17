@@ -739,6 +739,22 @@
   }
   // Player text for the two non-final outcomes (§6.5); same wording as dashboard/command-outcome.mjs COMMAND_OUTCOME_TEXT.
   const COMMAND_OUTCOME_TEXT = Object.freeze({ UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
+  // Player text for a refused hunt/stop: reason codes map to Chinese, any other code-like text shows the generic line.
+  const AUTOMATION_REASON_TEXT = Object.freeze({
+    nothing_to_stop: '目前沒有進行中的掛機。', ownership_conflict: '角色目前由其他控制來源持有', agent_not_owner: '角色目前由其他控制來源持有',
+    active_client: '角色目前由其他控制來源持有', active_openkore: '角色目前由其他控制來源持有', already_owned: '角色目前由其他控制來源持有',
+    stale_revision: '角色狀態剛更新，請再按一次', revision_conflict: '角色狀態剛更新，請再按一次', invalid_transition: '目前的狀態不能執行這個操作',
+    quarantined: '角色暫時無法執行，請稍後再試', command_rejected: '已有指令正在執行，這次操作已拒絕',
+    idempotency_conflict: '這次操作已送出，請稍候', ownership_not_found: '找不到角色的自動代理狀態，請重新整理頁面',
+    farm_map_not_released: '此地圖尚未開放自動掛機', farm_map_not_farmable: '此地圖不能掛機', farm_target_unresolved: '請先選擇掛機地圖',
+    farm_route_unavailable: '目前無法自動前往此掛機地圖', farm_activation_settling: '掛機正在切換，請稍候', farm_relocation_in_progress: '角色正在移動，請稍候',
+  });
+  const AUTOMATION_REASON_FALLBACK = '這次操作沒有完成，請稍後再試';
+  function automationReasonText(code) {
+    const text = String(code ?? '').trim();
+    if (Object.hasOwn(AUTOMATION_REASON_TEXT, text)) return AUTOMATION_REASON_TEXT[text];
+    return !text || /^[A-Za-z0-9_.:-]+$/.test(text) ? AUTOMATION_REASON_FALLBACK : text;
+  }
   // Follow only the original command bus entry; a result may precede its POST response. C4: the pushed row carries no
   // controller; the pushed live fields settle the controls. UNCERTAIN stops waiting but keeps an observer for a later result.
   async function settleAutomationCommand(command, {isCurrent, applyController, sync, query}) {
@@ -756,12 +772,12 @@
       void bus.wait(command.commandId, {timeoutMs: null, charId: command.charId}).then(final => {
         if (!final || !isCurrent()) return;
         sync(); const later = bus.outcome(final);
-        query('#automationNotice').textContent = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令' : COMMAND_OUTCOME_TEXT[later] ?? final.reasonCode ?? final.status;
+        query('#automationNotice').textContent = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令' : COMMAND_OUTCOME_TEXT[later] ?? automationReasonText(final.reasonCode ?? final.status);
       });
       throw Object.assign(new Error(COMMAND_OUTCOME_TEXT.UNCERTAIN), {status: 409});
     }
     if (outcome === 'UNKNOWN_CLOSED') throw Object.assign(new Error(COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED), {status: 409});
-    if (outcome !== 'CONFIRMED') throw Object.assign(new Error(settled.reasonCode || settled.status), {status: 409});
+    if (outcome !== 'CONFIRMED') throw Object.assign(new Error(automationReasonText(settled.reasonCode || settled.status)), {status: 409, reasonCode: settled.reasonCode || settled.status});
     query('#automationNotice').textContent = '遊戲伺服器已確認掛機指令';
     return true;
   }
@@ -791,5 +807,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, createCommandReplay, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { automationReasonText, settleAutomationCommand, withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, createCommandReplay, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

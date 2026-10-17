@@ -42,7 +42,7 @@ test('Mail tab is not bound to the auction page any more', () => {
   assert.ok(!/\[data-tab="mail"\][^\n]*openAuction/.test(shell)); assert.ok(!shell.includes('#mailOpen'));
   assert.ok(!html.includes('id="mailOpen"'));
   assert.match(html, /<section id="mail" class="panel">[\s\S]*?<div id="mailPanel" class="mail-panel"/);
-  assert.match(html, /src="\/mail-panel\.mjs\?v=g112-mail-v1"/); assert.match(html, /href="\/mail-panel\.css\?v=g112-mail-v1"/);
+  assert.match(html, /src="\/mail-panel\.mjs\?v=g112-mail-v2"/); assert.match(html, /href="\/mail-panel\.css\?v=g112-mail-v1"/);
 });
 
 // G8L-257: replay the actual Dashboard tab handler and independent mail module.

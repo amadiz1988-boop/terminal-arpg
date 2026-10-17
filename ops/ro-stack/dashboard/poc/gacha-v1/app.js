@@ -3,7 +3,7 @@
 // gacha admission is available every transaction control stays disabled (fail-closed). PREVIEW mode uses local
 // demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
-import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs?v=g171-v2';
+import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs?v=g171-v3';
 import { connectServicePush } from '../../service-push.mjs';
 // Card synthesis reel sound (EFF32 per crossing, EFF33 on landing) and its BBOnline light effect, shared as is.
 import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';

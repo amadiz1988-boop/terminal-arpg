@@ -31,6 +31,10 @@ const MUTANTS = [
   ['service entry: one service read after READY', 'service-entry-session.mjs', ENTRY, 'const snapshot = await this.request(serviceSnapshotPath(serviceKind));', 'const snapshot = command.snapshot;'],
   ['refine: UNKNOWN_CLOSED is not a failure', 'refine-session.mjs', CONSUMER, "if(outcome==='UNKNOWN_CLOSED'){this.finish('CLOSED',COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);return 'stop';}", ''],
   ['job change takes the POST response', 'job-change-session.mjs', CONSUMER, 'await followCommand({first: posted,', 'await followCommand({first: null,'],
+  ['job change: UNKNOWN_CLOSED is CLOSED (b3)', 'job-change-session.mjs', CONSUMER, "this.update('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);", "this.update('REJECTED', {...command, reasonCode: COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED});"],
+  ['hunt refusal never shows a raw code (b2)', 'state-delta.js', CONSUMER, 'return !text || /^[A-Za-z0-9_.:-]+$/.test(text) ? AUTOMATION_REASON_FALLBACK : text;', 'return text || AUTOMATION_REASON_FALLBACK;'],
+  ['hunt refusal text maps the code (b2)', 'state-delta.js', CONSUMER, 'throw Object.assign(new Error(automationReasonText(settled.reasonCode || settled.status)),', 'throw Object.assign(new Error(settled.reasonCode || settled.status),'],
+  ['service entry: unknown code shows the generic line (b2)', 'service-entry-messages.mjs', ['scripts/test-service-entry-messages.mjs'], "  console.debug?.('service-entry unknown code', text);", "  return `${FALLBACK}（代碼：${text}）`;"],
   ['gacha: rule A1 (receipt outcome is not a class)', 'poc/gacha-v1/gacha-client.mjs', CONSUMER, "const uncertain = !!pending && commandOutcome(command) === 'UNCERTAIN' && command.commandId === pending.body.commandId;", "const r = command?.receipt;\n      const uncertain = !!pending && command?.status === 'ACCEPTED' && r?.outcome === 'UNCERTAIN' && command.commandId === pending.body.commandId;"],
 ];
 const run = (tests) => spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...tests],

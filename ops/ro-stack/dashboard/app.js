@@ -9609,9 +9609,7 @@ async function act(action) {
     if (error.payload?.controller) applyAutomationController(error.payload.controller, scope);
     else syncAutomationControls(lastState);
     setAfkStatus(afkStatusLabel(lastState, taskInProgress()));
-    $('#automationNotice').textContent = {
-      nothing_to_stop: '目前沒有進行中的掛機。',
-    }[error.message] ?? error.message;
+    $('#automationNotice').textContent = StateDelta.automationReasonText(error.message);
     void completeLatencyInteraction(latencyTrace, {
       success: false,
       error: true,
@@ -11362,7 +11360,7 @@ async function returnToWorldTreePage() {
     $('#characterSelectError').textContent = entryErrorMessage(error);
     return;
   }
-  await import('./world-tree-return.mjs?v=g197-v4');
+  await import('./world-tree-return.mjs?v=g197-v5');
   document.querySelector('[data-tab="quests"]')?.dispatchEvent(
     new CustomEvent('click', { detail: { preservePendingTeleport: true } }),
   );

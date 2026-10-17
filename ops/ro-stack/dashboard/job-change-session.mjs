@@ -57,7 +57,7 @@ export class JobChangeSession {
           } else if (outcome === 'REJECTED' && !intent.ambiguous) {
             this.storage.removeItem(key); this.update('REJECTED', command); done = false; return 'stop';
           } else if (outcome === 'UNKNOWN_CLOSED') {
-            this.storage.removeItem(key); this.update('REJECTED', {...command, reasonCode: COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED}); done = false; return 'stop';
+            this.storage.removeItem(key); this.update('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); done = false; return 'stop';
           }
           this.update('PENDING_VERIFICATION', intent); return outcome === 'PENDING' ? 'wait' : 'stop';
         }});

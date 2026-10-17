@@ -85,11 +85,12 @@ export const SERVICE_ENTRY_PENDING_NATIVE_CODES = Object.freeze(['SERVICE_ENTRY_
   'SERVICE_ENTRY_INTERRUPTED', 'SERVICE_ENTRY_CONFIRM_FAILED', 'AGENT_QUARANTINED_INTERRUPTED', 'RUNTIME_RESTARTED_INTERRUPTED',
   'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN']);
 const FALLBACK = '服務尚未就緒，請重試核對。';
-// Unknown codes still surface the raw code so support can trace them.
+// Unknown codes show the generic line only; the raw code goes to the console for support, never into player text.
 export function serviceEntryMessage(code) {
   const text = String(code ?? '').trim();
   if (!text) return FALLBACK;
   if (Object.hasOwn(SERVICE_ENTRY_MESSAGES, text)) return SERVICE_ENTRY_MESSAGES[text];
   if (/[一-鿿]/.test(text)) return text; // Dashboard already returned player text.
-  return `${FALLBACK}（代碼：${text}）`;
+  console.debug?.('service-entry unknown code', text);
+  return FALLBACK;
 }

@@ -2,7 +2,7 @@
 // eligibility and the job change itself come from Native receipts and readback.
 import {registerServiceEntry} from './service-entry.mjs';
 import {serviceRequest} from './service-entry-session.mjs';
-import {JobChangeSession} from './job-change-session.mjs?v=g108-v2';
+import {JobChangeSession} from './job-change-session.mjs?v=g108-v3';
 import {create, openSurface, closeSurface, roWindow} from './krm-frozen-shared.mjs';
 import {valkyrieStage} from './valkyrie-film.mjs';
 
@@ -98,6 +98,7 @@ export function jobChangeSurface(snapshot, session) {
       confirm.disabled = true; notice.textContent = state === 'SUBMITTING' ? '正在送出轉職' : '等待伺服器確認轉職結果；不會重複送出。';
       body.querySelectorAll('button').forEach(b => { b.disabled = true; }); return;
     }
+    if (state === 'CLOSED') { notice.textContent = String(detail || ''); chosen = null; paintChoices(); return; }
     if (state === 'REJECTED') { notice.textContent = `轉職未完成：${reasonText(detail?.reasonCode ?? detail?.reason)}`; chosen = null; paintChoices(); return; }
     paintChoices();
   };

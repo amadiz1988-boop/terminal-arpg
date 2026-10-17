@@ -19,9 +19,9 @@ test('dashboard consumes ?return=world-tree and opens the 世界樹 (quests) tab
 test('gacha pages load versioned app.js, styles and gacha-client.mjs', () => {
   for (const p of ['index.html', 'live.html']) {
     const html = read('ops/ro-stack/dashboard/poc/gacha-v1/' + p);
-    assert.match(html, /src="app\.js\?v=g171-v2"/); assert.match(html, /href="styles\.css\?v=g171-v2"/);
+    assert.match(html, /src="app\.js\?v=g171-v3"/); assert.match(html, /href="styles\.css\?v=g171-v2"/);
   }
-  assert.match(read('ops/ro-stack/dashboard/poc/gacha-v1/app.js'), /from '\.\/gacha-client\.mjs\?v=g171-v2'/);
+  assert.match(read('ops/ro-stack/dashboard/poc/gacha-v1/app.js'), /from '\.\/gacha-client\.mjs\?v=g171-v3'/);
 });
 test('gacha reveal reuses card synthesis sound and light-orb effects', () => {
   const app = read('ops/ro-stack/dashboard/poc/gacha-v1/app.js');

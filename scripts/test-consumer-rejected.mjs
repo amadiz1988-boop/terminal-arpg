@@ -26,6 +26,7 @@ const row = (action, status, reasonCode) => ({ commandId: id, charId: 7, action,
   resultingRevision: null, confirmedAt: status === 'ACCEPTED' ? null : 1, receipt: null });
 const OUTCOMES = [['REJECTED', 'STALE_INVENTORY_GENERATION', 'REJECTED'], ['CANCELLED', 'AGENT_QUARANTINED_RESULT_UNKNOWN', 'CLOSED']];
 const CLOSED_TEXT = '結果未定（已結案），請以目前的背包、倉庫與金錢為準';
+const GENERIC_TEXT = '這次操作沒有完成，請稍後再試'; // an unregistered reason code never reaches the player text
 
 // One counting request: the POST answers the given row (C12: the consumer must use it), a GET of the command is counted.
 function counter(first, extra = {}) {
@@ -83,8 +84,9 @@ for (const [status, reason, expected] of OUTCOMES) {
     const s = new JobChangeSession({ request, storage, results: scaledBus(), newId: () => id, update: (state, detail) => updates.push([state, detail]) });
     const snapshot = { charId: 7, accountId: 8, available: true, consistent: true, revision: 10, currentJob: 0, options: [{ nextJob: 1 }] };
     assert.equal(await s.confirm(snapshot, 1), false);
-    assert.equal(updates.at(-1)[0], 'REJECTED');
-    if (expected === 'CLOSED') assert.equal(updates.at(-1)[1].reasonCode, CLOSED_TEXT);
+    // b3: like every other page, a closed result is CLOSED (with the closed text), not a REJECTED page.
+    assert.equal(updates.at(-1)[0], expected);
+    if (expected === 'CLOSED') assert.equal(updates.at(-1)[1], CLOSED_TEXT);
     assert.equal(storage.m.size, 0);
     assert.equal(calls.get, 0);
   });
@@ -112,9 +114,30 @@ for (const [status, reason, expected] of OUTCOMES) {
       query: () => notice });
     await flush();
     vmContext.StateDelta.commands.deliver({ command: row('start_farm', status, reason) });
-    await assert.rejects(settled, (error) => error.message === (expected === 'CLOSED' ? CLOSED_TEXT : reason));
+    await assert.rejects(settled, (error) => error.message === (expected === 'CLOSED' ? CLOSED_TEXT : GENERIC_TEXT) && (expected === 'CLOSED' || error.reasonCode === reason));
   });
 }
+
+test('player hunt: known refusal codes show Chinese, unknown codes show the generic line, never the raw code', () => {
+  const text = vmContext.StateDelta.automationReasonText;
+  assert.equal(text('nothing_to_stop'), '目前沒有進行中的掛機。');
+  assert.match(text('ownership_conflict'), /其他控制來源/);
+  for (const code of ['SOME_NEW_CODE', 'farm_brand_new', 'x-1.2:y', '', null, undefined]) assert.equal(text(code), GENERIC_TEXT);
+  assert.equal(text('已是中文的原因'), '已是中文的原因');
+});
+
+test('player hunt: the observer of an UNCERTAIN command shows no raw code when the final row is refused', async () => {
+  vmContext.StateDelta.commands = scaledBus();
+  const notice = { textContent: '' };
+  const settled = vmContext.StateDelta.settleAutomationCommand(row('start_farm', 'QUEUED', null), { isCurrent: () => true,
+    applyController() {}, sync() {}, query: () => notice });
+  await flush();
+  vmContext.StateDelta.commands.deliver({ command: row('start_farm', 'ACCEPTED', 'AGENT_QUARANTINED_RESULT_UNKNOWN') });
+  await assert.rejects(settled, /結果未定，勿重送/);
+  vmContext.StateDelta.commands.deliver({ command: row('start_farm', 'REJECTED', 'BRAND_NEW_NATIVE_CODE') });
+  await flush();
+  assert.equal(notice.textContent, GENERIC_TEXT);
+});
 
 test('player hunt: UNCERTAIN stops waiting at once with the no-resend text and keeps observing for the final row', async () => {
   vmContext.StateDelta.commands = scaledBus();
