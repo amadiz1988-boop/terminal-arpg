@@ -1,3 +1,7 @@
+## 2026-10-17 22:02:24 (UTC+8) G8L-211 MERGE START Web PR #255 N5-0 指令佇列索引 @ 8dc16e5cf29ccf34cb98355bc79d0cf9403ee365 (merge commit)
+
+(command_status, requested_at, command_id) 索引，獨立套用腳本（不在 Dashboard 啟動 SQL，不重啟、不需 18 表備份）。隔離 23 萬列：撿指令 SQL p50 70.2→0.25 ms。審查 rv-255 MAJOR 1（lock_wait_timeout 無上限）→ fix-r1：SET SESSION lock_wait_timeout 預設 5、上限 30，逾時 exit 3 不重試；長交易測試改前 FAIL／改後 PASS；連線參數無危險預設；KRM 回復前先 rollback 已寫明。GitHub CI PASS（4m40s）。
+
 ## 2026-10-17 21:43:51 (UTC+8) G8L-211 MERGE RESULT Native PR #68 MERGED → Native main 4743eb0f67e1b0c883e459916c32e16307f2289c
 
 head 2e28d3f6（--match-head-commit）。exe 未建置、未部署。下一個 Native：N5-A（從 4743eb0f 開分支）。
