@@ -119,16 +119,16 @@ export function createPaperdollApp({ routes = {}, manifest, catalog = {}, broken
   // app.js pieces. Optional ones are the names W-LOOK adds (absent before it).
   const consts = ['showcaseActionLabels', 'showcaseDirectionLabels', 'showcaseCycleDuration', 'showcaseManualPauseDuration',
     'showcasePreloads', 'characterShowcase', 'bodyAsset', 'paperdollAsset', 'equipmentSlotBits', 'noviceFallbackAllowed',
-    'applyShowcaseFit', 'selectionShowcase', 'selectionGeneration'];
+    'applyShowcaseFit', 'selectionShowcase', 'selectionGeneration', 'selectionRequested'];
   const functions = ['finiteNumber', 'showcaseAsset', 'showcaseLayersFor', 'currentShowcaseLayers', 'showcaseSources', 'showcaseSignature',
     'equipmentPageShown', 'preloadShowcaseSource', 'preloadCharacterShowcase', 'layerAnchorOffset', 'paintShowcaseLayer', 'paintGarmentLayers',
     'showcasePose', 'renderCharacterShowcase', 'selectShowcaseAction', 'rotateShowcase', 'loadCharacterShowcase', 'setupCharacterShowcase',
     'renderPaperdoll', 'costumeAssetsChanged', 'lookUsesViews', 'setupCostumeSprites', 'rankingLayerAsset', 'paintRankingLayer',
-    'paintRankingCharacter', 'preloadCharacterSelectionFrame', 'prepareCharacterSelectionCore', 'paintSelectionPaperdoll',
+    'paintRankingCharacter', 'selectionPaperdollEntry', 'preloadCharacterSelectionFrame', 'prepareCharacterSelectionCore', 'paintSelectionPaperdoll',
     'hydrateCharacterSelectionEquipment', 'clearSelectionShowcase', 'buildCharacterEntry', 'enterGame', 'setInventory', 'setEquipment',
     'applyStateBody', 'applyPushed', 'settlePushedStateWaiters', 'awaitPushed', 'inventoryMatchesIdentity', 'inventoryIdentityKey',
     'hasInventoryIdentity', 'nodeInventoryIdentity', 'selectedCardIdentity', 'equipSoundKey', 'itemEquipmentEntry', 'equippedItemEntries',
-    'authoritativePositionOf', 'authoritativePositionChanged', 'confirmItemAction', 'entryErrorMessage', 'descriptionArtOf'];
+    'authoritativePositionOf', 'authoritativePositionChanged', 'sameWornItem', 'confirmItemAction', 'entryErrorMessage', 'descriptionArtOf'];
   vm.runInContext(appSlice('const characterBaseStatKeys', 'function characterCommandMeta('), c, { filename: 'app.js#merge' });
   c.reportInvalidCharacterStatPayload = noop;
   const loaded = new Set();

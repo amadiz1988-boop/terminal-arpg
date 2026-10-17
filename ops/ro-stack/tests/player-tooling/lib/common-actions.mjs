@@ -11,13 +11,13 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
     character: entryCharacter, equipment: [] };
   const entry = (action, callback = null) => ({ actionId: action.id, sourceHash: action.sourceHash,
     status: 'READY', name: callback ? '登入表單及session角色讀回' : 'session與健康讀回及角色選擇', group: 'login',
-    declarations: ['enter', 'readLoginHealth', 'show', 'hydrateCharacterSelectionEquipment', 'paintLoginServerStatus'],
+    declarations: ['enter', 'buildCharacterEntry', 'readLoginHealth', 'show', 'hydrateCharacterSelectionEquipment', 'paintLoginServerStatus'],
     bindings: { authenticated: false, accountCredentials: {}, characterAutonomyEligible: false, characterReleaseUsed: false,
-      gameEntryBootstrap: null, characterShowcase: { equipment: [] }, jobNames: { 0: '初心者' }, releaseReauthVerified: false,
+      gameEntryBootstrap: null, characterShowcase: {}, selectionShowcase: null, selectionGeneration: 0, jobNames: { 0: '初心者' }, releaseReauthVerified: false,
       window: {}, sessionStorage: { getItem: () => null }, latencyTrace: null,
       noops: ['applyObservationPolicy', 'applyWebExperienceTelemetry', 'syncSupportDebugBanner', 'syncDiscordUi', 'syncGoogleUi',
         'restartWebActivityHeartbeat', 'applyCombatStreamState', 'setAuthLoading', 'setMusicContext', 'renderCharacterSelectionSummary',
-        'setCharacterSelectState', 'loadAccountAudio', 'scheduleGameplayModuleWarmup', 'paintRankingCharacter',
+        'setCharacterSelectState', 'loadAccountAudio', 'scheduleGameplayModuleWarmup', 'paintRankingCharacter', 'paintSelectionPaperdoll',
         'persistRememberedAccount', 'completeLatencyInteraction'],
       prepareCharacterSelectionCore: async () => false,
       fixedReturns: { oauthReturnNotice: null, beginLatencyInteraction: null },
@@ -55,7 +55,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       stateStreamSession: { isTaken: () => false, generation: () => 0, connect: () => ({ token: 'fixture', resume: true }) } });
     bindings.noops.push(...['playCombatSound', 'reportWebPresence', 'restartCombatDelivery', 'restartStatePolling',
       'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setCharacter', 'renderOnboarding', 'renderJobQuest', 'renderEden',
-      'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary', 'renderInventory',
+      'setEquipment', 'renderPaperdoll', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary', 'renderInventory',
       'completeLatencyInteraction'].filter(name => !real.includes(name)));
     Object.assign(bindings.fixedReturns, { beginLatencyInteraction: null, combatStreamAvailable: false });
     for (const selector of ['#tab', '#inventory', '#equipment', '#skills', '#hunt', '#worldMapOverlay', '#inventoryTotal',

@@ -259,10 +259,12 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
     awaitPushed: async (check) => check(), markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
     setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(),
   });
+  // W-LOOK: the confirm path writes the model's worn list through item-optimistic.js confirmEquipment.
+  vm.runInContext(read('ops/ro-stack/dashboard/item-optimistic.js'), context);
   vm.runInContext(['var inventoryItems, lastState, selectedCardBinId, selectedCardItemKey, selectedCardInventoryIndex;',
     'const nonConsumableTravelItemIds = new Set([601, 602]);', constant(client, 'equipmentSlotBits'),
     ...['inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',
-      'equippedItemEntries', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
+      'equippedItemEntries', 'sameWornItem', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
   const pushed = [{ inventoryIndex: 0, itemId: 501, amount: 12, category: 'consumable', inventoryGeneration: 16 },
     { inventoryIndex: 1, itemId: 1201, amount: 1, category: 'equipment', equipped: true, equipMask: 2, inventoryGeneration: 16 }];
   context.lastState = { inventory: pushed, derived: { inventoryGeneration: 16 }, character: {} };

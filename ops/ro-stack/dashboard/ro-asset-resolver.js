@@ -162,21 +162,54 @@
     };
     return missing('items', query);
   }
+  // G8L-203: rAthena job IDs -> showcase body keys for every 1st and 2nd job.
+  // A key without a manifest body (see docs) resolves to no body layer, which
+  // keeps the novice fallback instead of a wrong job.
+  const paperDollJobs = {
+    0: 'novice', 1: 'swordsman', 2: 'mage', 3: 'archer', 4: 'acolyte', 5: 'merchant', 6: 'thief',
+    7: 'knight', 8: 'priest', 9: 'wizard', 10: 'blacksmith', 11: 'hunter', 12: 'assassin',
+    14: 'crusader', 15: 'monk', 16: 'sage', 17: 'rogue', 18: 'alchemist', 19: 'bard', 20: 'dancer',
+    21: 'taekwon', 4046: 'taekwon', 23: 'supernovice', 24: 'gunslinger', 25: 'ninja',
+  };
+  // G8L-211 W-LOOK (costume paperdoll v5 §3.2.2): the shown look {top,mid,low,robe} (Native lk) per layer.
+  // [layer, look cell, costume kind, costume position bit, normal position bit, showcase manifest slot]
+  const lookLayers = [['headTop', 'top', 'head', 1024, 256, 'headTop'], ['headMid', 'mid', 'head', 2048, 512, 'headMid'],
+    ['headLow', 'low', 'head', 4096, 1, 'headLow'], ['garment', 'robe', 'robe', 8192, 4, 'garment']];
+  const lookActions = ['stand', 'walk', 'sit', 'attack', 'bowAttack'];
+  const costumeMissingCap = 128;
+  const costumeMissingKeys = new Set();
+  function noteCostumeMissing(key) {
+    if (costumeMissingKeys.has(key)) return;
+    costumeMissingKeys.add(key);
+    if (costumeMissingKeys.size > costumeMissingCap) costumeMissingKeys.delete(costumeMissingKeys.values().next().value);
+    console.debug('MISSING_COSTUME_VIEW', key);
+  }
+  const lookOf = (character) => (character?.look && typeof character.look === 'object' ? character.look : null);
+  const sexKey = (character) => (character?.sex === 'F' ? 'female' : 'male');
+  // What the costume loader must load for this look (the non-zero cells; head by sex, robe by <job>-<sex>).
+  function costumeNeeds(characterState, actions = ['stand']) {
+    const character = characterState?.character ?? characterState;
+    const look = lookOf(character);
+    if (!look) return [];
+    const sex = sexKey(character), job = paperDollJobs[Number(character.classId)];
+    const needs = new Map();
+    for (const [, cell, kind] of lookLayers) {
+      const view = Number(look[cell]);
+      if (!Number.isSafeInteger(view) || view <= 0 || (kind === 'robe' && !job)) continue;
+      const key = kind === 'head' ? sex : `${job}-${sex}`;
+      const id = `${kind}:${view}:${key}`;
+      const need = needs.get(id) ?? { kind, view, key, actions: [] };
+      for (const action of actions) if (!need.actions.includes(action)) need.actions.push(action);
+      needs.set(id, need);
+    }
+    return [...needs.values()];
+  }
   function resolvePaperDoll(characterState, manifest) {
     const character = characterState?.character ?? characterState;
     const equipment = characterState?.equipment ?? [];
     if (!character || !manifest) return { layers: [], missing: ['character-or-manifest'], source: null, verification: 'X' };
     const sex = character.sex === 'F' ? 'female' : 'male';
-    // G8L-203: rAthena job IDs -> showcase body keys for every 1st and 2nd job.
-    // A key without a manifest body (see docs) resolves to no body layer, which
-    // keeps the novice fallback instead of a wrong job.
-    const jobs = {
-      0: 'novice', 1: 'swordsman', 2: 'mage', 3: 'archer', 4: 'acolyte', 5: 'merchant', 6: 'thief',
-      7: 'knight', 8: 'priest', 9: 'wizard', 10: 'blacksmith', 11: 'hunter', 12: 'assassin',
-      14: 'crusader', 15: 'monk', 16: 'sage', 17: 'rogue', 18: 'alchemist', 19: 'bard', 20: 'dancer',
-      21: 'taekwon', 4046: 'taekwon', 23: 'supernovice', 24: 'gunslinger', 25: 'ninja',
-    };
-    const job = jobs[Number(character.classId)];
+    const job = paperDollJobs[Number(character.classId)];
     const hair = Math.max(1, Math.min(42, Number(character.hair) || 1));
     const equipmentAt = (bit, slots, excluded = []) => equipment.find((item) =>
       !excluded.includes(item)
@@ -219,6 +252,49 @@
       shield: shieldKey ? manifest.equipment?.shield?.[shieldKey]?.[`${job}-${sex}`] ?? null : null,
       garment: null, costume: null,
     };
+    // G8L-211 W-LOOK (costume paperdoll v5 §3.2.2). The layers above are state A: no look (Native before lk, a full capped
+    // to null, no full yet) or the costume index not ready (loading / absent) = today's drawing. State B, like the original
+    // client (it only knows View ids): per layer v = look[cell]; 0 = nothing; the costume View (still loading = the state A
+    // art of that action as a placeholder, never a costume URL); else the same View in the showcase manifest (head only);
+    // else the same View stored as the worn normal item; else nothing, logged once per View. Only peek: no load from here.
+    const look = lookOf(character), sprites = window.CostumeSprites;
+    if (look && sprites?.indexState?.() === 'ready') {
+      const viewOf = (item) => {
+        if (!item) return NaN;
+        const resolved = resolve('equipment', item);
+        const view = Number(item.viewId ?? resolved?.paperDollAsset?.viewId ?? resolved?.viewId);
+        return Number.isFinite(view) ? view : NaN;
+      };
+      const normalAt = { headTop, headMid, headLow, garment: equipment.find((item) => (Number(item.equipMask ?? item.equipTarget) & 4) !== 0 || item.slot === 'garment') };
+      for (const [name, cell, kind, costumeBit, , slot] of lookLayers) {
+        const view = Number(look[cell]);
+        if (!Number.isSafeInteger(view) || view <= 0) { layers[name] = null; continue; }
+        const key = kind === 'head' ? sex : `${job}-${sex}`;
+        const stand = sprites.peek(kind, view, key, 'stand');
+        if (stand.state === 'ready' || stand.state === 'loading') {
+          const placeholder = layers[name], layer = {};
+          for (const action of lookActions) {
+            const found = action === 'stand' ? stand : sprites.peek(kind, view, key, action);
+            if (found.state === 'ready') layer[action] = found.asset;
+            else if (found.state === 'loading' && placeholder?.[action]) layer[action] = placeholder[action];
+          }
+          layers[name] = Object.keys(layer).length ? layer : null;
+          continue;
+        }
+        const byView = kind === 'head' ? manifest.equipment?.headgearByView?.[String(view)]?.[sex] : null;
+        if (byView) { layers[name] = byView; continue; }
+        const normal = normalAt[name];
+        const costumeItem = equipment.find((item) => (Number(item.equipMask ?? item.equipTarget) & costumeBit) !== 0);
+        const sameView = normal && (viewOf(normal) === view || !costumeItem
+          || (Number.isFinite(viewOf(costumeItem)) && viewOf(costumeItem) !== view));
+        const stored = sameView
+          ? (kind === 'head' ? headgearAsset(normal, slot) : manifest.equipment?.garment?.[String(normal.itemId)]?.[sex] ?? null)
+          : null;
+        if (!stored) noteCostumeMissing(`${kind}:${view}`);
+        layers[name] = stored ?? null;
+      }
+      layers.head = layers.headTop;
+    }
     return {
       layers,
       layerOrder: manifest.layerOrder ?? ['headTopBack', 'headMidBack', 'headLowBack', 'weaponBack', 'hairBack', 'shieldBack', 'body', 'garment', 'shieldFront', 'weaponFront', 'hairFront', 'headLowFront', 'headMidFront', 'headTopFront', 'costume'],
@@ -240,5 +316,7 @@
       (state.npcsByMap.get(mapId) ?? []).map((npc) => resolve('npcs', npc.npcId)),
     resolveMapAsset: (query) => resolve('maps', query),
     resolvePaperDoll,
+    costumeNeeds,
+    costumeMissing: () => [...costumeMissingKeys],
   });
 })();

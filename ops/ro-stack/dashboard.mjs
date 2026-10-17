@@ -6329,7 +6329,7 @@ function parseStackLifecycleState(output) {
 
 async function queryCharacter(accountId) {
   const output = await sql(
-    `SELECT c.char_id,c.name,c.class,c.sex,c.hair,c.hair_color,c.base_level,c.job_level,c.base_exp,c.job_exp,c.zeny,c.str,c.agi,c.vit,c.\`int\`,c.dex,c.luk,c.hp,c.max_hp,c.sp,c.max_sp,c.status_point,c.skill_point,c.last_map,c.last_x,c.last_y,c.online,j.value FROM \`char\` c LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0 WHERE c.account_id=${Number(accountId)} AND c.char_num=0 LIMIT 1;`,
+    `SELECT c.char_id,c.name,c.class,c.sex,c.hair,c.hair_color,c.base_level,c.job_level,c.base_exp,c.job_exp,c.zeny,c.str,c.agi,c.vit,c.\`int\`,c.dex,c.luk,c.hp,c.max_hp,c.sp,c.max_sp,c.status_point,c.skill_point,c.last_map,c.last_x,c.last_y,c.online,j.value,c.head_top,c.head_mid,c.head_bottom,c.robe FROM \`char\` c LEFT JOIN char_reg_str j ON j.char_id=c.char_id AND j.\`key\`='terminal_target_job$' AND j.\`index\`=0 WHERE c.account_id=${Number(accountId)} AND c.char_num=0 LIMIT 1;`,
   );
   if (!output) return null;
   const row = output.split('\t'),
@@ -6364,6 +6364,9 @@ async function queryCharacter(accountId) {
     y: n(25),
     online: row[26] === '1',
     targetJob: row[27] && row[27] !== 'NULL' ? row[27] : null,
+    // G8L-211 W-LOOK (costume paperdoll v5 §3.2.5): the saved look (last save of char.head_*/robe; Native saves right after
+    // a Web equip/unequip). Not the push look: it only feeds character select (entry response), never lastState.
+    savedLook: [n(28), n(29), n(30), n(31)],
     characterOrigin: meta.characterOrigin,
     characterRole: meta.characterRole,
   };

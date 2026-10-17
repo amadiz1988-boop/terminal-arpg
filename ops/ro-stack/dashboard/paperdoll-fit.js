@@ -178,7 +178,7 @@
   async function measureRig(rig) {
     const { layers, actions, frameWidth, frameHeight, assetFor, anchorOffset, loadImage } = rig;
     let bounds = null;
-    for (const name of ['body', 'hair', 'headTop', 'headMid', 'headLow', 'weapon', 'shield']) {
+    for (const name of ['body', 'hair', 'headTop', 'headMid', 'headLow', 'garment', 'weapon', 'shield']) {
       if (!layers?.[name]) continue;
       for (const action of actions) {
         const asset = assetFor(layers[name], action);
@@ -250,11 +250,20 @@
       : character;
   }
 
-  // True when the live job differs from the job the doll currently shows for
-  // the same character (job change seen on a live-only merge path).
-  function jobChanged(shown, character, derived) {
-    if (!shown || !character || Number(shown.charId) !== Number(character.charId)) return false;
-    return Number(liveCharacter(character, derived).classId) !== Number(shown.classId);
+  // G8L-211 W-LOOK (costume paperdoll v5 §3.2.4): the game paperdoll's only input, taken from the pushed model each time
+  // it is needed (no copy kept). null without a character.
+  function paperdollInput(state) {
+    if (!state?.character) return null;
+    return { character: liveCharacter(state.character, state.derived), equipment: Array.isArray(state.equipment) ? state.equipment : [] };
+  }
+
+  // Garment sheets of one action entry for one direction: a split entry (backSrc/frontSrc, like hair) paints both; a single
+  // src goes in front of the body for the directions listed in frontDirections (the costume View json), else behind it.
+  function garmentSides(asset, direction) {
+    if (!asset) return { back: null, front: null };
+    if (asset.backSrc || asset.frontSrc) return { back: asset.backSrc ?? null, front: asset.frontSrc ?? null };
+    const front = Array.isArray(asset.frontDirections) && asset.frontDirections.includes(Number(direction));
+    return { back: front ? null : asset.src ?? null, front: front ? asset.src ?? null : null };
   }
 
   // Body and hair are the required rig; optional weapon/headgear sheets may fail.
@@ -296,7 +305,7 @@
   const api = Object.freeze({
     MIN_SCALE, MAX_SCALE, SHADOW, PHONE_QUERY, PHONE_SCALES, cellBounds, unionBounds, fitScale, placement, phoneScale,
     phoneFloorY, shadowBounds, fitLayout, measureSheet,
-    measureRig, applyFit, liveCharacter, jobChanged, rigLoaded, loadRig, setFallbackBody,
+    measureRig, applyFit, liveCharacter, paperdollInput, garmentSides, rigLoaded, loadRig, setFallbackBody,
   });
   if (typeof module === 'object' && module.exports) module.exports = api;
   else global.RoPaperdollFit = api;

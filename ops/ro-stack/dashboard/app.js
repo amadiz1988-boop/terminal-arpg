@@ -72,7 +72,7 @@ function loadDeferredScript(source) {
   return deferredScriptPromises.get(source);
 }
 async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r007-g211-item-name-index');
+  await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look');
   await window.roAssetResolver?.load();
   void prefetchMapInfo();
 }
@@ -1868,10 +1868,11 @@ const showcaseDirectionLabels = [
 const showcaseCycleDuration = 10000;
 const showcaseManualPauseDuration = 60000;
 const showcasePreloads = new Map();
+// G8L-211 W-LOOK (costume paperdoll v5 §3.2.4): screen state only. The game paperdoll's character, look and worn list are
+// read from lastState each time (RoPaperdollFit.paperdollInput), never copied here.
 const characterShowcase = {
   manifest: null,
   loading: null,
-  character: null,
   action: 'stand',
   direction: 0,
   actionStartedAt: performance.now(),
@@ -1879,10 +1880,10 @@ const characterShowcase = {
   dragging: false,
   lastPointerX: 0,
   lastUiSignature: '',
-  equipment: [],
   assetsReady: false,
   preloadGeneration: 0,
   loadedSignature: '',
+  requestedNeeds: '',
 };
 const rankingJobIds = Object.freeze([0, 1, 2, 3, 4, 5, 6, 21, 23, 24, 25, 4046]);
 const rankingState = {
@@ -1892,8 +1893,8 @@ const rankingState = {
   entries: [],
   generatedAt: 0,
 };
-function showcaseAsset(layer, action, equipment = characterShowcase.equipment) {
-  const rightHand = equipment.find((item) => item.slot === 'rightHand');
+function showcaseAsset(layer, action, equipment) {
+  const rightHand = (equipment ?? []).find((item) => item.slot === 'rightHand');
   const resolvedWeapon = rightHand
     ? window.roAssetResolver?.resolveEquipmentAsset(rightHand)
     : null;
@@ -2379,11 +2380,8 @@ function showcaseLayersFor(c, equipment = []) {
   ).layers ?? {};
 }
 
-function currentShowcaseLayers() {
-  return showcaseLayersFor(
-    characterShowcase.character,
-    characterShowcase.equipment,
-  );
+function currentShowcaseLayers(input) {
+  return showcaseLayersFor(input?.character, input?.equipment ?? []);
 }
 
 let pendingJobChangeSound = null;
@@ -2419,28 +2417,80 @@ function preloadShowcaseSource(source) {
   return showcasePreloads.get(source);
 }
 
-async function preloadCharacterShowcase() {
-  const c = characterShowcase.character;
-  if (!characterShowcase.manifest || !c) return;
-  const signature = `${c.classId}|${c.sex}|${c.hair}|${characterShowcase.equipment.map((item) => `${item.slot}:${item.itemId}`).join(',')}`;
+// G8L-211 W-LOOK (costume paperdoll v5 §3.2.4-4): every sheet the rig may draw (all actions), sorted. With the identity it
+// is the preload signature, so a new look, a new worn item or a costume View that finished loading changes it.
+function showcaseSources(layers, equipment) {
+  const sources = new Set();
+  for (const layer of Object.values(layers ?? {}))
+    for (const actionName of Object.keys(showcaseActionLabels)) {
+      const asset = showcaseAsset(layer, actionName, equipment);
+      for (const source of [asset?.src, asset?.backSrc, asset?.frontSrc])
+        if (source) sources.add(source);
+    }
+  return [...sources].sort();
+}
+function showcaseSignature(c, sources) {
+  return `${c.classId}|${c.sex}|${c.hair}|${c.hairColor}|${sources.join(',')}`;
+}
+function equipmentPageShown() {
+  return Boolean($('#equipment')?.classList.contains('active'));
+}
+// The paperdoll cell handler (state-apply.js CELLS.paperdoll; no argument). Nobody looking = 0 load: while the equipment
+// page is hidden it does nothing (no fallback body, no preload, no costume request); shown, it takes its input from lastState.
+function renderPaperdoll() {
+  if (!equipmentPageShown()) return;
+  const input = window.RoPaperdollFit?.paperdollInput(lastState);
+  if (!input) return;
+  window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), input.character, noviceFallbackAllowed(input.character), paperdollAsset);
+  void preloadCharacterShowcase(input);
+}
+// W-LOOK (costume paperdoll v5 §3.2.3): keys are 'index' or '<kind>:<view>' (head / robe) of what finished loading.
+function lookUsesViews(look, keys) {
+  if (!look) return false;
+  return keys.some((key) => {
+    if (key === 'index') return true;
+    const [kind, view] = String(key).split(':');
+    const cells = kind === 'robe' ? [look.robe] : [look.top, look.mid, look.low];
+    return cells.some((value) => Number(value) > 0 && Number(value) === Number(view));
+  });
+}
+// The costume loader's single callback: repaint, once, what is on screen and uses these Views (no timer, no request).
+// Ranking cards join with W-RANK (their entries carry no look before it).
+function costumeAssetsChanged(keys = []) {
+  if (equipmentPageShown() && lookUsesViews(lastState?.character?.look, keys)) renderPaperdoll(); // W6-B: scheduler.mark(['paperdoll'])
+  if (selectionShowcase && !$('#characterSelectForm')?.classList.contains('hidden') &&
+    lookUsesViews(selectionShowcase.character.look, keys)) paintSelectionPaperdoll();
+}
+function setupCostumeSprites() {
+  window.CostumeSprites?.setListener({
+    changed: (keys) => costumeAssetsChanged(keys),
+    evicted: (urls) => { for (const url of urls) showcasePreloads.delete(url); }, // showcasePreloads follows the costume LRU
+  });
+}
+async function preloadCharacterShowcase(input) {
+  if (!characterShowcase.manifest || !input) return;
+  // The costume Views of this look (pinned for the doll); asked only when they changed, so a repaint never re-requests.
+  const needs = window.roAssetResolver?.costumeNeeds?.(input, Object.keys(showcaseActionLabels)) ?? [];
+  const needsKey = JSON.stringify(needs);
+  if (characterShowcase.requestedNeeds !== needsKey) {
+    characterShowcase.requestedNeeds = needsKey;
+    window.CostumeSprites?.request('paperdoll', needs);
+  }
+  const layers = currentShowcaseLayers(input);
+  const sources = showcaseSources(layers, input.equipment);
+  const signature = showcaseSignature(input.character, sources);
   if (characterShowcase.loadedSignature === signature) {
+    characterShowcase.preloadGeneration += 1; // back to the shown rig: a preload of another input still in flight is stale
     characterShowcase.assetsReady = true;
     return;
   }
   const generation = ++characterShowcase.preloadGeneration;
   characterShowcase.assetsReady = false;
   $('#paperdollStage')?.classList.add('showcase-fallback');
-  const sources = new Set();
-  for (const layer of Object.values(currentShowcaseLayers())) {
-    for (const actionName of Object.keys(showcaseActionLabels)) {
-      const asset = showcaseAsset(layer, actionName);
-      for (const source of [asset?.src, asset?.backSrc, asset?.frontSrc])
-        if (source) sources.add(source);
-    }
-  }
   // G8L-203: optional sheets may fail (body+hair required); measure the rig for the integer fit.
-  const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, sources: [...sources], layers: currentShowcaseLayers(),
-    actions: Object.keys(showcaseActionLabels), assetFor: showcaseAsset, anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
+  const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, sources, layers,
+    actions: Object.keys(showcaseActionLabels), assetFor: (layer, action) => showcaseAsset(layer, action, input.equipment),
+    anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
     isCurrent: () => generation === characterShowcase.preloadGeneration });
   if (!rig?.ready) return;
   Object.assign(characterShowcase, { fitBounds: rig.fitBounds, loadedSignature: signature, assetsReady: true });
@@ -2510,12 +2560,19 @@ function paintShowcaseLayer(element, asset, pose, source = asset?.src) {
   return true;
 }
 
+// G8L-211 W-LOOK: the garment (robe) between hair/shield back and the body (garmentBack) or over the body (garmentFront),
+// per direction (RoPaperdollFit.garmentSides); both hidden with 顯示裝備外觀 off (paperdoll-equipment-layer).
+function paintGarmentLayers(asset, pose) {
+  const sides = window.RoPaperdollFit?.garmentSides(asset, pose.direction) ?? { back: null, front: null };
+  paintShowcaseLayer($('#paperdollGarmentBackLayer'), sides.back ? asset : null, pose, sides.back);
+  paintShowcaseLayer($('#paperdollGarmentFrontLayer'), sides.front ? asset : null, pose, sides.front);
+}
+
 // Authoritative pose state for the paperdoll. Action, direction, frame index
 // and the body anchor are resolved exactly once per render, and every layer is
 // painted against this single object.
-function showcasePose(now = performance.now()) {
-  const layers = currentShowcaseLayers();
-  const bodyAsset = showcaseAsset(layers.body, characterShowcase.action);
+function showcasePose(input, layers, now = performance.now()) {
+  const bodyAsset = showcaseAsset(layers.body, characterShowcase.action, input.equipment);
   const direction = characterShowcase.direction;
   const frameCount = Math.max(
     1,
@@ -2533,20 +2590,26 @@ function showcasePose(now = performance.now()) {
 function renderCharacterShowcase(now = performance.now()) {
   const stage = $('#paperdollStage');
   const manifest = characterShowcase.manifest;
-  const c = characterShowcase.character;
-  if (!stage || !manifest || !c) return;
+  const input = window.RoPaperdollFit?.paperdollInput(lastState);
+  if (!stage || !manifest || !input) return;
+  const c = input.character;
   if (!characterShowcase.assetsReady) {
     stage.classList.add('showcase-fallback');
     return;
   }
-  const pose = showcasePose(now);
-  const { hair, headTop, headMid, headLow, weapon, shield } = pose.layers;
+  const layers = currentShowcaseLayers(input);
+  // W-LOOK: only the preloaded rig is painted; a newer input (a push, a costume View still loading) keeps the last frame
+  // on screen until preloadCharacterShowcase has its sheets.
+  if (showcaseSignature(c, showcaseSources(layers, input.equipment)) !== characterShowcase.loadedSignature) return;
+  const pose = showcasePose(input, layers, now);
+  const { hair, headTop, headMid, headLow, garment, weapon, shield } = pose.layers;
   const bodyReady = paintShowcaseLayer(
     $('#paperdollBodyLayer'),
     pose.bodyAsset,
     pose,
   );
-  const hairAsset = showcaseAsset(hair, pose.action);
+  paintGarmentLayers(showcaseAsset(garment, pose.action, input.equipment), pose);
+  const hairAsset = showcaseAsset(hair, pose.action, input.equipment);
   paintShowcaseLayer(
     $('#paperdollHairBackLayer'),
     hairAsset,
@@ -2559,9 +2622,9 @@ function renderCharacterShowcase(now = performance.now()) {
     pose,
     hairAsset?.frontSrc,
   );
-  const headTopAsset = showcaseAsset(headTop, pose.action);
-  const headMidAsset = showcaseAsset(headMid, pose.action);
-  const headLowAsset = showcaseAsset(headLow, pose.action);
+  const headTopAsset = showcaseAsset(headTop, pose.action, input.equipment);
+  const headMidAsset = showcaseAsset(headMid, pose.action, input.equipment);
+  const headLowAsset = showcaseAsset(headLow, pose.action, input.equipment);
   paintShowcaseLayer(
     $('#paperdollHeadBackLayer'),
     headTopAsset,
@@ -2572,7 +2635,7 @@ function renderCharacterShowcase(now = performance.now()) {
     $('#paperdollHeadFrontLayer'),
     headTopAsset,
     pose,
-    headTopAsset?.frontSrc,
+    headTopAsset?.frontSrc ?? headTopAsset?.src,
   );
   paintShowcaseLayer(
     $('#paperdollHeadMidBackLayer'),
@@ -2584,7 +2647,7 @@ function renderCharacterShowcase(now = performance.now()) {
     $('#paperdollHeadMidFrontLayer'),
     headMidAsset,
     pose,
-    headMidAsset?.frontSrc,
+    headMidAsset?.frontSrc ?? headMidAsset?.src,
   );
   paintShowcaseLayer(
     $('#paperdollHeadLowBackLayer'),
@@ -2596,9 +2659,9 @@ function renderCharacterShowcase(now = performance.now()) {
     $('#paperdollHeadLowFrontLayer'),
     headLowAsset,
     pose,
-    headLowAsset?.frontSrc,
+    headLowAsset?.frontSrc ?? headLowAsset?.src,
   );
-  const weaponAsset = showcaseAsset(weapon, pose.action);
+  const weaponAsset = showcaseAsset(weapon, pose.action, input.equipment);
   paintShowcaseLayer(
     $('#paperdollWeaponBackLayer'),
     weaponAsset,
@@ -2611,7 +2674,7 @@ function renderCharacterShowcase(now = performance.now()) {
     pose,
     weaponAsset?.frontSrc,
   );
-  const shieldAsset = showcaseAsset(shield, pose.action);
+  const shieldAsset = showcaseAsset(shield, pose.action, input.equipment);
   paintShowcaseLayer(
     $('#paperdollShieldBackLayer'),
     shieldAsset,
@@ -2672,25 +2735,47 @@ async function loadCharacterShowcase({ preload = true } = {}) {
       })
       .then((manifest) => {
         characterShowcase.manifest = manifest;
+        renderPaperdoll(); // the equipment page may already be shown (no-op otherwise)
         return manifest;
       })
       .catch(() => null);
   }
   const manifest = characterShowcase.manifest ?? (await characterShowcase.loading);
-  if (preload && manifest) await preloadCharacterShowcase();
+  if (preload && manifest) renderPaperdoll();
   return manifest;
 }
 
-async function preloadCharacterSelectionFrame(character) {
-  if (!characterShowcase.manifest) return false;
-  const layers = rankingLayerAsset(
-    {
-      classId: character.classId,
-      appearance: character,
-      equipment: character.equipment ?? [],
-    },
-    'stand',
-  );
+// G8L-211 W-LOOK (costume paperdoll v5 §3.2.5): character select has no push model (nothing is subscribed before the game
+// entry), so it draws the saved look read once at login (entry queryCharacter savedLook) from its own input object
+// {generation, charId, character, equipment}. It never reads lastState and the game paperdoll never reads it.
+// generation: +1 per enter(); an answer of an older generation (logout, re-entry, another character) is dropped.
+let selectionShowcase = null;
+let selectionGeneration = 0;
+let selectionRequested = '';
+function selectionPaperdollEntry(input = selectionShowcase) {
+  return input ? { classId: input.character.classId, appearance: input.character, equipment: input.equipment } : null;
+}
+// The only painter of #selectPaperdoll; asks the costume loader only when this selection's Views changed.
+function paintSelectionPaperdoll() {
+  const input = selectionShowcase;
+  if (!input) return;
+  const needs = window.roAssetResolver?.costumeNeeds?.({ character: input.character, equipment: input.equipment }, ['stand']) ?? [];
+  const needsKey = `${input.generation}|${JSON.stringify(needs)}`;
+  if (selectionRequested !== needsKey) {
+    selectionRequested = needsKey;
+    window.CostumeSprites?.request('selection', needs);
+  }
+  paintRankingCharacter($('#selectPaperdoll'), selectionPaperdollEntry(input), 'stand', 0);
+}
+function clearSelectionShowcase() {
+  selectionShowcase = null;
+  selectionRequested = '';
+  window.CostumeSprites?.release('selection');
+}
+async function preloadCharacterSelectionFrame() {
+  const entry = selectionPaperdollEntry();
+  if (!characterShowcase.manifest || !entry) return false;
+  const layers = rankingLayerAsset(entry, 'stand');
   if (!layers.body?.src || !layers.hair?.src) return false;
   const sources = new Set();
   for (const asset of Object.values(layers)) {
@@ -2709,35 +2794,27 @@ function setAuthLoading(visible, message = '登入中，請稍候……') {
   $('#authLoadingMessage').textContent = message;
 }
 
-async function prepareCharacterSelectionCore(character) {
-  characterShowcase.character = character;
-  characterShowcase.equipment = character.equipment ?? [];
+async function prepareCharacterSelectionCore() {
+  const showcase = selectionShowcase;
+  if (!showcase) return false;
   let paperdollReady = false;
   try {
     await loadCharacterSelectionAssets();
     await loadCharacterShowcase({ preload: false });
-    paperdollReady = await preloadCharacterSelectionFrame(character);
+    paperdollReady = await preloadCharacterSelectionFrame();
   } catch {
     paperdollReady = false;
   }
-  if (!paperdollReady) await preloadShowcaseSource(bodyAsset(character));
+  if (showcase !== selectionShowcase) return false; // a newer enter() owns the screen
+  if (!paperdollReady) await preloadShowcaseSource(bodyAsset(showcase.character));
   const selectPaperdoll = $('#selectPaperdoll');
   selectPaperdoll.style.backgroundImage = paperdollReady
     ? ''
-    : `url("${bodyAsset(character)}")`;
+    : `url("${bodyAsset(showcase.character)}")`;
   selectPaperdoll.style.backgroundPosition = 'center bottom';
   selectPaperdoll.style.backgroundRepeat = 'no-repeat';
-  paintRankingCharacter(
-    selectPaperdoll,
-    {
-      classId: character.classId,
-      appearance: character,
-      // Equipment hydration may have finished first; never repaint stale gear.
-      equipment: characterShowcase.equipment ?? [],
-    },
-    'stand',
-    0,
-  );
+  // Equipment hydration may have finished first: the input holds whatever it wrote.
+  paintSelectionPaperdoll();
   return true;
 }
 
@@ -2851,12 +2928,16 @@ function setupCharacterShowcase() {
   });
   const cycle = ['stand', 'sit', 'stand', 'walk', 'attack'];
   let cycleIndex = 0;
+  // Pure UI frame loop. W-LOOK: with the equipment page hidden a frame only schedules the next one (no model read, no
+  // resolver, no DOM); shown, renderCharacterShowcase paints only the preloaded rig. It never loads anything.
   const animate = (now) => {
-    if (!characterShowcase.dragging && now >= characterShowcase.nextCycleAt) {
-      cycleIndex = (cycleIndex + 1) % cycle.length;
-      selectShowcaseAction(cycle[cycleIndex], showcaseCycleDuration);
+    if (equipmentPageShown()) {
+      if (!characterShowcase.dragging && now >= characterShowcase.nextCycleAt) {
+        cycleIndex = (cycleIndex + 1) % cycle.length;
+        selectShowcaseAction(cycle[cycleIndex], showcaseCycleDuration);
+      }
+      renderCharacterShowcase(now);
     }
-    renderCharacterShowcase(now);
     requestAnimationFrame(animate);
   };
   requestAnimationFrame(animate);
@@ -2958,6 +3039,10 @@ function paintRankingCharacter(card, entry, action, now) {
     layers.hair?.backSrc,
     layers.body,
   );
+  // W-LOOK: garment behind or over the body per direction (character select; ranking cards gain the spans with W-RANK).
+  const garment = window.RoPaperdollFit?.garmentSides(layers.garment, direction) ?? { back: null, front: null };
+  paintRankingLayer(card.querySelector('.ranking-garment-back-layer'), layers.garment, direction, frame, garment.back, layers.body);
+  paintRankingLayer(card.querySelector('.ranking-garment-front-layer'), layers.garment, direction, frame, garment.front, layers.body);
   const hairReady = paintRankingLayer(
     card.querySelector('.ranking-hair-front-layer'),
     layers.hair,
@@ -5404,7 +5489,6 @@ function restartStatePolling({ loadQuest = true } = {}) {
     void refresh({ full: true });
 }
 function setCharacterHeader(c, derived) {
-  if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
   if (Number(c.charId) > 0 && Number(c.charId) !== nativeLogCharacterId) resetNativeLog(c.charId);
   updateNativeLogMap(derived?.map);
   window.ServiceEntryContext?.restore(Number(c.charId));
@@ -6260,14 +6344,12 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
 // G8L-203: the doll follows the live job (derived.jobId), not the trailing SQL snapshot;
 // the novice fallback is only shown for a novice or a job with no showcase body.
 const noviceFallbackAllowed = (c) => Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body);
+// The .equip-slot cells and the doll's text only. W-LOOK: the doll itself is renderPaperdoll (pushed model only), so an
+// optimistic or rolled-back slot view never reaches it.
 function setEquipment(c, items = [], derived = lastState?.derived) {
   if (!c) return;
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
-  window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
-  characterShowcase.character = c;
-  characterShowcase.equipment = items;
-  void preloadCharacterShowcase();
   $('#paperdollName').textContent = c.name;
   $('#appearanceMeta').textContent =
     `${job} · ${c.sex === 'F' ? '女性' : '男性'}`;
@@ -9009,6 +9091,7 @@ function applyStateBody(incoming) {
     setInventory(state.inventory);
     setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment);
   }
+  renderPaperdoll(); // W-LOOK: the pushed model only; outside the chat guard (it never touches the input box)
   if (state.world) setServices(state.world); // G8L-211: a pushed body without world/items keeps what is shown
   if (Array.isArray(state.items)) setLoot(state.items);
   setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
@@ -9156,21 +9239,15 @@ async function readLoginHealth(latencyTrace = null) {
   const health = await api('/api/health', { latencyTrace, timeoutMs: LOGIN_REQUEST_TIMEOUT_MS });
   return health;
 }
-async function hydrateCharacterSelectionEquipment(charId) {
+async function hydrateCharacterSelectionEquipment(charId, generation) {
   try {
     const session = await api('/api/session?view=equipment');
-    if (Number(session.account?.characterId) !== Number(charId)) return;
-    characterShowcase.equipment = session.equipment ?? [];
-    paintRankingCharacter(
-      $('#selectPaperdoll'),
-      {
-        classId: Number(session.account?.classId ?? 0),
-        appearance: session.account,
-        equipment: characterShowcase.equipment,
-      },
-      'stand',
-      0,
-    );
+    // W-LOOK: only the equipment is taken (the look stays the entry's saved look); an answer for an older selection or
+    // another character is dropped (rule 11).
+    if (generation !== selectionShowcase?.generation || Number(selectionShowcase.charId) !== Number(charId) ||
+      Number(session.account?.characterId) !== Number(charId)) return;
+    selectionShowcase.equipment = session.equipment ?? [];
+    paintSelectionPaperdoll();
   } catch {
     // Equipment is deferred decoration; character selection remains usable.
   }
@@ -9217,6 +9294,41 @@ function showLoginPage(resume, message) {
   syncAudioControls();
   $('#loginSubmit').disabled = false;
   $('#authError').textContent = message;
+}
+// W-LOOK (costume paperdoll v5 §3.2.5): the entry character, character select's own input and the game bootstrap. The
+// saved look (DB value, not the push) is taken out first, so neither the bootstrap character nor its derived carries it.
+function buildCharacterEntry(session) {
+  const { savedLook, ...character } = {
+    charId: session.account.characterId,
+    name: session.account.characterName,
+    ...session.account,
+    ...(session.character ?? {}),
+    name: session.character?.name ?? session.account.characterName,
+    equipment: session.equipment ?? [],
+  };
+  const showcase = {
+    generation: ++selectionGeneration,
+    charId: character.charId,
+    character: { classId: character.classId, sex: character.sex, hair: character.hair, hairColor: character.hairColor,
+      look: globalThis.StateDelta?.lookFromWire(savedLook) ?? null },
+    equipment: [], // the entry read carries no equipment; hydrateCharacterSelectionEquipment fills it
+  };
+  const bootstrap = {
+    account: { username: session.account.username },
+    character,
+    derived: {
+      ...character,
+      jobId: character.classId,
+      playerX: character.x,
+      playerY: character.y,
+      hp: character.hp,
+      maxHp: character.maxHp,
+      sp: character.sp,
+      maxSp: character.maxSp,
+      map: character.map,
+    },
+  };
+  return { character, showcase, bootstrap };
 }
 async function enter(latencyTrace = null, autoEnter = false) {
   const [session, health] = await Promise.all([
@@ -9289,29 +9401,10 @@ async function enter(latencyTrace = null, autoEnter = false) {
   if (!session.character || requiredCharacterFields.some(
     (field) => session.character[field] === null || session.character[field] === undefined,
   )) throw new Error('角色資料尚未完整，請重試登入');
-  const character = {
-    charId: session.account.characterId,
-    name: session.account.characterName,
-    ...session.account,
-    ...(session.character ?? {}),
-    name: session.character?.name ?? session.account.characterName,
-    equipment: session.equipment ?? [],
-  };
-  gameEntryBootstrap = {
-    account: { username: session.account.username },
-    character,
-    derived: {
-      ...character,
-      jobId: character.classId,
-      playerX: character.x,
-      playerY: character.y,
-      hp: character.hp,
-      maxHp: character.maxHp,
-      sp: character.sp,
-      maxSp: character.maxSp,
-      map: character.map,
-    },
-  };
+  const entry = buildCharacterEntry(session);
+  const { character } = entry;
+  selectionShowcase = entry.showcase;
+  gameEntryBootstrap = entry.bootstrap;
   const selectPaperdoll = $('#selectPaperdoll');
   selectPaperdoll.dataset.direction = '0';
   $('#selectCharacterName').textContent = character.name;
@@ -9322,7 +9415,7 @@ async function enter(latencyTrace = null, autoEnter = false) {
   renderCharacterSelectionSummary(character);
   setMusicContext('title');
   // Paperdoll PNGs and title audio are decoration: never gate the select button on them.
-  const selectionCore = prepareCharacterSelectionCore(character).catch(() => false);
+  const selectionCore = prepareCharacterSelectionCore().catch(() => false);
   // Auto-entry keeps the old ordering so the form is never enterable twice.
   if (autoEnter) await selectionCore;
   setCharacterSelectState('ready');
@@ -9333,7 +9426,7 @@ async function enter(latencyTrace = null, autoEnter = false) {
   show($('#characterSelectForm'), !autoEnter); // auto-entry goes straight into the game: character select is never shown
   show($('#game'), false);
   setAuthLoading(false);
-  void hydrateCharacterSelectionEquipment(character.charId);
+  void hydrateCharacterSelectionEquipment(character.charId, entry.showcase.generation);
   if (releaseReauthVerified && sessionStorage.getItem(releaseReauthPendingKey)) openCharacterRelease();
   void loadAccountAudio();
   if (autoEnter) {
@@ -9505,10 +9598,12 @@ async function enterGame(latencyTrace = null) {
     await enterGameUnguarded(latencyTrace);
   } catch (error) {
     // Failed (timeout/unreachable/...): back to the entry screen so the player is not left on an empty game view.
+    // W-LOOK: character select keeps its input, generation and pin (a late hydrate or costume load still repaints it).
     show($('#game'), false);
     show($('#auth'));
     throw error;
   }
+  clearSelectionShowcase(); // only a successful entry ends character select
 }
 async function enterGameUnguarded(latencyTrace = null) {
   resetNativeLog(gameEntryBootstrap?.character?.charId);
@@ -10457,6 +10552,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
       .forEach((element) => element.classList.remove('active'));
     button.classList.add('active');
     $(`#${button.dataset.tab}`).classList.add('active');
+    if (button.dataset.tab === 'equipment') renderPaperdoll(); // W-LOOK: hidden, the doll did nothing
     const nextInterest = currentWebInterest();
     void reportWebPresence();
     restartCombatDelivery();
@@ -11315,6 +11411,7 @@ setInterval(() => {
 setupFoldableWindows();
 setupTaskSections();
 setupCharacterShowcase();
+setupCostumeSprites();
 setupRankings();
 setupCardArtPreview();
 setupCardMergeDialog();
@@ -11365,6 +11462,12 @@ enter(initialEntryTrace).then(
 function setItemActionNotice(message) {
   $('#itemNotice').textContent = message;
   $('#equipmentItemNotice').textContent = message;
+}
+// A worn row (pushed: inventoryIndex; from a bag row: binId/itemKey) of the same bag item.
+function sameWornItem(entry, item) {
+  if (!entry || !item || Number(entry.itemId) !== Number(item.itemId)) return false;
+  if (Number.isInteger(entry.inventoryIndex) && Number.isInteger(item.inventoryIndex)) return entry.inventoryIndex === item.inventoryIndex;
+  return Boolean(entry.itemKey && entry.itemKey === item.itemKey) || (Number.isInteger(entry.binId) && entry.binId === item.binId);
 }
 async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null) {
   const beforePosition = authoritativePositionOf(lastState?.derived);
@@ -11418,7 +11521,14 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
       inventoryItems = inventoryItems.filter((item) =>
         !inventoryMatchesIdentity(item, trackedIdentity));
     }
-    const equipment = equippedItemEntries();
+    // W-LOOK (costume paperdoll v5 §3.2.4-8): the receipt changes only this item's worn row of the model, so an optimistic
+    // row of another command still in flight never enters lastState.equipment (the slots keep the optimistic view).
+    const confirmedItem = inventoryItems.find((item) => inventoryMatchesIdentity(item, trackedIdentity));
+    const equipment = globalThis.GhostIslandItemOptimistic.confirmEquipment(
+      lastState?.equipment ?? [],
+      (entry) => inventoryMatchesIdentity(entry, trackedIdentity) || sameWornItem(entry, confirmedItem ?? before),
+      after?.equipped && confirmedItem ? { ...itemEquipmentEntry(confirmedItem), inventoryIndex: confirmedItem.inventoryIndex ?? null } : null,
+    );
     const domainRevisions = {
       ...(lastState?.domainRevisions ?? {}),
       ...(latestLive?.domainRevisions ?? {}),
@@ -11439,7 +11549,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
         : lastState?.derived,
     };
     renderInventory();
-    setEquipment(lastState.character, equipment);
+    setEquipment(lastState.character, equippedItemEntries());
   }
   setItemActionNotice(
     confirmed
@@ -11518,8 +11628,7 @@ document.addEventListener('dblclick', async (event) => {
   markExperienceRequest(experience);
   const before = inventoryItems.find((entry) =>
     inventoryMatchesIdentity(entry, trackedIdentity)),
-    rollbackInventory = inventoryItems.map((entry) => ({ ...entry })),
-    rollbackEquipment = lastState?.equipment?.map((entry) => ({ ...entry }));
+    rollbackInventory = inventoryItems.map((entry) => ({ ...entry }));
   if (action === 'equip' || action === 'unequip')
     playCombatSound(equipSoundKey(before), 0, '', 0, 0.56);
   else if (action === 'use')
@@ -11568,13 +11677,10 @@ document.addEventListener('dblclick', async (event) => {
     const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey);
     if (!confirmed) {
       inventoryItems = rollbackInventory;
-      lastState = {
-        ...lastState,
-        inventory: rollbackInventory,
-        equipment: rollbackEquipment ?? [],
-      };
+      // W-LOOK: lastState.equipment never held the optimistic row; it keeps what Native pushed meanwhile.
+      lastState = { ...lastState, inventory: rollbackInventory };
       renderInventory();
-      setEquipment(lastState.character, rollbackEquipment ?? []);
+      setEquipment(lastState.character, optimisticItemActions.size ? equippedItemEntries() : lastState.equipment ?? []);
     }
     await settleExperienceTrace(experience, {
       success: confirmed,
@@ -11583,13 +11689,9 @@ document.addEventListener('dblclick', async (event) => {
   } catch (error) {
     optimisticItemActions.delete(pendingKey);
     inventoryItems = rollbackInventory;
-    lastState = {
-      ...lastState,
-      inventory: rollbackInventory,
-      equipment: rollbackEquipment ?? [],
-    };
+    lastState = { ...lastState, inventory: rollbackInventory };
     renderInventory();
-    setEquipment(lastState.character, rollbackEquipment ?? []);
+    setEquipment(lastState.character, optimisticItemActions.size ? equippedItemEntries() : lastState.equipment ?? []);
     setItemActionNotice(error.message);
     await settleExperienceTrace(experience, { success: false, errorCode: 'ACTION_FAILED' });
   } finally {

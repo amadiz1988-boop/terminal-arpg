@@ -50,7 +50,7 @@ TAKEN 150119 3f2a9c1e-77b0-4d52-9a0e-5b1c6d0e8a11
 | `ts` | ms | Native send time, for latency measurement. |
 | `u` | `imm` \| `co` | Urgency (informational). |
 | `r` | string | Reason (e.g. `SUPPLY_MODE_ENTER`, `MAP`, `sub`, `snap`). |
-| `f` | object | Fields per DESIGN §3.1: `phase mode owner own rstate rev resident map x y hp[cur,max] sp[cur,max] zeny weight[cur,max] slots[cur,max] supply{item,amount,required,reason} cycles{supply,death} dead respawning inv{gen,d[]}`, plus `stats` and `equip` (see "Delta fields the client applies"). Inventory `d` merges by slot `i`; `n=0` removes the slot. Other objects merge one level; arrays and scalars replace. |
+| `f` | object | Fields per DESIGN §3.1: `phase mode owner own rstate rev resident map x y hp[cur,max] sp[cur,max] zeny weight[cur,max] slots[cur,max] supply{item,amount,required,reason} cycles{supply,death} dead respawning inv{gen,d[]} lk[top,mid,low,robe]`, plus `stats` and `equip` (see "Delta fields the client applies"). Inventory `d` merges by slot `i`; `n=0` removes the slot. Other objects merge one level; arrays and scalars replace. |
 
 ### One active web connection per character (TAKEN)
 
@@ -120,6 +120,13 @@ inventoryGeneration on every retained item. equipTarget is the catalog equip mas
 items, max 16); `StateDelta.nativeEquipment` turns it into the `/api/state` `equipment` shape (replaces it), taking the
 identity of the bag slot worn at exactly pos. The 補給中 1.5 s minimum is purely a label: the data
 of the next state (HP, zeny, ...) is applied immediately.
+`lk` = `[head_top, head_mid, head_bottom, robe]` (EQUIP group, costume paperdoll DESIGN v5 §3.1): the 4 View ids the
+client shows (`pc_set_costume_view`: the costume over the normal headgear, 0 for none / aura kinds / covered by a
+multi-position item, no costume on a `nocostume` map). Sent when one of them changed and in every full; never in a
+command receipt. `StateDelta.lookFromWire` (the only parser) turns it into `character.look = {top, mid, low, robe}`:
+a full without a valid `lk` (absent, wrong length, capped to null) sets `look: null` (the doll draws as before `lk`
+existed), a delta with an invalid one is ignored, `gone` leaves it. `look` is written only by the push; the DB saved
+look (character select, rankings) is a separate field `savedLook` in the same 4-integer shape.
 
 ### Liveness
 

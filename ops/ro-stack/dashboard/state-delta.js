@@ -42,6 +42,14 @@
     });
   }
 
+  // G8L-211 W-LOOK: Native lk = [head_top, head_mid, head_bottom, robe], the View ids the client shows (pc_set_costume_view
+  // already put the costume over the normal headgear). The only parser of that shape (push, the DB saved look, later the
+  // nearby players): 4 non-negative integers -> {top, mid, low, robe}, anything else -> undefined.
+  function lookFromWire(lk) {
+    if (!Array.isArray(lk) || lk.length !== 4 || !lk.every(value => Number.isSafeInteger(value) && value >= 0)) return undefined;
+    return { top: lk[0], mid: lk[1], low: lk[2], robe: lk[3] };
+  }
+
   // G8L-211 P-IR-0: the supply overlay of one frame (supplyCycle, supplyPhase), or undefined when the frame leaves it.
   // The title bar (project) and the server push read model (wing check) both apply it per frame in push order, so
   // they hold the same supplyPhase: a supply stage pushed while the phase stays AUTO_FARM counts, and an AUTO_FARM/IDLE
@@ -121,6 +129,10 @@
         if (f.stats[key] !== undefined) { character[key] = f.stats[key]; derived[key] = f.stats[key]; }
       if (f.stats.points !== undefined) { character.statusPoint = f.stats.points; derived.statusPoint = f.stats.points; }
     }
+    // W-LOOK: a full is authoritative (no lk, an invalid lk or one capped to null = no look: today's drawing, never the old
+    // look); a delta writes only a valid lk (unknown is dropped). 'look' is push-clearable, so the null survives the merge.
+    if (full) character.look = lookFromWire(f.lk) ?? null;
+    else if (lookFromWire(f.lk)) character.look = lookFromWire(f.lk);
     if (Array.isArray(f.inv?.d)) {
       const old = new Map((previous?.inventory ?? []).map(item => [item.inventoryIndex, item]));
       for (const item of old.values()) if (item.category !== undefined)
@@ -659,7 +671,7 @@
 
   // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
   // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
-  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError']);
+  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError', 'look']);
   function pushedValueOmitted(previous, incoming, field, value) {
     if (PUSH_CLEARABLE_FIELDS.has(field)) return false;
     if (value === undefined || value === null)
@@ -726,5 +738,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, lookFromWire, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

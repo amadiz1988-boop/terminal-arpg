@@ -64,6 +64,19 @@ test('W4 the same lk delta while the chat box has focus still repaints the doll'
   assert.match(r.layer('paperdollHeadFrontLayer'), /head-900-male-stand/);
 });
 
+test('W4 the rAF paints only the preloaded rig: a model change not preloaded yet keeps the last frame', async () => {
+  const r = await rig();
+  r.frame(50);
+  // The model gains a worn head top without a preload (W6-B: the scheduler flushes the paperdoll cell a frame later).
+  r.c.lastState = { ...r.c.lastState, equipment: [{ itemId: 2234, equipMask: 256, slot: 'headTop', inventoryIndex: 0 }] };
+  r.frame(66);
+  assert.ok(!everPainted(r, 'top-2234'), 'a frame painted sheets that were never preloaded');
+  r.c.renderPaperdoll();
+  await settle(12);
+  r.frame(83);
+  assert.match(r.layer('paperdollHeadFrontLayer'), /top-2234-male-stand/, 'painted once its preload landed');
+});
+
 test('W4 a job delta alone reloads the doll once (the body changes)', async () => {
   const r = await rig();
   const loads = r.counters.rigLoads;

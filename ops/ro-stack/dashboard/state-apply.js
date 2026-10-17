@@ -84,6 +84,8 @@
     'character.name': {cells: ['identity']},
     'character.classId': {cells: ['identity', 'skills', 'jobChange', 'paperdoll']},
     'derived.jobId': {cells: ['identity', 'skills', 'jobChange', 'paperdoll']},
+    // W-LOOK (costume paperdoll v5 §3.4): the shown look {top,mid,low,robe} or null; same() compares deeply (null <-> object is a change).
+    'character.look': {cells: ['paperdoll']},
     'character.skillPoint': {cells: ['skillPoints', 'skills']}, 'derived.skillPoint': {cells: ['skillPoints', 'skills']},
     'derived.skills': {cells: ['skills']},
     ...statPaths,
@@ -141,6 +143,7 @@
     stats: [...STAT_KEYS.flatMap(key => [`character.${key}`, `derived.${key}`]), 'character.statusPoint', 'derived.statusPoint',
       ...Object.keys(derivedStatPaths)], // stats.d (N-STATS2) -> derived.attack...
     equip: ['equipment'],
+    lk: ['character.look'], // W-LOOK: [head_top, head_mid, head_bottom, robe] -> StateDelta.lookFromWire
     exp: ['character.baseExp', 'character.jobExp', 'derived.baseExp', 'derived.jobExp'],
     lv: ['character.baseLevel', 'character.jobLevel', 'derived.baseLevel', 'derived.jobLevel'],
     nxt: ['derived.baseExpMax', 'derived.jobExpMax', 'derived.baseLevelMaxed', 'derived.jobLevelMaxed'],
