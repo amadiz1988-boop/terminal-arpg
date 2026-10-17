@@ -433,7 +433,8 @@ test('login: a non-network initial-entry error keeps its own message; network/ti
     const els = new Map();
     const $ = (s) => els.get(s) ?? els.set(s, { textContent: '', disabled: true }).get(s);
     const lights = [];
-    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, setAuthLoading() {}, paintLoginServerStatus: (v) => lights.push(v), LOGIN_DOWN_MESSAGE: 'DOWN', LOGIN_BUSY_MESSAGE: 'BUSY', Promise, failure: error });
+    const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){}, $, setAuthLoading() {}, paintLoginServerStatus: (v) => lights.push(v), LOGIN_DOWN_MESSAGE: 'DOWN', LOGIN_BUSY_MESSAGE: 'BUSY', Promise, failure: error,
+      takeDisconnectedReturn: () => false }); // not back from the 30 s redirect (test-state-delta-client.mjs covers that one)
     vm.runInContext(busyFn, c);
     await vm.runInContext(`Promise.reject(failure)${m}`, c);
     assert.equal($('#authError').textContent, down === 'busy' ? 'BUSY' : down ? 'DOWN' : error.message);

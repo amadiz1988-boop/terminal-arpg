@@ -39,7 +39,8 @@ import assert from 'node:assert/strict';
 // G8L-211 C1 (fix/G8L-211-retry-after-last-try): connect-gate Retry-After / last try before the 30 s deadline, busy login text and the quest page re-read on push; merged with main (#243-#251); previous identity (main): c59211312637c118a8b83c0b52371a61e5445d651473a9582a0825eeb140cbb4.
 // G8L-211 C1 merge main (#252 P-EQUIP): re-pinned to the merged app.js (C1 + P-EQUIP); previous identities: bb0e057ce43f2a11e1fab75b1796b9c5c1244fa3111d42d1af6300916169f48b (main), cb54dc009b340524332cc096b34d5f35ae2abb91140425a7a8ff34aa473d5881 (C1).
 // G8L-211 C1 review r1 (m2): a busy first open after the 30 s redirect keeps the resume form and the light follows the health check (app.js only); previous identity: 8e80d7947f0e8c2c0782a0537533fab5b474e8c467d4e95b70e54874f6cb922b.
-export const G95_APP_SHA256 = '7dad32e48f0cc03e3c04334512eb17e5c90a79d901350eaa3e2bb7365acea3a8';
+// G8L-211 C1 review r1: takeDisconnectedReturn moved below oauthReturnNotice (app.js only); previous identity: 7dad32e48f0cc03e3c04334512eb17e5c90a79d901350eaa3e2bb7365acea3a8.
+export const G95_APP_SHA256 = 'af5271a277803fb5b1926802aa20d162ba9eab5d9045bfff9879f4cd3e77e553';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

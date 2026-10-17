@@ -8899,12 +8899,6 @@ const googleMessages = {
 const releaseReauthPendingKey = 'ghost-island.release-reauth-pending.v1';
 let releaseReauthVerified = false;
 let disconnectedReturn = false;
-// Sent here by the connection lock after 30 s without a full: drop the marker so a reload is clean.
-function takeDisconnectedReturn() {
-  if (new URLSearchParams(location.search).get('disconnected') !== '1') return false;
-  history.replaceState({}, document.title, location.pathname);
-  return true;
-}
 function oauthReturnNotice() {
   const params = new URLSearchParams(location.search);
   if (takeDisconnectedReturn()) {
@@ -8923,6 +8917,12 @@ function oauthReturnNotice() {
     return googleMessages[google] ?? 'Google 驗證未完成。';
   }
   return discordReturnNotice();
+}
+// Sent here by the connection lock after 30 s without a full: drop the marker so a reload is clean.
+function takeDisconnectedReturn() {
+  if (new URLSearchParams(location.search).get('disconnected') !== '1') return false;
+  history.replaceState({}, document.title, location.pathname);
+  return true;
 }
 // Starting OAuth must not hang: the begin call aborts after OAUTH_BEGIN_TIMEOUT_MS and reports the server-down message; the
 // buttons that started it are disabled meanwhile and always re-enabled.
