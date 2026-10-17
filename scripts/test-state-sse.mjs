@@ -136,6 +136,22 @@ test('per-account cap rejects extra streams', async () => {
   assert.equal(status, 429);
 });
 
+// G8L-211 C1: neither limit asks the page to wait 30 s. The marker (x-ro-admission) belongs to the connect gate, not here.
+test('state-sse: account limit 429 retry-after 2; global limit 503 retry-after 5', () => {
+  const rejected = (options) => {
+    const broker = new StateSseBroker({ relay: nativeTestRelay(), loadState: async () => ({ status: 200, body: {} }), ...options });
+    const response = { writeHead(code, headers) { this.status = code; this.headers = headers; }, end(body) { this.body = JSON.parse(body); } };
+    broker.applySettings({delta: true});
+    assert.equal(broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true }), false);
+    return response;
+  };
+  const account = rejected({ maximumViewersPerAccount: 0 });
+  assert.deepEqual([account.status, account.headers['retry-after'], account.body.error], [429, '2', 'state_stream_account_limit']);
+  const global = rejected({ maximumViewers: 0 });
+  assert.deepEqual([global.status, global.headers['retry-after'], global.body.error], [503, '5', 'state_stream_global_limit']);
+  assert.equal(account.headers['x-ro-admission'] ?? global.headers['x-ro-admission'], undefined, 'no gate marker before B');
+});
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const fakeResponse = (writes = []) => ({ writes, writeHead() {}, write: (chunk) => writes.push(String(chunk)), end() { this.writableEnded = true; }, once() {} });
 const sub = (broker, characterId = 7, accountId = 1) => {
