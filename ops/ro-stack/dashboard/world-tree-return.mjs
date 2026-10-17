@@ -1,9 +1,11 @@
-import {commandResults, waitForCommand} from './command-wait.mjs';
+import {commandResults, commandOutcome} from './command-wait.mjs';
+import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 // G8L-197 「回世界樹」 and off-hub World Tree entries without a Native SERVICE_ENTER kind (轉蛋).
 // Travel reuses the existing World Map town path: POST /api/world-map-teleport {mapId:'g8l_hub', requestId}
 // stops the farm first, including a supply cycle (user decision 12:05: a World Tree function interrupts
 // supply), then world_map_teleport kind=town whose command_id is the request id; a town arrival never
-// starts farming. Arrival counts only from the response/pushed live controller (fresh, g8l_hub, PERSISTENT_IDLE).
+// starts farming. Arrival is the response controller (fresh, g8l_hub, PERSISTENT_IDLE) or, without any further read, the pushed
+// Native live fields map==='g8l_hub' && mode==='PERSISTENT_IDLE' (G8L-211 W2-B C3, waitJoin): the command row is not required.
 // The shared World Tree lock is claimed synchronously before the first await and re-checked before
 // the single POST. The request id stays in sessionStorage until the server confirms arrival or definitively
 // refuses it. An uncertain outcome releases the overlay/lock and retains the id for an explicit player retry.
@@ -26,6 +28,7 @@ export const HUB_RETURN_MESSAGES = Object.freeze({
   WORLD_MAP_BUSY: '角色正在進行其他傳送或行動，請等目前動作結束後再重試。',
   WORLD_MAP_TELEPORT_COOLDOWN: '傳送冷卻中，請稍候幾秒再重試。',
   WORLD_MAP_TELEPORT_REJECTED: '傳送被伺服器拒絕，請稍後再重試。',
+  COMMAND_UNKNOWN_CLOSED: COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED,
   SUPPLY_IN_PROGRESS: '伺服器尚未能中斷補給，請稍後再重試。',
   invalid_transition: '角色目前的行動無法中斷，請稍候再重試。',
   PLAYER_STATE_UNAVAILABLE: '角色狀態尚未就緒，請稍後再重試。',
@@ -50,7 +53,7 @@ const memoryStorage = (map = new Map()) => ({getItem: k => map.get(k) ?? null,
   setItem: (k, v) => map.set(k, String(v)), removeItem: k => map.delete(k)});
 const NO_LOCK = {claim: () => ({}), owns: () => true, release() {}};
 export function createHubReturn({request = serviceRequest, overlay = {show() {}, hide() {}}, notify = () => {}, timeoutMs = HUB_RETURN_TIMEOUT_MS,
-  lock = NO_LOCK, newId = () => crypto.randomUUID(),
+  lock = NO_LOCK, newId = () => crypto.randomUUID(), results = null,
   storage = globalThis.sessionStorage ?? memoryStorage()} = {}) {
   let busy = false;
   function pending(charId) {
@@ -72,25 +75,26 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       throw error; // Uncertain outcome keeps the original request ID for an explicit retry.
     }
     if (result?.reason === 'ALREADY_ON_TARGET_MAP') return 'ALREADY_ON_HUB';
-    const ready = command => command?.commandId === requestId && command.charId === charId &&
-      command.status === 'CONFIRMED' && atHubIdle(command.controller);
-    // Main's newer-intent rule uses only the controller carried by the command result.
-    const superseded = command => preservePendingTeleport && command?.commandId === requestId &&
-      command.charId === charId && command.status === 'CONFIRMED' && Number.isSafeInteger(command.resultingRevision) &&
-      command.controller?.liveStatus?.fresh === true && command.controller.liveStatus.map &&
-      command.controller.liveStatus.map !== HUB_MAP && Number.isSafeInteger(command.controller.revision) &&
-      command.controller.revision > command.resultingRevision &&
-      command.controller.liveStatus.revision === command.controller.revision;
-    const terminal = command => ['REJECTED','FAILED','CANCELLED'].includes(command?.status);
-    let command = result?.command ? {...result.command, controller: result.controller ?? result.command.controller} : null;
-    if (!ready(command) && !superseded(command) && !terminal(command))
-      command = await waitForCommand(commandResults(), requestId, {timeoutMs,
-        until: row => row.charId === charId && (ready(row) || superseded(row) || terminal(row))});
-    if (command?.commandId !== requestId || command.charId !== charId) throw Error('HUB_RETURN_TIMEOUT');
-    if (terminal(command)) throw refused(command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
-    if (ready(command)) return 'ARRIVED';
-    if (superseded(command)) return 'SUPERSEDED';
-    throw Error('HUB_RETURN_TIMEOUT');
+    const own = command => command?.commandId === requestId && command.charId === charId;
+    const failed = command => own(command) && ['REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(command));
+    // Response fast path (unchanged): the POST response itself carries the arrival controller.
+    const response = result?.command ? {...result.command, controller: result.controller ?? result.command.controller} : null;
+    if (own(response) && response.status === 'CONFIRMED' && atHubIdle(response.controller)) return 'ARRIVED';
+    const bus = results ?? commandResults();
+    if (own(response)) bus?.deliver?.({command: response});
+    // C3 join: the pushed live fields decide arrival; the command row only adds failure and the newer-intent rule.
+    const arrived = (command, live) => !failed(command) && live?.gone !== true && live?.map === HUB_MAP &&
+      (live.mode === 'PERSISTENT_IDLE' || (live.mode === undefined && own(command) && command.status === 'CONFIRMED'));
+    const superseded = (command, live) => preservePendingTeleport && own(command) && command.status === 'CONFIRMED' &&
+      Number.isSafeInteger(command.resultingRevision) && typeof live?.map === 'string' && live.map && live.map !== HUB_MAP &&
+      Number.isSafeInteger(live.rev) && live.rev > command.resultingRevision;
+    const joined = bus?.waitJoin ? await bus.waitJoin(requestId,
+      (command, live) => failed(command) || arrived(command, live) || superseded(command, live), {charId, timeoutMs}) : null;
+    if (!joined) throw Error('HUB_RETURN_TIMEOUT');
+    if (failed(joined.command)) throw refused(commandOutcome(joined.command) === 'UNKNOWN_CLOSED' ? 'COMMAND_UNKNOWN_CLOSED'
+      : joined.command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
+    if (arrived(joined.command, joined.live)) return 'ARRIVED';
+    return 'SUPERSEDED';
   }
   async function run(charId, {preservePendingTeleport = false} = {}) {
     if (busy) { notify(HUB_RETURN_MESSAGES.HUB_RETURN_BUSY); return {status:'BUSY'}; }

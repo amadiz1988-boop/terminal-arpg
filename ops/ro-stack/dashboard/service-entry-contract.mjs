@@ -60,3 +60,36 @@ export function serviceEntryReady(command, snapshot, intent, controller) {
     ? s?.npc === r.npcName && s.map === r.targetMap
     : s?.npcName === r.npcName && s.targetMap === r.targetMap);
 }
+
+// G8L-211 W2-B (指令結果推送合約 v0.4 §6, v0.1 §3.2-3.3): readiness without a pushed snapshot/controller. The CONFIRMED receipt is
+// the authority (Native checked the cell, NPC and ownership before committing ready=true); the pushed Native live fields only
+// rule out "the character left again". Returns 'READY', 'WAIT' (no live baseline yet) or a refusal code.
+const LEFT_MODES = new Set(['AUTO_FARM', 'NAVIGATING', 'NAVIGATION', 'RETURN_TO_FARM']);
+export function serviceEntryLiveVerdict(command, intent, live) {
+  const r = parseServiceEntryReceipt(command?.receipt);
+  if (!r || command.commandId !== intent.commandId || command.charId !== intent.charId || command.action !== 'service_enter' ||
+      command.status !== 'CONFIRMED' || command.resultingRevision !== r.resultingRevision || r.commandId !== intent.commandId ||
+      r.serviceKind !== intent.serviceKind) return 'SERVICE_RECEIPT_MISMATCH';
+  // No baseline yet, or not resident right now (gone): the next pushed full decides.
+  if (!live || live.gone === true) return 'WAIT';
+  if (live.resident === false) return 'SERVICE_CHARACTER_UNAVAILABLE';
+  for (const owner of [live.owner, live.own]) if (typeof owner === 'string' && owner !== 'SERVER_AGENT') return 'SERVICE_OWNER_UNAVAILABLE';
+  const rev = Number.isSafeInteger(live.rev) ? live.rev : null;
+  if (rev !== null && rev > r.resultingRevision && (live.map !== r.targetMap || LEFT_MODES.has(live.mode)))
+    return 'SERVICE_CHARACTER_UNAVAILABLE';
+  if (rev !== null && rev >= r.resultingRevision && live.map !== r.targetMap) return 'WAIT';
+  return 'READY'; // rev older than the receipt or not pushed (Native without #63): trust the receipt.
+}
+// The one read after the receipt and film: LAST_GOOD's readback URL (MERCHANT ?view=state). World Tree kinds use /api/<kind>.
+export function serviceSnapshotPath(serviceKind) {
+  return `/api/${String(serviceKind).toLowerCase()}${serviceKind === 'MERCHANT' ? '?view=state' : ''}`;
+}
+export function serviceSnapshotMatches(snapshot, receipt, intent) {
+  const r = parseServiceEntryReceipt(receipt);
+  if (!r || !snapshot?.consistent || !snapshot.available || snapshot.charId !== intent.charId ||
+      !int(snapshot.revision, r.resultingRevision) || snapshot.map !== r.targetMap) return false;
+  const services = r.serviceKind === 'MERCHANT' ? snapshot.shops : r.serviceKind === 'KAFRA' ? [snapshot.service] : snapshot.services;
+  return Array.isArray(services) && services.some(s => r.serviceKind === 'KAFRA'
+    ? s?.npc === r.npcName && s.map === r.targetMap
+    : s?.npcName === r.npcName && s.targetMap === r.targetMap);
+}

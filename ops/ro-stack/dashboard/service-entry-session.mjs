@@ -1,5 +1,6 @@
-import {commandResults, waitForCommand} from './command-wait.mjs';
-import {SERVICE_KINDS, serviceEntryPayload, serviceEntryReady, serviceEntryPresentation} from './service-entry-contract.mjs';
+import {commandResults, commandOutcome} from './command-wait.mjs';
+import {SERVICE_KINDS, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict, serviceSnapshotPath,
+  serviceSnapshotMatches} from './service-entry-contract.mjs';
 import {stateFetch} from './state-write.mjs';
 const key = id => `service-entry-pending-${id}`;
 const readyKey = id => `service-entry-ready-${id}`;
@@ -58,24 +59,25 @@ export class ServiceEntrySession {
           // entries. Release it with the player's own stop command, then enter on the fresh revision.
           let stopped = await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
             body:JSON.stringify({action:'stop', commandId:this.newId()})});
-          if (['REJECTED','FAILED','CANCELLED'].includes(stopped.command?.status))
+          if (stopped.command && ['REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(stopped.command)))
             throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
-          // A queued stop is still pending. Its Native command push carries the
-          // settled projection; never re-read ownership or resend the stop.
+          // A queued stop is still pending. C2 join (G8L-211 W2-B): its pushed result plus the pushed live fields
+          // (rev ≥ resultingRevision, PERSISTENT_IDLE); never re-read ownership or resend the stop.
           if (stopped.command && stopped.command.status !== 'CONFIRMED') {
-            const command = await waitForCommand(commandResults(), stopped.command.commandId, {
-              timeoutMs: 12000, until: row => row.charId === charId && (
-                ['REJECTED','FAILED','CANCELLED'].includes(row.status) ||
-                (row.status === 'CONFIRMED' && row.action === 'stop_farm' && row.controller?.charId === charId &&
-                  row.controller.agentMode === 'PERSISTENT_IDLE' && row.controller.revision === row.resultingRevision)),
-            });
+            const bus = commandResults(), stopId = stopped.command.commandId;
+            bus?.deliver?.({command: stopped.command});
+            const idle = (command, live) => command?.status === 'CONFIRMED' && command.action === 'stop_farm' &&
+              (live?.mode === undefined || (live.mode === 'PERSISTENT_IDLE' && Number.isSafeInteger(live.rev) &&
+                live.rev >= command.resultingRevision));
+            const joined = bus?.waitJoin ? await bus.waitJoin(stopId, (command, live) => command?.charId === charId &&
+              (commandOutcome(command) !== 'PENDING' && command.status !== 'CONFIRMED' || idle(command, live)),
+            {charId, timeoutMs: 12000}) : null;
             if (!current()) return false;
-            if (command?.status !== 'CONFIRMED' || command.action !== 'stop_farm' ||
-                command.controller?.charId !== charId || command.controller.revision !== command.resultingRevision)
+            const command = joined?.command;
+            if (!idle(command, joined?.live) || command.charId !== charId || !Number.isSafeInteger(command.resultingRevision))
               throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
-            stopped = {controller: command.controller, ownership: {
-              ...command.controller, owner: command.controller.controller,
-            }};
+            const revision = Number.isSafeInteger(joined.live?.rev) ? joined.live.rev : command.resultingRevision;
+            stopped = {controller: null, ownership: {...ownership, agentMode: 'PERSISTENT_IDLE', revision}};
           }
           // Stop must carry its projection; no post-action readback.
           ownership = stopped.ownership;
@@ -127,28 +129,35 @@ export class ServiceEntrySession {
               method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
           }
         }
-        const ready = command => serviceEntryReady(command, command?.snapshot, intent, command?.controller);
-        const failed = command => ['REJECTED','FAILED','CANCELLED'].includes(command?.status);
-        let command = result?.command ? {...result.command,
-          snapshot: result.snapshot ?? result.command.snapshot,
-          controller: result.controller ?? result.command.controller} : null;
-        if (!ready(command) && !failed(command)) command = await waitForCommand(commandResults(), intent.commandId,
-          {timeoutMs: 90000, until: row => row.charId === charId && (ready(row) || failed(row))}) ?? command;
-        if (!current()) return false;
-        if (command?.commandId !== intent.commandId || command.charId !== charId || command.action !== 'service_enter')
-          throw Error('SERVICE_RECEIPT_MISMATCH');
-        if (failed(command)) {
-          this.storage.removeItem(key(charId)); throw Error(command.reasonCode || 'SERVICE_ENTRY_REJECTED');
+        // G8L-211 W2-B C1 (指令結果推送合約 v0.4 §6, P1/P2): the result is the POST/GET row or the pushed command frame; readiness is
+        // the CONFIRMED receipt joined with the pushed live fields (waitJoin, no reads), then one read of the service data after
+        // the film. REJECTED shows its reason at once; the 90 s deadline is the flow's only timer.
+        const bus = commandResults();
+        const own = c => c?.commandId === intent.commandId && c.charId === charId && c.action === 'service_enter';
+        const decided = (c, live) => own(c) && commandOutcome(c) !== 'PENDING' &&
+          (c.status !== 'CONFIRMED' || serviceEntryLiveVerdict(c, intent, live) !== 'WAIT');
+        let command = result?.command ?? null, live = bus?.live?.(charId) ?? null;
+        if (own(command)) bus?.deliver?.({command});
+        if (!decided(command, live) && bus?.waitJoin) {
+          const joined = await bus.waitJoin(intent.commandId, decided, {charId, timeoutMs: 90000});
+          if (joined) ({command, live} = joined);
         }
+        if (!current()) return false;
+        if (!own(command)) throw Error('SERVICE_RECEIPT_MISMATCH');
+        const outcome = commandOutcome(command);
+        if (outcome === 'REJECTED' || outcome === 'UNKNOWN_CLOSED') {
+          this.storage.removeItem(key(charId));
+          throw Error(outcome === 'UNKNOWN_CLOSED' ? 'COMMAND_UNKNOWN_CLOSED' : command.reasonCode || 'SERVICE_ENTRY_REJECTED');
+        }
+        // UNCERTAIN keeps the request id: an explicit retry reads it once.
+        if (outcome === 'UNCERTAIN') throw Error(command.reasonCode);
         if (command.status === 'CONFIRMED') {
           terminalConfirmed = true;
-          if (!settled && command.receipt?.entryMode !== 'SAME_MAP') startMedia();
-          await media;
-          const {snapshot, controller} = command;
-          if (!current()) return false;
-          if (serviceEntryReady(command, snapshot, intent, controller)) {
+          const verdict = serviceEntryLiveVerdict(command, intent, live ?? bus?.live?.(charId) ?? null);
+          if (verdict !== 'READY' && verdict !== 'WAIT') { this.storage.removeItem(key(charId)); throw Error(verdict); }
+          if (verdict === 'READY') {
             // A new entry needs the validated same-Hub receipt to waive its film.
-            // A settled view only reopens after the original receipt and live readback match.
+            // A settled view only reopens after the original receipt and the service readback match.
             if (!settled && command.receipt.entryMode !== 'SAME_MAP') startMedia();
             if (!media) mediaResult = settled ? 'restored' : 'local';
             if (!mediaResult) this.emit('WAITING_MEDIA');
@@ -156,17 +165,18 @@ export class ServiceEntrySession {
             if (!current() || mediaResult === 'cancelled') return false;
             if(mediaResult !== 'ended' && mediaResult !== 'restored' && !(mediaResult === 'local' && command.receipt.entryMode === 'SAME_MAP'))
               throw Error('SERVICE_ANIMATION_INCOMPLETE');
-            // The authoritative response/push projection and receipt gate mount.
-            const [latest, latestController] = [snapshot, controller];
+            // One read of the service data (v0.1 §3.3): the snapshot is too large for the receipt.
+            const snapshot = await this.request(serviceSnapshotPath(serviceKind));
             if (!current()) return false;
-            if (serviceEntryReady(command, latest, intent, latestController)) {
-              // Keep only the lookup identity for a settled view. Restore must revalidate
-              // the original server receipt and current readback, with no activation/film.
-              this.storage.setItem(readyKey(charId), JSON.stringify(intent));
-              this.storage.removeItem(key(charId));
-              this.localCharId=latest.map==='g8l_hub'?charId:null;
-              this.emit('READY', {snapshot:latest, receipt:command.receipt, mediaResult}); return true;
+            if (!serviceSnapshotMatches(snapshot, command.receipt, intent)) {
+              this.storage.removeItem(key(charId)); throw Error('SERVICE_SNAPSHOT_PENDING');
             }
+            // Keep only the lookup identity for a settled view. Restore must revalidate
+            // the original server receipt and current readback, with no activation/film.
+            this.storage.setItem(readyKey(charId), JSON.stringify(intent));
+            this.storage.removeItem(key(charId));
+            this.localCharId=snapshot.map==='g8l_hub'?charId:null;
+            this.emit('READY', {snapshot, receipt:command.receipt, mediaResult}); return true;
           }
         } else if (!['QUEUED','ACCEPTED'].includes(command.status)) throw Error('SERVICE_STATUS_UNKNOWN');
         this.emit('WAITING_ARRIVAL'); // Native #55 result/readback pending, no polling.
