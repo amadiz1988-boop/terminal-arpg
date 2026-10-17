@@ -255,8 +255,11 @@ function internalGuard(serverTexts) {
       const at = t.code.slice(0, m.index).split('\n').length - 1;
       const line = lines[at];
       if (!/pathname/.test(line) && !/^\s*:/.test(t.code.slice(m.index + m[0].length))) continue; // a URL some client probes, not a route
-      const window = lines.slice(at, at + 6).join('\n');
-      if (![...safe].some((s) => calls(window, s))) problems.push({ code: 'INTERNAL_UNGUARDED', kind: 'route', file, key: `${methodNear(t.code, m.index)} ${normalizePath(m[1])}`, detail: 'call a cf-*-rejecting loopback helper (directLoopbackRequest) within 5 lines' });
+      // This route's own handler: up to 5 more lines, ending before the next route condition (no borrowing its guard).
+      let to = at + 1;
+      while (to < Math.min(lines.length, at + 6) && !/\bpathname\b/.test(lines[to])) to += 1;
+      const window = lines.slice(at, to).join('\n');
+      if (![...safe].some((s) => calls(window, s))) problems.push({ code: 'INTERNAL_UNGUARDED', kind: 'route', file, key: `${methodNear(t.code, m.index)} ${normalizePath(m[1])}`, detail: 'call a cf-*-rejecting loopback helper (directLoopbackRequest) in this route\'s own first lines' });
     }
   }
   return problems;

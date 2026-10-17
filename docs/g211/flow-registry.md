@@ -31,7 +31,7 @@
 - 掃到、登記表沒有 → `UNREGISTERED_FLOW`；登記了、程式已沒有 → `STALE_REGISTRY`（刪功能要同時刪登記）。
 - `UNKNOWN_FLOW`（flow 不是已知 F 編號／P-xxx／UI／UNTRIAGED）、`UNTRIAGED_OVER_BASELINE`（`UNTRIAGED` 總數超過 `LIMITS.untriagedMax`，只減不增）、`RESIDUAL_EXPIRED`（`residual` 到期日已過）、`ALLOW_*`（例外格式錯、多餘或超額）。
 - SSE 配對：`send:x` 要有人 `listen:x`、`listen:x` 要有人 `send:x`（EventSource 內建的 open／error／message 除外）；設了 `NATIVE_REPO` 時，relay 轉送的 `aux:x` 還要有 Native `frame:x` 產生者。不成對＝`SSE_ORPHAN`，要在那一列寫 `orphan: "理由"`；空理由＝`ORPHAN_REASON_MISSING`。
-- internal-guard：loopback 函式本身要排除 `cf-*`（`startsWith('cf-')` 或同時擋 `cf-ray`／`cf-connecting-ip`），或呼叫一個這樣的函式；否則 `INTERNAL_GUARD_UNSAFE`。`/api/internal/…` 路由那一行起 6 行內要呼叫安全的 loopback 函式（直接或間接），否則 `INTERNAL_UNGUARDED`。
+- internal-guard：loopback 函式本身要排除 `cf-*`（`startsWith('cf-')` 或同時擋 `cf-ray`／`cf-connecting-ip`），或呼叫一個這樣的函式；否則 `INTERNAL_GUARD_UNSAFE`。`/api/internal/…` 路由那一行起最多 6 行（到下一個 `pathname` 條件前為止，不能借鄰居的檢查）要呼叫安全的 loopback 函式（直接或間接），否則 `INTERNAL_UNGUARDED`。
 - `UNTRIAGED_CEILING_SLACK`：`UNTRIAGED` 比 `LIMITS.untriagedMax` 少時要同步調低（CLI 才檢查）；單元測試另釘住上限只能往下。
 - Native：設 `NATIVE_REPO`（git repo，讀 `NATIVE_REF`，預設 `origin/main`）才檢查；沒設就 SKIP 並印 WARN，不 FAIL（CI 沒有 Native checkout）。改 Native frame 的 PR 要在本機設 `NATIVE_REPO` 跑一次。
 
