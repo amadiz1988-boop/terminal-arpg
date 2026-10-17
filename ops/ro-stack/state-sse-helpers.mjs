@@ -248,7 +248,6 @@ export function syncCommandSource(relay, settings) {
 }
 export function markDroppedReplay(viewer, event) {
   if (!viewer.congested) return;
-  if (event.type === 'combat') viewer.combatReplayNeeded = true;
   if (event.type === 'command' || event.type === 'service') viewer.commandReplayNeeded = true;
 }
 export const commandReplayField = (viewer) => (viewer.commandReplayNeeded ? { cr: 1 } : {});
