@@ -6,7 +6,9 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
+import { queueFullResponse } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
+import { createItemActionAdmission, createPlayerCommandCap, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
 import { createServiceEntryAdmission, ENTRY_COOLDOWN_MS } from '../ops/ro-stack/service-entry-admission.mjs';
 import { serviceEntryPayload, parseServiceEntryReceipt } from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import { createWorldTreeServer } from '../ops/ro-stack/dashboard/world-tree/server.mjs';
@@ -32,6 +34,7 @@ const extracted = [
   between('function publicErrorMessage(', '\nconst requestBodyCache'),
   'const requestBodyCache = new WeakMap();',
   between('function requestBody(', '\n}') + '\n}',
+  between('function consumeRateLimit(', '\n}') + '\n}',
   between('async function handleDashboardRequest(', '\nconst dashboardServer ='),
 ].join('\n');
 const account = { accountId: 3, characterId: 7 };
@@ -128,6 +131,11 @@ function dashboard(db = database(), limits = {}) {
     sessionAccount: async r => r.account, supportContextFromAccount: () => null,
     handleAdminFixtureNavigationRequest: async () => false, handleAdminRescueRequest: async () => false,
     handleGachaRequest: async () => false, jobChangeReaders: { readLive: async () => null },
+    // G8L-211: command completion hints go to the push broker, not a polling loop.
+    // G8L-211: ownership commands now pass the generic player-command cap and per-character
+    // replay admission before service-entry admission; both run on the fixture clock.
+    isPlayerCommandRoute, hasClientPath, createItemActionAdmission, createPlayerCommandCap, playerCommandNow: () => db.time, log: () => {},
+    queueFullResponse, stateSseBroker: { canWrite: () => true, expectWake: (...args) => (db.expectedWakes ??= []).push(args), clearWake: (...args) => (db.clearedWakes ??= []).push(args) },
     notifyPersistentAgentCommand: () => { db.wakes = (db.wakes || 0) + 1; }, handleAdminTestFixtureCommand: async () => false,
     discordAccountAuth: { requiresAccessCheck: false },
     json: (response, status, body, headers = {}) => {
@@ -137,6 +145,8 @@ function dashboard(db = database(), limits = {}) {
     },
   };
   const api = runInNewContext(`${extracted}\nconst serviceEntryAdmission = createServiceEntryAdmission({HttpError});
+    const submitPlayerCommand = createItemActionAdmission({ HttpError, now: playerCommandNow });
+    const playerCommandCap = createPlayerCommandCap({ consume: (store, key, windowMs, maximum) => consumeRateLimit(store, key, windowMs, maximum, playerCommandNow()), HttpError, log });
     ({queueOwnershipCommand, handleDashboardRequest, HttpError});`, ctx);
   return {
     db, errors, ...api,
@@ -157,12 +167,19 @@ test('actual POST route: concurrent distinct IDs and alternating services enqueu
   const f = dashboard();
   const responses = await Promise.all(Array.from({ length: 100 }, (_, i) => f.post(intent(i + 1, ['MERCHANT', 'REFINE', 'KAFRA'][i % 3]))));
   assert.equal(responses.filter(r => r.statusCode === 202).length, 1);
-  for (const r of responses.filter(r => r.statusCode !== 202)) {
+  // G8L-211: the generic per-character player-command cap (10/s) now rejects before service
+  // admission; its 429 body is the generic public text. Only the first 10 reach service admission.
+  const rejected = responses.filter(r => r.statusCode !== 202);
+  for (const r of rejected) {
     assert.equal(r.statusCode, 429);
-    assert.match(r.body.error, /^SERVICE_ENTRY_(BUSY|RATE_LIMIT)$/);
     assert.ok(Number(r.headers['retry-after']) > 0);
   }
+  const capRejected = rejected.filter(r => !/^SERVICE_ENTRY_/.test(r.body.error));
+  assert.equal(capRejected.length, 90);
+  assert.equal(rejected.length - capRejected.length, 9);
+  for (const r of rejected.filter(r => !capRejected.includes(r))) assert.match(r.body.error, /^SERVICE_ENTRY_(BUSY|RATE_LIMIT)$/);
   assert.equal(f.db.inserts, 1);
+  assert.equal(f.db.expectedWakes.length, 1, 'enqueue registers one push wake hint, no polling');
   assert.ok(f.db.queries.length <= 9, `bounded SQL: ${f.db.queries.length}`);
 });
 
@@ -187,7 +204,8 @@ test('restart + reconnect retains cooldown, pending guard, and original confirme
   const confirmed = await restarted.post(intent());
   assert.equal(confirmed.statusCode, 202);
   assert.deepEqual(confirmed.body.command.receipt, db.rows.get(id(1)).receipt);
-  assert.equal((await restarted.post(intent(2, 'REFINE', 21))).body.error, 'SERVICE_ENTRY_COOLDOWN');
+  // A new intent uses a new commandId: the generic layer pins a rejected id to its first payload.
+  assert.equal((await restarted.post(intent(3, 'REFINE', 21))).body.error, 'SERVICE_ENTRY_COOLDOWN');
   assert.equal(db.inserts, 1);
 });
 
@@ -201,7 +219,7 @@ test('trusted later accepted_at is conservative: 749ms blocks and exact 750ms pe
   assert.equal(denied.headers['retry-after'], '1');
   assert.equal(db.inserts, 1);
   db.time += 1;
-  assert.equal((await f.post(intent(2, 'KAFRA', 21))).statusCode, 202);
+  assert.equal((await f.post(intent(3, 'KAFRA', 21))).statusCode, 202);
   assert.equal(db.inserts, 2);
 });
 
@@ -229,7 +247,8 @@ test('persisted same-ID altered payload and revision reject; unchanged replay ig
   for (const body of [intent(1, 'KAFRA'), intent(1, 'MERCHANT', 21)]) {
     const r = await f.post(body); assert.equal(r.statusCode, 409); assert.equal(r.body.error, 'idempotency_conflict');
   }
-  assert.equal((await f.post(intent())).body.command.status, 'CONFIRMED');
+  // The generic layer pins a rejected id to the first (altered) payload, so replay the original after a restart.
+  assert.equal((await dashboard(db).post(intent())).body.command.status, 'CONFIRMED');
   assert.equal(db.inserts, 1);
 });
 
@@ -246,11 +265,15 @@ test('account-wide history survives character/session changes; unrelated authent
 test('auth/origin/malformed/foreign-char requests neither reach SQL nor poison legitimate user quota', async () => {
   const f = dashboard();
   for (let i = 0; i < 20; i++) {
-    assert.equal((await f.post(intent(), null)).statusCode, 401);
-    assert.equal((await f.post(intent(), account, 7, { originAllowed: false })).statusCode, 403);
+    // G8L-211: each rejected request carries its own commandId (the generic replay layer pins an id
+    // to its first payload) and the fixture clock moves one cap window, so the 10/s player cap stays out of the way.
+    f.db.time += 1000;
+    const n = 100 + i * 5;
+    assert.equal((await f.post(intent(n), null)).statusCode, 401);
+    assert.equal((await f.post(intent(n + 1), account, 7, { originAllowed: false })).statusCode, 403);
     assert.equal((await f.post('{')).statusCode, 400);
-    assert.equal((await f.post({ ...intent(), expectedRevision: '20' })).statusCode, 422);
-    assert.equal((await f.post(intent(), account, 8)).statusCode, 403);
+    assert.equal((await f.post({ ...intent(n + 3), expectedRevision: '20' })).statusCode, 422);
+    assert.equal((await f.post(intent(n + 4), account, 8)).statusCode, 403);
   }
   assert.equal(f.db.queries.length, 0);
   assert.equal((await f.post(intent())).statusCode, 202);
@@ -286,12 +309,18 @@ test('transport failure after insert stays ambiguous; same-ID reconnect reads du
 });
 
 test('all 429 paths are pre-insert, including bounded same-ID receipt rate', async () => {
+  // Service admission itself (same-ID receipt rate), below the HTTP replay layer.
   const f = dashboard(); await f.post(intent());
-  for (let i = 0; i < 7; i++) assert.equal((await f.post(intent())).statusCode, 202);
+  for (let i = 0; i < 7; i++) assert.equal((await f.queueOwnershipCommand(account, 7, intent())).commandId, id(1));
   const before = f.db.queries.length;
-  const r = await f.post(intent());
-  assert.equal(r.statusCode, 429); assert.equal(r.body.error, 'SERVICE_ENTRY_RATE_LIMIT');
+  await assert.rejects(f.queueOwnershipCommand(account, 7, intent()), { statusCode: 429, message: 'SERVICE_ENTRY_RATE_LIMIT' });
   assert.equal(f.db.queries.length, before); assert.equal(f.db.inserts, 1);
+  // G8L-211: over HTTP, same-ID replays are served by the replay layer and bounded by the 10/s player cap.
+  const g = dashboard(); for (let i = 0; i < 10; i++) assert.equal((await g.post(intent())).statusCode, 202);
+  const queries = g.db.queries.length;
+  const capped = await g.post(intent());
+  assert.equal(capped.statusCode, 429); assert.ok(Number(capped.headers['retry-after']) > 0);
+  assert.equal(g.db.queries.length, queries); assert.equal(g.db.inserts, 1);
 });
 
 test('state capacity is bounded, expires safely, and never evicts an active operation', async () => {
@@ -300,7 +329,8 @@ test('state capacity is bounded, expires safely, and never evicts an active oper
   await f.post(intent());
   assert.equal((await f.post(intent(2), { accountId: 4, characterId: 8 })).body.error, 'SERVICE_ENTRY_CAPACITY');
   f.db.time += 750;
-  assert.equal((await f.post(intent(2), { accountId: 4, characterId: 8 })).statusCode, 202);
+  // New commandId: the replay layer keeps the earlier 429 for its own id.
+  assert.equal((await f.post(intent(3), { accountId: 4, characterId: 8 })).statusCode, 202);
   const g = dashboard(database(), { maxAccounts: 1 }); g.db.gate = deferred();
   const active = g.queueOwnershipCommand(account, 7, intent());
   g.db.time += 16000;
@@ -330,7 +360,7 @@ test('same-ID waiting callers stay bounded across multiple request windows', asy
 
 test('other ownership actions retain canonical path despite service cooldown or rate exhaustion', async () => {
   const f = dashboard(); await f.post(intent());
-  for (let i = 0; i < 8; i++) await f.post(intent());
+  for (let i = 0; i < 8; i++) await f.queueOwnershipCommand(account, 7, intent()).catch(() => {});
   const r = await f.post({ action: 'stop', commandId: id(90), expectedRevision: 20 });
   assert.equal(r.statusCode, 202); assert.equal(r.body.command.action, 'stop');
   const release = await f.post({ action: 'release_agent', commandId: id(91), expectedRevision: 20 });

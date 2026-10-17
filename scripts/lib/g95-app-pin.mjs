@@ -25,7 +25,10 @@ import assert from 'node:assert/strict';
 // Previous G8L-211 identity: bf45610a93782a64f5e4bc65922d792d6b316baf24892900a2520de906d28421.
 // G8L-112: merge origin/main b18b8933, retaining G8L-171 return, G8L-269 minimap and G8L-211 stat reconciliation.
 // Re-pin the exact merged main app (unchanged by this PR); previous minimap pin: a3883552e3f45f80983ad3f41a9c03f0a68829f75db5da9749851646d47ccf48.
-export const G95_APP_SHA256 = '3815bb1493cf7dd6b4fd2b87b2c89050b2ce42ddf69e41e800e4c211429c96cd';
+// G8L-211 (stale-test repair): re-pinned to the merged main app.js at 09d269fdd (LF-normalised sha256 below). The pin had last matched
+// 475c39231; every app.js change since then arrived through merged cards (G8L-211 #211/#216/#218/#219, G8L-285, G8L-257, G8L-112 #213),
+// none through this change (app.js untouched here). Previous identity (G8L-112): 3815bb1493cf7dd6b4fd2b87b2c89050b2ce42ddf69e41e800e4c211429c96cd.
+export const G95_APP_SHA256 = '6d6836224a92c36edd248ee6340ee1bc4dc09b28aaf0e1a2c234009a70e660af';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

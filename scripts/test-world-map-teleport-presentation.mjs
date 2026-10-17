@@ -65,7 +65,7 @@ test('browser wiring retains authoritative and nonconsumable gates', async () =>
   const source = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
   assert.match(source, /worldMapTravelPresentation\.preflightAccepted/);
   assert.match(source, /worldMapTravelPresentation\.authoritativeArrival\(arrival\.player\.currentMap/);
-  assert.match(source, /Number\(after\.amount\) === Number\(before\?\.amount\)/);
+  assert.match(source, /nonConsumableTravelItem\s*\?\s*Boolean\(entry\) &&\s*Number\(entry\.amount\) === Number\(before\?\.amount\) &&\s*authoritativePositionChanged\(beforePosition, afterPosition\)/);
   assert.ok(/if \(confirmed\) \{[\s\S]*?action === 'use' && Number\(before\?\.itemId\) === 601/.test(source),
     'Fly sound follows confirmed item use');
   assert.match(source, /Number\(before\?\.itemId\) === 601/);
