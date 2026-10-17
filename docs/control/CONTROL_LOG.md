@@ -1,3 +1,7 @@
+## 2026-10-17 22:44:26 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #258 @ db276e7e2112d974b6551ec03211a6b95aee6942
+
+清理 main 上已壞、未進 CI 的舊測試（I-30）：四支處置（修／刪）理由成立、無放寬；g273 兩項標為產品 bug（app.js:6442，影響輕微，另列 I-33）。審查 rv-258 PASS；本機依 ci.yml 全跑 PASS。
+
 ## 2026-10-17 22:43:42 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #259 MERGED → 917694b67d5538838025cecc842f46994e5ebbf9
 
 head e5dd5aaaf001f1319a8b67d517433b48257a85c8（--match-head-commit）。
