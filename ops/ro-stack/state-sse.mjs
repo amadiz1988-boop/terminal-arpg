@@ -13,7 +13,7 @@ import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
-  rejectTaken, markTaken, checkSafetyNet, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay,
+  rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay,
 } from './state-sse-helpers.mjs';
 export { StateSseRollout } from './state-sse-rollout.mjs';
 export {
@@ -63,6 +63,7 @@ export class StateSseBroker {
     this.bodyGen = new Map();
     this.lastCheckAt = 0;
     this.reportedMisses = new Map();
+    this.safetyPending = new Map(); // characterId -> mismatch against a just-written DB row, confirmed next tick (0 SQL)
     this.safetyBudget = Math.max(1, Math.floor(Number(safetyBudget) || 25)); // characters compared per safety tick
     this.safetyCursor = 0;
     relay?.onEvent((event) => this.publish(event));
@@ -381,6 +382,7 @@ export class StateSseBroker {
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
       this.reportedMisses.delete(viewer.characterId);
+      this.safetyPending.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
       const wakeState = this.wakeReads.get(viewer.characterId);
       if (wakeState && !wakeState.running) { clearTimeout(wakeState.timer); this.wakeReads.delete(viewer.characterId); }
@@ -394,6 +396,7 @@ export class StateSseBroker {
     this.timer = this.heartbeatTimer = null;
     this.fingerprints.clear();
     this.reportedMisses.clear();
+    this.safetyPending.clear();
   }
 
   // Runs only while at least one stream is connected.
@@ -611,6 +614,7 @@ export class StateSseBroker {
     this.checking = true;
     try {
       const startedAt = this.clock();
+      this.confirmSafetyPending();
       // The rollout file is read once per subscribe (dashboard.mjs route) and on the safety-net cadence, not every tick.
       if (this.settingsProvider && startedAt - this.lastSettingsAt >= Math.max(this.settings.safetyNetMs, 5_000)) {
         this.lastSettingsAt = startedAt;
@@ -682,6 +686,10 @@ export class StateSseBroker {
 
   checkSafetyNet(id, sample) {
     return checkSafetyNet.call(this, id, sample);
+  }
+
+  confirmSafetyPending() {
+    return confirmSafetyPending.call(this);
   }
 
   writeFull(viewer, body, hash, wakeAt = 0, previous = undefined) {
