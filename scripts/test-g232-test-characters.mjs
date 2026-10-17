@@ -44,7 +44,7 @@ for (const operation of ['unload','reload']) for (const flag of [0,1]) {
   const requestId=randomUUID();
   const route=createAdminRescueRoute({ ...db,escapeSql:s=>String(s).replaceAll("'","''"),
     audit:async()=>{},store:{}, wake:()=>{assert.equal(db.writes.length,1);wakes++;},
-    resolveContext:()=>admin,originAllowed:()=>true,requestBody:async()=>({requestId}),
+    resolveContext:()=>null,resolveToolContext:()=>admin,originAllowed:()=>true,requestBody:async()=>({requestId}),
     issueGrant:async()=>{},json:(_r,status,value)=>{response={status,value};} });
   process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED='1';
   assert.equal(await route(new URL(`http://127.0.0.1/api/admin/test-fixture/characters/150112/${operation}`),

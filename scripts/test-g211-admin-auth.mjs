@@ -398,7 +398,9 @@ test('admin static pages: case, trailing dot and double slash do not skip the id
 const TOOL_PATHS = ['/api/admin/test-fixture/command', `/api/admin/test-fixture/command/${randomUUID()}`,
   '/api/admin/test-fixture/m1-acceptance', `/api/admin/test-fixture/m1-acceptance/${randomUUID()}`,
   '/api/admin/test-fixture/cr-supply-config', '/api/admin/test-identity', '/api/admin/test-identity/purge',
-  '/api/admin/test-identity/runs/abc/stream', '/api/admin/characters/150105/agent/fixture-navigation'];
+  '/api/admin/test-identity/runs/abc/stream', '/api/admin/characters/150105/agent/fixture-navigation',
+  '/api/admin/test-fixture/characters/150112/unload', '/api/admin/test-fixture/characters/150112/reload',
+  `/api/admin/test-fixture/characters/150112/commands/${randomUUID()}`];
 const HUMAN_PATHS = ['/api/admin/characters/150105/agent/recover', '/api/admin/support-sessions',
   '/api/admin/web-experience/observatory', '/api/admin/test-fixtures', '/api/admin/roster'];
 
@@ -443,6 +445,36 @@ test('tool routes: every test-fixture / test-identity / fixture-navigation path 
   assert.ok(gate < handler.indexOf('handleAdminFixtureNavigationRequest(url, request, response)'));
   assert.ok(gate < handler.indexOf('handleAdminTestFixtureCommand(url, request, response)'));
   assert.ok(gate < handler.indexOf('handleCrSupplyConfigTest(url, request, response)'));
+  assert.ok(gate < handler.indexOf('handleAdminRescueRequest(url, request, response)'));
+});
+
+test('test-character lifecycle (unload/reload) is a tool route inside the rescue route', async () => {
+  const { createAdminRescueRoute } = await import('../ops/ro-stack/dashboard/admin-rescue.mjs');
+  const writes = [], output = [];
+  const jwtAdmin = { context: 'ADMIN_TRANSPORT', actorAdminId: 'CLOUDFLARE_ACCESS_EDGE', authMethod: 'CLOUDFLARE_ACCESS_EDGE' };
+  // Human context hands over a verified JWT; the tool context refuses it (as adminAuth.tool does).
+  const route = createAdminRescueRoute({ sql: async statement => { if (/INSERT|UPDATE|DELETE/i.test(statement)) writes.push(statement);
+    return /is_test/.test(statement) ? '2000999\t1' : ''; }, escapeSql: String, audit: async () => {}, store: {},
+  wake: () => {}, resolveContext: () => jwtAdmin, resolveToolContext: () => null, originAllowed: () => true,
+  requestBody: async () => ({ requestId: randomUUID() }), issueGrant: async () => {},
+  json: (_r, status, body) => output.push({ status, body }) });
+  const prior = process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;
+  process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED = '1';
+  try {
+    for (const operation of ['unload', 'reload']) {
+      assert.equal(await route(new URL(`https://admin.g8land.com/api/admin/test-fixture/characters/150112/${operation}`),
+        { method: 'POST', headers: { host: 'admin.g8land.com' } }, {}), true);
+      assert.equal(output.pop()?.status, 403, operation);
+    }
+  } finally {
+    if (prior === undefined) delete process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED;
+    else process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED = prior;
+  }
+  assert.deepEqual(writes, []);
+  // The dashboard wires the lifecycle to the tool context and recovery to the human one.
+  const wiring = region('const handleAdminRescueRequest = createAdminRescueRoute({', '\n});');
+  assert.match(wiring, /resolveToolContext: adminTestFixtureTransportContext/);
+  assert.match(wiring, /resolveContext: adminRecoveryTransportContext/);
 });
 
 function fixtureCommandHandler() {
