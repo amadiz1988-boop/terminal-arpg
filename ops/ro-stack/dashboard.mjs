@@ -49,7 +49,7 @@ import {EMOTION_ACTIONS, createEmotionFeed, createEmotionSubmit, emotionCapabili
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
-import {readGachaEntry} from './gacha-media.mjs';
+import {readGachaEntry, gachaHubLive} from './gacha-media.mjs';
 import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent, admitGachaIntent, parseGachaReceipt, handleGachaRequest, readGachaNativeModel } from './gacha-transaction.mjs';
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
@@ -2958,6 +2958,7 @@ const jobChangeReaders = {
 async function readJobChangeSnapshot(account) {
   return readJobChangeModel(account, jobChangeReaders);
 }
+const gachaLive = gachaHubLive((id) => stateSseBroker.relay?.mirror(id), jobChangeReaders.readLive);
 
 async function readCardSynthesisSnapshot(account) {
   return readCardSynthesisModel(account, { readState: readAgentStateRow,
@@ -4338,7 +4339,7 @@ async function queueOwnershipCommand(
     }
     if (isGachaAction(action)) {
       await admitGachaIntent(account, normalizeGachaIntent(action, body), {
-        readEntry: (viewer) => readGachaEntry(viewer, jobChangeReaders.readLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
+        readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
       });
     } else {
       try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
@@ -4930,6 +4931,17 @@ function mutationOriginAllowed(request) {
 function loopbackRequest(request) {
   return directLoopbackRequest(request);
 }
+// G8L-211: 4xx refusals whose reason code the page maps to plain player text (rainbow bridge, hunt). The public `error`
+// stays the generic line; `code` lets the page show the reason. An unlisted code is not sent, so the page keeps the
+// generic line and no code reaches the screen.
+const PLAYER_REFUSAL_CODES = new Set([
+  'WORLD_MAP_TELEPORT_COOLDOWN', 'WORLD_MAP_BUSY', 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'SERVER_AGENT_REQUIRED',
+  'revision_conflict', 'farm_activation_settling', 'task_already_active', 'agent_quarantined', 'not_resident',
+]);
+function playerRefusalCode(error, status) {
+  return status >= 400 && status < 500 && PLAYER_REFUSAL_CODES.has(error?.message) ? { code: error.message } : {};
+}
+// END PLAYER_REFUSAL_CODES
 function publicErrorMessage(error) {
   const message = error instanceof Error ? error.message : '';
   const allowed = [
@@ -10587,7 +10599,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readJobChangeReadback(account, jobChangeReaders));
     }
-    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: jobChangeReaders.readLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
+    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: gachaLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {
       if (!account) throw new HttpError(401, 'login_required');
@@ -12234,6 +12246,7 @@ async function handleDashboardRequest(request, response) {
       response,
       status,
       {
+        ...playerRefusalCode(error, status),
         ...codedErrorBody(error, status, HttpError, publicErrorMessage),
         ...(error.automationController ? {
           code: 'task_already_active', blocker: 'task_already_active',

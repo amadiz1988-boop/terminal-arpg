@@ -12,7 +12,7 @@ import { kafraSnapshot } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
-import { readGachaEntry } from '../ops/ro-stack/gacha-media.mjs';
+import { readGachaEntry, gachaHubLive } from '../ops/ro-stack/gacha-media.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemReadback } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 
@@ -59,6 +59,8 @@ function fixture() {
     runtimeMode: 'isolated-test', recordRolloutEvent: async () => {},
     parseOwnershipCommandRow: runInNewContext(section('function parseOwnershipCommandRow(', 'async function getOwnershipStatus(') + ';parseOwnershipCommandRow'),
     jobChangeReaders: { readLive: async () => live },
+    // G8L-211: no relay mirror in this fixture, so the World Tree check falls back to the live row.
+    gachaLive: gachaHubLive(() => null, async () => live),
     readGachaEntry: async (viewer, readLive) => { admissions++; return readGachaEntry(viewer, readLive, {
       enabled: true, readNative: async () => ({ available: nativeAvailable, charId: Number(viewer.characterId),
         accountId: Number(viewer.accountId), revision: 7, inventoryGeneration: 9,
@@ -146,6 +148,7 @@ test('real queue checks admission once; duplicate ids read original receipt even
 test('actual Dashboard HTTP route rejects unauthenticated/disabled, queues once and reads Native rejection', async () => {
   const f = fixture(), deps = { ...gacha, ...f, getOwnershipCommandView: f.getOwnershipCommand, HttpError, requestBody: async (req) => { let body = ''; for await (const c of req) body += c; return JSON.parse(body || '{}'); },
     jobChangeReaders: { readLive: async () => ({ fresh: true, map: 'g8l_hub' }) },
+    gachaLive: gachaHubLive(() => null, async () => ({ fresh: true, map: 'g8l_hub' })),
     json: (res, code, value, headers = {}) => { res.writeHead(code, { 'Content-Type': 'application/json', ...headers }); res.end(JSON.stringify(value)); } };
   const route = runInNewContext(`(async function(request, response, account, url) {
     ${section('    if (await handleGachaRequest(', '    const worldTreeService =')}

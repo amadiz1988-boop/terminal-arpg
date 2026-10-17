@@ -341,6 +341,39 @@ test('V1：只讀 30 秒內的在途、每次 ≤256 列、新的優先；上限
   } finally { h.close(); }
 });
 
+test('V1 單飛：沒有在途時的喚醒（同步跑完）之後，下一次有在途的 V1 喚醒一定讀 DB 並推送（預演 BLOCKER）', async () => {
+  need();
+  const h = rig();
+  try {
+    await h.push.wake(null); // 0 人看：recentIds() 空
+    const v = h.viewer();
+    await h.push.wake(null); // 有人看、沒有在途：recentIds() 空
+    assert.equal(h.db.calls.length, 0);
+    h.push.register(7, ID(40), 'service_enter');
+    h.db.rows.set(ID(40), row(40, {status: 'CONFIRMED', resultingRevision: 2, confirmedAt: 1}));
+    await h.push.wake(null);
+    assert.equal(h.db.calls.length, 1, '空喚醒之後的 V1 喚醒要讀 1 次');
+    assert.equal(events(v, 'command').length, 1, '而且推出 1 筆 command frame');
+    assert.equal(h.push.has(7, ID(40)), false);
+    // 查詢中的 V1 喚醒照常合併，跑完後再空喚醒、再有在途，仍然會讀。
+    for (const n of [41, 42]) { h.push.register(7, ID(n), 'service_enter'); h.db.rows.set(ID(n), row(n)); }
+    const open = h.db.hold();
+    const first = h.push.wake(null);
+    const more = [1, 2, 3].map(() => h.push.wake(null));
+    await sleep(5);
+    open();
+    await Promise.all([first, ...more]);
+    assert.equal(h.db.calls.length, 3, '查詢中 3 個 V1 wake → 最多再 1 次');
+    for (const n of [41, 42]) h.push.unregister(7, ID(n));
+    await h.push.wake(null);
+    h.push.register(7, ID(43), 'service_enter');
+    h.db.rows.set(ID(43), row(43, {status: 'REJECTED', reasonCode: 'SERVICE_ENTRY_ORIGIN_CHANGED'}));
+    await h.push.wake(null);
+    assert.equal(h.db.calls.length, 4);
+    assert.equal(events(v, 'command').at(-1).command.commandId, ID(43));
+  } finally { h.close(); }
+});
+
 test('m1: 同一指令 UNCERTAIN 之後晚到的 PENDING 不推；等級不下降才推；終態照常（拿掉守門會 FAIL）', async () => {
   need();
   const h = rig();
