@@ -163,6 +163,7 @@ function entryContext({ health, session, enterError = null, search = '?disconnec
     LOGIN_REQUEST_TIMEOUT_MS: 8000, jobNames: {}, renderCharacterSelectionSummary() {}, prepareCharacterSelectionCore: async () => true, setCharacterSelectState() {},
     hydrateCharacterSelectionEquipment: async () => {}, loadAccountAudio: async () => {}, scheduleGameplayModuleWarmup() {}, openCharacterRelease() {}, showEmptyCharacterSelect() {},
     characterAutonomyEligible: false, characterReleaseUsed: false, currentCreateSex: 'M', gameEntryBootstrap: null,
+    selectionShowcase: null, selectionGeneration: 0, // W-LOOK: enter() builds character select's own input (buildCharacterEntry)
     enterGame: async () => { if (enterError) throw enterError; entered.push('game'); },
   });
   vm.runInContext(`const LOGIN_DOWN_MESSAGE = 'DOWN'; ${slice('async function readLoginHealth(', 'async function hydrateCharacterSelectionEquipment')}`, c);

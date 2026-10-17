@@ -50,8 +50,8 @@ new PerformanceObserver(list=>window.fixtureLongTasks.push(...list.getEntries().
 const $ = (selector) => document.querySelector(selector);
 const showcaseActionLabels = { stand: '', walk: '', sit: '', attack: '' };
 const showcasePreloads = new Map();
-const characterShowcase = { manifest: { frameWidth: 96, frameHeight: 160, originX: 48, originY: 108 }, equipment: [], fitBounds: null };
-${['preloadShowcaseSource', 'preloadCharacterShowcase', 'layerAnchorOffset', 'showcaseAsset'].map(extractFunction).join('\n')}
+const characterShowcase = { manifest: { frameWidth: 96, frameHeight: 160, originX: 48, originY: 108 }, fitBounds: null };
+${['preloadShowcaseSource', 'showcaseSources', 'showcaseSignature', 'preloadCharacterShowcase', 'layerAnchorOffset', 'showcaseAsset'].map(extractFunction).join('\n')}
 ${app.match(/^const applyShowcaseFit = .*$/m)[0]}
 let fixtureLayers;
 const currentShowcaseLayers = () => fixtureLayers;
@@ -73,8 +73,9 @@ window.fitCase = async (width, height, hat = 0) => {
   const src = sheet(width, height, hat);
   const action = { src, frameCounts: Array(8).fill(1), columns: 1, delay: 100, anchors: Array.from({ length: 8 }, () => [{ offsetX: 0, offsetY: -50 }]) };
   fixtureLayers = { body: { stand: action }, hair: { stand: action } };
-  Object.assign(characterShowcase, { character: { classId: 1, sex: 'F', hair: 1 }, loadedSignature: null, preloadGeneration: 0 });
-  await preloadCharacterShowcase();
+  // W-LOOK: the doll's input is passed in (read from lastState by renderPaperdoll, never kept in characterShowcase).
+  Object.assign(characterShowcase, { loadedSignature: null, preloadGeneration: 0 });
+  await preloadCharacterShowcase({ character: { classId: 1, sex: 'F', hair: 1 }, equipment: [] });
   if (!characterShowcase.assetsReady || !characterShowcase.fitBounds) throw new Error('rig not ready');
   const body = $('#paperdollBodyLayer');
   body.style.backgroundImage = 'url("' + src + '")';

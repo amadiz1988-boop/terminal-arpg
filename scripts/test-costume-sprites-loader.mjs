@@ -73,6 +73,16 @@ test('W3 the 65th View evicts the least recently requested unpinned one; the evi
   assert.ok(evicted.some((url) => url.includes('head-1000-male-stand')), `evicted ${evicted}`);
 });
 
+test('W3 eviction order is "least recently requested": a View requested again outlives an older one', async () => {
+  const { sprites } = loader({ routes: costumeRoutes({ head: manyHeads(3) }), options: { maxViews: 2 } });
+  for (const view of [1000, 1001, 1000]) { sprites.request('ranking', [need(view)]); await settle(8); }
+  sprites.request('ranking', [need(1002)]);
+  await settle(8);
+  assert.equal(sprites.peek('head', 1000, 'male', 'stand').state, 'ready', 'requested again: kept');
+  assert.equal(sprites.peek('head', 1001, 'male', 'stand').state, 'loading', 'least recently requested: evicted');
+  assert.deepEqual(plain(sprites.stats().order), ['head:1000', 'head:1002']);
+});
+
 test('W3 the byte cap evicts before 64 Views', async () => {
   const { sprites } = loader({ routes: costumeRoutes({ head: manyHeads(5) }), options: { maxBytes: 3 * 4096 } });
   for (let i = 0; i < 5; i += 1) { sprites.request('ranking', [need(1000 + i)]); await settle(8); }
