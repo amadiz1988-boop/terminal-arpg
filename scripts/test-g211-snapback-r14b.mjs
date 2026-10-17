@@ -345,7 +345,7 @@ function fixture() {
   el('#game').classes.clear();
   const streams = [], timers = [], refreshes = [], handlers = {}, assigned = [];
   const document = { visibilityState: 'visible', hidden: false, body: { children: [node('SECTION'), el('#connectionLock')] }, addEventListener(type, fn) { (handlers[type] ??= []).push(fn); } };
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, setAfkStatus() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },

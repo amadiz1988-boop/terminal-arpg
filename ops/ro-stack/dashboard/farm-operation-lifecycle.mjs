@@ -8,8 +8,13 @@ export function createFarmOperationLifecycle() {
   const tails = new Map();
   const stopped = new Set();
   const activations = new Map();
+  const supersededWaiters = new Map();
   const generation = (id) => generations.get(id) ?? 0;
   const cancelled = () => Object.assign(new Error('farm_intent_cancelled'), { status: 409 });
+  const wakeSuperseded = (id) => {
+    const waiters = supersededWaiters.get(id);
+    if (waiters) for (const wake of [...waiters]) wake();
+  };
   function assertCurrent() {
     const token = context.getStore();
     if (token && token.generation !== generation(token.id)) throw cancelled();
@@ -36,6 +41,7 @@ export function createFarmOperationLifecycle() {
     id = Number(id);
     generations.set(id, generation(id) + 1);
     stopped.add(id);
+    wakeSuperseded(id);
     // Invalidate immediately, then drain writes already issued before clearing
     // durable state. An older callback cannot recreate the cleared marker.
     return run(id, work, { allowStopped: true });
@@ -48,6 +54,16 @@ export function createFarmOperationLifecycle() {
       const token = context.getStore();
       generations.set(token.id, token.generation + 1);
       token.generation++;
+      wakeSuperseded(token.id);
+    },
+    // Wake `wake` once the current operation is superseded (newer press / cancel) so a wait can end early.
+    onSuperseded(wake) {
+      const token = context.getStore();
+      if (!token) return () => {};
+      if (token.generation !== generation(token.id)) { wake(); return () => {}; }
+      const waiters = supersededWaiters.get(token.id) ?? new Set();
+      supersededWaiters.set(token.id, waiters); waiters.add(wake);
+      return () => { waiters.delete(wake); if (!waiters.size && supersededWaiters.get(token.id) === waiters) supersededWaiters.delete(token.id); };
     },
     owns: (id) => context.getStore()?.id === Number(id) };
 }

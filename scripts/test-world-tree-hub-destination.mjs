@@ -61,7 +61,7 @@ async function post({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', currentMap = 'pr
       mode = 'PERSISTENT_IDLE'; phase = 'IDLE'; revision++;
       return Object.assign(commandRows.get(id), { status: 'CONFIRMED', resultingRevision: revision });
     },
-    sleep: async () => { assert.ok(++waits <= 1, 'Only one mocked stop-settlement poll is expected'); },
+    awaitLiveRevision: async () => { assert.ok(++waits <= 1, 'W-SETTLE: one event-driven stop-settlement wait'); return true; },
     readGrindTarget: async () => null,
     requestBody: async request => request.body ?? { mapId },
     json: (_, statusCode, body) => ({ statusCode, body }),
@@ -423,7 +423,7 @@ for (const failure of ['BUSY_MODE', 'BUSY_STANDBY', 'REVISION_CONFLICT', 'TIMEOU
     return live;
   };
   context.readAgentStateRow = async () => null;
-  context.sleep = async () => {}; // Forty real fence iterations; no wall-clock wait.
+  context.awaitLiveRevision = async () => true; // At most 2 settlement rounds; no wall-clock wait.
   context.waitForResetCommand = async (...args) => {
     const receipt = await wait(...args);
     if (failure === 'STOP_REJECTED') Object.assign(receipt, {status:'REJECTED', reasonCode:'STOP_REFUSED'});
@@ -470,14 +470,14 @@ for (const rebuild of [false, true]) {
     const live = await readLive(...args);
     return combat ? live : {...live, ageMs:16000};
   };
-  context.sleep = async () => { polls++; }; // Execute all settlement polls with isolated transport.
+  context.awaitLiveRevision = async () => { polls++; return true; }; // Event-driven settlement wait, isolated transport.
   await assert.rejects(server.post({mapId:'g8l_hub', requestId:rejectedId, preservePendingTeleport:true}),
     error => error.statusCode === 409 && error.message ===
       (combat ? 'revision_conflict' : 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT'));
   assert.equal(clears, 1); assert.equal(server.marker(), null); assert.equal(server.commands.length, combat ? 1 : 0);
   if (combat) {
     assert.equal(server.commands[0].action, 'stop_farm'); assert.equal(server.commands[0].status, 'CONFIRMED'); assert.equal(server.commands[0].resultingRevision, 8);
-  } else assert.equal(polls, 39);
+  } else assert.equal(polls, 0, 'stale idle: no Stop, so no wait and no second round');
   context.readCharacterControllerStatus = readController;
   context.readPersistentAgentLiveStatusRow = readLive;
   if (rebuild) {

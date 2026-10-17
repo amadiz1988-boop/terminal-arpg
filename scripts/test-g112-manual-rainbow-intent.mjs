@@ -10,10 +10,11 @@ const account = { accountId: 1, characterId: 2 };
 const state = (phase, revision = 7, hp = 10) => ({ available: true, controller: 'SERVER_AGENT',
   agentMode: phase === 'AUTO_FARM' ? 'AUTO_FARM' : 'PERSISTENT_IDLE', revision,
   liveStatus: { fresh: true, resident: true, hp, revision, phase: 'IDLE', runtimePhase: phase, ageMs: 0 } });
-function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('DEATH_TOWN_MAINTENANCE', 8), state('IDLE', 8)],
+function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('IDLE', 8)],
   receipt = { status: 'CONFIRMED', resultingRevision: 8 }, hook,
   nativeState = null, lastCommand = { status: 'CONFIRMED' } } = {}) {
-  let marker, reads = 0, sleeps = 0, selected;
+  let marker, reads = 0, selected;
+  const waits = [];
   const calls = [], farmOperations = createFarmOperationLifecycle();
   const pendingRelocations = new Map([[2, { targetMap: 'old' }]]), deferredFarmResume = new Map([[2, {}]]);
   const api = runInNewContext(body + '\nqueueManualRainbowIntent', {
@@ -30,14 +31,15 @@ function setup({ states = [state('DEATH_TOWN_MAINTENANCE'), state('DEATH_TOWN_MA
     getOwnershipCommand: async () => lastCommand,
     queueOwnershipCommand: async (...args) => { calls.push(args); return { commandId: 'stop-1' }; },
     waitForResetCommand: async () => receipt,
-    sleep: async () => { sleeps++; if (hook) await hook({ farmOperations }); },
+    // W-SETTLE: the only wait is one event-driven wait for the confirmed Stop revision (no sleep loop).
+    awaitLiveRevision: async (...args) => { waits.push(args); if (hook) await hook({ farmOperations }); return true; },
     queuePlayerWorldMapTeleport: async (_, current, map, kind) => {
       assert.equal(pendingRelocations.size, 0); assert.equal(deferredFarmResume.size, 0);
       calls.push({ map, kind, revision: current.revision }); return { map, kind };
     },
   });
   return { run: (kind = 'farm') => api(account, kind === 'farm' ? 'field' : 'town', kind),
-    calls, farmOperations, marker: () => marker, reads: () => reads, sleeps: () => sleeps };
+    calls, farmOperations, marker: () => marker, reads: () => reads, waits };
 }
 let checks = 0;
 const standbyState = (reason = 'FREQUENT_DEATH_STANDBY') => ({ charId: 2, accountId: 1,
@@ -101,7 +103,8 @@ for (const kind of ['farm', 'town']) {
   assert.equal(test.calls.length, 2); assert.equal(test.calls[0][2].action, 'stop_farm');
   assert.equal(test.calls[0].length, 3, 'Stop has no nextFarmMap payload');
   assert.equal(test.calls[1].revision, 8); assert.equal(test.calls[1].kind, kind);
-  assert.equal(test.sleeps(), 2, 'raw death maintenance is not presentation IDLE');
+  assert.deepEqual(test.waits, [[2, 8]], 'one wait for the confirmed Stop revision before round 2');
+  assert.equal(test.reads(), 2, 'at most 2 settlement rounds');
   let resumed = false; await test.farmOperations.run(2, () => { resumed = true; });
   assert.equal(resumed, true, 'new explicit farm can reconcile after cancellation'); checks++;
 }
@@ -115,14 +118,26 @@ for (const options of [
   { states: [{ ...state('IDLE'), liveStatus: { ...state('IDLE').liveStatus, ageMs: 16000 } }] },
 ]) {
   const test = setup(options); await assert.rejects(test.run());
-  assert.equal(test.calls.some(call => call.kind), false); assert.ok(test.reads() <= 40);
+  assert.equal(test.calls.some(call => call.kind), false); assert.ok(test.reads() <= 2);
   assert.ok(test.calls.length <= 1, 'no repeated Stop');
   assert.equal(test.marker().cancelled, true); assert.equal(test.marker().manualIntent.targetMap, 'field'); checks++;
 }
+// W-SETTLE (contract v0.4 §12.3): no settlement loop. A dead resident is refused at once and never stopped.
 const death = setup({ states: [state('DEAD', 7, 0), state('AUTO_FARM'), state('IDLE', 8)] });
-await death.run(); assert.equal(death.calls.length, 2); checks++;
-const delayedRevision = setup({ states: [state('AUTO_FARM'), state('IDLE', 7), state('IDLE', 8)] });
-await delayedRevision.run(); assert.equal(delayedRevision.calls[1].revision, 8); checks++;
+await assert.rejects(death.run(), /MANUAL_TRAVEL_SETTLEMENT_TIMEOUT/);
+assert.equal(death.calls.length, 0); assert.equal(death.reads(), 1); assert.equal(death.waits.length, 0); checks++;
+// After the push for the confirmed revision, one read decides: idle at revision 8 queues the teleport.
+const delayedRevision = setup({ states: [state('AUTO_FARM'), state('IDLE', 8)] });
+await delayedRevision.run(); assert.equal(delayedRevision.calls[1].revision, 8);
+assert.deepEqual(delayedRevision.waits, [[2, 8]]); checks++;
+// Still lagging or still busy after that wait: 409 after exactly 2 rounds, one Stop, no third read.
+for (const states of [[state('AUTO_FARM'), state('IDLE', 7), state('IDLE', 8)],
+  [state('DEATH_TOWN_MAINTENANCE'), state('DEATH_TOWN_MAINTENANCE', 8), state('IDLE', 8)]]) {
+  const bounded = setup({ states });
+  await assert.rejects(bounded.run(), /MANUAL_TRAVEL_SETTLEMENT_TIMEOUT/);
+  assert.equal(bounded.reads(), 2); assert.equal(bounded.calls.length, 1, 'one Stop, no teleport');
+  assert.equal(bounded.calls[0][2].action, 'stop_farm'); checks++;
+}
 // The real coordinator must create a new explicit farm activation after the fence.
 const actualQueue = slice('async function queuePlayerWorldMapTeleport(', 'async function queueServerAgentRelocation(');
 const operations = createFarmOperationLifecycle(); let activated = 0;
@@ -178,5 +193,5 @@ for (const [saved, valid] of [['prontera\t150\t33', false], ['g8l_hub\t19\t16', 
 }
 assert.match(source, /manualIntent: value.manualIntent/);
 assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'farm', body.requestId\)/);
-assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'town', body.requestId\)/);
+assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'town', \{\s*requestId: body.requestId,/);
 console.log(`G112_MANUAL_RAINBOW_PASS scenarios=${checks} live=NOT_RUN`);
