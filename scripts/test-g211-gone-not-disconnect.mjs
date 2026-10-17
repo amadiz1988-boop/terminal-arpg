@@ -147,8 +147,10 @@ test('W3a relay: after gone only the next seq of the same epoch is forwarded; ga
   assert.deepEqual(events.map((e) => e.type), ['full', 'gone'], 'a gap or another epoch after gone is not forwarded');
   assert.equal(events[1].r, 'NOT_RESIDENT');
   assert.deepEqual(relay.terminal(7), { type: 'gone', cid: 7, epoch: 'e1', seq: 2, r: 'NOT_RESIDENT' });
-  transport.emit({ ...delta(3, { phase: 'IDLE', resident: false }), r: 'RELEASED' });
   transport.emit(delta(3, { phase: 'IDLE' }));
+  assert.deepEqual(events.map((e) => e.type), ['full', 'gone'], 'only the closing RELEASED delta is forwarded after gone');
+  transport.emit({ ...delta(3, { phase: 'IDLE', resident: false }), r: 'RELEASED' });
+  transport.emit({ ...delta(3, { phase: 'IDLE', resident: false }), r: 'RELEASED' });
   assert.deepEqual(events.map((e) => e.type), ['full', 'gone', 'delta'], 'the next seq is forwarded once, a duplicate is not');
   assert.equal(relay.mirror(7), null);
   assert.equal(relay.requestSnapshot(7), false, 'no SNAP while gone (Native sends the full itself)');
@@ -179,6 +181,7 @@ test('W3a client: gone keeps r; the RELEASED delta applies (still offline); a ga
   assert.equal(client.handle('gone', { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 2, r: 'NOT_RESIDENT', f: {} }), 'gone');
   assert.equal(client.goneReason(), 'NOT_RESIDENT');
   assert.equal(client.handle('delta', delta(4, { phase: 'IDLE' })), 'wait');
+  assert.equal(client.handle('delta', delta(3, { phase: 'AUTO_FARM' })), 'wait', 'only the closing RELEASED delta applies after gone');
   assert.equal(reconnects, 0);
   assert.equal(client.handle('delta', { ...delta(3, { phase: 'IDLE', resident: false }), r: 'RELEASED' }), 'applied');
   assert.equal(state.derived.runtimePhase, 'OFFLINE');
@@ -266,5 +269,88 @@ test('W3a service page: gone is not lost (no reopen, no lock timeout), onGone ge
     assert.equal(control.isLocked(), false);
     streams[0].onerror();
     assert.equal(control.isLocked(), true, 'a real error still locks');
+  } finally { control.stop(); }
+});
+
+// Review MAJOR-1: a real stream error while gone. The page reconnects before the server has closed the old viewer, so the
+// relay channel stays and the broker replays the same terminal gone (same id as the page's last). That replay is Native
+// confirming again that the character is not resident: the transport is back, the lock lifts, no return to login.
+for (const scenario of ['nonResident', 'logout'])
+  test(`W3a page: gone (${scenario}), real stream error, reconnect gets the same terminal gone: lock lifts, no return to login`, async () => {
+    const h = hubRig(scenario === 'nonResident' ? { nonResident: [7] } : {}), a = appRig();
+    try {
+      vm.runInContext('openStateStream()', a.c);
+      const r1 = h.open({ token: a.query().get('token') });
+      await settle();
+      a.pump(r1);
+      if (scenario === 'logout') { h.hub.unload(7); await settle(); a.pump(r1); }
+      const lastId = a.c.stateDeltaClient.lastId();
+      a.streams[0].onerror();
+      assert.equal(a.locked(), true, 'the transport closing is a disconnect');
+      a.time.tick(100);
+      assert.equal(a.streams.length, 2, 'reconnects at once');
+      assert.equal(a.query().get('resume'), '1');
+      const r2 = h.open({ token: a.query().get('token'), resume: true });
+      await settle();
+      const replay = sse(r2.writes).filter((x) => x.type === 'gone');
+      assert.equal(replay.length, 1, 'the broker replays the terminal gone');
+      assert.equal(replay[0].data.epoch + ':' + replay[0].data.seq, lastId, 'with the id the page already has');
+      a.pump(r2);
+      assert.equal(a.locked(), false, 'the transport is back: the lock lifts');
+      assert.equal(a.status(), '待機中');
+      // The lock overlay's own countdown is the existing connection notice (not a character status).
+      assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      a.time.tick(31_000);
+      assert.deepEqual(a.pages, [], 'no return to the login page');
+      assert.equal(a.locked(), false);
+      assert.equal(a.streams.length, 2, 'no further reopen');
+      h.hub.load(7);
+      await settle();
+      a.pump(r2);
+      assert.equal(a.c.lastState.derived.runtimePhase, 'AUTO_FARM', 'the Native full still ends the wait');
+    } finally { h.close(); }
+  });
+
+test('W3a page: a duplicate gone when the page is not gone (stale) does not lift a lock', () => {
+  const a = appRig();
+  vm.runInContext('openStateStream()', a.c);
+  a.streams[0].listeners.gone({ data: JSON.stringify({ v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 2, r: 'NOT_RESIDENT', f: {} }) });
+  a.streams[0].listeners.full({ data: JSON.stringify(full(3)) });
+  a.streams[0].onerror();
+  a.time.tick(100);
+  assert.equal(a.locked(), true);
+  a.streams[1].listeners.gone({ data: JSON.stringify({ v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 2, r: 'NOT_RESIDENT', f: {} }) });
+  assert.equal(a.locked(), true, 'an older gone than the shown full is not a confirmation');
+});
+
+test('W3a service page: gone, real stream error, reconnect gets the same terminal gone: lock lifts, no timeout', () => {
+  const time = clock(), streams = [], gone = [], timeouts = [];
+  const documentImpl = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  const windowImpl = { addEventListener() {}, removeEventListener() {} };
+  const stateDelta = { ...D, commands: D.createCommandBus({ setTimer: time.setTimer, clearTimer: time.clearTimer }) };
+  const control = connectServicePush({ characterId: 7, documentImpl, windowImpl, stateDelta, setTimer: time.setTimer, clearTimer: time.clearTimer,
+    now: time.now, newToken: () => 'service-7', onTimeout: () => timeouts.push(1), onGone: (reason) => gone.push(reason),
+    EventSourceImpl: class { constructor(url) { this.url = url; this.handlers = {}; streams.push(this); } addEventListener(k, f) { this.handlers[k] = f; } close() { this.closed = true; } } });
+  const fire = (t, body) => streams.at(-1).handlers[t]({ data: JSON.stringify(body) });
+  try {
+    const terminal = { v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 1, r: 'NOT_RESIDENT', f: {} };
+    fire('gone', terminal);
+    streams[0].onerror();
+    assert.equal(control.isLocked(), true);
+    for (let i = 0; i < 40 && streams.length < 2; i++) time.tick(1000);
+    assert.equal(streams.length, 2, 'reopened');
+    assert.match(streams[1].url, /resume=1/);
+    fire('gone', terminal);
+    assert.equal(control.isLocked(), false, 'the transport is back: the lock lifts');
+    time.tick(31_000);
+    assert.deepEqual(timeouts, [], 'no return to the entry page');
+    assert.equal(control.isLocked(), false);
+    assert.equal(streams.length, 2, 'no further reopen');
+    fire('full', { v: 1, t: 'full', cid: 7, epoch: 'e1', seq: 2, f: {} });
+    streams[1].onerror();
+    assert.equal(control.isLocked(), true);
+    for (let i = 0; i < 40 && streams.length < 3; i++) time.tick(1000);
+    fire('gone', terminal);
+    assert.equal(control.isLocked(), true, 'an older gone than the shown full is not a confirmation');
   } finally { control.stop(); }
 });

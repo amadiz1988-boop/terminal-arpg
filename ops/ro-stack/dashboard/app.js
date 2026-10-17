@@ -5278,6 +5278,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   // full ends the state. No deadline (only the character is waited on); the player can log the character in, pick another
   // or leave. Only the stream closing (onerror) or a takeover is a disconnect. The player sees no extra status text: the
   // character status stays one of the three AFK labels (gone shows 待機中), the next Native full updates it as usual.
+  // A reconnect while gone gets the same terminal gone again (same id, 'dup'): Native confirming again, so it also lifts the lock.
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken() || (type === 'full' && stateStreamWaiting.expireIfDue())) return;
@@ -5302,7 +5303,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
-      else if (type === 'gone' && result === 'gone' && stateStream === stream) {
+      else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
         stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();
         setAfkStatus('待機中');
       }

@@ -451,9 +451,9 @@ export class PaNotifyRelay {
     }
     if (channel.gone) {
       // Logout: Native sends gone NOT_RESIDENT, the closing PHASE as the next seq (r=RELEASED, resident:false), then gone
-      // FORGET. That next-seq delta is forwarded as it is; the mirror stays empty (a full is still awaited). A gap, a
-      // duplicate or another epoch waits for the full as before.
-      if (event.t === 'delta' && event.epoch === channel.epoch && event.seq === channel.seq + 1) {
+      // FORGET. Only that next-seq closing delta is forwarded as it is; the mirror stays empty (a full is still awaited). Any
+      // other delta, a gap, a duplicate or another epoch waits for the full as before.
+      if (event.t === 'delta' && event.epoch === channel.epoch && event.seq === channel.seq + 1 && (event.r === 'RELEASED' || event.f?.resident === false)) {
         channel.seq = event.seq;
         this.emit({ type: 'delta', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, u: event.u, r: event.r, f: event.f });
         return;

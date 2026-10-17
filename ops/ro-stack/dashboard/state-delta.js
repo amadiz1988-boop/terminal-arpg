@@ -340,7 +340,8 @@
         if (gone) {
           // Logout: Native closes with the final PHASE (r=RELEASED, resident:false) as the next seq after gone NOT_RESIDENT.
           // It is applied and the character stays offline; anything else waits for the full Native sends once resident.
-          if (type !== 'delta' || data.epoch !== epoch || data.seq !== last + 1 || (data.cid !== undefined && data.cid !== cid)) return 'wait';
+          if (type !== 'delta' || data.epoch !== epoch || data.seq !== last + 1 || (data.cid !== undefined && data.cid !== cid) ||
+            !(data.r === 'RELEASED' || data.f?.resident === false)) return 'wait';
           last = data.seq;
           const projected = project(data.f ?? {}, cid, getState(), false, epoch);
           projected.derived.runtimePhase = 'OFFLINE'; projected.running = false;
