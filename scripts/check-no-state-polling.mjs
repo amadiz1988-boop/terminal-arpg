@@ -153,7 +153,8 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/admin-quarantine-recovery.mjs": 1,
   "ops/ro-stack/dashboard/admin-rescue.mjs": 1,
   "ops/ro-stack/dashboard/app.js": 66,
-  "ops/ro-stack/dashboard/auction-client.mjs": 5,
+  // G8L-211 S4: +1 is GET /api/auction/mail, the mail tab's one open read; it replaces that tab's snapshot read.
+  "ops/ro-stack/dashboard/auction-client.mjs": 6,
   "ops/ro-stack/dashboard/auction-shell.mjs": 3,
   "ops/ro-stack/dashboard/card-synthesis-session.mjs": 3,
   "ops/ro-stack/dashboard/chat-emotes.mjs": 1,

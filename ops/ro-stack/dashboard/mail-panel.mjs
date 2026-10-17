@@ -1,8 +1,8 @@
 // G8L-112: the main-screen 郵件 tab is a standalone mail panel. It shows mail only: inbox, read, star, delete,
 // claim attachments and write a letter. It reuses the mail data and commands of the auction client
-// (snapshot mail rows, /api/auction/mail/meta, /api/auction/mail/text, service_mail_claim) but renders no
+// (mail-only GET /api/auction/mail, /api/auction/mail/meta, /api/auction/mail/text, service_mail_claim) but renders no
 // market, listing, order or auction-page element, and never navigates to /poc/auction-v1/.
-import {createAuctionClient, auctionProjection} from './auction-client.mjs';
+import {createAuctionClient, mailProjection} from './auction-client.mjs?v=g211-s4-mail-read';
 export const MAIL_MESSAGES = Object.freeze({
   LOADING: '正在讀取信件…',
   EMPTY: '信箱是空的',
@@ -51,14 +51,20 @@ const btn = (text, cls = 'mail-btn') => { const b = el('button', cls, text); b.t
 export function createMailPanel({host, client = createAuctionClient()}) {
   let model = {mails:[], unread:0, total:0}, view = {name:'list'}, loading = false, status = '';
   const say = text => { status = text || ''; const s = host.querySelector('.mail-status'); if (s) s.textContent = status; };
+  // F072: after its own read/delete the main badge follows this model, without a summary GET.
+  // Only when the page holds every mail; otherwise the true count is unknown here.
+  const summarize = () => {
+    if (client.raw?.mailComplete === true) globalThis.window?.dispatchEvent?.(
+      new CustomEvent('auction:mail-summary', {detail:{count:model.total, unread:model.unread}}));
+  };
   async function load() {
     if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING);
-    try { await client.refresh(); model = mailListModel(auctionProjection(client.raw)); say(''); }
+    try { await client.refreshMail(); model = mailListModel(mailProjection(client.raw)); say(''); }
     catch (error) { say(mailMessage(error.message)); }
     finally { loading = false; render(); }
   }
   async function act(fn, done) {
-    try { await fn(); model = mailListModel(auctionProjection(client.raw)); if (done) done(); }
+    try { await fn(); model = mailListModel(mailProjection(client.raw)); if (done) done(); }
     catch (error) { status = mailMessage(error.message); render(); return; }
     render(); say(status);
   }
@@ -81,7 +87,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
         el('span', 'mail-row-meta', `${m.star ? '★' : ''}${m.pending.length ? ' 📎' + m.pending.length : ''}`));
       row.onclick = () => {
         view = {name:'read', id:m.id}; render();
-        if (!m.read) void act(() => client.write('mail/meta', {id:m.id, action:'read', value:true}));
+        if (!m.read) void act(() => client.write('mail/meta', {id:m.id, action:'read', value:true}), summarize);
       };
       box.append(row);
     }
@@ -101,7 +107,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       const blocked = claimBlock(client.raw, m.pending);
       const claim = btn(`領取附件（${m.pending.length}）`, 'mail-btn primary'); claim.disabled = !!blocked;
       claim.onclick = () => void act(async () => {
-        const source = auctionProjection(client.raw).mails.find(x => x.id === m.id);
+        const source = mailProjection(client.raw).mails.find(x => x.id === m.id);
         const pending = (source?.attachments || []).filter(a => a.state === 'UNCLAIMED');
         const reason = claimBlock(client.raw, pending); if (reason) throw Error(reason);
         const result = await client.command('service_mail_claim', {attachments:client.claims(pending)});
@@ -113,7 +119,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     const star = btn(m.star ? '取消星號' : '加上星號');
     star.onclick = () => void act(() => client.write('mail/meta', {id:m.id, action:'star', value:!m.star}));
     const del = btn('刪除', 'mail-btn danger'); del.disabled = !m.canDelete;
-    del.onclick = () => void act(() => client.write('mail/meta', {id:m.id, action:'delete'}), () => { view = {name:'list'}; say('信件已刪除'); });
+    del.onclick = () => void act(() => client.write('mail/meta', {id:m.id, action:'delete'}), () => { view = {name:'list'}; say('信件已刪除'); summarize(); });
     actions.append(star, del); box.append(actions); return box;
   }
   function compose() {
@@ -142,7 +148,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
   render();
   return {load, render, push(snapshot) {
     if (!client.acceptPush(snapshot)) return false;
-    model = mailListModel(auctionProjection(client.raw));
+    model = mailListModel(mailProjection(client.raw));
     render();
     return true;
   }, get model() { return model; }};

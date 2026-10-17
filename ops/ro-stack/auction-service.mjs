@@ -1,5 +1,5 @@
 import { auctionReadQuery, decodeAuctionRows } from './auction-read-model.mjs';
-import { getRoAssetPublicSnapshot } from './ro-asset-resolver.mjs';
+import { getRoAssetIndexSnapshot, getRoAssetPublicSnapshot } from './ro-asset-resolver.mjs';
 import { createAuctionWebStore } from './auction-web-store.mjs';
 
 const error = (code, status = 503) => { throw Object.assign(new Error(code), { status }); };
@@ -16,9 +16,37 @@ export function auctionCatalog(entries) {
       icon: x.icon?.webPath ?? null, effect: kind === 'card' ? x.description || '效果資料缺漏' : null }];
   }));
 }
+// Same entry as the full catalog for each id (later items index wins, as in auctionCatalog's
+// Object.fromEntries), built once per index version instead of once per request.
+export function itemIdIndex({ equipment, items }) {
+  const byId = new Map();
+  for (const entry of [...equipment, ...items]) if (Number.isSafeInteger(entry.itemId)) byId.set(entry.itemId, entry);
+  return byId;
+}
+const itemIdIndexes = new WeakMap();
+function itemEntryById(id) {
+  const { indexes } = getRoAssetIndexSnapshot();
+  if (!itemIdIndexes.has(indexes)) itemIdIndexes.set(indexes, itemIdIndex(indexes));
+  return itemIdIndexes.get(indexes).get(id) ?? {};
+}
+// G8L-211 S4: catalog rows for only the items a mailbox mentions.
+export function mailItemCatalog(ids, resolve = itemEntryById) {
+  return auctionCatalog([...new Set(ids)].map((id) => resolve(id)));
+}
+const MAIL_PAGE = 100;
+// The snapshot and the mail-only route page attachments with exactly these mails.
+function mailAttachmentsQuery(account, mailIds) {
+  const cid = account.characterId;
+  return auctionReadQuery(account, 'attachments', { limit: MAIL_PAGE })
+    .replace(`m.dest_char_id=${cid}`, `m.dest_char_id=${cid} AND m.mail_id IN (${mailIds.join(',')})`);
+}
+const systemMailItem = (mail) => {
+  if (mail.sender_kind !== 'SYSTEM') return null;
+  try { return JSON.parse(mail.body)?.nameid ?? null; } catch { return null; }
+};
 export function createAuctionService({ sql, pool, character, wake, catalog = () => {
   const { indexes } = getRoAssetPublicSnapshot(); return auctionCatalog([...indexes.equipment, ...indexes.items]);
-} }) {
+}, mailCharacter = (account) => readMailCharacter(sql, account), resolveItem = itemEntryById }) {
   const store = createAuctionWebStore(pool, { textCleanupQueue: true, playerTextMail: false, wake });
   const rows = async (query) => decodeAuctionRows(await sql(query));
   const validate = (account) => {
@@ -26,6 +54,20 @@ export function createAuctionService({ sql, pool, character, wake, catalog = () 
   };
   return { ...store,
     async summary(account) { validate(account); return (await rows(auctionReadQuery(account, 'mailSummary')))[0]; },
+    // G8L-211 S4: the mail tab reads its character gate, mail and attachments only (3 SELECTs):
+    // no catalog rebuild, market, orders, card index or watches. Mail SQL is the snapshot's.
+    // Sequential on purpose: one open holds at most one DB pool queue slot during a burst.
+    async mailbox(account) {
+      validate(account);
+      const state = await mailCharacter(account);
+      const mail = await rows(auctionReadQuery(account, 'mail', { limit: MAIL_PAGE }));
+      const mailIds = mail.map((m) => String(m.id));
+      if (mailIds.some((id) => !/^[0-9]+$/.test(id))) error('MAIL_ID_INVALID');
+      const attachments = mailIds.length ? await rows(mailAttachmentsQuery(account, mailIds)) : [];
+      const itemIds = [...attachments.filter((a) => a.kind === 'ITEM').map((a) => a.itemId), ...mail.map(systemMailItem)]
+        .filter((id) => Number.isSafeInteger(id) && id > 0);
+      return { ...state, mail, attachments, items: mailItemCatalog(itemIds, resolveItem), mailComplete: mail.length < MAIL_PAGE, fetchedAt: Date.now() };
+    },
     async snapshot(account, filter = {}) {
       validate(account);
       const items = catalog(), cid = account.characterId, aid = account.accountId;
@@ -56,8 +98,7 @@ export function createAuctionService({ sql, pool, character, wake, catalog = () 
       if (mailIds.some((id) => !/^[0-9]+$/.test(id))) error('MAIL_ID_INVALID');
       // Page attachments with their mails. Native currently creates one per
       // mail; the independent total still guards the all-claim button.
-      data.attachments = mailIds.length ? await rows(auctionReadQuery(account, 'attachments', { limit: 100 })
-        .replace(`m.dest_char_id=${cid}`, `m.dest_char_id=${cid} AND m.mail_id IN (${mailIds.join(',')})`)) : [];
+      data.attachments = mailIds.length ? await rows(mailAttachmentsQuery(account, mailIds)) : [];
       const cardQueries = [0,1,2,3].map((i) => `SELECT l.listing_id,l.nameid,COALESCE(JSON_EXTRACT(l.item_json,'$.cards[${i}]'),0) AS card_id FROM g8l_auction_listing l WHERE l.state='ACTIVE' AND l.expires_at>UNIX_TIMESTAMP()`);
       data.marketCards = await rows(`SELECT HEX(JSON_OBJECT('itemId',nameid,'cardId',card_id,'count',COUNT(DISTINCT listing_id))) FROM (${cardQueries.join(' UNION ALL ')}) cards WHERE card_id>0 GROUP BY nameid,card_id`);
       const watches = await rows(`SELECT HEX(JSON_OBJECT('kind',w.kind,'id',CAST(w.target_id AS CHAR))) FROM web_auction_watch w JOIN \`char\` c ON c.char_id=w.char_id WHERE c.account_id=${aid} AND c.char_id=${cid} ORDER BY w.target_id DESC`);
@@ -93,10 +134,8 @@ export function createAuctionService({ sql, pool, character, wake, catalog = () 
 // Existing PA read models only. Revision sandwich detects updates across SELECTs.
 // Age uses live_status only: Native coalesces identical live_character writes for up to 30 s, so its
 // updated_at is not a freshness signal. The revision and inventoryGeneration equality checks below bind it.
-export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
-  const cid = account?.characterId, aid = account?.accountId;
-  if (![cid, aid].every((v) => Number.isSafeInteger(v) && v > 0)) error('login_required', 401);
-  const query = `SELECT HEX(JSON_OBJECT('charId',s.char_id,'accountId',s.account_id,'name',c.name,
+function auctionCharacterQuery(cid, aid) {
+  return `SELECT HEX(JSON_OBJECT('charId',s.char_id,'accountId',s.account_id,'name',c.name,
     'revision',CAST(s.revision AS CHAR),'liveRevision',CAST(l.revision AS CHAR),'characterRevision',CAST(r.revision AS CHAR),
     'inventoryGeneration',CAST(r.inventory_generation AS CHAR),'zeny',l.zeny,'map',l.map,'resident',l.resident,
     'owner',s.control_owner,'slots',l.inventory_slots,'maxSlots',l.inventory_max_slots,'weight',l.weight,'maxWeight',l.max_weight,
@@ -106,6 +145,15 @@ export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
     JOIN persistent_agent_live_status l ON l.char_id=s.char_id AND l.account_id=s.account_id
     JOIN persistent_agent_live_character r ON r.char_id=s.char_id AND r.account_id=s.account_id
     WHERE s.char_id=${cid} AND s.account_id=${aid}`;
+}
+const safeCount = (v) => v !== null && v !== undefined && Number.isSafeInteger(Number(v)) && Number(v) >= 0;
+// One row's own gate: all three PA revisions agree, SERVER_AGENT owns a resident, fresh character.
+const residentAgent = (row, maxAgeMs) => row.revision === row.liveRevision && row.revision === row.characterRevision &&
+  row.owner === 'SERVER_AGENT' && row.resident === 1 && row.ageMs >= 0 && row.ageMs <= maxAgeMs;
+export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
+  const cid = account?.characterId, aid = account?.accountId;
+  if (![cid, aid].every((v) => Number.isSafeInteger(v) && v > 0)) error('login_required', 401);
+  const query = auctionCharacterQuery(cid, aid);
   const [before] = decodeAuctionRows(await sql(query));
   const inventory = decodeAuctionRows(await sql(`SELECT HEX(JSON_OBJECT('inventoryIndex',i.inventory_index,
     'inventoryGeneration',CAST(i.inventory_generation AS CHAR),'itemId',i.item_id,'amount',i.amount,'identityJson',i.identity_json))
@@ -113,7 +161,7 @@ export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
     WHERE i.char_id=${cid} AND i.account_id=${aid} ORDER BY i.inventory_index`));
   const [after] = decodeAuctionRows(await sql(query));
   if (!after) return { charId: cid, accountId: aid, consistent: false, inventory: [], reason: 'AUCTION_CHARACTER_NOT_RESIDENT' };
-  const safe = (v) => v !== null && v !== undefined && Number.isSafeInteger(Number(v)) && Number(v) >= 0;
+  const safe = safeCount;
   let identityValid = true;
   for (const row of inventory) {
     try { row.itemIdentity = JSON.parse(row.identityJson); } catch { row.itemIdentity = null; }
@@ -123,11 +171,22 @@ export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
     row.inventoryGeneration = safe(row.inventoryGeneration) ? Number(row.inventoryGeneration) : null;
   }
   const consistent = !!before && ['revision','liveRevision','characterRevision','inventoryGeneration','zeny','slots','maxSlots','weight','maxWeight'].every((k) => safe(after[k]) && before[k] === after[k]) &&
-    after.revision === after.liveRevision && after.revision === after.characterRevision && after.owner === 'SERVER_AGENT' &&
-    after.resident === 1 && after.ageMs >= 0 && after.ageMs <= maxAgeMs && identityValid && inventory.length === after.slots;
+    residentAgent(after, maxAgeMs) && identityValid && inventory.length === after.slots;
   return { ...after, revision: safe(after.revision) ? Number(after.revision) : null,
     inventoryGeneration: safe(after.inventoryGeneration) ? Number(after.inventoryGeneration) : null,
     consistent, inventory, reason: consistent ? null : 'AUCTION_READ_MODEL_STALE' };
+}
+
+// G8L-211 S4: the mail tab shows no inventory, so it needs no inventory sandwich. One SELECT is
+// consistent by itself; it gates mail attachment claims with the same per-row rules as above.
+export async function readMailCharacter(sql, account, maxAgeMs = 15000) {
+  const cid = account?.characterId, aid = account?.accountId;
+  if (![cid, aid].every((v) => Number.isSafeInteger(v) && v > 0)) error('login_required', 401);
+  const [row] = decodeAuctionRows(await sql(auctionCharacterQuery(cid, aid)));
+  if (!row) return { charId: cid, accountId: aid, consistent: false, reason: 'AUCTION_CHARACTER_NOT_RESIDENT' };
+  const consistent = ['revision', 'liveRevision', 'characterRevision'].every((k) => safeCount(row[k])) && residentAgent(row, maxAgeMs);
+  return { charId: row.charId, accountId: row.accountId, name: row.name, map: row.map,
+    revision: safeCount(row.revision) ? Number(row.revision) : null, consistent, reason: consistent ? null : 'AUCTION_READ_MODEL_STALE' };
 }
 
 // ServiceEntrySession consumes this only after its original command receipt.

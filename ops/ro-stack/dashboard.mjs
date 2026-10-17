@@ -55,7 +55,7 @@ import { createAdminTestFixtureContext, createCrSupplyConfigTestRoute } from './
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
-import { createAuctionService, readAuctionCharacter, readAuctionEntry } from './auction-service.mjs';
+import { createAuctionService, readAuctionCharacter, readAuctionEntry, readMailCharacter } from './auction-service.mjs';
 import { serveAuctionMedia } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
@@ -3851,7 +3851,8 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
 
 const auctionService = createAuctionService({ sql, pool: databasePool.pool,
   wake: notifyPersistentAgentCommand,
-  character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS) });
+  character: (account) => readAuctionCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS),
+  mailCharacter: (account) => readMailCharacter(sql, account, LIVE_STATUS_MAX_AGE_MS) });
 
 async function queueServiceEntryCommand(
   account,
@@ -10662,6 +10663,8 @@ async function handleDashboardRequest(request, response) {
       try {
         if (url.pathname === '/api/auction/mail/summary' && request.method === 'GET')
           return json(response, 200, await auctionService.summary(account));
+        if (url.pathname === '/api/auction/mail' && request.method === 'GET')
+          return json(response, 200, await auctionService.mailbox(account));
         if (url.pathname.startsWith('/api/auction/assets/') && ['GET', 'HEAD'].includes(request.method))
           return await serveAuctionMedia(request, response, decodeURIComponent(url.pathname.slice('/api/auction/assets/'.length)));
         if (url.pathname === '/api/auction/snapshot' && request.method === 'GET') {

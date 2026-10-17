@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
+import {getRoAssetPublicSnapshot} from '../ops/ro-stack/ro-asset-resolver.mjs';
 import * as auctionService from '../ops/ro-stack/auction-service.mjs';
 import {createAuctionClient, auctionProjection} from '../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel, mailListModel, claimBlock} from '../ops/ro-stack/dashboard/mail-panel.mjs';
@@ -35,7 +36,7 @@ const character = (revision = '5') => ({charId: account.characterId, accountId: 
   characterRevision: '5', inventoryGeneration: '3', zeny: 1000, map: 'g8l_hub', resident: 1, owner: 'SERVER_AGENT', slots: 0, maxSlots: 100,
   weight: 0, maxWeight: 8000, guildLeader: 0, ageMs: 10});
 
-function harness({revision} = {}) {
+function harness({revision, mailRows = mails} = {}) {
   const statements = [], catalogCalls = [], writes = [], gets = [];
   const sql = async query => {
     statements.push(query);
@@ -43,7 +44,7 @@ function harness({revision} = {}) {
     if (query.includes("'liveRevision'")) return hex(character(revision));
     if (/FROM g8l_mail_attachment a JOIN g8l_mail m/.test(query)) return attachments.map(hex).join('\n');
     if (query.includes("'unclaimed'")) return hex({count: 3, unread: 2, warning: 0, full: 0, unclaimed: 1});
-    if (/FROM g8l_mail m WHERE/.test(query)) return mails.map(hex).join('\n');
+    if (/FROM g8l_mail m WHERE/.test(query)) return mailRows.map(hex).join('\n');
     return '';
   };
   const service = createAuctionService({
@@ -167,6 +168,37 @@ test('S4: mail item names equal the full catalog entries (central resolver, no c
   assert.deepEqual(auctionService.mailItemCatalog([501, 1201, 99999999], id => entries.find(e => e.itemId === id) ?? {}),
     {501: full[501], 1201: full[1201]});
 });
+
+test('S4 guard: with the real asset index, every mail item entry equals the full catalog entry', () => {
+  const {indexes} = getRoAssetPublicSnapshot();
+  const full = auctionCatalog([...indexes.equipment, ...indexes.items]);
+  const ids = Object.keys(full).map(Number);
+  assert.ok(ids.length > 1000, 'real index loaded: ' + ids.length);
+  assert.deepEqual(auctionService.mailItemCatalog(ids), full);
+});
+
+test('S4 guard: an id in both indexes resolves to the items entry, as the full catalog does', () => {
+  const equipment = [{itemId: 7, type: 'Armor', translationStatus: 'verified-zh-hant', canonicalZhHant: '裝備版'}];
+  const items = [{itemId: 7, type: 'Healing', translationStatus: 'verified-zh-hant', canonicalZhHant: '道具版'}];
+  const byId = auctionService.itemIdIndex({equipment, items});
+  assert.deepEqual(auctionService.mailItemCatalog([7], id => byId.get(id) ?? {}), auctionCatalog([...equipment, ...items]));
+  assert.equal(byId.get(7).canonicalZhHant, '道具版');
+});
+
+test('S4 F072: a mailbox truncated at the 100-mail page does not guess the badge', withDom(async () => {
+  const many = Array.from({length: 100}, (_, i) => ({id: String(200 - i), sender_kind: 'PLAYER', sender_name: '甲', title: 't' + i,
+    body: '', read: i === 0 ? 0 : 1, starred: 0, createdAt: 1700000000 + i, protected: false}));
+  const h = harness({mailRows: many});
+  const host = new Element('main');
+  const panel = createMailPanel({host, client: h.client});
+  await panel.load();
+  assert.equal(panel.model.total, 100);
+  assert.equal(h.client.raw.mailComplete, false);
+  host.find(node => node.dataset.mailId === '200').onclick();
+  await settle(); await settle();
+  assert.equal(panel.model.unread, 0, 'the local row is still marked read');
+  assert.deepEqual(summaries(), [], 'no badge event: the true count may exceed this page');
+}));
 
 test('S4: Dashboard serves GET /api/auction/mail from auctionService.mailbox inside the auction error boundary', () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
