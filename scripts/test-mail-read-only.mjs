@@ -11,6 +11,7 @@ import {getRoAssetPublicSnapshot} from '../ops/ro-stack/ro-asset-resolver.mjs';
 import * as auctionService from '../ops/ro-stack/auction-service.mjs';
 import {createAuctionClient, auctionProjection} from '../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel, mailListModel, claimBlock} from '../ops/ro-stack/dashboard/mail-panel.mjs';
+import {auctionCompletion, parseAuctionReceipt} from '../ops/ro-stack/dashboard/auction-contract.mjs';
 
 const {createAuctionService, readAuctionCharacter, auctionCatalog} = auctionService;
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -36,12 +37,12 @@ const character = (revision = '5') => ({charId: account.characterId, accountId: 
   characterRevision: '5', inventoryGeneration: '3', zeny: 1000, map: 'g8l_hub', resident: 1, owner: 'SERVER_AGENT', slots: 0, maxSlots: 100,
   weight: 0, maxWeight: 8000, guildLeader: 0, ageMs: 10});
 
-function harness({revision, mailRows = mails} = {}) {
+function harness({revision, mailRows = mails, charRow} = {}) {
   const statements = [], catalogCalls = [], writes = [], gets = [];
   const sql = async query => {
     statements.push(query);
     if (query.includes('persistent_agent_live_inventory')) return '';
-    if (query.includes("'liveRevision'")) return hex(character(revision));
+    if (query.includes("'liveRevision'")) return hex(charRow ?? character(revision));
     if (/FROM g8l_mail_attachment a JOIN g8l_mail m/.test(query)) return attachments.map(hex).join('\n');
     if (query.includes("'unclaimed'")) return hex({count: 3, unread: 2, warning: 0, full: 0, unclaimed: 1});
     if (/FROM g8l_mail m WHERE/.test(query)) return mailRows.map(hex).join('\n');
@@ -204,4 +205,67 @@ test('S4: Dashboard serves GET /api/auction/mail from auctionService.mailbox ins
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
   const block = source.slice(source.indexOf("if (url.pathname.startsWith('/api/auction/')) {"), source.indexOf("if (url.pathname === '/api/config' && request.method === 'GET')"));
   assert.match(block, /url\.pathname === '\/api\/auction\/mail' && request\.method === 'GET'\)\s*\n\s*return json\(response, 200, await auctionService\.mailbox\(account\)/);
+});
+
+// Review #265 M1: #246 settles a claim by reading once after AWAITING_READBACK. On the mail tab that read must be
+// the mail-only one, so its character gate carries what auctionCompletion checks: revision, inventoryGeneration, zeny.
+const claimId = '11111111-1111-4111-8111-111111111111';
+const claimCommand = {commandId: claimId, action: 'service_mail_claim', charId: account.characterId, status: 'CONFIRMED', resultingRevision: 6};
+const claimReceipt = {commandId: claimId, action: 'service_mail_claim', charId: account.characterId, accountId: account.accountId,
+  operation: 'MAIL_CLAIM', outcome: 'CONFIRMED', status: 'CONFIRMED', resultingRevision: 6, inventoryGenerationBefore: 3, inventoryGenerationAfter: 4,
+  ops: [{intentId: '22222222-2222-4222-8222-222222222222', kind: 'MAIL_CLAIM', outcome: 'CONFIRMED', params: {}, itemId: 1201,
+    itemAmountBefore: 0, itemAmountAfter: 1, zenyBefore: 1000, zenyAfter: 1285, resultId: null}]};
+const afterClaim = {...character('6'), liveRevision: '6', characterRevision: '6', inventoryGeneration: '4', zeny: 1285};
+
+test('S4 #246: a mail-only read after a confirmed claim completes it (zeny, inventoryGeneration in the gate)', async () => {
+  const receipt = parseAuctionReceipt(claimReceipt, {commandId: claimId, action: 'service_mail_claim', ...account, charId: account.characterId});
+  assert.ok(receipt, 'the receipt fixture is a valid Native claim receipt');
+  const before = harness();
+  await before.client.refreshMail();
+  assert.equal(auctionCompletion(claimCommand, receipt, before.client.raw), 'AWAITING_READBACK', 'the pre-claim read is not proof');
+  const after = harness({charRow: afterClaim});
+  await after.client.refreshMail();
+  assert.deepEqual({zeny: after.client.raw.zeny, inventoryGeneration: after.client.raw.inventoryGeneration}, {zeny: 1285, inventoryGeneration: 4});
+  assert.equal(auctionCompletion(claimCommand, receipt, after.client.raw), 'CONFIRMED');
+  const full = harness({charRow: afterClaim});
+  await full.client.refresh();
+  assert.equal(auctionCompletion(claimCommand, receipt, full.client.raw), 'CONFIRMED', 'same verdict as the full snapshot');
+});
+
+test('S4 #246: reread() repeats the read this client made last (mail tab -> mail route, auction page -> snapshot)', async () => {
+  const h = harness();
+  assert.equal(typeof h.client.reread, 'function', 'client.reread exported');
+  await h.client.refreshMail(); await h.client.reread();
+  assert.equal(h.client.raw.mailComplete, true, 'the reread raw is still a mailbox (F072 badge keeps working)');
+  await h.client.refresh({market: {kind: 'card'}}); await h.client.reread();
+  assert.deepEqual(h.gets.map(url => decodeURIComponent(url)), ['/api/auction/mail', '/api/auction/mail',
+    '/api/auction/snapshot?filter={"market":{"kind":"card"}}', '/api/auction/snapshot?filter={"market":{"kind":"card"}}']);
+});
+
+test('S4 guard: the claim gate rejects a stale or incomplete mail-only character row', withDom(async () => {
+  for (const [label, charRow] of [['ageMs over 15 s', {...character(), ageMs: 20000}], ['zeny missing', {...character(), zeny: null}],
+    ['inventoryGeneration missing', {...character(), inventoryGeneration: null}]]) {
+    const h = harness({charRow});
+    await createMailPanel({host: new Element('main'), client: h.client}).load();
+    assert.equal(claimBlock(h.client.raw, [{id: 31}]), 'AUCTION_READ_MODEL_STALE', label);
+  }
+}));
+
+test('S4 guard: starring a mail changes its star only, locally', withDom(async () => {
+  const h = harness();
+  const host = new Element('main');
+  const panel = createMailPanel({host, client: h.client});
+  await panel.load();
+  host.find(node => node.dataset.mailId === '2').onclick();
+  host.find(node => node.textContent === '加上星號').onclick();
+  await settle(); await settle();
+  assert.deepEqual(h.writes.map(w => w.body), [{id: 2, action: 'star', value: true}]);
+  assert.deepEqual(panel.model.mails.map(m => [m.id, m.read, m.star]), [[3, false, false], [2, true, true], [1, false, true]]);
+}));
+
+test('S4 guard: mailbox attachments are read for exactly the listed mails', async () => {
+  const h = harness();
+  await h.client.refreshMail();
+  const query = h.statements.find(q => /FROM g8l_mail_attachment a JOIN g8l_mail m/.test(q));
+  assert.ok(query.includes(`m.dest_char_id=${account.characterId} AND m.mail_id IN (3,2,1)`), query);
 });
