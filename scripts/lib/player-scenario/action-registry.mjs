@@ -9,6 +9,9 @@ const definitions = [
   ['inventory_load', 'inventory_open', '背包讀取', 'readOnly', '/api/state?view=full', 'inventory projection is available', 'RATHENA_AUTHORITY'],
   ['quest_open', 'quest_open', '任務讀取', 'readOnly', '/api/state?view=quest', 'quest projection is available', 'RATHENA_AUTHORITY'],
   ['character_enter', 'enter_game', '角色進入', 'readOnly', '/api/state?view=full', 'owned character state is available', 'RATHENA_AUTHORITY'],
+  // interest=combat is not COMBAT_PAGE, so this never read the Native combat table. Not moved to
+  // /api/state-stream: a viewer SSE takes over the character's single Web connection. Retired with
+  // the F027 /api/events route by 2026-11-30 (W-COMBAT-0DB).
   ['combat_log_load', 'combat_state_visible', '戰鬥紀錄', 'readOnly', '/api/events?interest=combat', 'bounded Event Ledger window is available', 'EVENT_LEDGER'],
   ['farm_stats_load', 'farm_stats_load', '掛機統計', 'readOnly', '/api/state?view=full', 'farm state projection is available', 'PA_STATE'],
   ['supply_return', 'supply_return', '補給流程', 'readOnly', '/api/state?view=full', 'supply pause, save-point return, service, route-back and combat resume', 'RECONCILE'],

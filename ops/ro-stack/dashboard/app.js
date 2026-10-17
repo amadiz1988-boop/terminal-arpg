@@ -4081,8 +4081,9 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
   requestAnimationFrame: (...args) => requestAnimationFrame(...args),
   presentCombatEvent: (...args) => presentCombatEvent(...args)
 });
-const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCombatLog, combatEventLine }) => createCombatLog({
-  renderBatch: entries => renderNativeCombatBatch(entries),
+const combatLogReady = import('/combat-log-push.mjs?v=g285-v1-w0db').then(({ createCombatLog, combatEventLine }) => createCombatLog({
+  // reset: a new Native epoch's base clears the LOG, then new rows follow at the bottom.
+  renderBatch: (entries, { reset = false } = {}) => renderNativeCombatBatch(entries, reset),
   requestBase: () => requestCombatBase(),
   diagnose: (metric, count, context) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', metric, count, 'count', context),
   lineForEvent: event => combatEventLine(event, {

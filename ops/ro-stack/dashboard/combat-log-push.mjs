@@ -22,10 +22,13 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, reques
         state = createCombatFrameState();
         requested = false;
       }
-      const missed = state.counters.missed;
+      const missed = state.counters.missed, before = state.characters[frame.cid]?.epoch;
       const result = applyCombatFrame(state, frame);
       state = result.state;
       if (frame.k === 'base' && !result.error) requested = false;
+      // A new epoch restarts Native cursors at 1: the LOG starts over (no history backfill).
+      // A same-epoch base (resubscribe) and the first base after resetNativeLog keep it.
+      const reset = frame.k === 'base' && !result.error && Boolean(before) && before !== frame.epoch;
       const batch = [];
       for (const [index, entry] of result.entries.entries()) {
         if (entry.kind === 'event') {
@@ -40,7 +43,7 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, reques
           batch.push({ ...entry, cursor: entry.cursor ?? next?.event.cursor, replay });
         }
       }
-      if (renderBatch) renderBatch(batch);
+      if (renderBatch) renderBatch(batch, { reset });
       else for (const entry of batch) {
         if (entry.kind === 'event') renderEvent(entry.row, entry.row.replay);
         else renderMarker(entry, entry.replay);

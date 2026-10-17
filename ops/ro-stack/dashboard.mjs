@@ -242,7 +242,6 @@ import {
   nativeFarmEndedAt,
   nativeFarmRunning,
   nativeFarmStartedAt,
-  nativeLifeEventLine,
   parseLifeEventFacts,
   projectLivePosition,
   projectGameEntryLeanSnapshot,
@@ -254,9 +253,6 @@ import {
 } from './web-observation.mjs';
 import {
   playerGameplayLiveStatus,
-  readPlayerCombatEvents,
-  decodePlayerCombatCursor,
-  encodePlayerCombatCursor,
   readPlayerGameplayCommands,
 } from './player-gameplay-log.mjs';
 import {
@@ -2234,48 +2230,10 @@ function characterIsServerAgentControlled(account) {
   return Boolean(f && f.owner === SERVER_AGENT_OWNER && f.own === SERVER_AGENT_OWNER);
 }
 
-// Native SERVER_AGENT combat terminal source. A SERVER_AGENT-owned character
-// has no OpenKore worker text log, so the last-good text-log projection is
-// always empty for it. The combat terminal is fed from the authoritative
-// independent Native combat observation outlet. Read-only, bounded, and only
-// used when the character is owned by SERVER_AGENT.
 function persistentLifeEventSchemaUnavailable(error) {
   return /persistent_life_event.*(?:doesn't exist|does not exist)|Unknown table/i.test(
     String(error?.message ?? error),
   );
-}
-
-function nativeCombatEventLineForRow(event) {
-  let mobName = '';
-  let itemName = '';
-  if (event.eventType.startsWith('MONSTER_')) {
-    const mobId = Number(event.facts.mobId);
-    if (Number.isSafeInteger(mobId) && mobId > 0)
-      mobName = resolveMonsterDisplayName({ mobId }) ?? '';
-  } else if (event.eventType === 'LOOT_ACQUIRED') {
-    const itemId = Number(event.facts.itemId);
-    if (Number.isSafeInteger(itemId) && itemId > 0)
-      itemName = localizedItemName(itemId) ?? '';
-  }
-  return nativeLifeEventLine({ ...event, mobName, itemName });
-}
-
-async function readNativeCombatLog(
-  account,
-  requestedCursor,
-  limit = logProjectionInitialLines,
-) {
-  const cursor = decodePlayerCombatCursor(requestedCursor);
-  try {
-    const result = await readPlayerCombatEvents(
-      sql, account, cursor, limit, nativeCombatEventLineForRow,
-    );
-    return { ...result, cursor: encodePlayerCombatCursor(result.cursor) };
-  } catch (error) {
-    if (/persistent_agent_combat_event.*(?:doesn't exist|does not exist)|Unknown table.*persistent_agent_combat_event/i.test(String(error?.message ?? error)))
-      return { available: false, events: [], lines: [], cursor: encodePlayerCombatCursor(cursor ?? '0'), reset: cursor === null, reason: 'COMBAT_OUTLET_UNAVAILABLE' };
-    throw error;
-  }
 }
 
 // Farm Statistics PA projection source (Farm Stats PA Migration). A
@@ -11643,16 +11601,14 @@ async function handleDashboardRequest(request, response) {
           (!rawLines.length &&
             (await characterIsServerAgentControlled(account)));
         if (serverAgentControlled) {
-          const [combat, commands] = await Promise.all([
-            readNativeCombatLog(
-              account,
-              url.searchParams.get('cursor'),
-            ),
-            readPlayerGameplayCommands(
-              sql, account, url.searchParams.get('gameplayCursor'),
-            ),
-          ]);
-          nativeLog = combat;
+          // W-COMBAT-0DB: combat rows are push-only (Native ring -> /api/state-stream).
+          // This residual F027 shell never reads the Native combat event table;
+          // remove with the route by 2026-11-30.
+          const commands = await readPlayerGameplayCommands(
+            sql, account, url.searchParams.get('gameplayCursor'),
+          );
+          nativeLog = { available: false, events: [], lines: [], cursor: null,
+            reset: false, reason: 'COMBAT_PUSH_ONLY' };
           const controller = pushedControllerStatus(account);
           gameplayLog = {
             ...commands,

@@ -63,7 +63,7 @@ export function parseCombatFrame(input) {
 }
 
 // entries are render instructions, not wire fields: event, missing, or older.
-// characters[cid].events retains the displayed eventId set in exact cursor order.
+// characters[cid].events retains the displayed eventId set of the current epoch in exact cursor order.
 // applied counts new rows, dropped counts ignored items/frames, missed counts
 // unexplained missing cs, dedup counts an eventId already displayed after new cs.
 export function applyCombatFrame(state, input) {
@@ -78,7 +78,8 @@ export function applyCombatFrame(state, input) {
   let character;
   if (frame.k === 'base') {
     character = { epoch: frame.epoch, aid: frame.aid || (previous?.epoch === frame.epoch ? previous.aid : 0), last: 0, replay: frame.replay, older: frame.older,
-      markerGroup: (previous?.markerGroup ?? 0) + 1, firstReplay: true, events: previous?.events ?? [] };
+      // Native cursors restart with each epoch (map process) and never compare across epochs.
+      markerGroup: (previous?.markerGroup ?? 0) + 1, firstReplay: true, events: previous?.epoch === frame.epoch ? previous.events : [] };
   } else {
     if (!previous || previous.epoch !== frame.epoch) return reject('awaiting-base');
     character = { ...previous, aid: frame.aid || previous.aid, events: [...previous.events] };

@@ -1,3 +1,14 @@
+## 2026-10-18 G8L-211 W-COMBAT-0DB 戰鬥紀錄只走推送
+
+- 戰鬥 LOG 只走 Native 記憶體環 → relay → `/api/state-stream` 推送。Web 不再讀
+  `persistent_agent_combat_event`：`readNativeCombatLog`、`readPlayerCombatEvents` 已刪；
+  `/api/events?interest=COMBAT_PAGE` 只剩空殼（`combatOutlet.reason='COMBAT_PUSH_ONLY'`，0 句戰鬥表 SQL），
+  連同整條 F027 路由 2026-11-30 前拆除。
+- Native 端（N-COMBAT-0DB）停寫這張表，cursor 改成每個 map 程序內的加入序號，跨 epoch 不可比較。
+  Web 換 epoch（map 重啟）時 LOG 清空重來，新列在底、自動捲到底，不補舊列；同 epoch 重訂閱不清。
+- 殘留表 2026-11-30 拆（先 Web 拿掉 KRM 合約參考，再 Native DROP）；殘留列不 TRUNCATE，跟拆表一起處理。
+- 部署順序：先換 Web，等 ≥5 分鐘快取，再換 Native map；不准先換 Native。
+
 ## 2026-10-16 G8L-257 Auction service-entry allowlist 候選
 
 `stack.config.psd1` 僅在 service NPC 清單尾端追加 `G8L_HubAuction`。精煉 launcher 測試更新已在 main 的 Hub／精煉清單，Merchant chain 直接查目前已收編的 repo 設定，保留 348 項道具覆蓋驗證。
@@ -285,6 +296,8 @@ Promise，實際 ended 才滿足畫面開啟條件；下載、播放或逾時失
 API 與 Native 防濫用整合及最終 Production 驗收另行記錄，不以此來源測試宣告完成。
 
 ## 2026-09-28 G8L-25 Native Combat Observation Web reader 來源候選
+
+（2026-10-18 起由最上方 W-COMBAT-0DB 取代：Web 不再讀這張表，戰鬥 LOG 只走推送。）
 
 Web Combat Log 改讀 Native 固定契約 `persistent_agent_combat_event`，查詢前驗證
 account／char 與 PA state 歸屬，查詢內再次限定兩者；既有 Life guards 保留。
