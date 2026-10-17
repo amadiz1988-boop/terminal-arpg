@@ -170,7 +170,7 @@ for (const mapId of ['g8l_hub', 'prontera']) {
 assert.doesNotMatch(settle, /\bsleep\(|setTimeout|setInterval|while\s*\(/);
 assert.match(settle, /round < 2/);
 assert.equal((settle.match(/awaitLiveRevision\(/g) ?? []).length, 1);
-assert.match(source, /function awaitLiveRevision\(charId, revision, timeoutMs\) \{\s*return awaitLiveRevisionOnRelay\(stateSseBroker\.relay, charId, revision, timeoutMs\);/);
+assert.match(source, /function awaitLiveRevision\(charId, revision, timeoutMs\) \{\s*return awaitLiveRevisionOnRelay\(stateSseBroker\.relay, charId, revision, timeoutMs,\s*\{ onAbort: wake => farmOperations\.onSuperseded\(wake\) \}\);/);
 checks++;
 
 // 7. awaitLiveRevision unit: event-driven, one listener, no DB, ends on reach/gone/released/cap.
@@ -205,6 +205,19 @@ checks++;
   const p4 = awaitLiveRevision(r4, 2, 8, 3000, { setTimer: (fn) => { fire = fn; return { unref() {} }; } });
   fire(); assert.equal(await p4, false, 'cap'); assert.equal(r4.listeners.size, 0);
   r4.push(8); // a late push after the cap is ignored
+  // A transport whose onEvent returns no unsubscribe must not hang the wait: the cap still ends it.
+  const r5 = new FakeRelay(); r5.onEvent = () => undefined;
+  let fire5; const p5x = awaitLiveRevision(r5, 2, 8, 3000, { setTimer: (fn) => { fire5 = fn; return { unref() {} }; } });
+  fire5(); assert.equal(await p5x, false, 'cap without unsubscribe');
+  // A superseded request ends its wait at once and leaves no listener or timer behind.
+  const r6 = new FakeRelay(); let wake6, cleared6 = 0;
+  const p6x = awaitLiveRevision(r6, 2, 8, 3000, { setTimer: () => ({ unref() {} }), clearTimer: () => { cleared6++; },
+    onAbort: (wake) => { wake6 = wake; return () => { wake6 = null; }; } });
+  assert.equal(r6.listeners.size, 1); wake6();
+  assert.equal(await p6x, false, 'superseded'); assert.equal(r6.listeners.size, 0); assert.equal(cleared6, 1); assert.equal(wake6, null);
+  const r7 = new FakeRelay(); // already superseded when the wait starts: never subscribes
+  assert.equal(await awaitLiveRevision(r7, 2, 8, 3000, { setTimer: never, onAbort: (wake) => { wake(); return () => {}; } }), false);
+  assert.equal(r7.listeners.size, 0);
   // Real relay: watching() is true only while a viewer channel exists and the character is not gone.
   const { PaNotifyRelay } = await import(pathToFileURL(join(stack, 'pa-notify-relay.mjs')));
   const transport = { onEvent(fn) { this.fn = fn; }, onState() {}, subscribe() {}, unsubscribe() {}, requestSnapshot() { return true; } };

@@ -1,6 +1,9 @@
 // G8L-211 W-SETTLE P8 (contract v0.4 §12.3): the first "set farm map" confirms configure_supply_policy before
 // the live-status export carries that revision. ensureIdleFarmSupplyPolicy now waits for the next Native live push
 // (event-driven, ≤3 s) and then reads ONCE. Before the fix the first press answered 503 SUPPLY_PREFLIGHT_UNAVAILABLE.
+// Native does not push after configure_supply_policy yet (needs notify_confirmed there): until that Native version
+// is deployed the push never comes, the 3 s cap expires and the press answers 503 (player may press again).
+// The cap expiry never triggers a DB read.
 // Source regression only: the actual dashboard function runs in a VM; SQL, Native and the hub are fakes.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -60,7 +63,8 @@ function setup({ relay = new FakeRelay(), exportDelayMs = 20, push = true, expor
 }
 let checks = 0;
 
-// 1. P8 (flow-verify 1a, 6/6): the first press passes once the next push carries the confirmed revision.
+// 1. P8 (flow-verify 1a, 6/6): after the Native fix (notify_confirmed after configure_supply_policy) the first
+//    press passes at once when the push carries the confirmed revision.
 {
   const s = setup(), started = Date.now();
   const result = await s.run();
@@ -74,16 +78,19 @@ let checks = 0;
   checks++;
 }
 
-// 2. Push lost, periodic export already landed: the 3 s cap ends the wait, one read decides.
+// 2. No push (Native not fixed yet / push lost), even though the periodic export already landed: the 3 s cap ends
+//    the wait and the press fails closed with 503. NO DB read after the timed wait.
 {
   const timers = [];
   const s = setup({ push: false, exportDelayMs: 0, setTimer: (fn, ms) => { timers.push(ms); return { unref() {}, handle: setTimeout(fn, 5) }; } });
   const result = await s.run();
-  assert.equal(result.error, undefined); assert.deepEqual(timers, [3000]); assert.equal(s.reads.controller, 1);
+  assert.equal(result.statusCode, 503); assert.equal(result.error, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
+  assert.deepEqual(timers, [3000]); assert.equal(s.reads.controller, 0, 'cap expiry never re-reads the DB');
+  assert.equal(s.relay.listeners.size, 0);
   checks++;
 }
 
-// 3. No viewer holds the channel: no wait at all, one read, still fail-closed 503 when the export lags.
+// 3. No viewer holds the channel: no push can come, no wait at all, fail-closed 503 without a DB read.
 {
   const timers = [];
   const s = setup({ relay: new FakeRelay(false), push: false, exportDelayMs: 60_000,
@@ -91,7 +98,38 @@ let checks = 0;
   const started = Date.now();
   const result = await s.run();
   assert.equal(result.statusCode, 503); assert.equal(result.error, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
-  assert.equal(timers.length, 0); assert.ok(Date.now() - started < 1000); assert.equal(s.reads.controller, 1);
+  assert.equal(timers.length, 0); assert.ok(Date.now() - started < 1000); assert.equal(s.reads.controller, 0);
+  checks++;
+}
+
+// 3b. A newer press supersedes the waiting request: the wait ends at once (not after 3 s), nothing is read.
+{
+  const farmOperations = createFarmOperationLifecycle();
+  const relay = new FakeRelay();
+  let release; const gate = new Promise(r => { release = r; });
+  const started = Date.now();
+  const first = farmOperations.run(2, async () => {
+    release();
+    const reached = await awaitLiveRevision(relay, 2, 8, 3000, { onAbort: wake => farmOperations.onSuperseded(wake) });
+    return { reached, listeners: relay.listeners.size };
+  });
+  await gate; await new Promise(r => setImmediate(r));
+  assert.equal(relay.listeners.size, 1);
+  farmOperations.cancel(2, async () => {});
+  const result = await first;
+  assert.equal(result.reached, false); assert.equal(result.listeners, 0); assert.ok(Date.now() - started < 1000);
+  checks++;
+}
+
+// 3c. Already superseded when the wait would start: the wake fires at once.
+{
+  const farmOperations = createFarmOperationLifecycle();
+  let woke = 0, open; const gate = new Promise(r => { open = r; });
+  const running = farmOperations.run(2, async () => { await gate; farmOperations.onSuperseded(() => { woke++; }); });
+  await new Promise(r => setImmediate(r));
+  const cancelling = farmOperations.cancel(2, async () => {}); // bumps the generation from outside the operation
+  open(); await running.catch(() => {}); await cancelling;
+  assert.equal(woke, 1);
   checks++;
 }
 

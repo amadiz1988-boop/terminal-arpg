@@ -2,11 +2,12 @@
 // Event-driven on the relay mirror only: it never reads the DB, never re-reads on a timer and never
 // subscribes (a SUB would take the viewer's hub token). Native exports the live-status row before it
 // pushes the frame (notify_confirmed_impl), so once the mirror shows `rev >= revision` one DB read sees it.
-// Resolves true when reached, false when nothing will come (no relay, no channel, gone/released) or at the cap.
+// Resolves true when reached, false when nothing will come (no relay, no channel, gone/released, superseded) or at the cap.
+// `onAbort(wake)` lets the caller end the wait early (a newer press supersedes this request) and returns its unsubscribe.
 export const LIVE_REVISION_WAIT_MS = 3000;
 
 export function awaitLiveRevision(relay, charId, revision, timeoutMs = LIVE_REVISION_WAIT_MS,
-  { setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  { setTimer = setTimeout, clearTimer = clearTimeout, onAbort = null } = {}) {
   const id = Number(charId), target = Number(revision);
   if (!relay || !Number.isSafeInteger(id) || !Number.isSafeInteger(target)) return Promise.resolve(false);
   const reached = () => {
@@ -17,13 +18,16 @@ export function awaitLiveRevision(relay, charId, revision, timeoutMs = LIVE_REVI
   // No viewer holds this character's channel: no push can arrive, so do not wait at all.
   if (typeof relay.watching === 'function' && !relay.watching(id)) return Promise.resolve(false);
   return new Promise((resolve) => {
-    let timer = null, off = null;
+    let done = false, timer = null, off = null, offAbort = null;
     const finish = (value) => {
-      if (!off) return;
-      off(); off = null;
-      clearTimer(timer);
+      if (done) return;
+      done = true;
+      off?.(); offAbort?.();
+      if (timer !== null) clearTimer(timer);
       resolve(value);
     };
+    offAbort = onAbort?.(() => finish(false)) ?? null;
+    if (done) { offAbort?.(); return; }
     off = relay.onEvent((event) => {
       if (Number(event?.cid) !== id) return;
       if (event.type === 'gone' || event.type === 'released') finish(false);
@@ -31,5 +35,6 @@ export function awaitLiveRevision(relay, charId, revision, timeoutMs = LIVE_REVI
     });
     timer = setTimer(() => finish(false), Math.max(0, Number(timeoutMs) || 0));
     timer?.unref?.();
+    // The cap holds even if the transport's onEvent returned no unsubscribe: `done` alone ends the wait.
   });
 }

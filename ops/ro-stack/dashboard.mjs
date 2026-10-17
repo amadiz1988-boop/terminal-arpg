@@ -474,7 +474,8 @@ const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.m
 // G8L-211 W-SETTLE: wait for this character's next Native live push to reach a confirmed revision
 // (event-driven on the relay mirror, ≤3 s, no DB read, no SUB). Callers then read once.
 function awaitLiveRevision(charId, revision, timeoutMs) {
-  return awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs);
+  return awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,
+    { onAbort: wake => farmOperations.onSuperseded(wake) });
 }
 // TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
 stateSseBroker.relay?.onEvent((event) => {
@@ -3093,8 +3094,10 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
     throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
   // Confirmation can precede the live export. Wait for the next Native live push that
   // carries this revision (Native exports the row before it pushes), then read once.
-  await awaitLiveRevision(charId, confirmedRevision);
+  // No push within the cap: fail closed. Never re-read the DB after a timed wait.
+  const pushed = await awaitLiveRevision(charId, confirmedRevision);
   farmOperations.assertCurrent();
+  if (!pushed) throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
   const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
   if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
       fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)
@@ -3269,7 +3272,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         (confirmedRevision === null || current.revision === confirmedRevision);
       if (confirmedRevision !== null && current.revision > confirmedRevision)
         throw new HttpError(409, 'revision_conflict');
-      // Let the existing death lifecycle reach a living resident; never reissue Stop.
+      // Dead (hp 0) or incoherent: refuse with 409 now, no wait loop. Stop is sent at most once.
       if (coherent && Number(live.hp) > 0) {
         if (current.agentMode === 'PERSISTENT_IDLE' && live.runtimePhase === 'IDLE') return current;
         if (current.agentMode === 'PERSISTENT_IDLE' &&
