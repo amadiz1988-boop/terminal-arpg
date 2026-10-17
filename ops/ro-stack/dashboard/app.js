@@ -4589,11 +4589,14 @@ function compactMinimapViewport() {
 // G8L-211 I-43: minimap freshness is the push stream's health, never derived.freshness. That block is the age a
 // /api/state read measured once (read time - last Native frame); pushed frames carry none, so it stayed in the merged
 // derived for good and froze the minimap as 資料延遲 with an ever-growing number. Live = the current stream itself
-// delivered a frame or heartbeat within two heartbeats (stateStreamHealthy): a character standing still sends no frame
-// and is still live; a reopened stream is live from its first frame (the reconnect full renders before the lock lifts).
-// Otherwise the delay counts from the last frame or heartbeat this page received.
+// delivered a frame or heartbeat within one liveness window (stateStreamHeartbeatMs; the server heartbeat, state-sse.mjs
+// heartbeatMs, is well inside it): a character standing still sends no frame and is still live; a reopened stream is
+// live from its first frame (the reconnect full renders before the lock lifts). The server withholds the heartbeat
+// while it cannot vouch for the data (hub down, congested, waiting on a full), so a missed heartbeat shows 資料延遲 on
+// the next 250 ms clock tick, not after the watchdog's two windows (stateStreamHealthy); a closed stream (onerror nulls
+// stateStream) shows it at once. Otherwise the delay counts from the last frame or heartbeat this page received.
 function minimapPushLive() {
-  return stateStreamHealthy() && stateStreamSeenStream === stateStream;
+  return stateStreamSeenStream === stateStream && Date.now() - stateStreamSeenAt < stateStreamHeartbeatMs;
 }
 function minimapPushAgeMs() {
   return stateStreamSeenAt > 0 ? Math.max(0, Date.now() - stateStreamSeenAt) : null;

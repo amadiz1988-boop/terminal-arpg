@@ -38,7 +38,8 @@ import assert from 'node:assert/strict';
 // G8L-211 P-EQUIP merge main 6f2ce3caf: re-pinned to the merged app.js (main P-RENDER + P-EQUIP); previous identities: c59211312637c118a8b83c0b52371a61e5445d651473a9582a0825eeb140cbb4 (main), 1dc5faa6be4d4f368c25f0ee5c598e0c0fa5fee12c7b22e7b0f3079010b3e27c (P-EQUIP).
 // G8L-211 I-43: minimap freshness from the push stream's health (minimapPushLive/minimapPushAgeMs), not a read's derived.freshness.ageMs (app.js only); previous identity: bb0e057ce43f2a11e1fab75b1796b9c5c1244fa3111d42d1af6300916169f48b.
 // G8L-211 I-43 review r1: live = the current stream delivered a frame (stateStreamSeenStream), not the connection lock; previous identity: 05b5cb0963611a9886fc42ddfae997aa9d7d27f39badbe134e81026a27c6d7dd.
-export const G95_APP_SHA256 = '78057787c079718ca7ca88f59b911c5b9433025666cda51118947f01f423bb3d';
+// G8L-211 I-43 review rv-274: minimap live = a frame or heartbeat on the current stream within one liveness window (stateStreamHeartbeatMs), so a withheld heartbeat (hub down) shows 資料延遲 without waiting for the watchdog's two windows; previous identity: 78057787c079718ca7ca88f59b911c5b9433025666cda51118947f01f423bb3d.
+export const G95_APP_SHA256 = 'd5a78628a68c7859bb0d97655a5b6d7559864a29762cd78d6137c5c202ed5109';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

@@ -4,7 +4,8 @@
 // noteMinimapFreshness re-armed the banner from that old age on every pushed frame (資料延遲 8.0s, 8.3s, ... while frames
 // were arriving), and updateMinimapTargets judged the player stale from it (retainStale: marker held) whenever the
 // body carried players (combatObserved). Freshness now comes from the push stream itself: a frame or heartbeat within
-// two heartbeats on an open, unlocked stream is live; otherwise 資料延遲 counts from the last frame/heartbeat received.
+// one liveness window (stateStreamHeartbeatMs) on the current stream is live; otherwise 資料延遲 counts from the last
+// frame/heartbeat received (a withheld heartbeat, e.g. hub down, shows it without waiting for the 2-window watchdog).
 // Browser fixture: the real app.js stream listeners (openStateStream), the real StateDelta client and the real minimap
 // code, fed real frame shapes on a fake clock. Scenarios B/D of g211-minimap-lag/repro-sticky-freshness.mjs
 // (read ageMs 8000 / 2000, then 5 POSITION deltas 300 ms apart).
