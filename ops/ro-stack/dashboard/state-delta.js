@@ -25,6 +25,10 @@
       usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'});
     return out;
   }
+  // Catalog facts of an item id (not job dependent) seen in an /api/state body; a full's d:[] empties the bag, so the slots
+  // that follow take them from here and the rows keep their class (reconnect, map change, teleport).
+  const catalogKeys = ['category', 'name', 'aegisName', 'usable', 'equippable', 'mergeable', 'equipTarget', 'slots'];
+  const itemCatalog = new Map();
   // equip:[[pos,nameid,refine],...] -> equipment entries; the bag slot worn at exactly pos lends its identity.
   function nativeEquipment(worn, inventory = []) {
     return worn.filter(Array.isArray).map(([pos, itemId, refine]) => {
@@ -107,11 +111,13 @@
     }
     if (Array.isArray(f.inv?.d)) {
       const old = new Map((previous?.inventory ?? []).map(item => [item.inventoryIndex, item]));
+      for (const item of old.values()) if (item.category !== undefined)
+        itemCatalog.set(Number(item.itemId), Object.fromEntries(catalogKeys.filter(key => item[key] !== undefined).map(key => [key, item[key]])));
       const slots = new Map(full ? [] : old);
       for (const item of f.inv.d) {
         const slot = nativeSlot(item, f.inv.gen), index = slot.inventoryIndex;
         if (slot.amount === 0) slots.delete(index);
-        else slots.set(index, { ...(old.get(index)?.itemId === slot.itemId ? old.get(index) : {}), ...slot });
+        else slots.set(index, { ...itemCatalog.get(Number(slot.itemId)), ...(old.get(index)?.itemId === slot.itemId ? old.get(index) : {}), ...slot });
       }
       out.inventoryGeneration = f.inv.gen;
       out.inventory = [...slots.values()].map(item => ({ ...item, inventoryGeneration: f.inv.gen }));
