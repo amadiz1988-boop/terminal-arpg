@@ -23,7 +23,7 @@ const draw = (overrides = {}) => ({ commandId: randomUUID(), expectedRevision: 7
   machineId: 'refine', drawCount: 1, poolVersion: 'g8l125-pools-v1', inventoryGeneration: 9, ...overrides });
 class HttpError extends Error { constructor(status, message) { super(message); this.statusCode = status; } }
 function fixture() {
-  const rows = new Map(); let inserts = 0, admissions = 0;
+  const rows = new Map(), wakes = []; let inserts = 0, admissions = 0;
   let live = { fresh: true, map: 'g8l_hub' }, nativeAvailable = true;
   const sql = async (query) => {
     const id = /command_id='([^']+)'/.exec(query)?.[1];
@@ -43,7 +43,10 @@ function fixture() {
     }
     throw Error('unexpected fixture SQL: ' + query);
   };
-  const deps = { ...gacha, sql, HttpError, createHash, randomUUID,
+  // G8L-211: queue/read tell the push broker which Native command to expect and when its wake hint ends.
+  const stateSseBroker = { expectWake: (charId, commandId) => wakes.push({ op: 'expect', charId, commandId }),
+    clearWake: (charId, commandId) => wakes.push({ op: 'clear', charId, commandId }) };
+  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker,
     notifyPersistentAgentCommand: createCommandWakeNotifier(0),
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     decodeHexText: (hex) => Buffer.from(hex, 'hex').toString(),
@@ -62,7 +65,7 @@ function fixture() {
   };
   const functions = runInNewContext(`(function() { ${section('async function getOwnershipCommand(', '// P2I canonical job-commit transport.')}
     return { queueOwnershipCommand, getOwnershipCommand }; })()`, { ...deps, AUCTION_ACTIONS, Object, JSON });
-  return { ...functions, rows, get inserts() { return inserts; }, get admissions() { return admissions; },
+  return { ...functions, rows, wakes, get inserts() { return inserts; }, get admissions() { return admissions; },
     move(map, fresh = true) { live = { map, fresh }; }, closeNative() { nativeAvailable = false; } };
 }
 function rejected(row) {
@@ -118,10 +121,13 @@ test('real queue checks admission once; duplicate ids read original receipt even
     const f = fixture(), body = { ...draw(), action: 'service_gacha_draw' };
     await Promise.all([f.queueOwnershipCommand(account, account.characterId, body), f.queueOwnershipCommand(account, account.characterId, body)]);
     assert.equal(f.inserts, 1);
+    assert.ok(f.wakes.length > 0 && f.wakes.every(w => w.op === 'expect' && w.charId === account.characterId && w.commandId === body.commandId),
+      'queued command registers its wake hint with the push broker');
     const row = f.rows.get(body.commandId); row.receipt = rejected(row); row.status = 'REJECTED';
     row.reasonCode = 'GACHA_POLICY_PENDING'; row.resultingRevision = 7; row.confirmedAt = '2026-10-14T20:00:00+08:00';
     f.move('prontera'); const before = f.admissions;
     const retry = await f.queueOwnershipCommand(account, account.characterId, body);
+    assert.ok(f.wakes.some(w => w.op === 'clear' && w.commandId === body.commandId), 'the terminal read ends the wake hint');
     assert.deepEqual(retry.receipt, row.receipt); assert.equal(f.admissions, before); assert.equal(f.inserts, 1);
     await assert.rejects(f.queueOwnershipCommand(account, account.characterId, { ...body, drawCount: 10 }), /idempotency_conflict/);
     await assert.rejects(f.getOwnershipCommand({ ...account, accountId: 2 }, account.characterId, body.commandId), /command_not_found/);
