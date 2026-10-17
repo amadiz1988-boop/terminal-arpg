@@ -284,8 +284,11 @@ test('gap reasons merge only within a segment; base, applied duplicate and unexp
   assert.equal(markers().length, 1);
   assert.equal(markers()[0].children[1].textContent, '略過 2 筆');
   assert.deepEqual(JSON.parse(markers()[0].dataset.why), ['OVERSIZE', 'FUTURE_REASON']);
-  await send(gap(3, 3)); // replay -> live boundary
+  assert.equal(markers()[0].title, '伺服器未送出部分戰鬥紀錄', 'the tooltip explains in Chinese, no internal reason code');
+  await send(gap(3, 3, { why: 'SLOW_VIEWER' })); // replay -> live boundary
   assert.equal(markers().length, 2);
+  assert.equal(markers()[1].title, '連線忙碌，部分戰鬥紀錄略過');
+  assert.ok(markers().every(row => !/[A-Z_]{4,}/.test(row.title)), markers().map(row => row.title).join('|'));
   await send(base());
   await send(gap(1, 1));
   assert.equal(markers().length, 3, 'base ends merging even when no event row is appended');
@@ -351,10 +354,10 @@ test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows a
   } finally { h.close(); }
 });
 
-test('drain recovers a dropped combat tail through same-token SUB with no subsequent live event', () => {
-  const h = rig(), rows = [];
+test('drain writes the combat held while congested, without SUB or a client rebuild (I-21)', () => {
+  const h = rig(), rows = [], markers = [];
   let requests = 0;
-  const log = createCombatLog({ renderEvent: row => rows.push(row.cursor), renderMarker() {}, requestBase() { requests++; } });
+  const log = createCombatLog({ renderEvent: row => rows.push(row.cursor), renderMarker: entry => markers.push(entry), requestBase() { requests++; } });
   const ctx = { characterId: 150001, generation: 1 };
   try {
     const response = h.open();
@@ -368,26 +371,22 @@ test('drain recovers a dropped combat tail through same-token SUB with no subseq
     h.transport.emit(base());
     block = true;
     h.transport.emit(events([item(1)])); // write(false) still accepts this event
-    h.transport.emit(events([item(2)])); // the last live event is dropped
+    h.transport.emit(events([item(2)])); // the last live event is held, not written
     assert.deepEqual(rows, ['1']);
     assert.equal(h.broker.metrics.droppedWrites, 1);
-    const subscribe = h.transport.subscribe.bind(h.transport);
-    h.transport.subscribe = (...args) => {
-      subscribe(...args);
-      h.transport.emit(base({ replay: 2 }));
-      h.transport.emit(events([item(1, { replay: true }), item(2, { replay: true })]));
-    };
     block = false;
     response.emit('drain');
     assert.deepEqual(rows, ['1', '2']);
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
-    assert.deepEqual(h.transport.calls.at(-1), ['SUB', 150001, 'page.a']);
+    assert.deepEqual(markers, []);
+    h.transport.emit(events([item(3)]));
+    assert.deepEqual(rows, ['1', '2', '3'], 'cs continues after the held frame');
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
     assert.equal(h.relay.channels.get(150001).refs, 1);
     assert.equal(h.relay.channels.get(150001).seq, 10);
     assert.equal(requests, 0);
     assert.equal(h.reads(), 0);
     response.emit('drain');
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
   } finally { h.close(); }
 });
 
@@ -414,32 +413,23 @@ test('older marker precedes the actual insertion point of a complete replay into
   assert.equal(new Set(rows.map(n => n.dataset.combatEventId)).size, 64);
 });
 
-test('drain defers SUB while the recovery full is blocked and retries a dropped replay on the next drain', () => {
+test('combat held behind a recovery full that blocks again is held again and sent on the next drain, never SUB', () => {
   const h = rig();
   try {
     const response = h.open();
     h.transport.emit(full(10, {}, epoch, 150001));
     response.write = () => false;
-    h.transport.emit(base());
+    h.transport.emit(base()); // accepted, congests
     h.transport.emit(events([item(1)]));
-    response.emit('drain'); // recovery full is accepted but blocks again
+    response.emit('drain'); // recovery full is accepted but blocks again; the held frame is held again
     assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
-    const subscribe = h.transport.subscribe.bind(h.transport);
-    let blockReplay = true;
-    h.transport.subscribe = (...args) => {
-      subscribe(...args);
-      response.write = () => !blockReplay;
-      h.transport.emit(base({ replay: 1 }));
-      h.transport.emit(events([item(1, { replay: true })]));
-    };
-    response.write = () => true;
-    response.emit('drain'); // base blocks; replay tail is dropped
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
-    blockReplay = false;
-    response.write = () => true;
+    assert.deepEqual([...h.broker.viewers][0].combatHold.frames.map(f => f.ev[0].cs), [1]);
+    response.write = function (frame) { this.frames.push(frame); return true; };
     response.emit('drain');
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 3);
-    assert.equal([...h.broker.viewers][0].combatReplayNeeded, false);
+    const combat = response.frames.filter(f => f.includes('event: combat\n')).map(f => JSON.parse(f.match(/^data: (.+)$/m)[1]));
+    assert.deepEqual(combat.map(f => [f.k, f.ev?.map(e => e.cs)]), [['ev', [1]]]);
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
+    assert.equal([...h.broker.viewers][0].combatHold, null);
     assert.equal(h.relay.channels.get(150001).refs, 1);
     assert.equal(h.reads(), 0);
   } finally { h.close(); }

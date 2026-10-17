@@ -230,3 +230,20 @@ test('actual Native socket sender wakes the Web authoritative result waiter',
     assert.equal(reads, 2);
     assert.ok(performance.now() - start < 2500);
   });
+
+test('G8L-211 P-WAKE: notifier reports whether a wake port is configured', () => {
+  assert.equal(createCommandWakeNotifier(undefined).enabled, false);
+  assert.equal(createCommandWakeNotifier('').enabled, false);
+  assert.equal(createCommandWakeNotifier('0').enabled, false);
+  assert.equal(createCommandWakeNotifier('abc').enabled, false);
+  assert.equal(createCommandWakeNotifier('65536').enabled, false);
+  assert.equal(createCommandWakeNotifier('39110').enabled, true);
+  assert.equal(createCommandWakeNotifier(39110).enabled, true);
+});
+
+test('G8L-211 P-WAKE: /api/internal/health shows commandWakeEnabled and a missing port logs COMMAND_WAKE_DISABLED once', () => {
+  const health = between("url.pathname === '/api/internal/health'", "url.pathname === '/api/admin/web-experience/summary'");
+  assert.match(health, /commandWakeEnabled:\s*notifyPersistentAgentCommand\.enabled/);
+  assert.match(source, /if \(!notifyPersistentAgentCommand\.enabled\) console\.warn\('COMMAND_WAKE_DISABLED[^']*'\)/);
+  assert.equal(source.split('COMMAND_WAKE_DISABLED').length - 1, 1);
+});

@@ -1,6 +1,7 @@
 import { CommitType } from './contracts.mjs';
 import {
   bindObjectiveToAgent,
+  createQuestState,
   normalizeAuthority,
   publicQuestState,
   reconcileRestart,
@@ -30,7 +31,19 @@ export class QuestRuntimeService {
     this.deathRetryThreshold = deathRetryThreshold;
   }
 
-  async loadContext({ charId, accountId }) {
+  async loadContext(identity) {
+    return await this.#context(identity, (options) =>
+      this.store.loadOrCreate(options),
+    );
+  }
+
+  // G8L-211 Q1: viewing never creates a row. A missing row is shown as the
+  // initial state loadOrCreate would INSERT, built in memory only.
+  async peekContext(identity) {
+    return await this.#context(identity, (options) => createQuestState(options));
+  }
+
+  async #context({ charId, accountId }, createMissing) {
     const existing = await this.store.load(charId, accountId);
     const authority = normalizeAuthority(
       await this.authorityReader({
@@ -42,7 +55,7 @@ export class QuestRuntimeService {
     );
     const state =
       existing ??
-      (await this.store.loadOrCreate({
+      (await createMissing({
         charId,
         accountId,
         authority,
@@ -53,6 +66,11 @@ export class QuestRuntimeService {
 
   async readPublicState(identity) {
     const { state } = await this.loadContext(identity);
+    return publicQuestState(state);
+  }
+
+  async peekPublicState(identity) {
+    const { state } = await this.peekContext(identity);
     return publicQuestState(state);
   }
 

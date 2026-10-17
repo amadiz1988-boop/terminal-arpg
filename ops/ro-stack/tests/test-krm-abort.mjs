@@ -269,7 +269,8 @@ test('unverified fence mismatch cannot become admission authority',t=>{
   const f=fixture(t);assert.throws(f.lineage);
 });
 
-test('abort SQL double has the exact canonical classifier shape and real non-AFTER output fails closed',async t=>{
+// The SQL blobs are read with `git show <accepted sha>` from the private Native checkout; CI has no such checkout.
+test('abort SQL double has the exact canonical classifier shape and real non-AFTER output fails closed',{skip:!fs.existsSync(KRM.native.source_root)&&'requires the local Native checkout at KRM.native.source_root'},async t=>{
   const real=await realClassification(t,[]);
   const shape=r=>({keys:Object.keys(r).sort(),evidence:Object.keys(r.evidence).sort(),path:r.evidence.path,sha256:r.evidence.sha256,table:r.evidence.table});
   assert.deepEqual(real.map(shape),canonicalSql().map(shape));

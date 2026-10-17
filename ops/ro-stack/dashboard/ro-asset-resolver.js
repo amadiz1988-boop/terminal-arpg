@@ -2,25 +2,46 @@
   'use strict';
   const refreshAfterMs = 60000;
   const loggedMissing = new Set();
-  let state = { version: '', checkedAt: 0, indexes: {}, lookups: {}, npcsByMap: new Map() };
+  let state = { version: '', checkedAt: 0, indexes: {}, lookups: {}, npcsByMap: new Map(), itemNames: null, itemEntries: new Set(), missNames: new Set() };
   let loading = null;
   let legacyItemIcons = new Set();
 
   const normalize = (value) => String(value ?? '').trim().toLocaleLowerCase('zh-Hant');
-  const normalizeLooseItemName = (value) => normalize(value).replace(/[\s_'’-]+/gu, '');
+  const looseItemNameSeparators = /[\s_'’-]+/gu;
+  const normalizeLooseItemName = (value) => normalize(value).replace(looseItemNameSeparators, '');
   const aliases = (entry) => [
     entry.itemId, entry.skillId, entry.mobId, entry.npcId, entry.navigationId,
     entry.classId, entry.viewId, entry.npcKey, entry.mapId, entry.key,
     entry.aegisName, entry.internalName, entry.scriptName, entry.zhHantName,
     entry.canonicalZhHant, entry.enName, ...(entry.aliases ?? []),
   ].filter((value) => value !== null && value !== undefined);
+  // G8L-211 P-RENDER: name-fallback index for resolveItem, built once per loaded payload in the same
+  // pass as the lookups. The old fallback re-normalized every alias of 5,558 catalog entries per call
+  // (170-200 ms on a miss) and ran on every pushed frame. Candidate order (items, then equipment, catalog
+  // order) is kept so results are identical to the linear scan.
+  const missNamesCap = 512;
+  function addItemName(map, key, candidate) {
+    const list = map.get(key);
+    if (!list) map.set(key, [candidate]);
+    else if (list[list.length - 1] !== candidate) list.push(candidate);
+  }
   function rebuild(payload) {
     const lookups = {};
+    const itemNames = { exact: new Map(), loose: new Map() };
     for (const [kind, entries] of Object.entries(payload.indexes ?? {})) {
       const lookup = new Map();
-      for (const entry of entries) for (const value of aliases(entry)) {
-        const key = normalize(value);
-        if (key && !lookup.has(key)) lookup.set(key, entry);
+      const nameKind = kind === 'items' || kind === 'equipment';
+      let order = kind === 'items' ? 0 : 1e7;
+      for (const entry of entries) {
+        const candidate = nameKind ? { entry, order: order++ } : null;
+        for (const value of aliases(entry)) {
+          const key = normalize(value);
+          if (key && !lookup.has(key)) lookup.set(key, entry);
+          if (candidate) {
+            addItemName(itemNames.exact, key, candidate);
+            addItemName(itemNames.loose, key.replace(looseItemNameSeparators, ''), candidate);
+          }
+        }
       }
       lookups[kind] = lookup;
     }
@@ -30,7 +51,10 @@
       list.push(npc);
       npcsByMap.set(npc.map, list);
     }
-    state = { version: payload.version, checkedAt: Date.now(), indexes: payload.indexes, lookups, npcsByMap };
+    state = {
+      version: payload.version, checkedAt: Date.now(), indexes: payload.indexes, lookups, npcsByMap,
+      itemNames, itemEntries: new Set(payload.indexes?.items ?? []), missNames: new Set(),
+    };
   }
   async function load(force = false) {
     if (!force && state.version && Date.now() - state.checkedAt < refreshAfterMs) return state.version;
@@ -91,6 +115,16 @@
   function resolveMonsterDisplayName(query) {
     return resolve('monsters', query)?.name ?? null;
   }
+  function itemNameCandidates(normalizedBase) {
+    const names = state.itemNames;
+    if (!names) return [];
+    const exact = names.exact.get(normalizedBase) ?? [];
+    const loose = names.loose.get(normalizedBase.replace(looseItemNameSeparators, '')) ?? [];
+    if (!loose.length) return exact.map(({ entry }) => entry);
+    const merged = new Map();
+    for (const candidate of [...exact, ...loose]) merged.set(candidate.order, candidate);
+    return [...merged.values()].sort((a, b) => a.order - b.order).map(({ entry }) => entry);
+  }
   function resolveItem(query) {
     const runtimeName = typeof query === 'object'
       ? String(query.name ?? '').trim()
@@ -101,16 +135,17 @@
     let indexed = find('items', query) ?? find('equipment', query);
     if (!indexed && baseName) {
       const normalizedBase = normalize(baseName);
-      const looseBase = normalizeLooseItemName(baseName);
-      const candidates = [...(state.indexes.items ?? []), ...(state.indexes.equipment ?? [])]
-        .filter((entry) => aliases(entry).some((value) =>
-          normalize(value) === normalizedBase || normalizeLooseItemName(value) === looseBase));
+      const candidates = state.missNames.has(normalizedBase) ? [] : itemNameCandidates(normalizedBase);
+      if (!candidates.length && state.itemNames) {
+        if (state.missNames.size >= missNamesCap) state.missNames.clear();
+        state.missNames.add(normalizedBase);
+      }
       indexed = requestedSlots === null
         ? candidates[0]
         : candidates.find((entry) => Number(entry.slots ?? 0) === requestedSlots) ?? candidates[0];
     }
     if (indexed) {
-      const kind = state.indexes.items?.includes(indexed) ? 'items' : 'equipment';
+      const kind = state.itemEntries.has(indexed) ? 'items' : 'equipment';
       let resolved = resolve(kind, indexed.itemId);
       if (resolved.translationStatus === 'english-fallback' && /[\u3400-\u9fff]/u.test(runtimeName)) {
         resolved = { ...resolved, name: runtimeName, translationStatus: 'runtime-zh-hant', fallback: false };

@@ -8,23 +8,20 @@ import { priorityGate } from './lib/priority-gate.mjs';
 
 const clientText = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
 const inventory = await discoverPlayerActions(process.cwd());
-const position = inventory.actions.find(a => a.owner === 'pollLivePosition' && a.kind === 'request');
-const positionResponse = { available: true, map: 'prontera', x: 12, y: 34, updatedAt: 1000 };
-const positionDefinition = () => ({ actionId: position.id, sourceHash: position.sourceHash,
-  status: 'READY', name: '小地圖位置', bindings: { id: 1, minimapLive: null,
-    lastState: { character: { charId: 1 }, derived: {} }, renderMinimap() {} },
-  declarations: ['positionSampleUnchanged', 'applyLivePosition'], updateFunction: 'applyLivePosition',
-  expectedRequest: { url: '/api/live-position?characterId=1', method: 'GET', body: null },
-  expectedResponse: positionResponse, stateChecks: [{ expression: 'lastState.derived.playerX', equals: 12 },
-    { expression: 'lastState.derived.playerY', equals: 34 }, { expression: 'lastState.derived.updatedAt', equals: 1000 }] });
+// G8L-211: the polled /api/live-position read is gone (position is a pushed `position` event). The same request -> parser ->
+// state-update chain is exercised on the current one-shot authoritative read, refreshOnce(full) -> applyStateBody.
+const stateRead = defaultProtocolDefinitions(inventory).find(d => d.name === '角色完整狀態讀回');
+const position = inventory.actions.find(a => a.id === stateRead.actionId);
+const positionDefinition = () => stateRead;
 
 describe('G8L-184 dynamic bidirectional protocol', () => {
   it('discovers the current reachable Web, every callsite and uncovered new actions', () => {
     expect(inventory.missing).toEqual([]);
     for (const endpoint of ['/api/item-action', '/api/status-point', '/api/skill-point', '/api/social'])
       expect(inventory.actions.some(a => a.endpoint === endpoint)).toBe(true);
-    expect(inventory.actions.some(a => a.owner === 'pollEvents')).toBe(true);
-    expect(inventory.actions.some(a => a.kind === 'incoming' && a.event === 'combat_delta')).toBe(true);
+    expect(inventory.actions.some(a => a.kind === 'subscription' && a.endpoint?.startsWith('/api/state-stream'))).toBe(true);
+    for (const event of ['position', 'combat', 'command', 'patch'])
+      expect(inventory.actions.some(a => a.kind === 'incoming' && a.event === event)).toBe(true);
     const newer = scanClientSource("button.onclick=()=>api('/api/new-player-action',{method:'POST'});", 'new.js');
     expect(coverageReport({ ...inventory, actions: newer.actions }, []).result).toBe('UNCOVERED');
     expect(coverageReport(inventory, generateDefinitions(inventory)).covered).toBe(0);
@@ -55,12 +52,10 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     expect(state.firstBrokenTransition).toBe('state_update');
   });
   it('replays the actual SSE callback, separating server generation and event transport failures', async () => {
-    const action = inventory.actions.find(a => a.kind === 'incoming' && a.event === 'ready');
-    const definition = { actionId: action.id, sourceHash: action.sourceHash, status: 'READY', event: 'ready',
-      expectedEvent: { cursor: 12, combatRevision: 7 },
-      bindings: { source: 'same', combatStream: 'same', combatStreamActive: false, combatStreamFailures: 2,
-        eventCursor: 0, combatStreamRevision: 0, eventTimer: null, clearTimeout() {}, $: () => ({ textContent: '' }) },
-      stateChecks: [{ expression: 'eventCursor', equals: 12 }, { expression: 'combatStreamActive', equals: true }] };
+    // The pushed gameplay event goes through the auxiliary stream listener exactly as the client registers it.
+    const definition = defaultProtocolDefinitions(inventory).find(d => d.name === 'log 推送事件更新');
+    const action = inventory.actions.find(a => a.id === definition.actionId);
+    expect(action.kind).toBe('incoming');
     expect((await runProtocolDefinition({ action, definition, sourceText: clientText, adapter: mockProtocolAdapter(definition) })).result).toBe('SOURCE_PROTOCOL_PASS');
     for (const [fault, transition] of [['generate', 'server_generate'], ['transport', 'transport']]) {
       const result = await runProtocolDefinition({ action, definition, sourceText: clientText, adapter: mockProtocolAdapter(definition, { [fault]: true }) });

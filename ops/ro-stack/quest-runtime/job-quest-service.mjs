@@ -38,20 +38,36 @@ export class JobQuestService {
     };
   }
 
+  reconcileStep(state, authority) {
+    const adapterState = this.adapter.initializeState(state);
+    const initialized =
+      adapterState.adapterId === this.adapter.id
+        ? adapterState
+        : { ...adapterState, adapterId: this.adapter.id };
+    const next = recordQuestTransition(
+      initialized,
+      this.adapter.reconcileState(initialized, authority),
+    );
+    return { next, changed: next !== initialized || initialized !== state };
+  }
+
+  // G8L-211 Q1: reconcile's result in memory only; no save, no dispatch.
+  // `advance` is true when reconcile would save or dispatch.
+  async project(identity) {
+    const { state, authority } = await this.runtimeService.peekContext(identity);
+    const { next, changed } = this.reconcileStep(state, authority);
+    const shown = changed ? next : state;
+    return {
+      questRuntime: this.publicState({ ...shown, authority }),
+      advance: changed || Boolean(this.adapter.shouldAutoDispatch?.(shown)),
+    };
+  }
+
   async reconcile(identity) {
     for (let attempt = 0; attempt < 8; attempt += 1) {
       const { state, authority } =
         await this.runtimeService.loadContext(identity);
-      const adapterState = this.adapter.initializeState(state);
-      const initialized =
-        adapterState.adapterId === this.adapter.id
-          ? adapterState
-          : { ...adapterState, adapterId: this.adapter.id };
-      const next = recordQuestTransition(
-        initialized,
-        this.adapter.reconcileState(initialized, authority),
-      );
-      const changed = next !== initialized || initialized !== state;
+      const { next, changed } = this.reconcileStep(state, authority);
       if (!changed) {
         if (this.adapter.shouldAutoDispatch?.(state)) {
           const dispatched = await this.runtimeService.dispatchCurrentObjective(

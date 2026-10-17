@@ -28,6 +28,10 @@ function literalEndpoint(node, source) {
   return null;
 }
 
+// `\`/api/state-stream?...\` + (resume ? ... : '')`: the subscription path is the leftmost literal of a concatenation.
+const leftmost = node => node && ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken
+  ? leftmost(node.left) : node;
+
 export function scanClientSource(text, file) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   if (source.parseDiagnostics.length) throw new Error(`CLIENT_PARSE_FAILED:${file}`);
@@ -84,8 +88,9 @@ export function scanClientSource(text, file) {
           callbackSource: callback?.getText(source) ?? null, dynamic: !event });
       }
     }
-    if (ts.isNewExpression(node) && /^(?:(?:window|globalThis)\.)?(EventSource|WebSocket)$/.test(node.expression.getText(source)))
-      add(node, 'subscription', { endpoint: literalEndpoint(node.arguments?.[0], source),
+    // `new EventSource(..)`, or the client's conditional `new (cond && StateEventSource || EventSource)(..)`.
+    if (ts.isNewExpression(node) && /(?<![\w$])(?:EventSource|WebSocket)(?![\w$])/.test(node.expression.getText(source)))
+      add(node, 'subscription', { endpoint: literalEndpoint(leftmost(node.arguments?.[0]), source),
         argumentSource: node.arguments?.map(a => a.getText(source)) ?? [], transport: node.expression.getText(source) });
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
         ts.isPropertyAccessExpression(node.left) && /^on[a-z]+$/.test(node.left.name.text))

@@ -204,11 +204,20 @@ test('actual draw refresh uses gacha inventory without waiting for Kafra; exchan
   const source=fs.readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js',import.meta.url),'utf8');
   const code=source.slice(source.indexOf('async function refreshEntry('),source.indexOf('async function settleLive('));
   for (const page of ['gacha','exchange']) {
-    const calls=[];
-    const refresh=runInNewContext(`(() => {let liveEntry,redeemSnapshot;${code};return refreshEntry;})()`,{
-      page,client:{pending:{operation:'draw'}},fetch:async url => {calls.push(url);return {ok:true,json:async () => ({onHub:true})};},
+    const calls=[],pushes=[];
+    const ctx=runInNewContext(`(() => {let liveEntry,redeemSnapshot,servicePush=null,pools;${code};return {refreshEntry,state:() => ({liveEntry,redeemSnapshot})};})()`,{
+      page,client:{pending:{operation:'draw'}},$:() => ({}),connectServicePush:options => {pushes.push(options);return {close(){}};},
+      fetch:async url => {calls.push(url);return {ok:true,json:async () => ({onHub:true,charId:7})};},
     });
-    await refresh();assert.deepEqual(calls,page === 'gacha' ? ['/api/gacha'] : ['/api/gacha','/api/kafra']);
+    await ctx.refreshEntry();assert.deepEqual(calls,page === 'gacha' ? ['/api/gacha'] : ['/api/gacha','/api/kafra']);
+    // G8L-211: the page joins the service push once, for the entry's character; a later refresh does not reconnect.
+    await ctx.refreshEntry();assert.equal(pushes.length,1);assert.equal(pushes[0].characterId,7);
+    // A pushed GACHA snapshot for this character replaces the entry; another service or character is ignored.
+    pushes[0].onService({serviceKind:'KAFRA',snapshot:{charId:7,marker:'other-service'}});
+    pushes[0].onService({serviceKind:'GACHA',snapshot:{charId:8,marker:'other-character'}});
+    assert.equal(ctx.state().liveEntry.charId,7);assert.equal(ctx.state().liveEntry.marker,undefined);
+    pushes[0].onService({serviceKind:'GACHA',snapshot:{charId:7,marker:'pushed'},readback:{consistent:true}});
+    assert.equal(ctx.state().liveEntry.marker,'pushed');assert.deepEqual(ctx.state().redeemSnapshot,{consistent:true});
   }
 });
 test('production C++ read_model and draw_receipt output passes the Web adapter unchanged', {skip:!process.env.GACHA_NATIVE_FIXTURE}, () => {
