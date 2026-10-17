@@ -86,7 +86,7 @@ async function cleanup() {
   if (apiCookie && charId)
     await apiRequest('/api/automation', {
       method: 'POST',
-      body: JSON.stringify({ action: 'stop' }),
+      body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'stop' }),
     }).catch(() => {});
   await sql(
     `DELETE FROM web_registration_events WHERE client_hash='${registrationSourceHash}';`,
@@ -138,7 +138,7 @@ charId = Number(
 );
 await apiRequest('/api/automation', {
   method: 'POST',
-  body: JSON.stringify({ action: 'stop' }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'stop' }),
 });
 for (let attempt = 0; attempt < 40; attempt += 1) {
   const online = Number(
@@ -328,7 +328,7 @@ try {
   );
   await apiRequest('/api/automation', {
     method: 'POST',
-    body: JSON.stringify({ action: 'stop' }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'stop' }),
   });
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const online = Number(

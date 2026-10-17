@@ -1,8 +1,9 @@
 import { kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './kafra-contract.mjs';
 import { followCommand, commandResults } from './command-wait.mjs';
+import {stateFetch} from './state-write.mjs';
 const key = id => `kafra-pending-${id}`;
 async function requestJson(path, options) {
-  const response = await fetch(path, { credentials: 'same-origin', ...options });
+  const response = await stateFetch(path, { credentials: 'same-origin', ...options });
   const value = await response.json();
   if (!response.ok) { const error = new Error(value.error || '資料讀取失敗'); error.status = response.status; throw error; }
   return value;

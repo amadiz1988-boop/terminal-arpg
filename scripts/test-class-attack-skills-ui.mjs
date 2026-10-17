@@ -194,8 +194,8 @@ async function runScenario(scenario, index) {
       ),
     );
     await evaluate(`fetch('/api/skill-automation',{
-      method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({mode:'attack',enabled:false})
+      method:'POST',headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
+      body:JSON.stringify({commandId:crypto.randomUUID(),mode:'attack',enabled:false})
     })`);
     await waitFor(
       () =>
@@ -337,8 +337,8 @@ async function runScenario(scenario, index) {
   } finally {
     if (evaluate)
       await evaluate(`fetch('/api/skill-automation',{
-        method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({mode:'attack',enabled:false})
+        method:'POST',headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
+        body:JSON.stringify({commandId:crypto.randomUUID(),mode:'attack',enabled:false})
       }).catch(()=>{})`).catch(() => {});
     socket?.close();
     browser.kill();

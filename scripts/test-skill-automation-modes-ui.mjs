@@ -156,8 +156,8 @@ async function runScenario(scenario, index) {
       evaluate("!document.querySelector('#game')?.classList.contains('hidden')"),
     );
     await evaluate(`fetch('/api/skill-automation', {
-      method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({mode:${JSON.stringify(scenario.mode)},enabled:false})
+      method:'POST',headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
+      body:JSON.stringify({commandId:crypto.randomUUID(),mode:${JSON.stringify(scenario.mode)},enabled:false})
     })`);
     await waitFor(
       () =>
@@ -273,8 +273,8 @@ async function runScenario(scenario, index) {
   } finally {
     if (evaluate) {
       await evaluate(`fetch('/api/skill-automation', {
-        method:'POST',headers:{'content-type':'application/json'},
-        body:JSON.stringify({mode:${JSON.stringify(scenario.mode)},enabled:false})
+        method:'POST',headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
+        body:JSON.stringify({commandId:crypto.randomUUID(),mode:${JSON.stringify(scenario.mode)},enabled:false})
       }).catch(()=>{})`).catch(() => {});
     }
     socket?.close();

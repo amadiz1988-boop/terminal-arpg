@@ -4,6 +4,7 @@
 // report/block routes, so it adds nothing to app.js. While the server reports
 // the feature closed (VOICE_NATIVE_UNVERIFIED) it
 // renders nothing until an explicit load or Native push.
+import {stateFetch} from './state-write.mjs';
 const FEATURE_CLOSED = new Set(['VOICE_NATIVE_UNVERIFIED']);
 const VOICE_ROWS_KEPT = 60;
 const REPORT_REASONS = [
@@ -23,7 +24,7 @@ const status = (text) => {
 };
 
 async function request(url, options = {}) {
-  const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin', ...options });
+  const response = await stateFetch(url, { cache: 'no-store', credentials: 'same-origin', ...options });
   let data = null;
   try { data = await response.json(); } catch { data = null; }
   if (!response.ok || !data || typeof data !== 'object') {

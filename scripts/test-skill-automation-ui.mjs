@@ -105,8 +105,8 @@ try {
   );
 
   await evaluate(`fetch('/api/skill-automation', {
-    method:'POST', headers:{'content-type':'application/json'},
-    body:JSON.stringify({mode:'attack',enabled:false})
+    method:'POST', headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
+    body:JSON.stringify({commandId:crypto.randomUUID(),mode:'attack',enabled:false})
   })`);
   await waitFor(
     () => evaluate("fetch('/api/events').then(r=>r.json()).then(v=>v.live?.skillAutomation?.attack ?? null)"),
@@ -234,8 +234,8 @@ try {
   );
 
   await evaluate(`fetch('/api/skill-automation', {
-    method:'POST', headers:{'content-type':'application/json'},
-    body:JSON.stringify({mode:'attack',enabled:false})
+    method:'POST', headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
+    body:JSON.stringify({commandId:crypto.randomUUID(),mode:'attack',enabled:false})
   })`);
   const disabled = await waitFor(
     () => evaluate("fetch('/api/events').then(r=>r.json()).then(v=>v.live?.skillAutomation?.attack ?? null)"),
@@ -289,8 +289,8 @@ try {
   if (evaluate) {
     await evaluate(`(async()=>{
       await fetch('/api/skill-automation', {
-        method:'POST', headers:{'content-type':'application/json'},
-        body:JSON.stringify({mode:'attack',enabled:false})
+        method:'POST', headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
+        body:JSON.stringify({commandId:crypto.randomUUID(),mode:'attack',enabled:false})
       }).catch(()=>{});
       const deadline=Date.now()+5000;
       while(Date.now()<deadline){

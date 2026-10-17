@@ -50,14 +50,14 @@ const sessions = await Promise.all(
 for (const session of sessions)
   await request(
     '/api/automation',
-    { method: 'POST', body: JSON.stringify({ action: 'stop' }) },
+    { method: 'POST', body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'stop' }) },
     session,
   );
 await new Promise((resolve) => setTimeout(resolve, 800));
 for (const session of sessions)
   await request(
     '/api/automation',
-    { method: 'POST', body: JSON.stringify({ action: 'start' }) },
+    { method: 'POST', body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'start' }) },
     session,
   );
 const restartedAt = Date.now();
@@ -93,7 +93,7 @@ await request(
   '/api/social',
   {
     method: 'POST',
-    body: JSON.stringify({ action: 'chat', message }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'chat', message }),
   },
   sessions[0],
   202,
@@ -131,7 +131,7 @@ await request(
   '/api/social',
   {
     method: 'POST',
-    body: JSON.stringify({
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(),
       action: 'chat',
       channel: 'private',
       target: players[1].name,
@@ -173,7 +173,7 @@ await request(
   '/api/social',
   {
     method: 'POST',
-    body: JSON.stringify({ action: 'chat', channel: 'map', message: mapMessage }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'chat', channel: 'map', message: mapMessage }),
   },
   sessions[0],
   202,
@@ -196,7 +196,7 @@ for (const channel of ['global', 'trade', 'support']) {
     '/api/social',
     {
       method: 'POST',
-      body: JSON.stringify({
+      body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(),
         action: 'chat',
         channel,
         message: channelMessage,
@@ -225,7 +225,7 @@ for (const channel of ['party', 'guild', 'clan', 'ally']) {
     '/api/social',
     {
       method: 'POST',
-      body: JSON.stringify({
+      body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(),
         action: 'chat',
         channel,
         message: `${channel} 無成員資格測試`,
@@ -248,7 +248,7 @@ let skillState = await request('/api/state', {}, sessions[0]);
 while ((skillState.derived?.basicSkillLevel ?? 0) < 2) {
   await request(
     '/api/skill-point',
-    { method: 'POST', body: JSON.stringify({ skillId: 1 }) },
+    { method: 'POST', body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), skillId: 1 }) },
     sessions[0],
     202,
   );
@@ -271,7 +271,7 @@ await request(
   '/api/social',
   {
     method: 'POST',
-    body: JSON.stringify({ action: 'emotion', emotionId: 3 }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'emotion', emotionId: 3 }),
   },
   sessions[0],
   202,
@@ -290,7 +290,7 @@ await request(
   '/api/social',
   {
     method: 'POST',
-    body: JSON.stringify({ action: '@item', message: '@item 512 999999' }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: '@item', message: '@item 512 999999' }),
   },
   sessions[0],
   400,
@@ -299,7 +299,7 @@ await request(
   '/api/social',
   {
     method: 'POST',
-    body: JSON.stringify({ action: 'chat', message: '第一行\n@item 512 999999' }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'chat', message: '第一行\n@item 512 999999' }),
   },
   sessions[0],
   400,
@@ -308,7 +308,7 @@ await request(
   '/api/social',
   {
     method: 'POST',
-    body: JSON.stringify({ action: 'emotion', emotionId: 999 }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'emotion', emotionId: 999 }),
   },
   sessions[0],
   400,

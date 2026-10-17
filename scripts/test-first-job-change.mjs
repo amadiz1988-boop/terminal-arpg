@@ -201,7 +201,7 @@ async function waitFor(read, predicate, timeout = 15_000) {
 async function jobAction(body) {
   return await request('/api/job-change', {
     method: 'POST',
-    body: JSON.stringify(body),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), ...body }),
   });
 }
 
@@ -362,7 +362,7 @@ if (state.needsCharacter) {
 
 await request('/api/automation', {
   method: 'POST',
-  body: JSON.stringify({ action: 'stop' }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'stop' }),
 });
 await waitFor(
   () => request('/api/state'),
@@ -394,12 +394,12 @@ DELETE FROM inventory WHERE char_id=${charId} AND nameid IN (${[...rewardIds, 70
 INSERT INTO inventory (char_id,nameid,amount,equip,identify) VALUES (${charId},7060,30,0,1);`);
 await request('/api/job-target', {
   method: 'POST',
-  body: JSON.stringify({ job: requestedJob }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), job: requestedJob }),
 });
 
 await request('/api/automation', {
   method: 'POST',
-  body: JSON.stringify({ action: 'start' }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'start' }),
 });
 let current = await waitFor(
   live,
@@ -467,7 +467,7 @@ if (skillCheck) {
     throw new Error(`skill test definition missing for ${requestedJob}`);
   await request('/api/skill-point', {
     method: 'POST',
-    body: JSON.stringify({ skillId: job.testSkillId }),
+    body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), skillId: job.testSkillId }),
   });
   current = await waitFor(
     live,
@@ -601,7 +601,7 @@ if (requestedJob === 'archer' && remainingKafraTickets !== 28)
   throw new Error(`Kafra ticket consumption mismatch: ${remainingKafraTickets}`);
 await request('/api/automation', {
   method: 'POST',
-  body: JSON.stringify({ action: 'stop' }),
+  body: JSON.stringify({ commandId: globalThis.crypto.randomUUID(), action: 'stop' }),
 });
 await waitFor(
   () => request('/api/state'),

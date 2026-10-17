@@ -1,5 +1,6 @@
 import {commandResults, waitForCommand} from './command-wait.mjs';
 import { auctionCommandRequest, parseAuctionReceipt, auctionCompletion, auctionMailText } from './auction-contract.mjs';
+import {stateFetch} from './state-write.mjs';
 
 export const safeId = (value) => {
   if (!/^[0-9]+$/.test(String(value)) || !Number.isSafeInteger(Number(value))) throw new Error('AUCTION_ID_OUT_OF_RANGE');
@@ -44,7 +45,7 @@ export function auctionResultLines(result, message) {
     ...(result.ops || []).map((op, index) => `附件／步驟 ${index + 1}：${op.outcome || '待確認'}${shownReason(op.reason) ? '，' + op.reason : ''}`)];
 }
 
-export function createAuctionClient({ fetcher = fetch, storage = sessionStorage, uuid = () => crypto.randomUUID() } = {}) {
+export function createAuctionClient({ fetcher = stateFetch, storage = sessionStorage, uuid = () => crypto.randomUUID() } = {}) {
   let raw = null, busy = false, filter = {}, latestRead = 0;
   const key = () => `auction-command:${raw.accountId}:${raw.charId}`;
   const pending = () => { try { return JSON.parse(storage.getItem(key())); } catch { return null; } };

@@ -111,7 +111,7 @@ export async function runEconomyTestPlayer(args, io = {}) {
     }, 'FIXTURE_PREPARED');
     mark('FIXTURE_PREPARED', { economy: prepared });
     farmStarted = true;
-    const started = await request('/api/automation', { method: 'POST', body: { action: 'start' } });
+    const started = await request('/api/automation', { method: 'POST', body: { commandId: globalThis.crypto.randomUUID(), action: 'start' } });
     mark('START_FARM_DISPATCHED', { commandId: started?.command?.commandId,
       executor: started?.executor });
     mark('AWAIT_AUTHORITATIVE_STORE_SELL');
@@ -149,7 +149,7 @@ export async function runEconomyTestPlayer(args, io = {}) {
       result.cleanup = { result: 'PENDING' };
       try {
         if (farmStarted) await stopEconomyFarm({ mode,
-          dispatch: () => request('/api/automation', { method: 'POST', body: { action: 'stop' } }),
+          dispatch: () => request('/api/automation', { method: 'POST', body: { commandId: globalThis.crypto.randomUUID(), action: 'stop' } }),
           commandStatus: async commandId => fixedDbRead('commands', ECONOMY_TEST_CHAR_ID)
             .records.find(row => row.commandId === commandId),
           remaining, sleep,

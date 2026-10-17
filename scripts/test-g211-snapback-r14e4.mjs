@@ -165,7 +165,7 @@ test('r14e4: failed, malformed and duplicate full do not enable; empty inventory
 
 test('r14e4: direct API callers cannot read the bag or mutate items while waiting; identity-only entry remains available', async () => {
   const fetches = [], c = vm.createContext({inventoryLoading: true, connectionLock: null,
-    stateStreamSession: {generation: () => 0, isTaken: () => false}, URL, performance, clearTimeout,
+    stateStreamSession: {generation: () => 0, isTaken: () => false}, URL, Headers, crypto: globalThis.crypto, performance, clearTimeout,
     location: {href: 'http://fixture.invalid/'},
     fetch: async (url) => {fetches.push(url); return {ok: true, status: 200,
       headers: {get: () => 'application/json'}, text: async () => '{"ok":true}'};},

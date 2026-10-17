@@ -1,8 +1,9 @@
 import {refinePayload,refineSelectionContext,receiptMatches,refineReadbackReady,uuid} from './refine-contract.mjs';
 import {followCommand,readbackAfterConfirm,commandResults} from './command-wait.mjs';
+import {stateFetch} from './state-write.mjs';
 const key=id=>`refine-pending-${id}`;
 async function request(path,options) {
-  const response=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});
+  const response=await stateFetch(path,{credentials:'same-origin',cache:'no-store',...options});
   const body=await response.json();
   if(!response.ok) throw Object.assign(Error(body.error||`HTTP ${response.status}`),{status:response.status});
   return body;
