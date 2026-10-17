@@ -42,7 +42,7 @@ TAKEN 150119 3f2a9c1e-77b0-4d52-9a0e-5b1c6d0e8a11
 | Key | Type | Notes |
 | --- | --- | --- |
 | `v` | 1 | Required. |
-| `t` | `"full"` \| `"delta"` \| `"gone"` | `gone`: the character left this map-server (logout, left the map, provider cannot read it); it uses one `seq` and `f` may be absent. `full`: `f` is the complete hot-field set (replaces the mirror). `delta`: `f` has only changed fields. |
+| `t` | `"full"` \| `"delta"` \| `"gone"` | `gone`: the character left this map-server (logout, left the map, provider cannot read it); it uses one `seq` and `f` may be absent. `r` tells the cause: `NOT_RESIDENT` (not loaded yet / map-server restarting) or `FORGET` (logged out). Logout is `gone NOT_RESIDENT`, the closing delta `r=RELEASED` (`f.resident:false`) as the next seq, then `gone FORGET`. `full`: `f` is the complete hot-field set (replaces the mirror). `delta`: `f` has only changed fields. |
 | `cid` | int | Required; must be subscribed. |
 | `aid` | int | Account id (optional on this node; reserved for account matching). |
 | `epoch` | string | Per map-server run (`runtime_instance_id`). Changes on restart. |
@@ -81,7 +81,7 @@ when `seq == last+1` and same epoch; `seq <= last` is a duplicate (dropped); `se
 to viewers + `SNAP`; deltas are dropped until the next `full`; a `delta` with another epoch → mirror reset + `SNAP`.
 When the hub connection drops, every mirror becomes untrusted immediately (no replay, no safety-net judgement, viewers
 retain their last data and lock) until the hub answers the re-sent `RESUME` with a `full`.
-A same-epoch gone with seq <= applied seq is dropped. An effective gone is terminal even across gaps/epochs: send SSE gone, display offline, clear the ring, ignore deltas and await a newer full without SNAP, legacy fallback or reconnect.
+A same-epoch gone with seq <= applied seq is dropped. An effective gone is terminal even across gaps/epochs: send SSE gone, display offline, clear the ring and await a newer full without SNAP, legacy fallback or reconnect. The only delta forwarded and applied after gone is the logout closing delta (`r=RELEASED` or `f.resident:false`, same epoch, seq+1; the character stays offline); any other delta, gap or epoch waits for the full. Gone is not a disconnect: the browser keeps the stream, shows 待機中 and does not lock; a reconnect while gone and the hub is up gets the relay's copy of that terminal gone again (same id), which lifts the lock (the transport is back and Native is reachable). While the hub is down the copy is not replayed: like a resident character the browser stays locked (30 s rule) until the re-sent SUB is answered with a gone or a full.
 HP coalescing (300 ms) is Native's job; Web applies every event it gets.
 
 ## Web → browser (SSE `/api/state-stream`)
