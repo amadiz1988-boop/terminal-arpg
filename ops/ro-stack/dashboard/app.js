@@ -72,7 +72,7 @@ function loadDeferredScript(source) {
   return deferredScriptPromises.get(source);
 }
 async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r006-g203-second-jobs');
+  await loadDeferredScript('/ro-asset-resolver.js?v=r007-g211-item-name-index');
   await window.roAssetResolver?.load();
   void prefetchMapInfo();
 }
@@ -6369,16 +6369,18 @@ function setServices(s) {
   $('#worldLamp').textContent = ok ? '世界伺服器正常' : '服務異常';
   $('#onlinePlayers').textContent = `${s.onlinePlayers ?? 0} 人在線`;
 }
+const lootEmptyPlaceholder = Object.freeze({ name: '尚未撿取物品', amount: '' });
 function setLoot(items) {
   $('#itemKinds').textContent = items.length;
   $('#lootTotal').textContent =
     `${items.reduce((sum, item) => sum + item.amount, 0)} 件`;
   $('#lootSummary').replaceChildren(
-    ...(items.length ? items : [{ name: '尚未撿取物品', amount: '' }]).map(
+    ...(items.length ? items : [lootEmptyPlaceholder]).map(
       (item) => {
         const node = document.createElement('div');
         const name = document.createElement('span');
-        name.textContent = localizedItemDisplayName(item);
+        // G8L-211 P-RENDER: the empty-list placeholder is display text, not an item name; never look it up.
+        name.textContent = item === lootEmptyPlaceholder ? item.name : localizedItemDisplayName(item);
         const amount = document.createElement('b');
         amount.textContent = item.amount ? `× ${item.amount}` : '';
         node.append(name, amount);
