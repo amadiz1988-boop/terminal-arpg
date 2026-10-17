@@ -14,6 +14,12 @@ export const MUST_BLOCK = ['GM', 'gm_abc', 'abc_GM', 'SigmaGM', 'GM123', '123gm'
 export const MUST_PASS = ['Sigma', 'Contest', 'Latest', 'Gmail', 'Dogma', 'Enigma', 'Stigma', 'Testament', 'Protester'];
 // 設計 §3.2-2 明列「先接受」：禁字只防冒充，不是隔離邊界（P1 之後 is_test 不看名稱）。
 export const KNOWN_LEAK = ['TESTCON', 'GMaster', '小測試員'];
+// 審查 r1 補：與 GMaster 同類（全大寫連寫、沒有小寫→大寫邊界），列給中控決定是否加縮寫切詞。
+export const KNOWN_LEAK_REVIEW = ['GMTest', 'GMTEST'];
+// 審查 r1 MAJOR：外觀相同的希臘／西里爾字母、土耳其 İ、組合符號與變體選擇符、簡繁混寫。
+export const LOOKALIKE_BLOCK = ['G\u039C', '\u0422\u0415ST', 't\u0435st', '\u0410dmin', 'ADM\u0130N', 'TEST\u0130NG', 'adm\u0130n',
+  'test\uFE0F', 't\u0338est', 'G\u0338M', '\u0261m_bot', '测試', '測试', '管理员工'];
+export const LOOKALIKE_PASS = ['Σίγμα', 'Тест', 'Мария', 'Café', 'José', 'Zoë'];
 export const KNOWN_FALSE_BLOCK = ['ProTest', 'myGM'];
 // 其餘詞（gamemaster、tester、testing、测试、管理員、管理员、客服、官方、admin）每個至少一個必擋例。
 export const EXTRA_BLOCK = ['gamemaster', 'Tester_01', 'testing', '测试', '管理員', '管理员', '客服小美', '非官方',
@@ -28,17 +34,18 @@ async function loadGuard(source) {
 
 function sweep(guard) {
   const wrong = [];
-  for (const name of [...MUST_BLOCK, ...EXTRA_BLOCK, ...KNOWN_FALSE_BLOCK])
+  for (const name of [...MUST_BLOCK, ...EXTRA_BLOCK, ...LOOKALIKE_BLOCK, ...KNOWN_FALSE_BLOCK])
     if (!guard.reservedNameHit(name)) wrong.push(`漏擋 ${JSON.stringify(name)}`);
-  for (const name of [...MUST_PASS, ...EXTRA_PASS, ...KNOWN_LEAK])
+  for (const name of [...MUST_PASS, ...EXTRA_PASS, ...LOOKALIKE_PASS, ...KNOWN_LEAK, ...KNOWN_LEAK_REVIEW])
     if (guard.reservedNameHit(name)) wrong.push(`誤擋 ${JSON.stringify(name)}`);
   return wrong;
 }
 
 if (process.argv.includes('--table')) {
   const guard = await loadGuard();
-  const rows = [['必擋', MUST_BLOCK], ['必擋（其餘禁字）', EXTRA_BLOCK], ['必放', MUST_PASS], ['必放（相近字）', EXTRA_PASS],
-    ['已知漏擋（先接受）', KNOWN_LEAK], ['已知誤擋（先接受）', KNOWN_FALSE_BLOCK]];
+  const rows = [['必擋', MUST_BLOCK], ['必擋（其餘禁字）', EXTRA_BLOCK], ['必擋（外觀相同／組合符號／簡繁混寫）', LOOKALIKE_BLOCK],
+    ['必放', MUST_PASS], ['必放（相近字）', EXTRA_PASS], ['必放（希臘／西里爾／帶重音的真名）', LOOKALIKE_PASS],
+    ['已知漏擋（先接受）', KNOWN_LEAK], ['已知漏擋（審查補列，請中控決定）', KNOWN_LEAK_REVIEW], ['已知誤擋（先接受）', KNOWN_FALSE_BLOCK]];
   console.log('| 類別 | 名稱 | 結果 | 命中 |\n|---|---|---|---|');
   for (const [kind, names] of rows) for (const name of names) {
     const hit = guard.reservedNameHit(name);
@@ -57,9 +64,15 @@ test('設計 §3.2 必放表全部放行（Sigma、Contest 不誤擋）', async 
   for (const name of [...MUST_PASS, ...EXTRA_PASS]) assert.equal(reservedNameHit(name), null, `應放 ${JSON.stringify(name)}`);
 });
 
+test('外觀相同的字母、土耳其 İ、組合符號、簡繁混寫都擋；希臘／西里爾真名與重音字不誤擋', async () => {
+  const { reservedNameHit } = await loadGuard();
+  for (const name of LOOKALIKE_BLOCK) assert.ok(reservedNameHit(name), `應擋 ${JSON.stringify(name)}`);
+  for (const name of LOOKALIKE_PASS) assert.equal(reservedNameHit(name), null, `應放 ${JSON.stringify(name)}`);
+});
+
 test('已知漏擋與誤擋照設計先接受，行為固定', async () => {
   const { reservedNameHit } = await loadGuard();
-  for (const name of KNOWN_LEAK) assert.equal(reservedNameHit(name), null, name);
+  for (const name of [...KNOWN_LEAK, ...KNOWN_LEAK_REVIEW]) assert.equal(reservedNameHit(name), null, name);
   for (const name of KNOWN_FALSE_BLOCK) assert.ok(reservedNameHit(name), name);
 });
 
@@ -70,10 +83,11 @@ test('禁字表涵蓋設計列的每一個字', async () => {
   assert.deepEqual([...RESERVED_CJK_WORDS].sort(), ['測試', '测试', '管理員', '管理员', '客服', '官方'].sort());
 });
 
-test('錯誤訊息白話、不含英文代碼', async () => {
+test('錯誤訊息照設計白話文案；GM、test 是舉例，不含錯誤代碼', async () => {
   const { RESERVED_NAME_MESSAGE } = await loadGuard();
   assert.equal(RESERVED_NAME_MESSAGE, '名稱不能使用保留字（例如 GM、測試、test）');
-  assert.doesNotMatch(RESERVED_NAME_MESSAGE, /[A-Z_]{3,}/);
+  assert.doesNotMatch(RESERVED_NAME_MESSAGE, /RESERVED|NAME|_/);
+  assert.deepEqual(RESERVED_NAME_MESSAGE.match(/[A-Za-z]+/g), ['GM', 'test']);
 });
 
 test('空值與非字串不擋也不丟例外（格式檢查另由既有規則負責）', async () => {
@@ -87,6 +101,9 @@ const MUTATIONS = [
   ['拿掉 NFKC（全形不轉半形）', ".normalize('NFKC')", '', /漏擋 "Ｇｍ"/],
   ['拿掉小寫→大寫切詞', /\n\s*if \(!prev\.upper && cur\.upper\) return true;/, '', /漏擋 "SigmaGM"/],
   ['拿掉 \\p{Cf} 移除', /\.replace\(\/\\p\{Cf\}\/gu, ''\)/, '', /漏擋 "G​M"/],
+  ['拿掉外觀相同字母的對照', /\n\s*ch = CONFUSABLE\.get\(ch\) \?\? ch;/, '', /漏擋 "GΜ"/],
+  ['拿掉組合符號移除（NFKD 後）', /\.normalize\('NFKD'\)\.replace\(\/\\p\{M\}\/gu, ''\)/, '', /漏擋 "ADMİN"/],
+  ['拿掉簡繁對照', /\n\s*ch = CJK_VARIANT\.get\(ch\) \?\? ch;/, '', /漏擋 "测試"/],
   ['拿掉中文開頭／結尾比對', /\n\s*if \(token\.startsWith\(word\) \|\| token\.endsWith\(word\)\)[^\n]*/, '', /漏擋 "測試員"/],
 ];
 for (const [label, from, to, expected] of MUTATIONS) {
