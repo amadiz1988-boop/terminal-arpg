@@ -1,3 +1,16 @@
+## 2026-10-17 11:33:01 +08:00 | 開始 | G8L-211 全力推進：#216 修審查、Native #63 審查、roBrowser 重寫拆分計畫、g211-measure 修正、worktree 清理
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5 派 Claude CLI。使用者 2026-10-17 指示：全力做 G8L-211（底層連線問題）；同意中控開 worktree、清已合併且無未提交改動的 worktree；本對話已改 bypass。
+- Linear 任務：G8L-211。
+- 工作內容：
+  1. #216 修審查 FINDINGS（BLOCKER 2／MAJOR 2／MINOR 3，E:\codex-task-data\rv-216-20261017\REPORT.md）：各前端模組寫入帶 x-state-token 與 commandId；opus high；工作樹 E:\codex-task-data\g216-guard\wt。
+  2. Native PR #63 獨立審查（head 5c87ca74，已整合 Native main 6bd533ae）；opus high，唯讀。
+  3. roBrowser 連線重寫（G211_ROBROWSER_SPEC S1–S10）現況差距與 PR 拆分計畫；opus high，唯讀。
+  4. g211-measure（E 槽工具）：查 00:58 驗收 0 樣本原因，指令改帶 state token／commandId；sonnet medium，不實跑。
+  5. worktree 清理：inventory A 類（無未提交改動且已在 origin/main）逐一 git worktree remove（不加 --force）後 prune；使用中的保留。
+- 已完成本段：#176 量測工具拆出 feat/G8L-211-latency-tool = 22269897（已推，PR 未開）；過時測試修正 STOPPED（test-service-entry-* 在 main 有 72 項失敗，待處理）；#63 整合推送 5c87ca74。
+- 推送：見各項。部署：無。
+- 待決策：#222／#230 部署時機。
+
 ## 2026-10-17 11:19:12 +08:00 | 開始 | G8L-211 中控並行派工：延遲量測工具拆出、兩支過時測試修正、Native #63 整合
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5 派 Claude CLI。使用者 2026-10-17 同意中控自行開 worktree 與決定派工。
 - Linear 任務：G8L-211。
