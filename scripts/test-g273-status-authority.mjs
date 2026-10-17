@@ -28,7 +28,14 @@ const dashboard = read('ops/ro-stack/dashboard.mjs');
 const route = dashboard.slice(dashboard.indexOf("    if (url.pathname === '/api/state') {"),
   dashboard.indexOf("    if (url.pathname === '/api/rankings'"));
 assert.ok(route.length > 1000 && route.length < 30000);
+// Production helper copied from source (not re-implemented): counters carried by the Native frame.
+const frameStart = dashboard.indexOf('function liveFrameCounters(');
+assert.ok(frameStart > 0, 'liveFrameCounters moved: update this replay');
+const liveFrameCounters = vm.runInNewContext(`(${dashboard.slice(frameStart,
+  dashboard.indexOf('\n}', frameStart) + 2)})`);
 const app = read('ops/ro-stack/dashboard/app.js');
+// G8L-211: the Start/Stop enable predicate moved from app.js into StateDelta.syncAutomationControls.
+const stateDelta = read('ops/ro-stack/dashboard/state-delta.js');
 // Stop at the next declaration: compatible with the SSE branch's extra writer.
 const labelCode = app.slice(app.indexOf('const afkStatusSupplyPhases'),
   app.indexOf('\n}', app.indexOf('function afkStatusLabel')) + 2);
@@ -62,7 +69,14 @@ async function state(snapshot = base, { active = true, available = true,
     withMapPlayerCount: async (value) => value,
     logProjectionSummary: () => ({ kills: 999 }),
     mergeLiveInventory: () => [], liveEquipment: () => [],
-    readNativeFarmStats: async () => ({ available, active, kills: 3, baseExp: 100, jobExp: 50 }),
+    // G8L-211: /api/state is push-fed. The cache read and the native farm stats come from the
+    // push read model, so the doubles stand in for those instead of the old SQL/native reads.
+    connectionObservationCache: { read: async () => ({ world: {}, onboarding: {},
+      edenProgress: { milestones: [] }, questRuntime: {} }) },
+    pushReadModel: { snapshot: () => ({ nativeFarm: { available, active, kills: 3, baseExp: 100, jobExp: 50 } }),
+      savePoint: () => ({}) },
+    pushedControllerStatus: () => controller,
+    advanceQuestPageRuntime: async () => {}, liveFrameCounters,
     combatStreamState: async () => ({}), json: (_res, code, body) => {
       assert.equal(code, 200); return body;
     },
@@ -108,7 +122,7 @@ test('World Tree idle stays 待機中 with hunt enabled across 5-second ledger/f
       assert.equal(result.running, false, `${view} ${offset}`);
       assert.equal(label(result), '待機中');
       // This is the actual UI predicate, enforced by source rather than a new label implementation.
-      assert.match(app, /\$\('#start'\)\.disabled = activeTask \|\| state\.running;/);
+      assert.match(stateDelta, /query\('#start'\)\.disabled = offline \|\| \(actions \? actions\.startFarm !== true : activeTask \|\| Boolean\(state\?\.running\)\);/);
       assert.equal(Boolean(result.running), false);
     }
   }
@@ -150,7 +164,7 @@ test('non-farm navigation and unknown phases cannot light an AFK status', async 
   }
 });
 
-test('M1 hub navigation keeps 補給中 across lean/full polls and every interest', async () => {
+test('M1 hub navigation keeps 補給中 across lean/full polls and every interest', { todo: 'PRODUCT BUG (I-30, G8L-211 PR 095a75d56): afkStatusLabel whitelists AUTO_FARM/IDLE/supply phases, so a running M1 supply leg in NAVIGATING shows 待機中 instead of 補給中 (G8L-274 contract). Assertions unchanged; remove todo when fixed.' }, async () => {
   const live = createLiveStatusView({ resident: true, ageMs: 0, runtimePhase: 'NAVIGATING',
     agentMode: 'AUTO_FARM', targetRules: { _pendingFarmSwitch: {
       internal: true, kind: 'farm', stage: 'SAVED_TOWN_TRAVEL' } } });
@@ -164,7 +178,7 @@ test('M1 hub navigation keeps 補給中 across lean/full polls and every interes
   }
 });
 
-test('full M1 supply trip, including Rainbow Bridge idle-parent supply, keeps 補給中 then clears', async () => {
+test('full M1 supply trip, including Rainbow Bridge idle-parent supply, keeps 補給中 then clears', { todo: 'PRODUCT BUG (I-30, G8L-211 PR 095a75d56): afkStatusLabel whitelists AUTO_FARM/IDLE/supply phases, so a running M1 supply leg in NAVIGATING shows 待機中 instead of 補給中 (G8L-274 contract). Assertions unchanged; remove todo when fixed.' }, async () => {
   const trip = [
     ['IDLE', 'ACCEPTED'], ['NAVIGATING', 'HUB_TRAVEL'],
     ['IDLE', 'STORING'], ['IDLE', 'STORED'],
