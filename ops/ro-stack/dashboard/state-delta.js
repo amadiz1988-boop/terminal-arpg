@@ -748,11 +748,14 @@
     idempotency_conflict: '這次操作已送出，請稍候', ownership_not_found: '找不到角色的自動代理狀態，請重新整理頁面',
     farm_map_not_released: '此地圖尚未開放自動掛機', farm_map_not_farmable: '此地圖不能掛機', farm_target_unresolved: '請先選擇掛機地圖',
     farm_route_unavailable: '目前無法自動前往此掛機地圖', farm_activation_settling: '掛機正在切換，請稍候', farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
+    task_already_active: '角色已在掛機中或正在進行其他動作', agent_quarantined: '角色暫時無法執行，請稍後再試', not_resident: '角色目前不在線上，請稍後再試',
   });
   const AUTOMATION_REASON_FALLBACK = '這次操作沒有完成，請稍後再試';
-  function automationReasonText(code) {
+  // (code, message): a refused request's body.code first; an unknown code falls back to the server's own (generic) line.
+  function automationReasonText(code, message) {
     const text = String(code ?? '').trim();
     if (Object.hasOwn(AUTOMATION_REASON_TEXT, text)) return AUTOMATION_REASON_TEXT[text];
+    if (message !== undefined && String(message ?? '').trim() !== text) return automationReasonText(message);
     return !text || /^[A-Za-z0-9_.:-]+$/.test(text) ? AUTOMATION_REASON_FALLBACK : text;
   }
   function currentAutomationController(state, controller = state?.ownership, epoch = state?.automationControllerEpoch) {

@@ -43,7 +43,8 @@ import assert from 'node:assert/strict';
 // G8L-211 P-EQUIP review r1: confirmItemAction comment only (generation is an observed value since Native #66); previous identity: 0b68b3bd1e07c601a2ecc904564a4076c631c208f17c33735b2ab73fc0114187.
 // G8L-211 P-EQUIP merge main 6f2ce3caf: re-pinned to the merged app.js (main P-RENDER + P-EQUIP); previous identities: c59211312637c118a8b83c0b52371a61e5445d651473a9582a0825eeb140cbb4 (main), 1dc5faa6be4d4f368c25f0ee5c598e0c0fa5fee12c7b22e7b0f3079010b3e27c (P-EQUIP).
 // G8L-211 W2-B sync3 merge W2-A 5052ceae9 (main bc50a504: #251 P-RENDER + #252 P-EQUIP): re-pinned to the merged app.js (W2-B + P-RENDER + P-EQUIP); previous identities: 968219ae81dbea0e7c136824b8c4e33b9345fa6f61a7b099093619ca1380b77f (W2-B), bb0e057ce43f2a11e1fab75b1796b9c5c1244fa3111d42d1af6300916169f48b (main).
-export const G95_APP_SHA256 = '7da00777c02fada0d086310e59c0fbc0e253dbc7dae008872529237e04585a10';
+// G8L-211 W2 rehearsal A3: World Map refusals show the reason from body.code (worldMapRefusalText, two catches) and the hunt notice passes error.code (app.js +22/-3); previous identity: 7da00777c02fada0d086310e59c0fbc0e253dbc7dae008872529237e04585a10.
+export const G95_APP_SHA256 = '66f6bca52530c45341daa58491c66c4dde1746c92d8ac46fabbe8817f97f5968';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
