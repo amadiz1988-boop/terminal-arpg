@@ -24,19 +24,35 @@ const controller={charId:7,available:true,controller:'SERVER_AGENT',ownershipSta
 const store=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 const flush=()=>new Promise(r=>setImmediate(r));
+// G8L-211 push model. Dashboard answers POST and GET /commands/:id with the bare command row (no snapshot, no controller);
+// the Native result (receipt + snapshot + controller) only arrives as a pushed `command` event, delivered through
+// StateDelta.commands. The fixture mirrors that: every POST / GET of the command row makes `push` available on the bus
+// (a result may overtake the POST response), and nothing else is ever read. Unexpected reads (/controller, /snapshot,
+// view=state) fail the test. `push: null` withholds the push until f.deliver(); `instantTimeout` lets the 90 s / 12 s
+// wait for a push expire at once so "no push arrives" paths finish; `channel: false` removes StateDelta altogether.
+const stateDelta={setTimeout,clearTimeout};runInNewContext(readFileSync('ops/ro-stack/dashboard/state-delta.js','utf8'),stateDelta);
+const pushedResult={command,snapshot,controller};
+const readbackPath=path=>/\/controller$|\/snapshot$|\?view=state/.test(path);
 function fixture(overrides={}) {
-  const events=[],requests=[],storage=overrides.storage||store();
+  const {request:requestOverride,push=pushedResult,instantTimeout=false,channel=true,storage=store(),...sessionOptions}=overrides;
+  const events=[],requests=[];
+  const bus=stateDelta.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const t=setTimeout(fn,instantTimeout?0:ms);t.unref();return t;},clearTimer:clearTimeout});
+  if(channel)globalThis.StateDelta={commands:bus};else delete globalThis.StateDelta;
+  const pushed=()=>typeof push==='function'?push():push;
+  const deliver=data=>bus.deliver(data??pushed());
   const request=async(path,options)=>{
     requests.push({path,options});
-    if(overrides.request){const r=await overrides.request(path,options);if(r!==undefined)return r;}
-    if(path.endsWith('/controller'))return controller;
+    if(requestOverride){const r=await requestOverride(path,options);if(r!==undefined)return r;}
     if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20}};
-    if(options?.method==='POST')return {command:{...command,status:'QUEUED',receipt:null}};
-    if(path.includes('/commands/'))return {command};
-    return snapshot;
+    if(options?.method==='POST'||path.includes('/commands/')){const data=pushed();if(data)bus.deliver(data);return {command:{...command,status:'QUEUED',receipt:null}};}
+    throw Error(`unexpected read ${path}: the push model never polls`);
   };
-  const session=new ServiceEntrySession({request,storage,newId:()=>commandId,wait:async()=>{},attempts:3,update:(state,detail)=>events.push({state,detail}),...overrides,request});
-  return {session,events,requests,storage,posts:()=>requests.filter(r=>r.options?.method==='POST')};
+  const session=new ServiceEntrySession({request,storage,newId:()=>commandId,update:(state,detail)=>events.push({state,detail}),...sessionOptions});
+  // The page hands the already-rendered controller to enter(); a fresh controller means the full transition film.
+  const enter=session.enter.bind(session);
+  session.enter=(kind,charId,play,options={})=>enter(kind,charId,play,{controllerHint:controller,...options});
+  return {session,events,requests,storage,bus,deliver,posts:()=>requests.filter(r=>r.options?.method==='POST'),
+    readbacks:()=>requests.filter(r=>readbackPath(r.path))};
 }
 
 for(const kind of ['MERCHANT','REFINE','KAFRA','CARD_SYNTHESIS','JOB_CHANGE','AUCTION']){
@@ -45,17 +61,13 @@ for(const kind of ['MERCHANT','REFINE','KAFRA','CARD_SYNTHESIS','JOB_CHANGE','AU
     const hubController={...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub',supplyPhase:'BUY_SUPPLIES',inCombat:true,targetId:123}};
     const hubReceipt={...receipt,serviceKind:kind,npcName,targetMap:'g8l_hub',originMap:'g8l_hub',entryMode:'SAME_MAP',travelMode:'ALREADY_NEAR'};
     const hubSnapshot={...snapshot,map:'g8l_hub',shops:[{npcName,targetMap:'g8l_hub'}],services:[{npcName,targetMap:'g8l_hub'}],service:{npc:npcName,map:'g8l_hub'}};
-    let waits=0,films=0;
-    const f=fixture({wait:async()=>{waits++;},request:async(path,options)=>{
+    let films=0;
+    const f=fixture({push:{command:{...command,receipt:hubReceipt},snapshot:hubSnapshot,controller:hubController},request:async path=>{
       if(path==='/api/automation')throw Error('supply must be interrupted by service_enter');
       if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20,agentMode:'AUTO_FARM_SUPPLY'}};
-      if(path.endsWith('/controller'))return hubController;
-      if(options?.method==='POST')return {};
-      if(path.includes('/commands/'))return {command:{...command,receipt:hubReceipt}};
-      return hubSnapshot;
     }});
-    assert.equal(await f.session.enter(kind,7,async()=>{films++;return 'ended';}),true);
-    assert.equal(f.session.state,'READY');assert.equal(waits,0);assert.equal(films,0);
+    assert.equal(await f.session.enter(kind,7,async()=>{films++;return 'ended';},{controllerHint:hubController}),true);
+    assert.equal(f.session.state,'READY');assert.equal(f.readbacks().length,0);assert.equal(films,0);
     assert.equal(f.posts().length,1);assert.equal(f.posts()[0].path,'/api/ro/agents/7/ownership/commands');
     assert.equal(JSON.parse(f.posts()[0].options.body).serviceKind,kind);
     assert.equal(f.requests.some(r=>r.path==='/api/automation'),false);
@@ -63,13 +75,13 @@ for(const kind of ['MERCHANT','REFINE','KAFRA','CARD_SYNTHESIS','JOB_CHANGE','AU
 }
 
 test('G8L-227 F1: cross-map supply submits service_enter immediately and still requires receipt and arrival',async()=>{
-  let waits=0,films=0;
-  const f=fixture({wait:async()=>{waits++;},request:async path=>{
+  let films=0;
+  const busy={...controller,liveStatus:{...controller.liveStatus,supplyPhase:'BUY_SUPPLIES',inCombat:true}};
+  const f=fixture({push:{command,snapshot,controller:busy},request:async path=>{
     if(path==='/api/automation')throw Error('unexpected stop');
-    if(path.endsWith('/controller'))return {...controller,liveStatus:{...controller.liveStatus,supplyPhase:'BUY_SUPPLIES',inCombat:true}};
   }});
-  assert.equal(await f.session.enter('MERCHANT',7,async()=>{films++;return 'ended';}),true);
-  assert.equal(waits,0);assert.equal(films,1);assert.equal(f.posts().length,1);
+  assert.equal(await f.session.enter('MERCHANT',7,async()=>{films++;return 'ended';},{controllerHint:busy}),true);
+  assert.equal(f.readbacks().length,0);assert.equal(films,1);assert.equal(f.posts().length,1);
   assert.equal(f.events.at(-1).state,'READY');
 });
 test('strict intent carries only serviceKind to Native; rejects client routing and invalid identity',()=>{
@@ -112,20 +124,25 @@ test('authoritative arrival still requires current map, revision, freshness and 
 test('arrival first waits for ended film; rapid clicks submit once',async()=>{
   const media=deferred(),f=fixture();const run=f.session.enter('MERCHANT',7,()=>media.promise);
   assert.equal(await f.session.enter('MERCHANT',7,()=>Promise.resolve('ended')),false);
-  await flush();assert.equal(f.session.state,'WAITING_MEDIA');assert.equal(f.posts().length,1);
-  media.resolve('ended');await run;assert.equal(f.session.state,'READY');
+  await flush();// the pushed CONFIRMED result is already in; the film still gates READY
+  assert.equal(f.session.state,'TRANSITION');assert.equal(f.events.some(e=>e.state==='READY'),false);assert.equal(f.posts().length,1);
+  media.resolve('ended');await run;assert.equal(f.session.state,'READY');assert.equal(f.readbacks().length,0);
   assert.deepEqual(JSON.parse(f.posts()[0].options.body),body);
 });
 test('media first stays loading until authoritative arrival; 202 is never ready',async()=>{
-  const gate=deferred();let polls=0;
-  const f=fixture({wait:()=>gate.promise,request:path=>path.includes('/commands/')&&polls++===0?{command:{...command,status:'ACCEPTED',receipt:null}}:undefined});
-  const run=f.session.enter('MERCHANT',7,async()=>'ended');await flush();assert.equal(f.session.state,'WAITING_ARRIVAL');
-  gate.resolve();await run;assert.equal(f.session.state,'READY');
+  const f=fixture({push:null,request:(_p,o)=>o?.method==='POST'?{command:{...command,status:'ACCEPTED',receipt:null}}:undefined});
+  const run=f.session.enter('MERCHANT',7,async()=>'ended');await flush();
+  // 202 / ACCEPTED is never ready: the session waits for the push, with no readback requests.
+  assert.equal(f.session.busy,true);assert.equal(f.session.state,'TRANSITION');assert.equal(f.events.some(e=>e.state==='READY'),false);
+  assert.equal(f.readbacks().length,0);assert.equal(f.requests.filter(r=>r.path.includes('/commands/')).length,0);
+  f.deliver(pushedResult);await run;assert.equal(f.session.state,'READY');assert.equal(f.readbacks().length,0);
 });
 test('stale arrival after film does not mount',async()=>{
-  let reads=0;const f=fixture({request:path=>path==='/api/merchant?view=state'&&++reads>1?{...snapshot,map:'wrong'}:undefined});
+  // The pushed projection names another map: it never satisfies the receipt, so the wait ends in a timeout, not READY.
+  const f=fixture({instantTimeout:true,push:{command,snapshot:{...snapshot,map:'wrong'},controller}});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
-  assert.equal(f.events.some(e=>e.state==='READY'),false);
+  assert.equal(f.events.at(-1).detail,'SERVICE_ENTRY_WAIT_TIMEOUT');
+  assert.equal(f.events.some(e=>e.state==='READY'),false);assert.equal(f.readbacks().length,0);
 });
 test('media failure never opens service and retry reuses the confirmed command',async()=>{
   const f=fixture();await f.session.enter('MERCHANT',7,async()=>'fallback');
@@ -142,7 +159,7 @@ test('100 parallel mixed-service calls share a single pending entry and media ru
   media.resolve('ended');assert.equal(await run,true);
 });
 test('early authoritative rejection still waits for the started film and does not cancel Native',async()=>{
-  const media=deferred(),f=fixture({request:path=>path.includes('/commands/')?{command:{...command,status:'REJECTED',reasonCode:'NO_ROUTE'}}:undefined});
+  const media=deferred(),f=fixture({push:{command:{...command,status:'REJECTED',reasonCode:'NO_ROUTE',receipt:null}}});
   const run=f.session.enter('MERCHANT',7,()=>media.promise);await flush();
   assert.equal(f.session.busy,true);assert.equal(f.events.some(x=>x.state==='ERROR'),false);
   media.resolve('ended');await run;assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'NO_ROUTE');
@@ -156,7 +173,7 @@ test('429 keeps identity because an identical request may already be queued',asy
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
 });
 test('failed arrival produces service error; explicit retry is a new intent after rejection',async()=>{
-  let reject=true;const f=fixture({request:path=>path.includes('/commands/')&&reject?{command:{...command,status:'REJECTED',reasonCode:'NO_ROUTE'}}:undefined});
+  let reject=true;const f=fixture({push:()=>reject?{command:{...command,status:'REJECTED',reasonCode:'NO_ROUTE',receipt:null}}:pushedResult});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
   assert.equal(f.storage.getItem('service-entry-pending-7'),null);
   reject=false;await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');
@@ -172,11 +189,12 @@ test('lost pre-admission POST replays same persisted ID and body once on 404',as
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');assert.equal(f.posts().length,1);
   assert.deepEqual(JSON.parse(f.posts()[0].options.body),body);
 });
-test('detached session never mounts or sends cancellation; restored session polls same ID',async()=>{
+test('detached session never mounts or sends cancellation; restored session reads the same ID once, no polling',async()=>{
   const media=deferred(),f=fixture();const run=f.session.enter('MERCHANT',7,()=>media.promise);await flush();
   f.session.detach();media.resolve('ended');await run;assert.equal(f.events.some(e=>e.state==='READY'),false);
   const restored=fixture({storage:f.storage});await restored.session.enter('MERCHANT',7,async()=>'ended');
   assert.equal(restored.session.state,'READY');assert.equal(restored.posts().length,0);
+  assert.equal(restored.requests.filter(r=>r.path.includes('/commands/')).length,1);assert.equal(restored.readbacks().length,0);
   assert.ok([...f.requests,...restored.requests].every(r=>!r.options||JSON.parse(r.options.body).action==='service_enter'));
 });
 test('storage failure prevents POST, while stale admission permits refreshed retry',async()=>{
@@ -194,8 +212,10 @@ test('pending identity cannot be replaced by another service or corrupted stored
 test('READY clears the stored entry so a reload or another service starts fresh (G8L-86)',async()=>{
   const f=fixture();await f.session.enter('MERCHANT',7,async()=>'ended');
   assert.equal(f.session.state,'READY');assert.equal(f.storage.getItem('service-entry-pending-7'),null);
-  const reloaded=fixture({storage:f.storage});await reloaded.session.enter('REFINE',7,async()=>'ended');
-  assert.equal(reloaded.posts().length,1);assert.equal(JSON.parse(reloaded.posts()[0].options.body).serviceKind,'REFINE');
+  // The pushed result must belong to the new REFINE intent, otherwise it is (correctly) never accepted.
+  const refineResult={command:{...command,receipt:{...receipt,serviceKind:'REFINE'}},snapshot:{...snapshot,services:snapshot.shops},controller};
+  const reloaded=fixture({storage:f.storage,push:refineResult});await reloaded.session.enter('REFINE',7,async()=>'ended');
+  assert.equal(reloaded.session.state,'READY');assert.equal(reloaded.posts().length,1);assert.equal(JSON.parse(reloaded.posts()[0].options.body).serviceKind,'REFINE');
 });
 test('READY refresh revalidates original command and current readback with no POST or film',async()=>{
   const f=fixture();await f.session.enter('MERCHANT',7,async()=>'ended');
@@ -203,59 +223,78 @@ test('READY refresh revalidates original command and current readback with no PO
   const restored=fixture({storage:f.storage});let films=0;
   assert.equal(await restored.session.enter('MERCHANT',7,async()=>{films++;return 'ended';},{restore:true}),true);
   assert.equal(restored.posts().length,0);assert.equal(films,0);
-  assert.equal(restored.requests.filter(r=>r.path==='/api/merchant?view=state').length,2);
-  assert.equal(restored.requests.some(r=>r.path.endsWith(`/commands/${commandId}`)),true);
+  assert.equal(restored.readbacks().length,0);
+  assert.equal(restored.requests.filter(r=>r.path.endsWith(`/commands/${commandId}`)).length,1);
 });
 test('settled restore cannot POST on missing receipt or bypass changed character/owner/revision/map',async()=>{
   for(const failure of ['missing','character','owner','revision','map']){
     const storage=store();storage.setItem('service-entry-ready-7',JSON.stringify(intent));
-    const f=fixture({storage,request:path=>{
+    const pushed={character:{command:{...command,charId:8},snapshot,controller},
+      owner:{command,snapshot,controller:{...controller,controller:'CLIENT'}},
+      revision:{command,snapshot:{...snapshot,revision:20},controller},
+      map:{command,snapshot:{...snapshot,map:'prontera'},controller}}[failure];
+    const f=fixture({storage,instantTimeout:true,push:pushed??null,request:path=>{
       if(path.includes('/commands/')&&failure==='missing')throw Object.assign(Error('missing'),{status:404});
-      if(path.includes('/commands/')&&failure==='character')return {command:{...command,charId:8}};
-      if(path.endsWith('/controller')&&failure==='owner')return {...controller,controller:'CLIENT'};
-      if(path==='/api/merchant?view=state'&&failure==='revision')return {...snapshot,revision:20};
-      if(path==='/api/merchant?view=state'&&failure==='map')return {...snapshot,map:'prontera'};
     }});
     await f.session.enter('MERCHANT',7,async()=>'ended',{restore:true});
     assert.equal(f.session.state,'ERROR',failure);assert.equal(f.posts().length,0,failure);
-    assert.equal(f.events.some(e=>e.state==='READY'),false,failure);
+    assert.equal(f.events.some(e=>e.state==='READY'),false,failure);assert.equal(f.readbacks().length,0,failure);
   }
 });
 test('cross-map pending refresh keeps original commandId, full transition and authoritative arrival gates',async()=>{
   const storage=store();storage.setItem('service-entry-pending-7',JSON.stringify({...intent,presentation:'FULL'}));let films=0;
   const hubReceipt={...receipt,targetMap:'g8l_hub',originMap:'prontera',entryMode:'CROSS_MAP'};
   const hubSnapshot={...snapshot,map:'g8l_hub',shops:[{npcName:receipt.npcName,targetMap:'g8l_hub'}]};
-  const f=fixture({storage,request:path=>path.includes('/commands/')?{command:{...command,receipt:hubReceipt}}:
-    path==='/api/merchant?view=state'?hubSnapshot:path.endsWith('/controller')?{...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}}:undefined});
+  const f=fixture({storage,push:{command:{...command,receipt:hubReceipt},snapshot:hubSnapshot,controller:{...controller,liveStatus:{...controller.liveStatus,map:'g8l_hub'}}}});
   assert.equal(await f.session.enter('MERCHANT',7,async()=>{films++;return 'ended';},{restore:true}),true);
-  assert.equal(f.posts().length,0);assert.equal(films,1);
+  assert.equal(f.posts().length,0);assert.equal(films,1);assert.equal(f.readbacks().length,0);
   assert.equal(f.requests.some(r=>r.path.endsWith(`/commands/${commandId}`)),true);
 });
 test('fresh restoration refuses unavailable or foreign controller before command admission',async()=>{
-  for(const change of [{available:false},{charId:8},{controller:'CLIENT'},{liveStatus:{...controller.liveStatus,fresh:false}}]){
-    const f=fixture({request:path=>path.endsWith('/controller')?{...controller,...change}:undefined});
-    await f.session.enter('MERCHANT',7,async()=>'ended',{restore:true});
-    assert.equal(f.posts().length,0);assert.equal(f.events.at(-1).detail,'SERVICE_CONTROLLER_UNAVAILABLE');
+  // The rendered controller is the only input (no /controller read exists any more); none at all is also refused.
+  for(const hint of [...[{available:false},{charId:8},{controller:'CLIENT'},{liveStatus:{...controller.liveStatus,fresh:false}}].map(change=>({...controller,...change})),null]){
+    const f=fixture();
+    await f.session.enter('MERCHANT',7,async()=>'ended',{restore:true,controllerHint:hint});
+    assert.equal(f.posts().length,0);assert.equal(f.events.at(-1).detail,'SERVICE_CONTROLLER_UNAVAILABLE');assert.equal(f.readbacks().length,0);
   }
 });
+const stopId='223e4567-e89b-42d3-a456-426614174001';
+const idleController={charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,agentMode:'PERSISTENT_IDLE',revision:31};
+const stopQueued={charId:7,commandId:stopId,action:'stop_farm',status:'QUEUED'};
 test('SERVICE_FAILED is released by the player stop command before a fresh entry (G8L-86)',async()=>{
-  let mode='SERVICE_FAILED',revision=30;
-  const f=fixture({request:(path,options)=>{
+  let mode='SERVICE_FAILED',revision=30,f;const ids=[stopId,commandId];
+  f=fixture({newId:()=>ids.shift(),request:(path,options)=>{
     if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision,agentMode:mode}};
-    if(path==='/api/automation'){assert.equal(JSON.parse(options.body).action,'stop');mode='PERSISTENT_IDLE';revision=31;return {command:{status:'QUEUED'}};}
+    if(path==='/api/automation'){assert.equal(JSON.parse(options.body).action,'stop');mode='PERSISTENT_IDLE';revision=31;
+      // The settled projection arrives as the pushed stop result, never as a re-read of ownership.
+      f.deliver({command:{...stopQueued,status:'CONFIRMED',resultingRevision:31},controller:idleController});
+      return {command:stopQueued};}
   }});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'READY');
   const posts=f.posts();assert.equal(posts[0].path,'/api/automation');
   const entry=JSON.parse(posts[1].options.body);assert.equal(entry.action,'service_enter');assert.equal(entry.expectedRevision,31);
+  assert.equal(f.requests.filter(r=>r.path.endsWith('/ownership')).length,1);assert.equal(f.readbacks().length,0);
 });
 test('SERVICE_FAILED that does not release stops with a service error and no entry',async()=>{
-  const f=fixture({request:path=>{
+  const ids=[stopId,commandId];
+  const f=fixture({newId:()=>ids.shift(),instantTimeout:true,push:null,request:path=>{
     if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:30,agentMode:'SERVICE_FAILED'}};
-    if(path==='/api/automation')return {command:{status:'QUEUED'}};
+    if(path==='/api/automation')return {command:stopQueued};
   }});
   await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
   assert.equal(f.events.at(-1).detail,'SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
   assert.equal(f.posts().filter(p=>p.path.includes('/ownership/commands')).length,0);
+});
+// G8L-211: without a pushed result nothing can complete the entry. It must say so, keep the identity and never poll.
+test('no pushed result: explicit SERVICE_ENTRY_WAIT_TIMEOUT, identity kept, never READY, no readback requests',async()=>{
+  for(const channel of [true,false]){
+    const f=fixture({push:null,channel,instantTimeout:true});
+    assert.equal(await f.session.enter('MERCHANT',7,async()=>'ended'),false);
+    assert.equal(f.events.some(e=>e.state==='READY'),false);assert.ok(f.events.some(e=>e.state==='WAITING_ARRIVAL'));
+    assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'SERVICE_ENTRY_WAIT_TIMEOUT');
+    assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId,commandId);
+    assert.equal(f.posts().length,1);assert.equal(f.readbacks().length,0);
+  }
 });
 class Video extends EventTarget {
   constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;}
@@ -356,7 +395,8 @@ test('existing API admission handles service_enter before generic NPC payload pa
   const a=source.indexOf('async function getOwnershipCommand('),b=source.indexOf('\nfunction buildAgentCommandInsertSql',a);// G8L-242 (PR #126, 79ad7b27) inserted buildAgentCommandInsertSql between getOwnershipCommand and queueOwnershipCommand; end the slice there so only getOwnershipCommand is evaluated
   const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
     sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false,
-    AUCTION_ACTIONS,isGachaAction,worldTree:createWorldTreeServer({HttpError:Error})});
+    AUCTION_ACTIONS,isGachaAction,worldTree:createWorldTreeServer({HttpError:Error}),
+    stateSseBroker:{clearWake(){}}});// G8L-211: a ended command clears its push wake hint
   return fn({characterId:7,accountId:8},7,commandId).then(c=>assert.deepEqual(JSON.parse(JSON.stringify(c.receipt)),receipt));
 });
 function http(range,method='GET',pathname=SERVICE_FILM,extra={}){

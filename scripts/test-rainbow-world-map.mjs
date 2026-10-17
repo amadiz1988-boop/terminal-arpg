@@ -57,10 +57,12 @@ test('gray wolf current generator accepts pinned Native coordinate-free rows',()
 const G111B_PUBLIC_ERROR_CODES=["    // G111b: farm activation contract codes; the Browser maps them to player text.",
  "    'ATTACK_SKILL_',","    'PROFILE_',","    'HP_POTION_',","    'SELF_RECOVERY_SKILL',","    'SUPPLY_',","    'farm_relocation_in_progress',"];
 // G112 changes Dashboard supply/manual travel; its behavior is covered by the
-// G112 function tests. These unchanged presentation and identity modules retain
-// the accepted baseline, including animation duration.
-test('unchanged presentation and identity restore modules remain at accepted base 78dc',()=>{
- for(const file of ['ops/ro-stack/dashboard/world-map-teleport-presentation.mjs','ops/ro-stack/dashboard/service-entry-session.mjs','ops/ro-stack/dashboard/service-entry.mjs']){
+// G112 function tests. The unchanged presentation module retains the accepted
+// baseline, including animation duration. service-entry-session.mjs and
+// service-entry.mjs were deliberately rewritten (G8L-211 push-based, no polling)
+// and are covered by test-service-entry-*.mjs, so they are no longer pinned.
+test('unchanged presentation module remains at accepted base 78dc',()=>{
+ for(const file of ['ops/ro-stack/dashboard/world-map-teleport-presentation.mjs']){
   let base=execFileSync('git',['show',`78dc7ccb278d23ebb27a51db92ff004067c2804f:${file}`],{encoding:'utf8'}).replace(/\r\n/g,'\n');
   if(file==='ops/ro-stack/dashboard.mjs'){
    const anchor="    'LEGACY_OPENKORE_MIGRATION_REQUIRED',\n";
