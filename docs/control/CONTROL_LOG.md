@@ -1,3 +1,7 @@
+## 2026-10-18 00:53:34 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #268 MERGED → 6eacca39d65316e28929c324a9b9fe89d92872ef
+
+head 05f2c023e7596ff6eb4bc27a4445b32938f44061（--match-head-commit）。
+
 ## 2026-10-18 00:53:21 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #268 @ 05f2c023e7596ff6eb4bc27a4445b32938f44061
 
 連線與通訊鐵律寫進開發規則：agents-connection.md 12 條＋允許例外＋做事順序；AGENTS.md 優先適用段與索引；CLAUDE.md 匯入；三輪審查 CLEAN
