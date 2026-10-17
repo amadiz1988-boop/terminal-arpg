@@ -11402,7 +11402,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     markExperienceAuthoritative(experienceTrace);
     if (action === 'use' && Number(before?.itemId) === 601)
       playCombatSound('flyWing', 0, '', 0, 0.72);
-    // P-EQUIP: every slot takes the pushed bag generation; an older one makes the next action stale_inventory.
+    // P-EQUIP: every slot takes the pushed bag generation (observed value sync; since Native #66 equip/use/card check the slot, not gen).
     const generation = after?.inventoryGeneration ?? latestLive?.inventoryGeneration;
     if (Number.isInteger(generation))
       inventoryItems = inventoryItems.map((item) => ({ ...item, inventoryGeneration: generation }));

@@ -5,10 +5,10 @@
   const SUPPLY_LABEL = '補給中';
 
   // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes. The server read model
-  // imports this file for the same two functions. Native slot (persistent_agent_notify.hpp item_json): i index,
-  // id nameid, n amount, plus only when non-zero rf refine, at attribute (rAthena: broken flag), b bound type,
-  // eq worn position mask (struct item.equip), c cards. Absent means 0, so every derived field is written on each
-  // slot; a delta that drops eq is an unequip.
+  // imports this file for the same two functions. Native slot (persistent_agent_notify.hpp item_json, the only writer):
+  // i index, id nameid, n amount and, since Native #67, always eq worn position mask (struct item.equip); rf refine,
+  // at attribute (rAthena: broken flag), b bound type, c cards, o options only when non-zero. Absent means 0 (an older
+  // map omits eq at 0) and a slot object replaces the whole slot, so every derived field is written on each slot.
   const equipSlotBits = [
     [1024, 'costumeHeadTop'], [2048, 'costumeHeadMid'], [4096, 'costumeHeadLow'], [8192, 'costumeGarment'],
     [256, 'headTop'], [512, 'headMid'], [1, 'headLow'], [2, 'rightHand'], [4, 'garment'], [8, 'accessoryRight'],
@@ -16,12 +16,13 @@
   ];
   const equipSlotOf = mask => equipSlotBits.find(([bit]) => (Number(mask) & bit) !== 0)?.[1] ?? 'unknown';
   // catalog: {category, equipTarget} from the item catalog (server only); the browser keeps what /api/state gave.
+  // equipTarget is the catalog equip mask, else the worn mask (as serverAgentInventoryItems).
   function nativeSlot(item, generation, catalog) {
     const equipMask = Number(item.eq ?? 0);
     const out = {...item, inventoryIndex: item.i ?? item.inventoryIndex, itemId: item.id ?? item.itemId,
       amount: item.n ?? item.amount, inventoryGeneration: generation, equipped: equipMask !== 0, equipMask,
       refine: Number(item.rf ?? 0), cardIds: Array.isArray(item.c) ? item.c.map(Number) : []};
-    if (catalog) Object.assign(out, {category: catalog.category, equipTarget: Number(catalog.equipTarget ?? 0),
+    if (catalog) Object.assign(out, {category: catalog.category, equipTarget: Number(catalog.equipTarget ?? equipMask),
       usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'});
     return out;
   }
@@ -29,6 +30,8 @@
   // that follow take them from here and the rows keep their class (reconnect, map change, teleport).
   const catalogKeys = ['category', 'name', 'aegisName', 'usable', 'equippable', 'mergeable', 'equipTarget', 'slots'];
   const itemCatalog = new Map();
+  const nativeSlotKeys = ['i', 'id', 'n', 'eq', 'rf', 'at', 'b', 'c', 'o'];
+  const withoutNativeSlot = item => Object.fromEntries(Object.entries(item).filter(([key]) => !nativeSlotKeys.includes(key)));
   // equip:[[pos,nameid,refine],...] -> equipment entries; the bag slot worn at exactly pos lends its identity.
   function nativeEquipment(worn, inventory = []) {
     return worn.filter(Array.isArray).map(([pos, itemId, refine]) => {
@@ -117,7 +120,7 @@
       for (const item of f.inv.d) {
         const slot = nativeSlot(item, f.inv.gen), index = slot.inventoryIndex;
         if (slot.amount === 0) slots.delete(index);
-        else slots.set(index, { ...itemCatalog.get(Number(slot.itemId)), ...(old.get(index)?.itemId === slot.itemId ? old.get(index) : {}), ...slot });
+        else slots.set(index, { ...itemCatalog.get(Number(slot.itemId)), ...(old.get(index)?.itemId === slot.itemId ? withoutNativeSlot(old.get(index)) : {}), ...slot });
       }
       out.inventoryGeneration = f.inv.gen;
       out.inventory = [...slots.values()].map(item => ({ ...item, inventoryGeneration: f.inv.gen }));

@@ -28,7 +28,8 @@ function constant(text, name, shape = '\\[') {
 }
 const line = (text, prefix) => text.split(/\r?\n/).find((row) => row.startsWith(prefix)) ?? assert.fail(prefix);
 
-// Native item_json samples (persistent_agent_notify.hpp): rf/at/b/eq/c only when non-zero.
+// Native item_json samples (persistent_agent_notify.hpp): since #67 eq is always sent (an older map omits it at 0);
+// rf/at/b/c only when non-zero. Absent = 0; a slot object replaces the whole slot.
 const GEN = 41, CID = 150069;
 const TABLE = [
   { slot: { i: 2, id: 1201, n: 1 }, category: 'equipment',
@@ -187,7 +188,7 @@ test('equipTarget: the catalog equip mask, else the worn mask, on /api/state and
   assert.deepEqual(plain(api.map((item) => item.equipTarget)), [2, 8192, 16]);
 });
 
-test('browser project() maps the same table, and a delta without eq is an unequip', () => {
+test('browser project() maps the same table, and an old map delta without eq is an unequip', () => {
   const { project } = stateDelta();
   const full = project({ inv: { gen: GEN, d: TABLE.map((row) => row.slot) }, equip: WORN }, CID, null, true, 'e1');
   for (const row of TABLE) {

@@ -6949,9 +6949,10 @@ function indexedCatalogEntry(itemId) {
 function catalogEntry(itemId) {
   return inventoryCatalog[itemId] ?? equipmentCatalog[itemId] ?? indexedCatalogEntry(itemId);
 }
-// G8L-211 P-EQUIP: catalog class and equip target of a pushed Native slot (as serverAgentInventoryItems).
+// G8L-211 P-EQUIP: catalog class and equip target of a pushed Native slot. No catalog equip mask: nativeSlot falls
+// back to the worn mask, the serverAgentInventoryItems rule.
 function pushedItemCatalog(itemId) {
-  return {category: catalogEntry(itemId)?.category ?? 'etc', equipTarget: Number(resolveItemAsset(itemId)?.equipMask ?? 0)};
+  return {category: catalogEntry(itemId)?.category ?? 'etc', equipTarget: resolveItemAsset(itemId)?.equipMask};
 }
 const noviceOnlyEquipmentIds = new Set([1243, 2112, 2352, 2414, 2510, 5055]);
 const noviceEquipmentJobIds = new Set([0, 23, 4190]);
