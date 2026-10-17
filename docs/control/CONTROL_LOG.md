@@ -1,3 +1,13 @@
+## 2026-10-17 11:03:35 +08:00 | 完成（RESULT #230）| G8L-211 C-1 世界地圖傳送遮罩最多 3 秒 已合併
+- 執行者：桌面 Claude 專案管家 model=claude-opus-5-5。
+- Linear 任務：G8L-211。
+- 結果：PR #230 以 merge commit 合進 main。main 34753a62c07b653afa94321691b1da9ef9b6557e → 93eb87c35a89aa645f033c9688241010bc1f726d（parents 34753a62 + 135a14bed，tree 34969b02 = PR head tree）。推送前 ls-remote 核對 main／head SHA 一致，推送後 ls-remote main = 93eb87c3。
+- MERGE START：control-log 70f8a223。審查與測試證據同該筆。
+- 部署：無。#222、#230 都已在 main，都還沒部署（正式機三關：審查 PASS 已有；真 Native 重連、g211-measure 雙向測試未跑）。
+- 已知既有失敗（非本 PR）：test-world-map-teleport-presentation、test-rainbow-world-map 各 1 項，origin/main 原本就失敗。
+- 下一步：#216 從新 main 整合；#176 盤點 tools/g211-latency 是否和 g211-measure 重複。
+- 待決策：部署時機。
+
 ## 2026-10-17 10:35:49 +08:00 | 開始（MERGE START #230）| G8L-211 C-1 世界地圖傳送遮罩最多 3 秒
 - 執行者：桌面 Claude 專案管家 model=claude-opus-5-5（使用者 2026-10-17 授權管家自行合併；本次使用者指示「先修 MINOR-1、再審、乾淨才合併」）。
 - Linear 任務：G8L-211。
