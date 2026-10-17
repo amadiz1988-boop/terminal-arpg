@@ -6,16 +6,28 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { classify } from './ci-change-classifier.mjs';
 import { LIMITS, checkRegistry, run, scanRepo, toRegistryEntries } from './check-flow-registry.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TODAY = '2026-10-17';
+// The UNTRIAGED ceiling this PR shipped with. LIMITS.untriagedMax may only go down from here; raising it fails this file.
+const UNTRIAGED_CEILING_AT_INTRODUCTION = 354;
 
 const FILES = {
   'ops/ro-stack/dashboard.mjs': `import './state-sse.mjs';
 import './pa-notify-relay.mjs';
 import './persistent-agent/command-wakeup.mjs';
+import { directLoopbackRequest } from './dashboard-local.mjs';
+import './dashboard/admin-rescue.mjs';
+function loopbackRequest(request) {
+  return directLoopbackRequest(request);
+}
 export function handle(request, url) {
+  if (url.pathname === '/api/internal/probe') {
+    if (!loopbackRequest(request)) return 404;
+    return 'ok';
+  }
   // if (url.pathname === '/api/commented-out') return 1;
   if (request.method === 'GET' && url.pathname === '/api/ping') return 'pong';
   if (url.pathname.match(/^\\/api\\/items\\/(\\d+)$/)) return 'item';
@@ -23,24 +35,39 @@ export function handle(request, url) {
 }
 setInterval(() => heartbeat(), 5000);
 `,
+  'ops/ro-stack/dashboard-local.mjs': `export function directLoopbackRequest(request) {
+  if (request.socket.remoteAddress !== '127.0.0.1') return false;
+  return !Object.keys(request.headers).some((name) => name.startsWith('cf-'));
+}
+`,
+  'ops/ro-stack/dashboard/admin-rescue.mjs': `import { lifecycleRoute } from './test-character-lifecycle.mjs';
+export const rescue = (url) => lifecycleRoute(url);
+`,
+  'ops/ro-stack/dashboard/test-character-lifecycle.mjs': `export const lifecycleRoute = (url) => url.pathname === '/api/admin/test-fixture/lifecycle';
+`,
   'ops/ro-stack/state-sse.mjs': `export const send = (type) => encodeSseEvent({ event: 'full', data: {} }) + encodeSseEvent({ event: 'heartbeat', data: {} });
 `,
   'ops/ro-stack/pa-notify-relay.mjs': `export function onLine(line, event) {
   if (line === 'PONG') return;
   if (event.t === 'full') return 1;
+  if (['reset'].includes(event.t)) return 2;
 }
 `,
   'ops/ro-stack/persistent-agent/command-wakeup.mjs': `export const wake = (socket) => socket.send('PA_WAKE_V1', 1, '127.0.0.1');
 `,
   'ops/ro-stack/dashboard/app.js': `const stream = new EventSource('/api/state-stream');
 stream.addEventListener('full', () => {});
+stream.addEventListener('heartbeat', () => {});
 document.addEventListener('click', () => {});
+panel.dispatchEvent(new CustomEvent('panel-ready'));
+panel.addEventListener('panel-ready', () => {});
 fetch('/api/preferences', { method: 'POST' });
 setInterval(() => tickClock(), 1000);
 setTimeout(() => closeDialog(), 300);
 `,
   'ops/ro-stack/tests/test-ignored.mjs': `fetch('/api/never-scanned');\nsetInterval(() => {}, 1);\n`,
   'native/src/map/persistent_agent_notify.hpp': `publish(cid, frame(cid, aid, "full", seq, ts, "imm", reason, body));
+publish(cid, frame(cid, aid, "reset", seq, ts, "imm", reason, body));
 if (words[0] == "SUB") send_line(sub, "PONG");
 `,
   'native/src/char/char.cpp': `if(committed)pa_wake::notify_result(cid);\n`,
@@ -91,7 +118,9 @@ test('fixture inventory: every kind is found, tests/comments/DOM listeners are n
   assert.ok(!text.includes('never-scanned'), 'tests/ is excluded');
   assert.ok(!text.includes('commented-out'), 'comments are not code');
   assert.ok(!entries.some((e) => e.kind === 'sse-event' && e.key.includes('click')), 'DOM listeners are not SSE events');
-  assert.ok(!entries.some((e) => e.kind === 'client-timer' && e.key.includes('closeDialog')), 'a plain UI setTimeout is not a poll');
+  assert.ok(entries.some((e) => e.kind === 'client-timer' && e.key.startsWith('timeout::') && e.key.includes('closeDialog')), 'every setTimeout is registered, a UI one too');
+  assert.ok(!entries.some((e) => e.kind === 'sse-event' && e.key.includes('panel-ready')), 'a locally dispatched CustomEvent is not an SSE event');
+  assert.ok(entries.some((e) => e.kind === 'route' && e.file.endsWith('test-character-lifecycle.mjs')), 'an excluded-looking file imported by production code is scanned');
   assert.equal(checkRegistry({ entries, nativeSkipped }, registryFrom({ entries }), { today: TODAY }).ok, true);
 }));
 
@@ -112,14 +141,14 @@ test('client side: new endpoint, new call site on a known endpoint, new timer an
   assert.deepEqual(codes(verdict(root, { files: app("fetch('/api/preferences', { method: 'POST' });\n") })), ['UNREGISTERED_FLOW:client-call']);
   assert.deepEqual(codes(verdict(root, { files: app('setInterval(() => redraw(), 250);\n') })), ['UNREGISTERED_FLOW:client-timer']);
   assert.deepEqual(codes(verdict(root, { files: app('setTimeout(() => refreshPanel(), 900);\n') })), ['UNREGISTERED_FLOW:client-timer']);
-  assert.deepEqual(codes(verdict(root, { files: app("stream.addEventListener('mystery', () => {});\n") })), ['UNREGISTERED_FLOW:sse-event']);
+  assert.deepEqual(codes(verdict(root, { files: app("stream.addEventListener('mystery', () => {});\n") })), ['UNREGISTERED_FLOW:sse-event', 'SSE_ORPHAN:sse-event']);
   assert.deepEqual(codes(verdict(root, { files: app("const s2 = new EventSource('/api/other-stream');\n") })), ['UNREGISTERED_FLOW:client-call', 'UNREGISTERED_FLOW:client-call']);
 }));
 
 test('server side: new timer, new SSE event, new relay frame, new UDP datagram fail', () => withRepo({}, (root) => {
   assert.deepEqual(codes(verdict(root, { files: server('setTimeout(() => reread(), 100);\n') })), ['UNREGISTERED_FLOW:server-timer']);
   const sse = 'ops/ro-stack/state-sse.mjs';
-  assert.deepEqual(codes(verdict(root, { files: { [sse]: `${FILES[sse]}const x = encodeSseEvent({ event: 'surprise', data: {} });\n` } })), ['UNREGISTERED_FLOW:sse-event']);
+  assert.deepEqual(codes(verdict(root, { files: { [sse]: `${FILES[sse]}const x = encodeSseEvent({ event: 'surprise', data: {} });\n` } })), ['UNREGISTERED_FLOW:sse-event', 'SSE_ORPHAN:sse-event']);
   const relay = 'ops/ro-stack/pa-notify-relay.mjs';
   assert.deepEqual(codes(verdict(root, { files: { [relay]: `${FILES[relay]}if (event.t === 'command') return 2;\n` } })), ['UNREGISTERED_FLOW:relay-frame']);
   const wake = 'ops/ro-stack/persistent-agent/command-wakeup.mjs';
@@ -175,6 +204,88 @@ test('allow: needs reason and a G8L id, must still match something, and is cappe
   assert.deepEqual(codes(verdict(root, { files: {}, registry: allow() }, { check: limits })), ['ALLOW_STALE:route']);
 }));
 
+test('review #260 evasions fail: named-callback setTimeout loop, rAF/rIC loops, timed reload, a loader on a new trigger, any EventSource receiver', () => withRepo({}, (root) => {
+  const has = (result, code, kind) => result.problems.some((p) => p.code === code && p.kind === kind);
+  const cases = [
+    ['function loop() { tick(); setTimeout(loop, 3000); }\n', 'client-timer'],
+    ['function rvLoop(){ refreshCharacterPanel(); setTimeout(rvLoop, 3000); }\n', 'client-timer'],
+    ['function frameLoop() { requestAnimationFrame(frameLoop); }\n', 'client-timer'],
+    ['function idleLoop() { requestIdleCallback(idleLoop); }\n', 'client-timer'],
+    ['setTimeout(() => location.reload(), 5000);\n', 'client-timer'],
+    ['button.onclick = () => location.reload();\n', 'client-call'],
+    ["window.addEventListener('focus', () => refreshState());\n", 'client-call'],
+    ["window.addEventListener('focus', () => refreshState());\n", 'client-timer'],
+    ["document.addEventListener('visibilitychange', () => refresh());\n", 'client-call'],
+    ["function rvL(stateStream){ stateStream.addEventListener('rv260', () => {}); }\n", 'sse-event'],
+  ];
+  for (const [add, kind] of cases) assert.ok(has(verdict(root, { files: app(add) }), 'UNREGISTERED_FLOW', kind), `${kind} not caught: ${add}`);
+  const other = 'ops/ro-stack/dashboard/other-panel.mjs';
+  assert.ok(has(verdict(root, { files: { [other]: "export const bind = (source) => source.addEventListener('rv261', () => {});\n" } }), 'UNREGISTERED_FLOW', 'sse-event'), 'a stream handed to a file that never names EventSource');
+}));
+
+test('exclude: a test-* file imported by production code is scanned, and the registry cannot widen exclude', () => withRepo({}, (root) => {
+  const life = 'ops/ro-stack/dashboard/test-character-lifecycle.mjs';
+  const result = verdict(root, { files: { [life]: `${FILES[life]}export const hidden = (url) => url.pathname === '/api/admin/rv260-hidden';\n` } });
+  assert.ok(result.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === 'route' && p.key.includes('rv260-hidden')), JSON.stringify(result.problems));
+  const widened = verdict(root, { registry: (registry) => ({ ...registry, exclude: ['(^|/)dashboard\\.mjs$'] }) });
+  assert.ok(widened.problems.some((p) => p.code === 'EXCLUDE_IN_REGISTRY'), JSON.stringify(widened.problems));
+  const narrowed = verdict(root, { files: app("api('/api/zz');\n"), registry: (registry) => ({ ...registry, wrappers: [] }) });
+  assert.ok(narrowed.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.key.startsWith("api('/api/zz'")), 'registry wrappers can only add names');
+}));
+
+test('internal-guard: an /api/internal route or loopback helper that does not exclude cf-* fails', () => withRepo({}, (root) => {
+  assert.equal(verdict(root).ok, true, JSON.stringify(verdict(root).problems));
+  const unguarded = verdict(root, { files: server("export const x = (url) => { if (url.pathname === '/api/internal/leak') return 'open'; };\n") });
+  assert.ok(unguarded.problems.some((p) => p.code === 'INTERNAL_UNGUARDED' && p.key.includes('/api/internal/leak')), JSON.stringify(unguarded.problems));
+  const local = 'ops/ro-stack/dashboard-local.mjs';
+  const socketOnly = verdict(root, { files: { [local]: "export function directLoopbackRequest(request) {\n  return request.socket.remoteAddress === '127.0.0.1';\n}\n" } });
+  assert.ok(socketOnly.problems.some((p) => p.code === 'INTERNAL_GUARD_UNSAFE' && p.key === 'directLoopbackRequest'), JSON.stringify(socketOnly.problems));
+  assert.ok(socketOnly.problems.some((p) => p.code === 'INTERNAL_GUARD_UNSAFE' && p.key === 'loopbackRequest'), 'a helper that only delegates to an unsafe helper is unsafe');
+  assert.ok(socketOnly.problems.some((p) => p.code === 'INTERNAL_UNGUARDED' && p.key.includes('/api/internal/probe')));
+  const bypass = FILES['ops/ro-stack/dashboard.mjs'].replace('return directLoopbackRequest(request);', "return request.socket.remoteAddress === '127.0.0.1';");
+  assert.ok(verdict(root, { files: { 'ops/ro-stack/dashboard.mjs': bypass } }).problems.some((p) => p.code === 'INTERNAL_GUARD_UNSAFE' && p.key === 'loopbackRequest'));
+}));
+
+test('SSE pairing: a sent event nobody listens to (or the reverse) needs orphan:"reason"; Native aux types need a Native producer', () => withRepo({}, (root) => {
+  const sse = 'ops/ro-stack/state-sse.mjs';
+  const files = { [sse]: `${FILES[sse]}const y = encodeSseEvent({ event: 'lonely', data: {} });\n` };
+  const registerAll = (orphan) => (registry) => {
+    const rows = toRegistryEntries(scanRepo(root, { ...NATIVE(root), readText: (rel) => (rel in files ? files[rel] : readFileSync(join(root, rel), 'utf8')) }).entries, () => 'F001');
+    return { ...registry, entries: rows.map((e) => (e.key === 'send:lonely' && orphan !== undefined ? { ...e, orphan } : e)) };
+  };
+  assert.deepEqual(codes(verdict(root, { files, registry: registerAll() })), ['SSE_ORPHAN:sse-event']);
+  assert.deepEqual(codes(verdict(root, { files, registry: registerAll('') })), ['ORPHAN_REASON_MISSING:sse-event', 'SSE_ORPHAN:sse-event']);
+  assert.equal(verdict(root, { files, registry: registerAll('kept for the admin tool, G8L-211') }).ok, true);
+  const hpp = 'native/src/map/persistent_agent_notify.hpp';
+  const noProducer = { [hpp]: FILES[hpp].replace('publish(cid, frame(cid, aid, "reset", seq, ts, "imm", reason, body));\n', '') };
+  const result = verdict(root, { files: noProducer, registry: (registry) => ({ ...registry, entries: registry.entries.filter((e) => e.key !== 'frame:reset') }) });
+  assert.deepEqual(codes(result), ['SSE_ORPHAN:relay-frame'], JSON.stringify(result.problems));
+  const skipped = scanRepo(root, { readText: (rel) => (rel in noProducer ? noProducer[rel] : readFileSync(join(root, rel), 'utf8')) });
+  assert.equal(checkRegistry(skipped, registryFrom(scanRepo(root, NATIVE(root))), { today: TODAY }).ok, true, 'without NATIVE_REPO the producer check is skipped');
+}));
+
+test('the UNTRIAGED ceiling is tight and may only go down; flows without code rows are listed', () => withRepo({}, (root) => {
+  assert.ok(LIMITS.untriagedMax <= UNTRIAGED_CEILING_AT_INTRODUCTION, `LIMITS.untriagedMax was raised to ${LIMITS.untriagedMax}`);
+  const slack = verdict(root, {}, { check: { tight: true, limits: { untriagedMax: 3, allowMax: 0 } } });
+  assert.deepEqual(codes(slack), ['UNTRIAGED_CEILING_SLACK:'], 'a ceiling above the real count must be lowered');
+  const reg = JSON.parse(readFileSync(join(REPO, 'docs/g211/flow-registry.json'), 'utf8'));
+  const counted = reg.entries.filter((e) => e.flow === 'UNTRIAGED').reduce((n, e) => n + (e.n ?? 1), 0);
+  assert.equal(LIMITS.untriagedMax, counted, 'LIMITS.untriagedMax equals the UNTRIAGED rows in the committed registry');
+  mkdirSync(join(root, 'docs/g211'), { recursive: true });
+  const registry = registryFrom(scanRepo(root, NATIVE(root)), { flows: [{ id: 'F001' }, { id: 'F002' }, { id: 'F003' }] });
+  writeFileSync(join(root, 'docs/g211/flow-registry.json'), JSON.stringify(registry));
+  const env = { NATIVE_REPO: join(root, 'native') };
+  const out = run({ root, args: [], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0 } });
+  assert.match(out.out, /WARN 2 flows have no code rows yet: F002, F003/);
+  const json = JSON.parse(run({ root, args: ['--json'], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0 } }).out);
+  assert.deepEqual(json.flowsWithoutEntries, ['F002', 'F003']);
+}));
+
+test('CI: a PR that only touches docs/g211/flow-registry.json still runs the full CI (the guard)', () => {
+  assert.equal(classify(['docs/g211/flow-registry.json']).mode, 'full');
+  assert.equal(classify(['docs/g211/flow-registry.md', 'docs/g211/flow-registry.json']).mode, 'full');
+});
+
 test('this repo: the committed registry matches the code (the CI gate)', () => {
   const { code, out } = run({ root: REPO, args: [], env: {} });
   assert.equal(code, 0, out);
@@ -193,6 +304,13 @@ test('mutation on this repo: an extra unregistered route / fetch / timer / SSE e
     ['ops/ro-stack/dashboard.mjs', '\nsetInterval(() => poll(), 777);\n', 'server-timer'],
     ['ops/ro-stack/state-sse.mjs', "\nconst zz = encodeSseEvent({ event: 'zz_unregistered', data: {} });\n", 'sse-event'],
     ['ops/ro-stack/persistent-agent/command-wakeup.mjs', "\nexport const zz = 'PA_ZZ_V9';\n", 'udp'],
+    ['ops/ro-stack/dashboard/app.js', '\nfunction zzLoop(){ refreshCharacterPanel(); setTimeout(zzLoop, 3000); }\n', 'client-timer'],
+    ['ops/ro-stack/dashboard/app.js', "\nwindow.addEventListener('focus', () => refreshState());\n", 'client-call'],
+    ['ops/ro-stack/dashboard/app.js', '\nsetTimeout(() => location.reload(), 5000);\n', 'client-timer'],
+    ['ops/ro-stack/dashboard/app.js', '\nfunction zzRaf(){ requestAnimationFrame(zzRaf); }\n', 'client-timer'],
+    ['ops/ro-stack/dashboard/app.js', '\nfunction zzIdle(){ requestIdleCallback(zzIdle); }\n', 'client-timer'],
+    ['ops/ro-stack/dashboard/app.js', "\nfunction zzL(stateStream){ stateStream.addEventListener('zz260', () => {}); }\n", 'sse-event'],
+    ['ops/ro-stack/dashboard/test-character-lifecycle.mjs', "\nexport const zzPath = '/api/admin/zz260-hidden';\n", 'route'],
   ];
   for (const [rel, add, kind] of cases) {
     const result = mutate(rel, add);
@@ -206,7 +324,7 @@ test('CLI: --json carries result/firstBrokenLayer/unexpected, --print-inventory 
   const registry = registryFrom(scanRepo(root, NATIVE(root)));
   writeFileSync(join(root, 'docs/g211/flow-registry.json'), JSON.stringify(registry));
   const env = { NATIVE_REPO: join(root, 'native') };
-  const good = run({ root, args: ['--json'], env, today: TODAY });
+  const good = run({ root, args: ['--json'], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0 } });
   assert.equal(good.code, 0, good.out);
   assert.deepEqual(JSON.parse(good.out).unexpected, []);
   assert.equal(JSON.parse(good.out).result, 'PASS');
@@ -214,7 +332,7 @@ test('CLI: --json carries result/firstBrokenLayer/unexpected, --print-inventory 
   assert.equal(inventory.code, 0);
   assert.ok(inventory.out.trim().split('\n').length > 5);
   writeFileSync(join(root, 'ops/ro-stack/dashboard.mjs'), `${FILES['ops/ro-stack/dashboard.mjs']}if (url.pathname === '/api/cli-new') {}\n`);
-  const bad = run({ root, args: ['--json'], env, today: TODAY });
+  const bad = run({ root, args: ['--json'], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0 } });
   assert.equal(bad.code, 1);
   const parsed = JSON.parse(bad.out);
   assert.equal(parsed.result, 'FAIL');
