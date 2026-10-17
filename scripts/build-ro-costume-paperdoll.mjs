@@ -136,21 +136,34 @@ const readSource = (source, grfPath) => {
   return existsSync(file) ? readFileSync(file) : null;
 };
 
+// Sorted, de-duplicated, at most `max` entries per GrfCL call (the per-call cap
+// stays; the whole pool is just several calls in a row).
+export function extractBatches(paths, max) {
+  const sorted = [...new Set(paths)].sort();
+  const batches = [];
+  for (let i = 0; i < sorted.length; i += max) batches.push(sorted.slice(i, i + max));
+  return batches;
+}
+
 function extract(args, paths, label) {
-  const need = [...new Set(paths)].filter((p) => !existsSync(sourceFile(args.source, p))).sort();
-  if (!need.length) return { requested: 0 };
-  if (need.length > args.maxExtract) throw cap(`extract(${label})`, need.length, args.maxExtract);
+  const need = paths.filter((p) => !existsSync(sourceFile(args.source, p)));
+  const batches = extractBatches(need, args.maxExtract);
+  if (!batches.length) return { requested: 0 };
   mkdirSync(args.source, { recursive: true });
-  const list = join(args.source, `.extract-${label}.txt`);
-  const result = join(args.source, `.extract-${label}.tsv`);
-  writeFileSync(list, need.join('\n') + '\n');
-  const run = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-    join(repo, 'scripts', 'extract-ro-costume-sprites.ps1'), '-ListFile', list, '-OutDir', args.source,
-    '-ResultFile', result, '-ClientDir', args.clientDir, '-MaxFiles', String(args.maxExtract)],
-  { encoding: 'utf8', timeout: 30 * 60_000, maxBuffer: 16 * 1024 * 1024 });
-  if (run.status !== 0) throw new Error(`EXTRACT_FAILED ${label}: ${run.stderr || run.stdout}`);
-  const rows = readFileSync(result, 'utf8').trim().split(/\r?\n/).map((line) => line.split('\t'));
-  return { requested: need.length, missing: rows.filter((r) => r[1] === 'MISSING').length,
+  const rows = [];
+  batches.forEach((batch, n) => {
+    const tag = batches.length > 1 ? `${label}-${n + 1}` : label;
+    const list = join(args.source, `.extract-${tag}.txt`);
+    const result = join(args.source, `.extract-${tag}.tsv`);
+    writeFileSync(list, batch.join('\n') + '\n');
+    const run = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+      join(repo, 'scripts', 'extract-ro-costume-sprites.ps1'), '-ListFile', list, '-OutDir', args.source,
+      '-ResultFile', result, '-ClientDir', args.clientDir, '-MaxFiles', String(args.maxExtract)],
+    { encoding: 'utf8', timeout: 30 * 60_000, maxBuffer: 16 * 1024 * 1024 });
+    if (run.status !== 0) throw new Error(`EXTRACT_FAILED ${tag}: ${run.stderr || run.stdout}`);
+    rows.push(...readFileSync(result, 'utf8').trim().split(/\r?\n/).map((line) => line.split('\t')));
+  });
+  return { requested: rows.length, batches: batches.length, missing: rows.filter((r) => r[1] === 'MISSING').length,
     alsoIn: rows.filter((r) => r[4] && r[4] !== '-').length, rows };
 }
 

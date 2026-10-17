@@ -56,7 +56,7 @@
 ## 3. 產生器保證
 
 - 單一執行鎖 `<out>/.build.lock`（`wx` 獨佔建立；擁有者 pid 還活著 → exit 3、不寫檔；pid 已不存在才視為過期）。低優先序。
-- 上限：`--max-files`（預設 40,000）、`--max-bytes`（1 GiB）、`--max-rss-mb`（1,536）、`--max-views`（2,200）、`--max-extract`（每次抽檔 4,000）。超過 → exit 4，不寫 `index.json`。
+- 上限：`--max-files`（預設 40,000）、`--max-bytes`（1 GiB）、`--max-rss-mb`（1,536）、`--max-views`（2,200）、`--max-extract`（每次 GrfCL 呼叫最多抽 4,000 檔；需要更多時依排序分成多次呼叫，每次都在上限內）。超過 → exit 4，不寫 `index.json`。
 - 清理：只刪 `head/`、`robe/` 底下「新索引和上一份索引都沒引用」的檔（保留一代）。
 - 回報 `--report <json>`：每 view 檔數／bytes、缺圖、超出 96×160 被裁掉的像素（`clipped`）、抽檔統計、GRF 核對、耗時、最大 RSS。`--preview <png>`：每列一件（stand 第 0 格、8 方向），頭飾套初心者男，披肩套各職業×性別，供目視。
 - exit：0 成功、1 錯誤、2 用法（含沒有選 view 也沒有 `--all`）、3 鎖被佔、4 超過上限、5 Lua 不支援的指令。
