@@ -128,6 +128,10 @@ test('T4 background tab: five marks paint nothing until a frame runs; a flush sc
   scheduler.mark(['vitals']);
   const other = push(state, {hp: [10, 20]}, {cid: 8});
   if (other.dirty !== ALL) assert.fail(`EXTRA_CELL:${[...other.dirty].join(',')} (character switch must repaint the whole page)`);
+  // Same account, another character (a service state body carries account): still the whole page.
+  const sameAccount = {partial: true, account: {id: 2000102}, character: {charId: 8, hp: 10, maxHp: 20}};
+  const switched = StateApply.dirtyCells(sameAccount, state, ctx.mergeDashboardState(state, sameAccount, 'delta'));
+  if (switched !== ALL) assert.fail(`EXTRA_CELL:${[...switched].join(',')} (same account, character 7 -> 8)`);
   cid = 8;
   frame.runFrame();
   assert.deepEqual({...calls}, {vitals: 1}, `STALE_FLUSH:old character ${JSON.stringify(calls)}`);
@@ -189,7 +193,8 @@ test('T9 known-not-drawn fields: 0 cells, no unknown log; an unknown path falls 
   expectCells(StateApply.dirtyCells(incoming, state, ctx.mergeDashboardState(state, incoming, 'delta'), {onUnknown: paths => unknown.push(...paths)}), [], 'slots projected');
   assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')}`);
   const odd = {character: {charId: 7}, derived: {fooBar: 1}, partial: true};
-  assert.equal(StateApply.dirtyCells(odd, state, ctx.mergeDashboardState(state, odd, 'delta'), {onUnknown: paths => unknown.push(...paths)}), ALL);
+  assert.equal(StateApply.dirtyCells(odd, state, ctx.mergeDashboardState(state, odd, 'delta'), {onUnknown: paths => unknown.push(...paths)}), ALL,
+    'MISSING_CELL:all (a path outside the table must repaint the whole page until W6-D)');
   assert.deepEqual(unknown, ['derived.fooBar'], `UNREPORTED:derived.fooBar ${unknown.join(',')}`);
 });
 
