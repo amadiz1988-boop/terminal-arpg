@@ -1,11 +1,12 @@
 import {commandResults, waitForCommand} from './command-wait.mjs';
 import {SERVICE_KINDS, serviceEntryPayload, serviceEntryReady, serviceEntryPresentation} from './service-entry-contract.mjs';
+import {stateFetch} from './state-write.mjs';
 const key = id => `service-entry-pending-${id}`;
 const readyKey = id => `service-entry-ready-${id}`;
 export async function serviceRequest(path, options = {}) {
   const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 12000);
   try {
-    const response = await fetch(path, {credentials:'same-origin', ...options, signal:abort.signal});
+    const response = await stateFetch(path, {credentials:'same-origin', ...options, signal:abort.signal});
     const data = await response.json();
     if (!response.ok) { const error = Error(data.error || `HTTP ${response.status}`); error.status = response.status; throw error; }
     return data;
@@ -56,7 +57,7 @@ export class ServiceEntrySession {
           // A failed earlier service keeps the character in SERVICE_FAILED and Native refuses new
           // entries. Release it with the player's own stop command, then enter on the fresh revision.
           let stopped = await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({action:'stop'})});
+            body:JSON.stringify({action:'stop', commandId:this.newId()})});
           if (['REJECTED','FAILED','CANCELLED'].includes(stopped.command?.status))
             throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
           // A queued stop is still pending. Its Native command push carries the

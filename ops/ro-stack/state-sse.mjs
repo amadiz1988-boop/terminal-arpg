@@ -12,7 +12,7 @@ import { encodeSseEvent } from './combat-sse.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
-  holderOf, isTaken, rememberTaken, takenFrame, takeFrom,
+  holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
   rejectTaken, markTaken, checkSafetyNet,
 } from './state-sse-helpers.mjs';
 export {
@@ -207,6 +207,7 @@ export class StateSseBroker {
     return holderOf.call(this, characterId, token);
   }
 
+  canWrite(characterId, token) { return canWrite.call(this, characterId, token); }
   isTaken(characterId, token) {
     return isTaken.call(this, characterId, token);
   }

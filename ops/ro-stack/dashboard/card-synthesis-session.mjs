@@ -1,11 +1,12 @@
 import {cardSynthesisPayload, receiptMatches, cardSynthesisReadbackReady, CARD_SYNTHESIS_ACTION} from './card-synthesis-contract.mjs';
 import {uuid} from './refine-contract.mjs';
 import {followCommand, readbackAfterConfirm, commandResults} from './command-wait.mjs';
+import {stateFetch} from './state-write.mjs';
 // Same transaction discipline as RefineController: the command id is persisted before
 // the POST, retries only re-read that id, and only a terminal Native rejection unlocks it.
 const key = id => `card-synthesis-pending-${id}`;
 async function request(path, options) {
-  const response = await fetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
+  const response = await stateFetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
   const body = await response.json();
   if (!response.ok) throw Object.assign(Error(body.error || `HTTP ${response.status}`), {status: response.status});
   return body;

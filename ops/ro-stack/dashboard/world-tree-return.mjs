@@ -65,7 +65,7 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     let result;
     try {
       result = await request('/api/world-map-teleport', {method:'POST',
-        headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP, requestId,
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP, requestId, commandId:requestId,
           ...(preservePendingTeleport ? {preservePendingTeleport:true} : {})})});
     } catch (error) {
       if (definitiveRefusal(error)) throw refused(error.message);

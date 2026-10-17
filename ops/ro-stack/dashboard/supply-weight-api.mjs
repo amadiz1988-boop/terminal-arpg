@@ -1,5 +1,6 @@
 // G8L-222 supply weight API layer: GET/PUT /api/config per API_SPEC.
 // Previews swap in their own transport through mount({ adapter }).
+import {stateFetch} from './state-write.mjs';
 
 const CODE_MESSAGES = Object.freeze({
   CONFIG_REVISION_CONFLICT: '設定已在其他地方更新，已載入最新版本並保留你的修改，請再按一次儲存',
@@ -25,7 +26,7 @@ export class ConfigApiError extends Error {
 }
 
 async function request(method, body) {
-  const response = await fetch('/api/config', { method, credentials: 'same-origin',
+  const response = await stateFetch('/api/config', { method, credentials: 'same-origin',
     ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new ConfigApiError(response.status, payload);

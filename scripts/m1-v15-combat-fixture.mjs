@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // One lease-bound TEST_PLAYER setup. Gameplay still uses group-0 Player commands.
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -162,7 +163,7 @@ class Player {
     need(item && Number.isInteger(item.inventoryIndex), `ITEM_NOT_VISIBLE_${itemId}`);
     if (Boolean(item.equipped) === expectedEquipped) return { already: true };
     const submitted = await this.request('/api/item-action', { method: 'POST', body: {
-      action, inventoryIndex: item.inventoryIndex,
+      commandId: randomUUID(), action, inventoryIndex: item.inventoryIndex,
       inventoryGeneration: item.inventoryGeneration } });
     const commandId = submitted.command?.commandId ?? submitted.commandId;
     need(commandId, `EQUIP_COMMAND_NOT_CREATED_${itemId}`);

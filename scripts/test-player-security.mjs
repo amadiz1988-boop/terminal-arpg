@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { Socket } from 'node:net';
 import { readFile } from 'node:fs/promises';
@@ -131,7 +132,7 @@ const injected = await fetch(`${origin}/api/item-action`, {
   method: 'POST',
   headers: { cookie, 'content-type': 'application/json' },
   body: JSON.stringify({
-    action: '@item',
+    commandId: randomUUID(), action: '@item',
     command: '@item 512 999999',
     characterId: 1,
   }),

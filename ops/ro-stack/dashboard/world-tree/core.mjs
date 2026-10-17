@@ -4,6 +4,7 @@
 // receipt plus authoritative readback. It never computes a price or a result.
 import {commandResults, waitForCommand} from '../command-wait.mjs';
 import {uuid, version} from '../refine-contract.mjs';
+import {stateFetch} from '../state-write.mjs';
 const int = (x, min = 0) => Number.isSafeInteger(x) && x >= min;
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
   ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
@@ -98,7 +99,7 @@ export function readbackReady(handler, service, snapshot, receipt, pending) {
 }
 
 async function request(path, options) {
-  const response = await fetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
+  const response = await stateFetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
   const body = await response.json();
   if (!response.ok) throw Object.assign(Error(body.error || `HTTP ${response.status}`), {status: response.status});
   return body;
