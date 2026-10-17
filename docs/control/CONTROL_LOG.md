@@ -1,3 +1,9 @@
+## 2026-10-17 16:18:24 +08:00 | 完成（RESULT #240）| G8L-211 過時測試更新已合併
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5。
+- Linear 任務：G8L-211。
+- 結果：PR #240 合進 main：09d269fd → 665bb09e886101d58959941a9b13c87c12cf0885。
+- MERGE START：control-log b51dc9c8。部署：無。
+
 ## 2026-10-17 16:18:13 +08:00 | 開始（MERGE START #240）| G8L-211 更新過時的 service-entry 與世界地圖測試（只改測試）
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5。
 - Linear 任務：G8L-211。
