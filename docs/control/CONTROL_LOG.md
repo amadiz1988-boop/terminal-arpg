@@ -1,3 +1,7 @@
+## 2026-10-17 19:15:36 (UTC+8) G8L-211 MERGE RESULT Web PR #249 MERGED → main bf7f049d71670137f73d51c7afac3c742f3c6d99
+
+head 6f04478e（--match-head-commit）。未部署；屬安全修正，排入 Web 鏈最前段，部署後從外部驗證 /api/internal/* 回 404。
+
 ## 2026-10-17 19:15:17 (UTC+8) G8L-211 CORRECTION：上一筆 MERGE START #249 的 head SHA 空白（PowerShell 取值失誤），正確 head＝6f04478e63571d11b1365e7e431c70f054480a93（＝ 6f04478e，merge main 後推送），GitHub CI run 39027639930 PASS。
 
 ## 2026-10-17 19:15:01 (UTC+8) G8L-211 MERGE START Web PR #249 內部端點不經 tunnel 公開（安全，I-24）@  (merge commit)
