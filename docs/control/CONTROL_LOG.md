@@ -1,3 +1,7 @@
+## 2026-10-17 16:44:49 (UTC+8) G8L-211 MERGE START Web PR #241 W-SETTLE @ c962e7cba0a279dde5a5ddfbca32e8e8915f92d4 (merge commit, base main 665bb09e)
+
+修 P7（掛機中按彩虹橋／回世界樹要按兩次）與 P8（第一次設定掛機地圖等推送，到期不讀 DB 回 503）。審查 rv-241 FINDINGS 0/1/4 → fix-r1 → 複審 rv-241-r2 VERDICT CLEAN；g211-notify 445/0、變異 6/6。GitHub CI 因帳號付款問題未啟動（main 同），以本機測試為準。部署順序：Native #64（main dfe1c490，建置中）先、本項後；顛倒時影響＝第一次按多等 3 秒再 503。
+
 ## 2026-10-17 16:41 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-211 Native map-server 單項 7b35c385 → b6087199
 - 不確定事項：無。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工，重派）。Linear 任務：G8L-211。id＝G8L211-map-b6087199。START：control-log 6dd0ca9e＋Linear 66ae7104（中控發）。Linear RESULT 由中控發。
