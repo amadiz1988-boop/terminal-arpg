@@ -1,3 +1,13 @@
+## 2026-10-17 10:23:48 +08:00 | 完成 | G8L-211 C-1 #230 與新 main（含 #222）整合
+- Linear 任務：G8L-211。
+- 工作內容：Claude CLI（model=claude-sonnet-5-5 effort=medium；Codex gpt-6.1-sol 啟動即 429 失敗、未動任何檔，改派）在原 C1 工作樹 merge origin/main 34753a62，解 app.js 三處傳送等待衝突（保留 C-1 鎖頁 3 秒／晚到拒絕處理，吸收 main 傳 command 與 CANCELLED 終態），並在 main 新增的 scripts/test-g211-rca-i10.mjs 補沙盒 stub（無 app 行為變動）。
+- 分支／SHA：fix/G8L-211-c1-overlay-cap ba6c8102 → c178a4c800bace26f2988568edaaef1825323baf（merge commit），一般 push 成功，管家獨立 ls-remote 一致；PR #230 已更新。
+- 測試（STATUS.md）：c1-overlay-cap 23/0/0、combat-frame 23/0/0、combat-push 20/0/0、skill-confirmation 3/0/0、state-delta 12/0/0、snapback 4/0/0、rca-i10 補樁前 4/2/0 後 6/0/0、test:g211-notify 427/0/2、no-poll 0。真 Native 重連與真瀏覽器未跑。
+- Linear：該 CLI 已補 79215a17、5b06a63c 兩筆同文留言（G8L-211 ×2、G8L-285 ×1）。
+- 部署：無。
+- 下一步：派 #230 獨立審查（唯讀，Claude CLI sonnet medium）；PASS 才 MERGE START → 合併。
+- 待決策：#222／#230 部署時機。
+
 ## 2026-10-17 10:15:58 +08:00 | 完成 | G8L-285 合併 #222；G8L-211 CLAUDE.md 分支已推
 - Linear 任務：G8L-285（關聯 G8L-211）；G8L-211。
 - #222：專案管家依使用者 2026-10-17 授權，以 merge commit 合併（非 squash），鎖 head 4fa40a4ee8e5cdfb6bb4241219f8d1df6f130164、base a12ac5480f44f3654893d460f413d1f99f3e78b6、tree dc8874303ba4c076be99ad44cc82e6754b82bfd0（與 PC10 02:09 MERGE START 預計 tree 一致）。新 main = 34753a62c07b653afa94321691b1da9ef9b6557e，git ls-remote 核對一致。MERGE START 為 control-log 3492edcc（與 PC10 02:09 那筆重複，內容一致）。
