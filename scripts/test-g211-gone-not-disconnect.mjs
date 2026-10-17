@@ -53,7 +53,7 @@ function hubRig(hubOptions = {}, brokerOptions = {}) {
     broker.subscribe({ response: r, accountId: 1, characterId: 7, optIn: true, token, resume });
     return r;
   };
-  return { hub, relay, broker, open, close: () => { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); } };
+  return { hub, transport, relay, broker, open, close: () => { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); } };
 }
 
 // app.js stream code (openStateStream, connection lock, resubscriber, 30 s waits) with fake timers and DOM.
@@ -353,4 +353,188 @@ test('W3a service page: gone, real stream error, reconnect gets the same termina
     fire('gone', terminal);
     assert.equal(control.isLocked(), true, 'an older gone than the shown full is not a confirmation');
   } finally { control.stop(); }
+});
+
+// Review r2 MAJOR-1: gone, then the hub (Dashboard <-> Native, inside the map-server) drops. Native cannot be reached, so
+// the relay's cached gone is not replayed on reconnect: the gone viewer locks like a resident one (30 s rule) instead of
+// locking and unlocking every watchdog period. When the hub comes back the relay re-SUBs and Native's answer (gone or
+// full) ends the lock. Old viewers stay attached (the worst case: the relay channel and its cached gone survive).
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const heartbeats = (r, from = 0) => r.writes.slice(from).filter((w) => /event: heartbeat/.test(w)).length;
+async function hubDownPage(scenario) {
+  // Broker time jumps past the post-full heartbeat guarantee (3 x refreshMs) when the hub drops, so only the hub vouches.
+  let skew = 0;
+  const h = hubRig(scenario === 'nonResident' ? { nonResident: [7] } : {}, { heartbeatMs: 20, clock: () => Date.now() + skew }), a = appRig();
+  const responses = [];
+  // The broker side of each EventSource the page opens, with the page's own query (token, resume, lastEventId, full).
+  const attach = async () => {
+    while (responses.length < a.streams.length) {
+      const q = new URL(a.streams[responses.length].url, 'http://fixture').searchParams, r = response();
+      h.broker.subscribe({ response: r, accountId: 1, characterId: 7, optIn: true, token: q.get('token'), resume: q.get('resume') === '1',
+        lastEventId: q.get('lastEventId'), request: { url: '/api/state-stream?' + q, headers: {} } });
+      responses.push(r);
+      await settle();
+      a.pump(r, a.streams[responses.length - 1]);
+    }
+  };
+  // Page time moves in 250 ms steps; a stream the page reopens is attached at once.
+  const advance = async (ms) => { for (let t = 0; t < ms; t += 250) { a.time.tick(250); await attach(); } };
+  const pumpAll = () => responses.forEach((r, i) => a.pump(r, a.streams[i]));
+  // Same body as the restartStatePolling watchdog when the stream went silent for two heartbeats.
+  const watchdog = () => vm.runInContext('if (!(stateStreamSession.isTaken() || connectionLock?.isLocked() || stateStreamWaiting.waiting())) { stateDeltaClient?.suspend(); closeStateStream(); connectionDropped(); }', a.c);
+  vm.runInContext('openStateStream()', a.c);
+  await attach();
+  if (scenario === 'logout') { h.hub.unload(7); await settle(); pumpAll(); }
+  assert.equal(a.status(), '待機中');
+  assert.equal(a.locked(), false);
+  h.transport.disconnect();
+  skew = 200_000;
+  await settle();
+  return { h, a, responses, advance, pumpAll, watchdog };
+}
+
+for (const scenario of ['nonResident', 'logout'])
+  test(`W3a page: gone (${scenario}) and the hub stays down: locks once, no lock/unlock cycle, 30 s rule as for a resident character`, async () => {
+    const { h, a, responses, advance, watchdog } = await hubDownPage(scenario);
+    try {
+      const unlocks = [];
+      for (let cycle = 1; cycle <= 3; cycle++) {
+        const r = responses.at(-1), from = r.writes.length;
+        await sleep(70);
+        assert.equal(heartbeats(r, from), 0, `cycle ${cycle}: no heartbeat while the hub is down`);
+        watchdog();
+        assert.equal(a.locked(), true, `cycle ${cycle}: locked`);
+        await advance(10_000);
+        if (a.pages.length) break;
+        if (!a.locked()) unlocks.push(cycle);
+      }
+      assert.deepEqual(unlocks, [], 'the cached gone does not lift the lock while Native cannot be reached');
+      assert.equal(a.streams.length, 2, 'one reconnect, no reconnect every watchdog period');
+      await advance(1_000);
+      assert.deepEqual(a.pages, ['/?disconnected=1'], 'the 30 s rule returns to login, as for a resident character');
+    } finally { h.close(); }
+  });
+
+for (const [scenario, after] of [['nonResident', 'gone'], ['logout', 'gone'], ['nonResident', 'full']])
+  test(`W3a page: gone (${scenario}), hub down, hub back within 30 s with Native ${after}: the lock lifts`, async () => {
+    const { h, a, responses, advance, pumpAll, watchdog } = await hubDownPage(scenario);
+    try {
+      const from = responses.at(-1).writes.length;
+      await sleep(70);
+      assert.equal(heartbeats(responses.at(-1), from), 0, 'no heartbeat while the hub is down');
+      watchdog();
+      await advance(2_000);
+      assert.equal(a.streams.length, 2, 'reconnected once');
+      assert.equal(a.locked(), true, 'still locked while the hub is down (no cached gone replay)');
+      await advance(8_000);
+      assert.equal(a.locked(), true);
+      if (after === 'full') h.hub.load(7); // logs in while the hub is away: no owner, so Native answers the re-SUB with a full
+      h.transport.reconnect();
+      await settle();
+      pumpAll();
+      assert.equal(a.locked(), false, 'Native answered the re-SUB: the lock lifts');
+      if (after === 'gone') assert.equal(a.status(), '待機中');
+      else assert.equal(a.c.lastState.derived.runtimePhase, 'AUTO_FARM');
+      assert.deepEqual(a.extraText().filter((selector) => !selector.startsWith('#connectionLock')), [], 'no new player-visible status text');
+      await sleep(70);
+      pumpAll();
+      await advance(31_000);
+      assert.deepEqual(a.pages, [], 'no return to login');
+      assert.equal(a.locked(), false);
+      assert.equal(a.streams.length, 2, 'no further reopen');
+    } finally { h.close(); }
+  });
+
+test('W3a service page: gone and the hub down: locks once (45 s silence), no unlock from the cached gone; hub back unlocks', async () => {
+  for (const hubBack of [false, true]) {
+    const h = hubRig({ nonResident: [7] }, { heartbeatMs: 20 }), time = clock(), streams = [], gone = [], timeouts = [], responses = [];
+    const documentImpl = { hidden: false, addEventListener() {}, removeEventListener() {} };
+    const windowImpl = { addEventListener() {}, removeEventListener() {} };
+    const stateDelta = { ...D, commands: D.createCommandBus({ setTimer: time.setTimer, clearTimer: time.clearTimer }) };
+    const pump = () => responses.forEach((r, i) => {
+      const s = streams[i], from = s.pumped ?? 0;
+      s.pumped = r.writes.length;
+      for (const chunk of r.writes.slice(from)) {
+        const type = /event: (\w+)/.exec(chunk)?.[1], data = chunk.split('\n').find((line) => line.startsWith('data: '))?.slice(6);
+        if (type && data) s.handlers[type]?.({ data });
+      }
+    });
+    const attach = async () => {
+      while (responses.length < streams.length) {
+        const q = new URL(streams[responses.length].url, 'http://fixture').searchParams, r = response();
+        h.broker.subscribe({ response: r, accountId: 1, characterId: 7, optIn: true, token: q.get('token'), resume: q.get('resume') === '1',
+          request: { url: '/api/state-stream?' + q, headers: {} } });
+        responses.push(r);
+        await settle();
+        pump();
+      }
+    };
+    const advance = async (ms) => { for (let t = 0; t < ms; t += 1000) { time.tick(1000); await attach(); } };
+    const control = connectServicePush({ characterId: 7, documentImpl, windowImpl, stateDelta, setTimer: time.setTimer, clearTimer: time.clearTimer,
+      now: time.now, newToken: () => 'service-7', onTimeout: () => timeouts.push(1), onGone: (reason) => gone.push(reason),
+      EventSourceImpl: class { constructor(url) { this.url = url; this.handlers = {}; streams.push(this); } addEventListener(k, f) { this.handlers[k] = f; } close() { this.closed = true; } } });
+    try {
+      await attach();
+      assert.ok(gone.length && gone.every((r) => r === 'NOT_RESIDENT'));
+      assert.equal(control.isLocked(), false);
+      const goneBefore = gone.length;
+      h.transport.disconnect();
+      await settle();
+      const unlocks = [];
+      for (let cycle = 1; cycle <= 3 && !timeouts.length; cycle++) {
+        const from = responses.at(-1).writes.length;
+        await sleep(70);
+        assert.equal(heartbeats(responses.at(-1), from), 0, 'no heartbeat while the hub is down');
+        await advance(cycle === 1 ? 46_000 : 10_000);
+        if (cycle === 1) assert.equal(control.isLocked(), true, '45 s silence locks');
+        else if (!control.isLocked() && !timeouts.length) unlocks.push(cycle);
+        if (hubBack && cycle === 2) break;
+      }
+      assert.deepEqual(unlocks, [], 'the cached gone does not lift the lock while Native cannot be reached');
+      assert.equal(streams.length, 2, 'one reopen, no reopen every silence period');
+      if (!hubBack) {
+        await advance(30_000);
+        assert.deepEqual(timeouts, [1], 'the 30 s rule ends at the entry page, as for a resident character');
+        continue;
+      }
+      assert.equal(control.isLocked(), true);
+      h.transport.reconnect();
+      await settle();
+      pump();
+      assert.equal(control.isLocked(), false, 'Native answered the re-SUB with gone: the lock lifts');
+      assert.equal(gone.length, goneBefore + 1, 'onGone gets the re-SUB answer');
+      assert.equal(gone.at(-1), 'NOT_RESIDENT');
+      await sleep(70);
+      pump();
+      await advance(31_000);
+      assert.deepEqual(timeouts, []);
+      assert.equal(streams.length, 2);
+    } finally { control.stop(); h.close(); }
+  }
+});
+
+test('W3a broker: a congested gone viewer that drains while the hub is down waits for the re-SUB answer, no cached gone', async () => {
+  for (const hubUp of [true, false]) {
+    const h = hubRig({ nonResident: [7] });
+    try {
+      const r = h.open();
+      await settle();
+      const viewer = [...h.broker.viewers][0];
+      assert.equal(viewer.gone, true);
+      r.write = function (x) { this.writes.push(x); return false; };
+      h.broker.write(viewer, ': probe\n\n');
+      r.write = function (x) { this.writes.push(x); return true; };
+      if (!hubUp) { h.transport.disconnect(); await settle(); }
+      const before = r.writes.length;
+      r.emit('drain');
+      const gones = sse(r.writes.slice(before)).filter((x) => x.type === 'gone').length;
+      if (hubUp) { assert.equal(gones, 1, 'hub up: the drained viewer gets the gone again'); continue; }
+      assert.equal(gones, 0, 'hub down: the cached gone is not replayed');
+      assert.equal(viewer.wantFull, 'drain');
+      h.transport.reconnect();
+      await settle();
+      assert.equal(sse(r.writes.slice(before)).filter((x) => x.type === 'gone').length, 1, 'Native answers the re-SUB with gone');
+      assert.equal(viewer.wantFull, null);
+    } finally { h.close(); }
+  }
 });

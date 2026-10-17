@@ -5278,7 +5278,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   // full ends the state. No deadline (only the character is waited on); the player can log the character in, pick another
   // or leave. Only the stream closing (onerror) or a takeover is a disconnect. The player sees no extra status text: the
   // character status stays one of the three AFK labels (gone shows 待機中), the next Native full updates it as usual.
-  // A reconnect while gone gets the same terminal gone again (same id, 'dup'): Native confirming again, so it also lifts the lock.
+  // A reconnect gets the relay's copy of that gone ('dup') only while the hub is up, so it lifts the lock; hub down: 30 s rule.
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken() || (type === 'full' && stateStreamWaiting.expireIfDue())) return;

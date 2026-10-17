@@ -242,7 +242,7 @@ export class StateSseBroker {
     this.relay.subscribe(viewer.characterId, viewer.token, { resume, lastSeq: last?.seq ?? null, combatBase });
     viewer.attaching = false;
     if (viewer.closed) return;
-    const terminal = this.relay.terminal(viewer.characterId);
+    const terminal = this.replayableGone(viewer.characterId);
     if (terminal) { viewer.gone = true; viewer.dirty = false; this.write(viewer, this.deltaFrame(terminal)); return; }
     const mirror = this.relay.mirror(viewer.characterId);
     const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
@@ -259,6 +259,11 @@ export class StateSseBroker {
     this.requireFull(viewer, last ? 'resume' : viewer.forceFull ? 'resubscribe' : 'connect');
     if (viewer.attachingFull || mirror) this.hotFull(viewer, viewer.attachingFull || mirror, viewer.wantFull);
     else this.relay.requestSnapshot(viewer.characterId, { connect: true });
+  }
+  // The relay's copy of Native's last gone, only while the hub is up. With the hub down Native cannot be reached: the
+  // viewer waits for the re-SUB answer (full or gone) and locks like a resident one (30 s rule), not unlocked by a cache.
+  replayableGone(characterId) {
+    return this.relay.healthy ? this.relay.terminal(characterId) : null;
   }
   detach(viewer) {
     if (!viewer.relayAttached) return;
@@ -290,8 +295,9 @@ export class StateSseBroker {
         viewer.congested = false;
         if (viewer.closed) return;
         const mirror = this.relay.mirror(viewer.characterId);
+        const terminal = viewer.gone && this.replayableGone(viewer.characterId);
         if (mirror) this.hotFull(viewer, mirror, 'drain');
-        else if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
+        else if (terminal) this.write(viewer, this.deltaFrame(terminal));
         else {
           this.requireFull(viewer, 'drain');
         }

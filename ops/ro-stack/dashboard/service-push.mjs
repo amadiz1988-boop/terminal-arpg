@@ -42,7 +42,7 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
     listen('mail', onMail);
     listen('service', data => {if (data.command) stateDelta.commands.deliver(data); onService(data);});
     // Native gone (character not resident / logged out) is not a disconnect: the stream stays, Native sends the full itself.
-    // The same terminal gone replayed after a reconnect ('dup' while gone) is Native confirming again: it lifts the lock too.
+    // The relay's copy of that gone, replayed after a reconnect only while the hub is up ('dup' while gone), lifts the lock too.
     listen('gone', data => {const result = client.handle('gone', data); if (result === 'gone' || (result === 'dup' && client.goneReason())) {session.accepted(); retry.reset(); lock.restored(); onGone(data.r);}});
     for (const type of ['degraded', 'reject']) listen(type, lost);
     listen('taken', taken);
