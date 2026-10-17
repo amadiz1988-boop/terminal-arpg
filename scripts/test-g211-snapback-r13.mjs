@@ -81,27 +81,28 @@ function resubscriber({ random, visible = { now: true } } = {}) {
   return { r, timers, reopened, fire, visible };
 }
 
-test('client: the resubscribe backoff starts at 1 s, doubles, caps at 30 s, and the jitter stays within 0..50%', () => {
+test('client: the first resubscribe is immediate (0..100 ms), then the backoff starts at 1 s, doubles, caps at 30 s, jitter 0..50%', () => {
   const zero = resubscriber({ random: () => 0 });
   const delays = [];
   for (let i = 0; i < 9; i += 1) { zero.r.start(); delays.push(zero.timers.at(-1).ms); }
-  assert.deepEqual(delays, [1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000, 30000]);
+  assert.deepEqual(delays, [0, 1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000]);
   const seededRun = resubscriber({ random: seeded(42) });
   for (let i = 0; i < 40; i += 1) {
     seededRun.r.start();
-    const base = Math.min(30_000, 1000 * 2 ** i);
     const ms = seededRun.timers.at(-1).ms;
+    if (i === 0) { assert.ok(ms >= 0 && ms <= 100, `attempt 0: ${ms} within [0, 100]`); continue; }
+    const base = Math.min(30_000, 1000 * 2 ** (i - 1));
     assert.ok(ms >= base && ms <= base * 1.5, `attempt ${i}: ${ms} within [${base}, ${base * 1.5}]`);
   }
   assert.ok(new Set(seededRun.timers.map((t) => t.ms)).size > 5, 'the jitter varies');
   zero.r.reset(); zero.r.start();
-  assert.equal(zero.timers.at(-1).ms, 1000, 'a full resets the backoff');
+  assert.equal(zero.timers.at(-1).ms, 0, 'a full resets the backoff');
 });
 
 test('client: a hidden tab does not retry; it resumes with a fresh short delay when visible', () => {
   const h = resubscriber({ random: () => 0 });
   h.r.start(); h.fire(); h.r.start(); h.fire(); h.r.start();
-  assert.equal(h.timers.at(-1).ms, 4000);
+  assert.equal(h.timers.at(-1).ms, 2000);
   const before = h.timers.length;
   h.visible.now = false;
   h.r.hidden();
@@ -114,7 +115,7 @@ test('client: a hidden tab does not retry; it resumes with a fresh short delay w
   assert.equal(h.timers.length, before);
   h.visible.now = true;
   h.r.visible();
-  assert.equal(h.timers.at(-1).ms, 1000, 'fresh short delay');
+  assert.equal(h.timers.at(-1).ms, 0, 'fresh immediate try');
   h.fire();
   assert.equal(h.reopened.length, reopenedBefore + 1);
   // a timer that fires after the tab became hidden does nothing and waits for visible
@@ -123,7 +124,7 @@ test('client: a hidden tab does not retry; it resumes with a fresh short delay w
   h.timers.at(-1).fn();
   assert.equal(h.reopened.length, reopenedBefore + 1);
   h.visible.now = true; h.r.visible();
-  assert.equal(h.timers.at(-1).ms, 1000);
+  assert.equal(h.timers.at(-1).ms, 0);
 });
 
 function appFixture() {
