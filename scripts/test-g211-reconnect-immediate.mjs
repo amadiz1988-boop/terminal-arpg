@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
 
-const D = vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '; StateDelta',
+const D = vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '; StateDelta',
   {setTimeout, clearTimeout, AbortController, TextDecoder});
 function clock() {
   let now = 0, serial = 0;
@@ -38,16 +38,19 @@ test('W1: first reconnect 0..100 ms, second >= 1 s, then doubling with jitter up
     assert.ok(delays[1] >= 1000, 'the second attempt keeps the 1 s backoff');
     assert.equal(Math.max(...delays) <= 30_000, true);
   }
-  const zero = D.createResubscriber({...clock(), random: () => 0, isVisible: () => true, reopen() {}});
+  const zeroTime = clock();
+  const zero = D.createResubscriber({...zeroTime, random: () => 0, isVisible: () => true, reopen() {}});
   assert.deepEqual(Array.from({length: 8}, () => zero.start()), [0, 1000, 2000, 4000, 8000, 16000, 30000, 30000]);
   zero.reset();
-  assert.equal(zero.start(), 0, 'a full resets the count: the next drop reconnects immediately again');
+  assert.equal(zero.start(), 1000, 'a full resets the count, but a connection that dropped within 10 s gets no immediate try');
+  zero.reset(); zeroTime.tick(10_000);
+  assert.equal(zero.start(), 0, 'after 10 s up the next drop reconnects immediately again');
 });
 
 test('W1: Retry-After still delays the first reconnect; a hidden tab still waits', () => {
   const time = clock();
   const retry = D.createResubscriber({...time, random: () => 0.5, isVisible: () => true, reopen() {}});
-  assert.equal(retry.start(5000), 5000);
+  assert.equal(retry.start(5000), 6250, 'Retry-After is the floor, plus the 0..50% jitter');
   let visible = false;
   const reopened = [];
   const hidden = D.createResubscriber({...clock(), random: () => 0.5, isVisible: () => visible, reopen: () => reopened.push(1)});
@@ -62,16 +65,20 @@ test('W1: the failed immediate try is not counted as another reconnect and never
   const lock = D.createConnectionLock({...time, onChange: s => shown.push(s.attempts), onTimeout: () => pages.push('login')});
   assert.equal(lock.lost(), true);
   assert.deepEqual(shown, [1]);
-  lock.lost(); // the immediate try failed (Dashboard restarting)
+  time.tick(50);
+  lock.lost(); // the immediate try failed 50 ms after the drop (Dashboard restarting)
   assert.equal(lock.attempts(), 1);
   assert.deepEqual(shown, [1], 'the immediate retry is part of attempt 1');
   lock.lost(); lock.lost();
   assert.deepEqual(shown, [1, 2, 3]);
-  time.tick(29_999); assert.deepEqual(pages, []);
-  time.tick(1); assert.deepEqual(pages, ['login'], 'the deadline still counts from the first drop');
-  const again = D.createConnectionLock({...clock()});
-  again.lost(); again.lost(); again.restored(); again.lost(); again.lost();
-  assert.equal(again.attempts(), 1, 'after a full the next drop gets its own uncounted immediate try');
+  time.tick(29_949); assert.deepEqual(pages, []);
+  time.tick(1); assert.deepEqual(pages, ['login'], 'the deadline still counts from the first drop, not from the failed immediate try');
+  const againTime = clock();
+  const again = D.createConnectionLock({...againTime});
+  again.lost(); again.lost(); again.restored(); againTime.tick(10_000); again.lost(); again.lost();
+  assert.equal(again.attempts(), 1, 'after a full and 10 s up the next drop gets its own uncounted immediate try');
+  again.restored(); againTime.tick(9_999); again.lost(); again.lost();
+  assert.equal(again.attempts(), 2, 'a connection that dropped within 10 s has no immediate try: its 1 s try is counted');
 });
 
 test('W1: Dashboard restart (down 1.2 s): reconnects at once, recovers on the backoff try, one lock count, no login page', () => {
@@ -108,11 +115,12 @@ test('W1: service pages reopen within 100 ms of a drop, back off from the second
   const windowImpl = {addEventListener() {}, removeEventListener() {}};
   const stateDelta = {...globalThis.StateDelta, commands: globalThis.StateDelta.createCommandBus({setTimer: time.setTimer, clearTimer: time.clearTimer})};
   const control = connectServicePush({characterId: 7, documentImpl, windowImpl, stateDelta, setTimer: time.setTimer, clearTimer: time.clearTimer,
-    newToken: () => 'service-7', onTimeout() {},
+    now: time.now, newToken: () => 'service-7', onTimeout() {},
     EventSourceImpl: class {constructor(url) {this.url = url; this.handlers = {}; streams.push(this);} addEventListener(k, f) {this.handlers[k] = f;} close() {this.closed = true;}}});
   const fire = (t, body) => streams.at(-1).handlers[t]({data: JSON.stringify(body)});
   try {
     fire('full', {v: 1, cid: 7, epoch: 'e1', seq: 1, f: {}});
+    time.tick(10_000);
     streams.at(-1).onerror();
     time.tick(100); assert.equal(streams.length, 2, 'first reconnect within 100 ms');
     streams.at(-1).onerror();
@@ -120,7 +128,8 @@ test('W1: service pages reopen within 100 ms of a drop, back off from the second
     time.tick(501); assert.equal(streams.length, 3);
     fire('full', {v: 1, cid: 7, epoch: 'e1', seq: 2, f: {}});
     assert.equal(control.isLocked(), false);
+    time.tick(10_000);
     streams.at(-1).onerror();
-    time.tick(100); assert.equal(streams.length, 4, 'a full resets the count');
+    time.tick(100); assert.equal(streams.length, 4, 'a full resets the count (connection up 10 s)');
   } finally {control.stop();}
 });

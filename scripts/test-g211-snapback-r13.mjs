@@ -68,12 +68,12 @@ vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/
 const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const seeded = (seed) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 
-function resubscriber({ random, visible = { now: true } } = {}) {
+function resubscriber({ random, visible = { now: true }, clock = { now: 0 } } = {}) {
   const timers = [];
   const reopened = [];
   let id = 0;
   const r = deltaContext.StateDelta.createResubscriber({
-    reopen: () => reopened.push(1), isVisible: () => visible.now, random,
+    reopen: () => reopened.push(1), isVisible: () => visible.now, random, now: () => clock.now,
     setTimer: (fn, ms) => { const t = { id: ++id, fn, ms }; timers.push(t); return t.id; },
     clearTimer: (tid) => { const t = timers.find((x) => x.id === tid); if (t) t.cleared = true; },
   });
@@ -82,7 +82,8 @@ function resubscriber({ random, visible = { now: true } } = {}) {
 }
 
 test('client: the first resubscribe is immediate (0..100 ms), then the backoff starts at 1 s, doubles, caps at 30 s, jitter 0..50%', () => {
-  const zero = resubscriber({ random: () => 0 });
+  const clock = { now: 0 };
+  const zero = resubscriber({ random: () => 0, clock });
   const delays = [];
   for (let i = 0; i < 9; i += 1) { zero.r.start(); delays.push(zero.timers.at(-1).ms); }
   assert.deepEqual(delays, [0, 1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000]);
@@ -96,7 +97,9 @@ test('client: the first resubscribe is immediate (0..100 ms), then the backoff s
   }
   assert.ok(new Set(seededRun.timers.map((t) => t.ms)).size > 5, 'the jitter varies');
   zero.r.reset(); zero.r.start();
-  assert.equal(zero.timers.at(-1).ms, 0, 'a full resets the backoff');
+  assert.equal(zero.timers.at(-1).ms, 1000, 'a full resets the backoff; a connection that drops within 10 s starts at 1 s');
+  zero.r.reset(); clock.now += 10_000; zero.r.start();
+  assert.equal(zero.timers.at(-1).ms, 0, 'after 10 s up the next drop is immediate again');
 });
 
 test('client: a hidden tab does not retry; it resumes with a fresh short delay when visible', () => {
