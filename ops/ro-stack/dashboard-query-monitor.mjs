@@ -30,11 +30,17 @@ export function queueFullResponse(error, url, method) {
     ? {status: 503, body: {error: 'DB_QUEUE_FULL', code: 'DB_QUEUE_FULL'}, headers: {'retry-after': '1'}} : null;
 }
 
+// G8L-211: one rule for "really local". A loopback socket alone is not enough: the
+// reverse-proxy/tunnel connects from 127.0.0.1, so forwarded requests carry proxy headers.
+const PROXY_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'forwarded', 'true-client-ip'];
+export function directLoopbackRequest(request) {
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket?.remoteAddress)) return false;
+  const headers = request.headers ?? {};
+  return !Object.keys(headers).some(name => name.startsWith('cf-') || PROXY_HEADERS.includes(name));
+}
+
 export function queryCounterResponse(request, counter, localAdmin) {
-  const peer = request.socket?.remoteAddress;
-  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(peer) ||
-      request.headers?.['cf-ray'] || request.headers?.['cf-connecting-ip'])
-    return {status: 404, body: {error: 'not_found'}};
+  if (!directLoopbackRequest(request)) return {status: 404, body: {error: 'not_found'}};
   if (!localAdmin(request)) return {status: 403, body: {error: 'admin_auth_required'}};
   return {status: 200, body: {queries: counter.snapshot()}};
 }

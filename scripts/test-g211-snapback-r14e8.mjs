@@ -95,7 +95,7 @@ function rig() {
     sql: db(''), queryCharacter: db({charId: 7}), queryEquipment: db([]), queryInventory: db([]),
     readPersistentAgentLiveStatusRow: db(null), readPersistentAgentLiveStatusView: db(null),
     publicWorldHealth: db({online: true, onlinePlayers: 16}), queryOnboardingProgress: db({step: 1}),
-    queryEdenProgress: db({milestones: []}), readQuestRuntimeForAccount: db({revision: 1}),
+    queryEdenProgress: db({milestones: []}), readQuestRuntimeForAccount: db({revision: 1}), advanceQuestPageRuntime: async () => {},
     readEdenCourseARollout: db({allowed: true}), readCharacterResetCooldowns: db({stat: {remainingSeconds: 20}}),
     instanceId: () => 'fixture', validWebViewerId: () => true, updateWebPresence: async () => ({}),
     refreshLogProjection: async () => ({running: false, projection: {lines: [], cursor: 0}}),

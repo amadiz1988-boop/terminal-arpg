@@ -29,8 +29,12 @@ import assert from 'node:assert/strict';
 // 475c39231; every app.js change since then arrived through merged cards (G8L-211 #211/#216/#218/#219, G8L-285, G8L-257, G8L-112 #213),
 // none through this change (app.js untouched here). Previous identity (G8L-112): 3815bb1493cf7dd6b4fd2b87b2c89050b2ce42ddf69e41e800e4c211429c96cd.
 // G8L-211 W3a #239: merge origin/main and re-pin the merged app.js; previous identity: 3815bb1493cf7dd6b4fd2b87b2c89050b2ce42ddf69e41e800e4c211429c96cd.
-// G8L-211 C1 (fix/G8L-211-retry-after-last-try): re-pinned for the connect-gate Retry-After / last try before the 30 s deadline, busy login text and the quest page re-read on push; previous identity: 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
-export const G95_APP_SHA256 = '86aa39e88987ef5bcd8af6007eb0371c5bd7f06936ec77abc00d9d78a909d9be';
+// G8L-211 W-UI: openWorldMap ends a waiting travel presentation so the rainbow bridge reopens after close (app.js +6); previous identity: 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
+// G8L-211 W-RELOC: automation error table shows Chinese text for farm_relocation_in_progress (app.js +1); previous identity: 57aab4d0a7640c5f0c9d64c54859a35199588346d1704cd36669fff90f470312.
+// G8L-211 #244 merge main (#245 W-UI + #247): re-pinned to the merged app.js (W-UI +6 and W-RELOC +1); previous identities: fda188608cf38c5dcc7aaea4ff148586f1c8f3f0c3f5de10c7b9ff2ee4e94d8d (main), cd6f52fcc19723a6f3e3903eddb6f7d7384878a0de916f7a21c298366194c052 (W-RELOC).
+// G8L-211 P-RENDER: setLoot no longer looks up the empty-list placeholder as an item name, and the ro-asset-resolver.js cache-bust moved to r007-g211-item-name-index (app.js +4/-2); previous identity: dd8e87032319d95e7783bedf4345e5e0b17c4f8340b87fc71ebe7a16f8992316.
+// G8L-211 C1 (fix/G8L-211-retry-after-last-try): connect-gate Retry-After / last try before the 30 s deadline, busy login text and the quest page re-read on push; merged with main (#243-#251); previous identity (main): c59211312637c118a8b83c0b52371a61e5445d651473a9582a0825eeb140cbb4.
+export const G95_APP_SHA256 = 'cb54dc009b340524332cc096b34d5f35ae2abb91140425a7a8ff34aa473d5881';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

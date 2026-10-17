@@ -72,7 +72,7 @@ function loadDeferredScript(source) {
   return deferredScriptPromises.get(source);
 }
 async function loadCharacterSelectionAssets() {
-  await loadDeferredScript('/ro-asset-resolver.js?v=r006-g203-second-jobs');
+  await loadDeferredScript('/ro-asset-resolver.js?v=r007-g211-item-name-index');
   await window.roAssetResolver?.load();
   void prefetchMapInfo();
 }
@@ -6387,16 +6387,18 @@ function setServices(s) {
   $('#worldLamp').textContent = ok ? '世界伺服器正常' : '服務異常';
   $('#onlinePlayers').textContent = `${s.onlinePlayers ?? 0} 人在線`;
 }
+const lootEmptyPlaceholder = Object.freeze({ name: '尚未撿取物品', amount: '' });
 function setLoot(items) {
   $('#itemKinds').textContent = items.length;
   $('#lootTotal').textContent =
     `${items.reduce((sum, item) => sum + item.amount, 0)} 件`;
   $('#lootSummary').replaceChildren(
-    ...(items.length ? items : [{ name: '尚未撿取物品', amount: '' }]).map(
+    ...(items.length ? items : [lootEmptyPlaceholder]).map(
       (item) => {
         const node = document.createElement('div');
         const name = document.createElement('span');
-        name.textContent = localizedItemDisplayName(item);
+        // G8L-211 P-RENDER: the empty-list placeholder is display text, not an item name; never look it up.
+        name.textContent = item === lootEmptyPlaceholder ? item.name : localizedItemDisplayName(item);
         const amount = document.createElement('b');
         amount.textContent = item.amount ? `× ${item.amount}` : '';
         node.append(name, amount);
@@ -7309,6 +7311,14 @@ function showWorldMapNotice(message) {
 }
 async function openWorldMap() {
   const presentation = await ensureWorldMapTravelPresentation();
+  // G8L-211 W-UI: close only hides a waiting travel (the pushed arrival still completes it). Opening again is the
+  // player leaving that wait: end its presentation and its UI observers, send nothing, cancel nothing in Native.
+  if (worldMapTravelWaiting && presentation.isTransitionActive()) {
+    presentation.dispose();
+    worldMapTravelLifetime.abort();
+    worldMapTravelLifetime = new AbortController();
+    setMusicContext(farmMapAvailabilityData?.player?.currentMap || lastState?.derived?.map);
+  }
   if (!presentation.open()) return;
   const generation = ++worldMapOpenGeneration;
   $('#worldMapNotice').classList.add('hidden');
@@ -9627,6 +9637,7 @@ async function act(action) {
     setAfkStatus(afkStatusLabel(lastState, taskInProgress()));
     $('#automationNotice').textContent = {
       nothing_to_stop: '目前沒有進行中的掛機。',
+      farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
     }[error.message] ?? error.message;
     void completeLatencyInteraction(latencyTrace, {
       success: false,

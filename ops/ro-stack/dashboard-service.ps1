@@ -162,6 +162,7 @@ $previousHuntSafety=$env:PA_HUNT_SAFETY_V1_ENABLED
 $previousM1AcceptanceFixture=$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED
 $previousTestFixtureCommands=$env:RO_TEST_FIXTURE_COMMANDS_ENABLED
 $previousResultWake=$env:PERSISTENT_AGENT_RESULT_WAKE_PORT
+$previousCommandWake=$env:PERSISTENT_AGENT_WAKE_PORT
 $previousGachaTransactions=$env:GACHA_TRANSACTIONS_ENABLED
 $previousEventPort=$env:PERSISTENT_AGENT_EVENT_PORT
 $stackConfig=Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'stack.config.psd1')
@@ -171,6 +172,8 @@ $env:PA_HUNT_SAFETY_V1_ENABLED=if($stackConfig.WebHuntSafetyEnabled){'1'}else{'0
 $env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=if($stackConfig.WebM1AcceptanceFixtureEnabled){'1'}else{'0'}
 $env:RO_TEST_FIXTURE_COMMANDS_ENABLED=if($stackConfig.WebTestFixtureCommandsEnabled){'1'}else{'0'}
 $env:PERSISTENT_AGENT_RESULT_WAKE_PORT=[string]$stackConfig.PersistentAgentResultWakePort
+# G8L-211 P-WAKE: without this the Dashboard never sends the command wake UDP and Native waits for its poll timer.
+$env:PERSISTENT_AGENT_WAKE_PORT=[string]$stackConfig.PersistentAgentWakePort
 # G8L-211 notify relay: unset/0 keeps the relay absent (pa-notify-relay.mjs).
 if($stackConfig.PersistentAgentEventPort){$env:PERSISTENT_AGENT_EVENT_PORT=[string]$stackConfig.PersistentAgentEventPort}else{Remove-Item Env:PERSISTENT_AGENT_EVENT_PORT -ErrorAction SilentlyContinue}
 $env:RO_DASHBOARD_HOST='127.0.0.1'
@@ -207,6 +210,7 @@ try{
   if($null -eq $previousM1AcceptanceFixture){Remove-Item Env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_M1_ACCEPTANCE_FIXTURE_ENABLED=$previousM1AcceptanceFixture}
   if($null -eq $previousTestFixtureCommands){Remove-Item Env:RO_TEST_FIXTURE_COMMANDS_ENABLED -ErrorAction SilentlyContinue}else{$env:RO_TEST_FIXTURE_COMMANDS_ENABLED=$previousTestFixtureCommands}
   if($null -eq $previousResultWake){Remove-Item Env:PERSISTENT_AGENT_RESULT_WAKE_PORT -ErrorAction SilentlyContinue}else{$env:PERSISTENT_AGENT_RESULT_WAKE_PORT=$previousResultWake}
+  if($null -eq $previousCommandWake){Remove-Item Env:PERSISTENT_AGENT_WAKE_PORT -ErrorAction SilentlyContinue}else{$env:PERSISTENT_AGENT_WAKE_PORT=$previousCommandWake}
   if($null -eq $previousGachaTransactions){Remove-Item Env:GACHA_TRANSACTIONS_ENABLED -ErrorAction SilentlyContinue}else{$env:GACHA_TRANSACTIONS_ENABLED=$previousGachaTransactions}
   if($null -eq $previousEventPort){Remove-Item Env:PERSISTENT_AGENT_EVENT_PORT -ErrorAction SilentlyContinue}else{$env:PERSISTENT_AGENT_EVENT_PORT=$previousEventPort}
 }
