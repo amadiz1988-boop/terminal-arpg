@@ -35,7 +35,10 @@ await t('real createCharacter ignores the creation-time first-job target and wri
   assert.match(all, /,40,40,11,11,48,0,/, 'Renewal start_status_points 48');
   await assert.rejects(create({ accountId: 9, characterId: 1 }, 'Hero', 1, 0, 'M'), /已有角色/);
   const handler = between("if (url.pathname === '/api/characters' && request.method === 'POST') {", "if (url.pathname === '/api/job-target'");
-  assert.doesNotMatch(handler, /targetJob/);
+  // G8L-211: the handler refreshes the session identity from the stored character, which still carries the
+  // historical targetJob column. That one DB-to-session copy is the only allowed mention; nothing from the request body.
+  assert.deepEqual(handler.match(/targetJob[^,;\n]*/g), ['targetJob: character?.targetJob ?? null']);
+  assert.doesNotMatch(handler, /body\??\.targetJob|targetJob\s*[:=]\s*body/);
 });
 
 await t('/api/characters no longer starts onboarding; it reports RETIRED and pending direct farm', () => {

@@ -92,3 +92,14 @@ jobs:
         # --dry-run alone exits 2 (BLOCKED) by design; the map matrix is the
         # offline planner check and needs no runtime or network.
         run: node scripts/player-scenario-runner.mjs --matrix --source prontera --dry-run --runtime-root ./.ci-no-runtime
+
+      - name: Formerly un-gated tests (auction result, status authority, live weight, direct auto farm)
+        if: steps.classify.outputs.mode != 'docs'
+        # G8L-211 test-debt cleanup: these ran only by hand and had silently rotted. The two M1 supply
+        # label cases in test-g273 are marked todo (product bug), so they report but do not fail.
+        run: >-
+          node scripts/test-auction-result-messages.mjs &&
+          node --test scripts/test-g273-status-authority.mjs &&
+          node scripts/test-hunt-live-weight-projection.mjs &&
+          node scripts/test-hunt-live-weight-projection.mjs --ammo &&
+          node scripts/test-g108-direct-autofarm.mjs
