@@ -1,3 +1,7 @@
+## 2026-10-18 01:14:08 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #267 @ ece96960b97b2a17225bd7ffe79dabb27e9cd3e2
+
+P-IR-0 補給中擋蝴蝶／蒼蠅翅膀（伺服器層）：與標題列共用 supplyOverlay、0 SQL、不再先停掛機、503 代碼 ITEM_ACTION_ADMISSION_CAPACITY；三輪審查 CLEAN
+
 ## 2026-10-18 00:57:46 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #73 MERGED → 21d42750b8863819754c8e977aceb43bd7185bdb
 
 head 3c6cef0d3a2b0ce570540c9022f52861f7398fb7（--match-head-commit）。
