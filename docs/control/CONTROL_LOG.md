@@ -1,3 +1,11 @@
+## 2026-10-17 15:34:31 +08:00 | 開始（MERGE START #236）| G8L-211 T0 真 Native 與假 hub 協定一致性測試＋假 hub 對齊（只改測試）
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5。
+- Linear 任務：G8L-211。
+- 工作內容：gh pr merge --merge PR #236（test/G8L-211-t0-protocol-parity，head dd24fdbcdccbae06013b2e8bbb6658ff0d2af898）；main 91b34b86d74808965e9369add9c6ecbc1ba85d42。
+- 審查：第一輪 opus high FINDINGS（MAJOR 1／MINOR 4）→ fix-r1 b9e49cee → 第二輪 sonnet high CLEAN（變異 11/11、T0 PASS 66、test:g211-notify 428/0/2）→ 整合 main（W1）dd24fdbc，只解 package.json 一行衝突。
+- 測試（dd24fdbc）：T0 CI PASS（FAKE_WRONG 0／NATIVE_WRONG 0／ACCEPTABLE 66）；test:g211-notify 445/0/2。test-service-entry-admission 0/21 為 main 既有失敗（過時測試，見 main-service-entry-fail-rca），非本 PR。
+- 部署：無（只改測試）。
+
 ## 2026-10-17 15:32:52 +08:00 | 完成（RESULT #238）| G8L-211 單項部署流程 v2.1 已合併
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5。
 - Linear 任務：G8L-211。
