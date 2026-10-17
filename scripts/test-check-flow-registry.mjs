@@ -273,7 +273,7 @@ test('review #260 r2: dynamic imports resolve a ?query, a /root path and a templ
   assert.ok(clientAbs.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.key.includes('/api/rv-krm')), 'a client /root import of an excluded-looking file is scanned');
 }));
 
-test('review #260 r2: a front-end file loaded by an HTML <script src> or a script path string is scanned even with an excluded name; inline script fails', () => withRepo({}, (root) => {
+test('review #260 r2: a front-end file loaded by an HTML <script src> or a script path string is scanned even with an excluded name; so is inline script', () => withRepo({}, (root) => {
   const krm = 'ops/ro-stack/dashboard/krm-rv260.js';
   writeFileSync(join(root, krm), "setInterval(() => fetch('/api/state'), 3000);\n");
   assert.equal(verdict(root).ok, true, 'an unreferenced krm-* file is not production code');
@@ -284,9 +284,11 @@ test('review #260 r2: a front-end file loaded by an HTML <script src> or a scrip
   const viaString = verdict(root, { files: app("loadDeferredScript('/krm-rv260.js?v=rv');\n") });
   assert.ok(viaString.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.file === krm), 'a script path string in client code');
   const inline = verdict(root, { files: page("<script>setInterval(() => fetch('/api/state'), 3000);</script>") });
-  assert.ok(inline.problems.some((p) => p.code === 'HTML_INLINE_SCRIPT'), JSON.stringify(inline.problems));
-  const handler = verdict(root, { files: page('<body onfocus="refresh()">') });
-  assert.ok(handler.problems.some((p) => p.code === 'HTML_INLINE_SCRIPT'), 'an on*= attribute is inline script too');
+  assert.ok(inline.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === 'client-timer' && p.file === html), JSON.stringify(inline.problems));
+  const handler = verdict(root, { files: page('<div onfocus="refresh()"></div>') });
+  assert.ok(handler.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === 'client-call' && p.file === html && p.key.startsWith('refresh(')), 'an on*= attribute is inline script too');
+  const module = verdict(root, { files: page("<script type=\"module\">import './krm-rv260.js?v=2';</script>") });
+  assert.ok(module.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.file === krm), 'an inline module import');
 }));
 
 test('review #260 r2: an /api/internal route that calls the guard but ignores its answer is unguarded', () => withRepo({}, (root) => {

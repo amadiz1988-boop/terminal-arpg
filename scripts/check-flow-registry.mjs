@@ -17,19 +17,28 @@ export const SERVER_ENTRY = 'ops/ro-stack/dashboard.mjs';
 export const CLIENT_ROOT = 'ops/ro-stack/dashboard';
 // Ceilings live here, not in the registry, so raising one shows up in review. Both may only go down: the CLI run also fails
 // when UNTRIAGED is below the ceiling (lower it), and the unit test pins the ceiling this guard shipped with.
-export const LIMITS = Object.freeze({ untriagedMax: 328, allowMax: 0 });
+export const LIMITS = Object.freeze({ untriagedMax: 328, allowMax: 0, flowsWithoutEntriesMax: 85 });
+// What this guard does not see yet. Every run prints each as a WARN; one past `until` fails (KNOWN_GAP_EXPIRED).
+// docs/g211/flow-registry.md lists the same ids.
+export const KNOWN_GAPS = Object.freeze([
+  { id: 'GAP-1', text: "indirect or computed calls (window['fe'+'tch'](), globalThis[name](), Reflect.apply, eval/new Function) are not seen" },
+  { id: 'GAP-2', text: 'server-timer sql/needsViewer columns (sql>0 without a viewer -> FAIL) are not checked yet; G8L-211 follow-up', until: '2026-11-30' },
+  { id: 'GAP-3', text: 'internal-guard is a heuristic: a guard result kept in a variable and never checked passes; only the route\'s first 6 lines are read' },
+  { id: 'GAP-4', text: 'only the whole-state loaders and network wrappers are followed as values; another function handed to a plain DOM event (click, input...) is not a flow row' },
+]);
 // Owned here, not by the registry (a registry `exclude` fails). A file that production code imports is scanned anyway.
 export const DEFAULT_EXCLUDE = Object.freeze([
   '(^|/)test-[^/]*$', '\\.test\\.mjs$', '(^|/)tests/', '(^|/)krm-[^/]*$', '(^|/)deploy[^/]*(/|$)', '(^|/)dev-console/', '/poc/[^/]+/preview-server\\.mjs$',
 ]);
 // Network wrappers and the whole-state loaders (F017 refresh family): every call site is a registered flow. The registry
 // `wrappers` list can only add names.
-export const DEFAULT_WRAPPERS = Object.freeze([
-  'api', 'request', 'post', 'stateFetch', 'serviceRequest', 'requestJson',
-  'refresh', 'refreshOnce', 'refreshState', 'loadState', 'pollState', 'loadGameEntryLeanState',
-]);
-// Page lifecycle events: a listener is a trigger (hooking a loader to one is the "refetch on focus" pattern).
-const LIFECYCLE_EVENTS = ['focus', 'visibilitychange', 'pageshow', 'pagehide', 'online', 'offline', 'storage'];
+export const LOADERS = Object.freeze(['refresh', 'refreshOnce', 'refreshState', 'loadState', 'pollState', 'loadGameEntryLeanState']);
+export const DEFAULT_WRAPPERS = Object.freeze(['api', 'request', 'post', 'stateFetch', 'serviceRequest', 'requestJson', ...LOADERS]);
+// Page lifecycle and cross-context events: a listener (addEventListener or an on-property) is a trigger - hooking a loader
+// to one is the "refetch on focus" pattern. So is an observer or a channel: its callback runs when something else happens.
+const LIFECYCLE_EVENTS = ['focus', 'visibilitychange', 'pageshow', 'pagehide', 'online', 'offline', 'storage', 'message', 'messageerror', 'popstate', 'hashchange'];
+const TRIGGER_CONSTRUCTORS = ['IntersectionObserver', 'MutationObserver', 'ResizeObserver', 'PerformanceObserver', 'ReportingObserver', 'BroadcastChannel', 'MessageChannel', 'Worker', 'SharedWorker'];
+const CLIENT_TIMERS = ['setInterval', 'setTimeout', 'requestAnimationFrame', 'requestIdleCallback', 'AbortSignal\\.timeout', 'scheduler\\.postTask', 'scheduler\\.wait'];
 // Standard DOM/window events. Any other addEventListener name is an SSE listen, whatever the receiver is called, unless
 // the client dispatches that name itself (CustomEvent/Event).
 const DOM_EVENTS = new Set(`abort afterprint animationcancel animationend animationiteration animationstart auxclick beforeinput
@@ -44,38 +53,43 @@ stalled storage submit suspend timeupdate toggle touchcancel touchend touchmove 
 transitionrun transitionstart unhandledrejection unload visibilitychange volumechange waiting wheel`.split(/\s+/));
 const EVENTSOURCE_BUILTIN = new Set(['open', 'error', 'message']);
 const GUARD_NAME = /(?:loopback|local)\w*request$/i;
-const KIND_ORDER = ['route', 'client-call', 'client-timer', 'server-timer', 'sse-event', 'relay-frame', 'native-frame', 'udp'];
+const KIND_ORDER = ['route', 'client-call', 'client-timer', 'server-timer', 'sse-event', 'relay-frame', 'native-frame', 'udp', 'import'];
 const NETWORK_PRIMITIVES = ['fetch', 'sendBeacon', 'EventSourceImpl', 'StateEventSource', 'EventSource', 'WebSocket'];
 const SINGLE_USE_KINDS = new Set(['route', 'sse-event', 'relay-frame', 'udp']);
 
 // ---- tokenizer: blank comments (keeping offsets and newlines), keep strings, collect regex literals ----
+// `code` keeps string and template text (keys and paths come from it); `bare` has the same offsets with that text blanked
+// too, so a pattern matched on `bare` is real code, never words inside a string, a template or a regex.
 const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'in', 'of', 'void', 'delete', 'throw', 'else', 'do']);
 export function tokenize(text) {
   const n = text.length;
   const parts = [];
+  const bareParts = [];
   const regexes = [];
   let i = 0;
   const blank = (s) => s.replace(/[^\n]/g, ' ');
+  const emit = (s, bare = s) => { parts.push(s); bareParts.push(bare); };
+  const literal = (s) => emit(s, s[0] + blank(s.slice(1, -1)) + s.slice(-1));
   function template() {
-    parts.push('`'); i += 1;
+    emit('`'); i += 1;
     while (i < n) {
       const c = text[i];
-      if (c === '\\') { parts.push(text.slice(i, i + 2)); i += 2; }
-      else if (c === '`') { parts.push(c); i += 1; return; }
-      else if (c === '$' && text[i + 1] === '{') { parts.push('${'); i += 2; code(true); }
-      else { parts.push(c); i += 1; }
+      if (c === '\\') { const s = text.slice(i, i + 2); emit(s, blank(s)); i += 2; }
+      else if (c === '`') { emit(c); i += 1; return; }
+      else if (c === '$' && text[i + 1] === '{') { emit('${'); i += 2; code(true); }
+      else { emit(c, blank(c)); i += 1; }
     }
   }
   function code(untilBrace) {
     let depth = 0; let last = ''; let word = '';
     while (i < n) {
       const c = text[i]; const d = text[i + 1];
-      if (c === '/' && d === '/') { let j = text.indexOf('\n', i); if (j < 0) j = n; parts.push(blank(text.slice(i, j))); i = j; }
-      else if (c === '/' && d === '*') { let j = text.indexOf('*/', i + 2); j = j < 0 ? n : j + 2; parts.push(blank(text.slice(i, j))); i = j; }
+      if (c === '/' && d === '/') { let j = text.indexOf('\n', i); if (j < 0) j = n; emit(blank(text.slice(i, j))); i = j; }
+      else if (c === '/' && d === '*') { let j = text.indexOf('*/', i + 2); j = j < 0 ? n : j + 2; emit(blank(text.slice(i, j))); i = j; }
       else if (c === "'" || c === '"') {
         let j = i + 1;
         while (j < n && text[j] !== c && text[j] !== '\n') j += text[j] === '\\' ? 2 : 1;
-        parts.push(text.slice(i, j + 1)); i = j + 1; last = 's';
+        literal(text.slice(i, j + 1)); i = j + 1; last = 's';
       } else if (c === '`') { template(); last = 's'; }
       else if (c === '/' && (last === '' || '(,=:[!&|?{};+-*%<>~^'.includes(last) || (last === 'w' && REGEX_AFTER_WORD.has(word)))) {
         let j = i + 1; let inClass = false;
@@ -90,18 +104,18 @@ export function tokenize(text) {
         regexes.push({ src: text.slice(i + 1, j), idx: i });
         j += 1;
         while (j < n && /[a-z]/i.test(text[j])) j += 1;
-        parts.push(text.slice(i, j)); i = j; last = 'r';
+        literal(text.slice(i, j)); i = j; last = 'r';
       } else {
         if (c === '{') depth += 1;
-        else if (c === '}') { if (untilBrace && depth === 0) { parts.push(c); i += 1; return; } depth -= 1; }
-        parts.push(c); i += 1;
+        else if (c === '}') { if (untilBrace && depth === 0) { emit(c); i += 1; return; } depth -= 1; }
+        emit(c); i += 1;
         if (/[\w$]/.test(c)) { word = last === 'w' ? word + c : c; last = 'w'; }
         else if (!/\s/.test(c)) last = c;
       }
     }
   }
   code(false);
-  return { code: parts.join(''), regexes };
+  return { code: parts.join(''), bare: bareParts.join(''), regexes };
 }
 
 const lineAt = (code, idx, cap = 160) => {
@@ -163,18 +177,48 @@ function clientCallSites({ code }, wrappers) {
   for (const m of code.matchAll(/\blocation\.reload\s*\(/g)) found.push({ kind: 'client-call', multi: true, key: `reload::${lineAt(code, m.index)}` }); // a full page reload re-reads everything
   return found;
 }
+// A loader, timer or network primitive used as a value (`window.onfocus = refresh`, `new IntersectionObserver(refresh)`,
+// `const t = window.setTimeout`, `{ setInterval: every } = window`) is registered too: whoever receives it can call it later.
+// Not a value: a call, a property (`x.refresh`), `typeof`, a definition or assignment target, an import/export specifier,
+// a property of it (`refresh.disabled`, but `.bind/.call/.apply` is a value), and a loader name used as an object key.
+function valueUses({ code, bare }, loaders) {
+  const timers = ['setInterval', 'setTimeout', 'requestAnimationFrame', 'requestIdleCallback'];
+  const kindOf = (name) => (loaders.includes(name) ? ['client-timer', 'trigger-ref'] : timers.includes(name) ? ['client-timer', 'alias'] : ['client-call', 'alias']);
+  const re = new RegExp(`(?<![\\w$.])(?:(?:window|globalThis|self|navigator)\\s*\\??\\.\\s*)?(${[...loaders, ...timers, ...NETWORK_PRIMITIVES].join('|')})(?![\\w$])(?!\\s*(?:\\?\\.\\s*)?\\()`, 'g');
+  const specifiers = [...bare.matchAll(/\b(?:import|export)\s*(?:type\s+)?\{[^}]*\}\s*(?:from\b)?|\bimport\s+[\w$]+\s*,?\s*(?=\{|from\b)/g)].map((m) => [m.index, m.index + m[0].length]);
+  const found = [];
+  for (const m of bare.matchAll(re)) {
+    const before = bare.slice(bare.lastIndexOf('\n', m.index) + 1, m.index);
+    const after = bare.slice(m.index + m[0].length, m.index + m[0].length + 40);
+    if (/\btypeof\s*$|\b(?:function\s*\*?|const|let|var|class|get|set|static)\s+$/.test(before)) continue;
+    if (/^\s*=(?![=>])/.test(after) || /^\s*\??\.\s*(?!bind\b|call\b|apply\b)[\w$]/.test(after)) continue;
+    if (specifiers.some(([a, b]) => m.index >= a && m.index < b)) continue;
+    if (loaders.includes(m[1]) && /^\s*:(?!:)/.test(after) && /[{,]\s*$/.test(before)) continue; // `{ refresh: () => … }` is a key
+    const [kind, label] = kindOf(m[1]);
+    found.push({ kind, multi: true, key: `${label}::${lineAt(code, m.index)}` });
+  }
+  return found;
+}
 // Every timer is registered (a pure-UI one as flow UI): a named callback (`setTimeout(loop, 3000)`) hides what it reads.
 const POLL_BODY = new RegExp(`${TIMEOUT_POLL_BODY.source}|\\blocation\\.(?:assign|reload|replace)\\b|\\b(?:serviceRequest|requestJson|stateFetch)\\s*\\(`);
-const TIMER_LABEL = { setInterval: 'interval', requestAnimationFrame: 'raf', requestIdleCallback: 'idle' };
-function clientTimers({ code }) {
+const TIMER_LABEL = { setInterval: 'interval', requestAnimationFrame: 'raf', requestIdleCallback: 'idle', 'AbortSignal.timeout': 'abort-timeout', 'scheduler.postTask': 'task', 'scheduler.wait': 'task' };
+function clientTimers({ code, bare }) {
   const found = [];
-  for (const m of code.matchAll(/\b(setInterval|setTimeout|requestAnimationFrame|requestIdleCallback)\s*\(/g)) {
-    if (/\bfunction\s+$/.test(code.slice(Math.max(0, m.index - 12), m.index))) continue; // a polyfill definition, not a call
-    const label = TIMER_LABEL[m[1]] ?? (POLL_BODY.test(callBody(code, m.index + m[0].length - 1)) ? 'timeout-poll' : 'timeout');
+  for (const m of bare.matchAll(new RegExp(`(?<![\\w$])(${CLIENT_TIMERS.join('|')})\\s*\\(`, 'g'))) {
+    if (/\bfunction\s+$/.test(bare.slice(Math.max(0, m.index - 12), m.index))) continue; // a polyfill definition, not a call
+    const name = m[1].replace(/\s+/g, '');
+    const label = TIMER_LABEL[name] ?? (POLL_BODY.test(callBody(code, m.index + m[0].length - 1)) ? 'timeout-poll' : 'timeout');
     found.push({ kind: 'client-timer', multi: true, key: `${label}::${lineAt(code, m.index)}` });
   }
-  const lifecycle = new RegExp(`\\baddEventListener\\(\\s*['"](?:${LIFECYCLE_EVENTS.join('|')})['"]`, 'g');
-  for (const m of code.matchAll(lifecycle)) found.push({ kind: 'client-timer', multi: true, key: `trigger::${lineAt(code, m.index)}` });
+  const events = LIFECYCLE_EVENTS.join('|');
+  const triggers = [
+    new RegExp(`\\baddEventListener\\(\\s*(['"\`])(?:${events})\\1`, 'g'), // matched on `code`: the event name is a string
+    new RegExp(`(?:\\.\\s*|(?<![\\w$.]))on(?:${events})\\s*=(?![=>])`, 'g'), // window.onfocus = …
+    new RegExp(`\\bnew\\s+(?:${TRIGGER_CONSTRUCTORS.join('|')})\\s*\\(`, 'g'),
+  ];
+  triggers.forEach((re, i) => {
+    for (const m of (i === 0 ? code : bare).matchAll(re)) if (i > 0 || bare.slice(m.index, m.index + 16) === code.slice(m.index, m.index + 16)) found.push({ kind: 'client-timer', multi: true, key: `trigger::${lineAt(code, m.index)}` });
+  });
   return found;
 }
 function serverTimers({ code }) {
@@ -199,16 +243,16 @@ const isDispatched = (dispatched, name) => dispatched.has(name) || [...dispatche
 function sseListenEntries({ code }, dispatched = new Set()) {
   const streams = new Set([...code.matchAll(/\b([\w$]+)\s*=\s*(?=(?:[\w$.]+\s*=\s*)*new\s+\w*EventSource\w*\s*\()/g)].map((m) => m[1]));
   const names = new Set();
-  for (const m of code.matchAll(/(?<![\w$])(?:([\w$]+)\s*\.\s*)?addEventListener\(\s*(?:'([\w:-]+)'|"([\w:-]+)"|(\w+))/g)) {
+  for (const m of code.matchAll(/(?<![\w$])(?:([\w$]+)\s*\.\s*)?addEventListener\(\s*(?:'([\w:-]+)'|"([\w:-]+)"|`([\w:-]+)`|(\w+))/g)) {
     const isStream = Boolean(m[1]) && (streams.has(m[1]) || /stream|source|sse|^es$/i.test(m[1]));
-    const name = m[2] ?? m[3];
+    const name = m[2] ?? m[3] ?? m[4];
     if (name) { if ((isStream || !DOM_EVENTS.has(name)) && !isDispatched(dispatched, name)) names.add(name); continue; }
     if (!isStream) continue;
     const near = (from, to) => [...code.slice(Math.max(0, from), to).matchAll(/\bof\s*\[([^\]]*)\]/g)];
     const before = near(m.index - 400, m.index); const after = near(m.index, m.index + 600);
     const array = before.length ? before[before.length - 1] : after[0];
     const list = array ? quoted(array[1]) : [];
-    (list.length ? list : [`<${m[4]}>`]).forEach((n) => names.add(n));
+    (list.length ? list : [`<${m[5]}>`]).forEach((n) => names.add(n));
   }
   return [...names].map((name) => ({ kind: 'sse-event', key: `listen:${name}` }));
 }
@@ -247,6 +291,13 @@ function internalGuard(serverTexts) {
       if (list.every((d) => (GUARD_NAME.test(name) && rejectsTunnel(d.body)) || [...safe].some((s) => s !== name && calls(d.body, s)))) { safe.add(name); changed = true; }
     }
   }
+  // The route must use the answer: `if (!guard(request))`, `const r = guard(…)`, `guard(r) && …`. A bare statement
+  // `guard(request);` (or `await guard(request);`) throws the answer away and guards nothing.
+  const checksResult = (window, name) => [...window.matchAll(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}\\s*\\(`, 'g'))].some((m) => {
+    const statementStart = /(?:^|[;{}])\s*(?:(?:await|void)\s+)*$/.test(window.slice(0, m.index));
+    const statementEnd = /^\s*(?:;|$|\n)/.test(window.slice(m.index + m[0].length - 1 + callBody(window, m.index + m[0].length - 1).length));
+    return !(statementStart && statementEnd);
+  });
   const problems = [];
   for (const [name, list] of defs) if (GUARD_NAME.test(name) && !safe.has(name)) problems.push({ code: 'INTERNAL_GUARD_UNSAFE', kind: 'internal-guard', file: list[0].file, key: name, detail: 'a loopback helper must reject cf-*/forwarded requests (or call one that does)' });
   for (const { file, t } of serverTexts) {
@@ -259,7 +310,7 @@ function internalGuard(serverTexts) {
       let to = at + 1;
       while (to < Math.min(lines.length, at + 6) && !/\bpathname\b/.test(lines[to])) to += 1;
       const window = lines.slice(at, to).join('\n');
-      if (![...safe].some((s) => calls(window, s))) problems.push({ code: 'INTERNAL_UNGUARDED', kind: 'route', file, key: `${methodNear(t.code, m.index)} ${normalizePath(m[1])}`, detail: 'call a cf-*-rejecting loopback helper (directLoopbackRequest) in this route\'s own first lines' });
+      if (![...safe].some((s) => checksResult(window, s))) problems.push({ code: 'INTERNAL_UNGUARDED', kind: 'route', file, key: `${methodNear(t.code, m.index)} ${normalizePath(m[1])}`, detail: 'call a cf-*-rejecting loopback helper (directLoopbackRequest) in this route\'s own first lines' });
     }
   }
   return problems;
@@ -302,12 +353,68 @@ export function nativeEntries(repo, ref = 'origin/main') {
 }
 
 // ---- repo scan ----
-function* walk(dir) {
+function* walk(dir, ext = /\.(?:js|mjs)$/) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
-    if (e.isDirectory()) yield* walk(p);
-    else if (/\.(?:js|mjs)$/.test(e.name)) yield p;
+    if (e.isDirectory()) yield* walk(p, ext);
+    else if (ext.test(e.name)) yield p;
   }
+}
+const SCRIPT_FILE = /\.(?:js|mjs)$/;
+// A module path as the page or Node resolves it: drop ?query/#hash; `/x` is the dashboard web root.
+function resolveModule(fromFile, spec) {
+  const path = spec.replace(/[?#].*$/, '');
+  if (path.startsWith('/')) return posix.normalize(posix.join(CLIENT_ROOT, path));
+  if (/^\.{1,2}\//.test(path)) return posix.normalize(posix.join(posix.dirname(fromFile), path));
+  return null; // a package name
+}
+// Local modules a file loads: static/dynamic imports and, in front-end code, any string that names a script
+// (`loadDeferredScript('/x.js?v=1')`, `new Worker('./w.js')`). A template path (`./rv-${n}.mjs`) is matched against the
+// files in its directory; a computed one (`import(path)`) becomes an `import` row that has to be registered.
+function moduleRefs(root, rel, t, client) {
+  const refs = []; const computed = [];
+  for (const m of t.bare.matchAll(/\bfrom\s*(?=['"])|\bimport\s*\(\s*|\bimport\s+(?=['"])|\bexport\s*\*\s*from\s*(?=['"])/g)) {
+    const at = m.index + m[0].length;
+    const lit = /^(['"])([^'"\n]*)\1/.exec(t.code.slice(at, at + 300));
+    if (lit) { refs.push(resolveModule(rel, lit[2])); continue; }
+    const tpl = /^`([^`]*)`/.exec(t.code.slice(at, at + 300));
+    if (tpl) {
+      const pattern = resolveModule(rel, tpl[1].replace(/\$\{[^}]*\}/g, '\u0000'));
+      if (!pattern || !pattern.includes('\u0000')) { refs.push(pattern); continue; }
+      const dir = pattern.slice(0, pattern.lastIndexOf('/', pattern.indexOf('\u0000')));
+      const re = new RegExp(`^${pattern.split('\u0000').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+      if (existsSync(join(root, dir))) for (const p of walk(join(root, dir), SCRIPT_FILE)) { const r = relative(root, p).replace(/\\/g, '/'); if (re.test(r)) refs.push(r); }
+      continue;
+    }
+    if (/^import/.test(m[0]) && !/^\s*\)/.test(t.bare.slice(at))) computed.push({ kind: 'import', multi: true, key: `import(${lineAt(t.code, m.index).slice(0, 120)}` });
+  }
+  if (client) for (const m of t.code.matchAll(/['"`]((?:\.{1,2})?\/[\w./-]+\.m?js)(?:[?#][^'"`\s]*)?['"`]/g)) refs.push(resolveModule(rel, m[1]));
+  return { refs: refs.filter(Boolean), computed };
+}
+// The dashboard pages: each <script src> is a front-end root, and inline script (a <script> body or an on*= attribute) is
+// scanned as front-end code of the page itself (everything else on the page is blanked, so offsets and lines stay).
+function htmlPages(root, readText) {
+  const dir = join(root, CLIENT_ROOT);
+  const roots = []; const inline = [];
+  if (!existsSync(dir)) return { roots, inline };
+  for (const path of walk(dir, /\.html?$/)) {
+    const rel = relative(root, path).replace(/\\/g, '/');
+    const html = readText(rel).replace(/<!--[\s\S]*?-->/g, (s) => s.replace(/[^\n]/g, ' '));
+    const keep = [];
+    for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+      const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(m[1]);
+      if (src) { roots.push(resolveModule(rel, /^[./]/.test(src[1]) ? src[1] : `./${src[1]}`)); continue; }
+      if (/\btype\s*=\s*["'](?:application\/(?:ld\+)?json|importmap|text\/template)["']/i.test(m[1])) continue;
+      const at = m.index + m[0].indexOf('>') + 1;
+      keep.push([at, at + m[2].length]);
+    }
+    for (const m of html.matchAll(/<[a-z][\w-]*\b[^>]*?\son[a-z]+\s*=\s*(["'])([^"']*)\1/gi)) { const at = m.index + m[0].length - 1 - m[2].length; keep.push([at, at + m[2].length]); }
+    if (!keep.length) continue;
+    let text = html.replace(/[^\n]/g, ' ');
+    for (const [a, b] of keep) text = text.slice(0, a) + html.slice(a, b).replace(/&quot;/g, '"     ').replace(/&#39;/g, "'    ") + text.slice(b);
+    inline.push({ rel, text });
+  }
+  return { roots: roots.filter(Boolean), inline };
 }
 export function scanRepo(root, opts = {}) {
   const skip = (opts.exclude ?? DEFAULT_EXCLUDE).map((s) => new RegExp(s));
@@ -316,7 +423,9 @@ export function scanRepo(root, opts = {}) {
   const wrappers = [...new Set([...DEFAULT_WRAPPERS, ...(opts.wrappers ?? [])])];
   const cache = new Map();
   const load = (rel) => { if (!cache.has(rel)) cache.set(rel, tokenize(readText(rel))); return cache.get(rel); };
-  const imports = (rel) => [...load(rel).code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => posix.normalize(posix.join(posix.dirname(rel), m[1])));
+  const inClient = (rel) => rel.startsWith(`${CLIENT_ROOT}/`);
+  const refs = new Map();
+  const refsOf = (rel) => { if (!refs.has(rel)) refs.set(rel, moduleRefs(root, rel, load(rel), inClient(rel))); return refs.get(rel); };
   const out = [];
   const add = (file, items) => { for (const it of items) out.push({ kind: it.kind, file, key: it.key, multi: it.multi }); };
   // Breadth-first over local imports. exclude never applies here: whatever production imports is production code.
@@ -324,8 +433,8 @@ export function scanRepo(root, opts = {}) {
     const seen = new Set(); const queue = [...roots];
     while (queue.length) {
       const rel = queue.shift();
-      if (seen.has(rel) || !/\.(?:js|mjs)$/.test(rel) || !existsSync(join(root, rel))) continue;
-      seen.add(rel); queue.push(...imports(rel));
+      if (seen.has(rel) || !SCRIPT_FILE.test(rel) || !existsSync(join(root, rel))) continue;
+      seen.add(rel); queue.push(...refsOf(rel).refs);
     }
     return [...seen];
   };
@@ -333,18 +442,23 @@ export function scanRepo(root, opts = {}) {
   const serverFiles = reach([SERVER_ENTRY]);
   const serverTexts = serverFiles.map((rel) => ({ file: rel, t: load(rel) }));
   for (const { file: rel, t } of serverTexts) {
-    add(rel, [...routeEntries(t), ...serverTimers(t), ...udpEntries(t)]);
+    add(rel, [...routeEntries(t), ...serverTimers(t), ...udpEntries(t), ...refsOf(rel).computed]);
     if (/sse[\w-]*\.mjs$/.test(rel)) add(rel, sseSendEntries(t));
     if (/pa-notify-relay\.mjs$/.test(rel)) add(rel, relayEntries(t));
   }
   const clientDir = join(root, CLIENT_ROOT);
   const clientAll = existsSync(clientDir) ? [...walk(clientDir)].map((path) => relative(root, path).replace(/\\/g, '/')) : [];
-  const inClient = (rel) => rel.startsWith(`${CLIENT_ROOT}/`);
-  const clientFiles = reach([...clientAll.filter((rel) => !excluded(rel)), ...serverFiles.filter(inClient)]).filter(inClient).sort();
+  const pages = htmlPages(root, readText);
+  for (const { rel, text } of pages.inline) cache.set(rel, tokenize(text));
+  const inlineRoots = pages.inline.flatMap(({ rel }) => refsOf(rel).refs);
+  const clientFiles = [
+    ...reach([...clientAll.filter((rel) => !excluded(rel)), ...pages.roots, ...inlineRoots, ...serverFiles.filter(inClient)]),
+    ...pages.inline.map(({ rel }) => rel),
+  ].filter(inClient).sort();
   const dispatched = new Set(clientFiles.flatMap((rel) => dispatchedNames(load(rel))));
   for (const rel of clientFiles) {
     const t = load(rel);
-    add(rel, [...clientLiteralEntries(t), ...clientCallSites(t, wrappers), ...clientTimers(t), ...sseListenEntries(t, dispatched)]);
+    add(rel, [...clientLiteralEntries(t), ...clientCallSites(t, wrappers), ...valueUses(t, LOADERS), ...clientTimers(t), ...sseListenEntries(t, dispatched), ...refsOf(rel).computed]);
   }
   const nativeSkipped = !opts.nativeRepo;
   if (!nativeSkipped) for (const it of nativeEntries(opts.nativeRepo, opts.nativeRef)) out.push(it);
@@ -424,7 +538,17 @@ export function checkRegistry(scan, registry, { today = new Date().toISOString()
     if (!scan.nativeSkipped && e.kind === 'relay-frame' && e.key.startsWith('aux:') && !produced.has(e.key.slice(4))) orphan(e, 'the relay forwards this Native aux type, but Native never sends it; orphan:"reason"');
   }
   problems.push(...(scan.internal ?? []));
-  return { ok: problems.length === 0, problems, untriaged };
+
+  // Flows that still have no code row (follow-up registration): the count may only go down, like UNTRIAGED.
+  const used = new Set((registry.entries ?? []).map((e) => e.flow));
+  const flowsWithoutEntries = (registry.flows ?? []).map((f) => f.id).filter((id) => !used.has(id));
+  if (Number.isInteger(limits.flowsWithoutEntriesMax)) {
+    const n = flowsWithoutEntries.length;
+    if (n > limits.flowsWithoutEntriesMax) problems.push({ code: 'FLOWS_WITHOUT_ENTRIES_OVER_BASELINE', detail: `${n} flows have no code row, ceiling ${limits.flowsWithoutEntriesMax}; register their code rows` });
+    if (tight && n < limits.flowsWithoutEntriesMax) problems.push({ code: 'FLOWS_WITHOUT_ENTRIES_CEILING_SLACK', detail: `${n} flows have no code row < ceiling ${limits.flowsWithoutEntriesMax}; lower LIMITS.flowsWithoutEntriesMax to ${n}` });
+  }
+  for (const gap of KNOWN_GAPS) if (gap.until && today > gap.until) problems.push({ code: 'KNOWN_GAP_EXPIRED', key: gap.id, detail: `${gap.text} (until ${gap.until})` });
+  return { ok: problems.length === 0, problems, untriaged, flowsWithoutEntries };
 }
 export const formatProblem = (p) => [p.code, p.kind && `kind=${p.kind}`, p.file && `file=${p.file}`, p.key && `key=${p.key}`, p.detail].filter(Boolean).join(' ');
 
@@ -436,12 +560,12 @@ export function run({ root, args = [], env = process.env, today, limits = LIMITS
   if (args.includes('--print-inventory')) return { code: 0, out: scan.entries.map((e) => `${e.kind}\t${e.file}\t${e.key}`).join('\n') };
   const result = registry ? checkRegistry(scan, registry, { today, limits, tight: true }) : { ok: false, problems: [{ code: 'REGISTRY_MISSING', detail: REGISTRY_PATH }] };
   const messages = result.problems.map(formatProblem);
-  // Not a failure yet: these flows still need their code rows (follow-up registration, see docs/g211/flow-registry.md).
-  const used = new Set((registry?.entries ?? []).map((e) => e.flow));
-  const flowsWithoutEntries = (registry?.flows ?? []).map((f) => f.id).filter((id) => !used.has(id));
+  // These flows still need their code rows (follow-up registration, see docs/g211/flow-registry.md); the count is capped.
+  const flowsWithoutEntries = result.flowsWithoutEntries ?? [];
   if (args.includes('--json'))
-    return { code: result.ok ? 0 : 1, out: JSON.stringify({ result: result.ok ? 'PASS' : 'FAIL', firstBrokenLayer: result.ok ? null : result.problems[0].kind ?? result.problems[0].code, entries: scan.entries.length, nativeSkipped: scan.nativeSkipped, unexpectedCount: messages.length, unexpected: messages.slice(0, 30), flowsWithoutEntries }) };
+    return { code: result.ok ? 0 : 1, out: JSON.stringify({ result: result.ok ? 'PASS' : 'FAIL', firstBrokenLayer: result.ok ? null : result.problems[0].kind ?? result.problems[0].code, entries: scan.entries.length, nativeSkipped: scan.nativeSkipped, unexpectedCount: messages.length, unexpected: messages.slice(0, 30), flowsWithoutEntries, knownGaps: KNOWN_GAPS.map((g) => g.id) }) };
   if (scan.nativeSkipped) lines.push('WARN native frames not checked: NATIVE_REPO is not set (CI has no Native checkout)');
+  for (const gap of KNOWN_GAPS) lines.push(`WARN known gap ${gap.id}: ${gap.text}${gap.until ? ` (until ${gap.until})` : ''}`);
   if (flowsWithoutEntries.length) lines.push(`WARN ${flowsWithoutEntries.length} flows have no code rows yet: ${flowsWithoutEntries.join(', ')}`);
   if (!result.ok) {
     lines.push('FLOW_REGISTRY: the code and docs/g211/flow-registry.json disagree. Register the flow (kind/file/key + flow id F###, P-xxx or UI) or remove the stale row; see docs/g211/flow-registry.md.');
