@@ -45,7 +45,8 @@ import assert from 'node:assert/strict';
 // G8L-211 W2-B sync3 merge W2-A 5052ceae9 (main bc50a504: #251 P-RENDER + #252 P-EQUIP): re-pinned to the merged app.js (W2-B + P-RENDER + P-EQUIP); previous identities: 968219ae81dbea0e7c136824b8c4e33b9345fa6f61a7b099093619ca1380b77f (W2-B), bb0e057ce43f2a11e1fab75b1796b9c5c1244fa3111d42d1af6300916169f48b (main).
 // G8L-211 W2 rehearsal A3: World Map refusals show the reason from body.code (worldMapRefusalText, two catches) and the hunt notice passes error.code (app.js +22/-3); previous identity: 7da00777c02fada0d086310e59c0fbc0e253dbc7dae008872529237e04585a10.
 // G8L-211 W2 review MINOR: worldMapRefusalText reads the shared StateDelta.knownReasonText table (the local worldMapRefusalMessages table is removed); previous identity: 66f6bca52530c45341daa58491c66c4dde1746c92d8ac46fabbe8817f97f5968.
-export const G95_APP_SHA256 = '73b1ad556e6ab80b175b55a5ed6f3d58472e5f83402872f4a3cb38460d45f0f2';
+// G8L-211 W2 fix3 (整合預演 r2 §3): item actions follow the pushed command row (raceItemCommand: REJECTED shows itemRefusalText at once; awaitPushed is abortable; the 202 row goes to the command bus); previous identity: 73b1ad556e6ab80b175b55a5ed6f3d58472e5f83402872f4a3cb38460d45f0f2.
+export const G95_APP_SHA256 = '1999fef9b1cc437b7fb1db5f368e1b21020e740f618de6996d859ca02e5a9969';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

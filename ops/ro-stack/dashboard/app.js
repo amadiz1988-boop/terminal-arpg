@@ -10622,7 +10622,7 @@ const statHoldTiming = Object.freeze({
   accelerationPerMs: 0.04,
 });
 // Resolves with the first truthy result of check() (run now and after every applied push) or null at timeoutMs (one-shot timer).
-function awaitPushed(check, timeoutMs) {
+function awaitPushed(check, timeoutMs, signal = null) {
   return new Promise((resolve) => {
     let timer = null;
     const waiter = () => {
@@ -10632,8 +10632,12 @@ function awaitPushed(check, timeoutMs) {
     const done = (value) => {
       clearTimeout(timer);
       pushedStateWaiters.delete(waiter);
+      signal?.removeEventListener('abort', cancel);
       resolve(value);
     };
+    const cancel = () => done(null);
+    if (signal?.aborted) return resolve(null);
+    signal?.addEventListener('abort', cancel, { once: true });
     pushedStateWaiters.add(waiter);
     timer = setTimeout(() => done(null), timeoutMs);
     waiter();
@@ -11410,13 +11414,17 @@ function setItemActionNotice(message) {
   $('#itemNotice').textContent = message;
   $('#equipmentItemNotice').textContent = message;
 }
-async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null) {
+async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null, commandId = null) {
   const beforePosition = authoritativePositionOf(lastState?.derived);
   const nonConsumableTravelItem =
     action === 'use' && nonConsumableTravelItemIds.has(Number(before?.itemId));
   // G8L-211: the result is whatever Native pushes into the state (inventory / equipment / position deltas); it is awaited, never
-  // polled (the 60 ms /api/events loop is gone). The 7 s limit is a one-shot timer.
-  const hit = await awaitPushed(() => {
+  // polled (the 60 ms /api/events loop is gone). The 7 s limit is a one-shot timer. W2 fix3 (r2 §3): the pushed command row is
+  // followed too, so a REJECTED (e.g. slot_conflict) ends the wait at once with its reason instead of the limit.
+  const settled = await globalThis.StateDelta.raceItemCommand({
+    commandId,
+    charId: Number(lastState?.character?.charId),
+    pushed: (signal) => awaitPushed(() => {
     const live = lastState?.derived ?? null;
     const entry = (lastState?.inventory ?? []).find((candidate) =>
       inventoryMatchesIdentity(candidate, trackedIdentity)) ?? null;
@@ -11434,7 +11442,10 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
               authoritativePositionChanged(beforePosition, afterPosition)
             : !entry || Number(entry.amount) < Number(before?.amount ?? 0);
     return done ? { entry, live } : null;
-  }, 7000);
+  }, 7000, signal),
+  });
+  const hit = settled.hit ?? null;
+  const refusal = settled.rejected ?? null;
   const confirmed = Boolean(hit);
   const after = hit?.entry ?? null;
   const latestLive = hit?.live ?? null;
@@ -11486,7 +11497,9 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     setEquipment(lastState.character, equipment);
   }
   setItemActionNotice(
-    confirmed
+    refusal
+      ? globalThis.StateDelta.itemRefusalText(refusal)
+      : confirmed
       ? action === 'card'
         ? '伺服器已確認卡片插入裝備'
         : action === 'use'
@@ -11586,8 +11599,9 @@ document.addEventListener('dblclick', async (event) => {
     setEquipment(lastState?.character, equippedItemEntries());
     if (experience) experience.visibleAt = performance.now();
   }
+  const itemCommand = characterCommandMeta('inventory');
   try {
-    await api('/api/item-action', {
+    const posted = await api('/api/item-action', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       latencyTrace: experience,
@@ -11604,12 +11618,14 @@ document.addEventListener('dblclick', async (event) => {
         targetInventoryIndex: action === 'card'
           ? (identity.inventoryIndex ?? undefined)
           : undefined,
-        ...characterCommandMeta('inventory'),
+        ...itemCommand,
       }),
     });
+    // The 202 body is this command's row (queueOwnershipCommand), its first row; later rows arrive pushed.
+    if (posted?.commandId === itemCommand.commandId) globalThis.StateDelta.commands.deliver({ command: posted });
     setItemActionNotice('指令已送出，伺服器確認中');
     item.classList.remove('pending');
-    const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey);
+    const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
     if (!confirmed) {
       inventoryItems = rollbackInventory;
       lastState = {
