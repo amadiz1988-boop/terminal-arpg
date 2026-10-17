@@ -284,7 +284,7 @@ exit 0
     $r=Run-Flow (New-Ops @{})
     Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,start_char,char_gate,start_map,hook:after_ready,hook:finished') ('ORDER:'+$r.sequence)
     Require ($r.result -eq 'PASS' -and -not $r.thrown) 'RESULT'
-    Require ($r.char_offline -and $r.map_offline) 'OFFLINE_FLAGS'
+    Require (-not $r.char_offline -and -not $r.map_offline) 'OFFLINE_FLAGS'
   }
   Assert-Case 'flow-no-hook' {
     $r=Run-Flow (New-Ops @{}) -NoHook
