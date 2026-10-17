@@ -14,10 +14,11 @@ const newSource = read('../ops/ro-stack/dashboard/ro-asset-resolver.js');
 const baselineSource = read('./fixtures/ro-asset-resolver.linear-baseline.js');
 
 // Loads a resolver in a page-like context; count() reports the ICU lowercase calls (what the old scan paid per alias).
-async function load(source) {
+async function load(source, data = payload) {
+  let current = data;
   const context = vm.createContext({
     window: {}, console: { debug() {} },
-    fetch: async () => ({ ok: true, status: 200, json: async () => structuredClone(payload) }),
+    fetch: async () => ({ ok: true, status: 200, json: async () => structuredClone(current) }),
   });
   vm.runInContext(source, context);
   const stringProto = vm.runInContext('String.prototype', context); // the page's own realm
@@ -25,7 +26,8 @@ async function load(source) {
   const resolver = context.window.roAssetResolver;
   await resolver.load(true);
   return {
-    resolver,
+    resolver, context,
+    setPayload(next) { current = next; },
     count(fn) {
       let icu = 0;
       stringProto.toLocaleLowerCase = function (...args) { icu++; return original.apply(this, args); };
@@ -124,4 +126,72 @@ test('setLoot never looks up the empty-list placeholder as an item name', () => 
   // Mutant: the placeholder goes through the lookup again.
   const mutant = run(body.replace('item === lootEmptyPlaceholder ? item.name : ', ''), []);
   assert.deepEqual(mutant.lookups, ['尚未撿取物品']);
+});
+
+const tiny = (items) => ({ version: 'tiny', indexes: { items, equipment: [] } });
+const fresh = (source, items) => load(source, tiny(items));
+
+// Observes the negative cache through Set.prototype.add (the only post-load Set with bare-name keys).
+function trackMissSets(loaded) {
+  const proto = vm.runInContext('Set.prototype', loaded.context);
+  const originalAdd = proto.add;
+  const sets = new Set();
+  proto.add = function (value) {
+    if (typeof value === 'string' && !value.includes(':')) sets.add(this);
+    return originalAdd.call(this, value);
+  };
+  return { maxSize: () => Math.max(0, ...[...sets].map((set) => set.size)), stop() { proto.add = originalAdd; } };
+}
+
+const missCapMutants = {
+  'cap clear removed': (source) => source.replace('if (state.missNames.size >= missNamesCap) state.missNames.clear();', ''),
+};
+
+test('the negative cache stays within 512 entries over many distinct misses', async () => {
+  const run = async (source) => {
+    const loaded = await fresh(source, [{ itemId: 1, aegisName: 'Real', zhHantName: 'Real' }]);
+    const tracker = trackMissSets(loaded);
+    try {
+      for (let index = 0; index < 1300; index++) loaded.resolver.resolveItemAsset({ name: `zz-miss-${index}` });
+      return tracker.maxSize();
+    } finally { tracker.stop(); }
+  };
+  const size = await run(newSource);
+  assert.ok(size > 0 && size <= 512, `negative cache size ${size}`);
+  const mutantSource = missCapMutants['cap clear removed'](newSource);
+  assert.notEqual(mutantSource, newSource, 'mutation anchor');
+  assert.ok(await run(mutantSource) > 512, 'mutant without the cap must be detected');
+});
+
+test('a miss before the item exists does not stay missed after the payload is reloaded', async () => {
+  const run = async (source) => {
+    const loaded = await fresh(source, []);
+    assert.equal(loaded.resolver.resolveItemAsset({ name: 'Late Item [1]' }).assetStatus, 'missing');
+    loaded.setPayload(tiny([{ itemId: 7, aegisName: 'Late_Item', zhHantName: 'Late Item' }]));
+    await loaded.resolver.load(true);
+    // Slot suffix defeats the direct lookup, so only the name fallback (and its negative cache) decides.
+    return loaded.resolver.resolveItemAsset({ name: 'Late Item [1]' }).assetStatus !== 'missing';
+  };
+  assert.equal(await run(newSource), true);
+  const anchor = 'missNames: new Set(),';
+  assert.ok(newSource.includes(anchor), 'mutation anchor');
+  assert.equal(await run(newSource.replace(anchor, 'missNames: state.missNames,')), false, 'mutant keeping misses across rebuild must be detected');
+});
+
+test('the fallback keeps catalog order when a loose match precedes an exact one', async () => {
+  const items = [
+    { itemId: 1, aegisName: 'First', zhHantName: 'First', aliases: ['a-b'] },
+    { itemId: 2, aegisName: 'Second', zhHantName: 'Second', aliases: ['ab'] },
+  ];
+  const run = async (source) => {
+    const loaded = await fresh(source, items);
+    return loaded.resolver.resolveItemAsset({ name: 'ab [1]' });
+  };
+  const good = await run(newSource);
+  const expected = (await run(baselineSource));
+  assert.equal(JSON.stringify(good), JSON.stringify(expected), 'matches linear scan');
+  const anchor = '.sort((a, b) => a.order - b.order)';
+  assert.ok(newSource.includes(anchor), 'mutation anchor');
+  const mutant = await run(newSource.replace(anchor, ''));
+  assert.notEqual(JSON.stringify(mutant), JSON.stringify(expected), 'mutant without the sort must be detected');
 });
