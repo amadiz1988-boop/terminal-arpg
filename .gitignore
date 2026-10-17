@@ -64,6 +64,8 @@ next-env.d.ts
 /public/ro/client/npcs/manifest.json
 /ops/ro-stack/dashboard/skill-ui-assets.json
 /public/ro/client/paperdoll/hair-color/index.json
+# G8L-211 W-ASSET costume paperdoll sprites (hash record goes to docs/project-control)
+/public/ro/client/costume/
 
 # World Tree gacha private media (hash record is tracked in docs/project-control)
 ops/ro-stack/gacha-private-assets/

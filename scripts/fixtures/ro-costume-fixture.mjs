@@ -172,11 +172,14 @@ export function writeFixture(root, { headViews = { 1: '_a', 2: '_b', 3: '_c' }, 
       put(root, grfPath('sprite', '악세사리', sex, `${sex}${name}.act`), set.act);
       put(root, grfPath('sprite', '악세사리', sex, `${sex}${name}.spr`), set.spr);
     }
+  // robea: per-job SPR next to each ACT; robeb: only the shared
+  // 로브\<name>\<name>.spr (how most client robes ship).
   for (const name of Object.values(robeViews))
     for (const sex of ['남', '여']) {
       const set = spriteSet({ wide: name === 'robeb' });
       put(root, grfPath('sprite', '로브', name, sex, `초보자_${sex}.act`), set.act);
-      put(root, grfPath('sprite', '로브', name, sex, `초보자_${sex}.spr`), set.spr);
+      if (name === 'robeb') put(root, grfPath('sprite', '로브', name, `${name}.spr`), set.spr);
+      else put(root, grfPath('sprite', '로브', name, sex, `초보자_${sex}.spr`), set.spr);
     }
   for (const sex of ['남', '여']) {
     const body = spriteSet({ frames: { 0: 1, 8: 8, 16: 1, 32: 2 } });
