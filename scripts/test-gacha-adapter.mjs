@@ -209,7 +209,7 @@ test('actual draw refresh uses gacha inventory without waiting for Kafra; exchan
   for (const page of ['gacha','exchange']) {
     const calls=[],pushes=[];
     const ctx=runInNewContext(`(() => {let liveEntry,redeemSnapshot,servicePush=null,pools;${code};return {refreshEntry,state:() => ({liveEntry,redeemSnapshot})};})()`,{
-      page,client:{pending:{operation:'draw'}},$:() => ({}),connectServicePush:options => {pushes.push(options);return {close(){}};},
+      page,client:{pending:{operation:'draw'}},$:() => ({}),connectServicePush:options => {pushes.push(options);return {close(){}};},gachaHub:{adopt(){}},
       fetch:async url => {calls.push(url);return {ok:true,json:async () => ({onHub:true,charId:7})};},
     });
     await ctx.refreshEntry();assert.deepEqual(calls,page === 'gacha' ? ['/api/gacha'] : ['/api/gacha','/api/kafra']);

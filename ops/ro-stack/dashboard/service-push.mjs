@@ -1,6 +1,6 @@
 // Standalone service pages share the Dashboard's push protocol and recovery rules.
 import './state-delta.js';
-export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {}, onGone = () => {},
+export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {}, onGone = () => {}, onPosition = () => {},
   onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.EventSource,
   documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
   newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
@@ -25,7 +25,9 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   const writer = globalThis.stateWriter = {token: () => session.connect().token, takenOver: () => {if (session.connect().resume) taken();}};
   // G8L-211 W2-B C8: one read of each pending command after this page's first full, a new epoch or a cr:1 full (no timer).
   const replay = stateDelta.createCommandReplay?.({bus: stateDelta.commands, read: readCommand, charId: () => characterId, setTimer});
-  const client = stateDelta.createDeltaClient({apply() {}, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
+  // W2 fix3 (r2 §1): the map of every accepted full / delta / position goes to the page (the gacha World Tree gate); no reads.
+  const apply = (partial) => {const map = partial?.derived?.map ?? partial?.character?.map; if (typeof map === 'string' && map) onPosition({map});};
+  const client = stateDelta.createDeltaClient({apply, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
   function open() {
     if (stopped || session.isTaken() || !visible()) return;
     close();
@@ -43,7 +45,7 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
         consume(data);
       } catch {lost();}
     });
-    for (const type of ['full', 'delta', 'heartbeat', 'resync']) listen(type, data => {
+    for (const type of ['full', 'delta', 'heartbeat', 'resync', 'position']) listen(type, data => {
       const result = client.handle(type, data);
       if (type === 'full' && result === 'full') {session.accepted(); retry.reset(); lock.restored(); replay?.full(data);}
     });

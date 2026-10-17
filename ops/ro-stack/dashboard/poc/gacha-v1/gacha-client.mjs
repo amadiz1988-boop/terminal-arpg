@@ -204,3 +204,34 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
     },
   };
 }
+
+// G8L-211 W2 fix3 (整合預演 r2 §1): the gacha page's World Tree gate follows this page's own push (SUB full, map delta,
+// position). The /api/gacha entry (read once on load, or after the player's own action) carries the Native quote; whether the
+// character is on the World Tree is the pushed map once one arrived, so a pushed arrival opens the page at once. When the entry
+// in hand was read off the World Tree (it has no quote), that arrival triggers one entry read: no timer, no retry, no repeat.
+export const GACHA_HUB_MAP = 'g8l_hub';
+
+export function createGachaHub({ read, changed = () => {} }) {
+  let pushedMap = null, entry = null, arrival = 0, readFor = 0;
+  // null: nothing known yet (the load read is still on its way).
+  const onHub = () => pushedMap !== null ? pushedMap === GACHA_HUB_MAP : entry ? entry.onHub === true : null;
+  const sync = () => {
+    if (onHub() !== true || !entry || entry.onHub === true || readFor === arrival) return;
+    readFor = arrival;
+    Promise.resolve().then(read).catch(() => {});
+  };
+  return {
+    onHub,
+    entry: () => entry,
+    // Every /api/gacha entry the page takes (its caller renders); a pushed map that flips the gate renders through changed.
+    adopt(next) { entry = next ?? null; sync(); },
+    pushed(map) {
+      if (typeof map !== 'string' || !map) return;
+      const was = onHub();
+      if (map === GACHA_HUB_MAP && pushedMap !== GACHA_HUB_MAP) arrival += 1;
+      pushedMap = map;
+      sync();
+      if (was !== onHub()) changed();
+    },
+  };
+}

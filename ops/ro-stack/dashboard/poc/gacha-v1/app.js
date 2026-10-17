@@ -3,7 +3,7 @@
 // gacha admission is available every transaction control stays disabled (fail-closed). PREVIEW mode uses local
 // demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
-import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs?v=g171-v3';
+import { createGachaClient, createGachaHub, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs?v=g211-w2-fix3';
 import { connectServicePush } from '../../service-push.mjs';
 // Card synthesis reel sound (EFF32 per crossing, EFF33 on landing) and its BBOnline light effect, shared as is.
 import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
@@ -47,7 +47,9 @@ const closedReason = (operation, machineId) => {
   if (!LIVE) return '';
   if (transactionMessage) return transactionMessage;
   if (!liveEntry) return '正在讀取轉蛋狀態';
-  if (liveEntry.onHub === false) return '請先前往世界樹';
+  // W2 fix3 (r2 §1): the gate is this page's pushed map; an entry read off the World Tree waits for its one re-read.
+  if (gachaHub.onHub() === false) return '請先前往世界樹';
+  if (liveEntry.onHub !== true) return '正在讀取轉蛋狀態';
   const label = operation === 'redeem' ? '卡片兌換' : '抽取';
   const unavailable = reason => label + '暫時無法使用' + (reason ? '（' + reason + '）' : '');
   if (liveEntry.available === false) return unavailable(liveEntry.reason);
@@ -65,11 +67,12 @@ const closedReason = (operation, machineId) => {
   }
   return '';
 };
-const canTransact = (operation) => LIVE && liveEntry?.available === true && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
+const canTransact = (operation) => LIVE && liveEntry?.available === true && gachaHub.onHub() === true && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
 const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncertain && client.pending.charId === liveEntry?.charId;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 let liveEntry = null, servicePush = null, pools, gods, exchange, page = params.get('page') === 'exchange' ? 'exchange' : 'gacha', machineIndex = 0, busy = false, showNotice = false;
 let redeemSnapshot = null, cardCatalog = null, selectedRedeem = null, redeemAmount = 1;
+const gachaHub = createGachaHub({read: () => refreshEntry().then(() => { if (pools) renderPages(); }), changed: () => { if (pools) renderPages(); }});
 let revealOpen = false;
 const sel = {};
 
@@ -264,8 +267,10 @@ async function refreshEntry() {
   const response = await fetch('/api/gacha', {credentials: 'same-origin', cache: 'no-store'});
   if (!response.ok) throw Error('GACHA_UNAVAILABLE');
   liveEntry = await response.json();
+  gachaHub.adopt(liveEntry);
   if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId,
     onLock: ({locked}) => {$('#win').inert = locked;},
+    onPosition: ({map}) => gachaHub.pushed(map),
     onService: data => {
       if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId) return;
       liveEntry = data.snapshot;
@@ -621,15 +626,15 @@ document.querySelectorAll('#pages button').forEach((b) => (b.onclick = () => {
   if (LIVE) void refreshEntry().then(renderPages).catch(() => {});
 }));
 
-Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange + 'manifest.json', LIVE ? '/api/gacha' : null].map((u) => u ? fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then((r) => r.ok ? r.json() : Promise.reject(Error('GACHA_UNAVAILABLE'))) : null)).then(([p, g, x, entry]) => {
-  liveEntry = entry;
+// LIVE reads /api/gacha once (refreshEntry, which also opens this page's push); later World Tree changes come from the push.
+const unavailablePage = () => $('#page').replaceChildren(el('p', 'hint', '轉蛋暫時無法開啟，請稍後再試。'));
+Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange + 'manifest.json'].map((u) => fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then((r) => r.ok ? r.json() : Promise.reject(Error('GACHA_UNAVAILABLE'))))).then(([p, g, x]) => {
   pools = p; gods = g; exchange = x; timeline = g.timeline;
   machineIndex = Math.max(0, Math.min(6, (Number(params.get('machine')) || 1) - 1));
   renderPages(); tick();
-  if (LIVE) Promise.all([refreshEntry(), window.roAssetResolver.load().catch(() => null), fetch('/card-synthesis-pools.json', {credentials: 'same-origin', cache: 'no-store'})
-    .then(r => r.ok ? r.json() : null).then(c => { cardCatalog = c; })]).then(() => renderPages()).catch(() => {});
-  if (LIVE && client.pending) void queryPending();
-}).catch(() => { $('#page').replaceChildren(el('p', 'hint', '轉蛋暫時無法開啟，請稍後再試。')); });
+  if (LIVE) Promise.all([refreshEntry().catch((error) => { unavailablePage(); throw error; }), window.roAssetResolver.load().catch(() => null), fetch('/card-synthesis-pools.json', {credentials: 'same-origin', cache: 'no-store'})
+    .then(r => r.ok ? r.json() : null).then(c => { cardCatalog = c; })]).then(() => { renderPages(); if (client.pending) void queryPending(); }).catch(() => {});
+}).catch(unavailablePage);
 
 // ---------- World Tree music + shared speaker (behaviour of dashboard service-audio.mjs audioControl) ----------
 // First tap opens the volume bar; with the bar open, tapping the speaker toggles mute; tapping elsewhere closes it.

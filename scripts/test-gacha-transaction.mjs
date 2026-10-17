@@ -404,7 +404,7 @@ function appHarness(client, liveEntry) {
     ${part('const canTransact =', 'const save =')}
     ${part('async function settleLive(', 'function renderPages()')}
     return { liveTransaction, queryPending, pendingControls, canTransact, message: () => transactionMessage };
-  })()`, { LIVE: true, liveEntry, client, redeemSnapshot: null, Object, JSON, setTimeout,
+  })()`, { LIVE: true, liveEntry, client, redeemSnapshot: null, Object, JSON, setTimeout, gachaHub: { onHub: () => true },
     refreshEntry: async () => {}, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) });
 }
 const pageEntry = () => ({ available: true, accountId: account.accountId, charId: account.characterId,
@@ -426,6 +426,7 @@ function noticeHarness(entry, machineIndex = 0) {
   const page = runInNewContext(`(() => {
     let liveEntry = entry, transactionMessage = '', busy = false, showNotice = false;
     let selectedRedeem = 'storage:3', redeemAmount = 1;
+    const gachaHub = { onHub: () => liveEntry ? liveEntry.onHub === true : null };
     ${part('const closedReason =', 'const save =')}
     ${part('function renderGacha()', "document.querySelectorAll('#pages button')").replace('function renderExchangeIOS(', 'function realRenderExchangeIOS(')}
     return { renderGacha, renderExchange, setEntry: value => { liveEntry = value; },
@@ -594,7 +595,7 @@ function batchHarness({ snapshots, outcomes }) {
   const sent = [], reveals = [];
   let snapIdx = 0;
   const ctx = { LIVE: true, liveEntry: { available: true, accountId: 1, charId: 2, native: { admission: { service_gacha_redeem: true } } },
-    client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes,
+    client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes, gachaHub: { onHub: () => true },
     refreshEntry: async () => { ctx.redeemSnapshot = snapshots[Math.min(snapIdx++, snapshots.length - 1)]; },
     gachaRedeemChoices: (snap) => snap.rows.map(row => ({ source: row.source, tier: 'NORMAL', row: Object.assign(row, { [row.source === 'storage' ? 'storageIndex' : 'inventoryIndex']: row.idx }) })),
     gachaRedeemPayload: (snap, c, amount) => { if (!snap.rows.includes(c.row) || amount > c.row.amount) throw Error('GACHA_SELECTION_STALE'); return { itemId: c.row.itemId, idx: c.row.idx, amount }; },
