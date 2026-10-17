@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 import {test} from 'node:test';
 import {productionItemDropFile} from '../ops/ro-stack/production-item-drop-files.mjs';
-import {createStaticFileCache, isAdminPath} from '../ops/ro-stack/dashboard/static-content.mjs';
+import {createStaticFileCache, isAdminPath, resolveStaticPath} from '../ops/ro-stack/dashboard/static-content.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(join(root, 'docs/control/G8L-236-production-payload.json')));
@@ -20,7 +20,7 @@ const serveFile = source.slice(serveFileStart, source.indexOf('\n}', serveFileSt
 const context = vm.createContext({root, webRoot: join(root, 'ops/ro-stack/dashboard'),
   publicRoot: join(root, 'public'), productionItemDropFile, readFile, staticFiles: createStaticFileCache(),
   normalize, join, relative, isAbsolute, extname, securityHeaders: {},
-  isAdminPath, isAdminSurfaceHost: request => request?.admin === true, adminActorFromRequest: () => null,
+  isAdminPath, resolveStaticPath, isAdminSurfaceHost: request => request?.admin === true, adminActorFromRequest: () => null,
   mime: {'.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8'},
   serveServiceEntryMedia: () => false, serveRuntimeMapField: () => false,

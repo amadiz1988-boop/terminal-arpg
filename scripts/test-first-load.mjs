@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { createStaticFileCache, fileFromBytes, isAdminPath, serveStaticContent, serveStaticRange } from '../ops/ro-stack/dashboard/static-content.mjs';
+import { createStaticFileCache, fileFromBytes, isAdminPath, resolveStaticPath, serveStaticContent, serveStaticRange } from '../ops/ro-stack/dashboard/static-content.mjs';
 
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const ambient = await readFile(new URL('../ops/ro-stack/dashboard/login-ambient.js', import.meta.url), 'utf8');
@@ -24,12 +24,12 @@ export function loadStatic(source = dashboard) {
     productionItemDropFile: () => null, safeTarget: (base, name) => base + '/' + name,
     readFile: async target => readFile(dashboardFile(target)),
     staticFiles: createStaticFileCache({ fs: { readFile: async target => readFile(dashboardFile(target)),
-      stat: async target => stat(dashboardFile(target)),
+      stat: async target => stat(dashboardFile(target)), realpath: async target => target,
       createReadStream: (target, options) => createReadStream(dashboardFile(target), options) } }),
     mime: { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html' },
     securityHeaders: { 'x-content-type-options': 'nosniff' },
     serveServiceEntryMedia: () => false, serveRuntimeMapField: () => false,
-    isAdminPath, serveStaticContent, serveStaticRange,
+    isAdminPath, resolveStaticPath, serveStaticContent, serveStaticRange,
   });
 }
 export function response() {

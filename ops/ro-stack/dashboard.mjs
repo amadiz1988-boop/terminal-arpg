@@ -14,7 +14,7 @@ import {newCharacterSql}
 import {createServiceEntryAdmission, ENTRY_COOLDOWN_MS} from './service-entry-admission.mjs';
 import {passwordLoginEnabledFrom, passwordAccountRejection, codedErrorBody} from './password-account-gate.mjs';
 import {serveServiceEntryMedia} from './dashboard/service-entry-media-http.mjs';
-import {createStaticFileCache, isAdminPath, serveStaticContent, serveStaticRange} from './dashboard/static-content.mjs';
+import {createStaticFileCache, resolveStaticPath, serveStaticContent, serveStaticRange} from './dashboard/static-content.mjs';
 import {petRouteDisabled, petPreferenceRequest, petsDisabledBody} from './pet-feature.mjs';
 import {productionItemDropFile} from './production-item-drop-files.mjs';
 import {validFld2, parseRathenaMapCache} from './dashboard/map-field-format.mjs';
@@ -9571,10 +9571,15 @@ function isAdminSurfaceHost(request) {
 }
 // G8L-211 P-STATIC: one bounded in-memory copy per static file; see static-content.mjs.
 const staticFiles = createStaticFileCache();
-async function serveFile(pathname, response, request) {
+async function serveFile(rawPathname, response, request) {
+  // rv-275 B1: decode and normalize once (static-content.mjs); the admin gate, the file on disk, the
+  // cache policy and the map fallback all use this path, never the raw one. Unresolvable = 404.
+  const resolved = resolveStaticPath(rawPathname);
+  if (!resolved) return false;
+  const pathname = resolved.path;
   const isPublic = pathname.startsWith('/ro/');
-  if (isAdminPath(pathname) &&
-      !isAdminSurfaceHost(request) && !adminActorFromRequest(request))
+  const adminAllowed = () => isAdminSurfaceHost(request) || Boolean(adminActorFromRequest(request));
+  if (resolved.admin && !adminAllowed())
     return false;
   // Admin host root must redirect to the Server Ops document at its REAL url so
   // that the document's relative assets (./server-ops.js, styles) resolve under
@@ -9584,16 +9589,20 @@ async function serveFile(pathname, response, request) {
     response.end();
     return true;
   }
-  const base = isPublic ? publicRoot : webRoot,
+  const override = productionItemDropFile(root, pathname),
+    base = override ? root : isPublic ? publicRoot : webRoot,
     requested = isPublic
       ? pathname.slice(1)
       : pathname === '/'
         ? 'index.html'
         : pathname.slice(1),
-    target = productionItemDropFile(root, pathname) ?? safeTarget(base, requested);
+    target = override ?? safeTarget(base, requested);
   if (!target) return false;
   try {
-    const file = await staticFiles.load(target);
+    // The real file must lie inside the real root; one that really sits in admin/ (a junction or
+    // symlink) is gated like /admin/ itself (rv-275 m2).
+    const file = await staticFiles.load(target, base);
+    if (file.admin && !adminAllowed()) return false;
     if (extname(target).toLowerCase() === '.mp4')
       return serveStaticRange(pathname, file, response, request, mime, securityHeaders);
     if (file.content && serveServiceEntryMedia(pathname, file.content, response, request, securityHeaders)) return true;

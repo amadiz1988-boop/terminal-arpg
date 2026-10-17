@@ -152,7 +152,7 @@ export function deriveScope(src, item) {
   }
 
   for (const s of restarts.keys()) need(NEEDS[s] ?? s, `restarted by this item: ${restarts.get(s)[0]}`);
-  if (['web', 'static'].includes(category) && !restarts.size) need('dashboard', 'the Dashboard serves these files from disk on every request');
+  if (['web', 'static'].includes(category) && !restarts.size) need('dashboard', 'the Dashboard re-checks these files on disk without a restart: HTML/JS/CSS on every request, other files within 1 second');
   if (!entries.length && !prereqs.length) prereqs.push({ code: 'NOTHING_TO_DEPLOY' });
   return {
     category, entries, skipped, warnings, prereqs, imports,

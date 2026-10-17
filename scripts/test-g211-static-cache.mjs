@@ -395,7 +395,7 @@ const ADMIN_BYTES = Buffer.from('admin();\n');
 
 test('rv-275 B1: no spelling of /admin/ reaches an admin file without the admin gate (wire and raw)', { timeout: 60_000 }, async () => {
   const { isAdminPath } = await import('../ops/ro-stack/dashboard/static-content.mjs');
-  const { serve } = await harness();
+  const { serve, disk } = await harness();
   const leaks = [];
   for (const raw of ADMIN_VECTORS) {
     for (const [label, path] of [['wire', wire(raw)], ['raw', raw]]) {
@@ -404,7 +404,10 @@ test('rv-275 B1: no spelling of /admin/ reaches an admin file without the admin 
       const tag = `${label} ${JSON.stringify(raw)} -> ${JSON.stringify(path)}`;
       const gated = isAdminPath(path) === true;
       if (label === 'raw' && !gated) leaks.push(`${tag}: isAdminPath false`);
+      disk.reset();
       const anon = await request(serve, path);
+      // The path gate answers before the disk: an anonymous admin request never stats, reads or caches.
+      if (gated && disk.stat + disk.realpath + disk.readFile + disk.streams > 0) leaks.push(`${tag}: anonymous request touched the disk`);
       if (anon.handled && (gated || anon.body?.equals?.(ADMIN_BYTES)))
         leaks.push(`${tag}: anonymous ${anon.status} ${anon.headers?.['cache-control']}${anon.body?.equals?.(ADMIN_BYTES) ? ' ADMIN BYTES' : ''}`);
       const admin = await request(serve, path, {}, 'GET', { actor: { id: 1 } });

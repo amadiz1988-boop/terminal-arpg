@@ -10,7 +10,7 @@ import { productionItemDropFile } from '../../ops/ro-stack/production-item-drop-
 import { serveServiceEntryMedia } from '../../ops/ro-stack/dashboard/service-entry-media-http.mjs';
 
 export function countingDisk() {
-  const disk = { readFile: 0, readBytes: 0, stat: 0, streams: 0, streamBytes: 0 };
+  const disk = { readFile: 0, readBytes: 0, stat: 0, realpath: 0, streams: 0, streamBytes: 0 };
   disk.fs = {
     async readFile(path, ...rest) {
       disk.readFile++;
@@ -19,6 +19,7 @@ export function countingDisk() {
       return bytes;
     },
     async stat(path) { disk.stat++; return await fsp.stat(path); },
+    async realpath(path) { disk.realpath++; return await fsp.realpath(path); },
     createReadStream(path, options) {
       disk.streams++;
       const stream = fs.createReadStream(path, options);
@@ -26,7 +27,7 @@ export function countingDisk() {
       return stream;
     },
   };
-  disk.reset = () => Object.assign(disk, { readFile: 0, readBytes: 0, stat: 0, streams: 0, streamBytes: 0 });
+  disk.reset = () => Object.assign(disk, { readFile: 0, readBytes: 0, stat: 0, realpath: 0, streams: 0, streamBytes: 0 });
   return disk;
 }
 
