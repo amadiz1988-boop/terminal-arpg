@@ -1,3 +1,12 @@
+## 2026-10-17 16:18:13 +08:00 | 開始（MERGE START #240）| G8L-211 更新過時的 service-entry 與世界地圖測試（只改測試）
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5。
+- Linear 任務：G8L-211。
+- 工作內容：gh pr merge --merge PR #240（fix/G8L-211-stale-service-entry-tests，head 92ee484ca31de55d6eb3491a5cb634e0506338cf）；main 09d269fdd61d9139db6e6d00704696df4e95d73e。
+- 審查：sonnet high FINDINGS（MINOR×2，可合併；E:\codex-task-data\rv-240-20261017\REPORT.md）→ MINOR-1 修正 92ee484c（變異「不等推送直接 READY」新測試 FAIL）；MINOR-2 屬提醒不改。
+- 測試：service-entry＋世界地圖 138/138（原 71＋2 項過時失敗）；g211-notify 445/0/2。測試如實反映「推送到了才 READY」，不代表正式機服務入口已修好（那是 W2-A＋W2-B）。
+- 另記：審查推論 I-19（429 限流後 120 秒重試可能一直拿舊 429），已寫入 g211-issues/ISSUES.md 待驗。
+- 部署：無（只改測試）。
+
 ## 2026-10-17 15:34:53 +08:00 | 完成（RESULT #236）| G8L-211 T0 協定一致性測試已合併
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5。
 - Linear 任務：G8L-211。
