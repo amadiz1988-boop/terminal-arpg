@@ -109,8 +109,16 @@ a resume with a token nobody took over simply continues.
 ### Delta fields the client applies
 
 Besides the DESIGN §3.1 list: `zeny`; `stats{str,agi,vit,int,dex,luk,points}` (merged one level; `points` = status points);
-`inv{gen,d:[{i,id,n}]}` contains changed slots, with n=0 clearing a slot. The relay retains the complete slot mirror; the client maps i/id/n to inventoryIndex/itemId/amount, preserves unchanged slots and metadata, and carries gen to inventoryGeneration on every retained item. A full replaces the slot set. `equip` = the
-equipment array in the `/api/state` `equipment` shape (replaces it). The 補給中 1.5 s minimum is purely a label: the data
+`inv{gen,d:[{i,id,n,rf,at,b,eq,c,o}]}` contains changed slots, with n=0 clearing a slot. Each slot object is the whole slot
+(Native `item_json`, the only writer): i/id/n always; since Native #67 eq (worn position mask, struct item.equip) is always
+sent (an older map omits it at 0); rf (refine), at (attribute, rAthena's broken flag), b (bound type), c (cards) and o only
+when non-zero. Absent means 0 and a slot object replaces the whole slot, in the relay mirror and in the client.
+`StateDelta.nativeSlot` (shared with the server read model, G8L-211 P-EQUIP) maps i/id/n to inventoryIndex/itemId/amount
+and eq/rf/c to equipped/equipMask/refine/cardIds on every slot (eq absent or 0 is unequipped); the client keeps only the
+catalog metadata of an unchanged item id at that index, preserves unchanged slots, and carries gen to
+inventoryGeneration on every retained item. equipTarget is the catalog equip mask, else the worn mask (as `/api/state`). A full replaces the slot set. `equip` = `[[pos,nameid,refine],...]` (worn
+items, max 16); `StateDelta.nativeEquipment` turns it into the `/api/state` `equipment` shape (replaces it), taking the
+identity of the bag slot worn at exactly pos. The 補給中 1.5 s minimum is purely a label: the data
 of the next state (HP, zeny, ...) is applied immediately.
 
 ### Liveness

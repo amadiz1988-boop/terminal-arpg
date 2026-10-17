@@ -10,7 +10,8 @@ const MAX_LINE_BYTES = 64 * 1024;
 
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
-// Inventory d contains changed slots; other objects merge one level and scalars/arrays replace.
+// Inventory d contains changed slots, each the whole slot (Native item_json: i/id/n always, other fields absent = 0),
+// so a slot replaces the mirrored one; other objects merge one level and scalars/arrays replace.
 export function mergeFields(base, patch) {
   const result = { ...(base ?? {}) };
   for (const [key, value] of Object.entries(patch ?? {})) {
@@ -19,7 +20,7 @@ export function mergeFields(base, patch) {
       for (const item of value.d) {
         const slot = item.i ?? item.inventoryIndex;
         if ((item.n ?? item.amount) === 0) slots.delete(slot);
-        else slots.set(slot, { ...slots.get(slot), ...item });
+        else slots.set(slot, item);
       }
       result.inv = { ...result.inv, ...value, d: [...slots.values()] };
     } else result[key] = isObject(value) && isObject(result[key]) ? { ...result[key], ...value } : value;

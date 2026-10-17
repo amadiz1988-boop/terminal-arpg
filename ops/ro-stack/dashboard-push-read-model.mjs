@@ -1,5 +1,10 @@
 // G8L-211: read-only projections of accepted relay frames. No timers or DB fallback.
-export function createPushReadModel({mirror, now = Date.now}) {
+// P-EQUIP: the browser's Native slot converter, captured at import (tests swap globalThis.StateDelta later).
+import './dashboard/state-delta.js';
+const {nativeSlot} = globalThis.StateDelta;
+
+// classify(itemId) -> {category, equipTarget}: catalog facts a Native slot does not carry (P-EQUIP).
+export function createPushReadModel({mirror, now = Date.now, classify = () => undefined}) {
   const cold = new Map();
   function accept(event) {
     const id = Number(event.cid), previous = cold.get(id);
@@ -51,8 +56,7 @@ export function createPushReadModel({mirror, now = Date.now}) {
     }
     if (Array.isArray(f.inv?.d)) {
       result.inventoryGeneration = f.inv.gen;
-      result.inventory = f.inv.d.map(item => ({...item, inventoryIndex: item.i ?? item.inventoryIndex,
-        itemId: item.id ?? item.itemId, amount: item.n ?? item.amount, inventoryGeneration: f.inv.gen}));
+      result.inventory = f.inv.d.map(item => nativeSlot(item, f.inv.gen, classify(item.id ?? item.itemId)));
       result.domainRevisions.inventory = f.inv.gen;
     }
     if (f.supply !== undefined) { result.supplyCycle = f.supply; result.supplyPhase = f.supply?.phase ?? null; }
