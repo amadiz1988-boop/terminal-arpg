@@ -1,3 +1,15 @@
+## 2026-10-17 02:05:30 +08:00 | 開始（MERGE START #222）
+
+- 執行者：model=claude-sonnet-5-5 effort=medium（Claude CLI，派工者：桌面 Claude 專案管家）
+- Linear 任務：G8L-285（關聯 G8L-211）
+- 工作內容：PR #222 squash 合併前的 MERGE START 紀錄與 Linear 同步；合併鎖定 head 4fa40a4ee8e5cdfb6bb4241219f8d1df6f130164，squash 標題以 `G8L-285: ` 開頭。本筆紀錄不執行合併。
+- 分支與 SHA：fix/G8L-285-combat-log，head 4fa40a4ee8e5cdfb6bb4241219f8d1df6f130164（本機與 origin 一致，worktree 乾淨）；origin/main = a12ac5480f44f3654893d460f413d1f99f3e78b6。#222 已含 main 6cd3b055，6cd3b055..a12ac548 只改 AGENTS.md、docs/control/HANDOFF_INDEX.md；`git merge-tree --write-tree origin/main HEAD` 無衝突（exit 0），02:04 fetch 後重新核對。
+- 推送結果：產品分支無新推送；本筆日誌尚未推送，結果見當次對話／REPORT。
+- 部署：無，本批不部署。
+- 測試：本批未重跑。引用先前本機證據 E:\codex-task-data\g285-fix2\integration-L10-20261017\STATUS.md（npm run test:g211-notify 427 PASS/0 FAIL/2 SKIP；L10 1/0/0；combat 46/0/0；no-poll PASS）。
+- 下一步：等待合併執行；合併後通知 C1 #230 整合。
+- 待決策事項：合併由誰按——本機 Claude CLI 沒有 GitHub 連接器，需由有連接器的中控／管家執行。
+
 ## 2026-10-17 02:09:14 +08:00 | 開始
 - Linear 任務：G8L-285（關聯 G8L-211）
 - 做了什麼：MERGE START，核收 #222 source 4fa40a4 後合併 main。中控 model=gpt-6-astra effort=medium；實作 model=gpt-6.1-sol effort=high，依既有 session 與 launch 記錄。
