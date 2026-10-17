@@ -1,3 +1,12 @@
+## 2026-10-17 10:15:58 +08:00 | 完成 | G8L-285 合併 #222；G8L-211 CLAUDE.md 分支已推
+- Linear 任務：G8L-285（關聯 G8L-211）；G8L-211。
+- #222：專案管家依使用者 2026-10-17 授權，以 merge commit 合併（非 squash），鎖 head 4fa40a4ee8e5cdfb6bb4241219f8d1df6f130164、base a12ac5480f44f3654893d460f413d1f99f3e78b6、tree dc8874303ba4c076be99ad44cc82e6754b82bfd0（與 PC10 02:09 MERGE START 預計 tree 一致）。新 main = 34753a62c07b653afa94321691b1da9ef9b6557e，git ls-remote 核對一致。MERGE START 為 control-log 3492edcc（與 PC10 02:09 那筆重複，內容一致）。
+- CLAUDE.md：docs/G8L-211-claude-md = a0123aca94fddea16e5558d8f7d3fe13b655a807 已推，PR 未建立。
+- 部署：無。#222 已合併但未部署（正式機仍為舊版）。
+- 測試：本批未重跑；沿用 g285-fix2/integration-L10-20261017 證據（notify 427/0/2、L10 1/0/0、combat 46/0/0）。main 自上次同步只多兩份文件。
+- 下一步：派 C1 #230 與新 main 整合（Codex CLI gpt-6.1-sol high，原 C1 工作樹）。
+- 待決策：#222 部署時機；Linear 同文留言待有 Linear 連接器的執行者補。
+
 ## 2026-10-17 10:12:39 +08:00 | 開始 | G8L-211 新增 CLAUDE.md 讓 Claude Code 自動載入 AGENTS.md
 - Linear 任務：G8L-211（治理文件，沿用 #231／#232 同卡；Linear 卡片已滿不開新卡）。
 - 工作內容：從 origin/main a12ac5480f44f3654893d460f413d1f99f3e78b6 開分支 docs/G8L-211-claude-md，只新增根目錄 CLAUDE.md（內容為 @AGENTS.md 匯入）。不開 worktree，用 git plumbing 建 commit。
