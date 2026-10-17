@@ -1,3 +1,7 @@
+## 2026-10-17 23:16:41 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #69 @ aa3a7d7c8794b469c3661a5d5e670559f9643396
+
+N5-A 撿指令只處理有指令的角色：撿起 p50 25→2 ms（79 人）、50→3 ms（151 人）；N-M1 首輪 rollout／state 照跑；審查 rv-n69 只剩 2 個證據文件 MINOR
+
 ## 2026-10-17 23:15:17 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #261 MERGED → ba751a9d92c356a3f36db85b4798284683618a03
 
 head bc76ac5d7b32bc8c576225590488ef9245ac2b8b（--match-head-commit）。
