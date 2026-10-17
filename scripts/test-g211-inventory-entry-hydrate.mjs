@@ -102,24 +102,27 @@ function page(broker) {
     addEventListener(type, listener) { this.on(type, listener); }
     close() { this.readyState = 2; this.response.emit('close'); }
   }
-  const api = async url => {
+  // The network under the real api(): only requests that pass its guards reach here.
+  const reply = body => ({ status: 200, ok: true, headers: { get: key => (key === 'content-type' ? 'application/json' : null) },
+    text: async () => JSON.stringify(body) });
+  const fetch = async url => {
     requests.push(url);
-    if (url.startsWith('/api/state?view=entry')) return entryBody();
-    if (url.startsWith('/api/state?view=lean')) return new Promise(resolve => { leanRelease = resolve; });
-    if (url.startsWith('/api/state')) return { partial: true, character: { charId: CID } };
-    return {};
+    if (url.startsWith('/api/state?view=entry')) return reply(await entryBody());
+    if (url.startsWith('/api/state?view=lean')) return new Promise(resolve => { leanRelease = body => resolve(reply(body)); });
+    if (url.startsWith('/api/state')) return reply({ partial: true, character: { charId: CID } });
+    return reply({});
   };
   const known = {
     console, URL, URLSearchParams, setTimeout, clearTimeout, queueMicrotask, setInterval: () => 0, clearInterval() {},
     crypto: { randomUUID: (() => { let n = 0; return () => `page-token-${++n}`; })() },
-    Event: class {}, CustomEvent: class {}, EventSource: Source, fetch: undefined, STATE_LATENCY_TRACE: false,
+    Event: class {}, CustomEvent: class {}, EventSource: Source, fetch, Headers, AbortController, performance, STATE_LATENCY_TRACE: false,
     GhostIslandItemOptimistic: undefined,
-    location: { assign() {} },
+    location: { assign() {}, href: 'http://fixture/' },
     window: { addEventListener() {}, dispatchEvent() {}, ServiceEntryContext: undefined },
     document: { hidden: false, visibilityState: 'visible', addEventListener() {}, activeElement: null, body: { children: [] },
       createElement: () => node(`new-${nodes.size}`), querySelectorAll: () => [],
       querySelector: selector => selector === '[data-tab].active' ? { dataset: { tab: activeTab } } : null },
-    $: node, api, beginLatencyInteraction: () => null, completeLatencyInteraction: async () => {},
+    $: node, beginLatencyInteraction: () => null, completeLatencyInteraction: async () => {},
     policyForInterest: () => ({ statePollMs: 5000 }),
   };
   const global = new Proxy(known, {
@@ -144,6 +147,9 @@ function page(broker) {
     const ObservationInterest = { NO_WEB: 'NO_WEB', HIDDEN: 'HIDDEN', COMBAT_PAGE: 'COMBAT_PAGE', QUEST_PAGE: 'QUEST_PAGE',
       INVENTORY_PAGE: 'INVENTORY_PAGE', OTHER_GAME_PAGE: 'OTHER_GAME_PAGE', IDLE_PAGE: 'IDLE_PAGE' };
     const stateStreamSession = StateDelta.createStreamSession(() => crypto.randomUUID());
+    const LOGIN_DOWN_MESSAGE = 'down', webLatencyTrace = {};
+    ${slice(app, 'const api = async (url, options = {}) => {', String.fromCharCode(10) + '};')}
+    };
     ${fn(app, 'currentWebInterest')}
     ${slice(app, 'const characterBaseStatKeys = ', 'function characterCommandMeta(')}
     ${slice(app, 'function stateStreamHealthy()', 'function setCharacterHeader(')}
