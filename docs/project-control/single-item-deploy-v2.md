@@ -1,17 +1,18 @@
-# 單項部署流程 v2.1（deploy skill v2.1）
+# 單項部署流程 v2.2（deploy skill v2.2）
 
 來源：使用者 2026-10-15 02:06 核准 astra-deploy-skill-v2-review-run RESULT.md 可貼版本；摘要在 AGENTS.md「單項部署流程」。
 RETURN_TO_USER 項目（開機 ALTER guard、launcher Force／MAP_READY）不在本文件，見 G8L-230／G8L-231。
 G8L-231 來源候選已補上排程安全重啟工具，操作與離線證據界線見 [map 重啟工具](g8l-231-map-restart.md)；正式採用及停機驗收另記。
 2026-10-17 修訂（v2.1，G8L-211）：依使用者「範圍不要無限上綱、用最小路徑完成」檢討（P1～P11）收斂工具、改本項基準比對、加上游閘門、刪除未執行步驟；被取代原文見 git 歷史（本 PR 前版本）。
+2026-10-17 修訂（v2.2，G8L-211）：吸收當日實戰教訓——deploy-211 系列入 repo、預演同補三關、runtime 鎖、Linear 分工、三種小項最小流程、restart-map .bak 只留 2 份（見文末「v2.2 補充」）；大方向不變。
 不變：一次只上一項；來源＝正式現況＋只有本項增量；只備份本項；優雅停止；上線檢查；只測本項；DEPLOY START／RESULT 同文回報。
 
 正式機根目錄 PROD＝`C:\Users\Administrator\ghost-island-production\ro-stack`。項目對照：靜態檔寫成「來源 → PROD 路徑 → URL」，dashboard 只從 `PROD\ops\ro-stack\dashboard\`（webRoot，URL `/`、`/admin/…`）與 `PROD\public\`（publicRoot，URL `/ro/…`）提供檔案，review 目錄（web-publication-review）不是正式機；dashboard 後端 mjs 在 `PROD\ops\ro-stack\`；Native 在 `PROD\.local\ro-stack\rathena\{map,char,login}-server.exe`；battle conf／NPC 要寫明生效的設定檔（`rathena\conf\battle\*.conf`，`conf\import\battle_conf.txt` 覆寫）、NPC 腳本路徑與載入方式（`@reloadbattleconf`／`@reloadscript` 或重啟 map）；DB migration 只 dump 被動到的表。
 
 | 用途 | 唯一工具（不另寫部署腳本） |
 | --- | --- |
-| Web 檔（後端／靜態） | `deploy-211.ps1` 系列（dry run → `-Execute`；含 `verify.ps1`、`record-version.ps1`、`rollback-211.ps1`），移入 repo 前在 `E:\codex-task-data\g211-tools\i3-runbooks` |
-| map-server.exe | PROD `ops\ro-stack\restart-map.ps1 -Action preflight`，再 `-Action restart -CandidatePath -CandidateSha256` |
+| Web 檔（後端／靜態） | `ops\ro-stack\deploy-211\deploy-211.ps1` 系列（dry run → `-Execute`；含 `verify.ps1`、`record-version.ps1`、`rollback-211.ps1`；map 專用 `deploy-55.ps1`／`rollback-55.ps1`）；run 紀錄寫 `-RunRoot`（預設 `E:\codex-task-data\g211-tools\i3-runbooks\runs`，在 repo 外；dry run 與 `-Execute` 要用同一個）；用法見 [RUNBOOK](../../ops/ro-stack/deploy-211/RUNBOOK.md) |
+| map-server.exe | PROD `ops\ro-stack\restart-map.ps1 -Action preflight`，再 `-Action restart -CandidatePath -CandidateSha256`；成功後只留最新 2 份 `map-server.exe.<guid>.bak`（失敗不清） |
 | char／login exe | 停 map → 停 char → 換 → 起 char → 上游閘門 → 起 map（沿用 d1-group 順序，使用前移入 repo） |
 | DB 表、單一 runtime、環境名稱 | `backup-tables.ps1 … -AllowTargetOverride`；`runtime-guard.ps1 -Action Inventory`（唯讀）；PROD `check-dashboard-environment.ps1`（僅正式機） |
 
@@ -26,6 +27,16 @@ G8L-231 來源候選已補上排程安全重啟工具，操作與離線證據界
 7. 確認上線（生效或重啟後 1 分鐘內，未觀察到記 UNKNOWN，無關既有異常另列）：/api/health（`/health` 為 404）回 ok:true；本項程序的完整路徑、新 PID 及 3307、6901、6122、5122、8788 的 OwningProcess。Dashboard 另跑 `check-dashboard-environment.ps1`（僅正式機，尚未入 repo）核對必要變數名稱（含 `GOOGLE_*`、`DISCORD_*`、`PA_*`、`WEB_EXPERIENCE_*`、`PA_NATIVE_SUPPLY_POLICY_ENABLED`），只記名稱，不印值；靜態檔核對實際送出的 bytes＝候選。map 另查本次 connected、物品總筆數＝換前、自 map 啟動起 `AUTH_REJECTED_BY_CHAR`＝0 且無新 `QUARANTINED`。服務起不來、少任一必要名稱、或 map 授權被整批拒絕 → 部署 FAILED，回滾本項；此檢查不受第 8 步豁免。
 8. 只測本項：清單內寫一條本項 smoke（換 map 加測一次傳送）。GM 建立測試條件，玩家權限驗證使用流程。smoke 不擋部署，失敗另列缺陷，服務存活時往前修。全功能套件與長時間觀察不屬部署步驟，需要時另開任務。
 9. 紀錄與回報：第一行列不確定事項；記 id、清單、來源比對結果（正式＝基準或前序項目）、建置紀錄、備份、實際啟停時間、新 PID、在線與功能結果及恢復結果，並寫「本項後這些檔的正式機＝main <commit>」，供下一項比對與計算未部署清單。只完成換檔時照實記階段。
+
+## v2.2 補充（2026-10-17，G8L-211）
+
+- 預演同補三關：正式前，同一份候選（同 SHA256，換了就重預演）先在隔離環境（`is_test=1`、自有 port 與 schema、不碰正式埠與真人角色）預演一次，並用這同一次預演補齊三關：審查 PASS、真 Native 重連、工具雙向（g211-measure）；同時跑部署工具 dry run（不加 `-Execute`）至 0 blocker。三關任一未過不上正式機，不另開第二輪測試。
+- runtime 鎖：正式部署期間 `E:\codex-task-data\QUIET-WINDOW.txt` 存在＝安靜時段（中控於 DEPLOY START 前建立、RESULT 後刪除）。存在時不准啟動任何隔離 login／char／map（需 runtime 的測試寫「量測待安靜時段結束後補」）；已在跑的不強殺，量完優雅關閉。`runtime-guard.ps1 -Action Inventory` 因測試 runtime 回 `UNAUTHORIZED_RATHENA_RUNTIME` 是正確擋法：中控先排空測試 runtime、部署期間不派新的 runtime 測試，排空後才開始。
+- Linear：部署工作環境沒有 `LINEAR_API_KEY`，不呼叫 Linear；DEPLOY START／RESULT 文字交中控，由中控用連接器同文留言。
+- 小項最小流程（仍走第 1～9 步，每步縮到最小）：
+  - 單檔靜態（如 `ro-asset-resolver`）：清單 1 檔；`deploy-211.ps1` dry run → `-Execute`；不重啟、不備 18 表；上線檢查＝`/api/health` 加實際送出的 bytes＝候選；smoke＝抓該 URL 一次。
+  - ps1 單行（如 `dashboard-service.ps1`）：`deploy-211` 不收 `.ps1`（`FILE_TYPE_NOT_IN_211_SCOPE`），走手動最小流程：正式機本檔＝本項基準才整檔換上（G8L-257）；先備份該檔到 `<id>\prev\`；換檔後由使用它的排程重新載入（Dashboard 經 `dashboard-service.ps1 stop` → 排程 Ready → `Start-ScheduledTask`）；上線檢查＝health＋新 PID。
+  - DB 索引（如 N5-0 `ix_agent_command_queued`）：只動 DB，不換檔、不重啟、18 表 N/A；用 repo 自帶 apply／rollback 腳本（`--lock-wait 5`，逾時表不變、不重試、停報）；換前後各量同一句 EXPLAIN 與 p50／p95，記 `SHOW INDEX`、`/api/health`、`SINGLE_RUNTIME_OK`；不寫測試資料，量不到的流動記 UNKNOWN。
 
 回滾：部分換檔失敗依第 5 步處理。本項服務掛掉、起不來、第 7 步缺少任一必要名稱或 map 授權整批被拒時，標記部署 FAILED，恢復本項相依檔案與啟動設定；Dashboard 仍經 `dashboard-service.ps1 start` 啟動；map 用 restart-map 加 `.bak`。資料庫依已列的恢復計畫處理。監測失敗先核實。恢復未完成就保留備份並明記。
 
