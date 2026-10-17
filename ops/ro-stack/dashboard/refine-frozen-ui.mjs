@@ -119,9 +119,9 @@ export function refineSurface(controller){
     if(!active)return;scene.dataset.state=state;
     if(state==='SUBMITTING')startAnimation();
     if(state==='CONFIRMED'&&detail&&Date.now()>=animationUntil)showResult(detail);
-    if(['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION'].includes(state)){
-      notice.textContent=state==='REJECTED'?`精煉遭拒絕：${detail||''}`:state==='UNCERTAIN'?'結果待確認，點此核對原交易；也可關閉後重新開啟。':'等待伺服器確認與資料核對';
-      if(state==='REJECTED')setPhase(selected()?'ready':'wait');
+    if(['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION','CLOSED'].includes(state)){
+      notice.textContent=state==='CLOSED'?String(detail||''):state==='REJECTED'?`精煉遭拒絕：${detail||''}`:state==='UNCERTAIN'?'結果待確認，點此核對原交易；也可關閉後重新開啟。':'等待伺服器確認與資料核對';
+      if(state==='REJECTED'||state==='CLOSED')setPhase(selected()?'ready':'wait');
     }else notice.textContent=state==='CONFIRMED'?'伺服器已確認精煉結果，背包與 Zeny 資料已核對。':selectionProblem||(!snapshot?.consistent?'等待精煉資料':'');
     paint();
   };

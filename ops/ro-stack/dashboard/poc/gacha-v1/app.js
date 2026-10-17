@@ -282,6 +282,7 @@ async function refreshEntry() {
 async function settleLive(command) {
   client.isUncertain(command);
   await refreshEntry();
+  if (client.closeUnknown(command)) { wallet(); return globalThis.StateDelta?.COMMAND_OUTCOME_TEXT?.UNKNOWN_CLOSED ?? '結果未定（已結案）'; }
   const draw = command?.receipt?.operation === 'GACHA_DRAW';
   if (!client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot)) return '原指令仍待收據與權威讀回確認';
   if (command.status !== 'CONFIRMED') return '伺服器拒絕交易：' + (command.reasonCode || command.receipt.reason);
@@ -305,7 +306,8 @@ async function liveTransaction(operation, payload) {
   try {
     let result = await client.submit(operation, liveEntry, payload);
     if (['QUEUED', 'ACCEPTED'].includes(result.command?.status)) {
-      const command = await globalThis.StateDelta?.commands?.wait(result.command.commandId, {timeoutMs: 15000});
+      const command = await globalThis.StateDelta?.commands?.wait(result.command.commandId,
+        {timeoutMs: 15000, until: row => globalThis.StateDelta.isSettled(row)});
       if (command) result = {...result, command};
     }
     transactionMessage = await settleLive(result.command);

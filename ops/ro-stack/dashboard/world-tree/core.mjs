@@ -2,7 +2,8 @@
 // Native owns identity, Zeny, items, capacity, legality and every result. This module
 // shapes the player's intent, re-checks it against fresh authority and verifies the
 // receipt plus authoritative readback. It never computes a price or a result.
-import {commandResults, waitForCommand} from '../command-wait.mjs';
+import {commandResults, followCommand, commandOutcome} from '../command-wait.mjs';
+import {COMMAND_OUTCOME_TEXT} from '../command-outcome.mjs';
 import {uuid, version} from '../refine-contract.mjs';
 import {stateFetch} from '../state-write.mjs';
 const int = (x, min = 0) => Number.isSafeInteger(x) && x >= min;
@@ -169,11 +170,12 @@ export class WorldTreeServiceController {
       this.pending = {...intent, charId: this.snapshot.charId, accountId: this.snapshot.accountId};
       this.storage.setItem(this.key('pending', this.pending.charId), JSON.stringify(this.pending));
       this.emit('SUBMITTING');
+      let posted;
       try {
-        await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`, {
+        posted = await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`, {
           method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent)});
       } catch (error) { this.pendingVerification(error.message); return true; }
-      await this.checkResult(); return true;
+      await this.checkResult(posted?.command); return true;
     } catch (error) {
       if (this.pending) this.pendingVerification(error.message);
       else { this.selection = null; this.emit('REJECTED', error.message); }
@@ -191,17 +193,23 @@ export class WorldTreeServiceController {
     if (!this.result || !this.snapshot) return;
     this.storage.removeItem(this.key('result', this.snapshot.charId)); this.result = null; this.emit('IDLE');
   }
-  async checkResult() {
+  // G8L-211 W2-B: the POST response (C12) or one explicit read, then pushed rows until settled; classified by commandOutcome.
+  async checkResult(first = null) {
     if (!this.pending || this.pending.invalid || this.checking) return;
     this.checking = true;
     try {
       const p = this.pending, action = this.handler.HANDLER.action;
       {
-        let {command: c} = await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`);
-        if (['QUEUED','ACCEPTED'].includes(c?.status)) c = await waitForCommand(commandResults(), p.commandId) ?? c;
+        let last = null;
+        await followCommand({first, results: commandResults(), commandId: p.commandId, timeoutMs: 30_000,
+          read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
+          decide: c => { last = c; return c?.commandId === p.commandId && commandOutcome(c) === 'PENDING' ? 'wait' : 'stop'; }});
+        const c = last;
         if (c?.commandId !== p.commandId || c.action !== action) { this.pendingVerification('RECEIPT_IDENTITY_MISMATCH'); return; }
-        if (c.reasonCode === 'SERVICE_RESULT_UNKNOWN' || /_RESULT_UNKNOWN$/.test(c.reasonCode ?? '')) { this.pendingVerification('SERVICE_RESULT_UNKNOWN', true); return; }
-        if (c.status === 'REJECTED') {
+        const outcome = commandOutcome(c);
+        if (outcome === 'UNKNOWN_CLOSED') { this.finish('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return; }
+        if (outcome === 'UNCERTAIN') { this.pendingVerification('SERVICE_RESULT_UNKNOWN', true); return; }
+        if (c.status === 'REJECTED' || outcome === 'REJECTED') {
           if (p.mutationUnknown) this.pendingVerification('SERVICE_RESULT_UNKNOWN');
           else this.finish('REJECTED', c.reasonCode);
           return;

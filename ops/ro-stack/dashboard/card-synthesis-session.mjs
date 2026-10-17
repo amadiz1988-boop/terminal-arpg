@@ -1,6 +1,7 @@
 import {cardSynthesisPayload, receiptMatches, cardSynthesisReadbackReady, CARD_SYNTHESIS_ACTION} from './card-synthesis-contract.mjs';
 import {uuid} from './refine-contract.mjs';
-import {followCommand, readbackAfterConfirm, commandResults} from './command-wait.mjs';
+import {followCommand, readbackAfterConfirm, commandResults, commandOutcome} from './command-wait.mjs';
+import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 // Same transaction discipline as RefineController: the command id is persisted before
 // the POST, retries only re-read that id, and only a terminal Native rejection unlocks it.
@@ -52,11 +53,12 @@ export class CardSynthesisController {
       this.pending = {...intent, charId: this.snapshot.charId, accountId: this.snapshot.accountId};
       this.storage.setItem(key(this.pending.charId), JSON.stringify(this.pending));
       this.emit('SUBMITTING');
+      let posted;
       try {
-        await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`, {
+        posted = await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`, {
           method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent)});
       } catch (error) { this.emit('UNCERTAIN', error.message); return true; }
-      await this.checkResult(); return true;
+      await this.checkResult(posted?.command); return true;
     } catch (error) {
       if (this.pending) this.emit('UNCERTAIN', error.message);
       else { this.selection = null; this.emit('REJECTED', error.message); }
@@ -64,26 +66,29 @@ export class CardSynthesisController {
     } finally { this.busy = false; this.emit(this.state, this.detail); }
   }
   finish(state, detail) { this.storage.removeItem(key(this.pending.charId)); this.pending = null; this.selection = null; this.emit(state, detail); }
-  // G8L-211: no status polling. One explicit read of the command, then the pushed `command` rows.
-  async checkResult() {
+  // G8L-211: no status polling. The POST response (C12) or one explicit read, then the pushed `command` rows, classified by
+  // commandOutcome (W2-B).
+  async checkResult(first = null) {
     if (!this.pending || this.pending.invalid || this.checking) return;
     this.checking = true;
     try {
       const p = this.pending;
-      const {verdict} = await followCommand({
+      const {verdict} = await followCommand({first,
         read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
         results: this.results, commandId: p.commandId, timeoutMs: 15000,
         decide: async c => {
           if (c?.commandId !== p.commandId || c.action !== CARD_SYNTHESIS_ACTION) { this.emit('UNCERTAIN', '回執身分不符'); return 'stop'; }
-          if (c.status === 'REJECTED') { this.finish('REJECTED', c.reasonCode); return 'stop'; }
-          if (c.reasonCode === 'CARD_SYNTHESIS_RESULT_UNKNOWN') { this.emit('UNCERTAIN', '伺服器結果待核對'); return 'stop'; }
+          const outcome = commandOutcome(c);
+          if (outcome === 'REJECTED') { this.finish('REJECTED', c.reasonCode); return 'stop'; }
+          if (outcome === 'UNKNOWN_CLOSED') { this.finish('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return 'stop'; }
+          if (outcome === 'UNCERTAIN') { this.emit('UNCERTAIN', COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'stop'; }
           if (c.status === 'CONFIRMED') {
             if (!receiptMatches(c.receipt, p) || c.resultingRevision !== c.receipt.resultingRevision) { this.emit('UNCERTAIN', '回執尚未可核對'); return 'stop'; }
             const ready = await readbackAfterConfirm({read: () => this.read(), ready: () => cardSynthesisReadbackReady(this.snapshot, c.receipt, p), results: this.results});
             if (ready) { this.finish('CONFIRMED', c.receipt); return 'stop'; }
             this.emit('RECONCILING', '請使用「檢查結果」追蹤原合成'); return 'stop';
           }
-          if (['QUEUED', 'ACCEPTED'].includes(c.status)) { this.emit('WAITING_CONFIRMATION'); return 'wait'; }
+          if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }
           this.emit('UNCERTAIN', '合成狀態待確認'); return 'stop';
         }});
       if (verdict === 'timeout') this.emit('UNCERTAIN', '請使用「檢查結果」追蹤原合成');

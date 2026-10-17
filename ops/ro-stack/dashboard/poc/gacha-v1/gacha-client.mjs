@@ -2,6 +2,7 @@
 // HTTP 202 is queue acknowledgement; only Native final status is displayed.
 import { validItemIdentity, sameIdentity } from '../../kafra-contract.mjs';
 import {stateFetch} from '../../state-write.mjs';
+import { commandOutcome } from '../../command-outcome.mjs';
 
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
@@ -160,12 +161,18 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
         throw error;
       }
     },
+    // G8L-211 W2-B (rule A1): only status + reasonCode classify; a draw intent's receipt says outcome UNCERTAIN while it is
+    // still GACHA_EXECUTING (PROGRESS), which is not an unknown result.
     isUncertain(command) {
-      const r = command?.receipt;
-      const uncertain = !!pending && command?.status === 'ACCEPTED' && r?.status === 'ACCEPTED' && r.outcome === 'UNCERTAIN' &&
-        command.commandId === pending.body.commandId && r.commandId === command.commandId;
+      const uncertain = !!pending && commandOutcome(command) === 'UNCERTAIN' && command.commandId === pending.body.commandId;
       if (uncertain) keep({ ...pending, uncertain: true });
       return uncertain;
+    },
+    // UNKNOWN_CLOSED (指令結果推送合約 v0.4 §1.1): the original command is closed with an unknown result; nothing is resent
+    // and the page reads the current balance. The pending id is released so the player can act again.
+    closeUnknown(command) {
+      if (!pending || command?.commandId !== pending.body.commandId || commandOutcome(command) !== 'UNKNOWN_CLOSED') return false;
+      storage.removeItem(key); pending = null; return true;
     },
     settle(command, accountId, snapshot = null) {
       const r = command?.receipt;

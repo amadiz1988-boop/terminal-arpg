@@ -1,5 +1,6 @@
 import {refinePayload,refineSelectionContext,receiptMatches,refineReadbackReady,uuid} from './refine-contract.mjs';
-import {followCommand,readbackAfterConfirm,commandResults} from './command-wait.mjs';
+import {followCommand,readbackAfterConfirm,commandResults,commandOutcome} from './command-wait.mjs';
+import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 const key=id=>`refine-pending-${id}`;
 async function request(path,options) {
@@ -51,14 +52,15 @@ export class RefineController {
       // Persist before transmission; storage failure must stop the POST.
       this.storage.setItem(key(this.pending.charId),JSON.stringify(this.pending));
       this.emit('SUBMITTING');
+      let posted;
       try {
-        await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`,{
+        posted=await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`,{
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(intent)});
       } catch(error) {
         // Even HTTP errors retain the ID: only a terminal Native rejection unlocks it.
         this.emit('UNCERTAIN',error.message);return true;
       }
-      await this.checkResult();return true;
+      await this.checkResult(posted?.command);return true;
     } catch(error) {
       if(this.pending){this.emit('UNCERTAIN',error.message);}
       else {this.selection=null;this.emit('REJECTED',error.message);}
@@ -68,26 +70,29 @@ export class RefineController {
   finish(state,detail) {
     this.storage.removeItem(key(this.pending.charId));this.pending=null;this.selection=null;this.emit(state,detail);
   }
-  // G8L-211: no status polling. One explicit read of the command (resume / right after the POST), then the pushed `command` rows.
-  async checkResult() {
+  // G8L-211: no status polling. The POST response (C12) or one explicit read (resume), then the pushed `command` rows,
+  // classified by commandOutcome (W2-B).
+  async checkResult(first=null) {
     if(!this.pending||this.pending.invalid||this.checking)return;
     this.checking=true;
     try {
       const p=this.pending;
-      const {verdict}=await followCommand({
+      const {verdict}=await followCommand({first,
         read:async()=>(await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
         results:this.results,commandId:p.commandId,timeoutMs:15000,
         decide:async c=>{
           if(c?.commandId!==p.commandId || c.action!=='service_refine_item'){this.emit('UNCERTAIN','回執身分不符');return 'stop';}
-          if(c.status==='REJECTED'){this.finish('REJECTED',c.reasonCode);return 'stop';}
-          if(c.reasonCode==='REFINE_RESULT_UNKNOWN'){this.emit('UNCERTAIN','伺服器結果待核對');return 'stop';}
+          const outcome=commandOutcome(c);
+          if(outcome==='REJECTED'){this.finish('REJECTED',c.reasonCode);return 'stop';}
+          if(outcome==='UNKNOWN_CLOSED'){this.finish('CLOSED',COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);return 'stop';}
+          if(outcome==='UNCERTAIN'){this.emit('UNCERTAIN',COMMAND_OUTCOME_TEXT.UNCERTAIN);return 'stop';}
           if(c.status==='CONFIRMED') {
             if(!receiptMatches(c.receipt,p)||c.resultingRevision!==c.receipt.resultingRevision){this.emit('UNCERTAIN','回執尚未可核對');return 'stop';}
             const ready=await readbackAfterConfirm({read:()=>this.read(),ready:()=>refineReadbackReady(this.snapshot,c.receipt,p),results:this.results});
             if(ready){this.finish('CONFIRMED',c.receipt);return 'stop';}
             this.emit('RECONCILING','請使用「檢查結果」追蹤原交易');return 'stop';
           }
-          if(['QUEUED','ACCEPTED'].includes(c.status)){this.emit('WAITING_CONFIRMATION');return 'wait';}
+          if(outcome==='PENDING'){this.emit('WAITING_CONFIRMATION');return 'wait';}
           this.emit('UNCERTAIN','交易狀態待確認');return 'stop';
         }});
       if(verdict==='timeout')this.emit('UNCERTAIN','請使用「檢查結果」追蹤原交易');

@@ -1,4 +1,5 @@
-import {commandResults, waitForCommand} from './command-wait.mjs';
+import {commandResults, waitForCommand, commandOutcome, isSettled} from './command-wait.mjs';
+import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import { auctionCommandRequest, parseAuctionReceipt, auctionCompletion, auctionMailText } from './auction-contract.mjs';
 import {stateFetch} from './state-write.mjs';
 
@@ -74,31 +75,29 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     const p = pending(); if (!p) return null;
     let result = { state: 'PENDING', commandId: p.commandId, ops: [] };
     const matches = row => row?.commandId === p.commandId && row.charId === raw.charId && row.action === p.action;
+    // G8L-211 W2-B C5 (指令結果推送合約 v0.4 §1.5): classify by commandOutcome only. PENDING (AUCTION_SAVE_PENDING included)
+    // waits for the push; a settled result reads the auction snapshot once (pushed rows carry no snapshot).
     const project = command => {
       if (!matches(command)) return result;
-      acceptPush(command.snapshot);
+      const outcome = commandOutcome(command);
+      if (outcome === 'PENDING') return { state: 'PENDING', commandId: p.commandId, reason: command.reasonCode || undefined, ops: [] };
+      if (outcome === 'UNKNOWN_CLOSED') return { state: 'CLOSED', commandId: p.commandId, reason: COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED, ops: [] };
       const receipt = parseAuctionReceipt(command.receipt, { ...p, accountId: raw.accountId, charId: raw.charId });
-      let state = auctionCompletion(command, receipt, raw);
-      if (state === 'AWAITING_RECORD_READBACK' && command.status === 'CONFIRMED' && command.recordReadback === true) state = 'CONFIRMED';
-      // PA admission can reject before creating an intent/receipt.
-      if (!receipt && command.status === 'REJECTED') state = 'REJECTED';
-      const reason = command.reasonCode || receipt?.reason;
-      // G8L-112: Native reports UNCERTAIN + AUCTION_SAVE_PENDING while the character
-      // save that commits the command is still in flight. Await its push;
-      // this interim receipt is not a final manual-review state.
-      if (state === 'UNCERTAIN' && reason === 'AUCTION_SAVE_PENDING') state = 'PENDING';
-      return { state, commandId: p.commandId, reason, ops: receipt?.ops || [] };
+      let state = outcome === 'UNCERTAIN' ? 'UNCERTAIN' : outcome === 'REJECTED' ? 'REJECTED' : auctionCompletion(command, receipt, raw);
+      if (state === 'AWAITING_RECORD_READBACK' && command.recordReadback === true) state = 'CONFIRMED';
+      // A truncated push (rt:1) has no receipt: the player's 重新整理 reads the command once.
+      if (state === 'PENDING') state = 'AWAITING_READBACK';
+      return { state, commandId: p.commandId, reason: command.reasonCode || receipt?.reason, ops: receipt?.ops || [] };
     };
-    const finished = value => ['CONFIRMED', 'REJECTED', 'UNCERTAIN'].includes(value.state);
     try {
+      let row = matches(command) ? command : null;
       result = project(command);
-      if (!finished(result)) {
-        const pushed = await waitForCommand(commandResults(), p.commandId, {
-          until: row => matches(row) && finished(project(row)),
-        });
-        if (pushed) result = project(pushed);
+      if (result.state === 'PENDING') {
+        const pushed = await waitForCommand(commandResults(), p.commandId, { until: next => matches(next) && isSettled(next) });
+        if (pushed) { row = pushed; result = project(pushed); }
       }
-      if (['CONFIRMED', 'REJECTED'].includes(result.state)) storage.removeItem(key());
+      if (result.state === 'AWAITING_READBACK' && row?.receipt) { await refresh(); result = project(row); }
+      if (['CONFIRMED', 'REJECTED', 'CLOSED'].includes(result.state)) storage.removeItem(key());
     } catch (error) { result.reason = error.message; }
     return result;
   }

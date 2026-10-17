@@ -1,5 +1,6 @@
-import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity } from './merchant-contract.mjs';
-import { waitForCommand, commandResults } from './command-wait.mjs';
+import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity, parseMerchantReceipt } from './merchant-contract.mjs';
+import { waitForCommand, commandResults, commandOutcome } from './command-wait.mjs';
+import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 
 const pendingKey = (charId) => `merchant-pending-${charId}`;
@@ -194,11 +195,11 @@ export class MerchantController {
     this.storage.setItem(pendingKey(snapshot.charId), JSON.stringify(this.pending));
     this.emit('SUBMITTING', snapshot);
     try {
-      await this.request(`/api/ro/agents/${snapshot.charId}/ownership/commands`, {
+      const posted = await this.request(`/api/ro/agents/${snapshot.charId}/ownership/commands`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (life === this.lifecycle) await this.checkResult();
+      if (life === this.lifecycle) await this.checkResult(posted?.command);
     } catch (error) {
       if (life !== this.lifecycle) return true;
       if (error.status === 409 &&
@@ -217,16 +218,17 @@ export class MerchantController {
     return true;
   }
 
-  // G8L-211: no status polling. One explicit read of the command, then the pushed `command` rows; after a confirmation the merchant
-  // state is read once. A lagging projection stays pending for an explicit check.
-  async checkResult() {
+  // G8L-211: no status polling. The POST response (or one explicit read), then the pushed `command` rows; after a confirmation
+  // the merchant state is read once. A lagging projection stays pending for an explicit check. W2-B: rows are classified by
+  // commandOutcome and the raw receipt is validated here (C6), with its commandId and operation.
+  async checkResult(first = null) {
     if (!this.pending || this.busy && !this.snapshot) return;
     const life = this.lifecycle;
     const { charId, commandId } = this.pending;
     const deadline = Date.now() + 20_000;
-    let command;
+    let command = first?.commandId === commandId ? first : null;
     try {
-      ({ command } = await this.request(
+      if (!command) ({ command } = await this.request(
         `/api/ro/agents/${charId}/ownership/commands/${commandId}`));
       if (life !== this.lifecycle) return;
     } catch (error) {
@@ -234,15 +236,31 @@ export class MerchantController {
       this.emit('UNCERTAIN', this.snapshot, error.message);
       return;
     }
-    while (['QUEUED', 'ACCEPTED'].includes(command.status)) {
+    while (commandOutcome(command) === 'PENDING') {
       this.emit('WAITING_CONFIRMATION', this.snapshot);
-      const status = command.status;
-      command = await waitForCommand(this.results, commandId,
-        { timeoutMs: Math.max(1, deadline - Date.now()), until: (next) => next.status !== status });
+      const status = command.status, reason = command.reasonCode ?? null;
+      command = await waitForCommand(this.results, commandId, { timeoutMs: Math.max(1, deadline - Date.now()), charId,
+        until: (next) => next.status !== status || (next.reasonCode ?? null) !== reason });
       if (life !== this.lifecycle) return;
       if (!command) { this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中'); return; }
     }
-    if (command.status === 'REJECTED') {
+    const outcome = commandOutcome(command);
+    if (command.commandId !== commandId ||
+        command.action !== (this.pending.operation === 'SELL' ? 'service_shop_sell' : 'service_shop_buy')) {
+      this.emit('UNCERTAIN', this.snapshot, '伺服器回執尚未可核對');
+      return;
+    }
+    if (outcome === 'UNKNOWN_CLOSED') {
+      this.storage.removeItem(pendingKey(charId));
+      this.pending = null;
+      this.emit('CLOSED', this.snapshot, COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);
+      return;
+    }
+    if (outcome === 'UNCERTAIN') {
+      this.emit('UNCERTAIN', this.snapshot, COMMAND_OUTCOME_TEXT.UNCERTAIN);
+      return;
+    }
+    if (outcome === 'REJECTED') {
       this.storage.removeItem(pendingKey(charId));
       this.pending = null;
       this.emit('REJECTED', this.snapshot, command.reasonCode || '交易遭伺服器拒絕');
@@ -252,7 +270,7 @@ export class MerchantController {
       this.emit('UNCERTAIN', this.snapshot, '交易狀態無法確認');
       return;
     }
-    const receipt = command.receipt;
+    const receipt = parseMerchantReceipt(command.receipt);
     if (!receipt || receipt.commandId !== commandId || receipt.operation !== this.pending.operation) {
       this.emit('UNCERTAIN', this.snapshot, '伺服器回執尚未可核對');
       return;
