@@ -1,5 +1,5 @@
-// G8L-211 W3a: Native "gone" is not a disconnect. A character that is not resident (gone NOT_RESIDENT) shows a waiting
-// state, and a logout (gone NOT_RESIDENT, delta RELEASED, gone FORGET) shows offline. The stream stays open: no lock, no
+// G8L-211 W3a: Native "gone" is not a disconnect. A character that is not resident (gone NOT_RESIDENT) shows 待機中
+// (one of the three AFK statuses, no new status text), and so does a logout (gone NOT_RESIDENT, delta RELEASED, gone FORGET). The stream stays open: no lock, no
 // resubscribe, no timed re-read; Native sends the full by itself once the character is resident. Only a real stream error
 // (or a takeover) is a disconnect. Real relay / broker / state-delta.js / app.js stream code against the aligned FakeHub.
 import assert from 'node:assert/strict';
@@ -80,6 +80,9 @@ function appRig() {
   });
   c.currentWebInterest = () => c.interest;
   c.setInventoryLoading = (value) => { c.inventoryLoading = value; };
+  // The real setAfkStatus (app.js) is the only #status writer and accepts only the three AFK labels.
+  const statuses = [];
+  c.setAfkStatus = (label) => { if (!['掛機中', '補給中', '待機中'].includes(label)) return; statuses.push(label); node('#status').textContent = label; };
   c.stateDeltaClient = D.createDeltaClient({ getState: () => c.lastState, fullState() {}, reconnect: () => { c.reconnects += 1; },
     apply: (p) => { c.lastState = { ...c.lastState, ...p, character: { ...c.lastState.character, ...p.character }, derived: { ...c.lastState.derived, ...p.derived } }; } });
   load(c, 'function closeStateStream()', '// G8L-211: pushed full');
@@ -97,8 +100,9 @@ function appRig() {
   const query = () => new URL(streams.at(-1).url, 'http://fixture').searchParams;
   return { c, time, streams, pages, nodes, pump, query,
     locked: () => vm.runInContext('connectionLock.isLocked()', c),
-    presence: () => node('#game').dataset.characterPresence ?? '',
-    notice: () => node('#automationNotice').textContent };
+    statuses, status: () => node('#status').textContent,
+    // Any text a gone could put in front of the player besides the one character status (#status).
+    extraText: () => [...nodes].filter(([selector, n]) => selector !== '#status' && (n.textContent || Object.keys(n.dataset).length)).map(([selector]) => selector) };
 }
 
 test('W3a relay: a character that is not resident is forwarded as gone r=NOT_RESIDENT, and its later full as a full', async () => {
@@ -196,8 +200,9 @@ test('W3a page: opening a character that is not resident shows waiting, never lo
     a.pump(r);
     assert.equal(a.locked(), false, 'no connection lock');
     assert.equal(first.closed, undefined, 'the stream is kept open');
-    assert.equal(a.presence(), 'waiting');
-    assert.match(a.notice(), /等待/);
+    assert.equal(a.status(), '待機中', 'gone shows one of the three AFK statuses');
+    assert.ok(a.statuses.length > 0 && a.statuses.every((x) => x === '待機中'), 'only 待機中 is written');
+    assert.deepEqual(a.extraText(), [], 'no new player-visible status text');
     a.time.tick(120_000);
     assert.equal(a.streams.length, 1, 'no resubscribe and no timed reopen');
     assert.deepEqual(a.pages, [], 'no return to the login page');
@@ -206,14 +211,13 @@ test('W3a page: opening a character that is not resident shows waiting, never lo
     h.hub.load(7);
     await settle();
     a.pump(r);
-    assert.equal(a.presence(), '', 'Native full ends the waiting state');
-    assert.equal(a.notice(), '');
+    assert.deepEqual(a.extraText(), [], 'the Native full adds no status text either');
     assert.equal(a.c.lastState.derived.runtimePhase, 'AUTO_FARM');
     assert.equal(a.streams.length, 1);
   } finally { h.close(); }
 });
 
-test('W3a page: logout while watched shows offline (not a disconnect); a real stream error still locks', async () => {
+test('W3a page: logout while watched shows 待機中 (not a disconnect); a real stream error still locks', async () => {
   const h = hubRig(), a = appRig();
   try {
     vm.runInContext('openStateStream()', a.c);
@@ -226,8 +230,9 @@ test('W3a page: logout while watched shows offline (not a disconnect); a real st
     a.pump(r);
     assert.equal(a.locked(), false, 'logout is not a disconnect');
     assert.equal(a.streams[0].closed, undefined);
-    assert.equal(a.presence(), 'offline');
-    assert.match(a.notice(), /已下線/);
+    assert.equal(a.status(), '待機中', 'logout shows 待機中, not a fourth status');
+    assert.ok(a.statuses.length > 0 && a.statuses.every((x) => x === '待機中'), 'only 待機中 is written');
+    assert.deepEqual(a.extraText(), [], 'no new player-visible status text');
     assert.equal(a.c.lastState.derived.runtimePhase, 'OFFLINE');
     assert.equal(a.c.lastState.running, false);
     a.time.tick(120_000);

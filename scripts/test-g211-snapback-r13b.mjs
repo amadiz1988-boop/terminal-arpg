@@ -43,7 +43,7 @@ function fixture() {
     visibilityState: 'visible', hidden: false, body: { children: bodyChildren },
     addEventListener(type, fn) { (handlers[type] ??= []).push(fn); },
   };
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, setAfkStatus: (label) => { if (['掛機中', '補給中', '待機中'].includes(label)) el('#status').textContent = label; }, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
     Date: { now: () => clock.now }, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
@@ -88,7 +88,7 @@ test('waiting: degraded preserves interaction and shown values with one deadline
   assert.equal(h.live().length, 1);
 });
 
-// G8L-211 W3a: a Native gone (character not resident) is not a drop (the stream is live); it shows offline, never locks.
+// G8L-211 W3a: a Native gone (character not resident) is not a drop (the stream is live); it shows 待機中, never locks.
 test('waiting: gone keeps the stream and interaction, arms no timer and reads nothing', () => {
   const h = fixture(); h.fire('full', FULL); h.refreshes.length = 0;
   const timers = h.live().length;
@@ -98,7 +98,9 @@ test('waiting: gone keeps the stream and interaction, arms no timer and reads no
   assert.equal(h.streams.length, 1);
   assert.equal(h.streams.at(-1).readyState, 1);
   assert.equal(h.c.stateDeltaClient.goneReason(), 'NOT_RESIDENT');
-  assert.equal(h.el('#game').dataset.characterPresence, 'waiting');
+  assert.equal(h.el('#status').textContent, '待機中', 'gone shows one of the three AFK statuses');
+  assert.equal(h.el('#game').dataset.characterPresence, undefined, 'no new status text or marker');
+  assert.equal(h.el('#automationNotice').textContent, '');
   assert.deepEqual(h.refreshes, []);
   assert.equal(h.live().length, timers, 'no retry or deadline timer');
 });
