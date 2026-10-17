@@ -160,7 +160,8 @@ test('takeover and epoch changes require base; character cs trackers are indepen
   hub.send(base({ epoch: nextEpoch }));
   assert.equal(hub.send(next).error, null);
   assert.equal(hub.character.last, 1);
-  assert.equal(hub.character.events.length, 2);
+  // W-COMBAT-0DB: a new epoch's cursor restarts at 1, so the old epoch's rows are dropped.
+  assert.deepEqual(hub.character.events.map(event => event.eventId), [`${nextEpoch}:1`]);
   hub.send(base({ replay: 1, epoch: nextEpoch }));
   hub.send(events([item(1, { eventId: `${nextEpoch}:1`, replay: true })], { epoch: nextEpoch }));
   assert.equal(hub.state.counters.dedup, 1);
@@ -284,4 +285,28 @@ test('aid=0 means unknown account: base, ev and gap apply; missing or invalid ai
     assert.equal(hub.send(bad).error, 'envelope');
   }
   assert.equal(hub.character.last, 5);
+});
+
+// W-COMBAT-0DB WC-2: Native cursors are per-process counters, comparable only inside one epoch.
+test('WC-2 epoch change drops the old epoch rows; same-epoch resubscribe replay still dedups', () => {
+  const hub = new FakeHub(), epochB = 'bbbbbbbb-1234-1234-1234-123456789abc';
+  hub.send(base());
+  for (let start = 1; start <= 5000; start += 8) {
+    const batch = Array.from({ length: Math.min(8, 5001 - start) }, (_, i) => {
+      const cs = start + i, cursor = String(900000000 + cs);
+      return item(cs, { cursor });
+    });
+    assert.equal(hub.send(events(batch)).error, null);
+  }
+  assert.equal(hub.character.events.length, 5000);
+  const b = (cs, patch = {}) => item(cs, { eventId: `${epochB}:${cs}`, ...patch });
+  assert.equal(hub.send(base({ epoch: epochB })).error, null);
+  assert.equal(hub.character.events.length, 0, 'base of a new epoch starts from an empty row set');
+  assert.equal(hub.send(events([b(1), b(2), b(3)], { epoch: epochB })).error, null);
+  assert.equal(hub.send(base({ epoch: epochB, replay: 3 })).error, null);
+  const replay = hub.send(events([b(1, { replay: true }), b(2, { replay: true }), b(3, { replay: true })], { epoch: epochB }));
+  assert.equal(replay.entries.length, 0, 'same-epoch replay is not shown twice');
+  assert.equal(hub.character.events.length, 3);
+  assert.deepEqual(hub.character.events.map(event => `${event.eventId}@${event.cursor}`),
+    [1, 2, 3].map(cs => `${epochB}:${cs}@${cs}`));
 });

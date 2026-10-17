@@ -118,7 +118,9 @@ test('explained replay gaps continue; missing base and unexplained jumps request
 });
 
 class Node {
-  children = []; dataset = {}; textContent = ''; className = '';
+  children = []; dataset = {}; textContent = ''; className = ''; scrollTop = 0;
+  get scrollHeight() { return this.children.length * 20; }
+  replaceChildren() { for (const node of this.children.splice(0)) node.parent = null; }
   classList = { add() {}, contains: () => false, toggle() {} };
   append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
   insertBefore(node, reference) { node.parent = this; this.children.splice(this.children.indexOf(reference), 0, node); }
@@ -129,7 +131,7 @@ class Node {
   remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); }
 }
 function browser() {
-  const sources = [], diagnostics = [], nodes = { '#log': new Node(), '#logLatency': new Node() };
+  const sources = [], diagnostics = [], nodes = { '#log': new Node(), '#logLatency': new Node(), '#damageFloatLayer': new Node() };
   class Source {
     listeners = new Map(); readyState = 1;
     constructor(url) { this.url = url; sources.push(this); }
@@ -145,15 +147,18 @@ function browser() {
   });
   vm.runInContext(read('ops/ro-stack/dashboard/native-log-presentation.js'), c);
   const start = app.indexOf('const nativeLogPresentationState =');
-  const presentation = app.slice(start, app.indexOf('function shouldRenderPlayerLog(', start))
-    .replace("import('/combat-log-push.mjs?v=g285-v1')", 'Promise.resolve({ createCombatLog, combatEventLine })');
+  const sliced = app.slice(start, app.indexOf('function shouldRenderPlayerLog(', start));
+  const presentation = sliced.replace(/import\('\/combat-log-push\.mjs\?v=[^']+'\)/, 'Promise.resolve({ createCombatLog, combatEventLine })');
+  assert.notEqual(presentation, sliced, 'the versioned combat-log-push import is replaced, never really imported');
   vm.runInContext(`
-    const window = globalThis, authenticated = true, eventLines = [], nativeCombatEventIds = new Set();
+    const window = globalThis, authenticated = true, nativeCombatEventIds = new Set(), damageAccumulation = new Map();
+    let eventLines = [];
     let nativeLogCharacterId = 150001, nativeLogGeneration = 1, nativeLogMap = 'prt_fild08', nativeLogGroup = '';
     let nativeLogSyncedAt = 0, nativeLogOccurredAt = 0, eventCursor = null, gameplayLogCursor = null;
     let gameplayStatusKey = null, nativeCombatEventId = '0', lastEventAt = 0, eventPollFailures = 0;
     const eventClass = () => '', localize = x => x, mapDisplayName = x => x;
-    const shouldRenderPlayerLog = () => true, renderEventDelta = () => {};
+    const shouldRenderPlayerLog = () => true;
+    ${extract('renderEventDelta')}
     const playInterfaceEventSound = () => {}, requestAnimationFrame = () => {}, presentCombatEvent = () => {};
     const monsterDisplayName = () => '波利', localizedItemDisplayName = () => '道具';
     ${presentation}
@@ -173,6 +178,7 @@ function browser() {
     openStateStream();
     this.take = () => { taken = true; };
     this.reopen = requestCombatBase;
+    this.damageAccumulation = damageAccumulation;
   `, c);
   return { c, sources, nodes, diagnostics, async settle() { await vm.runInContext('combatLogReady', c); await Promise.resolve(); } };
 }
@@ -487,4 +493,68 @@ test('a missing marker and event segment retain DOM order within one frame scrol
   assert.ok(marker >= 0 && marker < third);
   assert.deepEqual(node.children.filter(n => n.dataset.combatCursor).map(n => n.dataset.combatCursor), ['1', '3', '4']);
   assert.equal(scrolls, 1);
+});
+
+// W-COMBAT-0DB: Native cursors restart at 1 in each map process (epoch) and are never compared
+// across epochs. A new epoch's base starts the LOG over: newest rows at the bottom, oldest trimmed.
+const epochB = 'bbbbbbbb-1234-1234-1234-123456789abc';
+const itemB = (cs, patch = {}) => item(cs, { eventId: `${epochB}:${cs}`, ...patch });
+const eventRows = node => node.children.filter(n => n.dataset.combatEventId);
+async function epochA(b, count) {
+  const source = b.sources[0];
+  source.emit('combat', base()); await b.settle();
+  for (let start = 1; start <= count; start += 8) {
+    source.emit('combat', events(Array.from({ length: Math.min(8, count + 1 - start) }, (_, i) =>
+      item(start + i, { cursor: String(900000 + start + i) }))));
+    await b.settle();
+  }
+  return source;
+}
+
+test('WC-4 epoch change clears the actual LOG DOM; new epoch rows follow at the bottom', async () => {
+  const b = browser(); await b.settle();
+  const log = b.nodes['#log'], floats = b.nodes['#damageFloatLayer'];
+  const source = await epochA(b, 220);
+  assert.ok(eventRows(log).length >= 200);
+  assert.equal(eventRows(log).at(-1).dataset.combatCursor, '900220');
+  floats.append(new Node()); b.c.damageAccumulation.set('A', 1);
+  source.emit('combat', base({ epoch: epochB })); await b.settle();
+  source.emit('combat', events([itemB(1), itemB(2), itemB(3)], { epoch: epochB })); await b.settle();
+  assert.equal(eventRows(log).filter(n => n.dataset.combatEventId.startsWith(`${epoch}:`)).length, 0, 'no epoch A row survives');
+  assert.deepEqual(log.children.slice(-3).map(n => n.dataset.combatEventId), [1, 2, 3].map(cs => `${epochB}:${cs}`));
+  assert.equal(eventRows(log).length, 3);
+  assert.deepEqual(eventRows(log).map(n => n.dataset.combatCursor), ['1', '2', '3']);
+  assert.equal(log.scrollTop, log.scrollHeight, 'follows the newest row');
+  assert.equal(floats.children.length, 0, 'damage floats of the old epoch are cleared');
+  assert.equal(b.c.damageAccumulation.size, 0);
+  assert.equal(b.sources.length, 1, 'clearing never reconnects');
+});
+
+test('WC-5 same-epoch base (resubscribe) keeps the LOG and adds only unseen rows', async () => {
+  const b = browser(); await b.settle();
+  const log = b.nodes['#log'];
+  const source = await epochA(b, 3);
+  const kept = eventRows(log);
+  assert.equal(kept.length, 3);
+  source.emit('combat', base({ replay: 3 })); await b.settle();
+  source.emit('combat', events([1, 2, 3].map(cs => item(cs, { cursor: String(900000 + cs), replay: true })))); await b.settle();
+  const rows = eventRows(log);
+  assert.ok(rows.length === kept.length && rows.every((n, i) => n === kept[i]), 'same nodes, nothing cleared or duplicated');
+  source.emit('combat', events([item(4, { cursor: '900004' })])); await b.settle();
+  assert.deepEqual(eventRows(log).map(n => n.dataset.combatCursor), ['900001', '900002', '900003', '900004']);
+});
+
+test('WC-6 after an epoch change the 220-row trim drops the oldest new-epoch rows, newest stays last', async () => {
+  const b = browser(); await b.settle();
+  const log = b.nodes['#log'];
+  const source = await epochA(b, 5);
+  source.emit('combat', base({ epoch: epochB })); await b.settle();
+  for (let start = 1; start <= 230; start += 8) {
+    source.emit('combat', events(Array.from({ length: Math.min(8, 231 - start) }, (_, i) => itemB(start + i)), { epoch: epochB }));
+    await b.settle();
+  }
+  assert.equal(log.children.length, 220);
+  const ids = eventRows(log).map(n => n.dataset.combatEventId).join(',');
+  assert.ok(ids === Array.from({ length: 220 }, (_, i) => `${epochB}:${i + 11}`).join(','), `rows: ${ids.slice(0, 120)}...${ids.slice(-120)}`);
+  assert.equal(log.lastElementChild.dataset.combatEventId, `${epochB}:230`);
 });
