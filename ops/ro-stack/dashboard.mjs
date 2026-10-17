@@ -7376,7 +7376,7 @@ async function queueItemAction(account, input) {
     // restrictions remain authoritative; the Web only names the row.
     // P-IR-0: wings are refused while supplying, before the 602 Stop below, so the supply
     // continuation is never cancelled (I-27). Same check as the button layer (supply-travel-guard.js).
-    if (isSupplyTravelItemBlocked(item.itemId, snapshot?.runtimePhase))
+    if (isSupplyTravelItemBlocked(item.itemId, snapshot?.runtimePhase, snapshot?.supplyPhase))
       throw new HttpError(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS');
     if (!Number.isInteger(item.inventoryIndex))
       throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE');

@@ -172,7 +172,7 @@ test('(e) button check and server check give the same answer for every phase, eq
 // the phase at AUTO_FARM), so the shared check takes the same two inputs.
 test('(e) supplyPhase leg: button, server and title bar agree for every phase x supplyPhase', async () => {
   const supplyPhases = [undefined, null, 'IDLE', 'SUPPLY', 'RETURN_TO_FARM', 'MAP_ROUTE', 'DEATH_RETURN', 'STUCK_RECOVERY'];
-  for (const phase of [...PHASES, undefined]) for (const supplyPhase of supplyPhases) {
+  for (const phase of [...PHASES, null]) for (const supplyPhase of supplyPhases) {
     const title = afkStatusLabel({ running: true, derived: { runtimePhase: phase, supplyPhase } }) === '補給中';
     const diverges = /DEATH|STUCK/.test(supplyPhase ?? '') && titlePhases.includes(phase); // recorded divergence above
     const label = `${phase} / ${supplyPhase}`;
