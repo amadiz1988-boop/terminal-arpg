@@ -1,3 +1,12 @@
+## 2026-10-17 11:05:26 +08:00 | 開始 | G8L-211 #216 伺服器端指令守門與新 main 整合；#176 量測工具比對
+- 執行者：桌面 Claude 專案管家 model=claude-opus-5-5 派 Claude CLI（#216 整合 claude-opus-5-5 high；#176 比對 claude-sonnet-5-5 medium，唯讀）。使用者 2026-10-17 授權管家自行決定 PR 去留與派工。
+- Linear 任務：G8L-211。
+- 工作內容：(1) PR #216（fix/G8L-211-server-guard，head 70929eae0c814b109b093382837658164bdb8158，落後 main 54+）在獨立工作樹 E:\codex-task-data\g216-guard\wt merge origin/main 93eb87c35a89aa645f033c9688241010bc1f726d，對照新版 state-sse.mjs 重做 canWrite／x-state-token，解 dashboard.mjs、app.js、debug-tool-registry.json 衝突；全綠才一般 push 回同分支。(2) #176：比對 tools/g211-latency 與 main 既有 scripts/measure-g211-*、g211-latency-harness 是否重複，決定拆出或關閉。
+- 盤點依據：E:\codex-task-data\pr-triage-216-20261017\REPORT.md、E:\codex-task-data\pr-triage-176-20261017\REPORT.md。
+- 推送：尚未。部署：無。
+- 下一步：整合結果出來後派獨立審查。
+- 待決策：部署時機（#222、#230）。
+
 ## 2026-10-17 11:03:35 +08:00 | 完成（RESULT #230）| G8L-211 C-1 世界地圖傳送遮罩最多 3 秒 已合併
 - 執行者：桌面 Claude 專案管家 model=claude-opus-5-5。
 - Linear 任務：G8L-211。
