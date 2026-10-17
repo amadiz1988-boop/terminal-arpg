@@ -1,3 +1,7 @@
+## 2026-10-17 16:40:50 (UTC+8) G8L-211 MERGE START Native PR #64 @ 0bfee1a9606b09e4927e146f1bbf9923644c8ca1 (merge commit, base main b6087199)
+
+configure_supply_policy 確認後 notify_confirmed（P8 第一次設定掛機地圖 503 的 Native 端）。審查 rv-n64-20261017 VERDICT FINDINGS 0/0/2 可合併；2 MINOR 已修（0bfee1a9：測試改計所有 notify_* 且=1、註解），變異 2/2 FAIL；WireSource 210/0、Test-PaNotify 全 PASS。中控決定合併；exe 未重建、未部署（下一個 Native 部署項）。
+
 ## 2026-10-17 16:39 +08:00 | 開始（DEPLOY START，重派）| G8L-211 Native map-server 單項 7b35c385 → b6087199
 - 不確定事項：無。
 - 重派說明：第一次派工 16:36 STOPPED（control-log 343fe317，原因：執行環境沒有 LINEAR_API_KEY）。本次 Linear START 由中控用連接器發出（comment 66ae7104-efd8-4684-8067-ae0a8142f785），本 run 不呼叫 Linear。
