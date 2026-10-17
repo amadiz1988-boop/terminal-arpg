@@ -1,3 +1,12 @@
+## 2026-10-17 15:31:54 +08:00 | 開始（MERGE START #238）| G8L-211 單項部署流程 v2.1（文件）
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5（使用者 2026-10-17：部署 skill 可改，大方向不變、最小路徑、有效率）。
+- Linear 任務：G8L-211。
+- 工作內容：合併 PR #238（AGENTS.md 單項部署一節、docs/project-control/single-item-deploy-v2.md → v2.1）。採用 P1～P11（收斂工具、本項基準比對、由差異決定換哪些程序、上游閘門、SVNVERSION 字串檢查、runtime-guard Inventory、18 表改條件式並補 -AllowTargetOverride、app.js 視為靜態、刪除未執行步驟、map AUTH 計數、RESULT 記正式機＝main commit）；R-a 採用、R-b 不改、R-c 採用。
+- 分支與 SHA：docs/G8L-211-deploy-skill-v21 head c427928c6293f724ff276a9bc4fa629db688b132；main 6a66b61d200ada7abab0f31bc91a1c008b25cbf3。中控審查 diff，修正一處工具路徑反斜線被吃掉（c427928c）。
+- 依據：E:\codex-task-data\deploy-skill-review-20261017\REVIEW.md。
+- 部署：無（純文件）。
+- 待決策：無。
+
 ## 2026-10-17 13:15:41 +08:00 | 完成（RESULT W1）| G8L-211 斷線後第一次重連立即 已合併
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5。
 - Linear 任務：G8L-211。
