@@ -53,7 +53,7 @@ export function auctionResultLines(result, message) {
 }
 
 export function createAuctionClient({ fetcher = stateFetch, storage = sessionStorage, uuid = () => crypto.randomUUID() } = {}) {
-  let raw = null, busy = false, filter = {}, latestRead = 0;
+  let raw = null, busy = false, filter = {}, latestRead = 0, lastRead = 'snapshot';
   const key = () => `auction-command:${raw.accountId}:${raw.charId}`;
   const pending = () => { try { return JSON.parse(storage.getItem(key())); } catch { return null; } };
   const textKey = () => `${key()}:text`;
@@ -65,18 +65,20 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     return data;
   }
   async function refresh(next = filter) {
-    filter = structuredClone(next); const serial = ++latestRead;
+    filter = structuredClone(next); lastRead = 'snapshot'; const serial = ++latestRead;
     const value = await request('/api/auction/snapshot?filter=' + encodeURIComponent(JSON.stringify(next)));
     if (serial === latestRead) raw = value;
     return raw;
   }
   // G8L-211 S4: the mail tab reads mail only (no catalog, market, orders or watches).
   async function refreshMail() {
-    const serial = ++latestRead;
+    lastRead = 'mail'; const serial = ++latestRead;
     const value = await request('/api/auction/mail');
     if (serial === latestRead) raw = value;
     return raw;
   }
+  // A result readback repeats this client's own read: the mail tab never loads the auction snapshot.
+  const reread = () => lastRead === 'mail' ? refreshMail() : refresh();
   // A push may carry only mail (items optional); it replaces those keys and keeps the rest,
   // e.g. the claim gate's character fields. mailComplete: the page held every mail.
   function acceptPush(snapshot) {
@@ -141,7 +143,7 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
   return {
     get raw() { return raw; }, get pending() { return raw ? pending() : null; },
     acceptPush,
-    get pendingText() { return raw ? pendingText() : null; }, refresh, refreshMail, reconcile,
+    get pendingText() { return raw ? pendingText() : null; }, refresh, refreshMail, reread, reconcile,
     async sendText(fields) {
       if (!raw) throw new Error('login_required');
       const prior = pendingText();

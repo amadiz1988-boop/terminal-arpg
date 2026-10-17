@@ -179,14 +179,18 @@ export async function readAuctionCharacter(sql, account, maxAgeMs = 15000) {
 
 // G8L-211 S4: the mail tab shows no inventory, so it needs no inventory sandwich. One SELECT is
 // consistent by itself; it gates mail attachment claims with the same per-row rules as above.
+// zeny and inventoryGeneration are what auctionCompletion compares with a claim receipt.
 export async function readMailCharacter(sql, account, maxAgeMs = 15000) {
   const cid = account?.characterId, aid = account?.accountId;
   if (![cid, aid].every((v) => Number.isSafeInteger(v) && v > 0)) error('login_required', 401);
   const [row] = decodeAuctionRows(await sql(auctionCharacterQuery(cid, aid)));
   if (!row) return { charId: cid, accountId: aid, consistent: false, reason: 'AUCTION_CHARACTER_NOT_RESIDENT' };
-  const consistent = ['revision', 'liveRevision', 'characterRevision'].every((k) => safeCount(row[k])) && residentAgent(row, maxAgeMs);
+  const count = (k) => safeCount(row[k]) ? Number(row[k]) : null;
+  const consistent = ['revision', 'liveRevision', 'characterRevision', 'inventoryGeneration', 'zeny'].every((k) => safeCount(row[k])) &&
+    residentAgent(row, maxAgeMs);
   return { charId: row.charId, accountId: row.accountId, name: row.name, map: row.map,
-    revision: safeCount(row.revision) ? Number(row.revision) : null, consistent, reason: consistent ? null : 'AUCTION_READ_MODEL_STALE' };
+    revision: count('revision'), inventoryGeneration: count('inventoryGeneration'), zeny: count('zeny'),
+    consistent, reason: consistent ? null : 'AUCTION_READ_MODEL_STALE' };
 }
 
 // ServiceEntrySession consumes this only after its original command receipt.
