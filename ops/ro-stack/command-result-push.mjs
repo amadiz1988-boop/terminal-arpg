@@ -81,7 +81,7 @@ export function createCommandResultPush({ sql, broker, receiptActions = STATIC_R
   const allowed = new Set(receiptActions);
   const inflight = new Map(); // charId -> Map(commandId -> { action, since, lastSent: {status, reason} | null })
   const reads = new Map(); // charId -> { running, again } (V2)
-  const v1 = { running: null, again: false };
+  let v1 = null; // { running, again } while a V1 read is in flight
   const reported = new Set();
   let count = 0;
   const metrics = { registered: 0, registerRejected: 0, expired: 0, wakes: 0, queries: 0, rows: 0, frames: 0,
@@ -194,19 +194,23 @@ export function createCommandResultPush({ sql, broker, receiptActions = STATIC_R
     }
     return picked.sort((a, b) => b[0] - a[0]).slice(0, v1RowLimit).map(([, id]) => id);
   }
+  // Same shape as wakeCharacter: the state is published before the async body runs, so a body that finishes
+  // synchronously (no ids, no await) clears its own state instead of leaving a settled promise behind.
   function wakeAll() {
-    if (v1.running) { v1.again = true; return v1.running; }
-    v1.running = (async () => {
+    if (v1) { v1.again = true; return v1.running; }
+    const next = { running: null, again: false };
+    v1 = next;
+    next.running = (async () => {
       try {
         do {
-          v1.again = false;
+          next.again = false;
           const ids = recentIds();
           if (!ids.length) break;
           await query(ids);
-        } while (v1.again);
-      } finally { v1.running = null; }
+        } while (next.again);
+      } finally { if (v1 === next) v1 = null; }
     })();
-    return v1.running;
+    return next.running;
   }
 
   return {
