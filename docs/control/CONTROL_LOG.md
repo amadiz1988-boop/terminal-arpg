@@ -1,3 +1,14 @@
+## 2026-10-17 20:25 +08:00 | 開始（DEPLOY START，重派第 2 次）| G8L-211 項目 A dashboard-service.ps1 → main cae10dbe（P-WAKE）
+- 不確定事項：g211-p-equip 測試 runtime 是否會再起未確認（20:21:52 Inventory 時不在）；換檔前再跑一次 Inventory，不是 SINGLE_RUNTIME_OK 就停報。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-itemA；Linear START f63ebaf0（中控）；本 run 不呼叫 Linear。
+- 第 1 步清單：只有 PROD\ops\ro-stack\dashboard-service.ps1（改），差異 4 行：start 時設 PERSISTENT_AGENT_WAKE_PORT＝stack.config PersistentAgentWakePort（39110），結束時還原。dashboard.mjs 不換。載入方式：排程 GhostIslandRO-CanonicalDashboard 跑 dashboard-service.ps1 start → 須重啟 Dashboard。deploy-211 不收 .ps1，改用最小複製（保留正式機 LF）。
+- 第 2 步：正式檔 SHA256 a1b25db3（LF，無 CR）＝基準 870706bd／569d58a9 同檔；候選＝git show cae10dbe＝origin/main 同檔 3e8f06e1（LF）。
+- 第 3 步：control-log origin 無未結案 DEPLOY START／RESTART-LOCK；20:21:52 runtime-guard Inventory＝SINGLE_RUNTIME_OK（login 27296／char 33516／map 37496，violations 0）。Dashboard node 26448（session 0，01:31:30 起），排程 Ready；3307=9348、6901=27296、6122=33516、5122=37496、8788=26448；/api/health ok:true。
+- 第 4 步：備份 E:\codex-task-data\deploys\G8L211-pwake\itemA\prev\ops\ro-stack\dashboard-service.ps1（a1b25db3）。DB N/A；18 表 N/A：啟動 SQL 未變。
+- 計畫：部署前量測（is_test 150111 世界地圖傳送 3 次，DB 建立→ACCEPTED）→ 再跑 Inventory → 換檔 → dashboard-service.ps1 stop → 排程 Ready → Start-ScheduledTask → 第 7 步檢查 → smoke 3 次比較。失敗：換回備份 ps1、照原方式啟動，記 FAILED。
+- 項目 B（ro-asset-resolver.js → main 6f2ce3ca，靜態不重啟）只在 A PASS 後另寫 START。
+- 部署：本筆推送後才執行。測試：執行中。
+
 ## 2026-10-17 20:20:51 (UTC+8) G8L-211 MERGE RESULT Web PR #251 MERGED → main 6f2ce3cafb9a358e42d221f2007a20dc50e13ad1
 
 head 466e202b（--match-head-commit）。ro-asset-resolver.js 單檔部署排入下一個安靜時段（P-WAKE ps1 之後）。
