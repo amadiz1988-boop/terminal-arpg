@@ -5,6 +5,7 @@ import test from 'node:test';
 import {EventEmitter} from 'node:events';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {FakeTransport, full, delta} from './g211-notify-fixtures.mjs';
+import {base, events, item} from './fixtures/g285-combat-frame.mjs';
 const {StateSseBroker} = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ID = '00000000-0000-4000-8000-000000000001';
@@ -80,5 +81,25 @@ test('F9: 排空時沒有 mirror，記號保留到之後的 Native full', async 
     assert.equal(last.reason, 'drain');
     h.transport.emit(full(6, {hp: [7, 10]}));
     assert.equal('cr' in h.fulls().at(-1), false);
+  } finally { h.close(); }
+});
+
+test('F9＋I-21：同一次塞車同時丟 combat 與 command，排空後 combat 依序補出、command 由 cr:1 補、SUB 只有連線那一次', async () => {
+  const h = rig();
+  try {
+    h.transport.emit(full(1));
+    await sleep(5);
+    h.congest();
+    h.transport.emit(base({cid: 7, replay: 1}));
+    h.broker.publish(command);
+    h.transport.emit(events([item(1, {replay: true})], {cid: 7}));
+    h.transport.emit(events([item(2)], {cid: 7}));
+    assert.equal(h.response.writes.filter((b) => b.includes('event: combat') || b.includes('event: command')).length, 0, '塞車時都沒寫出');
+    h.response.emit('drain');
+    const combat = h.response.writes.filter((b) => b.includes('event: combat')).map((b) => JSON.parse(b.split('\n').find((x) => x.startsWith('data: ')).slice(6)));
+    assert.deepEqual(combat.map((f) => [f.k, f.ev?.map((e) => e.cs)]), [['base', undefined], ['ev', [1]], ['ev', [2]]], 'combat 依序補出');
+    assert.equal(h.response.writes.filter((b) => b.includes('event: command')).length, 0, 'command 不重送，由 full 的 cr 補');
+    assert.deepEqual(h.fulls().map((f) => f.cr ?? 0), [0, 1]);
+    assert.equal(h.transport.calls.filter((c) => c[0] === 'SUB').length, 1, '不向 Native 重新 SUB');
   } finally { h.close(); }
 });
