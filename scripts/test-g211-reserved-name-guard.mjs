@@ -98,13 +98,14 @@ test('空值與非字串不擋也不丟例外（格式檢查另由既有規則�
 // 變異：每一條都要讓上面的表失敗，證明表真的量得到該規則。
 const MUTATIONS = [
   ['拿掉邊界判斷（開頭／結尾不看下一字）', /const boundaryAt = [^\n]*\n/, 'const boundaryAt = () => true;\n', /誤擋 "Contest"/],
-  ['拿掉 NFKC（全形不轉半形）', ".normalize('NFKC')", '', /漏擋 "Ｇｍ"/],
+  ['拿掉相容正規化（NFKD／NFKC 換成 NFD／NFC，全形不轉半形）',
+    /\.normalize\('NFKD'\)(\.replace\(\/\\p\{M\}\/gu, ''\))\.normalize\('NFKC'\)/, ".normalize('NFD')$1.normalize('NFC')", /漏擋 "Ｇｍ"/],
   ['拿掉小寫→大寫切詞', /\n\s*if \(!prev\.upper && cur\.upper\) return true;/, '', /漏擋 "SigmaGM"/],
   ['拿掉 \\p{Cf} 移除', /\.replace\(\/\\p\{Cf\}\/gu, ''\)/, '', /漏擋 "G​M"/],
   ['拿掉外觀相同字母的對照', /\n\s*ch = CONFUSABLE\.get\(ch\) \?\? ch;/, '', /漏擋 "GΜ"/],
   ['拿掉組合符號移除（NFKD 後）', /\.normalize\('NFKD'\)\.replace\(\/\\p\{M\}\/gu, ''\)/, '', /漏擋 "ADMİN"/],
   ['拿掉簡繁對照', /\n\s*ch = CJK_VARIANT\.get\(ch\) \?\? ch;/, '', /漏擋 "测試"/],
-  ['拿掉中文開頭／結尾比對', /\n\s*if \(token\.startsWith\(word\) \|\| token\.endsWith\(word\)\)[^\n]*/, '', /漏擋 "測試員"/],
+  ['拿掉中文開頭／結尾比對', /\n\s*if \(token\.startsWith\(folded\) \|\| token\.endsWith\(folded\)\)[^\n]*/, '', /漏擋 "測試員"/],
 ];
 for (const [label, from, to, expected] of MUTATIONS) {
   test(`變異：${label} → 對照表 FAIL`, async () => {

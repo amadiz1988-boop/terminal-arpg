@@ -1,6 +1,6 @@
 // G8L-211 測試工具 P1（DESIGN v3 §3.2，使用者 2026-10-18 定案）：公開註冊帳號名與角色名的保留字。
-// 只用在新註冊與建角；既有帳號角色不動；測試工具走自己的建立路徑不受此限。
-// 禁字只防冒充，不是隔離邊界：is_test 只由伺服器的測試身分建立路徑寫入，不看名稱。
+// 只用在新註冊與建角；既有帳號角色不動；測試工具走本機開發註冊（之後是 P4 的測試身分建立路徑）不受此限。
+// 禁字只防冒充，不是隔離邊界：is_test 不看名稱；公開註冊一律 0，1 只由伺服器端測試身分建立路徑寫入（P4，尚未上線）。
 // 純 CPU、0 句 SQL。禁字表就在這個檔案；要增減請附必擋／必放表的測試。
 export const RESERVED_NAME_MESSAGE = '名稱不能使用保留字（例如 GM、測試、test）';
 // 拉丁字：整個詞相等、或名稱以它開頭／結尾且接著是詞邊界才擋（Sigma、Contest 不擋）。
@@ -9,23 +9,42 @@ export const RESERVED_WORDS = Object.freeze(['gm', 'gamemaster', 'test', 'tester
 // 中日韓字：連續的中文段落以它開頭或結尾就擋（測試員、小測試；小測試員先接受漏擋）。
 export const RESERVED_CJK_WORDS = Object.freeze(['測試', '测试', '管理員', '管理员', '客服', '官方']);
 
+// 外觀和拉丁字母一樣的希臘、西里爾字母與拉丁 ɡ、ı，大小寫各自對應（大小寫還要拿來切詞）。
+const CONFUSABLE = new Map([
+  // 希臘大寫 Α Β Ε Ζ Η Ι Κ Μ Ν Ο Ρ Τ Υ Χ；小寫 α ι ν ο
+  [0x391, 'A'], [0x392, 'B'], [0x395, 'E'], [0x396, 'Z'], [0x397, 'H'], [0x399, 'I'], [0x39a, 'K'],
+  [0x39c, 'M'], [0x39d, 'N'], [0x39f, 'O'], [0x3a1, 'P'], [0x3a4, 'T'], [0x3a5, 'Y'], [0x3a7, 'X'],
+  [0x3b1, 'a'], [0x3b9, 'i'], [0x3bd, 'v'], [0x3bf, 'o'],
+  // 西里爾大寫 А В Е К М Н О Р С Т Х Ѕ І Ј；小寫 а е о р с у х ѕ і ј ԁ
+  [0x410, 'A'], [0x412, 'B'], [0x415, 'E'], [0x41a, 'K'], [0x41c, 'M'], [0x41d, 'H'], [0x41e, 'O'],
+  [0x420, 'P'], [0x421, 'C'], [0x422, 'T'], [0x425, 'X'], [0x405, 'S'], [0x406, 'I'], [0x408, 'J'],
+  [0x430, 'a'], [0x435, 'e'], [0x43e, 'o'], [0x440, 'p'], [0x441, 'c'], [0x443, 'y'], [0x445, 'x'],
+  [0x455, 's'], [0x456, 'i'], [0x458, 'j'], [0x501, 'd'],
+  // 拉丁 ɡ（單層 g）、ı（無點 i）
+  [0x261, 'g'], [0x131, 'i'],
+].map(([code, latin]) => [String.fromCodePoint(code), latin]));
+// 禁字裡的簡繁混寫（测試、測试、管理员工）：比對前統一成繁體。
+const CJK_VARIANT = new Map([['测', '測'], ['试', '試'], ['员', '員']]);
+const foldCjk = (text) => [...text].map((ch) => CJK_VARIANT.get(ch) ?? ch).join('');
+
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
 function kindOf(ch) {
   if (CJK.test(ch)) return 'cjk';
   if (/\p{N}/u.test(ch)) return 'digit';
   if (/\p{L}/u.test(ch)) return 'alpha';
-  if (/\p{M}/u.test(ch)) return 'mark';
   return 'other';
 }
 
-// 每個字元各自 NFKC（全形→半形），大小寫用正規化後、轉小寫前的字判斷。
+// 逐字：NFKD 後拿掉組合符號（İ、é、U+0338、變體選擇符），再 NFKC（全形→半形、韓文重組），
+// 再換掉外觀相同的字母；大小寫用換完、轉小寫前的字判斷。
 function nameUnits(name) {
   const units = [];
   for (const original of name.replace(/\p{Cf}/gu, '')) {
-    for (const ch of original.normalize('NFKC')) {
-      let kind = kindOf(ch);
-      if (kind === 'mark') kind = units.at(-1)?.kind ?? 'other';
+    for (let ch of original.normalize('NFKD').replace(/\p{M}/gu, '').normalize('NFKC')) {
+      ch = CONFUSABLE.get(ch) ?? ch;
+      ch = CJK_VARIANT.get(ch) ?? ch;
+      const kind = kindOf(ch);
       const upper = ch !== ch.toLowerCase();
       for (const lower of ch.toLowerCase()) units.push({ ch: lower, kind, upper });
     }
@@ -62,8 +81,9 @@ export function reservedNameHit(name) {
     if (end > 0 && chars.slice(end).join('') === word && boundaryAt(end)) return { word, rule: '結尾' };
   }
   for (const word of RESERVED_CJK_WORDS) {
+    const folded = foldCjk(word);
     for (const token of tokens) {
-      if (token.startsWith(word) || token.endsWith(word)) return { word, rule: token === word ? '獨立詞' : '中文開頭或結尾' };
+      if (token.startsWith(folded) || token.endsWith(folded)) return { word, rule: token === folded ? '獨立詞' : '中文開頭或結尾' };
     }
   }
   return null;
