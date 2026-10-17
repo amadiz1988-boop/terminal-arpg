@@ -236,3 +236,20 @@ export function writeFull(viewer, body, hash, wakeAt = 0, previous = undefined) 
   this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data }));
   return true;
 }
+
+// 指令結果推送合約 §9.3: command/service frames dropped while the viewer is congested set a mark; the next full carries
+// cr:1 so the client reads its pending commands once, and the mark stays until that full is written.
+const COMMAND_SOURCES = ['both', 'native'];
+// Normalizes the configured source and hands it to the relay in the same step, so the two cannot disagree.
+export function syncCommandSource(relay, settings) {
+  const source = COMMAND_SOURCES.includes(settings?.commandSource) ? settings.commandSource : 'web';
+  relay?.setCommandSource?.(source);
+  return source;
+}
+export function markDroppedReplay(viewer, event) {
+  if (!viewer.congested) return;
+  if (event.type === 'combat') viewer.combatReplayNeeded = true;
+  if (event.type === 'command' || event.type === 'service') viewer.commandReplayNeeded = true;
+}
+export const commandReplayField = (viewer) => (viewer.commandReplayNeeded ? { cr: 1 } : {});
+export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; }

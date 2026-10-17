@@ -13,7 +13,7 @@ import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
-  rejectTaken, markTaken, checkSafetyNet,
+  rejectTaken, markTaken, checkSafetyNet, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay,
 } from './state-sse-helpers.mjs';
 export {
   stateHash, mirrorFingerprint, validToken, freshestPosition, WAKE_HINT_TTL_MS,
@@ -42,9 +42,8 @@ export class StateSseRollout {
       const file = JSON.parse(await readFile(this.configPath, 'utf8'));
       const delta = file.delta !== false;
       value = {
-        enabled: file.enabled !== false, delta,
+        enabled: file.enabled !== false, delta, ...(file.commandSource !== undefined ? { commandSource: file.commandSource } : {}),
         safetyNetMs: Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)),
-        ...(file.commandSource !== undefined ? { commandSource: file.commandSource } : {}),
       };
     } catch (error) {
       if (error.code !== 'ENOENT') value = { enabled: false, delta: false, safetyNetMs: 5_000 };
@@ -308,8 +307,7 @@ export class StateSseBroker {
     return true;
   }
 
-  // Hot-field baselines bypass API admission and its load throttle. cr:1 (指令結果推送合約 §9.3): command/service frames were
-  // dropped while congested, so the client reads its pending commands once; the mark stays until a full is written.
+  // Hot-field baselines bypass API admission and its load throttle.
   hotFull(viewer, mirror, reason) {
     if (viewer.closed || viewer.congested) return;
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'full');
@@ -324,8 +322,7 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    const cr = viewer.commandReplayNeeded ? { cr: 1 } : {};
-    if (this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...cr } }))) viewer.commandReplayNeeded = false;
+    if (this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...commandReplayField(viewer) } }))) clearCommandReplay(viewer);
   }
 
   // Cheap when `trace` is off: one property test.
@@ -348,8 +345,7 @@ export class StateSseBroker {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
       if (['combat','position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
-        if (event.type === 'combat' && viewer.congested) viewer.combatReplayNeeded = true;
-        if ((event.type === 'command' || event.type === 'service') && viewer.congested) viewer.commandReplayNeeded = true;
+        markDroppedReplay(viewer, event);
         this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
         if (viewer.attaching) { viewer.attachingFull = event; continue; }
@@ -376,11 +372,9 @@ export class StateSseBroker {
   applySettings(settings) {
     this.settings = {
       enabled: settings?.enabled !== false && settings?.delta !== false,
-      delta: settings?.delta !== false,
+      delta: settings?.delta !== false, commandSource: syncCommandSource(this.relay, settings),
       safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
-      commandSource: ['both', 'native'].includes(settings?.commandSource) ? settings.commandSource : 'web',
     };
-    this.relay?.setCommandSource?.(this.settings.commandSource);
     // Existing streams stop too. No load or alternative transport is started.
     if (!this.settings.enabled) for (const viewer of [...this.viewers]) this.close(viewer);
   }

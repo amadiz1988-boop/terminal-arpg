@@ -380,6 +380,15 @@ test('m3: 名單滿了 register 被拒時寫有上限的 log（比照 COMMAND_RE
     const rejected = lines.filter((line) => line.startsWith('COMMAND_PUSH_REGISTER_REJECTED'));
     assert.ok(rejected.length >= 1 && rejected.length <= 32, `log 有上限：${rejected.length}`);
     assert.match(rejected[0], /"characterId":7/);
+    // The cap is per TTL window: still capped inside the window, renewed after it, never unbounded.
+    h.now.t += 1000;
+    for (let n = 100; n < 160; n += 1) capped.register(7, ID(n), 'service_enter');
+    assert.equal(lines.filter((line) => line.startsWith('COMMAND_PUSH_REGISTER_REJECTED')).length, rejected.length, '同一視窗內不再多寫 log');
+    h.now.t += 150_000;
+    assert.equal(capped.register(7, ID(1), 'service_enter'), true);
+    for (let n = 200; n < 260; n += 1) capped.register(7, ID(n), 'service_enter');
+    const renewed = lines.filter((line) => line.startsWith('COMMAND_PUSH_REGISTER_REJECTED')).length - rejected.length;
+    assert.ok(renewed >= 1 && renewed <= 32, `新視窗重新有 log 且有上限：${renewed}`);
   } finally { h.close(); }
 });
 
