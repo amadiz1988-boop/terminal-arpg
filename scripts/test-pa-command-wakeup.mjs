@@ -146,6 +146,17 @@ test('P-STAT-0 N-STAT: ten stat points at the same revision are all CONFIRMED wi
   assert.equal(f.db.stale, 0);
 });
 
+test('P-STAT-0 N-STAT: an equip that moves revision after the stat point was queued does not make it stale', async () => {
+  // Native N8: the revision CAS of another domain (equip, move) commits between this INSERT and its pickup.
+  for (const [statAdmission, status] of [['domain', 'CONFIRMED'], ['revision', 'REJECTED']]) {
+    const f = fixture({ statAdmission, notify: () => { f.db.revision++; } }); // the wake fires after the INSERT
+    const result = await f.queue(account, 'str');
+    assert.equal(result.command.status, status, statAdmission);
+    assert.equal(result.command.expectedRevision, 0, statAdmission);
+    assert.equal(f.db.stale, statAdmission === 'domain' ? 0 : 1, statAdmission);
+  }
+});
+
 test('stat replay validates original payload and does not allocate twice', async () => {
   for (const [statAdmission, revision] of [['domain', 0], ['revision', 1]]) {
     const f = fixture({ statAdmission }), commandId = randomUUID();
