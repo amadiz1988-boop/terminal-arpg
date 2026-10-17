@@ -1,3 +1,7 @@
+## 2026-10-17 19:15:01 (UTC+8) G8L-211 MERGE START Web PR #249 內部端點不經 tunnel 公開（安全，I-24）@  (merge commit)
+
+中控實測正式機外部 GET /api/internal/health、state-sse-stats、probe 皆 200 免登入（tunnel 轉 127.0.0.1:8788）。修法：directLoopbackRequest 單一規則（socket loopback 且無任何代理／Cloudflare 標頭），loopbackRequest、queryCounterResponse 共用，刪除重複規則。審查 rv-249 MAJOR 0／MINOR 5（M-1 存活變異、M-2 改正向訊號、M-3 web-latency-trace 共用規則，列入後續）。merge main 後 package.json 測試清單取聯集；本機 g211-notify 476/0；GitHub CI run 39027639930 PASS。
+
 ## 2026-10-17 19:03:16 (UTC+8) G8L-211 MERGE RESULT Web PR #250 P-WAKE MERGED → main cae10dbe52be616a2370862ac3b1d5d68e46cf45
 
 head 9054f50a（--match-head-commit）。未部署；ps1 單項排入下一個部署安靜時段（與 Native dfe1c490 同時段、各自一項）。
