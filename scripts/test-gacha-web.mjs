@@ -15,7 +15,7 @@ const buttons = html.match(/<button[^>]*data-world-tree-service="gacha"[^>]*>/g)
 assert.equal(buttons.length, 1); assert.ok(!/data-tab=/.test(buttons[0]));
 assert.ok(html.includes('<b>轉蛋</b>'));
 assert.ok(html.indexOf('data-world-tree-service="gacha"') < html.indexOf('<!-- world-tree:tabs:begin'));
-assert.ok(html.includes('src="/gacha-shell.mjs?v=gacha-v4"'));
+assert.ok(html.includes('src="/gacha-shell.mjs?v=gacha-v5"'));
 ok('menu button and shell script');
 
 // 2. Shell only navigates when the server says the character is on g8l_hub.
