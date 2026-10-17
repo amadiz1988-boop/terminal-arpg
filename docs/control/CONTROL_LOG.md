@@ -1,3 +1,7 @@
+## 2026-10-17 18:57:29 (UTC+8) G8L-211 MERGE START Web PR #244 W-RELOC @ e5e32992b7ad5c6205037b30f71ac5e9f700ec49 (merge commit, base main 3fe23e6f)
+
+傳送城鎮／回世界樹後玩家狩獵不再 409 farm_relocation_in_progress（玩家按鍵觸發的單次讀取）；畫面不顯示英文代碼。審查 rv-244-245 #244 CLEAN；merge main（#245、#247）後重 pin app.js（dd8e8703…），本機 g211-notify 466/0、town-relocation／single-module／close-reopen／glass／service-entry-web PASS；GitHub CI run 39026570240 PASS。
+
 ## 2026-10-17 18:48:48 (UTC+8) G8L-211 MERGE RESULT Web PR #245 W-UI MERGED → main 3fe23e6f913dc6342e871a4dbe181e265a4120f1
 
 head 0b80f13b（--match-head-commit）。未部署（隨 W2 前的 Web 鏈）。
