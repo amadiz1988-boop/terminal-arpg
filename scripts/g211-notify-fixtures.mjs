@@ -55,6 +55,9 @@ const bytes = (frame) => Buffer.byteLength(JSON.stringify(frame));
 export class FakeHub {
   constructor({ epoch = 'e1', f = {}, aid = 2000001, nonResident = [], clock = Date.now } = {}) {
     Object.assign(this, { epoch, f, aid, clock });
+    this.nearView = null; // I-35: no NEARBY until setNear (an older Native sends no near)
+    this.nearSent = new Map(); // cid -> NearDiff (k, sent m/p, u, lost)
+    this.nearBatchBytes = 700;
     this.nonResident = new Set(nonResident);
     this.seqs = new Map(); // cid -> last seq
     this.holders = new Map(); // cid -> { token, conn }
@@ -85,10 +88,55 @@ export class FakeHub {
     }
     return frame;
   }
-  stateFor(bag) {
+  stateFor(bag, cid) {
     const f = { ...this.f };
     if (f.inv) f.inv = bag ? { gen: f.inv.gen, n: f.inv.n, d: [] } : { gen: f.inv.gen, n: f.inv.n };
+    if (this.nearView && cid !== undefined) f.near = this.nearReset(cid);
     return f;
+  }
+  // I-35 NEARBY (nearby DESIGN v4 §3.1, Native NearDiff): setNear(view) is what the owner's sample sees,
+  // {u, lost, m:[[id,mobId,x,y,eng]], p:[[cid,x,y,name,fl]]}. Every full resets the diff (no matter the reason): the full
+  // carries {k,r:1,u[,lost]} and the entities follow as continuation deltas; after that only what changed is sent, a player
+  // that only moved as [cid,x,y]. Each batch value is at most nearBatchBytes (Native nearby_value_bytes).
+  nearReset(cid) {
+    const view = this.nearView, k = (this.nearSent.get(cid)?.k ?? 0) + 1;
+    this.nearSent.set(cid, { k, m: new Map(), p: new Map(), u: view.u ?? 0, lost: view.lost ?? 0 });
+    return { k, r: 1, u: view.u ?? 0, ...(view.lost > 0 ? { lost: view.lost } : {}) };
+  }
+  nearDetail(cid, r) {
+    const st = this.nearSent.get(cid), view = this.nearView;
+    if (!st || !view || !this.holders.has(cid) || !this.resident(cid)) return [];
+    const viewM = new Map(view.m.map((t) => [t[0], t])), viewP = new Map(view.p.map((t) => [t[0], t]));
+    const items = [];
+    for (const id of st.m.keys()) if (!viewM.has(id)) items.push(['dm', id]);
+    for (const id of st.p.keys()) if (!viewP.has(id)) items.push(['dp', id]);
+    for (const t of view.m) if (JSON.stringify(st.m.get(t[0])) !== JSON.stringify(t)) items.push(['m', t]);
+    for (const t of view.p) {
+      const old = st.p.get(t[0]);
+      if (JSON.stringify(old) === JSON.stringify(t)) continue;
+      items.push(['p', old && old[3] === t[3] && old[4] === t[4] ? t.slice(0, 3) : t, t]);
+    }
+    const head = {};
+    if ((view.u ?? 0) !== st.u) head.u = st.u = view.u ?? 0;
+    if ((view.lost ?? 0) !== st.lost) head.lost = st.lost = view.lost ?? 0;
+    const batches = [];
+    let batch = { ...head };
+    const fits = (next) => JSON.stringify({ k: st.k + 1, ...next }).length <= this.nearBatchBytes;
+    for (const [key, value] of items) {
+      const next = { ...batch, [key]: [...(batch[key] ?? []), value] };
+      if (!fits(next) && Object.keys(batch).length) { batches.push(batch); batch = { [key]: [value] }; } else batch = next;
+    }
+    if (Object.keys(batch).length) batches.push(batch);
+    for (const [key, value, t] of items) {
+      if (key === 'dm') st.m.delete(value); else if (key === 'dp') st.p.delete(value);
+      else if (key === 'm') st.m.set(value[0], value); else st.p.set(t[0], t);
+    }
+    return batches.map((near) => this.send(cid, this.native('delta', cid, r, { near: { k: (st.k += 1), ...near } })));
+  }
+  // The owner's sample sees a new view: only the changes go out (no frame when nothing changed).
+  setNear(cid, view) {
+    this.nearView = view;
+    return this.nearDetail(cid, 'NEAR');
   }
   bagDetail(cid, r) {
     const inv = this.f.inv;
@@ -102,9 +150,10 @@ export class FakeHub {
   rebaseline(cid, why) {
     if (!this.resident(cid)) this.send(cid, this.gone(cid, 'NOT_RESIDENT'));
     else {
-      const f = this.stateFor(true);
+      const f = this.stateFor(true, cid);
       this.send(cid, this.cap(why === 'SUB' ? { ...full(this.nextSeq(cid), f, this.epoch, cid), ts: this.clock() } : this.native('full', cid, why, f)));
       this.bagDetail(cid, why);
+      this.nearDetail(cid, why);
     }
     if (why === 'SUB') this.send(cid, this.combatBase(cid));
   }
@@ -131,7 +180,9 @@ export class FakeHub {
   teleport(cid, f) {
     this.f = { ...this.f, ...f };
     if (!this.holders.has(cid) || !this.resident(cid)) return null;
-    return this.send(cid, this.cap(this.native('full', cid, 'MAP', this.stateFor(false))));
+    const frame = this.send(cid, this.cap(this.native('full', cid, 'MAP', this.stateFor(false, cid))));
+    this.nearDetail(cid, 'MAP');
+    return frame;
   }
   // Logout: the owner gets gone NOT_RESIDENT, the closing PHASE delta r=RELEASED, then gone FORGET.
   unload(cid, phase = {}) {
@@ -149,8 +200,9 @@ export class FakeHub {
     if (this.resident(cid)) return null;
     this.nonResident.delete(cid);
     if (!this.holders.has(cid)) return null;
-    const frame = this.send(cid, this.cap(this.native('full', cid, 'LOAD', this.stateFor(true))));
+    const frame = this.send(cid, this.cap(this.native('full', cid, 'LOAD', this.stateFor(true, cid))));
     this.bagDetail(cid, 'LOAD');
+    this.nearDetail(cid, 'LOAD');
     return frame;
   }
   release(conn) {

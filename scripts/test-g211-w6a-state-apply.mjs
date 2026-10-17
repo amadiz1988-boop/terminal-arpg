@@ -24,6 +24,8 @@ const slice = (from, to) => {
 function load() {
   const quiet = {log() {}, info() {}, warn() {}, error() {}};
   const ctx = vm.createContext({console: quiet, structuredClone, setTimeout: () => 0, clearTimeout() {}});
+  // index.html order: near-state.js (W-NEAR reducer) before state-delta.js.
+  if (existsSync(new URL('ops/ro-stack/dashboard/near-state.js', root))) vm.runInContext(read('ops/ro-stack/dashboard/near-state.js'), ctx);
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
   vm.runInContext(applySource, ctx);
   // Real merge: characterBaseStatKeys .. mergeDashboardState (app.js); mapNames is only read by logPositionLabel.
@@ -305,6 +307,10 @@ const BODY_CASES = [
   ['near monsters (F119)', 'near', stamp({monsters: [{id: 1, x: 2, y: 3}]}), ['minimap']],
   ['near players (F119)', 'near', stamp({players: [{id: 9, x: 2, y: 3}]}), ['minimap']],
   ['near count (F119)', 'near', stamp({mapPlayerCount: 3}), ['minimap']],
+  // W-NEAR: derived.near is the reducer state (meta, no cell); the three fields computed from it paint the minimap.
+  ['near state alone (W-NEAR, meta)', 'near', stamp({near: {u: 3, lost: 0, m: [], p: []}}), []],
+  ['near state + monsters (W-NEAR)', 'near', stamp({near: {u: 3, lost: 0, m: [[1, 1002, 2, 3, 0]], p: []},
+    monsters: [{id: 1, mobId: 1002, x: 2, y: 3, engaged: false}]}), ['minimap']],
   ['sk (N-SKILL)', 'sk', stamp({skills: [{id: 1, level: 9}]}), ['skills']],
   ['stats.d (N-STATS2)', 'stats', stamp({attack: 60, attackBonus: 1, def: 11, defBonus: 1, matkMin: 1, matkMax: 2, mdef: 1, mdefBonus: 1,
     hit: 1, flee: 1, fleeBonus: 1, critical: 1, aspd: 150}), ['derivedStats']],
@@ -413,7 +419,8 @@ test('row: removed paths (gone frame, patch del) dirty the cells of the deleted 
   client.handle('gone', {seq: 2, epoch: 'e1', cid: 7, r: 'NOT_RESIDENT'});
   assert.ok(Array.isArray(gone?.removed), 'ANCHOR:gone removed');
   const unknown = [], onUnknown = paths => unknown.push(...paths);
-  expectCells(body(state, gone, {onUnknown}).dirty, ['afk', 'automation', 'supplyStage'], 'gone');
+  // W-NEAR: gone also empties near (players/monsters [] and count 0 where the model had none), so the minimap repaints.
+  expectCells(body(state, gone, {onUnknown}).dirty, ['afk', 'automation', 'supplyStage', 'minimap'], 'gone');
   assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (gone)`);
   // Patch del through the real patchPartial: only the deleted path's cells.
   const del = paths => StateDelta.patchPartial({}, null, paths);
@@ -510,4 +517,44 @@ test('W6-D gate: Native glue fields (needs NATIVE_REPO)', {skip: process.env.NAT
   const names = [...readFileSync(file, 'utf8').matchAll(/\bf\["([a-z]+)"\]/g)].map(match => match[1]);
   assert.ok(names.length >= 20, `ANCHOR:glue fields ${names.length}`);
   for (const name of StateApply.uncoveredNativeFields(names)) assert.fail(`UNCOVERED_FIELD:${name}`);
+});
+
+// W-NEAR WN-7 (nearby DESIGN v4 §4.2, the W-NEAR merge gate): near pushes through the real project() and the real merge
+// dirty exactly the minimap; derived.near itself is meta. Without the derived.near row every near delta is ALL + onUnknown.
+const nearMob = (id, x, y, eng = 0) => [id, 1002, x, y, eng];
+function nearStart() {
+  let state = startState();
+  state = model(state, StateDelta.project({near: {k: 2, m: [nearMob(5, 10, 10), nearMob(6, 11, 11, 1)], p: [[150070, 12, 12, '旅人', 0]], u: 3}}, 7, state, false));
+  if (!Array.isArray(state.derived.monsters) || state.derived.monsters.length !== 2) assert.fail(`ANCHOR:near start state ${JSON.stringify(state.derived.monsters)}`);
+  return state;
+}
+const WN7_CASES = [
+  ['near p only (a player moved)', {near: {k: 3, p: [[150070, 13, 13]]}}, ['minimap']],
+  ['near m only (a monster moved)', {near: {k: 3, m: [nearMob(5, 20, 20)]}}, ['minimap']],
+  ['near u only (map count)', {near: {k: 3, u: 4}}, ['minimap']],
+  ['near dm (a monster left)', {near: {k: 3, dm: [5]}}, ['minimap']],
+  ['near k only (three fields unchanged)', {near: {k: 3}}, []],
+  ['near lost only (three fields unchanged)', {near: {k: 3, lost: 2}}, []],
+  ['near + POSITION in one frame', {x: 151, near: {k: 3, p: [[150070, 13, 13]]}}, ['location', 'minimap']],
+];
+for (const [label, f, expected] of WN7_CASES)
+  test(`WN-7 ${label} -> ${expected.join(',') || 'no cell'}, onUnknown never called`, () => {
+    const unknown = [];
+    expectCells(push(nearStart(), f, {options: {onUnknown: paths => unknown.push(...paths)}}).dirty, expected, label);
+    assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (${label})`);
+  });
+
+test('WN-7 gone empties near cell by cell (minimap, not ALL); a full is ALL (W6 allows it)', () => {
+  const state = nearStart();
+  let gone = null;
+  const client = StateDelta.createDeltaClient({apply: partial => { gone = partial; }, fullState() {}, reconnect() {}, getState: () => state});
+  client.handle('full', {seq: 1, epoch: 'e1', cid: 7, f: {phase: 'IDLE'}});
+  client.handle('gone', {seq: 2, epoch: 'e1', cid: 7, r: 'NOT_RESIDENT'});
+  const unknown = [];
+  const dirty = body(state, gone, {onUnknown: paths => unknown.push(...paths)}).dirty;
+  if (dirty === ALL) assert.fail('FULL_REPAINT:gone with near is ALL');
+  if (!dirty.has('minimap')) assert.fail(`MISSING_CELL:minimap (gone) got ${[...dirty].join(',')}`);
+  assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (gone)`);
+  const fullBody = StateDelta.project({near: {k: 9, r: 1, u: 1}}, 7, state, true);
+  assert.equal(StateApply.dirtyCells(fullBody, state, model(state, fullBody), {full: true}), ALL);
 });

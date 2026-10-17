@@ -276,3 +276,56 @@ test('hub port never collides with the wake channels: 39110/39111 and the config
   relay.stop();
   assert.equal(createPaNotifyRelayFromEnv({}, options({})), null, 'no default port: absent unless configured');
 });
+
+// G8L-211 W-NEAR WN-2 (nearby DESIGN v4 §3.1b): the mirror holds the near STATE (near-state.js), never the last op.
+const canonical = (value) => globalThis.NearState?.isCanonicalNear(value) === true;
+test('WN-2 Native full {k,r,u} + continuation: the mirror holds the canonical near state', () => {
+  const { relay, transport, events } = relayHarness();
+  relay.subscribe(7);
+  transport.emit(full(10, { near: { k: 1, r: 1, u: 3 } }));
+  transport.emit(delta(11, { near: { k: 2, m: [[5, 1002, 10, 11, 0], [6, 1002, 12, 13, 1]] } }));
+  transport.emit(delta(12, { near: { k: 3, p: [[150070, 14, 15, '旅人', 0]] } }));
+  transport.emit(delta(13, { near: { k: 4, p: [[150070, 16, 17]], dm: [5] } }));
+  const near = relay.mirror(7).f.near;
+  assert.ok(canonical(near), `canonical: ${JSON.stringify(near)}`);
+  assert.deepEqual(near, { u: 3, lost: 0, m: [[6, 1002, 12, 13, 1]], p: [[150070, 16, 17, '旅人', 0]] });
+  assert.deepEqual(events.at(-1).f, { near: { k: 4, p: [[150070, 16, 17]], dm: [5] } }, 'a delta is forwarded as the op it was');
+  assert.deepEqual(events[0].f.near, { u: 3, lost: 0, m: [], p: [] }, 'the full sent on is the normalized mirror');
+});
+
+test('WN-2 a full without near empties the mirror near; gone drops the mirror; the next full holds only the new points', () => {
+  const { relay, transport } = relayHarness();
+  relay.subscribe(7);
+  transport.emit(full(10, { near: { k: 1, r: 1, u: 2 } }));
+  transport.emit(delta(11, { near: { k: 2, m: [[5, 1002, 10, 11, 0]] } }));
+  transport.emit(full(12, { map: 'prt_fild07' }));
+  assert.deepEqual(relay.mirror(7).f.near, { u: 0, lost: 0, m: [], p: [] }, 'a full without near (older Native) leaves no old point');
+  transport.emit(delta(13, { near: { k: 3, m: [[7, 1002, 1, 1, 0]] } }));
+  transport.emit({ v: 1, t: 'gone', cid: 7, epoch: 'e1', seq: 14, r: 'NOT_RESIDENT' });
+  assert.equal(relay.mirror(7), null, 'gone: no mirror');
+  transport.emit(full(15, { near: { k: 4, r: 1, u: 1 } }));
+  transport.emit(delta(16, { near: { k: 5, m: [[8, 1002, 2, 2, 0]] } }));
+  assert.deepEqual(relay.mirror(7).f.near, { u: 1, lost: 0, m: [[8, 1002, 2, 2, 0]], p: [] });
+});
+
+test('WN-2 a near delta skips the JSON.stringify change check; changedAt.near / sentAt.near still advance', () => {
+  const { relay, transport, tick } = relayHarness();
+  relay.subscribe(7);
+  transport.emit(full(10, { near: { k: 1, r: 1, u: 2 } }));
+  tick(500);
+  const original = JSON.stringify;
+  let calls = 0;
+  JSON.stringify = (...args) => { calls += 1; return original(...args); };
+  try { transport.emit({ ...delta(11, { near: { k: 2, m: [[5, 1002, 10, 11, 0]] } }), ts: 1500 }); } finally { JSON.stringify = original; }
+  assert.equal(calls, 0, `JSON.stringify calls for a near delta: ${calls}`);
+  const mirror = relay.mirror(7);
+  assert.equal(mirror.changedAt.near, 1500);
+  assert.equal(mirror.sentAt.near, 1500);
+  assert.deepEqual(mirror.f.near.m, [[5, 1002, 10, 11, 0]]);
+});
+
+test('WN-2 mergeFields merges near through the shared reducer (r resets, upsert, 3-cell name kept)', () => {
+  const state = mergeFields({ near: { u: 1, lost: 0, m: [[1, 1002, 1, 1, 0]], p: [[9, 1, 1, '甲', 0]] } }, { near: { k: 2, p: [[9, 3, 3]] } });
+  assert.deepEqual(state.near, { u: 1, lost: 0, m: [[1, 1002, 1, 1, 0]], p: [[9, 3, 3, '甲', 0]] });
+  assert.deepEqual(mergeFields(state, { near: { k: 3, r: 1, u: 4 } }).near, { u: 4, lost: 0, m: [], p: [] });
+});
