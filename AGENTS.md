@@ -173,7 +173,7 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 ## 部署與容量
 
 ### 單項部署流程（2026-10-15 使用者定案，2026-10-17 v2.1 修訂；視窗一律隱藏）
-一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組替代。開始前查 control-log 未結案 DEPLOY START 與 RESTART-LOCK，有就停等。工具只用 deploy-211 系列（Web；尚未入 repo，在 E:dex-task-datag211-toolsi3-runbooks）、restart-map.ps1（map）、backup-tables.ps1、runtime-guard.ps1；single-item-deploy.mjs、deploy-item.ps1 停用。完整九步見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
+一次只上一項，來源＝正式現況加本項增量；無法確認是「正式現況＋只有本項」就停報，不另組替代。開始前查 control-log 未結案 DEPLOY START 與 RESTART-LOCK，有就停等。工具只用 deploy-211 系列（Web；尚未入 repo，在 `E:\codex-task-data\g211-tools\i3-runbooks`）、restart-map.ps1（map）、backup-tables.ps1、runtime-guard.ps1；single-item-deploy.mjs、deploy-item.ps1 停用。完整九步見 [single-item-deploy-v2](docs/project-control/single-item-deploy-v2.md)。
 
 1. 列清單：每檔／表列精確路徑、增改刪、理由、相依及載入方式；ABSENT 明記。換／重啟哪些程序由差異決定：Web 只有 node import 的檔才重啟 Dashboard（app.js 視為靜態）；Native 看 `git diff <正式 exe commit>..<候選> -- src/map src/char src/login src/common`，只動 map 就只換 map。
 2. 確認來源：Web 每檔「正式機（換行正規化）＝本項基準 commit」才整檔換上；不等就先上漏掉的前序項目，正式機專有內容停報，禁止 main 整檔覆蓋（G8L-257）。Native exe 必含 `git_<完整 commit>_dirty0_` 字串，沒有就重建；record.json 記 commit、dirty、時間、SHA256；舊 exe 來源查不到記 UNKNOWN。
