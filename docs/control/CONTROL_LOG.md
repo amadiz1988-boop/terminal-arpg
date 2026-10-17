@@ -1,3 +1,7 @@
+## 2026-10-17 18:48:22 (UTC+8) G8L-211 MERGE START Web PR #245 W-UI @ 0b80f13bda0b6a1b386186c9ec99f98066fb4712 (merge commit, base main affec8ac)
+
+world-tree-return.mjs 單一載入＋靜態檢查；彩虹橋等待中關閉後可再開（只收畫面不送指令）。審查 rv-244-245 #245 CLEAN；merge main 後本機 g211-notify 466/0、single-module／close-reopen／glass-contract PASS，app.js pin 不變；GitHub CI run 39026001616 PASS。
+
 ## 2026-10-17 18:39:49 (UTC+8) G8L-211 MERGE RESULT Web PR #247 MERGED → main affec8ace8dc6558764f17745678c5b119c36acf
 
 head 76c1b356（--match-head-commit）。只改測試／工具／文件與 StateSseRollout 純搬移；無需部署。之後各 PR 依序 merge main＋重 pin。
