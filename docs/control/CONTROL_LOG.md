@@ -1,3 +1,7 @@
+## 2026-10-17 19:58:24 (UTC+8) G8L-211 MERGE RESULT Native PR #67 MERGED → Native main 34e87edd4c7772dd8fc7df0a849054631d642703
+
+head 6ff3f6c8（--match-head-commit）。exe 未建置、未部署；部署須與 Web 補給中擋翅膀同批（I-27）。
+
 ## 2026-10-17 19:58:07 (UTC+8) G8L-211 MERGE RESULT Native PR #66 MERGED → Native main 7b44d64214ae88970ca119a27f030d9850000596
 
 head aa106442（--match-head-commit）。#67 base 已改為 main。
