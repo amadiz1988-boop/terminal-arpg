@@ -1,3 +1,12 @@
+## 2026-10-17 10:12:39 +08:00 | 開始 | G8L-211 新增 CLAUDE.md 讓 Claude Code 自動載入 AGENTS.md
+- Linear 任務：G8L-211（治理文件，沿用 #231／#232 同卡；Linear 卡片已滿不開新卡）。
+- 工作內容：從 origin/main a12ac5480f44f3654893d460f413d1f99f3e78b6 開分支 docs/G8L-211-claude-md，只新增根目錄 CLAUDE.md（內容為 @AGENTS.md 匯入）。不開 worktree，用 git plumbing 建 commit。
+- 執行者：桌面 Claude 專案管家 model=claude-opus-5-5（effort 未記錄於命令列，UNKNOWN）。使用者 2026-10-17 同意。
+- 推送：尚未執行。部署：無。測試：不適用（純文件）。
+- 時間更正：上一筆 control-log 3492edcc 標題「02:05:30 +08:00」實為台灣時間約 10:05:30（執行者誤把 UTC 當台灣時間）；本筆只補記，不改舊紀錄。
+- 下一步：推分支，交使用者開 PR。#222 合併仍待使用者決定由誰按。
+- 待決策：#222 合併方式。Linear 同文留言待有 Linear 連接器的執行者補。
+
 ## 2026-10-17 02:05:30 +08:00 | 開始（MERGE START #222）
 
 - 執行者：model=claude-sonnet-5-5 effort=medium（Claude CLI，派工者：桌面 Claude 專案管家）
