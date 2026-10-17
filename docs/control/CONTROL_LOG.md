@@ -1,3 +1,20 @@
+## 2026-10-17 20:45 +08:00 | 完成（DEPLOY RESULT PASS，smoke 有缺陷另列）| G8L-211 項目 B ro-asset-resolver.js → main 6f2ce3ca（#251 P-RENDER）
+- 不確定事項：headless smoke 的道具欄四個分類都顯示「此分類目前沒有道具」（總數顯示 42 種）。換回舊 resolver 結果一樣，所以不是本項造成。這個問題在項目 A 重啟 Dashboard 前是否就有：UNKNOWN（重啟前沒有量）。另：START 標題寫 20:34，實際推送約 20:32:3x；項目 A RESULT 標題寫 20:32，實際推送約 20:31。依規則不改舊紀錄。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-itemB-6f2ce3ca；START control-log 9fd88f40，Linear START f63ebaf0（中控）；Linear RESULT 由中控發。
+- 換上：用 deploy-211.ps1。dry run 20:32:13 blockers 0；-Execute 20:32:43（worker 21648）。20:32:58 換 1 檔，8a867b00 → 41795aa8（LF）。verify after PASS，20:33:09 DEPLOYED_VERIFIED。沒有重啟任何程序。備份兩份：PROD\deploy-backups\G8L211-pwake-itemB-6f2ce3ca\prev、itemB\prev\ops\ro-stack\dashboard\ro-asset-resolver.js（8a867b00）。
+- 第 7 步（20:33:16）：GET /ro-asset-resolver.js 回 200，送出 bytes 的 SHA256 41795aa8＝候選。/api/health ok:true。8788 仍是 26772，未重啟。cache-control 為 max-age=300，新開頁面約 5～10 分鐘內生效。
+- 第 8 步 smoke：用 is_test 150111（TEST_PLAYER，headless，一次一個）開遊戲頁。150069 未碰。
+  - 頁面載入 724～954 ms，沒有 pageerror。
+  - console 只有 combat-stream 409 combat_sse_unavailable。舊 Dashboard 的 err log 也有同類錯誤。
+  - 道具欄：沒有出現道具。原因是 state-stream（view=lean、interest=INVENTORY_PAGE）一直沒送回延後載入的 inventory 等領域。等了 25 秒以上，前端 inventoryItems 仍是 42 筆精簡格式、category 為 null，畫面一直顯示「連線確認中」。
+  - 同一頁直接打 /api/state?view=full 正常：回 42 筆、4 個分類，名稱正確（短劍、棉襯衫、急救箱、卡普拉傳送點 免費利用券、紅色藥水）。
+  - 在瀏覽器內用 page.route 改回舊 resolver bytes 重跑（不動正式機），結果一樣 → 不是本項造成。
+  - smoke 判定：本項功能沒有看到退化；道具欄推送缺陷另列，不擋部署。推送套用時間：沒有適用工具，N/A。
+  - 證據：itemB\smoke-b.json、smoke-b-oldresolver.json、*-fail.png。
+- DB N/A；18 表 N/A。還原：不需要。
+- 本項後正式機 ro-asset-resolver.js＝main 6f2ce3ca（SHA256 41795aa8…，LF）。
+- 下一步：另開缺陷：lean 進場後 deferred inventory 沒有經推送補齊，道具欄空白（Web state-stream）。待決策：要不要先用真瀏覽器確認真人頁面是否也一樣。
+
 ## 2026-10-17 20:34 +08:00 | 開始（DEPLOY START）| G8L-211 項目 B ro-asset-resolver.js → main 6f2ce3ca（#251 P-RENDER，靜態不重啟）
 - 不確定事項：靜態檔 cache-control max-age=300，已開頁面的玩家要重新載入或約 5 分鐘後才拿到新版。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-itemB-6f2ce3ca；Linear START f63ebaf0（中控）；本 run 不呼叫 Linear。前置：項目 A PASS（control-log 71f81104）。
