@@ -34,6 +34,16 @@ export function resolveCanonicalTestFixture(registry, role) {
   return { ok: true, role, accountId, charId };
 }
 
+// Testtool design v3 §2.1-3: a canonical identity whose registry entry forbids "GM fixture
+// setup" never takes GM (TEST_PLAYER 150105: 403; TEST_SUPERUSER 150106 still may). Matched by
+// account or character, so neither id alone slips past; other identities are decided by the
+// server-side is_test re-check.
+export function canonicalGmForbidden(registry, { accountId, charId }) {
+  return (registry?.identities ?? []).some((entry) =>
+    (Number(entry?.accountId) === accountId || Number(entry?.characterId) === charId) &&
+    Array.isArray(entry?.forbiddenUse) && entry.forbiddenUse.includes('GM fixture setup'));
+}
+
 // G8L-211 (testtool design v3 §2.0-2): a tool route; only the local admin token, never an Access JWT.
 export function normalizeTestFixtureCommand(body, registry, adminContext, requestId) {
   if (!adminContext?.actorAdminId || adminContext.context !== 'ADMIN_TRANSPORT' ||
@@ -49,6 +59,7 @@ export function normalizeTestFixtureCommand(body, registry, adminContext, reques
   const fixture = resolveCanonicalTestFixture(registry, body.accountId !== undefined
     ? `TEST_ACCOUNT_${body.accountId}_${body.characterId}` : String(body.fixtureRole ?? ''));
   if (!fixture.ok) return fixture;
+  if (canonicalGmForbidden(registry, fixture)) return { ok: false, status: 403, error: 'protected_identity' };
   const { role, accountId, charId } = fixture;
   const command = String(body.command ?? '');
   const argumentsText = String(body.arguments ?? '');

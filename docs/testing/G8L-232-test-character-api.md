@@ -4,6 +4,8 @@ Admin 傳輸使用既有 `x-ro-local-admin-token` 與 loopback 8788，開關 `RO
 
 Canonical launcher 的 `WebTestFixtureCommandsEnabled` 預設為 false，部署時須明確設為 true 才開啟此通道。部署須同時提供 `docs/project-control/canonical-test-fixtures.json`，供既有 fixtureRole 解析；指定 accountId／characterId 仍以資料庫 is_test 為權威。
 
+GM 目標另依 `canonical-test-fixtures.json` 的 `forbiddenUse`：TEST_PLAYER（150105／2000163，列了 `GM fixture setup`）不論用 fixtureRole 或帳號／角色編號指定，一律 403 `protected_identity`（測試工具設計 v3 §2.1-3）；TEST_SUPERUSER 150106 照舊。M1 固定流程（TEST_SUPERUSER 準備 TEST_PLAYER）不受影響。
+
 GM：`POST /api/admin/test-fixture/command`，JSON 例：`{"accountId":2000171,"characterId":150112,"command":"zeny","arguments":"1000000","requestId":"<UUID>"}`。`command` 省略 @；Native 解析別名後套用 `test_fixture_atcommand.hpp` 禁用清單，阻擋他人角色、廣播、全服與地圖修改、關服及重載；script binding 缺少自身範圍契約，亦拒絕。自身角色指令使用 group 99 執行後還原權限，login.group_id 保持原值。既有 canonical fixtureRole 入口保留。
 
 結果：`GET /api/admin/test-fixture/command/<requestId>?fixtureRole=TEST_ACCOUNT_2000171_150112`。HTTP 202 表示排隊；以 CONFIRMED／EXECUTED、revision、Native audit 及權威讀回確認完成。

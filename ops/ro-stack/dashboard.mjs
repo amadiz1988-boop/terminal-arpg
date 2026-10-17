@@ -56,7 +56,7 @@ import { GACHA_ACTIONS, isGachaAction, prepareGachaIntent, normalizeGachaIntent,
 import { createTestFixtureCommandTransport, createM1AcceptanceFixtureTransport, fixtureTransportEnabled } from './test-fixture-command.mjs';
 import { createAdminTestFixtureContext, createAdminRecoveryContext, createCrSupplyConfigTestRoute } from './cr-supply-config-test.mjs';
 import { createAdminAuth, createCloudflareAccessVerifier, createFixtureTargetGuard, directLocalRequest,
-  isAdminToolRoute } from './admin-access-auth.mjs';
+  isAdminApiPath, isAdminToolRoute } from './admin-access-auth.mjs';
 import { createAdminRescueRoute } from './dashboard/admin-rescue.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
@@ -411,7 +411,6 @@ const mime = {
 const accountPattern = /^[a-zA-Z0-9_]{4,23}$/;
 const passwordPattern = /^[a-zA-Z0-9!@#$%^&*_.-]{8,32}$/;
 const characterPattern = /^[\p{L}\p{N}_]{2,24}$/u;
-const automatedTestAccountPattern = /^(?:jobtest_|gate2_)/i;
 const jobQuestAdapters = createJobQuestAdapterRegistry([
   ASSASSIN_JOB_ADAPTER,
   ROGUE_JOB_ADAPTER,
@@ -4513,9 +4512,7 @@ await sql(`CREATE TABLE IF NOT EXISTS web_registration_events (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`);
 await sql(`INSERT IGNORE INTO web_rate_limit_locks (limit_name,touched_at)
 VALUES ('registration',${Date.now()});`);
-await sql(`INSERT IGNORE INTO web_account_flags (account_id,is_test,updated_at)
-SELECT account_id,1,${Date.now()} FROM login
-WHERE userid REGEXP '^(jobtest_|gate2_)';`);
+// G8L-211 P1: is_test=1 comes only from the server test-identity path, never from a name prefix.
 await sql(`ALTER TABLE \`char\`
   ADD INDEX IF NOT EXISTS ranking_class_level_idx
   (\`class\`,base_level,job_level,base_exp,job_exp,char_id);`);
@@ -5270,7 +5267,7 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
   }
   const row = output.split('\t');
   await sql(
-    `INSERT IGNORE INTO web_account_flags (account_id,is_test,updated_at) VALUES (${Number(row[0])},${automatedTestAccountPattern.test(username) ? 1 : 0},${Date.now()});`,
+    `INSERT IGNORE INTO web_account_flags (account_id,is_test,updated_at) VALUES (${Number(row[0])},0,${Date.now()});`,
   );
   if (Number(row[3] ?? 0) !== 0) throw new Error('帳號目前無法登入');
   if (registered) {
@@ -10181,12 +10178,12 @@ async function handleDashboardRequest(request, response) {
     if (petRouteDisabled(url.pathname)) return json(response, 403, petsDisabledBody);
     if (await discordRouteHandler(url, request, response)) return;
     if (await googleRouteHandler(url, request, response)) return;
-    if (url.pathname.startsWith('/api/admin/') &&
+    if (isAdminApiPath(url.pathname) &&
         request.headers['x-ro-local-admin-token'] && adminTokenGate.isBlocked(clientAddress(request))) {
       response.setHeader('retry-after', '300');
       return json(response, 429, { error: 'admin_auth_throttled' });
     }
-    if (url.pathname.startsWith('/api/admin/') && !adminActorFromRequest(request)) {
+    if (isAdminApiPath(url.pathname) && !adminActorFromRequest(request)) {
       return json(response, 403, { error: 'admin_auth_required' });
     }
     // Tool routes (test fixtures, test identities, fixture navigation): direct loopback
@@ -10199,7 +10196,7 @@ async function handleDashboardRequest(request, response) {
     }
     if (!mutationOriginAllowed(request))
       return json(response, 403, { error: '拒絕跨站操作' });
-    if (url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)) {
+    if (isAdminApiPath(url.pathname) && !adminRecoveryTransportContext(request)) {
       if (!adminActorFromRequest(request))
         return json(response, 403, { error: 'admin_auth_required' });
     }
@@ -10216,9 +10213,9 @@ async function handleDashboardRequest(request, response) {
       return resolvedAccount;
     };
     let supportRequestContext = null;
-    if (mutationMethods.has(request.method ?? 'GET') || url.pathname.startsWith('/api/admin/'))
+    if (mutationMethods.has(request.method ?? 'GET') || isAdminApiPath(url.pathname))
       supportRequestContext = supportContextFromAccount(await resolveRequestAccount());
-    if (supportRequestContext && url.pathname.startsWith('/api/admin/'))
+    if (supportRequestContext && isAdminApiPath(url.pathname))
       return json(response, 403, { error: 'support_admin_boundary' });
     let supportMutationDecision = null;
     if (supportRequestContext && mutationMethods.has(request.method ?? 'GET')) {

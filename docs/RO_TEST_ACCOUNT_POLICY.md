@@ -6,7 +6,7 @@
 
 ## 永久規則
 
-- `jobtest_*` 與 `gate2_*` 帳號在 `web_account_flags.is_test=1` 持久標記。
+- 既有 `jobtest_*` 與 `gate2_*` 帳號在 `web_account_flags.is_test=1` 的標記保留不動；G8L-211（2026-10-18）起新註冊不再依名稱前綴標 is_test（公開與本機開發註冊一律 0，開機不補標）。新的 is_test=1 只能由測試工具在本機 token 路徑建立（測試工具設計 v3 §2.2）；隔離 schema 的測試專用 fixture（`ops/ro-stack/tests/player-tooling/lib/sql-fixture.mjs`）照舊直接寫入。會新註冊前綴帳號的腳本（`test-renewal-onboarding`、`test-onboarding-recovery-ui`、`test-registration-abuse`）只准打隔離環境（本機、非 8788），見 `scripts/lib/test-registration-origin.mjs`。
 - 測試帳號排除各職業排行榜、總榜、公會搜尋、公會推薦、公開在線人數、成就排行與投資展示統計。
 - 玩家 API 沒有生成等級、能力、HP、Zeny、物品、技能、職業或任務狀態的入口。
 - 測試資料只經伺服器端測試路徑準備。測試結束必須停止該測試 worker。

@@ -3,8 +3,9 @@
 // (b) a Cloudflare Access application JWT (Cf-Access-Jwt-Assertion) verified here:
 //     RS256 signature against the team's public keys, iss, aud and exp.
 // The tunnel connects from 127.0.0.1, so a loopback socket alone is never authority.
-// Host still routes the Admin surface (redirect, UI link) but grants nothing.
-// Tool routes (isAdminToolRoute) take only (a), with a localhost Host.
+// Host still routes the Admin surface (redirect, UI link) but grants nothing; the local
+// token in (a) also needs a localhost Host, checked first (refuses only, never grants).
+// Tool routes (isAdminToolRoute) take only (a).
 import { createPublicKey, verify as verifySignature } from 'node:crypto';
 import { directLoopbackRequest } from './dashboard-query-monitor.mjs';
 
@@ -146,7 +147,18 @@ export function createCloudflareAccessVerifier({ env = process.env, fetchImpl, c
 // RO_LOCAL_ADMIN_TOKEN and never an Access JWT. Human routes (recovery, rescue,
 // support session, roster, /admin pages) take either way in.
 const TOOL_ROUTE = /^\/api\/admin\/(?:test-fixture|test-identity)(?:\/|$)|^\/api\/admin\/characters\/[^/]+\/agent\/fixture-navigation\/?$/i;
-export const isAdminToolRoute = pathname => TOOL_ROUTE.test(String(pathname ?? ''));
+// Admin paths are classified after normalization (percent-decoding, lower case), the way
+// the /i route regexes behind the entry match them: /api/ADMIN/... meets the same gate.
+// The raw path is tested too, so normalization only ever adds matches, never removes one.
+function adminPathForms(pathname) {
+  const raw = String(pathname ?? '');
+  let decoded = raw;
+  try { decoded = decodeURIComponent(raw); } catch { /* undecodable: the raw form only */ }
+  return decoded === raw ? [raw.toLowerCase()] : [raw.toLowerCase(), decoded.toLowerCase()];
+}
+const ADMIN_API = /^\/api\/admin(?:\/|$)/;
+export const isAdminApiPath = pathname => adminPathForms(pathname).some(path => ADMIN_API.test(path));
+export const isAdminToolRoute = pathname => adminPathForms(pathname).some(path => TOOL_ROUTE.test(path));
 // "Really local": a direct loopback socket whose Host also names this machine. The
 // Host check only ever refuses (a DNS-rebound browser page reaches 127.0.0.1 with
 // its own Host); it never grants anything.
@@ -165,7 +177,9 @@ export function createAdminAuth({ verify = null, tokenGate, clientAddress, local
     if (!request || typeof request !== 'object') return null;
     if (resolved.has(request)) return resolved.get(request);
     let found = null;
-    if (directLoopbackRequest(request)) {
+    // Host before the token gate (review residual R2): a DNS-rebound page reaching 127.0.0.1
+    // with its own Host gets no identity and never counts a failure against the local lockout.
+    if (directLocalRequest(request)) {
       const actor = localActor();
       const supplied = String(request.headers?.['x-ro-local-admin-token'] ?? '');
       if (actor && supplied && tokenGate.allow(clientAddress(request), supplied, localToken()))
