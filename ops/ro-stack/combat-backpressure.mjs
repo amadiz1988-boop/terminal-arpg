@@ -1,25 +1,34 @@
 // G8L-211 I-21: combat backpressure for one SSE viewer. Native's combat stream is never replayed for a congested
-// reader. Frames written while it is congested are held as they are, up to one Native replay, and written in order
-// on drain; only what is past that limit collapses into one explained gap. The newest base restarts cs and the hold.
-// An ev of another epoch without its base keeps no base: the client then asks for one itself (a real reconnect).
+// reader. Frames written while it is congested are held up to one hold limit and written in order on drain. Past the
+// limit the oldest held frames collapse into one explained gap and the newest are kept (D-1, live only): on drain
+// the reader gets base, gap, newest. The newest base restarts cs and the hold. An ev of another epoch without its
+// base keeps no base: the client starts live at that event (P-LOGVIEW), nothing reconnects.
 import { COMBAT_FRAME_LIMITS as L } from './dashboard/combat-frame.mjs';
 
-// One Native replay: 64 events in at most 8 frames of 4 KiB. Native answers every connect with full + base + that
-// replay in one burst, which passes Node's 16 KiB high-water mark (#248 review MAJOR-1); a reader that drains at
-// once must still get all of it. A reader that does not drain costs at most this per viewer until congestedClose.
-export const COMBAT_HOLD = Object.freeze({ events: L.replay, bytes: L.replay / L.events * L.bytes });
+// Bytes are compared SSE-encoded ("event: combat", "data: ", characterId: about 50 B over the Native wire), so each
+// of the 8 frames gets 128 B of encoding room (rv-248-r2). The relay drops Native's replay (P-LOGVIEW), so the hold
+// only bounds live combat: a reader that does not drain costs at most this per viewer until congestedClose.
+const SSE_FRAME_ROOM = 128;
+export const COMBAT_HOLD = Object.freeze({ events: L.replay, bytes: L.replay / L.events * (L.bytes + SSE_FRAME_ROOM) });
+
+const eventCount = event => event.k === 'ev' && Array.isArray(event.ev) ? event.ev.length : 0;
 
 export function holdCombat(hold, event, bytes) {
-  if (!hold || event.k === 'base') hold = { frames: [], events: 0, bytes: 0, skip: null };
-  const count = event.k === 'ev' && Array.isArray(event.ev) ? event.ev.length : 0;
-  if (!hold.skip && hold.events + count <= COMBAT_HOLD.events && hold.bytes + bytes <= COMBAT_HOLD.bytes) {
-    hold.frames.push(event); hold.events += count; hold.bytes += bytes;
-  } else hold.skip = skipCombat(hold.skip, event);
+  if (event.k === 'base') return { base: event, frames: [], events: 0, bytes: 0, skip: null };
+  hold ??= { base: null, frames: [], events: 0, bytes: 0, skip: null };
+  hold.frames.push({ event, bytes });
+  hold.events += eventCount(event); hold.bytes += bytes;
+  while (hold.frames.length && (hold.events > COMBAT_HOLD.events || hold.bytes > COMBAT_HOLD.bytes)) {
+    const oldest = hold.frames.shift();
+    hold.events -= eventCount(oldest.event); hold.bytes -= oldest.bytes;
+    hold.skip = skipCombat(hold.skip, oldest.event);
+  }
   return hold;
 }
 
 export function heldCombatFrames(hold) {
-  return hold ? [...hold.frames, ...combatSkipFrames(hold.skip)] : [];
+  if (!hold) return [];
+  return [...(hold.base ? [hold.base] : []), ...combatSkipFrames(hold.skip), ...hold.frames.map(held => held.event)];
 }
 
 export function skipCombat(skip, event) {

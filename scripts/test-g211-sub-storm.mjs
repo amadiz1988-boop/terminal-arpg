@@ -223,7 +223,7 @@ test('a slow reader past the hold limit: one gap over the oldest excess, then th
     assert.deepEqual([gaps[0].to, gaps[0].why], [128, 'SLOW_VIEWER']);
     const client = clientLog(150001);
     client.feed(frames);
-    assert.equal(client.rows.at(-1).cursor, cursorPatch(150001, 192).cursor, 'the newest live event is the last row');
+    assert.equal(client.rows.at(-1).cursor, '192', 'the newest live event is the last row');
     assert.deepEqual(client.markers.map(m => [m.kind, m.unexplained, m.from, m.to]), [['missing', false, gaps[0].from, 128]]);
     assert.equal(h.hub.calls.filter(c => c[0] === 'SUB').length, 1);
   } finally { h.close(); }

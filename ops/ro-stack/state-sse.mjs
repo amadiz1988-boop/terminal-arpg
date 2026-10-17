@@ -269,7 +269,7 @@ export class StateSseBroker {
         else {
           this.requireFull(viewer, 'drain');
         }
-        // Held combat goes out in order, past the limit as one gap, never as a Native re-SUB (I-21 SUB storm);
+        // Held combat goes out as base, one gap over the oldest excess, newest frames; never a Native re-SUB (I-21);
         // congested again = held again until the next drain.
         const held = heldCombatFrames(viewer.combatHold); viewer.combatHold = null;
         for (const frame of held) this.pushCombat(viewer, frame);
@@ -278,8 +278,8 @@ export class StateSseBroker {
     return true;
   }
 
-  // Like rAthena to its clients: a congested reader keeps one replay's worth and is told what it skipped past
-  // that; Native is not asked to replay it (I-21).
+  // Like rAthena to its clients: a congested reader keeps the newest hold limit and is told what it skipped before
+  // that (D-1, live only); Native is not asked to replay it (I-21).
   pushCombat(viewer, event) {
     const frame = encodeSseEvent({event: 'combat', data: {...event, characterId: event.cid}});
     if (viewer.congested) { this.metrics.droppedWrites += 1; viewer.combatHold = holdCombat(viewer.combatHold, event, Buffer.byteLength(frame)); }
