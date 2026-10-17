@@ -1,3 +1,7 @@
+## 2026-10-17 19:43:36 (UTC+8) G8L-211 MERGE RESULT Web PR #248 MERGED → main 61c7572175f3070fe083eeaad1ebb9c66d3142b5
+
+head 569d27c4（--match-head-commit）。未部署；Web 鏈上線閘門 I-21 解除（尚需 P-EQUIP、W2、整合預演）。
+
 ## 2026-10-17 19:43:04 (UTC+8) G8L-211 MERGE START Web PR #248 SUB 風暴修正（I-21）@ 569d27c406dc9b47e573cbe601e804be78880f00 (merge commit)
 
 drain 不再重送 SUB（從根本切斷 SUB→重播→塞車循環）；塞車期間戰鬥幀進有上限緩衝、drain 時依序寫出，超過上限才標 gap（tooltip 中文）。隔離實測：SUB 128→8、每 10 秒最多 85→2、>2 秒慢指令→0、健康網路 gap 標記 0、ev 寫出＝收到。審查 rv-248（MAJOR 1）→ fix-r1 → rv-248-r2 MINOR 1（不擋）；與使用者 D-1（戰鬥 LOG 只要即時）不衝突。merge main 後 state-sse.mjs 794 行、budget PASS、g211-notify 501/0；GitHub CI run 39029262313 PASS。
