@@ -1,3 +1,7 @@
+## 2026-10-17 22:43:42 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #259 MERGED → 917694b67d5538838025cecc842f46994e5ebbf9
+
+head e5dd5aaaf001f1319a8b67d517433b48257a85c8（--match-head-commit）。
+
 ## 2026-10-17 22:43:30 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #259 @ e5dd5aaaf001f1319a8b67d517433b48257a85c8
 
 CI 改成 PR 帶 ci 標籤才跑（省 Actions 分鐘；使用者 GitHub 降回免費版）；push 到 main 照跑；main 無 branch protection，skipped 不卡合併。中控親審 diff：ci.yml 加 labeled 與 job if、concurrency 不讓其他標籤取消真 CI；AGENTS.md +1 行（392/400）。
