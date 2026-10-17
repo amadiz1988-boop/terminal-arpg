@@ -1,3 +1,7 @@
+## 2026-10-18 06:27:01 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #79 @ 9d5bbcac9f9e86a91822ef4f534940899dae953d
+
+N-NOWARP：map 不載入 npc/warps（4149→422）＋卸載彩虹橋目的地與世界樹上 19 個無條件走路傳送（原腳本不改、一行回復）；同條件被出口帶走 7/10→0/10；彩虹橋 307/308 可達（odin_tem02 既有 I-45）。審查 rv-n79 0 MAJOR（3727 warp＋19 卸載點逐一核對，未誤關世界樹服務）→fix2 修 4 MINOR。Actions 因額度不跑，以本機 CI 為準。部署：需重啟 map，安靜時段，同時段輪換 map↔char 內部帳密（I-46）。
+
 ## 2026-10-18 06:18:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #280 MERGED → 81fe6499733850dfd1f6d98fe92c9eb81945863c
 
 head d4e4a20b06660c2812c9ba7b5427612ae97a7b11（--match-head-commit）。
