@@ -230,6 +230,7 @@ const SEQUENCES = [
   ['full with AUTO_FARM and a supply object', [{ phase: 'AUTO_FARM', supply: { phase: 'SUPPLY' } }], false],
   ['supply delta without phase or stage', [{ phase: 'AUTO_FARM' }, { supply: { phase: 'SUPPLY' } }, { supply: { item: 501 } }], false],
   ['DEATH supply stage shows 待機中', [{ phase: 'AUTO_FARM' }, { supply: { phase: 'DEATH_RETURN' } }], false],
+  ['DEATH supply phase with a route stage shows 待機中', [{ phase: 'AUTO_FARM' }, { supply: { phase: 'DEATH_RETURN', stage: 'mapRoute' } }], false],
 ];
 
 test('(e) same frames, same data: server read model and title bar agree on phase, supplyPhase and 補給中', async () => {
