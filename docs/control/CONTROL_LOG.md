@@ -1,3 +1,7 @@
+## 2026-10-18 03:44:43 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #76 MERGED → 6e7a76cddf0e18e4b88a05600722e1d96cd2e73a
+
+head 48f903b6e15ca90afff3b3cde74ba4492b25d493（--match-head-commit）。
+
 ## 2026-10-18 03:44:26 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #76 @ 48f903b6e15ca90afff3b3cde74ba4492b25d493
 
 N3a-Q 指令結果合約 Native 端（map V2）：恢復交易內結案、中斷點結案為結果未定、fail_service 逐分支登記、開機 claim 有限重試；含 #73／#77 merge 與 PREPARE_LOST 等 R0 登記；兩輪審查＋小修，真 Native 驗收 PASS
