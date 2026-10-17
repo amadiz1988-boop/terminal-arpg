@@ -1,3 +1,7 @@
+## 2026-10-17 23:36:11 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #70 MERGED → 7e06ab93839efcc18f1a67317078730751a857ab
+
+head 7f23bd3b53f2395b97e556dfa14a099178a8e3a4（--match-head-commit）。
+
 ## 2026-10-17 23:35:59 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #70 @ 7f23bd3b53f2395b97e556dfa14a099178a8e3a4
 
 N3-TP 傳送 fence 收尾（I-32）：卡住的 ACCEPTED 傳送紀錄收尾、不再永久擋傳送；PREPARE 被拒後還原 intent、同 session 存檔照常 STORED；複審 rv-n70-r2 只剩 3 MINOR；本機 MSBuild＋真 Native 驗收 PASS
