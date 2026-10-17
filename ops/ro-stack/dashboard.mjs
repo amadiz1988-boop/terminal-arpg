@@ -1,5 +1,5 @@
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
-import {createQueryCounter, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {createQueryCounter, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
@@ -1013,8 +1013,7 @@ const databasePool = createDashboardDatabase({
 // a direct local request that did not pass through the Cloudflare tunnel.
 function developerRegistrationAllowed(request) {
   if (adminActorFromRequest(request)) return true;
-  return loopbackRequest(request) &&
-    !request.headers['cf-ray'] && !request.headers['cf-connecting-ip'];
+  return loopbackRequest(request);
 }
 // First Google or Discord sign-in creates the Ghost Island account (the only
 // player registration path since 2026-10-02). Runs inside the identity
@@ -1471,28 +1470,101 @@ async function consumeQuestRuntimeCallbacks() {
 }
 // Retired no-op Quest callback pump removed (G8L-211).
 
+// G8L-211 Q1: viewing only reads. peekPublicState never INSERTs and project
+// never saves or dispatches; a projection whose reconcile would write is kept
+// in pendingQuestAdvance, keyed by the cached object, for the quest page to advance.
 async function readQuestRuntimeForAccount(account) {
   try {
     const identity = {
       charId: Number(account.characterId),
       accountId: Number(account.accountId),
     };
-    const current = await questRuntimeService.readPublicState(identity);
+    const current = await questRuntimeService.peekPublicState(identity);
     const initialProjection = await withAvailableCareerTargets(identity, current);
     const detailAdapterId = initialProjection.careerDetail?.adapterId;
     if (!detailAdapterId) return initialProjection;
     const service = registeredJobQuestService(detailAdapterId);
-    const questRuntime = await service.reconcile(identity);
-    return await withAvailableCareerTargets(
+    const { questRuntime, advance } = await service.project(identity);
+    const projected = await withAvailableCareerTargets(
       identity,
       questRuntime,
       service.adapter.id,
     );
+    if (advance) pendingQuestAdvance.set(projected, service.adapter.id);
+    return projected;
   } catch (error) {
     if (/web_quest_runtime|doesn't exist|does not exist/i.test(String(error?.message ?? error))) {
       return { available: false, reason: 'QUEST_RUNTIME_SCHEMA_NOT_INSTALLED' };
     }
     throw error;
+  }
+}
+
+// G8L-211 Q1: the only write left on a view. When the quest page (explicit
+// view=full&interest=QUEST_PAGE) is opened, an authorized closed-test character runs
+// the original reconcile once, BEFORE the response is built: the cached projection is
+// replaced in place, so the response and every later read carry the saved revision and
+// the first quest button is not STALE_REVISION (409). Only the explicit quest-page
+// request may call this; entry, lean, other pages and stream connects never do.
+// TODO(B): once the admission gate is live, run this inside als.exit and after the
+// weight is returned, or it creates a gatedWrite inside the gate (design 3.2).
+// An epoch change swaps the cache entry, so old objects stay unreachable.
+const pendingQuestAdvance = new WeakMap();
+const questAdvanceInFlight = new Map();
+const retryableQuestAdvance = /STALE_REVISION|DB_QUEUE_FULL/;
+async function advanceQuestPageRuntime(account, questRuntime) {
+  if (!questRuntime) return;
+  const identity = {
+    charId: Number(account.characterId),
+    accountId: Number(account.accountId),
+  };
+  const key = `${identity.accountId}:${identity.charId}`;
+  // A run in flight may be advancing this very object: wait for it, then decide.
+  for (let running; (running = questAdvanceInFlight.get(key)); ) await running;
+  const adapterId = pendingQuestAdvance.get(questRuntime);
+  if (!adapterId) return;
+  pendingQuestAdvance.delete(questRuntime);
+  const run = (async () => {
+    let authorized = false;
+    const swapIn = (advanced) => {
+      for (const field of Object.keys(questRuntime)) delete questRuntime[field];
+      Object.assign(questRuntime, advanced);
+    };
+    try {
+      if (!(await isSecondJobClosedTestAuthorized(account))) return;
+      authorized = true;
+      const service = registeredJobQuestService(adapterId);
+      swapIn(
+        await withAvailableCareerTargets(
+          identity,
+          await service.reconcile(identity),
+          service.adapter.id,
+        ),
+      );
+    } catch (error) {
+      // Reconcile may have saved (revision moved) before dispatch threw (e.g. 501/503):
+      // re-read the stored state read-only so the shown revision matches the DB and the
+      // first quest button is not STALE_REVISION. The lease is saved, so no re-dispatch.
+      if (authorized) {
+        try {
+          const service = registeredJobQuestService(adapterId);
+          const { questRuntime: stored } = await service.project(identity);
+          swapIn(await withAvailableCareerTargets(identity, stored, service.adapter.id));
+        } catch (rereadError) {
+          console.error('Quest page advance re-read failed:', rereadError);
+        }
+      }
+      // Busy or raced: keep it pending for the next quest page. Anything else is logged only.
+      if (retryableQuestAdvance.test(`${error?.code ?? ''} ${error?.message ?? ''}`))
+        pendingQuestAdvance.set(questRuntime, adapterId);
+      console.error('Quest page advance failed:', error);
+    }
+  })();
+  questAdvanceInFlight.set(key, run);
+  try {
+    await run;
+  } finally {
+    if (questAdvanceInFlight.get(key) === run) questAdvanceInFlight.delete(key);
   }
 }
 
@@ -4832,12 +4904,7 @@ function mutationOriginAllowed(request) {
   return !origin || origin === requestOrigin(request);
 }
 function loopbackRequest(request) {
-  const address = String(request.socket.remoteAddress ?? '');
-  return (
-    address === '127.0.0.1' ||
-    address === '::1' ||
-    address === '::ffff:127.0.0.1'
-  );
+  return directLoopbackRequest(request);
 }
 function publicErrorMessage(error) {
   const message = error instanceof Error ? error.message : '';
@@ -11294,6 +11361,11 @@ async function handleDashboardRequest(request, response) {
             readGrindTarget(account),
           ]);
       if (!derived) return json(response, 200, {partial: true, pushPending: true, inventoryLoading: true});
+      // G8L-211 Q1: only the explicit quest page advances, and before this response is
+      // built. Awaiting here (not after the response) keeps the first quest button off
+      // STALE_REVISION. See advanceQuestPageRuntime for the als.exit note (B).
+      if (hasExplicitInterest && interest === ObservationInterest.QUEST_PAGE)
+        await advanceQuestPageRuntime(account, observation.questRuntime);
       const questRevision = String(
           derived?.domainRevisions?.quest ?? derived?.updatedAt ?? 0,
         ),
