@@ -1,7 +1,8 @@
 // G8L-211: read-only projections of accepted relay frames. No timers or DB fallback.
 // P-EQUIP: the browser's Native slot converter, captured at import (tests swap globalThis.StateDelta later).
+// P-IR-0: also the browser's per-frame supply overlay, so the wing check sees the supplyPhase the title bar shows.
 import './dashboard/state-delta.js';
-const {nativeSlot} = globalThis.StateDelta;
+const {nativeSlot, supplyOverlay} = globalThis.StateDelta;
 
 // classify(itemId) -> {category, equipTarget}: catalog facts a Native slot does not carry (P-EQUIP).
 export function createPushReadModel({mirror, now = Date.now, classify = () => undefined}) {
@@ -15,6 +16,11 @@ export function createPushReadModel({mirror, now = Date.now, classify = () => un
     if (entry.epoch !== event.epoch) return;
     if (event.type === 'delta' && ['rev','owner','own','mode','resident'].some(key => event.f?.[key] !== undefined))
       delete entry.capabilities;
+    // The merged mirror keeps an older phase next to a newer supply, so the overlay follows the frames in order (0 SQL).
+    if ((event.type === 'full' || event.type === 'delta') && event.f) {
+      const overlay = supplyOverlay(event.f, event.type === 'full', entry.supply?.supplyCycle);
+      if (overlay) entry.supply = overlay;
+    }
     if (event.type === 'service' && event.state) {
       entry.state = {...entry.state, ...event.state, derived: {...entry.state?.derived, ...event.state.derived}};
       if (event.state.grindHubTransition?.authoritativeSavePoint !== undefined)
@@ -59,8 +65,8 @@ export function createPushReadModel({mirror, now = Date.now, classify = () => un
       result.inventory = f.inv.d.map(item => nativeSlot(item, f.inv.gen, classify(item.id ?? item.itemId)));
       result.domainRevisions.inventory = f.inv.gen;
     }
-    if (f.supply !== undefined) { result.supplyCycle = f.supply; result.supplyPhase = f.supply?.phase ?? null; }
-    if (f.phase === 'AUTO_FARM' || f.phase === 'IDLE') { result.supplyCycle = null; result.supplyPhase = null; }
+    const supply = extra(id)?.supply;
+    if (supply) Object.assign(result, supply);
     const position = extra(id)?.position;
     const positionAt = Math.max(live.sentAt?.x ?? 0, live.sentAt?.y ?? 0, live.sentAt?.map ?? 0);
     if (position && position.updatedAt >= positionAt) Object.assign(result, position);

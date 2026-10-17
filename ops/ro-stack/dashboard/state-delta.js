@@ -42,6 +42,19 @@
     });
   }
 
+  // G8L-211 P-IR-0: the supply overlay of one frame (supplyCycle, supplyPhase), or undefined when the frame leaves it.
+  // The title bar (project) and the server push read model (wing check) both apply it per frame in push order, so
+  // they hold the same supplyPhase: a supply stage pushed while the phase stays AUTO_FARM counts, and an AUTO_FARM/IDLE
+  // phase, or a full without supply, ends it.
+  function supplyOverlay(f, full, previousCycle) {
+    let out;
+    if (f.supply !== undefined) out = {supplyCycle: f.supply == null ? null : {...previousCycle, ...f.supply},
+      supplyPhase: f.supply?.phase ?? (['storageAuto', 'sellAuto', 'buyAuto', 'mapRoute'].includes(f.supply?.stage) ? 'SUPPLY' : null)};
+    if (f.phase !== undefined && (f.phase === 'AUTO_FARM' || f.phase === 'IDLE' || (full && f.supply === undefined)))
+      out = {supplyCycle: null, supplyPhase: null};
+    return out;
+  }
+
   // Native fields (DESIGN 3.1) -> the partial /api/state shape mergeDashboardState accepts.
   function project(f, cid, previous, full = false, epoch = previous?.automationNative?.epoch) {
     const character = { charId: cid };
@@ -86,20 +99,16 @@
       if (f.farm.gainJ !== undefined && f.farm.gainJ !== null) out.jobExpGained = f.farm.gainJ;
     }
     if (f.cycles !== undefined) derived.cycles = {...previous?.derived?.cycles, ...f.cycles};
+    // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
+    const overlay = supplyOverlay(f, full, previous?.derived?.supplyCycle);
+    if (overlay) Object.assign(derived, overlay);
     if (f.supply !== undefined) {
-      derived.supplyCycle = f.supply == null ? null : {...previous?.derived?.supplyCycle, ...f.supply};
-      derived.supplyPhase = f.supply?.phase ?? (['storageAuto', 'sellAuto', 'buyAuto', 'mapRoute'].includes(f.supply?.stage) ? 'SUPPLY' : null);
       if (f.supply?.item !== undefined) derived.supplyItemId = f.supply.item;
       if (f.supply?.amount !== undefined) derived.supplyItemAmount = f.supply.amount;
       if (f.phase === undefined && derived.supplyPhase && derived.supplyPhase !== 'IDLE') out.running = true;
     }
     if (f.phase !== undefined) {
       derived.runtimePhase = f.phase;
-      // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
-      if (f.phase === 'AUTO_FARM' || f.phase === 'IDLE' || (full && f.supply === undefined)) {
-        derived.supplyPhase = null;
-        derived.supplyCycle = null;
-      }
       const supplyPhase = derived.supplyPhase !== undefined ? derived.supplyPhase : previous?.derived?.supplyPhase;
       out.running = Boolean(supplyPhase && supplyPhase !== 'IDLE') || farmRunningPhases.has(f.phase);
     }
@@ -717,5 +726,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
