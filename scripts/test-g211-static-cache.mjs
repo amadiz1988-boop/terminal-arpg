@@ -7,7 +7,7 @@
 // Run alone with: node --max-old-space-size=2048 scripts/test-g211-static-cache.mjs
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rename, rm, symlink, unlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,27 +97,28 @@ test('dashboard restart storm: 200 concurrent cold requests for one file share o
   assert.ok(disk.stat <= 1, `stat calls ${disk.stat}`);
 });
 
+// Images and other non-code files keep the 1 s window; HTML/JS/CSS are re-checked on every request (rv-275 m1 below).
 test('invalidation: unchanged within the window costs 0 syscalls; a changed file is re-read once after it', TIMEOUT, async () => {
   const { serve, disk, clock } = await harness();
-  const path = join(webRoot, 'mutable.js');
+  const path = join(webRoot, 'mutable.png');
   await writeFile(path, 'v1();\n'); await utimes(path, 1_700_000_000, 1_700_000_000);
-  const v1 = await request(serve, '/mutable.js');
+  const v1 = await request(serve, '/mutable.png');
   disk.reset();
   clock.now += 500;
-  assert.equal((await request(serve, '/mutable.js')).headers.etag, v1.headers.etag);
+  assert.equal((await request(serve, '/mutable.png')).headers.etag, v1.headers.etag);
   assert.equal(disk.stat + reads(disk), 0, 'inside the revalidation window nothing touches the disk');
   await writeFile(path, 'v2 changed();\n'); await utimes(path, 1_700_000_100, 1_700_000_100);
   clock.now += 1000;
-  const v2 = await request(serve, '/mutable.js');
+  const v2 = await request(serve, '/mutable.png');
   assert.equal(v2.body.toString(), 'v2 changed();\n');
   assert.notEqual(v2.headers.etag, v1.headers.etag);
   assert.equal(reads(disk), 1);
   disk.reset(); clock.now += 1000;
-  await request(serve, '/mutable.js');
+  await request(serve, '/mutable.png');
   assert.equal(reads(disk), 0, 'unchanged mtime/size after the window: stat only, no read');
   assert.equal(disk.stat, 1);
   await rm(path); clock.now += 1000;
-  assert.equal((await request(serve, '/mutable.js')).handled, false, 'a deleted file is not served from memory');
+  assert.equal((await request(serve, '/mutable.png')).handled, false, 'a deleted file is not served from memory');
 });
 
 test('memory is bounded: total cached bytes stay under the cap; files over the per-file cap are streamed', TIMEOUT, async () => {
@@ -341,4 +342,156 @@ test('review fixes: every NTFS spelling of /admin/ goes through the admin gate a
     if (actor.handled) { assert.equal(actor.headers['cache-control'], 'no-store', path); assert.equal(actor.headers.etag, undefined, path); }
   }
   assert.equal((await request(serve, '/admin/server-ops.js', {}, 'GET', { actor: { id: 1 } })).status, 200);
+});
+
+// rv-275 B1: the gate, the file and the cache policy all use one decoded, normalized path. Every spelling
+// below reaches dashboard/admin/ on some filesystem (or cannot be normalized safely) and must never be
+// served without the admin host or an admin actor. Each is tried as the browser puts it on the wire
+// (WHATWG URL pathname, what dashboard.mjs passes) and raw (defense if a caller skips the URL parser).
+const ADMIN_VECTORS = [
+  // rv-275 B1 as reported: an empty first segment.
+  '/.//admin/server-ops.js', '/%2e//admin/server-ops.js', '/x/..//admin/server-ops.js',
+  // Repeated slashes and dot segments.
+  '//admin/server-ops.js', '///admin/server-ops.js', '////admin////server-ops.js', '/admin//server-ops.js',
+  '/./admin/server-ops.js', '/./.././admin/server-ops.js', '/x/./../admin/server-ops.js', '/x/../admin/server-ops.js',
+  '/admin/./server-ops.js', '/admin/x/../server-ops.js', '/admin/../admin/server-ops.js', '/ro/../admin/server-ops.js',
+  '/x/../../admin/server-ops.js', '/%2E//admin/server-ops.js', '/%2e%2e/admin/server-ops.js', '/%2E%2E/admin/server-ops.js',
+  '/x/%2e%2e/admin/server-ops.js', '/x/.%2e/admin/server-ops.js', '/ro/%2e%2e/admin/server-ops.js',
+  // Encoded separators: %2f and %5c decode to / and \ (a separator on Windows).
+  '/%2fadmin/server-ops.js', '/%2Fadmin%2Fserver-ops.js', '/admin%2fserver-ops.js', '/x%2f..%2fadmin/server-ops.js',
+  '/ro%2f..%2fadmin/server-ops.js', '/%2e%2fadmin/server-ops.js', '/%5cadmin%5cserver-ops.js', '/%5Cadmin/server-ops.js',
+  '/.%5c/admin/server-ops.js', '/x%5c..%5cadmin/server-ops.js', '/x/..%5cadmin/server-ops.js', '/%2e%5cadmin/server-ops.js',
+  // Raw backslashes (the URL parser turns them into /; raw they are Windows separators).
+  '/\\admin\\server-ops.js', '/.\\admin/server-ops.js', '/x\\..\\admin/server-ops.js',
+  // Encoded letters and letter case (NTFS is case-insensitive).
+  '/%61dmin/server-ops.js', '/%41DMIN/server-ops.js', '/ADMIN/server-ops.js', '/Admin/server-ops.js', '/aDmIn/server-ops.js',
+  '/%61%64%6d%69%6e/server-ops.js',
+  // NTFS strips trailing dots and spaces and opens streams after a colon.
+  '/admin./server-ops.js', '/admin../server-ops.js', '/admin. ./server-ops.js', '/admin /server-ops.js', '/admin%20/server-ops.js',
+  '/admin%2e/server-ops.js', '/admin%20%2e/server-ops.js', '/admin::$INDEX_ALLOCATION/server-ops.js',
+  '/admin:$I30:$INDEX_ALLOCATION/server-ops.js', '/admin%3a%3a$INDEX_ALLOCATION/server-ops.js',
+  '/admin/server-ops.js::$DATA', '/admin/server-ops.js.', '/admin/server-ops.js%20', '/admin/server-ops.js%2e',
+  // 8.3 short names.
+  '/ADMIN~1/server-ops.js', '/admin~1/server-ops.js', '/ADMINI~1/server-ops.js', '/admin/SERVER~1.JS',
+  // Double encoding, control characters, malformed or overlong UTF-8.
+  '/%252e//admin/server-ops.js', '/%252fadmin/server-ops.js', '/admin%00/server-ops.js', '/admin%09/server-ops.js',
+  '/%0aadmin/server-ops.js', '/admin/server-ops.js%00.png', '/%c0%ae%c0%ae/admin/server-ops.js', '/%e0%80%ae/admin/server-ops.js',
+  '/%zz/../admin/server-ops.js',
+  // Look-alikes: dotless i (upper-cases to I), dotted I, fullwidth letters, zero-width space.
+  '/adm%C4%B1n/server-ops.js', '/ADM%C4%B0N/server-ops.js', '/%EF%BD%81%EF%BD%84%EF%BD%8D%EF%BD%89%EF%BD%8E/server-ops.js',
+  '/admin%E2%80%8B/server-ops.js', '/%E2%80%8Badmin/server-ops.js',
+  // The directory itself.
+  '/admin', '/admin/', '//admin', '/ADMIN/',
+];
+// Not admin, but not a name any real static file has: refused for everyone, actor or not.
+const REFUSED_VECTORS = [
+  '/con', '/nul.js', '/AUX.txt', '/com1.js', '/lpt9', '/CON .js', '/app.js::$DATA', '/app.js%3a%3a$DATA', '/app.js.', '/app.js%20',
+  '/%20app.js', '/APP~1.JS', '/%252e/app.js', '/app.js%00', '/%c0%ae%c0%ae/app.js', '/%ZZ', '/%2e%2e%2fapp.js', '/x/%2e%2e%2f%2e%2e%2fapp.js',
+  '/ro/%2e%2e%2f%2e%2e%2fweb/app.js', '/a*b.js', '/a%22b.js', '/a%3cb.js', '/a%3eb.js', '/a%7cb.js', '/a%3fb.js', '/../outside.js',
+  '/' + 'a/'.repeat(600) + 'app.js', '/' + 'a'.repeat(300) + '.js',
+];
+const wire = raw => new URL(raw, 'http://player.invalid').pathname;
+const ADMIN_BYTES = Buffer.from('admin();\n');
+
+test('rv-275 B1: no spelling of /admin/ reaches an admin file without the admin gate (wire and raw)', { timeout: 60_000 }, async () => {
+  const { isAdminPath } = await import('../ops/ro-stack/dashboard/static-content.mjs');
+  const { serve } = await harness();
+  const leaks = [];
+  for (const raw of ADMIN_VECTORS) {
+    for (const [label, path] of [['wire', wire(raw)], ['raw', raw]]) {
+      // On the wire '//admin/x' parses as host 'admin' + path '/x' (dashboard.mjs does the same), so a wire
+      // path is judged by what it resolves to; every raw spelling must be admin or unresolvable.
+      const tag = `${label} ${JSON.stringify(raw)} -> ${JSON.stringify(path)}`;
+      const gated = isAdminPath(path) === true;
+      if (label === 'raw' && !gated) leaks.push(`${tag}: isAdminPath false`);
+      const anon = await request(serve, path);
+      if (anon.handled && (gated || anon.body?.equals?.(ADMIN_BYTES)))
+        leaks.push(`${tag}: anonymous ${anon.status} ${anon.headers?.['cache-control']}${anon.body?.equals?.(ADMIN_BYTES) ? ' ADMIN BYTES' : ''}`);
+      const admin = await request(serve, path, {}, 'GET', { actor: { id: 1 } });
+      if (admin.handled && (gated || admin.body?.equals?.(ADMIN_BYTES)) &&
+          (admin.headers['cache-control'] !== 'no-store' || admin.headers.etag !== undefined))
+        leaks.push(`${tag}: actor got ${admin.headers['cache-control']}`);
+    }
+  }
+  assert.deepEqual(leaks, []);
+});
+
+test('rv-275 B1: suspicious paths that cannot be normalized safely are refused for everyone (fail closed)', { timeout: 60_000 }, async () => {
+  const { serve } = await harness();
+  const served = [];
+  for (const raw of REFUSED_VECTORS) {
+    for (const [label, path] of [['wire', wire(raw)], ['raw', raw]]) for (const extra of [{}, { actor: { id: 1 } }, { admin: true }]) {
+      const result = await request(serve, path, {}, 'GET', extra);
+      if (result.handled) served.push(`${label} ${JSON.stringify(raw)} ${JSON.stringify(extra)} -> ${result.status}`);
+    }
+  }
+  assert.deepEqual(served, []);
+});
+
+test('rv-275 B1: the file, the cache policy and the map fallback come from the normalized path, never the raw one', TIMEOUT, async () => {
+  const { serve, runtimeMapFields } = await harness();
+  const app = Buffer.from('console.log("app");\n'), png = Buffer.from([1, 2, 3]);
+  for (const [raw, bytes, policy] of [
+    ['/.//app.js', app, 'public, max-age=300, must-revalidate'], ['/x/..//app.js', app, 'public, max-age=300, must-revalidate'],
+    ['/%61pp.js', app, 'public, max-age=300, must-revalidate'], ['/.%2fapp.js', app, 'public, max-age=300, must-revalidate'],
+    ['/.//ro/client/ui/a.png', png, 'public, max-age=3600'], ['/%72o/client/ui/a.png', png, 'public, max-age=3600'],
+    ['/ro//client/./ui/a.png', png, 'public, max-age=3600'],
+  ]) {
+    for (const path of [wire(raw), raw]) {
+      const result = await request(serve, path);
+      assert.equal(result.status, 200, `${raw} as ${path}`); sameBytes(result.body, bytes, raw);
+      assert.equal(result.headers['cache-control'], policy, raw);
+    }
+  }
+  for (const path of ['/./', '/%2e/', '/x/..//']) {
+    const page = await request(serve, path);
+    assert.equal(page.status, 200, path); assert.match(page.body.toString(), /home/);
+  }
+  // Normalized spellings still reach admin for an admin actor, with no-store.
+  for (const raw of ['/.//admin/server-ops.js', '/x/..//admin/server-ops.js', '/%61dmin/server-ops.js', '/admin%2fserver-ops.js']) {
+    const admin = await request(serve, wire(raw), {}, 'GET', { actor: { id: 1 } });
+    assert.equal(admin.status, 200, raw); sameBytes(admin.body, ADMIN_BYTES, raw);
+    assert.equal(admin.headers['cache-control'], 'no-store', raw);
+  }
+  runtimeMapFields.length = 0;
+  assert.equal((await request(serve, wire('/.//ro/maps/nowhere.fld2.bin'))).handled, false);
+  assert.equal((await request(serve, '/ro/maps/%6eowhere.fld2.bin')).handled, false);
+  assert.deepEqual(runtimeMapFields, ['/ro/maps/nowhere.fld2.bin', '/ro/maps/nowhere.fld2.bin']);
+  const { isAdminPath } = await import('../ops/ro-stack/dashboard/static-content.mjs');
+  for (const path of ['/', '/app.js', '//app.js', '/administrator/x.js', '/adminx/x.js', '/x/admin/y.js', '/ro/admin/x.js',
+    '/assets/admin/x.js', '/ro/maps/x.fld2.bin']) assert.equal(isAdminPath(path), false, path);
+});
+
+test('rv-275 m2: a junction inside the web root that resolves into admin/ is gated; one leading outside is refused', TIMEOUT, async () => {
+  const outside = join(fixtures, 'outside');
+  await mkdir(outside, { recursive: true });
+  await writeFile(join(outside, 'secret.txt'), 'outside the web root\n');
+  const links = [join(webRoot, 'ops'), join(webRoot, 'out')];
+  await symlink(join(webRoot, 'admin'), links[0], 'junction');
+  await symlink(outside, links[1], 'junction');
+  try {
+    const { serve } = await harness();
+    assert.equal((await request(serve, '/ops/server-ops.js')).handled, false, 'junction into admin/ without the gate');
+    const admin = await request(serve, '/ops/server-ops.js', {}, 'GET', { actor: { id: 1 } });
+    if (admin.handled) { assert.equal(admin.headers['cache-control'], 'no-store'); assert.equal(admin.headers.etag, undefined); }
+    for (const extra of [{}, { actor: { id: 1 } }, { admin: true }])
+      assert.equal((await request(serve, '/out/secret.txt', {}, 'GET', extra)).handled, false, `outside ${JSON.stringify(extra)}`);
+    assert.equal((await request(serve, '/app.js')).status, 200, 'ordinary files are unaffected');
+  } finally { for (const link of links) await unlink(link).catch(() => {}); }
+});
+
+test('rv-275 m1: HTML, JS and CSS are re-checked on every request, so a deploy swap is served at once', TIMEOUT, async () => {
+  const { serve, disk } = await harness();
+  for (const [name, v1, v2] of [['swap.js', 'v1();\n', 'v2 swapped();\n'], ['swap.css', 'a{}\n', 'b{color:red}\n'],
+    ['swap.html', '<p>v1</p>', '<p>v2 swapped</p>'], ['swap.mjs', 'export {};\n', 'export const v = 2;\n']]) {
+    const path = join(webRoot, name);
+    await writeFile(path, v1);
+    assert.ok((await request(serve, '/' + name)).body.toString().includes(v1.trim()), name);
+    await writeFile(path + '.tmp', v2); await rename(path + '.tmp', path); // the deploy's tmp + rename
+    const next = await request(serve, '/' + name); // same instant on the test clock: no revalidation window
+    assert.ok(next.body.toString().includes(v2.trim()), `${name} served stale bytes after the swap`);
+  }
+  disk.reset();
+  await request(serve, '/swap.js'); await request(serve, '/swap.js');
+  assert.equal(disk.readFile, 0, 'unchanged code files are not re-read'); assert.equal(disk.stat, 2, 'one stat per request');
 });
