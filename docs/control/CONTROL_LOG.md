@@ -1,3 +1,7 @@
+## 2026-10-18 05:57:07 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #278 @ ec25f75b885b9a5d2e9e570ae317ae3f124a51a2
+
+D-URL：deploy-211 Get-Url 網址 bug（紙娃娃設計 v4 查出）。審查 rv-278 PASS（舊碼 FAIL 2、新碼 6/6、現行部署路徑不變）。GitHub Actions 因額度未啟動；本機：structure budget、debug registry PASS；KRM 834 pass／4 fail，main 同樣 4 fail（環境問題，記 I-50），本 PR 新增測試全過。
+
 ## 2026-10-18 05:49:46 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #82 MERGED → b4c38d9a34541eca1f1bc4a479de6cf24a9f529f
 
 head 17e0bba78557821e21f2e87218ea87cd3c33062b（--match-head-commit）。
