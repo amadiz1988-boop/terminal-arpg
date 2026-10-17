@@ -1,3 +1,13 @@
+## 2026-10-17 20:32 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-211 項目 A dashboard-service.ps1 → main cae10dbe（P-WAKE）
+- 不確定事項：smoke 的 accept 毫秒數沒有比部署前好（前 580／117／719，後 865／4651／215），4651 ms 一筆原因未查（UNKNOWN）；wake 確實有送（見第 7 步），但本次 3 次量測看不出縮短。部署前數值比 19:4x 那次（1579／1642／1176）低，當時有 P-EQUIP 測試 runtime 同時在跑，推測負載不同（INFERENCE）。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-itemA；START control-log 2eee2862，Linear START f63ebaf0（中控）；Linear RESULT 由中控發。
+- 換上（swap-restart.ps1，log 在 itemA\swap-restart.log）：20:26:21 Inventory＝SINGLE_RUNTIME_OK；20:26:22 正式檔 a1b25db3 → 3e8f06e1（LF，暫存檔複製＋rename，hash 核對）；20:26:22～23 dashboard-service.ps1 stop（exit 0，舊 node 26448 退出，8788 釋放）；20:26:26 排程 GhostIslandRO-CanonicalDashboard Ready → Start-ScheduledTask；20:26:27 新 node 26772 啟動；20:26:30 /api/health ok。停機 7.74 秒。只換這一檔，dashboard.mjs 未換。
+- 第 7 步（20:26:50）：/api/health {"ok":true}；新 node 26772 C:\Program Files\nodejs\node.exe …\ops\ro-stack\dashboard.mjs，session 0，父 22040＝排程跑的 dashboard-service.ps1 start；OwningProcess 3307=9348、6901=27296、6122=33516、5122=37496、8788=26772（login／char／map 未動）。check-dashboard-environment PASS，missing 0（只記名稱）。新 Dashboard 環境 PERSISTENT_AGENT_WAKE_PORT＝PRESENT，與 stack.config PersistentAgentWakePort＝EQUAL（部署前舊 26448 為 ABSENT）。新 err log 0 bytes，out log 無 uncaught／unhandled。runtime-guard Inventory＝SINGLE_RUNTIME_OK。正式 map 37496 log AUTH_REJECTED_BY_CHAR=0、QUARANTINED=0。UDP：map 37496 聽 127.0.0.1:39110；新 Dashboard 有 UDP 送出 socket（0.0.0.0:58650，notifier 只在第一次送 wake 時建立）→ wake 有送出。
+- 第 8 步 smoke（is_test 150111，世界地圖傳送 prt_fild05⇄prt_fild07，cost 0，間隔 62 秒；不改裝備／zeny；150069 未碰）：部署前 20:22～20:25 DB 建立→ACCEPTED 580／117／719 ms（CONFIRMED 599／130／734，到達 677／235／790）；部署後 20:27～20:30 865／4651／215 ms（CONFIRMED 882／5029／1559，到達 921／5137／2534）。3/3 CONFIRMED、無錯誤 → 功能 PASS；延遲未見改善，另列（不擋部署）。證據 itemA\measure-pre.json、measure-post.json。
+- 備份：itemA\prev\ops\ro-stack\dashboard-service.ps1（a1b25db3）。DB N/A；18 表 N/A：啟動 SQL 未變。還原：不需要。
+- 本項後正式機 dashboard-service.ps1＝main cae10dbe（SHA256 3e8f06e1…，LF）。
+- 下一步：項目 B ro-asset-resolver.js → main 6f2ce3ca（靜態，不重啟）另寫 START。待決策：P-WAKE 實際縮短 accept 的效果是否另開量測（多次取樣）。
+
 ## 2026-10-17 20:25 +08:00 | 開始（DEPLOY START，重派第 2 次）| G8L-211 項目 A dashboard-service.ps1 → main cae10dbe（P-WAKE）
 - 不確定事項：g211-p-equip 測試 runtime 是否會再起未確認（20:21:52 Inventory 時不在）；換檔前再跑一次 Inventory，不是 SINGLE_RUNTIME_OK 就停報。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-itemA；Linear START f63ebaf0（中控）；本 run 不呼叫 Linear。
