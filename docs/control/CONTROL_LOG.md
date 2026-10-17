@@ -1,3 +1,7 @@
+## 2026-10-17 23:30:55 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #72 @ 5a10f7ec05635bd190283fd6c973c73076fa96f8
+
+I-30（Native）：補給守門三支測試接進 CI（Windows，ci 標籤才跑）＋本機入口 tools/ci/pa-supply-guard.ps1；本機 PASS、變異 3/3 FAIL
+
 ## 2026-10-17 23:27:34 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #71 MERGED → d105dcc208ef7b6d423a3673c766956e4429304e
 
 head 668cc091b676872567a1da857fb00f5f5a69ad30（--match-head-commit）。
