@@ -1,0 +1,270 @@
+// G8L-211 P-INVHYDRATE (I-29): entering the game shows every bag category and the world lamp.
+// Entry order as the page runs it: GET entry -> restartStatePolling (openStateStream sets inventoryLoading) ->
+// hydrateGameEntryBackground -> Native full + bag deltas through the real relay and broker -> five inventory tab clicks.
+// Real dashboard.mjs entry branch / item facts / broker wiring, real app.js functions; no runtime, DB or port.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import vm from 'node:vm';
+import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
+import { resolveItemAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
+import { FakeTransport } from './g211-notify-fixtures.mjs';
+
+const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const server = read('ops/ro-stack/dashboard.mjs');
+const app = read('ops/ro-stack/dashboard/app.js');
+const CID = 7, GEN = 41;
+const fn = (text, name) => {
+  const start = text.search(new RegExp(`^(?:async )?function ${name}\\(`, 'm'));
+  assert.ok(start >= 0, name);
+  return text.slice(start, text.indexOf('\n}', start) + 2);
+};
+const slice = (text, from, to) => {
+  const start = text.indexOf(from), end = text.indexOf(to, start);
+  assert.ok(start >= 0 && end > start, from);
+  return text.slice(start, end);
+};
+const constant = (name) => {
+  const match = server.match(new RegExp(`^const ${name} = \\{[^]*?^\\};`, 'm'));
+  assert.ok(match, name);
+  return match[0];
+};
+
+// Server: the item-facts function dashboard.mjs hands to the stream broker (none = the broker forwards bare Native slots).
+const brokerOptions = slice(server, 'const stateSseBroker = new StateSseBroker({', '\n});');
+const factsName = brokerOptions.match(/^\s*itemFacts: (\w+),?$/m)?.[1] ?? null;
+const serverContext = vm.createContext({ resolveItemAsset, twroItemNames: new Map() });
+vm.runInContext([constant('equipmentCatalog'), constant('inventoryCatalog'),
+  ...['localizedItemName', 'indexedCatalogEntry', 'catalogEntry', 'equipmentRestriction', 'serverAgentInventoryItems'].map(name => fn(server, name)),
+  'const noviceOnlyEquipmentIds = new Set(); const noviceEquipmentJobIds = new Set();',
+  ...(factsName && factsName !== 'catalogEntry' ? [fn(server, factsName)] : [])].join('\n'), serverContext);
+const itemFacts = factsName ? vm.runInContext(factsName, serverContext) : undefined;
+
+// The I-07 entry branch of /api/state (the one read on the entry critical path) with the cached world projection.
+const entryBranch = slice(server, "      if (viewMode === 'entry') {", '\n      if (!pushReadModel.snapshot(account))');
+const WORLD = { online: true, onlinePlayers: 3 };
+async function entryBody() {
+  const result = await vm.runInNewContext(`(async () => {${entryBranch}})()`, {
+    viewMode: 'entry', account: { characterId: CID, username: 'fixture', accountId: 1 }, response: {},
+    observation: { world: WORLD }, ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, SERVER_AGENT_OWNER: 'SERVER_AGENT',
+    optionalNumber: value => value, projectGameEntryLeanSnapshot: value => value, json: (_r, status, body) => ({ status, body }),
+    pushedControllerStatus: async () => ({ controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', liveStatus: null }),
+    combatSseStateForAccount: async () => ({ enabled: false }),
+  });
+  assert.equal(result.status, 200);
+  return JSON.parse(JSON.stringify(result.body));
+}
+
+// Bag of the fixture character: Native item_json slots (i/id/n; eq only when worn) and their catalog class.
+const BAG = [
+  { slot: { i: 0, id: 1201, n: 1, eq: 2 }, category: 'equipment' },
+  { slot: { i: 1, id: 2301, n: 1 }, category: 'equipment' },
+  { slot: { i: 2, id: 501, n: 12 }, category: 'consumable' },
+  { slot: { i: 3, id: 23484, n: 3 }, category: 'consumable' },
+  { slot: { i: 4, id: 4006, n: 1 }, category: 'card' },
+  { slot: { i: 5, id: 909, n: 40 }, category: 'etc' },
+];
+const LATE = { slot: { i: 6, id: 4001, n: 1 }, category: 'card' }; // first seen on the push, after the hydrate read
+const CATEGORIES = ['consumable', 'equipment', 'etc', 'card'];
+const expected = rows => Object.fromEntries(CATEGORIES.map(c => [c, rows.filter(row => row.category === c).length]));
+
+// Browser: the real app.js entry/stream/refresh/inventory functions; anything else is a no-op the test never reads.
+function page(broker) {
+  const nodes = new Map(), requests = [], misses = new Set(), sources = [];
+  let activeTab = 'hunt', leanRelease = null;
+  const node = key => {
+    if (!nodes.has(key)) {
+      const classes = new Set(key === '#worldMapOverlay' ? ['hidden'] : []);
+      nodes.set(key, { key, textContent: key === '#worldLamp' ? '連線確認中' : '', className: '', dataset: {}, style: {},
+        classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c),
+          toggle: (c, on) => (on ?? !classes.has(c)) ? classes.add(c) : classes.delete(c) },
+        setAttribute() {}, removeAttribute() {}, replaceChildren() {}, append() {}, focus() {} });
+    }
+    return nodes.get(key);
+  };
+  class Source extends EventEmitter {
+    constructor(url) {
+      super(); this.url = url; this.readyState = 1; sources.push(this);
+      const query = new URL(url, 'http://fixture').searchParams;
+      this.response = Object.assign(new EventEmitter(), { writeHead() {}, end() {},
+        write: frame => {
+          const type = frame.match(/^event: (.+)$/m)?.[1], data = frame.match(/^data: (.+)$/m)?.[1];
+          if (type && data && this.readyState === 1) this.listeners(type).forEach(listener => listener({ data }));
+          return true;
+        } });
+      queueMicrotask(() => assert.equal(broker.subscribe({ response: this.response, accountId: 1, characterId: CID, optIn: true,
+        token: query.get('token'), resume: query.has('resume'), forceFull: query.has('full') }), true));
+    }
+    addEventListener(type, listener) { this.on(type, listener); }
+    close() { this.readyState = 2; this.response.emit('close'); }
+  }
+  const api = async url => {
+    requests.push(url);
+    if (url.startsWith('/api/state?view=entry')) return entryBody();
+    if (url.startsWith('/api/state?view=lean')) return new Promise(resolve => { leanRelease = resolve; });
+    if (url.startsWith('/api/state')) return { partial: true, character: { charId: CID } };
+    return {};
+  };
+  const known = {
+    console, URL, URLSearchParams, setTimeout, clearTimeout, queueMicrotask, setInterval: () => 0, clearInterval() {},
+    crypto: { randomUUID: (() => { let n = 0; return () => `page-token-${++n}`; })() },
+    Event: class {}, CustomEvent: class {}, EventSource: Source, fetch: undefined, STATE_LATENCY_TRACE: false,
+    GhostIslandItemOptimistic: undefined,
+    location: { assign() {} },
+    window: { addEventListener() {}, dispatchEvent() {}, ServiceEntryContext: undefined },
+    document: { hidden: false, visibilityState: 'visible', addEventListener() {}, activeElement: null, body: { children: [] },
+      createElement: () => node(`new-${nodes.size}`), querySelectorAll: () => [],
+      querySelector: selector => selector === '[data-tab].active' ? { dataset: { tab: activeTab } } : null },
+    $: node, api, beginLatencyInteraction: () => null, completeLatencyInteraction: async () => {},
+    policyForInterest: () => ({ statePollMs: 5000 }),
+  };
+  const global = new Proxy(known, {
+    has: () => true,
+    get(target, key) {
+      if (key in target || typeof key === 'symbol') return target[key];
+      if (key === 'globalThis') return global;
+      if (key in globalThis) return globalThis[key]; // language built-ins (Set, Map, JSON, Promise, ...)
+      misses.add(key);
+      return () => undefined;
+    },
+  });
+  const context = vm.createContext(global);
+  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), context);
+  known.StateDelta.StateEventSource = Source;
+  vm.runInContext(`
+    let lastState = null, inventoryLoading = true, inventoryItems = [], optimisticItemActions = new Map(), inventoryItemClickTimer = null;
+    let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0, streamWatchdog = null, connectionLock = null;
+    let stateRefreshInFlight = null, stateRefreshInFlightFull = false, sessionStartedAt, sessionEndedAt, currentRunning = false;
+    let lastQuestFullRevision = null, statCommandQueue = [];
+    const authenticated = true, webViewerId = 'viewer', stateStreamHeartbeatMs = 15_000;
+    const ObservationInterest = { NO_WEB: 'NO_WEB', HIDDEN: 'HIDDEN', COMBAT_PAGE: 'COMBAT_PAGE', QUEST_PAGE: 'QUEST_PAGE',
+      INVENTORY_PAGE: 'INVENTORY_PAGE', OTHER_GAME_PAGE: 'OTHER_GAME_PAGE', IDLE_PAGE: 'IDLE_PAGE' };
+    const stateStreamSession = StateDelta.createStreamSession(() => crypto.randomUUID());
+    ${fn(app, 'currentWebInterest')}
+    ${slice(app, 'const characterBaseStatKeys = ', 'function characterCommandMeta(')}
+    ${slice(app, 'function stateStreamHealthy()', 'function setCharacterHeader(')}
+    ${['refreshOnce', 'applyStateBody', 'applyPushed', 'refresh', 'applyGameEntryLeanState', 'normalizeGameEntryState',
+      'hydrateGameEntryBackground', 'setInventoryLoading', 'setInventory', 'setServices'].map(name => fn(app, name)).join('\n')}
+    this.inspect = () => ({ lastState, inventoryLoading, inventoryItems });
+    this.enter = async () => {
+      applyGameEntryLeanState(normalizeGameEntryState(await api('/api/state?view=entry&interest=COMBAT_PAGE')));
+      restartStatePolling();
+      return hydrateGameEntryBackground();
+    };
+  `, context);
+  // The real inventory tab click handler (the anonymous listener of every [data-tab] button).
+  const clickBody = slice(app, "  button.addEventListener('click', async () => {", "\n  }),\n);");
+  const click = vm.runInContext(`(button) => { const target = { addEventListener: (_type, listener) => listener() };
+    return (${clickBody.replace("button.addEventListener('click', ", 'target.addEventListener(\'click\', ')}
+    })); }`, context);
+  return { context, nodes: node, requests, misses, sources,
+    lean: body => { assert.ok(leanRelease, 'the entry hydrate read /api/state?view=lean'); leanRelease(body); },
+    async tab(tab) {
+      activeTab = tab;
+      await click({ dataset: { tab }, classList: { add() {} } });
+    },
+    counts() {
+      // renderInventoryList shows inventoryItems filtered by item.category; #inventoryTotal shows their count.
+      const { inventoryItems } = context.inspect();
+      return { ...Object.fromEntries(CATEGORIES.map(c => [c, inventoryItems.filter(item => item.category === c).length])),
+        total: node('#inventoryTotal').textContent };
+    } };
+}
+
+const flush = () => new Promise(resolve => setImmediate(resolve));
+function rig() {
+  const transport = new FakeTransport(), relay = new PaNotifyRelay({ transport });
+  transport.up();
+  let reads = 0;
+  const broker = new StateSseBroker({ relay, itemFacts, heartbeatMs: 600_000, changeCheckMs: 600_000,
+    loadState: async () => { reads++; throw Error('no state body reads'); } });
+  broker.applySettings({ delta: true });
+  // Native full (bag header d:[]) then the bag detail as deltas r=SUB, as the hub sends a subscriber (g211-notify-fixtures).
+  let seq = 0;
+  const pushBag = (rows, isFull = false) => {
+    if (isFull) transport.emit({ v: 1, t: 'full', cid: CID, epoch: 'e1', seq: ++seq, ts: 1, r: 'SUB',
+      f: { phase: 'AUTO_FARM', hp: [10, 10], job: 0, map: 'prt_fild07', x: 17, y: 64, inv: { gen: GEN, n: BAG.length, d: [] } } });
+    transport.emit({ v: 1, t: 'delta', cid: CID, epoch: 'e1', seq: ++seq, ts: 1, u: 'imm', r: 'SUB',
+      f: { inv: { gen: GEN, d: rows.map(row => row.slot) } } });
+  };
+  return { relay, broker, pushBag, reads: () => reads };
+}
+
+const leanBody = () => ({ character: { charId: CID }, derived: {}, world: WORLD, onboarding: { step: 'fixture-onboarding' },
+  inventory: serverContext.serverAgentInventoryItems({ inventory: BAG.map(row => ({ inventoryIndex: row.slot.i,
+    itemId: row.slot.id, amount: row.slot.n, equipMask: row.slot.eq ?? 0, identified: true, refine: 0, cardIds: [],
+    inventoryGeneration: GEN })) }, 0) });
+const stateReads = (browser, view = '') => browser.requests.filter(url => url.startsWith(`/api/state${view}`)).length;
+// Entry as the page runs it; Native answers the stream's SUB with a full and the bag detail before the hydrate read answers.
+async function enterGame() {
+  const { broker, pushBag, reads } = rig();
+  const browser = page(broker);
+  const entering = browser.context.enter();
+  await flush(); await flush();
+  assert.equal(browser.sources.length, 1, 'entry opened one state stream');
+  pushBag(BAG, true);
+  await flush();
+  const finish = async () => {
+    if (stateReads(browser, '?view=lean')) browser.lean(leanBody());
+    await entering;
+  };
+  return { broker, pushBag, reads, browser, finish, close: () => { for (const v of [...broker.viewers]) broker.close(v); } };
+}
+
+test('entry: the pushed full and bag deltas alone draw all four categories', async () => {
+  const { browser, finish, close } = await enterGame();
+  assert.equal(browser.context.inspect().inventoryLoading, false);
+  assert.deepEqual(browser.counts(), { ...expected(BAG), total: `${BAG.length} 種` });
+  await finish();
+  close();
+});
+
+test('entry: inventoryLoading does not hold back the one entry hydrate; the world lamp has its entry source', async () => {
+  const { browser, finish, close } = await enterGame();
+  // World health is Dashboard state Native never pushes: it comes from the entry read (I-07), the lamp leaves 連線確認中.
+  assert.equal(browser.nodes('#worldLamp').textContent, '世界伺服器正常');
+  // The deferred domains (quest, inventory, equipment, worldMap, history, social, journal) get their one read.
+  assert.equal(stateReads(browser, '?view=lean'), 1, 'one entry hydrate read');
+  await finish();
+  assert.equal(browser.context.inspect().lastState.onboarding?.step, 'fixture-onboarding', 'the hydrate body reached the screen');
+  assert.deepEqual(browser.counts(), { ...expected(BAG), total: `${BAG.length} 種` });
+  assert.equal(stateReads(browser), 2, 'entry + one hydrate read');
+  close();
+});
+
+test('an item first seen on the push and five inventory tab clicks keep the categories with no /api/state read', async () => {
+  const { browser, pushBag, reads, finish, close } = await enterGame();
+  await finish();
+  pushBag([LATE]); // never in an /api/state body
+  await flush();
+  const all = [...BAG, LATE];
+  assert.deepEqual(browser.counts(), { ...expected(all), total: `${all.length} 種` });
+  const before = stateReads(browser);
+  for (let i = 1; i <= 5; i++) {
+    await browser.tab('hunt');
+    await browser.tab('inventory'); // reopens the stream for INVENTORY_PAGE; the relay mirror answers with a full
+    await flush(); await flush();
+    assert.equal(browser.context.inspect().inventoryLoading, false, `tab click ${i} loaded`);
+    assert.deepEqual(browser.counts(), { ...expected(all), total: `${all.length} 種` }, `tab click ${i}`);
+  }
+  assert.equal(stateReads(browser), before, 'tab clicks read no /api/state');
+  assert.equal(browser.sources.length, 11, 'each tab change reopens the stream (P-INTEREST scope, listed in STATUS)');
+  assert.equal(reads(), 0, 'the broker served the bag from the relay mirror');
+  close();
+});
+
+test('pushed slot facts are the /api/state item rule (serverAgentInventoryItems) for every bag row', () => {
+  assert.ok(itemFacts, 'dashboard.mjs passes itemFacts to the stream broker');
+  const rows = serverContext.serverAgentInventoryItems({ inventory: [...BAG, LATE].map(row => ({ inventoryIndex: row.slot.i,
+    itemId: row.slot.id, amount: row.slot.n, equipMask: row.slot.eq ?? 0, identified: true, refine: 0, cardIds: [],
+    inventoryGeneration: GEN })) }, 0);
+  for (const row of rows) {
+    const facts = JSON.parse(JSON.stringify(itemFacts(row.itemId)));
+    for (const key of ['category', 'name', 'aegisName', 'slotCount', 'equipLocations'])
+      assert.deepEqual(facts[key], JSON.parse(JSON.stringify(row[key])), `${row.itemId} ${key}`);
+    assert.equal(Number(facts.equipTarget ?? row.equipMask), row.equipTarget, `${row.itemId} equipTarget`);
+  }
+  for (const row of [...BAG, LATE]) assert.equal(itemFacts(row.slot.id).category, row.category, `${row.slot.id} class`);
+});
