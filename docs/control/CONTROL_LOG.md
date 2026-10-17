@@ -1,3 +1,7 @@
+## 2026-10-17 19:57:36 (UTC+8) G8L-211 MERGE START Native PR #66 P-ITEMGEN @ aa106442a2e08cd2a6e9fb214e4472ac04444f74 (merge commit, base main 3740491b)
+
+use_item／equip／unequip／card_insert 改核對格子物品編號＋數量>0（同 rAthena pc_useitem），整包世代只當觀測；服務交易不動。改前 16 中 12 FAIL→改後 16/0；變異 M1–M5 全 FAIL。審查 rv-n66-67：#66 MINOR（同編號不同實體分不出，與 rAthena 一致，接受，I-27）。exe 未建置、未部署。
+
 ## 2026-10-17 19:54 +08:00 | 中止（DEPLOY STOPPED，未換檔，重派第 1 次）| G8L-211 項目 2 dashboard-service.ps1 → main cae10dbe（P-WAKE）
 - 不確定事項：g211-p-equip 測試 run 何時結束未確認；它仍持續重跑 node run.mjs live-after，每輪自起一套測試 runtime。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-item2；Linear START f63ebaf0（中控）；本 run 未呼叫 Linear。DEPLOY START 未寫入（停在第 3 步）。
