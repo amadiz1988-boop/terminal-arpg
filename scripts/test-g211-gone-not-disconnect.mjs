@@ -538,3 +538,35 @@ test('W3a broker: a congested gone viewer that drains while the hub is down wait
     } finally { h.close(); }
   }
 });
+
+// Review r3 MAJOR-1: a viewer reopened while the hub is down waits for a full and is marked degraded by the change-check tick.
+// Native's gone ends that wait like a full does; otherwise the stream never heartbeats again and the page watchdog locks once more.
+for (const after of ['gone', 'full'])
+  test(`W3a broker: a viewer degraded while the hub is down gets heartbeats again after Native ${after} (no second lock)`, async () => {
+    let skew = 0; // as in hubDownPage: only the hub vouches for health once it drops
+    const h = hubRig({ nonResident: [7] }, { heartbeatMs: 20, changeCheckMs: 30, fullWaitMs: 10, clock: () => Date.now() + skew });
+    try {
+      const first = h.open();
+      await settle();
+      h.transport.disconnect();
+      skew = 200_000;
+      await settle();
+      const r = h.open({ resume: true }); // the page reconnects while the hub is down
+      await settle();
+      const viewer = [...h.broker.viewers].at(-1);
+      for (let i = 0; i < 40 && !viewer.degraded; i++) await sleep(10);
+      assert.equal(viewer.degraded, true, 'waiting for the answer longer than fullWaitMs: degraded');
+      assert.ok(!viewer.gone, 'not replayed from the cache');
+      if (after === 'full') h.hub.load(7);
+      const from = r.writes.length;
+      h.transport.reconnect();
+      await settle(8);
+      assert.deepEqual(label(sse(r.writes.slice(from))).map((x) => x.split(':')[0]), [after], 'Native answered the re-SUB');
+      assert.equal(viewer.degraded, false, 'the answer ends the degraded state');
+      assert.equal(viewer.waitingAt, undefined, 'the full wait is finished');
+      const hbFrom = r.writes.length;
+      await sleep(150);
+      assert.ok(heartbeats(r, hbFrom) >= 3, 'the stream heartbeats, so the page watchdog never fires');
+      assert.ok(first.writes.length > 0);
+    } finally { h.close(); }
+  });

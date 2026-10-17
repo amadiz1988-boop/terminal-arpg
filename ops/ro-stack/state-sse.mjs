@@ -360,7 +360,10 @@ export class StateSseBroker {
         // A Native full is forwarded without an API body or a follow-up read.
         this.hotFull(viewer, event, viewer.wantFull ?? event.reason);
       } else if (event.type === 'gone') {
+        // Native answered: the wait ends like a full (a viewer degraded while the hub was down must get heartbeats again).
+        if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'gone');
         viewer.gone = true; viewer.wantFull = null; viewer.dirty = false;
+        viewer.degraded = false; viewer.fullExpired = false;
         this.write(viewer, this.deltaFrame(event));
       } else if (event.type === 'reject') {
         this.requireFull(viewer, 'reject');
