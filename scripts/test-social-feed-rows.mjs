@@ -5,10 +5,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createSharedQuery, createSocialFeedReader, createSocialVoiceRows, parseSocialRows, socialCommandFeedSql,
-  socialEventFor, socialRowColumnsSql, socialRowEligible, socialRowJoinSql, socialVoiceFeedSql,
+  advanceFeedCursor, createSharedQuery, createSocialFeedReader, createSocialVoiceRows, parseSocialRows, socialCommandFeedSql,
+  socialEventFor, socialFeedScan, socialRowColumnsSql, socialRowEligible, socialRowJoinSql, socialVoiceFeedSql,
 } from '../ops/ro-stack/dashboard/social-feed-rows.mjs';
-import { enabledChatActions, selectChatEvents, selectPublicChatFeed } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import {
+  PUBLIC_CHAT_EMPTY_CURSOR, enabledChatActions, selectChatEvents, selectPublicChatFeed,
+} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { selectVoiceEvents, selectVoiceFeed } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
 import { resolveVoiceLimits } from '../ops/ro-stack/config/voice-limits.mjs';
@@ -160,17 +162,51 @@ test('voice: service feed reads the shared newest window; selection unchanged', 
   assert.deepEqual(feeds[0].events.map((e) => e.voiceId), [id(101), id(103)]);
   const rows = createSocialVoiceRows({ sql: async () => lines, decodeHexText, since: () => now - 60000, maxDurationMs: config.maxDurationMs });
   const tuples = parseSocialRows('voice', lines, decodeHexText).map((row) => row.tuple);
-  assert.deepEqual(selectVoiceEvents(await rows(150105, null), 150105, null, { config, now }), selectVoiceFeed(tuples, 150105, null, { config, now }));
+  assert.deepEqual(selectVoiceEvents((await rows(150105, null)).clips, 150105, null, { config, now }), selectVoiceFeed(tuples, 150105, null, { config, now }));
+});
+
+// #266 M1: hidden rows never hold the cursor in place (real-SQL counterpart: S0-8/S0-9 in test-social-feed-newest.mjs).
+test('cursor advance: past a full LIMIT of hidden rows, never past an unreturned visible row', async () => {
+  const hidden = (n) => chatLine({ n, sender: 150200, receipt: publicReceipt(150200, [150999], 'h' + n) });
+  const mine = (n) => chatLine({ n, sender: 150200, receipt: publicReceipt(150200, [150105], 'v' + n) });
+  const read = async (lines, cursor) => {
+    const reader = createSocialFeedReader({ sql: async () => lines.join('\n'), decodeHexText });
+    const rows = await reader.commandRows(150105, cursor, actions);
+    return advanceFeedCursor(selectChatEvents(rows.chat, 150105, cursor), cursor, rows.scan);
+  };
+  const key = (n) => `${1000 + n}.${id(n)}`;
+  const full = Array.from({ length: 600 }, (_, i) => hidden(11 + i));
+  // No cursor, nothing visible: the newest scanned row, not the empty cursor.
+  assert.equal((await read(full, null)).cursor, key(610));
+  assert.equal((await read([], null)).cursor, PUBLIC_CHAT_EMPTY_CURSOR);
+  // Cursor read, full LIMIT, fewer events than the feed limit: last scanned row.
+  assert.equal((await read(full, key(10))).cursor, key(610));
+  const someMine = full.map((line, i) => (i % 100 === 0 ? mine(11 + i) : line));
+  const feed = await read(someMine, key(10));
+  assert.deepEqual(feed.events.map((e) => e.message), ['v11', 'v111', 'v211', 'v311', 'v411', 'v511']);
+  assert.equal(feed.cursor, key(610));
+  // Not a full LIMIT: the SQL saw everything after the cursor, the cursor stays (pre-S0 behaviour).
+  assert.equal((await read(full.slice(0, 599), key(10))).cursor, key(10));
+  // The feed limit was reached: visible rows may remain in the scan, the cursor is the last returned event.
+  const allMine = Array.from({ length: 600 }, (_, i) => mine(11 + i));
+  const capped = await read(allMine, key(10));
+  assert.equal(capped.events.length, 120);
+  assert.equal(capped.cursor, key(130));
+  // No cursor with events: newest window as before (cursor = newest visible event).
+  assert.equal((await read(someMine, null)).cursor, key(511));
+  assert.deepEqual(socialFeedScan([]), { last: null, full: false });
 });
 
 test('dashboard wiring: one reader, shared db for the system feed, no per-viewer feed SQL left', () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.match(source, /^const socialFeed = createSocialFeedReader\(\{ sql, decodeHexText \}\);$/m);
   assert.match(source, /const rows = await socialFeed\.commandRows\(viewer, cursorText, enabledChatActions\(\)\);/);
+  assert.match(source, /return advanceFeedCursor\(rows\.emotion \? mergeEmotionEvents\(chat, rows\.emotion, viewer, cursorText\) : chat, cursorText, rows\.scan\);/);
   assert.match(source, /readSocialFeed\(url\.searchParams\.get\('cursor'\), \(chat\) => readPublicChatFeed\(account, chat\), socialFeed\.db, /);
   assert.doesNotMatch(source, /s\.resident=1 OR s\.char_id=/);
   assert.doesNotMatch(source, /withEmotionFeed|createEmotionFeed/);
   const voice = readFileSync(new URL('../ops/ro-stack/voice-message-service.mjs', import.meta.url), 'utf8');
   assert.match(voice, /createSocialVoiceRows\(\{ sql, decodeHexText, maxDurationMs: config\.maxDurationMs,/);
+  assert.match(voice, /\.\.\.advanceFeedCursor\(selectVoiceEvents\(clips, viewer, cursorText, \{ blocked, config, now: now\(\) \}\), cursorText, scan\),/);
   assert.doesNotMatch(voice, /ORDER BY c\.confirmed_at,c\.command_id LIMIT 600/);
 });

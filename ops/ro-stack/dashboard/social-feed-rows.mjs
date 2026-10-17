@@ -5,7 +5,8 @@
 // row inside the retention window); the contract parse / visible / project follow.
 // Viewer-independent SQL lets concurrent readers share one query (createSharedQuery).
 import {
-  PUBLIC_CHAT_WINDOW_MINUTES, decodePublicChatCursor, parsePublicChatReceipt, projectChatEvent, publicChatVisible,
+  PUBLIC_CHAT_FEED_LIMIT, PUBLIC_CHAT_WINDOW_MINUTES, decodePublicChatCursor, encodePublicChatCursor, parsePublicChatReceipt,
+  projectChatEvent, publicChatVisible,
 } from './public-chat-contract.mjs';
 import {
   EMOTION_ACTION, EMOTION_NATIVE_RECEIPT, emotionVisible, parseEmotionReceipt, projectEmotionEvent,
@@ -134,11 +135,36 @@ export function createSharedQuery(sql) {
   };
 }
 
+const compareKey = (a, b) => a.at - b.at || (a.commandId < b.commandId ? -1 : a.commandId > b.commandId ? 1 : 0);
+// What one read scanned: the newest (confirmed_at, command_id) key of its rows and whether it hit the LIMIT.
+export function socialFeedScan(rows) {
+  let last = null;
+  for (const row of rows) {
+    const key = { at: Number(row.at), commandId: row.commandId };
+    if (Number.isSafeInteger(key.at) && (!last || compareKey(key, last) > 0)) last = key;
+  }
+  return { last, full: rows.length >= SOCIAL_FEED_ROW_LIMIT };
+}
+// #266 M1: rows hidden from this viewer must not hold its cursor in place. A cursor read that scanned a
+// full LIMIT and returned fewer events than the feed limit showed every visible row up to the last scanned
+// row, so the cursor moves there (else 600 hidden rows stop the feed for good). A first read with no event
+// hands out the newest scanned row, not the empty cursor that would read the oldest end of the window next.
+export function advanceFeedCursor(feed, cursorText, scan, limit = PUBLIC_CHAT_FEED_LIMIT) {
+  const cursor = decodePublicChatCursor(cursorText);
+  const advance = Boolean(scan?.last) && (cursor ? scan.full && feed.events.length < limit : feed.events.length === 0);
+  if (!advance) return feed;
+  const current = decodePublicChatCursor(feed.cursor);
+  return current && compareKey(current, scan.last) >= 0 ? feed : { ...feed, cursor: encodePublicChatCursor(scan.last) };
+}
+
 // Rows of one shared read, parsed once for all the readers that share it.
 function rowsOf(memo, kind, read, decodeHexText) {
-  let rows = memo.get(read);
-  if (!rows) memo.set(read, rows = parseSocialRows(kind, read.output, decodeHexText));
-  return rows;
+  let parsed = memo.get(read);
+  if (!parsed) {
+    const rows = parseSocialRows(kind, read.output, decodeHexText);
+    memo.set(read, parsed = { rows, scan: socialFeedScan(rows) });
+  }
+  return parsed;
 }
 
 export function createSocialFeedReader({ sql, decodeHexText, emotionReceipt = EMOTION_NATIVE_RECEIPT }) {
@@ -147,19 +173,21 @@ export function createSocialFeedReader({ sql, decodeHexText, emotionReceipt = EM
     // For the system feed and global mirror reads: viewer-independent too.
     db: { sql: async (text) => (await shared(text, () => ({ text }))).output, decodeHexText },
     // Parsed receipts this viewer may see (for selectChatEvents / mergeEmotionEvents); emotion is null while closed.
+    // scan is for advanceFeedCursor.
     async commandRows(viewerCharId, cursorText, chatActions) {
       const actions = [...chatActions, ...(emotionReceipt === true ? [EMOTION_ACTION] : [])];
       const text = socialCommandFeedSql(actions, decodePublicChatCursor(cursorText));
-      const rows = rowsOf(memo, 'chat', await shared(text, () => ({ text })), decodeHexText)
-        .filter((row) => socialRowEligible('chat', row, viewerCharId, { actions }));
+      const { rows: all, scan } = rowsOf(memo, 'chat', await shared(text, () => ({ text })), decodeHexText);
+      const rows = all.filter((row) => socialRowEligible('chat', row, viewerCharId, { actions }));
       const receipts = (emotionRows) => rows.filter((row) => (row.action === EMOTION_ACTION) === emotionRows)
         .map((row) => socialRowReceipt('chat', row));
-      return { chat: receipts(false), emotion: emotionReceipt === true ? receipts(true) : null };
+      return { chat: receipts(false), emotion: emotionReceipt === true ? receipts(true) : null, scan };
     },
   };
 }
 
-// Voice feed: parsed clips for selectVoiceEvents; since = now - window, taken when the shared query starts.
+// Voice feed: parsed clips for selectVoiceEvents and the scan for advanceFeedCursor;
+// since = now - window, taken when the shared query starts.
 export function createSocialVoiceRows({ sql, decodeHexText, since, maxDurationMs }) {
   const shared = createSharedQuery(sql), memo = new WeakMap();
   return async function voiceRows(viewerCharId, cursorText) {
@@ -168,8 +196,9 @@ export function createSocialVoiceRows({ sql, decodeHexText, since, maxDurationMs
       const from = since();
       return { text: socialVoiceFeedSql(from, cursor), since: from };
     });
-    return rowsOf(memo, 'voice', read, decodeHexText)
-      .filter((row) => socialRowEligible('voice', row, viewerCharId, { since: read.since }))
+    const { rows, scan } = rowsOf(memo, 'voice', read, decodeHexText);
+    const clips = rows.filter((row) => socialRowEligible('voice', row, viewerCharId, { since: read.since }))
       .map((row) => socialRowReceipt('voice', row, maxDurationMs));
+    return { clips, scan };
   };
 }

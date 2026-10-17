@@ -10,7 +10,7 @@ import {
   voiceByteRange, voiceCapability, voiceErrorBody, voiceExpired, voiceFeatureReason, voiceVisible, VOICE_TYPES,
 } from './dashboard/voice-message-contract.mjs';
 import { PUBLIC_CHAT_WINDOW_MINUTES } from './dashboard/public-chat-contract.mjs';
-import { createSocialVoiceRows } from './dashboard/social-feed-rows.mjs';
+import { advanceFeedCursor, createSocialVoiceRows } from './dashboard/social-feed-rows.mjs';
 
 export const VOICE_SWEEP_INTERVAL_MS = 60000;
 const VOICE_SWEEP_BATCH = 200;
@@ -121,13 +121,13 @@ export function createVoiceMessageService({
     const { capability: open } = await capability(account);
     if (voiceFeatureReason(config)) return { cursor: null, reset: true, events: [], capability: open };
     const since = now() - Math.min(config.retentionMs, PUBLIC_CHAT_WINDOW_MINUTES * 60000);
-    const [rows, blocked, own] = await Promise.all([
+    const [{ clips, scan }, blocked, own] = await Promise.all([
       voiceRows(viewer, cursorText),
       blockedSenders(account),
       sql(`SELECT v.voice_id,c.command_status,c.reason_code FROM web_social_voice v JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.char_id=${viewer} AND v.created_at>=${since} AND c.command_status='REJECTED' LIMIT 20;`),
     ]);
     return {
-      ...selectVoiceEvents(rows, viewer, cursorText, { blocked, config, now: now() }),
+      ...advanceFeedCursor(selectVoiceEvents(clips, viewer, cursorText, { blocked, config, now: now() }), cursorText, scan),
       rejected: selectOwnVoiceRejections(lines(own).map((line) => line.split('	'))),
       capability: open,
     };

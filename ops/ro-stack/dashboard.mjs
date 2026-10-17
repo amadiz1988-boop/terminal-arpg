@@ -45,7 +45,7 @@ import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
 import {EMOTION_ACTIONS, createEmotionSubmit, emotionCapability, mergeEmotionEvents} from './dashboard/emotion-contract.mjs';
-import {createSocialFeedReader} from './dashboard/social-feed-rows.mjs';
+import {advanceFeedCursor, createSocialFeedReader} from './dashboard/social-feed-rows.mjs';
 import {readCardSynthesisSnapshot as readCardSynthesisModel} from './persistent-agent/card-synthesis-read-model.mjs';
 import {parseCardSynthesisReceipt, validateCardSynthesisIntent} from './dashboard/card-synthesis-contract.mjs';
 import {createWorldTreeServer} from './dashboard/world-tree/server.mjs';
@@ -7563,7 +7563,7 @@ async function readPublicChatFeed(account, cursorText) {
   const viewer = Number(account.characterId);
   const rows = await socialFeed.commandRows(viewer, cursorText, enabledChatActions());
   const chat = selectChatEvents(rows.chat, viewer, cursorText);
-  return rows.emotion ? mergeEmotionEvents(chat, rows.emotion, viewer, cursorText) : chat;
+  return advanceFeedCursor(rows.emotion ? mergeEmotionEvents(chat, rows.emotion, viewer, cursorText) : chat, cursorText, rows.scan);
 }
 
 // P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a

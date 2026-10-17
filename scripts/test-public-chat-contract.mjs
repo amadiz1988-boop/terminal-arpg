@@ -7,7 +7,7 @@ import {
   normalizePublicChatRequest, partyChatCapability, publicChatCapability, parsePublicChatReceipt,
   publicChatVisible, selectChatEvents, selectPublicChatFeed, decodePublicChatCursor, whisperChatCapability,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
-import { createSocialFeedReader } from '../ops/ro-stack/dashboard/social-feed-rows.mjs';
+import { advanceFeedCursor, createSocialFeedReader } from '../ops/ro-stack/dashboard/social-feed-rows.mjs';
 import { readSocialFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
 import { EMOTION_ACTIONS, emotionCapability, mergeEmotionEvents } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 
@@ -334,7 +334,7 @@ function routes(env) {
     publicChatCapability, partyChatCapability, globalChatCapability: (i) => globalChatCapability(i, on),
     guildChatCapability: (i) => guildChatCapability(i, guildOn),
     selectChatEvents: (e, v, c, l) => selectChatEvents(e, v, c, l, enabledChatActions(true, undefined, on, guildOn)), whisperChatCapability: (i) => whisperChatCapability(i, true),
-    mergeEmotionEvents, socialFeed: createSocialFeedReader({ sql: async (q) => { env.sql.push(q); return env.rows; },
+    mergeEmotionEvents, advanceFeedCursor, socialFeed: createSocialFeedReader({ sql: async (q) => { env.sql.push(q); return env.rows; },
       decodeHexText: (h) => Buffer.from(h, 'hex').toString('utf8') }),
     connectionChatCache: { read: async (a) => {
       const stateRow = await env.state(Number(a.characterId));
