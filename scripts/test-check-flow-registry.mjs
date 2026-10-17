@@ -13,6 +13,10 @@ const { KNOWN_GAPS = [], LIMITS, checkRegistry, run, scanRepo, toRegistryEntries
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TODAY = '2026-10-17';
+// The fixture repos use this repo's rules and runtime (one copy of the data, docs/g211/flow-registry.json).
+const REPO_REGISTRY = JSON.parse(readFileSync(join(REPO, 'docs/g211/flow-registry.json'), 'utf8'));
+const RULES = REPO_REGISTRY.rules;
+const RUNTIME = REPO_REGISTRY.runtime;
 // The UNTRIAGED ceiling this PR shipped with. LIMITS.untriagedMax may only go down from here; raising it fails this file.
 const UNTRIAGED_CEILING_AT_INTRODUCTION = 354;
 // The same for flows that have no code row yet (review #260 r2).
@@ -69,6 +73,7 @@ fetch('/api/preferences', { method: 'POST' });
 setInterval(() => tickClock(), 1000);
 setTimeout(() => closeDialog(), 300);
 `,
+  'docs/g211/flow-registry.json': JSON.stringify({ rules: RULES, runtime: RUNTIME }),
   'ops/ro-stack/dashboard/index.html': '<!doctype html><html><body>\n<script src="/app.js?v=1" defer></script>\n</body></html>\n',
   'ops/ro-stack/tests/test-ignored.mjs': `fetch('/api/never-scanned');\nsetInterval(() => {}, 1);\n`,
   'native/src/map/persistent_agent_notify.hpp': `publish(cid, frame(cid, aid, "full", seq, ts, "imm", reason, body));
@@ -97,6 +102,8 @@ const registryFrom = (scanned, over = {}) => ({
   flows: [{ id: 'F001', domain: 'x', name: 'x', owner: 'x' }],
   entries: toRegistryEntries(scanned.entries, () => 'F001'),
   allow: [],
+  rules: RULES,
+  runtime: RUNTIME,
   ...over,
 });
 const verdict = (root, edit = {}, opts = {}) => {
@@ -344,8 +351,9 @@ test('exclude: a test-* file imported by production code is scanned, and the reg
   assert.ok(result.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === 'route' && p.key.includes('rv260-hidden')), JSON.stringify(result.problems));
   const widened = verdict(root, { registry: (registry) => ({ ...registry, exclude: ['(^|/)dashboard\\.mjs$'] }) });
   assert.ok(widened.problems.some((p) => p.code === 'EXCLUDE_IN_REGISTRY'), JSON.stringify(widened.problems));
-  const narrowed = verdict(root, { files: app("api('/api/zz');\n"), registry: (registry) => ({ ...registry, wrappers: [] }) });
-  assert.ok(narrowed.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.key.startsWith("api('/api/zz'")), 'registry wrappers can only add names');
+  const emptied = verdict(root, { registry: (registry) => ({ ...registry, rules: { ...registry.rules, wrappers: [] } }) });
+  assert.ok(emptied.problems.some((p) => p.code === 'RULES_MISSING'), 'an emptied rules list fails (narrowing one fails the origin/main pin test)');
+  assert.ok(verdict(root, { registry: (registry) => ({ ...registry, runtime: undefined }) }).problems.some((p) => p.code === 'RUNTIME_MISSING'));
 }));
 
 test('internal-guard: an /api/internal route or loopback helper that does not exclude cf-* fails', () => withRepo({}, (root) => {
@@ -395,6 +403,23 @@ test('the UNTRIAGED ceiling is tight and may only go down; flows without code ro
   assert.match(out.out, /WARN 2 flows have no code rows yet: F002, F003/);
   const json = JSON.parse(run({ root, args: ['--json'], env, today: TODAY, limits: { untriagedMax: 0, allowMax: 0 } }).out);
   assert.deepEqual(json.flowsWithoutEntries, ['F002', 'F003']);
+}));
+
+test('round 3: the guard checks the registry runtime section and scans sub-routes, SSE text frames and AST rows in the repo scan', () => withRepo({}, (root) => {
+  const withRuntime = (runtime) => (registry) => ({ ...registry, runtime: { ...registry.runtime, ...runtime } });
+  const bad = verdict(root, { registry: withRuntime({ allow: [{ id: 'x', exception: 'nope', match: { endpoint: 'GET /api/x' }, reason: 'r', by: 'G8L-211' }] }) });
+  assert.ok(bad.problems.some((p) => p.code === 'RUNTIME_ALLOW_INVALID'), JSON.stringify(bad.problems));
+  const late = verdict(root, { registry: withRuntime({ residual: [{ id: 'R-9', match: { endpoint: 'GET /api/x' }, until: '2026-10-01', owner: 'o', reason: 'r' }] }) });
+  assert.ok(late.problems.some((p) => p.code === 'RUNTIME_RESIDUAL_EXPIRED'), JSON.stringify(late.problems));
+  const sub = verdict(root, { files: server("export const s = (url) => url.pathname.slice('/api/items/'.length) === 'claim';\n") });
+  assert.ok(sub.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === 'route' && p.key.endsWith('sub:claim')), JSON.stringify(sub.problems));
+  const sse = 'ops/ro-stack/state-sse.mjs';
+  const text = verdict(root, { files: { [sse]: `${FILES[sse]}export const t = (res) => res.write(\`event: textonly\\ndata: {}\\n\\n\`);\n` } });
+  assert.ok(text.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.key === 'send:textonly'), JSON.stringify(text.problems));
+  const optional = verdict(root, { files: app('setInterval?.(() => redraw(), 250);\n') });
+  assert.ok(optional.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === 'client-timer' && p.key.startsWith('interval::setInterval?.(')), JSON.stringify(optional.problems));
+  const serverAlias = verdict(root, { files: server("import { setInterval as tick } from 'node:timers';\ntick(() => {}, 1000);\n") });
+  assert.ok(serverAlias.problems.some((p) => p.kind === 'server-timer' && p.key === 'tick(() => {}, 1000);'), JSON.stringify(serverAlias.problems));
 }));
 
 test('CI: a PR that only touches docs/g211/flow-registry.json still runs the full CI (the guard)', () => {
