@@ -4588,11 +4588,12 @@ function compactMinimapViewport() {
 }
 // G8L-211 I-43: minimap freshness is the push stream's health, never derived.freshness. That block is the age a
 // /api/state read measured once (read time - last Native frame); pushed frames carry none, so it stayed in the merged
-// derived for good and froze the minimap as 資料延遲 with an ever-growing number. Live = an open, unlocked stream that
+// derived for good and froze the minimap as 資料延遲 with an ever-growing number. Live = the current stream itself
 // delivered a frame or heartbeat within two heartbeats (stateStreamHealthy): a character standing still sends no frame
-// and is still live. Otherwise the delay counts from the last frame or heartbeat this page received.
+// and is still live; a reopened stream is live from its first frame (the reconnect full renders before the lock lifts).
+// Otherwise the delay counts from the last frame or heartbeat this page received.
 function minimapPushLive() {
-  return stateStreamHealthy() && !connectionLock?.isLocked();
+  return stateStreamHealthy() && stateStreamSeenStream === stateStream;
 }
 function minimapPushAgeMs() {
   return stateStreamSeenAt > 0 ? Math.max(0, Date.now() - stateStreamSeenAt) : null;
@@ -5058,7 +5059,8 @@ function reportWebPresence(interest = currentWebInterest(), keepalive = false, t
 const stateStreamHeartbeatMs = 15_000;
 let stateStream = null,
   stateStreamInterest = null,
-  stateStreamSeenAt = 0;
+  stateStreamSeenAt = 0,
+  stateStreamSeenStream = null;
   // One active web connection per character; 'taken' means another window took the character over.
 stateStreamSession = globalThis.StateDelta?.createStreamSession(() => crypto.randomUUID()) ?? {
     isTaken: () => false,
@@ -5243,6 +5245,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   stateStreamInterest = interest;
   const seen = () => {
     stateStreamSeenAt = Date.now();
+    stateStreamSeenStream = stream;
   };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;

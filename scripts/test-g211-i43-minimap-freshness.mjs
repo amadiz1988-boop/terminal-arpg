@@ -56,7 +56,7 @@ function rig() {
     document: { visibilityState: 'visible', hidden: false, body: { children: [] }, addEventListener() {}, querySelector: node },
     authenticated: true, inventoryLoading: false, webViewerId: 'fixture', interest: 'COMBAT_PAGE',
     ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT_PAGE' }, policyForInterest: () => ({ statePollMs: 1000 }),
-    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamHeartbeatMs: 15_000,
+    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamSeenStream: null, stateStreamHeartbeatMs: 15_000,
     nativeLogGeneration: 1, nativeLogCharacterId: 7, nativeLogSyncedAt: 0, renderNativeLogFreshness() {}, combatLogReady: Promise.resolve({ handle: (f) => f.k }),
     lastState: null, mapNames: {}, mapInfoData: null, mapFieldError: '',
     webExperienceTelemetry: { enabled: false, eligible: false, actions: new Set() },
