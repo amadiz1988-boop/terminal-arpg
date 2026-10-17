@@ -37,7 +37,10 @@ const view0 = {u: 7,
 const view1 = {...view0, m: view0.m.filter(t => t[0] !== 7).map(t => (t[0] === 8 ? [8, 1002, t[2], t[3], 1] : t)),
   p: view0.p.map(t => (t[0] === 150071 ? [150071, 96, 94, t[3], 0] : t))};
 const view2 = {...view1, u: 8, p: view1.p.map(t => (t[0] === 150070 ? [150070, 106, 104, t[3], 0] : t))};
-const crowd = {u: 120, lost: 3, m: [], p: Array.from({length: 48}, (_, i) => pc(150100 + i, 100 + i, 100 - i, names[i % names.length] + (i % 7), 0))};
+// Worst case of §3.1c: 48 players, every name 11 Chinese characters (NAME_LENGTH 24 = 23 bytes in a 2-byte client
+// encoding), 7-digit char ids and 3-digit coordinates.
+const crowd = {u: 120, lost: 3, m: [], p: Array.from({length: 48}, (_, i) =>
+  pc(1500100 + i, 100 + i, 300 - i, '長名字的玩家角色名稱' + '一二三四五六七八九十甲乙丙丁戊己庚辛壬癸'[i % 20], 0))};
 
 function scenario(view) {
   const pipe = nearPipeline();

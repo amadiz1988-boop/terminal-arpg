@@ -1,8 +1,11 @@
 // G8L-211: read-only projections of accepted relay frames. No timers or DB fallback.
 // P-EQUIP: the browser's Native slot converter, captured at import (tests swap globalThis.StateDelta later).
 // P-IR-0: also the browser's per-frame supply overlay, so the wing check sees the supplyPhase the title bar shows.
+// W-NEAR: the near reducer (near-state.js) the relay mirror and the browser use; derived.near is the mirror's state S.
+import './dashboard/near-state.js';
 import './dashboard/state-delta.js';
 const {nativeSlot, supplyOverlay} = globalThis.StateDelta;
+const {emptyNear, nearDerived} = globalThis.NearState;
 
 // classify(itemId) -> {category, equipTarget}: catalog facts a Native slot does not carry (P-EQUIP).
 export function createPushReadModel({mirror, now = Date.now, classify = () => undefined}) {
@@ -65,6 +68,9 @@ export function createPushReadModel({mirror, now = Date.now, classify = () => un
       result.inventory = f.inv.d.map(item => nativeSlot(item, f.inv.gen, classify(item.id ?? item.itemId)));
       result.domainRevisions.inventory = f.inv.gen;
     }
+    // The relay mirror always holds the state (a full without near is empty); the three minimap fields come from the same S.
+    result.near = f.near ?? emptyNear();
+    Object.assign(result, nearDerived(result.near));
     const supply = extra(id)?.supply;
     if (supply) Object.assign(result, supply);
     const position = extra(id)?.position;

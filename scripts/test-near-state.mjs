@@ -67,9 +67,9 @@ test('WN-1 upsert moves to the end; dm/dp remove; a 3-cell player keeps its name
   const {N} = near();
   let s = fullThen(N, {k: 2, m: [mob(1), mob(2)], p: [pc(10, 1, 1, '甲'), pc(11, 2, 2, '乙')]}, {k: 3, lost: 4});
   s = N.mergeNear(s, {k: 4, m: [mob(1, 5, 5, 1)], p: [[10, 7, 8]]});
-  assert.deepEqual(s.m.map(t => t[0]), [2, 1], 'upsert moves the row to the end');
-  assert.deepEqual(s.m.at(-1), [1, 1002, 5, 5, 1]);
-  assert.deepEqual(s.p.at(-1), [10, 7, 8, '甲', 0], '3 cells: name and flags kept from the state');
+  assert.deepEqual(plain(s.m.map(t => t[0])), [2, 1], 'upsert moves the row to the end');
+  assert.deepEqual(plain(s.m.at(-1)), [1, 1002, 5, 5, 1]);
+  assert.deepEqual(plain(s.p.at(-1)), [10, 7, 8, '甲', 0], '3 cells: name and flags kept from the state');
   s = N.mergeNear(s, {k: 5, dm: [2], dp: [11], lost: 0});
   assert.deepEqual(plain(s), {u: 3, lost: 0, m: [[1, 1002, 5, 5, 1]], p: [[10, 7, 8, '甲', 0]]});
   // m:[] / p:[] in a delta is no upsert, never a clear.
@@ -89,8 +89,8 @@ test('WN-1 contract breaks: 49th entry drops the oldest and counts lost (warn on
   assert.equal(warnings.filter(w => w.includes('NEAR_OVER_CAP')).length, 1, `warn once: ${warnings}`);
   s = N.mergeNear(s, {k: 5, zz: 1, m: [[3, 1002, 4, 4, 0, 'extra', 9]], p: [[150300, 1, 2, '丙', 0, 77]]});
   assert.ok(N.isCanonicalNear(s), 'extra cells are not stored');
-  assert.deepEqual(s.m.find(t => t[0] === 3), [3, 1002, 4, 4, 0]);
-  assert.deepEqual(s.p.find(t => t[0] === 150300), [150300, 1, 2, '丙', 0]);
+  assert.deepEqual(plain(s.m.find(t => t[0] === 3)), [3, 1002, 4, 4, 0]);
+  assert.deepEqual(plain(s.p.find(t => t[0] === 150300)), [150300, 1, 2, '丙', 0]);
   assert.ok(!Object.hasOwn(s, 'zz') && !Object.hasOwn(s, 'k') && !Object.hasOwn(s, 'r'));
   const before = plain(s);
   s = N.mergeNear(s, {k: 6, m: [[4, 1002, 1], ['x', 1002, 1, 1, 0], [5, 1002, 1, 1, 2]], p: [[150301, 1], [150302, 'a', 1]]});
@@ -101,7 +101,7 @@ test('WN-1 contract breaks: 49th entry drops the oldest and counts lost (warn on
 test('WN-1 a 3-cell player without a known name is stored as [cid,x,y,"",0] and warned once', () => {
   const {N, warnings} = near();
   let s = fullThen(N, {k: 2, p: [[150400, 5, 6]]});
-  assert.deepEqual(s.p, [[150400, 5, 6, '', 0]]);
+  assert.deepEqual(plain(s.p), [[150400, 5, 6, '', 0]]);
   s = N.mergeNear(s, {k: 3, p: [[150401, 5, 6]]});
   assert.equal(warnings.filter(w => w.includes('NEAR_NAME_MISSING')).length, 1, `${warnings}`);
   assert.ok(N.isCanonicalNear(s));

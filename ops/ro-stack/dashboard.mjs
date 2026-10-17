@@ -438,7 +438,6 @@ const preferenceCache = new Map();
 const statusSnapshotCache = new Map();
 const statusSnapshotReadState = new Map();
 const observationConfigCache = new Map();
-const mapPlayerCountCache = new Map();
 const taskCommandLocks = new Map();
 const statCommandLocks = new Map();
 const statCommandResultCache = new Map();
@@ -2449,23 +2448,6 @@ function parseLiveSkillRows(output) {
   });
 }
 
-function parseLiveEntityRows(output) {
-  if (!output) return [];
-  return output.split(/\r?\n/).map((line) => {
-    const row = line.split('\t');
-    return {
-      kind: row[0] || '',
-      entityId: Number(row[1]),
-      classId: Number(row[2]),
-      x: Number(row[3]),
-      y: Number(row[4]),
-      hp: Number(row[5]),
-      maxHp: Number(row[6]),
-      name: row[7] || '',
-    };
-  });
-}
-
 function parseLiveQuestRows(output) {
   if (!output) return [];
   return output.split(/\r?\n/).map((line) => {
@@ -2539,7 +2521,7 @@ function serverAgentNpcDialog(dialog) {
 
 async function readServerAgentReadModel(charId, includeItemIdentity = false) {
   try {
-    const [characterOut, inventoryOut, skillOut, entityOut, questOut] =
+    const [characterOut, inventoryOut, skillOut, questOut] =
       await Promise.all([
         sql(
           `SELECT revision,inventory_generation,base_level,job_level,class_id,base_exp,job_exp,str,agi,vit,\`int\`,dex,luk,status_point,skill_point,base_exp_next,job_exp_next,base_level_maxed,job_level_maxed FROM persistent_agent_live_character WHERE char_id=${Number(charId)} LIMIT 1;`,
@@ -2554,9 +2536,6 @@ async function readServerAgentReadModel(charId, includeItemIdentity = false) {
           `SELECT skill_id,level,upgradable,handle FROM persistent_agent_live_skill WHERE char_id=${Number(charId)} ORDER BY skill_id;`,
         ),
         sql(
-          `SELECT entity_kind,entity_id,class_id,x,y,hp,max_hp,name FROM persistent_agent_live_entity WHERE char_id=${Number(charId)} ORDER BY entity_kind,entity_id;`,
-        ),
-        sql(
           `SELECT quest_id,state,mob_id,goal,count1 FROM persistent_agent_live_quest WHERE char_id=${Number(charId)} ORDER BY quest_id;`,
         ),
       ]);
@@ -2566,7 +2545,6 @@ async function readServerAgentReadModel(charId, includeItemIdentity = false) {
         ? { ...row, itemIdentity: JSON.parse(decodeHexText(inventoryOut.split('\n')[i].split('\t')[11])) }
         : row),
       skills: parseLiveSkillRows(skillOut),
-      entities: parseLiveEntityRows(entityOut),
       quests: parseLiveQuestRows(questOut),
     };
   } catch (error) {
@@ -5777,39 +5755,6 @@ async function currentStatusSnapshot(id, maximumAgeMs = 5_000) {
       statusSnapshotReadState.set(id, { at: Date.now(), pending: null });
   }
   });
-}
-
-async function queryMapPlayerCount(mapName) {
-  const map = String(mapName ?? '').trim();
-  if (!map) return 0;
-  const now = Date.now();
-  const cached = mapPlayerCountCache.get(map);
-  if (cached && now - cached.at < 1000) return cached.value;
-  if (cached?.pending) return await cached.pending;
-  const pending = sql(
-    `SELECT COUNT(*) FROM \`char\` WHERE online=1 AND last_map='${escapeSql(map)}';`,
-  )
-    .then((output) => Number(output || 0))
-    .then((value) => {
-      mapPlayerCountCache.set(map, { at: Date.now(), value, pending: null });
-      return value;
-    })
-    .catch(() => {
-      const value = mapPlayerCountCache.get(map)?.value ?? 0;
-      mapPlayerCountCache.set(map, { at: Date.now(), value, pending: null });
-      return value;
-    });
-  mapPlayerCountCache.set(map, {
-    at: cached?.at ?? 0,
-    value: cached?.value ?? 0,
-    pending,
-  });
-  return await pending;
-}
-
-async function withMapPlayerCount(live) {
-  if (!live || !Object.hasOwn(live, 'map')) return live;
-  return { ...live, mapPlayerCount: await queryMapPlayerCount(live.map) };
 }
 
 // A SERVER_AGENT-owned character has no OpenKore worker text log, and the

@@ -75,6 +75,8 @@
     'derived.playerX': {cells: ['location', 'minimap']}, 'derived.playerY': {cells: ['location', 'minimap']},
     'derived.monsters': {cells: ['minimap']}, 'derived.players': {cells: ['minimap']},
     'derived.mapPlayerCount': {cells: ['minimap']},
+    // W-NEAR: the near reducer state (near-state.js); no cell reads it, the three fields above are computed from it.
+    'derived.near': {compare: 'meta'},
     'character.baseLevel': {cells: ['level', 'jobChange']}, 'character.jobLevel': {cells: ['level', 'jobChange']},
     'derived.baseLevel': {cells: ['level', 'jobChange']}, 'derived.jobLevel': {cells: ['level', 'jobChange']},
     'character.baseExp': {cells: ['level']}, 'character.jobExp': {cells: ['level']},
@@ -150,7 +152,7 @@
     sk: ['derived.skills'], // N-SKILL
     farm: ['kills', 'baseExpGained', 'jobExpGained'],
     kills: ['kills'],
-    near: ['derived.monsters', 'derived.players', 'derived.mapPlayerCount'], // F119
+    near: ['derived.near', 'derived.monsters', 'derived.players', 'derived.mapPlayerCount'], // F119 / W-NEAR
     notice: ['notice'], // restart-notice N-A / W-A
   });
 

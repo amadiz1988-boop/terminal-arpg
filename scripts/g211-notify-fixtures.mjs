@@ -121,7 +121,7 @@ export class FakeHub {
     if ((view.lost ?? 0) !== st.lost) head.lost = st.lost = view.lost ?? 0;
     const batches = [];
     let batch = { ...head };
-    const fits = (next) => JSON.stringify({ k: st.k + 1, ...next }).length <= this.nearBatchBytes;
+    const fits = (next) => bytes({ k: st.k + 1, ...next }) <= this.nearBatchBytes;
     for (const [key, value] of items) {
       const next = { ...batch, [key]: [...(batch[key] ?? []), value] };
       if (!fits(next) && Object.keys(batch).length) { batches.push(batch); batch = { [key]: [value] }; } else batch = next;

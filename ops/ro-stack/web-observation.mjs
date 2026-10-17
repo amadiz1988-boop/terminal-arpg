@@ -243,6 +243,9 @@ const liveFieldsByDomain = Object.freeze({
     'aspd',
     'monsters',
     'players',
+    // W-NEAR: the reducer state and the count travel with monsters/players (same S).
+    'near',
+    'mapPlayerCount',
     'supplyCycle',
   ]),
   events: Object.freeze(['taskEvents']),

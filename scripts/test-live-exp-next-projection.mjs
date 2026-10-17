@@ -34,7 +34,7 @@ function fixture({ next = [1000, 2000, 0, 0], oldSchema = false, failure = null 
   // G8L-211: currentCharacterLiveSnapshot is a projection of pushed relay frames (no SQL). The SQL read model that still
   // parses persistent_agent_live_character is replayed as written; the pushed leg is covered by its own test below.
   const functions = ['persistentAgentReadModelSchemaUnavailable', 'parseLiveCharacterRow',
-    'parseLiveInventoryRows', 'parseLiveSkillRows', 'parseLiveEntityRows', 'parseLiveQuestRows',
+    'parseLiveInventoryRows', 'parseLiveSkillRows', 'parseLiveQuestRows',
     'readServerAgentReadModel'].map((name) => actual(dashboard, name));
   functions.push(...['finiteNumber', 'expProgressText', 'expProgressDetail', 'setCharacterHeader'].map((name) => actual(app, name)));
   vm.runInContext(functions.join('\n'), context);

@@ -1641,7 +1641,7 @@ const liveFieldsByStateDomain = Object.freeze({
   combat: Object.freeze([
     'attack', 'attackBonus', 'matkMin', 'matkMax', 'def', 'defBonus',
     'mdef', 'mdefBonus', 'hit', 'flee', 'fleeBonus', 'critical', 'aspd',
-    'monsters', 'players', 'supplyCycle',
+    'monsters', 'players', 'near', 'mapPlayerCount', 'supplyCycle', // W-NEAR: one S, one domain
   ]),
   inventory: Object.freeze([
     'inventory', 'skills', 'skillAutomation', 'basicSkillLevel',
@@ -4875,8 +4875,6 @@ function paintMinimap(now) {
     };
     const route = Array.isArray(live.route) ? live.route : [];
     for (const step of route) point(step.x, step.y, 2, '#fff2a8');
-    for (const portal of live.portals ?? [])
-      point(portal.x ?? portal.pos?.x, portal.y ?? portal.pos?.y, 6, '#ff9854');
     for (const npc of live.npcs ?? [])
       point(npc.x ?? npc.pos?.x, npc.y ?? npc.pos?.y, 5, '#c873ff');
     if (minimapCombatObserved) {
@@ -8991,7 +8989,7 @@ function applyStateBody(incoming) {
   setCharacter(state.character, state.derived);
   if (statCommandQueue.length) void reconcilePendingStatCommands();
   renderMinimap(state.derived, {
-    combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
+    combatObserved: Array.isArray(state.derived?.players), // W-NEAR: sticky (every full writes near), not per packet
   });
   if (!incoming.partial) {
     renderOnboarding(
@@ -9080,7 +9078,7 @@ function applyGameEntryLeanState(incoming) {
   if (incoming.world) setServices(incoming.world);
   setCharacterHeader(state.character, state.derived);
   renderMinimap(state.derived, {
-    combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players'),
+    combatObserved: Array.isArray(state.derived?.players), // W-NEAR: sticky (every full writes near), not per packet
   });
   setMusicContext(state.character?.map);
   $('#game').dataset.hydrationState = 'first-playable';

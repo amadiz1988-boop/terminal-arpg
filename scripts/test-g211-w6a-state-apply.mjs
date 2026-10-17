@@ -419,8 +419,8 @@ test('row: removed paths (gone frame, patch del) dirty the cells of the deleted 
   client.handle('gone', {seq: 2, epoch: 'e1', cid: 7, r: 'NOT_RESIDENT'});
   assert.ok(Array.isArray(gone?.removed), 'ANCHOR:gone removed');
   const unknown = [], onUnknown = paths => unknown.push(...paths);
-  // W-NEAR: gone also empties near (players/monsters [] and count 0 where the model had none), so the minimap repaints.
-  expectCells(body(state, gone, {onUnknown}).dirty, ['afk', 'automation', 'supplyStage', 'minimap'], 'gone');
+  // W-NEAR: gone also writes the empty near; the start state's full already holds it empty, so no minimap here (WN-7 has points).
+  expectCells(body(state, gone, {onUnknown}).dirty, ['afk', 'automation', 'supplyStage'], 'gone');
   assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (gone)`);
   // Patch del through the real patchPartial: only the deleted path's cells.
   const del = paths => StateDelta.patchPartial({}, null, paths);

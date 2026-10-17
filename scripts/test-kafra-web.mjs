@@ -243,7 +243,7 @@ test('actual extended inventory reader consumes identity column and retains the 
   const raw = [4,10,501,5,0,1,1,0,0,0,0,Buffer.from(JSON.stringify(row.itemIdentity)).toString('hex')].join('\t');
   const read = runInNewContext(`(${fn('async function readServerAgentReadModel(')})`, {
     Number, JSON, Promise, parseLiveInventoryRows: parser, parseLiveCharacterRow: () => ({}),
-    parseLiveSkillRows: () => [], parseLiveEntityRows: () => [], parseLiveQuestRows: () => [],
+    parseLiveSkillRows: () => [], parseLiveQuestRows: () => [],
     decodeHexText: v => Buffer.from(v, 'hex').toString(), persistentAgentReadModelSchemaUnavailable: () => false,
     sql: async q => q.includes('FROM persistent_agent_live_inventory') ? raw : '' });
   const model = await read(7, true);

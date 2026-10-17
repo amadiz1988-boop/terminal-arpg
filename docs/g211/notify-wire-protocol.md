@@ -50,7 +50,7 @@ TAKEN 150119 3f2a9c1e-77b0-4d52-9a0e-5b1c6d0e8a11
 | `ts` | ms | Native send time, for latency measurement. |
 | `u` | `imm` \| `co` | Urgency (informational). |
 | `r` | string | Reason (e.g. `SUPPLY_MODE_ENTER`, `MAP`, `sub`, `snap`). |
-| `f` | object | Fields per DESIGN §3.1: `phase mode owner own rstate rev resident map x y hp[cur,max] sp[cur,max] zeny weight[cur,max] slots[cur,max] supply{item,amount,required,reason} cycles{supply,death} dead respawning inv{gen,d[]}`, plus `stats` and `equip` (see "Delta fields the client applies"). Inventory `d` merges by slot `i`; `n=0` removes the slot. Other objects merge one level; arrays and scalars replace. |
+| `f` | object | Fields per DESIGN §3.1: `phase mode owner own rstate rev resident map x y hp[cur,max] sp[cur,max] zeny weight[cur,max] slots[cur,max] supply{item,amount,required,reason} cycles{supply,death} dead respawning inv{gen,d[]} near{k,r,u,m,p,dm,dp,lost}`, plus `stats` and `equip` (see "Delta fields the client applies"). Inventory `d` merges by slot `i`; `n=0` removes the slot. Other objects merge one level; arrays and scalars replace. |
 
 ### One active web connection per character (TAKEN)
 
@@ -120,6 +120,43 @@ inventoryGeneration on every retained item. equipTarget is the catalog equip mas
 items, max 16); `StateDelta.nativeEquipment` turns it into the `/api/state` `equipment` shape (replaces it), taking the
 identity of the bag slot worn at exactly pos. The 補給中 1.5 s minimum is purely a label: the data
 of the next state (HP, zeny, ...) is applied immediately.
+
+### Nearby (`near`, I-35 W-NEAR; nearby DESIGN v4 §3)
+
+Native field group `NEARBY`, key `near`: monsters and players around the character, only for a subscribed (watched)
+character. Native samples it in memory in the existing 100 ms notify tick (flow `nearby_pass`, below) and sends only what
+changed. One `near` value is one batch of ops (every key optional):
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `k` | int | Batch serial per character (+1), so equal ops are never coalesced away; not stored. |
+| `r` | 1 | Reset: clear, then apply. Every Native full carries it (`{k,r:1,u[,lost]}`); not stored. |
+| `u` | int | Map player count (`users_pvp`), sent when it changed. |
+| `m` | `[[id,mobId,x,y,eng],...]` | Monsters added/changed (upsert by id); `eng` 0/1 (engaged with this character). |
+| `p` | `[[cid,x,y,"name",fl],...]` or `[[cid,x,y],...]` | Players added/changed. 5 cells the first time since the last `r` or when the name changed; a move alone is 3 cells (name kept). `fl` bit0 = party member (0 for now). |
+| `dm` / `dp` | `[id,...]` | Left the radius, died, logged out, became invisible, or pushed out of the cap. |
+| `lost` | int | Candidates over the cap (48) that were cut; sent when it changed, `lost:0` included. Logged only, never on screen. |
+
+- Apply order: `r` -> `dm`/`dp` -> `m`/`p` -> `u` -> `lost`. Unknown keys and extra tuple cells are ignored.
+- Every full (whatever its reason: SUB, map change, same-map teleport, SNAP, re-baseline) resets the Native NearDiff:
+  the full carries `{k,r:1,u}` and the entities follow as continuation deltas, every `p` row 5 cells until the next `r`.
+- State (relay mirror, read model `derived.near`, browser `derived.near`): `S = {u, lost, m:[[id,mobId,x,y,eng]], p:[[cid,x,y,name,fl]]}`,
+  exactly these 4 keys, `p` always 5 cells, at most one row per id, at most 48 rows, array order = last updated last. S is
+  itself a valid op, so an SSE full carrying the mirror S decodes like the Native ops (one reducer: `dashboard/near-state.js`).
+- Results: any full starts from empty (a full without `near` clears it, like `gone`); a delta without `near` leaves it;
+  `m:[]`/`p:[]` in a delta is no upsert (only `r` or `dm`/`dp` clear); `near:null` or a non-object clears it (Native never sends it).
+- `derived.monsters` / `derived.players` / `derived.mapPlayerCount` are always computed from the same S as `derived.near`.
+
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `NEAR_CAP` | 48 | Monsters + players in one state (Native `NEARBY_CAP`). |
+| `NEAR_BATCH_MAX_BYTES` | 2048 | One Native batch: the serialized `near` value of one frame (full `{k,r,u}`, each continuation, each delta). Native cuts at `nearby_value_bytes=700`. |
+| `NEAR_STATE_MAX_BYTES` | 4096 | The whole state S an SSE full carries (48 long Chinese names stay under it); not a batch. |
+
+Native timed flow `nearby_pass` (control decision 2026-10-18: in-memory sampling is not polling): runs inside the existing
+map 100 ms tick after `flush()`, no timer or thread of its own; only owners (watched characters); each owner at most once
+per 500 ms; at most 256 scans per pass (full rescans count); 0 SQL, 0 API; no watcher = 0 entries; only changes are sent;
+per-pass time budget `nearby_tick_budget_us=5000` (provisional). The Web side adds no route, SSE event, fetch or timer.
 
 ### Liveness
 

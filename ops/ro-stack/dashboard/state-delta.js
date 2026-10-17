@@ -138,6 +138,13 @@
     }
     if (Array.isArray(f.equip))
       out.equipment = nativeEquipment(f.equip, out.inventory ?? previous?.inventory);
+    // W-NEAR (I-35): near is one shared reducer (near-state.js, loaded before this file). Any full starts from empty, with
+    // or without near (an older Native sends none: no old point stays); a delta without near leaves it alone.
+    const near = root.NearState;
+    if (near && (full || f.near !== undefined)) {
+      derived.near = near.mergeNear(full ? null : previous?.derived?.near, f.near);
+      Object.assign(derived, near.nearDerived(derived.near));
+    }
     return out;
   }
 
@@ -384,6 +391,8 @@
           goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
           const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false, partial: true,
             removed: [['ownership'], ['automationControllerEpoch']] };
+          // W-NEAR: gone empties near (empty state, [] and 0; not removed paths), like a full without near.
+          if (root.NearState) Object.assign(offline.derived, { near: root.NearState.emptyNear() }, root.NearState.nearDerived(null));
           remember(offline); apply(offline, { type, seq: last });
           return 'gone';
         }

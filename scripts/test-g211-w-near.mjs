@@ -47,7 +47,7 @@ function hubPage({view, f} = {}) {
   feed();
   return {...pipe, ctx, page, feed, derived: () => page.state()?.derived};
 }
-const ids = list => (list ?? []).map(entry => entry.id);
+const ids = list => plain((list ?? []).map(entry => entry.id));
 
 test('WN-4 full resets, continuation and delta upsert; a POSITION-only delta keeps players; a 3-cell player keeps its name', () => {
   const h = hubPage({view: {u: 3, m: [mob(5, 10, 11), mob(6, 12, 13, 1)], p: [pc(150070, 14, 15, '旅人')]}});
@@ -64,7 +64,7 @@ test('WN-4 full resets, continuation and delta upsert; a POSITION-only delta kee
   h.feed();
   assert.equal(h.derived().playerX, 101);
   assert.deepEqual(ids(h.derived().players), [150070], 'a POSITION-only delta does not clear the players');
-  assert.deepEqual(ids(h.derived().monsters), [5, 6]);
+  assert.deepEqual(ids(h.derived().monsters), [6, 5], 'both monsters stay (the upserted one last)');
   h.close();
 });
 
@@ -76,7 +76,7 @@ test('WN-4 gone empties near (arrays and 0, not null) without a removed path; a 
   const gone = h.page.applied.find(partial => partial.derived?.runtimePhase === 'OFFLINE');
   assert.ok(gone, 'ANCHOR:gone projection');
   assert.ok(!(gone.removed ?? []).some(path => ['near', 'monsters', 'players', 'mapPlayerCount'].includes(path.at(-1))), 'near is not removed, it is emptied');
-  assert.deepEqual([plain(h.derived().near), h.derived().monsters, h.derived().players, h.derived().mapPlayerCount], [EMPTY, [], [], 0]);
+  assert.deepEqual(plain([h.derived().near, h.derived().monsters, h.derived().players, h.derived().mapPlayerCount]), [EMPTY, [], [], 0]);
   h.close();
   // A Native that sends no near (older build / rolled back): the next full clears what an older near drew.
   const old = hubPage({view: {u: 2, m: [mob(5)], p: [pc(150070)]}});
@@ -84,7 +84,7 @@ test('WN-4 gone empties near (arrays and 0, not null) without a removed path; a 
   old.hub.teleport(7, {map: 'prt_fild09', x: 50, y: 50});
   old.feed();
   assert.equal(old.native.at(-1).f.near, undefined, 'ANCHOR:full without near');
-  assert.deepEqual([plain(old.derived().near), old.derived().monsters, old.derived().players, old.derived().mapPlayerCount], [EMPTY, [], [], 0]);
+  assert.deepEqual(plain([old.derived().near, old.derived().monsters, old.derived().players, old.derived().mapPlayerCount]), [EMPTY, [], [], 0]);
   old.close();
 });
 
@@ -93,7 +93,7 @@ test('WN-4 a full for another character starts from empty (0 points of the previ
   assert.equal(h.derived().monsters?.length, 1, 'ANCHOR:monsters before the switch');
   h.page.handle('full', {v: 1, t: 'full', cid: 8, epoch: 'e1', seq: 1, f: {phase: 'IDLE', map: 'prontera', x: 1, y: 1}});
   assert.equal(h.page.state().character.charId, 8);
-  assert.deepEqual([h.derived().monsters, h.derived().players, h.derived().mapPlayerCount], [[], [], 0]);
+  assert.deepEqual(plain([h.derived().monsters, h.derived().players, h.derived().mapPlayerCount]), [[], [], 0]);
   h.close();
 });
 

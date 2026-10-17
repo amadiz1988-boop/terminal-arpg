@@ -4,6 +4,9 @@
 // docs/g211/notify-wire-protocol.md. The transport is an interface
 // (start/stop/subscribe/unsubscribe/requestSnapshot/onEvent/onState) so Redis can replace TCP.
 import { connect as netConnect } from 'node:net';
+import './dashboard/near-state.js';
+// W-NEAR: the browser's near reducer, captured at import (the mirror holds the near STATE, never the last op).
+const { mergeNear } = globalThis.NearState;
 
 export const WIRE_EVENT_PREFIX = 'PA_EVT_V1 ';
 const MAX_LINE_BYTES = 64 * 1024;
@@ -11,7 +14,8 @@ const MAX_LINE_BYTES = 64 * 1024;
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
 
 // Inventory d contains changed slots, each the whole slot (Native item_json: i/id/n always, other fields absent = 0),
-// so a slot replaces the mirrored one; other objects merge one level and scalars/arrays replace.
+// so a slot replaces the mirrored one; near goes through the shared reducer (near-state.js); other objects merge one
+// level and scalars/arrays replace.
 export function mergeFields(base, patch) {
   const result = { ...(base ?? {}) };
   for (const [key, value] of Object.entries(patch ?? {})) {
@@ -23,7 +27,8 @@ export function mergeFields(base, patch) {
         else slots.set(slot, item);
       }
       result.inv = { ...result.inv, ...value, d: [...slots.values()] };
-    } else result[key] = isObject(value) && isObject(result[key]) ? { ...result[key], ...value } : value;
+    } else if (key === 'near') result.near = mergeNear(result.near, value);
+    else result[key] = isObject(value) && isObject(result[key]) ? { ...result[key], ...value } : value;
   }
   return result;
 }
@@ -445,13 +450,14 @@ export class PaNotifyRelay {
       if (channel.epoch === event.epoch && (event.seq < channel.seq || (channel.gone && event.seq === channel.seq))) { this.metrics.dropped += 1; return; }
       channel.epoch = event.epoch;
       channel.seq = event.seq;
-      channel.f = { ...event.f };
+      // A full is the whole set: near starts from empty (a full without near clears it), stored as the state S.
+      channel.f = { ...event.f, near: mergeNear(null, event.f.near) };
       channel.awaitingFull = false;
       channel.gone = false;
       if (channel.retry) { this.clearTimer(channel.retry); channel.retry = null; }
       channel.updatedAt = now;
-      channel.changedAt = Object.fromEntries(Object.keys(event.f).map(key => [key, now]));
-      channel.sentAt = Object.fromEntries(Object.keys(event.f).map(key => [key, sent]));
+      channel.changedAt = Object.fromEntries(Object.keys(channel.f).map(key => [key, now]));
+      channel.sentAt = Object.fromEntries(Object.keys(channel.f).map(key => [key, sent]));
       channel.ring = [];
       this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt });
       return;
@@ -485,7 +491,8 @@ export class PaNotifyRelay {
       this.resync(channel, 'gap', channel.seq + 1, event.seq);
       return;
     }
-    for (const key of Object.keys(event.f)) if (JSON.stringify(channel.f?.[key]) !== JSON.stringify(event.f[key])) { (channel.changedAt ??= {})[key] = now; (channel.sentAt ??= {})[key] = sent; }
+    // Native sends near only when it changed, and the mirror holds the state, not the op: no string compare for it.
+    for (const key of Object.keys(event.f)) if (key === 'near' || JSON.stringify(channel.f?.[key]) !== JSON.stringify(event.f[key])) { (channel.changedAt ??= {})[key] = now; (channel.sentAt ??= {})[key] = sent; }
     channel.f = mergeFields(channel.f, event.f);
     channel.seq = event.seq;
     channel.updatedAt = now;

@@ -66,7 +66,6 @@ async function state(snapshot = base, { active = true, available = true,
     readGrindTarget: async () => ({}),
     withStatDomainSnapshot: (_id, value) => value,
     tracedCharacterProjection: async (_key, load) => load(),
-    withMapPlayerCount: async (value) => value,
     logProjectionSummary: () => ({ kills: 999 }),
     mergeLiveInventory: () => [], liveEquipment: () => [],
     // G8L-211: /api/state is push-fed. The cache read and the native farm stats come from the
