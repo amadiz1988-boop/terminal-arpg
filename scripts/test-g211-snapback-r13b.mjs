@@ -74,7 +74,6 @@ const retryTimers = (h) => [h.timers.at(-1)];
 
 const triggers = {
   'EventSource error': (h) => h.streams.at(-1).onerror(),
-  gone: (h) => h.fire('gone', GONE),
   'silent stream (no heartbeat for two intervals)': (h) => { h.startPolling(); h.clock.now += 40_000; h.c.intervalFn(); },
 };
 
@@ -87,6 +86,21 @@ test('waiting: degraded preserves interaction and shown values with one deadline
   assert.equal(h.c.lastState.character.charId, 7);
   assert.deepEqual(h.refreshes, []);
   assert.equal(h.live().length, 1);
+});
+
+// G8L-211 W3a: a Native gone (character not resident) is not a drop (the stream is live); it shows offline, never locks.
+test('waiting: gone keeps the stream and interaction, arms no timer and reads nothing', () => {
+  const h = fixture(); h.fire('full', FULL); h.refreshes.length = 0;
+  const timers = h.live().length;
+  h.fire('gone', GONE);
+  assert.equal(lockHidden(h), true, 'no lock overlay');
+  assert.ok(h.bodyChildren.every(n => !n.inert));
+  assert.equal(h.streams.length, 1);
+  assert.equal(h.streams.at(-1).readyState, 1);
+  assert.equal(h.c.stateDeltaClient.goneReason(), 'NOT_RESIDENT');
+  assert.equal(h.el('#game').dataset.characterPresence, 'waiting');
+  assert.deepEqual(h.refreshes, []);
+  assert.equal(h.live().length, timers, 'no retry or deadline timer');
 });
 
 for (const [name, trigger] of Object.entries(triggers)) {

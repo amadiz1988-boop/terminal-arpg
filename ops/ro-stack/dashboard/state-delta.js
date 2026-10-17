@@ -237,7 +237,7 @@
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
-    let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, hot = null, trusted = false, version = 0, positionVersion = 0, positionAt = null;
+    let epoch = null, last = 0, supplyCycles = null, sawSupplyPhase = false, cid = null, gone = false, goneReason = null, hot = null, trusted = false, version = 0, positionVersion = 0, positionAt = null;
     const remember = (partial, reset = false) => {
       version += 1;
       if (reset || partial.character?.map !== undefined || partial.character?.x !== undefined || partial.character?.y !== undefined || partial.derived?.map !== undefined) positionVersion += 1;
@@ -273,6 +273,8 @@
       suspend() { trusted = false; },
       // True once a full gave this client its baseline; a healthy connection alone does not mean the hot data is current.
       hasFull: () => epoch !== null,
+      // Why the character is not resident since the last gone (Native r: NOT_RESIDENT / FORGET), null once a full arrived.
+      goneReason: () => (gone ? goneReason : null),
       version: () => version,
       adoptPosition(position) { adoptPosition(position?.map ?? hot?.derived?.map, position?.x, position?.y, Number(position?.updatedAt)); },
       positionVersion: () => positionVersion,
@@ -305,7 +307,7 @@
           const sameMap = data.f?.map === undefined || data.f.map === shown?.map;
           const keep = positionAt !== null && cid === data.cid && epoch === data.epoch && sameMap && !(pt >= positionAt) && Number.isFinite(Number(shown?.playerX));
           const keptPosition = keep ? { map: shown.map, x: shown.playerX, y: shown.playerY, at: positionAt, version: positionVersion } : null;
-          gone = false; trusted = true;
+          gone = false; goneReason = null; trusted = true;
           epoch = data.epoch;
           last = data.seq;
           cid = data.cid;
@@ -328,13 +330,23 @@
           if (!Number.isSafeInteger(data.seq) || typeof data.epoch !== 'string') return 'ignored';
           if (epoch === data.epoch && data.seq <= last) return 'dup';
           epoch = data.epoch; last = data.seq; cid = data.cid; gone = true; trusted = true;
+          goneReason = typeof data.r === 'string' && data.r ? data.r : 'NOT_RESIDENT';
           const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false, partial: true,
             removed: [['ownership'], ['automationControllerEpoch']] };
           remember(offline); apply(offline, { type, seq: last });
           return 'gone';
         }
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
-        if (gone) return 'wait';
+        if (gone) {
+          // Logout: Native closes with the final PHASE (r=RELEASED, resident:false) as the next seq after gone NOT_RESIDENT.
+          // It is applied and the character stays offline; anything else waits for the full Native sends once resident.
+          if (type !== 'delta' || data.epoch !== epoch || data.seq !== last + 1 || (data.cid !== undefined && data.cid !== cid)) return 'wait';
+          last = data.seq;
+          const projected = project(data.f ?? {}, cid, getState(), false, epoch);
+          projected.derived.runtimePhase = 'OFFLINE'; projected.running = false;
+          remember(projected); apply(projected, { type, seq: last });
+          return 'applied';
+        }
         // RESERVED (Native #55 contract pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta pushed on its
         // own. TODO(#55): event name and shape are a placeholder. It follows the position freshness rules (acceptsPosition /
         // positionAt): a sample older than the newest position already shown never moves the character back.
@@ -433,7 +445,7 @@
     };
   }
 
-  // The push stream dropped (error/close/gone/degraded): the screen is locked until a full arrives again. Tracks the current
+  // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again. Tracks the current
   // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
   // `down`/`upAt` mirror createResubscriber (which is told the same events: lost() with start() or closed(), restored()/resume()
   // with reset()), so the count knows whether the try scheduled after a drop is the uncounted immediate one.

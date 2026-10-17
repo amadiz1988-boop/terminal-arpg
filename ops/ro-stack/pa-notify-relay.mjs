@@ -359,7 +359,7 @@ export class PaNotifyRelay {
 
   terminal(characterId) {
     const channel = this.channels.get(characterId);
-    return channel?.gone ? { type: 'gone', cid: characterId, epoch: channel.epoch, seq: channel.seq } : null;
+    return channel?.gone ? { type: 'gone', cid: characterId, epoch: channel.epoch, seq: channel.seq, r: channel.goneReason } : null;
   }
 
   // Events after lastSeq for the same epoch, [] when current, null when the ring cannot bridge it.
@@ -399,12 +399,14 @@ export class PaNotifyRelay {
     this.emit({ type: 'resync', cid: channel.cid, epoch: channel.epoch, expected, got, reason });
   }
 
-  // The character left the map-server: nothing to mirror until the hub sends a full again.
+  // The character is not on the map-server: nothing to mirror until the hub sends a full again (Native sends it by itself
+  // once the character is resident). r tells the browser why: NOT_RESIDENT (not loaded yet) or FORGET (it left).
   handleGone(channel, event) {
     if (channel.epoch === event.epoch && event.seq <= channel.seq) { this.metrics.dropped += 1; return; }
     this.metrics.events += 1;
-    Object.assign(channel, { awaitingFull: true, gone: true, epoch: event.epoch, seq: event.seq, f: null, ring: [] });
-    this.emit({ type: 'gone', cid: channel.cid, epoch: event.epoch, seq: event.seq });
+    const r = typeof event.r === 'string' && event.r ? event.r : undefined;
+    Object.assign(channel, { awaitingFull: true, gone: true, goneReason: r, epoch: event.epoch, seq: event.seq, f: null, ring: [] });
+    this.emit({ type: 'gone', cid: channel.cid, epoch: event.epoch, seq: event.seq, r });
   }
 
   handle(event) {
@@ -447,7 +449,17 @@ export class PaNotifyRelay {
       this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt });
       return;
     }
-    if (channel.gone) { this.metrics.dropped += 1; return; }
+    if (channel.gone) {
+      // Logout: Native sends gone NOT_RESIDENT, the closing PHASE as the next seq (r=RELEASED, resident:false), then gone
+      // FORGET. That next-seq delta is forwarded as it is; the mirror stays empty (a full is still awaited). A gap, a
+      // duplicate or another epoch waits for the full as before.
+      if (event.t === 'delta' && event.epoch === channel.epoch && event.seq === channel.seq + 1) {
+        channel.seq = event.seq;
+        this.emit({ type: 'delta', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, u: event.u, r: event.r, f: event.f });
+        return;
+      }
+      this.metrics.dropped += 1; return;
+    }
     if (channel.epoch === null) { this.metrics.dropped += 1; return; }
     if (event.epoch !== channel.epoch) {
       this.metrics.resets += 1;

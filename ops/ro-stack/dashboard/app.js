@@ -5272,6 +5272,18 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       stateDeltaClient?.handle('heartbeat', JSON.parse(event.data));
     } catch {}
   });
+  // A Native gone is not a disconnect: the stream is live and Native answered that the character is not on the map-server
+  // (NOT_RESIDENT: not loaded yet / map-server restarting; FORGET: logged out). Like roBrowser waiting for its map data: no
+  // lock, no resubscribe, no timer and no read; Native sends the full by itself once the character is resident, and that
+  // full ends the state. No deadline (only the character is waited on); the player can log the character in, pick another
+  // or leave. Only the stream closing (onerror) or a takeover is a disconnect.
+  const presenceNotices = { waiting: '角色目前不在線上，等待角色上線後自動更新', offline: '角色已下線，重新上線後自動更新' };
+  const showPresence = (presence) => {
+    const game = $('#game'), notice = $('#automationNotice'), shown = presenceNotices[game?.dataset?.characterPresence];
+    if (game?.dataset) game.dataset.characterPresence = presence ?? '';
+    if (presence && notice) notice.textContent = presenceNotices[presence];
+    else if (shown && notice?.textContent === shown) notice.textContent = '';
+  };
   for (const type of ['full', 'delta', 'resync', 'gone'])
     stream.addEventListener(type, (event) => {
       if (stateStream !== stream || stateStreamSession.isTaken() || (type === 'full' && stateStreamWaiting.expireIfDue())) return;
@@ -5295,10 +5307,10 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
       if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
-      if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
-      else if (type === 'gone' && stateStream === stream) {
-        closeStateStream();
-        connectionDropped();
+      if (validFull) { connectionLock?.restored(); showPresence(null); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
+      else if (type === 'gone' && result === 'gone' && stateStream === stream) {
+        stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();
+        showPresence(data.r === 'FORGET' ? 'offline' : 'waiting');
       }
     });
   stream.addEventListener('patch', (event) => {

@@ -1,6 +1,6 @@
 // Standalone service pages share the Dashboard's push protocol and recovery rules.
 import './state-delta.js';
-export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {},
+export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {}, onGone = () => {},
   onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.EventSource,
   documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
   newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now()} = {}) {
@@ -41,7 +41,9 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
     listen('command', data => stateDelta.commands.deliver(data));
     listen('mail', onMail);
     listen('service', data => {if (data.command) stateDelta.commands.deliver(data); onService(data);});
-    for (const type of ['gone', 'degraded', 'reject']) listen(type, lost);
+    // Native gone (character not resident / logged out) is not a disconnect: the stream stays, Native sends the full itself.
+    listen('gone', data => {if (client.handle('gone', data) === 'gone') {session.accepted(); retry.reset(); lock.restored(); onGone(data.r);}});
+    for (const type of ['degraded', 'reject']) listen(type, lost);
     listen('taken', taken);
     current.onerror = () => {if (stream === current) lost();};
   }

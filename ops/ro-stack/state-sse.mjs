@@ -432,7 +432,8 @@ export class StateSseBroker {
           // While a full is pending the mirror seq is ahead of the client's; leave it out so no spurious tail-gap reconnect.
           const mirror = viewer.delta && !viewer.wantFull ? this.relay.mirror(viewer.characterId) : null;
           // A pushed viewer is vouched for by the live hub mirror (no periodic reload keeps lastSuccessAt fresh).
-          const pushed = viewer.delta && this.relay?.healthy && mirror;
+          // So is a viewer whose character is not resident (gone): Native answered and sends the full itself later.
+          const pushed = viewer.delta && this.relay?.healthy && (mirror || viewer.gone);
           const vouched = pushed || now - viewer.lastSuccessAt < 3 * Math.max(this.refreshMs, this.settings.safetyNetMs);
           if (vouched && !viewer.congested && !viewer.degraded) {
             try { this.write(viewer, heartbeatFrame(now, mirror)); } catch { this.metrics.staleClosed += 1; this.close(viewer); }
