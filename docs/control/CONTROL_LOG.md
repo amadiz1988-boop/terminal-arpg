@@ -1,3 +1,14 @@
+## 2026-10-17 19:53 +08:00 | 中止（DEPLOY STOPPED，未換檔）| G8L-211 安靜時段 window1 項目 2 dashboard-service.ps1 → main cae10dbe（P-WAKE）
+- 不確定事項：g211-p-equip 測試 run 預計何時結束未確認；其 claude 工作（PID 39620，18:26 起）持續重跑 node run.mjs live-after，每輪自起一套測試 runtime。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-window1-item2；Linear START f63ebaf0（中控）；本 run 未呼叫 Linear。項目 1 已 PASS（control-log b10ea3ab）。DEPLOY START 未寫入（停在第 3 步）。
+- 已完成（第 1～2、4 步準備）：正式 PROD\ops\ro-stack\dashboard-service.ps1 SHA256 a1b25db3（LF，296 行）＝基準 870706bd／569d58a9 同檔；候選＝git show cae10dbe（＝origin/main 同檔，3e8f06e1，LF，可解析），差異只有 PERSISTENT_AGENT_WAKE_PORT 設定／還原 4 行；stack.config PersistentAgentWakePort=39110，正式 map 37496 已聽 UDP 39110；正式 command-wakeup.mjs 已讀此變數。備份 item2\prev\ops\ro-stack\dashboard-service.ps1（a1b25db3）。候選 item2\dashboard-service.ps1.candidate。
+- 部署前量測（is_test 150111，世界地圖傳送 cost 0，間隔 62 秒避開 60 秒冷卻）：DB 建立→ACCEPTED 1579／1642／1176 ms（另 19:47 單次 2007 ms、19:39 smoke 3240 ms）。證據 item2\measure-pre.json。
+- 第 3 步：19:40:53 Inventory＝SINGLE_RUNTIME_OK；19:51:21 重跑＝UNAUTHORIZED_RATHENA_RUNTIME：E:\codex-task-data\g211-p-equip\run-20261017\runtime\ login 43696（19:50:00）／char 24472／map 33860（埠 49310～49313），父 python 24592 ← node run.mjs live-after 35272。依規則停報，未停任何程序。
+- 現況：正式 dashboard-service.ps1 未換（a1b25db3），Dashboard 26448 未重啟、8788 仍 26448；map 37496（dfe1c490）、char 33516、login 27296 未動。
+- 另列觀察（不屬本項）：headless 進遊戲偶發 /api/state?view=entry 回 pushPending，app.js 顯示「最小遊戲狀態尚未就緒」且不重試；重新整理即正常。
+- 部署：未執行。測試：只做部署前量測。
+- 下一步：中控讓 P-EQUIP 工作暫停派測試 runtime（或等其結束）後重派項目 2；重派可直接用已備好的候選、備份與部署前量測。待決策：部署窗口與測試 runtime 排程衝突。
+
 ## 2026-10-17 19:43:36 (UTC+8) G8L-211 MERGE RESULT Web PR #248 MERGED → main 61c7572175f3070fe083eeaad1ebb9c66d3142b5
 
 head 569d27c4（--match-head-commit）。未部署；Web 鏈上線閘門 I-21 解除（尚需 P-EQUIP、W2、整合預演）。
