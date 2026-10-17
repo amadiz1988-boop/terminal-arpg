@@ -74,6 +74,8 @@ test('values: a tracked function handed away is a row; a property name, typeof, 
   has("const Obs = globalThis.MutationObserver;", 'client-call', 'alias::');
   lacks('x.setTimeout = 1; y.refresh(); typeof fetch;', 'client-timer', 'alias::');
   lacks('const o = { refresh: () => 1 };', 'client-timer', 'trigger-ref::');
+  lacks('if (!window.MutationObserver) none(); if (globalThis.fetch === undefined) none();', 'client-call', 'alias::');
+  has('use(window.MutationObserver);', 'client-call', 'alias::');
   lacks("const o = { requestAnimationFrame: (...a) => 1 };", 'client-timer', 'alias::');
   assert.equal(keys('const O = globalThis.MutationObserver;\nif (!O) stop();\nif (O === x) stop();').filter((k) => k.includes('alias::')).length, 1, 'only the definition, not the presence tests');
 });

@@ -1,44 +1,55 @@
 #!/usr/bin/env node
-// G8L-211 P-GUARD: every route, front-end fetch/EventSource/timer, SSE event, relay frame, UDP datagram and Native frame
-// must be listed in docs/g211/flow-registry.json. A new one that is not listed fails CI (UNREGISTERED_FLOW); a listed one
-// whose code is gone fails too (STALE_REGISTRY). Keys are "file + code text", never line numbers. Rules: docs/g211/flow-registry.md.
+// G8L-211 P-GUARD: every route, front-end fetch/EventSource/timer/trigger, SSE event, relay frame, UDP datagram and Native
+// frame must be listed in docs/g211/flow-registry.json. A new one that is not listed fails CI (UNREGISTERED_FLOW); a listed
+// one whose code is gone fails too (STALE_REGISTRY). Keys are "file + code text", never line numbers. Rules: docs/g211/flow-registry.md.
+// Two layers: this static one reads calls, timers, triggers, aliases and loops on the TypeScript AST (scripts/flow-ast.mjs)
+// with the name lists of the registry's `rules`; the runtime one (scripts/g211-flow-probe.mjs, page fixture
+// scripts/g211-page-fixture.mjs) runs the page idle and fails a repeated read whatever way it was written.
 // A false positive goes in the registry `allow` list (reason + G8L id each, and the count may never exceed LIMITS.allowMax) -
 // there is no wildcard skip. Native frames are read from NATIVE_REPO (git ref NATIVE_REF, default origin/main); unset = skipped with a warning.
 // Also: SSE events must pair (sent <-> listened, Native aux type <-> Native producer) or carry orphan:"reason", and every
-// /api/internal route sits behind a loopback helper that rejects tunnelled (cf-*) requests (internal-guard).
+// /api/internal route sits behind a loopback helper that rejects tunnelled (cf-*) requests and decides on its answer.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TIMEOUT_POLL_BODY, callBody } from './check-no-state-polling.mjs';
+import { astEntries, guardDecides, internalRouteHandlers, lineAt, normalizePath, parseScript, sseTextSends, subRouteEntries } from './flow-ast.mjs';
+import { validateRuntime } from './g211-flow-probe.mjs';
 
 export const REGISTRY_PATH = 'docs/g211/flow-registry.json';
 export const SERVER_ENTRY = 'ops/ro-stack/dashboard.mjs';
 export const CLIENT_ROOT = 'ops/ro-stack/dashboard';
 // Ceilings live here, not in the registry, so raising one shows up in review. Both may only go down: the CLI run also fails
 // when UNTRIAGED is below the ceiling (lower it), and the unit test pins the ceiling this guard shipped with.
-export const LIMITS = Object.freeze({ untriagedMax: 328, allowMax: 0, flowsWithoutEntriesMax: 85 });
-// What this guard does not see yet. Every run prints each as a WARN; one past `until` fails (KNOWN_GAP_EXPIRED).
-// docs/g211/flow-registry.md lists the same ids.
+export const LIMITS = Object.freeze({ untriagedMax: 328, allowMax: 0, flowsWithoutEntriesMax: 79 });
+// What this guard does not see yet. Every run prints each as a WARN; one past `until` fails (KNOWN_GAP_EXPIRED). Each has an
+// owner. The unit test compares this list with origin/main's: an `until` may only move earlier, a gap may only leave by
+// moving to FIXED_GAPS with the test that proves it (docs/g211/flow-registry.md lists the same ids).
 export const KNOWN_GAPS = Object.freeze([
-  { id: 'GAP-1', text: "indirect or computed calls (window['fe'+'tch'](), globalThis[name](), Reflect.apply, eval/new Function) are not seen" },
-  { id: 'GAP-2', text: 'server-timer sql/needsViewer columns (sql>0 without a viewer -> FAIL) are not checked yet; G8L-211 follow-up', until: '2026-11-30' },
-  { id: 'GAP-3', text: 'internal-guard is a heuristic: a guard result kept in a variable and never checked passes; only the route\'s first 6 lines are read' },
-  { id: 'GAP-4', text: 'only the whole-state loaders and network wrappers are followed as values; another function handed to a plain DOM event (click, input...) is not a flow row' },
+  { id: 'GAP-1', owner: 'G8L-211 P-GUARD', until: '2026-11-30', text: 'a global object handed away as a plain value and read by a computed name elsewhere (Object.getOwnPropertyDescriptor(window, k)) or code fetched as text: the runtime layer sees it when that code runs' },
+  { id: 'GAP-2', owner: 'G8L-211 P-GUARD', until: '2026-11-30', text: 'server-timer sql/needsViewer columns (sql>0 without a viewer -> FAIL) are not checked statically; the runtime layer checks server-timer SQL in node tests (SERVER_TIMER_SQL); G8L-211 follow-up' },
+  { id: 'GAP-3', owner: 'G8L-211 P-GUARD', until: '2026-11-30', text: 'internal-guard knows a loopback helper by its name (*loopback*Request / *local*Request); a route outside an if (switch/case, a lookup table) is read by its first 6 lines' },
+  { id: 'GAP-4', owner: 'G8L-211 P-GUARD', until: '2026-11-30', text: 'a function other than a whole-state loader or network wrapper handed to a user DOM event (click, input...) is not a flow row (user actions are allowed reads; the runtime layer counts what they cause)' },
 ]);
+// A gap that is closed: it leaves KNOWN_GAPS only through here, naming the unit test that now fails its sample.
+export const FIXED_GAPS = Object.freeze([]);
 // Owned here, not by the registry (a registry `exclude` fails). A file that production code imports is scanned anyway.
 export const DEFAULT_EXCLUDE = Object.freeze([
   '(^|/)test-[^/]*$', '\\.test\\.mjs$', '(^|/)tests/', '(^|/)krm-[^/]*$', '(^|/)deploy[^/]*(/|$)', '(^|/)dev-console/', '/poc/[^/]+/preview-server\\.mjs$',
 ]);
-// Network wrappers and the whole-state loaders (F017 refresh family): every call site is a registered flow. The registry
-// `wrappers` list can only add names.
-export const LOADERS = Object.freeze(['refresh', 'refreshOnce', 'refreshState', 'loadState', 'pollState', 'loadGameEntryLeanState']);
-export const DEFAULT_WRAPPERS = Object.freeze(['api', 'request', 'post', 'stateFetch', 'serviceRequest', 'requestJson', ...LOADERS]);
-// Page lifecycle and cross-context events: a listener (addEventListener or an on-property) is a trigger - hooking a loader
-// to one is the "refetch on focus" pattern. So is an observer or a channel: its callback runs when something else happens.
-const LIFECYCLE_EVENTS = ['focus', 'visibilitychange', 'pageshow', 'pagehide', 'online', 'offline', 'storage', 'message', 'messageerror', 'popstate', 'hashchange'];
-const TRIGGER_CONSTRUCTORS = ['IntersectionObserver', 'MutationObserver', 'ResizeObserver', 'PerformanceObserver', 'ReportingObserver', 'BroadcastChannel', 'MessageChannel', 'Worker', 'SharedWorker'];
-const CLIENT_TIMERS = ['setInterval', 'setTimeout', 'requestAnimationFrame', 'requestIdleCallback', 'AbortSignal\\.timeout', 'scheduler\\.postTask', 'scheduler\\.wait'];
+// The name lists both layers use live in the registry `rules` (one copy of the data). Each must be there; the unit test lets
+// a list only grow compared with origin/main. DOM_EVENTS below stays here: adding a name to it would hide an SSE listen.
+export const RULE_LISTS = Object.freeze(['networkPrimitives', 'wrappers', 'loaders', 'clientTimers', 'memberTimers', 'serverTimers', 'timerModules', 'globalObjects', 'lifecycleEvents', 'globalOnlyEvents', 'triggerConstructors', 'dynamicCode']);
+const TIMER_LABEL = { setInterval: 'interval', requestAnimationFrame: 'raf', requestIdleCallback: 'idle', 'AbortSignal.timeout': 'abort-timeout', 'scheduler.postTask': 'task', 'scheduler.wait': 'task' };
+// Every timer is registered (a pure-UI one as flow UI): a named callback (`setTimeout(loop, 3000)`) hides what it reads.
+const POLL_BODY = new RegExp(`${TIMEOUT_POLL_BODY.source}|\\blocation\\.(?:assign|reload|replace)\\b|\\b(?:serviceRequest|requestJson|stateFetch)\\s*\\(`);
+export function rulesOf(registry) {
+  const rules = registry?.rules;
+  const missing = RULE_LISTS.filter((k) => !Array.isArray(rules?.[k]) || !rules[k].length || !rules[k].every((x) => typeof x === 'string' && x));
+  if (missing.length) throw Object.assign(new Error(`RULES_MISSING ${missing.join(', ')}: docs/g211/flow-registry.json rules.<list> must be a non-empty string list`), { code: 'RULES_MISSING' });
+  return { ...Object.fromEntries(RULE_LISTS.map((k) => [k, [...rules[k]]])), timerLabels: TIMER_LABEL, pollBody: POLL_BODY };
+}
 // Standard DOM/window events. Any other addEventListener name is an SSE listen, whatever the receiver is called, unless
 // the client dispatches that name itself (CustomEvent/Event).
 const DOM_EVENTS = new Set(`abort afterprint animationcancel animationend animationiteration animationstart auxclick beforeinput
@@ -54,7 +65,6 @@ transitionrun transitionstart unhandledrejection unload visibilitychange volumec
 const EVENTSOURCE_BUILTIN = new Set(['open', 'error', 'message']);
 const GUARD_NAME = /(?:loopback|local)\w*request$/i;
 const KIND_ORDER = ['route', 'client-call', 'client-timer', 'server-timer', 'sse-event', 'relay-frame', 'native-frame', 'udp', 'import'];
-const NETWORK_PRIMITIVES = ['fetch', 'sendBeacon', 'EventSourceImpl', 'StateEventSource', 'EventSource', 'WebSocket'];
 const SINGLE_USE_KINDS = new Set(['route', 'sse-event', 'relay-frame', 'udp']);
 
 // ---- tokenizer: blank comments (keeping offsets and newlines), keep strings, collect regex literals ----
@@ -118,13 +128,6 @@ export function tokenize(text) {
   return { code: parts.join(''), bare: bareParts.join(''), regexes };
 }
 
-const lineAt = (code, idx, cap = 160) => {
-  const start = code.lastIndexOf('\n', idx) + 1;
-  const end = code.indexOf('\n', idx);
-  return code.slice(start, end < 0 ? undefined : end).trim().replace(/\s+/g, ' ').slice(0, cap);
-};
-const normalizePath = (s) => s.replace(/\$\{[^}]*\}/g, ':param').replace(/\?.*$/, '').replace(/&$/, '');
-
 // ---- extractors (each returns [{ kind, key, multi? }]) ----
 function methodNear(code, idx) {
   // Only the statement that holds the literal (its continuation lines included), so unrelated neighbours never change a key.
@@ -149,83 +152,6 @@ function routeEntries({ code, regexes }) {
 }
 function clientLiteralEntries({ code }) {
   return [...code.matchAll(API_LITERAL)].map((m) => ({ kind: 'client-call', key: normalizePath(m[1]) }));
-}
-function firstArg(code, open) {
-  let depth = 0; let quote = '';
-  for (let i = open; i < code.length; i += 1) {
-    const c = code[i];
-    if (quote) { if (c === '\\') i += 1; else if (c === quote) quote = ''; continue; }
-    if (c === "'" || c === '"' || c === '`') quote = c;
-    else if ('([{'.includes(c)) depth += 1;
-    else if (')]}'.includes(c)) { depth -= 1; if (depth === 0) return code.slice(open + 1, i); }
-    else if (c === ',' && depth === 1) return code.slice(open + 1, i);
-  }
-  return code.slice(open + 1);
-}
-function clientCallSites({ code }, wrappers) {
-  const names = [...NETWORK_PRIMITIVES, ...wrappers].join('|');
-  const re = new RegExp(`(?<![\\w$.])(?:(?:window|globalThis|navigator)\\.)?(${names})\\s*\\(`, 'g');
-  const found = [];
-  for (const m of code.matchAll(re)) {
-    const open = m.index + m[0].length - 1;
-    const before = code.slice(code.lastIndexOf('\n', m.index) + 1, m.index);
-    const after = code.slice(open + callBody(code, open).length).trimStart();
-    if (/^\s*(?:(?:export|default|async|static|function|get|set)\s+)*$/.test(before) && after.startsWith('{')) continue; // a definition (or an indented method), not a call
-    found.push({ kind: 'client-call', multi: true, key: `${m[1]}(${normalizePath(firstArg(code, open).replace(/\s+/g, ' ').trim()).slice(0, 70)}` });
-  }
-  if (/\bnew\s+XMLHttpRequest\b/.test(code)) found.push({ kind: 'client-call', multi: true, key: 'new XMLHttpRequest' });
-  for (const m of code.matchAll(/\blocation\.reload\s*\(/g)) found.push({ kind: 'client-call', multi: true, key: `reload::${lineAt(code, m.index)}` }); // a full page reload re-reads everything
-  return found;
-}
-// A loader, timer or network primitive used as a value (`window.onfocus = refresh`, `new IntersectionObserver(refresh)`,
-// `const t = window.setTimeout`, `{ setInterval: every } = window`) is registered too: whoever receives it can call it later.
-// Not a value: a call, a property (`x.refresh`), `typeof`, a definition or assignment target, an import/export specifier,
-// a property of it (`refresh.disabled`, but `.bind/.call/.apply` is a value), and a loader name used as an object key.
-function valueUses({ code, bare }, loaders) {
-  const timers = ['setInterval', 'setTimeout', 'requestAnimationFrame', 'requestIdleCallback'];
-  const kindOf = (name) => (loaders.includes(name) ? ['client-timer', 'trigger-ref'] : timers.includes(name) ? ['client-timer', 'alias'] : ['client-call', 'alias']);
-  const re = new RegExp(`(?<![\\w$.])(?:(?:window|globalThis|self|navigator)\\s*\\??\\.\\s*)?(${[...loaders, ...timers, ...NETWORK_PRIMITIVES].join('|')})(?![\\w$])(?!\\s*(?:\\?\\.\\s*)?\\()`, 'g');
-  const specifiers = [...bare.matchAll(/\b(?:import|export)\s*(?:type\s+)?\{[^}]*\}\s*(?:from\b)?|\bimport\s+[\w$]+\s*,?\s*(?=\{|from\b)/g)].map((m) => [m.index, m.index + m[0].length]);
-  const found = [];
-  for (const m of bare.matchAll(re)) {
-    const before = bare.slice(bare.lastIndexOf('\n', m.index) + 1, m.index);
-    const after = bare.slice(m.index + m[0].length, m.index + m[0].length + 40);
-    if (/\btypeof\s*$|\b(?:function\s*\*?|const|let|var|class|get|set|static)\s+$/.test(before)) continue;
-    if (/^\s*=(?![=>])/.test(after) || /^\s*\??\.\s*(?!bind\b|call\b|apply\b)[\w$]/.test(after)) continue;
-    if (specifiers.some(([a, b]) => m.index >= a && m.index < b)) continue;
-    if (loaders.includes(m[1]) && /^\s*:(?!:)/.test(after) && /[{,]\s*$/.test(before)) continue; // `{ refresh: () => … }` is a key
-    const [kind, label] = kindOf(m[1]);
-    found.push({ kind, multi: true, key: `${label}::${lineAt(code, m.index)}` });
-  }
-  return found;
-}
-// Every timer is registered (a pure-UI one as flow UI): a named callback (`setTimeout(loop, 3000)`) hides what it reads.
-const POLL_BODY = new RegExp(`${TIMEOUT_POLL_BODY.source}|\\blocation\\.(?:assign|reload|replace)\\b|\\b(?:serviceRequest|requestJson|stateFetch)\\s*\\(`);
-const TIMER_LABEL = { setInterval: 'interval', requestAnimationFrame: 'raf', requestIdleCallback: 'idle', 'AbortSignal.timeout': 'abort-timeout', 'scheduler.postTask': 'task', 'scheduler.wait': 'task' };
-function clientTimers({ code, bare }) {
-  const found = [];
-  for (const m of bare.matchAll(new RegExp(`(?<![\\w$])(${CLIENT_TIMERS.join('|')})\\s*\\(`, 'g'))) {
-    if (/\bfunction\s+$/.test(bare.slice(Math.max(0, m.index - 12), m.index))) continue; // a polyfill definition, not a call
-    const name = m[1].replace(/\s+/g, '');
-    const label = TIMER_LABEL[name] ?? (POLL_BODY.test(callBody(code, m.index + m[0].length - 1)) ? 'timeout-poll' : 'timeout');
-    found.push({ kind: 'client-timer', multi: true, key: `${label}::${lineAt(code, m.index)}` });
-  }
-  const events = LIFECYCLE_EVENTS.join('|');
-  const triggers = [
-    new RegExp(`\\baddEventListener\\(\\s*(['"\`])(?:${events})\\1`, 'g'), // matched on `code`: the event name is a string
-    new RegExp(`(?:\\.\\s*|(?<![\\w$.]))on(?:${events})\\s*=(?![=>])`, 'g'), // window.onfocus = …
-    new RegExp(`\\bnew\\s+(?:${TRIGGER_CONSTRUCTORS.join('|')})\\s*\\(`, 'g'),
-  ];
-  triggers.forEach((re, i) => {
-    for (const m of (i === 0 ? code : bare).matchAll(re)) if (i > 0 || bare.slice(m.index, m.index + 16) === code.slice(m.index, m.index + 16)) found.push({ kind: 'client-timer', multi: true, key: `trigger::${lineAt(code, m.index)}` });
-  });
-  return found;
-}
-function serverTimers({ code }) {
-  const found = [];
-  for (const m of code.matchAll(/\b(?:setInterval|setTimeout|setImmediate)\(/g)) found.push({ kind: 'server-timer', multi: true, key: lineAt(code, m.index) });
-  if (/\bfrom\s+['"](?:node:)?timers\/promises['"]/.test(code)) found.push({ kind: 'server-timer', key: 'import timers/promises' });
-  return found;
 }
 const quoted = (s) => [...s.matchAll(/['"]([\w:-]+)['"]/g)].map((m) => m[1]);
 function sseSendEntries({ code }) {
@@ -300,17 +226,25 @@ function internalGuard(serverTexts) {
   });
   const problems = [];
   for (const [name, list] of defs) if (GUARD_NAME.test(name) && !safe.has(name)) problems.push({ code: 'INTERNAL_GUARD_UNSAFE', kind: 'internal-guard', file: list[0].file, key: name, detail: 'a loopback helper must reject cf-*/forwarded requests (or call one that does)' });
-  for (const { file, t } of serverTexts) {
+  const guardKind = (call) => { const c = call.expression; const name = c.text ?? c.name?.text; return name && safe.has(name) ? (GUARD_NAME.test(name) ? 'predicate' : 'handler') : null; };
+  for (const { file, t, sf } of serverTexts) {
     const lines = t.code.split('\n');
+    const handlers = new Map(internalRouteHandlers(sf).map((h) => [h.pos, h]));
     for (const m of t.code.matchAll(/['"`](\/api\/internal\/[^'"`\s]*)['"`]/g)) {
       const at = t.code.slice(0, m.index).split('\n').length - 1;
       const line = lines[at];
       if (!/pathname/.test(line) && !/^\s*:/.test(t.code.slice(m.index + m[0].length))) continue; // a URL some client probes, not a route
-      // This route's own handler: up to 5 more lines, ending before the next route condition (no borrowing its guard).
-      let to = at + 1;
-      while (to < Math.min(lines.length, at + 6) && !/\bpathname\b/.test(lines[to])) to += 1;
-      const window = lines.slice(at, to).join('\n');
-      if (![...safe].some((s) => checksResult(window, s))) problems.push({ code: 'INTERNAL_UNGUARDED', kind: 'route', file, key: `${methodNear(t.code, m.index)} ${normalizePath(m[1])}`, detail: 'call a cf-*-rejecting loopback helper (directLoopbackRequest) in this route\'s own first lines' });
+      // The route's handler is the `if` that tests its path (AST): the guard's answer has to decide something in it.
+      const ifStatement = handlers.get(m.index)?.ifStatement;
+      let guarded;
+      if (ifStatement) guarded = guardDecides(ifStatement, sf, guardKind);
+      else {
+        // Not in an if (a switch case, a table): up to 5 more lines, ending before the next route condition (GAP-3).
+        let to = at + 1;
+        while (to < Math.min(lines.length, at + 6) && !/\bpathname\b/.test(lines[to])) to += 1;
+        guarded = [...safe].some((s) => checksResult(lines.slice(at, to).join('\n'), s));
+      }
+      if (!guarded) problems.push({ code: 'INTERNAL_UNGUARDED', kind: 'route', file, key: `${methodNear(t.code, m.index)} ${normalizePath(m[1])}`, detail: 'the route\'s own if must decide on a cf-*-rejecting loopback helper (if (!directLoopbackRequest(request)) return 404)' });
     }
   }
   return problems;
@@ -411,18 +345,43 @@ function htmlPages(root, readText) {
     for (const m of html.matchAll(/<[a-z][\w-]*\b[^>]*?\son[a-z]+\s*=\s*(["'])([^"']*)\1/gi)) { const at = m.index + m[0].length - 1 - m[2].length; keep.push([at, at + m[2].length]); }
     if (!keep.length) continue;
     let text = html.replace(/[^\n]/g, ' ');
-    for (const [a, b] of keep) text = text.slice(0, a) + html.slice(a, b).replace(/&quot;/g, '"     ').replace(/&#39;/g, "'    ") + text.slice(b);
+    // Each piece stays its own statement (`;` on the blank just before it), so the AST never joins two handlers.
+    for (const [a, b] of keep) text = text.slice(0, Math.max(0, a - 1)) + (a > 0 ? ';' : '') + html.slice(a, b).replace(/&quot;/g, '"     ').replace(/&#39;/g, "'    ") + text.slice(b);
     inline.push({ rel, text });
   }
   return { roots: roots.filter(Boolean), inline };
+}
+// Tokens and AST per (file, text), kept across scans in one process (a mutation test re-scans the repo many times).
+const PARSED = new Map();
+function parsed(rel, text) {
+  const key = `${rel}\n${text}`;
+  let hit = PARSED.get(key);
+  if (!hit) {
+    if (PARSED.size > 4000) PARSED.clear();
+    const t = tokenize(text); let sf = null;
+    hit = { t, sf: () => (sf ??= parseScript(t.code, rel)), rows: new Map() };
+    PARSED.set(key, hit);
+  }
+  return hit;
 }
 export function scanRepo(root, opts = {}) {
   const skip = (opts.exclude ?? DEFAULT_EXCLUDE).map((s) => new RegExp(s));
   const excluded = (rel) => skip.some((re) => re.test(rel));
   const readText = opts.readText ?? ((rel) => readFileSync(join(root, rel), 'utf8'));
-  const wrappers = [...new Set([...DEFAULT_WRAPPERS, ...(opts.wrappers ?? [])])];
+  const registryFile = join(root, REGISTRY_PATH);
+  const rules = opts.rules ?? rulesOf(opts.registry ?? (existsSync(registryFile) ? JSON.parse(readFileSync(registryFile, 'utf8')) : null));
+  const inline = new Map(); // an html page: its scripts and on*= handlers, everything else blanked
+  const source = (rel) => inline.get(rel) ?? readText(rel);
   const cache = new Map();
-  const load = (rel) => { if (!cache.has(rel)) cache.set(rel, tokenize(readText(rel))); return cache.get(rel); };
+  const load = (rel) => { if (!cache.has(rel)) cache.set(rel, parsed(rel, source(rel)).t); return cache.get(rel); };
+  const trees = new Map();
+  const ast = (rel) => { if (!trees.has(rel)) trees.set(rel, parsed(rel, source(rel)).sf()); return trees.get(rel); };
+  const rulesKey = JSON.stringify(rules);
+  const flows = (rel, client) => {
+    const hit = parsed(rel, source(rel)); const k = `${client}${rulesKey}`;
+    if (!hit.rows.has(k)) hit.rows.set(k, astEntries(load(rel), ast(rel), { client, rules, wrappers: rules.wrappers }));
+    return hit.rows.get(k);
+  };
   const inClient = (rel) => rel.startsWith(`${CLIENT_ROOT}/`);
   const refs = new Map();
   const refsOf = (rel) => { if (!refs.has(rel)) refs.set(rel, moduleRefs(root, rel, load(rel), inClient(rel))); return refs.get(rel); };
@@ -440,16 +399,16 @@ export function scanRepo(root, opts = {}) {
   };
 
   const serverFiles = reach([SERVER_ENTRY]);
-  const serverTexts = serverFiles.map((rel) => ({ file: rel, t: load(rel) }));
-  for (const { file: rel, t } of serverTexts) {
-    add(rel, [...routeEntries(t), ...serverTimers(t), ...udpEntries(t), ...refsOf(rel).computed]);
-    if (/sse[\w-]*\.mjs$/.test(rel)) add(rel, sseSendEntries(t));
+  const serverTexts = serverFiles.map((rel) => ({ file: rel, t: load(rel), sf: ast(rel) }));
+  for (const { file: rel, t, sf } of serverTexts) {
+    add(rel, [...routeEntries(t), ...subRouteEntries(t, sf, methodNear), ...flows(rel, false), ...udpEntries(t), ...refsOf(rel).computed]);
+    if (/sse[\w-]*\.mjs$/.test(rel)) add(rel, [...sseSendEntries(t), ...sseTextSends(t, sf)]);
     if (/pa-notify-relay\.mjs$/.test(rel)) add(rel, relayEntries(t));
   }
   const clientDir = join(root, CLIENT_ROOT);
   const clientAll = existsSync(clientDir) ? [...walk(clientDir)].map((path) => relative(root, path).replace(/\\/g, '/')) : [];
   const pages = htmlPages(root, readText);
-  for (const { rel, text } of pages.inline) cache.set(rel, tokenize(text));
+  for (const { rel, text } of pages.inline) inline.set(rel, text);
   const inlineRoots = pages.inline.flatMap(({ rel }) => refsOf(rel).refs);
   const clientFiles = [
     ...reach([...clientAll.filter((rel) => !excluded(rel)), ...pages.roots, ...inlineRoots, ...serverFiles.filter(inClient)]),
@@ -458,7 +417,7 @@ export function scanRepo(root, opts = {}) {
   const dispatched = new Set(clientFiles.flatMap((rel) => dispatchedNames(load(rel))));
   for (const rel of clientFiles) {
     const t = load(rel);
-    add(rel, [...clientLiteralEntries(t), ...clientCallSites(t, wrappers), ...valueUses(t, LOADERS), ...clientTimers(t), ...sseListenEntries(t, dispatched), ...refsOf(rel).computed]);
+    add(rel, [...clientLiteralEntries(t), ...flows(rel, true), ...sseListenEntries(t, dispatched), ...refsOf(rel).computed]);
   }
   const nativeSkipped = !opts.nativeRepo;
   if (!nativeSkipped) for (const it of nativeEntries(opts.nativeRepo, opts.nativeRef)) out.push(it);
@@ -547,8 +506,55 @@ export function checkRegistry(scan, registry, { today = new Date().toISOString()
     if (n > limits.flowsWithoutEntriesMax) problems.push({ code: 'FLOWS_WITHOUT_ENTRIES_OVER_BASELINE', detail: `${n} flows have no code row, ceiling ${limits.flowsWithoutEntriesMax}; register their code rows` });
     if (tight && n < limits.flowsWithoutEntriesMax) problems.push({ code: 'FLOWS_WITHOUT_ENTRIES_CEILING_SLACK', detail: `${n} flows have no code row < ceiling ${limits.flowsWithoutEntriesMax}; lower LIMITS.flowsWithoutEntriesMax to ${n}` });
   }
-  for (const gap of KNOWN_GAPS) if (gap.until && today > gap.until) problems.push({ code: 'KNOWN_GAP_EXPIRED', key: gap.id, detail: `${gap.text} (until ${gap.until})` });
+  for (const gap of KNOWN_GAPS) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(gap.until ?? '') || !String(gap.owner ?? '').trim()) problems.push({ code: 'KNOWN_GAP_INVALID', key: gap.id, detail: 'every known gap needs until (YYYY-MM-DD) and an owner' });
+    else if (today > gap.until) problems.push({ code: 'KNOWN_GAP_EXPIRED', key: gap.id, detail: `${gap.text} (until ${gap.until}, owner ${gap.owner})` });
+  }
+  try { rulesOf(registry); } catch (error) { problems.push({ code: 'RULES_MISSING', detail: error.message }); }
+  for (const p of validateRuntime(registry.runtime ?? {}, today)) problems.push({ code: p.split(' ')[0], detail: p.slice(p.indexOf(' ') + 1) });
+  if (!registry.runtime) problems.push({ code: 'RUNTIME_MISSING', detail: 'registry runtime {exceptions, allow, residual, leaveEvents} feeds the runtime layer' });
   return { ok: problems.length === 0, problems, untriaged, flowsWithoutEntries };
+}
+// ---- pins: what may only tighten, compared with a base (origin/main's files, or the snapshot taken when this shipped) ----
+// gapsFromSource / limitsFromSource read them out of a check-flow-registry.mjs text (main's copy is read with git show).
+export function gapsFromSource(text) {
+  const block = (name) => { const at = text.indexOf(`export const ${name} = Object.freeze([`); return at < 0 ? '' : text.slice(at, text.indexOf(']);', at)); };
+  const rows = (s) => [...s.matchAll(/\{\s*id:\s*'(GAP-\d+)'([^\n]*)\}/g)].map((m) => ({ id: m[1], until: /until:\s*'([\d-]+)'/.exec(m[2])?.[1] ?? null, owner: /owner:\s*'([^']*)'/.exec(m[2])?.[1] ?? null, test: /test:\s*'([^']*)'/.exec(m[2])?.[1] ?? null }));
+  return { known: rows(block('KNOWN_GAPS')), fixed: rows(block('FIXED_GAPS')) };
+}
+export const limitsFromSource = (text) => Object.fromEntries([...(/export const LIMITS = Object\.freeze\(\{([^}]*)\}\)/.exec(text)?.[1] ?? '').matchAll(/(\w+):\s*(\d+)/g)].map((m) => [m[1], Number(m[2])]));
+// base/now: { gaps: {known, fixed}, limits, registry }. testTitles: the unit-test titles a FIXED gap may name.
+export function comparePins(base, now, { testTitles = [] } = {}) {
+  const out = [];
+  const nowGap = new Map(now.gaps.known.map((g) => [g.id, g]));
+  const nowFixed = new Map(now.gaps.fixed.map((g) => [g.id, g]));
+  for (const g of base.gaps.known) {
+    const n = nowGap.get(g.id);
+    if (n) { if (!n.until || (g.until && n.until > g.until)) out.push(`PIN_GAP_UNTIL_LATER ${g.id}: until ${n.until} is later than ${g.until}`); if (!String(n.owner ?? '').trim()) out.push(`PIN_GAP_OWNER ${g.id}: owner removed`); continue; }
+    const f = nowFixed.get(g.id);
+    if (!f) out.push(`PIN_GAP_REMOVED ${g.id}: a known gap leaves only through FIXED_GAPS with the test that proves it`);
+    else if (!f.test || !testTitles.includes(f.test)) out.push(`PIN_GAP_FIXED_UNPROVEN ${g.id}: FIXED_GAPS test "${f.test}" is not a unit test title`);
+  }
+  for (const g of base.gaps.fixed) if (!nowFixed.has(g.id) && !nowGap.has(g.id)) out.push(`PIN_GAP_REMOVED ${g.id}: a fixed gap stays listed`);
+  for (const [k, v] of Object.entries(base.limits ?? {})) if (Number.isInteger(now.limits?.[k]) && now.limits[k] > v) out.push(`PIN_LIMIT_RAISED ${k}: ${now.limits[k]} > ${v}`);
+  const br = base.registry ?? {}; const nr = now.registry ?? {};
+  for (const k of RULE_LISTS) for (const name of br.rules?.[k] ?? []) if (!(nr.rules?.[k] ?? []).includes(name)) out.push(`PIN_RULE_REMOVED rules.${k}: ${name}`);
+  const ids = (list) => new Map((list ?? []).map((e) => [e.id, e]));
+  const [bx, ba, bres] = [ids(br.runtime?.exceptions), ids(br.runtime?.allow), ids(br.runtime?.residual)];
+  for (const e of nr.runtime?.exceptions ?? []) if (!bx.has(e.id)) out.push(`PIN_EXCEPTION_ADDED ${e.id}: the 不算違規 list only shrinks (a new one needs 中控 approval and the rule text first)`);
+  for (const a of nr.runtime?.allow ?? []) {
+    const b = ba.get(a.id);
+    if (!b) out.push(`PIN_RUNTIME_ALLOW_ADDED ${a.id}`);
+    else if (JSON.stringify(a.match) !== JSON.stringify(b.match) || (a.max ?? 1) > (b.max ?? 1) || (a.perSecond ?? 0) > (b.perSecond ?? 0)) out.push(`PIN_RUNTIME_ALLOW_WIDENED ${a.id}`);
+  }
+  for (const r of nr.runtime?.residual ?? []) {
+    const b = bres.get(r.id);
+    if (!b) out.push(`PIN_RESIDUAL_ADDED ${r.id}: a new violation is fixed, not listed`);
+    else if (r.until > b.until || JSON.stringify(r.match) !== JSON.stringify(b.match)) out.push(`PIN_RESIDUAL_WIDENED ${r.id}: until/match may only tighten`);
+  }
+  for (const e of nr.runtime?.leaveEvents ?? []) if (!(br.runtime?.leaveEvents ?? []).includes(e)) out.push(`PIN_LEAVE_EVENT_ADDED ${e}: the idle page fires every lifecycle event but these`);
+  if ((nr.runtime?.idleSeconds ?? 0) < (br.runtime?.idleSeconds ?? 0)) out.push(`PIN_IDLE_SHORTER ${nr.runtime?.idleSeconds} < ${br.runtime?.idleSeconds}`);
+  return out;
 }
 export const formatProblem = (p) => [p.code, p.kind && `kind=${p.kind}`, p.file && `file=${p.file}`, p.key && `key=${p.key}`, p.detail].filter(Boolean).join(' ');
 
@@ -556,16 +562,19 @@ export function run({ root, args = [], env = process.env, today, limits = LIMITS
   const lines = [];
   const registryFile = join(root, REGISTRY_PATH);
   const registry = existsSync(registryFile) ? JSON.parse(readFileSync(registryFile, 'utf8')) : null;
-  const scan = scanRepo(root, { wrappers: registry?.wrappers, nativeRepo: env.NATIVE_REPO, nativeRef: env.NATIVE_REF || 'origin/main' });
+  if (!registry) return { code: 1, out: args.includes('--json') ? JSON.stringify({ result: 'FAIL', firstBrokenLayer: 'REGISTRY_MISSING', unexpected: [`REGISTRY_MISSING ${REGISTRY_PATH}`] }) : `FLOW_REGISTRY: REGISTRY_MISSING ${REGISTRY_PATH}` };
+  let scan;
+  try { scan = scanRepo(root, { registry, nativeRepo: env.NATIVE_REPO, nativeRef: env.NATIVE_REF || 'origin/main' }); }
+  catch (error) { if (error.code !== 'RULES_MISSING') throw error; return { code: 1, out: args.includes('--json') ? JSON.stringify({ result: 'FAIL', firstBrokenLayer: 'RULES_MISSING', unexpected: [error.message] }) : `FLOW_REGISTRY: ${error.message}` }; }
   if (args.includes('--print-inventory')) return { code: 0, out: scan.entries.map((e) => `${e.kind}\t${e.file}\t${e.key}`).join('\n') };
-  const result = registry ? checkRegistry(scan, registry, { today, limits, tight: true }) : { ok: false, problems: [{ code: 'REGISTRY_MISSING', detail: REGISTRY_PATH }] };
+  const result = checkRegistry(scan, registry, { today, limits, tight: true });
   const messages = result.problems.map(formatProblem);
   // These flows still need their code rows (follow-up registration, see docs/g211/flow-registry.md); the count is capped.
   const flowsWithoutEntries = result.flowsWithoutEntries ?? [];
   if (args.includes('--json'))
-    return { code: result.ok ? 0 : 1, out: JSON.stringify({ result: result.ok ? 'PASS' : 'FAIL', firstBrokenLayer: result.ok ? null : result.problems[0].kind ?? result.problems[0].code, entries: scan.entries.length, nativeSkipped: scan.nativeSkipped, unexpectedCount: messages.length, unexpected: messages.slice(0, 30), flowsWithoutEntries, knownGaps: KNOWN_GAPS.map((g) => g.id) }) };
+    return { code: result.ok ? 0 : 1, out: JSON.stringify({ result: result.ok ? 'PASS' : 'FAIL', firstBrokenLayer: result.ok ? null : result.problems[0].kind ?? result.problems[0].code, entries: scan.entries.length, nativeSkipped: scan.nativeSkipped, unexpectedCount: messages.length, unexpected: messages.slice(0, 30), flowsWithoutEntries, knownGaps: KNOWN_GAPS.map((g) => g.id), knownGapDates: Object.fromEntries(KNOWN_GAPS.map((g) => [g.id, g.until])) }) };
   if (scan.nativeSkipped) lines.push('WARN native frames not checked: NATIVE_REPO is not set (CI has no Native checkout)');
-  for (const gap of KNOWN_GAPS) lines.push(`WARN known gap ${gap.id}: ${gap.text}${gap.until ? ` (until ${gap.until})` : ''}`);
+  for (const gap of KNOWN_GAPS) lines.push(`WARN known gap ${gap.id}: ${gap.text} (until ${gap.until}, owner ${gap.owner})`);
   if (flowsWithoutEntries.length) lines.push(`WARN ${flowsWithoutEntries.length} flows have no code rows yet: ${flowsWithoutEntries.join(', ')}`);
   if (!result.ok) {
     lines.push('FLOW_REGISTRY: the code and docs/g211/flow-registry.json disagree. Register the flow (kind/file/key + flow id F###, P-xxx or UI) or remove the stale row; see docs/g211/flow-registry.md.');
