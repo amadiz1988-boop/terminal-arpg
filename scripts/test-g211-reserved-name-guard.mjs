@@ -46,10 +46,12 @@ if (process.argv.includes('--table')) {
   const rows = [['必擋', MUST_BLOCK], ['必擋（其餘禁字）', EXTRA_BLOCK], ['必擋（外觀相同／組合符號／簡繁混寫）', LOOKALIKE_BLOCK],
     ['必放', MUST_PASS], ['必放（相近字）', EXTRA_PASS], ['必放（希臘／西里爾／帶重音的真名）', LOOKALIKE_PASS],
     ['已知漏擋（先接受）', KNOWN_LEAK], ['已知漏擋（審查補列，請中控決定）', KNOWN_LEAK_REVIEW], ['已知誤擋（先接受）', KNOWN_FALSE_BLOCK]];
+  // 看不見的字元（格式字元、組合符號）印成 U+XXXX 跳脫碼，給中控看得出測的是什麼。
+  const shown = (name) => name.replace(/[\p{Cf}\p{M}]/gu, (c) => String.fromCharCode(92) + 'u' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
   console.log('| 類別 | 名稱 | 結果 | 命中 |\n|---|---|---|---|');
   for (const [kind, names] of rows) for (const name of names) {
     const hit = guard.reservedNameHit(name);
-    console.log(`| ${kind} | \`${JSON.stringify(name).slice(1, -1)}\` | ${hit ? '擋' : '放'} | ${hit ? `${hit.word}（${hit.rule}）` : '—'} |`);
+    console.log(`| ${kind} | \`${shown(name)}\` | ${hit ? '擋' : '放'} | ${hit ? `${hit.word}（${hit.rule}）` : '—'} |`);
   }
   process.exit(0);
 }
@@ -101,9 +103,9 @@ const MUTATIONS = [
   ['拿掉相容正規化（NFKD／NFKC 換成 NFD／NFC，全形不轉半形）',
     /\.normalize\('NFKD'\)(\.replace\(\/\\p\{M\}\/gu, ''\))\.normalize\('NFKC'\)/, ".normalize('NFD')$1.normalize('NFC')", /漏擋 "Ｇｍ"/],
   ['拿掉小寫→大寫切詞', /\n\s*if \(!prev\.upper && cur\.upper\) return true;/, '', /漏擋 "SigmaGM"/],
-  ['拿掉 \\p{Cf} 移除', /\.replace\(\/\\p\{Cf\}\/gu, ''\)/, '', /漏擋 "G​M"/],
-  ['拿掉外觀相同字母的對照', /\n\s*ch = CONFUSABLE\.get\(ch\) \?\? ch;/, '', /漏擋 "GΜ"/],
-  ['拿掉組合符號移除（NFKD 後）', /\.normalize\('NFKD'\)\.replace\(\/\\p\{M\}\/gu, ''\)/, '', /漏擋 "ADMİN"/],
+  ['拿掉 \\p{Cf} 移除', /\.replace\(\/\\p\{Cf\}\/gu, ''\)/, '', /漏擋 "G\u200BM"/],
+  ['拿掉外觀相同字母的對照', /\n\s*ch = CONFUSABLE\.get\(ch\) \?\? ch;/, '', /漏擋 "G\u039C"/],
+  ['拿掉組合符號移除（NFKD 後）', /\.normalize\('NFKD'\)\.replace\(\/\\p\{M\}\/gu, ''\)/, '', /漏擋 "ADM\u0130N"/],
   ['拿掉簡繁對照', /\n\s*ch = CJK_VARIANT\.get\(ch\) \?\? ch;/, '', /漏擋 "测試"/],
   ['拿掉中文開頭／結尾比對', /\n\s*if \(token\.startsWith\(folded\) \|\| token\.endsWith\(folded\)\)[^\n]*/, '', /漏擋 "測試員"/],
 ];
