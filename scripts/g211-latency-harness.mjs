@@ -13,7 +13,8 @@ import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 
 const context = { setTimeout, clearTimeout };
 context.globalThis = context;
-vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+for (const file of ['state-delta.js', 'state-delta-commands.js']) // index.html order
+  vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8'), context);
 export { context as browserContext };
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const listen = (server) => new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));

@@ -78,7 +78,8 @@ function uiFixture(post) {
     beginLatencyInteraction: () => ({}), completeLatencyInteraction() {}, api: post,
     refresh: () => assert.fail('automation must use its response or push, not reread state'),
   };
-  c.StateDelta = runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '; StateDelta', {setTimeout, clearTimeout});
+  c.StateDelta = runInNewContext(['state-delta.js', 'state-delta-commands.js'] // index.html order
+    .map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n') + '; StateDelta', {setTimeout, clearTimeout});
   const ui = runInNewContext(`let lastState = {running:false, ownership:null};
     ${extract('syncAutomationControls')}; ${extract('applyAutomationController')};
     async ${extract('act')};
