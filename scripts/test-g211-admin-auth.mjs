@@ -786,9 +786,9 @@ test('GM fixture on canonical TEST_PLAYER 150105 → 403 protected_identity; TES
   // A non-canonical is_test identity (G8L-232 test character) is decided by the is_test re-check.
   assert.equal(normalizeTestFixtureCommand({ accountId: 2000171, characterId: 150112, command: 'heal' }, registry,
     admin, randomUUID()).ok, true);
-  // Registry rule, not a hard-coded id: a TEST_PLAYER-like entry without "test-only setup" is refused.
+  // Registry rule, not a hard-coded id: any entry whose forbiddenUse lists "GM fixture setup" is refused.
   const other = { identities: [{ logicalRole: 'TEST_SUPERUSER', accountId: 7, characterId: 8, testFlag: true,
-    allowedUse: ['diagnostic'], forbiddenUse: [] }] };
+    allowedUse: ['test-only setup'], forbiddenUse: ['GM fixture setup'] }] };
   assert.equal(normalizeTestFixtureCommand({ fixtureRole: 'TEST_SUPERUSER', command: 'heal' }, other, admin,
     randomUUID()).error, 'protected_identity');
 });
