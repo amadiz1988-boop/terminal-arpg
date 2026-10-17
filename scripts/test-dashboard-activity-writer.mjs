@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -200,6 +201,48 @@ test('T15: the writer unit keeps one statement in flight and never retries (modu
   for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
   assert.equal(writes.length, 3, 'failed batch [1] never resent');
   assert.deepEqual(writer.stats(), { pending: 0, inFlight: false, sentStatements: 3, sentKeys: 4, lost: 2, failedBatches: 1, maxBatch: 2 });
+});
+
+test('T15: a batch runs outside the triggering request ALS context (first and chained batches)', async () => {
+  const als = new AsyncLocalStorage();
+  const seen = [];
+  const writes = [];
+  const writer = writerModule.createCoalescedKeyWriter({
+    write: (keys) => { seen.push({ keys, store: als.getStore() }); return new Promise((resolve) => writes.push(resolve)); },
+    maxBatch: 1,
+  });
+  // note() sends the first batch synchronously, inside the request's context.
+  als.run({ request: 'a' }, () => { writer.note(1); writer.note(2); });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].store, undefined, 'first batch must not inherit the request context');
+  // The chained batch is started from the previous batch's completion, which was scheduled inside that context.
+  writes[0]();
+  for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
+  assert.equal(seen.length, 2);
+  assert.deepEqual(seen[1].keys, [2]);
+  assert.equal(seen[1].store, undefined, 'chained batch must not inherit the request context');
+  writes[1]();
+  // The caller's own context is untouched.
+  als.run({ request: 'b' }, () => assert.deepEqual(als.getStore(), { request: 'b' }));
+});
+
+test('T15: noting a key that is already pending keeps its place (no reorder, no duplicate)', async () => {
+  const writes = [];
+  const writer = writerModule.createCoalescedKeyWriter({
+    write: (keys) => new Promise((resolve) => writes.push({ keys, resolve })),
+    maxBatch: 2,
+  });
+  for (const key of [1, 2, 3, 4]) writer.note(key);
+  writer.note(2);
+  writer.note(3);
+  assert.deepEqual(writes[0].keys, [1]);
+  writes[0].resolve();
+  for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
+  assert.deepEqual(writes[1].keys, [2, 3], 're-noted pending keys stay ahead of 4');
+  writes[1].resolve();
+  for (let i = 0; i < 5; i += 1) await new Promise((r) => setImmediate(r));
+  assert.deepEqual(writes[2].keys, [4]);
+  writes[2].resolve();
 });
 
 test('dashboard ships the new module and reports writer stats', () => {
