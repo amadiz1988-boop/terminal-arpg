@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { connectServicePush } from '../ops/ro-stack/dashboard/service-push.mjs';
 
-const hubModule = await import('../ops/ro-stack/dashboard/poc/gacha-v1/gacha-hub.mjs').catch(() => ({}));
+const hubModule = await import('../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs').catch(() => ({}));
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/live.html', import.meta.url), 'utf8');
 const flush = async (n = 4) => { for (let i = 0; i < n; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
@@ -41,7 +41,7 @@ test('r2 §1：服務頁推送把 map 交給頁面：SUB full、map delta、posi
 });
 
 test('r2 §1 R1 時序：載入時讀到野外（伺服器還沒看到抵達）→ 自己的 SUB full 說 g8l_hub → onHub 立刻 true、只補讀一次 entry', async () => {
-  assert.equal(typeof hubModule.createGachaHub, 'function', 'gacha-v1/gacha-hub.mjs 要匯出 createGachaHub');
+  assert.equal(typeof hubModule.createGachaHub, 'function', 'gacha-v1/gacha-client.mjs 要匯出 createGachaHub');
   let reads = 0, changes = 0;
   const hub = hubModule.createGachaHub({ read: async () => { reads += 1; hub.adopt({ onHub: true, map: 'g8l_hub', available: true }); }, changed: () => { changes += 1; } });
   hub.adopt({ onHub: false, map: 'pay_dun00', reason: 'GACHA_WORLD_TREE_REQUIRED' });   // +409 ms 的那一次讀
@@ -89,15 +89,17 @@ test('r2 §1：補讀失敗也不重試（沒有計時器、沒有迴圈）；�
   hub.pushed('pay_dun00'); hub.pushed('g8l_hub');
   await flush();
   assert.equal(reads, 2, '新的一次抵達');
-  assert.doesNotMatch(readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/gacha-hub.mjs', import.meta.url), 'utf8'), /setTimeout|setInterval|requestAnimationFrame|fetch\(/);
+  const hubSource = readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs', import.meta.url), 'utf8').split('export function createGachaHub')[1] ?? '';
+  assert.ok(hubSource.length > 0);
+  assert.doesNotMatch(hubSource, /setTimeout|setInterval|requestAnimationFrame|fetch\(/);
 });
 
 test('r2 §1：轉蛋頁接線：onHub 用推送狀態、載入時只讀一次 /api/gacha、推送接 onPosition', () => {
-  assert.match(app, /import \{ ?createGachaHub ?\} from '\.\/gacha-hub\.mjs\?v=[\w-]+';/);
+  assert.match(app, /import \{ createGachaClient, createGachaHub, [^}]+\} from '\.\/gacha-client\.mjs\?v=g211-w2-fix3';/);
   assert.match(app, /onPosition: \(\{map\}\) => gachaHub\.pushed\(map\)/);
   assert.match(app, /if \(gachaHub\.onHub\(\) === false\) return '請先前往世界樹';/);
   assert.doesNotMatch(app, /if \(liveEntry\.onHub === false\) return '請先前往世界樹';/);
-  assert.match(app, /const canTransact = \(operation\) => LIVE && gachaHub\.onHub\(\) === true && liveEntry\?\.available === true/);
+  assert.match(app, /const canTransact = \(operation\) => LIVE && liveEntry\?\.available === true && gachaHub\.onHub\(\) === true/);
   assert.match(app, /liveEntry = await response\.json\(\);\n  gachaHub\.adopt\(liveEntry\);/);
   assert.doesNotMatch(app, /LIVE \? '\/api\/gacha' : null/, '載入時不再另外讀一次 /api/gacha');
   assert.equal(app.split("fetch('/api/gacha'").length - 1, 1, '/api/gacha 只有 refreshEntry 一處');
