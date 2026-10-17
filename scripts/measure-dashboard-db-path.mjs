@@ -4,9 +4,11 @@ import { performance } from 'node:perf_hooks';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createDashboardDatabase } from '../ops/ro-stack/dashboard-db.mjs';
+import { assertIsolatedRegistrationOrigin } from './lib/test-registration-origin.mjs';
 
 const execFileAsync = promisify(execFile);
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
+assertIsolatedRegistrationOrigin(origin);
 const mode = process.env.RO_DB_MEASURE_MODE ?? 'cli';
 const sampleCount = Number(process.env.RO_DB_MEASURE_SAMPLES ?? 15);
 const charId = Number(process.env.RO_DB_MEASURE_CHAR_ID ?? 150094);

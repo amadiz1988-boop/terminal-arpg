@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
+import { assertIsolatedRegistrationOrigin } from './lib/test-registration-origin.mjs';
 
 const dashboardClient=await readFile('ops/ro-stack/dashboard/app.js','utf8');
 if(!dashboardClient.includes('EVENT_POLL_INTERVAL_MS = 300'))throw new Error('event polling load limit missing');
 if(!dashboardClient.includes('POLL_RETRY_MAX_MS = 5000'))throw new Error('poll retry backoff missing');
 
 const origin=process.env.RO_DEMO_ORIGIN??'http://127.0.0.1:8788';
+assertIsolatedRegistrationOrigin(origin);
 const fixture=JSON.parse(await readFile('.local/ro-stack/multiplayer-test-v2-credentials.json','utf8'));
 const sessions=await Promise.all([1,2,3].map(async index=>{
   const response=await fetch(`${origin}/api/account`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:`gate2_${String(index).padStart(2,'0')}`,password:fixture.password,sex:index%2?'M':'F'})});

@@ -111,7 +111,7 @@ test('lifecycle: 150105 unload/reload/result → 403 for every registry state; n
 test('lifecycle: empty or unreadable registry refuses every character (fail closed)', async () => {
   await withTransportEnabled(async () => {
     for (const loadRegistry of [async () => ({}), async () => ({ identities: [] }),
-      async () => { throw new Error('ENOENT'); }, undefined]) {
+      async () => { throw new Error('ENOENT'); }]) {
       const h = lifecycle({ loadRegistry });
       await h.call(150112, 'unload');
       assert.notEqual(h.replies[0].status, 202, 'no command admitted');

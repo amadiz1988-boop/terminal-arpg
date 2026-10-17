@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
+import { assertIsolatedRegistrationOrigin } from './lib/test-registration-origin.mjs';
 
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
+assertIsolatedRegistrationOrigin(origin);
 const account = process.env.RO_JOB_TEST_ACCOUNT ?? 'gate2_03';
 const job = process.env.RO_JOB_TEST_TARGET ?? 'swordman';
 const fixture = JSON.parse(

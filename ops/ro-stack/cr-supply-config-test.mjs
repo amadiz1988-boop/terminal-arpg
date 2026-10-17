@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { atomicJsonWrite, canonicalConfigPath } from './dashboard/config-storage.mjs';
 import { clone, defaultConfigRow } from './dashboard/config-schema.mjs';
 import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
-import { fixtureTransportEnabled } from './test-fixture-command.mjs';
+import { fixtureTransportEnabled, protectedFixtureIdentity } from './test-fixture-command.mjs';
 
 // docs/project-control/canonical-test-fixtures.json TEST_PLAYER (testFlag true).
 export const CR_SUPPLY_TARGETS = Object.freeze({
@@ -62,7 +62,7 @@ export function crSupplySettings(config, settings) {
 }
 
 export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity, isTestCharacter,
-  readConfig, saveConfig, readNative, readCommand, locks = new Map(), store }) {
+  targets = CR_SUPPLY_TARGETS, readConfig, saveConfig, readNative, readCommand, locks = new Map(), store }) {
   const storage = store ?? {
     async read(target) {
       try { return JSON.parse(await readFile(canonicalConfigPath(instancesRoot,
@@ -100,8 +100,12 @@ export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
       const keys = method === 'GET' ? ['role'] :
         ['role', 'operation', 'requestId', 'snapshotId', 'expectedRevision', 'settings'];
       if (!only(body, keys)) fail(422, 'cr_supply_request_invalid');
-      const target = Object.hasOwn(CR_SUPPLY_TARGETS, body.role) ? CR_SUPPLY_TARGETS[body.role] : null;
+      const target = Object.hasOwn(targets, body.role) ? targets[body.role] : null;
       if (!target) fail(403, 'cr_supply_target_denied');
+      // Re-review MINOR-1: the canonical TEST_PLAYER (forbiddenUse "admin bypass") is never a CR target,
+      // whatever table or registry state is wired in; refused before any read or write.
+      if (protectedFixtureIdentity({ accountId: target.accountId, charId: target.characterId }))
+        fail(403, 'protected_identity');
       if (typeof isTestCharacter !== 'function' ||
           !await isTestCharacter(target.characterId, target.accountId)) fail(403, 'cr_supply_target_not_test');
       const identity = await readIdentity(target.characterId);

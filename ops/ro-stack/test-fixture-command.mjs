@@ -25,7 +25,8 @@ export function resolveCanonicalTestFixture(registry, role) {
   }
   if (!fixtureRoles.has(role))
     return { ok: false, status: 403, error: 'fixture_identity_rejected' };
-  const fixture = registry?.identities?.find((entry) => entry?.logicalRole === role);
+  const fixture = (Array.isArray(registry?.identities) ? registry.identities : [])
+    .find((entry) => entry?.logicalRole === role);
   const accountId = Number(fixture?.accountId);
   const charId = Number(fixture?.characterId);
   if (!fixture || fixture.testFlag !== true || !Number.isSafeInteger(accountId) || accountId <= 0 ||
@@ -37,11 +38,22 @@ export function resolveCanonicalTestFixture(registry, role) {
 // Testtool design v3 §2.1-3: a canonical identity whose registry entry forbids "GM fixture
 // setup" never takes GM (TEST_PLAYER 150105: 403; TEST_SUPERUSER 150106 still may). Matched by
 // account or character, so neither id alone slips past; other identities are decided by the
-// server-side is_test re-check.
-export function canonicalGmForbidden(registry, { accountId, charId }) {
-  return (registry?.identities ?? []).some((entry) =>
-    (Number(entry?.accountId) === accountId || Number(entry?.characterId) === charId) &&
-    Array.isArray(entry?.forbiddenUse) && entry.forbiddenUse.includes('GM fixture setup'));
+// server-side is_test re-check. Fails closed: 150105 / account 2000163 is refused by a built-in
+// floor whatever the registry says, and a registry with no valid identity (empty file, bad
+// shape, read failure) refuses everything instead of admitting everything.
+const PROTECTED_ACCOUNT_ID = 2000163, PROTECTED_CHAR_ID = 150105;
+export const protectedFixtureIdentity = ({ accountId, charId }) =>
+  Number(accountId) === PROTECTED_ACCOUNT_ID || Number(charId) === PROTECTED_CHAR_ID;
+
+export function canonicalGmForbidden(registry, identity) {
+  if (protectedFixtureIdentity(identity)) return true;
+  const entries = (Array.isArray(registry?.identities) ? registry.identities : []).filter((entry) =>
+    Number.isSafeInteger(Number(entry?.accountId)) && Number(entry?.accountId) > 0 &&
+    Number.isSafeInteger(Number(entry?.characterId)) && Number(entry?.characterId) > 0);
+  if (!entries.length) return true;
+  return entries.some((entry) =>
+    (Number(entry.accountId) === identity.accountId || Number(entry.characterId) === identity.charId) &&
+    Array.isArray(entry.forbiddenUse) && entry.forbiddenUse.includes('GM fixture setup'));
 }
 
 // G8L-211 (testtool design v3 §2.0-2): a tool route; only the local admin token, never an Access JWT.
@@ -230,6 +242,8 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
     if (!commandIdPattern.test(String(requestId ?? '')))
       return { status: 422, body: { error: 'invalid_request_id' } };
     const fixture = resolveCanonicalTestFixture(registry, role);
+    if (fixture.ok && canonicalGmForbidden(registry, fixture))
+      return { status: 403, body: { error: 'protected_identity' } };
     if (!fixture.ok || !await fixtureStillEligible(fixture))
       return { status: 403, body: { error: 'fixture_identity_rejected' } };
     const command = await readCommand(fixture, requestId);

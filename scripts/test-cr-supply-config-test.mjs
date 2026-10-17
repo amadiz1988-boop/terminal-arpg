@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CR_SUPPLY_TARGETS, createCrSupplyConfigTestTransport, createCrSupplyConfigTestRoute,
+import { createCrSupplyConfigTestTransport, createCrSupplyConfigTestRoute,
   createAdminTestFixtureContext } from '../ops/ro-stack/cr-supply-config-test.mjs';
 import { defaultCanonicalConfig, clone, validateCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
@@ -15,15 +15,18 @@ process.on('uncaughtException', error => {
   process.exit(1);
 });
 setTimeout(() => { throw Error('source test timeout'); }, 15000).unref();
+// Re-review MINOR-1: the canonical TEST_PLAYER (150105) is never a CR target (see
+// test-g211-admin-auth-fix3.mjs), so the transport logic is exercised on a stand-in is_test character.
+const TEST_TARGETS = Object.freeze({ TEST_PLAYER: Object.freeze({ accountId: 2000990, characterId: 150990 }) });
 let checks = 0;
 const eq = (a, b) => { assert.deepEqual(a, b); checks++; };
 function fixture(role = 'TEST_PLAYER', overrides = {}) {
-  const target = CR_SUPPLY_TARGETS[role];
+  const target = TEST_TARGETS[role];
   const state = { config: defaultCanonicalConfig(7), receipt: null, saves: 0,
     revision: 20, pending: false, wrongPolicy: false, wrongChar: false, fresh: true, writes: [] };
   state.policy = nativeSupplyPolicy(state.config);
   const commands = new Map(), locks = new Map();
-  const deps = { locks, isTestCharacter: async () => true,
+  const deps = { locks, targets: TEST_TARGETS, isTestCharacter: async () => true,
     readIdentity: async () => ({ ...target, charId: target.characterId }),
     readConfig: async () => ({ config: clone(state.config), execution: { editable: true } }),
     readNative: async () => ({ controller: { charId: target.characterId, controller: 'SERVER_AGENT',
@@ -113,7 +116,7 @@ const upper = fixture('TEST_PLAYER');
 eq((await upper.call(upper.prepare({ settings: { minAmount: 30000, buy: { 501: 30000 } } }))).status, 200);
 eq(nativeSupplyPolicy(upper.state.config).buyRules.find(row => row.itemId === 501),
   { itemId: 501, minAmount: 30000, maxAmount: 30000 });
-eq((await fixture('TEST_PLAYER', { readIdentity: async () => ({ accountId: 2000102, charId: 150105 }) })
+eq((await fixture('TEST_PLAYER', { readIdentity: async () => ({ accountId: 2000102, charId: 150990 }) })
   .call(denied.prepare())).status, 403);
 // G8L-211: a target that is not is_test=1 (or an unwired check) is refused before any read/write.
 for (const isTestCharacter of [async () => false, undefined]) {
@@ -122,7 +125,7 @@ for (const isTestCharacter of [async () => false, undefined]) {
   eq((await notTest.get()).status, 403);
   eq(notTest.state.saves, 0); eq(notTest.state.receipt, null);
 }
-const busy = fixture(); busy.locks.set(150105, 'other'); eq((await busy.call(busy.prepare())).status, 409);
+const busy = fixture(); busy.locks.set(150990, 'other'); eq((await busy.call(busy.prepare())).status, 409);
 const stale = fixture(); stale.state.fresh = false; eq((await stale.call(stale.prepare())).status, 409);
 const pending = fixture(); pending.state.pending = true;
 eq((await pending.call(pending.prepare())).status, 202);
@@ -158,7 +161,7 @@ try {
   const f = fixture(); const deps = { ...f.deps, store: undefined, instancesRoot: temp };
   // The mock also checks the durable snapshot exists before saving config.
   deps.saveConfig = async (account, body) => {
-    f.state.receipt = JSON.parse(await readFile(join(temp, 'player_2000163/config/character_150105.json.cr-supply-test.json')));
+    f.state.receipt = JSON.parse(await readFile(join(temp, 'player_2000990/config/character_150990.json.cr-supply-test.json')));
     return f.deps.saveConfig(account, body);
   };
   const durable = createCrSupplyConfigTestTransport(deps);

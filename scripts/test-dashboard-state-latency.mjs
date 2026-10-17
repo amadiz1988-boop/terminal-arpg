@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
+import { assertIsolatedRegistrationOrigin } from './lib/test-registration-origin.mjs';
 
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
+assertIsolatedRegistrationOrigin(origin);
 const fixture = JSON.parse(
   await readFile('.local/ro-stack/multiplayer-test-v2-credentials.json', 'utf8'),
 );

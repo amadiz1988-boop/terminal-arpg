@@ -4,9 +4,11 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { assertIsolatedRegistrationOrigin } from './lib/test-registration-origin.mjs';
 
 const execFileAsync = promisify(execFile);
 const origin = process.env.RO_DEMO_ORIGIN ?? 'http://127.0.0.1:8788';
+assertIsolatedRegistrationOrigin(origin);
 const uiMode = process.argv.includes('--ui');
 const fastMode = process.argv.includes('--fast');
 const skillCheck = process.argv.includes('--skill-check');
