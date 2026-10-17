@@ -351,10 +351,10 @@ test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows a
   } finally { h.close(); }
 });
 
-test('drain recovers a dropped combat tail through same-token SUB with no subsequent live event', () => {
-  const h = rig(), rows = [];
+test('drain explains a dropped combat tail with one gap, without SUB or a client rebuild (I-21)', () => {
+  const h = rig(), rows = [], markers = [];
   let requests = 0;
-  const log = createCombatLog({ renderEvent: row => rows.push(row.cursor), renderMarker() {}, requestBase() { requests++; } });
+  const log = createCombatLog({ renderEvent: row => rows.push(row.cursor), renderMarker: entry => markers.push(entry), requestBase() { requests++; } });
   const ctx = { characterId: 150001, generation: 1 };
   try {
     const response = h.open();
@@ -371,23 +371,19 @@ test('drain recovers a dropped combat tail through same-token SUB with no subseq
     h.transport.emit(events([item(2)])); // the last live event is dropped
     assert.deepEqual(rows, ['1']);
     assert.equal(h.broker.metrics.droppedWrites, 1);
-    const subscribe = h.transport.subscribe.bind(h.transport);
-    h.transport.subscribe = (...args) => {
-      subscribe(...args);
-      h.transport.emit(base({ replay: 2 }));
-      h.transport.emit(events([item(1, { replay: true }), item(2, { replay: true })]));
-    };
     block = false;
     response.emit('drain');
-    assert.deepEqual(rows, ['1', '2']);
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
-    assert.deepEqual(h.transport.calls.at(-1), ['SUB', 150001, 'page.a']);
+    assert.deepEqual(rows, ['1']);
+    assert.deepEqual(markers.map(m => [m.count, m.unexplained, m.why]), [[1, false, ['SLOW_VIEWER']]]);
+    h.transport.emit(events([item(3)]));
+    assert.deepEqual(rows, ['1', '3'], 'cs continues after the explained gap');
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
     assert.equal(h.relay.channels.get(150001).refs, 1);
     assert.equal(h.relay.channels.get(150001).seq, 10);
     assert.equal(requests, 0);
     assert.equal(h.reads(), 0);
     response.emit('drain');
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
   } finally { h.close(); }
 });
 
@@ -414,32 +410,23 @@ test('older marker precedes the actual insertion point of a complete replay into
   assert.equal(new Set(rows.map(n => n.dataset.combatEventId)).size, 64);
 });
 
-test('drain defers SUB while the recovery full is blocked and retries a dropped replay on the next drain', () => {
+test('a combat summary blocked by the recovery full is folded and sent on the next drain, never SUB', () => {
   const h = rig();
   try {
     const response = h.open();
     h.transport.emit(full(10, {}, epoch, 150001));
     response.write = () => false;
-    h.transport.emit(base());
+    h.transport.emit(base()); // accepted, congests
     h.transport.emit(events([item(1)]));
-    response.emit('drain'); // recovery full is accepted but blocks again
+    response.emit('drain'); // recovery full is accepted but blocks again; the gap is folded back
     assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
-    const subscribe = h.transport.subscribe.bind(h.transport);
-    let blockReplay = true;
-    h.transport.subscribe = (...args) => {
-      subscribe(...args);
-      response.write = () => !blockReplay;
-      h.transport.emit(base({ replay: 1 }));
-      h.transport.emit(events([item(1, { replay: true })]));
-    };
-    response.write = () => true;
-    response.emit('drain'); // base blocks; replay tail is dropped
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 2);
-    blockReplay = false;
-    response.write = () => true;
+    assert.ok([...h.broker.viewers][0].combatSkip);
+    response.write = function (frame) { this.frames.push(frame); return true; };
     response.emit('drain');
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 3);
-    assert.equal([...h.broker.viewers][0].combatReplayNeeded, false);
+    const gaps = response.frames.filter(f => f.includes('event: combat\n')).map(f => JSON.parse(f.match(/^data: (.+)$/m)[1])).filter(f => f.k === 'gap');
+    assert.deepEqual(gaps.map(g => [g.from, g.to, g.why]), [[1, 1, 'SLOW_VIEWER']]);
+    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
+    assert.equal([...h.broker.viewers][0].combatSkip, null);
     assert.equal(h.relay.channels.get(150001).refs, 1);
     assert.equal(h.reads(), 0);
   } finally { h.close(); }
