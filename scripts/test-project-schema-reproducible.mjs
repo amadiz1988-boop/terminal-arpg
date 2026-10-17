@@ -128,7 +128,11 @@ if (apply) {
             [...onlyRef.map((x) => 'PRODUCTION_ONLY ' + x), ...onlyGit.map((x) => 'GIT_ONLY ' + x)].join(' | '));
         }
         // Production safety: every web migration is a no-op on a Production-shaped database.
-        const shape = () => Object.values(queries).map((q) => run(q.replace('%s', ref)).out).join('\n');
+        // Rows listed as pendingProduction drift (not yet deployed to Production) legitimately appear on re-apply.
+        const pending = (kind, x) => (manifest.knownDrift ?? []).some((d) => d.pendingProduction && d.kind === kind &&
+          x.split('\t')[0] === d.table && d.columns.includes(x.split('\t')[1]));
+        const shape = () => Object.entries(queries).map(([kind, q]) =>
+          run(q.replace('%s', ref)).out.split(/\r?\n/).filter((x) => !pending(kind, x)).join('\n')).join('\n');
         const before = shape();
         for (const f of web) { const r = run(f.text, ref); check(r.ok, 're-apply on Production shape ' + f.name, r.err); }
         check(shape() === before, 'web migrations leave Production shape unchanged');
