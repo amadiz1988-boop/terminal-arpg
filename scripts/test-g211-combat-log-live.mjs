@@ -174,6 +174,7 @@ test('events of an epoch without base (missed base, map restart) are shown live 
   await b.send(events([item(40)]));
   await b.send(events([item(41)]));
   assert.deepEqual(b.rows().map(n => n.dataset.combatCursor), ['40', '41']);
+  assert.ok(!b.log.children.some(n => n.dataset.combatGap !== undefined), 'live starts at its first event: no false hole');
   const other = '87654321-4321-4321-4321-cba987654321';
   await b.send(events([item(3, { eventId: `${other}:3`, cursor: '900', producerSequence: '3' })], { epoch: other }));
   assert.equal(b.rows().length, 3, 'a new epoch continues without base');

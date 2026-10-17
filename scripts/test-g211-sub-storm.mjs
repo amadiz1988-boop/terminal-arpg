@@ -10,6 +10,7 @@ import { createCombatLog } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 import { base, events, item, epoch } from './fixtures/g285-combat-frame.mjs';
 import { skipCombat, combatSkipFrames, holdCombat, heldCombatFrames, COMBAT_HOLD } from '../ops/ro-stack/combat-backpressure.mjs';
+import { encodeSseEvent } from '../ops/ro-stack/combat-sse.mjs';
 
 // Native-like hub: every SUB is answered (on the next pump) with full + base + 8 replayed events, and
 // combat cs restarts per subscription like the I-17 contract; live events continue from there.
@@ -203,7 +204,8 @@ test('a reader that does not drain: combat past the hold limit becomes one gap, 
   } finally { h.close(); }
 });
 
-test('a slow reader past the hold limit: held frames in order, then one gap over exactly the excess', () => {
+// D-1 (live only): past the limit the oldest held combat is dropped, never the newest.
+test('a slow reader past the hold limit: one gap over the oldest excess, then the newest 64 events in order', () => {
   const h = burstRig();
   try {
     for (const frame of h.hub.answer) h.hub.emit(frame);
@@ -213,11 +215,16 @@ test('a slow reader past the hold limit: held frames in order, then one gap over
     const frames = combatFrames(h.response);
     const gaps = frames.filter(f => f.k === 'gap');
     assert.equal(gaps.length, 1, JSON.stringify(gaps));
-    const shown = frames.filter(f => f.k === 'ev').flatMap(f => f.ev.map(e => e.cs));
-    assert.deepEqual(shown, Array.from({ length: gaps[0].from - 65 }, (_, i) => i + 65), 'held frames go out whole and in order');
-    assert.deepEqual([gaps[0].to, gaps[0].why], [192, 'SLOW_VIEWER']);
-    const held = shown.filter(cs => cs > 104); // what was written before the congestion is cs 65..104
-    assert.equal(held.length, 64, `exactly one hold limit is held: ${shown.length}`);
+    const at = frames.indexOf(gaps[0]);
+    const before = frames.slice(0, at).filter(f => f.k === 'ev').flatMap(f => f.ev.map(e => e.cs));
+    const after = frames.slice(at + 1).filter(f => f.k === 'ev').flatMap(f => f.ev.map(e => e.cs));
+    assert.deepEqual(before, Array.from({ length: gaps[0].from - 65 }, (_, i) => i + 65), 'written before the congestion, in order');
+    assert.deepEqual(after, Array.from({ length: 64 }, (_, i) => 129 + i), 'the newest 64 are kept and follow the gap');
+    assert.deepEqual([gaps[0].to, gaps[0].why], [128, 'SLOW_VIEWER']);
+    const client = clientLog(150001);
+    client.feed(frames);
+    assert.equal(client.rows.at(-1).cursor, cursorPatch(150001, 192).cursor, 'the newest live event is the last row');
+    assert.deepEqual(client.markers.map(m => [m.kind, m.unexplained, m.from, m.to]), [['missing', false, gaps[0].from, 128]]);
     assert.equal(h.hub.calls.filter(c => c[0] === 'SUB').length, 1);
   } finally { h.close(); }
 });
@@ -236,25 +243,44 @@ test('epoch change while skipping: the gap covers only the new epoch, the client
   assert.equal(client.rebuilds(), 0, 'live only: never a base request (P-LOGVIEW)');
 });
 
-test('hold limit: 64 events or 32 KiB, whichever comes first; once skipping, later frames join the gap (order kept)', () => {
-  assert.deepEqual({ ...COMBAT_HOLD }, { events: 64, bytes: 32768 });
+test('hold limit: 64 events or 8 full SSE frames, whichever comes first; past it the oldest go into one gap ahead of the newest', () => {
+  assert.deepEqual({ ...COMBAT_HOLD }, { events: 64, bytes: 8 * (4096 + 128) });
   const frame = (from, count) => events(Array.from({ length: count }, (_, i) => item(from + i)));
-  const shape = hold => heldCombatFrames(hold).map(f => f.k === 'gap' ? `gap ${f.from}-${f.to}` : f.ev.map(e => e.cs).join(','));
-  // Bytes: nine 1-event frames of 4000 B pass 32 KiB at the ninth.
+  const shape = hold => heldCombatFrames(hold).map(f => f.k === 'gap' ? `gap ${f.from}-${f.to}` : f.k === 'base' ? 'base' : f.ev.map(e => e.cs).join(','));
+  // Bytes: nine 1-event frames of 4000 B pass the limit at the ninth; the first one is dropped.
   let hold = null;
   for (let cs = 1; cs <= 9; cs += 1) hold = holdCombat(hold, frame(cs, 1), 4000);
-  assert.deepEqual(shape(hold), ['1', '2', '3', '4', '5', '6', '7', '8', 'gap 9-9']);
-  // Events: 61 held, 8 more do not fit, 3 more would fit but must not jump ahead of the gap.
+  assert.deepEqual(shape(hold), ['gap 1-1', '2', '3', '4', '5', '6', '7', '8', '9']);
+  // Events: 61 held, 8 more push the oldest frame out, 3 more still fit.
   hold = null;
   for (let cs = 1; cs <= 56; cs += 8) hold = holdCombat(hold, frame(cs, 8), 100);
   hold = holdCombat(hold, frame(57, 5), 100);
   hold = holdCombat(hold, frame(62, 8), 100);
   hold = holdCombat(hold, frame(70, 3), 100);
-  assert.deepEqual(shape(hold).slice(-2), ['57,58,59,60,61', 'gap 62-72']);
-  // The newest base restarts the hold.
+  assert.deepEqual(shape(hold), ['gap 1-8', '9,10,11,12,13,14,15,16', '17,18,19,20,21,22,23,24', '25,26,27,28,29,30,31,32',
+    '33,34,35,36,37,38,39,40', '41,42,43,44,45,46,47,48', '49,50,51,52,53,54,55,56', '57,58,59,60,61', '62,63,64,65,66,67,68,69', '70,71,72']);
+  assert.equal(heldCombatFrames(hold).filter(f => f.k === 'ev').flatMap(f => f.ev).length, 64);
+  // Later overflow widens the same gap; the newest frame is always kept.
+  for (let cs = 73; cs <= 96; cs += 8) hold = holdCombat(hold, frame(cs, 8), 100);
+  assert.deepEqual(shape(hold).slice(0, 2), ['gap 1-32', '33,34,35,36,37,38,39,40']);
+  assert.equal(shape(hold).at(-1), '89,90,91,92,93,94,95,96');
+  // The newest base restarts the hold and stays first: base, gap, newest.
   hold = holdCombat(hold, base({ replay: 1 }), 100);
   hold = holdCombat(hold, events([item(1, { replay: true })]), 100);
   assert.deepEqual(heldCombatFrames(hold).map(f => f.k), ['base', 'ev']);
+  for (let cs = 2; cs <= 72; cs += 8) hold = holdCombat(hold, frame(cs, 8), 100);
+  assert.deepEqual(shape(hold).slice(0, 3), ['base', 'gap 1-9', '10,11,12,13,14,15,16,17']);
+  assert.equal(shape(hold).at(-1), '66,67,68,69,70,71,72,73');
+});
+
+// rv-248-r2 MINOR: the bytes limit is compared with the SSE-encoded size, so it must leave room for the encoding.
+test('hold bytes: 8 frames at the Native wire limit, SSE-encoded with characterId, are all held', () => {
+  const wire = events(Array.from({ length: 8 }, (_, i) => item(i + 1)), { cid: 4294967295 });
+  const overhead = Buffer.byteLength(encodeSseEvent({ event: 'combat', data: { ...wire, characterId: wire.cid } })) - Buffer.byteLength(JSON.stringify(wire));
+  assert.ok(overhead > 0 && overhead <= 128, `SSE encoding adds ${overhead} B per frame`);
+  let hold = null;
+  for (let f = 0; f < 8; f += 1) hold = holdCombat(hold, events(Array.from({ length: 8 }, (_, i) => item(f * 8 + i + 1))), 4096 + overhead);
+  assert.deepEqual(heldCombatFrames(hold).map(f => f.k), Array(8).fill('ev'), 'no frame at the wire limit is dropped');
 });
 
 test('N=500 slow viewers: SUB count equals connects, independent of drains', () => {
