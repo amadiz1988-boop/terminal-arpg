@@ -14,8 +14,9 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   const lost = () => {close(); lock.lost(); retry.start();};
   const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};
   const taken = () => {session.markTaken(); close(); retry.reset(); lock.lost();};
-  // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one.
-  const writer = globalThis.stateWriter = {token: () => session.connect().token, takenOver: taken};
+  // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one,
+  // but only once this page's stream was accepted (#216 r3): before its first full it never held the character.
+  const writer = globalThis.stateWriter = {token: () => session.connect().token, takenOver: () => {if (session.connect().resume) taken();}};
   const client = stateDelta.createDeltaClient({apply() {}, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
   function open() {
     if (stopped || session.isTaken() || !visible()) return;

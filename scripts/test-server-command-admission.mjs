@@ -237,7 +237,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
       return { ok: !denied, status: denied ? 409 : 202,
         headers: new Headers({ 'content-type': 'application/json' }),
         text: async () => JSON.stringify(denied ? { code: 'state_session_taken' } : { ok: true }) };
-    }, session: { isTaken: () => false, generation: () => 0, connect: () => ({ token: 'page-token-1234' }) },
+    }, session: { isTaken: () => false, generation: () => 0, connect: () => ({ token: 'page-token-1234', resume: true }) }, // stream accepted
   });
   vm.runInContext(code + '\nstateStreamSession = session;', c);
   c.options = { method: 'POST', body: JSON.stringify({ action: 'start' }) };
@@ -324,12 +324,27 @@ function liveHandler(broker, gets = {}, extra = {}) {
   };
   return { fetch, replies };
 }
-async function withPage(server, token, body) {
+// `page` is a token (a writer that counts every takeover signal) or an appTab() (the actual app.js writer).
+async function withPage(server, page, body) {
   const saved = globalThis.fetch; let takeovers = 0;
   globalThis.fetch = server.fetch;
-  globalThis.stateWriter = { token: () => token, takenOver: () => { takeovers++; } };
+  globalThis.stateWriter = typeof page === 'string' ? { token: () => page, takenOver: () => { takeovers++; } } : page.writer;
   try { await body(); } finally { globalThis.fetch = saved; delete globalThis.stateWriter; }
-  return takeovers;
+  return typeof page === 'string' ? takeovers : page.locked();
+}
+// #216 r3 MINOR-1: the actual app.js writer and api() (source text) over a real StateDelta stream session.
+// stateStreamTakenOver() is modelled by its first effect (app.js: markTaken, which stops the stream).
+async function appTab(server, token) {
+  await import(dashboardModule('service-push.mjs')); // loads state-delta.js (globalThis.StateDelta)
+  const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+  const session = globalThis.StateDelta.createStreamSession(() => token);
+  let locked = 0;
+  const c = vm.createContext({ performance, Headers, URL, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null,
+    setTimeout, clearTimeout, location: { href: 'https://example.test/' }, fetch: (...args) => server.fetch(...args), session,
+    stateStreamTakenOver: () => { locked++; session.markTaken(); } });
+  vm.runInContext(app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys')) + '\nstateStreamSession = session;', c);
+  return { session, writer: c.stateWriter, locked: () => locked,
+    api: (url, options) => { c.args = [url, options]; return vm.runInContext('api(...args)', c); } };
 }
 const memoryStorage = (map = new Map()) => ({ getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: k => map.delete(k) });
 
@@ -391,7 +406,7 @@ test('every page write transport outside app.js api() sends the stream token', (
   assert.match(read('auction-client.mjs'), /createAuctionClient\(\{ fetcher = stateFetch,/);
   assert.match(read('poc/gacha-v1/gacha-client.mjs'), /createGachaClient\(\{ request = stateFetch,/);
   assert.match(read('player-web-observability.js'), /'x-state-token': globalThis\.stateWriter\?\.token\(\) \?\? ''/);
-  assert.match(read('service-push.mjs'), /globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, takenOver: taken\}/);
+  assert.match(read('service-push.mjs'), /globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, takenOver: \(\) => \{if \(session\.connect\(\)\.resume\) taken\(\);\}\}/);
 });
 
 test('one character filling its replay store cannot refuse another character (M1)', async () => {
@@ -501,14 +516,18 @@ test('a new tab reports presence before its stream takes over; game writes stay 
     updateWebPresence: async (a, viewerId, interest) => registry.update(a.characterId, viewerId, interest) });
   const { stateFetch } = await import(dashboardModule('state-write.mjs'));
   const startCommand = () => stateFetch('/api/automation', postJson({ action: 'start', commandId: randomUUID() }));
-  const lockedB = await withPage(server, tokenB, async () => {
+  const tabA = await appTab(server, tokenA), tabB = await appTab(server, tokenB);
+  tabA.session.accepted();
+  const lockedB = await withPage(server, tabB, async () => {
     // Tab B enters the game while A still holds: app.js enterGame reports presence before opening the stream.
     const presence = await stateFetch('/api/web-presence', postJson({ viewerId: 'viewer-b', interest: ObservationInterest.COMBAT_PAGE, mode: 'high' }));
     assert.equal(presence.status, 200);
     // The guard is unchanged for game state: B cannot write before its stream holds the character.
     assert.equal((await startCommand()).status, 409);
   });
-  assert.equal(lockedB, 1);
+  // r3 MINOR-1: B never held the character, so that 409 does not lock B; its stream takes over next.
+  assert.equal(lockedB, 0);
+  assert.equal(tabB.session.isTaken(), false);
   assert.equal(registry.current(30, 'viewer-b'), ObservationInterest.COMBAT_PAGE, 'B viewerId is registered before takeover');
   broker.takeFrom(viewerA, tokenB);
   broker.viewers.add({ optIn: true, characterId: 30, token: tokenB, presenceId: 'viewer-b' });
@@ -520,7 +539,147 @@ test('a new tab reports presence before its stream takes over; game writes stay 
   heartbeat({ ...viewerB, accountId: 20 });
   assert.equal(registry.demand(30).viewerCount, 1);
   assert.equal(registry.current(30, 'viewer-b'), ObservationInterest.COMBAT_PAGE);
-  const lockedA = await withPage(server, tokenA, async () => { assert.equal((await startCommand()).status, 409); });
+  const lockedA = await withPage(server, tabA, async () => { assert.equal((await startCommand()).status, 409); });
   assert.equal(lockedA, 1);
-  assert.equal((await withPage(server, tokenB, async () => { assert.equal((await startCommand()).status, 202); })), 0);
+  tabB.session.accepted();
+  assert.equal((await withPage(server, tabB, async () => { assert.equal((await startCommand()).status, 202); })), 0);
+});
+
+// #216 r3 MINOR-1: a tab whose stream has not been accepted yet (refresh restoring a service window, a duplicated
+// tab) may write before its subscription takes the character over. The real guard still refuses that write (409),
+// but the tab never held the character: it must not lock itself; its own subscription takes over (newest wins).
+// Real StateSseBroker.subscribe over the PaNotifyRelay; a stream is accepted on its first full (app.js accepted()).
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function liveStreams() {
+  const { PaNotifyRelay } = await import('../ops/ro-stack/pa-notify-relay.mjs');
+  const { FakeHub } = await import('./g211-notify-fixtures.mjs');
+  const transport = new FakeHub().connect();
+  const relay = new PaNotifyRelay({ transport });
+  transport.up(true);
+  const broker = new StateSseBroker({ relay, heartbeatMs: 60_000, changeCheckMs: 60_000, refreshMs: 60_000, minimumLoadIntervalMs: 0,
+    loadState: async () => ({ status: 200, body: { character: { charId: 30 } } }) });
+  broker.applySettings({ delta: true, safetyNetMs: 5000 });
+  const open = async session => {
+    const response = { writes: [], writeHead() {}, write(chunk) { response.writes.push(String(chunk)); return true; },
+      end() { response.writableEnded = true; }, once() {} };
+    const { token, resume } = session.connect();
+    broker.subscribe({ response, accountId: 20, characterId: 30, optIn: true, token, resume });
+    await sleep(10);
+    if (response.writes.some(chunk => chunk.includes('event: full\n'))) session.accepted();
+    return response;
+  };
+  const taken = response => response.writes.some(chunk => chunk.includes('event: taken\n'));
+  return { broker, open, taken, server: liveHandler(broker, { '/api/ro/agents/30/ownership': { ownership: { charId: 30, agentMode: 'SERVICE_FAILED' } } }),
+    stop: () => { for (const viewer of [...broker.viewers]) broker.close(viewer); } };
+}
+// Service window restore (service-entry.mjs restore → ServiceEntrySession.enter {restore:true}): GET ownership, then a write.
+async function restoreServiceWindow() {
+  const { ServiceEntrySession } = await import(dashboardModule('service-entry-session.mjs'));
+  return new ServiceEntrySession({ storage: memoryStorage() }).enter('KAFRA', 30, () => 'ended', { restore: true });
+}
+
+test('refresh restoring a service window: a write before the new stream is accepted does not lock the new tab (#216 r3 MINOR-1)', async () => {
+  const live = await liveStreams();
+  try {
+    // The page before the refresh still holds: its stream close has not reached the server yet.
+    const before = await appTab(live.server, 'page-before-1234');
+    await live.open(before.session);
+    const after = await appTab(live.server, 'page-after-12345');
+    assert.equal(await withPage(live.server, after, restoreServiceWindow), 0, 'the refreshed page is not locked');
+    assert.deepEqual(live.server.replies.map(r => [r.path, r.status, r.code]), [['/api/automation', 409, 'state_session_taken']]);
+    assert.equal(live.server.replies[0].body.action, 'stop');
+    // An app.js api() write in the same window fails as retryable, still without locking.
+    assert.equal(await withPage(live.server, after, () => assert.rejects(after.api('/api/automation', postJson({ action: 'start' })),
+      { status: 409, code: 'state_session_taken', message: '連線接手中，請稍後再試' })), 0);
+    assert.equal(after.session.isTaken(), false);
+    // Its stream subscribes as a new connection and takes the character over.
+    const stream = await live.open(after.session);
+    assert.equal(stream.writes.some(chunk => chunk.includes('event: full\n')), true);
+    assert.equal(live.broker.canWrite(30, 'page-after-12345'), true);
+    assert.equal((await withPage(live.server, after, () => after.api('/api/automation', postJson({ action: 'start' })))), 0);
+    assert.equal(live.server.replies.at(-1).status, 202);
+  } finally { live.stop(); }
+});
+
+test('duplicated tab: its early write is refused without locking it; the old tab locks only after losing (#216 r3 MINOR-1)', async () => {
+  const live = await liveStreams();
+  try {
+    const original = await appTab(live.server, 'tab-original-123'), copy = await appTab(live.server, 'tab-duplicate-12');
+    const originalStream = await live.open(original.session);
+    // The duplicate copies sessionStorage, so it restores the same service window while the original still holds.
+    assert.equal(await withPage(live.server, copy, restoreServiceWindow), 0, 'the duplicate is not locked');
+    assert.equal(live.server.replies.at(-1).status, 409);
+    assert.equal(original.locked(), 0);
+    await live.open(copy.session);
+    assert.equal(live.taken(originalStream), true, 'newest connection wins');
+    // The original held the character and lost it: its write is refused and locks it (the takeover dialog).
+    await withPage(live.server, original, () => assert.rejects(original.api('/api/automation', postJson({ action: 'start' }))));
+    assert.equal(live.server.replies.at(-1).status, 409);
+    assert.equal(original.locked(), 1);
+    assert.equal((await withPage(live.server, copy, () => copy.api('/api/automation', postJson({ action: 'start' })))), 0);
+    assert.equal(live.server.replies.at(-1).status, 202);
+  } finally { live.stop(); }
+});
+
+test('a tab whose stream really subscribed: every module write path is 202/not 409, a missing commandId is 422 (#216 r3)', async () => {
+  const live = await liveStreams();
+  try {
+    const tab = await appTab(live.server, 'tab-subscribed-1');
+    await live.open(tab.session);
+    assert.equal(tab.session.connect().resume, true, 'stream accepted');
+    const paths = await moduleWritePaths(), sent = {};
+    const { serviceRequest } = await import(dashboardModule('service-entry-session.mjs'));
+    const { stateFetch } = await import(dashboardModule('state-write.mjs'));
+    const locked = await withPage(live.server, tab, async () => {
+      for (const [name, send] of Object.entries(paths)) {
+        const before = live.server.replies.length;
+        await send();
+        sent[name] = live.server.replies.slice(before);
+      }
+      sent.api = live.server.replies.length;
+      await tab.api('/api/automation', postJson({ action: 'start' }));
+      sent.api = live.server.replies.slice(sent.api);
+      const before = live.server.replies.length;
+      await assert.rejects(serviceRequest('/api/ro/agents/30/ownership/commands', postJson({ action: 'service_enter', serviceKind: 'KAFRA' })), { status: 422 });
+      await assert.rejects(serviceRequest('/api/automation', postJson({ action: 'stop' })), { status: 422 });
+      await stateFetch('/api/world-map-teleport', postJson({ targetMap: 'prontera' }));
+      await stateFetch('/api/gacha/draw', postJson({ machine: 'x', count: 1 }));
+      sent.missing = live.server.replies.slice(before);
+    });
+    for (const [name, replies] of Object.entries(sent).filter(([name]) => name !== 'missing')) {
+      assert.equal(replies.length, 1, `${name} sends exactly one write`);
+      assert.equal(replies[0].token, 'tab-subscribed-1', `${name} carries the stream token`);
+      assert.notEqual(replies[0].status, 409, `${name} ${replies[0].path} refused as another tab`);
+      if (/\/ownership\/commands$|^\/api\/automation$|^\/api\/world-map-teleport$/.test(replies[0].path))
+        assert.equal(replies[0].status, 202, `${name} ${replies[0].path}`);
+    }
+    assert.deepEqual(sent.missing.map(r => [r.path, r.status]), [['/api/ro/agents/30/ownership/commands', 422],
+      ['/api/automation', 422], ['/api/world-map-teleport', 422], ['/api/gacha/draw', 422]]);
+    assert.equal(locked, 0);
+    assert.equal(tab.session.isTaken(), false);
+  } finally { live.stop(); }
+});
+
+test('standalone service page: a 409 before its first full keeps it connecting; after the full a 409 locks it (#216 r3 MINOR-1)', async () => {
+  const live = await liveStreams();
+  const { connectServicePush } = await import(dashboardModule('service-push.mjs'));
+  const { stateFetch } = await import(dashboardModule('state-write.mjs'));
+  const streams = [], noop = { addEventListener() {}, removeEventListener() {} };
+  const page = connectServicePush({ characterId: 30, documentImpl: { hidden: false, ...noop }, windowImpl: noop, newToken: () => 'service-page-123',
+    setTimer: () => null, clearTimer() {},
+    EventSourceImpl: class { constructor(url) { this.url = url; this.handlers = {}; streams.push(this); } addEventListener(k, f) { this.handlers[k] = f; } close() { this.closed = true; } } });
+  const write = () => stateFetch('/api/gacha/draw', postJson({ machine: 'x', count: 1, commandId: randomUUID() }));
+  const saved = globalThis.fetch;
+  try {
+    const holder = await appTab(live.server, 'main-tab-1234567');
+    await live.open(holder.session);
+    globalThis.fetch = live.server.fetch;
+    assert.equal((await write()).status, 409);
+    assert.equal(streams[0].closed, undefined, 'still connecting');
+    streams[0].handlers.full({ data: JSON.stringify({ v: 1, cid: 30, epoch: 'e1', seq: 1, f: {} }) });
+    assert.equal(page.isLocked(), false, 'its first full is accepted');
+    assert.equal((await write()).status, 409);
+    assert.equal(streams[0].closed, true);
+    assert.equal(page.isLocked(), true);
+  } finally { globalThis.fetch = saved; page.stop(); live.stop(); }
 });

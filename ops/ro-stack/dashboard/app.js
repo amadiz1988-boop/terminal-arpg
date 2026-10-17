@@ -1487,8 +1487,12 @@ window.__webLatencyTrace = Object.freeze({
   clear: () => webLatencyTrace.records.splice(0),
 });
 let stateStreamSession = null;
+// G8L-211 #216 r3: a 409 state_session_taken means another tab took this one over only once this tab's stream was
+// accepted (connect().resume, the same rule the server applies to a resubscription). Before that the tab never held the
+// character (refresh, duplicated tab): the write fails as retryable and this tab's own subscription takes over.
+const stateStreamHeld = () => stateStreamSession?.connect?.().resume === true;
 // G8L-211: module writes outside api() (state-write.mjs) send this tab's stream token and lock on a 409 takeover.
-globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', takenOver: () => stateStreamTakenOver() };
+globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', takenOver: () => { if (stateStreamHeld()) stateStreamTakenOver(); } };
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
@@ -1581,7 +1585,10 @@ const api = async (url, options = {}) => {
       data = null;
     }
   }
-  if (r.status === 409 && data?.code === 'state_session_taken') stateStreamTakenOver();
+  if (r.status === 409 && data?.code === 'state_session_taken') {
+    if (stateStreamHeld()) stateStreamTakenOver();
+    else data.error = '連線接手中，請稍後再試';
+  }
   if (trace && (traceEnabled || trace.captureRequests))
     trace.requests.push({
       endpoint: new URL(url, location.href).pathname,

@@ -8,7 +8,8 @@ export function stateWriteOptions(options = {}) {
   if (!writer || !mutation(options.method)) return options;
   return {...options, headers: {...options.headers, 'x-state-token': writer.token() ?? ''}};
 }
-// A 409 state_session_taken opens the same takeover dialog as app.js api(); the caller still sees the error.
+// A 409 state_session_taken opens the same takeover dialog as app.js api() when the writer's stream had held the
+// character (the writer decides); the caller still sees the error.
 export async function stateFetch(path, options = {}) {
   const response = await fetch(path, stateWriteOptions(options));
   if (response.status === 409 && mutation(options.method)) {
