@@ -10429,8 +10429,9 @@ async function handleDashboardRequest(request, response) {
       });
     }
     const account = await resolveRequestAccount();
-    // Check takeover before every player write, including cached command replies.
-    if (account?.characterId && mutationMethods.has(request.method ?? 'GET') &&
+    // Check takeover before every player write, including cached command replies. Web presence is keyed by
+    // viewerId, not game state: a new tab reports it before its stream takes over, and the stream only renews it.
+    if (account?.characterId && mutationMethods.has(request.method ?? 'GET') && url.pathname !== '/api/web-presence' &&
         !stateSseBroker.canWrite(Number(account.characterId), request.headers['x-state-token']))
       return json(response, 409, { error: 'state_session_taken', code: 'state_session_taken' });
     const dispatch = async () => {
