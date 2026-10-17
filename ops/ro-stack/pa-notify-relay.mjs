@@ -17,7 +17,8 @@ const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 export const validCommandFrame = (event, cid) => event.v === 1 && isObject(event.command) && event.command.charId === cid &&
   COMMAND_ID.test(event.command.commandId ?? '') && COMMAND_STATUSES.has(event.command.status) && Buffer.byteLength(JSON.stringify(event)) <= 4096;
 
-// Inventory d contains changed slots; other objects merge one level and scalars/arrays replace.
+// Inventory d contains changed slots, each the whole slot (Native item_json: i/id/n always, other fields absent = 0),
+// so a slot replaces the mirrored one; other objects merge one level and scalars/arrays replace.
 export function mergeFields(base, patch) {
   const result = { ...(base ?? {}) };
   for (const [key, value] of Object.entries(patch ?? {})) {
@@ -26,7 +27,7 @@ export function mergeFields(base, patch) {
       for (const item of value.d) {
         const slot = item.i ?? item.inventoryIndex;
         if ((item.n ?? item.amount) === 0) slots.delete(slot);
-        else slots.set(slot, { ...slots.get(slot), ...item });
+        else slots.set(slot, item);
       }
       result.inv = { ...result.inv, ...value, d: [...slots.values()] };
     } else result[key] = isObject(value) && isObject(result[key]) ? { ...result[key], ...value } : value;

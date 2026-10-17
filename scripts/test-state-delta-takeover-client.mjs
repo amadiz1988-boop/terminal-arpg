@@ -70,12 +70,13 @@ test('delta application covers zeny, stats, status points, items and equipment',
   assert.equal(out.derived.statusPoint, 4);
   assert.equal(out.character.statusPoint, 4);
   assert.equal(out.character.vit, undefined, 'untouched stats stay out of the partial');
-  const inv = [{ inventoryIndex: 3, itemId: 501, amount: 7, inventoryGeneration: 2 }];
-  client.handle('delta', deltaEvent(4, { inv: { gen: 2, d: inv } }));
-  assert.deepEqual(plain(log.applied.at(-1).partial.inventory), inv);
-  const equip = [{ slot: 'rightHand', itemId: 1201 }];
-  client.handle('delta', deltaEvent(5, { equip }));
-  assert.deepEqual(plain(log.applied.at(-1).partial.equipment), equip);
+  // Native wire (persistent_agent_notify.hpp item_json, glue EQUIP): slots {i,id,n,...}, equip [[pos,nameid,refine]].
+  client.handle('delta', deltaEvent(4, { inv: { gen: 2, d: [{ i: 3, id: 501, n: 7 }] } }));
+  assert.deepEqual(plain(log.applied.at(-1).partial.inventory), [{ i: 3, id: 501, n: 7, inventoryIndex: 3, itemId: 501,
+    amount: 7, inventoryGeneration: 2, equipped: false, equipMask: 0, refine: 0, cardIds: [] }]);
+  client.handle('delta', deltaEvent(5, { equip: [[2, 1201, 0]] }));
+  assert.deepEqual(plain(log.applied.at(-1).partial.equipment).map(({ slot, itemId, equipMask }) => ({ slot, itemId, equipMask })),
+    [{ slot: 'rightHand', itemId: 1201, equipMask: 2 }]);
   client.handle('delta', deltaEvent(6, { hp: [3, 4] }));
   assert.equal('inventory' in log.applied.at(-1).partial, false, 'a delta without inv leaves the inventory alone');
   assert.equal('equipment' in log.applied.at(-1).partial, false);
