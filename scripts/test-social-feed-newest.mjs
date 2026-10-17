@@ -60,10 +60,16 @@ if (flag('mutate')) {
     { id: 'newest-asc', from: 'ORDER BY c.confirmed_at DESC,c.command_id DESC', to: 'ORDER BY c.confirmed_at,c.command_id', expect: ['S0-1 ', 'S0-6 '] },
     { id: 'no-resident', from: "row.resident === 1 || (row.resident === 0 && row.charId === viewer)", to: 'true', expect: ['S0-3 '] },
     { id: 'no-single-flight', from: 'const waiting = pending.get(key);', to: 'const waiting = null;', expect: ['S0-2 ', 'S0-7 '] },
-    { id: 'no-scan-advance', from: 'if (!advance) return feed;', to: 'return feed;', expect: ['S0-8 ', 'S0-8b ', 'S0-9 ', 'S0-9b '] },
-    // Voice service only: the shared read requested after capability() and the per-viewer reads (pre-fix order).
-    { id: 'voice-shared-late', voice: [['voiceFeatureReason(config) ? null : voiceRows(viewer, cursorText);', 'voiceFeatureReason(config) ? null : Promise.resolve();'],
-      ['      rows,\n      blockedSenders(account),', '      voiceRows(viewer, cursorText),\n      blockedSenders(account),']], expect: ['S0-7b ', 'S0-7c '] },
+    // #266 M3: the cursor stays at the last returned event (a needless re-entry follows) / no gap re-entry (old pages).
+    { id: 'no-scan-advance', from: 'if (!scan?.last || (decodePublicChatCursor(cursorText) && feed.events.length >= limit)) return feed;', to: 'return feed;',
+      expect: ['S0-14 ', 'S0-15 '] },
+    { id: 'no-gap-reentry', from: 'return cursor && parsed.scan.full ? { ...(await read(null)), cursor: null } : { ...parsed, cursor };',
+      to: 'return { ...parsed, cursor };', expect: ['S0-8b ', 'S0-9b ', 'S0-11 ', 'S0-12 '] },
+    // Voice service only (#266 M2). r1's 'voice-shared-late' is gone with the per-viewer SQL it guarded the order against.
+    { id: 'block-cache-off', voice: [['const known = cache.get(id);', 'const known = null;']], expect: ['S0-7e '] },
+    { id: 'block-no-invalidate', voice: [['finally { blocks.invalidate(accountId); }', 'finally { void accountId; }']], expect: ['S0-13 '] },
+    { id: 'rejected-per-viewer', voice: [["rejectedRead('rejected', ", "rejectedRead('rejected' + viewer, "]], expect: ['S0-7d ', 'S0-7e '] },
+    { id: 'sweep-every-request', voice: [['      await sweepDue();', '      await sweep();']], expect: ['S0-7f '] },
   ];
   let bad = 0;
   for (const m of MUTATIONS) {
@@ -341,10 +347,10 @@ async function main() {
     check(feed.events.some((e) => e.voiceId === voices.at(-1).voice), 'S0-6 newest of 700 voice clips is in the feed', `events=${feed.events.length}`);
     const c = counting(), service = voiceService(c.sql);
     await Promise.all(VIEWERS.map((viewer) => service.feed({ accountId: 2000000 + viewer, characterId: viewer }, null)));
-    const feedSql = c.log.filter((text) => /FROM web_social_voice v FORCE INDEX \(created_idx\)/.test(text)).length;
+    const feedSql = c.log.filter((text) => /FROM web_social_voice v FORCE INDEX \(created_idx\).*command_status='CONFIRMED'/.test(text)).length;
     check(feedSql === 1, 'S0-7 20 concurrent voice feeds -> 1 feed SQL', `feedSql=${feedSql} total=${c.log.length}`);
     // One failure of the shared read fails every feed sharing it, so it is requested before any per-viewer SQL.
-    check(/FROM web_social_voice v FORCE INDEX \(created_idx\)/.test(c.log[0] ?? ''), 'S0-7b shared voice feed SQL is issued before per-viewer SQL',
+    check(/FROM web_social_voice v FORCE INDEX \(created_idx\).*command_status='CONFIRMED'/.test(c.log[0] ?? ''), 'S0-7b shared voice feed SQL is issued before per-viewer SQL',
       `first=${String(c.log[0]).slice(0, 60)}`);
     // 100 simultaneous voice feeds through the Dashboard pool (8 connections + queue 64): no per-viewer SQL is left (#266 M2),
     // so every feed succeeds (S0 r1: 2 per-viewer reads each, >= 30 succeeded; pre-S0: the shared read was rejected, 0).

@@ -145,16 +145,24 @@ export function socialFeedScan(rows) {
   }
   return { last, full: rows.length >= SOCIAL_FEED_ROW_LIMIT };
 }
-// #266 M1: rows hidden from this viewer must not hold its cursor in place. A cursor read that scanned a
-// full LIMIT and returned fewer events than the feed limit showed every visible row up to the last scanned
-// row, so the cursor moves there (else 600 hidden rows stop the feed for good). A first read with no event
-// hands out the newest scanned row, not the empty cursor that would read the oldest end of the window next.
+// #266 M1/M3: rows hidden from this viewer must not hold its cursor in place. A read that returned every row
+// this viewer may see up to the last scanned row moves the cursor there: a newest-window read always (it returns
+// the newest visible rows), a cursor read when it returned fewer events than the feed limit. Only a cursor read
+// that hit the feed limit keeps its last returned event. So the next read finds a gap only when 600 rows really
+// arrived after this read, and a first read with no event never hands out the empty cursor (oldest end).
 export function advanceFeedCursor(feed, cursorText, scan, limit = PUBLIC_CHAT_FEED_LIMIT) {
-  const cursor = decodePublicChatCursor(cursorText);
-  const advance = Boolean(scan?.last) && (cursor ? scan.full && feed.events.length < limit : feed.events.length === 0);
-  if (!advance) return feed;
+  if (!scan?.last || (decodePublicChatCursor(cursorText) && feed.events.length >= limit)) return feed;
   const current = decodePublicChatCursor(feed.cursor);
   return current && compareKey(current, scan.last) >= 0 ? feed : { ...feed, cursor: encodePublicChatCursor(scan.last) };
+}
+
+// #266 M3 (rule 11): a cursor read that filled the LIMIT means the cursor is 600+ rows behind. The gap is not
+// read page by page: the same request re-enters with the newest window (the shared no-cursor read) and answers
+// with reset:true. read(cursorText) -> parsed rows; returns them with the cursor the selection must use.
+async function readOrReenter(read, cursorText) {
+  const cursor = decodePublicChatCursor(cursorText) ? String(cursorText) : null;
+  const parsed = await read(cursor);
+  return cursor && parsed.scan.full ? { ...(await read(null)), cursor: null } : { ...parsed, cursor };
 }
 
 // Rows of one shared read, parsed once for all the readers that share it.
@@ -173,32 +181,35 @@ export function createSocialFeedReader({ sql, decodeHexText, emotionReceipt = EM
     // For the system feed and global mirror reads: viewer-independent too.
     db: { sql: async (text) => (await shared(text, () => ({ text }))).output, decodeHexText },
     // Parsed receipts this viewer may see (for selectChatEvents / mergeEmotionEvents); emotion is null while closed.
-    // scan is for advanceFeedCursor.
+    // scan is for advanceFeedCursor; cursor is the one to select with (null after a gap re-entry).
     async commandRows(viewerCharId, cursorText, chatActions) {
       const actions = [...chatActions, ...(emotionReceipt === true ? [EMOTION_ACTION] : [])];
-      const text = socialCommandFeedSql(actions, decodePublicChatCursor(cursorText));
-      const { rows: all, scan } = rowsOf(memo, 'chat', await shared(text, () => ({ text })), decodeHexText);
+      const { rows: all, scan, cursor } = await readOrReenter(async (cursor) => {
+        const text = socialCommandFeedSql(actions, decodePublicChatCursor(cursor));
+        return rowsOf(memo, 'chat', await shared(text, () => ({ text })), decodeHexText);
+      }, cursorText);
       const rows = all.filter((row) => socialRowEligible('chat', row, viewerCharId, { actions }));
       const receipts = (emotionRows) => rows.filter((row) => (row.action === EMOTION_ACTION) === emotionRows)
         .map((row) => socialRowReceipt('chat', row));
-      return { chat: receipts(false), emotion: emotionReceipt === true ? receipts(true) : null, scan };
+      return { chat: receipts(false), emotion: emotionReceipt === true ? receipts(true) : null, scan, cursor };
     },
   };
 }
 
-// Voice feed: parsed clips for selectVoiceEvents and the scan for advanceFeedCursor;
-// since = now - window, taken when the shared query starts.
+// Voice feed: parsed clips for selectVoiceEvents, the scan for advanceFeedCursor and the cursor to select with
+// (null after a gap re-entry); since = now - window, taken when the shared query starts.
 export function createSocialVoiceRows({ sql, decodeHexText, since, maxDurationMs }) {
   const shared = createSharedQuery(sql), memo = new WeakMap();
   return async function voiceRows(viewerCharId, cursorText) {
-    const cursor = decodePublicChatCursor(cursorText);
-    const read = await shared(`voice:${cursor ? cursorText : ''}`, () => {
-      const from = since();
-      return { text: socialVoiceFeedSql(from, cursor), since: from };
-    });
-    const { rows, scan } = rowsOf(memo, 'voice', read, decodeHexText);
-    const clips = rows.filter((row) => socialRowEligible('voice', row, viewerCharId, { since: read.since }))
+    const { rows, scan, cursor, since: from } = await readOrReenter(async (cursor) => {
+      const read = await shared(`voice:${cursor ?? ''}`, () => {
+        const start = since();
+        return { text: socialVoiceFeedSql(start, decodePublicChatCursor(cursor)), since: start };
+      });
+      return { ...rowsOf(memo, 'voice', read, decodeHexText), since: read.since };
+    }, cursorText);
+    const clips = rows.filter((row) => socialRowEligible('voice', row, viewerCharId, { since: from }))
       .map((row) => socialRowReceipt('voice', row, maxDurationMs));
-    return { clips, scan };
+    return { clips, scan, cursor };
   };
 }

@@ -10,10 +10,15 @@ import {
   voiceByteRange, voiceCapability, voiceErrorBody, voiceExpired, voiceFeatureReason, voiceVisible, VOICE_TYPES,
 } from './dashboard/voice-message-contract.mjs';
 import { PUBLIC_CHAT_WINDOW_MINUTES } from './dashboard/public-chat-contract.mjs';
-import { advanceFeedCursor, createSocialVoiceRows } from './dashboard/social-feed-rows.mjs';
+import { advanceFeedCursor, createSharedQuery, createSocialVoiceRows } from './dashboard/social-feed-rows.mjs';
 
 export const VOICE_SWEEP_INTERVAL_MS = 60000;
 const VOICE_SWEEP_BATCH = 200;
+// G8L-211 #266 M2: accounts whose block list is kept in memory, and accounts per batched read.
+export const VOICE_BLOCK_CACHE_MAX = 5000;
+const VOICE_BLOCK_BATCH = 500;
+// Own rejections: one shared read of the newest rejected clips (the sweep removes them 1-2 intervals after upload).
+const VOICE_REJECTED_SCAN = 600, VOICE_REJECTED_PER_VIEWER = 20;
 
 export const VOICE_SCHEMA_SQL = [
   `CREATE TABLE IF NOT EXISTS web_social_voice (
@@ -46,6 +51,76 @@ export const VOICE_SCHEMA_SQL = [
 ];
 
 const lines = (output) => (output ? String(output).split(/\r?\n/).filter(Boolean) : []);
+
+// G8L-211 #266 M2: voice block lists in memory, so the voice feed reads no block list per viewer.
+// Invalidation: this service is the only writer of web_social_blocks (block / unblock, guarded by
+// test-social-feed-rows.mjs); each write drops the account's entry, and a read that was running across
+// the write is not cached. Bound: at most `max` accounts, least recently used dropped first.
+// A miss joins the other misses of the same moment in one PK read (account_id IN (...), <= 20 per account).
+export function createVoiceBlockCache({ sql, max = VOICE_BLOCK_CACHE_MAX }) {
+  const cache = new Map(), waiting = new Map(), loading = new Map();
+  let running = false;
+  const remember = (accountId, set) => {
+    cache.delete(accountId);
+    cache.set(accountId, set);
+    while (cache.size > max) cache.delete(cache.keys().next().value);
+  };
+  async function flush() {
+    if (running || !waiting.size) return;
+    running = true;
+    const batch = [...waiting].slice(0, VOICE_BLOCK_BATCH);
+    for (const [accountId, entry] of batch) {
+      waiting.delete(accountId);
+      loading.set(accountId, entry);
+    }
+    try {
+      const ids = batch.map(([accountId]) => accountId);
+      const lists = new Map(ids.map((accountId) => [accountId, []]));
+      for (const line of lines(await sql(
+        `SELECT account_id,blocked_char_id FROM (SELECT account_id,blocked_char_id,ROW_NUMBER() OVER (PARTITION BY account_id ORDER BY blocked_char_id) AS n FROM web_social_blocks WHERE account_id IN (${ids.join(',')})) b WHERE n<=${VOICE_BLOCK_LIST_MAX};`,
+      ))) {
+        const [accountId, charId] = line.split('\t').map(Number);
+        lists.get(accountId)?.push(charId);
+      }
+      for (const [accountId, entry] of batch) {
+        const set = new Set(lists.get(accountId));
+        if (!entry.stale) remember(accountId, set);
+        entry.resolve(set);
+      }
+    } catch (error) {
+      for (const [, entry] of batch) entry.reject(error);
+    } finally {
+      for (const [accountId, entry] of batch) if (loading.get(accountId) === entry) loading.delete(accountId);
+      running = false;
+      void flush();
+    }
+  }
+  return {
+    get(accountId) {
+      const id = Number(accountId);
+      // One bad id must not break the shared read of everyone in its batch.
+      if (!Number.isSafeInteger(id) || id < 0) return Promise.reject(new Error('VOICE_BLOCK_ACCOUNT_INVALID'));
+      const known = cache.get(id);
+      if (known) {
+        remember(id, known);
+        return Promise.resolve(known);
+      }
+      const pending = waiting.get(id) ?? (loading.get(id)?.stale === false ? loading.get(id) : null);
+      if (pending) return pending.promise;
+      const entry = { stale: false };
+      entry.promise = new Promise((resolve, reject) => Object.assign(entry, { resolve, reject }));
+      waiting.set(id, entry);
+      void Promise.resolve().then(flush);
+      return entry.promise;
+    },
+    invalidate(accountId) {
+      const id = Number(accountId);
+      cache.delete(id);
+      const entry = loading.get(id);
+      if (entry) entry.stale = true;
+    },
+  };
+}
 
 export function createVoiceMessageService({
   sql, decodeHexText, voiceRoot, requestBinary, requestBody, enforceSocialRateLimit,
@@ -99,11 +174,8 @@ export function createVoiceMessageService({
     }, '/api/social/voice');
   }
 
-  async function blockedSenders(account) {
-    return new Set(lines(await sql(
-      `SELECT blocked_char_id FROM web_social_blocks WHERE account_id=${Number(account.accountId)} LIMIT ${VOICE_BLOCK_LIST_MAX};`,
-    )).map(Number));
-  }
+  const blocks = createVoiceBlockCache({ sql });
+  const blockedSenders = (account) => blocks.get(account.accountId);
 
   const receiptColumns = 'c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),v.voice_id,v.char_id,v.created_at';
   function receiptRow(line) {
@@ -114,8 +186,17 @@ export function createVoiceMessageService({
   }
 
   // G8L-211 P-SOCIAL S0: newest window, viewer-independent and shared by concurrent feeds.
-  const voiceRows = createSocialVoiceRows({ sql, decodeHexText, maxDurationMs: config.maxDurationMs,
-    since: () => now() - Math.min(config.retentionMs, PUBLIC_CHAT_WINDOW_MINUTES * 60000) });
+  const feedSince = () => now() - Math.min(config.retentionMs, PUBLIC_CHAT_WINDOW_MINUTES * 60000);
+  const voiceRows = createSocialVoiceRows({ sql, decodeHexText, maxDurationMs: config.maxDurationMs, since: feedSince });
+  // #266 M2: own rejections come from one shared read of the newest rejected clips in the window (created_idx,
+  // newest first, bounded); each feed keeps its own <= 20 (the browser matches only its pending clip).
+  const rejectedRead = createSharedQuery(sql);
+  async function ownRejections(viewer) {
+    const { output } = await rejectedRead('rejected', () => ({
+      text: `SELECT v.voice_id,c.command_status,c.reason_code,v.char_id FROM web_social_voice v FORCE INDEX (created_idx) STRAIGHT_JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.created_at>=${feedSince()} AND c.command_status='REJECTED' ORDER BY v.created_at DESC LIMIT ${VOICE_REJECTED_SCAN};`,
+    }));
+    return lines(output).map((line) => line.split('\t')).filter((row) => Number(row[3]) === viewer).slice(0, VOICE_REJECTED_PER_VIEWER);
+  }
   async function feed(account, cursorText) {
     const viewer = charIdOf(account);
     // The shared read is requested before this feed's own reads: one rejected shared read fails every
@@ -124,15 +205,12 @@ export function createVoiceMessageService({
     rows?.catch(() => {}); // awaited below; never left unhandled when capability() throws
     const { capability: open } = await capability(account);
     if (!rows) return { cursor: null, reset: true, events: [], capability: open };
-    const since = now() - Math.min(config.retentionMs, PUBLIC_CHAT_WINDOW_MINUTES * 60000);
-    const [{ clips, scan }, blocked, own] = await Promise.all([
-      rows,
-      blockedSenders(account),
-      sql(`SELECT v.voice_id,c.command_status,c.reason_code FROM web_social_voice v JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.char_id=${viewer} AND v.created_at>=${since} AND c.command_status='REJECTED' LIMIT 20;`),
-    ]);
+    // #266 M2: no per-viewer SQL: blocks from memory, own rejections from one shared read.
+    // cursor: null after a gap re-entry (#266 M3).
+    const [{ clips, scan, cursor }, blocked, own] = await Promise.all([rows, blockedSenders(account), ownRejections(viewer)]);
     return {
-      ...advanceFeedCursor(selectVoiceEvents(clips, viewer, cursorText, { blocked, config, now: now() }), cursorText, scan),
-      rejected: selectOwnVoiceRejections(lines(own).map((line) => line.split('	'))),
+      ...advanceFeedCursor(selectVoiceEvents(clips, viewer, cursor, { blocked, config, now: now() }), cursor, scan),
+      rejected: selectOwnVoiceRejections(own),
       capability: open,
     };
   }
@@ -202,7 +280,8 @@ export function createVoiceMessageService({
     const accountId = Number(account.accountId);
     const count = Number(await sql(`SELECT COUNT(*) FROM web_social_blocks WHERE account_id=${accountId};`));
     if (!(count < VOICE_BLOCK_LIST_MAX)) throw new VoiceError(409, 'VOICE_BLOCK_LIST_FULL');
-    await sql(`INSERT IGNORE INTO web_social_blocks (account_id,blocked_char_id,created_at) VALUES (${accountId},${voice.event.senderCharId},${now()});`);
+    try { await sql(`INSERT IGNORE INTO web_social_blocks (account_id,blocked_char_id,created_at) VALUES (${accountId},${voice.event.senderCharId},${now()});`); }
+    finally { blocks.invalidate(accountId); } // also when the write's outcome is unknown
     return { blocked: true, ...(await listBlocks(account)) };
   }
 
@@ -211,7 +290,8 @@ export function createVoiceMessageService({
     if (!name || name.length > 23 || /\p{Cc}/u.test(name)) throw new VoiceError(422, 'VOICE_BLOCK_NAME_INVALID');
     enforceSocialRateLimit(account.accountId, 'voice_block');
     const escaped = name.replaceAll('\\', '\\\\').replaceAll("'", "''");
-    await sql(`DELETE b FROM web_social_blocks b JOIN \`char\` c ON c.char_id=b.blocked_char_id WHERE b.account_id=${Number(account.accountId)} AND c.name='${escaped}';`);
+    try { await sql(`DELETE b FROM web_social_blocks b JOIN \`char\` c ON c.char_id=b.blocked_char_id WHERE b.account_id=${Number(account.accountId)} AND c.name='${escaped}';`); }
+    finally { blocks.invalidate(account.accountId); }
     return { unblocked: true, ...(await listBlocks(account)) };
   }
 
@@ -242,6 +322,17 @@ export function createVoiceMessageService({
     return expired + rejected;
   }
 
+  // #266 M2: requests share one retention sweep per interval instead of 2 SQL each; one that is running is
+  // awaited, so a request still never runs before a due sweep. A failed sweep is retried next interval.
+  let sweeping = null, sweptAt = -Infinity;
+  function sweepDue() {
+    if (!sweeping && now() - sweptAt >= VOICE_SWEEP_INTERVAL_MS) {
+      sweptAt = now();
+      sweeping = sweep().finally(() => { sweeping = null; });
+    }
+    return sweeping;
+  }
+
   async function init() {
     for (const statement of VOICE_SCHEMA_SQL) await sql(statement);
     await fs.mkdir(voiceRoot, { recursive: true });
@@ -252,7 +343,7 @@ export function createVoiceMessageService({
   async function handle(url, request, response, account) {
     const path = url.pathname;
     try {
-      await sweep();
+      await sweepDue();
       if (path === '/api/social/voice-feed' && request.method === 'GET')
         return json(response, 200, await feed(account, url.searchParams.get('cursor'))), true;
       if (path === '/api/social/blocks' && request.method === 'GET')

@@ -7562,8 +7562,8 @@ const socialFeed = createSocialFeedReader({ sql, decodeHexText });
 async function readPublicChatFeed(account, cursorText) {
   const viewer = Number(account.characterId);
   const rows = await socialFeed.commandRows(viewer, cursorText, enabledChatActions());
-  const chat = selectChatEvents(rows.chat, viewer, cursorText);
-  return advanceFeedCursor(rows.emotion ? mergeEmotionEvents(chat, rows.emotion, viewer, cursorText) : chat, cursorText, rows.scan);
+  const chat = selectChatEvents(rows.chat, viewer, rows.cursor); // rows.cursor: null after a gap re-entry (#266 M3)
+  return advanceFeedCursor(rows.emotion ? mergeEmotionEvents(chat, rows.emotion, viewer, rows.cursor) : chat, rows.cursor, rows.scan);
 }
 
 // P2I: never turn a SERVER_AGENT character into a legacy OpenKore worker. When a

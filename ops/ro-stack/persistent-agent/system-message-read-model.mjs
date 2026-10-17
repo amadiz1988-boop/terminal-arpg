@@ -1,4 +1,4 @@
-import {GLOBAL_CHAT_ACTION, decodePublicChatCursor, parsePublicChatReceipt} from '../dashboard/public-chat-contract.mjs';
+import {GLOBAL_CHAT_ACTION, parsePublicChatReceipt} from '../dashboard/public-chat-contract.mjs';
 import {
   SYSTEM_MESSAGE_FEED_LIMIT, SYSTEM_MESSAGE_WINDOW_MINUTES, joinSocialCursor, selectSystemMessageFeed, splitSocialCursor,
 } from '../dashboard/system-message-contract.mjs';
@@ -51,7 +51,8 @@ export async function readSocialFeed(cursorText, readChatFeed, db, globalMirrors
     readChatFeed(split.chat),
     globalMirrors ? readGlobalChatMirrors(db) : undefined,
   ]);
-  const system = await readSystemMessageFeed(decodePublicChatCursor(split.chat) ? split.system : null, db, { mirrors });
+  // chat.reset: no chat cursor, or a chat gap re-entry (#266 M3); either way the browser feed restarts.
+  const system = await readSystemMessageFeed(chat.reset ? null : split.system, db, { mirrors });
   return {
     cursor: joinSocialCursor(chat.cursor, system.cursor),
     reset: chat.reset,
