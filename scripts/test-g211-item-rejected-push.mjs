@@ -19,6 +19,8 @@ const id = '723e4567-e89b-42d3-a456-426614174000';
 const row = (status, reasonCode) => ({ commandId: id, charId: 7, action: 'equip_item', status, reasonCode, confirmedAt: 1 });
 const never = (signal) => new Promise((resolve) => signal?.addEventListener('abort', () => resolve(null), { once: true }));
 const flush = async (n = 4) => { for (let i = 0; i < n; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+// 每個等待都有上限：沒結束就算 FAIL，不讓測試卡住。
+const within = (promise, ms = 1000) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`等待超過 ${ms} ms 沒有結束`)), ms).unref())]);
 
 // Native persistent_agent.cpp equipment_outcome_reason / player_mutation_outcome_reason（ghost-island-rathena origin/main）。
 const NATIVE_ITEM_REASONS = ['invalid_item', 'item_not_found', 'not_equippable', 'slot_conflict', 'class_restricted', 'already_equipped',
@@ -31,11 +33,11 @@ test('r2 §3：同格衝突 REJECTED 經結果推送 15 ms 到 → 馬上結束�
   const started = Date.now();
   const race = D.raceItemCommand({ commandId: id, charId: 7, bus, pushed: never });
   setTimeout(() => bus.deliver({ command: row('REJECTED', 'slot_conflict') }), 15);
-  const result = await race;
+  const result = await within(race);
   assert.ok(Date.now() - started < 1000, `${Date.now() - started} ms`);
   assert.equal(result.hit ?? null, null);
   assert.equal(result.rejected?.reasonCode, 'slot_conflict');
-  assert.deepEqual(bus.pending(), [], '收尾：不留觀察者');
+  assert.equal(bus.pending().length, 0, '收尾：不留觀察者');
 });
 
 test('r2 §3：道具狀態推送先到＝確認成功；CONFIRMED 本身不結束等待（等那格的狀態），之後的被拒不影響', async () => {
@@ -49,20 +51,25 @@ test('r2 §3：道具狀態推送先到＝確認成功；CONFIRMED 本身不結�
   await flush();
   assert.equal(done, false, 'CONFIRMED 還要等那格的推送狀態');
   release({ entry: { equipped: true } });
-  const result = await race;
+  const result = await within(race);
   assert.deepEqual(result.hit, { entry: { equipped: true } });
   assert.equal(result.rejected, undefined);
-  assert.deepEqual(bus.pending(), []);
+  assert.equal(bus.pending().length, 0);
 });
 
 test('r2 §3：結案（UNKNOWN_CLOSED）也立刻結束；狀態推送的期限到（null）只回 hit=null，不算被拒', async () => {
   const bus = D.createCommandBus();
   const race = D.raceItemCommand({ commandId: id, charId: 7, bus, pushed: never });
   bus.deliver({ command: row('CANCELLED', 'AGENT_QUARANTINED_RESULT_UNKNOWN') });
-  assert.equal((await race).rejected?.status, 'CANCELLED');
+  assert.equal((await within(race)).rejected?.status, 'CANCELLED');
   const timeout = await D.raceItemCommand({ commandId: id + 'x', charId: 7, bus: D.createCommandBus(), pushed: async () => null });
   assert.equal(timeout.hit, null);
   assert.equal(timeout.rejected, undefined);
+  // 狀態推送先到、結果列還沒到：結束時要放掉結果觀察者（沒有收尾者的等待不留）。
+  const quiet = D.createCommandBus();
+  const first = await within(D.raceItemCommand({ commandId: id, charId: 7, bus: quiet, pushed: async () => ({ entry: 2 }) }));
+  assert.deepEqual(first.hit, { entry: 2 });
+  assert.equal(quiet.pending().length, 0, '結果觀察者已放掉');
   const noId = await D.raceItemCommand({ commandId: null, charId: 7, bus, pushed: async () => ({ entry: 1 }) });
   assert.deepEqual(noId.hit, { entry: 1 }, '沒有 commandId（舊路徑）照舊只等狀態');
 });
@@ -82,7 +89,7 @@ test('r2 §3：app.js 接線：道具指令帶 commandId 等結果推送、POST 
   assert.match(app, /const itemCommand = characterCommandMeta\('inventory'\);/);
   assert.match(app, /\.\.\.itemCommand,\n/);
   assert.match(app, /const posted = await api\('\/api\/item-action', \{/);
-  assert.match(app, /if \(posted\?\.command\?\.commandId === itemCommand\.commandId\) globalThis\.StateDelta\.commands\.deliver\(\{ command: posted\.command \}\);/);
+  assert.match(app, /if \(posted\?\.commandId === itemCommand\.commandId\) globalThis\.StateDelta\.commands\.deliver\(\{ command: posted \}\);/);
   assert.match(app, /confirmItemAction\(action, trackedIdentity, before, experience, pendingKey, itemCommand\.commandId\)/);
   assert.match(app, /const settled = await globalThis\.StateDelta\.raceItemCommand\(\{/);
   assert.match(app, /pushed: \(signal\) => awaitPushed\(\(\) => \{/);
