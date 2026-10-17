@@ -1,3 +1,15 @@
+## 2026-10-17 16:41 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-211 Native map-server 單項 7b35c385 → b6087199
+- 不確定事項：無。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工，重派）。Linear 任務：G8L-211。id＝G8L211-map-b6087199。START：control-log 6dd0ca9e＋Linear 66ae7104（中控發）。Linear RESULT 由中控發。
+- 結果：PROD\.local\ro-stack\rathena\map-server.exe 16C933F5…EFB00 → 53C10617D36A45F90309328F792C3EC644A7DF7F89F822C852EBCC7C33909604（SVN git_b608719948760f6024533272f50bcfa27f7551b4_dirty0_20261017T073615Z）。只換 map；char 33516、login 27296、dashboard 26448 沒動。
+- 啟停（restart-map.ps1 restart，背景、無視窗，forced_termination=false）：16:39:06 送出優雅停止 → 16:39:08.72 舊 41312 退出 → 16:39:09.84 換檔 → 16:39:11.24 5122 開始監聽 → 16:39:15.95 char connected → 16:39:16.07 ready。停機 7.35 秒（從停止請求到 ready 11.26 秒）。新 PID 53060（session 0）。recovery NOT_NEEDED。receipt：PROD\.local\ro-stack\logs\G8L211-map-b6087199-40ac42cf321f430eb964a69ee5864774.json。
+- 上線檢查（16:39:25～16:39:34，ready 後 1 分鐘內）：/api/health ok:true。3307＝mysqld 9348、6901＝login 27296、6122＝char 33516、5122＝map 53060、8788＝node 26448；只有 1 個 map-server.exe。正式機 exe SHA＝53C10617，SVN 字串＝b6087199。物品總數 29419＝換前。從 map 啟動起 AUTH_REJECTED_BY_CHAR＝0、QUARANTINED＝0、[Error]＝0。常駐 SERVER_AGENT/ACTIVE/online＝79（真實 15、is_test 64）＝換前；QUARANTINED（DB）＝0。
+- smoke（16:40:41～16:41:15，PASS）：測試角色 150111（is_test=1，帳號 2000170）用 headless Playwright 登入，進遊戲；POST /api/grind-target prt_fild05，g8l_hub → prt_fild05，960 ms 到達，畫面沒有斷線鎖，pageerror 0。第一次按回 503 SUPPLY_POLICY_QUEUED，第二次 WORLD_MAP_TELEPORT_QUEUED；預演時已記錄為既有現象 (a)，不是本項造成。smoke 後 map 仍是 53060，AUTH_REJECTED 和 QUARANTINED 仍為 0。瀏覽器已關閉。150111 留在 prt_fild05（IDLE）。
+- 備份：E:\codex-task-data\deploys\G8L211-map-b6087199\prev\.local\ro-stack\rathena\map-server.exe（SHA 16C933F5），另有 PROD rathena\map-server.exe.eb68360c9e174a7c86736a1ecb4e7352.bak。DB：N/A。
+- 本項後正式機 map＝Native main b6087199（含 #63）。
+- 另列（不在本項範圍，沒動）：正式機 rathena 目錄現在有 8 份 map-server.exe.*.bak，不符合「部署備份只留最近一份」。新版穩定後由中控決定清理哪些。
+- 下一步：中控發 Linear RESULT。依預演報告，#222 上線前玩家看不到推送的戰鬥 LOG，這是預期的；combat 幀會被舊 relay 丟掉。待決策：舊 .bak 清理時機。
+
 ## 2026-10-17 16:41:18 (UTC+8) G8L-211 MERGE RESULT Native PR #64 MERGED → Native main dfe1c4904a855fc22bdb61c2a9eeb2889fe00cde
 
 head 0bfee1a9（--match-head-commit）。exe 未重建、未部署；下一個 Native 部署項需以 dfe1c490 重建（SVNVERSION git_dfe1c490…_dirty0_）。
