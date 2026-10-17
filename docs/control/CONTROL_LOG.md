@@ -1,3 +1,7 @@
+## 2026-10-17 21:06:49 (UTC+8) G8L-211 MERGE START Web PR #252 P-EQUIP @ 6e7e8fb6dc707a60c2e7cee6b51afb50bf61bdf1 (merge commit, base main 6f2ce3ca)
+
+推送背包欄位轉成網頁形狀（eq→equipped 等）；relay 與前端改整格取代（Native FACT：slot 物件只由 item_json 產生，i/id/n 必送，缺欄＝0）。審查 rv-252（MAJOR 1）→ fix-r1 → rv-252-r2 CLEAN。測試改前 4 FAIL→12/12；變異 5/5。GitHub CI 因帳務額度暫停，本機依 ci.yml 全跑：g211-notify 520/0，KRM 2 失敗為環境（tmp 無 .git／Windows junction，main 同樣）。真 Native 穿脫 10/10 待整合預演（Native 34e87edd）。
+
 ## 2026-10-17 20:45 +08:00 | 完成（DEPLOY RESULT PASS，smoke 有缺陷另列）| G8L-211 項目 B ro-asset-resolver.js → main 6f2ce3ca（#251 P-RENDER）
 - 不確定事項：headless smoke 的道具欄四個分類都顯示「此分類目前沒有道具」（總數顯示 42 種）。換回舊 resolver 結果一樣，所以不是本項造成。這個問題在項目 A 重啟 Dashboard 前是否就有：UNKNOWN（重啟前沒有量）。另：START 標題寫 20:34，實際推送約 20:32:3x；項目 A RESULT 標題寫 20:32，實際推送約 20:31。依規則不改舊紀錄。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-itemB-6f2ce3ca；START control-log 9fd88f40，Linear START f63ebaf0（中控）；Linear RESULT 由中控發。
