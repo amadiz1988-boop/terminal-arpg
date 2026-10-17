@@ -217,6 +217,7 @@ test('review #260 evasions fail: named-callback setTimeout loop, rAF/rIC loops, 
     ["window.addEventListener('focus', () => refreshState());\n", 'client-timer'],
     ["document.addEventListener('visibilitychange', () => refresh());\n", 'client-call'],
     ["function rvL(stateStream){ stateStream.addEventListener('rv260', () => {}); }\n", 'sse-event'],
+    ["function rvFeed(feed){ feed.addEventListener('rv264', () => {}); }\n", 'sse-event'], // receiver name says nothing
   ];
   for (const [add, kind] of cases) assert.ok(has(verdict(root, { files: app(add) }), 'UNREGISTERED_FLOW', kind), `${kind} not caught: ${add}`);
   const other = 'ops/ro-stack/dashboard/other-panel.mjs';
@@ -237,6 +238,8 @@ test('internal-guard: an /api/internal route or loopback helper that does not ex
   assert.equal(verdict(root).ok, true, JSON.stringify(verdict(root).problems));
   const unguarded = verdict(root, { files: server("export const x = (url) => { if (url.pathname === '/api/internal/leak') return 'open'; };\n") });
   assert.ok(unguarded.problems.some((p) => p.code === 'INTERNAL_UNGUARDED' && p.key.includes('/api/internal/leak')), JSON.stringify(unguarded.problems));
+  const before = FILES['ops/ro-stack/dashboard.mjs'].replace("  if (url.pathname === '/api/internal/probe') {", "  if (url.pathname === '/api/internal/next-door') return 'open';\n  if (url.pathname === '/api/internal/probe') {");
+  assert.ok(verdict(root, { files: { 'ops/ro-stack/dashboard.mjs': before } }).problems.some((p) => p.code === 'INTERNAL_UNGUARDED' && p.key.includes('next-door')), 'the next route\'s guard does not count');
   const local = 'ops/ro-stack/dashboard-local.mjs';
   const socketOnly = verdict(root, { files: { [local]: "export function directLoopbackRequest(request) {\n  return request.socket.remoteAddress === '127.0.0.1';\n}\n" } });
   assert.ok(socketOnly.problems.some((p) => p.code === 'INTERNAL_GUARD_UNSAFE' && p.key === 'directLoopbackRequest'), JSON.stringify(socketOnly.problems));
