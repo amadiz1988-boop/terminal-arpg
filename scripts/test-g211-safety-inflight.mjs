@@ -63,12 +63,17 @@ test('真漏推不被掩蓋：DB 剛寫入、之後那格一直沒有推送 → 
     h.transport.emit(delta(196, { x: 10, y: 11 }));               // 別格（座標）有推送不算數
     const readsBefore = h.db.reads;
     h.now.t = T + 5_000;
+    // Native 每 5 秒刷新內容沒變的列的 updated_at（N5-B 相容 touch）：DB 每輪看起來都是「剛寫入」，不能因此一直延後。
+    h.db.updatedAt = dbTime(h.now.t - 20);
     await h.broker.tick();
     assert.equal(h.broker.metrics.safetyMisses, 1, '那格沒有任何推送＝漏推');
     const lines = h.logs.map((line) => JSON.parse(line));
     assert.deepEqual(lines.map((l) => [l.field, l.serverValue, l.nativeValue]), [['character.sp', '127', '125']]);
     assert.equal(h.db.reads - readsBefore, 1, '確認只看 mirror：這一輪仍然只有原本那 1 句');
     h.now.t = T + 10_000;
+    h.db.updatedAt = dbTime(h.now.t - 20);
+    await h.broker.tick();
+    h.now.t = T + 15_000;
     await h.broker.tick();
     assert.equal(h.broker.metrics.safetyMisses, 1, '同一筆只記一次');
   } finally { h.close(); }
@@ -95,8 +100,9 @@ test('沒有 updatedAt（舊格式樣本）時照舊當輪就記；等待確認�
     await h.broker.tick();
     assert.equal(h.broker.metrics.safetyMisses, 0);
     assert.equal(h.broker.safetyPending.size, 1, 'DB 剛寫入：先等下一輪確認');
-    h.close();
-    assert.equal(h.broker.safetyPending.size, 0, '沒人看就不留');
+    h.broker.subscribe({ response: { writes: [], write() { return true; }, writeHead() {}, end() {}, once() {} }, accountId: 2, characterId: 8, optIn: true, token: 'tok-r2-bbbbbb' });
+    for (const v of [...h.broker.viewers]) if (v.characterId === 7) h.broker.close(v);
+    assert.equal(h.broker.safetyPending.size, 0, '這個角色沒人看就不留（別的角色還有人看）');
   } finally { h.close(); }
   const old = rig();
   try {
