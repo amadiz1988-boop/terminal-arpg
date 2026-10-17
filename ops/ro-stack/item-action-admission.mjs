@@ -40,7 +40,8 @@ export function createItemActionAdmission({ HttpError, queueItemAction,
     if (prior) entries.delete(body.commandId);
     if (entries.size >= maxEntries) prune(entries, time);
     // Never discard an active/unexpired identity to admit another mutation.
-    if (entries.size >= maxEntries) throw new HttpError(503, 'ITEM_ACTION_ADMISSION_CAPACITY');
+    // Coded (P-IR-0): the browser tells "never reached the DB" from a network failure and may retry.
+    if (entries.size >= maxEntries) throw new HttpError(503, 'ITEM_ACTION_ADMISSION_CAPACITY', 0, 'ITEM_ACTION_ADMISSION_CAPACITY');
     const entry = { hash, settled: false, finished: 0, promise: null };
     entries.set(body.commandId, entry);
     entry.promise = Promise.resolve().then(() => operation(account, body))
