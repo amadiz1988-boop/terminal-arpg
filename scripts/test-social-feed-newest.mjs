@@ -4,8 +4,8 @@
 // Real SQL on an isolated MariaDB (default 127.0.0.1:3308, schema test_g211_social_s0); production ports refused.
 // It runs the real readPublicChatFeed extracted from dashboard.mjs and the real voice service feed().
 //   node scripts/test-social-feed-newest.mjs                       scenarios (exit 1 on any FAIL)
-//   node scripts/test-social-feed-newest.mjs --measure             + p50/p95 and SQL counts (700/50 rows, 500 readers)
-//   node scripts/test-social-feed-newest.mjs --mutate --mut-dir D  mutated social-feed-rows copies must FAIL
+//   node scripts/test-social-feed-newest.mjs --measure             + p50/p95 and SQL counts (700/50 rows, 500 readers; chat and voice)
+//   node scripts/test-social-feed-newest.mjs --mutate --mut-dir D  mutated social-feed-rows copies (chat + voice service) must FAIL
 //   node scripts/test-social-feed-newest.mjs --teardown            drop the throwaway user and schema
 // Setup/teardown use the mariadb client as root (isolated instance, no password); the test connects as a
 // schema-scoped throwaway user through the Dashboard's own pool (createDashboardDatabase).
@@ -28,6 +28,7 @@ if ([3306, 3307, 6901, 6122, 5122, 8788].includes(port) || !/^test_[a-z0-9_]+$/.
   process.exit(2);
 }
 const feedModulePath = arg('feed-module', join(stack, 'dashboard/social-feed-rows.mjs'));
+const voiceModulePath = arg('voice-module', join(stack, 'voice-message-service.mjs'));
 const testUser = 'ss0_' + schema.replace(/^test_(g211_)?/, '').slice(0, 20);
 const testPassword = 'ss0-' + schema;
 
@@ -47,25 +48,31 @@ if (flag('teardown')) {
 const toUrl = (path) => pathToFileURL(path).href;
 
 // --mutate: copies of social-feed-rows.mjs with one key line broken must make named scenarios FAIL.
+// The voice service imports social-feed-rows.mjs itself, so each mutation also gets a voice service copy
+// that imports the mutated module (chat and voice paths both run the mutation).
 if (flag('mutate')) {
   const original = readFileSync(join(stack, 'dashboard/social-feed-rows.mjs'), 'utf8');
+  const voiceOriginal = readFileSync(join(stack, 'voice-message-service.mjs'), 'utf8');
   const dir = arg('mut-dir', tmpdir());
   mkdirSync(dir, { recursive: true });
-  const base = toUrl(join(stack, 'dashboard')) + '/';
+  const base = toUrl(join(stack, 'dashboard')) + '/', stackBase = toUrl(stack) + '/';
   const MUTATIONS = [
-    { id: 'newest-asc', from: 'ORDER BY c.confirmed_at DESC,c.command_id DESC', to: 'ORDER BY c.confirmed_at,c.command_id', expect: 'S0-1 ' },
-    { id: 'no-resident', from: "row.resident === 1 || (row.resident === 0 && row.charId === viewer)", to: 'true', expect: 'S0-3 ' },
-    { id: 'no-single-flight', from: 'const waiting = pending.get(key);', to: 'const waiting = null;', expect: 'S0-2 ' },
+    { id: 'newest-asc', from: 'ORDER BY c.confirmed_at DESC,c.command_id DESC', to: 'ORDER BY c.confirmed_at,c.command_id', expect: ['S0-1 ', 'S0-6 '] },
+    { id: 'no-resident', from: "row.resident === 1 || (row.resident === 0 && row.charId === viewer)", to: 'true', expect: ['S0-3 '] },
+    { id: 'no-single-flight', from: 'const waiting = pending.get(key);', to: 'const waiting = null;', expect: ['S0-2 ', 'S0-7 '] },
+    { id: 'no-scan-advance', from: 'if (!advance) return feed;', to: 'return feed;', expect: ['S0-8 ', 'S0-8b ', 'S0-9 ', 'S0-9b '] },
   ];
   let bad = 0;
   for (const m of MUTATIONS) {
     if (!original.includes(m.from)) { console.log(`FAIL mutation ${m.id}: anchor missing`); bad += 1; continue; }
-    const path = join(dir, `social-feed-rows.${m.id}.mjs`);
+    const path = join(dir, `social-feed-rows.${m.id}.mjs`), voicePath = join(dir, `voice-message-service.${m.id}.mjs`);
     writeFileSync(path, original.replace(m.from, m.to).replace(/from '\.\//g, `from '${base}`));
-    const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--port', String(port), '--schema', schema, '--feed-module', path],
-      { encoding: 'utf8', windowsHide: true });
+    writeFileSync(voicePath, voiceOriginal.replace("from './dashboard/social-feed-rows.mjs'", `from '${toUrl(path)}'`)
+      .replace(/from '\.\//g, `from '${stackBase}`));
+    const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--port', String(port), '--schema', schema,
+      '--feed-module', path, '--voice-module', voicePath], { encoding: 'utf8', windowsHide: true });
     const failed = child.stdout.split(/\r?\n/).filter((line) => line.startsWith('FAIL '));
-    const ok = child.status === 1 && failed.some((line) => line.startsWith('FAIL ' + m.expect));
+    const ok = child.status === 1 && m.expect.every((label) => failed.some((line) => line.startsWith('FAIL ' + label)));
     console.log(`${ok ? 'PASS' : 'FAIL'} mutation ${m.id} -> ${failed.map((line) => line.split(' :: ')[0].slice(5)).join(' | ') || 'no FAIL'}`);
     if (!ok) bad += 1;
   }
@@ -76,7 +83,7 @@ if (flag('mutate')) {
 const { createDashboardDatabase } = await import(toUrl(join(stack, 'dashboard-db.mjs')));
 const chat = await import(toUrl(join(stack, 'dashboard/public-chat-contract.mjs')));
 const emotion = await import(toUrl(join(stack, 'dashboard/emotion-contract.mjs')));
-const { createVoiceMessageService, VOICE_SCHEMA_SQL } = await import(toUrl(join(stack, 'voice-message-service.mjs')));
+const { createVoiceMessageService, VOICE_SCHEMA_SQL } = await import(toUrl(voiceModulePath));
 const { resolveVoiceLimits } = await import(toUrl(join(stack, 'config/voice-limits.mjs')));
 // Before S0 this module does not exist; the old dashboard code does not use it.
 const feedModule = existsSync(feedModulePath) ? await import(toUrl(feedModulePath)) : null;
@@ -104,7 +111,7 @@ function dashboardFeed(sqlFn) {
     sql: sqlFn, PUBLIC_CHAT_WINDOW_MINUTES: chat.PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions,
     selectPublicChatFeed: chat.selectPublicChatFeed, mergeEmotionFeed: emotion.mergeEmotionFeed,
     selectChatEvents: chat.selectChatEvents, mergeEmotionEvents: emotion.mergeEmotionEvents,
-    createSocialFeedReader: feedModule?.createSocialFeedReader,
+    createSocialFeedReader: feedModule?.createSocialFeedReader, advanceFeedCursor: feedModule?.advanceFeedCursor,
   };
   const code = [fn('decodeHexText', false), readerLine, fn('readPublicChatFeed', true),
     'return { readPublicChatFeed, decodeHexText };'].join('\n');
@@ -132,6 +139,7 @@ const exec = (text) => db.queryText(text);
 
 let failures = 0;
 const results = [];
+const coverageReport = {};
 const check = (ok, label, detail = '') => {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + (detail ? ' :: ' + detail : ''));
   results.push({ label, ok });
@@ -348,6 +356,74 @@ async function main() {
     }
     check(differ.length === 0, 'S0-6b voice feed visibility equals the pre-S0 selection (blocks, rejected, NULL, no row)', `differ=${differ.join(',')}`);
   }
+
+  // ⑧⑨ #266 review M1: a full LIMIT of rows hidden from V never holds V's cursor in place (chat ⑧, voice ⑨).
+  //   a) V's first read finds none of V's rows in the newest 600: the next read, after one new row for V,
+  //      returns exactly that row (not V's 25 minute old rows from the oldest end of the window).
+  //   b) a page whose cursor is followed by 600 rows hidden from V gets V's next row within 2 reads.
+  const hiddenRows = (from, tag) => Array.from({ length: 600 }, (_, i) => ({ n: 200 + i, tag, sender: SENDERS[i % SENDERS.length],
+    to: [VIEWERS[1]], text: 'hidden' + i, ageSec: from - i }));
+  const chatFeed = dashboardFeed(counting().sql).readPublicChatFeed, chatRead = (cursor) => chatFeed({ characterId: V }, cursor);
+  const insertChat = (list) => insertCommands(list.map((r) => ({ id: uuid(r.n, r.tag), sender: r.sender, action: 'social_public',
+    receipt: publicReceipt(r.sender, r.to, r.text), ageSec: r.ageSec })));
+  const voiceRead = (cursor) => voiceService(counting().sql).feed({ accountId: 2000000 + V, characterId: V }, cursor);
+  async function insertVoice(list) {
+    await insertCommands(list.map((r) => ({ id: uuid(r.n, r.tag), sender: r.sender, action: 'social_voice',
+      receipt: voiceReceipt(r.sender, uuid(r.n, r.tag + 1), r.to), ageSec: r.ageSec })));
+    const now = Date.now();
+    for (let i = 0; i < list.length; i += 200)
+      await exec(`INSERT INTO web_social_voice (voice_id,command_id,account_id,char_id,mime_type,file_ext,byte_size,duration_ms,created_at) VALUES ${
+        list.slice(i, i + 200).map((r) => `(${q(uuid(r.n, r.tag + 1))},${q(uuid(r.n, r.tag))},${2000000 + r.sender},${r.sender},'audio/webm','webm',1000,${VOICE_MS},${now - r.ageSec * 1000})`).join(',')};`);
+  }
+  const label = (e) => e.message === '語音訊息' ? e.voiceId : e.message;
+  for (const [id, name, insert, read, tag, wanted] of [
+    ['S0-8', 'chat', insertChat, chatRead, 11, (r) => r.text],
+    ['S0-9', 'voice', insertVoice, voiceRead, 21, (r) => uuid(r.n, r.tag + 1)],
+  ]) {
+    await reset();
+    const old = Array.from({ length: 100 }, (_, i) => ({ n: 1 + i, tag, sender: SENDERS[i % SENDERS.length], to: [V], text: 'old' + i, ageSec: 1500 - i }));
+    await insert([...old, ...hiddenRows(1300, tag)]);
+    const first = await read(null);
+    const newest = { n: 900, tag, sender: SENDERS[0], to: [V], text: 'newest', ageSec: 1 };
+    await insert([newest]);
+    const second = await read(first.cursor);
+    check(first.events.length === 0 && second.events.map(label).join() === wanted(newest),
+      `${id} ${name}: empty first read (600 hidden rows) -> next read returns only the new row for V`,
+      `first=${first.events.length} cursor=${String(first.cursor).slice(0, 14)} second=${second.events.length}:${second.events.slice(0, 2).map(label).join()}`);
+
+    await reset();
+    const a0 = { n: 1, tag, sender: SENDERS[0], to: [V], text: 'a0', ageSec: 1500 }, z = { n: 901, tag, sender: SENDERS[1], to: [V], text: 'z', ageSec: 1 };
+    await insert([a0, ...hiddenRows(1400, tag), z]);
+    const atA0 = (await exec(`SELECT ROUND(UNIX_TIMESTAMP(confirmed_at)*1000) FROM persistent_agent_command WHERE command_id='${uuid(1, tag)}';`)).trim();
+    let cursor = `${atA0}.${uuid(1, tag)}`;
+    const got = [];
+    for (let i = 0; i < 2; i += 1) {
+      const feed = await read(cursor);
+      got.push(...feed.events.map(label));
+      cursor = feed.cursor;
+    }
+    check(got.join() === wanted(z), `${id}b ${name}: cursor followed by 600 hidden rows -> V's next row within 2 reads`, `got=${got.join() || 'none'}`);
+  }
+
+  // ⑩ coverage seconds of the newest LIMIT 600 rows (design v3.1 §2.3, r6): rows at R per second, >= 1000 rows;
+  // the 600 rows the viewer-independent SQL returns cover 600 / R seconds (resident=0 rows count, they are in the SQL).
+  for (const rate of [8.8, 2]) {
+    await reset();
+    const total = 1100;
+    await insertCommands(Array.from({ length: total }, (_, i) => {
+      const sender = i % 5 === 4 ? OFFLINE_SENDER : SENDERS[i % SENDERS.length];
+      return { id: uuid(i + 1, 30), sender, action: 'social_public', receipt: publicReceipt(sender, [VIEWERS[1]], 'c' + i), ageSec: (total - i) / rate };
+    }));
+    const outputs = [];
+    await dashboardFeed(async (text) => { const out = await exec(text); outputs.push({ text, out }); return out; }).readPublicChatFeed({ characterId: V }, null);
+    const feedOut = outputs.find((o) => /FROM persistent_agent_live_status s STRAIGHT_JOIN persistent_agent_command c/.test(o.text))?.out ?? '';
+    const ats = feedOut.split(/\r?\n/).filter(Boolean).map((line) => Number(line.split('\t')[2]));
+    const coverage = (Math.max(...ats) - Math.min(...ats)) / 1000 + 1 / rate, expected = 600 / rate;
+    coverageReport[`R${rate}`] = { inserted: total, sqlRows: ats.length, coverageSec: r2(coverage), expectedSec: r2(expected) };
+    check(ats.length === 600 && Math.abs(coverage - expected) <= 1 / rate,
+      `S0-10 R=${rate}/s: newest LIMIT 600 rows cover 600/R seconds`, `rows=${ats.length} coverage=${r2(coverage)}s expected=${r2(expected)}s`);
+  }
+  console.log('COVERAGE ' + JSON.stringify(coverageReport));
   if (flag('measure')) await measure();
 }
 
@@ -399,6 +475,49 @@ async function measure() {
     await Promise.all(pending);
     report[label + '_staggered500_current'] = { sql: c2.log.length };
   }
+  // Voice feed (700 clips): pre-S0 = per reader the old feed SQL + blocks + own rejections (3 SQL);
+  // current = the real service feed (shared feed SQL + per reader blocks + own rejections).
+  await reset();
+  const nowMs = Date.now();
+  await insertCommands(Array.from({ length: 700 }, (_, i) => ({ id: uuid(i + 1, 40), sender: SENDERS[i % SENDERS.length], action: 'social_voice',
+    receipt: voiceReceipt(SENDERS[i % SENDERS.length], uuid(i + 1, 41), [V, VIEWERS[1]]), ageSec: 700 - i })));
+  for (let i = 0; i < 700; i += 200)
+    await exec(`INSERT INTO web_social_voice (voice_id,command_id,account_id,char_id,mime_type,file_ext,byte_size,duration_ms,created_at) VALUES ${
+      Array.from({ length: Math.min(200, 700 - i) }, (_, k) => i + k).map((k) => `(${q(uuid(k + 1, 41))},${q(uuid(k + 1, 40))},${2000000 + SENDERS[k % SENDERS.length]},${SENDERS[k % SENDERS.length]},'audio/webm','webm',1000,${VOICE_MS},${nowMs - (700 - k) * 1000})`).join(',')};`);
+  const voiceConfig = { verified: true, retentionMs: 86400000, ...resolveVoiceLimits({}) };
+  const voiceFeedOf = (sqlFn) => createVoiceMessageService({ sql: sqlFn, decodeHexText, voiceRoot: tmpdir(),
+    readPublicChatCapability: async () => ({ outbound: true, reason: null }), json: () => {}, fs: {}, runtimeMode: 'isolated-test', config: voiceConfig }).feed;
+  const legacyVoice = (sqlFn) => (viewer) => {
+    const since = Date.now() - 30 * 60000;
+    return Promise.all([
+      sqlFn(`SELECT c.command_id,c.char_id,ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),HEX(c.result_json),v.voice_id,v.char_id,v.created_at FROM web_social_voice v FORCE INDEX (created_idx) STRAIGHT_JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.created_at>=${since} AND c.action='social_voice' AND c.command_status='CONFIRMED' AND c.result_json IS NOT NULL ORDER BY c.confirmed_at,c.command_id LIMIT 600;`),
+      sqlFn(`SELECT blocked_char_id FROM web_social_blocks WHERE account_id=${2000000 + viewer} LIMIT 200;`),
+      sqlFn(`SELECT v.voice_id,c.command_status,c.reason_code FROM web_social_voice v JOIN persistent_agent_command c ON c.command_id=v.command_id AND c.char_id=v.char_id WHERE v.char_id=${viewer} AND v.created_at>=${since} AND c.command_status='REJECTED' LIMIT 20;`),
+    ]);
+  };
+  const voicePaths = { legacy: legacyVoice(exec), current: ((feed) => (viewer) => feed({ accountId: 2000000 + viewer, characterId: viewer }, null))(voiceFeedOf(exec)) };
+  const voiceTimes = { legacy: [], current: [] };
+  for (let i = 0; i < 220; i += 1) for (const name of ['legacy', 'current']) {
+    const t0 = performance.now();
+    await voicePaths[name](V);
+    if (i >= 20) voiceTimes[name].push(performance.now() - t0);
+  }
+  for (const name of ['legacy', 'current'])
+    report[`voice700_${name}`] = { p50: r2(pct(voiceTimes[name], 0.5)), p95: r2(pct(voiceTimes[name], 0.95)) };
+  for (const name of ['legacy', 'current']) {
+    const c = counting();
+    const read = name === 'legacy' ? legacyVoice(c.sql)
+      : ((feed) => (viewer) => feed({ accountId: 2000000 + viewer, characterId: viewer }, null))(voiceFeedOf(c.sql));
+    const t0 = performance.now(), lat = [];
+    const outcomes = await Promise.allSettled(Array.from({ length: 500 }, (_, i) => {
+      const started = performance.now();
+      return read(VIEWERS[i % VIEWERS.length]).finally(() => lat.push(performance.now() - started));
+    }));
+    report[`voice700_storm500_${name}`] = { sql: c.log.length, errors: outcomes.filter((o) => o.status === 'rejected').length,
+      firstError: String(outcomes.find((o) => o.status === 'rejected')?.reason?.message ?? '').slice(0, 80) || null,
+      p50: r2(pct(lat, 0.5)), p95: r2(pct(lat, 0.95)), wallMs: r2(performance.now() - t0) };
+  }
+  report.coverage = coverageReport;
   console.log('MEASURE ' + JSON.stringify(report));
   const out = arg('measure-out', '');
   if (out) writeFileSync(out, JSON.stringify(report, null, 2));
