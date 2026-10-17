@@ -1,3 +1,12 @@
+## 2026-10-17 19:38 +08:00 | 開始（DEPLOY START，重派第 2 次）| G8L-211 安靜時段 window1 項目 1 Native map-server b6087199 → dfe1c490
+- 不確定事項：無（中控已核測試 runtime 已停；本次 19:36 Inventory 只剩正式 runtime）。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear 任務：G8L-211。id＝G8L211-window1-item1。Linear START 由中控發（f63ebaf0，沿用）；上次 STOPPED 5cd76009／Linear 9603d06f。
+- 清單：只換 PROD .local\ro-stack\rathena\map-server.exe（改）；不動 char／login／dashboard、DLL、conf、DB。理由：Native main dfe1c490（#64 src/map/persistent_agent.cpp +3/-1）；git diff b6087199..dfe1c490 --stat -- src/map src/char src/login src/common 只動 src/map → 只換 map。載入：restart-map.ps1 重啟 map。
+- 來源：候選 E:\codex-task-data\native-build-dfe1c490\out\map-server.exe SHA256 7b41379b…7bdfcfe，含 git_dfe1c4904a855fc22bdb61c2a9eeb2889fe00cde_dirty0_20261017T084302Z。正式機現行 53C10617（git_b6087199…_dirty0_20261017T073615Z）。預演 PASS：E:\codex-task-data\deploy-rehearsal-native-dfe1c490\REPORT.md。
+- 第 3 步（19:36）：control-log origin 5cd76009 無未結案 DEPLOY START／RESTART-LOCK；runtime-guard Inventory＝SINGLE_RUNTIME_OK（login 27296、char 33516、map 53060，violations 0）；restart-map preflight OK（old pid 53060、old_item_total 29419、old_sha 53C10617、candidate 7b41379b）。map 由排程 GhostIslandRO-CanonicalMap（map-launcher.ps1）啟動，session 0。
+- 第 4 步：備份 E:\codex-task-data\deploys\G8L211-window1\item1\prev\.local\ro-stack\rathena\map-server.exe SHA256 53C10617（重新核對＝正式機）。DB N/A（本項不寫 DB）。換前基準（SELECT）：常駐 79（真實 15＋is_test 64）、QUARANTINED 0。
+- 下一步：restart-map.ps1 -Action restart -CandidatePath -CandidateSha256；第 7 步上線檢查；第 8 步 is_test 角色 smoke（掛機地圖設定一次、傳送一次、SUPPLY_POLICY_CONFIGURED）。部署：執行中。測試：未執行。待決策：無。
+
 ## 2026-10-17 19:35 +08:00 | 中止（DEPLOY STOPPED，未換檔）| G8L-211 安靜時段 window1 項目 1 Native map-server b6087199 → dfe1c490（項目 2 dashboard-service.ps1 未開始）
 - 不確定事項：g211-p-equip 測試 run 的派工者與預計結束時間未確認（只看到父程序）。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear 任務：G8L-211。id＝G8L211-window1-item1。Linear START 由中控發（f63ebaf0）；本 run 未呼叫 Linear。DEPLOY START 未寫入（停在第 3 步）。
