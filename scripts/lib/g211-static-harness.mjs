@@ -52,7 +52,7 @@ export async function loadServeFile({ source, root, webRoot, publicRoot, disk, c
     isAdminSurfaceHost: request => request?.admin === true, adminActorFromRequest: request => request?.actor ?? null,
     serveRuntimeMapField: async pathname => { runtimeMapFields.push(pathname); return false; },
   });
-  const code = ['function safeTarget(', 'async function serveFile(', 'async function serveMediaRange(']
+  const code = ['function safeTarget(', 'async function serveFile(']
     .map(head => slice(source, head)).join('\n');
   vm.runInContext(code + '\nglobalThis.handler = serveFile;', context);
   return { serve: context.handler, staticFiles: context.staticFiles, runtimeMapFields, mime };
@@ -61,7 +61,7 @@ export async function loadServeFile({ source, root, webRoot, publicRoot, disk, c
 // A real Writable, so the handler may end it with a buffer or pipe a file stream into it.
 export function captureResponse() {
   const chunks = [];
-  const response = new Writable({
+  const response = new Writable({ autoDestroy: false,
     write(chunk, _encoding, callback) { chunks.push(Buffer.from(chunk)); callback(); },
   });
   response.status = 0; response.headers = null;
