@@ -1,3 +1,7 @@
+## 2026-10-18 05:49:34 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #82 @ 17e0bba78557821e21f2e87218ea87cd3c33062b
+
+N-STOPFIRST-a：stop 不比 revision、取代較早的 start（待機只限 agent 控制）、撿指令照 command_seq（缺欄照舊）。審查 rv-n82 0 MAJOR→fix1（被取代 start 派送前結案、誤導 log 3→0）→rv-n82-r2 PASS→fix2 補 skip-any-action 測試缺口（72/0）。真 Native 前後量測見 PR。GitHub Actions 因額度未啟動，以本機輸出把關。部署提醒：P-ASYNC-2 需 command_seq 遷移先上（DECISIONS 2026-10-18）。
+
 ## 2026-10-18 05:13:50 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #270 MERGED → 193f1a0037be2ffd1509877f808825701c0a5e41
 
 head 6e2b24380a8f281fcc029740060a7e1ccd34c780（--match-head-commit）。
