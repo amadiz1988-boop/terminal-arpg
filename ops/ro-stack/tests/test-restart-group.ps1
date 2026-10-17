@@ -1,0 +1,361 @@
+[CmdletBinding()]
+param([string]$EvidencePath)
+# G8L-211 P3: restart-group / char-lifecycle tests. Only fixture processes are started (a compiled fake
+# char-server.exe under a temp root); every lookup is path-scoped, so a production char-server.exe on the
+# same machine is never matched, signalled or counted.
+$ErrorActionPreference='Stop'
+$here=Split-Path -Parent $PSScriptRoot
+. (Join-Path $here 'char-lifecycle.lib.ps1')
+$root=Join-Path ([IO.Path]::GetTempPath()) ('g211-rg-'+[guid]::NewGuid().ToString('N'))
+$results=[Collections.Generic.List[string]]::new()
+$started=[Collections.Generic.List[int]]::new()
+function Require([bool]$Condition,[string]$Message){if(-not $Condition){throw $Message}}
+function Assert-Case([string]$Name,[scriptblock]$Check){
+  try{& $Check}catch{throw ("CASE_FAILED {0}: {1}" -f $Name,$_.Exception.Message)}
+  $results.Add($Name)
+}
+function Expect-Error([string]$Prefix,[scriptblock]$Action){
+  try{& $Action}catch{if($_.Exception.Message.StartsWith($Prefix)){return};throw ("EXPECTED {0} GOT {1}" -f $Prefix,$_.Exception.Message)}
+  throw "EXPECTED_ERROR_MISSING: $Prefix"
+}
+function Get-FreePort{$l=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0);$l.Start();try{$l.LocalEndpoint.Port}finally{$l.Stop()}}
+function Wait-For([scriptblock]$Probe,[int]$Ms=15000){$w=[Diagnostics.Stopwatch]::StartNew();while($w.ElapsedMilliseconds -lt $Ms){if(& $Probe){return $true};Start-Sleep -Milliseconds 50};return $false}
+function Alive([int]$Id){[bool](Get-CimInstance Win32_Process -Filter "ProcessId=$Id")}
+
+Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+// Test-only: runs a command inside a fresh KILL_ON_JOB_CLOSE job, like the agent shell that killed char on 10/16.
+public static class RgTestJob {
+  [StructLayout(LayoutKind.Sequential)] struct BASIC { public long a,b; public uint LimitFlags; public UIntPtr c,d; public uint e; public UIntPtr f; public uint g,h; }
+  [StructLayout(LayoutKind.Sequential)] struct IOC { public ulong a,b,c,d,e,f; }
+  [StructLayout(LayoutKind.Sequential)] struct EXT { public BASIC Basic; public IOC Io; public UIntPtr p,j,pp,jp; }
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct SI { public int cb; public string r,d,t; public int x,y,xs,ys,xc,yc,fill,flags; public short show,r2; public IntPtr r3,i,o,e; }
+  [StructLayout(LayoutKind.Sequential)] struct PI { public IntPtr hp,ht; public int pid,tid; }
+  [DllImport("kernel32.dll",SetLastError=true)] static extern IntPtr CreateJobObject(IntPtr a,string n);
+  [DllImport("kernel32.dll",SetLastError=true)] static extern bool SetInformationJobObject(IntPtr j,int c,ref EXT i,int l);
+  [DllImport("kernel32.dll",SetLastError=true)] static extern bool AssignProcessToJobObject(IntPtr j,IntPtr p);
+  [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)] static extern bool CreateProcessW(string a,StringBuilder c,IntPtr pa,IntPtr ta,bool inh,uint f,IntPtr env,string cwd,ref SI si,out PI pi);
+  [DllImport("kernel32.dll",SetLastError=true)] static extern uint ResumeThread(IntPtr t);
+  [DllImport("kernel32.dll",SetLastError=true)] public static extern bool CloseHandle(IntPtr h);
+  public static IntPtr Job; public static int Pid;
+  public static void Start(string commandLine) {
+    Job=CreateJobObject(IntPtr.Zero,null); if(Job==IntPtr.Zero) throw new Win32Exception();
+    EXT x=new EXT(); x.Basic.LimitFlags=0x2000;
+    if(!SetInformationJobObject(Job,9,ref x,Marshal.SizeOf(typeof(EXT)))) throw new Win32Exception();
+    SI si=new SI(); si.cb=Marshal.SizeOf(typeof(SI)); si.flags=1; si.show=0; PI pi;
+    // CREATE_SUSPENDED|CREATE_NEW_CONSOLE: assigned to the job before it runs a single instruction.
+    if(!CreateProcessW(null,new StringBuilder(commandLine),IntPtr.Zero,IntPtr.Zero,false,0x14,IntPtr.Zero,null,ref si,out pi)) throw new Win32Exception();
+    if(!AssignProcessToJobObject(Job,pi.hp)) throw new Win32Exception();
+    ResumeThread(pi.ht); CloseHandle(pi.ht); CloseHandle(pi.hp); Pid=pi.pid;
+  }
+  public static void Kill() { CloseHandle(Job); Job=IntPtr.Zero; }
+}
+'@
+
+try{
+  $rathena=Join-Path $root 'rt\.local\ro-stack\rathena'
+  $logs=Join-Path $root 'rt\.local\ro-stack\logs'
+  $statePath=Join-Path $root 'rt\.local\ro-stack\state.json'
+  $other=Join-Path $root 'other'
+  foreach($d in @($rathena,$logs,$other)){[IO.Directory]::CreateDirectory($d)|Out-Null}
+  $exe=Join-Path $rathena 'char-server.exe'
+  $otherExe=Join-Path $other 'char-server.exe'
+  $src=Join-Path $root 'FakeChar.cs'
+  [IO.File]::WriteAllText($src,@'
+using System; using System.IO; using System.Net; using System.Net.Sockets; using System.Threading;
+public static class FakeChar {
+  static volatile bool stop;
+  public static int Main(string[] args) {
+    Console.CancelKeyPress += (s,e) => { e.Cancel = true; stop = true; };
+    string[] conf = File.ReadAllText(Path.Combine(Environment.CurrentDirectory, "fake-char.conf")).Trim().Split(' ');
+    int charPort = int.Parse(conf[0]), loginPort = int.Parse(conf[1]); string mode = conf[2];
+    Console.WriteLine("args=" + args.Length);
+    Console.WriteLine("pa_env=" + (Environment.GetEnvironmentVariable("PERSISTENT_AGENT_RESULT_WAKE_PORT") ?? "-"));
+    if (mode == "exit") { Console.WriteLine("exiting"); return 3; }
+    TcpListener l = new TcpListener(IPAddress.Loopback, charPort); l.Start();
+    Console.WriteLine("The char-server is ready (Server is listening on the port " + charPort + ").");
+    TcpClient c = null;
+    if (mode != "nologin") { c = new TcpClient(); c.Connect(IPAddress.Loopback, loginPort); Console.WriteLine("Connected to login-server (connection #0)."); }
+    if (mode == "paerr") Console.Error.WriteLine("[Error]: PA_ATOMIC_ fixture");
+    while (!stop) Thread.Sleep(50);
+    if (c != null) c.Close(); l.Stop();
+    Console.WriteLine("shutdown clean");
+    return 0;
+  }
+}
+'@,[Text.UTF8Encoding]::new($false))
+  & 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:exe ("/out:$exe") $src|Out-Null
+  if($LASTEXITCODE -ne 0){throw 'FAKE_CHAR_BUILD_FAILED'}
+  Copy-Item -LiteralPath $exe -Destination $otherExe
+  $loginPort=Get-FreePort
+  $login=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$loginPort);$login.Start()
+  $helper=Join-Path $here 'graceful-console-signal.ps1'
+  function Set-Mode([string]$Dir,[int]$CharPort,[string]$Mode){[IO.File]::WriteAllText((Join-Path $Dir 'fake-char.conf'),"$CharPort $loginPort $Mode")}
+  function Reset-State{[IO.File]::WriteAllText($statePath,(@{startedAt=1;processes=@(@{name='login';id=1;path='login-server.exe';stdout='x';stderr='y'},@{name='char';id=2;path=$exe;stdout='old';stderr='old'})}|ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))}
+  $cmd='"'+$exe+'"'
+
+  Assert-Case 'command-line-guard' {
+    Require (Test-CharCommandLine -CommandLine $cmd -ExePath $exe) 'CANONICAL_REJECTED'
+    Require (Test-CharCommandLine -CommandLine ($cmd+' ') -ExePath $exe) 'TRAILING_SPACE_REJECTED'
+    Require (-not (Test-CharCommandLine -CommandLine ($cmd+' --char-config x') -ExePath $exe)) 'ARGS_ACCEPTED'
+    Require (-not (Test-CharCommandLine -CommandLine ('"'+$otherExe+'"') -ExePath $exe)) 'OTHER_PATH_ACCEPTED'
+    Require (-not (Test-CharCommandLine -CommandLine $null -ExePath $exe)) 'NULL_ACCEPTED'
+  }
+
+  # A same-named process at another path (stand-in for the production char on this machine).
+  $otherPort=Get-FreePort;Set-Mode $other $otherPort 'ok'
+  $decoy=Start-Process -FilePath $otherExe -WorkingDirectory $other -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $other 'o.log') -RedirectStandardError (Join-Path $other 'e.log')
+  $started.Add($decoy.Id)
+  Assert-Case 'path-scoped-identity' {
+    Require (Wait-For {Alive $decoy.Id}) 'DECOY_NOT_RUNNING'
+    Require (@(Get-RuntimeProcess -ExePath $exe).Count -eq 0) 'DECOY_MATCHED_BY_NAME'
+    Require (@(Get-RuntimeProcess -ExePath $otherExe).Count -eq 1) 'DECOY_NOT_FOUND_BY_PATH'
+  }
+
+  # 10/16 03:22: the agent shell (a kill-on-close job) died and took its Start-Process child char with it.
+  $charPort=Get-FreePort;Set-Mode $rathena $charPort 'ok';Reset-State
+  $libPath=Join-Path $here 'char-lifecycle.lib.ps1'
+  $driver=Join-Path $root 'driver.ps1'
+  [IO.File]::WriteAllText($driver,@'
+param($Lib,$Exe,$Cmd,$Cwd,$Logs,$State,$Out,$Mode)
+$ErrorActionPreference='Stop'
+$env:PERSISTENT_AGENT_RESULT_WAKE_PORT='1'
+try{
+  if($Mode -eq 'detached'){
+    . $Lib
+    $l=Start-CharDetached -ExePath $Exe -CommandLine $Cmd -WorkingDirectory $Cwd -LogsRoot $Logs -StatePath $State
+    [IO.File]::WriteAllText($Out,($l|ConvertTo-Json -Depth 6))
+  }else{
+    # d1-group-deploy.ps1 Start-Char (control): a plain child of the script.
+    $p=Start-Process -FilePath $Exe -WorkingDirectory $Cwd -WindowStyle Hidden -RedirectStandardOutput (Join-Path $Logs 'control.out.log') -RedirectStandardError (Join-Path $Logs 'control.err.log') -PassThru
+    [IO.File]::WriteAllText($Out,(@{pid=$p.Id}|ConvertTo-Json))
+  }
+}catch{[IO.File]::WriteAllText($Out+'.failed',$_.Exception.Message)}
+while($true){Start-Sleep -Seconds 1}
+'@,[Text.UTF8Encoding]::new($false))
+  $ps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  function Invoke-InJob([string]$Mode,[string]$Exe,[string]$Cwd){
+    $out=Join-Path $root ("driver-$Mode-"+[guid]::NewGuid().ToString('N')+'.json')
+    [RgTestJob]::Start(('"{0}" -NoProfile -ExecutionPolicy Bypass -File "{1}" -Lib "{2}" -Exe "{3}" -Cmd "{4}" -Cwd "{5}" -Logs "{6}" -State "{7}" -Out "{8}" -Mode {9}' -f $ps,$driver,$libPath,$Exe,('\"'+$Exe+'\"'),$Cwd,$logs,$statePath,$out,$Mode))
+    $driverPid=[RgTestJob]::Pid
+    Require (Wait-For {(Test-Path -LiteralPath $out) -or (Test-Path -LiteralPath ($out+'.failed'))} 30000) "DRIVER_TIMEOUT_$Mode"
+    if(Test-Path -LiteralPath ($out+'.failed')){throw ('DRIVER_FAILED:'+[IO.File]::ReadAllText($out+'.failed'))}
+    $value=[IO.File]::ReadAllText($out)|ConvertFrom-Json
+    [RgTestJob]::Kill()
+    Require (Wait-For {-not (Alive $driverPid)}) 'DRIVER_SURVIVED_JOB_CLOSE'
+    return [pscustomobject]@{driver=$driverPid;value=$value}
+  }
+
+  $script:launch=$null
+  Assert-Case 'control-plain-child-dies-with-job' {
+    $controlPort=Get-FreePort;Set-Mode $other $controlPort 'ok'
+    # The decoy holds $other's port file only at start; re-pointing it is harmless.
+    $r=Invoke-InJob 'control' $otherExe $other
+    $started.Add([int]$r.value.pid)
+    Require (Wait-For {-not (Alive ([int]$r.value.pid))} 5000) 'CONTROL_CHILD_SURVIVED (simulation does not reproduce 10/16)'
+  }
+  Assert-Case 'detached-char-survives-job-kill' {
+    $r=Invoke-InJob 'detached' $exe $rathena
+    $script:launch=$r.value
+    $started.Add([int]$launch.pid)
+    Start-Sleep -Milliseconds 500
+    Require (Alive ([int]$launch.pid)) 'CHAR_DIED_WITH_SCRIPT'
+    $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($launch.pid)"
+    Require ($p.ExecutablePath -ieq $exe) 'CHAR_PATH'
+    Require ($p.CommandLine -ceq $cmd) ('CHAR_COMMAND_LINE:'+$p.CommandLine)
+    Require ($p.ParentProcessId -ne $r.driver) 'CHAR_IS_SCRIPT_CHILD'
+    Require ($p.ParentProcessId -eq [int]$launch.worker_pid) 'CHAR_PARENT_NOT_WORKER'
+    Require (-not (Alive ([int]$launch.worker_pid))) 'WORKER_STILL_RUNNING'
+    Require ($launch.char_in_job -eq $false -and $launch.worker_in_job -eq $false) 'IN_JOB'
+    Require (-not (Test-CharProcessInJob ([int]$launch.pid))) 'CHAR_IN_JOB_NOW'
+    Require ($p.SessionId -eq (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").SessionId) 'CHAR_SESSION'
+    Require ($launch.cwd -ieq $rathena) 'CHAR_CWD'
+    $s=[IO.File]::ReadAllText($statePath)|ConvertFrom-Json
+    $entry=@($s.processes|Where-Object name -eq 'char')
+    Require ($entry.Count -eq 1 -and $entry[0].id -eq [int]$launch.pid -and $entry[0].path -ieq $exe -and $entry[0].stdout -eq $launch.stdout) 'STATE_NOT_PUBLISHED'
+    Require (@($s.processes|Where-Object name -eq 'login').Count -eq 1) 'STATE_LOST_OTHER_ENTRIES'
+    Require ([IO.Path]::GetDirectoryName($launch.stdout) -ieq $logs -and $launch.stdout -like '*-char.out.log') 'LOG_PATH'
+    Require (Wait-For {(Read-MapSharedLog $launch.stdout).Contains('Connected to login-server')}) 'CHAR_STDOUT_NOT_REDIRECTED'
+    $text=Read-MapSharedLog $launch.stdout
+    Require ($text.Contains('args=0')) 'CHAR_GOT_ARGUMENTS'
+    Require ($text.Contains('pa_env=-')) 'PERSISTENT_AGENT_ENV_LEAKED_TO_CHAR'
+    Require (@(Get-ChildItem -LiteralPath $logs -Filter 'char-launch-*').Count -eq 0) 'LAUNCH_FILES_LEFT'
+  }
+  Assert-Case 'gate-pass' {
+    $g=Wait-CharGate -CharPid ([int]$launch.pid) -CreationTicks ([long]$launch.creation_ticks) -ExePath $exe -StdoutPath $launch.stdout -StderrPath $launch.stderr -CharPort $charPort -LoginPort $loginPort -TimeoutMilliseconds 10000
+    Require ($g.pid -eq [int]$launch.pid -and $g.login_connected -and $g.listening) 'GATE_RESULT'
+  }
+  Assert-Case 'own-hidden-console-probe' {
+    $rp=Join-Path $root 'probe.json'
+    & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $helper -TargetPid ([int]$launch.pid) -ExpectedPath $exe -ExpectedCreationTicks ([long]$launch.creation_ticks) -ResultPath $rp -ProbeOnly|Out-Null
+    Require (([IO.File]::ReadAllText($rp)|ConvertFrom-Json).status -eq 'GRACEFUL_SIGNAL_PROBE_OK') 'CONSOLE_NOT_OWN'
+  }
+  Assert-Case 'stop-graceful' {
+    $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($launch.pid)"
+    $r=Stop-CharGraceful -Process $p -ExePath $exe -HelperPath $helper -ResultPath (Join-Path $root 'stop.json') -CharPort $charPort -TimeoutMilliseconds 15000
+    Require ($r.exited) 'STOP_RESULT'
+    Require (-not (Alive ([int]$launch.pid))) 'CHAR_STILL_ALIVE'
+    Require ((Read-MapSharedLog $launch.stdout).Contains('shutdown clean')) 'NOT_GRACEFUL'
+    Require (@(Get-MapTcpConnection -State Listen -LocalPort $charPort).Count -eq 0) 'PORT_HELD'
+  }
+  Assert-Case 'stop-refuses-other-path' {
+    $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($decoy.Id)"
+    Expect-Error 'CHAR_STOP_TARGET_PATH_MISMATCH' {Stop-CharGraceful -Process $p -ExePath $exe -HelperPath $helper -ResultPath (Join-Path $root 'stop2.json') -CharPort $otherPort -TimeoutMilliseconds 2000}
+    Require (Alive $decoy.Id) 'DECOY_SIGNALLED'
+  }
+  Assert-Case 'launch-refuses-when-running' {
+    $c2=Get-FreePort;Set-Mode $rathena $c2 'ok';Reset-State
+    $l=Start-CharDetached -ExePath $exe -CommandLine $cmd -WorkingDirectory $rathena -LogsRoot $logs -StatePath $statePath
+    $started.Add([int]$l.pid)
+    Expect-Error 'CHAR_LAUNCH_FAILED:CHAR_ALREADY_RUNNING' {Start-CharDetached -ExePath $exe -CommandLine $cmd -WorkingDirectory $rathena -LogsRoot $logs -StatePath $statePath}
+    Require (@(Get-RuntimeProcess -ExePath $exe).Count -eq 1) 'SECOND_CHAR_STARTED'
+    Require (Wait-For {(Read-MapSharedLog $l.stdout).Contains('Connected to login-server')}) 'C2_NOT_READY'
+    $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($l.pid)"
+    Stop-CharGraceful -Process $p -ExePath $exe -HelperPath $helper -ResultPath (Join-Path $root 'stop3.json') -CharPort $c2 -TimeoutMilliseconds 15000|Out-Null
+  }
+  foreach($mode in @(@{m='exit';e='CHAR_EXITED'},@{m='nologin';e='CHAR_READY_TIMEOUT'},@{m='paerr';e='CHAR_PA_ATOMIC_ERROR'})){
+    Assert-Case ('gate-'+$mode.m) {
+      $cp=Get-FreePort;Set-Mode $rathena $cp $mode.m;Reset-State
+      $l=Start-CharDetached -ExePath $exe -CommandLine $cmd -WorkingDirectory $rathena -LogsRoot $logs -StatePath $statePath
+      $started.Add([int]$l.pid)
+      Expect-Error $mode.e {Wait-CharGate -CharPid ([int]$l.pid) -CreationTicks ([long]$l.creation_ticks) -ExePath $exe -StdoutPath $l.stdout -StderrPath $l.stderr -CharPort $cp -LoginPort $loginPort -TimeoutMilliseconds 3000}
+      if(Alive ([int]$l.pid)){
+        $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($l.pid)"
+        Stop-CharGraceful -Process $p -ExePath $exe -HelperPath $helper -ResultPath (Join-Path $root ("stop-"+$mode.m+".json")) -CharPort $cp -TimeoutMilliseconds 15000|Out-Null
+      }
+    }
+  }
+
+  $hook=Join-Path $root 'hook.ps1'
+  [IO.File]::WriteAllText($hook,@'
+param([string]$Stage,[string]$RunId,[string]$ReceiptPath,[string]$Result)
+Add-Content -LiteralPath (Join-Path $PSScriptRoot 'hook-calls.txt') -Value "$Stage|$RunId|$Result"
+Write-Output 'SECRET-VALUE-0123456789abcdef'
+[Console]::Error.WriteLine('SECRET-VALUE-0123456789abcdef')
+$f=Join-Path $PSScriptRoot ('hook-'+$Stage+'.mode')
+if(Test-Path -LiteralPath $f){$m=[IO.File]::ReadAllText($f).Trim();if($m -eq 'sleep'){Start-Sleep -Seconds 30};exit [int]$m}
+exit 0
+'@,[Text.UTF8Encoding]::new($false))
+  Assert-Case 'hook-contract' {
+    $receipt=Join-Path $root 'receipt.json'
+    $ok=Invoke-RestartHook -HookScript $hook -Stage 'before_stop' -RunId 'RG-T' -ReceiptPath $receipt -TimeoutMilliseconds 20000
+    Require ($ok.status -eq 'PASS' -and $ok.exit_code -eq 0) 'HOOK_PASS'
+    Require (([IO.File]::ReadAllText((Join-Path $root 'hook-calls.txt'))).Contains('before_stop|RG-T|')) 'HOOK_ARGS'
+    [IO.File]::WriteAllText((Join-Path $root 'hook-while_stopped.mode'),'7')
+    $bad=Invoke-RestartHook -HookScript $hook -Stage 'while_stopped' -RunId 'RG-T' -ReceiptPath $receipt -TimeoutMilliseconds 20000
+    Require ($bad.status -eq 'FAIL' -and $bad.exit_code -eq 7) 'HOOK_FAIL'
+    [IO.File]::WriteAllText((Join-Path $root 'hook-after_ready.mode'),'sleep')
+    $slow=Invoke-RestartHook -HookScript $hook -Stage 'after_ready' -RunId 'RG-T' -ReceiptPath $receipt -TimeoutMilliseconds 1500
+    Require ($slow.status -eq 'HOOK_TIMEOUT') 'HOOK_TIMEOUT'
+    Require (-not (Alive ([int]$slow.pid))) 'HOOK_LEFT_RUNNING'
+    $fin=Invoke-RestartHook -HookScript $hook -Stage 'finished' -RunId 'RG-T' -ReceiptPath $receipt -Result 'PASS' -TimeoutMilliseconds 20000
+    Require (([IO.File]::ReadAllText((Join-Path $root 'hook-calls.txt'))).Contains('finished|RG-T|PASS')) 'HOOK_RESULT_ARG'
+    $json=(@($ok,$bad,$slow,$fin)|ConvertTo-Json -Depth 5)
+    Require (-not $json.Contains('SECRET-VALUE')) 'HOOK_OUTPUT_RECORDED'
+    Expect-Error 'HOOK_STAGE_INVALID' {Invoke-RestartHook -HookScript $hook -Stage 'bogus' -RunId 'RG-T' -ReceiptPath $receipt}
+  }
+
+  # Orchestration order and failure handling with recorded operations (no processes).
+  function New-Ops([hashtable]$Fail){
+    $log=[Collections.Generic.List[string]]::new()
+    $o=@{log=$log;fail=$Fail;charAlive=$false;mapAlive=$false;gateCalls=0}
+    $o.Ops=@{
+      Hook={param($s)$log.Add("hook:$s");if($Fail.ContainsKey("hook:$s")){return [ordered]@{stage=$s;status='FAIL';exit_code=1}};[ordered]@{stage=$s;status='PASS';exit_code=0}}.GetNewClosure()
+      StopMap={$log.Add('stop_map');if($Fail.stop_map){throw 'MAP_DID_NOT_EXIT'};'map stopped'}.GetNewClosure()
+      StopChar={$log.Add('stop_char');if($Fail.stop_char){throw 'CHAR_DID_NOT_EXIT'};'char stopped'}.GetNewClosure()
+      StartChar={$log.Add('start_char');[pscustomobject]@{pid=42}}.GetNewClosure()
+      CharGate={param($l)$log.Add('char_gate');$o.gateCalls++;if($Fail.gate -ge $o.gateCalls){throw 'CHAR_READY_TIMEOUT'};'ready'}.GetNewClosure()
+      StopNewChar={param($l)$log.Add('stop_new_char')}.GetNewClosure()
+      StartMap={$log.Add('start_map');if($Fail.start_map){throw 'MAP_START_TIMEOUT'};'map ready'}.GetNewClosure()
+      CharAlive={$log.Add('char_alive?');$Fail.char_alive -eq $true}.GetNewClosure()
+      MapAlive={$log.Add('map_alive?');$Fail.map_alive -eq $true}.GetNewClosure()
+    }
+    return $o
+  }
+  function Run-Flow($o,[switch]$NoHook){
+    $r=[ordered]@{steps=[ordered]@{};hooks=@()}
+    try{Invoke-RestartGroupFlow -Ops $o.Ops -Receipt $r -HasHook:(-not $NoHook) -Save {}}catch{$r.thrown=$_.Exception.Message}
+    $r.sequence=($o.log -join ',');return $r
+  }
+  Assert-Case 'flow-order' {
+    $r=Run-Flow (New-Ops @{})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,start_char,char_gate,start_map,hook:after_ready,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'PASS' -and -not $r.thrown) 'RESULT'
+    Require ($r.char_offline -and $r.map_offline) 'OFFLINE_FLAGS'
+  }
+  Assert-Case 'flow-no-hook' {
+    $r=Run-Flow (New-Ops @{}) -NoHook
+    Require ($r.sequence -eq 'stop_map,stop_char,start_char,char_gate,start_map') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'PASS') 'RESULT'
+  }
+  Assert-Case 'flow-before-stop-hook-fails-nothing-stopped' {
+    $r=Run-Flow (New-Ops @{'hook:before_stop'=1})
+    Require ($r.sequence -eq 'hook:before_stop,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAIL' -and $r.thrown -eq 'HOOK_BEFORE_STOP_FAILED') 'RESULT'
+  }
+  Assert-Case 'flow-stop-map-fails-map-alive' {
+    $r=Run-Flow (New-Ops @{stop_map=1;map_alive=$true})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,map_alive?,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAIL') 'RESULT'
+  }
+  Assert-Case 'flow-stop-map-fails-map-gone-restarts-map' {
+    $r=Run-Flow (New-Ops @{stop_map=1;map_alive=$false})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,map_alive?,start_map,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAILED_RECOVERED') 'RESULT'
+  }
+  Assert-Case 'flow-stop-char-fails-char-alive-map-back' {
+    $r=Run-Flow (New-Ops @{stop_char=1;char_alive=$true})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,char_alive?,start_map,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAILED_RECOVERED' -and $r.recovery -eq 'MAP_RESTARTED_ON_OLD_CHAR') 'RESULT'
+  }
+  Assert-Case 'flow-stop-char-fails-char-gone-continues' {
+    $r=Run-Flow (New-Ops @{stop_char=1;char_alive=$false})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,char_alive?,hook:while_stopped,start_char,char_gate,start_map,hook:after_ready,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAILED_RECOVERED') 'RESULT'
+  }
+  Assert-Case 'flow-while-stopped-hook-fails-service-restored' {
+    $r=Run-Flow (New-Ops @{'hook:while_stopped'=1})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,start_char,char_gate,start_map,hook:after_ready,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'HOOK_FAILED' -and $r.hook_failed -eq 'while_stopped') 'RESULT'
+  }
+  Assert-Case 'flow-gate-fails-with-hook-recovers-once' {
+    $r=Run-Flow (New-Ops @{gate=1})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,start_char,char_gate,stop_new_char,hook:char_gate_failed,start_char,char_gate,start_map,hook:after_ready,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAILED_RECOVERED') 'RESULT'
+  }
+  Assert-Case 'flow-gate-fails-twice-map-left-stopped' {
+    $r=Run-Flow (New-Ops @{gate=2})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,start_char,char_gate,stop_new_char,hook:char_gate_failed,start_char,char_gate,stop_new_char,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAIL' -and $r.map_left_stopped -eq $true -and $r.thrown -eq 'CHAR_READY_TIMEOUT') 'RESULT'
+  }
+  Assert-Case 'flow-gate-fails-no-hook-no-retry' {
+    $r=Run-Flow (New-Ops @{gate=1}) -NoHook
+    Require ($r.sequence -eq 'stop_map,stop_char,start_char,char_gate,stop_new_char') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAIL' -and $r.map_left_stopped -eq $true) 'RESULT'
+  }
+  Assert-Case 'flow-start-map-fails' {
+    $r=Run-Flow (New-Ops @{start_map=1})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,start_char,char_gate,start_map,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAIL' -and $r.thrown -eq 'MAP_START_TIMEOUT') 'RESULT'
+  }
+  Assert-Case 'flow-after-ready-hook-fails' {
+    $r=Run-Flow (New-Ops @{'hook:after_ready'=1})
+    Require ($r.result -eq 'HOOK_FAILED' -and $r.hook_failed -eq 'after_ready' -and -not $r.thrown) 'RESULT'
+  }
+  $login.Stop()
+}finally{
+  foreach($id in $started){
+    $p=Get-CimInstance Win32_Process -Filter "ProcessId=$id"
+    # Only fixture executables under this test's temp root are ever terminated.
+    if($p -and $p.ExecutablePath -and $p.ExecutablePath.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)){Stop-Process -Id $id -Force -ErrorAction SilentlyContinue}
+  }
+  if([RgTestJob]::Job -ne [IntPtr]::Zero){[RgTestJob]::Kill()}
+  Start-Sleep -Milliseconds 300
+  Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+}
+$summary=[ordered]@{status='PASS';cases=$results.Count;names=@($results)}
+if($EvidencePath){[IO.File]::WriteAllText($EvidencePath,($summary|ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))}
+"RESTART_GROUP_TESTS_PASS cases=$($results.Count)"
