@@ -1,3 +1,13 @@
+## 2026-10-17 20:34 +08:00 | 開始（DEPLOY START）| G8L-211 項目 B ro-asset-resolver.js → main 6f2ce3ca（#251 P-RENDER，靜態不重啟）
+- 不確定事項：靜態檔 cache-control max-age=300，已開頁面的玩家要重新載入或約 5 分鐘後才拿到新版。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-itemB-6f2ce3ca；Linear START f63ebaf0（中控）；本 run 不呼叫 Linear。前置：項目 A PASS（control-log 71f81104）。
+- 第 1 步清單：只有 PROD\ops\ro-stack\dashboard\ro-asset-resolver.js（改）→ URL /ro-asset-resolver.js；node 啟動不載入（deploy-211 dry run node_load=False），不重啟任何程序。index.html、app.js 不動。
+- 第 2 步：正式檔 SHA256 8a867b00（LF）＝main 基準 811bdb86 同檔；候選＝git show 6f2ce3ca 41795aa8（LF，保留正式機 LF）。
+- 第 3 步：control-log 無其他未結案 DEPLOY START／RESTART-LOCK（項目 A 已 RESULT）；20:26:50 Inventory＝SINGLE_RUNTIME_OK。
+- 第 4 步：備份 itemB\prev\ops\ro-stack\dashboard\ro-asset-resolver.js（8a867b00）；deploy-211 另備份到 PROD\deploy-backups\<id>\prev。DB N/A；18 表 N/A：無重啟、啟動 SQL 未變。
+- 工具：deploy-211.ps1 dry run 20:32 blockers 0、verify PASS（-ExpectedActive 79）；本筆推送後執行 -Execute。
+- 部署：本筆推送後才執行。測試：未執行。
+
 ## 2026-10-17 20:32 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-211 項目 A dashboard-service.ps1 → main cae10dbe（P-WAKE）
 - 不確定事項：smoke 的 accept 毫秒數沒有比部署前好（前 580／117／719，後 865／4651／215），4651 ms 一筆原因未查（UNKNOWN）；wake 確實有送（見第 7 步），但本次 3 次量測看不出縮短。部署前數值比 19:4x 那次（1579／1642／1176）低，當時有 P-EQUIP 測試 runtime 同時在跑，推測負載不同（INFERENCE）。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-itemA；START control-log 2eee2862，Linear START f63ebaf0（中控）；Linear RESULT 由中控發。
