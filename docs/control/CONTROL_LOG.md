@@ -1,3 +1,7 @@
+## 2026-10-17 22:43:30 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #259 @ e5dd5aaaf001f1319a8b67d517433b48257a85c8
+
+CI 改成 PR 帶 ci 標籤才跑（省 Actions 分鐘；使用者 GitHub 降回免費版）；push 到 main 照跑；main 無 branch protection，skipped 不卡合併。中控親審 diff：ci.yml 加 labeled 與 job if、concurrency 不讓其他標籤取消真 CI；AGENTS.md +1 行（392/400）。
+
 ## 2026-10-17 22:25 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-211 N5-0 指令佇列索引 ix_agent_command_queued → main ca36b999（#255，只動 DB、不重啟）
 - 不確定事項：換後「QUEUED→ACCEPTED 有在流動」＝UNKNOWN：22:19:44～22:24:44 這 5 分鐘沒有任何新指令（最後一筆是 20:30:46 的項目 A smoke，已 CONFIRMED）。目前 QUEUED 0 筆，沒有卡住的指令；依規定不寫 DB，所以沒有造測試指令。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-n5-0-index；START control-log 231a3d65；Linear 由中控發，本 run 不呼叫 Linear。
