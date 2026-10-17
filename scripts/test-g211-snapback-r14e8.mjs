@@ -71,9 +71,9 @@ test('A110 reconnect 503 uses only the one doubling/jitter backoff and lock dead
       source.onerror = () => {source.close(); failed();};
     }});
   failed();
-  assert.deepEqual(time.armed, [30000, 1250]);
-  await time.tick(1250); assert.equal(calls, 1); assert.deepEqual(time.armed, [30000,1250,2500]);
-  await time.tick(28750);
+  assert.deepEqual(time.armed, [30000, 50]);
+  await time.tick(50); assert.equal(calls, 1); assert.deepEqual(time.armed, [30000,50,1250]);
+  await time.tick(29950);
   assert.deepEqual(pages, ['login']); assert.equal(lock.isLocked(), true);
   assert.ok(attempts.length > 1); assert.equal(attempts.at(-1), attempts.length);
   assert.ok(time.armed.slice(1).every(ms => ms <= 30000));

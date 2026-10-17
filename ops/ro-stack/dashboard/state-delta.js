@@ -129,7 +129,7 @@
   }
 
   // One HTTP attempt only. The existing reconnect backoff owns every subsequent
-  // attempt, including 503 Retry-After. Native EventSource hides response headers.
+  // attempt, including a 503/429 Retry-After. Native EventSource hides response headers.
   class StateEventSource {
     constructor(url, {fetcher = fetch} = {}) {
       this.readyState = 0;
@@ -154,7 +154,7 @@
         if (!response.ok) {
           await response.body?.cancel();
           throw Object.assign(new Error('state_stream_http'), {status: response.status,
-            retryAfterMs: response.status === 503 ? retryAfterMs(response.headers.get('retry-after')) : 0});
+            retryAfterMs: response.status === 503 || response.status === 429 ? retryAfterMs(response.headers.get('retry-after')) : 0});
         }
         if (!response.headers.get('content-type')?.includes('text/event-stream')) throw new Error('state_stream_content_type');
         this.readyState = 1;
@@ -384,16 +384,23 @@
     };
   }
 
-  // Resubscribe after an explicit degrade (no Native full): reopen the state stream with a doubling backoff
-  // (base..cap) plus 0..50% jitter, only while the tab is visible; a hidden tab stops and resumes with a fresh short delay.
-  // Never polls /api/state. reset() (a full arrived) forgets the backoff.
-  function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, baseMs = 1000, capMs = 30_000 }) {
-    let attempt = 0, timer = null, paused = false, retryAt = 0;
+  // Resubscribe after an explicit degrade (no Native full): the first reopen after a drop is immediate (0..firstMs jitter, so a
+  // Dashboard restart is not hit by every page at once) only if the connection had stayed up for stableMs; one that dropped sooner
+  // (a server or proxy that accepts and drops at once) goes straight to the backoff, so a flapping stream is never retried faster
+  // than the 1 s step. From then on a doubling backoff (base..cap) plus 0..50% jitter, only while the tab is visible; a hidden tab
+  // stops and resumes with a fresh immediate try. A Retry-After is the floor of the wait plus the same 0..50% jitter (the jitter
+  // never goes past capMs). Never polls /api/state. reset() (a full arrived, or the page reconnects at once itself) forgets the
+  // backoff; the first reset() after a drop (or closed()) is when the connection came back. createConnectionLock mirrors the
+  // immediate-try rule for its attempt count.
+  function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, firstMs = 100, baseMs = 1000, capMs = 30_000, stableMs = 10_000 }) {
+    let attempt = 0, timer = null, paused = false, retryAt = 0, down = false, upAt = -Infinity;
     const arm = () => {
-      const base = baseMs * 2 ** attempt;
+      const jitter = random();
+      const wait = attempt === 0 ? firstMs * jitter : baseMs * 2 ** (attempt - 1) * (1 + 0.5 * jitter);
       attempt += 1;
-      // The cap applies to the wait including jitter (never above capMs).
-      const delay = Math.max(Math.min(capMs, Math.round(base * (1 + 0.5 * random()))), retryAt - now());
+      const floor = Math.max(0, retryAt - now());
+      // The cap applies to the wait including jitter (never above capMs); a Retry-After above the cap still holds.
+      const delay = Math.max(Math.min(capMs, Math.round(wait)), floor && Math.max(floor, Math.min(capMs, Math.round(floor * (1 + 0.5 * jitter)))));
       timer = setTimer(() => {
         timer = null;
         if (!isVisible()) { paused = true; return; }
@@ -404,18 +411,23 @@
     return {
       // The stream degraded (again): schedule the next reopen, or wait for the tab to become visible.
       start(retryAfterMs = 0) {
+        // The first drop since the connection came back: no immediate try if it lasted less than stableMs.
+        if (!down) { down = true; if (now() - upAt < stableMs) attempt = 1; }
         retryAt = now() + Math.max(0, retryAfterMs);
         clearTimer(timer); timer = null; paused = false;
         if (!isVisible()) { paused = true; return 0; }
         return arm();
       },
       hidden() { if (timer !== null) { clearTimer(timer); timer = null; paused = true; } },
+      // The page closed (or has not yet opened) its stream itself, as a lock.lost() without start() (service pages): the next
+      // reset() is the connection coming back.
+      closed() { down = true; },
       visible() {
         if (!paused) return 0;
         paused = false; attempt = 0;
         return arm();
       },
-      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0; },
+      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0; if (down) { down = false; upAt = now(); } },
       retryRemaining: () => Math.max(0, retryAt - now()),
       waiting: () => timer !== null || paused,
     };
@@ -423,20 +435,29 @@
 
   // The push stream dropped (error/close/gone/degraded): the screen is locked until a full arrives again. Tracks the current
   // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
-  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
-    let locked = false, attempts = 0, timer = null, probing = false, expired = false;
+  // `down`/`upAt` mirror createResubscriber (which is told the same events: lost() with start() or closed(), restored()/resume()
+  // with reset()), so the count knows whether the try scheduled after a drop is the uncounted immediate one.
+  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
+    let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity;
     const arm = () => {
       clearTimer(timer);
       timer = setTimer(() => { timer = null; if (locked && isVisible()) { expired = true; onTimeout(); } }, deadlineMs);
     };
+    const up = () => { if (down) { down = false; upAt = now(); } };
     return {
       lost() {
         if (expired) return false;
+        const failedImmediate = immediate;
+        // The first drop since the connection came back: the next try is immediate only if it had stayed up for stableMs.
+        immediate = !down && isVisible() && now() - upAt >= stableMs;
+        down = true;
         // Already locked: a reconnect attempt failed and the next one is being scheduled (attempt number N+1).
         if (locked) {
-          attempts += 1;
-          // The immediate try made on returning to the foreground failed: the deadline restarts from this failure.
+          // The try made on returning to the foreground failed: the deadline restarts from this failure.
           if (probing) { probing = false; if (isVisible()) arm(); }
+          // The immediate first retry after the drop failed (e.g. the Dashboard is restarting): still attempt 1.
+          else if (failedImmediate) return false;
+          attempts += 1;
           onChange({ locked, attempts });
           return false;
         }
@@ -448,12 +469,14 @@
         return true;
       },
       // The tab went to the background: the deadline stops (no redirect while nobody looks).
-      pause() { if (!locked) return false; clearTimer(timer); timer = null; probing = false; return true; },
-      // The tab is visible again and one immediate reconnect is made: a fresh deadline starts now (and restarts if that try fails).
-      resume() { if (!locked || expired) return false; probing = true; arm(); return true; },
+      pause() { if (!locked) return false; clearTimer(timer); timer = null; probing = false; immediate = false; return true; },
+      // The tab is visible again and one reconnect is made at once: a fresh deadline starts now (and restarts if that try fails).
+      // That try is the connection coming back, so the retry after it fails is the counted backoff, not another immediate try.
+      resume() { if (!locked || expired) return false; probing = true; up(); arm(); return true; },
       restored() {
+        if (!expired) up();
         if (!locked || expired) return false;
-        locked = false; attempts = 0; probing = false; clearTimer(timer); timer = null;
+        locked = false; attempts = 0; probing = false; immediate = false; clearTimer(timer); timer = null;
         onChange({ locked, attempts });
         return true;
       },

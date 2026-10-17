@@ -123,11 +123,14 @@ test('lock: the guards drop clicks/keys outside the overlay while locked, and no
   assert.equal(inside.prevented, true, 'Tab inside the overlay keeps the focus trapped');
 });
 
-test('lock: the attempt number starts at 1 and counts up with every failed reconnect attempt', () => {
+test('lock: the attempt number starts at 1 and counts up with every failed reconnect attempt after the immediate one', () => {
   const h = fixture();
   h.fire('full', FULL);
   h.streams.at(-1).onerror();
   assert.equal(h.el('#connectionLockCount').textContent, '1', 'shown as soon as the first attempt is scheduled');
+  retryTimers(h).at(-1).fn(); // the immediate retry (0..100 ms)
+  h.streams.at(-1).onerror(); // it fails (e.g. the Dashboard is restarting): not counted, still attempt 1
+  assert.equal(h.el('#connectionLockCount').textContent, '1');
   for (let n = 1; n <= 4; n += 1) {
     retryTimers(h).at(-1).fn(); // the retry reopens the stream: still attempt n
     assert.equal(h.el('#connectionLockCount').textContent, String(n));
@@ -149,7 +152,7 @@ test('texts: title, subtitle and login message are exactly the ruling (code poin
   assert.ok(msg.includes('\uFF0C'));
 });
 
-test('lock: backoff doubles 1,2,4,8,16 then caps at 30 s, each +0..50% jitter; zero polling in between', () => {
+test('lock: first retry 0..100 ms, then backoff doubles 1,2,4,8,16 and caps at 30 s, each +0..50% jitter; zero polling in between', () => {
   const h = fixture();
   h.fire('full', FULL);
   h.streams.at(-1).onerror();
@@ -161,11 +164,12 @@ test('lock: backoff doubles 1,2,4,8,16 then caps at 30 s, each +0..50% jitter; z
     retry.fn();
     h.streams.at(-1).onerror();
   }
-  delays.forEach((ms, i) => {
+  assert.ok(delays[0] >= 0 && delays[0] <= 100, `attempt 1 is immediate: ${delays[0]}`);
+  delays.slice(1).forEach((ms, i) => {
     const base = Math.min(30_000, 1000 * 2 ** i);
-    assert.ok(ms >= base && ms <= Math.min(30_000, base * 1.5), `attempt ${i + 1}: ${ms} in [${base}, ${Math.min(30_000, base * 1.5)}]`);
+    assert.ok(ms >= base && ms <= Math.min(30_000, base * 1.5), `attempt ${i + 2}: ${ms} in [${base}, ${Math.min(30_000, base * 1.5)}]`);
   });
-  assert.ok(delays[5] >= 30_000 && delays.every((ms) => ms <= 30_000), 'the whole wait including jitter is capped at 30 s');
+  assert.ok(delays[6] >= 30_000 && delays.every((ms) => ms <= 30_000), 'the whole wait including jitter is capped at 30 s');
   assert.deepEqual(h.refreshes, []);
 });
 
