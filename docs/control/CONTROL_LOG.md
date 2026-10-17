@@ -1,3 +1,7 @@
+## 2026-10-17 23:27:34 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #71 MERGED → d105dcc208ef7b6d423a3673c766956e4429304e
+
+head 668cc091b676872567a1da857fb00f5f5a69ad30（--match-head-commit）。
+
 ## 2026-10-17 23:27:15 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #71 @ 668cc091b676872567a1da857fb00f5f5a69ad30
 
 I-26 補給守門測試債：g112 基準改釘 c5ee6ea、共用 fixture、g222 補替身；只動測試；審查 rv-n71 CLEAN（變異 5/5 FAIL）
