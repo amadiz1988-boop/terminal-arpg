@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { FakeHub } from './g211-notify-fixtures.mjs';
+import { FakeHub, serveFakeHubWire } from './g211-notify-fixtures.mjs';
 import { base as combatFixtureBase } from './fixtures/g285-combat-frame.mjs';
 
 const GOLDEN = new URL('./fixtures/g211-t0-native-transcript.json', import.meta.url);
@@ -56,51 +56,23 @@ class Wire {
   }
 }
 
-// ---- fake hub on the wire: maps each line to the FakeHub transport API, nothing added ----
-// RESUME -> subscribe(cid, token, true), the only resume form FakeHub has (its reconnect()). PING and any line
-// without a FakeHub method get no answer, because FakeHub has no model for them.
-async function startFakeWire(hub) {
-  const server = net.createServer((socket) => {
-    socket.setEncoding('utf8');
-    const conn = hub.connect();
-    const write = (line) => { if (!socket.destroyed) socket.write(line + '\n'); };
-    conn.onEvent((event) => write(JSON.stringify(event)));
-    conn.onTaken(({ cid, token }) => write(`TAKEN ${cid} ${token}`));
-    let buffer = '';
-    socket.on('data', (chunk) => {
-      buffer += chunk;
-      for (let i = buffer.indexOf('\n'); i >= 0; i = buffer.indexOf('\n')) {
-        const [verb, cid, token] = buffer.slice(0, i).split(' ');
-        buffer = buffer.slice(i + 1);
-        if (verb === 'SUB') conn.subscribe(Number(cid), token ?? null);
-        else if (verb === 'RESUME') conn.subscribe(Number(cid), token ?? null, true);
-        else if (verb === 'UNSUB') conn.unsubscribe(Number(cid), token ?? null);
-        else if (verb === 'SNAP') conn.requestSnapshot(Number(cid));
-      }
-    });
-    socket.on('close', () => { conn.disconnect(); hub.conns.delete(conn); });
-    socket.on('error', () => {});
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return server;
-}
-
+// ---- fake hub on the wire: serveFakeHubWire feeds each line to the FakeHub Native line parser ----
 function fakeTarget(cids) {
-  const hub = new FakeHub();
+  // The Native test character carries a bag (S01 full has inv) and no farm session (farm null); the others are not resident.
+  const inv = { gen: 3, n: 3, d: [{ i: 2, id: 501, n: 5 }, { i: 3, id: 1201, n: 1 }, { i: 4, id: 2301, n: 1, eq: 16 }] };
+  const hub = new FakeHub({ aid: 2921911, nonResident: [cids.nonResidentCid, cids.nonResidentCid2], f: { phase: 'AUTO_FARM', hp: [10, 10], inv } });
   const state = { hp: [10, 10] };
-  const buffs = Array.from({ length: 32 }, (_, i) => ({ sc: 10 + i, ms: 240000 + i }));
+  const buffs = Array.from({ length: 48 }, (_, i) => ({ sc: 10 + i, ms: 240000 + i }));
   const equip = Array.from({ length: 16 }, (_, i) => [2 ** i, 1101 + i, 0]);
-  const farm = { kills: 1234, skillKills: 56, pickups: 789, gainB: 123456, gainJ: 65432, upMs: 3600000, rateB: 123456, rateJ: 65432 };
   return {
     name: 'fake', heartbeat: false, ...cids, hub,
-    async start() { this.server = await startFakeWire(hub); this.port = this.server.address().port; },
-    async stop() { await new Promise((r) => this.server.close(r)); },
-    // FakeHub's only state-change API is push(cid, f) (a delta to every connection that subscribed the cid).
+    async start() { this.server = await serveFakeHubWire(hub); this.port = this.server.address().port; },
+    async stop() { for (const s of this.server.sockets) s.destroy(); await new Promise((r) => this.server.close(r)); },
     triggers: {
       hp: () => { state.hp = [state.hp[0] - 10, state.hp[1]]; hub.push(cids.cid, { hp: state.hp }); return { api: 'push hp' }; },
-      jump: () => { hub.push(cids.cid, { x: 190, y: 205 }); return { api: 'push x,y (FakeHub has no teleport/full)' }; },
-      buffs: () => { hub.push(cids.cid, { buffs, equip, farm, name: 'G211T0Hero'.padEnd(23, 'x') }); return { api: 'push buffs/equip/farm (state over 1200 bytes)' }; },
-      unload: () => ({ api: 'none (FakeHub has no gone)' }),
+      jump: () => { hub.teleport(cids.cid, { x: 190, y: 205 }); return { api: 'teleport x,y (full r=MAP)' }; },
+      buffs: () => { hub.push(cids.cid, { buffs, equip, name: 'G211T0Hero'.padEnd(23, 'x') }); return { api: 'push buffs/equip (state over 1200 bytes)' }; },
+      unload: () => { hub.unload(cids.cid); return { api: 'unload (gone NOT_RESIDENT, delta RELEASED, gone FORGET)' }; },
     },
   };
 }

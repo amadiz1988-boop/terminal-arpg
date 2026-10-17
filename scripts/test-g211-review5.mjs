@@ -7,7 +7,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker, mirrorFingerprint } from '../ops/ro-stack/state-sse.mjs';
-import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
+import { FakeHub, FakeTransport, fakeHubConnector, full, delta } from './g211-notify-fixtures.mjs';
 const context = { setTimeout, clearTimeout };
 vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
 const { createDeltaClient, createStreamSession, project } = context.StateDelta;
@@ -254,28 +254,11 @@ test('A-F5/B-F3: real app API blocks POST after TAKEN and direct presence/teleme
   assert.ok(source.includes("if (stateStreamSession?.isTaken()) return;\n    void fetch('/api/web-experience/telemetry'"));
 });
 
-// In-memory hub socket uses the specified plain-JSON framing and ownership contract.
+// In-memory sockets to the shared FakeHub Native model (line parser, owner = connection + token).
 // This tests the real TcpHubTransport/relay/broker/client path, not a Native runtime.
 function wireHub() {
-  const holders = new Map(), seqs = new Map(), commands = [];
-  const line = (socket, text) => queueMicrotask(() => { if (!socket.destroyed) socket.emit('data', text + '\n'); });
-  const connect = () => {
-    const socket = Object.assign(new EventEmitter(), { setEncoding() {}, setNoDelay() {},
-      write(text) {
-        commands.push(text.trim()); const [verb, idText, token] = text.trim().split(' '), cid = Number(idText), owner = holders.get(cid);
-        if (verb === 'PING') line(this, 'PONG');
-        if (verb === 'SUB') {
-          if (owner && owner.token !== token) line(owner.socket, 'TAKEN ' + cid + ' ' + owner.token);
-          holders.set(cid, { socket: this, token }); const seq = (seqs.get(cid) ?? 0) + 1; seqs.set(cid, seq); line(this, JSON.stringify(full(seq, {}, 'e1', cid)));
-        }
-        if (verb === 'UNSUB' && owner?.socket === this && owner.token === token) holders.delete(cid);
-        return true;
-      },
-      destroy() { if (this.destroyed) return; this.destroyed = true; for (const [cid, owner] of holders) if (owner.socket === this) holders.delete(cid); queueMicrotask(() => this.emit('close')); },
-    });
-    queueMicrotask(() => socket.emit('connect')); return socket;
-  };
-  return { connect, commands, holders };
+  const hub = new FakeHub();
+  return { connect: fakeHubConnector(hub), commands: hub.received, holders: hub.holders };
 }
 
 test('A-F2: real transport new tab takes over, old button takes back, disconnect and fresh page send SUB', async () => {

@@ -64,13 +64,16 @@ function controlFixture() {
     interest:'COMBAT_PAGE', currentWebInterest:()=>c.interest,
     EventSource: class { constructor(url){ this.url=url; this.listeners={}; streams.push(this); } addEventListener(t,fn){this.listeners[t]=fn;} close(){} },
   });
+  // Native sends a combat base after every SUB and the state stream forwards it to the combat log (app.js globals).
+  const combat=[]; Object.assign(c,{nativeLogGeneration:1,nativeLogCharacterId:7,nativeLogSyncedAt:0,renderNativeLogFreshness(){},
+    combatLogReady:Promise.resolve({handle:frame=>{combat.push(frame);return frame.k;}})});
   for(const name of ['closeCombatStream','stopWebActivityHeartbeat','restartWebActivityHeartbeat','restartPositionPolling','restartEventPolling','applyChatReadiness','renderSocialDelta']) c[name]=()=>{};
   c.loadEventsOnce = () => {}; c.socialLoadActive = false;
   load(c,'async function loadSocialOnce()', 'function parseFld2');
   load(c,'function showStateStreamTaken', "$('#stateStreamTakenContinue')?.addEventListener");
   load(c,'function closeStateStream()', '// G8L-211: pushed full');
   load(c,'function openStateStream(', 'function setCharacterHeader');
-  return {...h,timers,streams};
+  return {...h,timers,streams,combat};
 }
 
 function deliver(r, stream) {
@@ -122,6 +125,7 @@ for(const competitor of [true,false])test('r7 B-F1 Native full resume preserves 
   const open=()=>{const q=new URL(h.streams.at(-1).url,'http://fixture').searchParams;const r=response();broker.applySettings({delta: true}); broker.subscribe({response:r,accountId:7,characterId:7,optIn:true,token:q.get('token'),resume:q.get('resume')==='1'});return r;};
   try {
     vm.runInContext('openStateStream()',c);const a=open();await settle();assert.ok(frames(a,'full').length >= 1);deliver(a,h.streams.at(-1));
+    await settle();assert.equal(h.combat.at(-1)?.k,'base','Native combat base reaches the combat log');
     broker.close([...broker.viewers][0]);
     const b=response();if(competitor)broker.subscribe({response:b,accountId:7,characterId:7,optIn:true,token:'page.b'});
     vm.runInContext('closeStateStream();openStateStream()',c);const resumed=open();
