@@ -2,9 +2,10 @@ import { createSocket } from 'node:dgram';
 
 export function createCommandWakeNotifier(value = process.env.PERSISTENT_AGENT_WAKE_PORT) {
   const port = /^\d+$/.test(String(value ?? '')) ? Number(value) : 0;
-  if (!Number.isSafeInteger(port) || port < 1 || port > 65535) return () => {};
+  const enabled = Number.isSafeInteger(port) && port >= 1 && port <= 65535;
+  if (!enabled) return Object.assign(() => {}, { enabled });
   let socket;
-  return () => {
+  const notify = () => {
     try {
       if (!socket) {
         socket = createSocket('udp4');
@@ -16,6 +17,8 @@ export function createCommandWakeNotifier(value = process.env.PERSISTENT_AGENT_W
       // The committed DB command remains authoritative; polling is the fallback.
     }
   };
+  // Health reads this so a launcher that forgot PERSISTENT_AGENT_WAKE_PORT is visible instead of silently slow.
+  return Object.assign(notify, { enabled });
 }
 
 // V1 'PA_RESULT_V1' carries no identity; V2 'PA_RESULT_V2 <char_id>' names the character. Neither carries a result:
