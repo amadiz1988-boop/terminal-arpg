@@ -1,3 +1,12 @@
+## 2026-10-17 12:45:31 +08:00 | 完成（RESULT #216）| G8L-211 伺服器端指令守門 已合併
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5。
+- Linear 任務：G8L-211。
+- 結果：PR #216 以 merge commit 合進 main：93eb87c35a89aa645f033c9688241010bc1f726d → 8f483de0f745c1c76a26ba6ba7d908d638491aa0（parents 93eb87c3 + d75a783a，tree 7f878842 = PR head tree）。推送前 ls-remote 核對 main／head 一致，推送後 ls-remote main = 8f483de0。
+- MERGE START：control-log cbc1f0f9。
+- 部署：無。main 上未部署的 Web 變更：#222、#230、#216。
+- 下一步：伺服器端重連閘門＋連線上限／429 重新設計（參考 rAthena：逐連線背壓與連線速率限制，而非固定全域上限）；W1 待第二輪審查與實測；W2／N3 待合約審查。
+- 待決策：部署時機。
+
 ## 2026-10-17 12:44:55 +08:00 | 開始（MERGE START #216）| G8L-211 伺服器端指令守門（state token、commandId、每角色上限）
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5（使用者授權中控自行合併）。
 - Linear 任務：G8L-211。
