@@ -1,3 +1,7 @@
+## 2026-10-17 23:14:46 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #261 @ bc76ac5d7b32bc8c576225590488ef9245ac2b8b
+
+部署 skill v2.2：今天的教訓入文件、deploy-211 腳本入 repo、Linear＋clog 閘門、QUIET-WINDOW 中控建刪；審查 rv-261 MAJOR1/MINOR4 已修，本機測試 PASS
+
 ## 2026-10-17 22:44:38 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #258 MERGED → 50074db13f418a9be0eef73431750712503a1ab6
 
 head db276e7e2112d974b6551ec03211a6b95aee6942（--match-head-commit）。
