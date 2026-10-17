@@ -1,3 +1,7 @@
+## 2026-10-18 01:14:37 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #77 @ 81b83bbe8880587ec2437ea68c0dbc15d127cefb
+
+I-34 char 斷線時在途傳送照合約收尾、重連重綁 session、存檔與下線存檔恰好一次；只換 map；審查 0 MAJOR，MINOR 已補（N=1000 估算、原因說明）；後合併者補 #76 uncertain_reasons
+
 ## 2026-10-18 01:14:22 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #267 MERGED → 479600e3e36ea09cd6cfff6d15533946ee2ff187
 
 head ece96960b97b2a17225bd7ffe79dabb27e9cd3e2（--match-head-commit）。
