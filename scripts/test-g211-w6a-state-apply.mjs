@@ -2,8 +2,9 @@
 // T15; T11 is DOM focus and belongs to W6-C) plus the W6-D field gate (§2.3). Inputs go through the real
 // StateDelta.project() and the real app.js mergeDashboardState (sliced by anchors), no hand-made merged state.
 // FAIL reasons use fixed prefixes: FULL_REPAINT: EXTRA_CELL: MISSING_CELL: SYNC_PAINT: STALE_FLUSH: APPLY_ABORTED:
-// UNCOVERED_FIELD: UNREPORTED: REPORTED_TWICE:. Any other reason (ANCHOR:, ReferenceError, TypeError) is a fixture bug.
+// UNCOVERED_FIELD: UNREPORTED: REPORTED_TWICE: UNTESTED_ROW:. Any other reason (ANCHOR:, ReferenceError, TypeError) is a fixture bug.
 // NATIVE_REPO=<ghost-island-rathena checkout> also compares src/map/persistent_agent_notify_glue.inc.
+// G211_STATE_APPLY_FILE=<path> loads another state-apply.js (mutation runs only; the repo file is never touched).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, existsSync} from 'node:fs';
@@ -12,6 +13,8 @@ import vm from 'node:vm';
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 const app = read('ops/ro-stack/dashboard/app.js');
+const applySource = process.env.G211_STATE_APPLY_FILE ? readFileSync(process.env.G211_STATE_APPLY_FILE, 'utf8')
+  : read('ops/ro-stack/dashboard/state-apply.js');
 const slice = (from, to) => {
   const start = app.indexOf(from), end = app.indexOf(to, start + from.length);
   if (start < 0 || end < 0) assert.fail(`ANCHOR:${start < 0 ? from : to}`);
@@ -22,7 +25,7 @@ function load() {
   const quiet = {log() {}, info() {}, warn() {}, error() {}};
   const ctx = vm.createContext({console: quiet, structuredClone, setTimeout: () => 0, clearTimeout() {}});
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-apply.js'), ctx);
+  vm.runInContext(applySource, ctx);
   // Real merge: characterBaseStatKeys .. mergeDashboardState (app.js); mapNames is only read by logPositionLabel.
   vm.runInContext(`const mapNames = {};\n${slice('const characterBaseStatKeys', 'function characterCommandMeta(')}\n` +
     'globalThis.mergeDashboardState = mergeDashboardState;', ctx);
@@ -40,24 +43,39 @@ function startState() {
       str: 10, agi: 20, vit: 5, int: 30, dex: 15, luk: 1, statusPoint: 12, skillPoint: 3, zeny: 5000, map: 'prontera', x: 150, y: 180},
     derived: {hp: 400, maxHp: 500, sp: 80, maxSp: 100, weight: 120, maxWeight: 2000, attack: 50, def: 10},
     world: {online: 51}, items: Array.from({length: 5}, (_, k) => ({itemId: 909 + k, amount: k + 1})),
-    inventory: [], equipment: [],
+    // Worn arrows (IT_AMMO): the GET row lends itemType to the Native slot of the same itemId (project()).
+    inventory: [{inventoryIndex: 5, itemId: 1750, amount: 200, itemType: 10, equipped: true}], equipment: [],
   };
   let state = ctx.mergeDashboardState(null, body, 'state');
   const full = {phase: 'IDLE', hp: [400, 500], sp: [80, 100], zeny: 5000, weight: [120, 2000], map: 'prontera', x: 150, y: 180,
     stats: {str: 10, agi: 20, vit: 5, int: 30, dex: 15, luk: 1, points: 12},
-    inv: {gen: 1, d: [slot(0, 501, 300), slot(1, 502, 40), slot(2, 1201, 1, {eq: 2}), slot(3, 2301, 1, {eq: 16}), slot(4, 909, 7)]},
+    inv: {gen: 1, d: [slot(0, 501, 300), slot(1, 502, 40), slot(2, 1201, 1, {eq: 2}), slot(3, 2301, 1, {eq: 16}), slot(4, 909, 7),
+      slot(5, 1750, 200, {eq: 32768})]},
     equip: [[2, 1201, 0], [16, 2301, 4], [64, 2401, 0]]};
   state = ctx.mergeDashboardState(state, StateDelta.project(full, 7, state, true, 'e1'), 'delta');
   assert.equal(state.automationNative?.epoch, 'e1', 'ANCHOR:start-state epoch');
+  assert.equal(state.inventory.find(item => item.inventoryIndex === 5)?.itemType, 10, 'ANCHOR:start-state ammo');
   return state;
+}
+// The model step of applyStateBody (app.js): merge, then delete the `removed` paths.
+function model(state, incoming) {
+  const next = ctx.mergeDashboardState(state, incoming, 'delta');
+  if (Array.isArray(incoming.removed)) StateDelta.removePaths(next, incoming.removed);
+  return next;
 }
 // One Native delta through project() -> mergeDashboardState -> dirtyCells.
 function push(state, f, {cid = 7, options = {}} = {}) {
   const incoming = StateDelta.project(f, cid, state, false);
-  const next = ctx.mergeDashboardState(state, incoming, 'delta');
+  const next = model(state, incoming);
+  return {incoming, next, dirty: StateApply.dirtyCells(incoming, state, next, options)};
+}
+// A body (a service state, a patch, a projection W6-B/F119/W-A adds) through the same model step.
+function body(state, incoming, options = {}) {
+  const next = model(state, incoming);
   return {incoming, next, dirty: StateApply.dirtyCells(incoming, state, next, options)};
 }
 function expectCells(dirty, expected, label) {
+  if (expected === ALL) { if (dirty !== ALL) assert.fail(`MISSING_CELL:all got ${[...dirty].join(',')} (${label})`); return; }
   if (dirty === ALL) assert.fail(`FULL_REPAINT:dirty=all (${label})`);
   const got = [...dirty].sort(), want = [...expected].sort();
   const extra = got.filter(cell => !want.includes(cell)), missing = want.filter(cell => !got.includes(cell));
@@ -184,10 +202,14 @@ test('T8 a throwing handler does not stop the other cells; the same error is rep
 test('T9 known-not-drawn fields: 0 cells, no unknown log; an unknown path falls back to the whole page and is reported', () => {
   const state = startState();
   const unknown = [];
+  // project() drops these keys itself, so this part guards project(), not the table (rv-270 MINOR-1).
   const known = push(state, {buffs: [[12, 3000]], slots: [5, 100], cstream: {on: 1}, dead: false, arv: null}, {options: {onUnknown: paths => unknown.push(...paths)}});
   expectCells(known.dirty, [], 'buffs/slots/cstream/dead/arv');
-  for (const name of ['buffs', 'slots', 'cstream', 'dead', 'arv', 'respawning', 'grind', 'owner', 'own', 'rstate', 'resident'])
-    if (StateApply.classifyNativeField(name) === 'unknown') assert.fail(`UNCOVERED_FIELD:${name}`);
+  // The table part: each known-not-drawn field is classified as known (not painted, not unknown).
+  for (const name of ['buffs', 'cstream', 'dead', 'arv', 'respawning', 'grind', 'owner', 'own', 'rstate', 'resident'])
+    if (StateApply.classifyNativeField(name) !== 'known') assert.fail(`UNCOVERED_FIELD:${name} is ${StateApply.classifyNativeField(name)}, not known`);
+  for (const name of Object.keys(StateApply.NATIVE_FIELDS))
+    if (StateApply.classifyNativeField(name) !== 'cells') assert.fail(`UNCOVERED_FIELD:${name} is not painted`);
   // W6-B projects slots to derived.inventorySlots: still no cell (F038).
   const incoming = {character: {charId: 7}, derived: {inventorySlots: [5, 100]}, partial: true};
   expectCells(StateApply.dirtyCells(incoming, state, ctx.mergeDashboardState(state, incoming, 'delta'), {onUnknown: paths => unknown.push(...paths)}), [], 'slots projected');
@@ -202,7 +224,7 @@ test('T10 same index gets another item / n=0: only that row (+ total / supply ru
   const state = startState();
   expectCells(push(state, {inv: {gen: 2, d: [slot(1, 503, 40)]}}).dirty, ['inv:1', 'supplyRules'], 'itemId changed');
   expectCells(push(state, {inv: {gen: 2, d: [slot(1, 502, 0)]}}).dirty, ['inv:1', 'invTotal', 'supplyRules'], 'n=0');
-  expectCells(push(state, {inv: {gen: 2, d: [slot(5, 501, 3)]}}).dirty, ['inv:5', 'invTotal'], 'new slot of a known item');
+  expectCells(push(state, {inv: {gen: 2, d: [slot(6, 501, 3)]}}).dirty, ['inv:6', 'invTotal'], 'new slot of a known item');
 });
 
 test('T15 one command frame for one of three queued stat commands: only that stat + points, one flush', () => {
@@ -236,6 +258,187 @@ test('dirty set and once-log are bounded (rule 7): overflow repaints the whole p
   assert.deepEqual(['a', 'a', 'b', 'c', 'a'].map(once), [true, false, true, true, true]);
 });
 
+// rv-270 MINOR-1: one hand-written behaviour case per table row. Expectations are written out here, never read back
+// from the table, so a wrong row fails its case. The coverage test below fails when a row or cell has no case.
+const STAT_ALL = ['stat:str', 'stat:agi', 'stat:vit', 'stat:int', 'stat:dex', 'stat:luk', 'statusPoint'];
+// [label, Native f delta through project(), exact cells]
+const NATIVE_CASES = [
+  ['hp', {hp: [399, 500]}, ['vitals']],
+  ['hp max', {hp: [400, 520]}, ['vitals']],
+  ['sp', {sp: [79, 100]}, ['vitals']],
+  ['weight', {weight: [121, 2000]}, ['weight']],
+  ['weight max', {weight: [120, 2400]}, ['weight']],
+  ['zeny (skill tree checks zeny)', {zeny: 4999}, ['zeny', 'skills']],
+  ['map', {map: 'geffen'}, ['location', 'minimap', 'music', 'jobRoute']],
+  ['x', {x: 151}, ['location', 'minimap']],
+  ['y', {y: 181}, ['location', 'minimap']],
+  ['exp', {exp: [100, 50]}, ['level']],
+  ['lv', {lv: [31, 20]}, ['level', 'jobChange']],
+  ['nxt', {nxt: [1000, 500]}, ['level']],
+  ['name', {name: 'Other'}, ['identity']],
+  ['job', {job: 5}, ['identity', 'skills', 'jobChange', 'paperdoll']],
+  ['skp', {skp: 4}, ['skillPoints', 'skills']],
+  ['stats one key', {stats: {dex: 16}}, ['stat:dex']],
+  ['stats every key, same points', {stats: {str: 11, agi: 21, vit: 6, int: 31, dex: 16, luk: 2, points: 12}}, STAT_ALL.slice(0, 6)],
+  ['stats points', {stats: {points: 11}}, STAT_ALL],
+  ['farm', {farm: {kills: 3, gainB: 10, gainJ: 5}}, ['counters']],
+  ['kills', {kills: 9}, ['counters']],
+  ['phase', {phase: 'AUTO_FARM'}, ['afk', 'automation', 'supplyStage']],
+  ['rev', {rev: 5}, ['automation']],
+  ['supply', {supply: {stage: 'storageAuto', item: 501, amount: 10}}, ['afk', 'supplyStage', 'automation']],
+  ['cycles', {cycles: {supply: 1}}, ['afk']],
+  ['inv amount', {inv: {gen: 2, d: [slot(0, 501, 299)]}}, ['inv:0']],
+  ['inv worn ammo amount (skill tree reads it)', {inv: {gen: 2, d: [slot(5, 1750, 199, {eq: 32768})]}}, ['inv:5', 'skills']],
+  ['inv unequip weapon (skill tree reads worn weapons)', {inv: {gen: 2, d: [slot(2, 1201, 1)]}}, ['inv:2', 'skills']],
+  ['inv new item id', {inv: {gen: 2, d: [slot(7, 607, 1)]}}, ['inv:7', 'invTotal', 'supplyRules']],
+  ['equip refine', {equip: [[2, 1201, 0], [16, 2301, 5], [64, 2401, 0]]}, ['equip:armor']],
+  ['equip swap', {equip: [[2, 1201, 0], [16, 2301, 4], [64, 2402, 0]]}, ['equip:shoes', 'paperdoll']],
+];
+const stamp = derived => ({character: {charId: 7}, derived, partial: true});
+// [label, Native f key it stands for (or null), body, exact cells, options]. Bodies are the shapes W6-B (mode, slots),
+// F119 (near), N-SKILL (sk), N-STATS2 (stats.d), W-A (notice), #262 (*Maxed), patch and service frames write.
+const BODY_CASES = [
+  ['mode (W6-B projection)', 'mode', stamp({agentMode: 'MANUAL'}), ['afk', 'automation']],
+  ['slots (W6-B projection, F038)', 'slots', stamp({inventorySlots: [5, 100]}), []],
+  ['near monsters (F119)', 'near', stamp({monsters: [{id: 1, x: 2, y: 3}]}), ['minimap']],
+  ['near players (F119)', 'near', stamp({players: [{id: 9, x: 2, y: 3}]}), ['minimap']],
+  ['near count (F119)', 'near', stamp({mapPlayerCount: 3}), ['minimap']],
+  ['sk (N-SKILL)', 'sk', stamp({skills: [{id: 1, level: 9}]}), ['skills']],
+  ['stats.d (N-STATS2)', 'stats', stamp({attack: 60, attackBonus: 1, def: 11, defBonus: 1, matkMin: 1, matkMax: 2, mdef: 1, mdefBonus: 1,
+    hit: 1, flee: 1, fleeBonus: 1, critical: 1, aspd: 150}), ['derivedStats']],
+  ['stat bonus', null, stamp({strBonus: 1, agiBonus: 1, vitBonus: 1, intBonus: 1, dexBonus: 1, lukBonus: 1}), STAT_ALL.slice(0, 6)],
+  ['level maxed (#262)', 'nxt', stamp({baseLevelMaxed: true, jobLevelMaxed: true}), ['level']],
+  ['notice (W-A)', 'notice', {character: {charId: 7}, notice: {id: 1, kind: 'server', at: 1, text: 'restart'}, partial: true}, ['notice']],
+  ['world (body carries it)', null, {world: {online: 52}, partial: true}, ['services']],
+  ['world same value (body carries it: setServices)', null, {world: {online: 51}, partial: true}, ['services']],
+  ['items (body carries it)', null, {items: [{itemId: 909, amount: 1}], partial: true}, ['loot']],
+  ['supplyCycle setting', null, {supplyCycle: {rules: [{itemId: 501}]}, partial: true}, ['supplyForm']],
+  ['grindTarget', null, {grindTarget: {mapId: 'prt_fild08'}, partial: true}, ['grind']],
+  ['ownership', null, {ownership: {owner: 'WEB'}, partial: true}, ['automation']],
+  ['automationControllerEpoch', null, {automationControllerEpoch: 'e2', partial: true}, ['automation']],
+  ['running', null, {running: true, partial: true}, ['afk', 'automation']],
+  ['onboarding/questRuntime/eden in a partial: model only (painted on a full / service state)', null,
+    {onboarding: {step: 3}, questRuntime: {revision: 4}, eden: {member: true}, partial: true}, []],
+  ['inventoryGeneration alone', null, {inventoryGeneration: 9, partial: true}, []],
+  ['account switch, same character', null, {account: {id: 2000999}, character: {charId: 7}, partial: true}, ALL],
+  ['character switch', null, {character: {charId: 8}, partial: true}, ALL],
+  // rv-270 MINOR-3: rows a service frame state carries (r14e7:80, r14e8:148). Also valid in a patch.
+  ['npcDialog (job change NPC)', null, stamp({npcDialog: {active: true, message: 'Native'}}), ['jobChange']],
+  ['jobRoute', null, stamp({jobRoute: {job: 'swordman', map: 'izlude', arrived: false}}), ['jobChange', 'jobRoute']],
+  ['grindHubTransition', null, {grindHubTransition: {active: true, hubId: 'g8l_hub'}, partial: true}, ['grind']],
+  ['domain revisions (merge guard input, no cell)', null, {domainRevisions: {quest: 3}, derived: {domainRevisions: {quest: 3}}, partial: true}, []],
+];
+// rv-270 MINOR-3: service frame state (app.js service listener -> applyPushed(data.state); no partial flag).
+// [label, body or state => body, exact cells]
+const SERVICE_CASES = [
+  ['quest snapshot (r14e8)', {onboarding: {step: 2}, eden: {milestones: [], member: true}, questRuntime: {revision: 2}}, ['onboarding', 'eden', 'jobQuest']],
+  ['npc dialog + hub transition (r14e7)', {derived: {npcDialog: {active: true, message: 'Native'}}, grindHubTransition: {authoritativeSavePoint: {map: 'g8l_hub', x: 1, y: 2}}},
+    ['jobChange', 'grind']],
+  ['another character', {character: {charId: 8}, onboarding: {step: 1}}, ALL],
+  // A service result carrying the exact bag in another order moves rows only.
+  ['bag reorder', state => ({inventory: [...state.inventory].reverse()}), ['invOrder']],
+];
+// [label, command, page target, exact cells]
+const COMMAND_CASES = [
+  ['allocate_stat_point', {action: 'allocate_stat_point'}, {stat: 'luk'}, ['stat:luk', 'statusPoint']],
+  ['allocate_stat_point without a known stat', {action: 'allocate_stat_point'}, {stat: 'cha'}, []],
+  ['reset_character_stat', {action: 'reset_character_stat'}, {}, STAT_ALL],
+  ['allocate_skill_point', {action: 'allocate_skill_point'}, {skillId: 1}, ['skills']],
+  ['reset_character_skill', {action: 'reset_character_skill'}, {}, ['skills']],
+  ['use_item', {action: 'use_item'}, {inventoryIndex: 0}, ['inv:0']],
+  ['equip_item (bag row + worn slot)', {action: 'equip_item'}, {inventoryIndex: 2, slot: 'rightHand'}, ['inv:2', 'equip:rightHand']],
+  ['unequip_item', {action: 'unequip_item'}, {inventoryIndex: 3, slot: 'armor'}, ['inv:3', 'equip:armor']],
+  ['card_insert (card + target rows)', {action: 'card_insert'}, {cardInventoryIndex: 4, targetInventoryIndex: 2}, ['inv:4', 'inv:2']],
+  ['service command (its own window)', {action: 'service_kafra_storage'}, {inventoryIndex: 1}, []],
+];
+
+for (const [label, f, expected] of NATIVE_CASES)
+  test(`row: Native ${label} -> ${expected.join(',') || 'no cell'}; the same push again dirties nothing`, () => {
+    const state = startState(), first = push(state, f);
+    expectCells(first.dirty, expected, label);
+    expectCells(push(first.next, f).dirty, [], `${label} repeated`);
+  });
+
+for (const [label, , incoming, expected] of BODY_CASES)
+  test(`row: body ${label} -> ${expected === ALL ? ALL : expected.join(',') || 'no cell'}`, () => {
+    const unknown = [];
+    expectCells(body(startState(), incoming, {onUnknown: paths => unknown.push(...paths)}).dirty, expected, label);
+    assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (${label})`);
+  });
+
+test('row: service frame state is painted cell by cell (not the whole page); an unchanged snapshot dirties nothing', () => {
+  for (const [label, shape, expected] of SERVICE_CASES) {
+    const unknown = [], state = startState(), incoming = typeof shape === 'function' ? shape(state) : shape;
+    const first = body(state, incoming, {service: true, onUnknown: paths => unknown.push(...paths)});
+    expectCells(first.dirty, expected, `service ${label}`);
+    assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (service ${label})`);
+    if (expected !== ALL) expectCells(body(first.next, incoming, {service: true}).dirty, [], `service ${label} repeated`);
+  }
+  // Without the service option the same body is a GET-like body: the whole page (the current main behaviour).
+  expectCells(body(startState(), SERVICE_CASES[0][1]).dirty, ALL, 'service state without {service:true}');
+  // A key outside the table still falls back to the whole page and is logged (same safety net as a partial).
+  const unknown = [];
+  expectCells(body(startState(), {derived: {fooBar: 1}}, {service: true, onUnknown: paths => unknown.push(...paths)}).dirty, ALL, 'service unknown');
+  assert.deepEqual(unknown, ['derived.fooBar'], `UNREPORTED:derived.fooBar ${unknown.join(',')}`);
+});
+
+test('row: removed paths (gone frame, patch del) dirty the cells of the deleted paths, never an unknown field', () => {
+  const state = startState();
+  // The real gone frame through the delta client: removed [['ownership'], ['automationControllerEpoch']].
+  let gone = null;
+  const client = StateDelta.createDeltaClient({apply: partial => { gone = partial; }, fullState() {}, reconnect() {}, getState: () => state});
+  client.handle('full', {seq: 1, epoch: 'e1', cid: 7, f: {phase: 'IDLE'}});
+  client.handle('gone', {seq: 2, epoch: 'e1', cid: 7, r: 'NOT_RESIDENT'});
+  assert.ok(Array.isArray(gone?.removed), 'ANCHOR:gone removed');
+  const unknown = [], onUnknown = paths => unknown.push(...paths);
+  expectCells(body(state, gone, {onUnknown}).dirty, ['afk', 'automation', 'supplyStage'], 'gone');
+  assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (gone)`);
+  // Patch del through the real patchPartial: only the deleted path's cells.
+  const del = paths => StateDelta.patchPartial({}, null, paths);
+  expectCells(body(state, del([['automationControllerEpoch']]), {onUnknown}).dirty, ['automation'], 'del controller epoch');
+  expectCells(body(state, del([['character', 'name']]), {onUnknown}).dirty, ['identity'], 'del character.name');
+  expectCells(body(state, del([['grindTarget']]), {onUnknown}).dirty, [], 'del of a path the model does not hold');
+  expectCells(body(state, del([['removed']]), {onUnknown}).dirty, [], 'del of the removed key itself');
+  assert.deepEqual(unknown, [], `EXTRA_CELL:unknown ${unknown.join(',')} (del)`);
+  // A deleted path outside the table: whole page, logged by its path (not as "removed").
+  expectCells(body(state, del([['derived', 'fooBar']]), {onUnknown}).dirty, ALL, 'del unknown path');
+  assert.deepEqual(unknown, ['derived.fooBar'], `UNREPORTED:derived.fooBar ${unknown.join(',')}`);
+});
+
+test('row: commandCells marks only what the command changed', () => {
+  for (const [label, command, target, expected] of COMMAND_CASES)
+    expectCells(new Set(StateApply.commandCells({commandId: 'c', charId: 7, status: 'CONFIRMED', ...command}, target)), expected, label);
+});
+
+test('row: more cells than CELL_LIMIT in one body repaint the whole page (rule 7)', () => {
+  const state = startState();
+  const rows = Array.from({length: StateApply.CELL_LIMIT + 1}, (_, k) => ({inventoryIndex: 200 + k, itemId: 501, amount: 1}));
+  expectCells(body(state, {inventory: rows, partial: true}).dirty, ALL, 'over the limit');
+});
+
+test('row coverage: every cell, Native field and model path has a hand-written case above', () => {
+  const named = new Set();
+  const addCells = cells => { if (cells !== ALL && cells) for (const cell of cells) named.add(cell.split(':')[0]); };
+  NATIVE_CASES.forEach(([, , cells]) => addCells(cells));
+  BODY_CASES.forEach(([, , , cells]) => addCells(cells));
+  SERVICE_CASES.forEach(([, , cells]) => addCells(cells));
+  COMMAND_CASES.forEach(([, , , cells]) => addCells(cells));
+  for (const cell of Object.keys(StateApply.CELLS)) if (!named.has(cell)) assert.fail(`UNTESTED_ROW:cell ${cell}`);
+  const fields = new Set([...NATIVE_CASES.map(([, f]) => Object.keys(f)).flat(), ...BODY_CASES.map(([, field]) => field).filter(Boolean)]);
+  for (const field of Object.keys(StateApply.NATIVE_FIELDS)) if (!fields.has(field)) assert.fail(`UNTESTED_ROW:Native ${field}`);
+  const paths = new Set(['removed', 'partial']);
+  const visit = incoming => {
+    for (const [key, value] of Object.entries(incoming ?? {}))
+      if ((key === 'character' || key === 'derived') && value && typeof value === 'object') Object.keys(value).forEach(sub => paths.add(`${key}.${sub}`));
+      else paths.add(key);
+  };
+  const state = startState();
+  NATIVE_CASES.forEach(([, f]) => visit(StateDelta.project(f, 7, state, false)));
+  BODY_CASES.forEach(([, , incoming]) => visit(incoming));
+  SERVICE_CASES.forEach(([, shape]) => visit(typeof shape === 'function' ? shape(state) : shape));
+  for (const path of Object.keys(StateApply.MODEL_CELLS)) if (!paths.has(path)) assert.fail(`UNTESTED_ROW:path ${path}`);
+});
+
 test('table is closed: every model path names real cells, every Native field names table paths', () => {
   for (const [path, rule] of Object.entries(StateApply.MODEL_CELLS))
     for (const cell of rule.cells ?? [])
@@ -247,7 +450,7 @@ test('table is closed: every model path names real cells, every Native field nam
 });
 
 test('state-apply.js has no DOM, timer, frame, fetch or stream of its own (rules 1, 9)', () => {
-  const source = read('ops/ro-stack/dashboard/state-apply.js').replace(/\/\/.*$/gm, '');
+  const source = applySource.replace(/\/\/.*$/gm, '');
   for (const word of ['document', 'window', 'fetch(', 'setTimeout', 'setInterval', 'requestAnimationFrame', 'EventSource', 'XMLHttpRequest'])
     assert.ok(!source.includes(word), word);
 });
