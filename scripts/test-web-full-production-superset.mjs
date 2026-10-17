@@ -147,7 +147,7 @@ visitImports('ops/ro-stack/dashboard.mjs');
 check(server.includes("'/api/admin/support-sessions'"), 'accepted support session route');
 check(server.includes('adminQuarantineRecoveryTransport.submit(context)'),
   'M1 Admin quarantine recovery route');
-check(server.includes("url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)"),
+check(server.includes('isAdminApiPath(url.pathname) && !adminRecoveryTransportContext(request)'),
   'Cloudflare Admin host boundary');
 
 console.log(`WEB_FULL_PRODUCTION_SUPERSET_SOURCE_PASS checks=${checks} staticAssets=${staticPaths.size} importFiles=${visited.size} themes=${themeIds.size}`);

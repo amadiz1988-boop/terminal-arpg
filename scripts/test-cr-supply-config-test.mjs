@@ -213,7 +213,7 @@ try {
 }
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const invocation = source.indexOf('if (await handleCrSupplyConfigTest(url, request, response)) return');
-for (const guard of ["supportRequestContext && url.pathname.startsWith('/api/admin/')", '!mutationOriginAllowed(request)']) {
+for (const guard of ['supportRequestContext && isAdminApiPath(url.pathname)', '!mutationOriginAllowed(request)']) {
   const position = source.indexOf(guard);
   assert.ok(position >= 0 && invocation > position); checks++;
 }

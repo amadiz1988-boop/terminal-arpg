@@ -109,7 +109,17 @@ function fakeTransport({ testFlag = 1, accountOverride = null, revision = 7,
   };
 }
 
-for (const role of ['TEST_SUPERUSER', 'TEST_PLAYER']) {
+// TEST_PLAYER (150105) is refused before any SQL: its registry entry forbids "GM fixture setup".
+{
+  const fake = fakeTransport();
+  const response = await fake.service.submit({ fixtureRole: 'TEST_PLAYER', command: 'heal' }, admin);
+  assert.equal(response.status, 403);
+  assert.equal(response.body.error, 'protected_identity');
+  assert.deepEqual(fake.statements, []);
+  assert.deepEqual(fake.grants, []);
+  assert.deepEqual(fake.wakeOrder, []);
+}
+for (const role of ['TEST_SUPERUSER']) {
   const fake = fakeTransport();
   const response = await fake.service.submit({ fixtureRole: role, command: 'heal' }, admin);
   assert.equal(response.status, 202);
@@ -194,10 +204,11 @@ assert.match(dashboard, /const adminTestFixtureTransportContext = createAdminTes
 assert.match(dashboard, /const adminContext = adminTestFixtureTransportContext\(request\);\s*if \(!adminContext\) \{/);
 assert.match(dashboard, /if \(await handleAdminTestFixtureCommand\(url, request, response\)\) return/);
 assert.match(dashboard, /fixtureTransportEnabled\(\(isM1Submit \|\| m1ResultMatch\) \? 'M1_ACCEPTANCE' : 'GENERIC'\)/);
-assert.ok(dashboard.indexOf("supportRequestContext && url.pathname.startsWith('/api/admin/')") <
-  dashboard.indexOf('if (await handleAdminTestFixtureCommand(url, request, response)) return'));
-assert.ok(dashboard.indexOf("if (url.pathname.startsWith('/api/admin/')") <
-  dashboard.indexOf('if (await handleAdminTestFixtureCommand(url, request, response)) return'));
+for (const guard of ['supportRequestContext && isAdminApiPath(url.pathname)', 'if (isAdminApiPath(url.pathname)']) {
+  const position = dashboard.indexOf(guard);
+  assert.ok(position >= 0 && position <
+    dashboard.indexOf('if (await handleAdminTestFixtureCommand(url, request, response)) return'), guard);
+}
 assert.match(dashboard, /CREATE TABLE IF NOT EXISTS web_admin_sessions/);
 assert.match(dashboard, /const createdFrom = \['M1_FLY_SUPPLY_V1', 'M1_ECONOMY_SETUP_V1'/);
 assert.match(dashboard, /'\$\{createdFrom\}',\$\{createdAt\}/);

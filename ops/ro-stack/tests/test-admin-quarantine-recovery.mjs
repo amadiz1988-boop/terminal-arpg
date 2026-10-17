@@ -267,8 +267,8 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   assert.equal(contextFor(request('localhost:8788', 'fixture-token'))?.authMethod, 'LOCAL_ADMIN_TOKEN');
   assert.equal(contextFor(request('127.0.0.1:8788', 'fixture-token'))?.actorAdminId, 'developer-admin');
   assert.equal(contextFor(request('localhost:8788', 'fixture-token', '192.0.2.1')), null);
-  // Recovery is a human route: Host neither grants nor refuses, the token is the authority.
-  assert.equal(contextFor(request('play.g8land.com', 'fixture-token'))?.authMethod, 'LOCAL_ADMIN_TOKEN');
+  // Review residual R2: the local token also needs a localhost Host on every route (refuses, never grants).
+  assert.equal(contextFor(request('play.g8land.com', 'fixture-token')), null);
   // Tool routes (design v3 §2.0-2) also refuse a non-localhost Host (DNS rebinding), even with the token.
   assert.equal(wired.adminTestFixtureTransportContext(request('play.g8land.com', 'fixture-token')), null);
   assert.equal(wired.adminTestFixtureTransportContext(request('127.0.0.1:8788', 'fixture-token'))?.authMethod,
@@ -276,7 +276,7 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   assert.equal(contextFor({ ...request('localhost:8788', 'fixture-token'), headers: { host: 'localhost:8788',
     'x-ro-local-admin-token': 'fixture-token', 'cf-ray': 'tunnel' } }), null);
   assert.equal(contextFor(request('admin.evil.example')), null);
-  const gate = dashboard.indexOf("url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)");
+  const gate = dashboard.indexOf('isAdminApiPath(url.pathname) && !adminRecoveryTransportContext(request)');
   const route = dashboard.indexOf('if (await handleAdminRescueRequest(url, request, response)) return');
   const rescue = await readFile(new URL('../dashboard/admin-rescue.mjs', import.meta.url), 'utf8');
   assert.ok(gate > 0 && route > gate, 'Admin host gate precedes recovery API');
