@@ -4,6 +4,37 @@
   const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
 
+  // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes. The server read model
+  // imports this file for the same two functions. Native slot (persistent_agent_notify.hpp item_json): i index,
+  // id nameid, n amount, plus only when non-zero rf refine, at attribute (rAthena: broken flag), b bound type,
+  // eq worn position mask (struct item.equip), c cards. Absent means 0, so every derived field is written on each
+  // slot; a delta that drops eq is an unequip.
+  const equipSlotBits = [
+    [1024, 'costumeHeadTop'], [2048, 'costumeHeadMid'], [4096, 'costumeHeadLow'], [8192, 'costumeGarment'],
+    [256, 'headTop'], [512, 'headMid'], [1, 'headLow'], [2, 'rightHand'], [4, 'garment'], [8, 'accessoryRight'],
+    [16, 'armor'], [32, 'leftHand'], [64, 'shoes'], [128, 'accessoryLeft'],
+  ];
+  const equipSlotOf = mask => equipSlotBits.find(([bit]) => (Number(mask) & bit) !== 0)?.[1] ?? 'unknown';
+  // catalog: {category, equipTarget} from the item catalog (server only); the browser keeps what /api/state gave.
+  function nativeSlot(item, generation, catalog) {
+    const equipMask = Number(item.eq ?? 0);
+    const out = {...item, inventoryIndex: item.i ?? item.inventoryIndex, itemId: item.id ?? item.itemId,
+      amount: item.n ?? item.amount, inventoryGeneration: generation, equipped: equipMask !== 0, equipMask,
+      refine: Number(item.rf ?? 0), cardIds: Array.isArray(item.c) ? item.c.map(Number) : []};
+    if (catalog) Object.assign(out, {category: catalog.category, equipTarget: Number(catalog.equipTarget ?? 0),
+      usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'});
+    return out;
+  }
+  // equip:[[pos,nameid,refine],...] -> equipment entries; the bag slot worn at exactly pos lends its identity.
+  function nativeEquipment(worn, inventory = []) {
+    return worn.filter(Array.isArray).map(([pos, itemId, refine]) => {
+      const slot = inventory.find(item => Number(item.equipMask) === Number(pos) && Number(item.itemId) === Number(itemId));
+      return {itemId: Number(itemId), equipMask: Number(pos), equipTarget: Number(slot?.equipTarget ?? 0), slot: equipSlotOf(pos),
+        amount: 1, refine: Number(refine ?? 0), inventoryIndex: slot?.inventoryIndex ?? null,
+        inventoryGeneration: slot?.inventoryGeneration ?? null, aegisName: slot?.aegisName ?? null, name: slot?.name};
+    });
+  }
+
   // Native fields (DESIGN 3.1) -> the partial /api/state shape mergeDashboardState accepts.
   function project(f, cid, previous, full = false, epoch = previous?.automationNative?.epoch) {
     const character = { charId: cid };
@@ -67,7 +98,8 @@
     }
     if (f.map !== undefined) derived.map = f.map;
     // Stats, items and equipment (Native field names, see docs/g211/notify-wire-protocol.md):
-    // stats{str,agi,vit,int,dex,luk,points}, inv{gen,d:[item]} and equip:[item] in the /api/state shapes.
+    // stats{str,agi,vit,int,dex,luk,points}, inv{gen,d:[item]} and equip:[[pos,nameid,refine]] in the /api/state
+    // shapes through nativeSlot/nativeEquipment, the converter the server read model uses.
     if (f.stats && typeof f.stats === 'object') {
       for (const key of ['str', 'agi', 'vit', 'int', 'dex', 'luk'])
         if (f.stats[key] !== undefined) { character[key] = f.stats[key]; derived[key] = f.stats[key]; }
@@ -77,16 +109,17 @@
       const old = new Map((previous?.inventory ?? []).map(item => [item.inventoryIndex, item]));
       const slots = new Map(full ? [] : old);
       for (const item of f.inv.d) {
-        const index = item.i ?? item.inventoryIndex, id = item.id ?? item.itemId, amount = item.n ?? item.amount;
-        if (amount === 0) slots.delete(index);
-        else slots.set(index, { ...(old.get(index)?.itemId === id ? old.get(index) : {}), ...item, inventoryIndex: index, itemId: id, amount });
+        const slot = nativeSlot(item, f.inv.gen), index = slot.inventoryIndex;
+        if (slot.amount === 0) slots.delete(index);
+        else slots.set(index, { ...(old.get(index)?.itemId === slot.itemId ? old.get(index) : {}), ...slot });
       }
       out.inventoryGeneration = f.inv.gen;
       out.inventory = [...slots.values()].map(item => ({ ...item, inventoryGeneration: f.inv.gen }));
       derived.inventory = out.inventory;
       derived.inventoryGeneration = f.inv.gen;
     }
-    if (Array.isArray(f.equip)) out.equipment = f.equip;
+    if (Array.isArray(f.equip))
+      out.equipment = nativeEquipment(f.equip, out.inventory ?? previous?.inventory);
     return out;
   }
 
@@ -675,5 +708,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

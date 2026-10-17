@@ -4,15 +4,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const exists = (file) => fs.existsSync(new URL('../' + file, import.meta.url));
 const source = read('ops/ro-stack/dashboard.mjs');
 const client = read('ops/ro-stack/dashboard/app.js');
-const SHAPE = 'ops/ro-stack/dashboard/inventory-shape.js';
 const plain = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const pick = (item, keys) => Object.fromEntries(keys.map((key) => [key, plain(item?.[key])]));
 function actual(text, name, optional = false) {
@@ -31,6 +30,8 @@ const line = (text, prefix) => text.split(/\r?\n/).find((row) => row.startsWith(
 // Native item_json samples (persistent_agent_notify.hpp): rf/at/b/eq/c only when non-zero.
 const GEN = 41, CID = 150069;
 const TABLE = [
+  { slot: { i: 2, id: 1201, n: 1 }, category: 'equipment',
+    want: { inventoryIndex: 2, itemId: 1201, amount: 1, equipped: false, equipMask: 0, refine: 0, cardIds: [] } },
   { slot: { i: 3, id: 1201, n: 1, eq: 2 }, category: 'equipment',
     want: { inventoryIndex: 3, itemId: 1201, amount: 1, equipped: true, equipMask: 2, refine: 0, cardIds: [] } },
   { slot: { i: 4, id: 2302, n: 1, rf: 7, c: [4006, 0, 0, 0] }, category: 'equipment',
@@ -41,6 +42,8 @@ const TABLE = [
     want: { inventoryIndex: 6, itemId: 2101, amount: 1, equipped: true, equipMask: 32, refine: 4, cardIds: [] } },
   { slot: { i: 7, id: 4006, n: 2 }, category: 'card',
     want: { inventoryIndex: 7, itemId: 4006, amount: 2, equipped: false, equipMask: 0, refine: 0, cardIds: [] } },
+  { slot: { i: 8, id: 20516, n: 1 }, category: 'equipment',
+    want: { inventoryIndex: 8, itemId: 20516, amount: 1, equipped: false, equipMask: 0, refine: 0, cardIds: [] } },
 ];
 const WANT_KEYS = Object.keys(TABLE[0].want);
 const WORN = [[2, 1201, 0], [32, 2101, 4]];
@@ -51,9 +54,9 @@ class HttpError extends Error {
 // Server side: the real pushReadModel wiring line of dashboard.mjs over a relay mirror holding one frame.
 function dashboard(frame) {
   const context = vm.createContext({
-    resolveItemAsset, localizedItemName: (_id, name) => name, HttpError, runtimeMode: 'production',
+    resolveItemAsset, localizedItemName: (_id, name) => name, createHash, HttpError, runtimeMode: 'production',
     instanceId: () => 'isolated-p-equip', createPushReadModel,
-    stateSseBroker: { relay: { mirror: (id) => (id === CID ? frame : null) } },
+    stateSseBroker: { relay: { mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
     farmOperations: { assertCurrent() {} }, notifyPersistentAgentCommand() {},
     ownershipActions: new Set(['equip_item', 'unequip_item']), rolloutGatedActions: new Set(),
     nativeSupplyPolicyCommandEnabled: false, isKafraAction: () => false, isGachaAction: () => false,
@@ -78,10 +81,9 @@ function dashboard(frame) {
 const nativeFrame = (slots, equip = WORN) => ({ epoch: 'e1', seq: 9, updatedAt: 1, sentAt: {},
   f: { job: 0, rev: 9, inv: { gen: GEN, n: slots.length, d: slots }, equip } });
 
-// Browser side: the scripts index.html loads, in a sandbox.
+// Browser side: state-delta.js as index.html loads it, in a sandbox.
 function stateDelta() {
   const sandbox = vm.createContext({ setTimeout, clearTimeout, console });
-  if (exists(SHAPE)) vm.runInContext(read(SHAPE), sandbox);
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), sandbox);
   return sandbox.StateDelta;
 }
@@ -97,6 +99,8 @@ test('server snapshot maps Native eq/rf/c and catalog class onto every table row
     assert.equal(item.usable, row.category === 'consumable', `usable ${row.slot.i}`);
     assert.equal(item.mergeable, row.category === 'card', `mergeable ${row.slot.i}`);
   }
+  // The catalog equip target (costume garment) places an optimistic equip before Native confirms.
+  assert.equal(snapshot.inventory.find((entry) => entry.inventoryIndex === 8).equipTarget, 8192);
   // /api/state builds its equipment from the merged inventory.
   const equipment = context.liveEquipment(context.mergeLiveInventory([], snapshot, 0));
   assert.deepEqual(plain(equipment.map((entry) => [entry.slot, entry.itemId, entry.inventoryIndex, entry.refine])),
@@ -193,8 +197,9 @@ test('pushed equip list fills the paper doll with unequip identity (real setEqui
   assert.equal(slots.get('headTop').dataset.action, undefined);
 });
 
-test('the browser loads the shared shape script before state-delta.js', () => {
-  const html = read('ops/ro-stack/dashboard/index.html');
-  const shape = html.indexOf('<script src="/inventory-shape.js'), delta = html.indexOf('<script src="/state-delta.js');
-  assert.ok(shape > 0 && shape < delta, 'inventory-shape.js precedes state-delta.js');
+test('the server read model converts with the browser state-delta.js function (one converter)', () => {
+  const browser = stateDelta();
+  assert.equal(typeof globalThis.StateDelta?.nativeSlot, 'function', 'read model imports state-delta.js');
+  assert.equal(globalThis.StateDelta.nativeSlot.toString(), browser.nativeSlot.toString());
+  assert.match(read('ops/ro-stack/dashboard-push-read-model.mjs'), /^import '\.\/dashboard\/state-delta\.js';$/m);
 });

@@ -470,7 +470,7 @@ const stateSseBroker = new StateSseBroker({
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
-const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id)});
+const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: pushedItemCatalog});
 // G8L-211 W-SETTLE: wait for this character's next Native live push to reach a confirmed revision
 // (event-driven on the relay mirror, ≤3 s, no DB read, no SUB). Callers then read once.
 function awaitLiveRevision(charId, revision, timeoutMs) {
@@ -6948,6 +6948,10 @@ function indexedCatalogEntry(itemId) {
 }
 function catalogEntry(itemId) {
   return inventoryCatalog[itemId] ?? equipmentCatalog[itemId] ?? indexedCatalogEntry(itemId);
+}
+// G8L-211 P-EQUIP: catalog class and equip target of a pushed Native slot (as serverAgentInventoryItems).
+function pushedItemCatalog(itemId) {
+  return {category: catalogEntry(itemId)?.category ?? 'etc', equipTarget: Number(resolveItemAsset(itemId)?.equipMask ?? 0)};
 }
 const noviceOnlyEquipmentIds = new Set([1243, 2112, 2352, 2414, 2510, 5055]);
 const noviceEquipmentJobIds = new Set([0, 23, 4190]);
