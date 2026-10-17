@@ -1,3 +1,7 @@
+## 2026-10-17 18:39:49 (UTC+8) G8L-211 MERGE RESULT Web PR #247 MERGED → main affec8ace8dc6558764f17745678c5b119c36acf
+
+head 76c1b356（--match-head-commit）。只改測試／工具／文件與 StateSseRollout 純搬移；無需部署。之後各 PR 依序 merge main＋重 pin。
+
 ## 2026-10-17 18:39:26 (UTC+8) G8L-211 MERGE START Web PR #247 CI 恢復全綠 @ 76c1b3569d192b0c7cb39bc26185aa238231ed9b (merge commit, base main 870706bd)
 
 GitHub CI 因付款問題停跑期間累積的測試／工具落後一次補齊；GitHub CI run 39024635301 PASS。獨立審查 rv-247：BLOCKER 0／MAJOR 0／MINOR 5，未發現為變綠而放寬（priority gate 5→2 理由成立；Linux 略過範圍精確；AGENTS.md 逐字搬移；StateSseRollout 純搬移）；7 個變異全抓到。產品行為未改。
