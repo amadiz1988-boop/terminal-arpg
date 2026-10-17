@@ -583,6 +583,43 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     $mock.mapProcess=[pscustomobject]@{ProcessId=9001;Name='map-server.exe';ExecutablePath=$mapExe}
     Expect-Error 'MAP_ALREADY_RUNNING_OR_PORT_BUSY' {& $fixtureLauncher -ReadyTimeoutMilliseconds 60}
   }
+  # .bak retention: only the newest 2 `map-server.exe.<32hex>.bak` stay; other files and failed runs are untouched.
+  function Get-Baks {@(Get-ChildItem -LiteralPath $native -File|Where-Object {$_.Name -match '^map-server\.exe\.[0-9a-f]{32}\.bak$'}|Sort-Object LastWriteTimeUtc -Descending)}
+  function Seed-Baks([int]$Count){
+    Get-Baks|Remove-Item
+    1..$Count|ForEach-Object {
+      $p=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.bak'
+      [IO.File]::WriteAllText($p,"seed-$_");[IO.File]::SetLastWriteTimeUtc($p,[datetime]::UtcNow.AddHours(-10+$_))
+    }
+  }
+  Assert-Case 'bak-retention-lib-keeps-newest-two-and-ignores-other-files' {
+    Reset-Entry;Seed-Baks 5
+    $unrelated=@(($mapExe+'.'+[guid]::NewGuid().ToString('N')+'.failed'),(Join-Path $native ('other.exe.'+[guid]::NewGuid().ToString('N')+'.bak')))
+    $unrelated|ForEach-Object {[IO.File]::WriteAllText($_,'keep-me')}
+    $newest=(Get-Baks|Select-Object -First 2).Name
+    $removed=@(Remove-OldMapBackups -ExePath $mapExe -Keep 2)
+    Require ($removed.Count -eq 3 -and (@(Get-Baks).Name -join ',') -eq ($newest -join ',')) 'BAK_NOT_TRIMMED_TO_NEWEST_TWO'
+    $unrelated|ForEach-Object {Require (Test-Path -LiteralPath $_) 'UNRELATED_FILE_REMOVED'}
+    $unrelated|Remove-Item
+  }
+  Assert-Case 'bak-retention-lib-never-removes-current' {
+    Reset-Entry;Seed-Baks 4
+    $oldest=(Get-Baks|Select-Object -Last 1).FullName
+    Remove-OldMapBackups -ExePath $mapExe -Keep 2 -Current $oldest|Out-Null
+    Require ((Test-Path -LiteralPath $oldest) -and @(Get-Baks).Count -eq 3) 'CURRENT_BAK_REMOVED'
+  }
+  Assert-Case 'entry-restart-trims-bak-to-two-and-keeps-this-restarts-backup' {
+    Reset-Entry;Seed-Baks 4
+    $receipt=Invoke-Entry -WithCandidate|ConvertFrom-Json;Check-Cleanup
+    Require ($receipt.ready -and $receipt.backup_path -and (Test-Path -LiteralPath $receipt.backup_path)) 'THIS_RESTART_BACKUP_LOST'
+    Require (@(Get-Baks).Count -eq 2 -and (Get-Baks|Select-Object -First 1).FullName -eq $receipt.backup_path) 'BAK_NOT_TRIMMED_BY_ENTRY'
+    Require ([IO.File]::ReadAllText($receipt.backup_path) -eq 'old-fixture-exe') 'BAK_CONTENT_NOT_PREVIOUS_EXE'
+  }
+  Assert-Case 'entry-failed-restart-does-not-trim-bak' {
+    Reset-Entry;Seed-Baks 4;$mock.candidateNotReady=$true
+    Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry -WithCandidate};Check-Cleanup
+    Require (@(Get-Baks).Count -ge 4) 'FAILED_RESTART_TRIMMED_BAKS'
+  }
   $result=[ordered]@{result='PASS';layer='DEPLOYMENT';tests=$results.Count;cases=@($results);measurements=@($measurements);runtime='MOCK_ONLY';production_touched=$false;os_tasks_created=0;real_processes_started=0;real_ports_opened=0}
   $json=$result|ConvertTo-Json -Depth 5
   if($EvidencePath){[IO.File]::WriteAllText([IO.Path]::GetFullPath($EvidencePath),$json,[Text.UTF8Encoding]::new($false))}
