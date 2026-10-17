@@ -1,3 +1,7 @@
+## 2026-10-17 19:43:04 (UTC+8) G8L-211 MERGE START Web PR #248 SUB 風暴修正（I-21）@ 569d27c406dc9b47e573cbe601e804be78880f00 (merge commit)
+
+drain 不再重送 SUB（從根本切斷 SUB→重播→塞車循環）；塞車期間戰鬥幀進有上限緩衝、drain 時依序寫出，超過上限才標 gap（tooltip 中文）。隔離實測：SUB 128→8、每 10 秒最多 85→2、>2 秒慢指令→0、健康網路 gap 標記 0、ev 寫出＝收到。審查 rv-248（MAJOR 1）→ fix-r1 → rv-248-r2 MINOR 1（不擋）；與使用者 D-1（戰鬥 LOG 只要即時）不衝突。merge main 後 state-sse.mjs 794 行、budget PASS、g211-notify 501/0；GitHub CI run 39029262313 PASS。
+
 ## 2026-10-17 19:42 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-211 安靜時段 window1 項目 1 Native map-server b6087199 → dfe1c490
 - 不確定事項：smoke 未觀察到 SUPPLY_POLICY_CONFIGURED（本次 grind-target 直接回 WORLD_MAP_TELEPORT_QUEUED，未送 configure_supply_policy；推測該角色已有 supplyPolicy 而被 Dashboard 跳過，未查值）→ UNKNOWN。另：19:37:32 起 g211-p-equip 測試 runtime 又啟動（login 40512／char 43952／map 46320，埠 49310～49313，DB 3308，父 python native.py 37632 ← node run.mjs live-after 31332 ← claude 39620），在本項換檔（19:37:27）之後；未停它，Inventory 19:38＝UNAUTHORIZED_RATHENA_RUNTIME。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-window1-item1；START control-log 07ed65b8，Linear START f63ebaf0（中控）；Linear RESULT 由中控發。
