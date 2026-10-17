@@ -109,7 +109,7 @@ export const TIMER_ALLOWLIST = Object.freeze([
 ]);
 
 // ---- (3) server side: per-viewer timer rereads in state-sse.mjs ----
-export const SERVER_SCAN_FILES = ['ops/ro-stack/state-sse.mjs', 'ops/ro-stack/state-sse-helpers.mjs'];
+export const SERVER_SCAN_FILES = ['ops/ro-stack/state-sse.mjs', 'ops/ro-stack/state-sse-helpers.mjs', 'ops/ro-stack/state-sse-rollout.mjs'];
 // A timer whose callback re-enters the load path, or the time comparison that marks a viewer dirty for a reread.
 export const SERVER_TIMER_BODY = /\b(?:tick|recompute|flush|loadState|checkChanges)\s*\(/;
 export const SERVER_REREAD_LINE = /\bviewer\.lastLoadAt\s*>=/g;
