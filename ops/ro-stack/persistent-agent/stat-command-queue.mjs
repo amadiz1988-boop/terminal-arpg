@@ -21,6 +21,22 @@ export async function waitForCommandResult({ getOwnershipCommand, resultWake, ti
   }
 }
 
+// G8L-211 P-STAT-0: the CONFIRMED allocate_stat_point receipt N-STAT writes to result_json,
+// {stat,value,points,applied} (the changed cell). Anything else, including the old Native's empty
+// result_json, is no receipt.
+export const STAT_RECEIPT_MAX_BYTES = 256;
+export function parseStatPointReceipt(raw, stat, baseStats) {
+  const text = String(raw ?? '');
+  if (!text || Buffer.byteLength(text) > STAT_RECEIPT_MAX_BYTES) return null;
+  let value;
+  try { value = JSON.parse(text); } catch { return null; }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (typeof value.stat !== 'string' || !baseStats.has(value.stat) || value.stat !== stat) return null;
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  if (!count(value.value) || !count(value.points) || !count(value.applied)) return null;
+  return { stat: value.stat, value: value.value, points: value.points, applied: value.applied };
+}
+
 export function createServerAgentStatQueue({
   HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand,
   sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand, readConfirmedStatState,
@@ -60,10 +76,10 @@ export function createServerAgentStatQueue({
       const command = await waitForResetCommand(account, charId, queued.commandId);
       const rejected = ['REJECTED', 'CANCELLED'].includes(command.status);
       // A confirmed command can precede its live export. Omit the optional
-      // snapshot until that export covers the command; existing SSE still ACKs it.
+      // snapshot until that export covers the command's receipt; existing SSE still ACKs it.
       let statState = null;
       if (command.status === 'CONFIRMED' && readConfirmedStatState) {
-        try { statState = await readConfirmedStatState(account, charId, command); }
+        try { statState = await readConfirmedStatState(account, charId, command, stat); }
         catch { /* Readback failure must not turn a confirmed mutation into a rejection. */ }
       }
       return { commandId: command.commandId, stat, accepted: !rejected,
