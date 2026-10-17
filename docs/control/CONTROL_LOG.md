@@ -1,3 +1,7 @@
+## 2026-10-18 01:14:22 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #267 MERGED → 479600e3e36ea09cd6cfff6d15533946ee2ff187
+
+head ece96960b97b2a17225bd7ffe79dabb27e9cd3e2（--match-head-commit）。
+
 ## 2026-10-18 01:14:08 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #267 @ ece96960b97b2a17225bd7ffe79dabb27e9cd3e2
 
 P-IR-0 補給中擋蝴蝶／蒼蠅翅膀（伺服器層）：與標題列共用 supplyOverlay、0 SQL、不再先停掛機、503 代碼 ITEM_ACTION_ADMISSION_CAPACITY；三輪審查 CLEAN
