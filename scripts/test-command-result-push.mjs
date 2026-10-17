@@ -341,6 +341,61 @@ test('V1：只讀 30 秒內的在途、每次 ≤256 列、新的優先；上限
   } finally { h.close(); }
 });
 
+test('m1: 同一指令 UNCERTAIN 之後晚到的 PENDING 不推；等級不下降才推；終態照常（拿掉守門會 FAIL）', async () => {
+  need();
+  const h = rig();
+  try {
+    const v = h.viewer();
+    const kafra = (status, reasonCode) => row(5, {action: 'service_storage_deposit', status, reasonCode, resultJson: JSON.stringify({operation: 'DEPOSIT', sourceIndex: 3})});
+    h.push.register(7, ID(5), 'service_storage_deposit');
+    h.db.rows.set(ID(5), kafra('ACCEPTED', 'STORAGE_RESULT_UNKNOWN'));
+    await h.push.wake({characterId: 7});
+    h.db.rows.set(ID(5), kafra('ACCEPTED', 'STORAGE_EXECUTING')); // a stale read arriving late
+    await h.push.wake({characterId: 7});
+    assert.deepEqual(events(v, 'command').map((f) => f.command.reasonCode), ['STORAGE_RESULT_UNKNOWN'], '舊狀態不倒退');
+    assert.equal(h.push.has(7, ID(5)), true, '名單仍保留觀察');
+    h.db.rows.set(ID(5), kafra('CONFIRMED', null));
+    await h.push.wake({characterId: 7});
+    assert.deepEqual(events(v, 'command').map((f) => f.command.status), ['ACCEPTED', 'CONFIRMED']);
+    assert.equal(h.push.has(7, ID(5)), false);
+    // Equal rank still pushes when (status, reason) changes.
+    h.push.register(7, ID(6), 'service_storage_deposit');
+    for (const reason of ['STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING']) {
+      h.db.rows.set(ID(6), {...kafra('ACCEPTED', reason), commandId: ID(6)});
+      await h.push.wake({characterId: 7});
+    }
+    assert.deepEqual(events(v, 'command').filter((f) => f.command.commandId === ID(6)).map((f) => f.command.reasonCode), ['STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING']);
+  } finally { h.close(); }
+});
+
+test('m3: 名單滿了 register 被拒時寫有上限的 log（比照 COMMAND_REASON_UNREGISTERED），指標照常累計', () => {
+  need();
+  const h = rig();
+  try {
+    const lines = [];
+    const capped = h.make({perCharacterLimit: 1, log: (line) => lines.push(String(line))});
+    assert.equal(capped.register(7, ID(1), 'service_enter'), true);
+    for (let n = 2; n <= 60; n += 1) assert.equal(capped.register(7, ID(n), 'service_enter'), false);
+    assert.equal(capped.metrics.registerRejected, 59);
+    const rejected = lines.filter((line) => line.startsWith('COMMAND_PUSH_REGISTER_REJECTED'));
+    assert.ok(rejected.length >= 1 && rejected.length <= 32, `log 有上限：${rejected.length}`);
+    assert.match(rejected[0], /"characterId":7/);
+  } finally { h.close(); }
+});
+
+test('m4: V2 讀取的 SQL 帶 char 過濾；V1 不帶（拿掉過濾會 FAIL）', async () => {
+  need();
+  const h = rig();
+  try {
+    h.viewer();
+    h.push.register(7, ID(1), 'service_enter');
+    await h.push.wake({characterId: 7});
+    assert.match(h.db.calls.at(-1), /c\.char_id=7(?!\d)/, 'V2 查詢必須限定角色');
+    await h.push.wake(null);
+    assert.doesNotMatch(h.db.calls.at(-1), /c\.char_id=/, 'V1 沒有角色提示，不帶過濾');
+  } finally { h.close(); }
+});
+
 test('commandSource=native：W2 不登記也不讀取', async () => {
   need();
   const h = rig({settings: {commandSource: 'native'}});

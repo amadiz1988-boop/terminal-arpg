@@ -2,15 +2,16 @@
 // - 在途名單：INSERT 之前登記；GET／冪等 POST 讀到非終態會重新登記。只在終態或 TTL（150 秒）時移除，不跟 viewer 綁在一起。
 // - 讀取只由 PA_RESULT wake 觸發：V2 每次 wake、每個角色最多 1 次 PK 查詢；V1 只讀 30 秒內的在途、每次 ≤256 列；
 //   查詢中又來的 wake 合併成最多再跑 1 次。0 人看、沒有在途就 0 讀取。沒有任何計時器、不輪詢。
-// - (status, reasonCode) 每變一次推一次；QUEUED／ACCEPTED(NULL) 不推；分類只用 commandOutcome（規則 A1）。
+// - (status, reasonCode) 每變一次推一次，且同一指令的 outcomeRank 不下降才推（V1／V2 並行時舊狀態晚到不倒退）；QUEUED／ACCEPTED(NULL) 不推；分類只用 commandOutcome（規則 A1）。
 // - 收據白名單：只有「GET 本來就回收據」的 action 才帶；world_map_teleport 一律 null（TP fence marker）；
 //   Kafra 的 4 個陣列與 reconciliation 在 SQL 端用 JSON_REMOVE 拿掉，frame 用 rx 標明。
 // 前提：只有一個 dashboard process（PA_RESULT 是單埠 UDP，名單在記憶體）。
-import { commandOutcome, isTerminalOutcome } from './dashboard/command-outcome.mjs';
+import { commandOutcome, isTerminalOutcome, outcomeRank } from './dashboard/command-outcome.mjs';
 import { AUCTION_ACTIONS } from './dashboard/auction-contract.mjs';
 import { GACHA_ACTIONS } from './gacha-transaction.mjs';
 
 export const COMMAND_PUSH_TTL_MS = 150_000;
+const REGISTER_REJECT_LOG_MAX = 32; // log lines only; metrics.registerRejected keeps counting
 export const COMMAND_LINE_MAX_BYTES = 4096;
 export const COMMAND_RECEIPT_MAX_BYTES = 3584;
 const STORAGE_OMIT_KEYS = Object.freeze(['inventoryBefore', 'inventoryAfter', 'storageBefore', 'storageAfter', 'reconciliation']);
@@ -85,6 +86,7 @@ export function createCommandResultPush({ sql, broker, receiptActions = STATIC_R
   let count = 0;
   const metrics = { registered: 0, registerRejected: 0, expired: 0, wakes: 0, queries: 0, rows: 0, frames: 0,
     receiptTruncated: 0, unregisteredReasons: 0, errors: 0 };
+  let rejectLogged = 0;
   const active = () => (broker.settings?.commandSource ?? 'web') !== 'native';
   const viewers = (cid) => [...(broker.byCharacter?.get(cid) ?? [])].filter((viewer) => viewer.delta && !viewer.closed);
   const classify = (row) => commandOutcome(row, { onUnregistered: (reason) => {
@@ -111,7 +113,11 @@ export function createCommandResultPush({ sql, broker, receiptActions = STATIC_R
     const now = clock(), existing = prune(cid, now)?.get(id);
     if (existing) { existing.since = now; if (action) existing.action = action; return true; }
     if (count >= globalLimit) for (const other of [...inflight.keys()]) prune(other, now);
-    if ((inflight.get(cid)?.size ?? 0) >= perCharacterLimit || count >= globalLimit) { metrics.registerRejected += 1; return false; }
+    if ((inflight.get(cid)?.size ?? 0) >= perCharacterLimit || count >= globalLimit) {
+      metrics.registerRejected += 1;
+      if (rejectLogged < REGISTER_REJECT_LOG_MAX) { rejectLogged += 1; log(`COMMAND_PUSH_REGISTER_REJECTED ${JSON.stringify({ characterId: cid, perCharacter: inflight.get(cid)?.size ?? 0, total: count })}`); }
+      return false;
+    }
     if (!inflight.has(cid)) inflight.set(cid, new Map());
     inflight.get(cid).set(id, { action, since: now, lastSent: null });
     count += 1;
@@ -141,11 +147,14 @@ export function createCommandResultPush({ sql, broker, receiptActions = STATIC_R
       metrics.rows += 1;
       entry.action = row.action;
       const quiet = row.status === 'QUEUED' || (row.status === 'ACCEPTED' && row.reasonCode === null);
-      if (!quiet && (entry.lastSent?.status !== row.status || entry.lastSent?.reason !== row.reasonCode)) {
+      const outcome = classify(row), rank = outcomeRank(outcome);
+      // A stale V1/V2 read may arrive after a newer one: never push a lower-rank state for the same command.
+      if (!quiet && rank >= (entry.rank ?? 0) && (entry.lastSent?.status !== row.status || entry.lastSent?.reason !== row.reasonCode)) {
         entry.lastSent = { status: row.status, reason: row.reasonCode };
+        entry.rank = rank;
         publish(row, raw);
       }
-      if (isTerminalOutcome(classify(row))) settle(row);
+      if (isTerminalOutcome(outcome)) settle(row);
     }
   }
   async function query(ids, cid = null) {
