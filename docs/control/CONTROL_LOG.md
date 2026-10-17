@@ -1,3 +1,11 @@
+## 2026-10-17 19:54 +08:00 | 中止（DEPLOY STOPPED，未換檔，重派第 1 次）| G8L-211 項目 2 dashboard-service.ps1 → main cae10dbe（P-WAKE）
+- 不確定事項：g211-p-equip 測試 run 何時結束未確認；它仍持續重跑 node run.mjs live-after，每輪自起一套測試 runtime。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-pwake-item2；Linear START f63ebaf0（中控）；本 run 未呼叫 Linear。DEPLOY START 未寫入（停在第 3 步）。
+- 第 3 步：control-log origin 010fefc6 無未結案 DEPLOY START／RESTART-LOCK（OK）。19:54:18 runtime-guard Inventory＝UNAUTHORIZED_RATHENA_RUNTIME：E:\codex-task-data\g211-p-equip\run-20261017\runtime\ login 5148／char 51268（19:52:51）／map 29112（19:53:23），父 python 38124 ← node run.mjs …live-after after 10（42692）。正式 login 27296／char 33516／map 37496。依規則停報，未停任何程序。
+- 現況：正式 dashboard-service.ps1 未換，Dashboard 26448 未重啟（8788＝26448）；char／login／map 未動。證據 E:\codex-task-data\deploys\G8L211-pwake\item2\inventory-1.json。
+- 部署：未執行。測試：未執行（部署前量測未重做）。
+- 下一步：中控先讓 P-EQUIP 工作停止派測試 runtime（或其 owner 結束 run），確認 Inventory＝SINGLE_RUNTIME_OK 後再重派；候選、備份與上次部署前量測（1579／1642／1176 ms）仍在 E:\codex-task-data\deploys\G8L211-window1\item2\。待決策：部署窗口與 P-EQUIP 測試 runtime 衝突（同一原因第 3 次停報）。
+
 ## 2026-10-17 19:53 +08:00 | 中止（DEPLOY STOPPED，未換檔）| G8L-211 安靜時段 window1 項目 2 dashboard-service.ps1 → main cae10dbe（P-WAKE）
 - 不確定事項：g211-p-equip 測試 run 預計何時結束未確認；其 claude 工作（PID 39620，18:26 起）持續重跑 node run.mjs live-after，每輪自起一套測試 runtime。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-window1-item2；Linear START f63ebaf0（中控）；本 run 未呼叫 Linear。項目 1 已 PASS（control-log b10ea3ab）。DEPLOY START 未寫入（停在第 3 步）。
