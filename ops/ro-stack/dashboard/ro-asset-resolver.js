@@ -257,6 +257,9 @@
     // client (it only knows View ids): per layer v = look[cell]; 0 = nothing; the costume View (still loading = the state A
     // art of that action as a placeholder, never a costume URL); else the same View in the showcase manifest (head only);
     // else the same View stored as the worn normal item; else nothing, logged once per View. Only peek: no load from here.
+    // "Nothing" as roBrowser: vthibault/roBrowser master src/Renderer/Entity/EntityRender.js renderElement() returns
+    // without drawing when the layer's spr/act is unset or not loaded (`if (!files.spr || !files.act) return;`,
+    // `if (!spr || !act) return;`, about L289-303).
     const look = lookOf(character), sprites = window.CostumeSprites;
     if (look && sprites?.indexState?.() === 'ready') {
       const viewOf = (item) => {

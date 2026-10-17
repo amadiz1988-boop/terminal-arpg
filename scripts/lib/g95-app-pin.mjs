@@ -40,7 +40,8 @@ import assert from 'node:assert/strict';
 // G8L-211 I-43 review r1: live = the current stream delivered a frame (stateStreamSeenStream), not the connection lock; previous identity: 05b5cb0963611a9886fc42ddfae997aa9d7d27f39badbe134e81026a27c6d7dd.
 // G8L-211 I-43 review rv-274: minimap live = a frame or heartbeat on the current stream within one liveness window (stateStreamHeartbeatMs), so a withheld heartbeat (hub down) shows 資料延遲 without waiting for the watchdog's two windows; previous identity: 78057787c079718ca7ca88f59b911c5b9433025666cda51118947f01f423bb3d.
 // G8L-211 W-LOOK: costume paperdoll — the game doll reads only the pushed model (renderPaperdoll, no characterShowcase copy), garment layers, the receipt changes only the confirmed worn row, character select draws its own saved-look input (buildCharacterEntry); previous identity: d5a78628a68c7859bb0d97655a5b6d7559864a29762cd78d6137c5c202ed5109.
-export const G95_APP_SHA256 = '2e9024446b38dc5c92213a9cb6a48b3b37ea03363801f3aaac2a1b64d40c61c8';
+// G8L-211 W-LOOK rv1: bowAttack requested for the doll, split entries count as sheets, no fallback flash over a shown rig, confirmEquipment guarded; previous identity: 2e9024446b38dc5c92213a9cb6a48b3b37ea03363801f3aaac2a1b64d40c61c8.
+export const G95_APP_SHA256 = 'ab36f74220a14bd60b09556f55bd8a574c3f0b81868cab77aea9e0033e02501d';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

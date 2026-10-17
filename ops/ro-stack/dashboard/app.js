@@ -1902,7 +1902,8 @@ function showcaseAsset(layer, action, equipment) {
     .toLocaleLowerCase('en') === 'bow';
   const actionKey = action === 'attack' && hasBow ? 'bowAttack' : action;
   const entry = layer?.[actionKey] ?? layer?.[action] ?? layer?.stand;
-  return entry?.src ? entry : null;
+  // W-LOOK: a split entry (backSrc/frontSrc only, e.g. a costume robe) is a sheet too.
+  return entry?.src || entry?.frontSrc || entry?.backSrc ? entry : null;
 }
 function createItemIcon(item, preResolved = null) {
   const holder = document.createElement('span');
@@ -2470,7 +2471,8 @@ function setupCostumeSprites() {
 async function preloadCharacterShowcase(input) {
   if (!characterShowcase.manifest || !input) return;
   // The costume Views of this look (pinned for the doll); asked only when they changed, so a repaint never re-requests.
-  const needs = window.roAssetResolver?.costumeNeeds?.(input, Object.keys(showcaseActionLabels)) ?? [];
+  // bowAttack too: a bow wielder's attack frame reads it (showcaseAsset), absent in a View json = the attack sheet.
+  const needs = window.roAssetResolver?.costumeNeeds?.(input, [...Object.keys(showcaseActionLabels), 'bowAttack']) ?? [];
   const needsKey = JSON.stringify(needs);
   if (characterShowcase.requestedNeeds !== needsKey) {
     characterShowcase.requestedNeeds = needsKey;
@@ -2485,14 +2487,23 @@ async function preloadCharacterShowcase(input) {
     return;
   }
   const generation = ++characterShowcase.preloadGeneration;
-  characterShowcase.assetsReady = false;
-  $('#paperdollStage')?.classList.add('showcase-fallback');
+  // W-LOOK: with a rig already on screen it stays (renderCharacterShowcase paints only the preloaded signature); the
+  // fallback body is for the first load and for a rig that cannot load.
+  if (!characterShowcase.loadedSignature) {
+    characterShowcase.assetsReady = false;
+    $('#paperdollStage')?.classList.add('showcase-fallback');
+  }
   // G8L-203: optional sheets may fail (body+hair required); measure the rig for the integer fit.
   const rig = await window.RoPaperdollFit?.loadRig({ ...characterShowcase.manifest, sources, layers,
     actions: Object.keys(showcaseActionLabels), assetFor: (layer, action) => showcaseAsset(layer, action, input.equipment),
     anchorOffset: layerAnchorOffset, loadImage: preloadShowcaseSource,
     isCurrent: () => generation === characterShowcase.preloadGeneration });
-  if (!rig?.ready) return;
+  if (!rig) return; // superseded by a newer preload
+  if (!rig.ready) {
+    characterShowcase.assetsReady = false;
+    $('#paperdollStage')?.classList.add('showcase-fallback');
+    return;
+  }
   Object.assign(characterShowcase, { fitBounds: rig.fitBounds, loadedSignature: signature, assetsReady: true });
   applyShowcaseFit();
   renderCharacterShowcase();
@@ -11524,11 +11535,11 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     // W-LOOK (costume paperdoll v5 §3.2.4-8): the receipt changes only this item's worn row of the model, so an optimistic
     // row of another command still in flight never enters lastState.equipment (the slots keep the optimistic view).
     const confirmedItem = inventoryItems.find((item) => inventoryMatchesIdentity(item, trackedIdentity));
-    const equipment = globalThis.GhostIslandItemOptimistic.confirmEquipment(
+    const equipment = globalThis.GhostIslandItemOptimistic?.confirmEquipment(
       lastState?.equipment ?? [],
       (entry) => inventoryMatchesIdentity(entry, trackedIdentity) || sameWornItem(entry, confirmedItem ?? before),
       after?.equipped && confirmedItem ? { ...itemEquipmentEntry(confirmedItem), inventoryIndex: confirmedItem.inventoryIndex ?? null } : null,
-    );
+    ) ?? lastState?.equipment ?? [];
     const domainRevisions = {
       ...(lastState?.domainRevisions ?? {}),
       ...(latestLive?.domainRevisions ?? {}),

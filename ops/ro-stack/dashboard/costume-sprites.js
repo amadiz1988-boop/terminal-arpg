@@ -91,10 +91,11 @@
       const asset = entry.json.layers?.[key]?.[action];
       if (!asset) return;
       const urls = [...new Set([asset.src, asset.backSrc, asset.frontSrc].filter((url) => typeof url === 'string' && url))];
-      if (!urls.length) return;
-      entry.parts.set(part, { state: 'loading', left: urls.length, urls, images: [] });
+      if (!urls.length) { fail(`${entry.fileKey}|${part}`, 'NO_SHEET'); return; } // settled: peek says missing
+      const record = { state: 'loading', left: urls.length, urls, images: [] };
+      entry.parts.set(part, record);
       entry.notified = false;
-      for (const url of urls) queue.push({ type: 'png', fileKey: entry.fileKey, part, url });
+      for (const url of urls) queue.push({ type: 'png', entry, part, record, url });
     }
     function schedule(needs) {
       for (const need of needs) {
@@ -108,7 +109,7 @@
           if (!makeRoom(() => entries.size < maxViews, null)) { fail(fileKey, 'OVER_LIMIT'); continue; }
           entry = { fileKey, kind: need.kind, view: need.view, url: base + file, json: null, bytes: 0, parts: new Map(), wanted: new Set(), notified: false };
           entries.set(fileKey, entry);
-          queue.push({ type: 'json', fileKey });
+          queue.push({ type: 'json', entry });
         }
         for (const action of need.actions) {
           const part = `${need.key}|${action}`;
@@ -140,8 +141,7 @@
       }).finally(finish);
     }
     function loadPng(entry, task) {
-      const part = entry.parts.get(task.part);
-      if (!part) { pump(); return; }
+      const part = task.record;
       inFlight += 1;
       const image = makeImage();
       let done = false;
@@ -163,8 +163,9 @@
     function pump() {
       while (inFlight < maxInFlight && queue.length) {
         const task = queue.shift();
-        const entry = entries.get(task.fileKey);
-        if (!entry) continue; // evicted while queued
+        const { entry } = task;
+        // Evicted while queued (a later request made a new entry with its own task) or a part that was replaced: dropped.
+        if (entries.get(entry.fileKey) !== entry || (task.type === 'png' && entry.parts.get(task.part) !== task.record)) continue;
         if (task.type === 'json') loadJson(entry);
         else loadPng(entry, task);
       }
