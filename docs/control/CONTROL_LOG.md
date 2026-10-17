@@ -1,3 +1,7 @@
+## 2026-10-17 19:27:56 (UTC+8) G8L-211 MERGE RESULT Native PR #65 MERGED → Native main 3740491b919a25b031f2d12a804fdbbcd5ff3587
+
+head 021cd9c4（--match-head-commit）。exe 未重建、未部署（依賴 W2 已部署；N1、N-NEWCHAR 接續）。
+
 ## 2026-10-17 19:27:08 (UTC+8) G8L-211 MERGE START Native PR #65 N-ARRIVE-N2 玩家補給行程 @ 021cd9c48070a5a288c3ca3c521206b1ad30e237 (merge commit, base main dfe1c490)
 
 S1 同圖補給只對待機 parent；S4 抵達後失敗留原地、不退費、agent_mode 還原（修 F-SUP-1）；補給失敗停世界樹待機帶原因。改前 19 FAIL→改後 65/65；變異 9/9＋5/5；隔離 V2 3/3、V4 0 重試；V3 UNKNOWN、STORAGE_FULL 未重現（審查評為低風險，附補驗步驟）。審查 rv-n65 MAJOR 0／MINOR 4（MINOR-1、4 已修；MINOR-2 測試債 I-26；MINOR-3 給 N1）。翅膀類補給中未擋（FACT）列跟進。exe 未重建、未部署。
