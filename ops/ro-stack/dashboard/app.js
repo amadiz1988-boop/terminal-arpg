@@ -3993,7 +3993,7 @@ function localize(line) {
     .replace(/^Server Agent session ended$/, '角色自主已結束')
     .replace(/^NPC Interaction: (.+?)(?: \(cancelled\))?$/, (_, npc) => `與 ${npc} 互動${line.endsWith(' (cancelled)') ? '（已取消）' : ''}`)
     .replace(/\(Dmg: ([^)]+)\)/, '(傷害：$1)')
-    .replace(/\(Delay: (\d+)ms\)/, '(延遲：$1ms)');
+    .replace(/\s*\(Delay: \d+ms\)/g, '');
   return passiveProc
     ? line.replace('[攻擊]', `[被動技能] ${passiveProc}觸發 ·`)
     : line;
