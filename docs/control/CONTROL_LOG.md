@@ -1,3 +1,15 @@
+## 2026-10-17 16:36:08 +08:00 | 中止（DEPLOY STOPPED，未開始換檔）| G8L-211 Native map-server 單項 7b35c385 → b6087199
+- 不確定事項：無（正式機未動）。中止原因：LINEAR_API_KEY 在本 run 的 Process／User／Machine 環境都不存在，無法發 Linear START 留言；依 AGENTS「開始紀錄推送及 Linear 留言兩者都成功後才可執行」，不執行重啟。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear 任務：G8L-211（本筆未同步 Linear，原因同上）。
+- 本項清單：改 PROD\.local\ro-stack\rathena\map-server.exe 16C933F5…EFB00（git_7b35c385…_dirty0_20261016T161821Z）→ 53C10617D36A45F90309328F792C3EC644A7DF7F89F822C852EBCC7C33909604（git_b608719948760f6024533272f50bcfa27f7551b4_dirty0_20261017T073615Z，E:\codex-task-data\native-build-b608719-v2\out，record.json dirty0）。libmysql／pcre8／zlib 與正式機 SHA 相同，不換。只換 map，不碰 char／login／dashboard。
+- 來源比對：git diff 7b35c385..b6087199 --stat -- src/map src/char src/login src/common 只動 src/map 5 檔（persistent_agent*，+461/-10）；7b35c385 是 b6087199 祖先；origin/main＝b6087199。
+- 啟停前置（16:28～16:34）：control-log 無未結案 DEPLOY START／RESTART-LOCK（最後 DEPLOY RESULT 01:35 #227）；runtime-guard Inventory＝SINGLE_RUNTIME_OK（login 27296、char 33516、map 41312，violations 0）；restart-map preflight OK（old pid 41312、old_item_total 29419、old_sha 16C933F5）。map 41312 session 0，父程序 42140＝map-launcher.ps1（排程 GhostIslandRO-CanonicalMap Running）。
+- 換前基準（只 SELECT）：常駐 SERVER_AGENT/ACTIVE/online＝79（真實 15、is_test 64），QUARANTINED 0。
+- 備份：E:\codex-task-data\deploys\G8L211-map-b6087199\prev\.local\ro-stack\rathena\map-server.exe（SHA 16C933F5 已核對）。DB：N/A（本項不寫表）；18 表 N/A：dashboard 不重啟。
+- 部署：未執行。正式機程序、檔案、排程 0 變更。測試：未執行。
+- 下一步：中控提供 LINEAR_API_KEY（或由中控以連接器發 Linear START）後重派；前置與備份可沿用，重派時重跑 runtime-guard 與 preflight。
+- 待決策：Linear 留言管道。
+
 ## 2026-10-17 16:18:24 +08:00 | 完成（RESULT #240）| G8L-211 過時測試更新已合併
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5。
 - Linear 任務：G8L-211。
