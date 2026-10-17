@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
-import { createPlayerCommandCap } from '../ops/ro-stack/item-action-admission.mjs';
+import { createItemActionAdmission, createPlayerCommandCap } from '../ops/ro-stack/item-action-admission.mjs';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
@@ -109,6 +109,25 @@ test('(d) 429 carries code PLAYER_COMMAND_RATE_LIMITED, a Chinese sentence and r
   assert.equal(error.retryAfter, 1);
   assert.deepEqual(body(error), { error: '操作太快，這次沒有送出', code: 'PLAYER_COMMAND_RATE_LIMITED' });
   assert.match(logs[0], /PLAYER_COMMAND_RATE_LIMITED char=2 path=\/api\/item-action/);
+});
+
+test('(g) admission store full: 503 carries code ITEM_ACTION_ADMISSION_CAPACITY and a Chinese sentence, nothing executed', async () => {
+  // Design v2.1 §2.2: lets the browser tell "never reached the DB" from a network failure (L3a).
+  let ran = 0;
+  const submit = createItemActionAdmission({ HttpError, maxEntries: 1,
+    queueItemAction: () => { ran++; return new Promise(() => {}); } });
+  const input = commandId => ({ action: 'use', inventoryIndex: 3, inventoryGeneration: 44, commandId });
+  submit(account, input('00000000-0000-4000-8000-000000000001')).catch(() => {});
+  await Promise.resolve();
+  let error = null;
+  try { await submit(account, input('00000000-0000-4000-8000-000000000002')); } catch (caught) { error = caught; }
+  assert.equal(error?.statusCode, 503);
+  assert.equal(error.publicCode, 'ITEM_ACTION_ADMISSION_CAPACITY');
+  const reply = body(error);
+  assert.equal(reply.code, 'ITEM_ACTION_ADMISSION_CAPACITY');
+  assert.match(reply.error, /[一-鿿]/, 'player sentence is Chinese');
+  assert.doesNotMatch(reply.error, /ITEM_ACTION|ADMISSION|CAPACITY/, 'no internal name in the player text');
+  assert.equal(ran, 1, 'the refused request was never executed');
 });
 
 test('(m3) a missing inventory index is a coded 503 with a Chinese sentence, nothing queued', async () => {
