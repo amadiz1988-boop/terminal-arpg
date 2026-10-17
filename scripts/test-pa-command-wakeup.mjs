@@ -22,7 +22,7 @@ class HttpError extends Error {
   constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
 }
 export function fixture({ failInsert = false, pending = false, notify = () => {}, settle = true, native } = {}) {
-  const db = { revision: 0, rows: new Map(), wakes: 0, inserts: 0, stale: 0, failInsert, pending, settle };
+  const db = { revision: 0, rows: new Map(), wakes: 0, inserts: 0, stale: 0, failInsert, pending, settle, pushed: new Set() };
   const read = async (_account, _char, id) => {
     if (!db.rows.has(id)) throw new HttpError(404, 'command_not_found');
     return { ...db.rows.get(id) };
@@ -75,7 +75,9 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     commandIdPattern: /^[a-f0-9-]{36}$/,
     baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
     isKafraAction: () => false, isGachaAction: () => false, sql, escapeSql: text => String(text),
-    getOwnershipCommand: read,
+    getOwnershipCommand: read, getOwnershipCommandView: read,
+    // G8L-211 W2-A in-flight list: registered before INSERT, removed when the INSERT fails.
+    commandResultPush: { register: (cid, id) => db.pushed.add(id), unregister: (cid, id) => db.pushed.delete(id) },
     recordRolloutEvent: async () => {},
     notifyPersistentAgentCommand: () => { db.wakes++; notify(); },
   });
@@ -118,9 +120,11 @@ test('actual dashboard INSERT notifies once, failed INSERT does not notify', asy
   const good = fixture();
   await good.queue(account, 'str');
   assert.equal(good.db.wakes, 1);
+  assert.equal(good.db.pushed.size, 1);
   const failed = fixture({ failInsert: true });
   await assert.rejects(failed.queue(account, 'str'), /INSERT_FAILED/);
   assert.equal(failed.db.wakes, 0);
+  assert.equal(failed.db.pushed.size, 0);
 });
 
 test('100 concurrent stat requests use sequential revisions without stale_revision', async () => {

@@ -32,6 +32,7 @@ import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboar
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
+import { createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
@@ -1581,6 +1582,11 @@ const worldTree = createWorldTreeServer({
 });
 for (const action of worldTree.actions) { ownershipActions.add(action); rolloutGatedActions.add(action); }
 for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.add(action); // G8L-239: social_emotion via submitEmotion.
+// G8L-211 W2-A: Web-side command result push until Native sends command frames (指令結果推送合約 v0.4 §7). A result
+// wake reads only the in-flight ids of a watched character (never on a timer); works for PA_RESULT_V1 and V2.
+const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
+  receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions] });
+persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const questSequenceStepTypes = new Set([
@@ -2986,7 +2992,7 @@ async function tryResumePaidFarmSwitch(account, intent, ownership, live) {
     return null;
   const receipt = ownership?.targetRules?._pendingFarmSwitch;
   const original = receipt?.commandId
-    ? await getOwnershipCommand(account, Number(account.characterId),
+    ? await readOwnershipCommand(account, Number(account.characterId),
       receipt.commandId).catch(() => null) : null;
   const decision = paidFarmSwitchResumeDecision({ intent, pending: receipt,
     command: original, live, revision: Number(ownership?.revision) });
@@ -3776,7 +3782,7 @@ async function queueServiceEntryCommand(
     const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${accountId} LIMIT 1;`);
     if (existingHash) {
       if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
-      return getOwnershipCommand(account, charId, commandId);
+      return getOwnershipCommandView(account, charId, commandId);
     }
     const ownership = await getOwnershipStatus(account, charId);
     if (ownership.owner !== SERVER_AGENT_OWNER || ownership.ownershipState !== SERVER_AGENT_OWNER || !ownership.agentEnabled)
@@ -3802,7 +3808,8 @@ async function queueServiceEntryCommand(
   });
 }
 
-async function getOwnershipCommand(account, charId, commandId) {
+// Server-internal command read (receipt checked by its parser). Browser paths use getOwnershipCommandView (contract §2.2).
+async function readOwnershipCommand(account, charId, commandId) {
   if (
     Number(account.characterId) !== charId ||
     !commandIdPattern.test(commandId)
@@ -3849,6 +3856,20 @@ async function getOwnershipCommand(account, charId, commandId) {
       command.recordReadback = await auctionService.closeReadback(account, command.receipt);
   }
   if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
+  return command;
+}
+// TODO(G8L-211): the manual-travel block (W-SETTLE scope) still uses the old name; rename it there after W-SETTLE merges.
+const getOwnershipCommand = readOwnershipCommand;
+// G8L-211 W2-A: what a browser receives (contract v0.4 §2.1/§2.2), the same object as a pushed t:"command" frame: raw
+// receipt for whitelisted actions only, one SELECT; a non-terminal read re-registers the command for the push (§7.2).
+async function getOwnershipCommandView(account, charId, commandId) {
+  if (Number(account.characterId) !== charId || !commandIdPattern.test(commandId))
+    throw new HttpError(403, 'ownership_conflict');
+  const command = await commandResultPush.readView(account, charId, commandId);
+  if (!command) throw new HttpError(404, 'command_not_found');
+  let closed = null; // auction close keeps its server-side record readback (C5); the parsed receipt stays on the server
+  try { closed = Object.hasOwn(AUCTION_ACTIONS, command.action) && command.receipt ? parseAuctionReceipt(structuredClone(command.receipt), { commandId, action: command.action, charId, accountId: Number(account.accountId) }) : null; } catch {}
+  if (closed?.schema === 'g8l-auction-close-v1') command.recordReadback = await auctionService.closeReadback(account, closed);
   return command;
 }
 
@@ -4209,7 +4230,7 @@ async function queueOwnershipCommand(
     const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
     if (existingHash) {
       if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
-      return getOwnershipCommand(account, charId, commandId);
+      return getOwnershipCommandView(account, charId, commandId);
     }
     if (isGachaAction(action)) {
       await admitGachaIntent(account, normalizeGachaIntent(action, body), {
@@ -4222,10 +4243,13 @@ async function queueOwnershipCommand(
   }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
-  await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision));
+  // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
+  commandResultPush.register(charId, commandId, action);
+  try { await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision)); }
+  catch (error) { commandResultPush.unregister(charId, commandId); throw error; }
   stateSseBroker.expectWake(charId, commandId);
   notifyPersistentAgentCommand();
-  const command = await getOwnershipCommand(account, charId, commandId);
+  const command = await getOwnershipCommandView(account, charId, commandId);
   const expectedMatch =
     command.action === action &&
     command.expectedRevision === expectedRevision;
@@ -8747,7 +8771,7 @@ async function savePlayerConfig(account, body) {
 // native status-up path over persistent_agent_command. The browser supplies only
 // the stat name; the command revision is read from persistent_agent_state.
 const queueServerAgentStatPoint = createServerAgentStatQueue({
-  HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand,
+  HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand: readOwnershipCommand,
   sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
   readConfirmedStatState: async (account, charId, command) => {
     const output = await sql(`SELECT l.revision,l.str,l.agi,l.vit,l.\`int\`,l.dex,l.luk,l.status_point,ROUND(UNIX_TIMESTAMP(l.updated_at)*1000) FROM persistent_agent_live_character l JOIN persistent_agent_state s ON s.char_id=l.char_id WHERE l.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
@@ -8900,7 +8924,7 @@ async function readCharacterResetCooldowns(charId) {
 }
 
 async function waitForResetCommand(account, charId, commandId, pollInterval = 1000) {
-  return waitForCommandResult({ getOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval);
+  return waitForCommandResult({ getOwnershipCommand: readOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval);
 }
 
 async function queueCharacterReset(account, type, commandId) {
@@ -8914,7 +8938,7 @@ async function queueCharacterReset(account, type, commandId) {
   return withStatCommandLock(charId, async () => {
     let prior = null;
     try {
-      prior = await getOwnershipCommand(account, charId, commandId);
+      prior = await readOwnershipCommand(account, charId, commandId);
     } catch (error) {
       if (!(error instanceof HttpError) || error.statusCode !== 404) throw error;
     }
@@ -9732,7 +9756,7 @@ const handleCrSupplyConfigTest = createCrSupplyConfigTestRoute({ instancesRoot,
   readIdentity: readAdminCharacterIdentity, readConfig: readPlayerConfig, saveConfig: savePlayerConfig,
   readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId),
     ownership: await getOwnershipStatus(account, account.characterId) }),
-  readCommand: (account, id) => getOwnershipCommand(account, account.characterId, id), locks: adminAgentOperationLocks,
+  readCommand: (account, id) => readOwnershipCommand(account, account.characterId, id), locks: adminAgentOperationLocks,
   resolveAdminContext: adminTestFixtureTransportContext, requestBody, json });
 
 async function grantNativeTestFixtureCommand(normalized) {
@@ -9954,7 +9978,7 @@ const handleAdminRescueRequest = createAdminRescueRoute({
     accountId: account.accountId, characterId: account.characterId, persistMigration: false }),
   saveConfig: (account, body) => saveCanonicalConfig({ instancesRoot,
     accountId: account.accountId, characterId: account.characterId, ...body }),
-  queueCommand: queueOwnershipCommand, readCommand: getOwnershipCommand,
+  queueCommand: queueOwnershipCommand, readCommand: readOwnershipCommand,
   selectMap: queueManualRainbowIntent, supplyEnabled: () => nativeSupplyPolicyCommandEnabled,
   farm: { operations: farmOperations, pending: pendingRelocations, deferred: deferredFarmResume,
     waitCommand: waitForResetCommand,
@@ -10458,7 +10482,7 @@ async function handleDashboardRequest(request, response) {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readJobChangeReadback(account, jobChangeReaders));
     }
-    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand, readLive: jobChangeReaders.readLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
+    if (await handleGachaRequest(request, response, account, url, { HttpError, json, requestBody, queueOwnershipCommand, getOwnershipCommand: getOwnershipCommandView, readLive: jobChangeReaders.readLive, readNative: a => readGachaNativeModel(a, jobChangeReaders) })) return;
     const worldTreeService = request.method === 'GET' ? worldTree.serviceForRoute(url.pathname) : null;
     if (worldTreeService) {
       if (!account) throw new HttpError(401, 'login_required');
@@ -10839,7 +10863,7 @@ async function handleDashboardRequest(request, response) {
     if (ownershipCommandMatch && request.method === 'GET') {
       const charId = Number(ownershipCommandMatch[1]);
       return json(response, 200, {
-        command: await getOwnershipCommand(
+        command: await getOwnershipCommandView(
           account,
           charId,
           ownershipCommandMatch[2].toLowerCase(),
@@ -12001,7 +12025,7 @@ async function handleDashboardRequest(request, response) {
       const commandId = String(url.searchParams.get('commandId') ?? '').toLowerCase();
       if (!commandIdPattern.test(commandId))
         return json(response, 422, { error: 'invalid_command_id' });
-      const command = await getOwnershipCommand(account, charId, commandId);
+      const command = await getOwnershipCommandView(account, charId, commandId);
       if (command.action !== 'reset_character_stat' && command.action !== 'reset_character_skill')
         return json(response, 403, { error: 'ownership_conflict' });
       return json(response, 200, { command,

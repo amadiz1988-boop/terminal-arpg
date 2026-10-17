@@ -73,7 +73,7 @@ for (const file of ['service-entry-session.mjs', 'service-entry-contract.mjs', '
 const admission = read(dashboard, 'service-entry-admission.mjs');
 for (const code of [...all(admission, /busy\('([A-Za-z_]+)'/g), ...all(admission, /HttpError\(\d+, '([A-Za-z_]+)'/g)]) webCodes.add(code);
 const server = read(dashboard, 'dashboard.mjs');
-for (const signature of ['async function queueServiceEntryCommand(', 'async function getOwnershipStatus(', 'async function getOwnershipCommand('])
+for (const signature of ['async function queueServiceEntryCommand(', 'async function getOwnershipStatus(', 'async function readOwnershipCommand(', 'async function getOwnershipCommandView('])
   for (const code of all(body(server, signature, 'dashboard'), /HttpError\(\d+, '([A-Za-z_]+)'/g)) webCodes.add(code);
 for (const required of ['SERVICE_ENTRY_INTENT_INVALID', 'SERVICE_ENTRY_REJECTED', 'SERVICE_ENTRY_WAIT_TIMEOUT', 'idempotency_conflict', 'stale_revision'])
   assert.ok(webCodes.has(required), `WEB_EXTRACTION_INCOMPLETE ${required}`);

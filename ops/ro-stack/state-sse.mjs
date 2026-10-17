@@ -44,6 +44,7 @@ export class StateSseRollout {
       value = {
         enabled: file.enabled !== false, delta,
         safetyNetMs: Math.min(10_000, Math.max(5_000, Number(file.safetyNetMs) || 5_000)),
+        ...(file.commandSource !== undefined ? { commandSource: file.commandSource } : {}),
       };
     } catch (error) {
       if (error.code !== 'ENOENT') value = { enabled: false, delta: false, safetyNetMs: 5_000 };
@@ -86,7 +87,7 @@ export class StateSseBroker {
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
     this.settingsProvider = settingsProvider;
-    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000 };
+    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000, commandSource: 'web' };
     this.fullWaitMs = fullWaitMs;
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
@@ -307,7 +308,8 @@ export class StateSseBroker {
     return true;
   }
 
-  // Hot-field baselines bypass API admission and its load throttle.
+  // Hot-field baselines bypass API admission and its load throttle. cr:1 (指令結果推送合約 §9.3): command/service frames were
+  // dropped while congested, so the client reads its pending commands once; the mark stays until a full is written.
   hotFull(viewer, mirror, reason) {
     if (viewer.closed || viewer.congested) return;
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'full');
@@ -322,7 +324,8 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } }));
+    const cr = viewer.commandReplayNeeded ? { cr: 1 } : {};
+    if (this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...cr } }))) viewer.commandReplayNeeded = false;
   }
 
   // Cheap when `trace` is off: one property test.
@@ -346,6 +349,7 @@ export class StateSseBroker {
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
       if (['combat','position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
         if (event.type === 'combat' && viewer.congested) viewer.combatReplayNeeded = true;
+        if ((event.type === 'command' || event.type === 'service') && viewer.congested) viewer.commandReplayNeeded = true;
         this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
         if (viewer.attaching) { viewer.attachingFull = event; continue; }
@@ -374,7 +378,9 @@ export class StateSseBroker {
       enabled: settings?.enabled !== false && settings?.delta !== false,
       delta: settings?.delta !== false,
       safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
+      commandSource: ['both', 'native'].includes(settings?.commandSource) ? settings.commandSource : 'web',
     };
+    this.relay?.setCommandSource?.(this.settings.commandSource);
     // Existing streams stop too. No load or alternative transport is started.
     if (!this.settings.enabled) for (const viewer of [...this.viewers]) this.close(viewer);
   }

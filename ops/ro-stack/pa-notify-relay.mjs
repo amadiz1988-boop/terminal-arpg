@@ -9,6 +9,13 @@ export const WIRE_EVENT_PREFIX = 'PA_EVT_V1 ';
 const MAX_LINE_BYTES = 64 * 1024;
 
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
+// R1 (指令結果推送合約 v0.4 §2.4): a command frame is not part of the state mirror, so awaitingFull/gone/epoch do not
+// apply; only its shape is checked. commandSource: web (W2 pushes, Native frames dropped) | both | native.
+export const COMMAND_SOURCES = Object.freeze(['web', 'both', 'native']);
+const COMMAND_STATUSES = new Set(['ACCEPTED', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
+const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const validCommandFrame = (event, cid) => event.v === 1 && isObject(event.command) && event.command.charId === cid &&
+  COMMAND_ID.test(event.command.commandId ?? '') && COMMAND_STATUSES.has(event.command.status) && Buffer.byteLength(JSON.stringify(event)) <= 4096;
 
 // Inventory d contains changed slots; other objects merge one level and scalars/arrays replace.
 export function mergeFields(base, patch) {
@@ -271,12 +278,13 @@ export class TcpHubTransport {
 }
 
 export class PaNotifyRelay {
-  constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, commandSource = 'web' }) {
     Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer });
     this.channels = new Map();
     this.listeners = new Set();
     this.healthy = false;
-    this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0 };
+    this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0, droppedCommands: 0, commandEvents: 0 };
+    this.setCommandSource(commandSource);
     transport.onEvent((event) => this.handle(event));
     transport.onState((up) => this.hubState(up));
     this.takenListeners = new Set();
@@ -287,6 +295,8 @@ export class PaNotifyRelay {
   get reconnects() { return this.transport.metrics?.reconnects ?? 0; }
 
   onEvent(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+
+  setCommandSource(value) { this.commandSource = COMMAND_SOURCES.includes(value) ? value : 'web'; }
 
   onTaken(listener) { this.takenListeners.add(listener); return () => this.takenListeners.delete(listener); }
 
@@ -414,12 +424,17 @@ export class PaNotifyRelay {
       this.emit({ ...event, type: 'combat', cid: channel.cid });
       return;
     }
+    if (channel && event.t === 'command') {
+      if (this.commandSource === 'web' || !validCommandFrame(event, channel.cid)) { this.metrics.droppedCommands += 1; return; }
+      this.metrics.commandEvents += 1;
+      this.emit({ ...event, type: 'command', cid: channel.cid });
+      return;
+    }
     // TODO(#55): reserved auxiliary Native push contract. These events do not
     // advance the full/delta sequence. No DB projection is fetched for them.
-    if (channel && event.v === 1 && ['position', 'command', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary', 'reset'].includes(event.t)) {
+    if (channel && event.v === 1 && ['position', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary', 'reset'].includes(event.t)) {
       if (channel.awaitingFull || channel.gone || event.epoch !== channel.epoch) { this.metrics.dropped += 1; return; }
       if (event.t === 'position' && (!Number.isFinite(event.x) || !Number.isFinite(event.y) || !Number.isFinite(event.sentAt) || typeof event.map !== 'string')) { this.metrics.dropped += 1; return; }
-      if (event.t === 'command' && (!isObject(event.command) || event.command.charId !== channel.cid || typeof event.command.commandId !== 'string')) { this.metrics.dropped += 1; return; }
       this.emit({ ...event, type: event.t, cid: channel.cid });
       return;
     }
