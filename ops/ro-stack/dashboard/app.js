@@ -5237,6 +5237,21 @@ document.addEventListener('visibilitychange', () => {
 });
 // Opt-in per-hop trace (set globalThis.STATE_LATENCY_TRACE = true): Native send -> browser receive -> applied.
 const traceStatePush = globalThis.StateDelta.traceStatePush;
+// G8L-211 W2-B C8 (指令結果推送合約 v0.4 §9.2): one read of each pending command when pushed results may have been lost
+// (first full after open, a new Native epoch, a full marked cr:1, a command frame with lost>0). Never on a timer.
+function commandReplayClient() {
+  const delta = globalThis.StateDelta;
+  if (!delta?.createCommandReplay) return null;
+  return (commandReplayClient.value ??= delta.createCommandReplay({
+    bus: delta.commands, charId: () => Number(lastState?.character?.charId),
+    read: async (charId, commandId) => {
+      const response = await fetch(`/api/ro/agents/${charId}/ownership/commands/${commandId}`, { cache: 'no-store', credentials: 'same-origin' });
+      if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`),
+        { status: response.status, retryAfterMs: delta.retryAfterMs(response.headers.get('retry-after')) });
+      return (await response.json()).command ?? null;
+    },
+  }));
+}
 function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   if (stateStreamWaiting.expireIfDue() || connectionLock?.isExpired?.()) return;
   const interest = currentWebInterest();
@@ -5262,6 +5277,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   );
   stateStream = stream;
   stateStreamInterest = interest;
+  commandReplayClient()?.opened();
   const seen = () => {
     stateStreamSeenAt = Date.now();
   };
@@ -5293,6 +5309,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (type === 'full' && result === 'full' && pushApplyFailed) pushApplyFailed = false;
       const validFull = type === 'full' && result === 'full', finishedWaiting = validFull && stateStreamWaiting.waiting();
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
+      if (validFull) commandReplayClient()?.full(data);
       if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
       if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
@@ -5338,6 +5355,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const data = JSON.parse(event.data);
       if (Number(data.characterId) !== Number(lastState?.character?.charId)) return;
       globalThis.StateDelta?.commands?.deliver(data);
+      if (Number(data.lost) > 0) commandReplayClient()?.lost();
       void reconcilePendingStatCommands();
     } catch {}
   });
@@ -5355,7 +5373,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       if (type === 'gameplay') renderEventDelta(data.lines ?? [], data.reset === true);
       if (type === 'service') {
         if (data.state) applyPushed(data.state);
-        if (data.command) globalThis.StateDelta?.commands?.deliver(data);
+        // C7: a service frame's command row is handled like a command frame.
+        if (data.command) { globalThis.StateDelta?.commands?.deliver(data); void reconcilePendingStatCommands(); }
       }
       if (type === 'diary' && data.diary) {
         persistentLifeState.charId = Number(data.characterId);
@@ -9672,7 +9691,7 @@ async function runEdenTask(taskId) {
       npc_missing: '找不到指定任務 NPC',
       unexpected_map: '角色目前所在地圖與任務步驟不一致',
       timeout: '任務步驟等待逾時',
-      quarantined: '角色已進入安全隔離狀態',
+      quarantined: '角色暫時無法執行，請稍後再試',
       rollout_disabled: '系統自動任務尚未開放給測試帳號',
       rollout_not_allowlisted: '此角色尚未開放自動任務',
       rollout_schema_unavailable: '自動任務開放設定尚未就緒',

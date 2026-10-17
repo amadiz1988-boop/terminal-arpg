@@ -3,7 +3,13 @@ import './state-delta.js';
 export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {},
   onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.EventSource,
   documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
-  newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now()} = {}) {
+  newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
+  readCommand = async (charId, commandId) => {
+    const response = await globalThis.fetch(`/api/ro/agents/${charId}/ownership/commands/${commandId}`, {cache: 'no-store', credentials: 'same-origin'});
+    if (!response.ok) throw Object.assign(Error(`HTTP ${response.status}`),
+      {status: response.status, retryAfterMs: stateDelta.retryAfterMs(response.headers.get('retry-after'))});
+    return (await response.json()).command ?? null;
+  }} = {}) {
   if (!Number.isSafeInteger(characterId) || characterId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
   let stream = null, stopped = false, silence = null;
   const visible = () => !documentImpl.hidden;
@@ -17,6 +23,8 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one,
   // but only once this page's stream was accepted (#216 r3): before its first full it never held the character.
   const writer = globalThis.stateWriter = {token: () => session.connect().token, takenOver: () => {if (session.connect().resume) taken();}};
+  // G8L-211 W2-B C8: one read of each pending command after this page's first full, a new epoch or a cr:1 full (no timer).
+  const replay = stateDelta.createCommandReplay?.({bus: stateDelta.commands, read: readCommand, charId: () => characterId, setTimer});
   const client = stateDelta.createDeltaClient({apply() {}, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
   function open() {
     if (stopped || session.isTaken() || !visible()) return;
@@ -25,6 +33,7 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
     const query = new URLSearchParams({delta: '1', token: connection.token, view: 'lean', full: '1'});
     if (connection.resume) query.set('resume', '1');
     const current = stream = new EventSourceImpl('/api/state-stream?' + query);
+    replay?.opened();
     const listen = (type, consume) => current.addEventListener(type, event => {
       if (stream !== current || stopped) return;
       try {
@@ -36,9 +45,9 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
     });
     for (const type of ['full', 'delta', 'heartbeat', 'resync']) listen(type, data => {
       const result = client.handle(type, data);
-      if (type === 'full' && result === 'full') {session.accepted(); retry.reset(); lock.restored();}
+      if (type === 'full' && result === 'full') {session.accepted(); retry.reset(); lock.restored(); replay?.full(data);}
     });
-    listen('command', data => stateDelta.commands.deliver(data));
+    listen('command', data => {stateDelta.commands.deliver(data); if (Number(data.lost) > 0) replay?.lost();});
     listen('mail', onMail);
     listen('service', data => {if (data.command) stateDelta.commands.deliver(data); onService(data);});
     for (const type of ['gone', 'degraded', 'reject']) listen(type, lost);
