@@ -7,7 +7,7 @@ import {
   normalizePublicChatRequest, partyChatCapability, publicChatCapability, parsePublicChatReceipt,
   publicChatVisible, selectChatEvents, selectPublicChatFeed, decodePublicChatCursor, whisperChatCapability,
 } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
-import { advanceFeedCursor, createSocialFeedReader } from '../ops/ro-stack/dashboard/social-feed-rows.mjs';
+import * as feedRows from '../ops/ro-stack/dashboard/social-feed-rows.mjs';
 import { readSocialFeed } from '../ops/ro-stack/persistent-agent/system-message-read-model.mjs';
 import { EMOTION_ACTIONS, emotionCapability, mergeEmotionEvents } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 
@@ -334,7 +334,8 @@ function routes(env) {
     publicChatCapability, partyChatCapability, globalChatCapability: (i) => globalChatCapability(i, on),
     guildChatCapability: (i) => guildChatCapability(i, guildOn),
     selectChatEvents: (e, v, c, l) => selectChatEvents(e, v, c, l, enabledChatActions(true, undefined, on, guildOn)), whisperChatCapability: (i) => whisperChatCapability(i, true),
-    mergeEmotionEvents, advanceFeedCursor, socialFeed: createSocialFeedReader({ sql: async (q) => { env.sql.push(q); return env.rows; },
+    mergeEmotionEvents, advanceFeedCursor: feedRows.advanceFeedCursor, feedOrReenter: feedRows.feedOrReenter,
+    socialFeed: feedRows.createSocialFeedReader({ sql: async (q) => { env.sql.push(q); return typeof env.rows === 'function' ? env.rows(q) : env.rows; },
       decodeHexText: (h) => Buffer.from(h, 'hex').toString('utf8') }),
     connectionChatCache: { read: async (a) => {
       const stateRow = await env.state(Number(a.characterId));
@@ -457,6 +458,31 @@ await check('feed_query_bounded_indexed_viewer_independent', async () => {
   assert.match(genv.sql[0], /c\.action IN \('social_public','social_whisper','social_global'\)/);
   const closed = { ...baseEnv(), rows: genv.rows };
   assert.deepEqual((await routes(closed).readPublicChatFeed(account, null)).events, []);
+});
+// #266 M4 (rule 11): a cursor followed by a full page (>= 120) of rows the viewer may see is a gap like a full LIMIT:
+// one GET answers the newest window with reset:true, never the oldest page after the cursor; fewer stay a delta.
+await check('feed_cursor_followed_by_a_page_of_visible_rows_reenters_newest_in_one_get', async () => {
+  const hex = (t) => Buffer.from(t, 'utf8').toString('hex').toUpperCase();
+  const line = (n) => [id(n), '150200', String(1000 + n), hex(receipt({ charId: 150200, accountId: 5, recipients: [150105] })), 'social_public',
+    'CONFIRMED', '1', '1'].join('\t');
+  const cursor = `1010.${id(10)}`;
+  for (const visible of [119, 120, 121, 599]) {
+    const after = Array.from({ length: visible }, (_, i) => line(11 + i)).join('\n');
+    const env = { ...baseEnv(), rows: () => after };
+    const feed = await routes(env).readPublicChatFeed(account, cursor);
+    const ids = feed.events.map((e) => e.commandId);
+    if (visible < 120) {
+      assert.equal(feed.reset, false, `${visible}: delta`);
+      assert.deepEqual(ids, Array.from({ length: visible }, (_, i) => id(11 + i)));
+      assert.equal(env.sql.length, 1);
+      continue;
+    }
+    assert.equal(feed.reset, true, `${visible} visible rows after the cursor: re-entry`);
+    assert.deepEqual(ids, Array.from({ length: 120 }, (_, i) => id(11 + visible - 120 + i)), `${visible}: the newest 120 in one GET`);
+    assert.equal(feed.cursor, `${1010 + visible}.${id(10 + visible)}`);
+    assert.equal(env.sql.length, 2);
+    assert.match(env.sql[1], / DESC LIMIT 600;$/, 'the re-entry is the shared no-cursor read');
+  }
 });
 await check('social_public_insert_sql_escapes_hostile_payload', async () => {
   // Wiring check on the real INSERT builder: chat (social_public / G8L-240

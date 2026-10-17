@@ -248,6 +248,38 @@ test('gap: a full cursor read re-enters with the newest window (chat and voice),
   assert.equal(voiceStatements.length, 2);
 });
 
+// #266 M4 (rule 11): a cursor followed by a full page (>= 120) of clips the viewer may hear is a gap like a full LIMIT:
+// one voice feed answers the newest window with reset:true (the shared no-cursor read), fewer stay a delta.
+test('gap: a cursor followed by a page (>= 120) of visible clips re-enters with the newest window in one feed', async () => {
+  const config = { verified: true, retentionMs: 86400000, ...resolveVoiceLimits({}) };
+  const now = 10_000_000;
+  const voiceLine = (n) => [id(n), '150200', String(1000 + n), hex(JSON.stringify({ schema: 'pa-voice-v1', channel: 'public', scope: 'area',
+    authority: 'rathena.persistent_agent.voice_area', charId: 150200, accountId: 1, sender: 'P', map: 'prontera', voiceId: id(5000 + n),
+    durationMs: 1000, recipients: [150105] })), 'social_voice', 'CONFIRMED', id(5000 + n), '150200', String(now - 1000)].join('\t');
+  const cursor = `1010.${id(10)}`;
+  for (const visible of [119, 120, 121, 599]) {
+    const lines = Array.from({ length: visible }, (_, i) => voiceLine(11 + i)).join('\n'), feedSql = [];
+    const service = createVoiceMessageService({ sql: async (text) => {
+      if (!/FORCE INDEX \(created_idx\).*command_status='CONFIRMED'/.test(text)) return '';
+      feedSql.push(text);
+      return lines;
+    }, decodeHexText, voiceRoot: '.', readPublicChatCapability: async () => ({ outbound: true, reason: null }), json: () => {}, fs: {},
+    runtimeMode: 'isolated-test', now: () => now, config });
+    const feed = await service.feed({ accountId: 2000, characterId: 150105 }, cursor);
+    const voiceIds = feed.events.map((e) => e.voiceId);
+    if (visible < 120) {
+      assert.equal(feed.reset, false, `${visible}: delta`);
+      assert.deepEqual(voiceIds, Array.from({ length: visible }, (_, i) => id(5011 + i)));
+      assert.equal(feedSql.length, 1);
+      continue;
+    }
+    assert.equal(feed.reset, true, `${visible} visible clips after the cursor: re-entry`);
+    assert.deepEqual(voiceIds, Array.from({ length: 120 }, (_, i) => id(5011 + visible - 120 + i)), `${visible}: the newest 120 in one feed`);
+    assert.equal(feedSql.length, 2);
+    assert.match(feedSql[1], / DESC LIMIT 600;$/, 'the re-entry is the shared no-cursor read');
+  }
+});
+
 // #266 M2: voice block lists in memory. One PK read for the misses of the same moment, LRU bound, and the writes of this
 // service (the only writer) drop the entry; a load that was running across a write is not cached.
 test('voice block cache: batched misses, LRU bound, invalidation beats an in-flight load', async () => {

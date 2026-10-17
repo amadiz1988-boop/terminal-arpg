@@ -123,7 +123,7 @@ function dashboardFeed(sqlFn) {
     sql: sqlFn, PUBLIC_CHAT_WINDOW_MINUTES: chat.PUBLIC_CHAT_WINDOW_MINUTES, enabledChatActions,
     selectPublicChatFeed: chat.selectPublicChatFeed, mergeEmotionFeed: emotion.mergeEmotionFeed,
     selectChatEvents: chat.selectChatEvents, mergeEmotionEvents: emotion.mergeEmotionEvents,
-    createSocialFeedReader: feedModule?.createSocialFeedReader, advanceFeedCursor: feedModule?.advanceFeedCursor,
+    createSocialFeedReader: feedModule?.createSocialFeedReader, advanceFeedCursor: feedModule?.advanceFeedCursor, feedOrReenter: feedModule?.feedOrReenter,
   };
   const code = [fn('decodeHexText', false), readerLine, fn('readPublicChatFeed', true),
     'return { readPublicChatFeed, decodeHexText };'].join('\n');
@@ -450,6 +450,8 @@ async function main() {
   //   reset:true (the newest window), never a page of old rows (chat ⑪, voice ⑫).
   // ⑭⑮ #266 M3: a read that returned every row V may see moves V's cursor past the rows hidden from V, so 500 + 200 hidden
   //   rows around V's two rows give a plain delta (reset:false), not a needless re-entry (chat ⑭, voice ⑮).
+  // ⑯⑰ #266 M4 (rule 11): a cursor followed by >= 120 rows V may see (fewer than 600 rows in all) is a gap too: ONE read
+  //   returns the newest 120 with reset:true, never the oldest page after the cursor; 119 rows stay a delta (chat ⑯, voice ⑰).
   const hiddenRows = (from, tag) => Array.from({ length: 600 }, (_, i) => ({ n: 200 + i, tag, sender: SENDERS[i % SENDERS.length],
     to: [VIEWERS[1]], text: 'hidden' + i, ageSec: from - i }));
   const chatFeed = dashboardFeed(counting().sql).readPublicChatFeed, chatRead = (cursor) => chatFeed({ characterId: V }, cursor);
@@ -468,9 +470,9 @@ async function main() {
   const cursorAt = async (r) => `${(await exec(`SELECT ROUND(UNIX_TIMESTAMP(confirmed_at)*1000) FROM persistent_agent_command WHERE command_id='${uuid(r.n, r.tag)}';`)).trim()}.${uuid(r.n, r.tag)}`;
   const hiddenSpan = (n0, count, tag, from, step) => Array.from({ length: count }, (_, i) => ({ n: n0 + i, tag, sender: SENDERS[i % SENDERS.length],
     to: [VIEWERS[1]], text: 'h' + (n0 + i), ageSec: from - i * step }));
-  for (const [id, name, insert, read, tag, wanted, gapId, deltaId] of [
-    ['S0-8', 'chat', insertChat, chatRead, 11, (r) => r.text, 'S0-11', 'S0-14'],
-    ['S0-9', 'voice', insertVoice, voiceRead, 21, (r) => uuid(r.n, r.tag + 1), 'S0-12', 'S0-15'],
+  for (const [id, name, insert, read, tag, wanted, gapId, deltaId, pageId] of [
+    ['S0-8', 'chat', insertChat, chatRead, 11, (r) => r.text, 'S0-11', 'S0-14', 'S0-16'],
+    ['S0-9', 'voice', insertVoice, voiceRead, 21, (r) => uuid(r.n, r.tag + 1), 'S0-12', 'S0-15', 'S0-17'],
   ]) {
     await reset();
     const old = Array.from({ length: 100 }, (_, i) => ({ n: 1 + i, tag, sender: SENDERS[i % SENDERS.length], to: [V], text: 'old' + i, ageSec: 1500 - i }));
@@ -506,6 +508,17 @@ async function main() {
     check(r1.events.map(label).join() === wanted(v1) && r2.reset === false && r2.events.map(label).join() === wanted(v2),
       `${deltaId} ${name}: 500 hidden rows after V's row, then 200 more + 1 for V -> next read is a delta with that row`,
       `r1=${r1.events.map(label).join()} r2=${r2.events.map(label).join() || 'none'} reset=${r2.reset}`);
+
+    for (const count of [119, 120, 121, 599]) {
+      await reset();
+      const page = Array.from({ length: count }, (_, i) => ({ n: 4000 + i, tag, sender: SENDERS[i % SENDERS.length], to: [V], text: 'p' + i, ageSec: 1400 - i }));
+      await insert([a0, ...page]);
+      const got = await read(await cursorAt(a0));
+      const want = (count < 120 ? page : page.slice(-120)).map(wanted).join();
+      check(got.reset === (count >= 120) && got.events.map(label).join() === want,
+        `${pageId} ${name}: cursor followed by ${count} rows for V -> 1 read ${count < 120 ? 'is the delta' : 'returns the newest 120 with reset'}`,
+        `events=${got.events.length} last=${got.events.length ? label(got.events.at(-1)) : 'none'} reset=${got.reset}`);
+    }
   }
 
   // ⑩ coverage seconds of the newest LIMIT 600 rows (design v3.1 §2.3, r6): rows at R per second, >= 1000 rows;
