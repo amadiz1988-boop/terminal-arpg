@@ -1463,28 +1463,67 @@ async function consumeQuestRuntimeCallbacks() {
 }
 // Retired no-op Quest callback pump removed (G8L-211).
 
+// G8L-211 Q1: viewing only reads. peekPublicState never INSERTs and project
+// never saves or dispatches; a projection whose reconcile would write is kept
+// in pendingQuestAdvance, keyed by the cached object, for the quest page to advance.
 async function readQuestRuntimeForAccount(account) {
   try {
     const identity = {
       charId: Number(account.characterId),
       accountId: Number(account.accountId),
     };
-    const current = await questRuntimeService.readPublicState(identity);
+    const current = await questRuntimeService.peekPublicState(identity);
     const initialProjection = await withAvailableCareerTargets(identity, current);
     const detailAdapterId = initialProjection.careerDetail?.adapterId;
     if (!detailAdapterId) return initialProjection;
     const service = registeredJobQuestService(detailAdapterId);
-    const questRuntime = await service.reconcile(identity);
-    return await withAvailableCareerTargets(
+    const { questRuntime, advance } = await service.project(identity);
+    const projected = await withAvailableCareerTargets(
       identity,
       questRuntime,
       service.adapter.id,
     );
+    if (advance) pendingQuestAdvance.set(projected, service.adapter.id);
+    return projected;
   } catch (error) {
     if (/web_quest_runtime|doesn't exist|does not exist/i.test(String(error?.message ?? error))) {
       return { available: false, reason: 'QUEST_RUNTIME_SCHEMA_NOT_INSTALLED' };
     }
     throw error;
+  }
+}
+
+// G8L-211 Q1: the only write left on a view. After the quest page response, an
+// authorized closed-test character runs the original reconcile once; its result
+// replaces the cached projection in place, so the next read carries the saved
+// revision. An epoch change swaps the cache entry, so old objects stay unreachable.
+const pendingQuestAdvance = new WeakMap();
+const questAdvanceInFlight = new Set();
+async function advanceQuestPageRuntime(account, questRuntime) {
+  const adapterId = questRuntime && pendingQuestAdvance.get(questRuntime);
+  if (!adapterId) return;
+  pendingQuestAdvance.delete(questRuntime);
+  const identity = {
+    charId: Number(account.characterId),
+    accountId: Number(account.accountId),
+  };
+  const key = `${identity.accountId}:${identity.charId}`;
+  if (questAdvanceInFlight.has(key)) return;
+  questAdvanceInFlight.add(key);
+  try {
+    if (!(await isSecondJobClosedTestAuthorized(account))) return;
+    const service = registeredJobQuestService(adapterId);
+    const advanced = await withAvailableCareerTargets(
+      identity,
+      await service.reconcile(identity),
+      service.adapter.id,
+    );
+    for (const field of Object.keys(questRuntime)) delete questRuntime[field];
+    Object.assign(questRuntime, advanced);
+  } catch (error) {
+    console.error('Quest page advance failed:', error);
+  } finally {
+    questAdvanceInFlight.delete(key);
   }
 }
 
@@ -11405,7 +11444,7 @@ async function handleDashboardRequest(request, response) {
       });
       const persistentAgentRollout = observation.persistentAgentRollout;
       eden.questJournal = questJournal;
-      return json(response, 200, {
+      const sent = json(response, 200, {
         account: { username: account.username },
         running: nativeFarmRunning(nativeFarm, session.running),
         startedAt: nativeFarmStartedAt(nativeFarm, session.startedAt),
@@ -11451,6 +11490,9 @@ async function handleDashboardRequest(request, response) {
         ...projectNativeFarmStats(parsed, nativeFarm, derived),
         ...liveFrameCounters(derived),
       });
+      // G8L-211 Q1: after the response, never inside a connect or a plain view.
+      void advanceQuestPageRuntime(account, questRuntime);
+      return sent;
     }
     if (url.pathname === '/api/rankings' && request.method === 'GET') {
       const classId = Number(url.searchParams.get('classId'));
