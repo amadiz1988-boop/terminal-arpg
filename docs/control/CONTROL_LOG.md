@@ -1,3 +1,7 @@
+## 2026-10-17 19:02:50 (UTC+8) G8L-211 MERGE START Web PR #250 P-WAKE @ 9054f50a9a59185f59d52855adaaa5e583b2ed3a (merge commit, base main)
+
+dashboard-service.ps1 設 PERSISTENT_AGENT_WAKE_PORT（來自 stack.config PersistentAgentWakePort），結束還原；health commandWakeEnabled；缺變數記一行。隔離實測 POST→Native ACCEPTED p50 697→5 ms。審查 rv-250 BLOCKER 0／MAJOR 0／MINOR 2（部署第 7 步驗 commandWakeEnabled:true；STATUS 數字更正）。GitHub CI run 39026705180 PASS。中控唯讀核對：正式 dashboard.mjs 已 import createCommandWakeNotifier、正式 ps1＝基準、正式 map log 有 command wake enabled → ps1 可單獨成一個部署項。
+
 ## 2026-10-17 18:57:52 (UTC+8) G8L-211 MERGE RESULT Web PR #244 W-RELOC MERGED → main 85d14071dd4b889a527af2ff0d504b40843bedb5
 
 head e5e32992（--match-head-commit）。未部署。下一個：#243 Q1（merge main＋重 pin）。
