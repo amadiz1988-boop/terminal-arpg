@@ -17,7 +17,7 @@ const vm = {setTimeout, clearTimeout};
 vm.globalThis = vm;
 for (const file of ['state-delta.js', 'state-delta-commands.js']) runInNewContext(read(`ops/ro-stack/dashboard/${file}`), vm);
 const worldMap = runInNewContext(`${cut(app, 'const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')};
-  ({text: typeof worldMapRefusalText === 'function' ? worldMapRefusalText : (error) => farmTargetBlockedMessage(error.message)})`, {});
+  ({text: typeof worldMapRefusalText === 'function' ? worldMapRefusalText : (error) => farmTargetBlockedMessage(error.message)})`, {StateDelta: vm.StateDelta});
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; this.publicCode = ''; } }
 const publicErrorMessage = runInNewContext(`${cut(dashboard, 'function publicErrorMessage(error) {', 'const requestBodyCache')};publicErrorMessage`, {Error});
 const refusal = runInNewContext(`${cut(dashboard, 'const PLAYER_REFUSAL_CODES', '// END PLAYER_REFUSAL_CODES')};playerRefusalCode`, {Set});
@@ -55,6 +55,41 @@ test('A3 狩獵：連按第二次 409 task_already_active 顯示白話原因；�
   assert.equal(t('SOME_NEW_CODE', '伺服器操作失敗'), '伺服器操作失敗');
   assert.equal(t(undefined, '連線中斷，請等待重新連線'), '連線中斷，請等待重新連線');
   assert.equal(t('nothing_to_stop'), '目前沒有進行中的掛機。'); // the single-argument callers keep their behaviour
+});
+
+// 審查 MINOR（預演 A3 之後）：彩虹橋／世界地圖與狩獵其餘會被拒的原因碼，也要對到白話中文，不再落到通用文字。
+// 世界地圖與狩獵共用 state-delta.js 的同一張對照表（單一來源）。
+test('A3 補：彩虹橋其餘被拒原因都顯示白話原因，沒有英文代碼', () => {
+  for (const reason of ['LEVEL_TOO_LOW', 'INSUFFICIENT_ZENY required=500 current=20', 'PLAYER_STATE_UNAVAILABLE', 'ALREADY_ON_TARGET_MAP',
+    'FARM_MAP_NOT_ELIGIBLE', 'MANUAL_TRAVEL_STOP_UNCONFIRMED', 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT', 'stale_revision']) {
+    const text = worldMap.text(refused(reason));
+    assert.notEqual(text, '伺服器操作失敗', reason);
+    assert.doesNotMatch(text, ASCII_CODE, reason);
+    assert.doesNotMatch(text, /required|current|d{3}/, `${reason}：金額不上畫面`);
+  }
+});
+
+test('A3 補：伺服器會送 task_already_active／agent_quarantined／not_resident，世界地圖也要有白話原因；狩獵的自動任務開放碼也是', () => {
+  for (const reason of ['task_already_active', 'agent_quarantined', 'not_resident']) {
+    const text = worldMap.text(refused(reason));
+    assert.notEqual(text, '伺服器操作失敗', reason);
+    assert.doesNotMatch(text, ASCII_CODE, reason);
+  }
+  for (const code of ['rollout_disabled', 'rollout_not_allowlisted', 'rollout_schema_unavailable', 'rollout_identity_invalid']) {
+    const text = vm.StateDelta.automationReasonText(code, code);
+    assert.notEqual(text, '這次操作沒有完成，請稍後再試', code);
+    assert.doesNotMatch(text, ASCII_CODE, code);
+  }
+});
+
+test('A3 補：伺服器清單的每一個原因碼，頁面都有白話中文（之後新增碼漏掉對照會在這裡失敗）', () => {
+  const codes = runInNewContext(`${cut(dashboard, 'const PLAYER_REFUSAL_CODES', '// END PLAYER_REFUSAL_CODES')};[...PLAYER_REFUSAL_CODES]`, {Set});
+  assert.ok(codes.length >= 16, '清單不該被清空');
+  for (const code of codes) {
+    const text = worldMap.text(refused(code));
+    assert.notEqual(text, '伺服器操作失敗', code);
+    assert.doesNotMatch(text, ASCII_CODE, code);
+  }
 });
 
 test('A3 接線：狩獵與兩個世界地圖傳送的 catch 都改用原因碼對照', () => {
