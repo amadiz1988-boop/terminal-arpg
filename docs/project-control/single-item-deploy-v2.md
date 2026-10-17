@@ -1,34 +1,32 @@
-# 單項部署流程 v2（deploy skill v2）
+# 單項部署流程 v2.1（deploy skill v2.1）
 
 來源：使用者 2026-10-15 02:06 核准 astra-deploy-skill-v2-review-run RESULT.md 可貼版本；摘要在 AGENTS.md「單項部署流程」。
 RETURN_TO_USER 項目（開機 ALTER guard、launcher Force／MAP_READY）不在本文件，見 G8L-230／G8L-231。
 G8L-231 來源候選已補上排程安全重啟工具，操作與離線證據界線見 [map 重啟工具](g8l-231-map-restart.md)；正式採用及停機驗收另記。
+2026-10-17 修訂（v2.1，G8L-211）：依使用者「範圍不要無限上綱、用最小路徑完成」檢討（P1～P11）收斂工具、改本項基準比對、加上游閘門、刪除未執行步驟；被取代原文見 git 歷史（本 PR 前版本）。
+不變：一次只上一項；來源＝正式現況＋只有本項增量；只備份本項；優雅停止；上線檢查；只測本項；DEPLOY START／RESULT 同文回報。
 
 正式機根目錄 PROD＝`C:\Users\Administrator\ghost-island-production\ro-stack`。項目對照：靜態檔寫成「來源 → PROD 路徑 → URL」，dashboard 只從 `PROD\ops\ro-stack\dashboard\`（webRoot，URL `/`、`/admin/…`）與 `PROD\public\`（publicRoot，URL `/ro/…`）提供檔案，review 目錄（web-publication-review）不是正式機；dashboard 後端 mjs 在 `PROD\ops\ro-stack\`；Native 在 `PROD\.local\ro-stack\rathena\{map,char,login}-server.exe`；battle conf／NPC 要寫明生效的設定檔（`rathena\conf\battle\*.conf`，`conf\import\battle_conf.txt` 覆寫）、NPC 腳本路徑與載入方式（`@reloadbattleconf`／`@reloadscript` 或重啟 map）；DB migration 只 dump 被動到的表。
-一次只上一項。人列出檔案與表；相依檔共同部署、共同恢復。來源為正式現況加本項增量。
 
-1. 列清單：每檔／表寫精確目的地、增改刪、理由、相依組合及載入方式；原本不存在記 ABSENT。操作維持在清單內。
-2. 確認來源：記完整 commit、來源增量及各產物。Native 建置嵌入 rev，記 exe SHA256、dirty、建置時間與必要來源增量參照。舊來源不足寫 UNKNOWN；正式基線無法確定時停報。
-3. 確認啟停：停機前記命令列、PID、session、launcher／排程、工作目錄及環境變數名稱與映射，機密只記名稱。改啟動方式時逐項核對並保留原腳本全部環境變數與旗標；Dashboard 依第6步啟動，其他服務沿用正式啟動方式，記自動重啟設定及手動啟動指令。session 0 由同 session helper 優雅停止；行程環境未直接量測就明記。
-4. 備份：候選先齊備；只備份列明檔案至 <id>/prev/<原相對路徑>，確認可讀。SQL 只 dump 受影響表；dashboard 啟動 SQL 尚在時，暫時加備份列明的 18 張表，含 inventory。SQL 同時列恢復方式；整表覆回先處理其他寫入者。
-   DB 備份只呼叫 `& .\ops\ro-stack\backup-tables.ps1 -Tables @('char','inventory') -OutputDirectory '<id>\db' -MysqldumpPath '<MariaDB bin>\mysqldump.exe'`，表名改為本項完整清單；確認 `$LASTEXITCODE -eq 0` 才接續，JSON 記路徑、bytes、SHA256，憑證由腳本讀取。
-   char／inventory 以 `--lock-tables` 備份；單一快照：一次 mysqldump 以 --lock-tables 鎖住全部列明表，產出一份 tables.sql，詳見[腳本用法](../../ops/ro-stack/backup-tables.md)。
-5. 換上：exe 先確認優雅停止、PID退出、埠釋放及自動啟動未搶先，再換檔。其他檔按相依順序切換。部分失敗恢復已動範圍並記結果，已停服務用舊版原方式啟動；SQL依預定恢復方案處理，然後停報。
-6. 啟動：只啟動／重啟本項所需服務；純瀏覽器檔按既有載入方式生效。CanonicalDashboard 排程、`deploy-dashboard-checkpoint.ps1` 與單項部署的 Dashboard 重啟步驟一律經 `dashboard-service.ps1 start`，保留全部設定，排程直接啟動 node 的方式停用。換 map 後立即確認新行程，未自動啟動就啟動 GhostIslandRO-CanonicalMap；等原launcher結束再啟動，並核對唯一實例。停止失敗就停報。
-7. 確認上線：限既定等待時間，查正確路徑、新PID及埠OwningProcess；3307、6901、6122、5122、8788記現況，/api/health須回ok:true。map另查本次connected；列出正式機應運行的全部程序與排程，逐一記預期與實測狀態，無法觀察記UNKNOWN，無關服務原有異常另列。
-   執行啟動後驗證腳本，依獨立必要變數清單核對實際程序環境的名稱；清單涵蓋 `GOOGLE_*`、`DISCORD_*`、`PA_*`、`WEB_EXPERIENCE_*`，含 `PA_NATIVE_SUPPLY_POLICY_ENABLED` 與 OAuth 所需名稱，僅記名稱、絕不印值。少任一必要名稱即部署 FAILED，回滾上一項；此檢查屬確認上線，適用第7步，不受第8步 smoke 不擋部署條款豁免。
-8. 只測本項：功能測試獨立，換map加測一次傳送。GM建立測試條件，玩家權限驗證使用流程。smoke不擋部署，功能失敗另列缺陷，服務存活時往前修。
-9. 紀錄與回報：第一行列不確定事項；記id、清單、來源／建置紀錄、備份、實際啟停時間、新PID、在線與功能結果及恢復結果。僅完成換檔時照實記階段。
+| 用途 | 唯一工具（不另寫部署腳本） |
+| --- | --- |
+| Web 檔（後端／靜態） | `deploy-211.ps1` 系列（dry run → `-Execute`；含 `verify.ps1`、`record-version.ps1`、`rollback-211.ps1`），移入 repo 前在 `E:\codex-task-data\g211-tools\i3-runbooks` |
+| map-server.exe | PROD `ops\ro-stack\restart-map.ps1 -Action preflight`，再 `-Action restart -CandidatePath -CandidateSha256` |
+| char／login exe | 停 map → 停 char → 換 → 起 char → 上游閘門 → 起 map（沿用 d1-group 順序，使用前移入 repo） |
+| DB 表、單一 runtime、環境名稱 | `backup-tables.ps1 … -AllowTargetOverride`；`runtime-guard.ps1 -Action Inventory`（唯讀）；PROD `check-dashboard-environment.ps1`（僅正式機） |
 
-回滾：部分換檔失敗依第5步處理。確認本項服務掛掉、起不來，或第7步缺少任一必要變數名稱時，標記部署 FAILED，恢復上一項的本項相依檔案與啟動設定；Dashboard 維持經 `dashboard-service.ps1 start` 啟動。資料庫按已列相容／恢復計畫處理。監測失敗先核實。恢復未完成就保留備份並明記。
+停用於正式部署（只保留讀舊 receipt）：`single-item-deploy.mjs`（V1）、`deploy-item.ps1`、各次一次性 run.ps1。
 
-產物SHA256僅作本項來源紀錄與辨識。維持單項範圍，不增整包驗證、全專案SHA比對、歷史全面追查或smoke關卡。密碼以名稱表示；視窗隱藏，helper完成後清理本次臨時工作。
+1. 列清單：每檔／表寫精確目的地、增改刪、理由、相依組合及載入方式；原本不存在記 ABSENT。操作維持在清單內。換／重啟哪些程序由本項差異決定：Web 只有 node 啟動時 import 的檔（`ops\ro-stack\**` 後端、被後端 import 的 dashboard 模組）才重啟 Dashboard，`dashboard\app.js` 只被拿去算遙測 hash，視為靜態；Native 以 `git diff <正式機該 exe 的 commit>..<候選> --stat -- src/map src/char src/login src/common` 判斷，只動 src/map 就只換 map，動到 src/char 或 src/common 才連 char（login 同理），正式 exe 的 commit 查不到就停報。
+2. 確認來源：Web 每檔先比「正式機目前內容（換行正規化）＝本項基準 commit 同檔」，相等才整檔取本項結果，換上時保留正式機原換行；不等時以 `git log --first-parent <正式機已上 commit>..<本項基準> -- ops/ro-stack public` 找出漏上的前序項目，先各自當一項上線；正式機有任何 commit 都沒有的內容就停報，不覆蓋（G8L-257 drift）。Native 候選 exe 內必須有 `git_<候選完整 commit>_dirty0_` 字串，沒有就以 MSBuild `/p:DefineConstants=SVNVERSION=git_<commit>_dirty<0|1>_<UTC>` 重建；record.json 記來源 commit、dirty、建置時間、產物 SHA256。舊 exe 來源不追查，查不到寫 UNKNOWN。
+3. 確認啟停：開始前查 control-log 無未結案 DEPLOY START／RESTART-LOCK；`runtime-guard.ps1 -Action Inventory` 須為 SINGLE_RUNTIME_OK（測試用 login／char／map／dashboard 都已停），否則停報。記本項程序命令列、PID、session、launcher／排程與工作目錄（record-version.ps1 自動記）。改啟動方式時逐項保留原腳本全部環境變數與旗標。
+4. 備份：候選先齊備；只備份列明檔案至 `<id>/prev/<原相對路徑>`，確認可讀。DB 只 dump 本項會寫入或改結構的表；Dashboard 重啟且本項改到啟動 SQL（dashboard.mjs 的 CREATE／ALTER／INSERT／UPDATE／DELETE、guarded-column-alter.mjs、migration）時，另備份 AGENTS 列明的 18 張表，否則記「18 表 N/A：啟動 SQL 未變」。指令 `& .\ops\ro-stack\backup-tables.ps1 -Tables @(<本項表>) -OutputDirectory '<id>\db' -MysqldumpPath '<MariaDB bin>\mysqldump.exe' -AllowTargetOverride`，`$LASTEXITCODE -eq 0` 才接續，JSON 記路徑、bytes、SHA256；單次 `--lock-tables` 快照，char、inventory 為 MyISAM，交易不保護（[腳本用法](../../ops/ro-stack/backup-tables.md)）。
+5. 換上：exe 先確認優雅停止、PID 退出、埠釋放及自動啟動未搶先，再換檔。相依檔一起換、一起還原；部分失敗還原已動範圍並記結果，已停服務用舊版原方式啟動，然後停報。
+6. 啟動：只啟動本項需要的服務。Dashboard 一律 `dashboard-service.ps1 stop` → 等 `GhostIslandRO-CanonicalDashboard` Ready → `Start-ScheduledTask`（排程跑 `dashboard-service.ps1 start`，排程直接啟動 node 的方式停用）。map 一律經 restart-map.ps1（session 0 Ctrl+C、臨時排程用完即刪、等 Ready 才 Start-ScheduledTask、失敗自動回換）。上游閘門：本項重啟 char（或 login）時，起 map 前 char 本次啟動後的 err log 不得有 `PA_ATOMIC_`，且已出現 `Connected to login-server`；不符就換回舊 char 再起 map，記 FAILED。停止失敗就停報，重啟途中禁止硬殺。
+7. 確認上線（生效或重啟後 1 分鐘內，未觀察到記 UNKNOWN，無關既有異常另列）：/api/health（`/health` 為 404）回 ok:true；本項程序的完整路徑、新 PID 及 3307、6901、6122、5122、8788 的 OwningProcess。Dashboard 另跑 `check-dashboard-environment.ps1`（僅正式機，尚未入 repo）核對必要變數名稱（含 `GOOGLE_*`、`DISCORD_*`、`PA_*`、`WEB_EXPERIENCE_*`、`PA_NATIVE_SUPPLY_POLICY_ENABLED`），只記名稱，不印值；靜態檔核對實際送出的 bytes＝候選。map 另查本次 connected、物品總筆數＝換前、自 map 啟動起 `AUTH_REJECTED_BY_CHAR`＝0 且無新 `QUARANTINED`。服務起不來、少任一必要名稱、或 map 授權被整批拒絕 → 部署 FAILED，回滾本項；此檢查不受第 8 步豁免。
+8. 只測本項：清單內寫一條本項 smoke（換 map 加測一次傳送）。GM 建立測試條件，玩家權限驗證使用流程。smoke 不擋部署，失敗另列缺陷，服務存活時往前修。全功能套件與長時間觀察不屬部署步驟，需要時另開任務。
+9. 紀錄與回報：第一行列不確定事項；記 id、清單、來源比對結果（正式＝基準或前序項目）、建置紀錄、備份、實際啟停時間、新 PID、在線與功能結果及恢復結果，並寫「本項後這些檔的正式機＝main <commit>」，供下一項比對與計算未部署清單。只完成換檔時照實記階段。
 
-## v2 補充
-- 停報：無法確認部署內容是「正式現況＋只有本項」就停止並回報，不重建另一套替代。
-- 備份 18 張表含 inventory；char、inventory 為 MyISAM，START TRANSACTION 不保護。
-- session 0 的 map 優雅停止：建臨時排程任務於 session 0 送 Ctrl+C；無論該步成功或失敗都刪除該臨時任務，再確認 PID 退出、5122 釋放。
-- 換 exe 後等 `GhostIslandRO-CanonicalMap` 狀態 Ready，立即 `Start-ScheduledTask -TaskName 'GhostIslandRO-CanonicalMap'`；確認 5122 listening 才報成功。
-- health 用 `/api/health`（`/health` 為 404），核對完整 exe 路徑、新 PID、各埠 OwningProcess、本次 map connected 日誌。
-- 建置：MSBuild 傳 `/p:DefineConstants=SVNVERSION=git_<完整commit>_dirty<0|1>_<UTC>`；本次部署 record.json 記來源 commit、建置 commit、dirty、建置時間、產物 SHA256。
-- 不追查舊 exe 的來源；舊來源不足寫 UNKNOWN。
+回滾：部分換檔失敗依第 5 步處理。本項服務掛掉、起不來、第 7 步缺少任一必要名稱或 map 授權整批被拒時，標記部署 FAILED，恢復本項相依檔案與啟動設定；Dashboard 仍經 `dashboard-service.ps1 start` 啟動；map 用 restart-map 加 `.bak`。資料庫依已列的恢復計畫處理。監測失敗先核實。恢復未完成就保留備份並明記。
+
+產物 SHA256 僅作本項來源紀錄與辨識。維持單項範圍：不增整包驗證、全專案 SHA 比對、歷史全面追查或 smoke 關卡；不列全部程序與排程。密碼以名稱表示；視窗隱藏，helper 完成後清理本次臨時工作。
