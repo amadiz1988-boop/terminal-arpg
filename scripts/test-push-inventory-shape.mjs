@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
@@ -70,7 +71,7 @@ function dashboard(frame) {
     'const noviceOnlyEquipmentIds = new Set([1243,2112,2352,2414,2510,5055]);',
     'const noviceEquipmentJobIds = new Set([0,23,4190]);',
     actual(source, 'pushedItemCatalog', true),
-    ...['indexedCatalogEntry', 'catalogEntry', 'equipmentRestriction', 'equipmentSlot', 'mergeLiveInventory',
+    ...['indexedCatalogEntry', 'catalogEntry', 'equipmentRestriction', 'serverAgentInventoryItems', 'equipmentSlot', 'mergeLiveInventory',
       'liveEquipment', 'findInventoryEntry', 'currentCharacterLiveSnapshot', 'queueItemAction',
       'parseOwnershipCommandRow', 'getOwnershipCommand', 'buildAgentCommandInsertSql',
       'queueOwnershipCommand'].map((name) => actual(source, name)),
@@ -107,36 +108,83 @@ test('server snapshot maps Native eq/rf/c and catalog class onto every table row
     [['rightHand', 1201, 3, 0], ['leftHand', 2101, 6, 4]]);
 });
 
-test('queueItemAction equip/unequip follows the pushed eq (Native decides; Web only names the row)', async () => {
-  const context = dashboard(nativeFrame(TABLE.map((row) => row.slot)));
+// The real queueItemAction over a stubbed command table; seen.stored is the last queued row.
+function commandQueue(context) {
   const account = { accountId: 2000102, characterId: CID };
   const commandId = '17100000-0000-4000-8000-000000000002';
-  let stored = null, writes = 0;
+  const seen = { stored: null, writes: 0 };
   context.readAgentStateRow = async () => ({ revision: 100 });
   context.sql = async (query) => {
     if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
       const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',/);
-      assert.ok(m); writes++;
-      stored = { id: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]), hash: m[5], revision: Number(m[6]) };
+      assert.ok(m); seen.writes++;
+      seen.stored = { id: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]), hash: m[5], revision: Number(m[6]) };
       return '';
     }
+    const { stored } = seen;
     if (query.startsWith('SELECT c.command_id,'))
       return [stored.id, stored.charId, stored.action, stored.revision, 'QUEUED', '', '', '', ''].join('\t');
     if (query.startsWith('SELECT payload_hash FROM ')) return stored.hash;
     assert.fail('unexpected SQL ' + query.slice(0, 40));
   };
-  const request = (action, inventoryIndex) => context.queueItemAction(account, { action, inventoryIndex, commandId });
+  return { seen, request: (action, inventoryIndex) => context.queueItemAction(account, { action, inventoryIndex, commandId }) };
+}
+
+test('queueItemAction equip/unequip follows the pushed eq (Native decides; Web only names the row)', async () => {
+  const context = dashboard(nativeFrame(TABLE.map((row) => row.slot)));
+  const { seen, request } = commandQueue(context);
   assert.equal((await request('unequip', 3)).status, 'QUEUED');
-  assert.equal(stored.action, 'unequip_item');
-  assert.deepEqual(stored.payload, { itemId: 1201, inventoryIndex: 3, inventoryGeneration: GEN });
+  assert.equal(seen.stored.action, 'unequip_item');
+  assert.deepEqual(seen.stored.payload, { itemId: 1201, inventoryIndex: 3, inventoryGeneration: GEN });
   assert.equal((await request('equip', 4)).status, 'QUEUED');
-  assert.equal(stored.action, 'equip_item');
-  assert.deepEqual(stored.payload, { itemId: 2302, inventoryIndex: 4, inventoryGeneration: GEN });
-  const before = writes;
+  assert.equal(seen.stored.action, 'equip_item');
+  assert.deepEqual(seen.stored.payload, { itemId: 2302, inventoryIndex: 4, inventoryGeneration: GEN });
+  const before = seen.writes;
   await assert.rejects(request('equip', 3), /目前無法穿上/);
   await assert.rejects(request('unequip', 4), /目前未穿戴/);
   await assert.rejects(request('equip', 5), /目前無法穿上/);
-  assert.equal(writes, before);
+  assert.equal(seen.writes, before);
+});
+
+// Native item_json is the only writer of an inv slot object: i/id/n always, the other fields from the slot's current
+// state, absent = 0. Before Native #67 eq was omitted at 0, so an old map's unequip frame is {i,id,n}.
+const mirrored = (...frames) => frames.reduce((f, slots, k) => mergeFields(f, { inv: { gen: GEN + k, d: slots } }), {});
+const mirrorFrame = (f) => ({ epoch: 'e1', seq: 9, updatedAt: 1, sentAt: {}, f: { job: 0, rev: 9, ...f, equip: [] } });
+
+test('relay mirror replaces the whole slot: an old map unequip ({i,id,n}) lets the next equip queue', async () => {
+  const f = mirrored([{ i: 3, id: 1201, n: 1, eq: 2 }], [{ i: 3, id: 1201, n: 1 }]);
+  const context = dashboard(mirrorFrame(f));
+  const { seen, request } = commandQueue(context);
+  assert.equal((await request('equip', 3)).status, 'QUEUED');
+  assert.deepEqual(seen.stored.payload, { itemId: 1201, inventoryIndex: 3, inventoryGeneration: GEN + 1 });
+  const item = (await context.currentCharacterLiveSnapshot({ characterId: CID })).inventory[0];
+  assert.deepEqual(pick(item, ['equipped', 'equipMask', 'inventoryGeneration']), { equipped: false, equipMask: 0, inventoryGeneration: GEN + 1 });
+  assert.deepEqual(f.inv.d, [{ i: 3, id: 1201, n: 1 }]);
+});
+
+test('relay mirror replaces the whole slot: a slot frame without rf after rf:3 is refine 0', async () => {
+  const f = mirrored([{ i: 3, id: 1201, n: 1, eq: 0, rf: 3, c: [4006, 0, 0, 0] }], [{ i: 3, id: 1201, n: 1, eq: 0 }]);
+  const item = (await dashboard(mirrorFrame(f)).currentCharacterLiveSnapshot({ characterId: CID })).inventory[0];
+  assert.deepEqual(pick(item, ['refine', 'cardIds', 'rf', 'c']), { refine: 0, cardIds: [], rf: undefined, c: undefined });
+});
+
+test('browser project() replaces the whole Native slot too: no rf/eq/c carried from the previous slot', () => {
+  const { project } = stateDelta();
+  const full = project({ inv: { gen: GEN, d: [{ i: 3, id: 1201, n: 1, eq: 2, rf: 3, c: [4006, 0, 0, 0] }] } }, CID, null, true, 'e1');
+  const shown = { ...full, inventory: full.inventory.map((item) => ({ ...item, category: 'equipment', name: '短劍' })) };
+  const knife = project({ inv: { gen: GEN + 1, d: [{ i: 3, id: 1201, n: 1 }] } }, CID, shown, false, 'e1').inventory[0];
+  assert.deepEqual(pick(knife, ['equipped', 'equipMask', 'refine', 'cardIds', 'eq', 'rf', 'c', 'category', 'name']),
+    { equipped: false, equipMask: 0, refine: 0, cardIds: [], eq: undefined, rf: undefined, c: undefined, category: 'equipment', name: '短劍' });
+});
+
+test('equipTarget: the catalog equip mask, else the worn mask, on /api/state and on a pushed slot', async () => {
+  const rows = [{ i: 3, id: 1201, n: 1, eq: 2 }, { i: 8, id: 20516, n: 1 }, { i: 9, id: 99999990, n: 1, eq: 16 }];
+  const context = dashboard(nativeFrame(rows, []));
+  const pushed = (await context.currentCharacterLiveSnapshot({ characterId: CID })).inventory;
+  const api = context.serverAgentInventoryItems({ inventory: rows.map((row) => ({ itemId: row.id, inventoryIndex: row.i,
+    inventoryGeneration: GEN, amount: row.n, equipMask: row.eq ?? 0, identified: true, refine: 0, cardIds: [] })) }, 0);
+  assert.deepEqual(plain(pushed.map((item) => item.equipTarget)), [2, 8192, 16]);
+  assert.deepEqual(plain(api.map((item) => item.equipTarget)), [2, 8192, 16]);
 });
 
 test('browser project() maps the same table, and a delta without eq is an unequip', () => {
