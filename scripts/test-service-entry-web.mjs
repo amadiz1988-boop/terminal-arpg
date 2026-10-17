@@ -399,7 +399,9 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
       .replace(",CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};", '};')
       .replace("['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION','CLOSED']", "['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION']")
       .replace("notice.textContent=state==='CLOSED'?String(detail||''):state==='REJECTED'", "notice.textContent=state==='REJECTED'")
-      .replace("if(state==='REJECTED'||state==='CLOSED')setPhase", "if(state==='REJECTED')setPhase");
+      .replace("if(state==='REJECTED'||state==='CLOSED')setPhase", "if(state==='REJECTED')setPhase")
+      // G8L-211 W2-B r1 (b2): an unknown refusal code shows a generic Chinese line; folded back here.
+      .replace("`精煉遭拒絕：${/[一-鿿]/.test(String(detail||''))?detail:'請重新選擇後再試'}`", "`精煉遭拒絕：${detail||''}`");
     assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
   }
   // Full reviewed app identity replaces the obsolete pre-G95 whole-app pin.
