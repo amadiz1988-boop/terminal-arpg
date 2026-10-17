@@ -70,6 +70,24 @@ export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   // World Tree lock / supply interruption (world-tree-teleport-lock.mjs, user decision 12:05)
   WORLD_TREE_TELEPORT_BUSY: '另一個世界樹傳送正在進行，請等目前傳送結束後再重試。',
   SUPPLY_IN_PROGRESS: '伺服器尚未能中斷補給，請稍後再重試。',
+  // World Map teleport refusals (Native PR #70 and process_world_map_teleport); text drafts: G8L-211 tp-reason-text.
+  // Wording follows tools/pa-command-contract/arrival-reasons.json (zh) and states only what Native guarantees.
+  WORLD_MAP_TELEPORT_PREPARE_REFUSED: '傳送準備時角色狀態已改變，沒有傳送，也沒有扣費，請稍後再試。',
+  WORLD_MAP_TELEPORT_PREPARE_LOST: '傳送準備途中被中斷，沒有傳送，也沒有扣費，請重新操作。',
+  WORLD_MAP_TELEPORT_PREPARE_NOT_SENT: '傳送沒有送出（伺服器連線中斷），沒有傳送，也沒有扣費，請稍後再試。',
+  WORLD_MAP_TELEPORT_STALE_BEFORE_EFFECT: '傳送前角色狀態或位置已改變，沒有傳送，也沒有扣費，請重新操作。',
+  WORLD_MAP_TELEPORT_AUTHORITY_CHANGED: '傳送前角色的控制狀態已改變，沒有傳送，也沒有扣費，請稍後再試。',
+  WORLD_MAP_TELEPORT_PRE_EFFECT_REJECTED: '目的地無法落腳或 Zeny 不足，沒有傳送，也沒有扣費。',
+  WORLD_MAP_TELEPORT_REJECTED: '傳送失敗，角色留在原地，沒有扣費，請稍後再試。',
+  WORLD_MAP_TELEPORT_STORAGE_NOT_ADMITTED: '傳送資料尚未就緒，沒有傳送，也沒有扣費，請稍後再試。',
+  WORLD_MAP_COOLDOWN_STORAGE_UNAVAILABLE: '傳送冷卻無法記錄，角色留在原地，沒有扣費，請稍後再試。',
+  WORLD_MAP_DESTINATION_UNAVAILABLE: '目的地目前無法傳送，請改選其他地點或稍後再試。',
+  WORLD_MAP_SAFE_LANDING_UNAVAILABLE: '目的地附近找不到可安全落腳的位置，沒有傳送，請稍後再試。',
+  INSUFFICIENT_ZENY: 'Zeny 不足，沒有傳送，也沒有扣費。',
+  FARM_INTENT_INVALID: '掛機設定無效，沒有傳送，請重新設定後再試。',
+  ACCOUNT_AUTOMATION_LIMIT: '這個帳號同時掛機的角色數已達上限，請先讓其他角色停止後再試。',
+  STALE: '角色狀態已更新，請重新整理後再重試。',
+  SUPPLY_INTENT_PERSIST_FAILED: '補給設定保存失敗，沒有傳送，請稍後再試。',
 });
 // Codes with player text ahead of the Native change that emits them.
 export const SERVICE_ENTRY_PENDING_NATIVE_CODES = Object.freeze(['SERVICE_ENTRY_DUEL_RESTRICTED', 'SERVICE_ENTRY_PK_RESTRICTED']);

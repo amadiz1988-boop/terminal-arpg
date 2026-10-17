@@ -6597,7 +6597,7 @@ const farmTargetRouteBlockerMessages = {
 function farmTargetBlockedMessage(reason) {
   return farmTargetRouteBlockerMessages[reason] ??
     (/^(ATTACK_SKILL_|PROFILE_|HP_POTION_|SELF_RECOVERY_SKILL)/.test(String(reason ?? ''))
-      ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : reason);
+      ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : (globalThis.teleportReasonMessage?.(reason) ?? reason));
 }
 function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
   const summary = mapInfoData?.maps?.[mapId];

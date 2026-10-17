@@ -22,8 +22,12 @@ const TELEPORT_REASONS = [
   'WORLD_MAP_TELEPORT_STALE_BEFORE_EFFECT', 'WORLD_MAP_TELEPORT_AUTHORITY_CHANGED', 'WORLD_MAP_TELEPORT_PRE_EFFECT_REJECTED',
   'WORLD_MAP_TELEPORT_REJECTED', 'WORLD_MAP_COOLDOWN_STORAGE_UNAVAILABLE', 'WORLD_MAP_TELEPORT_STORAGE_NOT_ADMITTED',
   'WORLD_MAP_DESTINATION_UNAVAILABLE', 'WORLD_MAP_SAFE_LANDING_UNAVAILABLE', 'INSUFFICIENT_ZENY',
-  'FARM_INTENT_INVALID', 'ACCOUNT_AUTOMATION_LIMIT', 'STALE',
+  'FARM_INTENT_INVALID', 'ACCOUNT_AUTOMATION_LIMIT', 'STALE', 'SUPPLY_INTENT_PERSIST_FAILED',
 ];
+// Codes the World Map notice already words itself (farmTargetRouteBlockerMessages in app.js).
+const appSource = readFileSync(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
+const appTableKeys = new Set([...appSource.slice(appSource.indexOf('const farmTargetRouteBlockerMessages = {'), appSource.indexOf('function farmTargetBlockedMessage('))
+  .matchAll(/^\s+([A-Za-z_]+):/gm)].map((m) => m[1]));
 
 // With a Native checkout, the pinned list must still cover every code Native registers.
 const argIndex = process.argv.indexOf('--native-root');
@@ -35,7 +39,7 @@ if (nativeRoot) {
     ...(json.admissionRejectSites.pendingRegistration ?? []).filter((r) => r.status === 'REJECTED' || /WORLD_MAP/.test(r.code)).map((r) => r.code),
     ...Object.values(json.admissionRejectSites.process_world_map_teleport ?? []).map((r) => r.code).filter((c) => /^[A-Z_]+$/.test(c)),
   ]);
-  const unlisted = [...native].filter((c) => !TELEPORT_REASONS.includes(c));
+  const unlisted = [...native].filter((c) => !TELEPORT_REASONS.includes(c) && !appTableKeys.has(c));
   assert.deepEqual(unlisted, [], `NATIVE_TELEPORT_REASON_NOT_COVERED ${unlisted.join(',')}`);
 } else console.log('SKIP native cross-check (pass --native-root or GHOST_ISLAND_NATIVE_ROOT); pinned 7e06ab93 list used');
 
@@ -65,7 +69,7 @@ assert.equal(teleportReasonMessage('伺服器尚未確認傳送，請查看角�
 assert.equal(teleportReasonMessage('Failed to fetch'), 'Failed to fetch'); // not a reason code: left to the caller
 
 // 3. The World Map notice path (app.js farmTargetBlockedMessage) uses the same table.
-const app = readFileSync(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
+const app = appSource;
 const start = app.indexOf('const farmTargetRouteBlockerMessages = {');
 const end = app.indexOf('function renderMapInfo(');
 assert.ok(start > 0 && end > start, 'APP_FUNCTION_NOT_FOUND farmTargetBlockedMessage');
