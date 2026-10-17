@@ -18,9 +18,9 @@ if (process.argv.includes('--ammo')) {
 } else {
 // G8L-211: the live snapshot is read only from the accepted Native frame (push read model); the
 // persistent_agent_live_status SQL read this test used to drive no longer exists. Native weight
-// is the frame's `weight: [current, max]` pair. Stale / non-resident rows are the relay's job
-// (mirror() is null) and are covered by test-pa-notify-liveness.mjs, so here a missing mirror
-// must simply yield no snapshot.
+// is the frame's `weight: [current, max]` pair. There is no age-based staleness any more (no
+// polling); a gone / released character or a down hub empties the relay mirror (covered by
+// test-pa-notify-liveness.mjs), so here a missing mirror must simply yield no snapshot.
 let weight = [5490, 20300], missing = false;
 let checks = 0;
 const test = async (name, fn) => { await fn(); checks++; console.log('PASS', name); };
