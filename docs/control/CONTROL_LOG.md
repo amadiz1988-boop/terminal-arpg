@@ -1,3 +1,5 @@
+## 2026-10-17 19:15:17 (UTC+8) G8L-211 CORRECTION：上一筆 MERGE START #249 的 head SHA 空白（PowerShell 取值失誤），正確 head＝6f04478e63571d11b1365e7e431c70f054480a93（＝ 6f04478e，merge main 後推送），GitHub CI run 39027639930 PASS。
+
 ## 2026-10-17 19:15:01 (UTC+8) G8L-211 MERGE START Web PR #249 內部端點不經 tunnel 公開（安全，I-24）@  (merge commit)
 
 中控實測正式機外部 GET /api/internal/health、state-sse-stats、probe 皆 200 免登入（tunnel 轉 127.0.0.1:8788）。修法：directLoopbackRequest 單一規則（socket loopback 且無任何代理／Cloudflare 標頭），loopbackRequest、queryCounterResponse 共用，刪除重複規則。審查 rv-249 MAJOR 0／MINOR 5（M-1 存活變異、M-2 改正向訊號、M-3 web-latency-trace 共用規則，列入後續）。merge main 後 package.json 測試清單取聯集；本機 g211-notify 476/0；GitHub CI run 39027639930 PASS。
