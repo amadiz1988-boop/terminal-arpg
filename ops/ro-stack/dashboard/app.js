@@ -8767,8 +8767,8 @@ function supplyTravelRefused(townMapId = null) {
   if (!guard) return false;
   const derived = lastState?.derived;
   return townMapId === null
-    ? guard.isSupplyTravelBlocked(derived?.runtimePhase, derived?.supplyPhase)
-    : guard.isSupplyTownTravelBlocked(townMapId, derived?.runtimePhase, derived?.supplyPhase);
+    ? guard.isSupplyTravelBlocked(derived?.runtimePhase, derived?.supplyPhase, derived?.supplyFlowOwns)
+    : guard.isSupplyTownTravelBlocked(townMapId, derived?.runtimePhase, derived?.supplyPhase, derived?.supplyFlowOwns);
 }
 function syncDiscordUi(discord, { required = false } = {}) {
   const state = discord ?? {};

@@ -107,6 +107,9 @@
       if (f.supply?.amount !== undefined) derived.supplyItemAmount = f.supply.amount;
       if (f.phase === undefined && derived.supplyPhase && derived.supplyPhase !== 'IDLE') out.running = true;
     }
+    // P-ASYNC-1 fix1: Native's supply owner flag (supply-travel-guard.js); a full without it clears an older one.
+    if (typeof f.supplyOwns === 'boolean') derived.supplyFlowOwns = f.supplyOwns;
+    else if (full) derived.supplyFlowOwns = null;
     if (f.phase !== undefined) {
       derived.runtimePhase = f.phase;
       const supplyPhase = derived.supplyPhase !== undefined ? derived.supplyPhase : previous?.derived?.supplyPhase;

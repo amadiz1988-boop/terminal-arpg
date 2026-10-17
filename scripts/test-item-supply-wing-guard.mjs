@@ -193,7 +193,7 @@ test('(e) button check and server check give the same answer for every phase, eq
   }
   // The server reads the raw pushed phase through the shared function, never the title text.
   const serverUse = fn('queueItemAction');
-  assert.match(serverUse, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase, snapshot\?\.supplyPhase\)/);
+  assert.match(serverUse, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase, snapshot\?\.supplyPhase, snapshot\?\.supplyFlowOwns\)/);
   assert.doesNotMatch(serverUse, /afkStatusLabel|補給中'/);
 });
 

@@ -38,7 +38,8 @@ import assert from 'node:assert/strict';
 // G8L-211 P-EQUIP merge main 6f2ce3caf: re-pinned to the merged app.js (main P-RENDER + P-EQUIP); previous identities: c59211312637c118a8b83c0b52371a61e5445d651473a9582a0825eeb140cbb4 (main), 1dc5faa6be4d4f368c25f0ee5c598e0c0fa5fee12c7b22e7b0f3079010b3e27c (P-EQUIP).
 // G8L-211 P-ASYNC-1: town travel and character reset buttons call the shared 補給中 check (supplyTravelRefused, app.js only).
 // The pin was already stale on main 479600e3e (merged app.js a9ae720c2cf1edfad41b5dd52b450c7be07eb84a52a772f54f6ca8c162bd5872); previous identity: bb0e057ce43f2a11e1fab75b1796b9c5c1244fa3111d42d1af6300916169f48b.
-export const G95_APP_SHA256 = 'e419fccefb5a537383b1bbab02c95c9b7f667f2a0409d177bc2bf49952d5c6b4';
+// G8L-211 P-ASYNC-1 fix1 (review rv-276 MINOR-2): supplyTravelRefused hands the pushed supply owner flag (derived.supplyFlowOwns) to the shared check (app.js +2/-2). Previous identity: e419fccefb5a537383b1bbab02c95c9b7f667f2a0409d177bc2bf49952d5c6b4.
+export const G95_APP_SHA256 = 'f6353126ea15ecd6b2b7954253cbbac91c030b2dff9cded53b9ff3efc9171a10';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

@@ -114,9 +114,15 @@ const BYPASSES = [
     body: '  await svc.run("c");' }, [`${S}handle::call:svc\\.run$`]],
   ['default parameter value', { top: 'async function settleWith(id, w = waitForCommandResult) { return w({}, 1, 2, id); }', body: '  await settleWith("c");' },
     [`${S}handle::call:settleWith$`, `${S}settleWith::call:w$`]],
+  ['a helper that tests one /api/ path is not a router: its wait still reaches the handler', { top:
+    "async function helper(path) { if (path === '/api/x') return null; return waitForCommandResult({}, 1, 2, path); }", body: '  await helper(name);' },
+  [`${S}handle::call:helper$`]],
   ['local helper defined in the handler', { body: '  const inner = async () => waitForCommandResult({}, 1, 2, "c");\n  await inner();' },
     [`${S}handle::call:inner$`, `${S}handle>inner::call:waitForCommandResult$`]],
   ['IIFE', { body: '  await (async () => waitForCommandResult({}, 1, 2, "c"))();' }, [`${S}handle::call:waitForCommandResult$`]],
+  ['wrapper whose only wait is in an inline callback (farmOperations.cancel shape)', { top:
+    'async function viaCallback(id) { return Promise.resolve(id).then((x) => waitForCommandResult({}, 1, 2, x)); }', body: '  await viaCallback("c");' },
+  [`${S}handle::call:viaCallback$`]],
   ['inline callback that waits', { body: '  await Promise.resolve().then(() => waitForCommandResult({}, 1, 2, "c"));' }, [`${S}handle::call:waitForCommandResult$`]],
   ['the wait handed on as a callback', { body: '  await Promise.resolve("c").then(waitForCommandResult);' }, [`${S}handle::pass:Promise\\.resolve\\("c"\\)\\.then#0$`]],
   ['the wait handed to a timer', { body: '  setTimeout(waitForCommandResult, 0);' }, [`${S}handle::pass:setTimeout#0$`]],
@@ -249,13 +255,16 @@ test('allowlist rules: missing or unknown removal batch, P-RETIRE without deadli
 
 const W_IN_RELEASE = '  const stopped = await waitForResetCommand(account, charId, stop.commandId);\n  if';
 const NO_W_IN_RELEASE = '  const stopped = { status: "CONFIRMED" };\n  if';
-test('allowlist rules: a row whose wait is gone is stale, and so is the edge into a function that stopped waiting', () => {
+// Removing the one wait of F023 makes its whole chain stale: the wait, the wrapper edge and the route edge.
+const RELEASE_CHAIN = [
+  `${DASH}::handleDashboardRequest>dispatch>route[/api/characters/release]::call:releaseCharacter`,
+  `${DASH}::releaseCharacter::call:stopCharacterActivityForRelease`,
+  `${DASH}::stopCharacterActivityForRelease::call:waitForResetCommand`,
+];
+test('allowlist rules: a row whose wait is gone is stale, and so is every edge into a function that stopped waiting', () => {
   assert.ok(guard);
   const files = edit(tree(), DASH, text => { assert.ok(text.includes(W_IN_RELEASE)); return text.replace(W_IN_RELEASE, NO_W_IN_RELEASE); });
-  assert.deepEqual(result(files).stale.map(row => row.site).sort(), [
-    `${DASH}::releaseCharacter::call:stopCharacterActivityForRelease`,
-    `${DASH}::stopCharacterActivityForRelease::call:waitForResetCommand`,
-  ]);
+  assert.deepEqual(result(files).stale.map(row => row.site).sort(), RELEASE_CHAIN);
 });
 
 test('allowlist rules against the base: a new row or a moved batch is loosening; deleting rows is fine', () => {
@@ -270,7 +279,7 @@ test('allowlist rules against the base: a new row or a moved batch is loosening;
   moved.entries[at].removeIn = 'P-ASYNC-6';
   assert.equal(checkWith(sites, moved, { base }).loosened.length, 1, 'a later batch');
   const shrunk = structuredClone(base);
-  shrunk.entries = shrunk.entries.filter(row => !/::(?:stopCharacterActivityForRelease::call:waitForResetCommand|releaseCharacter::call:stopCharacterActivityForRelease)$/.test(row.site));
+  shrunk.entries = shrunk.entries.filter(row => !RELEASE_CHAIN.includes(row.site));
   const removed = edit(tree(), DASH, text => text.replace(W_IN_RELEASE, NO_W_IN_RELEASE));
   assert.deepEqual(clean(result(removed, shrunk, base)), NONE);
 });
@@ -304,6 +313,8 @@ test('pins: wait names, seeds, scan roots, skipped directories, handler events a
   assert.deepEqual([...guard.SCAN_ROOTS], ['ops/ro-stack']);
   assert.deepEqual([...guard.SKIP_DIRS], ['node_modules', 'poc', 'tests', 'vendor']);
   assert.deepEqual([...guard.ROOT_EVENTS], ['request', 'checkContinue', 'checkExpectation', 'connect', 'upgrade']);
+  assert.equal(guard.ROUTER_MIN_ROUTES, 3);
+  assert.equal(guard.ROOT_TEXT?.source, String.raw`createServer|\bServer\b|\.(?:on|once|addListener|prependListener)\(\s*['"${'`'}](?:request|checkContinue|checkExpectation|connect|upgrade)['"${'`'}]`);
   assert.deepEqual([...guard.REMOVAL_BATCHES], ['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6', 'P-STAT', 'P-RETIRE']);
   for (const name of ['WAIT_NAMES', 'WAIT_SEEDS', 'SCAN_ROOTS', 'SKIP_DIRS', 'ROOT_EVENTS', 'REMOVAL_BATCHES']) assert.ok(Object.isFrozen(guard[name]), name);
 });
