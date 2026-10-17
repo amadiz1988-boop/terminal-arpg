@@ -1,3 +1,16 @@
+## 2026-10-17 16:39 +08:00 | 開始（DEPLOY START，重派）| G8L-211 Native map-server 單項 7b35c385 → b6087199
+- 不確定事項：無。
+- 重派說明：第一次派工 16:36 STOPPED（control-log 343fe317，原因：執行環境沒有 LINEAR_API_KEY）。本次 Linear START 由中控用連接器發出（comment 66ae7104-efd8-4684-8067-ae0a8142f785），本 run 不呼叫 Linear。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear 任務：G8L-211。id＝G8L211-map-b6087199。
+- 本項清單：只換 PROD\.local\ro-stack\rathena\map-server.exe：16C933F5…EFB00（git_7b35c385…_dirty0_20261016T161821Z）→ 53C10617D36A45F90309328F792C3EC644A7DF7F89F822C852EBCC7C33909604（git_b608719948760f6024533272f50bcfa27f7551b4_dirty0_20261017T073615Z，E:\codex-task-data\native-build-b608719-v2\out，record.json dirty0）。libmysql／pcre8／zlib 的 SHA 與正式機相同，不換。載入方式：restart-map.ps1 restart。不碰 char／login／dashboard。
+- 來源比對（16:38 重核）：Native origin/main＝b6087199；7b35c385 是它的祖先；git diff 7b35c385..b6087199 --stat -- src/map src/char src/login src/common 只動 src/map 5 檔（persistent_agent*，+461/-10）。候選檔 SHA 和 SVN 字串都核對過。
+- 啟停前置（16:38 重跑）：control-log 沒有未結案的 DEPLOY START／RESTART-LOCK；runtime-guard Inventory＝SINGLE_RUNTIME_OK（login 27296、char 33516、map 41312，violations 0）；restart-map preflight OK（old pid 41312、old_item_total 29419、old_sha 16C933F5、candidate 53C10617）。
+- 換前基準（只用 SELECT）：常駐 SERVER_AGENT/ACTIVE/online＝79（真實 15、is_test 64），QUARANTINED 0。
+- 備份：沿用 E:\codex-task-data\deploys\G8L211-map-b6087199\prev\.local\ro-stack\rathena\map-server.exe，16:38 重新核對 SHA＝16C933F5。restart-map 另會留 .bak。DB：N/A（本項不寫表）。18 表：N/A（dashboard 不重啟）。
+- 部署：control-log 推送成功後執行 restart-map.ps1 -Action restart -CandidatePath -CandidateSha256（背景、無視窗）。
+- 測試：上線檢查（health、新 PID、埠、AUTH_REJECTED_BY_CHAR＝0、無新 QUARANTINED、常駐＝79）；smoke 用一個 is_test=1 測試角色傳送一次。
+- 下一步：換檔並驗收，寫 RESULT。待決策：無。
+
 ## 2026-10-17 16:36:08 +08:00 | 中止（DEPLOY STOPPED，未開始換檔）| G8L-211 Native map-server 單項 7b35c385 → b6087199
 - 不確定事項：無（正式機未動）。中止原因：LINEAR_API_KEY 在本 run 的 Process／User／Machine 環境都不存在，無法發 Linear START 留言；依 AGENTS「開始紀錄推送及 Linear 留言兩者都成功後才可執行」，不執行重啟。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear 任務：G8L-211（本筆未同步 Linear，原因同上）。
