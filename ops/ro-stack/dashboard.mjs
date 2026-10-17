@@ -1,5 +1,5 @@
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
-import {createQueryCounter, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {createQueryCounter, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
@@ -1013,8 +1013,7 @@ const databasePool = createDashboardDatabase({
 // a direct local request that did not pass through the Cloudflare tunnel.
 function developerRegistrationAllowed(request) {
   if (adminActorFromRequest(request)) return true;
-  return loopbackRequest(request) &&
-    !request.headers['cf-ray'] && !request.headers['cf-connecting-ip'];
+  return loopbackRequest(request);
 }
 // First Google or Discord sign-in creates the Ghost Island account (the only
 // player registration path since 2026-10-02). Runs inside the identity
@@ -4905,12 +4904,7 @@ function mutationOriginAllowed(request) {
   return !origin || origin === requestOrigin(request);
 }
 function loopbackRequest(request) {
-  const address = String(request.socket.remoteAddress ?? '');
-  return (
-    address === '127.0.0.1' ||
-    address === '::1' ||
-    address === '::ffff:127.0.0.1'
-  );
+  return directLoopbackRequest(request);
 }
 function publicErrorMessage(error) {
   const message = error instanceof Error ? error.message : '';
