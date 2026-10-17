@@ -1500,37 +1500,53 @@ async function readQuestRuntimeForAccount(account) {
   }
 }
 
-// G8L-211 Q1: the only write left on a view. After the quest page response, an
-// authorized closed-test character runs the original reconcile once; its result
-// replaces the cached projection in place, so the next read carries the saved
-// revision. An epoch change swaps the cache entry, so old objects stay unreachable.
+// G8L-211 Q1: the only write left on a view. When the quest page (explicit
+// view=full&interest=QUEST_PAGE) is opened, an authorized closed-test character runs
+// the original reconcile once, BEFORE the response is built: the cached projection is
+// replaced in place, so the response and every later read carry the saved revision and
+// the first quest button is not STALE_REVISION (409). Only the explicit quest-page
+// request may call this; entry, lean, other pages and stream connects never do.
+// TODO(B): once the admission gate is live, run this inside als.exit and after the
+// weight is returned, or it creates a gatedWrite inside the gate (design 3.2).
+// An epoch change swaps the cache entry, so old objects stay unreachable.
 const pendingQuestAdvance = new WeakMap();
-const questAdvanceInFlight = new Set();
+const questAdvanceInFlight = new Map();
+const retryableQuestAdvance = /STALE_REVISION|DB_QUEUE_FULL/;
 async function advanceQuestPageRuntime(account, questRuntime) {
-  const adapterId = questRuntime && pendingQuestAdvance.get(questRuntime);
-  if (!adapterId) return;
-  pendingQuestAdvance.delete(questRuntime);
+  if (!questRuntime) return;
   const identity = {
     charId: Number(account.characterId),
     accountId: Number(account.accountId),
   };
   const key = `${identity.accountId}:${identity.charId}`;
-  if (questAdvanceInFlight.has(key)) return;
-  questAdvanceInFlight.add(key);
+  // A run in flight may be advancing this very object: wait for it, then decide.
+  for (let running; (running = questAdvanceInFlight.get(key)); ) await running;
+  const adapterId = pendingQuestAdvance.get(questRuntime);
+  if (!adapterId) return;
+  pendingQuestAdvance.delete(questRuntime);
+  const run = (async () => {
+    try {
+      if (!(await isSecondJobClosedTestAuthorized(account))) return;
+      const service = registeredJobQuestService(adapterId);
+      const advanced = await withAvailableCareerTargets(
+        identity,
+        await service.reconcile(identity),
+        service.adapter.id,
+      );
+      for (const field of Object.keys(questRuntime)) delete questRuntime[field];
+      Object.assign(questRuntime, advanced);
+    } catch (error) {
+      // Busy or raced: keep it pending for the next quest page. Anything else is logged only.
+      if (retryableQuestAdvance.test(`${error?.code ?? ''} ${error?.message ?? ''}`))
+        pendingQuestAdvance.set(questRuntime, adapterId);
+      console.error('Quest page advance failed:', error);
+    }
+  })();
+  questAdvanceInFlight.set(key, run);
   try {
-    if (!(await isSecondJobClosedTestAuthorized(account))) return;
-    const service = registeredJobQuestService(adapterId);
-    const advanced = await withAvailableCareerTargets(
-      identity,
-      await service.reconcile(identity),
-      service.adapter.id,
-    );
-    for (const field of Object.keys(questRuntime)) delete questRuntime[field];
-    Object.assign(questRuntime, advanced);
-  } catch (error) {
-    console.error('Quest page advance failed:', error);
+    await run;
   } finally {
-    questAdvanceInFlight.delete(key);
+    if (questAdvanceInFlight.get(key) === run) questAdvanceInFlight.delete(key);
   }
 }
 
@@ -11313,6 +11329,11 @@ async function handleDashboardRequest(request, response) {
             readGrindTarget(account),
           ]);
       if (!derived) return json(response, 200, {partial: true, pushPending: true, inventoryLoading: true});
+      // G8L-211 Q1: only the explicit quest page advances, and before this response is
+      // built. Awaiting here (not after the response) keeps the first quest button off
+      // STALE_REVISION. See advanceQuestPageRuntime for the als.exit note (B).
+      if (hasExplicitInterest && interest === ObservationInterest.QUEST_PAGE)
+        await advanceQuestPageRuntime(account, observation.questRuntime);
       const questRevision = String(
           derived?.domainRevisions?.quest ?? derived?.updatedAt ?? 0,
         ),
@@ -11457,7 +11478,7 @@ async function handleDashboardRequest(request, response) {
       });
       const persistentAgentRollout = observation.persistentAgentRollout;
       eden.questJournal = questJournal;
-      const sent = json(response, 200, {
+      return json(response, 200, {
         account: { username: account.username },
         running: nativeFarmRunning(nativeFarm, session.running),
         startedAt: nativeFarmStartedAt(nativeFarm, session.startedAt),
@@ -11503,9 +11524,6 @@ async function handleDashboardRequest(request, response) {
         ...projectNativeFarmStats(parsed, nativeFarm, derived),
         ...liveFrameCounters(derived),
       });
-      // G8L-211 Q1: after the response, never inside a connect or a plain view.
-      void advanceQuestPageRuntime(account, questRuntime);
-      return sent;
     }
     if (url.pathname === '/api/rankings' && request.method === 'GET') {
       const classId = Number(url.searchParams.get('classId'));
