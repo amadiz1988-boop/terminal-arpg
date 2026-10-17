@@ -30,6 +30,22 @@ test('A3：沒列入的原因碼、5xx、非 HttpError 都不送 code；publicCo
   assert.deepEqual(body(new HttpError(409, '說明', 0, 'WORLD_MAP_BUSY_X'), 409), {error: '說明', code: 'WORLD_MAP_BUSY_X'});
 });
 
+// 審查 MINOR（預演 A3 之後）：彩虹橋／世界地圖其餘會被拒的原因碼也要帶 code，頁面才能對到白話中文。
+// INSUFFICIENT_ZENY 的 message 後面帶金額（`INSUFFICIENT_ZENY required=… current=…`），code 只取第一個詞，error 仍是通用文字。
+test('A3 補：彩虹橋其餘的 4xx 拒絕原因碼都帶 code，error 仍是通用文字', () => {
+  for (const code of ['LEVEL_TOO_LOW', 'PLAYER_STATE_UNAVAILABLE', 'ALREADY_ON_TARGET_MAP', 'FARM_MAP_NOT_ELIGIBLE',
+    'MANUAL_TRAVEL_STOP_UNCONFIRMED', 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT'])
+    assert.deepEqual(body(new HttpError(409, code), 409), {error: '伺服器操作失敗', code}, code);
+  assert.deepEqual(body(new HttpError(409, 'INSUFFICIENT_ZENY required=500 current=20'), 409), {error: '伺服器操作失敗', code: 'INSUFFICIENT_ZENY'});
+});
+
+test('A3 補：code 只取第一個詞且要完全相符；沒列入、前綴相像、5xx 都不送', () => {
+  assert.deepEqual(body(new HttpError(409, 'UNLISTED_REASON required=5'), 409), {error: '伺服器操作失敗'});
+  assert.deepEqual(body(new HttpError(409, 'LEVEL_TOO_LOW_EXTRA'), 409), {error: '伺服器操作失敗'});
+  assert.deepEqual(body(new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE'), 503), {error: '伺服器操作失敗'});
+  assert.deepEqual(body(new HttpError(503, 'INSUFFICIENT_ZENY required=5 current=1'), 503), {error: '伺服器操作失敗'});
+});
+
 test('A3：dashboard 的錯誤回應真的接上 playerRefusalCode（在 codedErrorBody 前面），清單含狩獵與彩虹橋的原因碼', () => {
   assert.ok(/\.\.\.playerRefusalCode\(error, status\),\s*\.\.\.codedErrorBody\(error, status, HttpError, publicErrorMessage\),/.test(source),
     'catch 要先展開 playerRefusalCode 再展開 codedErrorBody');
