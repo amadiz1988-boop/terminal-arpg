@@ -1,3 +1,13 @@
+## 2026-10-17 19:42 +08:00 | 完成（DEPLOY RESULT PASS）| G8L-211 安靜時段 window1 項目 1 Native map-server b6087199 → dfe1c490
+- 不確定事項：smoke 未觀察到 SUPPLY_POLICY_CONFIGURED（本次 grind-target 直接回 WORLD_MAP_TELEPORT_QUEUED，未送 configure_supply_policy；推測該角色已有 supplyPolicy 而被 Dashboard 跳過，未查值）→ UNKNOWN。另：19:37:32 起 g211-p-equip 測試 runtime 又啟動（login 40512／char 43952／map 46320，埠 49310～49313，DB 3308，父 python native.py 37632 ← node run.mjs live-after 31332 ← claude 39620），在本項換檔（19:37:27）之後；未停它，Inventory 19:38＝UNAUTHORIZED_RATHENA_RUNTIME。
+- 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear：G8L-211，id＝G8L211-window1-item1；START control-log 07ed65b8，Linear START f63ebaf0（中控）；Linear RESULT 由中控發。
+- 換上：restart-map.ps1 -Action restart（19:37:17～19:37:42）PASS，forced_termination=false，recovery NOT_NEEDED。舊 map 53060 優雅退出 19:37:26、換檔 19:37:27、新 map 37496 啟動 19:37:28、char_connected 19:37:41。停機 14.97 秒（stop→ready 20.2 秒）。備份 .bak＝map-server.exe.657ba6c2….bak（53C10617）；另有 item1\prev 備份（53C10617）。receipt：PROD .local\ro-stack\logs\G8L211-window1-item1-4b76ebf9….json。
+- 第 7 步（19:37:48）：/api/health {"ok":true}；正式 map 37496 PROD\.local\ro-stack\rathena\map-server.exe session 0，SHA256 7b41379b…＝候選，SVN git_dfe1c4904a855fc22bdb61c2a9eeb2889fe00cde_dirty0_20261017T084302Z；OwningProcess 3307=9348、6901=27296、6122=33516、5122=37496、8788=26448（char／login／dashboard 未動）。物品總筆數 29419＝換前；新 map log AUTH_REJECTED_BY_CHAR=0、QUARANTINED=0、connected to char 1；err log 只有既有 groups.yml resetstat 重複（前兩次啟動同樣有）。DB（SELECT）常駐 79＝換前（真實 15＋is_test 64），QUARANTINED 0。check-dashboard-environment PASS（名稱齊全）。
+- 第 8 步 smoke：is_test 角色 150111（TEST_PLAYER），/api/grind-target prt_fild05→prt_fild07 一次，第 1 次即回 WORLD_MAP_TELEPORT_QUEUED（未出現 503），3271 ms 到達，無頁面錯誤 → 傳送 PASS。SUPPLY_POLICY_CONFIGURED 未觸發（見不確定事項）。150069 未碰。
+- 清理：map .bak 只留最新 2 份（657ba6c2＝b6087199、eb68360c＝7b35c385），刪 3ffe7bbe（2df5b83a）。
+- 本項後正式機 map＝Native main dfe1c490（map-server.exe SHA256 7b41379b…7bdfcfe）。
+- 下一步：項目 2 dashboard-service.ps1 → main cae10dbe，開始前重跑 Inventory；測試 runtime 仍在則項目 2 停報。待決策：P-EQUIP 測試 runtime 與部署窗口衝突（中控協調）。
+
 ## 2026-10-17 19:38 +08:00 | 開始（DEPLOY START，重派第 2 次）| G8L-211 安靜時段 window1 項目 1 Native map-server b6087199 → dfe1c490
 - 不確定事項：無（中控已核測試 runtime 已停；本次 19:36 Inventory 只剩正式 runtime）。
 - 執行者：Claude CLI model=claude-opus-5-5 effort=high（中控派工）。Linear 任務：G8L-211。id＝G8L211-window1-item1。Linear START 由中控發（f63ebaf0，沿用）；上次 STOPPED 5cd76009／Linear 9603d06f。
