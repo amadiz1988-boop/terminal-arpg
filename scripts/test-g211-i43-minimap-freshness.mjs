@@ -1,0 +1,207 @@
+// G8L-211 I-43: the minimap 資料延遲 number kept growing (and, once derived carries players again, the marker froze).
+// A /api/state read carries derived.freshness.ageMs measured at read time (now minus the last Native frame; a character
+// standing still sends none). Pushed frames carry no freshness, so the merged derived kept the read's block forever:
+// noteMinimapFreshness re-armed the banner from that old age on every pushed frame (資料延遲 8.0s, 8.3s, ... while frames
+// were arriving), and updateMinimapTargets judged the player stale from it (retainStale: marker held) whenever the
+// body carried players (combatObserved). Freshness now comes from the push stream itself: a frame or heartbeat within
+// two heartbeats on an open, unlocked stream is live; otherwise 資料延遲 counts from the last frame/heartbeat received.
+// Browser fixture: the real app.js stream listeners (openStateStream), the real StateDelta client and the real minimap
+// code, fed real frame shapes on a fake clock. Scenarios B/D of g211-minimap-lag/repro-sticky-freshness.mjs
+// (read ageMs 8000 / 2000, then 5 POSITION deltas 300 ms apart).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import vm from 'node:vm';
+import { full, delta } from './g211-notify-fixtures.mjs';
+
+const read = (file) => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8');
+const app = read('app.js');
+const slice = (start, end) => {
+  const from = app.indexOf(start);
+  assert.notEqual(from, -1, `app.js has ${start}`);
+  const to = app.indexOf(end, from + start.length);
+  assert.notEqual(to, -1, `app.js has ${end} after ${start}`);
+  return app.slice(from, to);
+};
+
+function clock() {
+  let now = 1_000_000, serial = 0;
+  const pending = new Map();
+  return { now: () => now,
+    setTimer(fn, ms) { pending.set(++serial, { fn, at: now + ms }); return serial; },
+    clearTimer(id) { pending.delete(id); },
+    tick(ms) {
+      const end = now + ms;
+      for (;;) {
+        const next = [...pending].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next) break;
+        now = next[1].at; pending.delete(next[0]); next[1].fn();
+      }
+      now = end;
+    } };
+}
+
+function rig() {
+  const time = clock(), streams = [], nodes = new Map();
+  const node = (selector) => {
+    if (!nodes.has(selector)) nodes.set(selector, { textContent: '', dataset: {}, title: '', classList: { toggle() {}, contains: () => false }, focus() {}, addEventListener() {} });
+    return nodes.get(selector);
+  };
+  class FixtureDate extends Date { static now() { return time.now(); } }
+  const c = vm.createContext({
+    console: { error() {}, warn() {}, log() {} }, Math, Number, Object, Array, Set, Map, WeakMap, Promise, JSON, String, Boolean, Error,
+    Date: FixtureDate, performance: { now: () => time.now() },
+    setTimeout: time.setTimer, clearTimeout: time.clearTimer, setInterval: () => 1, clearInterval() {}, requestAnimationFrame: () => 1,
+    AbortController, TextDecoder, location: { assign() {} }, $: node, innerWidth: 1200, dispatchEvent() {}, CustomEvent: class {},
+    document: { visibilityState: 'visible', hidden: false, body: { children: [] }, addEventListener() {}, querySelector: node },
+    authenticated: true, inventoryLoading: false, webViewerId: 'fixture', interest: 'COMBAT_PAGE',
+    ObservationInterest: { NO_WEB: 'NO_WEB', COMBAT_PAGE: 'COMBAT_PAGE' }, policyForInterest: () => ({ statePollMs: 1000 }),
+    stateStream: null, stateStreamInterest: null, stateStreamSeenAt: 0, stateStreamHeartbeatMs: 15_000,
+    nativeLogGeneration: 1, nativeLogCharacterId: 7, nativeLogSyncedAt: 0, renderNativeLogFreshness() {}, combatLogReady: Promise.resolve({ handle: (f) => f.k }),
+    lastState: null, mapNames: {}, mapInfoData: null, mapFieldError: '',
+    webExperienceTelemetry: { enabled: false, eligible: false, actions: new Set() },
+    minimapLive: null, minimapFrame: null, minimapTracks: new Map(), minimapMotionLastMap: '', minimapMotionLastAuthoritativeAt: null,
+    minimapMotionLastReceivedAt: null, minimapMotionGaps: [], minimapFreshness: null, minimapFreshnessTimer: null,
+    minimapCombatObserved: true, minimapPlayerStale: false, lastLiveHp: null, damageFlashUntil: 0,
+    minimapTelemetryLastAt: 0, minimapTelemetryLastPosition: null, minimapFreshnessTelemetryLastAt: 0,
+    EventSource: class {
+      constructor(url) { this.url = url; this.listeners = {}; this.readyState = 1; streams.push(this); }
+      addEventListener(type, fn) { this.listeners[type] = fn; }
+      close() { this.closed = true; this.readyState = 2; }
+    },
+  });
+  c.globalThis = c; c.window = c; // a browser: window === globalThis (minimap-presence.js installs on window)
+  vm.runInContext(read('state-delta.js'), c, { filename: 'state-delta.js' });
+  vm.runInContext(read('minimap-presence.js'), c, { filename: 'minimap-presence.js' });
+  assert.equal(typeof c.minimapPresence?.playerStaleThresholdMs, 'function', 'the real minimap presence helpers are installed');
+  vm.runInContext(`var StateDelta = globalThis.StateDelta;
+    var stateStreamSession = StateDelta.createStreamSession(() => 'page.a');
+    var traceStatePush = StateDelta.traceStatePush;
+    function currentWebInterest() { return interest; }
+    function setInventoryLoading(value) { inventoryLoading = value; }
+    function setAfkStatus() {}
+    function restartStatePolling() {}
+    function paintMinimap() {}
+    function ensureMap() {}
+    function syncMapInfoToLive() {}
+    function noteMinimapDeliveryGap() {}
+    function sendWebExperienceTelemetry() {}
+    function pushedValueOmitted(...args) { return StateDelta.pushedValueOmitted(...args); }
+    function logPositionLabel(live, error) { return StateDelta.logPositionLabel(live, error, mapNames); }`, c);
+  vm.runInContext(slice('const characterBaseStatKeys', 'let lastInvalidCharacterStatSignature'), c, { filename: 'app.js#domains' });
+  vm.runInContext(slice('function mergeDomainRevisions(', '// G8L-211 hotfix: the push merge guard'), c, { filename: 'app.js#revisions' });
+  vm.runInContext(slice('function mergeProjectedDerived(', 'function mergePartialCharacter('), c, { filename: 'app.js#merge' });
+  vm.runInContext(slice('function sampleMinimapTrack(', 'function syncMinimapCanvas('), c, { filename: 'app.js#minimap' });
+  vm.runInContext(slice('function renderMinimap(', '\n}\n') + '\n}\n', c, { filename: 'app.js#renderMinimap' });
+  vm.runInContext(slice('function stateStreamHealthy()', '// G8L-211: pushed full'), c, { filename: 'app.js#stream-health' });
+  // applyStateBody's minimap part (app.js applyStateBody): merge the derived block, then renderMinimap with combatObserved.
+  vm.runInContext(`function applyStateBody(incoming) {
+      const derived = mergeProjectedDerived(lastState?.derived, incoming.derived, 'state-poll');
+      lastState = { ...(lastState ?? {}), ...incoming, character: { ...(lastState?.character ?? {}), ...(incoming.character ?? {}) }, derived };
+      renderMinimap(lastState.derived, { combatObserved: Object.hasOwn(incoming.derived ?? {}, 'players') });
+    }
+    function applyPushed(incoming) { applyStateBody(incoming); return true; }
+    var pushApplyFailed = false;
+    var stateDeltaClient = StateDelta.createDeltaClient({ getState: () => lastState, apply: (p) => applyPushed(p),
+      fullState: (body) => applyPushed(body), flashSupply() {}, reconnect() {} });`, c);
+  vm.runInContext(slice('function openStateStream(', 'function restartStatePolling'), c, { filename: 'app.js#openStateStream' });
+  const stream = () => streams.at(-1);
+  const send = (type, data) => stream().listeners[type]?.({ data: JSON.stringify(data) });
+  return {
+    c, time, node, stream, send,
+    // The login / game-entry read of /api/state: withLiveFreshness stamps ageMs = read time - last Native frame.
+    read: (ageMs, x = 100) => vm.runInContext(`applyStateBody(${JSON.stringify({ character: { charId: 7, map: 'prt_fild06', x, y: 100 },
+      derived: { map: 'prt_fild06', playerX: x, playerY: 100, updatedAt: 5000,
+        freshness: { authoritativeAt: 5000, serverNow: 5000 + ageMs, ageMs }, domainRevisions: { live: 1 } } })})`, c),
+    // I-35 shape: a body whose derived carries the nearby lists (players present => combatObserved).
+    nearby: (x) => vm.runInContext(`applyPushed(${JSON.stringify({ partial: true, derived: { map: 'prt_fild06', playerX: x, playerY: 100, players: [], monsters: [] } })})`, c),
+    open: () => vm.runInContext('openStateStream(null)', c),
+    selfX: () => vm.runInContext("minimapTracks.get('self')?.toX", c),
+    stale: () => vm.runInContext('minimapPlayerStale', c),
+    banner: () => { vm.runInContext('renderMinimapFreshness()', c); const b = node('#mapFreshness'); return { text: b.textContent, state: b.dataset.state }; },
+  };
+}
+
+// Read (ageMs) -> stream full -> 5 POSITION deltas every 300 ms (Native position_window_ms) -> where is the marker?
+function walk(ageMs) {
+  const r = rig();
+  r.read(ageMs);
+  r.open();
+  r.time.tick(50);
+  r.send('full', full(1, { map: 'prt_fild06', x: 100, y: 100 }));
+  const marks = [];
+  for (let i = 1; i <= 5; i += 1) {
+    r.time.tick(300);
+    r.send('delta', delta(1 + i, { x: 100 + i, y: 100 }));
+    marks.push({ x: r.selfX(), stale: r.stale() });
+  }
+  return { r, marks };
+}
+
+for (const [label, ageMs] of [['B: read 8 s after the last Native frame', 8000], ['D: read at the 2000 ms boundary', 2000], ['A: read while frames were fresh', 300]]) {
+  test(`I-43 ${label}: every pushed POSITION delta moves the self marker`, () => {
+    const { marks } = walk(ageMs);
+    assert.deepEqual(marks.map((m) => m.x), [101, 102, 103, 104, 105], 'the marker follows the pushed position');
+    assert.deepEqual(marks.map((m) => m.stale), [false, false, false, false, false], 'a healthy push stream is not stale');
+  });
+}
+
+test('I-43 B + I-35 shape: a body carrying players (combatObserved) still moves the marker on a healthy stream', () => {
+  const { r } = walk(8000);
+  for (let i = 1; i <= 3; i += 1) {
+    r.time.tick(300);
+    r.nearby(105 + i);
+    assert.equal(r.selfX(), 105 + i, 'the read-time ageMs of an old read does not hold the marker');
+    assert.equal(r.stale(), false);
+  }
+});
+
+test('I-43 B: on a healthy stream the banner shows no 資料延遲 and no growing number while the character stands still', () => {
+  const { r } = walk(8000);
+  const first = r.banner();
+  assert.deepEqual(first, { text: '即時', state: 'live' }, 'right after the deltas the minimap is live');
+  // Standing still: no frames, only the stream heartbeat every 15 s keeps the stream healthy.
+  const seen = [];
+  for (let i = 0; i < 4; i += 1) {
+    r.time.tick(15_000);
+    r.send('heartbeat', { epoch: 'e1', seq: 6 });
+    r.time.tick(1_000);
+    seen.push(r.banner());
+  }
+  for (const b of seen) {
+    assert.notEqual(b.state, 'stale', 'heartbeats keep the minimap live');
+    assert.doesNotMatch(b.text, /資料延遲/);
+  }
+  assert.deepEqual(new Set(seen.map((b) => b.text)).size, 1, `the shown value does not keep counting up: ${seen.map((b) => b.text).join(' / ')}`);
+});
+
+test('I-43: a silent stream (no frame, no heartbeat for two heartbeats) shows 資料延遲 counted from the last frame and holds the markers', () => {
+  const { r } = walk(8000);
+  assert.equal(r.selfX(), 105);
+  r.time.tick(29_000);
+  assert.notEqual(r.banner().state, 'stale', 'within two heartbeats the stream is still healthy');
+  r.time.tick(2_000);
+  const b = r.banner();
+  assert.equal(b.state, 'stale');
+  assert.equal(b.text, '資料延遲 31.0s', 'age = time since the last frame or heartbeat received on this page');
+  // A re-render while the stream is silent (e.g. map info finished loading) keeps the last markers.
+  vm.runInContext('updateMinimapTargets(minimapLive, { combatObserved: true })', r.c);
+  assert.equal(r.stale(), true, 'silent stream: players/monsters held, not refreshed');
+  assert.equal(r.selfX(), 105);
+});
+
+test('I-43: a closed stream counts 資料延遲 from the last frame; the next stream frame makes it live again', () => {
+  const { r } = walk(300);
+  r.time.tick(1_000);
+  r.stream().onerror({});
+  r.time.tick(4_000);
+  const b = r.banner();
+  assert.equal(b.state, 'stale');
+  assert.equal(b.text, '資料延遲 5.0s');
+  r.open();
+  r.time.tick(100);
+  r.send('full', full(1, { map: 'prt_fild06', x: 110, y: 100 }, 'e2'));
+  assert.notEqual(r.banner().state, 'stale');
+  assert.equal(r.selfX(), 110, 'the reconnect full moves the marker');
+  assert.equal(r.stale(), false);
+});
