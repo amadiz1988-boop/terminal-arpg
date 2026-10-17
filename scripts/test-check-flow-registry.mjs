@@ -1,0 +1,224 @@
+// G8L-211 P-GUARD: the flow registry guard (scripts/check-flow-registry.mjs) must fail on every flow nobody registered.
+// Fixture repos are built in a temp dir; the last tests run the guard on this repo and on a mutated copy of it.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { LIMITS, checkRegistry, run, scanRepo, toRegistryEntries } from './check-flow-registry.mjs';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+const TODAY = '2026-10-17';
+
+const FILES = {
+  'ops/ro-stack/dashboard.mjs': `import './state-sse.mjs';
+import './pa-notify-relay.mjs';
+import './persistent-agent/command-wakeup.mjs';
+export function handle(request, url) {
+  // if (url.pathname === '/api/commented-out') return 1;
+  if (request.method === 'GET' && url.pathname === '/api/ping') return 'pong';
+  if (url.pathname.match(/^\\/api\\/items\\/(\\d+)$/)) return 'item';
+  return \`/api/items/\${url.search}\`;
+}
+setInterval(() => heartbeat(), 5000);
+`,
+  'ops/ro-stack/state-sse.mjs': `export const send = (type) => encodeSseEvent({ event: 'full', data: {} }) + encodeSseEvent({ event: 'heartbeat', data: {} });
+`,
+  'ops/ro-stack/pa-notify-relay.mjs': `export function onLine(line, event) {
+  if (line === 'PONG') return;
+  if (event.t === 'full') return 1;
+}
+`,
+  'ops/ro-stack/persistent-agent/command-wakeup.mjs': `export const wake = (socket) => socket.send('PA_WAKE_V1', 1, '127.0.0.1');
+`,
+  'ops/ro-stack/dashboard/app.js': `const stream = new EventSource('/api/state-stream');
+stream.addEventListener('full', () => {});
+document.addEventListener('click', () => {});
+fetch('/api/preferences', { method: 'POST' });
+setInterval(() => tickClock(), 1000);
+setTimeout(() => closeDialog(), 300);
+`,
+  'ops/ro-stack/tests/test-ignored.mjs': `fetch('/api/never-scanned');\nsetInterval(() => {}, 1);\n`,
+  'native/src/map/persistent_agent_notify.hpp': `publish(cid, frame(cid, aid, "full", seq, ts, "imm", reason, body));
+if (words[0] == "SUB") send_line(sub, "PONG");
+`,
+  'native/src/char/char.cpp': `if(committed)pa_wake::notify_result(cid);\n`,
+};
+
+function makeRepo(extra = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'flowreg-'));
+  for (const [rel, text] of Object.entries({ ...FILES, ...extra })) {
+    if (text === null) continue;
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), text);
+  }
+  return root;
+}
+const withRepo = (extra, fn) => {
+  const root = makeRepo(extra);
+  try { return fn(root); } finally { rmSync(root, { recursive: true, force: true }); }
+};
+const NATIVE = (root) => ({ nativeRepo: join(root, 'native') });
+const registryFrom = (scanned, over = {}) => ({
+  version: 1,
+  flows: [{ id: 'F001', domain: 'x', name: 'x', owner: 'x' }],
+  entries: toRegistryEntries(scanned.entries, () => 'F001'),
+  allow: [],
+  ...over,
+});
+const verdict = (root, edit = {}, opts = {}) => {
+  const baseline = scanRepo(root, NATIVE(root));
+  const registry = registryFrom(baseline, edit.registry);
+  const files = edit.files ?? {};
+  const mutated = scanRepo(root, {
+    ...NATIVE(root), ...opts.scan,
+    readText: (rel) => (rel in files ? files[rel] : readFileSync(join(root, rel), 'utf8')),
+  });
+  return checkRegistry(mutated, typeof edit.registry === 'function' ? edit.registry(registry) : registry, { today: TODAY, ...opts.check });
+};
+const codes = (result) => result.problems.map((p) => `${p.code}:${p.kind ?? ''}`);
+const app = (add) => ({ 'ops/ro-stack/dashboard/app.js': FILES['ops/ro-stack/dashboard/app.js'] + add });
+const server = (add) => ({ 'ops/ro-stack/dashboard.mjs': FILES['ops/ro-stack/dashboard.mjs'] + add });
+
+test('fixture inventory: every kind is found, tests/comments/DOM listeners are not', () => withRepo({}, (root) => {
+  const { entries, nativeSkipped } = scanRepo(root, NATIVE(root));
+  assert.equal(nativeSkipped, false);
+  const kinds = new Set(entries.map((e) => e.kind));
+  for (const kind of ['route', 'client-call', 'client-timer', 'server-timer', 'sse-event', 'relay-frame', 'native-frame', 'udp'])
+    assert.ok(kinds.has(kind), `kind ${kind} missing`);
+  const text = JSON.stringify(entries);
+  assert.ok(!text.includes('never-scanned'), 'tests/ is excluded');
+  assert.ok(!text.includes('commented-out'), 'comments are not code');
+  assert.ok(!entries.some((e) => e.kind === 'sse-event' && e.key.includes('click')), 'DOM listeners are not SSE events');
+  assert.ok(!entries.some((e) => e.kind === 'client-timer' && e.key.includes('closeDialog')), 'a plain UI setTimeout is not a poll');
+  assert.equal(checkRegistry({ entries, nativeSkipped }, registryFrom({ entries }), { today: TODAY }).ok, true);
+}));
+
+test('an unregistered route fails, also a new method on a registered path and a new regex route', () => withRepo({}, (root) => {
+  for (const add of [
+    "if (url.pathname === '/api/new-thing') return 1;\n",
+    "if (request.method === 'DELETE' && url.pathname === '/api/ping') return 1;\n",
+    'if (url.pathname.match(/^\\/api\\/other\\/(\\d+)$/)) return 1;\n',
+  ]) {
+    const result = verdict(root, { files: server(add) });
+    assert.equal(result.ok, false, add);
+    assert.deepEqual(codes(result), ['UNREGISTERED_FLOW:route'], add);
+  }
+}));
+
+test('client side: new endpoint, new call site on a known endpoint, new timer and new SSE listener fail', () => withRepo({}, (root) => {
+  assert.deepEqual(codes(verdict(root, { files: app("fetch('/api/brand-new');\n") })), ['UNREGISTERED_FLOW:client-call', 'UNREGISTERED_FLOW:client-call']);
+  assert.deepEqual(codes(verdict(root, { files: app("fetch('/api/preferences', { method: 'POST' });\n") })), ['UNREGISTERED_FLOW:client-call']);
+  assert.deepEqual(codes(verdict(root, { files: app('setInterval(() => redraw(), 250);\n') })), ['UNREGISTERED_FLOW:client-timer']);
+  assert.deepEqual(codes(verdict(root, { files: app('setTimeout(() => refreshPanel(), 900);\n') })), ['UNREGISTERED_FLOW:client-timer']);
+  assert.deepEqual(codes(verdict(root, { files: app("stream.addEventListener('mystery', () => {});\n") })), ['UNREGISTERED_FLOW:sse-event']);
+  assert.deepEqual(codes(verdict(root, { files: app("const s2 = new EventSource('/api/other-stream');\n") })), ['UNREGISTERED_FLOW:client-call', 'UNREGISTERED_FLOW:client-call']);
+}));
+
+test('server side: new timer, new SSE event, new relay frame, new UDP datagram fail', () => withRepo({}, (root) => {
+  assert.deepEqual(codes(verdict(root, { files: server('setTimeout(() => reread(), 100);\n') })), ['UNREGISTERED_FLOW:server-timer']);
+  const sse = 'ops/ro-stack/state-sse.mjs';
+  assert.deepEqual(codes(verdict(root, { files: { [sse]: `${FILES[sse]}const x = encodeSseEvent({ event: 'surprise', data: {} });\n` } })), ['UNREGISTERED_FLOW:sse-event']);
+  const relay = 'ops/ro-stack/pa-notify-relay.mjs';
+  assert.deepEqual(codes(verdict(root, { files: { [relay]: `${FILES[relay]}if (event.t === 'command') return 2;\n` } })), ['UNREGISTERED_FLOW:relay-frame']);
+  const wake = 'ops/ro-stack/persistent-agent/command-wakeup.mjs';
+  assert.deepEqual(codes(verdict(root, { files: { [wake]: `${FILES[wake]}export const w2 = 'PA_RESULT_V3';\n` } })), ['UNREGISTERED_FLOW:udp']);
+}));
+
+test('native frames: skipped with a warning when NATIVE_REPO is unset, checked when set', () => withRepo({}, (root) => {
+  const none = scanRepo(root, {});
+  assert.equal(none.nativeSkipped, true);
+  assert.ok(!none.entries.some((e) => e.kind === 'native-frame'));
+  const reg = registryFrom(scanRepo(root, NATIVE(root)));
+  assert.equal(checkRegistry(none, reg, { today: TODAY }).ok, true, 'native rows are not stale when native is skipped');
+  const hpp = 'native/src/map/persistent_agent_notify.hpp';
+  const files = { [hpp]: `${FILES[hpp]}publish(cid, frame(cid, aid, "gone", seq, ts, "imm", reason, ""));\n` };
+  const frameFailure = checkRegistry(scanRepo(root, { ...NATIVE(root), readText: (rel) => files[rel] ?? readFileSync(join(root, rel), 'utf8') }), reg, { today: TODAY });
+  assert.deepEqual(codes(frameFailure), ['UNREGISTERED_FLOW:native-frame']);
+  const cpp = 'native/src/char/char.cpp';
+  const wakes = { [cpp]: `${FILES[cpp]}if(other)pa_wake::notify_result(cid);\n` };
+  const wakeFailure = checkRegistry(scanRepo(root, { ...NATIVE(root), readText: (rel) => wakes[rel] ?? readFileSync(join(root, rel), 'utf8') }), reg, { today: TODAY });
+  assert.deepEqual(codes(wakeFailure), ['UNREGISTERED_FLOW:native-frame']);
+}));
+
+test('a registered flow whose code is gone is STALE_REGISTRY', () => withRepo({}, (root) => {
+  const withoutTimer = FILES['ops/ro-stack/dashboard/app.js'].replace('setInterval(() => tickClock(), 1000);\n', '');
+  const result = verdict(root, { files: { 'ops/ro-stack/dashboard/app.js': withoutTimer } });
+  assert.equal(result.ok, false);
+  assert.ok(result.problems.every((p) => p.code === 'STALE_REGISTRY'));
+  assert.ok(result.problems.some((p) => p.kind === 'client-timer'));
+}));
+
+test('registry rules: unknown flow id, UNTRIAGED ceiling, residual expiry', () => withRepo({}, (root) => {
+  const retarget = (flow, extra = {}) => (registry) => ({ ...registry, entries: registry.entries.map((e, i) => (i === 0 ? { ...e, flow, ...extra } : e)), ...extra.registry });
+  assert.deepEqual(codes(verdict(root, { registry: retarget('F999') })), ['UNKNOWN_FLOW:route']);
+  for (const ok of ['F001', 'UI', 'P-RETIRE', 'P-GUARD']) assert.equal(verdict(root, { registry: retarget(ok) }).ok, true, ok);
+  assert.deepEqual(codes(verdict(root, { registry: retarget('UNTRIAGED') }, { check: { limits: { untriagedMax: 0, allowMax: 0 } } })), ['UNTRIAGED_OVER_BASELINE:']);
+  assert.equal(verdict(root, { registry: retarget('UNTRIAGED') }, { check: { limits: { untriagedMax: 1, allowMax: 0 } } }).ok, true);
+  assert.deepEqual(codes(verdict(root, { registry: retarget('P-RETIRE', { residual: '2026-10-16' }) })), ['RESIDUAL_EXPIRED:route']);
+  assert.equal(verdict(root, { registry: retarget('P-RETIRE', { residual: '2026-11-30' }) }).ok, true);
+  assert.deepEqual(codes(verdict(root, { registry: retarget('F001', { residual: 'soon' }) })), ['RESIDUAL_EXPIRED:route']);
+}));
+
+test('allow: needs reason and a G8L id, must still match something, and is capped by LIMITS.allowMax', () => withRepo({}, (root) => {
+  const files = server("if (url.pathname === '/api/false-positive') return 1;\n");
+  const probe = verdict(root, { files });
+  const hit = probe.problems[0];
+  const allow = (over = {}) => (registry) => ({ ...registry, allow: [{ kind: hit.kind, file: hit.file, key: hit.key, reason: 'literal is a log label', by: 'G8L-211', ...over }] });
+  const ok = verdict(root, { files, registry: allow() }, { check: { limits: { untriagedMax: 99, allowMax: 1 } } });
+  assert.equal(ok.ok, true, JSON.stringify(ok.problems));
+  assert.equal(LIMITS.allowMax, 0, 'the real allow budget starts at zero and only shrinks');
+  assert.deepEqual(codes(verdict(root, { files, registry: allow() })), ['ALLOW_OVER_BUDGET:']);
+  const limits = { limits: { untriagedMax: 99, allowMax: 1 } };
+  assert.deepEqual(codes(verdict(root, { files, registry: allow({ reason: '' }) }, { check: limits })), ['ALLOW_INVALID:route', 'UNREGISTERED_FLOW:route']);
+  assert.deepEqual(codes(verdict(root, { files, registry: allow({ by: 'someone' }) }, { check: limits })), ['ALLOW_INVALID:route', 'UNREGISTERED_FLOW:route']);
+  assert.deepEqual(codes(verdict(root, { files: {}, registry: allow() }, { check: limits })), ['ALLOW_STALE:route']);
+}));
+
+test('this repo: the committed registry matches the code (the CI gate)', () => {
+  const { code, out } = run({ root: REPO, args: [], env: {} });
+  assert.equal(code, 0, out);
+});
+
+test('mutation on this repo: an extra unregistered route / fetch / timer / SSE event / UDP literal each fail the gate', () => {
+  const reg = JSON.parse(readFileSync(join(REPO, 'docs/g211/flow-registry.json'), 'utf8'));
+  const mutate = (rel, add) => {
+    const scanned = scanRepo(REPO, { readText: (r) => readFileSync(join(REPO, r), 'utf8') + (r === rel ? add : '') });
+    return checkRegistry(scanned, reg, { today: TODAY });
+  };
+  const cases = [
+    ['ops/ro-stack/dashboard.mjs', "\nif (new URL('/', 'http://x').pathname === '/api/zz-unregistered') {}\n", 'route'],
+    ['ops/ro-stack/dashboard/app.js', "\nfetch('/api/zz-unregistered');\n", 'client-call'],
+    ['ops/ro-stack/dashboard/app.js', '\nsetInterval(() => redraw(), 777);\n', 'client-timer'],
+    ['ops/ro-stack/dashboard.mjs', '\nsetInterval(() => poll(), 777);\n', 'server-timer'],
+    ['ops/ro-stack/state-sse.mjs', "\nconst zz = encodeSseEvent({ event: 'zz_unregistered', data: {} });\n", 'sse-event'],
+    ['ops/ro-stack/persistent-agent/command-wakeup.mjs', "\nexport const zz = 'PA_ZZ_V9';\n", 'udp'],
+  ];
+  for (const [rel, add, kind] of cases) {
+    const result = mutate(rel, add);
+    assert.equal(result.ok, false, `${kind} mutation passed`);
+    assert.ok(result.problems.some((p) => p.code === 'UNREGISTERED_FLOW' && p.kind === kind), `${kind}: ${JSON.stringify(result.problems)}`);
+  }
+});
+
+test('CLI: --json carries result/firstBrokenLayer/unexpected, --print-inventory lists rows, a failure exits 1', () => withRepo({}, (root) => {
+  mkdirSync(join(root, 'docs/g211'), { recursive: true });
+  const registry = registryFrom(scanRepo(root, NATIVE(root)));
+  writeFileSync(join(root, 'docs/g211/flow-registry.json'), JSON.stringify(registry));
+  const env = { NATIVE_REPO: join(root, 'native') };
+  const good = run({ root, args: ['--json'], env, today: TODAY });
+  assert.equal(good.code, 0, good.out);
+  assert.deepEqual(JSON.parse(good.out).unexpected, []);
+  assert.equal(JSON.parse(good.out).result, 'PASS');
+  const inventory = run({ root, args: ['--print-inventory'], env });
+  assert.equal(inventory.code, 0);
+  assert.ok(inventory.out.trim().split('\n').length > 5);
+  writeFileSync(join(root, 'ops/ro-stack/dashboard.mjs'), `${FILES['ops/ro-stack/dashboard.mjs']}if (url.pathname === '/api/cli-new') {}\n`);
+  const bad = run({ root, args: ['--json'], env, today: TODAY });
+  assert.equal(bad.code, 1);
+  const parsed = JSON.parse(bad.out);
+  assert.equal(parsed.result, 'FAIL');
+  assert.equal(parsed.firstBrokenLayer, 'route');
+  assert.match(parsed.unexpected[0], /^UNREGISTERED_FLOW kind=route /);
+}));
