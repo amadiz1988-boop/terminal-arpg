@@ -1,3 +1,12 @@
+## 2026-10-17 13:15:41 +08:00 | 完成（RESULT W1）| G8L-211 斷線後第一次重連立即 已合併
+- 執行者：桌面 Claude 中控 model=claude-opus-5-5。
+- Linear 任務：G8L-211。
+- 結果：fix/G8L-211-reconnect-immediate 以 merge commit 合進 main：8f483de0f745c1c76a26ba6ba7d908d638491aa0 → 6a66b61d200ada7abab0f31bc91a1c008b25cbf3（parents 8f483de0 + 6cf8c8d7，tree 9dd33ce0 = 分支 tree）。推送前 ls-remote 核對一致，推送後 ls-remote main = 6a66b61d。
+- MERGE START：control-log 205cf819。
+- 部署：無。main 未部署 Web 變更：#222、#230、#216、W1。
+- 下一步：連線准入設計 v2、指令結果合約 v0.2 審查、假 hub 校正進行中。
+- 待決策：部署時機。
+
 ## 2026-10-17 13:15:06 +08:00 | 開始（MERGE START W1）| G8L-211 斷線後第一次重連立即（00:58 驗收首包超標主因）
 - 執行者：桌面 Claude 中控 model=claude-opus-5-5（使用者授權中控自行合併）。
 - Linear 任務：G8L-211。
