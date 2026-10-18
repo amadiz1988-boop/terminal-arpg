@@ -217,7 +217,7 @@ test('C1 app.js：道具期限到不回滾、顯示「結果確認中」；聊�
   assert.ok(!/伺服器尚未確認，道具狀態沒有變更/.test(app), '伺服器尚未確認，道具狀態沒有變更');
   assert.ok(!/伺服器未消耗道具，角色目前無法使用/.test(app), '伺服器未消耗道具，角色目前無法使用');
   assert.ok(/onStatus: \(status\) =>/.test(app), 'onStatus: \(status\) =>');
-  assert.ok(/if \(confirmed === false\) \{/.test(app), '只有被拒才回滾');
+  assert.ok(/if \(confirmed === false\) withdraw\(\);/.test(app), '只有被拒才撤銷（fix5：只撤銷那一筆，見 test-g211-deadline-checking-fix5 M2）');
   assert.ok(!/訊息狀態未定/.test(app), '訊息狀態未定');
   assert.ok(!/伺服器尚未確認技能配點/.test(app), '伺服器尚未確認技能配點');
   assert.ok(/StateDelta\.followResult\(commandId,/.test(app), '聊天');

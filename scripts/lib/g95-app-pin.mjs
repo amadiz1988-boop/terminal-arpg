@@ -51,7 +51,10 @@ import assert from 'node:assert/strict';
 // G8L-211 I-43 review rv-274: minimap live = a frame or heartbeat on the current stream within one liveness window (stateStreamHeartbeatMs), so a withheld heartbeat (hub down) shows 資料延遲 without waiting for the watchdog's two windows; previous identity: 78057787c079718ca7ca88f59b911c5b9433025666cda51118947f01f423bb3d.
 // G8L-211 W2 fix4: merge W2-A 6536bf1ce (origin/main 81fe64997: I-43 minimap freshness + P-IR-0) into W2-B; re-pinned to the merged app.js; previous identities: 299f11da691ca57bf4087989dced08740a6c0925075416975f8bc1382ab0b9ca (W2-B), d5a78628a68c7859bb0d97655a5b6d7559864a29762cd78d6137c5c202ed5109 (main).
 // G8L-211 W2 fix4 (中控決定, 連線鐵律 8): a deadline is not a failure: item actions show 結果確認中 and keep awaiting the push (rollback only on REJECTED/closed), chat / skill / reset use StateDelta.followResult, awaitPushed(null) has no timer; previous identity: f6884bfb8219ca11fee15aa00c22367b8df390f78a8748a78508ef7adccd9bd7.
-export const G95_APP_SHA256 = '0101e747b0931ab7b8d59978cc64624d14b22dc64242a1e962459db3badd0fa3';
+// G8L-211 W2 fix5 (審查 rv-w2-fix34 MAJOR-2): a refused or failed item action withdraws only its own projection (withdraw(): the pushed
+// lastState.inventory with the other pending actions on top, no click-time snapshot); a confirmed action writes only its slot into the
+// pushed base (GhostIslandItemOptimistic.confirmSlot); previous identity: 0101e747b0931ab7b8d59978cc64624d14b22dc64242a1e962459db3badd0fa3.
+export const G95_APP_SHA256 = '18fa2fc15812e7590010f7b86ae9c953c072171252f9b2e108b51b3eadbbd723';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

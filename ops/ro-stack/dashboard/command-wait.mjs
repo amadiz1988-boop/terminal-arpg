@@ -14,15 +14,26 @@ export function waitForCommand(results, commandId, { timeoutMs = 30_000, until =
   return results.wait(commandId, { timeoutMs, until, onUpdate, ...(charId ? { charId } : {}) });
 }
 
-// W2 fix4 (連線鐵律 8, 中控決定): a deadline is not a failure. When timeoutMs passes without a row, onDeadline() shows 結果確認中
-// (nothing is rolled back) and the same wait continues with no timer until the result is pushed (contract v0.4.1: every row has
-// a closer). Without a push channel there is nothing to await: it returns null at once (the caller offers its explicit check).
-export async function waitPastDeadline(results, commandId, { timeoutMs, onDeadline = () => {}, ...options } = {}) {
-  if (!results?.wait) return null;
-  const row = await waitForCommand(results, commandId, { ...options, timeoutMs });
-  if (row) return row;
+// W2 fix4/fix5 (連線鐵律 8, 中控決定): a deadline is not a failure. The one rule every module flow uses (app.js has the same rule in
+// state-delta-commands.js followResult): waitOnce(timeoutMs) is the flow's first wait; when the deadline passes without a result
+// and the caller's scope is still current, onDeadline() shows 結果確認中 (nothing is rolled back or failed) and the same wait
+// continues with no timer until the result is pushed (contract v0.4.1: every row has a closer). A scope that is gone (another
+// character, the view left, the lock taken) gets null and no late side effect. No reads.
+export async function pastDeadline(waitOnce, { timeoutMs, onDeadline = () => {}, isCurrent = () => true } = {}) {
+  const first = await waitOnce(timeoutMs);
+  if (first || !isCurrent()) return first;
   onDeadline();
-  return waitForCommand(results, commandId, { ...options, timeoutMs: null });
+  return waitOnce(null);
+}
+// Without a push channel there is nothing to await: both return null at once (the caller offers its explicit check).
+export function waitPastDeadline(results, commandId, { timeoutMs, onDeadline, isCurrent, ...options } = {}) {
+  if (!results?.wait) return Promise.resolve(null);
+  return pastDeadline((ms) => waitForCommand(results, commandId, { ...options, timeoutMs: ms }), { timeoutMs, onDeadline, isCurrent });
+}
+// The same rule for a join of the command row with the pushed live fields (contract §5.4 waitJoin).
+export function waitJoinPastDeadline(results, commandId, predicate, { timeoutMs, onDeadline, isCurrent, ...options } = {}) {
+  if (!results?.waitJoin) return Promise.resolve(null);
+  return pastDeadline((ms) => results.waitJoin(commandId, predicate, { ...options, timeoutMs: ms }), { timeoutMs, onDeadline, isCurrent });
 }
 
 // Follows `commandId` until decide(row) answers anything but 'wait'. The first row is `first` (the POST response) when given,

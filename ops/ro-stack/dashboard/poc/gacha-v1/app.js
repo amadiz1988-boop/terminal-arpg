@@ -5,6 +5,8 @@
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
 import { createGachaClient, createGachaHub, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload } from './gacha-client.mjs?v=g211-w2-fix3';
 import { connectServicePush } from '../../service-push.mjs';
+import { commandResults, isSettled, waitPastDeadline } from '../../command-wait.mjs';
+import { COMMAND_OUTCOME_TEXT } from '../../command-outcome.mjs';
 // Card synthesis reel sound (EFF32 per crossing, EFF33 on landing) and its BBOnline light effect, shared as is.
 import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
 import '../../ro-asset-resolver.js';
@@ -311,8 +313,10 @@ async function liveTransaction(operation, payload) {
   try {
     let result = await client.submit(operation, liveEntry, payload);
     if (['QUEUED', 'ACCEPTED'].includes(result.command?.status)) {
-      const command = await globalThis.StateDelta?.commands?.wait(result.command.commandId,
-        {timeoutMs: 15000, until: row => globalThis.StateDelta.isSettled(row)});
+      // W2 fix5 (連線鐵律 8): the 15 s deadline shows 結果確認中 and the same command keeps waiting for its pushed result.
+      const command = await waitPastDeadline(commandResults(), result.command.commandId, {timeoutMs: 15000,
+        until: isSettled, charId: result.command.charId,
+        onDeadline: () => { transactionMessage = COMMAND_OUTCOME_TEXT.CHECKING; renderPages(); }});
       if (command) result = {...result, command};
     }
     transactionMessage = await settleLive(result.command);

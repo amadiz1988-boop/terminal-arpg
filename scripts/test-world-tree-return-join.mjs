@@ -48,14 +48,17 @@ test('C3: map + mode pushes alone (no command frame) settle ARRIVED; no read aft
   assert.equal(h.notes.at(-1)[0], HUB_RETURN_MESSAGES.ARRIVED);
 });
 
-test('C3: arriving on the hub while still farming is not an arrival', async () => {
+test('C3: arriving on the hub while still farming is not an arrival (W2 fix5: past the deadline it keeps waiting, not FAILED)', async () => {
   const h = harness();
   const run = h.hub.run(7);
+  let done = false; void run.then(() => { done = true; });
   await flush();
   h.bus.observe(7, 'full', { map: 'g8l_hub', mode: 'AUTO_FARM', rev: 41 });
-  const result = await run;
-  assert.equal(result.status, 'FAILED');
-  assert.equal(result.reason, 'HUB_RETURN_TIMEOUT');
+  await new Promise((resolve) => setTimeout(resolve, TIMEOUT_MS + 100));
+  assert.equal(done, false, 'not an arrival, and the deadline is not a failure');
+  assert.equal(h.overlay.hidden, 0);
+  h.bus.observe(7, 'delta', { mode: 'PERSISTENT_IDLE', rev: 42 });
+  assert.equal((await run).status, 'ARRIVED');
 });
 
 test('C3: a REJECTED command frame ends the wait at once with its reason (P2/P6)', async () => {

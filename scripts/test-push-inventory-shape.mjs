@@ -262,13 +262,15 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
   const context = vm.createContext({
     awaitPushed: async (check) => check(), markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
     setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(), setTimeout, clearTimeout, AbortController,
+    $: () => ({}), inventoryLoading: false,
   });
-  // W2 fix3: confirmItemAction also follows the pushed command row (StateDelta.raceItemCommand, index.html load order).
-  for (const file of ['state-delta.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
+  // W2 fix3: confirmItemAction also follows the pushed command row (StateDelta.raceItemCommand, index.html load order). W2 fix5: the
+  // confirmed slot goes into the pushed base through GhostIslandItemOptimistic.confirmSlot and is shown through setInventory.
+  for (const file of ['item-optimistic.js', 'state-delta.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
   vm.runInContext(['var inventoryItems, lastState, selectedCardBinId, selectedCardItemKey, selectedCardInventoryIndex;',
     'const nonConsumableTravelItemIds = new Set([601, 602]);', constant(client, 'equipmentSlotBits'),
     ...['inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',
-      'equippedItemEntries', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
+      'equippedItemEntries', 'setInventory', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
   const pushed = [{ inventoryIndex: 0, itemId: 501, amount: 12, category: 'consumable', inventoryGeneration: 16 },
     { inventoryIndex: 1, itemId: 1201, amount: 1, category: 'equipment', equipped: true, equipMask: 2, inventoryGeneration: 16 }];
   context.lastState = { inventory: pushed, derived: { inventoryGeneration: 16 }, character: {} };

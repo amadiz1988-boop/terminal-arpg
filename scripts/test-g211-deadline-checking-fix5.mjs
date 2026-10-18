@@ -190,7 +190,7 @@ test('M1-6 回世界樹：75 秒期限到 → 傳送畫面改顯示「結果確�
   assert.equal([...h.storage.m.values()].filter((v) => v.includes(hubRequestId)).length, 1, '保留同一筆指令');
   h.bus.observe(7, 'full', { map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 42 });
   assert.deepEqual(await within(run), { status: 'ARRIVED' });
-  assert.equal(h.log.at(-2), `NOTE:${HUB_RETURN_MESSAGES.ARRIVED}`);
+  assert.deepEqual(h.log.slice(-3), [`NOTE:${HUB_RETURN_MESSAGES.ARRIVED}`, 'HIDE', 'RELEASE'], '抵達後才收傳送畫面、放鎖');
   assert.deepEqual(h.calls, ['/api/ro/agents/7/controller', '/api/world-map-teleport'], '沒有多讀');
 });
 
@@ -371,4 +371,17 @@ test('M2-4 送出失敗（POST 被拒）也只撤銷那一筆，其他推送狀�
   assert.equal(shown(h, 'p').amount, 8);
   assert.ok(shown(h, 'h'));
   assert.equal(h.notice(), '背包剛更新，請再操作一次');
+});
+
+test('M2-5 期限後只先收到 CONFIRMED 列（那格推送還沒到）→ 那件以確認後的樣子留在背包（已穿上），不從背包消失、不 GET 整包', async () => {
+  const h = itemHarness([potion(10), sword(false)]);
+  const run = h.press('s', 'equip');
+  await flush(); h.t.fire(7000); await flush();
+  h.result(h.posts[0].commandId, 'CONFIRMED');
+  await within(run);
+  assert.equal(shown(h, 's')?.equipped, true, '確認後的那格：已穿上（fix4 會把它從背包濾掉）');
+  assert.equal(h.ctx.lastState.inventory.find((i) => i.itemKey === 's')?.equipped, true);
+  assert.equal(shown(h, 'p').amount, 10);
+  assert.equal(h.notice(), '伺服器已確認穿上裝備');
+  assert.equal(h.ctx.refreshes, 0);
 });

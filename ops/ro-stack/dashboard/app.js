@@ -11471,33 +11471,18 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     if (action === 'use' && Number(before?.itemId) === 601)
       playCombatSound('flyWing', 0, '', 0, 0.72);
     // P-EQUIP: every slot takes the pushed bag generation (observed value sync; since Native #66 equip/use/card check the slot, not gen).
+    // W2 fix5: only this slot changes in the pushed base; the other pending actions stay projections on top of it.
     const generation = after?.inventoryGeneration ?? latestLive?.inventoryGeneration;
-    if (Number.isInteger(generation))
-      inventoryItems = inventoryItems.map((item) => ({ ...item, inventoryGeneration: generation }));
-    if (after) {
-      inventoryItems = inventoryItems.map((item) =>
-        inventoryMatchesIdentity(item, trackedIdentity)
-          ? {
-              ...item,
-              amount: Number(after.amount),
-              equipped: Boolean(after.equipped),
-              equipMask: Number(after.equipMask ?? 0),
-              equipTarget: Number(after.equipTarget ?? item.equipTarget ?? 0),
-            }
-          : item,
-      );
-    } else {
-      inventoryItems = inventoryItems.filter((item) =>
-        !inventoryMatchesIdentity(item, trackedIdentity));
-    }
-    const equipment = equippedItemEntries();
+    const inventory = globalThis.GhostIslandItemOptimistic.confirmSlot(lastState?.inventory ?? [],
+      (item) => inventoryMatchesIdentity(item, trackedIdentity), after, generation, optimisticItemActions.get(optimisticKey));
+    const equipment = inventory.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
     const domainRevisions = {
       ...(lastState?.domainRevisions ?? {}),
       ...(latestLive?.domainRevisions ?? {}),
     };
     lastState = {
       ...lastState,
-      inventory: inventoryItems,
+      inventory,
       equipment,
       domainRevisions,
       derived: lastState?.derived
@@ -11510,8 +11495,8 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
           }
         : lastState?.derived,
     };
-    renderInventory();
-    setEquipment(lastState.character, equipment);
+    setInventory(inventory);
+    setEquipment(lastState.character, optimisticItemActions.size ? equippedItemEntries() : equipment);
   }
   setItemActionNotice(
     refusal
@@ -11531,7 +11516,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     selectedCardItemKey = null;
     selectedCardInventoryIndex = null;
   }
-  // G8L-201: drop the projection before refresh() so a late setInventory cannot re-apply it after rollback.
+  // G8L-201: drop the projection before refresh() so a late setInventory cannot re-apply it after a refusal.
   if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
   // W2 fix4: a result that came after the limit was pushed; nothing reads the whole state for it.
   if (!late) void refresh();
@@ -11590,9 +11575,15 @@ document.addEventListener('dblclick', async (event) => {
     : null;
   markExperienceRequest(experience);
   const before = inventoryItems.find((entry) =>
-    inventoryMatchesIdentity(entry, trackedIdentity)),
-    rollbackInventory = inventoryItems.map((entry) => ({ ...entry })),
-    rollbackEquipment = lastState?.equipment?.map((entry) => ({ ...entry }));
+    inventoryMatchesIdentity(entry, trackedIdentity));
+  // W2 fix5 (審查 MAJOR-2): a refused or failed action withdraws only its own projection. Every slot shows the pushed state
+  // (lastState.inventory, which may have moved on while it waited) with the other pending actions still projected on top; no
+  // click-time snapshot is restored and nothing is read.
+  const withdraw = () => {
+    optimisticItemActions.delete(pendingKey);
+    setInventory(lastState?.inventory ?? []);
+    setEquipment(lastState?.character, optimisticItemActions.size ? equippedItemEntries() : lastState?.equipment ?? []);
+  };
   if (action === 'equip' || action === 'unequip')
     playCombatSound(equipSoundKey(before), 0, '', 0, 0.56);
   else if (action === 'use')
@@ -11608,7 +11599,7 @@ document.addEventListener('dblclick', async (event) => {
   else if (action === 'card') playCombatSound('uiConfirm', 0, '', 0, 0.5);
   pendingItemCommands.add(pendingKey);
   if (action !== 'card') {
-    // G8L-201: show the expected result now; the rollback snapshot above restores it on failure.
+    // G8L-201: show the expected result now; withdraw() above drops it on a refusal or failure.
     optimisticItemActions.set(pendingKey, { action, matches: (entry) => inventoryMatchesIdentity(entry, trackedIdentity),
       beforeAmount: Number(before?.amount ?? 0), keepAmount: nonConsumableTravelItemIds.has(Number(before?.itemId)) });
     setInventory(inventoryItems);
@@ -11643,30 +11634,13 @@ document.addEventListener('dblclick', async (event) => {
     item.classList.remove('pending');
     const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
     // Only a REJECTED / closed result rolls back (null: the character changed meanwhile, nothing to show).
-    if (confirmed === false) {
-      inventoryItems = rollbackInventory;
-      lastState = {
-        ...lastState,
-        inventory: rollbackInventory,
-        equipment: rollbackEquipment ?? [],
-      };
-      renderInventory();
-      setEquipment(lastState.character, rollbackEquipment ?? []);
-    }
+    if (confirmed === false) withdraw();
     await settleExperienceTrace(experience, {
       success: confirmed === true,
       errorCode: confirmed === true ? null : 'VISIBLE_NOT_CONFIRMED',
     });
   } catch (error) {
-    optimisticItemActions.delete(pendingKey);
-    inventoryItems = rollbackInventory;
-    lastState = {
-      ...lastState,
-      inventory: rollbackInventory,
-      equipment: rollbackEquipment ?? [],
-    };
-    renderInventory();
-    setEquipment(lastState.character, rollbackEquipment ?? []);
+    withdraw();
     setItemActionNotice(error.message);
     await settleExperienceTrace(experience, { success: false, errorCode: 'ACTION_FAILED' });
   } finally {

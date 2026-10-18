@@ -288,23 +288,38 @@ test('SERVICE_FAILED is released by the player stop command before a fresh entry
   const entry=JSON.parse(posts[1].options.body);assert.equal(entry.action,'service_enter');assert.equal(entry.expectedRevision,31);
   assert.equal(f.requests.filter(r=>r.path.endsWith('/ownership')).length,1);assert.equal(f.readbacks().length,0);
 });
+// W2 fix5 (連線鐵律 8): with a push channel the stop deadline shows 結果確認中 and keeps waiting (no entry is sent meanwhile);
+// only without a channel is there nothing to await, and the stop that did not release ends with a service error.
 test('SERVICE_FAILED that does not release stops with a service error and no entry',async()=>{
-  const ids=[stopId,commandId];
-  const f=fixture({newId:()=>ids.shift(),instantTimeout:true,push:null,request:path=>{
-    if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:30,agentMode:'SERVICE_FAILED'}};
-    if(path==='/api/automation')return {command:stopQueued};
-  }});
-  await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
-  assert.equal(f.events.at(-1).detail,'SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
-  assert.equal(f.posts().filter(p=>p.path.includes('/ownership/commands')).length,0);
+  for(const channel of [false,true]){
+    const ids=[stopId,commandId];
+    const f=fixture({newId:()=>ids.shift(),instantTimeout:true,push:null,channel,request:path=>{
+      if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:30,agentMode:'SERVICE_FAILED'}};
+      if(path==='/api/automation')return {command:stopQueued};
+    }});
+    if(channel){
+      void f.session.enter('MERCHANT',7,async()=>'ended');await new Promise(r=>setTimeout(r,20));
+      assert.equal(f.session.state,'CHECKING');assert.equal(f.events.some(e=>e.state==='ERROR'),false);
+    }else{
+      await f.session.enter('MERCHANT',7,async()=>'ended');assert.equal(f.session.state,'ERROR');
+      assert.equal(f.events.at(-1).detail,'SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
+    }
+    assert.equal(f.posts().filter(p=>p.path.includes('/ownership/commands')).length,0);
+  }
 });
 // G8L-211: without a pushed result nothing can complete the entry. It must say so, keep the identity and never poll.
-test('no pushed result: explicit SERVICE_ENTRY_WAIT_TIMEOUT, identity kept, never READY, no readback requests',async()=>{
+// W2 fix5 (連線鐵律 8): with a push channel the deadline is not a failure: 結果確認中 (CHECKING), the same command keeps waiting.
+test('no pushed result: CHECKING with a channel, explicit SERVICE_ENTRY_WAIT_TIMEOUT without; identity kept, never READY, no readback requests',async()=>{
   for(const channel of [true,false]){
     const f=fixture({push:null,channel,instantTimeout:true});
-    assert.equal(await f.session.enter('MERCHANT',7,async()=>'ended'),false);
-    assert.equal(f.events.some(e=>e.state==='READY'),false);assert.ok(f.events.some(e=>e.state==='WAITING_ARRIVAL'));
-    assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'SERVICE_ENTRY_WAIT_TIMEOUT');
+    if(channel){
+      void f.session.enter('MERCHANT',7,async()=>'ended');await new Promise(r=>setTimeout(r,20));
+      assert.equal(f.session.state,'CHECKING');assert.equal(f.events.some(e=>e.state==='ERROR'),false);
+    }else{
+      assert.equal(await f.session.enter('MERCHANT',7,async()=>'ended'),false);assert.ok(f.events.some(e=>e.state==='WAITING_ARRIVAL'));
+      assert.equal(f.session.state,'ERROR');assert.equal(f.events.at(-1).detail,'SERVICE_ENTRY_WAIT_TIMEOUT');
+    }
+    assert.equal(f.events.some(e=>e.state==='READY'),false);
     assert.equal(JSON.parse(f.storage.getItem('service-entry-pending-7')).commandId,commandId);
     assert.equal(f.posts().length,1);assert.equal(f.readbacks().length,0);
   }

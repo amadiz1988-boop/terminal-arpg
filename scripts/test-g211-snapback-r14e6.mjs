@@ -181,9 +181,12 @@ for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale
   test(`r14e6 B89: queued stop ${outcome} consumes one command push, no GET or resend`, async () => {
     const previous = globalThis.StateDelta, calls = [], stopId = 'stop-fixture';
     let waits = 0;
+    const late = outcome === 'timeout' || outcome === 'wrong-character' || outcome === 'stale-revision';
     // W2-B C2: the stop result is joined with the pushed live fields (rev, mode); no controller rides on the row.
-    globalThis.StateDelta = {commands: {deliver() {}, waitJoin: async (commandId, predicate) => {
+    // W2 fix5 (連線鐵律 8): a deadline with no matching result shows 結果確認中 and the same join continues with no timer.
+    globalThis.StateDelta = {commands: {deliver() {}, waitJoin: async (commandId, predicate, {timeoutMs} = {}) => {
       waits++; assert.equal(commandId, stopId);
+      if (timeoutMs === null) return new Promise(() => {}); // still waiting for the pushed stop result
       const command = {commandId: stopId, charId: outcome === 'wrong-character' ? 8 : 7, action: 'stop_farm',
         status: outcome === 'rejected' ? 'REJECTED' : 'CONFIRMED', resultingRevision: 21};
       const live = {mode: 'PERSISTENT_IDLE', rev: outcome === 'stale-revision' ? 20 : 21};
@@ -199,8 +202,14 @@ for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale
         // Stop restoration succeeded; fail service admission deliberately to keep this test at the stop boundary.
         throw Object.assign(Error('SERVICE_TEST_BOUNDARY'), {status: 409});
       }});
-      assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), false);
-      assert.equal(waits, 1);
+      if (late) {
+        void session.enter('MERCHANT', 7, async () => 'ended');
+        for (let i = 0; i < 8; i += 1) await new Promise(resolve => setImmediate(resolve));
+        assert.equal(session.state, 'CHECKING'); assert.equal(waits, 2, 'one deadline wait, then one wait with no timer');
+      } else {
+        assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), false);
+        assert.equal(waits, 1);
+      }
       assert.deepEqual(calls, outcome === 'confirmed' ? ['GET','POST','POST'] : ['GET','POST']);
     } finally {globalThis.StateDelta = previous;}
   });
@@ -218,9 +227,19 @@ for (const outcome of ['success','failure','transport-timeout','push-timeout']) 
       if (outcome === 'success') {bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 22}); bus.deliver({command: {commandId: id, charId: 7, status: 'CONFIRMED'}});}
       return {command: {commandId: id, charId: 7, status: 'QUEUED'}};
     }});
-    assert.equal((await control.run(7)).status, outcome === 'success' ? 'ARRIVED' : 'FAILED');
+    const run = control.run(7);
+    if (outcome === 'push-timeout') {
+      // W2 fix5 (連線鐵律 8): past the deadline nothing fails; the same request keeps waiting for its push (no GET, no resend).
+      let done = false; void run.then(() => { done = true; });
+      await new Promise(resolve => setTimeout(resolve, 15));
+      assert.equal(done, false);
+      assert.deepEqual(calls.map(c => c[1]), ['GET','POST']);
+      assert.ok(saved.getItem(hubReturnPendingKey(7)));
+      bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 22});
+      assert.equal((await run).status, 'ARRIVED');
+    } else assert.equal((await run).status, outcome === 'success' ? 'ARRIVED' : 'FAILED');
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.deepEqual(calls.map(c => c[1]), ['GET','POST']);
-    assert.equal(Boolean(saved.getItem(hubReturnPendingKey(7))), outcome.includes('timeout'));
+    assert.equal(Boolean(saved.getItem(hubReturnPendingKey(7))), outcome === 'transport-timeout');
   } finally {globalThis.StateDelta = previous;}
 });

@@ -1,4 +1,4 @@
-import {commandResults, commandOutcome} from './command-wait.mjs';
+import {commandResults, commandOutcome, waitJoinPastDeadline} from './command-wait.mjs';
 import {SERVICE_KINDS, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict,
   serviceSnapshotMatches} from './service-entry-contract.mjs';
 import {stateFetch} from './state-write.mjs';
@@ -71,9 +71,10 @@ export class ServiceEntrySession {
             const idle = (command, live) => command?.status === 'CONFIRMED' && command.action === 'stop_farm' &&
               (live?.mode === undefined || (live.mode === 'PERSISTENT_IDLE' && Number.isSafeInteger(live.rev) &&
                 live.rev >= command.resultingRevision));
-            const joined = bus?.waitJoin ? await bus.waitJoin(stopId, (command, live) => command?.charId === charId &&
+            // W2 fix5 (連線鐵律 8): the 12 s deadline shows 結果確認中 and keeps waiting for the pushed stop result.
+            const joined = await waitJoinPastDeadline(bus, stopId, (command, live) => command?.charId === charId &&
               (commandOutcome(command) !== 'PENDING' && command.status !== 'CONFIRMED' || idle(command, live)),
-            {charId, timeoutMs: 12000}) : null;
+            {charId, timeoutMs: 12000, isCurrent: current, onDeadline: () => this.emit('CHECKING')});
             if (!current()) return false;
             const command = joined?.command;
             if (!idle(command, joined?.live) || command.charId !== charId || !Number.isSafeInteger(command.resultingRevision))
@@ -133,15 +134,19 @@ export class ServiceEntrySession {
         }
         // G8L-211 W2-B C1 (指令結果推送合約 v0.4 §6, P1/P2): the result is the POST/GET row or the pushed command frame; readiness is
         // the CONFIRMED receipt joined with the pushed live fields (waitJoin, no reads), then one read of the service data after
-        // the film. REJECTED shows its reason at once; the 90 s deadline is the flow's only timer.
+        // the film. REJECTED shows its reason at once; the 90 s deadline is the flow's only timer. W2 fix5 (連線鐵律 8): the deadline
+        // shows 結果確認中 (CHECKING) and the join continues with no timer; only without a push channel does it end in a timeout.
         const bus = commandResults();
         const own = c => c?.commandId === intent.commandId && c.charId === charId && c.action === 'service_enter';
-        const decided = (c, live) => own(c) && commandOutcome(c) !== 'PENDING' &&
-          (c.status !== 'CONFIRMED' || serviceEntryLiveVerdict(c, intent, live) !== 'WAIT');
+        // A row for this request that names another character or action decides too (SERVICE_RECEIPT_MISMATCH below): with no
+        // deadline failure (W2 fix5) waiting longer could not fix it.
+        const decided = (c, live) => c?.commandId === intent.commandId && (!own(c) || commandOutcome(c) !== 'PENDING' &&
+          (c.status !== 'CONFIRMED' || serviceEntryLiveVerdict(c, intent, live) !== 'WAIT'));
         let command = result?.command ?? null, live = bus?.live?.(charId) ?? null;
         if (own(command)) bus?.deliver?.({command});
-        if (!decided(command, live) && bus?.waitJoin) {
-          const joined = await bus.waitJoin(intent.commandId, decided, {charId, timeoutMs: 90000});
+        if (!decided(command, live)) {
+          const joined = await waitJoinPastDeadline(bus, intent.commandId, decided,
+            {charId, timeoutMs: 90000, isCurrent: current, onDeadline: () => this.emit('CHECKING')});
           if (joined) ({command, live} = joined);
         }
         if (!current()) return false;

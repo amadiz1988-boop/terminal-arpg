@@ -1,4 +1,4 @@
-import {commandResults, commandOutcome} from './command-wait.mjs';
+import {commandResults, commandOutcome, waitJoinPastDeadline} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 // G8L-197 「回世界樹」 and off-hub World Tree entries without a Native SERVICE_ENTER kind (轉蛋).
 // Travel reuses the existing World Map town path: POST /api/world-map-teleport {mapId:'g8l_hub', requestId}
@@ -94,8 +94,11 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     const superseded = (command, live) => preservePendingTeleport && own(command) && command.status === 'CONFIRMED' &&
       Number.isSafeInteger(command.resultingRevision) && typeof live?.map === 'string' && live.map && live.map !== HUB_MAP &&
       Number.isSafeInteger(live.rev) && live.rev > command.resultingRevision;
-    const joined = bus?.waitJoin ? await bus.waitJoin(requestId,
-      (command, live) => failed(command) || arrived(command, live) || superseded(command, live), {charId, timeoutMs}) : null;
+    // W2 fix5 (連線鐵律 8): the deadline is not a failure. The overlay and the lock stay, the overlay says 結果確認中 and the join
+    // continues with no timer until the pushed result or arrival; HUB_RETURN_TIMEOUT remains only without a push channel.
+    const joined = await waitJoinPastDeadline(bus, requestId,
+      (command, live) => failed(command) || arrived(command, live) || superseded(command, live),
+      {charId, timeoutMs, isCurrent: () => lock.owns(token), onDeadline: () => overlay.show(COMMAND_OUTCOME_TEXT.CHECKING)});
     if (!joined) throw Error('HUB_RETURN_TIMEOUT');
     if (failed(joined.command)) throw refused(commandOutcome(joined.command) === 'UNKNOWN_CLOSED' ? 'COMMAND_UNKNOWN_CLOSED'
       : joined.command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
