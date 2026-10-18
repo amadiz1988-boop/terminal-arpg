@@ -3272,9 +3272,9 @@ function claimManualRefusal(error, hadPrevious = false) {
   return error;
 }
 // What the fence would cancel: a pending/deferred trip, a durable trip intent (a stop's bare cancelled marker is not a trip), a
-// start still accepted or being admitted. Memory plus the marker the caller already read: no extra IO.
+// start still accepted or being admitted (a start that already ended is not). Memory plus the marker the caller already read: no extra IO.
 function manualTravelHasPrevious(charId, durable) {
-  return pendingRelocations.has(charId) || deferredFarmResume.has(charId) || Boolean(farmOperations.activation(charId)) ||
+  return pendingRelocations.has(charId) || deferredFarmResume.has(charId) ||
     farmOperations.pendingStart(charId) || farmOperations.busy(charId) ||
     (durable?.characterId === charId && !(durable.cancelled && !durable.manualIntent));
 }
@@ -3363,7 +3363,6 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     if (['REJECTED', 'FAILED', 'CANCELLED'].includes(stop?.status)) pendingDurable = null;
   }
   refusePending(pendingDurable);
-  const hadPrevious = !replay && manualTravelHasPrevious(charId, durable);
   // A resend of a press whose cancel already ran has nothing left to protect; any other press is checked first.
   if (!replay) {
     const refusal = await manualTravelReadRefusal(account, charId, mapId, kind);
@@ -3424,6 +3423,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       : farmOperations.cancel(charId, prepare);
   };
   refusePending();
+  // Decided here, right before the fence cancels: the reads above can take a while and another tab may have started something.
+  const hadPrevious = !replay && manualTravelHasPrevious(charId, durable);
   const fresh = await fence(async () => {
     pendingRelocations.delete(charId);
     deferredFarmResume.delete(charId);
