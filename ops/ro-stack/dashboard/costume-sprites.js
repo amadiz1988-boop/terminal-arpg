@@ -15,9 +15,10 @@
 // request that needs a View; 404, network error or another schema = 'absent' for this page load (0 retries), and the doll
 // keeps today's drawing. Bounds: 64 Views and 96 MB decoded (provisional, S0 decides), the least recently requested
 // unpinned View is dropped first; pinned Views are never dropped and, with the pins over the cap, a new View is not loaded
-// (a load failure, logged once). 6 loads in flight. Failures: never retried, list keeps the newest 128.
-// No timer, no polling: changed(keys) is called once when a View's requested PNGs have all settled (and once when the
-// index becomes ready); evicted(urls) when a View leaves the cache.
+// (a load failure, logged once). 6 loads in flight, 128 queued tasks; overflow fails the oldest queued View, keeping
+// newer work. Eviction removes queued work immediately; drops carry lost=true and a counter. Failures: 0 retries,
+// newest 128 kept. No timer, no polling: changed(keys) on settled PNGs or terminal View failure (and index ready);
+// evicted(urls) when a View leaves the cache. This legacy loader will be replaced by the A-CORE adapter.
 (function (root) {
   'use strict';
   const BASE = '/ro/client/costume/';
@@ -28,9 +29,10 @@
 
   function create({
     fetch = (...args) => root.fetch(...args), Image = null, base = BASE,
-    maxViews = 64, maxBytes = 96 * 1024 * 1024, maxInFlight = 6, maxFailures = 128,
+    maxViews = 64, maxBytes = 96 * 1024 * 1024, maxInFlight = 6, maxFailures = 128, maxQueued = 128,
     log = (code, detail) => root.console?.debug?.(code, detail),
   } = {}) {
+    if (!Number.isSafeInteger(maxQueued) || maxQueued < 1) throw new Error('QUEUE_LIMIT');
     const makeImage = () => (Image ? new Image() : new root.Image());
     let indexState = 'idle', index = null;
     let listener = { changed() {}, evicted() {} };
@@ -39,7 +41,7 @@
     const pins = new Map(); // consumer -> Set(fileKey)
     const wants = new Map(); // consumer -> normalized needs (replayed once the index is ready)
     const queue = [];
-    let inFlight = 0;
+    let inFlight = 0, dropped = 0;
 
     const fileKeyOf = (kind, view, key) => (kind === 'head' ? `head:${view}` : `robe:${view}:${key}`);
     const fileOf = (kind, view, key) => (kind === 'head' ? index?.head?.[view] : index?.robe?.[view]?.[key]);
@@ -51,12 +53,34 @@
       if (failures.size > maxFailures) failures.delete(failures.keys().next().value);
       log('COSTUME_ASSET_FAILED', { key, reason });
     }
-    function evict(fileKey) {
+    function dropQueued(entry, reason) {
+      let count = 0;
+      for (let i = queue.length - 1; i >= 0; i -= 1) {
+        if (queue[i].entry === entry) { queue.splice(i, 1); count += 1; }
+      }
+      if (count) {
+        dropped += count;
+        log('COSTUME_QUEUE_DROPPED', { key: entry.fileKey, reason, count, lost: true });
+      }
+    }
+    function evict(fileKey, reason = 'EVICTED') {
       const entry = entries.get(fileKey);
       if (!entry) return;
       entries.delete(fileKey);
+      dropQueued(entry, reason);
       const urls = [...entry.parts.values()].flatMap((part) => part.urls);
       if (urls.length) listener.evicted(urls);
+    }
+    function rejectEntry(entry, reason) {
+      if (entries.get(entry.fileKey) !== entry) return; // late failure from an evicted generation
+      evict(entry.fileKey, reason);
+      fail(entry.fileKey, reason);
+      listener.changed([`${entry.kind}:${entry.view}`]);
+    }
+    function enqueue(task) {
+      while (queue.length >= maxQueued) rejectEntry(queue[0].entry, 'QUEUE_LIMIT');
+      if (entries.get(task.entry.fileKey) !== task.entry) return;
+      queue.push(task);
     }
     // Drop least recently requested unpinned Views until `fits()`; false when only pinned Views are left.
     function makeRoom(fits, keep) {
@@ -81,12 +105,12 @@
         || !entry.json?.layers?.[part.split('|')[0]]?.[part.split('|')[1]]);
     }
     function maybeNotify(entry) {
-      if (entry.notified || !entry.json || !settledParts(entry)) return;
+      if (entries.get(entry.fileKey) !== entry || entry.notified || !entry.json || !settledParts(entry)) return;
       entry.notified = true;
       listener.changed([`${entry.kind}:${entry.view}`]);
     }
     function ensurePart(entry, part) {
-      if (entry.parts.has(part) || failures.has(`${entry.fileKey}|${part}`)) return;
+      if (entries.get(entry.fileKey) !== entry || entry.parts.has(part) || failures.has(`${entry.fileKey}|${part}`)) return;
       const [key, action] = part.split('|');
       const asset = entry.json.layers?.[key]?.[action];
       if (!asset) return;
@@ -95,7 +119,7 @@
       const record = { state: 'loading', left: urls.length, urls, images: [] };
       entry.parts.set(part, record);
       entry.notified = false;
-      for (const url of urls) queue.push({ type: 'png', entry, part, record, url });
+      for (const url of urls) enqueue({ type: 'png', entry, part, record, url });
     }
     function schedule(needs) {
       for (const need of needs) {
@@ -109,7 +133,7 @@
           if (!makeRoom(() => entries.size < maxViews, null)) { fail(fileKey, 'OVER_LIMIT'); continue; }
           entry = { fileKey, kind: need.kind, view: need.view, url: base + file, json: null, bytes: 0, parts: new Map(), wanted: new Set(), notified: false };
           entries.set(fileKey, entry);
-          queue.push({ type: 'json', entry });
+          enqueue({ type: 'json', entry });
         }
         for (const action of need.actions) {
           const part = `${need.key}|${action}`;
@@ -132,12 +156,11 @@
           throw new Error('VIEW_SCHEMA');
         entry.json = json;
         entry.bytes = Math.max(0, Number(json.bytes) || 0);
-        if (!makeRoom(() => totalBytes() <= maxBytes, entry.fileKey)) { evict(entry.fileKey); fail(entry.fileKey, 'OVER_LIMIT'); return; }
+        if (!makeRoom(() => totalBytes() <= maxBytes, entry.fileKey)) { rejectEntry(entry, 'OVER_LIMIT'); return; }
         for (const part of entry.wanted) ensurePart(entry, part);
         maybeNotify(entry);
       }).catch((error) => {
-        if (entries.get(entry.fileKey) === entry) entries.delete(entry.fileKey);
-        fail(entry.fileKey, String(error?.message ?? error));
+        rejectEntry(entry, String(error?.message ?? error));
       }).finally(finish);
     }
     function loadPng(entry, task) {
@@ -218,7 +241,7 @@
       setListener({ changed, evicted } = {}) {
         listener = { changed: typeof changed === 'function' ? changed : () => {}, evicted: typeof evicted === 'function' ? evicted : () => {} };
       },
-      stats: () => ({ indexState, views: entries.size, bytes: totalBytes(), inFlight, queued: queue.length,
+      stats: () => ({ indexState, views: entries.size, bytes: totalBytes(), inFlight, queued: queue.length, dropped,
         failures: [...failures.keys()], order: [...entries.keys()] }),
     });
   }

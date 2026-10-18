@@ -168,19 +168,21 @@ try {
     };
 
     async function setup(classId, sex, viewId) {
-      characterShowcase.character = { name: 'probe', classId, sex, hair: 1 };
-      characterShowcase.equipment = [{ slot: 'headTop', itemId: 0, viewId }];
+      // Isolated browser fixture only: no server write, no removed showcase character/equipment copy.
+      lastState = { character: { name: 'probe', classId, sex, hair: 1, hairColor: 0 }, derived: {},
+        equipment: [{ slot: 'headTop', itemId: 0, viewId }] };
+      const input = window.RoPaperdollFit.paperdollInput(lastState);
       characterShowcase.loadedSignature = '';
       characterShowcase.assetsReady = false;
       characterShowcase.direction = 0;
-      await preloadCharacterShowcase();
+      await preloadCharacterShowcase(input);
       return characterShowcase.assetsReady;
     }
 
     async function sample(action, frame, direction) {
       characterShowcase.action = action;
       characterShowcase.direction = direction;
-      const layers = currentShowcaseLayers();
+      const layers = currentShowcaseLayers(window.RoPaperdollFit.paperdollInput(lastState));
       const bodyAsset = showcaseAsset(layers.body, action);
       const delay = Math.max(25, Number(bodyAsset?.delay ?? 100));
       characterShowcase.actionStartedAt = performance.now() - frame * delay;
@@ -230,7 +232,7 @@ try {
           let dyRange = 0;
           const results = [];
           for (let direction = 0; direction < 8; direction++) {
-            const bodyAsset = showcaseAsset(currentShowcaseLayers().body, action);
+            const bodyAsset = showcaseAsset(currentShowcaseLayers(window.RoPaperdollFit.paperdollInput(lastState)).body, action);
             const count = action === 'stand' ? 1 : Math.max(1, Number(bodyAsset?.frameCounts?.[direction] ?? 1));
             const offsets = [];
             for (let frame = 0; frame < count; frame++) {

@@ -207,7 +207,14 @@ assert.match(html, /id="paperdollEquipmentVisible"/);
 assert.match(html, /id="paperdollRotateLeft"/);
 assert.match(html, /id="paperdollRotateRight"/);
 assert.match(html, /左右拖曳角色可查看八個方向/);
-assert.equal((html.match(/paperdoll-equipment-layer/g) ?? []).length, 10);
+const equipmentLayers = [...html.matchAll(/id="([^"]+)" class="paperdoll-layer paperdoll-equipment-layer"/g)].map((match) => match[1]);
+assert.deepEqual(equipmentLayers, [
+  'paperdollHeadBackLayer', 'paperdollHeadMidBackLayer', 'paperdollHeadLowBackLayer', 'paperdollWeaponBackLayer',
+  'paperdollShieldBackLayer', 'paperdollGarmentBackLayer', 'paperdollGarmentFrontLayer', 'paperdollShieldFrontLayer',
+  'paperdollWeaponFrontLayer', 'paperdollHeadLowFrontLayer', 'paperdollHeadMidFrontLayer', 'paperdollHeadFrontLayer',
+]);
+assert.equal((html.match(/paperdoll-equipment-layer/g) ?? []).length, 12);
+assert.match(html, /id="paperdollGarmentBackLayer"[^]*?id="paperdollBodyLayer"[^]*?id="paperdollGarmentFrontLayer"/);
 assert.equal((html.match(/data-showcase-action=/g) ?? []).length, 4);
 assert.match(
   app,

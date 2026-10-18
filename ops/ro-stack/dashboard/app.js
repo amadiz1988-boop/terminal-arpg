@@ -2625,7 +2625,7 @@ function renderCharacterShowcase(now = performance.now()) {
     $('#paperdollHairBackLayer'),
     hairAsset,
     pose,
-    hairAsset?.backSrc,
+    hairAsset?.backSrc ?? null,
   );
   const hairReady = paintShowcaseLayer(
     $('#paperdollHairFrontLayer'),
@@ -2640,7 +2640,7 @@ function renderCharacterShowcase(now = performance.now()) {
     $('#paperdollHeadBackLayer'),
     headTopAsset,
     pose,
-    headTopAsset?.backSrc,
+    headTopAsset?.backSrc ?? null,
   );
   paintShowcaseLayer(
     $('#paperdollHeadFrontLayer'),
@@ -2652,7 +2652,7 @@ function renderCharacterShowcase(now = performance.now()) {
     $('#paperdollHeadMidBackLayer'),
     headMidAsset,
     pose,
-    headMidAsset?.backSrc,
+    headMidAsset?.backSrc ?? null,
   );
   paintShowcaseLayer(
     $('#paperdollHeadMidFrontLayer'),
@@ -2664,7 +2664,7 @@ function renderCharacterShowcase(now = performance.now()) {
     $('#paperdollHeadLowBackLayer'),
     headLowAsset,
     pose,
-    headLowAsset?.backSrc,
+    headLowAsset?.backSrc ?? null,
   );
   paintShowcaseLayer(
     $('#paperdollHeadLowFrontLayer'),
@@ -2677,7 +2677,7 @@ function renderCharacterShowcase(now = performance.now()) {
     $('#paperdollWeaponBackLayer'),
     weaponAsset,
     pose,
-    weaponAsset?.backSrc,
+    weaponAsset?.backSrc ?? null,
   );
   paintShowcaseLayer(
     $('#paperdollWeaponFrontLayer'),
@@ -2690,7 +2690,7 @@ function renderCharacterShowcase(now = performance.now()) {
     $('#paperdollShieldBackLayer'),
     shieldAsset,
     pose,
-    shieldAsset?.backSrc,
+    shieldAsset?.backSrc ?? null,
   );
   paintShowcaseLayer(
     $('#paperdollShieldFrontLayer'),
@@ -3015,7 +3015,7 @@ function paintRankingCharacter(card, entry, action, now) {
     layers.weapon,
     direction,
     frame,
-    layers.weapon?.backSrc,
+    layers.weapon?.backSrc ?? null,
     layers.body,
   );
   paintRankingLayer(
@@ -3023,7 +3023,7 @@ function paintRankingCharacter(card, entry, action, now) {
     layers.headTop,
     direction,
     frame,
-    layers.headTop?.backSrc,
+    layers.headTop?.backSrc ?? null,
     layers.body,
   );
   paintRankingLayer(
@@ -3031,7 +3031,7 @@ function paintRankingCharacter(card, entry, action, now) {
     layers.headLow,
     direction,
     frame,
-    layers.headLow?.backSrc,
+    layers.headLow?.backSrc ?? null,
     layers.body,
   );
   paintRankingLayer(
@@ -3039,7 +3039,7 @@ function paintRankingCharacter(card, entry, action, now) {
     layers.headMid,
     direction,
     frame,
-    layers.headMid?.backSrc,
+    layers.headMid?.backSrc ?? null,
     layers.body,
   );
   paintRankingLayer(
@@ -3047,7 +3047,7 @@ function paintRankingCharacter(card, entry, action, now) {
     layers.hair,
     direction,
     frame,
-    layers.hair?.backSrc,
+    layers.hair?.backSrc ?? null,
     layers.body,
   );
   // W-LOOK: garment behind or over the body per direction (character select; ranking cards gain the spans with W-RANK).
