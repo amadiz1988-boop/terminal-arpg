@@ -1,4 +1,4 @@
-// G8L-211 I-41 static guards (design 1.2 T17b, 6.1 T17d, T34). Run: node --max-old-space-size=2048 --test ops/ro-stack/tests/test-itemdb-guard-static.mjs
+// G8L-211 I-41 static guards (design 1.2 T17, T17b, 6.1 T17d, T34). Run: node --max-old-space-size=2048 --test ops/ro-stack/tests/test-itemdb-guard-static.mjs
 // Reads repository text only. Every negative case runs the SAME scanners over a fixture tree under
 // <repo>\.local\itemdb-guard-fixtures\<guid>\ so the real repo files are never modified. ITEMDB_STATIC_LIB lets the mutation runner
 // point at a mutated copy of the scanner library.
@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(process.env.ITEMDB_STATIC_REPO ?? fileURLToPath(new URL('../../../', import.meta.url)));
 const lib = await import(process.env.ITEMDB_STATIC_LIB ? pathToFileURL(process.env.ITEMDB_STATIC_LIB).href : new URL('./itemdb-guard-static.lib.mjs', import.meta.url).href);
+const { scanMapSpawners, checkMapSpawners, checkRoStackMapBranch } = await import(new URL('./itemdb-guard-spawn.lib.mjs', import.meta.url).href);
 const { listCodeFiles, scanWriters, checkAllowlist, scanSeamCallers, checkSeamCallers, scanMarkerLiteral, listTextFiles, loadSlotAnchors, checkFormalValues } = lib;
 
 // ---- T17b allowlist: file + reason, exact strings only (no prefix, no wildcard in any path) ------------------------------------
@@ -268,4 +269,94 @@ test('T34 fixture: the anchors moving instead of the file is the same drift (anc
   a.ProductionPorts = a.ProductionPorts.filter((p) => p !== 5122);
   const v = checkFormalValues(root, a).violations;
   assert.ok(v.some((x) => x.file.endsWith('restart-map.ps1') && x.what === 'port' && x.value === 5122), JSON.stringify(v));
+});
+
+
+// ================================================================ T17 (map spawn sites, spawn arguments)
+const spawnRun = (root) => checkMapSpawners(root, scanMapSpawners(root, listCodeFiles(root)));
+const spawnFmt = (v) => v.map((h) => `${h.file}:${h.line} ${h.kind} ${h.why}`).join('\n');
+test('T17 real repo: map-server.exe is created only by the allowlisted guarded spawners, with no arguments', () => {
+  const v = spawnRun(REPO);
+  assert.equal(v.length, 0, spawnFmt(v));
+  assert.deepEqual(scanMapSpawners(REPO).map((h) => `${h.file}|${h.kind}`).sort(), [
+    'ops/ro-stack/map-console.lib.ps1|console-class', 'ops/ro-stack/map-launcher.ps1|console-call', 'ops/ro-stack/ro-stack.ps1|start-process']);
+});
+test('T17 real repo: ro-stack.ps1 keeps the map out of the generic Start-Process branch', () => {
+  const v = checkRoStackMapBranch(REPO);
+  assert.equal(v.length, 0, JSON.stringify(v));
+});
+const SPAWN_BASE = {
+  'ops/ro-stack/map-launcher.ps1': 'Invoke-MapGuardedLaunch -Spawn {New-MapConsoleProcess -FilePath $mapExe}\n',
+  'ops/ro-stack/ro-stack.ps1': 'Invoke-MapGuardedLaunch -Spawn { Start-Process -FilePath $mapSpawnExe -PassThru }\n',
+  'ops/ro-stack/map-console.lib.ps1': 'function New-MapConsoleProcess { [MapConsoleProcess]::Start($e) }\n',
+};
+function spawnFixture(t, extra = {}, replace = {}) {
+  const root = fixture(t);
+  for (const [f, text] of Object.entries({ ...SPAWN_BASE, ...replace, ...extra })) put(root, f, text);
+  return root;
+}
+test('T17 fixture base: the allowlisted shapes alone have no violation (the mechanism is not vacuous)', (t) => {
+  const v = spawnRun(spawnFixture(t));
+  assert.equal(v.length, 0, spawnFmt(v));
+});
+for (const [name, rel, text, want] of [
+  ['Start-Process of map-server.exe in a new tool', 'ops/ro-stack/new-start.ps1', "Start-Process -FilePath (Join-Path $r 'map-server.exe') -PassThru\n", 'start-process'],
+  ['Start-Process of a $mapExe variable', 'scripts/quick-start.ps1', '$p = Start-Process $mapExe -WindowStyle Hidden\n', 'start-process'],
+  ['New-MapConsoleProcess called from another script', 'ops/ro-stack/other.ps1', '$c = New-MapConsoleProcess -FilePath $exe -WorkingDirectory $w\n', 'console-call'],
+  ['System.Diagnostics.Process::Start on map-server', 'ops/ro-stack/dotnet.ps1', "[System.Diagnostics.Process]::Start('map-server.exe')\n", 'dotnet-process'],
+  ['ProcessStartInfo for the map exe', 'ops/ro-stack/psi.ps1', '$psi = New-Object System.Diagnostics.ProcessStartInfo\n$psi.FileName = $mapExe\n', 'dotnet-process'],
+  ['Node spawn of map-server.exe', 'scripts/node-start.mjs', "const c = spawn(path.join(root, 'map-server.exe'), []);\n", 'proc'],
+  ['Python subprocess of map-server.exe', 'scripts/py-start.py', "subprocess.Popen(['map-server.exe'])\n", 'proc'],
+]) {
+  test(`T17 fixture: ${name} -> FAIL`, (t) => {
+    const v = spawnRun(spawnFixture(t, { [rel]: text }));
+    assert.ok(v.some((h) => h.file === rel && h.kind === want), `not detected (${want}):\n${spawnFmt(v)}`);
+  });
+}
+for (const [name, rel, text] of [
+  ['-ArgumentList on the guarded ro-stack spawn', 'ops/ro-stack/ro-stack.ps1', "Invoke-MapGuardedLaunch -Spawn { Start-Process -FilePath $mapSpawnExe -ArgumentList '--battle-config x' -PassThru }\n"],
+  ['--battle-config in a launcher spawn', 'ops/ro-stack/map-launcher.ps1', 'Invoke-MapGuardedLaunch -Spawn {New-MapConsoleProcess -FilePath $mapExe --battle-config conf/battle.conf}\n'],
+]) {
+  test(`T17 fixture: ${name} -> FAIL`, (t) => {
+    const v = spawnRun(spawnFixture(t, {}, { [rel]: text }));
+    assert.ok(v.some((h) => h.file === rel && h.kind === 'args'), spawnFmt(v));
+  });
+}
+test('T17 fixture: an allowlisted spawner that stops calling Invoke-MapGuardedLaunch, or stops spawning, is a violation', (t) => {
+  const bare = spawnRun(spawnFixture(t, {}, { 'ops/ro-stack/ro-stack.ps1': 'Start-Process -FilePath $mapSpawnExe -PassThru\n' }));
+  assert.ok(bare.some((h) => h.file === 'ops/ro-stack/ro-stack.ps1' && /Invoke-MapGuardedLaunch/.test(h.why)), spawnFmt(bare));
+  const stale = spawnRun(spawnFixture(t, {}, { 'ops/ro-stack/map-launcher.ps1': "Write-Host 'nothing'\n" }));
+  assert.ok(stale.some((h) => h.file === 'ops/ro-stack/map-launcher.ps1' && /stale/.test(h.why)), spawnFmt(stale));
+});
+test('T17 fixture: tests, comments, other Start-Process calls and Start-ScheduledTask are not spawn sites', (t) => {
+  const v = spawnRun(spawnFixture(t, {
+    'ops/ro-stack/tests/test-x.ps1': 'Start-Process map-server.exe\n',
+    'ops/ro-stack/commented.ps1': '# Start-Process $mapExe\nGet-Date\n',
+    'ops/ro-stack/char.ps1': 'Start-Process -FilePath $charExe -PassThru\nStart-ScheduledTask -TaskName GhostIslandRO-CanonicalMap\n',
+  }));
+  assert.equal(v.length, 0, spawnFmt(v));
+});
+test('T17 fixture: ro-stack.ps1 where the generic Start-Process is no longer the else of the map branch -> FAIL', (t) => {
+  const good = "if ($server.name -eq 'map') {\n  Invoke-MapGuardedLaunch -Spawn { }\n} else {\n  $process = Start-Process -FilePath $path -PassThru\n}\n";
+  assert.equal(checkRoStackMapBranch(spawnFixture(t, {}, { 'ops/ro-stack/ro-stack.ps1': good })).length, 0);
+  const noBranch = '$process = Start-Process -FilePath $path -PassThru\nInvoke-MapGuardedLaunch -Spawn { }\n';
+  assert.ok(checkRoStackMapBranch(spawnFixture(t, {}, { 'ops/ro-stack/ro-stack.ps1': noBranch })).length > 0);
+  const unconditional = "if ($server.name -eq 'map') {\n  Write-Host 'x'\n}\n$process = Start-Process -FilePath $path -PassThru\nInvoke-MapGuardedLaunch -Spawn { }\n";
+  assert.ok(checkRoStackMapBranch(spawnFixture(t, {}, { 'ops/ro-stack/ro-stack.ps1': unconditional })).length > 0);
+  const lateGuard = "if ($server.name -eq 'map') {\n  Write-Host 'x'\n} else {\n  $process = Start-Process -FilePath $path -PassThru\n}\nInvoke-MapGuardedLaunch -Spawn { }\n";
+  assert.ok(checkRoStackMapBranch(spawnFixture(t, {}, { 'ops/ro-stack/ro-stack.ps1': lateGuard })).length > 0);
+});
+
+// ================================================================ historical reconcile tool vs the V3 ro-stack.ps1 (I-41 A1)
+test('reconcile tool launcher binding accepts the real ro-stack.ps1 (Import-PowerShellDataFile) and still the historical Invoke-Expression text', async () => {
+  const { launcherReadsStartupConfig } = await import(pathToFileURL(path.join(REPO, 'ops', 'ro-stack', 'reconcile-active-runtime-config.mjs')).href);
+  const real = fs.readFileSync(path.join(REPO, 'ops', 'ro-stack', 'ro-stack.ps1'), 'utf8');
+  assert.equal(launcherReadsStartupConfig(real), true, 'the real launcher is no longer recognised');
+  assert.equal(launcherReadsStartupConfig("$config = Invoke-Expression (Get-Content (Join-Path $scriptRoot 'stack.config.psd1') -Raw)\n"), true);
+  assert.equal(launcherReadsStartupConfig("$config = Import-PowerShellDataFile -LiteralPath (Join-Path $scriptRoot 'stack.config.psd1')\n"), true);
+  for (const bad of [
+    "$config = Get-Content (Join-Path $scriptRoot 'stack.config.psd1') -Raw\n",
+    "$config = Import-PowerShellDataFile -LiteralPath (Join-Path $scriptRoot 'other.psd1')\n",
+    "# $config = Import-PowerShellDataFile -LiteralPath (Join-Path $scriptRoot 'stack.config.psd1')\n$config = $null\n".replace(/^# .*\n/, ''),
+  ]) assert.equal(launcherReadsStartupConfig(bad), false, bad);
 });

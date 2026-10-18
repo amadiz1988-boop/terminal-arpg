@@ -220,6 +220,23 @@ try{
     $script:fakeMap=[pscustomobject]@{ProcessId=777;Name='map-server.exe';ExecutablePath=$e.exe;CreationDate=[datetime]::UtcNow.AddMinutes(-5)}
     Require ((Get-RestartMapRunningMap -Runtime $e.runtime -ExePath $e.exe).ProcessId -eq 777) 'the matching map was not recognised'
   }
+  Case 'restart preflight: candidate data needs a writable baseline, a plain restart does not; policy and registration are required first' {
+    $e=New-Env -Registered
+    $pre={param($id,[switch]$Data)Test-RestartMapItemDbPreflight -Runtime $e.runtime -RathenaRoot $e.rathena -ExePath $e.exe -Identity $id -HasCandidateData:$Data}
+    $frozen=New-GuardFixtureIdentity -Marker ABSENT
+    Expect-Code 'ITEMDB_BASELINE_FROZEN:marker_absent' {& $pre $frozen -Data}
+    Require ((& $pre $frozen).check.codes.Count -eq 0) 'a plain restart must still pass with a frozen baseline'
+    Require ((& $pre (New-GuardFixtureIdentity) -Data).check.codes.Count -eq 0) 'candidate data must pass with a writable baseline'
+    $imp=New-GuardFixtureIdentity -Reason IMPERSONATION
+    Expect-Code 'ITEMDB_BASELINE_FROZEN:impersonation' {& $pre $imp -Data}
+    [IO.File]::Delete((Join-Path $e.runtime 'itemdb-registered.json'))
+    Expect-Code 'ITEMDB_NOT_REGISTERED' {& $pre (New-GuardFixtureIdentity)}
+    $f=New-Env -Registered
+    $policy=Get-Content -LiteralPath (Join-Path $f.runtime 'itemdb-guard-policy.json') -Raw|ConvertFrom-Json
+    $policy.PSObject.Properties.Remove('approved_baseline')
+    Write-ItemDbJson (Join-Path $f.runtime 'itemdb-guard-policy.json') $policy
+    Expect-Code 'ITEMDB_POLICY_INCOMPLETE' {Test-RestartMapItemDbPreflight -Runtime $f.runtime -RathenaRoot $f.rathena -ExePath $f.exe -Identity (New-GuardFixtureIdentity)}
+  }
   Case 'T32 a busy lifecycle or guard lock refuses every writing action immediately and changes nothing' {
     $actions=@(
       @{a='itemdb-override';m=@{Waive=@('ITEMDB_TOTAL_DROP');TtlMinutes=5}},@{a='itemdb-n1-suspend';m=@{Hours=1}},@{a='itemdb-clear-refusal';m=@{Key=('4'*64)}},

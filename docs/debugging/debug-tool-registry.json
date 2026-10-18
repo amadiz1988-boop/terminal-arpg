@@ -1310,6 +1310,28 @@
       "test": "node --max-old-space-size=2048 --test ops/ro-stack/tests/test-itemdb-guard-static.mjs",
       "limits": "Static source scan / pure function tests; no process, DB, task, Native or Production access.",
       "gapIds": []
+    },
+    {
+      "id": "g211-itemdb-guard-ro-stack",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-itemdb-guard-ro-stack.ps1",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Real ro-stack.ps1 start/stop/restart under a recorder hook: guarded map launch, itemdb_ok state, forced stop of an unvalidated map (T16/T17c/T18/T27)", "exit 42 after the lifecycle lock is released and ro-stack-result.json (OK/REFUSED_ITEMDB/FAILED, warnings)", "Enter-LifecycleLock handle/IO handling, itemdb-identity read-only action (T36), psd1 read without code execution"],
+      "command": "powershell.exe -NoProfile -File ops/ro-stack/tests/test-itemdb-guard-ro-stack.ps1 -EvidencePath <evidence.json>",
+      "test": "powershell.exe -NoProfile -File ops/ro-stack/tests/test-itemdb-guard-ro-stack.ps1",
+      "limits": "Filesystem/process-mock component fixtures under <repo>\\.local\\itemdb-guard-fixtures only; no Native, rathena process, DB, scheduled task, Production machine or T1-T38/live acceptance. Run hidden with a 120-second process deadline; stop own child below 6.4GiB available memory.",
+      "gapIds": []
+    },
+    {
+      "id": "g211-itemdb-guard-setup",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-itemdb-guard-setup.ps1",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Setup gate (Assert-SetupAllowed) before any write, git, build, SQL or service call; T29 rows 17-30 and U-M (T23)", "Frozen setup target and snapshot-only expansion", "setup -ReinitializeSlot on a protected isolated slot: both locks, map-running refusal, BEGIN/END audit (T23c/T32)"],
+      "command": "powershell.exe -NoProfile -File ops/ro-stack/tests/test-itemdb-guard-setup.ps1 -EvidencePath <evidence.json>",
+      "test": "powershell.exe -NoProfile -File ops/ro-stack/tests/test-itemdb-guard-setup.ps1",
+      "limits": "Filesystem/process-mock component fixtures under <repo>\\.local\\itemdb-guard-fixtures only; no Native, rathena process, DB, scheduled task, Production machine or T1-T38/live acceptance. Run hidden with a 120-second process deadline; stop own child below 6.4GiB available memory.",
+      "gapIds": []
     }
   ],
   "gaps": [

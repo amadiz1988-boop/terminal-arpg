@@ -448,7 +448,8 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     [IO.File]::WriteAllText($StandardOutput,$content);[IO.File]::WriteAllText($StandardError,$errText)
     if($mock.concurrentState){$s=Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json;$s.startedAt=456;($s.processes|Where-Object name -eq 'char').id=8899;$s|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $statePath -Encoding UTF8}
     $process=[pscustomobject]@{Id=$id;HasExited=$true;ExitCode=0}
-    $process|Add-Member ScriptMethod Refresh {}
+    # The launcher refreshes the child before it calls OnValidated: state.json must still say itemdb_ok=false at that moment.
+    $process|Add-Member ScriptMethod Refresh {if($null -eq $mock.itemdbOkAtFirstRefresh){$mapEntry=@((Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json).processes|Where-Object name -eq 'map');$mock.itemdbOkAtFirstRefresh=$(if($mapEntry.Count){[string]$mapEntry[0].itemdb_ok}else{'NO_ENTRY'})}}
     return $process
   }
   function Invoke-Entry {

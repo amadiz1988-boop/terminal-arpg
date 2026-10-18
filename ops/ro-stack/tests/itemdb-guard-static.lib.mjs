@@ -26,11 +26,11 @@ export function listCodeFiles(root, { includeTests = false } = {}) {
   return out.sort();
 }
 
-const readText = (root, rel) => fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8');
+export const readText = (root, rel) => fs.readFileSync(path.join(root, ...rel.split('/')), 'utf8');
 
 // Lines of a file with comment-only lines blanked (line numbers stay). Comments describe paths; they never write them.
 const SHELL_EXT = /\.(ps1|psm1|cmd|bat|sh)$/i, JS_EXT = /\.(mjs|cjs|js)$/i;
-function codeLines(text, rel) {
+export function codeLines(text, rel) {
   const comment = JS_EXT.test(rel) ? /^\s*(\/\/|\/\*|\*)/ : /\.(cmd|bat)$/i.test(rel) ? /^\s*(rem\b|::)/i : /^\s*#/;
   return text.split(/\r?\n/).map((l) => (comment.test(l) ? '' : l));
 }

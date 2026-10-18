@@ -58,6 +58,7 @@
     $reg=Get-Content -LiteralPath (Join-Path $runtime 'itemdb-registered.json') -Raw|ConvertFrom-Json
     Require ($reg.origin -ceq 'DEPLOY' -and $reg.chain_sha256 -ceq (Get-MapItemDbChain -RathenaRoot $native).chain_sha256 -and -not (Test-Path -LiteralPath (Join-Path $runtime 'itemdb-pending.json'))) 'registration not promoted from the deploy pending'
     Require ((Audit-Has 'DEPLOY_PENDING_CREATED') -and (Audit-Has 'REGISTRATION_PROMOTED')) 'audit trail incomplete'
+    Require ($mock.itemdbOkAtFirstRefresh -ceq 'False') ('state.json said itemdb_ok='+$mock.itemdbOkAtFirstRefresh+' while the verdict was still pending')
     Require ((Etc-Bytes) -match 'New_707') 'candidate data not on disk'
   }
   Assert-Case 'v3-data-deploy-with-invalid-structure-recovers-old-data (T10b)' {
@@ -66,6 +67,7 @@
     Check-Cleanup;$r=Last-Receipt
     Require ($msg -like 'ITEMDB_*' -and $r.recovery -eq 'OLD_VERSION_READY') ('not recovered: '+$msg+' / '+$r.recovery+' '+$r.recovery_error)
     Require ((Etc-Bytes) -ceq $before -and (Registration-Bytes) -ceq $regBefore -and -not (Test-Path -LiteralPath (Join-Path $runtime 'itemdb-pending.json'))) 'data/registration/pending not restored'
+    Require (-not (Audit-Has 'DEPLOY_PENDING_CREATED')) 'a candidate that failed its own check still produced a DEPLOY pending'
   }
   Assert-Case 'v3-data-deploy-load-count-mismatch-is-refused-by-launcher-and-recovered (T10b)' {
     Reset-Entry;$before=Etc-Bytes;$regBefore=Registration-Bytes;$mock.wrongCountFile='db/re/item_db_etc.yml';$manifest=Candidate-Manifest 4

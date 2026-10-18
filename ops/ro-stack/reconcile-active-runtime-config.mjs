@@ -174,6 +174,13 @@ function verifySourceAuthority(sourceGitSha, sourceBytes, { verifyGit = true, po
   return true;
 }
 
+// The launcher read stack.config.psd1 with Invoke-Expression until G8L-211 (I-41 A1 switched it to Import-PowerShellDataFile so a psd1 can never run code).
+// Both spellings bind the same startup config; the historical receipts were written against the first one.
+export function launcherReadsStartupConfig(launcherText) {
+  return /\$config\s*=\s*Invoke-Expression\s*\(Get-Content\s*\(Join-Path\s+\$scriptRoot\s+'stack\.config\.psd1'\)\s*-Raw\)/.test(launcherText) ||
+    /\$config\s*=\s*Import-PowerShellDataFile\s+-LiteralPath\s+\(Join-Path\s+\$scriptRoot\s+'stack\.config\.psd1'\)/.test(launcherText);
+}
+
 export async function reconcileActiveRuntimeConfig({ root, leaseId, owner, sourceBytes, sourceGitSha,
   adapter, webAdapter, execute = false, verifyGit = true, nativeValid, policy = expected,
   beforeStop = () => {}, pollAttempts = 24, pollDelayMs = 2500 }) {
@@ -207,7 +214,7 @@ export async function reconcileActiveRuntimeConfig({ root, leaseId, owner, sourc
   if (policy.mode === 'M1_V15')
     check(/PERSISTENT_AGENT_M1_SUPPLY_ENABLED\s*=\s*if\s*\(\$config\.PersistentAgentM1SupplyEnabled\)/.test(launcherText),
       'NATIVE_LAUNCHER_M1_PROJECTION_MISSING');
-  check(/\$config\s*=\s*Invoke-Expression\s*\(Get-Content\s*\(Join-Path\s+\$scriptRoot\s+'stack\.config\.psd1'\)\s*-Raw\)/.test(launcherText) &&
+  check(launcherReadsStartupConfig(launcherText) &&
     /Start-Process\s+-FilePath\s+\$path/.test(launcherText) &&
     (policy.mode === 'M1_V15'
       ? /PERSISTENT_AGENT_M1_SUPPLY_ENABLED\s*=\s*if\s*\(\$config\.PersistentAgentM1SupplyEnabled\)/.test(launcherText)

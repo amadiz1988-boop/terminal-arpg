@@ -18,6 +18,8 @@ function Expect-Code([string]$Code,[scriptblock]$Check){
 $roots=[Collections.Generic.List[string]]::new()
 try{
   . (Join-Path $LibraryRoot 'itemdb-guard.lib.ps1')
+  . (Join-Path $LibraryRoot 'restart-map.lib.ps1')
+  . (Join-Path $LibraryRoot 'restart-map-itemdb.lib.ps1')
   $script:identity=$null;$script:clock=$null
   function Resolve-MapSlotIdentity {param([string]$RathenaRoot);return $script:identity}
   function Get-ItemDbNowUtc {if($null -ne $script:clock){return $script:clock};return [datetimeoffset]::UtcNow}
@@ -257,6 +259,23 @@ try{
     $obs=[pscustomobject]@{check=$launch.check;load=$launch.load;slot=$launch.slot;waived=@($launch.waived);override_id=$launch.override_id;n1_suspend_id=$launch.n1_suspend_id;pid=31415;creation_ticks=1}
     $r=Complete-MapItemDbRegistration -Runtime $e.runtime -RathenaRoot $e.rathena -ExePath $e.exe -Origin DEPLOY -Observation $obs
     Require $r.promoted ('DEPLOY promotion failed: '+$r.code)
+  }
+  Case 'T10 restart-map promotes only on the lastlaunch of ITS ticket: another ticket times out softly, the right one promotes' {
+    $e=New-Env -Registered;Add-Items $e 8
+    $slot=Get-MapItemDbSlot -Runtime $e.runtime -Identity $script:identity
+    $check=Test-MapItemDbFiles -RathenaRoot $e.rathena -Slot $slot -ExePath $e.exe -Manifest @{chain_sha256=(Get-MapItemDbChain -RathenaRoot $e.rathena).chain_sha256}
+    New-MapItemDbPendingRecord -Runtime $e.runtime -Check $check -Origin DEPLOY -Receipt 'rcpt' -ApprovedBy 'a' -Reason 'deploy' -ApprovalRef 'rcpt' -ExpiresUtc ([datetimeoffset]::UtcNow.AddMinutes(10))|Out-Null
+    Fake-Holder $e
+    $t=Issue $e
+    $hold=[IO.File]::Open((Join-Path $e.runtime 'lifecycle.lock'),'OpenOrCreate','ReadWrite','None')
+    try{$script:stdoutLines=Good-Lines $e;$script:stderrLines=@();$launch=Launch $e}finally{$hold.Dispose()}
+    Finish $e $launch|Out-Null
+    $regBefore=[IO.File]::ReadAllText((Join-Path $e.runtime 'itemdb-registered.json'))
+    $stale=Complete-RestartDeployPromotion -Runtime $e.runtime -RathenaRoot $e.rathena -ExePath $e.exe -Identity $script:identity -TicketId ('f'*32) -Load $launch.load -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds 1200
+    Require (-not $stale.promoted -and $stale.code -ceq 'PROMOTION_SKIPPED:lastlaunch_timeout') ('a foreign ticket was accepted: '+($stale|ConvertTo-Json -Compress))
+    Require (([IO.File]::ReadAllText((Join-Path $e.runtime 'itemdb-registered.json'))) -ceq $regBefore -and [IO.File]::Exists((Join-Path $e.runtime 'itemdb-pending.json'))) 'a skipped promotion changed the registration or dropped the pending'
+    $ok=Complete-RestartDeployPromotion -Runtime $e.runtime -RathenaRoot $e.rathena -ExePath $e.exe -Identity $script:identity -TicketId $t.ticket_id -Load $launch.load -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds 4000
+    Require ($ok.promoted -and $ok.attempts -eq 1) ('own ticket did not promote: '+($ok|ConvertTo-Json -Compress))
   }
   Case 'T20e ticket carries the waiver restart-map consumed: launcher applies exactly those codes and records a provisional start' {
     $e=New-Env -Registered;Fake-Holder $e
