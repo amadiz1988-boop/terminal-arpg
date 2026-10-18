@@ -1,3 +1,7 @@
+## 2026-10-18 08:41:41 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #81 @ ec4c402be97fac2e8d6b58f290b86912fe752da8
+
+N-STAT：配點／技能／重置改 stat 領域鍵、配點帶數量、結果帶值（重置也帶值）、配點不動 revision 且不覆寫 last_command_id（服務／補給／抵達不被打斷）。真 Native 同 revision 連送 10 點 1→10 成功。審查 rv-n81→fix4→r2→fix5→r3 PASS（85/0、變異 29/29）。部署前提：P-STAT-0（Web #282）先上（DECISIONS A19）。Actions 因額度不跑，以本機輸出把關。
+
 ## 2026-10-18 08:38:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #80 MERGED → 6dcaa8b885c63d7eb1feb646905481bcd6db6aa9
 
 head a8c12c2299540d2f6b060e78a3b3cdacab27a31b（--match-head-commit）。
