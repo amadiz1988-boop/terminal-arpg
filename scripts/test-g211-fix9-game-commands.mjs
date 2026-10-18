@@ -26,6 +26,7 @@ function harness(){
   playCombatSound(){},equipSoundKey:()=>'',setInventory(){},setEquipment(){},equippedItemEntries:()=>[],itemEquipmentEntry:x=>x,authoritativePositionOf:()=>null,
   setItemActionNotice:s=>{node('#itemNotice').textContent=s;notices.push(s);},
   api:(path,options={})=>new Promise((resolve,reject)=>requests.push({path,options,body:JSON.parse(options.body??'{}'),resolve,reject})),
+  resetRemainingSeconds:()=>0,confirmCharacterReset:async()=>true,renderCharacterResetState(){},applyCharacterResetInfo(){},
   refresh:()=>refreshes.push('full'),taskInProgress:()=>false,beginLatencyInteraction:()=>null,completeLatencyInteraction(){},setAfkStatus(){},afkStatusLabel:()=>'',applyAutomationController(){},syncAutomationControls(){},
  };
  c.globalThis=c;runInNewContext(read('item-optimistic.js'),c);runInNewContext(read('state-delta.js'),c);runInNewContext(read('command-tracking.js'),c);runInNewContext(read('state-delta-commands.js'),c);
@@ -72,6 +73,12 @@ test('service_enter registers join before POST and rejects from push without wai
 test('return hub registers original-id join before POST and authoritative arrival wins hung HTTP',async()=>{
  const results=bus(),store=storage(),requests=[];const back=createHubReturn({results,storage:store,newId:()=>id,request:(path,options)=>{requests.push([path,options]);return options?.method==='POST'?new Promise(()=>{}):Promise.resolve({liveStatus:{fresh:true,map:'prontera'}});}});
  let done=false;const work=back.run(7).then(v=>{done=true;return v;});await flush();assert.deepEqual([...results.pending()],[id]);assert.equal(requests[1][1].command,true);results.observe(7,'fields',{map:'g8l_hub',mode:'PERSISTENT_IDLE',rev:8});await flush();assert.equal(done,true);assert.equal((await work).status,'ARRIVED');assert.equal(store.rows.size,0);back.detach();
+});
+test('service parent ownership invalidates full catch after writer replacement, without GET or stale UI',async()=>{
+ const results=bus(),store=storage(),requests=[],events=[];globalThis.StateDelta={commands:results};
+ const previous=globalThis.stateWriter;globalThis.stateWriter={token:()=> 'old'};let rejectPost;
+ const session=new ServiceEntrySession({storage:store,newId:()=>id,update:(...event)=>events.push(event),request:(path,options)=>{requests.push([path,options]);if(path.endsWith('/ownership'))return Promise.resolve({ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:4,agentMode:'PERSISTENT_IDLE'}});return new Promise((_,reject)=>rejectPost=reject);}});
+ try {void session.enter('KAFRA',7,async()=> 'ended');await flush();const count=events.length;globalThis.stateWriter={token:()=> 'new'};rejectPost(Error('late network'));await flush();assert.equal(events.length,count,'old writer catch cannot emit CHECKING/ERROR');assert.equal(requests.length,2);assert.equal(store.rows.size,1);}finally{session.detach();globalThis.stateWriter=previous;}
 });
 test('all current game command POST opt in; non-command defaults remain unchanged',()=>{
  for(const path of ['item-action','status-point','skill-point','character-reset','automation','grind-target','world-map-teleport']){
