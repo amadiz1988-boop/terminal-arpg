@@ -677,3 +677,50 @@ test('fix23 M-1：掛機中先停、停後那一輪追上 → 傳送用停後那
   assert.deepEqual(m.queued, ['stop_farm', 'teleport']);
   assert.deepEqual(positionOf(m), { revision: 5, map: 'pay_fild01' });
 });
+
+// ---- fix23 m-1 (review22 m-1): a CONFIRMED stop is a known result - the body says settled:'ended' with the real reason ------------------
+// settled:'closed' stays for a stop whose result is not known (pending / failed / lookup lost): the page then says the stop is unconfirmed.
+test('fix23 m-1：stop 已確認＋傳送被拒（冷卻）→ settled:ended 帶冷卻碼（停止已確認，頁面顯示真正的原因，不是「結果未定」）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, teleportThrows: cooldown });
+  const out = await edge().send(() => press(m));
+  assert.deepEqual(m.queued, ['stop_farm']);
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.equal(out.payload.settled, 'ended', JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'WORLD_MAP_TELEPORT_COOLDOWN', JSON.stringify(out.payload));
+});
+test('fix23 m-1：stop 已確認＋準備階段失敗（確定死亡）→ settled:ended 帶原因碼', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, afterStopLive: { hp: 0, runtimePhase: 'DEATH_WAIT' }, teleportThrows: () => new Error('unreachable') });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.settled, 'ended', JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT', JSON.stringify(out.payload));
+  assert.equal(out.payload.admission, undefined);
+});
+test('fix23 m-1：收據 CONFIRMED 但 stop 的列這時讀不到 → 仍然是已確認（settled:ended）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, hideStopRow: true, teleportThrows: cooldown });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.settled, 'ended', JSON.stringify(out.payload));
+});
+for (const [label, opts] of [['stop 失敗（FAILED）', { stopStatus: 'FAILED', stopReason: 'agent_quarantined' }], ['stop 取消（CANCELLED）', { stopStatus: 'CANCELLED', stopReason: 'x' }],
+  ['stop 送出後等不到收據（PENDING）', { stopStatus: 'PENDING', stopReason: null }]]) {
+  test(`fix23 m-1：${label} — 停止是否生效不明 → 仍是 settled:closed，不標 refused`, async () => {
+    const m = manual({ controller: { agentMode: 'AUTO_FARM' }, ...opts, teleportThrows: () => new Error('unreachable') });
+    const out = await edge().send(() => press(m));
+    assert.equal(out.payload.settled, 'closed', JSON.stringify(out.payload));
+    assert.equal(out.payload.admission, undefined);
+  });
+}
+
+// ---- fix23 m-2 (review22 m-2): a Native supply-policy command was sent before the refusal -> never marked refused ---------------------------
+test('fix23 m-2：傳送被拒前已送出供給設定指令（manualTravelWrote）→ 不標 refused，回應 settled:ended 帶原因碼', async () => {
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, teleportThrows: () => Object.assign(cooldown(), { manualTravelWrote: true }) });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.notEqual(out.admissionVerdict, 'refused');
+  assert.equal(out.payload.settled, 'ended', JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'WORLD_MAP_TELEPORT_COOLDOWN');
+});
+test('fix23 m-2：同樣的拒絕沒有寫入標記 → 仍然標 refused（對照，沒有放寬）', async () => {
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, teleportThrows: cooldown });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+});

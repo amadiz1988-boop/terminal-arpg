@@ -91,7 +91,9 @@ test('fix22 M-c：訊息是變數的 refused 點都在 KNOWN_DYNAMIC 裡（新�
 // W2 fix23 (review22 M-2, DECISIONS 2026-10-19「review21 的三個 major」M-c): the scan reaches the classes review22 found it missed -
 // gacha-transaction's fail() with a variable code, item-action-admission's attribute mark (`error.admission = 'refused'`) - and the
 // json-body marks of dashboard.mjs whatever their error is. Each class is counted against an independent regex, like the HttpError one.
-const sourceOf = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+// the same text the scanner reads (the self-test below points GACHA_SRC / ITEM_ACTION_SRC at a mutant)
+const overrides = { 'ops/ro-stack/gacha-transaction.mjs': process.env.GACHA_SRC, 'ops/ro-stack/item-action-admission.mjs': process.env.ITEM_ACTION_SRC };
+const sourceOf = (path) => readFileSync(overrides[path] ?? new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const withoutComments = (text) => text.split('\n').map((line) => line.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 const sitesOf = (marker) => refusedSites().filter((site) => site.marker === marker);
 
