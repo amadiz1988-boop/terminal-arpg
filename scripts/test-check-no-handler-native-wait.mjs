@@ -1,5 +1,5 @@
 // G8L-211 P-ASYNC-1 F136 (design v3.2 §3 allowlist rules, §7.2 batch 1; review rv-276 MAJOR-1): the handler Native-wait
-// guard follows values on the AST, so a wait reached from a request handler is a row however it is written. Table 1 is
+// static guard follows resolvable AST values; opaque execution belongs to runtime (DECISIONS 65-68). Table 1 is
 // every bypass the review found plus the variants around them, each on a small fixture tree; table 2 is the same on the
 // real tree (the existing wrappers called from a new route); then the allowlist rules and the pins of the guard itself.
 // Offline: in-memory trees only. No Dashboard, SQL or runtime.
@@ -7,11 +7,16 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import nodeTest from 'node:test';
+
+// Runtime tests import these fixtures without starting this memory-heavy static suite.
+const isEntry = process.argv[1] && fileURLToPath(import.meta.url).replaceAll('\\', '/').toLowerCase()
+  === process.argv[1].replaceAll('\\', '/').toLowerCase();
+const test = isEntry ? nodeTest : () => {};
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const script = fileURLToPath(new URL('./check-no-handler-native-wait.mjs', import.meta.url));
-const guard = await import('./check-no-handler-native-wait.mjs').catch(() => null);
+const guard = isEntry ? await import('./check-no-handler-native-wait.mjs').catch(() => null) : null;
 const allowlist = () => JSON.parse(readFileSync(new URL('./handler-native-wait-allowlist.json', import.meta.url), 'utf8'));
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
@@ -26,23 +31,26 @@ const edit = (files, path, change) => files.map(file => file.path === path ? { .
 const DASH = 'ops/ro-stack/dashboard.mjs';
 const RESCUE = 'ops/ro-stack/dashboard/admin-rescue.mjs';
 
-// ---- table 1: fixture trees (the two seeds, one handler, optional extra modules) ----
+// ---- table 1: fixture trees (the three seeds, one handler, optional extra modules) ----
 const SEEDS = {
   'ops/ro-stack/persistent-agent/stat-command-queue.mjs':
     "export async function waitForCommandResult(deps, account, charId, commandId) { return { status: 'CONFIRMED', commandId }; }\nexport function plain() { return 1; }\n",
   'ops/ro-stack/persistent-agent/await-live-revision.mjs':
     'export function awaitLiveRevision(relay, charId, revision) { return Promise.resolve(Boolean(relay && charId && revision)); }\n',
+  'ops/ro-stack/persistent-agent/command-wakeup.mjs':
+    'export function createCommandResultWakeReceiver() { function subscribe() { function wait() { return Promise.resolve(true); } return { wait }; } return { subscribe }; }\n',
 };
 const SERVER = 'ops/ro-stack/fixture-server.mjs';
 const NS = "import * as q from './persistent-agent/stat-command-queue.mjs';";
 const SETTLE = { top: "import { settle } from './fixture-settle.mjs';", body: '  await settle({}, 1, 2, "c");' };
 const HELPER = 'ops/ro-stack/fixture-helper.mjs';
 const WAIT_IMPORT = "import { waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';";
-function fixture({ top = '', body = '', extra = {}, register = 'createServer((request, response) => handle(request, response));' }) {
+export function fixture({ top = '', body = '', extra = {}, register = 'createServer((request, response) => handle(request, response));' }) {
   const server = [
     "import { createServer } from 'node:http';",
     "import { waitForCommandResult, plain } from './persistent-agent/stat-command-queue.mjs';",
     "import { awaitLiveRevision } from './persistent-agent/await-live-revision.mjs';",
+    "import { createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';",
     top,
     'async function handle(request, response) {',
     '  const deps = request.deps, flag = request.flag, name = request.name, noop = () => null;',
@@ -57,7 +65,7 @@ function fixture({ top = '', body = '', extra = {}, register = 'createServer((re
 const unexpectedSites = files => result(files, { entries: [] }).unexpected.map(site => site.site);
 
 const S = 'ops/ro-stack/fixture-server\\.mjs::';
-const BYPASSES = [
+const LEGACY_BYPASSES = [
   ['direct call (the one the regex guard saw)', { body: '  await waitForCommandResult({}, 1, 2, "c");' }, [`${S}handle::call:waitForCommandResult$`]],
   ['optional call ?.()', { body: '  await waitForCommandResult?.({}, 1, 2, "c");' }, [`${S}handle::call:waitForCommandResult$`]],
   ['.call', { body: '  await waitForCommandResult.call(null, {}, 1, 2, "c");' }, [`${S}handle::call:waitForCommandResult$`]],
@@ -149,6 +157,14 @@ const BYPASSES = [
     [`${S}handle::call:waitForCommandResult$`]],
   ['handler that cannot be resolved (fails closed)', { register: 'createServer(globalThis.handlerFor());' }, [`${S}\\(top\\)::dynamic:createServer\\(handler\\)$`]],
 ];
+// Preserve original specs and old expected rows for runtime migration; do not discard hard cases.
+const OPAQUE_BYPASS_LABELS = new Set([
+  'renamed destructuring of an unknown deps object',
+  'eval (not statically known: fails closed)', 'new Function (fails closed)',
+  'dynamic import of a computed path (fails closed)', 'computed member of an unknown object (fails closed)',
+  'call of an unknown call result (fails closed)', 'handler that cannot be resolved (fails closed)',
+]);
+const BYPASSES = LEGACY_BYPASSES.filter(([label]) => !OPAQUE_BYPASS_LABELS.has(label));
 const CONTROLS = [
   ['comments, strings, templates and regexes', { body: "  // await waitForCommandResult()\n  /* awaitLiveRevision() */\n  const a = 'waitForCommandResult(1)', b = `awaitLiveRevision(${1})`, re = /waitForCommandResult\\(/;\n  void [a, b, re];" }],
   ['plain calls and unrelated members', { body: '  plain();\n  response.setHeader("x", "y");\n  await deps.other(1);\n  const o = { run: () => 1 };\n  o.run();' }],
@@ -158,7 +174,7 @@ const CONTROLS = [
   ['typeof and comparisons of a wait are not calls', { body: '  if (typeof waitForCommandResult !== "function" || waitForCommandResult === noop) return;' }],
 ];
 
-test('table 1: every bypass of the review and its variants is a row (fixture trees)', () => {
+test('table 1: every resolvable direct or indirect wait is a row (fixture trees)', () => {
   assert.ok(guard, 'scripts/check-no-handler-native-wait.mjs exists');
   const misses = [];
   for (const [label, spec, expected] of BYPASSES) {
@@ -172,6 +188,25 @@ test('table 1 controls: code that does not wait from a handler is no row', () =>
   assert.ok(guard);
   const found = CONTROLS.map(([label, spec]) => [label, unexpectedSites(fixture(spec))]).filter(([, sites]) => sites.length);
   assert.deepEqual(found, []);
+});
+
+test('receiver identity: injection or a store never taints every unrelated property with that spelling', () => {
+  const specs = [
+    { top: 'function execute({ run }) { return run(); }\nasync function background() { await execute({ run: waitForCommandResult }); }', body: 'await deps.run();' },
+    { top: 'const worker = {}; worker.run = waitForCommandResult;', body: 'await deps.run();' },
+    { body: 'await deps.waitForCommandResult(); await deps.awaitLiveRevision(); await deps.wait();' },
+    { top: 'const worker = {}; worker.run = waitForCommandResult;', body: 'const local = { run: plain }; await local.run();' },
+  ];
+  for (const spec of specs) assert.deepEqual(unexpectedSites(fixture(spec)), [], JSON.stringify(spec));
+});
+
+test('receiver identity: a known injected wait does not contaminate an unrelated callback target', () => {
+  const sites = unexpectedSites(fixture({
+    top: 'function execute({ run }) { return run(); }',
+    body: 'await execute({ run: waitForCommandResult }); await deps.run();',
+  }));
+  assert.ok(sites.some(site => /execute::call:run$/.test(site)), sites.join('\n'));
+  assert.ok(!sites.some(site => /call:deps\.run$/.test(site)), sites.join('\n'));
 });
 
 // ---- table 2: the real tree, a new route calling what already waits ----
@@ -210,13 +245,10 @@ test('table 2: one more farm.waitCommand( (W injected into admin-rescue) is a ne
   assert.match(sites[0], /admin-rescue\.mjs::.*::call:farm\.waitCommand$/);
 });
 
-// ---- table 3 (review rv-276-r2 MAJOR-1 / MINOR-1): computed keys resolve, and what cannot be resolved fails closed ----
-// A computed key that is a constant resolves to its name; one that is not makes the member match every name. A value the
-// flow cannot know (a catch binding, the result of an unknown call, a member under an unknown key, a thrown value) is
-// never "known empty": calling it is a dynamic row, and a value that carries a wait (a function returning one, an object
-// holding one) is a row wherever it is handed on, thrown or stored. eval, Function and vm are recognised by value.
+// ---- table 3: retain rv-276-r2 cases, split resolvable flow from opaque execution (DECISIONS 65-68) ----
+// Constant keys and finite targets on a closed table resolve. Truly unknown values belong to runtime.
 const RESCUE_HELPER = (body) => ({ [HELPER]: `export async function handleRescue(deps) { ${body} }\n` });
-const FAIL_CLOSED = [
+const LEGACY_FAIL_CLOSED = [
   // computed keys (review U, U2-U5 and variants)
   ['U computed key from a const', { body: "  const K = 'go'; const o = { [K]: waitForCommandResult };\n  await o.go();" }, [`${S}handle::call:o\\.go$`]],
   ['U2 dispatch table with computed keys, unknown key', { top: "const STOP = 'stop', START = 'start';",
@@ -285,8 +317,26 @@ const FAIL_CLOSED = [
   ['eval in a module without any wait, reached from the handler (code can import anything)', { top: "import { runCode } from './fixture-helper.mjs';",
     body: "  await runCode('1');", extra: { [HELPER]: 'export function runCode(s) { return eval(s); }\n' } }, ['fixture-helper\\.mjs::runCode::dynamic:eval$']],
 ];
-// The gate of the principle: an unresolvable call fails closed when its module or its import graph has a wait. A module
-// that neither has nor imports one can only receive a wait through a call argument or a store, which is a row there.
+const OPAQUE_FLOW_LABELS = new Set([
+  'U4 computed key from an unknown value, computed call', 'U5 Symbol key',
+  'class instance method under an unknown key, called through this[k]', 'class static method under a Symbol key',
+  'an object with a wait under an unknown key handed to another module', 'member stored under an unknown key',
+  'D catch binding of a thrown wait', 'catch binding destructured',
+  'thrown in a helper, called from the catch binding in the handler', 'Promise.reject of the wait',
+  'thunk returning a factory of the wait, handed to a timer',
+  'object method returning the wait, handed to an unknown member',
+  'indirect reference: member under an unknown key of an unknown object',
+  'indirect reference: result of an unknown call', 'indirect reference: awaited result of an unknown call',
+  'indirect reference: alias of an alias of an unknown call result',
+  'indirect reference in a helper module that imports a wait',
+  'E aliased eval', 'F globalThis.eval', 'G vm.runInThisContext', 'vm named import under another name',
+  'vm.Script then runInThisContext', 'S aliased Function constructor',
+  'Function through a function constructor property', 'H createRequire',
+  'createRequire through the module namespace',
+  'eval in a module without any wait, reached from the handler (code can import anything)',
+]);
+const RESOLVABLE_FLOW = LEGACY_FAIL_CLOSED.filter(([label]) => !OPAQUE_FLOW_LABELS.has(label))
+  .map(([label, spec, expected]) => [label, spec, expected.map(pattern => pattern.replace('::dynamic:', '::call:'))]);
 const FAIL_CLOSED_CONTROLS = [
   ['indirect call in a module with no wait in its import graph, handed nothing that waits', { top: "import { viaGet } from './fixture-helper.mjs';",
     body: '  await viaGet(noop);', extra: { [HELPER]: 'export function viaGet(get) { const f = get(); return f(); }\n' } }],
@@ -295,17 +345,17 @@ const FAIL_CLOSED_CONTROLS = [
   ['a thrown error that is not a wait', { body: "  try { throw new Error('x'); } catch (e) { response.setHeader('x', String(e)); }" }],
 ];
 
-test('table 3: computed keys and every value the flow cannot know fail closed (fixture trees)', () => {
+test('table 3: constant keys and resolvable callback/factory targets stay covered (fixture trees)', () => {
   assert.ok(guard);
   const misses = [];
-  for (const [label, spec, expected] of FAIL_CLOSED) {
+  for (const [label, spec, expected] of RESOLVABLE_FLOW) {
     const sites = unexpectedSites(fixture(spec));
     for (const pattern of expected) if (!sites.some(site => new RegExp(pattern).test(site))) misses.push(`${label}: no row ${pattern} in [${sites.join(' | ')}]`);
   }
   assert.deepEqual(misses, []);
 });
 
-test('table 3 controls: a module with no wait in its import graph, closed tables and plain values are no row', () => {
+test('table 3 controls: closed tables and plain values are no row', () => {
   assert.ok(guard);
   const found = FAIL_CLOSED_CONTROLS.map(([label, spec]) => [label, unexpectedSites(fixture(spec))]).filter(([, sites]) => sites.length);
   assert.deepEqual(found, []);
@@ -313,7 +363,7 @@ test('table 3 controls: a module with no wait in its import graph, closed tables
 
 // Real tree (review R1-R4 and the hand-made waits around the two seeds: the result-wake subscription and a promise that
 // resolves on a relay / result-wake event).
-const REAL_FAIL_CLOSED = [
+const LEGACY_REAL_FAIL_CLOSED = [
   ['R1 the result-wake primitive: subscribe().wait()', 'const sub = persistentAgentResultWake.subscribe(2); await sub.wait(12000); sub.close();', `${R}call:sub\\.wait$`],
   ['R1 the same, chained', 'await persistentAgentResultWake.subscribe(2).wait(12000);', `${R}call:persistentAgentResultWake\\.subscribe\\(2\\)\\.wait$`],
   ['a promise resolved by a relay event (hand-made live-revision wait)',
@@ -325,19 +375,19 @@ const REAL_FAIL_CLOSED = [
   ['dispatch table with computed keys', 'const table = { ["stop"]: queueCanaryAutomation }; await table[url.searchParams.get("a")](account, null, {});',
     `${R}call:table\\[url\\.searchParams\\.get\\("a"\\)\\]$`],
 ];
-test('table 3: the real tree, the review cases and the hand-made waits around the seeds are new rows', () => {
+const REAL_RESOLVABLE = LEGACY_REAL_FAIL_CLOSED.filter(([label]) => label !== 'R4 catch binding');
+test('table 3: the real tree, resolvable cases and hand-made waits around the seeds are new rows', () => {
   assert.ok(guard);
   const misses = [];
-  for (const [label, statement, pattern] of REAL_FAIL_CLOSED) {
+  for (const [label, statement, pattern] of REAL_RESOLVABLE) {
     const sites = result(edit(tree(), DASH, intoKafra(statement))).unexpected.map(site => site.site);
     if (!sites.some(site => new RegExp(pattern).test(site))) misses.push(`${label}: no row ${pattern} in [${sites.join(' | ')}]`);
   }
   assert.deepEqual(misses, []);
 });
 
-// ---- table 4: UNKNOWN is not an exemption from the dispatch's fail-closed rule ----
-// These calls need their own dynamic row even if no waiting value was visibly passed at this callsite.
-// The module imports the wait seeds; absence of a proven target must not be interpreted as safety.
+// ---- table 4: UNKNOWN belongs to runtime even when its module imports a wait ----
+// The original opaque cases and old expected rows are kept for executable runtime tests.
 const OPAQUE_TARGETS = [
   ['opaque callback parameter', 'function invoke(callback) { return callback(); }', 'await invoke(request.callback);', 'invoke::dynamic:callback$'],
   ['optional opaque callback', 'function invoke(callback) { return callback?.(); }', 'await invoke(request.callback);', 'invoke::dynamic:callback$'],
@@ -350,37 +400,98 @@ const OPAQUE_TARGETS = [
   ['destructured callback', 'function invoke({ callback }) { return callback(); }', 'await invoke(request.deps);', 'invoke::dynamic:callback$'],
   ['opaque callback in dispatch table', '', 'const table = { go: deps.go }; await table[name]();', 'handle::dynamic:table\\[name\\]$'],
 ];
-test('table 4: every opaque target in a wait-importing module fails closed', () => {
-  const misses = [];
-  for (const [label, top, body, expected] of OPAQUE_TARGETS) {
-    const sites = unexpectedSites(fixture({ top, body }));
-    if (!sites.some(site => new RegExp(`${S}${expected}`).test(site))) misses.push(`${label}: missing ${expected}`);
+const RUNTIME_INPUTS = Object.freeze({
+  name: 'go', flag: true,
+  depsFunctions: { waitForCommandResult: 'seed', go: 'seed', wait: 'seed', pick: 'returnSeed', load: 'loadSeed', get: 'returnSeed', run: 'invokeGetter' },
+  requestCallback: 'seed', requestDepsCallback: 'seed',
+  globalFunctions: { waitForCommandResult: 'seed', opaqueCallback: 'seed', handlerFor: 'returnWaitHandler' },
+});
+function runtimeCase(row) {
+  const out = { ...row, inputs: RUNTIME_INPUTS, expectedWait: true };
+  if (row.label === 'dynamic import of a computed path (fails closed)') {
+    out.inputs = { ...RUNTIME_INPUTS, name: './fixture-dynamic.mjs' };
+    out.runtimeSpec = { ...row.spec, extra: { 'ops/ro-stack/fixture-dynamic.mjs': `${WAIT_IMPORT}\nexport const go = waitForCommandResult;\n` } };
   }
-  assert.deepEqual(misses, []);
+  if (row.label === 'createRequire through the module namespace') {
+    out.runtimeSpec = { ...row.spec, extra: { 'ops/ro-stack/fixture-cjs.cjs':
+      "const q = require('./persistent-agent/stat-command-queue.mjs');\nexports.settle = (x) => q.waitForCommandResult({}, 1, 2, x);\n" } };
+  }
+  if (row.kind === 'real') out.runtimeSpec = {
+    top: 'const queueCanaryAutomation = waitForCommandResult;',
+    body: 'try { throw queueCanaryAutomation; } catch (e) { await e({}, 1, 2, "c"); }',
+  };
+  if (row.label === 'handler that cannot be resolved (fails closed)') out.runtimeSpec = {
+    ...row.spec, body: '  await waitForCommandResult({}, 1, 2, "c");',
+  };
+  if (['thunk returning a factory of the wait, handed to a timer', 'S aliased Function constructor',
+    'Function through a function constructor property',
+    'eval in a module without any wait, reached from the handler (code can import anything)'].includes(row.label)) out.expectedWait = false;
+  if (row.label === 'uninitialised variable') {
+    out.expectedWait = false;
+    out.expectedError = 'TypeError';
+    out.variants = [{ label: 'runtime-initialised opaque variable', expectedWait: true,
+      spec: { body: 'let f = request.callback; await f();' }, inputs: RUNTIME_INPUTS }];
+  }
+  return out;
+}
+export const RUNTIME_NATIVE_WAIT_CASES = Object.freeze([
+  ...LEGACY_BYPASSES.filter(([label]) => OPAQUE_BYPASS_LABELS.has(label))
+    .map(([label, spec, legacyExpected]) => ({ kind: 'fixture', label, spec, legacyExpected })),
+  ...LEGACY_FAIL_CLOSED.filter(([label]) => OPAQUE_FLOW_LABELS.has(label))
+    .map(([label, spec, legacyExpected]) => ({ kind: 'fixture', label, spec, legacyExpected })),
+  ...LEGACY_REAL_FAIL_CLOSED.filter(([label]) => label === 'R4 catch binding')
+    .map(([label, statement, expected]) => ({ kind: 'real', label, statement, legacyExpected: [expected] })),
+  ...OPAQUE_TARGETS.map(([label, top, body, expected]) => ({
+    kind: 'opaque', label, spec: { top, body }, legacyExpected: [`${S}${expected}`],
+  })),
+].map(runtimeCase));
+
+test('table 4: opaque execution is not a static violation; old cases are exported for runtime', () => {
+  const found = RUNTIME_NATIVE_WAIT_CASES.filter(row => row.kind !== 'real')
+    .map(({ label, spec }) => [label, unexpectedSites(fixture(spec))]).filter(([, sites]) => sites.length);
+  assert.deepEqual(found, []);
+  const realCatch = RUNTIME_NATIVE_WAIT_CASES.find(row => row.kind === 'real');
+  assert.deepEqual(result(edit(tree(), DASH, intoKafra(realCatch.statement))).unexpected, []);
+  assert.equal(RUNTIME_NATIVE_WAIT_CASES.length,
+    OPAQUE_BYPASS_LABELS.size + OPAQUE_FLOW_LABELS.size + OPAQUE_TARGETS.length + 1,
+    'every migrated case stays available to the runtime suite');
 });
 
 // ---- review rv-276-r2 MINOR-2: a row is one call, not a count of equal texts in a scope ----
 const RESET_STOP_WAIT = '      const stopped = await waitForResetCommand(account, charId, stop.commandId);\n';
 const RESET_PRIOR_WAIT = '      return { command: await waitForResetCommand(account, charId, commandId),\n';
 const RESET_COMMAND = '    const command = await queueOwnershipCommand(account, charId, {\n';
+function editReset(text, change) {
+  const marker = 'async function queueCharacterReset(account, type, commandId) {';
+  const start = text.indexOf(marker);
+  assert.ok(start >= 0 && text.indexOf(marker, start + marker.length) < 0, 'unique queueCharacterReset');
+  const end = text.indexOf('\nasync function ', start + marker.length);
+  assert.ok(end > start, 'next top-level async function bounds reset mutation');
+  const before = text.slice(start, end);
+  const changed = change(before);
+  assert.notEqual(changed, before, 'reset mutation changes the intended function');
+  return text.slice(0, start) + changed + text.slice(end);
+}
+const replaceOnce = (text, from, to) => {
+  assert.equal(text.split(from).length - 1, 1, `unique mutation anchor: ${from.trim()}`);
+  return text.replace(from, to);
+};
 test('review MINOR-2: removing one wait and adding another in the same scope is one new row and one stale row', () => {
   assert.ok(guard);
-  const swap = edit(tree(), DASH, text => {
-    assert.ok(text.includes(RESET_STOP_WAIT) && text.includes(RESET_COMMAND));
-    return text.replace(RESET_STOP_WAIT, "      const stopped = { status: 'CONFIRMED' };\n")
-      .replace(RESET_COMMAND, `    await waitForResetCommand(account, charId, state.revision);\n${RESET_COMMAND}`);
-  });
+  const swap = edit(tree(), DASH, text => editReset(text, reset => {
+    const removed = replaceOnce(reset, RESET_STOP_WAIT, "      const stopped = { status: 'CONFIRMED' };\n");
+    return replaceOnce(removed, RESET_COMMAND, `    await waitForResetCommand(account, charId, state.revision);\n${RESET_COMMAND}`);
+  }));
   const outcome = result(swap);
   assert.deepEqual(outcome.unexpected.map(site => site.site), [`${DASH}::queueCharacterReset::call:waitForResetCommand`]);
   assert.deepEqual(outcome.stale.map(row => row.site), [`${DASH}::queueCharacterReset::call:waitForResetCommand`]);
 });
 test('review MINOR-2: the same call text moved into another branch is one new row and one stale row', () => {
   assert.ok(guard);
-  const moved = edit(tree(), DASH, text => {
-    assert.ok(text.includes(RESET_PRIOR_WAIT) && text.includes(RESET_COMMAND));
-    return text.replace(RESET_PRIOR_WAIT, '      return { command: prior,\n')
-      .replace(RESET_COMMAND, `    if (state.revision) await waitForResetCommand(account, charId, commandId);\n${RESET_COMMAND}`);
-  });
+  const moved = edit(tree(), DASH, text => editReset(text, reset => {
+    const removed = replaceOnce(reset, RESET_PRIOR_WAIT, '      return { command: prior,\n');
+    return replaceOnce(removed, RESET_COMMAND, `    if (state.revision) await waitForResetCommand(account, charId, commandId);\n${RESET_COMMAND}`);
+  }));
   const outcome = result(moved);
   assert.equal(outcome.unexpected.length, 1, outcome.unexpected.map(site => `${site.site} ${site.at}`).join('\n'));
   assert.equal(outcome.stale.length, 1, outcome.stale.map(row => `${row.site} ${row.at}`).join('\n'));
@@ -390,6 +501,37 @@ test('review MINOR-2: every allowlist row names one call (no two rows share site
   const keys = allowlist().entries.map(row => `${row.site}|${row.at}`);
   assert.ok(allowlist().entries.every(row => typeof row.at === 'string'), 'every row has its position text');
   assert.equal(new Set(keys).size, keys.length);
+});
+
+test('runtime permits: only the exact context import is transparent to site/scope/at identity', () => {
+  const contextPath = 'ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+  const contextSource = 'export function withLegacyHandlerNativeWaitPermit(site, at, kind, callback) { return callback(); }\n';
+  const direct = analyze(fixture({ body: 'await waitForCommandResult({}, 1, 2, "c");' })).sites;
+  const wrapped = analyze(fixture({
+    top: "import { withLegacyHandlerNativeWaitPermit as permit } from './persistent-agent/handler-native-wait-context.mjs';",
+    body: 'await permit("legacy-site", "legacy-at", "WCR", () => waitForCommandResult({}, 1, 2, "c"));',
+    extra: { [contextPath]: contextSource },
+  })).sites;
+  const identities = sites => sites.map(({ site, at }) => ({ site, at }));
+  assert.deepEqual(identities(wrapped), identities(direct), 'permit does not add a call/pass row or change the wrapped call identity');
+  const fake = unexpectedSites(fixture({
+    top: "import { withLegacyHandlerNativeWaitPermit as permit } from './fixture-helper.mjs';",
+    body: 'await permit("legacy-site", "legacy-at", "WCR", () => plain());',
+    extra: { [HELPER]: `${WAIT_IMPORT}\nexport function withLegacyHandlerNativeWaitPermit() { return waitForCommandResult(); }\n` },
+  }));
+  assert.ok(fake.some(site => /handle::call:permit$/.test(site)), 'a lookalike imported elsewhere is an ordinary known waiting helper');
+});
+
+test('allowlist only shrinks: position migration is allowed, site/removal batch/reason migration is not', () => {
+  const original = { site: `${SERVER}::handle::call:waitForCommandResult`, at: '(old)', removeIn: 'P-ASYNC-6', why: 'legacy wait' };
+  const base = { entries: [original] };
+  const migrated = { ...original, at: '(new identity format)' };
+  const analysis = { sites: [{ site: original.site, at: migrated.at }], missingSeeds: [] };
+  assert.deepEqual(clean(checkWith(analysis, { entries: [migrated] }, { base })), NONE);
+  for (const changed of [{ site: `${original.site}-new` }, { removeIn: 'P-STAT' }, { why: 'new exemption' }]) {
+    assert.equal(checkWith(analysis, { entries: [{ ...migrated, ...changed }] }, { base }).loosened.length, 1);
+  }
+  assert.ok(allowlist().entries.length <= 54, 'the original 54 exceptions cannot grow');
 });
 
 // ---- the allowlist ----
@@ -491,7 +633,8 @@ test('pins: wait names, seeds, scan roots, skipped directories, handler events a
   assert.ok(guard);
   assert.deepEqual([...guard.WAIT_NAMES], ['waitForResetCommand', 'awaitLiveRevision', 'waitForCommandResult']);
   assert.deepEqual([...guard.WAIT_SEEDS], ['ops/ro-stack/persistent-agent/stat-command-queue.mjs#waitForCommandResult',
-    'ops/ro-stack/persistent-agent/await-live-revision.mjs#awaitLiveRevision']);
+    'ops/ro-stack/persistent-agent/await-live-revision.mjs#awaitLiveRevision',
+    'ops/ro-stack/persistent-agent/command-wakeup.mjs#createCommandResultWakeReceiver>subscribe>wait']);
   assert.deepEqual([...guard.SCAN_ROOTS], ['ops/ro-stack']);
   assert.deepEqual([...guard.SKIP_DIRS], ['node_modules', 'poc', 'tests', 'vendor']);
   assert.deepEqual([...guard.ROOT_EVENTS], ['request', 'checkContinue', 'checkExpectation', 'connect', 'upgrade']);
