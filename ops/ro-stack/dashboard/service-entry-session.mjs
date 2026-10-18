@@ -163,7 +163,7 @@ export class ServiceEntrySession {
           // transport failures retain the ID and are reconciled by GET on retry.
           // A rate limiter can reject a duplicate while the original request
           // is still being admitted. Keep its ID until receipt/404 reconciliation.
-          if (current() && [403,409,422].includes(error.status) && error.message !== 'idempotency_conflict') this.storage.removeItem(key(charId));
+          if (current() && commandAdmissionRefused(error) && error.message !== 'idempotency_conflict') this.storage.removeItem(key(charId));
           throw error;
         }
       }
@@ -178,10 +178,17 @@ export class ServiceEntrySession {
             if (!current() || error.status !== 404 || settled) throw error;
             if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
             const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
-            result = await postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {
-              method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)},
-              {charId, commandId: intent.commandId, signal: lifecycle.signal, isCurrent: current,
-                onDeadline: () => { if (current()) this.emit('CHECKING'); }});
+            try {
+              result = await postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {
+                method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)},
+                {charId, commandId: intent.commandId, signal: lifecycle.signal, isCurrent: current,
+                  onDeadline: () => { if (current()) this.emit('CHECKING'); }});
+            } catch (replayError) {
+              // W2 fix11 M2: the same rule as the first POST. A replay the server refused stored nothing, so the old key must not
+              // outlive it (it would replay the same stale revision on every later entry); an unknown answer keeps the ID.
+              if (current() && commandAdmissionRefused(replayError) && replayError.message !== 'idempotency_conflict') this.storage.removeItem(key(charId));
+              throw replayError;
+            }
           }
         }
         // G8L-211 W2-B C1 (指令結果推送合約 v0.4 §6, P1/P2): the result is the POST/GET row or the pushed command frame; readiness is

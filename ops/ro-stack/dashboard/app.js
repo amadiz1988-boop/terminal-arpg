@@ -1550,7 +1550,7 @@ const api = async (url, options = {}) => {
   let r, commandResponseText, commandAcceptanceUnknown = false;
   try {
     if (commandRequest) {
-      const {requestCommandResponseJson} = await import('/command-post.mjs?v=g211-w2-fix10');
+      const {requestCommandResponseJson} = await import('/command-post.mjs?v=g211-w2-fix11');
       const received = await requestCommandResponseJson(fetch, url, {...requestOptions,
         timeoutMs: timeoutMs || 12000, decode: 'text', isCurrent: commandCurrent});
       r = received.response; commandResponseText = received.data; commandAcceptanceUnknown = received.acceptanceUnknown === true;
@@ -5242,7 +5242,7 @@ function commandReplayClient() {
   return (commandReplayClient.value ??= delta.createCommandReplay({
     bus: delta.commands, charId: () => Number(lastState?.character?.charId),
     read: async (charId, commandId, {signal} = {}) => {
-      const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix10');
+      const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix11');
       const {response, data} = await readResponseJson(fetch, `/api/ro/agents/${charId}/ownership/commands/${commandId}`, {signal, cache: 'no-store', credentials: 'same-origin'});
       if (!response.ok) throw Object.assign(new Error('COMMAND_READ_FAILED'), {status: response.status, retryAfterMs: globalThis.StateDelta.retryAfterMs(response.headers.get('retry-after'))});
       return data.command ?? null;
@@ -8682,7 +8682,7 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
     check();
   });
   signal.throwIfAborted();
-  const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix10');
+  const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix11');
   if (!current()) throw new Error('COMMAND_SCOPE_STALE');
   const {response, data: state} = await readResponseJson(fetch, '/api/farm-map-availability', {cache: 'no-store', signal, isCurrent: current});
   if (!response.ok) throw new Error('伺服器尚未確認傳送，請查看角色目前地圖');
@@ -10666,7 +10666,7 @@ function rejectAppCommand(error, commandId, charId) {
   if (error.acceptanceUnknown) return false;
   if (globalThis.CommandTracking.commandAdmissionRefused(error)) {
     bus.deliver({command: {commandId, charId, status: 'REJECTED',
-      reasonCode: error.code ?? error.data?.code ?? error.payload?.code ?? 'command_rejected'}});
+      reasonCode: error.code ?? error.data?.code ?? error.payload?.code ?? 'command_rejected', reasonText: error.message}});
     return true;
   }
   return false;
@@ -10691,7 +10691,7 @@ function skillRefusalText(row) {
   return known ?? ({ insufficient_skill_points: '技能點數不足', insufficient_points: '技能點數不足',
     skill_max_level: '這個技能已達等級上限', skill_cap_reached: '這個技能已達等級上限',
     skill_not_available: '目前無法學習這個技能', skill_prerequisite_not_met: '尚未符合技能學習條件',
-  })[code.toLowerCase()] ?? '伺服器拒絕了這次技能配點';
+  })[code.toLowerCase()] ?? globalThis.StateDelta.serverReasonText(row) ?? '伺服器拒絕了這次技能配點';
 }
 function trackStatIntent(intent, deadlineMs = 15_000) {
   if (intent.observing || intent.closed || intent.confirmed) return;

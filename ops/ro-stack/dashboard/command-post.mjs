@@ -18,8 +18,9 @@ export async function requestCommandResponseJson(fetchImpl, url, options = {}) {
     const headers = retry > 0 ? marked() : request.headers;
     return requestResponseJson(fetchImpl, url, {...request, ...(headers ? {headers} : {}), signal: active, isCurrent, setTimer, clearTimer});
   }, {commandId, signal, isCurrent, random, setTimer, clearTimer});
-  // A later refusal says nothing about an earlier POST whose acknowledgement was lost.
-  return attempts > 1 && !received.response.ok ? {...received, acceptanceUnknown: true} : received;
+  // A later refusal says nothing about an earlier POST whose acknowledgement was lost, unless the server says it checked:
+  // admission: 'refused' (first attempt, a body-only validation, or a verified empty lookup).
+  return attempts > 1 && !received.response.ok && !globalThis.CommandTracking.bodyAdmissionRefused(received.data) ? {...received, acceptanceUnknown: true} : received;
 }
 export async function requestCommandJson(fetchImpl, url, options) {
   const {response, data, acceptanceUnknown} = await requestCommandResponseJson(fetchImpl, url, options);

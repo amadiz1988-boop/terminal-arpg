@@ -67,16 +67,21 @@
       }
     } finally {active.abort();}
   }
+  // W2 fix11 (DECISIONS 2026-10-18 review10 M3): the server states "refused before anything was stored" in one field,
+  // admission: 'refused'. No status or code list here; a failure without the field (proxy 502, lost reply, a refusal that
+  // may follow an earlier copy of the same UUID) is "結果未定" and the wait goes on.
   function commandAdmissionRefused(error) {
     if (error?.acceptanceUnknown) return false;
-    const status = Number(error?.status), data = error?.data ?? error?.payload,
-      code = String(error?.code ?? data?.code ?? data?.error ?? error?.message ?? '');
-    if (code === 'NON_JSON_RESPONSE' || data?.command) return false;
-    if ([400, 401, 403, 404, 422, 429].includes(status)) return true;
-    if (status === 409) return code !== 'command_result_unknown';
-    return status === 503 && ['GACHA_DISABLED', 'GACHA_NATIVE_CONTRACT_PENDING', 'OWNERSHIP_ADMISSION_BUSY', 'SERVER_BUSY'].includes(code);
+    const data = error?.data ?? error?.payload;
+    return data?.admission === 'refused';
+  }
+  // The same field on a raw response body (JSON text or object), for transports that decode later.
+  function bodyAdmissionRefused(body) {
+    let data = body;
+    if (typeof data === 'string') { try { data = JSON.parse(data); } catch { return false; } }
+    return data?.admission === 'refused';
   }
   root.addEventListener?.('pagehide', cancelAll);
   root.addEventListener?.('g211-command-scope-end', cancelAll);
-  root.CommandTracking = {pastDeadline, scope, cancelAll, post, commandAdmissionRefused};
+  root.CommandTracking = {pastDeadline, scope, cancelAll, post, commandAdmissionRefused, bodyAdmissionRefused};
 })(globalThis);

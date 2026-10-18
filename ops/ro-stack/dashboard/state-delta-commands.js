@@ -139,10 +139,16 @@
     target_not_identified: '裝備尚未鑑定，不能插卡', target_equipped: '裝備穿著中，請先卸下再插卡', no_free_card_slot: '這件裝備的卡片孔已滿',
     card_incompatible: '這張卡片不能插在這件裝備上', native_rejected: '伺服器拒絕了這次道具操作',
   });
+  // W2 fix11 (review10 M4): a refusal the server answered over HTTP carries its own player sentence (reasonText). It is shown
+  // only when the shared code table has nothing, and only if it is a short Chinese sentence: never an English code.
+  function serverReasonText(command) {
+    const text = String(command?.reasonText ?? '').trim();
+    return text.length > 0 && text.length <= 80 && /[\u4e00-\u9fff]/.test(text) ? text : null;
+  }
   function itemRefusalText(command) {
     if (root.StateDelta.commandOutcome(command) === 'UNKNOWN_CLOSED') return COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED;
     const code = String(command?.reasonCode ?? '').trim();
-    return Object.hasOwn(ITEM_REASON_TEXT, code) ? ITEM_REASON_TEXT[code] : knownReasonText(code) ?? '伺服器拒絕了這次道具操作';
+    return Object.hasOwn(ITEM_REASON_TEXT, code) ? ITEM_REASON_TEXT[code] : knownReasonText(code) ?? serverReasonText(command) ?? '伺服器拒絕了這次道具操作';
   }
-  Object.assign(root.StateDelta, { createCommandReplay, followResult, settleAutomationCommand, raceItemCommand, itemRefusalText });
+  Object.assign(root.StateDelta, { createCommandReplay, followResult, settleAutomationCommand, raceItemCommand, itemRefusalText, serverReasonText });
 })(globalThis);
