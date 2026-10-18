@@ -2151,11 +2151,16 @@ async function readPersistentAgentLiveStatusRow(charId) {
   }
 }
 
-async function readPersistentAgentLiveStatusView(charId) {
-  const view = createLiveStatusView(await readPersistentAgentLiveStatusRow(charId), {
+// The live view of one row already read. W2 fix23 (review22 M-1): the manual teleport takes its position from the row whose revision it
+// compared with the state row, not from the earlier parallel read in readCharacterControllerStatus.
+function liveStatusViewOf(charId, row) {
+  const view = createLiveStatusView(row, {
     maxAgeMs: LIVE_STATUS_MAX_AGE_MS,
   });
   return withDashboardSupplyPhase(view, pendingRelocations.get(Number(charId))?.stage);
+}
+async function readPersistentAgentLiveStatusView(charId) {
+  return liveStatusViewOf(charId, await readPersistentAgentLiveStatusRow(charId));
 }
 // M1 map-switch admission reads a native decision from the same authoritative
 // live-status exporter. The native stop_farm and teleport commands recheck it;
@@ -3524,7 +3529,10 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
           if (waiting || Number(live.hp) <= 0) throw new HttpError(409, 'WORLD_MAP_BUSY');
           throw new HttpError(409, 'WORLD_MAP_STATUS_SYNCING');
         }
-        if (current.agentMode === 'PERSISTENT_IDLE' && phase === 'IDLE') return current;
+        // W2 fix23 (review22 M-1): from here liveSame holds (phase is known), so `live` IS this state revision. The position the teleport uses
+        // is that row's; current.liveStatus came from an earlier parallel read that nothing compared with the revision and may be an older one.
+        const sameRevision = () => ({ ...current, liveStatus: liveStatusViewOf(charId, live) });
+        if (current.agentMode === 'PERSISTENT_IDLE' && phase === 'IDLE') return sameRevision();
         if (current.agentMode === 'PERSISTENT_IDLE' &&
             ['FREQUENT_DEATH_STANDBY', 'RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED',
               'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED',
@@ -3551,7 +3559,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
             const commands = await Promise.all(ids.map(id => getOwnershipCommand(account, charId, id)));
             farmOperations.assertCurrent();
             if (commands.every(command => ['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status)))
-              return current; // Native rechecks this revision before consuming the explicit intent.
+              return sameRevision(); // Native rechecks this revision before consuming the explicit intent.
           }
           throw new HttpError(409, 'WORLD_MAP_BUSY');
         }
