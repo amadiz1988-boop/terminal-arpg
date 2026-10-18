@@ -1,6 +1,9 @@
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
 import {createQueryCounter, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
+// P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
+import './dashboard/supply-travel-guard.js';
+const {isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT} = globalThis.SupplyTravelGuard;
 import { createWorldHealth } from './dashboard/public-world-health.mjs';
 import { EventEmitter } from 'node:events';
 import {serviceEntryPayload, parseServiceEntryReceipt} from './dashboard/service-entry-contract.mjs';
@@ -5020,6 +5023,7 @@ function publicErrorMessage(error) {
     'HP 低於 60%',
     '紅色藥水不足',
     '角色背包狀態無法確認',
+    '背包資料尚未就緒',
     '新生訓練已結束',
     'not_available',
     'prerequisite_incomplete',
@@ -7340,7 +7344,7 @@ async function queueItemAction(account, input) {
         !Number.isInteger(target.inventoryIndex) ||
         item.inventoryIndex === target.inventoryIndex
       )
-        throw new Error('SERVER_AGENT 卡片或裝備索引不可用');
+        throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE');
       const charId = Number(account.characterId),
         stateRow = await readAgentStateRow(charId);
       if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
@@ -7410,8 +7414,12 @@ async function queueItemAction(account, input) {
     // Authoritative SERVER_AGENT item use: rAthena inventory index + generation,
     // executed by native pc_useitem over persistent_agent_command. Native
     // restrictions remain authoritative; the Web only names the row.
+    // P-IR-0: wings are refused while supplying, before the 602 Stop below, so the supply
+    // continuation is never cancelled (I-27). Same check as the button layer (supply-travel-guard.js).
+    if (isSupplyTravelItemBlocked(item.itemId, snapshot?.runtimePhase, snapshot?.supplyPhase))
+      throw new HttpError(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS');
     if (!Number.isInteger(item.inventoryIndex))
-      throw new Error('SERVER_AGENT 背包索引不可用');
+      throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE');
     const charId = Number(account.characterId);
     if (Number(item.itemId) === 602 && !farmOperations.owns(charId)) {
       const controller = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
@@ -7450,7 +7458,7 @@ async function queueItemAction(account, input) {
     // generation, executed by the Persistent Agent over persistent_agent_command.
     // No OpenKore status export supplies the identity here.
     if (!Number.isInteger(item.inventoryIndex))
-      throw new Error('SERVER_AGENT 背包索引不可用');
+      throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE');
     const charId = Number(account.characterId),
       stateRow = await readAgentStateRow(charId);
     if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');

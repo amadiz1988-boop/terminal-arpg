@@ -635,7 +635,6 @@ let authenticated = false,
   minimapMotionLastReceivedAt = null,
   minimapMotionGaps = [],
   minimapLastPaint = 0,
-  minimapFreshness = null,
   minimapFreshnessTimer = null,
   minimapCombatObserved = true,
   minimapPlayerStale = false,
@@ -4587,44 +4586,41 @@ function minimapPresenceApi() {
 function compactMinimapViewport() {
   return window.innerWidth <= 600;
 }
-// Records the authoritative state age carried by the live read model and the
-// monotonic time it was received. The banner then grows the age locally.
-function noteMinimapFreshness(live) {
-  const freshness = live?.freshness;
-  if (!freshness || !Number.isFinite(Number(freshness.ageMs))) return;
-  minimapFreshness = {
-    ageMs: Math.max(0, Number(freshness.ageMs)),
-    authoritativeAt: Number(freshness.authoritativeAt) || null,
-    statusIntervalMs: Number(live.statusIntervalMs) || 0,
-    maxAgeMs: Number(freshness.maxAgeMs) || null,
-    atPerf: performance.now(),
-  };
+// G8L-211 I-43: minimap freshness is the push stream's health, never derived.freshness. That block is the age a
+// /api/state read measured once (read time - last Native frame); pushed frames carry none, so it stayed in the merged
+// derived for good and froze the minimap as 資料延遲 with an ever-growing number. Live = the current stream itself
+// delivered a frame or heartbeat within one liveness window (stateStreamHeartbeatMs; the server heartbeat, state-sse.mjs
+// heartbeatMs, is well inside it): a character standing still sends no frame and is still live; a reopened stream is
+// live from its first frame (the reconnect full renders before the lock lifts). The server withholds the heartbeat
+// while it cannot vouch for the data (hub down, congested, waiting on a full), so a missed heartbeat shows 資料延遲 on
+// the next 250 ms clock tick, not after the watchdog's two windows (stateStreamHealthy); a closed stream (onerror nulls
+// stateStream) shows it at once. Otherwise the delay counts from the last frame or heartbeat this page received.
+function minimapPushLive() {
+  return stateStreamSeenStream === stateStream && Date.now() - stateStreamSeenAt < stateStreamHeartbeatMs;
+}
+function minimapPushAgeMs() {
+  return stateStreamSeenAt > 0 ? Math.max(0, Date.now() - stateStreamSeenAt) : null;
 }
 function renderMinimapFreshness() {
   const element = $('#mapFreshness'),
     presence = minimapPresenceApi();
   if (!element || !presence) return;
-  if (!minimapFreshness) {
+  const ageMs = minimapPushAgeMs();
+  if (ageMs === null) {
     element.textContent = '—';
     element.dataset.state = 'unknown';
     element.title = '小地圖資料即時性：等待資料';
     return;
   }
-  const ageMs = presence.freshnessAgeMs(minimapFreshness, performance.now()),
-    // STALE is defined by the single authority (LIVE_STATUS_MAX_AGE_MS) carried
-    // in freshness.maxAgeMs, so the banner never disagrees with the server.
-    authorityMaxAgeMs = Number(minimapFreshness.maxAgeMs),
-    state = Number.isFinite(authorityMaxAgeMs) && authorityMaxAgeMs > 0
-      ? ageMs >= authorityMaxAgeMs
-        ? 'stale'
-        : ageMs >= 1000
-          ? 'slow'
-          : 'live'
-      : presence.freshnessState(ageMs, minimapFreshness.statusIntervalMs),
-    formatted = presence.formatFreshnessMs(ageMs);
-  element.dataset.state = state;
-  element.textContent = state === 'stale' ? `資料延遲 ${formatted}` : formatted;
-  element.title = `小地圖狀態即時性 ${Math.round(ageMs)}ms`;
+  if (minimapPushLive()) {
+    element.textContent = '即時';
+    element.dataset.state = 'live';
+    element.title = '小地圖資料即時：推送連線正常';
+    return;
+  }
+  element.textContent = `資料延遲 ${presence.formatFreshnessMs(ageMs)}`;
+  element.dataset.state = 'stale';
+  element.title = `小地圖距離上次收到推送 ${Math.round(ageMs)}ms`;
 }
 function startMinimapFreshnessClock() {
   if (minimapFreshnessTimer !== null) return;
@@ -4632,18 +4628,10 @@ function startMinimapFreshnessClock() {
 }
 function updateMinimapTargets(live, options = {}) {
   const now = performance.now(),
-    presence = minimapPresenceApi(),
     combatObserved = options.combatObserved ?? true,
-    staleAgeMs = Number(live?.freshness?.ageMs),
-    authorityMaxAgeMs = Number(live?.freshness?.maxAgeMs),
-    playerStale =
-      combatObserved &&
-      Number.isFinite(staleAgeMs) &&
-      presence &&
-      staleAgeMs >=
-        (Number.isFinite(authorityMaxAgeMs) && authorityMaxAgeMs > 0
-          ? authorityMaxAgeMs
-          : presence.playerStaleThresholdMs(live?.statusIntervalMs));
+    // I-43: stale only while the push stream is not live (minimapPushLive), not from a read's freshness.ageMs.
+    pushLive = minimapPushLive(),
+    playerStale = combatObserved && !pushLive;
   minimapCombatObserved = combatObserved;
   minimapPlayerStale = playerStale;
   // MONOTONIC POSITION: the position hot path, the event poll and the state poll
@@ -4730,13 +4718,9 @@ function updateMinimapTargets(live, options = {}) {
     telemetryMoved &&
     (now - minimapFreshnessTelemetryLastAt >= 1000 || minimapFreshnessTelemetryLastAt === 0)
   ) {
-    const freshnessAgeMs = Number(live.freshness?.ageMs);
-    const authorityMaxAgeMs = Number(live.freshness?.maxAgeMs);
-    const stale =
-      Number.isFinite(authorityMaxAgeMs) &&
-      authorityMaxAgeMs > 0 &&
-      Number.isFinite(freshnessAgeMs) &&
-      freshnessAgeMs >= authorityMaxAgeMs;
+    // I-43: the same push-stream age the banner shows (time since the last frame or heartbeat), not a read's ageMs.
+    const freshnessAgeMs = Number(minimapPushAgeMs() ?? NaN);
+    const stale = !pushLive;
     sendWebExperienceTelemetry({
       actionId: 'minimap_freshness',
       success: !stale,
@@ -4767,7 +4751,6 @@ function updateMinimapTargets(live, options = {}) {
       ? `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY})`
       : `${mapNames[live.map] ?? live.map} (${live.playerX}, ${live.playerY}) · 視野怪物 ${retainStale ? (minimapLive?.monsters?.length ?? monsters.length) : monsters.length}${retainStale ? ' · 狀態更新延遲' : ''}`;
   $('#logMapPosition').textContent = logPositionLabel(live, mapFieldError);
-  noteMinimapFreshness(live);
   startMinimapFreshnessClock();
   renderMinimapFreshness();
   if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);
@@ -5079,7 +5062,8 @@ function reportWebPresence(interest = currentWebInterest(), keepalive = false, t
 const stateStreamHeartbeatMs = 15_000;
 let stateStream = null,
   stateStreamInterest = null,
-  stateStreamSeenAt = 0;
+  stateStreamSeenAt = 0,
+  stateStreamSeenStream = null;
   // One active web connection per character; 'taken' means another window took the character over.
 stateStreamSession = globalThis.StateDelta?.createStreamSession(() => crypto.randomUUID()) ?? {
     isTaken: () => false,
@@ -5280,6 +5264,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.opened();
   const seen = () => {
     stateStreamSeenAt = Date.now();
+    stateStreamSeenStream = stream;
   };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;

@@ -245,5 +245,8 @@ for(const field of ['sourceRoot','privateRoot','candidateRoot'])test(field+' ins
 test('real private source boundary rejects a directory reparse point',t=>{
   const f=fixture(t),link=path.join(f.temp,'private-link');
   fs.symlinkSync(f.priv,link,process.platform==='win32'?'junction':'dir');f.c.privateRoot=link;
-  assert.throws(()=>run(f),/G95_CANDIDATE_SOURCE_REPARSE/);
+  // Remove the link while its target still exists: on Windows, fixture cleanup (rmSync) deletes
+  // "private" before "private-link", which strands a dangling junction that nothing can remove.
+  try{assert.throws(()=>run(f),/G95_CANDIDATE_SOURCE_REPARSE/);}
+  finally{fs.unlinkSync(link);}
 });

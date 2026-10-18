@@ -46,7 +46,11 @@ import assert from 'node:assert/strict';
 // G8L-211 W2 rehearsal A3: World Map refusals show the reason from body.code (worldMapRefusalText, two catches) and the hunt notice passes error.code (app.js +22/-3); previous identity: 7da00777c02fada0d086310e59c0fbc0e253dbc7dae008872529237e04585a10.
 // G8L-211 W2 review MINOR: worldMapRefusalText reads the shared StateDelta.knownReasonText table (the local worldMapRefusalMessages table is removed); previous identity: 66f6bca52530c45341daa58491c66c4dde1746c92d8ac46fabbe8817f97f5968.
 // G8L-211 W2 fix3 (整合預演 r2 §3): item actions follow the pushed command row (raceItemCommand: REJECTED shows itemRefusalText at once; awaitPushed is abortable; the 202 row goes to the command bus); previous identity: 73b1ad556e6ab80b175b55a5ed6f3d58472e5f83402872f4a3cb38460d45f0f2.
-export const G95_APP_SHA256 = '299f11da691ca57bf4087989dced08740a6c0925075416975f8bc1382ab0b9ca';
+// G8L-211 I-43: minimap freshness from the push stream's health (minimapPushLive/minimapPushAgeMs), not a read's derived.freshness.ageMs (app.js only); previous identity: bb0e057ce43f2a11e1fab75b1796b9c5c1244fa3111d42d1af6300916169f48b.
+// G8L-211 I-43 review r1: live = the current stream delivered a frame (stateStreamSeenStream), not the connection lock; previous identity: 05b5cb0963611a9886fc42ddfae997aa9d7d27f39badbe134e81026a27c6d7dd.
+// G8L-211 I-43 review rv-274: minimap live = a frame or heartbeat on the current stream within one liveness window (stateStreamHeartbeatMs), so a withheld heartbeat (hub down) shows 資料延遲 without waiting for the watchdog's two windows; previous identity: 78057787c079718ca7ca88f59b911c5b9433025666cda51118947f01f423bb3d.
+// G8L-211 W2 fix4: merge W2-A 6536bf1ce (origin/main 81fe64997: I-43 minimap freshness + P-IR-0) into W2-B; re-pinned to the merged app.js; previous identities: 299f11da691ca57bf4087989dced08740a6c0925075416975f8bc1382ab0b9ca (W2-B), d5a78628a68c7859bb0d97655a5b6d7559864a29762cd78d6137c5c202ed5109 (main).
+export const G95_APP_SHA256 = 'f6884bfb8219ca11fee15aa00c22367b8df390f78a8748a78508ef7adccd9bd7';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

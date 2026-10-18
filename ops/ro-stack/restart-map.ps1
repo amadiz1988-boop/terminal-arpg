@@ -114,6 +114,8 @@ try {
       if((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'STAGED_CANDIDATE_HASH_MISMATCH'}
       $info.backup_path=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.bak'
       [IO.File]::Replace($staged,$mapExe,$info.backup_path)
+      # File.Replace keeps the old exe's own timestamps; stamp retirement time so the newest-2 retention can order backups.
+      [IO.File]::SetLastWriteTimeUtc($info.backup_path,[datetime]::UtcNow)
       $info.milestones.replaced=[datetime]::UtcNow.ToString('o')
     }
   }|Out-Null
@@ -141,6 +143,10 @@ try {
   $info.ready_utc=[datetime]::UtcNow.ToString('o')
   # An aggregate target overrun is distinct from a failed phase deadline.
   $info.budget_exceeded=($watch.ElapsedMilliseconds -ge $budget)
+  # Success only: keep the newest 2 map-server.exe .bak files (this restart's included); a failed restart trims nothing.
+  if($info.backup_path){
+    try{$info.bak_removed=@(Remove-OldMapBackups -ExePath $mapExe -Keep 2 -Current $info.backup_path)}catch{$info.bak_cleanup_error=$_.Exception.Message}
+  }
 }catch{
   $originalError=$_
   $info.error=$originalError.Exception.Message

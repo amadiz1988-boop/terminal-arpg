@@ -12,7 +12,7 @@
 - 停止前，一次性 GUID helper 排程沿用 canonical task 當下完整 principal（UserId、LogonType、RunLevel），以 NonInteractive／Hidden 執行 ProbeOnly，實際 AttachConsole 與 GetConsoleProcessList 驗證該主機當下權限及 console 隔離。只註冊新 helper，canonical task 不重新註冊或修改；不建新 principal、不提供 User／Password。S4U 無儲存密碼與網路認證，所有 helper 路徑與檔案均使用本機磁碟。此 probe 不發送信號，拒絕在停機前完成。這個 runtime gate 尚未在實機執行，mock 成功不代表實機成功。
 - helper 每次附加後只接受 console 成員為目標 map 與 helper 自身；含 launcher、login、char 或任何額外成員時回報 GRACEFUL_SIGNAL_CONSOLE_SHARED，並保持零投遞。再次核對 PID 世代與絕對 deadline 後才送 Ctrl+C。
 - helper 成功及失敗皆發布原子 receipt；主程式也輪詢 LastTaskResult，非 scheduler 正常狀態碼即早期失敗。絕對 deadline 阻止超時後才完成編譯的 helper 遲送信號。復原先等待本次 helper 任務終止，保持零強殺。
-- 舊 PID 退出、5122 釋放、canonical task Ready 與零 map 再核對成立後，File.Replace 使用唯一 .bak 備份路徑保存舊 exe。備份路徑及舊 SHA256 保存在 receipt，成功後保留備份。
+- 舊 PID 退出、5122 釋放、canonical task Ready 與零 map 再核對成立後，File.Replace 使用唯一 .bak 備份路徑保存舊 exe。備份路徑及舊 SHA256 保存在 receipt；成功後保留本次備份，並把 `map-server.exe.<guid>.bak` 修剪到只剩最新 2 份（依備份時間，失敗的重啟不修剪，receipt 記 `bak_removed`）。
 - 新 PID／世代、唯一新 log、char 登入成功、ready 字樣、5122 owner，以及同一 map PID 當下連向本機 char 的 Established TCP 連線全部成立才回報 ready:true。char_connected 里程碑也需要成功登入字樣與當下連線。char 埠預設6122，launcher沿用stack.config的CharacterPort；遠端位址限127.0.0.1、::1或::ffff:127.0.0.1。每個階段獨立計時及期限；超時或例外進入自動復原。整體目標超過 30 秒但各階段成功時，回報 ready:true、budget_exceeded:true。
 - 復原在停止前失敗且舊 PID 仍存活時，先等其已發起的優雅退出；若仍存活，保留舊版並記 OLD_PROCESS_RETAINED。舊 PID 已退出時，重新等待 vacancy／Ready，再使用原 exe 啟動。
 - 新版啟動或 ready 失敗時，只對本次啟動時間之後、canonical 路徑、session 0、核對世代的單一 map 發送同樣受隔離檢查的優雅停止。退出後驗證 .bak SHA，還原舊版，保留 .bak 與 .failed 候選，再經 canonical task 啟動並驗證舊版 ready。成功記 OLD_VERSION_READY；原始操作仍拋出原始錯誤，另以 recovery_ready 表示復原健康。
