@@ -35,7 +35,7 @@ function New-AuditFixture([int]$Retained){
     [IO.File]::WriteAllText((Join-Path $runtime $name),$text,[Text.UTF8Encoding]::new($false))
     if($file -eq $Retained){$oldestHash=Hash $text}
   }
-  $chain=Read-MapItemDbAuditChain -Runtime $runtime
+  try{$chain=Read-MapItemDbAuditChain -Runtime $runtime}catch{throw ('INVALID_FAULT_FIXTURE:'+ $_.Exception.Message)}
   Require ($chain.seq -eq $seq -and $chain.sha256 -eq $previous) 'invalid fault-injection fixture'
   return [pscustomobject]@{runtime=$runtime;seq=$seq;head=$previous;oldest_hash=$oldestHash}
 }
@@ -77,6 +77,30 @@ try{
       }
     }
     Require ($preserved -or $traced) 'oldest audit removed before AUDIT_DROPPED was durable'
+    $chain=Read-MapItemDbAuditChain -Runtime $f.runtime
+    Require ($chain.seq -ge $f.seq) 'interrupted rotation lost authenticated sequence'
+    if(-not $preserved){
+      Require (@($chain.records|Where-Object {$_.value.action -eq 'AUDIT_DROPPED' -and $_.value.file_sha256 -eq $f.oldest_hash}).Count -eq 1) 'drop trace is not authenticated to head'
+    }
+  }
+  Case 'unfaulted fifth rotation authenticates drop and keeps bounded retention' {
+    $f=New-AuditFixture 4
+    Write-MapItemDbAudit -Runtime $f.runtime -Action 'ROTATION_TRIGGER' -Data @{padding=('x'*120000)}|Out-Null
+    $chain=Read-MapItemDbAuditChain -Runtime $f.runtime
+    Require ($chain.seq -eq $f.seq+3) 'rotation sequence does not include ROTATE/drop/trigger'
+    Require (@($chain.records|Where-Object {$_.value.action -eq 'AUDIT_DROPPED' -and $_.value.file_sha256 -eq $f.oldest_hash}).Count -eq 1) 'missing authenticated drop'
+    $files=@([IO.Directory]::GetFiles($f.runtime,'itemdb-audit*.jsonl'))
+    Require ($files.Count -eq 5) 'retention is not active plus four'
+    foreach($path in $files){Require (([IO.FileInfo]$path).Length -le 1MB) 'audit file exceeds 1MB'}
+  }
+  Case 'explicit next append after interrupted rotation recovers without resetting seq' {
+    $f=New-AuditFixture 0
+    Fail-NewActiveWrite $f
+    $entry=Write-MapItemDbAudit -Runtime $f.runtime -Action 'AFTER_INTERRUPTION'
+    $chain=Read-MapItemDbAuditChain -Runtime $f.runtime
+    Require ($entry.seq -gt $f.seq -and $chain.seq -eq $entry.seq) 'recovery reset or lost sequence'
+    Require (@($chain.records|Where-Object sha256 -eq $f.head).Count -eq 1) 'recovery lost prior authenticated head'
+    Require ($chain.records[$chain.records.Count-1].value.action -eq 'AFTER_INTERRUPTION') 'next append not authenticated'
   }
 }finally{
   if([IO.Directory]::Exists($root)){[IO.Directory]::Delete($root,$true)}
