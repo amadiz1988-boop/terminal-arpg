@@ -76,6 +76,11 @@ function Get-Plan{
   if($live.Count -gt 1){$blockers+="MAP_PROCESS_COUNT_$($live.Count)"}
   if($live.Count -eq 0){$uncertain+='map-server is not running; restart-map.ps1 requires a running canonical map (MAP_IDENTITY_MISMATCH). If the map is down, restore by hand: copy the backup over the exe, then Start-ScheduledTask GhostIslandRO-CanonicalMap (see RUNBOOK.md).'}
   if(-not (Test-Path -LiteralPath $restartMap)){$blockers+='RESTART_MAP_PS1_MISSING'}
+  # I-41: the item_db chain on PROD must be healthy (identity + S1-S7, read-only) before this item touches the map.
+  . (Join-Path (Split-Path -Parent $here) 'itemdb-health.lib.ps1')
+  $itemDb=Get-MapItemDbHealth -RathenaRoot (Join-Path $ProductionRoot '.local\ro-stack\rathena') -ExePath $target
+  if(-not $itemDb.ok){$blockers+="PROD_ITEMDB_NOT_HEALTHY($(@($itemDb.codes) -join ','))"}
+  foreach($w in @($itemDb.warnings)){$uncertain+="item_db check warning: $w"}
   $pre=$null
   if(-not $SkipPreflight -and $src -and $srcSha -ne 'ABSENT' -and (Test-Path -LiteralPath $restartMap)){
     $o=Join-Path $run 'rollback-preflight.out.json';$e=Join-Path $run 'rollback-preflight.err.txt'

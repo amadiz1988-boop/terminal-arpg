@@ -74,6 +74,11 @@ function Get-Plan{
   if($other.Count){$uncertain+="non-PROD map-server.exe running (pid/session/path: $(($other|ForEach-Object{"$($_.ProcessId)/$($_.SessionId)/$($_.ExecutablePath)"}) -join '; ')). restart-map.ps1 counts map-server.exe by name and refuses (MAP_IDENTITY_MISMATCH) while it runs: wait for that test to end."}
   if($live.Count -ne 1){$blockers+="MAP_PROCESS_COUNT_$($live.Count)"}
   if(-not (Test-Path -LiteralPath $restartMap)){$blockers+='RESTART_MAP_PS1_MISSING'}
+  # I-41: the item_db chain on PROD must be healthy (identity + S1-S7, read-only) before this item touches the map.
+  . (Join-Path (Split-Path -Parent $here) 'itemdb-health.lib.ps1')
+  $itemDb=Get-MapItemDbHealth -RathenaRoot (Join-Path $ProductionRoot '.local\ro-stack\rathena') -ExePath $target
+  if(-not $itemDb.ok){$blockers+="PROD_ITEMDB_NOT_HEALTHY($(@($itemDb.codes) -join ','))"}
+  foreach($w in @($itemDb.warnings)){$uncertain+="item_db check warning: $w"}
   if(Test-Path -LiteralPath $backupRoot){$blockers+='BACKUP_DIR_ALREADY_EXISTS(pick a new DeployId)'}
   $uncertain+='char-server.exe: PR #55 also changes src/char/char.cpp (notify_result(cid)); with PERSISTENT_AGENT_RESULT_WAKE_FORMAT unset (V1) the char wake is byte-identical, so char-server is NOT part of this item. Enabling V2 later needs a separate char-server item.'
   $pre=$null

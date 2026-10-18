@@ -57,7 +57,7 @@ npm run test:active-web-entrypoint
 Windows 本機完整 stack 由 `ops/ro-stack/` 管理，使用 MariaDB、rAthena Login／Character／Map Server 與 OpenKore。常用入口：
 
 ```text
-setup-local-ro.cmd          首次抓取固定來源、編譯與建立資料庫
+setup-local-ro.cmd          首次抓取固定來源、編譯與建立資料庫（只用於隔離路徑或沒有正式錨點的開發主機；正式 slot、正式主機、正式 DB／port 的設定一律拒絕，身分判定見 docs/RO_LOCAL_SERVER_ARCHITECTURE.md）
 start-local-ro.cmd          啟動 rAthena 與 MariaDB
 health-local-ro.cmd         檢查服務、連接埠與資料表
 start-local-playable.cmd    啟動可玩控制頁 http://127.0.0.1:8788/

@@ -74,7 +74,7 @@ Vinext／D1 原型已退出現行架構。控制平面直接建立及驗證 rAth
 
 首次設定前，將 MariaDB root 密碼放在目前終端的 `RO_DB_ROOT_PASSWORD` 環境變數，再執行 `setup-local-ro.cmd`。
 
-- `setup-local-ro.cmd`：取得固定版本、編譯 rAthena、建立隔離資料庫及設定。
+- `setup-local-ro.cmd`：取得固定版本、編譯 rAthena、建立隔離資料庫及設定。只用在隔離路徑（`E:\codex-task-data\<工作>\runtime`、`.local\itemdb-guard-fixtures\<guid>`）或沒有任何正式錨點的開發主機；正式 slot、正式主機、用正式 DB／port（3307、`ragnarok`、正式埠）的設定一律拒絕（`SETUP_REFUSED_PRODUCTION`，第一個寫入前結束）。身分判定（I-41 設計 2.0）：檔案實體位置（含連結）、DB、port、主機事實任一指向正式、或任一項判不出來，就當正式（嚴格模式）；rathena conf、`stack.config.psd1`、環境變數、policy 只能讓判定更嚴，不能放寬。
 - `start-local-ro.cmd`：啟動資料庫與 rAthena 三服務。
 - `health-local-ro.cmd`：檢查程序、四個連接埠及資料表。
 - `stop-local-ro.cmd`：停止本專案啟動的程序及專用資料庫服務。

@@ -1,5 +1,9 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true,Position=0)][ValidateSet('start','stop','health','pause','resume','run')][string]$Action)
+param(
+  [Parameter(Mandatory=$true,Position=0)][ValidateSet('start','stop','health','pause','resume','run')][string]$Action,
+  # Test only (off by default): a script dot-sourced before the `run` loop that may replace the tool paths, the clock, the sleep and the round limit below.
+  [string]$TestSeam
+)
 
 $ErrorActionPreference='Stop'
 $projectRoot=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -8,6 +12,32 @@ $statePath=Join-Path $runtime 'watchdog-state.json'
 $logPath=Join-Path $runtime 'watchdog.log'
 $maintenancePath=Join-Path $runtime 'maintenance.lock'
 $roStackScript=Join-Path $PSScriptRoot 'ro-stack.ps1'
+$roStackResultPath=Join-Path $projectRoot '.local\ro-stack\ro-stack-result.json'
+$dashboardServiceScript=Join-Path $PSScriptRoot 'dashboard-service.ps1'
+$demoTunnelScript=Join-Path $PSScriptRoot 'demo-tunnel.ps1'
+# Loop seams. Defaults are the production behaviour: real clock, 15 s sleep, no round limit.
+$watchdogMaxRounds=0
+function Get-WatchdogNow { return [DateTimeOffset]::Now }
+function Wait-WatchdogRound { Start-Sleep -Seconds 15 }
+
+# I-41: did `ro-stack start` refuse because of item_db? True when it exited 42, or when ro-stack-result.json says
+# outcome=REFUSED_ITEMDB with a utc later than this recovery's start (a stale file from an earlier run never counts).
+function Get-WatchdogItemDbRefusal {
+  param([int]$StartExitCode,[DateTimeOffset]$StartedUtc)
+  $code=$null;$fresh=$false
+  try {
+    if(Test-Path -LiteralPath $roStackResultPath){
+      $result=Get-Content -LiteralPath $roStackResultPath -Raw -Encoding UTF8|ConvertFrom-Json
+      $at=[DateTimeOffset]::MinValue
+      if($result.outcome -eq 'REFUSED_ITEMDB' -and [DateTimeOffset]::TryParse([string]$result.utc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::AssumeUniversal,[ref]$at) -and $at -gt $StartedUtc){
+        $fresh=$true;$code=[string]$result.code
+      }
+    }
+  } catch {}
+  if($StartExitCode -ne 42 -and -not $fresh){return $null}
+  if(-not $code){$code='unknown'}
+  return [pscustomobject]@{code=$code;exit_code=$StartExitCode;from_result_file=$fresh}
+}
 $roCheckIntervalSeconds=30
 $roFailureThreshold=2
 $roRecoveryCooldownSeconds=120
@@ -69,13 +99,15 @@ if($Action -eq 'start') {
   exit 0
 }
 
+if($TestSeam){ . $TestSeam }
+$watchdogRound=0
 $roFailureCount=0
 $lastRoCheck=[DateTimeOffset]::MinValue
 $lastRoRecovery=[DateTimeOffset]::MinValue
 $maintenanceLogged=$false
 $roHealthy=$true
 while($true) {
-  $now=[DateTimeOffset]::Now
+  $now=Get-WatchdogNow
   if(($now-$lastRoCheck).TotalSeconds -ge $roCheckIntervalSeconds) {
     $lastRoCheck=$now
     & $roStackScript health *> $null
@@ -93,12 +125,23 @@ while($true) {
         $lastRoRecovery=$now
         $roFailureCount=0
         Write-WatchdogLog 'rAthena recovery started'
+        $recoveryStartedUtc=$now.ToUniversalTime()
         try {
           & $roStackScript stop *>> $logPath
           & $roStackScript start *>> $logPath
-          & $roStackScript health *> $null
-          $roHealthy=($LASTEXITCODE -eq 0)
-          if($roHealthy){Write-WatchdogLog 'rAthena recovery completed'}else{Write-WatchdogLog 'rAthena recovery health check failed'}
+          $startExit=$LASTEXITCODE
+          $refusal=Get-WatchdogItemDbRefusal -StartExitCode $startExit -StartedUtc $recoveryStartedUtc
+          if($refusal){
+            # item_db was not accepted: stop automatic stop/start until a person runs `resume` (maintenance.lock).
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $maintenancePath)|Out-Null
+            @{pausedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds();reason='item_db_refused';code=$refusal.code}|ConvertTo-Json|Set-Content $maintenancePath -Encoding utf8
+            Write-WatchdogLog "rAthena recovery paused: item_db refused code=$($refusal.code)"
+            $roHealthy=$false
+          } else {
+            & $roStackScript health *> $null
+            $roHealthy=($LASTEXITCODE -eq 0)
+            if($roHealthy){Write-WatchdogLog 'rAthena recovery completed'}else{Write-WatchdogLog 'rAthena recovery health check failed'}
+          }
         } catch {
           $roHealthy=$false
           Write-WatchdogLog "rAthena recovery failed: $($_.Exception.Message)"
@@ -108,19 +151,21 @@ while($true) {
   }
 
   if($roHealthy) {
-    & (Join-Path $PSScriptRoot 'dashboard-service.ps1') health *> $null
+    & $dashboardServiceScript health *> $null
     if($LASTEXITCODE -ne 0) {
       Write-WatchdogLog 'dashboard restart'
-      try { & (Join-Path $PSScriptRoot 'dashboard-service.ps1') start *>> $logPath }
+      try { & $dashboardServiceScript start *>> $logPath }
       catch { Write-WatchdogLog "dashboard restart failed: $($_.Exception.Message)" }
     }
   }
 
-  & (Join-Path $PSScriptRoot 'demo-tunnel.ps1') health *> $null
+  & $demoTunnelScript health *> $null
   if($LASTEXITCODE -ne 0) {
     Write-WatchdogLog 'tunnel restart'
-    try { & (Join-Path $PSScriptRoot 'demo-tunnel.ps1') start *>> $logPath }
+    try { & $demoTunnelScript start *>> $logPath }
     catch { Write-WatchdogLog "tunnel restart failed: $($_.Exception.Message)" }
   }
-  Start-Sleep -Seconds 15
+  Wait-WatchdogRound
+  $watchdogRound++
+  if($watchdogMaxRounds -gt 0 -and $watchdogRound -ge $watchdogMaxRounds){ break }
 }

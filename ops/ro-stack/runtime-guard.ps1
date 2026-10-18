@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $false)][string]$Slot = 'Production',
-  [ValidateSet('Validate', 'Acquire', 'Release', 'Verify', 'Inventory', 'Guard')][string]$Action = 'Validate',
+  [ValidateSet('Validate', 'Acquire', 'Release', 'Verify', 'Inventory', 'Guard', 'ItemDb')][string]$Action = 'Validate',
   [string]$DbName,
   [int]$LoginPort,
   [int]$CharPort,
@@ -13,7 +13,9 @@ param(
   [int]$OwnerPid = $PID,
   [switch]$Force,
   # Override for isolated tests; defaults to <repo>\.local\runtime-slots.
-  [string]$StateDir
+  [string]$StateDir,
+  # -Action ItemDb only: the rathena root to check (defaults to the canonical Production rathena root).
+  [string]$RathenaRoot
 )
 
 # RUNTIME ADMISSION CONTROL — SINGLE RUNTIME POLICY (EFFECTIVE 2026-09-18)
@@ -67,6 +69,28 @@ function Get-RuntimeViolations {
 function Assert-SingleRuntime {
   $violations = @(Get-RuntimeViolations)
   if ($violations.Count -gt 0) { Write-Host "$unauthorizedToken slot=$Slot violations=$($violations -join '; ')"; exit 4 }
+}
+
+# I-41 item_db check of one rathena root (design 3.7, T14). Read-only: identity first (2.0), then S1-S7 (2.1); no lock, no state file.
+# Protected slot + any code = denied (exit 2); an unprotected slot only gets warnings (exit 0). Not a runtime admission check,
+# so it does not look at -Slot or at running processes.
+if ($Action -eq 'ItemDb') {
+  . (Join-Path $scriptRoot 'itemdb-health.lib.ps1')
+  $itemDbRoot = if ($RathenaRoot) { $RathenaRoot } else { $canonicalRoot }
+  $health = Get-MapItemDbHealth -RathenaRoot $itemDbRoot
+  Write-Host $health.identity_text
+  foreach ($w in @($health.warnings)) { Write-Host "ITEMDB_GUARD_WARN code=$w" }
+  if (-not $health.protected) {
+    foreach ($c in @($health.codes)) { Write-Host "ITEMDB_GUARD_WARN code=$c" }
+    Write-Host "RUNTIME_GUARD_OK slot=$Slot itemdb protected=0 root=$itemDbRoot"
+    exit 0
+  }
+  if ($health.codes.Count -gt 0) {
+    Write-Host "ITEMDB_GUARD_DENIED slot=$Slot root=$itemDbRoot protected=1 codes=$(@($health.codes) -join ' ')"
+    exit 2
+  }
+  Write-Host "RUNTIME_GUARD_OK slot=$Slot itemdb protected=1 root=$itemDbRoot"
+  exit 0
 }
 
 # Only the canonical Production slot may be addressed. Everything else is a

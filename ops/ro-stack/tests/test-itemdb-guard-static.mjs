@@ -1,0 +1,271 @@
+// G8L-211 I-41 static guards (design 1.2 T17b, 6.1 T17d, T34). Run: node --max-old-space-size=2048 --test ops/ro-stack/tests/test-itemdb-guard-static.mjs
+// Reads repository text only. Every negative case runs the SAME scanners over a fixture tree under
+// <repo>\.local\itemdb-guard-fixtures\<guid>\ so the real repo files are never modified. ITEMDB_STATIC_LIB lets the mutation runner
+// point at a mutated copy of the scanner library.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const REPO = path.resolve(process.env.ITEMDB_STATIC_REPO ?? fileURLToPath(new URL('../../../', import.meta.url)));
+const lib = await import(process.env.ITEMDB_STATIC_LIB ? pathToFileURL(process.env.ITEMDB_STATIC_LIB).href : new URL('./itemdb-guard-static.lib.mjs', import.meta.url).href);
+const { listCodeFiles, scanWriters, checkAllowlist, scanSeamCallers, checkSeamCallers, scanMarkerLiteral, listTextFiles, loadSlotAnchors, checkFormalValues } = lib;
+
+// ---- T17b allowlist: file + reason, exact strings only (no prefix, no wildcard in any path) ------------------------------------
+// paths are normalized (backslashes -> '/', rathena-relative db/ conf/ get the .local/ro-stack/rathena/ prefix).
+// `any: true` is only for the registered-flow writers whose targets come from a manifest at run time.
+const R = '.local/ro-stack/rathena/';
+export const WRITER_ALLOWLIST = [
+  { file: 'ops/ro-stack/restart-map.ps1', any: true, reason: 'W1 replace stage and R1 (-CandidateDataManifest): swaps the candidate exe and data files named by a verified manifest, then registers them (design 1.2 W1, 3.2). Not present in the file yet; allowed ahead of the main engineer\'s change.' },
+  { file: 'ops/ro-stack/itemdb-guard-register.lib.ps1', any: true, reason: 'R2/R3/R4 and the production marker install/repair: R4 restores the registered snapshot into the item_db chain (design 4.3), marker-install writes production-slot.json (2.0.3). Targets come from the registered snapshot and the 2.0.2 anchors.' },
+  { file: 'ops/ro-stack/slot-identity.lib.ps1', paths: ['production-slot.json', R + 'conf/battle_athena.conf'], reason: 'production-slot.json: the marker path constant used by New-ProductionMarker (the only marker writer, T35). conf/battle_athena.conf: read only, the identity reads the N1 conf graph root (2.0.6) and never writes it.' },
+  { file: 'ops/ro-stack/ro-stack.ps1', paths: [R + 'conf/import', R + 'db/import/item_db.yml'], git: ['git checkout', 'git apply'], reason: 'W2 `setup` (Setup-Stack): pinned rathena checkout, patches, template expansion into conf/import/*.txt and db/import/item_db.yml. Runs only after Assert-SetupAllowed (design 3.8).' },
+  { file: 'ops/ro-stack/krm-rollover-admission.mjs', paths: [R + 'db/import/map_cache.dat', R + 'db/import/map_index.txt', R + 'conf/import/map_conf.txt', R + 'conf/import/g8l_hub_map.conf'], reason: 'W8 KRM hub deployment: the four HUB_TARGETS inside the scan range. Not an item_db file and not on the N1 conf graph; the other four hub targets are npc/ files outside the range (design 1.2 W8).' },
+  { file: 'ops/ro-stack/rotate-interserver.ps1', paths: [R + 'conf/import/char_conf.txt', R + 'conf/import/map_conf.txt'], reason: 'I-46 inter-server password rotation: Write-FileAtomic replaces only the `passwd:` group of char_conf.txt and map_conf.txt (its own userid/passwd pattern checks). Not item_db, not an N1 setting. Found by this scan; not in the design 1.2 table.' },
+  { file: 'ops/ro-stack/krm-error-hints.mjs', git: ['git checkout'], reason: 'Only the text of an operator hint ("HEAD is the current checkout"); no git command is run.' },
+  { file: 'ops/ro-stack/krm-rehearsal-fixtures.mjs', git: ['git checkout'], reason: '`git checkout -q -b main` inside a throw-away rehearsal fixture repository created by the same helper with `git init` (repo(dir)); never a rathena tree.' },
+  { file: 'scripts/build-native-candidate.py', git: ['git checkout'], reason: '`git checkout --detach <sha>` in a fresh clone under the new build output directory (dest.mkdir(exist_ok=False)); the live rathena tree is never the target.' },
+  { file: 'scripts/package-exact-native-replacement.mjs', git: ['git checkout'], reason: '`git checkout --detach` in a fresh clone under the new output directory; the live rathena tree is never the target.' },
+];
+
+// ---- T17d delegations: a library passing its own parameter / query result to its own helper is not an outside caller ------------
+export const SEAM_DELEGATIONS = [
+  { file: 'ops/ro-stack/slot-identity.lib.ps1', seam: 'HostFacts', arg: '$HostFacts', reason: 'Get-MapSlotIdentityCore / Get-SetupSlotIdentity / Assert-SetupAllowed forward their own -HostFacts parameter to Invoke-SlotHostFacts or Get-SetupSlotIdentity; Resolve-MapSlotIdentity and ro-stack setup never supply a value.' },
+  { file: 'ops/ro-stack/slot-identity.lib.ps1', seam: 'HostFacts', arg: '$facts', reason: 'Complete-SlotIdentity receives the library\'s own Invoke-SlotHostFacts result.' },
+  { file: 'ops/ro-stack/itemdb-guard-register.lib.ps1', seam: 'New-ProductionMarker -Path', arg: '$path', reason: 'Install-ProductionMarker forwards the path it resolved from its own test-only -MarkerPath parameter or the 2.0.2 anchor; no production caller passes -MarkerPath (checked by the same scan).' },
+];
+
+const HEX = () => crypto.randomBytes(16).toString('hex');
+function fixture(t) {
+  const root = path.join(REPO, '.local', 'itemdb-guard-fixtures', HEX());
+  fs.mkdirSync(root, { recursive: true });
+  t.after(() => { const base = path.join(REPO, '.local', 'itemdb-guard-fixtures') + path.sep; if (root.startsWith(base) && /^[0-9a-f]{32}$/.test(path.basename(root))) fs.rmSync(root, { recursive: true, force: true }); });
+  return root;
+}
+function put(root, rel, text) {
+  const p = path.join(root, ...rel.split('/'));
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, text);
+}
+const fileLevel = new Set(WRITER_ALLOWLIST.map((a) => a.file));
+const run = (root) => checkAllowlist(scanWriters(root, listCodeFiles(root), fileLevel), WRITER_ALLOWLIST);
+const fmt = (v) => v.map((h) => `${h.file}:${h.line} ${h.kind} ${h.path ?? h.what ?? ''} ${h.arg ?? h.value ?? ''}`).join('\n');
+
+// ================================================================ T17b
+test('T17b allowlist hygiene: every entry has a file and a reason; paths are exact (no wildcard, no directory prefix)', () => {
+  const seen = new Set();
+  for (const a of WRITER_ALLOWLIST) {
+    assert.ok(!seen.has(a.file), `duplicate file ${a.file}`); seen.add(a.file);
+    assert.match(a.file, /^[\w.\-/]+$/, `file must be a plain relative path: ${a.file}`);
+    assert.ok(typeof a.reason === 'string' && a.reason.length >= 40, `reason too short: ${a.file}`);
+    for (const p of a.paths ?? []) assert.match(p, /^[\w.\-/]+$/, `wildcard or odd character in allowlist path: ${p}`);
+    for (const g of a.git ?? []) assert.ok(['git checkout', 'git apply'].includes(g), `unknown git entry ${g}`);
+    assert.ok(a.any === undefined || a.any === true);
+  }
+  const anyFiles = WRITER_ALLOWLIST.filter((a) => a.any).map((a) => a.file).sort();
+  assert.deepEqual(anyFiles, ['ops/ro-stack/itemdb-guard-register.lib.ps1', 'ops/ro-stack/restart-map.ps1'], 'only the two registered-flow writers may use any:true');
+  for (const a of WRITER_ALLOWLIST) assert.ok(!/(^|\/)tests?\//.test(a.file), 'test code is excluded from the scan, it must not need allowing');
+});
+
+test('T17b real repo: no write to the item_db chain, N1 conf, import trees, production-slot.json or git checkout/apply outside the allowlist', () => {
+  const files = listCodeFiles(REPO);
+  assert.ok(files.length > 300, `scan looks empty (${files.length} files)`);
+  assert.ok(files.includes('ops/ro-stack/ro-stack.ps1') && files.includes('ops/ro-stack/krm-rollover-admission.mjs') && files.includes('scripts/build-native-candidate.py'), 'scan range misses expected writers');
+  const { violations, used } = checkAllowlist(scanWriters(REPO, files, fileLevel), WRITER_ALLOWLIST);
+  assert.equal(violations.length, 0, `writes outside the allowlist (add the writer to the registered flow or allowlist it with a reason):\n${fmt(violations)}`);
+  // The scan must actually see the known writers (a scanner that finds nothing would pass vacuously).
+  assert.ok(used.get('ops/ro-stack/ro-stack.ps1').has('git:git apply') && used.get('ops/ro-stack/ro-stack.ps1').has('path:' + R + 'db/import/item_db.yml'), 'ro-stack.ps1 W2 not seen');
+  assert.equal(used.get('ops/ro-stack/krm-rollover-admission.mjs').size, 4, 'the four HUB_TARGETS paths are not all seen: ' + [...used.get('ops/ro-stack/krm-rollover-admission.mjs')]);
+  assert.ok(used.get('ops/ro-stack/rotate-interserver.ps1').size === 2, 'rotate-interserver not seen');
+});
+
+test('T17b scan range: tests are not scanned, comments are not writes, reads are not writes', (t) => {
+  const root = fixture(t);
+  put(root, 'ops/ro-stack/tests/test-x.ps1', "Set-Content (Join-Path $r 'db\\import\\item_db.yml') 'x'\n");
+  put(root, 'scripts/test-y.mjs', "fs.writeFileSync('db/re/item_db_etc.yml', 'x');\n");
+  put(root, 'ops/ro-stack/reader.ps1', "$t = Get-Content (Join-Path $r 'db\\import\\item_db.yml') -Raw\n$u = Get-Content conf/battle_athena.conf\n");
+  put(root, 'ops/ro-stack/commented.ps1', "# Set-Content db/import/item_db.yml\nGet-Date\n");
+  // A read followed by a write to an unrelated file further down (outside the 2-line window) is not a write to the item_db file.
+  put(root, 'scripts/reader.mjs', "const t = fs.readFileSync(path.join(root, 'db', 're', 'item_db_etc.yml'), 'utf8');\nconst a = 1;\nconst b = 2;\nconst c = 3;\nfs.writeFileSync('out.json', t);\n");
+  const r = run(root);
+  assert.equal(r.violations.length, 0, fmt(r.violations));
+});
+
+for (const [name, rel, text, want] of [
+  ['PowerShell Set-Content on item_db.yml', 'ops/ro-stack/new-tool.ps1', "Set-Content -LiteralPath (Join-Path $rathena 'db\\import\\item_db.yml') -Value $x\n", R + 'db/import/item_db.yml'],
+  ['PowerShell File.WriteAllText on a main item_db file', 'ops/ro-stack/new-tool2.ps1', "[IO.File]::WriteAllText($p, $x) # target db\\re\\item_db_etc.yml\n", R + 'db/re/item_db_etc.yml'],
+  ['PowerShell variable flow: path in a variable, written later', 'ops/ro-stack/flow.ps1', "$p = Join-Path $r 'conf\\import\\battle_conf.txt'\n$a = 1\n$b = 2\n$c = 3\n$d = 4\nSet-Content $p $a\n", R + 'conf/import/battle_conf.txt'],
+  ['PowerShell write whose path is on the continuation line', 'ops/ro-stack/cont.ps1', "Copy-Item $src `\n  (Join-Path $r 'db\\re\\item_db_etc.yml') -Force\n", R + 'db/re/item_db_etc.yml'],
+  ['Node writeFileSync on a battle conf', 'scripts/new-writer.mjs', "fs.writeFileSync(path.join(root, 'conf', 'battle', 'monster.conf'), text);\n", R + 'conf/battle/monster.conf'],
+  ['Node copyFileSync onto battle_athena.conf', 'ops/ro-stack/copy-conf.mjs', "fs.copyFileSync(src, 'conf/battle_athena.conf');\n", R + 'conf/battle_athena.conf'],
+  ['cmd copy onto item_db', 'setup-x.cmd', "copy /Y x.yml db\\re\\item_db_usable.yml\n", R + 'db/re/item_db_usable.yml'],
+  ['PowerShell redirection into conf/import', 'ops/ro-stack/redir.ps1', "'a' | Out-File conf\\import\\map_conf.txt\n", R + 'conf/import/map_conf.txt'],
+  ['writing production-slot.json', 'ops/ro-stack/marker.ps1', "[IO.File]::WriteAllText('production-slot.json', $json)\n", 'production-slot.json'],
+]) {
+  test(`T17b fixture: ${name} is a violation`, (t) => {
+    const root = fixture(t);
+    put(root, rel, text);
+    const v = run(root).violations;
+    assert.ok(v.some((h) => h.file === rel && h.kind === 'path' && h.path === want), `not detected (${want}):\n${fmt(v)}`);
+  });
+}
+
+for (const [name, text] of [
+  ['git -C <rathena root> checkout', "git -C $rathenaRoot checkout --force --detach $commit\n"],
+  ['git apply in a rathena script', "$rathena = 'x'\ngit -C $rathena apply --whitespace=nowarn $patch\n"],
+]) {
+  test(`T17b fixture: ${name} is a violation`, (t) => {
+    const root = fixture(t);
+    put(root, 'ops/ro-stack/git-writer.ps1', text);
+    assert.ok(run(root).violations.some((h) => h.kind === 'git' && h.file === 'ops/ro-stack/git-writer.ps1'));
+  });
+}
+
+test('T17b fixture: any:true covers manifest-driven paths of the registered-flow writers but never git checkout/apply', (t) => {
+  const root = fixture(t);
+  put(root, 'ops/ro-stack/restart-map.ps1', "Copy-Item $src (Join-Path $rathenaRoot 'db\\re\\item_db_etc.yml')\ngit -C $rathenaRoot apply $patch\n");
+  const v = run(root).violations;
+  assert.deepEqual(v.map((h) => h.kind + ':' + h.path), ['git:git apply'], fmt(v));
+});
+
+test('T17b fixture: git checkout in a file that never mentions rathena is not this rule', (t) => {
+  const root = fixture(t);
+  put(root, 'ops/ro-stack/other.ps1', 'git -C $web checkout main\n');
+  assert.equal(run(root).violations.length, 0);
+});
+
+// W8: the KRM hub target list, with the real file as the base.
+const KRM = 'ops/ro-stack/krm-rollover-admission.mjs';
+const krmText = () => fs.readFileSync(path.join(REPO, ...KRM.split('/')), 'utf8');
+const HUB_HEAD = "const HUB_TARGETS=['db/import/map_cache.dat',";
+test('T17b W8 fixture base: the unmodified KRM file copy has no violation (the fixture mechanism is not vacuous)', (t) => {
+  const root = fixture(t);
+  assert.ok(krmText().includes(HUB_HEAD), 'HUB_TARGETS head moved; update the test base');
+  put(root, KRM, krmText());
+  const r = run(root);
+  assert.equal(r.violations.length, 0, fmt(r.violations));
+  assert.equal(r.used.get(KRM).size, 4);
+});
+for (const [name, extra] of [
+  ['db/import/item_db.yml added to HUB_TARGETS', 'db/import/item_db.yml'],
+  ['a main item_db file added to HUB_TARGETS', 'db/re/item_db_equip.yml'],
+  ['a name that only STARTS with an allowed path (no prefix match)', 'db/import/map_cache.dat.old'],
+  ['an allowed directory plus a new file (no directory match)', 'conf/import/char_conf.txt'],
+  ['a conf/battle file added', 'conf/battle/items.conf'],
+]) {
+  test(`T17b W8 fixture: ${name} -> FAIL`, (t) => {
+    const root = fixture(t);
+    put(root, KRM, krmText().replace(HUB_HEAD, `const HUB_TARGETS=['${extra}','db/import/map_cache.dat',`));
+    const v = run(root).violations;
+    assert.ok(v.some((h) => h.file === KRM && h.path === R + extra), `not flagged:\n${fmt(v)}`);
+  });
+}
+
+// ================================================================ T17d
+test('T17d real repo: -HostFacts / -MarkerPath / New-ProductionMarker -Path are called only from ops/ro-stack/tests/** (library forwarding is listed with a reason)', () => {
+  const hits = scanSeamCallers(REPO);
+  const bad = checkSeamCallers(hits, SEAM_DELEGATIONS);
+  assert.equal(bad.length, 0, `internal seams passed from outside the tests:\n${fmt(bad)}`);
+  for (const d of SEAM_DELEGATIONS) assert.ok(d.reason.length >= 40);
+  assert.ok(hits.length > 0 && hits.every((h) => !h.file.startsWith('ops/ro-stack/tests/')), 'scanner saw no library forwarding at all or leaked tests');
+});
+for (const [name, rel, text, seam] of [
+  ['-HostFacts passed by a tool', 'ops/ro-stack/tool.ps1', "$id = Resolve-MapSlotIdentity -RathenaRoot $r -HostFacts @{production_host=$false}\n", 'HostFacts'],
+  ['-HostFacts passed to Get-MapSlotIdentityCore by a launcher', 'ops/ro-stack/map-launcher.ps1', "Get-MapSlotIdentityCore -RathenaRoot $r -HostFacts $fake\n", 'HostFacts'],
+  ['-MarkerPath passed to the installer', 'ops/ro-stack/restart-map.ps1', "Install-ProductionMarker -Runtime $rt -MarkerPath 'C:\\x\\m.json'\n", 'MarkerPath'],
+  ['New-ProductionMarker -Path on one line', 'ops/ro-stack/m.ps1', "New-ProductionMarker -Content $c -Path $other\n", 'New-ProductionMarker -Path'],
+  ['New-ProductionMarker -Path on a continuation line', 'ops/ro-stack/m2.ps1', "New-ProductionMarker -Content $c `\n  -Path $other\n", 'New-ProductionMarker -Path'],
+  ['a different argument in a delegating library', 'ops/ro-stack/slot-identity.lib.ps1', "Invoke-SlotHostFacts -HostFacts @{x=1} -Anchors $a\n", 'HostFacts'],
+]) {
+  test(`T17d fixture: ${name} -> FAIL`, (t) => {
+    const root = fixture(t);
+    put(root, rel, text);
+    const bad = checkSeamCallers(scanSeamCallers(root, listCodeFiles(root, { includeTests: true })), SEAM_DELEGATIONS);
+    assert.ok(bad.some((h) => h.file === rel && h.seam === seam), `not flagged:\n${fmt(bad)}`);
+  });
+}
+test('T17d fixture: tests, definitions, delegations and comments are not callers', (t) => {
+  const root = fixture(t);
+  put(root, 'ops/ro-stack/tests/test-a.ps1', "Get-MapSlotIdentityCore -RathenaRoot $r -HostFacts $f\nNew-ProductionMarker -Content $c -Path $p\n");
+  put(root, 'ops/ro-stack/lib.ps1', "function Get-X {\n  param([string]$RathenaRoot,$HostFacts,[string]$MarkerPath)\n  function New-ProductionMarker { param($Content,[string]$Path) }\n}\n# call it with -HostFacts $x -MarkerPath $y\n");
+  put(root, 'ops/ro-stack/slot-identity.lib.ps1', "$f = Invoke-SlotHostFacts -HostFacts $HostFacts -Anchors $a\n");
+  put(root, 'ops/ro-stack/itemdb-guard-register.lib.ps1', "New-ProductionMarker -Content $content -Path $path\n");
+  const bad = checkSeamCallers(scanSeamCallers(root, listCodeFiles(root, { includeTests: true })), SEAM_DELEGATIONS);
+  assert.equal(bad.length, 0, fmt(bad));
+});
+
+test('T17d real repo: the literal C:\\ProgramData\\GhostIsland appears only in the SLOT ANCHORS block, tests and docs', () => {
+  const files = listTextFiles(REPO);
+  assert.ok(files.includes('ops/ro-stack/slot-identity.lib.ps1'));
+  const hits = scanMarkerLiteral(REPO, files);
+  assert.equal(hits.length, 0, `marker path literal outside the anchors:\n${fmt(hits)}`);
+});
+test('T17d fixture: the machine marker literal in another library, or in slot-identity outside the anchors block -> FAIL; inside the block, tests and docs -> ok', (t) => {
+  const root = fixture(t);
+  put(root, 'ops/ro-stack/other.lib.ps1', "$m = 'C:\\ProgramData\\GhostIsland\\production-slot.json'\n");
+  put(root, 'scripts/x.mjs', "const m = 'C:/ProgramData/GhostIsland/production-slot.json';\n");
+  put(root, 'ops/ro-stack/slot-identity.lib.ps1', "# BEGIN SLOT ANCHORS (x)\nfunction Get-SlotAnchors { @{ProductionMarker='C:\\ProgramData\\GhostIsland\\production-slot.json'} }\n# END SLOT ANCHORS\nfunction Other { 'C:\\ProgramData\\GhostIsland\\elsewhere.json' }\n");
+  put(root, 'ops/ro-stack/tests/t.ps1', "'C:\\ProgramData\\GhostIsland\\x'\n");
+  put(root, 'docs/design.md', 'C:\\ProgramData\\GhostIsland\\x\n');
+  const files = listTextFiles(root);
+  const hits = scanMarkerLiteral(root, files).map((h) => `${h.file}:${h.line}`).sort();
+  assert.deepEqual(hits, ['ops/ro-stack/other.lib.ps1:1', 'ops/ro-stack/slot-identity.lib.ps1:4', 'scripts/x.mjs:1']);
+});
+
+// ================================================================ T34
+let anchors;
+const getAnchors = () => (anchors ??= loadSlotAnchors(REPO, spawnSync));
+const T34_FILES = ['ops/ro-stack/runtime-guard.ps1', 'ops/ro-stack/restart-map.ps1', 'ops/ro-stack/native-runtime-adapter.ps1', 'ops/ro-stack/isolated-runtime.mjs', 'ops/ro-stack/stack.config.psd1', 'ops/ro-stack/slot-identity.lib.ps1'];
+function t34Fixture(t, edit = {}) {
+  const root = fixture(t);
+  for (const f of T34_FILES) {
+    let text = fs.readFileSync(path.join(REPO, ...f.split('/')), 'utf8');
+    for (const [from, to] of edit[f] ?? []) { assert.ok(text.includes(from), `${f}: fixture edit base moved: ${from}`); text = text.replace(from, to); }
+    put(root, f, text);
+  }
+  return root;
+}
+test('T34 real repo: production roots, ports, task name, DB names and service names mirrored outside slot-identity.lib.ps1 are all anchor constants', () => {
+  const a = getAnchors();
+  for (const k of ['ProductionRoot', 'ProductionRathenaRoot', 'ProductionDb', 'ProductionPorts', 'RetiredPorts', 'ProductionTask', 'IsolatedDb']) assert.ok(a[k], `anchor ${k} missing`);
+  const r = checkFormalValues(REPO, a);
+  assert.equal(r.violations.length, 0, `formal values that are not anchors:\n${r.violations.map((v) => `${v.file} ${v.what} = ${v.value}`).join('\n')}`);
+  assert.ok(r.checked.length >= 25, `only ${r.checked.length} formal values checked; the extractors look broken`);
+  for (const f of ['runtime-guard.ps1', 'restart-map.ps1', 'native-runtime-adapter.ps1', 'stack.config.psd1', 'isolated-runtime.mjs']) assert.ok(r.checked.some((c) => c.file.endsWith(f)), `${f}: nothing checked`);
+});
+test('T34 fixture base: an unmodified copy of the six files has no violation', (t) => {
+  const root = t34Fixture(t);
+  assert.equal(checkFormalValues(root, getAnchors()).violations.length, 0);
+});
+for (const [name, file, from, to, what] of [
+  ['restart-map port 5122 -> 5129', 'ops/ro-stack/restart-map.ps1', '-LocalPort 5122)', '-LocalPort 5129)', 'port'],
+  ['restart-map production root edited', 'ops/ro-stack/restart-map.ps1', "ghost-island-production\\ro-stack',", "ghost-island-production2\\ro-stack',", 'production root literal'],
+  ['restart-map task name edited', 'ops/ro-stack/restart-map.ps1', "$taskName='GhostIslandRO-CanonicalMap'", "$taskName='GhostIslandRO-OtherMap'", 'scheduled task name'],
+  ['runtime-guard canonical root edited', 'ops/ro-stack/runtime-guard.ps1', "ghost-island-production\\ro-stack\\.local", "ghost-island-production\\ro-stack2\\.local", 'production root literal'],
+  ['runtime-guard db name edited', 'ops/ro-stack/runtime-guard.ps1', "$canonical = @{ db = 'ragnarok';", "$canonical = @{ db = 'ragnarok2';", 'database name'],
+  ['runtime-guard login port edited', 'ops/ro-stack/runtime-guard.ps1', 'login = 6901;', 'login = 6911;', 'port'],
+  ['runtime-guard retired ports list edited', 'ops/ro-stack/runtime-guard.ps1', '@(6902, 6123,', '@(6903, 6123,', 'retired port list'],
+  ['native-runtime-adapter root edited', 'ops/ro-stack/native-runtime-adapter.ps1', "ghost-island-production\\ro-stack'", "ghost-island-prod\\ro-stack'", 'production root literal'],
+  ['native-runtime-adapter dashboard port edited', 'ops/ro-stack/native-runtime-adapter.ps1', 'LocalPort -eq 8788', 'LocalPort -eq 8789', 'port'],
+  ['isolated-runtime database pattern loosened', 'ops/ro-stack/isolated-runtime.mjs', '/^test_[a-z0-9_]*$/i', '/^(test|ragnarok)_[a-z0-9_]*$/i', 'isolated database pattern'],
+  ['stack.config MariaDbPort 3307 -> 3309', 'ops/ro-stack/stack.config.psd1', 'MariaDbPort = 3307', 'MariaDbPort = 3309', 'MariaDbPort'],
+  ['stack.config MariaDbService renamed', 'ops/ro-stack/stack.config.psd1', "MariaDbService = 'GhostIslandROMariaDB'", "MariaDbService = 'GhostIslandROMariaDB2'", 'MariaDbService'],
+  ['stack.config MainDatabase renamed', 'ops/ro-stack/stack.config.psd1', "MainDatabase = 'ragnarok'", "MainDatabase = 'ragnarok_b'", 'MainDatabase'],
+  ['stack.config MapPort changed', 'ops/ro-stack/stack.config.psd1', 'MapPort = 5122', 'MapPort = 5132', 'MapPort'],
+]) {
+  test(`T34 fixture: ${name} -> FAIL`, (t) => {
+    const root = t34Fixture(t, { [file]: [[from, to]] });
+    const v = checkFormalValues(root, getAnchors()).violations;
+    assert.ok(v.some((x) => x.file === file && x.what === what), `drift not detected:\n${JSON.stringify(v)}`);
+  });
+}
+test('T34 fixture: the anchors moving instead of the file is the same drift (anchor port list without 5122)', (t) => {
+  const root = t34Fixture(t);
+  const a = JSON.parse(JSON.stringify(getAnchors()));
+  a.ProductionPorts = a.ProductionPorts.filter((p) => p !== 5122);
+  const v = checkFormalValues(root, a).violations;
+  assert.ok(v.some((x) => x.file.endsWith('restart-map.ps1') && x.what === 'port' && x.value === 5122), JSON.stringify(v));
+});

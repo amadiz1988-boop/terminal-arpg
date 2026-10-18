@@ -15,6 +15,24 @@ const NOT_SHIPPED = [[/^docs\//, 'documentation'], [/(^|\/)tests?\//, 'test file
 const CODE = /\.(mjs|js|cjs)$/i;
 const STATIC = /\.(png|jpe?g|gif|webp|svg|ico|bmp|woff2?|ttf|otf|mp3|ogg|wav|webm|mp4|json|webmanifest)$/i;
 
+// I-41 (design 3.7, T17b): a single-item deploy never writes the item_db chain, the N1 settings graph or the live rathena db/conf
+// trees. Those go through the registered data-deploy flow (restart-map -CandidateDataManifest) so the chain is checked and
+// registered. Target paths are stack-root relative, so the live rathena trees are matched under .local/ro-stack/rathena/; the
+// bare forms below are the rathena-relative names of the chain itself (db/item_db.yml, db/re/item_db*.yml, db/import/item_db.yml)
+// and of the two N1 root files. A bare conf/battle/*.conf is deliberately not matched: stack-relative conf/ is an existing
+// config-item path (tests/test-krm-single-item-deploy.mjs); the live battle confs are caught by the .local prefix.
+export const ITEMDB_GUARD_CODE = 'ITEMDB_PATH_REQUIRES_MAPDATA_DEPLOY';
+const RATHENA_LIVE = '.local/ro-stack/rathena/';
+const ITEMDB_BARE = [/^db\/(?:[^/]+\/)*item_db[^/]*\.yml$/, /^conf\/battle_athena\.conf$/, /^conf\/import\/battle_conf\.txt$/];
+export function isItemDbGuardedPath(p) {
+  const rel = normalize(p).replace(/\/{2,}/g, '/').toLowerCase();
+  if (rel.startsWith(RATHENA_LIVE)) {
+    const tail = rel.slice(RATHENA_LIVE.length);
+    if (tail.startsWith('db/') || tail.startsWith('conf/')) return true;
+  }
+  return ITEMDB_BARE.some((re) => re.test(rel));
+}
+
 // Requirement keys checked against the live target: map = map-server online and char connected.
 const NEEDS = { dashboard: 'dashboard', map: 'map' };
 
@@ -102,6 +120,7 @@ export function deriveScope(src, item) {
       if (!safeRel(f.path)) { prereqs.push({ code: 'PATH_OUTSIDE_REPO', path: f.path }); continue; }
       const skip = NOT_SHIPPED.find(([re]) => re.test(f.path));
       if (skip) { skipped.push({ path: f.path, reason: `not shipped: ${skip[1]}` }); continue; }
+      if (isItemDbGuardedPath(f.path)) { prereqs.push({ code: ITEMDB_GUARD_CODE, path: f.path }); continue; }
       if (f.op === 'write' && !src.has(f.path)) { prereqs.push({ code: 'NOT_IN_SOURCE_COMMIT', path: f.path }); continue; }
       entries.push({ kind: 'file', path: f.path, op: f.op, reason: `${from}; content from ${src.sha.slice(0, 8)}` });
       if (f.path.startsWith('npc/')) restart('map', 'npc scripts load at map-server start');
@@ -125,7 +144,8 @@ export function deriveScope(src, item) {
     if (!key) prereqs.push({ code: 'FLAG_KEY_REQUIRED' });
     if (item.value == null) prereqs.push({ code: 'FLAG_VALUE_REQUIRED', hint: '--value <v>' });
     else if (/[\r\n]/.test(String(item.value))) prereqs.push({ code: 'FLAG_VALUE_INVALID' });
-    if (file && key) entries.push({ kind: 'flag', path: normalize(file), key, value: item.value == null ? null : String(item.value), reason: `one ${key} line in ${normalize(file)}` });
+    if (file && isItemDbGuardedPath(file)) prereqs.push({ code: ITEMDB_GUARD_CODE, path: normalize(file) });
+    else if (file && key) entries.push({ kind: 'flag', path: normalize(file), key, value: item.value == null ? null : String(item.value), reason: `one ${key} line in ${normalize(file)}` });
     restart(service, `${service} reads ${key} at start`);
   }
 
