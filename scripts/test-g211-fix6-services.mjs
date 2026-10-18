@@ -33,7 +33,7 @@ function harness(kind){
  let c;
  if(kind==='refine')c=new RefineController(options);
  if(kind==='card')c=new CardSynthesisController(options);
- if(kind==='job'){c=new JobChangeSession(options);storage.setItem('job-change-pending-9',JSON.stringify(pending));}
+ if(kind==='job'){delete pending.operation;c=new JobChangeSession(options);storage.setItem('job-change-pending-9',JSON.stringify(pending));}
  if(kind==='merchant')c=new MerchantController(options);
  if(kind==='tree')c=new WorldTreeServiceController({...options,service:{serviceId:'test',kind:'TEST'},handler:{HANDLER:{action:actions.tree}}});
  c.pending=pending;c.snapshot={charId:9};
