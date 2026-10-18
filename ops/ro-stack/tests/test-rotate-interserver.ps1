@@ -1,7 +1,9 @@
 # G8L-211 I-46: rotate-interserver.ps1 against a throwaway schema on a TEST MariaDB (never 3307) and fake conf files
 # in a temp tree. Checks check/backup/rotate/restore, automatic restore on partial failure, and that neither the old
 # nor any new value (nor any bare 22-hex token, nor the DB password) appears in stdout, stderr, receipts or logs.
-# Prints counts and case names only. Skips (exit 0) when no test DB credentials are given.
+# Also: rotate/restore refuse while this runtime's char/map run (path-scoped); a hung DB step (step limit) or a slow
+# run (overall deadline) is cut and restored; restore puts back every place it can; stale temp files are removed;
+# the default policy keys cannot be replaced by a parameter. Prints counts and case names only. Skips (exit 0) when no test DB credentials are given.
 # Usage: powershell -NoProfile -File test-rotate-interserver.ps1 -DbPort 3308 -RootSecretsFile <json with dbRootPassword>
 [CmdletBinding()]
 param(
@@ -38,6 +40,10 @@ $outputs = New-Object System.Collections.Generic.List[string]
 $knownValues = New-Object System.Collections.Generic.List[string]
 $cases = New-Object System.Collections.Generic.List[string]
 $failures = New-Object System.Collections.Generic.List[string]
+$fakes = New-Object System.Collections.Generic.List[object]
+$fakeChar = [IO.Path]::Combine($rt, 'rathena\char-server.exe')
+$fakeMap = [IO.Path]::Combine($rt, 'rathena\map-server.exe')
+$otherChar = [IO.Path]::Combine($root, 'other\char-server.exe')
 
 function New-Hex([int]$Bytes) {
   $b = New-Object byte[] $Bytes
@@ -64,15 +70,16 @@ function Invoke-RootSql([string]$Sql) {
   if ($r.code -ne 0) { throw "ROOT_SQL_FAILED exit=$($r.code)" }
   return $r.out.Trim()
 }
-function Invoke-Rotate([string]$Action, [string[]]$Extra = @()) {
+function Invoke-Rotate([string]$Action, [string[]]$Extra = @(), [string]$Shell = 'powershell.exe') {
   $a = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $Script, '-Action', $Action,
     '-RuntimeRoot', $rt, '-BackupRoot', $backupRoot, '-ReceiptDir', $receipts, '-DbPort', [string]$DbPort,
-    '-DbUser', $dbUser, '-Database', $schema, '-MariaDbClient', $client, '-PolicyRegistryRoot', $policyKey) + $Extra
-  $r = Invoke-Proc 'powershell.exe' $a $null $null
+    '-DbUser', $dbUser, '-Database', $schema, '-MariaDbClient', $client, '-ExtraPolicyRegistryRoot', $policyKey) + $Extra
+  $w = [Diagnostics.Stopwatch]::StartNew()
+  $r = Invoke-Proc $Shell $a $null $null
   $script:outputs.Add($r.out); $script:outputs.Add($r.err)
   $line = @($r.out -split "`r?`n" | Where-Object { $_ -like '{*' } | Select-Object -Last 1)
   $json = $null; if ($line.Count -gt 0 -and $line[0]) { try { $json = $line[0] | ConvertFrom-Json } catch {} }
-  $o = [pscustomobject]@{ code = $r.code; json = $json }
+  $o = [pscustomobject]@{ code = $r.code; json = $json; seconds = $w.Elapsed.TotalSeconds }
   $detail = @('FAILED_STEP', 'FAILED_ERROR', 'RESTORE_ERROR') | ForEach-Object { $v = Get-CheckValue $o $_; if ($v) { "$_=$v" } }
   if ($json -and $json.PSObject.Properties['error']) { $detail += "error=$($json.error)" }
   [Console]::Out.WriteLine("RUN $Action -> $(Get-Status $o) exit=$($r.code) $($detail -join ' ')")
@@ -88,6 +95,8 @@ function Get-ConfPass([string]$Path) { return [regex]::Match([IO.File]::ReadAllT
 function Get-DbMatches([string]$Value) { return [int](Invoke-RootSql "SELECT COUNT(*) FROM $schema.login WHERE account_id=1 AND sex='S' AND user_pass='$Value';") }
 function Get-Snapshot { return @{ char = Get-Hash $charConf; map = Get-Hash $mapConf; secrets = Get-Hash $secrets } }
 function Test-SameSnapshot($a, $b) { return ($a.char -eq $b.char -and $a.map -eq $b.map -and $a.secrets -eq $b.secrets) }
+function Start-Fake([string]$Path) { $p = Start-Process -FilePath $Path -PassThru -WindowStyle Hidden; $script:fakes.Add($p); return $p }
+function Stop-Fake($p) { if (-not $p.HasExited) { $p.Kill(); [void]$p.WaitForExit(10000) } }
 function Test-NoPending { return @(Get-ChildItem -LiteralPath $rt -Recurse -File | Where-Object { $_.Name -like '*.pending' -or $_.Name -like '*.i46*' }).Count -eq 0 }
 
 $old = New-Hex 11
@@ -99,7 +108,10 @@ $secretsText = "{`r`n    `"databasePassword`":  `"$dbPw`",`r`n    `"interServerU
 $secretsCase = $true
 try {
   if ([IO.Directory]::Exists($root)) { throw 'test root exists' }
-  New-Item -ItemType Directory -Force -Path $import, $receipts | Out-Null
+  New-Item -ItemType Directory -Force -Path $import, $receipts, ([IO.Path]::GetDirectoryName($otherChar)) | Out-Null
+  # Fake servers: a sleeper compiled to this runtime's exact char/map paths and to a same-named exe elsewhere.
+  Add-Type -TypeDefinition 'public static class I46Sleeper { public static void Main() { System.Threading.Thread.Sleep(600000); } }' -OutputAssembly $fakeChar -OutputType ConsoleApplication
+  [IO.File]::Copy($fakeChar, $fakeMap); [IO.File]::Copy($fakeChar, $otherChar)
   [IO.File]::WriteAllText($charConf, $charText, $utf8)
   [IO.File]::WriteAllText($mapConf, $mapText, $utf8)
   [IO.File]::WriteAllText($secrets, $secretsText, $utf8)
@@ -133,11 +145,30 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
     Remove-Item -Path $policyKey -Recurse -Force
   }
 
+  # 2b. the default policy keys are always checked (an extra root only adds); PowerShell 7 is refused.
+  $r = Invoke-Rotate 'check'
+  $roots = if ($r.json -and $r.json.PSObject.Properties['policy_roots']) { @($r.json.policy_roots) } else { @() }
+  Check 'policy-default-roots-always-checked' ($roots -contains 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell' -and $roots -contains 'HKCU:\SOFTWARE\Policies\Microsoft\Windows\PowerShell' -and $roots -contains 'HKLM:\SOFTWARE\Policies\Microsoft\PowerShellCore' -and $roots -contains 'HKCU:\SOFTWARE\Policies\Microsoft\PowerShellCore' -and $roots -contains $policyKey)
+  $pwsh = Get-Command pwsh.exe -ErrorAction SilentlyContinue
+  if ($pwsh) {
+    $r = Invoke-Rotate 'rotate' @() $pwsh.Source
+    Check 'pwsh-refused' ($r.code -eq 2 -and (Get-Status $r) -eq 'EDITION_NOT_DESKTOP' -and (Test-SameSnapshot $original (Get-Snapshot)))
+  } else { [Console]::Out.WriteLine('SKIP pwsh-refused (pwsh not installed)') }
+
+  # 2c. a stale temp file left by a hard-killed run is reported and removed.
+  [IO.File]::WriteAllText($charConf + '.i46.pending', 'stale', $utf8)
+  $r = Invoke-Rotate 'check'
+  Check 'stale-pending-removed' ($r.code -eq 0 -and (Get-CheckValue $r 'STALE_PENDING_REMOVED') -eq 1 -and -not [IO.File]::Exists($charConf + '.i46.pending'))
+
   # 3. rotate needs a backup first.
   $r = Invoke-Rotate 'rotate'
   Check 'rotate-requires-backup' ($r.code -ne 0 -and (Get-Status $r) -eq 'BACKUP_REQUIRED' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1)
 
-  # 4. backup: byte copies, login row dump, restricted ACL, never overwritten.
+  # 4. backup: byte copies, login row dump, restricted ACL and owner, never overwritten, never into an existing folder.
+  [void][IO.Directory]::CreateDirectory($backupRoot)
+  $r = Invoke-Rotate 'backup'
+  Check 'backup-refuses-existing-empty-root' ($r.code -eq 2 -and (Get-Status $r) -eq 'BACKUP_EXISTS')
+  [IO.Directory]::Delete($backupRoot)
   $r = Invoke-Rotate 'backup'
   $prev = [IO.Path]::Combine($backupRoot, 'prev\.local\ro-stack')
   $bChar = [IO.Path]::Combine($prev, 'rathena\conf\import\char_conf.txt'); $bMap = [IO.Path]::Combine($prev, 'rathena\conf\import\map_conf.txt')
@@ -146,11 +177,11 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   if ([IO.Directory]::Exists($backupRoot)) {
     $acl = Get-Acl -LiteralPath $backupRoot
     $sids = @($acl.Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique)
-    $aclOk = $acl.AreAccessRulesProtected -and ($sids -join ',') -eq 'S-1-5-18,S-1-5-32-544'
+    $aclOk = $acl.AreAccessRulesProtected -and ($sids -join ',') -eq 'S-1-5-18,S-1-5-32-544' -and $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-544'
   }
   Check 'backup-ok' ($r.code -eq 0 -and (Get-Status $r) -eq 'BACKUP_OK' -and [IO.File]::Exists($bChar) -and (Get-Hash $bChar) -eq $original.char -and (Get-Hash $bMap) -eq $original.map -and (Get-Hash $bSecrets) -eq $original.secrets -and [IO.File]::Exists([IO.Path]::Combine($prev, 'state.json')))
   Check 'backup-dump-one-row' ([IO.File]::Exists($bDump) -and @([IO.File]::ReadAllLines($bDump) | Where-Object { $_ -like 'INSERT INTO*' }).Count -eq 1 -and (Get-CheckValue $r 'DUMP_ROWS') -eq 1)
-  Check 'backup-acl-admins-system-only' $aclOk
+  Check 'backup-acl-admins-system-only' ($aclOk -and (Get-CheckValue $r 'BACKUP_OWNER_OK') -eq $true)
   $r = Invoke-Rotate 'backup'
   Check 'backup-never-overwrites' ($r.code -ne 0 -and (Get-Status $r) -eq 'BACKUP_EXISTS' -and (Get-Hash $bChar) -eq $original.char)
 
@@ -178,13 +209,35 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   try { $r = Invoke-Rotate 'rotate' } finally { [void](Invoke-RootSql "DROP TRIGGER IF EXISTS $schema.i46_skew;") }
   Check 'verify-catches-db-skew' ($r.code -eq 3 -and (Get-Status $r) -eq 'ROTATE_FAILED_RESTORED' -and (Get-CheckValue $r 'FAILED_STEP') -eq 'verify' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
 
+  # 7c. a DB step that hangs (trigger sleeps on the rotate UPDATE only): the step limit cuts it and everything is restored.
+  [void](Invoke-RootSql "CREATE TRIGGER $schema.i46_hang BEFORE UPDATE ON $schema.login FOR EACH ROW SET @i46=IF(NEW.account_id=1 AND NEW.user_pass<>'$old', SLEEP(30), 0)")
+  try {
+    $r = Invoke-Rotate 'rotate' @('-StepTimeoutSeconds', '3')
+    Check 'db-step-timeout-restores' ($r.code -eq 3 -and (Get-Status $r) -eq 'ROTATE_FAILED_RESTORED' -and (Get-CheckValue $r 'FAILED_STEP') -eq 'db' -and (Get-CheckValue $r 'FAILED_ERROR') -eq 'DB_STEP_TIMEOUT' -and $r.seconds -lt 20 -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
+    # 7d. the overall deadline is shorter than the step limit: it cuts the same step and the run still restores.
+    $r = Invoke-Rotate 'rotate' @('-StepTimeoutSeconds', '25', '-DeadlineSeconds', '5')
+    Check 'deadline-restores' ($r.code -eq 3 -and (Get-Status $r) -eq 'ROTATE_FAILED_RESTORED' -and (Get-CheckValue $r 'FAILED_ERROR') -eq 'DEADLINE_EXCEEDED' -and $r.seconds -lt 20 -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
+  } finally { [void](Invoke-RootSql "DROP TRIGGER IF EXISTS $schema.i46_hang;") }
+
+  # 7e. rotate/restore refuse while this runtime's char or map runs (they would keep the old value in memory).
+  $p = Start-Fake $fakeChar
+  try { $r = Invoke-Rotate 'rotate' } finally { Stop-Fake $p }
+  Check 'rotate-refuses-running-char' ($r.code -eq 2 -and (Get-Status $r) -eq 'SERVER_RUNNING' -and (Get-CheckValue $r 'CHAR_SERVER_STOPPED') -eq $false -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1)
+  $p = Start-Fake $fakeMap
+  try { $r = Invoke-Rotate 'restore' } finally { Stop-Fake $p }
+  Check 'restore-refuses-running-map' ($r.code -eq 2 -and (Get-Status $r) -eq 'SERVER_RUNNING' -and (Get-CheckValue $r 'MAP_SERVER_STOPPED') -eq $false -and (Test-SameSnapshot $original (Get-Snapshot)))
+
   # 8. rotate: four places = one new 22-hex value, other bytes untouched, decoy row untouched.
-  $r = Invoke-Rotate 'rotate'
+  # A char-server.exe of another runtime runs the whole time: the guard is path-scoped, so it does not block.
+  $charSddl = (Get-Acl -LiteralPath $charConf).Sddl
+  $p = Start-Fake $otherChar
+  try { $r = Invoke-Rotate 'rotate' } finally { Stop-Fake $p }
   $new = Get-ConfPass $charConf
   $knownValues.Add($new)
   $sameBytes = ($new -match '^[0-9a-f]{22}$') -and ($new -ne $old) -and ([IO.File]::ReadAllText($charConf).Replace($new, $old) -ceq $charText) -and ([IO.File]::ReadAllText($mapConf).Replace($new, $old) -ceq $mapText) -and ([IO.File]::ReadAllText($secrets).Replace($new, $old) -ceq $secretsText)
   Check 'rotate-ok' ($r.code -eq 0 -and (Get-Status $r) -eq 'ROTATE_OK' -and $new -match '^[0-9a-f]{22}$' -and $new -ne $old -and (Get-ConfPass $mapConf) -eq $new -and (Get-DbMatches $new) -eq 1 -and (Test-NoPending))
   Check 'rotate-keeps-other-bytes' $sameBytes
+  Check 'rotate-keeps-target-acl' (($new -ne $old) -and (Get-Acl -LiteralPath $charConf).Sddl -eq $charSddl -and (Get-CheckValue $r 'CHAR_SERVER_STOPPED') -eq $true -and (Get-CheckValue $r 'MAP_SERVER_STOPPED') -eq $true)
   Check 'rotate-db-only-s-account' (($new -match '^[0-9a-f]{22}$') -and ($new -ne $old) -and [int](Invoke-RootSql "SELECT COUNT(*) FROM $schema.login WHERE account_id=2000001 AND user_pass='$old';") -eq 1)
   $r = Invoke-Rotate 'check'
   Check 'check-after-rotate' ($r.code -eq 0 -and (Get-Status $r) -eq 'CHECK_OK' -and (Get-CheckValue $r 'OLD_VALUE_RETIRED') -eq $true)
@@ -193,6 +246,11 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   $r = Invoke-Rotate 'rotate'
   Check 'rotate-refuses-stale-backup' ($r.code -ne 0 -and (Get-Status $r) -eq 'BACKUP_NOT_CURRENT' -and (Get-ConfPass $charConf) -eq $new -and (Get-DbMatches $new) -eq 1)
 
+  # 9b. restore while the DB refuses the old value: the three files still go back, the DB failure is reported on its own.
+  [void](Invoke-RootSql "DELIMITER //`nCREATE TRIGGER $schema.i46_refuse BEFORE UPDATE ON $schema.login FOR EACH ROW BEGIN IF NEW.account_id=1 AND NEW.user_pass='$old' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='i46 test refuses'; END IF; END//`nDELIMITER ;")
+  try { $r = Invoke-Rotate 'restore' } finally { [void](Invoke-RootSql "DROP TRIGGER IF EXISTS $schema.i46_refuse;") }
+  Check 'restore-db-fails-files-still-restored' ($r.code -eq 4 -and (Get-Status $r) -eq 'RESTORE_FAILED' -and (Get-CheckValue $r 'RESTORE_DB_ERROR') -and (Get-CheckValue $r 'RESTORE_CHAR_CONF_EQUALS_BACKUP') -eq $true -and (Get-CheckValue $r 'RESTORE_MAP_CONF_EQUALS_BACKUP') -eq $true -and (Get-CheckValue $r 'RESTORE_SECRETS_EQUALS_BACKUP') -eq $true -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $new) -eq 1)
+
   # 10. restore: byte-identical files, DB back to old.
   $r = Invoke-Rotate 'restore'
   Check 'restore-ok' ($r.code -eq 0 -and (Get-Status $r) -eq 'RESTORE_OK' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
@@ -200,7 +258,7 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   Check 'check-after-restore' ($r.code -eq 0 -and (Get-Status $r) -eq 'CHECK_OK' -and (Get-CheckValue $r 'OLD_VALUE_RETIRED') -eq $false)
 
   # 11. leak scan: stdout, stderr, receipts and every file outside the backup and the fake runtime files.
-  $scanFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object {
+  $scanFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -ne '.exe' -and
       -not $_.FullName.StartsWith($backupRoot, [StringComparison]::OrdinalIgnoreCase) -and
       @($charConf, $mapConf, $secrets) -notcontains $_.FullName })
   $texts = New-Object System.Collections.Generic.List[string]
@@ -218,6 +276,7 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
 } catch {
   $failures.Add('EXCEPTION ' + ($_.Exception.Message -replace '[0-9a-f]{22}', '<hex22>'))
 } finally {
+  foreach ($p in $fakes) { try { Stop-Fake $p } catch {} }
   try { if (Test-Path $policyKey) { Remove-Item -Path $policyKey -Recurse -Force } } catch {}
   try { [void](Invoke-RootSql "DROP DATABASE IF EXISTS $schema; DROP USER IF EXISTS '$dbUser'@'127.0.0.1';") } catch { $failures.Add('cleanup-db') }
   try { if ([IO.Directory]::Exists($root)) { [IO.Directory]::Delete($root, $true) } } catch { $failures.Add('cleanup-files') }
