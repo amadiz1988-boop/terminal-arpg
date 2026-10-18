@@ -68,3 +68,41 @@ export function checkRoStackMapBranch(root, rel = 'ops/ro-stack/ro-stack.ps1') {
   if (generic < 0) violations.push({ file: rel, why: 'the generic Start-Process is not the else of the map branch' });
   return violations;
 }
+
+// ---- E9: who may trigger the canonical map task. The V3 launcher starts only against a ticket signed by restart-map.ps1, so any
+// other script that runs `Start-ScheduledTask` on the canonical map task is a launch path the ticket never saw (restart-group.ps1 was one).
+// Scope: code files that name the canonical map task. Temporary signal-helper tasks (`$sig.name`, `$signalTask.name`) are not the map task.
+const MAP_TASK_NAME = /GhostIslandRO-CanonicalMap/;
+const TASK_START = /\bStart-ScheduledTask\b|\bschtasks(?:\.exe)?\b[^\n]*\/run\b|\bStartTask\b|\.Run\s*\(/i;
+const SIGNAL_TASK = /^\$(?:sig|signal|signalTask|signalTask\.name)(?:\.name)?$/i;
+
+export function scanMapTaskTriggers(root, files = listCodeFiles(root)) {
+  const hits = [];
+  for (const rel of files) {
+    const lines = codeLines(readText(root, rel), rel);
+    if (!lines.some((l) => MAP_TASK_NAME.test(l))) continue;
+    lines.forEach((line, i) => {
+      // In PowerShell the command token must sit outside any quoted text (operator advice inside a message string is not a call).
+      if (!line || !TASK_START.test(PS.test(rel) ? line.replace(/'[^']*'|"[^"]*"/g, "''") : line)) return;
+      const m = /-TaskName\s+(\S+)/i.exec(window(lines, i, 1));
+      const arg = m ? m[1].replace(/[;)\]}]+$/, '') : '';
+      if (PS.test(rel) && SIGNAL_TASK.test(arg)) return;
+      hits.push({ file: rel, line: i + 1, arg });
+    });
+  }
+  return hits;
+}
+
+// file + the exact -TaskName argument text. restart-map.ps1 is the one place: Start-GuardedMapTask signs a ticket, then triggers.
+export const MAP_TASK_TRIGGER_ALLOWLIST = [
+  { file: 'ops/ro-stack/restart-map.ps1', arg: '$taskName', reason: 'Start-GuardedMapTask: New-RestartMapTicket first, scheduler state must still be Ready, then the trigger (restart, recovery, start-map).' },
+];
+
+export function checkMapTaskTriggers(hits, allow = MAP_TASK_TRIGGER_ALLOWLIST) {
+  const ok = new Set(allow.map((a) => `${a.file}|${a.arg}`));
+  const violations = hits.filter((h) => !ok.has(`${h.file}|${h.arg}`)).map((h) => ({ ...h, why: 'canonical map task is triggered outside restart-map.ps1 (no launch ticket)' }));
+  for (const a of allow) {
+    if (!hits.some((h) => h.file === a.file && h.arg === a.arg)) violations.push({ file: a.file, line: 0, arg: a.arg, why: 'allowlisted trigger no longer exists (stale allowlist entry)' });
+  }
+  return violations;
+}

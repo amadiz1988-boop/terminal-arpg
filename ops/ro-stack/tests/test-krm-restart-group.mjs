@@ -65,6 +65,22 @@ test('restart and resume run detached by default and take the lifecycle lock', (
   assert.match(tool, /forced_termination=\$false/);
 });
 
+test('E9: the map start is delegated to restart-map start-map under the group lock; the group never triggers the canonical task itself', () => {
+  const tool = read(TOOL);
+  const lib = read(LIB);
+  assert.match(tool, /Invoke-RestartMapChild -Action start-map[^\n]*-GroupLockPid \$PID/);
+  assert.match(tool, /Invoke-RestartMapChild -Action preflight/);
+  assert.doesNotMatch(tool, /Start-ScheduledTask -TaskName \$MapTaskName/);
+  assert.doesNotMatch(tool, /Get-MapReplacementByPath/);
+  assert.equal((tool.match(/Assert-MapTask /g) ?? []).length, (tool.match(/Assert-MapTask [^\n]*-ExpectedContract V3/g) ?? []).length, 'every Assert-MapTask call in the tool requires the V3 contract');
+  assert.match(lib, /function Invoke-RestartMapChild/);
+  assert.match(lib, /'-GroupLockPid'/);
+  const doc = fs.readFileSync(`${DIR}../../docs/g211/restart-group.md`, 'utf8');
+  for (const needle of ['start-map', '-GroupLockPid', 'START_MAP_GROUP_LOCK_NOT_HELD', 'START_MAP_GROUP_PARENT_MISMATCH', 'IN-3', 'UNQUALIFIED_MAP_KILLED']) {
+    assert.ok(doc.includes(needle), `docs/g211/restart-group.md missing ${needle}`);
+  }
+});
+
 test('while_stopped hook contract is documented for the rotate integration (PR #284)', () => {
   const doc = fs.readFileSync(`${DIR}../../docs/g211/restart-group.md`, 'utf8');
   for (const needle of ['-Stage', '-RunId', '-ReceiptPath', '-Result', 'while_stopped', 'char_gate_failed', 'HOOK_TIMEOUT', 'HOOK_FAILED',

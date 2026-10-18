@@ -424,6 +424,92 @@ exit 0
     $r=Run-Flow (New-Ops @{'hook:after_ready'=1})
     Require ($r.result -eq 'HOOK_FAILED' -and $r.hook_failed -eq 'after_ready' -and -not $r.thrown) 'RESULT'
   }
+  # ---- E9 (control ruling 2026-10-19): restart-group no longer launches the map itself; it runs restart-map.ps1 (start-map / preflight)
+  $toolAst=[Management.Automation.Language.Parser]::ParseFile((Join-Path $here 'restart-group.ps1'),[ref]$null,[ref]$null)
+  $libAst=[Management.Automation.Language.Parser]::ParseFile((Join-Path $here 'char-lifecycle.lib.ps1'),[ref]$null,[ref]$null)
+  function Get-Cmds($ast,[string]$Name){@($ast.FindAll({param($n)$n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq $Name},$true))}
+  function Get-ParamText($cmd,[string]$Param){
+    $els=@($cmd.CommandElements);for($i=0;$i -lt $els.Count;$i++){
+      if($els[$i] -is [Management.Automation.Language.CommandParameterAst] -and $els[$i].ParameterName -eq $Param){
+        if($els[$i].Argument){return $els[$i].Argument.Extent.Text}
+        if($i+1 -lt $els.Count){return $els[$i+1].Extent.Text}
+      }
+    }
+    return $null
+  }
+  Assert-Case 'e9-group-never-triggers-the-canonical-map-task' {
+    # The only Start-ScheduledTask calls left in the group tool are the temporary signal helpers (stop / probe); none names $MapTaskName.
+    foreach($ast in @($toolAst,$libAst)){
+      foreach($c in (Get-Cmds $ast 'Start-ScheduledTask')){
+        $name=Get-ParamText $c 'TaskName'
+        Require ($name -eq '$sig.name') ('MAP_TASK_TRIGGERED_DIRECTLY:'+$c.Extent.Text)
+      }
+    }
+    Require ((Get-Cmds $toolAst 'Start-ScheduledTask').Count -eq 2) 'SIGNAL_TASK_STARTS_CHANGED'
+    $src=[IO.File]::ReadAllText((Join-Path $here 'restart-group.ps1'))
+    Require ($src -notmatch 'Get-MapReplacementByPath') 'OWN_LAUNCH_DETECTION_REMAINS'
+  }
+  Assert-Case 'e9-group-start-map-is-the-restart-map-start-path-under-its-own-lock' {
+    $fn=$toolAst.FindAll({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Start-Map'},$true)
+    Require ($fn.Count -eq 1) 'START_MAP_FUNCTION_MISSING'
+    $calls=Get-Cmds $fn[0] 'Invoke-RestartMapChild'
+    Require ($calls.Count -eq 1) 'START_MAP_DOES_NOT_DELEGATE'
+    Require ((Get-ParamText $calls[0] 'Action') -eq 'start-map') 'WRONG_DELEGATED_ACTION'
+    Require ((Get-ParamText $calls[0] 'GroupLockPid') -eq '$PID') 'GROUP_LOCK_PID_NOT_PASSED'
+    Require ((Get-ParamText $calls[0] 'ProductionRoot') -eq '$ProductionRoot') 'ROOT_NOT_PASSED'
+  }
+  Assert-Case 'e9-group-preflight-delegates-the-item-db-preflight-and-requires-the-v3-contract' {
+    $pf=$toolAst.FindAll({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Assert-Preflight'},$true)
+    $calls=Get-Cmds $pf[0] 'Invoke-RestartMapChild'
+    Require ($calls.Count -eq 1 -and (Get-ParamText $calls[0] 'Action') -eq 'preflight' -and -not (Get-ParamText $calls[0] 'GroupLockPid')) 'PREFLIGHT_NOT_DELEGATED'
+    $tasks=@(Get-Cmds $toolAst 'Assert-MapTask');Require ($tasks.Count -ge 2) 'ASSERT_MAP_TASK_CALLS_MISSING'
+    foreach($c in $tasks){Require ((Get-ParamText $c 'ExpectedContract') -eq 'V3') ('V2_CONTRACT_STILL_ACCEPTED:'+$c.Extent.Text)}
+  }
+  Assert-Case 'e9-child-runner-passes-exactly-the-documented-arguments' {
+    $seen=@{}
+    $ok={param($ps,$arguments,$err)$seen.args=@($arguments);$seen.ps=$ps;return @{exit_code=0;out=(@{ready=$true;action='start-map';new_map_pid=9002;ticket_id=('a'*32);receipt_path='r.json'}|ConvertTo-Json)}}
+    $r=Invoke-RestartMapChild -Action start-map -ProductionRoot 'C:\prod root\ro-stack' -EvidenceName 'group-RG-1-start' -ReadyTimeoutSeconds 17 -GroupLockPid 4321 -RunRoot $logs -Runner $ok
+    Require ($r.info.new_map_pid -eq 9002) 'INFO_NOT_RETURNED'
+    $joined=$seen.args -join ' '
+    Require ($joined -eq ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\prod root\ro-stack\ops\ro-stack\restart-map.ps1 -Action start-map -ProductionRoot C:\prod root\ro-stack -EvidenceName group-RG-1-start -ReadyTimeoutSeconds 17 -GroupLockPid 4321')) ('ARGUMENTS:'+$joined)
+    $r2=Invoke-RestartMapChild -Action preflight -ProductionRoot 'C:\prod root\ro-stack' -EvidenceName 'group-RG-1-pre' -RunRoot $logs -Runner $ok
+    Require (($seen.args -join ' ') -notmatch 'GroupLockPid') 'PREFLIGHT_GOT_A_GROUP_LOCK'
+    Expect-Error 'CHILD_GROUP_LOCK_ONLY_FOR_START_MAP' {Invoke-RestartMapChild -Action preflight -ProductionRoot 'C:\x' -EvidenceName 'e' -GroupLockPid 5 -RunRoot $logs -Runner $ok}
+    Expect-Error 'CHILD_GROUP_LOCK_REQUIRED' {Invoke-RestartMapChild -Action start-map -ProductionRoot 'C:\x' -EvidenceName 'e' -RunRoot $logs -Runner $ok}
+  }
+  Assert-Case 'e9-child-result-handling-fails-closed' {
+    $mk={param($code,$out)return {param($ps,$arguments,$err)return @{exit_code=$code;out=$out}}.GetNewClosure()}
+    $call={param($runner)Invoke-RestartMapChild -Action start-map -ProductionRoot (Join-Path $root 'rt') -EvidenceName 'group-RG-9-start' -GroupLockPid 7 -RunRoot $logs -Runner $runner}
+    # not ready although exit 0
+    Expect-Error 'MAP_START_CHILD_NOT_READY' {& $call (& $mk 0 (@{ready=$false;action='start-map'}|ConvertTo-Json))}
+    # unreadable output
+    Expect-Error 'MAP_START_CHILD_RESULT_UNREADABLE' {& $call (& $mk 0 'not json')}
+    Expect-Error 'MAP_START_CHILD_RESULT_UNREADABLE' {& $call (& $mk 0 '')}
+    # exit code wins over a ready=true body
+    Expect-Error 'MAP_START_CHILD_FAILED:exit=3' {& $call (& $mk 3 (@{ready=$true;action='start-map'}|ConvertTo-Json))}
+    # a non-zero exit carries the child's own error code from its receipt (the child throws, so stdout is empty)
+    $dir=Join-Path $root 'rt\.local\ro-stack\logs';[IO.Directory]::CreateDirectory($dir)|Out-Null
+    [IO.File]::WriteAllText((Join-Path $dir 'group-RG-9-start-aaaa.json'),(@{ready=$false;error='MAP_ITEMDB_LOAD_ERRORS:db/re/item_db_etc.yml';recovery='UNQUALIFIED_MAP_KILLED'}|ConvertTo-Json))
+    Expect-Error 'MAP_ITEMDB_LOAD_ERRORS' {& $call (& $mk 1 '')}
+    # no receipt at all: the first stderr line is the reason, never a silent success
+    Remove-Item -LiteralPath (Join-Path $dir 'group-RG-9-start-aaaa.json')
+    $errRunner={param($ps,$arguments,$err)[IO.File]::WriteAllText($err,"START_MAP_GROUP_LOCK_NOT_HELD`r`nat line 1");return @{exit_code=1;out=''}}
+    Expect-Error 'START_MAP_GROUP_LOCK_NOT_HELD' {& $call $errRunner}
+    Expect-Error 'MAP_START_CHILD_FAILED:exit=1' {& $call (& $mk 1 '')}
+    # a runner that throws is a failure, not a success
+    Expect-Error 'MAP_START_CHILD_FAILED' {& $call {param($ps,$arguments,$err)throw 'boom'}}
+  }
+  Assert-Case 'e9-real-restart-map-process-accepts-start-map-and-its-group-lock-argument' {
+    # Real child process, real restart-map.ps1 and libraries, an empty fixture root: it must get past parameter binding and refuse
+    # for a runtime reason (no mock can show that the argument names the group tool passes exist on the script).
+    $fx=Join-Path $root 'smoke';$ops=Join-Path $fx 'ops\ro-stack';[IO.Directory]::CreateDirectory($ops)|Out-Null
+    foreach($f in @(Get-ChildItem -LiteralPath $here -Filter '*.ps1' -File)){Copy-Item -LiteralPath $f.FullName -Destination $ops}
+    $msg=$null;try{Invoke-RestartMapChild -Action start-map -ProductionRoot $fx -EvidenceName 'group-smoke-start' -GroupLockPid 99999 -RunRoot $logs|Out-Null}catch{$msg=$_.Exception.Message}
+    Require ([bool]$msg -and $msg -cmatch '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+') ('REAL_CHILD_DID_NOT_REFUSE_WITH_A_CODE:'+$msg)
+    Require ($msg -notmatch 'ParameterBinding|Cannot validate argument|parameter cannot be found|does not belong to the set') ('ARGUMENT_BINDING_FAILED:'+$msg)
+    $msg2=$null;try{Invoke-RestartMapChild -Action preflight -ProductionRoot $fx -EvidenceName 'group-smoke-pre' -RunRoot $logs|Out-Null}catch{$msg2=$_.Exception.Message}
+    Require ([bool]($msg2 -and $msg2 -cmatch '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+' -and $msg2 -notmatch 'ParameterBinding|Cannot validate argument|parameter cannot be found|does not belong to the set')) ('PREFLIGHT_BINDING_FAILED:'+$msg2)
+  }
   $login.Stop()
 }finally{
   foreach($id in $started){

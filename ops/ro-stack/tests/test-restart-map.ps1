@@ -248,6 +248,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     $c=Get-MapItemDbChain -RathenaRoot $native
     $lines=@($c.files|Where-Object has_body|ForEach-Object {$n=$_.static;if($mock.wrongCountFile -and $_.rel -eq $mock.wrongCountFile -and [IO.File]::ReadAllText((Join-Path $native ($_.rel.Replace('/','\')))) -match 'New_'){$n=$n+1};"[Status]: Done reading '"+$n+"' entries in '"+$_.rel+"'"})
     $lines+="[Status]: Loading '1' entries in 'db/re/item_noequip.txt'"
+    if($mock.omitLogRel){$lines=@($lines|Where-Object {$_ -notlike ("*'"+$mock.omitLogRel+"'*")})}
     return $lines
   }
   function Reset-Entry {
@@ -268,7 +269,8 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   function Get-CimInstance {
     param($ClassName,$Filter)
     Require ($ClassName -eq 'Win32_Process') 'UNEXPECTED_CIM_CLASS'
-    if($Filter -eq ('ProcessId='+$PID)){return [pscustomobject]@{ProcessId=$PID;Name='powershell.exe';CreationDate=$mock.holderCreation;CommandLine=('powershell.exe -NoProfile -File "'+(Join-Path $root 'ops\ro-stack\restart-map.ps1')+'" -Action restart')}}
+    if($Filter -eq ('ProcessId='+$PID)){return [pscustomobject]@{ProcessId=$PID;Name='powershell.exe';CreationDate=$mock.holderCreation;ParentProcessId=[int]$mock.parentPid;CommandLine=('powershell.exe -NoProfile -File "'+(Join-Path $root 'ops\ro-stack\restart-map.ps1')+'" -Action restart')}}
+    if($mock.groupProcess -and $Filter -eq ('ProcessId='+$mock.groupProcess.ProcessId)){return $mock.groupProcess}
     if($mock.mode -eq 'launcher'){
       if($mock.started){return $mock.mapProcess};return
     }
@@ -455,8 +457,9 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     return $process
   }
   function Invoke-Entry {
-    param([switch]$WithCandidate,[string]$Action='restart',[string]$DataManifest,[int]$ReadySeconds=1)
+    param([switch]$WithCandidate,[string]$Action='restart',[string]$DataManifest,[int]$ReadySeconds=1,[int]$GroupLockPid)
     $args=@{Action=$Action;ProductionRoot=$root;ReadyTimeoutSeconds=$ReadySeconds}
+    if($GroupLockPid){$args.GroupLockPid=$GroupLockPid}
     if($WithCandidate){$args.CandidatePath=$candidate;$args.CandidateSha256=$candidateHash}
     if($DataManifest){$args.CandidateDataManifest=$DataManifest}
     & $entry @args
@@ -681,6 +684,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     Require (@(Get-Baks).Count -ge 4) 'FAILED_RESTART_TRIMMED_BAKS'
   }
   . (Join-Path $PSScriptRoot 'restart-map-v3-cases.lib.ps1')
+  . (Join-Path $PSScriptRoot 'restart-map-start-cases.lib.ps1')
   $result=[ordered]@{result='PASS';layer='DEPLOYMENT';tests=$results.Count;cases=@($results);measurements=@($measurements);runtime='MOCK_ONLY';production_touched=$false;os_tasks_created=0;real_processes_started=0;real_ports_opened=0}
   $json=$result|ConvertTo-Json -Depth 5
   if($EvidencePath){[IO.File]::WriteAllText([IO.Path]::GetFullPath($EvidencePath),$json,[Text.UTF8Encoding]::new($false))}

@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(process.env.ITEMDB_STATIC_REPO ?? fileURLToPath(new URL('../../../', import.meta.url)));
 const lib = await import(process.env.ITEMDB_STATIC_LIB ? pathToFileURL(process.env.ITEMDB_STATIC_LIB).href : new URL('./itemdb-guard-static.lib.mjs', import.meta.url).href);
-const { scanMapSpawners, checkMapSpawners, checkRoStackMapBranch } = await import(new URL('./itemdb-guard-spawn.lib.mjs', import.meta.url).href);
+const { scanMapSpawners, checkMapSpawners, checkRoStackMapBranch, scanMapTaskTriggers, checkMapTaskTriggers } = await import(new URL('./itemdb-guard-spawn.lib.mjs', import.meta.url).href);
 const { listCodeFiles, scanWriters, checkAllowlist, scanSeamCallers, checkSeamCallers, scanMarkerLiteral, listTextFiles, loadSlotAnchors, checkFormalValues } = lib;
 
 // ---- T17b allowlist: file + reason, exact strings only (no prefix, no wildcard in any path) ------------------------------------
@@ -345,6 +345,53 @@ test('T17 fixture: ro-stack.ps1 where the generic Start-Process is no longer the
   assert.ok(checkRoStackMapBranch(spawnFixture(t, {}, { 'ops/ro-stack/ro-stack.ps1': unconditional })).length > 0);
   const lateGuard = "if ($server.name -eq 'map') {\n  Write-Host 'x'\n} else {\n  $process = Start-Process -FilePath $path -PassThru\n}\nInvoke-MapGuardedLaunch -Spawn { }\n";
   assert.ok(checkRoStackMapBranch(spawnFixture(t, {}, { 'ops/ro-stack/ro-stack.ps1': lateGuard })).length > 0);
+});
+
+// ================================================================ E9 (map task triggers)
+const triggerRun = (root) => checkMapTaskTriggers(scanMapTaskTriggers(root, listCodeFiles(root)));
+const triggerFmt = (v) => v.map((h) => `${h.file}:${h.line} ${h.arg} ${h.why}`).join('\n');
+const TRIGGER_BASE = {
+  'ops/ro-stack/restart-map.ps1': "$taskName='GhostIslandRO-CanonicalMap'\nfunction Start-GuardedMapTask { New-RestartMapTicket\n  Start-ScheduledTask -TaskName $taskName -ErrorAction Stop }\n$s = New-MapSignalTask\nStart-ScheduledTask -TaskName $signalTask.name -ErrorAction Stop\n",
+  'ops/ro-stack/restart-group.ps1': "param([string]$MapTaskName='GhostIslandRO-CanonicalMap')\n$sig = New-MapSignalTask\ntry{Start-ScheduledTask -TaskName $sig.name -ErrorAction Stop}finally{}\nInvoke-RestartMapChild -Action start-map\n",
+  'ops/ro-stack/deploy-211/deploy-211.ps1': "$taskName='GhostIslandRO-CanonicalDashboard'\nStart-ScheduledTask -TaskName $taskName\n",
+};
+function triggerFixture(t, extra = {}, replace = {}) {
+  const root = fixture(t);
+  for (const [f, text] of Object.entries({ ...TRIGGER_BASE, ...replace, ...extra })) put(root, f, text);
+  return root;
+}
+test('E9 real repo: the canonical map task is triggered only by restart-map.ps1 (restart-group.ps1 delegates to its start-map)', () => {
+  const v = triggerRun(REPO);
+  assert.equal(v.length, 0, triggerFmt(v));
+  assert.deepEqual(scanMapTaskTriggers(REPO).map((h) => `${h.file}|${h.arg}`), ['ops/ro-stack/restart-map.ps1|$taskName']);
+});
+test('E9 fixture base: restart-map trigger, signal helpers and a dashboard task alone have no violation (the mechanism is not vacuous)', (t) => {
+  const root = triggerFixture(t);
+  assert.equal(triggerRun(root).length, 0, triggerFmt(triggerRun(root)));
+  assert.equal(scanMapTaskTriggers(root, listCodeFiles(root)).length, 1);
+});
+for (const [name, rel, text] of [
+  ['restart-group triggering the map task by its own variable (the pre-E9 shape)', 'ops/ro-stack/restart-group.ps1', "param([string]$MapTaskName='GhostIslandRO-CanonicalMap')\nStart-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop\n"],
+  ['a new tool triggering the literal canonical task name', 'ops/ro-stack/quick.ps1', "Start-ScheduledTask -TaskName 'GhostIslandRO-CanonicalMap'\n"],
+  ['schtasks /run on the canonical task', 'ops/ro-stack/quick2.ps1', 'schtasks /run /tn GhostIslandRO-CanonicalMap\n'],
+  ['a node script starting the canonical task through powershell', 'scripts/start-map.mjs', "execFileSync('powershell', ['-Command', 'Start-ScheduledTask GhostIslandRO-CanonicalMap']);\n"],
+  ['a second trigger in restart-map.ps1 with another argument', 'ops/ro-stack/restart-map.ps1', "$taskName='GhostIslandRO-CanonicalMap'\nStart-ScheduledTask -TaskName $taskName\nStart-ScheduledTask -TaskName $other\n"],
+]) {
+  test(`E9 fixture: ${name} -> FAIL`, (t) => {
+    const v = triggerRun(triggerFixture(t, { [rel]: text }));
+    assert.ok(v.some((h) => h.file === rel && /outside restart-map|stale/.test(h.why)) || (rel === 'ops/ro-stack/restart-map.ps1' && v.some((h) => h.file === rel && h.arg === '$other')), `not detected:\n${triggerFmt(v)}`);
+  });
+}
+test('E9 fixture: tests, comments and non-map tasks are not triggers; a stale allowlist entry is a violation', (t) => {
+  const v = triggerRun(triggerFixture(t, {
+    'ops/ro-stack/tests/test-x.ps1': "Start-ScheduledTask -TaskName 'GhostIslandRO-CanonicalMap'\n",
+    'ops/ro-stack/commented.ps1': "# Start-ScheduledTask -TaskName 'GhostIslandRO-CanonicalMap'\nGet-Date\n",
+    'ops/ro-stack/other-task.ps1': "Start-ScheduledTask -TaskName GhostIslandRO-CanonicalDashboard\n",
+    'ops/ro-stack/advice.ps1': "$u+='restore by hand, then Start-ScheduledTask GhostIslandRO-CanonicalMap (see RUNBOOK)'\n",
+  }));
+  assert.equal(v.length, 0, triggerFmt(v));
+  const stale = triggerRun(triggerFixture(t, {}, { 'ops/ro-stack/restart-map.ps1': "$taskName='GhostIslandRO-CanonicalMap'\n" }));
+  assert.ok(stale.some((h) => /stale/.test(h.why)), triggerFmt(stale));
 });
 
 // ================================================================ historical reconcile tool vs the V3 ro-stack.ps1 (I-41 A1)
