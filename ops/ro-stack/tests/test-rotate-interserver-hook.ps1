@@ -5,9 +5,11 @@
 # (what login checks); the fake map gate only when map_conf passwd = char_conf passwd (what char checks).
 # Cases: A rotate PASS; B rotate fails -> restored, group back up on the old value; C gate rejects the new value ->
 # char_gate_failed restore -> second char attempt; D a DB step hangs -> step limit -> restored, group back up;
-# E restore fails -> new char stopped, map left stopped (then a manual restore brings the group back);
+# E restore fails -> hook exit 4 -> restart-group never starts char, map and char stay stopped, backup kept, next_step
+# STOPPED_HOOK_HOLD_ESCALATE (then a manual restore + start brings the group back);
 # F direct hook calls (outputs captured) and while_stopped with the servers still up; G the hook's own hard limit and
-# kill-on-close job with a hanging fake rotate (limit -> job killed; hook killed -> rotate and its child die too).
+# kill-on-close job with a fake rotate that holds the real lock and hangs (limit -> job killed, lock abandoned while
+# another handle is open -> the real restore still takes the lock and restores; hook killed -> rotate and its child die).
 # Leak scan as test-rotate-interserver.ps1.
 # Prints statuses, counts and case names only. Skips (exit 0) without test DB credentials or the restart-group library.
 # Usage: powershell -NoProfile -File test-rotate-interserver-hook.ps1 -DbPort 3308 -RootSecretsFile <json with dbRootPassword>
@@ -214,14 +216,16 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   $rot = Get-RotateReceipt 'RG-I46-D' 'while_stopped' 'rotate'
   Check 'D-db-hang-step-limit-restored-group-up' ($g.r.result -eq 'HOOK_FAILED' -and (Get-HookStatus $g 'while_stopped') -eq 'FAIL' -and (Get-HookSeconds $g 'while_stopped') -lt 30 -and $rot -and $rot.status -eq 'ROTATE_FAILED_RESTORED' -and $rot.checks.FAILED_ERROR -eq 'DB_STEP_TIMEOUT' -and (Test-Consistent $v1) -and (Test-GroupUp))
 
-  # E. rotate fails and the DB refuses the old value back (restore fails twice): the new char cannot log in, the
-  #    char_gate_failed restore fails too -> restart-group stops the new char and leaves map stopped.
+  # E. rotate fails and the DB refuses the old value back (restore fails twice): hook exit 4 = hold. restart-group must
+  #    not start char at all (the four places disagree); map and char stay stopped, the run's backup stays.
   [void](Invoke-RootSql "DELIMITER //`nCREATE TRIGGER $schema.i46_refuse BEFORE UPDATE ON $schema.login FOR EACH ROW BEGIN IF NEW.account_id=1 AND NEW.user_pass='$v1' AND OLD.user_pass<>'$v1' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='i46 test refuses'; END IF; END//`nDELIMITER ;")
   [IO.File]::SetAttributes($mapConf, [IO.FileAttributes]::ReadOnly)
   try { $g = Invoke-Group 'RG-I46-E' } finally { [IO.File]::SetAttributes($mapConf, [IO.FileAttributes]::Normal) }
   $v2 = Invoke-RootSql "SELECT user_pass FROM $schema.login WHERE account_id=1;"
   $knownValues.Add($v2)
-  Check 'E-restore-fail-map-left-stopped' ($g.r.result -eq 'FAIL' -and $g.r.map_left_stopped -eq $true -and (Get-HookExit $g 'while_stopped') -eq '4' -and (Get-HookExit $g 'char_gate_failed') -eq '4' -and $g.hook.state -eq 'RESTORE_FAILED' -and -not (Test-Alive 'char') -and -not (Test-Alive 'map') -and -not $g.r.steps.Contains('start_map'))
+  $eBackup = [IO.Path]::Combine($backups, 'G8L211-i46-rotate\RG-I46-E')
+  Check 'E-restore-fail-hold-nothing-started' ($g.r.result -eq 'FAIL' -and $g.r.map_left_stopped -eq $true -and (Get-HookExit $g 'while_stopped') -eq '4' -and $g.r.hook_hold -eq 'while_stopped' -and $g.r.next_step -eq 'STOPPED_HOOK_HOLD_ESCALATE' -and (Get-HookStatus $g 'char_gate_failed') -eq '' -and -not $g.r.steps.Contains('start_char_1') -and $g.hook.state -eq 'RESTORE_FAILED' -and -not (Test-Alive 'char') -and -not (Test-Alive 'map') -and -not $g.r.steps.Contains('start_map'))
+  Check 'E-backup-kept' ([IO.File]::Exists([IO.Path]::Combine($eBackup, 'prev\.localo-stack\secrets.json')) -and [IO.File]::Exists([IO.Path]::Combine($eBackup, 'prev\login-account.sql')) -and @(Get-ChildItem -LiteralPath $eBackup -File -Recurse).Count -ge 4)
   [void](Invoke-RootSql "DROP TRIGGER IF EXISTS $schema.i46_refuse;")
   # Escalation path (RB-I46): restore from the run's backup with the servers down, then start char and map.
   $r = Invoke-Proc 'powershell.exe' @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ([IO.Path]::Combine([IO.Path]::GetDirectoryName($Hook), 'rotate-interserver.ps1')),
@@ -250,25 +254,38 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   $gHook = [IO.Path]::Combine($gDir, 'rotate-interserver-hook.ps1')
   [IO.File]::Copy($script:Hook, $gHook)
   $sleeper = [IO.Path]::Combine($gDir, 'fake-mariadb.exe'); [IO.File]::Copy($exe.char, $sleeper)
+  $realRotate = [IO.Path]::Combine([IO.Path]::GetDirectoryName($script:Hook), 'rotate-interserver.ps1')
   [IO.File]::WriteAllText([IO.Path]::Combine($gDir, 'rotate-interserver.ps1'), @"
 param([string]`$Action, [string]`$RuntimeRoot, [string]`$BackupRoot, [string]`$ReceiptDir, [string]`$DbPort, [string]`$DbUser, [string]`$Database, [string]`$StepTimeoutSeconds, [string]`$DeadlineSeconds)
-if (`$Action -ne 'rotate') { exit 0 }
+if (`$Action -ne 'rotate') { & '$realRotate' @PSBoundParameters; exit `$LASTEXITCODE }
+`$lock = New-Object Threading.Mutex(`$false, 'Global\G8L211-i46-rotate-interserver')
+if (-not `$lock.WaitOne(0)) { exit 2 }
 `$c = Start-Process -FilePath '$sleeper' -PassThru -WindowStyle Hidden
 [IO.File]::WriteAllText([IO.Path]::Combine(`$ReceiptDir, 'pids.txt'), "`$PID `$(`$c.Id)")
 Start-Sleep -Seconds 120
 exit 0
 "@, $utf8)
   Write-Config -Step 1 -Deadline 5   # hard limit per run = 5 + 3 x (1 + 2) + 20 = 34 s
+  $holder = $null
   try {
+    # Real check + backup (passed through), servers down, then a rotate that hangs holding the lock.
     New-GroupReceipt 'RG-I46-G1'
-    [IO.File]::WriteAllText([IO.Path]::Combine($runRoot, 'RG-I46-G1.i46-hook.json'), '{"state":"BACKED_UP","stages":[]}', $utf8)
+    Stop-Fake 'map'; Stop-Fake 'char'
+    $bs = Invoke-HookDirect 'before_stop' $gHook
+    # A second open handle (any other waiter) keeps the lock object alive, so the kill leaves it abandoned.
+    $holder = New-Object Threading.Mutex($false, 'Global\G8L211-i46-rotate-interserver')
     $w = [Diagnostics.Stopwatch]::StartNew()
     $x = Invoke-HookDirect 'while_stopped' $gHook
     $gSeconds = $w.Elapsed.TotalSeconds
+    $holder.Dispose(); $holder = $null
+    $res = Get-RotateReceipt 'RG-I46-G1' 'while_stopped' 'restore'
+    [Console]::Out.WriteLine("G1 restore status=$(if ($res) { $res.status } else { '-' }) lock_abandoned=$(if ($res -and $res.PSObject.Properties['lock_was_abandoned']) { $res.lock_was_abandoned } else { '-' })")
+    Check 'G-abandoned-lock-restore-still-runs' ($bs.code -eq 0 -and $res -and $res.status -eq 'RESTORE_OK' -and $res.lock_was_abandoned -eq $true -and (Test-Consistent $v1))
+    [void](Start-Fake 'char'); [void](Start-Fake 'map')
     $pids = @([IO.File]::ReadAllText([IO.Path]::Combine($runRoot, 'RG-I46-G1.i46\while_stopped\pids.txt')).Split(' ') | ForEach-Object { [int]$_ })
     $st = [IO.File]::ReadAllText([IO.Path]::Combine($runRoot, 'RG-I46-G1.i46-hook.json')) | ConvertFrom-Json
-    [Console]::Out.WriteLine("G1 seconds=$([math]::Round($gSeconds, 1)) exit=$($x.code) state=$($st.state) stage0=$(@($st.stages)[0].exit)")
-    Check 'G-hook-hard-limit-kills-tree' ($x.code -eq 1 -and $st.state -eq 'RESTORED' -and [string]@($st.stages)[0].exit -eq 'TIMEOUT' -and $gSeconds -gt 30 -and $gSeconds -lt 60 -and $pids.Count -eq 2 -and -not (Test-PidAlive $pids[0]) -and -not (Test-PidAlive $pids[1]))
+    [Console]::Out.WriteLine("G1 seconds=$([math]::Round($gSeconds, 1)) exit=$($x.code) state=$($st.state) rotate=$(@($st.stages | Where-Object { $_.action -eq 'rotate' })[0].exit)")
+    Check 'G-hook-hard-limit-kills-tree' ($x.code -eq 1 -and $st.state -eq 'RESTORED' -and [string]@($st.stages | Where-Object { $_.action -eq 'rotate' })[0].exit -eq 'TIMEOUT' -and $gSeconds -gt 30 -and $gSeconds -lt 60 -and $pids.Count -eq 2 -and -not (Test-PidAlive $pids[0]) -and -not (Test-PidAlive $pids[1]))
 
     # restart-group (or anyone) kills the hook mid-rotate: the job closes with it and takes rotate and its child along.
     New-GroupReceipt 'RG-I46-G2'
@@ -288,7 +305,7 @@ exit 0
     [Console]::Out.WriteLine("G2 tree_alive_before_kill=$before tree_alive_after=$after gone_after=$([math]::Round($gone, 2))s")
     foreach ($id in $pids) { if (Test-PidAlive $id) { Stop-Process -Id $id -Force } }
     Check 'G-killed-hook-takes-rotate-tree' ($before -and -not $after)
-  } finally { Write-Config }
+  } finally { if ($holder) { $holder.Dispose() }; Write-Config }
 
   # Leak scan: hook outputs and every file outside the backups and the three fake runtime files.
   $scanFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object {
