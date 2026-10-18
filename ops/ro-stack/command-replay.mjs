@@ -10,7 +10,7 @@ const paths = new Set(['/api/item-action', '/api/status-point', '/api/skill-poin
   '/api/saved-town', '/api/automation', '/api/job-change', '/api/npc-dialog', '/api/character-reset']);
 // Called only after the world refused a client-marked resend (item-action-admission recoverReplay):
 // one owner/hash-verified read of the first acceptance. A first attempt never gets here.
-// Returns the stored envelope, NO_STORED_COMMAND (verified: nothing stored), or null (this route cannot be verified).
+// Returns the stored envelope, NO_STORED_COMMAND (nothing stored yet: not proof it never will be), or null (this route cannot be verified).
 export function createCommandReplay({ readAdmission, HttpError }) {
   return async (account, body, namespace) => {
     const generic = namespace.match(/^\/api\/ro\/agents\/(\d+)\/ownership\/commands$/);
@@ -20,7 +20,7 @@ export function createCommandReplay({ readAdmission, HttpError }) {
     const intent = activeRequestIntent(account, charId, body.commandId);
     if (!intent) throw new Error('command request intent required');
     const command = await readAdmission(account, charId, body.commandId, intent.hash);
-    // A missing row is not a terminal outcome or a fabricated ACK; it is proof that the first copy was never stored.
+    // A missing row is not a terminal outcome or a fabricated ACK; it only says the first copy is not stored yet (it may still be in flight), so the caller answers "unknown".
     if (!command) return NO_STORED_COMMAND;
     const outcome = commandOutcome(command), rejected = outcome === 'REJECTED', closed = outcome === 'UNKNOWN_CLOSED';
     let data = { command };
