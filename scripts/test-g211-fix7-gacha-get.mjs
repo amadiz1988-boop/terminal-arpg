@@ -36,7 +36,7 @@ function rig({page = 'gacha', onHub = false, request} = {}) {
     $: () => ({})};
   ctx.gachaHub = createGachaHub({read: () => ctx.refreshEntry(), changed: () => {if (!ctx.disposed) renderings.push('hub');}});
   const scope = slice('let liveScope', 'async function refreshEntry(');
-  runInNewContext(scope + '\n' + slice('async function refreshEntry(', 'async function settleLive(') + '\n' + slice('const closedReason =', 'const canTransact =') + '\n' + slice('async function queryPending(', 'function renderPages()') + '\nthis.closedReason = closedReason;', ctx);
+  runInNewContext(scope + '\n' + slice('async function refreshEntry(', 'async function settleLive(') + '\n' + slice('const closedReason =', 'const save =') + '\n' + slice('async function queryPending(', 'function renderPages()') + '\nthis.closedReason = closedReason;', ctx);
   ctx.gachaHub.adopt(entry);
   return {ctx, timer, requests, listeners, buttons, renderings,
     hide() {ctx.disposed = true; listeners.get('pagehide')();},
@@ -101,7 +101,8 @@ test('timed-out old body cannot overwrite successful manual recovery', async () 
   h.ctx.gachaHub.pushed('g8l_hub'); await flush(); h.timer.fire(); await flush();
   const button = h.retryButton(); assert.ok(button); await button.onclick(); assert.equal(h.ctx.liveEntry.recovered, true);
   old.resolve({charId: 7, accountId: 8, onHub: true, recovered: false}); await flush();
-  assert.equal(h.ctx.liveEntry.recovered, true); assert.equal(h.ctx.gachaHub.recovery(), null); assert.equal(count, 2);
+  assert.equal(h.ctx.liveEntry.recovered, true); assert.equal(h.ctx.gachaHub.recovery(), null);
+  assert.deepEqual(h.requests.map(r => r.url), ['/api/gacha', '/api/gacha', '/api/kafra']); assert.equal(count, 3);
 });
 
 for (const phase of ['fetch', 'json']) test(`client original command GET ${phase} has bounded lifetime and preserves unknown pending`, async () => {
@@ -173,6 +174,38 @@ test('shared helper keeps HTTP error data, rejects malformed json, and never acc
   await assert.rejects(transport.readJson(async () => ({ok: true, json() {throw Error('bad json');}}), '/api/example', {...timer}), /bad json/);
   let calls = 0; await assert.rejects(transport.readJson(async () => {calls++; return reply({});}, '/api/example', {...timer, method: 'POST'}));
   assert.equal(calls, 0); assert.equal(timer.tasks.size, 0);
+});
+
+function bootstrapRig(request) {
+  const h = rig({onHub: true, request});
+  h.ctx.client = {pending: null}; h.ctx.SRC = {gods: '/gods/', exchange: '/exchange/'};
+  h.ctx.params = new URLSearchParams(); h.ctx.tick = () => {h.ticks = (h.ticks || 0) + 1;};
+  h.ctx.window.roAssetResolver = {load: () => new Promise(() => {})};
+  h.ctx.$ = () => ({replaceChildren(...nodes) {h.pageNodes = nodes;}});
+  runInNewContext(slice('const unavailablePage =', '// ---------- World Tree music'), h.ctx);
+  return h;
+}
+for (const target of ['manifest-fetch', 'manifest-json', 'catalog-fetch', 'catalog-json']) test(`bootstrap ${target} is bounded, explicit retry coalesces, optional asset loader cannot block it`, async () => {
+  let recover = false;
+  const h = bootstrapRig(url => {
+    const stuck = !recover && (target.startsWith('manifest') ? url === '/gods/manifest.json' : url === '/card-synthesis-pools.json');
+    if (stuck) return target.endsWith('fetch') ? new Promise(() => {}) : Promise.resolve({ok: true, json: () => new Promise(() => {})});
+    return Promise.resolve(reply(url === '/api/gacha' ? {charId: 7, accountId: 8, onHub: true} : {machines: {}, timeline: {}}));
+  });
+  assert.equal(typeof h.ctx.loadGachaPage, 'function'); const first = observe(h.ctx.loadGachaPage());
+  await flush(); h.timer.fire(); await flush(); assert.equal(first.done, true); assert.equal(first.value, false);
+  const button = h.pageNodes?.find(n => n.textContent === '重新讀取轉蛋狀態'); assert.ok(button);
+  const count = h.requests.length; await flush(); assert.equal(h.requests.length, count, 'no automatic retry');
+  recover = true; await Promise.all([button.onclick(), button.onclick()]);
+  assert.equal(h.requests.length, count + 5, 'one explicit bootstrap: three manifests, one entry, one catalog');
+  assert.ok(h.ctx.cardCatalog); assert.equal(h.timer.tasks.size, 0); assert.equal(h.ticks, 1, 'manual retries must not start duplicate animation loops');
+});
+
+test('bootstrap canceled generation does not block the next deliberate entry', async () => {
+  const h = bootstrapRig(() => new Promise(() => {})); await flush(); const old = observe(h.ctx.loadGachaPage());
+  h.ctx.abortLiveScope(true); const next = observe(h.ctx.loadGachaPage()); await flush();
+  assert.equal(old.done, true); assert.equal(h.requests.length, 6, 'new generation must not coalesce with canceled bootstrap');
+  assert.equal(next.done, false); h.hide(); await flush(); assert.equal(next.done, true); assert.equal(h.timer.tasks.size, 0);
 });
 
 test('all app-owned JSON GETs use the bounded helper, including bootstrap manifests/catalog', () => {
