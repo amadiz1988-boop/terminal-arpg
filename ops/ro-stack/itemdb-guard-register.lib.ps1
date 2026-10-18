@@ -186,6 +186,20 @@ function Test-MapItemDbRunningLog {
   return $load
 }
 
+function Test-MapItemDbFirstInstallAudit {
+  # R2 first install (design 4.3, control ruling 2026-10-19): the audit may hold ONLY the infrastructure lines IN-1 writes
+  # (production-marker-install/-repair: PRODUCTION_MARKER_*; itemdb-policy-install: POLICY_INSTALLED). Any other action, an
+  # unreadable chain or more than the retained window (ROTATE/AUDIT_DROPPED) is not a first install: fail closed.
+  param([Parameter(Mandatory=$true)][string]$Runtime)
+  try{
+    foreach($r in @((Read-MapItemDbAuditChain -Runtime $Runtime).records)){
+      $a=[string]$r.value.action
+      if($a -cnotmatch '^PRODUCTION_MARKER_[A-Z]+$' -and $a -cne 'POLICY_INSTALLED'){return $false}
+    }
+    return $true
+  }catch{return $false}
+}
+
 function Register-MapItemDbFromRunningMap {
   param([Parameter(Mandatory=$true)][string]$Runtime,[Parameter(Mandatory=$true)][string]$RathenaRoot,[Parameter(Mandatory=$true)][string]$ExePath,[Parameter(Mandatory=$true)]$Identity,
     [Parameter(Mandatory=$true)][string]$Reason,[Parameter(Mandatory=$true)][string]$ApprovedBy,[Parameter(Mandatory=$true)]$MapProcess,[string]$ExpectedChainManifest,[string]$Receipt)
@@ -198,9 +212,8 @@ function Register-MapItemDbFromRunningMap {
   $chain=Get-MapItemDbChain -RathenaRoot $RathenaRoot -RequiredFiles @($slot.policy.required_files)
   $check=Test-MapItemDbFiles -RathenaRoot $RathenaRoot -Slot $slot -ExePath $ExePath -Manifest @{chain_sha256=$chain.chain_sha256}
   if($check.codes.Count){throw ('REGISTER_SOURCE_INVALID:'+($check.codes -join '|'))}
-  $auditFiles=@(Get-ChildItem -LiteralPath $Runtime -Filter 'itemdb-audit*.jsonl' -File -ErrorAction SilentlyContinue)
   $snapshots=Get-ItemDbSnapshotRoot $Runtime
-  $firstInstall=($null -eq $slot.registration -and $auditFiles.Count -eq 0 -and -not [IO.File]::Exists((Join-Path $Runtime 'itemdb-lastlaunch.json')) -and -not ([IO.Directory]::Exists($snapshots) -and @([IO.Directory]::GetDirectories($snapshots)).Count))
+  $firstInstall=($null -eq $slot.registration -and (Test-MapItemDbFirstInstallAudit -Runtime $Runtime) -and -not [IO.File]::Exists((Join-Path $Runtime 'itemdb-lastlaunch.json')) -and -not ([IO.Directory]::Exists($snapshots) -and @([IO.Directory]::GetDirectories($snapshots)).Count))
   if($firstInstall){
     if(-not $ExpectedChainManifest){throw 'BOOTSTRAP_CHAIN_NOT_ORIGIN:manifest_required'}
     $m=Read-ItemDbJson -Path $ExpectedChainManifest -MaxBytes 262144 -StripBom
