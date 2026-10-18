@@ -42,7 +42,7 @@ function fixture() {
   el('#game').classes.clear();
   const streams = [], timers = [], refreshes = [], handlers = {}, assigned = [];
   const document = { visibilityState: 'visible', hidden: false, body: { children: [node('SECTION'), el('#connectionLock')] }, addEventListener(type, fn) { (handlers[type] ??= []).push(fn); } };
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     Date, authenticated: true, ObservationInterest: { NO_WEB: 'NO_WEB', QUEST_PAGE: 'QUEST_PAGE' }, currentWebInterest: () => 'COMBAT_PAGE', document,
     location: { assign: (url) => assigned.push(url) },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].live = false; },
@@ -148,7 +148,7 @@ function entryContext({ health, session, enterError = null, search = '?disconnec
   const entered = [], calls = [];
   const state = { health, session };
   const location = { search }; // replaceState drops the marker, as in a browser
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     $, URLSearchParams, location, history: { replaceState() { location.search = ''; } }, document: { title: '', querySelector: () => ({}) }, sessionStorage: { removeItem() {}, getItem: () => null }, releaseReauthPendingKey: 'k', window: {},
     api: async (url, options) => {
       calls.push([url, options?.method ?? 'GET']);
@@ -279,7 +279,7 @@ function entryTimeoutContext() {
   const urls = [];
   const shows = [];
   const hang = (url, o) => { urls.push(url); return new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))); };
-  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", settlePushedStateWaiters(){},
+  const c = vm.createContext({ inventoryLoading: false, setInventoryLoading() {}, webViewerId: "fixture-viewer", lastState: null /* api() reads lastState for the request owner */, settlePushedStateWaiters(){},
     $, urls, shows, stateStreamSession: { isTaken: () => false, generation: () => 0 }, performance: { now: () => 1 }, URL, Headers, location: { href: 'http://x/', assign() {} }, globalThis: {},
     setTimeout, clearTimeout, AbortController, webLatencyTrace: { enabled: false }, parseServerTiming: () => [], fetch: hang, authenticated: true, webViewerId: 'v', currentWebViewMode: () => 'm',
     ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, show: (t, on = true) => shows.push([t, on]), resetNativeLog() {}, resetCompletedQuestSection() {}, applyGameEntryBootstrap() {}, activateDeferredGameImages() {},

@@ -18,6 +18,11 @@ export const MAIL_MESSAGES = Object.freeze({
   login_required: '請先登入角色。',
 });
 export const mailMessage = code => MAIL_MESSAGES[code] || `操作未完成：${code}`;
+// A silent writer replacement is a different page lifetime even without cancelAll.
+function captureOwner() {
+  const writer = globalThis.stateWriter, token = writer?.token();
+  return () => globalThis.stateWriter === writer && writer?.token() === token && writer?.isCurrent?.() !== false;
+}
 const HUB = 'g8l_hub';
 const pad = n => String(n).padStart(2, '0');
 export function mailDate(seconds) {
@@ -52,20 +57,25 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const btn = (text, cls = 'mail-btn') => { const b = el('button', cls, text); b.type = 'button'; return b; };
 export function createMailPanel({host, client = createAuctionClient()}) {
   let model = {mails:[], unread:0, total:0}, view = {name:'list'}, loading = false, status = '', generation = 0, identity = null;
+  let lifetime = globalThis.CommandTracking.scope(), lifetimeOwner = captureOwner();
+  function detach() { generation += 1; lifetime.abort(); client.detach?.(); loading = false; }
   const say = text => { status = text || ''; const s = host.querySelector('.mail-status'); if (s) s.textContent = status; };
   client.setUpdate?.(result => {
+    if (lifetime.signal.aborted || !lifetimeOwner()) return;
     if (result.state === 'CHECKING') say('結果確認中');
     else if (result.state === 'UNCERTAIN') say('結果未定，持續確認中，請勿重送。');
   });
   async function load() {
+    if (lifetime.signal.aborted || !lifetimeOwner()) { generation += 1; loading = false; lifetime.abort(); client.detach?.(); lifetime = globalThis.CommandTracking.scope(); lifetimeOwner = captureOwner(); }
     if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING);
-    const scope = globalThis.CommandTracking.scope();
+    let started = generation; const owner = lifetimeOwner, scope = globalThis.CommandTracking.scope(lifetime.signal);
+    const current = () => !scope.signal.aborted && owner() && started === generation;
     try {
       await client.refresh(undefined, {signal: scope.signal});
-      if (scope.signal.aborted) return;
+      if (!current() || !client.raw) return;
       const nextIdentity = `${client.raw.accountId}:${client.raw.charId}`;
       const changed = identity !== nextIdentity;
-      if (changed) { identity = nextIdentity; generation += 1; }
+      if (changed) { identity = nextIdentity; generation += 1; started = generation; }
       model = mailListModel(auctionProjection(client.raw));
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
       // Opening/manual refresh recovers this account+character's saved ID once.
@@ -77,20 +87,20 @@ export function createMailPanel({host, client = createAuctionClient()}) {
         return result;
       });
     }
-    catch (error) { if (!scope.signal.aborted) say(mailMessage(error.message)); }
-    finally { loading = false; if (!scope.signal.aborted) render(); scope.abort(); }
+    catch (error) { if (current()) say(mailMessage(error.message)); }
+    finally { if (current()) { loading = false; render(); } scope.abort(); }
   }
   async function act(fn, done) {
-    const started = generation, origin = view, scope = globalThis.CommandTracking.scope();
-    const current = () => !scope.signal.aborted && generation === started;
+    const owner = lifetimeOwner, started = generation, origin = view, scope = globalThis.CommandTracking.scope(lifetime.signal);
+    const current = () => !scope.signal.aborted && owner() && generation === started;
     const canRender = () => view === origin || view.name !== 'compose';
     try {
       const result = await fn(current);
       if (result === null || !current()) return;
       model = mailListModel(auctionProjection(client.raw)); if (done && canRender()) done();
+      if (canRender()) render(); say(status);
     } catch (error) { if (current()) { say(mailMessage(error.message)); if (canRender()) render(); } return; }
     finally { scope.abort(); }
-    if (canRender()) render(); say(status);
   }
   function toolbar() {
     const bar = el('div', 'mail-toolbar');
@@ -171,7 +181,8 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     host.append(el('p', 'mail-status', status));
   }
   render();
-  return {load, render, push(snapshot) {
+  return {load, render, detach, push(snapshot) {
+    if (lifetime.signal.aborted || !lifetimeOwner()) return false;
     if (!client.acceptPush(snapshot)) return false;
     model = mailListModel(auctionProjection(client.raw));
     render();
@@ -182,6 +193,8 @@ if (typeof document !== 'undefined') {
   const host = document.querySelector('#mailPanel');
   if (host) {
     const panel = createMailPanel({host});
+    window.addEventListener('pagehide', () => panel.detach());
+    window.addEventListener('g211-command-scope-end', () => panel.detach());
     let loaded = false;
     document.addEventListener('click', event => {
       if (event.target?.closest?.('[data-tab="mail"]')) { loaded = true; void panel.load(); }

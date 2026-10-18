@@ -2,6 +2,8 @@
 import {jobChangePayload, jobChangeReadback, parseJobChangeReceipt} from './job-change-contract.mjs?v=g108-v2';
 import {followCommand, commandResults, commandOutcome} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
+import {postServiceCommand, serviceCommandScope} from './service-entry-session.mjs';
+import {commandAdmissionRefused} from './command-post.mjs';
 export class JobChangeSession {
   constructor({request, storage, newId = () => crypto.randomUUID(), results = commandResults(),
     update = () => {}, timeoutMs = 6000}) {
@@ -14,7 +16,8 @@ export class JobChangeSession {
     const charId = snapshot?.charId, accountId = snapshot?.accountId;
     if (!Number.isSafeInteger(charId) || charId <= 0 || !Number.isSafeInteger(accountId) || accountId <= 0) return false;
     this.busy = true;
-    const generation = this.generation, current = () => generation === this.generation;
+    const generation = this.generation, lifecycle = serviceCommandScope(this.waitAbort.signal),
+      current = () => generation === this.generation && lifecycle.isCurrent();
     const notify = (...args) => { if (current()) this.update(...args); };
     const key = `job-change-pending-${charId}`;
     let intent, freshTransition = false, posted = null;
@@ -34,10 +37,13 @@ export class JobChangeSession {
         freshTransition = true;
         notify('SUBMITTING', intent);
         try {
-          posted = (await this.request(`/api/ro/agents/${charId}/ownership/commands`, {method: 'POST',
-            headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)}))?.command ?? null;
-        } catch {
+          posted = (await postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {method: 'POST',
+            headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)},
+            {charId, commandId: intent.commandId, results: this.results, signal: lifecycle.signal, isCurrent: current,
+              timeoutMs: this.timeoutMs, onDeadline: () => notify('CHECKING', intent)}))?.command ?? null;
+        } catch (error) {
           if (!current()) return false;
+          if (commandAdmissionRefused(error)) { this.storage.removeItem(key); notify('REJECTED', {reason: error.message}); return false; }
           intent.ambiguous = true; this.storage.setItem(key, JSON.stringify(intent));
         }
       }
@@ -49,7 +55,7 @@ export class JobChangeSession {
       let done = null;
       await followCommand({first: posted,
         read: async () => (await this.request(`/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`)).command,
-        results: this.results, commandId: intent.commandId, timeoutMs: this.timeoutMs, signal: this.waitAbort.signal, isCurrent: current,
+        results: this.results, commandId: intent.commandId, timeoutMs: this.timeoutMs, signal: lifecycle.signal, isCurrent: current,
         onDeadline: () => notify('CHECKING', intent), // W2 fix4: 結果確認中, the pushed result is still awaited
         decide: async command => {
           if (!command || command.commandId !== intent.commandId || command.charId !== charId ||
@@ -74,6 +80,6 @@ export class JobChangeSession {
     } catch (error) {
       if (!current()) return false;
       this.update(this.storage.getItem(key) ? 'PENDING_VERIFICATION' : 'REJECTED', {intent, reason: error.message}); return false;
-    } finally { if (current()) this.busy = false; }
+    } finally { if (generation === this.generation) this.busy = false; lifecycle.abort(); }
   }
 }

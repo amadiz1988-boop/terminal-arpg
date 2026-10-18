@@ -5,6 +5,7 @@
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
 import { createGachaClient, createGachaHub, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-w2-fix7';
 import { readJson } from '../../http-read.mjs';
+import { commandAdmissionRefused } from '../../command-post.mjs';
 import { connectServicePush } from '../../service-push.mjs';
 import { commandResults, waitPastDeadline } from '../../command-wait.mjs';
 import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../../command-outcome.mjs';
@@ -363,7 +364,8 @@ async function liveTransaction(operation, payload) {
   };
   const post = new AbortController(), observer = new AbortController(), cancelPost = () => {post.abort(); observer.abort();};
   scope.signal.addEventListener('abort', cancelPost, {once: true});
-  let following = true, refused = false;
+  let following = true, refused = false, acceptanceUnknown = false;
+  const waitingText = () => acceptanceUnknown ? '結果未定，繼續等候伺服器推送' : COMMAND_OUTCOME_TEXT.CHECKING;
   try {
     // submit persists the original ID synchronously. Observe it before yielding to
     // HTTP: a pushed result must not wait for POST headers or its JSON body.
@@ -373,18 +375,19 @@ async function liveTransaction(operation, payload) {
     const pendingResult = waitPastDeadline(commandResults(), intent.body.commandId, {timeoutMs: 15000,
       until: row => isTerminalOutcome(commandOutcome(row)), charId: intent.charId,
       signal: observer.signal, isCurrent: () => currentLiveScope(scope), onUpdate: update,
-      onDeadline: () => { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.CHECKING; renderPages(); }});
+      onDeadline: () => { late = true; busy = false; client.expirePending?.(); transactionMessage = waitingText(); renderPages(); }});
     void submitted.then(result => {
       if (!following || !currentLiveScope(scope)) return;
       // Both HTTP and push use the same monotone command bus, never two settlers.
       if (result.command?.commandId === intent.body.commandId) commandResults()?.deliver({command: result.command});
     }, error => {
       if (!following || !currentLiveScope(scope)) return;
-      if ([400, 401, 403, 404, 422, 429].includes(error.status)) {
+      if (commandAdmissionRefused(error)) {
         refused = true; observer.abort(); return;
       }
+      acceptanceUnknown = error.acceptanceUnknown === true;
       late = true; busy = false; client.expirePending?.();
-      transactionMessage = COMMAND_OUTCOME_TEXT.CHECKING; renderPages();
+      transactionMessage = waitingText(); renderPages();
     });
     const command = await pendingResult;
     following = false; post.abort();

@@ -2,18 +2,56 @@ import {commandResults, commandOutcome, waitJoinPastDeadline} from './command-wa
 import {SERVICE_KINDS, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict,
   serviceSnapshotMatches} from './service-entry-contract.mjs';
 import {stateFetch} from './state-write.mjs';
+import {requestResponseJson} from './http-read.mjs';
+import {requestCommandResponseJson, commandAdmissionRefused} from './command-post.mjs';
 const key = id => `service-entry-pending-${id}`;
 // W2-B: the one read after the receipt and film is LAST_GOOD's readback URL (MERCHANT ?view=state); World Tree kinds use /api/<kind>.
 const serviceSnapshotPath = kind => `/api/${String(kind).toLowerCase()}${kind === 'MERCHANT' ? '?view=state' : ''}`;
 const readyKey = id => `service-entry-ready-${id}`;
 export async function serviceRequest(path, options = {}) {
-  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 12000);
-  try {
-    const response = await stateFetch(path, {credentials:'same-origin', ...options, signal:abort.signal});
-    const data = await response.json();
-    if (!response.ok) { const error = Error(data.error || `HTTP ${response.status}`); error.status = response.status; throw error; }
-    return data;
-  } finally { clearTimeout(timer); }
+  const {command, ...request} = options;
+  const transport = command === true ? requestCommandResponseJson : requestResponseJson;
+  const {response, data, acceptanceUnknown} = await transport(stateFetch, path, {credentials:'same-origin', ...request});
+  if (!response.ok) throw Object.assign(Error(data?.error || `HTTP ${response.status}`),
+    {status: response.status, code: data?.code ?? data?.error, payload: data, data, acceptanceUnknown});
+  return data;
+}
+export function serviceCommandScope(signal = null) {
+  const scope = globalThis.CommandTracking.scope(signal), writer = globalThis.stateWriter, token = writer?.token();
+  return {...scope, isCurrent: () => !scope.signal.aborted && globalThis.stateWriter === writer &&
+    (!writer || writer.token() === token && writer.isCurrent?.() !== false)};
+}
+// Admission and result are independent: install the original-ID join before touching HTTP.
+// A terminal/arrival can complete a command even if its POST response never returns.
+export async function postServiceCommand(request, path, options, {charId, commandId, signal, isCurrent = () => true,
+  until = row => ['CONFIRMED','REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(row)),
+  timeoutMs = 30000, onDeadline = () => {}, results = commandResults()} = {}) {
+  const scope = serviceCommandScope(signal), current = () => scope.isCurrent() && isCurrent();
+  if (!results?.waitJoin) {
+    try { return await request(path, {...options, command: true, signal: scope.signal, isCurrent: current}); }
+    finally { scope.abort(); }
+  }
+  const joined = waitJoinPastDeadline(results, commandId, until, {charId, timeoutMs,
+    signal: scope.signal, isCurrent: current, onDeadline}).then(hit => hit ? {command: hit.command, live: hit.live} : null);
+  const posted = Promise.resolve().then(() => {
+    if (!current()) return null;
+    return request(path, {...options, command: true, signal: scope.signal, isCurrent: current});
+  }).then(result => {
+    if (!current()) return null;
+    const row = result?.command ?? result;
+    if (row?.commandId === commandId && Number(row.charId) === charId)
+      results.deliver?.({command: result?.controller ? {...row, controller: result.controller} : row});
+    return result;
+  }).catch(error => {
+    if (!current()) return null;
+    const row = error.payload?.command ?? error.data?.command;
+    if (row?.commandId === commandId && Number(row.charId) === charId) results.deliver?.({command: row});
+    if (commandAdmissionRefused(error) && !results.isTerminal?.(results.latest?.(commandId, charId))) throw error;
+    onDeadline();
+    return joined; // Unknown acceptance keeps the original join; never GET or replace its ID.
+  });
+  try { return await Promise.race([posted, joined]); }
+  finally { scope.abort(); }
 }
 // Closing the view invalidates callbacks only. It never cancels a Native command.
 export class ServiceEntrySession {
@@ -29,9 +67,9 @@ export class ServiceEntrySession {
     if (this.busy || !SERVICE_KINDS.includes(serviceKind)) return false;
     this.busy = true;
     this.waitAbort.abort(); this.waitAbort = new AbortController();
-    const abort = this.waitAbort, cancel = () => abort.abort();
+    const abort = this.waitAbort, cancel = () => abort.abort(), lifecycle = serviceCommandScope(abort.signal);
     if (signal?.aborted) cancel(); else signal?.addEventListener('abort', cancel, {once: true});
-    const ticket = ++this.generation, current = () => ticket === this.generation && !abort.signal.aborted;
+    const ticket = ++this.generation, current = () => ticket === this.generation && lifecycle.isCurrent();
     // Use the already-rendered controller only for an inert first frame. Fresh
     // ownership, command receipt and readback below still gate all interaction.
     if (!current()) { this.busy = false; return false; }
@@ -63,23 +101,28 @@ export class ServiceEntrySession {
         if (ownership?.charId === charId && ownership.agentMode === 'SERVICE_FAILED') {
           // A failed earlier service keeps the character in SERVICE_FAILED and Native refuses new
           // entries. Release it with the player's own stop command, then enter on the fresh revision.
-          let stopped = await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({action:'stop', commandId:this.newId()})});
+          const stopId = this.newId();
+          // The pushed stop result plus the pushed live fields (rev >= resultingRevision, PERSISTENT_IDLE) decide; the join
+          // is installed before the POST so a lost answer cannot hide it, and it is the only wait when it decides first.
+          const idle = (command, live) => command?.status === 'CONFIRMED' && command.action === 'stop_farm' &&
+            (live?.mode === undefined || (live.mode === 'PERSISTENT_IDLE' && Number.isSafeInteger(live.rev) &&
+              live.rev >= command.resultingRevision));
+          const stopDecided = (command, live) => command?.charId === charId &&
+            (['REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(command)) || idle(command, live));
+          let stopped = await postServiceCommand(this.request, '/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({action:'stop', commandId:stopId})}, {charId, commandId: stopId, signal: lifecycle.signal, isCurrent: current,
+            until: stopDecided, timeoutMs: 12000, onDeadline: () => { if (current()) this.emit('CHECKING'); }});
           if (!current()) return false;
           if (stopped.command && ['REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(stopped.command)))
             throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
           // A queued stop is still pending. C2 join (G8L-211 W2-B): its pushed result plus the pushed live fields
           // (rev ≥ resultingRevision, PERSISTENT_IDLE); never re-read ownership or resend the stop.
-          if (stopped.command && stopped.command.status !== 'CONFIRMED') {
+          const decidedFirst = Object.hasOwn(stopped, 'live') && !stopped.ownership; // the pre-POST join already decided
+          if (stopped.command && (decidedFirst || stopped.command.status !== 'CONFIRMED' || !stopped.ownership)) {
             const bus = commandResults(), stopId = stopped.command.commandId;
-            bus?.deliver?.({command: stopped.command});
-            const idle = (command, live) => command?.status === 'CONFIRMED' && command.action === 'stop_farm' &&
-              (live?.mode === undefined || (live.mode === 'PERSISTENT_IDLE' && Number.isSafeInteger(live.rev) &&
-                live.rev >= command.resultingRevision));
             // W2 fix5 (連線鐵律 8): the 12 s deadline shows 結果確認中 and keeps waiting for the pushed stop result.
-            const joined = await waitJoinPastDeadline(bus, stopId, (command, live) => command?.charId === charId &&
-              (['REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(command)) || idle(command, live)),
-            {charId, timeoutMs: 12000, isCurrent: current, signal: abort.signal, onDeadline: () => this.emit('CHECKING')});
+            const joined = decidedFirst ? stopped : (bus?.deliver?.({command: stopped.command}), await waitJoinPastDeadline(bus, stopId, stopDecided,
+            {charId, timeoutMs: 12000, isCurrent: current, signal: lifecycle.signal, onDeadline: () => this.emit('CHECKING')}));
             if (!current()) return false;
             const command = joined?.command;
             if (!idle(command, joined?.live) || command.charId !== charId || !Number.isSafeInteger(command.resultingRevision))
@@ -111,8 +154,10 @@ export class ServiceEntrySession {
         if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
         this.storage.setItem(key(charId), JSON.stringify(intent));
         try {
-          result = await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
-            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+          result = await postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {
+            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)},
+            {charId, commandId: intent.commandId, signal: lifecycle.signal, isCurrent: current,
+              onDeadline: () => { if (current()) this.emit('CHECKING'); }});
         } catch (error) {
           // Definitive admission failures have no queued operation. Ambiguous
           // transport failures retain the ID and are reconciled by GET on retry.
@@ -133,8 +178,10 @@ export class ServiceEntrySession {
             if (!current() || error.status !== 404 || settled) throw error;
             if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
             const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
-            result = await this.request(`/api/ro/agents/${charId}/ownership/commands`, {
-              method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+            result = await postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {
+              method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)},
+              {charId, commandId: intent.commandId, signal: lifecycle.signal, isCurrent: current,
+                onDeadline: () => { if (current()) this.emit('CHECKING'); }});
           }
         }
         // G8L-211 W2-B C1 (指令結果推送合約 v0.4 §6, P1/P2): the result is the POST/GET row or the pushed command frame; readiness is
@@ -161,7 +208,7 @@ export class ServiceEntrySession {
         if (own(command)) bus?.deliver?.({command});
         if (!decided(command, live)) {
           const joined = await waitJoinPastDeadline(bus, intent.commandId, decided,
-            {charId, timeoutMs: 90000, isCurrent: current, signal: abort.signal, onDeadline: () => this.emit('CHECKING')});
+            {charId, timeoutMs: 90000, isCurrent: current, signal: lifecycle.signal, onDeadline: () => this.emit('CHECKING')});
           if (joined) ({command, live} = joined);
         }
         if (!current()) return false;
@@ -218,7 +265,7 @@ export class ServiceEntrySession {
       if(current())this.emit('ERROR',media && mediaResult && !['ended','cancelled'].includes(mediaResult)
         ? 'SERVICE_ANIMATION_INCOMPLETE' : error.message);
     }
-    finally { signal?.removeEventListener('abort', cancel); if (ticket === this.generation) this.busy = false; abort.abort(); }
+    finally { signal?.removeEventListener('abort', cancel); if (ticket === this.generation) this.busy = false; lifecycle.abort(); abort.abort(); }
     return false;
   }
   leave(charId) {

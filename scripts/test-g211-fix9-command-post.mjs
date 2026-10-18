@@ -85,6 +85,38 @@ for (const [status, code] of [[429, 'SERVICE_ENTRY_BUSY'], [409, 'idempotency_co
     assert.equal(error.acceptanceUnknown, true);
     assert.equal(commandAdmissionRefused(error), false, 'a later refusal cannot prove the first attempt was not accepted');
   });
+// W2 fix10 SQL boundary: the server may spend one durable read only on a request the client says is a resend.
+test('only resends carry the x-command-resend mark; every attempt sends the identical body', async () => {
+  const {requestCommandResponseJson} = await postModule(), seen = [];
+  const fetchImpl = async (url, options) => {
+    seen.push({headers: {...(options.headers ?? {})}, body: options.body});
+    if (seen.length < 3) throw new TypeError('connection lost after send');
+    return httpReply(202, {command: {commandId: id, status: 'QUEUED'}});
+  };
+  const received = await requestCommandResponseJson(fetchImpl, '/api/x', {method: 'POST',
+    headers: {'content-type': 'application/json'}, body: JSON.stringify({commandId: id}), ...instantBackoff()});
+  assert.equal(received.response.status, 202); assert.equal(seen.length, 3);
+  assert.equal(seen[0].headers['x-command-resend'], undefined, 'a first attempt is never marked');
+  assert.equal(seen[1].headers['x-command-resend'], '1'); assert.equal(seen[2].headers['x-command-resend'], '1');
+  assert.ok(seen.every(call => call.headers['content-type'] === 'application/json'), 'other headers survive');
+  assert.ok(seen.every(call => call.body === seen[0].body), 'same serialized body');
+});
+test('a Headers instance (app.js api()) keeps its headers and gains the mark only on resends', async () => {
+  const {requestCommandResponseJson} = await postModule(), seen = [];
+  await requestCommandResponseJson(async (url, options) => {
+    seen.push(new Headers(options.headers));
+    if (seen.length < 2) throw new TypeError('lost');
+    return httpReply(202, {command: {commandId: id}});
+  }, '/api/x', {method: 'POST', headers: new Headers({'x-state-token': 'tok'}), body: JSON.stringify({commandId: id}), ...instantBackoff()});
+  assert.equal(seen.length, 2); assert.equal(seen[0].get('x-command-resend'), null);
+  assert.equal(seen[1].get('x-command-resend'), '1'); assert.equal(seen[1].get('x-state-token'), 'tok');
+});
+test('a first attempt answered at once is sent exactly once and unmarked', async () => {
+  const {requestCommandResponseJson} = await postModule(), seen = [];
+  await requestCommandResponseJson(async (url, options) => {seen.push(options.headers ?? {}); return httpReply(202, {command: {commandId: id}});}, '/api/x',
+    {method: 'POST', body: JSON.stringify({commandId: id}), ...instantBackoff()});
+  assert.equal(seen.length, 1); assert.equal(seen[0]['x-command-resend'], undefined);
+});
 test('control: first attempt answered HTTP 429 stays a proven admission refusal', async () => {
   const {requestCommandJson, commandAdmissionRefused} = await postModule();
   const error = await requestCommandJson(async () => httpReply(429, {code: 'SERVICE_ENTRY_BUSY'}), '/api/x',

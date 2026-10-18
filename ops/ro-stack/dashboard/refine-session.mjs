@@ -3,9 +3,15 @@ import {followCommand,readbackAfterConfirm,commandResults,commandOutcome} from '
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
+import {requestCommandResponseJson, commandAdmissionRefused} from './command-post.mjs';
+// Capture the parent's writer independently of the HTTP helper's shorter lifetime.
+function captureOwner() {
+  const writer = globalThis.stateWriter, token = writer?.token();
+  return () => globalThis.stateWriter === writer && writer?.token() === token && writer?.isCurrent?.() !== false;
+}
 const key=id=>`refine-pending-${id}`;
-async function request(path,options) {
-  // GET and POST are both one-shot with a single headers+body deadline; POST never retries.
+async function request(path,{commandPost = false, ...options} = {}) {
+  // Reads/ordinary writes stay one-shot; only command acceptance opts into bounded same-ID resends.
   if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
     try {
       const {response, data} = await readResponseJson(stateFetch, path, {credentials: 'same-origin', cache: 'no-store', ...options});
@@ -16,8 +22,8 @@ async function request(path,options) {
       throw error;
     }
   }
-  const {response,data:body}=await requestResponseJson(stateFetch,path,{credentials:'same-origin',cache:'no-store',...options});
-  if(!response.ok) throw Object.assign(Error(body.error||`HTTP ${response.status}`),{status:response.status});
+  const {response,data:body,acceptanceUnknown}=await (commandPost ? requestCommandResponseJson : requestResponseJson)(stateFetch,path,{credentials:'same-origin',cache:'no-store',...options});
+  if(!response.ok) throw Object.assign(Error(body.error||`HTTP ${response.status}`),{status:response.status,code:body.code??body.error,data:body,acceptanceUnknown});
   return body;
 }
 export class RefineController {
@@ -27,16 +33,16 @@ export class RefineController {
   }
   detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; }
   emit(state,detail=null) { this.state=state;this.detail=detail;this.update(state,this.snapshot,detail); }
-  async read() {const generation=this.generation,s=await this.request('/api/refine', {signal: this.waitAbort.signal});if(generation!==this.generation)return s;this.snapshot=s;this.loadedAt=this.now();return s;}
+  async read() {const owner=captureOwner(),generation=this.generation,s=await this.request('/api/refine', {signal: this.waitAbort.signal});if(generation!==this.generation||!owner())return s;this.snapshot=s;this.loadedAt=this.now();return s;}
   async refresh() {
     if(this.pending||this.busy)return;
-    const generation=this.generation;
-    await this.read();if(generation!==this.generation)return;this.selection=null;this.emit('IDLE');
+    const owner=captureOwner(),generation=this.generation;
+    await this.read();if(generation!==this.generation||!owner())return;this.selection=null;this.emit('IDLE');
   }
   async resume() {
     if(this.busy||this.checking)return;
-    const generation=this.generation;
-    await this.read();if(generation!==this.generation)return;
+    const owner=captureOwner(),generation=this.generation;
+    await this.read();if(generation!==this.generation||!owner())return;
     this.pending=null;
     const raw=this.storage.getItem(key(this.snapshot.charId));
     if(raw){
@@ -55,7 +61,7 @@ export class RefineController {
   async submit({riskConfirmed=false}={}) {
     if(this.busy||this.pending||!this.selection)return false;
     this.busy=true;
-    const intent=this.selection,generation=this.generation,current=()=>generation===this.generation;
+    const owner=captureOwner(),intent=this.selection,generation=this.generation,frame=globalThis.CommandTracking.scope(this.waitAbort.signal),current=()=>generation===this.generation&&owner()&&!frame.signal.aborted;
     try {
       if(this.now()-this.loadedAt>=this.snapshot.expiresInMs)throw Error('REFINE_SELECTION_STALE');
       const context=this.selectionContext;
@@ -68,49 +74,55 @@ export class RefineController {
       // Persist before transmission; storage failure must stop the POST.
       this.storage.setItem(key(this.pending.charId),JSON.stringify(this.pending));
       this.emit('SUBMITTING');
-      let posted;
-      try {
-        posted=await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`,{
-          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(intent),signal:this.waitAbort.signal});
-      } catch(error) {
-        // Even HTTP errors retain the ID: only a terminal Native rejection unlocks it.
-        if(current()) {
-          this.emit('UNCERTAIN',error.message);
-          if(error.code==='REQUEST_TIMEOUT'&&this.results?.wait&&!this.waitAbort.signal.aborted) {
-            // Local first row is not a server acknowledgement or a terminal result.
-            void this.checkResult({...this.pending,status:'QUEUED'})
-              .catch(error=>{if(current())this.emit('UNCERTAIN',error.message);});
-          }
-        }
-        return true;
-      }
-      if(!current())return true;
-      await this.checkResult(posted?.command);return true;
+      const pending = this.pending;
+      const observer = globalThis.CommandTracking.scope(this.waitAbort.signal);
+      const transport = globalThis.CommandTracking.scope(this.waitAbort.signal);
+      const owns = () => current() && !observer.signal.aborted && this.pending === pending;
+      const following = this.results?.wait ? this.checkResult({...pending, status: 'QUEUED'}, observer.signal, transport.abort) : null;
+      const finished = following?.then(() => { if (!owns()) transport.abort(); observer.abort(); });
+      const sending = (async () => {
+        try {
+          const posted = await this.request(`/api/ro/agents/${pending.charId}/ownership/commands`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent),
+            signal: transport.signal, commandPost: true });
+          if (!owns()) return;
+          if (following) { if (posted?.command) this.results.deliver?.({command: posted.command}); await finished; }
+          else await this.checkResult(posted?.command, observer.signal, transport.abort);
+        } catch (error) {
+          if (!owns()) return;
+          if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
+          if (commandAdmissionRefused(error)) { observer.abort(); this.finish('REJECTED', error.message); }
+          else this.emit('UNCERTAIN', error.message);
+        } finally { transport.abort(); if (!following) observer.abort(); }
+      })();
+      await (finished ? Promise.race([sending, finished]) : sending);
+      return true;
     } catch(error) {
       if(!current())return false;
       if(this.pending){this.emit('UNCERTAIN',error.message);}
       else {this.selection=null;this.emit('REJECTED',error.message);}
       return false;
-    } finally {if(current()){this.busy=false;this.emit(this.state,this.detail);}}
+    } finally {if(current()){this.busy=false;if(this.pending)this.emit(this.state,this.detail);}frame.abort();}
   }
   finish(state,detail) {
     this.storage.removeItem(key(this.pending.charId));this.pending=null;this.selection=null;this.emit(state,detail);
   }
   // G8L-211: no status polling. The POST response (C12) or one explicit read (resume), then the pushed `command` rows,
   // classified by commandOutcome (W2-B).
-  async checkResult(first=null) {
+  async checkResult(first=null, signal=this.waitAbort.signal, onTerminal=()=>{}) {
     if(!this.pending||this.pending.invalid||this.checking)return;
     this.checking=true;
-    const generation=this.generation,current=()=>generation===this.generation;
+    const owner=captureOwner(),generation=this.generation,current=()=>generation===this.generation&&owner()&&!signal.aborted;
     try {
       const p=this.pending;
       const {verdict}=await followCommand({first,
         read:async()=>(await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`, {signal: this.waitAbort.signal})).command,
-        results:this.results,commandId:p.commandId,timeoutMs:15000,signal:this.waitAbort.signal,isCurrent:current,
-        onDeadline:()=>this.emit('CHECKING',COMMAND_OUTCOME_TEXT.CHECKING), // W2 fix4: keep awaiting the push
+        results:this.results,commandId:p.commandId,timeoutMs:15000,signal,isCurrent:current,
+        onDeadline:()=>{if(current()){this.busy=false;this.emit('CHECKING',COMMAND_OUTCOME_TEXT.CHECKING);}}, // W2 fix4: keep awaiting the push
         decide:async c=>{
           if(c?.commandId!==p.commandId || c.action!=='service_refine_item'){this.emit('UNCERTAIN','回執身分不符');return 'stop';}
           const outcome=commandOutcome(c);
+          if(['CONFIRMED','REJECTED','UNKNOWN_CLOSED'].includes(outcome))onTerminal();
           if(outcome==='REJECTED'){this.finish('REJECTED',c.reasonCode);return 'stop';}
           if(outcome==='UNKNOWN_CLOSED'){this.finish('CLOSED',COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);return 'stop';}
           if(outcome==='UNCERTAIN'){this.emit('UNCERTAIN',COMMAND_OUTCOME_TEXT.UNCERTAIN);return 'wait';}
@@ -126,6 +138,6 @@ export class RefineController {
         }});
       if(current()&&verdict==='timeout')this.emit('UNCERTAIN','請使用「檢查結果」追蹤原交易'); // only without a push channel
     } catch(error){if(current())this.emit('UNCERTAIN',error.message);}
-    finally{if(current()){this.checking=false;this.emit(this.state,this.detail);}}
+    finally{if(generation===this.generation&&owner()){this.checking=false;if(current())this.emit(this.state,this.detail);}}
   }
 }

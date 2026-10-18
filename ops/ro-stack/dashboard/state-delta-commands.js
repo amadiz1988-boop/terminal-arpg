@@ -7,24 +7,52 @@
   // (2) an accepted full with a new epoch (once per connection generation and epoch), (3) a full marked cr:1 (command frames were
   // dropped while congested; once per drain), and a command frame with lost>0 (C9). read(charId, commandId) is one GET whose row
   // goes to deliver. A 503 waits its Retry-After once, and only if the id still has an observer (inside the waiter's deadline).
-  function createCommandReplay({ bus, read, charId, setTimer = setTimeout, maxRetryMs = 10_000 }) {
+  function createCommandReplay({ bus, read, charId, setTimer = setTimeout, clearTimer = clearTimeout, maxRetryMs = 10_000 }) {
     let generation = 0, firstFull = false, lastEpoch = null, replayedFor = null;
-    async function readOne(id, retried = false) {
-      const cid = bus.charOf(id) ?? charId();
+    const timers = new Set();
+    const nextScope = () => {
+      const active = root.CommandTracking.scope();
+      active.signal.addEventListener('abort', () => {
+        for (const timer of timers) clearTimer(timer);
+        timers.clear();
+      }, {once: true});
+      return active;
+    };
+    let lifecycle = nextScope();
+    const closed = () => {
+      lifecycle.abort();
+      for (const timer of timers) clearTimer(timer);
+      timers.clear();
+    };
+    async function readOne(id, retried = false, active = lifecycle) {
+      if (active.signal.aborted) return;
+      const cid = bus.charOf(id) ?? charId(), writer = root.stateWriter, token = writer?.token();
+      const current = () => active === lifecycle && !active.signal.aborted && (!writer ||
+        root.stateWriter === writer && writer.token() === token && writer.isCurrent?.() !== false);
       if (!Number.isSafeInteger(cid) || cid <= 0) return;
-      try { const command = await read(cid, id); if (command) bus.deliver({ command }); } catch (error) {
+      try {
+        const command = await read(cid, id, {signal: active.signal});
+        if (current() && command) bus.deliver({ command });
+      } catch (error) {
         const wait = Number(error?.retryAfterMs);
-        if (retried || error?.status !== 503 || !Number.isFinite(wait) || wait < 0 || wait > maxRetryMs) return;
-        setTimer(() => { if (bus.pending().includes(id)) void readOne(id, true); }, wait);
+        if (!current() || retried || error?.status !== 503 || !Number.isFinite(wait) || wait < 0 || wait > maxRetryMs) return;
+        let timer, fired = false;
+        timer = setTimer(() => {
+          fired = true; timers.delete(timer);
+          if (current() && bus.pending().includes(id)) void readOne(id, true, active);
+        }, Math.max(1, wait));
+        if (!fired) timers.add(timer);
       }
     }
-    const replay = () => { const ids = bus.pending(); for (const id of ids) void readOne(id); return ids.length; };
+    const replay = () => { if (lifecycle.signal.aborted) return 0; const ids = bus.pending(); for (const id of ids) void readOne(id); return ids.length; };
     return {
-      opened() { generation += 1; firstFull = true; },
+      closed,
+      opened() { closed(); lifecycle = nextScope(); generation += 1; firstFull = true; },
       full(data) { // an accepted full; returns the number of reads started
         const epoch = typeof data?.epoch === 'string' ? data.epoch : null, key = `${generation}:${epoch}`;
         const epochChanged = lastEpoch !== null && epoch !== null && epoch !== lastEpoch, first = firstFull;
         firstFull = false;
+        if (epochChanged) {closed(); lifecycle = nextScope();}
         if (epoch !== null) lastEpoch = epoch;
         if ((first || epochChanged) && replayedFor !== key) { replayedFor = key; return replay(); }
         if (data?.cr === 1) return replay();

@@ -1516,6 +1516,13 @@ const api = async (url, options = {}) => {
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
+  const commandRequest = requestOptions.command === true, callerCurrent = requestOptions.isCurrent ?? (() => true),
+    requestCharId = Number(lastState?.character?.charId), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
+  const commandCurrent = () => callerCurrent() && !requestOptions.signal?.aborted && !stateStreamSession?.isTaken() &&
+    stateStreamSession?.generation?.() === ownershipGeneration && Number(lastState?.character?.charId) === requestCharId &&
+    globalThis.stateWriter === requestWriter && requestWriter?.token() === requestToken;
+  delete requestOptions.command;
+  delete requestOptions.isCurrent;
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(requestOptions.method)) {
     const headers = new Headers(requestOptions.headers ?? {});
     headers.set('x-state-token', stateStreamSession?.connect?.().token ?? '');
@@ -1529,7 +1536,7 @@ const api = async (url, options = {}) => {
     }
   }
   let abortTimer = null;
-  if (timeoutMs > 0) {
+  if (!commandRequest && timeoutMs > 0) {
     // Login-side requests must never hang: abort after timeoutMs and report the same down message as a failed request.
     const controller = new AbortController();
     requestOptions.signal = controller.signal;
@@ -1540,12 +1547,17 @@ const api = async (url, options = {}) => {
     headers.set('x-interaction-id', trace.interactionId);
     requestOptions.headers = headers;
   }
-  let r;
+  let r, commandResponseText, commandAcceptanceUnknown = false;
   try {
-    r = await fetch(url, requestOptions);
+    if (commandRequest) {
+      const {requestCommandResponseJson} = await import('/command-post.mjs?v=g211-w2-fix10');
+      const received = await requestCommandResponseJson(fetch, url, {...requestOptions,
+        timeoutMs: timeoutMs || 12000, decode: 'text', isCurrent: commandCurrent});
+      r = received.response; commandResponseText = received.data; commandAcceptanceUnknown = received.acceptanceUnknown === true;
+    } else r = await fetch(url, requestOptions);
   } catch (cause) {
     clearTimeout(abortTimer);
-    if (!timeoutMs) throw cause;
+    if (commandRequest || !timeoutMs) throw cause;
     const error = new Error(LOGIN_DOWN_MESSAGE);
     error.code = 'SERVER_UNREACHABLE';
     error.cause = cause;
@@ -1564,14 +1576,14 @@ const api = async (url, options = {}) => {
   } catch {}
   if (traceEnabled) webLatencyTrace.enabled = true;
   const responseContentType = r.headers.get('content-type') ?? '',
-    responseText = await r.text().catch((cause) => {
+    responseText = commandRequest ? commandResponseText : await r.text().catch((cause) => {
       if (!timeoutMs) throw cause;
       const error = new Error(LOGIN_DOWN_MESSAGE);
       error.code = 'SERVER_UNREACHABLE';
       error.cause = cause;
       throw error;
     }).finally(() => clearTimeout(abortTimer));
-  if (stateStreamSession?.isTaken() || stateStreamSession?.generation?.() !== ownershipGeneration)
+  if ((commandRequest && !commandCurrent()) || stateStreamSession?.isTaken() || stateStreamSession?.generation?.() !== ownershipGeneration)
     throw new Error('連線已由其他視窗接管');
   let data = null;
   if (
@@ -1601,6 +1613,7 @@ const api = async (url, options = {}) => {
     const error = new Error(r.ok ? '回應格式暫時異常' : '操作失敗');
     error.status = r.status;
     error.code = 'NON_JSON_RESPONSE';
+    if (commandRequest) error.acceptanceUnknown = commandAcceptanceUnknown;
     error.responseContentType = responseContentType;
     error.responseBodyPrefix = responseText.slice(0, 200);
     throw error;
@@ -1616,6 +1629,7 @@ const api = async (url, options = {}) => {
     error.status = r.status;
     error.code = data.code ?? serverError;
     error.payload = data;
+    if (commandRequest) error.acceptanceUnknown = commandAcceptanceUnknown;
     error.retryAfterMs = r.status === 503 ? (globalThis.StateDelta?.retryAfterMs(r.headers.get('retry-after')) ?? 0) : 0;
     throw error;
   }
@@ -5111,6 +5125,7 @@ function stateStreamHealthy() {
   return Boolean(stateStream?.readyState === 1 && Date.now() - stateStreamSeenAt < 2 * stateStreamHeartbeatMs);
 }
 function closeStateStream() {
+  if (typeof commandReplayClient === 'function') commandReplayClient.value?.closed?.();
   stateStream?.close();
   stateStream = null;
 }
@@ -5226,11 +5241,11 @@ function commandReplayClient() {
   if (!delta?.createCommandReplay) return null;
   return (commandReplayClient.value ??= delta.createCommandReplay({
     bus: delta.commands, charId: () => Number(lastState?.character?.charId),
-    read: async (charId, commandId) => {
-      const response = await fetch(`/api/ro/agents/${charId}/ownership/commands/${commandId}`, { cache: 'no-store', credentials: 'same-origin' });
-      if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`),
-        { status: response.status, retryAfterMs: delta.retryAfterMs(response.headers.get('retry-after')) });
-      return (await response.json()).command ?? null;
+    read: async (charId, commandId, {signal} = {}) => {
+      const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix10');
+      const {response, data} = await readResponseJson(fetch, `/api/ro/agents/${charId}/ownership/commands/${commandId}`, {signal, cache: 'no-store', credentials: 'same-origin'});
+      if (!response.ok) throw Object.assign(new Error('COMMAND_READ_FAILED'), {status: response.status, retryAfterMs: globalThis.StateDelta.retryAfterMs(response.headers.get('retry-after'))});
+      return data.command ?? null;
     },
   }));
 }
@@ -7014,16 +7029,26 @@ async function selectWorldMap(mapId) {
     };
     submit.onclick = async () => {
       if (!worldMapTravelPresentation?.beginSubmission()) return;
-      const travelSignal = worldMapTravelLifetime.signal;
+      const travelLifetime = globalThis.CommandTracking.scope(worldMapTravelLifetime.signal), travelSignal = travelLifetime.signal, travelOwner = appCommandScope(Number(lastState?.character?.charId));
       submit.disabled = true;
       apply.disabled = true;
       try {
-        const result = await api('/api/grind-target', {
-          method: 'POST',
+        const commandId = crypto.randomUUID(), charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
+        const arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM', 30000, {commandId, charId}, travelSignal);
+        const posted = api('/api/grind-target', {
+          method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ mapId, requestId: crypto.randomUUID() }), // G8L-197: one press, one id
+          body: JSON.stringify({mapId, requestId: commandId, commandId}),
+        }).then(result => {
+          if (scope.isCurrent() && !travelSignal.aborted) deliverAppCommand(result, commandId, charId);
+          return result;
+        }).catch(error => {
+          if (!scope.isCurrent() || travelSignal.aborted) throw error;
+          if (!rejectAppCommand(error, commandId, charId)) $('#worldMapStatus').textContent = '結果未定，繼續等候伺服器推送';
+          return arrivalPromise.then(arrival => ({arrival}));
         });
-        if (travelSignal.aborted) return;
+        const result = await Promise.race([posted, arrivalPromise.then(arrival => ({arrival}))]);
+        if (travelSignal.aborted || !travelOwner.isCurrent()) return;
         if (result.reason === 'ALREADY_ON_TARGET_MAP') {
           worldMapTravelPresentation.preflightRejected();
           confirm.classList.add('hidden');
@@ -7037,49 +7062,31 @@ async function selectWorldMap(mapId) {
           (result.reason === 'WORLD_MAP_SUPPLY_QUEUED'
             ? `已保留 ${map.name}，正在完成補給並等待返程掛機`
             : `已送出 ${map.name} 傳送，等待伺服器確認抵達並啟動掛機`);
-        const arrival = await waitForWorldMapAuthority((state) =>
-          state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
-        result.reason === 'WORLD_MAP_SUPPLY_QUEUED' ? 300000 : 30000,
-        result.command);
-        if (travelSignal.aborted) return;
+        const arrival = result.arrival ?? await arrivalPromise;
+        if (travelSignal.aborted || !travelOwner.isCurrent()) return;
         if (result.reason === 'WORLD_MAP_FARM_START_QUEUED') {
           worldMapTravelPresentation.preflightRejected();
           closeWorldMap();
           renderWorldMapNodes();
-          void refresh({ full: false });
         } else {
-          await refresh({ full: false });
-          if (travelSignal.aborted) return;
+          if (travelSignal.aborted || !travelOwner.isCurrent()) return;
           worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.maps?.find(row => row.map === arrival.player.currentMap)?.name ||
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
         }
       } catch (error) {
-        if (travelSignal.aborted) return;
-        if (error?.code === 'NON_JSON_RESPONSE') {
-          try {
-            const reconciledTarget = await reconcileFarmTargetAfterNonJsonResponse(mapId);
-            if (travelSignal.aborted) return;
-            if (reconciledTarget?.mapId === mapId) {
-              syncGrindTargetSummary(reconciledTarget);
-              renderWorldMapNodes();
-              worldMapTravelPresentation.preflightRejected();
-              $('#worldMapStatus').textContent =
-                `已送出 ${map.name} 傳送，等待伺服器確認`;
-              return;
-            }
-          } catch {}
-        }
-        if (travelSignal.aborted) return;
+        if (travelSignal.aborted || !travelOwner.isCurrent()) return;
+        if (travelSignal.aborted || !travelOwner.isCurrent()) return;
         if (!worldMapTravelPresentation.failed(error))
           worldMapTravelPresentation.preflightRejected();
         confirm.classList.add('hidden');
         showWorldMapNotice(worldMapRefusalText(error));
       } finally {
-        if (!travelSignal.aborted) {
+        if (!travelSignal.aborted && travelOwner.isCurrent()) {
           submit.disabled = false;
           apply.disabled = false;
         }
+        travelLifetime.abort();
       }
     };
     submit.focus();
@@ -8641,8 +8648,9 @@ function pushedPlayerView() {
   const derived = lastState?.derived ?? {}, character = lastState?.character ?? {};
   return { currentMap: derived.map ?? character.map ?? null, phase: derived.runtimePhase ?? derived.phase ?? null };
 }
-async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command = null) {
-  const signal = worldMapTravelLifetime.signal;
+async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command = null, signal = worldMapTravelLifetime.signal) {
+  const charId = Number(command?.charId ?? lastState?.character?.charId), owner = appCommandScope(charId),
+    current = () => !signal.aborted && owner.isCurrent();
   const player = await new Promise((resolve, reject) => {
     const commandObserver = new AbortController();
     let settled = false;
@@ -8654,15 +8662,16 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
       commandObserver.abort();
       fn(value);
     };
-    const cancel = () => settle(reject, signal.reason);
-    const check = () => { if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
+    const cancel = () => settle(reject, signal.reason ?? new Error('畫面已切換，停止等待傳送結果'));
+    const check = () => { if (!current()) { settle(reject, new Error('COMMAND_SCOPE_STALE')); return; } if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
     signal.addEventListener('abort', cancel, { once: true });
     pushedStateWaiters.add(check);
     const terminal = (row) => ['REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
     if (terminal(command)) settle(reject, new Error(command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'));
     else if (command?.commandId) {
       void globalThis.StateDelta?.followResult(command.commandId, {
-        deadlineMs: null, charId: Number(lastState?.character?.charId),
+        deadlineMs: _timeoutMs, charId, isCurrent: current,
+        onDeadline: () => { if (current()) $('#worldMapStatus').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; },
         signal: commandObserver.signal,
         until: terminal,
       }).then((row) => {
@@ -8673,10 +8682,12 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
     check();
   });
   signal.throwIfAborted();
-  const response = await fetch('/api/farm-map-availability', { cache: 'no-store', signal });
+  const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix10');
+  if (!current()) throw new Error('COMMAND_SCOPE_STALE');
+  const {response, data: state} = await readResponseJson(fetch, '/api/farm-map-availability', {cache: 'no-store', signal, isCurrent: current});
   if (!response.ok) throw new Error('伺服器尚未確認傳送，請查看角色目前地圖');
-  const state = await response.json();
   signal.throwIfAborted();
+  if (!current()) throw new Error('COMMAND_SCOPE_STALE');
   farmMapAvailabilityData = state;
   farmMapAvailabilityLoadedAt = Date.now();
   // The availability export can trail the Native push: the pushed map / phase are what the arrival is judged on.
@@ -8729,14 +8740,25 @@ function selectTownWorldMap(mapId) {
   };
   submit.onclick = async () => {
     if (!worldMapTravelPresentation?.beginSubmission()) return;
-    const travelSignal = worldMapTravelLifetime.signal;
+    const travelLifetime = globalThis.CommandTracking.scope(worldMapTravelLifetime.signal), travelSignal = travelLifetime.signal, travelOwner = appCommandScope(Number(lastState?.character?.charId));
     submit.disabled = true;
     try {
-      const result = await api('/api/world-map-teleport', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mapId, requestId: crypto.randomUUID() }), // G8L-197: one press, one id
+      const commandId = crypto.randomUUID(), charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
+      const arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId, 30000, {commandId, charId}, travelSignal);
+      const posted = api('/api/world-map-teleport', {
+        method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({mapId, requestId: commandId, commandId}),
+      }).then(result => {
+        if (scope.isCurrent() && !travelSignal.aborted) deliverAppCommand(result, commandId, charId);
+        return result;
+      }).catch(error => {
+        if (!scope.isCurrent() || travelSignal.aborted) throw error;
+        if (!rejectAppCommand(error, commandId, charId)) $('#worldMapStatus').textContent = '結果未定，繼續等候伺服器推送';
+        return arrivalPromise.then(arrival => ({arrival}));
       });
-      if (travelSignal.aborted) return;
+      const result = await Promise.race([posted, arrivalPromise.then(arrival => ({arrival}))]);
+      if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       if (result.reason === 'ALREADY_ON_TARGET_MAP') {
         worldMapTravelPresentation.preflightRejected();
         confirm.classList.add('hidden');
@@ -8747,20 +8769,18 @@ function selectTownWorldMap(mapId) {
       worldMapTravelPresentation.preflightAccepted({
         mapId, name: town.name ?? town.map,
       });
-      const arrival = await waitForWorldMapAuthority((state) =>
-        state.player?.currentMap === mapId, 30000, result.command);
-      if (travelSignal.aborted) return;
-      await refresh({ full: false });
-      if (travelSignal.aborted) return;
+      const arrival = result.arrival ?? await arrivalPromise;
+      if (travelSignal.aborted || !travelOwner.isCurrent()) return;
+      if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       worldMapTravelPresentation.authoritativeArrival(arrival.player.currentMap,
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
     } catch (error) {
-      if (travelSignal.aborted) return;
+      if (travelSignal.aborted || !travelOwner.isCurrent()) return;
       if (!worldMapTravelPresentation.failed(error))
         worldMapTravelPresentation.preflightRejected();
       showWorldMapNotice(worldMapRefusalText(error));
       confirm.classList.add('hidden');
-    } finally { if (!travelSignal.aborted) submit.disabled = false; }
+    } finally { if (!travelSignal.aborted && travelOwner.isCurrent()) submit.disabled = false; travelLifetime.abort(); }
   };
   submit.focus();
 }
@@ -9584,6 +9604,7 @@ async function enterGameUnguarded(latencyTrace = null) {
   scheduleWorldMapWarmup();
 }
 async function act(action) {
+  if (itemCommandObservers.size >= 24) { $('#automationNotice').textContent = '指令確認中，請稍候'; return; }
   const scope = lastState?.automationNative, characterId = lastState?.character?.charId, generation = stateStreamSession.generation?.();
   const isCurrent = () => !stateStreamSession.isTaken?.() && generation === stateStreamSession.generation?.() && characterId === lastState?.character?.charId && scope?.epoch === lastState?.automationNative?.epoch;
   const latencyTrace = beginLatencyInteraction(
@@ -9600,19 +9621,25 @@ async function act(action) {
     return;
   }
   $('#start').disabled = $('#stop').disabled = true;
-  const postAutomation = () =>
-    api('/api/automation', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action }),
-      latencyTrace,
-    });
-  try {
-    const result = await postAutomation();
-    if (!isCurrent()) return;
+  const commandId = crypto.randomUUID(), commandScope = appCommandScope(Number(characterId));
+  const current = () => commandScope.isCurrent() && isCurrent();
+  const waiting = waitAppCommandAcrossPages(() => StateDelta.settleAutomationCommand({commandId, charId: Number(characterId)}, {isCurrent: current, query: $,
+    applyController: controller => applyAutomationController(controller, scope), sync: () => syncAutomationControls(lastState)}),
+    commandId, Number(characterId), {...commandScope, isCurrent: current});
+  void api('/api/automation', {
+    method: 'POST', command: true, signal: commandScope.signal, isCurrent: current,
+    headers: { 'content-type': 'application/json' }, body: JSON.stringify({action, commandId}), latencyTrace,
+  }).then(result => {
+    if (!current() || StateDelta.commands.isTerminal(StateDelta.commands.latest(commandId, Number(characterId)))) return;
     applyAutomationController(result.controller ?? result.command?.controller, scope);
-    if (!await StateDelta.settleAutomationCommand(result.command, {isCurrent, query: $,
-      applyController: controller => applyAutomationController(controller, scope), sync: () => syncAutomationControls(lastState)})) return;
+    deliverAppCommand(result, commandId, Number(characterId));
+  }).catch(error => {
+    if (!current()) return;
+    if (!rejectAppCommand(error, commandId, Number(characterId)))
+      $('#automationNotice').textContent = '結果未定，繼續等候伺服器推送';
+  });
+  try {
+    if (!await waiting || !current()) return;
     void completeLatencyInteraction(latencyTrace, { success: true });
   } catch (error) {
     if (!isCurrent()) return;
@@ -10601,6 +10628,7 @@ let statHoldDelay = null,
 const statCommandQueue = [];
 const statCommandQueueLimit = 20, statCommandObserverLimit = 8;
 const skillCommandProjections = new Map();
+const itemCommandObservers = new Map();
 function observeSkillAllocationField(field) {
   if (['skills', 'skillPoint', 'basicSkillLevel'].includes(field))
     for (const projection of skillCommandProjections.values()) projection[field] = false;
@@ -10611,13 +10639,52 @@ function resetAppCommandScope() {
   globalThis.CommandTracking?.cancelAll();
   for (const intent of [...statCommandQueue]) settleStatIntent(intent, { accepted: false, reason: 'character_changed' });
   statAuthoritativeState = null; statCharacterId = null; skillCommandProjections.clear();
+  for (const observer of itemCommandObservers.values()) if (observer.pendingKey != null) { pendingItemCommands.delete(observer.pendingKey); optimisticItemActions.delete(observer.pendingKey); }
+  itemCommandObservers.clear();
 }
 function appCommandScope(charId) {
   if (appCommandCharId !== charId) { if (appCommandCharId !== null) resetAppCommandScope(); appCommandCharId = charId; }
   appCommandController ??= new AbortController();
-  const signal = appCommandController.signal;
+  const signal = appCommandController.signal, writer = globalThis.stateWriter, token = writer?.token(),
+    generation = stateStreamSession?.generation?.();
   return { signal, isCurrent: () => !signal.aborted && !stateStreamSession?.isTaken() &&
+    stateStreamSession?.generation?.() === generation && globalThis.stateWriter === writer &&
+    (!writer || writer.token() === token && writer.isCurrent?.() !== false) &&
     Number(lastState?.character?.charId ?? lastState?.character?.characterId) === charId };
+}
+function deliverAppCommand(posted, commandId, charId) {
+  const row = posted?.command ?? posted;
+  if (row?.commandId === commandId && Number(row.charId) === charId)
+    globalThis.StateDelta.commands.deliver({command: row});
+}
+function rejectAppCommand(error, commandId, charId) {
+  const bus = globalThis.StateDelta.commands;
+  if (bus.isTerminal(bus.latest(commandId, charId))) return true;
+  const row = error.payload?.command ?? error.data?.command;
+  if (row) { deliverAppCommand({command: row}, commandId, charId); return bus.isTerminal(bus.latest(commandId, charId)); }
+  // A refusal on a resend cannot decide whether the original POST was accepted.
+  if (error.acceptanceUnknown) return false;
+  if (globalThis.CommandTracking.commandAdmissionRefused(error)) {
+    bus.deliver({command: {commandId, charId, status: 'REJECTED',
+      reasonCode: error.code ?? error.data?.code ?? error.payload?.code ?? 'command_rejected'}});
+    return true;
+  }
+  return false;
+}
+async function waitAppCommandAcrossPages(wait, commandId, charId, scope) {
+  const observer = {charId, pendingKey: null, resume: null}; itemCommandObservers.set(commandId, observer);
+  try {
+    let result = await wait(false);
+    while (!result && appCommandPageHidden && scope.isCurrent()) {
+      await new Promise(resolve => {
+        const resume = () => { scope.signal.removeEventListener('abort', resume); observer.resume = null; resolve(); };
+        observer.resume = resume; scope.signal.addEventListener('abort', resume, {once: true}); if (scope.signal.aborted) resume();
+      });
+      if (!scope.isCurrent()) return null;
+      result = await wait(true);
+    }
+    return result;
+  } finally { if (itemCommandObservers.get(commandId) === observer) itemCommandObservers.delete(commandId); }
 }
 function skillRefusalText(row) {
   const code = String(row?.reasonCode ?? '').trim(), known = globalThis.StateDelta.knownReasonText(code);
@@ -10643,6 +10710,7 @@ globalThis.addEventListener?.('pageshow', event => {
   const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
   for (const intent of statCommandQueue) if (intent.characterId === charId) trackStatIntent(intent, null);
   for (const projection of skillCommandProjections.values()) if (projection.charId === charId) projection.resume?.();
+  for (const observer of itemCommandObservers.values()) if (observer.charId === charId) observer.resume?.();
 });
 const statHoldTiming = Object.freeze({
   initialDelayMs: 380,
@@ -10798,8 +10866,9 @@ function renderStatQueueProjection() {
 }
 async function sendStatIntent(intent, latencyTrace = null) {
   if (!statCommandQueue.includes(intent)) return null;
+  const scope = appCommandScope(intent.characterId);
   return api('/api/status-point', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, latencyTrace,
+    method: 'POST', command: true, ...scope, headers: { 'content-type': 'application/json' }, latencyTrace,
     body: JSON.stringify({ commandId: intent.commandId, characterId: intent.characterId, stat: intent.stat,
       ...(statAuthoritativeState.hasStatRevision ? { expectedRevision: statAuthoritativeState.statRevision } : {}) }),
   });
@@ -10809,8 +10878,11 @@ function isStatCommandRejection(result) {
     ['REJECTED', 'CANCELLED'].includes(result?.command?.status ?? result?.status);
 }
 async function processStatCommandQueue(intent) {
+  const scope = appCommandScope(intent.characterId);
+  if (!scope.isCurrent()) return;
   try {
     const result = await sendStatIntent(intent, intent.experience ?? null);
+    if (!scope.isCurrent()) return;
     markExperienceResponse(intent.experience);
     if (!statCommandQueue.includes(intent) || globalThis.StateDelta.commands.isTerminal(globalThis.StateDelta.commands.latest(intent.commandId))) return;
     if ((result?.commandId && result.commandId !== intent.commandId) ||
@@ -10845,19 +10917,20 @@ async function processStatCommandQueue(intent) {
       ? `能力配點確認中（${statCommandQueue.length}）` : '伺服器已確認能力配點';
   } catch (error) {
     const bus = globalThis.StateDelta.commands;
-    if (!statCommandQueue.includes(intent) || bus.isTerminal(bus.latest(intent.commandId))) return;
-    const terminal = error.payload?.command;
+    if (!scope.isCurrent() || !statCommandQueue.includes(intent) || bus.isTerminal(bus.latest(intent.commandId))) return;
+    const terminal = error.payload?.command ?? error.data?.command;
     if (terminal && bus.isTerminal(terminal)) { if (terminal.commandId === intent.commandId && Number(terminal.charId) === intent.characterId) bus.deliver({ command: terminal }); return; }
-    if (error.status >= 400 && error.status < 500 && isStatCommandRejection(error.payload)) {
-      const reason = error.payload.reason ?? error.payload.command?.reasonCode ?? error.payload.code ?? error.payload.error ?? 'command_rejected',
-        command = error.payload.command ?? { commandId: intent.commandId, charId: intent.characterId, status: 'REJECTED', reasonCode: reason };
+    if (globalThis.CommandTracking.commandAdmissionRefused(error)) {
+      const payload = error.payload ?? error.data,
+        reason = payload?.reason ?? payload?.command?.reasonCode ?? payload?.code ?? payload?.error ?? error.code ?? 'command_rejected',
+        command = payload?.command ?? { commandId: intent.commandId, charId: intent.characterId, status: 'REJECTED', reasonCode: reason };
       if (command.commandId !== intent.commandId || Number(command.charId) !== intent.characterId) return;
       if (['insufficient_points', 'stat_cap_reached'].includes(reason)) stopStatHold();
       bus.deliver({ command }); return;
     } else intent.awaitingLive = true;
-    $('#statNotice').textContent = error.message;
+    $('#statNotice').textContent = error.acceptanceUnknown ? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING : error.message;
   }
-  renderStatQueueProjection();
+  if (scope.isCurrent()) renderStatQueueProjection();
 }
 function addStatusPoint(stat) {
   if (!['str', 'agi', 'vit', 'int', 'dex', 'luk'].includes(stat))
@@ -11072,44 +11145,42 @@ function settleResetCommand(row) {
   renderCharacterResetState();
 }
 async function submitCharacterReset(type) {
-  if (characterResetBusy || characterResetPending || characterResetDialogResolve ||
+  if (itemCommandObservers.size >= 24 || characterResetBusy || characterResetPending || characterResetDialogResolve ||
       resetRemainingSeconds(type) !== 0) return;
   const stat = type === 'stat';
   const charId = characterResetCharId;
   if (!await confirmCharacterReset(type) ||
       charId !== characterResetCharId || resetRemainingSeconds(type) !== 0) return;
-  characterResetBusy = true;
+  const scope = appCommandScope(Number(charId)), commandId = crypto.randomUUID();
+  const current = () => scope.isCurrent() && characterResetPendingCommandId === commandId;
+  characterResetBusy = true; characterResetPending = type; characterResetPendingCommandId = commandId;
   renderCharacterResetState();
   const notice = stat ? $('#statNotice') : $('#skillNotice');
   notice.textContent = stat ? '正在重置能力值' : '正在重置技能點';
-  try {
-    const result = await api('/api/character-reset', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ type, commandId: crypto.randomUUID() }),
-    });
-    if (result.command?.status === 'REJECTED' || result.command?.status === 'CANCELLED') {
-      notice.textContent = `重置未完成：${result.command.reasonCode ?? '伺服器拒絕'}`;
-    } else {
-      characterResetPending = type;
-      characterResetPendingCommandId = result.command?.status === 'CONFIRMED'
-        ? null : result.command?.commandId ?? null;
-      notice.textContent = result.command?.status === 'CONFIRMED'
-        ? '伺服器已確認重置，正在同步冷卻。' : '伺服器仍在處理重置。';
+  const waiting = waitAppCommandAcrossPages(late => globalThis.StateDelta.followResult(commandId, {...scope, charId, deadlineMs: late ? null : 120_000, isCurrent: current,
+    onDeadline: () => { if (current()) { characterResetBusy = false; notice.textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; renderCharacterResetState(); } }}),
+    commandId, Number(charId), {...scope, isCurrent: current});
+  void api('/api/character-reset', {
+    method: 'POST', command: true, signal: scope.signal, isCurrent: current,
+    headers: { 'content-type': 'application/json' }, body: JSON.stringify({type, commandId}),
+  }).then(result => {
+    if (!current()) return;
+    deliverAppCommand(result, commandId, Number(charId));
+    if (current() && result.info) applyCharacterResetInfo(result.info, charId);
+  }).catch(error => {
+    if (!current()) return;
+    if (!rejectAppCommand(error, commandId, Number(charId))) {
+      characterResetBusy = false; notice.textContent = '結果未定，繼續等候伺服器推送'; renderCharacterResetState();
     }
-    if (result.info) applyCharacterResetInfo(result.info, charId);
-    // W2 fix4: the 120 s deadline shows 結果確認中; the pushed result is still awaited (settleResetCommand ignores a stale id).
-    const resetCommandId = characterResetPendingCommandId;
-    if (resetCommandId)
-      void globalThis.StateDelta.followResult(characterResetPendingCommandId, { charId, deadlineMs: 120_000,
-        isCurrent: () => characterResetPendingCommandId === resetCommandId,
-        onDeadline: () => { notice.textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; },
-      }).then(settleResetCommand);
-  } catch (error) {
-    notice.textContent = error.message;
+  });
+  try {
+    const row = await waiting;
+    if (!current() || !row) return;
+    settleResetCommand(row);
   } finally {
-    characterResetBusy = false;
-    renderCharacterResetState();
+    if (scope.isCurrent() && (!characterResetPendingCommandId || characterResetPendingCommandId === commandId)) {
+      characterResetBusy = false; renderCharacterResetState();
+    }
   }
 }
 $('#resetStats').onclick = () => void submitCharacterReset('stat');
@@ -11150,17 +11221,15 @@ $('#skillList').onclick = async (event) => {
   const waiting = globalThis.StateDelta.followResult(commandId, { ...scope, charId: skillCharId, deadlineMs: 15_000,
     until: row => Number(row.charId) === skillCharId && bus.isTerminal(row),
     onDeadline: () => { $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; } });
-  void api('/api/skill-point', { method: 'POST', headers: { 'content-type': 'application/json' },
+  void api('/api/skill-point', { method: 'POST', command: true, ...scope, headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ skillId, ...meta, commandId }),
   }).then(posted => {
-    if (!scope.isCurrent() || (posted?.commandId && posted.commandId !== commandId)) return;
-    if (posted?.command) bus.deliver({ command: { ...posted.command, commandId, charId: skillCharId } });
+    if (!scope.isCurrent()) return;
+    deliverAppCommand(posted, commandId, skillCharId);
   }).catch(error => {
     if (!scope.isCurrent() || bus.isTerminal(bus.latest(commandId))) return;
-    const row = error.payload?.command ?? (error.payload?.rejected === true || error.payload?.accepted === false ||
-      (error.status >= 400 && error.status < 500 && (error.payload?.code || error.payload?.error)) ? { status: 'REJECTED', reasonCode: error.payload?.reasonCode ?? error.payload?.code } : null);
-    if (row && bus.isTerminal(row)) bus.deliver({ command: { ...row, commandId, charId: skillCharId } });
-    else $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING;
+    if (!rejectAppCommand(error, commandId, skillCharId))
+      $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING;
   });
   try {
     let settled = await waiting;
@@ -11180,7 +11249,7 @@ $('#skillList').onclick = async (event) => {
       if (lastState?.character) setCharacter(lastState.character, lastState.derived);
       $('#skillNotice').textContent = skillRefusalText(settled);
     }
-  } finally { skillCommandProjections.delete(commandId); if (scope.isCurrent()) button.disabled = false; }
+  } finally { if (scope.isCurrent()) { skillCommandProjections.delete(commandId); button.disabled = false; } }
 };
 $('#skillList').onchange = async (event) => {
   const control = event.target.closest('[data-skill-auto]');
@@ -11558,7 +11627,7 @@ document.addEventListener('dblclick', async (event) => {
   }
   const trackedIdentity = action === 'card' ? cardIdentity : identity;
   const pendingKey = inventoryIdentityKey(trackedIdentity);
-  if (pendingItemCommands.has(pendingKey)) {
+  if (pendingItemCommands.has(pendingKey) || itemCommandObservers.size >= 20) {
     setItemActionNotice('此道具操作仍在伺服器確認中');
     item.classList.remove('pending');
     return;
@@ -11605,10 +11674,12 @@ document.addEventListener('dblclick', async (event) => {
     setEquipment(lastState?.character, equippedItemEntries());
     if (experience) experience.visibleAt = performance.now();
   }
-  try {
-    const itemCommand = characterCommandMeta('inventory');
-    const posted = await api('/api/item-action', {
-      method: 'POST',
+  const itemCommand = characterCommandMeta('inventory'), scope = appCommandScope(Number(lastState?.character?.charId));
+  const charId = Number(lastState?.character?.charId);
+  const observer = {charId, pendingKey, resume: null}; itemCommandObservers.set(itemCommand.commandId, observer);
+  const waiting = confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
+  void api('/api/item-action', {
+      method: 'POST', command: true, ...scope,
       headers: { 'content-type': 'application/json' },
       latencyTrace: experience,
       body: JSON.stringify({
@@ -11626,12 +11697,28 @@ document.addEventListener('dblclick', async (event) => {
           : undefined,
         ...itemCommand,
       }),
+    }).then(posted => {
+      if (!scope.isCurrent() || globalThis.StateDelta.commands.isTerminal(globalThis.StateDelta.commands.latest(itemCommand.commandId, charId))) return;
+      deliverAppCommand(posted, itemCommand.commandId, charId);
+    }).catch(error => {
+      if (!scope.isCurrent()) return;
+      if (!rejectAppCommand(error, itemCommand.commandId, charId)) {
+        item.classList.remove('pending');
+        setItemActionNotice('結果未定，繼續等候伺服器推送');
+      }
     });
-    // The 202 body is this command's row (queueOwnershipCommand), its first row; later rows arrive pushed.
-    if (posted?.commandId === itemCommand.commandId) globalThis.StateDelta.commands.deliver({ command: posted });
-    setItemActionNotice('指令已送出，伺服器確認中');
+  try {
+    let confirmed = await waiting;
+    while (confirmed === null && appCommandPageHidden && scope.isCurrent()) {
+      await new Promise(resolve => {
+        const resume = () => { scope.signal.removeEventListener('abort', resume); observer.resume = null; resolve(); };
+        observer.resume = resume; scope.signal.addEventListener('abort', resume, {once: true}); if (scope.signal.aborted) resume();
+      });
+      if (!scope.isCurrent()) return;
+      confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
+    }
+    if (!scope.isCurrent()) return;
     item.classList.remove('pending');
-    const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
     // Only a REJECTED / closed result rolls back (null: the character changed meanwhile, nothing to show).
     if (confirmed === false) withdraw();
     await settleExperienceTrace(experience, {
@@ -11639,12 +11726,14 @@ document.addEventListener('dblclick', async (event) => {
       errorCode: confirmed === true ? null : 'VISIBLE_NOT_CONFIRMED',
     });
   } catch (error) {
-    withdraw();
-    setItemActionNotice(error.message);
-    await settleExperienceTrace(experience, { success: false, errorCode: 'ACTION_FAILED' });
+    if (!scope.isCurrent()) return;
+    setItemActionNotice('結果未定，繼續等候伺服器推送');
   } finally {
-    optimisticItemActions.delete(pendingKey);
-    pendingItemCommands.delete(pendingKey);
-    item.classList.remove('pending');
+    if (scope.isCurrent()) {
+      itemCommandObservers.delete(itemCommand.commandId);
+      optimisticItemActions.delete(pendingKey);
+      pendingItemCommands.delete(pendingKey);
+      item.classList.remove('pending');
+    }
   }
 });

@@ -300,6 +300,7 @@ function itemHarness(inventory) {
     $: node, document: { addEventListener: (type, fn) => { if (type === 'dblclick') handler = fn; } },
     lastState: { character: { charId: 7 }, inventory, equipment: [] }, inventoryItems: [], inventoryLoading: false, inventoryItemClickTimer: null,
     optimisticItemActions: new Map(), pendingItemCommands: new Set(), pushedStateWaiters: new Set(), nonConsumableTravelItemIds: new Set(),
+    itemCommandObservers: new Map(), // fix9: the item click registers an observer per commandId
     statCommandQueue: [], skillCommandProjections: new Map(), statAuthoritativeState: null, statCharacterId: null,
     taken: false, stateStreamSession: { isTaken: () => ctx.taken },
     equipmentSlotBits: [[2, 'right_hand']], selectedCardBinId: null, selectedCardItemKey: null, selectedCardInventoryIndex: null,
@@ -310,9 +311,9 @@ function itemHarness(inventory) {
     characterCommandMeta: () => ({ commandId: `cmd-${++ids}`, charId: 7 }),
     api: async (path, options) => { const body = JSON.parse(options.body); posts.push(body); return { commandId: body.commandId, charId: 7, action: `${body.action}_item`, status: 'ACCEPTED', reasonCode: null }; },
   });
-  const names = ['resetAppCommandScope', 'appCommandScope', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey', 'nodeInventoryIdentity', 'itemEquipmentEntry',
+  const names = ['resetAppCommandScope', 'appCommandScope', 'deliverAppCommand', 'rejectAppCommand', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey', 'nodeInventoryIdentity', 'itemEquipmentEntry',
     'equippedItemEntries', 'setInventory', 'awaitPushed', 'setItemActionNotice', 'confirmItemAction'];
-  runInNewContext(`let appCommandController = null, appCommandCharId = null;\n${names.map(slice).join('\n')}\n${dblclick}`, ctx);
+  runInNewContext(`let appCommandController = null, appCommandCharId = null, appCommandPageHidden = false;\n${names.map(slice).join('\n')}\n${dblclick}`, ctx);
   ctx.setInventory(inventory);
   const press = async (itemKey, action, category = 'equipment') => {
     const item = { dataset: { blockedReason: '', action, itemKey, binId: '', inventoryIndex: '', category, name: '' }, textContent: '',
@@ -390,12 +391,13 @@ test('M2-3 MINOR-4：期限後才由那格推送確認 → 更新那格，不 GE
 
 test('M2-4 送出失敗（POST 被拒）也只撤銷那一筆，其他推送狀態不動', async () => {
   const h = itemHarness([potion(10), sword(false)]);
-  h.ctx.api = async () => { h.push([potion(8), sword(false), herb]); throw new Error('背包剛更新，請再操作一次'); };
+  // fix9: only a received HTTP refusal (status + code) is a proven rejection; a bare Error is an unknown transport result.
+  h.ctx.api = async () => { h.push([potion(8), sword(false), herb]); throw Object.assign(new Error('背包剛更新，請再操作一次'), {status: 409, code: 'revision_conflict'}); };
   await within(h.press('s', 'equip'));
   assert.equal(shown(h, 's').equipped, false);
   assert.equal(shown(h, 'p').amount, 8);
   assert.ok(shown(h, 'h'));
-  assert.equal(h.notice(), '背包剛更新，請再操作一次');
+  assert.equal(h.notice(), '角色狀態剛更新，請再按一次', 'the shown reason comes from the refusal code, not the raw server text');
 });
 
 test('M2-5 期限後只先收到 CONFIRMED 列（那格推送還沒到）→ 那件以確認後的樣子留在背包（已穿上），不從背包消失、不 GET 整包', async () => {

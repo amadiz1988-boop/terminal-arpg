@@ -217,7 +217,9 @@ test('B4 靜態：所有 followCommand 呼叫都帶 onDeadline（有推送通道
   }
   const merchant = read('merchant-ui.mjs');
   assert.match(merchant, /followCommand\(\{first, results: this\.results, commandId, timeoutMs: 20_000/);
-  assert.match(merchant, /onDeadline:\s*\(\)\s*=>\s*this\.emit\('CHECKING'/);
+  // fix9: the deadline still only shows 結果確認中 (CHECKING); it also releases the busy flag of an owner that is still current.
+  assert.match(merchant, /onDeadline:\s*\(\)\s*=>\s*\{[^}]*this\.emit\('CHECKING'/);
+  assert.doesNotMatch(merchant.slice(merchant.indexOf('onDeadline:'), merchant.indexOf('onDeadline:') + 160), /REJECTED|rollback|refresh/i);
   // 每個畫面都把 CHECKING 顯示成「結果確認中」。
   for (const file of ['kafra-surface.mjs', 'refine-frozen-ui.mjs', 'card-synthesis-ui.mjs', 'job-change-ui.mjs', 'world-tree/ui.mjs', 'merchant-frozen-ui.mjs'])
     assert.match(read(file), /CHECKING/, `${file}：要顯示確認中`);
@@ -237,6 +239,8 @@ test('C1 app.js：道具期限到不回滾、顯示「結果確認中」；聊�
   const skill = app.slice(app.indexOf("$('#skillList').onclick ="), app.indexOf("$('#skillList').onchange ="));
   assert.match(skill, /StateDelta\.followResult\(commandId,/, '技能：追蹤原指令識別');
   assert.ok(skill.indexOf('StateDelta.followResult(commandId,') < skill.indexOf("api('/api/skill-point'"), '技能：POST 回應遺失前就已觀察，不依賴 posted.commandId');
-  assert.ok(/StateDelta\.followResult\(characterResetPendingCommandId,/.test(app), '重置');
+  const reset = app.slice(app.indexOf('async function submitCharacterReset('), app.indexOf("$('#resetStats').onclick"));
+  assert.match(reset, /StateDelta\.followResult\(commandId,/, '重置：用送出前產生的原指令識別續等');
+  assert.ok(reset.indexOf('followResult(commandId,') < reset.indexOf("api('/api/character-reset'"), '重置：POST 回應遺失前就已觀察');
   assert.ok(!/commands\.wait\(characterResetPendingCommandId, \{ timeoutMs: 120_000 \}\)/.test(app), 'commands\.wait\(characterResetPendingCommandId, \{ timeoutMs: 120_000 \}\)');
 });

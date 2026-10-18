@@ -196,9 +196,9 @@ test('client retains UUID/payload through timeout and reload; validates rejectio
   const deps = { storage, newId: randomUUID, request: async (url, options) => { sent.push(JSON.parse(options.body)); throw Error('timeout'); } };
   const entry = { available: true, charId: account.characterId, native: { revision: 7, inventory: [], admission: { service_gacha_draw: true } } };
   const body = draw(); delete body.commandId; delete body.expectedRevision;
-  const c = createGachaClient(deps); await assert.rejects(c.submit('draw', entry, body), /timeout/);
-  const retry = createGachaClient(deps); await assert.rejects(retry.submit('draw', entry, body), /timeout/);
-  assert.deepEqual(sent[0], sent[1]);
+  const c = createGachaClient(deps); await assert.rejects(c.submit('draw', entry, body), error => error.acceptanceUnknown === true && error.cause.message === 'timeout');
+  const retry = createGachaClient(deps); await assert.rejects(retry.submit('draw', entry, body), error => error.acceptanceUnknown === true && error.cause.message === 'timeout');
+  assert.equal(sent.length, 6); for (const attempt of sent) assert.deepEqual(attempt, sent[0]);
   await assert.rejects(retry.submit('draw', entry, { ...body, drawCount: 10 }), /GACHA_COMMAND_PENDING/);
   const row = { ...sent[0], charId: entry.charId, action: 'service_gacha_draw', payload: body, status: 'REJECTED', resultingRevision: 7,
     reasonCode: 'GACHA_POLICY_PENDING', confirmedAt: '2026-10-14T20:00:00+08:00' };
@@ -296,7 +296,7 @@ test('client settles CONFIRMED redeem, keeps ACCEPTED/UNCERTAIN pending without 
   const c = createGachaClient({ storage, newId: randomUUID, request: async (u, o) => { sent.push(o.body); throw Error('timeout'); } });
   const entry = { available: true, charId: account.characterId, native: { revision: 7, admission: { service_gacha_redeem: true } } };
   const payload = gacha.normalizeGachaIntent('service_gacha_redeem', storageBody()).payload;
-  await assert.rejects(c.submit('redeem', entry, payload), /timeout/);
+  await assert.rejects(c.submit('redeem', entry, payload), error => error.acceptanceUnknown === true && error.cause.message === 'timeout');
   const body = JSON.parse(sent[0]);
   const mk = (status, reasonCode, receipt) => ({ commandId: body.commandId, charId: entry.charId, expectedRevision: 7, status,
     reasonCode, resultingRevision: 77, confirmedAt: status === 'CONFIRMED' ? '2026-10-14T20:00:00+08:00' : '',
@@ -312,7 +312,7 @@ test('client settles CONFIRMED redeem, keeps ACCEPTED/UNCERTAIN pending without 
   assert.equal(c.settle({...downgraded, receipt: {...downgraded.receipt, mutated: true}}, account.accountId), false);
   assert.equal(c.settle(downgraded, account.accountId), true);
   assert.equal(c.pending, null);
-  assert.equal(sent.length, 1);
+  assert.equal(sent.length, 3); for (const attempt of sent) assert.equal(attempt, sent[0]);
   // Separate CONFIRMED fixture: seed the original pending intent again, without another HTTP request.
   saved.set('ghost-island.gacha.pending.v1', JSON.stringify({charId: entry.charId, operation: 'redeem', body}));
   const confirmedClient = createGachaClient({storage});
@@ -398,7 +398,7 @@ test('pending UUID compares nested item identity instead of dropping its fields'
   const c = createGachaClient({ storage, request: async () => { throw Error('timeout'); } });
   const entry = { available: true, charId: account.characterId, native: { revision: 7, admission: { service_gacha_redeem: true } } };
   const payload = gacha.normalizeGachaIntent('service_gacha_redeem', storageBody()).payload;
-  await assert.rejects(c.submit('redeem', entry, payload), /timeout/);
+  await assert.rejects(c.submit('redeem', entry, payload), error => error.acceptanceUnknown === true && error.cause.message === 'timeout');
   await assert.rejects(c.submit('redeem', entry, { ...payload, itemIdentity: { ...ident, refine: 1 } }), /GACHA_COMMAND_PENDING/);
 });
 
@@ -561,18 +561,18 @@ test('page retry click resends original UUID/revision/payload after pre-enqueue 
   await page.liveTransaction('draw', pagePayload); assert.equal(sent.length, 2);
 });
 
-test('reload authoritative command_not_found clears storage and reopens new transaction controls', async () => {
+test('reload command_not_found retains original unknown acceptance and blocks a new intent', async () => {
   const storage = pageStorage(), entry = pageEntry();
   const first = createGachaClient({ storage, request: async () => { throw Error('timeout'); } });
   await assert.rejects(first.submit('draw', entry, pagePayload));
   const reload = createGachaClient({ storage, request: async () => ({ ok: false, status: 404,
     json: async () => ({ error: 'command_not_found' }) }) });
   const page = appHarness(reload, entry); await page.queryPending();
-  assert.equal(reload.pending, null); assert.equal(page.canTransact('draw'), true);
-  assert.equal(createGachaClient({ storage }).pending, null);
+  assert.deepEqual(reload.pending.body, first.pending.body); assert.equal(page.canTransact('draw'), false);
+  assert.deepEqual(createGachaClient({ storage }).pending.body, first.pending.body);
 });
 
-test('query errors preserve pending except exact authoritative 404 command_not_found', async () => {
+test('query errors preserve original pending, including a not-found response', async () => {
   for (const [status, error] of [[500, 'command_not_found'], [404, 'not_found'], [403, 'forbidden']]) {
     const storage = pageStorage(), entry = pageEntry();
     const first = createGachaClient({ storage, request: async () => { throw Error('timeout'); } });
@@ -594,10 +594,10 @@ test('UNCERTAIN survives reload and not-found; page offers query and forbids ret
   assert.equal(c.isUncertain({ commandId, status: 'ACCEPTED', reasonCode: 'GACHA_EXECUTING', receipt: { commandId, status: 'ACCEPTED', outcome: 'UNCERTAIN' } }), false); assert.equal(c.isUncertain({ commandId, status: 'ACCEPTED', reasonCode: 'GACHA_RESULT_UNKNOWN', receipt: { commandId, status: 'ACCEPTED', outcome: 'UNCERTAIN' } }), true); // G8L-211 W2-B rule A1: the DB reason classifies, not the receipt outcome
   const reload = createGachaClient({ storage, request }), page = appHarness(reload, entry);
   const [query, retry] = pageButtons(page); assert.equal(query.disabled, false); assert.equal(retry.disabled, true);
-  retry.onclick(); await nextTurn(); assert.equal(posts, 1);
+  retry.onclick(); await nextTurn(); assert.equal(posts, 3);
   await page.queryPending(); assert.equal(reload.pending.uncertain, true);
   await assert.rejects(reload.submit('draw', entry, pagePayload), /GACHA_RESULT_UNKNOWN/);
-  assert.equal(posts, 1);
+  assert.equal(posts, 3);
 });
 
 // G8L-171 multi-select batch: real redeemBatch/liveTransaction with stubbed edges.

@@ -31,7 +31,52 @@
       return current() ? later : null;
     } finally { active.abort(); }
   }
+  // Only lost HTTP acceptance may be retried: two resends of the exact same intent.
+  // A received HTTP response is not retried, and neither a timeout nor a 404 is a Native result.
+  async function post(attempt, {commandId, signal = null, isCurrent = () => true,
+    setTimer = setTimeout, clearTimer = clearTimeout, random = Math.random} = {}) {
+    if (typeof commandId !== 'string' || !commandId) throw Error('COMMAND_ID_REQUIRED');
+    const active = scope(signal), writer = root.stateWriter, token = writer?.token();
+    const current = () => !active.signal.aborted && isCurrent() && (!writer || root.stateWriter === writer &&
+      writer.token() === token && writer.isCurrent?.() !== false);
+    const cancelled = () => Object.assign(Error('已停止等候這個畫面的回覆'), {name: 'AbortError', code: 'CANCELLED'});
+    const waiting = work => new Promise((resolve, reject) => {
+      const cancel = () => {cleanup(); reject(cancelled());};
+      const cleanup = () => active.signal.removeEventListener('abort', cancel);
+      if (!current()) {cancel(); return;}
+      active.signal.addEventListener('abort', cancel, {once: true});
+      Promise.resolve().then(() => {if (!current()) throw cancelled(); return work();}).then(value => {cleanup(); current() ? resolve(value) : reject(cancelled());},
+        error => {cleanup(); reject(current() ? error : cancelled());});
+    });
+    try {
+      for (let retry = 0; ; retry += 1) {
+        if (!current()) throw cancelled();
+        try {return await waiting(() => attempt(active.signal, retry));}
+        catch (error) {
+          if (!current() || error?.name === 'AbortError' || error?.code === 'CANCELLED') throw cancelled();
+          if (Number.isFinite(error?.status) || String(error?.code).endsWith('_DEADLINE_INVALID')) throw error;
+          if (retry === 2) throw Object.assign(Error('結果未定，繼續等候伺服器推送'),
+            {code: error?.code ?? 'COMMAND_ACCEPTANCE_UNKNOWN', acceptanceUnknown: true, cause: error});
+          const suggested = Number(error?.retryAfterMs);
+          const delay = Number.isFinite(suggested) && suggested >= 0 ? Math.max(1, Math.min(30_000, suggested))
+            : Math.round(250 * 2 ** retry * (1 + Math.max(0, Math.min(1, random())) * 0.5));
+          let timer;
+          try {await waiting(() => new Promise(resolve => {timer = setTimer(resolve, delay);}));}
+          finally {if (timer !== undefined) clearTimer(timer);}
+        }
+      }
+    } finally {active.abort();}
+  }
+  function commandAdmissionRefused(error) {
+    if (error?.acceptanceUnknown) return false;
+    const status = Number(error?.status), data = error?.data ?? error?.payload,
+      code = String(error?.code ?? data?.code ?? data?.error ?? error?.message ?? '');
+    if (code === 'NON_JSON_RESPONSE' || data?.command) return false;
+    if ([400, 401, 403, 404, 422, 429].includes(status)) return true;
+    if (status === 409) return code !== 'command_result_unknown';
+    return status === 503 && ['GACHA_DISABLED', 'GACHA_NATIVE_CONTRACT_PENDING', 'OWNERSHIP_ADMISSION_BUSY', 'SERVER_BUSY'].includes(code);
+  }
   root.addEventListener?.('pagehide', cancelAll);
   root.addEventListener?.('g211-command-scope-end', cancelAll);
-  root.CommandTracking = {pastDeadline, scope, cancelAll};
+  root.CommandTracking = {pastDeadline, scope, cancelAll, post, commandAdmissionRefused};
 })(globalThis);

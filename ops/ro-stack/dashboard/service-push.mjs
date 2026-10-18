@@ -2,15 +2,17 @@
 import './state-delta.js';
 import './command-tracking.js';
 import './state-delta-commands.js';
+import {readResponseJson} from './http-read.mjs';
 export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {}, onGone = () => {}, onPosition = () => {}, onTaken = () => {},
   onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.EventSource,
   documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
   newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
-  readCommand = async (charId, commandId) => {
-    const response = await globalThis.fetch(`/api/ro/agents/${charId}/ownership/commands/${commandId}`, {cache: 'no-store', credentials: 'same-origin'});
+  readCommand = async (charId, commandId, {signal} = {}) => {
+    const {response, data} = await readResponseJson(globalThis.fetch,
+      `/api/ro/agents/${charId}/ownership/commands/${commandId}`, {signal, setTimer, clearTimer});
     if (!response.ok) throw Object.assign(Error(`HTTP ${response.status}`),
       {status: response.status, retryAfterMs: stateDelta.retryAfterMs(response.headers.get('retry-after'))});
-    return (await response.json()).command ?? null;
+    return data.command ?? null;
   }} = {}) {
   if (!Number.isSafeInteger(characterId) || characterId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
   let stream = null, stopped = false, silence = null;
@@ -18,16 +20,16 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   const session = stateDelta.createStreamSession(newToken);
   const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout});
   const retry = stateDelta.createResubscriber({reopen: () => open(), isVisible: visible, now, setTimer, clearTimer});
-  const close = () => {clearTimer(silence); silence = null; stream?.close(); stream = null;};
-  const lost = () => {close(); lock.lost(); retry.start();};
+  const close = () => {clearTimer(silence); silence = null; replay?.closed(); stream?.close(); stream = null;};
+  const lost = () => {if (stopped || session.isTaken()) return; close(); lock.lost(); retry.start();};
   const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};
-  const taken = () => {session.markTaken(); close(); retry.reset(); globalThis.CommandTracking?.cancelAll(); onTaken(); lock.lost();};
+  const taken = () => {if (stopped || session.isTaken()) return; session.markTaken(); close(); retry.reset(); globalThis.CommandTracking?.cancelAll(); lock.lost(); onTaken();};
   // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one,
   // but only once this page's stream was accepted (#216 r3): before its first full it never held the character.
   const writer = globalThis.stateWriter = {token: () => session.connect().token, isCurrent: () => !stopped && !session.isTaken(),
     takenOver: () => {if (session.connect().resume) taken();}};
   // G8L-211 W2-B C8: one read of each pending command after this page's first full, a new epoch or a cr:1 full (no timer).
-  const replay = stateDelta.createCommandReplay?.({bus: stateDelta.commands, read: readCommand, charId: () => characterId, setTimer});
+  const replay = stateDelta.createCommandReplay?.({bus: stateDelta.commands, read: readCommand, charId: () => characterId, setTimer, clearTimer});
   // W2 fix3 (r2 §1): the map of every accepted full / delta / position goes to the page (the gacha World Tree gate); no reads.
   const apply = (partial) => {const map = partial?.derived?.map ?? partial?.character?.map; if (typeof map === 'string' && map) onPosition({map});};
   const client = stateDelta.createDeltaClient({apply, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});

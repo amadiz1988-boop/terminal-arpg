@@ -179,7 +179,8 @@ test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up 
 
 for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale-revision'])
   test(`r14e6 B89: queued stop ${outcome} consumes one command push, no GET or resend`, async () => {
-    const previous = globalThis.StateDelta, calls = [], stopId = 'stop-fixture';
+    // fix9: the stop is joined under the id it was POSTed with (the server echoes it), before the POST answers.
+    const previous = globalThis.StateDelta, calls = [], stopId = id;
     let waits = 0;
     const late = outcome === 'timeout' || outcome === 'wrong-character' || outcome === 'stale-revision';
     // W2-B C2: the stop result is joined with the pushed live fields (rev, mode); no controller rides on the row.
@@ -205,10 +206,15 @@ for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale
       if (late) {
         void session.enter('MERCHANT', 7, async () => 'ended');
         for (let i = 0; i < 8; i += 1) await new Promise(resolve => setImmediate(resolve));
-        assert.equal(session.state, 'CHECKING'); assert.equal(waits, 2, 'one deadline wait, then one wait with no timer');
+        // fix9: the stop is joined twice in sequence on the same bus id — first before its POST answers (a lost answer
+        // must not hide a pushed result), then, once the queued row is in, as the decision join. Each is "one deadline
+        // wait, then one wait with no timer" (the fake resolves a deadline at once), and neither reads or resends.
+        assert.equal(session.state, 'CHECKING'); assert.equal(waits, 4, 'two joins x (one deadline wait + one wait with no timer)');
       } else {
         assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), false);
-        assert.equal(waits, 1);
+        // One join decides the stop (installed before its POST). Only a confirmed stop goes on to the service POST, which
+        // installs its own join before it is sent (the fake's 409 then ends the test at the stop boundary).
+        assert.equal(waits, outcome === 'confirmed' ? 2 : 1);
       }
       assert.deepEqual(calls, outcome === 'confirmed' ? ['GET','POST','POST'] : ['GET','POST']);
     } finally {globalThis.StateDelta = previous;}
@@ -228,8 +234,9 @@ for (const outcome of ['success','failure','transport-timeout','push-timeout']) 
       return {command: {commandId: id, charId: 7, status: 'QUEUED'}};
     }});
     const run = control.run(7);
-    if (outcome === 'push-timeout') {
+    if (outcome === 'push-timeout' || outcome === 'transport-timeout') {
       // W2 fix5 (連線鐵律 8): past the deadline nothing fails; the same request keeps waiting for its push (no GET, no resend).
+      // fix9: a POST whose answer never came is the same unknown acceptance: the id is kept and the join keeps listening.
       let done = false; void run.then(() => { done = true; });
       await new Promise(resolve => setTimeout(resolve, 15));
       assert.equal(done, false);
@@ -240,6 +247,6 @@ for (const outcome of ['success','failure','transport-timeout','push-timeout']) 
     } else assert.equal((await run).status, outcome === 'success' ? 'ARRIVED' : 'FAILED');
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.deepEqual(calls.map(c => c[1]), ['GET','POST']);
-    assert.equal(Boolean(saved.getItem(hubReturnPendingKey(7))), outcome === 'transport-timeout');
+    assert.equal(Boolean(saved.getItem(hubReturnPendingKey(7))), false, 'a pushed arrival closes the pending id');
   } finally {globalThis.StateDelta = previous;}
 });

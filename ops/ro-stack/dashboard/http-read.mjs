@@ -2,7 +2,7 @@
 // polling or assumption that an aborted write did not reach the server.
 function responseJson(fetchImpl, url, {
   signal, timeoutMs = 12000, setTimer = setTimeout, clearTimer = clearTimeout,
-  AbortControllerImpl = AbortController, ...options
+  AbortControllerImpl = AbortController, decode = 'json', isCurrent = () => true, ...options
 } = {}, read = false) {
   const code = read ? 'READ' : 'REQUEST';
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
@@ -12,7 +12,7 @@ function responseJson(fetchImpl, url, {
     const writer = globalThis.stateWriter, token = writer?.token();
     const lifecycle = globalThis.CommandTracking?.scope(signal);
     const active = lifecycle?.signal ?? signal;
-    const current = () => !active?.aborted && (!writer || globalThis.stateWriter === writer &&
+    const current = () => !active?.aborted && isCurrent() && (!writer || globalThis.stateWriter === writer &&
       writer.token() === token && writer.isCurrent?.() !== false);
     let settled = false, timer;
     const finish = (error, value) => {
@@ -40,7 +40,7 @@ function responseJson(fetchImpl, url, {
       const response = await fetchImpl(url, {credentials: 'same-origin', cache: 'no-store', ...options, signal: controller.signal});
       if (settled) return;
       if (!current()) { cancel(); return; }
-      const data = await response.json();
+      const data = await (decode === 'text' ? response.text() : response.json());
       if (!current()) { cancel(); return; }
       return {response, data};
     }).then(value => finish(null, value), error => current() ? finish(error) : cancel());

@@ -3,7 +3,8 @@
 import { validItemIdentity, sameIdentity } from '../../kafra-contract.mjs';
 import {stateFetch} from '../../state-write.mjs';
 import { commandOutcome } from '../../command-outcome.mjs';
-import { readJson, requestJson } from '../../http-read.mjs';
+import { readJson } from '../../http-read.mjs';
+import { requestCommandJson } from '../../command-post.mjs';
 
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
@@ -150,21 +151,14 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
         } });
       }
       // Retrying always sends the stored body, including its original revision.
-      return requestJson(request, '/api/gacha/' + pending.operation, { ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body) });
+      return requestCommandJson(request, '/api/gacha/' + pending.operation, { ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body) });
     },
     async readback(charId, options = {}) {
       if (!pending) return null;
       if (pending.charId !== charId) throw Error('GACHA_COMMAND_PENDING');
       const intent = pending;
-      try { return await readJson(request, '/api/gacha/commands/' + intent.body.commandId, options); }
-      catch (error) {
-        // Only an authoritative not-found unlocks an unacknowledged request.
-        // UNCERTAIN remains locked even if a later lookup cannot find its row.
-        if (pending === intent && error.status === 404 && error.message === 'command_not_found' && !intent.uncertain) {
-          storage.removeItem(key); pending = null;
-        }
-        throw error;
-      }
+      // A single not-found cannot prove that the original POST will never arrive.
+      return readJson(request, '/api/gacha/commands/' + intent.body.commandId, options);
     },
     // G8L-211 W2-B (rule A1): only status + reasonCode classify; a draw intent's receipt says outcome UNCERTAIN while it is
     // still GACHA_EXECUTING (PROGRESS), which is not an unknown result.

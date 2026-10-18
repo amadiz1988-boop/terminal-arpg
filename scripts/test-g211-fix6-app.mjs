@@ -158,10 +158,13 @@ for (const code of ['insufficient_skill_points', 'skill_max_level', 'DENIED', 'U
 }
 
 test('M3 failures never retry POST automatically, including legacy 409 revision conflict', async () => {
-  for (const error of [new Error('connection lost'), Object.assign(new Error('角色狀態已更新，請重試操作'), { status: 409 })]) {
+  // fix9: a lost connection is an unknown result (observer kept); a received HTTP 409 is a proven pre-INSERT refusal (observer released).
+  for (const [error, pending] of [[new Error('connection lost'), 1],
+    [Object.assign(new Error('角色狀態已更新，請重試操作'), { status: 409 }), 0]]) {
     const h = harness(); void h.c.add('str'); h.requests[0].reject(error); await flush();
     h.fire(150); await flush();
-    assert.equal(h.requests.length, 1); assert.equal(h.bus.pending().length, 1, 'unknown result keeps original C8 observer');
+    assert.equal(h.requests.length, 1, 'never an automatic retry');
+    assert.equal(h.bus.pending().length, pending, pending ? 'unknown result keeps original C8 observer' : 'received refusal ends the observation');
     h.c.change(8); await flush();
   }
 });

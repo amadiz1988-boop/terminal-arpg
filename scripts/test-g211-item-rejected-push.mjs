@@ -91,10 +91,13 @@ test('r2 §3：被拒原因是白話中文：slot_conflict 說明同部位已有
 });
 
 test('r2 §3：app.js 接線：道具指令帶 commandId 等結果推送、POST 回應的那筆先交給結果匯流排、被拒顯示原因', () => {
-  assert.match(app, /const itemCommand = characterCommandMeta\('inventory'\);/);
+  // fix9: the command id and the observer exist before the POST; the POST answer is only one more input to the result bus.
+  assert.match(app, /const itemCommand = characterCommandMeta\('inventory'\), scope = appCommandScope\(/);
   assert.match(app, /\.\.\.itemCommand,\n/);
-  assert.match(app, /const posted = await api\('\/api\/item-action', \{/);
-  assert.match(app, /if \(posted\?\.commandId === itemCommand\.commandId\) globalThis\.StateDelta\.commands\.deliver\(\{ command: posted \}\);/);
+  assert.match(app, /void api\('\/api\/item-action', \{/);
+  assert.ok(app.indexOf('const waiting = confirmItemAction(') < app.indexOf("void api('/api/item-action'"), '先觀察、後送出');
+  assert.match(app, /deliverAppCommand\(posted, itemCommand\.commandId, charId\);/);
+  assert.match(app, /rejectAppCommand\(error, itemCommand\.commandId, charId\)/);
   assert.match(app, /confirmItemAction\(action, trackedIdentity, before, experience, pendingKey, itemCommand\.commandId\)/);
   assert.match(app, /const settled = await globalThis\.StateDelta\.raceItemCommand\(\{/);
   assert.match(app, /pushed: \(signal, limitMs\) => awaitPushed\(\(\) => \{/);

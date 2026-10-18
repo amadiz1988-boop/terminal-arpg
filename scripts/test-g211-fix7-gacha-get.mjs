@@ -135,10 +135,16 @@ test('queryPending passes view scope cancellation to real client GET and release
   assert.equal(next.done, true); assert.equal(h.requests[1].options.signal.aborted, true); assert.equal(h.timer.tasks.size, 0);
 });
 
-test('authoritative 404 clears only captured non-uncertain intent; cancellation never clears it', async () => {
-  const storage = memory(); const initial = {...pending, uncertain: false}; storage.setItem('ghost-island.gacha.pending.v1', JSON.stringify(initial));
-  const client = createGachaClient({storage, request: async () => reply({error: 'command_not_found'}, 404)});
-  await assert.rejects(client.readback(7), error => error.status === 404); assert.equal(client.pending, null);
+// W2 contract (DECISIONS 2026-10-18 未知受理結案): a single 404 is never a terminal answer. The original id stays
+// stored for the next C8 re-entry read, whether or not the intent was already marked uncertain.
+test('a single 404 never clears the stored intent, uncertain or not; cancellation never clears it either', async () => {
+  for (const uncertain of [false, true]) {
+    const storage = memory(); storage.setItem('ghost-island.gacha.pending.v1', JSON.stringify({...pending, uncertain}));
+    const client = createGachaClient({storage, request: async () => reply({error: 'command_not_found'}, 404)});
+    await assert.rejects(client.readback(7), error => error.status === 404);
+    assert.equal(client.pending?.body.commandId, pending.body.commandId, 'original id kept for the next recovery read');
+    assert.ok(storage.getItem('ghost-island.gacha.pending.v1'), 'persisted intent survives a page reload');
+  }
   const other = createGachaClient({storage: memory(), request: async () => reply({error: 'command_not_found'}, 404)});
   await assert.rejects(other.readback(7), error => error.status === 404); assert.ok(other.pending);
 });

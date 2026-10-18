@@ -134,13 +134,18 @@ for (const [name, Ctor, key] of specs) {
           h.controller.detach();
           h.controller.snapshot = {charId: 999, accountId: 998, marker: 'new-generation'};
           h.controller.state = 'READY'; h.controller.detail = 'new-generation';
-        } else h.expire();
+        } else {
+          // W2 fix9 decision: only unknown acceptance gets two same-ID resends.
+          // Advance each transport deadline and each bounded exponential backoff.
+          for (let step = 0; step < 5; step++) {h.expire(); await flush();}
+        }
         await flush();
         assert.equal(state.done, true, 'submit must release on transport deadline or close');
         assert.equal(state.value, true); assert.equal(h.controller.busy, false);
         assert.equal(h.controller.pending, pending, 'deadline/cancel cannot roll back an already sent command');
         assert.equal(h.values.get(key), stored, 'exact original intent remains recoverable');
-        assert.equal(h.requests.length, count, 'POST deadline/cancel cannot trigger GET or resend');
+        assert.equal(h.requests.length, count + (detach ? 0 : 2), 'only unknown acceptance resends twice; cancellation never retries');
+        assert.ok(h.requests.slice(count).every(row => row.options.method === 'POST' && row.options.body === post.options.body), 'resends preserve the entire exact command payload');
         assert.equal(h.tasks.size, 0); assert.equal(post.options.signal.aborted, true);
         if (detach) {
           assert.equal(h.events.length, eventCount, 'old request cannot emit into next generation');
@@ -151,7 +156,7 @@ for (const [name, Ctor, key] of specs) {
         const final = {command: {commandId: id, action: pending.action, status: 'REJECTED', reasonCode: 'LATE_RESULT'}};
         late.resolve(phase === 'headers' ? reply(final) : final); await flush();
         assert.equal(h.controller.pending, pending); assert.equal(h.values.get(key), stored);
-        assert.equal(h.requests.length, count); assert.equal(h.tasks.size, 0);
+        assert.equal(h.requests.length, count + (detach ? 0 : 2)); assert.equal(h.tasks.size, 0);
         if (detach) {assert.equal(h.events.length, eventCount); assert.equal(h.controller.snapshot.marker, 'new-generation');}
         else assert.equal(h.controller.state, 'UNCERTAIN', 'late HTTP result must not revive expired side effects');
       } finally {h.restore();}

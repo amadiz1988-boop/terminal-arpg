@@ -10,7 +10,7 @@ import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 // the single POST. The request id stays in sessionStorage until the server confirms arrival or definitively
 // refuses it. An uncertain outcome releases the overlay/lock and retains the id for an explicit player retry.
 // A reload never resubmits it automatically. The overlay never opens a function UI by itself.
-import {serviceRequest} from './service-entry-session.mjs';
+import {serviceRequest, postServiceCommand, serviceCommandScope} from './service-entry-session.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
 import {teleportLock} from './world-tree-teleport-lock.mjs';
 export const HUB_MAP = 'g8l_hub';
@@ -46,7 +46,7 @@ export const hubReturnPendingKey = charId => `world-tree-return-pending-${charId
 // Every 5xx, gateway/proxy body ("Bad Gateway", bare "HTTP n"), transport loss or unreadable page is an
 // unknown outcome: retain the request id for an explicit retry without automatic reads or resubmission.
 const REASON_CODE = /^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$/;
-export const definitiveRefusal = error => Number.isInteger(error?.status) && error.status >= 400 &&
+export const definitiveRefusal = error => !error?.acceptanceUnknown && Number.isInteger(error?.status) && error.status >= 400 &&
   error.status < 500 && ![408, 425, 429].includes(error.status) && REASON_CODE.test(String(error.message ?? ''));
 const refused = code => Object.assign(Error(code), {refused:true});
 const memoryStorage = (map = new Map()) => ({getItem: k => map.get(k) ?? null,
@@ -73,9 +73,14 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
     let result;
     try {
-      result = await request('/api/world-map-teleport', {method:'POST',
+      result = await postServiceCommand(request, '/api/world-map-teleport', {method:'POST',
         headers:{'Content-Type':'application/json'}, body:JSON.stringify({mapId:HUB_MAP, requestId, commandId:requestId,
-          ...(preservePendingTeleport ? {preservePendingTeleport:true} : {})})});
+          ...(preservePendingTeleport ? {preservePendingTeleport:true} : {})})},
+        {charId, commandId: requestId, results: results ?? commandResults(), signal: scope.abort.signal, isCurrent: scope.current,
+          timeoutMs, onDeadline: () => { if (scope.current()) overlay.show(COMMAND_OUTCOME_TEXT.CHECKING); },
+          until: (command, live) => (command?.commandId === requestId && command.charId === charId &&
+            ['CONFIRMED','REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(command))) ||
+            (live?.gone !== true && live?.map === HUB_MAP && live?.mode === 'PERSISTENT_IDLE')});
     } catch (error) {
       if (definitiveRefusal(error)) throw refused(error.message);
       throw error; // Uncertain outcome keeps the original request ID for an explicit retry.
@@ -123,8 +128,8 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       return {status:'BUSY', blockers};
     }
     busy = true;
-    const scope = {token, abort: new AbortController(), shown: false}; active = scope;
-    scope.current = () => active === scope && !scope.abort.signal.aborted && lock.owns(token);
+    const scope = {token, abort: serviceCommandScope(), shown: false}; active = scope;
+    scope.current = () => active === scope && scope.abort.isCurrent() && lock.owns(token);
     const cancel = () => scope.abort.abort();
     if (token.signal?.aborted) cancel(); else token.signal?.addEventListener('abort', cancel, {once: true});
     const show = () => { if (!scope.shown) { overlay.show(HUB_RETURN_MESSAGES.TRAVELING); scope.shown = true; } };
