@@ -17,6 +17,8 @@ function Remove-GuardFixtureRoot {
   $full=[IO.Path]::GetFullPath($Root).TrimEnd('\')
   $base=[IO.Path]::GetFullPath((Join-Path (Get-GuardFixtureRepo) '.local\itemdb-guard-fixtures')).TrimEnd('\')+'\'
   if($full.StartsWith($base,[StringComparison]::OrdinalIgnoreCase) -and ($full.Substring($base.Length) -match '^[0-9a-f]{32}$') -and [IO.Directory]::Exists($full)){
+    # Marker fixtures are written read-only with a protected ACL: clear attributes before the recursive delete.
+    foreach($item in @(Get-ChildItem -LiteralPath $full -Recurse -Force -ErrorAction SilentlyContinue)){try{$item.Attributes=[IO.FileAttributes]::Normal}catch{}}
     [IO.Directory]::Delete($full,$true)
   }
 }
@@ -69,7 +71,7 @@ function New-GuardFixtureIdentity {
 function Write-GuardFixtureRegistration {
   # Writes itemdb-registered.json plus the snapshot meta (with the Id set) the way the registration flows do.
   # Uses the library's own chain/guard readers so the record always matches the files on disk.
-  param([Parameter(Mandatory=$true)][string]$Runtime,[Parameter(Mandatory=$true)][string]$RathenaRoot,[Parameter(Mandatory=$true)]$Policy,[Parameter(Mandatory=$true)][string]$ExePath,[string]$Origin='BOOTSTRAP')
+  param([Parameter(Mandatory=$true)][string]$Runtime,[Parameter(Mandatory=$true)][string]$RathenaRoot,[Parameter(Mandatory=$true)]$Policy,[Parameter(Mandatory=$true)][string]$ExePath,[string]$Origin='BOOTSTRAP',[switch]$WithSnapshot)
   $chain=Get-MapItemDbChain -RathenaRoot $RathenaRoot -RequiredFiles @($Policy.required_files)
   $guard=Get-MapItemDbGuardConf -RathenaRoot $RathenaRoot
   $exe=if([IO.File]::Exists($ExePath)){(Get-FileHash -LiteralPath $ExePath -Algorithm SHA256).Hash}else{'ABSENT'}
@@ -81,5 +83,6 @@ function Write-GuardFixtureRegistration {
   Write-ItemDbJson -Path (Join-Path $Runtime 'itemdb-registered.json') -Value ([pscustomobject]$record)
   $meta=[ordered]@{}+$record;$meta.ids=@($chain.ids)
   Write-ItemDbJson -Path (Join-Path $Runtime ('itemdb-registered\'+$chain.chain_sha256+'\meta.json')) -Value ([pscustomobject]$meta) -MaxBytes 4194304
+  if($WithSnapshot){Save-MapItemDbSnapshot -Runtime $Runtime -RathenaRoot $RathenaRoot -Chain $chain -Record ([pscustomobject]$record)}
   return [pscustomobject]$record
 }

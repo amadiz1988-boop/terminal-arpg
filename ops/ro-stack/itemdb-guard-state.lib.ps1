@@ -3,6 +3,8 @@
 # identity and hold lifecycle + exclusive guard for administrative writes. Launch
 # observations/refusals use the independent bounded writer mutex, not guard upgrade.
 
+. (Join-Path $PSScriptRoot 'io-failure.lib.ps1')
+
 function Get-ItemDbNowUtc {return [datetimeoffset]::UtcNow}
 
 function Get-ItemDbStateField {
@@ -65,11 +67,11 @@ function Read-ItemDbStateText {
     $bytes=[byte[]]::new([int]$stream.Length);$offset=0
     while($offset -lt $bytes.Length){$n=$stream.Read($bytes,$offset,$bytes.Length-$offset);if($n -eq 0){throw 'ITEMDB_STATE_UNREADABLE:short_read'};$offset+=$n}
     try{return [Text.UTF8Encoding]::new($false,$true).GetString($bytes)}catch{throw 'ITEMDB_STATE_INVALID:utf8'}
-  }catch [IO.FileNotFoundException]{return $null}
-  catch [IO.DirectoryNotFoundException]{return $null}
-  catch{
+  }catch{
+    $k=Get-IoFailureKind $_
+    if($k.kind -ceq 'NOTFOUND'){return $null}
     if($_.Exception.Message -like 'ITEMDB_STATE_*'){throw}
-    throw ('ITEMDB_STATE_UNREADABLE:'+ $_.Exception.GetType().Name)
+    throw ('ITEMDB_STATE_UNREADABLE:'+ $k.type)
   }finally{if($null -ne $stream){$stream.Dispose()}}
 }
 
@@ -469,8 +471,10 @@ function Enter-MapLifecycleLock {
   param([Parameter(Mandatory=$true)][string]$Runtime)
   $handle=$null
   try{$handle=[IO.File]::Open((Join-Path $Runtime 'lifecycle.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}
-  catch [IO.IOException]{throw 'LIFECYCLE_BUSY:handle'}
-  catch{throw 'LIFECYCLE_UNREADABLE:handle'}
+  catch{
+    if((Get-IoFailureKind $_).kind -cin @('NOTFOUND','IO','SHARING')){throw 'LIFECYCLE_BUSY:handle'}
+    throw 'LIFECYCLE_UNREADABLE:handle'
+  }
   try{
     if($handle.Length -gt 65536){throw 'LIFECYCLE_UNREADABLE:oversized'}
     $reader=[IO.StreamReader]::new($handle,[Text.UTF8Encoding]::new($false,$true),$false,1024,$true)

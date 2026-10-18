@@ -37,9 +37,8 @@ function New-MapLaunchTicket {
   if(-not (Test-MapLaunchTicketDoc $doc) -or $ExpiresUtc -le $now -or $ExpiresUtc -gt $now.AddMinutes(15)){throw 'MAP_LAUNCH_TICKET_INVALID'}
   $lock=Enter-ItemDbStateWriter -Runtime $Runtime
   try{
-    # Bounded: no unused ticket survives a new issue, and only the newest used ticket is kept for restart-map to observe.
+    # Bounded: the single ticket file is replaced atomically, and only the newest used ticket is kept for restart-map to observe.
     $current=Get-MapLaunchTicketPath $Runtime
-    if([IO.File]::Exists($current)){[IO.File]::Delete($current)}
     if([IO.Directory]::Exists($Runtime)){
       $used=@([IO.Directory]::GetFiles($Runtime,'map-launch-ticket.used-*.json')|ForEach-Object {[IO.FileInfo]$_}|Sort-Object LastWriteTimeUtc -Descending)
       foreach($old in @($used|Select-Object -Skip 1)){[IO.File]::Delete($old.FullName)}

@@ -65,6 +65,26 @@ try{
     try{Expect-Code 'MAP_LAUNCH_LIFECYCLE_BUSY:handle' {Test-MapLifecycleOwnership -Runtime $f.runtime -ProjectRoot $f.root}}finally{$h.Dispose()}
   }
 
+  Case 'PS5.1 sibling-catch defect: a held lock/state file is never mistaken for a missing one over hundreds of repeated reads' {
+    $f=New-Fixture
+    $lockPath=Join-Path $f.runtime 'lifecycle.lock'
+    $hold=[IO.File]::Open($lockPath,'OpenOrCreate','ReadWrite','None')
+    $statePath=Join-Path $f.runtime 'itemdb-registered.json'
+    $stateHold=$null
+    try{
+      Write-ItemDbJson $statePath ([pscustomobject]@{a=1})
+      $stateHold=[IO.File]::Open($statePath,'Open','ReadWrite','None')
+      $busy=0;$unreadable=0;$wrong=@()
+      for($i=0;$i -lt 300;$i++){
+        try{$r=Test-MapLifecycleOwnership -Runtime $f.runtime -ProjectRoot $f.root;$wrong+=('lifecycle '+$i+' returned '+$r.owner)}
+        catch{if($_.Exception.Message -ceq 'MAP_LAUNCH_LIFECYCLE_BUSY:handle'){$busy++}else{$wrong+=('lifecycle '+$i+': '+$_.Exception.Message)}}
+        try{$t=Read-ItemDbStateText -Path $statePath;$wrong+=('state '+$i+' read as '+$(if($null -eq $t){'absent'}else{'text'}))}
+        catch{if($_.Exception.Message -like 'ITEMDB_STATE_UNREADABLE*'){$unreadable++}else{$wrong+=('state '+$i+': '+$_.Exception.Message)}}
+        if($i%3 -eq 0){[void](Read-ItemDbStateText -Path (Join-Path $f.runtime 'no-such-file.json'))}
+      }
+      Require ($wrong.Count -eq 0 -and $busy -eq 300 -and $unreadable -eq 300) ('misclassified: busy='+$busy+' unreadable='+$unreadable+' '+($wrong|Select-Object -First 3) -join '; ')
+    }finally{if($stateHold){$stateHold.Dispose()};$hold.Dispose()}
+  }
   # ---- tickets with a real holder process
   $holderScript=Join-Path (Get-GuardFixtureRepo) '.local\itemdb-guard-fixtures\holder-lifecycle.ps1'
   Put $holderScript @'
@@ -268,12 +288,15 @@ switch($Mode){
     $f=New-Fixture;Seed-Audit $f
     $names=New-ChildEvents;$ev=Open-Events $names
     $p=Start-MutexChild $f 'hold' $names
+    # A kernel mutex is only 'abandoned' while another handle to it is open; hold a non-owning one like a waiting launcher would.
+    $mutexName='Global\G211ItemDbState_'+(Get-ItemDbStateHash ([IO.Path]::GetFullPath($f.runtime).TrimEnd('\','/').ToUpperInvariant()))
+    $observer=[Threading.Mutex]::new($false,$mutexName)
     try{
       Require ($ev.started.WaitOne(20000)) 'holder child did not take the mutex'
       $p.Kill();[void]$p.WaitForExit(20000)
       $a=Write-MapItemDbAudit -Runtime $f.runtime -Action 'AFTER_KILL'
       Require ($a.seq -eq 2) 'append after abandoned mutex failed'
-    }finally{$ev.started.Dispose();$ev.gate.Dispose()}
+    }finally{$observer.Dispose();$ev.started.Dispose();$ev.gate.Dispose()}
   }
   Case 'cross-process: two writer processes racing produce one contiguous authenticated chain' {
     $f=New-Fixture;Seed-Audit $f
@@ -313,6 +336,9 @@ $h.Dispose()
         if($kind -eq 'guard-shared'){
           Expect-Code 'LIFECYCLE_BUSY:guard' {Enter-ItemDbGuardExclusive -Runtime $f.runtime}
           $second=Enter-ItemDbGuardShared -Runtime $f.runtime;Exit-ItemDbGuard -Handle $second
+          # Even a writer that offers to share cannot open while a launcher holds the guard shared.
+          $blocked=$false;try{$rogue=[IO.File]::Open((Join-Path $f.runtime 'itemdb-guard.lock'),'Open','ReadWrite','ReadWrite');$rogue.Dispose()}catch [IO.IOException]{$blocked=$true}
+          Require $blocked 'write access was granted next to a shared launcher guard'
         }else{
           Expect-Code 'MAP_LAUNCH_LIFECYCLE_BUSY:guard' {Enter-ItemDbGuardShared -Runtime $f.runtime}
           Expect-Code 'LIFECYCLE_BUSY:guard' {Enter-ItemDbGuardExclusive -Runtime $f.runtime}

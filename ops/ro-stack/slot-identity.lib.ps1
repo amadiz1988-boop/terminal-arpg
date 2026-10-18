@@ -2,6 +2,7 @@
 # Identity only decides how strict the guard is; it never decides whether a map may start (design 0.2).
 # Every relaxation (ISOLATED/DEV) needs fixed anchors; rewritable sources (conf, psd1, env, policy) can only add strictness.
 . (Join-Path $PSScriptRoot 'rathena-conf.lib.ps1')
+. (Join-Path $PSScriptRoot 'io-failure.lib.ps1')
 
 # BEGIN SLOT ANCHORS (fixed constants; T34 keeps them in sync with the other production references)
 function Get-SlotAnchors {
@@ -119,15 +120,14 @@ function Read-ProductionMarker {
       try{$json=$text|ConvertFrom-Json -ErrorAction Stop}catch{$out.state='INVALID';$out.error='NOT_JSON';return $out}
       if(-not (Test-ProductionMarkerContent $json)){$out.state='INVALID';$out.error='SCHEMA';return $out}
       $out.state='OK';$out.content=$json;return $out
-    }catch [IO.FileNotFoundException]{$out.state='ABSENT';return $out
-    }catch [IO.DirectoryNotFoundException]{$out.state='ABSENT';return $out
-    }catch [IO.IOException]{
-      $code=$_.Exception.HResult -band 0xFFFF
-      $out.state='UNREADABLE';$out.error='IO_'+$code
-      if($code -notin @(32,33) -or $attempt -ge 2){return $out}
-      $out.retries++;Start-Sleep -Milliseconds (100*[Math]::Pow(2,$attempt))
     }catch{
-      $out.state='UNREADABLE';$out.error=$_.Exception.GetType().Name;return $out
+      $k=Get-IoFailureKind $_
+      if($k.kind -ceq 'NOTFOUND'){$out.state='ABSENT';return $out}
+      if($k.kind -cin @('IO','SHARING')){
+        $out.state='UNREADABLE';$out.error='IO_'+$k.hresult
+        if($k.kind -cne 'SHARING' -or $attempt -ge 2){return $out}
+        $out.retries++;Start-Sleep -Milliseconds (100*[Math]::Pow(2,$attempt))
+      }else{$out.state='UNREADABLE';$out.error=$k.type;return $out}
     }finally{if($stream){$stream.Dispose()}}
   }
   return $out
@@ -154,9 +154,7 @@ function Get-ProductionHostFacts {
   $facts=[ordered]@{root=$false;rathena_root=$false;task=$false;marker_state='ABSENT';marker=$null;marker_retries=0;marker_error=$null;query_errors=@();warnings=@()}
   foreach($item in @(@('root',$Anchors.ProductionRoot),@('rathena_root',$Anchors.ProductionRathenaRoot))){
     try{[void][IO.File]::GetAttributes($item[1]);$facts[$item[0]]=$true}
-    catch [IO.FileNotFoundException]{$facts[$item[0]]=$false}
-    catch [IO.DirectoryNotFoundException]{$facts[$item[0]]=$false}
-    catch{$facts[$item[0]]=$true;$facts.query_errors+=$item[0]}
+    catch{if((Get-IoFailureKind $_).kind -ceq 'NOTFOUND'){$facts[$item[0]]=$false}else{$facts[$item[0]]=$true;$facts.query_errors+=$item[0]}}
   }
   try{
     $task=Get-ScheduledTask -TaskName $Anchors.ProductionTask -ErrorAction Stop
@@ -292,9 +290,10 @@ function Get-SlotOptInPolicy {
     $policy=ConvertFrom-Json -InputObject $text -ErrorAction Stop
     if($policy -isnot [pscustomobject] -or $policy.protected_slot -isnot [bool]){throw 'POLICY_INVALID'}
     return [pscustomobject]@{protected_slot=$policy.protected_slot;policy_warning=$null}
-  }catch [IO.FileNotFoundException]{return $null}
-  catch [IO.DirectoryNotFoundException]{return $null}
-  catch{return [pscustomobject]@{protected_slot=$true;policy_warning='POLICY_UNREADABLE_OR_INVALID'}}
+  }catch{
+    if((Get-IoFailureKind $_).kind -ceq 'NOTFOUND'){return $null}
+    return [pscustomobject]@{protected_slot=$true;policy_warning='POLICY_UNREADABLE_OR_INVALID'}
+  }
   finally{if($stream){$stream.Dispose()}}
 }
 

@@ -5,6 +5,7 @@
 . (Join-Path $PSScriptRoot 'itemdb-guard-launch.lib.ps1')
 . (Join-Path $PSScriptRoot 'itemdb-guard-ledger.lib.ps1')
 . (Join-Path $PSScriptRoot 'itemdb-guard-ticket.lib.ps1')
+. (Join-Path $PSScriptRoot 'itemdb-guard-register.lib.ps1')
 
 function Get-ItemDbDefaultRequiredFiles {return @('db/re/item_db_usable.yml','db/re/item_db_equip.yml','db/re/item_db_etc.yml')}
 
@@ -244,8 +245,11 @@ function Read-MapLogCursor {
   $stream=$null
   try{
     try{$stream=[IO.File]::Open($Cursor.path,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))}
-    catch [IO.FileNotFoundException]{if($Cursor.offset){throw 'MAP_ITEMDB_LOG_TRUNCATED:missing'};return @()}
-    catch [IO.DirectoryNotFoundException]{if($Cursor.offset){throw 'MAP_ITEMDB_LOG_TRUNCATED:missing'};return @()}
+    catch{
+      if((Get-IoFailureKind $_).kind -cne 'NOTFOUND'){throw}
+      if($Cursor.offset){throw 'MAP_ITEMDB_LOG_TRUNCATED:missing'}
+      return @()
+    }
     if($stream.Length -lt $Cursor.offset){throw 'MAP_ITEMDB_LOG_TRUNCATED'}
     if($stream.Length -eq $Cursor.offset){$Cursor.pending_bytes=0;return @()}
     [void]$stream.Seek($Cursor.offset,[IO.SeekOrigin]::Begin)
@@ -291,9 +295,10 @@ function Update-MapItemDbLoad {
   foreach($line in $StderrLines){
     if($line -match "Occurred in file '([^']*item_db[^']*)'"){$State.err_lines++}
     if($line -match 'ITEMDB_HEALTH_FAIL'){throw 'ITEMDB_HEALTH_FAIL'}
-    if($line -match 'ITEMDB_DEGRADED'){throw 'MAP_ITEMDB_HARD_ERROR:degraded'}
-    if($line -match 'Failed to (open|load) ITEM_DB'){throw ('MAP_ITEMDB_HARD_ERROR:'+$Matches[1])}
-    if($line -match 'Failed to verify compatibility with ITEM_DB'){throw 'MAP_ITEMDB_HARD_ERROR:compatibility'}
+    $hardWaived=($Waive -contains 'MAP_ITEMDB_HARD_ERROR')
+    if($line -match 'ITEMDB_DEGRADED' -and -not $hardWaived){throw 'MAP_ITEMDB_HARD_ERROR:degraded'}
+    if($line -match 'Failed to (open|load) ITEM_DB' -and -not $hardWaived){throw ('MAP_ITEMDB_HARD_ERROR:'+$Matches[1])}
+    if($line -match 'Failed to verify compatibility with ITEM_DB' -and -not $hardWaived){throw 'MAP_ITEMDB_HARD_ERROR:compatibility'}
   }
   if($State.err_lines -gt $State.err_max -and $Waive -notcontains 'MAP_ITEMDB_LOAD_ERRORS'){throw ('MAP_ITEMDB_LOAD_ERRORS:'+$State.err_lines)}
   if($State.done){return $true}
@@ -325,16 +330,16 @@ function Complete-MapItemDbLoad {
   if($State.done){return $true}
   try{
   foreach($rel in $State.static.Keys){
-    if(-not $State.rd.ContainsKey($rel)){throw ('MAP_ITEMDB_LINES_MISSING:'+$rel)}
-    if($State.rd[$rel] -ne $State.static[$rel]){throw ('MAP_ITEMDB_COUNT_MISMATCH:{0}:{1}:{2}' -f $rel,$State.static[$rel],$State.rd[$rel])}
+    if(-not $State.rd.ContainsKey($rel)){if($Waive -contains 'MAP_ITEMDB_LINES_MISSING'){continue};throw ('MAP_ITEMDB_LINES_MISSING:'+$rel)}
+    if($State.rd[$rel] -ne $State.static[$rel] -and $Waive -notcontains 'MAP_ITEMDB_COUNT_MISMATCH'){throw ('MAP_ITEMDB_COUNT_MISMATCH:{0}:{1}:{2}' -f $rel,$State.static[$rel],$State.rd[$rel])}
   }
   if($State.n1){
     $rh=$State.rh
     $wantMode=if($State.suspend){@(0,2)}else{@(2)}
     if([int]$rh['mode'] -notin $wantMode -or [int]$rh['mode'] -ne $State.effective_mode){throw ('MAP_ITEMDB_NATIVE_GUARD_OFF:mode='+$rh['mode'])}
-    if($rh['clear'] -ne '0'){throw ('MAP_ITEMDB_CLEAR_SEEN:'+$rh['clear'])}
+    if($rh['clear'] -ne '0' -and $Waive -notcontains 'MAP_ITEMDB_CLEAR_SEEN'){throw ('MAP_ITEMDB_CLEAR_SEEN:'+$rh['clear'])}
     if($rh['ok'] -ne '1' -and [int]$rh['mode'] -ne 0){throw 'ITEMDB_HEALTH_FAIL'}
-    if([long]$rh['size'] -ne $State.expected_size){throw ('MAP_ITEMDB_SIZE_MISMATCH:{0}:{1}' -f $State.expected_size,$rh['size'])}
+    if([long]$rh['size'] -ne $State.expected_size -and $Waive -notcontains 'MAP_ITEMDB_SIZE_MISMATCH'){throw ('MAP_ITEMDB_SIZE_MISMATCH:{0}:{1}' -f $State.expected_size,$rh['size'])}
   }
   if($State.err_lines -gt $State.err_max -and $Waive -notcontains 'MAP_ITEMDB_LOAD_ERRORS'){throw ('MAP_ITEMDB_LOAD_ERRORS:'+$State.err_lines)}
   $State.verdict='PASS';$State.done=$true
