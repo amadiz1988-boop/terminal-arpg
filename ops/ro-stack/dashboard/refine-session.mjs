@@ -80,6 +80,7 @@ export class RefineController {
       const {verdict}=await followCommand({first,
         read:async()=>(await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
         results:this.results,commandId:p.commandId,timeoutMs:15000,
+        onDeadline:()=>this.emit('CHECKING',COMMAND_OUTCOME_TEXT.CHECKING), // W2 fix4: keep awaiting the push
         decide:async c=>{
           if(c?.commandId!==p.commandId || c.action!=='service_refine_item'){this.emit('UNCERTAIN','回執身分不符');return 'stop';}
           const outcome=commandOutcome(c);
@@ -95,7 +96,7 @@ export class RefineController {
           if(outcome==='PENDING'){this.emit('WAITING_CONFIRMATION');return 'wait';}
           this.emit('UNCERTAIN','交易狀態待確認');return 'stop';
         }});
-      if(verdict==='timeout')this.emit('UNCERTAIN','請使用「檢查結果」追蹤原交易');
+      if(verdict!=='stop')this.emit('CHECKING',COMMAND_OUTCOME_TEXT.CHECKING);
     } catch(error){this.emit('UNCERTAIN',error.message);}
     finally{this.checking=false;this.emit(this.state,this.detail);}
   }

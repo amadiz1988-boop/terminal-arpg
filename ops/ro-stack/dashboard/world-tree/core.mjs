@@ -202,6 +202,7 @@ export class WorldTreeServiceController {
       {
         let last = null;
         await followCommand({first, results: commandResults(), commandId: p.commandId, timeoutMs: 30_000,
+          onDeadline: () => this.emit('CHECKING'), // W2 fix4: 結果確認中, the pushed result is still awaited
           read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
           decide: c => { last = c; return c?.commandId === p.commandId && commandOutcome(c) === 'PENDING' ? 'wait' : 'stop'; }});
         const c = last;

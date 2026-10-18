@@ -126,7 +126,7 @@ export function kafraSurface(controller,manifest){
     const tab=create('button','',label);tab.type='button';tab.dataset.category=id;tab.title=label;tab.setAttribute('role','tab');tab.setAttribute('aria-label',label);
     tab.addEventListener('click',()=>{selectedCategory=id;paint();});categoryTabs.append(tab);
   });
-  const states={IDLE:'讀取中',READY:'點選物品，選擇存入或領出的數量',SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'交易已確認，背包與倉庫已更新',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請檢查同一筆交易',CLOSED:'交易已結案'};
+  const states={IDLE:'讀取中',READY:'點選物品，選擇存入或領出的數量',SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'交易已確認，背包與倉庫已更新',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請檢查同一筆交易',CHECKING:'結果確認中',CLOSED:'交易已結案'};
   const revealAboveNavigation=()=>{
     if(!active||!scene.isConnected)return;
     const nav=document.querySelector('#game > nav.tabs');
@@ -139,7 +139,7 @@ export function kafraSurface(controller,manifest){
     if(film&&state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;film.kafraShock();}
     notice.textContent=states[state]||'';
     if(typeof detail==='string')notice.textContent+=`：${reasons[detail]||detail}`;
-    if(snapshot?.reason&&!['REJECTED','UNCERTAIN','CLOSED'].includes(state))notice.textContent=reasons[snapshot.reason]||'目前無法使用倉庫';paint();
+    if(snapshot?.reason&&!['REJECTED','UNCERTAIN','CHECKING','CLOSED'].includes(state))notice.textContent=reasons[snapshot.reason]||'目前無法使用倉庫';paint();
     if(['READY','CONFIRMED','REJECTED','UNCERTAIN','CLOSED'].includes(state))requestAnimationFrame(revealAboveNavigation);
   };
   refresh.addEventListener('click',()=>void controller.open());check.addEventListener('click',()=>void controller.check());

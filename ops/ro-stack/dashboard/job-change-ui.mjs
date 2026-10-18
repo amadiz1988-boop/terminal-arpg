@@ -94,8 +94,9 @@ export function jobChangeSurface(snapshot, session) {
       body.replaceChildren(create('p', 'job-change-success', `轉職成功：${jobName(detail.receipt.resultingJobId)}`)); footer.hidden = true;
       notice.textContent = '伺服器已確認轉職，角色職業已核對。'; return;
     }
-    if (state === 'SUBMITTING' || state === 'PENDING_VERIFICATION') {
-      confirm.disabled = true; notice.textContent = state === 'SUBMITTING' ? '正在送出轉職' : '等待伺服器確認轉職結果；不會重複送出。';
+    if (state === 'SUBMITTING' || state === 'PENDING_VERIFICATION' || state === 'CHECKING') {
+      confirm.disabled = true; notice.textContent = state === 'SUBMITTING' ? '正在送出轉職' : state === 'CHECKING' ? '結果確認中'
+        : '等待伺服器確認轉職結果；不會重複送出。';
       body.querySelectorAll('button').forEach(b => { b.disabled = true; }); return;
     }
     if (state === 'CLOSED') { notice.textContent = String(detail || ''); chosen = null; paintChoices(); return; }

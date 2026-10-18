@@ -44,6 +44,7 @@ export class JobChangeSession {
       await followCommand({first: posted,
         read: async () => (await this.request(`/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`)).command,
         results: this.results, commandId: intent.commandId, timeoutMs: this.timeoutMs,
+        onDeadline: () => this.update('CHECKING', intent), // W2 fix4: 結果確認中, the pushed result is still awaited
         decide: async command => {
           if (!command || command.commandId !== intent.commandId || command.charId !== charId ||
               command.action !== 'service_job_change') throw Error('JOB_CHANGE_COMMAND_MISMATCH');

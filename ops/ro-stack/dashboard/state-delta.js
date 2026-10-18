@@ -747,7 +747,7 @@
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
   // Player text for the two non-final outcomes (§6.5); same wording as dashboard/command-outcome.mjs COMMAND_OUTCOME_TEXT.
-  const COMMAND_OUTCOME_TEXT = Object.freeze({ UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
+  const COMMAND_OUTCOME_TEXT = Object.freeze({ CHECKING: '結果確認中', UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
   // Player text for a refused hunt/stop: reason codes map to Chinese, any other code-like text shows the generic line.
   const AUTOMATION_REASON_TEXT = Object.freeze({
     nothing_to_stop: '目前沒有進行中的掛機。', ownership_conflict: '角色目前由其他控制來源持有', agent_not_owner: '角色目前由其他控制來源持有',

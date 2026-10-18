@@ -62,9 +62,14 @@ test('r2 §3：結案（UNKNOWN_CLOSED）也立刻結束；狀態推送的期限
   const race = D.raceItemCommand({ commandId: id, charId: 7, bus, pushed: never });
   bus.deliver({ command: row('CANCELLED', 'AGENT_QUARANTINED_RESULT_UNKNOWN') });
   assert.equal((await within(race)).rejected?.status, 'CANCELLED');
-  const timeout = await D.raceItemCommand({ commandId: id + 'x', charId: 7, bus: D.createCommandBus(), pushed: async () => null });
-  assert.equal(timeout.hit, null);
-  assert.equal(timeout.rejected, undefined);
+  // W2 fix4（中控決定）：期限到不再結束等待（不回滾、不判失敗），只回報確認中；細節見 test-g211-deadline-checking.mjs。
+  const status = [];
+  let ended = false;
+  void D.raceItemCommand({ commandId: id + 'x', charId: 7, bus: D.createCommandBus(), pushed: async () => null,
+    onStatus: (s) => status.push(s) }).then(() => { ended = true; });
+  await flush();
+  assert.equal(ended, false);
+  assert.deepEqual(status, ['CHECKING']);
   // 狀態推送先到、結果列還沒到：結束時要放掉結果觀察者（沒有收尾者的等待不留）。
   const quiet = D.createCommandBus();
   const first = await within(D.raceItemCommand({ commandId: id, charId: 7, bus: quiet, pushed: async () => ({ entry: 2 }) }));
@@ -92,7 +97,7 @@ test('r2 §3：app.js 接線：道具指令帶 commandId 等結果推送、POST 
   assert.match(app, /if \(posted\?\.commandId === itemCommand\.commandId\) globalThis\.StateDelta\.commands\.deliver\(\{ command: posted \}\);/);
   assert.match(app, /confirmItemAction\(action, trackedIdentity, before, experience, pendingKey, itemCommand\.commandId\)/);
   assert.match(app, /const settled = await globalThis\.StateDelta\.raceItemCommand\(\{/);
-  assert.match(app, /pushed: \(signal\) => awaitPushed\(\(\) => \{/);
+  assert.match(app, /pushed: \(signal, limitMs\) => awaitPushed\(\(\) => \{/);
   assert.match(app, /refusal\s*\? globalThis\.StateDelta\.itemRefusalText\(refusal\)/);
   assert.match(app, /function awaitPushed\(check, timeoutMs, signal = null\)/);
 });

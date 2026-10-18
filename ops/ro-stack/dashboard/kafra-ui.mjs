@@ -74,8 +74,10 @@ export class KafraController {
       first,
       read: async () => (await this.request(`/api/ro/agents/${intent.charId}/ownership/commands/${intent.commandId}`)).command,
       results: this.results, commandId: intent.commandId, timeoutMs: 12_000,
+      // W2 fix4: the deadline shows 結果確認中 and the pushed result is still awaited (no rollback, no read).
+      onDeadline: () => { if (this.pending === intent) this.emit('CHECKING'); },
       decide: (command) => this.decide(command, intent) });
-    if (verdict === 'timeout' && this.pending === intent) this.emit('UNCERTAIN', '等待伺服器交易結果及最新背包、倉庫資料');
+    if (verdict !== 'stop' && this.pending === intent) this.emit('CHECKING');
   }
   async decide(command, intent) {
     if (this.pending !== intent) return 'stop';

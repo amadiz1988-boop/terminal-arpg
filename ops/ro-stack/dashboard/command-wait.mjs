@@ -14,20 +14,32 @@ export function waitForCommand(results, commandId, { timeoutMs = 30_000, until =
   return results.wait(commandId, { timeoutMs, until, onUpdate, ...(charId ? { charId } : {}) });
 }
 
+// W2 fix4 (連線鐵律 8, 中控決定): a deadline is not a failure. When timeoutMs passes without a row, onDeadline() shows 結果確認中
+// (nothing is rolled back) and the same wait continues with no timer until the result is pushed (contract v0.4.1: every row has
+// a closer). Without a push channel it returns null after onDeadline.
+export async function waitPastDeadline(results, commandId, { timeoutMs, onDeadline = () => {}, ...options } = {}) {
+  const row = await waitForCommand(results, commandId, { ...options, timeoutMs });
+  if (row) return row;
+  onDeadline();
+  return results?.wait ? waitForCommand(results, commandId, { ...options, timeoutMs: null }) : null;
+}
+
 // Follows `commandId` until decide(row) answers anything but 'wait'. The first row is `first` (the POST response) when given,
-// otherwise read once; further rows are pushed ones whose status or reason moved on. Returns { row, verdict }, verdict 'timeout'
-// (row null) when nothing arrived within timeoutMs overall.
-export async function followCommand({ first = null, read, results, commandId, timeoutMs, decide }) {
+// otherwise read once; further rows are pushed ones whose status or reason moved on. With onDeadline (W2 fix4) the deadline
+// calls onDeadline(row) once and the pushed rows are still followed with no timer; without it (or without a push channel)
+// it returns { row: null, verdict: 'timeout' } when nothing arrived within timeoutMs overall.
+export async function followCommand({ first = null, read, results, commandId, timeoutMs, decide, onDeadline = null }) {
   const deadline = Date.now() + timeoutMs;
-  let row = first?.commandId === commandId ? first : await read();
+  let row = first?.commandId === commandId ? first : await read(), late = false;
   for (;;) {
     const verdict = await decide(row);
     if (verdict !== 'wait') return { row, verdict };
     const status = row.status, reason = row.reasonCode ?? null;
-    row = await waitForCommand(results, commandId, {
-      timeoutMs: Math.max(1, deadline - Date.now()), charId: row.charId,
-      until: (next) => next.status !== status || (next.reasonCode ?? null) !== reason,
-    });
+    const options = { charId: row.charId, until: (next) => next.status !== status || (next.reasonCode ?? null) !== reason };
+    const remaining = late ? null : Math.max(1, deadline - Date.now()), prior = row;
+    row = onDeadline && !late
+      ? await waitPastDeadline(results, commandId, { ...options, timeoutMs: remaining, onDeadline: () => { late = true; onDeadline(prior); } })
+      : await waitForCommand(results, commandId, { ...options, timeoutMs: remaining });
     if (!row) return { row: null, verdict: 'timeout' };
   }
 }

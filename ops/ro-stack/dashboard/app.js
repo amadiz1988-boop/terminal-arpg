@@ -10345,14 +10345,18 @@ async function trackChatCommand(commandId, failPending) {
   const charId = Number(lastState?.character?.charId);
   if (!Number.isSafeInteger(charId) || charId <= 0) return;
   // The row arrives as a pushed `command` event (Native result wake); one social read follows a confirmation, nothing polls.
-  const command = await globalThis.StateDelta.commands.wait(commandId, { timeoutMs: 15_000 });
+  // W2 fix4: the 15 s deadline shows 結果確認中 and the push is still awaited (no rollback, no read).
+  const text = globalThis.StateDelta.COMMAND_OUTCOME_TEXT;
+  const command = await globalThis.StateDelta.followResult(commandId, { charId, deadlineMs: 15_000,
+    onDeadline: () => { if (pendingChatRows.has(commandId)) $('#chatStatus').textContent = text.CHECKING; } });
   if (!pendingChatRows.has(commandId)) return;
-  if (command?.status === 'REJECTED') return failPending(command.reasonCode || 'MESSAGE_REJECTED_BY_NATIVE_POLICY');
-  if (command?.status === 'CONFIRMED') {
+  const outcome = globalThis.StateDelta.commandOutcome(command);
+  if (outcome === 'REJECTED') return failPending(command.reasonCode || 'MESSAGE_REJECTED_BY_NATIVE_POLICY');
+  if (outcome === 'CONFIRMED') {
     $('#chatStatus').textContent = '遊戲伺服器已接受，正在同步對話';
     return void loadSocialOnce();
   }
-  $('#chatStatus').textContent = '尚未收到遊戲伺服器確認，訊息狀態未定';
+  $('#chatStatus').textContent = text[outcome] ?? text.CHECKING;
 }
 // G8L-112: Opus first. Its encoder honours audioBitsPerSecond, so a full-length
 // clip fits the server byte limit. mp4 (Safari) is the last resort; its encoder
@@ -10606,7 +10610,8 @@ const statHoldTiming = Object.freeze({
   minimumIntervalMs: 65,
   accelerationPerMs: 0.04,
 });
-// Resolves with the first truthy result of check() (run now and after every applied push) or null at timeoutMs (one-shot timer).
+// Resolves with the first truthy result of check() (run now and after every applied push) or null at timeoutMs (one-shot timer;
+// timeoutMs null: no timer, only a push or the signal ends it).
 function awaitPushed(check, timeoutMs, signal = null) {
   return new Promise((resolve) => {
     let timer = null;
@@ -10624,7 +10629,7 @@ function awaitPushed(check, timeoutMs, signal = null) {
     if (signal?.aborted) return resolve(null);
     signal?.addEventListener('abort', cancel, { once: true });
     pushedStateWaiters.add(waiter);
-    timer = setTimeout(() => done(null), timeoutMs);
+    if (timeoutMs !== null) timer = setTimeout(() => done(null), timeoutMs);
     waiter();
   });
 }
@@ -11073,8 +11078,12 @@ async function submitCharacterReset(type) {
         ? '伺服器已確認重置，正在同步冷卻。' : '伺服器仍在處理重置。';
     }
     if (result.info) applyCharacterResetInfo(result.info, charId);
-    if (characterResetPendingCommandId)
-      void globalThis.StateDelta.commands.wait(characterResetPendingCommandId, { timeoutMs: 120_000 }).then(settleResetCommand);
+    // W2 fix4: the 120 s deadline shows 結果確認中; the pushed result is still awaited (settleResetCommand ignores a stale id).
+    const resetCommandId = characterResetPendingCommandId;
+    if (resetCommandId)
+      void globalThis.StateDelta.followResult(characterResetPendingCommandId, { charId, deadlineMs: 120_000,
+        onDeadline: () => { if (characterResetPendingCommandId === resetCommandId) notice.textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; },
+      }).then(settleResetCommand);
   } catch (error) {
     notice.textContent = error.message;
   } finally {
@@ -11102,6 +11111,7 @@ $('#skillList').onclick = async (event) => {
   const button = event.target.closest('[data-skill-id]');
   if (!button || button.disabled) return;
   const skillId = Number(button.dataset.skillId),
+    skillCharId = Number(lastState?.character?.charId),
     rollbackState = cloneDashboardState(lastState),
     before = Number(
       lastState?.derived?.skills?.find((skill) => Number(skill.id) === skillId)
@@ -11127,6 +11137,7 @@ $('#skillList').onclick = async (event) => {
     setCharacter(lastState.character, lastState.derived);
   }
   button.disabled = true;
+  let late = false;
   $('#skillNotice').textContent = '技能配點確認中';
   try {
     const posted = await api('/api/skill-point', {
@@ -11134,18 +11145,26 @@ $('#skillList').onclick = async (event) => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ skillId, ...characterCommandMeta('inventory') }),
     });
-    // Only the pushed Native terminal command confirms the optimistic skill change.
+    // Only the pushed Native terminal command confirms the optimistic skill change. W2 fix4: the 15 s deadline shows 結果確認中
+    // and keeps the optimistic level (no rollback); the pushed result is still awaited.
     const settled = posted?.commandId
-      ? await globalThis.StateDelta.commands.wait(posted.commandId, { timeoutMs: 15_000 })
+      ? await globalThis.StateDelta.followResult(posted.commandId, { charId: skillCharId, deadlineMs: 15_000,
+        onDeadline: () => { late = true; if (Object.is(Number(lastState?.character?.charId), skillCharId)) $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; } })
       : null;
+    if (!Object.is(Number(lastState?.character?.charId), skillCharId)) return;
     if (settled && settled.status !== 'CONFIRMED') throw new Error(settled.reasonCode || '技能配點被拒絕');
     if (settled?.status === 'CONFIRMED') {
       $('#skillNotice').textContent = '伺服器已確認技能配點';
     } else {
-      $('#skillNotice').textContent = '伺服器尚未確認技能配點';
+      $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING;
     }
   } catch (error) {
-    lastState = rollbackState;
+    if (!Object.is(Number(lastState?.character?.charId), skillCharId)) return;
+    // A late refusal reverts only this skill (the clone is older than the pushes applied while waiting).
+    if (late && lastState?.derived) lastState = { ...lastState, derived: { ...lastState.derived,
+      skills: (lastState.derived.skills ?? []).map((skill) => Number(skill.id) === skillId ? { ...skill, level: before, lv: before } : skill),
+      skillPoint: Number(lastState.derived.skillPoint ?? 0) + 1, ...(skillId === 1 ? { basicSkillLevel: before } : {}) } };
+    else lastState = rollbackState;
     if (lastState?.character)
       setCharacter(lastState.character, lastState.derived);
     $('#skillNotice').textContent = error.message;
@@ -11403,13 +11422,21 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   const beforePosition = authoritativePositionOf(lastState?.derived);
   const nonConsumableTravelItem =
     action === 'use' && nonConsumableTravelItemIds.has(Number(before?.itemId));
+  const charId = Number(lastState?.character?.charId);
+  let late = false;
   // G8L-211: the result is whatever Native pushes into the state (inventory / equipment / position deltas); it is awaited, never
   // polled (the 60 ms /api/events loop is gone). The 7 s limit is a one-shot timer. W2 fix3 (r2 §3): the pushed command row is
-  // followed too, so a REJECTED (e.g. slot_conflict) ends the wait at once with its reason instead of the limit.
+  // followed too, so a REJECTED (e.g. slot_conflict) ends the wait at once with its reason instead of the limit. W2 fix4 (連線鐵律
+  // 8): the limit passing rolls nothing back and fails nothing: it shows 結果確認中 (or 結果未定) and keeps awaiting the push.
   const settled = await globalThis.StateDelta.raceItemCommand({
     commandId,
-    charId: Number(lastState?.character?.charId),
-    pushed: (signal) => awaitPushed(() => {
+    charId,
+    onStatus: (status) => {
+      late = true;
+      if (Object.is(Number(lastState?.character?.charId), charId))
+        setItemActionNotice(globalThis.StateDelta.COMMAND_OUTCOME_TEXT[status] ?? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING);
+    },
+    pushed: (signal, limitMs) => awaitPushed(() => {
     const live = lastState?.derived ?? null;
     const entry = (lastState?.inventory ?? []).find((candidate) =>
       inventoryMatchesIdentity(candidate, trackedIdentity)) ?? null;
@@ -11427,11 +11454,13 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
               authoritativePositionChanged(beforePosition, afterPosition)
             : !entry || Number(entry.amount) < Number(before?.amount ?? 0);
     return done ? { entry, live } : null;
-  }, 7000, signal),
+  }, limitMs, signal),
   });
+  // A result that arrives after a character switch has no visible effect (the caller only releases its locks).
+  if (!Object.is(Number(lastState?.character?.charId), charId)) return null;
   const hit = settled.hit ?? null;
   const refusal = settled.rejected ?? null;
-  const confirmed = Boolean(hit);
+  const confirmed = Boolean(hit) || Boolean(settled.confirmed);
   const after = hit?.entry ?? null;
   const latestLive = hit?.live ?? null;
   if (confirmed) {
@@ -11492,9 +11521,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
           : action === 'equip'
             ? '伺服器已確認穿上裝備'
             : '伺服器已確認卸下裝備'
-      : action === 'use'
-        ? '伺服器未消耗道具，角色目前無法使用'
-        : '伺服器尚未確認，道具狀態沒有變更',
+      : globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING,
   );
   if (confirmed && action === 'card') {
     selectedCardBinId = null;
@@ -11503,7 +11530,8 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   }
   // G8L-201: drop the projection before refresh() so a late setInventory cannot re-apply it after rollback.
   if (!confirmed && optimisticKey) optimisticItemActions.delete(optimisticKey);
-  void refresh();
+  // W2 fix4: a result that came after the limit was pushed; nothing reads the whole state for it.
+  if (!late) void refresh();
   return confirmed;
 }
 document.addEventListener('dblclick', async (event) => {
@@ -11611,7 +11639,8 @@ document.addEventListener('dblclick', async (event) => {
     setItemActionNotice('指令已送出，伺服器確認中');
     item.classList.remove('pending');
     const confirmed = await confirmItemAction(action, trackedIdentity, before, experience, pendingKey, itemCommand.commandId);
-    if (!confirmed) {
+    // Only a REJECTED / closed result rolls back (null: the character changed meanwhile, nothing to show).
+    if (confirmed === false) {
       inventoryItems = rollbackInventory;
       lastState = {
         ...lastState,
@@ -11622,8 +11651,8 @@ document.addEventListener('dblclick', async (event) => {
       setEquipment(lastState.character, rollbackEquipment ?? []);
     }
     await settleExperienceTrace(experience, {
-      success: confirmed,
-      errorCode: confirmed ? null : 'VISIBLE_NOT_CONFIRMED',
+      success: confirmed === true,
+      errorCode: confirmed === true ? null : 'VISIBLE_NOT_CONFIRMED',
     });
   } catch (error) {
     optimisticItemActions.delete(pendingKey);

@@ -1,5 +1,6 @@
 // G8L-211 W2-B: command replay (C8) and the hunt/stop settle, split out of state-delta.js (R5 800-line limit). Classic script
-// loaded right after state-delta.js; it adds createCommandReplay and settleAutomationCommand to globalThis.StateDelta.
+// loaded right after state-delta.js; it adds createCommandReplay, followResult, settleAutomationCommand, raceItemCommand and
+// itemRefusalText to globalThis.StateDelta.
 (function (root) {
   const {COMMAND_OUTCOME_TEXT, automationReasonText, knownReasonText} = root.StateDelta;
   // C8 (§9.2): one read of every pending command when results may have been lost: (1) the first accepted full after each open(),
@@ -32,6 +33,16 @@
       lost: () => replay(),
     };
   }
+  // W2 fix4 (連線鐵律 8, 中控決定): a deadline is not a failure. The first wait has the flow's deadline; when it passes without a
+  // result, onDeadline shows 結果確認中 (nothing is rolled back) and the same command keeps one observer with no timer until its
+  // result is pushed. The contract (v0.4.1) gives every row a closer. No reads.
+  async function followResult(commandId, {charId = null, deadlineMs, until, onUpdate = null, onDeadline = () => {}, bus = root.StateDelta.commands}) {
+    const options = {charId, onUpdate, ...(until ? {until} : {})};
+    const first = await bus.wait(commandId, {...options, timeoutMs: deadlineMs});
+    if (first) return first;
+    onDeadline();
+    return bus.wait(commandId, {...options, timeoutMs: null});
+  }
   // Follow only the original command bus entry; a result may precede its POST response. C4: the pushed row carries no
   // controller; the pushed live fields settle the controls. UNCERTAIN stops waiting but keeps an observer for a later result.
   async function settleAutomationCommand(command, {isCurrent, applyController, sync, query}) {
@@ -39,11 +50,11 @@
     const bus = root.StateDelta.commands;
     query('#automationNotice').textContent = '已送出，等待遊戲伺服器確認';
     const settled = bus.isSettled(command) ? command
-      : await bus.wait(command.commandId, {until: bus.isSettled, charId: command.charId});
-    if (!isCurrent()) return false;
+      : await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId, deadlineMs: 60_000,
+        onDeadline: () => { if (isCurrent()) { query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); } }});
+    if (!isCurrent() || !settled) return false;
     applyController(settled?.controller);
     sync();
-    if (!settled) throw new Error('尚未收到遊戲伺服器確認，指令狀態未定');
     const outcome = bus.outcome(settled);
     if (outcome === 'UNCERTAIN') {
       void bus.wait(command.commandId, {timeoutMs: null, charId: command.charId}).then(final => {
@@ -59,16 +70,33 @@
     return true;
   }
   // W2 fix3 (整合預演 r2 §3, 鐵律 8): an item action (use / equip / unequip / card) also follows its pushed command row. A REJECTED or
-  // closed row ends the wait at once with its plain reason; the pushed inventory still confirms; pushed(signal) is the state wait with
-  // its own limit, which is not a refusal. The command observer is released either way.
-  async function raceItemCommand({ commandId, charId, pushed, bus = root.StateDelta.commands }) {
-    if (!commandId) return { hit: await pushed(null) };
+  // closed row ends the wait at once with its plain reason; the pushed inventory still confirms. W2 fix4 (中控決定): pushed(signal,
+  // limitMs) is the state wait; its limit passing is neither a refusal nor a rollback: onStatus('CHECKING') (or 'UNCERTAIN' when the
+  // row says so), then the state wait continues with no timer, and a CONFIRMED row now ends it too ({confirmed}). The command
+  // observer is released either way.
+  async function raceItemCommand({ commandId, charId, pushed, onStatus = () => {}, limitMs = 7000, bus = root.StateDelta.commands }) {
+    if (!commandId) return { hit: await pushed(null, limitMs) };
     const stop = new AbortController();
-    const refused = (command) => ['REJECTED', 'UNKNOWN_CLOSED'].includes(bus.outcome(command));
-    const row = bus.wait(commandId, { timeoutMs: null, charId, signal: stop.signal, until: refused });
+    let late = false, uncertain = false, confirmedRow = null, settleRow;
+    const row = new Promise((resolve) => { settleRow = resolve; });
+    const decide = (command) => {
+      const outcome = bus.outcome(command);
+      if (outcome === 'REJECTED' || outcome === 'UNKNOWN_CLOSED') settleRow({ rejected: command });
+      else if (outcome === 'CONFIRMED') { confirmedRow = command; if (late) settleRow({ confirmed: command }); }
+      else if (outcome === 'UNCERTAIN' && !uncertain) { uncertain = true; onStatus('UNCERTAIN'); }
+    };
+    void bus.wait(commandId, { timeoutMs: null, charId, signal: stop.signal, onUpdate: decide, until: bus.isTerminal });
+    const state = (async () => {
+      const hit = await pushed(stop.signal, limitMs);
+      if (hit || stop.signal.aborted) return hit ? { hit } : null;
+      late = true;
+      if (confirmedRow) return { confirmed: confirmedRow };
+      if (!uncertain) onStatus('CHECKING');
+      const later = await pushed(stop.signal, null);
+      return later ? { hit: later } : null;
+    })();
     try {
-      return await Promise.race([pushed(stop.signal).then((hit) => ({ hit })),
-        row.then((command) => (command ? { rejected: command } : new Promise(() => {})))]);
+      return await Promise.race([state.then((result) => result ?? new Promise(() => {})), row]);
     } finally { stop.abort(); }
   }
   // Native equipment_outcome_reason / player_mutation_outcome_reason (persistent_agent.cpp); other codes use the shared table.
@@ -86,5 +114,5 @@
     const code = String(command?.reasonCode ?? '').trim();
     return Object.hasOwn(ITEM_REASON_TEXT, code) ? ITEM_REASON_TEXT[code] : knownReasonText(code) ?? '伺服器拒絕了這次道具操作';
   }
-  Object.assign(root.StateDelta, { createCommandReplay, settleAutomationCommand, raceItemCommand, itemRefusalText });
+  Object.assign(root.StateDelta, { createCommandReplay, followResult, settleAutomationCommand, raceItemCommand, itemRefusalText });
 })(globalThis);

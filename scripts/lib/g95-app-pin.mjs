@@ -50,7 +50,8 @@ import assert from 'node:assert/strict';
 // G8L-211 I-43 review r1: live = the current stream delivered a frame (stateStreamSeenStream), not the connection lock; previous identity: 05b5cb0963611a9886fc42ddfae997aa9d7d27f39badbe134e81026a27c6d7dd.
 // G8L-211 I-43 review rv-274: minimap live = a frame or heartbeat on the current stream within one liveness window (stateStreamHeartbeatMs), so a withheld heartbeat (hub down) shows 資料延遲 without waiting for the watchdog's two windows; previous identity: 78057787c079718ca7ca88f59b911c5b9433025666cda51118947f01f423bb3d.
 // G8L-211 W2 fix4: merge W2-A 6536bf1ce (origin/main 81fe64997: I-43 minimap freshness + P-IR-0) into W2-B; re-pinned to the merged app.js; previous identities: 299f11da691ca57bf4087989dced08740a6c0925075416975f8bc1382ab0b9ca (W2-B), d5a78628a68c7859bb0d97655a5b6d7559864a29762cd78d6137c5c202ed5109 (main).
-export const G95_APP_SHA256 = 'f6884bfb8219ca11fee15aa00c22367b8df390f78a8748a78508ef7adccd9bd7';
+// G8L-211 W2 fix4 (中控決定, 連線鐵律 8): a deadline is not a failure: item actions show 結果確認中 and keep awaiting the push (rollback only on REJECTED/closed), chat / skill / reset use StateDelta.followResult, awaitPushed(null) has no timer; previous identity: f6884bfb8219ca11fee15aa00c22367b8df390f78a8748a78508ef7adccd9bd7.
+export const G95_APP_SHA256 = 'aec7048fa8cfa8a127d5efafb54819ccd3e5f0337fef30c9cc1f5ed0734e565b';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

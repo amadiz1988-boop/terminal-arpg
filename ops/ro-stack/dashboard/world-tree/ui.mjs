@@ -93,6 +93,7 @@ export function serviceSurface(controller, ui, service) {
     else if (state === 'REJECTED') notice.textContent = `服務遭拒絕：${reasonText(detail)}；物品與 Zeny 未變動。`;
     else if (state === 'CLOSED') notice.textContent = String(detail || '');
     else if (state === 'PENDING_VERIFICATION') notice.textContent = '結果待確認，點此核對原請求；不會重新送出。';
+    else if (state === 'CHECKING') notice.textContent = '結果確認中';
     else if (['SUBMITTING', 'WAITING_CONFIRMATION', 'RECONCILING'].includes(state)) notice.textContent = '等待伺服器確認與資料核對';
     else if (snapshot && !snapshot.available) notice.textContent = reasonText(snapshot.reason);
     else if (state === 'IDLE') notice.textContent = '';

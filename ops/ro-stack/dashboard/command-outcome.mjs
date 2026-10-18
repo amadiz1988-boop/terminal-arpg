@@ -31,8 +31,10 @@ export const isTerminalOutcome = (outcome) => TERMINAL.has(outcome);
 export const isSettled = (command) => commandOutcome(command) !== 'PENDING';
 // Bus order: PENDING(0) < UNCERTAIN(1) < terminal(2); a lower rank never replaces a higher one.
 export const outcomeRank = (outcome) => (TERMINAL.has(outcome) ? 2 : outcome === 'UNCERTAIN' ? 1 : 0);
-// Player text for the two non-final outcomes (§6.5, W2-B C13). No internal state names; same wording in state-delta.js.
+// Player text for the two non-final outcomes (§6.5, W2-B C13), and CHECKING: a deadline passed without a result (W2 fix4,
+// 連線鐵律 8): nothing is rolled back or failed, the push is still awaited. No internal state names; same wording in state-delta.js.
 export const COMMAND_OUTCOME_TEXT = Object.freeze({
+  CHECKING: '結果確認中',
   UNCERTAIN: '結果未定，勿重送',
   UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準',
 });

@@ -1,5 +1,5 @@
 import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity, parseMerchantReceipt } from './merchant-contract.mjs';
-import { waitForCommand, commandResults, commandOutcome } from './command-wait.mjs';
+import { waitPastDeadline, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 
@@ -236,13 +236,16 @@ export class MerchantController {
       this.emit('UNCERTAIN', this.snapshot, error.message);
       return;
     }
+    // W2 fix4 (連線鐵律 8): the deadline shows 結果確認中 and the pushed result is still awaited with no timer (no rollback).
+    let late = false;
+    const checking = () => { late = true; if (life === this.lifecycle) this.emit('CHECKING', this.snapshot); };
     while (commandOutcome(command) === 'PENDING') {
-      this.emit('WAITING_CONFIRMATION', this.snapshot);
+      if (!late) this.emit('WAITING_CONFIRMATION', this.snapshot);
       const status = command.status, reason = command.reasonCode ?? null;
-      command = await waitForCommand(this.results, commandId, { timeoutMs: Math.max(1, deadline - Date.now()), charId,
-        until: (next) => next.status !== status || (next.reasonCode ?? null) !== reason });
+      command = await waitPastDeadline(this.results, commandId, { timeoutMs: late ? null : Math.max(1, deadline - Date.now()), charId,
+        until: (next) => next.status !== status || (next.reasonCode ?? null) !== reason, onDeadline: checking });
       if (life !== this.lifecycle) return;
-      if (!command) { this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中'); return; }
+      if (!command) { checking(); return; }
     }
     const outcome = commandOutcome(command);
     if (command.commandId !== commandId ||
