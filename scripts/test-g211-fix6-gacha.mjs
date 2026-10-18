@@ -7,6 +7,7 @@ import {createGachaHub, createGachaClient} from '../ops/ro-stack/dashboard/poc/g
 import * as gachaClient from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {readJson} from '../ops/ro-stack/dashboard/http-read.mjs';
+import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
 import {commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const app = readFileSync(new URL('poc/gacha-v1/app.js', root), 'utf8');
@@ -27,7 +28,7 @@ function rig({status = 'QUEUED', reasonCode = null} = {}) {
     settle(r) {if (!isTerminalOutcome(commandOutcome(r))) return false; pending = null; return true;},
     readback: async () => ({command: row})};
   const entry = {charId: 7, accountId: 8, onHub: true, available: true, native: {admission: {service_gacha_draw: true}, machines: {refine: {available: true, prices: {'1': 5}}}}};
-  const ctx = {AbortController, waitPastDeadline, readJson, commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT,
+  const ctx = {AbortController, waitPastDeadline, readJson, commandAdmissionRefused, commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT,
     commandResults: () => bus, globalThis: {StateDelta: c.StateDelta}, LIVE: true, client, liveEntry: entry, servicePush: null,
     busy: false, revealOpen: false, transactionMessage: '', redeemSnapshot: null, page: 'gacha',
     pools: {machines: {refine: {label: '精鍊', prizes: []}}}, gods: {}, exchange: {}, cardCatalog: {},
@@ -145,11 +146,13 @@ test('scope: character changed during GET without an abort cannot be overwritten
 
 const redeemPayload = {inventoryGeneration: 1, source: 'inventory', itemId: 4001, amount: 1, inventoryIndex: 2,
   itemIdentity: {internalId: 1, itemId: 4001, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0, favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0,0,0,0], options: Array.from({length: 5}, () => ({id: 0, value: 0, param: 0}))}};
-async function realRig() {
+async function realRig({request, submitOptions = {}} = {}) {
   const h = rig(); await h.ctx.refreshEntry(); h.requests.length = 0;
   h.ctx.liveEntry.native.revision = 10; h.ctx.liveEntry.native.admission.service_gacha_redeem = true;
   const saved = new Map(), storage = {getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k)};
-  const client = createGachaClient({storage, redeemRate: itemId => itemId === 4001 ? 1 : null, newId: () => 'real-gacha', request: async () => ({ok: true, json: async () => ({command: {commandId: 'real-gacha', charId: 7, expectedRevision: 10, status: 'QUEUED'}})})});
+  const client = createGachaClient({storage, redeemRate: itemId => itemId === 4001 ? 1 : null, newId: () => 'real-gacha', request: request ?? (async () => ({ok: true, json: async () => ({command: {commandId: 'real-gacha', charId: 7, expectedRevision: 10, status: 'QUEUED'}})}))});
+  const submit = client.submit.bind(client);
+  client.submit = (operation, entry, payload, options) => submit(operation, entry, payload, {...options, ...submitOptions});
   h.ctx.client = client;
   const terminal = (status = 'CONFIRMED') => ({commandId: 'real-gacha', charId: 7, expectedRevision: 10, status,
     reasonCode: status === 'CONFIRMED' ? null : 'ownership_conflict', resultingRevision: 11, confirmedAt: 1,
@@ -310,31 +313,68 @@ test('RV67 takeover during POST cannot trigger the departed reveal or GET',async
  await run;console.log('RV67 takeover',JSON.stringify({reads:h.requests.length,reveals:h.reveals.length,pending:h.client.pending}));
  try{assert.equal(scopeEnded,true,'takeover must end the page scope, including reads outside command wait');assert.equal(h.requests.length,0,'takeover must invalidate the old intent, not merely inert the DOM');assert.equal(h.reveals.length,0);}finally{h.abort();connection.stop();}
 });
-for (const stage of ['headers', 'body']) test(`fix8 gacha POST ${stage} has one deadline and retains the original ID`, async () => {
- const timers = new Map(), saved = new Map(); let serial = 0;
+function acceptanceClock() {
+ const timers = new Map(); let serial = 0;
+ return {timers, setTimer(fn, ms) {timers.set(++serial, {fn, ms}); return serial;}, clearTimer: id => timers.delete(id),
+   fire() {assert.equal(timers.size, 1, 'exactly one transport deadline or backoff'); const [id, task] = timers.entries().next().value; timers.delete(id); task.fn(); return task.ms;}};
+}
+for (const stage of ['headers', 'body']) test(`fix9 gacha POST ${stage}: three deadlines and exactly two backoffs retain identical body and ID`, async () => {
+ const clock = acceptanceClock(), saved = new Map(), calls = [], owner = new AbortController();
  const client = createGachaClient({storage: {getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k)},
-   newId: () => 'deadline-post', request: () => stage === 'headers' ? new Promise(() => {}) : Promise.resolve({ok: true, json: () => new Promise(() => {})})});
+   newId: () => 'deadline-post', request: (url, options) => {calls.push({url, ...options}); return stage === 'headers' ? new Promise(() => {}) : Promise.resolve({ok: true, json: () => new Promise(() => {})});}});
  const h = rig(); h.ctx.liveEntry.native.admission.service_gacha_redeem = true;
  let failure;
- const post = client.submit('redeem', h.ctx.liveEntry, redeemPayload, {setTimer: fn => {timers.set(++serial, fn); return serial;}, clearTimer: id => timers.delete(id)});
+ const post = client.submit('redeem', h.ctx.liveEntry, redeemPayload, {...clock, random: () => 0.4, signal: owner.signal});
  void post.catch(error => {failure = error;});
  try {
-   await flush(); assert.equal(timers.size, 1, 'POST headers and body need a bounded transport');
-   for (const fn of timers.values()) fn(); await flush();
-   assert.equal(failure?.code, 'REQUEST_TIMEOUT'); assert.equal(client.pending.body.commandId, 'deadline-post');
-   assert.equal(timers.size, 0);
- } finally {h.abort();}
+   await flush(); const original = calls[0].body;
+   for (let attempt = 0; attempt < 3; attempt++) {
+     assert.equal(calls.length, attempt + 1); assert.equal(calls[attempt].body, original);
+     assert.equal(JSON.parse(calls[attempt].body).commandId, 'deadline-post');
+     assert.equal(clock.fire(), 12000, 'each attempt bounds both headers and JSON'); await flush();
+     assert.equal(calls[attempt].signal.aborted, true, 'expired transport releases its owner');
+     if (attempt < 2) {assert.equal(failure, undefined); assert.equal(clock.fire(), 300 * 2 ** attempt, 'exponential backoff with deterministic jitter'); await flush();}
+   }
+   assert.equal(failure?.code, 'REQUEST_TIMEOUT'); assert.equal(failure?.acceptanceUnknown, true);
+   assert.match(failure.message, /結果未定/); assert.equal(client.pending.body.commandId, 'deadline-post');
+   assert.equal(clock.timers.size, 0); assert.equal(calls.length, 3);
+ } finally {owner.abort(); h.abort(); await post.catch(() => {});}
 });
 
-for (const status of [400, 429]) test(`fix8 gacha explicit HTTP ${status} closes this wait without expiring or resending the original ID`,async()=>{
- const h=rig();h.client.submit=async()=>{throw Object.assign(Error('refused'),{status});};
- const run=h.ctx.liveTransaction('draw',{});await flush();
- try{
-   assert.equal(h.bus.pending().length,0,'explicit admission refusal has no terminal push to wait for');
-   assert.equal(h.client.pending.expired,undefined,'refusal is not a transport deadline');
-   assert.equal(h.ctx.busy,false);assert.match(h.ctx.transactionMessage,/未受理/);
-   assert.equal(h.requests.length,0,'no automatic GET or resend');await within(run);
- }finally{h.abort();await run;}
+for (const [status, code] of [[400, 'invalid_payload'], [429, 'rate_limit'], [409, 'stale_revision'], [503, 'GACHA_DISABLED']]) test(`fix9 actual gacha HTTP ${status} ${code} ends admission wait without expiration or resend`, async () => {
+ const calls = [], h = await realRig({request: async (url, options) => {calls.push({url, options}); return {ok: false, status, json: async () => ({error: code})};}});
+ const run = h.ctx.liveTransaction('redeem', redeemPayload); await flush();
+ try {
+   assert.equal(h.bus.pending().length, 0, 'explicit admission refusal has no terminal push to wait for');
+   assert.equal(h.realClient.pending.expired, undefined, 'refusal is not a transport deadline');
+   assert.equal(h.realClient.pending.body.commandId, 'real-gacha');
+   assert.equal(h.ctx.busy, false); assert.match(h.ctx.transactionMessage, /未受理/);
+   assert.equal(calls.length, 1, 'received HTTP refusal never resends'); assert.equal(h.requests.length, 0, 'no automatic GET');
+   assert.equal(h.timers.size, 0, 'refused observer releases its deadline'); await within(run);
+ } finally {h.abort(); await run;}
+});
+
+for (const deadlineFirst of [false, true]) test(`fix9 actual gacha exhausted acceptance keeps original push observer (${deadlineFirst ? 'deadline first' : 'exhaustion first'})`, async () => {
+ const clock = acceptanceClock(), calls = [];
+ const h = await realRig({submitOptions: {...clock, random: () => 0.4}, request: async (url, options) => {calls.push({url, options}); throw new TypeError('connection lost');}});
+ const projection = JSON.stringify(h.ctx.liveEntry.native);
+ let finished = false; const run = h.ctx.liveTransaction('redeem', redeemPayload); void run.then(() => {finished = true;}); await flush();
+ try {
+   if (deadlineFirst) {h.fire(); await flush();}
+   assert.equal(clock.fire(), 300); await flush(); assert.equal(clock.fire(), 600); await flush();
+   assert.equal(calls.length, 3); assert.ok(calls.every(call => call.options.body === calls[0].options.body));
+   assert.equal(JSON.parse(calls[0].options.body).commandId, 'real-gacha');
+   assert.equal(h.ctx.busy, false); assert.match(h.ctx.transactionMessage, /結果未定/);
+   if (!deadlineFirst) {h.fire(); await flush(); assert.match(h.ctx.transactionMessage, /結果未定/, 'later observer deadline cannot erase exhausted acceptance feedback');}
+   assert.equal(finished, false); assert.equal(h.bus.pending().length, 1, 'original observer remains until Native terminal');
+   assert.equal(h.realClient.pending.body.commandId, 'real-gacha'); assert.equal(h.realClient.pending.expired, true);
+   assert.equal(JSON.stringify(h.ctx.liveEntry.native), projection, 'no rollback or invented projection');
+   assert.equal(h.requests.length, 0); assert.equal(h.reveals.length, 0); assert.equal(clock.timers.size, 0);
+   h.bus.deliver({command: h.terminal()}); await within(run);
+   assert.equal(h.realClient.pending, null); assert.equal(h.bus.pending().length, 0); assert.equal(h.timers.size, 0);
+   assert.equal(h.requests.length, 0, 'late terminal never GETs'); assert.equal(h.reveals.length, 0, 'late terminal never reveals');
+   assert.equal(JSON.stringify(h.ctx.liveEntry.native), projection); assert.equal(calls.length, 3);
+ } finally {h.abort(); await run;}
 });
 
 test('RV67 original command push must settle while POST response is stalled',async()=>{

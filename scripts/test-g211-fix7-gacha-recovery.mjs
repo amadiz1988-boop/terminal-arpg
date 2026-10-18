@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import * as gacha from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import {readJson} from '../ops/ro-stack/dashboard/http-read.mjs';
+import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
 import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 const source = readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js', import.meta.url), 'utf8');
 const flush = async () => {for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));};
@@ -24,7 +25,7 @@ function rig({page = 'gacha', request, pending = false, live = true} = {}) {
   const storage = {getItem: k => values.get(k), setItem: (k,v) => values.set(k,v), removeItem: k => values.delete(k)};
   const getNode = s => {if (!nodes.has(s)) nodes.set(s, node()); return nodes.get(s);};
   const ctx = {...gacha, AbortController, URLSearchParams, location: {pathname: live ? '/live.html' : '/index.html', search: '?page=' + page}, localStorage: storage,
-    commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT, innerWidth: 1280, innerHeight: 720,
+    commandAdmissionRefused, commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT, innerWidth: 1280, innerHeight: 720,
     createGachaClient: options => gacha.createGachaClient({...options, storage, request: (...args) => ctx.fetch(...args)}),
     readJson: (fetcher, url, options) => readJson(fetcher, url, {...options, setTimer: (fn, ms) => {timers.set(++timerId, {fn, ms}); return timerId;}, clearTimer: id => timers.delete(id)}),
     document: {querySelector: getNode, querySelectorAll: () => tabs, createElement: tag => node(tag), body: node(), documentElement: node(), addEventListener() {}},

@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
 import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
+import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
 import { readGachaEntry, gachaHubLive } from '../ops/ro-stack/gacha-media.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
@@ -414,7 +415,7 @@ function appHarness(client, liveEntry) {
     ${part('const canTransact =', 'const save =')}
     ${part('async function settleLive(', 'function renderPages()')}
     return { liveTransaction, queryPending, pendingControls, canTransact, message: () => transactionMessage };
-  })()`, { LIVE: true, liveEntry, client, redeemSnapshot: null, Object, JSON, setTimeout, gachaHub: { onHub: () => true, recovery: () => null }, page: 'gacha', AbortController, addEventListener() {}, commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT, waitPastDeadline, commandResults: () => null, StateDelta: globalThis.StateDelta,
+  })()`, { LIVE: true, liveEntry, client, redeemSnapshot: null, Object, JSON, setTimeout, gachaHub: { onHub: () => true, recovery: () => null }, page: 'gacha', AbortController, addEventListener() {}, commandAdmissionRefused, commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT, waitPastDeadline, commandResults: () => null, StateDelta: globalThis.StateDelta,
     refreshEntry: async () => true, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) });
 }
 const pageEntry = () => ({ available: true, accountId: account.accountId, charId: account.characterId,

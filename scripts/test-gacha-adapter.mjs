@@ -11,6 +11,7 @@ import { readGachaEntry } from '../ops/ro-stack/gacha-media.mjs';
 import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import { waitPastDeadline } from '../ops/ro-stack/dashboard/command-wait.mjs';
 import { readJson } from '../ops/ro-stack/dashboard/http-read.mjs';
+import { commandAdmissionRefused } from '../ops/ro-stack/dashboard/command-post.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
 
 const account = { accountId: 2000001, characterId: 150001 };
@@ -220,7 +221,7 @@ test('real page settles a draw only after refresh, updates wallet, reveals Nativ
   const scope=source.slice(source.indexOf('let liveScope'),source.indexOf('async function refreshEntry('));
   const page=runInNewContext(`(() => {let busy=false,revealOpen=false,transactionMessage='';${scope}${code};return {liveTransaction,queryPending,message:() => transactionMessage,busy:() => busy};})()`,{
     client,liveEntry:e,redeemSnapshot:null,refreshEntry:async () => {refreshes++;e.native={...finalSnapshot(r),wallet:{balance:r.currencyAfter}};return true;},
-    page:'gacha',AbortController,addEventListener(){},commandOutcome,isTerminalOutcome,COMMAND_OUTCOME_TEXT,waitPastDeadline,commandResults:()=>null,
+    page:'gacha',AbortController,addEventListener(){},commandAdmissionRefused,commandOutcome,isTerminalOutcome,COMMAND_OUTCOME_TEXT,waitPastDeadline,commandResults:()=>null,
     canRetryPending:()=>true,canTransact:()=>true,StateDelta:globalThis.StateDelta,
     wallet:() => walletUpdates++,renderPages(){},pools:{machines:{refine:{label:'精鍊',prizes:[{id:6635,n:'鐵匠的祝福'}]}}},
     GachaReveal:class {constructor(value){reveals.push(value);}},Object,setTimeout,
