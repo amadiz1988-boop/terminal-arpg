@@ -5067,11 +5067,22 @@ const PLAYER_REFUSAL_CODES = new Set([
   'revision_conflict', 'farm_activation_settling', 'task_already_active', 'agent_quarantined', 'not_resident', 'nothing_to_stop',
   'LEVEL_TOO_LOW', 'INSUFFICIENT_ZENY', 'PLAYER_STATE_UNAVAILABLE', 'ALREADY_ON_TARGET_MAP', 'FARM_MAP_NOT_ELIGIBLE',
   'MANUAL_TRAVEL_STOP_UNCONFIRMED', 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT',
+  // W2 fix21 (整合預演 r4 M1): every other reason a command route marks admission:'refused' (the services, the hunt start). A refused code
+  // the page cannot read shows the generic line; scripts/test-w2-fix21-refused-codes-reach.mjs scans the source so a new one cannot be missed.
+  'stale_revision', 'KAFRA_SELECTION_STALE', 'MERCHANT_SELECTION_STALE', 'REFINE_SELECTION_STALE', 'CARD_SYNTHESIS_SELECTION_STALE',
+  'KAFRA_INTENT_INVALID', 'JOB_CHANGE_INTENT_INVALID', 'SERVICE_ENTRY_INTENT_INVALID', 'KAFRA_SCHEMA_UNAVAILABLE', 'KAFRA_READBACK_STALE',
+  'MERCHANT_CATALOG_UNAVAILABLE', 'MERCHANT_SCHEMA_UNAVAILABLE', 'MERCHANT_CATALOG_INVALID', 'HUB_SAVE_REQUIRED',
+  'SERVER_AGENT_IDLE_REQUIRED', 'SAVED_TOWN_REQUIRES_PRESENCE', 'character_required', 'agent_position_unavailable',
+  'farm_target_unresolved', 'farm_map_not_farmable', 'farm_map_not_released', 'farm_relocation_in_progress', 'ownership_conflict',
+  'agent_not_owner', 'invalid_transition',
 ]);
+// The same list for a 503 (a refusal the player can retry shortly): only these two refused sites answer 503 with a code.
+const PLAYER_UNAVAILABLE_CODES = new Set(['agent_position_unavailable', 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE']);
 // The code is the message's first word: INSUFFICIENT_ZENY carries "required=… current=…" after it, which stays off the wire.
 function playerRefusalCode(error, status) {
   const code = String(error?.message ?? '').split(' ', 1)[0];
-  return status >= 400 && status < 500 && PLAYER_REFUSAL_CODES.has(code) ? { code } : {};
+  const listed = status >= 400 && status < 500 ? PLAYER_REFUSAL_CODES.has(code) : status === 503 && PLAYER_UNAVAILABLE_CODES.has(code);
+  return listed ? { code } : {};
 }
 // END PLAYER_REFUSAL_CODES
 function publicErrorMessage(error) {
@@ -5105,6 +5116,9 @@ function publicErrorMessage(error) {
     '每個帳號只能刪除角色一次',
     '刪除角色需要同時綁定',
     '無效的道具操作',
+    '卡片或裝備狀態不符',
+    '系統狀態暫時無法讀取，已停止操作以保護角色',
+    '無效的技能',
     '遊戲伺服器尚未同步此道具',
     '此道具無法使用',
     '此裝備目前',

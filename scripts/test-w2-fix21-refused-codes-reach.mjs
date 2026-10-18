@@ -35,7 +35,10 @@ test('M1：標 refused 的中文句子本身就是白話，必須能原樣送到
 
 test('M1：卡普拉／商人／精煉／合成的過期選擇與 stale_revision 在清單裡（r4 的四條）', () => {
   for (const code of ['KAFRA_SELECTION_STALE', 'MERCHANT_SELECTION_STALE', 'REFINE_SELECTION_STALE', 'CARD_SYNTHESIS_SELECTION_STALE', 'stale_revision']) {
-    assert.deepEqual(body(new HttpError(409, code), 409), { error: '伺服器操作失敗', code }, code);
+    const wire = body(new HttpError(409, code), 409);
+    assert.equal(wire.code, code, code);
+    // stale_revision is also an allowed public message (the page must show the sentence for the code, not this text)
+    assert.ok(wire.error === '伺服器操作失敗' || wire.error === code, JSON.stringify(wire));
   }
 });
 
