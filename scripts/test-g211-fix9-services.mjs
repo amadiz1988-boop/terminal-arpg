@@ -8,6 +8,7 @@ import {MerchantController} from '../ops/ro-stack/dashboard/merchant-ui.mjs';
 import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
 import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-session.mjs';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
+import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
 import {snapshot as kafraSnapshot} from './kafra-test-data.mjs';
 import {refineSnapshot} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {input as refineInput} from './fixtures/refine.mjs';
@@ -71,6 +72,28 @@ for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController]
     }finally{c.detach();await flush();}
   });
 }
+test('auction outer liveWork ignores late success/catch/finally after its UI scope ended',async()=>{
+  const source=readFileSync(new URL('../ops/ro-stack/dashboard/poc/auction-v1/app.js',import.meta.url),'utf8');
+  const start=source.indexOf('async function liveWork('),end=source.indexOf('const liveInventory',start),late=deferred(),scope=new AbortController(),effects=[];
+  const context={LIVE:{scope:()=>({signal:scope.signal,abort:()=>scope.abort()}),isCurrent:()=>!scope.signal.aborted,showResult:()=>effects.push('result'),message:x=>x},S:{tab:'mail'},liveView:0,
+    document:{activeElement:{id:'q',selectionStart:1},getElementById:()=>({focus:()=>effects.push('focus'),setSelectionRange:()=>{}})},
+    liveApply:()=>effects.push('apply'),closeSheet:()=>effects.push('close'),render:()=>effects.push('render'),toast:()=>effects.push('toast')};
+  runInNewContext(source.slice(start,end),context);
+  const button={disabled:false,classList:{contains:()=>false,add:()=>{},remove:()=>effects.push('finally')}};
+  const work=context.liveWork(button,()=>late.promise);scope.abort();late.resolve({state:'CONFIRMED'});await work;
+  assert.deepEqual(effects,[],'late outer consumer must not render, close, show result, focus or release another scope');
+});
+test('mail panel detach suppresses pending load and out-of-scope result feedback',async()=>{
+  const savedDocument=globalThis.document,late=deferred();let callback;
+  class Element{constructor(){this.children=[];this.textContent='';}append(...nodes){this.children.push(...nodes);}replaceChildren(){this.children=[];}querySelector(selector){return this.children.find(n=>n.className===selector.slice(1))??null;}}
+  globalThis.document={createElement:()=>new Element()};const host=new Element();
+  const client={raw:auctionSnapshot(),setUpdate:fn=>{callback=fn;},refresh:()=>late.promise,detach(){}};
+  try{const panel=createMailPanel({host,client});assert.equal(typeof panel.detach,'function','owner/close needs explicit panel invalidation');
+    const pending=panel.load();panel.detach();const children=host.children.slice(),status=host.querySelector('.mail-status')?.textContent;
+    callback({state:'UNCERTAIN'});late.resolve(client.raw);await pending;
+    assert.deepEqual(host.children,children);assert.equal(host.querySelector('.mail-status')?.textContent,status);
+  }finally{late.resolve(client.raw);await flush();globalThis.document=savedDocument;}
+});
 function auctionSnapshot(){return{accountId:8,charId:7,name:'測試角色',map:'g8l_hub',consistent:true,revision:20,items:{},market:[],myListings:[],orders:[],myOrders:[],inventory:[],attachments:[],mail:[],watches:[],watchListings:[],watchOrders:[],mailSummary:[{count:0,unread:0,unclaimed:0}],capabilities:{textMail:false}};}
 for(const action of['service_mail_claim','auction_cancel'])test(`${action}: auction observer runs before held POST and late response is inert`,async()=>{
   const saved=globalThis.StateDelta,b=busRig(),s=storage(),late=deferred(),events=[],calls=[];let body;
