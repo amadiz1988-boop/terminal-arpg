@@ -91,3 +91,8 @@ test('control: first attempt answered HTTP 429 stays a proven admission refusal'
     {method: 'POST', body: JSON.stringify({commandId: id}), ...instantBackoff()}).then(() => null, e => e);
   assert.ok(error); assert.notEqual(error.acceptanceUnknown, true); assert.equal(commandAdmissionRefused(error), true);
 });
+
+for (const status of [400,401,403,404,422,429]) test(`non-JSON HTTP ${status} is not a proven command admission refusal`, async () => {
+ const {commandAdmissionRefused}=await postModule();
+ assert.equal(commandAdmissionRefused({status,code:'NON_JSON_RESPONSE'}),false);
+});

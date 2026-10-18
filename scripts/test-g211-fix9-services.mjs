@@ -207,3 +207,57 @@ for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController]
       assert.deepEqual(Array.from(b.bus.pending()),[]);
     }finally{c.detach();late.resolve(reply({}));await flush();globalThis.fetch=savedFetch;}
   });
+
+for(const status of [400,422,429])test(`auction first-attempt HTTP ${status} refusal is surfaced, not swallowed by observer cancellation`,async()=>{
+  const savedBus=globalThis.StateDelta,b=busRig(),s=storage(),calls=[];globalThis.StateDelta={commands:b.bus};
+  const client=createAuctionClient({storage:s,uuid:()=>id,fetcher:async(url,options={})=>{calls.push({url,options});return options.method==='POST'?reply({code:'SERVICE_ENTRY_BUSY',error:'refused'},status):reply(auctionSnapshot());}});
+  try{await client.refresh();const work=tracked(client.command('auction_cancel',{listingId:1,listingVersion:1}));await flush();
+    assert.equal(work.done,true);assert.equal(work.error?.status,status,'a real admission refusal must reach outer feedback');
+    assert.equal(client.pending,null);assert.equal(client.following,false);assert.equal(calls.length,2);
+  }finally{client.detach();await flush();globalThis.StateDelta=savedBus;}
+});
+for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController],['refine',RefineController],['card',CardSynthesisController]])
+  test(`${name}: real wrapper preserves unknown acceptance across a resend HTTP 429`,async t=>{
+    t.mock.timers.enable({apis:['setTimeout']});const savedFetch=globalThis.fetch,b=busRig(),s=storage(),posts=[],errors=[];let snapshot;
+    globalThis.fetch=async(_url,options={})=>{if(options.method!=='POST')return reply(snapshot);posts.push(options.body);
+      if(posts.length===1)throw new TypeError('lost first acceptance body');return reply({code:'SERVICE_ENTRY_BUSY',error:'busy'},429);};
+    const c=new Ctor({storage:s,results:b.bus,newId:()=>id}),real=c.request;
+    c.request=async(...args)=>{try{return await real(...args);}catch(error){errors.push(error);throw error;}};
+    try{const configured=setup(name,c);snapshot=configured.snapshot;const work=tracked(configured.submit());await flush();assert.equal(posts.length,1);
+      t.mock.timers.tick(500);await flush();assert.equal(posts.length,2);assert.equal(posts[1],posts[0]);
+      assert.equal(errors.find(error=>error.status===429)?.acceptanceUnknown,true,'wrapper must not discard shared helper metadata');
+      assert.equal(work.done,true);assert.equal(c.state,'UNCERTAIN');assert.equal(c.pending.commandId,id);assert.deepEqual(Array.from(b.bus.pending()),[id]);
+      b.bus.deliver({command:{commandId:id,charId:7,action:JSON.parse(posts[0]).action,status:'REJECTED',reasonCode:'FINAL_NATIVE'}});await flush();assert.equal(c.pending,null);
+    }finally{c.detach();await flush();globalThis.fetch=savedFetch;}
+  });
+test('auction real wrapper preserves original observer after unknown acceptance then resend HTTP 429',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});const savedBus=globalThis.StateDelta,b=busRig(),s=storage(),posts=[],updates=[];globalThis.StateDelta={commands:b.bus};
+  const client=createAuctionClient({storage:s,uuid:()=>id,update:r=>updates.push(r),fetcher:async(_url,options={})=>{
+    if(options.method!=='POST')return reply(auctionSnapshot());posts.push(options.body);
+    if(posts.length===1)throw new TypeError('lost first acceptance body');return reply({code:'SERVICE_ENTRY_BUSY',error:'busy'},429);}});
+  try{await client.refresh();const work=tracked(client.command('auction_cancel',{listingId:1,listingVersion:1}));await flush();assert.equal(posts.length,1);
+    t.mock.timers.tick(500);await flush();assert.equal(posts.length,2);assert.equal(posts[1],posts[0]);
+    assert.equal(work.done,true);assert.equal(work.error,undefined);assert.equal(work.value?.state,'UNCERTAIN');assert.equal(client.pending.commandId,id);assert.deepEqual(Array.from(b.bus.pending()),[id]);
+    b.bus.deliver({command:{commandId:id,charId:7,action:'auction_cancel',status:'REJECTED',reasonCode:'FINAL_NATIVE'}});await flush();assert.equal(client.pending,null);assert.equal(updates.at(-1).state,'REJECTED');
+  }finally{client.detach();await flush();globalThis.StateDelta=savedBus;}
+});
+function outerWorkRig(){
+  const source=readFileSync(new URL('../ops/ro-stack/dashboard/poc/auction-v1/app.js',import.meta.url),'utf8');
+  const start=source.indexOf('async function liveWork('),end=source.indexOf('const liveInventory',start),effects=[];let token='old-token',valid=true;
+  const context={stateWriter:{token:()=>token,isCurrent:()=>valid},LIVE:{scope:()=>globalThis.CommandTracking.scope(),isCurrent:()=>true,showResult:()=>effects.push('result'),message:x=>x},S:{tab:'mail'},liveView:0,
+    document:{activeElement:{id:'q',selectionStart:1},getElementById:()=>({focus:()=>effects.push('focus'),setSelectionRange(){}})},
+    liveApply:()=>effects.push('apply'),closeSheet:()=>effects.push('close'),render:()=>effects.push('render'),toast:()=>effects.push('toast')};
+  runInNewContext(source.slice(start,end),context);
+  return{effects,run:work=>context.liveWork({disabled:false,classList:{contains:()=>false,add(){},remove:()=>effects.push('finally')}},work),
+    replace(mode){if(mode==='identity')context.stateWriter={token:()=>token,isCurrent:()=>true};else if(mode==='token')token='new-token';else valid=false;}};
+}
+for(const mode of ['identity','token','inactive'])for(const phase of ['inner-null','late-rejection'])
+  test(`auction outer liveWork silent writer ${mode} ${phase} cannot release buttons, focus or report stale failure`,async()=>{
+    const h=outerWorkRig(),late=deferred(),work=h.run(()=>late.promise);h.replace(mode);
+    if(phase==='inner-null')late.resolve(null);else late.reject(new Error('stale acceptance error'));
+    await work;assert.deepEqual(h.effects,[],'outer catch/finally must share the writer lifetime, not only the inner client');
+  });
+test('auction outer liveWork global cancellation suppresses late success with otherwise current writer',async()=>{
+  const h=outerWorkRig(),late=deferred(),work=h.run(()=>late.promise);globalThis.CommandTracking.cancelAll();late.resolve({state:'CONFIRMED'});await work;
+  assert.deepEqual(h.effects,[]);
+});
