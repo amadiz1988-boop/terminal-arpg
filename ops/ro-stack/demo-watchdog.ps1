@@ -99,7 +99,7 @@ if($Action -eq 'start') {
   exit 0
 }
 
-if($TestSeam){ . $TestSeam }
+if($TestSeam){ if($env:ITEMDB_WATCHDOG_TEST_SEAM -cne '1'){ throw 'WATCHDOG_TEST_SEAM_DISABLED' }; . $TestSeam }
 $watchdogRound=0
 $roFailureCount=0
 $lastRoCheck=[DateTimeOffset]::MinValue
