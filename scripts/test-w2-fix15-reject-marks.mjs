@@ -122,6 +122,8 @@ function teleport(overrides = {}) {
     releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     nativeSupplyPolicyCommandEnabled: false, playerWorldMapAvailability: async () => ({ maps: [], towns: [] }),
+    // fix17: the cooldown / level / Zeny verdict is one shared function (also run before the fence by the manual press)
+    worldMapSelectionRefusal: runInNewContext(section('function worldMapSelectionRefusal(', '\n// W2 fix17 (review15 B1, layer 1)') + '\nworldMapSelectionRefusal', { HttpError }),
     FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'p' }, mapRoutingIndex: { maps: {} }, Date, String, Number, ...overrides };
   return runInNewContext(section('async function queuePlayerWorldMapTeleport(', '\n// G8L-211 W-RELOC: a town / World Tree teleport pending') + '\nqueuePlayerWorldMapTeleport', context);
 }
@@ -185,12 +187,15 @@ function manual({ stepCommand = () => null, teleportThrows = null, controller = 
       if (found) return found;
       throw Object.assign(new Error('command_not_found'), { statusCode: 404 });
     },
-    readCharacterControllerStatus: async () => controller ?? { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE' },
+    readCharacterControllerStatus: async () => controller ?? { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'prontera' } },
     readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE' }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
     waitForResetCommand: async () => ({ status: 'CONFIRMED' }), queueOwnershipCommand: async () => ({ commandId: id() }),
     queuePlayerWorldMapTeleport: async () => { throw teleportThrows(); },
-    Date, Promise, Number, String, Array, Object, Set, Map,
+    // fix17: the read-only refusals run before the fence; nothing here refuses, so these tests still exercise the post-fence claim
+    playerWorldMapAvailability: async () => ({ maps: [{ map: 'prt_fild08', buttonState: 'AVAILABLE' }], towns: [{ map: 'prontera', buttonState: 'AVAILABLE' }] }),
+    nativeSupplyPolicyCommandEnabled: false, readFarmMapSupplyPreflight: async () => ({ allowed: true }),
+    Date, Promise, Number, String, Array, Object, Set, Map, Boolean,
   };
   const run = runInNewContext(section('function teleportStepCommand(', '\nasync function queuePlayerWorldMapTeleport(') + '\nqueueManualRainbowIntentOnce', context);
   return { run, store, cleared, pendingRelocations };
