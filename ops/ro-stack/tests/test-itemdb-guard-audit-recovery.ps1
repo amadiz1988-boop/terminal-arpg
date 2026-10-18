@@ -162,6 +162,56 @@ try{
       }
     }
   }
+  Case 'public audit read serializes with writer without changing files' {
+    $f=New-AuditFixture 0;$before=Snapshot-AuditFiles $f.runtime
+    $original=${function:Enter-ItemDbStateWriter};$script:readEnter=$original;$script:readLocks=0
+    try{
+      function Enter-ItemDbStateWriter {param($Runtime);$script:readLocks++;& $script:readEnter -Runtime $Runtime}
+      $chain=Read-MapItemDbAuditChain -Runtime $f.runtime
+      Require ($script:readLocks -eq 1 -and $chain.seq -eq $f.seq) 'public reader did not serialize snapshot with writer'
+      Require ((Snapshot-AuditFiles $f.runtime) -ceq $before) 'serialized reader wrote files'
+    }finally{Set-Item Function:Enter-ItemDbStateWriter -Value $original}
+  }
+  foreach($after in @($false,$true)){
+    Case ('recovery itself interrupted '+$(if($after){'after'}else{'before'})+' retained write') {
+      $f=New-AuditFixture 4
+      Interrupt-AuditStep $f 'itemdb-audit.jsonl' $false
+      Interrupt-AuditStep $f 'itemdb-audit.2.jsonl' $after
+      Verify-AuditCut $f $true
+    }
+  }
+  Case 'staging cleanup removes only exact unpublished audit temp names' {
+    $f=New-AuditFixture 0
+    $orphan=Join-Path $f.runtime ('itemdb-audit.rotation.pending.'+('a'*32)+'.pending')
+    $activeOrphan=Join-Path $f.runtime ('itemdb-audit.jsonl.'+('b'*32)+'.pending')
+    $other=Join-Path $f.runtime 'itemdb-audit.rotation.pending.keep.pending'
+    foreach($path in @($orphan,$activeOrphan,$other)){[IO.File]::WriteAllText($path,'unpublished')}
+    Write-MapItemDbAudit -Runtime $f.runtime -Action 'CLEAN_STAGING'|Out-Null
+    Require (-not [IO.File]::Exists($orphan) -and -not [IO.File]::Exists($activeOrphan)) 'exact audit staging orphan not cleaned'
+    Require ([IO.File]::ReadAllText($other) -ceq 'unpublished') 'unrelated staging file deleted'
+  }
+  foreach($kind in @('schema','head','base64','link','utf8','file_bound')){
+    Case ('journal validation rejects '+$kind) {
+      $f=New-AuditFixture 0
+      Interrupt-AuditStep $f 'itemdb-audit.jsonl' $false
+      $path=Join-Path $f.runtime 'itemdb-audit.rotation.pending'
+      $j=ConvertFrom-Json ([IO.File]::ReadAllText($path))
+      switch($kind){
+        schema {$j.schema='unknown'}
+        head {$j.head_sha256='F'*64}
+        base64 {$j.files[0]='not-base64!'}
+        link {$text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($j.files[0]));$text=$text.Replace('"prev_sha256":"','"prev_sha256":"F');$j.files[0]=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text))}
+        utf8 {$j.files[0]=[Convert]::ToBase64String([byte[]]@(255,10))}
+        file_bound {$j.files[0]='A'*1398108}
+      }
+      [IO.File]::WriteAllText($path,(ConvertTo-Json -InputObject $j -Depth 8 -Compress),[Text.UTF8Encoding]::new($false))
+      $before=Snapshot-AuditFiles $f.runtime;$readFailed=$false;$writeFailed=$false
+      try{Read-MapItemDbAuditChain -Runtime $f.runtime|Out-Null}catch{$readFailed=$_.Exception.Message -like 'AUDIT_UNREADABLE:*'}
+      try{Write-MapItemDbAudit -Runtime $f.runtime -Action 'MUST_NOT_WRITE'|Out-Null}catch{$writeFailed=$_.Exception.Message -like 'AUDIT_UNREADABLE:*'}
+      Require ($readFailed -and $writeFailed) ('invalid journal accepted: '+$kind)
+      Require ((Snapshot-AuditFiles $f.runtime) -ceq $before) 'journal validation changed files'
+    }
+  }
   Case 'invalid journal is fail closed for reads and explicit append' {
     $f=New-AuditFixture 0
     $path=Join-Path $f.runtime 'itemdb-audit.rotation.pending'
