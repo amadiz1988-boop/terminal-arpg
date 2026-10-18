@@ -11,7 +11,7 @@ import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dashboardSource, refusedCodes, refusedSentences, refusedSites, unaccountedDynamicSites, MANUAL_PATH_FUNCTIONS, edgeBody } from './lib/w2-refused-codes.mjs';
+import { dashboardSource, refusedCodes, refusedSentences, refusedSites, unaccountedDynamicSites, MANUAL_PATH_FUNCTIONS, edgeBody, constructorCalls } from './lib/w2-refused-codes.mjs';
 
 class HttpError extends Error { constructor(statusCode, message, retryAfter = 0, publicCode = '') { super(message); Object.assign(this, { statusCode, retryAfter, publicCode }); } }
 const { body, publicErrorMessage } = edgeBody(HttpError, codedErrorBody);
@@ -142,6 +142,7 @@ test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳�
       'gacha：fail() 新的字面碼（review22 G1）': ['GACHA_SRC', /(  if \(!entry\.onHub\) fail\(409, 'GACHA_WORLD_TREE_REQUIRED', 'refused'\);)/, "$1\n  if (entry.y) fail(409, 'FIX23_GACHA_LITERAL', 'refused');"],
       'item-action-admission：屬性標記的新碼（review22 I1）': ['ITEM_ACTION_SRC', /(      const full = new HttpError\(503, 'ITEM_ACTION_ADMISSION_CAPACITY', 0, 'ITEM_ACTION_ADMISSION_CAPACITY'\);)/, "      const other = new HttpError(409, 'FIX23_ITEM_ASSIGN', 0, '');\n      other.admission = 'refused';\n$1"],
       'item-action-admission：屬性標記但前面沒有建構式': ['ITEM_ACTION_SRC', /(      if \(!options\.resend\) full\.admission = 'refused';)/, "      someError.admission = 'refused';\n$1"],
+      'dashboard：claimManualRefusal 以外的屬性標記': ['DASH', /(function claimManualRefusal\()/, "function fix23OtherMark(error) { error.admission = 'refused'; }\n$1"],
       'dashboard：JSON 本體的 error 是變數': ['DASH', /(return json\(response, 409, \{ error: 'SERVER_AGENT_REQUIRED', admission: 'refused' \}\);)/, "$1\n        return json(response, 409, { error: someVariableCode, admission: 'refused' });"],
     };
     // control: the unmutated sources pass the same child run, so a red child below is caused by the mutation alone
@@ -161,4 +162,10 @@ test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳�
 ${result.stdout.slice(-600)}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('fix23 M-2：呼叫解析器只認真正的呼叫（prefail( 與 x.fail( 不算），括號平衡、變數訊息取整個運算式', () => {
+  assert.deepEqual(constructorCalls("prefail(409, 'A', 'refused'); x.fail(409, 'B', 'refused');", 'fail('), []);
+  const [call] = constructorCalls("  fail(409, (n === 10 ? q?.a : q?.b) || 'C', 'refused');", 'fail(');
+  assert.deepEqual(call.args, ['409', "(n === 10 ? q?.a : q?.b) || 'C'", "'refused'"]);
 });
