@@ -185,12 +185,15 @@ function manual({ stepCommand = () => null, teleportThrows = null, controller = 
       if (found) return found;
       throw Object.assign(new Error('command_not_found'), { statusCode: 404 });
     },
-    readCharacterControllerStatus: async () => controller ?? { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE' },
+    readCharacterControllerStatus: async () => controller ?? { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'prontera' } },
     readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE' }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
     waitForResetCommand: async () => ({ status: 'CONFIRMED' }), queueOwnershipCommand: async () => ({ commandId: id() }),
     queuePlayerWorldMapTeleport: async () => { throw teleportThrows(); },
-    Date, Promise, Number, String, Array, Object, Set, Map,
+    // fix17: the read-only refusals run before the fence; nothing here refuses, so these tests still exercise the post-fence claim
+    playerWorldMapAvailability: async () => ({ maps: [{ map: 'prt_fild08', buttonState: 'AVAILABLE' }], towns: [{ map: 'prontera', buttonState: 'AVAILABLE' }] }),
+    nativeSupplyPolicyCommandEnabled: false, readFarmMapSupplyPreflight: async () => ({ allowed: true }),
+    Date, Promise, Number, String, Array, Object, Set, Map, Boolean,
   };
   const run = runInNewContext(section('function teleportStepCommand(', '\nasync function queuePlayerWorldMapTeleport(') + '\nqueueManualRainbowIntentOnce', context);
   return { run, store, cleared, pendingRelocations };

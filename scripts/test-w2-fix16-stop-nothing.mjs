@@ -58,7 +58,7 @@ function edge() {
 
 // The production stop path (queueCanaryAutomation) over the REAL farm-operation lifecycle and a REAL marker file; everything it
 // would reach out to (SQL, Native waits, ownership) is a spy, so "0 SQL" and "marker not written" are measured, not assumed.
-function rig({ farmingAfter = false } = {}) {
+function rig({ farmingAfter = false, recoveryReady = true } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fix16-'));
   const markerPath = join(dir, 'relocation-pending.json');
   const spy = { sql: 0, queued: [], waits: 0, reads: 0 };
@@ -70,6 +70,8 @@ function rig({ farmingAfter = false } = {}) {
   const context = {
     HttpError, W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' }, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     farmOperations, ...state, String, Number, Date,
+    // fix17: the explicit "relocation memory is authoritative" flag; the stop decision reads it
+    relocationRecovery: { ready: () => recoveryReady },
     sql: async () => { spy.sql++; return ''; },
     readPersistedRelocation: async () => null,
     persistedRelocationPath: () => markerPath,
@@ -197,4 +199,37 @@ test('fix16 (5): 接線 — dashboard 把 start_farm 的終態接到 settleActiv
   assert.match(stop, /nothing_to_stop/, '先判斷再寫入');
   assert.match(stop, /pendingStart\(charId\)/);
   assert.match(stop, /farmOperations\.busy\(charId\)/);
+});
+
+
+// ---- fix17 (DECISIONS 2026-10-19「fix16 重啟空窗」): 重啟後、recovery 完成前記憶體不是權威，不能判「沒有進行中的掛機」 ----------------------
+test('fix17 (ready 前): recovery 還沒完成時按停止 → 不得回 nothing_to_stop／refused，照原流程寫取消標記（結果未定）', async () => {
+  const h = rig({ recoveryReady: false });
+  try {
+    const out = await h.stop();
+    assert.notEqual(out.payload?.code, 'nothing_to_stop', JSON.stringify(out.payload));
+    assert.equal(out.payload?.admission, undefined, JSON.stringify(out.payload));
+    assert.notEqual(out.admissionVerdict, 'refused');
+    assert.equal(h.markerWritten(), true, 'ready 之前一律走原流程（寫取消標記）');
+  } finally { h.done(); }
+});
+
+test('fix17 (ready 後): 旗標打開後同樣的情況回到 refused、0 寫入、0 SQL', async () => {
+  const h = rig({ recoveryReady: true });
+  try {
+    const out = await h.stop();
+    assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+    assert.equal(out.payload.code, 'nothing_to_stop');
+    assert.equal(h.markerWritten(), false);
+    assert.equal(h.spy.sql, 0);
+  } finally { h.done(); }
+});
+
+test('fix17 (接線): dashboard 有明確的 ready 旗標，停止判斷要求 ready，且只在一處打開（伺服器開始接受請求時）', () => {
+  const stop = section('async function queueCanaryAutomation(', 'return farmOperations.cancel(charId');
+  assert.match(stop, /relocationRecovery\.ready\(\)/, 'nothing_to_stop 之前先看旗標');
+  assert.ok(stop.indexOf('relocationRecovery.ready()') < stop.indexOf("throw new HttpError(409, 'nothing_to_stop'"), '旗標在 nothing_to_stop 判斷之內');
+  assert.match(source, /const relocationRecovery = /);
+  assert.match(source, /dashboardServer\.listen\([\s\S]*?relocationRecovery\.markReady\(\)/);
+  assert.equal(source.split('relocationRecovery.markReady()').length - 1, 1);
 });
