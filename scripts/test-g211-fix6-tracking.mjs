@@ -127,6 +127,33 @@ test('mail: null cancelled claim result cannot write into the next character pan
    assert.equal(draft.children[1].children[1].value,'unsent-new-character-draft');
  }finally{delete globalThis.document;}
 });
+test('mail: same-character navigation still publishes a claim terminal into the list',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const host=new MailElement();let resolvePost;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?new Promise(resolve=>{resolvePost=resolve;}):response(mailSnapshot())});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();host.querySelector('.mail-row').onclick();
+   host.querySelector('.mail-reader').querySelector('.primary').onclick();await flush();
+   host.querySelector('.mail-reader').children[0].onclick();
+   resolvePost(response({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'}}));await flush();
+   assert.notEqual(host.querySelector('.mail-status').textContent,'','same-character navigation cannot swallow terminal feedback');
+   assert.ok(host.querySelector('.mail-list'));assert.equal(client.pending,null);
+ }finally{delete globalThis.document;}
+});
+test('mail: a stale rejected transport cannot rerender the new character draft',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const host=new MailElement();let snapshot=mailSnapshot(),rejectPost;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?new Promise((resolve,reject)=>{rejectPost=reject;}):response(snapshot)});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();host.querySelector('.mail-row').onclick();
+   host.querySelector('.mail-reader').querySelector('.primary').onclick();await flush();
+   globalThis.CommandTracking.cancelAll();snapshot=mailSnapshot(8);await panel.load();
+   host.querySelector('.mail-toolbar').querySelector('.primary').onclick();const draft=host.querySelector('.mail-compose');
+   draft.children[1].children[1].value='unsent-after-transport-error';
+   rejectPost(Error('offline'));await flush();
+   assert.equal(host.querySelector('.mail-compose'),draft);assert.equal(host.querySelector('.mail-status').textContent,'');
+ }finally{delete globalThis.document;}
+});
 test('one continuation implementation: classic and ESM delegate to CommandTracking, with no raw consumer waits',()=>{
  assert.match(read('command-wait.mjs'),/command-tracking\.js/);
  assert.match(read('state-delta-commands.js'),/CommandTracking\.pastDeadline/);
