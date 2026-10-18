@@ -56,7 +56,8 @@ import assert from 'node:assert/strict';
 // pushed base (GhostIslandItemOptimistic.confirmSlot); previous identity: 0101e747b0931ab7b8d59978cc64624d14b22dc64242a1e962459db3badd0fa3.
 // G8L-211 W2 fix6: app scope cancellation, stat C8 observer and skill terminal-only projection (no full read). Previous identity: 18fa2fc15812e7590010f7b86ae9c953c072171252f9b2e108b51b3eadbbd723.
 // G8L-211 W2 fix9: same-ID unknown acceptance, upfront observers and owner-scoped continuation.
-export const G95_APP_SHA256 = 'fd1a512aca5b6b64b92bf23e6a323d326947fb22dda053b8d50a4b878c3f1b24';
+// G8L-211 W2 fix10: rejectAppCommand takes the refusal code from payload.code/data.code too; cache version fix10 for command-post.mjs (x-command-resend on resends only); previous identity: fd1a512aca5b6b64b92bf23e6a323d326947fb22dda053b8d50a4b878c3f1b24.
+export const G95_APP_SHA256 = 'afcf2b5beba57fc0d699cc866e5c282486049143339c0d3a6ce0396d2352c92a';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

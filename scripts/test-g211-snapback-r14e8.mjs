@@ -40,7 +40,7 @@ function clock() {
 test('A110 actual login/entry 503 starts zero retry timers or resends', async () => {
   for (const [url, method] of [['/api/account','POST'], ['/api/session?view=entry','GET']]) {
     const time = clock(); let calls = 0;
-    const context = {inventoryLoading: false, stateStreamSession: null, connectionLock: null,
+    const context = {inventoryLoading: false, stateStreamSession: null, connectionLock: null, lastState: null,
       performance, Headers, URL, AbortController, location: {href: 'http://fixture/'},
       document: {hidden: false}, StateDelta: D, loginConnectionRetry: null,
       setTimeout: time.setTimer, clearTimeout: time.clearTimer,
@@ -267,14 +267,22 @@ test('B91 missing Native inventory stays loading with no DB backfill; only Nativ
   } finally {h.close();}
 });
 test('B92 actual item action sends one POST on 409, no GET/refresh/resend, then shows failure', async () => {
-  const a = app.indexOf('  try {', app.indexOf('optimisticItemActions.set(pendingKey'));
-  const b = app.indexOf('    setItemActionNotice(', a), code = app.slice(a, b) + '\n} catch (error) { showResult(error); }';
+  // fix9: the item click observes its original id first; the POST answer (here a received 409) is one more input that
+  // rejectAppCommand turns into a REJECTED row. Run the real POST chain of the dblclick handler.
+  const a = app.indexOf("void api('/api/item-action'", app.indexOf('optimisticItemActions.set(pendingKey'));
+  const b = app.indexOf('  try {', a), code = app.slice(a, b);
+  assert.ok(a > 0 && b > a, 'item POST chain located');
   const calls = [], shown = [];
-  const context = {inventoryLoading: false, action: 'use', trackedIdentity: {binId: 1, itemKey: 'slot', inventoryIndex: 4},
-    before: {inventoryGeneration: 9}, experience: null, characterCommandMeta: () => ({}),
+  const context = {action: 'use', trackedIdentity: {binId: 1, itemKey: 'slot', inventoryIndex: 4}, identity: {binId: 1, itemKey: 'slot', inventoryIndex: 4},
+    before: {inventoryGeneration: 9}, experience: null, itemCommand: {commandId: 'c1'}, charId: 7,
+    scope: {signal: new AbortController().signal, isCurrent: () => true},
+    item: {classList: {remove() {}}}, setItemActionNotice() {},
+    StateDelta: {commands: {isTerminal: () => false, latest: () => null}},
+    deliverAppCommand() {}, rejectAppCommand: error => {shown.push(error.status); return true;},
     api: async (path, options) => {calls.push([path, options.method]); throw Object.assign(Error('stale'), {status: 409});},
-    refresh: async () => calls.push(['refresh','GET']), showResult: error => shown.push(error.status)};
-  await vm.runInNewContext(`(async () => {${code}})()`, context);
+    refresh: async () => calls.push(['refresh','GET']), setImmediate};
+  context.globalThis = context;
+  await vm.runInNewContext(`(async () => {${code}; await new Promise(resolve => setImmediate(resolve));})()`, context);
   assert.deepEqual(calls, [['/api/item-action','POST']]); assert.deepEqual(shown, [409]);
 });
 test('B93 dead live-dialog SQL function and its unused parser are deleted', () => {
