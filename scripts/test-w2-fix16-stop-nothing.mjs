@@ -67,7 +67,7 @@ function edge() {
 const IDLE = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', farmRunning: false, actions: { startFarm: true, stopFarm: false },
   actionBlockers: { stopFarm: 'nothing_to_stop' }, revision: 3, liveStatus: { fresh: true, map: 'prt_fild08' }, farmTarget: { targetMap: 'prt_fild08' } };
 const FARMING = { ...IDLE, agentMode: 'AUTO_FARM', farmRunning: true, actions: { startFarm: false, stopFarm: true }, actionBlockers: {} };
-function rig({ routeRead = null, reread = null, persisted = null, waitStatus = 'CONFIRMED', waitThrows = null, rereadThrows = null } = {}) {
+function rig({ routeRead = null, reread = null, persisted = null, waitStatus = 'CONFIRMED', waitThrows = null, rereadThrows = null, onWait = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fix19-'));
   const markerPath = join(dir, 'relocation-pending.json');
   const spy = { sql: 0, queued: [], waits: 0, reads: 0 };
@@ -83,7 +83,7 @@ function rig({ routeRead = null, reread = null, persisted = null, waitStatus = '
     readPersistedRelocation: async () => persisted,
     persistedRelocationPath: () => markerPath,
     writeJsonAtomic: async (path, value) => { writeFileSync(path, JSON.stringify(value)); },
-    waitForResetCommand: async () => { spy.waits++; if (waitThrows) throw waitThrows(); return { status: waitStatus }; },
+    waitForResetCommand: async (_account, charId, commandId) => { spy.waits++; if (waitThrows) throw waitThrows(); onWait?.(charId, commandId); return { status: waitStatus }; },
     readCharacterControllerStatus: async () => { spy.reads++; if (rereadThrows) throw rereadThrows(); return reread ?? idle; },
     getOwnershipStatus: async () => ({}),
     farmMapEligibility: () => ({ map: {}, farmable: true, farmSelectionAvailable: true }),
@@ -184,6 +184,78 @@ test('fix19 開始被拒（REJECTED／NOT_FOUND）後按停止、重讀確實待
       assert.equal(out.payload.settled, 'noop', `${waitStatus}: ${JSON.stringify(out.payload)}`);
     } finally { h.done(); }
   }
+});
+
+// ---- M-R1 (review19 PROBE-R1, fix20): 曾經開始過、早就結案的舊 activation 不是矛盾 --------------------------------------------------------
+test('fix20 M-R1 (PROBE-R1): 開始 CONFIRMED → 終態推送 settle → 現在待機 → 按停止 → noop（舊的、停止之前就結案的開始不算矛盾；也不必再讀一次舊指令列）', async () => {
+  const h = rig({ waitStatus: 'CONFIRMED' });
+  try {
+    const cmd = id();
+    await h.run(account, h.idle, { action: 'start', commandId: cmd });
+    h.farmOperations.settleActivation(CHAR, cmd); // Native confirmed it, the pushed result settled it; the farm has since ended
+    const out = await h.stop();
+    assert.equal(out.status, 202, JSON.stringify(out.payload));
+    assert.equal(out.payload.settled, 'noop', JSON.stringify(out.payload));
+    assert.equal(out.payload.message, PLAIN);
+    assert.equal(h.spy.waits, 0, '停止之前就結案的開始不必再等、再讀舊指令列');
+    assert.deepEqual(h.spy.queued, ['start_farm'], '不得排 stop_farm');
+    assert.equal(h.spy.reads, 1, '判斷用的仍是 cancel 內的重讀');
+    // PROBE-R1b: pressing stop again stays a noop and still costs no extra command-row read
+    const again = await h.stop();
+    assert.equal(again.payload.settled, 'noop', JSON.stringify(again.payload));
+    assert.equal(h.spy.waits, 0);
+  } finally { h.done(); }
+});
+
+test('fix20 M-R1b: 停止進來時開始尚未結案，等的期間才 CONFIRMED（結案推送在等待中到了）→ 重讀仍待機是矛盾，不得 noop', async () => {
+  const h = rig({ waitStatus: 'CONFIRMED', onWait: (charId, commandId) => h.farmOperations.settleActivation(charId, commandId) });
+  try {
+    await h.run(account, h.idle, { action: 'start', commandId: id() });
+    assert.equal(h.farmOperations.pendingStart(CHAR), true, '前提：停止進來時開始尚未結案');
+    const out = await h.stop();
+    notNoop(out);
+    assert.equal(h.spy.waits, 1, '尚未結案的開始照常等');
+    assert.equal(out.payload.admission, undefined);
+  } finally { h.done(); }
+});
+
+test('fix20 M-R1c: 舊的開始早已結案，但停止進來之後又冒出新的開始（activation 換了）→ 新的當作尚未結案：等它，CONFIRMED＋待機不得 noop', async () => {
+  const h = rig({ waitStatus: 'CONFIRMED' });
+  try {
+    const older = id();
+    await h.run(account, h.idle, { action: 'start', commandId: older });
+    h.farmOperations.settleActivation(CHAR, older);
+    const pending = h.run(account, h.idle, { action: 'stop', commandId: id() }).then((data) => ({ payload: data }), (error) => ({ error }));
+    h.farmOperations.recordActivation(CHAR, id()); // a different start shows up after the stop came in, before its cancel body runs
+    const out = await pending;
+    assert.equal(out.payload?.settled, undefined, JSON.stringify(out.payload ?? out.error?.message));
+    assert.equal(h.spy.waits, 1, '換掉的 activation 不是「停止之前就結案的那個」，要等');
+  } finally { h.done(); }
+});
+
+test('fix20 M-R1d: 舊的開始 A 已結案、新的開始 B 尚未結案 → 停止等 B，CONFIRMED＋待機不得 noop', async () => {
+  const h = rig({ waitStatus: 'CONFIRMED' });
+  try {
+    const a = id();
+    await h.run(account, h.idle, { action: 'start', commandId: a });
+    h.farmOperations.settleActivation(CHAR, a);
+    await h.run(account, h.idle, { action: 'start', commandId: id() });
+    const out = await h.stop();
+    notNoop(out);
+    assert.equal(h.spy.waits, 1);
+  } finally { h.done(); }
+});
+
+test('fix20 M-R1e: 變異守門——停止之前結案的舊開始，重讀為掛機仍然送 stop_farm（M1 不退步）', async () => {
+  const h = rig({ reread: FARMING });
+  try {
+    const cmd = id();
+    await h.run(account, h.idle, { action: 'start', commandId: cmd });
+    h.farmOperations.settleActivation(CHAR, cmd);
+    const out = await h.stop();
+    notNoop(out);
+    assert.deepEqual(h.spy.queued, ['start_farm', 'stop_farm']);
+  } finally { h.done(); }
 });
 
 // ---- 不確定就不帶欄位 ----------------------------------------------------------------------------------------------------
