@@ -1,3 +1,7 @@
+## 2026-10-18 14:18:00 (UTC+8) G8L-211 DEPLOY RESULT 正式機 I-46 帳密輪換 PASS
+
+restart-group＋rotate-interserver；char 新 PID 31564、map 1580；map 離線 13.91 s、char 3.78 s；四處一致、舊值失效、所有輸出洩漏 0；smoke（is_test 150111）進遊戲、傳送、掛機、KAFRA 服務 CONFIRMED。詳 RESULT-i46.md。
+
 ## 2026-10-18 14:18:00 (UTC+8) G8L-211 DEPLOY RESULT 正式機 N-NOWARP PASS
 
 map 新 PID 20552；item_db 6415/12982/9959/63＝29419、err 2（groups.yml，與換前同）；NPC 24187→20201、Warps 4149→422、unloaded 19/19；真 Native 重連 ready 後 4.8 s 自動回 full；g211-measure 雙向 10/10（換後重量 p95 正常，首輪 1280 前 2 樣本碰 stream 重開）；彩虹橋抽樣（yuno_fild09 因 Lv.73 門檻未抽）；世界樹服務 CONFIRMED（結果推送慢＝正式機尚未上 W2，既有）；站出口旁掛機 5 分鐘不出圖。詳 E:/codex-task-data/g211-deploy-nowarp-plan/deploy/RESULT-nowarp.md。
