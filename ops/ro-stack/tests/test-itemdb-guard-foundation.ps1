@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([string]$LibraryRoot=(Split-Path -Parent $PSScriptRoot),[string]$EvidencePath)
+param([string]$LibraryRoot,[string]$EvidencePath)
 $ErrorActionPreference='Stop'
+if(-not $LibraryRoot){$LibraryRoot=Split-Path -Parent $PSScriptRoot}
 $results=[Collections.Generic.List[object]]::new()
 function Require([bool]$Condition,[string]$Message){if(-not $Condition){throw $Message}}
 function Case([string]$Name,[scriptblock]$Check){
