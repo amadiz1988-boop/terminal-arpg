@@ -61,6 +61,15 @@ test('item exhausted transport uncertainty keeps projection and pending id until
 test('item stale catch/finally cannot clear a replacement owner projection',async()=>{
  const h=harness();void h.item();await flush();h.cancel();await flush();h.c.optimisticItemActions.set('slot',{newOwner:true});h.c.pendingItemCommands.add('slot');const notice=h.node('#itemNotice').textContent;h.requests[0].reject(Error('late'));await flush();assert.deepEqual(h.c.optimisticItemActions.get('slot'),{newOwner:true},'stale finally must preserve replacement projection');assert.equal(h.c.pendingItemCommands.has('slot'),true);assert.equal(h.node('#itemNotice').textContent,notice);
 });
+for(const change of ['writer','token','generation'])test(`item parent rejects silent ${change} replacement through late catch and finally`,async()=>{
+ const h=harness();let token='old',generation=1;h.c.stateWriter={token:()=>token};h.c.stateStreamSession.generation=()=>generation;
+ const work=h.item();await flush();
+ try {if(change==='writer')h.c.stateWriter={token:()=>token};else if(change==='token')token='new';else generation++;
+  h.c.optimisticItemActions.set('slot',{newOwner:true});const notice=h.node('#itemNotice').textContent;
+  h.requests[0].reject(Error('late transport'));await flush();assert.equal(h.node('#itemNotice').textContent,notice,'old owner catch cannot repaint checking feedback');
+  h.push('REJECTED');await work;assert.deepEqual(h.c.optimisticItemActions.get('slot'),{newOwner:true},'old owner finally cannot clear replacement projection');
+ }finally{h.cancel();await work;}
+});
 test('item BFCache preserves original pending/projection and resumes observation without resubmitting',async()=>{
  const h=harness();void h.item();await flush();h.emit('pagehide');await flush();assert.equal(h.c.pendingItemCommands.size,1,'pagehide is not a terminal result');assert.equal(h.c.optimisticItemActions.size,1);h.emit('pageshow',{persisted:true});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);assert.equal(h.requests.length,1);h.push('REJECTED');await flush();assert.equal(h.c.pendingItemCommands.size,0);
 });
