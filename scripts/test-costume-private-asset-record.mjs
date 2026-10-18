@@ -64,6 +64,48 @@ const relsOf = (record) => new Set(record.assets.map((a) => a.path.slice('ro/cli
 
 const SPEC1 = { head: [1, 2, 3, 4, 5, 6], robe: [1, 2], unavailableHead: [9] };
 
+test('review: restored assets already in the retained generation are not ABSENT additions', () => {
+  const l = lab();
+  try {
+    l.gen('g1', { head: [1], salt: { 'head:1': 'a' } });
+    l.gen('g2', { head: [1], salt: { 'head:1': 'b' } }, { previous: 'g1' });
+    l.gen('g3', { head: [1], salt: { 'head:1': 'a' } }, { previous: 'g2' });
+    const out = join(l.base, 'restored');
+    const r = stage(l, out, 'g3', 'g2', ['g1']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(readJson(join(out, 'stage.json')).items.some((i) => i.kind === 'add'), false);
+  } finally { l.done(); }
+});
+
+test('review: staging the deployed generation preserves its predecessor', () => {
+  const l = lab();
+  try {
+    l.gen('g1', { head: [1], salt: { 'head:1': 'a' } });
+    l.gen('g2', { head: [1], salt: { 'head:1': 'b' } }, { previous: 'g1' });
+    const out = join(l.base, 'noop');
+    const r = stage(l, out, 'g2', 'g2', ['g1']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(readJson(join(out, 'stage.json')).items, []);
+  } finally { l.done(); }
+});
+
+test('review: Native partial overrides preserve View and costume location', async () => {
+  const l = lab();
+  try {
+    const g = l.gen('g1', { head: [1] });
+    const nativeRepo = join(l.base, 'native');
+    for (const dir of ['conf', 'db/re', 'db/import']) mkdirSync(join(nativeRepo, dir), { recursive: true });
+    writeFileSync(join(nativeRepo, 'conf/gacha_costume_pools.json'), JSON.stringify({ machines: { test: { pool: [101] } } }));
+    writeFileSync(join(nativeRepo, 'conf/gacha_shared_rewards.json'), JSON.stringify({ rewards: [] }));
+    writeFileSync(join(nativeRepo, 'db/re/item_db_equip.yml'), 'Body:\n  - Id: 101\n    View: 9\n    Locations:\n      Costume_Garment: true\n');
+    writeFileSync(join(nativeRepo, 'db/import/item_db.yml'), 'Body:\n  - Id: 101\n    Weight: 1\n');
+    const { coverage } = await load();
+    const result = coverage({ record: g.record, allowlist: { entries: [] }, nativeRepo });
+    assert.equal(result.status, 'FAIL');
+    assert.deepEqual(result.uncovered, [{ kind: 'robe', view: 9, items: [101] }]);
+  } finally { l.done(); }
+});
+
 test('record tool exists', () => {
   assert.ok(existsSync(tool), 'scripts/build-costume-private-asset-manifest.mjs is missing');
 });
