@@ -3259,13 +3259,21 @@ function queueManualRainbowIntent(account, mapId, kind, options = null) {
       // A refused first stop is the original failure: replay it, never stop or teleport again.
       const stop = await teleportStepCommand(account, charId, requestId, 'stop');
       if (['REJECTED', 'FAILED', 'CANCELLED'].includes(stop?.status))
-        throw new HttpError(409, stop.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
+        throw new HttpError(409, manualStopRefusalCode(stop.reasonCode));
       return null;
     } });
 }
 function teleportStepCommand(account, charId, requestId, step) {
   return getOwnershipCommand(account, charId, teleportStepCommandId(requestId, step)).catch(
     (error) => { if (error?.statusCode === 404) return null; throw error; });
+}
+// W2 fix22 (review21 M-3): the reason Native gives for refusing the stop reaches the page only when the page has a plain text for it;
+// any other Native code becomes MANUAL_TRAVEL_STOP_UNCONFIRMED (which has one) instead of the generic line. scripts/lib/w2-refused-codes.mjs
+// reads this list, so a code added here cannot be missing its text.
+function manualStopRefusalCode(reasonCode) {
+  const known = ['revision_conflict', 'stale_revision', 'not_resident', 'agent_quarantined', 'ownership_conflict', 'agent_not_owner',
+    'invalid_transition', 'nothing_to_stop'];
+  return known.includes(reasonCode) ? reasonCode : 'MANUAL_TRAVEL_STOP_UNCONFIRMED';
 }
 // W2 fix15 (整合預演 r3 §3): a manual press writes its intent marker (a file, not SQL) before the world can refuse it. Such a
 // refusal is claimed only with the evidence clearUnqueuedIntent gathers: no stop / teleport / switch-stop row exists for this
@@ -3278,12 +3286,21 @@ function teleportStepCommand(account, charId, requestId, step) {
 // `prepared`: the failure happened in the prepare phase, before the teleport could be queued. A press that ends there and cannot be
 // called refused (it cancelled an earlier trip, or its stop may be in flight) still ends: the body says settled:'ended' and the page
 // closes the wait (no row is ever pushed for the request id). The teleport phase may have queued a command: no such claim there.
+// W2 fix22 (review21 M-2, DECISIONS 2026-10-19「review21 的三個 major」): a stop of this press that Native confirmed (or that may still be in
+// flight) already changed the world, so the press had side effects: never refused, whatever else was proven (error.manualTravelStopped).
+// The press still has to end: a proven-unqueued 4xx after the prepare phase also ends it (no teleport row can come), and when the stop is
+// involved the body says settled:'closed' (ended, but the stop's result is not "nothing happened") instead of settled:'ended' (review21 m-1).
 function claimManualRefusal(error, hadPrevious = false, prepared = false) {
-  if (error?.manualTravelUnqueued === true && !hadPrevious) {
-    const status = Number(error.statusCode);
+  const stopped = error?.manualTravelStopped === true, unqueued = error?.manualTravelUnqueued === true;
+  const status = Number(error?.statusCode);
+  if (unqueued && !hadPrevious && !stopped) {
     if (error instanceof HttpError && status >= 400 && status < 500 && !error.admission) error.admission = 'refused';
   } else if (error?.admission === 'refused') delete error.admission;
-  if (prepared && error && typeof error === 'object' && error.admission !== 'refused') error.pressEnded = true;
+  const ends = prepared || (unqueued && error instanceof HttpError && status >= 400 && status < 500);
+  if (ends && error && typeof error === 'object' && error.admission !== 'refused') {
+    error.pressEnded = true;
+    if (stopped) error.pressStopped = true;
+  }
   return error;
 }
 // What the fence would cancel: a pending/deferred trip, a durable trip intent (a stop's bare cancelled marker is not a trip), a
@@ -3389,12 +3406,16 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
   // Settle on that stop row instead of cancelling again (findDurable replayed a refused stop).
   const priorStop = replay ? await teleportStepCommand(account, charId, requestId, 'stop') : null;
   let stopDispatchUnknown = false;
+  // W2 fix22 (review21 M-2): true once a stop of THIS press was confirmed (or its row is anything but a clean REJECTED): the farm may be
+  // stopped, so nothing after it is a refusal with 0 side effects and the earlier trip's record is not put back.
+  let stopSideEffect = false;
   const settleStop = async (commandId) => {
     const receipt = await waitForResetCommand(account, charId, commandId);
     farmOperations.assertCurrent();
     if (['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(receipt?.status)) stopDispatchUnknown = false;
+    if (receipt?.status === 'CONFIRMED') stopSideEffect = true;
     if (receipt?.status !== 'CONFIRMED') {
-      const error = new HttpError(409, receipt?.reasonCode || 'MANUAL_TRAVEL_STOP_UNCONFIRMED');
+      const error = new HttpError(409, manualStopRefusalCode(receipt?.reasonCode));
       throw error; // A refused stop remains the durable result of this request id.
     }
     if (!Number.isSafeInteger(receipt.resultingRevision))
@@ -3410,6 +3431,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       teleportStepCommand(account, charId, requestId, 'stop'),
       activationId ? getOwnershipCommand(account, charId, activationId) : null,
     ]).catch(() => null);
+    if (settledWork?.[0] && settledWork[0].status !== 'REJECTED') stopSideEffect = true;
     if (!settledWork || (settledWork[0] !== null && !terminal(settledWork[0])) ||
         (activationId && !terminal(settledWork[1]))) return;
     // Only proven unqueued outcomes release this intent. Lookup failure is unknown.
@@ -3438,7 +3460,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         // Every preparation exit checks evidence while still owning the character fence.
         // Unknown/in-flight work is protected by the check, regardless of error code.
         error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
-        if (error.manualTravelUnqueued && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
+        error.manualTravelStopped = stopSideEffect || stopDispatchUnknown;
+        if (error.manualTravelUnqueued && !stopSideEffect && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
         throw claimManualRefusal(error, hadPrevious, true);
       }
     };
@@ -3488,7 +3511,20 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         throw new HttpError(409, 'revision_conflict');
       // Dead (hp 0, known) or an unusable live row: refuse with 409 now, no wait loop. Stop is sent at most once.
       if (liveUsable && (!liveSame || Number(live.hp) > 0)) {
-        if (current.agentMode === 'PERSISTENT_IDLE' && (phase === 'IDLE' || phase === null)) return current;
+        // W2 fix22 (review21 M-1, DECISIONS 2026-10-19「review21 的三個 major」): a standby character whose live row trails the state row has
+        // an unknown phase (standby, death, hp) AND an old position; neither may be guessed. The standby facts come from the state row
+        // (authoritative, one primary-key read, only on this rare path), a stale hp <= 0 counts as dead, and the position needs a live row
+        // at the same revision, so a lagging row never goes straight to the teleport. A stop would change nothing for a standby character.
+        if (current.agentMode === 'PERSISTENT_IDLE' && phase === null) {
+          const state = await readAgentStateRow(charId);
+          farmOperations.assertCurrent();
+          let rules = null;
+          try { rules = JSON.parse(state?.targetRules ?? 'null'); } catch {}
+          const waiting = rules?._farmRestore?.state === 'STANDBY' || (rules?._pendingFarmSwitch && rules._pendingFarmSwitch.stage !== 'BLOCKED');
+          if (waiting || Number(live.hp) <= 0) throw new HttpError(409, 'WORLD_MAP_BUSY');
+          throw new HttpError(409, 'WORLD_MAP_STATUS_SYNCING');
+        }
+        if (current.agentMode === 'PERSISTENT_IDLE' && phase === 'IDLE') return current;
         if (current.agentMode === 'PERSISTENT_IDLE' &&
             ['FREQUENT_DEATH_STANDBY', 'RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED',
               'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED',
@@ -3547,7 +3583,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     } catch (error) {
       // Every dispatch failure uses the same ownership and queue evidence as preparation.
       error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
-      if (error.manualTravelUnqueued && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
+      error.manualTravelStopped = stopSideEffect || stopDispatchUnknown;
+      if (error.manualTravelUnqueued && !stopSideEffect && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
       throw claimManualRefusal(error, hadPrevious);
     }
   }, { explicit: true });
@@ -3595,7 +3632,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     if (!row || row.kind !== kind ||
         (kind === 'farm' && !row.farmSelectionAvailable) ||
         (kind === 'town' && !row.townTeleportAvailable))
-      throw new HttpError(409, row?.availabilityReason ?? 'WORLD_MAP_DESTINATION_UNAVAILABLE', 0, '', refusal);
+      throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 0, '', refusal); // the prepare phase already refused an unavailable map; a catalog reason is not a text the page has
     const currentMap = controller.liveStatus?.fresh ? controller.liveStatus.map : null;
     if (!currentMap) throw new HttpError(503, 'agent_position_unavailable', 0, '', refusal);
     const mode = String(controller.agentMode ?? '');
@@ -5099,6 +5136,12 @@ const PLAYER_REFUSAL_CODES = new Set([
   'SERVER_AGENT_IDLE_REQUIRED', 'SAVED_TOWN_REQUIRES_PRESENCE', 'character_required', 'agent_position_unavailable',
   'farm_target_unresolved', 'farm_map_not_farmable', 'farm_map_not_released', 'farm_relocation_in_progress', 'ownership_conflict',
   'agent_not_owner', 'invalid_transition',
+  // W2 fix22 (review21 M-1, M-3)
+  'WORLD_MAP_STATUS_SYNCING', 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE',
+  // the rest of what a manual travel press, a farm start, the auction validator can refuse with (found by the source scan, each has a text in the page)
+  'invalid_request_id', 'farm_intent_cancelled', 'farm_arrival_not_confirmed', 'farm_activation_invalid', 'OPENKORE_HANDOFF_RETIRED',
+  'invalid_stat', 'invalid_skill', 'invalid_item_identity', 'invalid_payload', 'AUCTION_REQUEST_INVALID', 'AUCTION_IDENTITY_INVALID',
+  'MAIL_CLAIM_SELECTION_INVALID', 'AUCTION_FIELD_INVALID', 'UNKNOWN_COMBAT_PROFILE', 'FARM_FLY_WING_POLICY_INVALID', 'ATTACK_DISTANCE_CONTRACT_INVALID',
 ]);
 // The code is the message's first word: INSUFFICIENT_ZENY carries "required=… current=…" after it, which stays off the wire.
 function playerRefusalCode(error, status) {
@@ -12459,7 +12502,7 @@ async function handleDashboardRequest(request, response) {
           controller: error.automationController,
         } : {}),
         // W2 fix21 (M2-3): a manual travel press that ended without a teleport and cannot be called refused; the page closes its wait.
-        ...(error?.pressEnded === true ? { settled: 'ended' } : {}),
+        ...(error?.pressEnded === true ? { settled: error.pressStopped === true ? 'closed' : 'ended' } : {}),
       },
       headers,
     );

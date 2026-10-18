@@ -62,9 +62,9 @@ function edge() {
 }
 
 // The manual press over the REAL farm-operation lifecycle (cancel is counted) and spies for every write.
-function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null, failRestore = false, afterFirstRead = null } = {}) {
+function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null, failRestore = false, afterFirstRead = null, stateRow = {}, stopStatus = 'CONFIRMED', stopReason = 'revision_conflict', afterStopLive = {}, hideStopRow = false } = {}) {
   const store = new Map(), cleared = [], queued = [], cancels = [], activationIds = new Set();
-  const pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map();
+  const stopRows = new Map(), pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map();
   const lifecycle = createFarmOperationLifecycle();
   const farmOperations = { ...lifecycle, cancel: (charId, work) => { cancels.push(charId); return lifecycle.cancel(charId, work); } };
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true };
@@ -75,22 +75,24 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
     stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
     manualRainbowAdmissions: new Map(), farmOperations,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row], ['pay_fild01', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
-    readAgentStateRow: async () => ({ revision: 5 }), readPersistedRelocation: async () => store.get('marker') ?? null,
+    readAgentStateRow: async () => ({ revision: 5, ...stateRow }), readPersistedRelocation: async () => store.get('marker') ?? null,
     persistedRelocationPath: () => 'marker', writeJsonAtomic: async (path, value) => { if (failRestore && writes++ >= 1) throw new Error('disk'); store.set(path, value); },
     clearPersistedRelocation: async () => { store.delete('marker'); cleared.push(true); },
     // an earlier start whose command already ended: the proof that nothing of this press was queued can then succeed, so only
     // "there was an earlier trip" keeps the refusal from being claimed
     getOwnershipCommand: async (_a, _c, commandId) => {
       if (activationIds.has(commandId)) return { status: 'CONFIRMED' };
+      // W2 fix22: the real command table has the stop row once stop_farm was queued (the rig used to answer 404, which hid it)
+      if (stopRows.has(commandId) && !hideStopRow) return { commandId, status: stopStatus };
       throw Object.assign(new Error('command_not_found'), { statusCode: 404 });
     },
     // once stop_farm is queued the character is idle (what the post-fence loop waits for), so the rig reads controller / live only before it
     readCharacterControllerStatus: async () => (duringFirstRead && !firstReadDone && (firstReadDone = true, duringFirstRead(), true), { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE',
       liveStatus: { fresh: true, map: 'prontera' }, ...(queued.includes('stop_farm') ? {} : (reads++ > 0 && afterFirstRead) || controller) }),
-    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE', ...(queued.includes('stop_farm') ? {} : live) }),
+    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE', ...(queued.includes('stop_farm') ? afterStopLive : live) }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
-    waitForResetCommand: async () => ({ status: 'CONFIRMED', resultingRevision: 5 }),
-    queueOwnershipCommand: async (_a, _c, command) => { queued.push(command.action); return { commandId: id() }; },
+    waitForResetCommand: async () => (stopStatus === 'CONFIRMED' ? { status: 'CONFIRMED', resultingRevision: 5 } : { status: stopStatus, reasonCode: stopReason }),
+    queueOwnershipCommand: async (_a, _c, command) => { queued.push(command.action); const commandId = command.commandId ?? id(); if (command.action === 'stop_farm') stopRows.set(commandId, true); return { commandId }; },
     queuePlayerWorldMapTeleport: async () => { if (teleportThrows) throw teleportThrows(); queued.push('teleport'); return { ok: true }; },
     playerWorldMapAvailability: async () => { spy.availability++; return { maps: [buttonFor('prt_fild08'), buttonFor('pay_fild01')], towns: [buttonFor('prontera')] }; },
     nativeSupplyPolicyCommandEnabled: supply,
@@ -351,11 +353,11 @@ for (const [mode, phase] of [['NAVIGATING', 'FARMING'], ['SERVICE_INTERACTION', 
   });
 }
 
-test('fix21 M2：待機（state 列）＋即時列落後且還寫著掛機階段 → 不需要停止，直接傳送（Native 複查版本）', async () => {
-  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 3, runtimePhase: 'FARMING' } });
-  const result = await failure(press(m));
-  assert.equal(result?.message, undefined, String(result?.message));
-  assert.deepEqual(m.queued, ['teleport']);
+test('fix21 M2：待機（state 列）＋即時列落後且還寫著掛機階段 → 不需要停止；fix22 起位置在落後列上不可信，所以不直接傳送', async () => {
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 3, runtimePhase: 'FARMING' }, teleportThrows: () => new Error('unreachable') });
+  const error = await failure(press(m));
+  assert.equal(error?.message, 'WORLD_MAP_STATUS_SYNCING', String(error?.message));
+  assert.deepEqual(m.queued, [], '沒有停止、沒有傳送');
 });
 
 test('fix21 M2：即時列落後時它的 hp=0 是舊資料，不當成死亡（版本相同才採用 hp）', async () => {
@@ -452,4 +454,181 @@ test('fix21 M2：準備階段失敗、持久標記還原失敗 → 不標 refuse
   const out = await edge().send(() => press(m));
   assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
   assert.equal(out.payload.settled, 'ended', JSON.stringify(out.payload));
+});
+
+// ---- fix22 M-a (review21 M-1, DECISIONS 2026-10-19「review21 的三個 major」): 待機＋live 落後時不得直接傳送 ---------------------------------------
+// With the live row behind the state row, the phase (hp, standby, death) is unknown AND the position is the old one. A standby character
+// must not skip the standby / death checks, and nothing that needs the position may run on the old row. The standby facts come from the
+// state row (authoritative); the position needs a live row at the SAME revision, so a lagging row never teleports directly.
+const standbyRules = (reason = 'FREQUENT_DEATH_STANDBY') => JSON.stringify({ targetMap: 'pay_fild01',
+  _farmRestore: { version: 1, state: 'STANDBY', reason, targetMap: 'pay_fild01' } });
+for (const trail of [1, 2, 3]) {
+  for (const phase of ['IDLE', 'FARMING', 'NAVIGATING', 'SUPPLY_RETURN']) {
+    test(`fix22 M-a (待機＋live 落後 ${trail} 版＋階段 ${phase}): 不直接傳送，也不停止（stop 對待機沒有意義）`, async () => {
+      const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 5 - trail, runtimePhase: phase }, teleportThrows: () => new Error('unreachable') });
+      const error = await failure(press(m));
+      assert.equal(error?.message, 'WORLD_MAP_STATUS_SYNCING', String(error?.message));
+      assert.deepEqual(m.queued, []);
+    });
+  }
+  test(`fix22 M-a (待命 STANDBY，state 列說的＋live 落後 ${trail} 版): 不得直接傳送`, async () => {
+    const stateRow = { targetRules: standbyRules(), lastCommandId: 'switch-open', revision: 5 };
+    const lagging = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 5 - trail, runtimePhase: 'IDLE' }, stateRow, teleportThrows: () => new Error('unreachable') });
+    const error = await failure(press(lagging));
+    assert.equal(error?.message, 'WORLD_MAP_BUSY', String(error?.message));
+    assert.deepEqual(lagging.queued, []);
+  });
+  test(`fix22 M-a (死亡 hp=0＋live 落後 ${trail} 版): 舊資料裡的死亡不當作活著 — 不得直接傳送`, async () => {
+    const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 5 - trail, hp: 0, runtimePhase: 'DEATH_WAIT' }, teleportThrows: () => new Error('unreachable') });
+    const error = await failure(press(m));
+    assert.equal(error?.message, 'WORLD_MAP_BUSY', String(error?.message));
+    assert.deepEqual(m.queued, []);
+  });
+}
+
+test('fix22 M-a：版本相同的待機（IDLE、活著）仍然直接傳送（沒有多一步）', async () => {
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { runtimePhase: 'IDLE' } });
+  assert.deepEqual(await press(m), { ok: true });
+  assert.deepEqual(m.queued, ['teleport']);
+});
+
+test('fix22 M-a：版本相同的待機＋state 列說待命且命令未結案 → WORLD_MAP_BUSY（落後時要同一個答案，不是更寬鬆）', async () => {
+  const stateRow = { targetRules: standbyRules(), lastCommandId: 'switch-open', revision: 5 };
+  const same = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { runtimePhase: 'FREQUENT_DEATH_STANDBY' }, stateRow, teleportThrows: () => new Error('unreachable') });
+  const error = await failure(press(same));
+  assert.equal(error?.message, 'WORLD_MAP_BUSY');
+  assert.deepEqual(same.queued, []);
+});
+
+test('fix22 M-a：待機＋落後的拒絕，沒有上一趟 → 標 refused 並帶白話碼；有上一趟 → 帶結案旗', async () => {
+  const first = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 4 }, teleportThrows: () => new Error('unreachable') });
+  const noPrevious = await edge().send(() => press(first));
+  assert.equal(noPrevious.payload.code, 'WORLD_MAP_STATUS_SYNCING', JSON.stringify(noPrevious.payload));
+  assert.equal(noPrevious.payload.admission, 'refused', JSON.stringify(noPrevious.payload));
+  const second = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 4 }, teleportThrows: () => new Error('unreachable') });
+  second.startTrip();
+  const withPrevious = await edge().send(() => press(second));
+  assert.equal(withPrevious.payload.code, 'WORLD_MAP_STATUS_SYNCING', JSON.stringify(withPrevious.payload));
+  assert.equal(withPrevious.payload.admission, undefined);
+  assert.equal(withPrevious.payload.settled, 'ended', '有收尾者');
+});
+
+test('fix22 M-a：掛機中（AUTO_FARM）live 落後 → 仍然先停再傳送（落後不是拒絕的理由）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, live: { revision: 3, runtimePhase: 'FARMING' } });
+  assert.deepEqual(await press(m), { ok: true });
+  assert.deepEqual(m.queued, ['stop_farm', 'teleport']);
+});
+
+// ---- fix22 M-b (review21 M-2): 這次按的 stop 已確認 → 不是 0 副作用，之後的拒絕不得標 refused，持久紀錄也不寫回 ------------------------------
+test('fix22 M-b：掛機中＋這次的 stop 已 CONFIRMED，之後傳送被拒（沒有上一趟）→ 不標 refused', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, teleportThrows: cooldown });
+  const out = await edge().send(() => press(m));
+  assert.deepEqual(m.queued, ['stop_farm']);
+  assert.equal(out.payload.code, 'WORLD_MAP_TELEPORT_COOLDOWN');
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.notEqual(out.admissionVerdict, 'refused');
+});
+
+test('fix22 M-b：掛機中＋上一趟只剩持久紀錄＋stop 已確認，之後傳送被拒 → 不標 refused，紀錄不寫回（掛機已被這次停掉）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, teleportThrows: cooldown });
+  const record = { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm', activation: { commandId: 'act-earlier' } };
+  m.store.set('marker', record);
+  const out = await edge().send(() => press(m));
+  assert.deepEqual(m.queued, ['stop_farm']);
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.notDeepEqual(m.store.get('marker'), record, '舊紀錄不得寫回');
+});
+
+test('fix22 M-b：stop 已確認後準備階段失敗（確定死亡）→ 不標 refused，紀錄不寫回', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, afterStopLive: { hp: 0, runtimePhase: 'DEATH_WAIT' }, teleportThrows: () => new Error('unreachable') });
+  const record = { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm', activation: { commandId: 'act-earlier' } };
+  m.store.set('marker', record);
+  const out = await edge().send(() => press(m));
+  assert.deepEqual(m.queued, ['stop_farm']);
+  assert.equal(out.payload.code, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.notDeepEqual(m.store.get('marker'), record);
+});
+
+test('fix22 M-b：Native 拒絕了這次的 stop（REJECTED，掛機沒停）→ 仍是 0 副作用，可標 refused（不回退）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, stopStatus: 'REJECTED', teleportThrows: () => new Error('unreachable') });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.code, 'revision_conflict', JSON.stringify(out.payload));
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+});
+
+test('fix22 M-b：stop 的列變成 FAILED／CANCELLED（不是乾淨的 REJECTED）→ 掛機可能已停，不標 refused', async () => {
+  for (const stopStatus of ['FAILED', 'CANCELLED']) {
+    const m = manual({ controller: { agentMode: 'AUTO_FARM' }, stopStatus, teleportThrows: () => new Error('unreachable') });
+    const out = await edge().send(() => press(m));
+    assert.equal(out.payload.admission, undefined, stopStatus + ' ' + JSON.stringify(out.payload));
+  }
+});
+
+// ---- fix22 m-1 (review21 m-1): the closer says whether the stop is involved -----------------------------------------------------------
+test('fix22 m-1：沒有 stop、有上一趟、準備階段失敗 → settled:ended；有 stop 已確認、準備階段失敗 → settled:closed（停止的結果不是「什麼都沒發生」）', async () => {
+  const noStop = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 4 }, teleportThrows: () => new Error('unreachable') });
+  noStop.startTrip();
+  assert.equal((await edge().send(() => press(noStop))).payload.settled, 'ended');
+  const stopped = manual({ controller: { agentMode: 'AUTO_FARM' }, afterStopLive: { hp: 0, runtimePhase: 'DEATH_WAIT' }, teleportThrows: () => new Error('unreachable') });
+  stopped.startTrip();
+  const out = await edge().send(() => press(stopped));
+  assert.deepEqual(stopped.queued, ['stop_farm']);
+  assert.equal(out.payload.admission, undefined);
+  assert.equal(out.payload.settled, 'closed', JSON.stringify(out.payload));
+});
+
+test('fix22 m-1：傳送階段被拒（證明沒寫傳送列）＋stop 已確認 → settled:closed；沒有 stop、有上一趟 → settled:ended；都不標 refused', async () => {
+  const stopped = manual({ controller: { agentMode: 'AUTO_FARM' }, teleportThrows: cooldown });
+  const a = await edge().send(() => press(stopped));
+  assert.equal(a.payload.admission, undefined);
+  assert.equal(a.payload.settled, 'closed', JSON.stringify(a.payload));
+  const idle = manual({ teleportThrows: cooldown });
+  idle.startTrip();
+  const b = await edge().send(() => press(idle));
+  assert.equal(b.payload.admission, undefined);
+  assert.equal(b.payload.settled, 'ended', JSON.stringify(b.payload));
+});
+
+test('fix22 m-1：傳送階段失敗但不能證明沒寫傳送列（503）→ 不帶 settled（維持 fix21）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, teleportThrows: () => new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE') });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.settled, undefined, JSON.stringify(out.payload));
+});
+
+// ---- fix22 M-c：Native 的停止拒絕碼只在頁面有白話時照樣帶出，其他收成 MANUAL_TRAVEL_STOP_UNCONFIRMED ---------------------------------------------
+test('fix22 M-c：Native 拒絕 stop 的碼不在清單 → 頁面收到的是有白話的 MANUAL_TRAVEL_STOP_UNCONFIRMED；在清單的照原碼', async () => {
+  const unknown = manual({ controller: { agentMode: 'AUTO_FARM' }, stopStatus: 'REJECTED', stopReason: 'SOME_NATIVE_ONLY_REASON', teleportThrows: () => new Error('unreachable') });
+  const a = await edge().send(() => press(unknown));
+  assert.equal(a.payload.code, 'MANUAL_TRAVEL_STOP_UNCONFIRMED', JSON.stringify(a.payload));
+  const known = manual({ controller: { agentMode: 'AUTO_FARM' }, stopStatus: 'REJECTED', stopReason: 'not_resident', teleportThrows: () => new Error('unreachable') });
+  const b = await edge().send(() => press(known));
+  assert.equal(b.payload.code, 'not_resident', JSON.stringify(b.payload));
+});
+
+test('fix22 M-a：state 列說有進行中的換圖（_pendingFarmSwitch 不是 BLOCKED）＋live 落後 → WORLD_MAP_BUSY，不直接傳送', async () => {
+  const stateRow = { targetRules: JSON.stringify({ targetMap: 'pay_fild01', _pendingFarmSwitch: { stage: 'WAIT_ARRIVAL', commandId: 'switch-open' } }), revision: 5 };
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 4, runtimePhase: 'IDLE' }, stateRow, teleportThrows: () => new Error('unreachable') });
+  const error = await failure(press(m));
+  assert.equal(error?.message, 'WORLD_MAP_BUSY', String(error?.message));
+  assert.deepEqual(m.queued, []);
+  const blocked = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 4, runtimePhase: 'IDLE' },
+    stateRow: { targetRules: JSON.stringify({ _pendingFarmSwitch: { stage: 'BLOCKED' } }), revision: 5 }, teleportThrows: () => new Error('unreachable') });
+  assert.equal((await failure(press(blocked)))?.message, 'WORLD_MAP_STATUS_SYNCING', 'BLOCKED 的換圖不算進行中，只是同步中');
+});
+
+test('fix22 M-b：stop 已 CONFIRMED（收據）但 stop 的列這時讀不到 → 仍然不標 refused（收據本身就是副作用的證據）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, hideStopRow: true, teleportThrows: cooldown });
+  const out = await edge().send(() => press(m));
+  assert.deepEqual(m.queued, ['stop_farm']);
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+});
+
+test('fix22 M-b／m-1：stop 送出了但結果還沒定（PENDING，等不到收據）→ 不標 refused，回應帶 settled:closed（停止可能已生效）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, stopStatus: 'PENDING', stopReason: null, teleportThrows: () => new Error('unreachable') });
+  const out = await edge().send(() => press(m));
+  assert.deepEqual(m.queued, ['stop_farm']);
+  assert.equal(out.payload.code, 'MANUAL_TRAVEL_STOP_UNCONFIRMED', JSON.stringify(out.payload));
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.equal(out.payload.settled, 'closed', JSON.stringify(out.payload));
 });
