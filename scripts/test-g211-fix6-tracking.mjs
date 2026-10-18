@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {waitPastDeadline, waitJoinPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
+import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 const read = n => readFileSync(new URL('../ops/ro-stack/dashboard/' + n, import.meta.url), 'utf8');
 const flush = async () => { for (let n=0;n<8;n++) await new Promise(setImmediate); };
@@ -78,7 +79,7 @@ test('auction: UNCERTAIN feedback is not downgraded by the original deadline',as
  const client=createAuctionClient({storage:storage(),uuid:()=>id,update:v=>updates.push(v),fetcher:async(url,opts)=>({ok:true,json:async()=>opts?.method==='POST'?{command:row('QUEUED')}:snapshot})});
  await client.refresh();const sent=client.command('auction_order_cancel',{orderId:5});await flush();
  h.bus.deliver({command:row('ACCEPTED','AUCTION_RESULT_UNKNOWN')});await flush();
- assert.equal(updates.at(-1).state,'UNCERTAIN');h.fire(30000);await flush();assert.equal(updates.at(-1).state,'UNCERTAIN');
+ assert.equal(updates.at(-1).state,'UNCERTAIN');h.fire(30000);await flush();assert.equal(updates.at(-1).state,'UNCERTAIN');assert.ok(!updates.some(v=>v.state==='CHECKING'),'even a transient downgrade is forbidden');
  h.bus.deliver({command:row('REJECTED','AUCTION_NOT_FOUND')});await sent;
 });
 test('auction: explicit HTTP 429 rejection clears unsent intent instead of waiting for an impossible terminal',async()=>{
@@ -88,6 +89,39 @@ test('auction: explicit HTTP 429 rejection clears unsent intent instead of waiti
  await client.refresh();const sent=client.command('auction_order_cancel',{orderId:5});let caught=null;
  sent.catch(e=>{caught=e;});await flush();
  assert.equal(client.pending,null);assert.equal(caught?.status,429);assert.equal(h.bus.pending().length,0);assert.equal(h.timers.size,0);
+});
+const mailSnapshot = (charId=7) => ({accountId:8,charId,revision:10,consistent:true,map:'g8l_hub',name:'fixture',zeny:0,items:{},attachments:[{id:9,version:1,mailId:'1',kind:'ZENY',zeny:100,state:'UNCLAIMED'}],market:[],myListings:[],orders:[],myOrders:[],inventory:[],watches:[],watchListings:[],watchOrders:[],mail:[{id:'1',sender_kind:'PLAYER',sender_name:'fixture',title:'mail',body:'body',read:1,createdAt:1}]});
+const response = data => ({ok:true,json:async()=>data});
+test('auction: cancelled old HTTP cannot hold the next character busy',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};let snapshot=mailSnapshot(),resolvePost;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>{
+   if(opts?.method!=='POST')return response(snapshot);
+   if(snapshot.charId===7)return new Promise(resolve=>{resolvePost=resolve;});
+   return response({command:{...row('REJECTED','AUCTION_NOT_FOUND'),charId:8}});
+ }});
+ await client.refresh();const first=client.command('auction_order_cancel',{orderId:5});await flush();
+ globalThis.CommandTracking.cancelAll();snapshot=mailSnapshot(8);await client.refresh();let error=null;
+ try{await client.command('auction_order_cancel',{orderId:5});}catch(e){error=e;}
+ resolvePost(response({command:row('REJECTED','AUCTION_NOT_FOUND')}));await first;
+ assert.equal(error,null,'old scope cannot keep busy across characters');
+});
+class MailElement {
+ constructor(){this.children=[];this.className='';this.dataset={};this.textContent='';}
+ append(...nodes){this.children.push(...nodes);}
+ replaceChildren(...nodes){this.children=[...nodes];}
+ querySelector(selector){return this.children.find(n=>n.className.split(' ').includes(selector.slice(1)))??this.children.map(n=>n.querySelector(selector)).find(Boolean)??null;}
+}
+test('mail: null cancelled claim result cannot write into the next character panel',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const host=new MailElement();let snapshot=mailSnapshot(),resolvePost;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?new Promise(resolve=>{resolvePost=resolve;}):response(snapshot)});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();host.querySelector('.mail-row').onclick();
+   host.querySelector('.mail-reader').querySelector('.primary').onclick();await flush();
+   globalThis.CommandTracking.cancelAll();snapshot=mailSnapshot(8);await panel.load();assert.equal(host.querySelector('.mail-status').textContent,'');
+   resolvePost(response({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'}}));await flush();
+   assert.equal(host.querySelector('.mail-status').textContent,'','old result cannot publish pending feedback');
+ }finally{delete globalThis.document;}
 });
 test('one continuation implementation: classic and ESM delegate to CommandTracking, with no raw consumer waits',()=>{
  assert.match(read('command-wait.mjs'),/command-tracking\.js/);
