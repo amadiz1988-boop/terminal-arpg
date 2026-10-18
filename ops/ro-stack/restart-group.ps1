@@ -136,7 +136,7 @@ function Start-Map{
   if((Get-One 'map').live.Count){throw 'MAP_ALREADY_RUNNING'}
   $launch=[datetime]::UtcNow
   Start-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop
-  $new=Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $budget -ErrorCode 'MAP_START_TIMEOUT' -Probe {Get-MapReplacementByPath -StatePath $statePath -ExpectedPath $exe.map -OldMapId $oldId -LaunchTime $launch -LogsRoot $logs -OldLog $oldLog}
+  $new=Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $budget -ErrorCode 'MAP_START_TIMEOUT' -Probe {Get-MapReplacementByPath -StatePath $statePath -ExePath $exe.map -OldMapId $oldId -LaunchTime $launch -LogsRoot $logs -OldLog $oldLog}
   Wait-MapReady -NewMapId $new.id -OldMapId $oldId -ExpectedPath $exe.map -LogPath $new.stdout -MapPort $ports.map -CharPort $ports.char -TimeoutMilliseconds $budget -ExpectedCreationTicks $new.creation_ticks|Out-Null
   $receipt.new_map_pid=[int]$new.id;$receipt.map_ready_utc=[datetime]::UtcNow.ToString('o')
   "map pid $($new.id) ready, char connected"
