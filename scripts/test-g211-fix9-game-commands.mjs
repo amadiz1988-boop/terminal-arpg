@@ -26,6 +26,7 @@ function harness(){
   playCombatSound(){},equipSoundKey:()=>'',setCharacter(){},setInventory(){},setEquipment(){},equippedItemEntries:()=>[],itemEquipmentEntry:x=>x,authoritativePositionOf:()=>null,
   setItemActionNotice:s=>{node('#itemNotice').textContent=s;notices.push(s);},
   api:(path,options={})=>new Promise((resolve,reject)=>requests.push({path,options,body:JSON.parse(options.body??'{}'),resolve,reject})),
+  renderStatQueueProjection(){},stopStatHold(){},
   resetRemainingSeconds:()=>0,confirmCharacterReset:async()=>true,renderCharacterResetState(){},applyCharacterResetInfo(){},
   refresh:()=>refreshes.push('full'),taskInProgress:()=>false,beginLatencyInteraction:()=>null,completeLatencyInteraction(){},setAfkStatus(){},afkStatusLabel:()=>'',applyAutomationController(){},syncAutomationControls(){},
  };
@@ -42,6 +43,9 @@ function harness(){
  let characterResetBusy=false,characterResetPending=null,characterResetDialogResolve=null,characterResetPendingCommandId=null,characterResetCharId=7;
  ${fn('settleResetCommand')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset;
  ${fn('skillRefusalText')}
+ ${fn('settleStatIntent')} async ${fn('sendStatIntent')} ${fn('isStatCommandRejection')} async ${fn('processStatCommandQueue')}
+ this.startStat=()=>{statAuthoritativeState={hasStatRevision:false};const intent={commandId:crypto.randomUUID(),characterId:7,stat:'str',resolve(){}};statCommandQueue.push(intent);
+ void StateDelta.followResult(intent.commandId,{...appCommandScope(7),charId:7,deadlineMs:null});return processStatCommandQueue(intent);};
  ${between("$('#skillList').onclick =", "\n$('#skillList').onchange")}
  async ${fn('confirmItemAction')}
  ${between("document.addEventListener('dblclick', async (event) => {",'\n});')+'\n});'}
@@ -84,6 +88,32 @@ for(const mismatch of ['character','command','error-character'])test(`skill igno
  const foreign={commandId:mismatch==='command'?'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee':id,charId:mismatch==='command'?7:8,status:'REJECTED',reasonCode:'DENIED'};
  try {if(mismatch==='error-character')h.requests[0].reject(Object.assign(Error('foreign'),{status:409,payload:{command:foreign}}));else h.requests[0].resolve({command:foreign});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id],'foreign receipt must not become this command terminal');h.push('CONFIRMED');await work;}finally{h.cancel();await work;}
 });
+for(const phase of ['response','catch'])test(`stat parent rejects silent writer replacement through ${phase}`,async()=>{
+ const h=harness();h.c.stateWriter={token:()=> 'old'};const work=h.c.startStat();await flush();
+ try {const notice=h.node('#statNotice').textContent;h.c.stateWriter={token:()=> 'new'};
+  if(phase==='response')h.requests[0].resolve({accepted:true});else h.requests[0].reject(Error('late transport'));
+  await work;assert.equal(h.node('#statNotice').textContent,notice,'old stat parent cannot repaint');assert.equal(h.c.StateDelta.commands.isTerminal(h.c.StateDelta.commands.latest(id,7)),false,'old stat response cannot publish terminal');
+ }finally{h.cancel();await work;}
+});
+test('stat resend refusal with unknown first acceptance preserves original pending observer',async()=>{
+ const h=harness(),work=h.c.startStat();await flush();
+ try {h.requests[0].reject(Object.assign(Error('OWNER_TOKEN_REQUIRED'),{status:409,payload:{error:'OWNER_TOKEN_REQUIRED'},acceptanceUnknown:true}));await work;
+  assert.deepEqual([...h.c.StateDelta.commands.pending()],[id],'resend refusal cannot terminalize first POST');assert.equal(h.c.StateDelta.commands.isTerminal(h.c.StateDelta.commands.latest(id,7)),false);
+ }finally{h.cancel();await work;}
+});
+for(const phase of ['deadline','body'])test(`travel child rejects silent writer replacement during ${phase}`,async()=>{
+ const h=harness(),reads=[];h.c.stateWriter={token:()=> 'old'};
+ h.c.readTransport={readResponseJson:(...args)=>new Promise(resolve=>reads.push({args,resolve}))};h.c.fetch=()=>{};
+ runInNewContext(`const worldMapTravelLifetime=new AbortController();let farmMapAvailabilityData=null,farmMapAvailabilityLoadedAt=0;
+ function pushedPlayerView(){return {currentMap:'prontera'};}
+ async ${fn('waitForWorldMapAuthority').replace("await import('/http-read.mjs?v=g211-w2-fix9')",'globalThis.readTransport')}
+ this.waitTravel=waitForWorldMapAuthority;this.travelData=()=>farmMapAvailabilityData;`,h.c);
+ const work=h.c.waitTravel(()=>phase==='body',30000,{commandId:id,charId:7}).catch(()=>null);await flush();
+ try {h.c.stateWriter={token:()=> 'new'};
+  if(phase==='deadline'){const notice=h.node('#worldMapStatus').textContent;h.fire(30000);await flush();assert.equal(h.node('#worldMapStatus').textContent,notice,'stale child deadline must not repaint');assert.equal(reads.length,0);}
+  else {assert.equal(reads.length,1);reads[0].resolve({response:{ok:true},data:{player:{},towns:[]}});await work;assert.equal(h.c.travelData(),null,'stale child body must not replace availability');}
+ }finally{h.cancel();await work;}
+});
 const storage=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};};
 function bus(){const c={AbortController,setTimeout,clearTimeout};c.globalThis=c;runInNewContext(read('state-delta.js'),c);return c.StateDelta.createCommandBus();}
 test('service_enter registers join before POST and rejects from push without waiting for HTTP',async()=>{
@@ -94,6 +124,11 @@ test('service_enter registers join before POST and rejects from push without wai
 test('return hub registers original-id join before POST and authoritative arrival wins hung HTTP',async()=>{
  const results=bus(),store=storage(),requests=[];const back=createHubReturn({results,storage:store,newId:()=>id,request:(path,options)=>{requests.push([path,options]);return options?.method==='POST'?new Promise(()=>{}):Promise.resolve({liveStatus:{fresh:true,map:'prontera'}});}});
  let done=false;const work=back.run(7).then(v=>{done=true;return v;});await flush();assert.deepEqual([...results.pending()],[id]);assert.equal(requests[1][1].command,true);results.observe(7,'fields',{map:'g8l_hub',mode:'PERSISTENT_IDLE',rev:8});await flush();assert.equal(done,true);assert.equal((await work).status,'ARRIVED');assert.equal(store.rows.size,0);back.detach();
+});
+test('no-bus hub fallback retains original ID when resend refusal cannot settle first acceptance',async()=>{
+ const store=storage(),back=createHubReturn({results:{},storage:store,newId:()=>id,
+  request:(_path,options)=>options?.method==='POST'?Promise.reject(Object.assign(Error('WORLD_MAP_BUSY'),{status:409,acceptanceUnknown:true})):Promise.resolve({liveStatus:{fresh:true,map:'prontera'}})});
+ try {await back.run(7);assert.equal(back.pending(7)?.requestId,id,'unknown first acceptance must retain original ID even without a bus');}finally{back.detach();}
 });
 test('service parent ownership invalidates full catch after writer replacement, without GET or stale UI',async()=>{
  const results=bus(),store=storage(),requests=[],events=[];globalThis.StateDelta={commands:results};
