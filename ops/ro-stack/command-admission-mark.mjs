@@ -10,7 +10,8 @@ export const ADMISSION_REFUSED = 'refused';
 // on memory state (rate, capacity, cache, session, per-character cap, world) must use ADMISSION_REFUSED: that is a claim
 // about this attempt only, settled for a resend by the durable lookup, which can never prove "refused" (see item-action-admission).
 export const ADMISSION_INVALID = 'invalid';
-// A verified, empty durable lookup: the first copy of a marked resend was never stored.
+// A verified, empty durable lookup: nothing is stored under this ID *right now*. It is not proof the first copy never arrives
+// (it may still be in flight), so it is answered "unknown", never "refused" (fix13).
 export const NO_STORED_COMMAND = Symbol('NO_STORED_COMMAND');
 
 // Verdicts are 'refused' or 'unknown'. Only a throw/reply site that can prove "the main command and every preceding side
