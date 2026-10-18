@@ -123,6 +123,28 @@ test('M1-2 服務入口：期限後才被拒 → 顯示原因並釋放指令；�
   assert.ok(!g.reads.includes('GET /api/kafra'), '也不讀服務資料');
 });
 
+test('M1-2b 服務入口：期限前就換頁（detach）→ 期限到不顯示確認中、不再等，結束且沒有副作用', async () => {
+  const h = entryHarness();
+  const entering = h.session.enter('KAFRA', 7, async () => 'ended');
+  await flush();
+  h.session.detach();
+  const before = h.states.length;
+  h.t.fire(90000);
+  assert.equal(await within(entering), false);
+  assert.equal(h.states.length, before, '換頁後不顯示確認中');
+  assert.equal(h.bus.pending?.().length ?? 0, 0, '不留觀察者');
+});
+
+test('M1-2c 服務入口：同一筆指令的結果列卻是別的角色／動作 → 立刻判不符，不等期限、不進入確認中', async () => {
+  const h = entryHarness();
+  const entering = h.session.enter('KAFRA', 7, async () => 'ended');
+  await flush();
+  h.bus.deliver({ command: { ...enterRow('ACCEPTED'), charId: 8 } });
+  assert.equal(await within(entering), false);
+  assert.deepEqual(h.states.at(-1), ['ERROR', 'SERVICE_RECEIPT_MISMATCH']);
+  assert.ok(!h.states.some(([state]) => state === 'CHECKING'), '不進入確認中');
+});
+
 test('M1-3 服務入口（先解除 SERVICE_FAILED）：停止指令 12 秒期限到 → 確認中、不判失敗；之後推送停止完成才送進入指令', async () => {
   const h = entryHarness({ agentMode: 'SERVICE_FAILED' });
   let done = false;
@@ -384,4 +406,14 @@ test('M2-5 期限後只先收到 CONFIRMED 列（那格推送還沒到）→ 那
   assert.equal(shown(h, 'p').amount, 10);
   assert.equal(h.notice(), '伺服器已確認穿上裝備');
   assert.equal(h.ctx.refreshes, 0);
+});
+
+test('M2-6 確認時把那格推送帶來的背包世代蓋到每一格（P-EQUIP），下一個操作不會因舊世代被拒', async () => {
+  const h = itemHarness([{ ...potion(10), inventoryGeneration: 15 }, { ...sword(false), inventoryGeneration: 15 }]);
+  const run = h.press('s', 'equip');
+  await flush();
+  h.push([{ ...potion(10), inventoryGeneration: 15 }, { ...sword(true), inventoryGeneration: 16 }]); // 只有那格的 delta 帶新世代
+  await within(run);
+  assert.deepEqual(h.ctx.lastState.inventory.map((i) => [i.itemKey, i.inventoryGeneration]), [['p', 16], ['s', 16]]);
+  assert.deepEqual(h.ctx.inventoryItems.map((i) => [i.itemKey, i.inventoryGeneration]), [['p', 16], ['s', 16]]);
 });
