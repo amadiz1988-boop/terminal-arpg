@@ -206,6 +206,18 @@ test('manual query takes over an expired observer without duplicate settlement o
   assert.equal(h.requests.length, 0); assert.equal(h.reveals.length, 0);
 });
 
+test('scope: BFCache pageshow renews only the view, no read until a deliberate query', async () => {
+  const h = rig(); let lookups = 0; h.client.pending.uncertain = true;
+  h.ctx.client.readback = async () => {lookups++; return {command: {status: 'REJECTED', reasonCode: 'ownership_conflict', receipt: {reason: 'ownership_conflict'}}};};
+  h.abort(); h.listeners.get('pageshow')?.({persisted: true}); await flush(); assert.equal(lookups, 0); assert.equal(h.requests.length, 0);
+  await h.ctx.queryPending(); assert.equal(lookups, 1); assert.equal(h.client.pending, null); assert.equal(h.ctx.busy, false);
+});
+
+test('scope: a disposed transaction cannot POST or acquire busy state before scope validation', async () => {
+  const h = rig(); let posts = 0; h.ctx.client.submit = async () => {posts++; return {command: {status: 'QUEUED'}};};
+  h.abort(); await h.ctx.liveTransaction('draw', {}); assert.equal(posts, 0); assert.equal(h.ctx.busy, false);
+});
+
 test('scope: queued recovery lookup cannot renew a disposed page', async () => {
   const h = rig(); let lookups = 0;
   h.ctx.client.readback = async () => {lookups++; return {command: {status: 'QUEUED'}};};
