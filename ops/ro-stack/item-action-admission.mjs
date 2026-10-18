@@ -13,16 +13,17 @@ const stable = value => Array.isArray(value) ? value.map(stable)
 // The store is per character: one character's commands can never fill another's.
 // Replies are kept long enough for client retries; maxEntries is twice the per-character
 // command cap over the retention window, so a capped player never hits 503.
-// What a refusal means (W2 fix11: the server states it, the browser reads only `admission`; see command-admission-mark.mjs).
-// First attempt: no earlier copy can exist, so the HTTP default holds (a definite 4xx is a refusal; a 5xx claims nothing
-// unless its throw site knew nothing was stored). Marked resend (the client never saw the first answer):
-//   - 409 idempotency_conflict is final: refused, no lookup.
-//   - 429 (cap) says nothing about the body or about another process' first copy: unknown, no lookup.
-//   - a 4xx that consulted no SQL and no live read is a function of the body alone (validation): refused, 0 SQL.
-//   - any refusal after a world read, and any 5xx (state such as a disabled feature, not the body), may be the world
-//     answering because the first copy changed it: one durable lookup (stored -> return it; verified empty -> refused;
-//     cannot verify or lookup failed -> unknown).
-// Non-HTTP errors are bugs and pass through untouched; a full DB queue is refused only while no write was issued.
+// What a refusal means (W2 fix12: opt-in; the server states it, the browser reads only `admission`; see command-admission-mark.mjs).
+// The field is claimed only by a site that proves the main command and every preceding side effect are not written
+// (a check before the operation, a refusal decided from reads, a gate before the INSERT). Everything else carries nothing:
+//   - a bare Error, a status-less failure, an unmarked 4xx/5xx: no claim.
+//   - once this request has written (intent.wrote), no mark survives, and a full DB queue is "unknown".
+// Marked resend (the client never saw the first answer):
+//   - 409 idempotency_conflict and 429 (cap) say nothing about the first copy: unknown, no lookup.
+//   - an explicit refusal that consulted no SQL and no live read is a function of the body alone: refused, 0 SQL.
+//   - any other HTTP refusal (and any 5xx): one durable lookup (stored -> return it; verified empty and this request
+//     wrote nothing -> refused; cannot verify or lookup failed -> unknown).
+//   - a failure that is not an HTTP answer, or a full DB queue: unknown, no lookup.
 const refusalCode = error => error?.reasonCode ?? error?.code ?? error?.message;
 
 export function createItemActionAdmission({ HttpError, queueItemAction, recoverReplay = async () => null,
@@ -37,9 +38,9 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
   // Only then may a refusal by the changed world be answered from the durable first acceptance,
   // with one read (DECISIONS 2026-10-18 W2 SQL boundary). First attempts and memory-only refusals pay no SQL.
   return async (account, input, operation = queueItemAction, namespace = '/api/item-action', options = {}) => {
-    if (!account?.characterId) throw new HttpError(409, 'character_required');
+    if (!account?.characterId) throw new HttpError(409, 'character_required', 0, '', 'refused');
     const body = JSON.parse(JSON.stringify(input ?? {}));
-    if (!uuid.test(String(body.commandId))) throw new HttpError(422, 'invalid_command_id');
+    if (!uuid.test(String(body.commandId))) throw new HttpError(422, 'invalid_command_id', 0, '', 'refused');
     body.commandId = body.commandId.toLowerCase();
     const owner = `${Number(account.accountId)}:${Number(account.characterId)}`;
     const hash = createHash('sha256').update(namespace + '\0' + JSON.stringify(stable(body))).digest('hex');
@@ -74,29 +75,30 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
     };
     const intent = requestIntent(account, body, namespace);
     entry.promise = Promise.resolve().then(() => withRequestIntent(intent, async () => {
-      // refuse(verdict) re-throws the thrown refusal / returns a stamped copy of the replied one; undefined = HTTP default.
-      const judge = async (status, code, refuse) => {
-        if (!options.resend || code === 'idempotency_conflict') return refuse();
-        if (status === 429) return refuse('unknown');
-        if (!intent.worldRead && status < 500) return refuse('refused');
+      // refuse(verdict) re-throws the thrown refusal / returns a stamped copy of the replied one; undefined = keep the site's own field.
+      const judge = async (status, code, explicit, refuse) => {
+        const wrote = intent.wrote;
+        if (!options.resend) return refuse(wrote ? 'unknown' : undefined);
+        if (code === 'idempotency_conflict' || status === 429) return refuse('unknown');
+        if (explicit && !wrote && !intent.worldRead) return refuse('refused');
         let stored = null;
         // A failing lookup must not hide the real refusal; only a payload conflict outranks it.
         try { stored = await recoverReplay(account, body, namespace); }
         catch (error) { if ((error?.statusCode ?? error?.status) === 409) throw error; return refuse('unknown'); }
-        if (stored === NO_STORED_COMMAND) return refuse('refused');
+        if (stored === NO_STORED_COMMAND) return refuse(wrote ? 'unknown' : 'refused');
         return stored ?? refuse('unknown');
       };
       let reply;
       try { reply = await operation(account, body); }
       catch (error) {
-        if (databaseQueueFull(error)) throw stampAdmission(error, intent.wrote ? 'unknown' : 'refused');
+        if (databaseQueueFull(error)) throw stampAdmission(error, intent.wrote || options.resend ? 'unknown' : 'refused');
         const status = error?.statusCode ?? error?.status;
-        if (!(status >= 400 && status < 600)) throw error;
-        return judge(status, refusalCode(error), verdict => { if (verdict) stampAdmission(error, verdict); throw error; });
+        if (!(status >= 400 && status < 600)) throw stampAdmission(error, 'unknown');
+        return judge(status, refusalCode(error), error?.admission === 'refused', verdict => { if (verdict) stampAdmission(error, verdict); throw error; });
       }
       if (!(reply?.status >= 400 && reply.status < 600)) return reply;
       // A reply may carry the field itself (a route that refused before writing); the verdict of a marked resend outranks it.
-      return judge(reply.status, reply.data?.code, verdict => {
+      return judge(reply.status, reply.data?.code, reply.data?.admission === 'refused', verdict => {
         if (!verdict) return reply;
         const { admission: _first, ...data } = reply.data ?? {};
         return stampAdmission({ ...reply, data }, verdict);
@@ -147,6 +149,6 @@ export function createPlayerCommandCap({ consume, HttpError, store = new Map(), 
     if (consume(store, String(account.characterId), PLAYER_COMMAND_WINDOW_MS, PLAYER_COMMAND_MAX)) return;
     log(`[G8L-211] PLAYER_COMMAND_RATE_LIMITED char=${Number(account.characterId)} path=${path}`);
     // P-IR-0: coded so the browser can tell the player this one press was not sent.
-    throw new HttpError(429, '操作太快，這次沒有送出', 1, 'PLAYER_COMMAND_RATE_LIMITED');
+    throw new HttpError(429, '操作太快，這次沒有送出', 1, 'PLAYER_COMMAND_RATE_LIMITED', 'refused');
   };
 }

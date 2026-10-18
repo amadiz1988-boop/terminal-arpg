@@ -1403,7 +1403,7 @@ const questRuntimeDispatchBridge = {
     if (controller.available && controller.controller === SERVER_AGENT_OWNER)
       return await serverAgentQuestBridge.dispatch(state);
     if (!controller.available && controller.unavailableReason === 'agent_status_unavailable')
-      throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
+      throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
     throw new HttpError(501, 'NATIVE_CAPABILITY_GAP');
   },
   consumeAccount: async () => [],
@@ -4440,7 +4440,7 @@ async function sendQuestCommitCommand({ identity, command }) {
     !controller.available &&
     controller.unavailableReason === 'agent_status_unavailable'
   )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
   await queueCharacterCommand(
     { accountId: Number(identity.accountId) },
     'quest_server_command',
@@ -7339,7 +7339,7 @@ async function queueItemAction(account, input) {
       (!Number.isInteger(binId) || binId < 0) &&
       !hasIndexIdentity)
   )
-    throw new HttpError(400, '無效的道具操作');
+    throw new HttpError(400, '無效的道具操作', 0, '', 'refused');
   const id = instanceId(account.accountId),
     // For SERVER_AGENT characters the authoritative snapshot (and therefore the
     // authoritative inventory identity) comes from the read model, not from
@@ -7351,13 +7351,13 @@ async function queueItemAction(account, input) {
       binId,
       requestedIndex,
     );
-  if (!item) throw new HttpError(400, '遊戲伺服器尚未同步此道具');
+  if (!item) throw new HttpError(400, '遊戲伺服器尚未同步此道具', 0, '', 'refused');
   const serverAgent = snapshot?.serverAgentReadModel === true;
   // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore .cmd
   // for item actions (use/equip/unequip/card). A SERVER_AGENT snapshot uses the
   // native primitives below; a legacy OPENKORE controller is refused.
   if (!serverAgent && runtimeMode !== 'isolated-test')
-    throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED');
+    throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED', 0, '', 'refused');
   if (action === 'card') {
     const targetBinId = Number(input.targetBinId),
       requestedTargetKey = String(input.targetItemKey ?? ''),
@@ -7415,7 +7415,7 @@ async function queueItemAction(account, input) {
       !compatibleLocation ||
       targetSlots <= occupiedSlots
     )
-      throw new HttpError(400, '卡片或裝備狀態不符');
+      throw new HttpError(400, '卡片或裝備狀態不符', 0, '', 'refused');
     const itemArgument = /^[a-f0-9]+$/i.test(String(item.itemKey ?? ''))
       ? `id:${item.itemKey}`
       : String(item.binId);
@@ -7435,17 +7435,17 @@ async function queueItemAction(account, input) {
     );
   }
   if (!serverAgent && action === 'use' && !item.usable)
-    throw new HttpError(400, '此道具無法使用');
+    throw new HttpError(400, '此道具無法使用', 0, '', 'refused');
   const equipRestriction = equipmentRestriction(
     item.itemId,
     snapshot.jobId,
     item.identified,
   );
-  if (action === 'equip' && equipRestriction) throw new HttpError(400, equipRestriction);
+  if (action === 'equip' && equipRestriction) throw new HttpError(400, equipRestriction, 0, '', 'refused');
   if (action === 'equip' && (!item.equippable || item.equipped))
-    throw new HttpError(400, '此裝備目前無法穿上');
+    throw new HttpError(400, '此裝備目前無法穿上', 0, '', 'refused');
   if (action === 'unequip' && !item.equipped)
-    throw new HttpError(400, '此裝備目前未穿戴');
+    throw new HttpError(400, '此裝備目前未穿戴', 0, '', 'refused');
   if (serverAgent && action === 'use') {
     // Authoritative SERVER_AGENT item use: rAthena inventory index + generation,
     // executed by native pc_useitem over persistent_agent_command. Native
@@ -7453,7 +7453,7 @@ async function queueItemAction(account, input) {
     // P-IR-0: wings are refused while supplying, before the 602 Stop below, so the supply
     // continuation is never cancelled (I-27). Same check as the button layer (supply-travel-guard.js).
     if (isSupplyTravelItemBlocked(item.itemId, snapshot?.runtimePhase, snapshot?.supplyPhase))
-      throw new HttpError(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS');
+      throw new HttpError(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS', 'refused');
     if (!Number.isInteger(item.inventoryIndex))
       throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused');
     const charId = Number(account.characterId);
@@ -11812,6 +11812,10 @@ async function handleDashboardRequest(request, response) {
         (await voiceMessages.handle(url, request, response, account))) return;
     if (url.pathname === '/api/status-point' && request.method === 'POST') {
       const body = await requestBody(request);
+      // W2 fix12 m2: an unknown stat is a function of the body alone. Decide it before the world read, so a marked
+      // resend of it costs 0 SQL and carries the proof that nothing was stored.
+      if (!baseStats.has(String(body.stat ?? '').toLowerCase()))
+        throw new HttpError(400, '無效的能力值', 0, '', 'refused');
       const statPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(statPointCharId) && statPointCharId > 0) {
         // Controller-specific routing: a SERVER_AGENT character MUST use the
@@ -11869,6 +11873,12 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/skill-point' && request.method === 'POST') {
       const body = await requestBody(request);
+      // W2 fix12 m2: same for the skill id (queueServerAgentSkillPoint keeps its own check).
+      {
+        const numericSkillId = Number(body.skillId);
+        if (!Number.isSafeInteger(numericSkillId) || numericSkillId <= 0 || numericSkillId > 65535)
+          throw new HttpError(400, '無效的技能', 0, '', 'refused');
+      }
       const skillPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(skillPointCharId) && skillPointCharId > 0) {
         const controllerStatus = await readCharacterControllerStatus(

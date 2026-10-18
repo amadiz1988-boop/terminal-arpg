@@ -33,12 +33,11 @@ const memoryRefusal = (status, message = 'refused') => async () => { throw new H
 const body = () => ({ commandId: randomUUID() });
 
 // ---- the HTTP-edge rule ------------------------------------------------------------------------
-test('withAdmission: a definite 4xx is refused, an unmarked 5xx or any success carries nothing', () => {
+test('withAdmission (fix12, opt-in): no verdict adds nothing for any status; success carries nothing', () => {
   const add = mark.withAdmission;
   assert.equal(typeof add, 'function');
-  for (const status of [400, 401, 403, 404, 409, 422, 429])
-    assert.deepEqual(add(status, { error: 'x' }, undefined), { error: 'x', admission: 'refused' }, String(status));
-  for (const status of [500, 502, 503, 504]) assert.deepEqual(add(status, { error: 'x' }, undefined), { error: 'x' }, String(status));
+  for (const status of [400, 401, 403, 404, 409, 422, 429, 500, 502, 503, 504])
+    assert.deepEqual(add(status, { error: 'x' }, undefined), { error: 'x' }, String(status));
   assert.deepEqual(add(202, { command: {} }, undefined), { command: {} });
   assert.deepEqual(add(409, { command: { commandId: 'a' } }, undefined), { command: { commandId: 'a' } }, 'a body that carries a command is not a refusal');
   assert.deepEqual(add(409, { code: 'command_result_unknown' }, undefined), { code: 'command_result_unknown' });
@@ -52,13 +51,13 @@ test('withAdmission: the server verdict outranks the status class', () => {
 });
 
 // ---- the wrapper's verdicts ----------------------------------------------------------------------
-test('first attempt: no extra read, the verdict stays the HTTP default (refused for 4xx)', async () => {
+test('first attempt: no extra read, an unmarked refusal stays unmarked (opt-in)', async () => {
   let reads = 0;
   const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return null; } });
   const error = await submit(account, body(), worldRefusal(409)).then(() => null, e => e);
   assert.equal(error.statusCode, 409); assert.equal(reads, 0);
   assert.equal(verdict(error), undefined);
-  assert.deepEqual(mark.withAdmission(409, { error: error.message }, verdict(error)), { error: 'SELECTION_CHANGED', admission: 'refused' });
+  assert.deepEqual(mark.withAdmission(409, { error: error.message }, verdict(error)), { error: 'SELECTION_CHANGED' });
 });
 
 test('pre-INSERT 503 from the admission store itself is refused', async () => {
@@ -72,11 +71,12 @@ test('pre-INSERT 503 from the admission store itself is refused', async () => {
     { code: 'ITEM_ACTION_ADMISSION_CAPACITY', admission: 'refused' });
 });
 
-test('m2: a memory validation refusal of a marked resend costs 0 SQL and is a definite refusal', async () => {
+test('m2: a memory validation refusal of a marked resend that proves nothing was stored costs 0 SQL and is a definite refusal', async () => {
   for (const status of [400, 409, 422]) {
     let reads = 0;
     const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return null; } });
-    const error = await submit(account, body(), memoryRefusal(status), '/api/status-point', { resend: true }).then(() => null, e => e);
+    const proven = async () => { throw new HttpError(status, 'refused', 0, '', 'refused'); };
+    const error = await submit(account, body(), proven, '/api/status-point', { resend: true }).then(() => null, e => e);
     assert.equal(error.statusCode, status); assert.equal(reads, 0, `${status}: nothing was consulted, so nothing needs recovering`);
     assert.equal(verdict(error), 'refused', String(status));
   }
@@ -137,7 +137,7 @@ test('m7: a refusal returned as a reply (not thrown) gets the same verdicts with
   assert.equal(verdict(unknown), 'unknown');
 });
 
-test('a conflicting payload stays final: refused, no lookup', async () => {
+test('a conflicting payload stays final (no lookup) but claims nothing', async () => {
   let reads = 0;
   const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return null; } });
   const first = body();
@@ -145,7 +145,7 @@ test('a conflicting payload stays final: refused, no lookup', async () => {
   const error = await submit(account, { ...first, extra: 1 }, async () => ({ status: 202, data: {} }), '/api/item-action', { resend: true })
     .then(() => null, e => e);
   assert.equal(error.statusCode, 409); assert.equal(reads, 0);
-  assert.deepEqual(mark.withAdmission(409, { code: 'idempotency_conflict' }, verdict(error)), { code: 'idempotency_conflict', admission: 'refused' });
+  assert.deepEqual(mark.withAdmission(409, { code: 'idempotency_conflict' }, verdict(error)), { code: 'idempotency_conflict' });
 });
 
 test('DB queue full is a refusal only while no write was issued', async () => {
@@ -211,7 +211,9 @@ function edge() {
 test('production catch block: a command route error carries the field; other routes and unflagged 5xx do not', async () => {
   const e = edge();
   let response = await e.failure(new HttpError(409, 'agent_not_owner'));
-  assert.equal(response.status, 409); assert.equal(response.payload.admission, 'refused');
+  assert.equal(response.status, 409); assert.equal(Object.hasOwn(response.payload, 'admission'), false, 'opt-in: an unmarked 4xx claims nothing');
+  response = await e.failure(new HttpError(409, 'agent_not_owner', 0, '', 'refused'));
+  assert.equal(response.payload.admission, 'refused');
   response = await e.failure(new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused'));
   assert.equal(response.status, 503); assert.equal(response.payload.admission, 'refused'); assert.equal(response.payload.code, 'INVENTORY_INDEX_UNAVAILABLE');
   response = await e.failure(new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN'));
@@ -255,8 +257,8 @@ test('m1: item refusals thrown by the world are HttpError, not bare Error', () =
   for (const text of ['遊戲伺服器尚未同步此道具', '此裝備目前無法穿上', '此裝備目前未穿戴', '此道具無法使用', '卡片或裝備狀態不符', '無效的道具操作'])
     assert.doesNotMatch(queue, new RegExp(`new Error\\('${text}'\\)`), text);
   assert.doesNotMatch(queue, /new Error\(equipRestriction\)/);
-  assert.match(queue, /new HttpError\(400, '遊戲伺服器尚未同步此道具'\)/);
-  assert.match(queue, /new HttpError\(400, '此裝備目前無法穿上'\)/);
+  assert.match(queue, /new HttpError\(400, '遊戲伺服器尚未同步此道具', 0, '', 'refused'\)/);
+  assert.match(queue, /new HttpError\(400, '此裝備目前無法穿上', 0, '', 'refused'\)/);
 });
 
 // ---- the replay: unsupported vs empty ---------------------------------------------------------------
@@ -344,15 +346,15 @@ test('a payload conflict found by the world read of a marked resend is final: no
   const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return null; } });
   const error = await submit(account, body(), worldRefusal(409, 'idempotency_conflict'), '/api/item-action', { resend: true }).then(() => null, e => e);
   assert.equal(error.statusCode, 409); assert.equal(reads, 0);
-  assert.equal(verdict(error), undefined, 'the HTTP default (a definite 4xx) applies');
+  assert.equal(verdict(error), 'unknown', 'a conflicting payload claims nothing');
 });
 
 // "系統狀態暫時無法讀取，已停止操作以保護角色": the controller status could not be read, so the route stopped before writing.
-test('the fail-closed "system state unreadable" 503 is a refusal at every site (thrown and replied)', () => {
+test('the fail-closed "system state unreadable" 503 is a refusal at every site that precedes any write (thrown and replied)', () => {
   const text = '系統狀態暫時無法讀取，已停止操作以保護角色';
   const count = needle => source.split(needle).length - 1;
-  assert.equal(count(`HttpError(503, '${text}')`), 0, 'every thrown site carries the verdict');
-  assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 6);
+  assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 4, 'quest dispatch / quest commit follow store.save / claimCommit: no mark (m1)');
+  assert.equal(count(`HttpError(503, '${text}')`), 2);
   assert.equal(count(`error: '${text}', admission: 'refused',`), 5);
 });
 
