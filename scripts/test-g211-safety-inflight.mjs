@@ -174,6 +174,40 @@ test('fix6 m2：錯值多次變動後在寬限內追上 DB 100，不誤記在途
   } finally { h.close(); }
 });
 
+test('fix6 review：寬限內追上 DB 100 後正常再推 101，不拿舊抽樣誤報', async () => {
+  const h = rig();
+  try {
+    await sample100(h);
+    h.now.t = T + 279;
+    h.transport.emit(delta(196, { sp: [100, 200] }));
+    h.now.t = T + 500;
+    h.db.sp = 101;
+    h.db.updatedAt = dbTime(h.now.t);
+    h.transport.emit(delta(197, { sp: [101, 200] }));
+    const before = [h.db.reads, h.db.loads, h.response.writes.length];
+    h.now.t = T + 1_000;
+    await h.broker.tick();
+    assert.deepEqual(h.logs, [], '100 已正確推到，後續 101 不應與舊抽樣比較');
+    assert.equal(h.broker.safetyPending.size, 0);
+    assert.deepEqual([h.db.reads, h.db.loads, h.response.writes.length], before);
+  } finally { h.close(); }
+});
+
+test('fix6 review：HP 追上後繼續變動不誤報，SP 仍錯則保留待確認', async () => {
+  const h = rig();
+  try {
+    await sample100(h, { hp: [350, 400] });
+    h.now.t = T + 279;
+    h.transport.emit(delta(196, { hp: [400, 400] }));
+    h.now.t = T + 500;
+    h.transport.emit(delta(197, { hp: [399, 400], sp: [80, 200] }));
+    h.now.t = T + 1_000;
+    await h.broker.tick();
+    assert.deepEqual(h.logs.map((text) => { const l = JSON.parse(text); return [l.field, l.serverValue, l.nativeValue]; }), [['character.sp', '100', '80']]);
+    assert.equal(h.db.reads, 1);
+  } finally { h.close(); }
+});
+
 test('fix6 m2：HP 已追上而 SP 變成另一錯值，只記仍錯的那一格', async () => {
   const h = rig();
   try {
