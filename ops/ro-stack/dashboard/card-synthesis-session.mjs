@@ -93,7 +93,9 @@ export class CardSynthesisController {
         } catch (error) {
           if (!owns()) return;
           if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
-          if (commandAdmissionRefused(error)) { observer.abort(); this.finish('REJECTED', refusalReason(error)); }
+          // W2 fix21 (r4 M3): the refusal aborts the observer, so checkResult ends without drawing. The final drawing (submit's finally) must be
+          // made after it ended, or it sees checking true and locked() (which includes checking) greys the buttons for good.
+          if (commandAdmissionRefused(error)) { observer.abort(); this.finish('REJECTED', refusalReason(error)); if (finished) await finished; }
           else this.emit('UNCERTAIN', error.message);
         } finally { transport.abort(); if (!following) observer.abort(); }
       })();
@@ -138,8 +140,6 @@ export class CardSynthesisController {
         }});
       if (current() && verdict === 'timeout') this.emit('UNCERTAIN', '請使用「檢查結果」追蹤原合成'); // only without a push channel
     } catch (error) { if (current()) this.emit('UNCERTAIN', error.message); }
-    // W2 fix21 (r4 M3): draw once more when the check ends even if its observer was aborted (a refused POST aborts it): the last drawing was
-    // made while checking was still true, and the buttons (locked() includes checking) stayed grey.
-    finally { if (generation === this.generation && owner()) { this.checking = false; this.emit(this.state, this.detail); } }
+    finally { if (generation === this.generation && owner()) { this.checking = false; if (current()) this.emit(this.state, this.detail); } }
   }
 }

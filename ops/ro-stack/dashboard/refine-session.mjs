@@ -91,7 +91,8 @@ export class RefineController {
         } catch (error) {
           if (!owns()) return;
           if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
-          if (commandAdmissionRefused(error)) { observer.abort(); this.finish('REJECTED', refusalReason(error)); }
+          // W2 fix21 (r4 M3): see card-synthesis-session.mjs; the final drawing must be made after checkResult ended.
+          if (commandAdmissionRefused(error)) { observer.abort(); this.finish('REJECTED', refusalReason(error)); if (finished) await finished; }
           else this.emit('UNCERTAIN', error.message);
         } finally { transport.abort(); if (!following) observer.abort(); }
       })();
@@ -138,7 +139,6 @@ export class RefineController {
         }});
       if(current()&&verdict==='timeout')this.emit('UNCERTAIN','請使用「檢查結果」追蹤原交易'); // only without a push channel
     } catch(error){if(current())this.emit('UNCERTAIN',error.message);}
-    // W2 fix21 (r4 M3): see card-synthesis-session.mjs; the buttons (locked() includes checking) must be drawn again when the check ends.
-    finally{if(generation===this.generation&&owner()){this.checking=false;this.emit(this.state,this.detail);}}
+    finally{if(generation===this.generation&&owner()){this.checking=false;if(current())this.emit(this.state,this.detail);}}
   }
 }
