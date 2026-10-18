@@ -301,8 +301,7 @@
       return !(positionAt !== null && Number.isFinite(incoming) && incoming < positionAt && (position?.map === undefined || shown === undefined || position.map === shown));
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
-    // G8L-211 W2-B: accepted Native live fields reach the command bus, where waitJoin checks them (no reads).
-    const observeLive = (type, f) => root.StateDelta?.commands?.observe?.(cid, type, f);
+    const observeLive = (type, f) => root.StateDelta?.commands?.observe?.(cid, type, f); // W2-B: live fields for waitJoin
     // The character the ids belong to; sent as ?lastCid= so a reconnect for another character never replays.
     const lastCid = () => (epoch === null ? null : cid);
     const noteCycles = (f) => {
@@ -598,11 +597,10 @@
     };
   }
 
-  // Command results pushed on the state stream (`command` events, the row of a command this page enqueued). Controllers wait here
-  // instead of polling: wait() resolves with the first row satisfying `until` (default terminal) or null at timeoutMs (one-shot
-  // timer); a row pushed before wait() still counts (the push can overtake the POST response). Nothing here reads the network.
-  // W2-B (指令結果推送合約 v0.4 §1.1, §1.4, §9.1): only status + reasonCode classify (rule A1). Copy of dashboard/command-outcome.mjs
-  // (a classic script cannot import it); test-command-bus-rank asserts parity.
+  // Command results pushed on the state stream (`command` events of this page's commands); controllers wait here, never poll:
+  // wait() resolves with the first row satisfying `until` (default terminal), a row pushed before wait() included, or null at
+  // timeoutMs (one-shot timer; null: none). No reads. W2-B (合約 v0.4 §1.1, §1.4, §9.1): only status + reasonCode classify (rule
+  // A1); a copy of dashboard/command-outcome.mjs (a classic script cannot import it), parity asserted by test-command-bus-rank.
   const TERMINAL_COMMAND = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
   const PROGRESS_REASONS = new Set(['GACHA_EXECUTING', 'STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING', 'AUCTION_SAVE_PENDING']);
   const UNCERTAIN_REASONS = new Set(['SERVICE_ENTRY_RESULT_UNKNOWN', 'MERCHANT_RESULT_UNKNOWN', 'REFINE_RESULT_UNKNOWN',
@@ -615,11 +613,10 @@
     if (status === 'CANCELLED' || status === 'FAILED') return UNCERTAIN_REASONS.has(reason) ? 'UNKNOWN_CLOSED' : 'REJECTED';
     return status === 'ACCEPTED' && UNCERTAIN_REASONS.has(reason) ? 'UNCERTAIN' : 'PENDING';
   }
-  // PENDING(0) < UNCERTAIN(1) < terminal(2): a lower rank never replaces a higher one (B6).
   const outcomeRank = (outcome) => (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome) ? 2 : outcome === 'UNCERTAIN' ? 1 : 0);
   const rankOf = (command) => outcomeRank(commandOutcome(command));
   const isSettled = (command) => commandOutcome(command) !== 'PENDING';
-  // Native live fields a join may read (wire protocol `f`); a full replaces them, a delta merges.
+  // B6 rank PENDING(0) < UNCERTAIN(1) < terminal(2). LIVE_FIELDS: Native live fields (`f`) a join may read; full replaces, delta merges.
   const LIVE_FIELDS = ['map', 'mode', 'phase', 'rev', 'owner', 'own', 'resident'];
   function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000 } = {}) {
     const waiters = new Map(), seen = new Map(), live = new Map(), joins = new Set(), watched = new Map();
@@ -636,8 +633,7 @@
     const evaluate = (filter) => { for (const join of [...joins]) if (filter(join)) join.check(); };
     return {
       isTerminal, isSettled, outcome: commandOutcome,
-      // B5: a pushed row is used as sent (no controller/snapshot merge). B6: a lower rank is ignored. B2: the same
-      // (commandId, status, reasonCode) twice notifies nobody; a later copy carrying a receipt the first lacked (rt:1) is kept.
+      // B5: a row is used as sent. B6: a lower rank is ignored. B2: a repeat notifies nobody; a later copy with a receipt is kept.
       deliver(data) {
         const command = data?.command ? { ...data.command } : null, id = String(command?.commandId ?? '');
         if (!id || !command) return false;
@@ -654,8 +650,7 @@
       },
       latest: (commandId) => seen.get(String(commandId))?.command ?? null,
       forget(commandId) { seen.delete(String(commandId)); },
-      // B3: watched ids whose last seen row is not terminal (UNCERTAIN included), newest first, at most 8.
-      pending(limit = 8) {
+      pending(limit = 8) { // B3: watched ids whose last row is not terminal (UNCERTAIN included), newest first, at most 8
         return [...watched].filter(([id]) => !isTerminal(seen.get(id)?.command))
           .sort((a, b) => b[1].at - a[1].at).slice(0, limit).map(([id]) => id);
       },
@@ -693,8 +688,7 @@
           if (earlier) listener(earlier);
         });
       },
-      // §5.4 waitJoin: resolves {command, live} once predicate(command | null, live | null) holds, evaluated when this command's
-      // row is delivered and after every live update of charId; null at timeoutMs (the flow's one deadline). No reads, no loop.
+      // §5.4 waitJoin: {command, live} once predicate(command|null, live|null) holds (checked per row and live update of charId).
       waitJoin(commandId, predicate, { charId, timeoutMs = 60_000, signal = null } = {}) {
         const id = String(commandId), cid = Number(charId);
         return new Promise((resolve) => {
@@ -746,9 +740,9 @@
     // A map without coordinates is no position yet: keep the dash until x/y arrive.
     return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
   }
-  // Player text for the two non-final outcomes (§6.5); same wording as dashboard/command-outcome.mjs COMMAND_OUTCOME_TEXT.
+  // Player text for non-final outcomes, same wording as command-outcome.mjs; hunt/stop refusals: codes map to Chinese, any other
+  // code-like text shows the generic line.
   const COMMAND_OUTCOME_TEXT = Object.freeze({ CHECKING: '結果確認中', UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
-  // Player text for a refused hunt/stop: reason codes map to Chinese, any other code-like text shows the generic line.
   const AUTOMATION_REASON_TEXT = Object.freeze({
     nothing_to_stop: '目前沒有進行中的掛機。', ownership_conflict: '角色目前由其他控制來源持有', agent_not_owner: '角色目前由其他控制來源持有',
     active_client: '角色目前由其他控制來源持有', active_openkore: '角色目前由其他控制來源持有', already_owned: '角色目前由其他控制來源持有',
@@ -764,19 +758,17 @@
     LEVEL_TOO_LOW: '等級不足，無法前往這個地圖', INSUFFICIENT_ZENY: 'Zeny 不足，無法支付傳送費', PLAYER_STATE_UNAVAILABLE: '角色狀態暫時無法確認，請稍後再試',
     ALREADY_ON_TARGET_MAP: '角色已經在這個地圖', FARM_MAP_NOT_ELIGIBLE: '此地圖目前不能掛機',
     MANUAL_TRAVEL_STOP_UNCONFIRMED: '掛機尚未確認停止，請稍後再試', MANUAL_TRAVEL_SETTLEMENT_TIMEOUT: '傳送尚未確認完成，請稍後確認角色位置',
-    // Automatic-task rollout gate (hunt start).
     rollout_disabled: '系統自動任務尚未開放給測試帳號', rollout_not_allowlisted: '此角色尚未開放自動任務',
     rollout_schema_unavailable: '自動任務開放設定尚未就緒', rollout_identity_invalid: '角色識別資料無效，無法啟動自動任務',
   });
   const AUTOMATION_REASON_FALLBACK = '這次操作沒有完成，請稍後再試';
-  // (code, message): a refused request's body.code first; an unknown code falls back to the server's own (generic) line.
+  // (code, message): body.code first, else the server's own (generic) line. knownReasonText: the text for a known code or undefined.
   function automationReasonText(code, message) {
     const text = String(code ?? '').trim();
     if (Object.hasOwn(AUTOMATION_REASON_TEXT, text)) return AUTOMATION_REASON_TEXT[text];
     if (message !== undefined && String(message ?? '').trim() !== text) return automationReasonText(message);
     return !text || /^[A-Za-z0-9_.:-]+$/.test(text) ? AUTOMATION_REASON_FALLBACK : text;
   }
-  // The plain text for a known refusal code, or undefined: the World Map page uses the same table and keeps its own generic line.
   const knownReasonText = (code) => Object.hasOwn(AUTOMATION_REASON_TEXT, String(code ?? '').trim()) ? AUTOMATION_REASON_TEXT[String(code).trim()] : undefined;
   function currentAutomationController(state, controller = state?.ownership, epoch = state?.automationControllerEpoch) {
     if (!controller || state?.derived?.runtimePhase === 'OFFLINE') return null;
