@@ -1403,7 +1403,7 @@ const questRuntimeDispatchBridge = {
     if (controller.available && controller.controller === SERVER_AGENT_OWNER)
       return await serverAgentQuestBridge.dispatch(state);
     if (!controller.available && controller.unavailableReason === 'agent_status_unavailable')
-      throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
+      throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
     throw new HttpError(501, 'NATIVE_CAPABILITY_GAP');
   },
   consumeAccount: async () => [],
@@ -4440,7 +4440,7 @@ async function sendQuestCommitCommand({ identity, command }) {
     !controller.available &&
     controller.unavailableReason === 'agent_status_unavailable'
   )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
   await queueCharacterCommand(
     { accountId: Number(identity.accountId) },
     'quest_server_command',
@@ -7667,7 +7667,7 @@ async function assertNotServerAgentOpenKoreFallback(account, charId, code) {
     !controller.available &&
     controller.unavailableReason === 'agent_status_unavailable'
   )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
 }
 
 async function queueJobChangeAction(account, input) {
@@ -7716,7 +7716,7 @@ async function queueJobChangeAction(account, input) {
     !controller.available &&
     controller.unavailableReason === 'agent_status_unavailable'
   )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
 
   // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore .cmd
   // for first-job NPC route/talk/dialog. Legacy OPENKORE controllers get a
@@ -7915,7 +7915,7 @@ async function queueOnboardingResume(account, questId) {
     !controller.available &&
     controller.unavailableReason === 'agent_status_unavailable'
   )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
 
   throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
@@ -7967,7 +7967,7 @@ async function queueEdenEnrollment(account) {
     !controller.available &&
     controller.unavailableReason === 'agent_status_unavailable'
   )
-    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色');
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
 
   throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
 }
@@ -11836,7 +11836,7 @@ async function handleDashboardRequest(request, response) {
           controllerStatus.unavailableReason === 'agent_status_unavailable'
         )
           return json(response, 503, {
-            error: '系統狀態暫時無法讀取，已停止操作以保護角色',
+            error: '系統狀態暫時無法讀取，已停止操作以保護角色', admission: 'refused',
           });
       }
       // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore
@@ -11893,7 +11893,7 @@ async function handleDashboardRequest(request, response) {
           controllerStatus.unavailableReason === 'agent_status_unavailable'
         )
           return json(response, 503, {
-            error: '系統狀態暫時無法讀取，已停止操作以保護角色',
+            error: '系統狀態暫時無法讀取，已停止操作以保護角色', admission: 'refused',
           });
       }
       // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore
@@ -12029,7 +12029,7 @@ async function handleDashboardRequest(request, response) {
         controllerStatus.unavailableReason === 'agent_status_unavailable'
       )
         return json(response, 503, {
-          error: '系統狀態暫時無法讀取，已停止操作以保護角色',
+          error: '系統狀態暫時無法讀取，已停止操作以保護角色', admission: 'refused',
         });
       // P2-OPENKORE-EXIT-MAINLINE row 37: SERVER_AGENT grind-target uses the
       // native W4 relocation coordinator above. The legacy OPENKORE branch writes
@@ -12112,7 +12112,7 @@ async function handleDashboardRequest(request, response) {
         controllerStatus.unavailableReason === 'agent_status_unavailable'
       )
         return json(response, 503, {
-          error: '系統狀態暫時無法讀取，已停止操作以保護角色',
+          error: '系統狀態暫時無法讀取，已停止操作以保護角色', admission: 'refused',
         });
       // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore
       // .cmd for NPC dialog. Legacy OPENKORE controllers get a migration-required
@@ -12245,7 +12245,7 @@ async function handleDashboardRequest(request, response) {
         controllerStatus.unavailableReason === 'agent_status_unavailable'
       )
         return json(response, 503, {
-          error: '系統狀態暫時無法讀取，已停止操作以保護角色',
+          error: '系統狀態暫時無法讀取，已停止操作以保護角色', admission: 'refused',
         });
       // Authoritative controller is OPENKORE, or the Persistent Agent schema is
       // not deployed: existing behaviour is preserved unchanged.
