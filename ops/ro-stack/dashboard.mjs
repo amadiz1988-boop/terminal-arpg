@@ -490,6 +490,7 @@ stateSseBroker.relay?.onEvent((event) => {
   pushReadModel.accept(event);
   connectionChatCache.accept(event);
   connectionObservationCache.accept(event);
+  if (event.type === 'full') relocationRecovery.markReady(event.cid); // fix18: this character's memory is trustworthy from its first Native full
   if (event.type === 'gameplay' && event.combatFrame)
     combatSseBroker.publish(event.cid, event.combatFrame);
 });
@@ -2802,7 +2803,7 @@ async function queueCanaryAutomation(account, controller, body) {
       // W2 fix16 (DECISIONS 2026-10-19): decide before writing. Nothing running AND no start accepted-but-not-yet-effective
       // (including one still being admitted, a pending farm switch, a deferred resume) => refuse, and write nothing: no cancel
       // fence, no marker file, no SQL (memory only). Any one of them => the cancel below, as before.
-      if (relocationRecovery.ready() && controller.actionBlockers?.stopFarm === 'nothing_to_stop' && !controller.actions?.stopFarm &&
+      if (relocationRecovery.ready(charId) && controller.actionBlockers?.stopFarm === 'nothing_to_stop' && !controller.actions?.stopFarm &&
           !pendingRelocations.has(charId) && !relocationRequests.has(charId) && !deferredFarmResume.has(charId) &&
           !farmOperations.pendingStart(charId) && !farmOperations.busy(charId))
         throw new HttpError(409, 'nothing_to_stop', 0, '', 'refused');
@@ -2940,13 +2941,23 @@ function commandStatusIsLive(command) {
 // The browser still sends only `mapId`. The Dashboard never walks the character,
 // never invents waypoints and never overrides ownership/revision CAS.
 const pendingRelocations = new Map();
-// W2 fix17 (DECISIONS 2026-10-19「fix16 重啟空窗」): pendingRelocations / deferredFarmResume / the pending-start list live in memory
-// only. After a restart they are empty until the relocation recovery has rebuilt them, so before that they cannot prove "nothing is
-// running". The stop decision (nothing_to_stop) reads this flag; not ready => the original stop (cancel marker, 結果未定).
-// Memory only: no file read, no SQL. Today the only recovery is Native's push at connect (#55; the Web reconciler is gone), so
-// the flag opens when the server starts accepting requests; a recovery that rebuilds the maps must open it after the rebuild.
-let relocationMemoryReady = false;
-const relocationRecovery = { ready: () => relocationMemoryReady, markReady() { relocationMemoryReady = true; } };
+// W2 fix18 (DECISIONS 2026-10-19「重啟後記憶體可信的訊號要逐角色」): pendingRelocations / deferredFarmResume / the pending-start list live in
+// memory only. After a restart they are empty (the Web reconciler is gone; Native #55 owns the recovery pushes), so they cannot prove
+// "nothing is running" for a character until that character's first authoritative Native push of this process has arrived: the relay's
+// `full` (pa-notify-relay.mjs handle(), the only frame that fills the mirror pushedControllerStatus() reads). The stop decision
+// (nothing_to_stop) asks per character; not ready => the original stop (cancel marker, 結果未定). Memory only: no file read, no poll, no
+// startup reconcile, no SQL. Bounded: past the limit the oldest id is dropped, which only means "not ready" (the safe direction).
+const relocationMemoryReady = new Set();
+const relocationRecovery = {
+  ready: (charId) => relocationMemoryReady.has(Number(charId)),
+  markReady(charId) {
+    const id = Number(charId);
+    if (!Number.isSafeInteger(id)) return;
+    relocationMemoryReady.delete(id);
+    relocationMemoryReady.add(id);
+    while (relocationMemoryReady.size > 4096) relocationMemoryReady.delete(relocationMemoryReady.values().next().value);
+  },
+};
 const farmOperations = createFarmOperationLifecycle();
 const persistedRelocationFileName = 'relocation-pending.json';
 
@@ -12436,7 +12447,6 @@ process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
-  relocationRecovery.markReady();
   // G8L-211: no background DB/state reconciliation. Native #55 owns relocation,
   // direct farm, deferred restore and automation recovery pushes.
 
