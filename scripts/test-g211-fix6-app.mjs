@@ -27,6 +27,9 @@ function harness() {
     cloneDashboardState: structuredClone, characterCommandMeta: () => ({ commandId: randomUUID() }),
     beginExperienceTrace: () => null, markExperienceRequest() {}, markExperienceResponse() {}, markExperienceAuthoritative() {}, settleExperienceTrace() {},
     stopStatHold() {}, refresh: () => refreshes.push('full'),
+    authoritativePositionOf: () => null, nonConsumableTravelItemIds: new Set(), inventoryMatchesIdentity: (a, b) => a.id === b.id,
+    optimisticItemActions: new Map(), setItemActionNotice: text => node('#itemNotice').textContent = text,
+    setInventory() {}, setEquipment() {}, itemEquipmentEntry: item => item, equippedItemEntries: () => [],
     setCharacter: (character, derived) => { ui.push({ character: structuredClone(character), derived: structuredClone(derived) }); c.project(character, derived); },
     api: (path, options = {}) => new Promise((resolve, reject) => requests.push({ path, options, body: options.body ? JSON.parse(options.body) : null, resolve, reject })),
     stateStreamSession: { isTaken: () => taken, markTaken: () => { taken = true; }, takeOver: () => { taken = false; } },
@@ -36,6 +39,7 @@ function harness() {
     reportWebPresence: async () => {}, ObservationInterest: { NO_WEB: 'NO_WEB' }, location: { reload() {} },
   };
   c.globalThis = c;
+  runInNewContext(read('item-optimistic.js'), c);
   runInNewContext(read('state-delta.js'), c);
   if (existsSync(new URL('command-tracking.js', dash))) runInNewContext(read('command-tracking.js'), c);
   runInNewContext(read('state-delta-commands.js'), c);
@@ -57,6 +61,8 @@ function harness() {
     ${fn('pushedPlayerView')}
     async ${fn('waitForWorldMapAuthority')}
     this.worldWait = waitForWorldMapAuthority; this.worldWaiters = pushedStateWaiters;
+    async ${fn('confirmItemAction')}
+    this.itemConfirm = confirmItemAction;
   `, c);
   const bus = c.StateDelta.commands;
   const replay = c.StateDelta.createCommandReplay({ bus, charId: () => c.state().character.charId,
@@ -287,6 +293,32 @@ test('C8 terminal projections keep their separate bounded twenty-entry memory bu
     assert.equal(h.bus.pending().length, 0); assert.equal(h.c.pendingIntents(), 20);
     assert.equal((await h.c.add('str')).accepted, false); assert.equal(h.requests.length, 20, 'projection memory never grows unbounded');
   } finally { h.c.change(8); await flush(); }
+});
+
+for (const exit of ['shared-cancel', 'taken']) test(`R5 item ${exit} on the same character has no false refusal, projection withdrawal, notice or full refresh`, async () => {
+  const h = harness(), id = randomUUID(), entry = { id: 1, itemId: 1, amount: 1, equipped: false };
+  h.c.state().inventory = [entry]; h.c.optimisticItemActions.set('slot', { action: 'equip' });
+  h.node('#itemNotice').textContent = '既有提示';
+  const pending = h.c.itemConfirm('equip', { id: 1 }, entry, null, 'slot', id); await flush();
+  assert.equal(h.bus.pending().length, 1);
+  if (exit === 'shared-cancel') h.c.CommandTracking.cancelAll(); else h.c.take();
+  const result = await pending;
+  assert.equal(result, null, 'cancellation is not refusal and outer caller must not withdraw');
+  assert.equal(h.c.optimisticItemActions.has('slot'), true); assert.equal(h.refreshes.length, 0);
+  assert.equal(h.node('#itemNotice').textContent, '既有提示'); assert.equal(h.c.worldWaiters.size, 0);
+  assert.equal(h.bus.pending().length, 0); assert.equal(h.timers.size, 0);
+  h.deliver(id, 'REJECTED', { reasonCode: 'slot_conflict' }); await flush();
+  assert.equal(h.node('#itemNotice').textContent, '既有提示'); assert.equal(h.c.optimisticItemActions.has('slot'), true);
+});
+
+for (const status of ['CONFIRMED', 'REJECTED']) test(`R5 early item ${status} never performs a whole-state refresh`, async () => {
+  const h = harness(), id = randomUUID(), entry = { id: 1, itemId: 1, amount: 1, equipped: false };
+  h.c.state().inventory = [entry]; h.c.optimisticItemActions.set('slot', { action: 'equip' });
+  const pending = h.c.itemConfirm('equip', { id: 1 }, entry, null, 'slot', id); await flush();
+  h.deliver(id, status, { reasonCode: status === 'REJECTED' ? 'slot_conflict' : null });
+  if (status === 'CONFIRMED') { h.c.state().inventory[0] = { ...entry, equipped: true }; for (const waiter of h.c.worldWaiters) waiter(); }
+  assert.equal(await pending, status === 'CONFIRMED'); assert.equal(h.refreshes.length, 0);
+  assert.equal(h.bus.pending().length, 0); assert.equal(h.c.worldWaiters.size, 0); assert.equal(h.timers.size, 0);
 });
 
 test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
