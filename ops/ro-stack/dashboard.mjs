@@ -2802,7 +2802,7 @@ async function queueCanaryAutomation(account, controller, body) {
       // W2 fix16 (DECISIONS 2026-10-19): decide before writing. Nothing running AND no start accepted-but-not-yet-effective
       // (including one still being admitted, a pending farm switch, a deferred resume) => refuse, and write nothing: no cancel
       // fence, no marker file, no SQL (memory only). Any one of them => the cancel below, as before.
-      if (controller.actionBlockers?.stopFarm === 'nothing_to_stop' && !controller.actions?.stopFarm &&
+      if (relocationRecovery.ready() && controller.actionBlockers?.stopFarm === 'nothing_to_stop' && !controller.actions?.stopFarm &&
           !pendingRelocations.has(charId) && !relocationRequests.has(charId) && !deferredFarmResume.has(charId) &&
           !farmOperations.pendingStart(charId) && !farmOperations.busy(charId))
         throw new HttpError(409, 'nothing_to_stop', 0, '', 'refused');
@@ -2940,6 +2940,13 @@ function commandStatusIsLive(command) {
 // The browser still sends only `mapId`. The Dashboard never walks the character,
 // never invents waypoints and never overrides ownership/revision CAS.
 const pendingRelocations = new Map();
+// W2 fix17 (DECISIONS 2026-10-19「fix16 重啟空窗」): pendingRelocations / deferredFarmResume / the pending-start list live in memory
+// only. After a restart they are empty until the relocation recovery has rebuilt them, so before that they cannot prove "nothing is
+// running". The stop decision (nothing_to_stop) reads this flag; not ready => the original stop (cancel marker, 結果未定).
+// Memory only: no file read, no SQL. Today the only recovery is Native's push at connect (#55; the Web reconciler is gone), so
+// the flag opens when the server starts accepting requests; a recovery that rebuilds the maps must open it after the rebuild.
+let relocationMemoryReady = false;
+const relocationRecovery = { ready: () => relocationMemoryReady, markReady() { relocationMemoryReady = true; } };
 const farmOperations = createFarmOperationLifecycle();
 const persistedRelocationFileName = 'relocation-pending.json';
 
@@ -3256,12 +3263,58 @@ function teleportStepCommand(account, charId, requestId, step) {
 // W2 fix15 (整合預演 r3 §3): a manual press writes its intent marker (a file, not SQL) before the world can refuse it. Such a
 // refusal is claimed only with the evidence clearUnqueuedIntent gathers: no stop / teleport / switch-stop row exists for this
 // request id and the marker was cleared again (manualTravelUnqueued). Without it any claim an inner site made is withdrawn.
-function claimManualRefusal(error) {
-  if (error?.manualTravelUnqueued === true) {
+// W2 fix17 (DECISIONS 2026-10-19「review15 B1」, layer 2): the fence has already cancelled the earlier trip, so a refusal that is
+// only known after it is a refusal only when there was no earlier trip to cancel.
+function claimManualRefusal(error, hadPrevious = false) {
+  if (error?.manualTravelUnqueued === true && !hadPrevious) {
     const status = Number(error.statusCode);
     if (error instanceof HttpError && status >= 400 && status < 500 && !error.admission) error.admission = 'refused';
   } else if (error?.admission === 'refused') delete error.admission;
   return error;
+}
+// What the fence would cancel: a pending/deferred trip, a durable trip intent (a stop's bare cancelled marker is not a trip), a
+// start still accepted or being admitted. Memory plus the marker the caller already read: no extra IO.
+function manualTravelHasPrevious(charId, durable) {
+  return pendingRelocations.has(charId) || deferredFarmResume.has(charId) || Boolean(farmOperations.activation(charId)) ||
+    farmOperations.pendingStart(charId) || farmOperations.busy(charId) ||
+    (durable?.characterId === charId && !(durable.cancelled && !durable.manualIntent));
+}
+// The state check shared by the fence loop and the refusal before the fence: a character that is neither farming nor in a
+// stoppable phase cannot take a teleport (and a stop would not change that).
+function manualTravelBusyByState(current, live) {
+  return current.agentMode !== 'AUTO_FARM' && !/^(DEATH_|SUPPLY|INVENTORY_MAINTENANCE|RETURN_TO_FARM)/.test(live.runtimePhase);
+}
+// The cooldown / level / Zeny / state verdict for one destination (also used after the fence by queuePlayerWorldMapTeleport).
+function worldMapSelectionRefusal(selection, refusal = 'refused') {
+  if (selection && selection.buttonState === 'AVAILABLE') return null;
+  const reason = selection?.buttonState ?? 'PLAYER_STATE_UNAVAILABLE';
+  return new HttpError(409, reason === 'INSUFFICIENT_ZENY'
+    ? `INSUFFICIENT_ZENY required=${selection.cost} current=${selection.currentZeny}` : reason, 0, '', refusal);
+}
+// W2 fix17 (review15 B1, layer 1): every refusal that needs only reads is decided BEFORE the fence, so a refused press changes
+// nothing (the earlier trip keeps going). Mirrors the post-fence order in the fence loop and queuePlayerWorldMapTeleport; whatever
+// depends on the stop (a blocked-standby phase, an incoherent live row) is left to the post-fence code. Returns the error or null.
+async function manualTravelReadRefusal(account, charId, mapId, kind) {
+  const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+  if (!current.available || current.controller !== SERVER_AGENT_OWNER)
+    return new HttpError(409, 'SERVER_AGENT_REQUIRED', 0, '', 'refused');
+  const live = await readPersistentAgentLiveStatusRow(charId);
+  const coherent = live?.resident === true && Number.isFinite(live.ageMs) && live.ageMs >= 0 && live.ageMs <= LIVE_STATUS_MAX_AGE_MS &&
+    Number.isSafeInteger(current.revision) && Number(live.revision) === current.revision;
+  if (coherent && Number(live.hp) > 0 && !(current.agentMode === 'PERSISTENT_IDLE' &&
+      (live.runtimePhase === 'IDLE' || ['FREQUENT_DEATH_STANDBY', 'RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED',
+        'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY'].includes(live.runtimePhase))) &&
+      manualTravelBusyByState(current, live))
+    return new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused');
+  const currentMap = current.liveStatus?.fresh ? current.liveStatus.map : null;
+  if (!currentMap) return new HttpError(503, 'agent_position_unavailable', 0, '', 'refused');
+  const mode = String(current.agentMode ?? '');
+  if (mode !== 'PERSISTENT_IDLE' && mode !== 'AUTO_FARM') return new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused');
+  if (currentMap === mapId) return null; // same map is the start-farm / already-there path, not a refusal
+  // The supply branch (preflight not allowed) never looks at the cooldown, before or after the fence.
+  if (nativeSupplyPolicyCommandEnabled && kind === 'farm' && !(await readFarmMapSupplyPreflight(account, current)).allowed) return null;
+  const availability = await playerWorldMapAvailability(account);
+  return worldMapSelectionRefusal((kind === 'town' ? availability.towns : availability.maps).find((entry) => entry.map === mapId));
 }
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
@@ -3310,6 +3363,12 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     if (['REJECTED', 'FAILED', 'CANCELLED'].includes(stop?.status)) pendingDurable = null;
   }
   refusePending(pendingDurable);
+  const hadPrevious = !replay && manualTravelHasPrevious(charId, durable);
+  // A resend of a press whose cancel already ran has nothing left to protect; any other press is checked first.
+  if (!replay) {
+    const refusal = await manualTravelReadRefusal(account, charId, mapId, kind);
+    if (refusal) throw refusal;
+  }
   const intentId = manualIntent.intentId;
   // The same press after a restart: its cancel already ran, and its first stop may already exist.
   // Settle on that stop row instead of cancelling again (findDurable replayed a refused stop).
@@ -3358,7 +3417,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         // Every preparation exit checks evidence while still owning the character fence.
         // Unknown/in-flight work is protected by the check, regardless of error code.
         error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
-        throw claimManualRefusal(error);
+        throw claimManualRefusal(error, hadPrevious);
       }
     };
     return replay ? farmOperations.run(charId, prepare, { allowStopped: true })
@@ -3430,9 +3489,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
           throw new HttpError(409, 'WORLD_MAP_BUSY');
         }
         if (!stopped) {
-          if (current.agentMode !== 'AUTO_FARM' &&
-              !/^(DEATH_|SUPPLY|INVENTORY_MAINTENANCE|RETURN_TO_FARM)/.test(live.runtimePhase))
-            throw new HttpError(409, 'WORLD_MAP_BUSY');
+          if (manualTravelBusyByState(current, live)) throw new HttpError(409, 'WORLD_MAP_BUSY');
           stopDispatchUnknown = true;
           const command = await queueOwnershipCommand(account, charId,
             { action: 'stop_farm', expectedRevision: current.revision,
@@ -3458,7 +3515,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     } catch (error) {
       // Every dispatch failure uses the same ownership and queue evidence as preparation.
       error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
-      throw claimManualRefusal(error);
+      throw claimManualRefusal(error, hadPrevious);
     }
   }, { explicit: true });
 }
@@ -3584,11 +3641,8 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     const availability = await playerWorldMapAvailability(account);
     const selection = (kind === 'town' ? availability.towns : availability.maps)
       .find((candidate) => candidate.map === mapId);
-    if (!selection || selection.buttonState !== 'AVAILABLE') {
-      const reason = selection?.buttonState ?? 'PLAYER_STATE_UNAVAILABLE';
-      throw new HttpError(409, reason === 'INSUFFICIENT_ZENY'
-        ? `INSUFFICIENT_ZENY required=${selection.cost} current=${selection.currentZeny}` : reason, 0, '', refusal);
-    }
+    const unavailable = worldMapSelectionRefusal(selection, refusal);
+    if (unavailable) throw unavailable;
     const grindTarget = kind === 'farm' ? {
       mapId, name: row.name ?? mapId,
       levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
@@ -12382,6 +12436,7 @@ process.once('SIGTERM', shutdownSafely);
 process.once('SIGINT', shutdownSafely);
 dashboardServer.listen(port, host, () => {
   console.log(`RO multiplayer dashboard listening on http://${host}:${port}`);
+  relocationRecovery.markReady();
   // G8L-211: no background DB/state reconciliation. Native #55 owns relocation,
   // direct farm, deferred restore and automation recovery pushes.
 

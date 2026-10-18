@@ -122,6 +122,8 @@ function teleport(overrides = {}) {
     releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     nativeSupplyPolicyCommandEnabled: false, playerWorldMapAvailability: async () => ({ maps: [], towns: [] }),
+    // fix17: the cooldown / level / Zeny verdict is one shared function (also run before the fence by the manual press)
+    worldMapSelectionRefusal: runInNewContext(section('function worldMapSelectionRefusal(', '\n// W2 fix17 (review15 B1, layer 1)') + '\nworldMapSelectionRefusal', { HttpError }),
     FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'p' }, mapRoutingIndex: { maps: {} }, Date, String, Number, ...overrides };
   return runInNewContext(section('async function queuePlayerWorldMapTeleport(', '\n// G8L-211 W-RELOC: a town / World Tree teleport pending') + '\nqueuePlayerWorldMapTeleport', context);
 }

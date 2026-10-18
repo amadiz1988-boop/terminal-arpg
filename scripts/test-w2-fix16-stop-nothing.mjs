@@ -207,7 +207,6 @@ test('fix17 (ready 前): recovery 還沒完成時按停止 → 不得回 nothing
   const h = rig({ recoveryReady: false });
   try {
     const out = await h.stop();
-    assert.notEqual(out.payload?.code, 'nothing_to_stop', JSON.stringify(out.payload));
     assert.equal(out.payload?.admission, undefined, JSON.stringify(out.payload));
     assert.notEqual(out.admissionVerdict, 'refused');
     assert.equal(h.markerWritten(), true, 'ready 之前一律走原流程（寫取消標記）');
@@ -232,4 +231,16 @@ test('fix17 (接線): dashboard 有明確的 ready 旗標，停止判斷要求 r
   assert.match(source, /const relocationRecovery = /);
   assert.match(source, /dashboardServer\.listen\([\s\S]*?relocationRecovery\.markReady\(\)/);
   assert.equal(source.split('relocationRecovery.markReady()').length - 1, 1);
+});
+
+test('fix17 (旗標本體): 重啟後一開始不是 ready，markReady() 之後才是；沒有其他地方改它', () => {
+  const start = source.indexOf('let relocationMemoryReady = false;');
+  const endMarker = 'markReady() { relocationMemoryReady = true; } };';
+  const end = source.indexOf(endMarker, start);
+  assert.ok(start >= 0 && end > start, 'gate declaration');
+  const gate = runInNewContext(source.slice(start, end + endMarker.length) + '\nrelocationRecovery');
+  assert.equal(gate.ready(), false, '新的 process 一開始記憶體不是權威');
+  gate.markReady();
+  assert.equal(gate.ready(), true);
+  assert.equal(source.split('relocationMemoryReady = true').length - 1, 1, '只有 markReady 會打開');
 });

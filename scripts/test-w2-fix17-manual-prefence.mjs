@@ -137,7 +137,7 @@ for (const [label, opts, code, status] of [
 }
 
 test('fix17 圍欄前：城鎮傳送遇冷卻同樣在圍欄前被拒，上一趟照常', async () => {
-  const m = manual({ button: 'WORLD_MAP_TELEPORT_COOLDOWN', teleportThrows: () => new Error('unreachable') });
+  const m = manual({ button: 'WORLD_MAP_TELEPORT_COOLDOWN', controller: { liveStatus: { fresh: true, map: 'prt_fild08' } }, teleportThrows: () => new Error('unreachable') });
   m.startTrip();
   const out = await edge().send(() => press(m, 'prontera', 'town'));
   assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
@@ -204,6 +204,22 @@ test('fix17 圍欄後：已被取消的上一趟只有「沒有可取消的上�
   const error = await failure(press(m));
   assert.equal(error.manualTravelUnqueued, true);
   assert.equal(verdict(error), 'refused');
+});
+
+test('fix17 圍欄後：停止留下的單純取消標記（沒有移動意圖）不算上一趟 — 之後的拒絕仍標 refused', async () => {
+  const m = manual({ teleportThrows: cooldown });
+  m.store.set('marker', { cancelled: true, characterId: CHAR, createdAt: 1 });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+});
+
+test('fix17 圍欄前：模式不是待機也不是掛機（即使即時資料不一致）→ WORLD_MAP_BUSY refused，上一趟照常', async () => {
+  const m = manual({ controller: { agentMode: 'MANUAL_CONTROL' }, live: { revision: 99 }, teleportThrows: () => new Error('unreachable') });
+  m.startTrip();
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'WORLD_MAP_BUSY');
+  assert.equal(m.intact(), true);
 });
 
 // ---- review15 probe (rerun/probe-review15-manual.mjs), now with the corrected expectation --------------------------------------
