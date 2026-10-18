@@ -227,7 +227,7 @@ try{
   if([IO.Directory]::Exists($root)){[IO.Directory]::Delete($root,$true)}
 }
 $failed=@($results|Where-Object {-not $_.passed}).Count
-$report=[ordered]@{suite='itemdb-audit-recovery';scope='Component fault injection, not T1-T38 acceptance';passed=($results.Count-$failed);failed=$failed;cases=@($results)}
+$report=[ordered]@{suite='itemdb-audit-recovery';scope='Component fault injection, not T1-T38 acceptance';result=$(if($failed){'FAIL'}else{'PASS'});first_failed_layer=$(if($failed){'DEPLOYMENT'}else{$null});passed=($results.Count-$failed);failed=$failed;cases=@($results)}
 $json=$report|ConvertTo-Json -Depth 8
 if($EvidencePath){[IO.File]::WriteAllText($EvidencePath,$json,[Text.UTF8Encoding]::new($false))}
 Write-Output $json

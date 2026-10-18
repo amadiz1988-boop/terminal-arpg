@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g211-itemdb-audit-recovery",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-itemdb-guard-audit-recovery.ps1",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["Authenticated prior-head and durable drop across interrupted audit rotation", "Bounded retained files, read-only journal view and explicit next-append recovery", "Malformed rotation journal fail-closed reads and writes"],
+      "command": "powershell.exe -NoProfile -File ops/ro-stack/tests/test-itemdb-guard-audit-recovery.ps1 -EvidencePath <evidence.json>",
+      "test": "powershell.exe -NoProfile -File ops/ro-stack/tests/test-itemdb-guard-audit-recovery.ps1",
+      "limits": "Filesystem component fixtures only, each file <=1MB, five logical files and <=8MB encoded journal. Run hidden with a 120-second process deadline and stop own child below 6.4GiB available memory. No Native, task, DB, Production or T1-T38/live acceptance.",
+      "gapIds": ["GAP-G211-ITEMDB-AUDIT-RECOVERY"]
+    },
+    {
       "id": "g211-server-command-admission",
       "status": "READY",
       "path": "scripts/test-server-command-admission.mjs",
@@ -522,7 +533,7 @@
       "id": "krm-composite-predecessor-current-v2",
       "status": "PARTIAL",
       "unavailableReason": "G8L-255: unavailable test commands removed from active entries. Historical paths and failure evidence remain in docs/debugging/G8L-192-path-audit.md and docs/debugging/G8L-255-path-audit.md; no replacement test is claimed.",
-      "path": "C:/Users/Administrator/.codex/worktrees/g106-release-consumer-prep/ops/ro-stack/krm-rollover-admission.mjs",
+      "path": "ops/ro-stack/krm-rollover-admission.mjs",
       "layers": [
         "DEPLOYMENT"
       ],
@@ -813,7 +824,7 @@
     {
       "id": "hunt-live-weight-projection",
       "status": "READY",
-      "path": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/.tmp-hunt-settings-v3/scripts/test-hunt-live-weight-projection.mjs",
+      "path": "scripts/test-hunt-live-weight-projection.mjs",
       "layers": [
         "API",
         "RECONCILE"
@@ -867,7 +878,7 @@
     {
       "id": "g104-card-feedback-cost",
       "status": "READY",
-      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/diagnose-card-synthesis-feedback.mjs",
+      "path": "scripts/diagnose-card-synthesis-feedback.mjs",
       "layers": [
         "COMMAND_DISPATCH"
       ],
@@ -884,7 +895,7 @@
     {
       "id": "g104-kafra-request-cost",
       "status": "READY",
-      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-kafra-web.mjs",
+      "path": "scripts/test-kafra-web.mjs",
       "layers": [
         "COMMAND_DISPATCH",
         "RECONCILE"
@@ -904,7 +915,7 @@
     {
       "id": "g104-card-browser-feedback",
       "status": "READY",
-      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/card-synthesis-browser-fixture.mjs",
+      "path": "scripts/card-synthesis-browser-fixture.mjs",
       "layers": [
         "BROWSER"
       ],
@@ -924,7 +935,7 @@
     {
       "id": "g104-merchant-entry-request-cost",
       "status": "READY",
-      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-merchant-web.mjs",
+      "path": "scripts/test-merchant-web.mjs",
       "layers": [
         "COMMAND_DISPATCH",
         "RECONCILE"
@@ -943,7 +954,7 @@
     {
       "id": "g106-master-volume-preferences",
       "status": "READY",
-      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-master-volume-preferences.mjs",
+      "path": "scripts/test-master-volume-preferences.mjs",
       "layers": [
         "API",
         "RECONCILE"
@@ -962,7 +973,7 @@
     {
       "id": "g106-presentation-isolated-browser",
       "status": "READY",
-      "path": "C:/Users/Administrator/.codex/worktrees/g106-presentation-integration-20261007/scripts/test-g106-presentation-browser.mjs",
+      "path": "scripts/test-g106-presentation-browser.mjs",
       "layers": [
         "BROWSER",
         "RECONCILE"
@@ -983,7 +994,7 @@
     {
       "id": "hunt-r2-native-observer",
       "status": "READY",
-      "path": "C:/Users/Administrator/.codex/.chatgpt-projects/g-p-6a9bcb57afdc8191966436643af8acdf/.tmp-hunt-settings-v3/scripts/hunt-r2-native-observer.mjs",
+      "path": "scripts/hunt-r2-native-observer.mjs",
       "layers": [
         "RATHENA_AUTHORITY"
       ],
@@ -1071,6 +1082,15 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G211-ITEMDB-AUDIT-RECOVERY",
+      "status": "CLOSED",
+      "capability": "Bounded crash-safe itemdb audit rotation and durable loss tracing",
+      "owner": "G8L-211 I-41 PR A",
+      "layers": ["DEPLOYMENT"],
+      "requiredTool": "Extend the existing audit recovery fixture with stepwise filesystem interruption and journal validation",
+      "closedBy": ["g211-itemdb-audit-recovery"]
+    },
     {
       "id": "GAP-G211-SERVER-COMMAND-ADMISSION",
       "status": "CLOSED",
