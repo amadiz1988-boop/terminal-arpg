@@ -6,6 +6,9 @@
 . (Join-Path $PSScriptRoot 'restart-map.lib.ps1')
 
 $RestartHookStages=@('before_stop','while_stopped','char_gate_failed','after_ready','finished')
+# Hook exit code on while_stopped/char_gate_failed meaning "could not put the old state back (values may disagree):
+# do not start char, keep map and char stopped, escalate". Every other non-zero exit is an ordinary failure.
+$RestartHookHoldExitCode=4
 
 function Initialize-CharLifecycleNative {
   if('CharLifecycleNative' -as [type]){return}
@@ -258,7 +261,7 @@ function Get-MapReplacementByPath {
 
 function Invoke-RestartHook {
   # Hook contract: powershell -File <hook> -Stage <stage> -RunId <id> -ReceiptPath <path> [-Result <result>]
-  # exit 0 = OK. Output is drained and dropped (a rotation hook must never reach a receipt or log).
+  # exit 0 = OK; exit 4 on while_stopped/char_gate_failed = hold (stay stopped). Output is drained and dropped.
   # Timeout: the hook is NOT killed (a half-done rotation would leave DB/conf inconsistent and an abandoned mutex);
   # result is status=HOOK_TIMEOUT, left_running=true, pid=<hook pid>. Full contract: docs/g211/restart-group.md.
   param(
@@ -300,7 +303,8 @@ function Set-RestartNextStep {
   $hookRunning=@(@($Receipt.hooks)|Where-Object {$_ -and $_.left_running}).Count -gt 0
   if($result -eq 'PASS'){$Receipt.next_step='NONE';return}
   $Receipt.recheck_required=$true
-  $Receipt.next_step=if($hookRunning){'WAIT_HOOK_EXIT_CHECK_ITS_EFFECT_THEN_RESUME'}
+  $Receipt.next_step=if($Receipt.Contains('hook_hold')){'STOPPED_HOOK_HOLD_ESCALATE'}
+    elseif($hookRunning){'WAIT_HOOK_EXIT_CHECK_ITS_EFFECT_THEN_RESUME'}
     elseif($result -eq 'HOOK_FAILED'){'SERVICE_UP_CHECK_HOOK_EFFECT'}
     elseif($result -eq 'FAILED_RECOVERED'){'RECHECK_PROCESSES_AND_PORTS'}
     elseif($Receipt.map_left_stopped){if($HasHook){'UNDO_HOOK_CHANGE_THEN_RESUME'}else{'RESUME_AFTER_RECHECK'}}
@@ -331,6 +335,7 @@ function Invoke-RestartGroupFlow {
     $Receipt.hooks=@($Receipt.hooks)+@($h);& $Save
     return ($h.status -eq 'PASS')
   }
+  $isHold={$h=@($Receipt.hooks)[-1];return ($h.status -eq 'FAIL' -and $h.exit_code -eq $RestartHookHoldExitCode)}
   $recovered=$false;$failure=$null
   try{
     if(-not (& $hook 'before_stop')){throw 'HOOK_BEFORE_STOP_FAILED'}
@@ -357,6 +362,8 @@ function Invoke-RestartGroupFlow {
       $Receipt.hook_failed='while_stopped'
       # A hook that timed out may still be changing files: do not start char on top of it, stay stopped.
       if(@($Receipt.hooks)[-1].status -eq 'HOOK_TIMEOUT'){$Receipt.map_left_stopped=$true;throw 'HOOK_WHILE_STOPPED_TIMEOUT'}
+      # The hook could not put the old values back: char would start on values that may disagree. Stay stopped.
+      if(& $isHold){$Receipt.hook_hold='while_stopped';$Receipt.map_left_stopped=$true;throw 'HOOK_WHILE_STOPPED_HOLD'}
     }
     $attempt=0
     while($true){
@@ -367,7 +374,10 @@ function Invoke-RestartGroupFlow {
         & $step ('stop_new_char_'+$attempt) $Ops.StopNewChar $launch|Out-Null
         if(-not $HasHook -or $attempt -ge 2){$Receipt.map_left_stopped=$true;throw $gateError}
         # Second and last attempt only after the hook undid its while_stopped change (e.g. rotation restore).
-        if(-not (& $hook 'char_gate_failed')){$Receipt.map_left_stopped=$true;throw $gateError}
+        if(-not (& $hook 'char_gate_failed')){
+          if(& $isHold){$Receipt.hook_hold='char_gate_failed'}
+          $Receipt.map_left_stopped=$true;throw $gateError
+        }
         $recovered=$true
       }
     }

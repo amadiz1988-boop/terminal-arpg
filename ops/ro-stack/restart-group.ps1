@@ -7,6 +7,8 @@
 # Hook (optional, -HookScript): powershell -File <hook> -Stage <stage> -RunId <id> -ReceiptPath <path> [-Result <r>],
 #   stages before_stop | while_stopped | char_gate_failed | after_ready | finished; exit 0 = OK; output is dropped.
 #   A hook that exceeds -HookTimeoutSeconds is NOT killed: status HOOK_TIMEOUT, left_running=true; while_stopped timeout keeps the stack stopped.
+#   Exit 4 on while_stopped/char_gate_failed = hold (could not put the old values back): char is not started, map and
+#   char stay stopped, next_step STOPPED_HOOK_HOLD_ESCALATE.
 #   Contract, failure behaviour and the recovery table (receipt next_step): docs/g211/restart-group.md
 #   before_stop/after_ready/finished are the reserved notification points (g211-restart-notice); this tool sends none.
 [CmdletBinding()]

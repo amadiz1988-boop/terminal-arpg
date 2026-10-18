@@ -68,7 +68,8 @@ test('restart and resume run detached by default and take the lifecycle lock', (
 test('while_stopped hook contract is documented for the rotate integration (PR #284)', () => {
   const doc = fs.readFileSync(`${DIR}../../docs/g211/restart-group.md`, 'utf8');
   for (const needle of ['-Stage', '-RunId', '-ReceiptPath', '-Result', 'while_stopped', 'char_gate_failed', 'HOOK_TIMEOUT', 'HOOK_FAILED',
-    'left_running', 'next_step', 'HOOK_WHILE_STOPPED_TIMEOUT', 'map_left_stopped', 'HookTimeoutSeconds']) {
+    'left_running', 'next_step', 'HOOK_WHILE_STOPPED_TIMEOUT', 'map_left_stopped', 'HookTimeoutSeconds',
+    'HOOK_WHILE_STOPPED_HOLD', 'STOPPED_HOOK_HOLD_ESCALATE', 'hook_hold']) {
     assert.ok(doc.includes(needle), `docs/g211/restart-group.md missing ${needle}`);
   }
 });
