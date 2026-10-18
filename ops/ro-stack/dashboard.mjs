@@ -1,4 +1,6 @@
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
+import { activeRequestIntent } from './command-request-intent.mjs';
+import { createCommandReplay } from './command-replay.mjs';
 import {createQueryCounter, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
@@ -985,7 +987,12 @@ class HttpError extends Error {
 }
 
 const serviceEntryAdmission = createServiceEntryAdmission({ HttpError });
-const submitPlayerCommand = createItemActionAdmission({ HttpError });
+const submitPlayerCommand = createItemActionAdmission({ HttpError,
+  recoverReplay: createCommandReplay({ HttpError,
+    readAdmission: async (account, charId, id, hash) => ownershipCommandReadback(account, charId,
+      await commandResultPush.readAdmission(account, charId, id, hash)),
+  }),
+});
 const playerCommandCap = createPlayerCommandCap({ consume: (...a) => consumeRateLimit(...a), HttpError });
 
 const passwordLoginEnabled = passwordLoginEnabledFrom(process.env);
@@ -1667,7 +1674,8 @@ for (const action of worldTree.actions) { ownershipActions.add(action); rolloutG
 for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.add(action); // G8L-239: social_emotion via submitEmotion.
 // G8L-211 W2-A: Web-side command result push until Native sends command frames (指令結果推送合約 v0.4 §7). A result
 // wake reads only the in-flight ids of a watched character (never on a timer); works for PA_RESULT_V1 and V2.
-const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
+const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker, resultWake: persistentAgentResultWake,
+  conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict'),
   receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions] });
 persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
@@ -2854,6 +2862,7 @@ async function queueCanaryAutomation(account, controller, body) {
     action,
     expectedRevision: controller.revision,
     ...buildW1CommandPayload(action, { farmTarget: controller.farmTarget }),
+    commandId: body.commandId,
   });
   if (action === W1_ACTION.START_FARM)
     await clearPersistedRelocation(account);
@@ -3882,7 +3891,8 @@ async function queueServiceEntryCommand(
     throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID');
   const accountId = Number(account.accountId);
   const commandId = body.commandId.toLowerCase();
-  const payloadHash = createHash('sha256')
+  const intent = activeRequestIntent(account, charId, commandId);
+  const payloadHash = intent?.hash ?? createHash('sha256')
     .update(`service_enter\0${charId}\0${body.expectedRevision}\0${payload}`).digest('hex');
   return serviceEntryAdmission.run({ accountId, charId, commandId, payloadHash }, async () => {
     // Check replay before current revision/cooldown: a receipt remains readable
@@ -3975,6 +3985,11 @@ async function getOwnershipCommandView(account, charId, commandId) {
     throw new HttpError(403, 'ownership_conflict');
   const command = await commandResultPush.readView(account, charId, commandId);
   if (!command) throw new HttpError(404, 'command_not_found');
+  return ownershipCommandReadback(account, charId, command);
+}
+async function ownershipCommandReadback(account, charId, command) {
+  if (!command) return null;
+  const commandId = command.commandId;
   let closed = null; // auction close keeps its server-side record readback (C5); the parsed receipt stays on the server
   try { closed = Object.hasOwn(AUCTION_ACTIONS, command.action) && command.receipt ? parseAuctionReceipt(structuredClone(command.receipt), { commandId, action: command.action, charId, accountId: Number(account.accountId) }) : null; } catch {}
   if (closed?.schema === 'g8l-auction-close-v1') command.recordReadback = await auctionService.closeReadback(account, closed);
@@ -3982,7 +3997,7 @@ async function getOwnershipCommandView(account, charId, commandId) {
 }
 
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
-  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
+  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3)); SELECT ROW_COUNT();`;
 }
 async function queueOwnershipCommand(
   account,
@@ -4331,7 +4346,8 @@ async function queueOwnershipCommand(
       payloadObject.saveX !== 19 || payloadObject.saveY !== 16))
     throw new HttpError(409, 'HUB_SAVE_REQUIRED');
   const payload = JSON.stringify(payloadObject);
-  const payloadHash = createHash('sha256')
+  const requestIntent = activeRequestIntent(account, charId, commandId);
+  const payloadHash = requestIntent?.hash ?? createHash('sha256')
     .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
     .digest('hex');
   if (isKafraAction(action) || isGachaAction(action)) {
@@ -4352,29 +4368,38 @@ async function queueOwnershipCommand(
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
+  const wasWatching = commandResultPush.has(charId, commandId);
   commandResultPush.register(charId, commandId, action);
-  try { await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision)); }
+  // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
+  let inserted;
+  try { inserted = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim() !== '0'; }
   catch (error) { commandResultPush.unregister(charId, commandId); throw error; }
-  stateSseBroker.expectWake(charId, commandId);
-  notifyPersistentAgentCommand();
-  const command = await getOwnershipCommandView(account, charId, commandId);
-  const expectedMatch =
-    command.action === action &&
-    command.expectedRevision === expectedRevision;
-  const storedHash = await sql(
-    `SELECT payload_hash FROM persistent_agent_command WHERE command_id='${escapeSql(commandId)}' LIMIT 1;`,
-  );
-  if (!expectedMatch || storedHash !== payloadHash) {
-    await recordRolloutEvent(sql, {
-      accountId: account.accountId,
-      charId,
-      eventType: 'DUPLICATE_COMMAND_REJECTED',
-      errorCode: 'idempotency_conflict',
-      commandId,
-    }).catch(() => {});
-    throw new HttpError(409, 'idempotency_conflict');
+  // Only the request that stored the row wakes Native; the PK makes that decision race-free.
+  if (inserted) {
+    stateSseBroker.expectWake(charId, commandId);
+    notifyPersistentAgentCommand();
   }
-  return command;
+  // The single read after the write returns the stored row and checks owner + request hash, so a
+  // duplicate (affected rows 0) gets the original result and a foreign or different row is refused.
+  let command;
+  try { command = await commandResultPush.readAdmission(account, charId, commandId, payloadHash); }
+  catch (error) {
+    // A different owner or payload under the same UUID: do not keep this losing observation, and do
+    // not remove an observer already shared by an earlier valid same-cid ID.
+    if (error?.statusCode === 409) {
+      if (!wasWatching) commandResultPush.unregister(charId, commandId);
+      await recordRolloutEvent(sql, {
+        accountId: account.accountId,
+        charId,
+        eventType: 'DUPLICATE_COMMAND_REJECTED',
+        errorCode: 'idempotency_conflict',
+        commandId,
+      }).catch(() => {});
+    }
+    throw error;
+  }
+  if (!command) throw new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN');
+  return ownershipCommandReadback(account, charId, command);
 }
 
 // P2I canonical job-commit transport. For a SERVER_AGENT character the adapter's
@@ -7674,6 +7699,7 @@ async function queueJobChangeAction(account, input) {
       job,
       choice,
       snapshot,
+      commandId: input.commandId,
     });
   if (
     !controller.available &&
@@ -7706,7 +7732,7 @@ async function queueJobChangeAction(account, input) {
 // academy dialog is driven by the same generic dialog primitives the P2H bridge
 // already uses, so the graduation select (and therefore `jobchange`) remains a
 // manual player decision inside the native NPC script.
-async function queueServerAgentJobChange(account, { action, job, choice, snapshot }) {
+async function queueServerAgentJobChange(account, { action, job, choice, snapshot, commandId }) {
   const charId = Number(account.characterId);
   const academy = firstJobContent.academy;
   const stateRow = await readAgentStateRow(charId);
@@ -7735,6 +7761,7 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
       policy = plan.policy;
     }
     const command = await queueOwnershipCommand(account, charId, {
+      commandId,
       action: 'start_navigation',
       route: routeSteps,
       expectedRevision,
@@ -7756,6 +7783,7 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
       Number(snapshot.baseLevel),
     );
     const command = await queueOwnershipCommand(account, charId, {
+      commandId,
       action: 'start_navigation',
       route: firstJobNavigationRoute(target),
       expectedRevision,
@@ -7770,6 +7798,7 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
   }
   if (action === 'talk') {
     const command = await queueOwnershipCommand(account, charId, {
+      commandId,
       action: 'talk_to_npc',
       npcName: academy.identity,
       targetMap: academy.map,
@@ -7786,6 +7815,7 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
   }
   if (action === 'select') {
     const command = await queueOwnershipCommand(account, charId, {
+      commandId,
       action: 'dialog_select',
       index: choice,
       expectedRevision,
@@ -7799,6 +7829,7 @@ async function queueServerAgentJobChange(account, { action, job, choice, snapsho
     };
   }
   const command = await queueOwnershipCommand(account, charId, {
+    commandId,
     action: action === 'next' ? 'dialog_next' : 'dialog_close',
     expectedRevision,
   });
@@ -11963,6 +11994,8 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
+      if (body.commandId && body.requestId && String(body.commandId).toLowerCase() !== String(body.requestId).toLowerCase())
+        throw new HttpError(409, 'idempotency_conflict');
       const charId = Number(account.characterId);
       const controllerStatus = await readCharacterControllerStatus(
         account,
@@ -11976,7 +12009,7 @@ async function handleDashboardRequest(request, response) {
         return json(
           response,
           202,
-          await queueManualRainbowIntent(account, body.mapId, 'farm', body.requestId),
+          await queueManualRainbowIntent(account, body.mapId, 'farm', body.commandId ?? body.requestId),
         );
       if (
         !controllerStatus.available &&
@@ -12002,13 +12035,15 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
+      if (body.commandId && body.requestId && String(body.commandId).toLowerCase() !== String(body.requestId).toLowerCase())
+        throw new HttpError(409, 'idempotency_conflict');
       const controller = await readCharacterControllerStatus(account,
         Number(account.characterId), { includeFarmTarget: false });
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
         return json(response, 409, { error: 'SERVER_AGENT_REQUIRED' });
       return json(response, 202,
         await queueManualRainbowIntent(account, body.mapId, 'town', {
-          requestId: body.requestId, preservePendingTeleport: body.preservePendingTeleport === true,
+          requestId: body.commandId ?? body.requestId, preservePendingTeleport: body.preservePendingTeleport === true,
         }));
     }
     if (url.pathname === '/api/saved-town' && request.method === 'POST') {
@@ -12241,9 +12276,11 @@ async function handleDashboardRequest(request, response) {
       await route();
       return reply;
     };
-    if (account && isPlayerCommandRoute(url.pathname, request.method)) playerCommandCap(account, url.pathname);
     const reply = account && isPlayerCommandRoute(url.pathname, request.method)
-      ? await submitPlayerCommand(account, await requestBody(request), dispatch, url.pathname)
+      ? await submitPlayerCommand(account, await requestBody(request), () => {
+          playerCommandCap(account, url.pathname);
+          return dispatch();
+        }, url.pathname, { resend: request.headers?.['x-command-resend'] === '1' })
       : await dispatch();
     if (reply) return json(response, reply.status, reply.data, reply.headers);
   } catch (error) {

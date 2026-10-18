@@ -263,7 +263,6 @@ for (const path of ['/api/item-action', '/api/status-point', '/api/skill-point',
 
 for (const [label, refusal] of [
   ['rate cap 429', () => new HttpError(429, 'PLAYER_COMMAND_RATE_LIMITED')],
-  ['ambiguous 503', () => new HttpError(503, 'confirmation_unknown')],
   ['different payload 409', () => new HttpError(409, 'idempotency_conflict')],
   ['programming error', () => new Error('boom')],
 ]) {
@@ -274,6 +273,17 @@ for (const [label, refusal] of [
     assert.equal(reads, 0);
   });
 }
+
+test('a marked resend refused with 503 (it may have been stored) recovers; a failing lookup keeps the real refusal', async () => {
+  const stored = { status: 202, data: { command: { status: 'QUEUED' } } };
+  const refuse = async () => { throw new HttpError(503, 'confirmation_unknown'); };
+  assert.equal(await createItemActionAdmission({ HttpError, recoverReplay: async () => stored })(
+    account, { commandId: randomUUID() }, refuse, '/api/item-action', { resend: true }), stored);
+  await assert.rejects(createItemActionAdmission({ HttpError, recoverReplay: async () => { throw new HttpError(500, 'db down'); } })(
+    account, { commandId: randomUUID() }, refuse, '/api/item-action', { resend: true }), { statusCode: 503, message: 'confirmation_unknown' });
+  await assert.rejects(createItemActionAdmission({ HttpError, recoverReplay: async () => { throw new HttpError(409, 'idempotency_conflict'); } })(
+    account, { commandId: randomUUID() }, refuse, '/api/item-action', { resend: true }), { statusCode: 409, message: 'idempotency_conflict' });
+});
 
 test('a recovered answer must exist: no stored command re-throws the original refusal', async () => {
   const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => null });

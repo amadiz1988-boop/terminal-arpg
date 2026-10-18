@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { requestIntent, withRequestIntent } from './command-request-intent.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const stable = value => Array.isArray(value) ? value.map(stable)
@@ -10,7 +11,15 @@ const stable = value => Array.isArray(value) ? value.map(stable)
 // The store is per character: one character's commands can never fill another's.
 // Replies are kept long enough for client retries; maxEntries is twice the per-character
 // command cap over the retention window, so a capped player never hits 503.
-export function createItemActionAdmission({ HttpError, queueItemAction,
+// A refusal after which an earlier copy of the same UUID may still have been stored: any HTTP refusal
+// the operation produced except the in-memory rate cap (429, definitely pre-INSERT, 0 SQL) and a
+// different payload under the same UUID (409 idempotency_conflict, final). Non-HTTP errors are bugs.
+function refusedByWorld(status, code) {
+  return status >= 400 && status < 600 && status !== 429 && code !== 'idempotency_conflict';
+}
+const refusalCode = error => error?.reasonCode ?? error?.code ?? error?.message;
+
+export function createItemActionAdmission({ HttpError, queueItemAction, recoverReplay = async () => null,
   now = () => performance.now(), retentionMs = 120 * 1000,
   maxEntries = 2 * PLAYER_COMMAND_MAX * retentionMs / PLAYER_COMMAND_WINDOW_MS,
 } = {}) {
@@ -18,7 +27,10 @@ export function createItemActionAdmission({ HttpError, queueItemAction,
   const expired = (entry, time) => entry.settled && time - entry.finished >= retentionMs;
   const prune = (entries, time) => { for (const [id, entry] of entries) if (expired(entry, time)) entries.delete(id); };
   let sweptAt = now();
-  return async (account, input, operation = queueItemAction, namespace = '/api/item-action') => {
+  // options.resend: the client marked this POST as a retry of a request whose answer it never saw.
+  // Only then may a refusal by the changed world be answered from the durable first acceptance,
+  // with one read (DECISIONS 2026-10-18 W2 SQL boundary). First attempts and in-memory refusals pay no SQL.
+  return async (account, input, operation = queueItemAction, namespace = '/api/item-action', options = {}) => {
     if (!account?.characterId) throw new HttpError(409, 'character_required');
     const body = JSON.parse(JSON.stringify(input ?? {}));
     if (!uuid.test(String(body.commandId))) throw new HttpError(422, 'invalid_command_id');
@@ -33,7 +45,7 @@ export function createItemActionAdmission({ HttpError, queueItemAction,
     let entries = characters.get(owner);
     const prior = entries?.get(body.commandId);
     if (prior && !expired(prior, time)) {
-      if (prior.hash !== hash) throw new HttpError(409, 'idempotency_conflict');
+      if (prior.hash !== hash) throw new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict');
       return prior.promise;
     }
     if (!entries) characters.set(owner, entries = new Map());
@@ -44,8 +56,36 @@ export function createItemActionAdmission({ HttpError, queueItemAction,
     if (entries.size >= maxEntries) throw new HttpError(503, 'ITEM_ACTION_ADMISSION_CAPACITY', 0, 'ITEM_ACTION_ADMISSION_CAPACITY');
     const entry = { hash, settled: false, finished: 0, promise: null };
     entries.set(body.commandId, entry);
-    entry.promise = Promise.resolve().then(() => operation(account, body))
-      .finally(() => { entry.settled = true; entry.finished = now(); });
+    const forgetRefusal = () => {
+      if (entries.get(body.commandId) !== entry) return;
+      entries.delete(body.commandId);
+      if (!entries.size && characters.get(owner) === entries) characters.delete(owner);
+    };
+    entry.promise = Promise.resolve().then(() => withRequestIntent(requestIntent(account, body, namespace), async () => {
+      const recover = async refusal => {
+        if (!options.resend) return refusal();
+        let stored = null;
+        // A failing lookup must not hide the real refusal; only a payload conflict outranks it.
+        try { stored = await recoverReplay(account, body, namespace); }
+        catch (error) { if ((error?.statusCode ?? error?.status) === 409) throw error; }
+        return stored ?? refusal();
+      };
+      let reply;
+      try { reply = await operation(account, body); }
+      catch (error) {
+        if (!refusedByWorld(error?.statusCode ?? error?.status, refusalCode(error))) throw error;
+        return recover(() => { throw error; });
+      }
+      return refusedByWorld(reply?.status, reply?.data?.code) ? recover(() => reply) : reply;
+    })).then(reply => {
+      // A complete 429 is a known pre-INSERT refusal, not an unknown command.
+      // Keep ambiguous failures (including 503) coalesced under their original ID.
+      if (reply?.status === 429) forgetRefusal();
+      return reply;
+    }, error => {
+      if ((error?.statusCode ?? error?.status) === 429) forgetRefusal();
+      throw error;
+    }).finally(() => { entry.settled = true; entry.finished = now(); });
     return entry.promise;
   };
 }

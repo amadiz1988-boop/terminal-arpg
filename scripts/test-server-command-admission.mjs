@@ -136,6 +136,7 @@ test('central HTTP dispatcher applies admission to every command namespace', asy
     const route = vm.runInNewContext(`(async () => { ${core} })`, {
       url: { pathname: path }, request: { method: 'POST' }, account, response: {},
       requestBody: async () => body, isPlayerCommandRoute, submitPlayerCommand: f.submit,
+      playerCommandCap: () => {},
       dispatch: async () => { calls++; return { status: 202, data: { done: calls } }; },
       json: (_r, status, data) => ({ status, data }),
     });

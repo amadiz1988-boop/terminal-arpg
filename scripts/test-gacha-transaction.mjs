@@ -11,6 +11,7 @@ import { createCommandWakeNotifier } from '../ops/ro-stack/persistent-agent/comm
 import { kafraSnapshot } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
+import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
 import { readGachaEntry, gachaHubLive } from '../ops/ro-stack/gacha-media.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
@@ -38,8 +39,8 @@ function fixture() {
       const m = /VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/.exec(query);
       assert.ok(m, query);
       if (!rows.has(m[1])) { inserts++; rows.set(m[1], { commandId: m[1], charId: Number(m[2]), action: m[3],
-        payload: JSON.parse(m[4]), hash: m[5], expectedRevision: Number(m[6]), status: 'QUEUED' }); }
-      return '';
+        payload: JSON.parse(m[4]), hash: m[5], expectedRevision: Number(m[6]), status: 'QUEUED' }); return '1'; }
+      return '0'; // INSERT IGNORE + SELECT ROW_COUNT(): affected rows of a duplicate
     }
     throw Error('unexpected fixture SQL: ' + query);
   };
@@ -47,9 +48,17 @@ function fixture() {
   const stateSseBroker = { expectWake: (charId, commandId) => wakes.push({ op: 'expect', charId, commandId }),
     clearWake: (charId, commandId) => wakes.push({ op: 'clear', charId, commandId }) };
   // G8L-211 W2-A: queue registers the command with the result push, which tells the broker to expect the wake hint.
-  const commandResultPush = { register: (charId, commandId) => stateSseBroker.expectWake(charId, commandId), unregister: () => {},
+  const commandResultPush = { register: (charId, commandId) => stateSseBroker.expectWake(charId, commandId), unregister: () => {}, has: () => false,
+    // The one verified read after the write: owner/hash checked, never a fabricated row.
+    readAdmission: async (_viewer, charId, commandId, hash) => {
+      const row = rows.get(commandId);
+      if (!row) return null;
+      if (row.charId !== Number(charId) || row.hash !== hash) throw new HttpError(409, 'idempotency_conflict');
+      return { commandId: row.commandId, charId: row.charId, action: row.action, status: row.status, reasonCode: row.reasonCode || null,
+        expectedRevision: row.expectedRevision, resultingRevision: row.resultingRevision ?? null, confirmedAt: null, receipt: null };
+    },
     readView: (viewer, charId, commandId) => functions.getOwnershipCommand(viewer, charId, commandId) };
-  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush,
+  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent,
     notifyPersistentAgentCommand: createCommandWakeNotifier(0),
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     decodeHexText: (hex) => Buffer.from(hex, 'hex').toString(),
