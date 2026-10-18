@@ -310,7 +310,7 @@ test('the guard is checked before the 602 Stop and is the only owner of the wing
   const serverUse = fn('queueItemAction');
   const guardAt = serverUse.indexOf('isSupplyTravelItemBlocked(');
   assert.ok(guardAt > 0 && guardAt < serverUse.indexOf("queueCanaryAutomation(account, controller, { action: 'stop' })"));
-  assert.match(serverUse, /new HttpError\(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS'\)/);
+  assert.match(serverUse, /new HttpError\(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS', 'refused'\)/);
   assert.match(source, /import '\.\/dashboard\/supply-travel-guard\.js';/);
   assert.equal(source.match(/補給中，完成後再操作/g), null, 'the sentence lives only in the shared module');
 });
