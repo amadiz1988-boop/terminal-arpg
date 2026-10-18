@@ -11812,6 +11812,10 @@ async function handleDashboardRequest(request, response) {
         (await voiceMessages.handle(url, request, response, account))) return;
     if (url.pathname === '/api/status-point' && request.method === 'POST') {
       const body = await requestBody(request);
+      // W2 fix12 m2: an unknown stat is a function of the body alone. Decide it before the world read, so a marked
+      // resend of it costs 0 SQL and carries the proof that nothing was stored.
+      if (!baseStats.has(String(body.stat ?? '').toLowerCase()))
+        throw new HttpError(400, '無效的能力值', 0, '', 'refused');
       const statPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(statPointCharId) && statPointCharId > 0) {
         // Controller-specific routing: a SERVER_AGENT character MUST use the
@@ -11869,6 +11873,12 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/skill-point' && request.method === 'POST') {
       const body = await requestBody(request);
+      // W2 fix12 m2: same for the skill id (queueServerAgentSkillPoint keeps its own check).
+      {
+        const numericSkillId = Number(body.skillId);
+        if (!Number.isSafeInteger(numericSkillId) || numericSkillId <= 0 || numericSkillId > 65535)
+          throw new HttpError(400, '無效的技能', 0, '', 'refused');
+      }
       const skillPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(skillPointCharId) && skillPointCharId > 0) {
         const controllerStatus = await readCharacterControllerStatus(

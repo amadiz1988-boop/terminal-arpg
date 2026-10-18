@@ -223,3 +223,14 @@ test('every explicit refused mark follows only a read (gacha: before the ownersh
     assert.doesNotMatch(gacha.slice(0, at), /queueOwnershipCommand\(/, 'the INSERT comes after the gate');
   }
 });
+
+// ---- m2: body-only validation is decided before the world read ------------------------------------------------------
+test('m2: an invalid stat / skill id is refused (explicit, 0 SQL on a resend) before the controller status read', () => {
+  for (const [route, check] of [['/api/status-point', /baseStats\.has\(String\(body\.stat \?\? ''\)\.toLowerCase\(\)\)\)\s*throw new HttpError\(400, '無效的能力值', 0, '', 'refused'\)/],
+    ['/api/skill-point', /numericSkillId > 65535\)\s*throw new HttpError\(400, '無效的技能', 0, '', 'refused'\)/]]) {
+    const at = source.indexOf(`if (url.pathname === '${route}' && request.method === 'POST') {`);
+    assert.ok(at >= 0, route);
+    const upToRead = source.slice(at, source.indexOf('readCharacterControllerStatus(', at));
+    assert.match(upToRead, check, route);
+  }
+});
