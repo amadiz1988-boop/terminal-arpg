@@ -197,6 +197,15 @@ test('recovered uncertain draw cannot run old readback or reveal when first look
   await h.ctx.queryPending(); assert.equal(h.requests.length, 0); assert.equal(h.reveals.length, 0);
 });
 
+test('manual query takes over an expired observer without duplicate settlement or stale side effects', async () => {
+  const h = await realRig(); const original = h.ctx.liveTransaction('redeem', redeemPayload); await flush(); h.fire(); await flush();
+  assert.equal(h.bus.pending().length, 1); const query = h.ctx.queryPending(); await flush(); await within(original);
+  assert.equal(h.bus.pending().length, 1, 'one replacement observer, not two waiters for the same command');
+  h.bus.deliver({command: h.terminal()}); await within(query);
+  assert.equal(h.realClient.pending, null); assert.equal(h.bus.pending().length, 0);
+  assert.equal(h.requests.length, 0); assert.equal(h.reveals.length, 0);
+});
+
 test('scope: queued recovery lookup cannot renew a disposed page', async () => {
   const h = rig(); let lookups = 0;
   h.ctx.client.readback = async () => {lookups++; return {command: {status: 'QUEUED'}};};
