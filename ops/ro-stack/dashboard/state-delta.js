@@ -790,7 +790,7 @@
     GACHA_WORLD_TREE_REQUIRED: '請先回到世界樹再使用轉蛋',
     // W2 fix23 (review22 M-2): the rest of the scan's refused codes - gacha reasons (entry / Native quote), the command cap, the admission capacity
     GACHA_NATIVE_CONTRACT_PENDING: '轉蛋功能尚未就緒，請稍後再試', GACHA_CHARACTER_UNAVAILABLE: '找不到角色資料，暫時無法使用轉蛋',
-    GACHA_COSTUME_LOCKED: '這個項目尚未解鎖，暫時無法抽取', GACHA_INSUFFICIENT_CURRENCY: '轉蛋代幣不足', GACHA_COINS_REQUIRED: '需要轉蛋代幣才能抽取',
+    GACHA_COSTUME_LOCKED: '服飾尚未解鎖', GACHA_INSUFFICIENT_CURRENCY: '轉蛋代幣不足', GACHA_COINS_REQUIRED: '需要轉蛋代幣才能抽取',
     GACHA_POLICY_PENDING: '轉蛋規則尚未開放，請稍後再試',
     PLAYER_COMMAND_RATE_LIMITED: '操作太快，這次沒有送出', ITEM_ACTION_ADMISSION_CAPACITY: '目前操作的人太多，這次沒有送出，請稍後再試',
     AUCTION_REQUEST_INVALID: '拍賣操作內容有誤，請重新選擇', AUCTION_IDENTITY_INVALID: '拍賣物品資料已更新，請重新選擇',

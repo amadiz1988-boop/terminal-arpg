@@ -508,7 +508,7 @@ test('costume lock text follows the selected Native quote and clears after unloc
   Object.assign(quote, { available: false, admission: { '1': false, '10': false }, reason: 'GACHA_COSTUME_LOCKED' });
   entry.native.decisionSource = 'historical costume-locked wording';
   const page = noticeHarness(entry, 1);
-  page.renderGacha(); assert.equal(page.hints()[0], '抽取暫時無法使用（這次操作沒有完成，請稍後再試）');
+  page.renderGacha(); assert.equal(page.hints()[0], '抽取暫時無法使用（服飾尚未解鎖）');
   assert.ok(page.buttons().every(b => b.disabled));
   Object.assign(quote, { available: true, admission: { '1': true, '10': true } });
   page.renderGacha(); assert.deepEqual(page.hints(), ['']);
@@ -532,7 +532,7 @@ test('refused draw admission with null entry.reason shows the quote reason and i
   page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足（需要 7）');
   delete entry.native.machines.refine.reason; page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足（需要 70）');
   entry.native.machines.refine.prices = {}; page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足');
-  entry.native.machines.refine.tenReason = 'GACHA_COSTUME_LOCKED'; page.renderGacha(); assert.equal(page.hints()[0], '抽取暫時無法使用（這次操作沒有完成，請稍後再試）');
+  entry.native.machines.refine.tenReason = 'GACHA_COSTUME_LOCKED'; page.renderGacha(); assert.equal(page.hints()[0], '抽取暫時無法使用（服飾尚未解鎖）');
   page.renderExchange(); assert.equal(page.hints().at(-1), '');
 });
 test('pending transactions and missing quotes use their own status instead of a preparation notice', async () => {
