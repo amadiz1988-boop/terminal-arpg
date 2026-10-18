@@ -7,9 +7,9 @@
 #   char_gate_failed  the new char did not get ready: restore (when this run may have changed anything), then check.
 #                     0 = old value back, restart-group may try char once more; 4 = not restored, map stays stopped.
 #   after_ready, finished  check only (after_ready 1 = restart-group reports HOOK_FAILED).
-# restart-group (PR #285 accba57) starts char after any non-zero while_stopped. After exit 4 the char gate then fails
-# (char cannot log in to login) and char_gate_failed returns 4 again, so restart-group stops the new char and leaves map
-# stopped. Not starting char at all on exit 4 needs a restart-group option (left to PR #285).
+# Exit 4 is restart-group's hold code (PR #285 28f2fdb): on while_stopped it does not start char, on char_gate_failed it
+# does not retry; map and char stay stopped, the run's backup stays, receipt next_step STOPPED_HOOK_HOLD_ESCALATE.
+# Then escalate: restore by hand from this run's backup (rotate-interserver.ps1 -Action restore), check, then resume.
 # Time: each rotate-interserver.ps1 run has its own limits (-StepTimeoutSeconds per DB call, -DeadlineSeconds overall;
 # restore only per step) and runs in a kill-on-close job with a hard limit above that, so it never outlives this adapter
 # (if restart-group kills the adapter, rotate and its mariadb die with it). Worst case per stage (two runs) is refused

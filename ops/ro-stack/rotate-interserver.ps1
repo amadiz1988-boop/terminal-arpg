@@ -472,7 +472,11 @@ try {
   if ($PSVersionTable.PSEdition -ne 'Desktop') { Stop-Refused 'EDITION_NOT_DESKTOP' }
   if (-not (Test-LoggingPolicy)) { Stop-Refused 'POLICY_BLOCKED' }
   $mutex = New-Object Threading.Mutex($false, 'Global\G8L211-i46-rotate-interserver')
-  if (-not $mutex.WaitOne(0)) { $mutex = $null; Stop-Refused 'ALREADY_RUNNING' }
+  # A run killed while holding the lock (the hook's hard limit) leaves it abandoned when any other handle is open: the
+  # wait then throws but this process does own it, and the next run is exactly the restore that must not be refused.
+  $held = $false
+  try { $held = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $held = $true; $result.lock_was_abandoned = $true }
+  if (-not $held) { $mutex = $null; Stop-Refused 'ALREADY_RUNNING' }
   $result.db = @{ port = $DbPort; user = $DbUser; database = $Database; account_id = $AccountId }
   Remove-StalePending
   switch ($Action) {
