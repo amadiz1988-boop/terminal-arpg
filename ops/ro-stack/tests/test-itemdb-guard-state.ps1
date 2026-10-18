@@ -31,7 +31,7 @@ try{
     Write-ItemDbJson -Path $p -Value @{version=1}
     Write-ItemDbJson -Path $p -Value @{version=2}
     Require ((Read-ItemDbJson -Path $p).version -eq 2) 'replacement lost'
-    Require (-not [IO.File]::Exists($p+'.pending')) 'pending residue'
+    Require (@([IO.Directory]::GetFiles($r,'*.pending')).Count -eq 0) 'pending residue'
   }
   Case 'bounded IO rejects oversized input before parse and oversized output before replace' {
     $r=Fresh;$p=Join-Path $r 'state.json';Put $p (' '*129)
@@ -66,6 +66,16 @@ try{
       }
       Write-ItemDbJson (Join-Path $r 'itemdb-guard-policy.json') $p
       Require ((Get-MapItemDbSlot -Runtime $r -Identity (Identity)).policy_code -eq 'ITEMDB_POLICY_INCOMPLETE') ('invalid '+$mutation+' accepted')
+    }
+  }
+  foreach($bad in @('corrupt','oversize','sharing_denied')){
+    Case ('ISOLATED/DEV policy '+$bad+' is protected with ITEMDB_POLICY_INCOMPLETE') {
+      foreach($mode in @('ISOLATED','DEV')){
+        $r=Fresh;$p=Join-Path $r 'itemdb-guard-policy.json';$h=$null
+        switch($bad){'corrupt'{Put $p '{broken'};'oversize'{Put $p ('{"protected_slot":true,"pad":"'+('x'*65536)+'"}')};'sharing_denied'{Put $p '{"protected_slot":true}';$h=[IO.File]::Open($p,'Open','ReadWrite','None')}}
+        try{$s=Get-MapItemDbSlot -Runtime $r -Identity (Identity $mode)}finally{if($h){$h.Dispose()}}
+        Require ($s.protected -and $s.policy_code -eq 'ITEMDB_POLICY_INCOMPLETE' -and $null -eq $s.policy) ($mode+' '+$bad+' policy relaxed protection')
+      }
     }
   }
   Case 'unprotected slot ignores corrupt state and creates nothing' {
@@ -134,6 +144,23 @@ try{
     $r=Fresh;$p=Pending;$p|Add-Member NoteProperty allow_item_count_drop 'false'
     Expect-Code 'ITEMDB_PENDING_INVALID' {New-MapItemDbPending -Runtime $r -Pending $p}
     Require (-not [IO.File]::Exists((Join-Path $r 'itemdb-audit.jsonl'))) 'invalid approval wrote audit'
+  }
+  foreach($flag in @('approve_baseline','allow_item_count_drop')){
+    Case ('pending optional '+$flag+' null or non-bool is rejected before provenance') {
+      foreach($v in @($null,0,1,'true')){
+        $r=Fresh;$p=Pending;$p|Add-Member NoteProperty $flag $v
+        Expect-Code 'ITEMDB_PENDING_INVALID' {New-MapItemDbPending -Runtime $r -Pending $p}
+        Require (-not [IO.File]::Exists((Join-Path $r 'itemdb-audit.jsonl'))) ($flag+' invalid value wrote audit')
+      }
+    }
+  }
+  foreach($field in @('created_utc','expires_utc')){
+    Case ('pending offsetless '+$field+' is rejected before provenance') {
+      $r=Fresh;$p=Pending
+      $p.$field=[datetime]::Now.AddMinutes($(if($field -eq 'created_utc'){-1}else{60})).ToString('yyyy-MM-ddTHH:mm:ss')
+      Expect-Code 'ITEMDB_PENDING_INVALID' {New-MapItemDbPending -Runtime $r -Pending $p}
+      Require (-not [IO.File]::Exists((Join-Path $r 'itemdb-audit.jsonl'))) 'offsetless timestamp wrote audit'
+    }
   }
   Case 'pending consumption revalidates expiration and optional approval hash' {
     $r=Fresh;Write-ItemDbJson (Join-Path $r 'itemdb-guard-policy.json') (Policy)

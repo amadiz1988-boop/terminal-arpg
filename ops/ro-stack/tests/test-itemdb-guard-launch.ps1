@@ -149,6 +149,45 @@ try{
     Put 'map.out.log' ''
     Expect-Code 'MAP_ITEMDB_LOG_TRUNCATED' {Read-MapLogCursor $c}
   }
+  Case 'L stale healthy logs cannot validate a new child' {
+    Reset-Launch;$script:lines=$good;$script:errors=''
+    Put 'map.out.log' (($good -join "`n")+"`n")
+    Expect-Code 'MAP_ITEMDB_LOG_NOT_FRESH' {Invoke-MapGuardedLaunch @launchArgs}
+    Require ($script:spawnCount -eq 0 -and $script:kills -eq 0) 'stale log reached spawn'
+  }
+  Case 'L stdout observation drains already preceding stderr before verdict' {
+    Reset-Launch;$script:lines=$good;$script:errors=''
+    $original=${function:Read-MapLogCursor};$script:cursorReader=$original;$script:injected=$false
+    try{
+      function Read-MapLogCursor {
+        param($Cursor)
+        if($Cursor.path -eq $out -and -not $script:injected){
+          $script:injected=$true;[IO.File]::WriteAllText($err,"ITEMDB_HEALTH_FAIL`n")
+        }
+        & $script:cursorReader -Cursor $Cursor
+      }
+      Expect-Code 'ITEMDB_HEALTH_FAIL' {Invoke-MapGuardedLaunch @launchArgs}
+      Require ($script:kills -eq 1 -and $script:validated -eq 0) 'cross-stream failure validated'
+    }finally{Set-Item Function:Read-MapLogCursor -Value $original}
+  }
+  Case 'L process exit drains final Native content failure' {
+    Reset-Launch;$script:lines=@();$script:errors=''
+    $script:child|Add-Member ScriptMethod Refresh {
+      if(-not $this.HasExited){[IO.File]::WriteAllText($err,"ITEMDB_HEALTH_FAIL`n");$this.HasExited=$true}
+    } -Force
+    Expect-Code 'ITEMDB_HEALTH_FAIL' {Invoke-MapGuardedLaunch @launchArgs}
+    Require ($script:validated -eq 0) 'exited child validated'
+  }
+  Case 'L log cursor caps per-read bytes independently of line length' {
+    Put 'map.out.log' ((('x'*63)+"`n")*5000)
+    $c=New-MapLogCursor $out;$lines=@(Read-MapLogCursor $c)
+    Require ($c.offset -gt 0 -and $c.offset -le 256KB) 'log read exceeds per-read processing bound'
+    Require ($lines.Count -le 4096) 'line count exceeds bounded input'
+  }
+  Case 'L log cursor rejects cumulative byte overflow without allocation' {
+    Put 'map.out.log' "next`n";$c=New-MapLogCursor $out;$c.bytes_read=8MB
+    Expect-Code 'MAP_ITEMDB_LOG_TOO_LARGE' {Read-MapLogCursor $c}
+  }
   # A valid registered item_db is allowed for every STRICT reason (v7 section 0).
   $script:slot.protected=$true
   $script:slot.policy=[pscustomobject]@{native_mode_required=0;bootstrap_err_max=0;required_files=(Get-ItemDbDefaultRequiredFiles);approved_baseline=@{size=4}}
@@ -163,6 +202,30 @@ try{
       $exclusive=Enter-ItemDbGuardExclusive -Runtime $runtime
       Exit-ItemDbGuard -Handle $exclusive
     }
+  }
+  Case 'T38 slot loader cannot relax STRICT protection' {
+    Reset-Launch;$script:lines=$good;$script:errors='';$script:slot.protected=$false
+    try{
+      Expect-Code 'ITEMDB_POLICY_INCOMPLETE' {Invoke-MapGuardedLaunch @launchArgs}
+      Require ($script:spawnCount -eq 0) 'strict protection relaxed by slot loader'
+    }finally{$script:slot.protected=$true}
+  }
+  Case 'T38 warning audit failure does not block healthy item_db' {
+    Reset-Launch;$script:lines=$good;$script:errors='';$original=${function:Write-MapItemDbAudit}
+    try{
+      function Write-MapItemDbAudit {param($Runtime,$Action,$Key,$Codes,$Data);throw 'FIXTURE_AUDIT_UNWRITABLE'}
+      $r=Invoke-MapGuardedLaunch @launchArgs
+      Require ($r.itemdb_ok -and $script:validated -eq 1 -and $script:kills -eq 0) 'audit-only failure blocked healthy data'
+      Require (@($r.warnings|Where-Object {$_ -like 'ITEMDB_AUDIT_WRITE_FAILED:*'}).Count -gt 0) 'audit loss not surfaced'
+    }finally{Set-Item Function:Write-MapItemDbAudit -Value $original}
+  }
+  Case 'L refusal audit failure preserves content code and attempts refusal record' {
+    Reset-Launch;$script:lines=@();$script:errors="ITEMDB_HEALTH_FAIL`n";$original=${function:Write-MapItemDbAudit}
+    try{
+      function Write-MapItemDbAudit {param($Runtime,$Action,$Key,$Codes,$Data);throw 'FIXTURE_AUDIT_UNWRITABLE'}
+      Expect-Code 'ITEMDB_HEALTH_FAIL' {Invoke-MapGuardedLaunch @launchArgs}
+      Require ($script:kills -eq 1 -and $script:refusals.Count -eq 1) 'audit failure skipped kill/refusal'
+    }finally{Set-Item Function:Write-MapItemDbAudit -Value $original}
   }
   Case 'T25 guard exclusive blocks protected launch before spawn' {
     Reset-Launch;$script:lines=$good;$script:errors=''
