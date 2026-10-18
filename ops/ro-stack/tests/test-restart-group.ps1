@@ -302,7 +302,7 @@ exit 0
     $log=[Collections.Generic.List[string]]::new()
     $o=@{log=$log;fail=$Fail;charAlive=$false;mapAlive=$false;gateCalls=0}
     $o.Ops=@{
-      Hook={param($s)$log.Add("hook:$s");if($Fail.ContainsKey("timeout:$s")){return [ordered]@{stage=$s;status='HOOK_TIMEOUT';exit_code=$null;left_running=$true}};if($Fail.ContainsKey("hook:$s")){return [ordered]@{stage=$s;status='FAIL';exit_code=1}};[ordered]@{stage=$s;status='PASS';exit_code=0}}.GetNewClosure()
+      Hook={param($s)$log.Add("hook:$s");if($Fail.ContainsKey("timeout:$s")){return [ordered]@{stage=$s;status='HOOK_TIMEOUT';exit_code=$null;left_running=$true}};if($Fail.ContainsKey("hold:$s")){return [ordered]@{stage=$s;status='FAIL';exit_code=4}};if($Fail.ContainsKey("hook:$s")){return [ordered]@{stage=$s;status='FAIL';exit_code=1}};[ordered]@{stage=$s;status='PASS';exit_code=0}}.GetNewClosure()
       StopMap={$log.Add('stop_map');if($Fail.stop_map){throw 'MAP_DID_NOT_EXIT'};'map stopped'}.GetNewClosure()
       StopChar={$log.Add('stop_char');if($Fail.stop_char){throw 'CHAR_DID_NOT_EXIT'};'char stopped'}.GetNewClosure()
       StartChar={$log.Add('start_char');[pscustomobject]@{pid=42}}.GetNewClosure()
@@ -381,6 +381,20 @@ exit 0
     Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,hook:finished') ('ORDER:'+$r.sequence)
     Require ($r.result -eq 'FAIL' -and $r.map_left_stopped -eq $true -and $r.thrown -eq 'HOOK_WHILE_STOPPED_TIMEOUT') 'RESULT'
     Require ($r.next_step -eq 'WAIT_HOOK_EXIT_CHECK_ITS_EFFECT_THEN_RESUME') ('NEXT:'+$r.next_step)
+  }
+  Assert-Case 'flow-while-stopped-hook-hold-stays-stopped' {
+    # exit 4 = the hook could not put the old state back (e.g. rotation restore failed): starting char would use
+    # values that may disagree, so map and char stay stopped and the run escalates (hook backups are kept).
+    $r=Run-Flow (New-Ops @{'hold:while_stopped'=1})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAIL' -and $r.map_left_stopped -eq $true -and $r.char_offline -eq $true -and $r.map_offline -eq $true -and $r.thrown -eq 'HOOK_WHILE_STOPPED_HOLD' -and $r.hook_hold -eq 'while_stopped') 'RESULT'
+    Require ($r.next_step -eq 'STOPPED_HOOK_HOLD_ESCALATE') ('NEXT:'+$r.next_step)
+  }
+  Assert-Case 'flow-gate-fails-hook-hold-escalates' {
+    $r=Run-Flow (New-Ops @{gate=1;'hold:char_gate_failed'=1})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,start_char,char_gate,stop_new_char,hook:char_gate_failed,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAIL' -and $r.map_left_stopped -eq $true -and $r.char_offline -eq $true -and $r.hook_hold -eq 'char_gate_failed') 'RESULT'
+    Require ($r.next_step -eq 'STOPPED_HOOK_HOLD_ESCALATE') ('NEXT:'+$r.next_step)
   }
   Assert-Case 'flow-after-ready-hook-timeout-flags-left-running' {
     $r=Run-Flow (New-Ops @{'timeout:after_ready'=1})
