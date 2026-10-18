@@ -54,6 +54,57 @@ function Fail-NewActiveWrite($Fixture){
     Require ($failed -and $script:injected) 'rotation fault was not reached'
   }finally{Set-Item Function:Write-ItemDbStateText -Value $original}
 }
+function Snapshot-AuditFiles([string]$Runtime){
+  $files=@([IO.Directory]::GetFiles($Runtime)|Sort-Object)
+  return (($files|ForEach-Object {([IO.Path]::GetFileName($_))+':'+(Hash ([IO.File]::ReadAllText($_)))}) -join '|')
+}
+function Interrupt-AuditStep($Fixture,[string]$Target,[bool]$After){
+  $writer=${function:Write-ItemDbStateText};$script:cutWriter=$writer
+  $script:cutPath=Join-Path $Fixture.runtime $Target;$script:cutAfter=$After;$script:cutReached=$false
+  $complete=Get-Item Function:Complete-ItemDbAuditRotation -ErrorAction SilentlyContinue
+  if($complete){$script:cutComplete=$complete.ScriptBlock}
+  try{
+    function Write-ItemDbStateText {
+      param($Path,$Text,$MaxBytes=1048576)
+      if($Path -eq $script:cutPath -and -not $script:cutAfter){$script:cutReached=$true;throw 'FIXTURE_ROTATION_CUT'}
+      & $script:cutWriter -Path $Path -Text $Text -MaxBytes $MaxBytes
+      if($Path -eq $script:cutPath -and $script:cutAfter){$script:cutReached=$true;throw 'FIXTURE_ROTATION_CUT'}
+    }
+    function Complete-ItemDbAuditRotation {
+      param($Runtime)
+      if($script:cutPath.EndsWith('commit') -and -not $script:cutAfter){$script:cutReached=$true;throw 'FIXTURE_ROTATION_CUT'}
+      & $script:cutComplete -Runtime $Runtime
+      if($script:cutPath.EndsWith('commit') -and $script:cutAfter){$script:cutReached=$true;throw 'FIXTURE_ROTATION_CUT'}
+    }
+    $failed=$false
+    try{Write-MapItemDbAudit -Runtime $Fixture.runtime -Action 'ROTATION_TRIGGER' -Data @{padding=('x'*120000)}|Out-Null}
+    catch{Require ($_.Exception.Message -eq 'FIXTURE_ROTATION_CUT') ('unexpected cut failure: '+$_.Exception.Message);$failed=$true}
+    Require ($failed -and $script:cutReached) 'rotation cut was not reached'
+  }finally{
+    Set-Item Function:Write-ItemDbStateText -Value $writer
+    if($complete){Set-Item Function:Complete-ItemDbAuditRotation -Value $complete.ScriptBlock}
+    else{Remove-Item Function:Complete-ItemDbAuditRotation}
+  }
+}
+function Verify-AuditCut($Fixture,[bool]$Committed){
+  $before=Snapshot-AuditFiles $Fixture.runtime
+  $chain=Read-MapItemDbAuditChain -Runtime $Fixture.runtime
+  Require ((Snapshot-AuditFiles $Fixture.runtime) -ceq $before) 'reader modified interrupted state'
+  Require (@($chain.records|Where-Object sha256 -eq $Fixture.head).Count -eq 1) 'cut lost authenticated prior anchor'
+  $expected=if($Committed){$Fixture.seq+3}else{$Fixture.seq}
+  Require ($chain.seq -eq $expected) 'cut did not expose exactly committed sequence'
+  if($Committed){
+    Require (@($chain.records|Where-Object {$_.value.action -eq 'AUDIT_DROPPED' -and $_.value.file_sha256 -eq $Fixture.oldest_hash}).Count -eq 1) 'cut lost authenticated drop'
+  }
+  $entry=Write-MapItemDbAudit -Runtime $Fixture.runtime -Action 'AFTER_CUT'
+  $next=Read-MapItemDbAuditChain -Runtime $Fixture.runtime
+  Require ($entry.seq -eq $expected+1 -and $next.seq -eq $entry.seq) 'cut recovery reset or replayed sequence'
+  Require (@($next.records|Where-Object sha256 -eq $Fixture.head).Count -eq 1) 'next append lost authenticated prior anchor'
+  Require (-not [IO.File]::Exists((Join-Path $Fixture.runtime 'itemdb-audit.rotation.pending'))) 'completed recovery left journal'
+  $files=@([IO.Directory]::GetFiles($Fixture.runtime,'itemdb-audit*.jsonl'))
+  Require ($files.Count -eq 5) 'cut recovery retention is not active plus four'
+  foreach($path in $files){Require (([IO.FileInfo]$path).Length -le 1MB) 'cut recovery file exceeds 1MB'}
+}
 try{
   . (Join-Path $LibraryRoot 'itemdb-guard-state.lib.ps1')
   Case 'interrupted first rotation preserves a readable authenticated prior head' {
@@ -101,6 +152,26 @@ try{
     Require ($entry.seq -gt $f.seq -and $chain.seq -eq $entry.seq) 'recovery reset or lost sequence'
     Require (@($chain.records|Where-Object sha256 -eq $f.head).Count -eq 1) 'recovery lost prior authenticated head'
     Require ($chain.records[$chain.records.Count-1].value.action -eq 'AFTER_INTERRUPTION') 'next append not authenticated'
+  }
+  foreach($target in @('itemdb-audit.rotation.pending','itemdb-audit.jsonl','itemdb-audit.1.jsonl','itemdb-audit.2.jsonl','itemdb-audit.3.jsonl','itemdb-audit.4.jsonl','commit')){
+    foreach($after in @($false,$true)){
+      Case (('rotation cut '+$(if($after){'after '}else{'before '}))+$target) {
+        $f=New-AuditFixture 4
+        Interrupt-AuditStep $f $target $after
+        Verify-AuditCut $f ($target -ne 'itemdb-audit.rotation.pending' -or $after)
+      }
+    }
+  }
+  Case 'invalid journal is fail closed for reads and explicit append' {
+    $f=New-AuditFixture 0
+    $path=Join-Path $f.runtime 'itemdb-audit.rotation.pending'
+    [IO.File]::WriteAllText($path,'not-json',[Text.UTF8Encoding]::new($false))
+    $before=Snapshot-AuditFiles $f.runtime
+    $readFailed=$false;$writeFailed=$false
+    try{Read-MapItemDbAuditChain -Runtime $f.runtime|Out-Null}catch{$readFailed=$_.Exception.Message -like 'AUDIT_UNREADABLE:*'}
+    try{Write-MapItemDbAudit -Runtime $f.runtime -Action 'MUST_NOT_WRITE'|Out-Null}catch{$writeFailed=$_.Exception.Message -like 'AUDIT_UNREADABLE:*'}
+    Require ($readFailed -and $writeFailed) 'invalid journal was ignored'
+    Require ((Snapshot-AuditFiles $f.runtime) -ceq $before) 'invalid journal or audit was changed'
   }
 }finally{
   if([IO.Directory]::Exists($root)){[IO.Directory]::Delete($root,$true)}
