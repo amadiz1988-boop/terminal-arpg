@@ -52,6 +52,17 @@ test('server Retry-After takes priority and jitter remains bounded',async()=>{
   const state=observe(engine.post(async()=>{calls++;if(calls===1)throw Object.assign(new TypeError('lost body'),{retryAfterMs:1500});return 'ACK';},{commandId:id,...c,random:()=>1}));await flush();
   assert.equal(c.fire(),1500);await flush();assert.equal(state.value,'ACK');assert.equal(calls,2);assert.equal(c.tasks.size,0);
 });
+test('cancel before scheduled attempt runs prevents any transport work',async()=>{
+  const engine=tracking(),c=clock(),scope=new AbortController();let calls=0;
+  const state=observe(engine.post(async()=>{calls++;return 'ACK';},{commandId:id,signal:scope.signal,...c}));
+  scope.abort();await flush();assert.equal(state.error.code,'CANCELLED');assert.equal(calls,0);assert.equal(c.tasks.size,0);
+});
+test('zero Retry-After never schedules an immediate retry loop',async()=>{
+  const engine=tracking(),c=clock(),scope=new AbortController();
+  const state=observe(engine.post(async()=>{throw Object.assign(new TypeError('lost'),{retryAfterMs:0});},{commandId:id,signal:scope.signal,...c}));
+  await flush();try{assert.ok([...c.tasks.values()][0].ms>0);}finally{scope.abort();await flush();}
+  assert.equal(state.error.code,'CANCELLED');assert.equal(c.tasks.size,0);
+});
 test('single 404 recovery read does not erase gacha original id',async()=>{
   const values=new Map(), storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
   const client=createGachaClient({newId:()=>id,storage,request:async(url,options)=>options.method==='POST'?reply({command:{commandId:id,status:'QUEUED'}}):reply({error:'command_not_found'},404)});

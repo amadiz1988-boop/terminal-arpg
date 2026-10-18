@@ -17,7 +17,7 @@ function harness(){
  const node=k=>{if(!nodes.has(k))nodes.set(k,{textContent:'',disabled:false,classList:{add(){},remove(){},contains(){return false;}},dataset:{}});return nodes.get(k);};
  const timers=new Map();
  const c={console,AbortController,Headers,URL,performance,crypto:{randomUUID:()=>id},setTimeout:(f,ms)=>{timers.set(++next,{f,ms});return next;},clearTimeout:k=>timers.delete(k),setInterval(){},clearInterval(){},
-  document:{addEventListener:(type,f)=>{if(type==='dblclick')callback=f;}},addEventListener:(type,f)=>listeners[type]=f,
+  document:{addEventListener:(type,f)=>{if(type==='dblclick')callback=f;}},addEventListener:(type,f)=>(listeners[type]??=[]).push(f),
   $:node,window:{},location:{href:'http://fixture.invalid/'},stateStreamSession:{isTaken:()=>taken,generation:()=>1,connect:()=>({token:'owner'})},
   inventoryLoading:false,connectionLock:null,nonConsumableTravelItemIds:new Set(),pendingItemCommands:new Set(),optimisticItemActions:new Map(),
   inventoryItems:[{binId:1,itemId:501,amount:3}],inventoryIdentityKey:()=> 'slot',nodeInventoryIdentity:()=>({binId:1}),hasInventoryIdentity:()=>true,selectedCardIdentity:()=>null,
@@ -31,8 +31,10 @@ function harness(){
  c.globalThis=c;runInNewContext(read('item-optimistic.js'),c);runInNewContext(read('state-delta.js'),c);runInNewContext(read('command-tracking.js'),c);runInNewContext(read('state-delta-commands.js'),c);
  runInNewContext(`let lastState={character:{charId:7},inventory:[{binId:1,itemId:501,amount:3}],equipment:[],derived:{}};
  let appCommandController=null, appCommandCharId=null, appCommandPageHidden=false;
- const statCommandQueue=[];const skillCommandProjections=new Map();let statAuthoritativeState=null,statCharacterId=null;
+ const statCommandQueue=[];const skillCommandProjections=new Map(),itemCommandObservers=new Map();let statAuthoritativeState=null,statCharacterId=null;
  ${fn('resetAppCommandScope')} ${fn('appCommandScope')}
+ ${fn('deliverAppCommand')} ${fn('rejectAppCommand')}
+ ${between("globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });",'\nconst statHoldTiming')}
  function characterCommandMeta(){return {commandId:crypto.randomUUID()};}
  ${fn('awaitPushed')} const pushedStateWaiters=new Set();
  async ${fn('act')} this.act=act;
@@ -40,7 +42,7 @@ function harness(){
  ${between("document.addEventListener('dblclick', async (event) => {",'\n});')+'\n});'}
  this.cancel=()=>{taken=true;resetAppCommandScope();};
  `,c);
- return {c,node,requests,notices,timers,refreshes,item(){const item={dataset:{action:'use',name:'potion'},textContent:'potion',classList:{add(){},remove(){}}};return callback({target:{closest:()=>item}});},push(status){c.StateDelta.commands.deliver({command:{commandId:id,charId:7,status}});},fire(ms){for(const[k,v]of [...timers])if(v.ms===ms){timers.delete(k);v.f();}},cancel(){taken=true;c.cancel();}};
+ return {c,node,requests,notices,timers,refreshes,item(){const item={dataset:{action:'use',name:'potion'},textContent:'potion',classList:{add(){},remove(){}}};return callback({target:{closest:()=>item}});},push(status){c.StateDelta.commands.deliver({command:{commandId:id,charId:7,status}});},fire(ms){for(const[k,v]of [...timers])if(v.ms===ms){timers.delete(k);v.f();}},emit(type,event={}){for(const f of listeners[type]??[])f(event);},cancel(){taken=true;c.cancel();}};
 }
 test('item watches original id before POST returns and C8 can recover it',async()=>{
  const h=harness();void h.item();await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);assert.equal(h.requests[0].options.command,true);assert.equal(h.requests[0].body.commandId,id);h.cancel();await flush();
@@ -53,6 +55,9 @@ test('item exhausted transport uncertainty keeps projection and pending id until
 });
 test('item stale catch/finally cannot clear a replacement owner projection',async()=>{
  const h=harness();void h.item();await flush();h.cancel();await flush();h.c.optimisticItemActions.set('slot',{newOwner:true});h.c.pendingItemCommands.add('slot');const notice=h.node('#itemNotice').textContent;h.requests[0].reject(Error('late'));await flush();assert.deepEqual(h.c.optimisticItemActions.get('slot'),{newOwner:true},'stale finally must preserve replacement projection');assert.equal(h.c.pendingItemCommands.has('slot'),true);assert.equal(h.node('#itemNotice').textContent,notice);
+});
+test('item BFCache preserves original pending/projection and resumes observation without resubmitting',async()=>{
+ const h=harness();void h.item();await flush();h.emit('pagehide');await flush();assert.equal(h.c.pendingItemCommands.size,1,'pagehide is not a terminal result');assert.equal(h.c.optimisticItemActions.size,1);h.emit('pageshow',{persisted:true});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);assert.equal(h.requests.length,1);h.push('REJECTED');await flush();assert.equal(h.c.pendingItemCommands.size,0);
 });
 test('AFK watches client id before hung POST and terminal push settles without HTTP',async()=>{
  const h=harness();let done=false;const work=h.c.act('start').then(()=>done=true);await flush();assert.equal(h.requests[0].body.commandId,id);assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);h.push('CONFIRMED');await flush();assert.equal(done,true);h.requests[0].reject(Error('late transport'));await flush();assert.match(h.node('#automationNotice').textContent,/確認/);await work;
