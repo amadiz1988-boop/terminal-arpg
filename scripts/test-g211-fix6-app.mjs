@@ -162,6 +162,33 @@ test('M4 skill transport uncertainty retains optimistic value/observer until ter
   assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點'); assert.equal(h.refreshes.length, 0);
 });
 
+test('M3 HTTP terminal snapshot releases observer as well as projected intent', async () => {
+  const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
+  h.requests[0].resolve({ commandId: id, accepted: true, command: { commandId: id, charId: 7, status: 'CONFIRMED' },
+    statState: { ...base(), str: 2, remainingStatPoints: 98, statRevision: 2 }, statRevision: 2 });
+  await flush();
+  assert.equal((await done).accepted, true); assert.equal(h.c.pendingIntents(), 0);
+  assert.equal(h.bus.pending().length, 0); assert.equal(h.timers.size, 0, 'terminal HTTP must not leak a waiter');
+});
+
+test('m3 explicit HTTP skill refusal has Chinese reason and releases observer without retry', async () => {
+  const h = harness(), skill = h.skill();
+  h.requests[0].reject(Object.assign(new Error('SKILL_MAX_LEVEL'), { status: 409, payload: { rejected: true, code: 'skill_max_level' } }));
+  await flush();
+  assert.equal(h.bus.pending().length, 0, 'explicit HTTP refusal is terminal');
+  await skill.done; assert.match(h.node('#skillNotice').textContent, /上限/);
+  assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.requests.length, 1);
+});
+
+test('scope initialization does not cancel an unrelated active shared observer', async () => {
+  const h = harness();
+  if (!h.c.CommandTracking) return assert.fail('shared command tracking required');
+  const unrelated = h.c.CommandTracking.scope();
+  void h.c.add('str'); await flush();
+  assert.equal(unrelated.signal.aborted, false, 'first app scope is not a character change');
+  h.c.change(8); await flush(); assert.equal(unrelated.signal.aborted, true, 'real character change cancels all scopes');
+});
+
 test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
   for (const name of ['applyStateBody', 'applyGameEntryLeanState']) {
     assert.match(fn(name), /resetAppCommandScope\(/, name);
