@@ -247,6 +247,48 @@ test('review stat UNKNOWN_CLOSED consumes its reflected delta before another pen
   h.c.change(8); await flush();
 });
 
+test('C8 stat admission preserves all eight original ids, refuses a ninth POST without cancelling submitted commands', async () => {
+  const h = harness();
+  try {
+    for (let i = 0; i < 8; i++) { void h.c.add('str'); accept(h, i); }
+    await flush();
+    const ids = h.requests.map(r => r.body.commandId);
+    const overflow = h.c.add('str');
+    assert.equal(h.requests.length, 8, 'ninth in-flight stat must not leave the browser');
+    assert.equal((await overflow).accepted, false); assert.match(h.node('#statNotice').textContent, /等待|稍候/);
+    assert.deepEqual([...h.bus.pending()], ids, 'no submitted observer may be evicted to admit a ninth');
+    h.replay.opened(); h.replay.full({ epoch: 'eight-pending' }); await flush();
+    assert.deepEqual(h.reads.map(([, id]) => id), ids, 'C8 budget recovers every admitted original id');
+    assert.equal(h.requests.length, 8); assert.equal(h.refreshes.length, 0);
+  } finally { h.c.change(8); await flush(); }
+});
+
+for (const terminal of ['CONFIRMED', 'FAILED']) test(`C8 terminal ${terminal} projection does not consume an active stat observer slot`, async () => {
+  const h = harness();
+  try {
+    for (let i = 0; i < 8; i++) { void h.c.add('str'); accept(h, i); }
+    await flush(); const ids = h.requests.map(r => r.body.commandId);
+    h.deliver(ids[0], terminal, terminal === 'FAILED' ? { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } : {}); await flush();
+    assert.equal(h.c.pendingIntents(), 8, 'terminal projection retained until its authoritative delta');
+    void h.c.add('str'); assert.equal(h.requests.length, 9, 'closed projection is not an active observer');
+    assert.equal(h.bus.pending().length, 8); accept(h, 8); await flush();
+    assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 10);
+    void h.c.add('str'); assert.equal(h.requests.length, 9, 'still reject the ninth active observer');
+  } finally { h.c.change(8); await flush(); }
+});
+
+test('C8 terminal projections keep their separate bounded twenty-entry memory budget', async () => {
+  const h = harness();
+  try {
+    for (let i = 0; i < 20; i++) {
+      void h.c.add('str'); const id = accept(h, i); await flush();
+      h.deliver(id, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }); await flush();
+    }
+    assert.equal(h.bus.pending().length, 0); assert.equal(h.c.pendingIntents(), 20);
+    assert.equal((await h.c.add('str')).accepted, false); assert.equal(h.requests.length, 20, 'projection memory never grows unbounded');
+  } finally { h.c.change(8); await flush(); }
+});
+
 test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
   for (const name of ['applyStateBody', 'applyGameEntryLeanState']) {
     assert.match(fn(name), /resetAppCommandScope\(/, name);
