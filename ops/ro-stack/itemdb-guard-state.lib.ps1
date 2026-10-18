@@ -3,6 +3,8 @@
 # identity and hold lifecycle + exclusive guard for administrative writes. Launch
 # observations/refusals use the independent bounded writer mutex, not guard upgrade.
 
+function Get-ItemDbNowUtc {return [datetimeoffset]::UtcNow}
+
 function Get-ItemDbStateField {
   param($Value,[string]$Name)
   if($null -eq $Value){return $null}
@@ -267,7 +269,7 @@ function Remove-ItemDbAuditStaging {
 
 function New-ItemDbAuditRecord {
   param([long]$Seq,[string]$Previous,[string]$Action,[string]$Key,[string[]]$Codes=@(),$Data)
-  $v=[ordered]@{seq=$Seq;utc=[datetime]::UtcNow.ToString('o');action=$Action;key=$Key;codes=@($Codes);prev_sha256=$Previous}
+  $v=[ordered]@{seq=$Seq;utc=(Get-ItemDbNowUtc).UtcDateTime.ToString('o');action=$Action;key=$Key;codes=@($Codes);prev_sha256=$Previous}
   foreach($name in @(Get-ItemDbStateNames $Data)){$v[$name]=Get-ItemDbStateField $Data $name}
   try{$line=ConvertTo-Json -InputObject $v -Depth 64 -Compress -WarningAction Stop -ErrorAction Stop}catch{throw 'AUDIT_INVALID:serialization'}
   if([Text.Encoding]::UTF8.GetByteCount($line) -gt 131072){throw 'AUDIT_TOO_LARGE'}

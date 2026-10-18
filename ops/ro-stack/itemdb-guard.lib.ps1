@@ -3,6 +3,8 @@
 . (Join-Path $PSScriptRoot 'slot-identity.lib.ps1')
 . (Join-Path $PSScriptRoot 'itemdb-guard-state.lib.ps1')
 . (Join-Path $PSScriptRoot 'itemdb-guard-launch.lib.ps1')
+. (Join-Path $PSScriptRoot 'itemdb-guard-ledger.lib.ps1')
+. (Join-Path $PSScriptRoot 'itemdb-guard-ticket.lib.ps1')
 
 function Get-ItemDbDefaultRequiredFiles {return @('db/re/item_db_usable.yml','db/re/item_db_equip.yml','db/re/item_db_etc.yml')}
 

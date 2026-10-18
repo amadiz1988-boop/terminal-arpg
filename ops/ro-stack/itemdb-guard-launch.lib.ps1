@@ -1,13 +1,18 @@
 # G8L-211 I-41 guarded map launch. Importing this file performs no IO.
 function Test-MapLifecycleOwnership {
-  param([Parameter(Mandatory=$true)][string]$Runtime)
+  # A handle-held lock is accepted only against a ticket issued by the live restart-map of -ProjectRoot (3.3 step 2).
+  # The ticket's hashes are confirmed (and the ticket consumed) later, once the guarded S1-S7 pass has hashed the disk.
+  param([Parameter(Mandatory=$true)][string]$Runtime,[string]$ProjectRoot)
   $handle=$null
   try{
     try{$handle=[IO.File]::Open((Join-Path $Runtime 'lifecycle.lock'),[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)}
     catch [IO.FileNotFoundException]{return [pscustomobject]@{allowed=$true;owner='FREE'}}
     catch [IO.DirectoryNotFoundException]{return [pscustomobject]@{allowed=$true;owner='FREE'}}
     catch [IO.IOException]{
-      if(($_.Exception.HResult -band 0xffff) -in @(32,33)){throw 'MAP_LAUNCH_LIFECYCLE_BUSY:handle'}
+      if(($_.Exception.HResult -band 0xffff) -in @(32,33)){
+        $ticket=Resolve-MapLaunchTicketOwner -Runtime $Runtime -ProjectRoot $ProjectRoot
+        return [pscustomobject]@{allowed=$true;owner='TICKET';ticket=$ticket}
+      }
       throw 'MAP_LAUNCH_LIFECYCLE_UNREADABLE'
     }
     catch [UnauthorizedAccessException]{throw 'MAP_LAUNCH_LIFECYCLE_UNREADABLE'}
