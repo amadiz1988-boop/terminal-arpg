@@ -5,6 +5,8 @@
 import {createAuctionClient, auctionProjection} from './auction-client.mjs';
 export const MAIL_MESSAGES = Object.freeze({
   LOADING: '正在讀取信件…',
+  READ_TIMEOUT: '讀取逾時，請按「重新整理」手動再讀一次。',
+  READ_CANCELLED: '已停止讀取。',
   EMPTY: '信箱是空的',
   MAIL_TEXT_PENDING: '上次寄信結果待確認，請重新開啟寫信以確認同一封信。',
   AUCTION_COMMAND_PENDING: '上一筆附件領取仍待確認，請稍後重新整理。',

@@ -2,6 +2,7 @@ import {commandResults, waitPastDeadline, commandOutcome, isTerminalCommand} fro
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import { auctionCommandRequest, parseAuctionReceipt, auctionCompletion, auctionMailText } from './auction-contract.mjs';
 import {stateFetch} from './state-write.mjs';
+import {readResponseJson} from './http-read.mjs';
 
 export const safeId = (value) => {
   if (!/^[0-9]+$/.test(String(value)) || !Number.isSafeInteger(Number(value))) throw new Error('AUCTION_ID_OUT_OF_RANGE');
@@ -47,21 +48,28 @@ export function auctionResultLines(result, message) {
 }
 
 export function createAuctionClient({ fetcher = stateFetch, storage = sessionStorage, uuid = () => crypto.randomUUID(), update = () => {} } = {}) {
-  let raw = null, busy = false, filter = {}, latestRead = 0, active = null;
-  function detach() { active?.abort(); active = null; latestRead += 1; }
+  let raw = null, busy = false, filter = {}, latestRead = 0, active = null, reads = null;
+  function detach() { active?.abort(); active = null; reads?.abort(); reads = null; latestRead += 1; }
+  function readSignal() {
+    if (!reads || reads.signal.aborted) reads = globalThis.CommandTracking.scope();
+    return reads.signal;
+  }
   const key = () => `auction-command:${raw.accountId}:${raw.charId}`;
   const pending = () => { try { return JSON.parse(storage.getItem(key())); } catch { return null; } };
   const textKey = () => `${key()}:text`;
   const pendingText = () => { try { return JSON.parse(storage.getItem(textKey())); } catch { return null; } };
-  async function request(url, body) {
-    const response = await fetcher(url, { credentials: 'same-origin', cache: 'no-store', ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
-    const data = await response.json();
+  async function request(url, body, signal) {
+    let response, data;
+    if (body) {
+      response = await fetcher(url, { credentials: 'same-origin', cache: 'no-store', method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      data = await response.json();
+    } else ({response, data} = await readResponseJson(fetcher, url, {signal: signal ?? readSignal()}));
     if (!response.ok) throw Object.assign(new Error(data.code || data.error || `HTTP_${response.status}`), { status: response.status });
     return data;
   }
-  async function refresh(next = filter) {
+  async function refresh(next = filter, {signal} = {}) {
     filter = structuredClone(next); const serial = ++latestRead;
-    const value = await request('/api/auction/snapshot?filter=' + encodeURIComponent(JSON.stringify(next)));
+    const value = await request('/api/auction/snapshot?filter=' + encodeURIComponent(JSON.stringify(next)), null, signal);
     if (serial === latestRead) raw = value;
     return raw;
   }
@@ -107,7 +115,7 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
         if (pushed) { row = pushed; result = project(pushed); }
       }
       if (!current()) return null;
-      if (result.state === 'AWAITING_READBACK' && row?.receipt) { await refresh(); if (!current()) return null; result = project(row); }
+      if (result.state === 'AWAITING_READBACK' && row?.receipt) { await refresh(filter, {signal: scope.signal}); if (!current()) return null; result = project(row); }
       if (['CONFIRMED', 'REJECTED', 'CLOSED'].includes(result.state)) storage.removeItem(pendingKey);
       update(result);
     } catch (error) { result.reason = error.message; }
@@ -119,7 +127,7 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     const scope = begin();
     try {
       // One read for an explicit result check or page opening; later results are pushed.
-      const {command} = await request(`/api/ro/agents/${raw.charId}/ownership/commands/${p.commandId}`);
+      const {command} = await request(`/api/ro/agents/${raw.charId}/ownership/commands/${p.commandId}`, null, scope.signal);
       return await settle(command, scope);
     } catch (error) {
       if (scope.signal.aborted || active !== scope) return null;

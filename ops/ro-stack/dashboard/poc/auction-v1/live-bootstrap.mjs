@@ -3,6 +3,8 @@ import { connectServicePush } from '../../service-push.mjs';
 import {stateFetch} from '../../state-write.mjs';
 const client = createAuctionClient({update: showResult});
 const messages = {
+  READ_TIMEOUT: '讀取逾時，請按「重新整理」手動再讀一次。',
+  READ_CANCELLED: '已停止讀取。',
   MAIL_TEXT_PENDING: '上次寄信結果待確認，請重新開啟寫信以確認同一封信。',
   AUCTION_COMMAND_PENDING: '有一筆待確認的交易，請先重新整理查詢結果。',
   AUCTION_READ_MODEL_STALE: '角色資料尚未同步，請重新整理。',

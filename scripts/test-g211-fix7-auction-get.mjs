@@ -73,6 +73,24 @@ test('auction detach cancels a stuck opening GET immediately without old data co
   resolveRead(response(snapshot)); await flush(); assert.equal(client.raw, null);
 });
 
+test('auction: a new explicit result check cancels the old HTTP observer without waiting for deadline', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const saved = storage(); let commandReads = 0;
+  const client = createAuctionClient({storage: saved, fetcher: async url => {
+    if (url.includes('/snapshot?')) return response(snapshot);
+    commandReads++; return new Promise(() => {});
+  }});
+  await client.refresh(); saved.setItem(pendingKey, JSON.stringify({commandId, action: 'auction_order_cancel'}));
+  let oldSettled = false;
+  const old = client.reconcile().then(value => { oldSettled = true; return value; });
+  await flush(); const next = client.reconcile(); await flush();
+  assert.equal(oldSettled, true, 'begin() must abort the old HTTP request as well as the push waiter');
+  assert.equal(await old, null);
+  client.detach(); assert.equal(await next, null);
+  assert.equal(commandReads, 2, 'each explicit action reads the same command once');
+  assert.equal(client.pending.commandId, commandId);
+});
+
 test('auction GET preserves its existing HTTP error code/status contract', async () => {
   const client = createAuctionClient({storage: storage(), fetcher: async () => ({ok: false, status: 403, json: async () => ({code: 'ACCESS_DENIED', error: 'other'})})});
   await assert.rejects(client.refresh(), error => error.message === 'ACCESS_DENIED' && error.status === 403);
