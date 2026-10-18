@@ -4,6 +4,18 @@
 流程：Stop-Map → Stop-Char → `while_stopped` hook → Start-Char（脫離執行）→ 上游閘門 → Start-Map。
 不強制終止任何遊戲伺服器；login 不動；所有程序查找都比完整 exe 路徑。
 
+## map 的啟動（I-41 E9，2026-10-19 中控裁定）
+
+restart-group **不再自己觸發 `GhostIslandRO-CanonicalMap`**。V3 launcher 只認 restart-map 簽發的啟動票（lifecycle.lock 被 handle 持有時，持有者必須是執行 `restart-map.ps1` 的程序），所以 map 的啟動一律委派給 `restart-map.ps1 -Action start-map -GroupLockPid <本 worker 的 PID>`（子程序）：
+
+| 項目 | 約定 |
+|---|---|
+| 鎖 | worker 全程持有 `lifecycle.lock`；start-map 不另拿鎖，改為驗證：鎖此刻確實被持有（`START_MAP_GROUP_LOCK_NOT_HELD`）、`-GroupLockPid` 就是自己的父程序且是本根目錄 `restart-group.ps1` 的 PowerShell（`START_MAP_GROUP_PARENT_MISMATCH`）。單獨執行 start-map（不帶 `-GroupLockPid`）則自己拿鎖。 |
+| start-map 做的事 | 身分閘、item_db 前置檢查（已登記、S1–S7）、簽啟動票、觸發排程、等 launcher 用掉這張票、自己再判一次新 map 的載入 log、等 ready＋char 連線。不換 exe、不換資料（帶 `-CandidatePath`／`-CandidateDataManifest` 會 `START_MAP_NO_CANDIDATE`）。失敗時：沒通過 item_db 的 map 會被收掉（`UNQUALIFIED_MAP_KILLED`），通過但只是 char 連線晚到的 map 留著（`MAP_LEFT_RUNNING`）。 |
+| preflight | `-Action preflight`／`restart` 的前置檢查多跑一次 `restart-map.ps1 -Action preflight`，restart-map 會拒絕的狀態（沒登記、檔案被動過、task 設定不符）在**還沒停任何東西之前**就失敗。 |
+| 合約 | launcher／排程合約必須是 V3：V2 launcher 在 preflight 就 `MAP_LAUNCHER_VERSION_MISMATCH`（什麼都沒停）。所以 **IN-3（換 V3 launcher）前不得執行 restart-group 的 restart／resume**（見 ITEMDB-GUARD-RUNBOOK）。 |
+| 錯誤碼 | 子程序的錯誤碼原樣成為 receipt 的 `error`（例如 `MAP_ITEMDB_LOAD_ERRORS`、`MAP_START_TIMEOUT`、`MAP_READY_TIMEOUT`、`ITEMDB_NOT_REGISTERED`）；讀不到才是 `MAP_START_CHILD_FAILED:exit=<n>`／`MAP_START_CHILD_RESULT_UNREADABLE`／`MAP_START_CHILD_NOT_READY`。子程序 receipt 路徑記在 group receipt 的 `map_start_receipt`，票號在 `map_start_ticket_id`。 |
+
 ## Hook 呼叫約定（給 PR #284 rotate-interserver 的轉接 hook 對齊）
 
 `-HookScript <path>` 是唯一的接口，本 PR 不再改它。

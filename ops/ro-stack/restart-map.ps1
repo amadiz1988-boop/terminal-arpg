@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory=$true)][ValidateSet('preflight','restart','itemdb-status','itemdb-override','itemdb-register','itemdb-restore-registered','itemdb-n1-suspend','itemdb-clear-refusal','itemdb-policy-install','stop-map','production-marker-install')][string]$Action,
+  [Parameter(Mandatory=$true)][ValidateSet('preflight','restart','itemdb-status','itemdb-override','itemdb-register','itemdb-restore-registered','itemdb-n1-suspend','itemdb-clear-refusal','itemdb-policy-install','stop-map','start-map','production-marker-install')][string]$Action,
   [string]$ProductionRoot='C:\Users\Administrator\ghost-island-production\ro-stack',
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$EvidenceName='map-restart',
   [ValidateRange(1,30)][int]$ReadyTimeoutSeconds=30,
@@ -22,14 +22,16 @@ param(
   [switch]$ClearRefusal,
   [string]$Key,
   [switch]$Repair,
-  [string]$PolicyFile
+  [string]$PolicyFile,
+  [int]$GroupLockPid
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'restart-map.lib.ps1')
 . (Join-Path $PSScriptRoot 'itemdb-guard.lib.ps1')
 . (Join-Path $PSScriptRoot 'restart-map-itemdb.lib.ps1')
 . (Join-Path $PSScriptRoot 'restart-map-admin.lib.ps1')
-if($Action -notin @('preflight','restart','stop-map')){
+if($GroupLockPid -and $Action -ne 'start-map'){throw 'START_MAP_GROUP_LOCK_ONLY_FOR_START_MAP'}
+if($Action -notin @('preflight','restart','stop-map','start-map')){
   # Human actions (design 3.2 last row): each decides by the 2.0.8 matrix first, then takes lifecycle + guard (3.9).
   $result=Invoke-RestartMapAdminAction -Action $Action -ProductionRoot $ProductionRoot -Arguments $PSBoundParameters
   $result|ConvertTo-Json -Depth 8
@@ -95,11 +97,30 @@ try {
     $taskExpect=$policySlot.policy.task_expect
   }
   if($Action -eq 'stop-map'){Assert-MapItemDbAdminAllowed -Identity $identity -Class recovery}
+  if($Action -eq 'start-map' -and ($CandidatePath -or $CandidateSha256 -or $CandidateDataManifest)){throw 'START_MAP_NO_CANDIDATE'}
   if($Action -in @('restart','stop-map')){$lock=Enter-MapLifecycleLock -Runtime $runtime}
+  elseif($Action -eq 'start-map'){
+    # E9: standalone, start-map takes the lifecycle lock like restart. Under restart-group the worker already holds it
+    # (FileShare.None for its whole run); start-map then proves the claim and takes none (Assert-RestartMapGroupLock).
+    if($GroupLockPid){Assert-RestartMapGroupLock -Runtime $runtime -ProductionRoot $ProductionRoot -GroupLockPid $GroupLockPid;$info.group_lock_pid=$GroupLockPid}
+    else{$lock=Enter-MapLifecycleLock -Runtime $runtime}
+  }
   if($Action -eq 'stop-map'){$stopGuard=Enter-ItemDbGuardExclusive -Runtime $runtime}
   $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
   $maps=@($state.processes|Where-Object name -eq 'map')
   $live=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
+  $oldLog=$null
+  if($Action -eq 'start-map'){
+    # The map is down (restart-group stopped it, or a human did). Nothing is stopped here; state.json's last map entry only tells
+    # Get-MapReplacement which pid/log are the previous generation.
+    if($maps.Count -gt 1){throw 'MAP_STATE_AMBIGUOUS'}
+    if($live.Count){throw 'MAP_ALREADY_RUNNING'}
+    if(@(Get-MapTcpConnection -State Listen -LocalPort 5122).Count){throw 'MAP_PORT_NOT_RELEASED'}
+    Assert-RestartMapTask (Get-ScheduledTask -TaskName $taskName -ErrorAction Stop)
+    $oldMapId=if($maps.Count -eq 1){[int]$maps[0].id}else{0}
+    $oldLog=if($maps.Count -eq 1){[string]$maps[0].stdout}else{$null}
+    $info.previous_map_pid=$oldMapId
+  }else{
   if($maps.Count -ne 1 -or $live.Count -ne 1 -or $maps[0].path -ine $mapExe -or
       $live[0].ProcessId -ne $maps[0].id -or $live[0].ExecutablePath -ine $mapExe){throw 'MAP_IDENTITY_MISMATCH'}
   $old=$live[0]
@@ -116,6 +137,8 @@ try {
   if($null -eq $info.old_item_total){throw 'OLD_MAP_ITEM_TOTAL_UNAVAILABLE'}
   $oldHash=(Get-FileHash -LiteralPath $mapExe -Algorithm SHA256).Hash
   $info.old_sha256=$oldHash
+  $oldLog=$maps[0].stdout
+  }
   # item_db preflight: registered chain + S1-S7 before anything is stopped; a candidate data deploy also needs a writable baseline.
   if($Action -ne 'stop-map'){
   $pre=Test-RestartMapItemDbPreflight -Runtime $runtime -RathenaRoot $rathenaRoot -ExePath $mapExe -Identity $identity -HasCandidateData:([bool]$CandidateDataManifest)
@@ -142,8 +165,10 @@ try {
     if((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'STAGED_CANDIDATE_HASH_MISMATCH'}
   }
   if($dataPlan){Initialize-RestartDataStage -Plan $dataPlan}
+  if($Action -ne 'start-map'){
   # Real AttachConsole/isolation probe under the existing task identity/session 0.
   $info.console_probe=Invoke-Phase 'console_probe' {param($pw);Request-MapSignal $old -ProbeOnly}
+  }
   # A usable override is spent here, before the old map is stopped; the launcher only ever trusts what the ticket names (4.2).
   if($Action -ne 'stop-map' -and $overrideState.usable){
     $spent=Use-MapItemDbOverride -Runtime $runtime -Identity $identity -Slot $pre.slot -Check $pre.check
@@ -151,6 +176,7 @@ try {
     else{$info.override_rejected=$spent.reason}
   }
   $watch.Start()
+  if($Action -ne 'start-map'){
   Invoke-Phase 'signal' {
     param($pw)
     $context.stop_requested=$true
@@ -221,6 +247,7 @@ try {
     }
   }|Out-Null
   $staged=$null
+  }
   Invoke-Phase 'start' {
     param($pw)
     $context.launch_time=[datetime]::UtcNow;$context.launch_requested=$true
@@ -229,7 +256,7 @@ try {
     $replacement=Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'MAP_START_TIMEOUT' -Probe {
       $refusal=Read-RestartLauncherRefusal -Cursor $script:telemetryCursor -RunId $runId
       if($refusal){throw $refusal}
-      Get-MapReplacement -StatePath $statePath -ExpectedPath $mapExe -OldMapId $oldMapId -LaunchTime $context.launch_time -LogsRoot $logs -OldLog $maps[0].stdout
+      Get-MapReplacement -StatePath $statePath -ExpectedPath $mapExe -OldMapId $oldMapId -LaunchTime $context.launch_time -LogsRoot $logs -OldLog $oldLog
     }
     # Design 3.2 (start): success is the replacement PID AND this run's ticket consumed by the launcher; a map some other launcher started is not ours.
     if(-not (Test-MapLaunchTicketUsed -Runtime $runtime -TicketId $made.ticket.ticket_id)){throw 'MAP_LAUNCH_TICKET_NOT_USED'}
@@ -274,6 +301,37 @@ try {
 }catch{
   $originalError=$_
   $info.error=$originalError.Exception.Message
+  if($Action -eq 'start-map' -and $context.launch_requested){
+    # Nothing to restore (the old map was already down). What must not be left behind is a map that never passed item_db:
+    # the launcher ends its own refused children; this is the backstop for one it did not (same rule as the restart recovery:
+    # only itemdb_ok=true may live, anything else is killed). A qualified map that is merely late stays up.
+    $info.recovery='RUNNING'
+    try{
+      $live=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
+      if($live.Count -gt 1){throw 'RECOVERY_DUPLICATE_MAP'}
+      if($live.Count -eq 0){$info.recovery='NO_MAP_RUNNING'}
+      else{
+        $process=$live[0];$ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks
+        if($process.ProcessId -eq $oldMapId -or (Compare-MapProcessIdentity -Process $process -ExpectedPath $mapExe) -ne 'Same' -or $process.SessionId -ne 0 -or
+            $ticks -lt ($context.launch_time.Ticks-[TimeSpan]::TicksPerSecond)){throw 'RECOVERY_MAP_IDENTITY_MISMATCH'}
+        $healthy=$false
+        try{$entry=@((Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json).processes|Where-Object {$_.name -eq 'map' -and $_.id -eq $process.ProcessId});$healthy=($entry.Count -eq 1 -and $entry[0].itemdb_ok -eq $true)}catch{$healthy=$false}
+        if($healthy){$info.recovery='MAP_LEFT_RUNNING';$info.new_map_pid=[int]$process.ProcessId}
+        else{
+          Invoke-Phase 'recovery_kill' {param($pw);Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop;$info.forced_termination=$true}|Out-Null
+          Invoke-Phase 'recovery_exit' {
+            param($pw)
+            Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'RECOVERY_MAP_DID_NOT_EXIT' -Probe {
+              $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($process.ProcessId)"
+              if($p -and (Compare-MapProcessIdentity -Process $p -ExpectedPath $mapExe -ExpectedCreationTicks $ticks -Exiting) -eq 'Different'){throw 'RECOVERY_MAP_PID_REUSED'}
+              return (-not $p)
+            }|Out-Null
+          }|Out-Null
+          $info.recovery='UNQUALIFIED_MAP_KILLED'
+        }
+      }
+    }catch{$info.recovery='FAILED';$info.recovery_error=$_.Exception.Message}
+  }
   if($context.stop_requested -and $Action -ne 'stop-map'){
     $info.recovery='RUNNING'
     try{
@@ -363,7 +421,7 @@ try {
           Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'RECOVERY_START_TIMEOUT' -Probe {
             $refusal=Read-RestartLauncherRefusal -Cursor $script:telemetryCursor -RunId $runId
             if($refusal){throw $refusal}
-            Get-MapReplacement -StatePath $statePath -ExpectedPath $mapExe -OldMapId $oldMapId -LaunchTime (([datetime]$info.recovery_launch_utc).ToUniversalTime()) -LogsRoot $logs -OldLog $maps[0].stdout
+            Get-MapReplacement -StatePath $statePath -ExpectedPath $mapExe -OldMapId $oldMapId -LaunchTime (([datetime]$info.recovery_launch_utc).ToUniversalTime()) -LogsRoot $logs -OldLog $oldLog
           }
         }
         Invoke-Phase 'recovery_ready' {
@@ -394,11 +452,11 @@ try {
     Remove-RestartDataStage -Plan $dataPlan
   }catch{$info.ready=$false;$info.cleanup_error=$_.Exception.Message;throw}finally{
     if($stopGuard){$stopGuard.Dispose()}
-    if($lock){
+    if($lock -or $info.group_lock_pid){
       try{
         $info.receipt_path=$receiptPath
         [IO.File]::WriteAllText($receiptPath,($info|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
-      }finally{$lock.Dispose()}
+      }finally{if($lock){$lock.Dispose()}}
     }
   }
 }

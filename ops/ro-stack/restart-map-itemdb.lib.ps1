@@ -106,6 +106,30 @@ function New-RestartMapTicket {
   return [pscustomobject]@{ticket=$ticket;check=$check;slot=$slot}
 }
 
+function Assert-RestartMapGroupLock {
+  # start-map under restart-group (E9): the group worker already holds lifecycle.lock by handle for its whole run, so start-map takes
+  # none. It proves that claim instead: the lock must be held right now, and the holder it names must be its own parent, a PowerShell
+  # host running restart-group.ps1 of this root. The launcher then accepts this process's ticket exactly as for restart (ticket holder
+  # = a live restart-map.ps1). One CIM read each for self and parent; no waiting.
+  param([Parameter(Mandatory=$true)][string]$Runtime,[Parameter(Mandatory=$true)][string]$ProductionRoot,[Parameter(Mandatory=$true)][int]$GroupLockPid)
+  $probe=$null
+  try{$probe=[IO.File]::Open((Join-Path $Runtime 'lifecycle.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}
+  catch{
+    if((Get-IoFailureKind $_).kind -cne 'SHARING'){throw 'START_MAP_GROUP_LOCK_UNREADABLE'}
+  }
+  if($null -ne $probe){$probe.Dispose();throw 'START_MAP_GROUP_LOCK_NOT_HELD'}
+  $mismatch='START_MAP_GROUP_PARENT_MISMATCH'
+  $me=$null;$parent=$null
+  try{
+    $me=Get-CimInstance Win32_Process -Filter ('ProcessId='+$PID)
+    $parent=Get-CimInstance Win32_Process -Filter ('ProcessId='+$GroupLockPid)
+  }catch{throw $mismatch}
+  if($null -eq $me -or $null -eq $parent -or [int]$me.ParentProcessId -ne $GroupLockPid -or [int]$parent.ProcessId -ne $GroupLockPid){throw $mismatch}
+  if([string]$parent.Name -notin @('powershell.exe','pwsh.exe')){throw $mismatch}
+  $script=[IO.Path]::GetFullPath((Join-Path $ProductionRoot 'ops\ro-stack\restart-group.ps1'))
+  if([string]$parent.CommandLine -notmatch ('(?i)(?:^|[\s"''])'+[regex]::Escape($script)+'(?:["'']|\s|$)')){throw $mismatch}
+}
+
 function New-RestartTelemetryCursor {
   # Starts at the current end of the launcher telemetry so only this run's new lines are read.
   param([string]$Path)

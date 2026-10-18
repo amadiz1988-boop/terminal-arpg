@@ -1,7 +1,12 @@
 # G8L-211 P3: restart map+char WITHOUT swapping any file (split from d1-group-deploy.ps1 Restart-Group).
 #   Stop-Map (canonical task signal) -> Stop-Char (console signal) -> [hook while_stopped, e.g. I-46 rotation]
 #   -> Start-Char (DETACHED, same command line / working directory / hidden console, writes state.json)
-#   -> upstream gate (char ready + connected to login) -> Start-Map (canonical task) -> map ready.
+#   -> upstream gate (char ready + connected to login) -> Start-Map -> map ready.
+# Start-Map (E9, I-41): this tool never triggers the canonical map task itself. The V3 launcher starts only against a launch ticket
+#   signed by a live restart-map.ps1, so the map start is `restart-map.ps1 -Action start-map -GroupLockPid <this worker>` run as a
+#   child: it does the item_db preflight, signs the ticket, triggers the task, judges the new map and reports back. preflight also
+#   runs `restart-map.ps1 -Action preflight` first, so a map that restart-map would refuse is found before anything is stopped.
+#   The launcher/task contract must be V3 (a V2 launcher is refused at preflight, nothing stopped).
 # Never kills a game server. Login is never touched. Every process lookup is path-scoped.
 # restart/resume relaunch themselves detached (CIM) unless -Foreground; progress and result: the receipt json.
 # Hook (optional, -HookScript): powershell -File <hook> -Stage <stage> -RunId <id> -ReceiptPath <path> [-Result <r>],
@@ -86,9 +91,13 @@ function Assert-Preflight{
   # The console signal only works from the char's own session (graceful-console-signal.ps1).
   if($char.SessionId -ne (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").SessionId){throw 'CHAR_SESSION_MISMATCH'}
   if((Get-One 'map').live[0].SessionId -ne 0){throw 'MAP_SESSION_NOT_ZERO'}
-  Assert-MapTask -Task (Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop) -LauncherPath $launcher
+  Assert-MapTask -Task (Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop) -LauncherPath $launcher -ExpectedContract V3
   if(-not (Test-Path -LiteralPath $helper)){throw 'GRACEFUL_HELPER_MISSING'}
   if($HookScript -and -not (Test-Path -LiteralPath $HookScript -PathType Leaf)){throw 'HOOK_SCRIPT_MISSING'}
+  # Everything restart-map would check before it stops a map (identity gate, registration, S1-S7 on the files now on disk, task settings):
+  # a start-map that would be refused later is found now, while map and char are still up.
+  $pre=Invoke-RestartMapChild -Action preflight -ProductionRoot $ProductionRoot -EvidenceName "group-$RunId-preflight" -ReadyTimeoutSeconds $ReadyTimeoutSeconds -RunRoot $RunRoot
+  $out.map_start_preflight=[ordered]@{chain_sha256=[string]$pre.info.chain_sha256;itemdb_key=[string]$pre.info.itemdb_key;identity_mode=[string]$pre.info.identity_mode}
   $out.char_exe_sha256=(Get-FileHash -LiteralPath $exe.char -Algorithm SHA256).Hash
   $out.map_exe_sha256=(Get-FileHash -LiteralPath $exe.map -Algorithm SHA256).Hash
   return $out
@@ -97,7 +106,7 @@ function Stop-Map{
   $o=Get-One 'map';if($o.live.Count -ne 1){throw 'MAP_NOT_RUNNING'}
   $p=$o.live[0];$ticks=([datetime]$p.CreationDate).ToUniversalTime().Ticks
   $task=Get-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop
-  Assert-MapTask -Task $task -LauncherPath $launcher
+  Assert-MapTask -Task $task -LauncherPath $launcher -ExpectedContract V3
   $sig=New-MapSignalTask -HelperPath $helper -TargetPid $p.ProcessId -ExpectedPath $exe.map -CreationTicks $ticks -LogsRoot $logs -Principal $task.Principal -DeadlineUtcTicks ([datetime]::UtcNow.AddMilliseconds($budget).Ticks)
   try{Start-ScheduledTask -TaskName $sig.name -ErrorAction Stop;Wait-MapSignalResult -SignalTask $sig -TargetPid $p.ProcessId -CreationTicks $ticks -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $budget|Out-Null}
   finally{
@@ -135,15 +144,13 @@ function Stop-NewChar($l){
   "new char pid $($l.pid) stopped"
 }
 function Start-Map{
-  $old=@((Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json).processes|Where-Object name -eq 'map')
-  $oldId=if($old.Count -eq 1){[int]$old[0].id}else{0};$oldLog=if($old.Count -eq 1){$old[0].stdout}else{$null}
+  # E9: the start is restart-map.ps1 -Action start-map (it signs the launch ticket, triggers the canonical task, judges the new map's
+  # item_db load and waits for ready + char link). This worker holds lifecycle.lock for the whole run and names itself as the holder.
   if((Get-One 'map').live.Count){throw 'MAP_ALREADY_RUNNING'}
-  $launch=[datetime]::UtcNow
-  Start-ScheduledTask -TaskName $MapTaskName -ErrorAction Stop
-  $new=Wait-MapCondition -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds $budget -ErrorCode 'MAP_START_TIMEOUT' -Probe {Get-MapReplacementByPath -StatePath $statePath -ExePath $exe.map -OldMapId $oldId -LaunchTime $launch -LogsRoot $logs -OldLog $oldLog}
-  Wait-MapReady -NewMapId $new.id -OldMapId $oldId -ExpectedPath $exe.map -LogPath $new.stdout -MapPort $ports.map -CharPort $ports.char -TimeoutMilliseconds $budget -ExpectedCreationTicks $new.creation_ticks|Out-Null
-  $receipt.new_map_pid=[int]$new.id;$receipt.map_ready_utc=[datetime]::UtcNow.ToString('o')
-  "map pid $($new.id) ready, char connected"
+  $r=Invoke-RestartMapChild -Action start-map -ProductionRoot $ProductionRoot -EvidenceName "group-$RunId-start" -ReadyTimeoutSeconds $ReadyTimeoutSeconds -GroupLockPid $PID -RunRoot $RunRoot
+  $receipt.new_map_pid=[int]$r.info.new_map_pid;$receipt.map_ready_utc=[datetime]::UtcNow.ToString('o')
+  $receipt.map_start_receipt=[string]$r.info.receipt_path;$receipt.map_start_ticket_id=[string]$r.info.ticket_id
+  "map pid $($r.info.new_map_pid) ready, char connected (restart-map ticket $($r.info.ticket_id))"
 }
 $flowOps=@{
   StopMap={Stop-Map};StopChar={Stop-Char};StartChar={Start-Char};CharGate={param($l)Wait-CharReady $l};StopNewChar={param($l)Stop-NewChar $l}

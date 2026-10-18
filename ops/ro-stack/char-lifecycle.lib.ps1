@@ -259,6 +259,53 @@ function Get-MapReplacementByPath {
   return [pscustomobject]@{id=$entry[0].id;stdout=$entry[0].stdout;creation_ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks}
 }
 
+function Invoke-RestartMapChild {
+  # E9: restart-group never launches the map itself. The V3 launcher only starts against a launch ticket signed by a live
+  # restart-map.ps1, so the group runs that script as a child: -Action preflight before anything is stopped, -Action start-map
+  # after char is up. start-map runs under the group's lifecycle.lock (-GroupLockPid = the lock holder = this process) and takes
+  # no lock of its own. The child bounds itself with its own phase deadlines; there is no wait or retry here.
+  # -Runner is a test seam: { param($PowerShell,$Arguments,$ErrorPath) @{exit_code=<int>;out=<stdout text>} }.
+  param([Parameter(Mandatory=$true)][ValidateSet('preflight','start-map')][string]$Action,[Parameter(Mandatory=$true)][string]$ProductionRoot,
+    [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$EvidenceName,[ValidateRange(1,30)][int]$ReadyTimeoutSeconds=30,
+    [int]$GroupLockPid,[Parameter(Mandatory=$true)][string]$RunRoot,[scriptblock]$Runner)
+  if($Action -eq 'preflight' -and $GroupLockPid){throw 'CHILD_GROUP_LOCK_ONLY_FOR_START_MAP'}
+  if($Action -eq 'start-map' -and -not $GroupLockPid){throw 'CHILD_GROUP_LOCK_REQUIRED'}
+  $ps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $script=Join-Path $ProductionRoot 'ops\ro-stack\restart-map.ps1'
+  $arguments=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$script,'-Action',$Action,'-ProductionRoot',$ProductionRoot,'-EvidenceName',$EvidenceName,'-ReadyTimeoutSeconds',[string]$ReadyTimeoutSeconds)
+  if($GroupLockPid){$arguments+=@('-GroupLockPid',[string]$GroupLockPid)}
+  $errorPath=Join-Path $RunRoot ($EvidenceName+'.stderr.txt')
+  if(Test-Path -LiteralPath $errorPath){Remove-Item -LiteralPath $errorPath}
+  $run=$null
+  try{
+    if($Runner){$run=& $Runner $ps $arguments $errorPath}
+    else{$out=& $ps @arguments 2>$errorPath;$run=@{exit_code=$LASTEXITCODE;out=(@($out)-join "`n")}}
+  }catch{throw ('MAP_START_CHILD_FAILED:runner:'+$_.Exception.Message)}
+  $stderrLine=$null
+  if(Test-Path -LiteralPath $errorPath){
+    try{$stderrLine=(@([IO.File]::ReadAllText($errorPath) -split "`r?`n"|Where-Object {$_.Trim()}|Select-Object -First 3)) -join ' '}catch{}
+    Remove-Item -LiteralPath $errorPath -ErrorAction SilentlyContinue
+  }
+  $info=$null
+  try{if($run.out -and $run.out.Trim()){$info=$run.out|ConvertFrom-Json -ErrorAction Stop}}catch{$info=$null}
+  if([int]$run.exit_code -ne 0){
+    # The child throws on failure, so stdout is empty; its receipt (written by start-map in every outcome) carries the error code.
+    $code=$null
+    $logs=Join-Path $ProductionRoot '.local\ro-stack\logs'
+    if(Test-Path -LiteralPath $logs){
+      $receipt=@(Get-ChildItem -LiteralPath $logs -Filter ($EvidenceName+'-*.json') -File|Sort-Object LastWriteTimeUtc -Descending|Select-Object -First 1)
+      if($receipt.Count){try{$doc=[IO.File]::ReadAllText($receipt[0].FullName)|ConvertFrom-Json;if($doc.error){$code=[string]$doc.error}}catch{}}
+    }
+    if(-not $code -and $info -and $info.error){$code=[string]$info.error}
+    if(-not $code -and $stderrLine -and $stderrLine -cmatch '(?<![A-Za-z0-9_])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?::[^\s]*)?'){$code=$Matches[0]}
+    if($code){throw $code}
+    throw ('MAP_START_CHILD_FAILED:exit='+[int]$run.exit_code)
+  }
+  if($null -eq $info -or $info -isnot [pscustomobject]){throw 'MAP_START_CHILD_RESULT_UNREADABLE'}
+  if($Action -eq 'start-map' -and $info.ready -ne $true){throw 'MAP_START_CHILD_NOT_READY'}
+  return [pscustomobject]@{exit_code=0;info=$info}
+}
+
 function Invoke-RestartHook {
   # Hook contract: powershell -File <hook> -Stage <stage> -RunId <id> -ReceiptPath <path> [-Result <result>]
   # exit 0 = OK; exit 4 on while_stopped/char_gate_failed = hold (stay stopped). Output is drained and dropped.
