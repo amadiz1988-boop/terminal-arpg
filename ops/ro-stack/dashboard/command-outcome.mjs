@@ -10,6 +10,8 @@ export const UNCERTAIN_REASONS = Object.freeze(new Set([
   'AUCTION_RESULT_UNKNOWN', 'AUCTION_INTENT_UNKNOWN', 'AUCTION_RECEIPT_UNKNOWN', 'AUCTION_SAVE_LIFECYCLE_LOST',
   'AUCTION_SAVE_TIMEOUT', 'AUCTION_SESSION_DIVERGED', 'AUCTION_CONFIRM_FAILED',
   'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN',
+  // W2 fix22 (review21 m-1): a manual travel press that ended after its stop was sent (settled:'closed'); the stop's result is not known
+  'MANUAL_TRAVEL_RESULT_UNKNOWN',
 ]));
 const TERMINAL = new Set(['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED']);
 
