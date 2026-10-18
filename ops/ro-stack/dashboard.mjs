@@ -2842,7 +2842,9 @@ async function queueCanaryAutomation(account, controller, body) {
     const blocker = (action === W1_ACTION.START_FARM
       ? controller.actionBlockers.startFarm
       : controller.actionBlockers.stopFarm) ?? 'invalid_transition';
-    const error = new HttpError(409, blocker);
+    // W2 fix15 (整合預演 r3 §3): a refused start is decided from the controller read and wrote nothing, so it is a refusal
+    // (the page maps task_already_active etc. to its plain text). A refused stop is not: its cancel already wrote the marker.
+    const error = new HttpError(409, blocker, 0, '', action === W1_ACTION.START_FARM ? 'refused' : '');
     if (blocker === 'task_already_active') error.automationController = controller;
     throw error;
   }
@@ -2855,13 +2857,13 @@ async function queueCanaryAutomation(account, controller, body) {
     // blocker, never silently rewritten to another map.
     const targetMap = String(controller.farmTarget?.targetMap ?? '');
     const eligibility = farmMapEligibility(targetMap);
-    if (!eligibility.map) throw new HttpError(409, 'farm_target_unresolved');
-    if (!eligibility.farmable) throw new HttpError(409, 'farm_map_not_farmable');
+    if (!eligibility.map) throw new HttpError(409, 'farm_target_unresolved', 0, '', 'refused');
+    if (!eligibility.farmable) throw new HttpError(409, 'farm_map_not_farmable', 0, '', 'refused');
     if (!eligibility.farmSelectionAvailable)
-      throw new HttpError(409, 'farm_map_not_released');
+      throw new HttpError(409, 'farm_map_not_released', 0, '', 'refused');
     const live = controller.liveStatus ?? null;
     const currentMap = live?.fresh && live.map ? String(live.map) : null;
-    if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
+    if (!currentMap) throw new HttpError(409, 'agent_position_unavailable', 0, '', 'refused');
     // W2 fix11 M6: the relocation's ids come from the request id, so a resend that reaches another process (or a
     // restarted one) hits the same INSERT IGNORE keys instead of teleporting a second time.
     const requestId = teleportRequestId(body.commandId, () => new HttpError(422, 'invalid_request_id'));
@@ -3241,6 +3243,16 @@ function teleportStepCommand(account, charId, requestId, step) {
   return getOwnershipCommand(account, charId, teleportStepCommandId(requestId, step)).catch(
     (error) => { if (error?.statusCode === 404) return null; throw error; });
 }
+// W2 fix15 (整合預演 r3 §3): a manual press writes its intent marker (a file, not SQL) before the world can refuse it. Such a
+// refusal is claimed only with the evidence clearUnqueuedIntent gathers: no stop / teleport / switch-stop row exists for this
+// request id and the marker was cleared again (manualTravelUnqueued). Without it any claim an inner site made is withdrawn.
+function claimManualRefusal(error) {
+  if (error?.manualTravelUnqueued === true) {
+    const status = Number(error.statusCode);
+    if (error instanceof HttpError && status >= 400 && status < 500 && !error.admission) error.admission = 'refused';
+  } else if (error?.admission === 'refused') delete error.admission;
+  return error;
+}
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
 async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport) {
@@ -3249,12 +3261,12 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
     // After preparation, the count includes this request; another admission belongs to manual travel.
     if (preservePendingTeleport && (durable || pendingRelocations.has(charId) || relocationRequests.has(charId) ||
         (manualRainbowAdmissions.get(charId) ?? 0) > 1))
-      throw new HttpError(409, 'WORLD_MAP_BUSY');
+      throw new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused'); // before the fence: nothing of this press exists yet
   };
   // Claim synchronously before any await or cancellation. Independent tabs share this character admission.
   refusePending();
   if (preservePendingTeleport && manualRainbowAdmissions.has(charId))
-    throw new HttpError(409, 'WORLD_MAP_BUSY');
+    throw new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused');
   manualRainbowAdmissions.set(charId, (manualRainbowAdmissions.get(charId) ?? 0) + 1);
   try {
     return await queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport);
@@ -3271,10 +3283,10 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     : playerWorldMapProjection.townRows).get(mapId);
   if (!row || row.kind !== kind || !(kind === 'farm'
     ? row.farmSelectionAvailable : row.townTeleportAvailable))
-    throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
+    throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 0, '', 'refused');
   if (expectedRevision !== undefined) {
     const admitted = await readAgentStateRow(charId);
-    if (admitted?.revision !== expectedRevision) throw new HttpError(409, 'stale_revision');
+    if (admitted?.revision !== expectedRevision) throw new HttpError(409, 'stale_revision', 0, '', 'refused');
   }
   const durable = await readPersistedRelocation(account.accountId);
   const { intent: manualIntent, replay } = manualTravelIntent(requestId
@@ -3336,7 +3348,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         // Every preparation exit checks evidence while still owning the character fence.
         // Unknown/in-flight work is protected by the check, regardless of error code.
         error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
-        throw error;
+        throw claimManualRefusal(error);
       }
     };
     return replay ? farmOperations.run(charId, prepare, { allowStopped: true })
@@ -3436,7 +3448,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     } catch (error) {
       // Every dispatch failure uses the same ownership and queue evidence as preparation.
       error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
-      throw error;
+      throw claimManualRefusal(error);
     }
   }, { explicit: true });
 }
@@ -3470,8 +3482,11 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       await clearPersistedRelocation(account);
     }
   }
+  // W2 fix15 (整合預演 r3 §3): every refusal below is decided from reads and memory before the first write of this function
+  // (writePersistedRelocation, the grind target, the command row). Only a replaced pending farm switch wrote earlier.
+  const refusal = replacementActivation ? '' : 'refused';
   if (pendingRelocations.has(charId) || relocationRequests.has(charId))
-    throw new HttpError(409, 'farm_relocation_in_progress');
+    throw new HttpError(409, 'farm_relocation_in_progress', 0, '', refusal);
   relocationRequests.add(charId);
   try {
     const row = kind === 'town'
@@ -3480,12 +3495,12 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     if (!row || row.kind !== kind ||
         (kind === 'farm' && !row.farmSelectionAvailable) ||
         (kind === 'town' && !row.townTeleportAvailable))
-      throw new HttpError(409, row?.availabilityReason ?? 'WORLD_MAP_DESTINATION_UNAVAILABLE');
+      throw new HttpError(409, row?.availabilityReason ?? 'WORLD_MAP_DESTINATION_UNAVAILABLE', 0, '', refusal);
     const currentMap = controller.liveStatus?.fresh ? controller.liveStatus.map : null;
-    if (!currentMap) throw new HttpError(503, 'agent_position_unavailable');
+    if (!currentMap) throw new HttpError(503, 'agent_position_unavailable', 0, '', refusal);
     const mode = String(controller.agentMode ?? '');
     if (mode !== 'PERSISTENT_IDLE' && mode !== 'AUTO_FARM')
-      throw new HttpError(409, 'WORLD_MAP_BUSY');
+      throw new HttpError(409, 'WORLD_MAP_BUSY', 0, '', refusal);
     if (currentMap === mapId && (kind === 'town' || mode === 'AUTO_FARM'))
       return { reason: 'ALREADY_ON_TARGET_MAP', message: '已經在該地圖',
         targetMap: mapId, grindTarget: await readGrindTarget(account) };
@@ -3562,7 +3577,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     if (!selection || selection.buttonState !== 'AVAILABLE') {
       const reason = selection?.buttonState ?? 'PLAYER_STATE_UNAVAILABLE';
       throw new HttpError(409, reason === 'INSUFFICIENT_ZENY'
-        ? `INSUFFICIENT_ZENY required=${selection.cost} current=${selection.currentZeny}` : reason);
+        ? `INSUFFICIENT_ZENY required=${selection.cost} current=${selection.currentZeny}` : reason, 0, '', refusal);
     }
     const grindTarget = kind === 'farm' ? {
       mapId, name: row.name ?? mapId,
@@ -3892,13 +3907,13 @@ async function queueServiceEntryCommand(
   if (!account || !Number.isSafeInteger(Number(account.accountId)) || Number(account.accountId) <= 0)
     throw new HttpError(401, 'login_required');
   if (!Number.isSafeInteger(charId) || charId <= 0 || Number(account.characterId) !== charId)
-    throw new HttpError(403, 'ownership_conflict');
+    throw new HttpError(403, 'ownership_conflict', 0, '', 'refused'); // the session, not the body (a resend is judged by the lookup)
   let payload;
   try { payload = JSON.stringify(serviceEntryPayload(body)); }
-  catch { throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID'); }
+  catch { throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID', 0, '', 'refused'); }
   // Service entry has no caller-resolved route or other trusted payload escape.
   if (serverResolvedPayload !== null)
-    throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID');
+    throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID', 0, '', 'refused');
   const accountId = Number(account.accountId);
   const commandId = body.commandId.toLowerCase();
   const intent = activeRequestIntent(account, charId, commandId);
@@ -3914,9 +3929,9 @@ async function queueServiceEntryCommand(
     }
     const ownership = await getOwnershipStatus(account, charId);
     if (ownership.owner !== SERVER_AGENT_OWNER || ownership.ownershipState !== SERVER_AGENT_OWNER || !ownership.agentEnabled)
-      throw new HttpError(409, 'agent_not_owner');
+      throw new HttpError(409, 'agent_not_owner', 0, '', 'refused');
     if (ownership.revision !== body.expectedRevision)
-      throw new HttpError(409, 'stale_revision');
+      throw new HttpError(409, 'stale_revision', 0, '', 'refused');
     // Account-wide, across all service kinds/characters, including after a
     // Dashboard restart. Unknown statuses fail closed; no age-out of pending.
     const scope = `FROM persistent_agent_state s STRAIGHT_JOIN persistent_agent_command c FORCE INDEX (ix_agent_command_pending) ON c.char_id=s.char_id WHERE s.account_id=${accountId} AND c.action='service_enter'`;
@@ -4023,10 +4038,10 @@ async function queueOwnershipCommand(
     return queueServiceEntryCommand(account, charId, body, serverResolvedPayload);
   farmOperations.assertCurrent();
   if (Number(account.characterId) !== charId)
-    throw new HttpError(403, 'ownership_conflict');
+    throw new HttpError(403, 'ownership_conflict', 0, '', 'refused');
   const action = String(body.action ?? '');
   if (!ownershipActions.has(action))
-    throw new HttpError(422, 'invalid_transition');
+    throw new HttpError(422, 'invalid_transition', 0, '', 'refused');
   // OPENKORE_REMOVED invariant: returning a character to the legacy OpenKore
   // controller is retired from every production Web path. Only the authorized
   // isolated acceptance harness may still exercise the historical handback.
@@ -4050,7 +4065,7 @@ async function queueOwnershipCommand(
   }
   const expectedRevision = Number(body.expectedRevision);
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
-    throw new HttpError(422, 'stale_revision');
+    throw new HttpError(422, 'stale_revision', 0, '', 'refused');
   const commandId = String(body.commandId ?? randomUUID()).toLowerCase();
   if (isKafraAction(action) && !commandIdPattern.test(String(body.commandId ?? '')))
     throw new HttpError(422, 'invalid_command_id');
@@ -4252,27 +4267,27 @@ async function queueOwnershipCommand(
     payloadObject = taskId > 0 ? { taskId } : {};
   } else if (action === 'service_enter') {
     try { payloadObject = serviceEntryPayload(body); }
-    catch { throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID'); }
+    catch { throw new HttpError(422, 'SERVICE_ENTRY_INTENT_INVALID', 0, '', 'refused'); }
   } else if (isKafraAction(action)) {
     try { payloadObject = normalizeKafraPayload(body, Number(account.accountId), charId); }
-    catch { throw new HttpError(422, 'KAFRA_INTENT_INVALID'); }
+    catch { throw new HttpError(422, 'KAFRA_INTENT_INVALID', 0, '', 'refused'); }
   } else if (action === 'service_job_change') {
     try { payloadObject = jobChangePayload(body); }
-    catch { throw new HttpError(422, 'JOB_CHANGE_INTENT_INVALID'); }
+    catch { throw new HttpError(422, 'JOB_CHANGE_INTENT_INVALID', 0, '', 'refused'); }
   } else if (action === 'service_refine_item') {
     const snapshot = await readRefineSnapshot(account);
     try {
       const intent = validateRefineIntent(snapshot, body);
       const { action: ignoredAction, commandId: ignoredId, expectedRevision: ignoredRevision, ...payload } = intent;
       payloadObject = payload;
-    } catch { throw new HttpError(409, 'REFINE_SELECTION_STALE'); }
+    } catch { throw new HttpError(409, 'REFINE_SELECTION_STALE', 0, '', 'refused'); }
   } else if (action === 'service_card_synthesis') {
     const snapshot = await readCardSynthesisSnapshot(account);
     try {
       const intent = validateCardSynthesisIntent(snapshot, body);
       const { action: ignoredAction, commandId: ignoredId, expectedRevision: ignoredRevision, ...payload } = intent;
       payloadObject = payload;
-    } catch { throw new HttpError(409, 'CARD_SYNTHESIS_SELECTION_STALE'); }
+    } catch { throw new HttpError(409, 'CARD_SYNTHESIS_SELECTION_STALE', 0, '', 'refused'); }
   } else if (worldTree.ownsAction(action)) {
     payloadObject = await worldTree.payloadFor(account, body);
   } else if (action.startsWith('service_') && action !== 'service_status_reset') {
@@ -4305,9 +4320,9 @@ async function queueOwnershipCommand(
     if (merchantAction) {
       const snapshot = await readMerchantSnapshot(account);
       if (!snapshot.consistent || !snapshot.available)
-        throw new HttpError(409, snapshot.reason || 'MERCHANT_CATALOG_UNAVAILABLE');
+        throw new HttpError(409, snapshot.reason || 'MERCHANT_CATALOG_UNAVAILABLE', 0, '', 'refused');
       if (snapshot.revision !== expectedRevision)
-        throw new HttpError(409, 'stale_revision');
+        throw new HttpError(409, 'stale_revision', 0, '', 'refused');
       if (snapshot.map !== targetMap || !snapshot.shops.some((shop) =>
           shop.npcName === npcName && shop.targetMap === targetMap &&
           shop.shopType === 'NORMAL_ZENY' &&
@@ -4319,7 +4334,7 @@ async function queueOwnershipCommand(
                 row.inventoryGeneration === Number(body.inventoryGeneration) &&
                 row.inventoryGeneration === snapshot.inventoryGeneration &&
                 payloadObject.quantity <= row.amount))))
-        throw new HttpError(409, 'MERCHANT_SELECTION_STALE');
+        throw new HttpError(409, 'MERCHANT_SELECTION_STALE', 0, '', 'refused');
       if (action === 'service_shop_sell') {
         const inventoryIndex = Number(body.inventoryIndex);
         const inventoryGeneration = Number(body.inventoryGeneration);
@@ -4354,7 +4369,7 @@ async function queueOwnershipCommand(
   }
   if (action === 'set_saved_town' && (payloadObject.targetMap !== 'g8l_hub' ||
       payloadObject.saveX !== 19 || payloadObject.saveY !== 16))
-    throw new HttpError(409, 'HUB_SAVE_REQUIRED');
+    throw new HttpError(409, 'HUB_SAVE_REQUIRED', 0, '', 'refused');
   const payload = JSON.stringify(payloadObject);
   const requestIntent = activeRequestIntent(account, charId, commandId);
   const payloadHash = requestIntent?.hash ?? createHash('sha256')
@@ -4372,7 +4387,7 @@ async function queueOwnershipCommand(
       });
     } else {
       try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
-      catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE'); }
+      catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE', 0, '', 'refused'); }
     }
   }
   farmOperations.assertCurrent();
@@ -12064,7 +12079,7 @@ async function handleDashboardRequest(request, response) {
       const controller = await readCharacterControllerStatus(account,
         Number(account.characterId), { includeFarmTarget: false });
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
-        return json(response, 409, { error: 'SERVER_AGENT_REQUIRED' });
+        return json(response, 409, { error: 'SERVER_AGENT_REQUIRED', admission: 'refused' });
       return json(response, 202,
         await queueManualRainbowIntent(account, body.mapId, 'town', {
           requestId: body.commandId ?? body.requestId, preservePendingTeleport: body.preservePendingTeleport === true,
@@ -12075,14 +12090,14 @@ async function handleDashboardRequest(request, response) {
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
       const mapId = String(body.mapId ?? '');
-      if (mapId !== 'g8l_hub') throw new HttpError(409, 'HUB_SAVE_REQUIRED');
+      if (mapId !== 'g8l_hub') throw new HttpError(409, 'HUB_SAVE_REQUIRED', 0, '', 'refused');
       const controller = await readCharacterControllerStatus(account,
         Number(account.characterId), { includeFarmTarget: false });
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER ||
           controller.agentMode !== 'PERSISTENT_IDLE' || !controller.liveStatus?.fresh)
-        throw new HttpError(409, 'SERVER_AGENT_IDLE_REQUIRED');
+        throw new HttpError(409, 'SERVER_AGENT_IDLE_REQUIRED', 0, '', 'refused');
       if (controller.liveStatus.map !== mapId)
-        throw new HttpError(409, 'SAVED_TOWN_REQUIRES_PRESENCE');
+        throw new HttpError(409, 'SAVED_TOWN_REQUIRES_PRESENCE', 0, '', 'refused');
       const command = await queueOwnershipCommand(account, Number(account.characterId),
         { action: 'set_saved_town', commandId: body.commandId, expectedRevision: Number(controller.revision) },
         { targetMap: mapId, saveX: 19, saveY: 16 });
