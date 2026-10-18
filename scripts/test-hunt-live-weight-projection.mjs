@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
-import {createLiveStatusView, LIVE_STATUS_SOURCE} from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {projectLiveSnapshot} from '../ops/ro-stack/web-observation.mjs';
 
-// Execute the real Dashboard read/parser/snapshot functions without starting a
-// service or connecting to SQL. The SQL double represents the Native read model.
+// Live weight: the real push read model projects an accepted Native frame. --ammo: the real
+// Dashboard command functions run against SQL / broker doubles; neither starts a service.
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 function actualFunction(name) {
   const match = source.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm'));
@@ -16,48 +16,38 @@ function actualFunction(name) {
 if (process.argv.includes('--ammo')) {
   await ammoRegression();
 } else {
-let weight = 5490, maxWeight = 20300, age = 100, resident = 1, missing = false;
+// G8L-211: the live snapshot is read only from the accepted Native frame (push read model); the
+// persistent_agent_live_status SQL read this test used to drive no longer exists. Native weight
+// is the frame's `weight: [current, max]` pair. There is no age-based staleness any more (no
+// polling); a gone / released character or a down hub empties the relay mirror (covered by
+// test-pa-notify-liveness.mjs), so here a missing mirror must simply yield no snapshot.
+let weight = [5490, 20300], missing = false;
 let checks = 0;
 const test = async (name, fn) => { await fn(); checks++; console.log('PASS', name); };
-const context = vm.createContext({
-  createLiveStatusView, LIVE_STATUS_SOURCE, LIVE_STATUS_MAX_AGE_MS: 15000, SERVER_AGENT_OWNER: 'SERVER_AGENT',
-  runtimeMode: 'production',
-  sql: async query => {
-    assert.match(query, /,weight,max_weight,\(SELECT s\.target_rules [^]*?\) FROM persistent_agent_live_status WHERE char_id=150105 LIMIT 1;/);
-    if (missing) return '';
-    return [150105,2000163,1607,resident,102,102,23,23,9925,'g8l_hub',23,18,'IDLE',501,0,
-      'SERVER_AGENT','SERVER_AGENT','PERSISTENT_IDLE','IDLE','2026-10-09 04:00:00',age,weight,maxWeight].join('\t');
-  },
-  persistentAgentLiveStatusSchemaUnavailable: () => false,
-  queryCharacter: async () => ({name:'Test player',classId:0,baseLevel:13,jobLevel:10}),
-  readServerAgentReadModel: async () => ({character:{classId:0,inventoryGeneration:247},skills:[],entities:[],quests:[]}),
-  readServerAgentDialog: async () => null,
-  serverAgentInventoryItems: () => [], serverAgentNpcDialog: () => null,
-});
-vm.runInContext(['parsePersistentAgentLiveStatusRow','readPersistentAgentLiveStatusRow',
-  'readPersistentAgentLiveStatusView','currentCharacterLiveSnapshot'].map(actualFunction).join('\n') +
-  '\nasync function readCharacterControllerStatus() { return {available:true,controller:SERVER_AGENT_OWNER,liveStatus:await readPersistentAgentLiveStatusView(150105)}; }', context);
-const snapshot = () => vm.runInContext('currentCharacterLiveSnapshot({accountId:2000163,characterId:150105}, "fixture",15000)',context);
-await test('Native SQL columns reach Player inventory projection without unit conversion', async () => {
-  const result = projectLiveSnapshot(await snapshot(),'INVENTORY_PAGE');
-  assert.equal(result.weight,5490); assert.equal(result.maxWeight,20300);
-  assert.equal(result.domainRevisions.inventory,247);
+const account = {accountId: 2000163, characterId: 150105, characterName: 'Test player'};
+const frame = () => ({epoch: 'e1', seq: 1, updatedAt: 1, sentAt: {},
+  f: {rev: 1607, map: 'g8l_hub', x: 23, y: 18, phase: 'IDLE', zeny: 9925, ...(weight ? {weight} : {}), inv: {gen: 247, d: []}}});
+const model = createPushReadModel({mirror: id => (missing || id !== 150105 ? null : frame())});
+const snapshot = () => model.snapshot(account);
+await test('Native frame weight reaches Player inventory projection without unit conversion', async () => {
+  const result = projectLiveSnapshot(snapshot(), 'INVENTORY_PAGE');
+  assert.equal(result.weight, 5490); assert.equal(result.maxWeight, 20300);
+  assert.equal(result.domainRevisions.inventory, 247);
 });
 await test('authoritative zero weight remains zero with nonzero capacity', async () => {
-  weight=0; const result=await snapshot(); assert.equal(result.weight,0); assert.equal(result.maxWeight,20300);
+  weight = [0, 20300]; const result = snapshot(); assert.equal(result.weight, 0); assert.equal(result.maxWeight, 20300);
 });
-await test('weight changes propagate from the next Native row', async () => {
-  weight=18270; maxWeight=21000; const result=await snapshot();
-  assert.equal(result.weight,18270); assert.equal(result.maxWeight,21000);
+await test('weight changes propagate from the next Native frame', async () => {
+  weight = [18270, 21000]; const result = snapshot();
+  assert.equal(result.weight, 18270); assert.equal(result.maxWeight, 21000);
 });
-await test('stale Native row does not produce a live snapshot',async()=>{
-  age=15001; assert.equal(await snapshot(),null); age=100;
+await test('a frame without weight does not fabricate a zero capacity', async () => {
+  weight = null; const result = snapshot();
+  assert.equal('weight' in result, false); assert.equal('maxWeight' in result, false);
+  weight = [5490, 20300];
 });
-await test('nonresident Native row does not produce a live snapshot',async()=>{
-  resident=0; assert.equal(await snapshot(),null); resident=1;
-});
-await test('missing Native row does not fabricate a zero capacity snapshot',async()=>{
-  missing=true; assert.equal(await snapshot(),null); missing=false;
+await test('missing mirror does not produce a live snapshot', async () => {
+  missing = true; assert.equal(snapshot(), null); missing = false;
 });
 console.log(`HUNT_LIVE_WEIGHT_PROJECTION_PASS checks=${checks}`);
 }
@@ -104,6 +94,8 @@ async function ammoRegression() {
       rolloutGatedActions:new Set(), isKafraAction:()=>false, isGachaAction:()=>false,
       CHAT_ACTIONS:new Set(), EMOTION_ACTIONS:new Set(), AUCTION_ACTIONS:{},
       notifyPersistentAgentCommand(){}, worldTree:{ownsAction:()=>false},
+      // G8L-211: command wake hints go to the push broker; the double only records that they are legal calls.
+      stateSseBroker:{expectWake(){},clearWake(){}},
       commandIdPattern:/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
       escapeSql:value=>String(value).replaceAll("'", "''"),
       HttpError:class extends Error {constructor(status,code){super(code);this.status=status;}},
