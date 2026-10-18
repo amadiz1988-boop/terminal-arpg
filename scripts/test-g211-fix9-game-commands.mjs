@@ -23,7 +23,7 @@ function harness(){
   inventoryItems:[{binId:1,itemId:501,amount:3}],inventoryIdentityKey:()=> 'slot',nodeInventoryIdentity:()=>({binId:1}),hasInventoryIdentity:()=>true,selectedCardIdentity:()=>null,
   inventoryMatchesIdentity:(a,b)=>a.binId===b.binId,clearTimeout:k=>timers.delete(k),closeCardArtPreview(){},inventoryItemClickTimer:null,
   beginExperienceTrace:()=>null,markExperienceRequest(){},markExperienceResponse(){},markExperienceAuthoritative(){},settleExperienceTrace:async()=>{},
-  playCombatSound(){},equipSoundKey:()=>'',setInventory(){},setEquipment(){},equippedItemEntries:()=>[],itemEquipmentEntry:x=>x,authoritativePositionOf:()=>null,
+  playCombatSound(){},equipSoundKey:()=>'',setCharacter(){},setInventory(){},setEquipment(){},equippedItemEntries:()=>[],itemEquipmentEntry:x=>x,authoritativePositionOf:()=>null,
   setItemActionNotice:s=>{node('#itemNotice').textContent=s;notices.push(s);},
   api:(path,options={})=>new Promise((resolve,reject)=>requests.push({path,options,body:JSON.parse(options.body??'{}'),resolve,reject})),
   resetRemainingSeconds:()=>0,confirmCharacterReset:async()=>true,renderCharacterResetState(){},applyCharacterResetInfo(){},
@@ -34,18 +34,20 @@ function harness(){
  let appCommandController=null, appCommandCharId=null, appCommandPageHidden=false;
  const statCommandQueue=[];const skillCommandProjections=new Map(),itemCommandObservers=new Map();let statAuthoritativeState=null,statCharacterId=null;
  ${fn('resetAppCommandScope')} ${fn('appCommandScope')}
- ${fn('deliverAppCommand')} ${fn('rejectAppCommand')}
+ ${fn('deliverAppCommand')} ${fn('rejectAppCommand')} async ${fn('waitAppCommandAcrossPages')}
  ${between("globalThis.addEventListener?.('pagehide', () => { appCommandPageHidden = true; });",'\nconst statHoldTiming')}
  function characterCommandMeta(){return {commandId:crypto.randomUUID()};}
  ${fn('awaitPushed')} const pushedStateWaiters=new Set();
  async ${fn('act')} this.act=act;
  let characterResetBusy=false,characterResetPending=null,characterResetDialogResolve=null,characterResetPendingCommandId=null,characterResetCharId=7;
  ${fn('settleResetCommand')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset;
+ ${fn('skillRefusalText')}
+ ${between("$('#skillList').onclick =", "\n$('#skillList').onchange")}
  async ${fn('confirmItemAction')}
  ${between("document.addEventListener('dblclick', async (event) => {",'\n});')+'\n});'}
  this.cancel=()=>{taken=true;resetAppCommandScope();};
  `,c);
- return {c,node,requests,notices,timers,refreshes,item(){const item={dataset:{action:'use',name:'potion'},textContent:'potion',classList:{add(){},remove(){}}};return callback({target:{closest:()=>item}});},push(status){c.StateDelta.commands.deliver({command:{commandId:id,charId:7,status}});},fire(ms){for(const[k,v]of [...timers])if(v.ms===ms){timers.delete(k);v.f();}},emit(type,event={}){for(const f of listeners[type]??[])f(event);},cancel(){taken=true;c.cancel();}};
+ return {c,node,requests,notices,timers,refreshes,item(){const item={dataset:{action:'use',name:'potion'},textContent:'potion',classList:{add(){},remove(){}}};return callback({target:{closest:()=>item}});},skill(){const button={dataset:{skillId:'1'},disabled:false};return node('#skillList').onclick({target:{closest:()=>button}});},push(status){c.StateDelta.commands.deliver({command:{commandId:id,charId:7,status}});},fire(ms){for(const[k,v]of [...timers])if(v.ms===ms){timers.delete(k);v.f();}},emit(type,event={}){for(const f of listeners[type]??[])f(event);},cancel(){taken=true;c.cancel();}};
 }
 test('item watches original id before POST returns and C8 can recover it',async()=>{
  const h=harness();void h.item();await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);assert.equal(h.requests[0].options.command,true);assert.equal(h.requests[0].body.commandId,id);h.cancel();await flush();
@@ -67,6 +69,11 @@ test('AFK watches client id before hung POST and terminal push settles without H
 });
 for(const kind of ['AFK','reset'])test(`${kind} BFCache restores original observer without repost or pending-id replacement`,async()=>{
  const h=harness();void(kind==='AFK'?h.c.act('start'):h.c.reset('stat'));await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);h.emit('pagehide');await flush();h.emit('pageshow',{persisted:true});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);assert.equal(h.requests.length,1);h.push('REJECTED');await flush();
+});
+for(const mismatch of ['character','command','error-character'])test(`skill ignores foreign nested HTTP terminal (${mismatch}) and still observes original ID`,async()=>{
+ const h=harness(),work=h.skill();await flush();
+ const foreign={commandId:mismatch==='command'?'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee':id,charId:mismatch==='command'?7:8,status:'REJECTED',reasonCode:'DENIED'};
+ try {if(mismatch==='error-character')h.requests[0].reject(Object.assign(Error('foreign'),{status:409,payload:{command:foreign}}));else h.requests[0].resolve({command:foreign});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id],'foreign receipt must not become this command terminal');h.push('CONFIRMED');await work;}finally{h.cancel();await work;}
 });
 const storage=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};};
 function bus(){const c={AbortController,setTimeout,clearTimeout};c.globalThis=c;runInNewContext(read('state-delta.js'),c);return c.StateDelta.createCommandBus();}
