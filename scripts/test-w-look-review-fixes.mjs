@@ -35,6 +35,16 @@ test('rv283 M1: 1,000 switches with six held loads keep the default queue bounde
   assert.ok(r.logs.some(([code, detail]) => code === 'COSTUME_QUEUE_DROPPED' && detail.lost === true));
 });
 
+test('rv283 M1 eviction: obsolete work is removed immediately, before the queue cap is reached', async () => {
+  const routes = costumeRoutes({ head: heads(2) }), net = createFetch(routes);
+  const r = rig(routes, { maxViews: 1, maxInFlight: 1 }, (url) => url.endsWith('index.json') ? net.fetch(url) : new Promise(() => {}));
+  r.sprites.request('ranking', [need(1000)]);
+  await settle();
+  for (let i = 1; i <= 100; i += 1) r.sprites.request('ranking', [need(1000 + i % 2)]);
+  assert.equal(r.sprites.stats().queued, 1);
+  assert.equal(r.sprites.stats().dropped, 99);
+});
+
 test('rv283 M1: hard queue cap drops oldest queued View, records loss and notifies; newest work drains', async () => {
   const routes = costumeRoutes({ head: heads(6) });
   const net = createFetch(routes), held = [];
