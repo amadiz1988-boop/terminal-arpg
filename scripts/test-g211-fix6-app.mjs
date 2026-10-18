@@ -347,6 +347,26 @@ test('review stat CONFIRMED before an explicit HTTP refusal never downgrades the
   assert.equal((await done).accepted, true); assert.equal(h.c.pendingIntents(), 0);
 });
 
+for (const status of [500, 502, 503]) for (const field of ['code', 'error']) test(`review stat HTTP ${status} ${field}-only keeps uncertain original command`, async () => {
+  const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
+  h.requests[0].reject(Object.assign(new Error('暫時無法確認'), { status, payload: { [field]: 'upstream_unavailable' } }));
+  await flush(); assert.deepEqual([...h.bus.pending()], [id]);
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
+  h.deliver(id, 'CONFIRMED'); h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
+  assert.equal((await done).accepted, true); assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
+});
+
+for (const transport of ['resolve', 'reject']) test(`review stat HTTP ${transport} nested-only FAILED closes unknown without refusal`, async () => {
+  const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
+  const payload = { command: { commandId: id, charId: 7, status: 'FAILED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } };
+  if (transport === 'resolve') h.requests[0].resolve(payload);
+  else h.requests[0].reject(Object.assign(new Error('暫時無法確認'), { status: 503, payload }));
+  await flush(); assert.equal(h.bus.pending().length, 0); assert.equal(h.bus.outcome(h.bus.latest(id)), 'UNKNOWN_CLOSED');
+  assert.equal((await done).accepted, false); assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
+  assert.equal(h.node('#statNotice').textContent, h.c.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);
+  assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0); h.c.change(8); await flush();
+});
+
 test('review stat HTTP rejection transfers its reflected press once, not again through a second settle pipeline', async () => {
   const h = harness();
   for (let i = 0; i < 3; i++) void h.c.add('str');
