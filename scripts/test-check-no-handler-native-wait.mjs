@@ -335,6 +335,30 @@ test('table 3: the real tree, the review cases and the hand-made waits around th
   assert.deepEqual(misses, []);
 });
 
+// ---- table 4: UNKNOWN is not an exemption from the dispatch's fail-closed rule ----
+// These calls need their own dynamic row even if no waiting value was visibly passed at this callsite.
+// The module imports the wait seeds; absence of a proven target must not be interpreted as safety.
+const OPAQUE_TARGETS = [
+  ['opaque callback parameter', 'function invoke(callback) { return callback(); }', 'await invoke(request.callback);', 'invoke::dynamic:callback$'],
+  ['optional opaque callback', 'function invoke(callback) { return callback?.(); }', 'await invoke(request.callback);', 'invoke::dynamic:callback$'],
+  ['callback alias', 'function invoke(callback) { const f = callback; return f(); }', 'await invoke(request.callback);', 'invoke::dynamic:f$'],
+  ['callback under constant computed key', '', "await deps['wa' + 'it']();", 'handle::dynamic:deps\\['],
+  ['unknown named member', '', 'await deps.go();', 'handle::dynamic:deps\\.go$'],
+  ['unknown member alias', '', 'const f = deps.go; await f();', 'handle::dynamic:f$'],
+  ['uninitialised variable', '', 'let f; await f();', 'handle::dynamic:f$'],
+  ['unknown global', '', 'await opaqueCallback();', 'handle::dynamic:opaqueCallback$'],
+  ['destructured callback', 'function invoke({ callback }) { return callback(); }', 'await invoke(request.deps);', 'invoke::dynamic:callback$'],
+  ['opaque callback in dispatch table', '', 'const table = { go: deps.go }; await table[name]();', 'handle::dynamic:table\\[name\\]$'],
+];
+test('table 4: every opaque target in a wait-importing module fails closed', () => {
+  const misses = [];
+  for (const [label, top, body, expected] of OPAQUE_TARGETS) {
+    const sites = unexpectedSites(fixture({ top, body }));
+    if (!sites.some(site => new RegExp(`${S}${expected}`).test(site))) misses.push(`${label}: missing ${expected}`);
+  }
+  assert.deepEqual(misses, []);
+});
+
 // ---- review rv-276-r2 MINOR-2: a row is one call, not a count of equal texts in a scope ----
 const RESET_STOP_WAIT = '      const stopped = await waitForResetCommand(account, charId, stop.commandId);\n';
 const RESET_PRIOR_WAIT = '      return { command: await waitForResetCommand(account, charId, commandId),\n';
