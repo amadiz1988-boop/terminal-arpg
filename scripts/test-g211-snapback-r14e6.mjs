@@ -146,7 +146,8 @@ function automation(deps) {
 for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carries ownership (${pending ? 'pending cancellation' : 'queued stop'})`, async () => {
   const command = {commandId: id, charId: 7, status: 'CONFIRMED', action: 'stop_farm', resultingRevision: 21};
   const queue = automation({SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: {START_FARM: 'start_farm', STOP_FARM: 'stop_farm'},
-    farmOperations: {owns: () => !pending, cancel: async (_id, run) => run(), activation: () => null},
+    farmOperations: {owns: () => !pending, cancel: async (_id, run) => run(), activation: () => null,
+      startSnapshot: () => ({commandId: null, unsettled: false}), settledBefore: () => false},
     pendingRelocations: new Map(pending ? [[7, {}]] : []), relocationRequests: new Map(), deferredFarmResume: new Map(),
     readPersistedRelocation: async () => null, writeJsonAtomic: async () => {}, persistedRelocationPath: () => 'fixture',
     readCharacterControllerStatus: async () => controller, getOwnershipStatus: async () => idle,
