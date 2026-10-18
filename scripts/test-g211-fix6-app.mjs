@@ -416,6 +416,36 @@ for (const exit of ['taken', 'character']) test(`BFCache stat resume does not re
   assert.equal(h.requests.length, 1); assert.equal(h.reads.length, 0); assert.equal(h.timers.size, 0);
 });
 
+for (const afterDeadline of [false, true]) for (const status of ['CONFIRMED', 'REJECTED']) test(`BFCache skill ${status} restores its original id with no new deadline, afterDeadline=${afterDeadline}`, async () => {
+  const h = harness(), skill = h.skill(), id = accept(h); let finished = false; void skill.done.then(() => { finished = true; }); await flush();
+  try {
+    if (afterDeadline) { h.fire(15000); await flush(); }
+    h.emit('pagehide', { persisted: true }); await flush();
+    assert.equal(h.bus.pending().length, 0); assert.equal(h.timers.size, 0);
+    assert.equal(finished, false, 'pagehide must retain the command continuation, not drop its original id');
+    const rebuilt = h.skill(); assert.equal(h.requests.length, 1, 'the hidden in-flight skill key remains occupied'); await rebuilt.done;
+    h.emit('pageshow', { persisted: false }); await flush(); assert.equal(h.bus.pending().length, 0);
+    h.emit('pageshow', { persisted: true }); await flush();
+    assert.deepEqual([...h.bus.pending()], [id]); assert.equal(h.timers.size, 0); assert.equal(h.reads.length, 0);
+    h.emit('pageshow', { persisted: true }); await flush(); assert.deepEqual([...h.bus.pending()], [id]);
+    if (status === 'CONFIRMED') { h.replay.opened(); h.replay.full({ epoch: 'skill-bfcache' }); await flush(); assert.deepEqual(h.reads, [[7, id]]); }
+    else h.deliver(id, status, { reasonCode: 'DENIED' });
+    await skill.done;
+    assert.equal(h.c.state().derived.skills[0].level, status === 'CONFIRMED' ? 2 : 1);
+    assert.equal(h.c.state().derived.skillPoint, status === 'CONFIRMED' ? 2 : 3);
+    assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0); assert.equal(h.bus.pending().length, 0);
+  } finally { h.c.change(8); await flush(); }
+});
+
+for (const exit of ['taken', 'character']) test(`BFCache skill ${exit} releases its parked continuation and never revives its old observer`, async () => {
+  const h = harness(), skill = h.skill(), id = accept(h); await flush(); h.emit('pagehide', { persisted: true }); await flush();
+  if (exit === 'taken') h.c.take(); else h.c.change(8);
+  await skill.done; h.emit('pageshow', { persisted: true }); await flush();
+  assert.equal(h.bus.pending().length, 0); assert.equal(h.timers.size, 0); assert.equal(h.requests.length, 1);
+  const before = JSON.stringify(h.c.state()); h.deliver(id, 'REJECTED', { reasonCode: 'DENIED' }); await flush();
+  assert.equal(JSON.stringify(h.c.state()), before);
+});
+
 test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
   for (const name of ['applyStateBody', 'applyGameEntryLeanState']) {
     assert.match(fn(name), /resetAppCommandScope\(/, name);
