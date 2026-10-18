@@ -17,7 +17,7 @@ function Expect-Code([string]$Code,[scriptblock]$Check){
 }
 . (Join-Path $PSScriptRoot 'itemdb-guard-fixture.lib.ps1')
 $roots=[Collections.Generic.List[string]]::new()
-$names=@('map-launcher.ps1','restart-map.ps1','restart-map.lib.ps1','ro-stack.ps1','demo-watchdog.ps1','map-console.lib.ps1')
+$names=@('map-launcher.ps1','restart-map.ps1','restart-map.lib.ps1','ro-stack.ps1','demo-watchdog.ps1','map-console.lib.ps1','restart-group.ps1','char-lifecycle.lib.ps1')
 $mock=@{taskState='Ready'}
 function Get-ScheduledTask {param($TaskName,$ErrorAction);[pscustomobject]@{State=$mock.taskState}}
 function Put([string]$Path,[string]$Text){[IO.Directory]::CreateDirectory((Split-Path -Parent $Path))|Out-Null;[IO.File]::WriteAllText($Path,$Text,[Text.UTF8Encoding]::new($false))}
@@ -46,13 +46,13 @@ function Install-V3($root){
   Put (Join-Path $root 'ops\ro-stack\itemdb-guard.lib.ps1') '# new helper, V2 never loads it'
 }
 try{
-  Case 'IN-0 backup copies the six files, records their hashes and the V2 contract, and leaves no building folder' {
+  Case 'IN-0 backup copies the eight files, records their hashes and the V2 contract, and leaves no building folder' {
     $root=New-Project;$h=Hashes $root
     $out=Run 'backup' $root 'rcpt-0001'
-    Require ($out -like 'BACKUP_OK n=6*') ('output: '+$out)
+    Require ($out -like 'BACKUP_OK n=8*') ('output: '+$out)
     $dir=Join-Path $root '.local\ro-stack\rollback\pr-a-rcpt-0001'
     $m=Get-Content -LiteralPath (Join-Path $dir 'rollback-manifest.json') -Raw|ConvertFrom-Json
-    Require (@($m.files).Count -eq 6 -and $m.launcher_contract -ceq 'V2' -and $m.receipt -ceq 'rcpt-0001') 'manifest fields'
+    Require (@($m.files).Count -eq 8 -and $m.launcher_contract -ceq 'V2' -and $m.receipt -ceq 'rcpt-0001') 'manifest fields'
     foreach($n in $names){
       Require ((Get-FileHash -LiteralPath (Join-Path $dir $n) -Algorithm SHA256).Hash -ceq $h[$n] -and @($m.files|Where-Object {$_.name -ceq $n -and $_.sha256 -ceq $h[$n]}).Count -eq 1) ('backup differs: '+$n)
     }
@@ -68,7 +68,7 @@ try{
   }
   Case 'RB-2 verify-backup passes on an intact backup and names the tampered or missing file' {
     $root=New-Project;Run 'backup' $root 'rcpt-0004'|Out-Null
-    Require ((Run 'verify-backup' $root 'rcpt-0004') -like 'BACKUP_VERIFY_OK n=6*') 'intact backup not verified'
+    Require ((Run 'verify-backup' $root 'rcpt-0004') -like 'BACKUP_VERIFY_OK n=8*') 'intact backup not verified'
     $dir=Join-Path $root '.local\ro-stack\rollback\pr-a-rcpt-0004'
     Put (Join-Path $dir 'ro-stack.ps1') 'tampered'
     Expect-Code 'ROLLBACK_BACKUP_MISMATCH:ro-stack.ps1' {Run 'verify-backup' $root 'rcpt-0004'}
@@ -76,14 +76,14 @@ try{
     [IO.File]::Delete((Join-Path $root2 '.local\ro-stack\rollback\pr-a-rcpt-0005\rollback-manifest.json'))
     Expect-Code 'ROLLBACK_MANIFEST_MISSING' {Run 'verify-backup' $root2 'rcpt-0005'}
   }
-  Case 'RB-1..RB-4 rollback returns all six files byte-identical, keeps new helpers and guard state, and ends on the V2 launcher' {
+  Case 'RB-1..RB-4 rollback returns all eight files byte-identical, keeps new helpers and guard state, and ends on the V2 launcher' {
     $root=New-Project;$h=Hashes $root;Run 'backup' $root 'rcpt-0006'|Out-Null
     Install-V3 $root
     Put (Join-Path $root '.local\ro-stack\itemdb-registered.json') '{"keep":"me"}'
     Put (Join-Path $root '.local\ro-stack\itemdb-guard.lock') ''
     $mock.taskState='Ready'
     $out=@(Run 'rollback' $root 'rcpt-0006')
-    Require (($out -join '|') -like '*ROLLBACK_FILES_OK n=6*' -and ($out -join '|') -like '*LAUNCHER_CONTRACT=V2*') ('rollback output: '+($out -join '|'))
+    Require (($out -join '|') -like '*ROLLBACK_FILES_OK n=8*' -and ($out -join '|') -like '*LAUNCHER_CONTRACT=V2*') ('rollback output: '+($out -join '|'))
     $now=Hashes $root;foreach($n in $names){Require ($now[$n] -ceq $h[$n]) ('not restored: '+$n)}
     Require ([IO.File]::Exists((Join-Path $root 'ops\ro-stack\itemdb-guard.lib.ps1')) -and [IO.File]::ReadAllText((Join-Path $root '.local\ro-stack\itemdb-registered.json')) -ceq '{"keep":"me"}') 'rollback removed V3 helpers or guard state'
     Require (@([IO.Directory]::GetFiles((Join-Path $root 'ops\ro-stack'),'*.pending')).Count -eq 0) 'staging residue'
@@ -105,7 +105,7 @@ try{
   Case 'status reports the installed launcher contract and file hashes without writing' {
     $root=New-Project;$before=@([IO.Directory]::GetFiles($root,'*','AllDirectories')).Count
     $s=(Run 'status' $root $null)|ConvertFrom-Json
-    Require ($s.launcher_contract -ceq 'V2' -and @($s.files).Count -eq 6 -and (@($s.files|Where-Object present).Count -eq 6)) 'status content'
+    Require ($s.launcher_contract -ceq 'V2' -and @($s.files).Count -eq 8 -and (@($s.files|Where-Object present).Count -eq 8)) 'status content'
     Install-V3 $root;Require (((Run 'status' $root $null)|ConvertFrom-Json).launcher_contract -ceq 'V3') 'V3 not reported'
     [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\map-launcher.ps1'),"# MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2`n# MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V3`n")
     Require (((Run 'status' $root $null)|ConvertFrom-Json).launcher_contract -ceq 'UNKNOWN') 'two contract lines must read as UNKNOWN'

@@ -10,6 +10,7 @@ import { evaluatePromotion,capabilityRegistry } from '../production-promotion-ga
 import { receiptComplete,commitAcceptedBaseline } from '../production-deployment-state.mjs';
 import { executeNative, finalizeRunningNativeStage, NATIVE_STAGE_PHASE, reconciledPrefix } from '../deploy-native-candidate.mjs';
 import { digest,readJson,FIRST_PROMOTION,LEGACY_MODE,UNKNOWN_SHA,pendingPath } from '../legacy-production-baseline.mjs';
+import { LIFECYCLE_FILE_NAMES, ITEMDB_GUARD_LIFECYCLE_LIBS } from '../lifecycle-pins.mjs';
 
 let count=0;
 async function test(name,fn){await fn();console.log(`PASS ${++count} ${name}`);}
@@ -41,7 +42,7 @@ function fixture(){
   write('rollback-web.json',{files:webFiles});for(const e of [...webFiles,...old])write('rollback/'+e.path,fs.readFileSync(path.join(root,e.path),'utf8'));
   write('.local/ro-stack/production-deployment-state.json',state);
   const comparison={native_git_sha:sha,baseline_sha256:state.accepted_capability_manifest_sha256,capabilities:ids.map(id=>({id,classification:'PRESERVED',source_paths:registry.find(x=>x.id===id).source_paths}))};write('build/capability-comparison.json',comparison);
-  const m={schema_version:'native-candidate-v1',candidate_id:'fixture',native_git_sha:sha,binary_sha256:build.binary_sha256,build_receipt:pin('build-receipt.json'),regression:pin('native-regression.json'),canonical_repository:NATIVE_REPOSITORY,canonical_branch:'main',required_database:'ragnarok',required_runtime_ports:[6901,6122,5122,8788],required_openkore_count:0,required_capability_baseline:{path:state.accepted_capability_manifest,sha256:state.accepted_capability_manifest_sha256},capability_comparison:pin('capability-comparison.json'),rollback_reference:{root:'rollback',current_native_binary_sha256:state.current_native_binary_sha256},lifecycle_files:['ro-stack.ps1','stack.config.psd1','runtime-guard.ps1','runtime-guard.lib.ps1','graceful-console-signal.ps1'].map(n=>{const p='ops/ro-stack/'+n;return {path:p,sha256:digest(write(p,'fixture lifecycle'))};})};
+  const m={schema_version:'native-candidate-v1',candidate_id:'fixture',native_git_sha:sha,binary_sha256:build.binary_sha256,build_receipt:pin('build-receipt.json'),regression:pin('native-regression.json'),canonical_repository:NATIVE_REPOSITORY,canonical_branch:'main',required_database:'ragnarok',required_runtime_ports:[6901,6122,5122,8788],required_openkore_count:0,required_capability_baseline:{path:state.accepted_capability_manifest,sha256:state.accepted_capability_manifest_sha256},capability_comparison:pin('capability-comparison.json'),rollback_reference:{root:'rollback',current_native_binary_sha256:state.current_native_binary_sha256},lifecycle_files:LIFECYCLE_FILE_NAMES.map(n=>{const p='ops/ro-stack/'+n;return {path:p,sha256:digest(write(p,'fixture lifecycle'))};})};
   const file=write('build/candidate.json',m);let hash=digest(file);
   const lease={lease_id:'fixture-lease',owner_task_id:'F',status:'ACTIVE',promotion_mode:FIRST_PROMOTION,native_deploy_git_sha:sha,web_deploy_git_sha:web,native_candidate_manifest_sha256:hash,candidate_capabilities:ids,admission_manifest:write('web.json',{candidate_root:source,candidate_commit:web,native_candidate_manifest:{path:'build/candidate.json',sha256:hash}})};lease.admission_manifest_sha256=digest(lease.admission_manifest);
   write('.local/ro-stack/production-deployment-lease/lease.json',lease);
@@ -85,6 +86,18 @@ try {
  await test('Web deployment cannot precede Native receipt',()=>assert.ok(combined({mode:'deploy',lease:f.lease}).errors.includes('NATIVE_STAGE_RECEIPT_REQUIRED')));
  await test('suite log mutation invalidates receipt',()=>{const p=path.join(f.buildRoot,f.build.tests_run[0].receipt.path);const old=fs.readFileSync(p);fs.writeFileSync(p,'changed');rejected(f,{},/PINNED_CONTENT_CHANGED/);fs.writeFileSync(p,old);});
  await test('untracked source file invalidates clean build',()=>{const p=f.write('build/source/untracked.txt','unapproved');rejected(f,{},/SOURCE_DIRTY/);fs.unlinkSync(p);});
+ await test('lifecycle pins that omit any file ro-stack.ps1 loads (item_db guard libs) are refused',()=>{
+   const all=f.m.lifecycle_files;assert.equal(all.length,LIFECYCLE_FILE_NAMES.length);
+   for(const name of ITEMDB_GUARD_LIFECYCLE_LIBS){
+     f.m.lifecycle_files=all.filter(x=>x.path!=='ops/ro-stack/'+name);f.rewrite();
+     rejected(f,{},/LIFECYCLE_PINS_REQUIRED/);
+   }
+   f.m.lifecycle_files=all;f.rewrite();
+ });
+ await test('the original five lifecycle pins alone are no longer enough',()=>{
+   const all=f.m.lifecycle_files;f.m.lifecycle_files=all.slice(0,5);f.rewrite();
+   rejected(f,{},/LIFECYCLE_PINS_REQUIRED/);f.m.lifecycle_files=all;f.rewrite();
+ });
  await test('lifecycle pin mutation blocks',()=>{const p=path.join(f.root,'ops/ro-stack/ro-stack.ps1');const old=fs.readFileSync(p);fs.writeFileSync(p,'changed lifecycle');rejected(f,{},/PINNED_CONTENT_CHANGED/);fs.writeFileSync(p,old);});
  await test('verified staged Web preimage admits changed lifecycle bytes',()=>{
    const p='ops/ro-stack/ro-stack.ps1',file=path.join(f.root,p),old=fs.readFileSync(file);
