@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // G8L-211 W2-B 變異測試：每個關鍵改動各做一個「改壞」版本，對應測試必須 FAIL（killed）；原版必須 PASS。
-// 前端測試以相對路徑載入模組（state-delta.js 由 vm 讀檔），所以變異直接寫回原檔、跑完在 finally 還原並比對位元組。
+// 每個子程序以 module hook／readFileSync 攔截改壞記憶體副本，不寫回產品檔；逾時或語法錯誤不算 killed。
 //   node scripts/test-g211-w2b-mutations.mjs
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,32 +32,40 @@ const MUTANTS = [
   ['service entry: one service read after READY', 'service-entry-session.mjs', ENTRY, 'const snapshot = await this.request(serviceSnapshotPath(serviceKind));', 'const snapshot = command.snapshot;'],
   ['refine: UNKNOWN_CLOSED is not a failure', 'refine-session.mjs', CONSUMER, "if(outcome==='UNKNOWN_CLOSED'){this.finish('CLOSED',COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);return 'stop';}", ''],
   ['job change takes the POST response', 'job-change-session.mjs', CONSUMER, 'await followCommand({first: posted,', 'await followCommand({first: null,'],
-  ['job change: UNKNOWN_CLOSED is CLOSED (b3)', 'job-change-session.mjs', CONSUMER, "this.update('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);", "this.update('REJECTED', {...command, reasonCode: COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED});"],
+  ['job change: UNKNOWN_CLOSED is CLOSED (b3)', 'job-change-session.mjs', CONSUMER, "notify('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);", "notify('REJECTED', {...command, reasonCode: COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED});"],
   ['hunt refusal never shows a raw code (b2)', 'state-delta.js', CONSUMER, 'return !text || /^[A-Za-z0-9_.:-]+$/.test(text) ? AUTOMATION_REASON_FALLBACK : text;', 'return text || AUTOMATION_REASON_FALLBACK;'],
   ['hunt refusal text maps the code (b2)', 'state-delta-commands.js', CONSUMER, 'throw Object.assign(new Error(automationReasonText(settled.reasonCode || settled.status)),', 'throw Object.assign(new Error(settled.reasonCode || settled.status),'],
   ['service entry: unknown code shows the generic line (b2)', 'service-entry-messages.mjs', ['scripts/test-service-entry-messages.mjs'], "  console.debug?.('service-entry unknown code', text);", "  return `${FALLBACK}（代碼：${text}）`;"],
   ['gacha: rule A1 (receipt outcome is not a class)', 'poc/gacha-v1/gacha-client.mjs', CONSUMER, "const uncertain = !!pending && commandOutcome(command) === 'UNCERTAIN' && command.commandId === pending.body.commandId;", "const r = command?.receipt;\n      const uncertain = !!pending && command?.status === 'ACCEPTED' && r?.outcome === 'UNCERTAIN' && command.commandId === pending.body.commandId;"],
 ];
-const run = (tests) => spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...tests],
-  { cwd: root, encoding: 'utf8', timeout: 180_000 });
-
+const run = (tests, hook = null) => {
+  if (freemem() < 6.4 * 2 ** 30) throw new Error('STOP: available memory below 6.4 GiB');
+  return spawnSync(process.execPath, ['--max-old-space-size=2048',
+    ...(hook ? ['--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64')] : []),
+    '--test', '--test-concurrency=1', '--test-timeout=15000', ...tests],
+    {cwd: root, encoding: 'utf8', timeout: 180_000, maxBuffer: 4 * 1024 * 1024, windowsHide: true});
+};
 const all = [...new Set(MUTANTS.flatMap(([, , tests]) => tests))];
 const baseline = run(all);
 console.log(`baseline (unmutated) ${baseline.status === 0 ? 'PASS' : 'FAIL'}`);
-if (baseline.status !== 0) { console.log(baseline.stdout.slice(-3000)); process.exit(1); }
+if (baseline.status !== 0) { console.log((baseline.stdout ?? '').slice(-3000)); process.exit(1); }
 let survived = 0;
 for (const [name, rel, tests, find, replace] of MUTANTS) {
   const file = dash(rel), text = readFileSync(file, 'utf8');
   if (text.split(find).length !== 2) throw new Error(`mutation anchor not unique: ${name}`);
-  let killed;
-  try {
-    writeFileSync(file, text.replace(find, () => replace));
-    killed = run(tests).status !== 0;
-  } finally {
-    writeFileSync(file, text);
-    if (readFileSync(file, 'utf8') !== text) throw new Error(`RESTORE_FAILED ${rel}`);
-  }
-  if (!killed) survived += 1;
+  const hook = `import fs from 'node:fs';
+    import {registerHooks,syncBuiltinESMExports} from 'node:module';
+    import {fileURLToPath} from 'node:url';import {resolve} from 'node:path';
+    const file=${JSON.stringify(file)},from=${JSON.stringify(find)},to=${JSON.stringify(replace)};
+    const own=path=>{try{return resolve(path instanceof URL?fileURLToPath(path):path)===file;}catch{return false;}};
+    const mutate=source=>{const value=String(source);if(value.split(from).length!==2)throw Error('mutation anchor drift');return value.replace(from,()=>to);};
+    const read=fs.readFileSync;fs.readFileSync=function(path,...args){const value=read.call(this,path,...args);if(!own(path))return value;const changed=mutate(value);return Buffer.isBuffer(value)?Buffer.from(changed):changed;};
+    syncBuiltinESMExports();
+    registerHooks({load(url,context,next){const result=next(url,context);return own(new URL(url))?{...result,source:mutate(result.source)}:result;}});`;
+  const child = run(tests, hook), output = (child.stdout ?? '') + (child.stderr ?? '');
+  const killed = !child.error && !/SyntaxError|ReferenceError|mutation anchor drift|test timed out|testTimeoutFailure|ERR_TEST_TIMEOUT/.test(output)
+    && child.status !== 0 && /AssertionError/.test(output);
+  if (!killed) { survived += 1; console.log(output.slice(-2000)); }
   console.log(`${killed ? 'KILLED  ' : 'SURVIVED'} ${name} (${rel}) ← ${tests.join(' ')}`);
 }
 console.log(`mutants ${MUTANTS.length}, survived ${survived}`);

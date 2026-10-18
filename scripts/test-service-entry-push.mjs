@@ -72,26 +72,39 @@ test('P2: a pushed REJECTED frame shows its reason at once and frees the request
   assert.ok(!h.reads.includes('GET /api/kafra'), 'a refused entry reads no service data');
 });
 
-test('C1: a receipt whose map the pushed live fields have already left (newer revision) is refused, not opened', async () => {
-  const h = harness();
+test('C1: a receipt whose map the pushed live fields have already left (newer revision) is refused, not opened', async t => {
+  const h = harness(); t.after(() => h.session.detach());
   const entering = h.session.enter('KAFRA', 7, async () => 'ended');
+  let completed = false; void entering.then(() => { completed = true; });
   await flush();
   h.bus.observe(7, 'full', { map: 'prt_fild08', mode: 'AUTO_FARM', rev: 60, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true });
   h.bus.deliver({ type: 'command', command: row('CONFIRMED', null, { resultingRevision: 51, receipt: hubReceipt, confirmedAt: 1 }) });
+  await flush(); assert.equal(completed, true, 'a stale receipt closes without waiting for another frame');
   assert.equal(await entering, false);
   assert.equal(h.states.at(-1)[1], 'SERVICE_CHARACTER_UNAVAILABLE');
 });
 
-test('C1: UNKNOWN_CLOSED shows the closed text; UNCERTAIN keeps the request id for an explicit retry', async () => {
-  for (const [status, reason, expected, kept] of [['CANCELLED', 'AGENT_QUARANTINED_RESULT_UNKNOWN', 'COMMAND_UNKNOWN_CLOSED', 0],
-    ['ACCEPTED', 'SERVICE_ENTRY_RESULT_UNKNOWN', 'SERVICE_ENTRY_RESULT_UNKNOWN', 1]]) {
-    const h = harness();
+test('C1: UNKNOWN_CLOSED closes; UNCERTAIN keeps the same request observed until terminal', async () => {
+  for (const uncertain of [false, true]) {
+    const h = harness(); let completed = false;
     const entering = h.session.enter('KAFRA', 7, async () => 'ended');
+    entering.then(() => { completed = true; });
     await flush();
-    h.bus.deliver({ type: 'command', command: row(status, reason) });
+    if (uncertain) {
+      h.bus.deliver({type:'command', command:row('ACCEPTED', 'SERVICE_ENTRY_RESULT_UNKNOWN')});
+      await flush();
+      assert.equal(completed, false, 'UNCERTAIN is not the end of tracking');
+      assert.equal(h.session.state, 'CHECKING');
+      assert.equal(h.storage.m.size, 1);
+      assert.deepEqual([...h.bus.pending()], [commandId]);
+      assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands']);
+    }
+    h.bus.deliver({type:'command', command:row('CANCELLED', 'AGENT_QUARANTINED_RESULT_UNKNOWN')});
     assert.equal(await entering, false);
-    assert.equal(h.states.at(-1)[1], expected);
-    assert.equal(h.storage.m.size, kept);
+    assert.equal(h.states.at(-1)[1], 'COMMAND_UNKNOWN_CLOSED');
+    assert.equal(h.storage.m.size, 0);
+    assert.equal(h.bus.pending().length, 0);
+    assert.deepEqual(h.reads, ['GET /api/ro/agents/7/ownership', 'POST /api/ro/agents/7/ownership/commands']);
   }
   assert.equal(serviceEntryMessage('COMMAND_UNKNOWN_CLOSED'), '結果未定（已結案），請以目前的背包、倉庫與金錢為準');
 });

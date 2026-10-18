@@ -40,6 +40,7 @@ function browser(initialInterest = 'combat') {
     $: () => ({ textContent: '', classList: { contains: () => false, toggle() {} } }),
   });
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
+  vm.runInContext(read('ops/ro-stack/dashboard/command-tracking.js'), c);
   const realStateEventSource = c.StateDelta.StateEventSource;
   c.StateDelta.StateEventSource = Source;
   vm.runInContext(`
@@ -61,6 +62,9 @@ function browser(initialInterest = 'combat') {
       fullState: p => { lastState = p; }, reconnect() {} });
     ${app.includes('const stateStreamWaiting =') ? app.slice(app.indexOf('const stateStreamWaiting ='), app.indexOf('// A dropped push stream locks')) : 'const stateStreamWaiting = { waiting: () => false };'}
     ${extract('closeStateStream')}
+    let appCommandController = null, appCommandCharId = null, statAuthoritativeState = null, statCharacterId = null;
+    const statCommandQueue = [], skillCommandProjections = new Map();
+    ${extract('resetAppCommandScope')}
     ${['showStateStreamTaken', 'stateStreamTakenOver', 'continueHere'].map(extract).join('\n')}
     function closeCombatStream() {} const afkLabelHold = null;
     const loadEventsOnce = () => {}, loadSocialOnce = () => {}, reportWebPresence = () => {};

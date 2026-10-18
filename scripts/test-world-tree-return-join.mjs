@@ -32,14 +32,15 @@ function harness() {
   return { bus, hub, calls, overlay, notes };
 }
 
-test('C3: map + mode pushes alone (no command frame) settle ARRIVED; no read after the POST', async () => {
-  const h = harness();
+test('C3: map + mode pushes alone (no command frame) settle ARRIVED; no read after the POST', async t => {
+  const h = harness(); t.after(() => h.hub.detach());
   const started = Date.now();
-  const run = h.hub.run(7);
+  const run = h.hub.run(7); let observed = null; void run.then(value => { observed = value; });
   await flush();
   h.bus.observe(7, 'delta', { mode: 'PERSISTENT_IDLE', rev: 41 }); // farm stopped, still in the field
   await flush();
   h.bus.observe(7, 'full', { map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 42 }); // teleport → Native full
+  await flush(); assert.equal(observed?.status, 'ARRIVED', 'live arrival must settle without another command frame');
   const result = await run;
   assert.equal(result.status, 'ARRIVED');
   assert.ok(Date.now() - started < 500, `settled in ${Date.now() - started} ms`);
@@ -48,25 +49,28 @@ test('C3: map + mode pushes alone (no command frame) settle ARRIVED; no read aft
   assert.equal(h.notes.at(-1)[0], HUB_RETURN_MESSAGES.ARRIVED);
 });
 
-test('C3: arriving on the hub while still farming is not an arrival (W2 fix5: past the deadline it keeps waiting, not FAILED)', async () => {
-  const h = harness();
+test('C3: arriving on the hub while still farming is not an arrival (W2 fix5: past the deadline it keeps waiting, not FAILED)', async t => {
+  const h = harness(); t.after(() => h.hub.detach());
   const run = h.hub.run(7);
-  let done = false; void run.then(() => { done = true; });
+  let done = false, observed = null; void run.then(value => { done = true; observed = value; });
   await flush();
   h.bus.observe(7, 'full', { map: 'g8l_hub', mode: 'AUTO_FARM', rev: 41 });
   await new Promise((resolve) => setTimeout(resolve, TIMEOUT_MS + 100));
   assert.equal(done, false, 'not an arrival, and the deadline is not a failure');
   assert.equal(h.overlay.hidden, 0);
   h.bus.observe(7, 'delta', { mode: 'PERSISTENT_IDLE', rev: 42 });
+  await flush(); assert.equal(observed?.status, 'ARRIVED', 'live mode must release the original indefinite join');
   assert.equal((await run).status, 'ARRIVED');
 });
 
-test('C3: a REJECTED command frame ends the wait at once with its reason (P2/P6)', async () => {
-  const h = harness();
+test('C3: a REJECTED command frame ends the wait at once with its reason (P2/P6)', async t => {
+  const h = harness(); t.after(() => h.hub.detach());
   const started = Date.now();
   const run = h.hub.run(7);
   await flush();
+  let observed = null; void run.then(value => { observed = value; });
   h.bus.deliver({ command: { commandId: requestId, charId: 7, action: 'world_map_teleport', status: 'REJECTED', reasonCode: 'WORLD_MAP_BUSY' } });
+  await flush(); assert.equal(observed?.status, 'FAILED', 'terminal refusal must release the join without another frame');
   const result = await run;
   assert.equal(result.status, 'FAILED');
   assert.equal(result.reason, 'WORLD_MAP_BUSY');
@@ -74,11 +78,13 @@ test('C3: a REJECTED command frame ends the wait at once with its reason (P2/P6)
   assert.equal(h.notes.at(-1)[0], HUB_RETURN_MESSAGES.WORLD_MAP_BUSY);
 });
 
-test('C3: UNKNOWN_CLOSED (CANCELLED + RUNTIME_RESTARTED_RESULT_UNKNOWN) ends with the closed text, not a failure code', async () => {
-  const h = harness();
+test('C3: UNKNOWN_CLOSED (CANCELLED + RUNTIME_RESTARTED_RESULT_UNKNOWN) ends with the closed text, not a failure code', async t => {
+  const h = harness(); t.after(() => h.hub.detach());
   const run = h.hub.run(7);
   await flush();
+  let observed = null; void run.then(value => { observed = value; });
   h.bus.deliver({ command: { commandId: requestId, charId: 7, action: 'world_map_teleport', status: 'CANCELLED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } });
+  await flush(); assert.equal(observed?.reason, 'COMMAND_UNKNOWN_CLOSED', 'closed result must release the join without another frame');
   const result = await run;
   assert.equal(result.reason, 'COMMAND_UNKNOWN_CLOSED');
   assert.equal(h.notes.at(-1)[0], '結果未定（已結案），請以目前的背包、倉庫與金錢為準');

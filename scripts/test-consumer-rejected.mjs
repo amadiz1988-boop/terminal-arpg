@@ -127,27 +127,35 @@ test('player hunt: known refusal codes show Chinese, unknown codes show the gene
   assert.equal(text('已是中文的原因'), '已是中文的原因');
 });
 
-test('player hunt: the observer of an UNCERTAIN command shows no raw code when the final row is refused', async () => {
+test('player hunt: the observer of an UNCERTAIN command shows no raw code when the final row is refused', async t => {
+  t.after(() => vmContext.CommandTracking.cancelAll());
   vmContext.StateDelta.commands = scaledBus();
   const notice = { textContent: '' };
   const settled = vmContext.StateDelta.settleAutomationCommand(row('start_farm', 'QUEUED', null), { isCurrent: () => true,
     applyController() {}, sync() {}, query: () => notice });
   await flush();
+  let observed = null; void settled.then(value => { observed = {value}; }, error => { observed = {error}; });
   vmContext.StateDelta.commands.deliver({ command: row('start_farm', 'ACCEPTED', 'AGENT_QUARANTINED_RESULT_UNKNOWN') });
+  await flush();
+  assert.ok(observed?.error, 'UNCERTAIN must release the foreground caller without awaiting another frame');
   await assert.rejects(settled, /結果未定，勿重送/);
   vmContext.StateDelta.commands.deliver({ command: row('start_farm', 'REJECTED', 'BRAND_NEW_NATIVE_CODE') });
   await flush();
   assert.equal(notice.textContent, GENERIC_TEXT);
 });
 
-test('player hunt: UNCERTAIN stops waiting at once with the no-resend text and keeps observing for the final row', async () => {
+test('player hunt: UNCERTAIN stops waiting at once with the no-resend text and keeps observing for the final row', async t => {
+  t.after(() => vmContext.CommandTracking.cancelAll());
   vmContext.StateDelta.commands = scaledBus();
   const notice = { textContent: '' };
   const settled = vmContext.StateDelta.settleAutomationCommand(row('start_farm', 'QUEUED', null), { isCurrent: () => true,
     applyController() {}, sync() {}, query: () => notice });
   await flush();
   const started = Date.now();
+  let observed = null; void settled.then(value => { observed = {value}; }, error => { observed = {error}; });
   vmContext.StateDelta.commands.deliver({ command: row('start_farm', 'ACCEPTED', 'AGENT_QUARANTINED_RESULT_UNKNOWN') });
+  await flush();
+  assert.ok(observed?.error, 'UNCERTAIN must release the foreground caller without awaiting another frame');
   await assert.rejects(settled, /結果未定，勿重送/);
   assert.ok(Date.now() - started < 200);
   vmContext.StateDelta.commands.deliver({ command: row('start_farm', 'CONFIRMED', null) });

@@ -232,7 +232,7 @@ test('M1-8 轉蛋抽取／兌換：期限到走共用 waitPastDeadline，顯示�
   assert.ok(!/StateDelta\?\.commands\?\.wait\(/.test(gacha), '不直接呼叫 commands.wait');
   assert.ok(/import \{[^}]*waitPastDeadline[^}]*\} from '\.\.\/\.\.\/command-wait\.mjs'/.test(gacha), String(/import \{[^}]*waitPastDeadline[^}]*\} from '\.\.\/\.\.\/command-wait\.mjs'/));
   assert.ok(/waitPastDeadline\(commandResults\(\), result\.command\.commandId, \{timeoutMs: 15000,/.test(gacha), String(/waitPastDeadline\(commandResults\(\), result\.command\.commandId, \{timeoutMs: 15000,/));
-  assert.ok(/onDeadline: \(\) => \{ transactionMessage = COMMAND_OUTCOME_TEXT\.CHECKING; renderPages\(\); \}/.test(gacha), String(/onDeadline: \(\) => \{ transactionMessage = COMMAND_OUTCOME_TEXT\.CHECKING; renderPages\(\); \}/));
+  assert.ok(/onDeadline: \(\) => \{ late = true; busy = false; client\.expirePending\?\.\(\); transactionMessage = COMMAND_OUTCOME_TEXT\.CHECKING; renderPages\(\); \}/.test(gacha), '期限停止忙碌、記住過期並繼續等待白話終態');
 });
 
 // 守門：所有消費端指令等待（.wait／.waitJoin／waitForCommand，含 timeoutMs:null）都要走共用函式；
@@ -298,6 +298,8 @@ function itemHarness(inventory) {
     $: node, document: { addEventListener: (type, fn) => { if (type === 'dblclick') handler = fn; } },
     lastState: { character: { charId: 7 }, inventory, equipment: [] }, inventoryItems: [], inventoryLoading: false, inventoryItemClickTimer: null,
     optimisticItemActions: new Map(), pendingItemCommands: new Set(), pushedStateWaiters: new Set(), nonConsumableTravelItemIds: new Set(),
+    statCommandQueue: [], skillCommandProjections: new Map(), statAuthoritativeState: null, statCharacterId: null,
+    taken: false, stateStreamSession: { isTaken: () => ctx.taken },
     equipmentSlotBits: [[2, 'right_hand']], selectedCardBinId: null, selectedCardItemKey: null, selectedCardInventoryIndex: null,
     refreshes: 0, refresh() { ctx.refreshes += 1; }, renderInventory() {}, shownEquipment: [], setEquipment(character, list) { ctx.shownEquipment = list; },
     closeCardArtPreview() {}, openCardMergeDialog() {}, selectedCardIdentity: () => ({ itemKey: '', binId: null, inventoryIndex: null }),
@@ -306,9 +308,9 @@ function itemHarness(inventory) {
     characterCommandMeta: () => ({ commandId: `cmd-${++ids}`, charId: 7 }),
     api: async (path, options) => { const body = JSON.parse(options.body); posts.push(body); return { commandId: body.commandId, charId: 7, action: `${body.action}_item`, status: 'ACCEPTED', reasonCode: null }; },
   });
-  const names = ['hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey', 'nodeInventoryIdentity', 'itemEquipmentEntry',
+  const names = ['resetAppCommandScope', 'appCommandScope', 'hasInventoryIdentity', 'inventoryMatchesIdentity', 'inventoryIdentityKey', 'nodeInventoryIdentity', 'itemEquipmentEntry',
     'equippedItemEntries', 'setInventory', 'awaitPushed', 'setItemActionNotice', 'confirmItemAction'];
-  runInNewContext(`${names.map(slice).join('\n')}\n${dblclick}`, ctx);
+  runInNewContext(`let appCommandController = null, appCommandCharId = null;\n${names.map(slice).join('\n')}\n${dblclick}`, ctx);
   ctx.setInventory(inventory);
   const press = async (itemKey, action, category = 'equipment') => {
     const item = { dataset: { blockedReason: '', action, itemKey, binId: '', inventoryIndex: '', category, name: '' }, textContent: '',

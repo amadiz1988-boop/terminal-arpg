@@ -127,6 +127,19 @@ test('mail: null cancelled claim result cannot write into the next character pan
    assert.equal(draft.children[1].children[1].value,'unsent-new-character-draft');
  }finally{delete globalThis.document;}
 });
+test('mail: a cancelled claim in the original view does not rerender',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const host=new MailElement();let resolvePost;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?new Promise(resolve=>{resolvePost=resolve;}):response(mailSnapshot())});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();host.querySelector('.mail-row').onclick();
+   const reader=host.querySelector('.mail-reader');reader.querySelector('.primary').onclick();await flush();
+   globalThis.CommandTracking.cancelAll();
+   resolvePost(response({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'}}));await flush();
+   assert.equal(host.querySelector('.mail-reader'),reader,'cancelled result must not redraw even the original view');
+   assert.equal(host.querySelector('.mail-status').textContent,'');
+ }finally{delete globalThis.document;}
+});
 test('mail: same-character navigation still publishes a claim terminal into the list',async()=>{
  const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
  const host=new MailElement();let resolvePost;
@@ -140,13 +153,13 @@ test('mail: same-character navigation still publishes a claim terminal into the 
    assert.ok(host.querySelector('.mail-list'));assert.equal(client.pending,null);
  }finally{delete globalThis.document;}
 });
-test('mail: a stale rejected transport cannot rerender the new character draft',async()=>{
+test('mail: a stale rejected metadata transport cannot rerender the new character draft',async()=>{
  const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
  const host=new MailElement();let snapshot=mailSnapshot(),rejectPost;
  const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?new Promise((resolve,reject)=>{rejectPost=reject;}):response(snapshot)});
  try{
    const panel=createMailPanel({host,client});await panel.load();host.querySelector('.mail-row').onclick();
-   host.querySelector('.mail-reader').querySelector('.primary').onclick();await flush();
+   const actions=host.querySelector('.mail-actions');actions.children[1].onclick();await flush();
    globalThis.CommandTracking.cancelAll();snapshot=mailSnapshot(8);await panel.load();
    host.querySelector('.mail-toolbar').querySelector('.primary').onclick();const draft=host.querySelector('.mail-compose');
    draft.children[1].children[1].value='unsent-after-transport-error';
