@@ -91,6 +91,70 @@ test('auction: a new explicit result check cancels the old HTTP observer without
   assert.equal(client.pending.commandId, commandId);
 });
 
+const claimed = {
+  commandId, action: 'service_mail_claim', charId: 7, status: 'CONFIRMED', resultingRevision: 11,
+  receipt: {commandId, action: 'service_mail_claim', operation: 'MAIL_CLAIM', accountId: 8, charId: 7,
+    outcome: 'CONFIRMED', status: 'CONFIRMED', reason: 'OK', resultingRevision: 11,
+    inventoryGenerationBefore: 1, inventoryGenerationAfter: 2,
+    ops: [{intentId: commandId, kind: 'MAIL_CLAIM', outcome: 'CONFIRMED', reason: 'OK', params: {attachmentId: 1},
+      itemId: 501, itemAmountBefore: 0, itemAmountAfter: 1, zenyBefore: 100, zenyAfter: 100, resultId: null}]}
+};
+function readbackRig(stage, update) {
+  const saved = storage(), calls = []; let snapshotReads = 0, recover = false, late;
+  const client = createAuctionClient({storage: saved, update, fetcher: async (url, options) => {
+    calls.push({url, options});
+    if (!url.includes('/snapshot?')) return response({command: claimed});
+    if (++snapshotReads === 1) return response(snapshot);
+    if (recover) return response({...snapshot, revision: 11, inventoryGeneration: 2, zeny: 100});
+    const never = new Promise(resolve => { late = resolve; });
+    return stage === 'fetch' ? never : {ok: true, json: () => never};
+  }});
+  return {client, saved, calls, recover: () => { recover = true; }, late: () => late(
+    stage === 'fetch' ? response({...snapshot, revision: 99}) : {...snapshot, revision: 99})};
+}
+for (const stage of ['fetch', 'body']) test(`auction AWAITING_READBACK ${stage}: timeout emits current result, keeps pending and allows manual recovery`, async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const updates = [], h = readbackRig(stage, value => updates.push(structuredClone(value)));
+  t.after(() => h.client.detach());
+  await h.client.refresh();
+  const original = JSON.stringify({commandId, action: claimed.action}); h.saved.setItem(pendingKey, original);
+  let settled = false;
+  const check = h.client.reconcile().then(value => { settled = true; return value; });
+  await flush(); assert.equal(h.calls.length, 3); assert.equal(updates.length, 0);
+  t.mock.timers.tick(12_000); await flush();
+  assert.equal(settled, true, 'readback deadline must release the observer');
+  const result = await check;
+  assert.equal(result.state, 'AWAITING_READBACK'); assert.equal(result.reason, 'READ_TIMEOUT');
+  assert.deepEqual(updates, [result], 'timeout must update the current result sheet immediately');
+  assert.equal(h.saved.getItem(pendingKey), original, 'read deadline must retain the original pending command');
+  assert.equal(h.calls.at(-1).options.signal.aborted, true);
+  h.late(); await flush(); assert.equal(h.client.raw, snapshot);
+  t.mock.timers.tick(60_000); await flush(); assert.equal(h.calls.length, 3, 'no automatic readback retry');
+  h.recover(); await h.client.refresh(); const recovered = await h.client.reconcile();
+  assert.equal(recovered.state, 'CONFIRMED'); assert.equal(h.client.pending, null);
+  assert.equal(h.calls.length, 5, 'manual recovery reads snapshot and original command only once each');
+  assert.equal(updates.length, 2); assert.ok(h.calls.every(c => c.options.method !== 'POST'));
+});
+for (const cancellation of ['detach', 'supersede']) test(`auction AWAITING_READBACK ${cancellation}: canceled generation returns null without emitting or clearing pending`, async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const updates = [], h = readbackRig('fetch', value => updates.push(structuredClone(value)));
+  t.after(() => h.client.detach());
+  await h.client.refresh();
+  const original = JSON.stringify({commandId, action: claimed.action}); h.saved.setItem(pendingKey, original);
+  const old = h.client.reconcile(); await flush();
+  let next;
+  if (cancellation === 'detach') h.client.detach(); else next = h.client.reconcile();
+  await flush();
+  assert.equal(await old, null, 'canceled readback must not return a result for a caller to display');
+  assert.deepEqual(updates, [], 'old generation must not emit cancellation into the current sheet');
+  assert.equal(h.saved.getItem(pendingKey), original);
+  h.client.detach(); if (next) assert.equal(await next, null);
+  h.late(); t.mock.timers.tick(60_000); await flush();
+  assert.deepEqual(updates, []); assert.equal(h.client.raw, snapshot);
+  assert.equal(h.saved.getItem(pendingKey), original);
+  assert.equal(h.calls.length, cancellation === 'detach' ? 3 : 5);
+});
+
 test('auction GET preserves its existing HTTP error code/status contract', async () => {
   const client = createAuctionClient({storage: storage(), fetcher: async () => ({ok: false, status: 403, json: async () => ({code: 'ACCESS_DENIED', error: 'other'})})});
   await assert.rejects(client.refresh(), error => error.message === 'ACCESS_DENIED' && error.status === 403);
