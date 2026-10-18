@@ -39,6 +39,8 @@ function harness(){
  function characterCommandMeta(){return {commandId:crypto.randomUUID()};}
  ${fn('awaitPushed')} const pushedStateWaiters=new Set();
  async ${fn('act')} this.act=act;
+ let characterResetBusy=false,characterResetPending=null,characterResetDialogResolve=null,characterResetPendingCommandId=null,characterResetCharId=7;
+ ${fn('settleResetCommand')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset;
  async ${fn('confirmItemAction')}
  ${between("document.addEventListener('dblclick', async (event) => {",'\n});')+'\n});'}
  this.cancel=()=>{taken=true;resetAppCommandScope();};
@@ -62,6 +64,9 @@ test('item BFCache preserves original pending/projection and resumes observation
 });
 test('AFK watches client id before hung POST and terminal push settles without HTTP',async()=>{
  const h=harness();let done=false;const work=h.c.act('start').then(()=>done=true);await flush();assert.equal(h.requests[0].body.commandId,id);assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);h.push('CONFIRMED');await flush();assert.equal(done,true);h.requests[0].reject(Error('late transport'));await flush();assert.match(h.node('#automationNotice').textContent,/確認/);await work;
+});
+for(const kind of ['AFK','reset'])test(`${kind} BFCache restores original observer without repost or pending-id replacement`,async()=>{
+ const h=harness();void(kind==='AFK'?h.c.act('start'):h.c.reset('stat'));await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);h.emit('pagehide');await flush();h.emit('pageshow',{persisted:true});await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);assert.equal(h.requests.length,1);h.push('REJECTED');await flush();
 });
 const storage=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};};
 function bus(){const c={AbortController,setTimeout,clearTimeout};c.globalThis=c;runInNewContext(read('state-delta.js'),c);return c.StateDelta.createCommandBus();}
