@@ -294,3 +294,28 @@ test('scope: page switches and close clean the scoped wait; waitPastDeadline rec
   assert.match(part("document.querySelectorAll('#pages button').forEach((b) => (b.onclick", '// LIVE reads'), /abortLiveScope\(/);
   assert.match(part("$('#closeBtn').onclick", '\nNONEXISTENT_END'), /abortLiveScope\(/);
 });
+
+test('RV67 takeover during POST cannot trigger the departed reveal or GET',async()=>{
+ const {connectServicePush}=await import('../ops/ro-stack/dashboard/service-push.mjs');
+ const h=rig(),streams=[],timers=new Map();
+ class ES{constructor(){this.listeners=new Map();streams.push(this);}addEventListener(t,f){this.listeners.set(t,f);}close(){this.closed=true;}emit(t,d){this.listeners.get(t)?.({data:JSON.stringify(d)});}}
+ const events=()=>({hidden:false,addEventListener(){},removeEventListener(){}});let connection;
+ h.ctx.connectServicePush=options=>connection=connectServicePush({...options,EventSourceImpl:ES,documentImpl:events(),windowImpl:events(),newToken:()=> 'rv67',setTimer(fn,ms){const id={};timers.set(id,{fn,ms});return id;},clearTimer:id=>timers.delete(id)});
+ await h.ctx.refreshEntry();streams[0].emit('full',{cid:7,epoch:'rv67',seq:1,f:{map:'g8l_hub'}});h.requests.length=0;let finish;
+ h.client.submit=()=>new Promise(r=>finish=r);
+ const run=h.ctx.liveTransaction('draw',{});await flush();
+ streams[0].emit('taken',{cid:7});assert.equal(streams[0].closed,true);
+ finish({command:{commandId:'gacha-6',charId:7,status:'CONFIRMED',receipt:{operation:'GACHA_DRAW',request:{machineId:'refine'},rewards:[],currencySpent:5}}});
+ await run;console.log('RV67 takeover',JSON.stringify({reads:h.requests.length,reveals:h.reveals.length,pending:h.client.pending}));
+ try{assert.equal(h.requests.length,0,'takeover must invalidate the old intent, not merely inert the DOM');assert.equal(h.reveals.length,0);}finally{h.abort();connection.stop();}
+});
+test('RV67 original command push must settle while POST response is stalled',async()=>{
+ const h=rig(),saved=new Map();let replyPost;
+ h.ctx.liveEntry.native.admission.service_gacha_redeem=true;
+ h.ctx.client=createGachaClient({storage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},newId:()=> 'rv67-post',request:()=>new Promise(r=>replyPost=r)});
+ const run=h.ctx.liveTransaction('redeem',redeemPayload);await flush();h.fire();await flush();
+ h.bus.deliver({command:{commandId:'rv67-post',charId:7,status:'CANCELLED',reasonCode:'GACHA_RESULT_UNKNOWN'}});await flush();
+ console.log('RV67 stalled POST',JSON.stringify({busy:h.ctx.busy,watched:h.bus.pending(),timers:h.timers.size,pending:h.ctx.client.pending.body.commandId}));
+ try{assert.equal(h.ctx.busy,false,'a pushed terminal must not be held hostage by the POST response');}
+ finally{h.abort();replyPost({ok:true,json:async()=>({command:{commandId:'rv67-post',charId:7,status:'QUEUED'}})});await run;}
+});

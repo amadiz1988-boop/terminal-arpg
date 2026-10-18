@@ -138,3 +138,12 @@ for (const failure of ['503', 'timeout']) test(`optional catalog ${failure}: dra
   assert.equal(h.requests.filter(r => r.url === '/api/gacha/commands/original').length, 1, 'catalog cannot hold pending recovery hostage');
   assert.equal(h.timers.size, 0); assert.doesNotMatch(h.text(), /轉蛋資料讀取失敗/); h.hide();
 });
+
+test('RV67 initialized BFCache restores original-command query button',async()=>{
+ const h=rig({pending:true,request:url=>url.includes('/commands/')?new Promise(()=>{}):Promise.resolve(reply(data(url)))});
+ await flush();assert.ok(h.get('pools && gods && exchange && liveEntry && cardCatalog'));
+ assert.equal(h.get('busy'),true);assert.equal(h.button('查詢原指令').disabled,true);
+ h.hide();await flush();const count=h.requests.length;h.listeners.get('pageshow')({persisted:true});await flush();
+ console.log('RV67 bfcache',JSON.stringify({busy:h.get('busy'),disabled:h.button('查詢原指令').disabled,extraGets:h.requests.length-count}));
+ try{assert.equal(h.button('查詢原指令').disabled,false,'busy was reset but the restored DOM still disables manual recovery');}finally{h.hide();}
+});

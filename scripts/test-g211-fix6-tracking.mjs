@@ -192,3 +192,14 @@ test('one continuation implementation: classic and ESM delegate to CommandTracki
  assert.match(read('state-delta-commands.js'),/CommandTracking\.pastDeadline/);
  assert.doesNotMatch(read('auction-client.mjs'),/\bwaitForCommand\(/);
 });
+
+test('RV67 mail reopening must recover the persisted original command',async()=>{
+ const h=harness(); globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const saved=storage(),calls=[];const terminal={...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'};
+ saved.setItem('auction-command:8:7',JSON.stringify({commandId:id,action:'service_mail_claim'}));
+ const client=createAuctionClient({storage:saved,fetcher:async(url)=>{calls.push(url);return response(url.includes('/ownership/commands/')?{command:terminal}:mailSnapshot());}});
+ try{const panel=createMailPanel({host:new MailElement(),client});await panel.load();await flush();await panel.load();await flush();
+ console.log('RV67 mail',JSON.stringify({calls,pending:client.pending,watched:h.bus.pending()}));
+ assert.equal(client.pending,null,'opening/manual refresh must recover and close the original terminal ID');
+ }finally{client.detach();delete globalThis.document;}
+});
