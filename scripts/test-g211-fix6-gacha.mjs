@@ -305,9 +305,10 @@ test('RV67 takeover during POST cannot trigger the departed reveal or GET',async
  h.client.submit=()=>new Promise(r=>finish=r);
  const run=h.ctx.liveTransaction('draw',{});await flush();
  streams[0].emit('taken',{cid:7});assert.equal(streams[0].closed,true);
+ const scopeEnded=runInNewContext('liveScope.signal.aborted',h.ctx);
  finish({command:{commandId:'gacha-6',charId:7,status:'CONFIRMED',receipt:{operation:'GACHA_DRAW',request:{machineId:'refine'},rewards:[],currencySpent:5}}});
  await run;console.log('RV67 takeover',JSON.stringify({reads:h.requests.length,reveals:h.reveals.length,pending:h.client.pending}));
- try{assert.equal(h.requests.length,0,'takeover must invalidate the old intent, not merely inert the DOM');assert.equal(h.reveals.length,0);}finally{h.abort();connection.stop();}
+ try{assert.equal(scopeEnded,true,'takeover must end the page scope, including reads outside command wait');assert.equal(h.requests.length,0,'takeover must invalidate the old intent, not merely inert the DOM');assert.equal(h.reveals.length,0);}finally{h.abort();connection.stop();}
 });
 for (const stage of ['headers', 'body']) test(`fix8 gacha POST ${stage} has one deadline and retains the original ID`, async () => {
  const timers = new Map(), saved = new Map(); let serial = 0;
@@ -331,7 +332,9 @@ test('RV67 original command push must settle while POST response is stalled',asy
  h.ctx.client=createGachaClient({storage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)},newId:()=> 'rv67-post',request:()=>new Promise(r=>replyPost=r)});
  const run=h.ctx.liveTransaction('redeem',redeemPayload);await flush();h.fire();await flush();
  h.bus.deliver({command:{commandId:'rv67-post',charId:7,status:'CANCELLED',reasonCode:'GACHA_RESULT_UNKNOWN'}});await flush();
- console.log('RV67 stalled POST',JSON.stringify({busy:h.ctx.busy,watched:h.bus.pending(),timers:h.timers.size,pending:h.ctx.client.pending.body.commandId}));
- try{assert.equal(h.ctx.busy,false,'a pushed terminal must not be held hostage by the POST response');}
+ console.log('RV67 stalled POST',JSON.stringify({busy:h.ctx.busy,watched:h.bus.pending(),timers:h.timers.size,pending:h.ctx.client.pending?.body.commandId ?? null}));
+ try{assert.equal(h.ctx.busy,false,'a pushed terminal must not be held hostage by the POST response');
+   assert.equal(h.ctx.client.pending,null,'UNKNOWN_CLOSED closes the original intent before POST returns');
+   assert.equal(h.bus.pending().length,0,'the terminal observer is released');}
  finally{h.abort();replyPost({ok:true,json:async()=>({command:{commandId:'rv67-post',charId:7,status:'QUEUED'}})});await run;}
 });
