@@ -1,3 +1,7 @@
+## 2026-10-18 10:29:08 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #284 @ de57ccf70a99734b551dc6d3a47773c889044290
+
+rotate-interserver（I-46 map↔char 內部帳密輪換）＋restart-group hook：CSPRNG 新值、四處一致寫入、每步／整體逾時、部分失敗自動還原、還原失敗不起服務；任何輸出洩漏 0（測試掃 stdout/stderr/log/receipt）。審查 rv-284→fix1→fix2（變異 19/19）→rv-284-r2→fix3→rv-284-r3 PASS。只新增檔案。執行限部署 worker（DECISIONS D2）。
+
 ## 2026-10-18 10:28:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #285 MERGED → 413179d6dded2c36a18a6c68ad5bb7f44b626adc
 
 head 28f2fdb2a02ded0a7e3e321edd4e43fea89a2d19（--match-head-commit）。
