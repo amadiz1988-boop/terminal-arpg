@@ -1,3 +1,7 @@
+## 2026-10-18 08:38:58 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #80 MERGED → 6dcaa8b885c63d7eb1feb646905481bcd6db6aa9
+
+head a8c12c2299540d2f6b060e78a3b3cdacab27a31b（--match-head-commit）。
+
 ## 2026-10-18 08:38:46 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #80 @ a8c12c2299540d2f6b060e78a3b3cdacab27a31b
 
 N-REPOS：掛機出圖後 Native 直接傳回掛機地圖再開打並推送（不走路、不恢復 SQL 輪詢）；等傳回標題維持掛機中、失敗原因推送並登記；等傳回中死亡走固定死亡回補（deathGuard 觸發才留世界樹）；停止取代較早的開始（接 #82）。審查 rv-n80→fix2→r2→fix3→r3 PASS（變異 5/5）。Actions 因額度不跑，以本機輸出把關。
