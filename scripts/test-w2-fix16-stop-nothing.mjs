@@ -33,7 +33,7 @@ function edge() {
   const playerRefusalCode = runInNewContext(section('function playerRefusalCode(', '// END PLAYER_REFUSAL_CODES') + '\nplayerRefusalCode', { String, PLAYER_REFUSAL_CODES: refusalCodes });
   const context = {
     HttpError, httpErrorStatus, codedErrorBody, publicErrorMessage, playerRefusalCode,
-    console: { error() {} }, Buffer, performance, addWebLatencyDuration() {}, securityHeaders: {}, JSON,
+    console: { error(...a) { if (process.env.DBG) console.log(...a); } }, Buffer, performance, addWebLatencyDuration() {}, securityHeaders: {}, JSON,
     queueFullResponse: () => null, requestMetricUrl: new URL('http://x/api/automation'), request: { method: 'POST' },
     databaseQueueFull: () => false,
   };
@@ -58,7 +58,7 @@ function edge() {
 
 // The production stop path (queueCanaryAutomation) over the REAL farm-operation lifecycle and a REAL marker file; everything it
 // would reach out to (SQL, Native waits, ownership) is a spy, so "0 SQL" and "marker not written" are measured, not assumed.
-function rig({ current = null } = {}) {
+function rig({ farmingAfter = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fix16-'));
   const markerPath = join(dir, 'relocation-pending.json');
   const spy = { sql: 0, queued: [], waits: 0, reads: 0 };
@@ -75,7 +75,7 @@ function rig({ current = null } = {}) {
     persistedRelocationPath: () => markerPath,
     writeJsonAtomic: async (path, value) => { writeFileSync(path, JSON.stringify(value)); },
     waitForResetCommand: async () => { spy.waits++; return { status: 'CONFIRMED' }; },
-    readCharacterControllerStatus: async () => { spy.reads++; return current ?? farming; },
+    readCharacterControllerStatus: async () => { spy.reads++; return farmingAfter ? farming : idle; },
     getOwnershipStatus: async () => ({}),
     farmMapEligibility: () => ({ map: {}, farmable: true, farmSelectionAvailable: true }),
     teleportRequestId: (value) => value, buildW1CommandPayload: () => ({}),
@@ -89,7 +89,7 @@ function rig({ current = null } = {}) {
     clearPersistedRelocation: async () => {},
   };
   const run = runInNewContext(section('async function queueCanaryAutomation(', '\nfunction parseNoviceCommandRow(') + '\nqueueCanaryAutomation', context);
-  const stop = () => edge().send(() => run(account, idle, { action: 'stop', commandId: id() }));
+  const stop = () => edge().send(async () => ({ status: 202, data: await run(account, idle, { action: 'stop', commandId: id() }) }));
   return { dir, markerPath, spy, farmOperations, ...state, idle, farming, run, stop,
     markerWritten: () => existsSync(markerPath), done: () => rmSync(dir, { recursive: true, force: true }) };
 }
@@ -109,7 +109,7 @@ test('fix16 (1): 沒有掛機時按停止 → 明標 refused、白話原因 code
 });
 
 test('fix16 (2a): start 已受理、尚未生效時按停止 → 照常取消（寫取消標記），不得回 nothing_to_stop', async () => {
-  const h = rig();
+  const h = rig({ farmingAfter: true });
   try {
     const started = await h.run(account, h.idle, { action: 'start', commandId: id() }).then(() => null, (error) => error);
     // the start was queued; the Native result has not come back, so the controller still reads idle
@@ -124,7 +124,7 @@ test('fix16 (2a): start 已受理、尚未生效時按停止 → 照常取消（
 });
 
 test('fix16 (2b): start 還在受理途中（尚未 INSERT）時按停止 → 照常取消，不得回 nothing_to_stop', async () => {
-  const h = rig();
+  const h = rig({ farmingAfter: true });
   try {
     let release; const gate = new Promise((resolve) => { release = resolve; });
     const inflight = h.farmOperations.run(CHAR, () => gate, { explicit: true });
@@ -142,7 +142,7 @@ for (const [label, arm] of [
   ['暫緩恢復掛機（deferredFarmResume）', (h) => h.deferredFarmResume.set(CHAR, { targetMap: 'x' })],
 ]) {
   test(`fix16 (2c): ${label}時按停止 → 照常取消，不得回 nothing_to_stop`, async () => {
-    const h = rig({ current: undefined });
+    const h = rig();
     try {
       arm(h);
       const out = await h.stop();
