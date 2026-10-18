@@ -155,6 +155,7 @@ import {
   withDashboardSupplyPhase,
   createUnavailableControllerStatus,
   resolveFarmTarget,
+  stoppableAgentModes,
 } from './persistent-agent/web-canary.mjs';
 import {
   AGENT_PHASE,
@@ -490,7 +491,6 @@ stateSseBroker.relay?.onEvent((event) => {
   pushReadModel.accept(event);
   connectionChatCache.accept(event);
   connectionObservationCache.accept(event);
-  if (event.type === 'full') relocationRecovery.markReady(event.cid); // fix18: this character's memory is trustworthy from its first Native full
   if (event.type === 'gameplay' && event.combatFrame)
     combatSseBroker.publish(event.cid, event.combatFrame);
 });
@@ -2800,13 +2800,11 @@ async function queueCanaryAutomation(account, controller, body) {
   const charId = Number(account.characterId);
   if (!farmOperations.owns(charId)) {
     if (body.action === 'stop') {
-      // W2 fix16 (DECISIONS 2026-10-19): decide before writing. Nothing running AND no start accepted-but-not-yet-effective
-      // (including one still being admitted, a pending farm switch, a deferred resume) => refuse, and write nothing: no cancel
-      // fence, no marker file, no SQL (memory only). Any one of them => the cancel below, as before.
-      if (relocationRecovery.ready(charId) && controller.actionBlockers?.stopFarm === 'nothing_to_stop' && !controller.actions?.stopFarm &&
-          !pendingRelocations.has(charId) && !relocationRequests.has(charId) && !deferredFarmResume.has(charId) &&
-          !farmOperations.pendingStart(charId) && !farmOperations.busy(charId))
-        throw new HttpError(409, 'nothing_to_stop', 0, '', 'refused');
+      // W2 fix19 (DECISIONS 2026-10-19「review18 後改變 nothing_to_stop 的做法」): a stop is idempotent ("make sure nothing is farming"),
+      // so it always runs the original flow: cancel fence, cancel marker, a controller read inside cancel. Only when that fresh read
+      // proves nothing is farming and no start is in flight does the answer carry settled:'noop' (the stop changed nothing; NOT
+      // admission:'refused', the marker is already written). Anything unsure (read failed, odd mode, a CONFIRMED start the read
+      // does not show, an error anywhere) carries nothing: 結果未定, as before. No decision from the possibly stale route read.
       const hadPending = pendingRelocations.has(charId) || relocationRequests.has(charId) || deferredFarmResume.has(charId);
       return farmOperations.cancel(charId, async () => {
         pendingRelocations.delete(charId);
@@ -2816,6 +2814,7 @@ async function queueCanaryAutomation(account, controller, body) {
           cancelled: true, characterId: charId, createdAt: Date.now(),
         });
         const activationId = farmOperations.activation(charId);
+        let startStatus = null;
         if (activationId) {
           const settled = await waitForResetCommand(account, charId, activationId)
             .catch((error) => {
@@ -2824,6 +2823,7 @@ async function queueCanaryAutomation(account, controller, body) {
             });
           if (!['CONFIRMED', 'REJECTED', 'FAILED', 'NOT_FOUND'].includes(settled.status))
             throw new HttpError(409, 'farm_activation_settling');
+          startStatus = settled.status;
           farmOperations.settleActivation(charId, activationId);
         }
         const current = await readCharacterControllerStatus(account, charId,
@@ -2831,6 +2831,11 @@ async function queueCanaryAutomation(account, controller, body) {
         if ((hadPending || persisted?.targetMap) && current.available && current.controller === SERVER_AGENT_OWNER &&
             current.agentMode === 'PERSISTENT_IDLE')
           return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED',
+            ownership: await getOwnershipStatus(account, charId), controller: current };
+        // A start the stop waited for that ended CONFIRMED means a farm exists; an idle read next to it is a contradiction, not proof.
+        if (current.available === true && current.controller === SERVER_AGENT_OWNER && current.agentMode === 'PERSISTENT_IDLE' &&
+            current.actionBlockers?.stopFarm === 'nothing_to_stop' && current.farmRunning !== true && startStatus !== 'CONFIRMED')
+          return { executor: SERVER_AGENT_OWNER, settled: 'noop', reason: 'nothing_to_stop', message: '目前沒有進行中的掛機。',
             ownership: await getOwnershipStatus(account, charId), controller: current };
         return queueCanaryAutomation(account, current, body);
       });
@@ -2941,23 +2946,6 @@ function commandStatusIsLive(command) {
 // The browser still sends only `mapId`. The Dashboard never walks the character,
 // never invents waypoints and never overrides ownership/revision CAS.
 const pendingRelocations = new Map();
-// W2 fix18 (DECISIONS 2026-10-19「重啟後記憶體可信的訊號要逐角色」): pendingRelocations / deferredFarmResume / the pending-start list live in
-// memory only. After a restart they are empty (the Web reconciler is gone; Native #55 owns the recovery pushes), so they cannot prove
-// "nothing is running" for a character until that character's first authoritative Native push of this process has arrived: the relay's
-// `full` (pa-notify-relay.mjs handle(), the only frame that fills the mirror pushedControllerStatus() reads). The stop decision
-// (nothing_to_stop) asks per character; not ready => the original stop (cancel marker, 結果未定). Memory only: no file read, no poll, no
-// startup reconcile, no SQL. Bounded: past the limit the oldest id is dropped, which only means "not ready" (the safe direction).
-const relocationMemoryReady = new Set();
-const relocationRecovery = {
-  ready: (charId) => relocationMemoryReady.has(Number(charId)),
-  markReady(charId) {
-    const id = Number(charId);
-    if (!Number.isSafeInteger(id)) return;
-    relocationMemoryReady.delete(id);
-    relocationMemoryReady.add(id);
-    while (relocationMemoryReady.size > 4096) relocationMemoryReady.delete(relocationMemoryReady.values().next().value);
-  },
-};
 const farmOperations = createFarmOperationLifecycle();
 const persistedRelocationFileName = 'relocation-pending.json';
 
@@ -3319,8 +3307,9 @@ async function manualTravelReadRefusal(account, charId, mapId, kind) {
     return new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused');
   const currentMap = current.liveStatus?.fresh ? current.liveStatus.map : null;
   if (!currentMap) return new HttpError(503, 'agent_position_unavailable', 0, '', 'refused');
+  // Only a mode the stop cannot change is refused here; a stoppable one in a supply / death-return phase is stopped first, after the fence.
   const mode = String(current.agentMode ?? '');
-  if (mode !== 'PERSISTENT_IDLE' && mode !== 'AUTO_FARM') return new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused');
+  if (mode !== 'PERSISTENT_IDLE' && !stoppableAgentModes.has(mode)) return new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused');
   if (currentMap === mapId) return null; // same map is the start-farm / already-there path, not a refusal
   // The supply branch (preflight not allowed) never looks at the cooldown, before or after the fence.
   if (nativeSupplyPolicyCommandEnabled && kind === 'farm' && !(await readFarmMapSupplyPreflight(account, current)).allowed) return null;

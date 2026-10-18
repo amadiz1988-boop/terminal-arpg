@@ -16,8 +16,9 @@ import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import { stoppableAgentModes } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `production source seam: ${start}`);
@@ -70,7 +71,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
   const buttonFor = (map) => ({ map, buttonState: button, cost: 500, currentZeny: 100, cooldownRemaining: 30 });
   const spy = { availability: 0, preflight: 0 };
   const context = {
-    HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
+    stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
     manualRainbowAdmissions: new Map(), farmOperations,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row], ['pay_fild01', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     readAgentStateRow: async () => ({ revision: 5 }), readPersistedRelocation: async () => store.get('marker') ?? null,

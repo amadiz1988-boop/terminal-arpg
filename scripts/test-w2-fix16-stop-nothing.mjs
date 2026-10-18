@@ -332,7 +332,7 @@ test('fix19 (4): 指令結果推送的終態（settle）會通知 onSettled；�
 
 // ---- 接線：撤掉 fix16 的寫入前判斷與 fix18 的 ready 旗標 ------------------------------------------------------------------------------
 test('fix19 (接線): 停止在 cancel 之前不判斷、不丟錯；沒有 relocationRecovery／ready／markReady；noop 只在 cancel 內產生', () => {
-  const head = section('async function queueCanaryAutomation(', 'return farmOperations.cancel(charId');
+  const head = section('async function queueCanaryAutomation(', 'return farmOperations.cancel(charId').replace(/\/\/[^\n]*/g, '');
   assert.doesNotMatch(head, /throw|nothing_to_stop|pendingStart|busy\(/, '寫入前沒有判斷（撤掉 fix16）');
   assert.doesNotMatch(source, /relocationRecovery|relocationMemoryReady|markReady/, '撤掉 fix18 的 ready 旗標');
   const stop = section('async function queueCanaryAutomation(', '\nfunction parseNoviceCommandRow(');
