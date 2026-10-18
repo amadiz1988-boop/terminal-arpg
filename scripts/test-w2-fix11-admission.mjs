@@ -329,3 +329,20 @@ test('M6: the same automation start reaching two processes queues one teleport a
   assert.equal(second.pendingRelocations.get(7).activation.commandId, derived, 'the later farm start has the same key in both processes');
   assert.doesNotMatch(JSON.stringify([...rows.values()]), /random/);
 });
+
+test('a resend that hits the admission store capacity claims nothing (another process may hold the first copy)', async () => {
+  const full = createItemActionAdmission({ HttpError, maxEntries: 1 });
+  full(account, body(), () => new Promise(() => {}), '/api/item-action').catch(() => {});
+  await Promise.resolve();
+  const error = await full(account, body(), async () => ({ status: 202, data: {} }), '/api/item-action', { resend: true }).then(() => null, e => e);
+  assert.equal(error.statusCode, 503); assert.equal(error.admission, undefined);
+  assert.deepEqual(mark.withAdmission(503, { code: error.publicCode }, verdict(error)), { code: 'ITEM_ACTION_ADMISSION_CAPACITY' });
+});
+
+test('a payload conflict found by the world read of a marked resend is final: no durable lookup', async () => {
+  let reads = 0;
+  const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return null; } });
+  const error = await submit(account, body(), worldRefusal(409, 'idempotency_conflict'), '/api/item-action', { resend: true }).then(() => null, e => e);
+  assert.equal(error.statusCode, 409); assert.equal(reads, 0);
+  assert.equal(verdict(error), undefined, 'the HTTP default (a definite 4xx) applies');
+});
