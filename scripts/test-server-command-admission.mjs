@@ -233,6 +233,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
   const code = app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'));
   const sent = []; let denied = false, locked = 0;
   const c = vm.createContext({ performance, Headers, URL, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null, setTimeout, clearTimeout,
+    lastState: null, // app.js api() reads the current character from it (declared at app.js:588)
     location: { href: 'https://example.test/' }, stateStreamTakenOver: () => { locked++; },
     fetch: async (_url, options) => {
       sent.push(options);
@@ -448,9 +449,24 @@ async function moduleWritePaths() {
     refine: () => quiet(refine(own, postJson({ action: 'service_refine', commandId: randomUUID() }))),
     cardSynthesis: () => quiet(card(own, postJson({ action: 'service_card_synthesis', commandId: randomUUID() }))),
     worldTreeService: () => quiet(worldTree(own, postJson({ action: 'service_world_tree', commandId: randomUUID() }))),
-    serviceEntryStop: () => new ServiceEntrySession({ storage: memoryStorage() }).enter('KAFRA', 30, () => 'ended'),
+    // fix11 (M5): since fix5 the stop's result is awaited from the push, as in production (a real 202 carries a QUEUED row and
+    // the result arrives on the stream). This fake server never pushes: observe the one write, then cancel the wait.
+    serviceEntryStop: async server => {
+      const session = new ServiceEntrySession({ storage: memoryStorage() }), before = server.replies.length;
+      const run = session.enter('KAFRA', 30, () => 'ended');
+      for (let turn = 0; turn < 400 && server.replies.length === before; turn += 1) await new Promise(resolve => setImmediate(resolve));
+      session.detach();
+      return run;
+    },
     jobChange: () => quiet(serviceRequest(own, postJson({ action: 'service_job_change', commandId: randomUUID() }))),
-    worldTreeReturn: () => createHubReturn({ storage: memoryStorage() }).run(30),
+    // Same as the stop above: the teleport's result is awaited from the push, which this fake server never sends.
+    worldTreeReturn: async server => {
+      const hub = createHubReturn({ storage: memoryStorage() }), before = server.replies.length;
+      const run = hub.run(30);
+      for (let turn = 0; turn < 400 && server.replies.length === before; turn += 1) await new Promise(resolve => setImmediate(resolve));
+      hub.detach();
+      return run;
+    },
     huntSettings: () => quiet(createFetchAdapter().putConfig({ expectedRevision: 4, config: {} })),
     auction: () => quiet(createAuctionClient({ storage: memoryStorage() }).write('watch', { auctionId: 1 })),
     gacha: () => quiet(createGachaClient({ storage: memoryStorage() }).submit('draw', gachaEntry, { machine: 'x', count: 1 })),
@@ -469,7 +485,7 @@ test('each page module write path from the holding tab is admitted by the real g
   const takeovers = await withPage(server, token, async () => {
     for (const [name, send] of Object.entries(paths)) {
       const before = server.replies.length;
-      await send();
+      await send(server);
       sent[name] = server.replies.slice(before);
     }
   });
@@ -635,7 +651,7 @@ test('a tab whose stream really subscribed: every module write path is 202/not 4
     const locked = await withPage(live.server, tab, async () => {
       for (const [name, send] of Object.entries(paths)) {
         const before = live.server.replies.length;
-        await send();
+        await send(live.server);
         sent[name] = live.server.replies.slice(before);
       }
       sent.api = live.server.replies.length;

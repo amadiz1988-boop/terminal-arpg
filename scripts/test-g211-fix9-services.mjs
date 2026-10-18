@@ -66,7 +66,7 @@ for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController]
   });
   for(const status of[400,422,429])test(`${name}: authoritative HTTP ${status} refuses without waiting for nonexistent Native`,async()=>{
     const b=busRig(),s=storage();let snapshot;
-    const c=new Ctor({storage:s,results:b.bus,newId:()=>id,request:async(_url,options={})=>{if(options.method==='POST')throw Object.assign(Error('VALIDATION_REJECTED'),{status});return snapshot;}});
+    const c=new Ctor({storage:s,results:b.bus,newId:()=>id,request:async(_url,options={})=>{if(options.method==='POST')throw Object.assign(Error('VALIDATION_REJECTED'),{status,data:{error:'VALIDATION_REJECTED',admission:'refused'}});return snapshot;}});
     try{const configured=setup(name,c);snapshot=configured.snapshot;await configured.submit();await flush();
       assert.equal(c.state,'REJECTED');assert.equal(c.pending,null);assert.equal(c.busy,false);assert.deepEqual(Array.from(b.bus.pending()),[]);
     }finally{c.detach();await flush();}
@@ -210,7 +210,7 @@ for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController]
 
 for(const status of [400,422,429])test(`auction first-attempt HTTP ${status} refusal is surfaced, not swallowed by observer cancellation`,async()=>{
   const savedBus=globalThis.StateDelta,b=busRig(),s=storage(),calls=[];globalThis.StateDelta={commands:b.bus};
-  const client=createAuctionClient({storage:s,uuid:()=>id,fetcher:async(url,options={})=>{calls.push({url,options});return options.method==='POST'?reply({code:'SERVICE_ENTRY_BUSY',error:'refused'},status):reply(auctionSnapshot());}});
+  const client=createAuctionClient({storage:s,uuid:()=>id,fetcher:async(url,options={})=>{calls.push({url,options});return options.method==='POST'?reply({code:'SERVICE_ENTRY_BUSY',error:'refused',admission:'refused'},status):reply(auctionSnapshot());}});
   try{await client.refresh();const work=tracked(client.command('auction_cancel',{listingId:1,listingVersion:1}));await flush();
     assert.equal(work.done,true);assert.equal(work.error?.status,status,'a real admission refusal must reach outer feedback');
     assert.equal(client.pending,null);assert.equal(client.following,false);assert.equal(calls.length,2);

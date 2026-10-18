@@ -106,7 +106,7 @@ for(const phase of ['deadline','body'])test(`travel child rejects silent writer 
  h.c.readTransport={readResponseJson:(...args)=>new Promise(resolve=>reads.push({args,resolve}))};h.c.fetch=()=>{};
  runInNewContext(`const worldMapTravelLifetime=new AbortController();let farmMapAvailabilityData=null,farmMapAvailabilityLoadedAt=0;
  function pushedPlayerView(){return {currentMap:'prontera'};}
- async ${fn('waitForWorldMapAuthority').replace("await import('/http-read.mjs?v=g211-w2-fix10')",'globalThis.readTransport')}
+ async ${fn('waitForWorldMapAuthority').replace("await import('/http-read.mjs?v=g211-w2-fix11')",'globalThis.readTransport')}
  this.waitTravel=waitForWorldMapAuthority;this.travelData=()=>farmMapAvailabilityData;`,h.c);
  const work=h.c.waitTravel(()=>phase==='body',30000,{commandId:id,charId:7}).catch(()=>null);await flush();
  try {h.c.stateWriter={token:()=> 'new'};

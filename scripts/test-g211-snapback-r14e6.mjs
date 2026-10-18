@@ -181,13 +181,14 @@ for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale
   test(`r14e6 B89: queued stop ${outcome} consumes one command push, no GET or resend`, async () => {
     // fix9: the stop is joined under the id it was POSTed with (the server echoes it), before the POST answers.
     const previous = globalThis.StateDelta, calls = [], stopId = id;
-    let waits = 0;
+    let waits = 0, released = 0;
     const late = outcome === 'timeout' || outcome === 'wrong-character' || outcome === 'stale-revision';
     // W2-B C2: the stop result is joined with the pushed live fields (rev, mode); no controller rides on the row.
     // W2 fix5 (連線鐵律 8): a deadline with no matching result shows 結果確認中 and the same join continues with no timer.
-    globalThis.StateDelta = {commands: {deliver() {}, waitJoin: async (commandId, predicate, {timeoutMs} = {}) => {
+    globalThis.StateDelta = {commands: {deliver() {}, waitJoin: async (commandId, predicate, {timeoutMs, signal} = {}) => {
       waits++; assert.equal(commandId, stopId);
-      if (timeoutMs === null) return new Promise(() => {}); // still waiting for the pushed stop result
+      // fix11 (m8): the wait with no timer ends with the caller's signal, as the real bus does (it never outlives its flow).
+      if (timeoutMs === null) return new Promise(resolve => signal?.addEventListener('abort', () => { released++; resolve(null); }, {once: true}));
       const command = {commandId: stopId, charId: outcome === 'wrong-character' ? 8 : 7, action: 'stop_farm',
         status: outcome === 'rejected' ? 'REJECTED' : 'CONFIRMED', resultingRevision: 21};
       const live = {mode: 'PERSISTENT_IDLE', rev: outcome === 'stale-revision' ? 20 : 21};
@@ -204,12 +205,15 @@ for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale
         throw Object.assign(Error('SERVICE_TEST_BOUNDARY'), {status: 409});
       }});
       if (late) {
-        void session.enter('MERCHANT', 7, async () => 'ended');
+        const entering = session.enter('MERCHANT', 7, async () => 'ended');
         for (let i = 0; i < 8; i += 1) await new Promise(resolve => setImmediate(resolve));
         // fix9: the stop is joined twice in sequence on the same bus id — first before its POST answers (a lost answer
         // must not hide a pushed result), then, once the queued row is in, as the decision join. Each is "one deadline
         // wait, then one wait with no timer" (the fake resolves a deadline at once), and neither reads or resends.
         assert.equal(session.state, 'CHECKING'); assert.equal(waits, 4, 'two joins x (one deadline wait + one wait with no timer)');
+        const before = released; // the pre-POST join ended with its POST; the decision join is still waiting for the push
+        session.detach(); await entering;
+        assert.ok(released > before, 'leaving the view releases the wait with no timer');
       } else {
         assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), false);
         // One join decides the stop (installed before its POST). Only a confirmed stop goes on to the service POST, which
@@ -228,7 +232,8 @@ for (const outcome of ['success','failure','transport-timeout','push-timeout']) 
     const control = createHubReturn({storage: saved, newId: () => id, timeoutMs: 5, request: async (path, options) => {
       calls.push([path, options?.method ?? 'GET']);
       if (!options) return {...controller, liveStatus: {...controller.liveStatus, map: 'field'}};
-      if (outcome === 'failure') throw Object.assign(Error('WORLD_MAP_BUSY'), {status: 409});
+      // fix11: a refusal ends the wait only when the server says so (admission: 'refused'), as its real 409 does.
+      if (outcome === 'failure') throw Object.assign(Error('WORLD_MAP_BUSY'), {status: 409, data: {error: 'WORLD_MAP_BUSY', admission: 'refused'}});
       if (outcome === 'transport-timeout') throw Object.assign(Error('request_timeout'), {name: 'AbortError'});
       if (outcome === 'success') {bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 22}); bus.deliver({command: {commandId: id, charId: 7, status: 'CONFIRMED'}});}
       return {command: {commandId: id, charId: 7, status: 'QUEUED'}};

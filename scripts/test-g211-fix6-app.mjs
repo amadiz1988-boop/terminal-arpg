@@ -160,7 +160,7 @@ for (const code of ['insufficient_skill_points', 'skill_max_level', 'DENIED', 'U
 test('M3 failures never retry POST automatically, including legacy 409 revision conflict', async () => {
   // fix9: a lost connection is an unknown result (observer kept); a received HTTP 409 is a proven pre-INSERT refusal (observer released).
   for (const [error, pending] of [[new Error('connection lost'), 1],
-    [Object.assign(new Error('角色狀態已更新，請重試操作'), { status: 409 }), 0]]) {
+    [Object.assign(new Error('角色狀態已更新，請重試操作'), { status: 409, payload: { admission: 'refused' } }), 0]]) {
     const h = harness(); void h.c.add('str'); h.requests[0].reject(error); await flush();
     h.fire(150); await flush();
     assert.equal(h.requests.length, 1, 'never an automatic retry');
@@ -189,7 +189,7 @@ test('M3 HTTP terminal snapshot releases observer as well as projected intent', 
 
 test('m3 explicit HTTP skill refusal has Chinese reason and releases observer without retry', async () => {
   const h = harness(), skill = h.skill();
-  h.requests[0].reject(Object.assign(new Error('SKILL_MAX_LEVEL'), { status: 409, payload: { rejected: true, code: 'skill_max_level' } }));
+  h.requests[0].reject(Object.assign(new Error('SKILL_MAX_LEVEL'), { status: 409, payload: { rejected: true, code: 'skill_max_level', admission: 'refused' } }));
   await flush();
   assert.equal(h.bus.pending().length, 0, 'explicit HTTP refusal is terminal');
   await skill.done; assert.match(h.node('#skillNotice').textContent, /上限/);
@@ -343,7 +343,7 @@ for (const transport of ['resolve', 'reject']) test(`review stat HTTP ${transpor
 test('review stat CONFIRMED before an explicit HTTP refusal never downgrades the outcome or projection', async () => {
   const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
   h.deliver(id, 'CONFIRMED'); await flush();
-  h.requests[0].reject(Object.assign(new Error('insufficient_points'), { status: 409, payload: { rejected: true, reason: 'insufficient_points' } }));
+  h.requests[0].reject(Object.assign(new Error('insufficient_points'), { status: 409, payload: { rejected: true, reason: 'insufficient_points', admission: 'refused' } }));
   await flush(); assert.equal(h.bus.outcome(h.bus.latest(id)), 'CONFIRMED');
   assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
   h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
@@ -375,7 +375,7 @@ test('review stat HTTP rejection transfers its reflected press once, not again t
   for (let i = 0; i < 3; i++) void h.c.add('str');
   accept(h, 1); accept(h, 2); await flush();
   h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } });
-  h.requests[0].reject(Object.assign(new Error('insufficient_points'), { status: 409, payload: { rejected: true, reason: 'insufficient_points' } }));
+  h.requests[0].reject(Object.assign(new Error('insufficient_points'), { status: 409, payload: { rejected: true, reason: 'insufficient_points', admission: 'refused' } }));
   await flush(); assert.equal(h.c.pendingIntents(), 2);
   assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 3, 'one refusal cannot consume both remaining presses');
   assert.equal(h.bus.pending().length, 2); h.c.change(8); await flush();
@@ -383,7 +383,7 @@ test('review stat HTTP rejection transfers its reflected press once, not again t
 
 test('review stat HTTP 429 admission refusal closes the original observer instead of awaiting a command never stored', async () => {
   const h = harness(), done = h.c.add('str');
-  h.requests[0].reject(Object.assign(new Error('操作太快，這次沒有送出'), { status: 429, payload: { code: 'PLAYER_COMMAND_RATE_LIMITED', error: '操作太快，這次沒有送出' } }));
+  h.requests[0].reject(Object.assign(new Error('操作太快，這次沒有送出'), { status: 429, payload: { code: 'PLAYER_COMMAND_RATE_LIMITED', error: '操作太快，這次沒有送出', admission: 'refused' } }));
   await flush(); assert.equal(h.bus.pending().length, 0); assert.equal(h.c.pendingIntents(), 0);
   assert.equal((await done).accepted, false); assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 1);
   assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
@@ -391,7 +391,7 @@ test('review stat HTTP 429 admission refusal closes the original observer instea
 
 test('review skill HTTP 409 error-only admission refusal closes the observer and withdraws only its projection', async () => {
   const h = harness(), skill = h.skill();
-  h.requests[0].reject(Object.assign(new Error('目前無法完成操作'), { status: 409, payload: { error: '目前無法完成操作' } }));
+  h.requests[0].reject(Object.assign(new Error('目前無法完成操作'), { status: 409, payload: { error: '目前無法完成操作', admission: 'refused' } }));
   await flush(); assert.equal(h.bus.pending().length, 0); await skill.done;
   assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
   assert.match(h.node('#skillNotice').textContent, /[㐀-鿿]/); assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);

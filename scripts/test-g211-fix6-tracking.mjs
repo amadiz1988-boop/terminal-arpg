@@ -85,7 +85,7 @@ test('auction: UNCERTAIN feedback is not downgraded by the original deadline',as
 test('auction: explicit HTTP 429 rejection clears unsent intent instead of waiting for an impossible terminal',async()=>{
  const h=harness();globalThis.StateDelta={commands:h.bus};
  const snapshot={accountId:8,charId:7,revision:10,consistent:true,map:'g8l_hub',mail:[],attachments:[],items:{}};
- const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?{ok:false,status:429,json:async()=>({code:'RATE_LIMITED'})}:{ok:true,json:async()=>snapshot}});
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?{ok:false,status:429,json:async()=>({code:'RATE_LIMITED',admission:'refused'})}:{ok:true,json:async()=>snapshot}});
  await client.refresh();const sent=client.command('auction_order_cancel',{orderId:5});let caught=null;
  sent.catch(e=>{caught=e;});await flush();
  assert.equal(client.pending,null);assert.equal(caught?.status,429);assert.equal(h.bus.pending().length,0);assert.equal(h.timers.size,0);

@@ -389,15 +389,58 @@ test('M2-3 MINOR-4：期限後才由那格推送確認 → 更新那格，不 GE
   assert.equal(h.ctx.refreshes, 0);
 });
 
-test('M2-4 送出失敗（POST 被拒）也只撤銷那一筆，其他推送狀態不動', async () => {
+test('M2-4 送出失敗（POST 被拒）也只撤銷那一筆，其他推送狀態不動；畫面顯示伺服器原字', async () => {
   const h = itemHarness([potion(10), sword(false)]);
-  // fix9: only a received HTTP refusal (status + code) is a proven rejection; a bare Error is an unknown transport result.
-  h.ctx.api = async () => { h.push([potion(8), sword(false), herb]); throw Object.assign(new Error('背包剛更新，請再操作一次'), {status: 409, code: 'revision_conflict'}); };
+  // fix11 (review10 M4): the server's own sentence is what the player reads when its code is not in the shared table.
+  h.ctx.api = async () => { h.push([potion(8), sword(false), herb]); throw Object.assign(new Error('背包剛更新，請再操作一次'), {status: 409, code: 'inventory_changed_by_server', payload: {error: '背包剛更新，請再操作一次', code: 'inventory_changed_by_server', admission: 'refused'}}); };
   await within(h.press('s', 'equip'));
   assert.equal(shown(h, 's').equipped, false);
   assert.equal(shown(h, 'p').amount, 8);
   assert.ok(shown(h, 'h'));
-  assert.equal(h.notice(), '角色狀態剛更新，請再按一次', 'the shown reason comes from the refusal code, not the raw server text');
+  assert.equal(h.notice(), '背包剛更新，請再操作一次');
+});
+
+test('M2-4b 伺服器回的原因碼在共用對照表內 → 顯示對照表的白話字（不是英文碼）', async () => {
+  const h = itemHarness([potion(10), sword(false)]);
+  h.ctx.api = async () => { throw Object.assign(new Error('revision_conflict'), {status: 409, code: 'revision_conflict', payload: {error: 'revision_conflict', code: 'revision_conflict', admission: 'refused'}}); };
+  await within(h.press('s', 'equip'));
+  assert.equal(shown(h, 's').equipped, false);
+  assert.equal(h.notice(), '角色狀態剛更新，請再按一次');
+});
+
+test('M4 補給中被拒：顯示伺服器的「補給中，完成後再操作」，不是通用字', async () => {
+  const h = itemHarness([potion(10), sword(false)]);
+  h.ctx.api = async () => { throw Object.assign(new Error('補給中，完成後再操作'), {status: 409, code: 'SUPPLY_IN_PROGRESS', payload: {error: '補給中，完成後再操作', code: 'SUPPLY_IN_PROGRESS', admission: 'refused'}}); };
+  await within(h.press('s', 'equip'));
+  assert.equal(shown(h, 's').equipped, false, '被拒就撤銷那一格');
+  assert.equal(h.notice(), '補給中，完成後再操作');
+});
+
+test('M4 伺服器只回英文碼、表內也沒有 → 通用白話字，畫面不出現英文代碼', async () => {
+  const h = itemHarness([potion(10), sword(false)]);
+  h.ctx.api = async () => { throw Object.assign(new Error('SOME_INTERNAL_CODE'), {status: 409, code: 'SOME_INTERNAL_CODE', payload: {error: 'SOME_INTERNAL_CODE', code: 'SOME_INTERNAL_CODE', admission: 'refused'}}); };
+  await within(h.press('s', 'equip'));
+  assert.equal(h.notice(), '伺服器拒絕了這次道具操作');
+});
+
+test('M3 寫入前就確定的 503（帶 admission 欄位）= 拒絕：收尾、撤銷那一格、顯示原因', async () => {
+  const h = itemHarness([potion(10), sword(false)]);
+  h.ctx.api = async () => { throw Object.assign(new Error('背包資料尚未就緒，請稍後再試'), {status: 503, code: 'INVENTORY_INDEX_UNAVAILABLE', payload: {error: '背包資料尚未就緒，請稍後再試', code: 'INVENTORY_INDEX_UNAVAILABLE', admission: 'refused'}}); };
+  await within(h.press('s', 'equip'));
+  assert.equal(shown(h, 's').equipped, false);
+  assert.equal(h.notice(), '背包資料尚未就緒，請稍後再試');
+});
+
+test('M3 沒有 admission 欄位的失敗（代理 502、503、連 4xx）= 結果未定：不撤銷、繼續等推送', async () => {
+  for (const [status, payload] of [[502, {error: '<html>'}], [503, {error: '背包資料尚未就緒，請稍後再試', code: 'INVENTORY_INDEX_UNAVAILABLE'}], [409, {error: 'x', code: 'revision_conflict'}]]) {
+    const h = itemHarness([potion(10), sword(false)]);
+    h.ctx.api = async () => { throw Object.assign(new Error(payload.error), {status, code: payload.code ?? payload.error, payload}); };
+    const run = h.press('s', 'equip');
+    await flush();
+    assert.equal(shown(h, 's').equipped, true, `${status}: 沒有欄位就不能說被拒絕，維持樂觀顯示`);
+    assert.equal(h.notice(), '結果未定，繼續等候伺服器推送', String(status));
+    h.ctx.resetAppCommandScope(); await run.catch(() => {});
+  }
 });
 
 test('M2-5 期限後只先收到 CONFIRMED 列（那格推送還沒到）→ 那件以確認後的樣子留在背包（已穿上），不從背包消失、不 GET 整包', async () => {

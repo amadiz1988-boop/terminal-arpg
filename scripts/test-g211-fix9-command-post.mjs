@@ -119,7 +119,7 @@ test('a first attempt answered at once is sent exactly once and unmarked', async
 });
 test('control: first attempt answered HTTP 429 stays a proven admission refusal', async () => {
   const {requestCommandJson, commandAdmissionRefused} = await postModule();
-  const error = await requestCommandJson(async () => httpReply(429, {code: 'SERVICE_ENTRY_BUSY'}), '/api/x',
+  const error = await requestCommandJson(async () => httpReply(429, {code: 'SERVICE_ENTRY_BUSY', admission: 'refused'}), '/api/x',
     {method: 'POST', body: JSON.stringify({commandId: id}), ...instantBackoff()}).then(() => null, e => e);
   assert.ok(error); assert.notEqual(error.acceptanceUnknown, true); assert.equal(commandAdmissionRefused(error), true);
 });

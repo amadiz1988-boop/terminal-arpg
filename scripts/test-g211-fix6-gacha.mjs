@@ -342,7 +342,7 @@ for (const stage of ['headers', 'body']) test(`fix9 gacha POST ${stage}: three d
 });
 
 for (const [status, code] of [[400, 'invalid_payload'], [429, 'rate_limit'], [409, 'stale_revision'], [503, 'GACHA_DISABLED']]) test(`fix9 actual gacha HTTP ${status} ${code} ends admission wait without expiration or resend`, async () => {
- const calls = [], h = await realRig({request: async (url, options) => {calls.push({url, options}); return {ok: false, status, json: async () => ({error: code})};}});
+ const calls = [], h = await realRig({request: async (url, options) => {calls.push({url, options}); return {ok: false, status, json: async () => ({error: code, admission: 'refused'})};}});
  const run = h.ctx.liveTransaction('redeem', redeemPayload); await flush();
  try {
    assert.equal(h.bus.pending().length, 0, 'explicit admission refusal has no terminal push to wait for');
