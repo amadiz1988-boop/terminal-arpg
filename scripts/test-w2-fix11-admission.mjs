@@ -82,14 +82,22 @@ test('m2: a memory validation refusal of a marked resend costs 0 SQL and is a de
   }
 });
 
-test('m2: a memory refusal that is not about the body (429 cap, 5xx) stays unknown on a resend', async () => {
-  for (const status of [429, 500, 503]) {
+test('m2: the rate cap (429) of a marked resend is unknown and reads nothing', async () => {
+  let reads = 0;
+  const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return null; } });
+  const error = await submit(account, body(), memoryRefusal(429), '/api/status-point', { resend: true }).then(() => null, e => e);
+  assert.equal(reads, 0);
+  assert.equal(verdict(error), 'unknown', 'another process may have stored the first copy');
+  assert.deepEqual(mark.withAdmission(429, { error: 'x' }, verdict(error)), { error: 'x' });
+});
+
+test('a memory 5xx (state such as a disabled feature) of a marked resend still looks up the stored command', async () => {
+  for (const status of [500, 503]) {
     let reads = 0;
-    const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return null; } });
-    const error = await submit(account, body(), memoryRefusal(status), '/api/status-point', { resend: true }).then(() => null, e => e);
-    assert.equal(reads, 0, String(status));
-    assert.equal(verdict(error), 'unknown', `${status}: another process may have stored the first copy`);
-    assert.deepEqual(mark.withAdmission(status, { error: 'x' }, verdict(error)), { error: 'x' });
+    const stored = { status: 202, data: { command: { status: 'CONFIRMED' } } };
+    const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return stored; } });
+    assert.equal(await submit(account, body(), memoryRefusal(status), '/api/gacha/draw', { resend: true }), stored);
+    assert.equal(reads, 1, String(status));
   }
 });
 
@@ -166,7 +174,10 @@ test('the production sql() records a world read (every statement) and a complete
 });
 
 test('the live snapshot read is a world read, and the context is request-scoped', async () => {
-  assert.match(section('async function currentCharacterLiveSnapshot(', '\n// ----'), /noteWorldRead\(\)/);
+  const { createPushReadModel } = await import('../ops/ro-stack/dashboard-push-read-model.mjs');
+  const live = { accountId: 3, charId: 7, commandId: 'c', hash: 'h' };
+  await intentModule.withRequestIntent(live, async () => { createPushReadModel({ mirror: () => null }).snapshot(account); });
+  assert.equal(live.worldRead, true, 'the live read model is what item/equip refusals are judged against');
   const intent = { accountId: 3, charId: 7, commandId: 'c', hash: 'h' };
   intentModule.noteWorldRead?.();
   await intentModule.withRequestIntent(intent, async () => { await Promise.resolve(); intentModule.noteWorldRead(); });
@@ -188,7 +199,7 @@ function edge() {
   context.withAdmission = mark.withAdmission; context.admissionVerdict = mark.admissionVerdict;
   const json = runInNewContext(section('function json(response, status, body', '\nfunction requestOrigin(') + '\njson', context);
   context.json = json;
-  const failure = runInNewContext('(async (response, error) => {' + section('  } catch (error) {\n    const queueFull', '\n}\n\nconst dashboardServer')
+  const failure = runInNewContext('(async (response, error) => {' + section('  } catch (error) {\n    response.admissionVerdict = admissionVerdict(error);','\n}\n\nconst dashboardServer')
     .replace('  } catch (error) {\n', '').replace(/\n  \}$/, '') + '\n})', context);
   return { bodies, failure: async (error, route = true) => {
     const response = { playerCommandRoute: route, writeHead(status) { this.status = status; }, end(payload) { this.payload = JSON.parse(payload); } };
@@ -264,4 +275,57 @@ test('M6: an automation start that relocates names its teleport and farm activat
   assert.match(canary, /const requestId = teleportRequestId\(body\.commandId, \(\) => new HttpError\(422, 'invalid_request_id'\)\)/);
   const activation = section('async function farmSelectionActivation(', 'async function queueArrivedFarmActivation(');
   assert.match(activation, /requestId \? teleportStepCommandId\(requestId, 'farm-activation'\) : randomUUID\(\)/);
+});
+
+// M6, executed: two Dashboard processes (separate memory, one durable command table keyed like INSERT IGNORE) receive
+// the same automation start whose farm target is on another map. The second must not teleport again, and neither may
+// name a relocation step with a random id.
+const { createFarmOperationLifecycle } = await import('../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs');
+const { W1_ACTION, buildW1CommandPayload } = await import('../ops/ro-stack/persistent-agent/web-canary.mjs');
+const { teleportRequestId, teleportStepCommandId } = await import('../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs');
+test('M6: the same automation start reaching two processes queues one teleport and one farm activation id', async () => {
+  const rows = new Map(), wakes = [];
+  const processFor = tag => {
+    let serial = 0; const pendingRelocations = new Map();
+    const farmOperations = createFarmOperationLifecycle();
+    const context = {
+      HttpError, W1_ACTION, buildW1CommandPayload, teleportRequestId, teleportStepCommandId, farmOperations, pendingRelocations,
+      relocationRequests: new Set(), deferredFarmResume: new Map(), randomUUID: () => `${tag}${++serial}-random`,
+      SERVER_AGENT_OWNER: 'SERVER_AGENT', nativeSupplyPolicyCommandEnabled: false,
+      farmMapEligibility: map => ({ map: { map }, farmable: true, farmSelectionAvailable: true }),
+      releaseSettledTownPending: async () => {},
+      playerWorldMapProjection: { farmRows: new Map([['pay_fild04', { kind: 'farm', farmSelectionAvailable: true, name: 'Field', landing: { x: 1, y: 2 } }]]), townRows: new Map() },
+      playerWorldMapAvailability: async () => ({ maps: [{ map: 'pay_fild04', buttonState: 'AVAILABLE', cost: 0, cooldownSeconds: 0 }] }),
+      mapRoutingIndex: { maps: {} }, FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER_OVERRIDE' },
+      buildCanonicalFarmRules: async (_account, rules) => rules, readPersistedRelocation: async () => null,
+      writePersistedRelocation: async () => {}, writeJsonAtomic: async () => {}, join: (...parts) => parts.join('/'),
+      instancesRoot: '', instanceId: String, observationConfigCache: new Map(), clearPersistedRelocation: async () => {},
+      coordinatorDeadlineMsForRouteSteps: () => 1000, readGrindTarget: async () => null,
+      queueOwnershipCommand: async (_account, charId, request) => {
+        const commandId = request.commandId ?? context.randomUUID();
+        if (!rows.has(commandId)) { rows.set(commandId, { action: request.action, commandId, by: tag }); wakes.push(commandId); }
+        return { commandId, status: 'QUEUED' };
+      },
+      farmSelectionActivation: null,
+    };
+    const api = runInNewContext(
+      section('async function farmSelectionActivation(', 'async function queueArrivedFarmActivation(') + '\n' +
+      section('async function queuePlayerWorldMapTeleport(', 'async function releaseSettledTownPending(') + '\n' +
+      section('async function queueCanaryAutomation(', 'function parseNoviceCommandRow(') + '\n({ queueCanaryAutomation })', context);
+    const controller = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', revision: 7,
+      liveStatus: { fresh: true, map: 'prontera' }, farmTarget: { targetMap: 'pay_fild04' },
+      actions: { startFarm: true }, actionBlockers: {} };
+    return { pendingRelocations, start: body => api.queueCanaryAutomation(account, controller, body) };
+  };
+  const commandId = randomUUID(), body = { action: 'start', commandId };
+  const first = processFor('a'), second = processFor('b');
+  const one = await first.start(body), again = await second.start(body);
+  assert.equal(one.command.commandId, commandId, 'the teleport is named by the request id');
+  assert.equal(again.command.commandId, commandId);
+  assert.deepEqual([...rows.keys()], [commandId], 'one durable teleport row, no second id from the other process');
+  assert.deepEqual(wakes, [commandId], 'Native is woken once');
+  const derived = teleportStepCommandId(commandId, 'farm-activation');
+  assert.equal(first.pendingRelocations.get(7).activation.commandId, derived);
+  assert.equal(second.pendingRelocations.get(7).activation.commandId, derived, 'the later farm start has the same key in both processes');
+  assert.doesNotMatch(JSON.stringify([...rows.values()]), /random/);
 });

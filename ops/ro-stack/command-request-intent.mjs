@@ -11,11 +11,17 @@ const stable = value => Array.isArray(value) ? value.map(stable)
 // Internal prerequisite commands have different UUIDs and retain their own hash.
 export function requestIntent(account, body, namespace) {
   return { accountId: Number(account.accountId), charId: Number(account.characterId), commandId: body.commandId,
+    worldRead: false, wrote: false,
     hash: createHash('sha256').update('g211-web-intent-v1\0' + JSON.stringify([
       Number(account.accountId), Number(account.characterId), namespace, stable(body),
     ])).digest('hex') };
 }
 export function withRequestIntent(intent, operation) { return current.run(intent, operation); }
+// W2 fix11 m2/M3: what this request's operation has consulted (any SQL statement or the live read model) and whether a
+// write statement may have reached the database. A refusal before any world read is a function of the body alone and
+// needs no durable lookup even on a marked resend; a refusal before any write stored nothing. Outside a request: no-ops.
+export function noteWorldRead() { const intent = current.getStore(); if (intent) intent.worldRead = true; }
+export function noteWrite() { const intent = current.getStore(); if (intent) intent.wrote = true; }
 export function activeRequestIntent(account, charId, commandId) {
   const intent = current.getStore();
   return intent?.accountId === Number(account.accountId) && intent.charId === Number(charId) &&

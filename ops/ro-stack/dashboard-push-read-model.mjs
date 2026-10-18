@@ -2,6 +2,7 @@
 // P-EQUIP: the browser's Native slot converter, captured at import (tests swap globalThis.StateDelta later).
 // P-IR-0: also the browser's per-frame supply overlay, so the wing check sees the supplyPhase the title bar shows.
 import './dashboard/state-delta.js';
+import { noteWorldRead } from './command-request-intent.mjs';
 const {nativeSlot, supplyOverlay} = globalThis.StateDelta;
 
 // classify(itemId) -> {category, equipTarget}: catalog facts a Native slot does not carry (P-EQUIP).
@@ -36,6 +37,7 @@ export function createPushReadModel({mirror, now = Date.now, classify = () => un
     return live && entry?.epoch === live.epoch ? entry : null;
   };
   function snapshot(account) {
+    noteWorldRead(); // W2 fix11 m2: a refusal made from this live view may be the world answering an earlier copy of the command
     const id = Number(account?.characterId), live = mirror(id);
     if (!live?.f) return null;
     const f = live.f, state = extra(id)?.state;

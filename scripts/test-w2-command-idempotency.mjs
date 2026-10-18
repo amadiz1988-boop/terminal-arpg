@@ -15,6 +15,7 @@ import { createCommandResultPush, commandViewSql } from '../ops/ro-stack/command
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { createCommandReplay } from '../ops/ro-stack/command-replay.mjs';
 import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
+import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
 import { recordRolloutEvent } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
 // What the production sql()/live-snapshot read record in the request context (W2 fix11 m2): a refusal made
 // after one of these may be the world answering because of an earlier copy; a refusal before them cannot.
@@ -143,7 +144,7 @@ function queueFixture() {
     const execute = runInNewContext('(async () => {' + section(
       '    const reply = account && isPlayerCommandRoute(url.pathname, request.method)', '\n  } catch (error)') + '\n})', {
       account: viewer, url: { pathname: `/api/ro/agents/${viewer.characterId}/ownership/commands` },
-      request: { method: 'POST', headers: resend ? { 'x-command-resend': '1' } : {} }, response: {}, isPlayerCommandRoute, submitPlayerCommand,
+      request: { method: 'POST', headers: resend ? { 'x-command-resend': '1' } : {} }, response: {}, isPlayerCommandRoute, submitPlayerCommand, admissionVerdict,
       requestBody: async () => body, playerCommandCap: () => { db.capCalls++; if (db.capFull) throw new HttpError(429, 'PLAYER_COMMAND_RATE_LIMITED'); },
       dispatch: async () => ({ status: 202, data: { command: await queue(viewer, viewer.characterId, body, action === 'equip_item' ? payload : null) } }),
       json: (_response, status, data) => ({ status, data }),
