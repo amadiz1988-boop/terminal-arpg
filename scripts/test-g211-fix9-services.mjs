@@ -72,6 +72,17 @@ for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController]
     }finally{c.detach();await flush();}
   });
 }
+test('Kafra terminal push cancels only acceptance transport before its receipt readback finishes',async()=>{
+  const b=busRig(),s=storage(),post=deferred(),readback=deferred(),savedFetch=globalThis.fetch;let posted;
+  globalThis.fetch=async(_url,options={})=>{if(options.method==='POST'){posted=options;return post.promise;}return readback.promise;};
+  const c=new KafraController({storage:s,results:b.bus,newId:()=>id});
+  try{const configured=setup('kafra',c);configured.submit();await flush();
+    b.bus.deliver({command:{commandId:id,charId:7,action:JSON.parse(posted.body).action,status:'REJECTED',reasonCode:'NATIVE_REJECT'}});await flush();
+    assert.equal(posted.signal.aborted,true,'Native terminal must stop acceptance resends even while independent readback is pending');
+    assert.equal(c.pending.commandId,id,'transport cancellation must not cancel result projection');
+    readback.resolve(reply(configured.snapshot));await flush();assert.equal(c.state,'REJECTED');assert.equal(c.pending,null);
+  }finally{c.detach();readback.resolve(reply(kafraSnapshot()));post.resolve(reply({}));await flush();globalThis.fetch=savedFetch;}
+});
 test('auction outer liveWork ignores late success/catch/finally after its UI scope ended',async()=>{
   const source=readFileSync(new URL('../ops/ro-stack/dashboard/poc/auction-v1/app.js',import.meta.url),'utf8');
   const start=source.indexOf('async function liveWork('),end=source.indexOf('const liveInventory',start),late=deferred(),scope=new AbortController(),effects=[];
@@ -107,3 +118,43 @@ for(const action of['service_mail_claim','auction_cancel'])test(`${action}: auct
     assert.equal(calls.length,2,'terminal rejection performs no fallback GET');
   }finally{client.detach();late.resolve(reply({}));globalThis.StateDelta=saved;await flush();}
 });
+
+function writerRig(mode) {
+  let token='writer-token', valid=true;
+  const first={charId:7,token:()=>token,isCurrent:()=>valid};
+  globalThis.stateWriter=first;
+  return () => {
+    if(mode==='identity')globalThis.stateWriter={charId:7,token:()=>token,isCurrent:()=>true};
+    else if(mode==='token')token='new-writer-token';
+    else valid=false;
+  };
+}
+for(const mode of ['identity','token','inactive']) {
+  for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController],['refine',RefineController],['card',CardSynthesisController]])
+    test(`${name}: real transport cancellation after silent writer ${mode} cannot mutate parent UI or pending`,async()=>{
+      const savedFetch=globalThis.fetch,savedWriter=globalThis.stateWriter,b=busRig(),s=storage(),late=deferred(),events=[];
+      const replaceWriter=writerRig(mode);let snapshot,body;
+      globalThis.fetch=async(_url,options={})=>{if(options.method==='POST'){body=JSON.parse(options.body);return late.promise;}return reply(snapshot);};
+      const c=new Ctor({storage:s,results:b.bus,newId:()=>id,update:(...a)=>events.push(a)});
+      try{const configured=setup(name,c);snapshot=configured.snapshot;configured.submit();await flush();assert.ok(body);
+        const pending=c.pending;replaceWriter();c.state='READY';c.detail='new writer UI';c.busy=true;const count=events.length;
+        late.resolve(reply({command:{...body,charId:7,status:'QUEUED'}},202));await flush();
+        assert.equal(events.length,count,'real helper CANCELLED must not run parent catch/finally');
+        assert.equal(c.state,'READY');assert.equal(c.detail,'new writer UI');assert.equal(c.busy,true);assert.equal(c.pending,pending);
+        b.bus.deliver({command:{commandId:id,charId:7,action:body.action,status:'REJECTED',reasonCode:'OLD_WRITER'}});await flush();
+        assert.equal(events.length,count,'old observer cannot project into replacement writer');assert.equal(c.pending,pending);
+      }finally{c.detach();late.resolve(reply({}));await flush();globalThis.fetch=savedFetch;globalThis.stateWriter=savedWriter;}
+    });
+  test(`auction: real transport cancellation after silent writer ${mode} suppresses update and retains original pending`,async()=>{
+    const savedWriter=globalThis.stateWriter,savedBus=globalThis.StateDelta,b=busRig(),s=storage(),late=deferred(),events=[];
+    const replaceWriter=writerRig(mode);globalThis.StateDelta={commands:b.bus};let body;
+    const client=createAuctionClient({storage:s,uuid:()=>id,update:r=>events.push(r),fetcher:async(_url,options={})=>{
+      if(options.method==='POST'){body=JSON.parse(options.body);return late.promise;}return reply(auctionSnapshot());}});
+    try{await client.refresh();client.command('auction_cancel',{listingId:1,listingVersion:1});await flush();assert.ok(body);
+      replaceWriter();const count=events.length,pending=JSON.stringify(client.pending);
+      late.resolve(reply({command:{...body,charId:7,status:'QUEUED'}},202));await flush();assert.equal(events.length,count,'CANCELLED cannot produce stale UNCERTAIN');
+      b.bus.deliver({command:{commandId:id,charId:7,action:body.action,status:'REJECTED',reasonCode:'OLD_WRITER'}});await flush();
+      assert.equal(events.length,count);assert.equal(JSON.stringify(client.pending),pending);
+    }finally{client.detach();late.resolve(reply({}));await flush();globalThis.stateWriter=savedWriter;globalThis.StateDelta=savedBus;}
+  });
+}
