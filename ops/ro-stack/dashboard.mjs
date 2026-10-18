@@ -4079,7 +4079,7 @@ async function queueOwnershipCommand(
     payloadObject = serverResolvedPayload;
   } else if (Object.hasOwn(AUCTION_ACTIONS, action)) {
     try { payloadObject = auctionCommandRequest(account, body).payload; }
-    catch (error) { throw new HttpError(422, error.message); }
+    catch (error) { throw new HttpError(422, error.message, 0, '', 'refused'); }
   } else if (action === 'start_farm') {
     // MOB_SELECTION_REMOVED: the player selects a farm MAP only. No mobId is
     // required, generated or forwarded; AUTO_FARM chooses the monster.
