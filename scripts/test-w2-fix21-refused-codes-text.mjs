@@ -55,3 +55,15 @@ test('refusalReason：沒有共用表（StateDelta 未載入）也不當機，�
     assert.ok(cjk.test(refusalReason(wire('KAFRA_SELECTION_STALE'))));
   } finally { if (before !== undefined) globalThis.StateDelta = before; }
 });
+
+// W2 fix23 (review22 M-2): the scan reached two more classes (gacha codes passed as variables, item-action-admission's attribute mark and its
+// retryAfter constructor). These are the codes it found that had no sentence; they are listed here so the sentences stay even if the scan is changed.
+test('fix23 M-2：gacha、操作太快、操作人數已滿的原因碼都有白話中文，不是英文碼本身', () => {
+  const codes = ['PLAYER_COMMAND_RATE_LIMITED', 'ITEM_ACTION_ADMISSION_CAPACITY', 'GACHA_NATIVE_CONTRACT_PENDING', 'GACHA_CHARACTER_UNAVAILABLE',
+    'GACHA_COSTUME_LOCKED', 'GACHA_INSUFFICIENT_CURRENCY', 'GACHA_COINS_REQUIRED', 'GACHA_POLICY_PENDING'];
+  for (const code of codes) {
+    const text = knownReasonText(code);
+    assert.ok(typeof text === 'string' && cjk.test(text) && !/[A-Z_]{6,}/.test(text), `${code} → ${text}`);
+  }
+  assert.equal(knownReasonText('GACHA_INSUFFICIENT_CURRENCY'), '轉蛋代幣不足', '和轉蛋頁自己顯示的句子一致');
+});
