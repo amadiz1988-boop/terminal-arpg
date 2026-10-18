@@ -1,3 +1,15 @@
+## 2026-10-18 12:51:24 UTC+8 | G8L-286 | CLEANUP START
+
+model=gpt-6.1-sol effort=high；來源：本 chat session 最新 turn_context。
+工作：依 G8L-286 更新授權清理 terminal-arpg 的 .codex 工作樹；保留全部分支與 PR，未提交原始碼先備份至 E:/codex-task-data/worktree-backup-20261018，確認備份完整才移除。
+範圍：.codex 下 168 個工作樹；主 repo、Native repo、E 槽工作樹與執行中程序保護；鎖定或無法驗證備份者跳過。
+分支與已知 SHA：產品分支不變更；主 repo main 93eb87c35a89aa645f033c9688241010bc1f726d；日誌以 origin/control-log 150bc9e7ce7948715402a59a9bc947f14c992ddf 為父提交。
+推送：本筆日誌尚未提交、尚未推送；完成提交與推送後同步同文至 Linear 並核對。
+部署：未執行，無 runtime 啟停。
+測試：前輪唯讀盤點 205 總數、168 範圍內；刪除前重新核對路徑、dirty、程序、鎖定、容量及備份完整性。
+下一步：START 推送與 Linear 同步成功後，執行備份容量 preflight、備份驗證、Git 原生移除，最後 prune 與盤點。
+待決策：無；本次使用者授權已明確取代原 dirty 保留與 force 禁令，限卡片記載的工作樹移除。
+
 ## 2026-10-18 10:29:19 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #284 MERGED → 3f0d45eee7c5708ed870b87ddb247354ebb41139
 
 head de57ccf70a99734b551dc6d3a47773c889044290（--match-head-commit）。
