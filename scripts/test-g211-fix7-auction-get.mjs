@@ -141,10 +141,12 @@ for (const cancellation of ['detach', 'supersede']) test(`auction AWAITING_READB
   t.after(() => h.client.detach());
   await h.client.refresh();
   const original = JSON.stringify({commandId, action: claimed.action}); h.saved.setItem(pendingKey, original);
-  const old = h.client.reconcile(); await flush();
+  let oldSettled = false;
+  const old = h.client.reconcile().then(value => { oldSettled = true; return value; }); await flush();
   let next;
   if (cancellation === 'detach') h.client.detach(); else next = h.client.reconcile();
   await flush();
+  assert.equal(oldSettled, true, 'canceled readback must release before its deadline');
   assert.equal(await old, null, 'canceled readback must not return a result for a caller to display');
   assert.deepEqual(updates, [], 'old generation must not emit cancellation into the current sheet');
   assert.equal(h.saved.getItem(pendingKey), original);

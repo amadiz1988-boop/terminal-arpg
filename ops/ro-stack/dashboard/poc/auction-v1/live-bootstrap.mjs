@@ -17,7 +17,8 @@ const messages = {
 };
 const message = (code) => messages[code] || `操作未完成：${code}`;
 // G8L-171: dashboard app.js reopens the World Tree page for ?return=world-tree (plain / showed character select).
-const close = () => { client.detach(); location.assign('/?return=world-tree'); };
+let opening = false, closed = false, retryButton = null;
+const close = () => { closed = true; client.detach(); location.assign('/?return=world-tree'); };
 function showResult(result) {
   const states = { CONFIRMED: '交易已確認', REJECTED: '交易已拒絕', UNCERTAIN: '交易結果未定，持續確認中，請勿重送', CHECKING: '結果確認中', PENDING: '交易仍待確認', AWAITING_READBACK: '交易收據已收到，等待角色資料同步', AWAITING_RECORD_READBACK: '等待原單與退款紀錄確認', CLOSED: '交易已結案' };
   const area = document.querySelector('#sheetBody'); area.replaceChildren();
@@ -27,8 +28,13 @@ function showResult(result) {
   }
   document.querySelector('#sheet').hidden = false;
 }
-try {
+async function open() {
+  if (opening || closed) return;
+  opening = true;
+  if (retryButton) retryButton.disabled = true;
+  try {
   await client.refresh();
+  if (closed) return;
   connectServicePush({characterId: client.raw.charId,
     onMail: data => {if (data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
     onService: data => {if (data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
@@ -38,6 +44,7 @@ try {
   try { const response = await fetch('/api/preferences', { credentials: 'same-origin', cache: 'no-store' });
     if (response.ok) saved = { ...saved, ...(await response.json()).preferences, ...(typeof saved.muted === 'boolean' ? { muted: saved.muted } : {}) };
   } catch {}
+  if (closed) return;
   let audio = { volume: saved.musicVolume ?? 40, muted: !!saved.muted || saved.musicEnabled === false }, saveTimer;
   function saveAudio(value) {
     if (audio.volume === value.volume && audio.muted === value.muted) return;
@@ -68,8 +75,17 @@ try {
   const script = document.createElement('script'); script.src = './app.js';
   script.onload = () => { if (client.pending) client.reconcile().then((r) => r && showResult(r)); };
   document.body.append(script);
-} catch (error) {
-  document.querySelector('.preview-note').textContent = message(error.message);
-  document.querySelector('#panel').textContent = '服務未就緒。此頁沒有示範商品或模擬扣款。';
-  document.querySelector('#closeBtn').onclick = close;
+  } catch (error) {
+    if (closed) return;
+    document.querySelector('.preview-note').textContent = message(error.message);
+    const panel = document.querySelector('#panel'); panel.replaceChildren();
+    panel.textContent = '服務未就緒。此頁沒有示範商品或模擬扣款。';
+    document.querySelector('#closeBtn').onclick = close;
+    if (error.code === 'READ_TIMEOUT') {
+      retryButton = document.createElement('button'); retryButton.type = 'button';
+      retryButton.className = 'pill'; retryButton.textContent = '重新讀取';
+      retryButton.onclick = () => open(); panel.append(retryButton);
+    }
+  } finally { opening = false; }
 }
+await open();

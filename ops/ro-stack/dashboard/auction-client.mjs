@@ -118,7 +118,10 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
       if (result.state === 'AWAITING_READBACK' && row?.receipt) { await refresh(filter, {signal: scope.signal}); if (!current()) return null; result = project(row); }
       if (['CONFIRMED', 'REJECTED', 'CLOSED'].includes(result.state)) storage.removeItem(pendingKey);
       update(result);
-    } catch (error) { result.reason = error.message; }
+    } catch (error) {
+      if (!current()) return null;
+      result.reason = error.message; update(result);
+    }
     finally { scope.abort(); if (active === scope) active = null; }
     return result;
   }
