@@ -50,7 +50,7 @@ function harness() {
     this.pendingIntents = () => statCommandQueue.length;
     this.state = () => lastState;
     this.change = charId => { lastState = { character: { charId }, derived: ${JSON.stringify(base())} }; renderStatQueueProjection(); };
-    this.push = derived => { lastState = { ...lastState, derived: { ...lastState.derived, ...derived } }; renderStatQueueProjection(); };
+    this.push = derived => { if (typeof observeSkillAllocationField === 'function') for (const field of Object.keys(derived)) observeSkillAllocationField(field); lastState = { ...lastState, derived: { ...lastState.derived, ...derived } }; renderStatQueueProjection(); };
     this.take = stateStreamTakenOver;
     const pushedStateWaiters = new Set(); let worldMapTravelLifetime = new AbortController();
     ${fn('pushedPlayerView')}
@@ -131,8 +131,8 @@ for (const status of ['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']) for (cons
     assert.equal(h.refreshes.length, 0, 'terminal result must not refresh whole state');
     assert.equal(h.requests.length, 1); assert.equal(h.c.state().derived.hp, 77, 'other pushed fields survive rejection');
     assert.equal(h.c.state().derived.skills[1].level, 5, 'another skill push survives rejection');
-    assert.equal(h.c.state().derived.skills[0].level, status === 'CONFIRMED' ? 2 : 1);
-    assert.equal(h.c.state().derived.skillPoint, status === 'CONFIRMED' ? 1 : 2);
+    assert.equal(h.c.state().derived.skills[0].level, 2, 'pushed authoritative skill must survive even a refusal');
+    assert.equal(h.c.state().derived.skillPoint, 1, 'already-pushed authoritative points must not receive a duplicate refund');
     assert.equal(h.bus.pending().length, 0); assert.equal(h.timers.size, 0); assert.equal(skill.button.disabled, false);
   });
 }
@@ -201,6 +201,32 @@ test('world-map shared cancellation releases its outer push observer as well as 
   h.c.CommandTracking.cancelAll(); await flush();
   assert.equal(h.c.worldWaiters.size, 0, 'outer state waiter must not survive cancellation of shared command observer');
   assert.equal(h.bus.pending().length, 0); assert.ok(await caught);
+});
+
+test('review skill authoritative points/level, including same-value push, are never refunded or overwritten on refusal', async () => {
+  for (const points of [2, 3]) {
+    const h = harness(), skill = h.skill(), id = accept(h); await flush();
+    h.c.push({ skillPoint: points, skills: [{ id: 1, level: 7 }, { id: 2, level: 5 }] });
+    h.deliver(id, 'REJECTED', { reasonCode: 'DENIED' }); await skill.done;
+    assert.equal(h.c.state().derived.skillPoint, points); assert.equal(h.c.state().derived.skills[0].level, 7);
+  }
+});
+
+test('review CONFIRMED before lost HTTP response never downgrades the terminal success notice', async () => {
+  const h = harness(), skill = h.skill(), id = h.requests[0].body.commandId;
+  h.deliver(id, 'CONFIRMED'); await skill.done;
+  h.requests[0].reject(new Error('connection lost')); await flush();
+  assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點'); assert.equal(h.bus.pending().length, 0);
+});
+
+test('review UNKNOWN_CLOSED stat closes observation without reverting optimism, newer authoritative stat state retires its projection', async () => {
+  const h = harness(), done = h.c.add('str'), id = accept(h); await flush();
+  h.deliver(id, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }); await flush();
+  assert.equal(h.bus.pending().length, 0); assert.equal((await done).accepted, false);
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2, 'unknown closure is not rejection');
+  h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
+  assert.equal(h.c.pendingIntents(), 0); assert.equal(h.requests.length, 1);
 });
 
 test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
