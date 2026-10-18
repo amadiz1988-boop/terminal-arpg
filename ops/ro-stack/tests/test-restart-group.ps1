@@ -106,6 +106,29 @@ public static class FakeChar {
     Require (-not (Test-CharCommandLine -CommandLine $null -ExePath $exe)) 'NULL_ACCEPTED'
   }
 
+  # Every named argument restart-group.ps1 passes to a lib or local function must be a declared parameter of it
+  # (a simple function silently drops unknown -Name values into $args; 10/18 rehearsal: Start-Map passed -ExpectedPath).
+  Assert-Case 'tool-call-parameters-bind' {
+    $defs=@{}
+    foreach($f in @('char-lifecycle.lib.ps1','restart-map.lib.ps1','restart-group.ps1')){
+      $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $here $f),[ref]$null,[ref]$null)
+      foreach($fn in $ast.FindAll({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst]},$true)){
+        $ps=if($fn.Body.ParamBlock){$fn.Body.ParamBlock.Parameters}else{$fn.Parameters}
+        $defs[$fn.Name]=@($ps|ForEach-Object{$_.Name.VariablePath.UserPath})
+      }
+    }
+    $tool=[Management.Automation.Language.Parser]::ParseFile((Join-Path $here 'restart-group.ps1'),[ref]$null,[ref]$null)
+    $bad=@()
+    foreach($c in $tool.FindAll({param($n)$n -is [Management.Automation.Language.CommandAst]},$true)){
+      $name=$c.GetCommandName();if(-not $name -or -not $defs.ContainsKey($name)){continue}
+      foreach($e in $c.CommandElements|Where-Object {$_ -is [Management.Automation.Language.CommandParameterAst]}){
+        $hits=@($defs[$name]|Where-Object {$_ -like ($e.ParameterName+'*')})
+        if($hits.Count -ne 1 -and $defs[$name] -notcontains $e.ParameterName){$bad+="$name -$($e.ParameterName)"}
+      }
+    }
+    Require ($bad.Count -eq 0) ('UNBOUND_PARAMETERS:'+($bad -join ';'))
+  }
+
   # A same-named process at another path (stand-in for the production char on this machine).
   $otherPort=Get-FreePort;Set-Mode $other $otherPort 'ok'
   $decoy=Start-Process -FilePath $otherExe -WorkingDirectory $other -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $other 'o.log') -RedirectStandardError (Join-Path $other 'e.log')
