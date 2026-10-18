@@ -5,6 +5,11 @@
 const verdicts = new WeakMap();
 
 export const ADMISSION_REFUSED = 'refused';
+// A refusal decided by a check of the request body alone (format, id validity): the same body is refused the same way by
+// any copy, so a resend may be answered "refused" with no lookup. It reaches the wire as 'refused'. A refusal that depends
+// on memory state (rate, capacity, cache, session, per-character cap, world) must use ADMISSION_REFUSED: that is a claim
+// about this attempt only, settled for a resend by the durable lookup, which can never prove "refused" (see item-action-admission).
+export const ADMISSION_INVALID = 'invalid';
 // A verified, empty durable lookup: the first copy of a marked resend was never stored.
 export const NO_STORED_COMMAND = Symbol('NO_STORED_COMMAND');
 
@@ -16,7 +21,8 @@ export function stampAdmission(target, verdict) {
   return target;
 }
 export function admissionVerdict(target) {
-  return (target && typeof target === 'object' ? verdicts.get(target) ?? target.admission : undefined) || undefined;
+  const verdict = (target && typeof target === 'object' ? verdicts.get(target) ?? target.admission : undefined) || undefined;
+  return verdict === ADMISSION_INVALID ? ADMISSION_REFUSED : verdict;
 }
 
 // Only at the HTTP edge of a command route. Opt-in (W2 fix12): the field exists only where a site proved that the main

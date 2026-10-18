@@ -979,7 +979,8 @@ async function readPersistentLifeDiary(account, charId) {
 }
 
 class HttpError extends Error {
-  // admission: 'refused' only where the throw site knows nothing was stored (W2 fix11; see command-admission-mark.mjs).
+  // admission: 'refused' only where the throw site knows nothing was stored (W2 fix11; see command-admission-mark.mjs);
+  // 'invalid' = refused by a check of the request body alone (fix13): the only mark a resend may trust without a lookup.
   constructor(statusCode, message, retryAfter = 0, publicCode = '', admission = '') {
     super(message);
     this.statusCode = statusCode;
@@ -7339,7 +7340,7 @@ async function queueItemAction(account, input) {
       (!Number.isInteger(binId) || binId < 0) &&
       !hasIndexIdentity)
   )
-    throw new HttpError(400, '無效的道具操作', 0, '', 'refused');
+    throw new HttpError(400, '無效的道具操作', 0, '', 'invalid');
   const id = instanceId(account.accountId),
     // For SERVER_AGENT characters the authoritative snapshot (and therefore the
     // authoritative inventory identity) comes from the read model, not from
@@ -10630,7 +10631,7 @@ async function handleDashboardRequest(request, response) {
     // viewerId, not game state: a new tab reports it before its stream takes over, and the stream only renews it.
     if (account?.characterId && mutationMethods.has(request.method ?? 'GET') && url.pathname !== '/api/web-presence' &&
         !stateSseBroker.canWrite(Number(account.characterId), request.headers['x-state-token']))
-      return (response.admissionVerdict = 'refused', json(response, 409, { error: 'state_session_taken', code: 'state_session_taken' }));
+      return (response.admissionVerdict = request.headers['x-command-resend'] === '1' ? undefined : 'refused', json(response, 409, { error: 'state_session_taken', code: 'state_session_taken' }));
     const dispatch = async () => {
       let reply;
       const json = (_response, status, data, headers = {}) => (reply = { status, data, headers });
@@ -11815,7 +11816,7 @@ async function handleDashboardRequest(request, response) {
       // W2 fix12 m2: an unknown stat is a function of the body alone. Decide it before the world read, so a marked
       // resend of it costs 0 SQL and carries the proof that nothing was stored.
       if (!baseStats.has(String(body.stat ?? '').toLowerCase()))
-        throw new HttpError(400, '無效的能力值', 0, '', 'refused');
+        throw new HttpError(400, '無效的能力值', 0, '', 'invalid');
       const statPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(statPointCharId) && statPointCharId > 0) {
         // Controller-specific routing: a SERVER_AGENT character MUST use the
@@ -11877,7 +11878,7 @@ async function handleDashboardRequest(request, response) {
       {
         const numericSkillId = Number(body.skillId);
         if (!Number.isSafeInteger(numericSkillId) || numericSkillId <= 0 || numericSkillId > 65535)
-          throw new HttpError(400, '無效的技能', 0, '', 'refused');
+          throw new HttpError(400, '無效的技能', 0, '', 'invalid');
       }
       const skillPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(skillPointCharId) && skillPointCharId > 0) {

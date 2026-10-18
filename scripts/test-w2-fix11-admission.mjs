@@ -71,11 +71,11 @@ test('pre-INSERT 503 from the admission store itself is refused', async () => {
     { code: 'ITEM_ACTION_ADMISSION_CAPACITY', admission: 'refused' });
 });
 
-test('m2: a memory validation refusal of a marked resend that proves nothing was stored costs 0 SQL and is a definite refusal', async () => {
+test('m2: a body-only refusal of a marked resend costs 0 SQL and is a definite refusal (fix13: only "invalid" marks)', async () => {
   for (const status of [400, 409, 422]) {
     let reads = 0;
     const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return null; } });
-    const proven = async () => { throw new HttpError(status, 'refused', 0, '', 'refused'); };
+    const proven = async () => { throw new HttpError(status, 'refused', 0, '', 'invalid'); };
     const error = await submit(account, body(), proven, '/api/status-point', { resend: true }).then(() => null, e => e);
     assert.equal(error.statusCode, status); assert.equal(reads, 0, `${status}: nothing was consulted, so nothing needs recovering`);
     assert.equal(verdict(error), 'refused', String(status));
@@ -109,12 +109,12 @@ test('a world refusal of a marked resend recovers the stored command (one read)'
   assert.equal(reads, 1);
 });
 
-test('m7: a verified empty lookup means nothing was stored, whatever the status: refused', async () => {
+test('m7 (fix13): a verified empty lookup proves nothing, whatever the status: unknown (the first copy may still be in flight)', async () => {
   for (const status of [409, 503]) {
     const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => replayModule.NO_STORED_COMMAND });
     const error = await submit(account, body(), worldRefusal(status), '/api/item-action', { resend: true }).then(() => null, e => e);
     assert.equal(error.statusCode, status);
-    assert.equal(verdict(error), 'refused', String(status));
+    assert.equal(verdict(error), 'unknown', String(status));
   }
 });
 
@@ -130,7 +130,7 @@ test('m7: a refusal returned as a reply (not thrown) gets the same verdicts with
   const original = { status: 409, data: { code: 'GACHA_INVENTORY_STALE' } };
   const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => replayModule.NO_STORED_COMMAND });
   const reply = await submit(account, body(), async () => { noteWorldRead(); return original; }, '/api/gacha/draw', { resend: true });
-  assert.equal(reply.status, 409); assert.equal(verdict(reply), 'refused');
+  assert.equal(reply.status, 409); assert.equal(verdict(reply), 'unknown');
   assert.equal(verdict(original), undefined, 'the operation result is shared; stamp a copy');
   const unknown = await createItemActionAdmission({ HttpError, recoverReplay: async () => null })(
     account, body(), async () => { noteWorldRead(); return original; }, '/api/gacha/draw', { resend: true });
@@ -369,5 +369,5 @@ test('a reply that carries the field itself keeps it on a first attempt; a marke
   assert.deepEqual(mark.withAdmission(503, resend.data, verdict(resend)), { error: 'x' });
   const empty = await createItemActionAdmission({ HttpError, recoverReplay: async () => replayModule.NO_STORED_COMMAND })(
     account, body(), async () => { noteWorldRead(); return refusedReply(); }, '/api/status-point', { resend: true });
-  assert.deepEqual(mark.withAdmission(503, empty.data, verdict(empty)), { error: 'x', admission: 'refused' });
+  assert.deepEqual(mark.withAdmission(503, empty.data, verdict(empty)), { error: 'x' }, 'an empty lookup does not turn the claim back on (fix13)');
 });

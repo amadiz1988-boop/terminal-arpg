@@ -171,13 +171,13 @@ test('opt-in: a full DB queue is refused only on a first attempt that has not wr
   assert.equal(await verdictOf({ resend: true }, false), 'unknown', 'a resend may repeat a first copy another process stored');
 });
 
-test('opt-in: a marked resend with a verified empty lookup and no write of its own is refused; a body-only explicit refusal reads nothing', async () => {
+test('opt-in (fix13): a marked resend with a verified empty lookup is unknown, never refused; a body-only "invalid" refusal reads nothing', async () => {
   const empty = createItemActionAdmission({ HttpError, recoverReplay: async () => mark.NO_STORED_COMMAND });
   const lookup = await empty(account, body(), async () => { noteWorldRead(); throw new HttpError(409, 'SELECTION_CHANGED'); }, '/api/item-action', { resend: true }).then(() => null, e => e);
-  assert.equal(mark.admissionVerdict(lookup), 'refused');
+  assert.equal(mark.admissionVerdict(lookup), 'unknown');
   let reads = 0;
   const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return null; } });
-  const bodyOnly = await submit(account, body(), async () => { throw new HttpError(400, '無效的道具操作', 0, '', 'refused'); }, '/api/item-action', { resend: true }).then(() => null, e => e);
+  const bodyOnly = await submit(account, body(), async () => { throw new HttpError(400, '無效的道具操作', 0, '', 'invalid'); }, '/api/item-action', { resend: true }).then(() => null, e => e);
   assert.equal(reads, 0); assert.equal(mark.admissionVerdict(bodyOnly), 'refused');
   const unmarked = await submit(account, body(), async () => { throw new HttpError(400, 'x'); }, '/api/item-action', { resend: true }).then(() => null, e => e);
   assert.equal(reads, 1, 'an unmarked memory refusal of a resend is settled by the durable lookup, not assumed');
@@ -207,7 +207,8 @@ test('every explicit refused mark follows only a read (shape of each site)', () 
   assert.ok((source.match(thrown)?.length ?? 0) >= 2);
   assert.ok(unreadable.length > 0);
   const item = section('async function queueItemAction(', '\nasync function ');
-  for (const text of ['無效的道具操作', '遊戲伺服器尚未同步此道具', '此裝備目前無法穿上', '此裝備目前未穿戴', '此道具無法使用', '卡片或裝備狀態不符'])
+  assert.match(item, /HttpError\(400, '無效的道具操作', 0, '', 'invalid'\)/);
+  for (const text of ['遊戲伺服器尚未同步此道具', '此裝備目前無法穿上', '此裝備目前未穿戴', '此道具無法使用', '卡片或裝備狀態不符'])
     assert.match(item, new RegExp(`HttpError\\(400, '${text}', 0, '', 'refused'\\)`), text);
   assert.match(item, /HttpError\(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED', 0, '', 'refused'\)/);
   assert.match(item, /HttpError\(400, equipRestriction, 0, '', 'refused'\)/);
@@ -225,9 +226,9 @@ test('every explicit refused mark follows only a read (gacha: before the ownersh
 });
 
 // ---- m2: body-only validation is decided before the world read ------------------------------------------------------
-test('m2: an invalid stat / skill id is refused (explicit, 0 SQL on a resend) before the controller status read', () => {
-  for (const [route, check] of [['/api/status-point', /if \(!baseStats\.has\(String\(body\.stat \?\? ''\)\.toLowerCase\(\)\)\)\s*throw new HttpError\(400, '無效的能力值', 0, '', 'refused'\)/],
-    ['/api/skill-point', /if \(!Number\.isSafeInteger\(numericSkillId\) \|\| numericSkillId <= 0 \|\| numericSkillId > 65535\)\s*throw new HttpError\(400, '無效的技能', 0, '', 'refused'\)/]]) {
+test('m2: an invalid stat / skill id is refused ("invalid" = body-only, 0 SQL on a resend) before the controller status read', () => {
+  for (const [route, check] of [['/api/status-point', /if \(!baseStats\.has\(String\(body\.stat \?\? ''\)\.toLowerCase\(\)\)\)\s*throw new HttpError\(400, '無效的能力值', 0, '', 'invalid'\)/],
+    ['/api/skill-point', /if \(!Number\.isSafeInteger\(numericSkillId\) \|\| numericSkillId <= 0 \|\| numericSkillId > 65535\)\s*throw new HttpError\(400, '無效的技能', 0, '', 'invalid'\)/]]) {
     const at = source.indexOf(`if (url.pathname === '${route}' && request.method === 'POST') {`);
     assert.ok(at >= 0, route);
     const upToRead = source.slice(at, source.indexOf('readCharacterControllerStatus(', at));
@@ -246,7 +247,7 @@ test('B1: a catch-all error that carries the field is not a claim either (no HTT
 // ---- refusals decided at the edge before any route runs --------------------------------------------------------------
 test('edge guards that run before any route (cross-site, another tab holds the character) say refused', () => {
   assert.match(source, /if \(!mutationOriginAllowed\(request\)\)\s*return \(response\.admissionVerdict = 'refused', json\(response, 403, \{ error: '拒絕跨站操作' \}\)\);/);
-  assert.match(source, /!stateSseBroker\.canWrite\(Number\(account\.characterId\), request\.headers\['x-state-token'\]\)\)\s*return \(response\.admissionVerdict = 'refused', json\(response, 409, \{ error: 'state_session_taken', code: 'state_session_taken' \}\)\);/);
+  assert.match(source, /!stateSseBroker\.canWrite\(Number\(account\.characterId\), request\.headers\['x-state-token'\]\)\)\s*return \(response\.admissionVerdict = request\.headers\['x-command-resend'\] === '1' \? undefined : 'refused', json\(response, 409, \{ error: 'state_session_taken', code: 'state_session_taken' \}\)\);/);
 });
 
 test('edge guards: json() turns the verdict into the field on a command route only', async () => {

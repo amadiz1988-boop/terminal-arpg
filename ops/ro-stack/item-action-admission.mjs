@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { requestIntent, withRequestIntent } from './command-request-intent.mjs';
-import { NO_STORED_COMMAND, stampAdmission } from './command-admission-mark.mjs';
+import { ADMISSION_INVALID, NO_STORED_COMMAND, stampAdmission } from './command-admission-mark.mjs';
 import { databaseQueueFull } from './dashboard-query-monitor.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -20,9 +20,11 @@ const stable = value => Array.isArray(value) ? value.map(stable)
 //   - once this request has written (intent.wrote), no mark survives, and a full DB queue is "unknown".
 // Marked resend (the client never saw the first answer):
 //   - 409 idempotency_conflict and 429 (cap) say nothing about the first copy: unknown, no lookup.
-//   - an explicit refusal that consulted no SQL and no live read is a function of the body alone: refused, 0 SQL.
-//   - any other HTTP refusal (and any 5xx): one durable lookup (stored -> return it; verified empty and this request
-//     wrote nothing -> refused; cannot verify or lookup failed -> unknown).
+//   - a refusal marked 'invalid' (a check of the request body alone) that consulted no SQL and no live read: refused, 0 SQL.
+//     A mark that depends on memory state (rate, capacity, cache, session, world) is a claim about this attempt only.
+//   - any other HTTP refusal (and any 5xx): one durable lookup (stored -> return it; otherwise unknown). An empty lookup is
+//     NOT proof: the first copy may be in flight between its world read and its INSERT (fix13, DECISIONS "fix12 風險 2 裁定").
+//     The definite answer for that case is the abandon terminal (I-54, W2-F).
 //   - a failure that is not an HTTP answer, or a full DB queue: unknown, no lookup.
 const refusalCode = error => error?.reasonCode ?? error?.code ?? error?.message;
 
@@ -38,9 +40,9 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
   // Only then may a refusal by the changed world be answered from the durable first acceptance,
   // with one read (DECISIONS 2026-10-18 W2 SQL boundary). First attempts and memory-only refusals pay no SQL.
   return async (account, input, operation = queueItemAction, namespace = '/api/item-action', options = {}) => {
-    if (!account?.characterId) throw new HttpError(409, 'character_required', 0, '', 'refused');
+    if (!account?.characterId) throw new HttpError(409, 'character_required', 0, '', options.resend ? '' : 'refused'); // the session, not the body: no claim on a resend
     const body = JSON.parse(JSON.stringify(input ?? {}));
-    if (!uuid.test(String(body.commandId))) throw new HttpError(422, 'invalid_command_id', 0, '', 'refused');
+    if (!uuid.test(String(body.commandId))) throw new HttpError(422, 'invalid_command_id', 0, '', 'invalid');
     body.commandId = body.commandId.toLowerCase();
     const owner = `${Number(account.accountId)}:${Number(account.characterId)}`;
     const hash = createHash('sha256').update(namespace + '\0' + JSON.stringify(stable(body))).digest('hex');
@@ -76,16 +78,16 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
     const intent = requestIntent(account, body, namespace);
     entry.promise = Promise.resolve().then(() => withRequestIntent(intent, async () => {
       // refuse(verdict) re-throws the thrown refusal / returns a stamped copy of the replied one; undefined = keep the site's own field.
-      const judge = async (status, code, explicit, refuse) => {
+      const judge = async (status, code, bodyOnly, refuse) => {
         const wrote = intent.wrote;
         if (!options.resend) return refuse(wrote ? 'unknown' : undefined);
         if (code === 'idempotency_conflict' || status === 429) return refuse('unknown');
-        if (explicit && !wrote && !intent.worldRead) return refuse('refused');
+        if (bodyOnly && !wrote && !intent.worldRead) return refuse('refused');
         let stored = null;
         // A failing lookup must not hide the real refusal; only a payload conflict outranks it.
         try { stored = await recoverReplay(account, body, namespace); }
         catch (error) { if ((error?.statusCode ?? error?.status) === 409) throw error; return refuse('unknown'); }
-        if (stored === NO_STORED_COMMAND) return refuse(wrote ? 'unknown' : 'refused');
+        if (stored === NO_STORED_COMMAND) return refuse('unknown');
         return stored ?? refuse('unknown');
       };
       let reply;
@@ -94,11 +96,11 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
         if (databaseQueueFull(error)) throw stampAdmission(error, intent.wrote || options.resend ? 'unknown' : 'refused');
         const status = error?.statusCode ?? error?.status;
         if (!(status >= 400 && status < 600)) throw stampAdmission(error, 'unknown');
-        return judge(status, refusalCode(error), error?.admission === 'refused', verdict => { if (verdict) stampAdmission(error, verdict); throw error; });
+        return judge(status, refusalCode(error), error?.admission === ADMISSION_INVALID, verdict => { if (verdict) stampAdmission(error, verdict); throw error; });
       }
       if (!(reply?.status >= 400 && reply.status < 600)) return reply;
       // A reply may carry the field itself (a route that refused before writing); the verdict of a marked resend outranks it.
-      return judge(reply.status, reply.data?.code, reply.data?.admission === 'refused', verdict => {
+      return judge(reply.status, reply.data?.code, false, verdict => {
         if (!verdict) return reply;
         const { admission: _first, ...data } = reply.data ?? {};
         return stampAdmission({ ...reply, data }, verdict);
