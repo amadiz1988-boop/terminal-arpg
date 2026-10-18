@@ -10246,7 +10246,6 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
-    response.playerCommandRoute = isPlayerCommandRoute(url.pathname, request.method);
     if (petRouteDisabled(url.pathname)) return json(response, 403, petsDisabledBody);
     if (await discordRouteHandler(url, request, response)) return;
     if (await googleRouteHandler(url, request, response)) return;
@@ -10259,6 +10258,8 @@ async function handleDashboardRequest(request, response) {
         !isAdminSurfaceHost(request) && !adminActorFromRequest(request)) {
       return json(response, 403, { error: 'admin_auth_required' });
     }
+    // W2 fix11: from here on a failed command POST says in one field whether it was refused before anything was stored.
+    response.playerCommandRoute = isPlayerCommandRoute(url.pathname, request.method);
     if (!url.pathname.startsWith('/api/')) {
       if (await serveFile(url.pathname, response, request)) return;
       return json(response, 404, { error: 'not_found' });
