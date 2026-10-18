@@ -1,0 +1,68 @@
+// G8L-211 fix6 M1/m1: real bus, deterministic deadlines; no Native/DB/runtime.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {waitPastDeadline, waitJoinPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
+import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
+import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+const read = n => readFileSync(new URL('../ops/ro-stack/dashboard/' + n, import.meta.url), 'utf8');
+const flush = async () => { for (let n=0;n<8;n++) await new Promise(setImmediate); };
+function harness() {
+  const timers = new Map(); let serial=0;
+  const ctx = {AbortController, console, setTimeout, clearTimeout}; ctx.globalThis=ctx;
+  runInNewContext(read('state-delta.js'),ctx);
+  const bus=ctx.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const id=++serial;timers.set(id,{fn,ms});return id;},clearTimer:id=>timers.delete(id)});
+  const fire=ms=>{for(const [id,t] of [...timers]) if(t.ms===ms){timers.delete(id);t.fn();}};
+  return {bus,timers,fire};
+}
+const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
+const id='623e4567-e89b-42d3-a456-426614174000';
+const row=(status,reasonCode=null)=>({commandId:id,charId:7,action:'auction_order_cancel',status,reasonCode});
+for(const join of [false,true]) test(`m1 ${join?'join':'row'}: abort after deadline releases observer without any later push`,async()=>{
+  const h=harness(), stop=new AbortController();let deadlines=0;
+  const options={charId:7,timeoutMs:25,signal:stop.signal,onDeadline:()=>deadlines++};
+  const pending=join?waitJoinPastDeadline(h.bus,id,()=>false,options):waitPastDeadline(h.bus,id,options);
+  await flush();h.fire(25);await flush();
+  assert.equal(deadlines,1);assert.ok(h.bus.pending().includes(id));
+  stop.abort();await flush();
+  assert.equal(h.bus.pending().length,0,'scope abort must unwatch without a command arriving');
+  assert.equal(await pending,null);assert.equal(h.timers.size,0);
+});
+for(const [status,reason,expected] of [['REJECTED','AUCTION_NOT_FOUND','REJECTED'],['CANCELLED','AUCTION_RESULT_UNKNOWN','CLOSED']])
+ test(`M1 auction: deadline then UNCERTAIN then ${status} settles original command and clears pending`,async()=>{
+  const h=harness();globalThis.StateDelta={commands:h.bus};const calls=[],updates=[];
+  const snapshot={accountId:8,charId:7,revision:10,consistent:true,map:'g8l_hub',mail:[],attachments:[],items:{}};
+  const client=createAuctionClient({storage:storage(),uuid:()=>id,update:v=>updates.push(v),fetcher:async(url,opts)=>{
+    calls.push([url,opts?.method??'GET']);return {ok:true,json:async()=>opts?.method==='POST'?{command:row('QUEUED')}:snapshot};
+  }});
+  await client.refresh();let done=false;const sent=client.command('auction_order_cancel',{orderId:5});sent.then(()=>done=true);
+  await flush();h.fire(30000);await flush();
+  assert.equal(done,false,'deadline is not completion');
+  assert.equal(updates.at(-1)?.state,'CHECKING','deadline must stop the spinner with Chinese checking feedback');
+  h.bus.deliver({command:row('ACCEPTED','AUCTION_RESULT_UNKNOWN')});await flush();
+  assert.equal(done,false,'UNCERTAIN is not terminal');assert.ok(h.bus.pending().includes(id));
+  h.bus.deliver({command:row(status,reason)});
+  assert.equal((await sent).state,expected);assert.equal(client.pending,null);
+  assert.equal(calls.filter(([,m])=>m==='POST').length,1);
+  assert.equal(calls.filter(([,m])=>m==='GET').length,1,'no deadline/UNCERTAIN readback');
+  assert.equal(h.bus.pending().length,0);
+ });
+test('m1 service: detach after 90s removes indefinite join immediately, retaining original persisted intent',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};const saved=storage(),calls=[],states=[];
+ const session=new ServiceEntrySession({storage:saved,newId:()=>id,update:s=>states.push(s),request:async(path,opts)=>{
+   calls.push(path);if(path.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:10,agentMode:'PERSISTENT_IDLE'}};
+   if(opts?.method==='POST')return {command:{...row('QUEUED'),action:'service_enter'}};throw Error('unexpected read');
+ }});
+ const entered=session.enter('KAFRA',7,async()=> 'ended');await flush();h.fire(90000);await flush();
+ assert.equal(session.state,'CHECKING');session.detach();await flush();
+ assert.equal(h.bus.pending().length,0,'detach must cancel a join even when no old character pushes again');
+ assert.equal(await entered,false);assert.equal(states.at(-1),'CHECKING');
+ assert.equal(JSON.parse(saved.getItem('service-entry-pending-7')).commandId,id);
+ assert.equal(calls.length,2);
+});
+test('one continuation implementation: classic and ESM delegate to CommandTracking, with no raw consumer waits',()=>{
+ assert.match(read('command-wait.mjs'),/command-tracking\.js/);
+ assert.match(read('state-delta-commands.js'),/CommandTracking\.pastDeadline/);
+ assert.doesNotMatch(read('auction-client.mjs'),/\bwaitForCommand\(/);
+});
