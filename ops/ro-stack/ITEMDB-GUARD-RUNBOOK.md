@@ -1,6 +1,6 @@
 # I-41 item_db 守門安裝與回退
 
-> 狀態：**未開放執行**。本分支只有核心元件與測試進度；V3 入口、人工動作及 T1～T38 尚未完成。下列是 v7 §8.1 的操作規格，不代表現有 `restart-map.ps1` 已支援列出的動作。不得用本草稿安裝正式機。正式操作只能由中控另外授權；本 worker 不部署、不寫 CONTROL_LOG、不讀正式 conf。
+> 狀態：**PR A 程式與離線測試已齊，仍未開放正式機執行**。V3 入口（restart-map、map-launcher、ro-stack）、人工動作與備份／回退腳本 `ops\ro-stack\itemdb-guard-install.ps1` 都已在分支內並通過 fixture 測試；下列「啟用閘門」中的隔離 runtime 驗收、真排程與停機差量測、Native N1 對接尚未做，所以仍不得安裝正式機。正式操作只能由中控另外授權；撰寫與測試這些程式的 worker 不部署、不寫 CONTROL_LOG、不讀正式 conf、不在正式路徑執行 `itemdb-guard-install.ps1`。
 
 依據：`E:/codex-task-data/g211-deploy-itemdb-guard/r7/DESIGN.md` §0、§3.3、§4.5～4.6、§8.1。完成前不可跳過下列啟用閘門。
 
@@ -19,8 +19,8 @@
 
 | 步驟 | 動作與必要結果 | 不符時 |
 |---|---|---|
-| IN-0 | 備份正式 `ops\ro-stack\` 的 `map-launcher.ps1`、`restart-map.ps1`、`restart-map.lib.ps1`、`ro-stack.ps1`、`demo-watchdog.ps1`、`map-console.lib.ps1` 至 `.local\ro-stack\rollback\pr-a-<receipt>\`。`rollback-manifest.json` 記六檔的來源及備份 SHA256；必須逐一相等。 | 停止，不進 IN-1。 |
-| IN-1a | 舊 map 保持執行。先放 V3 相容 lib、restart-map 與所有新 helper：`rathena-conf.lib.ps1`、`slot-identity.lib.ps1`、`itemdb-guard.lib.ps1`、`itemdb-guard-state.lib.ps1`、`itemdb-guard-launch.lib.ps1`、`restart-map.lib.ps1`、`restart-map.ps1`；與核准檔清單逐一核 hash。 | 不停止舊 map；走 RB。 |
+| IN-0 | 中控執行 `powershell -NoProfile -File ops\ro-stack\itemdb-guard-install.ps1 -Action backup -ProductionRoot <正式根> -Receipt <receipt>`（`-ProductionRoot` 沒有預設值，必須明寫）。它把 `ops\ro-stack\` 的 `map-launcher.ps1`、`restart-map.ps1`、`restart-map.lib.ps1`、`ro-stack.ps1`、`demo-watchdog.ps1`、`map-console.lib.ps1` 複製到 `.local\ro-stack\rollback\pr-a-<receipt>\`，並寫 `rollback-manifest.json`（六檔 SHA256、位元組數、當時 launcher 合約）；預期輸出 `BACKUP_OK n=6`。receipt 只能用一次（`BACKUP_EXISTS`）；缺任何來源檔 `BACKUP_SOURCE_MISSING:<檔>` 且不建立資料夾。接著 `-Action verify-backup` 預期 `BACKUP_VERIFY_OK n=6`。 | 停止，不進 IN-1。 |
+| IN-1a | 舊 map 保持執行。先放 V3 相容 lib、restart-map 與所有新 helper（V2 都不載入）：`io-failure.lib.ps1`、`rathena-conf.lib.ps1`、`slot-identity.lib.ps1`、`itemdb-guard-state.lib.ps1`、`itemdb-guard-launch.lib.ps1`、`itemdb-guard-ledger.lib.ps1`、`itemdb-guard-ticket.lib.ps1`、`itemdb-guard-register.lib.ps1`、`itemdb-guard.lib.ps1`、`restart-map-itemdb.lib.ps1`、`restart-map-admin.lib.ps1`、`restart-map.lib.ps1`（V3，向下相容）、`restart-map.ps1`（V3）、`itemdb-guard-install.ps1`；與核准檔清單逐一核 hash。`itemdb-health.lib.ps1`、`runtime-guard.ps1`、`deploy-211\verify.ps1`、`deploy-55.ps1`、`rollback-55.ps1`、`deploy\scope.mjs` 要等 IN-2 登記完成後才放（它們在沒有 policy／登記時會把 dry run 判成 `PROD_ITEMDB_NOT_HEALTHY`）。 | 不停止舊 map；走 RB。 |
 | IN-1b | `RM -Action production-marker-install -Reason "PR A install" -ApprovedBy <核准人>`；預期 `PRODUCTION_MARKER_CREATED`，固定位置 `C:\ProgramData\GhostIsland\production-slot.json`。此時 V2 launcher、policy 不存在也必須能安裝。唯讀 `icacls` 核對 Everyone R、Administrators F、SYSTEM F，無繼承項。 | 停止並保存原因；不得手改或刪標記降低身分。 |
 | IN-1c | `RM -Action itemdb-policy-install` 加原因與核准人；預期 `POLICY_INSTALLED`。再 Q1：三入口 STRICT/PRODUCTION、相同根、marker=OK、baseline_writes=ALLOWED。此時 launcher/ro-stack 身分由路徑推算。 | 不符合便走 RB。 |
 | IN-1d | IN-3 前 V3 restart/preflight 必須因 V2 launcher 回 `MAP_LAUNCHER_VERSION_MISMATCH`，舊 PID 不變；開機/手動 V2 launcher 加相容 lib 仍維持原行為。 | 安裝驗證失敗，禁止繼續。 |
@@ -28,14 +28,14 @@
 | IN-3 | 按中控核准流程整組換 V3 launcher、ro-stack、watchdog。分別執行 launcher `-IdentityOnly`、ro-stack `itemdb-identity`：STRICT/PRODUCTION、marker=OK、exit 0；Q1 三入口一致。這些唯讀動作不得建目錄、寫 state、拿鎖或查 DB。 | 立即 RB，不能靠重啟修身分。 |
 | IN-4 | 受控 `RM -Action restart`（不換資料）；receipt ready=true、Q1 chain=REGISTERED、lastlaunch verdict=PASS、ticket_id 等於該次票。核對 lastlaunch 生效時 launcher 已關閉全部 guard handles。 | 按下方分類處理；V3 擋住且無法就地修則 RB。 |
 
-IN-1a 明列新拆出的相依 helper，不能只照早期設計表複製兩個新 lib。新 helper 本身不改 V2 行為，V2 不載入它們。
+IN-1a 明列新拆出的相依 helper，不能只照早期設計表複製兩個新 lib。新 helper 本身不改 V2 行為，V2 不載入它們。`itemdb-guard.lib.ps1` 載入同目錄其餘守門 lib；少放任何一個，V3 入口會在載入時失敗而不是靜默放行。
 
 ## 回退 RB-1～RB-7（整組回 V2）
 
 1. **RB-1**：中控記錄回退核准。排程 `GhostIslandRO-CanonicalMap` 必須 Ready；lifecycle.lock 不存在，或已確認持有程序退出。仍被持有時不得刪鎖、強殺他人的程序或觸發排程。
-2. **RB-2**：重算 IN-0 六個備份 hash，全部等於 rollback-manifest；不等就停，不拿別處檔案頂替。
-3. **RB-3**：六檔一起換回，逐檔核 hash。尤其 launcher 與 restart-map.lib 合約必須同版。新 helper 留著即可；V2 不載入。不刪守門資料、標記、稽核或 guard lock。
-4. **RB-4**：launcher 合約必須恰有一行 `MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2`，排程 action 路徑與 principal 等檢查維持有效。
+2. **RB-2**：`itemdb-guard-install.ps1 -Action verify-backup -ProductionRoot <正式根> -Receipt <receipt>`；重算 IN-0 六個備份 hash，全部等於 rollback-manifest（`BACKUP_VERIFY_OK n=6`）；不等 `ROLLBACK_BACKUP_MISMATCH:<檔>` 就停，不拿別處檔案頂替。manifest 記的 launcher 合約不是 V2（備份是 V3 之後才做的）→ `ROLLBACK_BACKUP_NOT_V2`，不能當回退目標。
+3. **RB-3**：`itemdb-guard-install.ps1 -Action rollback -ProductionRoot <正式根> -Receipt <receipt>` 一次做 RB-1（排程必須 Ready：`ROLLBACK_TASK_NOT_READY:<狀態>`；lifecycle.lock 被持有：`ROLLBACK_LIFECYCLE_HELD`，不刪鎖）、RB-2、六檔一起換回並逐檔核 hash（`ROLLBACK_FILES_OK n=6`）。尤其 launcher 與 restart-map.lib 合約必須同版。新 helper 留著即可；V2 不載入。不刪守門資料、標記、稽核或 guard lock。
+4. **RB-4**：腳本結尾核 launcher 合約恰有一行 `MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2`（輸出 `LAUNCHER_CONTRACT=V2`），並寫 `rollback-done-<guid>.json`（備份路徑、六檔 hash）；排程 action 路徑與 principal 檢查維持有效。
 5. **RB-5**：按下方 S 啟動。預期 MAP_READY、health exit 0。仍失敗交中控，不再反覆重試。
 6. **RB-6**：保留 policy、registration、pending、lastlaunch、audit、marker 等狀態，供後續重新安裝查驗；V2 不讀它們。**回退期間不准換 item_db**；PR B 已部署時僅剩 N1 保護。
 7. **RB-7**：中控記錄備份路徑、六檔 hash、map PID、receipt 與 audit_head_sha256/seq；修好 V3 後重新從 IN-0 開始。

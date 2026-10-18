@@ -117,3 +117,18 @@
     Expect-Error 'MAP_TASK_BUSY_BEFORE_TRIGGER' {Invoke-Entry};Check-Cleanup
     Require (-not $mock.ignoredStarts -and $mock.startCount -eq 0) 'the busy task was triggered anyway'
   }
+  Assert-Case 'v3-libraries-keep-the-v2-launcher-working-unchanged (T37 1)' {
+    # IN-1 state: V3 libraries are in place but the launcher is still V2. It must behave exactly as before.
+    Reset-Entry;$mock.mode='launcher'
+    $v2=Join-Path $root 'ops\ro-stack\map-launcher.v2.ps1'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures\pr-a-v2\map-launcher.ps1') -Destination $v2 -Force
+    Require ([IO.File]::ReadAllText($v2) -match 'G8L231_SINGLE_CHILD_CONSOLE_V2') 'fixture is not the V2 launcher'
+    $stateFilesBefore=@(Get-ChildItem -LiteralPath $runtime -File|ForEach-Object Name)
+    $output=& $v2 -ReadyTimeoutMilliseconds 1000
+    Require (($output -join '') -like '*MAP_READY*') 'V2 launcher did not reach ready with V3 libraries'
+    $state=Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json
+    Require ($state.processes.Count -eq 3 -and ($state.processes|Where-Object name -eq 'map').id -eq 9002 -and $null -eq ($state.processes|Where-Object name -eq 'map').itemdb_ok) 'V2 launcher state shape changed'
+    $created=@(Get-ChildItem -LiteralPath $runtime -File|ForEach-Object Name|Where-Object {$stateFilesBefore -notcontains $_})
+    Require (@($created|Where-Object {$_ -like 'itemdb-*' -or $_ -like 'map-launch-ticket*'}).Count -eq 0) ('V2 launcher wrote guard files: '+($created -join ','))
+    Remove-Item -LiteralPath $v2
+  }
