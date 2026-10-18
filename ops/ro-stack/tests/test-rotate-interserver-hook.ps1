@@ -225,7 +225,7 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   $knownValues.Add($v2)
   $eBackup = [IO.Path]::Combine($backups, 'G8L211-i46-rotate\RG-I46-E')
   Check 'E-restore-fail-hold-nothing-started' ($g.r.result -eq 'FAIL' -and $g.r.map_left_stopped -eq $true -and (Get-HookExit $g 'while_stopped') -eq '4' -and $g.r.hook_hold -eq 'while_stopped' -and $g.r.next_step -eq 'STOPPED_HOOK_HOLD_ESCALATE' -and (Get-HookStatus $g 'char_gate_failed') -eq '' -and -not $g.r.steps.Contains('start_char_1') -and $g.hook.state -eq 'RESTORE_FAILED' -and -not (Test-Alive 'char') -and -not (Test-Alive 'map') -and -not $g.r.steps.Contains('start_map'))
-  Check 'E-backup-kept' ([IO.File]::Exists([IO.Path]::Combine($eBackup, 'prev\.localo-stack\secrets.json')) -and [IO.File]::Exists([IO.Path]::Combine($eBackup, 'prev\login-account.sql')) -and @(Get-ChildItem -LiteralPath $eBackup -File -Recurse).Count -ge 4)
+  Check 'E-backup-kept' ([IO.File]::Exists([IO.Path]::Combine($eBackup, 'prev\.local\ro-stack\secrets.json')) -and [IO.File]::Exists([IO.Path]::Combine($eBackup, 'prev\login-account.sql')) -and @(Get-ChildItem -LiteralPath $eBackup -File -Recurse).Count -ge 4)
   [void](Invoke-RootSql "DROP TRIGGER IF EXISTS $schema.i46_refuse;")
   # Escalation path (RB-I46): restore from the run's backup with the servers down, then start char and map.
   $r = Invoke-Proc 'powershell.exe' @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ([IO.Path]::Combine([IO.Path]::GetDirectoryName($Hook), 'rotate-interserver.ps1')),
