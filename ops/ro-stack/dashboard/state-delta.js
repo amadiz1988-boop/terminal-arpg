@@ -4,11 +4,10 @@
   const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
 
-  // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes. The server read model
-  // imports this file for the same two functions. Native slot (persistent_agent_notify.hpp item_json, the only writer):
-  // i index, id nameid, n amount and, since Native #67, always eq worn position mask (struct item.equip); rf refine,
-  // at attribute (rAthena: broken flag), b bound type, c cards, o options only when non-zero. Absent means 0 (an older
-  // map omits eq at 0) and a slot object replaces the whole slot, so every derived field is written on each slot.
+  // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes (the server read model imports the
+  // same two functions). Native slot (persistent_agent_notify.hpp item_json): i index, id nameid, n amount, eq worn mask (always,
+  // since Native #67); rf refine, at broken flag, b bound, c cards, o options only when non-zero. Absent means 0 and a slot
+  // object replaces the whole slot, so every derived field is written on each slot.
   const equipSlotBits = [
     [1024, 'costumeHeadTop'], [2048, 'costumeHeadMid'], [4096, 'costumeHeadLow'], [8192, 'costumeGarment'],
     [256, 'headTop'], [512, 'headMid'], [1, 'headLow'], [2, 'rightHand'], [4, 'garment'], [8, 'accessoryRight'],
@@ -26,8 +25,7 @@
       usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'});
     return out;
   }
-  // Catalog facts of an item id (not job dependent) seen in an /api/state body; a full's d:[] empties the bag, so the slots
-  // that follow take them from here and the rows keep their class (reconnect, map change, teleport).
+  // Catalog facts of an item id seen in an /api/state body; a full's d:[] empties the bag, so later slots take them from here.
   const catalogKeys = ['category', 'name', 'aegisName', 'usable', 'equippable', 'mergeable', 'equipTarget', 'slots'];
   const itemCatalog = new Map();
   const nativeSlotKeys = ['i', 'id', 'n', 'eq', 'rf', 'at', 'b', 'c', 'o'];
@@ -42,10 +40,9 @@
     });
   }
 
-  // G8L-211 P-IR-0: the supply overlay of one frame (supplyCycle, supplyPhase), or undefined when the frame leaves it.
-  // The title bar (project) and the server push read model (wing check) both apply it per frame in push order, so
-  // they hold the same supplyPhase: a supply stage pushed while the phase stays AUTO_FARM counts, and an AUTO_FARM/IDLE
-  // phase, or a full without supply, ends it.
+  // G8L-211 P-IR-0: the supply overlay of one frame (supplyCycle, supplyPhase), or undefined when the frame leaves it. The title bar
+  // (project) and the server wing check apply it per frame in push order: a supply stage while the phase stays AUTO_FARM counts;
+  // an AUTO_FARM/IDLE phase, or a full without supply, ends it.
   function supplyOverlay(f, full, previousCycle) {
     let out;
     if (f.supply !== undefined) out = {supplyCycle: f.supply == null ? null : {...previousCycle, ...f.supply},
@@ -140,8 +137,7 @@
       out.equipment = nativeEquipment(f.equip, out.inventory ?? previous?.inventory);
     return out;
   }
-  // 補給中 stays visible at least minMs. The title bar's single writer goes through show();
-  // flash() replays a supply that was missed (cycles.supply grew without a SUPPLY phase).
+  // 補給中 stays visible at least minMs (the title bar's single writer is show()); flash() replays a missed supply.
   function createLabelHold({ minMs = 1500, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, write }) {
     let shown = null, latest = null, holdUntil = 0, timer = null;
     const put = (label) => { if (label != null && label !== shown) { shown = label; write(label); } };
@@ -241,10 +237,9 @@
       }
     }
   }
-  // The `patch` event: only the /api/state fields that changed after a result wake. Whatever Native pushes (the keys the hot
-  // baseline already holds: position, HP/SP, zeny, weight, phase, inventory, equipment) stays Native's; null when nothing is left.
-  // `del` names the fields that disappeared from the re-read body ([key] or [character|derived, key] paths); they are carried as
-  // `removed` and deleted by the merge, minus whatever Native owns.
+  // The `patch` event: only the /api/state fields that changed after a result wake. What Native pushes (position, HP/SP, zeny,
+  // weight, phase, inventory, equipment) stays Native's; null when nothing is left. `del` names fields gone from the re-read body
+  // ([key] or [character|derived, key]); they are carried as `removed` and deleted by the merge, minus whatever Native owns.
   function removedPaths(del, hot) {
     const safe = part => typeof part === 'string' && part !== '__proto__' && part !== 'constructor' && part !== 'prototype';
     if (!Array.isArray(del)) return [];
@@ -396,9 +391,8 @@
           remember(projected); apply(projected, { type, seq: last });
           return 'applied';
         }
-        // RESERVED (Native #55 contract pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta pushed on its
-        // own. TODO(#55): event name and shape are a placeholder. It follows the position freshness rules (acceptsPosition /
-        // positionAt): a sample older than the newest position already shown never moves the character back.
+        // RESERVED (Native #55 pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta; TODO(#55): event name and
+        // shape are a placeholder. Position freshness rules apply (acceptsPosition / positionAt): an older sample never moves it back.
         if (type === 'position') {
           if (epoch === null || cid === null || Number(data.characterId) !== Number(cid)) return 'ignored';
           if (!Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y))) return 'ignored';
@@ -446,14 +440,11 @@
       },
     };
   }
-  // Resubscribe after an explicit degrade (no Native full): the first reopen after a drop is immediate (0..firstMs jitter, so a
-  // Dashboard restart is not hit by every page at once) only if the connection had stayed up for stableMs; one that dropped sooner
-  // (a server or proxy that accepts and drops at once) goes straight to the backoff, so a flapping stream is never retried faster
-  // than the 1 s step. From then on a doubling backoff (base..cap) plus 0..50% jitter, only while the tab is visible; a hidden tab
-  // stops and resumes with a fresh immediate try. A Retry-After is the floor of the wait plus the same 0..50% jitter (the jitter
-  // never goes past capMs). Never polls /api/state. reset() (a full arrived, or the page reconnects at once itself) forgets the
-  // backoff; the first reset() after a drop (or closed()) is when the connection came back. createConnectionLock mirrors the
-  // immediate-try rule for its attempt count.
+  // Resubscribe after an explicit degrade (no Native full): the first reopen is immediate (0..firstMs jitter) only if the connection
+  // stayed up for stableMs, else straight to the backoff (never faster than the 1 s step): doubling base..cap plus 0..50% jitter,
+  // visible tab only; a hidden tab resumes with a fresh immediate try. Retry-After is the floor of the wait (jitter never past capMs).
+  // Never polls /api/state. reset() (a full arrived) forgets the backoff; the first reset() after a drop (or closed()) is the
+  // connection coming back. createConnectionLock mirrors the immediate-try rule for its attempt count.
   function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, firstMs = 100, baseMs = 1000, capMs = 30_000, stableMs = 10_000 }) {
     let attempt = 0, timer = null, paused = false, retryAt = 0, down = false, upAt = -Infinity;
     const arm = () => {
@@ -494,10 +485,9 @@
       waiting: () => timer !== null || paused,
     };
   }
-  // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again. Tracks the current
-  // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
-  // `down`/`upAt` mirror createResubscriber (which is told the same events: lost() with start() or closed(), restored()/resume()
-  // with reset()), so the count knows whether the try scheduled after a drop is the uncounted immediate one.
+  // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again, with the
+  // 1-based reconnect attempt number for the lock text; no full within deadlineMs of the drop -> onTimeout() (login page).
+  // `down`/`upAt` mirror createResubscriber, so the count knows whether the try after a drop is the uncounted immediate one.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
     let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity;
     const arm = () => {
@@ -552,8 +542,7 @@
     (root.__stateLatency ??= []).push({ type, wireMs: receivedAt - sent, applyMs: Date.now() - receivedAt });
     if (root.__stateLatency.length > 200) root.__stateLatency.shift();
   }
-  // A live stream waiting for a Native baseline has its own deadline, separate
-  // from dropped-connection backoff. Repeated degraded events never extend it.
+  // A live stream waiting for a Native baseline has its own deadline; repeated degraded events never extend it.
   function createFullWait({ onWaiting, onTimeout, setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000 }) {
     let timer = null, deadline = 0, waitingStream = null;
     const expire = () => { clearTimer(timer); timer = null; const stream = waitingStream; waitingStream = null; onTimeout(stream); };
@@ -572,9 +561,8 @@
       cancel() { clearTimer(timer); timer = null; waitingStream = null; },
     };
   }
-  // One active web connection per character: `token` names this window's connection (kept across
-  // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
-  // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
+  // One active web connection per character: `token` names this window's connection (kept across reconnects, renewed by
+  // takeOver()); once the server says `taken` the window stops streaming until the player presses 「在這裡繼續」.
   function createStreamSession(newToken) {
     let token = null, opened = false, taken = false, generation = 0, rejection = false, degraded = false, legacy = false;
     return {
@@ -597,10 +585,10 @@
     };
   }
 
-  // Command results pushed on the state stream (`command` events of this page's commands); controllers wait here, never poll:
-  // wait() resolves with the first row satisfying `until` (default terminal), a row pushed before wait() included, or null at
-  // timeoutMs (one-shot timer; null: none). No reads. W2-B (合約 v0.4 §1.1, §1.4, §9.1): only status + reasonCode classify (rule
-  // A1); a copy of dashboard/command-outcome.mjs (a classic script cannot import it), parity asserted by test-command-bus-rank.
+  // Command results pushed on the state stream (`command` events); controllers wait here, never poll: wait() resolves with the first
+  // row satisfying `until` (default terminal; an earlier row counts) or null at timeoutMs (one-shot timer; null: none). No reads.
+  // W2-B (合約 v0.4 §1.1, §1.4, §9.1): only status + reasonCode classify (rule A1); a copy of dashboard/command-outcome.mjs
+  // (a classic script cannot import it), parity asserted by test-command-bus-rank.
   const TERMINAL_COMMAND = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
   const PROGRESS_REASONS = new Set(['GACHA_EXECUTING', 'STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING', 'AUCTION_SAVE_PENDING']);
   const UNCERTAIN_REASONS = new Set(['SERVICE_ENTRY_RESULT_UNKNOWN', 'MERCHANT_RESULT_UNKNOWN', 'REFINE_RESULT_UNKNOWN',
