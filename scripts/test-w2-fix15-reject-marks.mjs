@@ -17,6 +17,7 @@ import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { normalizeGachaIntent, prepareGachaIntent, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
+import { createLiveStatusView, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -188,8 +189,11 @@ function manual({ stepCommand = () => null, teleportThrows = null, controller = 
       throw Object.assign(new Error('command_not_found'), { statusCode: 404 });
     },
     readCharacterControllerStatus: async () => controller ?? { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'prontera' } },
-    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE' }),
+    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, map: 'prontera', runtimePhase: 'IDLE' }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
+    // W2 fix23 (review22 M-1): the position the teleport uses is the same-revision live row's, turned into a view by this production helper
+    liveStatusViewOf: runInNewContext(section('function liveStatusViewOf(', '\nasync function readPersistentAgentLiveStatusView(') + '\nliveStatusViewOf',
+      { createLiveStatusView, withDashboardSupplyPhase, pendingRelocations, Number, LIVE_STATUS_MAX_AGE_MS: 5000 }),
     waitForResetCommand: async () => ({ status: 'CONFIRMED' }), queueOwnershipCommand: async () => ({ commandId: id() }),
     queuePlayerWorldMapTeleport: async () => { throw teleportThrows(); },
     // fix17: the read-only refusals run before the fence; nothing here refuses, so these tests still exercise the post-fence claim
