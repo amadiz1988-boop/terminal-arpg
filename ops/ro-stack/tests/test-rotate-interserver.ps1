@@ -3,7 +3,7 @@
 # nor any new value (nor any bare 22-hex token, nor the DB password) appears in stdout, stderr, receipts or logs.
 # Also: rotate/restore refuse while this runtime's char/map run (path-scoped); a hung DB step (step limit) or a slow
 # run (overall deadline) is cut and restored; restore puts back every place it can; stale temp files are removed;
-# the default policy keys cannot be replaced by a parameter. Prints counts and case names only. Skips (exit 0) when no test DB credentials are given.
+# the default policy keys cannot be replaced by a parameter; a waiting UPDATE is ended by the server (not left queued); the temp file carries the target's ACL. Prints counts and case names only. Skips (exit 0) when no test DB credentials are given.
 # Usage: powershell -NoProfile -File test-rotate-interserver.ps1 -DbPort 3308 -RootSecretsFile <json with dbRootPassword>
 [CmdletBinding()]
 param(
@@ -112,6 +112,30 @@ try {
   # Fake servers: a sleeper compiled to this runtime's exact char/map paths and to a same-named exe elsewhere.
   Add-Type -TypeDefinition 'public static class I46Sleeper { public static void Main() { System.Threading.Thread.Sleep(600000); } }' -OutputAssembly $fakeChar -OutputType ConsoleApplication
   [IO.File]::Copy($fakeChar, $fakeMap); [IO.File]::Copy($fakeChar, $otherChar)
+  Add-Type -TypeDefinition @'
+using System.Collections.Generic; using System.IO; using System.Security.AccessControl; using System.Security.Principal; using System.Threading;
+public class I46AclWatcher {
+  readonly string path; volatile bool stop; Thread t; readonly List<string> seen = new List<string>();
+  public I46AclWatcher(string p) { path = p; }
+  public void Start() { t = new Thread(Loop); t.IsBackground = true; t.Start(); }
+  public void Stop() { stop = true; if (t != null) t.Join(5000); }
+  public string[] Snapshot() { lock (seen) { return seen.ToArray(); } }
+  void Loop() {
+    while (!stop) {
+      try {
+        if (File.Exists(path)) {
+          FileSecurity a = File.GetAccessControl(path, AccessControlSections.Access);
+          List<string> sids = new List<string>();
+          foreach (FileSystemAccessRule r in a.GetAccessRules(true, true, typeof(SecurityIdentifier))) { string v = r.IdentityReference.Value; if (!sids.Contains(v)) sids.Add(v); }
+          sids.Sort();
+          lock (seen) { if (seen.Count < 500) seen.Add(a.AreAccessRulesProtected + ":" + string.Join(",", sids.ToArray())); }
+        }
+      } catch { }
+      Thread.Sleep(0);
+    }
+  }
+}
+'@
   [IO.File]::WriteAllText($charConf, $charText, $utf8)
   [IO.File]::WriteAllText($mapConf, $mapText, $utf8)
   [IO.File]::WriteAllText($secrets, $secretsText, $utf8)
@@ -131,6 +155,10 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   Check 'static-no-content-cmdlets' (-not ($source -match '(?i)\b(Set-Content|Add-Content|Out-File|Start-Transcript|Write-Host)\b'))
   Check 'static-no-password-argument' (-not ($source -match '(?i)--password' -or $source -cmatch '[''"]-p[''"]|\s-p\$'))
   Check 'static-child-env-only' ($source -match 'EnvironmentVariables\[.MYSQL_PWD.\]' -and -not ($source -match '\$env:MYSQL_PWD\s*='))
+
+  # The PowerShell 7 refusal can only run where pwsh exists (2b); this static guard keeps the edition check, and its place
+  # before any logging-policy / secret read, from being dropped on machines without pwsh.
+  Check 'static-edition-check-first' ($source -match "(?s)PSEdition -ne 'Desktop'\) \{ Stop-Refused 'EDITION_NOT_DESKTOP' \}.{0,200}Test-LoggingPolicy\)")
 
   # 1. check passes on a consistent fixture.
   $r = Invoke-Rotate 'check'
@@ -219,6 +247,34 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
     Check 'deadline-restores' ($r.code -eq 3 -and (Get-Status $r) -eq 'ROTATE_FAILED_RESTORED' -and (Get-CheckValue $r 'FAILED_ERROR') -eq 'DEADLINE_EXCEEDED' -and $r.seconds -lt 20 -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
   } finally { [void](Invoke-RootSql "DROP TRIGGER IF EXISTS $schema.i46_hang;") }
 
+  # 7d2. the account's row is locked by someone else: the server's own lock-wait/statement limit must end the waiting UPDATE
+  # (killing only the client leaves it queued in the server, where it could commit late once the lock is released).
+  $bpsi = New-Object Diagnostics.ProcessStartInfo
+  $bpsi.FileName = $client
+  $bpsi.Arguments = "--ssl=OFF --protocol=tcp -h 127.0.0.1 -P $DbPort -u root -N --batch"
+  $bpsi.UseShellExecute = $false; $bpsi.CreateNoWindow = $true
+  $bpsi.RedirectStandardInput = $true; $bpsi.RedirectStandardOutput = $true; $bpsi.RedirectStandardError = $true
+  $bpsi.EnvironmentVariables['MYSQL_PWD'] = $rootPw
+  $blocker = [Diagnostics.Process]::Start($bpsi)
+  try {
+    [void]$blocker.StandardOutput.ReadToEndAsync(); [void]$blocker.StandardError.ReadToEndAsync()
+    $blocker.StandardInput.Write("START TRANSACTION; SELECT 1 FROM $schema.login WHERE account_id=1 FOR UPDATE; DO SLEEP(120);")
+    $blocker.StandardInput.Close()
+    $lockWait = [Diagnostics.Stopwatch]::StartNew()
+    while ([int](Invoke-RootSql "SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_rows_locked>0;") -eq 0 -and $lockWait.Elapsed.TotalSeconds -lt 15) { [Threading.Thread]::Sleep(50) }
+    Check 'row-lock-blocker-ready' ([int](Invoke-RootSql "SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_rows_locked>0;") -ge 1)
+    $r = Invoke-Rotate 'rotate' @('-StepTimeoutSeconds', '3')
+    $stale = [int](Invoke-RootSql "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE USER='$dbUser';")
+    Check 'db-lock-wait-cut-on-server' ($r.code -ne 0 -and (Get-CheckValue $r 'FAILED_STEP') -eq 'db' -and (Get-CheckValue $r 'FAILED_ERROR') -eq 'DB_STEP_TIMEOUT' -and $r.seconds -lt 20 -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Test-NoPending))
+    Check 'no-statement-left-queued-on-server' ($stale -eq 0)
+  } finally {
+    if (-not $blocker.HasExited) { $blocker.Kill(); [void]$blocker.WaitForExit(10000) }
+    $blocker.Dispose()
+  }
+  $lockWait = [Diagnostics.Stopwatch]::StartNew()
+  while ([int](Invoke-RootSql "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE USER='$dbUser' OR (COMMAND='Query' AND INFO LIKE '%SLEEP(120)%' AND ID<>CONNECTION_ID());") -gt 0 -and $lockWait.Elapsed.TotalSeconds -lt 15) { [Threading.Thread]::Sleep(50) }
+  Check 'db-restored-after-lock-test' ((Get-DbMatches $old) -eq 1 -and (Test-SameSnapshot $original (Get-Snapshot)))
+
   # 7e. rotate/restore refuse while this runtime's char or map runs (they would keep the old value in memory).
   $p = Start-Fake $fakeChar
   try { $r = Invoke-Rotate 'rotate' } finally { Stop-Fake $p }
@@ -257,6 +313,34 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   $r = Invoke-Rotate 'check'
   Check 'check-after-restore' ($r.code -eq 0 -and (Get-Status $r) -eq 'CHECK_OK' -and (Get-CheckValue $r 'OLD_VALUE_RETIRED') -eq $false)
 
+  # 10b. the temp file is created with the target's own ACL, not the folder's. File.Replace keeps the target's ACL in the end, so
+  # only the temp file itself shows it: char_conf gets a distinct ACL (protected, this account only) and a 24 MB filler so the
+  # write window is long enough, and a watcher thread reads the temp file's ACL while rotate and restore write it.
+  $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+  [IO.File]::AppendAllText($charConf, ('pad ' + ('x' * 1000000) + "`r`n") * 24, $utf8)
+  $onlyMe = New-Object Security.AccessControl.FileSecurity
+  $onlyMe.SetAccessRuleProtection($true, $false)
+  $onlyMe.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($me, 'FullControl', 'Allow')))
+  [IO.File]::SetAccessControl($charConf, $onlyMe)
+  $padded = Get-Snapshot
+  $firstBackupRoot = $backupRoot
+  $backupRoot = $firstBackupRoot + '-acl'
+  $watcher = New-Object I46AclWatcher($charConf + '.i46.pending')
+  try {
+    $r = Invoke-Rotate 'backup'
+    Check 'acl-scenario-backup' ($r.code -eq 0 -and (Get-Status $r) -eq 'BACKUP_OK')
+    $watcher.Start()
+    $r = Invoke-Rotate 'rotate'
+    $new2 = Get-ConfPass $charConf
+    $knownValues.Add($new2)
+    Check 'rotate-padded-ok' ($r.code -eq 0 -and (Get-Status $r) -eq 'ROTATE_OK' -and $new2 -match '^[0-9a-f]{22}$' -and $new2 -ne $old)
+    $r = Invoke-Rotate 'restore'
+    Check 'acl-scenario-restore-ok' ($r.code -eq 0 -and (Get-Status $r) -eq 'RESTORE_OK' -and (Test-SameSnapshot $padded (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
+  } finally { $watcher.Stop(); $backupRoot = $firstBackupRoot }
+  $aclSeen = @($watcher.Snapshot())
+  [Console]::Out.WriteLine("ACLWATCH samples=$($aclSeen.Count) distinct=$(@($aclSeen | Select-Object -Unique).Count)")
+  Check 'temp-file-has-target-acl' ($aclSeen.Count -gt 0 -and @($aclSeen | Where-Object { $_ -ne "True:$($me.Value)" }).Count -eq 0)
+
   # 11. leak scan: stdout, stderr, receipts and every file outside the backup and the fake runtime files.
   $scanFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -ne '.exe' -and
       -not $_.FullName.StartsWith($backupRoot, [StringComparison]::OrdinalIgnoreCase) -and
@@ -272,7 +356,7 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   $receiptCount = @(Get-ChildItem -LiteralPath $receipts -File -Filter '*.json').Count
   [Console]::Out.WriteLine("SCAN texts=$($texts.Count) files=$($scanFiles.Count) receipts=$receiptCount value_hits=$hits hex22_tokens=$tokens")
   Check 'receipts-written' ($receiptCount -ge 10)
-  Check 'leak-scan-zero' ($knownValues.Count -eq 3 -and $knownValues[2] -match '^[0-9a-f]{22}$' -and $knownValues[2] -ne $knownValues[0] -and $hits -eq 0 -and $tokens -eq 0)
+  Check 'leak-scan-zero' ($knownValues.Count -eq 4 -and $knownValues[2] -match '^[0-9a-f]{22}$' -and $knownValues[2] -ne $knownValues[0] -and $hits -eq 0 -and $tokens -eq 0)
 } catch {
   $failures.Add('EXCEPTION ' + ($_.Exception.Message -replace '[0-9a-f]{22}', '<hex22>'))
 } finally {
