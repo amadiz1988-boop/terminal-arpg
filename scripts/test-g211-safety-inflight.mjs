@@ -221,6 +221,26 @@ test('fix6 m2：HP 已追上而 SP 變成另一錯值，只記仍錯的那一格
   } finally { h.close(); }
 });
 
+test('fix6 lifecycle：只有 pending 時掛一個 observer；確認與最後 viewer close 即時卸載', async () => {
+  const h = rig();
+  const base = h.relay.listeners.size;
+  try {
+    await sample100(h);
+    assert.equal(h.relay.listeners.size, base + 1, 'pending 共用一個觀察者');
+    h.now.t = T + 279;
+    h.transport.emit(delta(196, { sp: [80, 200] }));
+    h.now.t = T + 1_000;
+    await h.broker.tick();
+    assert.equal(h.relay.listeners.size, base, '確認完立即卸載');
+    h.now.t = T + 5_000;
+    h.db.updatedAt = dbTime(h.now.t - 31);
+    await h.broker.tick();
+    assert.equal(h.relay.listeners.size, base + 1, '下一輪重掛但不累積');
+    h.close();
+    assert.equal(h.relay.listeners.size, base, 'close 當下卸載，不等下一個事件或 timer');
+  } finally { h.close(); }
+});
+
 test('fix6 m2：最後 viewer 離開後即使錯值變了也不留 pending、不讀 DB、不記漏', async () => {
   const h = rig();
   try {
