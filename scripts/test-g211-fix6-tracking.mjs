@@ -61,6 +61,17 @@ test('m1 service: detach after 90s removes indefinite join immediately, retainin
  assert.equal(JSON.parse(saved.getItem('service-entry-pending-7')).commandId,id);
  assert.equal(calls.length,2);
 });
+test('auction: scope ends while POST is in flight; its late response cannot clear persisted intent or update old view',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};const saved=storage(),updates=[];let resolvePost;
+ const snapshot={accountId:8,charId:7,revision:10,consistent:true,map:'g8l_hub',mail:[],attachments:[],items:{}};
+ const client=createAuctionClient({storage:saved,uuid:()=>id,update:v=>updates.push(v),fetcher:async(url,opts)=>{
+   if(opts?.method==='POST')return new Promise(resolve=>{resolvePost=resolve;});
+   return {ok:true,json:async()=>snapshot};
+ }});
+ await client.refresh();const sent=client.command('auction_order_cancel',{orderId:5});await flush();
+ globalThis.CommandTracking.cancelAll();resolvePost({ok:true,json:async()=>({command:row('REJECTED','AUCTION_NOT_FOUND')})});
+ assert.equal(await sent,null);assert.equal(client.pending.commandId,id);assert.equal(updates.length,0);
+});
 test('one continuation implementation: classic and ESM delegate to CommandTracking, with no raw consumer waits',()=>{
  assert.match(read('command-wait.mjs'),/command-tracking\.js/);
  assert.match(read('state-delta-commands.js'),/CommandTracking\.pastDeadline/);
