@@ -12,6 +12,9 @@ import { kafraSnapshot } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
+import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
+import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
+import '../ops/ro-stack/dashboard/state-delta.js';
 import { readGachaEntry, gachaHubLive } from '../ops/ro-stack/gacha-media.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { createGachaClient, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemReadback } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
@@ -304,9 +307,15 @@ test('client settles CONFIRMED redeem, keeps ACCEPTED/UNCERTAIN pending without 
   const downgraded = { ...mk('REJECTED', 'GACHA_POLICY_PENDING', {
     ...redeemReceipt('ACCEPTED'), status: 'REJECTED', outcome: 'REJECTED', reason: 'GACHA_POLICY_PENDING', mutated: false, currencyDelta: 0,
   }), confirmedAt: '2026-10-15T00:00:00+08:00' };
-  assert.equal(c.settle(downgraded, account.accountId), false);
+  // v0.4.1: UNCERTAIN < terminal REJECTED, not a downgrade. A malformed mutated refusal still cannot close it.
+  assert.equal(c.settle({...downgraded, receipt: {...downgraded.receipt, mutated: true}}, account.accountId), false);
+  assert.equal(c.settle(downgraded, account.accountId), true);
+  assert.equal(c.pending, null);
   assert.equal(sent.length, 1);
-  assert.equal(c.settle(mk('CONFIRMED', 'OK', { ...redeemReceipt('CONFIRMED'), mutated: null }), account.accountId), false);
+  // Separate CONFIRMED fixture: seed the original pending intent again, without another HTTP request.
+  saved.set('ghost-island.gacha.pending.v1', JSON.stringify({charId: entry.charId, operation: 'redeem', body}));
+  const confirmedClient = createGachaClient({storage});
+  assert.equal(confirmedClient.settle(mk('CONFIRMED', 'OK', { ...redeemReceipt('CONFIRMED'), mutated: null }), account.accountId), false);
   const receipt = { ...redeemReceipt('CONFIRMED'), currencyDelta: 2, currencyAfter: 12, inventoryGenerationAfter: 10,
     picklog: [{ itemId: 4001, amount: -2, type: 'N' }, { itemId: 60000, amount: 2, type: 'N' }],
     redeem: { ...redeemReceipt('CONFIRMED').redeem, amount: 2, sourceAmountAfter: 4,
@@ -315,12 +324,12 @@ test('client settles CONFIRMED redeem, keeps ACCEPTED/UNCERTAIN pending without 
   const snapshot = { consistent: true, accountId: account.accountId, charId: account.characterId, revision: 77,
     inventoryGeneration: 10, storageGeneration: 35, inventory: [{ itemId: 60000, amount: 12 }],
     storage: [{ itemId: 4001, amount: 4, storageIndex: 12, itemIdentity: ident }] };
-  assert.equal(c.settle(command, account.accountId), false);
+  assert.equal(confirmedClient.settle(command, account.accountId), false);
   for (const bad of [{ ...snapshot, accountId: 1 }, { ...snapshot, storageGeneration: 34 },
     { ...snapshot, inventoryGeneration: 9 }, { ...snapshot, storage: [{ ...snapshot.storage[0], amount: 6 }] },
-    { ...snapshot, inventory: [{ itemId: 60000, amount: 13 }] }]) assert.equal(c.settle(command, account.accountId, bad), false);
-  assert.equal(c.settle(command, account.accountId, snapshot), true);
-  assert.equal(c.pending, null);
+    { ...snapshot, inventory: [{ itemId: 60000, amount: 13 }] }]) assert.equal(confirmedClient.settle(command, account.accountId, bad), false);
+  assert.equal(confirmedClient.settle(command, account.accountId, snapshot), true);
+  assert.equal(confirmedClient.pending, null);
 });
 
 test('redeem readback confirms an emptied source slot while an identical card remains in another slot', () => {
@@ -401,11 +410,12 @@ function appHarness(client, liveEntry) {
   };
   return runInNewContext(`(() => {
     let busy = false, revealOpen = false, transactionMessage = '';
+    ${part('let liveScope', 'async function refreshEntry(')}
     ${part('const canTransact =', 'const save =')}
     ${part('async function settleLive(', 'function renderPages()')}
     return { liveTransaction, queryPending, pendingControls, canTransact, message: () => transactionMessage };
-  })()`, { LIVE: true, liveEntry, client, redeemSnapshot: null, Object, JSON, setTimeout, gachaHub: { onHub: () => true },
-    refreshEntry: async () => {}, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) });
+  })()`, { LIVE: true, liveEntry, client, redeemSnapshot: null, Object, JSON, setTimeout, gachaHub: { onHub: () => true, recovery: () => null }, page: 'gacha', AbortController, addEventListener() {}, commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT, waitPastDeadline, commandResults: () => null, StateDelta: globalThis.StateDelta,
+    refreshEntry: async () => true, renderPages() {}, el: (tag, cls, text) => ({ tag, text }) });
 }
 const pageEntry = () => ({ available: true, accountId: account.accountId, charId: account.characterId,
   native: { revision: 7, inventory: [], admission: { service_gacha_draw: true } } });
@@ -426,13 +436,13 @@ function noticeHarness(entry, machineIndex = 0) {
   const page = runInNewContext(`(() => {
     let liveEntry = entry, transactionMessage = '', busy = false, showNotice = false;
     let selectedRedeem = 'storage:3', redeemAmount = 1;
-    const gachaHub = { onHub: () => liveEntry ? liveEntry.onHub === true : null };
+    const gachaHub = { onHub: () => liveEntry ? liveEntry.onHub === true : null, recovery: () => null };
     ${part('const closedReason =', 'const save =')}
     ${part('function renderGacha()', "document.querySelectorAll('#pages button')").replace('function renderExchangeIOS(', 'function realRenderExchangeIOS(')}
     return { renderGacha, renderExchange, setEntry: value => { liveEntry = value; },
       setMessage: value => { transactionMessage = value; } };
   })()`, { LIVE: true, entry, client, machineIndex, el: node, $: () => root, playFilm() {}, pendingControls() {},
-    machineKeys: () => ['refine', 'head_top_a'], SRC: {}, GACHA_POLICY, Number, Object,
+    StateDelta: globalThis.StateDelta, machineKeys: () => ['refine', 'head_top_a'], SRC: {}, GACHA_POLICY, Number, Object,
     pools: { machines: { refine: { label: '精鍊' }, head_top_a: { label: '頭上服飾' } } },
     gods: { machines: [{}, {}] }, exchange: { scene: {} }, redeemSnapshot: {}, cardCatalog: {},
     gachaRedeemChoices: () => [{ source: 'storage', tier: 'NORMAL', row: { storageIndex: 3, itemId: 4001, amount: 2 } }],
@@ -469,7 +479,7 @@ test('unavailable API entries render server reasons and keep both operations clo
     for (const render of [page.renderGacha, page.renderExchange]) {
       render(); assert.ok(page.hints().at(-1));
       assert.ok(page.buttons().every(b => b.disabled === true));
-      if (entry.onHub) assert.ok(page.hints().at(-1).includes(reason));
+      if (entry.onHub) { assert.ok(page.hints().at(-1).includes(globalThis.StateDelta.automationReasonText(reason))); assert.ok(!page.hints().at(-1).includes(reason)); }
       else assert.equal(page.hints().at(-1), '請先前往世界樹');
     }
   }
@@ -488,7 +498,7 @@ test('costume lock text follows the selected Native quote and clears after unloc
   Object.assign(quote, { available: false, admission: { '1': false, '10': false }, reason: 'GACHA_COSTUME_LOCKED' });
   entry.native.decisionSource = 'historical costume-locked wording';
   const page = noticeHarness(entry, 1);
-  page.renderGacha(); assert.ok(page.hints()[0].includes('GACHA_COSTUME_LOCKED'));
+  page.renderGacha(); assert.equal(page.hints()[0], '抽取暫時無法使用（這次操作沒有完成，請稍後再試）');
   assert.ok(page.buttons().every(b => b.disabled));
   Object.assign(quote, { available: true, admission: { '1': true, '10': true } });
   page.renderGacha(); assert.deepEqual(page.hints(), ['']);
@@ -512,7 +522,7 @@ test('refused draw admission with null entry.reason shows the quote reason and i
   page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足（需要 7）');
   delete entry.native.machines.refine.reason; page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足（需要 70）');
   entry.native.machines.refine.prices = {}; page.renderGacha(); assert.equal(page.hints()[0], '轉蛋代幣不足');
-  entry.native.machines.refine.tenReason = 'GACHA_COSTUME_LOCKED'; page.renderGacha(); assert.equal(page.hints()[0], '抽取暫時無法使用（GACHA_COSTUME_LOCKED）');
+  entry.native.machines.refine.tenReason = 'GACHA_COSTUME_LOCKED'; page.renderGacha(); assert.equal(page.hints()[0], '抽取暫時無法使用（這次操作沒有完成，請稍後再試）');
   page.renderExchange(); assert.equal(page.hints().at(-1), '');
 });
 test('pending transactions and missing quotes use their own status instead of a preparation notice', async () => {
@@ -595,14 +605,15 @@ function batchHarness({ snapshots, outcomes }) {
   const sent = [], reveals = [];
   let snapIdx = 0;
   const ctx = { LIVE: true, liveEntry: { available: true, accountId: 1, charId: 2, native: { admission: { service_gacha_redeem: true } } },
-    client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes, gachaHub: { onHub: () => true },
-    refreshEntry: async () => { ctx.redeemSnapshot = snapshots[Math.min(snapIdx++, snapshots.length - 1)]; },
+    client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes, gachaHub: { onHub: () => true, recovery: () => null }, page: 'exchange', AbortController, addEventListener() {},
+    refreshEntry: async () => { ctx.redeemSnapshot = snapshots[Math.min(snapIdx++, snapshots.length - 1)]; return true; },
     gachaRedeemChoices: (snap) => snap.rows.map(row => ({ source: row.source, tier: 'NORMAL', row: Object.assign(row, { [row.source === 'storage' ? 'storageIndex' : 'inventoryIndex']: row.idx }) })),
     gachaRedeemPayload: (snap, c, amount) => { if (!snap.rows.includes(c.row) || amount > c.row.amount) throw Error('GACHA_SELECTION_STALE'); return { itemId: c.row.itemId, idx: c.row.idx, amount }; },
     GachaReveal: function (o) { reveals.push(o); this.show = () => {}; }, renderPages() { ctx.renderCount = (ctx.renderCount || 0) + 1; }, el: (tag, cls, text) => ({ tag, text }) };
   const src = appSource.slice(a, b).replace(/async function liveTransaction\(operation, payload\) \{[\s\S]*?\r?\n\}\r?\n(?=\/\/ G8L-171)/,
     'async function liveTransaction(operation, payload) { sent.push(payload); const o = outcomes[sent.length - 1]; if (!o.ok && o.msg) transactionMessage = o.msg; return o; }\n');
   const page = runInNewContext(`(() => { let busy = false, revealOpen = false, transactionMessage = '';
+    ${appSource.slice(appSource.indexOf('let liveScope'), appSource.indexOf('async function refreshEntry('))}
     ${appSource.slice(appSource.indexOf('const canTransact ='), appSource.indexOf('const save ='))}
     ${src}
     return { redeemBatch, message: () => transactionMessage, setMessage: v => { transactionMessage = v; } }; })()`, ctx);
@@ -640,8 +651,8 @@ test('multi-select exchange catches a failed slot re-read and reports it instead
   let reads = 0; const realRefresh = h.ctx.refreshEntry;
   h.ctx.refreshEntry = async () => { if (++reads === 2) throw Error('KAFRA_READ_FAILED'); return realRefresh(); };
   const r = await h.page.redeemBatch([{ source: 'inventory', itemId: 4001, itemIdentity: idA, amount: 3 }, { source: 'storage', itemId: 4054, itemIdentity: idB, amount: 1 }]);
-  assert.equal(r.done, 1); assert.equal(r.coins, 3); assert.match(r.stopped, /KAFRA_READ_FAILED/);
-  assert.match(h.page.message(), /已完成 1／2 筆.*KAFRA_READ_FAILED/);
+  assert.equal(r.done, 1); assert.equal(r.coins, 3); assert.equal(r.stopped, '讀取卡片失敗，請稍後手動確認');
+  assert.match(h.page.message(), /已完成 1／2 筆.*讀取卡片失敗，請稍後手動確認/);
   assert.equal(h.reveals.length, 1); assert.ok(h.renders() > 0);
 });
 test('multi-select stop reason comes from the failing command, not a stale message', async () => {

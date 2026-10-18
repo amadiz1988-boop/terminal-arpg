@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {createGachaHub} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import {createGachaHub, createGachaClient} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
@@ -39,8 +39,8 @@ function rig({status = 'QUEUED', reasonCode = null} = {}) {
     $: () => ({}), gachaHub: createGachaHub({read: async () => {}})};
   // Execute production controller functions as-is, not a reimplementation. New scope code is included when present.
   const scopeStart = app.indexOf('let liveScope');
-  const scope = scopeStart < 0 ? '' : app.slice(scopeStart, app.indexOf('async function refreshEntry()', scopeStart));
-  runInNewContext(scope + '\n' + part('async function refreshEntry()', 'function renderPages()') + '\n' + part('const closedReason =', 'const canTransact =') + '\nthis.closedReason = closedReason;', ctx);
+  const scope = scopeStart < 0 ? '' : app.slice(scopeStart, app.indexOf('async function refreshEntry(', scopeStart));
+  runInNewContext(scope + '\n' + part('async function refreshEntry(', 'function renderPages()') + '\n' + part('const closedReason =', 'const canTransact =') + '\nthis.closedReason = closedReason;', ctx);
   return {ctx, client, bus, timers, requests, reveals, renderings, buttons, listeners,
     fire() {for (const [id, {fn}] of [...timers]) {timers.delete(id); fn();}},
     push(status, reasonCode = null) {bus.deliver({command: {...row, status, reasonCode, receipt: {operation: 'GACHA_DRAW', reason: reasonCode, request: {machineId: 'refine'}, rewards: [], currencySpent: 5}}});},
@@ -118,6 +118,80 @@ test('scope: changed character discards a readback already in flight, no reveal'
   h.abort(); resolve({ok: true, json: async () => ({charId: 99, accountId: 100, onHub: true})}); await within(run);
   assert.equal(h.ctx.liveEntry.charId, 7, 'departed view cannot adopt late read');
   assert.equal(h.reveals.length, 0); assert.equal(h.client.pending?.charId, 7);
+});
+
+test('scope: a same-character entry returned after leaving is discarded too', async () => {
+  const h = rig(); let resolve;
+  h.ctx.fetch = async () => new Promise(r => {resolve = r;});
+  const run = h.ctx.liveTransaction('draw', {}); await flush(); h.push('CONFIRMED'); await flush();
+  h.abort(); resolve({ok: true, json: async () => ({charId: 7, accountId: 8, onHub: true, available: false})}); await within(run);
+  assert.equal(h.ctx.liveEntry.available, true, 'same character does not make a departed response current');
+  assert.equal(h.reveals.length, 0); assert.ok(h.client.pending);
+});
+
+const redeemPayload = {inventoryGeneration: 1, source: 'inventory', itemId: 4001, amount: 1, inventoryIndex: 2,
+  itemIdentity: {internalId: 1, itemId: 4001, equip: 0, identify: 1, refine: 0, attribute: 0, expireTime: 0, favorite: 0, bound: 0, equipSwitch: 0, enchantGrade: 0, uniqueId: '0', cards: [0,0,0,0], options: Array.from({length: 5}, () => ({id: 0, value: 0, param: 0}))}};
+async function realRig() {
+  const h = rig(); await h.ctx.refreshEntry(); h.requests.length = 0;
+  h.ctx.liveEntry.native.revision = 10; h.ctx.liveEntry.native.admission.service_gacha_redeem = true;
+  const saved = new Map(), storage = {getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k)};
+  const client = createGachaClient({storage, newId: () => 'real-gacha', request: async () => ({ok: true, json: async () => ({command: {commandId: 'real-gacha', charId: 7, expectedRevision: 10, status: 'QUEUED'}})})});
+  h.ctx.client = client;
+  const terminal = (status = 'CONFIRMED') => ({commandId: 'real-gacha', charId: 7, expectedRevision: 10, status,
+    reasonCode: status === 'CONFIRMED' ? null : 'ownership_conflict', resultingRevision: 11, confirmedAt: 1,
+    receipt: {schema: 'g8l125-gacha-receipt/1', commandId: 'real-gacha', requestId: 'real-gacha', operation: 'GACHA_REDEEM',
+      accountId: 8, charId: 7, resultingRevision: 11, status, outcome: status, request: redeemPayload,
+      reason: status === 'CONFIRMED' ? 'OK' : 'ownership_conflict', mutated: status === 'CONFIRMED',
+      currencyBefore: 10, currencyAfter: status === 'CONFIRMED' ? 11 : 10, currencyDelta: status === 'CONFIRMED' ? 1 : 0,
+      inventoryGenerationAfter: 2, redeem: {source: 'inventory', itemId: 4001, amount: 1, sourceIndex: 2, itemIdentity: redeemPayload.itemIdentity,
+        inventoryGenerationBefore: 1, sourceAmountBefore: 2, sourceAmountAfter: 1}}});
+  return {...h, realClient: client, terminal};
+}
+
+test('real client: UNCERTAIN then valid REJECTED clears pending, malformed mutated rejection does not', async () => {
+  const h = await realRig(); const run = h.ctx.liveTransaction('redeem', redeemPayload); await flush();
+  h.bus.deliver({command: {commandId: 'real-gacha', charId: 7, status: 'ACCEPTED', reasonCode: 'GACHA_RESULT_UNKNOWN'}}); await flush();
+  const rejected = h.terminal('REJECTED');
+  assert.equal(h.realClient.settle({...rejected, receipt: {...rejected.receipt, mutated: true}}, 8), false);
+  h.bus.deliver({command: rejected}); await within(run);
+  assert.equal(h.realClient.pending, null); assert.equal(h.ctx.transactionMessage, '伺服器拒絕交易：角色目前由其他控制來源持有');
+  assert.equal(h.requests.length, 0);
+});
+
+for (const projection of ['behind', 'ahead']) test(`real client: late terminal receipt settles with ${projection} projection without old readback/reveal`, async () => {
+  const h = await realRig(); const run = h.ctx.liveTransaction('redeem', redeemPayload); await flush();
+  h.fire(); await flush(); if (projection === 'ahead') h.ctx.liveEntry.native.revision = 99;
+  h.bus.deliver({command: h.terminal()}); await within(run);
+  assert.equal(h.realClient.pending, null, 'valid Native receipt must not wait for an obsolete exact projection');
+  assert.equal(h.requests.length, 0); assert.equal(h.reveals.length, 0);
+});
+
+test('scope: queued arrival read cannot acquire a fresh scope after pagehide', async () => {
+  const h = rig(); const hub = createGachaHub({read: () => h.ctx.refreshEntry()});
+  hub.adopt({onHub: false}); hub.pushed('g8l_hub'); h.abort(); await flush();
+  assert.equal(h.requests.length, 0);
+});
+
+for (const stale of [false, true]) test(`m4: leave/reenter during the previous arrival read (${stale ? 'stale' : 'failed'}) gives manual recovery`, async () => {
+  let finish, reads = 0;
+  const hub = createGachaHub({read: () => {reads++; return new Promise((resolve, reject) => {finish = () => {if (stale) {hub.adopt({onHub: false}); resolve();} else reject(Error('network'));};});}});
+  hub.adopt({onHub: false}); hub.pushed('g8l_hub'); await flush(); hub.pushed('field'); hub.pushed('g8l_hub'); finish(); await flush();
+  assert.equal(reads, 1, 'no automatic retry of an old in-flight read');
+  assert.equal(hub.recovery(), 'error', 'new arrival must not stay in perpetual loading');
+});
+
+test('deadline releases UI busy while retaining the original observer; actual tab click aborts it', async () => {
+  const h = rig(); const run = h.ctx.liveTransaction('draw', {}); await flush(); h.fire(); await flush();
+  assert.equal(h.ctx.busy, false, 'deadline ends spinner, pending still blocks duplicate transaction');
+  const button = {dataset: {page: 'exchange'}}; h.ctx.document = {querySelectorAll: () => [button]};
+  runInNewContext(part("document.querySelectorAll('#pages button').forEach((b) => (b.onclick", '// LIVE reads'), h.ctx);
+  button.onclick(); await within(run); assert.equal(h.bus.pending().length, 0);
+});
+
+test('recovered uncertain draw cannot run old readback or reveal when first lookup is terminal', async () => {
+  const h = rig({status: 'CONFIRMED'}); h.client.pending.uncertain = true;
+  h.ctx.client.readback = async () => ({command: {commandId: 'gacha-6', charId: 7, status: 'CONFIRMED', receipt: {operation: 'GACHA_DRAW', request: {machineId: 'refine'}, rewards: []}}});
+  await h.ctx.queryPending(); assert.equal(h.requests.length, 0); assert.equal(h.reveals.length, 0);
 });
 
 test('scope: page switches and close clean the scoped wait; waitPastDeadline receives AbortSignal', () => {
