@@ -266,7 +266,7 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
   });
   // W2 fix3: confirmItemAction also follows the pushed command row (StateDelta.raceItemCommand, index.html load order). W2 fix5: the
   // confirmed slot goes into the pushed base through GhostIslandItemOptimistic.confirmSlot and is shown through setInventory.
-  for (const file of ['item-optimistic.js', 'state-delta.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
+  for (const file of ['item-optimistic.js', 'state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
   vm.runInContext(['var inventoryItems, lastState, selectedCardBinId, selectedCardItemKey, selectedCardInventoryIndex;',
     'const nonConsumableTravelItemIds = new Set([601, 602]);', constant(client, 'equipmentSlotBits'),
     ...['inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',

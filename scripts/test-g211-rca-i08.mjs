@@ -52,8 +52,11 @@ test('I-08 HTTP error projection exposes blocker and same-request controller onl
   const start = source.lastIndexOf('    return json(\n      response,\n      status,');
   const end = source.indexOf('\n  }\n}', start);
   assert.ok(start > 0 && end > start);
+  const refusalStart = source.indexOf('const PLAYER_REFUSAL_CODES'), refusalEnd = source.indexOf('// END PLAYER_REFUSAL_CODES', refusalStart);
+  assert.ok(refusalStart >= 0 && refusalEnd > refusalStart);
+  const playerRefusalCode = runInNewContext(`${source.slice(refusalStart, refusalEnd)}; playerRefusalCode`, {Set});
   const project = error => runInNewContext(`(() => {${source.slice(start, end)}})()`, {
-    error, response: {}, status: 409, headers: {}, HttpError,
+    error, response: {}, status: 409, headers: {}, HttpError, playerRefusalCode,
     publicErrorMessage: () => 'public', codedErrorBody: () => ({error: 'public'}),
     json: (_response, status, body) => ({status, body}),
   });
@@ -78,8 +81,8 @@ function uiFixture(post) {
     beginLatencyInteraction: () => ({}), completeLatencyInteraction() {}, api: post,
     refresh: () => assert.fail('automation must use its response or push, not reread state'),
   };
-  c.StateDelta = runInNewContext(['state-delta.js', 'state-delta-commands.js'] // index.html order
-    .map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n') + '; StateDelta', {setTimeout, clearTimeout});
+  c.StateDelta = runInNewContext(['state-delta.js', 'command-tracking.js', 'state-delta-commands.js'] // index.html order
+    .map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n') + '; StateDelta', {setTimeout, clearTimeout, AbortController});
   const ui = runInNewContext(`let lastState = {running:false, ownership:null};
     ${extract('syncAutomationControls')}; ${extract('applyAutomationController')};
     async ${extract('act')};

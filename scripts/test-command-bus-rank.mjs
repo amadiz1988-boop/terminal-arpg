@@ -6,9 +6,9 @@ import test from 'node:test';
 import vm from 'node:vm';
 import * as outcome from '../ops/ro-stack/dashboard/command-outcome.mjs';
 
-const context = { setTimeout, clearTimeout };
+const context = { setTimeout, clearTimeout, AbortController };
 context.globalThis = context;
-for (const file of ['state-delta.js', 'state-delta-commands.js']) // index.html order
+for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order
   vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8'), context);
 const StateDelta = context.StateDelta;
 const id = '123e4567-e89b-42d3-a456-426614174000';

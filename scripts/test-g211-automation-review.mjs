@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
-const delta = ['state-delta.js', 'state-delta-commands.js'] // index.html order
+const delta = ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js'] // index.html order
   .map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n');
 const extract = name => {
   const start = app.indexOf(`function ${name}(`);
@@ -14,7 +14,7 @@ const extract = name => {
 function fixture(post = async () => ({})) {
   const nodes = new Map(), timers = new Set();
   const query = key => {if (!nodes.has(key)) nodes.set(key, {textContent: '', disabled: false}); return nodes.get(key);};
-  const c = vm.createContext({console, $: query, lastState: {character: {charId: 7}, running: false, derived: {}},
+  const c = vm.createContext({console, AbortController, $: query, lastState: {character: {charId: 7}, running: false, derived: {}},
     setTimeout(fn) {const timer = {fn}; timers.add(timer); return timer;}, clearTimeout: timer => timers.delete(timer),
     statCommandQueue: [], optimisticItemActions: new Map(), window: {dispatchEvent() {}}, Event: class {},
     document: {activeElement: null}, duration: () => '', taskInProgress: () => false, afkStatusLabel: () => '',

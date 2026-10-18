@@ -20,13 +20,24 @@ test('b1: index.html, app.js and gacha-shell load world-tree-return.mjs with one
 
 test('b3: the job-change page renders CLOSED with the closed text, never as a rejection', () => {
   assert.match(read('job-change-ui.mjs'), /state === 'CLOSED'\) \{ notice\.textContent = String\(detail/);
-  assert.ok(read('job-change-session.mjs').includes("this.update('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED)"));
+  const session = read('job-change-session.mjs');
+  assert.ok(session.includes("notify('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED)"));
+  assert.match(session, /const notify = \(\.\.\.args\) => \{ if \(current\(\)\) this\.update\(\.\.\.args\); \};/);
 });
 
-test('state-delta-commands.js loads once, right after state-delta.js and before app.js (app.js skips a missing replay)', () => {
+test('command-tracking.js and state-delta-commands.js each load once, in classic helper order before app.js', () => {
   const html = read('index.html');
-  const at = (name) => html.indexOf(`src="/${name}?v=`);
-  assert.equal(html.split('src="/state-delta-commands.js?v=').length, 2);
-  assert.ok(at('state-delta.js') >= 0 && at('state-delta.js') < at('state-delta-commands.js') && at('state-delta-commands.js') < at('app.js'));
+  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)];
+  const helpers = ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js', 'app.js'];
+  const positions = helpers.map((name) => {
+    const found = scripts.filter((match) => match[1].split('?')[0] === `/${name}`);
+    assert.equal(found.length, 1, `${name} loads exactly once (including unversioned copies)`);
+    assert.match(found[0][1], new RegExp(`^/${name.replaceAll('.', '\\.')}\\?v=[\\w-]+$`));
+    assert.match(found[0][0], /\sdefer\b/);
+    assert.doesNotMatch(found[0][0], /\b(?:async|type\s*=)/, `${name} must keep classic deferred execution order`);
+    return found[0].index;
+  });
+  assert.ok(positions.every((position, index) => index === 0 || positions[index - 1] < position),
+    'state-delta.js → command-tracking.js → state-delta-commands.js → app.js');
   assert.match(html, /<script src="\/state-delta-commands\.js\?v=[\w-]+" defer><\/script>/);
 });

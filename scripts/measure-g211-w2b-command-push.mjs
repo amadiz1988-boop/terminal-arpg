@@ -15,9 +15,9 @@ import { encodeSseEvent } from '../ops/ro-stack/combat-sse.mjs';
 const args = process.argv.slice(2);
 const ROUNDS = Number(args[args.indexOf('--rounds') + 1]) > 0 ? Number(args[args.indexOf('--rounds') + 1]) : 30;
 const CID = 7, AID = 8;
-const vmContext = { setTimeout, clearTimeout };
+const vmContext = { setTimeout, clearTimeout, AbortController };
 vmContext.globalThis = vmContext;
-for (const file of ['state-delta.js', 'state-delta-commands.js']) // index.html order
+for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order
   runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8'), vmContext);
 const SD = vmContext.StateDelta;
 globalThis.StateDelta = SD; // consumer modules read globalThis.StateDelta.commands
