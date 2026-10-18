@@ -292,6 +292,13 @@ test('refine / card synthesis / job change / unknown action / malformed revision
   }
 });
 
+test('auction: an invalid command request is a refusal (main dropped the stored id for 400/401/403/422)', async () => {
+  const run = ownership({ AUCTION_ACTIONS: { auction_bid: {} }, auctionCommandRequest: () => { throw new Error('AUCTION_FIELD_INVALID'); },
+    ownershipActions: new Set(['auction_bid']) });
+  const error = await ownershipFailure(run, intent('auction_bid'));
+  assert.equal(error.statusCode, 422); assert.equal(error.message, 'AUCTION_FIELD_INVALID'); assert.equal(verdict(error), 'refused');
+});
+
 test('a refusal that follows a write of the same request is not claimed (rollout audit event, stop command, ...)', async () => {
   const run = ownership({ sql: async () => { intentModule.noteWrite(); return ''; }, validateKafraSelection: () => { throw new Error('stale'); } });
   const out = await edge().send(() => run(account, 7, intent('service_storage_deposit')), '/api/ro/agents/7/ownership/commands');
