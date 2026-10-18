@@ -17,6 +17,17 @@
   ],
   "tools": [
     {
+      "id": "g211-fix7-single-get-deadline",
+      "status": "READY",
+      "path": "scripts/test-g211-fix7-gacha-get.mjs",
+      "layers": ["BROWSER", "RECONCILE"],
+      "covers": ["One-shot W2 GET header and JSON-body deadlines through real default transports", "Abort-ignoring transport settlement, stale response isolation and manual-only read recovery", "Gacha arrival, auction/mail and service result-read pending identity preservation"],
+      "command": "node --max-old-space-size=2048 --test --test-concurrency=1 --test-timeout=15000 scripts/test-g211-fix7-gacha-get.mjs scripts/test-g211-fix7-gacha-recovery.mjs scripts/test-g211-fix7-service-get.mjs scripts/test-g211-fix7-service-read-ui.mjs scripts/test-g211-fix7-auction-get.mjs scripts/test-g211-fix7-auction-bootstrap.mjs",
+      "test": "node --max-old-space-size=2048 --test --test-concurrency=1 --test-timeout=15000 scripts/test-g211-fix7-gacha-get.mjs scripts/test-g211-fix7-gacha-recovery.mjs scripts/test-g211-fix7-service-get.mjs scripts/test-g211-fix7-service-read-ui.mjs scripts/test-g211-fix7-auction-get.mjs scripts/test-g211-fix7-auction-bootstrap.mjs",
+      "limits": "Offline actual modules with deterministic clocks, fetch and DOM doubles only; no runtime, DB, Native, Browser or player p95 acceptance. Does not cover POST admission deadlines or C8/C9 event-triggered recovery reads.",
+      "gapIds": ["GAP-G211-FIX7-SINGLE-GET"]
+    },
+    {
       "id": "g211-fix6-command-continuation",
       "status": "READY",
       "path": "scripts/test-g211-fix6-tracking.mjs",
@@ -1082,6 +1093,14 @@
     }
   ],
   "gaps": [
+    {
+      "id": "GAP-G211-FIX7-SINGLE-GET",
+      "status": "CLOSED",
+      "owner": "G8L-211 W2",
+      "capability": "Bounded one-shot GET headers/body waits with explicit manual-only recovery",
+      "requiredTool": "Actual frontend transport fixtures, lifecycle cancellation and assertion-killed deadline mutations",
+      "closedBy": ["g211-fix7-single-get-deadline"]
+    },
     {
       "id": "GAP-G211-FIX6-CONTINUATION",
       "status": "CLOSED",
