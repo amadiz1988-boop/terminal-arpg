@@ -15,6 +15,8 @@ const mutations = [
   ['auction-waits-after-http-rejection', 'auction-client.mjs', '[400, 401, 403, 404, 422, 429].includes(error.status)) { storage.removeItem(pendingKey)', '[400, 401, 403, 404, 422].includes(error.status)) { storage.removeItem(pendingKey)'],
   ['mail-cancelled-action-rerenders', 'mail-panel.mjs', 'if (result === null || !current()) return;', 'if (false) return;'],
   ['mail-stale-error-publishes', 'mail-panel.mjs', 'catch (error) { if (current()) { say(mailMessage(error.message));', 'catch (error) { if (true) { say(mailMessage(error.message));'],
+  ['mail-refresh-invalidates-command', 'mail-panel.mjs', 'if (changed) { identity = nextIdentity; generation += 1; }', 'if (true) { identity = nextIdentity; generation += 1; }'],
+  ['mail-refresh-erases-terminal', 'mail-panel.mjs', "if (changed || status === MAIL_MESSAGES.LOADING) say('');", "say('');"],
 ];
 let killed = 0;
 for (const [name, filename, from, to] of mutations) {

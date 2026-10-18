@@ -37,13 +37,11 @@
   // result, onDeadline shows 結果確認中 (nothing is rolled back) and the same command keeps one observer with no timer until its
   // result is pushed. The contract (v0.4.1) gives every row a closer. No reads. A caller whose scope is gone at the deadline
   // (isCurrent false: taken, logged out, another character) stops observing (null) instead.
-  async function followResult(commandId, {charId = null, deadlineMs, until, onUpdate = null, onDeadline = () => {}, isCurrent = () => true,
-    bus = root.StateDelta.commands}) {
+  function followResult(commandId, {charId = null, deadlineMs, until, onUpdate = null, onDeadline = () => {}, isCurrent = () => true,
+    signal = null, bus = root.StateDelta.commands}) {
     const options = {charId, onUpdate, ...(until ? {until} : {})};
-    const first = await bus.wait(commandId, {...options, timeoutMs: deadlineMs});
-    if (first || !isCurrent()) return first;
-    onDeadline();
-    return bus.wait(commandId, {...options, timeoutMs: null});
+    return root.CommandTracking.pastDeadline((timeoutMs, active) => bus.wait(commandId, {...options, timeoutMs, signal: active}),
+      {timeoutMs: deadlineMs, onDeadline, isCurrent, signal});
   }
   // Follow only the original command bus entry; a result may precede its POST response. C4: the pushed row carries no
   // controller; the pushed live fields settle the controls. UNCERTAIN stops waiting but keeps an observer for a later result.
@@ -59,7 +57,7 @@
     sync();
     const outcome = bus.outcome(settled);
     if (outcome === 'UNCERTAIN') {
-      void bus.wait(command.commandId, {timeoutMs: null, charId: command.charId}).then(final => {
+      void followResult(command.commandId, {deadlineMs: null, charId: command.charId, isCurrent}).then(final => {
         if (!final || !isCurrent()) return;
         sync(); const later = bus.outcome(final);
         query('#automationNotice').textContent = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令' : COMMAND_OUTCOME_TEXT[later] ?? automationReasonText(final.reasonCode ?? final.status);
@@ -77,9 +75,10 @@
   // row says so), then the state wait continues with no timer, and a CONFIRMED row now ends it too ({confirmed}). The command
   // observer is released either way.
   async function raceItemCommand({ commandId, charId, pushed, onStatus = () => {}, isCurrent = () => true, limitMs = 7000,
-    bus = root.StateDelta.commands }) {
-    if (!commandId) return { hit: await pushed(null, limitMs) };
-    const stop = new AbortController();
+    bus = root.StateDelta.commands, signal = null }) {
+    if (signal?.aborted) return {cancelled: true};
+    if (!commandId) return { hit: await pushed(signal, limitMs) };
+    const stop = root.CommandTracking.scope(signal);
     let late = false, uncertain = false, confirmedRow = null, settleRow;
     const row = new Promise((resolve) => { settleRow = resolve; });
     const decide = (command) => {
@@ -88,19 +87,18 @@
       else if (outcome === 'CONFIRMED') { confirmedRow = command; if (late) settleRow({ confirmed: command }); }
       else if (outcome === 'UNCERTAIN' && !uncertain) { uncertain = true; onStatus('UNCERTAIN'); }
     };
-    void bus.wait(commandId, { timeoutMs: null, charId, signal: stop.signal, onUpdate: decide, until: bus.isTerminal });
-    const state = (async () => {
-      const hit = await pushed(stop.signal, limitMs);
-      if (hit || stop.signal.aborted) return hit ? { hit } : null;
+    void followResult(commandId, {bus, deadlineMs: null, charId, signal: stop.signal, isCurrent, onUpdate: decide, until: bus.isTerminal});
+    const state = root.CommandTracking.pastDeadline(async (ms, active) => {
+      if (late && confirmedRow) return {confirmed: confirmedRow};
+      const hit = await pushed(active, ms);
+      return hit ? {hit} : null;
+    }, {timeoutMs: limitMs, signal: stop.signal, isCurrent, onDeadline: () => {
       late = true;
-      if (confirmedRow) return { confirmed: confirmedRow };
-      if (!isCurrent()) return {}; // the scope is gone (another character): stop observing
       if (!uncertain) onStatus('CHECKING');
-      const later = await pushed(stop.signal, null);
-      return later ? { hit: later } : null;
-    })();
+    }});
+    const cancelled = new Promise(resolve => stop.signal.addEventListener('abort', () => resolve({cancelled: true}), {once: true}));
     try {
-      return await Promise.race([state.then((result) => result ?? new Promise(() => {})), row]);
+      return await Promise.race([state.then((result) => result ?? (stop.signal.aborted ? {cancelled: true} : !isCurrent() ? {} : new Promise(() => {}))), row, cancelled]);
     } finally { stop.abort(); }
   }
   // Native equipment_outcome_reason / player_mutation_outcome_reason (persistent_agent.cpp); other codes use the shared table.

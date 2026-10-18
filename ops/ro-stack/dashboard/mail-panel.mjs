@@ -49,18 +49,35 @@ export function claimBlock(raw, pending) {
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const btn = (text, cls = 'mail-btn') => { const b = el('button', cls, text); b.type = 'button'; return b; };
 export function createMailPanel({host, client = createAuctionClient()}) {
-  let model = {mails:[], unread:0, total:0}, view = {name:'list'}, loading = false, status = '';
+  let model = {mails:[], unread:0, total:0}, view = {name:'list'}, loading = false, status = '', generation = 0, identity = null;
   const say = text => { status = text || ''; const s = host.querySelector('.mail-status'); if (s) s.textContent = status; };
+  client.setUpdate?.(result => {
+    if (result.state === 'CHECKING') say('結果確認中');
+    else if (result.state === 'UNCERTAIN') say('結果未定，持續確認中，請勿重送。');
+  });
   async function load() {
     if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING);
-    try { await client.refresh(); model = mailListModel(auctionProjection(client.raw)); say(''); }
+    try {
+      await client.refresh();
+      const nextIdentity = `${client.raw.accountId}:${client.raw.charId}`;
+      const changed = identity !== nextIdentity;
+      if (changed) { identity = nextIdentity; generation += 1; }
+      model = mailListModel(auctionProjection(client.raw));
+      if (changed || status === MAIL_MESSAGES.LOADING) say('');
+    }
     catch (error) { say(mailMessage(error.message)); }
     finally { loading = false; render(); }
   }
   async function act(fn, done) {
-    try { await fn(); model = mailListModel(auctionProjection(client.raw)); if (done) done(); }
-    catch (error) { status = mailMessage(error.message); render(); return; }
-    render(); say(status);
+    const started = generation, origin = view;
+    const current = () => generation === started;
+    const canRender = () => view === origin || view.name !== 'compose';
+    try {
+      const result = await fn(current);
+      if (result === null || !current()) return;
+      model = mailListModel(auctionProjection(client.raw)); if (done && canRender()) done();
+    } catch (error) { if (current()) { say(mailMessage(error.message)); if (canRender()) render(); } return; }
+    if (canRender()) render(); say(status);
   }
   function toolbar() {
     const bar = el('div', 'mail-toolbar');
@@ -100,11 +117,12 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     if (m.pending.length) {
       const blocked = claimBlock(client.raw, m.pending);
       const claim = btn(`領取附件（${m.pending.length}）`, 'mail-btn primary'); claim.disabled = !!blocked;
-      claim.onclick = () => void act(async () => {
+      claim.onclick = () => void act(async current => {
         const source = auctionProjection(client.raw).mails.find(x => x.id === m.id);
         const pending = (source?.attachments || []).filter(a => a.state === 'UNCLAIMED');
         const reason = claimBlock(client.raw, pending); if (reason) throw Error(reason);
         const result = await client.command('service_mail_claim', {attachments:client.claims(pending)});
+        if (!result || !current()) return null; // Cancel the outer render as well as this feedback.
         say(result?.state === 'CONFIRMED' ? '附件已領取' : result?.reason ? mailMessage(result.reason) : '附件領取待確認，請稍後重新整理。');
       });
       actions.append(claim);

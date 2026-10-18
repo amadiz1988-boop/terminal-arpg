@@ -1,4 +1,4 @@
-import {commandResults, waitForCommand, commandOutcome, isSettled} from './command-wait.mjs';
+import {commandResults, waitPastDeadline, commandOutcome, isTerminalCommand} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import { auctionCommandRequest, parseAuctionReceipt, auctionCompletion, auctionMailText } from './auction-contract.mjs';
 import {stateFetch} from './state-write.mjs';
@@ -46,8 +46,9 @@ export function auctionResultLines(result, message) {
     ...(result.ops || []).map((op, index) => `附件／步驟 ${index + 1}：${op.outcome || '待確認'}${shownReason(op.reason) ? '，' + op.reason : ''}`)];
 }
 
-export function createAuctionClient({ fetcher = stateFetch, storage = sessionStorage, uuid = () => crypto.randomUUID() } = {}) {
-  let raw = null, busy = false, filter = {}, latestRead = 0;
+export function createAuctionClient({ fetcher = stateFetch, storage = sessionStorage, uuid = () => crypto.randomUUID(), update = () => {} } = {}) {
+  let raw = null, busy = false, filter = {}, latestRead = 0, active = null;
+  function detach() { active?.abort(); active = null; latestRead += 1; }
   const key = () => `auction-command:${raw.accountId}:${raw.charId}`;
   const pending = () => { try { return JSON.parse(storage.getItem(key())); } catch { return null; } };
   const textKey = () => `${key()}:text`;
@@ -71,8 +72,11 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     raw = snapshot;
     return true;
   }
-  async function settle(command) {
-    const p = pending(); if (!p) return null;
+  function begin() { active?.abort(); return active = globalThis.CommandTracking.scope(); }
+  async function settle(command, scope = begin()) {
+    const p = pending(); if (!p || scope.signal.aborted || active !== scope) { scope.abort(); return null; }
+    const current = () => active === scope && !scope.signal.aborted;
+    const pendingKey = key();
     let result = { state: 'PENDING', commandId: p.commandId, ops: [] };
     const matches = row => row?.commandId === p.commandId && row.charId === raw.charId && row.action === p.action;
     // G8L-211 W2-B C5 (指令結果推送合約 v0.4 §1.5): classify by commandOutcome only. PENDING (AUCTION_SAVE_PENDING included)
@@ -92,28 +96,39 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
     try {
       let row = matches(command) ? command : null;
       result = project(command);
-      if (result.state === 'PENDING') {
-        const pushed = await waitForCommand(commandResults(), p.commandId, { until: next => matches(next) && isSettled(next) });
+      if (['PENDING', 'UNCERTAIN'].includes(result.state)) {
+        if (result.state === 'UNCERTAIN') update(result);
+        const pushed = await waitPastDeadline(commandResults(), p.commandId, {timeoutMs: 30_000, charId: raw.charId,
+          signal: scope.signal, isCurrent: current, until: next => matches(next) && isTerminalCommand(next),
+          onUpdate: next => { if (current() && matches(next) && commandOutcome(next) === 'UNCERTAIN') { result = project(next); update(result); } },
+          onDeadline: () => { if (result.state !== 'UNCERTAIN') { result = {...result, state: 'CHECKING', reason: COMMAND_OUTCOME_TEXT.CHECKING}; update(result); } }
+        });
+        if (!current()) return null;
         if (pushed) { row = pushed; result = project(pushed); }
       }
-      if (result.state === 'AWAITING_READBACK' && row?.receipt) { await refresh(); result = project(row); }
-      if (['CONFIRMED', 'REJECTED', 'CLOSED'].includes(result.state)) storage.removeItem(key());
+      if (!current()) return null;
+      if (result.state === 'AWAITING_READBACK' && row?.receipt) { await refresh(); if (!current()) return null; result = project(row); }
+      if (['CONFIRMED', 'REJECTED', 'CLOSED'].includes(result.state)) storage.removeItem(pendingKey);
+      update(result);
     } catch (error) { result.reason = error.message; }
+    finally { scope.abort(); if (active === scope) active = null; }
     return result;
   }
   async function reconcile() {
     const p = pending(); if (!p) return null;
+    const scope = begin();
     try {
       // One read for an explicit result check or page opening; later results are pushed.
       const {command} = await request(`/api/ro/agents/${raw.charId}/ownership/commands/${p.commandId}`);
-      return settle(command);
+      return await settle(command, scope);
     } catch (error) {
+      if (scope.signal.aborted || active !== scope) return null;
       return {state: 'PENDING', commandId: p.commandId, reason: error.message, ops: []};
-    }
+    } finally { scope.abort(); if (active === scope) active = null; }
   }
   return {
     get raw() { return raw; }, get pending() { return raw ? pending() : null; },
-    acceptPush,
+    acceptPush, detach, setUpdate(callback) { update = callback; },
     get pendingText() { return raw ? pendingText() : null; }, refresh, reconcile,
     async sendText(fields) {
       if (!raw) throw new Error('login_required');
@@ -135,12 +150,13 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
       return receipt;
     },
     async command(action, fields) {
-      if (busy || pending()) throw new Error('AUCTION_COMMAND_PENDING');
+      if ((busy && !busy.signal.aborted) || pending()) throw new Error('AUCTION_COMMAND_PENDING');
       if (!raw?.consistent) throw new Error('AUCTION_READ_MODEL_STALE');
       if (raw.map !== 'g8l_hub') throw new Error('AUCTION_WORLD_TREE_REQUIRED');
       const body = { ...fields, action, commandId: uuid(), expectedRevision: raw.revision };
       auctionCommandRequest({ accountId: raw.accountId, characterId: raw.charId }, body);
-      busy = true;
+      const scope = begin(), pendingKey = key();
+      busy = scope;
       try {
         storage.setItem(key(), JSON.stringify({ commandId: body.commandId, action }));
         let response;
@@ -148,10 +164,11 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
         catch (error) {
           // An explicit validation/access rejection means this request was not
           // queued. Network/5xx and 409 retain the key for read-only recovery.
-          if ([400, 401, 403, 422].includes(error.status)) { storage.removeItem(key()); throw error; }
+          if (scope.signal.aborted || active !== scope) return null;
+          if ([400, 401, 403, 404, 422, 429].includes(error.status)) { storage.removeItem(pendingKey); throw error; }
         }
-        return await settle(response?.command);
-      } finally { busy = false; }
+        return await settle(response?.command, scope);
+      } finally { scope.abort(); if (active === scope) active = null; if (busy === scope) busy = false; }
     },
     async write(kind, body) { return request('/api/auction/' + kind, body); },
     claims(atts) { return atts.map((a) => ({ attachmentId: a.id, version: a.version, claimId: uuid() })); },
