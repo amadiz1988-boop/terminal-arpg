@@ -5076,12 +5076,12 @@ const PLAYER_REFUSAL_CODES = new Set([
   'farm_target_unresolved', 'farm_map_not_farmable', 'farm_map_not_released', 'farm_relocation_in_progress', 'ownership_conflict',
   'agent_not_owner', 'invalid_transition',
 ]);
-// The same list for a 503 (a refusal the player can retry shortly): only these two refused sites answer 503 with a code.
-const PLAYER_UNAVAILABLE_CODES = new Set(['agent_position_unavailable', 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE']);
 // The code is the message's first word: INSUFFICIENT_ZENY carries "required=… current=…" after it, which stays off the wire.
 function playerRefusalCode(error, status) {
   const code = String(error?.message ?? '').split(' ', 1)[0];
-  const listed = status >= 400 && status < 500 ? PLAYER_REFUSAL_CODES.has(code) : status === 503 && PLAYER_UNAVAILABLE_CODES.has(code);
+  // a refusal the player can retry shortly answers 503: only these two refused sites carry a code with it
+  const listed = status >= 400 && status < 500 ? PLAYER_REFUSAL_CODES.has(code)
+    : status === 503 && (code === 'agent_position_unavailable' || code === 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE');
   return listed ? { code } : {};
 }
 // END PLAYER_REFUSAL_CODES
