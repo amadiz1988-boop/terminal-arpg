@@ -143,6 +143,23 @@ try{
     Expect-Code 'ITEMDB_POLICY_INCOMPLETE' {Launch $g}
     Require ($script:spawns -eq 0) 'a refused slot spawned'
   }
+  Case 'T23b files changed without registration (grown, template-sized, shrunk) are refused by the launcher with 0 spawns and the registration is untouched' {
+    $hdr="Header:`n  Type: ITEM_DB`n  Version: 3`n"
+    $shapes=@(
+      @{n='etc +8';apply={param($e)Add-Items $e 8}},
+      @{n='usable replaced by a 2-entry template';apply={param($e)Put (Join-Path $e.rathena 'db/re/item_db_usable.yml') ($hdr+"Body:`n  - Id: 500`n    AegisName: Item_500`n    Name: Item 500`n  - Id: 501`n    AegisName: Tpl_501`n    Name: Tpl 501`n")}},
+      @{n='equip entries removed';apply={param($e)Put (Join-Path $e.rathena 'db/re/item_db_equip.yml') ($hdr+"Body:`n")}})
+    foreach($shape in $shapes){
+      $e=New-Env -Registered
+      $regBefore=[IO.File]::ReadAllText((Join-Path $e.runtime 'itemdb-registered.json'))
+      & $shape.apply $e
+      $script:stdoutLines=Good-Lines $e;$script:stderrLines=@()
+      $msg=$null;try{Launch $e|Out-Null}catch{$msg=$_.Exception.Message}
+      Require ($msg -and $msg -like '*ITEMDB_CHAIN_UNREGISTERED*') ($shape.n+': wrong failure: '+$msg)
+      Require ($script:spawns -eq 0 -and $script:kills -eq 0) ($shape.n+': a process was created')
+      Require (([IO.File]::ReadAllText((Join-Path $e.runtime 'itemdb-registered.json'))) -ceq $regBefore) ($shape.n+': registration changed')
+    }
+  }
   Case 'T16 4-5: unprotected ISOLATED slot starts twice, writes no guard state, and leaves pre-existing state bytes alone' {
     $e=New-Env -Unprotected -Mode ISOLATED -Marker ABSENT
     Put (Join-Path $e.runtime 'itemdb-audit.jsonl') 'not an audit chain';Put (Join-Path $e.runtime 'itemdb-registered.json') '{bad';Put (Join-Path $e.runtime 'itemdb-refused.json') 'zzz'
