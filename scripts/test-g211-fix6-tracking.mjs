@@ -72,6 +72,23 @@ test('auction: scope ends while POST is in flight; its late response cannot clea
  globalThis.CommandTracking.cancelAll();resolvePost({ok:true,json:async()=>({command:row('REJECTED','AUCTION_NOT_FOUND')})});
  assert.equal(await sent,null);assert.equal(client.pending.commandId,id);assert.equal(updates.length,0);
 });
+test('auction: UNCERTAIN feedback is not downgraded by the original deadline',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};const updates=[];
+ const snapshot={accountId:8,charId:7,revision:10,consistent:true,map:'g8l_hub',mail:[],attachments:[],items:{}};
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,update:v=>updates.push(v),fetcher:async(url,opts)=>({ok:true,json:async()=>opts?.method==='POST'?{command:row('QUEUED')}:snapshot})});
+ await client.refresh();const sent=client.command('auction_order_cancel',{orderId:5});await flush();
+ h.bus.deliver({command:row('ACCEPTED','AUCTION_RESULT_UNKNOWN')});await flush();
+ assert.equal(updates.at(-1).state,'UNCERTAIN');h.fire(30000);await flush();assert.equal(updates.at(-1).state,'UNCERTAIN');
+ h.bus.deliver({command:row('REJECTED','AUCTION_NOT_FOUND')});await sent;
+});
+test('auction: explicit HTTP 429 rejection clears unsent intent instead of waiting for an impossible terminal',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};
+ const snapshot={accountId:8,charId:7,revision:10,consistent:true,map:'g8l_hub',mail:[],attachments:[],items:{}};
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>opts?.method==='POST'?{ok:false,status:429,json:async()=>({code:'RATE_LIMITED'})}:{ok:true,json:async()=>snapshot}});
+ await client.refresh();const sent=client.command('auction_order_cancel',{orderId:5});let caught=null;
+ sent.catch(e=>{caught=e;});await flush();
+ assert.equal(client.pending,null);assert.equal(caught?.status,429);assert.equal(h.bus.pending().length,0);assert.equal(h.timers.size,0);
+});
 test('one continuation implementation: classic and ESM delegate to CommandTracking, with no raw consumer waits',()=>{
  assert.match(read('command-wait.mjs'),/command-tracking\.js/);
  assert.match(read('state-delta-commands.js'),/CommandTracking\.pastDeadline/);
