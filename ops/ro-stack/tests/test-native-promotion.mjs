@@ -94,6 +94,15 @@ try {
    }
    f.m.lifecycle_files=all;f.rewrite();
  });
+ await test('lifecycle pins with the right count but a required guard lib swapped for a duplicate entry are refused',()=>{
+   const all=f.m.lifecycle_files,first=all[0];
+   for(const name of ITEMDB_GUARD_LIFECYCLE_LIBS){
+     f.m.lifecycle_files=all.map(x=>x.path==='ops/ro-stack/'+name?{...first}:x);f.rewrite();
+     assert.equal(f.m.lifecycle_files.length,all.length);
+     rejected(f,{},/LIFECYCLE_PINS_REQUIRED/);
+   }
+   f.m.lifecycle_files=all;f.rewrite();
+ });
  await test('the original five lifecycle pins alone are no longer enough',()=>{
    const all=f.m.lifecycle_files;f.m.lifecycle_files=all.slice(0,5);f.rewrite();
    rejected(f,{},/LIFECYCLE_PINS_REQUIRED/);f.m.lifecycle_files=all;f.rewrite();

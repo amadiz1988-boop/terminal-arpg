@@ -53,7 +53,7 @@ test('the Native candidate builders pin the shared list, not their own copy', ()
 });
 
 // Loaded by the entry points but not changed by PR A (identical to origin/main), so no install step ships them.
-const UNCHANGED_BY_PR_A = ['runtime-guard.lib.ps1'];
+const UNCHANGED_BY_PR_A = ['runtime-guard.lib.ps1', 'map-console.lib.ps1'];
 
 test('deploy file groups: every PR A file exists; the install backup set, the RUNBOOK and the entry-point closures are covered', () => {
   const all = new Set();
@@ -72,6 +72,18 @@ test('deploy file groups: every PR A file exists; the install backup set, the RU
   // The RUNBOOK names every file of the install steps.
   const runbook = read('ops/ro-stack/ITEMDB-GUARD-RUNBOOK.md').replace(/\\/g, '/');
   for (const group of ['in_1a', 'in_2', 'in_3']) for (const n of DEPLOY_FILES[group]) assert.ok(runbook.includes(path.posix.basename(n)), `RUNBOOK does not name ${n} (${group})`);
+});
+
+test('install order: every file a step installs finds its dot-sourced dependencies in the same or an earlier step (IN-1a -> IN-2 -> IN-3)', () => {
+  const order = ['in_1a', 'in_2', 'in_3'];
+  const available = new Set(UNCHANGED_BY_PR_A);
+  for (const group of order) {
+    for (const n of DEPLOY_FILES[group]) available.add(n);
+    for (const n of DEPLOY_FILES[group]) {
+      if (!n.endsWith('.ps1') || n.includes('/')) continue;
+      for (const dep of dotSourceClosure(n)) assert.ok(available.has(dep), `${group}: ${n} loads ${dep}, which is not installed by this or an earlier step`);
+    }
+  }
 });
 
 test('the same list drives the KRM lifecycle pins and the deploy groups (one source file)', () => {
