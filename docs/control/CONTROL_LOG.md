@@ -1,3 +1,7 @@
+## 2026-10-18 10:28:47 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #285 @ 28f2fdb2a02ded0a7e3e321edd4e43fea89a2d19
+
+restart-group（char 重啟工具，I-46／重啟通知共用）：Stop-Map→Stop-Char→while_stopped hook→Start-Char（脫離執行）→上游閘門→Start-Map；只比完整路徑、不強殺；還原失敗不起服務。審查 rv-285→fix1→rv-284-r2（合併審）→fix3→rv-284-r3 PASS。隔離預演：完整重啟 PASS、腳本被終止 char 不死、與 rotate 合跑 4 情況 PASS。只新增檔案。
+
 ## 2026-10-18 08:41:52 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #81 MERGED → fe4fe5f24ddf6dddb65843fea418f44f127c6617
 
 head ec4c402be97fac2e8d6b58f290b86912fe752da8（--match-head-commit）。
