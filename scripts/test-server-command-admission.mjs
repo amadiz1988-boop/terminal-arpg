@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
+import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
 
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const account = { accountId: 20, characterId: 30 };
@@ -135,7 +136,7 @@ test('central HTTP dispatcher applies admission to every command namespace', asy
     const f = setup(), body = input(); let calls = 0;
     const route = vm.runInNewContext(`(async () => { ${core} })`, {
       url: { pathname: path }, request: { method: 'POST' }, account, response: {},
-      requestBody: async () => body, isPlayerCommandRoute, submitPlayerCommand: f.submit,
+      requestBody: async () => body, isPlayerCommandRoute, submitPlayerCommand: f.submit, admissionVerdict,
       playerCommandCap: () => {},
       dispatch: async () => { calls++; return { status: 202, data: { done: calls } }; },
       json: (_r, status, data) => ({ status, data }),
@@ -207,7 +208,7 @@ test('complete HTTP handler checks auth, replay and takeover before item dispatc
     getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
     worldTree: { serviceForRoute: () => null }, discordAccountAuth: { requiresAccessCheck: false },
     playerCommandCap: () => {},
-    submitPlayerCommand: f.submit, isPlayerCommandRoute,
+    submitPlayerCommand: f.submit, isPlayerCommandRoute, admissionVerdict,
     requestBody: async request => request.body,
     queueItemAction: async () => { mutations++; return { commandId: 'original', status: 'QUEUED' }; },
     json: (_r, status, data) => ({ status, data }),
@@ -301,7 +302,7 @@ function liveHandler(broker, gets = {}, extra = {}) {
     handleAdminFixtureNavigationRequest: async () => false, handleGachaRequest: async () => false,
     getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
     worldTree: { serviceForRoute: () => null }, discordAccountAuth: { requiresAccessCheck: false },
-    stateSseBroker: broker, playerCommandCap: () => {}, isPlayerCommandRoute, hasClientPath,
+    stateSseBroker: broker, playerCommandCap: () => {}, isPlayerCommandRoute, hasClientPath, admissionVerdict,
     submitPlayerCommand: createItemActionAdmission({ HttpError }), SERVER_AGENT_OWNER: 'SERVER_AGENT',
     readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
     queueCanaryAutomation: async (_a, _s, body) => ({ command: command(body) }),
