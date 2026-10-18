@@ -10,6 +10,7 @@ import { createServerAgentStatQueue, waitForCommandResult } from '../ops/ro-stac
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -39,13 +40,16 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     if (db.failInsert) throw new Error('INSERT_FAILED');
     const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
     assert.ok(m, query);
+    // INSERT IGNORE + SELECT ROW_COUNT() in one call: '1' stored, '0' duplicate.
+    assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT();'), query);
     if (!db.rows.has(m[1])) {
       db.inserts++;
       db.rows.set(m[1], { commandId: m[1], action: m[3], payload: JSON.parse(m[4]),
         hash: m[5], expectedRevision: Number(m[6]), status: 'QUEUED' });
       if (native) await native.insert(db.rows.get(m[1]));
+      return '1';
     }
-    return '';
+    return '0';
   };
   const wait = async (account, charId, id) => {
     await sleep(1);
@@ -68,7 +72,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     between('async function queueOwnershipCommand(', '\n// P2I canonical job-commit'),
     '({withStatCommandLock, queueOwnershipCommand})',
   ].join('\n'), {
-    HttpError, createHash, randomUUID, statCommandLocks: new Map(),
+    HttpError, createHash, randomUUID, activeRequestIntent, statCommandLocks: new Map(),
     stateSseBroker: { expectWake() {}, clearWake() {} }, // G8L-211 wake hints; not under test here
     farmOperations: { assertCurrent() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['allocate_stat_point']), rolloutGatedActions: new Set(),
@@ -77,7 +81,16 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     isKafraAction: () => false, isGachaAction: () => false, sql, escapeSql: text => String(text),
     getOwnershipCommand: read, getOwnershipCommandView: read,
     // G8L-211 W2-A in-flight list: registered before INSERT, removed when the INSERT fails.
-    commandResultPush: { register: (cid, id) => db.pushed.add(id), unregister: (cid, id) => db.pushed.delete(id) },
+    commandResultPush: { register: (cid, id) => db.pushed.add(id), unregister: (cid, id) => db.pushed.delete(id),
+      has: (cid, id) => db.pushed.has(id),
+      // The one verified read after the write: owner/hash check, never a fabricated row.
+      readAdmission: async (_account, _cid, id, hash) => {
+        const row = db.rows.get(id);
+        if (!row) return null;
+        if (row.hash !== hash) throw new HttpError(409, 'idempotency_conflict');
+        return { ...row };
+      } },
+    ownershipCommandReadback: async (_account, _cid, command) => command,
     recordRolloutEvent: async () => {},
     notifyPersistentAgentCommand: () => { db.wakes++; notify(); },
   });

@@ -192,6 +192,6 @@ for (const [saved, valid] of [['prontera\t150\t33', false], ['g8l_hub\t19\t16', 
   assert.equal(result.towns[1].saveAvailable, true); checks++;
 }
 assert.match(source, /manualIntent: value.manualIntent/);
-assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'farm', body.requestId\)/);
-assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'town', \{\s*requestId: body.requestId,/);
+assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'farm', body.commandId \?\? body.requestId\)/);
+assert.match(source, /queueManualRainbowIntent\(account, body.mapId, 'town', \{\s*requestId: body.commandId \?\? body.requestId,/);
 console.log(`G112_MANUAL_RAINBOW_PASS scenarios=${checks} live=NOT_RUN`);

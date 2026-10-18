@@ -27,7 +27,7 @@ const quoted = (values) => values.map((value) => `'${value}'`).join(',');
 
 // One SELECT for the ids; ids and action names are validated, never escaped user text. accountId adds the GET's
 // ownership join. The receipt column is NULL outside the whitelist, so a TP marker never leaves the DB.
-export function commandViewSql({ ids, charId = null, accountId = null, receiptActions = STATIC_RECEIPT_ACTIONS }) {
+export function commandViewSql({ ids, charId = null, accountId = null, receiptActions = STATIC_RECEIPT_ACTIONS, admission = false }) {
   const safeIds = ids.map((id) => String(id).toLowerCase()).filter((id) => COMMAND_ID.test(id));
   if (!safeIds.length) throw new Error('command ids required');
   const omitted = Object.keys(RECEIPT_OMIT_KEYS);
@@ -38,7 +38,8 @@ export function commandViewSql({ ids, charId = null, accountId = null, receiptAc
     accountId !== null && `s.account_id=${Number(accountId)}`].filter(Boolean).join(' AND ');
   return `SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,COALESCE(c.reason_code,''),` +
     `COALESCE(c.resulting_revision,''),COALESCE(ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),''),HEX(COALESCE(${receipt},''))` +
-    ` FROM persistent_agent_command c${accountId !== null ? ' JOIN persistent_agent_state s ON s.char_id=c.char_id' : ''} WHERE ${where};`;
+    (admission ? ',c.payload_hash,s.account_id' : '') +
+    ` FROM persistent_agent_command c${admission ? ' LEFT JOIN persistent_agent_state s ON s.char_id=c.char_id' : accountId !== null ? ' JOIN persistent_agent_state s ON s.char_id=c.char_id' : ''} WHERE ${where}${admission ? ' LIMIT 1' : ''};`;
 }
 
 export function parseCommandViewRows(text) {
@@ -75,7 +76,9 @@ export function buildCommandFrame(view, { epoch = null, aid = 0, ts, mt }) {
   return { frame: { ...frame, command: { ...rest, receipt: null }, rt: 1 }, truncated: true };
 }
 
-export function createCommandResultPush({ sql, broker, receiptActions = STATIC_RECEIPT_ACTIONS, clock = Date.now,
+export function createCommandResultPush({ sql, broker, resultWake = null,
+  conflictError = () => Object.assign(new Error('idempotency_conflict'), { statusCode: 409 }),
+  receiptActions = STATIC_RECEIPT_ACTIONS, clock = Date.now,
   log = (line) => console.warn(line), ttlMs = COMMAND_PUSH_TTL_MS, perCharacterLimit = 16, globalLimit = 4096,
   v1WindowMs = 30_000, v1RowLimit = 256 }) {
   const allowed = new Set(receiptActions);
@@ -225,6 +228,37 @@ export function createCommandResultPush({ sql, broker, receiptActions = STATIC_R
       if (!active()) return;
       const cid = hint?.characterId == null ? null : Number(hint.characterId);
       await (cid === null ? wakeAll() : wakeCharacter(cid));
+    },
+    // Internal admission lookup folds owner/hash into the existing view SELECT.
+    // The private columns never enter buildCommandView/frame/browser responses.
+    // Probe by global UUID so a cross-owner collision fails before registration/wake.
+    async readAdmission(account, charId, commandId, expectedHash) {
+      const cid = Number(charId), id = String(commandId).toLowerCase();
+      const alreadyWatching = Boolean(prune(cid)?.has(id));
+      let hinted = false;
+      // Listen before the SELECT without registering an unverified UUID. The
+      // existing receiver holds only this request's hint bit, never a timer.
+      const unlisten = resultWake?.listen(hint => {
+        if (hint?.characterId == null || Number(hint.characterId) === cid) hinted = true;
+      });
+      try {
+        const text = await sql(commandViewSql({ ids: [id], receiptActions: allowed, admission: true }));
+        if (!String(text ?? '').trim()) return null;
+        const columns = String(text).split('\t');
+        const [hit] = parseCommandViewRows(text);
+        if (hit.row.charId !== cid || Number(columns[10]) !== Number(account.accountId) || columns[9] !== expectedHash)
+          throw conflictError();
+        if (isTerminalOutcome(classify(hit.row))) settle(hit.row);
+        else if (!alreadyWatching) {
+          register(cid, id, hit.row.action);
+          // A real hint during first/re-entry lookup owes one targeted read;
+          // ordinary admission still has exactly one SELECT. Existing observers
+          // were already registered before their wake, so do not resurrect one
+          // that settled while this SELECT was returning an older pending row.
+          if (hinted) await wakeCharacter(cid);
+        } else if (inflight.get(cid)?.has(id)) register(cid, id, hit.row.action);
+        return buildCommandView(hit.row, hit.raw, allowed);
+      } finally { unlisten?.(); }
     },
     // Browser GET / POST response (§2.2). Registers before the SELECT, so a wake during the read is not lost (§7.2);
     // a terminal or missing row leaves the list. Caller checks the session's character and the id pattern.

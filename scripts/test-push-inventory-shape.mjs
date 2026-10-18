@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
+import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 
@@ -57,7 +58,7 @@ class HttpError extends Error {
 function dashboard(frame) {
   const context = vm.createContext({
     resolveItemAsset, localizedItemName: (_id, name) => name, createHash, HttpError, runtimeMode: 'production',
-    instanceId: () => 'isolated-p-equip', createPushReadModel,
+    instanceId: () => 'isolated-p-equip', createPushReadModel, activeRequestIntent,
     stateSseBroker: { relay: { mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
     farmOperations: { assertCurrent() {} }, notifyPersistentAgentCommand() {},
     ownershipActions: new Set(['equip_item', 'unequip_item']), rolloutGatedActions: new Set(),
@@ -67,7 +68,7 @@ function dashboard(frame) {
     commandIdPattern: /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
   });
   // G8L-211 W2-A: queue registers the command with the result push; the browser view reads it through readView.
-  context.commandResultPush = { register() {}, unregister() {},
+  context.commandResultPush = { register() {}, unregister() {}, has: () => false,
     readView: (viewer, charId, commandId) => context.readOwnershipCommand(viewer, charId, commandId) };
   vm.runInContext([
     constant(source, 'equipmentCatalog', '\\{'), constant(source, 'inventoryCatalog', '\\{'),
@@ -77,7 +78,7 @@ function dashboard(frame) {
     actual(source, 'pushedItemCatalog', true),
     ...['indexedCatalogEntry', 'catalogEntry', 'equipmentRestriction', 'serverAgentInventoryItems', 'equipmentSlot', 'mergeLiveInventory',
       'liveEquipment', 'findInventoryEntry', 'currentCharacterLiveSnapshot', 'queueItemAction',
-      'parseOwnershipCommandRow', 'readOwnershipCommand', 'getOwnershipCommandView', 'buildAgentCommandInsertSql',
+      'parseOwnershipCommandRow', 'readOwnershipCommand', 'getOwnershipCommandView', 'ownershipCommandReadback', 'buildAgentCommandInsertSql',
       'queueOwnershipCommand'].map((name) => actual(source, name)),
     line(source, 'const getOwnershipCommand = readOwnershipCommand;'),
     line(source, 'const pushReadModel = createPushReadModel('),
@@ -119,12 +120,18 @@ function commandQueue(context) {
   const commandId = '17100000-0000-4000-8000-000000000002';
   const seen = { stored: null, writes: 0 };
   context.readAgentStateRow = async () => ({ revision: 100 });
+  context.commandResultPush.readAdmission = async (_account, charId, commandId, hash) => {
+    const { stored } = seen;
+    assert.equal(stored.hash, hash);
+    return { commandId: stored.id, charId: stored.charId, action: stored.action, expectedRevision: stored.revision, status: 'QUEUED' };
+  };
   context.sql = async (query) => {
     if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
       const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',/);
       assert.ok(m); seen.writes++;
       seen.stored = { id: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]), hash: m[5], revision: Number(m[6]) };
-      return '';
+      assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT();'), 'one write that reports the affected rows');
+      return '1';
     }
     const { stored } = seen;
     if (query.startsWith('SELECT c.command_id,'))
