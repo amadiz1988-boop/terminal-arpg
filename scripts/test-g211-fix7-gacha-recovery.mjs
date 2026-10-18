@@ -72,6 +72,26 @@ test('preview BFCache return preserves a completed preview without live error or
   h.hide(); h.listeners.get('pageshow')({persisted: true}); await flush();
   assert.equal(h.text(), before); assert.equal(h.requests.length, count); assert.equal(h.pushStarts, 0); h.hide();
 });
+for (const readback of [{consistent: false, accountId: 8, charId: 7}, {consistent: true, accountId: 99, charId: 7}, {consistent: true, accountId: 8, charId: 99}]) test(`unusable pushed readback ${JSON.stringify(readback)} invalidates old exchange snapshot without GET`, async () => {
+  const h = rig({page: 'exchange'}); await flush(); assert.equal(h.get('redeemSnapshot.consistent'), true);
+  const count = h.requests.length;
+  h.push.onService({serviceKind: 'GACHA', snapshot: entry, readback});
+  assert.equal(h.get('redeemSnapshot'), null, 'inconsistent/foreign readback cannot leave old cards selectable');
+  assert.equal(h.get("canTransact('redeem')"), false); assert.ok(h.button('重新讀取轉蛋狀態'));
+  assert.equal(h.requests.length, count); h.hide();
+});
+test('failed Kafra read then successful draw entry resets failure before a later snapshot-only push', async () => {
+  const h = rig({page: 'exchange', request: url => url === '/api/kafra' ? new Promise(() => {}) : Promise.resolve(reply(data(url)))});
+  await flush(); h.fire(); await flush(); assert.equal(h.get('readbackFailed'), true);
+  h.tabs[0].onclick(); await flush(); h.push.onService({serviceKind: 'GACHA', snapshot: entry});
+  assert.equal(h.get('readbackFailed'), false); assert.equal(h.get("canTransact('draw')"), true); h.hide();
+});
+test('canceled exchange read must not become a failure in a departed generation', async () => {
+  const h = rig({page: 'exchange', request: url => url === '/api/kafra' ? new Promise(() => {}) : Promise.resolve(reply(data(url)))});
+  await flush(); h.hide(); await flush();
+  assert.equal(h.get('readbackFailed'), false); assert.equal(h.get('gachaHub.recovery()'), null);
+  assert.equal(h.timers.size, 0);
+});
 function data(url) {
   if (url === '/api/gacha') return entry;
   if (url === '/api/kafra') return {consistent: true, charId: 7, accountId: 8, inventory: [], storage: []};
