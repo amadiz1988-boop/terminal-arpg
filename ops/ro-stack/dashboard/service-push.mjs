@@ -1,5 +1,7 @@
 // Standalone service pages share the Dashboard's push protocol and recovery rules.
 import './state-delta.js';
+import './command-tracking.js';
+import './state-delta-commands.js';
 export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {}, onGone = () => {}, onPosition = () => {},
   onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.EventSource,
   documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
