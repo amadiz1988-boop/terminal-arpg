@@ -4,6 +4,7 @@ import test from 'node:test';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createGachaHub, createGachaClient} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import * as gachaClient from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
@@ -135,7 +136,7 @@ async function realRig() {
   const h = rig(); await h.ctx.refreshEntry(); h.requests.length = 0;
   h.ctx.liveEntry.native.revision = 10; h.ctx.liveEntry.native.admission.service_gacha_redeem = true;
   const saved = new Map(), storage = {getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k)};
-  const client = createGachaClient({storage, newId: () => 'real-gacha', request: async () => ({ok: true, json: async () => ({command: {commandId: 'real-gacha', charId: 7, expectedRevision: 10, status: 'QUEUED'}})})});
+  const client = createGachaClient({storage, redeemRate: itemId => itemId === 4001 ? 1 : null, newId: () => 'real-gacha', request: async () => ({ok: true, json: async () => ({command: {commandId: 'real-gacha', charId: 7, expectedRevision: 10, status: 'QUEUED'}})})});
   h.ctx.client = client;
   const terminal = (status = 'CONFIRMED') => ({commandId: 'real-gacha', charId: 7, expectedRevision: 10, status,
     reasonCode: status === 'CONFIRMED' ? null : 'ownership_conflict', resultingRevision: 11, confirmedAt: 1,
@@ -215,7 +216,7 @@ test('scope: BFCache pageshow renews only the view, no read until a deliberate q
 
 test('scope: a disposed transaction cannot POST or acquire busy state before scope validation', async () => {
   const h = rig(); let posts = 0; h.ctx.client.submit = async () => {posts++; return {command: {status: 'QUEUED'}};};
-  h.abort(); await h.ctx.liveTransaction('draw', {}); assert.equal(posts, 0); assert.equal(h.ctx.busy, false);
+  h.abort(); const run = h.ctx.liveTransaction('draw', {}); await flush(); assert.equal(posts, 0); assert.equal(h.ctx.busy, false); await within(run);
 });
 
 test('scope: queued recovery lookup cannot renew a disposed page', async () => {
@@ -228,9 +229,37 @@ test('scope: queued recovery lookup cannot renew a disposed page', async () => {
 test('real client: deadline expiration survives reload and cannot become a fresh reveal', async () => {
   const h = await realRig(); const run = h.ctx.liveTransaction('redeem', redeemPayload); await flush(); h.fire(); await flush();
   assert.equal(h.realClient.pending.expired, true); h.abort(); await within(run);
-  const recovered = createGachaClient({storage: h.storage, request: async () => ({ok: true, json: async () => ({command: h.terminal()})})});
+  const recovered = createGachaClient({storage: h.storage, redeemRate: itemId => itemId === 4001 ? 1 : null, request: async () => ({ok: true, json: async () => ({command: h.terminal()})})});
   assert.equal(recovered.pending.expired, true); const g = rig(); g.ctx.client = recovered;
   await g.ctx.queryPending(); assert.equal(recovered.pending, null); assert.equal(g.requests.length, 0); assert.equal(g.reveals.length, 0);
+});
+
+test('real client: inventory redeem Native delete/add may advance generation by two, not exactly one', async () => {
+  const h = await realRig(); await h.realClient.submit('redeem', h.ctx.liveEntry, redeemPayload);
+  const command = h.terminal(); command.receipt.inventoryGenerationAfter = 3;
+  assert.equal(h.realClient.settle(command, 8, null, {terminalOnly: true}), true);
+  assert.equal(h.realClient.pending, null);
+});
+
+test('late redeem uses the submitted card canonical payout, not another tier, and fails closed without catalog', async () => {
+  const h = await realRig(); await h.realClient.submit('redeem', h.ctx.liveEntry, redeemPayload);
+  const command = h.terminal(), wrong = structuredClone(command);
+  wrong.receipt.currencyDelta = 50; wrong.receipt.currencyAfter = 60; wrong.receipt.picklog[1].amount = 50;
+  assert.equal(h.realClient.settle(wrong, 8, null, {terminalOnly: true}), false, 'NORMAL 4001 must not take MVP rate');
+  const noCatalog = createGachaClient({storage: h.storage});
+  assert.equal(noCatalog.settle(command, 8, null, {terminalOnly: true}), false, 'missing canonical lookup retains intent');
+  assert.ok(noCatalog.pending); assert.equal(h.realClient.settle(command, 8, null, {terminalOnly: true}), true);
+});
+
+test('canonical rate lookup uses only a complete existing catalog and maps all three tiers', () => {
+  assert.equal(typeof gachaClient.gachaRedeemRate, 'function');
+  const catalog = {schema: 'ghost-island-card-synthesis-pools/2', pools: {
+    NORMAL: {cards: [4001, ...Array.from({length: 591}, (_, i) => 10000 + i)]},
+    BOSS: {cards: Array.from({length: 60}, (_, i) => 20000 + i)},
+    MVP: {cards: Array.from({length: 57}, (_, i) => 30000 + i)}}};
+  for (const [itemId, rate] of [[4001,1],[20000,10],[30000,50],[99999,null]]) assert.equal(gachaClient.gachaRedeemRate(catalog, itemId), rate);
+  assert.equal(gachaClient.gachaRedeemRate(null, 4001), null);
+  catalog.pools.MVP.cards[0] = 4001; assert.equal(gachaClient.gachaRedeemRate(catalog, 4001), null, 'duplicate identities fail closed');
 });
 
 test('real client: terminalOnly rejects forged context and malformed receipt values without changing projection', async () => {
