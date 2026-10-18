@@ -1,3 +1,7 @@
+## 2026-10-18 13:37:20 (UTC+8) G8L-211 DEPLOY START 正式機 I-46 map↔char 內部帳密輪換
+
+接在 N-NOWARP PASS 之後、同一安靜時段。工具 restart-group（#285）＋rotate-interserver（#284），PLAN.md §6；隔離合跑 4 情況 PASS、洩漏 0（g211-i46-rotate/fix3）。不輸出任何新舊值；還原失敗則 char／map 停止交中控。執行者 model=claude-opus-5-5 effort=high。
+
 ## 2026-10-18 13:37:20 (UTC+8) G8L-211 DEPLOY START 正式機 N-NOWARP（Native #79，main 87a914b）
 
 單項部署 v2.2：只換 3 個 npc 檔＋重啟 map（不換 exe）。依據 E:/codex-task-data/g211-deploy-nowarp-plan/PLAN.md §5；同候選預演 P1 PASS（g211-deploy-nowarp-p1/REPORT.md）；審查 rv-n79 PASS。必過驗收：真 Native 重連、g211-measure 雙向、彩虹橋抽樣、世界樹服務抽樣、站出口旁掛機 5 分鐘不出圖；item_db 人工守門（基準 NPC 24187／Warps 4149 → 預期 20201／422）。執行者 model=claude-opus-5-5 effort=high。
