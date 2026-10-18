@@ -90,6 +90,14 @@ try{
     try{Expect-Code 'MAP_LAUNCH_LIFECYCLE_BUSY:handle' {Test-MapLifecycleOwnership -Runtime $runtime}}
     finally{$h.Dispose();[IO.File]::Delete((Join-Path $runtime 'lifecycle.lock'))}
   }
+  Case 'T25 held lifecycle prevents actual launch before spawn' {
+    Reset-Launch;$script:lines=$good;$script:errors=''
+    $h=[IO.File]::Open((Join-Path $runtime 'lifecycle.lock'),'OpenOrCreate','ReadWrite','None')
+    try{
+      Expect-Code 'MAP_LAUNCH_LIFECYCLE_BUSY:handle' {Invoke-MapGuardedLaunch @launchArgs}
+      Require ($script:spawnCount -eq 0) 'launch bypassed lifecycle holder'
+    }finally{$h.Dispose();[IO.File]::Delete((Join-Path $runtime 'lifecycle.lock'))}
+  }
   Case 'T16 unprotected healthy launch has no guard state files' {
     Reset-Launch;$script:lines=$good;$script:errors=''
     $r=Invoke-MapGuardedLaunch @launchArgs

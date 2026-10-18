@@ -130,6 +130,31 @@ try{
     }
     Require (-not [IO.File]::Exists((Join-Path $r 'itemdb-audit.jsonl'))) 'invalid pending wrote audit'
   }
+  Case 'pending approval flags reject truthy strings before writing provenance' {
+    $r=Fresh;$p=Pending;$p|Add-Member NoteProperty allow_item_count_drop 'false'
+    Expect-Code 'ITEMDB_PENDING_INVALID' {New-MapItemDbPending -Runtime $r -Pending $p}
+    Require (-not [IO.File]::Exists((Join-Path $r 'itemdb-audit.jsonl'))) 'invalid approval wrote audit'
+  }
+  Case 'pending consumption revalidates expiration and optional approval hash' {
+    $r=Fresh;Write-ItemDbJson (Join-Path $r 'itemdb-guard-policy.json') (Policy)
+    $p=Pending;New-MapItemDbPending -Runtime $r -Pending $p|Out-Null
+    $p|Add-Member NoteProperty allow_item_count_drop $true
+    Write-ItemDbJson (Join-Path $r 'itemdb-pending.json') $p
+    Require ($null -eq (Get-MapItemDbSlot -Runtime $r -Identity (Identity)).pending) 'tampered approval accepted'
+    $p=Pending;New-MapItemDbPending -Runtime $r -Pending $p|Out-Null
+    $p.expires_utc=[datetime]::UtcNow.AddMinutes(-1).ToString('o')
+    Write-ItemDbJson (Join-Path $r 'itemdb-pending.json') $p
+    Require ($null -eq (Get-MapItemDbSlot -Runtime $r -Identity (Identity)).pending) 'expired pending accepted'
+  }
+  Case 'audit fifth retained file is dropped with linked trace and bounded retention' {
+    $r=Fresh;Write-MapItemDbAudit -Runtime $r -Action 'OLDEST'|Out-Null
+    for($i=0;$i -lt 95;$i++){Write-MapItemDbAudit -Runtime $r -Action 'FILL' -Data @{padding=('x'*60000)}|Out-Null}
+    $files=@(Get-ChildItem -LiteralPath $r -Filter 'itemdb-audit*.jsonl')
+    Require ($files.Count -eq 5) 'audit retention not active plus four'
+    Require (@($files|Where-Object {$_.Length -gt 1MB}).Count -eq 0) 'audit file too large'
+    Require ($null -ne (Test-MapItemDbAuditLine -Runtime $r -Action 'AUDIT_DROPPED')) 'fifth drop silent'
+    Require ($null -eq (Test-MapItemDbAuditLine -Runtime $r -Action 'OLDEST')) 'discarded provenance still accepted'
+  }
   Case 'shared guards coexist and exclude writer without retries; exclusive excludes shared' {
     $r=Fresh;$a=Enter-ItemDbGuardShared -Runtime $r;$b=$null;$x=$null
     try{$b=Enter-ItemDbGuardShared -Runtime $r;Expect-Code 'LIFECYCLE_BUSY:guard' {Enter-ItemDbGuardExclusive -Runtime $r}}finally{Exit-ItemDbGuard -Handle $a;Exit-ItemDbGuard -Handle $b}
