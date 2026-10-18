@@ -203,6 +203,39 @@ test('one continuation implementation: classic and ESM delegate to CommandTracki
  assert.doesNotMatch(read('auction-client.mjs'),/\bwaitForCommand\(/);
 });
 
+for(const cached of [false,true]) test(`command observer rejects another character before cache/rank adoption; cached=${cached}`,async()=>{
+ const h=harness(),stop=new AbortController(),wrong={...row('REJECTED','AUCTION_NOT_FOUND'),charId:9};
+ if(cached)h.bus.deliver({command:wrong});
+ let done=false;const waiting=h.bus.wait(id,{charId:7,timeoutMs:null,signal:stop.signal});waiting.then(()=>done=true);
+ try{
+   if(!cached)assert.equal(h.bus.deliver({command:wrong}),false,'wrong character is not admitted to the watched ID');
+   await flush();assert.equal(done,false,'a cached foreign terminal cannot resolve the current character');
+   assert.deepEqual(Array.from(h.bus.pending()),[id],'C8 must retain the real character in-flight ID');
+   assert.equal(h.bus.charOf(id),7);assert.equal(h.bus.latest(id),null);
+   h.bus.deliver({command:row('REJECTED','AUCTION_NOT_FOUND')});
+   assert.equal((await waiting).charId,7);assert.equal(h.bus.pending().length,0);
+ }finally{stop.abort();}
+});
+
+for(const leave of [false,true]) test(`mail recovery keeps one original observer through refresh; leave=${leave}`,async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const saved=storage(),calls=[],host=new MailElement();
+ const intent=JSON.stringify({commandId:id,action:'service_mail_claim'});
+ saved.setItem('auction-command:8:7',intent);saved.setItem('auction-command:99:7',intent);saved.setItem('auction-command:8:9',intent);
+ const client=createAuctionClient({storage:saved,fetcher:async url=>{calls.push(url);return response(url.includes('/ownership/commands/')?{command:{...row('QUEUED'),action:'service_mail_claim'}}:mailSnapshot());}});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();await flush();
+   assert.deepEqual(Array.from(h.bus.pending()),[id]);await panel.load();await flush();
+   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,1,'refresh cannot replace an existing observer or reread the command');
+   h.bus.deliver({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim',charId:9}});await flush();
+   assert.equal(client.pending.commandId,id,'another character cannot close the original ID');
+   if(leave){globalThis.CommandTracking.cancelAll();await flush();assert.equal(client.pending.commandId,id);assert.equal(h.bus.pending().length,0);}
+   else{h.bus.deliver({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'}});await flush();assert.equal(client.pending,null);assert.equal(h.bus.pending().length,0);assert.notEqual(host.querySelector('.mail-status').textContent,'');}
+   assert.equal(saved.getItem('auction-command:99:7'),intent);assert.equal(saved.getItem('auction-command:8:9'),intent);
+   assert.equal(calls.filter(url=>url.includes('/ownership/commands/')).length,1,'late terminal or departure triggers no reread');
+ }finally{client.detach();delete globalThis.document;}
+});
+
 test('RV67 mail reopening must recover the persisted original command',async()=>{
  const h=harness(); globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
  const saved=storage(),calls=[];const terminal={...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'};
