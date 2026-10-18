@@ -84,6 +84,8 @@ test('m4: production UI exposes error and explicit reread button, not perpetual 
   h.ctx.gachaHub = createGachaHub({read: async () => {reads++; throw Error('network');}});
   h.ctx.gachaHub.adopt(h.ctx.liveEntry); h.ctx.gachaHub.pushed('g8l_hub'); await flush();
   assert.match(h.ctx.closedReason('draw', 'refine'), /讀取失敗/);
+  h.ctx.transactionMessage = '抽卡完成，請以目前背包與餘額為準';
+  assert.match(h.ctx.closedReason('draw', 'refine'), /讀取失敗/, 'an old terminal notice must not hide arrival recovery failure');
   const root = {append() {}}; h.ctx.pendingControls(root);
   const retry = h.buttons.find(b => b.textContent === '重新讀取轉蛋狀態'); assert.ok(retry, 'error must have manual exit');
   await retry.onclick(); await flush(); assert.equal(reads, 2);
