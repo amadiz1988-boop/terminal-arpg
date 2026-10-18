@@ -41,6 +41,7 @@ function harness() {
   runInNewContext(read('state-delta-commands.js'), c);
   runInNewContext(`let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(base())} };
     let authenticated = true;
+    ${between(app, 'const characterBaseStatKeys', '\nfunction characterCommandMeta')}
     ${between(app, 'let statHoldDelay =', '\nfunction stopStatHold()')}
     ${fn('stateStreamTakenOver')}
     ${between(app, "$('#logout').onclick =", '\ndocument.querySelectorAll')}
@@ -50,7 +51,7 @@ function harness() {
     this.pendingIntents = () => statCommandQueue.length;
     this.state = () => lastState;
     this.change = charId => { lastState = { character: { charId }, derived: ${JSON.stringify(base())} }; renderStatQueueProjection(); };
-    this.push = derived => { if (typeof observeSkillAllocationField === 'function') for (const field of Object.keys(derived)) observeSkillAllocationField(field); lastState = { ...lastState, derived: { ...lastState.derived, ...derived } }; renderStatQueueProjection(); };
+    this.push = derived => { lastState = mergeDashboardState(lastState, { derived }, 'test-push'); renderStatQueueProjection(); };
     this.take = stateStreamTakenOver;
     const pushedStateWaiters = new Set(); let worldMapTravelLifetime = new AbortController();
     ${fn('pushedPlayerView')}
@@ -227,6 +228,23 @@ test('review UNKNOWN_CLOSED stat closes observation without reverting optimism, 
   h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
   assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
   assert.equal(h.c.pendingIntents(), 0); assert.equal(h.requests.length, 1);
+});
+
+test('review stale skill fields cannot erase a live optimistic projection or prevent its own rejection withdrawal', async () => {
+  const h = harness(), skill = h.skill(), id = accept(h); await flush();
+  h.c.push({ domainRevisions: { inventory: 2, vitals: 2 } });
+  h.c.push({ skills: [{ id: 1, level: 7 }], skillPoint: 99, domainRevisions: { inventory: 1, vitals: 1 } });
+  h.deliver(id, 'REJECTED', { reasonCode: 'DENIED' }); await skill.done;
+  assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
+});
+
+test('review stat UNKNOWN_CLOSED consumes its reflected delta before another pending press', async () => {
+  const h = harness(), first = h.c.add('str'), firstId = accept(h);
+  void h.c.add('str'); accept(h, 1); await flush();
+  h.deliver(firstId, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }); await first; await flush();
+  h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } });
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 3, 'new snapshot must not consume another unconfirmed press');
+  h.c.change(8); await flush();
 });
 
 test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
