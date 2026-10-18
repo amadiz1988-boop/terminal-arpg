@@ -52,6 +52,10 @@ function harness() {
     this.change = charId => { lastState = { character: { charId }, derived: ${JSON.stringify(base())} }; renderStatQueueProjection(); };
     this.push = derived => { lastState = { ...lastState, derived: { ...lastState.derived, ...derived } }; renderStatQueueProjection(); };
     this.take = stateStreamTakenOver;
+    const pushedStateWaiters = new Set(); let worldMapTravelLifetime = new AbortController();
+    ${fn('pushedPlayerView')}
+    async ${fn('waitForWorldMapAuthority')}
+    this.worldWait = waitForWorldMapAuthority; this.worldWaiters = pushedStateWaiters;
   `, c);
   const bus = c.StateDelta.commands;
   const replay = c.StateDelta.createCommandReplay({ bus, charId: () => c.state().character.charId,
@@ -187,6 +191,16 @@ test('scope initialization does not cancel an unrelated active shared observer',
   void h.c.add('str'); await flush();
   assert.equal(unrelated.signal.aborted, false, 'first app scope is not a character change');
   h.c.change(8); await flush(); assert.equal(unrelated.signal.aborted, true, 'real character change cancels all scopes');
+});
+
+test('world-map shared cancellation releases its outer push observer as well as command waiter', async () => {
+  const h = harness(), id = randomUUID();
+  const result = h.c.worldWait(() => false, 30000, { commandId: id, charId: 7 });
+  const caught = result.catch(error => error);
+  await flush(); assert.equal(h.c.worldWaiters.size, 1);
+  h.c.CommandTracking.cancelAll(); await flush();
+  assert.equal(h.c.worldWaiters.size, 0, 'outer state waiter must not survive cancellation of shared command observer');
+  assert.equal(h.bus.pending().length, 0); assert.ok(await caught);
 });
 
 test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
