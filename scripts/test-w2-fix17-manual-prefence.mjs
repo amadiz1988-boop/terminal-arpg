@@ -315,3 +315,16 @@ test('fix19 m2：圍欄前讀取的期間，另一個分頁受理了開始 → �
   assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
   assert.equal(out.payload.code, 'WORLD_MAP_TELEPORT_COOLDOWN');
 });
+
+// ---- review19 m4: 同一個 requestId 的重送（意圖檔已存在、cancel 已跑過）不跑圍欄前的拒絕檢查 ----------------------------------------------
+test('fix20 m4：重送同一個 requestId（意圖檔已在、cancel 已跑過）→ 不再做圍欄前的讀取拒絕（冷卻也不擋），不會在副作用之後被標成 refused', async () => {
+  const m = manual({ button: 'WORLD_MAP_TELEPORT_COOLDOWN', teleportThrows: () => new Error('after the fence') });
+  const requestId = id();
+  m.store.set('marker', { cancelled: true, characterId: CHAR, createdAt: 1,
+    manualIntent: { intentId: id(), targetMap: 'prt_fild08', kind: 'farm', requestId, stage: 'STOPPING' } });
+  const error = await failure(m.run(account, 'prt_fild08', 'farm', requestId, undefined, false));
+  assert.equal(m.spy.availability, 0, '重送不做圍欄前的冷卻／等級／Zeny 檢查');
+  assert.notEqual(error?.code, 'WORLD_MAP_TELEPORT_COOLDOWN', String(error?.message));
+  assert.notEqual(verdict(error), 'refused', '副作用（第一次的 cancel）已發生，不能標 refused');
+  assert.equal(m.cancels.length, 0, '重送走 run，不再 cancel');
+});

@@ -59,11 +59,22 @@ export function createFarmOperationLifecycle({ clock = Date.now, pendingStartTtl
     settleActivation(id, commandId) {
       if (pendingStarts.get(Number(id))?.commandId === commandId) pendingStarts.delete(Number(id));
     },
-    // Memory-only: is a start accepted for this character and not yet settled? Past the TTL it stops counting (and is dropped).
+    // Memory-only: is a start accepted for this character and not yet settled? Past the TTL it stops counting here (the entry stays,
+    // one per character, so startSnapshot still knows no terminal result was ever seen).
     pendingStart(id) {
       const entry = pendingStarts.get(Number(id));
-      if (entry && clock() - entry.at >= pendingStartTtlMs) pendingStarts.delete(Number(id));
-      return pendingStarts.has(Number(id));
+      return !!entry && clock() - entry.at < pendingStartTtlMs;
+    },
+    // W2 fix20: what a stop sees at the moment it comes in, taken before the cancel fence. `commandId` is the last start accepted
+    // for the character; `unsettled` says it had no terminal result yet (no TTL: only a terminal push or a stop that waited for it
+    // ends it). A start already settled here is history: a stop need not wait for it, and its CONFIRMED is not a contradiction.
+    startSnapshot(id) {
+      const commandId = activations.get(Number(id)) ?? null;
+      return { commandId, unsettled: pendingStarts.has(Number(id)) };
+    },
+    // True while `snapshot` still describes the character's last start AND that start had settled before the stop came in.
+    settledBefore(id, snapshot) {
+      return snapshot.commandId !== null && !snapshot.unsettled && activations.get(Number(id)) === snapshot.commandId;
     },
     // Another operation (a start still being admitted, a supply resume, an earlier stop) is queued or running for this character.
     busy: (id) => tails.has(Number(id)),
