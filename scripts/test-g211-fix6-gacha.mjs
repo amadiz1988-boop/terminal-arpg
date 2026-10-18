@@ -145,7 +145,7 @@ async function realRig() {
       currencyBefore: 10, currencyAfter: status === 'CONFIRMED' ? 11 : 10, currencyDelta: status === 'CONFIRMED' ? 1 : 0,
       inventoryGenerationAfter: 2, redeem: {source: 'inventory', itemId: 4001, amount: 1, sourceIndex: 2, itemIdentity: redeemPayload.itemIdentity,
         inventoryGenerationBefore: 1, sourceAmountBefore: 2, sourceAmountAfter: 1}}});
-  return {...h, realClient: client, terminal};
+  return {...h, realClient: client, terminal, storage};
 }
 
 test('real client: UNCERTAIN then valid REJECTED clears pending, malformed mutated rejection does not', async () => {
@@ -192,6 +192,32 @@ test('recovered uncertain draw cannot run old readback or reveal when first look
   const h = rig({status: 'CONFIRMED'}); h.client.pending.uncertain = true;
   h.ctx.client.readback = async () => ({command: {commandId: 'gacha-6', charId: 7, status: 'CONFIRMED', receipt: {operation: 'GACHA_DRAW', request: {machineId: 'refine'}, rewards: []}}});
   await h.ctx.queryPending(); assert.equal(h.requests.length, 0); assert.equal(h.reveals.length, 0);
+});
+
+test('scope: queued recovery lookup cannot renew a disposed page', async () => {
+  const h = rig(); let lookups = 0;
+  h.ctx.client.readback = async () => {lookups++; return {command: {status: 'QUEUED'}};};
+  h.abort(); const run = h.ctx.queryPending(); await flush(); assert.equal(lookups, 0);
+  await within(run);
+});
+
+test('real client: deadline expiration survives reload and cannot become a fresh reveal', async () => {
+  const h = await realRig(); const run = h.ctx.liveTransaction('redeem', redeemPayload); await flush(); h.fire(); await flush();
+  assert.equal(h.realClient.pending.expired, true); h.abort(); await within(run);
+  const recovered = createGachaClient({storage: h.storage, request: async () => ({ok: true, json: async () => ({command: h.terminal()})})});
+  assert.equal(recovered.pending.expired, true); const g = rig(); g.ctx.client = recovered;
+  await g.ctx.queryPending(); assert.equal(recovered.pending, null); assert.equal(g.requests.length, 0); assert.equal(g.reveals.length, 0);
+});
+
+test('real client: terminalOnly rejects forged context and malformed receipt values without changing projection', async () => {
+  const h = await realRig(); await h.realClient.submit('redeem', h.ctx.liveEntry, redeemPayload);
+  const command = h.terminal(), native = JSON.stringify(h.ctx.liveEntry.native);
+  const receipts = [{commandId: 'other'}, {requestId: 'other'}, {schema: 'other'}, {accountId: 99}, {charId: 99},
+    {resultingRevision: 99}, {request: {...redeemPayload, amount: 2}}, {mutated: false}, {currencyAfter: 999},
+    {currencyDelta: 2}, {inventoryGenerationAfter: 1}, {redeem: {...command.receipt.redeem, sourceAmountAfter: 2}}];
+  for (const patch of receipts) assert.equal(h.realClient.settle({...command, receipt: {...command.receipt, ...patch}}, 8, null, {terminalOnly: true}), false);
+  assert.ok(h.realClient.pending); assert.equal(h.realClient.settle(command, 8, null, {terminalOnly: true}), true);
+  assert.equal(JSON.stringify(h.ctx.liveEntry.native), native, 'settlement never invents an unpushed balance');
 });
 
 test('scope: page switches and close clean the scoped wait; waitPastDeadline receives AbortSignal', () => {
