@@ -35,7 +35,7 @@ function rig() {
     sessionCache, sql, clock: () => now, noteWebActivity() {}, closeSession() {}});
   const context = vm.createContext({createConnectionChatCache, createConnectionObservationCache,
     restrictChatCapability, pushReadModel: model, webAuthSession: auth,
-    stateSseBroker: {relay: {onEvent(fn) {listener = fn;}}}, combatSseBroker: {publish() {}},
+    stateSseBroker: {relay: {onEvent(fn) {listener = fn;}}}, combatSseBroker: {publish() {}}, relocationRecovery: {markReady() {}}, // fix18: the handler opens the per-character stop gate
     discordAccountAuth: {requiresAccessCheck: false},
     publicWorldHealth: read('world'), queryOnboardingProgress: read('onboarding'),
     queryEdenProgress: read('eden'), readQuestRuntimeForAccount: a => read('quest')(a.characterId),
