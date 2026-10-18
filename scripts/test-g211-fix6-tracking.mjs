@@ -187,6 +187,16 @@ for (const terminalBeforeRead of [false,true]) test(`mail: same-character refres
    assert.notEqual(host.querySelector('.mail-status').textContent,'正在讀取信件…');assert.equal(client.pending,null);
  }finally{delete globalThis.document;}
 });
+test('mail: recovered auction command reports a neutral completion, not a claimed attachment',async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const saved=storage(),host=new MailElement();
+ saved.setItem('auction-command:8:7',JSON.stringify({commandId:id,action:'auction_order_cancel'}));
+ const client=createAuctionClient({storage:saved,fetcher:async url=>response(url.includes('/ownership/commands/')?{command:{...row('CONFIRMED'),recordReadback:true,receipt:{schema:'g8l-auction-close-v1',commandId:id,charId:7,action:'auction_order_cancel',outcome:'CONFIRMED',targetId:5}}}:mailSnapshot())});
+ try{const panel=createMailPanel({host,client});await panel.load();await flush();
+   assert.equal(host.querySelector('.mail-status').textContent,'原指令已完成');assert.equal(client.pending,null);
+ }finally{client.detach();delete globalThis.document;}
+});
+
 test('one continuation implementation: classic and ESM delegate to CommandTracking, with no raw consumer waits',()=>{
  assert.match(read('command-wait.mjs'),/command-tracking\.js/);
  assert.match(read('state-delta-commands.js'),/CommandTracking\.pastDeadline/);
