@@ -17,7 +17,7 @@ const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
 const ctx = { setTimeout, clearTimeout, AbortController };
 ctx.globalThis = ctx;
-for (const file of ['state-delta.js', 'state-delta-commands.js']) runInNewContext(read(file), ctx);
+for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(read(file), ctx);
 const D = ctx.StateDelta;
 const app = read('app.js');
 const CHECKING = '結果確認中';
@@ -133,16 +133,26 @@ test('A6 掛機／停止：60 秒期限到 → 顯示「結果確認中」不丟
 });
 
 test('A7 換角色／頁面被接手後期限才到：不再繼續等（不留觀察者、不顯示），晚到的結果不產生副作用', async () => {
-  const { t, bus } = fakeBus(); let deadlines = 0;
-  const followed = D.followResult(id, { bus, charId: 7, deadlineMs: 15_000, isCurrent: () => false, onDeadline: () => { deadlines += 1; } });
-  await flush(); t.fire();
+  const { t, bus } = fakeBus(); let deadlines = 0, current = true;
+  const followed = D.followResult(id, { bus, charId: 7, deadlineMs: 15_000, isCurrent: () => current, onDeadline: () => { deadlines += 1; } });
+  await flush(); assert.equal(bus.pending().length, 1); current = false; t.fire();
   assert.equal(await within(followed), null);
   assert.equal(deadlines, 0); assert.equal(bus.pending().length, 0);
   const item = fakeBus(); const w = pushedWait(); const status = [];
-  const race = D.raceItemCommand({ commandId: id, charId: 7, bus: item.bus, pushed: w.pushed, isCurrent: () => false, onStatus: (s) => status.push(s) });
-  await flush(); w.deadline();
+  current = true;
+  const race = D.raceItemCommand({ commandId: id, charId: 7, bus: item.bus, pushed: w.pushed, isCurrent: () => current, onStatus: (s) => status.push(s) });
+  await flush(); assert.equal(w.calls.length, 1); current = false; w.deadline();
   assert.equal(JSON.stringify(await within(race)), '{}');
   assert.deepEqual(status, []); assert.equal(item.bus.pending().length, 0);
+});
+
+test('A8 起初就已離開畫面：followResult立即null、道具立即空結果，不建立推送等待或副作用', async () => {
+  const { t, bus } = fakeBus(); const w = pushedWait(); const status = [];
+  const followed = D.followResult(id, { bus, charId: 7, isCurrent: () => false, onDeadline: () => status.push('deadline') });
+  assert.equal(await within(followed), null);
+  const race = D.raceItemCommand({ commandId: id, charId: 7, bus, pushed: w.pushed, isCurrent: () => false, onStatus: s => status.push(s) });
+  assert.equal(JSON.stringify(await within(race)), '{}');
+  assert.equal(w.calls.length, 0); assert.equal(t.timers.size, 0); assert.equal(bus.pending().length, 0); assert.deepEqual(status, []);
 });
 
 test('B1 followCommand：有 onDeadline 時期限到不回 timeout，繼續聽推送，之後的列照常交給 decide', async () => {
@@ -206,8 +216,8 @@ test('B4 靜態：所有 followCommand 呼叫都帶 onDeadline（有推送通道
     for (const call of calls) assert.match(call.slice(0, 900), /onDeadline\s*:/, `${file}：followCommand 要帶 onDeadline`);
   }
   const merchant = read('merchant-ui.mjs');
-  assert.match(merchant, /waitPastDeadline\(this\.results, commandId, \{ timeoutMs: late \? null :/);
-  assert.match(merchant, /onDeadline: checking/);
+  assert.match(merchant, /followCommand\(\{first, results: this\.results, commandId, timeoutMs: 20_000/);
+  assert.match(merchant, /onDeadline:\s*\(\)\s*=>\s*this\.emit\('CHECKING'/);
   // 每個畫面都把 CHECKING 顯示成「結果確認中」。
   for (const file of ['kafra-surface.mjs', 'refine-frozen-ui.mjs', 'card-synthesis-ui.mjs', 'job-change-ui.mjs', 'world-tree/ui.mjs', 'merchant-frozen-ui.mjs'])
     assert.match(read(file), /CHECKING/, `${file}：要顯示確認中`);
@@ -218,10 +228,15 @@ test('C1 app.js：道具期限到不回滾、顯示「結果確認中」；聊�
   assert.ok(!/伺服器未消耗道具，角色目前無法使用/.test(app), '伺服器未消耗道具，角色目前無法使用');
   assert.ok(/onStatus: \(status\) =>/.test(app), 'onStatus: \(status\) =>');
   assert.ok(/if \(confirmed === false\) withdraw\(\);/.test(app), '只有被拒才撤銷（fix5：只撤銷那一筆，見 test-g211-deadline-checking-fix5 M2）');
+  const item = app.slice(app.indexOf('async function confirmItemAction('), app.indexOf("document.addEventListener('dblclick'", app.indexOf('async function confirmItemAction(')));
+  assert.doesNotMatch(item, /refresh\s*\(/, '早到與晚到道具終態皆只用推送，不整包補讀');
+  assert.match(item, /settled\.cancelled\s*\|\|\s*!scope\.isCurrent\(\)/, '取消與真正離開scope都不得被當成拒絕');
   assert.ok(!/訊息狀態未定/.test(app), '訊息狀態未定');
   assert.ok(!/伺服器尚未確認技能配點/.test(app), '伺服器尚未確認技能配點');
   assert.ok(/StateDelta\.followResult\(commandId,/.test(app), '聊天');
-  assert.ok(/StateDelta\.followResult\(posted\.commandId,/.test(app), '技能');
+  const skill = app.slice(app.indexOf("$('#skillList').onclick ="), app.indexOf("$('#skillList').onchange ="));
+  assert.match(skill, /StateDelta\.followResult\(commandId,/, '技能：追蹤原指令識別');
+  assert.ok(skill.indexOf('StateDelta.followResult(commandId,') < skill.indexOf("api('/api/skill-point'"), '技能：POST 回應遺失前就已觀察，不依賴 posted.commandId');
   assert.ok(/StateDelta\.followResult\(characterResetPendingCommandId,/.test(app), '重置');
   assert.ok(!/commands\.wait\(characterResetPendingCommandId, \{ timeoutMs: 120_000 \}\)/.test(app), 'commands\.wait\(characterResetPendingCommandId, \{ timeoutMs: 120_000 \}\)');
 });

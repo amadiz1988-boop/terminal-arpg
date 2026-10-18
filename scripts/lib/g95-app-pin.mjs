@@ -54,7 +54,8 @@ import assert from 'node:assert/strict';
 // G8L-211 W2 fix5 (審查 rv-w2-fix34 MAJOR-2): a refused or failed item action withdraws only its own projection (withdraw(): the pushed
 // lastState.inventory with the other pending actions on top, no click-time snapshot); a confirmed action writes only its slot into the
 // pushed base (GhostIslandItemOptimistic.confirmSlot); previous identity: 0101e747b0931ab7b8d59978cc64624d14b22dc64242a1e962459db3badd0fa3.
-export const G95_APP_SHA256 = '18fa2fc15812e7590010f7b86ae9c953c072171252f9b2e108b51b3eadbbd723';
+// G8L-211 W2 fix6: app scope cancellation, stat C8 observer and skill terminal-only projection (no full read). Previous identity: 18fa2fc15812e7590010f7b86ae9c953c072171252f9b2e108b51b3eadbbd723.
+export const G95_APP_SHA256 = 'a8faa073798f8b05a4f8f2223103790b6f91bd2dfdc1d8e2cc24d2dfb5b6512e';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

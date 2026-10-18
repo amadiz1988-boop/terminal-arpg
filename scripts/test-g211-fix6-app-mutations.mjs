@@ -1,0 +1,76 @@
+// G8L-211 fix6: in-memory app mutations; one bounded child at a time, no source writes/copies.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { freemem } from 'node:os';
+import { fileURLToPath } from 'node:url';
+const app = fileURLToPath(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url));
+const test = fileURLToPath(new URL('./test-g211-fix6-app.mjs', import.meta.url));
+const source = readFileSync(app, 'utf8');
+const mutations = [
+  ['no-stat-observer', '  trackStatIntent(intent);', '', 'M3 register original stat command'],
+  ['scope-only-guard-no-abort', '  appCommandController?.abort(); appCommandController = null; appCommandCharId = null;\n  globalThis.CommandTracking?.cancelAll();', '  appCommandController = null; appCommandCharId = null;', 'scope character before deadline'],
+  ['taken-does-not-cancel', 'function stateStreamTakenOver() {\n  resetAppCommandScope();', 'function stateStreamTakenOver() {', 'scope taken before deadline'],
+  ['logout-does-not-cancel', "$('#logout').onclick = async () => {\n  resetAppCommandScope();", "$('#logout').onclick = async () => {"],
+  ['switch-does-not-cancel', '    appCommandScope(charId);\n    statCharacterId = charId;', '    statCharacterId = charId;', 'scope character before deadline'],
+  // Retired http-downgrades-confirmed: processStatCommandQueue's earlier bus.isTerminal(latest(id)) guard makes its assignment unreachable after a terminal push; stat-http-terminal-downgrade mutates that guard.
+  ['skill-full-refresh', '  } finally { skillCommandProjections.delete(commandId); if (scope.isCurrent()) button.disabled = false; }', '  } finally { refresh(); skillCommandProjections.delete(commandId); if (scope.isCurrent()) button.disabled = false; }'],
+  ['skill-raw-code', "      $('#skillNotice').textContent = skillRefusalText(settled);", "      $('#skillNotice').textContent = settled.reasonCode;"],
+  ['skill-refusal-no-withdraw', 'skills: projection.skills ?', 'skills: false ?'],
+  ['skill-authoritative-fields-refunded', "    if (typeof observeSkillAllocationField === 'function') observeSkillAllocationField(field);", ''],
+  ['http-after-terminal-downgrades', 'if (!scope.isCurrent() || bus.isTerminal(bus.latest(commandId))) return;', 'if (!scope.isCurrent()) return;'],
+  ['unknown-closure-rolls-back', '      intent.closed = true; intent.resolve({ accepted: false, reason: command.reasonCode });', '      settleStatIntent(intent, { accepted: false, reason: command.reasonCode });'],
+  ['worldmap-leaks-outer-waiter', "        else settle(reject, new Error('畫面已切換，停止等待傳送結果'));", ''],
+  ['http-terminal-leaks-observer', "    if (intent.confirmed) globalThis.StateDelta.commands.deliver({ command: { commandId: intent.commandId, charId: intent.characterId, status: 'CONFIRMED' } });", ''],
+  ['first-scope-cancels-unrelated', 'if (appCommandCharId !== null) resetAppCommandScope();', 'resetAppCommandScope();'],
+  ['stat-exceeds-c8-budget', 'statCommandObserverLimit = 8;', 'statCommandObserverLimit = 20;'],
+  ['stat-closed-consumes-budget', 'intent => !intent.closed && !intent.confirmed', 'intent => !intent.confirmed'],
+  ['stat-confirmed-consumes-budget', 'intent => !intent.closed && !intent.confirmed', 'intent => !intent.closed'],
+  ['stat-unbounded-terminal-projections', 'const statCommandQueueLimit = 20,', 'const statCommandQueueLimit = 200,'],
+  ['item-cancel-becomes-refusal', 'if (settled.cancelled || !scope.isCurrent()) return null;', 'if (!scope.isCurrent()) return null;'],
+  ['item-early-full-refresh', '  return confirmed;\n}', '  void refresh();\n  return confirmed;\n}'],
+  // Retired stat-http-native-outcome-erased: the earlier terminal-envelope branch now forwards native outcomes before the synthetic-4xx fallback; test both terminal branches directly.
+  ['stat-http-resolve-terminal-ignored', "if (result?.command && result.command.status !== 'CONFIRMED' && globalThis.StateDelta.commands.isTerminal(result.command))", "if (false && result?.command && result.command.status !== 'CONFIRMED' && globalThis.StateDelta.commands.isTerminal(result.command))", 'HTTP resolve nested-only FAILED'],
+  ['stat-http-reject-terminal-ignored', 'if (terminal && bus.isTerminal(terminal))', 'if (false && terminal && bus.isTerminal(terminal))', 'HTTP reject nested-only FAILED'],
+  ['stat-http-5xx-refuses', 'error.status >= 400 && error.status < 500 && isStatCommandRejection(error.payload)', 'isStatCommandRejection(error.payload)', 'HTTP 503 error-only'],
+  ['stat-http-double-reflection', '      bus.deliver({ command }); return;', '      bus.deliver({ command }); rejectStatIntent(intent, reason); return;'],
+  ['stat-http-terminal-downgrade', 'if (!statCommandQueue.includes(intent) || bus.isTerminal(bus.latest(intent.commandId))) return;', 'if (!statCommandQueue.includes(intent)) return;'],
+  ['stat-http-admission-ignored', 'Boolean(result?.reason || result?.code || result?.error)', 'Boolean(result?.reason)'],
+  ['skill-http-error-only-ignored', '&& (error.payload?.code || error.payload?.error)', '&& error.payload?.code'],
+  ['skill-rebuilt-key-unlocked', ' || [...skillCommandProjections.values()].some(p => p.skillId === skillId)', ''],
+  ['stat-bfcache-no-resume', 'for (const intent of statCommandQueue) if (intent.characterId === charId) trackStatIntent(intent, null);', ''],
+  ['stat-bfcache-restarts-deadline', 'trackStatIntent(intent, null);', 'trackStatIntent(intent);'],
+  ['bfcache-ordinary-pageshow-rearms', 'if (!event.persisted || !appCommandController ||', 'if (!appCommandController ||'],
+  ['skill-bfcache-no-resume', 'for (const projection of skillCommandProjections.values()) if (projection.charId === charId) projection.resume?.();', ''],
+  ['skill-bfcache-restarts-deadline', 'settled = await globalThis.StateDelta.followResult(commandId, { ...scope, charId: skillCharId, deadlineMs: null,', 'settled = await globalThis.StateDelta.followResult(commandId, { ...scope, charId: skillCharId, deadlineMs: 15000,'],
+];
+assert.ok(freemem() >= 6.4 * 2 ** 30, 'STOP: available system memory below 6.4 GiB');
+const baseline = spawnSync(process.execPath, ['--max-old-space-size=2048', test],
+  { encoding: 'utf8', timeout: 30_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
+if (process.env.G211_APP_MUTATION_LOG_DIR) writeFileSync(`${process.env.G211_APP_MUTATION_LOG_DIR}/app-mutation-baseline.log`, (baseline.stdout ?? '') + (baseline.stderr ?? ''));
+assert.equal(baseline.error, undefined, 'baseline must not time out');
+assert.equal(baseline.status, 0, 'baseline must pass before any mutation can count as killed');
+let killed = 0;
+for (const [name, from, to, pattern] of mutations) {
+  assert.ok(freemem() >= 6.4 * 2 ** 30, 'STOP: available system memory below 6.4 GiB');
+  assert.equal(source.split(from).length, 2, `unique mutation anchor: ${name}`);
+  const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
+    const original=fs.readFileSync; const app=${JSON.stringify(app)};
+    fs.readFileSync=function(path,...args){const text=original.call(this,path,...args);
+      if(String(path?.pathname??path).replaceAll('\\\\','/').toLowerCase().endsWith('/ops/ro-stack/dashboard/app.js')){
+        if(typeof text!=='string') throw Error('expected utf8 app source');
+        const from=${JSON.stringify(from)};if(text.split(from).length!==2)throw Error('mutation anchor drift');
+        return text.replace(from,${JSON.stringify(to)});
+      }return text;};syncBuiltinESMExports();`;
+  const child = spawnSync(process.execPath, ['--max-old-space-size=2048', ...(pattern ? ['--test-name-pattern=' + pattern] : []), '--import=data:text/javascript;base64,' + Buffer.from(hook).toString('base64'), test],
+    { encoding: 'utf8', timeout: 30_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
+  const output = (child.stdout ?? '') + (child.stderr ?? '');
+  if (process.env.G211_APP_MUTATION_LOG_DIR) writeFileSync(`${process.env.G211_APP_MUTATION_LOG_DIR}/app-mutation-${name}.log`, output);
+  assert.equal(child.error, undefined, `${name}: child timeout/error is not a killed mutation`);
+  assert.ok(!/SyntaxError|ReferenceError|mutation anchor drift|expected utf8 app source/.test(output), `${name}: invalid mutation/fixture`);
+  assert.ok(child.status !== 0 && /AssertionError/.test(output), `${name}: survived or did not fail an assertion`);
+  killed++;
+  const counts = output.split('\n').filter(line => /ℹ (tests|pass|fail|cancelled)/.test(line)).join('; ');
+  console.log(`KILLED ${name} exit=${child.status} ${counts}`);
+}
+console.log(`mutations=${mutations.length} killed=${killed} survived=${mutations.length-killed}`);
