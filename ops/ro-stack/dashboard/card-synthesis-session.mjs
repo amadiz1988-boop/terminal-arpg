@@ -102,7 +102,7 @@ export class CardSynthesisController {
       if (this.pending) this.emit('UNCERTAIN', error.message);
       else { this.selection = null; this.emit('REJECTED', error.message); }
       return false;
-    } finally { if (current()) { this.busy = false; if (this.pending) this.emit(this.state, this.detail); } frame.abort(); }
+    } finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } frame.abort(); } // W2 fix15: finish() cleared pending; the last drawing must see busy off
   }
   finish(state, detail) { this.storage.removeItem(key(this.pending.charId)); this.pending = null; this.selection = null; this.emit(state, detail); }
   // G8L-211: no status polling. The POST response (C12) or one explicit read, then the pushed `command` rows, classified by

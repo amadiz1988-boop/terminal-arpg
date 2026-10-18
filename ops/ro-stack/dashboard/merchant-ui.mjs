@@ -246,7 +246,8 @@ export class MerchantController {
       await (finished ? Promise.race([sending, finished]) : sending);
     } catch (error) { if (current() && this.pending === intent) this.emit('UNCERTAIN', this.snapshot, error.message); }
     finally {
-      if (current()) { this.busy = false; if (this.pending === intent) this.emit(this.state, this.snapshot, this.detail); }
+      // W2 fix15 (整合預演 r3): same as Kafra: a finished or refused trade cleared its pending id; draw it again with busy off.
+      if (current()) { this.busy = false; this.emit(this.state, this.snapshot, this.detail); }
       frame.abort();
     }
     return true;

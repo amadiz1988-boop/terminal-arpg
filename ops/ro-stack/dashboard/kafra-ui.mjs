@@ -93,7 +93,12 @@ export class KafraController {
       await (finished ? Promise.race([sending, finished]) : sending);
     } catch (error) {
       if (current()) this.emit('UNCERTAIN', error.message);
-    } finally { if (current()) { this.busy = false; if (this.pending === intent) this.emit(this.state, this.detail); } frame.abort(); }
+    } finally {
+      // W2 fix15 (整合預演 r3): draw once more with the controller free. A finished or refused trade has already cleared its
+      // pending id, and the last drawing (CONFIRMED / REJECTED) was made while busy, so the buttons stayed disabled.
+      if (current()) { this.busy = false; this.emit(this.state, this.detail); }
+      frame.abort();
+    }
     return true;
   }
   async check() {

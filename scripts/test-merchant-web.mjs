@@ -116,11 +116,18 @@ test('double click posts once and waits for final receipt and readback', async (
 test('stale revision is visibly rejected before queue; network uncertainty keeps identity', async () => {
   const staleStorage = storage();
   const stale = new MerchantController({ storage: staleStorage, newId: () => commandId,
-    request: async () => { const error = new Error('stale_revision'); error.status = 409; throw error; } });
+    // W2 fix15: the server says "refused before anything was stored" in one field (dashboard.mjs marks the stale revision);
+    // the page keeps no status / code list. The same 409 without the field is 結果未定 (below).
+    request: async () => { const error = new Error('stale_revision'); error.status = 409; error.data = { admission: 'refused' }; throw error; } });
   stale.snapshot = snapshot;
   await stale.submit(snapshot.shops[0], snapshot.shops[0].buy[0], 'BUY');
   assert.equal(stale.state, 'REJECTED');
   assert.equal(stale.pending, null);
+  const unmarked = new MerchantController({ storage: storage(), newId: () => commandId,
+    request: async () => { const error = new Error('stale_revision'); error.status = 409; throw error; } });
+  unmarked.snapshot = snapshot;
+  await unmarked.submit(snapshot.shops[0], snapshot.shops[0].buy[0], 'BUY');
+  assert.equal(unmarked.state, 'UNCERTAIN');
   const uncertainStorage = storage();
   const uncertain = new MerchantController({ storage: uncertainStorage, newId: () => commandId,
     request: async () => { throw new Error('network'); } });
