@@ -167,6 +167,26 @@ test('mail: a stale rejected metadata transport cannot rerender the new characte
    assert.equal(host.querySelector('.mail-compose'),draft);assert.equal(host.querySelector('.mail-status').textContent,'');
  }finally{delete globalThis.document;}
 });
+for (const terminalBeforeRead of [false,true]) test(`mail: same-character refresh preserves terminal feedback, terminal-before-read=${terminalBeforeRead}`,async()=>{
+ const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
+ const host=new MailElement();let resolvePost,resolveRead,refreshing=false;
+ const client=createAuctionClient({storage:storage(),uuid:()=>id,fetcher:async(url,opts)=>{
+   if(opts?.method==='POST')return new Promise(resolve=>{resolvePost=resolve;});
+   if(refreshing)return new Promise(resolve=>{resolveRead=resolve;});
+   return response(mailSnapshot());
+ }});
+ try{
+   const panel=createMailPanel({host,client});await panel.load();host.querySelector('.mail-row').onclick();
+   host.querySelector('.mail-reader').querySelector('.primary').onclick();await flush();
+   refreshing=true;const loading=panel.load();await flush();
+   const terminal=()=>resolvePost(response({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'}}));
+   if(terminalBeforeRead){terminal();await flush();}
+   resolveRead(response(mailSnapshot()));await loading;
+   if(!terminalBeforeRead){terminal();await flush();}
+   assert.notEqual(host.querySelector('.mail-status').textContent,'','same-character refresh cannot erase or discard terminal feedback');
+   assert.notEqual(host.querySelector('.mail-status').textContent,'正在讀取信件…');assert.equal(client.pending,null);
+ }finally{delete globalThis.document;}
+});
 test('one continuation implementation: classic and ESM delegate to CommandTracking, with no raw consumer waits',()=>{
  assert.match(read('command-wait.mjs'),/command-tracking\.js/);
  assert.match(read('state-delta-commands.js'),/CommandTracking\.pastDeadline/);
