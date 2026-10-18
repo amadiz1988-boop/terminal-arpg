@@ -120,7 +120,7 @@ export function refineSurface(controller){
     if(state==='SUBMITTING')startAnimation();
     if(state==='CONFIRMED'&&detail&&Date.now()>=animationUntil)showResult(detail);
     if(['REJECTED','UNCERTAIN','CHECKING','RECONCILING','WAITING_CONFIRMATION','CLOSED'].includes(state)){
-      notice.textContent=state==='CLOSED'?String(detail||''):state==='CHECKING'?'結果確認中':state==='REJECTED'?`精煉遭拒絕：${/[一-鿿]/.test(String(detail||''))?detail:'請重新選擇後再試'}`:state==='UNCERTAIN'?'結果待確認，點此核對原交易；也可關閉後重新開啟。':'等待伺服器確認與資料核對';
+      notice.textContent=state==='REJECTED'&&detail==='讀取逾時，請手動重新讀取'?detail:state==='CLOSED'?String(detail||''):state==='CHECKING'?'結果確認中':state==='REJECTED'?`精煉遭拒絕：${/[一-鿿]/.test(String(detail||''))?detail:'請重新選擇後再試'}`:state==='UNCERTAIN'?'結果待確認，點此核對原交易；也可關閉後重新開啟。':'等待伺服器確認與資料核對';
       if(state==='REJECTED'||state==='CLOSED')setPhase(selected()?'ready':'wait');
     }else notice.textContent=state==='CONFIRMED'?'伺服器已確認精煉結果，背包與 Zeny 資料已核對。':selectionProblem||(!snapshot?.consistent?'等待精煉資料':'');
     paint();

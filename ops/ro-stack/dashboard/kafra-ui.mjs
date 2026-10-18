@@ -2,8 +2,20 @@ import { kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './ka
 import { followCommand, waitPastDeadline, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
+import {readResponseJson} from './http-read.mjs';
 const key = id => `kafra-pending-${id}`;
 async function requestJson(path, options) {
+  // Only one-shot reads have a deadline; preserve the existing POST transport below.
+  if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
+    try {
+      const {response, data} = await readResponseJson(stateFetch, path, {credentials: 'same-origin', ...options});
+      if (!response.ok) throw Object.assign(Error(data.error || '資料讀取失敗'), {status: response.status});
+      return data;
+    } catch (error) {
+      if (error.code === 'READ_TIMEOUT') error.message = '讀取逾時，請手動重新讀取';
+      throw error;
+    }
+  }
   const response = await stateFetch(path, { credentials: 'same-origin', ...options });
   const value = await response.json();
   if (!response.ok) { const error = new Error(value.error || '資料讀取失敗'); error.status = response.status; throw error; }
@@ -21,7 +33,7 @@ export class KafraController {
   set busy(value) { this.foregroundBusy = value; }
   detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.observing = null; this.observerBusy = false; this.busy = false; }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
-  async readback() { const generation = this.generation, snapshot = await this.request('/api/kafra'); if (generation === this.generation) this.snapshot = snapshot; return snapshot; }
+  async readback() { const generation = this.generation, snapshot = await this.request('/api/kafra', {signal: this.waitAbort.signal}); if (generation === this.generation) this.snapshot = snapshot; return snapshot; }
   async open() {
     if (this.busy) return;
     const generation = this.generation, current = () => generation === this.generation;
@@ -62,7 +74,7 @@ export class KafraController {
         await this.readback().catch(() => {});
         if (current()) this.emit('REJECTED', error.message);
       } else {
-        await this.readback().catch(() => {});
+        if (error.code !== 'READ_TIMEOUT') await this.readback().catch(() => {});
         if (current()) this.emit('UNCERTAIN', error.message);
       }
     } finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
@@ -73,7 +85,7 @@ export class KafraController {
     const generation = this.generation, current = () => generation === this.generation;
     this.busy = true;
     try { await this.poll(); }
-    catch (error) { if (current()) { await this.readback().catch(() => {}); if (current()) this.emit('UNCERTAIN', error.message); } }
+    catch (error) { if (current()) { if (error.code !== 'READ_TIMEOUT') await this.readback().catch(() => {}); if (current()) this.emit('UNCERTAIN', error.message); } }
     finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
   }
   // G8L-211 W2-B (指令結果推送合約 v0.4 §8.3): no status polling. The first row is the POST response (or one explicit read on
@@ -83,7 +95,7 @@ export class KafraController {
     const intent = this.pending, generation = this.generation, current = () => generation === this.generation && this.pending === intent;
     const { verdict } = await followCommand({
       first,
-      read: async () => (await this.request(`/api/ro/agents/${intent.charId}/ownership/commands/${intent.commandId}`)).command,
+      read: async () => (await this.request(`/api/ro/agents/${intent.charId}/ownership/commands/${intent.commandId}`, {signal: this.waitAbort.signal})).command,
       results: this.results, commandId: intent.commandId, timeoutMs: 12_000, signal: this.waitAbort.signal, isCurrent: current,
       // W2 fix4: the deadline shows 結果確認中 and the pushed result is still awaited (no rollback, no read).
       onDeadline: () => { if (this.pending === intent) this.emit('CHECKING'); },

@@ -3,10 +3,22 @@ import {uuid} from './refine-contract.mjs';
 import {followCommand, readbackAfterConfirm, commandResults, commandOutcome} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
+import {readResponseJson} from './http-read.mjs';
 // Same transaction discipline as RefineController: the command id is persisted before
 // the POST, retries only re-read that id, and only a terminal Native rejection unlocks it.
 const key = id => `card-synthesis-pending-${id}`;
 async function request(path, options) {
+  // Only one-shot reads have a deadline; preserve the existing POST transport below.
+  if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
+    try {
+      const {response, data} = await readResponseJson(stateFetch, path, {credentials: 'same-origin', cache: 'no-store', ...options});
+      if (!response.ok) throw Object.assign(Error(data.error || `HTTP ${response.status}`), {status: response.status});
+      return data;
+    } catch (error) {
+      if (error.code === 'READ_TIMEOUT') error.message = '讀取逾時，請手動重新讀取';
+      throw error;
+    }
+  }
   const response = await stateFetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
   const body = await response.json();
   if (!response.ok) throw Object.assign(Error(body.error || `HTTP ${response.status}`), {status: response.status});
@@ -19,7 +31,7 @@ export class CardSynthesisController {
   }
   detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
-  async read() { const generation = this.generation, s = await this.request('/api/card_synthesis'); if (generation !== this.generation) return s; this.snapshot = s; this.loadedAt = this.now(); return s; }
+  async read() { const generation = this.generation, s = await this.request('/api/card_synthesis', {signal: this.waitAbort.signal}); if (generation !== this.generation) return s; this.snapshot = s; this.loadedAt = this.now(); return s; }
   async resume() {
     if (this.busy || this.checking) return;
     const generation = this.generation;
@@ -81,7 +93,7 @@ export class CardSynthesisController {
     try {
       const p = this.pending;
       const {verdict} = await followCommand({first,
-        read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
+        read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`, {signal: this.waitAbort.signal})).command,
         results: this.results, commandId: p.commandId, timeoutMs: 15000, signal: this.waitAbort.signal, isCurrent: current,
         onDeadline: () => this.emit('CHECKING', COMMAND_OUTCOME_TEXT.CHECKING), // W2 fix4: keep awaiting the push
         decide: async c => {

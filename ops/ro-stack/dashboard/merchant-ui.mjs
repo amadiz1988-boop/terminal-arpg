@@ -2,10 +2,25 @@ import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity,
 import { followCommand, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
+import {readResponseJson} from './http-read.mjs';
 
 const pendingKey = (charId) => `merchant-pending-${charId}`;
 
 async function requestJson(path, options) {
+  // Only one-shot reads have a deadline; preserve the existing POST transport below.
+  if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
+    try {
+      const {response, data} = await readResponseJson(async (url, init) => {
+        const response = await stateFetch(url, init);
+        return {ok: response.ok, status: response.status, json: () => response.json().catch(() => ({}))};
+      }, path, {credentials: 'same-origin', ...options});
+      if (!response.ok) throw Object.assign(Error(data.error || `HTTP ${response.status}`), {status: response.status});
+      return data;
+    } catch (error) {
+      if (error.code === 'READ_TIMEOUT') error.message = '讀取逾時，請手動重新讀取';
+      throw error;
+    }
+  }
   const response = await stateFetch(path, { credentials: 'same-origin', ...options });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -78,7 +93,7 @@ export class MerchantController {
     const life = this.lifecycle, ticket = ++this.stateRequest;
     this.stateLoading = true; this.emit(this.state, this.snapshot, this.detail);
     try {
-      const snapshot = await this.request('/api/merchant?view=state');
+      const snapshot = await this.request('/api/merchant?view=state', {signal: this.waitAbort.signal});
       if (life !== this.lifecycle || ticket !== this.stateRequest) return this.snapshot;
       // Never let an older read reverse an already authoritative receipt readback.
       if (merchantCatalogIdentity(snapshot) === this.identity && snapshot.revision < this.snapshot?.revision)
@@ -115,7 +130,7 @@ export class MerchantController {
     if (!request) {
       const scope = this.snapshot.catalogScope;
       const params = new URLSearchParams({ category, npcName: scope.npcName, targetMap: scope.targetMap });
-      request = this.request(`/api/merchant?${params}`).then(snapshot => {
+      request = this.request(`/api/merchant?${params}`, {signal: this.waitAbort.signal}).then(snapshot => {
         if (!current()) return null;
         if (`${merchantCatalogIdentity(snapshot)}:${snapshot.contentVersion}` !== scopeKey || snapshot.category !== category) {
           // A changed catalog must be checked again before a new category can be admitted.
@@ -231,7 +246,7 @@ export class MerchantController {
     let command;
     const followed = await followCommand({first, results: this.results, commandId, timeoutMs: 20_000,
       signal: this.waitAbort.signal, isCurrent: current,
-      read: async () => (await this.request(`/api/ro/agents/${charId}/ownership/commands/${commandId}`)).command,
+      read: async () => (await this.request(`/api/ro/agents/${charId}/ownership/commands/${commandId}`, {signal: this.waitAbort.signal})).command,
       onDeadline: () => this.emit('CHECKING', this.snapshot),
       decide: row => {
         command = row;
@@ -276,7 +291,7 @@ export class MerchantController {
     {
       if (life !== this.lifecycle) return;
       try {
-        const snapshot = await this.request('/api/merchant?view=state');
+        const snapshot = await this.request('/api/merchant?view=state', {signal: this.waitAbort.signal});
         if (life !== this.lifecycle) return;
         if (snapshot.charId !== charId || (this.identity && merchantCatalogIdentity(snapshot) !== this.identity)) {
           this.reset(); return;

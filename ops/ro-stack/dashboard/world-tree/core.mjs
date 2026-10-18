@@ -6,6 +6,7 @@ import {commandResults, followCommand, commandOutcome} from '../command-wait.mjs
 import {COMMAND_OUTCOME_TEXT} from '../command-outcome.mjs';
 import {uuid, version} from '../refine-contract.mjs';
 import {stateFetch} from '../state-write.mjs';
+import {readResponseJson} from '../http-read.mjs';
 const int = (x, min = 0) => Number.isSafeInteger(x) && x >= min;
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
   ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
@@ -100,6 +101,17 @@ export function readbackReady(handler, service, snapshot, receipt, pending) {
 }
 
 async function request(path, options) {
+  // Only one-shot reads have a deadline; preserve the existing POST transport below.
+  if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
+    try {
+      const {response, data} = await readResponseJson(stateFetch, path, {credentials: 'same-origin', cache: 'no-store', ...options});
+      if (!response.ok) throw Object.assign(Error(data.error || `HTTP ${response.status}`), {status: response.status});
+      return data;
+    } catch (error) {
+      if (error.code === 'READ_TIMEOUT') error.message = '讀取逾時，請手動重新讀取';
+      throw error;
+    }
+  }
   const response = await stateFetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
   const body = await response.json();
   if (!response.ok) throw Object.assign(Error(body.error || `HTTP ${response.status}`), {status: response.status});
@@ -129,7 +141,7 @@ export class WorldTreeServiceController {
     }
     this.emit('PENDING_VERIFICATION', detail);
   }
-  async read() { const generation = this.generation, s = await this.request(this.path); if (generation !== this.generation) return s; this.snapshot = s; this.loadedAt = this.now(); return s; }
+  async read() { const generation = this.generation, s = await this.request(this.path, {signal: this.waitAbort.signal}); if (generation !== this.generation) return s; this.snapshot = s; this.loadedAt = this.now(); return s; }
   async resume() {
     if (this.busy || this.checking) return;
     const generation = this.generation;
@@ -210,7 +222,7 @@ export class WorldTreeServiceController {
         let last = null;
         await followCommand({first, results: commandResults(), commandId: p.commandId, timeoutMs: 30_000, signal: this.waitAbort.signal, isCurrent: current,
           onDeadline: () => this.emit('CHECKING'), // W2 fix4: 結果確認中, the pushed result is still awaited
-          read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
+          read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`, {signal: this.waitAbort.signal})).command,
           decide: c => {
             last = c;
             if (c?.commandId !== p.commandId || c.action !== action) return 'stop';

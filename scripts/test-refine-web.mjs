@@ -94,7 +94,7 @@ test('storage failure prevents POST',async()=>{
 });
 test('ambiguous network failure never retries POST',async()=>{
  const h=harness();await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);let posts=0;
- h.c.request=async(path,o)=>{if(o){posts++;throw Error('network');}return snapshot();};await h.c.submit();await h.c.submit();assert.equal(posts,1);assert.ok(h.c.pending);assert.equal(h.c.state,'UNCERTAIN');
+ h.c.request=async(path,o)=>{if(o?.method==='POST'){posts++;throw Error('network');}return snapshot();};await h.c.submit();await h.c.submit();assert.equal(posts,1);assert.ok(h.c.pending);assert.equal(h.c.state,'UNCERTAIN');
 });
 test('malformed or mismatched receipt cannot confirm',()=>{
  const r=receipt();assert.equal(parseRefineReceipt({...r,refineLevelAfter:null}),null);assert.equal(parseRefineReceipt({...r,zenyAfter:'950'}),null);
