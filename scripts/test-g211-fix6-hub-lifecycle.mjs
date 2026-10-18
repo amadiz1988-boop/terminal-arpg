@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {createHubReturn,hubReturnPendingKey} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {createTeleportLock} from '../ops/ro-stack/dashboard/world-tree-teleport-lock.mjs';
-const context={AbortController};context.globalThis=context;
+const context={AbortController,setTimeout,clearTimeout};context.globalThis=context;
 runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),context);
 const flush=async()=>{for(let i=0;i<10;i++)await new Promise(resolve=>setImmediate(resolve));};
 const within=async promise=>{let timer;try{return await Promise.race([promise,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('scope did not settle')),500))]);}finally{clearTimeout(timer);}};
