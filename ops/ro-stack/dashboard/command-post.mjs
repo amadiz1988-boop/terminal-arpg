@@ -19,7 +19,7 @@ export async function requestCommandResponseJson(fetchImpl, url, options = {}) {
     return requestResponseJson(fetchImpl, url, {...request, ...(headers ? {headers} : {}), signal: active, isCurrent, setTimer, clearTimer});
   }, {commandId, signal, isCurrent, random, setTimer, clearTimer});
   // A later refusal says nothing about an earlier POST whose acknowledgement was lost, unless the server says it checked:
-  // admission: 'refused' (first attempt, a body-only validation, or a verified empty lookup).
+  // admission: 'refused' (a first attempt, or a refusal decided by the request body alone). An empty lookup proves nothing (fix13): it is unknown.
   return attempts > 1 && !received.response.ok && !globalThis.CommandTracking.bodyAdmissionRefused(received.data) ? {...received, acceptanceUnknown: true} : received;
 }
 export async function requestCommandJson(fetchImpl, url, options) {

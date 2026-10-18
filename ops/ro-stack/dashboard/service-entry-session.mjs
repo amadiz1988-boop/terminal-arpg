@@ -179,8 +179,11 @@ export class ServiceEntrySession {
             if (!owns()) throw Error('WORLD_TREE_TELEPORT_BUSY');
             const {charId: ignoredCharId, presentation: ignoredPresentation, ...body} = intent;
             try {
+              // W2 fix14 (review13 m1): a 404 lookup is an empty lookup, which proves nothing (fix13). The replay of a stored ID is a
+              // resend, so it says so from its first attempt: the server then judges it by one durable read instead of stamping a
+              // state-dependent refusal (e.g. another tab holds the character) as proof that nothing was accepted.
               result = await postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {
-                method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)},
+                method:'POST', headers:{'Content-Type':'application/json', 'x-command-resend':'1'}, body:JSON.stringify(body)},
                 {charId, commandId: intent.commandId, signal: lifecycle.signal, isCurrent: current,
                   onDeadline: () => { if (current()) this.emit('CHECKING'); }});
             } catch (replayError) {
