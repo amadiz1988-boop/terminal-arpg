@@ -69,3 +69,25 @@ test('single 404 recovery read does not erase gacha original id',async()=>{
   await client.submit('redeem',{available:true,charId:7,native:{revision:1,admission:{service_gacha_redeem:true}}},{amount:1});
   await assert.rejects(client.readback(7),e=>e.status===404);assert.equal(client.pending?.body.commandId,id,'404 is not Native terminal');assert.equal(values.size,1);
 });
+// Review 2026-10-18: after an unknown first attempt, no later HTTP answer can prove the first never reached the server.
+const postModule = () => import('../ops/ro-stack/dashboard/command-post.mjs');
+const instantBackoff = () => ({random: () => 0, setTimer: (fn, ms) => {if (ms !== 12000) queueMicrotask(fn); return ms;}, clearTimer() {}});
+const httpReply = (status, data) => ({ok: status < 400, status, headers: {get: () => null}, json: async () => data, text: async () => JSON.stringify(data)});
+for (const [status, code] of [[429, 'SERVICE_ENTRY_BUSY'], [409, 'idempotency_conflict'], [503, 'SERVER_BUSY'], [503, 'OWNERSHIP_ADMISSION_BUSY'], [400, 'bad_request'], [401, 'login_required'], [403, 'forbidden'], [404, 'command_not_found'], [422, 'invalid']])
+  test(`first attempt unknown then HTTP ${status} ${code}: acceptanceUnknown, never admission-refused`, async () => {
+    const {requestCommandResponseJson, requestCommandJson, commandAdmissionRefused} = await postModule();
+    const make = () => {let n = 0; return async () => {n++; if (n === 1) throw new TypeError('connection lost after send'); return httpReply(status, {code, error: code});};};
+    const options = () => ({method: 'POST', body: JSON.stringify({commandId: id}), ...instantBackoff()});
+    const received = await requestCommandResponseJson(make(), '/api/x', options());
+    assert.equal(received.acceptanceUnknown, true, 'result must record that an earlier attempt was lost');
+    const error = await requestCommandJson(make(), '/api/x', options()).then(() => null, e => e);
+    assert.ok(error, 'non-2xx still throws');
+    assert.equal(error.acceptanceUnknown, true);
+    assert.equal(commandAdmissionRefused(error), false, 'a later refusal cannot prove the first attempt was not accepted');
+  });
+test('control: first attempt answered HTTP 429 stays a proven admission refusal', async () => {
+  const {requestCommandJson, commandAdmissionRefused} = await postModule();
+  const error = await requestCommandJson(async () => httpReply(429, {code: 'SERVICE_ENTRY_BUSY'}), '/api/x',
+    {method: 'POST', body: JSON.stringify({commandId: id}), ...instantBackoff()}).then(() => null, e => e);
+  assert.ok(error); assert.notEqual(error.acceptanceUnknown, true); assert.equal(commandAdmissionRefused(error), true);
+});
