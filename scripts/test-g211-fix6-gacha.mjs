@@ -142,8 +142,11 @@ async function realRig() {
     receipt: {schema: 'g8l125-gacha-receipt/1', commandId: 'real-gacha', requestId: 'real-gacha', operation: 'GACHA_REDEEM',
       accountId: 8, charId: 7, resultingRevision: 11, status, outcome: status, request: redeemPayload,
       reason: status === 'CONFIRMED' ? 'OK' : 'ownership_conflict', mutated: status === 'CONFIRMED',
+      currencyItemId: 60000, prices: [], rewards: [],
       currencyBefore: 10, currencyAfter: status === 'CONFIRMED' ? 11 : 10, currencyDelta: status === 'CONFIRMED' ? 1 : 0,
+      picklog: status === 'CONFIRMED' ? [{itemId: 4001, amount: -1, type: 'N'}, {itemId: 60000, amount: 1, type: 'N'}] : [],
       inventoryGenerationAfter: 2, redeem: {source: 'inventory', itemId: 4001, amount: 1, sourceIndex: 2, itemIdentity: redeemPayload.itemIdentity,
+        storageGenerationBefore: null, storageGenerationAfter: null,
         inventoryGenerationBefore: 1, sourceAmountBefore: 2, sourceAmountAfter: 1}}});
   return {...h, realClient: client, terminal, storage};
 }
@@ -214,7 +217,10 @@ test('real client: terminalOnly rejects forged context and malformed receipt val
   const command = h.terminal(), native = JSON.stringify(h.ctx.liveEntry.native);
   const receipts = [{commandId: 'other'}, {requestId: 'other'}, {schema: 'other'}, {accountId: 99}, {charId: 99},
     {resultingRevision: 99}, {request: {...redeemPayload, amount: 2}}, {mutated: false}, {currencyAfter: 999},
-    {currencyDelta: 2}, {inventoryGenerationAfter: 1}, {redeem: {...command.receipt.redeem, sourceAmountAfter: 2}}];
+    {currencyDelta: 2}, {currencyItemId: 123}, {prices: [1]}, {rewards: [{itemId: 4001, amount: 1}]},
+    {picklog: []}, {picklog: [{itemId: 4001, amount: -1, type: 'N'}, {itemId: 60000, amount: 99, type: 'N'}]},
+    {inventoryGenerationAfter: 1}, {redeem: {...command.receipt.redeem, sourceAmountAfter: 2}},
+    {redeem: {...command.receipt.redeem, storageGenerationBefore: 1}}];
   for (const patch of receipts) assert.equal(h.realClient.settle({...command, receipt: {...command.receipt, ...patch}}, 8, null, {terminalOnly: true}), false);
   assert.ok(h.realClient.pending); assert.equal(h.realClient.settle(command, 8, null, {terminalOnly: true}), true);
   assert.equal(JSON.stringify(h.ctx.liveEntry.native), native, 'settlement never invents an unpushed balance');
