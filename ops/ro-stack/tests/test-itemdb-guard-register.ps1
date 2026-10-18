@@ -491,6 +491,78 @@ try{
     Require ([bool]$id.mode) 'no identity'
     Require ((Get-FileHash -LiteralPath $a.ProductionMarker).Hash -ceq $before -and [IO.File]::GetAccessControl($a.ProductionMarker).GetSecurityDescriptorSddlForm('All') -ceq $acl) 'identity decision touched the marker'
   }
+
+  # ---- B1 (control ruling 2026-10-19): the infrastructure audit lines written by IN-1 do not make R2 "not a first install"
+  function First-Install-Env([switch]$RepairedMarker){
+    # IN-1 as the runbook does it: production-marker-install, then itemdb-policy-install; no map has ever run under the guard.
+    $e=New-Env -NoPolicy
+    if($RepairedMarker){$a=Marker-Anchors $e;Put $a.ProductionMarker 'not json';Install-Marker $e -Repair|Out-Null}else{Install-Marker $e|Out-Null}
+    Install-MapItemDbPolicy -Runtime $e.runtime -Identity (New-GuardFixtureIdentity) -Policy (Get-GuardFixturePolicy) -Reason 'install' -ApprovedBy 'fixture'|Out-Null
+    return $e
+  }
+  function First-Install-Inputs($e){
+    $check=Check $e;$logs=Healthy-Logs $e $check
+    foreach($f in $check.chain.files){[IO.File]::SetLastWriteTimeUtc((Join-Path $e.rathena ($f.rel.Replace('/','\'))),[datetime]::UtcNow.AddMinutes(-30))}
+    return [pscustomobject]@{facts=(Map-Facts $e ([datetime]::UtcNow.AddMinutes(-10)) $logs[0] $logs[1]);manifest=(Manifest-For $e (Join-Path $e.root 'manifest.json'));check=$check}
+  }
+  Case 'B1-1 marker-install -> policy-install -> R2 is still a first install: REGISTRATION_BOOTSTRAP' {
+    $e=First-Install-Env
+    Require ((Audit-Actions $e) -join ',' -ceq 'PRODUCTION_MARKER_CREATED,POLICY_INSTALLED') ('IN-1 audit shape changed: '+((Audit-Actions $e) -join ','))
+    $in=First-Install-Inputs $e
+    $r=Register-Running $e $in.facts $in.manifest
+    Require ($r.registered -and $r.origin -ceq 'BOOTSTRAP' -and $r.code -ceq 'REGISTRATION_BOOTSTRAP') ('not bootstrap: '+($r|ConvertTo-Json -Compress))
+    Require ((Audit-Actions $e) -join ',' -ceq 'PRODUCTION_MARKER_CREATED,POLICY_INSTALLED,REGISTRATION_BOOTSTRAP') ('audit after R2: '+((Audit-Actions $e) -join ','))
+    Require ((Read-ItemDbJson (Join-Path $e.runtime 'itemdb-registered.json')).origin -ceq 'BOOTSTRAP') 'registration not written'
+  }
+  Case 'B1-2 a repaired marker (PRODUCTION_MARKER_REPAIRED) and a policy reinstall are infrastructure lines too' {
+    $e=First-Install-Env -RepairedMarker
+    Install-MapItemDbPolicy -Runtime $e.runtime -Identity (New-GuardFixtureIdentity) -Policy (Get-GuardFixturePolicy) -Reason 'install again' -ApprovedBy 'fixture'|Out-Null
+    Require ((Audit-Actions $e) -join ',' -ceq 'PRODUCTION_MARKER_REPAIRED,POLICY_INSTALLED,POLICY_INSTALLED') ('audit shape: '+((Audit-Actions $e) -join ','))
+    $in=First-Install-Inputs $e
+    $r=Register-Running $e $in.facts $in.manifest
+    Require ($r.registered -and $r.origin -ceq 'BOOTSTRAP') 'repaired marker + policy reinstall blocked the first install'
+  }
+  Case 'B1-3 any other audit action after IN-1 is NOT a first install (fail closed): lastlaunch route, nothing written' {
+    foreach($other in @('SOMETHING','LAUNCH_TICKET_ISSUED','REGISTRATION_PROMOTED','REGISTRATION_RECOVERED','REGISTRATION_BOOTSTRAP','AUDIT_DROPPED','ROTATE','OVERRIDE_ISSUED','PRODUCTION_MARKER','XPRODUCTION_MARKER_CREATED','PRODUCTION_MARKER_','POLICY_INSTALLED_X','XPOLICY_INSTALLED','policy_installed','production_marker_created')){
+      $e=First-Install-Env
+      Write-MapItemDbAudit -Runtime $e.runtime -Action $other|Out-Null
+      $in=First-Install-Inputs $e
+      Expect-Code 'REGISTER_SOURCE_UNVERIFIED:lastlaunch' {Register-Running $e $in.facts $in.manifest}
+      Require (-not [IO.File]::Exists((Join-Path $e.runtime 'itemdb-registered.json'))) ('action '+$other+' still registered')
+      Require (@(Audit-Actions $e)[-1] -ceq $other) ('action '+$other+' audit moved')
+    }
+  }
+  Case 'B1-4 a REGISTRATION_ action before the infrastructure lines, or one in between, is not a first install' {
+    $e=New-Env -NoPolicy
+    Write-MapItemDbAudit -Runtime $e.runtime -Action 'REGISTRATION_PROMOTED'|Out-Null
+    Install-Marker $e|Out-Null
+    Install-MapItemDbPolicy -Runtime $e.runtime -Identity (New-GuardFixtureIdentity) -Policy (Get-GuardFixturePolicy) -Reason 'install' -ApprovedBy 'fixture'|Out-Null
+    $in=First-Install-Inputs $e
+    Expect-Code 'REGISTER_SOURCE_UNVERIFIED:lastlaunch' {Register-Running $e $in.facts $in.manifest}
+    $f=New-Env -NoPolicy;Install-Marker $f|Out-Null
+    Write-MapItemDbAudit -Runtime $f.runtime -Action 'REGISTRATION_RECOVERED'|Out-Null
+    Install-MapItemDbPolicy -Runtime $f.runtime -Identity (New-GuardFixtureIdentity) -Policy (Get-GuardFixturePolicy) -Reason 'install' -ApprovedBy 'fixture'|Out-Null
+    $in2=First-Install-Inputs $f
+    Expect-Code 'REGISTER_SOURCE_UNVERIFIED:lastlaunch' {Register-Running $f $in2.facts $in2.manifest}
+  }
+  Case 'B1-5 the infrastructure lines never override the other first-install conditions (registration, lastlaunch, snapshot, unreadable audit)' {
+    $reg=First-Install-Env;$in=First-Install-Inputs $reg
+    Write-ItemDbJson (Join-Path $reg.runtime 'itemdb-lastlaunch.json') ([pscustomobject]@{utc=[datetime]::UtcNow.ToString('o');pid=1;creation_ticks=1;chain_sha256=('0'*64);s7_basis='REGISTERED';verdict='PASS';provisional=$false;waived=@()})
+    Expect-Code 'REGISTER_SOURCE_UNVERIFIED:lastlaunch' {Register-Running $reg $in.facts $in.manifest}
+    $snap=First-Install-Env;$in2=First-Install-Inputs $snap
+    [IO.Directory]::CreateDirectory((Join-Path $snap.runtime 'itemdb-registered\leftover'))|Out-Null
+    Expect-Code 'REGISTER_SOURCE_UNVERIFIED:lastlaunch' {Register-Running $snap $in2.facts $in2.manifest}
+    $reg2=First-Install-Env;$in3=First-Install-Inputs $reg2
+    # only the registration file exists (no snapshot directory, no lastlaunch): the registration condition alone must block it
+    Write-GuardFixtureRegistration -Runtime $reg2.runtime -RathenaRoot $reg2.rathena -Policy (Get-GuardFixturePolicy) -ExePath $reg2.exe|Out-Null
+    Remove-Item -LiteralPath (Join-Path $reg2.runtime 'itemdb-registered') -Recurse -Force
+    Require ([IO.File]::Exists((Join-Path $reg2.runtime 'itemdb-registered.json')) -and -not [IO.File]::Exists((Join-Path $reg2.runtime 'itemdb-lastlaunch.json'))) 'fixture shape'
+    Expect-Code 'REGISTER_SOURCE_UNVERIFIED:lastlaunch' {Register-Running $reg2 $in3.facts $in3.manifest}
+    $bad=First-Install-Env;$in4=First-Install-Inputs $bad
+    $path=Join-Path $bad.runtime 'itemdb-audit.jsonl';[IO.File]::WriteAllText($path,([IO.File]::ReadAllText($path)+"{not json}`n"),[Text.UTF8Encoding]::new($false))
+    Expect-Code 'REGISTER_SOURCE_UNVERIFIED:lastlaunch' {Register-Running $bad $in4.facts $in4.manifest}
+    Require (-not [IO.File]::Exists((Join-Path $bad.runtime 'itemdb-registered.json'))) 'unreadable audit still registered'
+  }
 }finally{
   foreach($r in $roots){try{Remove-GuardFixtureRoot $r}catch{}}
   $failed=@($results|Where-Object {-not $_.passed})
