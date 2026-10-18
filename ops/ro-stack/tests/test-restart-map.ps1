@@ -2,6 +2,8 @@
 param([string]$EvidencePath)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '..\restart-map.lib.ps1')
+. (Join-Path $PSScriptRoot 'itemdb-guard-fixture.lib.ps1')
+. (Join-Path $PSScriptRoot '..\itemdb-guard.lib.ps1')
 # Mock the native boundary while executing the real snapshot filters.
 Add-Type -TypeDefinition @'
 using System;
@@ -11,7 +13,7 @@ public static class MapTcpTable {
 }
 '@
 [MapTcpTable]::Reader=[Func[object[]]]{ @(Get-FixtureTcpTable) }
-$root=Join-Path ([IO.Path]::GetTempPath()) ('g231-'+[guid]::NewGuid().ToString('N'))
+$root=New-GuardFixtureRoot
 $results=[Collections.Generic.List[string]]::new()
 $mock=@{failedLayer='SETUP'}
 function Assert-Case([string]$Name,[scriptblock]$Check){
@@ -216,14 +218,41 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   [IO.Directory]::CreateDirectory($logs)|Out-Null
   [IO.Directory]::CreateDirectory($native)|Out-Null
   [IO.Directory]::CreateDirectory((Split-Path $launcherPath))|Out-Null
+  # Protected isolated slot: isolated conf + opt-in policy + a registered, healthy item_db chain (design 6.1).
+  Write-GuardFixtureRathena $native -Isolated
+  $policy3=Get-GuardFixturePolicy
+  Write-ItemDbJson (Join-Path $runtime 'itemdb-guard-policy.json') $policy3
+  Write-GuardFixtureRegistration -Runtime $runtime -RathenaRoot $native -Policy $policy3 -ExePath $mapExe -WithSnapshot|Out-Null
+  $chain3=Get-MapItemDbChain -RathenaRoot $native
+  $items3=((@($chain3.files|Where-Object has_body|ForEach-Object {"[Status]: Done reading '"+$_.static+"' entries in '"+$_.rel+"'"})+"[Status]: Loading '1' entries in 'db/re/item_noequip.txt'") -join "`n")+"`n"
+  $ready3=$items3+"Successfully logged on to Char Server`nServer is 'ready' and listening`n"
+  $items3Total=@($chain3.files|Where-Object has_body|ForEach-Object {$_.static}|Measure-Object -Sum).Sum
   [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\graceful-console-signal.ps1'),'# fixture helper')
   Copy-Item -LiteralPath $launcherEntry -Destination $launcherPath
   $measurements=[Collections.Generic.List[object]]::new()
   function Write-State([int]$MapId,[string]$OutPath){
     @{startedAt=123;processes=@(@{name='login';id=8001;path='login-fixture'},@{name='char';id=8002;path='char-fixture'},@{name='map';id=$MapId;path=$mapExe;stdout=$OutPath;stderr='fixture.err'})}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $statePath -Encoding UTF8
   }
+  function Reset-V3State {
+    # Back to the registered, healthy fixture slot; every V3 state file except policy/registration/snapshot is cleared.
+    Write-GuardFixtureRathena $native -Isolated
+    foreach($f in @(Get-ChildItem -LiteralPath $runtime -File -Force|Where-Object {$_.Name -like 'itemdb-*' -or $_.Name -like 'map-launch-ticket*'})){
+      if($f.Name -notin @('itemdb-guard-policy.json','itemdb-guard.lock')){[IO.File]::Delete($f.FullName)}
+    }
+    foreach($d in @(Get-ChildItem -LiteralPath $runtime -Directory -Filter 'itemdb-*' -Force)){[IO.Directory]::Delete($d.FullName,$true)}
+    Write-ItemDbJson (Join-Path $runtime 'itemdb-guard-policy.json') $policy3
+    Write-GuardFixtureRegistration -Runtime $runtime -RathenaRoot $native -Policy $policy3 -ExePath $mapExe -WithSnapshot|Out-Null
+  }
+  function Get-MockReadyLog {
+    # The mock map "loads" whatever the chain on disk is now, so a data deploy yields matching counts unless a case says otherwise.
+    $c=Get-MapItemDbChain -RathenaRoot $native
+    $lines=@($c.files|Where-Object has_body|ForEach-Object {$n=$_.static;if($mock.wrongCountFile -and $_.rel -eq $mock.wrongCountFile -and [IO.File]::ReadAllText((Join-Path $native ($_.rel.Replace('/','\')))) -match 'New_'){$n=$n+1};"[Status]: Done reading '"+$n+"' entries in '"+$_.rel+"'"})
+    $lines+="[Status]: Loading '1' entries in 'db/re/item_noequip.txt'"
+    return $lines
+  }
   function Reset-Entry {
-    $mock.Clear();$mock.failedLayer='ENTRY'
+    Reset-V3State
+    $mock.Clear();$mock.failedLayer='ENTRY';$mock.holderCreation=[datetime]::UtcNow.AddMinutes(-3)
     $mock.oldTicks=[datetime]::UtcNow.AddMinutes(-5).Ticks
     $mock.oldProcess=[pscustomobject]@{ProcessId=9001;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::new($mock.oldTicks,[DateTimeKind]::Utc)}
     $mock.mode='entry';$mock.policy='IgnoreNew';$mock.startCount=0;$mock.unregisterCount=0
@@ -233,12 +262,13 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     $mock.signalWatch=[Diagnostics.Stopwatch]::new();$mock.startWatch=[Diagnostics.Stopwatch]::new()
     [IO.File]::WriteAllText($mapExe,'old-fixture-exe')
     Write-State 9001 (Join-Path $logs 'old.log')
-    [IO.File]::WriteAllText((Join-Path $logs 'old.log'),$ready)
+    [IO.File]::WriteAllText((Join-Path $logs 'old.log'),$ready3)
   }
   function Old-Alive {return (-not $mock.signaled -or $mock.neverExit -or $mock.signalWatch.ElapsedMilliseconds -lt $mock.oldExitMs)}
   function Get-CimInstance {
     param($ClassName,$Filter)
     Require ($ClassName -eq 'Win32_Process') 'UNEXPECTED_CIM_CLASS'
+    if($Filter -eq ('ProcessId='+$PID)){return [pscustomobject]@{ProcessId=$PID;Name='powershell.exe';CreationDate=$mock.holderCreation;CommandLine=('powershell.exe -NoProfile -File "'+(Join-Path $root 'ops\ro-stack\restart-map.ps1')+'" -Action restart')}}
     if($mock.mode -eq 'launcher'){
       if($mock.started){return $mock.mapProcess};return
     }
@@ -281,6 +311,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     }
     Require ($TaskName -eq 'GhostIslandRO-CanonicalMap') 'UNEXPECTED_TASK_QUERY'
     $state='Running'
+    if($mock.afterVacant){return [pscustomobject]@{State='Running';Principal=$mock.principal;Settings=@{MultipleInstances=$mock.policy;RestartCount=3;RestartInterval='PT1M'};Triggers=@([pscustomobject]@{CimClass=[pscustomobject]@{CimClassName='MSFT_TaskBootTrigger'}});Actions=@(@{Execute='powershell.exe';Arguments=('-NoProfile -File "'+$launcherPath+'"')})}}
     if($mock.signaled -and -not (Old-Alive) -and -not $mock.taskStuck -and $mock.signalWatch.ElapsedMilliseconds -ge ($mock.oldExitMs+$mock.launcherExitMs)){$state='Ready'}
     if($mock.started){$state='Running'}
     if($state -eq 'Ready' -and $mock.tamperStage -and -not $mock.tampered){
@@ -288,7 +319,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
       $mock.tampered=$true
     }
     if($state -eq 'Ready' -and $mock.taskDelay -and -not $mock.taskDelayed){$mock.taskDelayed=$true;Start-Sleep -Milliseconds 1100}
-    return [pscustomobject]@{State=$state;Principal=$mock.principal;Settings=@{MultipleInstances=$mock.policy};Actions=@(@{Execute='powershell.exe';Arguments=('-NoProfile -File "'+$launcherPath+'"')})}
+    return [pscustomobject]@{State=$state;Principal=$mock.principal;Settings=@{MultipleInstances=$mock.policy;RestartCount=$(if($mock.restartCount){$mock.restartCount}else{3});RestartInterval='PT1M'};Triggers=@(@([pscustomobject]@{CimClass=[pscustomobject]@{CimClassName='MSFT_TaskBootTrigger'}})+$(if($mock.extraDailyTrigger){@([pscustomobject]@{CimClass=[pscustomobject]@{CimClassName='MSFT_TaskDailyTrigger'}})}else{@()}));Actions=@(@{Execute='powershell.exe';Arguments=('-NoProfile -File "'+$launcherPath+'"')})}
   }
   function Get-ScheduledTaskInfo {
     param($TaskName,$ErrorAction)
@@ -336,6 +367,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
         return
       }
       if($mock.expectCandidate){Require (@(Get-ChildItem -LiteralPath $native -Filter '*.pending').Count -eq 1) 'EXE_NOT_STAGED_BEFORE_STOP'}
+      if($null -eq $mock.overrideFileAtStop){$mock.overrideFileAtStop=[bool](Test-Path -LiteralPath (Join-Path $runtime 'itemdb-override.json'))}
       if($mock.signalStartFails){throw 'FIXTURE_SIGNAL_START_FAILED'}
       $mock.signaled=$true;$mock.signalWatch.Start()
       $t.running=[bool]$mock.noSignalReceipt
@@ -349,16 +381,30 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     Require (-not (Old-Alive) -and -not $mock.portStuck) 'STARTED_BEFORE_EXIT_AND_RELEASE'
     $mock.startAttempts++
     if($mock.firstStartFails -and $mock.startAttempts -eq 1){throw 'FIXTURE_NEW_START_FAILED'}
-    $mock.startCount++;$mock.started=$true;$mock.startWatch.Restart()
+    $mock.startCount++;$mock.startWatch.Restart()
     $currentId=9001+$mock.startCount
-    $mock.mapProcess=[pscustomobject]@{ProcessId=$currentId;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
-    $out=Join-Path $logs ([guid]::NewGuid().ToString('N')+'-map.out.log')
-    [IO.File]::WriteAllText($out,$ready)
-    $isCandidate=([IO.File]::ReadAllText($mapExe) -eq 'new-fixture-exe')
-    if($mock.noConnected -or ($mock.candidateNotReady -and $isCandidate)){[IO.File]::WriteAllText($out,"Server is 'ready' and listening")}
-    if($mock.oldGeneration){$mock.mapProcess.CreationDate=[datetime]::UtcNow.AddMinutes(-1)}
-    if($mock.staleLog){[IO.File]::SetCreationTimeUtc($out,[datetime]::UtcNow.AddMinutes(-1))}
-    if(-not $mock.staleState){Write-State $currentId $out}
+    if($mock.staleState -or $mock.oldGeneration -or $mock.staleLog){
+      # Misbehaving-launcher scenarios cannot come from the real script: keep the direct emulation.
+      $mock.started=$true
+      $mock.mapProcess=[pscustomobject]@{ProcessId=$currentId;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
+      $out=Join-Path $logs ([guid]::NewGuid().ToString('N')+'-map.out.log')
+      [IO.File]::WriteAllText($out,$ready3)
+      if($mock.oldGeneration){$mock.mapProcess.CreationDate=[datetime]::UtcNow.AddMinutes(-1)}
+      if($mock.staleLog){[IO.File]::SetCreationTimeUtc($out,[datetime]::UtcNow.AddMinutes(-1))}
+      if(-not $mock.staleState){Write-State $currentId $out}
+      return
+    }
+    # The real launcher (fixture copy) runs synchronously: its fake child has already exited and the mocked OS is "ready".
+    $mock.pendingId=$currentId;$savedMode=$mock.mode;$mock.mode='launcher'
+    $global:LASTEXITCODE=0
+    try{& $fixtureLauncher -ReadyTimeoutMilliseconds 250 -WarningAction SilentlyContinue|Out-Null}finally{$mock.mode=$savedMode}
+    # Exit code 2 is a refusal: the real launcher has already ended the child it created, so the mocked process table forgets it.
+    if($LASTEXITCODE -eq 2){$mock.started=$false;$mock.mapProcess=$null;$mock.refusedLaunches++}
+    if($mock.holdGuardMs){
+      $bg=[PowerShell]::Create();$mock.bg=$bg
+      [void]$bg.AddScript({param($path,$ms);$h=[IO.File]::Open($path,'OpenOrCreate','Read','Read');try{[Threading.Thread]::Sleep($ms)}finally{$h.Dispose()}}).AddArgument((Join-Path $runtime 'itemdb-guard.lock')).AddArgument([int]$mock.holdGuardMs)
+      $mock.bgHandle=$bg.BeginInvoke();[Threading.Thread]::Sleep(60)
+    }
   }
   function Unregister-ScheduledTask {
     param($TaskName,[switch]$Confirm,$ErrorAction)
@@ -370,15 +416,41 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   function Get-FileHash {
     param($LiteralPath,$Algorithm='SHA256')
     $h=Microsoft.PowerShell.Utility\Get-FileHash -LiteralPath $LiteralPath -Algorithm $Algorithm
+    if($mock.busyAtTrigger -and $LiteralPath -eq $mapExe -and $mock.signaled){$mock.afterVacant=$true}
     if($mock.replaceLocked -and $mock.signaled -and $LiteralPath -like '*.pending' -and -not $mock.lockInjected){
       $mock.swapLock=[IO.File]::Open($mapExe,'Open','Read','None');$mock.lockInjected=$true
     }
     return $h
   }
+  # Execute a fixture copy of the exact launcher, dot-sourcing the real library.
+  # Only config/state/log files are real; Start-Process itself is mocked.
+  $fixtureLauncher=Join-Path $root 'ops\ro-stack\map-launcher.ps1'
+  Copy-Item -LiteralPath $launcherEntry -Destination $fixtureLauncher
+  foreach($lib in @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot '..') -Filter '*.lib.ps1' -File)){if($lib.Name -ne 'map-console.lib.ps1'){Copy-Item -LiteralPath $lib.FullName -Destination (Join-Path $root ('ops\ro-stack\'+$lib.Name))}}
+  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\stack.config.psd1'),'@{MapPort=5122;CharacterPort=6122;PersistentAgentEnabled=$true}')
+  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\map-console.lib.ps1'),'# mock-only wrapper supplied by test scope')
+  function Start-Process {throw 'FORBIDDEN_PROCESS_START'}
+  function New-MapConsoleProcess {
+    param($FilePath,$WorkingDirectory,$StandardOutput,$StandardError)
+    Require ($mock.mode -eq 'launcher' -and $FilePath -eq $mapExe -and $WorkingDirectory -eq $native) 'DIRECT_OR_UNSAFE_PROCESS_START'
+    $mock.started=$true
+    $id=if($mock.pendingId){$mock.pendingId}else{9002}
+    $mock.mapProcess=[pscustomobject]@{ProcessId=$id;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
+    $head=((Get-MockReadyLog) -join "`n")+"`n"
+    $content=$head+"Successfully logged on to Char Server`nServer is 'ready' and listening`n"
+    if($mock.noConnected -or ($mock.candidateNotReady -and ([IO.File]::ReadAllText($mapExe) -eq 'new-fixture-exe'))){$content=$head+"Server is 'ready' and listening`n"}
+    $errText=if($mock.errLine){"[Error]: Occurred in file 'db/re/item_db_etc.yml'`n"}else{''}
+    [IO.File]::WriteAllText($StandardOutput,$content);[IO.File]::WriteAllText($StandardError,$errText)
+    if($mock.concurrentState){$s=Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json;$s.startedAt=456;($s.processes|Where-Object name -eq 'char').id=8899;$s|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $statePath -Encoding UTF8}
+    $process=[pscustomobject]@{Id=$id;HasExited=$true;ExitCode=0}
+    $process|Add-Member ScriptMethod Refresh {}
+    return $process
+  }
   function Invoke-Entry {
-    param([switch]$WithCandidate,[string]$Action='restart')
-    $args=@{Action=$Action;ProductionRoot=$root;ReadyTimeoutSeconds=1}
+    param([switch]$WithCandidate,[string]$Action='restart',[string]$DataManifest,[int]$ReadySeconds=1)
+    $args=@{Action=$Action;ProductionRoot=$root;ReadyTimeoutSeconds=$ReadySeconds}
     if($WithCandidate){$args.CandidatePath=$candidate;$args.CandidateSha256=$candidateHash}
+    if($DataManifest){$args.CandidateDataManifest=$DataManifest}
     & $entry @args
   }
   function Check-Cleanup {
@@ -392,8 +464,8 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   Assert-Case 'entry-preflight-missing-path-never-signals' {Reset-Entry;$mock.oldProcess.ExecutablePath=$null;Expect-Error 'MAP_IDENTITY_MISMATCH' {Invoke-Entry -Action preflight};Require (-not $mock.registered) 'INDETERMINATE_PID_SIGNALED'}
   Assert-Case 'entry-stale-state-pid-rejected' {Reset-Entry;$mock.stalePid=$true;Expect-Error 'MAP_IDENTITY_MISMATCH' {Invoke-Entry};Require (-not $mock.registered) 'STALE_PID_SIGNALED'}
   Assert-Case 'entry-requires-ignore-new' {Reset-Entry;$mock.policy='Parallel';Expect-Error 'MAP_TASK_REQUIRES_IGNORE_NEW' {Invoke-Entry};Require (-not $mock.registered) 'WRONG_POLICY_SIGNALED'}
-  Assert-Case 'task-s4u-account-name-or-sid-accepted' {foreach($user in @('Administrator','HOST\Administrator','S-1-5-21-1-2-3-500')){Reset-Entry;$mock.principal.UserId=$user;Assert-MapTask -Task (Get-ScheduledTask 'GhostIslandRO-CanonicalMap') -LauncherPath $launcherPath}}
-  Assert-Case 'task-existing-service-account-identities-accepted' {foreach($user in @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18','LOCAL SERVICE')){Reset-Entry;$mock.principal.UserId=$user;$mock.principal.LogonType='ServiceAccount';Assert-MapTask -Task (Get-ScheduledTask 'GhostIslandRO-CanonicalMap') -LauncherPath $launcherPath}}
+  Assert-Case 'task-s4u-account-name-or-sid-accepted' {foreach($user in @('Administrator','HOST\Administrator','S-1-5-21-1-2-3-500')){Reset-Entry;$mock.principal.UserId=$user;Assert-MapTask -Task (Get-ScheduledTask 'GhostIslandRO-CanonicalMap') -LauncherPath $launcherPath -ExpectedContract V3}}
+  Assert-Case 'task-existing-service-account-identities-accepted' {foreach($user in @('SYSTEM','NT AUTHORITY\SYSTEM','S-1-5-18','LOCAL SERVICE')){Reset-Entry;$mock.principal.UserId=$user;$mock.principal.LogonType='ServiceAccount';Assert-MapTask -Task (Get-ScheduledTask 'GhostIslandRO-CanonicalMap') -LauncherPath $launcherPath -ExpectedContract V3}}
   Assert-Case 'entry-administrator-s4u-restarts-with-unchanged-principal' {Reset-Entry;$principal=$mock.principal;$receipt=Invoke-Entry|ConvertFrom-Json;Require ($receipt.ready -and [object]::ReferenceEquals($principal,$mock.principal) -and $principal.UserId -eq 'Administrator' -and $principal.LogonType -eq 'S4U' -and $principal.RunLevel -eq 'Highest') 'S4U_PRINCIPAL_CHANGED';Check-Cleanup}
   Assert-Case 'entry-helper-preserves-existing-runlevel' {Reset-Entry;$mock.principal.RunLevel='Limited';$receipt=Invoke-Entry|ConvertFrom-Json;Require ($receipt.ready -and $mock.principal.RunLevel -eq 'Limited') 'HELPER_RUNLEVEL_CHANGED';Check-Cleanup}
   Assert-Case 'entry-interactive-principal-rejected-before-stop' {Reset-Entry;$mock.principal.LogonType='InteractiveToken';Expect-Error 'MAP_TASK_REQUIRES_NONINTERACTIVE_NO_PASSWORD' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
@@ -401,8 +473,8 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   Assert-Case 'entry-missing-principal-rejected-before-stop' {Reset-Entry;$mock.principal=$null;Expect-Error 'MAP_TASK_REQUIRES_NONINTERACTIVE_NO_PASSWORD' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
   Assert-Case 'entry-empty-user-rejected-before-stop' {Reset-Entry;$mock.principal.UserId='';Expect-Error 'MAP_TASK_REQUIRES_NONINTERACTIVE_NO_PASSWORD' {Invoke-Entry};Require (-not $mock.registered -and $mock.startCount -eq 0) 'INVALID_PRINCIPAL_MUTATED';Check-Cleanup}
   Assert-Case 'ignore-new-mock-drops-early-start' {Reset-Entry;Start-ScheduledTask 'GhostIslandRO-CanonicalMap';Require ($mock.ignoredStarts -eq 1 -and -not $mock.started) 'IGNORE_NEW_NOT_MODELED'}
-  Assert-Case 'task-unquoted-exact-launcher-path-accepted' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File '+$launcherPath;Assert-MapTask -Task $task -LauncherPath $launcherPath}
-  Assert-Case 'task-wrong-launcher-path-rejected' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File "wrong.ps1"';Expect-Error 'MAP_TASK_ACTION_MISMATCH' {Assert-MapTask -Task $task -LauncherPath $launcherPath}}
+  Assert-Case 'task-unquoted-exact-launcher-path-accepted' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File '+$launcherPath;Assert-MapTask -Task $task -LauncherPath $launcherPath -ExpectedContract V3}
+  Assert-Case 'task-wrong-launcher-path-rejected' {Reset-Entry;$task=Get-ScheduledTask 'GhostIslandRO-CanonicalMap';$task.Actions[0].Arguments='-File "wrong.ps1"';Expect-Error 'MAP_TASK_ACTION_MISMATCH' {Assert-MapTask -Task $task -LauncherPath $launcherPath -ExpectedContract V3}}
   Assert-Case 'entry-session-zero-required' {Reset-Entry;$mock.oldProcess.SessionId=1;Expect-Error 'MAP_SESSION_OR_GENERATION_MISSING' {Invoke-Entry}}
   Assert-Case 'entry-ignore-new-waits-ready-measured' {
     for($sample=0;$sample -lt 5;$sample++){
@@ -476,11 +548,10 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   Assert-Case 'entry-stop-timeout-no-kill-or-swap' {Reset-Entry;$mock.neverExit=$true;$mock.expectCandidate=$true;Expect-Error 'MAP_DID_NOT_EXIT_GRACEFULLY' {Invoke-Entry -WithCandidate};Check-Cleanup;Require ($mock.startCount -eq 0 -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe') 'UNSAFE_STOP_TIMEOUT'}
   Assert-Case 'entry-pid-reuse-before-stop-completes' {Reset-Entry;$mock.neverExit=$true;$mock.pidReused=$true;Expect-Error 'MAP_DID_NOT_EXIT_GRACEFULLY' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0 -and (Last-Receipt).recovery_error -eq 'RECOVERY_MAP_PID_REUSED') 'PID_REUSE_NOT_FAIL_CLOSED'}
   Assert-Case 'entry-old-item-total-missing-no-stop' {Reset-Entry;[IO.File]::WriteAllText((Join-Path $logs 'old.log'),"Server is 'ready' and listening");Expect-Error 'OLD_MAP_ITEM_TOTAL_UNAVAILABLE' {Invoke-Entry};Require (-not $mock.signaled -and $mock.startCount -eq 0) 'MISSING_ITEM_TOTAL_STOPPED_MAP';Check-Cleanup}
-  Assert-Case 'entry-item-total-mismatch-recovers-old-exe' {
+  Assert-Case 'entry-old-and-new-item-total-differ-is-informational-in-v3 (A/A2/C judge the new map, not equality)' {
     Reset-Entry;[IO.File]::WriteAllText((Join-Path $logs 'old.log'),"[Status]: Done reading '100' entries in 'db/re/item_db_usable.yml'`nSuccessfully logged on to Char Server`nServer is 'ready' and listening`n")
-    Expect-Error 'MAP_ITEM_TOTAL_MISMATCH:old=100;new=29419' {Invoke-Entry -WithCandidate};Check-Cleanup
-    $r=Last-Receipt
-    Require ($r.recovery -eq 'OLD_VERSION_READY' -and $r.new_item_total -eq 29419 -and [IO.File]::ReadAllText($mapExe) -eq 'old-fixture-exe') ('ITEM_MISMATCH_NOT_RECOVERED:'+$r.recovery_error)
+    $r=Invoke-Entry -WithCandidate|ConvertFrom-Json;Check-Cleanup
+    Require ($r.ready -and $r.old_item_total -eq 100 -and $r.new_item_total -eq $items3Total -and $r.recovery -eq 'NOT_NEEDED') ('V3 must not fail on a changed total: '+$r.error)
   }
   Assert-Case 'entry-port-release-timeout-no-launch' {Reset-Entry;$mock.portStuck=$true;Expect-Error 'MAP_PORT_NOT_RELEASED' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0) 'START_WITH_BUSY_PORT'}
   Assert-Case 'entry-old-launcher-stuck-no-ignore-new-start' {Reset-Entry;$mock.taskStuck=$true;Expect-Error 'MAP_TASK_READY_TIMEOUT' {Invoke-Entry};Check-Cleanup;Require ($mock.startCount -eq 0) 'START_WHILE_RUNNING'}
@@ -533,25 +604,6 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     Require ($r.ready -and $r.budget_exceeded -and $r.recovery -eq 'NOT_NEEDED' -and $r.stop_request_to_ready_seconds -gt 1 -and $r.offline_interval_complete -and $r.phases.old_exit.status -eq 'PASS' -and $r.phases.ready.status -eq 'PASS') 'TOTAL_BUDGET_CONFUSED_WITH_HEALTH'
   }
 
-  # Execute a fixture copy of the exact launcher, dot-sourcing the real library.
-  # Only config/state/log files are real; Start-Process itself is mocked.
-  $fixtureLauncher=Join-Path $root 'ops\ro-stack\map-launcher.ps1'
-  Copy-Item -LiteralPath $launcherEntry -Destination $fixtureLauncher
-  Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\restart-map.lib.ps1') -Destination (Join-Path $root 'ops\ro-stack\restart-map.lib.ps1')
-  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\stack.config.psd1'),'@{MapPort=5122;CharacterPort=6122;PersistentAgentEnabled=$true}')
-  [IO.File]::WriteAllText((Join-Path $root 'ops\ro-stack\map-console.lib.ps1'),'# mock-only wrapper supplied by test scope')
-  function Start-Process {throw 'FORBIDDEN_PROCESS_START'}
-  function New-MapConsoleProcess {
-    param($FilePath,$WorkingDirectory,$StandardOutput,$StandardError)
-    Require ($mock.mode -eq 'launcher' -and $FilePath -eq $mapExe -and $WorkingDirectory -eq $native) 'DIRECT_OR_UNSAFE_PROCESS_START'
-    $mock.started=$true
-    $mock.mapProcess=[pscustomobject]@{ProcessId=9002;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
-    [IO.File]::WriteAllText($StandardOutput,$ready);[IO.File]::WriteAllText($StandardError,'')
-    if($mock.concurrentState){$s=Get-Content -LiteralPath $statePath -Raw|ConvertFrom-Json;$s.startedAt=456;($s.processes|Where-Object name -eq 'char').id=8899;$s|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $statePath -Encoding UTF8}
-    $process=[pscustomobject]@{Id=9002;HasExited=$true;ExitCode=0}
-    $process|Add-Member ScriptMethod Refresh {}
-    return $process
-  }
   Assert-Case 'actual-launcher-ready-and-preserves-siblings' {
     Reset-Entry;$mock.mode='launcher'
     $output=& $fixtureLauncher -ReadyTimeoutMilliseconds 1000
@@ -620,6 +672,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     Expect-Error 'MAP_READY_TIMEOUT' {Invoke-Entry -WithCandidate};Check-Cleanup
     Require (@(Get-Baks).Count -ge 4) 'FAILED_RESTART_TRIMMED_BAKS'
   }
+  . (Join-Path $PSScriptRoot 'restart-map-v3-cases.lib.ps1')
   $result=[ordered]@{result='PASS';layer='DEPLOYMENT';tests=$results.Count;cases=@($results);measurements=@($measurements);runtime='MOCK_ONLY';production_touched=$false;os_tasks_created=0;real_processes_started=0;real_ports_opened=0}
   $json=$result|ConvertTo-Json -Depth 5
   if($EvidencePath){[IO.File]::WriteAllText([IO.Path]::GetFullPath($EvidencePath),$json,[Text.UTF8Encoding]::new($false))}
@@ -628,9 +681,5 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   [pscustomobject]@{result='FAIL';layer=$mock.failedLayer;tests=$results.Count;error=$_.Exception.Message;runtime='MOCK_ONLY'}|ConvertTo-Json
   throw
 }finally{
-  $resolved=[IO.Path]::GetFullPath($root)
-  $tempPrefix=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')+'\'
-  if($resolved.StartsWith($tempPrefix,[StringComparison]::OrdinalIgnoreCase) -and (Split-Path $resolved -Leaf) -like 'g231-*'){
-    Remove-Item -LiteralPath $resolved -Recurse -Force
-  }else{throw "FIXTURE_CLEANUP_BOUNDARY: $resolved"}
+  Remove-GuardFixtureRoot $root
 }

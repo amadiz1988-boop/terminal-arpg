@@ -57,11 +57,15 @@ function Wait-MapReady {
     [ValidateRange(1,600000)][int]$TimeoutMilliseconds=60000,
     [ValidateRange(1,5000)][int]$PollMilliseconds=100,
     [long]$ExpectedCreationTicks,
-    [System.Collections.IDictionary]$Milestones
+    [System.Collections.IDictionary]$Milestones,
+    # V3 (design 3.1): optional first stage. It must return $true once the item_db verdict passed, and throws the L code on
+    # failure. Without it the behaviour is exactly V2.
+    [scriptblock]$LoadProbe
   )
   if($NewMapId -le 0 -or $NewMapId -eq $OldMapId){throw 'MAP_PID_NOT_NEW'}
   $watch=[Diagnostics.Stopwatch]::StartNew()
   $generation=$null
+  $loadPassed=($null -eq $LoadProbe)
   if($ExpectedCreationTicks){$generation=$ExpectedCreationTicks}
   while($watch.ElapsedMilliseconds -lt $TimeoutMilliseconds){
     $process=Get-CimInstance Win32_Process -Filter "ProcessId=$NewMapId"
@@ -73,6 +77,7 @@ function Wait-MapReady {
       # Pin the first generation so successive small deltas cannot accumulate.
       $generation=([datetime]$process.CreationDate).ToUniversalTime().Ticks
     }
+    if(-not $loadPassed){$loadPassed=[bool](& $LoadProbe)}
     $tcp=@(Get-MapTcpConnection)
     # Read logs after the socket snapshot so a newly completed login is visible.
     $text=Read-MapSharedLog -Path $LogPath
@@ -88,7 +93,7 @@ function Wait-MapReady {
       if($connected -and -not $Milestones.Contains('char_connected')){$Milestones.char_connected=[datetime]::UtcNow.ToString('o')}
       if($listeners.Count -gt 0 -and @($listeners|Where-Object OwningProcess -ne $NewMapId).Count -eq 0 -and -not $Milestones.Contains('listener_up')){$Milestones.listener_up=[datetime]::UtcNow.ToString('o')}
     }
-    if($identity -eq 'Same' -and $connected -and $announced -and $listeners.Count -gt 0 -and
+    if($loadPassed -and $identity -eq 'Same' -and $connected -and $announced -and $listeners.Count -gt 0 -and
         @($listeners|Where-Object OwningProcess -ne $NewMapId).Count -eq 0){
       # Recheck identity after file/network probes before publishing success.
       $process=Get-CimInstance Win32_Process -Filter "ProcessId=$NewMapId"
@@ -97,7 +102,7 @@ function Wait-MapReady {
       if($process.ProcessId -ne $NewMapId -or $process.Name -ine 'map-server.exe' -or
           $identity -eq 'Different'){throw 'REPLACEMENT_MAP_IDENTITY_MISMATCH'}
       if($watch.ElapsedMilliseconds -ge $TimeoutMilliseconds){throw 'MAP_READY_TIMEOUT'}
-      if($identity -eq 'Same'){return [pscustomobject]@{pid=$NewMapId;port=$MapPort;char_connected=$true;listening=$true}}
+      if($identity -eq 'Same'){return [pscustomobject]@{pid=$NewMapId;port=$MapPort;char_connected=$true;listening=$true;creation_ticks=$generation}}
     }
     $remaining=$TimeoutMilliseconds-$watch.ElapsedMilliseconds
     if($remaining -gt 0){Start-Sleep -Milliseconds ([int][Math]::Min($PollMilliseconds,$remaining))}
@@ -119,7 +124,9 @@ function Wait-MapCondition {
 }
 
 function Assert-MapTask {
-  param($Task,[string]$LauncherPath)
+  # -ExpectedContract: V2 (default, unchanged behaviour) | V3 | Any (marker/policy install while the launcher may still be V2).
+  # -TaskExpect: the policy's task_expect {triggers, restart_count_max, restart_interval}; a mismatch is MAP_TASK_SETTINGS_MISMATCH.
+  param($Task,[string]$LauncherPath,[ValidateSet('V2','V3','Any')][string]$ExpectedContract='V2',$TaskExpect)
   if($Task.Settings.MultipleInstances.ToString() -ne 'IgnoreNew'){throw 'MAP_TASK_REQUIRES_IGNORE_NEW'}
   if($Task.State -notin @('Running','Ready')){throw 'MAP_TASK_NOT_AVAILABLE'}
   if(-not $Task.Principal -or [string]::IsNullOrWhiteSpace([string]$Task.Principal.UserId) -or
@@ -127,8 +134,17 @@ function Assert-MapTask {
   $actions=@($Task.Actions)
   if($actions.Count -ne 1 -or (Split-Path $actions[0].Execute -Leaf) -ine 'powershell.exe' -or
       $actions[0].Arguments -notmatch ('(?i)-File\s+(?:"'+[regex]::Escape($LauncherPath)+'"|'+[regex]::Escape($LauncherPath)+')(?:\s|$)')){throw 'MAP_TASK_ACTION_MISMATCH'}
+  $pattern=switch($ExpectedContract){'V2'{'V2'}'V3'{'V3'}default{'V[23]'}}
   if(-not (Test-Path -LiteralPath $LauncherPath) -or
-      [IO.File]::ReadAllText($LauncherPath) -notmatch '(?m)^# MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_V2\r?$'){throw 'MAP_LAUNCHER_VERSION_MISMATCH'}
+      [IO.File]::ReadAllText($LauncherPath) -notmatch ('(?m)^# MAP_LAUNCHER_CONTRACT=G8L231_SINGLE_CHILD_CONSOLE_'+$pattern+'\r?$')){throw 'MAP_LAUNCHER_VERSION_MISMATCH'}
+  if($null -ne $TaskExpect){
+    $kinds=@(@($Task.Triggers)|Where-Object {$null -ne $_}|ForEach-Object {([string]$_.CimClass.CimClassName) -replace '^MSFT_Task','' -replace 'Trigger$',''})
+    $want=@($TaskExpect.triggers)
+    if(($kinds -join ',') -cne ($want -join ',')){throw 'MAP_TASK_SETTINGS_MISMATCH'}
+    $count=0;if($null -ne $Task.Settings.RestartCount){$count=[int]$Task.Settings.RestartCount}
+    if($count -gt [int]$TaskExpect.restart_count_max){throw 'MAP_TASK_SETTINGS_MISMATCH'}
+    if($count -gt 0 -and [string]$Task.Settings.RestartInterval -cne [string]$TaskExpect.restart_interval){throw 'MAP_TASK_SETTINGS_MISMATCH'}
+  }
 }
 
 function New-MapSignalTask {
@@ -204,7 +220,7 @@ function Get-MapReplacement {
       [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($entry[0].stdout)) -ine $LogsRoot){throw 'REPLACEMENT_MAP_LOG_NOT_NEW'}
   if(-not (Test-Path -LiteralPath $entry[0].stdout)){return $false}
   if([IO.File]::GetCreationTimeUtc($entry[0].stdout) -lt $LaunchTime){throw 'REPLACEMENT_MAP_LOG_NOT_NEW'}
-  return [pscustomobject]@{id=$entry[0].id;stdout=$entry[0].stdout;creation_ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks}
+  return [pscustomobject]@{id=$entry[0].id;stdout=$entry[0].stdout;stderr=$entry[0].stderr;creation_ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks}
 }
 function Get-MapItemTotal {
   # Sum of item_db entries the map log reports (main + usable/equip/etc + import); $null when none were logged.

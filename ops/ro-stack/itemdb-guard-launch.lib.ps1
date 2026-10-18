@@ -122,19 +122,20 @@ function Invoke-MapGuardedLaunch {
       $passed=& $observe
       $child.Refresh()
       $exited=$child.HasExited;$expired=$watch.ElapsedMilliseconds -ge $timeout
-      if($exited -or $expired){
-        # A terminal process/deadline gets one final bounded drain; content failures retain their own code.
-        do{$passed=& $observe}while($stdout.pending_bytes -gt 0 -or $stderr.pending_bytes -gt 0)
-        if($stderr.partial){Update-MapItemDbLoad -State $load -StderrLines @($stderr.partial) -Waive $waive|Out-Null}
-        if($exited){throw 'MAP_ITEMDB_EXITED'}
-        throw 'MAP_ITEMDB_VERDICT_TIMEOUT'
-      }
+      # A verdict that already passed stands even if the child is gone by the time it is looked at; exit/deadline only matter without one.
       if($passed -and $stderr.pending_bytes -eq 0){
         & $OnValidated $child|Out-Null
         $validated=$true
         if($slot.protected){& $auditObservation 'LAUNCH_VALIDATED' $check.key @{pid=$child.Id;chain_sha256=$check.chain.chain_sha256}}
         return [pscustomobject]@{process=$child;identity=$identity;slot=$slot;check=$check;load=$load;itemdb_ok=$true;elapsed_ms=$watch.ElapsedMilliseconds;stdout_cursor=$stdout;stderr_cursor=$stderr;warnings=$warnings.ToArray()
           owner=$owner.owner;ticket=$ticket;waived=@($waive);override_id=$overrideId;n1_suspend_id=$n1Id}
+      }
+      if($exited -or $expired){
+        # A terminal process/deadline gets one final bounded drain; content failures retain their own code.
+        do{$passed=& $observe}while($stdout.pending_bytes -gt 0 -or $stderr.pending_bytes -gt 0)
+        if($stderr.partial){Update-MapItemDbLoad -State $load -StderrLines @($stderr.partial) -Waive $waive|Out-Null}
+        if($exited){throw 'MAP_ITEMDB_EXITED'}
+        throw 'MAP_ITEMDB_VERDICT_TIMEOUT'
       }
       if($stdout.pending_bytes -gt 0 -or $stderr.pending_bytes -gt 0){continue}
       # Bounded, deployment-only log cursor observation; no Web/API/DB/CIM/TCP reads.
@@ -153,6 +154,8 @@ function Invoke-MapGuardedLaunch {
       }
     }
     if($warnings.Count){$failure.Exception.Data['itemdb_warnings']=$warnings.ToArray()}
+    if($ticket){$failure.Exception.Data['itemdb_restart_run']=[string]$ticket.run_id;$failure.Exception.Data['itemdb_ticket_id']=[string]$ticket.ticket_id}
+    if($check){$failure.Exception.Data['itemdb_key']=[string]$check.key}
     throw $failure
   }finally{Exit-ItemDbGuard -Handle $guardHandle}
 }

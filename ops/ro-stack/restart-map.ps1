@@ -1,32 +1,64 @@
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory=$true)][ValidateSet('preflight','restart')][string]$Action,
+  [Parameter(Mandatory=$true)][ValidateSet('preflight','restart','itemdb-status','itemdb-override','itemdb-register','itemdb-restore-registered','itemdb-n1-suspend','itemdb-clear-refusal','itemdb-policy-install','stop-map','production-marker-install')][string]$Action,
   [string]$ProductionRoot='C:\Users\Administrator\ghost-island-production\ro-stack',
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$EvidenceName='map-restart',
   [ValidateRange(1,30)][int]$ReadyTimeoutSeconds=30,
   [string]$CandidatePath,
-  [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CandidateSha256
+  [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CandidateSha256,
+  [string]$CandidateDataManifest,
+  [string]$Reason,
+  [string]$ApprovedBy,
+  [string]$ApprovalRef,
+  [string[]]$Waive,
+  [int]$TtlMinutes,
+  [int]$Hours,
+  [switch]$FromRunningMap,
+  [switch]$FromCurrentFiles,
+  [string]$ExpectedChainManifest,
+  [string]$ApproveErrLines,
+  [string]$AllowItemCountDrop,
+  [switch]$ApproveBaseline,
+  [switch]$ClearRefusal,
+  [string]$Key,
+  [switch]$Repair,
+  [string]$PolicyFile
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'restart-map.lib.ps1')
+. (Join-Path $PSScriptRoot 'itemdb-guard.lib.ps1')
+. (Join-Path $PSScriptRoot 'restart-map-itemdb.lib.ps1')
+. (Join-Path $PSScriptRoot 'restart-map-admin.lib.ps1')
+if($Action -notin @('preflight','restart','stop-map')){
+  # Human actions (design 3.2 last row): each decides by the 2.0.8 matrix first, then takes lifecycle + guard (3.9).
+  $result=Invoke-RestartMapAdminAction -Action $Action -ProductionRoot $ProductionRoot -Arguments $PSBoundParameters
+  $result|ConvertTo-Json -Depth 8
+  if($result.exit_code){exit ([int]$result.exit_code)}
+  return
+}
 $runtime=Join-Path $ProductionRoot '.local\ro-stack'
+$rathenaRoot=Join-Path $runtime 'rathena'
 $statePath=Join-Path $runtime 'state.json'
-$mapExe=Join-Path $runtime 'rathena\map-server.exe'
+$mapExe=Join-Path $rathenaRoot 'map-server.exe'
 $launcher=Join-Path $ProductionRoot 'ops\ro-stack\map-launcher.ps1'
 $helper=Join-Path $ProductionRoot 'ops\ro-stack\graceful-console-signal.ps1'
 $logs=Join-Path $runtime 'logs'
+$telemetryPath=Join-Path $logs 'map-launch-telemetry.log'
 $taskName='GhostIslandRO-CanonicalMap'
 $budget=$ReadyTimeoutSeconds*1000
 $watch=[Diagnostics.Stopwatch]::new()
 $signalTasks=[Collections.Generic.List[object]]::new()
-$staged=$null;$lock=$null
+$staged=$null;$lock=$null;$dataPlan=$null;$dataBackupDir=$null;$dataReplaced=$false
+$identity=$null;$taskExpect=$null;$waive=@();$overrideId=$null;$loadState=$null
 $context=@{stop_requested=$false;launch_requested=$false;launch_time=[datetime]::MinValue}
-$receiptPath=Join-Path $logs ($EvidenceName+'-'+[guid]::NewGuid().ToString('N')+'.json')
-$info=[ordered]@{time_taiwan=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('o');action=$Action;task=$taskName;forced_termination=$false;secrets_read=$false;ready=$false;budget_exceeded=$false;phases=[ordered]@{};milestones=[ordered]@{};recovery='NOT_NEEDED'}
+$runId=[guid]::NewGuid().ToString('N')
+$receiptPath=Join-Path $logs ($EvidenceName+'-'+$runId+'.json')
+$info=[ordered]@{time_taiwan=[DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8)).ToString('o');action=$Action;task=$taskName;run_id=$runId;forced_termination=$false;secrets_read=$false;ready=$false;budget_exceeded=$false;phases=[ordered]@{};milestones=[ordered]@{};recovery='NOT_NEEDED'}
 function Invoke-Phase([string]$Name,[scriptblock]$Body){Invoke-MapPhase -Name $Name -Receipt $info -TimeoutMilliseconds $budget -Body $Body}
+function Assert-RestartMapTask($Task){Assert-MapTask -Task $Task -LauncherPath $launcher -ExpectedContract V3 -TaskExpect $script:taskExpect}
 function Request-MapSignal($Process,[switch]$ProbeOnly){
   $task=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
-  Assert-MapTask -Task $task -LauncherPath $launcher
+  Assert-RestartMapTask $task
   $signalTask=New-MapSignalTask -HelperPath $helper -TargetPid $Process.ProcessId -ExpectedPath $mapExe -CreationTicks (([datetime]$Process.CreationDate).ToUniversalTime().Ticks) -LogsRoot $logs -Principal $task.Principal -ProbeOnly:$ProbeOnly -DeadlineUtcTicks ([datetime]::UtcNow.AddMilliseconds($budget).Ticks)
   $signalTasks.Add($signalTask)
   Start-ScheduledTask -TaskName $signalTask.name -ErrorAction Stop
@@ -35,14 +67,36 @@ function Request-MapSignal($Process,[switch]$ProbeOnly){
 function Wait-MapVacant([Diagnostics.Stopwatch]$PhaseWatch){
   Wait-MapCondition -Watch $PhaseWatch -TimeoutMilliseconds $budget -ErrorCode 'MAP_RECOVERY_VACANCY_TIMEOUT' -Probe {
     $task=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
-    Assert-MapTask -Task $task -LauncherPath $launcher
+    Assert-RestartMapTask $task
     return ($task.State -eq 'Ready' -and
       @(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'").Count -eq 0 -and
       @(Get-MapTcpConnection -State Listen -LocalPort 5122).Count -eq 0)
   }|Out-Null
 }
+function Start-GuardedMapTask([string]$Phase,[string]$RunSuffix=''){
+  # Ticket first (3.2 'start'), then the scheduler state must still be Ready, then the trigger. No fixed-second guesses afterwards.
+  $expires=[datetimeoffset]::UtcNow.AddMilliseconds($budget*3)
+  $made=New-RestartMapTicket -Runtime $runtime -RathenaRoot $rathenaRoot -ExePath $mapExe -Identity $identity -RunId $runId -ReceiptPath $receiptPath -Waived $waive -OverrideId $overrideId -ExpiresUtc $expires
+  $info[$Phase+'_ticket_id']=$made.ticket.ticket_id
+  if($Phase -eq 'start'){$info.ticket_id=$made.ticket.ticket_id}
+  if((Get-ScheduledTask -TaskName $taskName -ErrorAction Stop).State -ne 'Ready'){throw 'MAP_TASK_BUSY_BEFORE_TRIGGER'}
+  $script:telemetryCursor=New-RestartTelemetryCursor -Path $telemetryPath
+  Start-ScheduledTask -TaskName $taskName -ErrorAction Stop
+  return $made
+}
 try {
-  if($Action -eq 'restart'){$lock=[IO.File]::Open((Join-Path $runtime 'lifecycle.lock'),'OpenOrCreate','ReadWrite','None')}
+  $identity=Resolve-MapSlotIdentity -RathenaRoot $rathenaRoot
+  # Tool-scope refusal for ISOLATED/DEV slots without opt-in (0.2); STRICT is never refused for its reason (v7).
+  if(-not $identity.protected){throw 'RESTART_MAP_SLOT_UNPROTECTED'}
+  $info.identity_mode=$identity.mode;$info.identity_reason=$identity.reason;$info.identity_warnings=@($identity.warnings)
+  if($Action -ne 'stop-map'){
+    $policySlot=Get-MapItemDbSlot -Runtime $runtime -Identity $identity
+    if($policySlot.policy_code){throw $policySlot.policy_code}
+    $taskExpect=$policySlot.policy.task_expect
+  }
+  if($Action -eq 'stop-map'){Assert-MapItemDbAdminAllowed -Identity $identity -Class recovery}
+  if($Action -in @('restart','stop-map')){$lock=Enter-MapLifecycleLock -Runtime $runtime}
+  if($Action -eq 'stop-map'){$stopGuard=Enter-ItemDbGuardExclusive -Runtime $runtime}
   $state=Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json
   $maps=@($state.processes|Where-Object name -eq 'map')
   $live=@(Get-CimInstance Win32_Process -Filter "Name='map-server.exe'")
@@ -54,27 +108,48 @@ try {
   $oldMapId=[int]$old.ProcessId
   $listeners=@(Get-MapTcpConnection -State Listen -LocalPort 5122)
   if(-not $listeners.Count -or @($listeners|Where-Object OwningProcess -ne $oldMapId).Count){throw 'MAP_LISTENER_IDENTITY_MISMATCH'}
-  Assert-MapTask -Task (Get-ScheduledTask -TaskName $taskName -ErrorAction Stop) -LauncherPath $launcher
+  Assert-RestartMapTask (Get-ScheduledTask -TaskName $taskName -ErrorAction Stop)
   if(-not (Test-Path -LiteralPath $helper)){throw 'GRACEFUL_HELPER_MISSING'}
   $info.old_map_pid=$oldMapId;$info.old_creation_ticks=$oldTicks;$info.native_path=$mapExe
-  # Pre-restart item_db total from the running map's log; the replacement must load exactly the same number.
+  # The old map's item_db total stays in the receipt for information; the new map is judged by the per-file load rule (A/A2/C), not by equality.
   $info.old_item_total=Get-MapItemTotal -Text (Read-MapSharedLog -Path $maps[0].stdout)
   if($null -eq $info.old_item_total){throw 'OLD_MAP_ITEM_TOTAL_UNAVAILABLE'}
   $oldHash=(Get-FileHash -LiteralPath $mapExe -Algorithm SHA256).Hash
   $info.old_sha256=$oldHash
+  # item_db preflight: registered chain + S1-S7 before anything is stopped; a candidate data deploy also needs a writable baseline.
+  if($Action -ne 'stop-map'){
+  $pre=Test-RestartMapItemDbPreflight -Runtime $runtime -RathenaRoot $rathenaRoot -ExePath $mapExe -Identity $identity -HasCandidateData:([bool]$CandidateDataManifest)
+  $info.chain_sha256=$pre.check.chain.chain_sha256;$info.guard_conf_sha256=$pre.check.guard.guard_conf_sha256;$info.itemdb_key=$pre.check.key
+  $info.guard_conf_files=@($pre.check.guard.files)
+  if($CandidateDataManifest){
+    $dataPlan=Read-RestartDataManifest -Path $CandidateDataManifest -RathenaRoot $rathenaRoot
+    $info.candidate_data_files=@($dataPlan.files|ForEach-Object rel)
+  }
+  $overrideState=Test-RestartMapOverrideUsable -Runtime $runtime -Identity $identity -Slot $pre.slot -Check $pre.check
+  }else{$overrideState=[pscustomobject]@{usable=$false}}
   if($CandidatePath -or $CandidateSha256){
     if(-not $CandidatePath -or -not $CandidateSha256){throw 'CANDIDATE_PATH_AND_HASH_REQUIRED'}
     if((Get-FileHash -LiteralPath $CandidatePath -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'CANDIDATE_HASH_MISMATCH'}
     $info.candidate_sha256=$CandidateSha256
   }
-  if($Action -eq 'preflight'){$info|ConvertTo-Json -Depth 8;return}
+  if($Action -eq 'preflight'){
+    $info.override_usable=$overrideState.usable;$info.override_ttl_remaining_s=$overrideState.ttl_remaining_s;$info.override_id_preview=$overrideState.id
+    $info|ConvertTo-Json -Depth 8;return
+  }
   if($CandidatePath){
     $staged=$mapExe+'.'+[guid]::NewGuid().ToString('N')+'.pending'
     [IO.File]::Copy((Resolve-Path -LiteralPath $CandidatePath).Path,$staged,$false)
     if((Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ine $CandidateSha256){throw 'STAGED_CANDIDATE_HASH_MISMATCH'}
   }
+  if($dataPlan){Initialize-RestartDataStage -Plan $dataPlan}
   # Real AttachConsole/isolation probe under the existing task identity/session 0.
   $info.console_probe=Invoke-Phase 'console_probe' {param($pw);Request-MapSignal $old -ProbeOnly}
+  # A usable override is spent here, before the old map is stopped; the launcher only ever trusts what the ticket names (4.2).
+  if($Action -ne 'stop-map' -and $overrideState.usable){
+    $spent=Use-MapItemDbOverride -Runtime $runtime -Identity $identity -Slot $pre.slot -Check $pre.check
+    if($spent.used){$waive=@($spent.waive);$overrideId=$spent.id;$info.override_id=$spent.id;$info.override_waived=$waive}
+    else{$info.override_rejected=$spent.reason}
+  }
   $watch.Start()
   Invoke-Phase 'signal' {
     param($pw)
@@ -101,11 +176,18 @@ try {
     param($pw)
     Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'MAP_TASK_READY_TIMEOUT' -Probe {
       $task=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
-      Assert-MapTask -Task $task -LauncherPath $launcher
+      Assert-RestartMapTask $task
       return ($task.State -eq 'Ready')
     }|Out-Null
     $info.milestones.task_ready=[datetime]::UtcNow.ToString('o')
   }|Out-Null
+  if($Action -eq 'stop-map'){
+    # Only the map stops (login/char untouched); the task stays Ready for a deliberate start (4.5 J).
+    Invoke-Phase 'task_ready_after_stop' {param($pw);Wait-MapVacant $pw}|Out-Null
+    $info.map_stopped=$true;$info.graceful=$true;$info.ready=$false
+    $info|ConvertTo-Json -Depth 8
+    return
+  }
   Invoke-Phase 'replace' {
     param($pw)
     Wait-MapVacant $pw
@@ -118,24 +200,61 @@ try {
       [IO.File]::SetLastWriteTimeUtc($info.backup_path,[datetime]::UtcNow)
       $info.milestones.replaced=[datetime]::UtcNow.ToString('o')
     }
+    if($dataPlan){
+      $script:dataBackupDir=Join-Path $runtime ('itemdb-deploy-backup\'+$runId)
+      $script:dataReplaced=$true
+      Invoke-RestartDataReplace -Plan $dataPlan -BackupDir $script:dataBackupDir
+      $info.milestones.data_replaced=[datetime]::UtcNow.ToString('o')
+      # The new files are judged now (S1-S6 against their own chain), then a DEPLOY pending is written with its audit line (R1).
+      $slotNew=Get-MapItemDbSlot -Runtime $runtime -Identity $identity
+      $chainNow=Get-MapItemDbChain -RathenaRoot $rathenaRoot -RequiredFiles @($slotNew.policy.required_files)
+      $dropOk=[bool](Get-ItemDbStateField $dataPlan.doc 'allow_item_count_drop')
+      $checkNew=Test-MapItemDbFiles -RathenaRoot $rathenaRoot -Slot $slotNew -ExePath $mapExe -Manifest @{chain_sha256=$chainNow.chain_sha256;allow_item_count_drop=$dropOk}
+      if($checkNew.codes.Count){throw ($checkNew.codes -join '|')}
+      $approveErr=Get-ItemDbStateField $dataPlan.doc 'approve_err_lines'
+      $g=Enter-ItemDbGuardExclusive -Runtime $runtime
+      try{
+        $made=New-MapItemDbPendingRecord -Runtime $runtime -Check $checkNew -Origin DEPLOY -Receipt $dataPlan.doc.receipt -ApprovedBy $dataPlan.doc.approved_by -Reason $dataPlan.doc.reason -ApprovalRef $dataPlan.doc.approval_ref `
+          -ExpiresUtc ([datetimeoffset]::UtcNow.AddSeconds([Math]::Max(120,$ReadyTimeoutSeconds*12))) -AllowItemCountDrop:$dropOk -ApproveBaseline:([bool](Get-ItemDbStateField $dataPlan.doc 'approve_baseline')) -ApproveErrLines $approveErr
+      }finally{Exit-ItemDbGuard -Handle $g}
+      $info.pending_id=$made.pending_id
+    }
   }|Out-Null
   $staged=$null
   Invoke-Phase 'start' {
     param($pw)
     $context.launch_time=[datetime]::UtcNow;$context.launch_requested=$true
-    Start-ScheduledTask -TaskName $taskName -ErrorAction Stop
+    $made=Start-GuardedMapTask 'start'
     $info.milestones.new_started=[datetime]::UtcNow.ToString('o')
     Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'MAP_START_TIMEOUT' -Probe {
+      $refusal=Read-RestartLauncherRefusal -Cursor $script:telemetryCursor -RunId $runId
+      if($refusal){throw $refusal}
       Get-MapReplacement -StatePath $statePath -ExpectedPath $mapExe -OldMapId $oldMapId -LaunchTime $context.launch_time -LogsRoot $logs -OldLog $maps[0].stdout
     }
   }|ForEach-Object {$context.new=$_}
   $info.new_map_pid=[int]$context.new.id;$info.stdout=$context.new.stdout
   $ready=Invoke-Phase 'ready' {
     param($pw)
-    Wait-MapReady -NewMapId $context.new.id -OldMapId $oldMapId -ExpectedPath $mapExe -LogPath $context.new.stdout -MapPort 5122 -TimeoutMilliseconds $budget -ExpectedCreationTicks $context.new.creation_ticks -Milestones $info.milestones
+    # First stage: the new map's own item_db verdict (A/A2/C) from its logs; second stage: the V2 readiness conditions.
+    $freshSlot=Get-MapItemDbSlot -Runtime $runtime -Identity $identity
+    $freshCheck=Test-MapItemDbFiles -RathenaRoot $rathenaRoot -Slot $freshSlot -ExePath $mapExe
+    $nativeRequired=[int]$freshSlot.policy.native_mode_required
+    $errMax=if($freshSlot.registration){[int]$freshSlot.registration.itemdb_err_lines}else{0}
+    $script:loadState=New-MapItemDbLoadState -Chain $freshCheck.chain -NativeModeRequired $nativeRequired -EffectiveMode $freshCheck.guard.mode -ErrLinesMax $errMax
+    $stdoutCursor=New-MapLogCursor -Path $context.new.stdout;$stderrCursor=New-MapLogCursor -Path $context.new.stderr
+    $probe={
+      $o=@(Read-MapLogCursor -Cursor $stdoutCursor);$e=@(Read-MapLogCursor -Cursor $stderrCursor)
+      Update-MapItemDbLoad -State $script:loadState -StdoutLines $o -StderrLines $e -Waive $waive
+    }
+    $result=Wait-MapReady -NewMapId $context.new.id -OldMapId $oldMapId -ExpectedPath $mapExe -LogPath $context.new.stdout -MapPort 5122 -TimeoutMilliseconds $budget -ExpectedCreationTicks $context.new.creation_ticks -Milestones $info.milestones -LoadProbe $probe
     $info.new_item_total=Get-MapItemTotal -Text (Read-MapSharedLog -Path $context.new.stdout)
-    # A mismatch fails the ready phase, so recovery restores the old exe and the deploy swaps its file back.
-    if($info.new_item_total -ne $info.old_item_total){throw ('MAP_ITEM_TOTAL_MISMATCH:old={0};new={1}' -f $info.old_item_total,$info.new_item_total)}
+    # After ready: the launcher's lastlaunch for THIS ticket, then (data deploy only) the bounded DEPLOY promotion (2.6, 3.2).
+    $info.promoted=$null
+    if($dataPlan){
+      $p=Complete-RestartDeployPromotion -Runtime $runtime -RathenaRoot $rathenaRoot -ExePath $mapExe -Identity $identity -TicketId $info.ticket_id -Load $script:loadState -Watch $pw -TimeoutMilliseconds $budget
+      $info.promoted=$p.promoted;$info.promotion_code=$p.code;$info.promotion_attempts=$p.attempts;$info.promotion_attempt_times_utc=@($p.times)
+    }
+    return $result
   }
   $info.char_connected=$ready.char_connected;$info.listening=$ready.listening
   $info.ready=$true;$info.map_port=5122
@@ -147,10 +266,11 @@ try {
   if($info.backup_path){
     try{$info.bak_removed=@(Remove-OldMapBackups -ExePath $mapExe -Keep 2 -Current $info.backup_path)}catch{$info.bak_cleanup_error=$_.Exception.Message}
   }
+  if($dataBackupDir){try{Remove-OldRestartDataBackups -Root (Join-Path $runtime 'itemdb-deploy-backup') -KeepRunId $runId}catch{$info.data_backup_cleanup_error=$_.Exception.Message}}
 }catch{
   $originalError=$_
   $info.error=$originalError.Exception.Message
-  if($context.stop_requested){
+  if($context.stop_requested -and $Action -ne 'stop-map'){
     $info.recovery='RUNNING'
     try{
       Invoke-Phase 'recovery_signal_settled' {
@@ -188,7 +308,13 @@ try {
           $ticks=([datetime]$process.CreationDate).ToUniversalTime().Ticks
           if(-not $context.launch_requested -or (Compare-MapProcessIdentity -Process $process -ExpectedPath $mapExe) -ne 'Same' -or $process.SessionId -ne 0 -or
               $ticks -lt ($context.launch_time.Ticks-[TimeSpan]::TicksPerSecond)){throw 'RECOVERY_MAP_IDENTITY_MISMATCH'}
-          Invoke-Phase 'recovery_stop' {param($pw);Request-MapSignal $process|Out-Null}|Out-Null
+          # Only a map that passed item_db (state.json itemdb_ok=true) may be stopped gracefully; anything else is killed (design 3.2 catch).
+          $healthy=$false
+          try{$entry=@((Get-Content -LiteralPath $statePath -Encoding UTF8 -Raw|ConvertFrom-Json).processes|Where-Object {$_.name -eq 'map' -and $_.id -eq $process.ProcessId});$healthy=($entry.Count -eq 1 -and $entry[0].itemdb_ok -eq $true)}catch{$healthy=$false}
+          if($healthy){Invoke-Phase 'recovery_stop' {param($pw);Request-MapSignal $process|Out-Null}|Out-Null}
+          else{
+            Invoke-Phase 'recovery_kill' {param($pw);Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop;$info.forced_termination=$true}|Out-Null
+          }
           Invoke-Phase 'recovery_exit' {
             param($pw)
             Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'RECOVERY_MAP_DID_NOT_EXIT' -Probe {
@@ -211,12 +337,28 @@ try {
             [IO.File]::Replace($info.restore_pending,$mapExe,$info.failed_candidate_path)
           }
           if((Get-FileHash -LiteralPath $mapExe -Algorithm SHA256).Hash -ine $oldHash){throw 'RECOVERY_OLD_EXE_HASH_MISMATCH'}
+          if($dataPlan){
+            # Exe and data go back together; the DEPLOY pending for the failed candidate is retired under the exclusive guard (4.1).
+            if($script:dataReplaced){Restore-RestartData -Plan $dataPlan -BackupDir $script:dataBackupDir;$info.data_restored=$true}
+            $g=Enter-ItemDbGuardExclusive -Runtime $runtime
+            try{
+              $pp=Join-Path $runtime 'itemdb-pending.json'
+              if([IO.File]::Exists($pp)){
+                [IO.File]::Delete($pp)
+                Write-MapItemDbAudit -Runtime $runtime -Action 'DEPLOY_PENDING_DELETED' -Data @{run_id=$runId;reason=$originalError.Exception.Message}|Out-Null
+                $info.pending_deleted=$true
+              }
+            }finally{Exit-ItemDbGuard -Handle $g}
+          }
         }|Out-Null
         $info.recovery_launch_utc=[datetime]::UtcNow.ToString('o')
         $restored=Invoke-Phase 'recovery_start' {
           param($pw)
-          Start-ScheduledTask -TaskName $taskName -ErrorAction Stop
+          if($overrideId){Write-MapItemDbAudit -Runtime $runtime -Action 'OVERRIDE_RECOVERY_REUSE' -Data @{id=$overrideId;run_id=$runId}|Out-Null}
+          $made=Start-GuardedMapTask 'recovery_start'
           Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'RECOVERY_START_TIMEOUT' -Probe {
+            $refusal=Read-RestartLauncherRefusal -Cursor $script:telemetryCursor -RunId $runId
+            if($refusal){throw $refusal}
             Get-MapReplacement -StatePath $statePath -ExpectedPath $mapExe -OldMapId $oldMapId -LaunchTime (([datetime]$info.recovery_launch_utc).ToUniversalTime()) -LogsRoot $logs -OldLog $maps[0].stdout
           }
         }
@@ -245,7 +387,9 @@ try {
     foreach($pending in @($staged,$info.restore_pending)){
       if($pending -and (Test-Path -LiteralPath $pending)){Remove-Item -LiteralPath $pending}
     }
+    Remove-RestartDataStage -Plan $dataPlan
   }catch{$info.ready=$false;$info.cleanup_error=$_.Exception.Message;throw}finally{
+    if($stopGuard){$stopGuard.Dispose()}
     if($lock){
       try{
         $info.receipt_path=$receiptPath

@@ -76,9 +76,11 @@ function Read-ItemDbStateText {
 }
 
 function Read-ItemDbJson {
-  param([Parameter(Mandatory=$true)][string]$Path,[ValidateRange(1,16777216)][int]$MaxBytes=1048576)
+  # -StripBom is for operator-supplied files written by Windows PowerShell 5.1 (Set-Content -Encoding UTF8 adds a BOM); state files never need it.
+  param([Parameter(Mandatory=$true)][string]$Path,[ValidateRange(1,16777216)][int]$MaxBytes=1048576,[switch]$StripBom)
   $text=Read-ItemDbStateText -Path $Path -MaxBytes $MaxBytes
   if($null -eq $text){return $null}
+  if($StripBom){$text=$text.TrimStart([char]0xFEFF)}
   try{
     if([string]::IsNullOrWhiteSpace($text)){throw 'empty'}
     # Public reads use normal pipeline enumeration; list callers collect with @(...).

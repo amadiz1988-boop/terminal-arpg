@@ -32,7 +32,7 @@ function Write-GuardFixtureFile {
 
 function Write-GuardFixtureRathena {
   # A minimal healthy rathena tree: item_db.yml importing the three main files (one entry each, ids 500..) plus isolated confs.
-  param([Parameter(Mandatory=$true)][string]$Root,[int]$ExtraEtc=0,[int]$NativeMode=0,[switch]$RequiredFilesAnyway)
+  param([Parameter(Mandatory=$true)][string]$Root,[int]$ExtraEtc=0,[int]$NativeMode=0,[switch]$RequiredFilesAnyway,[switch]$Isolated)
   $header="Header:`n  Type: ITEM_DB`n  Version: 3`n"
   Write-GuardFixtureFile $Root 'db/item_db.yml' ($header+"Footer:`n  Imports:`n    - Path: db/re/item_db_usable.yml`n    - Path: db/re/item_db_equip.yml`n    - Path: db/re/item_db_etc.yml`n")
   $index=500
@@ -42,8 +42,15 @@ function Write-GuardFixtureRathena {
     Write-GuardFixtureFile $Root ('db/re/item_db_'+$kind+'.yml') ($header+$body)
     $index++
   }
-  Write-GuardFixtureFile $Root 'conf/inter_athena.conf' "use_sql_db: no`n"
-  Write-GuardFixtureFile $Root 'conf/map_athena.conf' "console_silent: 0`n"
+  if($Isolated){
+    # Isolation conventions (design 2.0.4 I4): every DB group explicit 127.0.0.1 / 3308 / test_*, non-production map and char ports.
+    $inter='';foreach($g in @('map_server','log_db','char_server','login_server','ipban_db','web_server')){$inter+=($g+"_ip: 127.0.0.1`n"+$g+"_port: 3308`n"+$g+"_db: test_fixture`n")}
+    Write-GuardFixtureFile $Root 'conf/inter_athena.conf' ("use_sql_db: no`n"+$inter)
+    Write-GuardFixtureFile $Root 'conf/map_athena.conf' "console_silent: 0`nmap_port: 49160`nchar_port: 49161`nchar_ip: 127.0.0.1`n"
+  }else{
+    Write-GuardFixtureFile $Root 'conf/inter_athena.conf' "use_sql_db: no`n"
+    Write-GuardFixtureFile $Root 'conf/map_athena.conf' "console_silent: 0`n"
+  }
   Write-GuardFixtureFile $Root 'conf/battle_athena.conf' ("item_db_health_mode: $NativeMode`n"+$(if($NativeMode -eq 2 -or $RequiredFilesAnyway){"item_db_required_files: db/re/item_db_usable.yml,db/re/item_db_equip.yml,db/re/item_db_etc.yml`n"}else{''}))
   Write-GuardFixtureFile $Root 'map-server.exe' 'fixture, not executable'
 }

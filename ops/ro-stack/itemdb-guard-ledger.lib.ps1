@@ -257,8 +257,10 @@ function Retire-MapItemDbStateDoc {
 function Use-MapItemDbOverride {
   # Re-validates everything (4.2) and, only when all hold, records USED before the caller spawns.
   # Never throws for a bad override: a rejected override is renamed, recorded and simply does not waive.
-  param([Parameter(Mandatory=$true)][string]$Runtime,[Parameter(Mandatory=$true)]$Identity,[Parameter(Mandatory=$true)]$Slot,[Parameter(Mandatory=$true)]$Check)
-  $none={param($Reason)[pscustomobject]@{used=$false;id=$null;waive=@();provisional=$false;reason=$Reason}}
+  param([Parameter(Mandatory=$true)][string]$Runtime,[Parameter(Mandatory=$true)]$Identity,[Parameter(Mandatory=$true)]$Slot,[Parameter(Mandatory=$true)]$Check,
+    # -DryRun runs every check but writes nothing (preflight reports whether the override would be usable).
+    [switch]$DryRun)
+  $none={param($Reason)[pscustomobject]@{used=$false;id=$null;waive=@();provisional=$false;reason=$Reason;ttl_remaining_s=0}}
   $lock=Enter-ItemDbStateWriter -Runtime $Runtime
   try{
     $path=Join-Path $Runtime 'itemdb-override.json'
@@ -266,14 +268,14 @@ function Use-MapItemDbOverride {
     $doc=Read-ItemDbJson -Path $path -MaxBytes 65536
     $reject={
       param($Reason,$Id)
-      Retire-MapItemDbStateDoc -Runtime $Runtime -Stem 'itemdb-override' -Doc $doc -Kind rejected -AuditAction 'OVERRIDE_REJECTED' -Codes @($Reason) -Key $Check.key|Out-Null
+      if(-not $DryRun){Retire-MapItemDbStateDoc -Runtime $Runtime -Stem 'itemdb-override' -Doc $doc -Kind rejected -AuditAction 'OVERRIDE_REJECTED' -Codes @($Reason) -Key $Check.key|Out-Null}
       return (& $none $Reason)
     }
     if(-not (Test-ItemDbOverrideDoc $doc)){return (& $reject 'OVERRIDE_INVALID')}
     $now=Get-ItemDbNowUtc;$created=[datetimeoffset]::MinValue;$expires=[datetimeoffset]::MinValue
     [void](TryConvertFrom-ItemDbStateTimestamp $doc.created_utc ([ref]$created));[void](TryConvertFrom-ItemDbStateTimestamp $doc.expires_utc ([ref]$expires))
     if($expires -le $now){
-      Retire-MapItemDbStateDoc -Runtime $Runtime -Stem 'itemdb-override' -Doc $doc -Kind expired -AuditAction 'OVERRIDE_EXPIRED' -Key $Check.key|Out-Null
+      if(-not $DryRun){Retire-MapItemDbStateDoc -Runtime $Runtime -Stem 'itemdb-override' -Doc $doc -Kind expired -AuditAction 'OVERRIDE_EXPIRED' -Key $Check.key|Out-Null}
       return (& $none 'OVERRIDE_EXPIRED')
     }
     # 1. ledger
@@ -298,11 +300,12 @@ function Use-MapItemDbOverride {
     try{Assert-MapItemDbAdminAllowed -Identity $Identity -Class waiver}catch{return (& $reject 'OVERRIDE_IDENTITY')}
     try{Test-MapItemDbWaiveRequest -Waive $doc.waive -Check $Check -Slot $Slot -N1SuspendActive (Test-MapItemDbN1SuspendActive -Runtime $Runtime) -RegisteredIds (Get-MapItemDbRegisteredIds -Runtime $Runtime -Slot $Slot)}
     catch{return (& $reject 'OVERRIDE_WAIVE_NOT_ALLOWED')}
+    if($DryRun){return [pscustomobject]@{used=$true;id=$doc.id;waive=@($doc.waive);provisional=$true;reason=$null;ttl_remaining_s=[int][Math]::Floor(($expires-$now).TotalSeconds)}}
     # Ledger USED first, then rename, then audit; the override is spent whether or not the start succeeds.
     Set-MapItemDbLedgerOutcome -Runtime $Runtime -Id $doc.id -Outcome USED
     Move-ItemDbStateFile -From $path -To (Join-Path $Runtime ('itemdb-override.used-'+$doc.id+'.json'))
     Write-MapItemDbAudit -Runtime $Runtime -Action 'OVERRIDE_USED' -Key $doc.key -Data @{id=$doc.id;waive_csv=(Get-ItemDbWaiveCsv $doc.waive)}|Out-Null
-    return [pscustomobject]@{used=$true;id=$doc.id;waive=@($doc.waive);provisional=$true;reason=$null}
+    return [pscustomobject]@{used=$true;id=$doc.id;waive=@($doc.waive);provisional=$true;reason=$null;ttl_remaining_s=[int][Math]::Floor(($expires-$now).TotalSeconds)}
   }finally{Exit-ItemDbStateWriter -Handle $lock}
 }
 

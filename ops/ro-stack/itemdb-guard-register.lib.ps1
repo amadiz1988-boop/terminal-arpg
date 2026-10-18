@@ -203,7 +203,7 @@ function Register-MapItemDbFromRunningMap {
   $firstInstall=($null -eq $slot.registration -and $auditFiles.Count -eq 0 -and -not [IO.File]::Exists((Join-Path $Runtime 'itemdb-lastlaunch.json')) -and -not ([IO.Directory]::Exists($snapshots) -and @([IO.Directory]::GetDirectories($snapshots)).Count))
   if($firstInstall){
     if(-not $ExpectedChainManifest){throw 'BOOTSTRAP_CHAIN_NOT_ORIGIN:manifest_required'}
-    $m=Read-ItemDbJson -Path $ExpectedChainManifest -MaxBytes 262144
+    $m=Read-ItemDbJson -Path $ExpectedChainManifest -MaxBytes 262144 -StripBom
     $expect=@{};foreach($f in @($m.files)){$expect[[string]$f.rel]=[string]$f.sha256}
     if($expect.Count -ne @($check.chain.files).Count){throw 'BOOTSTRAP_CHAIN_NOT_ORIGIN:file_set'}
     $started=[datetime]::new([long]$MapProcess.CreationTicks,[DateTimeKind]::Utc)
@@ -313,4 +313,14 @@ function Install-ProductionMarker {
   $content=New-ProductionMarkerContent -Receipt $Receipt -ApprovedBy $ApprovedBy -AuditHead $audit.audit_head_sha256 -Anchors $Anchors
   New-ProductionMarker -Content $content -Path $path
   return [pscustomobject]@{code=$action;path=$path;broken=$broken;audit_head_sha256=$audit.audit_head_sha256;seq=$audit.seq}
+}
+
+function New-MapItemDbInitialPolicy {
+  # Initial policy for the production install (design 2.3). Sizes are the measured/derived values; R2 re-measures and refuses a mismatch.
+  param([Parameter(Mandatory=$true)][string]$Receipt,[Parameter(Mandatory=$true)][string]$ApprovedBy,[ValidateSet(0,2)][int]$NativeModeRequired=0)
+  return [pscustomobject]@{protected_slot=$true
+    required_files=@('db/re/item_db_usable.yml','db/re/item_db_equip.yml','db/re/item_db_etc.yml');native_mode_required=$NativeModeRequired
+    approved_baseline=[pscustomobject]@{size=29358;unique_ids=29357;per_file=[pscustomobject]@{'db/re/item_db_usable.yml'=6415;'db/re/item_db_equip.yml'=12982;'db/re/item_db_etc.yml'=9959;'db/import/item_db.yml'=63};receipt=$Receipt;approved_by=$ApprovedBy;utc=(Get-ItemDbNowUtc).UtcDateTime.ToString('o')}
+    bootstrap_err_max=0;verdict_timeout_ms=30000;override_ttl_max_min=60
+    task_expect=[pscustomobject]@{triggers=@('Boot');restart_count_max=3;restart_interval='PT1M'};override_quota=[pscustomobject]@{per_key=3;window_days=7}}
 }
