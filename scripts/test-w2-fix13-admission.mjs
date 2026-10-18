@@ -126,7 +126,7 @@ test('only checks of the request body say "invalid"; every other mark in dashboa
   const invalid = [...source.matchAll(/HttpError\(\d+, '([^']*)', 0, '', 'invalid'\)/g)].map(match => match[1]).sort();
   assert.deepEqual(invalid, ['無效的技能', '無效的能力值', '無效的道具操作'].sort());
   // Each stands before any await in its route/function, so nothing but the request body (and constants) can decide it.
-  const item = section('async function queueItemAction(', 'currentCharacterLiveSnapshot(account, id)');
+  const item = section('async function queueItemAction(', 'const id = instanceId(account.accountId)');
   assert.match(item, /HttpError\(400, '無效的道具操作', 0, '', 'invalid'\)/);
   assert.doesNotMatch(item, /\bawait\b/);
   const stat = section("if (url.pathname === '/api/status-point' && request.method === 'POST') {", 'readCharacterControllerStatus(');
@@ -141,4 +141,24 @@ test('state_session_taken (a memory fact about which tab holds the character) is
   const guard = section("!stateSseBroker.canWrite(Number(account.characterId), request.headers['x-state-token'])", "const dispatch = async () => {");
   assert.match(guard, /response\.admissionVerdict = request\.headers\['x-command-resend'\] === '1' \? undefined : 'refused'/);
   assert.match(source, /if \(!mutationOriginAllowed\(request\)\)\s*return \(response\.admissionVerdict = 'refused', json\(response, 403/, 'the cross-site check reads only request headers');
+});
+
+// ---- 4. the 0-SQL shortcut has three preconditions: body-only mark, no world read, no write -----------------------------
+test('a body-only mark after a world read or a write is no longer a function of the body: lookup, then unknown', async () => {
+  for (const [what, before] of [['world read', noteWorldRead], ['write', () => intentModule.noteWrite()]]) {
+    let lookups = 0;
+    const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { lookups++; return mark.NO_STORED_COMMAND; } });
+    const error = await failure(submit(account, { commandId: id() }, async () => { before(); throw new HttpError(400, 'x', 0, '', 'invalid'); }, '/api/item-action', { resend: true }));
+    assert.equal(lookups, 1, what);
+    assert.equal(mark.admissionVerdict(error), 'unknown', what);
+  }
+});
+
+test('a refusal REPLY that carries admission "refused" (a state check) is not trusted on a resend without a lookup', async () => {
+  let lookups = 0;
+  const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { lookups++; return mark.NO_STORED_COMMAND; } });
+  const reply = await submit(account, { commandId: id() }, async () => ({ status: 503, data: { error: 'x', admission: 'refused' }, headers: {} }), '/api/status-point', { resend: true });
+  assert.equal(lookups, 1);
+  assert.equal(mark.admissionVerdict(reply), 'unknown');
+  assert.equal(Object.hasOwn(wire(reply.status, reply.data, reply), 'admission'), false);
 });
