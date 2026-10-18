@@ -594,7 +594,8 @@
   const UNCERTAIN_REASONS = new Set(['SERVICE_ENTRY_RESULT_UNKNOWN', 'MERCHANT_RESULT_UNKNOWN', 'REFINE_RESULT_UNKNOWN',
     'CARD_SYNTHESIS_RESULT_UNKNOWN', 'STORAGE_RESULT_UNKNOWN', 'STORAGE_ACCOUNT_CONFLICT', 'JOB_CHANGE_RESULT_UNKNOWN', 'GACHA_RESULT_UNKNOWN',
     'AUCTION_RESULT_UNKNOWN', 'AUCTION_INTENT_UNKNOWN', 'AUCTION_RECEIPT_UNKNOWN', 'AUCTION_SAVE_LIFECYCLE_LOST', 'AUCTION_SAVE_TIMEOUT',
-    'AUCTION_SESSION_DIVERGED', 'AUCTION_CONFIRM_FAILED', 'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN']);
+    'AUCTION_SESSION_DIVERGED', 'AUCTION_CONFIRM_FAILED', 'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN',
+    'MANUAL_TRAVEL_RESULT_UNKNOWN']);
   function commandOutcome(command) {
     const status = command?.status, reason = command?.reasonCode || null;
     if (status === 'CONFIRMED' || status === 'REJECTED') return status;
@@ -743,6 +744,8 @@
   // Player text for non-final outcomes, same wording as command-outcome.mjs; hunt/stop refusals: codes map to Chinese, any other
   // code-like text shows the generic line.
   const COMMAND_OUTCOME_TEXT = Object.freeze({ CHECKING: '結果確認中', UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
+  // W2 fix22 (review21 M-3): the farm-start profile reasons (farm-execution-profile.mjs) all mean the hunt settings cannot start a farm.
+  const HUNT_SETTINGS_TEXT = '狩獵設定目前無法開始掛機，請先檢查狩獵設定';
   const AUTOMATION_REASON_TEXT = Object.freeze({
     nothing_to_stop: '目前沒有進行中的掛機。', ownership_conflict: '角色目前由其他控制來源持有', agent_not_owner: '角色目前由其他控制來源持有',
     active_client: '角色目前由其他控制來源持有', active_openkore: '角色目前由其他控制來源持有', already_owned: '角色目前由其他控制來源持有',
@@ -773,6 +776,25 @@
     JOB_CHANGE_INTENT_INVALID: '轉職內容有誤，職業沒有變更',
     rollout_disabled: '系統自動任務尚未開放給測試帳號', rollout_not_allowlisted: '此角色尚未開放自動任務',
     rollout_schema_unavailable: '自動任務開放設定尚未就緒', rollout_identity_invalid: '角色識別資料無效，無法啟動自動任務',
+    // W2 fix22 (review21 M-1, M-3): the rest of the scanned refusals (manual travel, services, gacha, auction, farm start). The scan in
+    // scripts/lib/w2-refused-codes.mjs finds them; test-w2-fix21-refused-codes-text.mjs requires a sentence for each.
+    WORLD_MAP_STATUS_SYNCING: '角色狀態正在更新，請稍後再按一次', WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE: '這個地圖的補給落點尚未開放，暫時無法前往',
+    MANUAL_TRAVEL_RESULT_UNKNOWN: '傳送沒有完成；掛機是否已停止尚未確認，請確認角色狀態後再試',
+    INVENTORY_INDEX_UNAVAILABLE: '背包資料尚未就緒，請稍後再試', SUPPLY_IN_PROGRESS: '補給中，完成後再操作',
+    invalid_request_id: '這次操作的識別碼無效，請重新整理頁面後再試', farm_intent_cancelled: '這次傳送已被取消，請重新選擇',
+    farm_arrival_not_confirmed: '尚未確認角色已抵達，請稍後再試', farm_activation_invalid: '掛機設定有誤，請重新選擇掛機地圖',
+    OPENKORE_HANDOFF_RETIRED: '這個操作已不再提供', invalid_stat: '能力值設定無效，請重新操作', invalid_skill: '技能無效，請重新選擇',
+    invalid_item_identity: '道具資料已更新，請重新選擇', invalid_payload: '操作內容有誤，請重新整理頁面後再試',
+    GACHA_INVENTORY_STALE: '背包內容已更新，請重新確認後再試', GACHA_MACHINE_INVALID: '扭蛋機無效，請重新選擇', GACHA_COUNT_INVALID: '抽取次數無效，請重新選擇',
+    GACHA_POOL_VERSION_INVALID: '獎池已更新，請重新整理頁面', GACHA_PAYLOAD_INVALID: '轉蛋內容有誤，請重新選擇', GACHA_DISABLED: '轉蛋目前未開放',
+    GACHA_WORLD_TREE_REQUIRED: '請先回到世界樹再使用轉蛋',
+    AUCTION_REQUEST_INVALID: '拍賣操作內容有誤，請重新選擇', AUCTION_IDENTITY_INVALID: '拍賣物品資料已更新，請重新選擇',
+    MAIL_CLAIM_SELECTION_INVALID: '領取的信件選擇有誤，請重新選擇', AUCTION_FIELD_INVALID: '拍賣欄位內容無效，請重新輸入',
+    emergency_disabled: '自動任務目前暫停開放', eden_course_a_disabled: '這個自動任務目前未開放',
+    UNKNOWN_COMBAT_PROFILE: HUNT_SETTINGS_TEXT, PROFILE_EXECUTOR_UNAVAILABLE: HUNT_SETTINGS_TEXT, PROFILE_ATTACK_MODE_UNSUPPORTED: HUNT_SETTINGS_TEXT,
+    PROFILE_WEAPON_POLICY_INVALID: HUNT_SETTINGS_TEXT, FARM_FLY_WING_POLICY_INVALID: HUNT_SETTINGS_TEXT, ATTACK_DISTANCE_CONTRACT_INVALID: HUNT_SETTINGS_TEXT,
+    PROFILE_SKILL_ONLY_REQUIRES_SKILL: HUNT_SETTINGS_TEXT, PROFILE_HYBRID_REQUIRES_BOTH: HUNT_SETTINGS_TEXT, PROFILE_NO_ATTACK_METHOD: HUNT_SETTINGS_TEXT,
+    HP_POTION_REQUIRES_SURVIVAL: HUNT_SETTINGS_TEXT, ATTACK_SKILL_SLOTS_REQUIRE_SKILL_ENABLED: HUNT_SETTINGS_TEXT, SELF_RECOVERY_SKILLS_REQUIRE_SURVIVAL: HUNT_SETTINGS_TEXT,
   });
   const AUTOMATION_REASON_FALLBACK = '這次操作沒有完成，請稍後再試';
   // (code, message): body.code first, else the server's own (generic) line. knownReasonText: the text for a known code or undefined.

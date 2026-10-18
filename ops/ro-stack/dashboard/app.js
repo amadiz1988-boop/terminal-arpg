@@ -10682,6 +10682,12 @@ function rejectAppCommand(error, commandId, charId) {
       reasonCode: typeof error.payload.code === 'string' && error.payload.code ? error.payload.code : 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT'}});
     return true;
   }
+  // W2 fix22 (review21 m-1): settled:'closed' = the press ended after its stop was sent; the stop's result is not known, so the wait closes as
+  // 結果未定（已結案） (CANCELLED with an uncertain reason = UNKNOWN_CLOSED), not REJECTED (which would put the screen back to the old value).
+  if (error.payload?.settled === 'closed') {
+    bus.deliver({command: {commandId, charId, status: 'CANCELLED', reasonCode: 'MANUAL_TRAVEL_RESULT_UNKNOWN'}});
+    return true;
+  }
   if (globalThis.CommandTracking.commandAdmissionRefused(error)) {
     bus.deliver({command: {commandId, charId, status: 'REJECTED',
       reasonCode: error.code ?? error.data?.code ?? error.payload?.code ?? 'command_rejected', reasonText: error.message}});
