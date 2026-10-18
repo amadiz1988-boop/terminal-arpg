@@ -1,3 +1,19 @@
+## 2026-10-18 13:10:11 UTC+8 | G8L-286 | CLEANUP RESULT
+
+不確定事項：磁碟可用空間差額包含背景程序活動；全專案進行中分支數未確認。
+並行狀態：盤點期間 E 槽派工分支 SHA 有變動，本次未回寫這些分支；精確前後 SHA 見 G286-results.json。
+model=gpt-6.1-sol effort=high；來源：本 chat session 最新 turn_context。
+工作：移除 150 個 .codex 工作樹；工作樹總數 205 → 54，.codex 範圍 168 → 17；保留主 repo 與含連結或巢狀 Git 的工作樹，明細見 E:/codex-task-data/worktree-cleanup-20261018/G286-REPORT.md。
+殘留：另有 1 個項目由 Git 移除註冊後留下長路徑殘檔，原始碼備份已驗證，殘檔保留並列明，未算入完整移除數。
+備份：92 份已驗證工作樹備份，位於 E:/codex-task-data/worktree-backup-20261018；tracked 改動 1468 檔，原樣備份 34160 檔；檔案邏輯大小 1907844151 bytes。超過 1 GiB 的原因為未追蹤原始素材與文件保留；未保存 node_modules 或編譯中間檔。
+空間：C 槽可用空間增加 27085324288 bytes；E 槽可用空間變化 -1979826176 bytes。容量 guard PASS，REPEATED_BYTES_LIMIT 警告已記錄；依各分支保留原檔便於復原。
+分支與 SHA：產品分支均保留；本機分支刪除 0、SHA 變動 2；主 repo main 93eb87c35a89aa645f033c9688241010bc1f726d；已移除 HEAD 另有 refs/worktree-backup/G8L-286/* 復原參照；本筆日誌以 origin/control-log d49171f0c1dca7c6de713ba56f746e69bdbfe0af 為父提交。
+推送與同步：START d49171f0c1dca7c6de713ba56f746e69bdbfe0af 已推送並核對 Linear 同文留言；本筆 RESULT 尚未提交、尚未推送，提交後單獨推送 control-log，再同步完整原文並核對；產品程式碼未變更，備份保留本機，原有未推送提交未代為推送。
+部署：未執行，Native、E 槽派工工作樹、執行中程序未操作，無服務啟停。
+驗證：備份 SHA256 與 binary/full-index patch 可套用檢查 PASS；Git 原生移除及最終 prune 完成；主 repo HEAD 保持=True、tracked 變更保持=True、保護範圍註冊保持=True；未執行無關產品測試。
+下一步：交付完整移除、備份、保留原因與復原清單；本次停止於已授清理範圍。
+待決策：無；保留項目及所有原分支均保持。
+
 ## 2026-10-18 12:51:24 UTC+8 | G8L-286 | CLEANUP START
 
 model=gpt-6.1-sol effort=high；來源：本 chat session 最新 turn_context。
