@@ -20,8 +20,8 @@ const { listCodeFiles, scanWriters, checkAllowlist, scanSeamCallers, checkSeamCa
 // `any: true` is only for the registered-flow writers whose targets come from a manifest at run time.
 const R = '.local/ro-stack/rathena/';
 export const WRITER_ALLOWLIST = [
-  { file: 'ops/ro-stack/restart-map.ps1', any: true, reason: 'W1 replace stage and R1 (-CandidateDataManifest): swaps the candidate exe and data files named by a verified manifest, then registers them (design 1.2 W1, 3.2). Not present in the file yet; allowed ahead of the main engineer\'s change.' },
-  { file: 'ops/ro-stack/itemdb-guard-register.lib.ps1', any: true, reason: 'R2/R3/R4 and the production marker install/repair: R4 restores the registered snapshot into the item_db chain (design 4.3), marker-install writes production-slot.json (2.0.3). Targets come from the registered snapshot and the 2.0.2 anchors.' },
+  { file: 'ops/ro-stack/restart-map.ps1', any: true, reason: 'W1 replace stage and R1 (-CandidateDataManifest): swaps the candidate exe and data files named by a verified manifest, then registers them (design 1.2 W1, 3.2). Runtime check (control ruling 2026-10-19): the writes live in restart-map-itemdb.lib.ps1 and each one first passes Assert-RestartDataWrite (target / staged / backup must be exactly the paths derived from a rel the verified manifest named).' },
+  { file: 'ops/ro-stack/itemdb-guard-register.lib.ps1', any: true, reason: 'R2/R3/R4 and the production marker install/repair: R4 restores the registered snapshot into the item_db chain (design 4.3), marker-install writes production-slot.json (2.0.3). Targets come from the registered snapshot and the 2.0.2 anchors. Runtime check (control ruling 2026-10-19): R4 resolves every target through Resolve-ItemDbRestoreTarget (must be in the snapshot\'s own listing, ordinal, inside <rathena>\\db) before its first write.' },
   { file: 'ops/ro-stack/slot-identity.lib.ps1', paths: ['production-slot.json', R + 'conf/battle_athena.conf'], reason: 'production-slot.json: the marker path constant used by New-ProductionMarker (the only marker writer, T35). conf/battle_athena.conf: read only, the identity reads the N1 conf graph root (2.0.6) and never writes it.' },
   { file: 'ops/ro-stack/ro-stack.ps1', paths: [R + 'conf/import', R + 'db/import/item_db.yml'], git: ['git checkout', 'git apply'], reason: 'W2 `setup` (Setup-Stack): pinned rathena checkout, patches, template expansion into conf/import/*.txt and db/import/item_db.yml. Runs only after Assert-SetupAllowed (design 3.8).' },
   { file: 'ops/ro-stack/krm-rollover-admission.mjs', paths: [R + 'db/import/map_cache.dat', R + 'db/import/map_index.txt', R + 'conf/import/map_conf.txt', R + 'conf/import/g8l_hub_map.conf'], reason: 'W8 KRM hub deployment: the four HUB_TARGETS inside the scan range. Not an item_db file and not on the N1 conf graph; the other four hub targets are npc/ files outside the range (design 1.2 W8).' },
@@ -377,6 +377,35 @@ test('T17 fixture: ro-stack.ps1 where the generic Start-Process is no longer the
   assert.ok(checkRoStackMapBranch(spawnFixture(t, {}, { 'ops/ro-stack/ro-stack.ps1': unconditional })).length > 0);
   const lateGuard = "if ($server.name -eq 'map') {\n  Write-Host 'x'\n} else {\n  $process = Start-Process -FilePath $path -PassThru\n}\nInvoke-MapGuardedLaunch -Spawn { }\n";
   assert.ok(checkRoStackMapBranch(spawnFixture(t, {}, { 'ops/ro-stack/ro-stack.ps1': lateGuard })).length > 0);
+});
+
+// ================================================================ T17b any:true runtime checks (control ruling 2026-10-19)
+function psFunctionBody(text, name) {
+  const m = new RegExp(`^function ${name} \\{`, 'm').exec(text);
+  assert.ok(m, `function ${name} not found`);
+  const rest = text.slice(m.index + m[0].length);
+  const next = /^function /m.exec(rest);
+  return next ? rest.slice(0, next.index) : rest;
+}
+test('T17b any:true is backed by a runtime check at every write site: restart-map data replace (manifest) and R4 restore (snapshot)', () => {
+  const lib = fs.readFileSync(path.join(REPO, 'ops/ro-stack/restart-map-itemdb.lib.ps1'), 'utf8');
+  const guards = { 'Initialize-RestartDataStage': ['target', 'staged'], 'Invoke-RestartDataReplace': ['target', 'staged', 'backup'], 'Restore-RestartData': ['target', 'backup'], 'Remove-RestartDataStage': ['staged'] };
+  for (const [fn, kinds] of Object.entries(guards)) {
+    const body = psFunctionBody(lib, fn);
+    for (const k of kinds) assert.match(body, new RegExp(`Assert-RestartDataWrite -Plan \\$Plan -File \\$f -Kind ${k}\\b`), `${fn}: no ${k} check`);
+    // the check precedes the first write/delete in the function
+    const firstWrite = body.search(/\[IO\.File\]::(?:Copy|Move|Replace|Delete)|CreateDirectory/);
+    const firstCheck = body.search(/Assert-RestartDataWrite/);
+    assert.ok(firstCheck >= 0 && firstCheck < firstWrite, `${fn}: the first write comes before the first check`);
+  }
+  const assertBody = psFunctionBody(lib, 'Assert-RestartDataWrite');
+  assert.match(assertBody, /DATA_WRITE_TARGET_NOT_IN_MANIFEST/);
+  assert.match(assertBody, /-cne \$want/);
+  const reg = fs.readFileSync(path.join(REPO, 'ops/ro-stack/itemdb-guard-register.lib.ps1'), 'utf8');
+  const r4 = psFunctionBody(reg, 'Restore-MapItemDbRegistered');
+  assert.ok(r4.search(/Resolve-ItemDbRestoreTarget/) >= 0 && r4.search(/Resolve-ItemDbRestoreTarget/) < r4.search(/\[IO\.File\]::(?:Copy|Move|Replace)/), 'R4: targets are not resolved before the first write');
+  assert.doesNotMatch(r4, /\$target=Join-Path \$RathenaRoot/, 'R4 builds a write target without the snapshot check');
+  assert.match(psFunctionBody(reg, 'Resolve-ItemDbRestoreTarget'), /RESTORE_TARGET_NOT_IN_SNAPSHOT/);
 });
 
 // ================================================================ E9 (map task triggers)

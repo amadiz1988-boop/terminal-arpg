@@ -563,6 +563,35 @@ try{
     Expect-Code 'REGISTER_SOURCE_UNVERIFIED:lastlaunch' {Register-Running $bad $in4.facts $in4.manifest}
     Require (-not [IO.File]::Exists((Join-Path $bad.runtime 'itemdb-registered.json'))) 'unreadable audit still registered'
   }
+
+  # ---- control ruling 2026-10-19 (T17b any:true): R4 may only write files the snapshot holds, spelled exactly, under <rathena>\db\
+  Case 'R4 write-site check: a target outside the snapshot listing (traversal, other tree, other spelling, not in the snapshot) is refused' {
+    $e=New-Env -Registered;$reg=Read-ItemDbJson (Join-Path $e.runtime 'itemdb-registered.json')
+    $dir=Join-Path (Get-ItemDbSnapshotRoot $e.runtime) $reg.chain_sha256
+    $rels=Get-ItemDbSnapshotRels -Dir $dir
+    Require ($rels.Count -ge 2 -and $rels.Contains('db/re/item_db_etc.yml')) ('snapshot listing: '+($rels -join ','))
+    $ok=Resolve-ItemDbRestoreTarget -RathenaRoot $e.rathena -SnapshotRels $rels -Rel 'db/re/item_db_etc.yml'
+    Require ($ok -ceq [IO.Path]::GetFullPath((Join-Path $e.rathena 'db\re\item_db_etc.yml'))) ('resolved: '+$ok)
+    foreach($bad in @('db/re/item_db_zzz.yml','DB/re/item_db_etc.yml','db/re/Item_DB_etc.yml','db/../conf/battle/exp.conf','db/re/../../conf/x','conf/battle/exp.conf','/db/re/item_db_etc.yml','db\re\item_db_etc.yml','db/re/item_db_etc.yml:ads','','db/re/')){
+      Expect-Code 'RESTORE_TARGET_NOT_IN_SNAPSHOT' {Resolve-ItemDbRestoreTarget -RathenaRoot $e.rathena -SnapshotRels $rels -Rel $bad}
+    }
+    # a listing that names a file the snapshot does not hold is not a listing from the snapshot
+    $forged=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal);[void]$forged.Add('db/re/item_db_etc.yml')
+    Expect-Code 'RESTORE_TARGET_NOT_IN_SNAPSHOT' {Resolve-ItemDbRestoreTarget -RathenaRoot $e.rathena -SnapshotRels $forged -Rel 'db/re/item_db_usable.yml'}
+  }
+  Case 'R4 refuses (all or nothing, audited) a registration whose file spelling is not the snapshot spelling, even when the hashes match' {
+    $e=New-Env -Registered
+    Put (Join-Path $e.rathena 'db/re/item_db_etc.yml') "Header:`n  Type: ITEM_DB`n  Version: 3`nBody:`n  - Id: 901`n    AegisName: Bad`n    Name: Bad`n"
+    Put (Join-Path $e.rathena 'db/re/item_db_usable.yml') "Header:`n  Type: ITEM_DB`n  Version: 3`nBody:`n  - Id: 902`n    AegisName: Bad2`n    Name: Bad2`n"
+    $reg=Read-ItemDbJson (Join-Path $e.runtime 'itemdb-registered.json')
+    foreach($f in @($reg.files)){if($f.rel -like '*etc*'){$f.rel='db/re/Item_DB_ETC.yml'}}
+    Write-ItemDbJson (Join-Path $e.runtime 'itemdb-registered.json') $reg
+    $before=@{};foreach($rel in @('db/re/item_db_etc.yml','db/re/item_db_usable.yml')){$before[$rel]=(Get-FileHash -LiteralPath (Join-Path $e.rathena $rel)).Hash}
+    Expect-Code 'RESTORE_TARGET_NOT_IN_SNAPSHOT' {Restore-MapItemDbRegistered -Runtime $e.runtime -RathenaRoot $e.rathena -ExePath $e.exe -Identity $script:identity -Reason 'undo'}
+    foreach($rel in $before.Keys){Require ((Get-FileHash -LiteralPath (Join-Path $e.rathena $rel)).Hash -ceq $before[$rel]) ('a file was written before the refusal: '+$rel)}
+    Require (@([IO.Directory]::GetFiles($e.rathena,'*.pending','AllDirectories')).Count -eq 0 -and @([IO.Directory]::GetFiles($e.rathena,'*.unregistered','AllDirectories')).Count -eq 0) 'refused restore left staging or backup files'
+    Require ((Audit-Actions $e) -contains 'RESTORE_FAILED') 'refusal not audited'
+  }
 }finally{
   foreach($r in $roots){try{Remove-GuardFixtureRoot $r}catch{}}
   $failed=@($results|Where-Object {-not $_.passed})

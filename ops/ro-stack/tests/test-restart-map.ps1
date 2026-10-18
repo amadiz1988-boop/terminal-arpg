@@ -685,6 +685,7 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   }
   . (Join-Path $PSScriptRoot 'restart-map-v3-cases.lib.ps1')
   . (Join-Path $PSScriptRoot 'restart-map-start-cases.lib.ps1')
+  . (Join-Path $PSScriptRoot 'restart-map-writetarget-cases.lib.ps1')
   $result=[ordered]@{result='PASS';layer='DEPLOYMENT';tests=$results.Count;cases=@($results);measurements=@($measurements);runtime='MOCK_ONLY';production_touched=$false;os_tasks_created=0;real_processes_started=0;real_ports_opened=0}
   $json=$result|ConvertTo-Json -Depth 5
   if($EvidencePath){[IO.File]::WriteAllText([IO.Path]::GetFullPath($EvidencePath),$json,[Text.UTF8Encoding]::new($false))}
