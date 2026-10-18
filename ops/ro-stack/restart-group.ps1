@@ -189,7 +189,13 @@ try{
         Wait-CharReady ([pscustomobject]@{pid=$c.live[0].ProcessId;creation_ticks=([datetime]$c.live[0].CreationDate).ToUniversalTime().Ticks;stdout=$t.stdout;stderr=$t.stderr})|Out-Null
         $receipt.steps.resume_char_gate='PASS_EXISTING'
       }
-      if(-not $m.live.Count){Start-Map|Out-Null;$receipt.steps.resume_start_map='PASS'}else{$receipt.steps.resume_start_map='ALREADY_RUNNING'}
+      if(-not $m.live.Count){Start-Map|Out-Null;$receipt.steps.resume_start_map='PASS'}else{
+        # A map launched by an interrupted Start-Map must still prove it is connected to the current char.
+        $t=$m.tracked|Where-Object id -eq $m.live[0].ProcessId
+        if(-not $t){throw 'IDENTITY_MISMATCH_map'}
+        Wait-MapReady -NewMapId $m.live[0].ProcessId -OldMapId 0 -ExpectedPath $exe.map -LogPath $t.stdout -MapPort $ports.map -CharPort $ports.char -TimeoutMilliseconds $budget|Out-Null
+        $receipt.steps.resume_start_map='PASS_EXISTING'
+      }
       $receipt.result='PASS'
     }
   }
