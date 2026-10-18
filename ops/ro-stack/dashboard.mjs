@@ -1685,7 +1685,8 @@ for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.ad
 const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker, resultWake: persistentAgentResultWake,
   conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict'),
   receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions],
-  // W2 fix16: a start_farm that reached a terminal result is no longer "accepted but not yet effective" for 停止掛機.
+  // W2 fix16/fix20: a start_farm that reached a terminal result is no longer "accepted but not yet effective": manual travel's
+  // "previous trip" and 停止掛機's snapshot (startSnapshot / settledBefore) both read this.
   onSettled: (row) => { if (row.action === 'start_farm') farmOperations.settleActivation(row.charId, row.commandId); } });
 persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
@@ -2806,6 +2807,8 @@ async function queueCanaryAutomation(account, controller, body) {
       // admission:'refused', the marker is already written). Anything unsure (read failed, odd mode, a CONFIRMED start the read
       // does not show, an error anywhere) carries nothing: 結果未定, as before. No decision from the possibly stale route read.
       const hadPending = pendingRelocations.has(charId) || relocationRequests.has(charId) || deferredFarmResume.has(charId);
+      // W2 fix20: the start (if any) that had not settled when this stop came in. Memory only, taken before the fence.
+      const startAtEntry = farmOperations.startSnapshot(charId);
       return farmOperations.cancel(charId, async () => {
         pendingRelocations.delete(charId);
         deferredFarmResume.delete(charId);
@@ -2815,7 +2818,9 @@ async function queueCanaryAutomation(account, controller, body) {
         });
         const activationId = farmOperations.activation(charId);
         let startStatus = null;
-        if (activationId) {
+        // A start that had already settled before this stop came in (its terminal push, or an earlier stop that waited for it) is
+        // history: nothing to wait for, and its CONFIRMED says nothing about now. Only the fresh read below decides.
+        if (activationId && !farmOperations.settledBefore(charId, startAtEntry)) {
           const settled = await waitForResetCommand(account, charId, activationId)
             .catch((error) => {
               if (error.message === 'command_not_found') return { status: 'NOT_FOUND' };
@@ -2832,9 +2837,12 @@ async function queueCanaryAutomation(account, controller, body) {
             current.agentMode === 'PERSISTENT_IDLE')
           return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED',
             ownership: await getOwnershipStatus(account, charId), controller: current };
-        // A start the stop waited for that ended CONFIRMED means a farm exists; an idle read next to it is a contradiction, not proof.
+        // A start that was still unsettled when the stop came in, and ended CONFIRMED while the stop waited, means a farm exists; an idle read
+        // next to it is a contradiction, not proof. A start already settled before the stop is history (settledBefore) and is not waited for.
         if (current.available === true && current.controller === SERVER_AGENT_OWNER && current.agentMode === 'PERSISTENT_IDLE' &&
-            current.actionBlockers?.stopFarm === 'nothing_to_stop' && current.farmRunning !== true && startStatus !== 'CONFIRMED')
+            current.actionBlockers?.stopFarm === 'nothing_to_stop' && current.farmRunning !== true && startStatus !== 'CONFIRMED' &&
+            // a manual map / teleport press still before its fence will cancel this stop's effect and go on to move and farm
+            !manualRainbowAdmissions.has(charId))
           return { executor: SERVER_AGENT_OWNER, settled: 'noop', reason: 'nothing_to_stop', message: '目前沒有進行中的掛機。',
             ownership: await getOwnershipStatus(account, charId), controller: current };
         return queueCanaryAutomation(account, current, body);

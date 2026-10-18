@@ -67,11 +67,11 @@ function edge() {
 const IDLE = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', farmRunning: false, actions: { startFarm: true, stopFarm: false },
   actionBlockers: { stopFarm: 'nothing_to_stop' }, revision: 3, liveStatus: { fresh: true, map: 'prt_fild08' }, farmTarget: { targetMap: 'prt_fild08' } };
 const FARMING = { ...IDLE, agentMode: 'AUTO_FARM', farmRunning: true, actions: { startFarm: false, stopFarm: true }, actionBlockers: {} };
-function rig({ routeRead = null, reread = null, persisted = null, waitStatus = 'CONFIRMED', waitThrows = null, rereadThrows = null, onWait = null } = {}) {
+function rig({ routeRead = null, reread = null, persisted = null, waitStatus = 'CONFIRMED', waitThrows = null, rereadThrows = null, onWait = null, clock = undefined } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fix19-'));
   const markerPath = join(dir, 'relocation-pending.json');
   const spy = { sql: 0, queued: [], waits: 0, reads: 0 };
-  const farmOperations = createFarmOperationLifecycle();
+  const farmOperations = createFarmOperationLifecycle(clock ? { clock } : {});
   const state = { pendingRelocations: new Map(), relocationRequests: new Set(), deferredFarmResume: new Map(), manualRainbowAdmissions: new Map() };
   const idle = IDLE, farming = FARMING;
   const context = {
@@ -240,6 +240,19 @@ test('fix20 M-R1d: 舊的開始 A 已結案、新的開始 B 尚未結案 → �
     await h.run(account, h.idle, { action: 'start', commandId: a });
     h.farmOperations.settleActivation(CHAR, a);
     await h.run(account, h.idle, { action: 'start', commandId: id() });
+    const out = await h.stop();
+    notNoop(out);
+    assert.equal(h.spy.waits, 1);
+  } finally { h.done(); }
+});
+
+test('fix20 M-R1f: 開始一直沒有終態推送、超過 pendingStart 期限 → 仍算「停止進來時尚未結案」：等它，CONFIRMED＋待機不得 noop（期限只管別處的保護，不當成已結案）', async () => {
+  let now = 1_000;
+  const h = rig({ waitStatus: 'CONFIRMED', clock: () => now });
+  try {
+    await h.run(account, h.idle, { action: 'start', commandId: id() });
+    now += 400_000;
+    assert.equal(h.farmOperations.pendingStart(CHAR), false, '前提：已過 pendingStart 期限');
     const out = await h.stop();
     notNoop(out);
     assert.equal(h.spy.waits, 1);
@@ -423,6 +436,9 @@ test('fix19 (接線): 停止在 cancel 之前不判斷、不丟錯；沒有 relo
   assert.doesNotMatch(source, /relocationRecovery|relocationMemoryReady|markReady/, '撤掉 fix18 的 ready 旗標');
   const stop = section('async function queueCanaryAutomation(', '\nfunction parseNoviceCommandRow(');
   assert.match(stop, /onSettled|settled: 'noop'/);
+  assert.ok(stop.indexOf('farmOperations.startSnapshot(charId)') > 0 && stop.indexOf('farmOperations.startSnapshot(charId)') < stop.indexOf('return farmOperations.cancel(charId'),
+    'fix20: 停止進來的那一刻（圍欄之前）就記下當時尚未結案的開始');
+  assert.match(stop, /!farmOperations\.settledBefore\(charId, startAtEntry\)/, 'fix20: 停止之前就結案的開始不等');
   assert.equal(stop.split("settled: 'noop'").length - 1, 1, 'noop 只有一個產生點');
   const idx = stop.indexOf("settled: 'noop'");
   assert.ok(idx > stop.indexOf('return farmOperations.cancel(charId'), 'noop 在 cancel 之內');
