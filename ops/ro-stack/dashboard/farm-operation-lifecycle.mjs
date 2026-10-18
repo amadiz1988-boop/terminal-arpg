@@ -2,12 +2,15 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 // A local cancellation fence, not a gameplay state machine. All authority and
 // commands remain in the existing Dashboard coordinator and Native executor.
-export function createFarmOperationLifecycle() {
+export function createFarmOperationLifecycle({ clock = Date.now, pendingStartTtlMs = 150_000 } = {}) {
   const context = new AsyncLocalStorage();
   const generations = new Map();
   const tails = new Map();
   const stopped = new Set();
   const activations = new Map();
+  // charId -> { commandId, at }: a start_farm that was accepted (about to be INSERTed or stored) and has no terminal result yet.
+  // One entry per character at most; it ends on the command's terminal push, on a stop that waited for it, or after the TTL.
+  const pendingStarts = new Map();
   const supersededWaiters = new Map();
   const generation = (id) => generations.get(id) ?? 0;
   const cancelled = () => Object.assign(new Error('farm_intent_cancelled'), { status: 409 });
@@ -47,8 +50,23 @@ export function createFarmOperationLifecycle() {
     return run(id, work, { allowStopped: true });
   }
   return { run, cancel, assertCurrent,
-    recordActivation: (id, commandId) => activations.set(Number(id), commandId),
+    recordActivation: (id, commandId) => {
+      activations.set(Number(id), commandId);
+      pendingStarts.set(Number(id), { commandId, at: clock() });
+    },
     activation: (id) => activations.get(Number(id)),
+    // The start command reached a terminal state (or a stop waited for it). A different command's end changes nothing.
+    settleActivation(id, commandId) {
+      if (pendingStarts.get(Number(id))?.commandId === commandId) pendingStarts.delete(Number(id));
+    },
+    // Memory-only: is a start accepted for this character and not yet settled? Past the TTL it stops counting (and is dropped).
+    pendingStart(id) {
+      const entry = pendingStarts.get(Number(id));
+      if (entry && clock() - entry.at >= pendingStartTtlMs) pendingStarts.delete(Number(id));
+      return pendingStarts.has(Number(id));
+    },
+    // Another operation (a start still being admitted, a supply resume, an earlier stop) is queued or running for this character.
+    busy: (id) => tails.has(Number(id)),
     replaceCurrent() {
       assertCurrent();
       const token = context.getStore();

@@ -1683,7 +1683,9 @@ for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.ad
 // wake reads only the in-flight ids of a watched character (never on a timer); works for PA_RESULT_V1 and V2.
 const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker, resultWake: persistentAgentResultWake,
   conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict'),
-  receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions] });
+  receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions],
+  // W2 fix16: a start_farm that reached a terminal result is no longer "accepted but not yet effective" for 停止掛機.
+  onSettled: (row) => { if (row.action === 'start_farm') farmOperations.settleActivation(row.charId, row.commandId); } });
 persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -2797,7 +2799,14 @@ async function queueCanaryAutomation(account, controller, body) {
   const charId = Number(account.characterId);
   if (!farmOperations.owns(charId)) {
     if (body.action === 'stop') {
-      const hadPending = pendingRelocations.has(charId) || relocationRequests.has(charId);
+      // W2 fix16 (DECISIONS 2026-10-19): decide before writing. Nothing running AND no start accepted-but-not-yet-effective
+      // (including one still being admitted, a pending farm switch, a deferred resume) => refuse, and write nothing: no cancel
+      // fence, no marker file, no SQL (memory only). Any one of them => the cancel below, as before.
+      if (controller.actionBlockers?.stopFarm === 'nothing_to_stop' && !controller.actions?.stopFarm &&
+          !pendingRelocations.has(charId) && !relocationRequests.has(charId) && !deferredFarmResume.has(charId) &&
+          !farmOperations.pendingStart(charId) && !farmOperations.busy(charId))
+        throw new HttpError(409, 'nothing_to_stop', 0, '', 'refused');
+      const hadPending = pendingRelocations.has(charId) || relocationRequests.has(charId) || deferredFarmResume.has(charId);
       return farmOperations.cancel(charId, async () => {
         pendingRelocations.delete(charId);
         deferredFarmResume.delete(charId);
@@ -2814,6 +2823,7 @@ async function queueCanaryAutomation(account, controller, body) {
             });
           if (!['CONFIRMED', 'REJECTED', 'FAILED', 'NOT_FOUND'].includes(settled.status))
             throw new HttpError(409, 'farm_activation_settling');
+          farmOperations.settleActivation(charId, activationId);
         }
         const current = await readCharacterControllerStatus(account, charId,
           { includeFarmTarget: true });
@@ -4991,7 +5001,7 @@ function loopbackRequest(request) {
 // generic line and no code reaches the screen.
 const PLAYER_REFUSAL_CODES = new Set([
   'WORLD_MAP_TELEPORT_COOLDOWN', 'WORLD_MAP_BUSY', 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'SERVER_AGENT_REQUIRED',
-  'revision_conflict', 'farm_activation_settling', 'task_already_active', 'agent_quarantined', 'not_resident',
+  'revision_conflict', 'farm_activation_settling', 'task_already_active', 'agent_quarantined', 'not_resident', 'nothing_to_stop',
   'LEVEL_TOO_LOW', 'INSUFFICIENT_ZENY', 'PLAYER_STATE_UNAVAILABLE', 'ALREADY_ON_TARGET_MAP', 'FARM_MAP_NOT_ELIGIBLE',
   'MANUAL_TRAVEL_STOP_UNCONFIRMED', 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT',
 ]);

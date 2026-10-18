@@ -80,7 +80,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   conflictError = () => Object.assign(new Error('idempotency_conflict'), { statusCode: 409 }),
   receiptActions = STATIC_RECEIPT_ACTIONS, clock = Date.now,
   log = (line) => console.warn(line), ttlMs = COMMAND_PUSH_TTL_MS, perCharacterLimit = 16, globalLimit = 4096,
-  v1WindowMs = 30_000, v1RowLimit = 256 }) {
+  v1WindowMs = 30_000, v1RowLimit = 256, onSettled = null }) {
   const allowed = new Set(receiptActions);
   const inflight = new Map(); // charId -> Map(commandId -> { action, since, lastSent: {status, reason} | null })
   const reads = new Map(); // charId -> { running, again } (V2)
@@ -143,6 +143,8 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
   function settle(row) {
     remove(row.charId, row.commandId);
     broker.clearWake?.(row.charId, row.commandId);
+    // W2 fix16: lets the caller end memory-only bookkeeping for a command that reached a terminal state (never throws into the push).
+    try { onSettled?.(row); } catch {}
   }
   function handleRows(text) {
     for (const { row, raw } of parseCommandViewRows(text)) {

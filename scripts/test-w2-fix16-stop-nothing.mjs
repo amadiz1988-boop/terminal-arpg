@@ -120,6 +120,7 @@ test('fix16 (2a): start 已受理、尚未生效時按停止 → 照常取消（
     assert.equal(out.payload?.admission, undefined, JSON.stringify(out.payload));
     assert.equal(h.markerWritten(), true, '有已受理的開始 → 照原流程寫取消標記');
     assert.ok(h.spy.queued.includes('stop_farm'), 'stop_farm 照常排入');
+    assert.equal(h.farmOperations.pendingStart(CHAR), false, '停止等到開始指令結案後，不再把它算成進行中');
   } finally { h.done(); }
 });
 
@@ -192,7 +193,7 @@ test('fix16 (4): 指令結果推送的終態（settle）會通知 onSettled；�
 
 test('fix16 (5): 接線 — dashboard 把 start_farm 的終態接到 settleActivation，停止判斷在 cancel 之前', () => {
   assert.match(source, /onSettled:\s*\(row\)\s*=>\s*\{?\s*if \(row\.action === 'start_farm'\) farmOperations\.settleActivation\(row\.charId, row\.commandId\)/);
-  const stop = section("if (body.action === 'stop') {", 'return farmOperations.cancel(charId');
+  const stop = section('async function queueCanaryAutomation(', 'return farmOperations.cancel(charId');
   assert.match(stop, /nothing_to_stop/, '先判斷再寫入');
   assert.match(stop, /pendingStart\(charId\)/);
   assert.match(stop, /farmOperations\.busy\(charId\)/);
