@@ -4,7 +4,14 @@
 #   3. <RuntimeRoot>\rathena\conf\import\map_conf.txt    passwd:  (map logs in to char with it)
 #   4. DB login row account_id=<AccountId>, sex='S', userid=interServerUser   user_pass (login checks it on every char login)
 # Actions: check | backup | rotate | restore. This script never stops or starts a server: char and map read their conf only
-# at start, so the caller stops map, then char, runs rotate/restore, then starts char, then map (restart-group).
+# at start, so the caller stops map, then char, runs rotate/restore, then starts char, then map (restart-group.ps1 with
+# -HookScript rotate-interserver-hook.ps1). rotate/restore refuse while this runtime's char-server.exe or map-server.exe
+# runs (exact path; another runtime's exe of the same name does not count).
+# Time limits: every DB call -StepTimeoutSeconds (server max_statement_time + client kill); check/backup/rotate also stop
+# at -DeadlineSeconds overall and rotate then restores. restore is not cut by the deadline (only per step), so the worst
+# case is about DeadlineSeconds + 3 x (StepTimeoutSeconds + 2) + process start.
+# BackupRoot must not exist yet (created with owner Administrators, ACL Administrators+SYSTEM only). It holds the old
+# value: keep it until the rotation is accepted, then delete it (PLAN RB-I46 retention step).
 # Values stay in memory: stdout is one JSON line (booleans, counts, paths, SHA256) and the same JSON is the receipt.
 # Files are rewritten with .NET (only the value bytes change; temp file + File.Replace); no content cmdlets touch a value.
 # SQL goes to mariadb.exe on stdin; the DB password is only in the child's environment (MYSQL_PWD), never on a command line.
@@ -21,7 +28,10 @@ param(
   [int]$AccountId = 1,
   [string]$MariaDbClient = '',
   [string]$MariaDbDump = '',
-  [string[]]$PolicyRegistryRoot = @('HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell', 'HKCU:\SOFTWARE\Policies\Microsoft\Windows\PowerShell')
+  [ValidateRange(1, 120)][int]$StepTimeoutSeconds = 10,
+  [ValidateRange(1, 600)][int]$DeadlineSeconds = 45,
+  # Only adds keys (tests); the default policy keys below are always checked and every root is in the receipt.
+  [string[]]$ExtraPolicyRegistryRoot = @()
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -38,6 +48,12 @@ $JsonPattern = @{
 $result = [ordered]@{ tool = 'rotate-interserver'; action = $Action; status = 'ERROR'; checks = [ordered]@{}; files = [ordered]@{}; receipt = $null }
 $exitCode = 1
 $dbPassword = $null
+$clock = [Diagnostics.Stopwatch]::StartNew()
+$deadlineActive = $true
+$PolicyRegistryRoot = @('HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell', 'HKCU:\SOFTWARE\Policies\Microsoft\Windows\PowerShell',
+  'HKLM:\SOFTWARE\Policies\Microsoft\PowerShellCore', 'HKCU:\SOFTWARE\Policies\Microsoft\PowerShellCore') + @($ExtraPolicyRegistryRoot | Where-Object { $_ })
+$result.policy_roots = $PolicyRegistryRoot
+$result.limits = [ordered]@{ step_timeout_s = $StepTimeoutSeconds; deadline_s = $DeadlineSeconds }
 
 $RuntimeRoot = [IO.Path]::GetFullPath($RuntimeRoot)
 $paths = [ordered]@{
@@ -101,15 +117,55 @@ function Get-OnlyMatch([string]$Text, [string]$Pattern) {
 function Set-MatchValue([string]$Text, $Group, [string]$Value) {
   return $Text.Substring(0, $Group.Index) + $Value + $Text.Substring($Group.Index + $Group.Length)
 }
+# The temp file gets an explicit, protected copy of the target's effective ACL at creation (never the folder's ACL).
+function Get-TargetAclCopy([string]$Path) {
+  $source = [IO.File]::GetAccessControl($Path, [Security.AccessControl.AccessControlSections]::Access)
+  $copy = New-Object Security.AccessControl.FileSecurity
+  $copy.SetAccessRuleProtection($true, $false)
+  foreach ($rule in $source.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+    $copy.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($rule.IdentityReference, $rule.FileSystemRights,
+          [Security.AccessControl.InheritanceFlags]::None, [Security.AccessControl.PropagationFlags]::None, $rule.AccessControlType)))
+  }
+  return $copy
+}
+function Get-PendingPath([string]$Path) { return $Path + '.i46.pending' }
 # Write bytes next to the target, then File.Replace (keeps the target's ACL/attributes; fails as a whole or not at all).
 function Write-FileAtomic([string]$Path, [byte[]]$Bytes) {
-  $temp = $Path + '.i46.pending'
+  $temp = Get-PendingPath $Path
   try {
-    [IO.File]::WriteAllBytes($temp, $Bytes)
+    $stream = New-Object IO.FileStream($temp, [IO.FileMode]::CreateNew, [Security.AccessControl.FileSystemRights]::Write, [IO.FileShare]::None,
+      4096, [IO.FileOptions]::WriteThrough, (Get-TargetAclCopy $Path))
+    try { $stream.Write($Bytes, 0, $Bytes.Length) } finally { $stream.Dispose() }
     [IO.File]::Replace($temp, $Path, [NullString]::Value)
   } finally {
     if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
   }
+}
+# A run killed hard (finally never ran) can leave a temp file holding a new value: report it and remove it.
+function Remove-StalePending {
+  $n = 0
+  foreach ($k in $paths.Keys) {
+    $temp = Get-PendingPath $paths[$k]
+    if ([IO.File]::Exists($temp)) { [IO.File]::SetAttributes($temp, [IO.FileAttributes]::Normal); [IO.File]::Delete($temp); $n++ }
+  }
+  $result.checks.STALE_PENDING_REMOVED = $n
+}
+# char/map read the value only at start: rotating under a running server would pass now and fail at its next reconnect.
+function Assert-ServersStopped {
+  $state = [ordered]@{}
+  foreach ($name in 'char', 'map') {
+    $exe = [IO.Path]::Combine($RuntimeRoot, "rathena\$name-server.exe")
+    $s = 'STOPPED'
+    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='$name-server.exe'")) {
+      if (-not $p.ExecutablePath) { if ($s -eq 'STOPPED') { $s = 'UNKNOWN' } }
+      elseif ([IO.Path]::GetFullPath([string]$p.ExecutablePath) -ieq $exe) { $s = 'RUNNING' }
+    }
+    $result.checks["$($name.ToUpperInvariant())_SERVER_STOPPED"] = ($s -eq 'STOPPED')
+    $state[$name] = $s
+  }
+  if ($state.Values -contains 'RUNNING') { Stop-Refused 'SERVER_RUNNING' }
+  if ($state.Values -contains 'UNKNOWN') { Stop-Refused 'SERVER_STATE_UNKNOWN' }
 }
 function Get-EncodedText([hashtable]$File, [string]$Text) {
   $body = $utf8.GetBytes($Text)
@@ -120,7 +176,19 @@ function Get-EncodedText([hashtable]$File, [string]$Text) {
   return $bytes
 }
 
-function Invoke-Child([string]$Exe, [string[]]$Arguments, [string]$StdIn) {
+# Budget for the next DB call: the step limit, cut to what is left of the deadline (restore runs without the deadline).
+function Get-StepBudget {
+  $ms = $StepTimeoutSeconds * 1000
+  $byDeadline = $false
+  if ($script:deadlineActive) {
+    $left = $DeadlineSeconds * 1000 - $script:clock.ElapsedMilliseconds
+    if ($left -le 0) { throw 'DEADLINE_EXCEEDED' }
+    if ($left -lt $ms) { $ms = $left; $byDeadline = $true }
+  }
+  return @{ ms = [int]$ms; byDeadline = $byDeadline }
+}
+function Assert-Deadline { [void](Get-StepBudget) }
+function Invoke-Child([string]$Exe, [string[]]$Arguments, [string]$StdIn, [int]$TimeoutMs) {
   $psi = New-Object Diagnostics.ProcessStartInfo
   $psi.FileName = $Exe
   $psi.Arguments = (($Arguments | ForEach-Object { if ($_ -match '[\s"'']') { '"' + $_.Replace('"', '\"') + '"' } else { $_ } }) -join ' ')
@@ -131,18 +199,35 @@ function Invoke-Child([string]$Exe, [string[]]$Arguments, [string]$StdIn) {
   $psi.RedirectStandardError = $true
   $psi.EnvironmentVariables['MYSQL_PWD'] = $script:dbPassword
   $process = [Diagnostics.Process]::Start($psi)
-  $out = $process.StandardOutput.ReadToEndAsync()
-  $err = $process.StandardError.ReadToEndAsync()
-  if ($StdIn) { $process.StandardInput.Write($StdIn) }
-  $process.StandardInput.Close()
-  $process.WaitForExit()
-  [void]$err.Result   # read and dropped: client errors can quote the SQL text
-  return @{ code = $process.ExitCode; out = $out.Result }
+  try {
+    $out = $process.StandardOutput.ReadToEndAsync()
+    $err = $process.StandardError.ReadToEndAsync()
+    if ($StdIn) { $process.StandardInput.Write($StdIn) }
+    $process.StandardInput.Close()
+    if (-not $process.WaitForExit($TimeoutMs)) {
+      try { $process.Kill() } catch {}
+      [void]$process.WaitForExit(5000)
+      return @{ code = -1; out = ''; timedOut = $true; dbError = 0 }
+    }
+    $process.WaitForExit()
+    # stderr is dropped (client errors can quote the SQL text); only the numeric server error code is kept.
+    $m = [regex]::Match([string]$err.Result, '(?m)^ERROR (\d{1,5})')
+    $dbError = if ($m.Success) { [int]$m.Groups[1].Value } else { 0 }
+    return @{ code = $process.ExitCode; out = $out.Result; timedOut = $false; dbError = $dbError }
+  } finally { $process.Dispose() }
 }
 function Invoke-Sql([string]$Sql) {
   if (-not $MariaDbClient -or -not [IO.File]::Exists($MariaDbClient)) { Stop-Refused 'DB_CLIENT_MISSING' }
+  $b = Get-StepBudget
+  $sec = [Math]::Max(1, [int][Math]::Ceiling($b.ms / 1000.0))
+  $limit = ($b.ms / 1000.0).ToString('0.###', [Globalization.CultureInfo]::InvariantCulture)
+  # The server stops the statement itself (also a row-lock wait), so a cut step never commits late; the client is killed
+  # 2 s after that in case the server does not answer at all.
+  $prefix = "SET SESSION max_statement_time=$limit;SET SESSION innodb_lock_wait_timeout=$sec;SET SESSION lock_wait_timeout=$sec;"
   $r = Invoke-Child $MariaDbClient @('--no-defaults', '--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', [string]$DbPort,
-    '-u', $DbUser, '-N', '--batch', "--database=$Database") $Sql
+    "--connect-timeout=$sec", '-u', $DbUser, '-N', '--batch', "--database=$Database") ($prefix + $Sql) ($b.ms + 2000)
+  # 1969 max_statement_time, 1205 lock wait timeout, 3024 max_execution_time.
+  if ($r.timedOut -or @(1969, 1205, 3024) -contains $r.dbError) { if ($b.byDeadline) { throw 'DEADLINE_EXCEEDED' } throw 'DB_STEP_TIMEOUT' }
   if ($r.code -ne 0) { throw "DB_COMMAND_FAILED exit=$($r.code)" }
   return @($r.out -split "`r?`n" | Where-Object { $_ -ne '' })
 }
@@ -236,19 +321,35 @@ function Test-BackupIntact {
   return $true
 }
 # Puts every place back to the backup: files byte-for-byte (only those that differ), DB row to the backup value.
+# Each place on its own: one that fails (e.g. the DB is gone) never keeps the others from going back; each is reported.
+# Not cut by the deadline (a cut restore is worse than a late one); every DB call still has the step limit.
 function Restore-FromBackup {
+  $script:deadlineActive = $false
   $old = Read-BackupPass
-  $rows = @(Invoke-Sql ("UPDATE login SET user_pass='$($old.pass)' WHERE $(Get-SqlUser $old.user);" +
-    "SELECT COUNT(*) FROM login WHERE $(Get-SqlUser $old.user) AND user_pass=BINARY '$($old.pass)';"))
-  $result.checks.RESTORE_DB_ROWS = if ($rows.Count -ge 1) { [int]$rows[-1] } else { -1 }
-  foreach ($k in $paths.Keys) {
-    if ((Get-Sha256 $paths[$k]) -ne (Get-Sha256 $backupPaths[$k])) {
-      Write-FileAtomic $paths[$k] ([IO.File]::ReadAllBytes($backupPaths[$k]))
-    }
-    $result.checks["RESTORE_$($k.ToUpperInvariant())_EQUALS_BACKUP"] = ((Get-Sha256 $paths[$k]) -eq (Get-Sha256 $backupPaths[$k]))
+  $ok = $true
+  try {
+    $rows = @(Invoke-Sql ("UPDATE login SET user_pass='$($old.pass)' WHERE $(Get-SqlUser $old.user);" +
+      "SELECT COUNT(*) FROM login WHERE $(Get-SqlUser $old.user) AND user_pass=BINARY '$($old.pass)';"))
+    $result.checks.RESTORE_DB_ROWS = if ($rows.Count -ge 1) { [int]$rows[-1] } else { -1 }
+  } catch {
+    $result.checks.RESTORE_DB_ROWS = -1
+    $result.checks.RESTORE_DB_ERROR = Get-ErrorCode $_
   }
+  if ($result.checks.RESTORE_DB_ROWS -ne 1) { $ok = $false; if (-not $result.checks.Contains('RESTORE_DB_ERROR')) { $result.checks.RESTORE_DB_ERROR = 'DB_RESTORE_ROWS' } }
+  foreach ($k in $paths.Keys) {
+    $name = $k.ToUpperInvariant()
+    try {
+      if ((Get-Sha256 $paths[$k]) -ne (Get-Sha256 $backupPaths[$k])) {
+        Write-FileAtomic $paths[$k] ([IO.File]::ReadAllBytes($backupPaths[$k]))
+      }
+    } catch { $result.checks["RESTORE_${name}_ERROR"] = Get-ErrorCode $_ }
+    $same = ((Get-Sha256 $paths[$k]) -eq (Get-Sha256 $backupPaths[$k]))
+    $result.checks["RESTORE_${name}_EQUALS_BACKUP"] = $same
+    $ok = $ok -and $same
+  }
+  if (-not $ok) { return $false }
   $after = Read-State
-  return ((Test-StateOk $after) -and $after.pass -ceq $old.pass -and $result.checks.RESTORE_DB_ROWS -eq 1)
+  return ((Test-StateOk $after) -and $after.pass -ceq $old.pass)
 }
 
 function Invoke-Check {
@@ -267,16 +368,20 @@ function Invoke-Backup {
   if (-not $BackupRoot) { Stop-Refused 'BACKUP_ROOT_REQUIRED' }
   $s = Read-State; Copy-Checks $s
   if (-not (Test-StateOk $s)) { Stop-Refused 'CHECK_FAILED' }
-  if ([IO.Directory]::Exists($BackupRoot) -and @([IO.Directory]::GetFileSystemEntries($BackupRoot)).Count -gt 0) { Stop-Refused 'BACKUP_EXISTS' }
+  # A folder that already exists (even empty) may carry someone else's owner or ACL: always a new one per run.
+  if ([IO.Directory]::Exists($BackupRoot) -or [IO.File]::Exists($BackupRoot)) { Stop-Refused 'BACKUP_EXISTS' }
   if (-not $MariaDbDump -or -not [IO.File]::Exists($MariaDbDump)) { Stop-Refused 'DB_DUMP_MISSING' }
   [void][IO.Directory]::CreateDirectory($BackupRoot)
-  # Only Administrators and SYSTEM, no inheritance (SIDs, so the result does not depend on the OS language).
+  # Owner Administrators; only Administrators and SYSTEM, no inheritance (SIDs, so it does not depend on the OS language).
+  & icacls.exe $BackupRoot /setowner '*S-1-5-32-544' | Out-Null
+  if ($LASTEXITCODE -ne 0) { Stop-Refused 'BACKUP_ACL_FAILED' }
   & icacls.exe $BackupRoot /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
   if ($LASTEXITCODE -ne 0) { Stop-Refused 'BACKUP_ACL_FAILED' }
   $acl = Get-Acl -LiteralPath $BackupRoot
   $sids = @($acl.Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique)
   $result.checks.BACKUP_ACL_OK = [bool]($acl.AreAccessRulesProtected -and ($sids -join ',') -eq 'S-1-5-18,S-1-5-32-544')
-  if (-not $result.checks.BACKUP_ACL_OK) { Stop-Refused 'BACKUP_ACL_FAILED' }
+  $result.checks.BACKUP_OWNER_OK = ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-32-544')
+  if (-not ($result.checks.BACKUP_ACL_OK -and $result.checks.BACKUP_OWNER_OK)) { Stop-Refused 'BACKUP_ACL_FAILED' }
   $copies = [ordered]@{}
   foreach ($k in $paths.Keys) { $copies[$k] = @($paths[$k], $backupPaths[$k]) }
   if ([IO.File]::Exists($statePath)) { $copies.state = @($statePath, [IO.Path]::Combine($prevRoot, 'state.json')) }
@@ -289,9 +394,10 @@ function Invoke-Backup {
     $manifest.files[$k] = $hash
     $result.files["backup_$k"] = @{ path = $copies[$k][1]; sha256 = $hash }
   }
+  # mariadb-dump has no --connect-timeout: the client-side limit bounds it (a cut dump fails the row count below).
   $dump = Invoke-Child $MariaDbDump @('--no-defaults', '--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', [string]$DbPort, '-u', $DbUser,
     '--no-create-info', '--skip-triggers', '--compact', '--skip-extended-insert', '--skip-lock-tables',
-    "--where=$(Get-SqlUser $s.user)", "--result-file=$dumpPath", $Database, 'login') $null
+    "--where=$(Get-SqlUser $s.user)", "--result-file=$dumpPath", $Database, 'login') $null ((Get-StepBudget).ms + 2000)
   $dumpRows = if ($dump.code -eq 0 -and [IO.File]::Exists($dumpPath)) { @([IO.File]::ReadAllLines($dumpPath) | Where-Object { $_.StartsWith('INSERT INTO') }).Count } else { -1 }
   $result.checks.DUMP_ROWS = $dumpRows
   if ($dumpRows -ne 1) { throw 'BACKUP_DUMP_FAILED' }
@@ -304,6 +410,7 @@ function Invoke-Backup {
 
 function Invoke-Rotate {
   if (-not $BackupRoot) { Stop-Refused 'BACKUP_ROOT_REQUIRED' }
+  Assert-ServersStopped
   $s = Read-State; Copy-Checks $s
   if (-not (Test-StateOk $s)) { Stop-Refused 'CHECK_FAILED' }
   if (-not (Test-BackupIntact)) { Stop-Refused 'BACKUP_REQUIRED' }
@@ -321,6 +428,7 @@ function Invoke-Rotate {
     if ($rows.Count -ne 1 -or [int]$rows[0] -ne 1) { throw 'DB_UPDATE_ROWS' }
     foreach ($k in 'char_conf', 'map_conf', 'secrets') {
       $step = $k
+      Assert-Deadline
       $entry = $s.files[$k]
       Write-FileAtomic $paths[$k] (Get-EncodedText $entry.file (Set-MatchValue $entry.file.text $entry.group $new))
     }
@@ -349,6 +457,7 @@ function Invoke-Restore {
   if (-not $BackupRoot) { Stop-Refused 'BACKUP_ROOT_REQUIRED' }
   if (-not (Test-BackupIntact)) { Stop-Refused 'BACKUP_NOT_INTACT' }
   $result.checks.BACKUP_INTACT = $true
+  Assert-ServersStopped
   Add-FileHashes 'before_'
   $ok = $false
   try { $ok = Restore-FromBackup } catch { $result.checks.RESTORE_ERROR = Get-ErrorCode $_ }
@@ -359,10 +468,13 @@ function Invoke-Restore {
 
 $mutex = $null
 try {
+  # Windows PowerShell only (restart-group's hook shell): PowerShell 7 has its own logging and policy behaviour.
+  if ($PSVersionTable.PSEdition -ne 'Desktop') { Stop-Refused 'EDITION_NOT_DESKTOP' }
   if (-not (Test-LoggingPolicy)) { Stop-Refused 'POLICY_BLOCKED' }
   $mutex = New-Object Threading.Mutex($false, 'Global\G8L211-i46-rotate-interserver')
   if (-not $mutex.WaitOne(0)) { $mutex = $null; Stop-Refused 'ALREADY_RUNNING' }
   $result.db = @{ port = $DbPort; user = $DbUser; database = $Database; account_id = $AccountId }
+  Remove-StalePending
   switch ($Action) {
     'check' { if (Invoke-Check) { $result.status = 'CHECK_OK'; $exitCode = 0 } else { $result.status = 'CHECK_FAILED'; $exitCode = 2 } }
     'backup' { [void](Invoke-Backup); $result.status = 'BACKUP_OK'; $exitCode = 0 }

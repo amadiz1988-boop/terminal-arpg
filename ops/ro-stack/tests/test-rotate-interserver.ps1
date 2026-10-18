@@ -82,7 +82,7 @@ function Invoke-Rotate([string]$Action, [string[]]$Extra = @(), [string]$Shell =
   $o = [pscustomobject]@{ code = $r.code; json = $json; seconds = $w.Elapsed.TotalSeconds }
   $detail = @('FAILED_STEP', 'FAILED_ERROR', 'RESTORE_ERROR') | ForEach-Object { $v = Get-CheckValue $o $_; if ($v) { "$_=$v" } }
   if ($json -and $json.PSObject.Properties['error']) { $detail += "error=$($json.error)" }
-  [Console]::Out.WriteLine("RUN $Action -> $(Get-Status $o) exit=$($r.code) $($detail -join ' ')")
+  [Console]::Out.WriteLine("RUN $Action -> $(Get-Status $o) exit=$($r.code) $([math]::Round($o.seconds, 1))s $($detail -join ' ')")
   return $o
 }
 function Get-CheckValue($r, [string]$Name) {
