@@ -208,3 +208,103 @@ test('card synthesis: a refused POST is drawn last with the controller free', as
   assert.equal(c.state, 'REJECTED'); assert.equal(c.pending, null);
   assert.equal(lastRender(renders).busy, false, JSON.stringify(renders.slice(-3)));
 });
+
+// ---- fix21 M1 / M3 / m2 (整合預演 r4 §2, DECISIONS 2026-10-19「整合預演 r4 的三個 W2 退步」) -------------------------------------------------
+// M1: the server now sends body.code for every refused code (A, test-w2-fix21-refused-codes-reach.mjs); the page must show the sentence for
+// it, never the generic line, never an English code. The wire error is what api() builds: message = body.error, code = body.code.
+const wireRefusal = (code) => Object.assign(new Error('伺服器操作失敗'), { status: 409, code, data: { error: '伺服器操作失敗', code, admission: 'refused' } });
+const cjk = /[一-鿿]/;
+async function withStateDelta(fn) {
+  const before = globalThis.StateDelta; globalThis.StateDelta = vm.StateDelta;
+  try { return await fn(); } finally { if (before === undefined) delete globalThis.StateDelta; else globalThis.StateDelta = before; }
+}
+const plain = (detail, code) => typeof detail === 'string' && cjk.test(detail) && detail !== code && detail !== '伺服器操作失敗' && !/stale_revision|_STALE/.test(detail);
+
+for (const staleCode of ['KAFRA_SELECTION_STALE', 'stale_revision']) {
+  test(`fix21 M1 Kafra: refused POST (${staleCode}) 顯示白話原因，不是「伺服器操作失敗」或英文碼`, () => withStateDelta(async () => {
+    const h = kafra({ postError: wireRefusal(staleCode) });
+    await h.c.submit(h.c.snapshot.inventory[1], 'DEPOSIT', 2); await flush();
+    assert.equal(h.c.state, 'REJECTED');
+    assert.ok(plain(h.c.detail, staleCode), String(h.c.detail));
+  }));
+}
+for (const staleCode of ['MERCHANT_SELECTION_STALE', 'stale_revision']) {
+  test(`fix21 M1 商人: refused POST (${staleCode}) 顯示白話原因`, () => withStateDelta(async () => {
+    const seen = [];
+    const store = memory();
+    const c = new MerchantController({ storage: store, newId: () => merchantId, results: { wait: async () => null }, wait: async () => {},
+      update: (state, _snapshot, detail) => seen.push({ state, detail }),
+      request: async (path, options) => { if (options?.method === 'POST') throw wireRefusal(staleCode); return merchantAfter; } });
+    c.snapshot = merchantBefore;
+    await c.submit(shops[0], shops[0].buy[0], 'BUY'); await flush();
+    const rejected = seen.findLast((row) => row.state === 'REJECTED');
+    assert.ok(rejected && plain(rejected.detail, staleCode), JSON.stringify(seen.slice(-2)));
+  }));
+}
+for (const staleCode of ['REFINE_SELECTION_STALE', 'stale_revision']) {
+  test(`fix21 M1 精煉: refused POST (${staleCode}) 顯示白話原因`, () => withStateDelta(async () => {
+    const h = refine({ postError: wireRefusal(staleCode) });
+    await refineSubmit(h);
+    assert.equal(h.c.state, 'REJECTED');
+    assert.ok(plain(h.c.detail, staleCode), String(h.c.detail));
+  }));
+}
+function cardHarness({ postError = null } = {}) {
+  const renders = [], store = memory(), id = '11111111-2222-4333-8444-555555555555';
+  const c = new CardSynthesisController({ storage: store, newId: () => id, wait: async () => {},
+    update: (state, _snapshot, detail) => renders.push({ state, detail, busy: c.busy, checking: c.checking, pending: Boolean(c.pending) }),
+    request: async (path, options) => {
+      if (path === '/api/card_synthesis') return cardSnapshot;
+      if (options?.method === 'POST') throw postError;
+      throw new Error(`unexpected ${path}`);
+    } });
+  return { c, renders, store, id };
+}
+async function cardSubmit(h) {
+  await h.c.read();
+  h.c.select('BOSS', [{ inventoryIndex: 2, itemId: b1, quantity: 3 }], h.c.snapshot.services[0]);
+  await h.c.submit(); await flush();
+}
+for (const staleCode of ['CARD_SYNTHESIS_SELECTION_STALE', 'stale_revision']) {
+  test(`fix21 M1 合成: refused POST (${staleCode}) 顯示白話原因`, () => withStateDelta(async () => {
+    const h = cardHarness({ postError: wireRefusal(staleCode) });
+    await cardSubmit(h);
+    assert.equal(h.c.state, 'REJECTED');
+    assert.ok(plain(h.c.detail, staleCode), String(h.c.detail));
+  }));
+}
+
+// M3: the buttons are locked by busy / checking / pending. The last drawing of a refused synthesis was made while checkResult was still
+// running (checking true); checkResult then ended with its observer aborted and never drew again, so the buttons stayed grey (r4: 8 s+).
+test('fix21 M3 合成被拒後最後一次重畫時 checking 已結束，按鈕不鎖（含「最多」「自動放入」「合成」）', () => withStateDelta(async () => {
+  const h = cardHarness({ postError: wireRefusal('CARD_SYNTHESIS_SELECTION_STALE') });
+  await cardSubmit(h);
+  assert.equal(h.c.state, 'REJECTED'); assert.equal(h.c.pending, null); assert.equal(h.c.checking, false);
+  const last = lastRender(h.renders);
+  assert.deepEqual({ busy: last.busy, checking: last.checking, pending: last.pending }, { busy: false, checking: false, pending: false }, JSON.stringify(h.renders.slice(-4)));
+}));
+test('fix21 M3 精煉被拒後同樣（鎖定條件含 checking）', () => withStateDelta(async () => {
+  const renders = [];
+  const h = refine({ postError: wireRefusal('REFINE_SELECTION_STALE') });
+  h.c.update = (state) => renders.push({ state, busy: h.c.busy, checking: h.c.checking, pending: Boolean(h.c.pending) });
+  await refineSubmit(h);
+  assert.equal(h.c.state, 'REJECTED');
+  const last = renders.at(-1);
+  assert.deepEqual({ busy: last.busy, checking: last.checking, pending: last.pending }, { busy: false, checking: false, pending: false }, JSON.stringify(renders.slice(-4)));
+}));
+
+// m2: closing the window detaches the controller; its terminal state must not be replayed into the next window.
+test('fix21 m2 合成：關窗（detach）後終態清掉，新視窗不重播上一筆結果', () => withStateDelta(async () => {
+  const h = cardHarness({ postError: wireRefusal('CARD_SYNTHESIS_SELECTION_STALE') });
+  await cardSubmit(h);
+  assert.equal(h.c.state, 'REJECTED');
+  h.c.detach();
+  assert.equal(h.c.state, 'IDLE'); assert.equal(h.c.detail ?? null, null);
+}));
+test('fix21 m2 合成：關窗時還有待核對的合成（UNCERTAIN）則保留，重開視窗要能繼續核對', () => withStateDelta(async () => {
+  const h = cardHarness({ postError: Object.assign(new Error('stream lost'), { acceptanceUnknown: true }) });
+  await cardSubmit(h);
+  assert.equal(h.c.state, 'UNCERTAIN'); assert.ok(h.c.pending);
+  h.c.detach();
+  assert.equal(h.c.state, 'UNCERTAIN'); assert.ok(h.c.pending);
+}));
