@@ -25,6 +25,7 @@ class HttpError extends Error {
   constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
 }
 const account = { accountId: 3, characterId: 7 };
+const viewerOf = cid => Number(cid) === 8 ? 4 : account.accountId;
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const plain = value => JSON.parse(JSON.stringify(value));
 const cases = [
@@ -71,15 +72,17 @@ function queueFixture() {
       return row && query.includes(`c.char_id=${row.charId} `) && query.includes(`s.account_id=${row.accountId} `) ? row.hash : '';
     }
     assert.ok(query.startsWith('INSERT IGNORE INTO persistent_agent_command'), query);
+    assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT();'), 'the one write also reports affected rows: ' + query);
     db.insertStatements++;
     const match = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
     assert.ok(match, query);
     if (!db.rows.has(match[1])) {
       db.inserts++;
-      db.rows.set(match[1], { commandId: match[1], charId: Number(match[2]), accountId: account.accountId,
+      db.rows.set(match[1], { commandId: match[1], charId: Number(match[2]), accountId: viewerOf(match[2]),
         action: match[3], payload: JSON.parse(match[4]), hash: match[5], expectedRevision: Number(match[6]), status: 'QUEUED' });
+      return '1';
     }
-    return '';
+    return '0';
   };
   const sql = async query => { const value = await executeSql(query); db.responseBytes += Buffer.byteLength(String(value)); return value; };
   const mutable = () => { db.mutableReads++; if (db.selectionGone) throw new HttpError(409, 'SELECTION_CHANGED'); return {}; };
@@ -114,7 +117,7 @@ function queueFixture() {
     commandResultPush,
   };
   const queue = runInNewContext(section('function buildAgentCommandInsertSql(', '\n// P2I canonical job-commit') + '\nqueueOwnershipCommand', ctx);
-  const enqueue = async (action, payload, id = randomUUID(), viewer = account) => {
+  const enqueue = async (action, payload, id = randomUUID(), viewer = account, { resend = false } = {}) => {
     const body = { action, commandId: id, expectedRevision: 20, ...payload };
     // Each call starts a fresh in-process admission instance: the test must prove
     // DB replay, not accidentally pass by returning the existing Promise cache.
@@ -128,7 +131,7 @@ function queueFixture() {
     const execute = runInNewContext('(async () => {' + section(
       '    const reply = account && isPlayerCommandRoute(url.pathname, request.method)', '\n  } catch (error)') + '\n})', {
       account: viewer, url: { pathname: `/api/ro/agents/${viewer.characterId}/ownership/commands` },
-      request: { method: 'POST' }, response: {}, isPlayerCommandRoute, submitPlayerCommand,
+      request: { method: 'POST', headers: resend ? { 'x-command-resend': '1' } : {} }, response: {}, isPlayerCommandRoute, submitPlayerCommand,
       requestBody: async () => body, playerCommandCap: () => { db.capCalls++; if (db.capFull) throw new HttpError(429, 'PLAYER_COMMAND_RATE_LIMITED'); },
       dispatch: async () => ({ status: 202, data: { command: await queue(viewer, viewer.characterId, body, action === 'equip_item' ? payload : null) } }),
       json: (_response, status, data) => ({ status, data }),
@@ -138,24 +141,57 @@ function queueFixture() {
   return { db, enqueue, queue, commandResultPush };
 }
 
+// W2 fix10 SQL boundary (DECISIONS 2026-10-18 "W2 冪等重送的 SQL 邊界"): a first acceptance is one write
+// (INSERT IGNORE keyed by commandId, affected rows reported in the same call); only a duplicate reads once
+// more to fetch the original result; a refusal by an in-memory check never touches SQL.
+const mutableCases = new Set(['merchant', 'refine', 'card synthesis']); // resolvers that re-read a changeable world
 for (const [name, action, payload] of cases) {
-  test(`actual enqueue ${name}: concurrent resend retains one durable UUID`, async () => {
+  test(`actual enqueue ${name}: concurrent resend retains one durable UUID and wakes Native once`, async () => {
     const f = queueFixture(), id = randomUUID();
-    const replies = await Promise.all([f.enqueue(action, payload, id), f.enqueue(action, payload, id)]);
+    const replies = await Promise.all([f.enqueue(action, payload, id), f.enqueue(action, payload, id, account, { resend: true })]);
     assert.equal(f.db.inserts, 1);
+    assert.equal(f.db.wakes, 1, 'the losing INSERT IGNORE (affected rows 0) never wakes Native');
     assert.ok(replies.every(reply => reply.commandId === id));
   });
-  test(`actual enqueue ${name}: terminal replay does not re-admit or wake`, async () => {
+  test(`actual enqueue ${name}: terminal replay (resend) does not re-admit, wake or keep an observer`, async () => {
     const f = queueFixture(), id = randomUUID();
     await f.enqueue(action, payload, id);
     f.db.rows.get(id).status = 'CONFIRMED';
-    const before = { inserts: f.db.insertStatements, wakes: f.db.wakes, mutable: f.db.mutableReads, registered: f.db.registered.length };
-    const reply = await f.enqueue(action, payload, id);
+    const before = { rows: f.db.inserts, wakes: f.db.wakes };
+    const reply = await f.enqueue(action, payload, id, account, { resend: true });
     assert.equal(reply.status, 'CONFIRMED');
-    assert.equal(f.db.insertStatements, before.inserts, 'replay is a read, not another INSERT attempt');
+    assert.equal(f.db.inserts, before.rows, 'INSERT IGNORE affected no row');
     assert.equal(f.db.wakes, before.wakes, 'do not wake Native for an existing command');
-    assert.equal(f.db.mutableReads, before.mutable, 'the original intent precedes mutable selection validation');
-    assert.equal(f.db.registered.length, before.registered, 'do not replace an existing observation before identity checks');
+    assert.equal(f.commandResultPush.has(7, id), false, 'a settled original leaves no observer');
+  });
+  test(`actual enqueue ${name}: first attempt costs one write plus one verified read; a refusal in memory costs none`, async () => {
+    const f = queueFixture(), id = randomUUID();
+    f.db.capFull = true;
+    await assert.rejects(f.enqueue(action, payload, id), { statusCode: 429 });
+    await assert.rejects(f.enqueue(action, payload, id, account, { resend: true }), { statusCode: 429 });
+    assert.equal(f.db.queries.length, 0, 'rate cap is a memory check: no SQL, not even for a resend');
+    f.db.capFull = false;
+    await f.enqueue(action, payload, id);
+    assert.ok(f.db.queries.length <= 3, 'never above the previous four/three statements: ' + f.db.queries.length);
+    assert.equal(f.db.queries.filter(q => q.startsWith('INSERT')).length, 1);
+  });
+}
+for (const [name, action, payload] of cases.filter(([name]) => mutableCases.has(name))) {
+  test(`actual enqueue ${name}: a marked resend after the world changed returns the stored command with one extra read`, async () => {
+    const f = queueFixture(), id = randomUUID();
+    await f.enqueue(action, payload, id);
+    f.db.rows.get(id).status = 'CONFIRMED'; f.db.selectionGone = true;
+    const before = f.db.queries.length;
+    await assert.rejects(f.enqueue(action, payload, randomUUID()), { statusCode: 409, message: 'SELECTION_CHANGED' });
+    assert.equal(f.db.queries.length, before, 'a first attempt refused by the world costs no extra durable read');
+    const reply = await f.enqueue(action, payload, id, account, { resend: true });
+    assert.equal(reply.status, 'CONFIRMED'); assert.equal(f.db.inserts, 1); assert.equal(f.db.wakes, 1);
+    assert.equal(f.db.queries.length - before, 1, 'repeat recovery = exactly one indexed read');
+  });
+  test(`actual enqueue ${name}: an unknown resend refused by the world stays refused after one lookup`, async () => {
+    const f = queueFixture(); f.db.selectionGone = true;
+    await assert.rejects(f.enqueue(action, payload, randomUUID(), account, { resend: true }), { statusCode: 409, message: 'SELECTION_CHANGED' });
+    assert.equal(f.db.queries.length, 1); assert.equal(f.db.inserts, 0); assert.equal(f.db.wakes, 0);
   });
 }
 
@@ -163,16 +199,17 @@ test('actual enqueue gacha: disabling new admission does not hide an accepted UU
   const f = queueFixture(), id = randomUUID(), payload = cases.find(([name]) => name === 'gacha draw')[2];
   await f.enqueue('service_gacha_draw', payload, id);
   f.db.rows.get(id).status = 'CONFIRMED'; f.db.gachaDisabled = true;
-  assert.equal((await f.enqueue('service_gacha_draw', payload, id)).status, 'CONFIRMED');
+  assert.equal((await f.enqueue('service_gacha_draw', payload, id, account, { resend: true })).status, 'CONFIRMED');
   assert.equal(f.db.inserts, 1);
 });
 
-test('actual enqueue: conflicting original payload never wakes or registers another operation', async () => {
+test('actual enqueue: conflicting original payload never wakes or removes the original observation', async () => {
   const f = queueFixture(), id = randomUUID();
   await f.enqueue('allocate_stat_point', { stat: 'str' }, id);
-  const wakes = f.db.wakes, registrations = f.db.registered.length;
+  const wakes = f.db.wakes;
   await assert.rejects(f.enqueue('allocate_stat_point', { stat: 'agi' }, id), { statusCode: 409, message: 'idempotency_conflict' });
-  assert.equal(f.db.inserts, 1); assert.equal(f.db.wakes, wakes); assert.equal(f.db.registered.length, registrations);
+  assert.equal(f.db.inserts, 1); assert.equal(f.db.wakes, wakes);
+  assert.equal(f.commandResultPush.has(7, id), true, 'the original, still pending, remains watched');
 });
 
 test('concurrent cross-owner UUID collision wakes only the verified owner and clears the rejected observation', async () => {
@@ -184,38 +221,65 @@ test('concurrent cross-owner UUID collision wakes only the verified owner and cl
   assert.equal(replies.filter(r => r.status === 'fulfilled').length, 1);
   assert.equal(replies.find(r => r.status === 'rejected').reason.statusCode, 409);
   assert.equal(f.db.inserts, 1); assert.equal(f.db.wakes, 1, 'the losing INSERT IGNORE must not wake Native');
-  assert.equal(f.commandResultPush.has(8, id), false, 'a rejected owner must not leave a ghost observation');
+  const owner = [...f.db.rows.values()][0].charId;
+  assert.equal(f.commandResultPush.has(owner === 7 ? 8 : 7, id), false, 'a rejected owner must not leave a ghost observation');
 });
 
 test('actual enqueue: cross-owner UUID collision cannot wake or expose original command', async () => {
   const f = queueFixture(), id = randomUUID();
   await f.enqueue('allocate_stat_point', { stat: 'str' }, id);
-  const wakes = f.db.wakes, registrations = f.db.registered.length;
+  const wakes = f.db.wakes;
   await assert.rejects(f.enqueue('allocate_stat_point', { stat: 'str' }, id, { accountId: 4, characterId: 8 }),
     error => [403, 404, 409].includes(error.statusCode));
-  assert.equal(f.db.inserts, 1); assert.equal(f.db.wakes, wakes); assert.equal(f.db.registered.length, registrations);
+  assert.equal(f.db.inserts, 1); assert.equal(f.db.wakes, wakes);
+  assert.equal(f.commandResultPush.has(8, id), false);
 });
 
-// Proposed helper seam: readReplay(account, normalizedBody, namespace) returns a
-// verified existing HTTP envelope, or null. SQL/owner/hash validation belongs in
-// its production implementation; these tests verify admission ordering/coalescing.
+// recoverReplay(account, normalizedBody, namespace) returns a verified existing HTTP envelope, or null.
+// It runs only AFTER the operation refused a request the client marked as a resend: never before the
+// operation, so a first attempt and every in-memory refusal pay no SQL.
 for (const path of ['/api/item-action', '/api/status-point', '/api/skill-point', '/api/gacha/draw',
   '/api/gacha/redeem', '/api/ro/agents/7/ownership/commands', '/api/grind-target', '/api/world-map-teleport']) {
-  test(`admission durable replay before operation, including process restart: ${path}`, async () => {
+  test(`admission recovers a stored command only after a world refusal of a marked resend: ${path}`, async () => {
     assert.equal(isPlayerCommandRoute(path, 'POST'), true);
-    let writes = 0, reads = 0;
+    let reads = 0;
     const body = { commandId: randomUUID(), action: 'use' };
     const command = { commandId: body.commandId, charId: 7, status: 'CONFIRMED' };
-    const submit = createItemActionAdmission({ HttpError, readReplay: async (viewer, original, namespace) => {
+    const recoverReplay = async (viewer, original, namespace) => {
       reads++; assert.equal(viewer, account); assert.equal(original.commandId, body.commandId); assert.equal(namespace, path);
       return { status: 202, data: { command } };
-    } });
-    const operation = async () => { writes++; throw Error('a stored command must precede changed-world admission'); };
-    const replies = await Promise.all([submit(account, body, operation, path), submit(account, body, operation, path)]);
-    assert.equal(writes, 0); assert.equal(reads, 1);
-    assert.equal(replies[0].data.command.status, 'CONFIRMED'); assert.equal(replies[1], replies[0]);
+    };
+    const refuse = async () => { throw new HttpError(409, 'SELECTION_CHANGED'); };
+    const fresh = createItemActionAdmission({ HttpError, recoverReplay });
+    await assert.rejects(fresh(account, body, refuse, path), { statusCode: 409, message: 'SELECTION_CHANGED' });
+    assert.equal(reads, 0, 'a first attempt never reads durable state');
+    const resend = createItemActionAdmission({ HttpError, recoverReplay });
+    const reply = await resend(account, body, refuse, path, { resend: true });
+    assert.equal(reads, 1); assert.equal(reply.data.command.status, 'CONFIRMED');
+    assert.equal(await resend(account, body, refuse, path, { resend: true }), reply, 'the same-process retry reuses the answer');
+    assert.equal(reads, 1);
   });
 }
+
+for (const [label, refusal] of [
+  ['rate cap 429', () => new HttpError(429, 'PLAYER_COMMAND_RATE_LIMITED')],
+  ['ambiguous 503', () => new HttpError(503, 'confirmation_unknown')],
+  ['different payload 409', () => new HttpError(409, 'idempotency_conflict')],
+  ['programming error', () => new Error('boom')],
+]) {
+  test(`a marked resend refused by ${label} never triggers the durable read`, async () => {
+    let reads = 0;
+    const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => { reads++; return { status: 202, data: {} }; } });
+    await assert.rejects(submit(account, { commandId: randomUUID() }, async () => { throw refusal(); }, '/api/item-action', { resend: true }));
+    assert.equal(reads, 0);
+  });
+}
+
+test('a recovered answer must exist: no stored command re-throws the original refusal', async () => {
+  const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => null });
+  await assert.rejects(submit(account, { commandId: randomUUID() }, async () => { throw new HttpError(409, 'SELECTION_CHANGED'); },
+    '/api/item-action', { resend: true }), { statusCode: 409, message: 'SELECTION_CHANGED' });
+});
 
 test('admission concurrent original/resend retains original response while original is in progress', async () => {
   const entered = deferred(), finish = deferred(); let writes = 0;
@@ -253,7 +317,7 @@ test('actual known-ID GET recovery is owner-scoped, returns authority and never 
   assert.equal(reads, 3, 'one bounded indexed read per explicit recovery; no polling');
 });
 
-test('SQL counter: real HTTP admission + enqueue retains three statements; durable replay is one indexed read', async t => {
+test('SQL counter: first acceptance never exceeds the old boundary; replay and rejection costs are bounded', async t => {
   for (const [name, action, payload] of cases) {
     const f = queueFixture(), id = randomUUID();
     await f.enqueue(action, payload, id);
@@ -267,37 +331,43 @@ test('SQL counter: real HTTP admission + enqueue retains three statements; durab
       `SELECT payload_hash FROM persistent_agent_command WHERE command_id='${id}' LIMIT 1;`];
     if (isGachaAction(action) || action === 'service_storage_deposit') baseline.unshift(
       `SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${id}' AND c.char_id=7 AND s.account_id=3 LIMIT 1;`);
-    f.db.rows.get(id).status = 'CONFIRMED'; f.db.selectionGone = true;
-    await f.enqueue(action, payload, id);
-    const replay = f.db.queries.length - admitted;
-    assert.equal(admitted, 3, `${name}: preflight + INSERT + combined private view`);
-    assert.equal(replay, 1, `${name}: durable replay does not resolve mutable state`);
-    assert.match(f.db.queries.at(-1), /c\.command_id IN \('[0-9a-f-]{36}'\).*LIMIT 1;/);
-    t.diagnostic(`SQL_COUNTER ${JSON.stringify({ name, accepted: admitted, durableReplay: replay,
+    const expectedAccepted = isGachaAction(action) || action === 'service_storage_deposit' ? 3 : 2;
+    assert.equal(admitted, expectedAccepted, `${name}: [existing pre-read] + one INSERT + one combined verified view`);
+    assert.ok(admitted < baseline.length, `${name}: strictly fewer statements than the old boundary`);
+    assert.equal(f.db.queries.filter(q => q.startsWith('INSERT')).length, 1);
+    f.db.rows.get(id).status = 'CONFIRMED';
+    const beforeDuplicate = f.db.queries.length;
+    await f.enqueue(action, payload, id, account, { resend: true });
+    const duplicate = f.db.queries.length - beforeDuplicate;
+    assert.ok(duplicate <= expectedAccepted, `${name}: a duplicate costs no more than a first acceptance (${duplicate})`);
+    f.db.capFull = true;
+    const beforeCap = f.db.queries.length;
+    await assert.rejects(f.enqueue(action, payload, randomUUID()), { statusCode: 429 });
+    assert.equal(f.db.queries.length, beforeCap, `${name}: an in-memory refusal costs 0 SQL`);
+    t.diagnostic(`SQL_COUNTER ${JSON.stringify({ name, accepted: admitted, duplicate, memoryRefusal: 0,
       baselineStatements: baseline.length, baselineSqlBytes: baseline.reduce((n, q) => n + Buffer.byteLength(q), 0),
-      acceptedSqlBytes, acceptedResponseBytes, replaySqlBytes: Buffer.byteLength(f.db.queries.at(-1)),
-      replayResponseBytes: f.db.responseBytes - acceptedResponseBytes,
-      inserts: f.db.inserts, replayExtraWake: f.db.wakes - 1 })}`);
+      acceptedSqlBytes, acceptedResponseBytes, inserts: f.db.inserts, duplicateExtraWake: f.db.wakes - 1 })}`);
   }
 });
 
-test('real HTTP boundary: a full fresh-command rate cap cannot reject a verified replay', async () => {
+test('real HTTP boundary: a full rate cap refuses a resend too, before any SQL', async () => {
   const f = queueFixture(), id = randomUUID();
   await f.enqueue('allocate_stat_point', { stat: 'str' }, id);
   f.db.rows.get(id).status = 'CONFIRMED'; f.db.capFull = true;
-  assert.equal((await f.enqueue('allocate_stat_point', { stat: 'str' }, id)).status, 'CONFIRMED');
-  assert.equal(f.db.capCalls, 1, 'replay precedes the mutable fresh-command cap');
+  const before = f.db.queries.length;
+  await assert.rejects(f.enqueue('allocate_stat_point', { stat: 'str' }, id, account, { resend: true }), { statusCode: 429 });
   await assert.rejects(f.enqueue('allocate_stat_point', { stat: 'str' }), { statusCode: 429 });
+  assert.equal(f.db.queries.length, before, 'the client keeps its unknown state and backs off; the server pays 0 SQL');
 });
 
-test('legacy canonical hashes conservatively conflict before mutable resolution, insertion or wake', async () => {
+test('legacy canonical hashes conservatively conflict: one no-op write plus one read, no wake', async () => {
   const f = queueFixture(), id = randomUUID();
   await f.enqueue('allocate_stat_point', { stat: 'str' }, id);
   f.db.rows.get(id).hash = createHash('sha256').update('allocate_stat_point\0' + '7\0' + '20\0' + '{"stat":"str"}').digest('hex');
-  const before = { inserts: f.db.insertStatements, wakes: f.db.wakes, reads: f.db.queries.length };
+  const before = { inserts: f.db.inserts, wakes: f.db.wakes, reads: f.db.queries.length };
   await assert.rejects(f.enqueue('allocate_stat_point', { stat: 'str' }, id), { statusCode: 409, message: 'idempotency_conflict' });
-  assert.equal(f.db.insertStatements, before.inserts); assert.equal(f.db.wakes, before.wakes);
-  assert.equal(f.db.queries.length - before.reads, 1);
+  assert.equal(f.db.inserts, before.inserts); assert.equal(f.db.wakes, before.wakes);
+  assert.equal(f.db.queries.length - before.reads, 2);
 });
 
 for (const mode of ['throw', 'HTTP envelope']) {
@@ -339,13 +409,12 @@ test('request fingerprint keeps stable key order but binds the original body, ow
 test('internal prerequisite UUIDs retain canonical hashes instead of stealing the HTTP request identity', async () => {
   const f = queueFixture(), id = randomUUID(), childId = randomUUID();
   const intent = requestIntent(account, { commandId: id, action: 'travel' }, '/api/world-map-teleport');
-  intent.prechecked = true;
   await withRequestIntent(intent, () => f.queue(account, 7, { action: 'allocate_stat_point', stat: 'str',
     commandId: childId, expectedRevision: 20 }));
   assert.equal(f.db.rows.get(childId).hash,
     createHash('sha256').update('allocate_stat_point\0' + '7\0' + '20\0' + '{"stat":"str"}').digest('hex'));
   assert.notEqual(f.db.rows.get(childId).hash, intent.hash);
-  assert.equal(f.db.queries.length, 3, 'internal prerequisite keeps INSERT, owner-scoped view and hash SELECT');
+  assert.equal(f.db.queries.length, 2, 'internal prerequisite: one INSERT and one verified view');
 });
 
 test('durable replay renews a pending observation after the old in-flight TTL expired', async () => {
