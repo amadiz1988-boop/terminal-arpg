@@ -79,6 +79,7 @@ public static class FakeChar {
     Console.WriteLine("The char-server is ready (Server is listening on the port " + charPort + ").");
     TcpClient c = null;
     if (mode != "nologin") { c = new TcpClient(); c.Connect(IPAddress.Loopback, loginPort); Console.WriteLine("Connected to login-server (connection #0)."); }
+    if (mode == "dropped") { c.Close(); c = null; }
     if (mode == "paerr") Console.Error.WriteLine("[Error]: PA_ATOMIC_ fixture");
     while (!stop) Thread.Sleep(50);
     if (c != null) c.Close(); l.Stop();
@@ -192,6 +193,17 @@ while($true){Start-Sleep -Seconds 1}
     $rp=Join-Path $root 'probe.json'
     & $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $helper -TargetPid ([int]$launch.pid) -ExpectedPath $exe -ExpectedCreationTicks ([long]$launch.creation_ticks) -ResultPath $rp -ProbeOnly|Out-Null
     Require (([IO.File]::ReadAllText($rp)|ConvertFrom-Json).status -eq 'GRACEFUL_SIGNAL_PROBE_OK') 'CONSOLE_NOT_OWN'
+    # Same as Start-Process -WindowStyle Hidden: a real console window that is not visible (CREATE_NO_WINDOW has none).
+    $wp=Join-Path $root 'window.ps1';$wr=Join-Path $root 'window.txt'
+    [IO.File]::WriteAllText($wp,@'
+param($TargetPid,$Out)
+Add-Type -Name W -Namespace Rg -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool FreeConsole(); [DllImport("kernel32.dll")] public static extern bool AttachConsole(uint p); [DllImport("kernel32.dll")] public static extern System.IntPtr GetConsoleWindow(); [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);'
+[void][Rg.W]::FreeConsole();$a=[Rg.W]::AttachConsole([uint32]$TargetPid);$h=[Rg.W]::GetConsoleWindow();$v=($h -ne [IntPtr]::Zero) -and [Rg.W]::IsWindowVisible($h);[void][Rg.W]::FreeConsole()
+[IO.File]::WriteAllText($Out,"attach=$a window=$($h -ne [IntPtr]::Zero) visible=$v")
+'@,[Text.UTF8Encoding]::new($false))
+    Start-Process -FilePath $ps -ArgumentList @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',"`"$wp`"",'-TargetPid',[int]$launch.pid,'-Out',"`"$wr`"") -WindowStyle Hidden -Wait
+    $w=[IO.File]::ReadAllText($wr)
+    Require ($w -eq 'attach=True window=True visible=False') ('CHAR_CONSOLE_WINDOW:'+$w)
   }
   Assert-Case 'stop-graceful' {
     $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($launch.pid)"
@@ -216,7 +228,7 @@ while($true){Start-Sleep -Seconds 1}
     $p=Get-CimInstance Win32_Process -Filter "ProcessId=$($l.pid)"
     Stop-CharGraceful -Process $p -ExePath $exe -HelperPath $helper -ResultPath (Join-Path $root 'stop3.json') -CharPort $c2 -TimeoutMilliseconds 15000|Out-Null
   }
-  foreach($mode in @(@{m='exit';e='CHAR_EXITED'},@{m='nologin';e='CHAR_READY_TIMEOUT'},@{m='paerr';e='CHAR_PA_ATOMIC_ERROR'})){
+  foreach($mode in @(@{m='exit';e='CHAR_EXITED'},@{m='nologin';e='CHAR_READY_TIMEOUT'},@{m='dropped';e='CHAR_READY_TIMEOUT'},@{m='paerr';e='CHAR_PA_ATOMIC_ERROR'})){
     Assert-Case ('gate-'+$mode.m) {
       $cp=Get-FreePort;Set-Mode $rathena $cp $mode.m;Reset-State
       $l=Start-CharDetached -ExePath $exe -CommandLine $cmd -WorkingDirectory $rathena -LogsRoot $logs -StatePath $statePath
