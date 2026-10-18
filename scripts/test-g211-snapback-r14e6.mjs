@@ -148,6 +148,7 @@ for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carri
   const queue = automation({SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: {START_FARM: 'start_farm', STOP_FARM: 'stop_farm'},
     farmOperations: {owns: () => !pending, cancel: async (_id, run) => run(), activation: () => null},
     pendingRelocations: new Map(pending ? [[7, {}]] : []), relocationRequests: new Map(), deferredFarmResume: new Map(),
+    relocationRecovery: {ready: () => true}, // fix17: the stop decision reads the recovery-ready flag
     readPersistedRelocation: async () => null, writeJsonAtomic: async () => {}, persistedRelocationPath: () => 'fixture',
     readCharacterControllerStatus: async () => controller, getOwnershipStatus: async () => idle,
     queueOwnershipCommand: async () => command, buildW1CommandPayload: () => ({}), HttpError: Error});
