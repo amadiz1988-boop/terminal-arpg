@@ -113,7 +113,7 @@ function previewResolver() {
   }, {timeout: 1000});
 }
 
-for (const filename of ['command-tracking.js', 'state-delta-commands.js']) {
+for (const filename of ['command-tracking.js', 'state-delta-commands.js', 'http-read.mjs']) {
   test(`preview resolve serves real shared module /${filename} without starting HTTP`, () => {
     const {resolve, types} = previewResolver();
     const [root, file] = resolve('/' + filename);
