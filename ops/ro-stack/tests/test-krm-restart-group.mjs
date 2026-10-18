@@ -44,10 +44,10 @@ test('no forced termination of game servers', () => {
     const src = read(name);
     assert.doesNotMatch(src, /Stop-Process|taskkill|TerminateProcess/i, `${name}`);
   }
-  // The only Kill() is the hook child on timeout.
-  const kills = read(LIB).match(/\.Kill\(\)/g) ?? [];
-  assert.equal(kills.length, 1);
+  // A timed-out hook is marked (left_running), never killed: killing a half-done rotation corrupts DB/conf and abandons its mutex.
+  assert.doesNotMatch(read(LIB), /\.Kill\(\)/);
   assert.match(read(LIB), /HOOK_TIMEOUT/);
+  assert.match(read(LIB), /left_running/);
 });
 
 test('hook interface: fixed stage list, output never recorded, notification stages reserved', () => {
@@ -63,6 +63,14 @@ test('restart and resume run detached by default and take the lifecycle lock', (
   assert.match(tool, /if\(\$Action -ne 'preflight' -and -not \$Worker -and -not \$Foreground\)/);
   assert.match(tool, /lifecycle\.lock/);
   assert.match(tool, /forced_termination=\$false/);
+});
+
+test('while_stopped hook contract is documented for the rotate integration (PR #284)', () => {
+  const doc = fs.readFileSync(`${DIR}../../docs/g211/restart-group.md`, 'utf8');
+  for (const needle of ['-Stage', '-RunId', '-ReceiptPath', '-Result', 'while_stopped', 'char_gate_failed', 'HOOK_TIMEOUT', 'HOOK_FAILED',
+    'left_running', 'next_step', 'HOOK_WHILE_STOPPED_TIMEOUT', 'map_left_stopped', 'HookTimeoutSeconds']) {
+    assert.ok(doc.includes(needle), `docs/g211/restart-group.md missing ${needle}`);
+  }
 });
 
 test('every tool file parses as PowerShell', (t) => {

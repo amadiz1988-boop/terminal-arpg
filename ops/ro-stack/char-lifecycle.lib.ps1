@@ -259,6 +259,8 @@ function Get-MapReplacementByPath {
 function Invoke-RestartHook {
   # Hook contract: powershell -File <hook> -Stage <stage> -RunId <id> -ReceiptPath <path> [-Result <result>]
   # exit 0 = OK. Output is drained and dropped (a rotation hook must never reach a receipt or log).
+  # Timeout: the hook is NOT killed (a half-done rotation would leave DB/conf inconsistent and an abandoned mutex);
+  # result is status=HOOK_TIMEOUT, left_running=true, pid=<hook pid>. Full contract: docs/g211/restart-group.md.
   param(
     [Parameter(Mandatory=$true)][string]$HookScript,[Parameter(Mandatory=$true)][string]$Stage,
     [Parameter(Mandatory=$true)][string]$RunId,[Parameter(Mandatory=$true)][string]$ReceiptPath,[string]$Result,
@@ -275,21 +277,34 @@ function Invoke-RestartHook {
   $out=[ordered]@{stage=$Stage;pid=$p.Id;exit_code=$null;status='RUNNING'}
   try{
     if(-not $p.WaitForExit($TimeoutMilliseconds)){
-      # The hook is this tool's own child; a hung hook must not hold the stack down.
-      try{$p.Kill()}catch{}
-      [void]$p.WaitForExit(5000)
-      $out.status='HOOK_TIMEOUT'
+      # Mark only. The caller decides: while_stopped/char_gate_failed keep the stack stopped, other stages carry on.
+      $out.status='HOOK_TIMEOUT';$out.left_running=$true
     }else{
       $p.WaitForExit()
       $out.exit_code=$p.ExitCode
       $out.status=if($p.ExitCode -eq 0){'PASS'}else{'FAIL'}
     }
   }finally{
-    [void]$stdoutTask.Wait(2000);[void]$stderrTask.Wait(2000)
+    if($out.status -ne 'HOOK_TIMEOUT'){[void]$stdoutTask.Wait(2000);[void]$stderrTask.Wait(2000)}
     $out.seconds=[math]::Round($watch.Elapsed.TotalSeconds,2)
     $p.Dispose()
   }
   return $out
+}
+
+function Set-RestartNextStep {
+  # Recovery guide written into every receipt. Any non-PASS result means: look at processes and ports again first,
+  # because a stop signal that timed out can still complete later (the receipt is a snapshot, not the live state).
+  param([Parameter(Mandatory=$true)][System.Collections.IDictionary]$Receipt,[switch]$HasHook)
+  $result=[string]$Receipt.result
+  $hookRunning=@(@($Receipt.hooks)|Where-Object {$_ -and $_.left_running}).Count -gt 0
+  if($result -eq 'PASS'){$Receipt.next_step='NONE';return}
+  $Receipt.recheck_required=$true
+  $Receipt.next_step=if($hookRunning){'WAIT_HOOK_EXIT_CHECK_ITS_EFFECT_THEN_RESUME'}
+    elseif($result -eq 'HOOK_FAILED'){'SERVICE_UP_CHECK_HOOK_EFFECT'}
+    elseif($result -eq 'FAILED_RECOVERED'){'RECHECK_PROCESSES_AND_PORTS'}
+    elseif($Receipt.map_left_stopped){if($HasHook){'UNDO_HOOK_CHANGE_THEN_RESUME'}else{'RESUME_AFTER_RECHECK'}}
+    else{'RECHECK_PROCESSES_AND_PORTS_THEN_PREFLIGHT_RESUME_IF_MISSING'}
 }
 
 function Invoke-RestartGroupFlow {
@@ -338,7 +353,11 @@ function Invoke-RestartGroupFlow {
       $Receipt.stop_char_error=$failure;$recovered=$true
     }
     $Receipt.char_offline=$true
-    if(-not (& $hook 'while_stopped')){$Receipt.hook_failed='while_stopped'}
+    if(-not (& $hook 'while_stopped')){
+      $Receipt.hook_failed='while_stopped'
+      # A hook that timed out may still be changing files: do not start char on top of it, stay stopped.
+      if(@($Receipt.hooks)[-1].status -eq 'HOOK_TIMEOUT'){$Receipt.map_left_stopped=$true;throw 'HOOK_WHILE_STOPPED_TIMEOUT'}
+    }
     $attempt=0
     while($true){
       $attempt++
@@ -366,6 +385,7 @@ function Invoke-RestartGroupFlow {
     if($HasHook){
       try{$h=& $Ops.Hook 'finished';$Receipt.hooks=@($Receipt.hooks)+@($h)}catch{$Receipt.finished_hook_error=$_.Exception.Message}
     }
+    Set-RestartNextStep -Receipt $Receipt -HasHook:$HasHook
     & $Save
   }
 }

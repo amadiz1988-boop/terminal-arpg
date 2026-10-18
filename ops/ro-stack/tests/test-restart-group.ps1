@@ -285,7 +285,11 @@ exit 0
     [IO.File]::WriteAllText((Join-Path $root 'hook-after_ready.mode'),'sleep')
     $slow=Invoke-RestartHook -HookScript $hook -Stage 'after_ready' -RunId 'RG-T' -ReceiptPath $receipt -TimeoutMilliseconds 1500
     Require ($slow.status -eq 'HOOK_TIMEOUT') 'HOOK_TIMEOUT'
-    Require (-not (Alive ([int]$slow.pid))) 'HOOK_LEFT_RUNNING'
+    # A timed-out hook is marked, never killed (killing a half-done rotation leaves DB/conf inconsistent and an abandoned mutex).
+    Require ($slow.left_running -eq $true) 'HOOK_LEFT_RUNNING_FLAG'
+    Require (Alive ([int]$slow.pid)) 'HOOK_WAS_KILLED'
+    Stop-Process -Id ([int]$slow.pid) -Force -ErrorAction SilentlyContinue
+    Require ($ok.left_running -ne $true -and $bad.left_running -ne $true) 'HOOK_LEFT_RUNNING_FALSE_POSITIVE'
     $fin=Invoke-RestartHook -HookScript $hook -Stage 'finished' -RunId 'RG-T' -ReceiptPath $receipt -Result 'PASS' -TimeoutMilliseconds 20000
     Require (([IO.File]::ReadAllText((Join-Path $root 'hook-calls.txt'))).Contains('finished|RG-T|PASS')) 'HOOK_RESULT_ARG'
     $json=(@($ok,$bad,$slow,$fin)|ConvertTo-Json -Depth 5)
@@ -298,7 +302,7 @@ exit 0
     $log=[Collections.Generic.List[string]]::new()
     $o=@{log=$log;fail=$Fail;charAlive=$false;mapAlive=$false;gateCalls=0}
     $o.Ops=@{
-      Hook={param($s)$log.Add("hook:$s");if($Fail.ContainsKey("hook:$s")){return [ordered]@{stage=$s;status='FAIL';exit_code=1}};[ordered]@{stage=$s;status='PASS';exit_code=0}}.GetNewClosure()
+      Hook={param($s)$log.Add("hook:$s");if($Fail.ContainsKey("timeout:$s")){return [ordered]@{stage=$s;status='HOOK_TIMEOUT';exit_code=$null;left_running=$true}};if($Fail.ContainsKey("hook:$s")){return [ordered]@{stage=$s;status='FAIL';exit_code=1}};[ordered]@{stage=$s;status='PASS';exit_code=0}}.GetNewClosure()
       StopMap={$log.Add('stop_map');if($Fail.stop_map){throw 'MAP_DID_NOT_EXIT'};'map stopped'}.GetNewClosure()
       StopChar={$log.Add('stop_char');if($Fail.stop_char){throw 'CHAR_DID_NOT_EXIT'};'char stopped'}.GetNewClosure()
       StartChar={$log.Add('start_char');[pscustomobject]@{pid=42}}.GetNewClosure()
@@ -370,6 +374,32 @@ exit 0
     $r=Run-Flow (New-Ops @{gate=1}) -NoHook
     Require ($r.sequence -eq 'stop_map,stop_char,start_char,char_gate,stop_new_char') ('ORDER:'+$r.sequence)
     Require ($r.result -eq 'FAIL' -and $r.map_left_stopped -eq $true) 'RESULT'
+  }
+  Assert-Case 'flow-while-stopped-hook-timeout-stays-stopped' {
+    # The hook may still be running (e.g. mid-rotation): never start char on top of it.
+    $r=Run-Flow (New-Ops @{'timeout:while_stopped'=1})
+    Require ($r.sequence -eq 'hook:before_stop,stop_map,stop_char,hook:while_stopped,hook:finished') ('ORDER:'+$r.sequence)
+    Require ($r.result -eq 'FAIL' -and $r.map_left_stopped -eq $true -and $r.thrown -eq 'HOOK_WHILE_STOPPED_TIMEOUT') 'RESULT'
+    Require ($r.next_step -eq 'WAIT_HOOK_EXIT_CHECK_ITS_EFFECT_THEN_RESUME') ('NEXT:'+$r.next_step)
+  }
+  Assert-Case 'flow-after-ready-hook-timeout-flags-left-running' {
+    $r=Run-Flow (New-Ops @{'timeout:after_ready'=1})
+    Require ($r.result -eq 'HOOK_FAILED' -and $r.hook_failed -eq 'after_ready') 'RESULT'
+    Require ($r.next_step -eq 'WAIT_HOOK_EXIT_CHECK_ITS_EFFECT_THEN_RESUME') ('NEXT:'+$r.next_step)
+  }
+  Assert-Case 'receipt-next-step-guide' {
+    $p=Run-Flow (New-Ops @{})
+    Require ($p.next_step -eq 'NONE' -and -not $p.recheck_required) 'PASS_NEXT'
+    $n=Run-Flow (New-Ops @{gate=1}) -NoHook
+    Require ($n.next_step -eq 'RESUME_AFTER_RECHECK' -and $n.recheck_required -eq $true) ('NOHOOK_GATE:'+$n.next_step)
+    $h=Run-Flow (New-Ops @{gate=2})
+    Require ($h.next_step -eq 'UNDO_HOOK_CHANGE_THEN_RESUME' -and $h.recheck_required -eq $true) ('HOOK_GATE:'+$h.next_step)
+    $f=Run-Flow (New-Ops @{'hook:while_stopped'=1})
+    Require ($f.next_step -eq 'SERVICE_UP_CHECK_HOOK_EFFECT' -and $f.recheck_required -eq $true) ('HOOKFAILED:'+$f.next_step)
+    $m=Run-Flow (New-Ops @{stop_map=1;map_alive=$true})
+    Require ($m.next_step -eq 'RECHECK_PROCESSES_AND_PORTS_THEN_PREFLIGHT_RESUME_IF_MISSING' -and $m.recheck_required -eq $true) ('STOPMAP:'+$m.next_step)
+    $c=Run-Flow (New-Ops @{stop_char=1;char_alive=$true})
+    Require ($c.next_step -eq 'RECHECK_PROCESSES_AND_PORTS' -and $c.recheck_required -eq $true) ('RECOVERED:'+$c.next_step)
   }
   Assert-Case 'flow-start-map-fails' {
     $r=Run-Flow (New-Ops @{start_map=1})

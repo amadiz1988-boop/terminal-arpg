@@ -6,6 +6,8 @@
 # restart/resume relaunch themselves detached (CIM) unless -Foreground; progress and result: the receipt json.
 # Hook (optional, -HookScript): powershell -File <hook> -Stage <stage> -RunId <id> -ReceiptPath <path> [-Result <r>],
 #   stages before_stop | while_stopped | char_gate_failed | after_ready | finished; exit 0 = OK; output is dropped.
+#   A hook that exceeds -HookTimeoutSeconds is NOT killed: status HOOK_TIMEOUT, left_running=true; while_stopped timeout keeps the stack stopped.
+#   Contract, failure behaviour and the recovery table (receipt next_step): docs/g211/restart-group.md
 #   before_stop/after_ready/finished are the reserved notification points (g211-restart-notice); this tool sends none.
 [CmdletBinding()]
 param(
@@ -202,6 +204,11 @@ try{
 }catch{
   if($receipt.result -eq 'RUNNING'){$receipt.result='FAIL'}
   if(-not $receipt.error){$receipt.error=$_.Exception.Message}
+  if(-not $receipt.next_step){
+    # Failed before the flow started (preflight/lock/resume): resume may have stopped nothing, but verify anyway.
+    $receipt.recheck_required=$true
+    $receipt.next_step=if($Action -eq 'resume'){'RECHECK_PROCESSES_AND_PORTS_THEN_RESUME_AGAIN'}else{'NOTHING_STOPPED_FIX_ERROR_AND_RERUN_PREFLIGHT'}
+  }
   Save
   if($lock){$lock.Dispose();$lock=$null}
   "RESULT=$($receipt.result) receipt=$receiptPath error=$($receipt.error)"
