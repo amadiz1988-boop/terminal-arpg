@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {createGachaClient} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+const flush = async () => {for(let i=0;i<12;i++) await new Promise(resolve=>setImmediate(resolve));};
+const id='11111111-2222-4333-8444-555555555555';
+const reply = (data,status=202) => ({ok:status<400,status,json:async()=>data});
+function clock(){let serial=0; const tasks=new Map(); return {tasks,setTimer(fn,ms){tasks.set(++serial,{fn,ms});return serial;},clearTimer(key){tasks.delete(key);},fire(){const [key,task]=tasks.entries().next().value??[];assert.ok(task,'scheduled backoff');tasks.delete(key);task.fn();return task.ms;}};}
+function tracking(){const root={AbortController,setTimeout,clearTimeout,console};runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js',import.meta.url),'utf8'),root);return root.CommandTracking;}
+const observe = promise => {const state={done:false};promise.then(value=>Object.assign(state,{done:true,value}),error=>Object.assign(state,{done:true,error}));return state;};
+for(const reached of [true,false]) test(`real gacha POST interrupted, server ${reached?'already accepted':'not reached'}: same id retries and executes once`,async()=>{
+  const c=clock(), calls=[], admitted=new Map();let executions=0;
+  const client=createGachaClient({newId:()=>id,storage:{getItem:()=>null,setItem(){},removeItem(){}},request:async(url,options)=>{
+    const body=JSON.parse(options.body);calls.push({url,body:options.body});
+    if(calls.length===1&&!reached)throw new TypeError('connection lost before send');
+    if(!admitted.has(body.commandId)){executions++;admitted.set(body.commandId,{command:{commandId:body.commandId,status:'QUEUED'}});}
+    if(calls.length===1)throw new TypeError('response lost after acceptance');
+    return reply(admitted.get(body.commandId));
+  }});
+  const pending=observe(client.submit('redeem',{available:true,charId:7,native:{revision:1,admission:{service_gacha_redeem:true}}},{amount:1},{...c,random:()=>0}));
+  await flush(); assert.equal(pending.done,false,'unknown acceptance backs off rather than failing');
+  assert.equal(c.fire(),250);await flush();
+  assert.equal(pending.done,true);assert.equal(pending.error,undefined);assert.equal(executions,1);assert.equal(calls.length,2);assert.equal(calls[0].body,calls[1].body);
+  assert.equal(pending.value.command.commandId,id);assert.equal(client.pending.body.commandId,id);assert.equal(c.tasks.size,0);
+});
+test('shared policy stops at two resends, preserves unknown, no fake ACK',async()=>{
+  const engine=tracking();assert.equal(typeof engine.post,'function','one common command POST policy');
+  const c=clock(), calls=[];const state=observe(engine.post(async()=>{calls.push(id);throw new TypeError('offline');},{commandId:id,...c,random:()=>0}));
+  await flush();assert.equal(calls.length,1);assert.equal(c.fire(),250);await flush();assert.equal(calls.length,2);assert.equal(c.fire(),500);await flush();
+  assert.equal(calls.length,3);assert.equal(state.done,true);assert.equal(state.error.acceptanceUnknown,true);assert.match(state.error.message,/結果未定/);assert.equal(c.tasks.size,0);
+});
+test('cancellation in backoff releases timer and prevents another POST',async()=>{
+  const engine=tracking();assert.equal(typeof engine.post,'function');const c=clock(),scope=new AbortController();let calls=0;
+  const state=observe(engine.post(async()=>{calls++;throw new TypeError('offline');},{commandId:id,signal:scope.signal,...c}));await flush();assert.equal(c.tasks.size,1);scope.abort();await flush();
+  assert.equal(state.error.code,'CANCELLED');assert.equal(calls,1);assert.equal(c.tasks.size,0);
+});
+test('received HTTP refusal is never retried',async()=>{
+  const engine=tracking();assert.equal(typeof engine.post,'function');const c=clock();let calls=0;
+  const error=Object.assign(Error('slot conflict'),{status:409,code:'slot_conflict'});
+  await assert.rejects(engine.post(async()=>{calls++;throw error;},{commandId:id,...c}),e=>e===error);assert.equal(calls,1);assert.equal(c.tasks.size,0);
+});
+test('same character new writer during backoff cannot resend old owner command',async()=>{
+  const root={AbortController,setTimeout,clearTimeout,console};const writer={token:()=>id,isCurrent:()=>true};root.stateWriter=writer;
+  runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js',import.meta.url),'utf8'),root);
+  assert.equal(typeof root.CommandTracking.post,'function');const c=clock();let calls=0;
+  const state=observe(root.CommandTracking.post(async()=>{calls++;throw new TypeError('offline');},{commandId:id,...c}));await flush();root.stateWriter={...writer};c.fire();await flush();
+  assert.equal(state.error.code,'CANCELLED');assert.equal(calls,1);assert.equal(c.tasks.size,0);
+});
+test('server Retry-After takes priority and jitter remains bounded',async()=>{
+  const engine=tracking();assert.equal(typeof engine.post,'function');const c=clock();let calls=0;
+  const state=observe(engine.post(async()=>{calls++;if(calls===1)throw Object.assign(new TypeError('lost body'),{retryAfterMs:1500});return 'ACK';},{commandId:id,...c,random:()=>1}));await flush();
+  assert.equal(c.fire(),1500);await flush();assert.equal(state.value,'ACK');assert.equal(calls,2);assert.equal(c.tasks.size,0);
+});
+test('single 404 recovery read does not erase gacha original id',async()=>{
+  const values=new Map(), storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const client=createGachaClient({newId:()=>id,storage,request:async(url,options)=>options.method==='POST'?reply({command:{commandId:id,status:'QUEUED'}}):reply({error:'command_not_found'},404)});
+  await client.submit('redeem',{available:true,charId:7,native:{revision:1,admission:{service_gacha_redeem:true}}},{amount:1});
+  await assert.rejects(client.readback(7),e=>e.status===404);assert.equal(client.pending?.body.commandId,id,'404 is not Native terminal');assert.equal(values.size,1);
+});
