@@ -1,5 +1,7 @@
 import { activeRequestIntent } from './command-request-intent.mjs';
 import { commandOutcome } from './dashboard/command-outcome.mjs';
+import { NO_STORED_COMMAND } from './command-admission-mark.mjs';
+export { NO_STORED_COMMAND };
 
 // Only command-producing paths. Settings/bookkeeping must not acquire a new SQL
 // read merely because the generic in-process admission also covers their POST.
@@ -8,6 +10,7 @@ const paths = new Set(['/api/item-action', '/api/status-point', '/api/skill-poin
   '/api/saved-town', '/api/automation', '/api/job-change', '/api/npc-dialog', '/api/character-reset']);
 // Called only after the world refused a client-marked resend (item-action-admission recoverReplay):
 // one owner/hash-verified read of the first acceptance. A first attempt never gets here.
+// Returns the stored envelope, NO_STORED_COMMAND (verified: nothing stored), or null (this route cannot be verified).
 export function createCommandReplay({ readAdmission, HttpError }) {
   return async (account, body, namespace) => {
     const generic = namespace.match(/^\/api\/ro\/agents\/(\d+)\/ownership\/commands$/);
@@ -17,7 +20,8 @@ export function createCommandReplay({ readAdmission, HttpError }) {
     const intent = activeRequestIntent(account, charId, body.commandId);
     if (!intent) throw new Error('command request intent required');
     const command = await readAdmission(account, charId, body.commandId, intent.hash);
-    if (!command) return null; // A missing row is not a terminal outcome or a fabricated ACK.
+    // A missing row is not a terminal outcome or a fabricated ACK; it is proof that the first copy was never stored.
+    if (!command) return NO_STORED_COMMAND;
     const outcome = commandOutcome(command), rejected = outcome === 'REJECTED', closed = outcome === 'UNKNOWN_CLOSED';
     let data = { command };
     if (namespace === '/api/item-action') data = command;

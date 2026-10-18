@@ -1,7 +1,8 @@
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
-import { activeRequestIntent } from './command-request-intent.mjs';
+import { activeRequestIntent, noteWorldRead, noteWrite } from './command-request-intent.mjs';
+import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
-import {createQueryCounter, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
+import {createQueryCounter, databaseQueueFull, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
 // P-IR-0: the shared 補給中 wing check, also loaded by the browser (globalThis.SupplyTravelGuard).
 import './dashboard/supply-travel-guard.js';
@@ -978,11 +979,13 @@ async function readPersistentLifeDiary(account, charId) {
 }
 
 class HttpError extends Error {
-  constructor(statusCode, message, retryAfter = 0, publicCode = '') {
+  // admission: 'refused' only where the throw site knows nothing was stored (W2 fix11; see command-admission-mark.mjs).
+  constructor(statusCode, message, retryAfter = 0, publicCode = '', admission = '') {
     super(message);
     this.statusCode = statusCode;
     this.retryAfter = retryAfter;
     this.publicCode = publicCode;
+    if (admission) this.admission = admission;
   }
 }
 
@@ -1240,6 +1243,7 @@ async function executeSql(statement) {
   });
 }
 async function sql(statement, category = 'player_required') {
+  noteWorldRead(); // W2 fix11: a refusal after any SQL may be the world answering an earlier copy
   if (webHotPathDiagnosticEnabled)
     recordWebDiagnosticQuery(category === 'player_required' &&
       currentWebLatencyTrace()?.endpoint.startsWith('/api/admin/')
@@ -1247,7 +1251,9 @@ async function sql(statement, category = 'player_required') {
   if (/^\s*SELECT\b/i.test(statement)) return await executeSql(statement);
   const task = databaseQueue.then(() => executeSql(statement));
   databaseQueue = task.catch(() => {});
-  return await task;
+  // A statement the pool refused ("Queue limit reached") never reached the database; any other outcome may have.
+  try { const value = await task; noteWrite(); return value; }
+  catch (error) { if (!databaseQueueFull(error)) noteWrite(); throw error; }
 }
 
 // C3 SERVER OPS: one cached runtime sampler for this Dashboard process. Browser
@@ -2855,8 +2861,11 @@ async function queueCanaryAutomation(account, controller, body) {
     const live = controller.liveStatus ?? null;
     const currentMap = live?.fresh && live.map ? String(live.map) : null;
     if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
+    // W2 fix11 M6: the relocation's ids come from the request id, so a resend that reaches another process (or a
+    // restarted one) hits the same INSERT IGNORE keys instead of teleporting a second time.
+    const requestId = teleportRequestId(body.commandId, () => new HttpError(422, 'invalid_request_id'));
     if (currentMap !== targetMap)
-      return await queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm');
+      return await queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm', { requestId });
   }
   const command = await queueOwnershipCommand(account, charId, {
     action,
@@ -3141,10 +3150,10 @@ const deferredFarmResumeRunning = new Set();
 // waypoint, portal sequence or raw command ever comes from the browser.
 const relocationRequests = new Set();
 
-async function farmSelectionActivation(account, targetMap, recovering) {
+async function farmSelectionActivation(account, targetMap, recovering, requestId = null) {
   const prior = recovering ? await readPersistedRelocation(account.accountId) : null;
   if (prior?.targetMap === targetMap && prior.activation) return prior.activation;
-  return { commandId: randomUUID(), rules: await buildCanonicalFarmRules(account, {
+  return { commandId: requestId ? teleportStepCommandId(requestId, 'farm-activation') : randomUUID(), rules: await buildCanonicalFarmRules(account, {
     targetMap, lootEnabled: true, survivalEnabled: true, deathRecoveryEnabled: true,
   }) };
 }
@@ -3454,7 +3463,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     if (row?.farmSelectionAvailable && selection?.buttonState === 'AVAILABLE' &&
         (!nativeSupplyPolicyCommandEnabled ||
           (await readFarmMapSupplyPreflight(account, controller)).allowed)) {
-      replacementActivation = await farmSelectionActivation(account, mapId, false);
+      replacementActivation = await farmSelectionActivation(account, mapId, false, requestId);
       farmOperations.replaceCurrent();
       pendingRelocations.delete(charId);
       await clearPersistedRelocation(account);
@@ -3485,7 +3494,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
         source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now(),
       };
-      const activation = replacementActivation ?? await farmSelectionActivation(account, mapId, recovering);
+      const activation = replacementActivation ?? await farmSelectionActivation(account, mapId, recovering, requestId);
       if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm', { activation });
       let command;
       try {
@@ -3562,7 +3571,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     } : null;
     const intentKind = `world-map-${kind}`;
     const activation = kind === 'farm'
-      ? replacementActivation ?? await farmSelectionActivation(account, mapId, recovering) : null;
+      ? replacementActivation ?? await farmSelectionActivation(account, mapId, recovering, requestId) : null;
     if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation, requestId });
     let command;
     try {
@@ -3919,7 +3928,7 @@ async function queueServiceEntryCommand(
     if (retryAfter) {
       const seconds = Number(retryAfter);
       if (!Number.isSafeInteger(seconds) || seconds < 1)
-        throw new HttpError(503, 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE');
+        throw new HttpError(503, 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE', 0, '', 'refused');
       throw new HttpError(429, 'SERVICE_ENTRY_COOLDOWN', seconds);
     }
     return queueOwnershipCommand(account, charId, body, null, null, serviceEntryAdmission);
@@ -4922,6 +4931,8 @@ const webPresenceCleanupTimer = setInterval(() => {
 }, webViewerLeaseMs);
 webPresenceCleanupTimer.unref();
 function json(response, status, body, headers = {}) {
+  // W2 fix11: on a command route a definite refusal says so in one field; the browser reads only this field.
+  if (response.playerCommandRoute) body = withAdmission(status, body, response.admissionVerdict);
   if (response.supportActionAudit) {
     response.supportActionErrorCode = body?.error ?? body?.code ?? null;
     response.supportActionAudit.commandId =
@@ -7328,7 +7339,7 @@ async function queueItemAction(account, input) {
       (!Number.isInteger(binId) || binId < 0) &&
       !hasIndexIdentity)
   )
-    throw new Error('無效的道具操作');
+    throw new HttpError(400, '無效的道具操作');
   const id = instanceId(account.accountId),
     // For SERVER_AGENT characters the authoritative snapshot (and therefore the
     // authoritative inventory identity) comes from the read model, not from
@@ -7340,7 +7351,7 @@ async function queueItemAction(account, input) {
       binId,
       requestedIndex,
     );
-  if (!item) throw new Error('遊戲伺服器尚未同步此道具');
+  if (!item) throw new HttpError(400, '遊戲伺服器尚未同步此道具');
   const serverAgent = snapshot?.serverAgentReadModel === true;
   // P2-OPENKORE-EXIT-MAINLINE: normal production no longer writes OpenKore .cmd
   // for item actions (use/equip/unequip/card). A SERVER_AGENT snapshot uses the
@@ -7369,7 +7380,7 @@ async function queueItemAction(account, input) {
         !Number.isInteger(target.inventoryIndex) ||
         item.inventoryIndex === target.inventoryIndex
       )
-        throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE');
+        throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused');
       const charId = Number(account.characterId),
         stateRow = await readAgentStateRow(charId);
       if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
@@ -7404,7 +7415,7 @@ async function queueItemAction(account, input) {
       !compatibleLocation ||
       targetSlots <= occupiedSlots
     )
-      throw new Error('卡片或裝備狀態不符');
+      throw new HttpError(400, '卡片或裝備狀態不符');
     const itemArgument = /^[a-f0-9]+$/i.test(String(item.itemKey ?? ''))
       ? `id:${item.itemKey}`
       : String(item.binId);
@@ -7424,17 +7435,17 @@ async function queueItemAction(account, input) {
     );
   }
   if (!serverAgent && action === 'use' && !item.usable)
-    throw new Error('此道具無法使用');
+    throw new HttpError(400, '此道具無法使用');
   const equipRestriction = equipmentRestriction(
     item.itemId,
     snapshot.jobId,
     item.identified,
   );
-  if (action === 'equip' && equipRestriction) throw new Error(equipRestriction);
+  if (action === 'equip' && equipRestriction) throw new HttpError(400, equipRestriction);
   if (action === 'equip' && (!item.equippable || item.equipped))
-    throw new Error('此裝備目前無法穿上');
+    throw new HttpError(400, '此裝備目前無法穿上');
   if (action === 'unequip' && !item.equipped)
-    throw new Error('此裝備目前未穿戴');
+    throw new HttpError(400, '此裝備目前未穿戴');
   if (serverAgent && action === 'use') {
     // Authoritative SERVER_AGENT item use: rAthena inventory index + generation,
     // executed by native pc_useitem over persistent_agent_command. Native
@@ -7444,7 +7455,7 @@ async function queueItemAction(account, input) {
     if (isSupplyTravelItemBlocked(item.itemId, snapshot?.runtimePhase, snapshot?.supplyPhase))
       throw new HttpError(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS');
     if (!Number.isInteger(item.inventoryIndex))
-      throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE');
+      throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused');
     const charId = Number(account.characterId);
     if (Number(item.itemId) === 602 && !farmOperations.owns(charId)) {
       const controller = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
@@ -7483,7 +7494,7 @@ async function queueItemAction(account, input) {
     // generation, executed by the Persistent Agent over persistent_agent_command.
     // No OpenKore status export supplies the identity here.
     if (!Number.isInteger(item.inventoryIndex))
-      throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE');
+      throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused');
     const charId = Number(account.characterId),
       stateRow = await readAgentStateRow(charId);
     if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
@@ -10235,6 +10246,7 @@ async function handleDashboardRequest(request, response) {
       `http://${request.headers.host ?? 'localhost'}`,
     );
     requestMetricUrl = url;
+    response.playerCommandRoute = isPlayerCommandRoute(url.pathname, request.method);
     if (petRouteDisabled(url.pathname)) return json(response, 403, petsDisabledBody);
     if (await discordRouteHandler(url, request, response)) return;
     if (await googleRouteHandler(url, request, response)) return;
@@ -12282,9 +12294,16 @@ async function handleDashboardRequest(request, response) {
           return dispatch();
         }, url.pathname, { resend: request.headers?.['x-command-resend'] === '1' })
       : await dispatch();
-    if (reply) return json(response, reply.status, reply.data, reply.headers);
+    if (reply) {
+      response.admissionVerdict = admissionVerdict(reply);
+      return json(response, reply.status, reply.data, reply.headers);
+    }
   } catch (error) {
-    const queueFull = queueFullResponse(error, requestMetricUrl, request.method);
+    response.admissionVerdict = admissionVerdict(error);
+    // A full DB pool on a command route is a coded, retryable 503 (the verdict says whether a write had been issued).
+    const queueFull = queueFullResponse(error, requestMetricUrl, request.method) ??
+      (response.playerCommandRoute && databaseQueueFull(error)
+        ? { status: 503, body: { error: 'DB_QUEUE_FULL', code: 'DB_QUEUE_FULL' }, headers: { 'retry-after': '1' } } : null);
     if (queueFull) return json(response, queueFull.status, queueFull.body, queueFull.headers);
     console.error('Dashboard request failed:', error);
     const status = httpErrorStatus(error);

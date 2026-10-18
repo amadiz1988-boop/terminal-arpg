@@ -8,7 +8,8 @@ export const isGachaAction = (action) => GACHA_ACTIONS.includes(action);
 export const gachaEnabled = () => process.env.GACHA_TRANSACTIONS_ENABLED === 'true';
 export const GACHA_REDEEM_SOURCES = GACHA_POLICY.sources;
 export const GACHA_PENDING_DECISIONS = Object.freeze({});
-const fail = (status, message) => { throw Object.assign(new Error(message), { status, statusCode: status }); };
+// admission: 'refused' only where the caller knows nothing was stored (W2 fix11, command-admission-mark.mjs).
+const fail = (status, message, admission) => { throw Object.assign(new Error(message), { status, statusCode: status, ...(admission ? { admission } : {}) }); };
 const int = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -51,7 +52,7 @@ export function normalizeGachaIntent(action, body) {
 }
 
 export function assertGachaEnabled(enabled = gachaEnabled()) {
-  if (enabled !== true) fail(503, 'GACHA_DISABLED');
+  if (enabled !== true) fail(503, 'GACHA_DISABLED', 'refused');
 }
 
 // Shared by the dedicated route and the generic ownership endpoint.
@@ -64,7 +65,7 @@ export async function admitGachaIntent(account, intent, { readEntry }) {
   const entry = await readEntry(account);
   if (!entry.onHub) fail(409, 'GACHA_WORLD_TREE_REQUIRED');
   if (!entry.available || entry.native?.admission?.[intent.action] !== true)
-    fail(503, entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING');
+    fail(503, entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING', 'refused');
   if (intent.expectedRevision !== entry.native.revision) fail(409, 'stale_revision');
   if (intent.payload.inventoryGeneration !== entry.native.inventoryGeneration) fail(409, 'GACHA_INVENTORY_STALE');
   if (intent.action === 'service_gacha_draw') {

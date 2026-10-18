@@ -14,6 +14,13 @@ import { isGachaAction, normalizeGachaIntent, admitGachaIntent } from '../ops/ro
 import { createCommandResultPush, commandViewSql } from '../ops/ro-stack/command-result-push.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { createCommandReplay } from '../ops/ro-stack/command-replay.mjs';
+import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
+import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
+import { recordRolloutEvent } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
+// What the production sql()/live-snapshot read record in the request context (W2 fix11 m2): a refusal made
+// after one of these may be the world answering because of an earlier copy; a refusal before them cannot.
+const noteWorldRead = () => intentModule.noteWorldRead?.();
+const noteWrite = () => intentModule.noteWrite?.();
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -44,7 +51,7 @@ const cases = [
 ];
 
 function queueFixture() {
-  const db = { rows: new Map(), insertStatements: 0, inserts: 0, wakes: 0, registered: [], reads: 0, mutableReads: 0, queries: [], capCalls: 0, responseBytes: 0 };
+  const db = { rolloutEvents: 0, rows: new Map(), insertStatements: 0, inserts: 0, wakes: 0, registered: [], reads: 0, mutableReads: 0, queries: [], capCalls: 0, responseBytes: 0 };
   const read = async (viewer, cid, id) => {
     db.reads++;
     const row = db.rows.get(id);
@@ -54,6 +61,7 @@ function queueFixture() {
   };
   const executeSql = async query => {
     db.queries.push(query);
+    if (query.startsWith('INSERT INTO persistent_agent_rollout_event')) { db.rolloutEvents++; return ''; }
     const id = query.match(/command_id='([^']+)'/)?.[1] ?? query.match(/c\.command_id IN \('([^']+)'\)/)?.[1];
     if (query.startsWith('SELECT c.command_id')) {
       db.reads++;
@@ -84,8 +92,13 @@ function queueFixture() {
     }
     return '0';
   };
-  const sql = async query => { const value = await executeSql(query); db.responseBytes += Buffer.byteLength(String(value)); return value; };
-  const mutable = () => { db.mutableReads++; if (db.selectionGone) throw new HttpError(409, 'SELECTION_CHANGED'); return {}; };
+  const sql = async query => {
+    noteWorldRead(); // the production sql() does this for every statement
+    const value = await executeSql(query);
+    if (!/^\s*SELECT\b/i.test(query)) noteWrite();
+    db.responseBytes += Buffer.byteLength(String(value)); return value;
+  };
+  const mutable = () => { noteWorldRead(); db.mutableReads++; if (db.selectionGone) throw new HttpError(409, 'SELECTION_CHANGED'); return {}; };
   const commandResultPush = createCommandResultPush({ sql, broker: { clearWake() {}, byCharacter: new Map() } });
   const register = commandResultPush.register;
   commandResultPush.register = (cid, id, action) => { db.registered.push([cid, id]); return register(cid, id, action); };
@@ -112,7 +125,7 @@ function queueFixture() {
       shops: [{ npcName: 'Tool Dealer', targetMap: 'g8l_hub', shopType: 'NORMAL_ZENY', buy: [{ itemId: 501, maxQuantityPerCommand: 10 }], sell: [] }] }; },
     worldTree: { ownsAction: () => false }, sql, escapeSql: String,
     getOwnershipCommandView: (viewer, cid, id) => commandResultPush.readView(viewer, cid, id),
-    getOwnershipCommand: read, recordRolloutEvent: async () => {},
+    getOwnershipCommand: read, recordRolloutEvent, // the real one: its INSERT is part of the conflict path
     stateSseBroker: { expectWake() {} }, notifyPersistentAgentCommand: () => { db.wakes++; },
     commandResultPush,
   };
@@ -131,7 +144,7 @@ function queueFixture() {
     const execute = runInNewContext('(async () => {' + section(
       '    const reply = account && isPlayerCommandRoute(url.pathname, request.method)', '\n  } catch (error)') + '\n})', {
       account: viewer, url: { pathname: `/api/ro/agents/${viewer.characterId}/ownership/commands` },
-      request: { method: 'POST', headers: resend ? { 'x-command-resend': '1' } : {} }, response: {}, isPlayerCommandRoute, submitPlayerCommand,
+      request: { method: 'POST', headers: resend ? { 'x-command-resend': '1' } : {} }, response: {}, isPlayerCommandRoute, submitPlayerCommand, admissionVerdict,
       requestBody: async () => body, playerCommandCap: () => { db.capCalls++; if (db.capFull) throw new HttpError(429, 'PLAYER_COMMAND_RATE_LIMITED'); },
       dispatch: async () => ({ status: 202, data: { command: await queue(viewer, viewer.characterId, body, action === 'equip_item' ? payload : null) } }),
       json: (_response, status, data) => ({ status, data }),
@@ -249,7 +262,7 @@ for (const path of ['/api/item-action', '/api/status-point', '/api/skill-point',
       reads++; assert.equal(viewer, account); assert.equal(original.commandId, body.commandId); assert.equal(namespace, path);
       return { status: 202, data: { command } };
     };
-    const refuse = async () => { throw new HttpError(409, 'SELECTION_CHANGED'); };
+    const refuse = async () => { noteWorldRead(); throw new HttpError(409, 'SELECTION_CHANGED'); };
     const fresh = createItemActionAdmission({ HttpError, recoverReplay });
     await assert.rejects(fresh(account, body, refuse, path), { statusCode: 409, message: 'SELECTION_CHANGED' });
     assert.equal(reads, 0, 'a first attempt never reads durable state');
@@ -276,7 +289,7 @@ for (const [label, refusal] of [
 
 test('a marked resend refused with 503 (it may have been stored) recovers; a failing lookup keeps the real refusal', async () => {
   const stored = { status: 202, data: { command: { status: 'QUEUED' } } };
-  const refuse = async () => { throw new HttpError(503, 'confirmation_unknown'); };
+  const refuse = async () => { noteWorldRead(); throw new HttpError(503, 'confirmation_unknown'); };
   assert.equal(await createItemActionAdmission({ HttpError, recoverReplay: async () => stored })(
     account, { commandId: randomUUID() }, refuse, '/api/item-action', { resend: true }), stored);
   await assert.rejects(createItemActionAdmission({ HttpError, recoverReplay: async () => { throw new HttpError(500, 'db down'); } })(
@@ -287,7 +300,7 @@ test('a marked resend refused with 503 (it may have been stored) recovers; a fai
 
 test('a recovered answer must exist: no stored command re-throws the original refusal', async () => {
   const submit = createItemActionAdmission({ HttpError, recoverReplay: async () => null });
-  await assert.rejects(submit(account, { commandId: randomUUID() }, async () => { throw new HttpError(409, 'SELECTION_CHANGED'); },
+  await assert.rejects(submit(account, { commandId: randomUUID() }, async () => { noteWorldRead(); throw new HttpError(409, 'SELECTION_CHANGED'); },
     '/api/item-action', { resend: true }), { statusCode: 409, message: 'SELECTION_CHANGED' });
 });
 
@@ -377,7 +390,27 @@ test('legacy canonical hashes conservatively conflict: one no-op write plus one 
   const before = { inserts: f.db.inserts, wakes: f.db.wakes, reads: f.db.queries.length };
   await assert.rejects(f.enqueue('allocate_stat_point', { stat: 'str' }, id), { statusCode: 409, message: 'idempotency_conflict' });
   assert.equal(f.db.inserts, before.inserts); assert.equal(f.db.wakes, before.wakes);
-  assert.equal(f.db.queries.length - before.reads, 2);
+  assert.equal(f.db.queries.length - before.reads, 3, 'production conflict path: INSERT IGNORE + verified read + rollout-event INSERT');
+  assert.equal(f.db.rolloutEvents, 1); assert.ok(f.db.queries.at(-1).startsWith('INSERT INTO persistent_agent_rollout_event'));
+});
+
+// m3: the replay lookup is one SELECT, plus one targeted read only when a result wake for this character arrived
+// while it was in flight. It is event-driven (never a timer) and bounded by the two marked resends per command.
+test('replay lookup: one SELECT; a real wake hint during it owes exactly one more targeted read', async () => {
+  for (const hinted of [false, true]) {
+    const id = randomUUID(), hash = 'a'.repeat(64); let queries = 0, listener = null;
+    const row = status => [id, 7, 'allocate_stat_point', 20, status, '', status === 'CONFIRMED' ? 21 : '', '', ''];
+    const push = createCommandResultPush({
+      resultWake: { listen(fn) { listener = fn; return () => { listener = null; }; } },
+      broker: { byCharacter: new Map([[7, new Set([{ delta: true, closed: false, accountId: 3 }])]]), publish() {}, clearWake() {} },
+      sql: async () => { queries++; if (queries === 1 && hinted) listener({ characterId: 7 }); return queries === 1 ? [...row('QUEUED'), hash, 3].join('\t') : row('CONFIRMED').join('\t'); },
+    });
+    const replay = createCommandReplay({ HttpError, readAdmission: (viewer, cid, commandId, expected) => push.readAdmission(viewer, cid, commandId, expected) });
+    const body = { commandId: id, stat: 'str' };
+    const reply = await withRequestIntent({ accountId: 3, charId: 7, commandId: id, hash }, () => replay(account, body, '/api/status-point'));
+    assert.equal(reply.status, 202);
+    assert.equal(queries, hinted ? 2 : 1, hinted ? 'SELECT + the owed targeted read' : 'SELECT only');
+  }
 });
 
 for (const mode of ['throw', 'HTTP envelope']) {
