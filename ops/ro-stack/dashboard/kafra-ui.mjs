@@ -3,7 +3,7 @@ import { followCommand, waitPastDeadline, commandResults, commandOutcome } from 
 import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
-import {requestCommandResponseJson, commandAdmissionRefused} from './command-post.mjs';
+import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
 // Capture the parent's writer independently of the HTTP helper's shorter lifetime.
 function captureOwner() {
   const writer = globalThis.stateWriter, token = writer?.token();
@@ -86,7 +86,7 @@ export class KafraController {
         } catch (error) {
           if (!owns()) return;
           if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
-          if (commandAdmissionRefused(error)) { observer.abort(); this.clear(); this.emit('REJECTED', error.message); }
+          if (commandAdmissionRefused(error)) { observer.abort(); this.clear(); this.emit('REJECTED', refusalReason(error, reasons)); }
           else this.emit('UNCERTAIN', error.message);
         } finally { transport.abort(); if (!following) observer.abort(); }
       })();

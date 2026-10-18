@@ -1550,7 +1550,7 @@ const api = async (url, options = {}) => {
   let r, commandResponseText, commandAcceptanceUnknown = false;
   try {
     if (commandRequest) {
-      const {requestCommandResponseJson} = await import('/command-post.mjs?v=g211-w2-fix11');
+      const {requestCommandResponseJson} = await import('/command-post.mjs?v=g211-w2-fix21');
       const received = await requestCommandResponseJson(fetch, url, {...requestOptions,
         timeoutMs: timeoutMs || 12000, decode: 'text', isCurrent: commandCurrent});
       r = received.response; commandResponseText = received.data; commandAcceptanceUnknown = received.acceptanceUnknown === true;
@@ -10675,6 +10675,13 @@ function rejectAppCommand(error, commandId, charId) {
   if (row) { deliverAppCommand({command: row}, commandId, charId); return bus.isTerminal(bus.latest(commandId, charId)); }
   // A refusal on a resend cannot decide whether the original POST was accepted.
   if (error.acceptanceUnknown) return false;
+  // W2 fix21 (整合預演 r4 M2-3): a manual travel press that ended before its teleport could be queued, and cannot be called refused (it
+  // cancelled an earlier trip), answers settled:'ended'. No row is ever pushed for this request id, so the wait ends here with the plain reason.
+  if (error.payload?.settled === 'ended') {
+    bus.deliver({command: {commandId, charId, status: 'REJECTED',
+      reasonCode: typeof error.payload.code === 'string' && error.payload.code ? error.payload.code : 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT'}});
+    return true;
+  }
   if (globalThis.CommandTracking.commandAdmissionRefused(error)) {
     bus.deliver({command: {commandId, charId, status: 'REJECTED',
       reasonCode: error.code ?? error.data?.code ?? error.payload?.code ?? 'command_rejected', reasonText: error.message}});

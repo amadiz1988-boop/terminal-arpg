@@ -3,7 +3,7 @@ import { followCommand, commandResults, commandOutcome } from './command-wait.mj
 import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
-import {requestCommandResponseJson, commandAdmissionRefused} from './command-post.mjs';
+import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
 
 // Capture the parent's writer independently of the HTTP helper's shorter lifetime.
 function captureOwner() {
@@ -239,7 +239,7 @@ export class MerchantController {
           if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
           if (commandAdmissionRefused(error)) {
             observer.abort(); this.storage.removeItem(pendingKey(snapshot.charId)); this.pending = null;
-            this.emit('REJECTED', this.snapshot, error.message);
+            this.emit('REJECTED', this.snapshot, refusalReason(error));
           } else this.emit('UNCERTAIN', this.snapshot, error.message);
         } finally { transport.abort(); if (!following) observer.abort(); }
       })();

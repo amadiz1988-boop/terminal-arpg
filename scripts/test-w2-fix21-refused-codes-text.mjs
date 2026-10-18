@@ -30,3 +30,28 @@ test('M1：r4 的五條：卡普拉／商人／精煉／合成的過期選擇與
   for (const code of ['KAFRA_SELECTION_STALE', 'MERCHANT_SELECTION_STALE', 'REFINE_SELECTION_STALE', 'CARD_SYNTHESIS_SELECTION_STALE', 'stale_revision'])
     assert.ok(cjk.test(String(knownReasonText(code))), code);
 });
+
+// ---- refusalReason (command-post.mjs): what the four service surfaces call on a refused POST ----------------------------------------
+import { refusalReason } from '../ops/ro-stack/dashboard/command-post.mjs';
+const withShared = (fn) => { const before = globalThis.StateDelta; globalThis.StateDelta = context.StateDelta; try { return fn(); } finally { if (before === undefined) delete globalThis.StateDelta; else globalThis.StateDelta = before; } };
+const wire = (code, message = '伺服器操作失敗') => Object.assign(new Error(message), { code, data: { error: message, code, admission: 'refused' } });
+
+test('refusalReason：未知的原因碼（英文）→ 通用白話，不把英文碼顯示在畫面', () => withShared(() => {
+  for (const error of [wire('BRAND_NEW_REFUSAL'), wire('brand_new_refusal', 'brand_new_refusal'), new Error('SOME_CODE_ONLY')]) {
+    const text = refusalReason(error);
+    assert.ok(cjk.test(text) && !/[A-Za-z]{4,}_|_[A-Za-z]{4,}/.test(text), text);
+  }
+}));
+test('refusalReason：已知碼用共用表；自己的表優先；伺服器給的中文句子照原樣；碼優先於訊息', () => withShared(() => {
+  assert.equal(refusalReason(wire('REFINE_SELECTION_STALE')), knownReasonText('REFINE_SELECTION_STALE'));
+  assert.equal(refusalReason(wire('stale_revision'), { stale_revision: '自己的句子' }), '自己的句子');
+  assert.equal(refusalReason(wire('UNLISTED', '操作太快，這次沒有送出')), '操作太快，這次沒有送出');
+  assert.equal(refusalReason(wire('KAFRA_SELECTION_STALE', 'stale_revision')), knownReasonText('KAFRA_SELECTION_STALE'));
+}));
+test('refusalReason：沒有共用表（StateDelta 未載入）也不當機，回自己的表或通用白話', () => {
+  const before = globalThis.StateDelta; delete globalThis.StateDelta;
+  try {
+    assert.equal(refusalReason(wire('KAFRA_SELECTION_STALE'), { KAFRA_SELECTION_STALE: '自己的句子' }), '自己的句子');
+    assert.ok(cjk.test(refusalReason(wire('KAFRA_SELECTION_STALE'))));
+  } finally { if (before !== undefined) globalThis.StateDelta = before; }
+});

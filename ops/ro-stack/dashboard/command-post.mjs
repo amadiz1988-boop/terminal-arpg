@@ -28,5 +28,20 @@ export async function requestCommandJson(fetchImpl, url, options) {
     {status: response.status, code: data?.code ?? data?.error, data, acceptanceUnknown});
   return data;
 }
+// W2 fix21 (整合預演 r4 M1): the plain-language reason of a refused POST. The server sends the reason as body.code (error.code); the shared
+// table (StateDelta.knownReasonText) or the caller's own table turns it into a sentence. A Chinese sentence from the server is shown as it is;
+// anything else gets the generic line. An English code never reaches the screen.
+const GENERIC_REFUSAL = '這次操作沒有完成，請稍後再試';
+export function refusalReason(error, own = {}) {
+  for (const raw of [error?.code, error?.data?.code, error?.message]) {
+    const code = String(raw ?? '').trim();
+    if (!code) continue;
+    if (Object.hasOwn(own, code)) return own[code];
+    const known = globalThis.StateDelta?.knownReasonText?.(code);
+    if (known) return known;
+  }
+  const message = String(error?.message ?? '').trim();
+  return /[一-鿿]/.test(message) ? message : GENERIC_REFUSAL;
+}
 // Full HTTP errors stop resending. Only proven admission refusals stop observing.
 export const commandAdmissionRefused = error => globalThis.CommandTracking.commandAdmissionRefused(error);

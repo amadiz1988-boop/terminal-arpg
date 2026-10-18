@@ -59,7 +59,8 @@ import assert from 'node:assert/strict';
 // G8L-211 W2 fix10: rejectAppCommand takes the refusal code from payload.code/data.code too; cache version fix10 for command-post.mjs (x-command-resend on resends only); previous identity: fd1a512aca5b6b64b92bf23e6a323d326947fb22dda053b8d50a4b878c3f1b24.
 // G8L-211 W2 fix11: rejectAppCommand carries the server's own sentence (reasonText) so an unmapped refusal code shows the server's words; skillRefusalText uses it as fallback; cache version fix11; previous identity: afcf2b5beba57fc0d699cc866e5c282486049143339c0d3a6ce0396d2352c92a.
 // G8L-211 W2 fix19: settleNoopAppCommand ends the wait for a 停止掛機 the server answered settled:'noop' (nothing farming; no command, no pushed row); cache version fix19; previous identity: 7c7ed2e2f32fe58a3fd4ee441f76a6a3615fb60292a3b9062565771f02760ae6.
-export const G95_APP_SHA256 = '5b11f45680830acc1dd78c8cae8478231d70ab9d08ea5547136192984e7b8da6';
+// G8L-211 W2 fix21 (整合預演 r4 M2-3): rejectAppCommand ends the wait for a manual travel press the server answered settled:'ended' (it ended before its teleport and could not be called refused; no row is ever pushed); command-post cache version fix21; previous identity: 5b11f45680830acc1dd78c8cae8478231d70ab9d08ea5547136192984e7b8da6.
+export const G95_APP_SHA256 = '1b4f8827c72a6fcacb95530033eb9d84a4cc76e68ee92287cb3a75cc48d5870c';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

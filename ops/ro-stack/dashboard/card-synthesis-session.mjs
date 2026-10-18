@@ -4,7 +4,7 @@ import {followCommand, readbackAfterConfirm, commandResults, commandOutcome} fro
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
-import {requestCommandResponseJson, commandAdmissionRefused} from './command-post.mjs';
+import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
 // Same transaction discipline as RefineController: the command id is persisted before
 // the POST; unknown acceptance only resends that same intent, while pushed results own settlement.
 // Capture the parent's writer independently of the HTTP helper's shorter lifetime.
@@ -34,7 +34,9 @@ export class CardSynthesisController {
     Object.assign(this, {request: send, storage, results, newId, update, now, state: 'IDLE', snapshot: null, pending: null, busy: false, checking: false, selection: null});
     this.generation = 0; this.waitAbort = new AbortController();
   }
-  detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; }
+  // W2 fix21 (r4 m2): closing the window ends a finished synthesis; its terminal state must not be drawn again into the next window (the
+  // reveal of the old result replayed). A synthesis still waiting for its result (pending) keeps its state so the reopened window can go on checking.
+  detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; if (!this.pending) { this.state = 'IDLE'; this.detail = null; } }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
   async read() { const owner = captureOwner(), generation = this.generation, s = await this.request('/api/card_synthesis', {signal: this.waitAbort.signal}); if (generation !== this.generation || !owner()) return s; this.snapshot = s; this.loadedAt = this.now(); return s; }
   async resume() {
@@ -91,7 +93,7 @@ export class CardSynthesisController {
         } catch (error) {
           if (!owns()) return;
           if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
-          if (commandAdmissionRefused(error)) { observer.abort(); this.finish('REJECTED', error.message); }
+          if (commandAdmissionRefused(error)) { observer.abort(); this.finish('REJECTED', refusalReason(error)); }
           else this.emit('UNCERTAIN', error.message);
         } finally { transport.abort(); if (!following) observer.abort(); }
       })();
@@ -136,6 +138,8 @@ export class CardSynthesisController {
         }});
       if (current() && verdict === 'timeout') this.emit('UNCERTAIN', '請使用「檢查結果」追蹤原合成'); // only without a push channel
     } catch (error) { if (current()) this.emit('UNCERTAIN', error.message); }
-    finally { if (generation === this.generation && owner()) { this.checking = false; if (current()) this.emit(this.state, this.detail); } }
+    // W2 fix21 (r4 M3): draw once more when the check ends even if its observer was aborted (a refused POST aborts it): the last drawing was
+    // made while checking was still true, and the buttons (locked() includes checking) stayed grey.
+    finally { if (generation === this.generation && owner()) { this.checking = false; this.emit(this.state, this.detail); } }
   }
 }

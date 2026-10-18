@@ -758,6 +758,19 @@
     LEVEL_TOO_LOW: '等級不足，無法前往這個地圖', INSUFFICIENT_ZENY: 'Zeny 不足，無法支付傳送費', PLAYER_STATE_UNAVAILABLE: '角色狀態暫時無法確認，請稍後再試',
     ALREADY_ON_TARGET_MAP: '角色已經在這個地圖', FARM_MAP_NOT_ELIGIBLE: '此地圖目前不能掛機',
     MANUAL_TRAVEL_STOP_UNCONFIRMED: '掛機尚未確認停止，請稍後再試', MANUAL_TRAVEL_SETTLEMENT_TIMEOUT: '傳送尚未確認完成，請稍後確認角色位置',
+    // W2 fix21 (整合預演 r4 M1): the other reasons a command route marks admission:'refused' (services, hunt, saved town). The server list is
+    // PLAYER_REFUSAL_CODES; scripts/test-w2-fix21-refused-codes-text.mjs scans the server source so every one of them has a sentence here.
+    agent_position_unavailable: '角色位置暫時無法確認，請稍後再試', SERVER_AGENT_IDLE_REQUIRED: '請等角色停止目前的行動後再試',
+    SAVED_TOWN_REQUIRES_PRESENCE: '角色需要在該城鎮才能設為儲存據點', HUB_SAVE_REQUIRED: '儲存據點只能設在世界樹',
+    LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法操作', character_required: '請先選擇角色',
+    invalid_command_id: '這次操作的識別碼無效，請重新整理頁面後再試',
+    SERVICE_ENTRY_INTENT_INVALID: '服務請求內容無效，請重新整理頁面後再重試。', SERVICE_ENTRY_ADMISSION_UNAVAILABLE: '服務入口暫時無法使用，請稍後再試',
+    KAFRA_INTENT_INVALID: '倉庫操作內容有誤，請重新選擇物品', KAFRA_SELECTION_STALE: '資料已更新，請重新選擇物品',
+    KAFRA_SCHEMA_UNAVAILABLE: '倉庫服務尚未開放', KAFRA_READBACK_STALE: '正在等待最新背包與倉庫資料',
+    MERCHANT_SELECTION_STALE: '商店或背包內容已變更，請重新選擇', MERCHANT_CATALOG_UNAVAILABLE: '商店資料暫時無法使用，請稍後再試',
+    MERCHANT_SCHEMA_UNAVAILABLE: '商店服務尚未開放', MERCHANT_CATALOG_INVALID: '商店資料暫時無法使用，請稍後再試',
+    REFINE_SELECTION_STALE: '資料已更新，請重新選擇要精煉的裝備', CARD_SYNTHESIS_SELECTION_STALE: '資料已更新，請重新選擇',
+    JOB_CHANGE_INTENT_INVALID: '轉職內容有誤，職業沒有變更',
     rollout_disabled: '系統自動任務尚未開放給測試帳號', rollout_not_allowlisted: '此角色尚未開放自動任務',
     rollout_schema_unavailable: '自動任務開放設定尚未就緒', rollout_identity_invalid: '角色識別資料無效，無法啟動自動任務',
   });
