@@ -52,6 +52,31 @@ function Test-MapItemDbSnapshotIntact {
   return $dir
 }
 
+function Get-ItemDbSnapshotRels {
+  # The snapshot's own listing: forward-slash names of every file it holds under <dir>\files (ordinal set). R4 writes only these.
+  param([Parameter(Mandatory=$true)][string]$Dir)
+  $set=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  $base=Join-Path $Dir 'files'
+  if(-not [IO.Directory]::Exists($base)){return ,$set}
+  $prefix=[IO.Path]::GetFullPath($base).TrimEnd('\')+'\'
+  foreach($p in [IO.Directory]::EnumerateFiles($base,'*',[IO.SearchOption]::AllDirectories)){
+    $full=[IO.Path]::GetFullPath($p)
+    if($full.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){[void]$set.Add($full.Substring($prefix.Length).Replace('\','/'))}
+  }
+  return ,$set
+}
+
+function Resolve-ItemDbRestoreTarget {
+  # Runtime check at the R4 write site (control ruling 2026-10-19, T17b any:true): the path written must be a file the snapshot holds,
+  # spelled exactly like the snapshot spells it (ordinal), canonical, and inside <rathena>\db\. Throws RESTORE_TARGET_NOT_IN_SNAPSHOT:<rel>.
+  param([Parameter(Mandatory=$true)][string]$RathenaRoot,[Parameter(Mandatory=$true)][Collections.Generic.HashSet[string]]$SnapshotRels,[AllowEmptyString()][string]$Rel)
+  if(-not (Test-ItemDbStateRelativePath $Rel) -or -not $Rel.StartsWith('db/') -or -not $SnapshotRels.Contains($Rel)){throw ('RESTORE_TARGET_NOT_IN_SNAPSHOT:'+$Rel)}
+  $dbRoot=[IO.Path]::GetFullPath($RathenaRoot).TrimEnd('\')+'\db\'
+  $target=[IO.Path]::GetFullPath((Join-Path $RathenaRoot ($Rel.Replace('/','\'))))
+  if(-not $target.StartsWith($dbRoot,[StringComparison]::OrdinalIgnoreCase)){throw ('RESTORE_TARGET_NOT_IN_SNAPSHOT:'+$Rel)}
+  return $target
+}
+
 # ---- registration record
 function New-ItemDbBaselineFromChain {
   param($Chain,[string]$Receipt,[string]$ApprovedBy)
@@ -268,8 +293,12 @@ function Restore-MapItemDbRegistered {
   $dir=Test-MapItemDbSnapshotIntact -Runtime $Runtime -Registration $reg
   $replaced=@()
   try{
+    # All write targets are resolved and checked against the snapshot's own listing before the first write (all or nothing).
+    $snapRels=Get-ItemDbSnapshotRels -Dir $dir
+    $targets=@{}
+    foreach($f in @($reg.files)){$targets[[string]$f.rel]=Resolve-ItemDbRestoreTarget -RathenaRoot $RathenaRoot -SnapshotRels $snapRels -Rel ([string]$f.rel)}
     foreach($f in @($reg.files)){
-      $target=Join-Path $RathenaRoot ($f.rel.Replace('/','\'))
+      $target=$targets[[string]$f.rel]
       if([IO.File]::Exists($target) -and (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ieq $f.sha256){continue}
       $source=Join-Path $dir ('files\'+$f.rel.Replace('/','\'))
       [IO.Directory]::CreateDirectory((Split-Path -Parent $target))|Out-Null

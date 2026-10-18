@@ -10,6 +10,9 @@ function Read-RestartDataManifest {
   $files=@($doc.files)
   if($files.Count -lt 1 -or $files.Count -gt 256){throw 'CANDIDATE_DATA_MANIFEST_INVALID:files'}
   $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase);$plan=@()
+  # The write set is fixed here, from the verified manifest: rel -> the one full target path (ordinal). Every write below is checked against it.
+  $root=[IO.Path]::GetFullPath($RathenaRoot).TrimEnd('\')
+  $allowed=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
   foreach($f in $files){
     $rel=[string]$f.rel
     if(-not (Test-ItemDbStateRelativePath $rel) -or -not $rel.StartsWith('db/') -or -not $rel.EndsWith('.yml') -or -not $seen.Add($rel)){throw ('CANDIDATE_DATA_MANIFEST_INVALID:rel:'+$rel)}
@@ -17,17 +20,44 @@ function Read-RestartDataManifest {
     $source=[string]$f.source
     if(-not [IO.File]::Exists($source)){throw ('CANDIDATE_DATA_SOURCE_MISSING:'+$rel)}
     if((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ine $f.sha256){throw ('CANDIDATE_DATA_HASH_MISMATCH:'+$rel)}
-    $plan+=[pscustomobject]@{rel=$rel;source=$source;sha256=([string]$f.sha256).ToUpperInvariant();target=(Join-Path $RathenaRoot ($rel.Replace('/','\')));staged=$null;existed=$false;touched=$false}
+    $target=[IO.Path]::GetFullPath((Join-Path $root ($rel.Replace('/','\'))))
+    if(-not $target.StartsWith($root+'\db\',[StringComparison]::OrdinalIgnoreCase)){throw ('CANDIDATE_DATA_MANIFEST_INVALID:rel:'+$rel)}
+    $allowed[$rel]=$target
+    $plan+=[pscustomobject]@{rel=$rel;source=$source;sha256=([string]$f.sha256).ToUpperInvariant();target=$target;staged=$null;existed=$false;touched=$false}
   }
-  return [pscustomobject]@{doc=$doc;files=$plan}
+  return [pscustomobject]@{doc=$doc;files=$plan;root=$root;allowed=$allowed}
+}
+
+function Assert-RestartDataWrite {
+  # Runtime check at the write site (control ruling 2026-10-19, T17b any:true): a plan entry may be written (target), staged next to its target
+  # (<target>.<32hex>.pending) or backed up under -BackupDir only when the path is exactly the one derived from a rel the verified manifest named.
+  # A forged or mutated plan, an extra entry, another spelling or another tree is refused before anything is written or deleted.
+  param([Parameter(Mandatory=$true)]$Plan,[Parameter(Mandatory=$true)]$File,[Parameter(Mandatory=$true)][ValidateSet('target','staged','backup')][string]$Kind,[string]$BackupDir)
+  $refuse={param($why)throw ('DATA_WRITE_TARGET_NOT_IN_MANIFEST:'+$why)}
+  $allowed=$Plan.allowed
+  if($null -eq $allowed -or $allowed -isnot [Collections.Generic.Dictionary[string,string]]){& $refuse 'plan'}
+  $rel=[string]$File.rel
+  if(-not $allowed.ContainsKey($rel)){& $refuse ('rel:'+$rel)}
+  $want=$allowed[$rel]
+  switch($Kind){
+    'target'{if([string]$File.target -cne $want){& $refuse ('target:'+[string]$File.target)}}
+    'staged'{if([string]$File.staged -cnotmatch ('^'+[regex]::Escape($want)+'\.[0-9a-f]{32}\.pending$')){& $refuse ('staged:'+[string]$File.staged)}}
+    'backup'{
+      if([string]::IsNullOrWhiteSpace($BackupDir)){& $refuse 'backup_dir'}
+      $b=[IO.Path]::GetFullPath((Join-Path $BackupDir ($rel.Replace('/','\'))))
+      if(-not $b.StartsWith([IO.Path]::GetFullPath($BackupDir).TrimEnd('\')+'\',[StringComparison]::Ordinal)){& $refuse ('backup:'+$b)}
+    }
+  }
 }
 
 function Initialize-RestartDataStage {
   # Copies each candidate next to its target and verifies the copy; nothing is replaced yet (done before the old map stops).
   param([Parameter(Mandatory=$true)]$Plan)
+  foreach($f in $Plan.files){Assert-RestartDataWrite -Plan $Plan -File $f -Kind target}
   foreach($f in $Plan.files){
     [IO.Directory]::CreateDirectory((Split-Path -Parent $f.target))|Out-Null
     $f.staged=$f.target+'.'+[guid]::NewGuid().ToString('N')+'.pending'
+    Assert-RestartDataWrite -Plan $Plan -File $f -Kind staged
     [IO.File]::Copy($f.source,$f.staged,$false)
     if((Get-FileHash -LiteralPath $f.staged -Algorithm SHA256).Hash -ine $f.sha256){throw ('STAGED_DATA_HASH_MISMATCH:'+$f.rel)}
   }
@@ -36,12 +66,18 @@ function Initialize-RestartDataStage {
 function Remove-RestartDataStage {
   param($Plan)
   if($null -eq $Plan){return}
+  foreach($f in $Plan.files){if($f.staged){Assert-RestartDataWrite -Plan $Plan -File $f -Kind staged}}
   foreach($f in $Plan.files){if($f.staged -and [IO.File]::Exists($f.staged)){[IO.File]::Delete($f.staged)}}
 }
 
 function Invoke-RestartDataReplace {
   # Backs up what is there (copy, verified) then swaps each staged file in atomically. Returns the backup directory.
   param([Parameter(Mandatory=$true)]$Plan,[Parameter(Mandatory=$true)][string]$BackupDir)
+  foreach($f in $Plan.files){
+    Assert-RestartDataWrite -Plan $Plan -File $f -Kind target
+    Assert-RestartDataWrite -Plan $Plan -File $f -Kind staged
+    Assert-RestartDataWrite -Plan $Plan -File $f -Kind backup -BackupDir $BackupDir
+  }
   [IO.Directory]::CreateDirectory($BackupDir)|Out-Null
   # Record what exists before anything is touched: a failure at file k must leave files k+1.. recognisable as untouched live originals.
   foreach($f in $Plan.files){$f.existed=[IO.File]::Exists($f.target);$f.touched=$false}
@@ -62,6 +98,10 @@ function Invoke-RestartDataReplace {
 function Restore-RestartData {
   # Puts the backed-up files back, removes files the candidate created, and checks the hashes.
   param([Parameter(Mandatory=$true)]$Plan,[Parameter(Mandatory=$true)][string]$BackupDir)
+  foreach($f in $Plan.files){
+    Assert-RestartDataWrite -Plan $Plan -File $f -Kind target
+    Assert-RestartDataWrite -Plan $Plan -File $f -Kind backup -BackupDir $BackupDir
+  }
   foreach($f in $Plan.files){
     if(-not $f.touched){continue}
     if($f.existed){
