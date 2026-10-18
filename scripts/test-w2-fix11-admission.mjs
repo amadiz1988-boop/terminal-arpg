@@ -346,3 +346,26 @@ test('a payload conflict found by the world read of a marked resend is final: no
   assert.equal(error.statusCode, 409); assert.equal(reads, 0);
   assert.equal(verdict(error), undefined, 'the HTTP default (a definite 4xx) applies');
 });
+
+// "系統狀態暫時無法讀取，已停止操作以保護角色": the controller status could not be read, so the route stopped before writing.
+test('the fail-closed "system state unreadable" 503 is a refusal at every site (thrown and replied)', () => {
+  const text = '系統狀態暫時無法讀取，已停止操作以保護角色';
+  const count = needle => source.split(needle).length - 1;
+  assert.equal(count(`HttpError(503, '${text}')`), 0, 'every thrown site carries the verdict');
+  assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 6);
+  assert.equal(count(`error: '${text}', admission: 'refused',`), 5);
+});
+
+test('a reply that carries the field itself keeps it on a first attempt; a marked resend verdict outranks it', async () => {
+  const refusedReply = () => ({ status: 503, data: { error: 'x', admission: 'refused' }, headers: {} });
+  const first = await createItemActionAdmission({ HttpError })(account, body(), async () => refusedReply());
+  assert.equal(first.data.admission, 'refused');
+  const resend = await createItemActionAdmission({ HttpError, recoverReplay: async () => null })(
+    account, body(), async () => { noteWorldRead(); return refusedReply(); }, '/api/status-point', { resend: true });
+  assert.equal(verdict(resend), 'unknown');
+  assert.equal(Object.hasOwn(resend.data, 'admission'), false, 'the first-attempt claim must not leak into an unknown resend');
+  assert.deepEqual(mark.withAdmission(503, resend.data, verdict(resend)), { error: 'x' });
+  const empty = await createItemActionAdmission({ HttpError, recoverReplay: async () => replayModule.NO_STORED_COMMAND })(
+    account, body(), async () => { noteWorldRead(); return refusedReply(); }, '/api/status-point', { resend: true });
+  assert.deepEqual(mark.withAdmission(503, empty.data, verdict(empty)), { error: 'x', admission: 'refused' });
+});

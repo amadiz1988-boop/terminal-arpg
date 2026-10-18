@@ -95,7 +95,12 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
         return judge(status, refusalCode(error), verdict => { if (verdict) stampAdmission(error, verdict); throw error; });
       }
       if (!(reply?.status >= 400 && reply.status < 600)) return reply;
-      return judge(reply.status, reply.data?.code, verdict => verdict ? stampAdmission({ ...reply }, verdict) : reply);
+      // A reply may carry the field itself (a route that refused before writing); the verdict of a marked resend outranks it.
+      return judge(reply.status, reply.data?.code, verdict => {
+        if (!verdict) return reply;
+        const { admission: _first, ...data } = reply.data ?? {};
+        return stampAdmission({ ...reply, data }, verdict);
+      });
     })).then(reply => {
       // A complete 429 is a known pre-INSERT refusal, not an unknown command.
       // Keep ambiguous failures (including 503) coalesced under their original ID.
