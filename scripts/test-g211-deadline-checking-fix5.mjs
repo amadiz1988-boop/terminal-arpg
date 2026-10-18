@@ -235,11 +235,11 @@ test('M1-8 轉蛋抽取／兌換：期限到走共用 waitPastDeadline，顯示�
   assert.ok(/onDeadline: \(\) => \{ transactionMessage = COMMAND_OUTCOME_TEXT\.CHECKING; renderPages\(\); \}/.test(gacha), String(/onDeadline: \(\) => \{ transactionMessage = COMMAND_OUTCOME_TEXT\.CHECKING; renderPages\(\); \}/));
 });
 
-// 守門：前端每個帶期限的指令等待（.wait／.waitJoin／waitForCommand）都要走共用函式（command-wait.mjs 的 pastDeadline 系列，
-// app.js 用 state-delta-commands.js 的 followResult／raceItemCommand）。期限是 null（不帶計時器）的觀察者不受限。
-const SHARED = new Set(['command-wait.mjs', 'state-delta-commands.js', 'state-delta.js']);
-// 唯一例外：拍賣 30 秒後回「待確認」（不回滾、不判失敗；拍賣快照推送照常更新），fix4 已揭露，待中控決定是否改成持續跟指令結果。
-const ALLOW = new Map([['auction-client.mjs', 1]]);
+// 守門：所有消費端指令等待（.wait／.waitJoin／waitForCommand，含 timeoutMs:null）都要走共用函式；
+// 只有匯流排及共用等待核心可使用裸等，拍賣不再例外。
+const SHARED = new Set(['command-wait.mjs', 'command-tracking.js', 'state-delta-commands.js', 'state-delta.js']);
+const rawCommandWaits = (source) => [...source.matchAll(/(?:\.wait|\.waitJoin|\bwaitForCommand)\s*(?:\?\.)?\s*\(/g)]
+  .map((match) => source.slice(match.index, match.index + 90).replace(/\s+/g, ' '));
 function frontendSources(dir = new URL('.', dash), prefix = '') {
   const out = [];
   for (const name of readdirSync(dir)) {
@@ -250,22 +250,20 @@ function frontendSources(dir = new URL('.', dash), prefix = '') {
   }
   return out;
 }
-test('M1-9 守門：帶期限的指令等待全部走共用函式（避免再漏）', () => {
+test('M1-9 守門：所有消費端指令等待含無期限觀察者都走共用函式（拍賣無例外）', () => {
   const offenders = [];
   for (const file of frontendSources()) {
     if (SHARED.has(file)) continue;
-    const source = read(file);
-    let count = 0;
-    for (const match of source.matchAll(/(?:\.wait|\.waitJoin|\bwaitForCommand)\(/g)) {
-      const call = source.slice(match.index, match.index + 400);
-      if (!/commandId|requestId|stopId|\.commandId|Id\b/.test(call.slice(0, 120))) continue; // not a command wait
-      const timeout = /timeoutMs:\s*([^,}\n]+)/.exec(call)?.[1]?.trim();
-      if (timeout === 'null') continue;
-      count += 1;
-      if ((ALLOW.get(file) ?? 0) < count) offenders.push(`${file}: ${call.slice(0, 90).replace(/\s+/g, ' ')}`);
-    }
+    for (const call of rawCommandWaits(read(file))) offenders.push(`${file}: ${call}`);
   }
   assert.deepEqual(offenders, []);
+});
+test('M1-9b 守門本身：裸等不因 null 期限、短 id 名稱或省略 options 漏檢', () => {
+  for (const call of ['bus.wait(id, {timeoutMs: null})', 'bus.waitJoin(id, predicate, {timeoutMs: null})',
+    'waitForCommand(bus, id, {timeoutMs: null})', 'bus.wait(id, {timeoutMs: 30000})', 'bus.wait(id)',
+    'bus?.wait?.(id, {timeoutMs: null})', 'bus.waitJoin (id, predicate, {timeoutMs: null})']) {
+    assert.equal(rawCommandWaits(call).length, 1, call);
+  }
 });
 
 // ---------- MAJOR-2／MINOR-4：app.js 道具流程原樣抽出來跑 ----------
@@ -290,6 +288,7 @@ function itemHarness(inventory) {
   ctx.clearTimeout = (id) => t.clearTimer(id);
   runInNewContext(read('item-optimistic.js'), ctx);
   runInNewContext(read('state-delta.js'), ctx);
+  runInNewContext(read('command-tracking.js'), ctx);
   runInNewContext(read('state-delta-commands.js'), ctx);
   const nodes = new Map();
   const node = (s) => { if (!nodes.has(s)) nodes.set(s, { textContent: '' }); return nodes.get(s); };
