@@ -119,8 +119,12 @@ test('mail: null cancelled claim result cannot write into the next character pan
    const panel=createMailPanel({host,client});await panel.load();host.querySelector('.mail-row').onclick();
    host.querySelector('.mail-reader').querySelector('.primary').onclick();await flush();
    globalThis.CommandTracking.cancelAll();snapshot=mailSnapshot(8);await panel.load();assert.equal(host.querySelector('.mail-status').textContent,'');
+   host.querySelector('.mail-toolbar').querySelector('.primary').onclick();
+   const draft=host.querySelector('.mail-compose');draft.children[1].children[1].value='unsent-new-character-draft';
    resolvePost(response({command:{...row('REJECTED','AUCTION_NOT_FOUND'),action:'service_mail_claim'}}));await flush();
    assert.equal(host.querySelector('.mail-status').textContent,'','old result cannot publish pending feedback');
+   assert.equal(host.querySelector('.mail-compose'),draft,'cancelled action cannot rerender a new character draft');
+   assert.equal(draft.children[1].children[1].value,'unsent-new-character-draft');
  }finally{delete globalThis.document;}
 });
 test('one continuation implementation: classic and ESM delegate to CommandTracking, with no raw consumer waits',()=>{
