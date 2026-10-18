@@ -62,7 +62,7 @@ function edge() {
 }
 
 // The manual press over the REAL farm-operation lifecycle (cancel is counted) and spies for every write.
-function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null } = {}) {
+function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null, failRestore = false } = {}) {
   const store = new Map(), cleared = [], queued = [], cancels = [], activationIds = new Set();
   const pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map();
   const lifecycle = createFarmOperationLifecycle();
@@ -70,13 +70,13 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true };
   const buttonFor = (map) => ({ map, buttonState: button, cost: 500, currentZeny: 100, cooldownRemaining: 30 });
   const spy = { availability: 0, preflight: 0 };
-  let firstReadDone = false;
+  let firstReadDone = false, writes = 0;
   const context = {
     stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
     manualRainbowAdmissions: new Map(), farmOperations,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row], ['pay_fild01', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     readAgentStateRow: async () => ({ revision: 5 }), readPersistedRelocation: async () => store.get('marker') ?? null,
-    persistedRelocationPath: () => 'marker', writeJsonAtomic: async (path, value) => { store.set(path, value); },
+    persistedRelocationPath: () => 'marker', writeJsonAtomic: async (path, value) => { if (failRestore && writes++ >= 1) throw new Error('disk'); store.set(path, value); },
     clearPersistedRelocation: async () => { store.delete('marker'); cleared.push(true); },
     // an earlier start whose command already ended: the proof that nothing of this press was queued can then succeed, so only
     // "there was an earlier trip" keeps the refusal from being claimed
@@ -180,7 +180,6 @@ test('fix17 圍欄前：讀取型檢查通過時照原流程（圍欄、寫入�
 for (const [label, arm] of [
   ['pending 移動', (m) => m.pendingRelocations.set(CHAR, { kind: 'farm', stage: 'WAIT_WORLD_MAP_ARRIVAL', commandId: 'earlier' })],
   ['暫緩恢復', (m) => m.deferredFarmResume.set(CHAR, { targetMap: 'pay_fild01' })],
-  ['持久移動意圖', (m) => m.store.set('marker', { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm' })],
   ['已受理未生效的開始', (m) => { const start = id(); m.activationIds.add(start); m.farmOperations.recordActivation(CHAR, start); }],
 ]) {
   test(`fix17 圍欄後 (${label}): 有上一趟且已被圍欄取消，之後的拒絕不得標 refused（結果未定）`, async () => {
@@ -327,4 +326,103 @@ test('fix20 m4：重送同一個 requestId（意圖檔已在、cancel 已跑過�
   assert.notEqual(error?.code, 'WORLD_MAP_TELEPORT_COOLDOWN', String(error?.message));
   assert.notEqual(verdict(error), 'refused', '副作用（第一次的 cancel）已發生，不能標 refused');
   assert.equal(m.cancels.length, 0, '重送走 run，不再 cancel');
+});
+
+// ---- fix21 M2 (整合預演 r4 §2 M2, DECISIONS 2026-10-19「整合預演 r4 的三個 W2 退步」) -------------------------------------------------------
+// Native exports the live row every 500 ms, so right after a state change it trails the state row by 1~3 revisions (r4: state 340 / live
+// 337). The state row is the authority. The live row is read for two fields only: hp and runtimePhase (the state row carries neither),
+// and they count only when the live row IS this state revision; otherwise they are unknown and Native rechecks the revision on the stop
+// and on the teleport command. No waiting loop.
+for (const trail of [1, 2, 3]) {
+  test(`fix21 M2 (live 列落後 state 列 ${trail} 版): 掛機中按傳送 → 先停再傳送（不得因兩列版本不同而 MANUAL_TRAVEL_SETTLEMENT_TIMEOUT）`, async () => {
+    const m = manual({ controller: { agentMode: 'AUTO_FARM' }, live: { revision: 5 - trail, runtimePhase: 'FARMING' } });
+    const result = await failure(press(m));
+    assert.equal(result?.message, undefined, String(result?.message));
+    assert.deepEqual(m.queued, ['stop_farm', 'teleport'], '先停再傳送');
+  });
+}
+
+for (const [mode, phase] of [['NAVIGATING', 'FARMING'], ['SERVICE_INTERACTION', 'IDLE'], ['NAVIGATING', 'SUPPLY_RETURN']]) {
+  test(`fix21 M2 (r4 補給剛開始, ${mode}＋即時列還寫著 ${phase}，落後 3 版): 先停再傳送`, async () => {
+    const m = manual({ controller: { agentMode: mode }, live: { revision: 2, runtimePhase: phase } });
+    const result = await failure(press(m));
+    assert.equal(result?.message, undefined, String(result?.message));
+    assert.deepEqual(m.queued, ['stop_farm', 'teleport']);
+  });
+}
+
+test('fix21 M2：待機（state 列）＋即時列落後且還寫著掛機階段 → 不需要停止，直接傳送（Native 複查版本）', async () => {
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 3, runtimePhase: 'FARMING' } });
+  const result = await failure(press(m));
+  assert.equal(result?.message, undefined, String(result?.message));
+  assert.deepEqual(m.queued, ['teleport']);
+});
+
+test('fix21 M2：即時列落後時它的 hp=0 是舊資料，不當成死亡（版本相同才採用 hp）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, live: { revision: 3, hp: 0, runtimePhase: 'FARMING' } });
+  const result = await failure(press(m));
+  assert.equal(result?.message, undefined, String(result?.message));
+  assert.deepEqual(m.queued, ['stop_farm', 'teleport']);
+});
+
+test('fix21 M2：版本相同且 hp=0（確定死亡）→ 仍然不停止、不傳送（既有行為不變）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, live: { hp: 0, runtimePhase: 'DEATH_WAIT' }, teleportThrows: () => new Error('unreachable') });
+  const error = await failure(press(m));
+  assert.equal(error?.message, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
+  assert.deepEqual(m.queued, []);
+});
+
+test('fix21 M2：即時列根本不可用（不在線上／資料太舊）→ 判斷不了，不停止也不傳送', async () => {
+  for (const live of [{ resident: false }, { ageMs: 60_000 }]) {
+    const m = manual({ controller: { agentMode: 'AUTO_FARM' }, live: { ...live, revision: 3 }, teleportThrows: () => new Error('unreachable') });
+    const error = await failure(press(m));
+    assert.equal(error?.message, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT', JSON.stringify(live));
+    assert.deepEqual(m.queued, []);
+  }
+});
+
+// M2-2: a refusal after the fence is refused when the earlier trip was not cancelled (only a durable record, restored byte for byte) and
+// nothing was written; an earlier trip that is alive in this process (pending, deferred, an unsettled start) was cancelled, so it stays unknown.
+test('fix21 M2：上一趟只剩持久標記（記憶體裡沒有進行中的東西）且證明沒寫任何指令 → 標 refused，標記原樣還原', async () => {
+  const m = manual({ teleportThrows: cooldown });
+  const record = { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm', activation: { commandId: 'act-earlier' } };
+  m.store.set('marker', record);
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'WORLD_MAP_TELEPORT_COOLDOWN');
+  assert.deepEqual(m.store.get('marker'), record, '持久標記原樣還原（上一趟沒被取消）');
+  assert.deepEqual(m.queued, []);
+});
+
+test('fix21 M2：持久標記還原失敗 → 不能證明上一趟沒被取消，不標 refused', async () => {
+  const m = manual({ teleportThrows: cooldown, failRestore: true });
+  m.store.set('marker', { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm' });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+});
+
+// M2-3: the unknown path needs a closer. A refusal in the prepare phase (before the teleport can be queued) means this press ends with
+// no teleport: the body says so (settled:'ended') and the page closes the wait. No row is ever pushed for it.
+test('fix21 M2-3：圍欄後、傳送送出前失敗（有進行中的上一趟，不能標 refused）→ 回應帶 settled:ended，頁面據此結案', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, live: { hp: 0, runtimePhase: 'DEATH_WAIT' }, teleportThrows: () => new Error('unreachable') });
+  m.startTrip();
+  const out = await edge().send(() => press(m));
+  assert.equal(out.status, 409, JSON.stringify(out.payload));
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
+  assert.equal(out.payload.settled, 'ended', JSON.stringify(out.payload));
+});
+
+test('fix21 M2-3：標了 refused 的拒絕不另外帶 settled（本來就結案）', async () => {
+  const m = manual({ teleportThrows: cooldown });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, 'refused');
+  assert.equal(out.payload.settled, undefined);
+});
+
+test('fix21 M2-3：傳送已進入送出階段才失敗（傳送列可能已寫）→ 不帶 settled（不能保證沒有傳送）', async () => {
+  const m = manual({ teleportThrows: () => new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE') });
+  m.startTrip();
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.settled, undefined, JSON.stringify(out.payload));
 });
