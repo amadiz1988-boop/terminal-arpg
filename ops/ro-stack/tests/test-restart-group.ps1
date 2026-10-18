@@ -505,10 +505,62 @@ exit 0
     $fx=Join-Path $root 'smoke';$ops=Join-Path $fx 'ops\ro-stack';[IO.Directory]::CreateDirectory($ops)|Out-Null
     foreach($f in @(Get-ChildItem -LiteralPath $here -Filter '*.ps1' -File)){Copy-Item -LiteralPath $f.FullName -Destination $ops}
     $msg=$null;try{Invoke-RestartMapChild -Action start-map -ProductionRoot $fx -EvidenceName 'group-smoke-start' -GroupLockPid 99999 -RunRoot $logs|Out-Null}catch{$msg=$_.Exception.Message}
-    Require ([bool]$msg -and $msg -cmatch '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+') ('REAL_CHILD_DID_NOT_REFUSE_WITH_A_CODE:'+$msg)
+    # exactly the child's own refusal code (an empty fixture root has no policy), never a wrapper/runner failure
+    Require ($msg -ceq 'ITEMDB_POLICY_MISSING') ('REAL_CHILD_REFUSAL_CODE_LOST:'+$msg)
     Require ($msg -notmatch 'ParameterBinding|Cannot validate argument|parameter cannot be found|does not belong to the set') ('ARGUMENT_BINDING_FAILED:'+$msg)
     $msg2=$null;try{Invoke-RestartMapChild -Action preflight -ProductionRoot $fx -EvidenceName 'group-smoke-pre' -RunRoot $logs|Out-Null}catch{$msg2=$_.Exception.Message}
-    Require ([bool]($msg2 -and $msg2 -cmatch '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+' -and $msg2 -notmatch 'ParameterBinding|Cannot validate argument|parameter cannot be found|does not belong to the set')) ('PREFLIGHT_BINDING_FAILED:'+$msg2)
+    Require ($msg2 -ceq 'ITEMDB_POLICY_MISSING') ('PREFLIGHT_REFUSAL_CODE_LOST:'+$msg2)
+  }
+  # ---- the default runner is a real process with captured streams: stderr must never become an exception under $ErrorActionPreference='Stop',
+  # a hung child must end the wait (the group worker holds lifecycle.lock), and paths with spaces must survive.
+  function New-StubProd([string]$Name,[string]$StubBody){
+    $dir=Join-Path $root $Name;$ops=Join-Path $dir 'ops\ro-stack'
+    [IO.Directory]::CreateDirectory($ops)|Out-Null
+    [IO.File]::WriteAllText((Join-Path $ops 'restart-map.ps1'),$StubBody)
+    return $dir
+  }
+  Assert-Case 'e9-default-runner-child-stderr-and-exit-code-under-stop' {
+    $prod=New-StubProd 'stub prod fail' "[Console]::Error.WriteLine('STUB_FAIL_CODE:detail then words'); exit 3"
+    Expect-Error 'STUB_FAIL_CODE:detail' {Invoke-RestartMapChild -Action start-map -ProductionRoot $prod -EvidenceName 'group-stub-fail' -GroupLockPid 7 -RunRoot $logs}
+    $prod2=New-StubProd 'stub prod noisy' "[Console]::Error.WriteLine('WARNING: harmless noise'); '{`"ready`":true,`"action`":`"start-map`",`"new_map_pid`":4,`"ticket_id`":`"tk`"}'; exit 0"
+    $r=Invoke-RestartMapChild -Action start-map -ProductionRoot $prod2 -EvidenceName 'group-stub-ok' -GroupLockPid 7 -RunRoot $logs
+    Require ($r.info.new_map_pid -eq 4 -and $r.info.ticket_id -ceq 'tk') 'success with stderr noise lost the result'
+    $prod3=New-StubProd 'stub prod silent fail' 'exit 5'
+    Expect-Error 'MAP_START_CHILD_FAILED:exit=5' {Invoke-RestartMapChild -Action preflight -ProductionRoot $prod3 -EvidenceName 'group-stub-silent' -RunRoot $logs}
+    Require (@(Get-ChildItem -LiteralPath $logs -Filter 'group-stub-*' -File -ErrorAction SilentlyContinue).Count -eq 0) 'child capture files were left behind'
+  }
+  Assert-Case 'e9-default-runner-hung-child-ends-the-wait-with-its-pid' {
+    $prod=New-StubProd 'stub prod hang' "Set-Content -LiteralPath (Join-Path `$PSScriptRoot 'stub.pid') -Value `$PID; Start-Sleep -Seconds 60"
+    $msg=$null;$w=[Diagnostics.Stopwatch]::StartNew()
+    try{Invoke-RestartMapChild -Action start-map -ProductionRoot $prod -EvidenceName 'group-stub-hang' -GroupLockPid 7 -RunRoot $logs -TimeoutMilliseconds 2500|Out-Null}catch{$msg=$_.Exception.Message}
+    $pidFile=Join-Path $prod 'ops\ro-stack\stub.pid'
+    $stubPid=if(Test-Path -LiteralPath $pidFile){[int]([IO.File]::ReadAllText($pidFile).Trim())}else{0}
+    try{
+      Require ($msg -and $msg -match '^MAP_START_CHILD_TIMEOUT:pid=(\d+)$') ('hung child was not reported: '+$msg)
+      Require ([int]$Matches[1] -eq $stubPid -and $stubPid -gt 0) 'timeout message names another pid'
+      Require ($w.Elapsed.TotalSeconds -lt 20) ('the wait was not bounded: '+$w.Elapsed.TotalSeconds)
+      # the child is left running on purpose (a half-done map start must not be killed from outside); the group records it
+      Require ([bool](Get-CimInstance Win32_Process -Filter "ProcessId=$stubPid")) 'the hung child was killed by the runner'
+    }finally{
+      $p=Get-CimInstance Win32_Process -Filter "ProcessId=$stubPid"
+      if($p -and $p.CommandLine -like ('*'+(Join-Path $prod 'ops\ro-stack\restart-map.ps1')+'*')){Stop-Process -Id $stubPid -Force}
+    }
+  }
+  # ---- self identity: the lock-holder proof in start-map needs this process to run restart-group.ps1 of the same root by absolute path.
+  Assert-Case 'e9-group-self-command-line-is-checked-before-anything-stops' {
+    $prod='C:\prod root\ro-stack';$abs=Join-Path $prod 'ops\ro-stack\restart-group.ps1'
+    foreach($ok in @(('powershell.exe -NoProfile -File "'+$abs+'" -Action restart -Worker'),('powershell.exe -File '+$abs+' -Action restart'),('"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File "'+$abs.ToUpper()+'"'))){
+      Require (Test-RestartGroupCommandLine -CommandLine $ok -ProductionRoot $prod) ('rejected a valid command line: '+$ok)
+    }
+    foreach($bad in @('powershell.exe','powershell.exe -NoProfile -File .\ops\ro-stack\restart-group.ps1 -Action restart','powershell.exe -File "C:\elsewhere\ops\ro-stack\restart-group.ps1"',('powershell.exe -File "'+$abs+'.bak"'),('powershell.exe -File "'+$abs+'x"'),('powershell.exe -File x'+$abs),$null,'')){
+      Require (-not (Test-RestartGroupCommandLine -CommandLine $bad -ProductionRoot $prod)) ('accepted a bad command line: '+$bad)
+    }
+    $fn=$toolAst.FindAll({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Assert-GroupSelfIdentity'},$true)
+    Require ($fn.Count -eq 1 -and (Get-Cmds $fn[0] 'Test-RestartGroupCommandLine').Count -eq 1) 'Assert-GroupSelfIdentity does not use the shared check'
+    $pf=$toolAst.FindAll({param($n)$n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Assert-Preflight'},$true)
+    Require ((Get-Cmds $pf[0] 'Assert-GroupSelfIdentity').Count -eq 1) 'preflight does not check the tool identity'
+    $src=[IO.File]::ReadAllText((Join-Path $here 'restart-group.ps1'))
+    Require ($src -match "(?s)'resume'\{.{0,400}Assert-GroupSelfIdentity") 'resume does not check the tool identity before starting anything'
   }
   $login.Stop()
 }finally{

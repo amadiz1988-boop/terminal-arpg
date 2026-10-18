@@ -436,11 +436,12 @@ for (const [name, rel, text] of [
   ['a new tool triggering the literal canonical task name', 'ops/ro-stack/quick.ps1', "Start-ScheduledTask -TaskName 'GhostIslandRO-CanonicalMap'\n"],
   ['schtasks /run on the canonical task', 'ops/ro-stack/quick2.ps1', 'schtasks /run /tn GhostIslandRO-CanonicalMap\n'],
   ['a node script starting the canonical task through powershell', 'scripts/start-map.mjs', "execFileSync('powershell', ['-Command', 'Start-ScheduledTask GhostIslandRO-CanonicalMap']);\n"],
+  ['a second trigger in restart-map.ps1 with the SAME argument (outside Start-GuardedMapTask)', 'ops/ro-stack/restart-map.ps1', "$taskName='GhostIslandRO-CanonicalMap'\nStart-ScheduledTask -TaskName $taskName\nStart-ScheduledTask -TaskName $taskName\n"],
   ['a second trigger in restart-map.ps1 with another argument', 'ops/ro-stack/restart-map.ps1', "$taskName='GhostIslandRO-CanonicalMap'\nStart-ScheduledTask -TaskName $taskName\nStart-ScheduledTask -TaskName $other\n"],
 ]) {
   test(`E9 fixture: ${name} -> FAIL`, (t) => {
     const v = triggerRun(triggerFixture(t, { [rel]: text }));
-    assert.ok(v.some((h) => h.file === rel && /outside restart-map|stale/.test(h.why)) || (rel === 'ops/ro-stack/restart-map.ps1' && v.some((h) => h.file === rel && h.arg === '$other')), `not detected:\n${triggerFmt(v)}`);
+    assert.ok(v.some((h) => h.file === rel && /outside restart-map|stale|more than/.test(h.why)) || (rel === 'ops/ro-stack/restart-map.ps1' && v.some((h) => h.file === rel && h.arg === '$other')), `not detected:\n${triggerFmt(v)}`);
   });
 }
 test('E9 fixture: tests, comments and non-map tasks are not triggers; a stale allowlist entry is a violation', (t) => {

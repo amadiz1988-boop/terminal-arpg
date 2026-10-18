@@ -95,12 +95,17 @@ export function scanMapTaskTriggers(root, files = listCodeFiles(root)) {
 
 // file + the exact -TaskName argument text. restart-map.ps1 is the one place: Start-GuardedMapTask signs a ticket, then triggers.
 export const MAP_TASK_TRIGGER_ALLOWLIST = [
-  { file: 'ops/ro-stack/restart-map.ps1', arg: '$taskName', reason: 'Start-GuardedMapTask: New-RestartMapTicket first, scheduler state must still be Ready, then the trigger (restart, recovery, start-map).' },
+  { file: 'ops/ro-stack/restart-map.ps1', arg: '$taskName', count: 1, reason: 'Start-GuardedMapTask: New-RestartMapTicket first, scheduler state must still be Ready, then the trigger (restart, recovery, start-map).' },
 ];
 
 export function checkMapTaskTriggers(hits, allow = MAP_TASK_TRIGGER_ALLOWLIST) {
   const ok = new Set(allow.map((a) => `${a.file}|${a.arg}`));
   const violations = hits.filter((h) => !ok.has(`${h.file}|${h.arg}`)).map((h) => ({ ...h, why: 'canonical map task is triggered outside restart-map.ps1 (no launch ticket)' }));
+  // one place: Start-GuardedMapTask. A second trigger with the same argument elsewhere in the file would skip its ticket.
+  for (const a of allow) {
+    const n = hits.filter((h) => h.file === a.file && h.arg === a.arg).length;
+    if (a.count !== undefined && n > a.count) violations.push({ file: a.file, line: 0, arg: a.arg, why: `canonical map task is triggered more than ${a.count} time(s) in the allowlisted file (${n})` });
+  }
   for (const a of allow) {
     if (!hits.some((h) => h.file === a.file && h.arg === a.arg)) violations.push({ file: a.file, line: 0, arg: a.arg, why: 'allowlisted trigger no longer exists (stale allowlist entry)' });
   }

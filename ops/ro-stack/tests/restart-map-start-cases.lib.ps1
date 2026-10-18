@@ -68,6 +68,20 @@
     try{Expect-Error 'START_MAP_GROUP_LOCK_UNREADABLE' {Invoke-Entry -Action start-map -GroupLockPid 4242};Assert-NothingLaunched 'unreadable lock'}
     finally{[IO.Directory]::Delete($lockPath);[IO.File]::WriteAllText($lockPath,'')}
   }
+  Assert-Case 'e9-group-mode-failure-still-writes-the-receipt-with-the-code-and-leaves-no-map' {
+    # restart-group reads the child's error code from this receipt (the child exits non-zero and prints nothing on stdout)
+    Reset-Entry;Vacate-Map;Hold-GroupLock;Set-GroupParent;$mock.errLine=$true
+    try{
+      $msg=$null;try{Invoke-Entry -Action start-map -GroupLockPid 4242|Out-Null}catch{$msg=$_.Exception.Message}
+      Require ($msg -like 'MAP_ITEMDB_LOAD_ERRORS*') ('wrong failure: '+$msg)
+      $r=Last-Receipt
+      Require ($r.action -ceq 'start-map' -and $r.group_lock_pid -eq 4242 -and -not $r.ready -and $r.error -like 'MAP_ITEMDB_LOAD_ERRORS*') ('receipt: '+($r|ConvertTo-Json -Compress -Depth 3))
+      Require (-not $mock.started -and $mock.refusedLaunches -eq 1) 'a refused map is still running'
+      $stillHeld=$false;try{[IO.File]::Open((Join-Path $runtime 'lifecycle.lock'),'Open','ReadWrite','None').Dispose()}catch{$stillHeld=$true}
+      Require $stillHeld 'the group lock was released by a failing start-map'
+    }finally{Release-GroupLock}
+    Check-Cleanup
+  }
   Assert-Case 'e9-standalone-start-map-needs-the-lifecycle-lock' {
     Reset-Entry;Vacate-Map;Hold-GroupLock
     try{Expect-Error 'LIFECYCLE_BUSY:handle' {Invoke-Entry -Action start-map};Assert-NothingLaunched 'busy lifecycle'}finally{Release-GroupLock}

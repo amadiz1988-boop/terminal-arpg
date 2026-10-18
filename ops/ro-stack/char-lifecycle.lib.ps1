@@ -263,29 +263,46 @@ function Invoke-RestartMapChild {
   # E9: restart-group never launches the map itself. The V3 launcher only starts against a launch ticket signed by a live
   # restart-map.ps1, so the group runs that script as a child: -Action preflight before anything is stopped, -Action start-map
   # after char is up. start-map runs under the group's lifecycle.lock (-GroupLockPid = the lock holder = this process) and takes
-  # no lock of its own. The child bounds itself with its own phase deadlines; there is no wait or retry here.
+  # no lock of its own. The child bounds itself with its own phase deadlines, and this wait is bounded too (-TimeoutMilliseconds, default
+  # 60 s for preflight and 4 x ReadyTimeoutSeconds + 30 s for start-map): on expiry the child is NOT killed (a half-done map start must not
+  # be ended from outside, like a timed-out hook) and MAP_START_CHILD_TIMEOUT:pid=<n> is thrown so the receipt names it. No retry.
+  # The child runs as a separate hidden process with its streams captured in files: under $ErrorActionPreference='Stop' a native
+  # command's stderr redirected with 2> becomes a terminating NativeCommandError in Windows PowerShell 5.1, so no redirection operator is used.
   # -Runner is a test seam: { param($PowerShell,$Arguments,$ErrorPath) @{exit_code=<int>;out=<stdout text>} }.
   param([Parameter(Mandatory=$true)][ValidateSet('preflight','start-map')][string]$Action,[Parameter(Mandatory=$true)][string]$ProductionRoot,
     [Parameter(Mandatory=$true)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$EvidenceName,[ValidateRange(1,30)][int]$ReadyTimeoutSeconds=30,
-    [int]$GroupLockPid,[Parameter(Mandatory=$true)][string]$RunRoot,[scriptblock]$Runner)
+    [int]$GroupLockPid,[Parameter(Mandatory=$true)][string]$RunRoot,[scriptblock]$Runner,[ValidateRange(0,3600000)][int]$TimeoutMilliseconds=0)
   if($Action -eq 'preflight' -and $GroupLockPid){throw 'CHILD_GROUP_LOCK_ONLY_FOR_START_MAP'}
   if($Action -eq 'start-map' -and -not $GroupLockPid){throw 'CHILD_GROUP_LOCK_REQUIRED'}
   $ps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $script=Join-Path $ProductionRoot 'ops\ro-stack\restart-map.ps1'
   $arguments=@('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$script,'-Action',$Action,'-ProductionRoot',$ProductionRoot,'-EvidenceName',$EvidenceName,'-ReadyTimeoutSeconds',[string]$ReadyTimeoutSeconds)
   if($GroupLockPid){$arguments+=@('-GroupLockPid',[string]$GroupLockPid)}
+  if($TimeoutMilliseconds -le 0){$TimeoutMilliseconds=if($Action -eq 'preflight'){60000}else{$ReadyTimeoutSeconds*4000+30000}}
   $errorPath=Join-Path $RunRoot ($EvidenceName+'.stderr.txt')
-  if(Test-Path -LiteralPath $errorPath){Remove-Item -LiteralPath $errorPath}
+  $outPath=Join-Path $RunRoot ($EvidenceName+'.stdout.txt')
+  foreach($f in @($errorPath,$outPath)){if(Test-Path -LiteralPath $f){Remove-Item -LiteralPath $f}}
   $run=$null
   try{
-    if($Runner){$run=& $Runner $ps $arguments $errorPath}
-    else{$out=& $ps @arguments 2>$errorPath;$run=@{exit_code=$LASTEXITCODE;out=(@($out)-join "`n")}}
-  }catch{throw ('MAP_START_CHILD_FAILED:runner:'+$_.Exception.Message)}
-  $stderrLine=$null
-  if(Test-Path -LiteralPath $errorPath){
-    try{$stderrLine=(@([IO.File]::ReadAllText($errorPath) -split "`r?`n"|Where-Object {$_.Trim()}|Select-Object -First 3)) -join ' '}catch{}
-    Remove-Item -LiteralPath $errorPath -ErrorAction SilentlyContinue
-  }
+    try{
+      if($Runner){$run=& $Runner $ps $arguments $errorPath}
+      else{
+        $argText=(@($arguments|ForEach-Object {if([string]$_ -match '[\s"]'){'"'+([string]$_ -replace '"','\"')+'"'}else{[string]$_}})) -join ' '
+        $child=Start-Process -FilePath $ps -ArgumentList $argText -WindowStyle Hidden -PassThru -RedirectStandardOutput $outPath -RedirectStandardError $errorPath
+        $null=$child.Handle   # keeps the handle open so ExitCode stays readable after the wait
+        if(-not $child.WaitForExit($TimeoutMilliseconds)){throw ('MAP_START_CHILD_TIMEOUT:pid='+$child.Id)}
+        $child.WaitForExit()
+        $run=@{exit_code=$child.ExitCode;out=$(if(Test-Path -LiteralPath $outPath){[IO.File]::ReadAllText($outPath)}else{''})}
+      }
+    }catch{
+      if($_.Exception.Message.StartsWith('MAP_START_CHILD_TIMEOUT:')){throw}
+      throw ('MAP_START_CHILD_FAILED:runner:'+$_.Exception.Message)
+    }
+    $stderrLine=$null
+    if(Test-Path -LiteralPath $errorPath){
+      try{$stderrLine=(@([IO.File]::ReadAllText($errorPath) -split "`r?`n"|Where-Object {$_.Trim()}|Select-Object -First 3)) -join ' '}catch{}
+    }
+  }finally{foreach($f in @($errorPath,$outPath)){if(Test-Path -LiteralPath $f){Remove-Item -LiteralPath $f -ErrorAction SilentlyContinue}}}
   $info=$null
   try{if($run.out -and $run.out.Trim()){$info=$run.out|ConvertFrom-Json -ErrorAction Stop}}catch{$info=$null}
   if([int]$run.exit_code -ne 0){
@@ -304,6 +321,16 @@ function Invoke-RestartMapChild {
   if($null -eq $info -or $info -isnot [pscustomobject]){throw 'MAP_START_CHILD_RESULT_UNREADABLE'}
   if($Action -eq 'start-map' -and $info.ready -ne $true){throw 'MAP_START_CHILD_NOT_READY'}
   return [pscustomobject]@{exit_code=0;info=$info}
+}
+
+function Test-RestartGroupCommandLine {
+  # True when the command line runs <ProductionRoot>\ops\ro-stack\restart-group.ps1 by its absolute path (quoted or not, any case).
+  # start-map proves the group lock by looking at its parent's command line (restart-map-itemdb.lib.ps1 Assert-RestartMapGroupLock); the group checks
+  # the same thing about itself before it stops anything, so a start that start-map would refuse is found while map and char are still up.
+  param([AllowNull()][AllowEmptyString()][string]$CommandLine,[Parameter(Mandatory=$true)][string]$ProductionRoot)
+  if([string]::IsNullOrWhiteSpace($CommandLine)){return $false}
+  $script=[IO.Path]::GetFullPath((Join-Path $ProductionRoot 'ops\ro-stack\restart-group.ps1'))
+  return [bool]($CommandLine -match ('(?i)(?:^|[\s"''])'+[regex]::Escape($script)+'(?:["'']|\s|$)'))
 }
 
 function Invoke-RestartHook {

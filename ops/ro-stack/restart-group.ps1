@@ -75,8 +75,16 @@ function Get-One([string]$Name){
   $live=@(Get-RuntimeProcess -ExePath $exe[$Name])
   return [pscustomobject]@{tracked=$tracked;live=$live}
 }
+function Assert-GroupSelfIdentity{
+  # start-map (the child restart-map runs for the map start) accepts this worker as the lifecycle.lock holder only if our own command line runs
+  # restart-group.ps1 of this root by absolute path. Interactive `& .\restart-group.ps1 -Foreground` or a relative -File would stop map and char
+  # and then be refused at the start: check now, before anything stops.
+  $me=Get-CimInstance Win32_Process -Filter "ProcessId=$PID"
+  if(-not $me -or -not (Test-RestartGroupCommandLine -CommandLine $me.CommandLine -ProductionRoot $ProductionRoot)){throw 'GROUP_SELF_COMMAND_LINE_NOT_ABSOLUTE_FILE'}
+}
 function Assert-Preflight{
   $out=[ordered]@{}
+  Assert-GroupSelfIdentity
   foreach($n in 'map','char'){
     $o=Get-One $n
     if($o.tracked.Count -ne 1 -or $o.live.Count -ne 1 -or $o.live[0].ProcessId -ne $o.tracked[0].id -or $o.tracked[0].path -ine $exe[$n]){throw "IDENTITY_MISMATCH_$n"}
@@ -188,6 +196,7 @@ try{
     }
     'resume'{
       # After an interrupted run: start only what is missing, char first (with gate), then map. Never stops anything.
+      Assert-GroupSelfIdentity
       $c=Get-One 'char';$m=Get-One 'map'
       if($c.live.Count -gt 1 -or $m.live.Count -gt 1){throw 'DUPLICATE_PROCESS'}
       $receipt.char_command_line='"'+$exe.char+'"'
