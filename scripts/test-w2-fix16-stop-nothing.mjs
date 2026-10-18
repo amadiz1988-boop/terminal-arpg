@@ -254,7 +254,7 @@ test('fix18 (1): 重啟後尚未收到該角色的 Native 推送（伺服器已�
   try {
     const out = await h.stop();
     assert.equal(out.payload?.admission, undefined, JSON.stringify(out.payload));
-    assert.notEqual(out.payload?.code, 'nothing_to_stop');
+    assert.notEqual(out.admissionVerdict, 'refused');
     assert.equal(h.markerWritten(), true, '推送之前一律走原流程（寫取消標記、結果未定）');
   } finally { h.done(); }
 });
