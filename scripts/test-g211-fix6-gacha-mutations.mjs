@@ -16,7 +16,7 @@ const mutations = [
   ['no-scope-abort', app, 'function abortLiveScope(renew = false) { liveScope.abort();', 'function abortLiveScope(renew = false) {'],
   ['revive-disposed-scope', app, 'if (renew) liveScope = new AbortController();', 'liveScope = new AbortController();'],
   ['revive-disposed-query', app, 'if (!currentLiveScope(captureLiveScope()) || busy || !client.pending', 'if (busy || !client.pending'],
-  ['bfcache-scope-stays-dead', app, "addEventListener('pageshow', event => { if (event.persisted && liveScope.signal.aborted) liveScope = new AbortController(); });", ''],
+  ['bfcache-scope-stays-dead', app, "  liveScope = new AbortController();\n  if (!pools", "  if (!pools"],
   ['post-after-disposal', app, '  if (!currentLiveScope(scope)) return outcome;\n  busy = true;', '  busy = true;'],
   ['lost-arrival-recovery', hub, "if (generation !== arrival && onHub() === true && entry?.onHub !== true) recovery = 'error';", ''],
   ['late-exact-projection', app, '{terminalOnly: late}', '{terminalOnly: false}'],

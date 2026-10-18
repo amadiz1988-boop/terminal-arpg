@@ -434,7 +434,7 @@ function noticeHarness(entry, machineIndex = 0) {
   const root = node('main'), client = { pending: null };
   const part = (start, end) => appSource.slice(appSource.indexOf(start), appSource.indexOf(end, appSource.indexOf(start)));
   const page = runInNewContext(`(() => {
-    let liveEntry = entry, transactionMessage = '', busy = false, showNotice = false;
+    let liveEntry = entry, transactionMessage = '', busy = false, showNotice = false, catalogReadFailed = false;
     let selectedRedeem = 'storage:3', redeemAmount = 1;
     const gachaHub = { onHub: () => liveEntry ? liveEntry.onHub === true : null, recovery: () => null };
     ${part('const closedReason =', 'const save =')}

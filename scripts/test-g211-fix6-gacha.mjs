@@ -30,7 +30,7 @@ function rig({status = 'QUEUED', reasonCode = null} = {}) {
   const ctx = {AbortController, waitPastDeadline, readJson, commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT,
     commandResults: () => bus, globalThis: {StateDelta: c.StateDelta}, LIVE: true, client, liveEntry: entry, servicePush: null,
     busy: false, revealOpen: false, transactionMessage: '', redeemSnapshot: null, page: 'gacha',
-    pools: {machines: {refine: {label: '精鍊', prizes: []}}}, cardCatalog: null,
+    pools: {machines: {refine: {label: '精鍊', prizes: []}}}, gods: {}, exchange: {}, cardCatalog: {},
     renderPages() {renderings.push(ctx.transactionMessage);}, wallet() {}, loadGachaPage: () => ctx.refreshEntry(),
     canRetryPending: () => true, canTransact: () => true,
     connectServicePush: opts => {ctx.pushOptions = opts; return {stop() {ctx.stops = (ctx.stops || 0) + 1;}};},

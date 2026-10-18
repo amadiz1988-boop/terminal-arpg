@@ -106,7 +106,7 @@ test('initial GET error and manual reread do not need a known map; concurrent re
 
 test('timed-out old body cannot overwrite successful manual recovery', async () => {
   const old = deferred(); let count = 0;
-  const h = rig({request: () => ++count === 1 ? Promise.resolve({ok: true, status: 200, json: () => old.promise}) : Promise.resolve(reply({charId: 7, accountId: 8, onHub: true, available: true, recovered: true}))});
+  const h = rig({request: url => ++count === 1 ? Promise.resolve({ok: true, status: 200, json: () => old.promise}) : Promise.resolve(reply(url === '/api/kafra' ? {charId: 7, accountId: 8, consistent: true} : {charId: 7, accountId: 8, onHub: true, available: true, recovered: true}))});
   h.ctx.gachaHub.pushed('g8l_hub'); await flush(); h.timer.fire(); await flush();
   const button = h.retryButton(); assert.ok(button); await button.onclick(); assert.equal(h.ctx.liveEntry.recovered, true);
   old.resolve({charId: 7, accountId: 8, onHub: true, recovered: false}); await flush();
@@ -191,6 +191,7 @@ function bootstrapRig(request) {
   h.ctx.params = new URLSearchParams(); h.ctx.tick = () => {h.ticks = (h.ticks || 0) + 1;};
   h.ctx.window.roAssetResolver = {load: () => new Promise(() => {})};
   h.ctx.$ = () => ({replaceChildren(...nodes) {h.pageNodes = nodes;}});
+  h.ctx.renderPages = () => h.ctx.pendingControls({append(...nodes) {h.pageNodes = nodes;}});
   runInNewContext(slice('const unavailablePage =', '// ---------- World Tree music'), h.ctx);
   return h;
 }
