@@ -1,16 +1,19 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet('setup', 'start', 'stop', 'restart', 'health', 'probe', 'guard', 'inventory', 'clear-stale-lock')]
+  [ValidateSet('setup', 'start', 'stop', 'restart', 'health', 'probe', 'guard', 'inventory', 'clear-stale-lock', 'itemdb-identity')]
   [string]$Action,
   [string]$DatabaseRootPassword = $env:RO_DB_ROOT_PASSWORD,
-  [switch]$StopDatabase
+  [switch]$StopDatabase,
+  [switch]$ReinitializeSlot,
+  [string]$Reason,
+  [string]$ApprovedBy
 )
 
 $ErrorActionPreference = 'Stop'
 $scriptRoot = $PSScriptRoot
 $projectRoot = (Resolve-Path (Join-Path $scriptRoot '..\..')).Path
-$config = Invoke-Expression (Get-Content (Join-Path $scriptRoot 'stack.config.psd1') -Raw)
+$config = Import-PowerShellDataFile -LiteralPath (Join-Path $scriptRoot 'stack.config.psd1')
 $runtimeRoot = Join-Path $projectRoot '.local\ro-stack'
 $rathenaRoot = Join-Path $runtimeRoot 'rathena'
 $openkoreRoot = Join-Path $runtimeRoot 'openkore'
@@ -18,6 +21,18 @@ $logsRoot = Join-Path $runtimeRoot 'logs'
 $statePath = Join-Path $runtimeRoot 'state.json'
 $secretsPath = Join-Path $runtimeRoot 'secrets.json'
 $lockPath = Join-Path $runtimeRoot 'lifecycle.lock'
+$resultPath = Join-Path $runtimeRoot 'ro-stack-result.json'
+
+# G8L-211 I-41 item_db guard (design 3.4). The libraries only define functions; they load for the actions that use them, so
+# read-only actions such as clear-stale-lock keep working from a lone ro-stack.ps1 copy.
+if ($Action -in @('start', 'stop', 'restart', 'setup', 'itemdb-identity')) {
+  . (Join-Path $scriptRoot 'io-failure.lib.ps1')
+}
+if ($Action -in @('start', 'restart', 'setup', 'itemdb-identity')) {
+  . (Join-Path $scriptRoot 'itemdb-guard.lib.ps1')
+}
+$script:StackRunId = [guid]::NewGuid().ToString('N')
+$script:StackWarnings = [Collections.Generic.List[string]]::new()
 
 function Find-MariaDbClient {
   $candidate = Get-ChildItem 'C:\Program Files\MariaDB *\bin\mariadb.exe' -ErrorAction SilentlyContinue |
@@ -59,12 +74,17 @@ function Invoke-MariaDb {
     [Parameter(Mandatory = $true)][string]$Sql,
     [string]$Database
   )
+  # Design 2.0.5: only the port frozen at the setup gate is ever used; a config that moved afterwards stops here with 0 statements.
+  $target = $script:SetupTarget
+  if ($null -eq $target) { throw 'SETUP_TARGET_MISSING' }
+  if ([int]$config.MariaDbPort -ne [int]$target.MariaDbPort) { throw 'SETUP_TARGET_CHANGED' }
   $client = Find-MariaDbClient
   $previousPassword = $env:MYSQL_PWD
   $env:MYSQL_PWD = $Password
   try {
-    $arguments = @('--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', [string]$config.MariaDbPort, '-u', 'root', '-N', '-e', $Sql)
-    if ($Database) { $arguments = @('--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', [string]$config.MariaDbPort, '-u', 'root', '-N', $Database, '-e', $Sql) }
+    # --no-defaults keeps option files from changing the connection target.
+    $arguments = @('--no-defaults', '--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', [string]$target.MariaDbPort, '-u', 'root', '-N', '-e', $Sql)
+    if ($Database) { $arguments = @('--no-defaults', '--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', [string]$target.MariaDbPort, '-u', 'root', '-N', $Database, '-e', $Sql) }
     & $client @arguments
     if ($LASTEXITCODE -ne 0) { throw "MariaDB command failed with exit code $LASTEXITCODE." }
   } finally {
@@ -91,15 +111,18 @@ function Checkout-PinnedRepository {
 
 function Expand-Template {
   param([string]$TemplateName, [string]$Destination, [object]$Secrets)
+  # Targets come from the snapshot frozen at the setup gate (design 2.0.5), never from the live config.
+  $target = $script:SetupTarget
+  if ($null -eq $target) { throw 'SETUP_TARGET_MISSING' }
   $content = Get-Content (Join-Path $scriptRoot "templates\$TemplateName") -Raw
-  $content = $content.Replace('{{DB_PORT}}', [string]$config.MariaDbPort)
-  $content = $content.Replace('{{LOGIN_PORT}}', [string]$config.LoginPort)
-  $content = $content.Replace('{{CHARACTER_PORT}}', [string]$config.CharacterPort)
-  $content = $content.Replace('{{MAP_PORT}}', [string]$config.MapPort)
-  $content = $content.Replace('{{DB_USER}}', [string]$config.DatabaseUser)
+  $content = $content.Replace('{{DB_PORT}}', [string]$target.MariaDbPort)
+  $content = $content.Replace('{{LOGIN_PORT}}', [string]$target.LoginPort)
+  $content = $content.Replace('{{CHARACTER_PORT}}', [string]$target.CharacterPort)
+  $content = $content.Replace('{{MAP_PORT}}', [string]$target.MapPort)
+  $content = $content.Replace('{{DB_USER}}', [string]$target.DatabaseUser)
   $content = $content.Replace('{{DB_PASSWORD}}', [string]$Secrets.databasePassword)
-  $content = $content.Replace('{{MAIN_DATABASE}}', [string]$config.MainDatabase)
-  $content = $content.Replace('{{LOG_DATABASE}}', [string]$config.LogDatabase)
+  $content = $content.Replace('{{MAIN_DATABASE}}', [string]$target.MainDatabase)
+  $content = $content.Replace('{{LOG_DATABASE}}', [string]$target.LogDatabase)
   $content = $content.Replace('{{INTER_USER}}', [string]$Secrets.interServerUser)
   $content = $content.Replace('{{INTER_PASSWORD}}', [string]$Secrets.interServerPassword)
   [IO.File]::WriteAllText($Destination, $content, [Text.UTF8Encoding]::new($false))
@@ -158,6 +181,24 @@ function Stop-TrackedProcesses {
   $ordered += @($entries | Where-Object { $_.name -notin $shutdownOrder })
   foreach ($entry in $ordered) {
     $process = Get-TrackedProcess $entry ([long]$state.startedAt)
+    # G8L-211 I-41 (design 3.4): a map whose item_db verdict never passed (itemdb_ok=false) may have loaded dummy items; it is
+    # force-stopped, never given the graceful shutdown that saves characters. Older records without the field stay graceful.
+    if ($process -and $entry.name -eq 'map' -and $entry.itemdb_ok -eq $false) {
+      Stop-Process -Id $process.Id -Force
+      $deadline = [DateTime]::UtcNow.AddSeconds(10)
+      while ([DateTime]::UtcNow -lt $deadline) {
+        if (-not (Get-Process -Id $process.Id -ErrorAction SilentlyContinue)) { break }
+        Start-Sleep -Milliseconds 200
+      }
+      if (Get-Process -Id $process.Id -ErrorAction SilentlyContinue) {
+        throw ('FORCED_STOP_TIMEOUT name={0} pid={1}' -f $entry.name, $process.Id)
+      }
+      if ($config.MapPort -and @(Get-NetTCPConnection -State Listen -LocalPort $config.MapPort -ErrorAction SilentlyContinue).Count -ne 0) {
+        throw ('FORCED_STOP_PORT_OCCUPIED name={0} port={1}' -f $entry.name, $config.MapPort)
+      }
+      Write-Host ('FORCED_STOP_CONFIRMED name={0} pid={1} port={2} reason=itemdb_not_validated' -f $entry.name, $process.Id, $config.MapPort)
+      continue
+    }
     if ($process) {
       $helper = Join-Path $scriptRoot 'graceful-console-signal.ps1'
       if (-not (Test-Path -LiteralPath $helper)) { throw 'GRACEFUL_SHUTDOWN_HELPER_MISSING' }
@@ -270,6 +311,20 @@ function Enter-LifecycleLock {
   param([Parameter(Mandatory = $true)][string]$Mode)
   New-Item -ItemType Directory -Force -Path $runtimeRoot | Out-Null
   if (Test-Path $lockPath) {
+    # G8L-211 I-41 (design 3.4): restart-map and the item_db guard writers hold this file open (FileShare None). A held file is
+    # never removed or rewritten here. A file that vanished after Test-Path counts as no lock; anything else is a busy lock.
+    $probe = $null
+    try {
+      $probe = [IO.File]::Open($lockPath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+    } catch {
+      # One plain catch plus the classifier: sibling typed catch clauses mis-match under Windows PowerShell 5.1 (io-failure.lib.ps1).
+      if ((Get-IoFailureKind $_).kind -cne 'NOTFOUND') {
+        Write-Host 'LIFECYCLE_BUSY reason=held_by_handle'
+        exit 3
+      }
+    } finally {
+      if ($probe) { $probe.Dispose() }
+    }
     $existing = $null
     try { $existing = Get-Content $lockPath -Raw | ConvertFrom-Json } catch {}
     $ownerAlive = $false
@@ -282,11 +337,20 @@ function Enter-LifecycleLock {
     }
     Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue
   }
-  [pscustomobject]@{
-    mode      = $Mode
-    pid       = $PID
-    startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-  } | ConvertTo-Json | Set-Content -LiteralPath $lockPath -Encoding utf8
+  try {
+    [pscustomobject]@{
+      mode      = $Mode
+      pid       = $PID
+      startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    } | ConvertTo-Json | Set-Content -LiteralPath $lockPath -Encoding utf8
+  } catch {
+    # The file was taken between the check and the write (a sharing violation or another IO error): the lock is busy.
+    if ((Get-IoFailureKind $_).kind -cin @('SHARING', 'IO')) {
+      Write-Host 'LIFECYCLE_BUSY reason=held_by_handle'
+      exit 3
+    }
+    throw
+  }
 }
 
 function Exit-LifecycleLock {
@@ -357,13 +421,150 @@ function Wait-StackStopped {
   return ((-not (Test-Path $statePath)) -and $portsFree)
 }
 
+function Write-StackState {
+  param([object[]]$Processes, [long]$StartedAt)
+  [pscustomobject]@{ startedAt=$StartedAt; processes=$Processes } |
+    ConvertTo-Json -Depth 4 | ForEach-Object { [IO.File]::WriteAllText($statePath, $_, [Text.UTF8Encoding]::new($false)) }
+}
+
+# ro-stack-result.json: the outcome of the last start/restart. It belongs to ro-stack (every slot), not to the guard state, and
+# demo-watchdog reads it. Written through a pending file so a reader never sees half a document.
+function Write-StackResult {
+  param([Parameter(Mandatory = $true)][ValidateSet('OK', 'REFUSED_ITEMDB', 'FAILED')][string]$Outcome, [string]$Code, [string]$Key)
+  try {
+    $document = [ordered]@{
+      run_id   = $script:StackRunId
+      action   = $Action
+      utc      = [DateTimeOffset]::UtcNow.ToString('o')
+      outcome  = $Outcome
+      code     = $Code
+      key      = $Key
+      warnings = @($script:StackWarnings)
+    }
+    New-Item -ItemType Directory -Force -Path $runtimeRoot | Out-Null
+    $pending = $resultPath + '.pending'
+    [IO.File]::WriteAllText($pending, ($document | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+    Move-Item -LiteralPath $pending -Destination $resultPath -Force
+  } catch {
+    Write-Host ('RO_STACK_RESULT_WRITE_FAILED {0}' -f $_.Exception.Message)
+  }
+}
+
+# item_db refusals are the errors the guard throws (MAP_ITEMDB_*, ITEMDB_*, MAP_LAUNCH_*); anything else stays an ordinary failure.
+function Get-StackItemDbRefusal {
+  param($ErrorRecord)
+  $message = [string]$ErrorRecord.Exception.Message
+  if ($message -notmatch '^(MAP_ITEMDB_|ITEMDB_|MAP_LAUNCH_)') { return $null }
+  $data = $ErrorRecord.Exception.Data
+  if ($data.Contains('itemdb_warnings')) { foreach ($warning in @($data['itemdb_warnings'])) { $script:StackWarnings.Add([string]$warning) } }
+  $key = $null
+  if ($data.Contains('itemdb_key')) { $key = [string]$data['itemdb_key'] }
+  return [pscustomobject]@{ code = ($message -split ':|\|', 2)[0]; key = $key; message = $message }
+}
+
+function Get-StackErrorCode {
+  param($ErrorRecord)
+  $match = [regex]::Match([string]$ErrorRecord.Exception.Message, '^[A-Z][A-Z0-9_]{2,}')
+  if ($match.Success) { return $match.Value }
+  return 'ERROR'
+}
+
+# G8L-211 I-41 (design 2.0.5, 3.8): the setup gate. Nothing below runs before Assert-SetupAllowed passes, and every DB, service and
+# port value setup uses afterwards comes from the snapshot it freezes. A refusal writes nothing and starts no git, build, SQL or service.
+function Get-SetupReinitHashes {
+  $exeSha = 'ABSENT'
+  $exePath = Join-Path $rathenaRoot 'map-server.exe'
+  if ([IO.File]::Exists($exePath)) { $exeSha = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash }
+  $chainSha = 'UNAVAILABLE'
+  try { $chainSha = [string](Get-MapItemDbChain -RathenaRoot $rathenaRoot).chain_sha256 } catch { $chainSha = 'UNAVAILABLE:' + $_.Exception.GetType().Name }
+  $guardSha = 'UNAVAILABLE'
+  try { $guardSha = [string](Get-MapItemDbGuardConf -RathenaRoot $rathenaRoot).guard_conf_sha256 } catch { $guardSha = 'UNAVAILABLE:' + $_.Exception.GetType().Name }
+  return [pscustomobject]@{ exe_sha256 = $exeSha; chain_sha256 = $chainSha; guard_conf_sha256 = $guardSha }
+}
+
+function Test-SetupMapRunning {
+  if (Test-Path $statePath) {
+    $recorded = Get-Content $statePath -Raw | ConvertFrom-Json
+    foreach ($entry in @($recorded.processes | Where-Object { $_.name -eq 'map' })) {
+      if (Get-TrackedProcess $entry ([long]$recorded.startedAt)) { return $true }
+    }
+  }
+  return [bool](Test-TcpPort ([int]$script:SetupTarget.MapPort))
+}
+
 function Setup-Stack {
+  $script:SetupTarget = New-SetupTargetSnapshot -Config $config
+  try {
+    Assert-SetupAllowed -Snapshot $script:SetupTarget -ProjectRoot $projectRoot -RathenaRoot $rathenaRoot -TemplateRoot (Join-Path $scriptRoot 'templates') | Out-Null
+  } catch {
+    if ($_.Exception.Message -like 'SETUP_REFUSED_PRODUCTION*') {
+      Write-Host $_.Exception.Message
+      exit 5
+    }
+    throw
+  }
+  # Allowed (ISOLATED or DEV). A slot that opted in to the guard (policy protected_slot) is only ever rebuilt on purpose.
+  $optIn = Get-SlotOptInPolicy $runtimeRoot
+  $protectedSlot = [bool]($optIn -and $optIn.protected_slot -eq $true)
+  if ($protectedSlot -and -not $ReinitializeSlot) {
+    Write-Host ('SETUP_REFUSED_PROTECTED_SLOT root={0} db_port={1}' -f $projectRoot, $script:SetupTarget.MariaDbPort)
+    exit 5
+  }
+  if ($protectedSlot -and ([string]::IsNullOrWhiteSpace($Reason) -or [string]::IsNullOrWhiteSpace($ApprovedBy))) {
+    Write-Host ('SETUP_REFUSED_PROTECTED_SLOT reason=reinit_needs_reason_and_approver root={0} db_port={1}' -f $projectRoot, $script:SetupTarget.MariaDbPort)
+    exit 5
+  }
   if ([string]::IsNullOrWhiteSpace($DatabaseRootPassword)) {
     throw 'Set RO_DB_ROOT_PASSWORD before running setup.'
   }
-  $service = Get-Service -Name $config.MariaDbService -ErrorAction SilentlyContinue
-  if (-not $service) { throw "Dedicated MariaDB service $($config.MariaDbService) was not found." }
-  if ($service.Status -ne 'Running') { Start-Service $config.MariaDbService }
+  if (-not $protectedSlot) {
+    Invoke-SetupSteps
+    return
+  }
+  # -ReinitializeSlot on a protected isolated slot (3.8 step 4): both locks for the whole run, the map must be down, and the
+  # exe / item_db chain / N1 configuration hashes are audited before and after. No registration or pending is written.
+  $lifecycleHandle = $null
+  $guardHandle = $null
+  $lockExisted = [IO.File]::Exists($lockPath)
+  try {
+    try {
+      $lifecycleHandle = Enter-MapLifecycleLock -Runtime $runtimeRoot
+      $guardHandle = Enter-ItemDbGuardExclusive -Runtime $runtimeRoot
+    } catch {
+      Write-Host $_.Exception.Message
+      exit 3
+    }
+    if (Test-SetupMapRunning) {
+      Write-Host ('SETUP_MAP_RUNNING port={0}' -f $script:SetupTarget.MapPort)
+      exit 5
+    }
+    $begin = Get-SetupReinitHashes
+    Write-MapItemDbAudit -Runtime $runtimeRoot -Action 'SETUP_REINIT_BEGIN' -Key '' -Data @{
+      reason = $Reason; approved_by = $ApprovedBy; exe_sha256 = $begin.exe_sha256; chain_sha256 = $begin.chain_sha256; guard_conf_sha256 = $begin.guard_conf_sha256
+    } | Out-Null
+    $completed = $false
+    try {
+      Invoke-SetupSteps
+      $completed = $true
+    } finally {
+      $end = Get-SetupReinitHashes
+      Write-MapItemDbAudit -Runtime $runtimeRoot -Action 'SETUP_REINIT_END' -Key '' -Data @{
+        reason = $Reason; approved_by = $ApprovedBy; completed = $completed; exe_sha256 = $end.exe_sha256; chain_sha256 = $end.chain_sha256; guard_conf_sha256 = $end.guard_conf_sha256
+      } | Out-Null
+    }
+  } finally {
+    Exit-ItemDbGuard -Handle $guardHandle
+    Exit-MapLifecycleLock -Handle $lifecycleHandle
+    # The lock file only exists because this run created it; never delete one another process owns.
+    if ($lifecycleHandle -and -not $lockExisted) { Remove-Item -LiteralPath $lockPath -Force -ErrorAction SilentlyContinue }
+  }
+}
+
+function Invoke-SetupSteps {
+  $target = $script:SetupTarget
+  $service = Get-Service -Name $target.MariaDbService -ErrorAction SilentlyContinue
+  if (-not $service) { throw "Dedicated MariaDB service $($target.MariaDbService) was not found." }
+  if ($service.Status -ne 'Running') { Start-Service $target.MariaDbService }
   New-Item -ItemType Directory -Force -Path $runtimeRoot, $logsRoot | Out-Null
 
   Checkout-PinnedRepository $config.RAthenaRepository $config.RAthenaCommit $rathenaRoot
@@ -512,72 +713,79 @@ function Setup-Stack {
     Add-Content -LiteralPath $customScripts -Value "`r`n$crusaderNpcEntry" -Encoding utf8
   }
   $dbPassword = [string]$secrets.databasePassword
-  $createSql = "CREATE DATABASE IF NOT EXISTS $($config.MainDatabase) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; " +
-    "CREATE DATABASE IF NOT EXISTS $($config.LogDatabase) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; " +
-    "CREATE USER IF NOT EXISTS '$($config.DatabaseUser)'@'127.0.0.1' IDENTIFIED BY '$dbPassword'; " +
-    "ALTER USER '$($config.DatabaseUser)'@'127.0.0.1' IDENTIFIED BY '$dbPassword'; " +
-    "GRANT ALL PRIVILEGES ON $($config.MainDatabase).* TO '$($config.DatabaseUser)'@'127.0.0.1'; " +
-    "GRANT ALL PRIVILEGES ON $($config.LogDatabase).* TO '$($config.DatabaseUser)'@'127.0.0.1'; FLUSH PRIVILEGES;"
+  $createSql = "CREATE DATABASE IF NOT EXISTS $($target.MainDatabase) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; " +
+    "CREATE DATABASE IF NOT EXISTS $($target.LogDatabase) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; " +
+    "CREATE USER IF NOT EXISTS '$($target.DatabaseUser)'@'127.0.0.1' IDENTIFIED BY '$dbPassword'; " +
+    "ALTER USER '$($target.DatabaseUser)'@'127.0.0.1' IDENTIFIED BY '$dbPassword'; " +
+    "GRANT ALL PRIVILEGES ON $($target.MainDatabase).* TO '$($target.DatabaseUser)'@'127.0.0.1'; " +
+    "GRANT ALL PRIVILEGES ON $($target.LogDatabase).* TO '$($target.DatabaseUser)'@'127.0.0.1'; FLUSH PRIVILEGES;"
   Invoke-MariaDb $DatabaseRootPassword $createSql
 
-  $mainTables = Invoke-MariaDb $DatabaseRootPassword "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$($config.MainDatabase)';"
+  $mainTables = Invoke-MariaDb $DatabaseRootPassword "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$($target.MainDatabase)';"
   if ([int]$mainTables -eq 0) {
     $sqlRoot = (Join-Path $rathenaRoot 'sql-files').Replace('\', '/')
-    Invoke-MariaDb $DatabaseRootPassword "source $sqlRoot/main.sql" $config.MainDatabase
-    Invoke-MariaDb $DatabaseRootPassword "source $sqlRoot/web.sql" $config.MainDatabase
-    Invoke-MariaDb $DatabaseRootPassword "source $sqlRoot/roulette_default_data.sql" $config.MainDatabase
-    Invoke-MariaDb $DatabaseRootPassword "source $sqlRoot/logs.sql" $config.LogDatabase
+    Invoke-MariaDb $DatabaseRootPassword "source $sqlRoot/main.sql" $target.MainDatabase
+    Invoke-MariaDb $DatabaseRootPassword "source $sqlRoot/web.sql" $target.MainDatabase
+    Invoke-MariaDb $DatabaseRootPassword "source $sqlRoot/roulette_default_data.sql" $target.MainDatabase
+    Invoke-MariaDb $DatabaseRootPassword "source $sqlRoot/logs.sql" $target.LogDatabase
   }
   $persistentAgentMigration = (Join-Path $scriptRoot 'sql\001-persistent-agent.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentMigration" $target.MainDatabase
   $questRuntimeMigration = (Join-Path $scriptRoot 'sql\002-quest-runtime.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $questRuntimeMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $questRuntimeMigration" $target.MainDatabase
   $persistentAgentRestartMigration = (Join-Path $scriptRoot 'sql\003-persistent-agent-restart-ownership.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentRestartMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentRestartMigration" $target.MainDatabase
   $persistentAgentRolloutMigration = (Join-Path $scriptRoot 'sql\004-persistent-agent-rollout.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentRolloutMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentRolloutMigration" $target.MainDatabase
   $persistentLifeMigration = (Join-Path $scriptRoot 'sql\005-persistent-life.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $persistentLifeMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $persistentLifeMigration" $target.MainDatabase
   $persistentAgentLiveStatusMigration = (Join-Path $scriptRoot 'sql\006-persistent-agent-live-status.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentLiveStatusMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $persistentAgentLiveStatusMigration" $target.MainDatabase
   $m1SupplyLivePreflightMigration = (Join-Path $scriptRoot 'sql\012-m1-supply-live-preflight.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $m1SupplyLivePreflightMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $m1SupplyLivePreflightMigration" $target.MainDatabase
   $readModelMigration = (Join-Path $scriptRoot 'sql\007-persistent-agent-read-model.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $readModelMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $readModelMigration" $target.MainDatabase
   $npcDialogMigration = (Join-Path $scriptRoot 'sql\008-persistent-agent-npc-dialog.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $npcDialogMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $npcDialogMigration" $target.MainDatabase
   $serviceConfigMigration = (Join-Path $scriptRoot 'sql\009-persistent-agent-service-config.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $serviceConfigMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $serviceConfigMigration" $target.MainDatabase
   $opsControlPlaneMigration = (Join-Path $scriptRoot 'sql\010-ops-control-plane.sql').Replace('\', '/')
-  Invoke-MariaDb $DatabaseRootPassword "source $opsControlPlaneMigration" $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword "source $opsControlPlaneMigration" $target.MainDatabase
   $rolloutGlobalEnabled = if ($config.PersistentAgentEnabled) { 1 } else { 0 }
   $rolloutCourseAEnabled = if ($config.PersistentAgentEdenCourseAEnabled) { 1 } else { 0 }
   Invoke-MariaDb $DatabaseRootPassword (
     "UPDATE persistent_agent_rollout_policy SET global_enabled=$rolloutGlobalEnabled," +
     "eden_course_a_enabled=$rolloutCourseAEnabled,revision=revision+1 WHERE policy_id=1; " +
     "DELETE FROM persistent_agent_rollout_allowlist WHERE course_key='eden_course_a_v1';"
-  ) $config.MainDatabase
+  ) $target.MainDatabase
   foreach ($accountId in @($config.PersistentAgentAccountAllowlist)) {
     if ([uint32]$accountId -gt 0) {
-      Invoke-MariaDb $DatabaseRootPassword "INSERT INTO persistent_agent_rollout_allowlist (account_id,char_id,course_key,enabled) VALUES ($([uint32]$accountId),0,'eden_course_a_v1',1) ON DUPLICATE KEY UPDATE enabled=1;" $config.MainDatabase
+      Invoke-MariaDb $DatabaseRootPassword "INSERT INTO persistent_agent_rollout_allowlist (account_id,char_id,course_key,enabled) VALUES ($([uint32]$accountId),0,'eden_course_a_v1',1) ON DUPLICATE KEY UPDATE enabled=1;" $target.MainDatabase
     }
   }
   foreach ($charId in @($config.PersistentAgentCharacterAllowlist)) {
     if ([uint32]$charId -gt 0) {
-      Invoke-MariaDb $DatabaseRootPassword "INSERT INTO persistent_agent_rollout_allowlist (account_id,char_id,course_key,enabled) VALUES (0,$([uint32]$charId),'eden_course_a_v1',1) ON DUPLICATE KEY UPDATE enabled=1;" $config.MainDatabase
+      Invoke-MariaDb $DatabaseRootPassword "INSERT INTO persistent_agent_rollout_allowlist (account_id,char_id,course_key,enabled) VALUES (0,$([uint32]$charId),'eden_course_a_v1',1) ON DUPLICATE KEY UPDATE enabled=1;" $target.MainDatabase
     }
   }
   $interUser = [string]$secrets.interServerUser
   $interPassword = [string]$secrets.interServerPassword
   $internalSql = "INSERT INTO login (account_id,userid,user_pass,sex,email) VALUES (1,'$interUser','$interPassword','S','server@local.invalid') " +
     "ON DUPLICATE KEY UPDATE userid=VALUES(userid),user_pass=VALUES(user_pass),sex='S';"
-  Invoke-MariaDb $DatabaseRootPassword $internalSql $config.MainDatabase
+  Invoke-MariaDb $DatabaseRootPassword $internalSql $target.MainDatabase
   Write-Host "RO local stack setup completed. rAthena=$($config.RAthenaCommit) OpenKore=$($config.OpenKoreCommit)"
 }
 
 function Start-Stack {
   $guardOutput = & (Join-Path $scriptRoot 'runtime-guard.ps1') -Slot Production -Action Guard 2>&1
   if ($LASTEXITCODE -ne 0) { throw "SINGLE_RUNTIME_GUARD_BLOCKED: $guardOutput" }
+  # G8L-211 I-41 (design 0.2, 3.4): identity only decides how strict the guard is, never whether the map may start. Its
+  # warnings go to the output and to ro-stack-result.json; the item_db check below is what can refuse the map.
+  $slotIdentity = Resolve-MapSlotIdentity -RathenaRoot $rathenaRoot
+  foreach ($identityWarning in @($slotIdentity.warnings)) {
+    $script:StackWarnings.Add([string]$identityWarning)
+    Write-Host ('MAP_LAUNCH_IDENTITY_WARNING {0}' -f $identityWarning)
+  }
   if (-not (Test-Path (Join-Path $rathenaRoot 'login-server.exe'))) { throw 'Run setup first.' }
   $readiness = Get-StackReadiness
   if ($readiness.healthy) {
@@ -590,6 +798,8 @@ function Start-Stack {
   New-Item -ItemType Directory -Force -Path $logsRoot | Out-Null
   $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
   $processes = @()
+  $mapState = @{ entry = $null; startedAt = $null }
+  $guardedMap = $null
   try {
     foreach ($server in @(
       @{ name='login'; file='login-server.exe'; delay=2 },
@@ -721,7 +931,30 @@ function Start-Stack {
         $env:PERSISTENT_AGENT_HUNT_RELOCATION_ITEMS = (@($config.PersistentAgentHuntRelocationItems) -join ',')
       }
       try {
-        $process = Start-Process -FilePath $path -WorkingDirectory $rathenaRoot -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+        if ($server.name -eq 'map') {
+          # G8L-211 I-41 (design 3.3, 3.4): the map is created only by Invoke-MapGuardedLaunch. state.json lists it with
+          # itemdb_ok=false from the moment it exists and flips to true only after the item_db verdict passed. Own variable names:
+          # the guarded launch runs this block inside its own scope, where $path / $out / $err would mean other things.
+          $mapSpawnExe = $path
+          $mapSpawnOut = $out
+          $mapSpawnErr = $err
+          $guardedMap = Invoke-MapGuardedLaunch -Runtime $runtimeRoot -RathenaRoot $rathenaRoot -ExePath $mapSpawnExe -StdoutPath $mapSpawnOut -StderrPath $mapSpawnErr -ProjectRoot $projectRoot `
+            -Spawn { Start-Process -FilePath $mapSpawnExe -WorkingDirectory $rathenaRoot -WindowStyle Hidden -RedirectStandardOutput $mapSpawnOut -RedirectStandardError $mapSpawnErr -PassThru } `
+            -OnCreated {
+              param($child)
+              $mapState.entry = [pscustomobject]@{ name='map'; id=$child.Id; path=$mapSpawnExe; stdout=$mapSpawnOut; stderr=$mapSpawnErr; itemdb_ok=$false }
+              $mapState.startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+              Write-StackState -Processes (@($processes) + $mapState.entry) -StartedAt $mapState.startedAt
+            } `
+            -OnValidated {
+              param($child)
+              $mapState.entry.itemdb_ok = $true
+              Write-StackState -Processes (@($processes) + $mapState.entry) -StartedAt $mapState.startedAt
+            }
+          $process = $guardedMap.process
+        } else {
+          $process = Start-Process -FilePath $path -WorkingDirectory $rathenaRoot -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+        }
       } finally {
         if ($server.name -eq 'map') {
           if ($null -eq $previousAgentEnabled) { Remove-Item Env:PERSISTENT_AGENT_ENABLED -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_ENABLED = $previousAgentEnabled }
@@ -785,9 +1018,15 @@ function Start-Stack {
           if ($null -eq $previousAgentHuntRelocationItems) { Remove-Item Env:PERSISTENT_AGENT_HUNT_RELOCATION_ITEMS -ErrorAction SilentlyContinue } else { $env:PERSISTENT_AGENT_HUNT_RELOCATION_ITEMS = $previousAgentHuntRelocationItems }
         }
       }
-      $processes += [pscustomobject]@{ name=$server.name; id=$process.Id; path=$path; stdout=$out; stderr=$err }
-      [pscustomobject]@{ startedAt=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); processes=$processes } |
-        ConvertTo-Json -Depth 4 | ForEach-Object { [IO.File]::WriteAllText($statePath, $_, [Text.UTF8Encoding]::new($false)) }
+      $guardedMapTracked = ($server.name -eq 'map' -and $null -ne $mapState.entry)
+      if ($guardedMapTracked) {
+        # Keep the map's startedAt from the moment it was created: the verdict wait must not make login/char look older than 10 s.
+        $processes += $mapState.entry
+        Write-StackState -Processes $processes -StartedAt $mapState.startedAt
+      } else {
+        $processes += [pscustomobject]@{ name=$server.name; id=$process.Id; path=$path; stdout=$out; stderr=$err }
+        Write-StackState -Processes $processes -StartedAt ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())
+      }
       if ($server.delay -gt 0) { Start-Sleep -Seconds $server.delay }
     }
     foreach ($entry in $processes) {
@@ -798,6 +1037,30 @@ function Start-Stack {
     $map = $processes | Where-Object name -eq 'map'
     Wait-LogText $character.stdout 'Connected to login-server'
     Wait-LogText $map.stdout 'Successfully logged on to Char Server'
+    # The map is ready and no guard handle is held (design 3.3 fixed order): REGISTER promotion first, lastlaunch last.
+    # A failure here must not take down a map whose item_db verdict already passed; it is reported as a warning.
+    if ($guardedMap) {
+      try {
+        $creationTicks = [long]0
+        if ($guardedMap.slot.protected) {
+          $cim = Get-CimInstance Win32_Process -Filter ('ProcessId={0}' -f $guardedMap.process.Id) -ErrorAction SilentlyContinue
+          if ($cim -and $cim.CreationDate) { $creationTicks = ([datetime]$cim.CreationDate).ToUniversalTime().Ticks }
+        }
+        $completion = Complete-MapGuardedLaunch -Launch $guardedMap -Runtime $runtimeRoot -RathenaRoot $rathenaRoot -ExePath $mapSpawnExe -CreationTicks $creationTicks
+        if ($completion.promotion -and -not $completion.promotion.promoted) {
+          $script:StackWarnings.Add([string]$completion.promotion.code)
+          Write-Host ('MAP_LAUNCH_PROMOTION {0}' -f $completion.promotion.code)
+        }
+        if ($completion.lastlaunch_error) {
+          $script:StackWarnings.Add([string]$completion.lastlaunch_error)
+          Write-Host ('MAP_LAUNCH_WARNING {0}' -f $completion.lastlaunch_error)
+        }
+      } catch {
+        $script:StackWarnings.Add('ITEMDB_COMPLETE_FAILED:' + $_.Exception.Message)
+        Write-Host ('MAP_LAUNCH_WARNING ITEMDB_COMPLETE_FAILED:{0}' -f $_.Exception.Message)
+      }
+      foreach ($launchWarning in @($guardedMap.warnings)) { $script:StackWarnings.Add([string]$launchWarning) }
+    }
   } catch {
     Stop-TrackedProcesses
     throw
@@ -874,7 +1137,25 @@ switch ($Action) {
   'setup' { Setup-Stack }
   'start' {
     Enter-LifecycleLock 'STARTING'
-    try { Start-Stack } finally { Exit-LifecycleLock }
+    $itemDbRefusal = $null
+    try {
+      try {
+        Start-Stack
+        Write-StackResult 'OK'
+      } catch {
+        # G8L-211 I-41 (design 3.4): only item_db refusals are turned into exit code 42; every other failure keeps its error.
+        $itemDbRefusal = Get-StackItemDbRefusal $_
+        if ($null -eq $itemDbRefusal) {
+          Write-StackResult 'FAILED' (Get-StackErrorCode $_)
+          throw
+        }
+        Write-StackResult 'REFUSED_ITEMDB' $itemDbRefusal.code $itemDbRefusal.key
+        Write-Host ('MAP_LAUNCH_REFUSED_ITEMDB code={0}' -f $itemDbRefusal.code)
+        Write-Host ('MAP_LAUNCH_REFUSED_DETAIL {0}' -f $itemDbRefusal.message)
+      }
+    } finally { Exit-LifecycleLock }
+    # exit stays outside finally: the lock is released before the process ends with 42.
+    if ($itemDbRefusal) { exit 42 }
   }
   'stop' {
     Enter-LifecycleLock 'STOPPING'
@@ -899,19 +1180,41 @@ switch ($Action) {
   }
   'restart' {
     Enter-LifecycleLock 'RESTARTING'
+    $itemDbRefusal = $null
     try {
-      if (Test-Path $statePath) {
-        Stop-TrackedProcesses
-        if (-not (Wait-StackStopped)) { Write-Host 'RESTART_FAILED reason=stop_timeout'; exit 1 }
-      }
-      Start-Stack
-      if ((Get-StackReadiness).healthy) {
-        Write-Host 'RESTART_SUCCESS'
-      } else {
-        Write-Host 'RESTART_FAILED reason=health_gate'
-        exit 1
+      try {
+        if (Test-Path $statePath) {
+          Stop-TrackedProcesses
+          if (-not (Wait-StackStopped)) { Write-Host 'RESTART_FAILED reason=stop_timeout'; Write-StackResult 'FAILED' 'RESTART_STOP_TIMEOUT'; exit 1 }
+        }
+        Start-Stack
+        if ((Get-StackReadiness).healthy) {
+          Write-Host 'RESTART_SUCCESS'
+          Write-StackResult 'OK'
+        } else {
+          Write-Host 'RESTART_FAILED reason=health_gate'
+          Write-StackResult 'FAILED' 'RESTART_HEALTH_GATE'
+          exit 1
+        }
+      } catch {
+        $itemDbRefusal = Get-StackItemDbRefusal $_
+        if ($null -eq $itemDbRefusal) {
+          Write-StackResult 'FAILED' (Get-StackErrorCode $_)
+          throw
+        }
+        Write-StackResult 'REFUSED_ITEMDB' $itemDbRefusal.code $itemDbRefusal.key
+        Write-Host ('MAP_LAUNCH_REFUSED_ITEMDB code={0}' -f $itemDbRefusal.code)
+        Write-Host ('MAP_LAUNCH_REFUSED_DETAIL {0}' -f $itemDbRefusal.message)
       }
     } finally { Exit-LifecycleLock }
+    if ($itemDbRefusal) { exit 42 }
+  }
+  'itemdb-identity' {
+    # Read-only (design 3.3 / T36): no lock, no file, no DB. Exit 0 only for STRICT/PRODUCTION, 2 for every other identity.
+    $slotIdentity = Resolve-MapSlotIdentity -RathenaRoot $rathenaRoot
+    Write-Output (Format-SlotIdentity -Identity $slotIdentity)
+    if ($slotIdentity.mode -eq 'STRICT' -and $slotIdentity.reason -eq 'PRODUCTION') { exit 0 }
+    exit 2
   }
   'clear-stale-lock' { Clear-StaleLifecycleLock }
   'health' { Get-Health }

@@ -73,6 +73,13 @@ function Start-Process {
   $script:observed = $raw | ConvertFrom-Json
   return [pscustomobject]@{ Id = 1 }
 }
+# G8L-211 I-41: the launcher now creates the map through Invoke-MapGuardedLaunch. This stand-in runs only the -Spawn block (the real
+# child environment inheritance this test is about) and returns the shape the launcher reads; the guard itself is covered by
+# test-itemdb-guard-ro-stack.ps1.
+function Invoke-MapGuardedLaunch {
+  param([scriptblock]$Spawn, $Runtime, $RathenaRoot, $ExePath, $StdoutPath, $StderrPath, $ProjectRoot, [scriptblock]$OnCreated, [scriptblock]$OnValidated)
+  return [pscustomobject]@{ process = (& $Spawn) }
+}
 $priorRefine = [Environment]::GetEnvironmentVariable('PERSISTENT_AGENT_REFINE_NPCS', 'Process')
 try {
   foreach ($case in @('unset','inherited','start-failure','missing-key','empty-list')) {

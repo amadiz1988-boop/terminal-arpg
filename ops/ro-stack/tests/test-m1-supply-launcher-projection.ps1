@@ -3,7 +3,7 @@ $launcher = Join-Path (Split-Path -Parent $PSScriptRoot) 'ro-stack.ps1'
 $source = [IO.File]::ReadAllText($launcher).Replace("`r`n", "`n")
 $patterns = @(
   '(?m)^  \$m1SupplyLivePreflightMigration = .*\n',
-  '(?m)^  Invoke-MariaDb \$DatabaseRootPassword "source \$m1SupplyLivePreflightMigration" \$config.MainDatabase\n',
+  '(?m)^  Invoke-MariaDb \$DatabaseRootPassword "source \$m1SupplyLivePreflightMigration" \$target.MainDatabase\n',
   '(?m)^      \$previousAgentM1SupplyEnabled = \$env:PERSISTENT_AGENT_M1_SUPPLY_ENABLED\n',
   '(?m)^        if \(\$config.ContainsKey\(''PersistentAgentM1SupplyEnabled''\).*\n',
   '(?m)^        \$env:PERSISTENT_AGENT_M1_SUPPLY_ENABLED = .*\n',
