@@ -73,6 +73,7 @@ test('E9: the map start is delegated to restart-map start-map under the group lo
   assert.doesNotMatch(tool, /Start-ScheduledTask -TaskName \$MapTaskName/);
   assert.doesNotMatch(tool, /Get-MapReplacementByPath/);
   assert.match(tool, /function Assert-GroupSelfIdentity/);
+  assert.match(lib, /\$TimeoutMilliseconds=if\(\$Action -eq 'preflight'\)\{60000\}else\{\$ReadyTimeoutSeconds\*4000\+30000\}/, 'child wait bound changed (docs/g211/restart-group.md states 60 s / 4 x ReadyTimeoutSeconds + 30 s)');
   assert.doesNotMatch(lib, /2>\$errorPath|2>\$/, 'a 2> redirect of a native command throws NativeCommandError under ErrorActionPreference=Stop in Windows PowerShell 5.1');
   assert.equal((tool.match(/Assert-MapTask /g) ?? []).length, (tool.match(/Assert-MapTask [^\n]*-ExpectedContract V3/g) ?? []).length, 'every Assert-MapTask call in the tool requires the V3 contract');
   assert.match(lib, /function Invoke-RestartMapChild/);
