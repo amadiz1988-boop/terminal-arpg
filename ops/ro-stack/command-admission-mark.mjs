@@ -8,8 +8,9 @@ export const ADMISSION_REFUSED = 'refused';
 // A verified, empty durable lookup: the first copy of a marked resend was never stored.
 export const NO_STORED_COMMAND = Symbol('NO_STORED_COMMAND');
 
-// Verdicts are 'refused' or 'unknown'. A throw site that knows nothing was stored sets `error.admission` itself;
-// the admission wrapper stamps the cases it can judge (resend, durable lookup). Stamp a copy of shared results.
+// Verdicts are 'refused' or 'unknown'. Only a throw/reply site that can prove "the main command and every preceding side
+// effect are not written yet" sets `admission: 'refused'` itself; the admission wrapper downgrades it to 'unknown' once
+// the request has written, and judges a marked resend (durable lookup). Stamp a copy of shared results.
 export function stampAdmission(target, verdict) {
   if (target && typeof target === 'object') verdicts.set(target, verdict);
   return target;
@@ -18,12 +19,15 @@ export function admissionVerdict(target) {
   return (target && typeof target === 'object' ? verdicts.get(target) ?? target.admission : undefined) || undefined;
 }
 
-// Only at the HTTP edge of a command route. Default (no verdict): a definite 4xx answer is a refusal, exactly what the
-// browser used to infer from the status; any other failure is not claimed.
+// Only at the HTTP edge of a command route. Opt-in (W2 fix12): the field exists only where a site proved that the main
+// command and every preceding side effect were not written. No verdict adds nothing, whatever the status: a bare Error, a
+// catch-all, a request that already wrote, a resend that no durable lookup settled all stay "結果未定". A verdict of
+// 'unknown' also strips a claim that an earlier layer made. A body that carries a command is never a refusal.
 export function withAdmission(status, body, verdict) {
   if (!(status >= 400) || !body || typeof body !== 'object' || Array.isArray(body)) return body;
-  if (verdict === 'unknown') return body;
-  const refused = verdict === ADMISSION_REFUSED ||
-    (status < 500 && !body.command && body.code !== 'command_result_unknown');
-  return refused ? { ...body, admission: ADMISSION_REFUSED } : body;
+  const claimable = verdict === ADMISSION_REFUSED && !body.command && body.code !== 'command_result_unknown';
+  if (claimable) return { ...body, admission: ADMISSION_REFUSED };
+  if (verdict === undefined || !Object.hasOwn(body, 'admission')) return body;
+  const { admission: _claim, ...rest } = body;
+  return rest;
 }
