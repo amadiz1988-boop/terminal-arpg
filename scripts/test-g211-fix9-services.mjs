@@ -158,3 +158,52 @@ for(const mode of ['identity','token','inactive']) {
     }finally{client.detach();late.resolve(reply({}));await flush();globalThis.stateWriter=savedWriter;globalThis.StateDelta=savedBus;}
   });
 }
+
+async function bootstrapRig() {
+  const events=new Map(),elements=new Map(),scripts=[];let reads=0,connections=0,callbacks;
+  const client={raw:auctionSnapshot(),refresh:async()=>{reads++;},detach(){},pending:null};
+  const element=()=>({children:[],replaceChildren(){this.children=[];},append(...v){this.children.push(...v);}});
+  const context={CommandTracking:globalThis.CommandTracking,console,Event,setTimeout,clearTimeout,
+    createAuctionClient:()=>client,auctionProjection:x=>x,auctionResultLines:()=>[],stateFetch:async()=>reply({}),
+    connectServicePush:options=>{connections++;callbacks=options;return{stop(){}};},
+    fetch:async()=>reply({preferences:{}}),localStorage:storage(),location:{assign(){}},
+    document:{querySelector:key=>{if(!elements.has(key))elements.set(key,element());return elements.get(key);},createElement:element,body:{append:node=>scripts.push(node)}},
+    window:{addEventListener:(type,fn)=>{if(!events.has(type))events.set(type,[]);events.get(type).push(fn);},dispatchEvent(){}}};
+  const source=readFileSync(new URL('../ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
+  await runInNewContext(`(async()=>{${source}})()`,context);
+  return{get reads(){return reads;},get connections(){return connections;},scripts,
+    taken:()=>callbacks.onTaken(),event:(type,value={})=>{for(const fn of events.get(type)??[])fn(value);},close:()=>context.window.AUCTION_LIVE.close()};
+}
+test('auction bootstrap taken ownership cannot auto-continue through BFCache pageshow',async()=>{
+  const h=await bootstrapRig();try{h.taken();h.event('pagehide');h.event('pageshow',{persisted:true});await flush();
+    assert.equal(h.reads,1,'taken requires explicit continue here, never BFCache auto-entry');assert.equal(h.connections,1);assert.equal(h.scripts.length,1);
+  }finally{h.close();await flush();}
+});
+test('auction bootstrap genuine pagehide resumes once without duplicate app script',async()=>{
+  const h=await bootstrapRig();try{h.event('pagehide');h.event('pageshow',{persisted:true});h.event('pageshow',{persisted:true});await flush();
+    assert.equal(h.reads,2);assert.equal(h.connections,2);assert.equal(h.scripts.length,1);
+  }finally{h.close();await flush();}
+});
+for(const mode of ['identity','token','inactive'])test(`mail panel silent writer ${mode} suppresses real canceled load catch/finally`,async()=>{
+  const savedDocument=globalThis.document,savedWriter=globalThis.stateWriter,late=deferred(),replaceWriter=writerRig(mode);
+  class Element{constructor(){this.children=[];this.textContent='';}append(...nodes){this.children.push(...nodes);}replaceChildren(){this.children=[];}querySelector(selector){return this.children.find(n=>n.className===selector.slice(1))??null;}}
+  globalThis.document={createElement:()=>new Element()};const host=new Element();
+  const client=createAuctionClient({storage:storage(),fetcher:async()=>late.promise});let panel;
+  try{panel=createMailPanel({host,client});const work=panel.load();await flush();const children=host.children.slice(),status=host.querySelector('.mail-status').textContent;
+    replaceWriter();late.resolve(reply(auctionSnapshot()));await work;await flush();
+    assert.deepEqual(host.children,children,'mail load cancellation cannot redraw replacement writer');assert.equal(host.querySelector('.mail-status').textContent,status);
+  }finally{panel?.detach();late.resolve(reply(auctionSnapshot()));await flush();globalThis.document=savedDocument;globalThis.stateWriter=savedWriter;}
+});
+
+for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController],['refine',RefineController],['card',CardSynthesisController]])
+  test(`${name}: global scope cancellation without detach suppresses submit parent finally`,async()=>{
+    const savedFetch=globalThis.fetch,b=busRig(),s=storage(),late=deferred(),events=[];let snapshot,body;
+    globalThis.fetch=async(_url,options={})=>{if(options.method==='POST'){body=JSON.parse(options.body);return late.promise;}return reply(snapshot);};
+    const c=new Ctor({storage:s,results:b.bus,newId:()=>id,update:(...a)=>events.push(a)});
+    try{const configured=setup(name,c);snapshot=configured.snapshot;configured.submit();await flush();assert.ok(body);const pending=c.pending;
+      globalThis.CommandTracking.cancelAll();c.state='READY';c.detail='replacement frame';c.busy=true;const count=events.length;
+      await flush();late.resolve(reply({command:{...body,charId:7,status:'QUEUED'}},202));await flush();
+      assert.equal(events.length,count,'canceled submit parent cannot emit finally');assert.equal(c.state,'READY');assert.equal(c.detail,'replacement frame');assert.equal(c.busy,true);assert.equal(c.pending,pending);
+      assert.deepEqual(Array.from(b.bus.pending()),[]);
+    }finally{c.detach();late.resolve(reply({}));await flush();globalThis.fetch=savedFetch;}
+  });
