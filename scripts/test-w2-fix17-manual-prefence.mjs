@@ -16,7 +16,7 @@ import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
-import { stoppableAgentModes } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { stoppableAgentModes, createLiveStatusView, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -63,7 +63,7 @@ function edge() {
 
 // The manual press over the REAL farm-operation lifecycle (cancel is counted) and spies for every write.
 function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null, failRestore = false, afterFirstRead = null, stateRow = {}, stopStatus = 'CONFIRMED', stopReason = 'revision_conflict', afterStopLive = {}, hideStopRow = false } = {}) {
-  const store = new Map(), cleared = [], queued = [], cancels = [], activationIds = new Set();
+  const store = new Map(), cleared = [], queued = [], cancels = [], activationIds = new Set(), teleported = [];
   const stopRows = new Map(), pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map();
   const lifecycle = createFarmOperationLifecycle();
   const farmOperations = { ...lifecycle, cancel: (charId, work) => { cancels.push(charId); return lifecycle.cancel(charId, work); } };
@@ -89,11 +89,14 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
     // once stop_farm is queued the character is idle (what the post-fence loop waits for), so the rig reads controller / live only before it
     readCharacterControllerStatus: async () => (duringFirstRead && !firstReadDone && (firstReadDone = true, duringFirstRead(), true), { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE',
       liveStatus: { fresh: true, map: 'prontera' }, ...(queued.includes('stop_farm') ? {} : (reads++ > 0 && afterFirstRead) || controller) }),
-    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE', ...(queued.includes('stop_farm') ? afterStopLive : live) }),
+    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, map: 'prontera', runtimePhase: 'IDLE', ...(queued.includes('stop_farm') ? afterStopLive : live) }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
+    // W2 fix23 (review22 M-1): the production helper that turns the second (same-revision) live row into the position the teleport uses
+    ...(source.includes('function liveStatusViewOf(') ? { liveStatusViewOf: runInNewContext(section('function liveStatusViewOf(', '\nasync function readPersistentAgentLiveStatusView(') + '\nliveStatusViewOf',
+      { createLiveStatusView, withDashboardSupplyPhase, pendingRelocations, Number, LIVE_STATUS_MAX_AGE_MS: 5000 }) } : {}),
     waitForResetCommand: async () => (stopStatus === 'CONFIRMED' ? { status: 'CONFIRMED', resultingRevision: 5 } : { status: stopStatus, reasonCode: stopReason }),
     queueOwnershipCommand: async (_a, _c, command) => { queued.push(command.action); const commandId = command.commandId ?? id(); if (command.action === 'stop_farm') stopRows.set(commandId, true); return { commandId }; },
-    queuePlayerWorldMapTeleport: async () => { if (teleportThrows) throw teleportThrows(); queued.push('teleport'); return { ok: true }; },
+    queuePlayerWorldMapTeleport: async (_account, controller) => { if (teleportThrows) throw teleportThrows(); queued.push('teleport'); teleported.push(controller); return { ok: true }; },
     playerWorldMapAvailability: async () => { spy.availability++; return { maps: [buttonFor('prt_fild08'), buttonFor('pay_fild01')], towns: [buttonFor('prontera')] }; },
     nativeSupplyPolicyCommandEnabled: supply,
     readFarmMapSupplyPreflight: async () => { spy.preflight++; return { allowed: preflightAllowed }; },
@@ -108,7 +111,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
   };
   const intact = () => pendingRelocations.get(CHAR) === earlier.pending && store.get('marker') === earlierMarker &&
     deferredFarmResume.get(CHAR) === earlier.deferred && cancels.length === 0 && queued.length === 0 && cleared.length === 0;
-  return { run, store, cleared, queued, cancels, pendingRelocations, deferredFarmResume, farmOperations, spy, startTrip, intact, activationIds };
+  return { run, store, cleared, queued, cancels, pendingRelocations, deferredFarmResume, farmOperations, spy, startTrip, intact, activationIds, teleported };
 }
 const press = (m, mapId = 'prt_fild08', kind = 'farm') => m.run(account, mapId, kind, id(), undefined, false);
 const cooldown = () => new HttpError(409, 'WORLD_MAP_TELEPORT_COOLDOWN', 0, '', 'refused'); // what queuePlayerWorldMapTeleport throws
@@ -631,4 +634,46 @@ test('fix22 M-b／m-1：stop 送出了但結果還沒定（PENDING，等不到�
   assert.equal(out.payload.code, 'MANUAL_TRAVEL_STOP_UNCONFIRMED', JSON.stringify(out.payload));
   assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
   assert.equal(out.payload.settled, 'closed', JSON.stringify(out.payload));
+});
+
+// ---- fix23 M-1 (review22 M-1, DECISIONS 2026-10-19「review21 的三個 major」M-a): 傳送用的位置要和 state 同版 --------------------------------
+// The version check reads the live row a second time (readPersistentAgentLiveStatusRow); the position the teleport used came from the EARLIER,
+// parallel read in readCharacterControllerStatus, which nothing compared with the state revision. When the first read trailed and the second
+// caught up, `liveSame` was true but the position was the old revision's. The teleport now gets the position of the row that passed the check.
+const positionOf = (m) => ({ revision: m.teleported[0]?.liveStatus?.revision, map: m.teleported[0]?.liveStatus?.map });
+test('fix23 M-1：待機＋第一次讀的位置落後（rev 4、舊圖）、第二次讀已追上（rev 5、新圖）→ 傳送用 state 同版（rev 5）的位置', async () => {
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'prt_fild08', revision: 4 } },
+    live: { revision: 5, runtimePhase: 'IDLE', map: 'pay_fild01' } });
+  assert.deepEqual(await press(m), { ok: true });
+  assert.deepEqual(positionOf(m), { revision: 5, map: 'pay_fild01' }, '位置是 state 同版那一列的，不是舊的 rev 4 / prt_fild08');
+});
+test('fix23 M-1：待機＋位置同版 → 傳送拿到的仍是同版位置（沒有多一步、沒有拒絕）', async () => {
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'pay_fild01', revision: 5 } },
+    live: { revision: 5, runtimePhase: 'IDLE', map: 'pay_fild01' } });
+  assert.deepEqual(await press(m), { ok: true });
+  assert.deepEqual(m.queued, ['teleport']);
+  assert.deepEqual(positionOf(m), { revision: 5, map: 'pay_fild01' });
+});
+test('fix23 M-1：位置來源列沒有地圖 → 傳送拿到的位置是「不明」（不是舊列的圖）', async () => {
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'prt_fild08', revision: 4 } },
+    live: { revision: 5, runtimePhase: 'IDLE', map: '' } });
+  assert.deepEqual(await press(m), { ok: true });
+  assert.equal(m.teleported[0].liveStatus.map, null);
+});
+test('fix23 M-1：待命 STANDBY（命令已結案）放行時，傳送用的位置也是 state 同版那一列的', async () => {
+  const rules = JSON.stringify({ targetMap: 'pay_fild01', _farmRestore: { version: 1, state: 'STANDBY', reason: 'FREQUENT_DEATH_STANDBY', targetMap: 'pay_fild01' } });
+  const stateRow = { charId: CHAR, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', runtimeState: 'ACTIVE',
+    agentMode: 'PERSISTENT_IDLE', revision: 5, targetMap: 'pay_fild01', targetRules: rules, lastCommandId: 'switch-open' };
+  const m = manual({ controller: { agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'prt_fild08', revision: 4 } },
+    live: { revision: 5, runtimePhase: 'FREQUENT_DEATH_STANDBY', map: 'pay_fild01' }, stateRow });
+  m.activationIds.add('switch-open');
+  assert.deepEqual(await press(m), { ok: true });
+  assert.deepEqual(positionOf(m), { revision: 5, map: 'pay_fild01' });
+});
+test('fix23 M-1：掛機中先停、停後那一輪追上 → 傳送用停後那一列的位置（不是第一輪舊列的）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM', liveStatus: { fresh: true, map: 'prt_fild08', revision: 3 } },
+    live: { revision: 5, runtimePhase: 'FARMING', map: 'prt_fild08' }, afterStopLive: { revision: 5, runtimePhase: 'IDLE', map: 'pay_fild01' } });
+  assert.deepEqual(await press(m), { ok: true });
+  assert.deepEqual(m.queued, ['stop_farm', 'teleport']);
+  assert.deepEqual(positionOf(m), { revision: 5, map: 'pay_fild01' });
 });
