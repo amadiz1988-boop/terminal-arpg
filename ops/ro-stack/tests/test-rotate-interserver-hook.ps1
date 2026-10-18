@@ -6,7 +6,9 @@
 # Cases: A rotate PASS; B rotate fails -> restored, group back up on the old value; C gate rejects the new value ->
 # char_gate_failed restore -> second char attempt; D a DB step hangs -> step limit -> restored, group back up;
 # E restore fails -> new char stopped, map left stopped (then a manual restore brings the group back);
-# F direct hook calls (outputs captured) and while_stopped with the servers still up. Leak scan as test-rotate-interserver.ps1.
+# F direct hook calls (outputs captured) and while_stopped with the servers still up; G the hook's own hard limit and
+# kill-on-close job with a hanging fake rotate (limit -> job killed; hook killed -> rotate and its child die too).
+# Leak scan as test-rotate-interserver.ps1.
 # Prints statuses, counts and case names only. Skips (exit 0) without test DB credentials or the restart-group library.
 # Usage: powershell -NoProfile -File test-rotate-interserver-hook.ps1 -DbPort 3308 -RootSecretsFile <json with dbRootPassword>
 #        [-RestartLib <char-lifecycle.lib.ps1>]   (default: ..\char-lifecycle.lib.ps1, PR #285)
@@ -87,8 +89,9 @@ function Test-Consistent([string]$Expected) {
   $c = Get-ConfPass $charConf
   return ($c -match '^[0-9a-f]{22}$' -and $c -ceq (Get-ConfPass $mapConf) -and $c -ceq (Get-SecretsPass) -and (Get-DbMatches $c) -eq 1 -and $c -ceq $Expected)
 }
-function Write-Config([int]$Step = 0) {
+function Write-Config([int]$Step = 0, [int]$Deadline = 0) {
   $extra = if ($Step) { "  I46StepTimeoutSeconds = $Step`r`n" } else { '' }
+  if ($Deadline) { $extra += "  I46DeadlineSeconds = $Deadline`r`n" }
   [IO.File]::WriteAllText($configPath, "@{`r`n  MariaDbPort = $DbPort`r`n  DatabaseUser = '$dbUser'`r`n  MainDatabase = '$schema'`r`n$extra}`r`n", $utf8)
 }
 function Start-Fake([string]$Name) { $p = Start-Process -FilePath $script:exe[$Name] -PassThru -WindowStyle Hidden; $script:live[$Name] = $p; $script:allFakes.Add($p); return $p }
@@ -153,9 +156,10 @@ function Get-RotateReceipt([string]$RunId, [string]$Stage, [string]$Action) {
   if ($f.Count -eq 0) { return $null }
   return ([IO.File]::ReadAllText($f[0].FullName) | ConvertFrom-Json)
 }
+function Test-PidAlive([int]$Id) { return [bool](Get-Process -Id $Id -ErrorAction SilentlyContinue) }
 function Get-Step($g, [string]$Name) { if ($g.r.steps.Contains($Name)) { return [string]$g.r.steps[$Name].status } return '' }
-function Invoke-HookDirect([string]$Stage) {
-  $r = Invoke-Proc 'powershell.exe' @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script:Hook, '-Stage', $Stage, '-RunId', $script:runId, '-ReceiptPath', $script:receiptPath) $null $null
+function Invoke-HookDirect([string]$Stage, [string]$HookPath = $script:Hook) {
+  $r = Invoke-Proc 'powershell.exe' @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $HookPath, '-Stage', $Stage, '-RunId', $script:runId, '-ReceiptPath', $script:receiptPath) $null $null
   $script:outputs.Add($r.out); $script:outputs.Add($r.err)
   [Console]::Out.WriteLine("HOOK $($script:runId) $Stage exit=$($r.code)")
   return $r
@@ -239,6 +243,52 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   $script:receiptPath = [IO.Path]::Combine($runRoot, 'RG-I46-A.json')
   $x = Invoke-HookDirect 'after_ready'
   Check 'F-receipt-run-mismatch-refused' ($x.code -ne 0)
+
+  # G. the hook's own limits, with a copy of the hook next to a fake rotate that hangs (and starts a child) on rotate.
+  $gDir = [IO.Path]::Combine($root, 'hang-hook')
+  [void][IO.Directory]::CreateDirectory($gDir)
+  $gHook = [IO.Path]::Combine($gDir, 'rotate-interserver-hook.ps1')
+  [IO.File]::Copy($script:Hook, $gHook)
+  $sleeper = [IO.Path]::Combine($gDir, 'fake-mariadb.exe'); [IO.File]::Copy($exe.char, $sleeper)
+  [IO.File]::WriteAllText([IO.Path]::Combine($gDir, 'rotate-interserver.ps1'), @"
+param([string]`$Action, [string]`$RuntimeRoot, [string]`$BackupRoot, [string]`$ReceiptDir, [string]`$DbPort, [string]`$DbUser, [string]`$Database, [string]`$StepTimeoutSeconds, [string]`$DeadlineSeconds)
+if (`$Action -ne 'rotate') { exit 0 }
+`$c = Start-Process -FilePath '$sleeper' -PassThru -WindowStyle Hidden
+[IO.File]::WriteAllText([IO.Path]::Combine(`$ReceiptDir, 'pids.txt'), "`$PID `$(`$c.Id)")
+Start-Sleep -Seconds 120
+exit 0
+"@, $utf8)
+  Write-Config -Step 1 -Deadline 5   # hard limit per run = 5 + 3 x (1 + 2) + 20 = 34 s
+  try {
+    New-GroupReceipt 'RG-I46-G1'
+    [IO.File]::WriteAllText([IO.Path]::Combine($runRoot, 'RG-I46-G1.i46-hook.json'), '{"state":"BACKED_UP","stages":[]}', $utf8)
+    $w = [Diagnostics.Stopwatch]::StartNew()
+    $x = Invoke-HookDirect 'while_stopped' $gHook
+    $gSeconds = $w.Elapsed.TotalSeconds
+    $pids = @([IO.File]::ReadAllText([IO.Path]::Combine($runRoot, 'RG-I46-G1.i46\while_stopped\pids.txt')).Split(' ') | ForEach-Object { [int]$_ })
+    $st = [IO.File]::ReadAllText([IO.Path]::Combine($runRoot, 'RG-I46-G1.i46-hook.json')) | ConvertFrom-Json
+    [Console]::Out.WriteLine("G1 seconds=$([math]::Round($gSeconds, 1)) exit=$($x.code) state=$($st.state) stage0=$(@($st.stages)[0].exit)")
+    Check 'G-hook-hard-limit-kills-tree' ($x.code -eq 1 -and $st.state -eq 'RESTORED' -and [string]@($st.stages)[0].exit -eq 'TIMEOUT' -and $gSeconds -gt 30 -and $gSeconds -lt 60 -and $pids.Count -eq 2 -and -not (Test-PidAlive $pids[0]) -and -not (Test-PidAlive $pids[1]))
+
+    # restart-group (or anyone) kills the hook mid-rotate: the job closes with it and takes rotate and its child along.
+    New-GroupReceipt 'RG-I46-G2'
+    [IO.File]::WriteAllText([IO.Path]::Combine($runRoot, 'RG-I46-G2.i46-hook.json'), '{"state":"BACKED_UP","stages":[]}', $utf8)
+    $pidFile = [IO.Path]::Combine($runRoot, 'RG-I46-G2.i46\while_stopped\pids.txt')
+    $hp = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$gHook`"", '-Stage', 'while_stopped', '-RunId', 'RG-I46-G2', '-ReceiptPath', "`"$($script:receiptPath)`"") -PassThru -WindowStyle Hidden
+    $w = [Diagnostics.Stopwatch]::StartNew()
+    while (-not [IO.File]::Exists($pidFile) -and $w.Elapsed.TotalSeconds -lt 30) { Start-Sleep -Milliseconds 200 }
+    Start-Sleep -Milliseconds 500
+    $pids = @([IO.File]::ReadAllText($pidFile).Split(' ') | ForEach-Object { [int]$_ })
+    $before = ((Test-PidAlive $pids[0]) -and (Test-PidAlive $pids[1]))
+    $hp.Kill(); [void]$hp.WaitForExit(10000)
+    $w = [Diagnostics.Stopwatch]::StartNew()
+    while (((Test-PidAlive $pids[0]) -or (Test-PidAlive $pids[1])) -and $w.Elapsed.TotalSeconds -lt 10) { Start-Sleep -Milliseconds 100 }
+    $gone = $w.Elapsed.TotalSeconds
+    $after = ((Test-PidAlive $pids[0]) -or (Test-PidAlive $pids[1]))
+    [Console]::Out.WriteLine("G2 tree_alive_before_kill=$before tree_alive_after=$after gone_after=$([math]::Round($gone, 2))s")
+    foreach ($id in $pids) { if (Test-PidAlive $id) { Stop-Process -Id $id -Force } }
+    Check 'G-killed-hook-takes-rotate-tree' ($before -and -not $after)
+  } finally { Write-Config }
 
   # Leak scan: hook outputs and every file outside the backups and the three fake runtime files.
   $scanFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object {
