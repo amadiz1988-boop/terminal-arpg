@@ -37,6 +37,16 @@
       Require (-not $mock.registered -and -not $mock.signaled -and $mock.startCount -eq 0) ($action+' touched the running map')
     }
   }
+  Assert-Case 'v3-accident-file-as-main-item-db-is-refused-before-any-probe-or-signal (T1)' {
+    foreach($action in @('preflight','restart')){
+      Reset-Entry
+      $accident="Header:`n  Type: ITEM_DB`n  Version: 3`nBody:`n";for($i=0;$i -lt 63;$i++){$accident+="  - Id: $(500+$i)`n    AegisName: Acc_$i`n    Name: Acc $i`n"}
+      [IO.File]::WriteAllText((Join-Path $native 'db\item_db.yml'),$accident,[Text.UTF8Encoding]::new($false))
+      $msg=$null;try{Invoke-Entry -Action $action|Out-Null}catch{$msg=$_.Exception.Message}
+      Require ($msg -and $msg -like '*ITEMDB_IMPORTS_MISSING*') ($action+': wrong failure: '+$msg)
+      Require (-not $mock.registered -and -not $mock.signaled -and $mock.startCount -eq 0 -and -not $mock.started) ($action+' touched the running map')
+    }
+  }
   Assert-Case 'v3-v2-launcher-contract-is-rejected-before-stop' {
     Reset-Entry;$text=[IO.File]::ReadAllText($launcherPath)
     try{[IO.File]::WriteAllText($launcherPath,($text -replace 'G8L231_SINGLE_CHILD_CONSOLE_V3','G8L231_SINGLE_CHILD_CONSOLE_V2'))
