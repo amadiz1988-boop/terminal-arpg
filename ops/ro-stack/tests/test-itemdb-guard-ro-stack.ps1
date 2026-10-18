@@ -192,6 +192,7 @@ try{
     Require (-not [IO.File]::Exists($fx.LockPath)) 'lifecycle.lock must be released before exit 42 (exit sits outside finally)'
     Require (-not [IO.File]::Exists($fx.StatePath)) 'state.json removed by Stop-TrackedProcesses'
     $res=Read-RoStackJson $fx.ResultPath;Require ($res.outcome -ceq 'REFUSED_ITEMDB' -and $res.code -ceq 'MAP_ITEMDB_LOAD_ERRORS') 'result'
+    Require ([string]$res.key -match '^[0-9A-Fa-f]{64}$') ('the result file must carry the guard key of the refused data, got: '+$res.key)
   }
   Case 'T18 restart refused: old stack is stopped, new map not created, exit 42, result action=restart' {
     $fx=Add-Fx (New-RoStackFixture -StackScript $StackScript)
