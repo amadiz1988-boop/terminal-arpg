@@ -6,11 +6,11 @@ param(
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$')][string]$Receipt,
   [string]$TaskName='GhostIslandRO-CanonicalMap'
 )
-# G8L-211 I-41 PR A install support (design 8.1): IN-0 backup of the six V2 files, RB-1..RB-4 whole-set rollback to V2.
-# It copies only those six files inside <root>\ops\ro-stack and the backup folder. It never starts or stops a map, never touches
+# G8L-211 I-41 PR A install support (design 8.1): IN-0 backup of the eight V2 files (E9: restart-group.ps1 and char-lifecycle.lib.ps1 are V3-only after the change, so they roll back with the launcher), RB-1..RB-4 whole-set rollback to V2.
+# It copies only those eight files inside <root>\ops\ro-stack and the backup folder. It never starts or stops a map, never touches
 # policy, registration, audit, marker or any guard lock (RB-6), and never retries.
 $ErrorActionPreference='Stop'
-$FileNames=@('map-launcher.ps1','restart-map.ps1','restart-map.lib.ps1','ro-stack.ps1','demo-watchdog.ps1','map-console.lib.ps1')
+$FileNames=@('map-launcher.ps1','restart-map.ps1','restart-map.lib.ps1','ro-stack.ps1','demo-watchdog.ps1','map-console.lib.ps1','restart-group.ps1','char-lifecycle.lib.ps1')
 $opsDir=Join-Path $ProductionRoot 'ops\ro-stack'
 $runtime=Join-Path $ProductionRoot '.local\ro-stack'
 $rollbackRoot=Join-Path $runtime 'rollback'
@@ -41,7 +41,7 @@ function Test-BackupFiles([string]$Dir,$Manifest){
 }
 switch($Action){
   'backup' {
-    # IN-0: all six present, copied, re-hashed; the folder is new (a receipt is used once) and appears only when complete.
+    # IN-0: all eight present, copied, re-hashed; the folder is new (a receipt is used once) and appears only when complete.
     $dir=Resolve-BackupDir
     if([IO.Directory]::Exists($dir)){throw 'BACKUP_EXISTS'}
     foreach($n in $FileNames){if(-not [IO.File]::Exists((Join-Path $opsDir $n))){throw ('BACKUP_SOURCE_MISSING:'+$n)}}
@@ -82,7 +82,7 @@ switch($Action){
     $m=Read-Manifest $dir;Test-BackupFiles $dir $m
     # Only a V2 set can be rolled back to: a backup taken after V3 went in would just re-install V3.
     if([string]$m.launcher_contract -cne 'V2'){throw 'ROLLBACK_BACKUP_NOT_V2'}
-    # RB-3: all six back together, each swapped in atomically and re-hashed.
+    # RB-3: all eight back together, each swapped in atomically and re-hashed.
     foreach($f in @($m.files)){
       $target=Join-Path $opsDir $f.name;$stage=$target+'.'+[guid]::NewGuid().ToString('N')+'.rollback.pending'
       try{

@@ -1,0 +1,27 @@
+{
+  "schema": "itemdb-guard-deploy-files-v1",
+  "note": "I-41 PR A file groups (control ruling 2026-10-19, item 1). lifecycle_pins = what the KRM Native candidate pins for the lifecycle tools (ro-stack.ps1 and runtime-guard.ps1 load the itemdb_guard_libs since PR A); the groups below are the RUNBOOK install steps IN-1a / IN-2 / IN-3 and the IN-0 backup/rollback set. Paths are relative to ops/ro-stack. tests/test-lifecycle-pins.mjs derives the dot-source closure from the scripts and fails when a loaded file is missing here.",
+  "lifecycle_pins": {
+    "base": ["ro-stack.ps1", "stack.config.psd1", "runtime-guard.ps1", "runtime-guard.lib.ps1", "graceful-console-signal.ps1"],
+    "itemdb_guard_libs": [
+      "io-failure.lib.ps1", "rathena-conf.lib.ps1", "slot-identity.lib.ps1", "itemdb-guard.lib.ps1", "itemdb-guard-state.lib.ps1",
+      "itemdb-guard-launch.lib.ps1", "itemdb-guard-ledger.lib.ps1", "itemdb-guard-ticket.lib.ps1", "itemdb-guard-register.lib.ps1", "itemdb-health.lib.ps1"
+    ]
+  },
+  "deploy_groups": {
+    "in_1a": [
+      "io-failure.lib.ps1", "rathena-conf.lib.ps1", "slot-identity.lib.ps1", "itemdb-guard-state.lib.ps1", "itemdb-guard-launch.lib.ps1",
+      "itemdb-guard-ledger.lib.ps1", "itemdb-guard-ticket.lib.ps1", "itemdb-guard-register.lib.ps1", "itemdb-guard.lib.ps1",
+      "restart-map-itemdb.lib.ps1", "restart-map-admin.lib.ps1", "restart-map.lib.ps1", "restart-map.ps1", "itemdb-guard-install.ps1"
+    ],
+    "in_2": [
+      "itemdb-health.lib.ps1", "runtime-guard.ps1", "deploy-211/verify.ps1", "deploy-211/deploy-55.ps1", "deploy-211/rollback-55.ps1", "deploy/scope.mjs"
+    ],
+    "in_3": [
+      "map-launcher.ps1", "ro-stack.ps1", "demo-watchdog.ps1", "restart-group.ps1", "char-lifecycle.lib.ps1"
+    ],
+    "backup_rollback": [
+      "map-launcher.ps1", "restart-map.ps1", "restart-map.lib.ps1", "ro-stack.ps1", "demo-watchdog.ps1", "map-console.lib.ps1", "restart-group.ps1", "char-lifecycle.lib.ps1"
+    ]
+  }
+}

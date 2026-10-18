@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { boundedPath, digest, readJson, FIRST_PROMOTION, legacyIdentity, verifyLegacyBaseline, pendingPath } from './legacy-production-baseline.mjs';
 import { verifyWebReceipt, readManifest, receiptIdentity } from './web-complete-manifest.mjs';
 import { EXACT_NATIVE_REPLACEMENT as exact, exactReplacementSource, exactReplacementArtifacts } from './exact-native-replacement.mjs';
+import { LIFECYCLE_FILE_PATHS } from './lifecycle-pins.mjs';
 
 export const NATIVE_REPOSITORY = 'https://github.com/amadiz1988-boop/ghost-island-rathena.git';
 export const nativeReceiptPath = '.local/ro-stack/native-promotion-receipt.json';
@@ -319,8 +320,8 @@ export function inspectNativeCandidate({ file, sha256, root, state, authority, m
     (state.native_binaries || []).length === 3 && state.native_binaries.every(x =>
       nativeArtifacts.includes(x.path) && equalHash(digest(boundedPath(root, `${rb.root}/${x.path}`)), x.sha256));
   // Pin all existing lifecycle inputs. No launcher/config reconstruction at deploy time.
-  check(m.lifecycle_files?.length >= 5 && ['ops/ro-stack/ro-stack.ps1','ops/ro-stack/stack.config.psd1',
-    'ops/ro-stack/runtime-guard.ps1','ops/ro-stack/runtime-guard.lib.ps1','ops/ro-stack/graceful-console-signal.ps1'].every(p => m.lifecycle_files.some(x => x.path === p)), 'LIFECYCLE_PINS_REQUIRED');
+  // Since I-41 PR A the pins include the item_db guard libraries ro-stack.ps1 / runtime-guard.ps1 load (lifecycle-pins.mjs); the original five alone are not enough.
+  check(m.lifecycle_files?.length >= LIFECYCLE_FILE_PATHS.length && LIFECYCLE_FILE_PATHS.every(p => m.lifecycle_files.some(x => x.path === p)), 'LIFECYCLE_PINS_REQUIRED');
   // After a verified Web stage, the next complete manifest pins current Web
   // preimages. Initial Native admission still uses its original lifecycle pins.
   verifyLifecyclePins(root, m.lifecycle_files, stagedWebManifest, runtimeConfigPin);

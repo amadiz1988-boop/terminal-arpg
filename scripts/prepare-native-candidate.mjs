@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { boundedPath,digest,readJson,verifyLegacyBaseline } from '../ops/ro-stack/legacy-production-baseline.mjs';
 import { groups,shutdownContract,verifyNativeRemote,git,pinned,equalHash } from '../ops/ro-stack/native-promotion-contract.mjs';
 import { prepareAmendedNativeCandidate } from '../ops/ro-stack/native-candidate-amendment.mjs';
+import { LIFECYCLE_FILE_NAMES } from '../ops/ro-stack/lifecycle-pins.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const argv=process.argv.slice(2),a=Object.fromEntries(argv.flatMap((x,i)=>x.startsWith('--')?[[x.slice(2),argv[i+1]]]:[]));
 const need=(ok,code)=>{if(!ok)throw Error(code);};
@@ -56,7 +57,7 @@ try {
   write('native-regression.json',{schema_version:'native-regression-v1',native_git_sha:b.native_git_sha,result:'PASS',
     groups:rows,shutdown_source_contract:{result:'PASS',files:['src/map/map.cpp','src/map/persistent_agent.cpp','src/map/persistent_agent_state.cpp'].map(p=>({path:p,sha256:digest(boundedPath(b.source_root,p))}))}});
   write('capability-comparison.json',comparison);
-  const lifecycle=['ro-stack.ps1','stack.config.psd1','runtime-guard.ps1','runtime-guard.lib.ps1','graceful-console-signal.ps1'].map(n=>{
+  const lifecycle=LIFECYCLE_FILE_NAMES.map(n=>{
     const p='ops/ro-stack/'+n;return {path:p,sha256:digest(boundedPath(prod,p))};
   });
   const m={schema_version:'native-candidate-v1',candidate_id:'native-'+randomUUID(),native_git_sha:b.native_git_sha,binary_sha256:b.binary_sha256,

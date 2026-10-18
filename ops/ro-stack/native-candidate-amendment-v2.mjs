@@ -9,6 +9,7 @@ import { boundedPath, digest, readJson, FIRST_PROMOTION, windowsPowerShellEnv } 
 import { git, pinned, equalHash, groups, shutdownContract, verifyNativeRemote,
   inspectNativeCandidate, verifyNativeStage, nativeReceiptValid, activeNativeReceiptPath } from './native-promotion-contract.mjs';
 import { amendmentAdapter, deployAmendedNative, gracefulShutdownCycle } from './native-candidate-amendment.mjs';
+import { LIFECYCLE_FILE_NAMES } from './lifecycle-pins.mjs';
 import { M1_SECOND_NATIVE_AMENDMENT, approvedNativeAmendment, validateHistoricalNativeAnchor,
   validateNextNativeAmendment, applyNextNativeAmendment,
   deployedNativeRuntimeMatches } from './native-amendment-chain.mjs';
@@ -203,8 +204,7 @@ export function prepareNextNativeCandidate({ buildRoot, prod, authority,
       ['src/map/map.cpp', 'src/map/persistent_agent.cpp', 'src/map/persistent_agent_state.cpp']
         .map(p => ({ path: p, sha256: digest(boundedPath(src, p)) })) }, additional_suites: [m1Suite] });
   write('capability-comparison.json', comparison);
-  const lifecycle = ['ro-stack.ps1', 'stack.config.psd1', 'runtime-guard.ps1',
-    'runtime-guard.lib.ps1', 'graceful-console-signal.ps1'].map(name => {
+  const lifecycle = LIFECYCLE_FILE_NAMES.map(name => {
     const p = `ops/ro-stack/${name}`;
     return { path: p, sha256: digest(boundedPath(prod, p)) };
   });

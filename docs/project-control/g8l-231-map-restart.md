@@ -2,7 +2,7 @@
 
 不確定事項：真實 Administrator／S4U session 0 console 投遞、正式排程延遲、Native 載入及正式停機秒數均為 NOT_RUN／NOT_MEASURED。本批只交付來源及 mock 證據。
 
-本工具配合 [單項部署 v2](single-item-deploy-v2.md)，相依檔為 restart-map.ps1、restart-map.lib.ps1、map-launcher.ps1、map-console.lib.ps1、graceful-console-signal.ps1。正式採用、實機測量與重啟另需授權。本 run 沒有執行任何服務操作。
+本工具配合 [單項部署 v2](single-item-deploy-v2.md)，相依檔為 restart-map.ps1、restart-map.lib.ps1、map-launcher.ps1、map-console.lib.ps1、graceful-console-signal.ps1。（I-41 PR A 之後 V3 的相依檔組與安裝順序以 `ops/ro-stack/itemdb-guard-deploy-files.json` 的 `deploy_groups` 與 `ITEMDB-GUARD-RUNBOOK.md` 為準，`restart-group.ps1` 的 map 啟動改由 `restart-map.ps1 -Action start-map` 簽票。）正式採用、實機測量與重啟另需授權。本 run 沒有執行任何服務操作。
 
 ## 操作契約
 

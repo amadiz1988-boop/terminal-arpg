@@ -1312,6 +1312,17 @@
       "gapIds": []
     },
     {
+      "id": "g211-itemdb-lifecycle-pins",
+      "status": "READY",
+      "path": "ops/ro-stack/tests/test-lifecycle-pins.mjs",
+      "layers": ["DEPLOYMENT"],
+      "covers": ["KRM lifecycle pins include every file ro-stack.ps1 and runtime-guard.ps1 dot-source (closure derived from the scripts)", "Native candidate builders and the promotion contract use the shared list", "PR A deploy groups (IN-1a/IN-2/IN-3, IN-0 backup set) match the install script and the RUNBOOK"],
+      "command": "node --max-old-space-size=2048 --test ops/ro-stack/tests/test-lifecycle-pins.mjs",
+      "test": "node --max-old-space-size=2048 --test ops/ro-stack/tests/test-lifecycle-pins.mjs",
+      "limits": "Static source scan / pure function tests; no process, DB, task, Native or Production access.",
+      "gapIds": []
+    },
+    {
       "id": "g211-itemdb-guard-ro-stack",
       "status": "READY",
       "path": "ops/ro-stack/tests/test-itemdb-guard-ro-stack.ps1",
