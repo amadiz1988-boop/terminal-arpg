@@ -1,0 +1,171 @@
+// G8L-211 fix6: real app handlers + command bus/C8; deterministic timers, no runtime or state reads.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { randomUUID } from 'node:crypto';
+const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+const read = name => readFileSync(new URL(name, dash), 'utf8');
+const app = read('app.js');
+function between(source, start, end) {
+  const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
+  assert.ok(a >= 0 && b > a, start); return source.slice(a, b);
+}
+const fn = name => { const a = app.indexOf(`function ${name}(`); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n}', a) + 2); };
+const flush = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
+const base = () => ({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 100,
+  domainRevisions: { stat: 1 }, skillPoint: 3, skills: [{ id: 1, level: 1 }, { id: 2, level: 4 }] });
+function harness() {
+  const timers = new Map(), nodes = new Map(), requests = [], reads = [], refreshes = [], ui = [];
+  let timerId = 0, taken = false;
+  const node = key => { if (!nodes.has(key)) nodes.set(key, { textContent: '', classList: { toggle() {} } }); return nodes.get(key); };
+  const c = {
+    console, AbortController, crypto: { randomUUID }, performance,
+    setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; }, clearTimeout: id => timers.delete(id),
+    setInterval() {}, clearInterval() {}, $: node,
+    statCost: value => 2 + Math.floor((value - 1) / 10),
+    cloneDashboardState: structuredClone, characterCommandMeta: () => ({ commandId: randomUUID() }),
+    beginExperienceTrace: () => null, markExperienceRequest() {}, markExperienceResponse() {}, markExperienceAuthoritative() {}, settleExperienceTrace() {},
+    stopStatHold() {}, refresh: () => refreshes.push('full'),
+    setCharacter: (character, derived) => { ui.push({ character: structuredClone(character), derived: structuredClone(derived) }); c.project(character, derived); },
+    api: (path, options = {}) => new Promise((resolve, reject) => requests.push({ path, options, body: options.body ? JSON.parse(options.body) : null, resolve, reject })),
+    stateStreamSession: { isTaken: () => taken, markTaken: () => { taken = true; }, takeOver: () => { taken = false; } },
+    stateStreamWaiting: { cancel() {} }, closeStateStream() {}, stateStreamResubscribe: null, connectionLock: null,
+    closeCombatStream() {}, afkLabelHold: null, streamWatchdog: null, showStateStreamTaken() {},
+    window: { dispatchEvent() {} }, Event: class {}, applyWebExperienceTelemetry() {}, flushWebExperienceTelemetry() {},
+    reportWebPresence: async () => {}, ObservationInterest: { NO_WEB: 'NO_WEB' }, location: { reload() {} },
+  };
+  c.globalThis = c;
+  runInNewContext(read('state-delta.js'), c);
+  if (existsSync(new URL('command-tracking.js', dash))) runInNewContext(read('command-tracking.js'), c);
+  runInNewContext(read('state-delta-commands.js'), c);
+  runInNewContext(`let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(base())} };
+    let authenticated = true;
+    ${between(app, 'let statHoldDelay =', '\nfunction stopStatHold()')}
+    ${fn('stateStreamTakenOver')}
+    ${between(app, "$('#logout').onclick =", '\ndocument.querySelectorAll')}
+    ${between(app, "$('#skillList').onclick =", "\n$('#skillList').onchange")}
+    this.project = statDisplayDerived;
+    this.add = addStatusPoint;
+    this.pendingIntents = () => statCommandQueue.length;
+    this.state = () => lastState;
+    this.change = charId => { lastState = { character: { charId }, derived: ${JSON.stringify(base())} }; renderStatQueueProjection(); };
+    this.push = derived => { lastState = { ...lastState, derived: { ...lastState.derived, ...derived } }; renderStatQueueProjection(); };
+    this.take = stateStreamTakenOver;
+  `, c);
+  const bus = c.StateDelta.commands;
+  const replay = c.StateDelta.createCommandReplay({ bus, charId: () => c.state().character.charId,
+    read: async (cid, id) => { reads.push([cid, id]); return { commandId: id, charId: cid, status: 'CONFIRMED' }; } });
+  return { c, bus, replay, timers, nodes, node, requests, reads, refreshes, ui,
+    fire(ms) { const fired = [...timers].filter(([, value]) => value.ms === ms); for (const [id, value] of fired) { timers.delete(id); value.fn(); } return fired.length; },
+    skill() { const button = { dataset: { skillId: '1' }, disabled: false }; return { button, done: node('#skillList').onclick({ target: { closest: () => button } }) }; },
+    deliver(id, status, extra = {}) { bus.deliver({ command: { commandId: id, charId: 7, status, ...extra } }); },
+  };
+}
+function accept(h, i = 0) { const r = h.requests[i]; r.resolve({ commandId: r.body.commandId, accepted: true,
+  command: { commandId: r.body.commandId, charId: 7, status: 'QUEUED' } }); return r.body.commandId; }
+
+test('M3 register original stat command before POST resolves; C8 reconnect reads that id once, no extra POST/full read', async () => {
+  const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
+  assert.deepEqual([...h.bus.pending()], [id], 'original command must be watched even while POST is pending');
+  assert.equal(h.bus.charOf(id), 7);
+  accept(h); await flush();
+  h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } });
+  assert.equal(h.c.pendingIntents(), 1, 'delta alone cannot settle an unknown command');
+  h.replay.opened(); assert.equal(h.replay.full({ epoch: 'reconnected' }), 1); await flush();
+  assert.equal((await done).accepted, true);
+  assert.deepEqual(h.reads, [[7, id]]); assert.equal(h.replay.full({ epoch: 'reconnected' }), 0);
+  assert.equal(h.c.pendingIntents(), 0); assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
+});
+
+test('M3 deadline and UNCERTAIN preserve exact observer through temporary reconnect until rejection', async () => {
+  const h = harness(), done = h.c.add('str'), id = accept(h); await flush();
+  h.deliver(id, 'ACCEPTED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }); await flush();
+  assert.deepEqual([...h.bus.pending()], [id]);
+  assert.equal(h.fire(15000), 1); await flush();
+  assert.deepEqual([...h.bus.pending()], [id]); assert.equal(h.timers.size, 0);
+  assert.match(h.node('#statNotice').textContent, /結果確認中/);
+  assert.equal(h.c.state().derived.str, 1, 'projection must not write authoritative base');
+  h.deliver(id, 'REJECTED', { reasonCode: 'insufficient_points' }); await flush();
+  assert.equal((await done).accepted, false); assert.equal(h.c.pendingIntents(), 0);
+  assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0); assert.equal(h.timers.size, 0);
+});
+
+test('M3 terminal push before HTTP ACK remains confirmed after queued ACK and settles on delta', async () => {
+  const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
+  h.deliver(id, 'CONFIRMED'); await flush(); accept(h); await flush();
+  h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
+  assert.equal(h.c.pendingIntents(), 0, 'queued HTTP must not downgrade terminal result');
+  assert.equal((await done).accepted, true); assert.equal(h.timers.size, 0);
+});
+
+for (const afterDeadline of [false, true]) for (const exit of ['character', 'taken', 'logout']) {
+  test(`scope ${exit} ${afterDeadline ? 'after' : 'before'} deadline aborts stat and skill observers, settles promises, ignores same-character late rows`, async () => {
+    const h = harness(), stat = h.c.add('str'), statId = accept(h), skill = h.skill(), skillId = accept(h, 1); await flush();
+    assert.equal(h.bus.pending().length, 2);
+    if (afterDeadline) { h.fire(15000); await flush(); assert.equal(h.bus.pending().length, 2); }
+    if (exit === 'character') { h.c.change(8); h.c.change(7); }
+    else if (exit === 'taken') h.c.take();
+    else { void h.node('#logout').onclick(); await flush(); }
+    await flush();
+    assert.equal(h.bus.pending().length, 0, 'cancel must unwatch immediately, not merely guard side effects');
+    assert.equal(h.c.pendingIntents(), 0); assert.equal(h.timers.size, 0);
+    assert.equal((await stat).accepted, false); await skill.done;
+    const before = JSON.stringify(h.c.state()), notice = h.node('#skillNotice').textContent;
+    h.deliver(statId, 'CONFIRMED'); h.deliver(skillId, 'REJECTED', { reasonCode: 'DENIED' }); await flush();
+    assert.equal(JSON.stringify(h.c.state()), before); assert.equal(h.node('#skillNotice').textContent, notice);
+    assert.equal(h.refreshes.length, 0);
+  });
+}
+
+for (const status of ['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']) for (const late of [false, true]) {
+  test(`M4 skill ${status} ${late ? 'late' : 'immediate'} uses pushed fields only, no full refresh or extra request`, async () => {
+    const h = harness(), skill = h.skill(), id = accept(h); await flush();
+    if (late) { assert.equal(h.fire(15000), 1); await flush(); assert.equal(h.node('#skillNotice').textContent, '結果確認中'); }
+    h.c.push({ skillPoint: 1, skills: [{ id: 1, level: 2 }, { id: 2, level: 5 }], hp: 77 });
+    h.deliver(id, status, { reasonCode: status === 'CONFIRMED' ? null : 'insufficient_skill_points' }); await skill.done;
+    assert.equal(h.refreshes.length, 0, 'terminal result must not refresh whole state');
+    assert.equal(h.requests.length, 1); assert.equal(h.c.state().derived.hp, 77, 'other pushed fields survive rejection');
+    assert.equal(h.c.state().derived.skills[1].level, 5, 'another skill push survives rejection');
+    assert.equal(h.c.state().derived.skills[0].level, status === 'CONFIRMED' ? 2 : 1);
+    assert.equal(h.c.state().derived.skillPoint, status === 'CONFIRMED' ? 1 : 2);
+    assert.equal(h.bus.pending().length, 0); assert.equal(h.timers.size, 0); assert.equal(skill.button.disabled, false);
+  });
+}
+
+for (const code of ['insufficient_skill_points', 'skill_max_level', 'DENIED', 'UNRECOGNIZED_SKILL_CODE']) {
+  test(`m3 skill rejection ${code} is plain Chinese, not internal English`, async () => {
+    const h = harness(), skill = h.skill(), id = accept(h); await flush();
+    h.deliver(id, 'REJECTED', { reasonCode: code }); await skill.done;
+    const text = h.node('#skillNotice').textContent;
+    assert.match(text, /[㐀-鿿]/); assert.doesNotMatch(text, /[A-Za-z_]/);
+    if (code === 'insufficient_skill_points') assert.match(text, /點數不足/);
+    if (code === 'skill_max_level') assert.match(text, /上限/);
+  });
+}
+
+test('M3 failures never retry POST automatically, including legacy 409 revision conflict', async () => {
+  for (const error of [new Error('connection lost'), Object.assign(new Error('角色狀態已更新，請重試操作'), { status: 409 })]) {
+    const h = harness(); void h.c.add('str'); h.requests[0].reject(error); await flush();
+    h.fire(150); await flush();
+    assert.equal(h.requests.length, 1); assert.equal(h.bus.pending().length, 1, 'unknown result keeps original C8 observer');
+    h.c.change(8); await flush();
+  }
+});
+
+test('M4 skill transport uncertainty retains optimistic value/observer until terminal, no retry or rollback', async () => {
+  const h = harness(), skill = h.skill(), id = h.requests[0].body.commandId;
+  h.requests[0].reject(new Error('connection lost')); await flush();
+  assert.deepEqual([...h.bus.pending()], [id], 'watch the submitted id even if HTTP response is lost');
+  assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.requests.length, 1);
+  h.deliver(id, 'CONFIRMED'); await skill.done;
+  assert.equal(h.node('#skillNotice').textContent, '伺服器已確認技能配點'); assert.equal(h.refreshes.length, 0);
+});
+
+test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
+  for (const name of ['applyStateBody', 'applyGameEntryLeanState']) {
+    assert.match(fn(name), /resetAppCommandScope\(/, name);
+  }
+  assert.match(fn('refreshOnce'), /resetAppCommandScope\(/, 'auth loss cancels observers');
+  assert.doesNotMatch(fn('closeStateStream'), /resetAppCommandScope\(/, 'temporary disconnect must retain C8 ids');
+});
