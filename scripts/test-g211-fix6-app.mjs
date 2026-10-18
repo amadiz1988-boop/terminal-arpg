@@ -16,11 +16,12 @@ const flush = async () => { for (let i = 0; i < 6; i++) await new Promise(resolv
 const base = () => ({ str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 100,
   domainRevisions: { stat: 1 }, skillPoint: 3, skills: [{ id: 1, level: 1 }, { id: 2, level: 4 }] });
 function harness() {
-  const timers = new Map(), nodes = new Map(), requests = [], reads = [], refreshes = [], ui = [];
+  const timers = new Map(), nodes = new Map(), listeners = new Map(), requests = [], reads = [], refreshes = [], ui = [];
   let timerId = 0, taken = false;
   const node = key => { if (!nodes.has(key)) nodes.set(key, { textContent: '', classList: { toggle() {} } }); return nodes.get(key); };
   const c = {
     console, AbortController, crypto: { randomUUID }, performance,
+    addEventListener: (type, fn) => { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); },
     setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; }, clearTimeout: id => timers.delete(id),
     setInterval() {}, clearInterval() {}, $: node,
     statCost: value => 2 + Math.floor((value - 1) / 10),
@@ -68,6 +69,7 @@ function harness() {
   const replay = c.StateDelta.createCommandReplay({ bus, charId: () => c.state().character.charId,
     read: async (cid, id) => { reads.push([cid, id]); return { commandId: id, charId: cid, status: 'CONFIRMED' }; } });
   return { c, bus, replay, timers, nodes, node, requests, reads, refreshes, ui,
+    emit(type, event = {}) { for (const fn of listeners.get(type) ?? []) fn(event); },
     fire(ms) { const fired = [...timers].filter(([, value]) => value.ms === ms); for (const [id, value] of fired) { timers.delete(id); value.fn(); } return fired.length; },
     skill() { const button = { dataset: { skillId: '1' }, disabled: false }; return { button, done: node('#skillList').onclick({ target: { closest: () => button } }) }; },
     deliver(id, status, extra = {}) { bus.deliver({ command: { commandId: id, charId: 7, status, ...extra } }); },
@@ -383,6 +385,35 @@ test('review rebuilt skill button cannot submit a second projection for the same
     const next = h.skill(); assert.equal(h.requests.length, 2, 'terminal result releases the skill key');
     h.deliver(h.requests[1].body.commandId, 'REJECTED', { reasonCode: 'DENIED' }); await next.done;
   } finally { h.c.change(8); await flush(); }
+});
+
+for (const afterDeadline of [false, true]) test(`BFCache stat pagehide/pageshow restores the original observer without another deadline, afterDeadline=${afterDeadline}`, async () => {
+  const h = harness(), done = h.c.add('str'), id = accept(h); await flush();
+  try {
+    if (afterDeadline) { h.fire(15000); await flush(); }
+    h.emit('pagehide', { persisted: true }); await flush();
+    assert.equal(h.bus.pending().length, 0); assert.equal(h.c.pendingIntents(), 1);
+    assert.equal(h.timers.size, 0); h.emit('pageshow', { persisted: false }); await flush();
+    assert.equal(h.bus.pending().length, 0, 'ordinary pageshow is not BFCache re-entry');
+    h.emit('pageshow', { persisted: true }); await flush();
+    assert.deepEqual([...h.bus.pending()], [id], 'BFCache re-entry must restore the exact submitted id');
+    assert.equal(h.timers.size, 0, 'resume cannot restart its expired or cancelled UI deadline');
+    h.emit('pageshow', { persisted: true }); await flush();
+    assert.deepEqual([...h.bus.pending()], [id]); assert.equal(h.requests.length, 1); assert.equal(h.reads.length, 0);
+    h.replay.opened(); h.replay.full({ epoch: 'bfcache-resume' }); await flush();
+    assert.deepEqual(h.reads, [[7, id]]); assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
+    h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
+    assert.equal((await done).accepted, true); assert.equal(h.c.pendingIntents(), 0);
+  } finally { h.c.change(8); await flush(); }
+});
+
+for (const exit of ['taken', 'character']) test(`BFCache stat resume does not revive ${exit} scopes`, async () => {
+  const h = harness(), done = h.c.add('str'); accept(h); await flush();
+  h.emit('pagehide', { persisted: true }); await flush();
+  if (exit === 'taken') h.c.take(); else h.c.change(8);
+  h.emit('pageshow', { persisted: true }); await flush();
+  assert.equal(h.bus.pending().length, 0); assert.equal(h.c.pendingIntents(), 0); assert.equal((await done).accepted, false);
+  assert.equal(h.requests.length, 1); assert.equal(h.reads.length, 0); assert.equal(h.timers.size, 0);
 });
 
 test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
