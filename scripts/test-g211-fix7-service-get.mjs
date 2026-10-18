@@ -101,11 +101,15 @@ for (const [name, Ctor, read, check, key] of specs) {
       assert.equal(h.events.length, eventCount); assert.equal(h.requests.length, 1);
     } finally { h.restore(); }
   });
-  test(`${name} POST remains unbounded and has no scope/read deadline`, async () => {
+  test(`${name} POST ${name === 'world' ? 'remains unbounded and has no scope/read deadline' : 'is bounded by the shared 12s request deadline'}`, async () => {
     const late = deferred(); const h = rig(Ctor, () => late.promise);
     try {
       const state = observe(h.controller.request('/commands', {method: 'POST', body: 'same-intent'})); await flush();
-      assert.equal(h.tasks.size, 0); assert.equal(h.requests[0].options.signal, undefined);
+      if (name === 'world') {
+        assert.equal(h.tasks.size, 0); assert.equal(h.requests[0].options.signal, undefined);
+      } else {
+        assert.equal(h.tasks.size, 1); assert.ok(h.requests[0].options.signal);
+      }
       assert.equal(state.done, false); assert.equal(h.requests[0].options.body, 'same-intent');
       late.resolve(reply({accepted: true})); await flush(); assert.equal(state.value.accepted, true);
       assert.equal(h.requests.length, 1);

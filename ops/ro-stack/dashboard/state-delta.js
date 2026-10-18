@@ -620,6 +620,11 @@
   const LIVE_FIELDS = ['map', 'mode', 'phase', 'rev', 'owner', 'own', 'resident'];
   function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000 } = {}) {
     const waiters = new Map(), seen = new Map(), live = new Map(), joins = new Set(), watched = new Map();
+    const character = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
+    const seenKey = (id, charId) => `${id}|${character(charId)}`;
+    const seenEntry = (id, charId = watched.get(id)?.charId) => character(charId)
+      ? seen.get(seenKey(id, charId)) ?? seen.get(seenKey(id, null))
+      : [...seen.values()].reverse().find((entry) => entry.id === id);
     const isTerminal = (command) => TERMINAL_COMMAND.has(command?.status);
     const trim = () => {
       const limit = now() - keepMs;
@@ -630,31 +635,38 @@
       entry.count += 1; entry.at = now(); if (Number.isSafeInteger(charId) && charId > 0) entry.charId = charId;
       watched.set(id, entry); return () => { if (--entry.count <= 0) watched.delete(id); };
     };
-    const evaluate = (filter) => { for (const join of [...joins]) if (filter(join)) join.check(); };
+    const evaluate = (filter, command) => { for (const join of [...joins]) if (filter(join)) join.check(command); };
     return {
       isTerminal, isSettled, outcome: commandOutcome,
       // B5: a row is used as sent. B6: a lower rank is ignored. B2: a repeat notifies nobody; a later copy with a receipt is kept.
       deliver(data) {
         const command = data?.command ? { ...data.command } : null, id = String(command?.commandId ?? '');
         if (!id || !command) return false;
-        const prior = seen.get(id)?.command;
-        if (prior && rankOf(command) < rankOf(prior)) return false;
-        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null)) {
-          if (!prior.receipt && command.receipt) seen.get(id).command = command;
+        const expectedChar = character(watched.get(id)?.charId), actualChar = character(command.charId);
+        if (expectedChar && actualChar && expectedChar !== actualChar) {
+          // Joins may explicitly close a malformed receipt; never retain it as this character's state.
+          evaluate((join) => join.id === id, command);
           return false;
         }
-        seen.delete(id); seen.set(id, { command, at: now() }); trim();
+        // An unobserved foreign row cannot poison this character's rank or cached terminal.
+        const key = seenKey(id, command.charId), prior = seen.get(key)?.command;
+        if (prior && rankOf(command) < rankOf(prior)) return false;
+        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null)) {
+          if (!prior.receipt && command.receipt) seen.get(key).command = command;
+          return false;
+        }
+        seen.delete(key); seen.set(key, { id, command, at: now() }); trim();
         for (const listener of [...(waiters.get(id) ?? [])]) listener(command);
         evaluate((join) => join.id === id);
         return true;
       },
-      latest: (commandId) => seen.get(String(commandId))?.command ?? null,
-      forget(commandId) { seen.delete(String(commandId)); },
+      latest: (commandId) => seenEntry(String(commandId))?.command ?? null,
+      forget(commandId) { for (const [key, entry] of seen) if (entry.id === String(commandId)) seen.delete(key); },
       pending(limit = 8) { // B3: watched ids whose last row is not terminal (UNCERTAIN included), newest first, at most 8
-        return [...watched].filter(([id]) => !isTerminal(seen.get(id)?.command))
+        return [...watched].filter(([id]) => !isTerminal(seenEntry(id)?.command))
           .sort((a, b) => b[1].at - a[1].at).slice(0, limit).map(([id]) => id);
       },
-      charOf: (commandId) => watched.get(String(commandId))?.charId ?? seen.get(String(commandId))?.command?.charId ?? null,
+      charOf: (commandId) => watched.get(String(commandId))?.charId ?? seenEntry(String(commandId))?.command?.charId ?? null,
       // Native live fields per character, from the delta client's accepted full/delta/position/gone (no reads).
       observe(charId, type, fields = {}) {
         const cid = Number(charId); if (!Number.isSafeInteger(cid) || cid <= 0) return;
@@ -684,7 +696,7 @@
           unwatch = watch(id, charId);
           signal?.addEventListener('abort', cancel, { once: true });
           if (timeoutMs !== null) timer = setTimer(() => finish(null), timeoutMs);
-          const earlier = seen.get(id)?.command;
+          const earlier = seenEntry(id, charId)?.command;
           if (earlier) listener(earlier);
         });
       },
@@ -693,8 +705,8 @@
         const id = String(commandId), cid = Number(charId);
         return new Promise((resolve) => {
           let timer = null, unwatch = null;
-          const join = { id, charId: cid, check() {
-            const result = { command: seen.get(id)?.command ?? null, live: live.get(cid) ?? null };
+          const join = { id, charId: cid, check(incoming) {
+            const result = { command: incoming ?? seenEntry(id, cid)?.command ?? null, live: live.get(cid) ?? null };
             if (predicate(result.command, result.live)) done(result);
           } };
           const done = (value) => {

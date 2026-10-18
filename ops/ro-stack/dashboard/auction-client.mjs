@@ -139,6 +139,7 @@ export function createAuctionClient({ fetcher = stateFetch, storage = sessionSto
   }
   return {
     get raw() { return raw; }, get pending() { return raw ? pending() : null; },
+    get following() { return !!active && !active.signal.aborted; },
     acceptPush, detach, setUpdate(callback) { update = callback; },
     get pendingText() { return raw ? pendingText() : null; }, refresh, reconcile,
     async sendText(fields) {

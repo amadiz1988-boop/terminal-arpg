@@ -59,26 +59,37 @@ export function createMailPanel({host, client = createAuctionClient()}) {
   });
   async function load() {
     if (loading) return; loading = true; say(MAIL_MESSAGES.LOADING);
+    const scope = globalThis.CommandTracking.scope();
     try {
-      await client.refresh();
+      await client.refresh(undefined, {signal: scope.signal});
+      if (scope.signal.aborted) return;
       const nextIdentity = `${client.raw.accountId}:${client.raw.charId}`;
       const changed = identity !== nextIdentity;
       if (changed) { identity = nextIdentity; generation += 1; }
       model = mailListModel(auctionProjection(client.raw));
       if (changed || status === MAIL_MESSAGES.LOADING) say('');
+      // Opening/manual refresh recovers this account+character's saved ID once.
+      // Do not hold the snapshot/UI load hostage to an indefinite continuation.
+      if (client.pending && !client.following) void act(async current => {
+        const result = await client.reconcile();
+        if (!result || !current()) return null;
+        say(result.state === 'CONFIRMED' ? '原指令已完成' : result.reason ? mailMessage(result.reason) : '原指令結果待確認');
+        return result;
+      });
     }
-    catch (error) { say(mailMessage(error.message)); }
-    finally { loading = false; render(); }
+    catch (error) { if (!scope.signal.aborted) say(mailMessage(error.message)); }
+    finally { loading = false; if (!scope.signal.aborted) render(); scope.abort(); }
   }
   async function act(fn, done) {
-    const started = generation, origin = view;
-    const current = () => generation === started;
+    const started = generation, origin = view, scope = globalThis.CommandTracking.scope();
+    const current = () => !scope.signal.aborted && generation === started;
     const canRender = () => view === origin || view.name !== 'compose';
     try {
       const result = await fn(current);
       if (result === null || !current()) return;
       model = mailListModel(auctionProjection(client.raw)); if (done && canRender()) done();
     } catch (error) { if (current()) { say(mailMessage(error.message)); if (canRender()) render(); } return; }
+    finally { scope.abort(); }
     if (canRender()) render(); say(status);
   }
   function toolbar() {

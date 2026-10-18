@@ -2,12 +2,12 @@ import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity,
 import { followCommand, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
-import {readResponseJson} from './http-read.mjs';
+import {readResponseJson, requestResponseJson} from './http-read.mjs';
 
 const pendingKey = (charId) => `merchant-pending-${charId}`;
 
 async function requestJson(path, options) {
-  // Only one-shot reads have a deadline; preserve the existing POST transport below.
+  // GET and POST are both one-shot with a single headers+body deadline; POST never retries.
   if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
     try {
       const {response, data} = await readResponseJson(async (url, init) => {
@@ -21,8 +21,10 @@ async function requestJson(path, options) {
       throw error;
     }
   }
-  const response = await stateFetch(path, { credentials: 'same-origin', ...options });
-  const body = await response.json().catch(() => ({}));
+  const {response, data: body} = await requestResponseJson(async (url, init) => {
+    const response = await stateFetch(url, init);
+    return {ok: response.ok, status: response.status, json: () => response.json().catch(() => ({}))};
+  }, path, {credentials: 'same-origin', ...options});
   if (!response.ok) {
     const error = new Error(body.error || `HTTP ${response.status}`);
     error.status = response.status;
@@ -213,7 +215,7 @@ export class MerchantController {
     try {
       const posted = await this.request(`/api/ro/agents/${snapshot.charId}/ownership/commands`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(payload), signal: this.waitAbort.signal,
       });
       if (life === this.lifecycle) await this.checkResult(posted?.command);
     } catch (error) {
@@ -226,6 +228,11 @@ export class MerchantController {
       } else {
         // A network failure can occur after queueing. Keep the same command ID.
         this.emit('UNCERTAIN', this.snapshot, error.message);
+        if (error.code === 'REQUEST_TIMEOUT' && this.results?.wait && !this.waitAbort.signal.aborted) {
+          // Local first row means only "still waiting"; Native alone supplies the outcome.
+          void this.checkResult({commandId, charId: snapshot.charId, action: payload.action, status: 'QUEUED'})
+            .catch(error => { if (life === this.lifecycle) this.emit('UNCERTAIN', this.snapshot, error.message); });
+        }
       }
     } finally {
       if (life === this.lifecycle) this.busy = false;

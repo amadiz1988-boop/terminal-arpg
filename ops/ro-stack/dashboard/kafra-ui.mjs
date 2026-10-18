@@ -2,10 +2,10 @@ import { kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './ka
 import { followCommand, waitPastDeadline, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
-import {readResponseJson} from './http-read.mjs';
+import {readResponseJson, requestResponseJson} from './http-read.mjs';
 const key = id => `kafra-pending-${id}`;
 async function requestJson(path, options) {
-  // Only one-shot reads have a deadline; preserve the existing POST transport below.
+  // GET and POST are both one-shot with a single headers+body deadline; POST never retries.
   if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
     try {
       const {response, data} = await readResponseJson(stateFetch, path, {credentials: 'same-origin', ...options});
@@ -16,8 +16,7 @@ async function requestJson(path, options) {
       throw error;
     }
   }
-  const response = await stateFetch(path, { credentials: 'same-origin', ...options });
-  const value = await response.json();
+  const {response, data: value} = await requestResponseJson(stateFetch, path, {credentials: 'same-origin', ...options});
   if (!response.ok) { const error = new Error(value.error || '資料讀取失敗'); error.status = response.status; throw error; }
   return value;
 }
@@ -63,7 +62,7 @@ export class KafraController {
       this.storage.setItem(key(intent.charId), JSON.stringify(intent));
       this.emit('SUBMITTING');
       const posted = await this.request(`/api/ro/agents/${intent.charId}/ownership/commands`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(intent) });
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(intent), signal: this.waitAbort.signal });
       if (!current()) return true;
       this.emit('WAITING_CONFIRMATION');
       await this.poll(posted?.command);
@@ -74,8 +73,11 @@ export class KafraController {
         await this.readback().catch(() => {});
         if (current()) this.emit('REJECTED', error.message);
       } else {
-        if (error.code !== 'READ_TIMEOUT') await this.readback().catch(() => {});
-        if (current()) this.emit('UNCERTAIN', error.message);
+        if (!['READ_TIMEOUT', 'REQUEST_TIMEOUT', 'CANCELLED'].includes(error.code)) await this.readback().catch(() => {});
+        if (current()) {
+          this.emit('UNCERTAIN', error.message);
+          if (error.code === 'REQUEST_TIMEOUT' && !this.waitAbort.signal.aborted) this.observe(intent);
+        }
       }
     } finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
     return true;
@@ -85,7 +87,7 @@ export class KafraController {
     const generation = this.generation, current = () => generation === this.generation;
     this.busy = true;
     try { await this.poll(); }
-    catch (error) { if (current()) { if (error.code !== 'READ_TIMEOUT') await this.readback().catch(() => {}); if (current()) this.emit('UNCERTAIN', error.message); } }
+    catch (error) { if (current()) { if (!['READ_TIMEOUT', 'REQUEST_TIMEOUT', 'CANCELLED'].includes(error.code)) await this.readback().catch(() => {}); if (current()) this.emit('UNCERTAIN', error.message); } }
     finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
   }
   // G8L-211 W2-B (指令結果推送合約 v0.4 §8.3): no status polling. The first row is the POST response (or one explicit read on

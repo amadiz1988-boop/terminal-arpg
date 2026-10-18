@@ -3,12 +3,12 @@ import {uuid} from './refine-contract.mjs';
 import {followCommand, readbackAfterConfirm, commandResults, commandOutcome} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
-import {readResponseJson} from './http-read.mjs';
+import {readResponseJson, requestResponseJson} from './http-read.mjs';
 // Same transaction discipline as RefineController: the command id is persisted before
 // the POST, retries only re-read that id, and only a terminal Native rejection unlocks it.
 const key = id => `card-synthesis-pending-${id}`;
 async function request(path, options) {
-  // Only one-shot reads have a deadline; preserve the existing POST transport below.
+  // GET and POST are both one-shot with a single headers+body deadline; POST never retries.
   if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
     try {
       const {response, data} = await readResponseJson(stateFetch, path, {credentials: 'same-origin', cache: 'no-store', ...options});
@@ -19,8 +19,7 @@ async function request(path, options) {
       throw error;
     }
   }
-  const response = await stateFetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
-  const body = await response.json();
+  const {response, data: body} = await requestResponseJson(stateFetch, path, {credentials: 'same-origin', cache: 'no-store', ...options});
   if (!response.ok) throw Object.assign(Error(body.error || `HTTP ${response.status}`), {status: response.status});
   return body;
 }
@@ -72,8 +71,18 @@ export class CardSynthesisController {
       let posted;
       try {
         posted = await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`, {
-          method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent)});
-      } catch (error) { if (current()) this.emit('UNCERTAIN', error.message); return true; }
+          method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent), signal: this.waitAbort.signal});
+      } catch (error) {
+        if (current()) {
+          this.emit('UNCERTAIN', error.message);
+          if (error.code === 'REQUEST_TIMEOUT' && this.results?.wait && !this.waitAbort.signal.aborted) {
+            // Continue the original ID without a GET or a fabricated terminal row.
+            void this.checkResult({...this.pending, status: 'QUEUED'})
+              .catch(error => { if (current()) this.emit('UNCERTAIN', error.message); });
+          }
+        }
+        return true;
+      }
       if (!current()) return true;
       await this.checkResult(posted?.command); return true;
     } catch (error) {

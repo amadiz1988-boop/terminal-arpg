@@ -3,7 +3,7 @@
 import { validItemIdentity, sameIdentity } from '../../kafra-contract.mjs';
 import {stateFetch} from '../../state-write.mjs';
 import { commandOutcome } from '../../command-outcome.mjs';
-import { readJson } from '../../http-read.mjs';
+import { readJson, requestJson } from '../../http-read.mjs';
 
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
@@ -133,16 +133,10 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
   const key = 'ghost-island.gacha.pending.v1';
   const read = () => { try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; } };
   let pending = read();
-  async function json(url, options) {
-    const response = await request(url, { credentials: 'same-origin', cache: 'no-store', ...options });
-    const value = await response.json();
-    if (!response.ok) throw Object.assign(new Error(value.error || 'GACHA_UNAVAILABLE'), { status: response.status });
-    return value;
-  }
   const keep = (value) => { pending = value; storage.setItem(key, JSON.stringify(value)); };
   return {
     get pending() { return pending; },
-    async submit(operation, entry, payload) {
+    async submit(operation, entry, payload, options = {}) {
       if (pending?.uncertain) throw Error('GACHA_RESULT_UNKNOWN');
       if (pending && (pending.charId !== entry?.charId || pending.operation !== operation)) throw Error('GACHA_COMMAND_PENDING');
       if (pending && !stable(payload, Object.fromEntries(Object.entries(pending.body)
@@ -156,7 +150,7 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
         } });
       }
       // Retrying always sends the stored body, including its original revision.
-      return json('/api/gacha/' + pending.operation, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body) });
+      return requestJson(request, '/api/gacha/' + pending.operation, { ...options, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body) });
     },
     async readback(charId, options = {}) {
       if (!pending) return null;

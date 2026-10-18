@@ -231,7 +231,9 @@ test('M1-8 轉蛋抽取／兌換：期限到走共用 waitPastDeadline，顯示�
   const gacha = read('poc/gacha-v1/app.js');
   assert.ok(!/StateDelta\?\.commands\?\.wait\(/.test(gacha), '不直接呼叫 commands.wait');
   assert.ok(/import \{[^}]*waitPastDeadline[^}]*\} from '\.\.\/\.\.\/command-wait\.mjs'/.test(gacha), String(/import \{[^}]*waitPastDeadline[^}]*\} from '\.\.\/\.\.\/command-wait\.mjs'/));
-  assert.ok(/waitPastDeadline\(commandResults\(\), result\.command\.commandId, \{timeoutMs: 15000,/.test(gacha), String(/waitPastDeadline\(commandResults\(\), result\.command\.commandId, \{timeoutMs: 15000,/));
+  assert.match(gacha, /const pendingResult = waitPastDeadline\(commandResults\(\), intent\.body\.commandId, \{timeoutMs: 15000,/);
+  assert.ok(gacha.indexOf('const pendingResult = waitPastDeadline') < gacha.indexOf('const command = await pendingResult'), '原 ID 先掛觀察者再等待終態');
+  assert.doesNotMatch(gacha, /await client\.submit\(/, 'POST headers/body 不得擋住觀察者');
   assert.ok(/onDeadline: \(\) => \{ late = true; busy = false; client\.expirePending\?\.\(\); transactionMessage = COMMAND_OUTCOME_TEXT\.CHECKING; renderPages\(\); \}/.test(gacha), '期限停止忙碌、記住過期並繼續等待白話終態');
 });
 

@@ -1,52 +1,68 @@
-// One-shot GET transport. The same deadline covers headers AND JSON decoding.
-// Abort is best-effort at the network layer; our promise still settles if the
-// fetch/body implementation ignores it. No retry, polling or write semantics.
-export function readResponseJson(fetchImpl, url, {
+// One-shot transport. One deadline covers headers AND JSON decoding. No retry,
+// polling or assumption that an aborted write did not reach the server.
+function responseJson(fetchImpl, url, {
   signal, timeoutMs = 12000, setTimer = setTimeout, clearTimer = clearTimeout,
   AbortControllerImpl = AbortController, ...options
-} = {}) {
-  if (String(options.method ?? 'GET').toUpperCase() !== 'GET')
-    return Promise.reject(new Error('READ_METHOD_INVALID'));
+} = {}, read = false) {
+  const code = read ? 'READ' : 'REQUEST';
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
-    return Promise.reject(new Error('READ_DEADLINE_INVALID'));
+    return Promise.reject(new Error(code + '_DEADLINE_INVALID'));
   return new Promise((resolve, reject) => {
     const controller = new AbortControllerImpl();
+    const writer = globalThis.stateWriter, token = writer?.token();
+    const lifecycle = globalThis.CommandTracking?.scope(signal);
+    const active = lifecycle?.signal ?? signal;
+    const current = () => !active?.aborted && (!writer || globalThis.stateWriter === writer &&
+      writer.token() === token && writer.isCurrent?.() !== false);
     let settled = false, timer;
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
       if (timer !== undefined) clearTimer(timer);
-      signal?.removeEventListener('abort', cancel);
+      active?.removeEventListener('abort', cancel);
+      lifecycle?.abort();
       if (error) reject(error); else resolve(value);
     };
     const cancel = () => {
-      finish(Object.assign(new Error('READ_CANCELLED'), {name: 'AbortError', code: 'READ_CANCELLED'}));
+      finish(Object.assign(new Error(read ? 'READ_CANCELLED' : '已停止等候這個畫面的回覆'), {name: 'AbortError', code: read ? 'READ_CANCELLED' : 'CANCELLED'}));
       controller.abort();
     };
-    if (signal?.aborted) { cancel(); return; }
-    signal?.addEventListener('abort', cancel, {once: true});
+    if (!current()) { cancel(); return; }
+    active?.addEventListener('abort', cancel, {once: true});
     timer = setTimer(() => {
-      finish(Object.assign(new Error('READ_TIMEOUT'), {name: 'TimeoutError', code: 'READ_TIMEOUT'}));
+      finish(Object.assign(new Error(read ? 'READ_TIMEOUT' : '結果確認中，請勿重複送出'), {name: 'TimeoutError', code: code + '_TIMEOUT'}));
       controller.abort();
     }, timeoutMs);
-    // Both rejection handlers stay attached after cancellation/deadline, so a
-    // late body rejection is consumed and cannot revive a departed consumer.
+    // Handlers remain attached after cancellation/deadline. A late body rejection
+    // is consumed; a late response cannot revive a departed consumer.
     Promise.resolve().then(async () => {
       if (settled) return;
-      const response = await fetchImpl(url, {credentials: 'same-origin', cache: 'no-store', ...options, method: 'GET', signal: controller.signal});
+      const response = await fetchImpl(url, {credentials: 'same-origin', cache: 'no-store', ...options, signal: controller.signal});
       if (settled) return;
+      if (!current()) { cancel(); return; }
       const data = await response.json();
+      if (!current()) { cancel(); return; }
       return {response, data};
-    }).then(value => finish(null, value), error => finish(error));
+    }).then(value => finish(null, value), error => current() ? finish(error) : cancel());
   });
 }
-
-// Most read consumers want data or an HTTP error. Keep the entire envelope for
-// callers that must inspect an authoritative command even on a non-2xx status.
-export async function readJson(fetchImpl, url, options) {
-  const {response, data} = await readResponseJson(fetchImpl, url, options);
+export function requestResponseJson(fetchImpl, url, options = {}) {
+  return responseJson(fetchImpl, url, options);
+}
+export function readResponseJson(fetchImpl, url, options = {}) {
+  if (String(options.method ?? 'GET').toUpperCase() !== 'GET')
+    return Promise.reject(new Error('READ_METHOD_INVALID'));
+  return responseJson(fetchImpl, url, {...options, method: 'GET'}, true);
+}
+const checked = ({response, data}) => {
   if (!response.ok) throw Object.assign(new Error(data?.error || 'READ_UNAVAILABLE'), {
     status: response.status, code: data?.code ?? data?.error ?? 'READ_UNAVAILABLE', data,
   });
   return data;
+};
+export async function readJson(fetchImpl, url, options) {
+  return checked(await readResponseJson(fetchImpl, url, options));
+}
+export async function requestJson(fetchImpl, url, options) {
+  return checked(await requestResponseJson(fetchImpl, url, options));
 }

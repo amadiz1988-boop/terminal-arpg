@@ -269,8 +269,9 @@ function wallet() {
   $('#wallet').replaceChildren(...nodes);
 }
 let liveScope = new AbortController();
-const captureLiveScope = () => ({signal: liveScope.signal, charId: liveEntry?.charId, view: page});
-const currentLiveScope = scope => !scope.signal.aborted && scope.view === page && (!scope.charId || scope.charId === liveEntry?.charId);
+const captureLiveScope = () => ({signal: liveScope.signal, accountId: liveEntry?.accountId, charId: liveEntry?.charId, view: page});
+const currentLiveScope = scope => !scope.signal.aborted && scope.view === page &&
+  (!scope.accountId || scope.accountId === liveEntry?.accountId) && (!scope.charId || scope.charId === liveEntry?.charId);
 function abortLiveScope(renew = false) { liveScope.abort(); client?.expirePending?.(); if (renew) liveScope = new AbortController(); busy = false; }
 addEventListener('pagehide', () => abortLiveScope());
 // BFCache restores the view, not an old intent. The push owns reconnect; this listener performs no read.
@@ -278,6 +279,7 @@ addEventListener('pageshow', event => {
   if (!event.persisted || !liveScope.signal.aborted) return;
   liveScope = new AbortController();
   if (!pools || !gods || !exchange || (LIVE && (!liveEntry || !cardCatalog || (page === 'exchange' && liveEntry.onHub && !redeemSnapshot)))) unavailablePage();
+  else renderPages();
 });
 let entryRead = null, readbackFailed = false, catalogReadFailed = false;
 async function refreshEntry(scope = captureLiveScope()) {
@@ -297,6 +299,7 @@ async function refreshEntry(scope = captureLiveScope()) {
     gachaHub.adopt(liveEntry);
     if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId,
       onLock: ({locked}) => {$('#win').inert = locked;},
+      onTaken: () => abortLiveScope(),
       onPosition: ({map}) => gachaHub.pushed(map),
       onService: data => {
         if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId) return;
@@ -358,25 +361,41 @@ async function liveTransaction(operation, payload) {
     if (!currentLiveScope(scope)) return;
     if (client.isUncertain(row)) { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.UNCERTAIN; renderPages(); }
   };
+  const post = new AbortController(), observer = new AbortController(), cancelPost = () => {post.abort(); observer.abort();};
+  scope.signal.addEventListener('abort', cancelPost, {once: true});
+  let following = true, refused = false;
   try {
-    let result = await client.submit(operation, liveEntry, payload);
+    // submit persists the original ID synchronously. Observe it before yielding to
+    // HTTP: a pushed result must not wait for POST headers or its JSON body.
+    const submitted = client.submit(operation, liveEntry, payload, {signal: post.signal});
+    const intent = client.pending;
+    if (!intent) { await submitted; return outcome; }
+    const pendingResult = waitPastDeadline(commandResults(), intent.body.commandId, {timeoutMs: 15000,
+      until: row => isTerminalOutcome(commandOutcome(row)), charId: intent.charId,
+      signal: observer.signal, isCurrent: () => currentLiveScope(scope), onUpdate: update,
+      onDeadline: () => { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.CHECKING; renderPages(); }});
+    void submitted.then(result => {
+      if (!following || !currentLiveScope(scope)) return;
+      // Both HTTP and push use the same monotone command bus, never two settlers.
+      if (result.command?.commandId === intent.body.commandId) commandResults()?.deliver({command: result.command});
+    }, error => {
+      if (!following || !currentLiveScope(scope)) return;
+      if ([400, 401, 403, 404, 422, 429].includes(error.status)) {
+        refused = true; observer.abort(); return;
+      }
+      late = true; busy = false; client.expirePending?.();
+      transactionMessage = COMMAND_OUTCOME_TEXT.CHECKING; renderPages();
+    });
+    const command = await pendingResult;
+    following = false; post.abort();
     if (!currentLiveScope(scope)) return outcome;
-    update(result.command);
-    if (!isTerminalOutcome(commandOutcome(result.command))) {
-      // The shared deadline mechanism owns the timer and AbortSignal; UNCERTAIN is not a terminal outcome.
-      const command = await waitPastDeadline(commandResults(), result.command.commandId, {timeoutMs: 15000,
-        until: row => isTerminalOutcome(commandOutcome(row)), charId: result.command.charId,
-        signal: scope.signal, isCurrent: () => currentLiveScope(scope), onUpdate: update,
-        onDeadline: () => { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.CHECKING; renderPages(); }});
-      if (!currentLiveScope(scope)) return outcome;
-      if (!command) { transactionMessage = '原指令結果待確認，請查詢收據'; return outcome; }
-      result = {...result, command};
-    }
-    transactionMessage = await settleLive(result.command, {scope, late});
-    outcome = {ok: !late && currentLiveScope(scope) && result.command?.status === 'CONFIRMED' && !client.pending, late, delta: Number(result.command?.receipt?.currencyDelta) || 0};
+    if (!command) { transactionMessage = refused ? '交易未受理，可查詢或手動重試原指令' : '原指令結果待確認，請查詢收據'; return outcome; }
+    transactionMessage = await settleLive(command, {scope, late});
+    outcome = {ok: !late && currentLiveScope(scope) && command.status === 'CONFIRMED' && !client.pending, late, delta: Number(command.receipt?.currencyDelta) || 0};
   } catch {
     if (currentLiveScope(scope)) transactionMessage = client.pending?.uncertain ? '原指令結果待確認，請查詢收據' : client.pending ? '回覆尚未確認，可查詢或重試原指令' : '交易暫時無法送出';
   } finally {
+    following = false; cancelPost(); scope.signal.removeEventListener('abort', cancelPost);
     if (currentLiveScope(scope)) { busy = revealOpen; renderPages(); }
   }
   return outcome;

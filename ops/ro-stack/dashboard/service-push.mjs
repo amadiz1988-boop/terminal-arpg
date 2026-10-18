@@ -2,7 +2,7 @@
 import './state-delta.js';
 import './command-tracking.js';
 import './state-delta-commands.js';
-export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {}, onGone = () => {}, onPosition = () => {},
+export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {}, onGone = () => {}, onPosition = () => {}, onTaken = () => {},
   onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.EventSource,
   documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
   newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
@@ -21,17 +21,18 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   const close = () => {clearTimer(silence); silence = null; stream?.close(); stream = null;};
   const lost = () => {close(); lock.lost(); retry.start();};
   const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};
-  const taken = () => {session.markTaken(); close(); retry.reset(); lock.lost();};
+  const taken = () => {session.markTaken(); close(); retry.reset(); globalThis.CommandTracking?.cancelAll(); onTaken(); lock.lost();};
   // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one,
   // but only once this page's stream was accepted (#216 r3): before its first full it never held the character.
-  const writer = globalThis.stateWriter = {token: () => session.connect().token, takenOver: () => {if (session.connect().resume) taken();}};
+  const writer = globalThis.stateWriter = {token: () => session.connect().token, isCurrent: () => !stopped && !session.isTaken(),
+    takenOver: () => {if (session.connect().resume) taken();}};
   // G8L-211 W2-B C8: one read of each pending command after this page's first full, a new epoch or a cr:1 full (no timer).
   const replay = stateDelta.createCommandReplay?.({bus: stateDelta.commands, read: readCommand, charId: () => characterId, setTimer});
   // W2 fix3 (r2 §1): the map of every accepted full / delta / position goes to the page (the gacha World Tree gate); no reads.
   const apply = (partial) => {const map = partial?.derived?.map ?? partial?.character?.map; if (typeof map === 'string' && map) onPosition({map});};
   const client = stateDelta.createDeltaClient({apply, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
   function open() {
-    if (stopped || session.isTaken() || !visible()) return;
+    if (stopped || session.isTaken() || !visible() || stream) return;
     close();
     const connection = session.connect();
     const query = new URLSearchParams({delta: '1', token: connection.token, view: 'lean', full: '1'});
