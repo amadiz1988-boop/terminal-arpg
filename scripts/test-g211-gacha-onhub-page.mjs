@@ -95,13 +95,13 @@ test('r2 §1：補讀失敗也不重試（沒有計時器、沒有迴圈）；�
 });
 
 test('r2 §1：轉蛋頁接線：onHub 用推送狀態、載入時只讀一次 /api/gacha、推送接 onPosition', () => {
-  assert.match(app, /import \{ createGachaClient, createGachaHub, [^}]+\} from '\.\/gacha-client\.mjs\?v=g211-w2-fix6';/);
+  assert.match(app, /import \{ createGachaClient, createGachaHub, [^}]+\} from '\.\/gacha-client\.mjs\?v=g211-w2-fix7';/);
   assert.match(app, /onPosition: \(\{map\}\) => gachaHub\.pushed\(map\)/);
   assert.match(app, /if \(gachaHub\.onHub\(\) === false\) return '請先前往世界樹';/);
   assert.doesNotMatch(app, /if \(liveEntry\.onHub === false\) return '請先前往世界樹';/);
   assert.match(app, /const canTransact = \(operation\) => LIVE && liveEntry\?\.available === true && gachaHub\.onHub\(\) === true/);
-  assert.match(app, /const next = await response\.json\(\);[\s\S]*currentLiveScope\(scope\)[\s\S]*liveEntry = next;\n  gachaHub\.adopt\(liveEntry\);/);
+  assert.match(app, /const next = await readJson\(fetch, '\/api\/gacha', \{signal: scope\.signal\}\);\n    if \(!currentLiveScope\(scope\)\) return false;[\s\S]*liveEntry = next;\n    gachaHub\.adopt\(liveEntry\);/);
   assert.doesNotMatch(app, /LIVE \? '\/api\/gacha' : null/, '載入時不再另外讀一次 /api/gacha');
-  assert.equal(app.split("fetch('/api/gacha'").length - 1, 1, '/api/gacha 只有 refreshEntry 一處');
+  assert.equal(app.split("readJson(fetch, '/api/gacha'").length - 1, 1, '/api/gacha 只有 refreshEntry 一處');
   assert.doesNotMatch(html, /app\.js\?v=g171-v3/, '快取版本要換');
 });

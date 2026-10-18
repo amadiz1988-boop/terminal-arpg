@@ -3,6 +3,7 @@
 import { validItemIdentity, sameIdentity } from '../../kafra-contract.mjs';
 import {stateFetch} from '../../state-write.mjs';
 import { commandOutcome } from '../../command-outcome.mjs';
+import { readJson } from '../../http-read.mjs';
 
 // Final spec 2026-10-15 00:04 / 00:12 Taipei. These are presentation rules;
 // Native still validates eligibility, price, capacity and every value movement.
@@ -157,14 +158,15 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
       // Retrying always sends the stored body, including its original revision.
       return json('/api/gacha/' + pending.operation, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pending.body) });
     },
-    async readback(charId) {
+    async readback(charId, options = {}) {
       if (!pending) return null;
       if (pending.charId !== charId) throw Error('GACHA_COMMAND_PENDING');
-      try { return await json('/api/gacha/commands/' + pending.body.commandId); }
+      const intent = pending;
+      try { return await readJson(request, '/api/gacha/commands/' + intent.body.commandId, options); }
       catch (error) {
         // Only an authoritative not-found unlocks an unacknowledged request.
         // UNCERTAIN remains locked even if a later lookup cannot find its row.
-        if (error.status === 404 && error.message === 'command_not_found' && !pending.uncertain) {
+        if (pending === intent && error.status === 404 && error.message === 'command_not_found' && !intent.uncertain) {
           storage.removeItem(key); pending = null;
         }
         throw error;
@@ -268,9 +270,11 @@ export function createGachaHub({ read, changed = () => {} }) {
   return {
     onHub,
     entry: () => entry,
-    recovery: () => onHub() === true ? recovery : null,
+    recovery: () => onHub() !== false ? recovery : null,
+    // Initial/tab entry reads share the same manual error exit as the arrival read.
+    readFailed() { recovery = 'error'; changed(); },
     // One read per deliberate click, never an automatic retry; concurrent clicks share the in-flight request.
-    retryEntry: () => recovery === 'error' && onHub() === true ? readEntry() : inflight ?? Promise.resolve(),
+    retryEntry: () => recovery === 'error' && onHub() !== false ? readEntry() : inflight ?? Promise.resolve(),
     // Every /api/gacha entry the page takes (its caller renders); a pushed map that flips the gate renders through changed.
     adopt(next) { entry = next ?? null; if (entry?.onHub === true) recovery = null; sync(); },
     pushed(map) {

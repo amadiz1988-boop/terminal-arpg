@@ -3,7 +3,8 @@
 // gacha admission is available every transaction control stays disabled (fail-closed). PREVIEW mode uses local
 // demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
-import { createGachaClient, createGachaHub, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-w2-fix6';
+import { createGachaClient, createGachaHub, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-w2-fix7';
+import { readJson } from '../../http-read.mjs';
 import { connectServicePush } from '../../service-push.mjs';
 import { commandResults, waitPastDeadline } from '../../command-wait.mjs';
 import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../../command-outcome.mjs';
@@ -70,12 +71,12 @@ const closedReason = (operation, machineId) => {
   }
   return '';
 };
-const canTransact = (operation) => LIVE && liveEntry?.available === true && gachaHub.onHub() === true && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
+const canTransact = (operation) => LIVE && liveEntry?.available === true && gachaHub.onHub() === true && !gachaHub.recovery() && !client.pending && liveEntry.native?.admission?.['service_gacha_' + operation] === true;
 const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncertain && !client.pending.expired && client.pending.charId === liveEntry?.charId;
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 let liveEntry = null, servicePush = null, pools, gods, exchange, page = params.get('page') === 'exchange' ? 'exchange' : 'gacha', machineIndex = 0, busy = false, showNotice = false;
 let redeemSnapshot = null, cardCatalog = null, selectedRedeem = null, redeemAmount = 1;
-const gachaHub = createGachaHub({read: () => refreshEntry().then(() => { if (pools) renderPages(); }), changed: () => { if (pools) renderPages(); }});
+const gachaHub = createGachaHub({read: () => refreshEntry().then(ready => { if (ready && pools) renderPages(); }), changed: () => { if (pools && !liveScope.signal.aborted) renderPages(); }});
 let revealOpen = false;
 const sel = {};
 
@@ -273,34 +274,41 @@ function abortLiveScope(renew = false) { liveScope.abort(); client?.expirePendin
 addEventListener('pagehide', () => abortLiveScope());
 // BFCache restores the view, not an old intent. The push owns reconnect; this listener performs no read.
 addEventListener('pageshow', event => { if (event.persisted && liveScope.signal.aborted) liveScope = new AbortController(); });
+let entryRead = null;
 async function refreshEntry(scope = captureLiveScope()) {
   if (!currentLiveScope(scope)) return false;
-  const response = await fetch('/api/gacha', {credentials: 'same-origin', cache: 'no-store', signal: scope.signal});
-  if (!response.ok) throw Error('GACHA_UNAVAILABLE');
-  const next = await response.json();
-  if (!currentLiveScope(scope)) return false;
-  if (scope.charId && next.charId !== scope.charId) {
-    abortLiveScope(); servicePush?.stop(); servicePush = null; $('#win').inert = true; return false;
-  }
-  liveEntry = next;
-  gachaHub.adopt(liveEntry);
-  if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId,
-    onLock: ({locked}) => {$('#win').inert = locked;},
-    onPosition: ({map}) => gachaHub.pushed(map),
-    onService: data => {
-      if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId) return;
-      liveEntry = data.snapshot; gachaHub.adopt(liveEntry);
-      if (data.readback) redeemSnapshot = data.readback;
-      if (pools) renderPages();
-    }});
-  redeemSnapshot = null;
-  if (liveEntry.onHub && (page === 'exchange' || client.pending?.operation === 'redeem')) {
-    const readback = await fetch('/api/kafra', {credentials: 'same-origin', cache: 'no-store', signal: scope.signal}).catch(() => null);
-    const snapshot = readback?.ok ? await readback.json() : null;
+  if (entryRead?.signal === scope.signal) return entryRead.promise;
+  const read = {signal: scope.signal}; entryRead = read;
+  read.promise = Promise.resolve().then(async () => {
     if (!currentLiveScope(scope)) return false;
-    if (snapshot?.consistent && snapshot.accountId === liveEntry.accountId && snapshot.charId === liveEntry.charId) redeemSnapshot = snapshot;
-  }
-  return true;
+    const next = await readJson(fetch, '/api/gacha', {signal: scope.signal});
+    if (!currentLiveScope(scope)) return false;
+    if (scope.charId && next.charId !== scope.charId) {
+      abortLiveScope(); servicePush?.stop(); servicePush = null; $('#win').inert = true; return false;
+    }
+    liveEntry = next;
+    gachaHub.adopt(liveEntry);
+    if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId,
+      onLock: ({locked}) => {$('#win').inert = locked;},
+      onPosition: ({map}) => gachaHub.pushed(map),
+      onService: data => {
+        if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId) return;
+        liveEntry = data.snapshot; gachaHub.adopt(liveEntry);
+        if (data.readback) redeemSnapshot = data.readback;
+        if (pools) renderPages();
+      }});
+    redeemSnapshot = null;
+    if (liveEntry.onHub && (page === 'exchange' || client.pending?.operation === 'redeem')) {
+      const snapshot = await readJson(fetch, '/api/kafra', {signal: scope.signal});
+      if (!currentLiveScope(scope)) return false;
+      if (snapshot?.consistent && snapshot.accountId === liveEntry.accountId && snapshot.charId === liveEntry.charId) redeemSnapshot = snapshot;
+    }
+    return true;
+  }).catch(error => {
+    if (currentLiveScope(scope)) gachaHub.readFailed();
+    throw error;
+  }).finally(() => { if (entryRead === read) entryRead = null; });
+  return read.promise;
 }
 async function settleLive(command, {scope = captureLiveScope(), late = false} = {}) {
   if (!currentLiveScope(scope)) return '';
@@ -405,7 +413,7 @@ async function queryPending() {
   busy = true; renderPages();
   const scope = captureLiveScope(); let late = client.pending.expired === true || client.pending.uncertain === true;
   try {
-    let {command} = await client.readback(liveEntry.charId);
+    let {command} = await client.readback(liveEntry.charId, {signal: scope.signal});
     if (!currentLiveScope(scope)) return;
     const update = row => { if (currentLiveScope(scope) && client.isUncertain(row)) { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.UNCERTAIN; renderPages(); } };
     update(command);
@@ -415,7 +423,7 @@ async function queryPending() {
       onDeadline: () => { late = true; busy = false; client.expirePending?.(); transactionMessage = COMMAND_OUTCOME_TEXT.CHECKING; renderPages(); }});
     if (currentLiveScope(scope)) transactionMessage = command ? await settleLive(command, {scope, late}) : '原指令收據尚未確認';
   } catch {
-    if (currentLiveScope(scope)) transactionMessage = client.pending ? '原指令收據尚未確認' : '伺服器查無原指令，可重新選擇交易';
+    if (currentLiveScope(scope)) transactionMessage = client.pending ? '原指令收據讀取失敗，請按「查詢原指令」再讀取一次；原指令結果仍待確認' : '伺服器查無原指令，可重新選擇交易';
   } finally { if (currentLiveScope(scope)) { busy = revealOpen; renderPages(); } }
 }
 function pendingControls(root) {
@@ -671,18 +679,42 @@ function renderExchange() {
 }
 document.querySelectorAll('#pages button').forEach((b) => (b.onclick = () => {
   if (busy) return; abortLiveScope(true); page = b.dataset.page; renderPages();
-  if (LIVE) void refreshEntry().then(ready => { if (ready) renderPages(); }).catch(() => {});
+  if (LIVE) void (cardCatalog ? refreshEntry() : loadGachaPage()).then(ready => { if (ready) renderPages(); }).catch(() => {});
 }));
 
 // LIVE reads /api/gacha once (refreshEntry, which also opens this page's push); later World Tree changes come from the push.
-const unavailablePage = () => $('#page').replaceChildren(el('p', 'hint', '轉蛋暫時無法開啟，請稍後再試。'));
-Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange + 'manifest.json'].map((u) => fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then((r) => r.ok ? r.json() : Promise.reject(Error('GACHA_UNAVAILABLE'))))).then(([p, g, x]) => {
-  pools = p; gods = g; exchange = x; timeline = g.timeline;
-  machineIndex = Math.max(0, Math.min(6, (Number(params.get('machine')) || 1) - 1));
-  renderPages(); tick();
-  if (LIVE) Promise.all([refreshEntry().catch((error) => { unavailablePage(); throw error; }), window.roAssetResolver.load().catch(() => null), fetch('/card-synthesis-pools.json', {credentials: 'same-origin', cache: 'no-store'})
-    .then(r => r.ok ? r.json() : null).then(c => { cardCatalog = c; })]).then(() => { renderPages(); if (client.pending) void queryPending(); }).catch(() => {});
-}).catch(unavailablePage);
+const unavailablePage = () => {
+  const retry = el('button', '', '重新讀取轉蛋狀態'); retry.type = 'button';
+  retry.onclick = () => loadGachaPage();
+  $('#page').replaceChildren(el('p', 'hint', '轉蛋資料讀取失敗，請按「重新讀取轉蛋狀態」'), retry);
+};
+let bootstrapRead = null, filmTickStarted = false;
+function loadGachaPage() {
+  const scope = captureLiveScope();
+  if (!currentLiveScope(scope)) return Promise.resolve(false);
+  if (bootstrapRead?.signal === scope.signal) return bootstrapRead.promise;
+  const load = {signal: scope.signal}; bootstrapRead = load;
+  const read = Promise.all([SRC.gods + 'pools.json', SRC.gods + 'manifest.json', SRC.exchange + 'manifest.json']
+    .map(u => readJson(fetch, u, {signal: scope.signal}))).then(async ([p, g, x]) => {
+    if (!currentLiveScope(scope)) return false;
+    pools = p; gods = g; exchange = x; timeline = g.timeline;
+    machineIndex = Math.max(0, Math.min(6, (Number(params.get('machine')) || 1) - 1));
+    renderPages(); if (!filmTickStarted) { filmTickStarted = true; tick(); }
+    if (LIVE) {
+      // Optional asset-name preparation must not hold entry/command recovery hostage.
+      void window.roAssetResolver.load().catch(() => null);
+      const [, catalog] = await Promise.all([refreshEntry(scope), readJson(fetch, '/card-synthesis-pools.json', {signal: scope.signal})]);
+      if (!currentLiveScope(scope)) return false;
+      cardCatalog = catalog;
+      renderPages(); if (client.pending) void queryPending();
+    }
+    return true;
+  }).catch(() => { if (currentLiveScope(scope)) unavailablePage(); return false; })
+    .finally(() => { if (bootstrapRead === load) bootstrapRead = null; });
+  load.promise = read;
+  return read;
+}
+void loadGachaPage();
 
 // ---------- World Tree music + shared speaker (behaviour of dashboard service-audio.mjs audioControl) ----------
 // First tap opens the volume bar; with the bar open, tapping the speaker toggles mute; tapping elsewhere closes it.

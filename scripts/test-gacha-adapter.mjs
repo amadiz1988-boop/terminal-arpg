@@ -10,6 +10,7 @@ import { createLiveStatusView, LIVE_STATUS_MAX_AGE_MS } from '../ops/ro-stack/pe
 import { readGachaEntry } from '../ops/ro-stack/gacha-media.mjs';
 import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import { waitPastDeadline } from '../ops/ro-stack/dashboard/command-wait.mjs';
+import { readJson } from '../ops/ro-stack/dashboard/http-read.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
 
 const account = { accountId: 2000001, characterId: 150001 };
@@ -235,7 +236,7 @@ test('actual draw refresh uses gacha inventory without waiting for Kafra; exchan
   for (const page of ['gacha','exchange']) {
     const calls=[],pushes=[];
     const ctx=runInNewContext(`(() => {let liveEntry,redeemSnapshot,servicePush=null,pools;${code};return {refreshEntry,state:() => ({liveEntry,redeemSnapshot})};})()`,{
-      page,AbortController,addEventListener(){},client:{pending:{operation:'draw'}},$:() => ({}),connectServicePush:options => {pushes.push(options);return {close(){}};},gachaHub:{adopt(){}},
+      page,AbortController,addEventListener(){},client:{pending:{operation:'draw'}},$:() => ({}),connectServicePush:options => {pushes.push(options);return {close(){}};},gachaHub:{adopt(){},readFailed(){}}, readJson,
       renderPages(){},
       fetch:async url => {calls.push(url);return {ok:true,json:async () => ({onHub:true,charId:7})};},
     });

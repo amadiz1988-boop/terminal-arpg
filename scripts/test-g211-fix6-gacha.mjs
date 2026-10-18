@@ -6,6 +6,7 @@ import {runInNewContext} from 'node:vm';
 import {createGachaHub, createGachaClient} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import * as gachaClient from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
+import {readJson} from '../ops/ro-stack/dashboard/http-read.mjs';
 import {commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const app = readFileSync(new URL('poc/gacha-v1/app.js', root), 'utf8');
@@ -26,11 +27,11 @@ function rig({status = 'QUEUED', reasonCode = null} = {}) {
     settle(r) {if (!isTerminalOutcome(commandOutcome(r))) return false; pending = null; return true;},
     readback: async () => ({command: row})};
   const entry = {charId: 7, accountId: 8, onHub: true, available: true, native: {admission: {service_gacha_draw: true}, machines: {refine: {available: true, prices: {'1': 5}}}}};
-  const ctx = {AbortController, waitPastDeadline, commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT,
+  const ctx = {AbortController, waitPastDeadline, readJson, commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT,
     commandResults: () => bus, globalThis: {StateDelta: c.StateDelta}, LIVE: true, client, liveEntry: entry, servicePush: null,
     busy: false, revealOpen: false, transactionMessage: '', redeemSnapshot: null, page: 'gacha',
     pools: {machines: {refine: {label: '精鍊', prizes: []}}}, cardCatalog: null,
-    renderPages() {renderings.push(ctx.transactionMessage);}, wallet() {},
+    renderPages() {renderings.push(ctx.transactionMessage);}, wallet() {}, loadGachaPage: () => ctx.refreshEntry(),
     canRetryPending: () => true, canTransact: () => true,
     connectServicePush: opts => {ctx.pushOptions = opts; return {stop() {ctx.stops = (ctx.stops || 0) + 1;}};},
     fetch: async (url, options) => {requests.push({url, options}); return {ok: true, json: async () => entry};},
@@ -130,6 +131,16 @@ test('scope: a same-character entry returned after leaving is discarded too', as
   h.abort(); resolve({ok: true, json: async () => ({charId: 7, accountId: 8, onHub: true, available: false})}); await within(run);
   assert.equal(h.ctx.liveEntry.available, true, 'same character does not make a departed response current');
   assert.equal(h.reveals.length, 0); assert.ok(h.client.pending);
+});
+
+test('scope: character changed during GET without an abort cannot be overwritten by the old response', async () => {
+  const h = rig(); let resolve;
+  h.ctx.fetch = async () => new Promise(r => {resolve = r;});
+  const run = h.ctx.liveTransaction('draw', {}); await flush(); h.push('CONFIRMED'); await flush();
+  h.ctx.liveEntry = {...h.ctx.liveEntry, charId: 99};
+  resolve({ok: true, json: async () => ({charId: 7, accountId: 8, onHub: true})}); await within(run);
+  assert.equal(h.ctx.liveEntry.charId, 99, 'scope identity must still be checked after the bounded read');
+  assert.equal(h.reveals.length, 0); assert.equal(h.client.pending.charId, 7);
 });
 
 const redeemPayload = {inventoryGeneration: 1, source: 'inventory', itemId: 4001, amount: 1, inventoryIndex: 2,

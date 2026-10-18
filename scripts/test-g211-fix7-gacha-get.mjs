@@ -30,7 +30,7 @@ function rig({page = 'gacha', onHub = false, request} = {}) {
     readJson: (fetchImpl, url, options) => transport.readJson ? transport.readJson(fetchImpl, url, {...options, ...timer}) : fetchImpl(url, options).then(r => r.json()),
     connectServicePush: options => {ctx.pushOptions = options; return {stop() {ctx.stopped = true;}};},
     addEventListener: (name, fn) => listeners.set(name, fn), window: {addEventListener: (name, fn) => listeners.set(name, fn)},
-    renderPages() {renderings.push(ctx.transactionMessage);}, wallet() {},
+    renderPages() {renderings.push(ctx.transactionMessage);}, wallet() {}, loadGachaPage: () => ctx.refreshEntry(),
     globalThis: {StateDelta: {automationReasonText: () => '暫時無法使用'}},
     el: (tag, cls, text) => {const node = {tag, textContent: text, append() {}}; buttons.push(node); return node;},
     $: () => ({})};
@@ -84,6 +84,15 @@ for (const action of ['hide', 'tab', 'close']) test(`${action} cancels in-flight
   assert.equal(h.requests[0].options.signal.aborted, true); assert.equal(h.ctx.liveEntry.onHub, false);
   if (action !== 'tab') assert.equal(h.timer.tasks.size, 0);
   else {h.hide(); await flush(); assert.equal(h.timer.tasks.size, 0);}
+});
+
+test('arrival generations share an in-flight read without spawning duplicates', async () => {
+  let reads = 0; const done = deferred();
+  const hub = createGachaHub({read: () => {reads++; return done.promise;}});
+  hub.adopt({onHub: false}); hub.pushed('g8l_hub'); await flush();
+  hub.pushed('field'); hub.pushed('g8l_hub'); await flush();
+  assert.equal(reads, 1, 'new arrival must share old bounded read; no automatic retry');
+  done.reject(Error('network')); await flush(); assert.equal(hub.recovery(), 'error');
 });
 
 test('initial GET error and manual reread do not need a known map; concurrent refresh calls coalesce', async () => {

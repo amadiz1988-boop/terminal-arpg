@@ -11,7 +11,7 @@ const mutations = [
   ['raw-refusal', app, 'globalThis.StateDelta.automationReasonText(command.reasonCode || command.receipt.reason)', '(command.reasonCode || command.receipt.reason)'],
   ['swallow-arrival-error', hub, "recovery = 'error'; }).finally", "recovery = null; }).finally"],
   ['stale-entry-success', hub, "recovery = entry?.onHub === true ? null : 'error'", 'recovery = null'],
-  ['disable-manual-exit', hub, "retryEntry: () => recovery === 'error' && onHub() === true ? readEntry() : inflight ?? Promise.resolve()", 'retryEntry: () => Promise.resolve()'],
+  ['disable-manual-exit', hub, "retryEntry: () => recovery === 'error' && onHub() !== false ? readEntry() : inflight ?? Promise.resolve()", 'retryEntry: () => Promise.resolve()'],
   ['uncertain-is-terminal', app, 'until: row => isTerminalOutcome(commandOutcome(row)), charId: result.command.charId', "until: row => commandOutcome(row) !== 'PENDING', charId: result.command.charId"],
   ['no-scope-abort', app, 'function abortLiveScope(renew = false) { liveScope.abort();', 'function abortLiveScope(renew = false) {'],
   ['revive-disposed-scope', app, 'if (renew) liveScope = new AbortController();', 'liveScope = new AbortController();'],
@@ -29,7 +29,7 @@ const mutations = [
   ['use-another-tier-rate', hub, 'redeemRate(body.itemId) * body.amount === r.currencyDelta', 'Object.values(GACHA_POLICY.rates).some(rate => rate * body.amount === r.currencyDelta)'],
   ['late-readback', app, "if (!late && commandOutcome(command) === 'CONFIRMED'", "if (commandOutcome(command) === 'CONFIRMED'"],
   ['late-reveal', app, "  if (late) return '抽卡完成，請以目前背包與餘額為準';", ''],
-  ['adopt-departed-read', app, '  const next = await response.json();\n  if (!currentLiveScope(scope)) return false;', '  const next = await response.json();'],
+  ['adopt-departed-read', app, '    const next = await readJson(fetch, \'/api/gacha\', {signal: scope.signal});\n    if (!currentLiveScope(scope)) return false;', '    const next = await readJson(fetch, \'/api/gacha\', {signal: scope.signal});'],
 ];
 let killed = 0;
 for (const [name, target, from, to] of mutations) {
