@@ -312,6 +312,7 @@ test('M6: the same automation start reaching two processes queues one teleport a
     };
     const api = runInNewContext(
       section('async function farmSelectionActivation(', 'async function queueArrivedFarmActivation(') + '\n' +
+      section('function worldMapSelectionRefusal(', '// W2 fix17 (review15 B1, layer 1)') + '\n' +
       section('async function queuePlayerWorldMapTeleport(', 'async function releaseSettledTownPending(') + '\n' +
       section('async function queueCanaryAutomation(', 'function parseNoviceCommandRow(') + '\n({ queueCanaryAutomation })', context);
     const controller = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', revision: 7,
