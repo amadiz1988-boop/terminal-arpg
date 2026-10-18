@@ -173,6 +173,11 @@ GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
   try { $r = Invoke-Rotate 'rotate' } finally { $lock.Dispose() }
   Check 'partial-secrets-restored' ($r.code -eq 3 -and (Get-Status $r) -eq 'ROTATE_FAILED_RESTORED' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
 
+  # 7b. every write reports success but the DB stores something else (trigger): only the post-write verify can tell.
+  [void](Invoke-RootSql "CREATE TRIGGER $schema.i46_skew BEFORE UPDATE ON $schema.login FOR EACH ROW SET NEW.user_pass=IF(NEW.account_id=1 AND NEW.user_pass<>'$old', CONCAT(NEW.user_pass,'x'), NEW.user_pass)")
+  try { $r = Invoke-Rotate 'rotate' } finally { [void](Invoke-RootSql "DROP TRIGGER IF EXISTS $schema.i46_skew;") }
+  Check 'verify-catches-db-skew' ($r.code -eq 3 -and (Get-Status $r) -eq 'ROTATE_FAILED_RESTORED' -and (Get-CheckValue $r 'FAILED_STEP') -eq 'verify' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
+
   # 8. rotate: four places = one new 22-hex value, other bytes untouched, decoy row untouched.
   $r = Invoke-Rotate 'rotate'
   $new = Get-ConfPass $charConf
