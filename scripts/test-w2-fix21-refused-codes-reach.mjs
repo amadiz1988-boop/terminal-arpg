@@ -7,11 +7,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dashboardSource, refusedCodes, refusedSentences, refusedSites, unaccountedDynamicSites, MANUAL_PATH_FUNCTIONS, edgeBody } from './lib/w2-refused-codes.mjs';
+import { dashboardSource, refusedCodes, refusedSentences, refusedSites, unaccountedDynamicSites, MANUAL_PATH_FUNCTIONS, edgeBody, constructorCalls } from './lib/w2-refused-codes.mjs';
 
 class HttpError extends Error { constructor(statusCode, message, retryAfter = 0, publicCode = '') { super(message); Object.assign(this, { statusCode, retryAfter, publicCode }); } }
 const { body, publicErrorMessage } = edgeBody(HttpError, codedErrorBody);
@@ -88,28 +88,86 @@ test('fix22 M-c：訊息是變數的 refused 點都在 KNOWN_DYNAMIC 裡（新�
   assert.deepEqual(unaccountedDynamicSites(), []);
 });
 
-test('fix22 M-c：掃描自測（變異）— 新增沒登記的碼，或在手動傳送路徑新增沒標記的 4xx，掃描測試要變紅', { skip: process.env.W2_SCAN_SELFTEST === '1' }, () => {
+// W2 fix23 (review22 M-2, DECISIONS 2026-10-19「review21 的三個 major」M-c): the scan reaches the classes review22 found it missed -
+// gacha-transaction's fail() with a variable code, item-action-admission's attribute mark (`error.admission = 'refused'`) - and the
+// json-body marks of dashboard.mjs whatever their error is. Each class is counted against an independent regex, like the HttpError one.
+// the same text the scanner reads (the self-test below points GACHA_SRC / ITEM_ACTION_SRC at a mutant)
+const overrides = { 'ops/ro-stack/gacha-transaction.mjs': process.env.GACHA_SRC, 'ops/ro-stack/item-action-admission.mjs': process.env.ITEM_ACTION_SRC };
+const sourceOf = (path) => readFileSync(overrides[path] ?? new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const withoutComments = (text) => text.split('\n').map((line) => line.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
+const sitesOf = (marker) => refusedSites().filter((site) => site.marker === marker);
+
+test('fix23 M-2：gacha 以變數傳入的 refused 碼被掃到（Native 報價原因、入口原因）— GACHA_NATIVE_CONTRACT_PENDING 等', () => {
+  const codes = refusedCodes().map((entry) => entry.code);
+  for (const code of ['GACHA_NATIVE_CONTRACT_PENDING', 'GACHA_CHARACTER_UNAVAILABLE', 'GACHA_WORLD_TREE_REQUIRED', 'GACHA_DISABLED',
+    'GACHA_COSTUME_LOCKED', 'GACHA_INSUFFICIENT_CURRENCY', 'GACHA_COINS_REQUIRED', 'GACHA_POLICY_PENDING']) assert.ok(codes.includes(code), `scan misses ${code}`);
+});
+
+test("fix23 M-2：item-action-admission 的屬性標記（.admission = 'refused'）與帶 retryAfter 的建構式被掃到", () => {
+  const codes = refusedCodes().map((entry) => entry.code);
+  for (const code of ['ITEM_ACTION_ADMISSION_CAPACITY', 'PLAYER_COMMAND_RATE_LIMITED', 'character_required', 'invalid_command_id']) assert.ok(codes.includes(code), `scan misses ${code}`);
+});
+
+test('fix23 M-2：gacha-transaction 每個有標記的 fail() 都被掃到（100%）— 獨立的 regex 對照', () => {
+  const marked = [...sourceOf('ops/ro-stack/gacha-transaction.mjs').matchAll(/\bfail\(\s*\d{3}\s*,[^;]*?,\s*'(?:refused|invalid)'\s*\)/g)].length;
+  assert.ok(marked >= 15, `regex saw ${marked}`);
+  assert.equal(sitesOf('gacha-transaction').length, marked);
+});
+
+test('fix23 M-2：item-action-admission 每個有標記的拒絕（建構式或屬性）都被掃到（100%）— 獨立的 regex 對照', () => {
+  const source = withoutComments(sourceOf('ops/ro-stack/item-action-admission.mjs'));
+  const constructors = [...source.matchAll(/new HttpError\([^;]*?,\s*(?:options\.resend \? '' : )?'(?:refused|invalid)'\s*\)/g)].length;
+  const attributes = [...source.matchAll(/\.admission\s*=\s*'(?:refused|invalid)'/g)].length;
+  assert.ok(constructors >= 3 && attributes >= 1, `regex saw ${constructors} + ${attributes}`);
+  assert.equal(sitesOf('item-action-admission').length, constructors + attributes);
+});
+
+test("fix23 M-2：dashboard.mjs 的 JSON 本體標記（{ error, admission: 'refused' }）每一個都被掃到（100%），不論 error 是字面或變數", () => {
+  const marked = [...withoutComments(dashboardSource).matchAll(/admission:\s*'(?:refused|invalid)'/g)].length;
+  assert.ok(marked >= 6, `regex saw ${marked}`);
+  assert.equal(sitesOf('json body').length, marked);
+});
+
+test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳送路徑新增沒標記的 4xx、gacha 變數碼、屬性標記、JSON 本體變數，掃描測試都要變紅', { skip: process.env.W2_SCAN_SELFTEST === '1' }, () => {
   const dir = mkdtempSync(join(tmpdir(), 'w2-scan-'));
+  const targets = {
+    DASH: ['dashboard.mjs', dashboardSource],
+    GACHA_SRC: ['gacha-transaction.mjs', sourceOf('ops/ro-stack/gacha-transaction.mjs')],
+    ITEM_ACTION_SRC: ['item-action-admission.mjs', sourceOf('ops/ro-stack/item-action-admission.mjs')],
+  };
   try {
     const mutants = {
-      '標 refused 但訊息是變數 refusal 的新碼': [/(throw new HttpError\(409, 'WORLD_MAP_BUSY', 0, '', refusal\);)/, "$1\n    if (mode === 'X') throw new HttpError(409, 'FIX22_NEW_CODE_A', 0, '', refusal);"],
-      '手動傳送路徑上沒標記的新 4xx（由 claimManualRefusal 補標）': [/(    if \(!currentMap\) throw new HttpError\(503, 'agent_position_unavailable', 0, '', refusal\);)/, "$1\n    if (mode === 'Y') throw new HttpError(409, 'FIX22_NEW_CODE_B');"],
-      '直接標 refused 的新碼': [/(throw new HttpError\(409, 'WORLD_MAP_BUSY', 0, '', 'refused'\);)/, "$1\n  throw new HttpError(409, 'FIX22_NEW_CODE_C', 0, '', 'refused');"],
+      '標 refused 但訊息是變數 refusal 的新碼': ['DASH', /(throw new HttpError\(409, 'WORLD_MAP_BUSY', 0, '', refusal\);)/, "$1\n    if (mode === 'X') throw new HttpError(409, 'FIX22_NEW_CODE_A', 0, '', refusal);"],
+      '手動傳送路徑上沒標記的新 4xx（由 claimManualRefusal 補標）': ['DASH', /(    if \(!currentMap\) throw new HttpError\(503, 'agent_position_unavailable', 0, '', refusal\);)/, "$1\n    if (mode === 'Y') throw new HttpError(409, 'FIX22_NEW_CODE_B');"],
+      '直接標 refused 的新碼': ['DASH', /(throw new HttpError\(409, 'WORLD_MAP_BUSY', 0, '', 'refused'\);)/, "$1\n  throw new HttpError(409, 'FIX22_NEW_CODE_C', 0, '', 'refused');"],
+      'gacha：fail() 的訊息是新的變數來源（review22 G2）': ['GACHA_SRC', /(  if \(!entry\.onHub\) fail\(409, 'GACHA_WORLD_TREE_REQUIRED', 'refused'\);)/, "$1\n  if (entry.y) fail(409, entry.y || 'FIX23_GACHA_DYNAMIC', 'refused');"],
+      'gacha：fail() 新的字面碼（review22 G1）': ['GACHA_SRC', /(  if \(!entry\.onHub\) fail\(409, 'GACHA_WORLD_TREE_REQUIRED', 'refused'\);)/, "$1\n  if (entry.y) fail(409, 'FIX23_GACHA_LITERAL', 'refused');"],
+      'item-action-admission：屬性標記的新碼（review22 I1）': ['ITEM_ACTION_SRC', /(      const full = new HttpError\(503, 'ITEM_ACTION_ADMISSION_CAPACITY', 0, 'ITEM_ACTION_ADMISSION_CAPACITY'\);)/, "      const other = new HttpError(409, 'FIX23_ITEM_ASSIGN', 0, '');\n      other.admission = 'refused';\n$1"],
+      'item-action-admission：屬性標記但前面沒有建構式': ['ITEM_ACTION_SRC', /(      if \(!options\.resend\) full\.admission = 'refused';)/, "      someError.admission = 'refused';\n$1"],
+      'dashboard：claimManualRefusal 以外的屬性標記': ['DASH', /(function claimManualRefusal\()/, "function fix23OtherMark(error) { error.admission = 'refused'; }\n$1"],
+      'dashboard：JSON 本體的 error 是變數': ['DASH', /(return json\(response, 409, \{ error: 'SERVER_AGENT_REQUIRED', admission: 'refused' \}\);)/, "$1\n        return json(response, 409, { error: someVariableCode, admission: 'refused' });"],
     };
-    // control: the unmutated source passes the same child run, so a red child below is caused by the mutation alone
+    // control: the unmutated sources pass the same child run, so a red child below is caused by the mutation alone
     const control = join(dir, 'control.mjs');
     writeFileSync(control, dashboardSource);
-    const clean = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)], {
-      env: { ...process.env, NODE_TEST_CONTEXT: undefined, DASH: control, W2_SCAN_SELFTEST: '1' }, encoding: 'utf8', timeout: 60_000 });
+    const child = (envFile) => spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)], {
+      env: { ...process.env, NODE_TEST_CONTEXT: undefined, W2_SCAN_SELFTEST: '1', ...envFile }, encoding: 'utf8', timeout: 90_000 });
+    const clean = child({ DASH: control });
     assert.equal(clean.status, 0, 'control run must be green' + String.fromCharCode(10) + clean.stdout.slice(-600));
-    for (const [label, [pattern, replacement]] of Object.entries(mutants)) {
-      assert.ok(pattern.test(dashboardSource), `mutation anchor missing: ${label}`);
-      const file = join(dir, 'dashboard.mjs');
-      writeFileSync(file, dashboardSource.replace(pattern, replacement));
-      const run = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)], {
-        env: { ...process.env, NODE_TEST_CONTEXT: undefined, DASH: file, W2_SCAN_SELFTEST: '1' }, encoding: 'utf8', timeout: 60_000 });
-      assert.notEqual(run.status, 0, `scan stayed green for: ${label}
-${run.stdout.slice(-600)}`);
+    for (const [label, [target, pattern, replacement]] of Object.entries(mutants)) {
+      const [name, text] = targets[target];
+      assert.ok(pattern.test(text), `mutation anchor missing: ${label}`);
+      const file = join(dir, name);
+      writeFileSync(file, text.replace(pattern, replacement));
+      const result = child({ [target]: file });
+      assert.notEqual(result.status, 0, `scan stayed green for: ${label}
+${result.stdout.slice(-600)}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('fix23 M-2：呼叫解析器只認真正的呼叫（prefail( 與 x.fail( 不算），括號平衡、變數訊息取整個運算式', () => {
+  assert.deepEqual(constructorCalls("prefail(409, 'A', 'refused'); x.fail(409, 'B', 'refused');", 'fail('), []);
+  const [call] = constructorCalls("  fail(409, (n === 10 ? q?.a : q?.b) || 'C', 'refused');", 'fail(');
+  assert.deepEqual(call.args, ['409', "(n === 10 ? q?.a : q?.b) || 'C'", "'refused'"]);
 });

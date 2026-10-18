@@ -5,13 +5,22 @@
 // (`new HttpError(…, refusal)`), (2) every 4xx the manual-travel path can throw, because claimManualRefusal marks those refused after
 // the fact, (3) the Native stop reasons settleStop passes through, (4) gacha-transaction's own refused sites, (5) the auction request
 // validator. A refused site whose message is a variable must be listed in KNOWN_DYNAMIC, so a new one cannot slip in unseen.
+// W2 fix23 (review22 M-2): gacha-transaction is read with the same bracket-balanced call parser (a variable code is a dynamic site, not a
+// skipped one), item-action-admission's attribute mark (`error.admission = 'refused'`) is resolved to the HttpError assigned to that
+// variable (no such declaration = an unaccounted site), and every `admission: 'refused'` JSON body of the dashboard is read whatever its
+// error is.
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+// the mutation runner / self-test points the scan at a mutant copy of one source (the worktree stays untouched)
+const readSource = (path, env) => process.env[env] ? readFileSync(process.env[env], 'utf8').replaceAll('\r\n', '\n') : read(path);
+const withoutComments = (text) => text.split('\n').map((line) => line.replace(/(^|\s)\/\/.*$/, '$1')).join('\n');
 // DASH=<copy of dashboard.mjs>: the mutation runner points the scan at a mutant (the worktree stays untouched)
 export const dashboardSource = process.env.DASH ? readFileSync(process.env.DASH, 'utf8').replaceAll('\r\n', '\n') : read('ops/ro-stack/dashboard.mjs');
 const cjk = /[一-鿿]/;
+const gachaSource = () => readSource('ops/ro-stack/gacha-transaction.mjs', 'GACHA_SRC');
+const itemActionSource = () => readSource('ops/ro-stack/item-action-admission.mjs', 'ITEM_ACTION_SRC');
 
 // Arguments of every `<head>…)` call in `source`, split at top-level commas (quotes and brackets respected).
 export function constructorCalls(source, head = 'new HttpError(') {
@@ -19,6 +28,7 @@ export function constructorCalls(source, head = 'new HttpError(') {
   for (let from = 0; ;) {
     const at = source.indexOf(head, from);
     if (at < 0) break;
+    if (/[\w$.]/.test(source[at - 1] ?? '')) { from = at + head.length; continue; } // `prefail(` / `x.fail(` are not this call
     let depth = 1, quote = null, arg = '';
     const args = [];
     for (let i = at + head.length; i < source.length && depth > 0; i++) {
@@ -67,7 +77,16 @@ export const KNOWN_DYNAMIC = Object.freeze({
   'SUPPLY_TRAVEL_BLOCKED_TEXT': 'publicCode SUPPLY_IN_PROGRESS',
   'executionProfile.reason': 'profileReasons',
   'gate.reason': 'rolloutReasons',
+  // gacha-transaction.mjs admitGachaIntent(): the entry's reason (gacha-media readGachaEntry) and the Native quote's reason
+  "entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING'": 'gachaEntryReasons',
+  "(count === 10 ? quote?.tenReason : quote?.reason) || 'GACHA_NATIVE_CONTRACT_PENDING'": 'gachaNativeReasons',
 });
+// The reason codes Native puts in a gacha machine quote (persistent_agent_live_gacha snapshot machines.<id>.admission.reasonCode /
+// tenReasonCode; gacha-read-model.mjs passes them through untouched), so this repository cannot enumerate them. The ones it has met are listed
+// here with where they appear; a code Native adds that is not here reaches the page anyway (the 'GACHA_' prefix) with the generic sentence.
+//   GACHA_COSTUME_LOCKED, GACHA_INSUFFICIENT_CURRENCY: scripts/test-gacha-transaction.mjs:508-535; GACHA_COINS_REQUIRED: scripts/test-w2-fix15-reject-marks.mjs:360;
+//   GACHA_POLICY_PENDING: the REJECTED receipt reason (scripts/test-gacha-transaction.mjs:92), shown through the same table.
+export const NATIVE_GACHA_REASONS = Object.freeze(['GACHA_COSTUME_LOCKED', 'GACHA_INSUFFICIENT_CURRENCY', 'GACHA_COINS_REQUIRED', 'GACHA_POLICY_PENDING']);
 const collapse = (text) => text.replace(/\s+/g, ' ').trim();
 const isLiteralMarker = (arg) => arg !== undefined && arg !== "''" && arg !== '""';
 const dynamicPart = (expression) => collapse(expression).replace(/'[^']*'/g, '').replace(/[\s|?:.&]/g, '').length > 0;
@@ -94,15 +113,56 @@ export function refusedSites() {
         marker: `manual path (${name})` });
     }
   }
-  const itemAdmission = read('ops/ro-stack/item-action-admission.mjs');
-  for (const match of itemAdmission.matchAll(/new HttpError\(\s*(\d{3})\s*,\s*'([^']*)'\s*,\s*0\s*,\s*'([^']*)'\s*,\s*(?:options\.resend \? '' : )?'(refused|invalid)'/g))
-    sites.push({ line: 0, status: Number(match[1]), literals: [match[2]], expression: `'${match[2]}'`, publicCode: match[3], dynamic: false, marker: 'item-action-admission' });
-  // direct JSON bodies: { error: 'X', admission: 'refused' }
-  for (const match of dashboardSource.matchAll(/\{\s*error:\s*'([^']+)',\s*admission:\s*'refused'\s*\}/g))
-    sites.push({ line: 0, status: 409, literals: [match[1]], expression: `'${match[1]}'`, publicCode: '', dynamic: false, marker: 'json body' });
-  // gacha-transaction.mjs: fail(status, 'CODE', 'refused'|'invalid') throws a coded error with the mark
-  for (const match of read('ops/ro-stack/gacha-transaction.mjs').matchAll(/\bfail\(\s*(\d{3})\s*,\s*'([^']+)'\s*,\s*'(?:refused|invalid)'\s*\)/g))
-    sites.push({ line: 0, status: Number(match[1]), literals: [match[2]], expression: `'${match[2]}'`, publicCode: '', dynamic: false, marker: 'gacha-transaction' });
+  sites.push(...itemActionSites(), ...jsonBodySites(), ...gachaSites());
+  return sites;
+}
+
+const siteOf = (call, marker, { codeAt = 1, publicAt = 3 } = {}) => {
+  const expression = call.args[codeAt] ?? '';
+  const literals = [...expression.matchAll(/'([^']*)'/g)].map((m) => m[1]);
+  return { line: call.line, status: Number(call.args[0]), literals, expression: collapse(expression), publicCode: (call.args[publicAt] ?? "''").slice(1, -1),
+    dynamic: dynamicPart(expression), marker };
+};
+const unresolved = (marker, what) => ({ line: 0, status: 409, literals: [], expression: what, publicCode: '', dynamic: true, marker });
+
+// gacha-transaction.mjs: fail(status, message, 'refused'|'invalid') throws a coded error with the mark. The message may be a variable
+// (the entry's / the Native quote's reason): then it is a dynamic site that KNOWN_DYNAMIC has to account for.
+function gachaSites() {
+  return constructorCalls(withoutComments(gachaSource()), 'fail(')
+    .filter((call) => /^\d{3}$/.test(call.args[0]) && isLiteralMarker(call.args[2]))
+    .map((call) => siteOf(call, 'gacha-transaction', { publicAt: 99 }));
+}
+
+// item-action-admission.mjs: a constructor with a mark, or an attribute mark (`full.admission = 'refused'`) that belongs to the HttpError
+// declared into that variable (the nearest earlier `const NAME = new HttpError(`); an assignment without such a declaration is unresolved.
+function itemActionSites() {
+  const source = withoutComments(itemActionSource());
+  const sites = constructorCalls(source).filter((call) => /^\d{3}$/.test(call.args[0]) && isLiteralMarker(call.args[4])).map((call) => siteOf(call, 'item-action-admission'));
+  for (const match of source.matchAll(/\b(\w+)\.admission\s*=\s*'(?:refused|invalid)'/g)) {
+    const before = source.slice(0, match.index);
+    const declared = [...before.matchAll(new RegExp('(?:const|let|var)\\s+' + match[1] + '\\s*=\\s*new HttpError\\(', 'g'))].pop();
+    const call = declared ? constructorCalls(before.slice(declared.index))[0] : null;
+    sites.push(call ? siteOf({ ...call, line: 0 }, 'item-action-admission') : unresolved('item-action-admission', `${match[1]}.admission = (no HttpError declared into ${match[1]})`));
+  }
+  return sites;
+}
+
+// dashboard.mjs: every `admission: 'refused'` JSON body, with the `error:` of the same object (a literal, or a variable = unaccounted); and an
+// `x.admission = 'refused'` assignment other than the ones claimManualRefusal makes (that function is the manual-travel class above).
+function jsonBodySites() {
+  const source = withoutComments(dashboardSource), sites = [];
+  for (const match of source.matchAll(/admission:\s*'(?:refused|invalid)'/g)) {
+    const before = source.slice(Math.max(0, match.index - 600), match.index);
+    const at = before.lastIndexOf('error:');
+    const expression = at < 0 ? '' : before.slice(at + 'error:'.length).split(',')[0].trim();
+    const literals = [...expression.matchAll(/'([^']*)'/g)].map((m) => m[1]);
+    sites.push(at < 0 || !literals.length ? unresolved('json body', `json body without a literal error: ${expression || '(none)'}`)
+      : { line: 0, status: 409, literals, expression: collapse(expression), publicCode: '', dynamic: false, marker: 'json body' });
+  }
+  const claim = functionSource('claimManualRefusal', source);
+  const claimAt = source.indexOf(claim);
+  for (const match of source.matchAll(/\b(\w+)\.admission\s*=\s*'(?:refused|invalid)'/g))
+    if (!(match.index >= claimAt && match.index < claimAt + claim.length)) sites.push(unresolved('dashboard attribute mark', `${match[0]} outside claimManualRefusal`));
   return sites;
 }
 
@@ -127,7 +187,9 @@ export function dynamicCodes() {
   // buildCanonicalFarmRules() / the rollout gate on a farm start: reasons read from the modules that return them
   const profileReasons = [...read('ops/ro-stack/dashboard/farm-execution-profile.mjs').matchAll(/reason: '([A-Z_]+)'/g)].map((m) => m[1]);
   const rolloutReasons = [...read('ops/ro-stack/persistent-agent/rollout-gate.mjs').matchAll(/reason: '([a-z_]+)'/g)].map((m) => m[1]);
-  return { startBlockers, merchant, relocation, stopReasons, auction, profileReasons, rolloutReasons,
+  // gacha: the entry's reason is every GACHA_ literal readGachaEntry() returns; the Native quote's reasons are NATIVE_GACHA_REASONS
+  const gachaEntryReasons = [...functionSource('readGachaEntry', read('ops/ro-stack/gacha-media.mjs').replace(/^export /gm, '')).matchAll(/'(GACHA_[A-Z_]+)'/g)].map((m) => m[1]);
+  return { startBlockers, merchant, relocation, stopReasons, auction, profileReasons, rolloutReasons, gachaEntryReasons, gachaNativeReasons: [...NATIVE_GACHA_REASONS],
     // worldMapSelectionRefusal(): the destination button states
     buttonStates: ['WORLD_MAP_TELEPORT_COOLDOWN', 'LEVEL_TOO_LOW', 'INSUFFICIENT_ZENY', 'PLAYER_STATE_UNAVAILABLE', 'ALREADY_ON_TARGET_MAP', 'FARM_MAP_NOT_ELIGIBLE'],
     // refused with the default reason of a blocked start
@@ -143,7 +205,7 @@ export function refusedCodes() {
     found.set(code, { status: Math.max(before?.status ?? 0, status), viaPublicCode: before ? before.viaPublicCode && viaPublicCode : viaPublicCode });
   };
   for (const site of refusedSites()) {
-    for (const code of site.literals) add(code, site.status);
+    for (const code of site.literals) add(code, site.status, code === site.publicCode); // message == public code: it reaches the page by the code
     // a site with a public code (INVENTORY_INDEX_UNAVAILABLE, SUPPLY_IN_PROGRESS) reaches the page by that code, not by its message
     add(site.publicCode, site.status, true);
   }
@@ -154,7 +216,8 @@ export function refusedCodes() {
 // Chinese sentences a refused site sends as its message: they reach the page only if publicErrorMessage lets them through.
 export function refusedSentences() {
   const out = new Set();
-  for (const site of refusedSites()) for (const text of site.literals) if (cjk.test(text)) out.add(text);
+  // a site with a public code reaches the page by that code (the page has the sentence for it), not by its message text
+  for (const site of refusedSites()) if (!site.publicCode) for (const text of site.literals) if (cjk.test(text)) out.add(text);
   // a variable message that is a Chinese sentence: equipmentRestriction()'s returns (the supply guard's sentence has the public code SUPPLY_IN_PROGRESS)
   for (const match of functionSource('equipmentRestriction').matchAll(/return '([^']*)'/g)) if (cjk.test(match[1])) out.add(match[1]);
   return [...out];
