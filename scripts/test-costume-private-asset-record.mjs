@@ -337,9 +337,15 @@ test('--stage gc: only files in neither the current nor the deployed generation;
       assert.deepEqual(removed.sort(), want, name);
     }
     const lengthy = join(l.base, 'len');
-    assert.equal(stage(l, lengthy, 'g3', 'g2', ['g1', 'g0'], ['--max-command-line', '900']).status, 0);
+    const { workerCommandLine } = await load();
+    const sample = readJson(join(l.base, 'two', 'gc-1', 'manifest.json'));
+    const budget = workerCommandLine({ ...sample.commandLine,
+      candidateDir: join(lengthy, 'gc-1', 'cand'), baseManifest: join(lengthy, 'gc-1', 'base.json'),
+      removePaths: sample.removePaths.slice(0, 2) }).length;
+    const bounded = stage(l, lengthy, 'g3', 'g2', ['g1', 'g0'], ['--max-command-line', String(budget)]);
+    assert.equal(bounded.status, 0, bounded.stdout + bounded.stderr);
     for (const gc of dirs(lengthy).filter((d) => d.startsWith('gc-')))
-      assert.ok(readJson(join(lengthy, gc, 'manifest.json')).commandLineLength <= 900, gc);
+      assert.ok(readJson(join(lengthy, gc, 'manifest.json')).commandLineLength <= budget, gc);
     assert.ok(dirs(lengthy).filter((d) => d.startsWith('gc-')).length > 1);
   } finally { l.done(); }
 });
@@ -355,6 +361,52 @@ test('--stage gc: more deletions than --gc-max-total stops with a reason and wri
     assert.notEqual(r.status, 0);
     assert.match(r.stdout + r.stderr, /STOP GC_OVER_LIMIT \d+ > 2/);
     assert.ok(!existsSync(out) || files(out).length === 0);
+  } finally { l.done(); }
+});
+
+test('safety: record paths reject Windows separators; hard limits cannot be raised', async () => {
+  const l = lab();
+  try {
+    const g = l.gen('g1', SPEC1);
+    const { checkRecord } = await load();
+    const bad = structuredClone(g.record);
+    bad.assets[0].path = bad.assets[0].path.replace('/1-', '/1-..\\..\\');
+    assert.ok(checkRecord(bad).some((p) => p.startsWith('BAD_PATH')), 'backslash path accepted');
+    for (const [flag, value] of [['--max-part-files', '10001'], ['--gc-max-paths', '201'],
+      ['--gc-max-total', '2001'], ['--max-command-line', '24001']])
+      assert.equal(stage(l, join(l.base, 'limit'), 'g1', null, [], [flag, value]).status, 2, flag);
+  } finally { l.done(); }
+});
+
+test('coverage fails closed for a pool item absent from item_db', async () => {
+  const l = lab();
+  try {
+    const g = l.gen('g1', SPEC1);
+    const native = join(l.base, 'missing-native');
+    mkdirSync(join(native, 'conf'), { recursive: true });
+    mkdirSync(join(native, 'db', 're'), { recursive: true });
+    writeFileSync(join(native, 'conf', 'gacha_costume_pools.json'), JSON.stringify({ machines: { a: { E: [999] } } }));
+    writeFileSync(join(native, 'conf', 'gacha_shared_rewards.json'), '{"rewards":[]}');
+    writeFileSync(join(native, 'db', 're', 'item_db_equip.yml'), 'Body:\n');
+    const { coverage } = await load();
+    const c = coverage({ record: g.record, allowlist: { entries: [] }, nativeRepo: native });
+    assert.equal(c.status, 'FAIL');
+    assert.deepEqual(c.missingItems, [999]);
+  } finally { l.done(); }
+});
+
+test('--stage checks unchanged local files too, and refuses output inside source', () => {
+  const l = lab();
+  try {
+    const g = l.gen('g1', SPEC1);
+    const nested = stage(l, join(g.root, 'stage'), 'g1', null);
+    assert.equal(nested.status, 2, nested.stdout + nested.stderr);
+    assert.ok(!existsSync(join(g.root, 'stage')));
+    const rel = [...g.files.keys()].find((r) => r.endsWith('.png'));
+    writeFileSync(join(g.root, ...rel.split('/')), 'changed');
+    const r = stage(l, join(l.base, 'same-tampered'), 'g1', 'g1');
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout + r.stderr, /STAGE_ROOT_MISMATCH/);
   } finally { l.done(); }
 });
 
