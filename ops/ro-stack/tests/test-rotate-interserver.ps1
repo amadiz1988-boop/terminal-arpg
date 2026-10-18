@@ -1,0 +1,224 @@
+# G8L-211 I-46: rotate-interserver.ps1 against a throwaway schema on a TEST MariaDB (never 3307) and fake conf files
+# in a temp tree. Checks check/backup/rotate/restore, automatic restore on partial failure, and that neither the old
+# nor any new value (nor any bare 22-hex token, nor the DB password) appears in stdout, stderr, receipts or logs.
+# Prints counts and case names only. Skips (exit 0) when no test DB credentials are given.
+# Usage: powershell -NoProfile -File test-rotate-interserver.ps1 -DbPort 3308 -RootSecretsFile <json with dbRootPassword>
+[CmdletBinding()]
+param(
+  [int]$DbPort = 0,
+  [string]$RootSecretsFile = '',
+  [string]$MariaDbBin = 'C:\Program Files\MariaDB 12.3\bin',
+  [string]$Script = ''
+)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+if (-not $Script) { $Script = [IO.Path]::GetFullPath([IO.Path]::Combine($PSScriptRoot, '..', 'rotate-interserver.ps1')) }
+if ($DbPort -le 0 -or -not $RootSecretsFile -or -not [IO.File]::Exists($RootSecretsFile)) { [Console]::Out.WriteLine('SKIP no test DB credentials'); exit 0 }
+if (@(3307, 6901, 6122, 5122) -contains $DbPort) { throw 'refusing production port' }
+$client = [IO.Path]::Combine($MariaDbBin, 'mariadb.exe')
+if (-not [IO.File]::Exists($client)) { [Console]::Out.WriteLine('SKIP mariadb.exe not found'); exit 0 }
+
+$utf8 = New-Object Text.UTF8Encoding($false)
+$rootPw = [string]([regex]::Match([IO.File]::ReadAllText($RootSecretsFile), '"dbRootPassword"\s*:\s*"([^"\\]+)"').Groups[1].Value)
+if (-not $rootPw) { throw 'root secret missing' }
+$schema = 'test_g211_i46_unit'
+$dbUser = 'i46_unit'
+$interUser = 'g211_i46_internal'
+$policyKey = 'HKCU:\Software\G8L211-i46-rotate-test'
+$root = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'g211-i46-' + [guid]::NewGuid().ToString('N'))
+$rt = [IO.Path]::Combine($root, 'stack')
+$import = [IO.Path]::Combine($rt, 'rathena\conf\import')
+$receipts = [IO.Path]::Combine($root, 'receipts')
+$backupRoot = [IO.Path]::Combine($root, 'deploy-backups\G8L211-i46-rotate')
+$charConf = [IO.Path]::Combine($import, 'char_conf.txt')
+$mapConf = [IO.Path]::Combine($import, 'map_conf.txt')
+$secrets = [IO.Path]::Combine($rt, 'secrets.json')
+$state = [IO.Path]::Combine($rt, 'state.json')
+$outputs = New-Object System.Collections.Generic.List[string]
+$knownValues = New-Object System.Collections.Generic.List[string]
+$cases = New-Object System.Collections.Generic.List[string]
+$failures = New-Object System.Collections.Generic.List[string]
+
+function New-Hex([int]$Bytes) {
+  $b = New-Object byte[] $Bytes
+  $g = [Security.Cryptography.RandomNumberGenerator]::Create(); try { $g.GetBytes($b) } finally { $g.Dispose() }
+  return (($b | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+function Check([string]$Name, [bool]$Condition) { if ($Condition) { $cases.Add($Name) } else { $failures.Add($Name) } }
+function Invoke-Proc([string]$Exe, [string[]]$Arguments, [string]$StdIn, [hashtable]$Env) {
+  $psi = New-Object Diagnostics.ProcessStartInfo
+  $psi.FileName = $Exe
+  $psi.Arguments = (($Arguments | ForEach-Object { if ($_ -match '[\s"]') { '"' + $_.Replace('"', '\"') + '"' } else { $_ } }) -join ' ')
+  $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+  $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+  if ($Env) { foreach ($k in $Env.Keys) { $psi.EnvironmentVariables[$k] = [string]$Env[$k] } }
+  $p = [Diagnostics.Process]::Start($psi)
+  $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
+  if ($StdIn) { $p.StandardInput.Write($StdIn) }
+  $p.StandardInput.Close()
+  $p.WaitForExit()
+  return [pscustomobject]@{ code = $p.ExitCode; out = $o.Result; err = $e.Result }
+}
+function Invoke-RootSql([string]$Sql) {
+  $r = Invoke-Proc $client @('--ssl=OFF', '--protocol=tcp', '-h', '127.0.0.1', '-P', [string]$DbPort, '-u', 'root', '-N', '--batch') $Sql @{ MYSQL_PWD = $rootPw }
+  if ($r.code -ne 0) { throw "ROOT_SQL_FAILED exit=$($r.code)" }
+  return $r.out.Trim()
+}
+function Invoke-Rotate([string]$Action, [string[]]$Extra = @()) {
+  $a = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $Script, '-Action', $Action,
+    '-RuntimeRoot', $rt, '-BackupRoot', $backupRoot, '-ReceiptDir', $receipts, '-DbPort', [string]$DbPort,
+    '-DbUser', $dbUser, '-Database', $schema, '-MariaDbClient', $client, '-PolicyRegistryRoot', $policyKey) + $Extra
+  $r = Invoke-Proc 'powershell.exe' $a $null $null
+  $script:outputs.Add($r.out); $script:outputs.Add($r.err)
+  $line = @($r.out -split "`r?`n" | Where-Object { $_ -like '{*' } | Select-Object -Last 1)
+  $json = $null; if ($line.Count -gt 0 -and $line[0]) { try { $json = $line[0] | ConvertFrom-Json } catch {} }
+  $o = [pscustomobject]@{ code = $r.code; json = $json }
+  $detail = @('FAILED_STEP', 'FAILED_ERROR', 'RESTORE_ERROR') | ForEach-Object { $v = Get-CheckValue $o $_; if ($v) { "$_=$v" } }
+  if ($json -and $json.PSObject.Properties['error']) { $detail += "error=$($json.error)" }
+  [Console]::Out.WriteLine("RUN $Action -> $(Get-Status $o) exit=$($r.code) $($detail -join ' ')")
+  return $o
+}
+function Get-CheckValue($r, [string]$Name) {
+  if ($r.json -and $r.json.PSObject.Properties['checks'] -and $r.json.checks.PSObject.Properties[$Name]) { return $r.json.checks.$Name }
+  return $null
+}
+function Get-Status($r) { if ($r.json -and $r.json.PSObject.Properties['status']) { return [string]$r.json.status } return '' }
+function Get-Hash([string]$Path) { return (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash }
+function Get-ConfPass([string]$Path) { return [regex]::Match([IO.File]::ReadAllText($Path), '(?m)^passwd:[ \t]*([^\r\n]*?)[ \t]*\r?$').Groups[1].Value }
+function Get-DbMatches([string]$Value) { return [int](Invoke-RootSql "SELECT COUNT(*) FROM $schema.login WHERE account_id=1 AND sex='S' AND user_pass='$Value';") }
+function Get-Snapshot { return @{ char = Get-Hash $charConf; map = Get-Hash $mapConf; secrets = Get-Hash $secrets } }
+function Test-SameSnapshot($a, $b) { return ($a.char -eq $b.char -and $a.map -eq $b.map -and $a.secrets -eq $b.secrets) }
+function Test-NoPending { return @(Get-ChildItem -LiteralPath $rt -Recurse -File | Where-Object { $_.Name -like '*.pending' -or $_.Name -like '*.i46*' }).Count -eq 0 }
+
+$old = New-Hex 11
+$dbPw = New-Hex 20
+$knownValues.Add($old); $knownValues.Add($dbPw)
+$charText = "userid: $interUser`r`npasswd: $old`r`nlogin_ip: 127.0.0.1`r`nlogin_port: 49999`r`n// passwd: not-this-one`r`nchar_port: 49998`r`n"
+$mapText = "userid: $interUser`npasswd: $old`nchar_ip: 127.0.0.1`nchar_port: 49998`nmap_port: 49997"
+$secretsText = "{`r`n    `"databasePassword`":  `"$dbPw`",`r`n    `"interServerUser`":  `"$interUser`",`r`n    `"interServerPassword`":  `"$old`"`r`n}"
+$secretsCase = $true
+try {
+  if ([IO.Directory]::Exists($root)) { throw 'test root exists' }
+  New-Item -ItemType Directory -Force -Path $import, $receipts | Out-Null
+  [IO.File]::WriteAllText($charConf, $charText, $utf8)
+  [IO.File]::WriteAllText($mapConf, $mapText, $utf8)
+  [IO.File]::WriteAllText($secrets, $secretsText, $utf8)
+  [IO.File]::WriteAllText($state, '{"processes":[]}', $utf8)
+  $original = Get-Snapshot
+  if ((Invoke-RootSql 'SELECT @@port') -ne [string]$DbPort) { throw 'TEST_PORT_GUARD' }
+  [void](Invoke-RootSql @"
+DROP DATABASE IF EXISTS $schema; CREATE DATABASE $schema CHARACTER SET utf8mb4;
+CREATE TABLE $schema.login (account_id INT UNSIGNED NOT NULL PRIMARY KEY, userid VARCHAR(23) NOT NULL DEFAULT '', user_pass VARCHAR(32) NOT NULL DEFAULT '', sex ENUM('M','F','S') NOT NULL DEFAULT 'M', is_test TINYINT UNSIGNED NOT NULL DEFAULT 0);
+INSERT INTO $schema.login VALUES (1,'$interUser','$old','S',1),(2000001,'i46_decoy','$old','F',1);
+DROP USER IF EXISTS '$dbUser'@'127.0.0.1'; CREATE USER '$dbUser'@'127.0.0.1' IDENTIFIED BY '$dbPw';
+GRANT SELECT, UPDATE ON $schema.login TO '$dbUser'@'127.0.0.1';
+"@)
+
+  # Static guards: secret-handling cmdlets and command-line passwords are not used at all.
+  $source = if ([IO.File]::Exists($Script)) { [IO.File]::ReadAllText($Script) } else { 'MISSING Write-Host' }
+  Check 'static-no-content-cmdlets' (-not ($source -match '(?i)\b(Set-Content|Add-Content|Out-File|Start-Transcript|Write-Host)\b'))
+  Check 'static-no-password-argument' (-not ($source -match '(?i)--password' -or $source -cmatch '[''"]-p[''"]|\s-p\$'))
+  Check 'static-child-env-only' ($source -match 'EnvironmentVariables\[.MYSQL_PWD.\]' -and -not ($source -match '\$env:MYSQL_PWD\s*='))
+
+  # 1. check passes on a consistent fixture.
+  $r = Invoke-Rotate 'check'
+  Check 'check-ok' ($r.code -eq 0 -and (Get-Status $r) -eq 'CHECK_OK' -and (Get-CheckValue $r 'DB_S_ACCOUNT_ROWS') -eq 1 -and (Get-CheckValue $r 'DB_PASS_FORMAT') -eq 'PLAIN_MATCH' -and (Get-CheckValue $r 'CHAR_CONF_PASS_MATCH') -and (Get-CheckValue $r 'MAP_CONF_PASS_MATCH') -and (Get-CheckValue $r 'SECRETS_USER_OK') -and (Get-CheckValue $r 'CHAR_CONF_USER_MATCH') -and (Get-CheckValue $r 'MAP_CONF_USER_MATCH'))
+
+  # 2. logging policy = 1 blocks every action before anything is read.
+  foreach ($p in @(@('Transcription', 'EnableTranscripting'), @('ModuleLogging', 'EnableModuleLogging'))) {
+    New-Item -Path "$policyKey\$($p[0])" -Force | Out-Null
+    New-ItemProperty -Path "$policyKey\$($p[0])" -Name $p[1] -Value 1 -PropertyType DWord -Force | Out-Null
+    $r = Invoke-Rotate 'rotate'
+    Check "policy-$($p[0])-blocks" ($r.code -ne 0 -and (Get-Status $r) -eq 'POLICY_BLOCKED' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1)
+    Remove-Item -Path $policyKey -Recurse -Force
+  }
+
+  # 3. rotate needs a backup first.
+  $r = Invoke-Rotate 'rotate'
+  Check 'rotate-requires-backup' ($r.code -ne 0 -and (Get-Status $r) -eq 'BACKUP_REQUIRED' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1)
+
+  # 4. backup: byte copies, login row dump, restricted ACL, never overwritten.
+  $r = Invoke-Rotate 'backup'
+  $prev = [IO.Path]::Combine($backupRoot, 'prev\.local\ro-stack')
+  $bChar = [IO.Path]::Combine($prev, 'rathena\conf\import\char_conf.txt'); $bMap = [IO.Path]::Combine($prev, 'rathena\conf\import\map_conf.txt')
+  $bSecrets = [IO.Path]::Combine($prev, 'secrets.json'); $bDump = [IO.Path]::Combine($backupRoot, 'prev\login-account.sql')
+  $aclOk = $false
+  if ([IO.Directory]::Exists($backupRoot)) {
+    $acl = Get-Acl -LiteralPath $backupRoot
+    $sids = @($acl.Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique)
+    $aclOk = $acl.AreAccessRulesProtected -and ($sids -join ',') -eq 'S-1-5-18,S-1-5-32-544'
+  }
+  Check 'backup-ok' ($r.code -eq 0 -and (Get-Status $r) -eq 'BACKUP_OK' -and [IO.File]::Exists($bChar) -and (Get-Hash $bChar) -eq $original.char -and (Get-Hash $bMap) -eq $original.map -and (Get-Hash $bSecrets) -eq $original.secrets -and [IO.File]::Exists([IO.Path]::Combine($prev, 'state.json')))
+  Check 'backup-dump-one-row' ([IO.File]::Exists($bDump) -and @([IO.File]::ReadAllLines($bDump) | Where-Object { $_ -like 'INSERT INTO*' }).Count -eq 1 -and (Get-CheckValue $r 'DUMP_ROWS') -eq 1)
+  Check 'backup-acl-admins-system-only' $aclOk
+  $r = Invoke-Rotate 'backup'
+  Check 'backup-never-overwrites' ($r.code -ne 0 -and (Get-Status $r) -eq 'BACKUP_EXISTS' -and (Get-Hash $bChar) -eq $original.char)
+
+  # 5. DB drift: check fails, rotate refuses and changes nothing.
+  [void](Invoke-RootSql "UPDATE $schema.login SET user_pass='drifted-value' WHERE account_id=1;")
+  $r = Invoke-Rotate 'check'
+  Check 'check-detects-db-drift' ($r.code -ne 0 -and (Get-CheckValue $r 'DB_PASS_FORMAT') -eq 'MISMATCH')
+  $r = Invoke-Rotate 'rotate'
+  Check 'rotate-refuses-on-drift' ($r.code -ne 0 -and (Get-Status $r) -eq 'CHECK_FAILED' -and (Test-SameSnapshot $original (Get-Snapshot)) -and [int](Invoke-RootSql "SELECT COUNT(*) FROM $schema.login WHERE account_id=1 AND user_pass='drifted-value';") -eq 1)
+  [void](Invoke-RootSql "UPDATE $schema.login SET user_pass='$old' WHERE account_id=1;")
+
+  # 6. partial failure after DB + char_conf: map_conf is read-only -> everything back to the old value.
+  [IO.File]::SetAttributes($mapConf, [IO.FileAttributes]::ReadOnly)
+  $r = Invoke-Rotate 'rotate'
+  [IO.File]::SetAttributes($mapConf, [IO.FileAttributes]::Normal)
+  Check 'partial-map-restored' ($r.code -eq 3 -and (Get-Status $r) -eq 'ROTATE_FAILED_RESTORED' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
+
+  # 7. partial failure at the last step: secrets.json held open without write/delete sharing.
+  $lock = [IO.File]::Open($secrets, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+  try { $r = Invoke-Rotate 'rotate' } finally { $lock.Dispose() }
+  Check 'partial-secrets-restored' ($r.code -eq 3 -and (Get-Status $r) -eq 'ROTATE_FAILED_RESTORED' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
+
+  # 8. rotate: four places = one new 22-hex value, other bytes untouched, decoy row untouched.
+  $r = Invoke-Rotate 'rotate'
+  $new = Get-ConfPass $charConf
+  $knownValues.Add($new)
+  $sameBytes = ($new -match '^[0-9a-f]{22}$') -and ($new -ne $old) -and ([IO.File]::ReadAllText($charConf).Replace($new, $old) -ceq $charText) -and ([IO.File]::ReadAllText($mapConf).Replace($new, $old) -ceq $mapText) -and ([IO.File]::ReadAllText($secrets).Replace($new, $old) -ceq $secretsText)
+  Check 'rotate-ok' ($r.code -eq 0 -and (Get-Status $r) -eq 'ROTATE_OK' -and $new -match '^[0-9a-f]{22}$' -and $new -ne $old -and (Get-ConfPass $mapConf) -eq $new -and (Get-DbMatches $new) -eq 1 -and (Test-NoPending))
+  Check 'rotate-keeps-other-bytes' $sameBytes
+  Check 'rotate-db-only-s-account' (($new -match '^[0-9a-f]{22}$') -and ($new -ne $old) -and [int](Invoke-RootSql "SELECT COUNT(*) FROM $schema.login WHERE account_id=2000001 AND user_pass='$old';") -eq 1)
+  $r = Invoke-Rotate 'check'
+  Check 'check-after-rotate' ($r.code -eq 0 -and (Get-Status $r) -eq 'CHECK_OK' -and (Get-CheckValue $r 'OLD_VALUE_RETIRED') -eq $true)
+
+  # 9. a second rotate would orphan the backup: refused.
+  $r = Invoke-Rotate 'rotate'
+  Check 'rotate-refuses-stale-backup' ($r.code -ne 0 -and (Get-Status $r) -eq 'BACKUP_NOT_CURRENT' -and (Get-ConfPass $charConf) -eq $new -and (Get-DbMatches $new) -eq 1)
+
+  # 10. restore: byte-identical files, DB back to old.
+  $r = Invoke-Rotate 'restore'
+  Check 'restore-ok' ($r.code -eq 0 -and (Get-Status $r) -eq 'RESTORE_OK' -and (Test-SameSnapshot $original (Get-Snapshot)) -and (Get-DbMatches $old) -eq 1 -and (Test-NoPending))
+  $r = Invoke-Rotate 'check'
+  Check 'check-after-restore' ($r.code -eq 0 -and (Get-Status $r) -eq 'CHECK_OK' -and (Get-CheckValue $r 'OLD_VALUE_RETIRED') -eq $false)
+
+  # 11. leak scan: stdout, stderr, receipts and every file outside the backup and the fake runtime files.
+  $scanFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object {
+      -not $_.FullName.StartsWith($backupRoot, [StringComparison]::OrdinalIgnoreCase) -and
+      @($charConf, $mapConf, $secrets) -notcontains $_.FullName })
+  $texts = New-Object System.Collections.Generic.List[string]
+  foreach ($o in $outputs) { $texts.Add([string]$o) }
+  foreach ($f in $scanFiles) { $texts.Add([IO.File]::ReadAllText($f.FullName)) }
+  $hits = 0; $tokens = 0
+  foreach ($t in $texts) {
+    foreach ($v in $knownValues) { if ($v) { $hits += ([regex]::Matches($t, [regex]::Escape($v))).Count } }
+    $tokens += ([regex]::Matches($t, '(?<![0-9A-Fa-f])[0-9a-f]{22}(?![0-9A-Fa-f])')).Count
+  }
+  $receiptCount = @(Get-ChildItem -LiteralPath $receipts -File -Filter '*.json').Count
+  [Console]::Out.WriteLine("SCAN texts=$($texts.Count) files=$($scanFiles.Count) receipts=$receiptCount value_hits=$hits hex22_tokens=$tokens")
+  Check 'receipts-written' ($receiptCount -ge 10)
+  Check 'leak-scan-zero' ($knownValues.Count -eq 3 -and $knownValues[2] -match '^[0-9a-f]{22}$' -and $knownValues[2] -ne $knownValues[0] -and $hits -eq 0 -and $tokens -eq 0)
+} catch {
+  $failures.Add('EXCEPTION ' + ($_.Exception.Message -replace '[0-9a-f]{22}', '<hex22>'))
+} finally {
+  try { if (Test-Path $policyKey) { Remove-Item -Path $policyKey -Recurse -Force } } catch {}
+  try { [void](Invoke-RootSql "DROP DATABASE IF EXISTS $schema; DROP USER IF EXISTS '$dbUser'@'127.0.0.1';") } catch { $failures.Add('cleanup-db') }
+  try { if ([IO.Directory]::Exists($root)) { [IO.Directory]::Delete($root, $true) } } catch { $failures.Add('cleanup-files') }
+  $left = Invoke-RootSql "SELECT (SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='$schema') + (SELECT COUNT(*) FROM mysql.user WHERE User='$dbUser');"
+  [Console]::Out.WriteLine("CLEANUP schema+user remaining=$left")
+}
+[Console]::Out.WriteLine("PASS $($cases.Count): $($cases -join ', ')")
+if ($failures.Count -gt 0) { [Console]::Out.WriteLine("FAIL $($failures.Count): $($failures -join ', ')"); exit 1 }
+[Console]::Out.WriteLine('OK')
