@@ -217,6 +217,14 @@ for(const cached of [false,true]) test(`command observer rejects another charact
  }finally{stop.abort();}
 });
 
+for(const foreignFirst of [false,true]) test(`cached command terminal stays character-scoped in either arrival order; foreignFirst=${foreignFirst}`,async()=>{
+ const h=harness(),stop=new AbortController(),correct=row('REJECTED','AUCTION_NOT_FOUND'),foreign={...correct,charId:9};
+ for(const command of foreignFirst?[foreign,correct]:[correct,foreign])h.bus.deliver({command});
+ let result;const waiting=h.bus.wait(id,{charId:7,timeoutMs:null,signal:stop.signal}).then(value=>{result=value;});
+ try{await flush();assert.equal(result?.charId,7,'the real cached terminal must survive another character before observation');await waiting;}
+ finally{stop.abort();}
+});
+
 for(const leave of [false,true]) test(`mail recovery keeps one original observer through refresh; leave=${leave}`,async()=>{
  const h=harness();globalThis.StateDelta={commands:h.bus};globalThis.document={createElement:()=>new MailElement()};
  const saved=storage(),calls=[],host=new MailElement();
