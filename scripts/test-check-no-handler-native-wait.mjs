@@ -412,7 +412,7 @@ test('review MINOR-1: the town entry is its own row (batch 4), apart from the fa
 });
 
 test('the CLI exits 0 on the real tree and prints the per-batch count', () => {
-  const run = spawnSync(process.execPath, ['--max-old-space-size=3072', script], { cwd: root, encoding: 'utf8' });
+  const run = spawnSync(process.execPath, ['--max-old-space-size=2048', script], { cwd: root, encoding: 'utf8' });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /OK .*P-ASYNC-2/);
 });
@@ -475,7 +475,7 @@ test('a seed that disappears fails (renaming the Native wait is not a way out)',
 
 test('CLI --base: an unknown base commit fails closed; a base without the allowlist is the first introduction', () => {
   assert.ok(guard);
-  const unknown = spawnSync(process.execPath, ['--max-old-space-size=3072', script, '--base', '0'.repeat(40)], { cwd: root, encoding: 'utf8' });
+  const unknown = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--base', '0'.repeat(40)], { cwd: root, encoding: 'utf8' });
   assert.equal(unknown.status, 2, unknown.stdout + unknown.stderr);
   assert.match(unknown.stderr, /BASE_UNAVAILABLE/);
   const git = (missingFile) => args => args[0] === 'cat-file' ? { status: 0, stdout: '' }
