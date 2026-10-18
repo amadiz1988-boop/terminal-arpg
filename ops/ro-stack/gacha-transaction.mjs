@@ -14,40 +14,40 @@ const int = (n, min = 0) => Number.isSafeInteger(n) && n >= min;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function normalizeGachaIntent(action, body) {
-  if (!isGachaAction(action)) fail(422, 'invalid_transition');
-  if (body?.action !== undefined && body.action !== action) fail(422, 'invalid_transition');
-  if (!uuid.test(body?.commandId ?? '')) fail(422, 'invalid_command_id');
-  if (!int(body.expectedRevision)) fail(422, 'stale_revision');
-  if (!int(body.inventoryGeneration, 1)) fail(422, 'GACHA_INVENTORY_STALE');
+  if (!isGachaAction(action)) fail(422, 'invalid_transition', 'refused');
+  if (body?.action !== undefined && body.action !== action) fail(422, 'invalid_transition', 'refused');
+  if (!uuid.test(body?.commandId ?? '')) fail(422, 'invalid_command_id', 'refused');
+  if (!int(body.expectedRevision)) fail(422, 'stale_revision', 'refused');
+  if (!int(body.inventoryGeneration, 1)) fail(422, 'GACHA_INVENTORY_STALE', 'refused');
   let payload;
   if (action === 'service_gacha_draw') {
     if (!['refine', 'head_top_a', 'head_top_b', 'head_mid', 'head_low', 'multi', 'garment'].includes(body.machineId))
-      fail(422, 'GACHA_MACHINE_INVALID');
-    if (![1, 10].includes(body.drawCount)) fail(422, 'GACHA_COUNT_INVALID');
-    if (body.poolVersion !== 'g8l125-pools-v1') fail(422, 'GACHA_POOL_VERSION_INVALID');
+      fail(422, 'GACHA_MACHINE_INVALID', 'refused');
+    if (![1, 10].includes(body.drawCount)) fail(422, 'GACHA_COUNT_INVALID', 'refused');
+    if (body.poolVersion !== 'g8l125-pools-v1') fail(422, 'GACHA_POOL_VERSION_INVALID', 'refused');
     payload = { machineId: body.machineId, drawCount: body.drawCount, poolVersion: body.poolVersion, inventoryGeneration: body.inventoryGeneration };
   } else {
     // One source slot per command (contract g8l125-gacha-native-storage-payout §1).
     // Legacy placeholder remains readable; the UI sends the exact Native slot identity.
     payload = { inventoryGeneration: body.inventoryGeneration };
     if (body.source !== undefined) {
-      if (!GACHA_REDEEM_SOURCES.includes(body.source)) fail(422, 'GACHA_PAYLOAD_INVALID');
+      if (!GACHA_REDEEM_SOURCES.includes(body.source)) fail(422, 'GACHA_PAYLOAD_INVALID', 'refused');
       if (!int(body.itemId, 1) || body.itemId > 4294967295 || !int(body.amount, 1) || body.amount > GACHA_POLICY.maxCards ||
           !body.itemIdentity || typeof body.itemIdentity !== 'object' || Array.isArray(body.itemIdentity) ||
-          !Object.keys(body.itemIdentity).length) fail(422, 'GACHA_PAYLOAD_INVALID');
+          !Object.keys(body.itemIdentity).length) fail(422, 'GACHA_PAYLOAD_INVALID', 'refused');
       if (body.source === 'storage') {
-        if (!int(body.storageIndex) || !int(body.storageGeneration, 1)) fail(422, 'GACHA_PAYLOAD_INVALID');
+        if (!int(body.storageIndex) || !int(body.storageGeneration, 1)) fail(422, 'GACHA_PAYLOAD_INVALID', 'refused');
         payload = { ...payload, source: 'storage', itemId: body.itemId, amount: body.amount,
           storageIndex: body.storageIndex, storageGeneration: body.storageGeneration, itemIdentity: body.itemIdentity };
       } else {
-        if (!int(body.inventoryIndex)) fail(422, 'GACHA_PAYLOAD_INVALID');
+        if (!int(body.inventoryIndex)) fail(422, 'GACHA_PAYLOAD_INVALID', 'refused');
         payload = { ...payload, source: 'inventory', itemId: body.itemId, amount: body.amount,
           inventoryIndex: body.inventoryIndex, itemIdentity: body.itemIdentity };
       }
     }
   }
   const envelope = ['action', 'commandId', 'expectedRevision', ...Object.keys(payload)];
-  if (Object.keys(body).some((key) => !envelope.includes(key))) fail(422, 'GACHA_PAYLOAD_INVALID');
+  if (Object.keys(body).some((key) => !envelope.includes(key))) fail(422, 'GACHA_PAYLOAD_INVALID', 'refused');
   return { action, commandId: body.commandId.toLowerCase(), expectedRevision: body.expectedRevision, payload };
 }
 
@@ -63,15 +63,15 @@ export function prepareGachaIntent(action, body) {
 
 export async function admitGachaIntent(account, intent, { readEntry }) {
   const entry = await readEntry(account);
-  if (!entry.onHub) fail(409, 'GACHA_WORLD_TREE_REQUIRED');
+  if (!entry.onHub) fail(409, 'GACHA_WORLD_TREE_REQUIRED', 'refused');
   if (!entry.available || entry.native?.admission?.[intent.action] !== true)
     fail(503, entry.reason || 'GACHA_NATIVE_CONTRACT_PENDING', 'refused');
-  if (intent.expectedRevision !== entry.native.revision) fail(409, 'stale_revision');
-  if (intent.payload.inventoryGeneration !== entry.native.inventoryGeneration) fail(409, 'GACHA_INVENTORY_STALE');
+  if (intent.expectedRevision !== entry.native.revision) fail(409, 'stale_revision', 'refused');
+  if (intent.payload.inventoryGeneration !== entry.native.inventoryGeneration) fail(409, 'GACHA_INVENTORY_STALE', 'refused');
   if (intent.action === 'service_gacha_draw') {
     const quote = entry.native.machines?.[intent.payload.machineId], count = intent.payload.drawCount;
     if (quote?.admission?.[String(count)] !== true)
-      fail(409, (count === 10 ? quote?.tenReason : quote?.reason) || 'GACHA_NATIVE_CONTRACT_PENDING');
+      fail(409, (count === 10 ? quote?.tenReason : quote?.reason) || 'GACHA_NATIVE_CONTRACT_PENDING', 'refused');
   }
 }
 
