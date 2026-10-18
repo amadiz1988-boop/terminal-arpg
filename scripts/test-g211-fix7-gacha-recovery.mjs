@@ -16,14 +16,14 @@ function node(tag = 'div', text = '') {
     querySelectorAll: () => [], querySelector: () => null, getBoundingClientRect: () => ({top: 0, right: 0}), play: async () => {}, paused: true};
   return n;
 }
-function rig({page = 'gacha', request, pending = false} = {}) {
+function rig({page = 'gacha', request, pending = false, live = true} = {}) {
   const nodes = new Map(), listeners = new Map(), requests = [], timers = new Map(); let timerId = 0;
   const tabs = ['gacha', 'exchange'].map(page => Object.assign(node('button'), {dataset: {page}}));
   const values = new Map();
   if (pending) values.set('ghost-island.gacha.pending.v1', JSON.stringify({charId: 7, operation: 'draw', body: {commandId: 'original'}, uncertain: true}));
   const storage = {getItem: k => values.get(k), setItem: (k,v) => values.set(k,v), removeItem: k => values.delete(k)};
   const getNode = s => {if (!nodes.has(s)) nodes.set(s, node()); return nodes.get(s);};
-  const ctx = {...gacha, AbortController, URLSearchParams, location: {pathname: '/live.html', search: '?page=' + page}, localStorage: storage,
+  const ctx = {...gacha, AbortController, URLSearchParams, location: {pathname: live ? '/live.html' : '/index.html', search: '?page=' + page}, localStorage: storage,
     commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT, innerWidth: 1280, innerHeight: 720,
     createGachaClient: options => gacha.createGachaClient({...options, storage, request: (...args) => ctx.fetch(...args)}),
     readJson: (fetcher, url, options) => readJson(fetcher, url, {...options, setTimer: (fn, ms) => {timers.set(++timerId, {fn, ms}); return timerId;}, clearTimer: id => timers.delete(id)}),
@@ -42,6 +42,36 @@ function rig({page = 'gacha', request, pending = false} = {}) {
   runInNewContext(script, ctx);
   return h;
 }
+test('push during successful Kafra read cannot create a sticky read failure', async () => {
+  let finish;
+  const h = rig({page: 'exchange', request: url => url === '/api/kafra' ? new Promise(r => {finish = r;}) : Promise.resolve(reply(data(url)))});
+  await flush(); h.push.onService({serviceKind: 'GACHA', snapshot: entry});
+  finish(reply(data('/api/kafra'))); await flush();
+  assert.equal(h.get('gachaHub.recovery()'), null, 'successful read must not leave a push-induced failure');
+  assert.equal(h.button('重新讀取轉蛋狀態'), undefined); h.hide();
+});
+test('abandoned Kafra read cannot poison draw after deliberate tab entry', async () => {
+  const h = rig({page: 'exchange', request: url => url === '/api/kafra' ? new Promise(() => {}) : Promise.resolve(reply(data(url)))});
+  await flush(); h.tabs[0].onclick(); await flush();
+  h.push.onService({serviceKind: 'GACHA', snapshot: entry});
+  assert.equal(h.get("canTransact('draw')"), true, 'canceled read is not a current failure');
+  assert.equal(h.button('重新讀取轉蛋狀態'), undefined); h.hide();
+});
+test('BFCache after initialized catalog but canceled exchange read exposes manual-only recovery', async () => {
+  let stuck = false;
+  const h = rig({request: url => url === '/api/kafra' && stuck ? new Promise(() => {}) : Promise.resolve(reply(data(url)))});
+  await flush(); assert.ok(h.get('cardCatalog')); stuck = true; h.tabs[1].onclick(); await flush(); h.hide(); await flush();
+  const count = h.requests.length; h.listeners.get('pageshow')({persisted: true}); await flush();
+  assert.equal(h.requests.length, count); assert.equal(h.pushStarts, 1);
+  assert.ok(h.button('重新讀取轉蛋狀態'), 'missing exchange snapshot needs an exit even when manifests/catalog are ready');
+  stuck = false; await h.button('重新讀取轉蛋狀態').onclick(); await flush();
+  assert.equal(h.get('redeemSnapshot.consistent'), true); assert.equal(h.timers.size, 0); h.hide();
+});
+test('preview BFCache return preserves a completed preview without live error or reads', async () => {
+  const h = rig({live: false}); await flush(); const before = h.text(), count = h.requests.length;
+  h.hide(); h.listeners.get('pageshow')({persisted: true}); await flush();
+  assert.equal(h.text(), before); assert.equal(h.requests.length, count); assert.equal(h.pushStarts, 0); h.hide();
+});
 function data(url) {
   if (url === '/api/gacha') return entry;
   if (url === '/api/kafra') return {consistent: true, charId: 7, accountId: 8, inventory: [], storage: []};
