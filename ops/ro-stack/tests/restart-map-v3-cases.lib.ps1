@@ -75,7 +75,7 @@
     Reset-Entry;$before=Etc-Bytes;$regBefore=Registration-Bytes;$manifest=Candidate-Manifest 3 'bad-structure'
     $msg=$null;try{Invoke-Entry -DataManifest $manifest|Out-Null}catch{$msg=$_.Exception.Message}
     Check-Cleanup;$r=Last-Receipt
-    Require ($msg -like 'ITEMDB_*' -and $r.recovery -eq 'OLD_VERSION_READY') ('not recovered: '+$msg+' / '+$r.recovery+' '+$r.recovery_error)
+    Require ($msg -like 'ITEMDB_MAIN_ENTRY_INCOMPLETE*' -and $r.recovery -eq 'OLD_VERSION_READY') ('not recovered: '+$msg+' / '+$r.recovery+' '+$r.recovery_error)
     Require ((Etc-Bytes) -ceq $before -and (Registration-Bytes) -ceq $regBefore -and -not (Test-Path -LiteralPath (Join-Path $runtime 'itemdb-pending.json'))) 'data/registration/pending not restored'
     Require (-not (Audit-Has 'DEPLOY_PENDING_CREATED')) 'a candidate that failed its own check still produced a DEPLOY pending'
   }
@@ -143,6 +143,15 @@
     $created=@(Get-ChildItem -LiteralPath $runtime -File|ForEach-Object Name|Where-Object {$stateFilesBefore -notcontains $_})
     Require (@($created|Where-Object {$_ -like 'itemdb-*' -or $_ -like 'map-launch-ticket*'}).Count -eq 0) ('V2 launcher wrote guard files: '+($created -join ','))
     Remove-Item -LiteralPath $v2
+  }
+  Assert-Case 'v3-a-new-map-whose-run-ticket-was-never-consumed-is-not-ours (design 3.2 start)' {
+    # Some other launcher (boot trigger, manual run) produced a map: the PID alone is not success, the ticket of THIS run must be used.
+    Reset-Entry;$before=Etc-Bytes
+    $mock.emulateLauncher=$true;$mock.allowKill=$true;$mock.ticketNotConsumed=$true
+    $msg=$null;try{Invoke-Entry|Out-Null}catch{$msg=$_.Exception.Message}
+    Check-Cleanup;$r=Last-Receipt
+    Require ($msg -like 'MAP_LAUNCH_TICKET_NOT_USED*') ('wrong failure: '+$msg)
+    Require ($r.recovery -eq 'OLD_VERSION_READY' -and (Etc-Bytes) -ceq $before) ('not recovered: '+$r.recovery+' '+$r.recovery_error)
   }
   Assert-Case 'v3-restart-map-judges-the-new-map-itself-and-kills-one-that-never-passed (design 3.2 ready/catch)' {
     # The launcher is bypassed here (it would have refused), so only restart-map's own item_db verdict and the kill rule are exercised.

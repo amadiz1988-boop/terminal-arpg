@@ -243,6 +243,19 @@ try{
     try{Expect-Code 'ITEMDB_GUARD_CONF_MISMATCH' {Launch $e}}finally{$script:clock=$null}
     Require ([IO.File]::Exists((Join-Path $e.runtime ('itemdb-n1-suspend.expired-'+$s.id+'.json')))) 'expired suspend not retired'
   }
+  Case 'T20d restart-map preflight honours an active n1-suspend (mode-0 conf accepted) and refuses the same conf without one' {
+    $e=New-Env -Registered -NativeMode 2
+    Write-GuardFixtureFile $e.rathena 'conf/battle_athena.conf' "item_db_health_mode: 0`nitem_db_required_files: db/re/item_db_usable.yml,db/re/item_db_equip.yml,db/re/item_db_etc.yml`n"
+    $pre={Test-RestartMapItemDbPreflight -Runtime $e.runtime -RathenaRoot $e.rathena -ExePath $e.exe -Identity $script:identity}
+    Expect-Code 'ITEMDB_GUARD_CONF_MISMATCH' {& $pre}
+    $slot=Get-MapItemDbSlot -Runtime $e.runtime -Identity $script:identity
+    New-MapItemDbN1Suspend -Runtime $e.runtime -Identity $script:identity -Slot $slot -Reason 'r' -ApprovedBy 'a' -Hours 2|Out-Null
+    $ok=& $pre
+    Require ($ok.check.codes.Count -eq 0) ('preflight still refused under a suspend: '+($ok.check.codes -join '|'))
+    Require ($ok.n1_suspend_active -eq $true) 'preflight did not report the suspend'
+    $script:clock=[datetimeoffset]::UtcNow.AddMinutes(130)
+    try{Expect-Code 'ITEMDB_GUARD_CONF_MISMATCH' {& $pre}}finally{$script:clock=$null}
+  }
 
   # ---- tickets (T10 / T20e): lifecycle.lock held by restart-map, launcher admitted only by an audited ticket
   $script:holderTicks=0;$script:holderScript=''
@@ -293,6 +306,21 @@ try{
     Require (([IO.File]::ReadAllText((Join-Path $e.runtime 'itemdb-registered.json'))) -ceq $regBefore -and [IO.File]::Exists((Join-Path $e.runtime 'itemdb-pending.json'))) 'a skipped promotion changed the registration or dropped the pending'
     $ok=Complete-RestartDeployPromotion -Runtime $e.runtime -RathenaRoot $e.rathena -ExePath $e.exe -Identity $script:identity -TicketId $t.ticket_id -Load $launch.load -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds 4000
     Require ($ok.promoted -and $ok.attempts -eq 1) ('own ticket did not promote: '+($ok|ConvertTo-Json -Compress))
+  }
+  Case 'verdict deadline: explicit value wins, a protected slot uses its policy, an unprotected slot without policy gets 30 s (not a few seconds)' {
+    $prot=[pscustomobject]@{protected=$true;policy=[pscustomobject]@{verdict_timeout_ms=45000}}
+    $unprot=[pscustomobject]@{protected=$false;policy=$null}
+    Require ((Get-MapItemDbVerdictTimeoutMs -Slot $prot -ExplicitMilliseconds 1500) -eq 1500) 'explicit value ignored'
+    Require ((Get-MapItemDbVerdictTimeoutMs -Slot $prot) -eq 45000) 'protected slot did not use its policy'
+    Require ((Get-MapItemDbVerdictTimeoutMs -Slot $unprot) -eq 30000) 'unprotected slot default is not 30 s'
+    Require ((Get-MapItemDbVerdictTimeoutMs -Slot ([pscustomobject]@{protected=$true;policy=$null})) -eq 30000) 'protected slot without policy default is not 30 s'
+  }
+  Case 'T10 an invalid lastlaunch file is reported as lastlaunch_error, not as a timeout, and promotes nothing' {
+    $e=New-Env -Registered
+    Put (Join-Path $e.runtime 'itemdb-lastlaunch.json') '{ this is not json'
+    $load=New-MapItemDbLoadState -Chain (Get-MapItemDbChain -RathenaRoot $e.rathena)
+    $r=Complete-RestartDeployPromotion -Runtime $e.runtime -RathenaRoot $e.rathena -ExePath $e.exe -Identity $script:identity -TicketId ('e'*32) -Load $load -Watch ([Diagnostics.Stopwatch]::StartNew()) -TimeoutMilliseconds 1200
+    Require (-not $r.promoted -and $r.code -ceq 'PROMOTION_SKIPPED:lastlaunch_error') ('wrong code: '+($r|ConvertTo-Json -Compress))
   }
   Case 'T20e ticket carries the waiver restart-map consumed: launcher applies exactly those codes and records a provisional start' {
     $e=New-Env -Registered;Fake-Holder $e

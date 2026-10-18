@@ -85,6 +85,30 @@ try{
       Require ($wrong.Count -eq 0 -and $busy -eq 300 -and $unreadable -eq 300) ('misclassified: busy='+$busy+' unreadable='+$unreadable+' '+($wrong|Select-Object -First 3) -join '; ')
     }finally{if($stateHold){$stateHold.Dispose()};$hold.Dispose()}
   }
+  Case 'lock-free state reads and Replace-based writers never block each other (concurrent read/write race, zero failures on both sides)' {
+    $f=New-Fixture
+    $path=Join-Path $f.runtime 'itemdb-lastlaunch.json'
+    Write-ItemDbJson $path ([pscustomobject]@{n=0;pad=('x'*2000)})
+    $reader=[powershell]::Create()
+    [void]$reader.AddScript({param($lib,$file,$count)
+      . $lib
+      $errors=0;$last=$null
+      for($i=0;$i -lt $count;$i++){
+        try{$t=Read-ItemDbStateText -Path $file;if($null -ne $t -and $t.Length -lt 100){$errors++}}catch{$errors++;$last=$_.Exception.Message}
+      }
+      [pscustomobject]@{errors=$errors;last=$last}
+    }).AddArgument($libEntry).AddArgument($path).AddArgument(6000)
+    $async=$reader.BeginInvoke()
+    $writeFailures=0;$lastWrite=$null
+    try{
+      for($i=1;$i -le 400;$i++){
+        try{Write-ItemDbJson $path ([pscustomobject]@{n=$i;pad=('x'*2000)})}catch{$writeFailures++;$lastWrite=$_.Exception.Message}
+      }
+      $result=$reader.EndInvoke($async)
+    }finally{$reader.Dispose()}
+    Require ($writeFailures -eq 0) ('a concurrent reader made '+$writeFailures+' writes fail: '+$lastWrite)
+    Require ($result[0].errors -eq 0) ('a concurrent writer made '+$result[0].errors+' reads fail: '+$result[0].last)
+  }
   # ---- tickets with a real holder process
   $holderScript=Join-Path (Get-GuardFixtureRepo) '.local\itemdb-guard-fixtures\holder-lifecycle.ps1'
   Put $holderScript @'

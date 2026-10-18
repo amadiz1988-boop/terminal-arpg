@@ -82,6 +82,8 @@ function Invoke-RestartMapAdminAction {
   $classes=@{'itemdb-override'='waiver';'itemdb-n1-suspend'='waiver';'itemdb-register'='baseline';'itemdb-restore-registered'='recovery';'itemdb-clear-refusal'='recovery';'itemdb-policy-install'='baseline';'production-marker-install'='marker'}
   # Matrix first (no lock needed): refusals by identity are decided before anything is opened.
   if($Action -ceq 'production-marker-install'){
+    # Design 2.0.3 precondition: -ProductionRoot is the default production root itself (a path merely under it would still resolve to PA1 PRODUCTION).
+    if([IO.Path]::GetFullPath($ProductionRoot).TrimEnd('\') -ine ([string](Get-SlotAnchors).ProductionRoot).TrimEnd('\')){throw 'PRODUCTION_MARKER_PRECONDITION:production_root'}
     # A marker is not an item_db baseline: the matrix row for it only needs a production identity (2.0.8); the 'marker' class encodes that.
     Assert-MapItemDbAdminAllowed -Identity $identity -Class marker
   }else{Assert-MapItemDbAdminAllowed -Identity $identity -Class $classes[$Action]}
@@ -132,7 +134,7 @@ function Invoke-RestartMapAdminAction {
         # Installs while the launcher may still be V2: only IgnoreNew, principal and the launcher path are checked (contract Any).
         $task=Get-ScheduledTask -TaskName 'GhostIslandRO-CanonicalMap' -ErrorAction Stop
         Assert-MapTask -Task $task -LauncherPath $launcher -ExpectedContract Any
-        $policy=if($Arguments['PolicyFile']){Read-ItemDbJson -Path ([string]$Arguments['PolicyFile']) -MaxBytes 65536}else{New-MapItemDbInitialPolicy -Receipt $receipt -ApprovedBy $approvedBy}
+        $policy=if($Arguments['PolicyFile']){Read-ItemDbJson -Path ([string]$Arguments['PolicyFile']) -MaxBytes 65536 -StripBom}else{New-MapItemDbInitialPolicy -Receipt $receipt -ApprovedBy $approvedBy}
         $r=Install-MapItemDbPolicy -Runtime $runtime -Identity $identity -Policy $policy -Reason $reason -ApprovedBy $approvedBy -Receipt $receipt
         return [pscustomobject]@{code='POLICY_INSTALLED';policy_sha256=$r.policy_sha256;seq=$r.seq;audit_head_sha256=$r.audit_head_sha256}
       }

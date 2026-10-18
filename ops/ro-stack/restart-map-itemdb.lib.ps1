@@ -17,7 +17,7 @@ function Read-RestartDataManifest {
     $source=[string]$f.source
     if(-not [IO.File]::Exists($source)){throw ('CANDIDATE_DATA_SOURCE_MISSING:'+$rel)}
     if((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ine $f.sha256){throw ('CANDIDATE_DATA_HASH_MISMATCH:'+$rel)}
-    $plan+=[pscustomobject]@{rel=$rel;source=$source;sha256=([string]$f.sha256).ToUpperInvariant();target=(Join-Path $RathenaRoot ($rel.Replace('/','\')));staged=$null;existed=$false}
+    $plan+=[pscustomobject]@{rel=$rel;source=$source;sha256=([string]$f.sha256).ToUpperInvariant();target=(Join-Path $RathenaRoot ($rel.Replace('/','\')));staged=$null;existed=$false;touched=$false}
   }
   return [pscustomobject]@{doc=$doc;files=$plan}
 }
@@ -43,16 +43,18 @@ function Invoke-RestartDataReplace {
   # Backs up what is there (copy, verified) then swaps each staged file in atomically. Returns the backup directory.
   param([Parameter(Mandatory=$true)]$Plan,[Parameter(Mandatory=$true)][string]$BackupDir)
   [IO.Directory]::CreateDirectory($BackupDir)|Out-Null
+  # Record what exists before anything is touched: a failure at file k must leave files k+1.. recognisable as untouched live originals.
+  foreach($f in $Plan.files){$f.existed=[IO.File]::Exists($f.target);$f.touched=$false}
   foreach($f in $Plan.files){
     if((Get-FileHash -LiteralPath $f.staged -Algorithm SHA256).Hash -ine $f.sha256){throw ('STAGED_DATA_HASH_MISMATCH:'+$f.rel)}
-    $f.existed=[IO.File]::Exists($f.target)
     if($f.existed){
       $b=Join-Path $BackupDir ($f.rel.Replace('/','\'))
       [IO.Directory]::CreateDirectory((Split-Path -Parent $b))|Out-Null
       [IO.File]::Copy($f.target,$b,$true)
       if((Get-FileHash -LiteralPath $b -Algorithm SHA256).Hash -ine (Get-FileHash -LiteralPath $f.target -Algorithm SHA256).Hash){throw ('DATA_BACKUP_MISMATCH:'+$f.rel)}
+      $f.touched=$true
       [IO.File]::Replace($f.staged,$f.target,[NullString]::Value)
-    }else{[IO.File]::Move($f.staged,$f.target)}
+    }else{$f.touched=$true;[IO.File]::Move($f.staged,$f.target)}
     $f.staged=$null
   }
 }
@@ -61,6 +63,7 @@ function Restore-RestartData {
   # Puts the backed-up files back, removes files the candidate created, and checks the hashes.
   param([Parameter(Mandatory=$true)]$Plan,[Parameter(Mandatory=$true)][string]$BackupDir)
   foreach($f in $Plan.files){
+    if(-not $f.touched){continue}
     if($f.existed){
       $b=Join-Path $BackupDir ($f.rel.Replace('/','\'))
       $tmp=$f.target+'.'+[guid]::NewGuid().ToString('N')+'.restore.pending'
@@ -145,9 +148,11 @@ function Test-RestartMapItemDbPreflight {
   if($null -eq $slot.registration){throw 'ITEMDB_NOT_REGISTERED'}
   if($HasCandidateData -and $Identity.baseline_writable -ne $true){throw ('ITEMDB_BASELINE_FROZEN:'+[string]$Identity.baseline_frozen_reason)}
   $guard=Enter-ItemDbGuardShared -Runtime $Runtime
-  try{$check=Test-MapItemDbFiles -RathenaRoot $RathenaRoot -Slot $slot -ExePath $ExePath}finally{Exit-ItemDbGuard -Handle $guard}
+  # Design 4.4: an active n1-suspend (a mode-0 conf the operator accepted for a bounded time) applies to restart-map as well as to the launcher.
+  $n1=Test-MapItemDbN1SuspendActive -Runtime $Runtime
+  try{$check=Test-MapItemDbFiles -RathenaRoot $RathenaRoot -Slot $slot -ExePath $ExePath -N1SuspendActive:$n1}finally{Exit-ItemDbGuard -Handle $guard}
   if($check.codes.Count){throw ($check.codes -join '|')}
-  return [pscustomobject]@{slot=$slot;check=$check}
+  return [pscustomobject]@{slot=$slot;check=$check;n1_suspend_active=$n1}
 }
 
 function Test-RestartMapOverrideUsable {
@@ -174,7 +179,11 @@ function Complete-RestartDeployPromotion {
       if($null -ne $v -and $v.ticket_id -ceq $TicketId){$script:deployLastLaunch=$v;return $true}
       return $false
     }|Out-Null
-  }catch{return (& $skip 'PROMOTION_SKIPPED:lastlaunch_timeout')}
+  }catch{
+    # Only the wait deadline is a timeout; an unreadable or invalid lastlaunch is reported as such (promotion is skipped either way, never fatal).
+    if($_.Exception.Message -ceq 'MAP_LASTLAUNCH_TIMEOUT'){return (& $skip 'PROMOTION_SKIPPED:lastlaunch_timeout')}
+    return (& $skip 'PROMOTION_SKIPPED:lastlaunch_error')
+  }
   $ll=$script:deployLastLaunch
   $slot=Get-MapItemDbSlot -Runtime $Runtime -Identity $Identity
   $pending=$slot.pending

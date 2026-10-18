@@ -22,6 +22,9 @@ try{
   . (Join-Path $LibraryRoot 'restart-map-itemdb.lib.ps1')
   . (Join-Path $LibraryRoot 'restart-map-admin.lib.ps1')
   $script:identities=@{};$script:defaultIdentity=$null;$script:launcherArgs=$null;$script:fakeMap=$null;$script:markerCalls=@()
+  # The marker action compares -ProductionRoot with the production anchor; tests name their fixture root as that anchor when they want the real flow.
+  $script:anchorRoot=$null;$script:realAnchors=${function:Get-SlotAnchors}
+  function Get-SlotAnchors {$x=& $script:realAnchors;if($script:anchorRoot){$x.ProductionRoot=$script:anchorRoot};return $x}
   function Resolve-MapSlotIdentity {param([string]$RathenaRoot)
     $k=([IO.Path]::GetFullPath($RathenaRoot)).TrimEnd('\').ToUpperInvariant()
     if($script:identities.ContainsKey($k)){return $script:identities[$k]}
@@ -154,6 +157,17 @@ try{
     $g2=New-Env -NoPolicy -Contract 'V1'
     Expect-Code 'MAP_LAUNCHER_VERSION_MISMATCH' {Act $g2 'itemdb-policy-install'}
   }
+  Case 'policy-install -PolicyFile accepts a file written by Windows PowerShell 5.1 (UTF-8 with BOM)' {
+    $src=New-Env -NoPolicy
+    $r0=Act $src 'itemdb-policy-install'
+    $e=New-Env -NoPolicy
+    $policyText=[IO.File]::ReadAllText((Join-Path $src.runtime 'itemdb-guard-policy.json'))
+    $file=Join-Path $e.root 'policy-with-bom.json'
+    [IO.File]::WriteAllText($file,$policyText,[Text.UTF8Encoding]::new($true))
+    Require ([IO.File]::ReadAllBytes($file)[0] -eq 0xEF) 'fixture should start with a BOM'
+    $r=Act $e 'itemdb-policy-install' @{PolicyFile=$file}
+    Require ($r.code -ceq 'POLICY_INSTALLED') 'a BOM-prefixed policy file was rejected'
+  }
   Case 'marker-install action is wired to Install-ProductionMarker for production identities only, without test-only parameters' {
     $e=New-Env -NoPolicy
     $script:markerCalls=@()
@@ -161,6 +175,7 @@ try{
       $script:markerCalls+=,[pscustomobject]@{runtime=$Runtime;repair=[bool]$Repair;marker_path=$MarkerPath;anchors=$Anchors;task_ok=[bool](& $TaskCheck);receipt=$Receipt}
       return [pscustomobject]@{code='PRODUCTION_MARKER_CREATED';path='stub';broken=$null;audit_head_sha256=('A'*64);seq=1}}
     try{
+      $script:anchorRoot=$e.root
       $r=Act $e 'production-marker-install' @{Repair=$true}
       Require ($r.code -ceq 'PRODUCTION_MARKER_CREATED' -and $script:markerCalls.Count -eq 1) 'install not invoked once'
       $c=$script:markerCalls[0]
@@ -170,7 +185,20 @@ try{
       $script:defaultIdentity=New-GuardFixtureIdentity -Reason IDENTITY_ERROR
       Expect-Code 'MAP_SLOT_IDENTITY_ERROR' {Act $e 'production-marker-install'}
       Require ($script:markerCalls.Count -eq 1) 'refused identity still called the installer'
-    }finally{Remove-Item Function:\Install-ProductionMarker}
+    }finally{Remove-Item Function:\Install-ProductionMarker;$script:anchorRoot=$null}
+  }
+  Case 'marker-install refuses a -ProductionRoot that is not the production root, before touching anything' {
+    $e=New-Env -NoPolicy
+    $script:markerCalls=@()
+    function Install-ProductionMarker {param($Runtime,$Identity,$Reason,$ApprovedBy,$Receipt,[switch]$Repair,$TaskCheck,$MarkerPath,$Anchors)
+      $script:markerCalls+=,[pscustomobject]@{runtime=$Runtime};return [pscustomobject]@{code='PRODUCTION_MARKER_CREATED'}}
+    try{
+      $script:anchorRoot=$null
+      Expect-Code 'PRODUCTION_MARKER_PRECONDITION:production_root' {Act $e 'production-marker-install'}
+      $script:anchorRoot=Join-Path $e.root 'elsewhere'
+      Expect-Code 'PRODUCTION_MARKER_PRECONDITION:production_root' {Act $e 'production-marker-install'}
+      Require ($script:markerCalls.Count -eq 0 -and -not [IO.File]::Exists((Join-Path $e.runtime 'lifecycle.lock'))) 'a wrong root reached the installer or took a lock'
+    }finally{Remove-Item Function:\Install-ProductionMarker;$script:anchorRoot=$null}
   }
   Case '2.0.8 matrix at action level: frozen baseline allows recovery actions only; impersonation and unprotected refuse everything' {
     $e=New-Env -Registered -Marker ABSENT
@@ -236,6 +264,32 @@ try{
     $policy.PSObject.Properties.Remove('approved_baseline')
     Write-ItemDbJson (Join-Path $f.runtime 'itemdb-guard-policy.json') $policy
     Expect-Code 'ITEMDB_POLICY_INCOMPLETE' {Test-RestartMapItemDbPreflight -Runtime $f.runtime -RathenaRoot $f.rathena -ExePath $f.exe -Identity (New-GuardFixtureIdentity)}
+  }
+  Case 'data deploy recovery: a replace that fails at the second of three files restores the first and leaves the untouched third alone (never deletes it)' {
+    $e=New-Env -Registered
+    $rels=@('db/re/item_db_usable.yml','db/re/item_db_equip.yml','db/re/item_db_etc.yml')
+    $before=@{};foreach($rel in $rels){$before[$rel]=[IO.File]::ReadAllText((Join-Path $e.rathena ($rel.Replace('/','\')))) }
+    $src=Join-Path $e.root 'candidate';$files=@()
+    foreach($rel in $rels){
+      $path=Join-Path $src ($rel.Replace('/','\'));Put $path ("Header:`n  Type: ITEM_DB`n  Version: 3`nBody:`n  - Id: 9"+$rels.IndexOf($rel)+"`n    AegisName: Cand_"+$rels.IndexOf($rel)+"`n    Name: Cand`n")
+      $files+=@{rel=$rel;source=$path;sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash}
+    }
+    $manifest=Join-Path $e.root 'manifest.json'
+    @{schema='itemdb-candidate-v1';receipt='r';approved_by='a';reason='x';approval_ref='r';files=$files}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $manifest -Encoding UTF8
+    $plan=Read-RestartDataManifest -Path $manifest -RathenaRoot $e.rathena
+    Initialize-RestartDataStage -Plan $plan
+    # The second staged copy is damaged after verification (a disk or scanner problem): the replace loop throws at file 2.
+    [IO.File]::WriteAllText($plan.files[1].staged,'damaged after staging')
+    $backup=Join-Path $e.root 'backup'
+    Expect-Code 'STAGED_DATA_HASH_MISMATCH' {Invoke-RestartDataReplace -Plan $plan -BackupDir $backup}
+    Require ([IO.File]::ReadAllText($plan.files[0].target) -match 'Cand_0') 'the first file should have been replaced before the failure'
+    Restore-RestartData -Plan $plan -BackupDir $backup
+    Remove-RestartDataStage -Plan $plan
+    foreach($rel in $rels){
+      $target=Join-Path $e.rathena ($rel.Replace('/','\'))
+      Require ([IO.File]::Exists($target)) ('recovery deleted a live item_db file: '+$rel)
+      Require ([IO.File]::ReadAllText($target) -ceq $before[$rel]) ('recovery left '+$rel+' different from the original')
+    }
   }
   Case 'T32 a busy lifecycle or guard lock refuses every writing action immediately and changes nothing' {
     $actions=@(

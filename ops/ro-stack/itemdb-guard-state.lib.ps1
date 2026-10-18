@@ -60,19 +60,26 @@ function Get-ItemDbStateHash {
 
 function Read-ItemDbStateText {
   param([string]$Path,[ValidateRange(1,16777216)][int]$MaxBytes=1048576)
-  $stream=$null
-  try{
-    $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
-    if($stream.Length -gt $MaxBytes){throw 'ITEMDB_STATE_TOO_LARGE'}
-    $bytes=[byte[]]::new([int]$stream.Length);$offset=0
-    while($offset -lt $bytes.Length){$n=$stream.Read($bytes,$offset,$bytes.Length-$offset);if($n -eq 0){throw 'ITEMDB_STATE_UNREADABLE:short_read'};$offset+=$n}
-    try{return [Text.UTF8Encoding]::new($false,$true).GetString($bytes)}catch{throw 'ITEMDB_STATE_INVALID:utf8'}
-  }catch{
-    $k=Get-IoFailureKind $_
-    if($k.kind -ceq 'NOTFOUND'){return $null}
-    if($_.Exception.Message -like 'ITEMDB_STATE_*'){throw}
-    throw ('ITEMDB_STATE_UNREADABLE:'+ $k.type)
-  }finally{if($null -ne $stream){$stream.Dispose()}}
+  # A writer's File.Replace opens a short window in which the target cannot be opened (sharing violation). Lock-free readers retry that and
+  # only that: at most 3 attempts with a 5 ms / 15 ms backoff (never a loop without a cap). A file held by someone else for longer still
+  # reads as UNREADABLE, never as absent.
+  for($attempt=1;;$attempt++){
+    $stream=$null
+    try{
+      # Delete sharing lets an atomic File.Replace by a writer succeed while this reader still holds the old bytes (no lock-free reader may block a writer).
+      $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+      if($stream.Length -gt $MaxBytes){throw 'ITEMDB_STATE_TOO_LARGE'}
+      $bytes=[byte[]]::new([int]$stream.Length);$offset=0
+      while($offset -lt $bytes.Length){$n=$stream.Read($bytes,$offset,$bytes.Length-$offset);if($n -eq 0){throw 'ITEMDB_STATE_UNREADABLE:short_read'};$offset+=$n}
+      try{return [Text.UTF8Encoding]::new($false,$true).GetString($bytes)}catch{throw 'ITEMDB_STATE_INVALID:utf8'}
+    }catch{
+      $k=Get-IoFailureKind $_
+      if($k.kind -ceq 'SHARING' -and $attempt -lt 3){Start-Sleep -Milliseconds @(5,15)[$attempt-1];continue}
+      if($k.kind -ceq 'NOTFOUND'){return $null}
+      if($_.Exception.Message -like 'ITEMDB_STATE_*'){throw}
+      throw ('ITEMDB_STATE_UNREADABLE:'+ $k.type)
+    }finally{if($null -ne $stream){$stream.Dispose()}}
+  }
 }
 
 function Read-ItemDbJson {
@@ -485,8 +492,12 @@ function Enter-MapLifecycleLock {
     $ownerPid=Get-ItemDbStateField $owner 'pid'
     if(Test-ItemDbStateInteger $ownerPid 1 2147483647){
       $process=$null
-      try{$process=[Diagnostics.Process]::GetProcessById([int]$ownerPid)}catch [ArgumentException]{}
-      catch{throw ('LIFECYCLE_UNREADABLE:pid='+$ownerPid)}
+      # One plain catch (sibling typed catches mis-match on Windows PowerShell 5.1, see io-failure.lib.ps1): ArgumentException = no such process.
+      try{$process=[Diagnostics.Process]::GetProcessById([int]$ownerPid)}
+      catch{
+        $x=$_.Exception;while($x -is [Management.Automation.RuntimeException] -and $null -ne $x.InnerException){$x=$x.InnerException}
+        if($x -isnot [ArgumentException]){throw ('LIFECYCLE_UNREADABLE:pid='+$ownerPid)}
+      }
       if($null -ne $process){try{throw ('LIFECYCLE_BUSY:pid='+$ownerPid)}finally{$process.Dispose()}}
     }
     $handle.Position=0;return $handle

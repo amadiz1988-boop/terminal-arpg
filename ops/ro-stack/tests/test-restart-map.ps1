@@ -386,6 +386,8 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     if($mock.staleState -or $mock.oldGeneration -or $mock.staleLog -or $mock.emulateLauncher){
       # Misbehaving-launcher scenarios cannot come from the real script: keep the direct emulation.
       $mock.started=$true
+      # The emulated launcher still consumed this run's ticket (the real one does before it spawns), unless a case says it did not.
+      if(-not $mock.ticketNotConsumed){$tp=Join-Path $runtime 'map-launch-ticket.json';if([IO.File]::Exists($tp)){$tk=Get-Content -LiteralPath $tp -Raw|ConvertFrom-Json;[IO.File]::Move($tp,(Join-Path $runtime ('map-launch-ticket.used-'+$tk.ticket_id+'.json')))}}
       $mock.mapProcess=[pscustomobject]@{ProcessId=$currentId;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
       $out=Join-Path $logs ([guid]::NewGuid().ToString('N')+'-map.out.log')
       [IO.File]::WriteAllText($out,(((Get-MockReadyLog) -join "`n")+"`nSuccessfully logged on to Char Server`nServer is 'ready' and listening`n"))

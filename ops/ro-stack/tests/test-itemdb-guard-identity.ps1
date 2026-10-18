@@ -159,6 +159,19 @@ try{
       foreach($v in @($anchors.ProductionRathenaRoot,$anchors.ProductionRathenaRoot.ToUpperInvariant(),$anchors.ProductionRathenaRoot.ToLowerInvariant())){Expect (Id $v) STRICT PRODUCTION ('row 2b '+$v)}
     }finally{$anchors.ProductionRoot=$saved;$anchors.ProductionRathenaRoot=$savedR}
   }
+  Case 'T29-2c an unreadable or invalid policy file warns but never freezes baseline writes (itemdb-policy-install must be able to replace it)' {
+    $marker=[pscustomobject]@{schema=1;production_root=$anchors.ProductionRoot;rathena_root=$anchors.ProductionRathenaRoot;task='GhostIslandRO-CanonicalMap';ports=@(5122);db=[pscustomobject]@{ip='127.0.0.1';port=3307;schemas=@('ragnarok');service='GhostIslandROMariaDB'}}
+    $ok=Host OK $true $marker
+    foreach($case in @(@{n='production';slot={$anchors.ProductionRathenaRoot}},@{n='isolated opt-in';slot={New-Slot}})){
+      $rathena=& $case.slot
+      $runtime=Join-Path $base ('policy-runtime-'+[guid]::NewGuid().ToString('N'));[IO.Directory]::CreateDirectory($runtime)|Out-Null
+      Put (Join-Path $runtime 'itemdb-guard-policy.json') '{ not json at all'
+      $id=Get-MapSlotIdentityCore -RathenaRoot $rathena -Anchors $anchors -HostFacts $ok -RuntimeRoot $runtime
+      Require (@($id.warnings) -contains 'POLICY_UNREADABLE_OR_INVALID') ($case.n+': no policy warning: '+($id.warnings -join ','))
+      Require ($id.baseline_writable -eq $true -and -not $id.baseline_frozen_reason) ($case.n+': baseline frozen by an invalid policy file: '+$id.baseline_frozen_reason)
+      Require ($id.protected -eq $true) ($case.n+': an invalid policy file must keep the slot protected (fail closed)')
+    }
+  }
   Case 'T29-26 valid marker but production root gone and task absent: still a production host' {
     $marker=[pscustomobject]@{schema=1;production_root=$anchors.ProductionRoot;rathena_root=$anchors.ProductionRathenaRoot;task='GhostIslandRO-CanonicalMap';ports=@(5122);db=[pscustomobject]@{ip='127.0.0.1';port=3307;schemas=@('ragnarok');service='GhostIslandROMariaDB'}}
     $h=Host OK $false $marker;$h.production_host=$true

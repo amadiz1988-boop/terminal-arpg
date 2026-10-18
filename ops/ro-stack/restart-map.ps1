@@ -226,21 +226,25 @@ try {
     $context.launch_time=[datetime]::UtcNow;$context.launch_requested=$true
     $made=Start-GuardedMapTask 'start'
     $info.milestones.new_started=[datetime]::UtcNow.ToString('o')
-    Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'MAP_START_TIMEOUT' -Probe {
+    $replacement=Wait-MapCondition -Watch $pw -TimeoutMilliseconds $budget -ErrorCode 'MAP_START_TIMEOUT' -Probe {
       $refusal=Read-RestartLauncherRefusal -Cursor $script:telemetryCursor -RunId $runId
       if($refusal){throw $refusal}
       Get-MapReplacement -StatePath $statePath -ExpectedPath $mapExe -OldMapId $oldMapId -LaunchTime $context.launch_time -LogsRoot $logs -OldLog $maps[0].stdout
     }
+    # Design 3.2 (start): success is the replacement PID AND this run's ticket consumed by the launcher; a map some other launcher started is not ours.
+    if(-not (Test-MapLaunchTicketUsed -Runtime $runtime -TicketId $made.ticket.ticket_id)){throw 'MAP_LAUNCH_TICKET_NOT_USED'}
+    $replacement
   }|ForEach-Object {$context.new=$_}
   $info.new_map_pid=[int]$context.new.id;$info.stdout=$context.new.stdout
   $ready=Invoke-Phase 'ready' {
     param($pw)
     # First stage: the new map's own item_db verdict (A/A2/C) from its logs; second stage: the V2 readiness conditions.
     $freshSlot=Get-MapItemDbSlot -Runtime $runtime -Identity $identity
-    $freshCheck=Test-MapItemDbFiles -RathenaRoot $rathenaRoot -Slot $freshSlot -ExePath $mapExe
+    $n1Suspend=Test-MapItemDbN1SuspendActive -Runtime $runtime
+    $freshCheck=Test-MapItemDbFiles -RathenaRoot $rathenaRoot -Slot $freshSlot -ExePath $mapExe -N1SuspendActive:$n1Suspend
     $nativeRequired=[int]$freshSlot.policy.native_mode_required
     $errMax=if($freshSlot.registration){[int]$freshSlot.registration.itemdb_err_lines}else{0}
-    $script:loadState=New-MapItemDbLoadState -Chain $freshCheck.chain -NativeModeRequired $nativeRequired -EffectiveMode $freshCheck.guard.mode -ErrLinesMax $errMax
+    $script:loadState=New-MapItemDbLoadState -Chain $freshCheck.chain -NativeModeRequired $nativeRequired -EffectiveMode $freshCheck.guard.mode -ErrLinesMax $errMax -N1SuspendActive:$n1Suspend
     $stdoutCursor=New-MapLogCursor -Path $context.new.stdout;$stderrCursor=New-MapLogCursor -Path $context.new.stderr
     $probe={
       $o=@(Read-MapLogCursor -Cursor $stdoutCursor);$e=@(Read-MapLogCursor -Cursor $stderrCursor)

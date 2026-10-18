@@ -14,7 +14,6 @@ function Test-MapLifecycleOwnership {
         $ticket=Resolve-MapLaunchTicketOwner -Runtime $Runtime -ProjectRoot $ProjectRoot
         return [pscustomobject]@{allowed=$true;owner='TICKET';ticket=$ticket}
       }
-      if($_.Exception.Message -like 'MAP_LAUNCH_LIFECYCLE_*'){throw}
       throw 'MAP_LAUNCH_LIFECYCLE_UNREADABLE'
     }
     if($handle.Length -gt 65536){throw 'MAP_LAUNCH_LIFECYCLE_UNREADABLE:oversized'}
@@ -34,6 +33,15 @@ function Test-MapLifecycleOwnership {
     }
     return [pscustomobject]@{allowed=$true;owner='FREE'}
   }finally{if($handle){$handle.Dispose()}}
+}
+
+function Get-MapItemDbVerdictTimeoutMs {
+  # Deadline for the item_db verdict after spawn: explicit caller value, else the protected slot's policy, else 30 s (the policy maximum is 60 s).
+  # Unprotected ISOLATED/DEV slots have no policy; a short deadline there would kill a healthy map that is merely slow to load.
+  param($Slot,[int]$ExplicitMilliseconds=0)
+  if($ExplicitMilliseconds -gt 0){return $ExplicitMilliseconds}
+  if($Slot.protected -and $Slot.policy){return [int]$Slot.policy.verdict_timeout_ms}
+  return 30000
 }
 
 function Invoke-MapGuardedLaunch {
@@ -106,7 +114,7 @@ function Invoke-MapGuardedLaunch {
     foreach($path in @($StdoutPath,$StderrPath)){
       if([IO.File]::Exists($path) -and ([IO.FileInfo]$path).Length -gt 0){throw 'MAP_ITEMDB_LOG_NOT_FRESH'}
     }
-    $timeout=if($TimeoutMilliseconds -gt 0){$TimeoutMilliseconds}elseif($slot.protected -and $slot.policy){[int]$slot.policy.verdict_timeout_ms}else{5000}
+    $timeout=Get-MapItemDbVerdictTimeoutMs -Slot $slot -ExplicitMilliseconds $TimeoutMilliseconds
     $stdout=New-MapLogCursor -Path $StdoutPath;$stderr=New-MapLogCursor -Path $StderrPath
     $observe={
       # Snapshot stdout first, then drain the errors that preceded its verdict. Evaluation still gives stderr priority.

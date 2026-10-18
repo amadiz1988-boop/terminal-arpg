@@ -185,6 +185,23 @@ try{
     $f=Get-ProductionHostFacts -Anchors (New-FixtureAnchors)
     Require ($f.task -eq $false -and @($f.query_errors).Count -eq 0) ('task='+$f.task)
   }
+  Case 'Get-ScheduledTask not-found is recognised by error category, not by the English message (localized Windows)' {
+    # Real Windows PowerShell on a zh-TW host: CimJobException, category ObjectNotFound, FQID CmdletizationQuery_NotFound_TaskName, translated text.
+    function Get-ScheduledTask {[CmdletBinding()]param($TaskName)
+      $ex=[Management.Automation.ItemNotFoundException]::new('translated: no such task')
+      throw ([Management.Automation.ErrorRecord]::new($ex,'CmdletizationQuery_NotFound_TaskName,Get-ScheduledTask',[Management.Automation.ErrorCategory]::ObjectNotFound,$TaskName))
+    }
+    $f=Get-ProductionHostFacts -Anchors (New-FixtureAnchors)
+    Require ($f.task -eq $false -and @($f.query_errors).Count -eq 0 -and -not ($f.warnings -contains 'HOST_FACT_QUERY_ERROR:task')) ('localized not-found read as present: task='+$f.task+' errors='+($f.query_errors -join ','))
+  }
+  Case 'Get-ScheduledTask permission or other failures still count as a present task with a query error' {
+    function Get-ScheduledTask {[CmdletBinding()]param($TaskName)
+      $ex=[UnauthorizedAccessException]::new('denied')
+      throw ([Management.Automation.ErrorRecord]::new($ex,'AccessDenied,Get-ScheduledTask',[Management.Automation.ErrorCategory]::PermissionDenied,$TaskName))
+    }
+    $f=Get-ProductionHostFacts -Anchors (New-FixtureAnchors)
+    Require ($f.task -eq $true -and @($f.query_errors) -contains 'task') ('a denied query must be a production fact: task='+$f.task)
+  }
 }finally{
   # Remove links as links first; never recurse into a link target.
   foreach($l in $links){

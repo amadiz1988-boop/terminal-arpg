@@ -160,7 +160,9 @@ function Get-ProductionHostFacts {
     $task=Get-ScheduledTask -TaskName $Anchors.ProductionTask -ErrorAction Stop
     $facts.task=[bool]$task
   }catch{
-    if($_.Exception -isnot [Management.Automation.CommandNotFoundException] -and $_.Exception.Message -match 'No MSFT_ScheduledTask objects found'){$facts.task=$false}
+    # "No such task" is recognised by the error category/id (language independent: the message is translated on localized Windows).
+    $notFound=($_.CategoryInfo.Category -eq [Management.Automation.ErrorCategory]::ObjectNotFound) -or ($_.FullyQualifiedErrorId -like 'CmdletizationQuery_NotFound*') -or ($_.Exception.Message -match 'No MSFT_ScheduledTask objects found')
+    if($_.Exception -isnot [Management.Automation.CommandNotFoundException] -and $notFound){$facts.task=$false}
     else{$facts.task=$true;$facts.query_errors+='task'}
   }
   try{$marker=Read-ProductionMarker -Path $Anchors.ProductionMarker}catch{$marker=[pscustomobject]@{state='UNREADABLE';content=$null;retries=0;error='READER_THREW'}}
@@ -314,10 +316,9 @@ function Complete-SlotIdentity {
     $Result.baseline_writable=$Result.protected
     $Result.baseline_frozen_reason=if($Result.protected){$null}else{'unprotected'}
   }
-  if($policy -and $policy.policy_warning){
-    $Result.warnings.Add($policy.policy_warning)
-    $Result.baseline_writable=$false;$Result.baseline_frozen_reason='policy_invalid'
-  }
+  # An unreadable policy file only warns (item_db checks fail closed with ITEMDB_POLICY_*). It must not freeze baseline writes:
+  # itemdb-policy-install is the repair tool and needs the baseline class (design 2.0.3 / 2.0.8: policy is not an identity condition).
+  if($policy -and $policy.policy_warning){$Result.warnings.Add($policy.policy_warning)}
   return [pscustomobject]$Result
 }
 
