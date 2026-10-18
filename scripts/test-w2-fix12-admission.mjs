@@ -242,3 +242,23 @@ test('B1: a catch-all error that carries the field is not a claim either (no HTT
     assert.equal(out.status, 400); assert.equal(hasField(out), false, JSON.stringify(options));
   }
 });
+
+// ---- refusals decided at the edge before any route runs --------------------------------------------------------------
+test('edge guards that run before any route (cross-site, another tab holds the character) say refused', () => {
+  assert.match(source, /if \(!mutationOriginAllowed\(request\)\)\s*return \(response\.admissionVerdict = 'refused', json\(response, 403, \{ error: '拒絕跨站操作' \}\)\);/);
+  assert.match(source, /!stateSseBroker\.canWrite\(Number\(account\.characterId\), request\.headers\['x-state-token'\]\)\)\s*return \(response\.admissionVerdict = 'refused', json\(response, 409, \{ error: 'state_session_taken', code: 'state_session_taken' \}\)\);/);
+});
+
+test('edge guards: json() turns the verdict into the field on a command route only', async () => {
+  const e = edge();
+  const send = async (route) => {
+    const response = { playerCommandRoute: route, admissionVerdict: 'refused', writeHead(status) { this.status = status; }, end(payload) { this.payload = JSON.parse(payload); } };
+    const json = runInNewContext(section('function json(response, status, body', '\nfunction requestOrigin(') + '\njson', {
+      withAdmission: mark.withAdmission, Buffer, performance, addWebLatencyDuration() {}, securityHeaders: {}, JSON });
+    json(response, 409, { error: 'state_session_taken', code: 'state_session_taken' });
+    return response;
+  };
+  assert.equal((await send(true)).payload.admission, 'refused');
+  assert.equal(Object.hasOwn((await send(false)).payload, 'admission'), false);
+  assert.ok(e);
+});

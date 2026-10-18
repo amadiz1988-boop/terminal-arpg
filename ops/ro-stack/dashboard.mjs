@@ -10265,7 +10265,7 @@ async function handleDashboardRequest(request, response) {
       return json(response, 404, { error: 'not_found' });
     }
     if (!mutationOriginAllowed(request))
-      return json(response, 403, { error: '拒絕跨站操作' });
+      return (response.admissionVerdict = 'refused', json(response, 403, { error: '拒絕跨站操作' }));
     if (url.pathname.startsWith('/api/admin/') && !adminRecoveryTransportContext(request)) {
       if (!adminActorFromRequest(request))
         return json(response, 403, { error: 'admin_auth_required' });
@@ -10630,7 +10630,7 @@ async function handleDashboardRequest(request, response) {
     // viewerId, not game state: a new tab reports it before its stream takes over, and the stream only renews it.
     if (account?.characterId && mutationMethods.has(request.method ?? 'GET') && url.pathname !== '/api/web-presence' &&
         !stateSseBroker.canWrite(Number(account.characterId), request.headers['x-state-token']))
-      return json(response, 409, { error: 'state_session_taken', code: 'state_session_taken' });
+      return (response.admissionVerdict = 'refused', json(response, 409, { error: 'state_session_taken', code: 'state_session_taken' }));
     const dispatch = async () => {
       let reply;
       const json = (_response, status, data, headers = {}) => (reply = { status, data, headers });
