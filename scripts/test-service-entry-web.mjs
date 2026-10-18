@@ -396,6 +396,10 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
     // G8L-211 W2-B C13 (指令結果推送合約 v0.4 §1.1) adds only the CLOSED (UNKNOWN_CLOSED) notice; it is folded back here.
     const a=read(p).replaceAll('\r\n','\n')
       .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')")
+      // G8L-211 W2 fix4 (連線鐵律 8) adds only the CHECKING (結果確認中) notice; it is folded back here.
+      .replace(",CHECKING:'結果確認中'", '')
+      .replace("['REJECTED','UNCERTAIN','CHECKING','RECONCILING'", "['REJECTED','UNCERTAIN','RECONCILING'")
+      .replace(":state==='CHECKING'?'結果確認中':state==='REJECTED'", ":state==='REJECTED'")
       .replace(",CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};", '};')
       .replace("['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION','CLOSED']", "['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION']")
       .replace("notice.textContent=state==='CLOSED'?String(detail||''):state==='REJECTED'", "notice.textContent=state==='REJECTED'")

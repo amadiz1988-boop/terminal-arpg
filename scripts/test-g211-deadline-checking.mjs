@@ -132,6 +132,19 @@ test('A6 掛機／停止：60 秒期限到 → 顯示「結果確認中」不丟
   } finally { D.commands = saved; }
 });
 
+test('A7 換角色／頁面被接手後期限才到：不再繼續等（不留觀察者、不顯示），晚到的結果不產生副作用', async () => {
+  const { t, bus } = fakeBus(); let deadlines = 0;
+  const followed = D.followResult(id, { bus, charId: 7, deadlineMs: 15_000, isCurrent: () => false, onDeadline: () => { deadlines += 1; } });
+  await flush(); t.fire();
+  assert.equal(await within(followed), null);
+  assert.equal(deadlines, 0); assert.equal(bus.pending().length, 0);
+  const item = fakeBus(); const w = pushedWait(); const status = [];
+  const race = D.raceItemCommand({ commandId: id, charId: 7, bus: item.bus, pushed: w.pushed, isCurrent: () => false, onStatus: (s) => status.push(s) });
+  await flush(); w.deadline();
+  assert.equal(JSON.stringify(await within(race)), '{}');
+  assert.deepEqual(status, []); assert.equal(item.bus.pending().length, 0);
+});
+
 test('B1 followCommand：有 onDeadline 時期限到不回 timeout，繼續聽推送，之後的列照常交給 decide', async () => {
   const { t, bus } = fakeBus(); let deadlines = 0;
   const followed = commandWait.followCommand({ first: row('QUEUED', null, 'service_refine_item'), results: bus, commandId: id, timeoutMs: 15_000,
@@ -184,18 +197,17 @@ test('B3 卡普拉：12 秒期限到 → 狀態 CHECKING（不是結果待確認
   assert.equal(kafraReads, 1); assert.equal(commandGets, 0);
 });
 
-test('B4 靜態：所有 followCommand 呼叫都帶 onDeadline；不再有 verdict timeout 的結束分支；商人期限到改確認中並繼續等', () => {
+test('B4 靜態：所有 followCommand 呼叫都帶 onDeadline（有推送通道就不會回 timeout，見 B1）；商人期限到改確認中並繼續等', () => {
   const files = ['kafra-ui.mjs', 'refine-session.mjs', 'card-synthesis-session.mjs', 'job-change-session.mjs', 'world-tree/core.mjs'];
   for (const file of files) {
     const source = read(file);
     const calls = source.split('followCommand(').slice(1);
     assert.ok(calls.length >= 1, file);
     for (const call of calls) assert.match(call.slice(0, 900), /onDeadline\s*:/, `${file}：followCommand 要帶 onDeadline`);
-    assert.doesNotMatch(source, /verdict\s*===\s*'timeout'/, `${file}：不得在期限到時結束`);
   }
   const merchant = read('merchant-ui.mjs');
-  assert.doesNotMatch(merchant, /交易仍在處理中/);
-  assert.match(merchant, /waitPastDeadline\(/);
+  assert.match(merchant, /waitPastDeadline\(this\.results, commandId, \{ timeoutMs: late \? null :/);
+  assert.match(merchant, /onDeadline: checking/);
   // 每個畫面都把 CHECKING 顯示成「結果確認中」。
   for (const file of ['kafra-surface.mjs', 'refine-frozen-ui.mjs', 'card-synthesis-ui.mjs', 'job-change-ui.mjs', 'world-tree/ui.mjs', 'merchant-frozen-ui.mjs'])
     assert.match(read(file), /CHECKING/, `${file}：要顯示確認中`);

@@ -10348,7 +10348,7 @@ async function trackChatCommand(commandId, failPending) {
   // W2 fix4: the 15 s deadline shows 結果確認中 and the push is still awaited (no rollback, no read).
   const text = globalThis.StateDelta.COMMAND_OUTCOME_TEXT;
   const command = await globalThis.StateDelta.followResult(commandId, { charId, deadlineMs: 15_000,
-    onDeadline: () => { if (pendingChatRows.has(commandId)) $('#chatStatus').textContent = text.CHECKING; } });
+    isCurrent: () => pendingChatRows.has(commandId), onDeadline: () => { $('#chatStatus').textContent = text.CHECKING; } });
   if (!pendingChatRows.has(commandId)) return;
   const outcome = globalThis.StateDelta.commandOutcome(command);
   if (outcome === 'REJECTED') return failPending(command.reasonCode || 'MESSAGE_REJECTED_BY_NATIVE_POLICY');
@@ -11082,7 +11082,8 @@ async function submitCharacterReset(type) {
     const resetCommandId = characterResetPendingCommandId;
     if (resetCommandId)
       void globalThis.StateDelta.followResult(characterResetPendingCommandId, { charId, deadlineMs: 120_000,
-        onDeadline: () => { if (characterResetPendingCommandId === resetCommandId) notice.textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; },
+        isCurrent: () => characterResetPendingCommandId === resetCommandId,
+        onDeadline: () => { notice.textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; },
       }).then(settleResetCommand);
   } catch (error) {
     notice.textContent = error.message;
@@ -11149,7 +11150,8 @@ $('#skillList').onclick = async (event) => {
     // and keeps the optimistic level (no rollback); the pushed result is still awaited.
     const settled = posted?.commandId
       ? await globalThis.StateDelta.followResult(posted.commandId, { charId: skillCharId, deadlineMs: 15_000,
-        onDeadline: () => { late = true; if (Object.is(Number(lastState?.character?.charId), skillCharId)) $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; } })
+        isCurrent: () => Object.is(Number(lastState?.character?.charId), skillCharId),
+        onDeadline: () => { late = true; $('#skillNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; } })
       : null;
     if (!Object.is(Number(lastState?.character?.charId), skillCharId)) return;
     if (settled && settled.status !== 'CONFIRMED') throw new Error(settled.reasonCode || '技能配點被拒絕');
@@ -11431,6 +11433,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   const settled = await globalThis.StateDelta.raceItemCommand({
     commandId,
     charId,
+    isCurrent: () => Object.is(Number(lastState?.character?.charId), charId),
     onStatus: (status) => {
       late = true;
       if (Object.is(Number(lastState?.character?.charId), charId))

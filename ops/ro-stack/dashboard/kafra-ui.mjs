@@ -77,7 +77,8 @@ export class KafraController {
       // W2 fix4: the deadline shows 結果確認中 and the pushed result is still awaited (no rollback, no read).
       onDeadline: () => { if (this.pending === intent) this.emit('CHECKING'); },
       decide: (command) => this.decide(command, intent) });
-    if (verdict !== 'stop' && this.pending === intent) this.emit('CHECKING');
+    // Only without a push channel: nothing can arrive, the explicit check is the way on.
+    if (verdict === 'timeout' && this.pending === intent) this.emit('UNCERTAIN', '等待伺服器交易結果及最新背包、倉庫資料');
   }
   async decide(command, intent) {
     if (this.pending !== intent) return 'stop';

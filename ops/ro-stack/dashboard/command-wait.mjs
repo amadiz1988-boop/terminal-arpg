@@ -16,18 +16,19 @@ export function waitForCommand(results, commandId, { timeoutMs = 30_000, until =
 
 // W2 fix4 (連線鐵律 8, 中控決定): a deadline is not a failure. When timeoutMs passes without a row, onDeadline() shows 結果確認中
 // (nothing is rolled back) and the same wait continues with no timer until the result is pushed (contract v0.4.1: every row has
-// a closer). Without a push channel it returns null after onDeadline.
+// a closer). Without a push channel there is nothing to await: it returns null at once (the caller offers its explicit check).
 export async function waitPastDeadline(results, commandId, { timeoutMs, onDeadline = () => {}, ...options } = {}) {
+  if (!results?.wait) return null;
   const row = await waitForCommand(results, commandId, { ...options, timeoutMs });
   if (row) return row;
   onDeadline();
-  return results?.wait ? waitForCommand(results, commandId, { ...options, timeoutMs: null }) : null;
+  return waitForCommand(results, commandId, { ...options, timeoutMs: null });
 }
 
 // Follows `commandId` until decide(row) answers anything but 'wait'. The first row is `first` (the POST response) when given,
 // otherwise read once; further rows are pushed ones whose status or reason moved on. With onDeadline (W2 fix4) the deadline
-// calls onDeadline(row) once and the pushed rows are still followed with no timer; without it (or without a push channel)
-// it returns { row: null, verdict: 'timeout' } when nothing arrived within timeoutMs overall.
+// calls onDeadline(row) once and the pushed rows are still followed with no timer. 'timeout' (row null) is returned only
+// without onDeadline (nothing arrived within timeoutMs overall) or without a push channel.
 export async function followCommand({ first = null, read, results, commandId, timeoutMs, decide, onDeadline = null }) {
   const deadline = Date.now() + timeoutMs;
   let row = first?.commandId === commandId ? first : await read(), late = false;

@@ -245,7 +245,7 @@ export class MerchantController {
       command = await waitPastDeadline(this.results, commandId, { timeoutMs: late ? null : Math.max(1, deadline - Date.now()), charId,
         until: (next) => next.status !== status || (next.reasonCode ?? null) !== reason, onDeadline: checking });
       if (life !== this.lifecycle) return;
-      if (!command) { checking(); return; }
+      if (!command) { this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中'); return; } // only without a push channel
     }
     const outcome = commandOutcome(command);
     if (command.commandId !== commandId ||

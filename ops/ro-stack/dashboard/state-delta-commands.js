@@ -35,11 +35,13 @@
   }
   // W2 fix4 (連線鐵律 8, 中控決定): a deadline is not a failure. The first wait has the flow's deadline; when it passes without a
   // result, onDeadline shows 結果確認中 (nothing is rolled back) and the same command keeps one observer with no timer until its
-  // result is pushed. The contract (v0.4.1) gives every row a closer. No reads.
-  async function followResult(commandId, {charId = null, deadlineMs, until, onUpdate = null, onDeadline = () => {}, bus = root.StateDelta.commands}) {
+  // result is pushed. The contract (v0.4.1) gives every row a closer. No reads. A caller whose scope is gone at the deadline
+  // (isCurrent false: taken, logged out, another character) stops observing (null) instead.
+  async function followResult(commandId, {charId = null, deadlineMs, until, onUpdate = null, onDeadline = () => {}, isCurrent = () => true,
+    bus = root.StateDelta.commands}) {
     const options = {charId, onUpdate, ...(until ? {until} : {})};
     const first = await bus.wait(commandId, {...options, timeoutMs: deadlineMs});
-    if (first) return first;
+    if (first || !isCurrent()) return first;
     onDeadline();
     return bus.wait(commandId, {...options, timeoutMs: null});
   }
@@ -50,8 +52,8 @@
     const bus = root.StateDelta.commands;
     query('#automationNotice').textContent = '已送出，等待遊戲伺服器確認';
     const settled = bus.isSettled(command) ? command
-      : await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId, deadlineMs: 60_000,
-        onDeadline: () => { if (isCurrent()) { query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); } }});
+      : await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId, deadlineMs: 60_000, isCurrent,
+        onDeadline: () => { query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); }});
     if (!isCurrent() || !settled) return false;
     applyController(settled?.controller);
     sync();
@@ -74,7 +76,8 @@
   // limitMs) is the state wait; its limit passing is neither a refusal nor a rollback: onStatus('CHECKING') (or 'UNCERTAIN' when the
   // row says so), then the state wait continues with no timer, and a CONFIRMED row now ends it too ({confirmed}). The command
   // observer is released either way.
-  async function raceItemCommand({ commandId, charId, pushed, onStatus = () => {}, limitMs = 7000, bus = root.StateDelta.commands }) {
+  async function raceItemCommand({ commandId, charId, pushed, onStatus = () => {}, isCurrent = () => true, limitMs = 7000,
+    bus = root.StateDelta.commands }) {
     if (!commandId) return { hit: await pushed(null, limitMs) };
     const stop = new AbortController();
     let late = false, uncertain = false, confirmedRow = null, settleRow;
@@ -91,6 +94,7 @@
       if (hit || stop.signal.aborted) return hit ? { hit } : null;
       late = true;
       if (confirmedRow) return { confirmed: confirmedRow };
+      if (!isCurrent()) return {}; // the scope is gone (another character): stop observing
       if (!uncertain) onStatus('CHECKING');
       const later = await pushed(stop.signal, null);
       return later ? { hit: later } : null;

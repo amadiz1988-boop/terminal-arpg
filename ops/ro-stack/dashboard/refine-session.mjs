@@ -96,7 +96,7 @@ export class RefineController {
           if(outcome==='PENDING'){this.emit('WAITING_CONFIRMATION');return 'wait';}
           this.emit('UNCERTAIN','交易狀態待確認');return 'stop';
         }});
-      if(verdict!=='stop')this.emit('CHECKING',COMMAND_OUTCOME_TEXT.CHECKING);
+      if(verdict==='timeout')this.emit('UNCERTAIN','請使用「檢查結果」追蹤原交易'); // only without a push channel
     } catch(error){this.emit('UNCERTAIN',error.message);}
     finally{this.checking=false;this.emit(this.state,this.detail);}
   }
