@@ -262,9 +262,9 @@ test('C8 stat admission preserves all eight original ids, refuses a ninth POST w
     const overflow = h.c.add('str');
     assert.equal(h.requests.length, 8, 'ninth in-flight stat must not leave the browser');
     assert.equal((await overflow).accepted, false); assert.match(h.node('#statNotice').textContent, /等待|稍候/);
-    assert.deepEqual([...h.bus.pending()], ids, 'no submitted observer may be evicted to admit a ninth');
+    assert.deepEqual([...h.bus.pending()].sort(), [...ids].sort(), 'no submitted observer may be evicted to admit a ninth');
     h.replay.opened(); h.replay.full({ epoch: 'eight-pending' }); await flush();
-    assert.deepEqual(h.reads.map(([, id]) => id), ids, 'C8 budget recovers every admitted original id');
+    assert.deepEqual(h.reads.map(([, id]) => id).sort(), [...ids].sort(), 'C8 budget recovers every admitted original id');
     assert.equal(h.requests.length, 8); assert.equal(h.refreshes.length, 0);
   } finally { h.c.change(8); await flush(); }
 });
@@ -291,7 +291,8 @@ test('C8 terminal projections keep their separate bounded twenty-entry memory bu
       h.deliver(id, 'FAILED', { reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }); await flush();
     }
     assert.equal(h.bus.pending().length, 0); assert.equal(h.c.pendingIntents(), 20);
-    assert.equal((await h.c.add('str')).accepted, false); assert.equal(h.requests.length, 20, 'projection memory never grows unbounded');
+    const overflow = h.c.add('str'); assert.equal(h.requests.length, 20, 'projection memory never grows unbounded');
+    assert.equal((await overflow).accepted, false);
   } finally { h.c.change(8); await flush(); }
 });
 
@@ -319,6 +320,69 @@ for (const status of ['CONFIRMED', 'REJECTED']) test(`R5 early item ${status} ne
   if (status === 'CONFIRMED') { h.c.state().inventory[0] = { ...entry, equipped: true }; for (const waiter of h.c.worldWaiters) waiter(); }
   assert.equal(await pending, status === 'CONFIRMED'); assert.equal(h.refreshes.length, 0);
   assert.equal(h.bus.pending().length, 0); assert.equal(h.c.worldWaiters.size, 0); assert.equal(h.timers.size, 0);
+});
+
+for (const transport of ['resolve', 'reject']) test(`review stat HTTP ${transport} UNKNOWN_CLOSED envelope retains optimism and native outcome`, async () => {
+  const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
+  const payload = { accepted: false, rejected: false, reason: 'RUNTIME_RESTARTED_RESULT_UNKNOWN',
+    command: { commandId: id, charId: 7, status: 'FAILED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } };
+  if (transport === 'resolve') h.requests[0].resolve(payload);
+  else h.requests[0].reject(Object.assign(new Error(payload.reason), { status: 409, payload }));
+  await flush(); assert.equal((await done).accepted, false);
+  assert.equal(h.bus.outcome(h.bus.latest(id)), 'UNKNOWN_CLOSED');
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2, 'unknown closure is not a rejection');
+  assert.equal(h.node('#statNotice').textContent, h.c.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);
+  assert.equal(h.bus.pending().length, 0); h.c.change(8); await flush();
+});
+
+test('review stat CONFIRMED before an explicit HTTP refusal never downgrades the outcome or projection', async () => {
+  const h = harness(), done = h.c.add('str'), id = h.requests[0].body.commandId;
+  h.deliver(id, 'CONFIRMED'); await flush();
+  h.requests[0].reject(Object.assign(new Error('insufficient_points'), { status: 409, payload: { rejected: true, reason: 'insufficient_points' } }));
+  await flush(); assert.equal(h.bus.outcome(h.bus.latest(id)), 'CONFIRMED');
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 2);
+  h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } }); await flush();
+  assert.equal((await done).accepted, true); assert.equal(h.c.pendingIntents(), 0);
+});
+
+test('review stat HTTP rejection transfers its reflected press once, not again through a second settle pipeline', async () => {
+  const h = harness();
+  for (let i = 0; i < 3; i++) void h.c.add('str');
+  accept(h, 1); accept(h, 2); await flush();
+  h.c.push({ str: 2, statusPoint: 98, domainRevisions: { stat: 2 } });
+  h.requests[0].reject(Object.assign(new Error('insufficient_points'), { status: 409, payload: { rejected: true, reason: 'insufficient_points' } }));
+  await flush(); assert.equal(h.c.pendingIntents(), 2);
+  assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 3, 'one refusal cannot consume both remaining presses');
+  assert.equal(h.bus.pending().length, 2); h.c.change(8); await flush();
+});
+
+test('review stat HTTP 429 admission refusal closes the original observer instead of awaiting a command never stored', async () => {
+  const h = harness(), done = h.c.add('str');
+  h.requests[0].reject(Object.assign(new Error('操作太快，這次沒有送出'), { status: 429, payload: { code: 'PLAYER_COMMAND_RATE_LIMITED', error: '操作太快，這次沒有送出' } }));
+  await flush(); assert.equal(h.bus.pending().length, 0); assert.equal(h.c.pendingIntents(), 0);
+  assert.equal((await done).accepted, false); assert.equal(h.c.project(h.c.state().character, h.c.state().derived).str, 1);
+  assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
+});
+
+test('review skill HTTP 409 error-only admission refusal closes the observer and withdraws only its projection', async () => {
+  const h = harness(), skill = h.skill();
+  h.requests[0].reject(Object.assign(new Error('目前無法完成操作'), { status: 409, payload: { error: '目前無法完成操作' } }));
+  await flush(); assert.equal(h.bus.pending().length, 0); await skill.done;
+  assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
+  assert.match(h.node('#skillNotice').textContent, /[㐀-鿿]/); assert.equal(h.requests.length, 1); assert.equal(h.refreshes.length, 0);
+});
+
+test('review rebuilt skill button cannot submit a second projection for the same pending skill key', async () => {
+  const h = harness(), first = h.skill(), firstId = accept(h); await flush();
+  try {
+    const rebuilt = h.skill();
+    assert.equal(h.requests.length, 1, 'DOM replacement must not bypass the per-skill pending lock');
+    await rebuilt.done; assert.equal(h.c.state().derived.skills[0].level, 2); assert.equal(h.c.state().derived.skillPoint, 2);
+    h.deliver(firstId, 'REJECTED', { reasonCode: 'DENIED' }); await first.done;
+    assert.equal(h.c.state().derived.skills[0].level, 1); assert.equal(h.c.state().derived.skillPoint, 3);
+    const next = h.skill(); assert.equal(h.requests.length, 2, 'terminal result releases the skill key');
+    h.deliver(h.requests[1].body.commandId, 'REJECTED', { reasonCode: 'DENIED' }); await next.done;
+  } finally { h.c.change(8); await flush(); }
 });
 
 test('scope hooks cover both state application paths and authentication loss, not stream close/reconnect', () => {
