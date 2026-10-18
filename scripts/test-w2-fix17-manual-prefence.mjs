@@ -569,7 +569,7 @@ test('fix22 M-b：stop 的列變成 FAILED／CANCELLED（不是乾淨的 REJECTE
 });
 
 // ---- fix22 m-1 (review21 m-1): the closer says whether the stop is involved -----------------------------------------------------------
-test('fix22 m-1：沒有 stop、有上一趟、準備階段失敗 → settled:ended；有 stop 已確認、準備階段失敗 → settled:closed（停止的結果不是「什麼都沒發生」）', async () => {
+test('fix22 m-1（fix23 改）：沒有 stop、有上一趟、準備階段失敗 → settled:ended；有 stop 已確認、準備階段失敗 → 也是 settled:ended（已確認是已知結果，fix23 m-1；未定的停止才是 closed，見下）', async () => {
   const noStop = manual({ controller: { agentMode: 'PERSISTENT_IDLE' }, live: { revision: 4 }, teleportThrows: () => new Error('unreachable') });
   noStop.startTrip();
   assert.equal((await edge().send(() => press(noStop))).payload.settled, 'ended');
@@ -578,14 +578,14 @@ test('fix22 m-1：沒有 stop、有上一趟、準備階段失敗 → settled:en
   const out = await edge().send(() => press(stopped));
   assert.deepEqual(stopped.queued, ['stop_farm']);
   assert.equal(out.payload.admission, undefined);
-  assert.equal(out.payload.settled, 'closed', JSON.stringify(out.payload));
+  assert.equal(out.payload.settled, 'ended', JSON.stringify(out.payload));
 });
 
-test('fix22 m-1：傳送階段被拒（證明沒寫傳送列）＋stop 已確認 → settled:closed；沒有 stop、有上一趟 → settled:ended；都不標 refused', async () => {
+test('fix22 m-1（fix23 改）：傳送階段被拒（證明沒寫傳送列）＋stop 已確認 → settled:ended；沒有 stop、有上一趟 → settled:ended；都不標 refused', async () => {
   const stopped = manual({ controller: { agentMode: 'AUTO_FARM' }, teleportThrows: cooldown });
   const a = await edge().send(() => press(stopped));
   assert.equal(a.payload.admission, undefined);
-  assert.equal(a.payload.settled, 'closed', JSON.stringify(a.payload));
+  assert.equal(a.payload.settled, 'ended', JSON.stringify(a.payload));
   const idle = manual({ teleportThrows: cooldown });
   idle.startTrip();
   const b = await edge().send(() => press(idle));

@@ -3216,30 +3216,37 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
   if (Number(ownership.revision) !== Number(controller.revision))
     throw new HttpError(409, 'revision_conflict');
   if (Object.hasOwn(ownership.targetRules ?? {}, 'supplyPolicy')) return controller;
-  // An idle agent without target_rules exports no configured supply reason.
-  // Confirm the saved policy through the existing Native command before using
-  // that readback to authorize farm travel. Do not infer need from Web inventory.
-  const applied = await configureSavedNativeSupplyPolicy(account, { editable: true });
-  if (!applied.applied || applied.command?.status !== 'CONFIRMED')
-    throw new HttpError(503, applied.reason || 'SUPPLY_POLICY_UNAVAILABLE');
-  const confirmedRevision = Number(applied.command.resultingRevision);
-  if (applied.command.resultingRevision == null || !Number.isSafeInteger(confirmedRevision))
-    throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
-  // Confirmation can precede the live export. Wait for the next Native live push that
-  // carries this revision (Native exports the row before it pushes), then read once.
-  // No push within the cap: fail closed. Never re-read the DB after a timed wait.
-  const pushed = await awaitLiveRevision(charId, confirmedRevision);
-  farmOperations.assertCurrent();
-  if (!pushed) throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
-  const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
-  if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
-      fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)
-    throw new HttpError(409, 'WORLD_MAP_BUSY');
-  if (Number(fresh.revision) !== confirmedRevision)
-    throw new HttpError(409, 'revision_conflict');
-  if (fresh.liveStatus?.fresh && Number(fresh.liveStatus.revision) === confirmedRevision &&
-      fresh.liveStatus.map === controller.liveStatus.map) return fresh;
-  throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
+  // W2 fix23 (review22 m-2): from here a Native command is queued, so a refusal below is not a refusal with 0 side effects. The error carries
+  // manualTravelWrote (claimManualRefusal never marks it refused); on success the caller sees a new object instead of `controller`.
+  try {
+    // An idle agent without target_rules exports no configured supply reason.
+    // Confirm the saved policy through the existing Native command before using
+    // that readback to authorize farm travel. Do not infer need from Web inventory.
+    const applied = await configureSavedNativeSupplyPolicy(account, { editable: true });
+    if (!applied.applied || applied.command?.status !== 'CONFIRMED')
+      throw new HttpError(503, applied.reason || 'SUPPLY_POLICY_UNAVAILABLE');
+    const confirmedRevision = Number(applied.command.resultingRevision);
+    if (applied.command.resultingRevision == null || !Number.isSafeInteger(confirmedRevision))
+      throw new HttpError(503, 'SUPPLY_POLICY_UNAVAILABLE');
+    // Confirmation can precede the live export. Wait for the next Native live push that
+    // carries this revision (Native exports the row before it pushes), then read once.
+    // No push within the cap: fail closed. Never re-read the DB after a timed wait.
+    const pushed = await awaitLiveRevision(charId, confirmedRevision);
+    farmOperations.assertCurrent();
+    if (!pushed) throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
+    const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
+    if (fresh.agentMode !== 'PERSISTENT_IDLE' ||
+        fresh.controller !== SERVER_AGENT_OWNER || !fresh.available)
+      throw new HttpError(409, 'WORLD_MAP_BUSY');
+    if (Number(fresh.revision) !== confirmedRevision)
+      throw new HttpError(409, 'revision_conflict');
+    if (fresh.liveStatus?.fresh && Number(fresh.liveStatus.revision) === confirmedRevision &&
+        fresh.liveStatus.map === controller.liveStatus.map) return fresh;
+    throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
+  } catch (error) {
+    if (error && typeof error === 'object') error.manualTravelWrote = true;
+    throw error;
+  }
 }
 
 // G8L-197: one press = one request id. A duplicate never cancels or re-queues the first press;
@@ -3297,14 +3304,16 @@ function manualStopRefusalCode(reasonCode) {
 // involved the body says settled:'closed' (ended, but the stop's result is not "nothing happened") instead of settled:'ended' (review21 m-1).
 function claimManualRefusal(error, hadPrevious = false, prepared = false) {
   const stopped = error?.manualTravelStopped === true, unqueued = error?.manualTravelUnqueued === true;
+  // W2 fix23 (review22 m-2): a Native command of this press (the supply-policy configuration) was already sent: not a 0-side-effect refusal.
+  const wrote = error?.manualTravelWrote === true;
   const status = Number(error?.statusCode);
-  if (unqueued && !hadPrevious && !stopped) {
+  if (unqueued && !hadPrevious && !stopped && !wrote) {
     if (error instanceof HttpError && status >= 400 && status < 500 && !error.admission) error.admission = 'refused';
   } else if (error?.admission === 'refused') delete error.admission;
   const ends = prepared || (unqueued && error instanceof HttpError && status >= 400 && status < 500);
   if (ends && error && typeof error === 'object' && error.admission !== 'refused') {
     error.pressEnded = true;
-    if (stopped) error.pressStopped = true;
+    if (stopped && error.manualTravelStopConfirmed !== true) error.pressStopped = true; // a confirmed stop is a known result: settled:'ended'
   }
   return error;
 }
@@ -3414,11 +3423,14 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
   // W2 fix22 (review21 M-2): true once a stop of THIS press was confirmed (or its row is anything but a clean REJECTED): the farm may be
   // stopped, so nothing after it is a refusal with 0 side effects and the earlier trip's record is not put back.
   let stopSideEffect = false;
+  // W2 fix23 (review22 m-1): the stop of THIS press was CONFIRMED (a known result, unlike a pending / failed / unread one). The refusal body then
+  // says settled:'ended' with the real reason; the farm stop itself reaches the page through the normal state push.
+  let stopConfirmed = false;
   const settleStop = async (commandId) => {
     const receipt = await waitForResetCommand(account, charId, commandId);
     farmOperations.assertCurrent();
     if (['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(receipt?.status)) stopDispatchUnknown = false;
-    if (receipt?.status === 'CONFIRMED') stopSideEffect = true;
+    if (receipt?.status === 'CONFIRMED') stopSideEffect = stopConfirmed = true;
     if (receipt?.status !== 'CONFIRMED') {
       const error = new HttpError(409, manualStopRefusalCode(receipt?.reasonCode));
       throw error; // A refused stop remains the durable result of this request id.
@@ -3466,6 +3478,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         // Unknown/in-flight work is protected by the check, regardless of error code.
         error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
         error.manualTravelStopped = stopSideEffect || stopDispatchUnknown;
+        error.manualTravelStopConfirmed = stopConfirmed && !stopDispatchUnknown;
         if (error.manualTravelUnqueued && !stopSideEffect && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
         throw claimManualRefusal(error, hadPrevious, true);
       }
@@ -3592,6 +3605,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       // Every dispatch failure uses the same ownership and queue evidence as preparation.
       error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
       error.manualTravelStopped = stopSideEffect || stopDispatchUnknown;
+      error.manualTravelStopConfirmed = stopConfirmed && !stopDispatchUnknown;
       if (error.manualTravelUnqueued && !stopSideEffect && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
       throw claimManualRefusal(error, hadPrevious);
     }
@@ -3633,6 +3647,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   if (pendingRelocations.has(charId) || relocationRequests.has(charId))
     throw new HttpError(409, 'farm_relocation_in_progress', 0, '', refusal);
   relocationRequests.add(charId);
+  let policyWritten = false; // W2 fix23 (review22 m-2): ensureIdleFarmSupplyPolicy sent a Native configuration command
   try {
     const row = kind === 'town'
       ? playerWorldMapProjection.townRows.get(mapId)
@@ -3681,7 +3696,9 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         cost: 0, cooldownSeconds: 0, command };
     }
     if (nativeSupplyPolicyCommandEnabled && kind === 'farm') {
-      controller = await ensureIdleFarmSupplyPolicy(account, controller);
+      const ensured = await ensureIdleFarmSupplyPolicy(account, controller);
+      policyWritten = ensured !== controller;
+      controller = ensured;
       const preflight = await readFarmMapSupplyPreflight(account, controller);
       if (!preflight.allowed) {
         // prepare_farm_switch still requires an authored anchor. Keep this
@@ -3756,6 +3773,9 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     });
     return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId,
       cost: selection.cost, cooldownSeconds: selection.cooldownSeconds, command };
+  } catch (error) {
+    if (policyWritten && error && typeof error === 'object') error.manualTravelWrote = true;
+    throw error;
   } finally {
     relocationRequests.delete(charId);
   }
