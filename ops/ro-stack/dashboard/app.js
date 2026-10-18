@@ -9633,6 +9633,7 @@ async function act(action) {
     if (!current() || StateDelta.commands.isTerminal(StateDelta.commands.latest(commandId, Number(characterId)))) return;
     applyAutomationController(result.controller ?? result.command?.controller, scope);
     deliverAppCommand(result, commandId, Number(characterId));
+    settleNoopAppCommand(result, commandId, Number(characterId));
   }).catch(error => {
     if (!current()) return;
     if (!rejectAppCommand(error, commandId, Number(characterId)))
@@ -10656,6 +10657,16 @@ function deliverAppCommand(posted, commandId, charId) {
   const row = posted?.command ?? posted;
   if (row?.commandId === commandId && Number(row.charId) === charId)
     globalThis.StateDelta.commands.deliver({command: row});
+}
+// W2 fix19: 停止掛機 when the server's fresh read proved nothing is farming answers { settled: 'noop', reason, message } with no command, so no
+// terminal row will ever be pushed. The page ends the wait itself with the plain reason (not 結果未定). Anything else is left to the pushed row.
+function settleNoopAppCommand(posted, commandId, charId) {
+  if (posted?.settled !== 'noop') return false;
+  const bus = globalThis.StateDelta.commands;
+  if (bus.isTerminal(bus.latest(commandId, charId))) return false;
+  bus.deliver({command: {commandId, charId, status: 'REJECTED', reasonCode: typeof posted.reason === 'string' && posted.reason ? posted.reason : 'nothing_to_stop',
+    reasonText: typeof posted.message === 'string' ? posted.message : undefined}});
+  return true;
 }
 function rejectAppCommand(error, commandId, charId) {
   const bus = globalThis.StateDelta.commands;
