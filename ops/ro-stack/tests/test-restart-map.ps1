@@ -383,12 +383,12 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     if($mock.firstStartFails -and $mock.startAttempts -eq 1){throw 'FIXTURE_NEW_START_FAILED'}
     $mock.startCount++;$mock.startWatch.Restart()
     $currentId=9001+$mock.startCount
-    if($mock.staleState -or $mock.oldGeneration -or $mock.staleLog){
+    if($mock.staleState -or $mock.oldGeneration -or $mock.staleLog -or $mock.emulateLauncher){
       # Misbehaving-launcher scenarios cannot come from the real script: keep the direct emulation.
       $mock.started=$true
       $mock.mapProcess=[pscustomobject]@{ProcessId=$currentId;Name='map-server.exe';ExecutablePath=$mapExe;SessionId=0;CreationDate=[datetime]::UtcNow}
       $out=Join-Path $logs ([guid]::NewGuid().ToString('N')+'-map.out.log')
-      [IO.File]::WriteAllText($out,$ready3)
+      [IO.File]::WriteAllText($out,(((Get-MockReadyLog) -join "`n")+"`nSuccessfully logged on to Char Server`nServer is 'ready' and listening`n"))
       if($mock.oldGeneration){$mock.mapProcess.CreationDate=[datetime]::UtcNow.AddMinutes(-1)}
       if($mock.staleLog){[IO.File]::SetCreationTimeUtc($out,[datetime]::UtcNow.AddMinutes(-1))}
       if(-not $mock.staleState){Write-State $currentId $out}
@@ -411,7 +411,12 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
     Require ($mock.tasks.ContainsKey($TaskName) -and -not $Confirm) 'WRONG_TASK_REMOVED'
     $mock.unregisterCount++
   }
-  function Stop-Process {throw 'FORBIDDEN_PROCESS_KILL'}
+  function Stop-Process {
+    param($Id,[switch]$Force,$ErrorAction)
+    # A kill is allowed only where a case declares it, and only for the current mock map.
+    if(-not $mock.allowKill -or $null -eq $mock.mapProcess -or $mock.mapProcess.ProcessId -ne $Id){throw 'FORBIDDEN_PROCESS_KILL'}
+    $mock.killedId=$Id;$mock.started=$false;$mock.mapProcess=$null
+  }
   function Stop-ScheduledTask {throw 'FORBIDDEN_TASK_STOP'}
   function Get-FileHash {
     param($LiteralPath,$Algorithm='SHA256')

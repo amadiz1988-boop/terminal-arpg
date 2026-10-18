@@ -132,3 +132,14 @@
     Require (@($created|Where-Object {$_ -like 'itemdb-*' -or $_ -like 'map-launch-ticket*'}).Count -eq 0) ('V2 launcher wrote guard files: '+($created -join ','))
     Remove-Item -LiteralPath $v2
   }
+  Assert-Case 'v3-restart-map-judges-the-new-map-itself-and-kills-one-that-never-passed (design 3.2 ready/catch)' {
+    # The launcher is bypassed here (it would have refused), so only restart-map's own item_db verdict and the kill rule are exercised.
+    Reset-Entry;$before=Etc-Bytes;$regBefore=Registration-Bytes
+    $mock.emulateLauncher=$true;$mock.allowKill=$true;$mock.wrongCountFile='db/re/item_db_etc.yml';$manifest=Candidate-Manifest 3
+    $msg=$null;try{Invoke-Entry -DataManifest $manifest|Out-Null}catch{$msg=$_.Exception.Message}
+    Check-Cleanup;$r=Last-Receipt
+    Require ($msg -like 'MAP_ITEMDB_COUNT_MISMATCH*') ('restart-map did not judge the new map: '+$msg)
+    Require ($mock.killedId -eq 9002 -and $r.forced_termination -eq $true) 'a map that never passed item_db was not killed'
+    $mock.wrongCountFile=$null
+    Require ($r.recovery -eq 'OLD_VERSION_READY' -and (Etc-Bytes) -ceq $before -and (Registration-Bytes) -ceq $regBefore) ('not recovered: '+$r.recovery+' '+$r.recovery_error)
+  }

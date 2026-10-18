@@ -1,8 +1,9 @@
 [CmdletBinding()]
-param([string]$InstallScript,[string]$EvidencePath)
+param([string]$InstallScript,[string]$LibraryRoot,[string]$EvidencePath)
 # I-41 PR A install and rollback support (design 8.1, T37). Fixture project roots only; the real scheduler, map and production
 # paths are never touched (the task state comes from a stub, the script is always given a fixture root).
 $ErrorActionPreference='Stop'
+if($LibraryRoot){$InstallScript=Join-Path $LibraryRoot 'itemdb-guard-install.ps1'}
 if(-not $InstallScript){$InstallScript=Join-Path (Split-Path -Parent $PSScriptRoot) 'itemdb-guard-install.ps1'}
 $results=[Collections.Generic.List[object]]::new()
 function Require([bool]$Condition,[string]$Message){if(-not $Condition){throw $Message}}
