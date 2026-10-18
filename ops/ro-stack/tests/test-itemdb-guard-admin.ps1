@@ -186,6 +186,40 @@ try{
     $iso=New-GuardFixtureIdentity -Mode ISOLATED;$iso.protected=$false;$script:defaultIdentity=$iso
     Expect-Code 'ITEMDB_SLOT_UNPROTECTED' {Act $e 'itemdb-restore-registered'}
   }
+  Case '2.0.8 matrix: identity error refuses waiver actions but still allows recovery; a frozen baseline refuses neither restore nor clear-refusal' {
+    $e=New-Env -Registered
+    $script:defaultIdentity=New-GuardFixtureIdentity -Reason IDENTITY_ERROR
+    foreach($a in @('itemdb-override','itemdb-n1-suspend')){Expect-Code 'MAP_SLOT_IDENTITY_ERROR' {Act $e $a @{Waive=@('ITEMDB_TOTAL_DROP');TtlMinutes=5;Hours=1}}}
+    Require ((Act $e 'itemdb-restore-registered').code -ceq 'RESTORE_OK') 'restore must stay available while the identity is undetermined'
+    Write-MapItemDbRefusal -Runtime $e.runtime -Key ('5'*64) -Code 'MAP_ITEMDB_CLEAR_SEEN:1'
+    Require ((Act $e 'itemdb-clear-refusal' @{Key=('5'*64)}).code -ceq 'REFUSAL_CLEARED') 'clear-refusal must stay available while the identity is undetermined'
+    Expect-Code 'ITEMDB_BASELINE_FROZEN:identity_error' {Act $e 'itemdb-register' @{FromCurrentFiles=$true;ApprovalRef='r'}}
+    $f=New-Env -Registered -Marker ABSENT
+    Require ((Act $f 'itemdb-restore-registered').code -ceq 'RESTORE_OK') 'restore is a recovery action and must work with a frozen baseline'
+  }
+  Case 'override action passes the requested TTL through and the policy maximum still applies' {
+    $e=New-Env -Registered
+    $r=Act $e 'itemdb-override' @{Waive=@('ITEMDB_TOTAL_DROP');TtlMinutes=5}
+    $doc=Get-Content -LiteralPath (Join-Path $e.runtime 'itemdb-override.json') -Raw|ConvertFrom-Json
+    $span=([datetimeoffset]$doc.expires_utc-[datetimeoffset]$doc.created_utc).TotalMinutes
+    Require ($span -ge 4.9 -and $span -le 5.1) ('override lifetime was '+$span+' minutes, wanted 5')
+    $f=New-Env -Registered
+    Expect-Code 'OVERRIDE_TTL_INVALID' {Act $f 'itemdb-override' @{Waive=@('ITEMDB_TOTAL_DROP');TtlMinutes=([int]$f.policy.override_ttl_max_min+1)}}
+  }
+  Case 'a map that does not match state.json (pid, executable path, or start time) is not treated as the running map' {
+    $e=New-Env -Registered
+    Put (Join-Path $e.runtime 'state.json') (@{processes=@(@{name='map';id=777;path=$e.exe;stdout=(Join-Path $e.runtime 'logs\o.log');stderr=(Join-Path $e.runtime 'logs\e.log')})}|ConvertTo-Json -Depth 4)
+    $shapes=@(
+      [pscustomobject]@{ProcessId=778;Name='map-server.exe';ExecutablePath=$e.exe;CreationDate=[datetime]::UtcNow.AddMinutes(-5)},
+      [pscustomobject]@{ProcessId=777;Name='map-server.exe';ExecutablePath=(Join-Path $e.root 'elsewhere\map-server.exe');CreationDate=[datetime]::UtcNow.AddMinutes(-5)},
+      [pscustomobject]@{ProcessId=777;Name='map-server.exe';ExecutablePath=$e.exe;CreationDate=$null})
+    foreach($shape in $shapes){
+      $script:fakeMap=$shape
+      Require ($null -eq (Get-RestartMapRunningMap -Runtime $e.runtime -ExePath $e.exe)) ('accepted a mismatching map: '+($shape|ConvertTo-Json -Compress))
+    }
+    $script:fakeMap=[pscustomobject]@{ProcessId=777;Name='map-server.exe';ExecutablePath=$e.exe;CreationDate=[datetime]::UtcNow.AddMinutes(-5)}
+    Require ((Get-RestartMapRunningMap -Runtime $e.runtime -ExePath $e.exe).ProcessId -eq 777) 'the matching map was not recognised'
+  }
   Case 'T32 a busy lifecycle or guard lock refuses every writing action immediately and changes nothing' {
     $actions=@(
       @{a='itemdb-override';m=@{Waive=@('ITEMDB_TOTAL_DROP');TtlMinutes=5}},@{a='itemdb-n1-suspend';m=@{Hours=1}},@{a='itemdb-clear-refusal';m=@{Key=('4'*64)}},

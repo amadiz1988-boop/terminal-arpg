@@ -98,6 +98,27 @@ public static class LuaToken {
     $d=Test-ProductionMarkerAcl -Path (Split-Path -Parent $path) -Directory;Require $d.ok ('dir ACL issues: '+($d.issues -join ','))
     Require (([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReadOnly) -ne 0) 'not read-only'
   }
+  Case 'T35-5 ACL audit rejects a marker with an extra writer, with inherited rules, or a directory with an extra writer' {
+    $path=New-MarkerFixture;$dir=Split-Path -Parent $path
+    $everyone=[Security.Principal.SecurityIdentifier]::new('S-1-1-0')
+    [IO.File]::SetAttributes($path,[IO.FileAttributes]::Normal)
+    $acl=[IO.File]::GetAccessControl($path)
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($everyone,[Security.AccessControl.FileSystemRights]::Write,[Security.AccessControl.AccessControlType]::Allow))
+    [IO.File]::SetAccessControl($path,$acl)
+    $f=Test-ProductionMarkerAcl -Path $path
+    Require (-not $f.ok -and @($f.issues|Where-Object {$_ -like 'writer:S-1-1-0'}).Count -eq 1) ('extra writer not reported: '+($f.issues -join ','))
+    $path2=New-MarkerFixture
+    [IO.File]::SetAttributes($path2,[IO.FileAttributes]::Normal)
+    $acl2=[IO.File]::GetAccessControl($path2);$acl2.SetAccessRuleProtection($false,$true);[IO.File]::SetAccessControl($path2,$acl2)
+    $g=Test-ProductionMarkerAcl -Path $path2
+    Require (-not $g.ok -and $g.issues -contains 'inherited') ('inheritance not reported: '+($g.issues -join ','))
+    $dir2=Split-Path -Parent (New-MarkerFixture)
+    $dacl=[IO.Directory]::GetAccessControl($dir2)
+    $dacl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($everyone,[Security.AccessControl.FileSystemRights]::Modify,[Security.AccessControl.AccessControlType]::Allow))
+    [IO.Directory]::SetAccessControl($dir2,$dacl)
+    $h=Test-ProductionMarkerAcl -Path $dir2 -Directory
+    Require (-not $h.ok -and @($h.issues|Where-Object {$_ -like 'writer:*'}).Count -ge 1) ('directory writer not reported: '+($h.issues -join ','))
+  }
 }finally{
   foreach($r in $roots){try{Remove-GuardFixtureRoot $r}catch{}}
   $failed=@($results|Where-Object {-not $_.passed})

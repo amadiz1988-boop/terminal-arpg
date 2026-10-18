@@ -275,6 +275,44 @@ try{
     $hold=[IO.File]::Open((Join-Path $e.runtime 'lifecycle.lock'),'OpenOrCreate','ReadWrite','None')
     try{Expect-Code 'MAP_ITEMDB_LOAD_ERRORS' {Launch $e}}finally{$hold.Dispose()}
   }
+  Case 'T25 a refusal under a ticket reports the restart run and ticket id to the caller (the launcher logs them for restart-map)' {
+    $e=New-Env -Registered;Fake-Holder $e
+    $script:stdoutLines=Good-Lines $e;$script:stderrLines=@("[Error]: Occurred in file 'db/re/item_db_etc.yml'")
+    $t=Issue $e
+    $hold=[IO.File]::Open((Join-Path $e.runtime 'lifecycle.lock'),'OpenOrCreate','ReadWrite','None')
+    $caught=$null
+    try{Launch $e|Out-Null}catch{$caught=$_}finally{$hold.Dispose()}
+    Require ($caught -and $caught.Exception.Message -like 'MAP_ITEMDB_LOAD_ERRORS*') 'the launch was not refused for load errors'
+    Require ($caught.Exception.Data['itemdb_restart_run'] -ceq $t.run_id -and $caught.Exception.Data['itemdb_ticket_id'] -ceq $t.ticket_id -and $caught.Exception.Data['itemdb_key']) 'refusal lost the ticket correlation data'
+    $f=New-Env -Registered
+    $script:stdoutLines=Good-Lines $f;$script:stderrLines=@("[Error]: Occurred in file 'db/re/item_db_etc.yml'")
+    $none=$null;try{Launch $f|Out-Null}catch{$none=$_}
+    Require ($none -and -not $none.Exception.Data['itemdb_restart_run']) 'a launch without a ticket must not claim a restart run'
+  }
+  Case 'T8e a verdict that already passed stands even if the child has exited by the time it is looked at' {
+    $e=New-Env -Registered
+    $script:stdoutLines=Good-Lines $e;$script:stderrLines=@()
+    $script:spawns=0;$script:validated=0
+    Put $e.out '';Put $e.err ''
+    $spawn={
+      $script:spawns++
+      Put $e.out (($script:stdoutLines -join "`n")+"`n")
+      $c=[pscustomobject]@{Id=31416;HasExited=$true;StartTime=[datetime]::UtcNow}
+      $c|Add-Member ScriptMethod Refresh {};$c|Add-Member ScriptMethod Kill {throw 'a passed map must not be killed'}
+      return $c
+    }
+    $r=Invoke-MapGuardedLaunch -Spawn $spawn -Runtime $e.runtime -RathenaRoot $e.rathena -ExePath $e.exe -StdoutPath $e.out -StderrPath $e.err -ProjectRoot $e.root -OnCreated {param($c)} -OnValidated {param($c)$script:validated++} -TimeoutMilliseconds 1500
+    Require ($r.itemdb_ok -and $script:validated -eq 1 -and $script:spawns -eq 1) 'a passed verdict was thrown away because the process had exited'
+  }
+  Case 'T20b MAP_ITEMDB_HARD_ERROR is waivable under N1 only when the waiver names it' {
+    $e=New-Env -Registered -NativeMode 2
+    $script:stdoutLines=Good-Lines $e -N1;$script:stderrLines=@('[Error]: ITEMDB_DEGRADED reason=fixture')
+    Expect-Code 'MAP_ITEMDB_HARD_ERROR' {Launch $e}
+    $f=New-Env -Registered -NativeMode 2
+    $script:stdoutLines=Good-Lines $f -N1;$script:stderrLines=@('[Error]: ITEMDB_DEGRADED reason=fixture')
+    New-Waiver $f @('MAP_ITEMDB_HARD_ERROR')|Out-Null
+    $ok=Launch $f;Require ($ok.itemdb_ok -and @($ok.waived) -contains 'MAP_ITEMDB_HARD_ERROR') 'named hard-error waiver not applied'
+  }
   Case 'T25 11/3: ticket hashes that no longer match the disk, a reused ticket and forged waiver codes all stay BUSY/invalid with 0 spawns' {
     $e=New-Env -Registered;Fake-Holder $e;$script:stdoutLines=Good-Lines $e;$script:stderrLines=@()
     Issue $e|Out-Null;Add-Items $e 1

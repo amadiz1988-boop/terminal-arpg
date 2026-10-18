@@ -84,7 +84,8 @@ try{
   }
   Case 'T29-6 production host, other checkout, template conf (3307/5122) -> IMPERSONATION' {
     $r=New-Slot -ProductionLike -MapConf "map_port: 5122`nchar_port: 6122`nchar_ip: 127.0.0.1`n"
-    Expect (Id $r) STRICT IMPERSONATION 'row 6'
+    $id=Id $r;Expect $id STRICT IMPERSONATION 'row 6'
+    Require ($id.protected -and -not $id.baseline_writable -and $id.baseline_frozen_reason -ceq 'impersonation') ('impersonation must freeze the baseline: '+$id.baseline_writable+'/'+$id.baseline_frozen_reason)
   }
   Case 'T29-7a production host, isolated path, isolated conf -> ISOLATED (not protected without opt-in)' {
     $id=Id (New-Slot);Expect $id ISOLATED '' 'row 7a';Require (-not $id.protected) 'isolated slot protected without opt-in'
@@ -97,6 +98,7 @@ try{
   Case 'T29-8/9/16 production DB targets in an isolated-looking slot -> IMPERSONATION (explicit and defaulted)' {
     Expect (Id (New-Slot -Inter @{log_db_port='3307'})) STRICT IMPERSONATION 'row 8'
     Expect (Id (New-Slot -Inter @{map_server_db='ragnarok'})) STRICT IMPERSONATION 'row 9'
+    Expect (Id (New-Slot -Inter @{map_server_db='RAGNAROK'})) STRICT IMPERSONATION 'row 9 (schema names are case-insensitive)'
     $r=New-Slot -Inter @{map_server_skip_db=$true;log_db_skip_db=$true}
     $i=[IO.File]::ReadAllText((Join-Path $r 'conf\inter_athena.conf'))
     Put (Join-Path $r 'conf/inter_athena.conf') (($i -split "`n"|Where-Object {$_ -notmatch '^(map_server_(port|db)|log_db_db)'}) -join "`n")
@@ -130,6 +132,7 @@ try{
     function Get-ScheduledTask {throw [InvalidOperationException]::new('task query denied')}
     try{$f=Get-ProductionHostFacts -Anchors $anchors}finally{function Get-ScheduledTask {throw 'TEST_MUST_NOT_QUERY_REAL_TASK'}}
     Require ($f.task -and @($f.query_errors) -contains 'task' -and @($f.warnings) -contains 'HOST_FACT_QUERY_ERROR:task') 'query error not reported as production fact'
+    Require ($f.marker_lost -and @($f.warnings) -contains 'PRODUCTION_MARKER_ABSENT') 'a production host without a marker must carry the marker warning'
     $id=Get-MapSlotIdentityCore -RathenaRoot (New-Slot) -Anchors $anchors -HostFacts $f -RuntimeRoot $base
     Require ($id.reason -cne 'IDENTITY_ERROR' -and @($id.warnings) -contains 'HOST_FACT_QUERY_ERROR:task') 'host query error became an identity error'
   }
@@ -137,6 +140,24 @@ try{
     $id=Id (New-Slot) (Host INVALID)
     Expect $id STRICT UNCLASSIFIED 'row 25'
     Require ($id.marker_state -ceq 'INVALID' -and @($id.warnings) -contains 'PRODUCTION_MARKER_INVALID') 'marker state/warning missing'
+  }
+  Case 'T29-6b with a valid marker only PRODUCTION and UNCLASSIFIED may write the baseline; IMPERSONATION never' {
+    $marker=[pscustomobject]@{schema=1;production_root=$anchors.ProductionRoot;rathena_root=$anchors.ProductionRathenaRoot;task='GhostIslandRO-CanonicalMap';ports=@(5122);db=[pscustomobject]@{ip='127.0.0.1';port=3307;schemas=@('ragnarok');service='GhostIslandROMariaDB'}}
+    $ok=Host OK $true $marker
+    $imp=Id (New-Slot -ProductionLike -MapConf "map_port: 5122`nchar_port: 6122`nchar_ip: 127.0.0.1`n") $ok
+    Expect $imp STRICT IMPERSONATION 'row 6b'
+    Require (-not $imp.marker_lost -and -not $imp.baseline_writable -and $imp.baseline_frozen_reason -ceq 'impersonation') ('impersonation with an intact marker: writable='+$imp.baseline_writable+' reason='+$imp.baseline_frozen_reason)
+    $prod=Id $anchors.ProductionRathenaRoot $ok
+    Expect $prod STRICT PRODUCTION 'row 1b'
+    Require ($prod.baseline_writable -and -not $prod.baseline_frozen_reason) 'production with an intact marker must keep a writable baseline'
+  }
+  Case 'T29-2b the literal production-path match ignores case even when the production tree does not exist on disk' {
+    $saved=$anchors.ProductionRoot;$savedR=$anchors.ProductionRathenaRoot
+    $anchors.ProductionRoot=Join-Path $base 'never-created-production';$anchors.ProductionRathenaRoot=Join-Path $anchors.ProductionRoot 'rathena'
+    try{
+      Require (-not [IO.Directory]::Exists($anchors.ProductionRoot)) 'fixture production root must not exist'
+      foreach($v in @($anchors.ProductionRathenaRoot,$anchors.ProductionRathenaRoot.ToUpperInvariant(),$anchors.ProductionRathenaRoot.ToLowerInvariant())){Expect (Id $v) STRICT PRODUCTION ('row 2b '+$v)}
+    }finally{$anchors.ProductionRoot=$saved;$anchors.ProductionRathenaRoot=$savedR}
   }
   Case 'T29-26 valid marker but production root gone and task absent: still a production host' {
     $marker=[pscustomobject]@{schema=1;production_root=$anchors.ProductionRoot;rathena_root=$anchors.ProductionRathenaRoot;task='GhostIslandRO-CanonicalMap';ports=@(5122);db=[pscustomobject]@{ip='127.0.0.1';port=3307;schemas=@('ragnarok');service='GhostIslandROMariaDB'}}
