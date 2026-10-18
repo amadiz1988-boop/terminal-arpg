@@ -43,7 +43,7 @@ exit 0
 $mockOk="param([Parameter(Position=0)][string]`$Action)`nAdd-Content -LiteralPath (Join-Path (Split-Path -Parent `$PSCommandPath) 'calls-other.txt') -Value `$Action`nexit 0`n"
 
 function New-WatchdogRun {
-  param([Parameter(Mandatory=$true)][string]$Mode,[int]$Rounds=12,[switch]$PreLock)
+  param([Parameter(Mandatory=$true)][string]$Mode,[int]$Rounds=12,[switch]$PreLock,[switch]$NoSwitch,[string]$SwitchValue='1')
   $root=New-GuardFixtureRoot;$roots.Add($root)
   if($PreLock){[IO.File]::WriteAllText((Join-Path $root 'maintenance.lock'),'{"pausedAt":1}')}
   [IO.File]::WriteAllText((Join-Path $root 'mock-ro-stack.ps1'),$mockRoStack)
@@ -52,6 +52,7 @@ function New-WatchdogRun {
   $fx=$root.Replace("'","''")
   $seam=@"
 # test seam: tool paths, clock, sleep and round limit only
+Set-Content -LiteralPath '$fx\seam-ran.txt' -Value ran
 `$runtime='$fx'
 `$statePath='$fx\watchdog-state.json'
 `$logPath='$fx\watchdog.log'
@@ -66,7 +67,10 @@ function Get-WatchdogNow {return `$script:clock}
 function Wait-WatchdogRound {`$script:clock=`$script:clock.AddSeconds(30)}
 "@
   $seamPath=Join-Path $root 'seam.ps1';[IO.File]::WriteAllText($seamPath,$seam)
-  $r=Invoke-ToolsChild -File $watchdog -Arguments @('run','-TestSeam',$seamPath) -TimeoutSeconds 90 -WorkDir $root
+  # The seam is honoured only while this test process has switched it on in the child's environment (control ruling 2026-10-19).
+  Remove-Item Env:\ITEMDB_WATCHDOG_TEST_SEAM -ErrorAction SilentlyContinue
+  if(-not $NoSwitch){$env:ITEMDB_WATCHDOG_TEST_SEAM=$SwitchValue}
+  try{$r=Invoke-ToolsChild -File $watchdog -Arguments @('run','-TestSeam',$seamPath) -TimeoutSeconds 90 -WorkDir $root}finally{Remove-Item Env:\ITEMDB_WATCHDOG_TEST_SEAM -ErrorAction SilentlyContinue}
   $calls=@();$p=Join-Path $root 'calls.txt';if([IO.File]::Exists($p)){$calls=@([IO.File]::ReadAllLines($p)|Where-Object {$_})}
   $log='';$lp=Join-Path $root 'watchdog.log';if([IO.File]::Exists($lp)){$log=[IO.File]::ReadAllText($lp)}
   return [pscustomobject]@{root=$root;exit=$r.exit;out=$r.out;err=$r.err;calls=$calls;log=$log;lock=[IO.File]::Exists((Join-Path $root 'maintenance.lock'))
@@ -85,8 +89,20 @@ try{
     Require ($src -match 'function Wait-WatchdogRound \{[^}]*Start-Sleep -Seconds 15') 'default sleep is not 15 s'
     Require ($src -match '\$watchdogMaxRounds=0') 'default round limit is not unlimited'
     Require ($src -match 'function Get-WatchdogNow \{[^}]*\[DateTimeOffset\]::Now') 'default clock is not the real clock'
-    Require ($src -match 'if\(\$TestSeam\)\{\s*\.\s*\$TestSeam\s*\}') 'seam is not guarded by the -TestSeam parameter'
+    Require ($src -match 'if\(\$TestSeam\)\{\s*if\(\$env:ITEMDB_WATCHDOG_TEST_SEAM -cne ''1''\)\{\s*throw ''WATCHDOG_TEST_SEAM_DISABLED''\s*\}\s*;?\s*\.\s*\$TestSeam\s*\}') 'seam is not guarded by the -TestSeam parameter AND the environment switch'
     $e=$null;[void][Management.Automation.Language.Parser]::ParseFile($watchdog,[ref]$null,[ref]$e);Require (-not $e) 'parse errors'
+  }
+  Case 'T22 -TestSeam without the environment switch (unset, 0, true, empty, 11, leading space) is refused before the seam runs: nothing is loaded, no tool is called' {
+    foreach($value in @($null,'0','true','','11',' 1')){
+      $r=if($null -eq $value){New-WatchdogRun 'ok' -Rounds 2 -NoSwitch}else{New-WatchdogRun 'ok' -Rounds 2 -SwitchValue $value}
+      Require ($r.exit -ne 0 -and ($r.err+$r.out) -match 'WATCHDOG_TEST_SEAM_DISABLED') ("value '"+$value+"' was not refused: exit="+$r.exit+' '+$r.err)
+      Require (-not [IO.File]::Exists((Join-Path $r.root 'seam-ran.txt')) -and $r.calls.Count -eq 0) ("value '"+$value+"' loaded the seam or ran a tool: "+($r.calls -join ','))
+    }
+  }
+  Case 'T22 -TestSeam with the exact switch value 1 loads the seam (control for the refusal case)' {
+    $r=New-WatchdogRun 'ok' -Rounds 2
+    Assert-Finished $r
+    Require ([IO.File]::Exists((Join-Path $r.root 'seam-ran.txt'))) 'seam not loaded with the switch on'
   }
   Case 'T22 ro-stack start exits 42 -> maintenance.lock written, code logged, no further automatic stop/start' {
     $r=New-WatchdogRun 'exit42'

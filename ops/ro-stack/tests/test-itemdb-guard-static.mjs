@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const REPO = path.resolve(process.env.ITEMDB_STATIC_REPO ?? fileURLToPath(new URL('../../../', import.meta.url)));
 const lib = await import(process.env.ITEMDB_STATIC_LIB ? pathToFileURL(process.env.ITEMDB_STATIC_LIB).href : new URL('./itemdb-guard-static.lib.mjs', import.meta.url).href);
 const { scanMapSpawners, checkMapSpawners, checkRoStackMapBranch, scanMapTaskTriggers, checkMapTaskTriggers } = await import(new URL('./itemdb-guard-spawn.lib.mjs', import.meta.url).href);
-const { listCodeFiles, scanWriters, checkAllowlist, scanSeamCallers, checkSeamCallers, scanMarkerLiteral, listTextFiles, loadSlotAnchors, checkFormalValues } = lib;
+const { listCodeFiles, scanWriters, checkAllowlist, scanSeamCallers, checkSeamCallers, scanSeamEnvSetters, scanMarkerLiteral, listTextFiles, loadSlotAnchors, checkFormalValues } = lib;
 
 // ---- T17b allowlist: file + reason, exact strings only (no prefix, no wildcard in any path) ------------------------------------
 // paths are normalized (backslashes -> '/', rathena-relative db/ conf/ get the .local/ro-stack/rathena/ prefix).
@@ -166,7 +166,7 @@ for (const [name, extra] of [
 }
 
 // ================================================================ T17d
-test('T17d real repo: -HostFacts / -MarkerPath / New-ProductionMarker -Path are called only from ops/ro-stack/tests/** (library forwarding is listed with a reason)', () => {
+test('T17d real repo: -HostFacts / -MarkerPath / -TestSeam / New-ProductionMarker -Path are called only from ops/ro-stack/tests/** (library forwarding is listed with a reason)', () => {
   const hits = scanSeamCallers(REPO);
   const bad = checkSeamCallers(hits, SEAM_DELEGATIONS);
   assert.equal(bad.length, 0, `internal seams passed from outside the tests:\n${fmt(bad)}`);
@@ -176,6 +176,8 @@ test('T17d real repo: -HostFacts / -MarkerPath / New-ProductionMarker -Path are 
 for (const [name, rel, text, seam] of [
   ['-HostFacts passed by a tool', 'ops/ro-stack/tool.ps1', "$id = Resolve-MapSlotIdentity -RathenaRoot $r -HostFacts @{production_host=$false}\n", 'HostFacts'],
   ['-HostFacts passed to Get-MapSlotIdentityCore by a launcher', 'ops/ro-stack/map-launcher.ps1', "Get-MapSlotIdentityCore -RathenaRoot $r -HostFacts $fake\n", 'HostFacts'],
+  ['-TestSeam passed to demo-watchdog by a tool', 'ops/ro-stack/ops-tool.ps1', "& $watchdog run -TestSeam $seam\n", 'TestSeam'],
+  ['-TestSeam passed by a deploy script', 'ops/ro-stack/deploy-211/x.ps1', "powershell -File demo-watchdog.ps1 run -TestSeam C:\\x\\seam.ps1\n", 'TestSeam'],
   ['-MarkerPath passed to the installer', 'ops/ro-stack/restart-map.ps1', "Install-ProductionMarker -Runtime $rt -MarkerPath 'C:\\x\\m.json'\n", 'MarkerPath'],
   ['New-ProductionMarker -Path on one line', 'ops/ro-stack/m.ps1', "New-ProductionMarker -Content $c -Path $other\n", 'New-ProductionMarker -Path'],
   ['New-ProductionMarker -Path on a continuation line', 'ops/ro-stack/m2.ps1', "New-ProductionMarker -Content $c `\n  -Path $other\n", 'New-ProductionMarker -Path'],
@@ -188,6 +190,36 @@ for (const [name, rel, text, seam] of [
     assert.ok(bad.some((h) => h.file === rel && h.seam === seam), `not flagged:\n${fmt(bad)}`);
   });
 }
+test('T17d real repo: ITEMDB_WATCHDOG_TEST_SEAM is never set outside ops/ro-stack/tests/** (the watchdog only reads it)', () => {
+  const v = scanSeamEnvSetters(REPO);
+  assert.equal(v.length, 0, `the watchdog test seam switch is set outside the tests:\n${fmt(v)}`);
+  const src = fs.readFileSync(path.join(REPO, 'ops/ro-stack/demo-watchdog.ps1'), 'utf8');
+  assert.match(src, /if\(\$TestSeam\)\{\s*if\(\$env:ITEMDB_WATCHDOG_TEST_SEAM -cne '1'\)\{\s*throw 'WATCHDOG_TEST_SEAM_DISABLED'\s*\};?\s*\.\s*\$TestSeam\s*\}/);
+  assert.ok(fs.readFileSync(path.join(REPO, 'ops/ro-stack/tests/test-itemdb-tools-watchdog.ps1'), 'utf8').includes('ITEMDB_WATCHDOG_TEST_SEAM'), 'the watchdog test no longer switches the seam on');
+});
+for (const [name, rel, text] of [
+  ['PowerShell assignment', 'ops/ro-stack/wrap.ps1', "$env:ITEMDB_WATCHDOG_TEST_SEAM = '1'\n"],
+  ['Env: drive assignment', 'ops/ro-stack/wrap2.ps1', "Set-Item Env:ITEMDB_WATCHDOG_TEST_SEAM 1\n$x = 1; $env:ITEMDB_WATCHDOG_TEST_SEAM='1'\n"],
+  ['SetEnvironmentVariable', 'ops/ro-stack/wrap3.ps1', "[Environment]::SetEnvironmentVariable('ITEMDB_WATCHDOG_TEST_SEAM','1')\n"],
+  ['node child env map', 'scripts/wd.mjs', "spawn('powershell', args, { env: { ...process.env, ITEMDB_WATCHDOG_TEST_SEAM: '1' } });\n"],
+  ['cmd set', 'scripts/wd.cmd', "set ITEMDB_WATCHDOG_TEST_SEAM=1\n"],
+  ['sh export', 'scripts/wd.sh', "export ITEMDB_WATCHDOG_TEST_SEAM=1\n"],
+]) {
+  test(`T17d fixture: ${name} of the watchdog seam switch outside the tests -> FAIL`, (t) => {
+    const root = fixture(t);
+    put(root, rel, text);
+    const v = scanSeamEnvSetters(root, listCodeFiles(root, { includeTests: true }));
+    assert.ok(v.some((h) => h.file === rel), `not flagged:\n${fmt(v)}`);
+  });
+}
+test('T17d fixture: the watchdog reading the switch, the tests setting it and comments are not setters', (t) => {
+  const root = fixture(t);
+  put(root, 'ops/ro-stack/demo-watchdog.ps1', "if($TestSeam){ if($env:ITEMDB_WATCHDOG_TEST_SEAM -cne '1'){ throw 'WATCHDOG_TEST_SEAM_DISABLED' }; . $TestSeam }\n");
+  put(root, 'ops/ro-stack/tests/test-w.ps1', "$env:ITEMDB_WATCHDOG_TEST_SEAM = '1'\n");
+  put(root, 'ops/ro-stack/note.ps1', "# set ITEMDB_WATCHDOG_TEST_SEAM=1 only inside the tests\nGet-Date\n");
+  const v = scanSeamEnvSetters(root, listCodeFiles(root, { includeTests: true }));
+  assert.equal(v.length, 0, fmt(v));
+});
 test('T17d fixture: tests, definitions, delegations and comments are not callers', (t) => {
   const root = fixture(t);
   put(root, 'ops/ro-stack/tests/test-a.ps1', "Get-MapSlotIdentityCore -RathenaRoot $r -HostFacts $f\nNew-ProductionMarker -Content $c -Path $p\n");

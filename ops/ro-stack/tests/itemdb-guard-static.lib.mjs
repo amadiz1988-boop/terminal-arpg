@@ -138,7 +138,7 @@ export function scanSeamCallers(root, files = listCodeFiles(root, { includeTests
     if (/^ops\/ro-stack\/tests\//.test(rel)) continue;
     const lines = codeLines(readText(root, rel), rel);
     lines.forEach((line, i) => {
-      for (const m of line.matchAll(/(?<![\w$-])-(HostFacts|MarkerPath)\b[:\s]*([^\s,;)]+)/gi)) hits.push({ file: rel, line: i + 1, seam: m[1], arg: m[2] });
+      for (const m of line.matchAll(/(?<![\w$-])-(HostFacts|MarkerPath|TestSeam)\b[:\s]*([^\s,;)]+)/gi)) hits.push({ file: rel, line: i + 1, seam: m[1], arg: m[2] });
       if (/New-ProductionMarker\b/.test(line) && !/^\s*function\s/i.test(line)) {
         let stmt = line, j = i;
         while (/`\s*$/.test(stmt) && j + 1 < lines.length) stmt = stmt.replace(/`\s*$/, ' ') + lines[++j];
@@ -146,6 +146,19 @@ export function scanSeamCallers(root, files = listCodeFiles(root, { includeTests
         if (p) hits.push({ file: rel, line: i + 1, seam: 'New-ProductionMarker -Path', arg: p[1] });
       }
     });
+  }
+  return hits;
+}
+// The demo-watchdog test seam is honoured only while ITEMDB_WATCHDOG_TEST_SEAM=1 is in the process environment (control ruling 2026-10-19).
+// Outside ops/ro-stack/tests/** nothing may set it: no assignment, no SetEnvironmentVariable, no `set`/`export`, no env-map entry.
+export const WATCHDOG_SEAM_ENV = 'ITEMDB_WATCHDOG_TEST_SEAM';
+export function scanSeamEnvSetters(root, files = listCodeFiles(root, { includeTests: true })) {
+  const hits = [];
+  const name = WATCHDOG_SEAM_ENV;
+  const setter = new RegExp(`${name}['"\\]]*\\s*(?:=|:\\s*['"\\d$])|SetEnvironmentVariable\\s*\\([^)]*${name}|\\b(?:set|export|setx)\\s+${name}\\b|Env:[\\\\/]?${name}\\s*=`, 'i');
+  for (const rel of files) {
+    if (/^ops\/ro-stack\/tests\//.test(rel)) continue;
+    codeLines(readText(root, rel), rel).forEach((line, i) => { if (setter.test(line)) hits.push({ file: rel, line: i + 1, seam: name, arg: line.trim().slice(0, 80) }); });
   }
   return hits;
 }
