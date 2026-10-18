@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+const busContext={setTimeout,clearTimeout};busContext.globalThis=busContext;
+runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),busContext);
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
@@ -107,7 +109,8 @@ test('pending commands skip redundant projections with equal virtual request cos
       const s = snapshot(), p = intent(s, operation), { after, receipt } = syntheticTransfer(s, p);
       const requests = [], waits = [], events = [];
       let virtualMs = 0, posts = 0, commandReads = 0, projectionReads = 0;
-      const c = new KafraController({ storage: store(), newId: () => commandId,
+      const results=busContext.StateDelta.createCommandBus();
+      const c = new KafraController({results, storage: store(), newId: () => commandId,
         wait: async ms => { waits.push(ms); virtualMs += ms; },
         update: state => events.push({ state, atMs: virtualMs }),
         request: async (path, options) => {
@@ -115,29 +118,31 @@ test('pending commands skip redundant projections with equal virtual request cos
           if (options?.method === 'POST') { posts++; requests.push('POST'); return {}; }
           if (path === '/api/kafra') {
             projectionReads++; requests.push('READBACK');
-            assert.equal(commandReads, 3, 'projection must follow command confirmation');
+            assert.equal(commandReads, 1, 'projection follows pushed confirmation, not more GETs');
             return after;
           }
-          const status = ['QUEUED', 'ACCEPTED', 'CONFIRMED'][commandReads++];
-          requests.push(status);
-          return { command: { commandId, action: p.action, status,
-            ...(status === 'CONFIRMED' ? { resultingRevision: receipt.resultingRevision, receipt } : {}) } };
+          commandReads++;assert.equal(commandReads,1,'only one explicit command read');requests.push('QUEUED');
+          setImmediate(()=>{
+            requests.push('ACCEPTED');results.deliver({command:{commandId,charId:s.charId,action:p.action,status:'ACCEPTED'}});
+            setImmediate(()=>{requests.push('CONFIRMED');results.deliver({command:{commandId,charId:s.charId,action:p.action,status:'CONFIRMED',resultingRevision:receipt.resultingRevision,receipt}});});
+          });
+          return {command:{commandId,charId:s.charId,action:p.action,status:'QUEUED'}};
         } });
       c.snapshot = s;
       const row = (operation === 'DEPOSIT' ? s.inventory : s.storage)[1];
       const calls = await Promise.all(Array.from({ length: rapidClicks }, () => c.submit(row, operation, 2)));
       assert.equal(calls.filter(Boolean).length, 1);
-      assert.equal(posts, 1); assert.equal(commandReads, 3); assert.equal(projectionReads, 1);
+      assert.equal(posts, 1); assert.equal(commandReads, 1); assert.equal(projectionReads, 1);
       assert.deepEqual(requests, ['POST', 'QUEUED', 'ACCEPTED', 'CONFIRMED', 'READBACK']);
-      assert.deepEqual(waits, [1000, 1000]);
+      assert.deepEqual(waits, []); // v0.4.1/connection rules: push only, no timed reads
       assert.equal(events.find(e => e.state === 'SUBMITTING').atMs, 0);
-      assert.equal(virtualMs, 3000);
-      assert.equal(baselineRequests * requestCostMs + baselineWaitMs - virtualMs, 400);
+      assert.equal(virtualMs, 600);
+      assert.equal(baselineRequests * requestCostMs + baselineWaitMs - virtualMs, 2800);
       assert.equal(c.state, 'CONFIRMED'); assert.equal(c.pending, null); assert.equal(c.snapshot, after);
     });
   }
 });
-test('confirmed deposit and withdraw automatically refetch delayed authoritative generations', async () => {
+test('confirmed deposit and withdraw keep stale readback pending until explicit player check', async () => {
   for (const operation of ['DEPOSIT', 'WITHDRAW']) {
     const s = snapshot(), p = intent(s, operation), { after, receipt } = syntheticTransfer(s, p);
     const events = [], waits = [];
@@ -146,7 +151,7 @@ test('confirmed deposit and withdraw automatically refetch delayed authoritative
       wait: async ms => { waits.push(ms); }, update: (state, data) => events.push({ state, data }),
       request: async (path, options) => {
         if (options?.method === 'POST') { posts++; return {}; }
-        if (path === '/api/kafra') return ++projectionReads <= 13 ?
+        if (path === '/api/kafra') return ++projectionReads === 1 ?
           { ...after, consistent: false, available: false, reason: 'KAFRA_READBACK_STALE' } : after;
         commandReads++;
         return { command: { commandId, action: p.action, status: 'CONFIRMED',
@@ -155,14 +160,17 @@ test('confirmed deposit and withdraw automatically refetch delayed authoritative
     c.snapshot = s;
     const row = (operation === 'DEPOSIT' ? s.inventory : s.storage)[1];
     await c.submit(row, operation, 2);
+    // v0.4.1 + connection rules 1/2/8 retire the historical 13 timed full-state reads.
+    assert.equal(c.state,'UNCERTAIN');assert.equal(c.pending.commandId,commandId);assert.equal(projectionReads,1);assert.deepEqual(waits,[]);
+    await c.check(); // explicit player action resumes the same persisted intent
     assert.equal(c.state, 'CONFIRMED');
     assert.equal(c.pending, null);
     assert.equal(c.snapshot, after);
     assert.equal(events.at(-1).data, after);
     assert.equal(posts, 1);
-    assert.equal(commandReads, 1);
-    assert.equal(projectionReads, 14);
-    assert.ok(waits.length >= 13 && waits.every(ms => ms >= 1000 && ms <= 8000));
+    assert.equal(commandReads, 2);
+    assert.equal(projectionReads, 2);
+    assert.deepEqual(waits, []);
   }
 });
 test('uncertain refreshes both sides, persists intent and resumes by GET only', async () => {
@@ -195,7 +203,7 @@ test('authenticated route, Native receipt parser and preflight precede insertion
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
   assert.match(source, /url.pathname === '\/api\/kafra'[\s\S]*?if \(!account\) throw new HttpError\(401/);
   assert.match(source, /readServerAgentReadModel\(charId, true\)/);
-  assert.match(source, /parseKafraReceipt\(JSON.parse/);
+  assert.match(source, /parseKafraReceipt\(value\)/);assert.match(source,/JSON.parse\(decodeHexText\(hex\)\)/);
   assert.ok(source.indexOf('if (existingHash !== payloadHash)') < source.indexOf('validateKafraSelection(await'));
   assert.match(source, /split\('\\t'\)\[11\]/);
 });
@@ -208,13 +216,17 @@ test('actual enqueue function binds owner, deduplicates before stale-readback ch
   assert.ok(coreStart >= 0);
   const s = snapshot(), p = intent(s); let row = null, reads = 0, inserts = 0;
   class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
-  const enqueue = runInNewContext(`${core}\n(${body})`, { Number, String, JSON, Set, HttpError,
+  const insertStart=source.indexOf('function buildAgentCommandInsertSql(');
+  const insert=source.slice(insertStart,source.indexOf('\n}',insertStart)+2);
+  const enqueue = runInNewContext(`${core}\n${insert}\n(${body})`, { Number, String, JSON, Set, HttpError,
+    isGachaAction:()=>false,AUCTION_ACTIONS:{},CHAT_ACTIONS:new Set(),EMOTION_ACTIONS:new Set(),VOICE_ACTION:'voice_message',
+    commandResultPush:{register(){},unregister(){}},stateSseBroker:{expectWake(){}},notifyPersistentAgentCommand(){},
     farmOperations: { assertCurrent() {}, recordActivation() { throw new Error('unexpected farm activation'); } },
     ownershipActions: new Set(['service_storage_deposit','service_storage_withdraw']), rolloutGatedActions: new Set(),
     runtimeMode: 'isolated-test', isKafraAction, normalizeKafraPayload, validateKafraSelection, createHash, randomUUID,
     commandIdPattern: /^[0-9a-f-]{36}$/i, escapeSql: v => v.replaceAll("'", "''"),
     recordRolloutEvent: async () => {}, readKafraSnapshot: async () => { reads++; return s; },
-    getOwnershipCommand: async () => row.command,
+    getOwnershipCommandView: async () => row.command,
     sql: async query => {
       if (query.startsWith('SELECT c.payload_hash')) return row?.hash || '';
       if (query.startsWith('INSERT IGNORE')) {

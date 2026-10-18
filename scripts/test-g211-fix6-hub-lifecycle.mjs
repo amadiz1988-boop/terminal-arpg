@@ -26,7 +26,7 @@ function entry(){
 for(const late of [false,true])test(`entry: detach ${late?'after':'before'} deadline removes waitJoin immediately`,async()=>{
  const h=entry(),running=h.c.enter('KAFRA',7,async()=> 'ended');await flush();assert.equal(h.bus.pending().length,1);
  if(late){h.fire();await flush();assert.equal(h.c.state,'CHECKING');assert.equal(h.timers.size,0);}
- const events=h.events.length,reads=h.reads.length;h.c.detach();assert.equal(await within(running),false);assert.equal(h.bus.pending().length,0);
+ const events=h.events.length,reads=h.reads.length;h.c.detach();assert.equal(h.bus.pending().length,0,'detach removes observer synchronously');assert.equal(await within(running),false);
  h.bus.deliver({command:{commandId:id,charId:7,action:'service_enter',status:'REJECTED',reasonCode:'DENIED'}});await flush();
  assert.equal(h.events.length,events);assert.equal(h.reads.length,reads);assert.equal(h.store.rows.size,1,'same persisted id survives');
 });

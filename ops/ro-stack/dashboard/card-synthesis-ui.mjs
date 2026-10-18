@@ -236,11 +236,12 @@ export function cardSynthesisSurface(controller) {
 export function mountCardSynthesis() {
   let scene;
   const controller = new CardSynthesisController({update: (state, snapshot, detail) => { if (scene?.isConnected) scene.render(state, snapshot, detail); }});
-  registerServiceEntry('CARD_SYNTHESIS', {preview:true,close: closeSurface, mount: ({host, snapshot, isCurrent,pending=false}) => {
+  registerServiceEntry('CARD_SYNTHESIS', {preview:true,close: () => {controller.detach();closeSurface();scene=null;}, mount: ({host, snapshot, isCurrent,pending=false}) => {
     if (!isCurrent()) return;
     controller.snapshot = snapshot; scene = cardSynthesisSurface(controller); openSurface(scene, host);
     const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);
-      void controller.resume().catch(e => controller.emit('UNCERTAIN', e.message));};
+      const generation=controller.generation;
+      void controller.resume().catch(e => {if(generation===controller.generation&&isCurrent())controller.emit('UNCERTAIN', e.message);});};
     if(pending)return activate;activate(snapshot);
   }});
 }

@@ -13,6 +13,32 @@ import {refineSnapshot,refinePayload} from '../ops/ro-stack/dashboard/refine-con
 import {input,receipt,afterInput,commandId as refineId} from './fixtures/refine.mjs';
 import {snapshot as kafraSnapshot,commandId as kafraId,syntheticTransfer} from './kafra-test-data.mjs';
 import {kafraCommandPayload} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
+import * as exchangeHandler from '../ops/ro-stack/dashboard/world-tree/handlers/item_exchange.mjs';
+import {spawnSync} from 'node:child_process';
+
+if(process.argv.includes('--mutations')) {
+ const mutations=[
+  ['refine-uncertain','refine-session.mjs',"COMMAND_OUTCOME_TEXT.UNCERTAIN);return 'wait';","COMMAND_OUTCOME_TEXT.UNCERTAIN);return 'stop';"],
+  ['card-uncertain','card-synthesis-session.mjs',"COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait';","COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'stop';"],
+  ['job-uncertain','job-change-session.mjs',"outcome === 'PENDING' || outcome === 'UNCERTAIN' ? 'wait'","outcome === 'PENDING' ? 'wait'"],
+  ['merchant-uncertain','merchant-ui.mjs',"COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait';","COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'stop';"],
+  ['tree-uncertain','world-tree/core.mjs',"this.pendingVerification('SERVICE_RESULT_UNKNOWN'); return 'wait';","this.pendingVerification('SERVICE_RESULT_UNKNOWN'); return 'stop';"],
+  ['kafra-busy-drop','kafra-ui.mjs',"if (!final || !current()) return;","if (!final || !current() || this.busy) return;"],
+  ['refine-no-abort','refine-session.mjs','this.waitAbort.abort();',''],
+  ['entry-no-abort','service-entry-session.mjs','detach() { this.generation++; this.waitAbort.abort();','detach() { this.generation++;'],
+  ['lock-no-abort','world-tree-teleport-lock.mjs',"lifetimes.get(holder)?.abort();","void lifetimes.get(holder);"],
+ ];
+ let killed=0;
+ for(const [name,file,before,after] of mutations){
+  const text=readFileSync(new URL('../ops/ro-stack/dashboard/'+file,import.meta.url),'utf8');
+  assert.equal(text.split(before).length,2,'unique mutation anchor '+name);
+  const code=`import {registerHooks} from 'node:module';registerHooks({load(url,ctx,next){const row=next(url,ctx);if(url.endsWith(${JSON.stringify('/'+file)})){let s=typeof row.source==='string'?row.source:Buffer.from(row.source).toString();if(s.split(${JSON.stringify(before)}).length!==2)throw Error('mutation anchor');return {...row,source:s.replace(${JSON.stringify(before)},${JSON.stringify(after)})};}return row;}});`;
+  const suite=['entry-no-abort','lock-no-abort'].includes(name)?'test-g211-fix6-hub-lifecycle.mjs':'test-g211-fix6-services.mjs';
+  const child=spawnSync(process.execPath,['--max-old-space-size=2048','--test','--test-force-exit','--import','data:text/javascript,'+encodeURIComponent(code),new URL(suite,import.meta.url).pathname.replace(/^\/(\w:)/,'$1')],{encoding:'utf8',timeout:12000,maxBuffer:1024*1024});
+  const output=child.stdout+'\n'+child.stderr;const dead=child.status===1&&!child.error&&output.includes('AssertionError')&&!/SyntaxError|ReferenceError/.test(output);console.log(`${dead?'KILLED':'SURVIVED'} ${name} exit=${child.status}`);console.log(child.stdout);if(child.stderr)console.log(child.stderr);if(dead)killed++;
+ }
+ console.log(`mutations ${killed}/${mutations.length} KILLED`);process.exit(killed===mutations.length?0:1);
+}
 const dash = new URL('../ops/ro-stack/dashboard/',import.meta.url);
 const source = name => readFileSync(new URL(name,dash),'utf8');
 const context={setTimeout,clearTimeout,AbortController}; context.globalThis=context;
@@ -53,8 +79,8 @@ for(const kind of Object.keys(actions))for(const terminal of ['REJECTED','CANCEL
 for(const kind of Object.keys(actions))test(`${kind}: detach aborts observer and suppresses late side effects`,async()=>{
  const h=harness(kind),running=h.start();await flush();
  assert.equal(typeof h.c.detach,'function');assert.equal(h.bus.pending().length,1);
- const before=h.events.length;h.c.detach();await within(running);
- assert.equal(h.bus.pending().length,0,'unwatch old scope immediately');
+ const before=h.events.length;h.c.detach();
+ assert.equal(h.bus.pending().length,0,'unwatch old scope immediately');await within(running);
  h.bus.deliver({command:h.row('REJECTED')});await flush();
  assert.equal(h.events.length,before);assert.ok(h.c.pending,'detach does not cancel Native intent');
 });
@@ -107,4 +133,32 @@ for(const [file,start,fn,kind] of [
  serviceRequest:async()=>{},closeSurface:()=>{},document:{querySelector:()=>({})},window:{addEventListener:()=>{}},fetch:()=>Promise.resolve({ok:true,json:()=>({})})};
  let text=source(file).slice(source(file).indexOf(start)).replace('export function','function');
  text=text.replace(/if \(typeof document[^\n]+/g,'');runInNewContext(text+`;${fn}();`,ctx);binding.close();assert.equal(detached,1);
+});
+
+for(const kind of ['card','job','merchant','tree'])test(`${kind}: UNCERTAIN continues to validated CONFIRMED and reads authority once`,async()=>{
+ const h=harness(kind);let p={...h.pending},r,s;
+ if(kind==='card'){
+  const itemId=4001,inputs=[{inventoryIndex:2,itemId,quantity:3}],upgrade={targetPool:'MVP',chanceBasisPoints:500};
+  Object.assign(p,{pool:'BOSS',batchCount:1,npcName:'G8L_HubCardSynthesis',targetMap:'g8l_hub',inventoryGeneration:7,expectedRevision:40,inputs});
+  r={...p,status:'CONFIRMED',operation:'CARD_SYNTHESIS',selection:'EQUAL_CHANCE',inputCount:3,poolSize:60,upgrade,results:[{itemId,pool:'BOSS',upgraded:false}],zenyCost:100000,zenyBefore:1000000,zenyAfter:900000,inventoryGenerationBefore:7,inventoryGenerationAfter:8,resultingRevision:41};
+  s={charId:9,accountId:3,consistent:true,revision:41,inventoryGeneration:8,zeny:900000,pools:[{name:'BOSS',inputCount:3,zenyCost:100000,poolSize:60,upgrade,cards:[itemId]}],inventory:[{itemId,amount:1}]};
+ }
+ if(kind==='job'){
+  delete p.operation;r={operation:'JOB_CHANGE',status:'CONFIRMED',commandId:id,charId:9,accountId:3,npcName:'G8L_HubJobChange',targetMap:'g8l_hub',policyVersion:'TEST',currentJob:6,requestedNextJob:12,resultingJobId:12,readback:true,reason:'OK',resultingRevision:7,baseLevelBefore:40,jobLevelBefore:40,baseLevelAfter:40,jobLevelAfter:1};
+  s={fresh:true,consistent:true,character:{revision:7,classId:12,baseLevel:40,jobLevel:1}};h.storage.setItem('job-change-pending-9',JSON.stringify(p));
+ }
+ if(kind==='merchant'){
+  r={commandId:id,npcName:'ToolDealer',targetMap:'prontera',operation:'BUY',itemId:501,inventoryIndex:-1,quantity:1,unitPrice:50,totalAmount:50,zenyBefore:1000,zenyAfter:950,inventoryGenerationBefore:10,inventoryGenerationAfter:11,resultingRevision:21,status:'CONFIRMED'};
+  s={charId:9,consistent:true,revision:21,inventoryGeneration:11,zeny:950,inventory:[{itemId:501,amount:3}],shops:[]};
+ }
+ if(kind==='tree'){
+  h.c.handler=exchangeHandler;h.c.service={serviceId:'test',kind:'TEST',npcName:'G8L_WtExchangeA',targetMap:'g8l_hub',handlerId:'item_exchange',fee:{status:'SET',zeny:500},params:{inputItemId:909,inputQuantity:3}};
+  Object.assign(p,{expectedRevision:40,inventoryGeneration:7,npcName:h.c.service.npcName,targetMap:'g8l_hub',inputs:[{inventoryIndex:0,itemId:909,quantity:3}]});
+  r={...p,status:'CONFIRMED',operation:'ITEM_EXCHANGE',resultItemId:607,resultAmount:1,zenyCost:500,zenyBefore:10000,zenyAfter:9500,inventoryGenerationBefore:7,inventoryGenerationAfter:8,resultingRevision:41};
+  s={charId:9,accountId:3,consistent:true,revision:41,inventoryGeneration:8,zeny:9500,inventory:[{itemId:607,amount:1}]};
+ }
+ h.c.pending=p;let readbacks=0;h.c.request=async path=>{if(path.includes('/commands/'))return {command:{...h.row('ACCEPTED'),reasonCode:'RUNTIME_RESTARTED_RESULT_UNKNOWN'}};readbacks++;return s;};
+ const running=h.start();await flush();assert.equal(h.bus.pending().length,1);assert.equal(readbacks,0);
+ h.bus.deliver({command:{...h.row('CONFIRMED'),resultingRevision:r.resultingRevision,receipt:r}});await within(running);
+ assert.equal(kind==='job'?h.events.at(-1):h.c.state,'CONFIRMED');if(kind!=='job')assert.equal(h.c.pending,null);assert.equal(readbacks,1);assert.equal(h.bus.pending().length,0);
 });

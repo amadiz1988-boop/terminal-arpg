@@ -20,17 +20,21 @@ export class ServiceEntrySession {
   constructor({request = serviceRequest, storage = sessionStorage,
     newId = () => crypto.randomUUID(), update = () => {}} = {}) {
     Object.assign(this, {request, storage, newId, update});
-    this.generation = 0; this.busy = false; this.state = 'IDLE';
+    this.generation = 0; this.waitAbort = new AbortController(); this.busy = false; this.state = 'IDLE';
   }
   emit(state, detail) { this.state = state; this.update(state, detail); }
-  detach() { this.generation++; this.busy = false; }
+  detach() { this.generation++; this.waitAbort.abort(); this.busy = false; }
   // owns(): the caller's World Tree lock token is still held; checked before every side-effect POST.
-  async enter(serviceKind, charId, play, {restore = false, controllerHint = null, owns = () => true} = {}) {
+  async enter(serviceKind, charId, play, {restore = false, controllerHint = null, owns = () => true, signal = null} = {}) {
     if (this.busy || !SERVICE_KINDS.includes(serviceKind)) return false;
     this.busy = true;
-    const ticket = ++this.generation, current = () => ticket === this.generation;
+    this.waitAbort.abort(); this.waitAbort = new AbortController();
+    const abort = this.waitAbort, cancel = () => abort.abort();
+    if (signal?.aborted) cancel(); else signal?.addEventListener('abort', cancel, {once: true});
+    const ticket = ++this.generation, current = () => ticket === this.generation && !abort.signal.aborted;
     // Use the already-rendered controller only for an inert first frame. Fresh
     // ownership, command receipt and readback below still gate all interaction.
+    if (!current()) { this.busy = false; return false; }
     this.emit(serviceEntryPresentation(controllerHint, charId) === 'LOCAL' ? 'LOCAL_PENDING' : 'TRANSITION');
     let mediaResult, media, terminalConfirmed = false, presentation = 'DEFERRED';
     const startMedia = () => {
@@ -61,6 +65,7 @@ export class ServiceEntrySession {
           // entries. Release it with the player's own stop command, then enter on the fresh revision.
           let stopped = await this.request('/api/automation', {method:'POST', headers:{'Content-Type':'application/json'},
             body:JSON.stringify({action:'stop', commandId:this.newId()})});
+          if (!current()) return false;
           if (stopped.command && ['REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(stopped.command)))
             throw Error('SERVICE_PREVIOUS_FAILURE_UNRESOLVED');
           // A queued stop is still pending. C2 join (G8L-211 W2-B): its pushed result plus the pushed live fields
@@ -73,8 +78,8 @@ export class ServiceEntrySession {
                 live.rev >= command.resultingRevision));
             // W2 fix5 (連線鐵律 8): the 12 s deadline shows 結果確認中 and keeps waiting for the pushed stop result.
             const joined = await waitJoinPastDeadline(bus, stopId, (command, live) => command?.charId === charId &&
-              (commandOutcome(command) !== 'PENDING' && command.status !== 'CONFIRMED' || idle(command, live)),
-            {charId, timeoutMs: 12000, isCurrent: current, onDeadline: () => this.emit('CHECKING')});
+              (['REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(command)) || idle(command, live)),
+            {charId, timeoutMs: 12000, isCurrent: current, signal: abort.signal, onDeadline: () => this.emit('CHECKING')});
             if (!current()) return false;
             const command = joined?.command;
             if (!idle(command, joined?.live) || command.charId !== charId || !Number.isSafeInteger(command.resultingRevision))
@@ -113,7 +118,7 @@ export class ServiceEntrySession {
           // transport failures retain the ID and are reconciled by GET on retry.
           // A rate limiter can reject a duplicate while the original request
           // is still being admitted. Keep its ID until receipt/404 reconciliation.
-          if ([403,409,422].includes(error.status) && error.message !== 'idempotency_conflict') this.storage.removeItem(key(charId));
+          if (current() && [403,409,422].includes(error.status) && error.message !== 'idempotency_conflict') this.storage.removeItem(key(charId));
           throw error;
         }
       }
@@ -136,17 +141,27 @@ export class ServiceEntrySession {
         // the CONFIRMED receipt joined with the pushed live fields (waitJoin, no reads), then one read of the service data after
         // the film. REJECTED shows its reason at once; the 90 s deadline is the flow's only timer. W2 fix5 (連線鐵律 8): the deadline
         // shows 結果確認中 (CHECKING) and the join continues with no timer; only without a push channel does it end in a timeout.
+        if (!current()) return false;
         const bus = commandResults();
         const own = c => c?.commandId === intent.commandId && c.charId === charId && c.action === 'service_enter';
         // A row for this request that names another character or action decides too (SERVICE_RECEIPT_MISMATCH below): with no
         // deadline failure (W2 fix5) waiting longer could not fix it.
-        const decided = (c, live) => c?.commandId === intent.commandId && (!own(c) || commandOutcome(c) !== 'PENDING' &&
-          (c.status !== 'CONFIRMED' || serviceEntryLiveVerdict(c, intent, live) !== 'WAIT'));
+        let uncertainShown = false;
+        const decided = (c, live) => {
+          if (c?.commandId !== intent.commandId) return false;
+          if (!own(c)) return true;
+          const outcome = commandOutcome(c);
+          if (outcome === 'UNCERTAIN') {
+            if (!uncertainShown) { uncertainShown = true; this.emit('CHECKING'); }
+            return false;
+          }
+          return outcome !== 'PENDING' && (c.status !== 'CONFIRMED' || serviceEntryLiveVerdict(c, intent, live) !== 'WAIT');
+        };
         let command = result?.command ?? null, live = bus?.live?.(charId) ?? null;
         if (own(command)) bus?.deliver?.({command});
         if (!decided(command, live)) {
           const joined = await waitJoinPastDeadline(bus, intent.commandId, decided,
-            {charId, timeoutMs: 90000, isCurrent: current, onDeadline: () => this.emit('CHECKING')});
+            {charId, timeoutMs: 90000, isCurrent: current, signal: abort.signal, onDeadline: () => this.emit('CHECKING')});
           if (joined) ({command, live} = joined);
         }
         if (!current()) return false;
@@ -203,7 +218,7 @@ export class ServiceEntrySession {
       if(current())this.emit('ERROR',media && mediaResult && !['ended','cancelled'].includes(mediaResult)
         ? 'SERVICE_ANIMATION_INCOMPLETE' : error.message);
     }
-    finally { if (current()) this.busy = false; }
+    finally { signal?.removeEventListener('abort', cancel); if (ticket === this.generation) this.busy = false; abort.abort(); }
     return false;
   }
   leave(charId) {

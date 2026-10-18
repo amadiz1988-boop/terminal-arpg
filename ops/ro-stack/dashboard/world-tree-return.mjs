@@ -55,7 +55,13 @@ const NO_LOCK = {claim: () => ({}), owns: () => true, release() {}};
 export function createHubReturn({request = serviceRequest, overlay = {show() {}, hide() {}}, notify = () => {}, timeoutMs = HUB_RETURN_TIMEOUT_MS,
   lock = NO_LOCK, newId = () => crypto.randomUUID(), results = null,
   storage = globalThis.sessionStorage ?? memoryStorage()} = {}) {
-  let busy = false;
+  let busy = false, active = null;
+  function detach() {
+    const scope = active; if (!scope) return;
+    active = null; scope.abort.abort();
+    if (scope.shown) overlay.hide();
+    lock.release(scope.token); busy = false;
+  }
   function pending(charId) {
     try {
       const value = JSON.parse(storage.getItem(hubReturnPendingKey(charId)) ?? 'null');
@@ -63,7 +69,7 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     } catch { return null; }
   }
   // One submission; the response or command push carries the arrival projection.
-  async function settle(charId, requestId, token, preservePendingTeleport) {
+  async function settle(charId, requestId, token, preservePendingTeleport, scope) {
     if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
     let result;
     try {
@@ -74,6 +80,7 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       if (definitiveRefusal(error)) throw refused(error.message);
       throw error; // Uncertain outcome keeps the original request ID for an explicit retry.
     }
+    if (!scope.current()) return null;
     if (result?.reason === 'ALREADY_ON_TARGET_MAP') return 'ALREADY_ON_HUB';
     const own = command => command?.commandId === requestId && command.charId === charId;
     const failed = command => own(command) && ['REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(command));
@@ -98,7 +105,8 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
     // continues with no timer until the pushed result or arrival; HUB_RETURN_TIMEOUT remains only without a push channel.
     const joined = await waitJoinPastDeadline(bus, requestId,
       (command, live) => failed(command) || arrived(command, live) || superseded(command, live),
-      {charId, timeoutMs, isCurrent: () => lock.owns(token), onDeadline: () => overlay.show(COMMAND_OUTCOME_TEXT.CHECKING)});
+      {charId, timeoutMs, signal: scope.abort.signal, isCurrent: scope.current, onDeadline: () => overlay.show(COMMAND_OUTCOME_TEXT.CHECKING)});
+    if (!scope.current()) return null;
     if (!joined) throw Error('HUB_RETURN_TIMEOUT');
     if (failed(joined.command)) throw refused(commandOutcome(joined.command) === 'UNKNOWN_CLOSED' ? 'COMMAND_UNKNOWN_CLOSED'
       : joined.command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
@@ -115,14 +123,18 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       return {status:'BUSY', blockers};
     }
     busy = true;
-    let shown = false;
-    const show = () => { if (!shown) { overlay.show(HUB_RETURN_MESSAGES.TRAVELING); shown = true; } };
+    const scope = {token, abort: new AbortController(), shown: false}; active = scope;
+    scope.current = () => active === scope && !scope.abort.signal.aborted && lock.owns(token);
+    const cancel = () => scope.abort.abort();
+    if (token.signal?.aborted) cancel(); else token.signal?.addEventListener('abort', cancel, {once: true});
+    const show = () => { if (!scope.shown) { overlay.show(HUB_RETURN_MESSAGES.TRAVELING); scope.shown = true; } };
     try {
       if (!Number.isSafeInteger(charId) || charId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
       let intent = pending(charId);
       if (!intent) {
         // Already on the World Tree: no command, no overlay.
         const controller = await request(`/api/ro/agents/${charId}/controller`);
+        if (!scope.current()) return {status:'CANCELLED'};
         if (atHub(controller)) { notify(HUB_RETURN_MESSAGES.ALREADY_ON_HUB); return {status:'ALREADY_ON_HUB'}; }
         if (!lock.owns(token)) throw Error('WORLD_TREE_TELEPORT_BUSY');
         // One press = one request id, stored before the POST so a lost response or reload reuses it (13:21).
@@ -132,22 +144,24 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       }
       // The teleport animation locks every World Tree entry until the outcome is known (G8L-197 6b).
       show();
-      const status = await settle(charId, intent.requestId, token, intent.preservePendingTeleport === true);
+      const status = await settle(charId, intent.requestId, token, intent.preservePendingTeleport === true, scope);
+      if (!scope.current()) return {status:'CANCELLED'};
       storage.removeItem(hubReturnPendingKey(charId));
       notify(HUB_RETURN_MESSAGES[status]);
       return {status};
     } catch (error) {
+      if (!scope.current()) return {status:'CANCELLED'};
       const reason = error?.message || 'WORLD_MAP_TELEPORT_REJECTED';
       if (error?.refused) storage.removeItem(hubReturnPendingKey(charId));
       notify(hubReturnMessage(reason), 'error');
       return {status:'FAILED', reason};
     } finally {
-      if (shown) overlay.hide();
-      lock.release(token);
-      busy = false;
+      token.signal?.removeEventListener('abort', cancel);
+      if (active === scope) { if (scope.shown) overlay.hide(); active = null; busy = false; }
+      scope.abort.abort(); lock.release(token);
     }
   }
-  return {run, pending, get busy() { return busy; }};
+  return {run, pending, detach, get busy() { return busy; }};
 }
 function domOverlay() {
   let node = null;
@@ -174,6 +188,8 @@ export const worldTreeReturn = typeof document === 'undefined' ? null
   : createHubReturn({overlay:domOverlay(), notify:toast, lock:teleportLock});
 export const currentCharId = () => Number(globalThis.window?.getServiceEntryIdentity?.());
 if (worldTreeReturn) {
+  window.addEventListener('pagehide', () => worldTreeReturn.detach());
+  window.addEventListener('merchant-scope-reset', () => worldTreeReturn.detach());
   const button = document.querySelector('#returnWorldTree');
   const press = async (event) => {
     // A service-page return opens the tab; it does not request another teleport.

@@ -222,10 +222,16 @@ test('verified entry resume preserves pending command identity and waits for rec
     } });
   controller.snapshot = snapshot;
   await controller.resume(snapshot);
-  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`,
-    '/api/merchant?view=state', '/api/merchant?view=state']);
-  assert.deepEqual(waits, [1000]);
-  assert.deepEqual(events, ['IDLE', 'WAITING_CONFIRMATION', 'CONFIRMED']);
+  // v0.4.1 + connection rules 1/2/8 replace the historical automatic 1000ms readback retry.
+  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state']);
+  assert.deepEqual(waits, []);
+  assert.equal(controller.state, 'UNCERTAIN');
+  assert.equal(controller.pending.commandId, commandId);
+  assert.notEqual(saved.getItem('merchant-pending-7'), null, 'stale readback still blocks completion');
+  await controller.checkResult(); // explicit player check, never an automatic refresh
+  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state',
+    `/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state']);
+  assert.ok(events.includes('IDLE'));assert.equal(events.at(-1), 'CONFIRMED');
   assert.deepEqual(controller.snapshot, { ...after, category:'popular', shops:after.shops.map(shop=>({...shop,buy:[]})) });
   assert.equal(controller.pending, null);
   assert.equal(saved.getItem('merchant-pending-7'), null);

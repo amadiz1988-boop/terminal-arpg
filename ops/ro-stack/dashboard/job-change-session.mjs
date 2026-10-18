@@ -6,12 +6,16 @@ export class JobChangeSession {
   constructor({request, storage, newId = () => crypto.randomUUID(), results = commandResults(),
     update = () => {}, timeoutMs = 6000}) {
     Object.assign(this, {request, storage, newId, results, update, timeoutMs}); this.busy = false;
+    this.generation = 0; this.waitAbort = new AbortController();
   }
+  detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; }
   async confirm(snapshot, nextJob) {
     if (this.busy) return false;
     const charId = snapshot?.charId, accountId = snapshot?.accountId;
     if (!Number.isSafeInteger(charId) || charId <= 0 || !Number.isSafeInteger(accountId) || accountId <= 0) return false;
     this.busy = true;
+    const generation = this.generation, current = () => generation === this.generation;
+    const notify = (...args) => { if (current()) this.update(...args); };
     const key = `job-change-pending-${charId}`;
     let intent, freshTransition = false, posted = null;
     try {
@@ -28,14 +32,16 @@ export class JobChangeSession {
         jobChangePayload(body);
         this.storage.setItem(key, JSON.stringify(intent));
         freshTransition = true;
-        this.update('SUBMITTING', intent);
+        notify('SUBMITTING', intent);
         try {
           posted = (await this.request(`/api/ro/agents/${charId}/ownership/commands`, {method: 'POST',
             headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)}))?.command ?? null;
         } catch {
+          if (!current()) return false;
           intent.ambiguous = true; this.storage.setItem(key, JSON.stringify(intent));
         }
       }
+      if (!current()) return false;
       const {charId: ignoredId, accountId: ignoredAccount, ambiguous: ignoredAmbiguity, ...body} = intent;
       jobChangePayload(body);
       // G8L-211: the POST response (C12) or one explicit read of the command, then the pushed `command` rows (no 250 ms status
@@ -43,29 +49,31 @@ export class JobChangeSession {
       let done = null;
       await followCommand({first: posted,
         read: async () => (await this.request(`/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`)).command,
-        results: this.results, commandId: intent.commandId, timeoutMs: this.timeoutMs,
-        onDeadline: () => this.update('CHECKING', intent), // W2 fix4: 結果確認中, the pushed result is still awaited
+        results: this.results, commandId: intent.commandId, timeoutMs: this.timeoutMs, signal: this.waitAbort.signal, isCurrent: current,
+        onDeadline: () => notify('CHECKING', intent), // W2 fix4: 結果確認中, the pushed result is still awaited
         decide: async command => {
           if (!command || command.commandId !== intent.commandId || command.charId !== charId ||
               command.action !== 'service_job_change') throw Error('JOB_CHANGE_COMMAND_MISMATCH');
           const outcome = commandOutcome(command);
           if (outcome === 'CONFIRMED') {
             const readback = await this.request('/api/job_change/readback');
+            if (!current()) return 'stop';
             if (jobChangeReadback(command, readback, intent)) {
               this.storage.removeItem(key);
-              this.update('CONFIRMED', {receipt: parseJobChangeReceipt(command.receipt), readback, freshTransition}); done = true; return 'stop';
+              notify('CONFIRMED', {receipt: parseJobChangeReceipt(command.receipt), readback, freshTransition}); done = true; return 'stop';
             }
           } else if (outcome === 'REJECTED' && !intent.ambiguous) {
-            this.storage.removeItem(key); this.update('REJECTED', command); done = false; return 'stop';
+            this.storage.removeItem(key); notify('REJECTED', command); done = false; return 'stop';
           } else if (outcome === 'UNKNOWN_CLOSED') {
-            this.storage.removeItem(key); this.update('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); done = false; return 'stop';
+            this.storage.removeItem(key); notify('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); done = false; return 'stop';
           }
-          this.update('PENDING_VERIFICATION', intent); return outcome === 'PENDING' ? 'wait' : 'stop';
+          notify('PENDING_VERIFICATION', intent); return outcome === 'PENDING' || outcome === 'UNCERTAIN' ? 'wait' : 'stop';
         }});
       if (done !== null) return done;
-      this.update('PENDING_VERIFICATION', intent); return false;
+      notify('PENDING_VERIFICATION', intent); return false;
     } catch (error) {
+      if (!current()) return false;
       this.update(this.storage.getItem(key) ? 'PENDING_VERIFICATION' : 'REJECTED', {intent, reason: error.message}); return false;
-    } finally { this.busy = false; }
+    } finally { if (current()) this.busy = false; }
   }
 }

@@ -114,7 +114,7 @@ export function mountJobChange({storage = globalThis.localStorage} = {}) {
     if (state === 'CONFIRMED' && detail.freshTransition)
       document.dispatchEvent(new CustomEvent('ro-job-change-readback', {detail}));
   }});
-  registerServiceEntry('JOB_CHANGE', {preview:true,close: () => { scene?.dispose(); closeSurface(); }, mount: ({host, snapshot, isCurrent,pending=false}) => {
+  registerServiceEntry('JOB_CHANGE', {preview:true,close: () => { session.detach(); scene?.dispose(); closeSurface(); scene = null; }, mount: ({host, snapshot, isCurrent,pending=false}) => {
     if (!isCurrent()) return;
     scene = jobChangeSurface(snapshot, session); openSurface(scene, host);
     // A persisted intent (reload, lost response) is re-read by its original command id only.

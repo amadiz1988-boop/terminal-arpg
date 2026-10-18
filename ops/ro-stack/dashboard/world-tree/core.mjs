@@ -115,9 +115,11 @@ export class WorldTreeServiceController {
     newId = () => crypto.randomUUID(), update = () => {}, now = () => Date.now()}) {
     Object.assign(this, {service, handler, request: send, storage, newId, update, now,
       state: 'IDLE', detail: null, snapshot: null, pending: null, selection: null, result: null, busy: false, checking: false});
+    this.generation = 0; this.waitAbort = new AbortController();
   }
   get path() { return `/api/${this.service.kind.toLowerCase()}`; }
   key(kind, charId) { return `world-tree-${kind}-${this.service.serviceId}-${charId}`; }
+  detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
   pendingVerification(detail, mutationUnknown = false) {
     if (this.pending && !this.pending.invalid) {
@@ -127,10 +129,12 @@ export class WorldTreeServiceController {
     }
     this.emit('PENDING_VERIFICATION', detail);
   }
-  async read() { const s = await this.request(this.path); this.snapshot = s; this.loadedAt = this.now(); return s; }
+  async read() { const generation = this.generation, s = await this.request(this.path); if (generation !== this.generation) return s; this.snapshot = s; this.loadedAt = this.now(); return s; }
   async resume() {
     if (this.busy || this.checking) return;
-    await this.read();
+    const generation = this.generation;
+    await this.read(); if (generation !== this.generation) return;
+    this.pending = null; this.result = null;
     const charId = this.snapshot.charId, raw = this.storage.getItem(this.key('pending', charId));
     if (raw) {
       try {
@@ -157,10 +161,10 @@ export class WorldTreeServiceController {
   async submit() {
     if (this.busy || this.pending || !this.selection) return false;
     this.busy = true;
-    const intent = this.selection;
+    const intent = this.selection, generation = this.generation, current = () => generation === this.generation;
     try {
       if (this.now() - this.loadedAt >= this.snapshot.expiresInMs) throw Error('SERVICE_SELECTION_STALE');
-      await this.read();
+      await this.read(); if (!current()) return false;
       const keys = this.handler.HANDLER.selectionKeys;
       const fresh = servicePayload(this.snapshot, this.handler, this.service,
         Object.fromEntries(keys.map(k => [k, intent[k]])), intent.commandId);
@@ -174,13 +178,15 @@ export class WorldTreeServiceController {
       try {
         posted = await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`, {
           method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent)});
-      } catch (error) { this.pendingVerification(error.message); return true; }
+      } catch (error) { if (current()) this.pendingVerification(error.message); return true; }
+      if (!current()) return true;
       await this.checkResult(posted?.command); return true;
     } catch (error) {
+      if (!current()) return false;
       if (this.pending) this.pendingVerification(error.message);
       else { this.selection = null; this.emit('REJECTED', error.message); }
       return false;
-    } finally { this.busy = false; this.emit(this.state, this.detail); }
+    } finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
   }
   finish(state, detail) {
     const charId = this.pending.charId;
@@ -197,14 +203,22 @@ export class WorldTreeServiceController {
   async checkResult(first = null) {
     if (!this.pending || this.pending.invalid || this.checking) return;
     this.checking = true;
+    const generation = this.generation, current = () => generation === this.generation;
     try {
       const p = this.pending, action = this.handler.HANDLER.action;
       {
         let last = null;
-        await followCommand({first, results: commandResults(), commandId: p.commandId, timeoutMs: 30_000,
+        await followCommand({first, results: commandResults(), commandId: p.commandId, timeoutMs: 30_000, signal: this.waitAbort.signal, isCurrent: current,
           onDeadline: () => this.emit('CHECKING'), // W2 fix4: 結果確認中, the pushed result is still awaited
           read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
-          decide: c => { last = c; return c?.commandId === p.commandId && commandOutcome(c) === 'PENDING' ? 'wait' : 'stop'; }});
+          decide: c => {
+            last = c;
+            if (c?.commandId !== p.commandId || c.action !== action) return 'stop';
+            const outcome = commandOutcome(c);
+            if (outcome === 'UNCERTAIN') { this.pendingVerification('SERVICE_RESULT_UNKNOWN'); return 'wait'; }
+            return outcome === 'PENDING' ? 'wait' : 'stop';
+          }});
+        if (!current()) return;
         const c = last;
         if (c?.commandId !== p.commandId || c.action !== action) { this.pendingVerification('RECEIPT_IDENTITY_MISMATCH'); return; }
         const outcome = commandOutcome(c);
@@ -219,7 +233,7 @@ export class WorldTreeServiceController {
           if (!receiptMatches(this.handler, this.service, c.receipt, p) || c.resultingRevision !== c.receipt.resultingRevision) {
             this.pendingVerification('RECEIPT_NOT_VERIFIABLE', true); return;
           }
-          await this.read();
+          await this.read(); if (!current()) return;
           if (readbackReady(this.handler, this.service, this.snapshot, c.receipt, p)) { this.finish('CONFIRMED', c.receipt); return; }
           this.pendingVerification('READBACK_PENDING', true);
         } else if (['QUEUED', 'ACCEPTED'].includes(c.status)) {
@@ -228,7 +242,7 @@ export class WorldTreeServiceController {
         } else { this.pendingVerification('STATUS_UNKNOWN'); return; }
       }
       this.pendingVerification('CHECK_AGAIN');
-    } catch (error) { this.pendingVerification(error.message); }
-    finally { this.checking = false; this.emit(this.state, this.detail); }
+    } catch (error) { if (current()) this.pendingVerification(error.message); }
+    finally { if (current()) { this.checking = false; this.emit(this.state, this.detail); } }
   }
 }

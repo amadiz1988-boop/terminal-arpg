@@ -12,16 +12,21 @@ async function request(path,options) {
 export class RefineController {
   constructor({request:send=request,storage=localStorage,results=commandResults(),newId=()=>crypto.randomUUID(),update=()=>{},now=()=>Date.now()}={}) {
     Object.assign(this,{request:send,storage,results,newId,update,now,state:'IDLE',snapshot:null,pending:null,busy:false,checking:false,selection:null});
+    this.generation = 0; this.waitAbort = new AbortController();
   }
+  detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; }
   emit(state,detail=null) { this.state=state;this.detail=detail;this.update(state,this.snapshot,detail); }
-  async read() {const s=await this.request('/api/refine');this.snapshot=s;this.loadedAt=this.now();return s;}
+  async read() {const generation=this.generation,s=await this.request('/api/refine');if(generation!==this.generation)return s;this.snapshot=s;this.loadedAt=this.now();return s;}
   async refresh() {
     if(this.pending||this.busy)return;
-    await this.read();this.selection=null;this.emit('IDLE');
+    const generation=this.generation;
+    await this.read();if(generation!==this.generation)return;this.selection=null;this.emit('IDLE');
   }
   async resume() {
     if(this.busy||this.checking)return;
-    await this.read();
+    const generation=this.generation;
+    await this.read();if(generation!==this.generation)return;
+    this.pending=null;
     const raw=this.storage.getItem(key(this.snapshot.charId));
     if(raw){
       try {const p=JSON.parse(raw);if(!uuid(p.commandId)||p.charId!==this.snapshot.charId||p.accountId!==this.snapshot.accountId)throw Error('PENDING_INVALID');this.pending=p;}
@@ -39,13 +44,13 @@ export class RefineController {
   async submit({riskConfirmed=false}={}) {
     if(this.busy||this.pending||!this.selection)return false;
     this.busy=true;
-    const intent=this.selection;
+    const intent=this.selection,generation=this.generation,current=()=>generation===this.generation;
     try {
       if(this.now()-this.loadedAt>=this.snapshot.expiresInMs)throw Error('REFINE_SELECTION_STALE');
       const context=this.selectionContext;
       if(!context||refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
       if((context.risk.mayBreak||context.risk.mayDowngrade)&&riskConfirmed!==true)throw Error('REFINE_RISK_CONFIRMATION_REQUIRED');
-      await this.read();
+      await this.read();if(!current())return false;
       if(!Number.isFinite(this.snapshot.expiresInMs)||this.snapshot.expiresInMs<=0)throw Error('REFINE_SELECTION_STALE');
       if(refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
       this.pending={...intent,charId:this.snapshot.charId,accountId:this.snapshot.accountId};
@@ -58,14 +63,16 @@ export class RefineController {
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(intent)});
       } catch(error) {
         // Even HTTP errors retain the ID: only a terminal Native rejection unlocks it.
-        this.emit('UNCERTAIN',error.message);return true;
+        if(current())this.emit('UNCERTAIN',error.message);return true;
       }
+      if(!current())return true;
       await this.checkResult(posted?.command);return true;
     } catch(error) {
+      if(!current())return false;
       if(this.pending){this.emit('UNCERTAIN',error.message);}
       else {this.selection=null;this.emit('REJECTED',error.message);}
       return false;
-    } finally {this.busy=false;this.emit(this.state,this.detail);}
+    } finally {if(current()){this.busy=false;this.emit(this.state,this.detail);}}
   }
   finish(state,detail) {
     this.storage.removeItem(key(this.pending.charId));this.pending=null;this.selection=null;this.emit(state,detail);
@@ -75,29 +82,31 @@ export class RefineController {
   async checkResult(first=null) {
     if(!this.pending||this.pending.invalid||this.checking)return;
     this.checking=true;
+    const generation=this.generation,current=()=>generation===this.generation;
     try {
       const p=this.pending;
       const {verdict}=await followCommand({first,
         read:async()=>(await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
-        results:this.results,commandId:p.commandId,timeoutMs:15000,
+        results:this.results,commandId:p.commandId,timeoutMs:15000,signal:this.waitAbort.signal,isCurrent:current,
         onDeadline:()=>this.emit('CHECKING',COMMAND_OUTCOME_TEXT.CHECKING), // W2 fix4: keep awaiting the push
         decide:async c=>{
           if(c?.commandId!==p.commandId || c.action!=='service_refine_item'){this.emit('UNCERTAIN','回執身分不符');return 'stop';}
           const outcome=commandOutcome(c);
           if(outcome==='REJECTED'){this.finish('REJECTED',c.reasonCode);return 'stop';}
           if(outcome==='UNKNOWN_CLOSED'){this.finish('CLOSED',COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);return 'stop';}
-          if(outcome==='UNCERTAIN'){this.emit('UNCERTAIN',COMMAND_OUTCOME_TEXT.UNCERTAIN);return 'stop';}
+          if(outcome==='UNCERTAIN'){this.emit('UNCERTAIN',COMMAND_OUTCOME_TEXT.UNCERTAIN);return 'wait';}
           if(c.status==='CONFIRMED') {
             if(!receiptMatches(c.receipt,p)||c.resultingRevision!==c.receipt.resultingRevision){this.emit('UNCERTAIN','回執尚未可核對');return 'stop';}
             const ready=await readbackAfterConfirm({read:()=>this.read(),ready:()=>refineReadbackReady(this.snapshot,c.receipt,p),results:this.results});
+            if(!current())return 'stop';
             if(ready){this.finish('CONFIRMED',c.receipt);return 'stop';}
             this.emit('RECONCILING','請使用「檢查結果」追蹤原交易');return 'stop';
           }
           if(outcome==='PENDING'){this.emit('WAITING_CONFIRMATION');return 'wait';}
           this.emit('UNCERTAIN','交易狀態待確認');return 'stop';
         }});
-      if(verdict==='timeout')this.emit('UNCERTAIN','請使用「檢查結果」追蹤原交易'); // only without a push channel
-    } catch(error){this.emit('UNCERTAIN',error.message);}
-    finally{this.checking=false;this.emit(this.state,this.detail);}
+      if(current()&&verdict==='timeout')this.emit('UNCERTAIN','請使用「檢查結果」追蹤原交易'); // only without a push channel
+    } catch(error){if(current())this.emit('UNCERTAIN',error.message);}
+    finally{if(current()){this.checking=false;this.emit(this.state,this.detail);}}
   }
 }

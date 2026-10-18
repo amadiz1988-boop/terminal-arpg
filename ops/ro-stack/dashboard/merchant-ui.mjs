@@ -1,5 +1,5 @@
 import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity, parseMerchantReceipt } from './merchant-contract.mjs';
-import { waitPastDeadline, commandResults, commandOutcome } from './command-wait.mjs';
+import { followCommand, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 
@@ -34,7 +34,7 @@ export class MerchantController {
     this.inflight = new Map();
     this.scopeKey = null;
     this.identity = null;
-    this.lifecycle = 0;
+    this.lifecycle = 0; this.waitAbort = new AbortController(); this.checking = false;
     this.selection = 0;
     this.stateRequest = 0;
     this.categoryLoading = false;
@@ -49,7 +49,7 @@ export class MerchantController {
   }
 
   detach() {
-    this.lifecycle++; this.selection++; this.stateRequest++;
+    this.lifecycle++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; this.selection++; this.stateRequest++;
     this.inflight.clear(); this.categoryLoading = false; this.stateLoading = false;
   }
 
@@ -168,6 +168,7 @@ export class MerchantController {
     } else await this.refresh({ category: 'popular' });
     const snapshot = this.snapshot;
     if (life !== this.lifecycle || !snapshot) return;
+    this.pending = null;
     const raw = this.storage.getItem(pendingKey(snapshot.charId));
     if (!raw) return;
     try {
@@ -212,7 +213,7 @@ export class MerchantController {
         this.emit('UNCERTAIN', this.snapshot, error.message);
       }
     } finally {
-      this.busy = false;
+      if (life === this.lifecycle) this.busy = false;
       if (life === this.lifecycle) this.emit(this.state, this.snapshot, this.detail);
     }
     return true;
@@ -222,31 +223,25 @@ export class MerchantController {
   // the merchant state is read once. A lagging projection stays pending for an explicit check. W2-B: rows are classified by
   // commandOutcome and the raw receipt is validated here (C6), with its commandId and operation.
   async checkResult(first = null) {
-    if (!this.pending || this.busy && !this.snapshot) return;
-    const life = this.lifecycle;
-    const { charId, commandId } = this.pending;
-    const deadline = Date.now() + 20_000;
-    let command = first?.commandId === commandId ? first : null;
+    if (!this.pending || this.checking || this.busy && !this.snapshot) return;
+    const life = this.lifecycle, current = () => life === this.lifecycle;
+    this.checking = true;
     try {
-      if (!command) ({ command } = await this.request(
-        `/api/ro/agents/${charId}/ownership/commands/${commandId}`));
-      if (life !== this.lifecycle) return;
-    } catch (error) {
-      if (life !== this.lifecycle) return;
-      this.emit('UNCERTAIN', this.snapshot, error.message);
-      return;
-    }
-    // W2 fix4 (連線鐵律 8): the deadline shows 結果確認中 and the pushed result is still awaited with no timer (no rollback).
-    let late = false;
-    const checking = () => { late = true; if (life === this.lifecycle) this.emit('CHECKING', this.snapshot); };
-    while (commandOutcome(command) === 'PENDING') {
-      if (!late) this.emit('WAITING_CONFIRMATION', this.snapshot);
-      const status = command.status, reason = command.reasonCode ?? null;
-      command = await waitPastDeadline(this.results, commandId, { timeoutMs: late ? null : Math.max(1, deadline - Date.now()), charId,
-        until: (next) => next.status !== status || (next.reasonCode ?? null) !== reason, onDeadline: checking });
-      if (life !== this.lifecycle) return;
-      if (!command) { this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中'); return; } // only without a push channel
-    }
+    const { charId, commandId } = this.pending;
+    let command;
+    const followed = await followCommand({first, results: this.results, commandId, timeoutMs: 20_000,
+      signal: this.waitAbort.signal, isCurrent: current,
+      read: async () => (await this.request(`/api/ro/agents/${charId}/ownership/commands/${commandId}`)).command,
+      onDeadline: () => this.emit('CHECKING', this.snapshot),
+      decide: row => {
+        command = row;
+        const outcome = commandOutcome(row);
+        if (outcome === 'UNCERTAIN') { this.emit('UNCERTAIN', this.snapshot, COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait'; }
+        if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION', this.snapshot); return 'wait'; }
+        return 'stop';
+      }});
+    if (!current()) return;
+    if (followed.verdict === 'timeout') { this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中'); return; }
     const outcome = commandOutcome(command);
     if (command.commandId !== commandId ||
         command.action !== (this.pending.operation === 'SELL' ? 'service_shop_sell' : 'service_shop_buy')) {
@@ -306,6 +301,8 @@ export class MerchantController {
     }
     if (life !== this.lifecycle) return;
     this.emit('UNCERTAIN', this.snapshot, '等待最新的背包與 Zeny 資料');
+    } catch (error) { if (current()) this.emit('UNCERTAIN', this.snapshot, error.message); }
+    finally { if (current()) this.checking = false; }
   }
 }
 

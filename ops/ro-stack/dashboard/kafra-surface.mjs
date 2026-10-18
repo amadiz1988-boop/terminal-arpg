@@ -151,7 +151,7 @@ export function mountKafra(){
   const controller=new KafraController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
   // Fetch only presentation metadata; all transactional data comes from /api/kafra.
   const manifest=fetch('/kafra-themes-manifest.json').then(r=>{if(!r.ok)throw Error('卡普拉素材清單讀取失敗');return r.json();});
-  registerServiceEntry('KAFRA', {preview:true,close:closeSurface, mount:async({host,snapshot,isCurrent,pending=false})=>{
+  registerServiceEntry('KAFRA', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:async({host,snapshot,isCurrent,pending=false})=>{
     const data=await manifest;
     if(!isCurrent())return;
     controller.snapshot=snapshot;scene=kafraSurface(controller,data);openSurface(scene,host);
