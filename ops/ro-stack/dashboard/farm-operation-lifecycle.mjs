@@ -70,7 +70,7 @@ export function createFarmOperationLifecycle({ clock = Date.now, pendingStartTtl
     // ends it). A start already settled here is history: a stop need not wait for it, and its CONFIRMED is not a contradiction.
     startSnapshot(id) {
       const commandId = activations.get(Number(id)) ?? null;
-      return { commandId, unsettled: commandId !== null && pendingStarts.get(Number(id))?.commandId === commandId };
+      return { commandId, unsettled: pendingStarts.has(Number(id)) };
     },
     // True while `snapshot` still describes the character's last start AND that start had settled before the stop came in.
     settledBefore(id, snapshot) {
