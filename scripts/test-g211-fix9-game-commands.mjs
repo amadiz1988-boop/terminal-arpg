@@ -1,0 +1,78 @@
+// G8L-211 fix9: execute real classic handlers; no Native/runtime/SQL.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {createHubReturn} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
+const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+const read = name => readFileSync(new URL(name, dash), 'utf8');
+const app = read('app.js');
+const between = (start, end) => {const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a,start);return app.slice(a,b);};
+const fn = name => {const a=app.indexOf(`function ${name}(`);assert.ok(a>=0,name);return app.slice(a,app.indexOf('\n}',a)+2);};
+const flush=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};
+const id='11111111-2222-4333-8444-555555555555';
+function harness(){
+ const nodes=new Map(),requests=[],notices=[],listeners={},refreshes=[];let callback,taken=false,next=0;
+ const node=k=>{if(!nodes.has(k))nodes.set(k,{textContent:'',disabled:false,classList:{add(){},remove(){},contains(){return false;}},dataset:{}});return nodes.get(k);};
+ const timers=new Map();
+ const c={console,AbortController,Headers,URL,performance,crypto:{randomUUID:()=>id},setTimeout:(f,ms)=>{timers.set(++next,{f,ms});return next;},clearTimeout:k=>timers.delete(k),setInterval(){},clearInterval(){},
+  document:{addEventListener:(type,f)=>{if(type==='dblclick')callback=f;}},addEventListener:(type,f)=>listeners[type]=f,
+  $:node,window:{},location:{href:'http://fixture.invalid/'},stateStreamSession:{isTaken:()=>taken,generation:()=>1,connect:()=>({token:'owner'})},
+  inventoryLoading:false,connectionLock:null,nonConsumableTravelItemIds:new Set(),pendingItemCommands:new Set(),optimisticItemActions:new Map(),
+  inventoryItems:[{binId:1,itemId:501,amount:3}],inventoryIdentityKey:()=> 'slot',nodeInventoryIdentity:()=>({binId:1}),hasInventoryIdentity:()=>true,selectedCardIdentity:()=>null,
+  inventoryMatchesIdentity:(a,b)=>a.binId===b.binId,clearTimeout:k=>timers.delete(k),closeCardArtPreview(){},inventoryItemClickTimer:null,
+  beginExperienceTrace:()=>null,markExperienceRequest(){},markExperienceResponse(){},markExperienceAuthoritative(){},settleExperienceTrace:async()=>{},
+  playCombatSound(){},equipSoundKey:()=>'',setInventory(){},setEquipment(){},equippedItemEntries:()=>[],itemEquipmentEntry:x=>x,authoritativePositionOf:()=>null,
+  setItemActionNotice:s=>{node('#itemNotice').textContent=s;notices.push(s);},
+  api:(path,options={})=>new Promise((resolve,reject)=>requests.push({path,options,body:JSON.parse(options.body??'{}'),resolve,reject})),
+  refresh:()=>refreshes.push('full'),taskInProgress:()=>false,beginLatencyInteraction:()=>null,completeLatencyInteraction(){},setAfkStatus(){},afkStatusLabel:()=>'',applyAutomationController(){},syncAutomationControls(){},
+ };
+ c.globalThis=c;runInNewContext(read('item-optimistic.js'),c);runInNewContext(read('state-delta.js'),c);runInNewContext(read('command-tracking.js'),c);runInNewContext(read('state-delta-commands.js'),c);
+ runInNewContext(`let lastState={character:{charId:7},inventory:[{binId:1,itemId:501,amount:3}],equipment:[],derived:{}};
+ let appCommandController=null, appCommandCharId=null, appCommandPageHidden=false;
+ const statCommandQueue=[];const skillCommandProjections=new Map();let statAuthoritativeState=null,statCharacterId=null;
+ ${fn('resetAppCommandScope')} ${fn('appCommandScope')}
+ function characterCommandMeta(){return {commandId:crypto.randomUUID()};}
+ ${fn('awaitPushed')} const pushedStateWaiters=new Set();
+ async ${fn('act')} this.act=act;
+ async ${fn('confirmItemAction')}
+ ${between("document.addEventListener('dblclick', async (event) => {",'\n});')+'\n});'}
+ this.cancel=()=>{taken=true;resetAppCommandScope();};
+ `,c);
+ return {c,node,requests,notices,timers,refreshes,item(){const item={dataset:{action:'use',name:'potion'},textContent:'potion',classList:{add(){},remove(){}}};return callback({target:{closest:()=>item}});},push(status){c.StateDelta.commands.deliver({command:{commandId:id,charId:7,status}});},fire(ms){for(const[k,v]of [...timers])if(v.ms===ms){timers.delete(k);v.f();}},cancel(){taken=true;c.cancel();}};
+}
+test('item watches original id before POST returns and C8 can recover it',async()=>{
+ const h=harness();void h.item();await flush();assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);assert.equal(h.requests[0].options.command,true);assert.equal(h.requests[0].body.commandId,id);h.cancel();await flush();
+});
+test('item terminal push finishes before hung POST; late transport failure cannot roll it back',async()=>{
+ const h=harness();let done=false;const work=h.item().then(()=>done=true);await flush();h.push('CONFIRMED');h.fire(7000);await flush();assert.equal(done,true,'terminal push must not wait for HTTP');const notice=h.node('#itemNotice').textContent;h.requests[0].reject(Object.assign(Error('unknown'),{code:'REQUEST_TIMEOUT'}));await flush();assert.equal(h.node('#itemNotice').textContent,notice);assert.equal(h.refreshes.length,0);await work;
+});
+test('item exhausted transport uncertainty keeps projection and pending id until terminal',async()=>{
+ const h=harness();void h.item();await flush();h.requests[0].reject(Object.assign(Error('unknown'),{code:'REQUEST_TIMEOUT'}));await flush();assert.equal(h.c.optimisticItemActions.size,1);assert.equal(h.c.pendingItemCommands.size,1);assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);assert.equal(h.refreshes.length,0);h.push('REJECTED');await flush();assert.equal(h.c.pendingItemCommands.size,0);assert.equal(h.c.optimisticItemActions.size,0);
+});
+test('item stale catch/finally cannot clear a replacement owner projection',async()=>{
+ const h=harness();void h.item();await flush();h.cancel();await flush();h.c.optimisticItemActions.set('slot',{newOwner:true});h.c.pendingItemCommands.add('slot');const notice=h.node('#itemNotice').textContent;h.requests[0].reject(Error('late'));await flush();assert.deepEqual(h.c.optimisticItemActions.get('slot'),{newOwner:true},'stale finally must preserve replacement projection');assert.equal(h.c.pendingItemCommands.has('slot'),true);assert.equal(h.node('#itemNotice').textContent,notice);
+});
+test('AFK watches client id before hung POST and terminal push settles without HTTP',async()=>{
+ const h=harness();let done=false;const work=h.c.act('start').then(()=>done=true);await flush();assert.equal(h.requests[0].body.commandId,id);assert.deepEqual([...h.c.StateDelta.commands.pending()],[id]);h.push('CONFIRMED');await flush();assert.equal(done,true);h.requests[0].reject(Error('late transport'));await flush();assert.match(h.node('#automationNotice').textContent,/確認/);await work;
+});
+const storage=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};};
+function bus(){const c={AbortController,setTimeout,clearTimeout};c.globalThis=c;runInNewContext(read('state-delta.js'),c);return c.StateDelta.createCommandBus();}
+test('service_enter registers join before POST and rejects from push without waiting for HTTP',async()=>{
+ const results=bus(),store=storage(),requests=[];globalThis.StateDelta={commands:results};
+ const session=new ServiceEntrySession({storage:store,newId:()=>id,request:(path,options)=>{requests.push([path,options]);if(path.endsWith('/ownership'))return Promise.resolve({ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:4,agentMode:'PERSISTENT_IDLE'}});return new Promise(()=>{});}});
+ let done=false;const work=session.enter('KAFRA',7,async()=> 'ended').then(v=>{done=true;return v;});await flush();assert.deepEqual([...results.pending()],[id]);assert.equal(requests[1][1].command,true);results.deliver({command:{commandId:id,charId:7,action:'service_enter',status:'REJECTED',reasonCode:'DENIED'}});await flush();assert.equal(done,true);assert.equal(await work,false);assert.equal(store.rows.size,0);session.detach();
+});
+test('return hub registers original-id join before POST and authoritative arrival wins hung HTTP',async()=>{
+ const results=bus(),store=storage(),requests=[];const back=createHubReturn({results,storage:store,newId:()=>id,request:(path,options)=>{requests.push([path,options]);return options?.method==='POST'?new Promise(()=>{}):Promise.resolve({liveStatus:{fresh:true,map:'prontera'}});}});
+ let done=false;const work=back.run(7).then(v=>{done=true;return v;});await flush();assert.deepEqual([...results.pending()],[id]);assert.equal(requests[1][1].command,true);results.observe(7,'fields',{map:'g8l_hub',mode:'PERSISTENT_IDLE',rev:8});await flush();assert.equal(done,true);assert.equal((await work).status,'ARRIVED');assert.equal(store.rows.size,0);back.detach();
+});
+test('all current game command POST opt in; non-command defaults remain unchanged',()=>{
+ for(const path of ['item-action','status-point','skill-point','character-reset','automation','grind-target','world-map-teleport']){
+  const calls=[...app.matchAll(new RegExp(`api\\('/api/${path}', \\{([\\s\\S]*?)\\n\\s*\\}\\)`,'g'))];assert.ok(calls.length,path);
+  for(const call of calls)assert.match(call[1],/command:\s*true/,path);
+ }
+ assert.match(between('const api = async','\nconst characterBaseStatKeys'),/requestCommandResponseJson|CommandTracking\.post/);
+ assert.match(between('const api = async','\nconst characterBaseStatKeys'),/timeoutMs = requestOptions\.timeoutMs \?\? 0/);
+});
