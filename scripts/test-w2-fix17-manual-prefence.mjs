@@ -16,8 +16,9 @@ import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import { stoppableAgentModes } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
   assert.ok(a >= 0 && b > a, `production source seam: ${start}`);
@@ -61,7 +62,7 @@ function edge() {
 }
 
 // The manual press over the REAL farm-operation lifecycle (cancel is counted) and spies for every write.
-function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true } = {}) {
+function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null } = {}) {
   const store = new Map(), cleared = [], queued = [], cancels = [], activationIds = new Set();
   const pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map();
   const lifecycle = createFarmOperationLifecycle();
@@ -69,8 +70,9 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true };
   const buttonFor = (map) => ({ map, buttonState: button, cost: 500, currentZeny: 100, cooldownRemaining: 30 });
   const spy = { availability: 0, preflight: 0 };
+  let firstReadDone = false;
   const context = {
-    HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
+    stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
     manualRainbowAdmissions: new Map(), farmOperations,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row], ['pay_fild01', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     readAgentStateRow: async () => ({ revision: 5 }), readPersistedRelocation: async () => store.get('marker') ?? null,
@@ -82,13 +84,14 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
       if (activationIds.has(commandId)) return { status: 'CONFIRMED' };
       throw Object.assign(new Error('command_not_found'), { statusCode: 404 });
     },
-    readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE',
-      liveStatus: { fresh: true, map: 'prontera' }, ...controller }),
-    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE', ...live }),
+    // once stop_farm is queued the character is idle (what the post-fence loop waits for), so the rig reads controller / live only before it
+    readCharacterControllerStatus: async () => (duringFirstRead && !firstReadDone && (firstReadDone = true, duringFirstRead(), true), { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE',
+      liveStatus: { fresh: true, map: 'prontera' }, ...(queued.includes('stop_farm') ? {} : controller) }),
+    readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE', ...(queued.includes('stop_farm') ? {} : live) }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
-    waitForResetCommand: async () => ({ status: 'CONFIRMED' }),
+    waitForResetCommand: async () => ({ status: 'CONFIRMED', resultingRevision: 5 }),
     queueOwnershipCommand: async (_a, _c, command) => { queued.push(command.action); return { commandId: id() }; },
-    queuePlayerWorldMapTeleport: async () => { throw teleportThrows(); },
+    queuePlayerWorldMapTeleport: async () => { if (teleportThrows) throw teleportThrows(); queued.push('teleport'); return { ok: true }; },
     playerWorldMapAvailability: async () => { spy.availability++; return { maps: [buttonFor('prt_fild08'), buttonFor('pay_fild01')], towns: [buttonFor('prontera')] }; },
     nativeSupplyPolicyCommandEnabled: supply,
     readFarmMapSupplyPreflight: async () => { spy.preflight++; return { allowed: preflightAllowed }; },
@@ -241,4 +244,74 @@ test('review15 probe 2: 角色移動中（NAVIGATING）按傳送 → WORLD_MAP_B
   assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
   assert.equal(out.payload.code, 'WORLD_MAP_BUSY');
   assert.equal(m.pendingRelocations.has(CHAR), true, 'pending still there');
+});
+
+// ---- fix19 M2 (review18 PROBE-M1, DECISIONS 2026-10-19「review18 後改變 nothing_to_stop 的做法」): 圍欄前的模式檢查只拒絕「停止也改變不了」的模式 ----------
+// 可停止的模式（NAVIGATING／SERVICE_INTERACTION…）配上補給、死亡回程、庫存維護階段，以前是先停再傳送；圍欄前不得把它們當成忙碌拒掉。
+for (const [mode, phase] of [['NAVIGATING', 'SUPPLY_RETURN'], ['SERVICE_INTERACTION', 'SUPPLY_BUY'], ['NAVIGATING', 'DEATH_RETURN'],
+  ['AUTO_QUEST', 'INVENTORY_MAINTENANCE'], ['NPC_INTERACTION', 'RETURN_TO_FARM']]) {
+  test(`fix19 M2 (${mode}＋${phase}): 可停止的模式＋補給／死亡回程階段按傳送 → 不在圍欄前被拒，先停（stop_farm）再傳送`, async () => {
+    const m = manual({ controller: { agentMode: mode }, live: { runtimePhase: phase } });
+    const result = await press(m);
+    assert.deepEqual(result, { ok: true });
+    assert.deepEqual(m.queued, ['stop_farm', 'teleport'], '先停再傳送，跟以前一樣');
+    assert.equal(m.cancels.length, 1, '進了圍欄');
+  });
+}
+
+test('fix19 M2：停止也改變不了的模式（MANUAL_CONTROL）＋補給階段（即時資料一致）→ 仍在圍欄前 WORLD_MAP_BUSY refused，上一趟照常', async () => {
+  const m = manual({ controller: { agentMode: 'MANUAL_CONTROL' }, live: { runtimePhase: 'SUPPLY_RETURN' }, teleportThrows: () => new Error('unreachable') });
+  m.startTrip();
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'WORLD_MAP_BUSY');
+  assert.equal(m.intact(), true);
+});
+
+test('fix19 M2：可停止的模式但階段不是補給類（NAVIGATING 走路中）→ 仍在圍欄前 WORLD_MAP_BUSY refused（既有行為不變）', async () => {
+  const m = manual({ controller: { agentMode: 'NAVIGATING' }, live: { runtimePhase: 'NAVIGATING' }, teleportThrows: () => new Error('unreachable') });
+  m.startTrip();
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'WORLD_MAP_BUSY');
+  assert.equal(m.intact(), true);
+});
+
+// ---- m7：圍欄前每個 refused 點的重送（HTTP resend）不得標 refused ---------------------------------------------------------------
+for (const [label, opts] of [
+  ['冷卻', { button: 'WORLD_MAP_TELEPORT_COOLDOWN' }],
+  ['等級不足', { button: 'LEVEL_TOO_LOW' }],
+  ['不是伺服器代理', { controller: { controller: 'OPENKORE' } }],
+  ['角色忙碌', { live: { runtimePhase: 'NAVIGATING' } }],
+  ['位置不明', { controller: { liveStatus: { fresh: false } } }],
+  ['不能停止的模式', { controller: { agentMode: 'MANUAL_CONTROL' } }],
+]) {
+  test(`fix19 m7 (${label}): 圍欄前的拒絕，同一個請求被標記為重送再來 → 不標 refused（第一份是否已受理未知）`, async () => {
+    const m = manual({ ...opts, teleportThrows: () => new Error('unreachable') });
+    const first = await edge().send(() => press(m));
+    assert.equal(first.payload.admission, 'refused', '第一次嘗試仍明標 refused：' + JSON.stringify(first.payload));
+    const out = await edge().send(() => press(m), '/api/world-map-teleport', { resend: true });
+    assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+    assert.notEqual(out.admissionVerdict, 'refused');
+  });
+}
+
+// ---- review18 m1 / m2: 「上一趟」要算對 --------------------------------------------------------------------------------------------
+test('fix19 m1：本次程序早就開始過掛機、而且那個開始已有終態 → 它不是「上一趟」，圍欄後的拒絕仍標 refused', async () => {
+  const m = manual({ teleportThrows: cooldown });
+  const start = id(); m.activationIds.add(start);
+  m.farmOperations.recordActivation(CHAR, start);
+  m.farmOperations.settleActivation(CHAR, start); // its terminal result was pushed long ago
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+});
+
+test('fix19 m2：圍欄前讀取的期間，另一個分頁受理了開始 → 那個開始被圍欄取消，圍欄後的拒絕不得標 refused', async () => {
+  const start = id();
+  let m;
+  m = manual({ teleportThrows: cooldown, duringFirstRead: () => { m.activationIds.add(start); m.farmOperations.recordActivation(CHAR, start); } });
+  const out = await edge().send(() => press(m));
+  assert.equal(m.cancels.length, 1, '圍欄取消了那個開始');
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'WORLD_MAP_TELEPORT_COOLDOWN');
 });
