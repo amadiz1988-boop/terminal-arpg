@@ -62,7 +62,7 @@ function edge() {
 }
 
 // The manual press over the REAL farm-operation lifecycle (cancel is counted) and spies for every write.
-function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true } = {}) {
+function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null } = {}) {
   const store = new Map(), cleared = [], queued = [], cancels = [], activationIds = new Set();
   const pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map();
   const lifecycle = createFarmOperationLifecycle();
@@ -70,6 +70,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true };
   const buttonFor = (map) => ({ map, buttonState: button, cost: 500, currentZeny: 100, cooldownRemaining: 30 });
   const spy = { availability: 0, preflight: 0 };
+  let firstReadDone = false;
   const context = {
     stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
     manualRainbowAdmissions: new Map(), farmOperations,
@@ -84,7 +85,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
       throw Object.assign(new Error('command_not_found'), { statusCode: 404 });
     },
     // once stop_farm is queued the character is idle (what the post-fence loop waits for), so the rig reads controller / live only before it
-    readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE',
+    readCharacterControllerStatus: async () => (duringFirstRead && !firstReadDone && (firstReadDone = true, duringFirstRead(), true), { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE',
       liveStatus: { fresh: true, map: 'prontera' }, ...(queued.includes('stop_farm') ? {} : controller) }),
     readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE', ...(queued.includes('stop_farm') ? {} : live) }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
@@ -294,3 +295,23 @@ for (const [label, opts] of [
     assert.notEqual(out.admissionVerdict, 'refused');
   });
 }
+
+// ---- review18 m1 / m2: 「上一趟」要算對 --------------------------------------------------------------------------------------------
+test('fix19 m1：本次程序早就開始過掛機、而且那個開始已有終態 → 它不是「上一趟」，圍欄後的拒絕仍標 refused', async () => {
+  const m = manual({ teleportThrows: cooldown });
+  const start = id(); m.activationIds.add(start);
+  m.farmOperations.recordActivation(CHAR, start);
+  m.farmOperations.settleActivation(CHAR, start); // its terminal result was pushed long ago
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+});
+
+test('fix19 m2：圍欄前讀取的期間，另一個分頁受理了開始 → 那個開始被圍欄取消，圍欄後的拒絕不得標 refused', async () => {
+  const start = id();
+  let m;
+  m = manual({ teleportThrows: cooldown, duringFirstRead: () => { m.activationIds.add(start); m.farmOperations.recordActivation(CHAR, start); } });
+  const out = await edge().send(() => press(m));
+  assert.equal(m.cancels.length, 1, '圍欄取消了那個開始');
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'WORLD_MAP_TELEPORT_COOLDOWN');
+});
