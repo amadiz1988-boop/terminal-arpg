@@ -62,7 +62,7 @@ function edge() {
 }
 
 // The manual press over the REAL farm-operation lifecycle (cancel is counted) and spies for every write.
-function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null, failRestore = false } = {}) {
+function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null, failRestore = false, afterFirstRead = null } = {}) {
   const store = new Map(), cleared = [], queued = [], cancels = [], activationIds = new Set();
   const pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map();
   const lifecycle = createFarmOperationLifecycle();
@@ -70,7 +70,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true };
   const buttonFor = (map) => ({ map, buttonState: button, cost: 500, currentZeny: 100, cooldownRemaining: 30 });
   const spy = { availability: 0, preflight: 0 };
-  let firstReadDone = false, writes = 0;
+  let firstReadDone = false, writes = 0, reads = 0;
   const context = {
     stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
     manualRainbowAdmissions: new Map(), farmOperations,
@@ -86,7 +86,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
     },
     // once stop_farm is queued the character is idle (what the post-fence loop waits for), so the rig reads controller / live only before it
     readCharacterControllerStatus: async () => (duringFirstRead && !firstReadDone && (firstReadDone = true, duringFirstRead(), true), { available: true, controller: 'SERVER_AGENT', revision: 5, agentMode: 'PERSISTENT_IDLE',
-      liveStatus: { fresh: true, map: 'prontera' }, ...(queued.includes('stop_farm') ? {} : controller) }),
+      liveStatus: { fresh: true, map: 'prontera' }, ...(queued.includes('stop_farm') ? {} : (reads++ > 0 && afterFirstRead) || controller) }),
     readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 10, revision: 5, hp: 100, runtimePhase: 'IDLE', ...(queued.includes('stop_farm') ? {} : live) }),
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
     waitForResetCommand: async () => ({ status: 'CONFIRMED', resultingRevision: 5 }),
@@ -425,4 +425,31 @@ test('fix21 M2-3：傳送已進入送出階段才失敗（傳送列可能已寫�
   m.startTrip();
   const out = await edge().send(() => press(m));
   assert.equal(out.payload.settled, undefined, JSON.stringify(out.payload));
+});
+
+test('fix21 M2：圍欄之後才發現模式變成停止也改變不了的（MANUAL_CONTROL），即時列落後 → WORLD_MAP_BUSY，不停止', async () => {
+  const m = manual({ controller: { agentMode: 'NAVIGATING' }, live: { revision: 2, runtimePhase: 'NAVIGATING' }, afterFirstRead: { agentMode: 'MANUAL_CONTROL' },
+    teleportThrows: () => new Error('unreachable') });
+  const error = await failure(press(m));
+  assert.equal(error?.message, 'WORLD_MAP_BUSY');
+  assert.deepEqual(m.queued, []);
+});
+
+test('fix21 M2：準備階段證明失敗（確定死亡）＋上一趟只剩持久標記 → refused，標記原樣還原；沒有結案旗', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, live: { hp: 0, runtimePhase: 'DEATH_WAIT' }, teleportThrows: () => new Error('unreachable') });
+  const record = { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm', activation: { commandId: 'act-earlier' } };
+  m.store.set('marker', record);
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.code, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
+  assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
+  assert.equal(out.payload.settled, undefined, 'refused already ends the wait');
+  assert.deepEqual(m.store.get('marker'), record, '持久標記原樣還原');
+});
+
+test('fix21 M2：準備階段失敗、持久標記還原失敗 → 不標 refused，但仍帶結案旗（頁面照樣結案）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, live: { hp: 0, runtimePhase: 'DEATH_WAIT' }, failRestore: true, teleportThrows: () => new Error('unreachable') });
+  m.store.set('marker', { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm' });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.admission, undefined, JSON.stringify(out.payload));
+  assert.equal(out.payload.settled, 'ended', JSON.stringify(out.payload));
 });

@@ -3272,19 +3272,27 @@ function teleportStepCommand(account, charId, requestId, step) {
 // request id and the marker was cleared again (manualTravelUnqueued). Without it any claim an inner site made is withdrawn.
 // W2 fix17 (DECISIONS 2026-10-19「review15 B1」, layer 2): the fence has already cancelled the earlier trip, so a refusal that is
 // only known after it is a refusal only when there was no earlier trip to cancel.
-function claimManualRefusal(error, hadPrevious = false) {
+// W2 fix21 (整合預演 r4 M2, DECISIONS 2026-10-19「整合預演 r4 的三個 W2 退步」): "an earlier trip" now means one that is alive in this process
+// (pending, deferred, an unsettled start) and was cancelled by the fence. A trip that is only a durable record is put back byte for byte
+// when the refusal is proven (nothing queued, our marker cleared), so it was not cancelled and the refusal is a refusal.
+// `prepared`: the failure happened in the prepare phase, before the teleport could be queued. A press that ends there and cannot be
+// called refused (it cancelled an earlier trip, or its stop may be in flight) still ends: the body says settled:'ended' and the page
+// closes the wait (no row is ever pushed for the request id). The teleport phase may have queued a command: no such claim there.
+function claimManualRefusal(error, hadPrevious = false, prepared = false) {
   if (error?.manualTravelUnqueued === true && !hadPrevious) {
     const status = Number(error.statusCode);
     if (error instanceof HttpError && status >= 400 && status < 500 && !error.admission) error.admission = 'refused';
   } else if (error?.admission === 'refused') delete error.admission;
+  if (prepared && error && typeof error === 'object' && error.admission !== 'refused') error.pressEnded = true;
   return error;
 }
 // What the fence would cancel: a pending/deferred trip, a durable trip intent (a stop's bare cancelled marker is not a trip), a
 // start still accepted or being admitted (a start that already ended is not). Memory plus the marker the caller already read: no extra IO.
-function manualTravelHasPrevious(charId, durable) {
-  return pendingRelocations.has(charId) || deferredFarmResume.has(charId) ||
-    farmOperations.pendingStart(charId) || farmOperations.busy(charId) ||
-    (durable?.characterId === charId && !(durable.cancelled && !durable.manualIntent));
+// 'alive': something in this process the fence cancels for good. 'durable': only a record on disk (nothing in memory follows it).
+function manualTravelPrevious(charId, durable) {
+  if (pendingRelocations.has(charId) || deferredFarmResume.has(charId) || farmOperations.pendingStart(charId) || farmOperations.busy(charId))
+    return 'alive';
+  return durable?.characterId === charId && !(durable.cancelled && !durable.manualIntent) ? 'durable' : null;
 }
 // The state check shared by the fence loop and the refusal before the fence: a character that is neither farming nor in a
 // stoppable phase cannot take a teleport (and a stop would not change that).
@@ -3417,6 +3425,12 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       }
     }
   };
+  // A trip that was only a durable record: the fence overwrote it with the cancel marker and a proven refusal cleared that marker, so put the
+  // record back as it was. If that fails the trip is lost and the refusal cannot be claimed.
+  const restoreDurableTrip = async () => {
+    if (previous !== 'durable') return true;
+    try { await writeJsonAtomic(persistedRelocationPath(account.accountId), durable); return true; } catch { return false; }
+  };
   const fence = (work) => {
     const prepare = async () => {
       try { return await work(); }
@@ -3424,7 +3438,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         // Every preparation exit checks evidence while still owning the character fence.
         // Unknown/in-flight work is protected by the check, regardless of error code.
         error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
-        throw claimManualRefusal(error, hadPrevious);
+        if (error.manualTravelUnqueued && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
+        throw claimManualRefusal(error, hadPrevious, true);
       }
     };
     return replay ? farmOperations.run(charId, prepare, { allowStopped: true })
@@ -3432,7 +3447,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
   };
   refusePending();
   // Decided here, right before the fence cancels: the reads above can take a while and another tab may have started something.
-  const hadPrevious = !replay && manualTravelHasPrevious(charId, durable);
+  const previous = replay ? null : manualTravelPrevious(charId, durable);
+  const hadPrevious = previous === 'alive';
   const fresh = await fence(async () => {
     pendingRelocations.delete(charId);
     deferredFarmResume.delete(charId);
@@ -3458,19 +3474,25 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
       const live = await readPersistentAgentLiveStatusRow(charId);
       farmOperations.assertCurrent();
-      const coherent = live?.resident === true && Number.isFinite(live.ageMs) &&
+      // W2 fix21 (整合預演 r4 M2): the state row is the authority. Native writes the live row every 500 ms, so right after a change it
+      // trails by 1~3 revisions (r4: state 340 / live 337) and "both rows equal" failed exactly then. The live row is read for two fields
+      // only, hp and runtimePhase (the state row has neither), and they count only when it IS this state revision; otherwise they are
+      // unknown (phase === null) and the decision is made from the state row alone: Native rechecks the revision on the stop and on the
+      // teleport command. No waiting. A live row that is missing, not resident or too old (liveUsable false) still cannot be judged.
+      const liveUsable = live?.resident === true && Number.isFinite(live.ageMs) &&
         live.ageMs >= 0 && live.ageMs <= LIVE_STATUS_MAX_AGE_MS &&
-        Number.isSafeInteger(current.revision) && Number(live.revision) === current.revision &&
-        (confirmedRevision === null || current.revision === confirmedRevision);
+        Number.isSafeInteger(current.revision) && (confirmedRevision === null || current.revision === confirmedRevision);
+      const liveSame = liveUsable && Number(live.revision) === current.revision;
+      const phase = liveSame ? live.runtimePhase : null;
       if (confirmedRevision !== null && current.revision > confirmedRevision)
         throw new HttpError(409, 'revision_conflict');
-      // Dead (hp 0) or incoherent: refuse with 409 now, no wait loop. Stop is sent at most once.
-      if (coherent && Number(live.hp) > 0) {
-        if (current.agentMode === 'PERSISTENT_IDLE' && live.runtimePhase === 'IDLE') return current;
+      // Dead (hp 0, known) or an unusable live row: refuse with 409 now, no wait loop. Stop is sent at most once.
+      if (liveUsable && (!liveSame || Number(live.hp) > 0)) {
+        if (current.agentMode === 'PERSISTENT_IDLE' && (phase === 'IDLE' || phase === null)) return current;
         if (current.agentMode === 'PERSISTENT_IDLE' &&
             ['FREQUENT_DEATH_STANDBY', 'RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED',
               'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED',
-              'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY'].includes(live.runtimePhase)) {
+              'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY'].includes(phase)) {
           const state = await readAgentStateRow(charId);
           farmOperations.assertCurrent();
           let rules = null;
@@ -3486,8 +3508,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
             typeof state.targetMap === 'string' && state.targetMap.length > 0 &&
             restore.targetMap === state.targetMap && rules.targetMap === state.targetMap &&
             !rules._farmContinuationCancelled && (!pending || pending.stage === 'BLOCKED') &&
-            (live.runtimePhase === restore.reason ||
-              ['RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED'].includes(live.runtimePhase));
+            (phase === restore.reason ||
+              ['RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED'].includes(phase));
           if (standby) {
             const ids = [...new Set([state.lastCommandId, pending?.commandId].filter(Boolean))];
             const commands = await Promise.all(ids.map(id => getOwnershipCommand(account, charId, id)));
@@ -3498,7 +3520,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
           throw new HttpError(409, 'WORLD_MAP_BUSY');
         }
         if (!stopped) {
-          if (manualTravelBusyByState(current, live)) throw new HttpError(409, 'WORLD_MAP_BUSY');
+          if (phase !== null ? manualTravelBusyByState(current, live)
+            : current.agentMode !== 'AUTO_FARM' && !stoppableAgentModes.has(current.agentMode)) throw new HttpError(409, 'WORLD_MAP_BUSY');
           stopDispatchUnknown = true;
           const command = await queueOwnershipCommand(account, charId,
             { action: 'stop_farm', expectedRevision: current.revision,
@@ -3524,6 +3547,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     } catch (error) {
       // Every dispatch failure uses the same ownership and queue evidence as preparation.
       error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
+      if (error.manualTravelUnqueued && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
       throw claimManualRefusal(error, hadPrevious);
     }
   }, { explicit: true });
@@ -12434,6 +12458,8 @@ async function handleDashboardRequest(request, response) {
           code: 'task_already_active', blocker: 'task_already_active',
           controller: error.automationController,
         } : {}),
+        // W2 fix21 (M2-3): a manual travel press that ended without a teleport and cannot be called refused; the page closes its wait.
+        ...(error?.pressEnded === true ? { settled: 'ended' } : {}),
       },
       headers,
     );

@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-export const dashboardSource = read('ops/ro-stack/dashboard.mjs');
+// DASH=<copy of dashboard.mjs>: the mutation runner points the scan at a mutant (the worktree stays untouched)
+export const dashboardSource = process.env.DASH ? readFileSync(process.env.DASH, 'utf8').replaceAll('\r\n', '\n') : read('ops/ro-stack/dashboard.mjs');
 const cjk = /[一-鿿]/;
 
 // `new HttpError(status, <message expr>, 0, <publicCode>, 'refused'|'invalid')`: the message expression may be a string literal,
