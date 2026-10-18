@@ -326,6 +326,17 @@ for (const stage of ['headers', 'body']) test(`fix8 gacha POST ${stage} has one 
  } finally {h.abort();}
 });
 
+for (const status of [400, 429]) test(`fix8 gacha explicit HTTP ${status} closes this wait without expiring or resending the original ID`,async()=>{
+ const h=rig();h.client.submit=async()=>{throw Object.assign(Error('refused'),{status});};
+ const run=h.ctx.liveTransaction('draw',{});await flush();
+ try{
+   assert.equal(h.bus.pending().length,0,'explicit admission refusal has no terminal push to wait for');
+   assert.equal(h.client.pending.expired,undefined,'refusal is not a transport deadline');
+   assert.equal(h.ctx.busy,false);assert.match(h.ctx.transactionMessage,/未受理/);
+   assert.equal(h.requests.length,0,'no automatic GET or resend');await within(run);
+ }finally{h.abort();await run;}
+});
+
 test('RV67 original command push must settle while POST response is stalled',async()=>{
  const h=rig(),saved=new Map();let replyPost;
  h.ctx.liveEntry.native.admission.service_gacha_redeem=true;
