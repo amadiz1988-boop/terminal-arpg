@@ -226,11 +226,19 @@ test('every explicit refused mark follows only a read (gacha: before the ownersh
 
 // ---- m2: body-only validation is decided before the world read ------------------------------------------------------
 test('m2: an invalid stat / skill id is refused (explicit, 0 SQL on a resend) before the controller status read', () => {
-  for (const [route, check] of [['/api/status-point', /baseStats\.has\(String\(body\.stat \?\? ''\)\.toLowerCase\(\)\)\)\s*throw new HttpError\(400, '無效的能力值', 0, '', 'refused'\)/],
-    ['/api/skill-point', /numericSkillId > 65535\)\s*throw new HttpError\(400, '無效的技能', 0, '', 'refused'\)/]]) {
+  for (const [route, check] of [['/api/status-point', /if \(!baseStats\.has\(String\(body\.stat \?\? ''\)\.toLowerCase\(\)\)\)\s*throw new HttpError\(400, '無效的能力值', 0, '', 'refused'\)/],
+    ['/api/skill-point', /if \(!Number\.isSafeInteger\(numericSkillId\) \|\| numericSkillId <= 0 \|\| numericSkillId > 65535\)\s*throw new HttpError\(400, '無效的技能', 0, '', 'refused'\)/]]) {
     const at = source.indexOf(`if (url.pathname === '${route}' && request.method === 'POST') {`);
     assert.ok(at >= 0, route);
     const upToRead = source.slice(at, source.indexOf('readCharacterControllerStatus(', at));
     assert.match(upToRead, check, route);
+  }
+});
+
+test('B1: a catch-all error that carries the field is not a claim either (no HTTP status, so no site vouched for it)', async () => {
+  for (const options of [{}, { resend: true }]) {
+    const out = await edge().send(createItemActionAdmission({ HttpError }),
+      async () => { throw Object.assign(new Error('catch-all'), { admission: 'refused' }); }, '/api/status-point', options);
+    assert.equal(out.status, 400); assert.equal(hasField(out), false, JSON.stringify(options));
   }
 });
