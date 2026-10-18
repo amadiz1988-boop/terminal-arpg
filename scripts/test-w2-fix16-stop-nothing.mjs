@@ -72,7 +72,7 @@ function rig({ routeRead = null, reread = null, persisted = null, waitStatus = '
   const markerPath = join(dir, 'relocation-pending.json');
   const spy = { sql: 0, queued: [], waits: 0, reads: 0 };
   const farmOperations = createFarmOperationLifecycle();
-  const state = { pendingRelocations: new Map(), relocationRequests: new Set(), deferredFarmResume: new Map() };
+  const state = { pendingRelocations: new Map(), relocationRequests: new Set(), deferredFarmResume: new Map(), manualRainbowAdmissions: new Map() };
   const idle = IDLE, farming = FARMING;
   const context = {
     HttpError, W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' }, SERVER_AGENT_OWNER: 'SERVER_AGENT',
@@ -255,6 +255,20 @@ test('fix20 M-R1e: 變異守門——停止之前結案的舊開始，重讀為�
     const out = await h.stop();
     notNoop(out);
     assert.deepEqual(h.spy.queued, ['start_farm', 'stop_farm']);
+  } finally { h.done(); }
+});
+
+// ---- review19 m1: 手動選圖／傳送的按壓還在圍欄前讀取時，停止不得回 noop ---------------------------------------------------------------
+test('fix20 m1: 手動選圖／傳送的按壓正在受理（manualRainbowAdmissions，還沒到圍欄）→ 停止照原流程但不帶 noop（之後那次按壓會繼續移動並掛機）', async () => {
+  const h = rig();
+  try {
+    h.manualRainbowAdmissions.set(CHAR, 1);
+    const out = await h.stop();
+    notNoop(out);
+    assert.equal(h.markerWritten(), true, '原流程：取消標記照寫');
+    h.manualRainbowAdmissions.delete(CHAR);
+    const after = await h.stop();
+    assert.equal(after.payload.settled, 'noop', '按壓結束後的停止回到 noop');
   } finally { h.done(); }
 });
 
