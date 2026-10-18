@@ -3478,7 +3478,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         // Unknown/in-flight work is protected by the check, regardless of error code.
         error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
         error.manualTravelStopped = stopSideEffect || stopDispatchUnknown;
-        error.manualTravelStopConfirmed = stopConfirmed && !stopDispatchUnknown;
+        error.manualTravelStopConfirmed = stopConfirmed;
         if (error.manualTravelUnqueued && !stopSideEffect && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
         throw claimManualRefusal(error, hadPrevious, true);
       }
@@ -3605,7 +3605,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       // Every dispatch failure uses the same ownership and queue evidence as preparation.
       error.manualTravelUnqueued = await clearUnqueuedIntent().catch(() => false) === true;
       error.manualTravelStopped = stopSideEffect || stopDispatchUnknown;
-      error.manualTravelStopConfirmed = stopConfirmed && !stopDispatchUnknown;
+      error.manualTravelStopConfirmed = stopConfirmed;
       if (error.manualTravelUnqueued && !stopSideEffect && !(await restoreDurableTrip())) error.manualTravelUnqueued = false;
       throw claimManualRefusal(error, hadPrevious);
     }
