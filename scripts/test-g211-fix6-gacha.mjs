@@ -309,6 +309,22 @@ test('RV67 takeover during POST cannot trigger the departed reveal or GET',async
  await run;console.log('RV67 takeover',JSON.stringify({reads:h.requests.length,reveals:h.reveals.length,pending:h.client.pending}));
  try{assert.equal(h.requests.length,0,'takeover must invalidate the old intent, not merely inert the DOM');assert.equal(h.reveals.length,0);}finally{h.abort();connection.stop();}
 });
+for (const stage of ['headers', 'body']) test(`fix8 gacha POST ${stage} has one deadline and retains the original ID`, async () => {
+ const timers = new Map(), saved = new Map(); let serial = 0;
+ const client = createGachaClient({storage: {getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k)},
+   newId: () => 'deadline-post', request: () => stage === 'headers' ? new Promise(() => {}) : Promise.resolve({ok: true, json: () => new Promise(() => {})})});
+ const h = rig(); h.ctx.liveEntry.native.admission.service_gacha_redeem = true;
+ let failure;
+ const post = client.submit('redeem', h.ctx.liveEntry, redeemPayload, {setTimer: fn => {timers.set(++serial, fn); return serial;}, clearTimer: id => timers.delete(id)});
+ void post.catch(error => {failure = error;});
+ try {
+   await flush(); assert.equal(timers.size, 1, 'POST headers and body need a bounded transport');
+   for (const fn of timers.values()) fn(); await flush();
+   assert.equal(failure?.code, 'REQUEST_TIMEOUT'); assert.equal(client.pending.body.commandId, 'deadline-post');
+   assert.equal(timers.size, 0);
+ } finally {h.abort();}
+});
+
 test('RV67 original command push must settle while POST response is stalled',async()=>{
  const h=rig(),saved=new Map();let replyPost;
  h.ctx.liveEntry.native.admission.service_gacha_redeem=true;
