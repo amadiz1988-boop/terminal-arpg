@@ -1,3 +1,7 @@
+## 2026-10-18 14:57:32 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #84 MERGED → e978fa476411191c99197324be6f4da4c47a564f
+
+head 8d24e2ce08492d07b7ae657c578ddc1f4cd58df8（--match-head-commit）。
+
 ## 2026-10-18 14:57:20 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #84 @ 8d24e2ce08492d07b7ae657c578ddc1f4cd58df8
 
 I-41 守門 PR B（Native N1）：item_db 載完即判定，不合格（缺 required、NUL 截斷、壞 import、SQL 載入失敗）在連 char 前 exit=1、不寫存檔；reload 不中止；設定範本預設 mode=0（不改現行行為）。審查 rv-n84（3 MAJOR）→fix1→rv-n84-r2（2 MAJOR）→fix2→rv-n84-r3 PASS。隔離真 Native 驗收 10/10、121 表 trigger 證明 0 寫入；同機啟動成本 n=5 無增加（p50 5.6→5.4 s）。Actions 因額度不跑，以本機輸出把關。
