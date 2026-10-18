@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
-import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
+import { admissionVerdict, withAdmission } from '../ops/ro-stack/command-admission-mark.mjs';
 
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const account = { accountId: 20, characterId: 30 };
@@ -310,7 +310,9 @@ function liveHandler(broker, gets = {}, extra = {}) {
     queueManualRainbowIntent: async (_a, _m, _k, { requestId }) => ({ command: command({ requestId }) }),
     queueOwnershipCommand: async (_a, _c, body) => command(body),
     savePlayerConfig: async (_a, body) => ({ revision: body.expectedRevision + 1 }),
-    requestBody: async request => request.body, json: (_r, status, data) => ({ status, data }),
+    requestBody: async request => request.body,
+    // The production json() states a definite refusal on a command route (W2 fix11); the fake server must say the same.
+    json: (r, status, data) => ({ status, data: r?.playerCommandRoute ? withAdmission(status, data, r.admissionVerdict) : data }),
     httpErrorStatus: e => e.status ?? e.statusCode ?? 500,
     codedErrorBody: e => ({ error: e.message }), publicErrorMessage: e => e.message, ...extra,
   });
