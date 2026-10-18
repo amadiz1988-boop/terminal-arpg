@@ -128,9 +128,10 @@ const unresolved = (marker, what) => ({ line: 0, status: 409, literals: [], expr
 // gacha-transaction.mjs: fail(status, message, 'refused'|'invalid') throws a coded error with the mark. The message may be a variable
 // (the entry's / the Native quote's reason): then it is a dynamic site that KNOWN_DYNAMIC has to account for.
 function gachaSites() {
-  return constructorCalls(withoutComments(gachaSource()), 'fail(')
+  const source = withoutComments(gachaSource());
+  return [...constructorCalls(source, 'fail(')
     .filter((call) => /^\d{3}$/.test(call.args[0]) && isLiteralMarker(call.args[2]))
-    .map((call) => siteOf(call, 'gacha-transaction', { publicAt: 99 }));
+    .map((call) => siteOf(call, 'gacha-transaction', { publicAt: 99 })), ...strayMarkSites(source, 'gacha-transaction')];
 }
 
 // item-action-admission.mjs: a constructor with a mark, or an attribute mark (`full.admission = 'refused'`) that belongs to the HttpError
@@ -144,7 +145,43 @@ function itemActionSites() {
     const call = declared ? constructorCalls(before.slice(declared.index))[0] : null;
     sites.push(call ? siteOf({ ...call, line: 0 }, 'item-action-admission') : unresolved('item-action-admission', `${match[1]}.admission = (no HttpError declared into ${match[1]})`));
   }
+  sites.push(...strayMarkSites(source, 'item-action-admission'));
   return sites;
+}
+
+// The top-level `error:` value of the object literal that contains `index` ('' when that object has none).
+function errorOfEnclosingObject(source, index) {
+  let start = -1;
+  for (let i = index - 1, depth = 0; i >= 0; i--) {
+    if (source[i] === '}') depth++;
+    else if (source[i] === '{' && depth-- === 0) { start = i; break; }
+  }
+  if (start < 0) return '';
+  let depth = 0, quote = null, value = null, text = '';
+  for (let i = start + 1; i < source.length; i++) {
+    const ch = source[i];
+    if (quote) { if (ch === '\\') i++; else if (ch === quote) quote = null; continue; }
+    if (ch === "'" || ch === '"' || ch === '`') { quote = ch; continue; }
+    if (ch === '(' || ch === '[' || ch === '{') { depth++; continue; }
+    if (depth === 0 && value === null && /^error\s*:/.test(source.slice(i, i + 12)) && /[\s,{]/.test(source[i - 1])) { value = i + source.slice(i).indexOf(':') + 1; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') { if (depth-- === 0) { if (value !== null) text = source.slice(value, i); break; } continue; }
+    if (ch === ',' && depth === 0 && value !== null) { text = source.slice(value, i); break; }
+  }
+  return text.trim();
+}
+
+// A mark token ('refused' / 'invalid') in gacha-transaction / item-action-admission that none of the recognised forms accounts for becomes an
+// unresolved site (review23 m-1): `fail(…)`, `new HttpError(…)`, a plain `x.admission = 'refused'`, and refuse()/stampAdmission() (which only
+// stamp an error some other scanned site made). `Object.assign(…, { admission: 'refused' })`, a ternary mark and the like are not on the list.
+function strayMarkSites(source, marker) {
+  const out = [];
+  for (const match of source.matchAll(/'(?:refused|invalid)'/g)) {
+    const statement = source.slice(source.lastIndexOf(';', match.index) + 1, match.index);
+    const accounted = /(?:^|[^\w$.])fail\(/.test(statement) || /new HttpError\(/.test(statement) || /\.admission\s*=\s*$/.test(statement) ||
+      /\b(?:refuse|stampAdmission)\(/.test(statement);
+    if (!accounted) out.push(unresolved(marker, `unrecognised mark ${collapse(statement.slice(-80))}${match[0]}`));
+  }
+  return out;
 }
 
 // dashboard.mjs: every `admission: 'refused'` JSON body, with the `error:` of the same object (a literal, or a variable = unaccounted); and an
@@ -152,11 +189,10 @@ function itemActionSites() {
 function jsonBodySites() {
   const source = withoutComments(dashboardSource), sites = [];
   for (const match of source.matchAll(/admission:\s*'(?:refused|invalid)'/g)) {
-    const before = source.slice(Math.max(0, match.index - 600), match.index);
-    const at = before.lastIndexOf('error:');
-    const expression = at < 0 ? '' : before.slice(at + 'error:'.length).split(',')[0].trim();
+    // the `error:` of the SAME object literal (before or after the mark), never the nearest one of a neighbouring object
+    const expression = errorOfEnclosingObject(source, match.index);
     const literals = [...expression.matchAll(/'([^']*)'/g)].map((m) => m[1]);
-    sites.push(at < 0 || !literals.length ? unresolved('json body', `json body without a literal error: ${expression || '(none)'}`)
+    sites.push(!literals.length ? unresolved('json body', `json body without a literal error: ${expression || '(none)'}`)
       : { line: 0, status: 409, literals, expression: collapse(expression), publicCode: '', dynamic: false, marker: 'json body' });
   }
   const claim = functionSource('claimManualRefusal', source);

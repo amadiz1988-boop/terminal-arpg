@@ -146,6 +146,11 @@ test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳�
       'item-action-admission：屬性標記但前面沒有建構式': ['ITEM_ACTION_SRC', /(      if \(!options\.resend\) full\.admission = 'refused';)/, "      someError.admission = 'refused';\n$1"],
       'dashboard：claimManualRefusal 以外的屬性標記': ['DASH', /(function claimManualRefusal\()/, "function fix23OtherMark(error) { error.admission = 'refused'; }\n$1"],
       'dashboard：JSON 本體的 error 是變數': ['DASH', /(return json\(response, 409, \{ error: 'SERVER_AGENT_REQUIRED', admission: 'refused' \}\);)/, "$1\n        return json(response, 409, { error: someVariableCode, admission: 'refused' });"],
+      // W2 fix24 (review23 m-1): the four spellings review23 found the scan did not see
+      'gacha：不經 fail() 的 Object.assign 標記（review23 G5）': ['GACHA_SRC', /(  if \(!entry\.onHub\) fail\(409, 'GACHA_WORLD_TREE_REQUIRED', 'refused'\);)/, "$1\n  if (entry.y) throw Object.assign(new Error('FIX24_GACHA_ASSIGN'), { admission: 'refused' });"],
+      'dashboard：JSON 本體 admission 寫在 error 前面（review23 D2）': ['DASH', /(return json\(response, 409, \{ error: 'SERVER_AGENT_REQUIRED', admission: 'refused' \}\);)/, "$1\n        return json(response, 409, { admission: 'refused', error: 'FIX24_D2_NEW_CODE' });"],
+      'dashboard：Object.assign 標記（review23 D3）': ['DASH', /(return json\(response, 409, \{ error: 'SERVER_AGENT_REQUIRED', admission: 'refused' \}\);)/, "$1\n        throw Object.assign(new HttpError(409, 'FIX24_D3_NEW_CODE'), { admission: 'refused' });"],
+      'item-action-admission：屬性標記用三元式（review23 I3）': ['ITEM_ACTION_SRC', /(      if \(!options\.resend\) full\.admission = 'refused';)/, "      full.admission = options.x ? 'refused' : '';\n$1"],
     };
     // control: the unmutated sources pass the same child run, so a red child below is caused by the mutation alone
     const control = join(dir, 'control.mjs');
