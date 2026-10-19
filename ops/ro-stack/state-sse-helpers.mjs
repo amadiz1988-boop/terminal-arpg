@@ -322,8 +322,9 @@ export function createItemFacts(itemFacts, version = null, cap = ITEM_FACTS_CACH
     // `itemfacts` events for the item ids of f.inv.d this connection has not been sent. The ids are only remembered once the write
     // carrying them was made (commit), so a frame dropped by backpressure does not count as delivered.
     frames(viewer, f) {
+      if (!viewer) return ''; // a frame with no bag (gone, reject) written without a connection record
       viewer.factsPending = null;
-      if (!itemFacts || !viewer || !Array.isArray(f?.inv?.d)) return '';
+      if (!itemFacts || !Array.isArray(f?.inv?.d)) return '';
       const sent = viewer.factsSent ?? new Set(), ids = new Set(), items = [];
       for (const slot of f.inv.d) {
         const id = Number(slot.id ?? slot.itemId);

@@ -156,3 +156,44 @@ test('#256: an item id is pushed once per connection; a delta for a known id car
   assert.ok(r.received.filter(e => e.event === 'delta').every(e => e.data.f.inv.d.every(slot => slot.category === undefined)));
   await r.close(res);
 });
+
+test('#256: item facts in a frame the congested connection dropped are not counted as delivered; the next frame brings them', () => {
+  const d = bag(3, { ids: gear }), mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1], inv: { gen: 1, d } } };
+  const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null };
+  const writes = [];
+  let accept = false, drain = null;
+  const response = { writeHead() {}, write: (frame) => { writes.push(frame); return accept; }, once: (type, fn) => { if (type === 'drain') drain = fn; }, end() {}, writableEnded: false };
+  const broker = new StateSseBroker({ relay, itemFacts, itemFactsVersion: () => 'v', heartbeatMs: 600_000, changeCheckMs: 600_000, log: () => {} });
+  broker.applySettings({ delta: true });
+  assert.equal(broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true); // connect full: write returns false
+  const viewer = [...broker.viewers][0];
+  assert.equal(viewer.congested, true);
+  assert.deepEqual([...viewer.factsSent].sort(), d.map(slot => slot.id).sort(), 'the written connect frame counts as delivered');
+  const count = writes.length;
+  broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: 101, ts: 1, f: { inv: { gen: 2, d: [{ i: 5, id: 501, n: 1 }] } } }); // dropped
+  assert.equal(writes.length, count, 'dropped, not written');
+  assert.equal(viewer.factsSent.has(501), false, 'dropped facts are not delivered facts');
+  assert.equal(viewer.lost, true);
+  mirror.f.inv.d.push({ i: 5, id: 501, n: 1 });
+  accept = true; drain(); // the one full that closes the gap carries what the dropped frame carried
+  const full = writes.slice(count).join('');
+  assert.match(full, /event: itemfacts[^]*"id":501[^]*event: full/, 'facts of 501 ahead of the drain full');
+});
+
+test('generic: a drain with nothing dropped sends no full', () => {
+  const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
+  const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null };
+  const writes = [];
+  let accept = false, drain = null;
+  const response = { writeHead() {}, write: (frame) => { writes.push(frame); return accept; }, once: (type, fn) => { if (type === 'drain') drain = fn; }, end() {}, writableEnded: false };
+  const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000, log: () => {} });
+  broker.applySettings({ delta: true });
+  broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' });
+  const viewer = [...broker.viewers][0];
+  assert.equal(viewer.congested, true);
+  const count = writes.length;
+  accept = true; drain();
+  assert.equal(writes.length, count, 'no full: nothing was dropped');
+  assert.equal(viewer.congested, false);
+  assert.equal(broker.metrics.fulls, 1);
+});

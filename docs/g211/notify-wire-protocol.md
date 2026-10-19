@@ -124,11 +124,15 @@ and eq/rf/c to equipped/equipMask/refine/cardIds on every slot (eq absent or 0 i
 catalog metadata of an unchanged item id at that index, preserves unchanged slots, and carries gen to
 inventoryGeneration on every retained item. equipTarget is the catalog equip mask, else the worn mask (as `/api/state`). A full with `inv.d` replaces the slot set; one whose `inv` has no `d` keeps it (above). `equip` = `[[pos,nameid,refine],...]` (worn
 items, max 16); `StateDelta.nativeEquipment` turns it into the `/api/state` `equipment` shape (replaces it), taking the
-identity of the bag slot worn at exactly pos. Dashboard → browser frames (G8L-211 P-INVHYDRATE): the stream broker adds
-the item facts `category name aegisName equipTarget slotCount equipLocations` (dashboard `inventoryItemFacts`, the
-`/api/state` row rule) to every `inv.d` slot of a full, delta or replay it writes; Native keys win, and the relay mirror,
-replay ring and Native wire stay bare. `nativeSlot` takes a slot's own facts as its catalog, so a full and its bag deltas
-alone draw every bag category, like rAthena's inventory list on map entry. The 補給中 1.5 s minimum is purely a label: the data
+identity of the bag slot worn at exactly pos. Dashboard → browser frames (G8L-211 P-INVHYDRATE): a full or delta stays index information (Native's `i id n eq rf c o`). The
+item facts `category name aegisName equipTarget slotCount equipLocations` (dashboard `inventoryItemFacts`, the `/api/state` row
+rule) travel as `itemfacts` events `{v:1,t:'itemfacts',items:[{id,...facts}]}` (no seq, no id line, each ≤ 6 KB), written in the
+same socket write ahead of the full/delta/replay frame that needs them and only for item ids that connection has not been sent
+(per-connection record capped at 4096, oldest out; registered only once the write was made). No single frame is over 16 KB (the socket
+high-water mark) is added by it: a full is never re-sent by a drain unless frames were really dropped, and then only a bounded number
+of times with backoff (`STATE_SSE_FULL_STORM`, then the connection is released). The browser keeps facts by item id and gives them to
+`nativeSlot` as the catalog of each slot; the relay mirror, replay ring and Native wire stay bare. A full and its bag deltas plus the
+`itemfacts` events alone draw every bag category, like rAthena's inventory list on map entry. The 補給中 1.5 s minimum is purely a label: the data
 of the next state (HP, zeny, ...) is applied immediately.
 
 ### Liveness

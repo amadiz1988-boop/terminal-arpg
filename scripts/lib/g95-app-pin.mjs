@@ -64,7 +64,8 @@ import assert from 'node:assert/strict';
 // G8L-211 W2 fix27 (整合預演 r6 M-A): rejectAppCommand ends a manual travel press the server answered settled:'stopped_only' (stop confirmed, teleport not sent) as REJECTED with MANUAL_TRAVEL_STOPPED_ONLY, not 結果未定; cache version fix27; previous identity: d87826e04cb32755bd280908a37f574a558c1ecdd5e8c8ba9539ea620fb4a36d.
 // G8L-211 P-INVHYDRATE: the entry hydrate (refresh entry:true, api entryHydrate) is not held back by inventoryLoading (app.js +12/-8); previous identity: b7d88c82a9b073c7a2702dbfedd3242af3e36a223ae1f471ab2a3fcb60a86e6d.
 // G8L-211 P-INVHYDRATE review rv-256 MINOR-1: refresh() waits for an in-flight non-entry read before running the entry hydrate, so it is not swallowed (app.js only); previous identity: c64b3ca3d8f1bcfd69b3d56549b3fdc75eb3167f8bb2364836f2866dc0e4f749.
-export const G95_APP_SHA256 = '9fcb24790adfffe31a85a923da58a843ff0b0e2e3cfdd3ceaa04b5f203a165e3';
+// G8L-211 P-INVHYDRATE #256 storm fix: app.js listens for the stream's itemfacts events (item facts by item id, handled in state-delta.js; +9 lines only); previous identity: 9fcb24790adfffe31a85a923da58a843ff0b0e2e3cfdd3ceaa04b5f203a165e3.
+export const G95_APP_SHA256 = '78ad5e6ef126a24daa33dc67497a99b5e55e06c503a10033de8bdf13a1777475';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
