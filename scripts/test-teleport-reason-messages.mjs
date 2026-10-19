@@ -8,13 +8,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { SERVICE_ENTRY_MESSAGES } from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
+import * as teleportModule from '../ops/ro-stack/dashboard/teleport-reason-messages.mjs';
 import { TELEPORT_GENERIC_MESSAGE, teleportReasonMessage } from '../ops/ro-stack/dashboard/teleport-reason-messages.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const simplified = /[务进请战斗动态应确认时资败无开关为这个们门错误码员问题获须态线连启场达态]/;
 const internal = /PREPARE|MARKER|BOOTSTRAP|FENCE|PERSISTENT|AGENT|SERVER_AGENT|SESSION|COMMIT|ACCEPTED|REJECTED|QUARANTIN|[A-Z]{3,}_[A-Z_]+/i;
 
-// Pinned from ghost-island-rathena main 7e06ab93 (PR #70): tools/pa-command-contract/arrival-reasons.json
+// Pinned from ghost-island-rathena main 320b230 (after #70, #77 I-34, #87): tools/pa-command-contract/arrival-reasons.json
 // (teleportRejectedBeforeEffect + pendingRegistration + process_world_map_teleport admission rejects) plus the
 // literal reject_command_reason() codes of process_world_map_teleport.
 const TELEPORT_REASONS = [
@@ -32,10 +33,13 @@ const NO_CHARGE_CODES = [
   'INSUFFICIENT_ZENY', 'WORLD_MAP_TELEPORT_PREPARE_REFUSED', 'WORLD_MAP_TELEPORT_PREPARE_LOST', 'WORLD_MAP_TELEPORT_STORAGE_NOT_ADMITTED',
 ];
 // Codes that reach a World Map teleport with service wording in the shared table (or no entry yet): the teleport
-// path words them itself. RUNTIME_RESTARTED_RESULT_UNKNOWN is Native's CANCELLED row: the teleport may have landed.
+// path words them itself. RUNTIME_RESTARTED_RESULT_UNKNOWN is Native's CANCELLED row and WORLD_MAP_TELEPORT_RESULT_UNKNOWN its
+// still-open ACCEPTED row (I-34, Native #77: the map already moved and charged, COMMIT unknown): the teleport may have landed and
+// the fee may have been taken, so neither text may promise "no charge".
+const UNCERTAIN_REASONS = ['RUNTIME_RESTARTED_RESULT_UNKNOWN', 'WORLD_MAP_TELEPORT_RESULT_UNKNOWN'];
 const TELEPORT_CONTEXT_REASONS = [
   'invalid_transition', 'ownership_conflict', 'already_owned', 'active_client', 'active_openkore', 'agent_not_owner',
-  'RUNTIME_RESTARTED_RESULT_UNKNOWN',
+  ...UNCERTAIN_REASONS,
 ];
 // Codes the World Map notice already words itself (farmTargetRouteBlockerMessages in app.js).
 const appSource = readFileSync(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
@@ -88,15 +92,20 @@ for (const code of TELEPORT_CONTEXT_REASONS) {
   assert.ok(!simplified.test(text) && !internal.test(text) && !text.includes(code), `CONTEXT_MESSAGE_BAD ${code}: ${text}`);
   for (const word of ['掛機中', '補給中', '待機中'].filter((w) => text.includes(w))) assert.fail(`CONTEXT_MESSAGE_NAMES_STATE ${code}: ${word}`);
 }
-for (const code of TELEPORT_CONTEXT_REASONS.filter((c) => c !== 'RUNTIME_RESTARTED_RESULT_UNKNOWN'))
+for (const code of TELEPORT_CONTEXT_REASONS.filter((c) => !UNCERTAIN_REASONS.includes(c)))
   assert.match(teleportReasonMessage(code), /傳送/, `CONTEXT_MESSAGE_NOT_ABOUT_TELEPORT ${code}`);
-// The restart-unknown result must not tell the player the teleport failed or to resend blindly.
-const restartUnknown = teleportReasonMessage('RUNTIME_RESTARTED_RESULT_UNKNOWN');
-assert.match(restartUnknown, /無法確認/, 'RESTART_UNKNOWN_NOT_UNCERTAIN');
-assert.match(restartUnknown, /可能已到達/, 'RESTART_UNKNOWN_HIDES_MAY_HAVE_ARRIVED');
-assert.match(restartUnknown, /沒有扣費/, 'RESTART_UNKNOWN_NO_CHARGE');
-assert.match(restartUnknown, /先.*(查看|確認).*(所在|位置|地圖)/, 'RESTART_UNKNOWN_NO_CHECK_ADVICE');
-assert.notEqual(restartUnknown, TELEPORT_GENERIC_MESSAGE, 'RESTART_UNKNOWN_IS_GENERIC');
+// An unknown result must not tell the player the teleport failed, that nothing was charged, or to resend blindly. Native #77 (I-34)
+// saves the moved/paid state, so the Zeny may already be taken: say it may have been, and that the screen updates once it is known.
+for (const code of UNCERTAIN_REASONS) {
+  const unknownText = teleportReasonMessage(code);
+  assert.match(unknownText, /(無法|尚未)確認|確認中/, `UNKNOWN_NOT_UNCERTAIN ${code}`);
+  assert.match(unknownText, /可能已到達/, `UNKNOWN_HIDES_MAY_HAVE_ARRIVED ${code}`);
+  assert.doesNotMatch(unknownText, /沒有扣費|未扣費|不會扣費|沒有被扣|沒扣|不扣/, `UNKNOWN_PROMISES_NO_CHARGE ${code}: ${unknownText}`);
+  assert.match(unknownText, /可能已經扣費/, `UNKNOWN_HIDES_MAY_HAVE_CHARGED ${code}`);
+  assert.match(unknownText, /自動更新/, `UNKNOWN_NOT_CONFIRMED_BY_UPDATE ${code}`);
+  assert.match(unknownText, /先.*(查看|確認).*(所在|位置|地圖).*Zeny/, `UNKNOWN_NO_CHECK_ADVICE ${code}`);
+  assert.notEqual(unknownText, TELEPORT_GENERIC_MESSAGE, `UNKNOWN_IS_GENERIC ${code}`);
+}
 
 // 2. Unknown codes: generic text, never blank, never the raw code. Chinese text passes through. Prose is untouched.
 for (const unknown of ['SOME_NEW_TELEPORT_CODE', 'WORLD_MAP_TELEPORT_FUTURE_REASON', 'farm_future_reason', 'STALE_REV2']) {
@@ -108,14 +117,14 @@ for (const blank of [undefined, null, '', '  ']) assert.equal(teleportReasonMess
 assert.equal(teleportReasonMessage('伺服器尚未確認傳送，請查看角色目前地圖'), '伺服器尚未確認傳送，請查看角色目前地圖');
 assert.equal(teleportReasonMessage('Failed to fetch'), 'Failed to fetch'); // not a reason code: left to the caller
 
-// 3. The World Map notice path (app.js farmTargetBlockedMessage) uses the same table.
+// 3. The World Map notice path (app.js teleportBlockedMessage) uses the same table.
 const app = appSource;
 const start = app.indexOf('const farmTargetRouteBlockerMessages = {');
 const end = app.indexOf('function renderMapInfo(');
-assert.ok(start > 0 && end > start, 'APP_FUNCTION_NOT_FOUND farmTargetBlockedMessage');
+assert.ok(start > 0 && end > start, 'APP_FUNCTION_NOT_FOUND teleportBlockedMessage');
 const context = vm.createContext({ globalThis: {} });
-vm.runInContext(`${app.slice(start, end)}\nglobalThis.farmTargetBlockedMessage = farmTargetBlockedMessage;`, context);
-const notice = context.globalThis.farmTargetBlockedMessage;
+vm.runInContext(`${app.slice(start, end)}\nglobalThis.teleportBlockedMessage = teleportBlockedMessage;`, context);
+const notice = context.globalThis.teleportBlockedMessage;
 // Existing route-blocker texts win and stay unchanged.
 assert.equal(notice('farm_map_not_released'), '此地圖尚未開放自動掛機');
 // Before the module is loaded nothing may throw.
@@ -144,6 +153,40 @@ for (const code of [...TELEPORT_REASONS, ...TELEPORT_CONTEXT_REASONS]) {
     assert.notEqual(text, '伺服器操作失敗', `PRESS_TEXT_GENERIC ${code}`);
 }
 assert.ok(!/[A-Z]{3,}_[A-Z_]+/.test(pressText(new Error('SOME_NEW_TELEPORT_CODE'))), 'PRESS_UNKNOWN_LEAKS_CODE');
+
+// 3c. The hunt Start/Stop buttons (syncAutomationControls -> farmTargetBlockedMessage) share the route-blocker table with the World
+// Map but are not a teleport: a blocker code shows W2's plain text (StateDelta.knownReasonText), never "傳送沒有完成".
+const buttonContext = vm.createContext({ globalThis: { teleportReasonMessage, teleportCodeMessage: teleportModule.teleportCodeMessage }, StateDelta: stateDeltaContext.StateDelta });
+vm.runInContext(`${app.slice(start, end)}
+globalThis.farmTargetBlockedMessage = farmTargetBlockedMessage;`, buttonContext);
+const buttonText = buttonContext.globalThis.farmTargetBlockedMessage;
+// web-canary.mjs actionBlockers + the other plain-text blockers the controller can carry.
+const BUTTON_BLOCKERS = ['farm_target_unresolved', 'not_resident', 'nothing_to_stop', 'task_already_active', 'agent_quarantined',
+  'rollout_not_allowlisted', 'invalid_transition', 'ownership_conflict', 'already_owned', 'active_client', 'active_openkore', 'agent_not_owner'];
+for (const code of BUTTON_BLOCKERS) {
+  const text = buttonText(code);
+  const w2 = stateDeltaContext.StateDelta.knownReasonText(code);
+  assert.notEqual(w2, undefined, `BUTTON_BLOCKER_NOT_IN_W2_TABLE ${code}`);
+  assert.equal(text, w2, `BUTTON_TEXT_NOT_W2 ${code}: ${text}`);
+  assert.ok(!/傳送/.test(text), `BUTTON_TEXT_SAYS_TELEPORT ${code}: ${text}`);
+}
+// The real syncAutomationControls with the same message hook: title and notice carry the plain blocker text.
+const nodes = {};
+const query = (selector) => (nodes[selector] ??= { disabled: false, title: '', textContent: '' });
+stateDeltaContext.StateDelta.syncAutomationControls({
+  ownership: { charId: 1, actions: { startFarm: false, stopFarm: false }, actionBlockers: { startFarm: 'not_resident', stopFarm: 'nothing_to_stop' } },
+  character: { charId: 1 }, derived: { runtimePhase: 'IDLE' }, running: false,
+}, { query, taskInProgress: () => false, message: buttonText, rejected: false });
+assert.equal(nodes['#start'].title, '角色目前不在線上，請稍後再試', 'START_TITLE_NOT_W2');
+assert.equal(nodes['#automationNotice'].textContent, '角色目前不在線上，請稍後再試', 'NOTICE_NOT_W2');
+assert.equal(nodes['#stop'].title, '目前沒有進行中的掛機。', 'STOP_TITLE_NOT_W2');
+// A teleport-only code keeps its teleport wording on the button; a code nobody words is not called a teleport.
+assert.equal(buttonText('WORLD_MAP_TELEPORT_PREPARE_REFUSED'), SERVICE_ENTRY_MESSAGES.WORLD_MAP_TELEPORT_PREPARE_REFUSED, 'BUTTON_TELEPORT_CODE_NOT_MAPPED');
+assert.ok(!buttonText('SOME_NEW_BLOCKER').includes('傳送'), 'BUTTON_UNKNOWN_SAYS_TELEPORT');
+// Wiring: the buttons keep the button function, the teleport paths use the teleport function.
+assert.match(app, /message: farmTargetBlockedMessage, rejected:/, 'BUTTONS_NOT_USING_BUTTON_MESSAGE');
+assert.match(app, /showWorldMapNotice\(teleportBlockedMessage\(error\?\.message \?\? '傳送未完成'\)\)/, 'TELEPORT_FAILURE_NOT_USING_TELEPORT_MESSAGE');
+assert.match(app, /String\(teleportBlockedMessage\(error\?\.message\) \?\? ''\)\.trim\(\)/, 'REFUSAL_TEXT_NOT_USING_TELEPORT_MESSAGE');
 
 // 4. The module is loaded by the page and installs the hook that app.js reads.
 const html = readFileSync(join(root, 'ops/ro-stack/dashboard/index.html'), 'utf8');
