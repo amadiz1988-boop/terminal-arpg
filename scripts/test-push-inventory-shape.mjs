@@ -78,7 +78,7 @@ function dashboard(frame) {
     constant(source, 'equipSlots'),
     'const noviceOnlyEquipmentIds = new Set([1243,2112,2352,2414,2510,5055]);',
     'const noviceEquipmentJobIds = new Set([0,23,4190]);',
-    actual(source, 'pushedItemCatalog', true),
+    actual(source, 'inventoryItemFacts'),
     ...['indexedCatalogEntry', 'catalogEntry', 'equipmentRestriction', 'serverAgentInventoryItems', 'equipmentSlot', 'mergeLiveInventory',
       'liveEquipment', 'findInventoryEntry', 'currentCharacterLiveSnapshot', 'queueItemAction',
       'parseOwnershipCommandRow', 'readOwnershipCommand', 'getOwnershipCommandView', 'ownershipCommandReadback', 'buildAgentCommandInsertSql',

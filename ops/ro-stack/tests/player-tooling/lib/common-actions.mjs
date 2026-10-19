@@ -67,10 +67,11 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
   const screenDeclarations = [...stateDeclarations, 'ObservationInterest', 'currentWebInterest', 'refresh', 'refreshOnce',
     'applyStateBody', 'taskInProgress', 'duration', 'optimisticItemActions', 'setInventory'];
   // G8L-211: waitForState is gone; the one-shot authoritative read is refreshOnce(full). Its request arguments come from the
-  // current source (`full`, `interest`, `latencyTrace` are the caller's locals, bound here) and its response goes through the
+  // current source (`full`, `interest`, `latencyTrace`, `entry` are the caller's locals, bound here; entry=false: not the
+  // P-INVHYDRATE entry hydrate) and its response goes through the
   // real applyStateBody, so every screen projection below runs the client's own merge and render path.
   const fullStateRequest = (action, name, { extra = {}, real = [], selectors = {}, checks = [], declarations = [] } = {}) => {
-    const bindings = { ...stateScreenBindings({ real }), full: true, interest: 'INVENTORY_PAGE', latencyTrace: null };
+    const bindings = { ...stateScreenBindings({ real }), full: true, interest: 'INVENTORY_PAGE', latencyTrace: null, entry: false };
     Object.assign(bindings.selectors, selectors);
     return { actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name, bindings,
       declarations: [...screenDeclarations, ...declarations],

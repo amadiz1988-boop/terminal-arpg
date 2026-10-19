@@ -22,7 +22,9 @@ function between(start, end) {
 class HttpError extends Error {
   constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
 }
-export function fixture({ failInsert = false, pending = false, notify = () => {}, settle = true, native } = {}) {
+// statAdmission 'domain' mirrors N-STAT (#81): a stat point is admitted by the stat domain key, revision stays and
+// resulting_revision is the current one. 'revision' mirrors the old Native: whole-row CAS and revision+1.
+export function fixture({ failInsert = false, pending = false, notify = () => {}, settle = true, native, statAdmission = 'domain' } = {}) {
   const db = { revision: 0, rows: new Map(), wakes: 0, inserts: 0, stale: 0, failInsert, pending, settle, pushed: new Set() };
   const read = async (_account, _char, id) => {
     if (!db.rows.has(id)) throw new HttpError(404, 'command_not_found');
@@ -61,7 +63,8 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
       return read(account, charId, id);
     }
     if (row.status === 'QUEUED' && db.settle) {
-      if (row.expectedRevision !== db.revision) { row.status = 'REJECTED'; row.reason = 'stale_revision'; db.stale++; }
+      if (statAdmission === 'domain') { row.status = 'CONFIRMED'; row.resultingRevision = db.revision; }
+      else if (row.expectedRevision !== db.revision) { row.status = 'REJECTED'; row.reason = 'stale_revision'; db.stale++; }
       else { row.status = 'CONFIRMED'; row.resultingRevision = ++db.revision; }
     }
     return read(account, charId, id);
@@ -140,21 +143,46 @@ test('actual dashboard INSERT notifies once, failed INSERT does not notify', asy
   assert.equal(failed.db.pushed.size, 0);
 });
 
-test('100 concurrent stat requests use sequential revisions without stale_revision', async () => {
+test('100 concurrent stat requests all CONFIRMED without stale_revision (new and old Native)', async () => {
+  for (const [statAdmission, revision] of [['domain', 0], ['revision', 100]]) {
+    const f = fixture({ statAdmission });
+    const results = await Promise.all(Array.from({ length: 100 }, () => f.queue(account, 'str')));
+    assert.equal(results.filter(r => r.command.status === 'CONFIRMED').length, 100, statAdmission);
+    assert.equal(f.db.revision, revision, statAdmission);
+    assert.equal(f.db.stale, 0, statAdmission);
+  }
+});
+
+test('P-STAT-0 N-STAT: ten stat points at the same revision are all CONFIRMED with that revision', async () => {
   const f = fixture();
-  const results = await Promise.all(Array.from({ length: 100 }, () => f.queue(account, 'str')));
-  assert.equal(results.filter(r => r.command.status === 'CONFIRMED').length, 100);
-  assert.equal(f.db.revision, 100);
+  const results = [];
+  for (let i = 0; i < 10; i++) results.push(await f.queue(account, 'str'));
+  assert.deepEqual(results.map(r => [r.command.status, r.command.expectedRevision, r.command.resultingRevision]),
+    Array.from({ length: 10 }, () => ['CONFIRMED', 0, 0]));
+  assert.equal(f.db.inserts, 10);
   assert.equal(f.db.stale, 0);
 });
 
+test('P-STAT-0 N-STAT: an equip that moves revision after the stat point was queued does not make it stale', async () => {
+  // Native N8: the revision CAS of another domain (equip, move) commits between this INSERT and its pickup.
+  for (const [statAdmission, status] of [['domain', 'CONFIRMED'], ['revision', 'REJECTED']]) {
+    const f = fixture({ statAdmission, notify: () => { f.db.revision++; } }); // the wake fires after the INSERT
+    const result = await f.queue(account, 'str');
+    assert.equal(result.command.status, status, statAdmission);
+    assert.equal(result.command.expectedRevision, 0, statAdmission);
+    assert.equal(f.db.stale, statAdmission === 'domain' ? 0 : 1, statAdmission);
+  }
+});
+
 test('stat replay validates original payload and does not allocate twice', async () => {
-  const f = fixture(), commandId = randomUUID();
-  await f.queue(account, 'str', { commandId });
-  await f.queue(account, 'str', { commandId });
-  assert.equal(f.db.inserts, 1);
-  assert.equal(f.db.revision, 1);
-  await assert.rejects(f.queue(account, 'agi', { commandId }), /idempotency_conflict/);
+  for (const [statAdmission, revision] of [['domain', 0], ['revision', 1]]) {
+    const f = fixture({ statAdmission }), commandId = randomUUID();
+    await f.queue(account, 'str', { commandId });
+    await f.queue(account, 'str', { commandId });
+    assert.equal(f.db.inserts, 1);
+    assert.equal(f.db.revision, revision);
+    await assert.rejects(f.queue(account, 'agi', { commandId }), /idempotency_conflict/);
+  }
 });
 
 test('pending timeout prevents another INSERT; terminal rejection releases lock', async () => {

@@ -14,20 +14,30 @@
     [16, 'armor'], [32, 'leftHand'], [64, 'shoes'], [128, 'accessoryLeft'],
   ];
   const equipSlotOf = mask => equipSlotBits.find(([bit]) => (Number(mask) & bit) !== 0)?.[1] ?? 'unknown';
-  // catalog: {category, equipTarget} from the item catalog (server only); the browser keeps what /api/state gave.
+  // catalog: item facts {category, name, aegisName, equipTarget, slotCount, equipLocations} (dashboard inventoryItemFacts):
+  // the server read model passes them; a pushed browser slot carries them itself (P-INVHYDRATE, the stream broker adds them).
   // equipTarget is the catalog equip mask, else the worn mask (as serverAgentInventoryItems).
-  function nativeSlot(item, generation, catalog) {
+  function nativeSlot(item, generation, catalog = item.category === undefined ? undefined : item) {
     const equipMask = Number(item.eq ?? 0);
     const out = {...item, inventoryIndex: item.i ?? item.inventoryIndex, itemId: item.id ?? item.itemId,
       amount: item.n ?? item.amount, inventoryGeneration: generation, equipped: equipMask !== 0, equipMask,
       refine: Number(item.rf ?? 0), cardIds: Array.isArray(item.c) ? item.c.map(Number) : []};
     if (catalog) Object.assign(out, {category: catalog.category, equipTarget: Number(catalog.equipTarget ?? equipMask),
-      usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'});
+      usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'},
+      Object.fromEntries(['name', 'aegisName', 'slotCount', 'equipLocations'].filter(key => catalog[key] !== undefined).map(key => [key, catalog[key]])));
     return out;
   }
   // Catalog facts of an item id seen in an /api/state body; a full's d:[] empties the bag, so later slots take them from here.
   const catalogKeys = ['category', 'name', 'aegisName', 'usable', 'equippable', 'mergeable', 'equipTarget', 'slots'];
   const itemCatalog = new Map();
+  // G8L-211 P-INVHYDRATE: item facts pushed as `itemfacts` events (each id once per connection, ahead of the frame using it) = the catalog of a Native slot; capped like the server's record (oldest out).
+  const ITEM_FACTS_CAP = 4096, itemFacts = new Map();
+  function rememberItemFacts(items) {
+    const ids = new Set(items.map(facts => Number(facts?.id)).filter(Number.isFinite));
+    for (const facts of items) if (ids.has(Number(facts?.id)) && typeof facts.category === 'string') { itemFacts.delete(Number(facts.id)); itemFacts.set(Number(facts.id), facts); }
+    for (const id of itemFacts.keys()) { if (itemFacts.size <= ITEM_FACTS_CAP) break; itemFacts.delete(id); }
+    return ids;
+  }
   const nativeSlotKeys = ['i', 'id', 'n', 'eq', 'rf', 'at', 'b', 'c', 'o'];
   const withoutNativeSlot = item => Object.fromEntries(Object.entries(item).filter(([key]) => !nativeSlotKeys.includes(key)));
   // equip:[[pos,nameid,refine],...] -> equipment entries; the bag slot worn at exactly pos lends its identity.
@@ -127,7 +137,7 @@
         itemCatalog.set(Number(item.itemId), Object.fromEntries(catalogKeys.filter(key => item[key] !== undefined).map(key => [key, item[key]])));
       const slots = new Map(full ? [] : old);
       for (const item of f.inv.d) {
-        const slot = nativeSlot(item, f.inv.gen), index = slot.inventoryIndex;
+        const slot = nativeSlot(item, f.inv.gen, itemFacts.get(Number(item.id ?? item.itemId))), index = slot.inventoryIndex;
         if (slot.amount === 0) slots.delete(index);
         else slots.set(index, { ...itemCatalog.get(Number(slot.itemId)), ...(old.get(index)?.itemId === slot.itemId ? withoutNativeSlot(old.get(index)) : {}), ...slot });
       }
@@ -356,6 +366,16 @@
           return 'gone';
         }
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
+        // Item facts belong to item ids: no seq, no gap. Shown slots lacking them (re-sent after a dropped frame) get them now.
+        if (type === 'itemfacts') {
+          if (!Array.isArray(data.items)) return 'ignored';
+          const ids = rememberItemFacts(data.items), shown = hot?.inventory;
+          const bare = item => ids.has(Number(item.itemId)) && item.category === undefined;
+          if (!shown?.some(bare)) return 'facts';
+          const inventory = shown.map(item => bare(item) ? { ...item, ...nativeSlot(item, item.inventoryGeneration, itemFacts.get(Number(item.itemId))) } : item);
+          const partial = { character: { charId: cid }, derived: { inventory }, inventory, partial: true };
+          remember(partial); apply(partial, { type, seq: last }); return 'facts';
+        }
         if (gone) {
           // Logout: Native closes with the final PHASE (r=RELEASED, resident:false) as the next seq after gone NOT_RESIDENT.
           // It is applied and the character stays offline; anything else waits for the full Native sends once resident.
