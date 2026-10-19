@@ -60,9 +60,9 @@ const isFull = frame => /(^|\n)event: full\n/.test(frame);
 // A viewer on a scripted response: write() answers `accept`, the test fires 'drain' itself.
 function unit({ brokerOptions = {} } = {}) {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
-  const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null };
+  const state = { accept: false, drain: null, mirrorReads: 0, noMirror: false, terminal: null };
+  const relay = { mirror: () => { state.mirrorReads += 1; return state.noMirror ? null : mirror; }, healthy: true, terminal: () => state.terminal, subscribe() {}, unsubscribe() {}, requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null };
   const writes = [], logs = [];
-  const state = { accept: false, drain: null };
   const response = { writeHead() {}, write: (frame) => { writes.push(frame); return state.accept; }, once: (type, fn) => { if (type === 'drain') state.drain = fn; }, end() {}, writableEnded: false };
   const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000, log: line => logs.push(line), ...brokerOptions });
   broker.applySettings({ delta: true });
@@ -197,6 +197,26 @@ test('a viewer closed during the backoff gets no late full', async () => {
   assert.ok(u.viewer.backoff, 'a backoff timer is pending');
   u.broker.close(u.viewer);
   u.state.accept = true;
+  const reads = u.state.mirrorReads;
   await quiet(120);
   assert.equal(u.fullWrites(), 1, 'only the connect full');
+  assert.equal(u.state.mirrorReads, reads, 'and the timer did not even run: the close cleared it');
+});
+
+test('a full sent for another reason (map change) is the baseline for earlier drops: the next drain owes nothing', () => {
+  const u = unit();
+  u.viewer.lost = true; u.viewer.congested = false; // a drop recorded earlier, the socket is writable again
+  u.state.accept = true;
+  u.broker.hotFull(u.viewer, u.mirror, 'map');
+  assert.equal(u.viewer.lost, false, 'the full carried everything dropped before it');
+});
+
+test('a gone viewer that lost frames gets the terminal frame on drain, not a full', () => {
+  const u = unit();
+  u.viewer.gone = true; u.state.noMirror = true;
+  u.state.terminal = { type: 'gone', cid: CID, epoch: 'e1', seq: 101, ts: 1, reason: 'logout' };
+  u.delta(101); // dropped while congested
+  u.state.accept = true; u.state.drain();
+  assert.equal(u.fullWrites(), 1, 'no new full');
+  assert.equal(/event: gone/.test(u.writes.at(-1)), true, 'the terminal gone frame');
 });
