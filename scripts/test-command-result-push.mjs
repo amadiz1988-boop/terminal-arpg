@@ -470,11 +470,12 @@ test('commandOutcome：五種分類與等級（§1.1、§1.4）', () => {
 });
 
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; } }
+// G8L-211 P-ASYNC-Q: the stat handler no longer waits, so the row it classifies is the one the accept returned: a fresh
+// QUEUED view, or the stored row of a resend (the W2 admission read), which may already be terminal.
 function statQueue(result) {
   return stat.createServerAgentStatQueue({HttpError, baseStats: new Set(['str']), commandIdPattern: /^[0-9a-f-]{36}$/,
-    withStatCommandLock: (_id, fn) => fn(), getOwnershipCommand: async () => { throw new HttpError(404, 'command_not_found'); },
-    sql: async () => '', readAgentStateRow: async () => ({revision: 3}), queueOwnershipCommand: async (_a, _c, body) => ({commandId: body.commandId}),
-    waitForResetCommand: async (_a, _c, id) => ({commandId: id, ...result}), readConfirmedStatState: null});
+    STATE_REVISION: Symbol('push-mirror.revision'),
+    queueOwnershipCommand: async (_a, _c, body) => ({commandId: body.commandId, ...result})});
 }
 test('L5：配點結果是 UNKNOWN_CLOSED 時回 outcome UNKNOWN_CLOSED，不當一般的被拒', async () => {
   const closed = await statQueue({status: 'CANCELLED', reasonCode: 'AGENT_QUARANTINED_RESULT_UNKNOWN'})({characterId: 7}, 'str', {commandId: ID(30)});
@@ -486,4 +487,6 @@ test('L5：配點結果是 UNKNOWN_CLOSED 時回 outcome UNKNOWN_CLOSED，不當
   assert.equal(rejected.outcome, 'REJECTED'); assert.equal(rejected.rejected, true); assert.equal(rejected.reason, 'insufficient_points');
   const confirmed = await statQueue({status: 'CONFIRMED', reasonCode: null})({characterId: 7}, 'str', {commandId: ID(32)});
   assert.equal(confirmed.outcome, 'CONFIRMED'); assert.equal(confirmed.accepted, true); assert.equal(confirmed.rejected, false);
+  const queued = await statQueue({status: 'QUEUED', reasonCode: null})({characterId: 7}, 'str', {commandId: ID(33)});
+  assert.equal(queued.outcome, 'PENDING'); assert.equal(queued.accepted, true); assert.equal(queued.rejected, false);
 });
