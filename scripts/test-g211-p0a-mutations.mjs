@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SSE = 'ops/ro-stack/state-sse.mjs', DELTA = 'ops/ro-stack/dashboard/state-delta.js', APP = 'ops/ro-stack/dashboard/app.js', PUSH = 'ops/ro-stack/dashboard/service-push.mjs';
 const LIMIT = 'scripts/test-g211-viewer-limit.mjs', CONVERGE = 'scripts/test-g211-reconnect-converge.mjs', STORM = 'scripts/test-g211-full-storm.mjs';
 const MUTANTS = [
-  ['m1 over the cap: no close', SSE, `      this.close(viewer);\n      return false;\n    }\n    let accepted;`, `      return false;\n    }\n    let accepted;`, [LIMIT]],
+  ['m1 over the cap: no close', SSE, `      this.abandon(viewer);\n      return false;\n    }\n    let accepted;`, `      return false;\n    }\n    let accepted;`, [LIMIT]],
   ['m2 drain re-sends a full again', SSE, `        viewer.stalledAt = null;\n`, `        viewer.stalledAt = null;\n        if (!viewer.closed && this.relay.mirror(viewer.characterId)) this.hotFull(viewer, this.relay.mirror(viewer.characterId), 'drain');\n`, [LIMIT, STORM]],
   ['m3 cap boundary > becomes >=', SSE, `if (pending + bytes > this.maximumViewerBufferBytes)`, `if (pending + bytes >= this.maximumViewerBufferBytes)`, [LIMIT]],
   ['m4 frames dropped while waiting for drain', SSE, `    let accepted;\n    try { accepted = response.write(frame); }`, `    if (viewer.stalledAt !== null) return false;\n    let accepted;\n    try { accepted = response.write(frame); }`, [LIMIT, 'scripts/test-state-sse-command-replay.mjs']],
@@ -41,6 +41,8 @@ const run = (tests) => spawnSync(process.execPath, ['--max-old-space-size=2048',
   { cwd: root, env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=2048' }, encoding: 'utf8', timeout: 300_000 });
 const originals = new Map();
 let survived = 0, ran = 0;
+for (const [name, rel, find] of MUTANTS) // every anchor must still match exactly once before anything is mutated
+  if (readFileSync(join(root, rel), 'utf8').split(find).length !== 2) throw new Error(`mutation anchor not unique: ${name}`);
 const all = [...new Set(MUTANTS.flatMap((m) => m[4]))];
 const baseline = run(all);
 console.log(`baseline (unmutated, ${all.length} files) ${baseline.status === 0 ? 'PASS' : 'FAIL'}`);
