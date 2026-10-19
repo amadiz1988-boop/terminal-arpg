@@ -398,3 +398,17 @@ test('retired combat rollout has no HTTP transport or timed reconnect path', () 
   assert.equal(b.sources.length, count, 'page show retains the shared stream without legacy recovery');
   assert.deepEqual(b.stateRequests, []);
 });
+// G8L-211 P0 W-P0a (PLAN §1.2, T-F011-4): a 429 (account / global viewer limit) carries Retry-After like a 503; the page waits at
+// least that long before the next connect instead of reconnecting at once.
+test('a 429 refusal waits for its Retry-After before the next connect (503 already did)', async () => {
+  for (const status of [429, 503]) {
+    const b = browser();
+    const count = b.sources.length;
+    b.source.onerror({ status, retryAfterMs: 5_000 });
+    assert.equal(b.c.inspect().locked, true);
+    await b.advance(4_999);
+    assert.equal(b.sources.length, count, `${status}: no connect before Retry-After`);
+    await b.advance(2_501); // floor 5 s plus at most 50 % jitter
+    assert.equal(b.sources.length, count + 1, `${status}: one connect after Retry-After`);
+  }
+});
