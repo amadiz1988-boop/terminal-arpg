@@ -64,6 +64,7 @@ export class StateSseBroker {
     this.lastCheckAt = 0;
     this.reportedMisses = new Map();
     this.safetyPending = new Map(); // characterId -> mismatch against a just-written DB row, confirmed next tick (0 SQL)
+    this.safetySuspect = new Map(); // characterId -> held mismatch whose mirror never moved, decided by the next regular safety read (<= 1 per pushed character)
     this.safetyBudget = Math.max(1, Math.floor(Number(safetyBudget) || 25)); // characters compared per safety tick
     this.safetyCursor = 0;
     relay?.onEvent((event) => this.publish(event));
@@ -382,7 +383,7 @@ export class StateSseBroker {
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
       this.reportedMisses.delete(viewer.characterId);
-      this.safetyPending.delete(viewer.characterId);
+      this.safetyPending.delete(viewer.characterId); this.safetySuspect.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
       const wakeState = this.wakeReads.get(viewer.characterId);
       if (wakeState && !wakeState.running) { clearTimeout(wakeState.timer); this.wakeReads.delete(viewer.characterId); }
@@ -396,7 +397,7 @@ export class StateSseBroker {
     this.timer = this.heartbeatTimer = null;
     this.fingerprints.clear();
     this.reportedMisses.clear();
-    this.safetyPending.clear();
+    this.safetyPending.clear(); this.safetySuspect.clear();
   }
 
   // Runs only while at least one stream is connected.
