@@ -482,9 +482,14 @@ export class PaNotifyRelay {
     if (event.t === 'full') {
       // A full older than what the mirror already applied (same epoch) is stale.
       if (channel.epoch === event.epoch && (event.seq < channel.seq || (channel.gone && event.seq === channel.seq))) { this.metrics.dropped += 1; return; }
+      // Native puts the slot list only in a fresh-baseline full (SUB, SNAP, epoch, after gone: d:[], then the slot records
+      // as deltas). A map-change full (r=MAP: warp, teleport, respawn) carries inv {gen,n} without d: the viewer already
+      // holds the bag (Native inventory_feed / set_resync_handler). Same epoch and a mirror in step keep their slots.
+      const slots = channel.epoch === event.epoch && !channel.awaitingFull && Array.isArray(channel.f?.inv?.d) ? channel.f.inv.d : null;
       channel.epoch = event.epoch;
       channel.seq = event.seq;
       channel.f = { ...event.f };
+      if (slots && isObject(event.f.inv) && !('d' in event.f.inv)) channel.f.inv = { ...event.f.inv, d: slots };
       this.releasedPositions.delete(channel.cid);
       channel.awaitingFull = false;
       channel.gone = false;
@@ -493,7 +498,8 @@ export class PaNotifyRelay {
       channel.changedAt = Object.fromEntries(Object.keys(event.f).map(key => [key, now]));
       channel.sentAt = Object.fromEntries(Object.keys(event.f).map(key => [key, sent]));
       channel.ring = [];
-      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt });
+      // Viewers get the full as Native sent it (their client keeps its bag the same way); only the mirror holds the kept slots.
+      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: event.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt });
       return;
     }
     if (channel.gone) {
