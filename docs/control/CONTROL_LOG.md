@@ -1,3 +1,7 @@
+## 2026-10-20 04:56:10 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #256 @ 28e2fb62d1df05d0ccfbda6ebc90865ad7ffdeb9
+
+#256 道具欄空白（entry hydrate＋itemfacts）。drain 以 #288 為準；itemfacts 有界、去重、0 SQL、無新增真相來源。審查 review-final 0 blocker（PR 內文 major 已更新）；1817/0、localci 全綠；r8 整組可上線。納入 W2 Web 整組 D2，尚未部署。
+
 ## 2026-10-20 04:15:51 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #288 MERGED → e4a9bae1fff1238d812b1d2a92c045a44229fabc
 
 head afc6a8fc317f6bffd60d50acb6a58aaf7c53b083（--match-head-commit）。
