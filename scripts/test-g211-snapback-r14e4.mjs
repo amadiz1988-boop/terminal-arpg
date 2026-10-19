@@ -9,6 +9,7 @@ const app = process.env.G211_APP_REF
   ? execFileSync('git', ['show', `${process.env.G211_APP_REF}:ops/ro-stack/dashboard/app.js`], {encoding: 'utf8', windowsHide: true})
   : readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const delta = readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8');
+const deltaView = readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8');
 const slice = (from, to) => {
   const start = app.indexOf(from), end = app.indexOf(to, start + from.length);
   assert.ok(start >= 0 && end > start, from);
@@ -58,6 +59,7 @@ function fixture() {
     nodeInventoryIdentity: () => assert.fail('item handler crossed the loading gate'),
   });
   vm.runInContext(delta, c);
+  vm.runInContext(deltaView, c);
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'bag-token');
   // Load the actual renderer and loading transition when present, so the same tests run on the parent.
   vm.runInContext(slice('function renderInventoryList(', 'const questStatusNames'), c);

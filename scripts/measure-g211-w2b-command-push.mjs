@@ -17,7 +17,7 @@ const ROUNDS = Number(args[args.indexOf('--rounds') + 1]) > 0 ? Number(args[args
 const CID = 7, AID = 8;
 const vmContext = { setTimeout, clearTimeout, AbortController };
 vmContext.globalThis = vmContext;
-for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order
+for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order
   runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8'), vmContext);
 const SD = vmContext.StateDelta;
 globalThis.StateDelta = SD; // consumer modules read globalThis.StateDelta.commands

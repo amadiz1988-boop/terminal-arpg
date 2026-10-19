@@ -277,7 +277,7 @@ test('B92 actual item action sends one POST on 409, no GET/refresh/resend, then 
   for (const [payload, expected] of [[{admission: 'refused', code: 'revision_conflict', error: 'stale'}, 'REJECTED'], [{code: 'revision_conflict', error: 'stale'}, undefined]]) {
     const real = vm.createContext({console, Map, Set, Promise, Object, Number, Boolean, String, JSON, Math, Array, Error, AbortController, setTimeout, clearTimeout, performance});
     real.globalThis = real;
-    for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), real);
+    for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), real);
     vm.runInContext(appFunction('deliverAppCommand') + appFunction('rejectAppCommand'), real);
     const calls = [], notices = [];
     const context = {action: 'use', trackedIdentity: {binId: 1, itemKey: 'slot', inventoryIndex: 4}, identity: {binId: 1, itemKey: 'slot', inventoryIndex: 4},

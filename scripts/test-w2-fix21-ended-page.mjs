@@ -11,7 +11,7 @@ const dash = (name) => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`,
 const context = { setTimeout, clearTimeout, AbortController, console };
 context.globalThis = context;
 // STATE_DELTA=<copy of state-delta.js>: the mutation runner points the test at a mutant (the worktree stays untouched)
-for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(file === 'state-delta.js' && process.env.STATE_DELTA ? readFileSync(process.env.STATE_DELTA, 'utf8') : dash(file), context);
+for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(file === 'state-delta.js' && process.env.STATE_DELTA ? readFileSync(process.env.STATE_DELTA, 'utf8') : dash(file), context);
 const app = (process.env.APP ? readFileSync(process.env.APP, 'utf8') : dash('app.js')).replaceAll('\r\n', '\n');
 function seam(start, end) {
   const a = app.indexOf(start), b = app.indexOf(end, a + start.length);

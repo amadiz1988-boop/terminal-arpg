@@ -17,7 +17,7 @@ const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, dash), 'utf8');
 const ctx = { setTimeout, clearTimeout, AbortController };
 ctx.globalThis = ctx;
-for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(read(file), ctx);
+for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(read(file), ctx);
 const D = ctx.StateDelta;
 const app = read('app.js');
 const CHECKING = '結果確認中';

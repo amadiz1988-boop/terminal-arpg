@@ -14,6 +14,7 @@ import vm from 'node:vm';
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
 vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
+vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), deltaContext);
 const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL(process.env.G211_INDEX ?? '../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
 const slice = (from, to) => {

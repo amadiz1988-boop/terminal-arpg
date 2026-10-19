@@ -11,6 +11,7 @@ import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 const context = { setTimeout, clearTimeout };
 vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), context);
 const { createDeltaClient, createStreamSession } = context.StateDelta;
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const frames = (r, type) => r.writes.filter(x => x.includes('event: ' + type + '\n')).map(x => JSON.parse(x.split('\n').find(l => l.startsWith('data: ')).slice(6)));

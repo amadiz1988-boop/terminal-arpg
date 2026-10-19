@@ -40,6 +40,7 @@ function browser(initialInterest = 'combat') {
     $: () => ({ textContent: '', classList: { contains: () => false, toggle() {} } }),
   });
   vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), c);
+  vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), c);
   vm.runInContext(read('ops/ro-stack/dashboard/command-tracking.js'), c);
   const realStateEventSource = c.StateDelta.StateEventSource;
   c.StateDelta.StateEventSource = Source;

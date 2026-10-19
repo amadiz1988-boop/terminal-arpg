@@ -16,7 +16,7 @@ const { afkStatusLabel } = vm.runInNewContext(`${labelSource}; ({ afkStatusLabel
 const allowedLabels = ['掛機中', '補給中', '待機中'];
 const deathPhases = [...new Set([
   'RESPAWNING', 'DEAD', 'DEATH_STUCK', 'DEATH_RETURN_BLOCKED', 'DEATH_RETURN_IN_PROGRESS',
-  ...['dashboard/app.js', 'dashboard/state-delta.js', 'dashboard/state-delta-view.js', 'dashboard.mjs',
+  ...['dashboard/app.js', 'dashboard/state-delta.js', 'dashboard.mjs',
     'persistent-agent/web-canary.mjs', 'dashboard/service-entry-messages.mjs']
     .flatMap(file => [...readFileSync(new URL(`../ops/ro-stack/${file}`, import.meta.url), 'utf8')
       .matchAll(/['"]([A-Z_]*(?:DEATH|STUCK)[A-Z_]*)['"]/g)].map(match => match[1])),

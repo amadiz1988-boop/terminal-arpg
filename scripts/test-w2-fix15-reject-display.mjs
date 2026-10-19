@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 const dash = (name) => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
 const context = { setTimeout, clearTimeout, AbortController, console };
 context.globalThis = context;
-for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(dash(file), context);
+for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(dash(file), context);
 const app = dash('app.js').replaceAll('\r\n', '\n');
 const a = app.indexOf('function rejectAppCommand('), b = app.indexOf('async function waitAppCommandAcrossPages(');
 assert.ok(a >= 0 && b > a, 'production seam: rejectAppCommand');
