@@ -197,7 +197,7 @@ test('Q5 an id stored by another character is 409; a missing or unhealthy mirror
   assert.equal(h.push.has(7, id), false, 'the losing observation is not kept');
   for (const harness of [qoc({ db: memoryDb({ state: false }) }), qoc({ healthy: false })]) {
     await assert.rejects(harness.accept(account, equipBody({ expectedRevision: harness.STATE_REVISION }), equipPayload),
-      (error) => error.statusCode === 503 && error.message === 'agent_status_unavailable' && error.admission === 'refused');
+      (error) => error.statusCode === 503 && error.message === '系統狀態暫時無法讀取，已停止操作以保護角色' && error.admission === 'refused');
     assert.equal(harness.db.calls.length, 0);
     assert.equal(harness.spies.wakes, 0);
   }
@@ -248,7 +248,7 @@ test('Q9 the relay generation is checked again right before the INSERT: a new ep
   let reads = 0;
   h.relay.mirror = (cid) => { const m = first(cid); reads += 1; return reads === 1 ? m : { ...m, epoch: 'e2' }; };
   await assert.rejects(h.accept(account, equipBody({ expectedRevision: h.STATE_REVISION }), equipPayload),
-    (error) => error.statusCode === 503 && error.message === 'agent_status_unavailable' && error.admission === 'refused');
+    (error) => error.statusCode === 503 && error.message === '系統狀態暫時無法讀取，已停止操作以保護角色' && error.admission === 'refused');
   assert.equal(db.rows.size, 0);
   assert.equal(db.calls.length, 0);
   assert.equal(h.spies.wakes, 0);

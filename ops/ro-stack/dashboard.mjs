@@ -4264,7 +4264,7 @@ async function queueOwnershipCommand(
   const expectedRevision = stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
   // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
   if (stateRevision && (!mirror || mirror.f?.rev == null))
-    throw new HttpError(503, 'agent_status_unavailable', 0, '', 'refused');
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
     throw new HttpError(422, 'stale_revision', 0, '', 'refused');
   const commandId = String(body.commandId ?? randomUUID()).toLowerCase();
@@ -4599,7 +4599,7 @@ async function queueOwnershipCommand(
   // G8L-211 P-ASYNC-Q: the mirror revision is only good for the relay generation it came from. Every await above is
   // behind us, so check that generation once more; a new epoch is refused before anything is written.
   if (stateRevision && (!stateSseBroker.relay?.healthy || stateSseBroker.relay.mirror(charId)?.epoch !== mirror.epoch))
-    throw new HttpError(503, 'agent_status_unavailable', 0, '', 'refused');
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
