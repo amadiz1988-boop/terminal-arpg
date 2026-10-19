@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SSE = 'ops/ro-stack/state-sse.mjs', DELTA = 'ops/ro-stack/dashboard/state-delta.js', APP = 'ops/ro-stack/dashboard/app.js', PUSH = 'ops/ro-stack/dashboard/service-push.mjs';
 const LIMIT = 'scripts/test-g211-viewer-limit.mjs', CONVERGE = 'scripts/test-g211-reconnect-converge.mjs', STORM = 'scripts/test-g211-full-storm.mjs';
 const MUTANTS = [
-  ['m1 over the cap: no close', SSE, `      this.abandon(viewer);\n      return false;\n    }\n    let accepted;`, `      return false;\n    }\n    let accepted;`, [LIMIT]],
+  ['m1 over the cap: no close', SSE, `      this.close(viewer);\n      return false;\n    }\n    let accepted;`, `      return false;\n    }\n    let accepted;`, [LIMIT]],
   ['m2 drain re-sends a full again', SSE, `        viewer.stalledAt = null;\n`, `        viewer.stalledAt = null;\n        if (!viewer.closed && this.relay.mirror(viewer.characterId)) this.hotFull(viewer, this.relay.mirror(viewer.characterId), 'drain');\n`, [LIMIT, STORM]],
   ['m3 cap boundary > becomes >=', SSE, `if (pending + bytes > this.maximumViewerBufferBytes)`, `if (pending + bytes >= this.maximumViewerBufferBytes)`, [LIMIT]],
   ['m4 frames dropped while waiting for drain', SSE, `    let accepted;\n    try { accepted = response.write(frame); }`, `    if (viewer.stalledAt !== null) return false;\n    let accepted;\n    try { accepted = response.write(frame); }`, [LIMIT, 'scripts/test-state-sse-command-replay.mjs']],
@@ -27,13 +27,14 @@ const MUTANTS = [
   ['m13 only 503 carries Retry-After', APP, `connectionDropped(error?.retryAfterMs ?? 0);`, `connectionDropped(error?.status === 503 ? error.retryAfterMs : 0);`, ['scripts/test-g211-stream-waiting.mjs']],
   ['m14 drain does not clear the wait', SSE, `        viewer.stalledAt = null;\n`, ``, ['scripts/test-state-sse-takeover.mjs']],
   ['m15 no keepalive', SSE, `response.socket?.setKeepAlive?.(true, 15_000); `, ``, ['scripts/test-state-sse.mjs']],
-  ['m23 cut off reader keeps its socket (end only)', SSE, `    this.close(viewer);\n    viewer.response.destroy?.();\n`, `    this.close(viewer);\n`, [LIMIT]],
   ['m16 service page reconnects after giving up', PUSH, `if (!lock.isExpired()) retry.start();`, `retry.start();`, [CONVERGE]],
   ['m17 hidden drops counted', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && !locked && ++drops > maxDrops)`, [CONVERGE]],
   ['m18 drops counted before the first full', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (!locked && isVisible() && ++drops > maxDrops)`, [CONVERGE]],
   ['m19 a stable connection does not restart the count', DELTA, `        if (stable) drops = 0;\n`, ``, [CONVERGE]],
   ['m21 failed tries counted as drops', DELTA, `if (everUp && !locked && isVisible() && ++drops > maxDrops)`, `if (everUp && isVisible() && ++drops > maxDrops)`, [CONVERGE, 'scripts/test-g211-snapback-r13b.mjs']],
   ['m22 coming back from the background keeps the backoff', DELTA, `      hidden() { attempt = 0; if`, `      hidden() { if`, ['scripts/test-g211-snapback-r14.mjs']],
+  ['m24 close keeps the socket of a reader waiting for drain', SSE, `    if (viewer.stalledAt !== null) viewer.response.destroy?.();`, ``, [LIMIT]],
+  ['m25 wake read skips a waiting viewer without owing it', SSE, `{ if (viewer.stalledAt !== null && !viewer.closed) viewer.dirty = true; continue; }`, `continue;`, [LIMIT]],
   ['m20 stall rule not closing', SSE, `now - viewer.stalledAt >= this.congestedCloseMs`, `now - viewer.stalledAt >= Infinity`, ['scripts/test-state-sse-takeover.mjs', 'scripts/test-g211-sub-storm.mjs']],
 ];
 const filter = process.argv[2] ?? '';

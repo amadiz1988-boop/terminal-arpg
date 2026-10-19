@@ -218,3 +218,54 @@ test('T-X01-5: while waiting for drain no heartbeat is written; on drain a dirty
     assert.ok(response.writes.some((w) => w.includes('event: heartbeat')), 'heartbeats resume after drain');
   } finally { for (const v of [...broker.viewers]) broker.close(v); }
 });
+
+// Review r1 MAJOR: every close of a reader that still waits for drain (takeover, logout, stream off, load failure ...) cuts its
+// socket too; otherwise the ended response keeps its queued bytes outside every viewer limit. A reader that drained is only ended.
+test('T-X01-6: any close of a viewer that waits for drain destroys its socket; a drained viewer is only ended', () => {
+  const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
+  const broker = new StateSseBroker({ relay: stubRelay(mirror), heartbeatMs: 600_000, changeCheckMs: 600_000, log() {} });
+  broker.applySettings({ delta: true });
+  const open = (token) => { const response = scripted(); response.destroyed = 0; response.destroy = function () { this.destroyed += 1; }; broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token, sessionHash: 'sess' }); return response; };
+  try {
+    const stuck = open('tok-a');
+    stuck.accept = false;
+    broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: 101, ts: 1, f: { hp: [2, 2] } }); // waits for drain
+    const next = open('tok-b'); // same character: takes the stuck one over
+    assert.equal(stuck.writableEnded, true);
+    assert.equal(stuck.destroyed, 1, 'the taken-over reader that waits for drain is cut off');
+    broker.closeSession('sess'); // logout closes the new one, which drained (never waited)
+    assert.equal(next.writableEnded, true);
+    assert.equal(next.destroyed, 0, 'a reader that is not waiting is ended gracefully');
+  } finally { for (const v of [...broker.viewers]) broker.close(v); }
+});
+
+// Review r1 MINOR: a wake read in flight when the viewer starts waiting for drain must not lose its patch: the viewer is marked
+// dirty and the drain reads once more.
+test('T-X01-5b: a viewer that starts waiting for drain during a wake read gets that change after the drain', async () => {
+  const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
+  let loads = 0, release;
+  const broker = new StateSseBroker({ relay: stubRelay(mirror), heartbeatMs: 600_000, changeCheckMs: 600_000, minimumLoadIntervalMs: 0, wakeLoadIntervalMs: 0, log() {},
+    loadState: () => { loads += 1; return loads === 1 ? new Promise((resolve) => { release = resolve; }) : Promise.resolve({ status: 200, body: { character: { charId: CID, hp: 9 } } }); } });
+  broker.applySettings({ delta: true });
+  const response = scripted();
+  broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' });
+  try {
+    const viewer = [...broker.viewers][0];
+    viewer.fullId = 'e1:100'; viewer.body = { character: { charId: CID, hp: 1 } }; // a viewer that holds a full and a body
+    broker.expectWake(CID, 'cmd-1');
+    broker.wake({ characterId: CID }); // one shared wake read starts
+    assert.equal(loads, 1);
+    response.accept = false;
+    broker.write(viewer, ': probe\n\n'); // the socket asks to wait while the read is out
+    release({ status: 200, body: { character: { charId: CID, hp: 9 } } });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(response.writes.filter((w) => w.includes('event: patch')).length, 0, 'no patch while waiting for drain');
+    assert.equal(viewer.dirty, true, 'the change is owed');
+    response.accept = true; response.emit('drain');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(loads, 2, 'one read on drain');
+    const patches = response.writes.filter((w) => w.includes('event: patch'));
+    assert.equal(patches.length, 1);
+    assert.match(patches[0], /"hp":9/);
+  } finally { for (const v of [...broker.viewers]) broker.close(v); }
+});

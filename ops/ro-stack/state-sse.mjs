@@ -263,7 +263,7 @@ export class StateSseBroker {
     if (pending + bytes > this.maximumViewerBufferBytes) {
       this.metrics.overLimitClosed += 1;
       this.log(`STATE_SSE_OVER_LIMIT cid=${viewer.characterId} pending=${pending} frame=${bytes}`);
-      this.abandon(viewer);
+      this.close(viewer);
       return false;
     }
     let accepted;
@@ -360,13 +360,6 @@ export class StateSseBroker {
     for (const viewer of [...this.viewers]) if (viewer.sessionHash === sessionHash) this.close(viewer);
   }
 
-  // A reader that cannot keep up (byte cap, or waiting for drain too long) is cut off like rA set_eof: its queued bytes go with the
-  // socket instead of staying in an ended, undrained response outside every viewer limit.
-  abandon(viewer) {
-    this.close(viewer);
-    viewer.response.destroy?.();
-  }
-
   close(viewer) {
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'closed');
     if (viewer.closed) return;
@@ -387,6 +380,9 @@ export class StateSseBroker {
     }
     this.detach(viewer);
     if (!viewer.response.writableEnded) viewer.response.end();
+    // A reader still waiting for drain (byte cap, 30 s stall, takeover, logout ...) is cut off like rA set_eof: its queued bytes go with
+    // the socket instead of staying in an ended, undrained response outside every viewer limit.
+    if (viewer.stalledAt !== null) viewer.response.destroy?.();
     if (this.viewers.size) return;
     clearInterval(this.timer);
     clearInterval(this.heartbeatTimer);
@@ -440,7 +436,7 @@ export class StateSseBroker {
       } else if (viewer.stalledAt !== null && now - viewer.stalledAt >= this.congestedCloseMs) {
         this.metrics.stalledClosed += 1;
         this.log(`STATE_SSE_STALLED cid=${viewer.characterId} pending=${viewer.response.writableLength ?? 0} ms=${now - viewer.stalledAt}`);
-        this.abandon(viewer);
+        this.close(viewer);
       }
     }
   }
@@ -572,7 +568,7 @@ export class StateSseBroker {
       this.bumpBodyGen(characterId);
       let sent = false;
       for (const viewer of [...(this.byCharacter.get(characterId) ?? [])]) {
-        if (!this.wakeReadable(viewer)) continue;
+        if (!this.wakeReadable(viewer)) { if (viewer.stalledAt !== null && !viewer.closed) viewer.dirty = true; continue; } // read on drain
         const previous = viewer.body;
         viewer.body = viewer === readers[0] ? result.body : structuredClone(result.body);
         viewer.failures = 0;
