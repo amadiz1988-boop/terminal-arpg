@@ -733,7 +733,6 @@ export function analyzeProgram(program, root) {
       if ([...values].some((value) => typeof value === 'string' || isFn(value) || !isHolder(value) || isBound(value))) return false;
       for (const value of values) if (!addHolder(value)) return false;
     }
-    if (!holders.size) return false;
     holders.add(argument);
     const targets = [...callTargets(ev.call)];
     if (!targets.length || targets.some((target) => typeof target === 'string' || !isFn(target) || isSeed(target))) return false;
@@ -754,7 +753,7 @@ export function analyzeProgram(program, root) {
           const source = patternSource(node.parent);
           if (reaching(source).length) {
             const key = node.propertyName ? keyOf(node.propertyName) : nameText(node.name);
-            if (node.dotDotDotToken || key === null || key === ANY_KEY || carriesMember(source, key)) { found = true; return; }
+            if (key === null || key === ANY_KEY || carriesMember(source, key)) { found = true; return; } // a `...rest` is judged by where its name is used
           }
         } else if (ts.isShorthandPropertyAssignment(node)) {
           const symbol = checker.getShorthandAssignmentValueSymbol(node);

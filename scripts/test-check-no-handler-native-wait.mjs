@@ -868,16 +868,15 @@ test('holder injection controls: reaching a waiting member, or letting the recei
     'receiver stored': 'export function makeRoute({ wake }) { const held = { wake }; return { admit(id) { return held.wake; } }; }',
     'receiver returned': 'export function makeRoute({ wake }) { return { admit(id) { return wake; } }; }',
     'spread': 'export function makeRoute({ wake }) { return { admit(id) { return { ...wake }; } }; }',
-    'rest of the injected object': 'export function makeRoute({ tag, ...rest }) { return { admit(id) { return rest.wake.subscribe(1).wait(1); } }; }',
+    'rest of the injected object handed on': 'export function makeRoute({ tag, ...rest }) { return { admit(id) { return sinkOf(id).take(rest); } }; }\nfunction sinkOf(id) { return globalThis[id]; }',
+    'rest of the injected object read': 'export function makeRoute({ tag, ...rest }) { return { admit(id) { return rest.wake.subscribe; } }; }',
     'computed member': 'export function makeRoute({ wake }) { return { admit(id) { return wake[id](1); } }; }',
-    'deps handed on whole': 'export function makeRoute(deps) { return { admit(id) { return keep(deps); } }; }\nfunction keep(d) { return d.wake.subscribe(1).wait(1); }',
+    'deps handed on whole': 'export function makeRoute(deps) { return { admit(id) { return sinkOf(id).take(deps); } }; }\nfunction sinkOf(id) { return globalThis[id]; }',
   };
   for (const [label, text] of Object.entries(kept)) {
     const sites = holderSites(text);
-    assert.ok(sites.length > 0, `${label}: expected a row, got none`);
+    assert.ok(sites.some(site => PASS_ROW.test(site)), `${label}: the injection itself stays a row, got ${JSON.stringify(sites)}`);
   }
-  assert.ok(holderSites(kept['waiting member read into a variable']).some(site => PASS_ROW.test(site)), 'the injection itself stays the row');
-  assert.ok(holderSites(kept['receiver returned']).some(site => PASS_ROW.test(site)));
 });
 test('holder injection: a function-valued injection (the wait itself) keeps its row whatever the factory does with it', () => {
   assert.ok(guard);
