@@ -151,6 +151,24 @@ test('overflows reset on a drain without drops: a healthy viewer is never releas
   assert.equal(isFull(u.writes.at(-1)), true);
 });
 
+test('fulls that fit in the buffer (map changes, resyncs) never count as overflows: a later single drop is answered promptly, not backed off or released', () => {
+  const u = unit({ brokerOptions: { fullBackoffMs: 5 } });
+  u.state.accept = true; u.state.drain(); // connect full drained
+  for (let n = 0; n < 10; n += 1) {
+    u.broker.hotFull(u.viewer, u.mirror, 'map'); // a full the socket took without filling its buffer
+    assert.equal(u.viewer.congested, false);
+    assert.equal(u.viewer.fullOverflows, 0, `full ${n}`);
+  }
+  u.state.accept = false;
+  u.delta(101); // accepted, congests
+  u.delta(102); // dropped
+  assert.equal(u.viewer.lost, true);
+  u.state.accept = true; u.state.drain();
+  assert.equal(u.broker.metrics.fullStormClosed, 0);
+  assert.equal(u.broker.metrics.fullBackoffs, 0);
+  assert.equal(isFull(u.writes.at(-1)), true, 'one prompt full');
+});
+
 test('during the backoff the viewer stays congested: writes are dropped and marked lost, and the backed-off full carries them', async () => {
   const u = unit({ brokerOptions: { fullBackoffMs: 20 } });
   u.viewer.fullOverflows = 2; u.viewer.lost = true; // a full that keeps filling the buffer while frames are lost
