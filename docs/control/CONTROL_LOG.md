@@ -1,3 +1,7 @@
+## 2026-10-20 05:24:04 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #282 MERGED → f6833cba4b06beb5fcb0c4d759c15b8ef9adf1c9
+
+head ce29d1b1e3821e7b3623788c2110b4214e2b6c08（--match-head-commit）。
+
 ## 2026-10-20 05:23:51 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #282 @ ce29d1b1e3821e7b3623788c2110b4214e2b6c08
 
 #282 P-STAT-0 配點相容層（凍結例外 Q2；A19：須先於 Native #81 上正式機）。審查 rv-282 PASS；同步 main 窄審 g211-sync-review-282-264 A 節乾淨；再同步補 #288、#256，差異只剩原審 6 檔，localci 全綠。納入 W2 Web 整組 D2，尚未部署。
