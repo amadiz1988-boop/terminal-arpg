@@ -484,6 +484,9 @@ const stateSseBroker = new StateSseBroker({
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: inventoryItemFacts});
+// G8L-211 P-ASYNC-Q: game commands are routed and admitted from the relay mirror only (no DB fallback); without the relay
+// every item / stat / skill / dialog command is refused, so say so once at start instead of failing silently per request.
+if (!stateSseBroker.relay) console.warn('COMMAND_ADMISSION_RELAY_DISABLED set PERSISTENT_AGENT_EVENT_PORT: game commands are refused without the Native relay mirror');
 // G8L-211 W-SETTLE: wait for this character's next Native live push to reach a confirmed revision
 // (event-driven on the relay mirror, ≤3 s, no DB read, no SUB). Callers then read once.
 function awaitLiveRevision(charId, revision, timeoutMs) {
@@ -4574,23 +4577,36 @@ async function queueOwnershipCommand(
     .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
     .digest('hex');
   if (isKafraAction(action) || isGachaAction(action)) {
-    // A resend must get its stored result before the selection is judged against a world it already changed. G8L-211
-    // P-ASYNC-Q: a first attempt carries a new UUID and cannot meet a stored copy, so only a marked resend (or a trusted
-    // server caller outside an HTTP request intent) pays this read (DECISIONS「W2 fix10 首次受理 2 句」: 移出熱路徑).
-    const existingHash = !requestIntent || requestIntent.resend
-      ? await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`)
-      : '';
-    if (existingHash) {
+    // A copy of a stored command must get its stored result, never be judged against a world it already changed.
+    const storedCopy = async () => {
+      const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+      if (!existingHash) return null;
       if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
       return getOwnershipCommandView(account, charId, commandId);
+    };
+    // G8L-211 P-ASYNC-Q (DECISIONS「W2 fix10 首次受理 2 句」: 移出熱路徑): a marked resend (or a trusted server caller outside
+    // an HTTP request intent) looks first. An unmarked request looks only before a refusal: the gacha page retries its
+    // pending body with the same id and no resend mark, and that copy must not be answered "refused". A first acceptance
+    // that passes the checks pays no read.
+    if (!requestIntent || requestIntent.resend) {
+      const stored = await storedCopy();
+      if (stored) return stored;
     }
-    if (isGachaAction(action)) {
-      await admitGachaIntent(account, normalizeGachaIntent(action, body), {
-        readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
-      });
-    } else {
-      try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
-      catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE', 0, '', 'refused'); }
+    try {
+      if (isGachaAction(action)) {
+        await admitGachaIntent(account, normalizeGachaIntent(action, body), {
+          readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
+        });
+      } else {
+        try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
+        catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE', 0, '', 'refused'); }
+      }
+    } catch (error) {
+      if (requestIntent && !requestIntent.resend) {
+        const stored = await storedCopy();
+        if (stored) return stored;
+      }
+      throw error;
     }
   }
   // G8L-211 P-ASYNC-Q: the mirror revision is only good for the relay generation it came from. Every await above is

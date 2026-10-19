@@ -50,7 +50,8 @@ export async function readPersistentAgentRollout(sql, accountId, charId, {
 // emergency_disabled takes effect within policyTtlMs. Only "allowed" (aid,cid) results are kept, at most allowlistLimit
 // (oldest dropped); "not allowed" is read every time. The kept results belong to one policy revision: ro-stack.ps1 setup
 // rebuilds the allowlist in the same statement that bumps the revision, so a removed entry stops counting within
-// policyTtlMs. Native checks the allowlist again for every gated command.
+// policyTtlMs. Native checks the allowlist again for every gated command. A manual allowlist change must bump the policy
+// revision in the same statement (as ro-stack.ps1 does); otherwise a cached "allowed" pair stays until it is evicted.
 export function createRolloutGate({ sql, now = Date.now, policyTtlMs = 5_000, allowlistLimit = 4_096 }) {
   let policy = null, policyAt = -Infinity, policyRead = null, allowedRevision = null;
   const allowed = new Map();

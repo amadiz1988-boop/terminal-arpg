@@ -106,6 +106,8 @@ function main() {
   const run = (sql) => {
     const r = spawnSync(join(cfg.bin, 'mariadb.exe'), base, { input: `SET SESSION lock_wait_timeout=${cfg.lockWait};\n` + sql, encoding: 'utf8', windowsHide: true,
       timeout: (cfg.lockWait + 120) * 1000, env: { ...process.env, MYSQL_PWD: cfg.password } });
+    if (r.error?.code === 'ETIMEDOUT')
+      throw new Error(`SQL_TIMEOUT: the mariadb client was stopped after ${cfg.lockWait + 120} s; a DDL may still be running on the server: check SHOW PROCESSLIST for user ${cfg.user} and KILL it before retrying`);
     if (r.status !== 0) {
       const lines = (r.stderr ?? '').trim().split(/\r?\n/);
       const first = r.error?.message ?? lines.find((l) => l.startsWith('ERROR')) ?? lines[0];

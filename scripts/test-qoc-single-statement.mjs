@@ -271,6 +271,23 @@ test('Q10 Kafra first attempt: no replay pre-read, 1 SQL call; a marked resend r
   assert.equal(h.db.rows.size, 1);
 });
 
+test('Q11 an unmarked copy of a stored Kafra command (page retry of its pending body) gets the stored row, not a refusal', async () => {
+  // Independent review M1: the gacha page re-sends its pending body with the same id and no x-command-resend header.
+  const h = qoc();
+  const body = { action: 'service_storage_deposit', commandId: randomUUID(), expectedRevision: 5, itemId: 501, quantity: 2 };
+  await h.accept(account, body, undefined, { ...body });
+  Object.assign(h.db.rows.get(body.commandId), { status: 'CONFIRMED', resultingRevision: 6 });
+  h.spies.kafraStale = true; // the deposit ran, so the old selection is stale now
+  const calls = h.db.calls.length;
+  const again = await h.accept(account, { ...body }, undefined, { ...body });
+  assert.equal(again.status, 'CONFIRMED');
+  assert.deepEqual(h.db.calls.slice(calls).map((s) => s.slice(0, 22)), ['SELECT c.payload_hash ']);
+  // A new id refused by the world pays that one lookup and stays a refusal; nothing is written.
+  const fresh = { ...body, commandId: randomUUID() };
+  await assert.rejects(h.accept(account, fresh, undefined, { ...fresh }), (error) => error.statusCode === 409);
+  assert.equal(h.db.rows.has(fresh.commandId), false);
+});
+
 // ---- shared rollout gate (persistent-agent/rollout-gate.mjs)
 function rolloutDb({ policy = [1, 1, 0, 3], allow = new Set(['1:7']) } = {}) {
   const db = { calls: [], policy, allow, missing: false };
