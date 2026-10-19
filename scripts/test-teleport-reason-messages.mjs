@@ -127,6 +127,24 @@ assert.equal(notice('SOME_NEW_TELEPORT_CODE'), TELEPORT_GENERIC_MESSAGE, 'NOTICE
 assert.equal(notice('ATTACK_SKILL_CONDITION_UNSUPPORTED').includes('技能'), true);
 assert.equal(notice('戰鬥設定與自動掛機不相容'), '戰鬥設定與自動掛機不相容');
 
+// 3b. The World Map press path (app.js worldMapRefusalText, W2): the pushed REJECTED row's reasonCode becomes Error(code); every
+// teleport code must show Chinese text there too (W2's shared StateDelta table first, then the notice above), never the raw code or a blank.
+const stateDeltaContext = vm.createContext({ setTimeout, clearTimeout });
+stateDeltaContext.globalThis = stateDeltaContext;
+vm.runInContext(readFileSync(join(root, 'ops/ro-stack/dashboard/state-delta.js'), 'utf8'), stateDeltaContext);
+const pressContext = vm.createContext({ globalThis: { teleportReasonMessage }, StateDelta: stateDeltaContext.StateDelta });
+vm.runInContext(`${app.slice(start, end)}
+globalThis.worldMapRefusalText = worldMapRefusalText;`, pressContext);
+const pressText = pressContext.globalThis.worldMapRefusalText;
+for (const code of [...TELEPORT_REASONS, ...TELEPORT_CONTEXT_REASONS]) {
+  const text = pressText(Object.assign(new Error(code), { code }));
+  assert.ok(/[一-鿿]/.test(text) && !text.includes(code) && !/[A-Z]{3,}_[A-Z_]+/.test(text), `PRESS_TEXT_BAD ${code}: ${text}`);
+  assert.equal(pressText(new Error(code)), text, `PRESS_TEXT_MESSAGE_ONLY_DIFFERS ${code}`);
+  if (!Object.hasOwn(SERVICE_ENTRY_MESSAGES, code) || stateDeltaContext.StateDelta.knownReasonText(code) === undefined)
+    assert.notEqual(text, '伺服器操作失敗', `PRESS_TEXT_GENERIC ${code}`);
+}
+assert.ok(!/[A-Z]{3,}_[A-Z_]+/.test(pressText(new Error('SOME_NEW_TELEPORT_CODE'))), 'PRESS_UNKNOWN_LEAKS_CODE');
+
 // 4. The module is loaded by the page and installs the hook that app.js reads.
 const html = readFileSync(join(root, 'ops/ro-stack/dashboard/index.html'), 'utf8');
 assert.match(html, /<script type="module" src="\/teleport-reason-messages\.mjs[^"]*"><\/script>/, 'PAGE_DOES_NOT_LOAD_MODULE');
