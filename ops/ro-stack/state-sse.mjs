@@ -8,7 +8,7 @@
 // A frame is written only when the payload hash changes.
 import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
-import { holdCombat, heldCombatFrames } from './combat-backpressure.mjs';
+import { holdCombat } from './combat-backpressure.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
@@ -46,9 +46,9 @@ export class StateSseBroker {
     relay = null, itemFacts = null, itemFactsVersion = null, // itemId -> item facts for every pushed bag slot (cached per version()); none: the bare Native slot
     settingsProvider = null,
     fullWaitMs = 1_500,
+    fullBackoffMs = 250, // first backed-off re-send of a full that keeps filling the socket buffer while frames are lost (doubles, 30 s cap)
     safetyGraceMs = 2_000,
     safetyBudget = 25,
-    fullBackoffMs = 250, // first backed-off re-send of a full that keeps filling the socket buffer and losing frames (doubles, 30 s cap)
     log = (line) => console.warn(line),
   }) {
     this.relay = relay; this.facts = createItemFacts(itemFacts, itemFactsVersion);

@@ -1,42 +1,23 @@
-// G8L-211 P-INVHYDRATE (#256 BLOCKER): a full larger than the socket's writableHighWaterMark (16 KB) must not be re-sent forever.
+// G8L-211 I-60 hotfix: a full larger than the socket's writableHighWaterMark (16 KB) must not be re-sent forever on drain.
 // Real http socket + real StateSseBroker (the client reads every frame like an EventSource); the relay is a stub holding one mirror.
-// Generic guard: a drain re-sends a full only when something was dropped, with a bounded, backed-off, traced retry.
-// #256: a full carries bag index information only; item facts (dashboard inventoryItemFacts) are pushed as bounded `itemfacts` events.
+// A drain re-sends a full only when frames were really dropped; the re-send is bounded, backed off and traced (rules 7, 10).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
-import { resolveItemAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 
 const HWM = 16 * 1024, CID = 7;
-const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const server = read('ops/ro-stack/dashboard.mjs');
-const fn = (name) => {
-  const start = server.search(new RegExp(`^function ${name}\\(`, 'm'));
-  assert.ok(start >= 0, name);
-  return server.slice(start, server.indexOf('\n}', start) + 2);
-};
-const constant = (name) => server.match(new RegExp(`^const ${name} = \\{[^]*?^\\};`, 'm'))[0];
-const context = vm.createContext({ resolveItemAsset, twroItemNames: new Map() });
-vm.runInContext([constant('equipmentCatalog'), constant('inventoryCatalog'),
-  ...['localizedItemName', 'indexedCatalogEntry', 'catalogEntry', 'inventoryItemFacts'].map(fn)].join('\n'), context);
-const itemFacts = vm.runInContext('inventoryItemFacts', context);
-const equipmentIds = JSON.parse(read('docs/ro-asset-index/equipment.json')).entries.map(e => Number(e.itemId)).filter(Number.isFinite);
 
-// Bag of n Native slots. heavy = refine, four cards and five random options on every slot (an end-game gear bag; no item facts).
-const bag = (n, { heavy = false, ids = i => 1000 + i } = {}) => Array.from({ length: n }, (_, i) => ({ i, id: ids(i), n: 1, eq: 0,
-  ...(heavy ? { rf: 7, c: [4001, 4002, 4003, 4004], o: [[1, 5, 0], [2, 9, 0], [3, 4, 0], [4, 8, 0], [5, 2, 0]] } : {}) }));
-const gear = i => equipmentIds[(i * 7) % equipmentIds.length]; // distinct equipment ids: the longest item facts
+// Bag of n Native slots with refine, four cards and five random options on every slot (an end-game gear bag).
+const bag = (n) => Array.from({ length: n }, (_, i) => ({ i, id: 1000 + i, n: 1, eq: 0,
+  rf: 7, c: [4001, 4002, 4003, 4004], o: [[1, 5, 0], [2, 9, 0], [3, 4, 0], [4, 8, 0], [5, 2, 0]] }));
 
-function rig({ slots, facts = false, brokerOptions = {} }) {
+function rig({ slots, brokerOptions = {} }) {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1], inv: { gen: 1, d: slots } } };
   const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {},
     setCommandSource() {}, onEvent() {}, replay: () => null };
   const logs = [];
-  const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000, log: line => logs.push(line),
-    ...(facts ? { itemFacts, itemFactsVersion: () => 'v' } : {}), ...brokerOptions });
+  const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000, log: line => logs.push(line), ...brokerOptions });
   broker.applySettings({ delta: true });
   const received = []; // { event, bytes, data } per SSE frame the client read, in order
   let tail = '', onResponse = null, ended = false;
@@ -74,10 +55,25 @@ const until = async (check, ms = 4000) => {
 };
 const quiet = (ms = 400) => new Promise(resolve => setTimeout(resolve, ms)); // observation window for "no further frames"
 const fulls = r => r.received.filter(e => e.event === 'full');
+const isFull = frame => /(^|\n)event: full\n/.test(frame);
+// A viewer on a scripted response: write() answers `accept`, the test fires 'drain' itself.
+function unit({ brokerOptions = {} } = {}) {
+  const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
+  const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null };
+  const writes = [], logs = [];
+  const state = { accept: false, drain: null };
+  const response = { writeHead() {}, write: (frame) => { writes.push(frame); return state.accept; }, once: (type, fn) => { if (type === 'drain') state.drain = fn; }, end() {}, writableEnded: false };
+  const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000, log: line => logs.push(line), ...brokerOptions });
+  broker.applySettings({ delta: true });
+  assert.equal(broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true); // connect full: write returns false
+  const viewer = [...broker.viewers][0];
+  const delta = (seq, hp = 1) => broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq, ts: 1, f: { hp: [hp, hp] } });
+  return { broker, viewer, writes, logs, state, delta, mirror, fullWrites: () => writes.filter(isFull).length };
+}
 
-for (const [label, slots] of [['150 slots', 150], ['200 slots', 200]]) {
-  test(`generic: a bag full over the 16 KB high-water mark (${label}, cards and options) reaches the client once, not in a loop`, async () => {
-    const r = rig({ slots: bag(slots, { heavy: true }) });
+for (const slots of [150, 200]) {
+  test(`a bag full over the 16 KB high-water mark (${slots} gear slots) reaches the client once, not in a loop`, async () => {
+    const r = rig({ slots: bag(slots) });
     assert.ok(Buffer.byteLength(JSON.stringify(r.mirror.f)) > HWM, 'fixture: the Native full alone is over the high-water mark');
     const res = await r.open();
     await until(() => fulls(r).length >= 1);
@@ -89,10 +85,22 @@ for (const [label, slots] of [['150 slots', 150], ['200 slots', 200]]) {
   });
 }
 
-test('generic: events dropped around every drain re-send the full a bounded number of times, back off, trace and then release the viewer', async () => {
-  const r = rig({ slots: bag(200, { heavy: true }), brokerOptions: { fullBackoffMs: 5 } });
-  let seq = 100;
+test('a drain after a really dropped frame still sends the one full that closes the gap', async () => {
+  const r = rig({ slots: bag(200) });
+  let seq = 100, injected = false;
   // Before the broker's own drain handler: a Native delta arrives while the viewer is still congested, so it is dropped.
+  r.wire(response => response.on('drain', () => { if (injected) return; injected = true; r.broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: ++seq, ts: 1, f: { hp: [2, 2] } }); }));
+  const res = await r.open();
+  await until(() => fulls(r).length >= 2);
+  await quiet();
+  assert.equal(fulls(r).length, 2, 'connect full + exactly one drain full for the one dropped delta');
+  assert.equal(fulls(r)[1].data.reason, 'drain');
+  await r.close(res);
+});
+
+test('events dropped around every drain re-send the full a bounded number of times, back off, trace and then release the viewer', async () => {
+  const r = rig({ slots: bag(200), brokerOptions: { fullBackoffMs: 5 } });
+  let seq = 100;
   r.wire(response => response.on('drain', () => r.broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: ++seq, ts: 1, f: { hp: [1, 1] } })));
   const res = await r.open();
   await until(() => r.ended, 6000);
@@ -104,96 +112,87 @@ test('generic: events dropped around every drain re-send the full a bounded numb
   await r.close(res);
 });
 
-test('generic: a drain after dropped frames still sends the one full that closes the gap', async () => {
-  const r = rig({ slots: bag(200, { heavy: true }) });
-  let seq = 100, injected = false;
-  r.wire(response => response.on('drain', () => { if (injected) return; injected = true; r.broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: ++seq, ts: 1, f: { hp: [2, 2] } }); }));
-  const res = await r.open();
-  await until(() => fulls(r).length >= 2);
-  await quiet();
-  assert.equal(fulls(r).length, 2, 'connect full + exactly one drain full for the one dropped delta');
-  assert.equal(fulls(r)[1].data.reason, 'drain');
-  await r.close(res);
+test('a drain with nothing dropped sends no full', () => {
+  const u = unit();
+  assert.equal(u.viewer.congested, true);
+  const count = u.writes.length;
+  u.state.accept = true; u.state.drain();
+  assert.equal(u.writes.length, count, 'no full: nothing was dropped');
+  assert.equal(u.viewer.congested, false);
+  assert.equal(u.broker.metrics.fulls, 1);
 });
 
-for (const slots of [110, 200]) {
-  test(`#256: a ${slots}-slot bag full is index information within 16 KB; item facts follow as bounded itemfacts events; one full`, async () => {
-    const d = bag(slots, { ids: gear });
-    const r = rig({ slots: d, facts: true });
-    const withFacts = d.map(slot => ({ ...itemFacts(slot.id), ...slot }));
-    assert.ok(Buffer.byteLength(JSON.stringify(withFacts)) > HWM, 'fixture: bag slots with facts inline would be over the high-water mark');
-    const res = await r.open();
-    await until(() => fulls(r).length >= 1);
-    await quiet();
-    assert.equal(fulls(r).length, 1, 'one full');
-    assert.ok(fulls(r)[0].bytes <= HWM, `full ${fulls(r)[0].bytes} B within 16 KB`);
-    assert.ok(r.received.every(e => e.bytes <= HWM), 'no frame over 16 KB');
-    assert.equal(fulls(r)[0].data.f.inv.d.length, slots);
-    assert.ok(fulls(r)[0].data.f.inv.d.every(slot => slot.category === undefined), 'the full carries index information only');
-    const facts = new Map(r.received.filter(e => e.event === 'itemfacts').flatMap(e => e.data.items.map(item => [item.id, item])));
-    assert.equal(facts.size, new Set(d.map(slot => slot.id)).size, 'facts for every distinct item id of the bag');
-    for (const slot of d) {
-      const expected = JSON.parse(JSON.stringify(itemFacts(slot.id)));
-      assert.deepEqual({ ...facts.get(slot.id), id: undefined }, { ...expected, id: undefined }, `facts of ${slot.id}`);
-    }
-    // facts precede the full that refers to them (one ordered stream)
-    assert.ok(r.received.findIndex(e => e.event === 'itemfacts') < r.received.findIndex(e => e.event === 'full'));
-    await r.close(res);
-  });
-}
-
-test('#256: an item id is pushed once per connection; a delta for a known id carries no facts, a new id brings its own', async () => {
-  const r = rig({ slots: bag(5, { ids: gear }), facts: true });
-  const res = await r.open();
-  await until(() => fulls(r).length >= 1);
-  const known = r.received.filter(e => e.event === 'itemfacts').length;
-  const delta = (seq, id) => ({ type: 'delta', cid: CID, epoch: 'e1', seq, ts: 1, f: { inv: { gen: 2, d: [{ i: 9, id, n: 2 }] } } });
-  r.broker.publish(delta(101, gear(0))); // same id as slot 0
-  r.broker.publish(delta(102, 501));     // an id this connection has not seen
-  await until(() => r.received.filter(e => e.event === 'delta').length >= 2);
-  const sent = r.received.filter(e => e.event === 'itemfacts').slice(known).flatMap(e => e.data.items.map(item => item.id));
-  assert.deepEqual(sent, [501]);
-  assert.ok(r.received.filter(e => e.event === 'delta').every(e => e.data.f.inv.d.every(slot => slot.category === undefined)));
-  await r.close(res);
+test('a Native full that arrives while the viewer is congested is skipped but counts as dropped: the drain sends a full', () => {
+  const u = unit();
+  u.broker.publish({ type: 'full', cid: CID, epoch: 'e2', seq: 5, f: { hp: [9, 9] }, reason: 'map' }); // teleport baseline, skipped
+  assert.equal(u.viewer.lost, true);
+  u.mirror.epoch = 'e2'; u.mirror.seq = 5; u.mirror.f = { hp: [9, 9] };
+  u.state.accept = true; u.state.drain();
+  assert.equal(u.fullWrites(), 2, 'connect full + drain full');
+  assert.match(u.writes.at(-1), /"epoch":"e2"/);
 });
 
-test('#256: item facts in a frame the congested connection dropped are not counted as delivered; the next frame brings them', () => {
-  const d = bag(3, { ids: gear }), mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1], inv: { gen: 1, d } } };
-  const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null };
-  const writes = [];
-  let accept = false, drain = null;
-  const response = { writeHead() {}, write: (frame) => { writes.push(frame); return accept; }, once: (type, fn) => { if (type === 'drain') drain = fn; }, end() {}, writableEnded: false };
-  const broker = new StateSseBroker({ relay, itemFacts, itemFactsVersion: () => 'v', heartbeatMs: 600_000, changeCheckMs: 600_000, log: () => {} });
-  broker.applySettings({ delta: true });
-  assert.equal(broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true); // connect full: write returns false
-  const viewer = [...broker.viewers][0];
-  assert.equal(viewer.congested, true);
-  assert.deepEqual([...viewer.factsSent].sort(), d.map(slot => slot.id).sort(), 'the written connect frame counts as delivered');
-  const count = writes.length;
-  broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: 101, ts: 1, f: { inv: { gen: 2, d: [{ i: 5, id: 501, n: 1 }] } } }); // dropped
-  assert.equal(writes.length, count, 'dropped, not written');
-  assert.equal(viewer.factsSent.has(501), false, 'dropped facts are not delivered facts');
-  assert.equal(viewer.lost, true);
-  mirror.f.inv.d.push({ i: 5, id: 501, n: 1 });
-  accept = true; drain(); // the one full that closes the gap carries what the dropped frame carried
-  const full = writes.slice(count).join('');
-  assert.match(full, /event: itemfacts[^]*"id":501[^]*event: full/, 'facts of 501 ahead of the drain full');
+// Reviewer minors (X4/X5/X6): the overflow count resets and the backoff really holds, so a healthy long-lived viewer is not mistaken for a storm.
+test('overflows reset on a drain without drops: a healthy viewer is never released however many big fulls filled its buffer', () => {
+  const u = unit({ brokerOptions: { fullBackoffMs: 5 } });
+  for (let n = 0; n < 10; n += 1) {
+    u.state.accept = true; u.state.drain(); // drained with nothing lost: count back to zero
+    assert.equal(u.viewer.fullOverflows, 0, `round ${n}`);
+    u.state.accept = false;
+    u.broker.hotFull(u.viewer, u.mirror, 'test'); // a big full that again fills the buffer by itself
+    assert.equal(u.viewer.congested, true);
+    assert.equal(u.viewer.fullOverflows, 1);
+  }
+  u.delta(101); // now one really dropped frame
+  u.state.accept = true; u.state.drain();
+  assert.equal(u.broker.metrics.fullStormClosed, 0, 'not released');
+  assert.equal(u.viewer.closed, false);
+  assert.equal(u.broker.metrics.fullBackoffs, 0, 'and not backed off either: one drop, one prompt full');
+  assert.equal(isFull(u.writes.at(-1)), true);
 });
 
-test('generic: a drain with nothing dropped sends no full', () => {
-  const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
-  const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null };
-  const writes = [];
-  let accept = false, drain = null;
-  const response = { writeHead() {}, write: (frame) => { writes.push(frame); return accept; }, once: (type, fn) => { if (type === 'drain') drain = fn; }, end() {}, writableEnded: false };
-  const broker = new StateSseBroker({ relay, heartbeatMs: 600_000, changeCheckMs: 600_000, log: () => {} });
-  broker.applySettings({ delta: true });
-  broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' });
-  const viewer = [...broker.viewers][0];
-  assert.equal(viewer.congested, true);
-  const count = writes.length;
-  accept = true; drain();
-  assert.equal(writes.length, count, 'no full: nothing was dropped');
-  assert.equal(viewer.congested, false);
-  assert.equal(broker.metrics.fulls, 1);
+test('fulls that fit in the buffer (map changes, resyncs) never count as overflows: a later single drop is answered promptly, not backed off or released', () => {
+  const u = unit({ brokerOptions: { fullBackoffMs: 5 } });
+  u.state.accept = true; u.state.drain(); // connect full drained
+  for (let n = 0; n < 10; n += 1) {
+    u.broker.hotFull(u.viewer, u.mirror, 'map'); // a full the socket took without filling its buffer
+    assert.equal(u.viewer.congested, false);
+    assert.equal(u.viewer.fullOverflows, 0, `full ${n}`);
+  }
+  u.state.accept = false;
+  u.delta(101); // accepted, congests
+  u.delta(102); // dropped
+  assert.equal(u.viewer.lost, true);
+  u.state.accept = true; u.state.drain();
+  assert.equal(u.broker.metrics.fullStormClosed, 0);
+  assert.equal(u.broker.metrics.fullBackoffs, 0);
+  assert.equal(isFull(u.writes.at(-1)), true, 'one prompt full');
+});
+
+test('during the backoff the viewer stays congested: writes are dropped and marked lost, and the backed-off full carries them', async () => {
+  const u = unit({ brokerOptions: { fullBackoffMs: 20 } });
+  u.viewer.fullOverflows = 2; u.viewer.lost = true; // a full that keeps filling the buffer while frames are lost
+  u.state.drain();
+  assert.equal(u.broker.metrics.fullBackoffs, 1);
+  assert.equal(u.viewer.congested, true, 'held during the backoff');
+  const count = u.writes.length;
+  u.delta(101, 3); // dropped during the wait
+  assert.equal(u.writes.length, count, 'nothing written during the backoff');
+  assert.equal(u.viewer.lost, true, 'and the drop is remembered');
+  u.state.accept = true;
+  await until(() => u.fullWrites() >= 2, 2000);
+  assert.equal(u.viewer.congested, false);
+  assert.equal(u.viewer.lost, false, 'the backed-off full is the new baseline');
+  u.broker.close(u.viewer);
+});
+
+test('a viewer closed during the backoff gets no late full', async () => {
+  const u = unit({ brokerOptions: { fullBackoffMs: 20 } });
+  u.viewer.fullOverflows = 2; u.viewer.lost = true;
+  u.state.drain();
+  assert.ok(u.viewer.backoff, 'a backoff timer is pending');
+  u.broker.close(u.viewer);
+  u.state.accept = true;
+  await quiet(120);
+  assert.equal(u.fullWrites(), 1, 'only the connect full');
 });

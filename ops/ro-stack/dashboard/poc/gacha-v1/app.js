@@ -3,7 +3,7 @@
 // gacha admission is available every transaction control stays disabled (fail-closed). PREVIEW mode uses local
 // demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
 const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
-import { createGachaClient, createGachaHub, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-w2-fix7';
+import { createGachaClient, createGachaHub, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-gacha-push';
 import { readJson } from '../../http-read.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
 import { connectServicePush } from '../../service-push.mjs';
@@ -78,7 +78,7 @@ const canRetryPending = () => LIVE && !!client.pending && !client.pending.uncert
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 let liveEntry = null, servicePush = null, pools, gods, exchange, page = params.get('page') === 'exchange' ? 'exchange' : 'gacha', machineIndex = 0, busy = false, showNotice = false;
 let redeemSnapshot = null, cardCatalog = null, selectedRedeem = null, redeemAmount = 1;
-const gachaHub = createGachaHub({read: () => refreshEntry().then(ready => { if (ready && pools) renderPages(); }), changed: () => { if (pools && !liveScope.signal.aborted) renderPages(); }});
+const gachaHub = createGachaHub({read: ({fresh} = {}) => refreshEntry(captureLiveScope(), {fresh}).then(ready => { if (ready && pools) renderPages(); }), changed: () => { if (pools && !liveScope.signal.aborted) renderPages(); }});
 let revealOpen = false;
 const sel = {};
 
@@ -283,9 +283,13 @@ addEventListener('pageshow', event => {
   else renderPages();
 });
 let entryRead = null, readbackFailed = false, catalogReadFailed = false;
-async function refreshEntry(scope = captureLiveScope()) {
+// The page never goes back to an older Native snapshot: a read or push below the revision in hand is a late answer.
+const olderEntry = next => next?.charId === liveEntry?.charId && Number.isSafeInteger(next?.native?.revision) &&
+  Number.isSafeInteger(liveEntry?.native?.revision) && next.native.revision < liveEntry.native.revision;
+async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
   if (!currentLiveScope(scope)) return false;
-  if (entryRead?.signal === scope.signal) return entryRead.promise;
+  // A Native hint postdates the read in flight (its answer may predate the snapshot): wait for it, then read once more.
+  if (entryRead?.signal === scope.signal) return fresh ? entryRead.promise.catch(() => false).then(() => refreshEntry(scope)) : entryRead.promise;
   const read = {signal: scope.signal}; entryRead = read;
   let readingReadback = false;
   read.promise = Promise.resolve().then(async () => {
@@ -296,14 +300,17 @@ async function refreshEntry(scope = captureLiveScope()) {
       abortLiveScope(); servicePush?.stop(); servicePush = null; $('#win').inert = true; return false;
     }
     readbackFailed = false;
-    liveEntry = next;
+    if (!olderEntry(next)) liveEntry = next;
     gachaHub.adopt(liveEntry);
     if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId,
       onLock: ({locked}) => {$('#win').inert = locked;},
       onTaken: () => abortLiveScope(),
       onPosition: ({map}) => gachaHub.pushed(map),
+      // Native hint (no snapshot) or a re-entered push (reconnect, new epoch, a hint dropped for this slow reader): one entry read.
+      onReenter: () => gachaHub.hinted(),
       onService: data => {
-        if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId) return;
+        if (data.serviceKind === 'GACHA' && data.snapshot == null) { gachaHub.hinted(); return; }
+        if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId || olderEntry(data.snapshot)) return;
         liveEntry = data.snapshot;
         if (data.readback?.consistent && data.readback.accountId === liveEntry.accountId && data.readback.charId === liveEntry.charId) {
           redeemSnapshot = data.readback; readbackFailed = false;
