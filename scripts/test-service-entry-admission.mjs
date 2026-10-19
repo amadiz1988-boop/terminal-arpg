@@ -18,6 +18,7 @@ import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
+import { parseAccept, acceptOutput } from './lib/command-accept-fixture.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
@@ -81,19 +82,21 @@ function database() {
       const latest = Math.max(-Infinity, ...relevant.map(r => Math.max(r.requestedAt, r.acceptedAt ?? r.requestedAt)));
       return latest + ENTRY_COOLDOWN_MS > db.time ? String(Math.ceil((latest + ENTRY_COOLDOWN_MS - db.time) / 1000)) : '';
     }
+    // G8L-211 P-ASYNC-Q: one accept call: INSERT IGNORE ... VALUES; SELECT ROW_COUNT() -> scalar 0/1 only.
     if (query.startsWith('INSERT IGNORE INTO persistent_agent_command')) {
-      assert.match(query, /'QUEUED',CURRENT_TIMESTAMP\(3\)\);$/);
-      const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
-      assert.ok(m, query);
-      if (!db.rows.has(m[1])) {
-        db.inserts++;
-        db.rows.set(m[1], { commandId: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]),
-          hash: m[5], revision: Number(m[6]), status: 'QUEUED', requestedAt: db.time });
+      const { row: m } = parseAccept(query);
+      let inserted = false;
+      if (!db.rows.has(m.commandId)) {
+        db.inserts++; inserted = true;
+        db.rows.set(m.commandId, { commandId: m.commandId, charId: m.charId, action: m.action, payload: JSON.parse(m.payload),
+          hash: m.hash, revision: m.expectedRevision, status: 'QUEUED', requestedAt: db.time });
       }
-      return '';
+      return acceptOutput(inserted);
     }
     if (query.startsWith('SELECT c.command_id,c.char_id'))
-      return owned ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '', ''].join('\t') : '';
+      // One authorized SELECT: original 9 columns + payload_hash + HEX(result_json) (getOwnershipCommand).
+      return owned ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '', '',
+        row.hash, row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : ''].join('\t') : '';
     if (query.startsWith('SELECT HEX(')) return owned && row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '';
     if (query.startsWith('SELECT payload_hash')) return row?.hash ?? '';
     throw Error(`Unexpected SQL: ${query}`);
@@ -123,6 +126,7 @@ function dashboard(db = database(), limits = {}) {
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', isKafraAction: () => false, isGachaAction, petRouteDisabled, petsDisabledBody, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION,
     readPersistentAgentRollout: async () => db.rollout ?? { allowed: true },
+    rolloutGate: { read: async () => db.rollout ?? { allowed: true }, allow() {} },
     recordRolloutEvent: async () => {},
     console: { error: (...args) => errors.push(args) },
     recordRequestMetric() {}, metricDomain: () => 'test',

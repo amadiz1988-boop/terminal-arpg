@@ -133,6 +133,7 @@ import { createSerializedAccountGate } from './account-admission.mjs';
 import { httpErrorStatus } from './http-error-status.mjs';
 import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
 import {
+  createRolloutGate,
   readEdenCourseARollout,
   readPersistentAgentRollout,
   readRolloutTelemetry,
@@ -1241,6 +1242,8 @@ async function sql(statement, category = 'player_required') {
   databaseQueue = task.catch(() => {});
   return await task;
 }
+// G8L-211 P-ASYNC-Q: one rollout gate for the whole server (policy <= 1 read / 5 s, allowed pairs kept in memory).
+const rolloutGate = createRolloutGate({ sql });
 
 // C3 SERVER OPS: one cached runtime sampler for this Dashboard process. Browser
 // requests read the cache; they never spawn PowerShell/CIM themselves.
@@ -2687,6 +2690,13 @@ function pushedControllerStatus(account) {
       supplyItemId: snapshot.supplyItemId, supplyItemAmount: snapshot.supplyItemAmount,
       map: snapshot.map, x: snapshot.playerX, y: snapshot.playerY} : null};
 }
+// Command routing uses only an accepted, current relay mirror. Missing/gapped/down is unavailable, never a DB fallback.
+function commandControllerStatus(account) {
+  const relay = stateSseBroker.relay;
+  const owner = relay?.healthy && relay.mirror(Number(account.characterId))?.f?.owner;
+  return owner ? { available: true, controller: String(owner), source: 'mirror' }
+    : { available: false, controller: null, unavailableReason: 'agent_status_unavailable' };
+}
 const pushApplyMissAt = new Map();
 function recordPushApplyMiss(characterId, event, now = Date.now()) {
   const id = Number(characterId);
@@ -2726,7 +2736,7 @@ async function readCharacterControllerStatus(
     // slowest single query instead of the sum of the waves.
     const [stateRow, rollout, liveStatus, nativeFarm] = await Promise.all([
       readAgentStateRow(charId),
-      readPersistentAgentRollout(sql, account.accountId, charId),
+      rolloutGate.read(account.accountId, charId),
       readPersistentAgentLiveStatusView(charId),
       readNativeFarmStats(charId),
     ]);
@@ -3909,26 +3919,24 @@ async function queueServiceEntryCommand(
   });
 }
 
-async function getOwnershipCommand(account, charId, commandId) {
+async function getOwnershipCommand(account, charId, commandId, { includePayloadHash = false } = {}) {
   if (
     Number(account.characterId) !== charId ||
     !commandIdPattern.test(commandId)
   )
     throw new HttpError(403, 'ownership_conflict');
   const output = await sql(
-    `SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,COALESCE(c.reason_code,''),COALESCE(c.resulting_revision,''),COALESCE(c.accepted_at,''),COALESCE(c.confirmed_at,'') FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
+    `SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,COALESCE(c.reason_code,''),COALESCE(c.resulting_revision,''),COALESCE(c.accepted_at,''),COALESCE(c.confirmed_at,''),c.payload_hash,HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
   );
-  const command = parseOwnershipCommandRow(output);
+  const fields = output.split('\t');
+  const command = parseOwnershipCommandRow(fields.slice(0, 9).join('\t'));
+  const payloadHash = fields[9], receiptHex = fields[10];
   if (!command) throw new HttpError(404, 'command_not_found');
   if (command.action === 'service_job_change') {
-    const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
-    try { command.receipt = parseJobChangeReceipt(JSON.parse(decodeHexText(hex))); }
+    try { command.receipt = parseJobChangeReceipt(JSON.parse(decodeHexText(receiptHex))); }
     catch { command.receipt = null; }
   }
   if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item' || command.action === 'service_card_synthesis' || worldTree.ownsAction(command.action)) {
-    const receiptHex = await sql(
-      `SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
-    );
     try {
       const value = JSON.parse(decodeHexText(receiptHex));
       command.receipt = worldTree.ownsAction(command.action) ? worldTree.parseReceipt(command.action, value) :
@@ -3937,13 +3945,11 @@ async function getOwnershipCommand(account, charId, commandId) {
     } catch { command.receipt = null; }
   }
   if (command.action === 'service_enter') {
-    const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
-    try { command.receipt = parseServiceEntryReceipt(JSON.parse(decodeHexText(hex))); }
+    try { command.receipt = parseServiceEntryReceipt(JSON.parse(decodeHexText(receiptHex))); }
     catch { command.receipt = null; }
   }
   if (isKafraAction(command.action) || isGachaAction(command.action)) {
-    const hex = await sql(`SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
-    try { const value = JSON.parse(decodeHexText(hex)); command.receipt = isGachaAction(command.action) ? parseGachaReceipt(value, { command, account }) : parseKafraReceipt(value); }
+    try { const value = JSON.parse(decodeHexText(receiptHex)); command.receipt = isGachaAction(command.action) ? parseGachaReceipt(value, { command, account }) : parseKafraReceipt(value); }
     catch { command.receipt = null; }
   }
   if (Object.hasOwn(AUCTION_ACTIONS, command.action)) {
@@ -3956,11 +3962,26 @@ async function getOwnershipCommand(account, charId, commandId) {
       command.recordReadback = await auctionService.closeReadback(account, command.receipt);
   }
   if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
-  return command;
+  return includePayloadHash ? { command, payloadHash } : command;
 }
 
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
   return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));`;
+}
+// Trusted server callers resolve the audit revision from the accepted push mirror, not from SQL.
+const STATE_REVISION = Symbol('push-mirror.revision');
+function agentCommandPayloadHash(action, charId, expectedRevision, payload) {
+  return createHash('sha256').update(`${action}\0${charId}\0${expectedRevision}\0${payload}`).digest('hex');
+}
+// One write plus a scalar acknowledgement; only duplicate ids need a command-row read.
+function buildAgentCommandAcceptSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
+  return `${buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision)} SELECT ROW_COUNT();`;
+}
+// Actions whose getOwnershipCommand view carries a receipt (null until Native writes result_json).
+function ownershipCommandHasReceipt(action) {
+  return action === 'service_job_change' || action === 'service_shop_buy' || action === 'service_shop_sell' ||
+    action === 'service_refine_item' || action === 'service_card_synthesis' || worldTree.ownsAction(action) ||
+    action === 'service_enter' || isKafraAction(action) || isGachaAction(action) || Object.hasOwn(AUCTION_ACTIONS, action);
 }
 async function queueOwnershipCommand(
   account,
@@ -3986,7 +4007,7 @@ async function queueOwnershipCommand(
   if (action === 'release_agent' && runtimeMode !== 'isolated-test')
     throw new HttpError(409, 'OPENKORE_HANDOFF_RETIRED');
   if (rolloutGatedActions.has(action)) {
-    const gate = await readPersistentAgentRollout(sql, account.accountId, charId, {
+    const gate = await rolloutGate.read(account.accountId, charId, {
       requireEdenCourseA:
         action === 'start_quest_sequence' &&
         String(body.sequenceId ?? '') === edenCourseASequence.sequenceId,
@@ -4001,7 +4022,11 @@ async function queueOwnershipCommand(
       throw new HttpError(403, gate.reason);
     }
   }
-  const expectedRevision = Number(body.expectedRevision);
+  const stateRevision = body.expectedRevision === STATE_REVISION;
+  const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(charId) : null;
+  const expectedRevision = stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
+  if (stateRevision && (!mirror || mirror.f?.rev == null))
+    throw new HttpError(503, 'agent_status_unavailable');
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
     throw new HttpError(422, 'stale_revision');
   const commandId = String(body.commandId ?? randomUUID()).toLowerCase();
@@ -4309,9 +4334,7 @@ async function queueOwnershipCommand(
       payloadObject.saveX !== 19 || payloadObject.saveY !== 16))
     throw new HttpError(409, 'HUB_SAVE_REQUIRED');
   const payload = JSON.stringify(payloadObject);
-  const payloadHash = createHash('sha256')
-    .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
-    .digest('hex');
+  const payloadHash = agentCommandPayloadHash(action, charId, expectedRevision, payload);
   if (isKafraAction(action) || isGachaAction(action)) {
     const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
     if (existingHash) {
@@ -4329,26 +4352,35 @@ async function queueOwnershipCommand(
   }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
-  await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision));
-  stateSseBroker.expectWake(charId, commandId);
-  notifyPersistentAgentCommand();
-  const command = await getOwnershipCommand(account, charId, commandId);
-  const expectedMatch =
-    command.action === action &&
-    command.expectedRevision === expectedRevision;
-  const storedHash = await sql(
-    `SELECT payload_hash FROM persistent_agent_command WHERE command_id='${escapeSql(commandId)}' LIMIT 1;`,
-  );
-  if (!expectedMatch || storedHash !== payloadHash) {
-    await recordRolloutEvent(sql, {
-      accountId: account.accountId,
-      charId,
-      eventType: 'DUPLICATE_COMMAND_REJECTED',
-      errorCode: 'idempotency_conflict',
-      commandId,
-    }).catch(() => {});
-    throw new HttpError(409, 'idempotency_conflict');
+  // Revalidate the account and relay generation after any asynchronous preparation.
+  if (Number(account.characterId) !== charId) throw new HttpError(409, 'character_mismatch');
+  if (stateRevision && (!stateSseBroker.relay?.healthy || stateSseBroker.relay.mirror(charId)?.epoch !== mirror.epoch))
+    throw new HttpError(503, 'agent_status_unavailable');
+  const inserted = String(await sql(buildAgentCommandAcceptSql(commandId, charId, action, payload,
+    payloadHash, expectedRevision))).trim();
+  if (inserted !== '0' && inserted !== '1') throw new HttpError(503, 'command_accept_unavailable');
+  let command;
+  if (inserted === '1') {
+    command = { commandId, charId, action, expectedRevision, status: 'QUEUED', reasonCode: null,
+      resultingRevision: null, acceptedAt: null, confirmedAt: null };
+    if (ownershipCommandHasReceipt(action)) command.receipt = null;
+  } else {
+    let replay;
+    try { replay = await getOwnershipCommand(account, charId, commandId, { includePayloadHash: true }); }
+    catch (error) {
+      if (error.statusCode === 404) throw new HttpError(409, 'idempotency_conflict');
+      throw error;
+    }
+    command = replay.command;
+    const expectedHash = stateRevision
+      ? agentCommandPayloadHash(action, charId, command.expectedRevision, payload) : payloadHash;
+    if (command.action !== action || replay.payloadHash !== expectedHash)
+      throw new HttpError(409, 'idempotency_conflict');
   }
+  if (!['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) {
+    stateSseBroker.expectWake(charId, commandId);
+    notifyPersistentAgentCommand();
+  } else stateSseBroker.clearWake(charId, commandId);
   return command;
 }
 
@@ -5522,6 +5554,7 @@ async function bootstrapServerAgentOwnership(account, charId) {
   await sql(
     `INSERT INTO persistent_agent_rollout_allowlist (account_id,char_id,course_key,enabled) VALUES (${aid},${id},'eden_course_a_v1',1) ON DUPLICATE KEY UPDATE enabled=1;`,
   );
+  rolloutGate.allow(aid, id);
   const row = await readAgentStateRow(id);
   const command = await queueOwnershipCommand(account, id, {
     action: 'claim_agent',
@@ -7305,9 +7338,7 @@ async function queueItemAction(account, input) {
         item.inventoryIndex === target.inventoryIndex
       )
         throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE');
-      const charId = Number(account.characterId),
-        stateRow = await readAgentStateRow(charId);
-      if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+      const charId = Number(account.characterId);
       const inventoryGeneration = Number.isSafeInteger(
         Number(input.inventoryGeneration),
       )
@@ -7315,7 +7346,7 @@ async function queueItemAction(account, input) {
         : Number(item.inventoryGeneration ?? 0);
       return await queueOwnershipCommand(account, charId, {
         action: 'card_insert',
-        expectedRevision: Number(stateRow.revision),
+        expectedRevision: STATE_REVISION,
         commandId: input.commandId,
         cardItemId: Number(item.itemId),
         cardInventoryIndex: Number(item.inventoryIndex),
@@ -7397,8 +7428,6 @@ async function queueItemAction(account, input) {
       // is retained and Native still decides whether the item can be used.
       return farmOperations.run(charId, () => queueItemAction(account, input), { allowStopped: true });
     }
-    const stateRow = await readAgentStateRow(charId);
-    if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
     const inventoryGeneration = Number.isSafeInteger(
       Number(input.inventoryGeneration),
     )
@@ -7406,7 +7435,7 @@ async function queueItemAction(account, input) {
       : Number(item.inventoryGeneration ?? 0);
     return await queueOwnershipCommand(account, charId, {
       action: 'use_item',
-      expectedRevision: Number(stateRow.revision),
+      expectedRevision: STATE_REVISION,
       commandId: input.commandId,
       itemId: Number(item.itemId),
       inventoryIndex: Number(item.inventoryIndex),
@@ -7419,15 +7448,13 @@ async function queueItemAction(account, input) {
     // No OpenKore status export supplies the identity here.
     if (!Number.isInteger(item.inventoryIndex))
       throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE');
-    const charId = Number(account.characterId),
-      stateRow = await readAgentStateRow(charId);
-    if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+    const charId = Number(account.characterId);
     return await queueOwnershipCommand(
       account,
       charId,
       {
         action: action === 'equip' ? 'equip_item' : 'unequip_item',
-        expectedRevision: Number(stateRow.revision),
+        expectedRevision: STATE_REVISION,
         commandId: input.commandId,
       },
       {
@@ -8859,15 +8886,7 @@ async function savePlayerConfig(account, body) {
 // native status-up path over persistent_agent_command. The browser supplies only
 // the stat name; the command revision is read from persistent_agent_state.
 const queueServerAgentStatPoint = createServerAgentStatQueue({
-  HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand,
-  sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
-  readConfirmedStatState: async (account, charId, command) => {
-    const output = await sql(`SELECT l.revision,l.str,l.agi,l.vit,l.\`int\`,l.dex,l.luk,l.status_point,ROUND(UNIX_TIMESTAMP(l.updated_at)*1000) FROM persistent_agent_live_character l JOIN persistent_agent_state s ON s.char_id=l.char_id WHERE l.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
-    if (!output || command.resultingRevision == null) return null;
-    const [revision, str, agi, vit, int, dex, luk, statusPoint, updatedAt] = output.split('\t').map(Number);
-    if (!Number.isSafeInteger(revision) || revision < Number(command.resultingRevision)) return null;
-    return statDomainState(charId, { str, agi, vit, int, dex, luk, statusPoint, updatedAt });
-  },
+  HttpError, baseStats, commandIdPattern, queueOwnershipCommand, STATE_REVISION,
 });
 
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
@@ -8880,12 +8899,10 @@ async function queueServerAgentSkillPoint(account, skillId, input = {}) {
   const numericSkillId = Number(skillId);
   if (!Number.isSafeInteger(numericSkillId) || numericSkillId <= 0 || numericSkillId > 65535)
     throw new HttpError(400, '無效的技能');
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
   const command = await queueOwnershipCommand(account, charId, {
     action: 'allocate_skill_point',
     skillId: numericSkillId,
-    expectedRevision: Number(stateRow.revision),
+    expectedRevision: STATE_REVISION,
     commandId: input.commandId,
   });
   return {
@@ -8907,10 +8924,8 @@ async function queueServerAgentNpcDialog(account, input = {}) {
   if (!Number.isSafeInteger(charId) || charId <= 0)
     throw new HttpError(409, 'character_required');
   const action = String(input.action ?? '');
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
   const base = {
-    expectedRevision: Number(stateRow.revision),
+    expectedRevision: STATE_REVISION,
     commandId: input.commandId,
   };
   if (action === 'talk') {
@@ -11732,12 +11747,8 @@ async function handleDashboardRequest(request, response) {
       if (Number.isSafeInteger(statPointCharId) && statPointCharId > 0) {
         // Controller-specific routing: a SERVER_AGENT character MUST use the
         // rAthena-native Persistent Agent path. Never silently fall back to
-        // OpenKore when the agent state cannot be read.
-        const controllerStatus = await readCharacterControllerStatus(
-          account,
-          statPointCharId,
-          { includeFarmTarget: false },
-        );
+        // OpenKore when the agent state cannot be read. G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL).
+        const controllerStatus = await commandControllerStatus(account);
         if (
           controllerStatus.available &&
           controllerStatus.controller === SERVER_AGENT_OWNER
@@ -11787,11 +11798,8 @@ async function handleDashboardRequest(request, response) {
       const body = await requestBody(request);
       const skillPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(skillPointCharId) && skillPointCharId > 0) {
-        const controllerStatus = await readCharacterControllerStatus(
-          account,
-          skillPointCharId,
-          { includeFarmTarget: false },
-        );
+        // G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL).
+        const controllerStatus = await commandControllerStatus(account);
         if (
           controllerStatus.available &&
           controllerStatus.controller === SERVER_AGENT_OWNER

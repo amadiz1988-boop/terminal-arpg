@@ -462,7 +462,7 @@ test('dashboard reader requires a live export covering the command revision and 
     createServerAgentStatQueue: deps => deps.readConfirmedStatState,
     HttpError, baseStats: new Set(keys), commandIdPattern: /./,
     withStatCommandLock() {}, getOwnershipCommand() {}, readAgentStateRow() {},
-    queueOwnershipCommand() {}, waitForResetCommand() {},
+    queueOwnershipCommand() {}, waitForResetCommand() {}, STATE_REVISION: Symbol('state revision'),
     sql: async query => { assert.match(query, /char_id=7/); assert.match(query, /account_id=1/); return row; },
     statDomainState: (_id, value) => value,
   });

@@ -35,6 +35,7 @@ class HttpError extends Error {
 const publicErrorMessage = vm.runInNewContext(`${fn('publicErrorMessage')}; publicErrorMessage`, { Error });
 const body = (error, status = error.statusCode) => codedErrorBody(error, status, HttpError, publicErrorMessage);
 const TEXT = '補給中，完成後再操作';
+const STATE_REVISION = Symbol('persistent_agent_state.revision'); // dashboard.mjs passes its own symbol
 const account = { accountId: 1, characterId: 2 };
 
 // Review r2 MAJOR-1: the server snapshot is never mocked. Native frames go through the real relay mirror
@@ -67,7 +68,7 @@ function itemHarness({ itemId = 602, phase = 'SUPPLY', supplyPhase, frames = sup
   let revision = 8;
   const slot = inventoryIndex === null ? { id: itemId, n: 1 } : { i: inventoryIndex, id: itemId, n: 1 };
   const model = serverReadModel([{ ...frames[0], inv: { gen: 44, d: [slot] } }, ...frames.slice(1)]);
-  const context = vm.createContext({ HttpError, Number, Set, Map, Date,
+  const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION,
     ...(guard ? { isSupplyTravelBlocked: guard.isSupplyTravelBlocked, isSupplyTravelItemBlocked: guard.isSupplyTravelItemBlocked,
       SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT } : {}),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', instanceId: () => 'test',
@@ -117,7 +118,8 @@ test('(b) 601 while supplying: same 409', async () => {
 test('(c) regression: an ordinary potion while supplying is queued unchanged', async () => {
   const h = itemHarness({ itemId: 501, phase: 'SUPPLY' });
   await h.run();
-  assert.deepEqual(h.commands.map(c => [c.action, c.itemId, c.inventoryIndex, c.expectedRevision]), [['use_item', 501, 3, 8]]);
+  // G8L-211 P-ASYNC-Q: the revision is read from the state row inside the INSERT (STATE_REVISION), not before it.
+  assert.deepEqual(h.commands.map(c => [c.action, c.itemId, c.inventoryIndex, c.expectedRevision]), [['use_item', 501, 3, STATE_REVISION]]);
 });
 
 test('(c) regression: wings outside supply keep their existing paths', async () => {

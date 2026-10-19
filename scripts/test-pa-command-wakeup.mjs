@@ -10,6 +10,7 @@ import { createServerAgentStatQueue, waitForCommandResult } from '../ops/ro-stac
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import { parseAccept, acceptOutput, mirrorBroker, withPayloadHash } from './lib/command-accept-fixture.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -23,29 +24,26 @@ class HttpError extends Error {
 }
 export function fixture({ failInsert = false, pending = false, notify = () => {}, settle = true, native } = {}) {
   const db = { revision: 0, rows: new Map(), wakes: 0, inserts: 0, stale: 0, failInsert, pending, settle };
-  const read = async (_account, _char, id) => {
+  const read = async (_account, _char, id, options) => {
     if (!db.rows.has(id)) throw new HttpError(404, 'command_not_found');
-    return { ...db.rows.get(id) };
+    return withPayloadHash({ ...db.rows.get(id) }, db.rows.get(id).hash, options);
   };
   const sql = async query => {
     if (query.startsWith('SELECT command_id')) {
       const row = [...db.rows.values()].find(r => ['QUEUED', 'ACCEPTED'].includes(r.status));
       return row?.commandId ?? '';
     }
-    if (query.startsWith('SELECT payload_hash')) {
-      return db.rows.get(query.match(/command_id='([^']+)'/)[1])?.hash ?? '';
-    }
+    // G8L-211 P-ASYNC-Q: one call INSERT IGNORE ... VALUES; SELECT ROW_COUNT() -> scalar 0/1 (revision comes from the memory mirror).
     assert.ok(query.startsWith('INSERT IGNORE INTO persistent_agent_command'), query);
     if (db.failInsert) throw new Error('INSERT_FAILED');
-    const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
-    assert.ok(m, query);
-    if (!db.rows.has(m[1])) {
-      db.inserts++;
-      db.rows.set(m[1], { commandId: m[1], action: m[3], payload: JSON.parse(m[4]),
-        hash: m[5], expectedRevision: Number(m[6]), status: 'QUEUED' });
-      if (native) await native.insert(db.rows.get(m[1]));
+    const { row } = parseAccept(query);
+    let inserted = false;
+    if (!db.rows.has(row.commandId)) {
+      db.inserts++; inserted = true;
+      db.rows.set(row.commandId, { ...row, charId: row.charId, payload: JSON.parse(row.payload), status: 'QUEUED' });
+      if (native) await native.insert(db.rows.get(row.commandId));
     }
-    return '';
+    return acceptOutput(inserted);
   };
   const wait = async (account, charId, id) => {
     await sleep(1);
@@ -66,11 +64,13 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     between('async function withStatCommandLock(', '\nfunction rejectedStatResult('),
     between('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand('),
     between('async function queueOwnershipCommand(', '\n// P2I canonical job-commit'),
-    '({withStatCommandLock, queueOwnershipCommand})',
+    between('function parseOwnershipCommandRow(', '\nasync function getOwnershipStatus('),
+    '({withStatCommandLock, queueOwnershipCommand, STATE_REVISION})',
   ].join('\n'), {
     HttpError, createHash, randomUUID, statCommandLocks: new Map(),
-    stateSseBroker: { expectWake() {}, clearWake() {} }, // G8L-211 wake hints; not under test here
+    stateSseBroker: mirrorBroker(() => db.revision), // G8L-211 wake hints; not under test here
     farmOperations: { assertCurrent() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
+    worldTree: { ownsAction: () => false },
     ownershipActions: new Set(['allocate_stat_point']), rolloutGatedActions: new Set(),
     commandIdPattern: /^[a-f0-9-]{36}$/,
     baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
@@ -82,7 +82,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
   const queue = createServerAgentStatQueue({ ...api, HttpError,
     baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
     commandIdPattern: /^[a-f0-9-]{36}$/,
-    getOwnershipCommand: read, sql, readAgentStateRow: async () => ({ revision: db.revision }),
+    getOwnershipCommand: read, sql, STATE_REVISION: api.STATE_REVISION,
     waitForResetCommand: wait });
   return { db, queue, queueOwnershipCommand: api.queueOwnershipCommand };
 }

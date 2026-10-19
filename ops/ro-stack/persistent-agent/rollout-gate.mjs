@@ -45,6 +45,76 @@ export async function readPersistentAgentRollout(sql, accountId, charId, {
   }
 }
 
+// G8L-211 P-ASYNC-Q: the rollout gate shared by every command acceptance, so a command costs no rollout SQL. The policy
+// row is one per server: read on use when older than policyTtlMs (no timer; one read shared by concurrent callers), so
+// emergency_disabled takes effect within policyTtlMs. Only "allowed" (aid,cid) results are kept, at most allowlistLimit
+// (oldest dropped); "not allowed" is read every time. The kept results belong to one policy revision: ro-stack.ps1 setup
+// rebuilds the allowlist in the same statement that bumps the revision, so a removed entry stops counting within
+// policyTtlMs. Native checks the allowlist again for every gated command.
+export function createRolloutGate({ sql, now = Date.now, policyTtlMs = 5_000, allowlistLimit = 4_096 }) {
+  let policy = null, policyAt = -Infinity, policyRead = null, allowedRevision = null;
+  const allowed = new Map();
+  const stats = { policyReads: 0, allowlistReads: 0, allowlistDropped: 0 };
+  const key = (aid, cid) => aid + ':' + cid;
+  const unavailable = (error) =>
+    /persistent_agent_rollout_(policy|allowlist).*doesn't exist|does not exist/i.test(String(error?.message ?? error));
+  function remember(aid, cid) {
+    const k = key(aid, cid);
+    allowed.delete(k);
+    allowed.set(k, true);
+    while (allowed.size > allowlistLimit) {
+      allowed.delete(allowed.keys().next().value);
+      stats.allowlistDropped += 1;
+    }
+  }
+  async function currentPolicy() {
+    if (now() - policyAt < policyTtlMs) return policy;
+    policyRead ??= (async () => {
+      stats.policyReads += 1;
+      const read = parsePolicy(await sql("SELECT global_enabled,eden_course_a_enabled,emergency_disabled,revision,updated_at FROM persistent_agent_rollout_policy WHERE policy_id=1 LIMIT 1;"));
+      policy = read;
+      policyAt = now();
+      if (read?.revision !== allowedRevision) { allowed.clear(); allowedRevision = read?.revision ?? null; }
+      return read;
+    })().finally(() => { policyRead = null; });
+    return policyRead;
+  }
+  async function read(accountId, charId, { requireEdenCourseA = false } = {}) {
+    const aid = integer(accountId);
+    const cid = integer(charId);
+    if (aid <= 0 || cid <= 0)
+      return { allowed: false, reason: 'rollout_identity_invalid', policy: null };
+    try {
+      const current = await currentPolicy();
+      if (!current) return { allowed: false, reason: 'rollout_disabled', policy: null };
+      if (current.emergencyDisabled)
+        return { allowed: false, reason: 'emergency_disabled', policy: current };
+      if (!current.globalEnabled)
+        return { allowed: false, reason: 'rollout_disabled', policy: current };
+      if (requireEdenCourseA && !current.edenCourseAEnabled)
+        return { allowed: false, reason: 'eden_course_a_disabled', policy: current };
+      if (!allowed.has(key(aid, cid))) {
+        stats.allowlistReads += 1;
+        const count = await sql(`SELECT COUNT(*) FROM persistent_agent_rollout_allowlist WHERE enabled=1 AND course_key='eden_course_a_v1' AND (account_id=${aid} OR char_id=${cid});`);
+        if (integer(count) < 1)
+          return { allowed: false, reason: 'rollout_not_allowlisted', policy: current };
+        if (allowedRevision === current.revision) remember(aid, cid);
+      }
+      return { allowed: true, reason: null, policy: current };
+    } catch (error) {
+      if (unavailable(error))
+        return { allowed: false, reason: 'rollout_schema_unavailable', policy: null };
+      throw error;
+    }
+  }
+  // The Web wrote this allowlist row itself (Web character bootstrap).
+  function allow(accountId, charId) {
+    const aid = integer(accountId), cid = integer(charId);
+    if (aid > 0 && cid > 0 && allowedRevision !== null) remember(aid, cid);
+  }
+  return { read, allow, stats: () => ({ ...stats, allowed: allowed.size, policyAgeMs: now() - policyAt }) };
+}
+
 export function readEdenCourseARollout(sql, accountId, charId) {
   return readPersistentAgentRollout(sql, accountId, charId, {
     requireEdenCourseA: true,

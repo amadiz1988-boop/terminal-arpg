@@ -1,7 +1,7 @@
 // G8L-211 P-ASYNC-Q (design v3.2 §2.8, §7.2 row Q): a player command is accepted with one SQL call.
-// queueOwnershipCommand writes the row and reads back ROW_COUNT() and that row in the same call; the rollout gate is
-// a shared cache; the accept paths for equip/unequip, item use, card insert, stat, skill and NPC dialog read no state
-// row first (the revision is taken from persistent_agent_state inside the INSERT). Offline: the real dashboard.mjs
+// queueOwnershipCommand writes once and reads only scalar ROW_COUNT(); its fresh view comes from memory.
+// The rollout gate is a shared cache. Equip/unequip, item, card, stat, skill and dialog use the push mirror revision.
+// Offline: the real dashboard.mjs
 // source runs under node:vm against an in-memory command table; no Dashboard, DB or runtime.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,8 +33,8 @@ const hash = (action, cid, revision, payload) => createHash('sha256').update(`${
 const unquote = (text) => text.replaceAll("''", "'");
 const VIEW_KEYS = ['commandId', 'charId', 'action', 'expectedRevision', 'status', 'reasonCode', 'resultingRevision', 'acceptedAt', 'confirmedAt'];
 
-// In-memory persistent_agent_command / persistent_agent_state. It understands the accept call
-// (INSERT IGNORE ... VALUES|SELECT ...; SELECT ROW_COUNT(), <row of that id>) and the plain state read.
+// In-memory command storage. Fresh acceptance returns only scalar ROW_COUNT();
+// duplicate replay is handled separately by the authorized reader spy.
 function memoryDb({ charId = 7, accountId = 1, revision = 5, state = true } = {}) {
   const db = { calls: [], rows: new Map(), state: new Map(state ? [[charId, { accountId, revision }]] : []), events: [] };
   const rowText = (id, cid) => {
@@ -54,24 +54,14 @@ function memoryDb({ charId = 7, accountId = 1, revision = 5, state = true } = {}
       const row = [...db.rows.values()].find((r) => r.action === 'allocate_stat_point' && ['QUEUED', 'ACCEPTED'].includes(r.status));
       return row?.commandId ?? '';
     }
-    const m = /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at\) (VALUES|SELECT) ([\s\S]+?);\s*SELECT ROW_COUNT\(\)[\s\S]*?c\.command_id='([0-9a-f-]{36})' AND c\.char_id=(\d+)[^;]*;\s*$/.exec(statement);
+    const m = /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at\) VALUES ([\s\S]+?);\s*SELECT ROW_COUNT\(\);\s*$/.exec(statement);
     if (!m) throw new Error('UNEXPECTED_SQL ' + statement.slice(0, 160));
-    const [, form, body, viewId, viewChar] = m;
-    let row = null;
-    if (form === 'VALUES') {
-      const v = /^\('([0-9a-f-]{36})',(\d+),'([a-z_]+)','((?:[^']|'')*)','([0-9a-f]{64})',(\d+),'QUEUED',CURRENT_TIMESTAMP\(3\)\)$/.exec(body);
-      assert.ok(v, 'VALUES ' + body.slice(0, 120));
-      row = { commandId: v[1], charId: Number(v[2]), action: v[3], payload: unquote(v[4]), hash: v[5], expectedRevision: Number(v[6]) };
-    } else {
-      const v = /^'([0-9a-f-]{36})',s\.char_id,'([a-z_]+)','((?:[^']|'')*)',SHA2\(CONCAT\('([a-z_]+)',CHAR\(0\),s\.char_id,CHAR\(0\),s\.revision,CHAR\(0\),'((?:[^']|'')*)'\),256\),s\.revision,'QUEUED',CURRENT_TIMESTAMP\(3\) FROM persistent_agent_state s WHERE s\.char_id=(\d+)$/.exec(body);
-      assert.ok(v, 'SELECT ' + body.slice(0, 160));
-      assert.equal(v[2], v[4]); assert.equal(v[3], v[5]);
-      const cid = Number(v[6]), s = db.state.get(cid);
-      if (s) row = { commandId: v[1], charId: cid, action: v[2], payload: unquote(v[3]), hash: hash(v[2], cid, s.revision, unquote(v[3])), expectedRevision: s.revision };
-    }
-    let inserted = 0;
-    if (row && !db.rows.has(row.commandId)) { db.rows.set(row.commandId, { ...row, status: 'QUEUED' }); inserted = 1; }
-    return [inserted, ...rowText(viewId, Number(viewChar))].join('\t');
+    const v = /^\('([0-9a-f-]{36})',(\d+),'([a-z_]+)','((?:[^']|'')*)','([0-9a-f]{64})',(\d+),'QUEUED',CURRENT_TIMESTAMP\(3\)\)$/.exec(m[1]);
+    assert.ok(v, 'VALUES ' + m[1].slice(0, 120));
+    const row = { commandId: v[1], charId: Number(v[2]), action: v[3], payload: unquote(v[4]), hash: v[5], expectedRevision: Number(v[6]) };
+    if (db.rows.has(row.commandId)) return '0';
+    db.rows.set(row.commandId, { ...row, status: 'QUEUED' });
+    return '1';
   };
   return db;
 }
@@ -86,14 +76,14 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
   const spies = { getOwnershipCommand: 0, readAgentStateRow: 0, wakes: 0, expect: 0, cleared: 0 };
   const context = {
     HttpError, createHash, randomUUID, Number, String, JSON, Set, Map, Object, Symbol,
-    stateSseBroker: { expectWake() { spies.expect += 1; }, clearWake() { spies.cleared += 1; } },
+    stateSseBroker: { relay: { healthy: true, mirror: (cid) => db.state.has(cid) ? ({epoch: 'test', f: {owner: 'SERVER_AGENT', rev: db.state.get(cid).revision}}) : null }, expectWake() { spies.expect += 1; }, clearWake() { spies.cleared += 1; } },
     farmOperations: { assertCurrent() {}, recordActivation() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['equip_item', 'unequip_item', 'use_item', 'allocate_stat_point', 'world_map_teleport', 'service_job_change', ...gated]),
     rolloutGatedActions: new Set(['world_map_teleport', ...gated]), runtimeMode: 'production', nativeSupplyPolicyCommandEnabled: false,
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     isKafraAction: () => false, isGachaAction: () => false, sql: db.sql, escapeSql: (text) => String(text).replaceAll("'", "''"),
     worldTree: { ownsAction: (action) => receiptActions.includes(action) },
-    getOwnershipCommand: async (_a, _c, id) => { spies.getOwnershipCommand += 1; return { ...db.view(id), receipt: null }; },
+    getOwnershipCommand: async (_a, cid, id, options) => { spies.getOwnershipCommand += 1; const row = db.rows.get(id); if (!row || row.charId !== cid) throw new HttpError(404, 'command_not_found'); const command = { ...db.view(id), ...(receiptActions.includes(row.action) ? {receipt: null} : {}) }; return options?.includePayloadHash ? {command, payloadHash: row.hash} : command; },
     readAgentStateRow: async (cid) => { spies.readAgentStateRow += 1; const s = db.state.get(cid); return s ? { revision: s.revision } : null; },
     recordRolloutEvent: async (_sql, event) => { db.events.push(event); },
     notifyPersistentAgentCommand: () => { spies.wakes += 1; },
@@ -122,7 +112,7 @@ test('Q1 accept with a client revision: 1 SQL call, the view is the stored row, 
   assert.equal(h.spies.wakes, 1);
 });
 
-test('Q2 accept with the state revision: 1 SQL call, revision and payload hash come from persistent_agent_state', async () => {
+test('Q2 accept with a memory revision: 1 write call, no state-table read', async () => {
   const h = qoc({ db: memoryDb({ revision: 41 }) });
   assert.equal(typeof h.STATE_REVISION, 'symbol');
   const body = equipBody({ expectedRevision: h.STATE_REVISION });
@@ -134,7 +124,7 @@ test('Q2 accept with the state revision: 1 SQL call, revision and payload hash c
   assert.deepEqual({ ...command }, h.db.view(body.commandId));
 });
 
-test('Q3 resend of the same id and payload returns the stored row in the same 1 call, even after the revision moved', async () => {
+test('Q3 resend reads the stored row once after INSERT IGNORE, even after the mirror revision moved', async () => {
   const h = qoc({ db: memoryDb({ revision: 3 }) });
   const body = equipBody({ expectedRevision: h.STATE_REVISION });
   await h.queueOwnershipCommand(account, 7, body, equipPayload);
@@ -143,7 +133,8 @@ test('Q3 resend of the same id and payload returns the stored row in the same 1 
   h.db.rows.get(body.commandId).resultingRevision = 4;
   const calls = h.db.calls.length;
   const again = await h.queueOwnershipCommand(account, 7, { ...body }, equipPayload);
-  assert.equal(h.db.calls.length - calls, 1);
+  assert.equal(h.db.calls.length - calls, 1, 'one write call plus the separate replay reader');
+  assert.equal(h.spies.getOwnershipCommand, 1);
   assert.equal(h.db.rows.size, 1);
   assert.equal(again.status, 'CONFIRMED');
   assert.equal(again.expectedRevision, 3);
@@ -163,7 +154,7 @@ test('Q4 the same id with another payload is 409 idempotency_conflict and change
   await assert.rejects(h.queueOwnershipCommand(account, 7, { ...client, expectedRevision: 6 }, equipPayload), /idempotency_conflict/);
 });
 
-test('Q5 an id already used by another character is 409; a missing state row is 409 agent_state_unavailable', async () => {
+test('Q5 an id used by another character is 409; a missing mirror is 503 with zero SQL', async () => {
   const h = qoc();
   const id = randomUUID();
   h.db.rows.set(id, { commandId: id, charId: 8, action: 'equip_item', payload: '{}', hash: 'x'.repeat(64), expectedRevision: 1, status: 'QUEUED' });
@@ -172,7 +163,8 @@ test('Q5 an id already used by another character is 409; a missing state row is 
   assert.equal(h.db.rows.get(id).charId, 8);
   const empty = qoc({ db: memoryDb({ state: false }) });
   await assert.rejects(empty.queueOwnershipCommand(account, 7, equipBody({ expectedRevision: empty.STATE_REVISION }), equipPayload),
-    (error) => error.statusCode === 409 && error.message === 'agent_state_unavailable');
+    (error) => error.statusCode === 503 && error.message === 'agent_status_unavailable');
+  assert.equal(empty.db.calls.length, 0);
   assert.equal(empty.db.rows.size, 0);
   assert.equal(empty.spies.wakes, 0);
 });
@@ -343,40 +335,31 @@ test('A2 skill point and NPC dialog accept read no state row', async () => {
   }
 });
 
-test('A3 stat accept: no prior-row or state-row read before the INSERT; a resend keeps its revision and payload check', async () => {
+test('A3 stat accepts without reads, locks or waits; replay preserves the stored revision and payload check', async () => {
   const h = qoc({ db: memoryDb({ revision: 2 }) });
-  let priorReads = 0, stateReads = 0;
+  const forbidden = () => { throw new Error('acceptance must not read, lock or wait'); };
   const queue = createServerAgentStatQueue({
     HttpError, baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']), commandIdPattern: /^[0-9a-f-]{36}$/,
-    withStatCommandLock: (() => { let tail = Promise.resolve(); return (_id, op) => { const run = tail.then(op, op); tail = run.catch(() => {}); return run; }; })(),
-    sql: h.db.sql,
-    getOwnershipCommand: async (_a, _c, id) => { priorReads += 1; const v = h.db.view(id); if (!v) throw new HttpError(404, 'command_not_found'); return v; },
-    readAgentStateRow: async () => { stateReads += 1; return { revision: h.db.state.get(7).revision }; },
+    withStatCommandLock: forbidden, sql: forbidden, getOwnershipCommand: forbidden,
+    readAgentStateRow: forbidden, waitForResetCommand: forbidden, readConfirmedStatState: forbidden,
     queueOwnershipCommand: h.queueOwnershipCommand, STATE_REVISION: h.STATE_REVISION,
-    waitForResetCommand: async (_a, _c, id) => {
-      const row = h.db.rows.get(id);
-      if (row.status === 'QUEUED') {
-        const s = h.db.state.get(7);
-        if (row.expectedRevision === s.revision) Object.assign(row, { status: 'CONFIRMED', resultingRevision: ++s.revision });
-        else Object.assign(row, { status: 'REJECTED', reasonCode: 'stale_revision' });
-      }
-      return h.db.view(id);
-    },
   });
   const commandId = randomUUID();
   const first = await queue(account, 'str', { commandId });
-  assert.equal(first.command.status, 'CONFIRMED');
-  assert.equal(priorReads, 0, 'no prior getOwnershipCommand before the INSERT');
-  assert.equal(stateReads, 0, 'no readAgentStateRow before the INSERT');
-  const inserts = h.db.calls.filter((s) => s.startsWith('INSERT IGNORE')).length;
-  assert.equal(inserts, 1);
+  assert.equal(first.command.status, 'QUEUED');
+  assert.equal(first.accepted, true);
+  assert.equal(h.db.calls.length, 1);
+  assert.equal(h.spies.getOwnershipCommand, 0);
+  Object.assign(h.db.rows.get(commandId), {status: 'CONFIRMED', resultingRevision: 3});
+  h.db.state.get(7).revision = 3;
   const again = await queue(account, 'str', { commandId });
   assert.equal(again.command.status, 'CONFIRMED');
+  assert.equal(again.command.expectedRevision, 2);
   assert.equal(h.db.rows.size, 1);
-  assert.equal(h.db.state.get(7).revision, 3, 'allocated once');
   await assert.rejects(queue(account, 'agi', { commandId }), /idempotency_conflict/);
   const results = await Promise.all(Array.from({ length: 50 }, () => queue(account, 'str', {})));
-  assert.equal(results.filter((r) => r.command.status === 'CONFIRMED').length, 50);
+  assert.equal(results.filter((r) => r.command.status === 'QUEUED').length, 50);
+  assert.equal(h.db.rows.size, 51);
 });
 
 test('A4 the status-point and skill-point routes read the controller from the Native mirror, not readCharacterControllerStatus', () => {
@@ -389,27 +372,15 @@ test('A4 the status-point and skill-point routes read the controller from the Na
   }
 });
 
-test('A5 commandControllerStatus: mirror present = 0 SQL; no mirror = one state-row read; read error = unavailable', async () => {
-  const make = (mirror, row, fail = false) => {
-    let reads = 0;
-    const run = runInNewContext(`${fn('commandControllerStatus')}; commandControllerStatus`, {
-      Number, String, SERVER_AGENT_OWNER: 'SERVER_AGENT', OPENKORE_OWNER: 'OPENKORE',
-      stateSseBroker: { relay: { mirror: () => mirror } },
-      agentStateSchemaUnavailable: () => false,
-      readAgentStateRow: async () => { reads += 1; if (fail) throw new Error('DB down'); return row; },
-    });
-    return { run, reads: () => reads };
-  };
-  const m = make({ f: { owner: 'SERVER_AGENT', rev: 12 } }, null);
-  assert.deepEqual(await m.run(account).then((s) => [s.available, s.controller]), [true, 'SERVER_AGENT']);
-  assert.equal(m.reads(), 0);
-  const d = make(null, { controlOwner: 'SERVER_AGENT', revision: 3 });
-  assert.deepEqual(await d.run(account).then((s) => [s.available, s.controller]), [true, 'SERVER_AGENT']);
-  assert.equal(d.reads(), 1);
-  const o = make(null, null);
-  assert.equal((await o.run(account)).controller, 'OPENKORE');
-  const e = make(null, null, true);
-  assert.deepEqual(await e.run(account).then((s) => [s.available, s.unavailableReason]), [false, 'agent_status_unavailable']);
+test('A5 controller is memory-only and unavailable for a missing or disconnected mirror', async () => {
+  const make = (mirror, healthy = true) => runInNewContext(`${fn('commandControllerStatus')}; commandControllerStatus`, {
+    stateSseBroker: { relay: { healthy, mirror: () => mirror } },
+    readAgentStateRow: () => { throw new Error('no DB fallback'); },
+  });
+  const live = {epoch: 'current', f: {owner: 'SERVER_AGENT', rev: 12}};
+  assert.deepEqual([make(live)(account).available, make(live)(account).controller], [true, 'SERVER_AGENT']);
+  assert.equal(make(null)(account).available, false);
+  assert.equal(make(live, false)(account).available, false);
 });
 
 test('M1 migration 018 adds command_seq (AUTO_INCREMENT, unique, queued index) and the two state columns; rollback removes them', () => {

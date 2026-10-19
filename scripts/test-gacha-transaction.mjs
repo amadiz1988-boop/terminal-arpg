@@ -11,6 +11,7 @@ import { createCommandWakeNotifier } from '../ops/ro-stack/persistent-agent/comm
 import { kafraSnapshot } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
+import { parseAccept, acceptOutput } from './lib/command-accept-fixture.mjs';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
 import { readGachaEntry } from '../ops/ro-stack/gacha-media.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
@@ -33,13 +34,15 @@ function fixture() {
     if (query.startsWith('SELECT c.payload_hash') || query.startsWith('SELECT payload_hash')) return row?.hash || '';
     if (query.startsWith('SELECT HEX')) return row?.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '';
     if (query.startsWith('SELECT c.command_id')) return row ? [row.commandId, row.charId, row.action,
-      row.expectedRevision, row.status, row.reasonCode || '', row.resultingRevision ?? '', '', row.confirmedAt || ''].join('\t') : '';
+      row.expectedRevision, row.status, row.reasonCode || '', row.resultingRevision ?? '', '', row.confirmedAt || '',
+      row.hash, row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : ''].join('\t') : '';
+    // G8L-211 P-ASYNC-Q: one accept call: INSERT IGNORE ... VALUES; SELECT ROW_COUNT() -> scalar 0/1 only.
     if (query.startsWith('INSERT IGNORE')) {
-      const m = /VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/.exec(query);
-      assert.ok(m, query);
-      if (!rows.has(m[1])) { inserts++; rows.set(m[1], { commandId: m[1], charId: Number(m[2]), action: m[3],
-        payload: JSON.parse(m[4]), hash: m[5], expectedRevision: Number(m[6]), status: 'QUEUED' }); }
-      return '';
+      const { row: m } = parseAccept(query);
+      let inserted = false;
+      if (!rows.has(m.commandId)) { inserts++; inserted = true; rows.set(m.commandId, { commandId: m.commandId, charId: m.charId,
+        action: m.action, payload: JSON.parse(m.payload), hash: m.hash, expectedRevision: m.expectedRevision, status: 'QUEUED' }); }
+      return acceptOutput(inserted);
     }
     throw Error('unexpected fixture SQL: ' + query);
   };

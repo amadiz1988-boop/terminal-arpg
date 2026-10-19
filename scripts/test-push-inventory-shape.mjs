@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { parseAccept, acceptOutput } from './lib/command-accept-fixture.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
@@ -58,7 +59,7 @@ function dashboard(frame) {
   const context = vm.createContext({
     resolveItemAsset, localizedItemName: (_id, name) => name, createHash, HttpError, runtimeMode: 'production',
     instanceId: () => 'isolated-p-equip', createPushReadModel,
-    stateSseBroker: { relay: { mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
+    stateSseBroker: { relay: { healthy: true, mirror: (id) => (id === CID ? frame : null) }, expectWake() {}, clearWake() {} },
     farmOperations: { assertCurrent() {} }, notifyPersistentAgentCommand() {},
     ownershipActions: new Set(['equip_item', 'unequip_item']), rolloutGatedActions: new Set(),
     nativeSupplyPolicyCommandEnabled: false, isKafraAction: () => false, isGachaAction: () => false,
@@ -74,8 +75,10 @@ function dashboard(frame) {
     actual(source, 'pushedItemCatalog', true),
     ...['indexedCatalogEntry', 'catalogEntry', 'equipmentRestriction', 'serverAgentInventoryItems', 'equipmentSlot', 'mergeLiveInventory',
       'liveEquipment', 'findInventoryEntry', 'currentCharacterLiveSnapshot', 'queueItemAction',
-      'parseOwnershipCommandRow', 'getOwnershipCommand', 'buildAgentCommandInsertSql',
+      'parseOwnershipCommandRow', 'getOwnershipCommand', 'buildAgentCommandInsertSql', 'agentCommandPayloadHash',
+      'buildAgentCommandAcceptSql', 'ownershipCommandHasReceipt',
       'queueOwnershipCommand'].map((name) => actual(source, name)),
+    line(source, 'const STATE_REVISION = '),
     line(source, 'const pushReadModel = createPushReadModel('),
   ].join('\n'), context, { timeout: 2000 });
   return context;
@@ -114,18 +117,15 @@ function commandQueue(context) {
   const account = { accountId: 2000102, characterId: CID };
   const commandId = '17100000-0000-4000-8000-000000000002';
   const seen = { stored: null, writes: 0 };
-  context.readAgentStateRow = async () => ({ revision: 100 });
+  // G8L-211 P-ASYNC-Q: one accept call (INSERT ... VALUES; SELECT ROW_COUNT()). The revision comes from the memory mirror
+  // (f.rev, healthy relay with an epoch). Every request here is a fresh row (the stub keeps only the last one).
   context.sql = async (query) => {
     if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
-      const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',/);
-      assert.ok(m); seen.writes++;
-      seen.stored = { id: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]), hash: m[5], revision: Number(m[6]) };
-      return '';
+      const { row } = parseAccept(query);
+      assert.ok(row); assert.equal(row.expectedRevision, 9, 'audit revision is the mirror f.rev'); seen.writes++;
+      seen.stored = { id: row.commandId, charId: row.charId, action: row.action, payload: JSON.parse(row.payload), hash: row.hash, revision: row.expectedRevision };
+      return acceptOutput(true);
     }
-    const { stored } = seen;
-    if (query.startsWith('SELECT c.command_id,'))
-      return [stored.id, stored.charId, stored.action, stored.revision, 'QUEUED', '', '', '', ''].join('\t');
-    if (query.startsWith('SELECT payload_hash FROM ')) return stored.hash;
     assert.fail('unexpected SQL ' + query.slice(0, 40));
   };
   return { seen, request: (action, inventoryIndex) => context.queueItemAction(account, { action, inventoryIndex, commandId }) };
