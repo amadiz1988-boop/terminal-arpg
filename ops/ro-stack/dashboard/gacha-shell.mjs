@@ -1,7 +1,7 @@
 // World Tree "轉蛋" entry. The gacha has no Native NPC yet, so it cannot use SERVICE_ENTER travel:
 // the server reports whether the character is already on the World Tree map and only then the full page opens.
 // Off the World Tree it first runs the 「回世界樹」 travel and re-checks the server gate after arrival.
-import { worldTreeReturn, currentCharId } from './world-tree-return.mjs?v=g197-v4';
+import { worldTreeReturn, currentCharId } from './world-tree-return.mjs?v=g197-v5';
 const button = document.querySelector('[data-world-tree-service="gacha"]');
 const note = button?.querySelector('small');
 const original = note?.textContent ?? '';

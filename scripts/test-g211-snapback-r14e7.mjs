@@ -16,6 +16,7 @@ const read = file => baseline ? execFileSync('git', ['show', `1dbf410d:${file}`]
 const app = read('ops/ro-stack/dashboard/app.js'), dashboard = read('ops/ro-stack/dashboard.mjs');
 const ctx = vm.createContext({setTimeout, clearTimeout, AbortController, TextDecoder, fetch});
 vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
+vm.runInContext(read('ops/ro-stack/dashboard/state-delta-view.js'), ctx);
 const D = ctx.StateDelta;
 const label = vm.runInNewContext(app.slice(app.indexOf('const afkStatusSupplyPhases'),
   app.indexOf('// G8L-211: the only writer of the title-bar #status')) + '\nafkStatusLabel');

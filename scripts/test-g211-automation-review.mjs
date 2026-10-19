@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
-const delta = readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8');
+const delta = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'] // index.html order
+  .map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n');
 const extract = name => {
   const start = app.indexOf(`function ${name}(`);
   assert.ok(start >= 0, name);
@@ -13,7 +14,7 @@ const extract = name => {
 function fixture(post = async () => ({})) {
   const nodes = new Map(), timers = new Set();
   const query = key => {if (!nodes.has(key)) nodes.set(key, {textContent: '', disabled: false}); return nodes.get(key);};
-  const c = vm.createContext({console, $: query, lastState: {character: {charId: 7}, running: false, derived: {}},
+  const c = vm.createContext({console, AbortController, $: query, lastState: {character: {charId: 7}, running: false, derived: {}},
     setTimeout(fn) {const timer = {fn}; timers.add(timer); return timer;}, clearTimeout: timer => timers.delete(timer),
     statCommandQueue: [], optimisticItemActions: new Map(), window: {dispatchEvent() {}}, Event: class {},
     document: {activeElement: null}, duration: () => '', taskInProgress: () => false, afkStatusLabel: () => '',
@@ -128,11 +129,14 @@ test('F2 QUEUED automation follows the original pushed terminal even before POST
         h.command(event);
       }
       await operation;
-      const running = withController && status === 'CONFIRMED';
+      // G8L-211 W2-B B5 (指令結果推送合約 v0.4 §9.1): a pushed row is used as sent; a controller riding on it is not merged.
+      // The controls follow the pushed live fields (F1 above), so the command alone never marks the farm running.
+      const running = false;
       assert.equal(h.query('#start').disabled, running, `${status} early=${early} controller=${withController}`);
       assert.equal(h.query('#stop').disabled, !running);
       assert.match(h.query('#automationNotice').textContent,
-        status === 'CONFIRMED' ? /\u78ba\u8a8d/ : new RegExp(command.reasonCode));
+        status === 'CONFIRMED' ? /\u78ba\u8a8d/ : /[\u4e00-\u9fff]/);
+      if (status !== 'CONFIRMED') assert.doesNotMatch(h.query('#automationNotice').textContent, /[A-Za-z_]{4,}/, 'no English code in #automationNotice');
       assert.equal(h.c.completed.at(-1).success, status === 'CONFIRMED');
       assert.equal(h.timers.size, 0, 'terminal removes its one-shot waiter');
       assert.equal(reads, 1, 'only the automation POST');

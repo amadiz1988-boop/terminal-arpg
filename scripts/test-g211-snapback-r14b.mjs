@@ -23,6 +23,8 @@ const deltaPath = new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashb
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
 vm.runInNewContext(readFileSync(deltaPath, 'utf8'), deltaContext);
+const viewPath = new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url);
+vm.runInNewContext(readFileSync(viewPath, 'utf8'), deltaContext);
 const StateDelta = deltaContext.StateDelta;
 const appSource = readFileSync(new URL(process.env.G211_APP_JS ?? '../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const slice = (from, to) => {
@@ -502,6 +504,7 @@ const CHROME = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Pro
 const PAGE = `<!doctype html><meta charset="utf-8"><body>
 <span id="label"></span> <span id="hp"></span> <span id="zeny"></span> <span id="items"></span>
 <script src="/state-delta.js"></script>
+<script src="/state-delta-view.js"></script>
 <script>
 const state = { character: {}, derived: {}, inventory: [] };
 const labels = { AUTO_FARM: '掛機中', SUPPLY: '補給中', IDLE: '待機中' };
@@ -546,6 +549,7 @@ test('D6 [R4]: headless Chrome: server publish -> DOM text change < 1 s for stat
     const url = new URL(request.url, 'http://x');
     if (url.pathname === '/page.html') { response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(PAGE); return; }
     if (url.pathname === '/state-delta.js') { response.writeHead(200, { 'content-type': 'text/javascript' }); response.end(readFileSync(deltaPath)); return; }
+    if (url.pathname === '/state-delta-view.js') { response.writeHead(200, { 'content-type': 'text/javascript' }); response.end(readFileSync(viewPath)); return; }
     if (url.pathname === '/report' && request.method === 'POST') {
       let body = '';
       request.on('data', (chunk) => { body += chunk; });

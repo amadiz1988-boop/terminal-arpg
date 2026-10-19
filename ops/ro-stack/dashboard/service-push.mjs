@@ -1,30 +1,57 @@
 // Standalone service pages share the Dashboard's push protocol and recovery rules.
 import './state-delta.js';
-export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {}, onGone = () => {},
+import './command-tracking.js';
+import './state-delta-commands.js';
+import {readResponseJson} from './http-read.mjs';
+export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onReenter = () => {}, onLock = () => {}, onGone = () => {}, onPosition = () => {}, onTaken = () => {},
   onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.EventSource,
   documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
-  newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now()} = {}) {
+  newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
+  readCommand = async (charId, commandId, {signal} = {}) => {
+    const {response, data} = await readResponseJson(globalThis.fetch,
+      `/api/ro/agents/${charId}/ownership/commands/${commandId}`, {signal, setTimer, clearTimer});
+    if (!response.ok) throw Object.assign(Error(`HTTP ${response.status}`),
+      {status: response.status, retryAfterMs: stateDelta.retryAfterMs(response.headers.get('retry-after'))});
+    return data.command ?? null;
+  }} = {}) {
   if (!Number.isSafeInteger(characterId) || characterId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
   let stream = null, stopped = false, silence = null;
+  // P-GACHA-PUSH: when a service page may have missed Native hints it re-enters once (no timer): the first accepted full of a
+  // re-opened connection (a reconnect), a full from a new Native epoch, or a full marked gl:1 (a hint was dropped for this slow
+  // reader). The very first full is not one: the page has just read.
+  let opens = 0, firstFull = false, lastEpoch = null;
+  const reenterReason = (data) => {
+    const first = firstFull, epoch = typeof data?.epoch === 'string' ? data.epoch : null, changed = lastEpoch !== null && epoch !== null && epoch !== lastEpoch;
+    firstFull = false;
+    if (epoch !== null) lastEpoch = epoch;
+    return data?.gl === 1 ? 'hint-lost' : first && opens > 1 ? 'reconnect' : changed ? 'epoch' : null;
+  };
   const visible = () => !documentImpl.hidden;
   const session = stateDelta.createStreamSession(newToken);
   const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout});
   const retry = stateDelta.createResubscriber({reopen: () => open(), isVisible: visible, now, setTimer, clearTimer});
-  const close = () => {clearTimer(silence); silence = null; stream?.close(); stream = null;};
-  const lost = () => {close(); lock.lost(); retry.start();};
+  const close = () => {clearTimer(silence); silence = null; replay?.closed(); stream?.close(); stream = null;};
+  const lost = () => {if (stopped || session.isTaken()) return; close(); lock.lost(); retry.start();};
   const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};
-  const taken = () => {session.markTaken(); close(); retry.reset(); lock.lost();};
+  const taken = () => {if (stopped || session.isTaken()) return; session.markTaken(); close(); retry.reset(); globalThis.CommandTracking?.cancelAll(); lock.lost(); onTaken();};
   // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one,
   // but only once this page's stream was accepted (#216 r3): before its first full it never held the character.
-  const writer = globalThis.stateWriter = {token: () => session.connect().token, takenOver: () => {if (session.connect().resume) taken();}};
-  const client = stateDelta.createDeltaClient({apply() {}, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
+  const writer = globalThis.stateWriter = {token: () => session.connect().token, isCurrent: () => !stopped && !session.isTaken(),
+    takenOver: () => {if (session.connect().resume) taken();}};
+  // G8L-211 W2-B C8: one read of each pending command after this page's first full, a new epoch or a cr:1 full (no timer).
+  const replay = stateDelta.createCommandReplay?.({bus: stateDelta.commands, read: readCommand, charId: () => characterId, setTimer, clearTimer});
+  // W2 fix3 (r2 §1): the map of every accepted full / delta / position goes to the page (the gacha World Tree gate); no reads.
+  const apply = (partial) => {const map = partial?.derived?.map ?? partial?.character?.map; if (typeof map === 'string' && map) onPosition({map});};
+  const client = stateDelta.createDeltaClient({apply, fullState() {}, getState: () => ({character: {charId: characterId}}), reconnect: lost});
   function open() {
-    if (stopped || session.isTaken() || !visible()) return;
+    if (stopped || session.isTaken() || !visible() || stream) return;
     close();
     const connection = session.connect();
     const query = new URLSearchParams({delta: '1', token: connection.token, view: 'lean', full: '1'});
     if (connection.resume) query.set('resume', '1');
     const current = stream = new EventSourceImpl('/api/state-stream?' + query);
+    opens += 1; firstFull = true;
+    replay?.opened();
     const listen = (type, consume) => current.addEventListener(type, event => {
       if (stream !== current || stopped) return;
       try {
@@ -34,11 +61,11 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
         consume(data);
       } catch {lost();}
     });
-    for (const type of ['full', 'delta', 'heartbeat', 'resync']) listen(type, data => {
+    for (const type of ['full', 'delta', 'heartbeat', 'resync', 'position']) listen(type, data => {
       const result = client.handle(type, data);
-      if (type === 'full' && result === 'full') {session.accepted(); retry.reset(); lock.restored();}
+      if (type === 'full' && result === 'full') {session.accepted(); retry.reset(); lock.restored(); replay?.full(data); const reason = reenterReason(data); if (reason) onReenter({reason});}
     });
-    listen('command', data => stateDelta.commands.deliver(data));
+    listen('command', data => {stateDelta.commands.deliver(data); if (Number(data.lost) > 0) replay?.lost();});
     listen('mail', onMail);
     listen('service', data => {if (data.command) stateDelta.commands.deliver(data); onService(data);});
     // Native gone (character not resident / logged out) is not a disconnect: the stream stays, Native sends the full itself.

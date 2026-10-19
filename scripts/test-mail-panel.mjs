@@ -5,11 +5,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, root), 'utf8');
-const contract = 'data:text/javascript;base64,' + Buffer.from(read('auction-contract.mjs')).toString('base64');
-const client = 'data:text/javascript;base64,' + Buffer.from(read('auction-client.mjs').replace("'./auction-contract.mjs'", JSON.stringify(contract))).toString('base64');
+// Import the production modules by file URL so new relative dependencies stay real.
+const client = new URL('auction-client.mjs', root).href;
 const panelSrc = read('mail-panel.mjs');
-const {mailListModel, claimBlock, attachmentLabel, mailMessage} =
-  await import('data:text/javascript;base64,' + Buffer.from(panelSrc.replace("'./auction-client.mjs'", JSON.stringify(client))).toString('base64'));
+const {mailListModel, claimBlock, attachmentLabel, mailMessage} = await import(new URL('mail-panel.mjs', root));
 const state = {items:{'501':{zh:'紅色藥水'}}, mails:[
   {id:1, kind:'PLAYER', from:'阿修羅', title:'哈囉', body:'週末見', read:true, star:false, at:1700000000, attachments:[]},
   {id:2, kind:'SYSTEM', from:'系統', title:'購買成功', body:'…', read:false, star:true, at:1700000500,
@@ -42,7 +41,7 @@ test('Mail tab is not bound to the auction page any more', () => {
   assert.ok(!/\[data-tab="mail"\][^\n]*openAuction/.test(shell)); assert.ok(!shell.includes('#mailOpen'));
   assert.ok(!html.includes('id="mailOpen"'));
   assert.match(html, /<section id="mail" class="panel">[\s\S]*?<div id="mailPanel" class="mail-panel"/);
-  assert.match(html, /src="\/mail-panel\.mjs\?v=g112-mail-v1"/); assert.match(html, /href="\/mail-panel\.css\?v=g112-mail-v1"/);
+  assert.match(html, /src="\/mail-panel\.mjs\?v=g112-mail-v2"/); assert.match(html, /href="\/mail-panel\.css\?v=g112-mail-v1"/);
 });
 
 // G8L-257: replay the actual Dashboard tab handler and independent mail module.
@@ -75,9 +74,9 @@ function mailTabFixture({active = 'hunt', serviceContext = true} = {}) {
   const tabs = Object.fromEntries(['hunt', 'mail'].map(tab => [tab, new MailElement(tab === active ? 'active' : '', tab)]));
   const panels = Object.fromEntries(['hunt', 'mail'].map(tab => [tab, new MailElement('panel' + (tab === active ? ' active' : ''))]));
   const host = new MailElement('mail-panel'), badge = new MailElement(); tabs.mail.append(badge);
-  const documentClicks = [], summaryEvents = [], navigations = [];
+  const documentClicks = [], events = new Map(), navigations = [];
   let loads = 0, presence = 0, polls = 0;
-  const raw = {items:{}, attachments:[], market:[], myListings:[], orders:[], myOrders:[], inventory:[],
+  let raw = {accountId:8,charId:7,items:{}, attachments:[], market:[], myListings:[], orders:[], myOrders:[], inventory:[],
     watches:[], watchListings:[], watchOrders:[], mail:[{id:'1', sender_kind:'PLAYER', sender_name:'阿修羅',
       title:'面板測試信件', body:'週末見', read:1, createdAt:1700000000}]};
   const document = {
@@ -95,9 +94,13 @@ function mailTabFixture({active = 'hunt', serviceContext = true} = {}) {
   };
   const context = {
     document, $: selector => document.querySelector(selector), auctionProjection,
-    createAuctionClient: () => ({raw, refresh:async () => { loads++; }}),
+    AbortController, setTimeout, clearTimeout,
+    createAuctionClient: () => ({get raw(){return raw;}, refresh:async () => { loads++; return raw; },
+      // fix11 (m8): the real owner rule of auction-client acceptPush, not an always-true stub.
+      acceptPush:snapshot=>{if(!snapshot||(raw&&(snapshot.charId!==raw.charId||snapshot.accountId!==raw.accountId)))return false;raw=snapshot;return true;}}),
     window: {
-      addEventListener(type, fn) { assert.equal(type, 'auction:mail-summary'); summaryEvents.push(fn); },
+      addEventListener(type, fn) { assert.ok(['pagehide','g211-command-scope-end','native:mail'].includes(type),type); if(!events.has(type))events.set(type,[]);events.get(type).push(fn); },
+      getServiceEntryIdentity:()=>7,
       ...(serviceContext ? {ServiceEntryContext:{navigate(tab) { navigations.push(tab); return true; }}} : {}),
     },
     location:{assign() { assert.fail('Mail must remain on the Dashboard'); }},
@@ -109,6 +112,7 @@ function mailTabFixture({active = 'hunt', serviceContext = true} = {}) {
     refresh() { assert.fail('Mail must use its own loader, without a full Dashboard refresh'); },
   };
   vm.createContext(context);
+  vm.runInContext(read('command-tracking.js'), context);
   vm.runInContext(tabHandler[0], context);
   vm.runInContext(panelSrc.replace(/^import [^\r\n]*\r?\n/gm, '').replace(/^export /gm, ''), context);
   return {tabs, panels, host, navigations, get loads() { return loads; }, get presence() { return presence; }, get polls() { return polls; },
@@ -117,7 +121,10 @@ function mailTabFixture({active = 'hunt', serviceContext = true} = {}) {
       for (const fn of documentClicks) fn({target:nested ? badge : tabs[tab]});
       await Promise.all(pending); await tick();
     },
-    async summary() { for (const fn of summaryEvents) fn(); await tick(); },
+    async pushMail(title='伺服器推送信件',owner={}) {
+      const snapshot={...raw,...owner,mail:raw.mail.map(row=>({...row,title}))};
+      for(const fn of events.get('native:mail')??[])fn({detail:{characterId:7,snapshot}});await tick();
+    },
   };
 }
 for (const serviceContext of [true, false]) test('mail activates and loads the independent panel, service context=' + serviceContext, async () => {
@@ -138,12 +145,25 @@ test('nested mail badge clicks and repeated opens still activate and reload the 
   assert.equal(f.host.children.length, 3);
   assert.equal(f.host.querySelector('.mail-row-title')?.textContent, '面板測試信件');
 });
-test('mail summaries refresh only an opened, active independent panel', async () => {
+// G8L-211 contract update: Native mail snapshots replace summary-triggered GETs.
+// Opening remains one explicit read; event delivery only projects the pushed values.
+test('mail Native snapshots update the independent panel with zero additional GETs', async () => {
   const f = mailTabFixture();
-  await f.summary(); assert.equal(f.loads, 0);
-  await f.click('mail'); await f.summary(); assert.equal(f.loads, 2);
-  await f.click('hunt'); await f.summary(); assert.equal(f.loads, 2);
+  await f.pushMail(); assert.equal(f.loads, 0);
+  await f.click('mail'); assert.equal(f.loads, 1);
+  await f.pushMail('即時新信件'); assert.equal(f.loads, 1);
+  assert.equal(f.host.querySelector('.mail-row-title')?.textContent, '即時新信件');
+  await f.click('hunt'); await f.pushMail(); assert.equal(f.loads, 1);
   assert.equal(f.panels.hunt.classList.contains('active'), true);
+});
+test('mail: a push that names another character or account is ignored, the panel keeps its own', async () => {
+  const f = mailTabFixture();
+  await f.click('mail'); assert.equal(f.loads, 1);
+  const title = f.host.querySelector('.mail-row-title')?.textContent;
+  await f.pushMail('別的角色的信', {charId: 8}); await f.pushMail('別的帳號的信', {accountId: 9});
+  assert.equal(f.host.querySelector('.mail-row-title')?.textContent, title);
+  assert.equal(f.loads, 1, 'and it triggers no read');
+  await f.pushMail('自己的新信'); assert.equal(f.host.querySelector('.mail-row-title')?.textContent, '自己的新信');
 });
 test('an initially active mail panel loads without an auction page', async () => {
   const f = mailTabFixture({active:'mail'}); await tick();

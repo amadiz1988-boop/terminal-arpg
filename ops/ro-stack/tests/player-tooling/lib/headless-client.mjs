@@ -1,8 +1,16 @@
+import fs from 'node:fs';
 import vm from 'node:vm';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { performance } from 'node:perf_hooks';
 
 const declarationCache = new Map();
+// W2-B: api() loads command-post.mjs / http-read.mjs with a dynamic import('/x.mjs?v=..'). A vm script has no module loader, so the
+// specifier is routed to the real dashboard file (same bytes the browser gets) imported by the host; nothing is re-implemented.
+const dashboardRoot = path.resolve(import.meta.dirname, '../../../dashboard');
+const dynamicImport = /\bimport\(\s*(['"])(\/[\w.-]+\.mjs)(?:\?[^'"]*)?\1\s*\)/g;
+const routeImports = text => text.replace(dynamicImport, (_, quote, specifier) => `__importDashboard(${quote}${specifier}${quote})`);
 
 function copyFixture(value) {
   if (value == null || typeof value !== 'object') return value;
@@ -101,7 +109,12 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
     Number, String, Boolean, Date, Set, Map, structuredClone, setTimeout, clearTimeout, AbortController, crypto: globalThis.crypto,
     console: { log() {}, warn() {}, error: (...args) => diagnostics.push(args.map(String).join(' ')) },
     location: { href: 'http://127.0.0.1:8788/' }, webLatencyTrace: { enabled: false },
-    parseServerTiming: () => [], ...setup, fetch });
+    parseServerTiming: () => [], ...setup, fetch,
+    __importDashboard: specifier => import(pathToFileURL(path.join(dashboardRoot, specifier)).href) });
+  const run = (text) => vm.runInContext(routeImports(text), context, { timeout: 1000 });
+  // The dashboard loads command-tracking.js as a classic script before any module; controllers read globalThis.CommandTracking.
+  if (sourceText.includes('CommandTracking') && !context.CommandTracking)
+    vm.runInContext(fs.readFileSync(path.join(dashboardRoot, 'command-tracking.js'), 'utf8'), context, { timeout: 1000 });
   const hasApi = sourceText.includes('const api =');
   // inventoryLoading starts true in the source (waiting for Native); a scenario that sends a request is past that.
   if (hasApi && !('inventoryLoading' in context)) context.inventoryLoading = false;
@@ -113,13 +126,13 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
     for (const id of literalGlobalsUsedBy(sourceText, text, new Set([...Object.keys(context), ...initialised]))) {
       initialised.add(id);
       const declaration = clientDeclaration(sourceText, id).replace(/^const /, 'let ');
-      vm.runInContext(declaration, context, { timeout: 1000 });
+      run(declaration);
     }
   };
   for (const name of new Set(names)) {
     const text = clientDeclaration(sourceText, name);
     loadLiteralGlobals(text);
-    vm.runInContext(text, context, { timeout: 1000 });
+    run(text);
   }
   return {
     context,
@@ -127,18 +140,18 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
     request(args) {
       // Argument text comes from the current source AST, not a duplicated request encoder.
       loadLiteralGlobals(args.join(','));
-      return vm.runInContext(`api(${args.join(',')})`, context, { timeout: 1000 });
+      return run(`api(${args.join(',')})`);
     },
     event(callbackSource, event) {
       loadLiteralGlobals(callbackSource);
       context.__incomingEvent = event;
-      return vm.runInContext(`(${callbackSource})(__incomingEvent)`, context, { timeout: 1000 });
+      return run(`(${callbackSource})(__incomingEvent)`);
     },
     call(name, ...args) {
       context.__callArguments = args;
-      return vm.runInContext(`${name}(...__callArguments)`, context, { timeout: 1000 });
+      return run(`${name}(...__callArguments)`);
     },
-    evaluate(expression) { return vm.runInContext(expression, context, { timeout: 1000 }); },
+    evaluate(expression) { return run(expression); },
   };
 }
 
