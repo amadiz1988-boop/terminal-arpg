@@ -127,6 +127,32 @@ items, max 16); `StateDelta.nativeEquipment` turns it into the `/api/state` `equ
 identity of the bag slot worn at exactly pos. The 補給中 1.5 s minimum is purely a label: the data
 of the next state (HP, zeny, ...) is applied immediately.
 
+### Service hint: GACHA without a snapshot (P-GACHA-PUSH)
+
+A `service` frame does not always carry a snapshot. For `serviceKind:"GACHA"` Native sends only a **hint** after it wrote a
+changed gacha snapshot (`persistent_agent_live_gacha`); the page then reads `/api/gacha` once:
+
+```
+{"v":1,"t":"service","cid":150119,"epoch":"8f3c","serviceKind":"GACHA","rev":57,"gen":12,"ts":1792068036976[,"lost":3]}
+```
+
+| Key | Notes |
+| --- | --- |
+| `serviceKind` | `"GACHA"`. Other kinds keep the pre-existing pass-through shape (command / state / snapshot). |
+| `rev`, `gen`, `ts` | Non-negative integers: snapshot revision, inventory generation, Native send time. Informational; the page never applies them. |
+| `lost` | Optional positive integer: hints Native dropped for back-pressure before this one. |
+
+Rules: only the keys `v,t,cid,epoch,serviceKind,rev,gen,ts,lost` are accepted; anything else (a `snapshot`, a large field, a
+non-integer) is dropped by the relay and counted in `dropped`. A hint needs a live trusted channel in the same epoch (not
+`gone`, not waiting for a full), does not consume a `seq`, is never replayed, and is written only to the viewers of `cid`
+(0 SQL). The browser receives it as `event: service`. The page reads `/api/gacha` at most once per hint, merges hints that
+arrive during a read into one follow-up read, and does not read while it is not on the World Tree.
+
+**`gl:1` on a full.** A viewer too slow to take a hint drops it (bounded; never a silent loss). The next `full` sent to that
+viewer carries `gl:1` once, which `service-push.mjs` reports as `onReenter({reason:"hint-lost"})`. `onReenter` also fires for
+the first accepted full of a re-opened connection (`reconnect`) and for a full of a new epoch (`epoch`); the first entry of a page
+does not count. `gl` is separate from `cr:1` (a dropped command row) and does not trigger the command re-read.
+
 ### Liveness
 
 Hub side: the web node sends `PING` every 5 s while connected (unref'd timer, cleared with the socket) and tracks the time of
@@ -242,8 +268,8 @@ read; auxiliary replay/deduplication must be finalized with #55.
 | `social` | Ordered cursor, events, reset and capability changes for chat/system/emotion/party/guild/whisper; browser renders the body directly. |
 | `gameplay` | Ordered cursor/lines plus combatFrame `{cursor,combatRevision,lines,combatDelta,live,timestamp}` for the existing combat SSE broker; never a DB-read hint. |
 | `voice` | Cursor/events/reset/capability/rejections; `native:voice` delivers directly to the voice UI. Retention runs on explicit voice requests, not on a sweep timer. |
-| `service` | Character/service/command identity, authoritative controller + domain snapshot and revisions, exact inventory/storage generation and typed receipt for Kafra, merchant, refine, card synthesis, job change, World Tree, auction and gacha. `native:service` applies its `state` directly and delivers its `command` to waiting controllers. Emit the terminal command only with committed projections; controllers verify their one authorized readback and keep lagging data pending. |
-| Standalone service pages | `service-push.mjs` opens the same state stream for auction/gacha, delivers command rows and mail/service snapshots, and reuses stream tokens, connection lock and visible-only resubscription. GACHA `snapshot` uses `/api/gacha` shape and optional `readback` uses the Kafra shape. Auction/mail `snapshot` uses the complete auction raw projection. No page depends on a command bus without a live source. |
+| `service` | (GACHA: a snapshot-less hint, see "Service hint: GACHA" above.) Character/service/command identity, authoritative controller + domain snapshot and revisions, exact inventory/storage generation and typed receipt for Kafra, merchant, refine, card synthesis, job change, World Tree, auction and gacha. `native:service` applies its `state` directly and delivers its `command` to waiting controllers. Emit the terminal command only with committed projections; controllers verify their one authorized readback and keep lagging data pending. |
+| Standalone service pages | `service-push.mjs` opens the same state stream for auction/gacha, delivers command rows and mail/service snapshots, and reuses stream tokens, connection lock and visible-only resubscription. GACHA `snapshot` (legacy/test shape, no production source since P-GACHA-PUSH) uses `/api/gacha` shape and optional `readback` uses the Kafra shape; the production GACHA frame is the snapshot-less hint above. Auction/mail `snapshot` uses the complete auction raw projection. No page depends on a command bus without a live source. |
 | `mail` | `{summary:{count,unread},snapshot}`; snapshot uses the complete `/api/auction/snapshot` shape. Summary updates both badges and snapshot updates the visible mail list directly, without a summary-triggered GET. Include recipient and sender changes from Web-side mail writes. |
 | `diary` | `{diary}` using the `persistent-life/latest` response shape; directly replaces the character's diary view. |
 | `reset` | `{info}` using `status-reset-info` shape, including stat/skill remainingSeconds; starts the local countdown, without a command-triggered refetch. Stats/skills also need full/delta coverage. |

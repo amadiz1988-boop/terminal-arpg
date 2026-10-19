@@ -3,7 +3,7 @@ import './state-delta.js';
 import './command-tracking.js';
 import './state-delta-commands.js';
 import {readResponseJson} from './http-read.mjs';
-export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onLock = () => {}, onGone = () => {}, onPosition = () => {}, onTaken = () => {},
+export function connectServicePush({characterId, onMail = () => {}, onService = () => {}, onReenter = () => {}, onLock = () => {}, onGone = () => {}, onPosition = () => {}, onTaken = () => {},
   onTimeout = () => globalThis.location.assign('/'), EventSourceImpl = globalThis.EventSource,
   documentImpl = globalThis.document, windowImpl = globalThis.window, stateDelta = globalThis.StateDelta,
   newToken = () => crypto.randomUUID(), setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(),
@@ -16,6 +16,16 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   }} = {}) {
   if (!Number.isSafeInteger(characterId) || characterId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
   let stream = null, stopped = false, silence = null;
+  // P-GACHA-PUSH: when a service page may have missed Native hints it re-enters once (no timer): the first accepted full of a
+  // re-opened connection (a reconnect), a full from a new Native epoch, or a full marked gl:1 (a hint was dropped for this slow
+  // reader). The very first full is not one: the page has just read.
+  let opens = 0, firstFull = false, lastEpoch = null;
+  const reenterReason = (data) => {
+    const first = firstFull, epoch = typeof data?.epoch === 'string' ? data.epoch : null, changed = lastEpoch !== null && epoch !== null && epoch !== lastEpoch;
+    firstFull = false;
+    if (epoch !== null) lastEpoch = epoch;
+    return data?.gl === 1 ? 'hint-lost' : first && opens > 1 ? 'reconnect' : changed ? 'epoch' : null;
+  };
   const visible = () => !documentImpl.hidden;
   const session = stateDelta.createStreamSession(newToken);
   const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout});
@@ -40,6 +50,7 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
     const query = new URLSearchParams({delta: '1', token: connection.token, view: 'lean', full: '1'});
     if (connection.resume) query.set('resume', '1');
     const current = stream = new EventSourceImpl('/api/state-stream?' + query);
+    opens += 1; firstFull = true;
     replay?.opened();
     const listen = (type, consume) => current.addEventListener(type, event => {
       if (stream !== current || stopped) return;
@@ -52,7 +63,7 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
     });
     for (const type of ['full', 'delta', 'heartbeat', 'resync', 'position']) listen(type, data => {
       const result = client.handle(type, data);
-      if (type === 'full' && result === 'full') {session.accepted(); retry.reset(); lock.restored(); replay?.full(data);}
+      if (type === 'full' && result === 'full') {session.accepted(); retry.reset(); lock.restored(); replay?.full(data); const reason = reenterReason(data); if (reason) onReenter({reason});}
     });
     listen('command', data => {stateDelta.commands.deliver(data); if (Number(data.lost) > 0) replay?.lost();});
     listen('mail', onMail);

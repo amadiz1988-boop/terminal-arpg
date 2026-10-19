@@ -293,9 +293,13 @@ export function syncCommandSource(relay, settings) {
   relay?.setCommandSource?.(source);
   return source;
 }
+// P-GACHA-PUSH (rule 7: a drop leaves a trace): a Native gacha hint (service/GACHA, no row) dropped the same way sets gl instead:
+// the next full carries gl:1 and the gacha page reads its entry once. It is not a command row, so cr stays unset for it.
+export const isGachaHint = (event) => event.type === 'service' && event.serviceKind === 'GACHA' && !event.command && !event.state;
 export function markDroppedReplay(viewer, event) {
   if (!viewer.congested) return;
-  if (event.type === 'command' || event.type === 'service') viewer.commandReplayNeeded = true;
+  if (isGachaHint(event)) viewer.gachaHintLost = true;
+  else if (event.type === 'command' || event.type === 'service') viewer.commandReplayNeeded = true;
 }
-export const commandReplayField = (viewer) => (viewer.commandReplayNeeded ? { cr: 1 } : {});
-export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; }
+export const commandReplayField = (viewer) => ({ ...(viewer.commandReplayNeeded ? { cr: 1 } : {}), ...(viewer.gachaHintLost ? { gl: 1 } : {}) });
+export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; viewer.gachaHintLost = false; }

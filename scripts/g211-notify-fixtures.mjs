@@ -127,6 +127,17 @@ export class FakeHub {
     }
     return chunks.filter((c) => Object.keys(c).length).map((c) => this.send(cid, { ...delta(this.nextSeq(cid), c, this.epoch, cid), ts: this.clock() }));
   }
+  // N1 (Native feat/G8L-211-gacha-service-hint 7e4c221): after a gacha snapshot write was committed, the OWNER gets one
+  // {t:"service",serviceKind:"GACHA",rev,gen,ts[,lost]} hint when the content key (the snapshot without observedAtUnix) differs
+  // from the last one this owner got (the first write after SUB always counts). No owner: no frame. It never takes a seq, is
+  // never replayed to a new owner and carries no snapshot body (~120 bytes). Unknown kinds are refused like Native does.
+  exportGacha(cid, { rev, gen, key = String(rev), kind = 'GACHA', lost = 0 }) {
+    const holder = this.holders.get(cid);
+    if (kind !== 'GACHA' || !holder || !this.resident(cid)) return null;
+    if (holder.gachaKey === key) return null;
+    holder.gachaKey = key;
+    return this.send(cid, { v: 1, t: 'service', cid, epoch: this.epoch, serviceKind: 'GACHA', rev, gen, ts: this.clock(), ...(lost > 0 ? { lost } : {}) });
+  }
   // pc_setpos (warp, @jump): a full r=MAP whose inv has no d (the viewer already holds the bag).
   teleport(cid, f) {
     this.f = { ...this.f, ...f };

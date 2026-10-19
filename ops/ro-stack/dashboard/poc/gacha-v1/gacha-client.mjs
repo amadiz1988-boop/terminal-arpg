@@ -232,20 +232,22 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
 export const GACHA_HUB_MAP = 'g8l_hub';
 
 export function createGachaHub({ read, changed = () => {} }) {
-  let pushedMap = null, entry = null, arrival = 0, readFor = 0, recovery = null, inflight = null;
+  let pushedMap = null, entry = null, arrival = 0, readFor = 0, recovery = null, inflight = null, again = false;
   // null: nothing known yet (the load read is still on its way).
   const onHub = () => pushedMap !== null ? pushedMap === GACHA_HUB_MAP : entry ? entry.onHub === true : null;
-  const readEntry = () => {
+  const readEntry = (fresh = false) => {
     if (inflight) return inflight;
     const generation = arrival;
     recovery = 'reading';
-    inflight = Promise.resolve().then(read).then(() => {
+    inflight = Promise.resolve().then(() => read({ fresh })).then(() => {
       if (generation === arrival && onHub() === true) recovery = entry?.onHub === true ? null : 'error';
     }, () => { if (generation === arrival && onHub() === true) recovery = 'error'; }).finally(() => {
       // A later arrival may have shared this old read. Do not retry it automatically,
       // but always give that unserved arrival an explicit manual recovery exit.
       if (generation !== arrival && onHub() === true && entry?.onHub !== true) recovery = 'error';
       inflight = null; changed();
+      // Hints that came in while this read was on its way may postdate it: they share exactly one follow-up read (no timer).
+      if (again) { again = false; if (onHub() === true) void readEntry(true); }
     });
     changed();
     return inflight;
@@ -261,6 +263,14 @@ export function createGachaHub({ read, changed = () => {} }) {
     recovery: () => onHub() !== false ? recovery : null,
     // Initial/tab entry reads share the same manual error exit as the arrival read.
     readFailed() { recovery = 'error'; changed(); },
+    // P-GACHA-PUSH: Native says a newer gacha snapshot was written (service/GACHA hint, or this page's push had to re-enter). One
+    // entry read while the page is on the World Tree; off the World Tree the arrival read covers it. Hints during a read share one
+    // follow-up read. Nothing is scheduled by time and a failed read is not retried (manual button).
+    hinted() {
+      if (onHub() !== true) return;
+      if (inflight) { again = true; return; }
+      void readEntry(true);
+    },
     // One read per deliberate click, never an automatic retry; concurrent clicks share the in-flight request.
     retryEntry: () => recovery === 'error' && onHub() !== false ? readEntry() : inflight ?? Promise.resolve(),
     // Every /api/gacha entry the page takes (its caller renders); a pushed map that flips the gate renders through changed.
