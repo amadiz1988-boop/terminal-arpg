@@ -116,6 +116,7 @@ test('可疑期間 hp 有推送到（mirror 變了）→ 不是漏推，複核�
     h.transport.emit(delta(197, { hp: [1378, 2000] }));            // 推送終於到：mirror 與 DB 一致
     h.now.t = T + 1_500;
     await h.broker.tick();
+    assert.equal(h.broker.safetySuspect?.size ?? 0, 0, '推送已到：確認輪不留可疑');
     h.now.t = T + 5_000;
     await h.broker.tick();
     assert.equal(h.broker.metrics.safetyMisses, 0);
@@ -147,5 +148,23 @@ test('可疑名單有上限且隨最後一個 viewer 離開清掉（每角色最
     for (const v of [...h.broker.viewers]) if (v.characterId === 7) h.broker.close(v);
     assert.equal(h.broker.safetySuspect.size, 0, '這個角色沒人看就不留');
     assert.equal(h.broker.safetyPending.size, 0);
+  } finally { h.close(); }
+});
+
+test('可疑期間 hp 推送到另一個值（1390）而 DB 仍 1378：那是新的不一致，重新走自己的等待，不套用舊可疑名單', async () => {
+  const h = rig();
+  try {
+    await h.start();
+    h.now.t = T;
+    await h.broker.tick();
+    h.now.t = T + 1_500;
+    await h.broker.tick();
+    h.now.t = T + 1_600;
+    h.transport.emit(delta(197, { hp: [1390, 2000] }));
+    h.db.updatedAt = dbTime(T + 4_980);                            // DB 剛被寫入（但仍是 1378）
+    h.now.t = T + 5_000;
+    await h.broker.tick();
+    assert.equal(h.broker.metrics.safetyMisses, 0, '新值的不一致從頭等：mirror 才剛動過 3.4 秒、DB 剛寫入');
+    assert.equal(h.broker.safetyPending.size, 1);
   } finally { h.close(); }
 });
