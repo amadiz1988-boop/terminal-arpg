@@ -418,6 +418,21 @@ test('hints during a read in flight are merged: any number of them cause exactly
   } finally { h.stop(); }
 });
 
+test('left the World Tree while a hint read was in flight: its follow-up read is not made', async () => {
+  const h = chain();
+  try {
+    await flush(); h.hub.push(7, {map: 'g8l_hub'}); await flush();
+    const base = h.gets.length;
+    const release = h.hold();
+    h.db.native = nativeModel(5); h.hub.exportGacha(7, {rev: 5, gen: 3}); await flush();
+    h.hub.exportGacha(7, {rev: 6, gen: 3});                          // a second hint while the first read is in flight
+    h.hub.push(7, {map: 'pay_dun00', phase: 'AUTO_FARM'}); await flush();    // and the character leaves the World Tree
+    assert.equal(h.get('gachaHub.onHub()'), false);
+    release(); await flush(64);
+    assert.equal(h.gets.length, base + 1, 'no follow-up read for a page that is no longer on the World Tree');
+  } finally { h.stop(); }
+});
+
 test('a hint during another read in flight (e.g. the settle read of a draw) waits for it and reads once more: the in-flight answer may predate the snapshot', async () => {
   const h = chain();
   try {
