@@ -1,3 +1,7 @@
+## 2026-10-20 05:49:49 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #264 MERGED → 4b041e27cecc6d37a8d6ef53f1cec13b5f208d1e
+
+head eed33fd0c5315ef545937b4dfa734893ed05c5b3（--match-head-commit）。
+
 ## 2026-10-20 05:49:38 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #264 @ eed33fd0c5315ef545937b4dfa734893ed05c5b3
 
 #264 傳送拒絕原因白話（凍結例外 Q2；須先於 Native #70／#77 上正式機）。同步 main 後窄審 2 MAJOR 已修（掛機提示走 W2 白話、結果未定不宣稱未扣費），review-major CLEAN；碼表釘 Native 320b230；localci 全綠。納入 W2 Web 整組 D2，尚未部署。
