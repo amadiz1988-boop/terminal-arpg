@@ -10983,7 +10983,8 @@ async function processStatCommandQueue(intent) {
         reason = payload?.reason ?? payload?.command?.reasonCode ?? payload?.code ?? payload?.error ?? error.code ?? 'command_rejected',
         command = payload?.command ?? { commandId: intent.commandId, charId: intent.characterId, status: 'REJECTED', reasonCode: reason };
       if (command.commandId !== intent.commandId || Number(command.charId) !== intent.characterId) return;
-      if (['insufficient_points', 'stat_cap_reached'].includes(reason)) stopStatHold();
+      // G8L-211 P-ASYNC-Q (F040): any refusal ends a press-and-hold, the rate cap's 429 included; repeating would only be refused again.
+      stopStatHold();
       bus.deliver({ command }); return;
     } else intent.awaitingLive = true;
     $('#statNotice').textContent = error.acceptanceUnknown ? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING : error.message;
