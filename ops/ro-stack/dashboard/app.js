@@ -5400,10 +5400,16 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   stream.addEventListener('taken', () => {
     if (stateStream === stream) stateStreamTakenOver();
   });
-  stream.addEventListener('reject', () => {
+  stream.addEventListener('reject', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateStreamSession.rejected?.();
     $('#automationNotice').textContent = '連線名額已滿，稍後自動重試';
+    // The server ends this stream after the frame; retryMs (5-10 s) is the floor of the gated reconnect (G8L-211 P0 F167).
+    let retryMs = 0;
+    try { retryMs = Math.min(60_000, Math.max(0, Number(JSON.parse(event.data).retryMs) || 0)); } catch {}
+    stateDeltaClient?.suspend();
+    closeStateStream();
+    connectionDropped(retryMs);
   });
   stream.onerror = (error) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;

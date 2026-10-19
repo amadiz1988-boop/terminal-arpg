@@ -193,7 +193,8 @@ test('transport re-SUBs everything on connect, parses PA_EVT_V1 lines, ignores n
 });
 
 test('transport reconnects with exponential jittered backoff and re-SUBs', () => {
-  const { transport, sockets, delays, timers } = transportHarness();
+  let now = 0;
+  const { transport, sockets, delays, timers } = transportHarness({ clock: () => now });
   const states = [];
   transport.onState((up) => states.push(up));
   transport.start();
@@ -220,7 +221,13 @@ test('transport reconnects with exponential jittered backoff and re-SUBs', () =>
   sockets[5].emit('connect');
   assert.deepEqual(sockets[5].written, ['SUB 7\n'], 're-SUB after reconnect');
   sockets[5].emit('close');
-  assert.equal(delays.at(-1), 500, 'backoff resets after a successful connect');
+  // G8L-211 P0 F166 (was: `500, 'backoff resets after a successful connect'`): a connect that is dropped at once is not stable.
+  assert.equal(delays.at(-1), 4000, 'a connection that dropped at once does not reset the backoff');
+  timers[5].fn();
+  sockets[6].emit('connect');
+  now += 10_000;
+  sockets[6].emit('close');
+  assert.equal(delays.at(-1), 500, 'backoff resets after a connection that stayed up for stableMs');
 });
 
 test('backoff jitter stays within [delay/2, delay]', () => {

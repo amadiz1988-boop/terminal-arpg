@@ -63,7 +63,8 @@ import assert from 'node:assert/strict';
 // G8L-211 W2 fix22 (review21 m-1): rejectAppCommand closes a manual travel press the server answered settled:'closed' (it ended after its stop was sent) as UNKNOWN_CLOSED (結果未定（已結案）), not REJECTED; cache version fix22; previous identity: 1b4f8827c72a6fcacb95530033eb9d84a4cc76e68ee92287cb3a75cc48d5870c.
 // G8L-211 W2 fix27 (整合預演 r6 M-A): rejectAppCommand ends a manual travel press the server answered settled:'stopped_only' (stop confirmed, teleport not sent) as REJECTED with MANUAL_TRAVEL_STOPPED_ONLY, not 結果未定; cache version fix27; previous identity: d87826e04cb32755bd280908a37f574a558c1ecdd5e8c8ba9539ea620fb4a36d.
 // G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity: b7d88c82a9b073c7a2702dbfedd3242af3e36a223ae1f471ab2a3fcb60a86e6d.
-export const G95_APP_SHA256 = 'd5e6a39d6b23149e9c9d915847ca61be6c73d3947aaf3f13fe06db9e30c5fbd9';
+// G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity: d5e6a39d6b23149e9c9d915847ca61be6c73d3947aaf3f13fe06db9e30c5fbd9.
+export const G95_APP_SHA256 = 'f5f5908de4a86dca49f4f02dd4d9c4a89cc62dac317da535606c75c185b75da6';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

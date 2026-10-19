@@ -332,8 +332,10 @@ export class StateSseBroker {
         viewer.degraded = false; viewer.fullExpired = false;
         this.write(viewer, this.deltaFrame(event));
       } else if (event.type === 'reject') {
-        this.requireFull(viewer, 'reject');
+        // Native refused the SUB (owner table full): tell the page when to come back (retryMs, like a 503 Retry-After) and end this
+        // stream. The retry is the page's gated reconnect, not an open stream waiting for one (G8L-211 P0 F167).
         this.write(viewer, this.deltaFrame(event));
+        this.close(viewer);
       } else {
         if (event.type === 'resync') this.requireFull(viewer, 'resync');
         if (event.type === 'resync' || !viewer.wantFull) {
