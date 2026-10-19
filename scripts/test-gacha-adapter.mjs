@@ -8,6 +8,11 @@ import { handleGachaRequest, parseGachaReceipt, admitGachaIntent } from '../ops/
 import { createGachaClient, gachaDrawReadback, validGachaDrawReceipt } from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import { createLiveStatusView, LIVE_STATUS_MAX_AGE_MS } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { readGachaEntry } from '../ops/ro-stack/gacha-media.mjs';
+import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../ops/ro-stack/dashboard/command-outcome.mjs';
+import { waitPastDeadline } from '../ops/ro-stack/dashboard/command-wait.mjs';
+import { readJson } from '../ops/ro-stack/dashboard/http-read.mjs';
+import { commandAdmissionRefused } from '../ops/ro-stack/dashboard/command-post.mjs';
+import '../ops/ro-stack/dashboard/state-delta.js';
 
 const account = { accountId: 2000001, characterId: 150001 };
 const id = '12345678-1234-4234-8234-123456789abc', now = 1792022400;
@@ -159,25 +164,48 @@ test('ACCEPTED draw intent stays pending across reload, forbids resend, and late
   const client=createGachaClient({storage:store,newId:() => id,request:async () => {throw Error('timeout');}});
   await assert.rejects(client.submit('draw',e,r.request));
   const intent={...copy(r),status:'ACCEPTED',outcome:'UNCERTAIN',mutated:null,reason:'GACHA_EXECUTING',drawCommit:r};
-  const c={...command(intent),resultingRevision:null};
-  assert.ok(parseGachaReceipt(intent,{account,command:c}));assert.ok(client.isUncertain(c));assert.equal(client.settle(c,account.accountId,finalSnapshot(r)),false);
+  // G8L-211 W2-B rule A1 (指令結果推送合約 v0.4 §1.1): the intent receipt says outcome UNCERTAIN while the row is still the
+  // PROGRESS reason GACHA_EXECUTING, which is not an unknown result; only the DB reason (e.g. after a quarantine) is.
+  assert.equal(client.isUncertain({...command(intent),resultingRevision:null}),false);
+  const c={...command(intent),reasonCode:'AGENT_QUARANTINED_RESULT_UNKNOWN',resultingRevision:null};
+  assert.ok(parseGachaReceipt(intent,{account,command:{...c,reasonCode:intent.reason}}));assert.ok(client.isUncertain(c));assert.equal(client.settle(c,account.accountId,finalSnapshot(r)),false);
   const reload=createGachaClient({storage:store});assert.ok(reload.pending.uncertain);
   await assert.rejects(reload.submit('draw',e,r.request),/GACHA_RESULT_UNKNOWN/);
   assert.equal(reload.settle({...command(r),receipt:{...r,accountId:2}},account.accountId,finalSnapshot(r)),false);
   assert.equal(reload.settle({...command(r),reasonCode:'wrong'},account.accountId,finalSnapshot(r)),false);
   assert.equal(reload.settle(command(r),account.accountId,finalSnapshot(r)),true);assert.equal(reload.pending,null);
 });
-test('persisted draw uncertainty clears only on the exact Native zero-effect timeout cancellation', async () => {
+test('late draw closes from validated original Native receipt only, without an obsolete inventory snapshot', async () => {
+  const r=receipt(10),store=storage(),e=entry();
+  const client=createGachaClient({storage:store,newId:() => id,request:async () => ({ok:true,json:async () => ({command:command(r)})})});
+  await client.submit('draw',e,r.request);client.expirePending();const projection=JSON.stringify(e.native);
+  for (const change of [x => x.currencyAfter++,x => x.prices[0]++,x => x.weeklyCountAfter++,x => x.inventoryGenerationAfter++,
+    x => x.requestId='wrong',x => x.rewards[0].amount=0,x => x.request.poolVersion='wrong',x => x.accountId++]) {
+    const bad=copy(r);change(bad);assert.equal(client.settle({...command(r),receipt:bad},account.accountId,null,{terminalOnly:true}),false,change.toString());
+  }
+  assert.equal(client.settle(command(r),account.accountId,null),false,'early settlement still requires exact readback');
+  assert.equal(client.settle(command(r),account.accountId,null,{terminalOnly:true}),true);assert.equal(client.pending,null);
+  assert.equal(JSON.stringify(e.native),projection,'late settlement does not fabricate projection values');
+});
+
+test('persisted draw uncertainty accepts valid terminal refusal and preserves exact timeout cancellation validation', async () => {
   const r=receipt(),store=storage(),e=entry();
   const client=createGachaClient({storage:store,newId:() => id,request:async () => {throw Error('timeout');}});
   await assert.rejects(client.submit('draw',e,r.request));
-  assert.ok(client.isUncertain({...command(r),status:'ACCEPTED',receipt:{...r,status:'ACCEPTED',outcome:'UNCERTAIN'}}));
+  assert.ok(client.isUncertain({...command(r),status:'ACCEPTED',reasonCode:'GACHA_RESULT_UNKNOWN',receipt:{...r,status:'ACCEPTED',outcome:'UNCERTAIN'}}));
   const cancel={schema:r.schema,commandId:id,requestId:id,operation:'GACHA_DRAW',accountId:r.accountId,charId:r.charId,
     resultingRevision:7,status:'REJECTED',outcome:'REJECTED',reason:'GACHA_CHAR_TIMEOUT',mutated:false,
     currencyItemId:60000,currencyDelta:0,currencyBefore:null,currencyAfter:null,inventoryGenerationAfter:null,
     weeklyCountBefore:null,weeklyCountAfter:null,prices:[],rewards:[],request:r.request};
+  const pendingJSON=store.getItem('ghost-island.gacha.pending.v1');
+  const otherRefusal=copy(cancel);otherRefusal.reason='GACHA_DISABLED';
+  const rejectedClient=createGachaClient({storage:store});
+  assert.equal(rejectedClient.settle(command(otherRefusal),account.accountId),true,'UNCERTAIN is below a valid REJECTED');
+  assert.equal(rejectedClient.pending,null);
+  // Restore the identical original intent for the independent timeout receipt checks; no resend.
+  store.setItem('ghost-island.gacha.pending.v1',pendingJSON);
   const reload=createGachaClient({storage:store});
-  for (const change of [x => x.reason='GACHA_DISABLED',x => x.currencyAfter=1000,x => x.rewards=[{itemId:6635,amount:3,tier:'X'}],
+  for (const change of [x => x.currencyAfter=1000,x => x.rewards=[{itemId:6635,amount:3,tier:'X'}],
     x => x.inventoryGenerationAfter=10,x => x.requestId='wrong']) {
     const bad=copy(cancel);change(bad);assert.equal(reload.settle(command(bad),account.accountId),false,change.toString());
   }
@@ -190,24 +218,28 @@ test('real page settles a draw only after refresh, updates wallet, reveals Nativ
   await client.submit('draw',e,r.request);
   const source=fs.readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js',import.meta.url),'utf8');
   const code=source.slice(source.indexOf('async function settleLive('),source.indexOf('function renderPages()'));
-  const page=runInNewContext(`(() => {let busy=false,revealOpen=false,transactionMessage='';${code};return {queryPending,message:() => transactionMessage,busy:() => busy};})()`,{
-    client,liveEntry:e,redeemSnapshot:null,refreshEntry:async () => {refreshes++;e.native={...finalSnapshot(r),wallet:{balance:r.currencyAfter}};},
+  const scope=source.slice(source.indexOf('let liveScope'),source.indexOf('async function refreshEntry('));
+  const page=runInNewContext(`(() => {let busy=false,revealOpen=false,transactionMessage='';${scope}${code};return {liveTransaction,queryPending,message:() => transactionMessage,busy:() => busy};})()`,{
+    client,liveEntry:e,redeemSnapshot:null,refreshEntry:async () => {refreshes++;e.native={...finalSnapshot(r),wallet:{balance:r.currencyAfter}};return true;},
+    page:'gacha',AbortController,addEventListener(){},commandAdmissionRefused,commandOutcome,isTerminalOutcome,COMMAND_OUTCOME_TEXT,waitPastDeadline,commandResults:(() => {const bus=globalThis.StateDelta.createCommandBus();return () => bus;})(),
+    canRetryPending:()=>true,canTransact:()=>true,StateDelta:globalThis.StateDelta,
     wallet:() => walletUpdates++,renderPages(){},pools:{machines:{refine:{label:'精鍊',prizes:[{id:6635,n:'鐵匠的祝福'}]}}},
     GachaReveal:class {constructor(value){reveals.push(value);}},Object,setTimeout,
   });
-  await page.queryPending();assert.equal(refreshes,1);assert.equal(walletUpdates,1);assert.equal(e.native.wallet.balance,925);
+  await page.liveTransaction('draw',r.request);assert.equal(refreshes,1);assert.equal(walletUpdates,1);assert.equal(e.native.wallet.balance,925);
   assert.equal(reveals.length,1);assert.equal(reveals[0].results.length,10);assert.equal(reveals[0].results[0].qty,3);
   assert.equal(client.pending,null);assert.match(page.message(),/抽卡完成/);assert.equal(page.busy(),true);
   reveals[0].onClose();assert.equal(page.busy(),false);await page.queryPending();assert.equal(reveals.length,1);
 });
 test('actual draw refresh uses gacha inventory without waiting for Kafra; exchange still refreshes storage', async () => {
   const source=fs.readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js',import.meta.url),'utf8');
-  const code=source.slice(source.indexOf('async function refreshEntry('),source.indexOf('async function settleLive('));
+  const code=source.slice(source.indexOf('let liveScope'),source.indexOf('async function settleLive('));
   for (const page of ['gacha','exchange']) {
     const calls=[],pushes=[];
     const ctx=runInNewContext(`(() => {let liveEntry,redeemSnapshot,servicePush=null,pools;${code};return {refreshEntry,state:() => ({liveEntry,redeemSnapshot})};})()`,{
-      page,client:{pending:{operation:'draw'}},$:() => ({}),connectServicePush:options => {pushes.push(options);return {close(){}};},
-      fetch:async url => {calls.push(url);return {ok:true,json:async () => ({onHub:true,charId:7})};},
+      page,AbortController,addEventListener(){},client:{pending:{operation:'draw'}},$:() => ({}),connectServicePush:options => {pushes.push(options);return {close(){}};},gachaHub:{adopt(){},readFailed(){}}, readJson,
+      renderPages(){},
+      fetch:async url => {calls.push(url);return {ok:true,json:async () => url === '/api/kafra' ? {consistent:true,accountId:8,charId:7} : {onHub:true,accountId:8,charId:7}};},
     });
     await ctx.refreshEntry();assert.deepEqual(calls,page === 'gacha' ? ['/api/gacha'] : ['/api/gacha','/api/kafra']);
     // G8L-211: the page joins the service push once, for the entry's character; a later refresh does not reconnect.
@@ -216,8 +248,8 @@ test('actual draw refresh uses gacha inventory without waiting for Kafra; exchan
     pushes[0].onService({serviceKind:'KAFRA',snapshot:{charId:7,marker:'other-service'}});
     pushes[0].onService({serviceKind:'GACHA',snapshot:{charId:8,marker:'other-character'}});
     assert.equal(ctx.state().liveEntry.charId,7);assert.equal(ctx.state().liveEntry.marker,undefined);
-    pushes[0].onService({serviceKind:'GACHA',snapshot:{charId:7,marker:'pushed'},readback:{consistent:true}});
-    assert.equal(ctx.state().liveEntry.marker,'pushed');assert.deepEqual(ctx.state().redeemSnapshot,{consistent:true});
+    pushes[0].onService({serviceKind:'GACHA',snapshot:{accountId:8,charId:7,marker:'pushed'},readback:{consistent:true,accountId:8,charId:7}});
+    assert.equal(ctx.state().liveEntry.marker,'pushed');assert.deepEqual(ctx.state().redeemSnapshot,{consistent:true,accountId:8,charId:7});
   }
 });
 test('production C++ read_model and draw_receipt output passes the Web adapter unchanged', {skip:!process.env.GACHA_NATIVE_FIXTURE}, () => {

@@ -76,6 +76,7 @@ function rig() {
   });
   c.globalThis = c; c.window = c; // a browser: window === globalThis (minimap-presence.js installs on window)
   vm.runInContext(read('state-delta.js'), c, { filename: 'state-delta.js' });
+  vm.runInContext(read('state-delta-view.js'), c, { filename: 'state-delta-view.js' });
   vm.runInContext(read('minimap-presence.js'), c, { filename: 'minimap-presence.js' });
   assert.equal(typeof c.minimapPresence?.playerStaleThresholdMs, 'function', 'the real minimap presence helpers are installed');
   vm.runInContext(`var StateDelta = globalThis.StateDelta;

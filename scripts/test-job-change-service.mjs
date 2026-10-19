@@ -46,7 +46,7 @@ await test('rapid ten confirmations send one transaction',async()=>{
   assert.equal(posts,1);assert.equal(results.filter(Boolean).length,1);assert.equal(store.rows.size,0);
 });
 await test('network ambiguity resumes original ID without resending',async()=>{
-  let posts=0; const store=storage(); const session=new JobChangeSession({storage:store,newId:()=>id,attempts:0,request:async()=>{posts++;throw Error('timeout');}});
+  let posts=0; const store=storage(); const session=new JobChangeSession({storage:store,newId:()=>id,attempts:0,request:async(path,options)=>{if(options?.method==='POST')posts++;throw Error('timeout');}});
   assert.equal(await session.confirm(snapshot,12),false);assert.equal(store.rows.size,1);
   const resumed=new JobChangeSession({storage:store,wait:async()=>{},request:async(path,opts)=>{assert.equal(opts,undefined);return path.endsWith('/readback')?readback:{command};}});
   assert.equal(await resumed.confirm(snapshot,12),true);assert.equal(posts,1);

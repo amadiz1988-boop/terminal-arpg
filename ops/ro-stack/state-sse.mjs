@@ -8,12 +8,12 @@
 // A frame is written only when the payload hash changes.
 import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
-import { holdCombat, heldCombatFrames } from './combat-backpressure.mjs';
+import { holdCombat } from './combat-backpressure.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
-  rejectTaken, markTaken, checkSafetyNet,
+  rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay, createItemFacts, resumeAfterDrain,
 } from './state-sse-helpers.mjs';
 export { StateSseRollout } from './state-sse-rollout.mjs';
 export {
@@ -43,19 +43,20 @@ export class StateSseBroker {
     loadTimeoutMs = 10_000,
     maximumFailures = 3,
     clock = Date.now,
-    relay = null,
+    relay = null, itemFacts = null, itemFactsVersion = null, // itemId -> item facts for every pushed bag slot (cached per version()); none: the bare Native slot
     settingsProvider = null,
     fullWaitMs = 1_500,
+    fullBackoffMs = 250, // first backed-off re-send of a full that keeps filling the socket buffer while frames are lost (doubles, 30 s cap)
     safetyGraceMs = 2_000,
     safetyBudget = 25,
     log = (line) => console.warn(line),
   }) {
-    this.relay = relay;
-    this.congestedCloseMs = congestedCloseMs;
+    this.relay = relay; this.facts = createItemFacts(itemFacts, itemFactsVersion);
+    this.congestedCloseMs = congestedCloseMs; this.fullBackoffMs = fullBackoffMs;
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
     this.settingsProvider = settingsProvider;
-    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000 };
+    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000, commandSource: 'web' };
     this.fullWaitMs = fullWaitMs;
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
@@ -63,6 +64,8 @@ export class StateSseBroker {
     this.bodyGen = new Map();
     this.lastCheckAt = 0;
     this.reportedMisses = new Map();
+    this.safetyPending = new Map(); // characterId -> mismatch against a just-written DB row, confirmed next tick (0 SQL)
+    this.safetySuspect = new Map(); // characterId -> held mismatch whose mirror never moved, decided by the next regular safety read (<= 1 per pushed character)
     this.safetyBudget = Math.max(1, Math.floor(Number(safetyBudget) || 25)); // characters compared per safety tick
     this.safetyCursor = 0;
     relay?.onEvent((event) => this.publish(event));
@@ -101,7 +104,7 @@ export class StateSseBroker {
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, degraded: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, fullBackoffs: 0, fullStormClosed: 0, staleClosed: 0, droppedWrites: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, degraded: 0 };
   }
 
   // Only Native full/delta clients are admitted. One connection holds the character;
@@ -216,7 +219,7 @@ export class StateSseBroker {
     const mirror = this.relay.mirror(viewer.characterId);
     const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
     if (events) {
-      for (const event of events) this.write(viewer, this.deltaFrame(event));
+      for (const event of events) this.write(viewer, this.deltaFrame(event, viewer));
       // Also acknowledge an empty replay so the client can restore hot authority immediately.
       this.write(viewer, heartbeatFrame(this.clock(), mirror));
       this.metrics.replayed += events.length;
@@ -244,37 +247,26 @@ export class StateSseBroker {
     viewer.fullExpired = viewer.waitingAt !== undefined;
     viewer.fullDeadline = this.clock() + this.fullWaitMs;
   }
-  deltaFrame(event) {
-    const { type, cid, epoch, seq, ts, u, r, f, expected, got, reason, retryMs } = event;
+  // With the viewer: the itemfacts events of the bag slots in the frame go ahead of it (write() registers them once written).
+  deltaFrame(event, viewer = null) {
+    const { type, cid, epoch, seq, ts, u, r, expected, got, reason, retryMs, f } = event;
     const data = type === 'resync' ? { v: 1, t: type, cid, epoch, expected, got, reason } : { v: 1, t: type, cid, epoch, seq, ts, u, r, f, retryMs };
-    return encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
+    return this.facts.frames(viewer, f) + encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
   }
 
-  // Backpressure: a slow reader gets no further pushes; once drained it receives one full.
+  // Backpressure: a slow reader gets no further pushes; once drained it receives one full, only if frames were dropped meanwhile
+  // (a false from response.write alone means "wait", not "lost": the frame was taken; see resumeAfterDrain).
   write(viewer, frame) {
     if (viewer.closed) return false;
-    if (viewer.congested) { this.metrics.droppedWrites += 1; return false; }
+    if (viewer.congested) { this.metrics.droppedWrites += 1; viewer.lost = true; viewer.factsPending = null; return false; }
     let accepted;
     try { accepted = viewer.response.write(frame); } catch { this.metrics.staleClosed += 1; this.close(viewer); return false; }
+    this.facts.commit(viewer);
     if (accepted === false) {
       viewer.congested = true;
       viewer.congestedAt = this.clock();
       this.metrics.congested += 1;
-      viewer.response.once?.('drain', () => {
-        viewer.congested = false;
-        if (viewer.closed) return;
-        const mirror = this.relay.mirror(viewer.characterId);
-        const terminal = viewer.gone && this.replayableGone(viewer.characterId);
-        if (mirror) this.hotFull(viewer, mirror, 'drain');
-        else if (terminal) this.write(viewer, this.deltaFrame(terminal));
-        else {
-          this.requireFull(viewer, 'drain');
-        }
-        // Held combat goes out in order, past the limit as one gap, never as a Native re-SUB (I-21 SUB storm);
-        // congested again = held again until the next drain.
-        const held = heldCombatFrames(viewer.combatHold); viewer.combatHold = null;
-        for (const frame of held) this.pushCombat(viewer, frame);
-      });
+      viewer.response.once?.('drain', () => resumeAfterDrain.call(this, viewer));
     }
     return true;
   }
@@ -289,7 +281,9 @@ export class StateSseBroker {
 
   // Hot-field baselines bypass API admission and its load throttle.
   hotFull(viewer, mirror, reason) {
+    if (viewer.congested) viewer.lost = true;
     if (viewer.closed || viewer.congested) return;
+    viewer.lost = false; // a full is the baseline for everything dropped before it
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'full');
     viewer.wantFull = null;
     viewer.degraded = false;
@@ -302,7 +296,7 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } }));
+    if (this.write(viewer, this.facts.frames(viewer, position.f) + encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...commandReplayField(viewer) } }))) { clearCommandReplay(viewer); viewer.fullOverflows = viewer.congested ? (viewer.fullOverflows ?? 0) + 1 : 0; }
   }
 
   // Cheap when `trace` is off: one property test.
@@ -325,6 +319,7 @@ export class StateSseBroker {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
       if (['combat','position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
+        markDroppedReplay(viewer, event);
         if (event.type === 'combat') this.pushCombat(viewer, event);
         else this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
@@ -345,7 +340,7 @@ export class StateSseBroker {
       } else {
         if (event.type === 'resync') this.requireFull(viewer, 'resync');
         if (event.type === 'resync' || !viewer.wantFull) {
-          this.write(viewer, this.deltaFrame(event));
+          this.write(viewer, this.deltaFrame(event, viewer));
           if (this.trace && event.ts) this.sample('hub-to-write', this.clock() - Number(event.ts));
         }
       }
@@ -355,7 +350,7 @@ export class StateSseBroker {
   applySettings(settings) {
     this.settings = {
       enabled: settings?.enabled !== false && settings?.delta !== false,
-      delta: settings?.delta !== false,
+      delta: settings?.delta !== false, commandSource: syncCommandSource(this.relay, settings),
       safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
     };
     // Existing streams stop too. No load or alternative transport is started.
@@ -372,7 +367,7 @@ export class StateSseBroker {
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'closed');
     if (viewer.closed) return;
     viewer.closed = true;
-    clearTimeout(viewer.trailing);
+    clearTimeout(viewer.trailing); clearTimeout(viewer.backoff);
     this.viewers.delete(viewer);
     this.pendingLoads.delete(viewer);
     const siblings = this.byCharacter.get(viewer.characterId);
@@ -380,6 +375,7 @@ export class StateSseBroker {
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
       this.reportedMisses.delete(viewer.characterId);
+      this.safetyPending.delete(viewer.characterId); this.safetySuspect.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
       const wakeState = this.wakeReads.get(viewer.characterId);
       if (wakeState && !wakeState.running) { clearTimeout(wakeState.timer); this.wakeReads.delete(viewer.characterId); }
@@ -393,6 +389,7 @@ export class StateSseBroker {
     this.timer = this.heartbeatTimer = null;
     this.fingerprints.clear();
     this.reportedMisses.clear();
+    this.safetyPending.clear(); this.safetySuspect.clear();
   }
 
   // Runs only while at least one stream is connected.
@@ -610,6 +607,7 @@ export class StateSseBroker {
     this.checking = true;
     try {
       const startedAt = this.clock();
+      confirmSafetyPending.call(this);
       // The rollout file is read once per subscribe (dashboard.mjs route) and on the safety-net cadence, not every tick.
       if (this.settingsProvider && startedAt - this.lastSettingsAt >= Math.max(this.settings.safetyNetMs, 5_000)) {
         this.lastSettingsAt = startedAt;

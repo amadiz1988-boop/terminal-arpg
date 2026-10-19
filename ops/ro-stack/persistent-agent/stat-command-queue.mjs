@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { commandOutcome } from '../dashboard/command-outcome.mjs';
 
 export async function waitForCommandResult({ getOwnershipCommand, resultWake, timeoutMs = 12000 }, account, charId, commandId) {
   // Subscribe before reading: a result committed during that read must not be lost.
@@ -21,6 +22,22 @@ export async function waitForCommandResult({ getOwnershipCommand, resultWake, ti
   }
 }
 
+// G8L-211 P-STAT-0: the CONFIRMED allocate_stat_point receipt N-STAT writes to result_json,
+// {stat,value,points,applied} (the changed cell). Anything else, including the old Native's empty
+// result_json, is no receipt.
+export const STAT_RECEIPT_MAX_BYTES = 256;
+export function parseStatPointReceipt(raw, stat, baseStats) {
+  const text = String(raw ?? '');
+  if (!text || Buffer.byteLength(text) > STAT_RECEIPT_MAX_BYTES) return null;
+  let value;
+  try { value = JSON.parse(text); } catch { return null; }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (typeof value.stat !== 'string' || !baseStats.has(value.stat) || value.stat !== stat) return null;
+  const count = n => Number.isSafeInteger(n) && n >= 0;
+  if (!count(value.value) || !count(value.points) || !count(value.applied)) return null;
+  return { stat: value.stat, value: value.value, points: value.points, applied: value.applied };
+}
+
 export function createServerAgentStatQueue({
   HttpError, baseStats, commandIdPattern, queueOwnershipCommand, STATE_REVISION,
 }) {
@@ -39,8 +56,9 @@ export function createServerAgentStatQueue({
     const command = await queueOwnershipCommand(account, charId, {
       action: 'allocate_stat_point', stat, commandId, expectedRevision: STATE_REVISION,
     });
-    const rejected = ['REJECTED', 'CANCELLED'].includes(command.status);
-    return { commandId: command.commandId, stat, accepted: !rejected,
-      rejected, reason: rejected ? command.reasonCode : null, command };
+    // G8L-211 L5 (指令結果推送合約 v0.4 §3.6.3): an unknown result that Native closed is not an ordinary rejection.
+    const outcome = commandOutcome(command), rejected = outcome === 'REJECTED', closed = outcome === 'UNKNOWN_CLOSED';
+    return { commandId: command.commandId, stat, outcome, accepted: !rejected && !closed,
+      rejected, reason: rejected || closed ? command.reasonCode : null, command };
   };
 }

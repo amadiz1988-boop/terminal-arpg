@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto';
 import {parseAccept, acceptOutput, mirrorBroker} from './lib/command-accept-fixture.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {projectLiveSnapshot} from '../ops/ro-stack/web-observation.mjs';
+import {activeRequestIntent} from '../ops/ro-stack/command-request-intent.mjs';
+import {createCommandResultPush} from '../ops/ro-stack/command-result-push.mjs';
 
 // Live weight: the real push read model projects an accepted Native frame. --ammo: the real
 // Dashboard command functions run against SQL / broker doubles; neither starts a service.
@@ -84,8 +86,13 @@ async function ammoRegression() {
         return acceptOutput(true);
       }
       if (query.startsWith('SELECT c.command_id,')) {
-        assert.ok(stored); assert.match(query, /c.char_id=150069 AND s.account_id=2000102/);
-        return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'','',stored.hash,''].join('\t');
+        assert.ok(stored);
+        if (query.includes(',c.payload_hash,s.account_id')) {
+          assert.ok(query.includes(`c.command_id IN ('${stored.commandId}')`), 'admission reads the stored id once, owner checked in code');
+          return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'','',stored.hash,2000102].join('\t');
+        }
+        assert.match(query, /c.char_id=150069 AND s.account_id=2000102/);
+        return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'',''].join('\t');
       }
       assert.fail('unexpected query in source double');
     };
@@ -96,7 +103,12 @@ async function ammoRegression() {
       CHAT_ACTIONS:new Set(), EMOTION_ACTIONS:new Set(), AUCTION_ACTIONS:{},
       notifyPersistentAgentCommand(){}, worldTree:{ownsAction:()=>false},
       // G8L-211: command wake hints go to the push broker; the double only records that they are legal calls.
-      stateSseBroker:mirrorBroker(()=>revision),
+      stateSseBroker:{expectWake(){},clearWake(){}},
+      // W2-A: the real in-flight registry and admission read, over the same SQL double and a broker without viewers.
+      commandResultPush:createCommandResultPush({sql, broker:{settings:{commandSource:'web'}, byCharacter:new Map()},
+        conflictError:() => Object.assign(new Error('idempotency_conflict'), {statusCode:409})}),
+      // W2-A: queueOwnershipCommand asks the real request-intent registry for a held payload hash (none here, so the hash is computed).
+      activeRequestIntent,
       commandIdPattern:/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
       escapeSql:value=>String(value).replaceAll("'", "''"),
       HttpError:class extends Error {constructor(status,code){super(code);this.status=status;}},
@@ -106,10 +118,9 @@ async function ammoRegression() {
       currentCharacterLiveSnapshot:async()=>({serverAgentReadModel:true,jobId:24,
         inventory:context.serverAgentInventoryItems({inventory:[row]},24)}),
     });
-    vm.runInContext(catalog[0]+'\n'+['catalogEntry','serverAgentInventoryItems','findInventoryEntry',
-      'parseOwnershipCommandRow','getOwnershipCommand','buildAgentCommandInsertSql','agentCommandPayloadHash','buildAgentCommandAcceptSql',
-      'ownershipCommandHasReceipt','queueOwnershipCommand','queueItemAction']
-      .map(actualFunction).join('\n')+'\n'+source.split(/\r?\n/).find(line=>line.startsWith('const STATE_REVISION = ')),context,{timeout:1000});
+    vm.runInContext(catalog[0]+'\n'+['catalogEntry','inventoryItemFacts','serverAgentInventoryItems','findInventoryEntry',
+      'parseOwnershipCommandRow','readOwnershipCommand','ownershipCommandReadback','buildAgentCommandInsertSql','queueOwnershipCommand','queueItemAction']
+      .map(actualFunction).join('\n'),context,{timeout:1000});
     const projection = () => context.serverAgentInventoryItems({inventory:[row]},24)[0];
     const equip = (input={}) => context.queueItemAction(account,{action:'equip',
       inventoryIndex:row.inventoryIndex,inventoryGeneration:row.inventoryGeneration,commandId,...input});
@@ -151,7 +162,7 @@ async function ammoRegression() {
     await test('queued and final command projection stay separate',async()=>{
       const queued=await equip();assert.equal(queued.status,'QUEUED');
       status='CONFIRMED';resultRevision=102;
-      const final=await context.getOwnershipCommand(account,150069,commandId);
+      const final=await context.readOwnershipCommand(account,150069,commandId);
       assert.equal(final.status,'CONFIRMED');assert.equal(final.resultingRevision,102);
       assert.equal(projection().equipMask,0); // The receipt double is not a Native equip proof.
     });

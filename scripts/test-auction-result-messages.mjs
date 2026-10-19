@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { auctionResultLines, createAuctionClient } from '../ops/ro-stack/dashboard/auction-client.mjs';
+import { COMMAND_OUTCOME_TEXT } from '../ops/ro-stack/dashboard/command-outcome.mjs';
 
 // G8L-112: auction result sheet text and the AUCTION_SAVE_PENDING interim receipt.
 let checks = 0;
@@ -74,19 +75,30 @@ await check('save_pending_never_reports_manual_review', async () => {
   const h = harness([savePending], [savePending]);
   await h.client.refresh();
   const result = await h.client.reconcile();
-  assert.equal(result.state, 'PENDING');
-  assert.equal(result.reason, 'AUCTION_SAVE_PENDING');
+  // W2 fix4 (連線鐵律 8): a deadline with no pushed result is 結果確認中 (the push is still awaited), never a manual-review stop.
+  assert.equal(result.state, 'CHECKING');
+  assert.equal(result.reason, COMMAND_OUTCOME_TEXT.CHECKING);
+  assert.notEqual(result.state, 'UNCERTAIN');
   assert.equal(h.polls(), 1, 'no re-read loop while the save is pending');
   assert.ok(h.client.pending, 'pending key is kept for later read-only recovery');
 });
 await check('other_uncertain_still_stops_for_manual_review', async () => {
-  const h = harness([command('ACCEPTED', receipt('UNCERTAIN', 'AUCTION_LEDGER_MISMATCH', [op(1, 'UNCERTAIN', 'AUCTION_LEDGER_MISMATCH', null)]))], [confirmed]);
+  // W2 contract: UNCERTAIN is not a final outcome. The screen shows it (manual review text, no CHECKING overwrite) and the
+  // single observer stays on the original id; with no later push the state stays UNCERTAIN and the id is kept.
+  const h = harness([command('ACCEPTED', receipt('UNCERTAIN', 'AUCTION_LEDGER_MISMATCH', [op(1, 'UNCERTAIN', 'AUCTION_LEDGER_MISMATCH', null)]), 'AUCTION_RESULT_UNKNOWN') /* rule A1: the row's reason code, not the receipt, says UNCERTAIN */], []);
   await h.client.refresh();
   const result = await h.client.reconcile();
   assert.equal(result.state, 'UNCERTAIN');
-  assert.equal(h.polls(), 1);
-  assert.equal(h.waits(), 0, 'a final UNCERTAIN is not waited on');
+  assert.equal(h.polls(), 1, 'one explicit read, never a re-read loop');
+  assert.equal(h.waits(), 2, 'one deadline wait, then one wait with no timer, both on the original id; no timer-driven read');
   assert.ok(h.client.pending);
+});
+await check('uncertain_is_superseded_by_a_later_pushed_final', async () => {
+  const h = harness([command('ACCEPTED', receipt('UNCERTAIN', 'AUCTION_LEDGER_MISMATCH', [op(1, 'UNCERTAIN', 'AUCTION_LEDGER_MISMATCH', null)]), 'AUCTION_RESULT_UNKNOWN') /* rule A1: the row's reason code, not the receipt, says UNCERTAIN */], [confirmed]);
+  await h.client.refresh();
+  const result = await h.client.reconcile();
+  assert.equal(result.state, 'CONFIRMED');
+  assert.equal(h.polls(), 1); assert.equal(h.client.pending, null);
 });
 
 console.log('AUCTION_RESULT_MESSAGES_PASS checks=' + checks);

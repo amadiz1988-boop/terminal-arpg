@@ -8,6 +8,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const context = { setTimeout, clearTimeout };
 context.globalThis = context;
 vm.runInNewContext(read('../ops/ro-stack/dashboard/state-delta.js'), context);
+vm.runInNewContext(read('../ops/ro-stack/dashboard/state-delta-view.js'), context);
 const { project, createLabelHold, createDeltaClient } = context.StateDelta;
 
 function clientHarness(getState = () => null) {
@@ -182,4 +183,46 @@ test('app.js wiring: full/delta/resync listeners, reopen with the last id, #stat
   const apply = source.slice(source.indexOf('const stateDeltaClient'), source.indexOf('function reopenStateStream'));
   assert.doesNotMatch(apply, /api\(|fetch\(/, 'pushed events never reread /api/state');
   assert.match(read('../ops/ro-stack/dashboard/index.html'), /state-delta\.js[^\n]*defer/);
+});
+
+// G8L-211 P-INVHYDRATE (#256): item facts arrive as `itemfacts` events (no seq) and are the catalog of a bare Native slot.
+const invFull = (seq, d) => fullEvent(seq, { inv: { gen: 1, d } });
+const shownInventory = (log) => JSON.parse(JSON.stringify(log.applied.at(-1).partial.derived.inventory));
+const facts = (id, category = 'consumable') => ({ id, category, name: `item ${id}` });
+
+test('itemfacts arriving after the slot is on screen fill exactly the shown slots of those ids, and take no seq', () => {
+  const { client, log } = clientHarness();
+  client.handle('full', invFull(1, [{ i: 0, id: 501, n: 2 }, { i: 1, id: 909, n: 5 }]));
+  const applies = log.applied.length;
+  assert.equal(client.handle('itemfacts', { v: 1, t: 'itemfacts', items: [facts(501)] }), 'facts');
+  assert.equal(log.applied.length, applies + 1, 'the shown slot of a pushed id is redrawn');
+  const [first, second] = shownInventory(log);
+  assert.equal(first.category, 'consumable');
+  assert.equal(first.name, 'item 501');
+  assert.equal(second.category, undefined, 'a slot whose id has no facts yet stays bare');
+  assert.equal(client.handle('itemfacts', { v: 1, t: 'itemfacts', items: [facts(777)] }), 'facts');
+  assert.equal(log.applied.length, applies + 1, 'facts for an id nothing on screen uses redraw nothing');
+  assert.equal(client.handle('delta', deltaEvent(2, { hp: [4, 9] })), 'applied', 'an itemfacts event is not a seq: no gap, the next delta applies');
+});
+
+test('the browser keeps item facts for at most 4096 ids, oldest out; a re-sent id counts as newest', () => {
+  const { client, log } = clientHarness();
+  client.handle('full', invFull(1, []));
+  const push = (ids) => client.handle('itemfacts', { v: 1, t: 'itemfacts', items: ids.map(id => facts(id)) });
+  const range = (from, count) => Array.from({ length: count }, (_, n) => from + n);
+  for (let from = 10_000, left = 4_100; left > 0; from += 100, left -= 100) push(range(from, 100)); // 10000..14099: 4100 ids
+  let seq = 2;
+  const categoryOf = (id) => {
+    client.handle('delta', deltaEvent(seq++, { inv: { gen: seq, d: [{ i: 0, id, n: 1 }] } }));
+    return shownInventory(log).find(item => item.itemId === id)?.category;
+  };
+  assert.equal(categoryOf(10_000), undefined, 'the four oldest ids (4100 - 4096) are gone');
+  assert.equal(categoryOf(10_003), undefined);
+  assert.equal(categoryOf(10_004), 'consumable', 'the 4096 newest are kept');
+  assert.equal(categoryOf(14_099), 'consumable');
+  push([10_004]); // re-sent: newest again
+  push(range(20_000, 3)); // pushes out the three oldest: 10005..10007
+  assert.equal(categoryOf(10_004), 'consumable', 'a re-sent id survives the eviction');
+  assert.equal(categoryOf(10_005), undefined, 'the next oldest went instead');
+  assert.equal(categoryOf(20_002), 'consumable');
 });

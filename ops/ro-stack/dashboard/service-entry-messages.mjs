@@ -42,6 +42,13 @@ export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   SERVICE_EXECUTING_CAS_FAILED: '服務流程狀態保存失敗，角色已暫停保護，請稍後重新核對。',
   SERVICE_LIFECYCLE_INVALID: '角色已離線或控制權變更，前往服務已中止。',
   SERVICE_FAILURE_STATE_CAS_FAILED: '服務失敗狀態保存失敗，角色已暫停保護，請稍後重新核對。',
+  // 指令結果推送合約 v0.4 §1.2 / §6.5 (N3a-Q): an interrupted service entry only moved the character.
+  SERVICE_ENTRY_INTERRUPTED: '前往服務被中斷，角色位置以地圖為準。',
+  SERVICE_ENTRY_CONFIRM_FAILED: '前往服務未完成，角色位置以地圖為準。',
+  AGENT_QUARANTINED_INTERRUPTED: '前往服務被中斷，角色位置以地圖為準。',
+  RUNTIME_RESTARTED_INTERRUPTED: '前往服務被中斷，角色位置以地圖為準。',
+  AGENT_QUARANTINED_RESULT_UNKNOWN: '結果未定，勿重送',
+  RUNTIME_RESTARTED_RESULT_UNKNOWN: '結果未定，勿重送',
   // Web admission (dashboard.mjs queueServiceEntryCommand / service-entry-admission.mjs)
   SERVICE_ENTRY_INTENT_INVALID: '服務請求內容無效，請重新整理頁面後再重試。',
   SERVICE_ENTRY_BUSY: '前一次前往服務仍在處理中，請稍候再重試。',
@@ -67,18 +74,41 @@ export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   SERVICE_STATUS_UNKNOWN: '伺服器回應狀態無法辨識，請重試核對。',
   SERVICE_CONTEXT_UNAVAILABLE: '服務畫面尚未就緒，請重新整理頁面。',
   SERVICE_SURFACE_UNAVAILABLE: '服務畫面尚未就緒，請重試。',
+  SERVICE_SNAPSHOT_PENDING: '服務資料同步中，請按重試。',
+  COMMAND_UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準',
   // World Tree lock / supply interruption (world-tree-teleport-lock.mjs, user decision 12:05)
   WORLD_TREE_TELEPORT_BUSY: '另一個世界樹傳送正在進行，請等目前傳送結束後再重試。',
   SUPPLY_IN_PROGRESS: '伺服器尚未能中斷補給，請稍後再重試。',
+  // World Map teleport refusals (Native PR #70 and process_world_map_teleport); text drafts: G8L-211 tp-reason-text.
+  // Wording follows tools/pa-command-contract/arrival-reasons.json (zh) and states only what Native guarantees.
+  WORLD_MAP_TELEPORT_PREPARE_REFUSED: '傳送準備時角色狀態已改變，沒有傳送，也沒有扣費，請稍後再試。',
+  WORLD_MAP_TELEPORT_PREPARE_LOST: '傳送準備途中被中斷，沒有傳送，也沒有扣費，請重新操作。',
+  WORLD_MAP_TELEPORT_PREPARE_NOT_SENT: '傳送沒有送出（伺服器連線中斷），沒有傳送，也沒有扣費，請稍後再試。',
+  WORLD_MAP_TELEPORT_STALE_BEFORE_EFFECT: '傳送前角色狀態或位置已改變，沒有傳送，也沒有扣費，請重新操作。',
+  WORLD_MAP_TELEPORT_AUTHORITY_CHANGED: '傳送前角色的控制狀態已改變，沒有傳送，也沒有扣費，請稍後再試。',
+  WORLD_MAP_TELEPORT_PRE_EFFECT_REJECTED: '目的地無法落腳或 Zeny 不足，沒有傳送，也沒有扣費。',
+  WORLD_MAP_TELEPORT_REJECTED: '傳送失敗，角色留在原地，沒有扣費，請稍後再試。',
+  WORLD_MAP_TELEPORT_STORAGE_NOT_ADMITTED: '傳送資料尚未就緒，沒有傳送，也沒有扣費，請稍後再試。',
+  WORLD_MAP_COOLDOWN_STORAGE_UNAVAILABLE: '傳送冷卻無法記錄，角色留在原地，沒有扣費，請稍後再試。',
+  WORLD_MAP_DESTINATION_UNAVAILABLE: '目的地目前無法傳送，請改選其他地點或稍後再試。',
+  WORLD_MAP_SAFE_LANDING_UNAVAILABLE: '目的地附近找不到可安全落腳的位置，沒有傳送，請稍後再試。',
+  INSUFFICIENT_ZENY: 'Zeny 不足，沒有傳送，也沒有扣費。',
+  FARM_INTENT_INVALID: '掛機設定無效，沒有傳送，請重新設定後再試。',
+  ACCOUNT_AUTOMATION_LIMIT: '這個帳號同時掛機的角色數已達上限，請先讓其他角色停止後再試。',
+  STALE: '角色狀態已更新，請重新整理後再重試。',
+  SUPPLY_INTENT_PERSIST_FAILED: '補給設定保存失敗，沒有傳送，請稍後再試。',
 });
 // Codes with player text ahead of the Native change that emits them.
-export const SERVICE_ENTRY_PENDING_NATIVE_CODES = Object.freeze(['SERVICE_ENTRY_DUEL_RESTRICTED', 'SERVICE_ENTRY_PK_RESTRICTED']);
+export const SERVICE_ENTRY_PENDING_NATIVE_CODES = Object.freeze(['SERVICE_ENTRY_DUEL_RESTRICTED', 'SERVICE_ENTRY_PK_RESTRICTED',
+  'SERVICE_ENTRY_INTERRUPTED', 'SERVICE_ENTRY_CONFIRM_FAILED', 'AGENT_QUARANTINED_INTERRUPTED', 'RUNTIME_RESTARTED_INTERRUPTED',
+  'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN']);
 const FALLBACK = '服務尚未就緒，請重試核對。';
-// Unknown codes still surface the raw code so support can trace them.
+// Unknown codes show the generic line only; the raw code goes to the console for support, never into player text.
 export function serviceEntryMessage(code) {
   const text = String(code ?? '').trim();
   if (!text) return FALLBACK;
   if (Object.hasOwn(SERVICE_ENTRY_MESSAGES, text)) return SERVICE_ENTRY_MESSAGES[text];
   if (/[一-鿿]/.test(text)) return text; // Dashboard already returned player text.
-  return `${FALLBACK}（代碼：${text}）`;
+  console.debug?.('service-entry unknown code', text);
+  return FALLBACK;
 }

@@ -33,8 +33,8 @@ test('preview entry loads its complete module graph with JavaScript MIME types',
       }
     }
     assert.deepEqual([...visited].map(u => new URL(u).pathname).sort(),
-      ['/app.js', '/audio-prefs.mjs', '/card-synthesis-effects.mjs', '/gacha-client.mjs', '/kafra-contract.mjs', '/ro-asset-resolver.js',
-        '/service-push.mjs', '/state-delta.js', '/state-write.mjs']);
+      ['/app.js', '/audio-prefs.mjs', '/card-synthesis-effects.mjs', '/command-outcome.mjs', '/command-post.mjs', '/command-tracking.js', '/command-wait.mjs', '/gacha-client.mjs', '/http-read.mjs', '/kafra-contract.mjs', '/ro-asset-resolver.js',
+        '/service-push.mjs', '/state-delta-commands.js', '/state-delta.js', '/state-write.mjs']);
     for (const file of ['/ro-asset-resolver.js', '/kafra-contract.mjs']) {
       const head = await fetch(new URL(file, base), { method: 'HEAD' });
       assert.equal(head.status, 200); assert.equal(await head.text(), '');

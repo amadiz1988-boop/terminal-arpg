@@ -10,6 +10,7 @@ import { createItemActionAdmission, createPlayerCommandCap } from '../ops/ro-sta
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
+import '../ops/ro-stack/dashboard/state-delta-view.js';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
@@ -26,10 +27,11 @@ function fn(name) {
   assert.ok(start >= 0, name);
   return source.slice(start, source.indexOf('\n}', start) + 2);
 }
-// Same signature as dashboard.mjs HttpError.
+// Same signature as dashboard.mjs HttpError (the fifth argument is the W2 admission verdict).
 class HttpError extends Error {
-  constructor(statusCode, message, retryAfter = 0, publicCode = '') {
+  constructor(statusCode, message, retryAfter = 0, publicCode = '', admission = '') {
     super(message); this.statusCode = statusCode; this.retryAfter = retryAfter; this.publicCode = publicCode;
+    if (admission) this.admission = admission;
   }
 }
 const publicErrorMessage = vm.runInNewContext(`${fn('publicErrorMessage')}; publicErrorMessage`, { Error });
@@ -167,9 +169,10 @@ test('(m3) a missing inventory index is a coded 503 with a Chinese sentence, not
   assert.equal(error?.statusCode, 503);
   assert.deepEqual(body(error), { error: '背包資料尚未就緒，請稍後再試', code: 'INVENTORY_INDEX_UNAVAILABLE' });
   assert.deepEqual(h.commands, []);
+  assert.equal(error.admission, 'refused', 'nothing was stored: the browser may close the wait');
   // Card insert and equip/unequip name the same failure with the same code.
   assert.equal(source.match(/new Error\('SERVER_AGENT (?:背包|卡片或裝備)索引不可用'\)/g), null);
-  assert.equal(source.match(/HttpError\(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE'\)/g)?.length, 3);
+  assert.equal(source.match(/HttpError\(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused'\)/g)?.length, 3);
 });
 
 // (e): the title bar decides 補給中 first from afkStatusSupplyPhases (app.js); the shared check is that condition.
@@ -310,7 +313,7 @@ test('the guard is checked before the 602 Stop and is the only owner of the wing
   const serverUse = fn('queueItemAction');
   const guardAt = serverUse.indexOf('isSupplyTravelItemBlocked(');
   assert.ok(guardAt > 0 && guardAt < serverUse.indexOf("queueCanaryAutomation(account, controller, { action: 'stop' })"));
-  assert.match(serverUse, /new HttpError\(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS'\)/);
+  assert.match(serverUse, /new HttpError\(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS', 'refused'\)/);
   assert.match(source, /import '\.\/dashboard\/supply-travel-guard\.js';/);
   assert.equal(source.match(/補給中，完成後再操作/g), null, 'the sentence lives only in the shared module');
 });
