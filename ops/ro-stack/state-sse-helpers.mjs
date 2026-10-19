@@ -1,6 +1,7 @@
 // G8L-211: moved state projection, safety-net comparison and viewer bookkeeping helpers.
 import { createHash } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
+import { heldCombatFrames } from './combat-backpressure.mjs';
 
 const MAX_TAKEN_CHARACTERS = 512;
 
@@ -303,3 +304,47 @@ export function markDroppedReplay(viewer, event) {
 }
 export const commandReplayField = (viewer) => ({ ...(viewer.commandReplayNeeded ? { cr: 1 } : {}), ...(viewer.gachaHintLost ? { gl: 1 } : {}) });
 export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; viewer.gachaHintLost = false; }
+
+// Backpressure recovery (rules 7 and 10). A write that returns false was still taken by the socket: its only meaning is "wait for
+// drain", so a drain re-sends a full only when frames were really dropped meanwhile (viewer.lost). A full that again fills the
+// buffer by itself (fullOverflows) and keeps losing frames is retried a bounded number of times with backoff, traced; then
+// the viewer is released and the client's own gated reconnect takes over.
+export const FULL_OVERFLOW_FREE = 2, FULL_OVERFLOW_MAX = 6, FULL_BACKOFF_CAP_MS = 30_000;
+export function resumeAfterDrain(viewer) {
+  viewer.congested = false;
+  if (viewer.closed) return;
+  const lost = viewer.lost, overflows = viewer.fullOverflows ?? 0;
+  if (!lost) viewer.fullOverflows = 0;
+  if (lost && overflows >= FULL_OVERFLOW_MAX) {
+    this.metrics.fullStormClosed += 1;
+    this.log(`STATE_SSE_FULL_STORM cid=${viewer.characterId} overflows=${overflows} released`);
+    this.close(viewer);
+    return;
+  }
+  if (lost && overflows >= FULL_OVERFLOW_FREE) {
+    const wait = Math.min(FULL_BACKOFF_CAP_MS, this.fullBackoffMs * 2 ** (overflows - FULL_OVERFLOW_FREE)) * (1 + Math.random() * 0.5);
+    this.metrics.fullBackoffs += 1;
+    this.log(`STATE_SSE_FULL_STORM cid=${viewer.characterId} overflows=${overflows} backoffMs=${Math.round(wait)}`);
+    viewer.congested = true; // still held: writes keep being dropped (and marked lost) until the backed-off full goes out
+    viewer.backoff = setTimeout(() => { viewer.backoff = null; viewer.congested = false; if (!viewer.closed) sendDrainFull.call(this, viewer); }, wait);
+    viewer.backoff.unref?.();
+    return;
+  }
+  if (lost) sendDrainFull.call(this, viewer);
+  else flushHeldCombat.call(this, viewer);
+}
+function sendDrainFull(viewer) {
+  viewer.lost = false;
+  const mirror = this.relay.mirror(viewer.characterId);
+  const terminal = viewer.gone && this.replayableGone(viewer.characterId);
+  if (mirror) this.hotFull(viewer, mirror, 'drain');
+  else if (terminal) this.write(viewer, this.deltaFrame(terminal));
+  else this.requireFull(viewer, 'drain');
+  flushHeldCombat.call(this, viewer);
+}
+// Held combat goes out in order, past the limit as one gap, never as a Native re-SUB (I-21 SUB storm);
+// congested again = held again until the next drain.
+function flushHeldCombat(viewer) {
+  const held = heldCombatFrames(viewer.combatHold); viewer.combatHold = null;
+  for (const frame of held) this.pushCombat(viewer, frame);
+}
