@@ -299,14 +299,14 @@ test('the broker looks an item up once per asset index version, not once per vie
   const counted = id => { calls++; return { category: 'etc', name: `n${id}` }; };
   const broker = new StateSseBroker({ relay: null, itemFacts: counted, itemFactsVersion: () => version, heartbeatMs: 600_000, changeCheckMs: 600_000 });
   const frame = { inv: { gen: 1, d: [{ i: 0, id: 501, n: 1 }, { i: 1, id: 501, n: 2 }, { i: 2, id: 909, n: 1 }] } };
-  for (let viewer = 0; viewer < 50; viewer++) broker.withItemFacts(frame); // 50 viewers, one full each
+  for (let viewer = 0; viewer < 50; viewer++) broker.facts.attach(frame); // 50 viewers, one full each
   assert.equal(calls, 2, 'two distinct item ids looked up once in total');
-  assert.equal(broker.withItemFacts(frame).inv.d[0].name, 'n501', 'the cached facts still reach the slot');
+  assert.equal(broker.facts.attach(frame).inv.d[0].name, 'n501', 'the cached facts still reach the slot');
   version = 'v2'; // reloadRoAssetIndexes changed the index files
-  broker.withItemFacts(frame);
+  broker.facts.attach(frame);
   assert.equal(calls, 4, 'a new asset index version looks the ids up again');
-  for (let id = 1; id <= 5000; id++) broker.withItemFacts({ inv: { d: [{ i: 0, id }] } });
-  assert.ok(broker.itemFactsCacheSize() <= 4096, 'the cache never grows past its cap');
+  for (let id = 1; id <= 5000; id++) broker.facts.attach({ inv: { d: [{ i: 0, id }] } });
+  assert.ok(broker.facts.size() <= 4096, 'the cache never grows past its cap');
 });
 
 test('pushed slot facts are the /api/state item rule (serverAgentInventoryItems) for every bag row', () => {

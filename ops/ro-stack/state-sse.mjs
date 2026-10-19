@@ -13,7 +13,7 @@ import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
-  rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay,
+  rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay, createItemFacts,
 } from './state-sse-helpers.mjs';
 export { StateSseRollout } from './state-sse-rollout.mjs';
 export {
@@ -22,7 +22,6 @@ export {
   safetyMissLine, WAKE_POOL_HEADROOM, wakeLoadLimit, MAXIMUM_WAKE_LOADS,
 } from './state-sse-helpers.mjs';
 
-const ITEM_FACTS_CACHE_CAP = 4096; // distinct item ids kept per asset index version
 export class StateSseBroker {
   constructor({
     loadState,
@@ -44,17 +43,14 @@ export class StateSseBroker {
     loadTimeoutMs = 10_000,
     maximumFailures = 3,
     clock = Date.now,
-    relay = null,
-    itemFacts = null, // itemId -> item facts (category, name, ...) for every pushed bag slot; none: the bare Native slot
-    itemFactsVersion = null, // () -> version of what itemFacts reads; facts are cached per version (none: looked up every time)
+    relay = null, itemFacts = null, itemFactsVersion = null, // itemId -> item facts for every pushed bag slot (cached per version()); none: the bare Native slot
     settingsProvider = null,
     fullWaitMs = 1_500,
     safetyGraceMs = 2_000,
     safetyBudget = 25,
     log = (line) => console.warn(line),
   }) {
-    this.relay = relay; this.itemFacts = itemFacts; this.itemFactsVersion = itemFactsVersion;
-    this.factsCache = new Map(); this.factsCacheVersion = undefined;
+    this.relay = relay; this.facts = createItemFacts(itemFacts, itemFactsVersion);
     this.congestedCloseMs = congestedCloseMs;
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
@@ -250,23 +246,8 @@ export class StateSseBroker {
     viewer.fullExpired = viewer.waitingAt !== undefined;
     viewer.fullDeadline = this.clock() + this.fullWaitMs;
   }
-  // G8L-211 P-INVHYDRATE: like rAthena's inventory list on map entry, a bag slot reaches the browser with what the screen draws
-  // (dashboard inventoryItemFacts, the /api/state rule), so no follow-up read completes it. Native keys win; the mirror stays bare.
-  withItemFacts(f) {
-    return this.itemFacts && Array.isArray(f?.inv?.d) ? { ...f, inv: { ...f.inv, d: f.inv.d.map(slot => ({ ...this.factsOf(slot.id ?? slot.itemId), ...slot })) } } : f;
-  }
-  // One lookup per item id and asset index version (not per viewer and frame); the cache is capped, never a growing buffer.
-  factsOf(itemId) {
-    if (!this.itemFactsVersion) return this.itemFacts(itemId);
-    const version = this.itemFactsVersion();
-    if (version !== this.factsCacheVersion || this.factsCache.size >= ITEM_FACTS_CACHE_CAP) { this.factsCache.clear(); this.factsCacheVersion = version; }
-    let facts = this.factsCache.get(itemId);
-    if (facts === undefined) { facts = this.itemFacts(itemId); this.factsCache.set(itemId, facts); }
-    return facts;
-  }
-  itemFactsCacheSize() { return this.factsCache.size; }
   deltaFrame(event) {
-    const { type, cid, epoch, seq, ts, u, r, expected, got, reason, retryMs } = event, f = this.withItemFacts(event.f);
+    const { type, cid, epoch, seq, ts, u, r, expected, got, reason, retryMs } = event, f = this.facts.attach(event.f);
     const data = type === 'resync' ? { v: 1, t: type, cid, epoch, expected, got, reason } : { v: 1, t: type, cid, epoch, seq, ts, u, r, f, retryMs };
     return encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
   }
@@ -323,7 +304,7 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    if (this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: this.withItemFacts(position.f), reason, ...commandReplayField(viewer) } }))) clearCommandReplay(viewer);
+    if (this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: this.facts.attach(position.f), reason, ...commandReplayField(viewer) } }))) clearCommandReplay(viewer);
   }
 
   // Cheap when `trace` is off: one property test.

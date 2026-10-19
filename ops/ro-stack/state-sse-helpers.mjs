@@ -299,3 +299,24 @@ export function markDroppedReplay(viewer, event) {
 }
 export const commandReplayField = (viewer) => (viewer.commandReplayNeeded ? { cr: 1 } : {});
 export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; }
+
+// G8L-211 P-INVHYDRATE: like rAthena's inventory list on map entry, a bag slot reaches the browser with what the screen draws
+// (dashboard inventoryItemFacts, the /api/state rule), so no follow-up read completes it. Native keys win; the mirror stays bare.
+// One lookup per item id and asset index version (not per viewer and frame); the cache is capped, never a growing buffer.
+export const ITEM_FACTS_CACHE_CAP = 4096;
+export function createItemFacts(itemFacts, version = null, cap = ITEM_FACTS_CACHE_CAP) {
+  const cache = new Map();
+  let cached;
+  const factsOf = (itemId) => {
+    if (!version) return itemFacts(itemId);
+    const now = version();
+    if (now !== cached || cache.size >= cap) { cache.clear(); cached = now; }
+    let facts = cache.get(itemId);
+    if (facts === undefined) { facts = itemFacts(itemId); cache.set(itemId, facts); }
+    return facts;
+  };
+  return {
+    attach: (f) => itemFacts && Array.isArray(f?.inv?.d) ? { ...f, inv: { ...f.inv, d: f.inv.d.map((slot) => ({ ...factsOf(slot.id ?? slot.itemId), ...slot })) } } : f,
+    size: () => cache.size,
+  };
+}
