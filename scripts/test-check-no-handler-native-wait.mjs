@@ -25,7 +25,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replac
 const analyze = files => (guard.analyze ? guard.analyze(files, { root }) : { sites: guard.scanFiles(files), missingSeeds: [] });
 const checkWith = (analysis, list, options = {}) => guard.check(guard.analyze ? analysis : analysis.sites, list, options);
 const result = (files, list = allowlist(), base) => checkWith(analyze(files), list, { base });
-const NONE = { unexpected: [], stale: [], invalid: [], loosened: [], missingSeeds: [] };
+const NONE = { unexpected: [], stale: [], invalid: [], loosened: [], expired: [], missingSeeds: [] };
 const clean = outcome => Object.fromEntries(Object.keys(NONE).map(key => [key, outcome[key] ?? []]));
 const tree = () => guard.loadTree(root);
 const edit = (files, path, change) => files.map(file => file.path === path ? { ...file, text: change(file.text) } : file);
@@ -746,7 +746,7 @@ test('pins: wait names, seeds, scan roots, skipped directories, handler events a
   assert.deepEqual([...guard.ROOT_EVENTS], ['request', 'checkContinue', 'checkExpectation', 'connect', 'upgrade']);
   assert.equal(guard.ROUTER_MIN_ROUTES, 3);
   assert.equal(guard.ROOT_TEXT?.source, String.raw`createServer|\bServer\b|\.(?:on|once|addListener|prependListener)\(\s*['"${'`'}](?:request|checkContinue|checkExpectation|connect|upgrade)['"${'`'}]`);
-  assert.deepEqual([...guard.REMOVAL_BATCHES], ['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6', 'P-STAT', 'P-RETIRE']);
+  assert.deepEqual([...guard.REMOVAL_BATCHES], ['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6', 'P-STAT', 'P-RETIRE', 'P-ASYNC-Q']);
   for (const name of ['WAIT_NAMES', 'WAIT_SEEDS', 'SCAN_ROOTS', 'SKIP_DIRS', 'ROOT_EVENTS', 'REMOVAL_BATCHES']) assert.ok(Object.isFrozen(guard[name]), name);
 });
 
@@ -760,4 +760,65 @@ test('review MINOR-3: a local entry, test:g211-notify runs the guard and its tes
   assert.match(step, /github\.event\.pull_request\.base\.sha \|\| github\.event\.before/, 'push to main compares with the previous head');
   assert.match(step, /git fetch --no-tags --depth=1 origin "\$BASE_SHA"/, 'the base commit is fetched in this step');
   assert.match(step, /--base "\$BASE_SHA"/);
+});
+
+// ---- sync main (2026-10-20, DECISIONS 2026-10-19 「P-ASYNC-1 守門在 W2 抓到的 2 列」): the time-limited exception I-59 ----
+// W2 fix26 waits for the next live revision inside the manual-travel handler (queueManualRainbowIntentPrepared). That is a real
+// handler wait, approved as a dated exception: it belongs to P-ASYNC-Q, carries its I number and deadline, and the guard turns red
+// by itself once the deadline has passed.
+const I59_SITE = `${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`;
+const i59Rows = list => list.entries.filter(row => row.site === I59_SITE && row.exceptionId === 'I-59');
+test('I-59: the manual-travel live-revision wait is one approved exception row (P-ASYNC-Q, deadline 2026-11-15)', () => {
+  assert.ok(guard);
+  const rows = i59Rows(allowlist());
+  assert.equal(rows.length, 1, 'exactly one I-59 row');
+  assert.equal(rows[0].removeIn, 'P-ASYNC-Q');
+  assert.equal(rows[0].deadline, '2026-11-15');
+  assert.match(rows[0].at, /^\(charId,current\.revision\)/);
+  assert.match(rows[0].why, /I-59/);
+});
+test('I-59: the real tree is clean up to and including the deadline day', () => {
+  assert.ok(guard);
+  const analysis = analyze(tree());
+  assert.deepEqual(clean(checkWith(analysis, allowlist(), { today: '2026-11-15' })), NONE);
+});
+test('I-59: the day after the deadline the guard is red by itself, with exactly the expired exception', () => {
+  assert.ok(guard);
+  const analysis = analyze(tree());
+  const outcome = checkWith(analysis, allowlist(), { today: '2026-11-16' });
+  assert.deepEqual(outcome.expired.map(row => [row.site, row.exceptionId, row.deadline]), [[I59_SITE, 'I-59', '2026-11-15']]);
+  assert.deepEqual(clean({ ...outcome, expired: [] }), NONE, 'nothing else changes');
+});
+test('I-59: the CLI exits 1 after the deadline and names the exception; it exits 0 before', () => {
+  assert.ok(guard);
+  const late = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2026-11-16'], { cwd: root, encoding: 'utf8' });
+  assert.equal(late.status, 1, late.stdout + late.stderr);
+  assert.match(late.stderr, /EXPIRED exception I-59 .*2026-11-15/);
+  const early = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2026-11-15'], { cwd: root, encoding: 'utf8' });
+  assert.equal(early.status, 0, early.stdout + early.stderr);
+});
+test('I-59: a P-ASYNC-Q row needs an I number and a deadline; any deadline must be a date', () => {
+  assert.ok(guard);
+  const sites = analyze(tree());
+  const invalid = changed => checkWith(sites, changed, { today: '2026-10-20' }).invalid.length;
+  const list = allowlist();
+  const at = list.entries.findIndex(row => row.exceptionId === 'I-59');
+  assert.ok(at >= 0);
+  const noNumber = structuredClone(list); delete noNumber.entries[at].exceptionId;
+  assert.equal(invalid(noNumber), 1, 'no I number');
+  const badNumber = structuredClone(list); badNumber.entries[at].exceptionId = '59';
+  assert.equal(invalid(badNumber), 1, 'not an I number');
+  const noDeadline = structuredClone(list); delete noDeadline.entries[at].deadline;
+  assert.equal(invalid(noDeadline), 1, 'no deadline');
+  const badDate = structuredClone(list); badDate.entries[at].deadline = '15/11/2026';
+  assert.equal(invalid(badDate), 1, 'not a date');
+  assert.equal(invalid(list), 0);
+});
+test('I-59: the clock can only be moved forward from the command line, and CI never passes it', () => {
+  assert.ok(guard);
+  const source = read('./check-no-handler-native-wait.mjs');
+  assert.match(source, /Math\.max|> real|realToday/, 'a --today earlier than the real date cannot relax the guard');
+  const ci = read('../.github/workflows/ci.yml');
+  assert.doesNotMatch(ci, /--today/);
+  assert.doesNotMatch(read('../package.json'), /--today/);
 });

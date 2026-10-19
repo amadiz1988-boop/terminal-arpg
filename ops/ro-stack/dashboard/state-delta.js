@@ -4,11 +4,10 @@
   const farmRunningPhases = new Set(['AUTO_FARM', 'RECOVERING', 'RESPAWNING', 'DEAD', 'SUPPLY', 'RETURN_TO_FARM']);
   const SUPPLY_LABEL = '補給中';
 
-  // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes. The server read model
-  // imports this file for the same two functions. Native slot (persistent_agent_notify.hpp item_json, the only writer):
-  // i index, id nameid, n amount and, since Native #67, always eq worn position mask (struct item.equip); rf refine,
-  // at attribute (rAthena: broken flag), b bound type, c cards, o options only when non-zero. Absent means 0 (an older
-  // map omits eq at 0) and a slot object replaces the whole slot, so every derived field is written on each slot.
+  // G8L-211 P-EQUIP: Native inventory slots and the worn list in the /api/state item shapes (the server read model imports the
+  // same two functions). Native slot (persistent_agent_notify.hpp item_json): i index, id nameid, n amount, eq worn mask (always,
+  // since Native #67); rf refine, at broken flag, b bound, c cards, o options only when non-zero. Absent means 0 and a slot
+  // object replaces the whole slot, so every derived field is written on each slot.
   const equipSlotBits = [
     [1024, 'costumeHeadTop'], [2048, 'costumeHeadMid'], [4096, 'costumeHeadLow'], [8192, 'costumeGarment'],
     [256, 'headTop'], [512, 'headMid'], [1, 'headLow'], [2, 'rightHand'], [4, 'garment'], [8, 'accessoryRight'],
@@ -26,8 +25,7 @@
       usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'});
     return out;
   }
-  // Catalog facts of an item id (not job dependent) seen in an /api/state body; a full's d:[] empties the bag, so the slots
-  // that follow take them from here and the rows keep their class (reconnect, map change, teleport).
+  // Catalog facts of an item id seen in an /api/state body; a full's d:[] empties the bag, so later slots take them from here.
   const catalogKeys = ['category', 'name', 'aegisName', 'usable', 'equippable', 'mergeable', 'equipTarget', 'slots'];
   const itemCatalog = new Map();
   const nativeSlotKeys = ['i', 'id', 'n', 'eq', 'rf', 'at', 'b', 'c', 'o'];
@@ -42,10 +40,9 @@
     });
   }
 
-  // G8L-211 P-IR-0: the supply overlay of one frame (supplyCycle, supplyPhase), or undefined when the frame leaves it.
-  // The title bar (project) and the server push read model (wing check) both apply it per frame in push order, so
-  // they hold the same supplyPhase: a supply stage pushed while the phase stays AUTO_FARM counts, and an AUTO_FARM/IDLE
-  // phase, or a full without supply, ends it.
+  // G8L-211 P-IR-0: the supply overlay of one frame (supplyCycle, supplyPhase), or undefined when the frame leaves it. The title bar
+  // (project) and the server wing check apply it per frame in push order: a supply stage while the phase stays AUTO_FARM counts;
+  // an AUTO_FARM/IDLE phase, or a full without supply, ends it.
   function supplyOverlay(f, full, previousCycle) {
     let out;
     if (f.supply !== undefined) out = {supplyCycle: f.supply == null ? null : {...previousCycle, ...f.supply},
@@ -143,45 +140,13 @@
       out.equipment = nativeEquipment(f.equip, out.inventory ?? previous?.inventory);
     return out;
   }
-
-  // 補給中 stays visible at least minMs. The title bar's single writer goes through show();
-  // flash() replays a supply that was missed (cycles.supply grew without a SUPPLY phase).
-  function createLabelHold({ minMs = 1500, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, write }) {
-    let shown = null, latest = null, holdUntil = 0, timer = null;
-    const put = (label) => { if (label != null && label !== shown) { shown = label; write(label); } };
-    const settle = () => {
-      timer = null;
-      if (now() >= holdUntil) { holdUntil = 0; put(latest); } else arm();
-    };
-    const arm = () => { clearTimer(timer); timer = setTimer(settle, Math.max(0, holdUntil - now())); };
-    return {
-      show(label) {
-        latest = label;
-        if (label === SUPPLY_LABEL && shown !== SUPPLY_LABEL) holdUntil = now() + minMs;
-        if (shown === SUPPLY_LABEL && label !== SUPPLY_LABEL && now() < holdUntil) { arm(); return; }
-        clearTimer(timer);
-        timer = null;
-        put(label);
-      },
-      flash() {
-        holdUntil = now() + minMs;
-        put(SUPPLY_LABEL);
-        arm();
-      },
-      cancel() { clearTimer(timer); timer = null; holdUntil = 0; },
-      pending: () => timer !== null,
-    };
-  }
-
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
-
   function retryAfterMs(value, now = Date.now()) {
     if (!value) return 0;
     if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value) * 1000;
     const at = Date.parse(value);
     return Number.isFinite(at) ? Math.max(0, at - now) : 0;
   }
-
   // One HTTP attempt only. The existing reconnect backoff owns every subsequent
   // attempt, including a 503/429 Retry-After. Native EventSource hides response headers.
   class StateEventSource {
@@ -248,11 +213,9 @@
       }
     }
   }
-
-  // The `patch` event: only the /api/state fields that changed after a result wake. Whatever Native pushes (the keys the hot
-  // baseline already holds: position, HP/SP, zeny, weight, phase, inventory, equipment) stays Native's; null when nothing is left.
-  // `del` names the fields that disappeared from the re-read body ([key] or [character|derived, key] paths); they are carried as
-  // `removed` and deleted by the merge, minus whatever Native owns.
+  // The `patch` event: only the /api/state fields that changed after a result wake. What Native pushes (position, HP/SP, zeny,
+  // weight, phase, inventory, equipment) stays Native's; null when nothing is left. `del` names fields gone from the re-read body
+  // ([key] or [character|derived, key]); they are carried as `removed` and deleted by the merge, minus whatever Native owns.
   function removedPaths(del, hot) {
     const safe = part => typeof part === 'string' && part !== '__proto__' && part !== 'constructor' && part !== 'prototype';
     if (!Array.isArray(del)) return [];
@@ -287,7 +250,6 @@
     if (removed.length) out.removed = removed;
     return left.length || removed.length ? out : null;
   }
-
   // Ordering rules of DESIGN 3.4. Callbacks: apply(partialState, meta), fullState(body, event),
   // reconnect(lastId|null), flashSupply(), getState() (current dashboard state).
   function createDeltaClient({ apply, fullState, reconnect, flashSupply, getState = () => null }) {
@@ -310,6 +272,7 @@
       return !(positionAt !== null && Number.isFinite(incoming) && incoming < positionAt && (position?.map === undefined || shown === undefined || position.map === shown));
     };
     const lastId = () => (epoch === null ? null : `${epoch}:${last}`);
+    const observeLive = (type, f) => root.StateDelta?.commands?.observe?.(cid, type, f); // W2-B: live fields for waitJoin
     // The character the ids belong to; sent as ?lastCid= so a reconnect for another character never replays.
     const lastCid = () => (epoch === null ? null : cid);
     const noteCycles = (f) => {
@@ -377,6 +340,7 @@
           if (keptPosition) { adoptPosition(keptPosition.map, keptPosition.x, keptPosition.y, keptPosition.at); positionVersion = keptPosition.version; }
           else positionAt = Number.isFinite(pt) ? pt : null;
           apply(projected, { type, seq: last });
+          observeLive('full', f);
           return 'full';
         }
         if (type === 'gone') {
@@ -388,6 +352,7 @@
           const offline = { character: { charId: cid }, derived: { runtimePhase: 'OFFLINE', supplyPhase: null, supplyCycle: null }, running: false, partial: true,
             removed: [['ownership'], ['automationControllerEpoch']] };
           remember(offline); apply(offline, { type, seq: last });
+          observeLive('gone', {});
           return 'gone';
         }
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
@@ -402,9 +367,8 @@
           remember(projected); apply(projected, { type, seq: last });
           return 'applied';
         }
-        // RESERVED (Native #55 contract pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta pushed on its
-        // own. TODO(#55): event name and shape are a placeholder. It follows the position freshness rules (acceptsPosition /
-        // positionAt): a sample older than the newest position already shown never moves the character back.
+        // RESERVED (Native #55 pending): `position` = {characterId,x,y,map,sentAt}, a Native position delta; TODO(#55): event name and
+        // shape are a placeholder. Position freshness rules apply (acceptsPosition / positionAt): an older sample never moves it back.
         if (type === 'position') {
           if (epoch === null || cid === null || Number(data.characterId) !== Number(cid)) return 'ignored';
           if (!Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y))) return 'ignored';
@@ -417,6 +381,7 @@
           remember(partial);
           positionAt = Number.isFinite(at) ? at : null;
           apply(partial, { type, seq: last });
+          if (mapName !== undefined) observeLive('position', { map: mapName });
           return 'position';
         }
         if (type === 'patch') {
@@ -446,19 +411,16 @@
         const projected = project(data.f ?? {}, cid, getState(), false, epoch);
         remember(projected);
         apply(projected, { type, seq: last });
+        observeLive('delta', data.f ?? {});
         return 'applied';
       },
     };
   }
-
-  // Resubscribe after an explicit degrade (no Native full): the first reopen after a drop is immediate (0..firstMs jitter, so a
-  // Dashboard restart is not hit by every page at once) only if the connection had stayed up for stableMs; one that dropped sooner
-  // (a server or proxy that accepts and drops at once) goes straight to the backoff, so a flapping stream is never retried faster
-  // than the 1 s step. From then on a doubling backoff (base..cap) plus 0..50% jitter, only while the tab is visible; a hidden tab
-  // stops and resumes with a fresh immediate try. A Retry-After is the floor of the wait plus the same 0..50% jitter (the jitter
-  // never goes past capMs). Never polls /api/state. reset() (a full arrived, or the page reconnects at once itself) forgets the
-  // backoff; the first reset() after a drop (or closed()) is when the connection came back. createConnectionLock mirrors the
-  // immediate-try rule for its attempt count.
+  // Resubscribe after an explicit degrade (no Native full): the first reopen is immediate (0..firstMs jitter) only if the connection
+  // stayed up for stableMs, else straight to the backoff (never faster than the 1 s step): doubling base..cap plus 0..50% jitter,
+  // visible tab only; a hidden tab resumes with a fresh immediate try. Retry-After is the floor of the wait (jitter never past capMs).
+  // Never polls /api/state. reset() (a full arrived) forgets the backoff; the first reset() after a drop (or closed()) is the
+  // connection coming back. createConnectionLock mirrors the immediate-try rule for its attempt count.
   function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, firstMs = 100, baseMs = 1000, capMs = 30_000, stableMs = 10_000 }) {
     let attempt = 0, timer = null, paused = false, retryAt = 0, down = false, upAt = -Infinity;
     const arm = () => {
@@ -499,11 +461,9 @@
       waiting: () => timer !== null || paused,
     };
   }
-
-  // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again. Tracks the current
-  // reconnect attempt number (1-based) for the lock text; if no full arrived within deadlineMs of the drop, onTimeout() sends the player to the login page.
-  // `down`/`upAt` mirror createResubscriber (which is told the same events: lost() with start() or closed(), restored()/resume()
-  // with reset()), so the count knows whether the try scheduled after a drop is the uncounted immediate one.
+  // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again, with the
+  // 1-based reconnect attempt number for the lock text; no full within deadlineMs of the drop -> onTimeout() (login page).
+  // `down`/`upAt` mirror createResubscriber, so the count knows whether the try after a drop is the uncounted immediate one.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
     let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity;
     const arm = () => {
@@ -552,38 +512,8 @@
       attempts: () => attempts,
     };
   }
-
-  function traceStatePush(type, event, receivedAt) {
-    let sent = NaN;
-    try { sent = Number(JSON.parse(event.data).ts); } catch {}
-    (root.__stateLatency ??= []).push({ type, wireMs: receivedAt - sent, applyMs: Date.now() - receivedAt });
-    if (root.__stateLatency.length > 200) root.__stateLatency.shift();
-  }
-
-  // A live stream waiting for a Native baseline has its own deadline, separate
-  // from dropped-connection backoff. Repeated degraded events never extend it.
-  function createFullWait({ onWaiting, onTimeout, setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000 }) {
-    let timer = null, deadline = 0, waitingStream = null;
-    const expire = () => { clearTimer(timer); timer = null; const stream = waitingStream; waitingStream = null; onTimeout(stream); };
-    return {
-      waiting: () => timer !== null,
-      expireIfDue() {
-        if (timer === null || Date.now() < deadline) return false;
-        expire(); return true;
-      },
-      start(stream) {
-        if (timer !== null) return;
-        onWaiting();
-        waitingStream = stream; deadline = Date.now() + deadlineMs;
-        timer = setTimer(expire, deadlineMs);
-      },
-      cancel() { clearTimer(timer); timer = null; waitingStream = null; },
-    };
-  }
-
-  // One active web connection per character: `token` names this window's connection (kept across
-  // reconnects so a resume can be told apart from a takeover, renewed by takeOver()); once the server says
-  // `taken` the window stops streaming and polling until the player presses 「在這裡繼續」.
+  // One active web connection per character: `token` names this window's connection (kept across reconnects, renewed by
+  // takeOver()); once the server says `taken` the window stops streaming until the player presses 「在這裡繼續」.
   function createStreamSession(newToken) {
     let token = null, opened = false, taken = false, generation = 0, rejection = false, degraded = false, legacy = false;
     return {
@@ -606,42 +536,95 @@
     };
   }
 
-  // Command results pushed on the state stream (`command` events: the row of a command this page enqueued, sent when Native's result
-  // wake arrives). Transaction controllers wait here instead of polling the command status: wait() resolves with the first row
-  // that satisfies `until` (default: a terminal status) or null at timeoutMs (a one-shot timer, not a poll). A row pushed before
-  // wait() was called still counts, because the push can overtake the POST response. Nothing here reads the network.
+  // Command results pushed on the state stream (`command` events); controllers wait here, never poll: wait() resolves with the first
+  // row satisfying `until` (default terminal; an earlier row counts) or null at timeoutMs (one-shot timer; null: none). No reads.
+  // W2-B (合約 v0.4 §1.1, §1.4, §9.1): only status + reasonCode classify (rule A1); a copy of dashboard/command-outcome.mjs
+  // (a classic script cannot import it), parity asserted by test-command-bus-rank.
   const TERMINAL_COMMAND = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
+  const PROGRESS_REASONS = new Set(['GACHA_EXECUTING', 'STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING', 'AUCTION_SAVE_PENDING']);
+  const UNCERTAIN_REASONS = new Set(['SERVICE_ENTRY_RESULT_UNKNOWN', 'MERCHANT_RESULT_UNKNOWN', 'REFINE_RESULT_UNKNOWN',
+    'CARD_SYNTHESIS_RESULT_UNKNOWN', 'STORAGE_RESULT_UNKNOWN', 'STORAGE_ACCOUNT_CONFLICT', 'JOB_CHANGE_RESULT_UNKNOWN', 'GACHA_RESULT_UNKNOWN',
+    'AUCTION_RESULT_UNKNOWN', 'AUCTION_INTENT_UNKNOWN', 'AUCTION_RECEIPT_UNKNOWN', 'AUCTION_SAVE_LIFECYCLE_LOST', 'AUCTION_SAVE_TIMEOUT',
+    'AUCTION_SESSION_DIVERGED', 'AUCTION_CONFIRM_FAILED', 'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN',
+    'MANUAL_TRAVEL_RESULT_UNKNOWN']);
+  function commandOutcome(command) {
+    const status = command?.status, reason = command?.reasonCode || null;
+    if (status === 'CONFIRMED' || status === 'REJECTED') return status;
+    if (status === 'CANCELLED' || status === 'FAILED') return UNCERTAIN_REASONS.has(reason) ? 'UNKNOWN_CLOSED' : 'REJECTED';
+    return status === 'ACCEPTED' && UNCERTAIN_REASONS.has(reason) ? 'UNCERTAIN' : 'PENDING';
+  }
+  const outcomeRank = (outcome) => (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome) ? 2 : outcome === 'UNCERTAIN' ? 1 : 0);
+  const rankOf = (command) => outcomeRank(commandOutcome(command));
+  const isSettled = (command) => commandOutcome(command) !== 'PENDING';
+  // B6 rank PENDING(0) < UNCERTAIN(1) < terminal(2). LIVE_FIELDS: Native live fields (`f`) a join may read; full replaces, delta merges.
+  const LIVE_FIELDS = ['map', 'mode', 'phase', 'rev', 'owner', 'own', 'resident'];
   function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000 } = {}) {
-    const waiters = new Map(), seen = new Map();
+    const waiters = new Map(), seen = new Map(), live = new Map(), joins = new Set(), watched = new Map();
+    const character = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
+    const seenKey = (id, charId) => `${id}|${character(charId)}`;
+    const seenEntry = (id, charId = watched.get(id)?.charId) => character(charId)
+      ? seen.get(seenKey(id, charId)) ?? seen.get(seenKey(id, null))
+      : [...seen.values()].reverse().find((entry) => entry.id === id);
     const isTerminal = (command) => TERMINAL_COMMAND.has(command?.status);
     const trim = () => {
       const limit = now() - keepMs;
       for (const [id, entry] of seen) if (entry.at < limit || seen.size > keep) seen.delete(id); else break;
     };
+    const watch = (id, charId) => { // B3/C8 bookkeeping: who observes which id, for which character
+      const entry = watched.get(id) ?? { count: 0, at: 0, charId: null };
+      entry.count += 1; entry.at = now(); if (Number.isSafeInteger(charId) && charId > 0) entry.charId = charId;
+      watched.set(id, entry); return () => { if (--entry.count <= 0) watched.delete(id); };
+    };
+    const evaluate = (filter, command) => { for (const join of [...joins]) if (filter(join)) join.check(command); };
     return {
-      isTerminal,
+      isTerminal, isSettled, outcome: commandOutcome,
+      // B5: a row is used as sent. B6: a lower rank is ignored. B2: a repeat notifies nobody; a later copy with a receipt is kept.
       deliver(data) {
-        const command = data?.command ? { ...data.command,
-          ...(data.controller ? {controller: data.controller} : {}),
-          ...(data.snapshot ? {snapshot: data.snapshot} : {}) } : null;
-        const id = String(command?.commandId ?? data?.commandId ?? '');
+        const command = data?.command ? { ...data.command } : null, id = String(command?.commandId ?? '');
         if (!id || !command) return false;
-        seen.delete(id); seen.set(id, { command, at: now() });
-        trim();
+        const expectedChar = character(watched.get(id)?.charId), actualChar = character(command.charId);
+        if (expectedChar && actualChar && expectedChar !== actualChar) {
+          // Joins may explicitly close a malformed receipt; never retain it as this character's state.
+          evaluate((join) => join.id === id, command);
+          return false;
+        }
+        // An unobserved foreign row cannot poison this character's rank or cached terminal.
+        const key = seenKey(id, command.charId), prior = seen.get(key)?.command;
+        if (prior && rankOf(command) < rankOf(prior)) return false;
+        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null)) {
+          if (!prior.receipt && command.receipt) seen.get(key).command = command;
+          return false;
+        }
+        seen.delete(key); seen.set(key, { id, command, at: now() }); trim();
         for (const listener of [...(waiters.get(id) ?? [])]) listener(command);
+        evaluate((join) => join.id === id);
         return true;
       },
-      latest: (commandId) => seen.get(String(commandId))?.command ?? null,
-      forget(commandId) { seen.delete(String(commandId)); },
+      latest: (commandId) => seenEntry(String(commandId))?.command ?? null,
+      forget(commandId) { for (const [key, entry] of seen) if (entry.id === String(commandId)) seen.delete(key); },
+      pending(limit = 8) { // B3: watched ids whose last row is not terminal (UNCERTAIN included), newest first, at most 8
+        return [...watched].filter(([id]) => !isTerminal(seenEntry(id)?.command))
+          .sort((a, b) => b[1].at - a[1].at).slice(0, limit).map(([id]) => id);
+      },
+      charOf: (commandId) => watched.get(String(commandId))?.charId ?? seenEntry(String(commandId))?.command?.charId ?? null,
+      // Native live fields per character, from the delta client's accepted full/delta/position/gone (no reads).
+      observe(charId, type, fields = {}) {
+        const cid = Number(charId); if (!Number.isSafeInteger(cid) || cid <= 0) return;
+        const prior = type === 'full' || type === 'gone' ? {} : (live.get(cid) ?? {});
+        const next = { ...prior, version: (live.get(cid)?.version ?? 0) + 1, gone: type === 'gone' };
+        for (const key of LIVE_FIELDS) if (fields?.[key] !== undefined && fields[key] !== null) next[key] = fields[key];
+        live.set(cid, next); evaluate((join) => join.charId === cid);
+      },
+      live: (charId) => live.get(Number(charId)) ?? null,
       // timeoutMs: null retains an observer until completion or explicit cancellation.
-      wait(commandId, { timeoutMs = 60_000, until = isTerminal, onUpdate = null, signal = null } = {}) {
+      wait(commandId, { timeoutMs = 60_000, until = isTerminal, onUpdate = null, signal = null, charId = null } = {}) {
         const id = String(commandId);
         return new Promise((resolve) => {
-          let timer = null, finished = false;
+          let timer = null, finished = false, unwatch = null;
           const finish = (value) => {
             if (finished) return;
             finished = true;
-            clearTimer(timer); signal?.removeEventListener('abort', cancel);
+            clearTimer(timer); signal?.removeEventListener('abort', cancel); unwatch?.();
             waiters.get(id)?.delete(listener); if (!waiters.get(id)?.size) waiters.delete(id);
             resolve(value);
           };
@@ -650,15 +633,36 @@
           if (signal?.aborted) { finish(null); return; }
           if (!waiters.has(id)) waiters.set(id, new Set());
           waiters.get(id).add(listener);
+          unwatch = watch(id, charId);
           signal?.addEventListener('abort', cancel, { once: true });
           if (timeoutMs !== null) timer = setTimer(() => finish(null), timeoutMs);
-          const earlier = seen.get(id)?.command;
+          const earlier = seenEntry(id, charId)?.command;
           if (earlier) listener(earlier);
+        });
+      },
+      // §5.4 waitJoin: {command, live} once predicate(command|null, live|null) holds (checked per row and live update of charId).
+      waitJoin(commandId, predicate, { charId, timeoutMs = 60_000, signal = null } = {}) {
+        const id = String(commandId), cid = Number(charId);
+        return new Promise((resolve) => {
+          let timer = null, unwatch = null;
+          const join = { id, charId: cid, check(incoming) {
+            const result = { command: incoming ?? seenEntry(id, cid)?.command ?? null, live: live.get(cid) ?? null };
+            if (predicate(result.command, result.live)) done(result);
+          } };
+          const done = (value) => {
+            if (!joins.delete(join)) return;
+            clearTimer(timer); signal?.removeEventListener('abort', cancel); unwatch?.(); resolve(value);
+          };
+          const cancel = () => done(null);
+          joins.add(join); unwatch = watch(id, cid);
+          if (signal?.aborted) { done(null); return; }
+          signal?.addEventListener('abort', cancel, { once: true });
+          if (timeoutMs !== null) timer = setTimer(() => done(null), timeoutMs);
+          join.check();
         });
       },
     };
   }
-
 
   // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
   // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
@@ -678,31 +682,77 @@
       if (!pushedValueOmitted(previous, incoming, field, value)) kept[field] = value;
     return kept;
   }
-  // LOG title: — until a real position arrives; never "null (0, 0)".
-  function logPositionLabel(live, mapFieldError = '', mapNames = {}) {
-    const map = live?.map;
-    if (map === undefined || map === null || map === '') return '—';
-    const name = mapNames[map] ?? map;
-    if (mapFieldError) return `${name} · ${mapFieldError}`;
-    const known = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
-    // A map without coordinates is no position yet: keep the dash until x/y arrive.
-    return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
+  // Player text for non-final outcomes, same wording as command-outcome.mjs; hunt/stop refusals: codes map to Chinese, any other
+  // code-like text shows the generic line.
+  const COMMAND_OUTCOME_TEXT = Object.freeze({ CHECKING: '結果確認中', UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
+  // W2 fix22 (review21 M-3): the farm-start profile reasons (farm-execution-profile.mjs) all mean the hunt settings cannot start a farm.
+  const HUNT_SETTINGS_TEXT = '狩獵設定目前無法開始掛機，請先檢查狩獵設定';
+  const AUTOMATION_REASON_TEXT = Object.freeze({
+    nothing_to_stop: '目前沒有進行中的掛機。', ownership_conflict: '角色目前由其他控制來源持有', agent_not_owner: '角色目前由其他控制來源持有',
+    active_client: '角色目前由其他控制來源持有', active_openkore: '角色目前由其他控制來源持有', already_owned: '角色目前由其他控制來源持有',
+    stale_revision: '角色狀態剛更新，請再按一次', revision_conflict: '角色狀態剛更新，請再按一次', invalid_transition: '目前的狀態不能執行這個操作',
+    quarantined: '角色暫時無法執行，請稍後再試', command_rejected: '已有指令正在執行，這次操作已拒絕',
+    idempotency_conflict: '這次操作已送出，請稍候', ownership_not_found: '找不到角色的自動代理狀態，請重新整理頁面',
+    farm_map_not_released: '此地圖尚未開放自動掛機', farm_map_not_farmable: '此地圖不能掛機', farm_target_unresolved: '請先選擇掛機地圖',
+    farm_route_unavailable: '目前無法自動前往此掛機地圖', farm_activation_settling: '掛機正在切換，請稍候', farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
+    task_already_active: '角色已在掛機中或正在進行其他動作', agent_quarantined: '角色暫時無法執行，請稍後再試', not_resident: '角色目前不在線上，請稍後再試',
+    // World Map (rainbow bridge) refusals: the server sends each as body.code (dashboard.mjs PLAYER_REFUSAL_CODES).
+    WORLD_MAP_TELEPORT_COOLDOWN: '傳送冷卻中，請稍候幾秒再重試。', WORLD_MAP_BUSY: '角色正在進行其他傳送或行動，請等目前動作結束後再重試。',
+    WORLD_MAP_DESTINATION_UNAVAILABLE: '這個地點目前無法前往', SERVER_AGENT_REQUIRED: '角色自主尚未接管此角色，無法傳送',
+    LEVEL_TOO_LOW: '等級不足，無法前往這個地圖', INSUFFICIENT_ZENY: 'Zeny 不足，無法支付傳送費', PLAYER_STATE_UNAVAILABLE: '角色狀態暫時無法確認，請稍後再試',
+    ALREADY_ON_TARGET_MAP: '角色已經在這個地圖', FARM_MAP_NOT_ELIGIBLE: '此地圖目前不能掛機',
+    MANUAL_TRAVEL_STOP_UNCONFIRMED: '掛機尚未確認停止，請稍後再試', MANUAL_TRAVEL_SETTLEMENT_TIMEOUT: '傳送尚未確認完成，請稍後確認角色位置',
+    // W2 fix21 (整合預演 r4 M1): the other reasons a command route marks admission:'refused' (services, hunt, saved town). The server list is
+    // PLAYER_REFUSAL_CODES; scripts/test-w2-fix21-refused-codes-text.mjs scans the server source so every one of them has a sentence here.
+    agent_position_unavailable: '角色位置暫時無法確認，請稍後再試', SERVER_AGENT_IDLE_REQUIRED: '請等角色停止目前的行動後再試',
+    SAVED_TOWN_REQUIRES_PRESENCE: '角色需要在該城鎮才能設為儲存據點', HUB_SAVE_REQUIRED: '儲存據點只能設在世界樹',
+    LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法操作', character_required: '請先選擇角色',
+    invalid_command_id: '這次操作的識別碼無效，請重新整理頁面後再試',
+    SERVICE_ENTRY_INTENT_INVALID: '服務請求內容無效，請重新整理頁面後再重試。', SERVICE_ENTRY_ADMISSION_UNAVAILABLE: '服務入口暫時無法使用，請稍後再試',
+    KAFRA_INTENT_INVALID: '倉庫操作內容有誤，請重新選擇物品', KAFRA_SELECTION_STALE: '資料已更新，請重新選擇物品',
+    KAFRA_SCHEMA_UNAVAILABLE: '倉庫服務尚未開放', KAFRA_READBACK_STALE: '正在等待最新背包與倉庫資料',
+    MERCHANT_SELECTION_STALE: '商店或背包內容已變更，請重新選擇', MERCHANT_CATALOG_UNAVAILABLE: '商店資料暫時無法使用，請稍後再試',
+    MERCHANT_SCHEMA_UNAVAILABLE: '商店服務尚未開放', MERCHANT_CATALOG_INVALID: '商店資料暫時無法使用，請稍後再試',
+    REFINE_SELECTION_STALE: '資料已更新，請重新選擇要精煉的裝備', CARD_SYNTHESIS_SELECTION_STALE: '資料已更新，請重新選擇',
+    JOB_CHANGE_INTENT_INVALID: '轉職內容有誤，職業沒有變更',
+    rollout_disabled: '系統自動任務尚未開放給測試帳號', rollout_not_allowlisted: '此角色尚未開放自動任務',
+    rollout_schema_unavailable: '自動任務開放設定尚未就緒', rollout_identity_invalid: '角色識別資料無效，無法啟動自動任務',
+    // W2 fix22 (review21 M-1, M-3): the rest of the scanned refusals (manual travel, services, gacha, auction, farm start). The scan in
+    // scripts/lib/w2-refused-codes.mjs finds them; test-w2-fix21-refused-codes-text.mjs requires a sentence for each.
+    WORLD_MAP_STATUS_SYNCING: '角色狀態正在更新，請稍後再按一次', WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE: '這個地圖的補給落點尚未開放，暫時無法前往',
+    MANUAL_TRAVEL_RESULT_UNKNOWN: '傳送沒有完成；掛機是否已停止尚未確認，請確認角色狀態後再試',
+    // W2 fix27 (整合預演 r6 M-A): the stop was confirmed, the teleport was not sent
+    MANUAL_TRAVEL_STOPPED_ONLY: '已停止目前的行動，傳送尚未送出，請再按一次傳送。',
+    INVENTORY_INDEX_UNAVAILABLE: '背包資料尚未就緒，請稍後再試', SUPPLY_IN_PROGRESS: '補給中，完成後再操作',
+    invalid_request_id: '這次操作的識別碼無效，請重新整理頁面後再試', farm_intent_cancelled: '這次傳送已被取消，請重新選擇',
+    farm_arrival_not_confirmed: '尚未確認角色已抵達，請稍後再試', farm_activation_invalid: '掛機設定有誤，請重新選擇掛機地圖',
+    OPENKORE_HANDOFF_RETIRED: '這個操作已不再提供', invalid_stat: '能力值設定無效，請重新操作', invalid_skill: '技能無效，請重新選擇',
+    invalid_item_identity: '道具資料已更新，請重新選擇', invalid_payload: '操作內容有誤，請重新整理頁面後再試',
+    GACHA_INVENTORY_STALE: '背包內容已更新，請重新確認後再試', GACHA_MACHINE_INVALID: '扭蛋機無效，請重新選擇', GACHA_COUNT_INVALID: '抽取次數無效，請重新選擇',
+    GACHA_POOL_VERSION_INVALID: '獎池已更新，請重新整理頁面', GACHA_PAYLOAD_INVALID: '轉蛋內容有誤，請重新選擇', GACHA_DISABLED: '轉蛋目前未開放',
+    GACHA_WORLD_TREE_REQUIRED: '請先回到世界樹再使用轉蛋',
+    // W2 fix23 (review22 M-2): the rest of the scan's refused codes - gacha reasons (entry / Native quote), the command cap, the admission capacity
+    GACHA_NATIVE_CONTRACT_PENDING: '轉蛋功能尚未就緒，請稍後再試', GACHA_CHARACTER_UNAVAILABLE: '找不到角色資料，暫時無法使用轉蛋',
+    GACHA_COSTUME_LOCKED: '服飾尚未解鎖', GACHA_INSUFFICIENT_CURRENCY: '轉蛋代幣不足', GACHA_COINS_REQUIRED: '需要轉蛋代幣才能抽取',
+    GACHA_POLICY_PENDING: '轉蛋規則尚未開放，請稍後再試',
+    PLAYER_COMMAND_RATE_LIMITED: '操作太快，這次沒有送出', ITEM_ACTION_ADMISSION_CAPACITY: '目前操作的人太多，這次沒有送出，請稍後再試',
+    AUCTION_REQUEST_INVALID: '拍賣操作內容有誤，請重新選擇', AUCTION_IDENTITY_INVALID: '拍賣物品資料已更新，請重新選擇',
+    MAIL_CLAIM_SELECTION_INVALID: '領取的信件選擇有誤，請重新選擇', AUCTION_FIELD_INVALID: '拍賣欄位內容無效，請重新輸入',
+    emergency_disabled: '自動任務目前暫停開放', eden_course_a_disabled: '這個自動任務目前未開放',
+    UNKNOWN_COMBAT_PROFILE: HUNT_SETTINGS_TEXT, PROFILE_EXECUTOR_UNAVAILABLE: HUNT_SETTINGS_TEXT, PROFILE_ATTACK_MODE_UNSUPPORTED: HUNT_SETTINGS_TEXT,
+    PROFILE_WEAPON_POLICY_INVALID: HUNT_SETTINGS_TEXT, FARM_FLY_WING_POLICY_INVALID: HUNT_SETTINGS_TEXT, ATTACK_DISTANCE_CONTRACT_INVALID: HUNT_SETTINGS_TEXT,
+    PROFILE_SKILL_ONLY_REQUIRES_SKILL: HUNT_SETTINGS_TEXT, PROFILE_HYBRID_REQUIRES_BOTH: HUNT_SETTINGS_TEXT, PROFILE_NO_ATTACK_METHOD: HUNT_SETTINGS_TEXT,
+    HP_POTION_REQUIRES_SURVIVAL: HUNT_SETTINGS_TEXT, ATTACK_SKILL_SLOTS_REQUIRE_SKILL_ENABLED: HUNT_SETTINGS_TEXT, SELF_RECOVERY_SKILLS_REQUIRE_SURVIVAL: HUNT_SETTINGS_TEXT,
+  });
+  const AUTOMATION_REASON_FALLBACK = '這次操作沒有完成，請稍後再試';
+  // (code, message): body.code first, else the server's own (generic) line. knownReasonText: the text for a known code or undefined.
+  function automationReasonText(code, message) {
+    const text = String(code ?? '').trim();
+    if (Object.hasOwn(AUTOMATION_REASON_TEXT, text)) return AUTOMATION_REASON_TEXT[text];
+    if (message !== undefined && String(message ?? '').trim() !== text) return automationReasonText(message);
+    return !text || /^[A-Za-z0-9_.:-]+$/.test(text) ? AUTOMATION_REASON_FALLBACK : text;
   }
-  // Follow only the original command bus entry; a result may precede its POST response.
-  async function settleAutomationCommand(command, {isCurrent, applyController, sync, query}) {
-    if (!command?.commandId) return true;
-    const bus = root.StateDelta.commands;
-    query('#automationNotice').textContent = '已送出，等待遊戲伺服器確認';
-    const terminal = bus.isTerminal(command) ? command : await bus.wait(command.commandId);
-    if (!isCurrent()) return false;
-    applyController(terminal?.controller);
-    sync();
-    if (!terminal) throw new Error('尚未收到遊戲伺服器確認，指令狀態未定');
-    if (terminal.status !== 'CONFIRMED') throw Object.assign(
-      new Error(terminal.reasonCode || terminal.status), {status: terminal.status === 'REJECTED' ? 409 : 400});
-    query('#automationNotice').textContent = '遊戲伺服器已確認掛機指令';
-    return true;
-  }
+  const knownReasonText = (code) => Object.hasOwn(AUTOMATION_REASON_TEXT, String(code ?? '').trim()) ? AUTOMATION_REASON_TEXT[String(code).trim()] : undefined;
   function currentAutomationController(state, controller = state?.ownership, epoch = state?.automationControllerEpoch) {
     if (!controller || state?.derived?.runtimePhase === 'OFFLINE') return null;
     const native = state?.automationNative, cid = state?.character?.charId;
@@ -729,5 +779,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { settleAutomationCommand, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

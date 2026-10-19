@@ -8,6 +8,7 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } fro
 // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
 const guardApi = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit };
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
+import { admissionVerdict, withAdmission } from '../ops/ro-stack/command-admission-mark.mjs';
 
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const account = { accountId: 20, characterId: 30 };
@@ -138,7 +139,8 @@ test('central HTTP dispatcher applies admission to every command namespace', asy
     const f = setup(), body = input(); let calls = 0;
     const route = vm.runInNewContext(`(async () => { ${core} })`, {
       ...guardApi, url: { pathname: path }, request: { method: 'POST' }, account, response: {},
-      requestBody: async () => body, isPlayerCommandRoute, submitPlayerCommand: f.submit,
+      requestBody: async () => body, isPlayerCommandRoute, submitPlayerCommand: f.submit, admissionVerdict,
+      playerCommandCap: () => {},
       dispatch: async () => { calls++; return { status: 202, data: { done: calls } }; },
       json: (_r, status, data) => ({ status, data }),
     });
@@ -206,10 +208,10 @@ test('complete HTTP handler checks auth, replay and takeover before item dispatc
     handleAdminFixtureNavigationRequest: async () => false,
     stateSseBroker: { canWrite: () => allowWrite }, handleGachaRequest: async () => false,
     queueOwnershipCommand: async () => { throw Error('unexpected native queue'); },
-    getOwnershipCommand: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
+    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
     worldTree: { serviceForRoute: () => null }, discordAccountAuth: { requiresAccessCheck: false },
     playerCommandCap: () => {},
-    submitPlayerCommand: f.submit, isPlayerCommandRoute,
+    submitPlayerCommand: f.submit, isPlayerCommandRoute, admissionVerdict,
     requestBody: async request => request.body,
     queueItemAction: async () => { mutations++; return { commandId: 'original', status: 'QUEUED' }; },
     json: (_r, status, data) => ({ status, data }),
@@ -234,6 +236,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
   const code = app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'));
   const sent = []; let denied = false, locked = 0;
   const c = vm.createContext({ performance, Headers, URL, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null, setTimeout, clearTimeout,
+    lastState: null, // app.js api() reads the current character from it (declared at app.js:588)
     location: { href: 'https://example.test/' }, stateStreamTakenOver: () => { locked++; },
     fetch: async (_url, options) => {
       sent.push(options);
@@ -301,9 +304,9 @@ function liveHandler(broker, gets = {}, extra = {}) {
     supportContextFromAccount: () => null, handleAdminRescueRequest: async () => false,
     handleAdminTestFixtureCommand: async () => false, handleCrSupplyConfigTest: async () => false,
     handleAdminFixtureNavigationRequest: async () => false, handleGachaRequest: async () => false,
-    getOwnershipCommand: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
+    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
     worldTree: { serviceForRoute: () => null }, discordAccountAuth: { requiresAccessCheck: false },
-    stateSseBroker: broker, playerCommandCap: () => {}, isPlayerCommandRoute, hasClientPath,
+    stateSseBroker: broker, playerCommandCap: () => {}, isPlayerCommandRoute, hasClientPath, admissionVerdict,
     submitPlayerCommand: createItemActionAdmission({ HttpError }), SERVER_AGENT_OWNER: 'SERVER_AGENT',
     readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
     queueCanaryAutomation: async (_a, _s, body) => ({ command: command(body) }),
@@ -312,7 +315,9 @@ function liveHandler(broker, gets = {}, extra = {}) {
     refuseWhileSupplying: () => {},
     queueOwnershipCommand: async (_a, _c, body) => command(body),
     savePlayerConfig: async (_a, body) => ({ revision: body.expectedRevision + 1 }),
-    requestBody: async request => request.body, json: (_r, status, data) => ({ status, data }),
+    requestBody: async request => request.body,
+    // The production json() states a definite refusal on a command route (W2 fix11); the fake server must say the same.
+    json: (r, status, data) => ({ status, data: r?.playerCommandRoute ? withAdmission(status, data, r.admissionVerdict) : data }),
     httpErrorStatus: e => e.status ?? e.statusCode ?? 500,
     codedErrorBody: e => ({ error: e.message }), publicErrorMessage: e => e.message, ...extra,
   });
@@ -451,9 +456,24 @@ async function moduleWritePaths() {
     refine: () => quiet(refine(own, postJson({ action: 'service_refine', commandId: randomUUID() }))),
     cardSynthesis: () => quiet(card(own, postJson({ action: 'service_card_synthesis', commandId: randomUUID() }))),
     worldTreeService: () => quiet(worldTree(own, postJson({ action: 'service_world_tree', commandId: randomUUID() }))),
-    serviceEntryStop: () => new ServiceEntrySession({ storage: memoryStorage() }).enter('KAFRA', 30, () => 'ended'),
+    // fix11 (M5): since fix5 the stop's result is awaited from the push, as in production (a real 202 carries a QUEUED row and
+    // the result arrives on the stream). This fake server never pushes: observe the one write, then cancel the wait.
+    serviceEntryStop: async server => {
+      const session = new ServiceEntrySession({ storage: memoryStorage() }), before = server.replies.length;
+      const run = session.enter('KAFRA', 30, () => 'ended');
+      for (let turn = 0; turn < 400 && server.replies.length === before; turn += 1) await new Promise(resolve => setImmediate(resolve));
+      session.detach();
+      return run;
+    },
     jobChange: () => quiet(serviceRequest(own, postJson({ action: 'service_job_change', commandId: randomUUID() }))),
-    worldTreeReturn: () => createHubReturn({ storage: memoryStorage() }).run(30),
+    // Same as the stop above: the teleport's result is awaited from the push, which this fake server never sends.
+    worldTreeReturn: async server => {
+      const hub = createHubReturn({ storage: memoryStorage() }), before = server.replies.length;
+      const run = hub.run(30);
+      for (let turn = 0; turn < 400 && server.replies.length === before; turn += 1) await new Promise(resolve => setImmediate(resolve));
+      hub.detach();
+      return run;
+    },
     huntSettings: () => quiet(createFetchAdapter().putConfig({ expectedRevision: 4, config: {} })),
     auction: () => quiet(createAuctionClient({ storage: memoryStorage() }).write('watch', { auctionId: 1 })),
     gacha: () => quiet(createGachaClient({ storage: memoryStorage() }).submit('draw', gachaEntry, { machine: 'x', count: 1 })),
@@ -472,7 +492,7 @@ test('each page module write path from the holding tab is admitted by the real g
   const takeovers = await withPage(server, token, async () => {
     for (const [name, send] of Object.entries(paths)) {
       const before = server.replies.length;
-      await send();
+      await send(server);
       sent[name] = server.replies.slice(before);
     }
   });
@@ -638,7 +658,7 @@ test('a tab whose stream really subscribed: every module write path is 202/not 4
     const locked = await withPage(live.server, tab, async () => {
       for (const [name, send] of Object.entries(paths)) {
         const before = live.server.replies.length;
-        await send();
+        await send(live.server);
         sent[name] = live.server.replies.slice(before);
       }
       sent.api = live.server.replies.length;

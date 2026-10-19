@@ -9,6 +9,7 @@ const app = process.env.G211_APP_REF
   ? execFileSync('git', ['show', `${process.env.G211_APP_REF}:ops/ro-stack/dashboard/app.js`], {encoding: 'utf8', windowsHide: true})
   : readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const delta = readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8');
+const deltaView = readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8');
 const slice = (from, to) => {
   const start = app.indexOf(from), end = app.indexOf(to, start + from.length);
   assert.ok(start >= 0 && end > start, from);
@@ -58,6 +59,7 @@ function fixture() {
     nodeInventoryIdentity: () => assert.fail('item handler crossed the loading gate'),
   });
   vm.runInContext(delta, c);
+  vm.runInContext(deltaView, c);
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'bag-token');
   // Load the actual renderer and loading transition when present, so the same tests run on the parent.
   vm.runInContext(slice('function renderInventoryList(', 'const questStatusNames'), c);
@@ -164,7 +166,7 @@ test('r14e4: failed, malformed and duplicate full do not enable; empty inventory
 });
 
 test('r14e4: direct API callers cannot read the bag or mutate items while waiting; identity-only entry remains available', async () => {
-  const fetches = [], c = vm.createContext({inventoryLoading: true, connectionLock: null,
+  const fetches = [], c = vm.createContext({inventoryLoading: true, connectionLock: null, lastState: null, // api() reads the owner of the request
     stateStreamSession: {generation: () => 0, isTaken: () => false}, URL, Headers, crypto: globalThis.crypto, performance, clearTimeout,
     location: {href: 'http://fixture.invalid/'},
     fetch: async (url) => {fetches.push(url); return {ok: true, status: 200,

@@ -22,9 +22,13 @@ export const SCAN_ROOTS = Object.freeze(['ops/ro-stack']);
 export const SKIP_DIRS = Object.freeze(['node_modules', 'poc', 'tests', 'vendor']);
 export const ALLOWLIST_PATH = 'scripts/handler-native-wait-allowlist.json';
 export const POSITION_FORMAT = 'arguments-branch-rank-v1';
-// Design §3 batches; P-RETIRE rows also carry a deadline (RM:100).
+// Design §3 batches; P-RETIRE rows also carry a deadline (RM:100). P-ASYNC-Q holds the dated exceptions the control owner approved
+// (DECISIONS 2026-10-19): each carries its I number (`exceptionId`) and a `deadline`; the day after it the guard is red by itself.
 export const REMOVAL_BATCHES = Object.freeze(['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6',
-  'P-STAT', 'P-RETIRE']);
+  'P-STAT', 'P-RETIRE', 'P-ASYNC-Q']);
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// Taiwan calendar date (the project's clock), from the epoch, so the runner's time zone does not matter.
+export const taiwanToday = (now = Date.now()) => new Date(now + 8 * 3600_000).toISOString().slice(0, 10);
 
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -46,12 +50,14 @@ export const scanFiles = (files, options) => analyze(files, options).sites;
 
 const counts = keys => keys.reduce((map, key) => map.set(key, (map.get(key) ?? 0) + 1), new Map());
 const keyOf = row => `${row.site}|${row.at ?? ''}`;
-export function check(analysis, allowlist, { base = null } = {}) {
+export function check(analysis, allowlist, { base = null, today = taiwanToday() } = {}) {
   const sites = Array.isArray(analysis) ? analysis : analysis.sites;
   const missingSeeds = Array.isArray(analysis) ? [] : analysis.missingSeeds ?? [];
   const rows = allowlist?.entries ?? [];
   const invalid = rows.filter(row => !REMOVAL_BATCHES.includes(row.removeIn) ||
-    (row.removeIn === 'P-RETIRE' && !/^\d{4}-\d{2}-\d{2}$/.test(row.deadline ?? '')) || typeof row.site !== 'string' || typeof row.at !== 'string');
+    (row.removeIn === 'P-RETIRE' && !DATE.test(row.deadline ?? '')) ||
+    (row.removeIn === 'P-ASYNC-Q' && (!DATE.test(row.deadline ?? '') || !/^I-\d+$/.test(row.exceptionId ?? ''))) ||
+    (row.deadline !== undefined && !DATE.test(row.deadline)) || typeof row.site !== 'string' || typeof row.at !== 'string');
   // Empty lists are also the fixture API for observing every site; nonempty current lists must stay migrated.
   if (rows.length && allowlist.positionFormat !== POSITION_FORMAT)
     invalid.push({ site: '(allowlist positionFormat)', positionFormat: allowlist.positionFormat });
@@ -63,17 +69,19 @@ export function check(analysis, allowlist, { base = null } = {}) {
   }
   const staleLeft = new Map(left);
   const stale = rows.filter(row => { const key = keyOf(row), n = staleLeft.get(key) ?? 0; if (n > 0) staleLeft.set(key, n - 1); return n > 0; });
+  // A dated row (P-RETIRE, P-ASYNC-Q) is allowed through its deadline day; from the next day it is a violation.
+  const expired = rows.filter(row => DATE.test(row.deadline ?? '') && row.deadline < today);
   const loosened = [];
   if (base) {
     const migrated = base.positionFormat === POSITION_FORMAT;
-    const identity = row => JSON.stringify([row.site, row.removeIn, row.why, row.deadline ?? null, ...(migrated ? [row.at] : [])]);
+    const identity = row => JSON.stringify([row.site, row.removeIn, row.why, row.deadline ?? null, row.exceptionId ?? null, ...(migrated ? [row.at] : [])]);
     const baseLeft = counts((base.entries ?? []).map(identity));
     for (const row of rows) {
       const key = identity(row), n = baseLeft.get(key) ?? 0;
       if (n > 0) baseLeft.set(key, n - 1); else loosened.push(row);
     }
   }
-  return { unexpected, stale, invalid, loosened, missingSeeds };
+  return { unexpected, stale, invalid, loosened, expired, missingSeeds };
 }
 
 // Allowlist as of a base commit; null when that commit has no allowlist yet (its first introduction).
@@ -98,13 +106,20 @@ function main(argv) {
     if (base === null) console.log('check-no-handler-native-wait: base has no allowlist (first introduction), shrink check skipped');
   }
   const allowlist = JSON.parse(readFileSync(join(root, ALLOWLIST_PATH), 'utf8'));
+  // `--today YYYY-MM-DD` only exists to show the deadline going red: it can move the clock forward, never back.
+  const todayAt = argv.indexOf('--today');
+  const realToday = taiwanToday();
+  const asked = todayAt >= 0 ? argv[todayAt + 1] : null;
+  if (asked !== null && !DATE.test(asked ?? '')) { console.error('--today needs YYYY-MM-DD'); return 2; }
+  const today = asked !== null && asked > realToday ? asked : realToday;
   const analysis = analyze(loadTree(root), { root });
-  const { unexpected, stale, invalid, loosened, missingSeeds } = check(analysis, allowlist, { base });
+  const { unexpected, stale, invalid, loosened, expired, missingSeeds } = check(analysis, allowlist, { base, today });
   const problems = [
     ...missingSeeds.map(seed => `MISSING wait seed (every row is traced to it; renaming the Native wait is not a way out): ${seed}`),
     ...unexpected.map(site => `NEW Native wait reached from a request handler (connection rule 2: return 202, push the result): ${site.site} ${site.at} (line ${site.line})`),
     ...stale.map(row => `STALE allowlist row, its site is gone: delete it: ${row.site} ${row.at}`),
-    ...invalid.map(row => `INVALID allowlist (positionFormat must be ${POSITION_FORMAT}; removeIn must be one of ${REMOVAL_BATCHES.join('/')}; P-RETIRE needs deadline; site and at are text): ${row.site}`),
+    ...invalid.map(row => `INVALID allowlist (positionFormat must be ${POSITION_FORMAT}; removeIn must be one of ${REMOVAL_BATCHES.join('/')}; P-RETIRE needs deadline; P-ASYNC-Q needs deadline and exceptionId I-<n>; a deadline is YYYY-MM-DD; site and at are text): ${row.site}`),
+    ...expired.map(row => `EXPIRED exception ${row.exceptionId ?? row.removeIn} (deadline ${row.deadline}, today ${today}): remove this wait or get the exception renewed by control: ${row.site} ${row.at}`),
     ...loosened.map(row => `LOOSENED allowlist (it may only shrink): not in the base list with this batch: ${row.site} ${row.at} ${row.removeIn}`),
   ];
   if (problems.length) { for (const line of problems) console.error(line); return 1; }
