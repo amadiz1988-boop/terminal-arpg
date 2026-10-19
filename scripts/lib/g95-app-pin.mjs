@@ -66,7 +66,8 @@ import assert from 'node:assert/strict';
 // G8L-211 P-INVHYDRATE review rv-256 MINOR-1: refresh() waits for an in-flight non-entry read before running the entry hydrate, so it is not swallowed (app.js only); previous identity: c64b3ca3d8f1bcfd69b3d56549b3fdc75eb3167f8bb2364836f2866dc0e4f749.
 // G8L-211 P-INVHYDRATE #256 storm fix: app.js listens for the stream's itemfacts events (item facts by item id, handled in state-delta.js; +9 lines only); previous identity: 9fcb24790adfffe31a85a923da58a843ff0b0e2e3cfdd3ceaa04b5f203a165e3.
 // G8L-211 tp-reason-text (merge main e4a9bae1f): farmTargetBlockedMessage maps teleport refusal codes through teleportReasonMessage (app.js +1/-1, one line); previous identity: b7d88c82a9b073c7a2702dbfedd3242af3e36a223ae1f471ab2a3fcb60a86e6d.
-export const G95_APP_SHA256 = '9d803e2d93ca19c7e90e668bbed4704e695b62a9fd464eb32709a9e0e7d9d0f2';
+// G8L-211 tp-reason-text review fix (rv-sync MAJOR-B1): the hunt Start/Stop buttons (farmTargetBlockedMessage) look up W2's plain table before the teleport table, and the World Map paths use the new teleportBlockedMessage (app.js only); previous identity: 9d803e2d93ca19c7e90e668bbed4704e695b62a9fd464eb32709a9e0e7d9d0f2.
+export const G95_APP_SHA256 = 'b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

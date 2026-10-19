@@ -61,7 +61,7 @@ if (nativeRoot) {
   assert.deepEqual(unlisted, [], `NATIVE_TELEPORT_REASON_NOT_COVERED ${unlisted.join(',')}`);
   const uncharged = json.arrivalReasons.filter((r) => r.teleportRejectedBeforeEffect).map((r) => r.code).filter((c) => !NO_CHARGE_CODES.includes(c));
   assert.deepEqual(uncharged, [], `NATIVE_BEFORE_EFFECT_CODE_NOT_IN_NO_CHARGE_LIST ${uncharged.join(',')}`);
-} else console.log('SKIP native cross-check (pass --native-root or GHOST_ISLAND_NATIVE_ROOT); pinned 7e06ab93 list used');
+} else console.log('SKIP native cross-check (pass --native-root or GHOST_ISLAND_NATIVE_ROOT); pinned 320b230 list used');
 
 // 1. Every reason has neutral Chinese text in the shared table.
 for (const code of TELEPORT_REASONS) {
