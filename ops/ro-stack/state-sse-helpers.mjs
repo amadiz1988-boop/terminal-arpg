@@ -1,6 +1,7 @@
 // G8L-211: moved state projection, safety-net comparison and viewer bookkeeping helpers.
 import { createHash } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
+import { heldCombatFrames } from './combat-backpressure.mjs';
 
 const MAX_TAKEN_CHARACTERS = 512;
 
@@ -300,10 +301,12 @@ export function markDroppedReplay(viewer, event) {
 export const commandReplayField = (viewer) => (viewer.commandReplayNeeded ? { cr: 1 } : {});
 export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; }
 
-// G8L-211 P-INVHYDRATE: like rAthena's inventory list on map entry, a bag slot reaches the browser with what the screen draws
-// (dashboard inventoryItemFacts, the /api/state rule), so no follow-up read completes it. Native keys win; the mirror stays bare.
-// One lookup per item id and asset index version (not per viewer and frame); the cache is capped, never a growing buffer.
-export const ITEM_FACTS_CACHE_CAP = 4096;
+// G8L-211 P-INVHYDRATE: like rAthena's inventory list on map entry, the browser learns what a bag slot is (dashboard inventoryItemFacts,
+// the /api/state rule) without any follow-up read. A full or delta keeps only Native's index information (the frame stays small, #256);
+// the item facts travel as bounded `itemfacts` events ahead of the frame that needs them, each item id once per connection.
+// One lookup per item id and asset index version (not per viewer and frame); every cache and buffer here is capped.
+export const ITEM_FACTS_CACHE_CAP = 4096; // lookups per asset index version, and ids remembered per connection
+export const ITEM_FACTS_EVENT_BYTES = 6144; // one `itemfacts` event stays far below the socket's 16 KB high-water mark
 export function createItemFacts(itemFacts, version = null, cap = ITEM_FACTS_CACHE_CAP) {
   const cache = new Map();
   let cached;
@@ -316,7 +319,79 @@ export function createItemFacts(itemFacts, version = null, cap = ITEM_FACTS_CACH
     return facts;
   };
   return {
-    attach: (f) => itemFacts && Array.isArray(f?.inv?.d) ? { ...f, inv: { ...f.inv, d: f.inv.d.map((slot) => ({ ...factsOf(slot.id ?? slot.itemId), ...slot })) } } : f,
+    // `itemfacts` events for the item ids of f.inv.d this connection has not been sent. The ids are only remembered once the write
+    // carrying them was made (commit), so a frame dropped by backpressure does not count as delivered.
+    frames(viewer, f) {
+      viewer.factsPending = null;
+      if (!itemFacts || !viewer || !Array.isArray(f?.inv?.d)) return '';
+      const sent = viewer.factsSent ?? new Set(), ids = new Set(), items = [];
+      for (const slot of f.inv.d) {
+        const id = Number(slot.id ?? slot.itemId);
+        if (Number.isFinite(id) && !sent.has(id) && !ids.has(id)) { ids.add(id); items.push({ id, ...factsOf(id) }); }
+      }
+      if (!ids.size) return '';
+      viewer.factsPending = ids;
+      let out = '', batch = [], bytes = 0;
+      const flush = () => { if (batch.length) out += encodeSseEvent({ event: 'itemfacts', data: { v: 1, t: 'itemfacts', items: batch } }); batch = []; bytes = 0; };
+      for (const item of items) {
+        const size = Buffer.byteLength(JSON.stringify(item));
+        if (batch.length && bytes + size > ITEM_FACTS_EVENT_BYTES) flush();
+        batch.push(item); bytes += size;
+      }
+      flush();
+      return out;
+    },
+    commit(viewer) {
+      const ids = viewer.factsPending; viewer.factsPending = null;
+      if (!ids) return;
+      const sent = viewer.factsSent ??= new Set();
+      for (const id of ids) sent.add(id);
+      for (const id of sent) { if (sent.size <= cap) break; sent.delete(id); } // oldest first
+    },
     size: () => cache.size,
   };
+}
+
+// Backpressure recovery (rules 7 and 10). A write that returns false was still taken by the socket: its only meaning is "wait for
+// drain", so a drain re-sends a full only when frames were really dropped meanwhile (viewer.lost). A full that again fills the
+// buffer by itself (fullOverflows) and keeps losing frames is retried a bounded number of times with backoff, traced; then
+// the viewer is released and the client's own gated reconnect takes over.
+export const FULL_OVERFLOW_FREE = 2, FULL_OVERFLOW_MAX = 6, FULL_BACKOFF_CAP_MS = 30_000;
+export function resumeAfterDrain(viewer) {
+  viewer.congested = false;
+  if (viewer.closed) return;
+  const lost = viewer.lost, overflows = viewer.fullOverflows ?? 0;
+  if (!lost) viewer.fullOverflows = 0;
+  if (lost && overflows >= FULL_OVERFLOW_MAX) {
+    this.metrics.fullStormClosed += 1;
+    this.log(`STATE_SSE_FULL_STORM cid=${viewer.characterId} overflows=${overflows} released`);
+    this.close(viewer);
+    return;
+  }
+  if (lost && overflows >= FULL_OVERFLOW_FREE) {
+    const wait = Math.min(FULL_BACKOFF_CAP_MS, this.fullBackoffMs * 2 ** (overflows - FULL_OVERFLOW_FREE)) * (1 + Math.random() * 0.5);
+    this.metrics.fullBackoffs += 1;
+    this.log(`STATE_SSE_FULL_STORM cid=${viewer.characterId} overflows=${overflows} backoffMs=${Math.round(wait)}`);
+    viewer.congested = true; // still held: writes keep being dropped (and marked lost) until the backed-off full goes out
+    viewer.backoff = setTimeout(() => { viewer.backoff = null; viewer.congested = false; if (!viewer.closed) sendDrainFull.call(this, viewer); }, wait);
+    viewer.backoff.unref?.();
+    return;
+  }
+  if (lost) sendDrainFull.call(this, viewer);
+  else flushHeldCombat.call(this, viewer);
+}
+function sendDrainFull(viewer) {
+  viewer.lost = false;
+  const mirror = this.relay.mirror(viewer.characterId);
+  const terminal = viewer.gone && this.replayableGone(viewer.characterId);
+  if (mirror) this.hotFull(viewer, mirror, 'drain');
+  else if (terminal) this.write(viewer, this.deltaFrame(terminal));
+  else this.requireFull(viewer, 'drain');
+  flushHeldCombat.call(this, viewer);
+}
+// Held combat goes out in order, past the limit as one gap, never as a Native re-SUB (I-21 SUB storm);
+// congested again = held again until the next drain.
+function flushHeldCombat(viewer) {
+  const held = heldCombatFrames(viewer.combatHold); viewer.combatHold = null;
+  for (const frame of held) this.pushCombat(viewer, frame);
 }

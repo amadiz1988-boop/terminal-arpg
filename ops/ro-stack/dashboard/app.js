@@ -5347,6 +5347,14 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       }
     }).catch(error => console.error('combat push frame failed', error));
   });
+  // Item facts of the bag slots (P-INVHYDRATE): remembered by item id, no seq and no render of their own unless a shown slot lacks them.
+  stream.addEventListener('itemfacts', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    seen();
+    try {
+      stateDeltaClient?.handle('itemfacts', JSON.parse(event.data));
+    } catch {}
+  });
   stream.addEventListener('position', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();

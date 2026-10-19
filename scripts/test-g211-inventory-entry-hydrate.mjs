@@ -91,9 +91,12 @@ function page(broker) {
       super(); this.url = url; this.readyState = 1; sources.push(this);
       const query = new URL(url, 'http://fixture').searchParams;
       this.response = Object.assign(new EventEmitter(), { writeHead() {}, end() {},
-        write: frame => {
-          const type = frame.match(/^event: (.+)$/m)?.[1], data = frame.match(/^data: (.+)$/m)?.[1];
-          if (type && data && this.readyState === 1) this.listeners(type).forEach(listener => listener({ data }));
+        // One write may hold several SSE frames (itemfacts events ahead of the frame that uses them), like the wire.
+        write: chunk => {
+          for (const frame of String(chunk).split(String.fromCharCode(10, 10))) {
+            const type = frame.match(/^event: (.+)$/m)?.[1], data = frame.match(/^data: (.+)$/m)?.[1];
+            if (type && data && this.readyState === 1) this.listeners(type).forEach(listener => listener({ data }));
+          }
           return true;
         } });
       queueMicrotask(() => assert.equal(broker.subscribe({ response: this.response, accountId: 1, characterId: CID, optIn: true,
@@ -207,20 +210,20 @@ function rig(initial = [], { answerSub = true } = {}) {
   return { relay, broker, pushBag, answer, reads: () => reads };
 }
 
-const leanBody = () => ({ character: { charId: CID }, derived: {}, world: WORLD, onboarding: { step: 'fixture-onboarding' },
-  inventory: serverContext.serverAgentInventoryItems({ inventory: BAG.map(row => ({ inventoryIndex: row.slot.i,
+const leanBody = (bag = BAG) => ({ character: { charId: CID }, derived: {}, world: WORLD, onboarding: { step: 'fixture-onboarding' },
+  inventory: serverContext.serverAgentInventoryItems({ inventory: bag.map(row => ({ inventoryIndex: row.slot.i,
     itemId: row.slot.id, amount: row.slot.n, equipMask: row.slot.eq ?? 0, identified: true, refine: 0, cardIds: [],
     inventoryGeneration: GEN })) }, 0) });
 const stateReads = (browser, view = '') => browser.requests.filter(url => url.startsWith(`/api/state${view}`)).length;
 // Entry as the page runs it; Native answers the stream's SUB with a full and the bag detail before the hydrate read answers.
-async function enterGame(options) {
-  const { broker, pushBag, answer, reads } = rig(BAG, options);
+async function enterGame({ bag = BAG, ...options } = {}) {
+  const { broker, pushBag, answer, reads } = rig(bag, options);
   const browser = page(broker);
   const entering = browser.context.enter();
   await flush(); await flush(); await flush();
   assert.equal(browser.sources.length, 1, 'entry opened one state stream');
   const finish = async () => {
-    if (stateReads(browser, '?view=lean')) browser.lean(leanBody());
+    if (stateReads(browser, '?view=lean')) browser.lean(leanBody(bag));
     await entering;
   };
   return { broker, pushBag, answer, reads, browser, finish, close: () => { for (const v of [...broker.viewers]) broker.close(v); } };
@@ -299,13 +302,16 @@ test('the broker looks an item up once per asset index version, not once per vie
   const counted = id => { calls++; return { category: 'etc', name: `n${id}` }; };
   const broker = new StateSseBroker({ relay: null, itemFacts: counted, itemFactsVersion: () => version, heartbeatMs: 600_000, changeCheckMs: 600_000 });
   const frame = { inv: { gen: 1, d: [{ i: 0, id: 501, n: 1 }, { i: 1, id: 501, n: 2 }, { i: 2, id: 909, n: 1 }] } };
-  for (let viewer = 0; viewer < 50; viewer++) broker.facts.attach(frame); // 50 viewers, one full each
+  const send = (viewer, f) => { const text = broker.facts.frames(viewer, f); broker.facts.commit(viewer); return text; };
+  for (let viewer = 0; viewer < 50; viewer++) send({}, frame); // 50 viewers, one full each
   assert.equal(calls, 2, 'two distinct item ids looked up once in total');
-  assert.equal(broker.facts.attach(frame).inv.d[0].name, 'n501', 'the cached facts still reach the slot');
+  assert.match(send({}, frame), /"name":"n501"/, 'the cached facts still reach the connection');
   version = 'v2'; // reloadRoAssetIndexes changed the index files
-  broker.facts.attach(frame);
+  send({}, frame);
   assert.equal(calls, 4, 'a new asset index version looks the ids up again');
-  for (let id = 1; id <= 5000; id++) broker.facts.attach({ inv: { d: [{ i: 0, id }] } });
+  const viewer = {};
+  for (let id = 1; id <= 5000; id++) send(viewer, { inv: { d: [{ i: 0, id }] } });
+  assert.ok(viewer.factsSent.size <= 4096, 'the ids remembered per connection are capped too');
   assert.ok(broker.facts.size() <= 4096, 'the cache never grows past its cap');
 });
 
@@ -321,4 +327,26 @@ test('pushed slot facts are the /api/state item rule (serverAgentInventoryItems)
     assert.equal(Number(facts.equipTarget ?? row.equipMask), row.equipTarget, `${row.itemId} equipTarget`);
   }
   for (const row of [...BAG, LATE]) assert.equal(itemFacts(row.slot.id).category, row.category, `${row.slot.id} class`);
+});
+
+// #256: a full over the socket's 16 KB high-water mark was re-sent forever. The 200-slot bag (the Native maximum) of gear and
+// consumables reaches the screen complete: index-only full and deltas, item facts as itemfacts events, nothing over 16 KB.
+test('a 200-slot bag draws every category on the screen at entry and after five inventory tab clicks', async () => {
+  const equipment = JSON.parse(read('docs/ro-asset-index/equipment.json')).entries.map(e => Number(e.itemId)).filter(Number.isFinite);
+  const others = [501, 909, 4006, 4001, 23484, 1201, 2301];
+  const big = Array.from({ length: 200 }, (_, i) => ({ slot: { i, id: i % 4 === 3 ? others[i % others.length] : equipment[(i * 7) % equipment.length], n: 1 + (i % 5) } }));
+  const expectedRows = serverContext.serverAgentInventoryItems({ inventory: big.map(row => ({ inventoryIndex: row.slot.i, itemId: row.slot.id,
+    amount: row.slot.n, equipMask: 0, identified: true, refine: 0, cardIds: [], inventoryGeneration: GEN })) }, 0);
+  const want = { ...expected(expectedRows), total: `${big.length} 種` };
+  const { browser, finish, close } = await enterGame({ bag: big });
+  await finish();
+  assert.deepEqual(browser.counts(), want);
+  for (let i = 1; i <= 5; i++) {
+    await browser.tab('hunt');
+    await browser.tab('inventory');
+    await flush(); await flush();
+    assert.deepEqual(browser.counts(), want, `tab click ${i}`);
+  }
+  assert.equal(stateReads(browser, '?view=lean'), 1, 'the one entry hydrate only');
+  close();
 });
