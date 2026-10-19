@@ -1,3 +1,7 @@
+## 2026-10-20 06:06:37 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #88 @ 462e9de570ccffb52d4b166d33959f31ce515dd7
+
+N-P0a：Native 溢位改每角色 need_full、不再踢整條連線，斷線留 log。審查 PASS（3 minor）；改前 54 FAIL→改後 12798/0；15/15 變異；Release 建置成功。納入 Native D3 與 R9 預演，尚未部署。
+
 ## 2026-10-20 05:49:49 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #264 MERGED → 4b041e27cecc6d37a8d6ef53f1cec13b5f208d1e
 
 head eed33fd0c5315ef545937b4dfa734893ed05c5b3（--match-head-commit）。
