@@ -12,6 +12,7 @@ import '../ops/ro-stack/dashboard/state-delta.js';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 await import('../ops/ro-stack/dashboard/supply-travel-guard.js').catch(() => {});
 const guard = globalThis.SupplyTravelGuard;
@@ -35,8 +36,10 @@ const TEXT = '補給中，完成後再操作';
 const HUB = 'g8l_hub';
 const TOWN = 'prontera';
 const account = { accountId: 1, characterId: 2 };
-const guardGlobals = () => guard ? { isSupplyTravelBlocked: guard.isSupplyTravelBlocked,
-  isSupplyTownTravelBlocked: guard.isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT } : {};
+// Bind the real imports used by the extracted source; HTTP provenance is tested in the runtime guard suite.
+const guardGlobals = () => ({ assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+  ...(guard ? { isSupplyTravelBlocked: guard.isSupplyTravelBlocked,
+    isSupplyTownTravelBlocked: guard.isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT } : {}) });
 
 // The first frame is a full, the rest deltas; `{ full: f }` is a later full (a reconnect or a map change).
 const frameType = (f, n) => (!n || f.full ? 'full' : 'delta');

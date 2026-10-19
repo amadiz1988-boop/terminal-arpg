@@ -9,7 +9,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
-import { waitForCommandResult } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
+import { waitForCommandResult, createServerAgentStatQueue } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
+import { createCrSupplyConfigTestRoute } from '../ops/ro-stack/cr-supply-config-test.mjs';
+import { createAdminRescueRoute } from '../ops/ro-stack/dashboard/admin-rescue.mjs';
 import { awaitLiveRevision } from '../ops/ro-stack/persistent-agent/await-live-revision.mjs';
 import { createCommandResultWakeReceiver } from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
 import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
@@ -81,8 +83,10 @@ test('ALS API exists; outside HTTP handlers real result waits remain legal', asy
 });
 
 test('real command wait checks at entry, before subscribe or authorized SQL read', async () => {
-  const counters = {};
-  await expectViolation(() => run(commandWait(counters)));
+  const counters = {}, events = [];
+  await expectViolation(() => run(commandWait(counters), { onViolation: event => events.push(event) }));
+  assert.equal(events.length, 1, 'the actual entry reports exactly once before throwing');
+  assert.equal(events[0].code, 'HANDLER_NATIVE_WAIT_FORBIDDEN');
   assert.deepEqual(counters, {}, 'even a terminal cached/DB row cannot hide a forbidden wait invocation');
 });
 
@@ -191,7 +195,7 @@ test('computed dynamic import of the actual seed retains HTTP ALS context', asyn
 
 test('every formerly fail-closed opaque case executes with a concrete Native-wait input or a negative control', async () => {
   diagnostics();
-  const { fixture, RUNTIME_NATIVE_WAIT_CASES } = await import('./test-check-no-handler-native-wait.mjs');
+  const { fixture, RUNTIME_NATIVE_WAIT_CASES } = await import('./test-check-no-handler-native-wait.mjs?fixtures-only');
   assert.ok(RUNTIME_NATIVE_WAIT_CASES.length > 0, 'the static suite exports all migrated cases');
   const failures = [], visited = [];
   for (const row of RUNTIME_NATIVE_WAIT_CASES.flatMap(row => [row, ...(row.variants ?? [])])) {
@@ -202,7 +206,7 @@ test('every formerly fail-closed opaque case executes with a concrete Native-wai
       if (!originals.has(name)) originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
       Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
     };
-    const monitor = { attempts: 0 };
+    const monitor = { attempts: 0, handlers: [] };
     const events = [];
     const W = () => { monitor.attempts++; return commandWait()(); };
     const inputs = row.inputs;
@@ -238,7 +242,7 @@ test('every formerly fail-closed opaque case executes with a concrete Native-wai
         writeFileSync(target, text, 'utf8');
       }
       writeFileSync(join(directory, 'ops/ro-stack/fixture-http.mjs'),
-        "export function createServer(){return {on(){return this;},once(){return this;},addListener(){return this;},prependListener(){return this;}};}\nexport default {createServer};\n", 'utf8');
+        `export function createServer(callback){if(typeof callback==='function')globalThis.${key}.handlers.push(callback);return {on(){return this;},once(){return this;},addListener(){return this;},prependListener(){return this;}};}\nexport default {createServer};\n`, 'utf8');
       const module = await import(pathToFileURL(join(directory, 'ops/ro-stack/fixture-server.mjs')).href);
       const request = {
         name: inputs.name, flag: inputs.flag, callback: functions[inputs.requestCallback],
@@ -250,7 +254,12 @@ test('every formerly fail-closed opaque case executes with a concrete Native-wai
       }
       let caught;
       await run(async () => {
-        try { await module.handle(request, { end() {}, setHeader() {} }); } catch (error) { caught = error; }
+        try {
+          if (row.dispatchCapturedHandler) {
+            assert.equal(monitor.handlers.length, 1, 'the unresolved factory really registered one HTTP handler');
+            await monitor.handlers[0](request, { end() {}, setHeader() {} });
+          } else await module.handle(request, { end() {}, setHeader() {} });
+        } catch (error) { caught = error; }
         const tasks = await Promise.allSettled(module.__runtimeTasks);
         for (const task of tasks) if (task.status === 'rejected') caught ??= task.reason;
       }, { onViolation: event => events.push(event) });
@@ -295,6 +304,28 @@ test('plain unknown functions/properties, callbacks, eval and vm are not violati
   assert.deepEqual(events, []);
 });
 
+test('real injection factories only create closures; new calls to the returned waiting handlers still reject', async () => {
+  const events = [];
+  let effects = 0;
+  const unused = () => { effects++; throw Error('a closure-only factory must not execute its dependencies'); };
+  const returned = await run(() => [
+    createServerAgentStatQueue({}),
+    createCrSupplyConfigTestRoute({ resolveAdminContext: unused, requestBody: unused, json: unused,
+      enabled: unused, instancesRoot: 'unused-runtime-fixture', store: { read: unused, write: unused } }),
+    createAdminRescueRoute({ sql: unused, escapeSql: unused, resolveContext: unused,
+      originAllowed: unused, requestBody: unused, json: unused, issueGrant: unused, wake: unused,
+      audit: unused, store: { read: unused, write: unused, backup: unused } }),
+  ], { onViolation: event => events.push(event) });
+  assert.deepEqual(events, [], 'building the three actual factories is not a Native wait');
+  assert.equal(effects, 0);
+  for (const handler of returned) {
+    assert.equal(typeof handler, 'function');
+    await expectViolation(() => run(() => handler(), { onViolation: event => events.push(event) }));
+  }
+  assert.equal(events.length, returned.length, 'returned handlers require their own exact call edge');
+  assert.equal(effects, 0, 'unlisted returned-handler entry rejects before dependency work');
+});
+
 test('production logs a structured violation but does not throw or change the wait result', async () => {
   const events = [], counters = {};
   const answer = await run(commandWait(counters), { mode: 'production', onViolation: event => events.push(event) });
@@ -320,11 +351,16 @@ test('test/production modes are isolated per concurrent scope; outside scope sta
   assert.equal(await commandWait()(), terminal, 'a completed or rejected handler cannot leak into later work');
 });
 
-test('exceptions and nested callbacks cannot leak a legacy permit to a sibling wait', async () => {
+test('exceptions and nested callbacks cannot leak a genuinely consumed legacy permit to a sibling wait', async () => {
+  const { call, receipt } = resetChain();
+  const events = [];
   await expectViolation(() => run(async () => {
+    assert.equal((await call()).command, receipt, 'first execute the real valid permit chain');
+    assert.deepEqual(events, [], 'the real chain must be allowed, not merely caught');
     try { await Promise.resolve().then(commandWait()); } catch (error) { assert.ok(isViolation(error)); }
     return commandWait()();
-  }));
+  }, { onViolation: event => events.push(event) }));
+  assert.equal(events.length, 2, 'only the two new sibling waits violate');
 });
 
 test('legacy exemption API cannot be used at a new callsite by copying an existing row', async () => {
@@ -367,7 +403,7 @@ function existingRouteCall(bindings, sourceTransform = text => text) {
     filename: fileURLToPath(new URL(path, ROOT)), lineOffset: location.line - 1,
   }).bind(null, ...Object.values(bindings));
 }
-function resetChain(sourceTransform = text => text, wrapperTransform = text => text) {
+function resetChain(sourceTransform = text => text, wrapperTransform = text => text, extra = {}) {
   const receipt = { ...terminal, action: 'reset_character_stat' };
   const bindings = dashboardBindings({
     HttpError: class HttpError extends Error {},
@@ -377,6 +413,7 @@ function resetChain(sourceTransform = text => text, wrapperTransform = text => t
     withStatCommandLock: (_id, work) => work(),
     getOwnershipCommand: async () => receipt,
     pushReadModel: { reset: () => ({ available: true }) },
+    ...extra,
   });
   bindings.waitForResetCommand = extractFunction('ops/ro-stack/dashboard.mjs', 'waitForResetCommand', bindings);
   bindings.queueCharacterReset = extractFunction('ops/ro-stack/dashboard.mjs', 'queueCharacterReset', bindings, wrapperTransform);
@@ -389,6 +426,42 @@ test('exact existing route-to-wrapper-to-seed chain stays allowed across an awai
   const result = await run(call, { onViolation: event => events.push(event) });
   assert.equal(result.command, receipt);
   assert.deepEqual(events, []);
+});
+
+test('one legacy ticket cannot authorize two same-kind waits inside its callback', async () => {
+  const completed = [], events = [];
+  let seedReads = 0, seedCompletions = 0;
+  const { call } = resetChain(text => text, text => {
+    const ast = ts.createSourceFile('dashboard.mjs', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+    const reset = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'queueCharacterReset');
+    assert.ok(reset?.body, 'the real queueCharacterReset body exists');
+    const start = reset.body.getStart(ast), end = reset.body.end;
+    const body = text.slice(start, end);
+    const original = '() => waitForResetCommand(account, charId, commandId)';
+    assert.equal(body.split(original).length - 1, 1, 'one original reset replay wait within queueCharacterReset');
+    // Change only the callback, on its existing line: the permit issuer keeps its real source coordinates.
+    const changed = body.replace(original, 'async () => { await waitForResetCommand(account, charId, commandId); recordFirst(); return waitForResetCommand(account, charId, commandId); }');
+    return text.slice(0, start) + changed + text.slice(end);
+  }, {
+    recordFirst: () => completed.push('first completed'),
+    waitForCommandResult: async (dependencies, ...args) => {
+      const result = await waitForCommandResult({
+        ...dependencies,
+        getOwnershipCommand: (...readArgs) => {
+          seedReads++;
+          return dependencies.getOwnershipCommand(...readArgs);
+        },
+      }, ...args);
+      seedCompletions++;
+      return result;
+    },
+  });
+  await expectViolation(() => run(call, { onViolation: event => events.push(event) }));
+  assert.deepEqual(completed, ['first completed'], 'the original ticket authorized the first actual wait');
+  assert.equal(seedReads, 1, 'only the first wait reaches the real command-result read dependency');
+  assert.equal(seedCompletions, 1, 'the first real command-result wait completes before the second wrapper rejects');
+  assert.equal(events.length, 1, 'the second same-kind wait is the sole violation');
+  assert.equal(events[0].kind, 'waitForResetCommand');
 });
 
 test('same allowed wrapper called anew after the valid chain has no residual permit', async () => {
@@ -411,16 +484,18 @@ test('a new unlisted wait added inside an allowed wrapper still rejects', async 
   await expectViolation(() => run(call));
 });
 
-test('source integrity drift never grants a copied legacy callsite', async () => {
-  const { call } = resetChain(text => text.replace('const dashboardServer =', '// runtime integrity mutation\nconst dashboardServer ='));
-  // The mutated expression itself keeps its old row ID, but cannot authorize a source image different from the pin.
-  // The manifest verifier must also expose offline checking, so this does not depend on writing a production file.
+test('offline manifest verifies every unchanged source pin and rejects a changed source image', async () => {
   const { verifyHandlerNativeWaitManifest } = await import('./generate-handler-native-wait-manifest.mjs');
+  const manifest = JSON.parse(read('ops/ro-stack/persistent-agent/handler-native-wait-manifest.json'));
+  const files = manifest.files.map(({ path }) => ({ path, text: read(path) }));
+  const valid = verifyHandlerNativeWaitManifest({ files });
+  assert.equal(valid.ok, true, 'all unmodified source images must positively verify');
+  assert.deepEqual(valid.errors, []);
   const path = 'ops/ro-stack/dashboard.mjs';
-  const result = verifyHandlerNativeWaitManifest({ files: [{ path, text: read(path) + '\n// changed source\n' }] });
+  const result = verifyHandlerNativeWaitManifest({ files: files.map(file => file.path === path
+    ? { path, text: file.text + '\n// changed source\n' } : file) });
   assert.equal(result.ok, false);
   assert.ok(result.errors.some(error => String(error).includes(path)));
-  assert.equal(typeof call, 'function');
 });
 
 test('real dashboard HTTP callback marks its work even with latency tracing disabled', async () => {

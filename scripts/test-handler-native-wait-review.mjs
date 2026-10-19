@@ -161,7 +161,7 @@ test('G5 controls: the real .call/.apply of a wait, and an own member named appl
 const CONTEXT = 'ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 const CONTEXT_TEXT = readFileSync(new URL(`../${CONTEXT}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const PERMIT_IMPORT = "import { withLegacyHandlerNativeWaitPermit as permit } from './persistent-agent/handler-native-wait-context.mjs';";
-const withPermit = (body, top = '') => fixture({ top: `${PERMIT_IMPORT}\n${top}`, body, extra: { [CONTEXT]: CONTEXT_TEXT } });
+const withPermit = (body, top = '', register) => fixture({ top: `${PERMIT_IMPORT}\n${top}`, body, ...(register ? { register } : {}), extra: { [CONTEXT]: CONTEXT_TEXT } });
 const DIRECT = [{ site: `${S}handle::call:waitForCommandResult`, at: '({},1,2,"c")' }];
 
 // P1: the permit contract is a zero-parameter arrow whose body is one call. Anything else must not hide a wait: a wait in
@@ -178,8 +178,8 @@ test('P1: a permit callback with a parameter default cannot hide a wait', () => 
   assert.deepEqual(misses, []);
 });
 test('P1 controls: the exact zero-parameter call arrow keeps the wrapped call identity; other shapes still show their wait', () => {
-  assert.deepEqual(identities(withPermit('  await permit("legacy-site", "legacy-at", "WCR", () => waitForCommandResult({}, 1, 2, "c"));')), DIRECT);
-  assert.deepEqual(identities(fixture({ body: '  await waitForCommandResult({}, 1, 2, "c");' })), DIRECT);
+  assert.deepEqual(identities(withPermit('  await permit("legacy-site", "legacy-at", "WCR", () => waitForCommandResult({}, 1, 2, "c"));', '', 'createServer(handle);')), DIRECT);
+  assert.deepEqual(identities(fixture({ body: '  await waitForCommandResult({}, 1, 2, "c");', register: 'createServer(handle);' })), DIRECT);
   assert.deepEqual([
     ...missesFor('parameter, call body', withPermit('  await permit("legacy-site", "legacy-at", "WCR", (x) => waitForCommandResult({}, 1, 2, "c"));'), [`${S}handle::call:waitForCommandResult`]),
     ...missesFor('block body', withPermit('  await permit("legacy-site", "legacy-at", "WCR", () => { return waitForCommandResult({}, 1, 2, "c"); });'), [`${S}handle::call:waitForCommandResult`]),

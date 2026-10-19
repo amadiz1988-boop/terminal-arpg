@@ -9,7 +9,7 @@ test('local handler gate and notify regression include both layers with bounded 
   const dedicated = scripts['test:handler-native-wait'] ?? '';
   assert.match(dedicated, /--max-old-space-size=2048/);
   assert.match(dedicated, /--test-concurrency=1/);
-  for (const name of ['test-check-no-handler-native-wait.mjs', 'test-handler-native-wait-runtime.mjs', 'test-handler-native-wait-wiring.mjs']) {
+  for (const name of ['test-check-no-handler-native-wait.mjs', 'test-handler-native-wait-review.mjs', 'test-handler-native-wait-runtime.mjs', 'test-handler-native-wait-release.mjs', 'test-handler-native-wait-wiring.mjs']) {
     assert.ok(dedicated.includes(`scripts/${name}`), `dedicated entry includes ${name}`);
     assert.ok(scripts['test:g211-notify'].includes(`scripts/${name}`), `notify entry includes ${name}`);
   }
@@ -21,5 +21,5 @@ test('CI runs the runtime guard as well as the base-pinned static guard', () => 
   assert.ok(start >= 0);
   const step = ci.slice(start, ci.indexOf('- name:', start + 10));
   assert.match(step, /--base "\$BASE_SHA"/);
-  assert.match(step, /node --max-old-space-size=2048 --test --test-concurrency=1 scripts\/test-handler-native-wait-runtime\.mjs/);
+  assert.match(step, /node --max-old-space-size=2048 --test --test-concurrency=1 scripts\/test-handler-native-wait-runtime\.mjs scripts\/test-handler-native-wait-release\.mjs/);
 });

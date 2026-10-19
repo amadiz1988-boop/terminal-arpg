@@ -1,6 +1,8 @@
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from './handler-native-wait-context.mjs';
 import { randomUUID } from 'node:crypto';
 
 export async function waitForCommandResult({ getOwnershipCommand, resultWake, timeoutMs = 12000 }, account, charId, commandId) {
+  assertHandlerNativeWaitAllowed("waitForCommandResult");
   // Subscribe before reading: a result committed during that read must not be lost.
   // Hints only trigger an authorized read of this command; they never prove success.
   const subscription = resultWake?.subscribe(charId);
@@ -10,7 +12,7 @@ export async function waitForCommandResult({ getOwnershipCommand, resultWake, ti
     while (subscription && ['QUEUED', 'ACCEPTED'].includes(command.status)) {
       const remaining = deadline - performance.now();
       if (remaining <= 0) break;
-      const signaled = await subscription.wait(remaining);
+      const signaled = await withLegacyHandlerNativeWaitPermit("runtime-internal:waitForCommandResult->commandResultWake.wait", "", "commandResultWake.wait", () => subscription.wait(remaining));
       // Expiration preserves the last pending row. No timeout-driven DB reread.
       if (!signaled || performance.now() >= deadline) break;
       command = await getOwnershipCommand(account, charId, commandId);
@@ -26,6 +28,7 @@ export function createServerAgentStatQueue({
   sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand, readConfirmedStatState,
 }) {
   return async function queueServerAgentStatPoint(account, statName, input = {}) {
+    assertHandlerNativeWaitAllowed('queueServerAgentStatPoint');
     const charId = Number(account.characterId);
     if (!Number.isSafeInteger(charId) || charId <= 0)
       throw new HttpError(409, 'character_required');
@@ -46,7 +49,7 @@ export function createServerAgentStatQueue({
         // Includes a command left pending after a timeout or Dashboard restart.
         const pendingId = await sql(`SELECT command_id FROM persistent_agent_command WHERE char_id=${charId} AND action='allocate_stat_point' AND command_status IN ('QUEUED','ACCEPTED') ORDER BY requested_at,command_id LIMIT 1;`);
         if (pendingId) {
-          const pending = await waitForResetCommand(account, charId, pendingId);
+          const pending = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/persistent-agent/stat-command-queue.mjs::createServerAgentStatQueue>queueServerAgentStatPoint::call:waitForResetCommand", "(account,charId,pendingId) @if(!prior)>if(pendingId)", "waitForResetCommand", () => waitForResetCommand(account, charId, pendingId));
           if (!['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(pending.status))
             throw new HttpError(409, 'stat_command_pending');
         }
@@ -57,7 +60,7 @@ export function createServerAgentStatQueue({
         action: 'allocate_stat_point', stat, commandId,
         expectedRevision: Number(prior?.expectedRevision ?? stateRow.revision),
       });
-      const command = await waitForResetCommand(account, charId, queued.commandId);
+      const command = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/persistent-agent/stat-command-queue.mjs::createServerAgentStatQueue>queueServerAgentStatPoint::call:waitForResetCommand", "(account,charId,queued.commandId)", "waitForResetCommand", () => waitForResetCommand(account, charId, queued.commandId));
       const rejected = ['REJECTED', 'CANCELLED'].includes(command.status);
       // A confirmed command can precede its live export. Omit the optional
       // snapshot until that export covers the command; existing SSE still ACKs it.

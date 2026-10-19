@@ -1,3 +1,4 @@
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runWithHandlerNativeWaitContext } from './persistent-agent/handler-native-wait-context.mjs';
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
 import {createQueryCounter, directLoopbackRequest, queryCounterResponse, queueFullResponse} from './dashboard-query-monitor.mjs';
 import {createPushReadModel, createConnectionChatCache, createConnectionObservationCache, restrictChatCapability} from './dashboard-push-read-model.mjs';
@@ -479,8 +480,9 @@ const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.m
 // G8L-211 W-SETTLE: wait for this character's next Native live push to reach a confirmed revision
 // (event-driven on the relay mirror, ≤3 s, no DB read, no SUB). Callers then read once.
 function awaitLiveRevision(charId, revision, timeoutMs) {
-  return awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,
-    { onAbort: wake => farmOperations.onSuperseded(wake) });
+  assertHandlerNativeWaitAllowed("awaitLiveRevision");
+  return withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay", "(stateSseBroker.relay,charId,revision,timeoutMs,{onAbort:wake)", "awaitLiveRevisionOnRelay", () => awaitLiveRevisionOnRelay(stateSseBroker.relay, charId, revision, timeoutMs,
+    { onAbort: wake => farmOperations.onSuperseded(wake) }));
 }
 // TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
 stateSseBroker.relay?.onEvent((event) => {
@@ -2774,6 +2776,7 @@ async function readCharacterControllerStatus(
 // only "start"/"stop"; the server resolves the farm target and the command
 // payload, and rAthena remains the only owner of the transition.
 async function queueCanaryAutomation(account, controller, body) {
+  assertHandlerNativeWaitAllowed("queueCanaryAutomation");
   const charId = Number(account.characterId);
   if (!farmOperations.owns(charId)) {
     if (body.action === 'stop') {
@@ -2787,7 +2790,7 @@ async function queueCanaryAutomation(account, controller, body) {
         });
         const activationId = farmOperations.activation(charId);
         if (activationId) {
-          const settled = await waitForResetCommand(account, charId, activationId)
+          const settled = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:waitForResetCommand", "(account,charId,activationId) @if(!farmOperations.owns(cha)>if(body.action==='stop')>if(activationId)", "waitForResetCommand", () => waitForResetCommand(account, charId, activationId))
             .catch((error) => {
               if (error.message === 'command_not_found') return { status: 'NOT_FOUND' };
               throw error;
@@ -2801,11 +2804,11 @@ async function queueCanaryAutomation(account, controller, body) {
             current.agentMode === 'PERSISTENT_IDLE')
           return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED',
             ownership: await getOwnershipStatus(account, charId), controller: current };
-        return queueCanaryAutomation(account, current, body);
+        return withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation", "(account,current,body) @if(!farmOperations.owns(cha)>if(body.action==='stop')", "queueCanaryAutomation", () => queueCanaryAutomation(account, current, body));
       });
     }
     return farmOperations.run(charId,
-      () => queueCanaryAutomation(account, controller, body), { explicit: true });
+      () => withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation", "(account,controller,body) @if(!farmOperations.owns(cha)", "queueCanaryAutomation", () => queueCanaryAutomation(account, controller, body)), { explicit: true });
   }
   const action =
     body.action === 'start'
@@ -2843,7 +2846,7 @@ async function queueCanaryAutomation(account, controller, body) {
     const currentMap = live?.fresh && live.map ? String(live.map) : null;
     if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
     if (currentMap !== targetMap)
-      return await queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm');
+      return await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queuePlayerWorldMapTeleport", "(account,controller,targetMap,'farm') @if(action===W1_ACTION.START)>if(currentMap!==targetMap)", "queuePlayerWorldMapTeleport", () => queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm'));
   }
   const command = await queueOwnershipCommand(account, charId, {
     action,
@@ -3154,6 +3157,7 @@ async function queueArrivedFarmActivation(account, pending, revision) {
 }
 
 async function ensureIdleFarmSupplyPolicy(account, controller) {
+  assertHandlerNativeWaitAllowed("ensureIdleFarmSupplyPolicy");
   if (controller.agentMode !== 'PERSISTENT_IDLE') return controller;
   const charId = Number(account.characterId);
   const ownership = await getOwnershipStatus(account, charId);
@@ -3163,7 +3167,7 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
   // An idle agent without target_rules exports no configured supply reason.
   // Confirm the saved policy through the existing Native command before using
   // that readback to authorize farm travel. Do not infer need from Web inventory.
-  const applied = await configureSavedNativeSupplyPolicy(account, { editable: true });
+  const applied = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:configureSavedNativeSupplyPolicy", "(account,{editable:true})", "configureSavedNativeSupplyPolicy", () => configureSavedNativeSupplyPolicy(account, { editable: true }));
   if (!applied.applied || applied.command?.status !== 'CONFIRMED')
     throw new HttpError(503, applied.reason || 'SUPPLY_POLICY_UNAVAILABLE');
   const confirmedRevision = Number(applied.command.resultingRevision);
@@ -3172,7 +3176,7 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
   // Confirmation can precede the live export. Wait for the next Native live push that
   // carries this revision (Native exports the row before it pushes), then read once.
   // No push within the cap: fail closed. Never re-read the DB after a timed wait.
-  const pushed = await awaitLiveRevision(charId, confirmedRevision);
+  const pushed = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:awaitLiveRevision", "(charId,confirmedRevision)", "awaitLiveRevision", () => awaitLiveRevision(charId, confirmedRevision));
   farmOperations.assertCurrent();
   if (!pushed) throw new HttpError(503, 'SUPPLY_PREFLIGHT_UNAVAILABLE');
   const fresh = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
@@ -3191,14 +3195,15 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
 const teleportRequests = createTeleportRequestDedupe();
 const manualRainbowAdmissions = new Map();
 function queueManualRainbowIntent(account, mapId, kind, options = null) {
+  assertHandlerNativeWaitAllowed("queueManualRainbowIntent");
   // G8L-220 admin rescue passes { expectedRevision }; G8L-197 routes pass the raw request id.
   const { expectedRevision, requestId: rawRequestId = null, preservePendingTeleport = false } = options && typeof options === 'object'
     ? options : { requestId: options };
   const charId = Number(account.characterId);
   const requestId = teleportRequestId(rawRequestId, () => new HttpError(422, 'invalid_request_id'));
-  if (!requestId) return queueManualRainbowIntentOnce(account, mapId, kind, null, expectedRevision, preservePendingTeleport);
+  if (!requestId) return withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce", "(account,mapId,kind,null,expectedRevision,preservePendingTele) @if(!requestId)", "queueManualRainbowIntentOnce", () => queueManualRainbowIntentOnce(account, mapId, kind, null, expectedRevision, preservePendingTeleport));
   return teleportRequests.run(`${Number(account.accountId)}:${charId}:${requestId}`,
-    () => queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport),
+    () => withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce", "(account,mapId,kind,requestId,expectedRevision,preservePendin)", "queueManualRainbowIntentOnce", () => queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport)),
     { retryFailure: error => error?.manualTravelUnqueued === true, findDurable: async () => {
       // After a restart, read back every step this request id already created.
       for (const step of ['teleport', 'switch-stop']) {
@@ -3219,6 +3224,7 @@ function teleportStepCommand(account, charId, requestId, step) {
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
 async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport) {
+  assertHandlerNativeWaitAllowed("queueManualRainbowIntentOnce");
   const charId = Number(account.characterId);
   const refusePending = (durable = null) => {
     // After preparation, the count includes this request; another admission belongs to manual travel.
@@ -3232,7 +3238,7 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
     throw new HttpError(409, 'WORLD_MAP_BUSY');
   manualRainbowAdmissions.set(charId, (manualRainbowAdmissions.get(charId) ?? 0) + 1);
   try {
-    return await queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport);
+    return await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentOnce::call:queueManualRainbowIntentPrepared", "(account,mapId,kind,requestId,expectedRevision,refusePending,) @try", "queueManualRainbowIntentPrepared", () => queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport));
   } finally {
     const remaining = manualRainbowAdmissions.get(charId) - 1;
     if (remaining) manualRainbowAdmissions.set(charId, remaining);
@@ -3240,6 +3246,7 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
   }
 }
 async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport) {
+  assertHandlerNativeWaitAllowed("queueManualRainbowIntentPrepared");
   const charId = Number(account.characterId);
   mapId = String(mapId ?? '').trim();
   const row = (kind === 'farm' ? playerWorldMapProjection.farmRows
@@ -3269,7 +3276,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
   const priorStop = replay ? await teleportStepCommand(account, charId, requestId, 'stop') : null;
   let stopDispatchUnknown = false;
   const settleStop = async (commandId) => {
-    const receipt = await waitForResetCommand(account, charId, commandId);
+  assertHandlerNativeWaitAllowed("settleStop");
+    const receipt = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared>settleStop::call:waitForResetCommand", "(account,charId,commandId)", "waitForResetCommand", () => waitForResetCommand(account, charId, commandId));
     farmOperations.assertCurrent();
     if (['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(receipt?.status)) stopDispatchUnknown = false;
     if (receipt?.status !== 'CONFIRMED') {
@@ -3325,17 +3333,17 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       cancelled: true, characterId: charId, createdAt: Date.now(), manualIntent });
     const activationId = farmOperations.activation(charId);
     if (activationId) {
-      const activation = await waitForResetCommand(account, charId, activationId);
+      const activation = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:waitForResetCommand", "(account,charId,activationId) @if(activationId)", "waitForResetCommand", () => waitForResetCommand(account, charId, activationId));
       farmOperations.assertCurrent();
       if (!['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(activation?.status))
         throw new HttpError(409, 'farm_activation_settling');
     }
     let confirmedRevision = null, stopped = false;
-    if (priorStop) { confirmedRevision = await settleStop(priorStop.commandId); stopped = true; }
+    if (priorStop) { confirmedRevision = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop", "(priorStop.commandId) @if(priorStop)", "settleStop", () => settleStop(priorStop.commandId)); stopped = true; }
     // At most 2 rounds: round 1 stops a farming character, round 2 checks again. After a confirmed
     // Stop, wait for the Native live push carrying its revision (event-driven, ≤3 s), then read once.
     for (let round = 0; round < 2; round++) {
-      if (confirmedRevision !== null) await awaitLiveRevision(charId, confirmedRevision);
+      if (confirmedRevision !== null) await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision", "(charId,confirmedRevision) @loop>if(confirmedRevision!==null)", "awaitLiveRevision", () => awaitLiveRevision(charId, confirmedRevision));
       farmOperations.assertCurrent();
       const current = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
       farmOperations.assertCurrent();
@@ -3391,7 +3399,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
             { action: 'stop_farm', expectedRevision: current.revision,
               commandId: teleportStepCommandId(requestId, 'stop') });
           stopped = true;
-          confirmedRevision = await settleStop(command.commandId);
+          confirmedRevision = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop", "(command.commandId) @loop>if(coherent&&Number(live.hp)>if(!stopped)", "settleStop", () => settleStop(command.commandId));
           continue;
         }
       }
@@ -3405,7 +3413,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     if (marker?.manualIntent?.intentId !== intentId)
       throw new HttpError(409, 'farm_intent_cancelled');
     try {
-      const result = await queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId });
+      const result = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:queuePlayerWorldMapTeleport", "(account,fresh,mapId,kind,{requestId}) @try", "queuePlayerWorldMapTeleport", () => queuePlayerWorldMapTeleport(account, fresh, mapId, kind, { requestId }));
       if (result?.reason === 'ALREADY_ON_TARGET_MAP') await clearUnqueuedIntent();
       return result;
     } catch (error) {
@@ -3418,10 +3426,11 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
 
 async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   kind = 'farm', { recovering = false, requestId = null } = {}) {
+  assertHandlerNativeWaitAllowed("queuePlayerWorldMapTeleport");
   const charId = Number(account.characterId);
   if (!farmOperations.owns(charId))
     return farmOperations.run(charId,
-      () => queuePlayerWorldMapTeleport(account, controller, requestedMapId, kind, { recovering, requestId }),
+      () => withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:queuePlayerWorldMapTeleport", "(account,controller,requestedMapId,kind,{recovering,requestId) @if(!farmOperations.owns(cha)", "queuePlayerWorldMapTeleport", () => queuePlayerWorldMapTeleport(account, controller, requestedMapId, kind, { recovering, requestId })),
       { explicit: !recovering });
   const commandId = teleportStepCommandId(requestId, 'teleport'); // undefined: a random id as before
   const mapId = String(requestedMapId ?? '').trim();
@@ -3496,7 +3505,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         cost: 0, cooldownSeconds: 0, command };
     }
     if (nativeSupplyPolicyCommandEnabled && kind === 'farm') {
-      controller = await ensureIdleFarmSupplyPolicy(account, controller);
+      controller = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:ensureIdleFarmSupplyPolicy", "(account,controller) @try>if(nativeSupplyPolicyComman)", "ensureIdleFarmSupplyPolicy", () => ensureIdleFarmSupplyPolicy(account, controller));
       const preflight = await readFarmMapSupplyPreflight(account, controller);
       if (!preflight.allowed) {
         // prepare_farm_switch still requires an authored anchor. Keep this
@@ -5348,6 +5357,7 @@ async function verifyAccountPassword(accountId, password) {
   return stored.length === supplied.length && timingSafeEqual(stored, supplied);
 }
 async function stopCharacterActivityForRelease(account, charId) {
+  assertHandlerNativeWaitAllowed("stopCharacterActivityForRelease");
   const controller = await readCharacterControllerStatus(account, charId, {
     includeFarmTarget: false,
   });
@@ -5358,7 +5368,7 @@ async function stopCharacterActivityForRelease(account, charId) {
     action: 'stop_farm',
     expectedRevision: Number(state.revision),
   });
-  const stopped = await waitForResetCommand(account, charId, stop.commandId);
+  const stopped = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::stopCharacterActivityForRelease::call:waitForResetCommand", "(account,charId,stop.commandId)", "waitForResetCommand", () => waitForResetCommand(account, charId, stop.commandId));
   if (stopped?.status !== 'CONFIRMED')
     throw new HttpError(409, '角色目前無法停止，請稍後再試');
   state = await readAgentStateRow(charId);
@@ -5391,6 +5401,7 @@ async function accountHasPassword(accountId) {
 // Confirmation: the account password, or for an account without one, a Google
 // or Discord re-authentication of the same account within the last 10 minutes.
 async function releaseCharacter(account, password) {
+  assertHandlerNativeWaitAllowed("releaseCharacter");
   const accountId = Number(account?.accountId),
     charId = Number(account?.characterId);
   if (account?.supportSessionId) throw new HttpError(403, '支援模式不可刪除角色');
@@ -5427,7 +5438,7 @@ async function releaseCharacter(account, password) {
     );
     const [, name = '', classId = '0', baseLevel = '1', charNum = ''] = row ? row.split('\t') : [];
     if (!row || Number(charNum) !== 0) throw new HttpError(409, '找不到角色');
-    await stopCharacterActivityForRelease(account, charId);
+    await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::releaseCharacter::call:stopCharacterActivityForRelease", "(account,charId) @try", "stopCharacterActivityForRelease", () => stopCharacterActivityForRelease(account, charId));
     const slot = Number(
       await sql(
         `SELECT COALESCE(MAX(char_num),${releasedCharNumBase - 1})+1 FROM \`char\` WHERE account_id=${accountId} AND char_num>=${releasedCharNumBase};`,
@@ -6194,6 +6205,7 @@ async function runAdminAgentAutonomy(charId) {
 // missing farm target is an explicit blocker — the admin path does NOT use the
 // web canonical fallback, so the player's persisted target stays authoritative.
 async function runAdminAgentFarm(charId) {
+  assertHandlerNativeWaitAllowed("runAdminAgentFarm");
   const id = Number(charId);
   const activation = await ensureAdminServerAgentAutonomy(id);
   const base = {
@@ -6260,9 +6272,9 @@ async function runAdminAgentFarm(charId) {
       blocker: decision.blocker,
       agent: adminAgentStatusPayload(id, await readAdminAgentSnapshot(id)),
     };
-  const dispatched = await queueCanaryAutomation(activation.account, controller, {
+  const dispatched = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::runAdminAgentFarm::call:queueCanaryAutomation", "(activation.account,controller,{action:'start',})", "queueCanaryAutomation", () => queueCanaryAutomation(activation.account, controller, {
     action: 'start',
-  });
+  }));
   return {
     ...base,
     ok: true,
@@ -6277,9 +6289,10 @@ async function runAdminAgentFarm(charId) {
 }
 
 function runAdminAgentAction(charId, action) {
+  assertHandlerNativeWaitAllowed("runAdminAgentAction");
   return action === 'autonomy'
     ? runAdminAgentAutonomy(charId)
-    : runAdminAgentFarm(charId);
+    : withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::runAdminAgentAction::call:runAdminAgentFarm", "(charId) @:(action==='autonomy')", "runAdminAgentFarm", () => runAdminAgentFarm(charId));
 }
 
 // C3-OPS-CONTROL-PLANE: the ONLY lifecycle control path. It shells the
@@ -7252,6 +7265,7 @@ function findInventoryEntry(entries, key, bin, index) {
 }
 
 async function queueItemAction(account, input) {
+  assertHandlerNativeWaitAllowed("queueItemAction");
   const action = String(input.action ?? ''),
     binId = Number(input.binId),
     requestedItemKey = String(input.itemKey ?? ''),
@@ -7387,16 +7401,16 @@ async function queueItemAction(account, input) {
       const persisted = await readPersistedRelocation(account.accountId);
       if (controller.agentMode !== 'PERSISTENT_IDLE' || pendingRelocations.has(charId) ||
           relocationRequests.has(charId) || persisted?.targetMap) {
-        const result = await queueCanaryAutomation(account, controller, { action: 'stop' });
+        const result = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueItemAction::call:queueCanaryAutomation", "(account,controller,{action:'stop'}) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')", "queueCanaryAutomation", () => queueCanaryAutomation(account, controller, { action: 'stop' }));
         if (result.command) {
-          const stopped = await waitForResetCommand(account, charId, result.command.commandId);
+          const stopped = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueItemAction::call:waitForResetCommand", "(account,charId,result.command.commandId) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')>if(result.command)", "waitForResetCommand", () => waitForResetCommand(account, charId, result.command.commandId));
           if (stopped?.status !== 'CONFIRMED')
             throw new HttpError(409, stopped?.reasonCode || 'BUTTERFLY_STOP_UNCONFIRMED');
         }
       }
       // Re-read inventory and revision after Stop; the original caller identity
       // is retained and Native still decides whether the item can be used.
-      return farmOperations.run(charId, () => queueItemAction(account, input), { allowStopped: true });
+      return farmOperations.run(charId, () => withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueItemAction::call:queueItemAction", "(account,input) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)", "queueItemAction", () => queueItemAction(account, input)), { allowStopped: true });
     }
     const stateRow = await readAgentStateRow(charId);
     if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
@@ -8748,6 +8762,7 @@ async function nativeSupplyConfigExecution(account, config) {
 }
 
 async function configureSavedNativeSupplyPolicy(account, execution) {
+  assertHandlerNativeWaitAllowed("configureSavedNativeSupplyPolicy");
   if (!execution.editable) return execution;
   try {
     const charId = Number(account.characterId);
@@ -8756,7 +8771,7 @@ async function configureSavedNativeSupplyPolicy(account, execution) {
       return { ...execution, reason: 'SUPPLY_STATE_UNAVAILABLE' };
     const command = await queueOwnershipCommand(account, charId,
       { action: 'configure_supply_policy', expectedRevision: state.revision });
-    const settled = await waitForResetCommand(account, charId, command.commandId);
+    const settled = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::configureSavedNativeSupplyPolicy::call:waitForResetCommand", "(account,charId,command.commandId) @try", "waitForResetCommand", () => waitForResetCommand(account, charId, command.commandId));
     return { ...execution, applied: settled.status === 'CONFIRMED',
       reason: settled.status === 'CONFIRMED' ? null :
         settled.reasonCode || `SUPPLY_POLICY_${settled.status}`,
@@ -8796,6 +8811,7 @@ async function readPlayerConfig(account) {
 }
 
 async function savePlayerConfig(account, body) {
+  assertHandlerNativeWaitAllowed("savePlayerConfig");
   if (!account?.characterId) throw new HttpError(409, '請先建立角色');
   const config = body?.config;
   const errors = validateCanonicalConfig(config);
@@ -8844,8 +8860,8 @@ async function savePlayerConfig(account, body) {
     config,
     expectedRevision: body?.expectedRevision,
   });
-  const execution = await configureSavedNativeSupplyPolicy(account,
-    await nativeSupplyConfigExecution(account, result.config));
+  const execution = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::savePlayerConfig::call:configureSavedNativeSupplyPolicy", "(account,awaitnativeSupplyConfigExecution(account,result.conf)", "configureSavedNativeSupplyPolicy", async () => configureSavedNativeSupplyPolicy(account,
+    await nativeSupplyConfigExecution(account, result.config)));
   return {
     config: result.config,
     migration: result.migration,
@@ -8859,7 +8875,7 @@ async function savePlayerConfig(account, body) {
 // SERVER_AGENT stat allocation: explicit player intent executed by rAthena's
 // native status-up path over persistent_agent_command. The browser supplies only
 // the stat name; the command revision is read from persistent_agent_state.
-const queueServerAgentStatPoint = createServerAgentStatQueue({
+const queueServerAgentStatPoint = withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueServerAgentStatPoint::pass:createServerAgentStatQueue#0", "", "createServerAgentStatQueue", () => createServerAgentStatQueue({
   HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand,
   sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
   readConfirmedStatState: async (account, charId, command) => {
@@ -8869,7 +8885,7 @@ const queueServerAgentStatPoint = createServerAgentStatQueue({
     if (!Number.isSafeInteger(revision) || revision < Number(command.resultingRevision)) return null;
     return statDomainState(charId, { str, agi, vit, int, dex, luk, statusPoint, updatedAt });
   },
-});
+}));
 
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
 // revalidates the job skill tree, prerequisites, available points and maximum
@@ -9013,7 +9029,8 @@ async function readCharacterResetCooldowns(charId) {
 }
 
 async function waitForResetCommand(account, charId, commandId, pollInterval = 1000) {
-  return waitForCommandResult({ getOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval);
+  assertHandlerNativeWaitAllowed("waitForResetCommand");
+  return withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::waitForResetCommand::call:waitForCommandResult", "({getOwnershipCommand,sleep,resultWake:persistentAgentResultW)", "waitForCommandResult", () => waitForCommandResult({ getOwnershipCommand, sleep, resultWake: persistentAgentResultWake }, account, charId, commandId, pollInterval));
 }
 
 // P-ASYNC-1 (I-27): while supplying, town travel (POST /api/world-map-teleport; the World Tree hub is never refused)
@@ -9027,6 +9044,7 @@ function refuseWhileSupplying(account, townMapId = null) {
     throw new HttpError(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS');
 }
 async function queueCharacterReset(account, type, commandId) {
+  assertHandlerNativeWaitAllowed("queueCharacterReset");
   const charId = Number(account.characterId);
   if (!Number.isSafeInteger(charId) || charId <= 0)
     throw new HttpError(409, 'character_required');
@@ -9045,7 +9063,7 @@ async function queueCharacterReset(account, type, commandId) {
     const action = type === 'stat' ? 'reset_character_stat' : 'reset_character_skill';
     if (prior) {
       if (prior.action !== action) throw new HttpError(409, 'idempotency_conflict');
-      return { command: await waitForResetCommand(account, charId, commandId),
+      return { command: await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand", "(account,charId,commandId) @if(prior)", "waitForResetCommand", () => waitForResetCommand(account, charId, commandId)),
         cooldowns: pushReadModel.reset(charId) };
     }
     const controller = await readCharacterControllerStatus(account, charId, {
@@ -9062,7 +9080,7 @@ async function queueCharacterReset(account, type, commandId) {
       const stop = await queueOwnershipCommand(account, charId, {
         action: 'stop_farm', expectedRevision: Number(state.revision),
       });
-      const stopped = await waitForResetCommand(account, charId, stop.commandId);
+      const stopped = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand", "(account,charId,stop.commandId) @if(state.agentMode!=='PERSI)", "waitForResetCommand", () => waitForResetCommand(account, charId, stop.commandId));
       if (stopped.status !== 'CONFIRMED')
         throw new HttpError(409, 'reset_safe_stop_failed');
       state = await readAgentStateRow(charId);
@@ -9072,7 +9090,7 @@ async function queueCharacterReset(account, type, commandId) {
     const command = await queueOwnershipCommand(account, charId, {
       action, expectedRevision: Number(state.revision), commandId,
     });
-    return { command: await waitForResetCommand(account, charId, command.commandId),
+    return { command: await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCharacterReset::call:waitForResetCommand", "(account,charId,command.commandId)", "waitForResetCommand", () => waitForResetCommand(account, charId, command.commandId)),
       cooldowns: pushReadModel.reset(charId) };
   });
 }
@@ -9852,12 +9870,12 @@ async function handleAdminFixtureNavigationRequest(url, request, response) {
 }
 
 const adminTestFixtureTransportContext = createAdminTestFixtureContext({ adminActorFromRequest, loopbackRequest, isAdminSurfaceHost });
-const handleCrSupplyConfigTest = createCrSupplyConfigTestRoute({ instancesRoot,
+const handleCrSupplyConfigTest = withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleCrSupplyConfigTest::pass:createCrSupplyConfigTestRoute#0", "", "createCrSupplyConfigTestRoute", () => createCrSupplyConfigTestRoute({ instancesRoot,
   readIdentity: readAdminCharacterIdentity, readConfig: readPlayerConfig, saveConfig: savePlayerConfig,
   readNative: async account => ({ controller: await readCharacterControllerStatus(account, account.characterId),
     ownership: await getOwnershipStatus(account, account.characterId) }),
   readCommand: (account, id) => getOwnershipCommand(account, account.characterId, id), locks: adminAgentOperationLocks,
-  resolveAdminContext: adminTestFixtureTransportContext, requestBody, json });
+  resolveAdminContext: adminTestFixtureTransportContext, requestBody, json }));
 
 async function grantNativeTestFixtureCommand(normalized) {
   // One short-lived command grant satisfies Native's existing session check.
@@ -10065,7 +10083,7 @@ async function grantNativeQuarantineRecovery({ sessionId, actorAdminId, authMeth
       '${escapeSql(authMethod)}','QUARANTINE_RECOVERY',${createdAt},${createdAt + 300000},NULL);`);
 }
 
-const handleAdminRescueRequest = createAdminRescueRoute({
+const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleAdminRescueRequest::pass:createAdminRescueRoute#0", "", "createAdminRescueRoute", () => createAdminRescueRoute({
   wake: notifyPersistentAgentCommand,
   resolveContext: adminRecoveryTransportContext, originAllowed: mutationOriginAllowed,
   requestBody, json, sql, escapeSql, instancesRoot,
@@ -10083,7 +10101,7 @@ const handleAdminRescueRequest = createAdminRescueRoute({
   farm: { operations: farmOperations, pending: pendingRelocations, deferred: deferredFarmResume,
     waitCommand: waitForResetCommand,
     writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },
-});
+}));
 
 // One result read for an explicitly queued action. Connect uses Native full only.
 async function loadStateSsePayload(viewer) {
@@ -10292,7 +10310,7 @@ async function handleDashboardRequest(request, response) {
     }
     if (await handleAdminFixtureNavigationRequest(url, request, response)) return;
     if (await handleAdminTestFixtureCommand(url, request, response)) return;
-    if (await handleCrSupplyConfigTest(url, request, response)) return;
+    if (await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:handleCrSupplyConfigTest", "(url,request,response) @try", "handleCrSupplyConfigTest", () => handleCrSupplyConfigTest(url, request, response))) return;
     if (url.pathname === '/api/account' && request.method === 'DELETE') {
       const token = cookie(request, 'ro_session');
       if (token) {
@@ -10468,7 +10486,7 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/admin/characters' && request.method === 'GET') {
       return json(response, 200, { characters: await listAdminCharacters() });
     }
-    if (await handleAdminRescueRequest(url, request, response)) return;
+    if (await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:handleAdminRescueRequest", "(url,request,response) @try", "handleAdminRescueRequest", () => handleAdminRescueRequest(url, request, response))) return;
     const adminCharacterMetaMatch = url.pathname.match(
       /^\/api\/admin\/characters\/(\d{1,10})\/meta$/,
     );
@@ -10505,7 +10523,7 @@ async function handleDashboardRequest(request, response) {
         });
       adminAgentOperationLocks.set(agentCharId, agentAction);
       try {
-        const result = await runAdminAgentAction(agentCharId, agentAction);
+        const result = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest::call:runAdminAgentAction", "(agentCharId,agentAction) @try>if(adminCharacterAgentMatch)>try", "runAdminAgentAction", () => runAdminAgentAction(agentCharId, agentAction));
         return json(response, result.ok ? 200 : 409, result);
       } catch (error) {
         const blocker =
@@ -10702,7 +10720,7 @@ async function handleDashboardRequest(request, response) {
       return json(response, 200, await readPlayerConfig(account));
     if (url.pathname === '/api/config' && request.method === 'PUT') {
       try {
-        return json(response, 200, await savePlayerConfig(account, await requestBody(request, 262144)));
+        return json(response, 200, await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/config]::call:savePlayerConfig", "(account,awaitrequestBody(request,262144)) @if(url.pathname==='/api/con)>try", "savePlayerConfig", async () => savePlayerConfig(account, await requestBody(request, 262144))));
       } catch (error) {
         if (error?.code === 'CONFIG_REVISION_CONFLICT')
           return json(response, 409, { error: error.code, config: error.current });
@@ -10984,7 +11002,7 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/characters/release' && request.method === 'POST') {
       const body = await requestBody(request);
-      const released = await releaseCharacter(account, body.password);
+      const released = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/characters/release]::call:releaseCharacter", "(account,body.password) @if(url.pathname==='/api/cha)", "releaseCharacter", () => releaseCharacter(account, body.password));
       const token = cookie(request, 'ro_session');
       if (token) webAuthSession.invalidate(tokenHash(token));
       return json(response, 200, { released: true, ...released });
@@ -11757,7 +11775,7 @@ async function handleDashboardRequest(request, response) {
           return json(
             response,
             202,
-            await queueServerAgentStatPoint(account, body.stat, body),
+            await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/status-point]::call:queueServerAgentStatPoint", "(account,body.stat,body) @if(url.pathname==='/api/sta)>if(Number.isSafeInteger(sta)>if(controllerStatus.availab)", "queueServerAgentStatPoint", () => queueServerAgentStatPoint(account, body.stat, body)),
           );
         if (
           !controllerStatus.available &&
@@ -11911,8 +11929,8 @@ async function handleDashboardRequest(request, response) {
             persistMigration: true });
           const config = applySupplyCycleSettings(current.config, settings);
           try {
-            const saved = await savePlayerConfig(account, { config,
-              expectedRevision: current.config.revision });
+            const saved = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/supply-cycle]::call:savePlayerConfig", "(account,{config,expectedRevision:current.config.revision}) @if(url.pathname==='/api/sup)>if(runtimeMode!=='isolated-)>if(scController.available&&)>try", "savePlayerConfig", () => savePlayerConfig(account, { config,
+              expectedRevision: current.config.revision }));
             return json(response, saved.execution.applied ? 200 : 202, {
               supplyCycle: settings, config: saved.config,
               execution: saved.execution });
@@ -11948,7 +11966,7 @@ async function handleDashboardRequest(request, response) {
         return json(
           response,
           202,
-          await queueManualRainbowIntent(account, body.mapId, 'farm', body.requestId),
+          await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/grind-target]::call:queueManualRainbowIntent", "(account,body.mapId,'farm',body.requestId) @if(url.pathname==='/api/gri)>if(controllerStatus.availab)", "queueManualRainbowIntent", () => queueManualRainbowIntent(account, body.mapId, 'farm', body.requestId)),
         );
       if (
         !controllerStatus.available &&
@@ -11981,9 +11999,9 @@ async function handleDashboardRequest(request, response) {
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
         return json(response, 409, { error: 'SERVER_AGENT_REQUIRED' });
       return json(response, 202,
-        await queueManualRainbowIntent(account, body.mapId, 'town', {
+        await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/world-map-teleport]::call:queueManualRainbowIntent", "(account,body.mapId,'town',{requestId:body.requestId,preserve) @if(url.pathname==='/api/wor)", "queueManualRainbowIntent", () => queueManualRainbowIntent(account, body.mapId, 'town', {
           requestId: body.requestId, preservePendingTeleport: body.preservePendingTeleport === true,
-        }));
+        })));
     }
     if (url.pathname === '/api/saved-town' && request.method === 'POST') {
       if (!account.characterId)
@@ -12123,7 +12141,7 @@ async function handleDashboardRequest(request, response) {
       const body = await requestBody(request);
       const type = String(body.type ?? '');
       const commandId = String(body.commandId ?? '').toLowerCase();
-      const result = await queueCharacterReset(account, type, commandId);
+      const result = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/character-reset]::call:queueCharacterReset", "(account,type,commandId) @if(url.pathname==='/api/cha)", "queueCharacterReset", () => queueCharacterReset(account, type, commandId));
       return json(response, result.command.status === 'CONFIRMED' ? 200 : 202, result);
     }
     if (url.pathname === '/api/character-reset-command' && request.method === 'GET') {
@@ -12143,7 +12161,7 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      return json(response, 202, await queueItemAction(account, body));
+      return json(response, 202, await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/item-action]::call:queueItemAction", "(account,body) @if(url.pathname==='/api/ite)", "queueItemAction", () => queueItemAction(account, body)));
     }
     if (url.pathname === '/api/automation' && request.method === 'POST') {
       if (!account.characterId)
@@ -12164,7 +12182,7 @@ async function handleDashboardRequest(request, response) {
         return json(
           response,
           202,
-          await queueCanaryAutomation(account, controllerStatus, body),
+          await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/automation]::call:queueCanaryAutomation", "(account,controllerStatus,body) @if(url.pathname==='/api/aut)>if(controllerStatus.availab)", "queueCanaryAutomation", () => queueCanaryAutomation(account, controllerStatus, body)),
         );
       if (
         !controllerStatus.available &&
@@ -12244,9 +12262,9 @@ async function handleDashboardRequest(request, response) {
 }
 
 const dashboardServer = createServer((request, response) =>
-  runWithWebLatencyTrace(request, response, () =>
+  runWithHandlerNativeWaitContext({ mode: 'production' }, () => runWithWebLatencyTrace(request, response, () =>
     handleDashboardRequest(request, response),
-  ),
+  )),
 );
 let dashboardShuttingDown = false;
 async function shutdownDashboard() {

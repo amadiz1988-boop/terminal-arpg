@@ -1,3 +1,4 @@
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from './persistent-agent/handler-native-wait-context.mjs';
 // CR1/CR2 supply prerequisites only. Existing player config and Native command
 // remain authoritative; this transport creates no player session or GM grant.
 import { readFile } from 'node:fs/promises';
@@ -88,6 +89,7 @@ export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
       native.ownership?.targetRules?.supplyPolicy, nativeSupplyPolicy(config)) };
   }
   async function request({ method, body, adminContext, supportSession = false, originAllowed = true }) {
+    assertHandlerNativeWaitAllowed('transport.request');
     try {
       if (supportSession || adminContext?.supportSessionId ||
           adminContext?.context !== 'ADMIN_TRANSPORT' || !adminContext.actorAdminId ||
@@ -174,7 +176,7 @@ export function createCrSupplyConfigTestTransport({ instancesRoot, readIdentity,
         receipt.phase = key === 'prepare' ? 'PREPARING' : 'RESTORING';
         // Durable snapshot before the existing config write and Native enqueue.
         await storage.write(target, receipt);
-        const saved = await saveConfig(account, { config: next, expectedRevision: body.expectedRevision });
+        const saved = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestTransport>request::call:saveConfig", "(account,{config:next,expectedRevision:body.expectedRevision}) @try>try", "savePlayerConfig", () => saveConfig(account, { config: next, expectedRevision: body.expectedRevision }));
         const operation = receipt[key];
         operation.configRevision = saved.config.revision;
         operation.commandId = saved.execution?.command?.commandId ?? null;
@@ -204,6 +206,7 @@ export function createCrSupplyConfigTestRoute({ resolveAdminContext, requestBody
   enabled = () => fixtureTransportEnabled('GENERIC'), ...dependencies }) {
   const transport = createCrSupplyConfigTestTransport(dependencies);
   return async (url, request, response) => {
+    assertHandlerNativeWaitAllowed('handleCrSupplyConfigTest');
     if (url.pathname !== '/api/admin/test-fixture/cr-supply-config') return false;
     if (!enabled()) {
       json(response, 503, { error: 'fixture_transport_disabled' });
@@ -212,7 +215,7 @@ export function createCrSupplyConfigTestRoute({ resolveAdminContext, requestBody
     const adminContext = resolveAdminContext(request);
     const body = adminContext && request.method === 'POST' ? await requestBody(request, 8192) :
       request.method === 'GET' ? Object.fromEntries(url.searchParams) : {};
-    const result = await transport.request({ method: request.method, body, adminContext });
+    const result = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/cr-supply-config-test.mjs::createCrSupplyConfigTestRoute::call:transport.request", "({method:request.method,body,adminContext})", "transport.request", () => transport.request({ method: request.method, body, adminContext }));
     json(response, result.status, result.body);
     return true;
   };

@@ -1,3 +1,4 @@
+import { assertHandlerNativeWaitAllowed } from './persistent-agent/handler-native-wait-context.mjs';
 // G8L-211: Web side of the Native active-notify channel. Native (map-server) is
 // the subscription hub; this node subscribes per character that has a live SSE
 // viewer and mirrors the ordered plain-JSON stream. Wire format:
@@ -56,7 +57,10 @@ export class TcpHubTransport {
     this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0 };
   }
 
-  onEvent(listener) { this.eventListeners.add(listener); }
+  onEvent(listener) {
+    assertHandlerNativeWaitAllowed('TcpHubTransport.onEvent');
+    this.eventListeners.add(listener);
+  }
   onState(listener) { this.stateListeners.add(listener); }
   onTaken(listener) { this.takenListeners.add(listener); }
   onReject(listener) { this.rejectListeners.add(listener); }
@@ -287,7 +291,11 @@ export class PaNotifyRelay {
 
   get reconnects() { return this.transport.metrics?.reconnects ?? 0; }
 
-  onEvent(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+  onEvent(listener) {
+    assertHandlerNativeWaitAllowed('PaNotifyRelay.onEvent');
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
 
   onTaken(listener) { this.takenListeners.add(listener); return () => this.takenListeners.delete(listener); }
 

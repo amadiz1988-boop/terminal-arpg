@@ -3,21 +3,25 @@
 // a NEW place where a request handler waits for Native, directly or through anything that does. The analysis is on the
 // TypeScript AST (handler-native-wait-graph.mjs): names resolve through scopes and imports, values through aliases,
 // objects, factories and destructuring, and waiting is transitive, so a wrapper, `?.()`, `.call/.apply/.bind`, an
-// alias, a re-export or an injected property is the same wait; what cannot be resolved statically inside handler code
-// fails closed (a `dynamic:` row). Every site that exists today is a row in handler-native-wait-allowlist.json keyed by
-// file + scope[route] + kind:code text (never line numbers), with the batch that removes it. The list may only shrink:
+// alias, a re-export or a precisely injected property is the same wait. Unresolved dynamic execution belongs to the
+// AsyncLocalStorage runtime layer (DECISIONS 65-68), not a static violation. Existing allowlist rows are keyed by
+// file + scope[route] + kind:code text and `at` (the call's arguments, branch path and rank; never line numbers), so a
+// row is one call (review rv-276-r2 MINOR-2), with the batch that removes it. The list may only shrink:
 // a row whose site is gone is stale and fails, and with --base <sha> (CI: the PR base, or the previous head on a push
-// to main) a row that is not in the base list, or whose batch changed, fails. P-ASYNC-6 ends with an empty list.
+// to main) site/removal batch/reason/deadline must remain a multiset subset of the base. Only the one-time position
+// format migration may change `at`; once the base declares this format, positions are pinned too. P-ASYNC-6 ends empty.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeFiles, ROOT_EVENTS, ROOT_TEXT, ROUTER_MIN_ROUTES, WAIT_NAMES, WAIT_SEEDS } from './handler-native-wait-graph.mjs';
+import { analyzeFiles, CODE_MODULES, LISTEN_NAMES, REQUIRE_MODULES, ROOT_EVENTS, ROOT_TEXT, ROUTER_MIN_ROUTES, WAIT_NAMES, WAIT_SEEDS }
+  from './handler-native-wait-graph.mjs';
 
-export { ROOT_EVENTS, ROOT_TEXT, ROUTER_MIN_ROUTES, WAIT_NAMES, WAIT_SEEDS };
+export { CODE_MODULES, LISTEN_NAMES, REQUIRE_MODULES, ROOT_EVENTS, ROOT_TEXT, ROUTER_MIN_ROUTES, WAIT_NAMES, WAIT_SEEDS };
 export const SCAN_ROOTS = Object.freeze(['ops/ro-stack']);
 export const SKIP_DIRS = Object.freeze(['node_modules', 'poc', 'tests', 'vendor']);
 export const ALLOWLIST_PATH = 'scripts/handler-native-wait-allowlist.json';
+export const POSITION_FORMAT = 'arguments-branch-rank-v1';
 // Design §3 batches; P-RETIRE rows also carry a deadline (RM:100).
 export const REMOVAL_BATCHES = Object.freeze(['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6',
   'P-STAT', 'P-RETIRE']);
@@ -36,30 +40,36 @@ export function loadTree(root, roots = SCAN_ROOTS) {
       files.push({ path: relative(root, path).replace(/\\/g, '/'), text: readFileSync(path, 'utf8').replaceAll('\r\n', '\n') });
   return files;
 }
-// { sites: [{ site, line, kind }], missingSeeds, roots, reachable, waiting, waitingProps }
+// { sites: [{ site, at, line, kind }], missingSeeds, roots, reachable, waiting, waitingProps }
 export const analyze = (files, { root = fileURLToPath(new URL('..', import.meta.url)) } = {}) => analyzeFiles(root, files);
 export const scanFiles = (files, options) => analyze(files, options).sites;
 
 const counts = keys => keys.reduce((map, key) => map.set(key, (map.get(key) ?? 0) + 1), new Map());
+const keyOf = row => `${row.site}|${row.at ?? ''}`;
 export function check(analysis, allowlist, { base = null } = {}) {
   const sites = Array.isArray(analysis) ? analysis : analysis.sites;
   const missingSeeds = Array.isArray(analysis) ? [] : analysis.missingSeeds ?? [];
   const rows = allowlist?.entries ?? [];
   const invalid = rows.filter(row => !REMOVAL_BATCHES.includes(row.removeIn) ||
-    (row.removeIn === 'P-RETIRE' && !/^\d{4}-\d{2}-\d{2}$/.test(row.deadline ?? '')) || typeof row.site !== 'string');
-  const left = counts(rows.map(row => row.site));
+    (row.removeIn === 'P-RETIRE' && !/^\d{4}-\d{2}-\d{2}$/.test(row.deadline ?? '')) || typeof row.site !== 'string' || typeof row.at !== 'string');
+  // Empty lists are also the fixture API for observing every site; nonempty current lists must stay migrated.
+  if (rows.length && allowlist.positionFormat !== POSITION_FORMAT)
+    invalid.push({ site: '(allowlist positionFormat)', positionFormat: allowlist.positionFormat });
+  const left = counts(rows.map(keyOf));
   const unexpected = [];
   for (const site of sites) {
-    const n = left.get(site.site) ?? 0;
-    if (n > 0) left.set(site.site, n - 1); else unexpected.push(site);
+    const key = keyOf(site), n = left.get(key) ?? 0;
+    if (n > 0) left.set(key, n - 1); else unexpected.push(site);
   }
   const staleLeft = new Map(left);
-  const stale = rows.filter(row => { const n = staleLeft.get(row.site) ?? 0; if (n > 0) staleLeft.set(row.site, n - 1); return n > 0; });
+  const stale = rows.filter(row => { const key = keyOf(row), n = staleLeft.get(key) ?? 0; if (n > 0) staleLeft.set(key, n - 1); return n > 0; });
   const loosened = [];
   if (base) {
-    const baseLeft = counts((base.entries ?? []).map(row => `${row.site}|${row.removeIn}`));
+    const migrated = base.positionFormat === POSITION_FORMAT;
+    const identity = row => JSON.stringify([row.site, row.removeIn, row.why, row.deadline ?? null, ...(migrated ? [row.at] : [])]);
+    const baseLeft = counts((base.entries ?? []).map(identity));
     for (const row of rows) {
-      const key = `${row.site}|${row.removeIn}`, n = baseLeft.get(key) ?? 0;
+      const key = identity(row), n = baseLeft.get(key) ?? 0;
       if (n > 0) baseLeft.set(key, n - 1); else loosened.push(row);
     }
   }
@@ -92,10 +102,10 @@ function main(argv) {
   const { unexpected, stale, invalid, loosened, missingSeeds } = check(analysis, allowlist, { base });
   const problems = [
     ...missingSeeds.map(seed => `MISSING wait seed (every row is traced to it; renaming the Native wait is not a way out): ${seed}`),
-    ...unexpected.map(site => `NEW Native wait reached from a request handler (connection rule 2: return 202, push the result): ${site.site} (line ${site.line})`),
-    ...stale.map(row => `STALE allowlist row, its site is gone: delete it: ${row.site}`),
-    ...invalid.map(row => `INVALID allowlist row (removeIn must be one of ${REMOVAL_BATCHES.join('/')}; P-RETIRE needs deadline): ${row.site}`),
-    ...loosened.map(row => `LOOSENED allowlist (it may only shrink): not in the base list with this batch: ${row.site} ${row.removeIn}`),
+    ...unexpected.map(site => `NEW Native wait reached from a request handler (connection rule 2: return 202, push the result): ${site.site} ${site.at} (line ${site.line})`),
+    ...stale.map(row => `STALE allowlist row, its site is gone: delete it: ${row.site} ${row.at}`),
+    ...invalid.map(row => `INVALID allowlist (positionFormat must be ${POSITION_FORMAT}; removeIn must be one of ${REMOVAL_BATCHES.join('/')}; P-RETIRE needs deadline; site and at are text): ${row.site}`),
+    ...loosened.map(row => `LOOSENED allowlist (it may only shrink): not in the base list with this batch: ${row.site} ${row.at} ${row.removeIn}`),
   ];
   if (problems.length) { for (const line of problems) console.error(line); return 1; }
   const byBatch = [...counts(allowlist.entries.map(row => row.removeIn))].map(([batch, n]) => `${batch}: ${n}`).join(', ');

@@ -5,18 +5,19 @@
 // Offline: in-memory trees only. No Dashboard, SQL or runtime.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import nodeTest from 'node:test';
 
-// Runtime tests import these fixtures without starting this memory-heavy static suite.
-const isEntry = process.argv[1] && fileURLToPath(import.meta.url).replaceAll('\\', '/').toLowerCase()
-  === process.argv[1].replaceAll('\\', '/').toLowerCase();
-const test = isEntry ? nodeTest : () => {};
+// Only an explicit fixtures-only import opts out; normal imports and every test-runner entry register the suite.
+const fixturesOnly = new URL(import.meta.url).searchParams.has('fixtures-only');
+const test = fixturesOnly ? () => {} : nodeTest;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const script = fileURLToPath(new URL('./check-no-handler-native-wait.mjs', import.meta.url));
-const guard = isEntry ? await import('./check-no-handler-native-wait.mjs').catch(() => null) : null;
+const guard = fixturesOnly ? null : await import('./check-no-handler-native-wait.mjs').catch(() => null);
+const ts = fixturesOnly ? null : (await import('typescript')).default;
 const allowlist = () => JSON.parse(readFileSync(new URL('./handler-native-wait-allowlist.json', import.meta.url), 'utf8'));
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
@@ -209,6 +210,15 @@ test('receiver identity: a known injected wait does not contaminate an unrelated
   assert.ok(!sites.some(site => /call:deps\.run$/.test(site)), sites.join('\n'));
 });
 
+test('generic callback plumbing: only the actual handler injection is a wait site', () => {
+  const top = 'function invoke(callback) { return callback(); }\nasync function background() { return invoke(waitForCommandResult); }';
+  assert.deepEqual(unexpectedSites(fixture({ top, body: 'await invoke(plain);' })), [], 'background W cannot taint a plain handler use');
+  const known = unexpectedSites(fixture({ top, body: 'await invoke(waitForCommandResult);' }));
+  assert.ok(known.some(site => /handle::(?:pass:invoke#0|call:invoke)$/.test(site)), known.join('\n'));
+  assert.deepEqual(unexpectedSites(fixture({ top, body: 'await invoke(request.callback);' })), [], 'opaque callback is runtime-owned');
+  assert.ok(RUNTIME_NATIVE_WAIT_CASES.some(row => row.label === 'opaque callback parameter' && row.expectedWait), 'opaque pair has executable runtime coverage');
+});
+
 // ---- table 2: the real tree, a new route calling what already waits ----
 const KAFRA = "    if (url.pathname === '/api/kafra' && request.method === 'GET') {\n";
 const intoKafra = statement => text => { assert.ok(text.includes(KAFRA)); return text.replace(KAFRA, `${KAFRA}      ${statement}\n`); };
@@ -387,7 +397,8 @@ test('table 3: the real tree, resolvable cases and hand-made waits around the se
 });
 
 // ---- table 4: UNKNOWN belongs to runtime even when its module imports a wait ----
-// The original opaque cases and old expected rows are kept for executable runtime tests.
+// The original opaque cases and old expected rows are kept for executable runtime tests. A known value at an unknown
+// sink (throw W, Promise.reject(W), deps[name] = W) does not prove invocation; resolved calls of that value still do.
 const OPAQUE_TARGETS = [
   ['opaque callback parameter', 'function invoke(callback) { return callback(); }', 'await invoke(request.callback);', 'invoke::dynamic:callback$'],
   ['optional opaque callback', 'function invoke(callback) { return callback?.(); }', 'await invoke(request.callback);', 'invoke::dynamic:callback$'],
@@ -416,13 +427,12 @@ function runtimeCase(row) {
     out.runtimeSpec = { ...row.spec, extra: { 'ops/ro-stack/fixture-cjs.cjs':
       "const q = require('./persistent-agent/stat-command-queue.mjs');\nexports.settle = (x) => q.waitForCommandResult({}, 1, 2, x);\n" } };
   }
-  if (row.kind === 'real') out.runtimeSpec = {
-    top: 'const queueCanaryAutomation = waitForCommandResult;',
-    body: 'try { throw queueCanaryAutomation; } catch (e) { await e({}, 1, 2, "c"); }',
-  };
-  if (row.label === 'handler that cannot be resolved (fails closed)') out.runtimeSpec = {
-    ...row.spec, body: '  await waitForCommandResult({}, 1, 2, "c");',
-  };
+  if (row.kind === 'real') {
+    out.label = '對應真樹 R4 catch binding 的可執行 fixture';
+    out.runtimeSpec = { top: 'const queueCanaryAutomation = waitForCommandResult;',
+      body: 'try { throw queueCanaryAutomation; } catch (e) { await e({}, 1, 2, "c"); }' };
+  }
+  if (row.label === 'handler that cannot be resolved (fails closed)') out.dispatchCapturedHandler = true;
   if (['thunk returning a factory of the wait, handed to a timer', 'S aliased Function constructor',
     'Function through a function constructor property',
     'eval in a module without any wait, reached from the handler (code can import anything)'].includes(row.label)) out.expectedWait = false;
@@ -461,7 +471,29 @@ test('table 4: opaque execution is not a static violation; old cases are exporte
 const RESET_STOP_WAIT = '      const stopped = await waitForResetCommand(account, charId, stop.commandId);\n';
 const RESET_PRIOR_WAIT = '      return { command: await waitForResetCommand(account, charId, commandId),\n';
 const RESET_COMMAND = '    const command = await queueOwnershipCommand(account, charId, {\n';
+// Mutation setup only: peel the trusted runtime permit in the named target so the original literal anchors retain
+// their meaning. The real-tree and permit-transparency tests above always analyze the live wrapped source.
+function withoutTargetPermits(text, target) {
+  const sf = ts.createSourceFile(DASH, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS), names = new Set(), replacements = [];
+  for (const node of sf.statements) if (ts.isImportDeclaration(node)
+    && node.moduleSpecifier.text === './persistent-agent/handler-native-wait-context.mjs') {
+    for (const binding of node.importClause?.namedBindings?.elements ?? [])
+      if ((binding.propertyName ?? binding.name).text === 'withLegacyHandlerNativeWaitPermit') names.add(binding.name.text);
+  }
+  (function walk(node, inside = false) {
+    inside ||= ts.isFunctionDeclaration(node) && node.name?.text === target;
+    if (inside && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && names.has(node.expression.text)) {
+      const callback = node.arguments[3];
+      assert.ok(node.arguments.length === 4 && ts.isArrowFunction(callback) && !ts.isBlock(callback.body));
+      replacements.push([node.getStart(sf), node.end, callback.body.getText(sf)]);
+    }
+    ts.forEachChild(node, child => walk(child, inside));
+  })(sf);
+  for (const [start, end, replacement] of replacements.sort((a, b) => b[0] - a[0])) text = text.slice(0, start) + replacement + text.slice(end);
+  return text;
+}
 function editReset(text, change) {
+  text = withoutTargetPermits(text, 'queueCharacterReset');
   const marker = 'async function queueCharacterReset(account, type, commandId) {';
   const start = text.indexOf(marker);
   assert.ok(start >= 0 && text.indexOf(marker, start + marker.length) < 0, 'unique queueCharacterReset');
@@ -522,14 +554,85 @@ test('runtime permits: only the exact context import is transparent to site/scop
   assert.ok(fake.some(site => /handle::call:permit$/.test(site)), 'a lookalike imported elsewhere is an ordinary known waiting helper');
 });
 
+// Offline pin of the original 54-row metadata multiset at 2c4fceb73 (duplicates deliberately retained).
+const ORIGINAL_ALLOWLIST_HASHES = Object.freeze([
+  '066d3180fa356ede4ef3cba0cad7408515bae722d2981c427edccb50b40e3423',
+  '0956213d118c00005baa5c19c2ce11c93faebd85abeb3d3de3d9bc1077780060',
+  '0967750d5855cc93d43cd806b2cb1997d658088a80e35bd88b16632899953db6',
+  '0bc486ad5fccd9105c32813202266cabf3da19c12d9d6cc430b5d7dcc6d8cbcd',
+  '139b353e7a44c9b1fc35d4556f4c5bdb67080c63bc095427a33d5a2b4f31487f',
+  '165f7a07bb80efa4bbb13603f8ed2e419d25b34ea9a0fabda967e51432bc669e',
+  '165f7a07bb80efa4bbb13603f8ed2e419d25b34ea9a0fabda967e51432bc669e',
+  '1a9b0a38cc6dc3032adc55d22e5b7d5a3fe10e085f44f64accb5c506ec3c05d1',
+  '1d7d0e52db870c2cdbc70cb7792f9630008f960583eb4238f7fa218ca1f9bb07',
+  '1fdd2dba49152dfb43a3e1a8f524d3dded1f06347bc7d0467ff21412b9e1961d',
+  '243a70ee05a652692a9f1c4e0b98b6ee1af3712f7b69835eaa22f5a4eebc4bf1',
+  '24ee7a4a0f7143865d5aafb6f9c427bfd4a0f9245898f25180efb60e860c29f5',
+  '24ee7a4a0f7143865d5aafb6f9c427bfd4a0f9245898f25180efb60e860c29f5',
+  '24ee7a4a0f7143865d5aafb6f9c427bfd4a0f9245898f25180efb60e860c29f5',
+  '2adf898cbb6243328b2a6adf9e8696e0a021fbcb8e0f0d9b8794136407fc9613',
+  '2b17d7f6c51b99d4ce9ce04935581c728d243c6ab00e43cbc307c0d9880ab0fe',
+  '3db5eb3d7eefa369cb7f243c14ff34a8cd92357f1c48eb45f800a01a5bccb6a6',
+  '40abbafcc625d5b73cf3af94992b02a1a6d5611740f8bc7f2801fe90202074a3',
+  '46495993f9b72ad2a16fa23c82af4d7caca4c35a86e7db8b48d80db1e6f980d6',
+  '4a88579454ead7d05b8d888a704e0f178b65028b8b93763026af72637bf7a0fd',
+  '524e45ea10b7a5280fa78974ccf599bec25875156e7a568882c5ac81d7272039',
+  '562d1e8ea84532c7889b37283c2da19779e143ca4f640ea3c55b4f74ebccbcf7',
+  '562d1e8ea84532c7889b37283c2da19779e143ca4f640ea3c55b4f74ebccbcf7',
+  '5688c1174a44ea183d7c827b3bfcf13f7f57f0eacd0874dbf252dc36bcb4d05c',
+  '5bea4e1f51afa6bd101bf3b5bb15ec696448b3383b3926f8572eb2048d4891b5',
+  '6cf5960304d33ea29e4374ac0932f897cf66d8bc72ba3ba98bd466055465296d',
+  '759a8065d138fcb613ff27d3654143702ca2adfd13e1f21691a1583b3c19ae10',
+  '7821129debd576a15cf9b508356f30de760d76f942c59ac674374832a6ab0aab',
+  '7dc1273c54db2b106d439107bd3aee833844af6213aac283e866b2ab4e2686f7',
+  '7dc9ddda77af1d31f223c7f2aaf96ebfe30b8f447aa4fd7c12a908c4ad909a5c',
+  '7ff8c5324d06cbe15682a98ef803e6baaa90448f777b170b6757f389623c78f6',
+  '980404ee1de5e968bd7c9a81279352368e4f400d54b193ef370f4c4e9a87481d',
+  '986ac6b492fdf50b99243f3a173825358eeeb2233a6ae2190e5f3288f7ed3da2',
+  '9e0fed66d5cd200237dd53a022308fc73aa59bd327926a5d871d50bae1469f6f',
+  'a2c628d4f9cc48b3e3c331407ca8ec5f0d2e30ad17e337520c14a9fd44715a23',
+  'a5169a40539603d94582b47afd5650d4871621042e3c2c8e629076727c3fa837',
+  'b7fd21390df3e0664dd5572b4fb6ebf0198718754ad06068474eb3ea4e0f6596',
+  'bc89833187f78d6ef860e49ec77be7b9089649765a7262866d54c30b23826ccf',
+  'be5602dae22d98bce48da43af4a596ea6d065d9a8afe44d6e3a5cda7c4c2bbdc',
+  'beb56bdf3463520b847eaa9ed61229efbe35174b45a6bc55ef56bf319fbdc69c',
+  'c8acb96a6926927628b5f88bcd8b70351d4faee316622990c4c0ba9a64ed5cf2',
+  'c92cef1cde8146ffecfd287c12b8e25df9b5a8de5f68a66f6494cc9e9dca70ef',
+  'c9798b68afb4a614d946b2aa346d6bbb69ede40a8da07c7bc6c470dbba1429c1',
+  'd0ee7b5a0d8e3ef112a73ccae78675025dae3591149ea7e8b35ce731dd685308',
+  'd6494a471bd4ede1f7e806337385c7f164064458912e2cb9778087322df8c6ec',
+  'd6494a471bd4ede1f7e806337385c7f164064458912e2cb9778087322df8c6ec',
+  'e04887791a22cc57c5ac50d67e53cccc244ed1455c3531d262cc8e893b3f7675',
+  'e04887791a22cc57c5ac50d67e53cccc244ed1455c3531d262cc8e893b3f7675',
+  'e547fd03891c9d089266369d0c882b1cfe7b605799357bd080ac7327fe7dfa9a',
+  'e8ece70222d2d65f79bfa426d34c83f5e1f62e19272bf997dddf8eb8c86b3455',
+  'eeaf32c5f1d34b30b336227fa79234c87366f89718df9a59ebd422602a15d623',
+  'f1bf65579a3e613196fcfade43834296cca23b2d31f862b6504a83c5d9d0017b',
+  'f4abd18e232c3fe3b8f08a9bb2ff492785bd58a7979fe5b07d75203b4a7eb752',
+  'f912b71fa87edeb723f3845217f908f5cbe2877aadddfdc5f891f90dc940725b',
+]);
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+test('allowlist metadata remains a subset of the original pinned 54 rows, never a swap', () => {
+  assert.equal(ORIGINAL_ALLOWLIST_HASHES.length, 54);
+  assert.equal(sha256([...ORIGINAL_ALLOWLIST_HASHES].sort().join('\n')),
+    '38f36b4a63044331a563ad02185da9c4822a155bab65fa06046841465239a2b9');
+  const remaining = new Map();
+  for (const hash of ORIGINAL_ALLOWLIST_HASHES) remaining.set(hash, (remaining.get(hash) ?? 0) + 1);
+  for (const row of allowlist().entries) {
+    const hash = sha256(JSON.stringify([row.site, row.removeIn, row.why]));
+    assert.ok((remaining.get(hash) ?? 0) > 0, `not an original row: ${row.site} ${row.removeIn} ${row.why}`);
+    remaining.set(hash, remaining.get(hash) - 1);
+  }
+});
+
 test('allowlist only shrinks: position migration is allowed, site/removal batch/reason migration is not', () => {
   const original = { site: `${SERVER}::handle::call:waitForCommandResult`, at: '(old)', removeIn: 'P-ASYNC-6', why: 'legacy wait' };
   const base = { entries: [original] };
   const migrated = { ...original, at: '(new identity format)' };
   const analysis = { sites: [{ site: original.site, at: migrated.at }], missingSeeds: [] };
-  assert.deepEqual(clean(checkWith(analysis, { entries: [migrated] }, { base })), NONE);
+  assert.deepEqual(clean(checkWith(analysis, { positionFormat: guard.POSITION_FORMAT, entries: [migrated] }, { base })), NONE);
   for (const changed of [{ site: `${original.site}-new` }, { removeIn: 'P-STAT' }, { why: 'new exemption' }]) {
-    assert.equal(checkWith(analysis, { entries: [{ ...migrated, ...changed }] }, { base }).loosened.length, 1);
+    assert.equal(checkWith(analysis, { positionFormat: guard.POSITION_FORMAT, entries: [{ ...migrated, ...changed }] }, { base }).loosened.length, 1);
   }
   assert.ok(allowlist().entries.length <= 54, 'the original 54 exceptions cannot grow');
 });
@@ -587,7 +690,10 @@ const RELEASE_CHAIN = [
 ];
 test('allowlist rules: a row whose wait is gone is stale, and so is every edge into a function that stopped waiting', () => {
   assert.ok(guard);
-  const files = edit(tree(), DASH, text => { assert.ok(text.includes(W_IN_RELEASE)); return text.replace(W_IN_RELEASE, NO_W_IN_RELEASE); });
+  const files = edit(tree(), DASH, text => {
+    text = withoutTargetPermits(text, 'stopCharacterActivityForRelease');
+    assert.ok(text.includes(W_IN_RELEASE)); return text.replace(W_IN_RELEASE, NO_W_IN_RELEASE);
+  });
   assert.deepEqual(result(files).stale.map(row => row.site).sort(), RELEASE_CHAIN);
 });
 
@@ -604,7 +710,7 @@ test('allowlist rules against the base: a new row or a moved batch is loosening;
   assert.equal(checkWith(sites, moved, { base }).loosened.length, 1, 'a later batch');
   const shrunk = structuredClone(base);
   shrunk.entries = shrunk.entries.filter(row => !RELEASE_CHAIN.includes(row.site));
-  const removed = edit(tree(), DASH, text => text.replace(W_IN_RELEASE, NO_W_IN_RELEASE));
+  const removed = edit(tree(), DASH, text => withoutTargetPermits(text, 'stopCharacterActivityForRelease').replace(W_IN_RELEASE, NO_W_IN_RELEASE));
   assert.deepEqual(clean(result(removed, shrunk, base)), NONE);
 });
 
@@ -646,9 +752,9 @@ test('pins: wait names, seeds, scan roots, skipped directories, handler events a
 
 test('review MINOR-3: a local entry, test:g211-notify runs the guard and its test, CI compares with the base on push too', () => {
   const pkg = JSON.parse(read('../package.json'));
-  assert.match(pkg.scripts['check:no-handler-native-wait'] ?? '', /node scripts\/check-no-handler-native-wait\.mjs --base origin\/main/);
+  assert.match(pkg.scripts['check:no-handler-native-wait'] ?? '', /node --max-old-space-size=2048 scripts\/check-no-handler-native-wait\.mjs --base origin\/main/);
   assert.match(pkg.scripts['test:g211-notify'], /scripts\/test-check-no-handler-native-wait\.mjs/);
-  assert.match(pkg.scripts['test:g211-notify'], /node scripts\/check-no-handler-native-wait\.mjs(?:\s|$)/);
+  assert.match(pkg.scripts['test:g211-notify'], /node --max-old-space-size=2048 scripts\/check-no-handler-native-wait\.mjs(?:\s|$)/);
   const ci = read('../.github/workflows/ci.yml');
   const step = ci.slice(ci.indexOf('- name: Handler Native-wait guard'), ci.indexOf('- name:', ci.indexOf('- name: Handler Native-wait guard') + 10));
   assert.match(step, /github\.event\.pull_request\.base\.sha \|\| github\.event\.before/, 'push to main compares with the previous head');
