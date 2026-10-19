@@ -3313,7 +3313,8 @@ function claimManualRefusal(error, hadPrevious = false, prepared = false) {
   const ends = prepared || (unqueued && error instanceof HttpError && status >= 400 && status < 500);
   if (ends && error && typeof error === 'object' && error.admission !== 'refused') {
     error.pressEnded = true;
-    if (stopped && error.manualTravelStopConfirmed !== true) error.pressStopped = true; // a confirmed stop is a known result: settled:'ended'
+    // a confirmed stop is a known result: settled:'ended'; unless the rows afterwards could not be judged (fix26: manualTravelUndecided) -> 結果未定
+    if (stopped && (error.manualTravelStopConfirmed !== true || error.manualTravelUndecided === true)) error.pressStopped = true;
   }
   return error;
 }
@@ -3439,6 +3440,9 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       throw new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE');
     return receipt.resultingRevision;
   };
+  // W2 fix26 (r5 M-A): the stop is CONFIRMED but the rows still cannot say whether the character may be teleported. That is 結果未定, not a refusal and not a
+  // plain ended reason: the body says settled:'closed' (claimManualRefusal) and the page closes the wait as 結果未定（已結案）.
+  const undecidedAfterStop = (undecided = true) => ({ manualTravelUndecided: stopConfirmed && undecided });
   const clearUnqueuedIntent = async () => {
     if (!requestId || stopDispatchUnknown) return;
     // Stop/activation may have settled, but unknown or in-flight work still owns the marker.
@@ -3502,7 +3506,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       if (!['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(activation?.status))
         throw new HttpError(409, 'farm_activation_settling');
     }
-    let confirmedRevision = null, stopped = false;
+    let confirmedRevision = null, stopped = false, judgedLast = true; // judgedLast: the last round's live row was at the state revision (the facts were known)
     if (priorStop) { confirmedRevision = await settleStop(priorStop.commandId); stopped = true; }
     // At most 2 rounds: round 1 stops a farming character, round 2 checks again. After a confirmed
     // Stop, wait for the Native live push carrying its revision (event-driven, ≤3 s), then read once.
@@ -3513,8 +3517,19 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       farmOperations.assertCurrent();
       if (!current.available || current.controller !== SERVER_AGENT_OWNER)
         throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
-      const live = await readPersistentAgentLiveStatusRow(charId);
+      let live = await readPersistentAgentLiveStatusRow(charId);
       farmOperations.assertCurrent();
+      // W2 fix26 (整合預演 r5 M-A, DECISIONS 2026-10-19「整合預演 r5 的兩個 major」①): after a CONFIRMED stop the stop receipt is the authority that the
+      // farm stopped. Native then moves the state row on by itself (cancelling a supply: r5 N3 state 1085 -> 1087), so "the rows equal the stop's result
+      // revision" can never be required. What is needed is a live row at the state row's OWN revision (phase, hp, position): when it trails, wait once for the
+      // live push of that revision (event-driven, ≤3 s, the same helper) and read the live row once more; the teleport then rechecks that revision in Native.
+      if (confirmedRevision !== null && Number.isSafeInteger(current.revision) && current.revision > confirmedRevision &&
+          !(Number(live?.revision) >= current.revision)) {
+        await awaitLiveRevision(charId, current.revision);
+        farmOperations.assertCurrent();
+        live = await readPersistentAgentLiveStatusRow(charId);
+        farmOperations.assertCurrent();
+      }
       // W2 fix21 (整合預演 r4 M2): the state row is the authority. Native writes the live row every 500 ms, so right after a change it
       // trails by 1~3 revisions (r4: state 340 / live 337) and "both rows equal" failed exactly then. The live row is read for two fields
       // only, hp and runtimePhase (the state row has neither), and they count only when it IS this state revision; otherwise they are
@@ -3522,11 +3537,10 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       // teleport command. No waiting. A live row that is missing, not resident or too old (liveUsable false) still cannot be judged.
       const liveUsable = live?.resident === true && Number.isFinite(live.ageMs) &&
         live.ageMs >= 0 && live.ageMs <= LIVE_STATUS_MAX_AGE_MS &&
-        Number.isSafeInteger(current.revision) && (confirmedRevision === null || current.revision === confirmedRevision);
+        Number.isSafeInteger(current.revision) && (confirmedRevision === null || current.revision >= confirmedRevision);
       const liveSame = liveUsable && Number(live.revision) === current.revision;
+      judgedLast = liveSame;
       const phase = liveSame ? live.runtimePhase : null;
-      if (confirmedRevision !== null && current.revision > confirmedRevision)
-        throw new HttpError(409, 'revision_conflict');
       // Dead (hp 0, known) or an unusable live row: refuse with 409 now, no wait loop. Stop is sent at most once.
       if (liveUsable && (!liveSame || Number(live.hp) > 0)) {
         // W2 fix22 (review21 M-1, DECISIONS 2026-10-19「review21 的三個 major」): a standby character whose live row trails the state row has
@@ -3540,7 +3554,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
           try { rules = JSON.parse(state?.targetRules ?? 'null'); } catch {}
           const waiting = rules?._farmRestore?.state === 'STANDBY' || (rules?._pendingFarmSwitch && rules._pendingFarmSwitch.stage !== 'BLOCKED');
           if (waiting || Number(live.hp) <= 0) throw new HttpError(409, 'WORLD_MAP_BUSY');
-          throw new HttpError(409, 'WORLD_MAP_STATUS_SYNCING');
+          throw Object.assign(new HttpError(409, 'WORLD_MAP_STATUS_SYNCING'), undecidedAfterStop());
         }
         // W2 fix23 (review22 M-1): from here liveSame holds (phase is known), so `live` IS this state revision. The position the teleport uses
         // is that row's; current.liveStatus came from an earlier parallel read that nothing compared with the revision and may be an older one.
@@ -3590,7 +3604,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       }
       break;
     }
-    throw new HttpError(409, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
+    throw Object.assign(new HttpError(409, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT'), undecidedAfterStop(!judgedLast));
   });
   return farmOperations.run(charId, async () => {
     const marker = await readPersistedRelocation(account.accountId);
