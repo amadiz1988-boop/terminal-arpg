@@ -1,3 +1,7 @@
+## 2026-10-19 20:02:38 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #87 MERGED → 320b2305713891e797757f47b3f0e69115674a63
+
+head 8a2886e0644f0e71b7e02058a2482355513d3752（--match-head-commit）。
+
 ## 2026-10-19 20:02:24 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #87 @ 8a2886e0644f0e71b7e02058a2482355513d3752
 
 轉蛋快照更新時送 service/GACHA 提示，等 Web 比對的所有列追上同一 revision 才送一次。審查 review3（0 major）；整合預演 r8：轉蛋頁 10/10 可用。尚未部署。
