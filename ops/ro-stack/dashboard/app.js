@@ -1504,8 +1504,9 @@ const api = async (url, options = {}) => {
   // Nor is /api/state read while locked (waitForState and other one-shot readers): recovery comes only from the push stream.
   if (connectionLock?.isLocked() && /^\/api\/state(?:[?#]|$)/.test(String(url)))
     throw new Error('連線中斷，請等待重新連線');
-  // Entry carries identity/vitals only; bag recovery waits for Native, including direct one-shot callers.
-  if (inventoryLoading && (/^\/api\/item-action(?:[?#]|$)/.test(String(url)) ||
+  // Entry carries identity/vitals only; bag recovery waits for Native, including direct one-shot callers. The one entry
+  // hydrate (entryHydrate: the entry body's deferred domains) still reads; the bag it carries stays hidden until the full.
+  if (inventoryLoading && !options.entryHydrate && (/^\/api\/item-action(?:[?#]|$)/.test(String(url)) ||
       (/^\/api\/state(?:[?#]|$)/.test(String(url)) && new URL(url, location.href).searchParams.get('view') !== 'entry')))
     throw new Error('背包載入中，等待遊戲伺服器同步');
   const ownershipGeneration = stateStreamSession?.generation?.();
@@ -1516,6 +1517,7 @@ const api = async (url, options = {}) => {
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
+  delete requestOptions.entryHydrate;
   const commandRequest = requestOptions.command === true, callerCurrent = requestOptions.isCurrent ?? (() => true),
     requestCharId = Number(lastState?.character?.charId), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
   const commandCurrent = () => callerCurrent() && !requestOptions.signal?.aborted && !stateStreamSession?.isTaken() &&
@@ -5345,6 +5347,14 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       }
     }).catch(error => console.error('combat push frame failed', error));
   });
+  // Item facts of the bag slots (P-INVHYDRATE): remembered by item id, no seq and no render of their own unless a shown slot lacks them.
+  stream.addEventListener('itemfacts', (event) => {
+    if (stateStream !== stream || stateStreamSession.isTaken()) return;
+    seen();
+    try {
+      stateDeltaClient?.handle('itemfacts', JSON.parse(event.data));
+    } catch {}
+  });
   stream.addEventListener('position', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     seen();
@@ -6611,10 +6621,19 @@ const farmTargetRouteBlockerMessages = {
   ATTACK_SKILL_CONDITION_UNSUPPORTED: '攻擊技能設定含掛機不支援的條件（例如「對自身施放」），請到技能設定調整後再試',
   farm_relocation_in_progress: '上一次傳送仍在處理中，請稍候再試',
 };
-function farmTargetBlockedMessage(reason) {
+function farmTargetRouteMessage(reason) {
   return farmTargetRouteBlockerMessages[reason] ??
     (/^(ATTACK_SKILL_|PROFILE_|HP_POTION_|SELF_RECOVERY_SKILL)/.test(String(reason ?? ''))
-      ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : reason);
+      ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : undefined);
+}
+// The hunt Start/Stop buttons (syncAutomationControls): not a teleport. W2's plain table first; only a code the teleport table words
+// (StateDelta.knownReasonText misses it) gets teleport text; anything else stays the caller's.
+function farmTargetBlockedMessage(reason) {
+  return farmTargetRouteMessage(reason) ?? StateDelta.knownReasonText(reason) ?? globalThis.teleportCodeMessage?.(reason) ?? reason;
+}
+// A World Map teleport failure or refusal: unknown codes get the teleport line.
+function teleportBlockedMessage(reason) {
+  return farmTargetRouteMessage(reason) ?? (globalThis.teleportReasonMessage?.(reason) ?? reason);
 }
 // G8L-211: a refused World Map press. The server puts a listed reason in body.code (api() error.code) and keeps the generic
 // error line; a known code shows its plain reason (the table shared with the hunt notice, StateDelta.knownReasonText),
@@ -6626,7 +6645,7 @@ function worldMapRefusalText(error) {
     const known = StateDelta.knownReasonText(code);
     if (known !== undefined) return known;
   }
-  const shown = String(farmTargetBlockedMessage(error?.message) ?? '').trim();
+  const shown = String(teleportBlockedMessage(error?.message) ?? '').trim();
   return !shown || /^[A-Za-z0-9_.:= -]+$/.test(shown) ? '伺服器操作失敗' : shown;
 }
 function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
@@ -7242,7 +7261,7 @@ async function ensureWorldMapTravelPresentation() {
     },
     onFailure: (error) => {
       showWorldMapTravelFilm(false);
-      showWorldMapNotice(farmTargetBlockedMessage(error?.message ?? '傳送未完成'));
+      showWorldMapNotice(teleportBlockedMessage(error?.message ?? '傳送未完成'));
     },
   });
   const acceptTravel = worldMapTravelPresentation.preflightAccepted;
@@ -8969,8 +8988,10 @@ async function beginDiscordLink() {
   location.assign(result.authorizationUrl);
 }
 
-async function refreshOnce(full, latencyTrace = null, pushed = null) {
-  if (!pushed && (connectionLock?.isLocked() || inventoryLoading)) return false;
+// inventoryLoading (a full is awaited) holds back repeated whole reads; the one entry hydrate (`entry`, the deferred
+// domains of the entry body) is not one of them. A lock holds back every read.
+async function refreshOnce(full, latencyTrace = null, pushed = null, entry = false) {
+  if (!pushed && (connectionLock?.isLocked() || (inventoryLoading && !entry))) return false;
   const ownershipGeneration = stateStreamSession?.generation?.(), pushVersion = stateDeltaClient?.version();
   try {
     const interest = currentWebInterest();
@@ -8978,10 +8999,10 @@ async function refreshOnce(full, latencyTrace = null, pushed = null) {
         full
           ? `/api/state?view=full&interest=${encodeURIComponent(interest)}`
           : `/api/state?view=lean&interest=${encodeURIComponent(interest)}`,
-        { latencyTrace },
+        { latencyTrace, entryHydrate: entry },
       );
     if (stateStreamSession.isTaken() || stateStreamSession.generation?.() !== ownershipGeneration) return false;
-    if (!pushed && inventoryLoading) return false;
+    if (!pushed && inventoryLoading && !entry) return false;
     if (!pushed) incoming = stateDeltaClient?.authoritative(incoming, pushVersion) ?? incoming;
     applyStateBody(incoming);
     return true;
@@ -9084,7 +9105,8 @@ function applyPushed(incoming) {
 }
 
 let stateRefreshInFlight = null,
-  stateRefreshInFlightFull = false;
+  stateRefreshInFlightFull = false,
+  stateRefreshInFlightEntry = false;
 async function refresh(options = {}) {
   const full = options?.full !== false,
     latencyTrace = options?.latencyTrace ?? null;
@@ -9093,20 +9115,25 @@ async function refresh(options = {}) {
   if (options?.pushed) return await refreshOnce(false, null, options.pushed);
   // Locked (push stream down): never read /api/state, whoever asks (resume, action follow-ups, reconcile loops).
   if (connectionLock?.isLocked()) return;
+  const entry = options?.entry === true;
   if (stateRefreshInFlight) {
-    if (full && !stateRefreshInFlightFull) {
+    // The one entry hydrate is not folded into a read that was not asked as an entry read (held back by inventoryLoading, it
+    // would return false without a request): wait for it, then run the entry read itself.
+    if ((full && !stateRefreshInFlightFull) || (entry && !stateRefreshInFlightEntry)) {
       await stateRefreshInFlight;
       return await refresh(options);
     }
     return await stateRefreshInFlight;
   }
   stateRefreshInFlightFull = full;
-  stateRefreshInFlight = refreshOnce(full, latencyTrace);
+  stateRefreshInFlightEntry = entry;
+  stateRefreshInFlight = refreshOnce(full, latencyTrace, null, entry);
   try {
     return await stateRefreshInFlight;
   } finally {
     stateRefreshInFlight = null;
     stateRefreshInFlightFull = false;
+    stateRefreshInFlightEntry = false;
   }
 }
 function syncAutomationControls(state) {
@@ -9195,7 +9222,7 @@ async function hydrateGameEntryBackground() {
   const latencyTrace = beginLatencyInteraction('game_entry_background_hydration');
   try {
     await Promise.all([
-      refresh({ full: false, latencyTrace }),
+      refresh({ full: false, latencyTrace, entry: true }),
       Promise.resolve(restartCombatDelivery()),
     ]);
     $('#game').dataset.hydrationState = 'background-ready';

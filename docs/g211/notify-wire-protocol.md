@@ -124,7 +124,16 @@ and eq/rf/c to equipped/equipMask/refine/cardIds on every slot (eq absent or 0 i
 catalog metadata of an unchanged item id at that index, preserves unchanged slots, and carries gen to
 inventoryGeneration on every retained item. equipTarget is the catalog equip mask, else the worn mask (as `/api/state`). A full with `inv.d` replaces the slot set; one whose `inv` has no `d` keeps it (above). `equip` = `[[pos,nameid,refine],...]` (worn
 items, max 16); `StateDelta.nativeEquipment` turns it into the `/api/state` `equipment` shape (replaces it), taking the
-identity of the bag slot worn at exactly pos. The 補給中 1.5 s minimum is purely a label: the data
+identity of the bag slot worn at exactly pos. Dashboard → browser frames (G8L-211 P-INVHYDRATE): a full or delta stays index information (Native's `i id n eq rf c o`). The
+item facts `category name aegisName equipTarget slotCount equipLocations` (dashboard `inventoryItemFacts`, the `/api/state` row
+rule) travel as `itemfacts` events `{v:1,t:'itemfacts',items:[{id,...facts}]}` (no seq, no id line, each ≤ 6 KB), written in the
+same socket write ahead of the full/delta/replay frame that needs them and only for item ids that connection has not been sent
+(per-connection record capped at 4096, oldest out; registered only once the write was made, so a connection cut off by the per-viewer
+cap takes its record with it and the reconnect is sent every fact again). No single frame is over 16 KB (the socket high-water mark)
+because of it, and a full is never re-sent by the relay station: a write that returns false is only "wait for drain" (see Per-viewer cap
+below). The browser keeps facts by item id and gives them to
+`nativeSlot` as the catalog of each slot; the relay mirror, replay ring and Native wire stay bare. A full and its bag deltas plus the
+`itemfacts` events alone draw every bag category, like rAthena's inventory list on map entry. The 補給中 1.5 s minimum is purely a label: the data
 of the next state (HP, zeny, ...) is applied immediately.
 
 ### Service hint: GACHA without a snapshot (P-GACHA-PUSH)
@@ -312,7 +321,8 @@ disabled, and open item/card dialogs close. Late renders, patches and deltas do
 not end this wait. Only an accepted, successfully applied Native `full` containing
 `f.inv.d` (including `[]`) or `state.inventory` renders the bag and enables actions.
 A full without inventory can restore the connection lock while the bag remains
-loading. The subscription requests `full=1`; it never fills the bag with a GET.
+loading. The subscription requests `full=1`; it never fills the bag with a GET. The one entry hydrate
+(`/api/state?view=lean` for the entry body's deferred domains) is not held back by this wait; repeated whole reads are.
 During the wait, state reads and item-action calls are blocked at the Web API
 entry; the identity/vitals-only `view=entry` bootstrap remains available.
 The safety net remains log-only; session checks, disconnect deadlines and hidden

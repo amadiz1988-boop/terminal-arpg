@@ -262,7 +262,8 @@ test('B91 missing Native inventory stays loading with no DB backfill; only Nativ
     assert.equal(h.reads(), before);
     assert.doesNotMatch(slice("    if (url.pathname === '/api/state') {", "    if (url.pathname === '/api/rankings'"),
       /query(?:Character|Equipment|Inventory)\(|inventory-db|needsInventoryFallback/);
-    assert.match(app, /if \(inventoryLoading && \(/);
+    // P-INVHYDRATE: only the one entry hydrate (entryHydrate) passes; its bag stays hidden until the Native full.
+    assert.match(app, /if \(inventoryLoading && !options\.entryHydrate && \(/);
     assert.match(app, /Array\.isArray\(data\.f\?\.inv\?\.d\)\)\s*setInventoryLoading\(false\)/);
   } finally {h.close();}
 });
