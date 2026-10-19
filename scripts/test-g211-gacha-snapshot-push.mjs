@@ -286,6 +286,7 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
   const values = new Map(), listeners = new Map();
   const storage = {getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v), removeItem: (k) => values.delete(k)};
   const pushTimers = new Set(), reentered = [];
+  let pushOptions = null;
   const win = {handlers: {}, addEventListener(n, f) { this.handlers[n] = f; }, removeEventListener() {}};
   const doc = {hidden: false, listeners: {}, addEventListener(n, f) { this.listeners[n] = f; }, removeEventListener() {}};
   const ctx = {...gacha, AbortController, URLSearchParams, location: {pathname: '/live.html', search: '?page=' + page}, localStorage: storage,
@@ -306,7 +307,7 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
     },
     addEventListener: (name, fn) => listeners.set(name, fn), requestAnimationFrame() {},
     window: {addEventListener() {}, roAssetResolver: {load: async () => {}, resolveItemAsset: () => ({name: '卡片'})}},
-    connectServicePush: (options) => connectServicePush({...options, EventSourceImpl: SseToBroker, documentImpl: doc, windowImpl: win,
+    connectServicePush: (options) => connectServicePush({...(pushOptions = options), EventSourceImpl: SseToBroker, documentImpl: doc, windowImpl: win,
       newToken: (() => { let n = 0; return () => 'gacha-tab-' + (++n); })(),
       setTimer: (fn, ms) => { const t = {fn, ms}; pushTimers.add(t); return t; }, clearTimer: (t) => pushTimers.delete(t), readCommand: async () => null,
       onReenter: (d) => { reentered.push(d.reason); options.onReenter?.(d); }}),
@@ -318,6 +319,7 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
     get: (name) => runInNewContext(name, ctx),
     button(label) { const walk = (n) => n && typeof n === 'object' ? [n, ...(n.children || []).flatMap(walk)] : []; return walk(getNode('#page')).find((n) => n.tag === 'button' && n.textContent === label); },
     serveError(v) { serveError = v; }, account,
+    service(frame) { return pushOptions.onService(frame); },                       // a service frame as the page's push handler gets it
     hold() { let release; gate = new Promise((r) => { release = r; }); return release; },
     tab(i) { return tabs[i].onclick(); },
     leave() { win.handlers.pagehide?.(); listeners.get('pagehide')?.(); },
@@ -406,6 +408,25 @@ test('§4.4 an older snapshot never replaces a newer one (read result with a sma
     h.hub.exportGacha(7, {rev: 6, gen: 3}); await flush();
     assert.equal(h.get('liveEntry.native.revision'), 7, 'kept the newer');
     assert.equal(canDraw(h), true);
+  } finally { h.stop(); }
+});
+
+test('§4.4b an older snapshot pushed in a service frame is not adopted either; a newer one is', async () => {
+  const h = chain();
+  try {
+    await flush(); h.hub.push(7, {map: 'g8l_hub'}); await flush();
+    h.db.native = nativeModel(7); h.hub.exportGacha(7, {rev: 7, gen: 3}); await flush();
+    assert.equal(h.get('liveEntry.native.revision'), 7);
+    const entry = JSON.parse(JSON.stringify(h.get('liveEntry')));
+    const at = (revision) => ({v: 1, t: 'service', cid: 7, serviceKind: 'GACHA', snapshot: {...entry, native: {...entry.native, revision}}});
+    const reads = h.gets.length;
+    h.service(at(6));
+    assert.equal(h.get('liveEntry.native.revision'), 7, 'a snapshot below the revision in hand is a late answer');
+    h.service(at(8));
+    assert.equal(h.get('liveEntry.native.revision'), 8, 'a newer one is taken');
+    h.service(at(7));
+    assert.equal(h.get('liveEntry.native.revision'), 8, 'and the page never goes back');
+    assert.equal(h.gets.length, reads, 'pushed snapshots cause no read');
   } finally { h.stop(); }
 });
 
