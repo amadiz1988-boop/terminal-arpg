@@ -134,7 +134,7 @@ export class TcpHubTransport {
       const id = this.resubQueue.values().next().value;
       this.resubQueue.delete(id);
       const entry = this.subscriptions.get(id);
-      if (!entry || entry.sent) continue;
+      if (!entry) continue;
       this.send(this.subscriptionLine(id, entry));
       this.inFlight.set(id, this.clock());
     }
@@ -293,7 +293,6 @@ export class TcpHubTransport {
     const socket = this.socket;
     this.socket = null;
     const wasConnected = this.connected;
-    if (wasConnected) this.settleBackoff();
     this.connected = false;
     try { socket?.destroy(); } catch {}
     if (wasConnected) this.emitState(false);

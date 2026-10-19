@@ -92,6 +92,18 @@ test('T-F166-2b: stableMs is configurable and defaults to 10 s', () => {
   assert.equal(h.cycle(1000), 500);
 });
 
+test('T-F166-2c: when nobody wants the hub any more (last unsubscribe or drop) the backoff starts over for the next session', () => {
+  for (const leave of [(t) => t.unsubscribe(7, 'page.a'), (t) => t.drop(7)]) {
+    const h = harness();
+    h.transport.start();
+    h.transport.subscribe(7, 'page.a');
+    for (let i = 0; i < 3; i += 1) h.cycle(100);
+    leave(h.transport);
+    h.transport.subscribe(8, 'page.b');
+    assert.equal(h.cycle(100), 500);
+  }
+});
+
 // Real TCP, scaled down (probe P03 with baseDelayMs 30, stableMs 1000): the fake Native accepts the node, answers every SUB with a
 // full and drops it 20 ms later. The seventh connect cannot come sooner than the sum of the smallest waits of the doubling backoff
 // (15 + 30 + 60 + 120 + 240 + 240 ms = 705 ms); the old relay got there in about 6 x (30 + 20) ms.
@@ -196,6 +208,9 @@ test('T-F166-3e: a character that leaves while queued is never sent; unsubscribi
   assert.equal(w.sent().has(299), false);
   assert.equal(w.sent().size, 257, 'the freed slot let the next queued character (257) go; 299 and 300 were skipped');
   assert.ok(w.sent().has(257));
+  w.transport.drop(2); // the hub moved on (TAKEN) before answering: its slot is free too
+  assert.equal(w.sent().size, 258);
+  assert.ok(w.sent().has(258));
 });
 
 test('T-F166-3f: a reconnect starts over; lines of the lost connection do not hold slots', () => {
