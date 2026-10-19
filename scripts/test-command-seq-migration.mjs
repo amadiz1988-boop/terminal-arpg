@@ -74,7 +74,7 @@ const slice = (start, end) => { const a = source.indexOf(start), b = source.inde
 const web = runInNewContext([
   slice('function escapeSql(', '\nasync function executeSql('),
   slice('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand('),
-  '({ buildAgentCommandInsertSql, agentCommandPayloadHash })',
+  '({ buildAgentCommandInsertSql })',
 ].join('\n'), { isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS: new Set(['chat_message']), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash });
 // G8L-211 W2/P-ASYNC-Q: a duplicate id (ROW_COUNT 0) pays one admission read (command-result-push readAdmission): the
 // view row plus payload_hash and the owner's account id; the caller refuses a foreign character, account or hash.
@@ -82,7 +82,7 @@ const replaySql = (commandId) => commandViewSql({ ids: [commandId], admission: t
 
 if (dryRun) {
   console.log(JSON.stringify({ dry_run: true, schema, user: testUser, setup: setupStatements('***'), cleanup: cleanupStatements,
-    refuse_if_exists: true, accept_sample: web.buildAgentCommandInsertSql('00000000-0000-4000-8000-000000000000', cid(1), 'equip_item', '{}', web.agentCommandPayloadHash('equip_item', cid(1), 7, '{}'), 7), replay_sql: replaySql('00000000-0000-4000-8000-000000000000'), rows: total, cid_min: cid(0), cid_max: Math.max(NO_STATE_CID, cid(1999)),
+    refuse_if_exists: true, accept_sample: web.buildAgentCommandInsertSql('00000000-0000-4000-8000-000000000000', cid(1), 'equip_item', '{}', fixtureHash('equip_item', cid(1), 7, '{}'), 7), replay_sql: replaySql('00000000-0000-4000-8000-000000000000'), rows: total, cid_min: cid(0), cid_max: Math.max(NO_STATE_CID, cid(1999)),
     cids: [cid(0), cid(1), cid(2), cid(3), cid(10), cid(1999), NO_STATE_CID] }));
   process.exit(0);
 }
@@ -152,7 +152,7 @@ const indexes = async (c) => (await c.query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_
 
 // One accept call, the way dashboard.mjs sends it: numeric mirror revision + hash computed by the caller, scalar ROW_COUNT back.
 async function accept(c, commandId, charId, action, payload, revision) {
-  const hash = web.agentCommandPayloadHash(action, charId, revision, payload);
+  const hash = fixtureHash(action, charId, revision, payload);
   const statement = web.buildAgentCommandInsertSql(commandId, charId, action, payload, hash, revision);
   const [results] = await c.query(statement);
   const sets = results.filter(Array.isArray);
@@ -293,7 +293,7 @@ async function acceptContract(c) {
   const again = await accept(c, id, charId, 'equip_item', payload, rev + 7);
   check(again.scalar === '0', 'accept: a resend of the same id is ROW_COUNT 0 (nothing inserted)', `scalar=${again.scalar}`);
   const stored = await replay(c, id, charId, accountId);
-  check(stored?.expected_revision === String(rev) && stored.payload_hash === first.hash && stored.payload_hash === web.agentCommandPayloadHash('equip_item', charId, Number(stored.expected_revision), payload),
+  check(stored?.expected_revision === String(rev) && stored.payload_hash === first.hash && stored.payload_hash === fixtureHash('equip_item', charId, Number(stored.expected_revision), payload),
     'accept: replay gives the ORIGINAL revision and hash; the Web recomputes the hash from the stored revision and it matches');
   const foreign = await accept(c, id, charId + 1, 'equip_item', payload, rev);
   check(foreign.scalar === '0', 'accept: another character reusing the id is ROW_COUNT 0 (primary key)', `scalar=${foreign.scalar}`);
@@ -310,7 +310,7 @@ async function acceptContract(c) {
   const literal = randomUUID();
   const v = await accept(c, literal, charId, 'equip_item', payload, 3);
   const lrow = await replay(c, literal, charId, accountId);
-  check(v.scalar === '1' && lrow?.expected_revision === '3' && lrow.payload_hash === web.agentCommandPayloadHash('equip_item', charId, 3, payload), 'accept: a numeric revision is stored as sent');
+  check(v.scalar === '1' && lrow?.expected_revision === '3' && lrow.payload_hash === fixtureHash('equip_item', charId, 3, payload), 'accept: a numeric revision is stored as sent');
 }
 
 // Part B: the real apply tool.

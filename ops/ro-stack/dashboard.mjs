@@ -4217,9 +4217,6 @@ function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadH
 }
 // Trusted server callers resolve the audit revision from the accepted push mirror, not from SQL.
 const STATE_REVISION = Symbol('push-mirror.revision');
-function agentCommandPayloadHash(action, charId, expectedRevision, payload) {
-  return createHash('sha256').update(`${action}\0${charId}\0${expectedRevision}\0${payload}`).digest('hex');
-}
 async function queueOwnershipCommand(
   account,
   charId,
@@ -4573,7 +4570,9 @@ async function queueOwnershipCommand(
     throw new HttpError(409, 'HUB_SAVE_REQUIRED', 0, '', 'refused');
   const payload = JSON.stringify(payloadObject);
   const requestIntent = activeRequestIntent(account, charId, commandId);
-  const payloadHash = requestIntent?.hash ?? agentCommandPayloadHash(action, charId, expectedRevision, payload);
+  const payloadHash = requestIntent?.hash ?? createHash('sha256')
+    .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
+    .digest('hex');
   if (isKafraAction(action) || isGachaAction(action)) {
     // A resend must get its stored result before the selection is judged against a world it already changed. G8L-211
     // P-ASYNC-Q: a first attempt carries a new UUID and cannot meet a stored copy, so only a marked resend (or a trusted
