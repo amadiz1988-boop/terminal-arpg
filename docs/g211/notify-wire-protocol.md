@@ -163,6 +163,17 @@ Metrics: transport `pings`, `silenceResets`.
 A connection whose socket is gone, whose write throws, or that has not drained for 30 s is closed by the server; the
 character's subscription is released with it (last viewer sends UNSUB immediately). All data/heartbeat/fallback writes share false/drain handling. TCP false means the current command was accepted: subsequent commands wait in a bounded, coalescing queue until drain, or controlled reconnect on overflow.
 
+### Drain recovery (I-60 hotfix, rules 7 and 10)
+`response.write()` returning false only means "the frame was taken, wait for drain" — it is not a loss. A frame is lost only when the
+viewer is congested and `write()` drops it, or when `hotFull` is skipped for a congested viewer; both set `viewer.lost`. On `drain`:
+- nothing lost: no full; only the combat held meanwhile is written (in order, as one gap past its limit, never a Native re-SUB);
+- lost: one full from the mirror (`reason:"drain"`), which clears `lost` (it is the baseline of everything dropped before it);
+- a full that by itself fills the socket buffer again counts `fullOverflows` (reset by any full that fits or any loss-free drain). From the 2nd
+  consecutive overflow with loss the next full waits `fullBackoffMs·2^(n−2)` (250 ms start, 30 s cap, +0–50% jitter; the viewer stays
+  congested meanwhile: writes are dropped and marked lost, no heartbeat, the 30 s close rule still applies), log `STATE_SSE_FULL_STORM cid= overflows= backoffMs=`,
+  `metrics.fullBackoffs`; at the 6th the connection is closed (`metrics.fullStormClosed`, log `... released`) and the page's gated reconnect (rule 10) takes over.
+  With the defaults the wait before release is about 3.8–5.6 s in total. The only timer is the per-viewer backoff (exists only while a viewer is stuck, `unref`, cleared on close); 0 SQL, no API read.
+
 ## Flags
 
 | Flag | Where | Default | Effect |
