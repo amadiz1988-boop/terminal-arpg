@@ -234,11 +234,16 @@ test('Q8 a ROW_COUNT that is neither 0 nor 1 never yields a memory view: the W2 
 
 test('Q9 the relay generation is checked again right before the INSERT: a new epoch is a refused 503 and no write', async () => {
   const db = memoryDb();
-  const h = qoc({ db, gated: ['equip_item'], rollout: rolloutStub({ allowed: true, reason: null }, () => { db.state.get(7).epoch = 'e2'; }) });
+  const h = qoc({ db });
+  // The relay re-synced (new epoch) between the mirror read at the top and the INSERT, e.g. during an await.
+  const first = h.relay.mirror;
+  let reads = 0;
+  h.relay.mirror = (cid) => { const m = first(cid); reads += 1; return reads === 1 ? m : { ...m, epoch: 'e2' }; };
   await assert.rejects(h.accept(account, equipBody({ expectedRevision: h.STATE_REVISION }), equipPayload),
     (error) => error.statusCode === 503 && error.message === 'agent_status_unavailable' && error.admission === 'refused');
   assert.equal(db.rows.size, 0);
   assert.equal(db.calls.length, 0);
+  assert.equal(h.spies.wakes, 0);
 });
 
 // ---- shared rollout gate (persistent-agent/rollout-gate.mjs)

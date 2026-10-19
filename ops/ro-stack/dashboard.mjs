@@ -37,8 +37,8 @@ import { createDashboardDatabase } from './dashboard-db.mjs';
 import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboard-background.mjs';
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
-import { createServerAgentStatQueue, parseStatPointReceipt, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
-import { createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
+import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
+import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
@@ -4262,8 +4262,9 @@ async function queueOwnershipCommand(
   const stateRevision = body.expectedRevision === STATE_REVISION;
   const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(charId) : null;
   const expectedRevision = stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
+  // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
   if (stateRevision && (!mirror || mirror.f?.rev == null))
-    throw new HttpError(503, 'agent_status_unavailable');
+    throw new HttpError(503, 'agent_status_unavailable', 0, '', 'refused');
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
     throw new HttpError(422, 'stale_revision', 0, '', 'refused');
   const commandId = String(body.commandId ?? randomUUID()).toLowerCase();
@@ -4590,20 +4591,31 @@ async function queueOwnershipCommand(
       catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE', 0, '', 'refused'); }
     }
   }
+  // G8L-211 P-ASYNC-Q: the mirror revision is only good for the relay generation it came from. Every await above is
+  // behind us, so check that generation once more; a new epoch is refused before anything is written.
+  if (stateRevision && (!stateSseBroker.relay?.healthy || stateSseBroker.relay.mirror(charId)?.epoch !== mirror.epoch))
+    throw new HttpError(503, 'agent_status_unavailable', 0, '', 'refused');
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
   const wasWatching = commandResultPush.has(charId, commandId);
   commandResultPush.register(charId, commandId, action);
   // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
-  let inserted;
-  try { inserted = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim() !== '0'; }
+  let affected;
+  try { affected = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim(); }
   catch (error) { commandResultPush.unregister(charId, commandId); throw error; }
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
-  if (inserted) {
+  if (affected !== '0') {
     stateSseBroker.expectWake(charId, commandId);
     notifyPersistentAgentCommand();
   }
+  // G8L-211 P-ASYNC-Q (design v3.2 §2.8): ROW_COUNT 1 means this request stored the row just now, so its first view is
+  // known without reading it back (QUEUED, same fields as the W2 view). Native moves it on through the result push,
+  // which only ever moves a command forward. ROW_COUNT 0 (a resend or an id collision) or anything unexpected pays
+  // the one W2 admission read below (DECISIONS「W2 冪等重送的 SQL 邊界」).
+  if (affected === '1')
+    return buildCommandView({ commandId, charId, action, expectedRevision, status: 'QUEUED', reasonCode: null,
+      resultingRevision: null, confirmedAt: null }, '');
   // The single read after the write returns the stored row and checks owner + request hash, so a
   // duplicate (affected rows 0) gets the original result and a foreign or different row is refused.
   let command;
@@ -7622,9 +7634,7 @@ async function queueItemAction(account, input) {
         item.inventoryIndex === target.inventoryIndex
       )
         throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused');
-      const charId = Number(account.characterId),
-        stateRow = await readAgentStateRow(charId);
-      if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+      const charId = Number(account.characterId);
       const inventoryGeneration = Number.isSafeInteger(
         Number(input.inventoryGeneration),
       )
@@ -7734,9 +7744,7 @@ async function queueItemAction(account, input) {
     // No OpenKore status export supplies the identity here.
     if (!Number.isInteger(item.inventoryIndex))
       throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused');
-    const charId = Number(account.characterId),
-      stateRow = await readAgentStateRow(charId);
-    if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+    const charId = Number(account.characterId);
     return await queueOwnershipCommand(
       account,
       charId,
@@ -9177,29 +9185,11 @@ async function savePlayerConfig(account, body) {
 }
 
 // SERVER_AGENT stat allocation: explicit player intent executed by rAthena's
-// native status-up path over persistent_agent_command. The browser supplies only
-// the stat name; the command revision is read from persistent_agent_state.
+// native status-up path over persistent_agent_command. G8L-211 P-ASYNC-Q: acceptance is the INSERT (202);
+// N-STAT orders and validates by the stat domain key, and the CONFIRMED result with its receipt
+// {stat,value,points,applied} reaches the page on the command push. The handler neither locks, reads nor waits.
 const queueServerAgentStatPoint = createServerAgentStatQueue({
-  HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand: readOwnershipCommand,
-  sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
-  // G8L-211 P-STAT-0: N-STAT admits a stat point by the stat domain key and leaves revision
-  // unchanged, so resultingRevision no longer says whether the export covers this command. The
-  // CONFIRMED receipt and the export time do: an export written after this confirm (same Native
-  // CURRENT_TIMESTAMP(3); a tie is unknown) whose stat is at least receipt.value includes it. The
-  // time also keeps an older export from before a not yet exported reset out. One PK read joins
-  // the receipt and the export; it runs only after CONFIRMED, never on admission. Old Native
-  // writes no receipt: omit the snapshot (SSE ACKs).
-  readConfirmedStatState: async (account, charId, command, stat) => {
-    if (!baseStats.has(stat) || !commandIdPattern.test(String(command?.commandId ?? ''))) return null;
-    const output = await sql(`SELECT l.str,l.agi,l.vit,l.\`int\`,l.dex,l.luk,l.status_point,ROUND(UNIX_TIMESTAMP(l.updated_at)*1000),IF(OCTET_LENGTH(c.result_json)<=256,HEX(c.result_json),'') FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id JOIN persistent_agent_live_character l ON l.char_id=c.char_id WHERE c.command_id='${escapeSql(command.commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} AND c.action='allocate_stat_point' AND c.command_status='CONFIRMED' AND l.updated_at>c.confirmed_at LIMIT 1;`);
-    if (!output) return null;
-    const fields = output.split('\t');
-    const [str, agi, vit, int, dex, luk, statusPoint, updatedAt] = fields.slice(0, 8).map(Number);
-    const receipt = parseStatPointReceipt(decodeHexText(fields[8]), stat, baseStats);
-    const exported = { str, agi, vit, int, dex, luk }[stat];
-    if (!receipt || !Number.isSafeInteger(exported) || exported < receipt.value) return null;
-    return statDomainState(charId, { str, agi, vit, int, dex, luk, statusPoint, updatedAt });
-  },
+  HttpError, baseStats, commandIdPattern, queueOwnershipCommand, STATE_REVISION,
 });
 
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
