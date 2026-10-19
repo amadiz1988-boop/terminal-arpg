@@ -4577,7 +4577,12 @@ async function queueOwnershipCommand(
     .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
     .digest('hex');
   if (isKafraAction(action) || isGachaAction(action)) {
-    const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+    // A resend must get its stored result before the selection is judged against a world it already changed. G8L-211
+    // P-ASYNC-Q: a first attempt carries a new UUID and cannot meet a stored copy, so only a marked resend (or a trusted
+    // server caller outside an HTTP request intent) pays this read (DECISIONS「W2 fix10 首次受理 2 句」: 移出熱路徑).
+    const existingHash = !requestIntent || requestIntent.resend
+      ? await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`)
+      : '';
     if (existingHash) {
       if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
       return getOwnershipCommandView(account, charId, commandId);
@@ -7948,9 +7953,8 @@ async function queueJobChangeAction(account, input) {
   // them through native navigation/dialog primitives. A SERVER_AGENT character
   // is never silently turned into an OpenKore worker, and an unreadable agent
   // status fails closed. OPENKORE-controlled characters keep the legacy path.
-  const controller = await readCharacterControllerStatus(account, charId, {
-    includeFarmTarget: false,
-  });
+  // G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL), like the stat and skill routes.
+  const controller = commandControllerStatus(account);
   if (controller.available && controller.controller === SERVER_AGENT_OWNER)
     return await queueServerAgentJobChange(account, {
       action,
@@ -7993,9 +7997,8 @@ async function queueJobChangeAction(account, input) {
 async function queueServerAgentJobChange(account, { action, job, choice, snapshot, commandId }) {
   const charId = Number(account.characterId);
   const academy = firstJobContent.academy;
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-  const expectedRevision = Number(stateRow.revision);
+  // G8L-211 P-ASYNC-Q: the audit revision comes from the push mirror inside queueOwnershipCommand (no state-row read).
+  const expectedRevision = STATE_REVISION;
   if (action === 'route') {
     const route = firstJobRoute(firstJobContent, job);
     // The real Web-create start maps are iz_int/iz_int01..04, but the academy is
@@ -12331,12 +12334,8 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      const npcCharId = Number(account.characterId);
-      const controllerStatus = await readCharacterControllerStatus(
-        account,
-        npcCharId,
-        { includeFarmTarget: false },
-      );
+      // G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL), like the stat and skill routes.
+      const controllerStatus = commandControllerStatus(account);
       if (
         controllerStatus.available &&
         controllerStatus.controller === SERVER_AGENT_OWNER

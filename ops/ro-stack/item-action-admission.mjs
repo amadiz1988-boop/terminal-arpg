@@ -75,7 +75,7 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
       entries.delete(body.commandId);
       if (!entries.size && characters.get(owner) === entries) characters.delete(owner);
     };
-    const intent = requestIntent(account, body, namespace);
+    const intent = requestIntent(account, body, namespace, { resend: options.resend === true });
     entry.promise = Promise.resolve().then(() => withRequestIntent(intent, async () => {
       // refuse(verdict) re-throws the thrown refusal / returns a stamped copy of the replied one; undefined = keep the site's own field.
       const judge = async (status, code, bodyOnly, refuse) => {

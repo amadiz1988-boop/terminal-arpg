@@ -70,6 +70,11 @@ function memoryDb({ charId = 7, accountId = 1, revision = 5, state = true, recei
         expectedRevision: Number(v[6]), status: 'QUEUED' });
       return '1';
     }
+    const pre = /^SELECT c\.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s\.char_id=c\.char_id WHERE c\.command_id='([0-9a-f-]{36})' AND c\.char_id=(\d+) AND s\.account_id=(\d+) LIMIT 1;$/.exec(statement);
+    if (pre) {
+      const r = db.rows.get(pre[1]);
+      return r && r.charId === Number(pre[2]) && db.accounts.get(r.charId) === Number(pre[3]) ? r.hash : '';
+    }
     const a = ADMISSION_READ.exec(statement);
     if (a) {
       const r = db.rows.get(a[1]);
@@ -98,12 +103,15 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
     HttpError, createHash, randomUUID, Number, String, JSON, Set, Map, Object, Symbol, structuredClone,
     stateSseBroker: broker, commandResultPush: push, activeRequestIntent, buildCommandView,
     farmOperations: { assertCurrent() {}, recordActivation() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
-    ownershipActions: new Set(['equip_item', 'unequip_item', 'use_item', 'allocate_stat_point', 'world_map_teleport', 'service_job_change', ...gated, ...receiptActions]),
+    ownershipActions: new Set(['service_storage_deposit', 'equip_item', 'unequip_item', 'use_item', 'allocate_stat_point', 'world_map_teleport', 'service_job_change', ...gated, ...receiptActions]),
     rolloutGatedActions: new Set(['world_map_teleport', ...gated]), runtimeMode: 'production', nativeSupplyPolicyCommandEnabled: false,
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-    isKafraAction: () => false, isGachaAction: () => false, sql: db.sql, escapeSql: (text) => String(text).replaceAll("'", "''"),
+    isKafraAction: (a) => a === 'service_storage_deposit', isGachaAction: () => false, sql: db.sql,
+    normalizeKafraPayload: (body) => ({ npcName: 'Kafra', targetMap: 'g8l_hub', itemId: Number(body.itemId), quantity: Number(body.quantity) }),
+    readKafraSnapshot: async () => { spies.kafraReads = (spies.kafraReads ?? 0) + 1; return {}; },
+    validateKafraSelection: () => { if (spies.kafraStale) throw new Error('stale'); }, escapeSql: (text) => String(text).replaceAll("'", "''"),
     worldTree: { ownsAction: (action) => receiptActions.includes(action), actions: receiptActions },
-    getOwnershipCommandView: async () => { spies.views += 1; throw new Error('a fresh accept must not read the command view'); },
+    getOwnershipCommandView: async (_a, _c, id) => { spies.views += 1; return db.view(id); },
     readAgentStateRow: async () => { throw new Error('acceptance must not read the state row'); },
     recordRolloutEvent: async (_sql, event) => { db.events.push(event); },
     notifyPersistentAgentCommand: () => { spies.wakes += 1; },
@@ -115,8 +123,8 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
     '({queueOwnershipCommand, STATE_REVISION: typeof STATE_REVISION === "undefined" ? undefined : STATE_REVISION})',
   ].join('\n'), context);
   // Run as an HTTP command route does: inside the request intent (W2 payload hash = the HTTP body).
-  const accept = (account, body, resolved, httpBody = { ...resolved, commandId: body.commandId, action: body.action }) =>
-    withRequestIntent(requestIntent(account, httpBody, '/api/item-action'), () => api.queueOwnershipCommand(account, 7, body, resolved));
+  const accept = (account, body, resolved, httpBody = { ...resolved, commandId: body.commandId, action: body.action }, { resend = false } = {}) =>
+    withRequestIntent(requestIntent(account, httpBody, '/api/item-action', { resend }), () => api.queueOwnershipCommand(account, 7, body, resolved));
   return { db, spies, rollout, push, relay, accept, ...api };
 }
 const account = { accountId: 1, characterId: 7 };
@@ -244,6 +252,23 @@ test('Q9 the relay generation is checked again right before the INSERT: a new ep
   assert.equal(db.rows.size, 0);
   assert.equal(db.calls.length, 0);
   assert.equal(h.spies.wakes, 0);
+});
+
+test('Q10 Kafra first attempt: no replay pre-read, 1 SQL call; a marked resend reads the stored hash first and gets the stored row', async () => {
+  const h = qoc();
+  const body = { action: 'service_storage_deposit', commandId: randomUUID(), expectedRevision: 5, itemId: 501, quantity: 2 };
+  const first = await h.accept(account, body, undefined, { ...body });
+  assert.equal(h.db.calls.length, 1, h.db.calls.join('\n'));
+  assert.equal(first.status, 'QUEUED');
+  // The world moved (the deposit ran): a resend must not be judged against the new snapshot.
+  h.spies.kafraStale = true;
+  Object.assign(h.db.rows.get(body.commandId), { status: 'CONFIRMED', resultingRevision: 6 });
+  const calls = h.db.calls.length;
+  const again = await withRequestIntent(requestIntent(account, { ...body }, '/api/item-action', { resend: true }),
+    () => h.queueOwnershipCommand(account, 7, { ...body }));
+  assert.match(h.db.calls[calls], /^SELECT c\.payload_hash FROM persistent_agent_command/);
+  assert.equal(again.status, 'CONFIRMED');
+  assert.equal(h.db.rows.size, 1);
 });
 
 // ---- shared rollout gate (persistent-agent/rollout-gate.mjs)
@@ -428,6 +453,33 @@ test('A4 the status-point and skill-point routes read the controller from the Na
     assert.doesNotMatch(block, /readCharacterControllerStatus\(/, route);
     assert.match(block, /commandControllerStatus\(/, route);
   }
+});
+
+test('A6 job-change dialog and resume route from the Native mirror and take the mirror revision: no controller or state-row SQL', async () => {
+  const STATE = Symbol('state revision');
+  const bodies = [];
+  const forbidden = (name) => async () => { throw new Error(`${name} must not run on acceptance`); };
+  const run = runInNewContext(`${fn('queueJobChangeAction')}\n${fn('queueServerAgentJobChange')}\nqueueJobChangeAction`, {
+    HttpError, Number, String, Error, STATE_REVISION: STATE, SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production',
+    instanceId: () => 'x', currentCharacterLiveSnapshot: async () => ({ map: 'iz_ac01' }),
+    commandControllerStatus: () => ({ available: true, controller: 'SERVER_AGENT', source: 'mirror' }),
+    readCharacterControllerStatus: forbidden('readCharacterControllerStatus'), readAgentStateRow: forbidden('readAgentStateRow'),
+    firstJobContent: { academy: { npcName: 'Academy', map: 'iz_ac01' } },
+    queueOwnershipCommand: async (_a, _c, body) => { bodies.push(body); return { commandId: body.commandId, status: 'QUEUED' }; },
+  });
+  for (const input of [{ action: 'next' }, { action: 'select', choice: 2 }, { action: 'close' }]) {
+    await run(account, { ...input, commandId: randomUUID() });
+  }
+  assert.ok(bodies.length >= 3, 'every dialog step queued a command');
+  for (const body of bodies) assert.equal(body.expectedRevision, STATE);
+});
+
+test('A7 the npc-dialog POST route reads the controller from the Native mirror, not readCharacterControllerStatus', () => {
+  const start = source.indexOf("url.pathname === '/api/npc-dialog' && request.method === 'POST'");
+  assert.ok(start > 0);
+  const block = source.slice(start, source.indexOf("\n    if (url.pathname === '", start + 10));
+  assert.doesNotMatch(block, /readCharacterControllerStatus\(/);
+  assert.match(block, /commandControllerStatus\(/);
 });
 
 test('A5 controller is memory-only and unavailable for a missing or disconnected mirror', async () => {
