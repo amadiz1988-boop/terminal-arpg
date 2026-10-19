@@ -246,6 +246,10 @@ test('S2: the current list must carry the exact position format, whatever the ba
 // The metadata (site/removeIn/why) of the original 54 rows is pinned by the static suite. Here only the position text is
 // pinned, keyed by the site: sha256(JSON.stringify([site, at])) for the 53 rows that remain. A row may be deleted, never
 // re-pointed at another call of the same text. Regenerate only with the reviewer's approval of the changed position.
+// 2026-10-20 sync with main (W2 897a5f4f4): 8 pins were replaced by the same call's new argument text / branch path (W2 changed the code
+// around it: commandId ?? requestId arguments, `{ requestId }`, a try around ensureIdleFarmSupplyPolicy, the settleStop loop condition,
+// readOwnershipCommand), and 1 pin was added for the approved dated exception I-59 (queueManualRainbowIntentPrepared awaitLiveRevision
+// `(charId,current.revision)`, P-ASYNC-Q, deadline 2026-11-15). Moves are listed in sync-main/REPORT.md.
 const MIGRATED_POSITION_PINS = Object.freeze([
   '04c651046d46b6c03548ab252319596c76d5fab16830cdb1e2d4ab3859191dee',
   '0ac49b30b63f5d99b4fcfd77ee0ed9acf73fd1f04827957b3c9114ed93e3d7b6',
@@ -260,29 +264,28 @@ const MIGRATED_POSITION_PINS = Object.freeze([
   '2c3c8b43a41406a99cfb3984b3c3072fdb27132d157563d048f8506fd94b0202',
   '3134f124d7c6805c38090ecba8716e6207b8d023c60ee39b10a7cf2a8e223ee1',
   '315dad8a856fc0bb199d2e958c329e963cd4cba39a64bdbf8894f9a028cbd3cf',
+  '371c451fd8a14483b1ff145470e603ed33d93ed2336d43cff8f33c28453b03cb',
   '3a6433b060e85a9b31c465deb2425ee22fbcc1c2ccb445431ff47d237d67f060',
   '3d383e74f23a5c3472d7ca1d7ed4c04cde3592e515b14d8de21579ff74d657fd',
-  '3f5f2c213a2dee3e534da1f1dfeac1bdd0e3ea70bc5437388d14ca36ac86fd0c',
   '4078beaf4e63bd4f809888d46a48aff3c41c2c8cf5390145515b226469a70841',
   '476f6219d50a7df525167d15b6ef5ea452b2e85da9c716802fee069365394b17',
   '49a9abc9c35361d73574af3f2ce4d7b30ab0966a27b7fb6f5edc4fefb876a91f',
-  '57501329ccfe4d505d1c170f50ecffa20e24b722eb71bd7bcd1fcb4721a954a8',
   '579cceccfaf3da5e76578bec0801b22dadb1a070f7ea8a9e55da009543551d3a',
   '5c4149de529bd6ac51deb18a1d5ff7c5092342e5eff0f2b3447b25751a6d3509',
   '6679c30d2276fba614e8eb54a043a512d286b7f745207195e7a6951f6531ce98',
-  '729149412290b6940736d61c26f583ecf8db92c1374c07f8841c751f8201b110',
+  '6b2ffcb87e21b41407ccee0acf5c5d9bfb6de7fa08641194df7f657acecd41a3',
   '7702e3a86fa9470d73cc76283081de6bc8b5bcaedea2f58af7a1bfa71d6e6987',
   '77c69f11d3b5cc223426a092fb07f26bfaa72107c5c4c13990716497d66f270a',
+  '78ffbd953cc1017b1ec3881a4cbecb6fc502f304e7d2bd15de010d472af26328',
   '7c52ac60ca75379248c83da17c81fc837bce850ac3fbe3cc58f8608f776c3cd2',
-  '7f8ecc36ad139cd9bc7c6ca80eba083287f75113d801044bbb958725cf29b123',
+  '7d8575e142c287dccdd225c4543496a7673814e22075934d414c405103d8b489',
+  '81bb7b1702dee99cc21fe4dbfe9bc6abf59ab66d457f11d94d263933f4d71100',
   '84f28919a2d36d92b89a5005a658ba0e2d7619eab9ff2bfba4f384bc036e9543',
-  '8513bc55af1cbd902db854f0090766c4c09f1fd1379609f6894f77feaeb3e36c',
+  '892c70e90d3e513969f2e9a2ee70e07fb35a2c0dbafa8847e5c6380a1659779b',
   '893913df6940cae4761f74ad0d04e128c801e29f0e523191b98bf15b87707d34',
   '8d53fdd3a01552c1afbf4238b83e2edfd724e289829c1f3c2a34f3f8067f4ab5',
   '8e36ade9752ac0e2301fee2685873dec756782dea7483dda80d552917cceca5d',
-  '956d90e1912f94cd271e23822aea28919131fd337f12fbcd3adcdc494027de88',
   '9aa4b4e6285eddfb25998d75ab59960d788e2a3b82c017746dadac569f65e1ef',
-  '9b71bb946995af583fdac768900966294915a140ed2047c1c980f3235264fa62',
   'b3c1881c62b36fd3b824d63bfdb242f75c3ac0cd63e9e0cd8c1d2c03b56bbb2d',
   'b9129d7fe79ee7bf7e7526146715c5c57e3442c3aa9b82909fe35a0203b1cbb5',
   'b93ee6b9a01282d59cc02e2ef511292e6fb6cf49f78bf223d1646f850194d778',
@@ -291,19 +294,21 @@ const MIGRATED_POSITION_PINS = Object.freeze([
   'c306377ab831e77fcfa44cdeedd0696dc919cd7e462df985e7c6895329859392',
   'c5a6864950350e4277f3e4f1309eed3d8a0a65e8eedcc84eaf3a0d48f2a99079',
   'cdb31ab576f706e1a3441533c2a76743688af4dcb88cb3035d0bd5b952d35628',
+  'd0718368929f718d08d79d281bda8c8e1ca9763065f6932c0e51f56eadaf4d73',
   'd4a6a9784b1d0c430790d9c150d60c4ea38aecfb8063b8ab7f76a4855a0dd637',
   'dce95da356e1ffa852b4a56d03cfddae3ddd58f8fc9e753e2770728e05428e6a',
+  'ddd1ad1657db6e4105af06095b6399a331797351ec55e7e1cfd0d84aeaff97f2',
   'e0d2e614b48f5f00f57ccb6f5b1eeb3b052f6e12e614260b52bdf591da82b723',
-  'e38f578f480372db0d881caf4bdb22c2270c00452a1d4fc70db748a7e8bc42de',
   'e8685ecb59ebc0b2a1485bbd2b6ed83c9f5e2e7c369d6e128b3b849018b6c077',
   'e92955fe2cc7754134f70c09205a20454f917352126c5ebdf8df8823f7f76575',
   'ea18e26347467cb0abf0bfe9eadabc7dc0a9ef99671084911ecbca03c7dd244c',
+  'f0f050d6d7e25225606e039326667c8d586cab869a055b43249780d78cc1c29b',
   'f226fc3c80e01e08ce7887aa5d1793b9f53cbaafda32dde9ed396be095c20d8d',
   'fb295d96b34afef152c5803776d2ac45693086516f3e96b287bf5ea2abf1d952',
 ]);
 test('S3: every allowlist row keeps its pinned migrated position (delete only, never re-point)', () => {
-  assert.equal(MIGRATED_POSITION_PINS.length, 53);
-  assert.equal(new Set(MIGRATED_POSITION_PINS).size, 53, 'pins are distinct (site+position is one call)');
+  assert.equal(MIGRATED_POSITION_PINS.length, 54);
+  assert.equal(new Set(MIGRATED_POSITION_PINS).size, 54, 'pins are distinct (site+position is one call)');
   const left = new Set(MIGRATED_POSITION_PINS);
   const foreign = [];
   for (const row of allowlist().entries) {

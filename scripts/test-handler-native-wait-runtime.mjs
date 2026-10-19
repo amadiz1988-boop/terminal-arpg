@@ -65,6 +65,7 @@ function dashboardBindings(extra = {}) {
   return {
     ...diagnostics(),
     getOwnershipCommand: async () => terminal,
+    readOwnershipCommand: async () => terminal, // main (W2) reads commands through readOwnershipCommand
     sleep: () => { throw Error('fixture must not sleep'); },
     persistentAgentResultWake: null,
     waitForCommandResult,
@@ -412,6 +413,7 @@ function resetChain(sourceTransform = text => text, wrapperTransform = text => t
     refuseWhileSupplying() {},
     withStatCommandLock: (_id, work) => work(),
     getOwnershipCommand: async () => receipt,
+    readOwnershipCommand: async () => receipt,
     pushReadModel: { reset: () => ({ available: true }) },
     ...extra,
   });
@@ -548,4 +550,67 @@ test('runtime is a production dependency-free module; package/CI run both layers
   assert.match(pkg.scripts['test:handler-native-wait'] ?? '', /test-handler-native-wait-runtime\.mjs/);
   const ci = read('.github/workflows/ci.yml');
   assert.match(ci, /test-handler-native-wait-runtime\.mjs|npm run test:handler-native-wait/);
+});
+
+// ---- sync main (2026-10-20, DECISIONS 2026-10-19 row 1 `commandResultPush`) ----
+// W2's admission read (command-result-push.mjs readAdmission) registers a hint listener on the result-wake receiver for the length of ONE
+// SELECT: it only sets a flag, nothing awaits it. The receiver's `listen` is a runtime tripwire for hand-made Native waits, so it used to
+// reject every command admission that ran inside an HTTP request (production: one error log per command). The real Dashboard wiring now hands
+// the factory only that hint listener, behind an exact internal permit (no allowlist row, no exception).
+function extractVariable(path, name, bindings) {
+  const text = read(path);
+  const ast = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const statement = ast.statements.find(node => ts.isVariableStatement(node)
+    && node.declarationList.declarations.some(declaration => ts.isIdentifier(declaration.name) && declaration.name.text === name));
+  assert.ok(statement, `real statement ${path}#${name} exists`);
+  const start = statement.getStart(ast);
+  const line = ast.getLineAndCharacterOfPosition(start).line;
+  return vm.compileFunction(`${text.slice(start, statement.end)}\nreturn ${name};`, Object.keys(bindings), {
+    filename: fileURLToPath(new URL(path, ROOT)), lineOffset: line,
+  })(...Object.values(bindings));
+}
+async function realCommandResultPush(receiver) {
+  const { createCommandResultPush } = await import('../ops/ro-stack/command-result-push.mjs');
+  class HttpError extends Error {}
+  return extractVariable('ops/ro-stack/dashboard.mjs', 'commandResultPush', {
+    ...diagnostics(), createCommandResultPush, HttpError,
+    sql: async () => '', stateSseBroker: { settings: { commandSource: 'web' }, byCharacter: new Map() },
+    persistentAgentResultWake: receiver, STATIC_RECEIPT_ACTIONS: [], worldTree: { actions: [] }, farmOperations: { settleActivation() {} },
+  });
+}
+const ADMISSION_ID = '11111111-1111-4111-8111-111111111111';
+test('real Dashboard wiring: the admission read inside an HTTP request registers its hint listener without a violation (test and production mode)', async () => {
+  const receiver = createCommandResultWakeReceiver(0);
+  try {
+    const push = await realCommandResultPush(receiver);
+    const seen = [];
+    assert.equal(await run(() => push.readAdmission({ accountId: 1 }, 5, ADMISSION_ID, 'hash')), null);
+    assert.equal(await run(() => push.readAdmission({ accountId: 1 }, 5, ADMISSION_ID, 'hash'), { mode: 'production', onViolation: event => seen.push(event) }), null);
+    assert.deepEqual(seen, [], 'production logs nothing for a normal command admission');
+  } finally { receiver.close(); }
+});
+test('real Dashboard wiring: the hint permit is one use and one call; a hand-made listen in the same request is still a violation', async () => {
+  const receiver = createCommandResultWakeReceiver(0);
+  try {
+    const push = await realCommandResultPush(receiver);
+    await expectViolation(() => run(async () => { await push.readAdmission({ accountId: 1 }, 5, ADMISSION_ID, 'hash'); receiver.listen(() => {}); }));
+    await expectViolation(() => run(async () => { receiver.listen(() => {}); }));
+    await expectViolation(() => run(() => new Promise(resolve => { receiver.listen(resolve); })));
+  } finally { receiver.close(); }
+});
+test('real Dashboard wiring: the factory is handed the hint listener only, never the receiver (subscribe().wait stays out of reach)', async () => {
+  const receiver = createCommandResultWakeReceiver(0);
+  let handed;
+  try {
+    const { createCommandResultPush } = await import('../ops/ro-stack/command-result-push.mjs');
+    class HttpError extends Error {}
+    extractVariable('ops/ro-stack/dashboard.mjs', 'commandResultPush', {
+      ...diagnostics(), createCommandResultPush: options => { handed = options.resultWake; return createCommandResultPush(options); }, HttpError,
+      sql: async () => '', stateSseBroker: { settings: { commandSource: 'web' }, byCharacter: new Map() },
+      persistentAgentResultWake: receiver, STATIC_RECEIPT_ACTIONS: [], worldTree: { actions: [] }, farmOperations: { settleActivation() {} },
+    });
+    assert.deepEqual(Object.keys(handed), ['listen']);
+    assert.equal(typeof handed.listen, 'function');
+    assert.notEqual(handed, receiver);
+  } finally { receiver.close(); }
 });

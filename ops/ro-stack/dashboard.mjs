@@ -1685,7 +1685,10 @@ for (const action of worldTree.actions) { ownershipActions.add(action); rolloutG
 for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.add(action); // G8L-239: social_emotion via submitEmotion.
 // G8L-211 W2-A: Web-side command result push until Native sends command frames (指令結果推送合約 v0.4 §7). A result
 // wake reads only the in-flight ids of a watched character (never on a timer); works for PA_RESULT_V1 and V2.
-const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker, resultWake: persistentAgentResultWake,
+const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
+  // The admission read only needs a hint flag for the length of one SELECT, never a wait: hand over `listen` alone (not the receiver, whose
+  // subscribe().wait is a Native wait) behind an exact internal permit, so the runtime tripwire on listen stays armed for everything else.
+  resultWake: { listen: (callback) => withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen", "", "commandResultWake.listen", () => persistentAgentResultWake.listen(callback)) },
   conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict'),
   receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions],
   // W2 fix16/fix20: a start_farm that reached a terminal result is no longer "accepted but not yet effective": manual travel's

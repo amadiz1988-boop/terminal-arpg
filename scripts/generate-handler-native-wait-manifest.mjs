@@ -21,6 +21,10 @@ const INTERNAL = new Map([
   ['runtime-internal:awaitLiveRevision->PaNotifyRelay.onEvent', {
     path: 'ops/ro-stack/persistent-agent/await-live-revision.mjs', expression: 'relay.onEvent', targetKind: 'PaNotifyRelay.onEvent',
   }],
+  // W2 command admission: a hint flag for the length of one SELECT, never awaited (DECISIONS 2026-10-19 row 1).
+  ['ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen', {
+    path: 'ops/ro-stack/dashboard.mjs', expression: 'persistentAgentResultWake.listen', targetKind: 'commandResultWake.listen',
+  }],
 ]);
 const TARGETS = Object.freeze({ 'awaitLiveRevisionOnRelay': 'awaitLiveRevisionOnRelay',
   'transport.request': 'transport.request', 'transport.submit': 'transport.submit',

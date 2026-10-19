@@ -106,7 +106,13 @@ test('generator pins only entry owners while still recognizing every legacy regi
   assert.deepEqual(data.files.filter(file => file.entries.length === 0).map(file => file.path), []);
   const allowlist = JSON.parse(read('scripts/handler-native-wait-allowlist.json')).entries;
   const entries = data.files.flatMap(file => file.entries);
-  assert.equal(entries.length, allowlist.length + 2, 'shrinking allowlist plus precisely two internal bridges');
+  assert.equal(entries.length, allowlist.length + 3, 'shrinking allowlist plus precisely three internal bridges');
+  // The two seed-internal bridges, and (2026-10-20 sync with main) the W2 admission hint listener: a flag for one SELECT, never awaited.
+  assert.deepEqual(entries.filter(entry => !allowlist.some(row => row.site === entry.site && row.at === entry.at)).map(entry => entry.site).sort(), [
+    'ops/ro-stack/dashboard.mjs::commandResultPush::call:persistentAgentResultWake.listen',
+    'runtime-internal:awaitLiveRevision->PaNotifyRelay.onEvent',
+    'runtime-internal:waitForCommandResult->commandResultWake.wait',
+  ]);
   for (const row of allowlist) {
     assert.equal(entries.filter(entry => entry.site === row.site && entry.at === row.at).length, 1, row.site);
   }

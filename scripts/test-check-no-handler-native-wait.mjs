@@ -822,3 +822,56 @@ test('I-59: the clock can only be moved forward from the command line, and CI ne
   assert.doesNotMatch(ci, /--today/);
   assert.doesNotMatch(read('../package.json'), /--today/);
 });
+
+// ---- sync main (2026-10-20, DECISIONS 2026-10-19 row 1 `commandResultPush`): a holder injected into a factory is not a wait ----
+// W2's createCommandResultPush(...) is wired once at start-up and receives the whole result-wake receiver, but its handler-reachable code
+// only ever calls `.listen` on it. The receiver HAS a waiting member (`subscribe`), and the factory is handler-reachable, so the guard used
+// to report a `pass` row for the injection. An injected holder is a row only when the factory can reach one of its waiting members (or
+// lets the holder escape); a factory that never touches the waiting members is not "waiting for Native" and needs no row, no exception.
+const FACTORY = 'ops/ro-stack/fixture-factory.mjs';
+const HOLDER_TOP = "import { makeRoute } from './fixture-factory.mjs';\nconst wake = createCommandResultWakeReceiver();\nconst route = makeRoute({ wake, tag: 1 });";
+const holderSites = factoryText => unexpectedSites(fixture({ top: HOLDER_TOP, body: '  await route.admit(name);', extra: { [FACTORY]: factoryText } }));
+const PASS_ROW = /pass:makeRoute#0$/;
+test('holder injection: a factory that only calls .listen on the injected receiver is no row (destructured, deps.member, destructured member)', () => {
+  assert.ok(guard);
+  const only = {
+    'destructured parameter': 'export function makeRoute({ wake, tag }) { return { async admit(id) { const off = wake?.listen(() => {}); try { await Promise.resolve(id); } finally { off?.(); } } }; }',
+    'deps.member': 'export function makeRoute(deps) { return { async admit(id) { const off = deps.wake.listen(() => {}); off(); return id; } }; }',
+    'member destructured at the use': 'export function makeRoute({ wake }) { return { async admit(id) { const { listen } = wake; listen(() => {}); return id; } }; }',
+    'default value': 'export function makeRoute({ wake = null }) { return { async admit(id) { wake?.listen(() => {}); return id; } }; }',
+  };
+  for (const [label, text] of Object.entries(only)) assert.deepEqual(holderSites(text), [], label);
+});
+test('holder injection controls: reaching a waiting member, or letting the receiver escape, keeps the row', () => {
+  assert.ok(guard);
+  const kept = {
+    'subscribe().wait called': 'export function makeRoute({ wake }) { return { async admit(id) { return wake.subscribe(1).wait(5); } }; }',
+    'waiting member read into a variable': 'export function makeRoute({ wake }) { return { admit(id) { const s = wake.subscribe; return s; } }; }',
+    'receiver handed to an opaque callee': 'export function makeRoute({ wake }) { return { admit(id) { return sinkOf(id).take(wake); } }; }\nfunction sinkOf(id) { return globalThis[id]; }',
+    'receiver stored': 'export function makeRoute({ wake }) { const held = { wake }; return { admit(id) { return held.wake; } }; }',
+    'receiver returned': 'export function makeRoute({ wake }) { return { admit(id) { return wake; } }; }',
+    'spread': 'export function makeRoute({ wake }) { return { admit(id) { return { ...wake }; } }; }',
+    'rest of the injected object': 'export function makeRoute({ tag, ...rest }) { return { admit(id) { return rest.wake.subscribe(1).wait(1); } }; }',
+    'computed member': 'export function makeRoute({ wake }) { return { admit(id) { return wake[id](1); } }; }',
+    'deps handed on whole': 'export function makeRoute(deps) { return { admit(id) { return keep(deps); } }; }\nfunction keep(d) { return d.wake.subscribe(1).wait(1); }',
+  };
+  for (const [label, text] of Object.entries(kept)) {
+    const sites = holderSites(text);
+    assert.ok(sites.length > 0, `${label}: expected a row, got none`);
+  }
+  assert.ok(holderSites(kept['waiting member read into a variable']).some(site => PASS_ROW.test(site)), 'the injection itself stays the row');
+  assert.ok(holderSites(kept['receiver returned']).some(site => PASS_ROW.test(site)));
+});
+test('holder injection: a function-valued injection (the wait itself) keeps its row whatever the factory does with it', () => {
+  assert.ok(guard);
+  const sites = unexpectedSites(fixture({ top: "import { handleRescue } from './fixture-helper.mjs';", body: '  await handleRescue({ go: waitForCommandResult });',
+    extra: RESCUE_HELPER('return deps.other;') }));
+  assert.ok(sites.some(site => /handle::pass:handleRescue#0$/.test(site)), sites.join('\n'));
+});
+test('holder injection: the real tree has no row for createCommandResultPush and still has the three function-valued injections', () => {
+  assert.ok(guard);
+  const sites = analyze(tree()).sites.map(site => site.site);
+  assert.ok(!sites.some(site => /createCommandResultPush/.test(site)), sites.filter(site => /createCommandResultPush/.test(site)).join('\n'));
+  for (const injected of ['createAdminRescueRoute#0', 'createCrSupplyConfigTestRoute#0', 'createServerAgentStatQueue#0'])
+    assert.ok(sites.some(site => site.endsWith(`pass:${injected}`)), injected);
+});
