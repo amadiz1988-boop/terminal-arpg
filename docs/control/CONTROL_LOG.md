@@ -1,3 +1,7 @@
+## 2026-10-19 21:40:24 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #287 @ abcd48318337308975ceb3cef31ae2c78e6f00c7
+
+P-GACHA-PUSH 網頁端：收到 Native service/GACHA 提示才重讀重畫，無輪詢。審查 review1（0 major，4 minor 已補）；同步 main 只解 package.json；本機 CI 全綠；整合預演 r8 轉蛋頁 10/10。Native #87 已合併。尚未部署。
+
 ## 2026-10-19 20:19:44 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #272 MERGED → 8b755ee74012d51fc06ba6d895bb20fc67e72cf8
 
 head 61bca49a5a0757522f3e9e494bfd13ceaf4902ad（--match-head-commit）。
