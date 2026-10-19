@@ -21,7 +21,7 @@ test('controller admission rejects an unhealthy relay even if an old mirror rema
   assert.equal(reads, 0);
 });
 test('fresh SQL takes a numeric memory revision, not an INSERT SELECT of state', () => {
-  const run = runInNewContext([fn('buildAgentCommandInsertSql'), fn('buildAgentCommandAcceptSql'), 'buildAgentCommandAcceptSql'].join('\n'), {
+  const run = runInNewContext([fn('buildAgentCommandInsertSql'), 'buildAgentCommandInsertSql'].join('\n'), {
     STATE_REVISION: Symbol(), escapeSql: String, isKafraAction: () => false, isGachaAction: () => false,
     CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {},
   });

@@ -20,8 +20,8 @@ class HttpError extends Error {
 
 test('fresh acceptance must not read the command table after INSERT', () => {
   const build = runInNewContext([
-    fn('buildAgentCommandInsertSql'), fn('buildAgentCommandAcceptSql'),
-    'buildAgentCommandAcceptSql',
+    fn('buildAgentCommandInsertSql'),
+    'buildAgentCommandInsertSql',
   ].join('\n'), {
     STATE_REVISION: Symbol('state revision'), escapeSql: String,
     isKafraAction: () => false, isGachaAction: () => false,
