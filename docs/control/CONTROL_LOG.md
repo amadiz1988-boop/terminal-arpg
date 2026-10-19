@@ -1,3 +1,7 @@
+## 2026-10-19 20:02:46 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #286 @ 4940071d3988484d4876c9418f812a0a38603215
+
+安全網誤報修正（方案 B）：可疑時下一輪複核，0 額外 SQL，真不一致仍報。審查 review1 PASS；整合預演 r8：SAFETY_MISS 12 輪全 0。尚未部署。
+
 ## 2026-10-19 20:02:38 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #87 MERGED → 320b2305713891e797757f47b3f0e69115674a63
 
 head 8a2886e0644f0e71b7e02058a2482355513d3752（--match-head-commit）。
