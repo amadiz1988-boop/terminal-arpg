@@ -17,6 +17,14 @@ const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 export const validCommandFrame = (event, cid) => event.v === 1 && isObject(event.command) && event.command.charId === cid &&
   COMMAND_ID.test(event.command.commandId ?? '') && COMMAND_STATUSES.has(event.command.status) && Buffer.byteLength(JSON.stringify(event)) <= 4096;
 
+// G8L-211 P-GACHA-PUSH: Native N1 hint "a gacha snapshot was written". Exactly these fields, nothing larger (no snapshot body: the
+// page reads /api/gacha itself and cross-checks it). rev/gen/ts are non-negative integers, lost (hints Native could not send) a
+// positive one. Anything else is dropped and counted.
+const GACHA_HINT_KEYS = new Set(['v', 't', 'cid', 'epoch', 'serviceKind', 'rev', 'gen', 'ts', 'lost']);
+const uint = (n) => Number.isSafeInteger(n) && n >= 0;
+export const validGachaHint = (event) => Object.keys(event).every((key) => GACHA_HINT_KEYS.has(key)) &&
+  uint(event.rev) && uint(event.gen) && uint(event.ts) && (event.lost === undefined || (Number.isSafeInteger(event.lost) && event.lost >= 1));
+
 // Inventory d contains changed slots, each the whole slot (Native item_json: i/id/n always, other fields absent = 0),
 // so a slot replaces the mirrored one; other objects merge one level and scalars/arrays replace.
 export function mergeFields(base, patch) {
@@ -291,7 +299,7 @@ export class PaNotifyRelay {
     this.releasedPositions = new Map(); // characterId -> { map, rev, at }
     this.listeners = new Set();
     this.healthy = false;
-    this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0, droppedCommands: 0, commandEvents: 0 };
+    this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0, droppedCommands: 0, commandEvents: 0, gachaHints: 0 };
     this.setCommandSource(commandSource);
     transport.onEvent((event) => this.handle(event));
     transport.onState((up) => this.hubState(up));
@@ -467,6 +475,10 @@ export class PaNotifyRelay {
     // advance the full/delta sequence. No DB projection is fetched for them.
     if (channel && event.v === 1 && ['position', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary', 'reset'].includes(event.t)) {
       if (channel.awaitingFull || channel.gone || event.epoch !== channel.epoch) { this.metrics.dropped += 1; return; }
+      if (event.t === 'service' && event.serviceKind === 'GACHA') {
+        if (!validGachaHint(event)) { this.metrics.dropped += 1; return; }
+        this.metrics.gachaHints += 1;
+      }
       if (event.t === 'position' && (!Number.isFinite(event.x) || !Number.isFinite(event.y) || !Number.isFinite(event.sentAt) || typeof event.map !== 'string')) { this.metrics.dropped += 1; return; }
       this.emit({ ...event, type: event.t, cid: channel.cid });
       return;
