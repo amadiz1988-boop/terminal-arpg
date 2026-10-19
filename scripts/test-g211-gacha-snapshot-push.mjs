@@ -399,18 +399,22 @@ test('§4.4 an older snapshot never replaces a newer one (read result with a sma
   } finally { h.stop(); }
 });
 
-test('hints during a read in flight are merged: any number of them cause one follow-up read, not one each', async () => {
+test('hints during a read in flight are merged: any number of them cause exactly one follow-up read, which sees the newest rows', async () => {
   const h = chain();
   try {
     await flush(); h.hub.push(7, {map: 'g8l_hub'}); await flush();
     const base = h.gets.length;
-    h.db.native = nativeModel(5);
-    // Three hint frames back to back, the page has not yielded in between.
-    for (const rev of [5, 6, 7]) { h.db.native = nativeModel(rev); h.hub.exportGacha(7, {rev, gen: 3}); }
+    const release = h.hold();
+    h.db.native = nativeModel(5); h.hub.exportGacha(7, {rev: 5, gen: 3}); await flush();     // read #1 starts, answer computed from rev 5
+    assert.equal(h.gets.length, base + 1);
+    for (const rev of [6, 7, 8]) { h.db.native = nativeModel(rev); h.hub.exportGacha(7, {rev, gen: 3}); }   // three more while it is in flight
     await flush();
-    const extra = h.gets.length - base;
-    assert.ok(extra >= 1 && extra <= 2, `3 hints → ${extra} reads (in-flight + at most one follow-up)`);
-    assert.equal(h.get('liveEntry.native.revision'), 7);
+    assert.equal(h.gets.length, base + 1, 'no parallel reads');
+    release(); await flush();
+    assert.equal(h.gets.length, base + 2, '3 hints → one follow-up read, not three');
+    assert.equal(h.get('liveEntry.native.revision'), 8, 'the follow-up saw the newest rows');
+    await flush(64);
+    assert.equal(h.gets.length, base + 2, 'and it stops there');
   } finally { h.stop(); }
 });
 
