@@ -10688,6 +10688,13 @@ function rejectAppCommand(error, commandId, charId) {
     bus.deliver({command: {commandId, charId, status: 'CANCELLED', reasonCode: 'MANUAL_TRAVEL_RESULT_UNKNOWN'}});
     return true;
   }
+  // W2 fix27 (整合預演 r6 M-A): settled:'stopped_only' = the stop was CONFIRMED but the teleport was not sent (the rows could not say the character may be
+  // teleported yet, e.g. supply still being cancelled). The stop's result is known, so this is a plain REJECTED with its own sentence (the panel and the
+  // button recover; the player presses again), not 結果未定. The code is fixed here: whatever else the body carries, the sentence must be this one.
+  if (error.payload?.settled === 'stopped_only') {
+    bus.deliver({command: {commandId, charId, status: 'REJECTED', reasonCode: 'MANUAL_TRAVEL_STOPPED_ONLY'}});
+    return true;
+  }
   if (globalThis.CommandTracking.commandAdmissionRefused(error)) {
     bus.deliver({command: {commandId, charId, status: 'REJECTED',
       reasonCode: error.code ?? error.data?.code ?? error.payload?.code ?? 'command_rejected', reasonText: error.message}});

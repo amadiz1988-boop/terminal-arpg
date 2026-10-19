@@ -718,6 +718,8 @@
     // scripts/lib/w2-refused-codes.mjs finds them; test-w2-fix21-refused-codes-text.mjs requires a sentence for each.
     WORLD_MAP_STATUS_SYNCING: '角色狀態正在更新，請稍後再按一次', WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE: '這個地圖的補給落點尚未開放，暫時無法前往',
     MANUAL_TRAVEL_RESULT_UNKNOWN: '傳送沒有完成；掛機是否已停止尚未確認，請確認角色狀態後再試',
+    // W2 fix27 (整合預演 r6 M-A): the stop was confirmed, the teleport was not sent
+    MANUAL_TRAVEL_STOPPED_ONLY: '已停止目前的行動，傳送尚未送出，請再按一次傳送。',
     INVENTORY_INDEX_UNAVAILABLE: '背包資料尚未就緒，請稍後再試', SUPPLY_IN_PROGRESS: '補給中，完成後再操作',
     invalid_request_id: '這次操作的識別碼無效，請重新整理頁面後再試', farm_intent_cancelled: '這次傳送已被取消，請重新選擇',
     farm_arrival_not_confirmed: '尚未確認角色已抵達，請稍後再試', farm_activation_invalid: '掛機設定有誤，請重新選擇掛機地圖',

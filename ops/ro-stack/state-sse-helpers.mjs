@@ -184,7 +184,11 @@ export function markTaken(characterId, token) {
 // and counted: the safety net never sends, snapshots or reloads anything to the screen.
 // The export can also lead: Native coalesces VITALS (coalesce_ms 300) while the live export may write the row first
 // (整合預演 r2 §2). A mismatch against a row written within SAFETY_IN_FLIGHT_MS (coalesce + network margin) is held, and the
-// next tick confirms it from the mirror alone (0 SQL): a pushed new value of that field since the sample clears it, none is a miss.
+// next tick confirms it from the mirror alone (0 SQL): a pushed new value of that field since the sample clears it.
+// A mirror that did not move is not proof of a lost push either: Native sends only net changes, so a value that went down and came
+// back inside one coalesce window (hurt, then a potion 60 ms later) is never pushed, while the export may have sampled the dip
+// (整合預演 r7 N1, character.hp). Such a field becomes a suspect and is decided by the next regular safety slice that reads this
+// character (no extra SQL): the DB agrees with the mirror by then = cleared; it still disagrees = a real miss, reported at once.
 export const SAFETY_IN_FLIGHT_MS = 1_000;
 // persistent_agent_live_status.updated_at (datetime(3), same host clock); null when absent or unreadable.
 const dbWrittenAt = (value) => {
@@ -208,19 +212,28 @@ export function checkSafetyNet(id, sample) {
   if (!mirror) return;
   const dbFingerprint = safetyFingerprint(sample);
   const mirrored = mirrorFingerprint(mirror.f);
-  if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
+  if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); this.safetySuspect.delete(id); return; }
   const keys = SAFETY_KEYS, now = this.clock();
   const db = dbFingerprint.split('|'), native = mirrored.split('|');
   const missed = keys.map((key, i) => ((key !== 'kills' || db[i] !== '') && (db[i] ?? '') !== (native[i] ?? '') && now - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i : -1)).filter((i) => i >= 0);
-  if (!missed.length) return;
-  const writtenAt = dbWrittenAt(sample?.version?.updatedAt), serverVersion = sample?.version ?? null;
+  // This read is the recheck of a suspect: its fields were already held once and the mirror has not moved since, so they are
+  // decided now (a row that keeps being rewritten must not postpone the verdict forever). Anything else still gets the hold.
+  const suspect = this.safetySuspect.get(id);
+  this.safetySuspect.delete(id);
+  const rechecked = suspect ? missed.filter((i) => suspect.missed.includes(i) && suspect.native[i] === native[i]) : [];
+  const fresh = missed.filter((i) => !rechecked.includes(i));
+  const serverVersion = sample?.version ?? null;
+  if (rechecked.length) reportSafetyMiss.call(this, id, rechecked, db, native, mirror, serverVersion, new Date(now).toISOString());
+  if (!fresh.length) return;
+  const writtenAt = dbWrittenAt(sample?.version?.updatedAt);
   if (writtenAt !== null && now - writtenAt < SAFETY_IN_FLIGHT_MS) {
-    this.safetyPending.set(id, { at: now, missed, db, native, epoch: mirror.epoch, seq: mirror.seq, serverVersion });
+    this.safetyPending.set(id, { at: now, missed: fresh, db, native, epoch: mirror.epoch, seq: mirror.seq, serverVersion });
     return;
   }
-  reportSafetyMiss.call(this, id, missed, db, native, mirror, serverVersion, new Date(now).toISOString());
+  reportSafetyMiss.call(this, id, fresh, db, native, mirror, serverVersion, new Date(now).toISOString());
 }
 // Held mismatches (at most one per pushed character, each from the previous safety slice): mirror only, no reads.
+// A field whose mirror did not move turns into a suspect; the next safety slice that reads the character decides it.
 export function confirmSafetyPending() {
   const now = this.clock();
   for (const [id, entry] of [...this.safetyPending]) {
@@ -229,9 +242,10 @@ export function confirmSafetyPending() {
     const mirror = this.byCharacter.has(id) ? this.relay?.mirror(id) : null;
     const current = mirror ? mirrorFingerprint(mirror.f)?.split('|') : null;
     if (!current) continue;
-    // The field still holds the value compared then: no push of it has landed since the sample.
+    // The field still holds the value compared then: no push of it has landed since the sample. That is only a suspicion
+    // (see above): the verdict waits for the next regular safety read of this character, which costs no extra SQL.
     const still = entry.missed.filter((i) => current[i] === entry.native[i]);
-    if (still.length) reportSafetyMiss.call(this, id, still, entry.db, entry.native, entry, entry.serverVersion, new Date(entry.at).toISOString());
+    if (still.length) this.safetySuspect.set(id, { ...entry, missed: still });
   }
 }
 

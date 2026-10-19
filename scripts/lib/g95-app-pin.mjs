@@ -61,7 +61,8 @@ import assert from 'node:assert/strict';
 // G8L-211 W2 fix19: settleNoopAppCommand ends the wait for a 停止掛機 the server answered settled:'noop' (nothing farming; no command, no pushed row); cache version fix19; previous identity: 7c7ed2e2f32fe58a3fd4ee441f76a6a3615fb60292a3b9062565771f02760ae6.
 // G8L-211 W2 fix21 (整合預演 r4 M2-3): rejectAppCommand ends the wait for a manual travel press the server answered settled:'ended' (it ended before its teleport and could not be called refused; no row is ever pushed); command-post cache version fix21; previous identity: 5b11f45680830acc1dd78c8cae8478231d70ab9d08ea5547136192984e7b8da6.
 // G8L-211 W2 fix22 (review21 m-1): rejectAppCommand closes a manual travel press the server answered settled:'closed' (it ended after its stop was sent) as UNKNOWN_CLOSED (結果未定（已結案）), not REJECTED; cache version fix22; previous identity: 1b4f8827c72a6fcacb95530033eb9d84a4cc76e68ee92287cb3a75cc48d5870c.
-export const G95_APP_SHA256 = 'd87826e04cb32755bd280908a37f574a558c1ecdd5e8c8ba9539ea620fb4a36d';
+// G8L-211 W2 fix27 (整合預演 r6 M-A): rejectAppCommand ends a manual travel press the server answered settled:'stopped_only' (stop confirmed, teleport not sent) as REJECTED with MANUAL_TRAVEL_STOPPED_ONLY, not 結果未定; cache version fix27; previous identity: d87826e04cb32755bd280908a37f574a558c1ecdd5e8c8ba9539ea620fb4a36d.
+export const G95_APP_SHA256 = 'b7d88c82a9b073c7a2702dbfedd3242af3e36a223ae1f471ab2a3fcb60a86e6d';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

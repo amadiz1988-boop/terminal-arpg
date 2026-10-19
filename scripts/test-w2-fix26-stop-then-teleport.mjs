@@ -2,7 +2,7 @@
 // Native then moves the state revision on by itself (it cancels the supply: r5 N3 state 1085 -> 1087). The teleport after a CONFIRMED stop must not need
 // "the rows are at the stop's result revision": the stop receipt is the authority that the farm stopped; the rows are read only for what the teleport needs
 // (phase, hp, position) at THEIR OWN current revision. Before the fix the press stopped the farm and no teleport was sent (409 revision_conflict / timeout).
-// If the facts really cannot be judged, the press ends as 結果未定（settled:'closed'）, never as a plain ended/refused one.
+// If the facts really cannot be judged, the press ends as settled:'stopped_only' (fix27: the stop is confirmed, the teleport was not sent, press again), never as a plain ended/refused one.
 // Production source is cut out of dashboard.mjs and run in a vm with stubbed collaborators (no DB, no Native); same seam as fix17/fix23.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,28 +78,29 @@ test('fix26 ① the live row trails the state row (r5 N3): wait for the live pus
   assert.equal(m.teleported[0].liveStatus.map, 'g8l_hub');
 });
 
-test('fix26 ① the facts cannot be judged (the live row never reaches the state revision): ends as 結果未定 (pressStopped), teleport not sent, stop not repeated', async () => {
+test('fix26 ① the facts cannot be judged (the live row never reaches the state revision): ends as stopped_only (pressStoppedOnly), teleport not sent, stop not repeated', async () => {
   const m = press({ pushes: [{ revision: 8, runtimePhase: 'SUPPLY' }] });
   const error = await failure(m.press());
   assert.ok(error, 'no teleport can be queued');
   assert.deepEqual(m.queued, ['stop_farm']);
   assert.equal(error.pressEnded, true, 'the server closes the wait');
-  assert.equal(error.pressStopped, true, 'the stop is a side effect and the teleport was not sent: the page shows 結果未定（已結案）, not a plain ended reason');
+  assert.equal(error.pressStoppedOnly, true, 'the stop is a side effect and the teleport was not sent: the page says so (fix27), not 結果未定 and not a plain ended reason');
+  assert.ok(!error.pressStopped);
   assert.notEqual(error.admission, 'refused');
 });
 
-test('fix26 ① the stop result is known and the character is simply not teleportable (still in combat at the state revision): ended with the real reason, not 結果未定', async () => {
+test('fix26 ① the stop result is known and the character is not teleportable yet (still in combat at the state revision): stopped_only (fix27), not 結果未定', async () => {
   const m = press({ stateRevision: 8, pushes: [{ revision: 8, runtimePhase: 'COMBAT' }] });
   const error = await failure(m.press());
-  assert.equal(error?.message, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
+  assert.equal(error?.message, 'MANUAL_TRAVEL_STOPPED_ONLY');
   assert.deepEqual(m.queued, ['stop_farm']);
-  assert.equal(error.pressEnded, true); assert.ok(!error.pressStopped, 'a judged state is a known result: settled:ended');
+  assert.equal(error.pressEnded, true); assert.equal(error.pressStoppedOnly, true); assert.ok(!error.pressStopped);
 });
 
-test('fix26 ① after the confirmed stop the live row is unusable (not resident): the facts cannot be judged -> 結果未定 (pressStopped)', async () => {
+test('fix26 ① after the confirmed stop the live row is unusable (not resident): the facts cannot be judged -> stopped_only (fix27)', async () => {
   const m = press({ stateRevision: 8, pushes: [{ revision: 8, runtimePhase: 'IDLE' }], liveExtra: { resident: false } });
   const error = await failure(m.press());
-  assert.equal(error?.message, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
+  assert.equal(error?.message, 'MANUAL_TRAVEL_STOPPED_ONLY');
   assert.deepEqual(m.queued, ['stop_farm']);
-  assert.equal(error.pressEnded, true); assert.equal(error.pressStopped, true);
+  assert.equal(error.pressEnded, true); assert.equal(error.pressStoppedOnly, true); assert.ok(!error.pressStopped);
 });
