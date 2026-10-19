@@ -95,7 +95,7 @@ test('r2 §1：補讀失敗也不重試（沒有計時器、沒有迴圈）；�
 });
 
 test('r2 §1：轉蛋頁接線：onHub 用推送狀態、載入時只讀一次 /api/gacha、推送接 onPosition', () => {
-  assert.match(app, /import \{ createGachaClient, createGachaHub, [^}]+\} from '\.\/gacha-client\.mjs\?v=g211-w2-fix7';/);
+  assert.match(app, /import \{ createGachaClient, createGachaHub, [^}]+\} from '\.\/gacha-client\.mjs\?v=g211-gacha-push';/);
   assert.match(app, /onPosition: \(\{map\}\) => gachaHub\.pushed\(map\)/);
   assert.match(app, /if \(gachaHub\.onHub\(\) === false\) return '請先前往世界樹';/);
   assert.doesNotMatch(app, /if \(liveEntry\.onHub === false\) return '請先前往世界樹';/);

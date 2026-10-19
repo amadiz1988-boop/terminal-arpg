@@ -246,7 +246,7 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
   const gachaLive = media.gachaHubLive((id) => relay.mirror(id), liveRow, (id) => relay.released(id) ?? null);
   const account = {accountId: 8, characterId: 7};
   const gets = [], nodes = new Map(), timers = new Map(), sse = [];
-  let timerId = 0, serveError = null;
+  let timerId = 0, serveError = null, gate = null;
   // EventSource → broker.subscribe, SSE text parsed back into events for service-push.
   class SseToBroker {
     constructor(url) {
@@ -288,7 +288,9 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
         gets.push(url);
         if (failRead && failRead(gets.length)) throw Error('network');
         if (serveError) return reply({}, serveError);
-        return reply(await media.readGachaEntry(account, gachaLive, {enabled, readNative: async () => { db.nativeReads += 1; return db.native; }}));
+        const entry = await media.readGachaEntry(account, gachaLive, {enabled, readNative: async () => { db.nativeReads += 1; return db.native; }});
+        if (gate) { const held = gate; gate = null; await held; }       // the answer is computed now, delivered later (a slow read)
+        return reply(entry);
       }
       return reply(data(url));
     },
@@ -306,6 +308,8 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
     get: (name) => runInNewContext(name, ctx),
     button(label) { const walk = (n) => n && typeof n === 'object' ? [n, ...(n.children || []).flatMap(walk)] : []; return walk(getNode('#page')).find((n) => n.tag === 'button' && n.textContent === label); },
     serveError(v) { serveError = v; }, account,
+    hold() { let release; gate = new Promise((r) => { release = r; }); return release; },
+    tab(i) { return tabs[i].onclick(); },
     leave() { win.handlers.pagehide?.(); listeners.get('pagehide')?.(); },
     stop() { this.leave(); for (const v of [...broker.viewers]) broker.close(v); relay.stop(); }};
   return h;
@@ -407,6 +411,22 @@ test('hints during a read in flight are merged: any number of them cause one fol
     const extra = h.gets.length - base;
     assert.ok(extra >= 1 && extra <= 2, `3 hints → ${extra} reads (in-flight + at most one follow-up)`);
     assert.equal(h.get('liveEntry.native.revision'), 7);
+  } finally { h.stop(); }
+});
+
+test('a hint during another read in flight (e.g. the settle read of a draw) waits for it and reads once more: the in-flight answer may predate the snapshot', async () => {
+  const h = chain();
+  try {
+    await flush(); h.hub.push(7, {map: 'g8l_hub'}); await flush();
+    const base = h.gets.length;
+    const release = h.hold();
+    h.tab(1); await flush();                                           // a read starts and its answer is computed from the old rows
+    assert.equal(h.gets.length, base + 1);
+    h.db.native = nativeModel(5); h.hub.exportGacha(7, {rev: 5, gen: 3}); await flush();
+    assert.equal(h.gets.length, base + 1, 'not swallowed into the stale read, not started in parallel');
+    release(); await flush();
+    assert.equal(h.gets.length, base + 2, 'one more read after the in-flight one');
+    assert.equal(h.get('liveEntry.available'), true);
   } finally { h.stop(); }
 });
 
