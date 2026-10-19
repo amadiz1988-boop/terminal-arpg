@@ -1,3 +1,7 @@
+## 2026-10-19 15:52:42 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #242 MERGED → 31ee160a065a016060a2c338f8dc7943d16dd0db
+
+head 3f33da56c2e0404f437651e1e15658b1ab3dfe04（--match-head-commit）。
+
 ## 2026-10-19 15:52:28 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #242 @ 3f33da56c2e0404f437651e1e15658b1ab3dfe04
 
 G8L-211 W2 指令結果推送（W2-A＋W2-B）合併進 main。內容與審查過的 W2-B 615251259 完全相同（git diff 為空）。審查：review10～review27（最後 CLEAN）；本機完整 CI 全綠；整合預演 r7：W2 可合併。已知未完成（另案）：轉蛋頁 hint 時序（P-GACHA-PUSH）、W2-F（2026-11-15）、I-54 abandon 終態、I-59 手動傳送 handler 內等待（P-ASYNC-Q）。尚未部署正式機。
