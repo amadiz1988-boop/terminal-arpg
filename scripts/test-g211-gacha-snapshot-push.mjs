@@ -81,6 +81,16 @@ test('W1: before the full, after gone and from another epoch the hint is dropped
   } finally { h.stop(); }
 });
 
+test('W1: a hint without a character id wakes nobody (no scan over channels)', () => {
+  const h = relayRig();
+  try {
+    h.transport.emit(full(1, {map: 'g8l_hub'}));
+    const frame = hint(); delete frame.cid;
+    h.transport.emit(frame);
+    assert.equal(h.services().length, 0);
+  } finally { h.stop(); }
+});
+
 test('W1: a service frame of another kind keeps its old pass-through (command / state rows)', () => {
   const h = relayRig();
   try {
