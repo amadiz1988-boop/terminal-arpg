@@ -291,6 +291,7 @@ import {
   webLatencyTraceEnabled,
 } from './web-latency-trace.mjs';
 import {
+  getRoAssetIndexVersion,
   getRoAssetPublicSnapshot,
   resolveItemAsset,
   resolveMonsterDisplayName,
@@ -475,11 +476,13 @@ const stateSseBroker = new StateSseBroker({
     if (interest) void updateWebPresence({ accountId: viewer.accountId, characterId: viewer.characterId }, viewer.presenceId, interest).catch(() => {});
   },
   relay: createPaNotifyRelayFromEnv(),
+  itemFacts: inventoryItemFacts,
+  itemFactsVersion: getRoAssetIndexVersion,
   settingsProvider: () => stateSseRollout.settings(),
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
-const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: pushedItemCatalog});
+const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: inventoryItemFacts});
 // G8L-211 W-SETTLE: wait for this character's next Native live push to reach a confirmed revision
 // (event-driven on the relay mirror, ≤3 s, no DB read, no SUB). Callers then read once.
 function awaitLiveRevision(charId, revision, timeoutMs) {
@@ -2610,9 +2613,8 @@ async function readServerAgentReadModel(charId, includeItemIdentity = false) {
 // inventory index + generation (NOT OpenKore binId/itemKey).
 function serverAgentInventoryItems(readModel, jobId = 0) {
   return readModel.inventory.map((row) => {
-    const known = catalogEntry(row.itemId);
-    const resolved = resolveItemAsset(row.itemId);
-    const category = known?.category ?? 'etc';
+    const facts = inventoryItemFacts(row.itemId);
+    const category = facts.category;
     const equipRestriction = equipmentRestriction(
       row.itemId,
       jobId,
@@ -2627,16 +2629,16 @@ function serverAgentInventoryItems(readModel, jobId = 0) {
       amount: row.amount,
       equipped: row.equipMask !== 0,
       equipMask: row.equipMask,
-      equipTarget: Number(resolved?.equipMask ?? row.equipMask),
+      equipTarget: Number(facts.equipTarget ?? row.equipMask),
       itemType: -1,
       weaponType: '',
       identified: row.identified,
       refine: row.refine,
-      slotCount: Number(resolved?.slots ?? known?.slots ?? 0),
-      equipLocations: resolved?.equipLocations ?? known?.equipLocations ?? [],
+      slotCount: facts.slotCount,
+      equipLocations: facts.equipLocations,
       cardIds: row.cardIds,
-      aegisName: known?.aegisName ?? null,
-      name: localizedItemName(row.itemId, known?.name),
+      aegisName: facts.aegisName,
+      name: facts.name,
       category,
       usable: category === 'consumable',
       equippable: category === 'equipment',
@@ -7330,10 +7332,14 @@ function indexedCatalogEntry(itemId) {
 function catalogEntry(itemId) {
   return inventoryCatalog[itemId] ?? equipmentCatalog[itemId] ?? indexedCatalogEntry(itemId);
 }
-// G8L-211 P-EQUIP: catalog class and equip target of a pushed Native slot. No catalog equip mask: nativeSlot falls
-// back to the worn mask, the serverAgentInventoryItems rule.
-function pushedItemCatalog(itemId) {
-  return {category: catalogEntry(itemId)?.category ?? 'etc', equipTarget: resolveItemAsset(itemId)?.equipMask};
+// G8L-211 P-INVHYDRATE: catalog facts of one item id (not job dependent), the one rule for /api/state rows
+// (serverAgentInventoryItems), the push read model and the bag slots of pushed frames (the stream broker adds them, so a
+// full alone draws the bag). No catalog equip mask (undefined): the worn mask stands in (nativeSlot, serverAgentInventoryItems).
+function inventoryItemFacts(itemId) {
+  const known = catalogEntry(itemId), resolved = resolveItemAsset(itemId);
+  return {category: known?.category ?? 'etc', name: localizedItemName(itemId, known?.name), aegisName: known?.aegisName ?? null,
+    equipTarget: resolved?.equipMask, slotCount: Number(resolved?.slots ?? known?.slots ?? 0),
+    equipLocations: resolved?.equipLocations ?? known?.equipLocations ?? []};
 }
 const noviceOnlyEquipmentIds = new Set([1243, 2112, 2352, 2414, 2510, 5055]);
 const noviceEquipmentJobIds = new Set([0, 23, 4190]);
