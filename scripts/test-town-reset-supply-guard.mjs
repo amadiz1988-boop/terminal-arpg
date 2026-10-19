@@ -354,6 +354,10 @@ test('MINOR-2: the shared function takes the flag first; without it the phase fa
 test('MINOR-2: every caller hands the pushed flag to the shared check (server town / reset / wing, button town / reset / wing)', () => {
   assert.match(fn('refuseWhileSupplying'), /snapshot\?\.supplyFlowOwns/);
   assert.match(source, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase, snapshot\?\.supplyPhase, snapshot\?\.supplyFlowOwns\)/);
-  assert.match(fn('supplyTravelRefused', app), /derived\?\.supplyFlowOwns/);
+  // The button layer hands the whole pushed `derived` block to the shared module (app.js stays within its registered size); the shared
+  // refusedByPush passes derived.supplyFlowOwns to the check for town travel and for reset alike.
+  assert.match(fn('supplyTravelRefused', app), /refusedByPush\(lastState\?\.derived, townMapId\)/);
+  const refused = read('../ops/ro-stack/dashboard/supply-travel-guard.js').match(/const refusedByPush = [^]*?\n  root\.SupplyTravelGuard/)?.[0] ?? '';
+  assert.equal(refused.match(/derived\?\.supplyFlowOwns/g)?.length, 2, 'both branches (town, reset) hand the flag over');
   assert.doesNotMatch(app, /isSupplyTravelItemBlocked\([^)]*supplyPhase\)/, 'no wing call without the flag');
 });

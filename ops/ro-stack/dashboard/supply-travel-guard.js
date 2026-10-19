@@ -31,6 +31,10 @@
   const SUPPLY_TRAVEL_HUB_MAP = 'g8l_hub';
   const isSupplyTownTravelBlocked = (mapId, phase, supplyPhase, supplyFlowOwns) =>
     String(mapId ?? '').trim() !== SUPPLY_TRAVEL_HUB_MAP && isSupplyTravelBlocked(phase, supplyPhase, supplyFlowOwns);
+  // The button layer asks with the pushed `derived` block (never the title text): a town map id = town travel, none = character reset.
+  const refusedByPush = (derived, townMapId = null) => townMapId === null
+    ? isSupplyTravelBlocked(derived?.runtimePhase, derived?.supplyPhase, derived?.supplyFlowOwns)
+    : isSupplyTownTravelBlocked(townMapId, derived?.runtimePhase, derived?.supplyPhase, derived?.supplyFlowOwns);
   root.SupplyTravelGuard = Object.freeze({ SUPPLY_TRAVEL_PHASES, SUPPLY_TRAVEL_ITEM_IDS, SUPPLY_TRAVEL_BLOCKED_TEXT,
-    SUPPLY_TRAVEL_HUB_MAP, SUPPLY_PHASE_FALLBACK, isSupplyTravelBlocked, isSupplyTravelItemBlocked, isSupplyTownTravelBlocked });
+    SUPPLY_TRAVEL_HUB_MAP, SUPPLY_PHASE_FALLBACK, isSupplyTravelBlocked, isSupplyTravelItemBlocked, isSupplyTownTravelBlocked, refusedByPush });
 })(globalThis);

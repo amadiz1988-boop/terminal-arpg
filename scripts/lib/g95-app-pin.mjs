@@ -68,7 +68,8 @@ import assert from 'node:assert/strict';
 // G8L-211 tp-reason-text (merge main e4a9bae1f): farmTargetBlockedMessage maps teleport refusal codes through teleportReasonMessage (app.js +1/-1, one line); previous identity: b7d88c82a9b073c7a2702dbfedd3242af3e36a223ae1f471ab2a3fcb60a86e6d.
 // G8L-211 tp-reason-text review fix (rv-sync MAJOR-B1): the hunt Start/Stop buttons (farmTargetBlockedMessage) look up W2's plain table before the teleport table, and the World Map paths use the new teleportBlockedMessage (app.js only); previous identity: 9d803e2d93ca19c7e90e668bbed4704e695b62a9fd464eb32709a9e0e7d9d0f2.
 // G8L-211 P-ASYNC-1 sync main #3 (2026-10-20): merged origin/main 4b041e27c (#264 tp-reject-reason-text app.js) with the branch's supplyTravelRefused (town travel + character reset 補給中 check); re-pinned to the merged app.js; previous identity (main): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
-export const G95_APP_SHA256 = 'cc4284d2f4b5e725bde27773dfb5d3c77518faaa42482be6ae266f3475a1a965';
+// G8L-211 P-ASYNC-1 (structure budget): the 補給中 button check moves into the shared supply-travel-guard.js (SupplyTravelGuard.refusedByPush) so app.js stays within its registered size; re-pinned; previous identity: cc4284d2f4b5e725bde27773dfb5d3c77518faaa42482be6ae266f3475a1a965.
+export const G95_APP_SHA256 = '693340eec222e52e4054dcd78d0512d6ff51a4e726e0406bb980602943d876b8';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

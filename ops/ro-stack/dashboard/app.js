@@ -8744,10 +8744,7 @@ function selectTownWorldMap(mapId) {
     }
     return;
   }
-  if (supplyTravelRefused(mapId)) {
-    showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT);
-    return;
-  }
+  if (supplyTravelRefused(mapId)) { showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT); return; }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
   $('#worldMapConfirmTitle').textContent = `是否前往 ${town.name ?? town.map}？抵達後回城待機。`;
@@ -8762,11 +8759,7 @@ function selectTownWorldMap(mapId) {
     trigger?.focus();
   };
   submit.onclick = async () => {
-    if (supplyTravelRefused(mapId)) {
-      confirm.classList.add('hidden');
-      showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT);
-      return;
-    }
+    if (supplyTravelRefused(mapId)) { confirm.classList.add('hidden'); showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT); return; }
     if (!worldMapTravelPresentation?.beginSubmission()) return;
     const travelLifetime = globalThis.CommandTracking.scope(worldMapTravelLifetime.signal), travelSignal = travelLifetime.signal, travelOwner = appCommandScope(Number(lastState?.character?.charId));
     submit.disabled = true;
@@ -8812,16 +8805,9 @@ function selectTownWorldMap(mapId) {
   };
   submit.focus();
 }
-// P-ASYNC-1 (I-27): the server's 補給中 check (supply-travel-guard.js) on the pushed phase, never the title text.
-// Town travel passes its mapId (the World Tree hub is never refused); reset passes none. Without the shared
-// script the press goes to the server, which refuses with the same code.
+// P-ASYNC-1 (I-27): the server's 補給中 check (supply-travel-guard.js) on the pushed state, never the title text; town travel passes its mapId (the hub is never refused), reset none.
 function supplyTravelRefused(townMapId = null) {
-  const guard = globalThis.SupplyTravelGuard;
-  if (!guard) return false;
-  const derived = lastState?.derived;
-  return townMapId === null
-    ? guard.isSupplyTravelBlocked(derived?.runtimePhase, derived?.supplyPhase, derived?.supplyFlowOwns)
-    : guard.isSupplyTownTravelBlocked(townMapId, derived?.runtimePhase, derived?.supplyPhase, derived?.supplyFlowOwns);
+  return Boolean(globalThis.SupplyTravelGuard?.refusedByPush(lastState?.derived, townMapId));
 }
 function syncDiscordUi(discord, { required = false } = {}) {
   const state = discord ?? {};
@@ -11228,11 +11214,7 @@ async function submitCharacterReset(type) {
   const stat = type === 'stat';
   const notice = stat ? $('#statNotice') : $('#skillNotice');
   // P-ASYNC-1: checked before the confirm dialog and again at send time (supply can start while it is open).
-  const supplyRefused = () => {
-    if (!supplyTravelRefused()) return false;
-    notice.textContent = globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT;
-    return true;
-  };
+  const supplyRefused = () => supplyTravelRefused() && (notice.textContent = globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT, true);
   if (supplyRefused()) return;
   const charId = characterResetCharId;
   if (!await confirmCharacterReset(type) ||
