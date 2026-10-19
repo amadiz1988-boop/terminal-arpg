@@ -1,3 +1,7 @@
+## 2026-10-19 20:02:59 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #286 MERGED → 9af3f124ecb0217065fb19c06546cdb44c185d94
+
+head 4940071d3988484d4876c9418f812a0a38603215（--match-head-commit）。
+
 ## 2026-10-19 20:02:46 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #286 @ 4940071d3988484d4876c9418f812a0a38603215
 
 安全網誤報修正（方案 B）：可疑時下一輪複核，0 額外 SQL，真不一致仍報。審查 review1 PASS；整合預演 r8：SAFETY_MISS 12 輪全 0。尚未部署。
