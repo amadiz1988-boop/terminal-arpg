@@ -1,0 +1,45 @@
+# P-GACHA-PUSH（Web 端）：Native 轉蛋快照提示 → 轉蛋頁重讀一次
+
+G8L-211。對應 Native N1（ghost-island-rathena `feat/G8L-211-gacha-service-hint`，`docs/connection-principles.md` 同一套原則）。
+
+## 問題
+
+Native 寫完 `persistent_agent_live_gacha` 之後沒有任何通知。轉蛋頁進頁讀一次 `/api/gacha`、抵達世界樹後只補讀一次；若快照在那之後才寫好，頁面一直停在「暫時無法使用」（整合預演 r3～r5）。不能用定時重讀或在 delta／focus 上重讀（鐵律 1、5）。
+
+## Frame（Native → Web，既有 hub 連線）
+
+```
+{"v":1,"t":"service","cid":<cid>,"epoch":"<同 full 的 epoch>","serviceKind":"GACHA","rev":<快照 revision>,"gen":<inventory_generation>,"ts":<ms>[,"lost":<n>]}
+```
+
+只是提示：不帶快照、不佔 seq、不重播、約 120 B。只送該角色目前的 owner。
+
+## Web 端流程
+
+| 段 | 檔案 | 行為 |
+| --- | --- | --- |
+| relay | `pa-notify-relay.mjs` `validGachaHint` | 通過 `awaitingFull／gone／epoch` 閘後驗欄位：只能有 `v,t,cid,epoch,serviceKind,rev,gen,ts,lost`；`rev/gen/ts` 非負整數，`lost` 正整數。不合格丟並記 `metrics.dropped`；合格記 `metrics.gachaHints`。其他 `serviceKind` 的 service frame 維持原本透傳。 |
+| state-sse | `state-sse.mjs`／`state-sse-helpers.mjs` | 依 cid 索引寫給該角色的 viewer（`event: service`），0 SQL。viewer 塞車而丟掉提示時記 `viewer.gachaHintLost`，排空後的 full 帶 `gl:1` 一次（與指令列的 `cr:1` 分開，鐵律 7）。 |
+| service-push | `dashboard/service-push.mjs` | 新增 `onReenter({reason})`：重新開啟的連線的第一個 full（`reconnect`）、新 epoch 的 full（`epoch`）、`gl:1` 的 full（`hint-lost`）。第一次進場的 full 不算。沒有新計時器。 |
+| 頁面 | `gacha-v1/app.js`、`gacha-client.mjs` | `onService` 收到 `GACHA` 且沒有 `snapshot` ＝提示，`onReenter` 同理 → `gachaHub.hinted()`：只在頁面確定在世界樹時讀一次 `/api/gacha`；不在世界樹（野外／未知）不讀，抵達時的既有補讀會涵蓋。讀取在途時再來的提示合併成**一次**後續讀取。提示晚於在途讀取（例如抽卡後的核對讀取）時，等它完成再讀一次（`refreshEntry({fresh})`）。revision 小於手上的結果不採用（`olderEntry`）。讀取失敗不重試，走既有手動「重新讀取轉蛋狀態」。 |
+
+## 登記（flow-registry，PR #260 合併後補；合併前以本文為準）
+
+不新增路由、fetch 呼叫點、計時器、SSE 事件名、relay frame 種類：全部沿用既有 `send:service`／`listen:service`／`aux:service`（F099）與 `GET /api/gacha`（F092）。合併 #260 後請：
+
+- `F092` owner 補一句：「Native 提示 service/GACHA、重連、`gl:1` 時在世界樹上再讀一次（合併在途讀取）」。
+- `pa-notify-relay.mjs` `aux:service` 的 `orphan` 理由（「Native origin/main 沒有任何產生者」）在 Native N1 合併後刪除；`NATIVE_REPO` 檢查會看到 Native `frame:service`。
+- 新增的行為（非新流程）：`service-push.mjs` 的 `onReenter`（重連時讀一次，屬例外清單「登入、重連時讀一次」）。
+
+## N=1000 負擔估算
+
+- 沒人看轉蛋頁的角色：Native 無 owner → 不送；Web 沒有 viewer → 0 讀取。
+- 看著轉蛋頁的角色：提示＝內容變才送（進出世界樹各 1、抽卡後 1、錢包／跨週各 1）；每個提示 ≤1 次 `GET /api/gacha`（在世界樹時），連發合併為在途＋1。`GET /api/gacha` 在世界樹時：`gachaHubLive` 取 relay mirror（0 SQL）＋ `readGachaNativeModel` 4 個讀取（state、live、model、gacha 快照列；INFERENCE：以 charId 為鍵，各讀取實際句數未逐一量）。
+- 最壞（INFERENCE，未量測）：1000 人同一秒各 1 個提示 ＝ 1000 次 GET ＝ 約 4000 個讀取，一次性，之後回到 0；仍受既有 API 准入閘門（503＋Retry-After）管，頁面失敗不自動重試。
+- 位元組：提示 ~120 B；重連／`gl:1` 讀取同一條路徑。SSE 路徑 0 SQL。
+
+## 已知限制
+
+1. 進頁讀取到 SUB 之間（數百 ms）若 Native 剛好寫了快照且之後不再寫，頁面會是舊的，直到下一次提示、抵達、重連或手動重讀。Native N1 在 SUB 後第一次寫入一定送提示（owner 還沒有內容鍵），所以只有「那段空檔寫入、之後完全不寫」才會遇到。
+2. Native 若在 state／live／character 列還沒追上同一個 revision 時就送提示，Web 讀到仍是 `available:false`，等下一個提示（不輪詢）。Native N1 REPORT 殘留風險 3。
+3. `onService` 的 `snapshot`／`readback` 分支（測試與舊契約）目前沒有任何正式來源（Native N1 只送提示）；待 Native #55 契約定案時由中控決定保留或拆除。
