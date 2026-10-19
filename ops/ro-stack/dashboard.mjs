@@ -291,6 +291,7 @@ import {
   webLatencyTraceEnabled,
 } from './web-latency-trace.mjs';
 import {
+  getRoAssetIndexVersion,
   getRoAssetPublicSnapshot,
   resolveItemAsset,
   resolveMonsterDisplayName,
@@ -476,6 +477,7 @@ const stateSseBroker = new StateSseBroker({
   },
   relay: createPaNotifyRelayFromEnv(),
   itemFacts: inventoryItemFacts,
+  itemFactsVersion: getRoAssetIndexVersion,
   settingsProvider: () => stateSseRollout.settings(),
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),

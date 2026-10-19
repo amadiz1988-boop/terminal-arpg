@@ -9088,7 +9088,8 @@ function applyPushed(incoming) {
 }
 
 let stateRefreshInFlight = null,
-  stateRefreshInFlightFull = false;
+  stateRefreshInFlightFull = false,
+  stateRefreshInFlightEntry = false;
 async function refresh(options = {}) {
   const full = options?.full !== false,
     latencyTrace = options?.latencyTrace ?? null;
@@ -9097,20 +9098,25 @@ async function refresh(options = {}) {
   if (options?.pushed) return await refreshOnce(false, null, options.pushed);
   // Locked (push stream down): never read /api/state, whoever asks (resume, action follow-ups, reconcile loops).
   if (connectionLock?.isLocked()) return;
+  const entry = options?.entry === true;
   if (stateRefreshInFlight) {
-    if (full && !stateRefreshInFlightFull) {
+    // The one entry hydrate is not folded into a read that was not asked as an entry read (held back by inventoryLoading, it
+    // would return false without a request): wait for it, then run the entry read itself.
+    if ((full && !stateRefreshInFlightFull) || (entry && !stateRefreshInFlightEntry)) {
       await stateRefreshInFlight;
       return await refresh(options);
     }
     return await stateRefreshInFlight;
   }
   stateRefreshInFlightFull = full;
-  stateRefreshInFlight = refreshOnce(full, latencyTrace, null, options?.entry === true);
+  stateRefreshInFlightEntry = entry;
+  stateRefreshInFlight = refreshOnce(full, latencyTrace, null, entry);
   try {
     return await stateRefreshInFlight;
   } finally {
     stateRefreshInFlight = null;
     stateRefreshInFlightFull = false;
+    stateRefreshInFlightEntry = false;
   }
 }
 function syncAutomationControls(state) {

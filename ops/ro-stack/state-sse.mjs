@@ -22,6 +22,7 @@ export {
   safetyMissLine, WAKE_POOL_HEADROOM, wakeLoadLimit, MAXIMUM_WAKE_LOADS,
 } from './state-sse-helpers.mjs';
 
+const ITEM_FACTS_CACHE_CAP = 4096; // distinct item ids kept per asset index version
 export class StateSseBroker {
   constructor({
     loadState,
@@ -45,13 +46,15 @@ export class StateSseBroker {
     clock = Date.now,
     relay = null,
     itemFacts = null, // itemId -> item facts (category, name, ...) for every pushed bag slot; none: the bare Native slot
+    itemFactsVersion = null, // () -> version of what itemFacts reads; facts are cached per version (none: looked up every time)
     settingsProvider = null,
     fullWaitMs = 1_500,
     safetyGraceMs = 2_000,
     safetyBudget = 25,
     log = (line) => console.warn(line),
   }) {
-    this.relay = relay; this.itemFacts = itemFacts;
+    this.relay = relay; this.itemFacts = itemFacts; this.itemFactsVersion = itemFactsVersion;
+    this.factsCache = new Map(); this.factsCacheVersion = undefined;
     this.congestedCloseMs = congestedCloseMs;
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
@@ -250,8 +253,18 @@ export class StateSseBroker {
   // G8L-211 P-INVHYDRATE: like rAthena's inventory list on map entry, a bag slot reaches the browser with what the screen draws
   // (dashboard inventoryItemFacts, the /api/state rule), so no follow-up read completes it. Native keys win; the mirror stays bare.
   withItemFacts(f) {
-    return this.itemFacts && Array.isArray(f?.inv?.d) ? { ...f, inv: { ...f.inv, d: f.inv.d.map(slot => ({ ...this.itemFacts(slot.id ?? slot.itemId), ...slot })) } } : f;
+    return this.itemFacts && Array.isArray(f?.inv?.d) ? { ...f, inv: { ...f.inv, d: f.inv.d.map(slot => ({ ...this.factsOf(slot.id ?? slot.itemId), ...slot })) } } : f;
   }
+  // One lookup per item id and asset index version (not per viewer and frame); the cache is capped, never a growing buffer.
+  factsOf(itemId) {
+    if (!this.itemFactsVersion) return this.itemFacts(itemId);
+    const version = this.itemFactsVersion();
+    if (version !== this.factsCacheVersion || this.factsCache.size >= ITEM_FACTS_CACHE_CAP) { this.factsCache.clear(); this.factsCacheVersion = version; }
+    let facts = this.factsCache.get(itemId);
+    if (facts === undefined) { facts = this.itemFacts(itemId); this.factsCache.set(itemId, facts); }
+    return facts;
+  }
+  itemFactsCacheSize() { return this.factsCache.size; }
   deltaFrame(event) {
     const { type, cid, epoch, seq, ts, u, r, expected, got, reason, retryMs } = event, f = this.withItemFacts(event.f);
     const data = type === 'resync' ? { v: 1, t: type, cid, epoch, expected, got, reason } : { v: 1, t: type, cid, epoch, seq, ts, u, r, f, retryMs };
