@@ -30,16 +30,11 @@
   // Catalog facts of an item id seen in an /api/state body; a full's d:[] empties the bag, so later slots take them from here.
   const catalogKeys = ['category', 'name', 'aegisName', 'usable', 'equippable', 'mergeable', 'equipTarget', 'slots'];
   const itemCatalog = new Map();
-  // G8L-211 P-INVHYDRATE: item facts pushed by the stream (`itemfacts` events, each item id once per connection, ahead of the frame
-  // that needs them): the catalog of a Native slot. Capped like the server's per-connection record: oldest first out.
+  // G8L-211 P-INVHYDRATE: item facts pushed as `itemfacts` events (each id once per connection, ahead of the frame using it) = the catalog of a Native slot; capped like the server's record (oldest out).
   const ITEM_FACTS_CAP = 4096, itemFacts = new Map();
   function rememberItemFacts(items) {
-    const ids = new Set();
-    for (const facts of items) {
-      const id = Number(facts?.id);
-      if (!Number.isFinite(id) || typeof facts.category !== 'string') continue;
-      itemFacts.delete(id); itemFacts.set(id, facts); ids.add(id);
-    }
+    const ids = new Set(items.map(facts => Number(facts?.id)).filter(Number.isFinite));
+    for (const facts of items) if (ids.has(Number(facts?.id)) && typeof facts.category === 'string') { itemFacts.delete(Number(facts.id)); itemFacts.set(Number(facts.id), facts); }
     for (const id of itemFacts.keys()) { if (itemFacts.size <= ITEM_FACTS_CAP) break; itemFacts.delete(id); }
     return ids;
   }
@@ -368,8 +363,7 @@
           return 'gone';
         }
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
-        // Item facts are about item ids, not about the character or the sequence: no seq, no gap. Slots already shown without
-        // them (facts that followed their frame, e.g. re-sent after a dropped frame) get them now; usually the facts come first.
+        // Item facts belong to item ids: no seq, no gap. Shown slots lacking them (re-sent after a dropped frame) get them now.
         if (type === 'itemfacts') {
           if (!Array.isArray(data.items)) return 'ignored';
           const ids = rememberItemFacts(data.items), shown = hot?.inventory;
@@ -377,8 +371,7 @@
           if (!shown?.some(bare)) return 'facts';
           const inventory = shown.map(item => bare(item) ? { ...item, ...nativeSlot(item, item.inventoryGeneration, itemFacts.get(Number(item.itemId))) } : item);
           const partial = { character: { charId: cid }, derived: { inventory }, inventory, partial: true };
-          remember(partial); apply(partial, { type, seq: last });
-          return 'facts';
+          remember(partial); apply(partial, { type, seq: last }); return 'facts';
         }
         if (gone) {
           // Logout: Native closes with the final PHASE (r=RELEASED, resident:false) as the next seq after gone NOT_RESIDENT.
