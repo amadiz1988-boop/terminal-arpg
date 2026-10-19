@@ -10,6 +10,8 @@ import { randomUUID } from 'node:crypto';
 import { createLiveStatusView, buildW1CommandPayload, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { nativeFarmRunning } from '../ops/ro-stack/web-observation.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import '../ops/ro-stack/dashboard/supply-travel-guard.js';
+const { isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT } = globalThis.SupplyTravelGuard;
 
 if (process.argv.includes('--json')) {
   const run = spawnSync(process.execPath, ['--test', fileURLToPath(import.meta.url)],
@@ -93,6 +95,7 @@ function itemHarness({ itemId = 602, stopStatus = 'CONFIRMED', mode = 'AUTO_FARM
   let revision = 8;
   const item = { itemId, inventoryIndex: 3, inventoryGeneration: 44 };
   const context = vm.createContext({ HttpError, Number, Set, Map, Date,
+    isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production',
     instanceId: () => 'test', currentCharacterLiveSnapshot: async () => ({
       serverAgentReadModel: true, inventory: [item] }), findInventoryEntry: rows => rows[0],

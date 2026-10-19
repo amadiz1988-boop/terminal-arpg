@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { commandOutcome } from '../dashboard/command-outcome.mjs';
 
 export async function waitForCommandResult({ getOwnershipCommand, resultWake, timeoutMs = 12000 }, account, charId, commandId) {
   // Subscribe before reading: a result committed during that read must not be lost.
@@ -58,7 +59,8 @@ export function createServerAgentStatQueue({
         expectedRevision: Number(prior?.expectedRevision ?? stateRow.revision),
       });
       const command = await waitForResetCommand(account, charId, queued.commandId);
-      const rejected = ['REJECTED', 'CANCELLED'].includes(command.status);
+      // G8L-211 L5 (指令結果推送合約 v0.4 §3.6.3): an unknown result that Native closed is not an ordinary rejection.
+      const outcome = commandOutcome(command), rejected = outcome === 'REJECTED', closed = outcome === 'UNKNOWN_CLOSED';
       // A confirmed command can precede its live export. Omit the optional
       // snapshot until that export covers the command; existing SSE still ACKs it.
       let statState = null;
@@ -66,8 +68,8 @@ export function createServerAgentStatQueue({
         try { statState = await readConfirmedStatState(account, charId, command); }
         catch { /* Readback failure must not turn a confirmed mutation into a rejection. */ }
       }
-      return { commandId: command.commandId, stat, accepted: !rejected,
-        rejected, reason: rejected ? command.reasonCode : null, command,
+      return { commandId: command.commandId, stat, outcome, accepted: !rejected && !closed,
+        rejected, reason: rejected || closed ? command.reasonCode : null, command,
         ...(statState ? { statState, statRevision: statState.statRevision,
           newValue: statState[stat], remainingStatPoints: statState.remainingStatPoints } : {}) };
     });

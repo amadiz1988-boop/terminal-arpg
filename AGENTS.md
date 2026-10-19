@@ -53,6 +53,10 @@
 - 紀錄中的 SHA 與推送結果描述寫入當下已完成的工作提交。該筆日誌自身的 SHA 在提交後才存在，推送結果在推送後才確定；開始時尚未執行者明示尚未執行。日誌自身的最終 SHA 與同步結果在當次對話回報，不遞迴產生「回報的回報」。
 - 每次結束另在對話回報任務、分支、SHA、推送與同步結果、未推送項目及原因。未盤點的全專案進行中分支數明示未確認。
 
+## 連線與通訊鐵律（G8L-211，2026-10-18，優先適用）
+
+網頁、dashboard、relay、DB 與 Native 之間的資料交換一律照 [agents-connection.md](docs/project-control/agents-connection.md)；違反任何一條不准合併。
+
 ## AI 分工與派工規則
 
 Grok Bot 為中控，負責理解指令、拆任務、派工、審查 PR 與追進度；審查、rebase、測試、紀錄用 `claude-sonnet-5-5` medium（先用 Cursor CLI 額度，用完改用 Claude Code CLI），只有 UI 和架構設計用 Opus；粗工實作用 Codex CLI `gpt-6.1-sol`（effort 由中控派工時指定並記錄）；專案管家定時唯讀檢查 Linear／Git。每個任務必須有 `G8L-<id>` 編號，分支為 `<type>/G8L-<id>-<slug>`，禁止 `wip/` 分支；commit 以 `G8L-<id>: ` 開頭，並記錄至 `docs/control/CONTROL_LOG.md`。PR、分支與 PR 內文不得掛在使用者手動待辦卡下。並行數由中控依狀況決定，會改到同一批檔案的任務必須依序執行，任務合併後移除其 worktree。遊戲內容與功能方向先詢問使用者，純修 bug 的正式部署由 Grok Bot（中控）決定；合併 PR 由 Grok Bot（中控）判斷執行，且必須先推送 CONTROL_LOG MERGE START 並同步 Linear 留言成功後才合併；禁止 force push。正式部署前一律先用部署工具的非正式預演（rehearsal／fixture／CI，不得另起第二套 runtime）跑到全綠；部署期間凍結 main，只允許已記錄的例外。禁止用本機儲存的 git 憑證或 token 直接呼叫 GitHub API，GitHub 寫入只走 `git push` 或核准的 GitHub 連接器；agent 工作不得終止非本次 run 啟動的程序，也不得終止 git。在使用者 PC 上執行的 Codex／Claude／Cursor CLI 與長時間工作一律隱藏視窗在背景執行（如 `Start-Process -WindowStyle Hidden`）。所有紀錄與回報時間一律用台灣時間（UTC+8）。每個 Codex／CLI 任務的 CONTROL_LOG START 條目與 Linear START 留言必須寫明實際使用的 `model=<x> effort=<y>`（依命令列或 session 記錄，不得猜測）；Opus 5.5 推理上限為 medium，超過須先告知使用者。
@@ -135,6 +139,7 @@ operation. No V6 source acceptance grants a runtime restart or deployment.
 | 10. Token / Context Policy | [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) |
 | 17. Canonical Workline Templates | [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) |
 | CONTINUE_IN_PLACE_EXECUTION_POLICY | [agents-pc-dispatch.md](docs/project-control/agents-pc-dispatch.md) |
+| 連線與通訊鐵律（G8L-211） | [agents-connection.md](docs/project-control/agents-connection.md) |
 | SYNTHETIC_FIRST_DEBUGGING_GATE_V1 | [agents-debugging-acceptance.md](docs/project-control/agents-debugging-acceptance.md) |
 | DEBUG_TOOLING_MANDATORY_V1 | [agents-debugging-acceptance.md](docs/project-control/agents-debugging-acceptance.md) |
 | 14. Default Workflow | [agents-debugging-acceptance.md](docs/project-control/agents-debugging-acceptance.md) |

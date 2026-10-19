@@ -298,7 +298,8 @@ test('r14e2: gap recovery opens transport without snapshot GET; stat reconciliat
   ctx.stateStreamSession.isTaken = () => true; ctx.requestCombatBase();
   assert.equal(connections, 20, 'TAKEN cannot request another base');
   const intent = {commandId: 's', characterId: 7, reflected: true}, outcomes = [];
-  const stats = {statCommandQueue: [intent], StateDelta: {commands: {latest: () => ({commandId: 's', charId: 8, status: 'CONFIRMED'})}},
+  const stats = {statCommandQueue: [intent], StateDelta: {...globalThis.StateDelta,
+    commands: {...globalThis.StateDelta.commands, latest: () => ({commandId: 's', charId: 8, status: 'CONFIRMED'})}},
     settleStatIntent: (_intent, outcome) => outcomes.push(outcome), rejectStatIntent: () => outcomes.push('rejected'),
     renderStatQueueProjection() {}, $: () => ({}), api() {throw Error('stat must never fetch');}};
   vm.runInNewContext(source.slice(source.indexOf('function reconcilePendingStatCommands('), source.indexOf('function observeStatSnapshot(')), stats);

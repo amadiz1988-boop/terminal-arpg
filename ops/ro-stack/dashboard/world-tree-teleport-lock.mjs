@@ -7,7 +7,7 @@
 // check owns(token) before every submit; a claim fails while any teleport holds the lock.
 export const TELEPORT_LOCK_ENTRIES = Object.freeze(['#returnWorldTree', '[data-world-tree-service]']);
 export function createTeleportLock({root, entries = TELEPORT_LOCK_ENTRIES} = {}) {
-  const holders = new Set(), selectors = new Set(entries), disabledByLock = new Set();
+  const lifetimes = new WeakMap(), holders = new Set(), selectors = new Set(entries), disabledByLock = new Set();
   const selector = () => [...selectors].join(',');
   const nodes = () => [...root.querySelectorAll(selector())];
   function apply() {
@@ -34,14 +34,15 @@ export function createTeleportLock({root, entries = TELEPORT_LOCK_ENTRIES} = {})
     addEntries(...more) { for (const entry of more) selectors.add(entry); apply(); },
     claim(reason) {
       if (holders.size) return null;
-      const token = Object.freeze({reason});
+      const lifetime = new AbortController(), token = Object.freeze({reason, signal: lifetime.signal});
+      lifetimes.set(token, lifetime);
       holders.add(token); apply();
       return token;
     },
     owns(token) { return token != null && holders.has(token); },
     // Followers of another module's busy flag (World Map travel) join without exclusivity.
     acquire(reason) { holders.add(reason); apply(); },
-    release(holder) { holders.delete(holder); apply(); },
+    release(holder) { holders.delete(holder); if (holder && typeof holder === 'object') lifetimes.get(holder)?.abort(); apply(); },
     // Follows an aria-busy flag owned by another module (World Map travel).
     follow(node, reason, Observer = globalThis.MutationObserver) {
       if (!node || !Observer) return;
