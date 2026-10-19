@@ -1,3 +1,7 @@
+## 2026-10-19 20:01:28 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #85 MERGED → 5b422093f21b6df2657c0e262a13a74601fa4930
+
+head 19dad4bee8292c2fd8ccdf1c1be5fd31a0f3d054（--match-head-commit）。
+
 ## 2026-10-19 20:01:14 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #85 @ 19dad4bee8292c2fd8ccdf1c1be5fd31a0f3d054
 
 停止取消補給後 settle 推 phase（修 NOTIFY_HOOK_MISS／SAFETY_MISS）。審查 g211-native-stop-phase-review（0 blocker）；整合預演 r8：SAFETY_MISS／HOOK_MISS 12 輪全 0，整組可上線。尚未部署。
