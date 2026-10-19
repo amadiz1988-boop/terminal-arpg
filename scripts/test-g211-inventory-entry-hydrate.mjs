@@ -282,6 +282,18 @@ test('the hydrate answering before the full shows no bag from the DB body; only 
   close();
 });
 
+test('an entry hydrate asked while a non-entry whole read is in flight still sends its one lean read (re-entry from another tab)', async () => {
+  const browser = page(rig(BAG).broker); // no entry run yet: inventoryLoading is true, nothing in flight
+  // restartStatePolling's full refresh is held back by inventoryLoading and settles one microtask later; the entry hydrate comes in between.
+  const held = browser.context.refresh({ full: true });
+  const entry = browser.context.refresh({ full: false, entry: true });
+  await flush();
+  assert.equal(stateReads(browser, '?view=lean'), 1, 'the entry hydrate was not swallowed by the in-flight refresh');
+  browser.lean(leanBody());
+  await Promise.all([held, entry]);
+  assert.equal(stateReads(browser), 1, 'only the one entry hydrate read');
+});
+
 test('pushed slot facts are the /api/state item rule (serverAgentInventoryItems) for every bag row', () => {
   assert.ok(itemFacts, 'dashboard.mjs passes itemFacts to the stream broker');
   const rows = serverContext.serverAgentInventoryItems({ inventory: [...BAG, LATE].map(row => ({ inventoryIndex: row.slot.i,
