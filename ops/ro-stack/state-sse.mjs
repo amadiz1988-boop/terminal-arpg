@@ -53,6 +53,41 @@ export class StateSseRollout {
   }
 }
 
+// Backpressure recovery. A write that returns false was still taken by the socket: its only meaning is "wait for drain", so a
+// drain re-sends a full only when frames were really dropped meanwhile (viewer.lost). A full that again fills the buffer by itself
+// (fullOverflows) and keeps losing frames is retried a bounded number of times with backoff, traced; then the viewer is released
+// and the client's own gated reconnect takes over. (Prod-baseline copy of the main-line I-60 fix: kept in this file only.)
+const FULL_OVERFLOW_FREE = 2, FULL_OVERFLOW_MAX = 6, FULL_BACKOFF_CAP_MS = 30_000;
+function resumeAfterDrain(viewer) {
+  viewer.congested = false;
+  if (viewer.closed) return;
+  const lost = viewer.lost, overflows = viewer.fullOverflows ?? 0;
+  if (!lost) viewer.fullOverflows = 0;
+  if (lost && overflows >= FULL_OVERFLOW_MAX) {
+    this.metrics.fullStormClosed += 1;
+    this.log(`STATE_SSE_FULL_STORM cid=${viewer.characterId} overflows=${overflows} released`);
+    this.close(viewer);
+    return;
+  }
+  if (lost && overflows >= FULL_OVERFLOW_FREE) {
+    const wait = Math.min(FULL_BACKOFF_CAP_MS, this.fullBackoffMs * 2 ** (overflows - FULL_OVERFLOW_FREE)) * (1 + Math.random() * 0.5);
+    this.metrics.fullBackoffs += 1;
+    this.log(`STATE_SSE_FULL_STORM cid=${viewer.characterId} overflows=${overflows} backoffMs=${Math.round(wait)}`);
+    viewer.congested = true; // still held: writes keep being dropped (and marked lost) until the backed-off full goes out
+    viewer.backoff = setTimeout(() => { viewer.backoff = null; viewer.congested = false; if (!viewer.closed) sendDrainFull.call(this, viewer); }, wait);
+    viewer.backoff.unref?.();
+    return;
+  }
+  if (lost) sendDrainFull.call(this, viewer);
+}
+function sendDrainFull(viewer) {
+  viewer.lost = false;
+  const mirror = this.relay.mirror(viewer.characterId);
+  if (mirror) this.hotFull(viewer, mirror, 'drain');
+  else if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
+  else this.requireFull(viewer, 'drain');
+}
+
 export class StateSseBroker {
   constructor({
     loadState,
@@ -77,12 +112,13 @@ export class StateSseBroker {
     relay = null,
     settingsProvider = null,
     fullWaitMs = 1_500,
+    fullBackoffMs = 250, // first backed-off re-send of a full that keeps filling the socket buffer while frames are lost (doubles, 30 s cap)
     safetyGraceMs = 2_000,
     safetyBudget = 25,
     log = (line) => console.warn(line),
   }) {
     this.relay = relay;
-    this.congestedCloseMs = congestedCloseMs;
+    this.congestedCloseMs = congestedCloseMs; this.fullBackoffMs = fullBackoffMs;
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
     this.settingsProvider = settingsProvider;
@@ -132,7 +168,7 @@ export class StateSseBroker {
     this.timer = null;
     this.heartbeatTimer = null;
     this.checking = false;
-    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, staleClosed: 0, droppedWrites: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, degraded: 0 };
+    this.metrics = { accepted: 0, rejected: 0, wakes: 0, checks: 0, frames: 0, unchanged: 0, errors: 0, timeouts: 0, deferred: 0, mismatches: 0, published: 0, replayed: 0, fulls: 0, safetyMisses: 0, taken: 0, takenRejected: 0, congested: 0, congestedClosed: 0, fullBackoffs: 0, fullStormClosed: 0, staleClosed: 0, droppedWrites: 0, safetyChecks: 0, safetyCompared: 0, wakeReads: 0, staleWakeReads: 0, staleReads: 0, patches: 0, degraded: 0 };
   }
 
   // Only Native full/delta clients are admitted. One connection holds the character;
@@ -275,33 +311,27 @@ export class StateSseBroker {
     return encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
   }
 
-  // Backpressure: a slow reader gets no further pushes; once drained it receives one full.
+  // Backpressure: a slow reader gets no further pushes; once drained it receives one full, only if frames were dropped meanwhile
+  // (a false from response.write alone means "wait", not "lost": the frame was taken; see resumeAfterDrain).
   write(viewer, frame) {
     if (viewer.closed) return false;
-    if (viewer.congested) { this.metrics.droppedWrites += 1; return false; }
+    if (viewer.congested) { this.metrics.droppedWrites += 1; viewer.lost = true; return false; }
     let accepted;
     try { accepted = viewer.response.write(frame); } catch { this.metrics.staleClosed += 1; this.close(viewer); return false; }
     if (accepted === false) {
       viewer.congested = true;
       viewer.congestedAt = this.clock();
       this.metrics.congested += 1;
-      viewer.response.once?.('drain', () => {
-        viewer.congested = false;
-        if (viewer.closed) return;
-        const mirror = this.relay.mirror(viewer.characterId);
-        if (mirror) { this.hotFull(viewer, mirror, 'drain'); return; }
-        if (viewer.gone) this.write(viewer, this.deltaFrame(this.relay.terminal(viewer.characterId)));
-        else {
-          this.requireFull(viewer, 'drain');
-        }
-      });
+      viewer.response.once?.('drain', () => resumeAfterDrain.call(this, viewer));
     }
     return true;
   }
 
   // Hot-field baselines bypass API admission and its load throttle.
   hotFull(viewer, mirror, reason) {
+    if (viewer.congested) viewer.lost = true;
     if (viewer.closed || viewer.congested) return;
+    viewer.lost = false; // a full is the baseline for everything dropped before it
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'full');
     viewer.wantFull = null;
     viewer.degraded = false;
@@ -314,7 +344,7 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } }));
+    if (this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason } }))) viewer.fullOverflows = viewer.congested ? (viewer.fullOverflows ?? 0) + 1 : 0;
   }
 
   // Cheap when `trace` is off: one property test.
@@ -380,7 +410,7 @@ export class StateSseBroker {
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'closed');
     if (viewer.closed) return;
     viewer.closed = true;
-    clearTimeout(viewer.trailing);
+    clearTimeout(viewer.trailing); clearTimeout(viewer.backoff);
     this.viewers.delete(viewer);
     this.pendingLoads.delete(viewer);
     const siblings = this.byCharacter.get(viewer.characterId);
