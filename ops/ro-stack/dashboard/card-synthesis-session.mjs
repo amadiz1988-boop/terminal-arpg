@@ -130,7 +130,8 @@ export class CardSynthesisController {
           if (outcome === 'UNCERTAIN') { this.emit('UNCERTAIN', COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait'; }
           if (c.status === 'CONFIRMED') {
             if (!receiptMatches(c.receipt, p) || c.resultingRevision !== c.receipt.resultingRevision) { this.emit('UNCERTAIN', '回執尚未可核對'); return 'stop'; }
-            const ready = await readbackAfterConfirm({read: () => this.read(), ready: () => cardSynthesisReadbackReady(this.snapshot, c.receipt, p), results: this.results});
+            const ready = await readbackAfterConfirm({read: () => this.read(), ready: () => cardSynthesisReadbackReady(this.snapshot, c.receipt, p), results: this.results,
+              commandId: p.commandId, charId: p.charId, isCurrent: current, signal}); // fix26 ②: a stale answer waits for a push or one period, bounded
             if (!current()) return 'stop';
             if (ready) { this.finish('CONFIRMED', c.receipt); return 'stop'; }
             this.emit('RECONCILING', '請使用「檢查結果」追蹤原合成'); return 'stop';
