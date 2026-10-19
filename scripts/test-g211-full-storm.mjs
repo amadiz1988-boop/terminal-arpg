@@ -55,6 +55,7 @@ const until = async (check, ms = 4000) => {
 };
 const quiet = (ms = 400) => new Promise(resolve => setTimeout(resolve, ms)); // observation window for "no further frames"
 const fulls = r => r.received.filter(e => e.event === 'full');
+const isFull = frame => /(^|\n)event: full\n/.test(frame);
 // A viewer on a scripted response: write() answers `accept`, the test fires 'drain' itself.
 function unit({ brokerOptions = {} } = {}) {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
@@ -67,7 +68,7 @@ function unit({ brokerOptions = {} } = {}) {
   assert.equal(broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true); // connect full: write returns false
   const viewer = [...broker.viewers][0];
   const delta = (seq, hp = 1) => broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq, ts: 1, f: { hp: [hp, hp] } });
-  return { broker, viewer, writes, logs, state, delta, mirror, fullWrites: () => writes.filter(w => w.startsWith('event: full')).length };
+  return { broker, viewer, writes, logs, state, delta, mirror, fullWrites: () => writes.filter(isFull).length };
 }
 
 for (const slots of [150, 200]) {
@@ -147,7 +148,7 @@ test('overflows reset on a drain without drops: a healthy viewer is never releas
   assert.equal(u.broker.metrics.fullStormClosed, 0, 'not released');
   assert.equal(u.viewer.closed, false);
   assert.equal(u.broker.metrics.fullBackoffs, 0, 'and not backed off either: one drop, one prompt full');
-  assert.equal(u.writes.at(-1).startsWith('event: full'), true);
+  assert.equal(isFull(u.writes.at(-1)), true);
 });
 
 test('during the backoff the viewer stays congested: writes are dropped and marked lost, and the backed-off full carries them', async () => {
