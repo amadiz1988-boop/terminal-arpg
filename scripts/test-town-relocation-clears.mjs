@@ -151,7 +151,8 @@ for (const [pendingKind, stage, pendingTarget] of [['farm', 'WAIT_FARM'], ['farm
   const helper = between('async function releaseSettledTownPending(', 'async function queueServerAgentRelocation(');
   assert.doesNotMatch(helper, /\bsleep\(|setTimeout|setInterval|while\s*\(|for\s*\(/);
   assert.equal((helper.match(/getOwnershipCommand\(/g) ?? []).length, 1);
-  const app = await readFile(join(stack, 'dashboard/app.js'), 'utf8');
+  // W2-B moved the hunt/stop refusal table from app.js into state-delta.js (StateDelta.automationReasonText).
+  const app = await readFile(join(stack, 'dashboard/app.js'), 'utf8') + await readFile(join(stack, 'dashboard/state-delta.js'), 'utf8');
   assert.match(app, /farm_relocation_in_progress:\s*'[^']*[一-鿿][^']*'/, 'app.js automation error table has a Chinese text');
   const tree = await readFile(join(stack, 'dashboard/world-tree-return.mjs'), 'utf8');
   const treeText = tree.match(/farm_relocation_in_progress:\s*'([^']+)'/)?.[1];

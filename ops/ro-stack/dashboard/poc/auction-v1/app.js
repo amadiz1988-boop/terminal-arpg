@@ -41,6 +41,7 @@ let S = (() => {
 })();
 const save = () => { if (LIVE) { liveFilterChanged(); return; } localStorage.setItem(STORE, JSON.stringify(S)); };
 const item = (k) => FX.items[k] || { zh: '道具 #' + k, kind: 'unknown', restricted: true };
+let liveView = 0;
 let liveTimer, liveFilterKey = JSON.stringify({ market: S.filter, orders: S.ofilter || {} });
 const liveFilter = () => ({ market: S.filter, orders: S.ofilter || {}, offset: S.liveOffset || 0 });
 function liveFilterChanged() {
@@ -49,16 +50,29 @@ function liveFilterChanged() {
   clearTimeout(liveTimer); liveTimer = setTimeout(() => liveWork(null, () => LIVE.client.refresh(liveFilter())), 300);
 }
 function liveApply() { const data = LIVE.project(); FX.items = data.items; FX.me = data.me; FX.guildLeader = data.guildLeader; Object.assign(S, data); }
-if (LIVE) window.addEventListener('auction:native-update', () => {liveApply(); render();});
+if (LIVE) window.addEventListener('auction:native-update', () => {if (LIVE.isCurrent?.() === false) return; liveApply(); render();});
 async function liveWork(btn, work) {
-  if (btn?.disabled || btn?.classList.contains('busy')) return;
+  if (btn?.disabled || btn?.classList.contains('busy') || LIVE.isCurrent?.() === false) return;
+  const scope = LIVE.scope(), view = liveView, tab = S.tab, writer = globalThis.stateWriter, token = writer?.token();
+  const owner = () => globalThis.stateWriter === writer && writer?.token() === token && writer?.isCurrent?.() !== false;
+  const current = () => !scope.signal.aborted && owner() && LIVE.isCurrent?.() !== false && view === liveView && tab === S.tab;
   if (btn) { btn.disabled = true; btn.classList.add('busy'); }
   const focus = document.activeElement?.id, position = document.activeElement?.selectionStart;
-  try { const result = await work(); liveApply(); closeSheet(); render(); if (result?.state) LIVE.showResult(result);
-    if (result?.confirmed && result?.requestId) toast(result.cleanupPending ? '信件已寄達，信箱整理待完成' : '信件已寄達'); }
-  catch (error) { toast(LIVE.message(error.message)); }
-  finally { if (btn) { btn.disabled = false; btn.classList.remove('busy'); }
-    const input = focus && document.getElementById(focus); if (input && ['q', 'oq'].includes(focus)) { input.focus(); try { input.setSelectionRange(position, position); } catch {} } }
+  let completed = false;
+  try {
+    const result = await work(); if (!current() || result === null) return;
+    completed = true; liveApply(); closeSheet(); render(); if (result?.state) LIVE.showResult(result);
+    if (result?.confirmed && result?.requestId) toast(result.cleanupPending ? '信件已寄達，信箱整理待完成' : '信件已寄達');
+  } catch (error) { if (current()) toast(LIVE.message(error.message)); }
+  finally {
+    if (current() || completed && !scope.signal.aborted && owner() && LIVE.isCurrent?.() !== false && tab === S.tab && view + 1 === liveView) {
+      if (btn) { btn.disabled = false; btn.classList.remove('busy'); }
+      if (view === liveView || view + 1 === liveView) {
+        const input = focus && document.getElementById(focus); if (input && ['q', 'oq'].includes(focus)) { input.focus(); try { input.setSelectionRange(position, position); } catch {} }
+      }
+    }
+    scope.abort();
+  }
 }
 const liveInventory = (v) => ({ itemId: Number(v.item), inventoryIndex: v.idx, inventoryGeneration: v.inventoryGeneration, itemIdentity: v.itemIdentity });
 function liveClaim(atts) { return LIVE.client.command('service_mail_claim', { attachments: LIVE.client.claims(atts) }); }
@@ -235,8 +249,8 @@ function submit(btn, work) {
 }
 
 /* ---------- Sheet ---------- */
-function openSheet(title, html, bind) { $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; bind?.($('#sheetBody')); }
-function closeSheet() { $('#sheet').hidden = true; $('#sheetBody').innerHTML = ''; }
+function openSheet(title, html, bind) { liveView += 1; $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; bind?.($('#sheetBody')); }
+function closeSheet() { liveView += 1; $('#sheet').hidden = true; $('#sheetBody').innerHTML = ''; }
 $('#sheetClose').onclick = closeSheet;
 $('#sheet').addEventListener('pointerdown', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSheet(); $('#volumePop').hidden = true; } });
@@ -612,7 +626,12 @@ function renderMail(p) {
   p.querySelector('#guildMail')?.addEventListener('click', () => composeSheet(true));
 }
 function readMail(m) {
-  if (LIVE) { LIVE.client.write('mail/meta', { id: m.id, action: 'read', value: true }).then(() => { liveApply(); mailBadge(); }).catch((e) => toast(LIVE.message(e.message))); } else { m.read = true; save(); mailBadge(); }
+  if (LIVE) {
+    const scope = LIVE.scope();
+    LIVE.client.write('mail/meta', {id: m.id, action: 'read', value: true}).then(result => {
+      if (result !== null && !scope.signal.aborted && LIVE.isCurrent?.() !== false) { liveApply(); mailBadge(); }
+    }).catch(error => { if (!scope.signal.aborted && LIVE.isCurrent?.() !== false) toast(LIVE.message(error.message)); }).finally(() => scope.abort());
+  } else { m.read = true; save(); mailBadge(); }
   const a = m.attach;
   const att = a ? (a.zeny ? '<div class="card kv"><span>附件</span><b>' + Z(a.zeny) + '</b></div>' : '<div class="card kv"><span>附件</span><b>' + esc(label(a.item, a.refine, a.cards)) + ' ×' + a.amount + '</b></div>') : '';
   openSheet(m.title, '<div class="card"><p class="mail-body"><b>' + esc(m.from) + '</b>\n' + esc(m.body) + '</p></div>' + att +
@@ -664,7 +683,7 @@ function render() {
     const all = p.querySelector('#claimAll'); if (all && pendingAtts().length !== LIVE.client.raw.mailSummary[0].unclaimed) { all.disabled = true; all.title = '附件未全部載入，請逐封領取'; }
   }
 }
-document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; save(); render(); $('#panel').scrollTop = 0; }));
+document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => { liveView += 1; S.tab = b.dataset.tab; save(); render(); $('#panel').scrollTop = 0; }));
 if (['market','sell','orders','mail'].includes(params.get('tab'))) S.tab = params.get('tab');
 applyVolume(); render(); loadFilm();
 })();

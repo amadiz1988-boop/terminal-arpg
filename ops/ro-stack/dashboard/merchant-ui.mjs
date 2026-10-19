@@ -1,15 +1,39 @@
-import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity } from './merchant-contract.mjs';
-import { waitForCommand, commandResults } from './command-wait.mjs';
+import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity, parseMerchantReceipt } from './merchant-contract.mjs';
+import { followCommand, commandResults, commandOutcome } from './command-wait.mjs';
+import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
+import {readResponseJson, requestResponseJson} from './http-read.mjs';
+import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
 
+// Capture the parent's writer independently of the HTTP helper's shorter lifetime.
+function captureOwner() {
+  const writer = globalThis.stateWriter, token = writer?.token();
+  return () => globalThis.stateWriter === writer && writer?.token() === token && writer?.isCurrent?.() !== false;
+}
 const pendingKey = (charId) => `merchant-pending-${charId}`;
 
-async function requestJson(path, options) {
-  const response = await stateFetch(path, { credentials: 'same-origin', ...options });
-  const body = await response.json().catch(() => ({}));
+async function requestJson(path, {commandPost = false, ...options} = {}) {
+  // Reads/ordinary writes stay one-shot; only command acceptance opts into bounded same-ID resends.
+  if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
+    try {
+      const {response, data} = await readResponseJson(async (url, init) => {
+        const response = await stateFetch(url, init);
+        return {ok: response.ok, status: response.status, json: () => response.json().catch(() => ({}))};
+      }, path, {credentials: 'same-origin', ...options});
+      if (!response.ok) throw Object.assign(Error(data.error || `HTTP ${response.status}`), {status: response.status});
+      return data;
+    } catch (error) {
+      if (error.code === 'READ_TIMEOUT') error.message = '讀取逾時，請手動重新讀取';
+      throw error;
+    }
+  }
+  const {response, data: body, acceptanceUnknown} = await (commandPost ? requestCommandResponseJson : requestResponseJson)(async (url, init) => {
+    const response = await stateFetch(url, init);
+    return {ok: response.ok, status: response.status, json: () => commandPost ? response.json() : response.json().catch(() => ({}))};
+  }, path, {credentials: 'same-origin', ...options});
   if (!response.ok) {
     const error = new Error(body.error || `HTTP ${response.status}`);
-    error.status = response.status;
+    error.status = response.status; error.code = body.code ?? body.error; error.data = body; error.acceptanceUnknown = acceptanceUnknown;
     throw error;
   }
   return body;
@@ -33,7 +57,7 @@ export class MerchantController {
     this.inflight = new Map();
     this.scopeKey = null;
     this.identity = null;
-    this.lifecycle = 0;
+    this.lifecycle = 0; this.waitAbort = new AbortController(); this.checking = false;
     this.selection = 0;
     this.stateRequest = 0;
     this.categoryLoading = false;
@@ -48,7 +72,7 @@ export class MerchantController {
   }
 
   detach() {
-    this.lifecycle++; this.selection++; this.stateRequest++;
+    this.lifecycle++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; this.selection++; this.stateRequest++;
     this.inflight.clear(); this.categoryLoading = false; this.stateLoading = false;
   }
 
@@ -74,24 +98,24 @@ export class MerchantController {
   }
 
   async refresh({ category = this.category } = {}) {
-    const life = this.lifecycle, ticket = ++this.stateRequest;
+    const owner = captureOwner(), life = this.lifecycle, ticket = ++this.stateRequest;
     this.stateLoading = true; this.emit(this.state, this.snapshot, this.detail);
     try {
-      const snapshot = await this.request('/api/merchant?view=state');
-      if (life !== this.lifecycle || ticket !== this.stateRequest) return this.snapshot;
+      const snapshot = await this.request('/api/merchant?view=state', {signal: this.waitAbort.signal});
+      if (!owner() || life !== this.lifecycle || ticket !== this.stateRequest) return this.snapshot;
       // Never let an older read reverse an already authoritative receipt readback.
       if (merchantCatalogIdentity(snapshot) === this.identity && snapshot.revision < this.snapshot?.revision)
         return this.snapshot;
       this.applyState(snapshot);
       if (this.scopeKey) await this.selectCategory(this.category === 'popular' ? this.category : category);
     } catch (error) {
-      if (life !== this.lifecycle || ticket !== this.stateRequest) return this.snapshot;
+      if (!owner() || life !== this.lifecycle || ticket !== this.stateRequest) return this.snapshot;
       this.categoryError = error.message;
       // An unavailable fresh read cannot authorize trades from remembered rows.
       this.applyState({ ...this.snapshot, consistent: false, available: false, shops: [], reason: error.message });
       throw error;
     } finally {
-      if (life === this.lifecycle && ticket === this.stateRequest) {
+      if (life === this.lifecycle && owner() && ticket === this.stateRequest) {
         this.stateLoading = false; this.emit(this.state, this.snapshot, this.detail);
       }
     }
@@ -100,7 +124,7 @@ export class MerchantController {
 
   async selectCategory(category) {
     if (!this.scopeKey || !this.snapshot.categories?.some(c => c.id === category)) return false;
-    const life = this.lifecycle, scopeKey = this.scopeKey, ticket = ++this.selection;
+    const owner = captureOwner(), life = this.lifecycle, scopeKey = this.scopeKey, ticket = ++this.selection;
     this.category = category; this.categoryError = null;
     const key = `${scopeKey}:${category}`;
     this.snapshot = { ...this.snapshot, category, shops: this.snapshot.shops.map(shop => ({
@@ -109,12 +133,12 @@ export class MerchantController {
     this.categoryLoading = !this.cache.has(key);
     this.emit(this.state, this.snapshot, this.detail);
     if (this.cache.has(key)) return true;
-    const current = () => life === this.lifecycle && scopeKey === this.scopeKey;
+    const current = () => life === this.lifecycle && owner() && scopeKey === this.scopeKey;
     let request = this.inflight.get(key);
     if (!request) {
       const scope = this.snapshot.catalogScope;
       const params = new URLSearchParams({ category, npcName: scope.npcName, targetMap: scope.targetMap });
-      request = this.request(`/api/merchant?${params}`).then(snapshot => {
+      request = this.request(`/api/merchant?${params}`, {signal: this.waitAbort.signal}).then(snapshot => {
         if (!current()) return null;
         if (`${merchantCatalogIdentity(snapshot)}:${snapshot.contentVersion}` !== scopeKey || snapshot.category !== category) {
           // A changed catalog must be checked again before a new category can be admitted.
@@ -136,11 +160,11 @@ export class MerchantController {
       this.snapshot = { ...this.snapshot, category, shops: this.snapshot.shops.map(shop => ({ ...shop, buy: rows })) };
       return true;
     } catch (error) {
-      if (life === this.lifecycle && ticket === this.selection) this.categoryError = error.message;
+      if (life === this.lifecycle && owner() && ticket === this.selection) this.categoryError = error.message;
       return false;
     } finally {
-      if (this.inflight.get(key) === request) this.inflight.delete(key);
-      if (life === this.lifecycle && ticket === this.selection) {
+      if (owner() && this.inflight.get(key) === request) this.inflight.delete(key);
+      if (life === this.lifecycle && owner() && ticket === this.selection) {
         this.categoryLoading = false; this.emit(this.state, this.snapshot, this.detail);
       }
     }
@@ -152,7 +176,7 @@ export class MerchantController {
          !Number.isSafeInteger(verifiedSnapshot.charId) || verifiedSnapshot.charId <= 0 ||
          verifiedSnapshot.charId !== this.snapshot?.charId))
       throw new Error('MERCHANT_SNAPSHOT_STALE');
-    const life = this.lifecycle;
+    const owner = captureOwner(), life = this.lifecycle;
     if (verifiedSnapshot !== null) {
       // G106 has already validated this state readback. Fetch only popular offers.
       this.stateLoading = true;
@@ -160,13 +184,14 @@ export class MerchantController {
       try {
         if (this.scopeKey) await this.selectCategory('popular');
       } finally {
-        if (life === this.lifecycle) {
+        if (life === this.lifecycle && owner()) {
           this.stateLoading = false; this.emit('IDLE', this.snapshot);
         }
       }
     } else await this.refresh({ category: 'popular' });
     const snapshot = this.snapshot;
-    if (life !== this.lifecycle || !snapshot) return;
+    if (!owner() || life !== this.lifecycle || !snapshot) return;
+    this.pending = null;
     const raw = this.storage.getItem(pendingKey(snapshot.charId));
     if (!raw) return;
     try {
@@ -177,7 +202,7 @@ export class MerchantController {
       this.pending = pending;
       await this.checkResult();
     } catch (error) {
-      if (life !== this.lifecycle) return;
+      if (!owner() || life !== this.lifecycle) return;
       if (error.message === 'invalid') this.emit('UNCERTAIN', snapshot, '待確認的交易資料無效');
       else this.emit('UNCERTAIN', snapshot, error.message);
     }
@@ -189,60 +214,87 @@ export class MerchantController {
     const commandId = this.newId();
     const payload = merchantCommandPayload(snapshot, shop, row, operation, quantity, commandId);
     this.busy = true;
-    const life = this.lifecycle;
+    const owner = captureOwner(), life = this.lifecycle, frame = globalThis.CommandTracking.scope(this.waitAbort.signal);
+    const current = () => life === this.lifecycle && owner() && !frame.signal.aborted;
     this.pending = { charId: snapshot.charId, commandId, operation };
-    this.storage.setItem(pendingKey(snapshot.charId), JSON.stringify(this.pending));
-    this.emit('SUBMITTING', snapshot);
+    const intent = this.pending;
     try {
-      await this.request(`/api/ro/agents/${snapshot.charId}/ownership/commands`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (life === this.lifecycle) await this.checkResult();
-    } catch (error) {
-      if (life !== this.lifecycle) return true;
-      if (error.status === 409 &&
-          ['stale_revision', 'MERCHANT_SELECTION_STALE'].includes(error.message)) {
-        this.storage.removeItem(pendingKey(snapshot.charId));
-        this.pending = null;
-        this.emit('REJECTED', this.snapshot, error.message);
-      } else {
-        // A network failure can occur after queueing. Keep the same command ID.
-        this.emit('UNCERTAIN', this.snapshot, error.message);
-      }
-    } finally {
-      this.busy = false;
-      if (life === this.lifecycle) this.emit(this.state, this.snapshot, this.detail);
+      this.storage.setItem(pendingKey(snapshot.charId), JSON.stringify(intent));
+      this.emit('SUBMITTING', snapshot);
+      const observer = globalThis.CommandTracking.scope(this.waitAbort.signal);
+      const transport = globalThis.CommandTracking.scope(this.waitAbort.signal);
+      const owns = () => current() && !observer.signal.aborted && this.pending === intent;
+      const following = this.results?.wait ? this.checkResult({...payload, charId: snapshot.charId, status: 'QUEUED'}, observer.signal, transport.abort) : null;
+      const finished = following?.then(() => { if (!owns()) transport.abort(); observer.abort(); });
+      const sending = (async () => {
+        try {
+          const posted = await this.request(`/api/ro/agents/${snapshot.charId}/ownership/commands`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+            signal: transport.signal, commandPost: true });
+          if (!owns()) return;
+          if (following) { if (posted?.command) this.results.deliver?.({command: posted.command}); await finished; }
+          else await this.checkResult(posted?.command, observer.signal, transport.abort);
+        } catch (error) {
+          if (!owns()) return;
+          if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
+          if (commandAdmissionRefused(error)) {
+            observer.abort(); this.storage.removeItem(pendingKey(snapshot.charId)); this.pending = null;
+            this.emit('REJECTED', this.snapshot, refusalReason(error));
+          } else this.emit('UNCERTAIN', this.snapshot, error.message);
+        } finally { transport.abort(); if (!following) observer.abort(); }
+      })();
+      await (finished ? Promise.race([sending, finished]) : sending);
+    } catch (error) { if (current() && this.pending === intent) this.emit('UNCERTAIN', this.snapshot, error.message); }
+    finally {
+      // W2 fix15 (整合預演 r3): same as Kafra: a finished or refused trade cleared its pending id; draw it again with busy off.
+      if (current()) { this.busy = false; this.emit(this.state, this.snapshot, this.detail); }
+      frame.abort();
     }
     return true;
   }
 
-  // G8L-211: no status polling. One explicit read of the command, then the pushed `command` rows; after a confirmation the merchant
-  // state is read once. A lagging projection stays pending for an explicit check.
-  async checkResult() {
-    if (!this.pending || this.busy && !this.snapshot) return;
-    const life = this.lifecycle;
-    const { charId, commandId } = this.pending;
-    const deadline = Date.now() + 20_000;
-    let command;
+  // G8L-211: no status polling. The POST response (or one explicit read), then the pushed `command` rows; after a confirmation
+  // the merchant state is read once. A lagging projection stays pending for an explicit check. W2-B: rows are classified by
+  // commandOutcome and the raw receipt is validated here (C6), with its commandId and operation.
+  async checkResult(first = null, signal = this.waitAbort.signal, onTerminal = () => {}) {
+    if (!this.pending || this.checking || this.busy && !this.snapshot) return;
+    const owner = captureOwner(), life = this.lifecycle, current = () => life === this.lifecycle && owner() && !signal.aborted;
+    this.checking = true;
     try {
-      ({ command } = await this.request(
-        `/api/ro/agents/${charId}/ownership/commands/${commandId}`));
-      if (life !== this.lifecycle) return;
-    } catch (error) {
-      if (life !== this.lifecycle) return;
-      this.emit('UNCERTAIN', this.snapshot, error.message);
+    const { charId, commandId } = this.pending;
+    let command;
+    const followed = await followCommand({first, results: this.results, commandId, timeoutMs: 20_000,
+      signal, isCurrent: current,
+      read: async () => (await this.request(`/api/ro/agents/${charId}/ownership/commands/${commandId}`, {signal: this.waitAbort.signal})).command,
+      onDeadline: () => { if (current()) { this.busy = false; this.emit('CHECKING', this.snapshot); } },
+      decide: row => {
+        command = row;
+        const outcome = commandOutcome(row);
+        if (row.commandId === commandId && row.action === (this.pending.operation === 'SELL' ? 'service_shop_sell' : 'service_shop_buy') &&
+            ['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
+        if (outcome === 'UNCERTAIN') { this.emit('UNCERTAIN', this.snapshot, COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait'; }
+        if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION', this.snapshot); return 'wait'; }
+        return 'stop';
+      }});
+    if (!current()) return;
+    if (followed.verdict === 'timeout') { this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中'); return; }
+    const outcome = commandOutcome(command);
+    if (command.commandId !== commandId ||
+        command.action !== (this.pending.operation === 'SELL' ? 'service_shop_sell' : 'service_shop_buy')) {
+      this.emit('UNCERTAIN', this.snapshot, '伺服器回執尚未可核對');
       return;
     }
-    while (['QUEUED', 'ACCEPTED'].includes(command.status)) {
-      this.emit('WAITING_CONFIRMATION', this.snapshot);
-      const status = command.status;
-      command = await waitForCommand(this.results, commandId,
-        { timeoutMs: Math.max(1, deadline - Date.now()), until: (next) => next.status !== status });
-      if (life !== this.lifecycle) return;
-      if (!command) { this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中'); return; }
+    if (outcome === 'UNKNOWN_CLOSED') {
+      this.storage.removeItem(pendingKey(charId));
+      this.pending = null;
+      this.emit('CLOSED', this.snapshot, COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);
+      return;
     }
-    if (command.status === 'REJECTED') {
+    if (outcome === 'UNCERTAIN') {
+      this.emit('UNCERTAIN', this.snapshot, COMMAND_OUTCOME_TEXT.UNCERTAIN);
+      return;
+    }
+    if (outcome === 'REJECTED') {
       this.storage.removeItem(pendingKey(charId));
       this.pending = null;
       this.emit('REJECTED', this.snapshot, command.reasonCode || '交易遭伺服器拒絕');
@@ -252,23 +304,23 @@ export class MerchantController {
       this.emit('UNCERTAIN', this.snapshot, '交易狀態無法確認');
       return;
     }
-    const receipt = command.receipt;
+    const receipt = parseMerchantReceipt(command.receipt);
     if (!receipt || receipt.commandId !== commandId || receipt.operation !== this.pending.operation) {
       this.emit('UNCERTAIN', this.snapshot, '伺服器回執尚未可核對');
       return;
     }
     {
-      if (life !== this.lifecycle) return;
+      if (!owner() || life !== this.lifecycle) return;
       try {
-        const snapshot = await this.request('/api/merchant?view=state');
-        if (life !== this.lifecycle) return;
+        const snapshot = await this.request('/api/merchant?view=state', {signal: this.waitAbort.signal});
+        if (!owner() || life !== this.lifecycle) return;
         if (snapshot.charId !== charId || (this.identity && merchantCatalogIdentity(snapshot) !== this.identity)) {
           this.reset(); return;
         }
         this.applyState(snapshot);
       }
       catch (error) {
-        if (life !== this.lifecycle) return;
+        if (!owner() || life !== this.lifecycle) return;
         this.emit('UNCERTAIN', this.snapshot, error.message);
         return;
       }
@@ -277,14 +329,16 @@ export class MerchantController {
         this.storage.removeItem(pendingKey(charId));
         this.pending = null;
         if (this.scopeKey) await this.selectCategory(this.category);
-        if (life !== this.lifecycle) return;
+        if (!owner() || life !== this.lifecycle) return;
         this.emit('CONFIRMED', this.snapshot, receipt);
         return;
       }
       this.emit('WAITING_CONFIRMATION', this.snapshot);
     }
-    if (life !== this.lifecycle) return;
+    if (!owner() || life !== this.lifecycle) return;
     this.emit('UNCERTAIN', this.snapshot, '等待最新的背包與 Zeny 資料');
+    } catch (error) { if (current()) this.emit('UNCERTAIN', this.snapshot, error.message); }
+    finally { if (life === this.lifecycle && owner()) this.checking = false; }
   }
 }
 

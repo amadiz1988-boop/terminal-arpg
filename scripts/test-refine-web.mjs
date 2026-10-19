@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const busContext={setTimeout,clearTimeout};busContext.globalThis=busContext;
+runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),busContext);
+const flush=async()=>{for(let n=0;n<10;n++)await new Promise(r=>setImmediate(r));};
 import {parseRefineCatalog,refineSnapshot,refinePayload,validateRefineIntent,parseRefineReceipt,refineReadbackReady} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
 import {readRefineSnapshot} from '../ops/ro-stack/persistent-agent/refine-read-model.mjs';
@@ -55,21 +59,33 @@ test('Hub Refine service must be present in the current Native projection',async
  }
 });
 function harness(mode='SUCCESS',store=storage()) {
- let posts=0,polled=0,done=false;const states=[];
- const c=new RefineController({storage:store,newId:()=>commandId,wait:async()=>{},update:s=>states.push(s),request:async(path,options)=>{
+ let posts=0,polled=0,done=false;const states=[],results=busContext.StateDelta.createCommandBus();
+ const c=new RefineController({storage:store,results,newId:()=>commandId,update:s=>states.push(s),request:async(path,options)=>{
   if(path==='/api/refine')return done?refineSnapshot(afterInput(receipt(mode))):snapshot();
   if(options?.method==='POST'){posts++;return {command:{status:'QUEUED'}};}
-  polled++;if(polled===1)return {command:{commandId,action:'service_refine_item',status:'ACCEPTED'}};
-  if(mode==='UNKNOWN')return {command:{commandId,action:'service_refine_item',status:'ACCEPTED',reasonCode:'REFINE_RESULT_UNKNOWN'}};
-  done=true;return {command:{commandId,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt(mode)}};
- }});return {c,store,states,posts:()=>posts};
+  polled++;assert.equal(polled,1,'resume reads the command only once, then waits for push');
+  setImmediate(()=>{if(mode!=='UNKNOWN'){done=true;results.deliver({command:{commandId,charId:7,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt(mode)}});}});
+  return {command:{commandId,charId:7,action:'service_refine_item',status:'ACCEPTED',...(mode==='UNKNOWN'?{reasonCode:'REFINE_RESULT_UNKNOWN'}:{})}};
+ }});return {c,store,states,results,posts:()=>posts};
 }
 test('double submit one POST; queued never confirms',async()=>{const h=harness();await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);
  await Promise.all([h.c.submit(),h.c.submit()]);assert.equal(h.posts(),1);assert.ok(h.states.includes('WAITING_CONFIRMATION'));assert.equal(h.c.state,'CONFIRMED');});
 test('refresh pending queries same commandId without POST',async()=>{const h=harness();h.store.setItem('refine-pending-7',JSON.stringify(pending()));await h.c.resume();assert.equal(h.posts(),0);assert.equal(h.c.state,'CONFIRMED');});
-test('unknown blocks new transaction and retains pending',async()=>{const h=harness('UNKNOWN');h.store.setItem('refine-pending-7',JSON.stringify(pending()));await h.c.resume();assert.equal(h.c.state,'UNCERTAIN');assert.equal(await h.c.submit(),false);assert.ok(h.store.getItem('refine-pending-7'));});
+test('unknown blocks new transaction and retains pending',async()=>{const h=harness('UNKNOWN');h.store.setItem('refine-pending-7',JSON.stringify(pending()));const running=h.c.resume();await flush();assert.equal(h.c.state,'UNCERTAIN');assert.equal(await h.c.submit(),false);assert.ok(h.store.getItem('refine-pending-7'));h.results.deliver({command:{commandId,charId:7,action:'service_refine_item',status:'REJECTED',reasonCode:'DENIED'}});await running;assert.equal(h.c.state,'REJECTED');});
 test('receipt with stale readback remains reconciling',async()=>{const h=harness();h.c.request=async path=>path==='/api/refine'?snapshot():{command:{commandId,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt()}};
  h.store.setItem('refine-pending-7',JSON.stringify(pending()));await h.c.resume();assert.equal(h.c.state,'RECONCILING');assert.ok(h.c.pending);});
+test('fix26 ② r5 N4 (refine): CONFIRMED receipt, first readback stale -> waits for the next pushed update, reads again and finishes',async()=>{
+ const results=busContext.StateDelta.createCommandBus(),store=storage();let reads=0;
+ const c=new RefineController({storage:store,results,newId:()=>commandId,request:async path=>{
+  if(path==='/api/refine'){reads++;return reads>=3?refineSnapshot(afterInput(receipt())):snapshot();}
+  return {command:{commandId,charId:7,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt()}};}});
+ store.setItem('refine-pending-7',JSON.stringify(pending()));
+ const running=c.resume();await flush();
+ results.observe(7,'delta',{rev:23});await flush();
+ assert.notEqual(c.state,'RECONCILING','one stale read must not close the check');
+ results.observe(7,'delta',{rev:23});await running;
+ assert.equal(c.state,'CONFIRMED');assert.equal(reads,3);assert.equal(store.getItem('refine-pending-7'),null);
+});
 test('NO_BROWSER_RNG and Dashboard integration canaries',()=>{
  for(const file of ['refine-ui.mjs','refine-frozen-ui.mjs','refine-session.mjs','refine-contract.mjs'])assert.doesNotMatch(readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`,import.meta.url),'utf8'),/Math\.random\s*\(/);
  const source=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');assert.match(source,/validateRefineIntent\(snapshot, body\)/);assert.match(source,/parseRefineReceipt : parseMerchantReceipt/);
@@ -90,7 +106,7 @@ test('storage failure prevents POST',async()=>{
 });
 test('ambiguous network failure never retries POST',async()=>{
  const h=harness();await h.c.resume();const s=h.c.snapshot;h.c.select(s.items[0],s.items[0].options[0],false,s.services[0]);let posts=0;
- h.c.request=async(path,o)=>{if(o){posts++;throw Error('network');}return snapshot();};await h.c.submit();await h.c.submit();assert.equal(posts,1);assert.ok(h.c.pending);assert.equal(h.c.state,'UNCERTAIN');
+ h.c.request=async(path,o)=>{if(o?.method==='POST'){posts++;throw Error('network');}return snapshot();};await h.c.submit();await h.c.submit();assert.equal(posts,1);assert.ok(h.c.pending);assert.equal(h.c.state,'UNCERTAIN');
 });
 test('malformed or mismatched receipt cannot confirm',()=>{
  const r=receipt();assert.equal(parseRefineReceipt({...r,refineLevelAfter:null}),null);assert.equal(parseRefineReceipt({...r,zenyAfter:'950'}),null);

@@ -91,12 +91,14 @@ test('double click posts once and waits for final receipt and readback', async (
   let posts = 0;
   let releasePost;
   const postPending = new Promise((resolve) => { releasePost = resolve; });
+  // G8L-211 W2-B C12: the POST response is the first row; the final row is pushed (stub of StateDelta.commands).
   const controller = new MerchantController({ storage: saved, newId: () => commandId,
+    results: { wait: async () => ({ commandId, action: 'service_shop_buy', status: 'CONFIRMED', receipt }) },
     wait: async () => {}, update: (state) => events.push(state),
     request: async (path, options) => {
-      if (options?.method === 'POST') { posts += 1; await postPending; return { command: { status: 'QUEUED' } }; }
+      if (options?.method === 'POST') { posts += 1; await postPending; return { command: { commandId, action: 'service_shop_buy', status: 'QUEUED' } }; }
       if (path === '/api/merchant?view=state') return after;
-      return { command: { status: 'CONFIRMED', receipt } };
+      return { command: { commandId, action: 'service_shop_buy', status: 'CONFIRMED', receipt } };
     } });
   controller.snapshot = snapshot;
   const first = controller.submit(snapshot.shops[0], snapshot.shops[0].buy[0], 'BUY');
@@ -114,11 +116,18 @@ test('double click posts once and waits for final receipt and readback', async (
 test('stale revision is visibly rejected before queue; network uncertainty keeps identity', async () => {
   const staleStorage = storage();
   const stale = new MerchantController({ storage: staleStorage, newId: () => commandId,
-    request: async () => { const error = new Error('stale_revision'); error.status = 409; throw error; } });
+    // W2 fix15: the server says "refused before anything was stored" in one field (dashboard.mjs marks the stale revision);
+    // the page keeps no status / code list. The same 409 without the field is 結果未定 (below).
+    request: async () => { const error = new Error('stale_revision'); error.status = 409; error.data = { admission: 'refused' }; throw error; } });
   stale.snapshot = snapshot;
   await stale.submit(snapshot.shops[0], snapshot.shops[0].buy[0], 'BUY');
   assert.equal(stale.state, 'REJECTED');
   assert.equal(stale.pending, null);
+  const unmarked = new MerchantController({ storage: storage(), newId: () => commandId,
+    request: async () => { const error = new Error('stale_revision'); error.status = 409; throw error; } });
+  unmarked.snapshot = snapshot;
+  await unmarked.submit(snapshot.shops[0], snapshot.shops[0].buy[0], 'BUY');
+  assert.equal(unmarked.state, 'UNCERTAIN');
   const uncertainStorage = storage();
   const uncertain = new MerchantController({ storage: uncertainStorage, newId: () => commandId,
     request: async () => { throw new Error('network'); } });
@@ -132,9 +141,10 @@ test('stale revision is visibly rejected before queue; network uncertainty keeps
 test('Native rejection stays rejected and never changes displayed balance', async () => {
   const saved = storage();
   const controller = new MerchantController({ storage: saved, newId: () => commandId,
+    results: { wait: async () => ({ commandId, action: 'service_shop_buy', status: 'REJECTED', reasonCode: 'INSUFFICIENT_ZENY' }) },
     request: async (path, options) => options?.method === 'POST'
-      ? { command: { status: 'QUEUED' } }
-      : { command: { status: 'REJECTED', reasonCode: 'INSUFFICIENT_ZENY' } } });
+      ? { command: { commandId, action: 'service_shop_buy', status: 'QUEUED' } }
+      : { command: { commandId, action: 'service_shop_buy', status: 'REJECTED', reasonCode: 'INSUFFICIENT_ZENY' } } });
   controller.snapshot = snapshot;
   await controller.submit(snapshot.shops[0], snapshot.shops[0].buy[0], 'BUY');
   assert.equal(controller.state, 'REJECTED');
@@ -146,9 +156,9 @@ test('confirmed receipt without matching readback remains uncertain with same ID
   const saved = storage();
   const controller = new MerchantController({ storage: saved, newId: () => commandId,
     wait: async () => {}, request: async (path, options) => {
-      if (options?.method === 'POST') return { command: { status: 'QUEUED' } };
+      if (options?.method === 'POST') return { command: { commandId, action: 'service_shop_buy', status: 'QUEUED' } };
       if (path === '/api/merchant?view=state') return snapshot;
-      return { command: { status: 'CONFIRMED', receipt } };
+      return { command: { commandId, action: 'service_shop_buy', status: 'CONFIRMED', receipt } };
     } });
   controller.snapshot = snapshot;
   await controller.submit(snapshot.shops[0], snapshot.shops[0].buy[0], 'BUY');
@@ -167,7 +177,7 @@ test('reload resumes pending identity by GET without replaying POST', async () =
       if (options?.method === 'POST') { posts += 1; throw new Error('unexpected POST'); }
       reads.push(path);
       if (path === '/api/merchant?view=state') return after;
-      return { command: { status: 'CONFIRMED', receipt } };
+      return { command: { commandId, action: 'service_shop_buy', status: 'CONFIRMED', receipt } };
     } });
   await controller.resume();
   assert.equal(posts, 0);
@@ -215,14 +225,20 @@ test('verified entry resume preserves pending command identity and waits for rec
       assert.notEqual(options?.method, 'POST');
       reads.push(path);
       if (path === '/api/merchant?view=state') return catalogReads++ === 0 ? snapshot : after;
-      return { command: { status: 'CONFIRMED', receipt } };
+      return { command: { commandId, action: 'service_shop_buy', status: 'CONFIRMED', receipt } };
     } });
   controller.snapshot = snapshot;
   await controller.resume(snapshot);
-  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`,
-    '/api/merchant?view=state', '/api/merchant?view=state']);
-  assert.deepEqual(waits, [1000]);
-  assert.deepEqual(events, ['IDLE', 'WAITING_CONFIRMATION', 'CONFIRMED']);
+  // v0.4.1 + connection rules 1/2/8 replace the historical automatic 1000ms readback retry.
+  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state']);
+  assert.deepEqual(waits, []);
+  assert.equal(controller.state, 'UNCERTAIN');
+  assert.equal(controller.pending.commandId, commandId);
+  assert.notEqual(saved.getItem('merchant-pending-7'), null, 'stale readback still blocks completion');
+  await controller.checkResult(); // explicit player check, never an automatic refresh
+  assert.deepEqual(reads, [`/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state',
+    `/api/ro/agents/7/ownership/commands/${commandId}`, '/api/merchant?view=state']);
+  assert.ok(events.includes('IDLE'));assert.equal(events.at(-1), 'CONFIRMED');
   assert.deepEqual(controller.snapshot, { ...after, category:'popular', shops:after.shops.map(shop=>({...shop,buy:[]})) });
   assert.equal(controller.pending, null);
   assert.equal(saved.getItem('merchant-pending-7'), null);

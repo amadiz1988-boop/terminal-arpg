@@ -61,12 +61,15 @@ export function scanClientSource(text, file) {
         dependencies.push(node.arguments[0].text);
       if (callee === 'loadDeferredScript' && ts.isStringLiteralLike(node.arguments[0]))
         dependencies.push(node.arguments[0].text);
-      if (requestCallee.test(callee) || aliases.has(callee) ||
+      // W2-B: reads and command posts go through the http-read.mjs / command-post.mjs wrappers, called as wrapper(fetch, url, options).
+      const wrapped = /^(?:readResponseJson|requestResponseJson|requestCommandResponseJson)$/.test(callee) &&
+        node.arguments[0]?.getText(source) === 'fetch';
+      if (requestCallee.test(callee) || aliases.has(callee) || wrapped ||
           /\.(?:api|requestJson)$/.test(callee)) {
-        const endpoint = literalEndpoint(node.arguments[0], source);
+        const endpoint = literalEndpoint(node.arguments[wrapped ? 1 : 0], source);
         // Non-API assets are presentation resources, not player protocol actions.
         if (!endpoint || endpoint.includes('/api/')) {
-          const options = node.arguments[1];
+          const options = node.arguments[wrapped ? 2 : 1];
           let method = options ? 'UNKNOWN' : 'GET';
           if (options && ts.isObjectLiteralExpression(options)) {
             const field = options.properties.find(p => p.name?.getText(source).replaceAll(/["']/g, '') === 'method');

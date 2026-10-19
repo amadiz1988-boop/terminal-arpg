@@ -30,10 +30,11 @@ export async function mountWorldTreeServices({services = WORLD_TREE_SERVICES, ha
     let scene;
     const controller = new WorldTreeServiceController({service, handler: handlers[service.handlerId],
       update: (state, snapshot, detail) => { if (scene?.isConnected) scene.render(state, snapshot, detail); }});
-    register(service.kind, {close: closeSurface, mount: ({host, snapshot, isCurrent}) => {
+    register(service.kind, {close: () => {controller.detach();closeSurface();scene=null;}, mount: ({host, snapshot, isCurrent}) => {
       if (!isCurrent()) return;
       controller.snapshot = snapshot; scene = serviceSurface(controller, ui, service); openSurface(scene, host);
-      void controller.resume().catch(error => controller.pendingVerification(error.message));
+      const generation=controller.generation;
+      void controller.resume().catch(error => {if(generation===controller.generation&&isCurrent())controller.pendingVerification(error.message);});
     }});
     mounted.push(service.kind);
   }
