@@ -13,7 +13,7 @@ import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
-  rejectTaken, markTaken, checkSafetyNet,
+  rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay,
 } from './state-sse-helpers.mjs';
 export { StateSseRollout } from './state-sse-rollout.mjs';
 export {
@@ -56,7 +56,7 @@ export class StateSseBroker {
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
     this.settingsProvider = settingsProvider;
-    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000 };
+    this.settings = { enabled: true, delta: false, safetyNetMs: 5_000, commandSource: 'web' };
     this.fullWaitMs = fullWaitMs;
     this.safetyGraceMs = safetyGraceMs;
     this.log = log;
@@ -64,6 +64,8 @@ export class StateSseBroker {
     this.bodyGen = new Map();
     this.lastCheckAt = 0;
     this.reportedMisses = new Map();
+    this.safetyPending = new Map(); // characterId -> mismatch against a just-written DB row, confirmed next tick (0 SQL)
+    this.safetySuspect = new Map(); // characterId -> held mismatch whose mirror never moved, decided by the next regular safety read (<= 1 per pushed character)
     this.safetyBudget = Math.max(1, Math.floor(Number(safetyBudget) || 25)); // characters compared per safety tick
     this.safetyCursor = 0;
     relay?.onEvent((event) => this.publish(event));
@@ -308,7 +310,7 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: this.withItemFacts(position.f), reason } }));
+    if (this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: this.withItemFacts(position.f), reason, ...commandReplayField(viewer) } }))) clearCommandReplay(viewer);
   }
 
   // Cheap when `trace` is off: one property test.
@@ -331,6 +333,7 @@ export class StateSseBroker {
       if (!viewer.delta || viewer.closed) continue;
       if (['full', 'delta', 'gone'].includes(event.type)) viewer.hotRevision = (viewer.hotRevision ?? 0) + 1;
       if (['combat','position','command','social','voice','gameplay','service','mail','diary','reset'].includes(event.type)) {
+        markDroppedReplay(viewer, event);
         if (event.type === 'combat') this.pushCombat(viewer, event);
         else this.write(viewer, encodeSseEvent({event: event.type, data: {...event, characterId: event.cid}}));
       } else if (event.type === 'full') {
@@ -361,7 +364,7 @@ export class StateSseBroker {
   applySettings(settings) {
     this.settings = {
       enabled: settings?.enabled !== false && settings?.delta !== false,
-      delta: settings?.delta !== false,
+      delta: settings?.delta !== false, commandSource: syncCommandSource(this.relay, settings),
       safetyNetMs: Math.min(10_000, Math.max(5_000, Number(settings?.safetyNetMs) || 5_000)),
     };
     // Existing streams stop too. No load or alternative transport is started.
@@ -386,6 +389,7 @@ export class StateSseBroker {
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
       this.reportedMisses.delete(viewer.characterId);
+      this.safetyPending.delete(viewer.characterId); this.safetySuspect.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
       const wakeState = this.wakeReads.get(viewer.characterId);
       if (wakeState && !wakeState.running) { clearTimeout(wakeState.timer); this.wakeReads.delete(viewer.characterId); }
@@ -399,6 +403,7 @@ export class StateSseBroker {
     this.timer = this.heartbeatTimer = null;
     this.fingerprints.clear();
     this.reportedMisses.clear();
+    this.safetyPending.clear(); this.safetySuspect.clear();
   }
 
   // Runs only while at least one stream is connected.
@@ -616,6 +621,7 @@ export class StateSseBroker {
     this.checking = true;
     try {
       const startedAt = this.clock();
+      confirmSafetyPending.call(this);
       // The rollout file is read once per subscribe (dashboard.mjs route) and on the safety-net cadence, not every tick.
       if (this.settingsProvider && startedAt - this.lastSettingsAt >= Math.max(this.settings.safetyNetMs, 5_000)) {
         this.lastSettingsAt = startedAt;

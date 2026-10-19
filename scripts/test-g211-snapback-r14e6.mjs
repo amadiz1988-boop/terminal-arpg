@@ -146,7 +146,8 @@ function automation(deps) {
 for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carries ownership (${pending ? 'pending cancellation' : 'queued stop'})`, async () => {
   const command = {commandId: id, charId: 7, status: 'CONFIRMED', action: 'stop_farm', resultingRevision: 21};
   const queue = automation({SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: {START_FARM: 'start_farm', STOP_FARM: 'stop_farm'},
-    farmOperations: {owns: () => !pending, cancel: async (_id, run) => run(), activation: () => null},
+    farmOperations: {owns: () => !pending, cancel: async (_id, run) => run(), activation: () => null,
+      startSnapshot: () => ({commandId: null, unsettled: false}), settledBefore: () => false},
     pendingRelocations: new Map(pending ? [[7, {}]] : []), relocationRequests: new Map(), deferredFarmResume: new Map(),
     readPersistedRelocation: async () => null, writeJsonAtomic: async () => {}, persistedRelocationPath: () => 'fixture',
     readCharacterControllerStatus: async () => controller, getOwnershipStatus: async () => idle,
@@ -156,9 +157,14 @@ for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carri
   assert.equal(stopped.ownership.revision, 21);
 });
 
-test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up GET', async () => {
+// G8L-211 W2-B (指令結果推送合約 v0.4 §6): readiness joins the receipt with the pushed live fields, then READY reads the service once.
+test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up GET of the stop', async () => {
+  const previous = globalThis.StateDelta, ctx = {setTimeout, clearTimeout}; vm.runInNewContext(read('ops/ro-stack/dashboard/state-delta.js'), ctx);
+  const bus = ctx.StateDelta.createCommandBus(); globalThis.StateDelta = {commands: bus};
+  bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 21, owner: 'SERVER_AGENT', own: 'SERVER_AGENT', resident: true});
   const calls = [], session = new ServiceEntrySession({storage: storage(), newId: () => id, request: async (path, options) => {
     calls.push([path, options?.method ?? 'GET']);
+    if (path === '/api/merchant?view=state') return {charId: 7, revision: 21, available: true, consistent: true, map: 'g8l_hub', shops: [{npcName: 'Tool Dealer', targetMap: 'g8l_hub'}]};
     if (!options) return {ownership: {...idle, agentMode: 'SERVICE_FAILED', revision: 20}};
     if (path === '/api/automation') return {ownership: idle, controller};
     assert.equal(JSON.parse(options.body).expectedRevision, 21);
@@ -166,20 +172,28 @@ test('r14e6 B89: SERVICE_FAILED recovery consumes stop projection, no follow-up 
       command: {commandId: id, charId: 7, action: 'service_enter', status: 'CONFIRMED', resultingRevision: 21,
         receipt: {operation: 'SERVICE_ENTER', status: 'CONFIRMED', commandId: id, serviceKind: 'MERCHANT', npcName: 'Tool Dealer', targetMap: 'g8l_hub', originMap: 'g8l_hub', entryMode: 'SAME_MAP', travelMode: 'HUB_DIRECT', ready: true, resultingRevision: 21, x: 19, y: 16}}};
   }});
-  assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), true);
-  assert.deepEqual(calls.map(c => c[1]), ['GET','POST','POST']);
+  try {
+    assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), true);
+    assert.deepEqual(calls.map(c => c[1]), ['GET','POST','POST','GET']); assert.equal(calls[3][0], '/api/merchant?view=state');
+  } finally {globalThis.StateDelta = previous;}
 });
 
 for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale-revision'])
   test(`r14e6 B89: queued stop ${outcome} consumes one command push, no GET or resend`, async () => {
-    const previous = globalThis.StateDelta, calls = [], stopId = 'stop-fixture';
-    let waits = 0;
-    globalThis.StateDelta = {commands: {wait: async (commandId, {until}) => {
+    // fix9: the stop is joined under the id it was POSTed with (the server echoes it), before the POST answers.
+    const previous = globalThis.StateDelta, calls = [], stopId = id;
+    let waits = 0, released = 0;
+    const late = outcome === 'timeout' || outcome === 'wrong-character' || outcome === 'stale-revision';
+    // W2-B C2: the stop result is joined with the pushed live fields (rev, mode); no controller rides on the row.
+    // W2 fix5 (連線鐵律 8): a deadline with no matching result shows 結果確認中 and the same join continues with no timer.
+    globalThis.StateDelta = {commands: {deliver() {}, waitJoin: async (commandId, predicate, {timeoutMs, signal} = {}) => {
       waits++; assert.equal(commandId, stopId);
+      // fix11 (m8): the wait with no timer ends with the caller's signal, as the real bus does (it never outlives its flow).
+      if (timeoutMs === null) return new Promise(resolve => signal?.addEventListener('abort', () => { released++; resolve(null); }, {once: true}));
       const command = {commandId: stopId, charId: outcome === 'wrong-character' ? 8 : 7, action: 'stop_farm',
-        status: outcome === 'rejected' ? 'REJECTED' : 'CONFIRMED', resultingRevision: 21,
-        controller: {...controller, revision: outcome === 'stale-revision' ? 20 : 21}};
-      return outcome !== 'timeout' && until(command) ? command : null;
+        status: outcome === 'rejected' ? 'REJECTED' : 'CONFIRMED', resultingRevision: 21};
+      const live = {mode: 'PERSISTENT_IDLE', rev: outcome === 'stale-revision' ? 20 : 21};
+      return outcome !== 'timeout' && predicate(command, live) ? {command, live} : null;
     }}};
     try {
       const session = new ServiceEntrySession({storage: storage(), newId: () => id, request: async (path, options) => {
@@ -191,8 +205,22 @@ for (const outcome of ['confirmed','rejected','timeout','wrong-character','stale
         // Stop restoration succeeded; fail service admission deliberately to keep this test at the stop boundary.
         throw Object.assign(Error('SERVICE_TEST_BOUNDARY'), {status: 409});
       }});
-      assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), false);
-      assert.equal(waits, 1);
+      if (late) {
+        const entering = session.enter('MERCHANT', 7, async () => 'ended');
+        for (let i = 0; i < 8; i += 1) await new Promise(resolve => setImmediate(resolve));
+        // fix9: the stop is joined twice in sequence on the same bus id — first before its POST answers (a lost answer
+        // must not hide a pushed result), then, once the queued row is in, as the decision join. Each is "one deadline
+        // wait, then one wait with no timer" (the fake resolves a deadline at once), and neither reads or resends.
+        assert.equal(session.state, 'CHECKING'); assert.equal(waits, 4, 'two joins x (one deadline wait + one wait with no timer)');
+        const before = released; // the pre-POST join ended with its POST; the decision join is still waiting for the push
+        session.detach(); await entering;
+        assert.ok(released > before, 'leaving the view releases the wait with no timer');
+      } else {
+        assert.equal(await session.enter('MERCHANT', 7, async () => 'ended'), false);
+        // One join decides the stop (installed before its POST). Only a confirmed stop goes on to the service POST, which
+        // installs its own join before it is sent (the fake's 409 then ends the test at the stop boundary).
+        assert.equal(waits, outcome === 'confirmed' ? 2 : 1);
+      }
       assert.deepEqual(calls, outcome === 'confirmed' ? ['GET','POST','POST'] : ['GET','POST']);
     } finally {globalThis.StateDelta = previous;}
   });
@@ -205,14 +233,26 @@ for (const outcome of ['success','failure','transport-timeout','push-timeout']) 
     const control = createHubReturn({storage: saved, newId: () => id, timeoutMs: 5, request: async (path, options) => {
       calls.push([path, options?.method ?? 'GET']);
       if (!options) return {...controller, liveStatus: {...controller.liveStatus, map: 'field'}};
-      if (outcome === 'failure') throw Object.assign(Error('WORLD_MAP_BUSY'), {status: 409});
+      // fix11: a refusal ends the wait only when the server says so (admission: 'refused'), as its real 409 does.
+      if (outcome === 'failure') throw Object.assign(Error('WORLD_MAP_BUSY'), {status: 409, data: {error: 'WORLD_MAP_BUSY', admission: 'refused'}});
       if (outcome === 'transport-timeout') throw Object.assign(Error('request_timeout'), {name: 'AbortError'});
-      if (outcome === 'success') bus.deliver({command: {commandId: id, charId: 7, status: 'CONFIRMED', controller}});
+      if (outcome === 'success') {bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 22}); bus.deliver({command: {commandId: id, charId: 7, status: 'CONFIRMED'}});}
       return {command: {commandId: id, charId: 7, status: 'QUEUED'}};
     }});
-    assert.equal((await control.run(7)).status, outcome === 'success' ? 'ARRIVED' : 'FAILED');
+    const run = control.run(7);
+    if (outcome === 'push-timeout' || outcome === 'transport-timeout') {
+      // W2 fix5 (連線鐵律 8): past the deadline nothing fails; the same request keeps waiting for its push (no GET, no resend).
+      // fix9: a POST whose answer never came is the same unknown acceptance: the id is kept and the join keeps listening.
+      let done = false; void run.then(() => { done = true; });
+      await new Promise(resolve => setTimeout(resolve, 15));
+      assert.equal(done, false);
+      assert.deepEqual(calls.map(c => c[1]), ['GET','POST']);
+      assert.ok(saved.getItem(hubReturnPendingKey(7)));
+      bus.observe(7, 'full', {map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 22});
+      assert.equal((await run).status, 'ARRIVED');
+    } else assert.equal((await run).status, outcome === 'success' ? 'ARRIVED' : 'FAILED');
     await new Promise(resolve => setTimeout(resolve, 15));
     assert.deepEqual(calls.map(c => c[1]), ['GET','POST']);
-    assert.equal(Boolean(saved.getItem(hubReturnPendingKey(7))), outcome.includes('timeout'));
+    assert.equal(Boolean(saved.getItem(hubReturnPendingKey(7))), false, 'a pushed arrival closes the pending id');
   } finally {globalThis.StateDelta = previous;}
 });

@@ -1,18 +1,26 @@
 // Functional transaction controller; rendering is intentionally a later UI step.
-import {jobChangePayload, jobChangeReadback} from './job-change-contract.mjs?v=g108-v2';
-import {followCommand, commandResults} from './command-wait.mjs';
+import {jobChangePayload, jobChangeReadback, parseJobChangeReceipt} from './job-change-contract.mjs?v=g108-v2';
+import {followCommand, commandResults, commandOutcome} from './command-wait.mjs';
+import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
+import {postServiceCommand, serviceCommandScope} from './service-entry-session.mjs';
+import {commandAdmissionRefused} from './command-post.mjs';
 export class JobChangeSession {
   constructor({request, storage, newId = () => crypto.randomUUID(), results = commandResults(),
     update = () => {}, timeoutMs = 6000}) {
     Object.assign(this, {request, storage, newId, results, update, timeoutMs}); this.busy = false;
+    this.generation = 0; this.waitAbort = new AbortController();
   }
+  detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; }
   async confirm(snapshot, nextJob) {
     if (this.busy) return false;
     const charId = snapshot?.charId, accountId = snapshot?.accountId;
     if (!Number.isSafeInteger(charId) || charId <= 0 || !Number.isSafeInteger(accountId) || accountId <= 0) return false;
     this.busy = true;
+    const generation = this.generation, lifecycle = serviceCommandScope(this.waitAbort.signal),
+      current = () => generation === this.generation && lifecycle.isCurrent();
+    const notify = (...args) => { if (current()) this.update(...args); };
     const key = `job-change-pending-${charId}`;
-    let intent, freshTransition = false;
+    let intent, freshTransition = false, posted = null;
     try {
       const saved = this.storage.getItem(key);
       if (saved) {
@@ -27,39 +35,51 @@ export class JobChangeSession {
         jobChangePayload(body);
         this.storage.setItem(key, JSON.stringify(intent));
         freshTransition = true;
-        this.update('SUBMITTING', intent);
+        notify('SUBMITTING', intent);
         try {
-          await this.request(`/api/ro/agents/${charId}/ownership/commands`, {method: 'POST',
-            headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)});
-        } catch {
+          posted = (await postServiceCommand(this.request, `/api/ro/agents/${charId}/ownership/commands`, {method: 'POST',
+            headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)},
+            {charId, commandId: intent.commandId, results: this.results, signal: lifecycle.signal, isCurrent: current,
+              timeoutMs: this.timeoutMs, onDeadline: () => notify('CHECKING', intent)}))?.command ?? null;
+        } catch (error) {
+          if (!current()) return false;
+          if (commandAdmissionRefused(error)) { this.storage.removeItem(key); notify('REJECTED', {reason: error.message}); return false; }
           intent.ambiguous = true; this.storage.setItem(key, JSON.stringify(intent));
         }
       }
+      if (!current()) return false;
       const {charId: ignoredId, accountId: ignoredAccount, ambiguous: ignoredAmbiguity, ...body} = intent;
       jobChangePayload(body);
-      // G8L-211: one explicit read of the command, then the pushed `command` rows (no 250 ms status polling).
+      // G8L-211: the POST response (C12) or one explicit read of the command, then the pushed `command` rows (no 250 ms status
+      // polling), classified by commandOutcome; the raw receipt is validated by parseJobChangeReceipt (C6).
       let done = null;
-      await followCommand({
+      await followCommand({first: posted,
         read: async () => (await this.request(`/api/ro/agents/${charId}/ownership/commands/${intent.commandId}`)).command,
-        results: this.results, commandId: intent.commandId, timeoutMs: this.timeoutMs,
+        results: this.results, commandId: intent.commandId, timeoutMs: this.timeoutMs, signal: lifecycle.signal, isCurrent: current,
+        onDeadline: () => notify('CHECKING', intent), // W2 fix4: 結果確認中, the pushed result is still awaited
         decide: async command => {
           if (!command || command.commandId !== intent.commandId || command.charId !== charId ||
               command.action !== 'service_job_change') throw Error('JOB_CHANGE_COMMAND_MISMATCH');
-          if (command.status === 'CONFIRMED') {
+          const outcome = commandOutcome(command);
+          if (outcome === 'CONFIRMED') {
             const readback = await this.request('/api/job_change/readback');
+            if (!current()) return 'stop';
             if (jobChangeReadback(command, readback, intent)) {
-              this.storage.removeItem(key); this.update('CONFIRMED', {receipt: command.receipt, readback, freshTransition}); done = true; return 'stop';
+              this.storage.removeItem(key);
+              notify('CONFIRMED', {receipt: parseJobChangeReceipt(command.receipt), readback, freshTransition}); done = true; return 'stop';
             }
-          } else if (command.status === 'REJECTED' && !intent.ambiguous &&
-            !String(command.reasonCode ?? '').includes('UNKNOWN')) {
-            this.storage.removeItem(key); this.update('REJECTED', command); done = false; return 'stop';
-          } else if (!['QUEUED','ACCEPTED','REJECTED'].includes(command.status)) throw Error('JOB_CHANGE_STATUS_UNKNOWN');
-          this.update('PENDING_VERIFICATION', intent); return ['CONFIRMED', 'REJECTED'].includes(command.status) ? 'stop' : 'wait';
+          } else if (outcome === 'REJECTED' && !intent.ambiguous) {
+            this.storage.removeItem(key); notify('REJECTED', command); done = false; return 'stop';
+          } else if (outcome === 'UNKNOWN_CLOSED') {
+            this.storage.removeItem(key); notify('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); done = false; return 'stop';
+          }
+          notify('PENDING_VERIFICATION', intent); return outcome === 'PENDING' || outcome === 'UNCERTAIN' ? 'wait' : 'stop';
         }});
       if (done !== null) return done;
-      this.update('PENDING_VERIFICATION', intent); return false;
+      notify('PENDING_VERIFICATION', intent); return false;
     } catch (error) {
+      if (!current()) return false;
       this.update(this.storage.getItem(key) ? 'PENDING_VERIFICATION' : 'REJECTED', {intent, reason: error.message}); return false;
-    } finally { this.busy = false; }
+    } finally { if (generation === this.generation) this.busy = false; lifecycle.abort(); }
   }
 }

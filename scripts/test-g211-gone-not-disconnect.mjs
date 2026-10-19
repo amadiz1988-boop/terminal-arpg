@@ -12,7 +12,7 @@ import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { connectServicePush } from '../ops/ro-stack/dashboard/service-push.mjs';
 import { FakeHub, FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
 
-const D = vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '; StateDelta',
+const D = vm.runInNewContext(['state-delta.js', 'state-delta-view.js'].map(file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8')).join('\n') + '; StateDelta',
   { setTimeout, clearTimeout, AbortController, TextDecoder });
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const load = (c, start, end) => vm.runInContext(app.slice(app.indexOf(start), app.indexOf(end, app.indexOf(start) + start.length)), c);

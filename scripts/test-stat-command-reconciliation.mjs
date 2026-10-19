@@ -461,7 +461,7 @@ test('dashboard reader requires a live export covering the command revision and 
   const reader = runInNewContext(`${config}\nqueueServerAgentStatPoint`, {
     createServerAgentStatQueue: deps => deps.readConfirmedStatState,
     HttpError, baseStats: new Set(keys), commandIdPattern: /./,
-    withStatCommandLock() {}, getOwnershipCommand() {}, readAgentStateRow() {},
+    withStatCommandLock() {}, getOwnershipCommand() {}, readOwnershipCommand() {}, readAgentStateRow() {},
     queueOwnershipCommand() {}, waitForResetCommand() {},
     sql: async query => { assert.match(query, /char_id=7/); assert.match(query, /account_id=1/); return row; },
     statDomainState: (_id, value) => value,

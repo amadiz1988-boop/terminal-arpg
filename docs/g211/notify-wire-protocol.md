@@ -96,6 +96,12 @@ same epoch and covered by the 64-entry ring → replay only; otherwise a `full`.
 `full.data = {v,t:"full",cid,epoch,seq,ts,reason,f:<mirror>,state:<GET /api/state body>}`. Any `full` (map change,
 teleport, respawn, reconnect) is an authoritative reset: the client restarts its ids at the full's `seq` and its hot
 fields overwrite what was shown.
+The bag is the one exception (G8L-211 P-MIRROR-INV, Native `inventory_feed` / `set_resync_handler`): Native puts `inv.d`
+only in a fresh-baseline full (SUB, SNAP, epoch, after gone: `d:[]`, then the slot records as deltas). A map-change full
+(r=MAP: warp, Fly Wing teleport, respawn) carries `inv{gen,n}` without `d`, meaning "slot set unchanged"; slots that did
+change follow as deltas. The relay mirror keeps its slots across such a full only in the same epoch and while it is in step
+(not after a gap, gone or hub loss); the live viewer gets the full as Native sent it and its client keeps its bag the same way.
+A connect/drain full is written from the mirror, so it carries the bag.
 A Native full is forwarded at once. Only the initial connect/resume read may contribute its body once; later Native fulls and transport drains carry no cached API body and never start another API read. If Native has not supplied a mirror, the single initial body is held until it does. One deadline emits `degraded`, without retrying snapshots or reading API state. Full dispatch indexes viewers by character.
 `heartbeat.data = {timestamp,epoch,seq}`; `epoch` and `seq` are left out while the viewer waits for a full (no spurious tail-gap). `taken.data = {v:1,cid}`: this connection lost the character; the server ends the
 stream, the client closes its EventSource, stops reconnecting and polling, and shows the overlay 「已在其他視窗開啟」 with the
@@ -116,7 +122,7 @@ when non-zero. Absent means 0 and a slot object replaces the whole slot, in the 
 `StateDelta.nativeSlot` (shared with the server read model, G8L-211 P-EQUIP) maps i/id/n to inventoryIndex/itemId/amount
 and eq/rf/c to equipped/equipMask/refine/cardIds on every slot (eq absent or 0 is unequipped); the client keeps only the
 catalog metadata of an unchanged item id at that index, preserves unchanged slots, and carries gen to
-inventoryGeneration on every retained item. equipTarget is the catalog equip mask, else the worn mask (as `/api/state`). A full replaces the slot set. `equip` = `[[pos,nameid,refine],...]` (worn
+inventoryGeneration on every retained item. equipTarget is the catalog equip mask, else the worn mask (as `/api/state`). A full with `inv.d` replaces the slot set; one whose `inv` has no `d` keeps it (above). `equip` = `[[pos,nameid,refine],...]` (worn
 items, max 16); `StateDelta.nativeEquipment` turns it into the `/api/state` `equipment` shape (replaces it), taking the
 identity of the bag slot worn at exactly pos. Dashboard → browser frames (G8L-211 P-INVHYDRATE): the stream broker adds
 the item facts `category name aegisName equipTarget slotCount equipLocations` (dashboard `inventoryItemFacts`, the

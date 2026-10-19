@@ -182,6 +182,29 @@ export function markTaken(characterId, token) {
 // Pushed viewers: the DB fingerprint must agree with the mirror. The DB export trails a push,
 // so each mismatched field has its own safetyGraceMs. Unrelated activity cannot renew it. A miss is only logged
 // and counted: the safety net never sends, snapshots or reloads anything to the screen.
+// The export can also lead: Native coalesces VITALS (coalesce_ms 300) while the live export may write the row first
+// (整合預演 r2 §2). A mismatch against a row written within SAFETY_IN_FLIGHT_MS (coalesce + network margin) is held, and the
+// next tick confirms it from the mirror alone (0 SQL): a pushed new value of that field since the sample clears it.
+// A mirror that did not move is not proof of a lost push either: Native sends only net changes, so a value that went down and came
+// back inside one coalesce window (hurt, then a potion 60 ms later) is never pushed, while the export may have sampled the dip
+// (整合預演 r7 N1, character.hp). Such a field becomes a suspect and is decided by the next regular safety slice that reads this
+// character (no extra SQL): the DB agrees with the mirror by then = cleared; it still disagrees = a real miss, reported at once.
+export const SAFETY_IN_FLIGHT_MS = 1_000;
+// persistent_agent_live_status.updated_at (datetime(3), same host clock); null when absent or unreadable.
+const dbWrittenAt = (value) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?$/.exec(String(value ?? '').trim());
+  if (!match) return null;
+  const [, y, mo, d, h, mi, sec, frac = '0'] = match;
+  const at = new Date(+y, +mo - 1, +d, +h, +mi, +sec, Number(frac.padEnd(3, '0').slice(0, 3))).getTime();
+  return Number.isFinite(at) ? at : null;
+};
+function reportSafetyMiss(id, missed, db, native, { epoch, seq }, serverVersion, detectedAt) {
+  const signature = missed.map((i) => i + ':' + db[i] + '#' + native[i]).join('|');
+  if (this.reportedMisses.get(id) === signature) return;
+  this.reportedMisses.set(id, signature);
+  this.metrics.safetyMisses += 1;
+  for (const i of missed) this.log(safetyMissLine({ characterId: id, field: SAFETY_FIELD_PATHS[i], server: db[i], native: native[i], detectedAt, epoch, seq, serverVersion }));
+}
 export function checkSafetyNet(id, sample) {
   const pushed = [...(this.byCharacter.get(id) ?? [])].filter((viewer) => viewer.delta);
   if (!pushed.length) return;
@@ -189,17 +212,41 @@ export function checkSafetyNet(id, sample) {
   if (!mirror) return;
   const dbFingerprint = safetyFingerprint(sample);
   const mirrored = mirrorFingerprint(mirror.f);
-  if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); return; }
-  const keys = SAFETY_KEYS;
+  if (mirrored === null || dbFingerprint === null || mirrored === dbFingerprint) { this.reportedMisses.delete(id); this.safetySuspect.delete(id); return; }
+  const keys = SAFETY_KEYS, now = this.clock();
   const db = dbFingerprint.split('|'), native = mirrored.split('|');
-  const missed = keys.map((key, i) => ((key !== 'kills' || db[i] !== '') && (db[i] ?? '') !== (native[i] ?? '') && this.clock() - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i : -1)).filter((i) => i >= 0);
-  if (!missed.length) return;
-  const signature = missed.map((i) => i + ':' + db[i] + '#' + native[i]).join('|');
-  if (this.reportedMisses.get(id) === signature) return;
-  this.reportedMisses.set(id, signature);
-  this.metrics.safetyMisses += 1;
-  const detectedAt = new Date(this.clock()).toISOString();
-  for (const i of missed) this.log(safetyMissLine({ characterId: id, field: SAFETY_FIELD_PATHS[i], server: db[i], native: native[i], detectedAt, epoch: mirror.epoch, seq: mirror.seq, serverVersion: sample?.version ?? null }));
+  const missed = keys.map((key, i) => ((key !== 'kills' || db[i] !== '') && (db[i] ?? '') !== (native[i] ?? '') && now - (mirror.changedAt?.[key] ?? mirror.updatedAt) >= this.safetyGraceMs ? i : -1)).filter((i) => i >= 0);
+  // This read is the recheck of a suspect: its fields were already held once and the mirror has not moved since, so they are
+  // decided now (a row that keeps being rewritten must not postpone the verdict forever). Anything else still gets the hold.
+  const suspect = this.safetySuspect.get(id);
+  this.safetySuspect.delete(id);
+  const rechecked = suspect ? missed.filter((i) => suspect.missed.includes(i) && suspect.native[i] === native[i]) : [];
+  const fresh = missed.filter((i) => !rechecked.includes(i));
+  const serverVersion = sample?.version ?? null;
+  if (rechecked.length) reportSafetyMiss.call(this, id, rechecked, db, native, mirror, serverVersion, new Date(now).toISOString());
+  if (!fresh.length) return;
+  const writtenAt = dbWrittenAt(sample?.version?.updatedAt);
+  if (writtenAt !== null && now - writtenAt < SAFETY_IN_FLIGHT_MS) {
+    this.safetyPending.set(id, { at: now, missed: fresh, db, native, epoch: mirror.epoch, seq: mirror.seq, serverVersion });
+    return;
+  }
+  reportSafetyMiss.call(this, id, fresh, db, native, mirror, serverVersion, new Date(now).toISOString());
+}
+// Held mismatches (at most one per pushed character, each from the previous safety slice): mirror only, no reads.
+// A field whose mirror did not move turns into a suspect; the next safety slice that reads the character decides it.
+export function confirmSafetyPending() {
+  const now = this.clock();
+  for (const [id, entry] of [...this.safetyPending]) {
+    if (now - entry.at < SAFETY_IN_FLIGHT_MS) continue;
+    this.safetyPending.delete(id);
+    const mirror = this.byCharacter.has(id) ? this.relay?.mirror(id) : null;
+    const current = mirror ? mirrorFingerprint(mirror.f)?.split('|') : null;
+    if (!current) continue;
+    // The field still holds the value compared then: no push of it has landed since the sample. That is only a suspicion
+    // (see above): the verdict waits for the next regular safety read of this character, which costs no extra SQL.
+    const still = entry.missed.filter((i) => current[i] === entry.native[i]);
+    if (still.length) this.safetySuspect.set(id, { ...entry, missed: still });
+  }
 }
 
 // A connect/action read supplies cold fields only alongside a trusted Native mirror.
@@ -236,3 +283,19 @@ export function writeFull(viewer, body, hash, wakeAt = 0, previous = undefined) 
   this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data }));
   return true;
 }
+
+// 指令結果推送合約 §9.3: command/service frames dropped while the viewer is congested set a mark; the next full carries
+// cr:1 so the client reads its pending commands once, and the mark stays until that full is written.
+const COMMAND_SOURCES = ['both', 'native'];
+// Normalizes the configured source and hands it to the relay in the same step, so the two cannot disagree.
+export function syncCommandSource(relay, settings) {
+  const source = COMMAND_SOURCES.includes(settings?.commandSource) ? settings.commandSource : 'web';
+  relay?.setCommandSource?.(source);
+  return source;
+}
+export function markDroppedReplay(viewer, event) {
+  if (!viewer.congested) return;
+  if (event.type === 'command' || event.type === 'service') viewer.commandReplayNeeded = true;
+}
+export const commandReplayField = (viewer) => (viewer.commandReplayNeeded ? { cr: 1 } : {});
+export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; }

@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
 
@@ -9,11 +10,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'ci' && '-other-label' || '' }}
   cancel-in-progress: true
 
 jobs:
   test:
+    # PR runs only with label `ci` (saves Actions minutes); push to main always runs.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -89,3 +92,14 @@ jobs:
         # --dry-run alone exits 2 (BLOCKED) by design; the map matrix is the
         # offline planner check and needs no runtime or network.
         run: node scripts/player-scenario-runner.mjs --matrix --source prontera --dry-run --runtime-root ./.ci-no-runtime
+
+      - name: Formerly un-gated tests (auction result, status authority, live weight, direct auto farm)
+        if: steps.classify.outputs.mode != 'docs'
+        # G8L-211 test-debt cleanup: these ran only by hand and had silently rotted. The two M1 supply
+        # label cases in test-g273 are marked todo (product bug), so they report but do not fail.
+        run: >-
+          node scripts/test-auction-result-messages.mjs &&
+          node --test scripts/test-g273-status-authority.mjs &&
+          node scripts/test-hunt-live-weight-projection.mjs &&
+          node scripts/test-hunt-live-weight-projection.mjs --ammo &&
+          node scripts/test-g108-direct-autofarm.mjs

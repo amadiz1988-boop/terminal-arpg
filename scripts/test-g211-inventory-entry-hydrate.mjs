@@ -116,7 +116,7 @@ function page(broker) {
     console, URL, URLSearchParams, setTimeout, clearTimeout, queueMicrotask, setInterval: () => 0, clearInterval() {},
     crypto: { randomUUID: (() => { let n = 0; return () => `page-token-${++n}`; })() },
     Event: class {}, CustomEvent: class {}, EventSource: Source, fetch, Headers, AbortController, performance, STATE_LATENCY_TRACE: false,
-    GhostIslandItemOptimistic: undefined,
+    GhostIslandItemOptimistic: undefined, stateWriter: undefined, CommandTracking: undefined,
     location: { assign() {}, href: 'http://fixture/' },
     window: { addEventListener() {}, dispatchEvent() {}, ServiceEntryContext: undefined },
     document: { hidden: false, visibilityState: 'visible', addEventListener() {}, activeElement: null, body: { children: [] },
@@ -136,7 +136,8 @@ function page(broker) {
     },
   });
   const context = vm.createContext(global);
-  vm.runInContext(read('ops/ro-stack/dashboard/state-delta.js'), context);
+  for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) // index.html order (W2-B splits)
+    vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
   known.StateDelta.StateEventSource = Source;
   vm.runInContext(`
     let lastState = null, inventoryLoading = true, inventoryItems = [], optimisticItemActions = new Map(), inventoryItemClickTimer = null;

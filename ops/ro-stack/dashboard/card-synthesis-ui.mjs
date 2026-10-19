@@ -219,7 +219,9 @@ export function cardSynthesisSurface(controller) {
         reveal.land(detail.results);
       }
     } else if (state === 'REJECTED') { closeLoading(); notice.textContent = `合成未完成：${reasonText(detail)}；卡片與 Zeny 未變動。`; reveal?.fail(`${reasonText(detail)}；卡片與 Zeny 未變動。`); }
+    else if (state === 'CLOSED') { closeLoading(); notice.textContent = String(detail || ''); reveal?.fail(String(detail || '')); }
     else if (state === 'UNCERTAIN') { notice.textContent = '結果待確認，點此核對原合成。'; reveal?.uncertain('結果尚未核對完成，不會重新送出或重新抽取。', check); }
+    else if (state === 'CHECKING') notice.textContent = '結果確認中';
     else if (state === 'VALIDATING') { showLoading(); notice.textContent = '正在核對卡片與 Zeny'; }
     else if (['SUBMITTING', 'WAITING_CONFIRMATION', 'RECONCILING'].includes(state)) notice.textContent = '等待伺服器確認與資料核對';
     else if (snapshot && !snapshot.available) notice.textContent = '請先前往卡片合成服務。';
@@ -234,11 +236,12 @@ export function cardSynthesisSurface(controller) {
 export function mountCardSynthesis() {
   let scene;
   const controller = new CardSynthesisController({update: (state, snapshot, detail) => { if (scene?.isConnected) scene.render(state, snapshot, detail); }});
-  registerServiceEntry('CARD_SYNTHESIS', {preview:true,close: closeSurface, mount: ({host, snapshot, isCurrent,pending=false}) => {
+  registerServiceEntry('CARD_SYNTHESIS', {preview:true,close: () => {controller.detach();closeSurface();scene=null;}, mount: ({host, snapshot, isCurrent,pending=false}) => {
     if (!isCurrent()) return;
     controller.snapshot = snapshot; scene = cardSynthesisSurface(controller); openSurface(scene, host);
     const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);
-      void controller.resume().catch(e => controller.emit('UNCERTAIN', e.message));};
+      const generation=controller.generation;
+      void controller.resume().catch(e => {if(generation===controller.generation&&isCurrent())controller.emit('UNCERTAIN', e.message);});};
     if(pending)return activate;activate(snapshot);
   }});
 }

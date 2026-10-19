@@ -41,6 +41,17 @@
       "production": "DEFAULT 40 / 70",
       "git": "DEFAULT 20 / 35",
       "reason": "Git is the newer intent. dashboard.mjs always inserts explicit volumes and migrates 40/70 rows to 20/35, so the column default has no runtime effect. Production keeps the default of the table's original CREATE."
+    },
+    {
+      "kind": "INDEX",
+      "table": "persistent_agent_command",
+      "columns": [
+        "ix_agent_command_queued"
+      ],
+      "production": "absent until 017 is deployed",
+      "git": "ix_agent_command_queued(command_status,requested_at,command_id)",
+      "pendingProduction": true,
+      "reason": "G8L-211 N5-0 additive online index (migration 017). The 2026-09-29 reference predates it; remove this entry when the reference is recaptured after the single-item DB deploy."
     }
   ],
   "forbiddenPorts": [
