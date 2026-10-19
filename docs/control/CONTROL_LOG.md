@@ -1,3 +1,7 @@
+## 2026-10-19 20:19:32 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #272 @ 61bca49a5a0757522f3e9e494bfd13ceaf4902ad
+
+換地圖保留背包（mirror 同 epoch 保留 inv）。審查 rv-272 通過；同步 main 只解 2 檔衝突、行為未改（與 main 差異仍原 4 檔）；本機 CI 全綠；整合預演 r8 整組可上線。尚未部署。
+
 ## 2026-10-19 20:02:59 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #286 MERGED → 9af3f124ecb0217065fb19c06546cdb44c185d94
 
 head 4940071d3988484d4876c9418f812a0a38603215（--match-head-commit）。
