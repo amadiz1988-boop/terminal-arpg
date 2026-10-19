@@ -6621,10 +6621,19 @@ const farmTargetRouteBlockerMessages = {
   ATTACK_SKILL_CONDITION_UNSUPPORTED: '攻擊技能設定含掛機不支援的條件（例如「對自身施放」），請到技能設定調整後再試',
   farm_relocation_in_progress: '上一次傳送仍在處理中，請稍候再試',
 };
-function farmTargetBlockedMessage(reason) {
+function farmTargetRouteMessage(reason) {
   return farmTargetRouteBlockerMessages[reason] ??
     (/^(ATTACK_SKILL_|PROFILE_|HP_POTION_|SELF_RECOVERY_SKILL)/.test(String(reason ?? ''))
-      ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : reason);
+      ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : undefined);
+}
+// The hunt Start/Stop buttons (syncAutomationControls): not a teleport. W2's plain table first; only a code the teleport table words
+// (StateDelta.knownReasonText misses it) gets teleport text; anything else stays the caller's.
+function farmTargetBlockedMessage(reason) {
+  return farmTargetRouteMessage(reason) ?? StateDelta.knownReasonText(reason) ?? globalThis.teleportCodeMessage?.(reason) ?? reason;
+}
+// A World Map teleport failure or refusal: unknown codes get the teleport line.
+function teleportBlockedMessage(reason) {
+  return farmTargetRouteMessage(reason) ?? (globalThis.teleportReasonMessage?.(reason) ?? reason);
 }
 // G8L-211: a refused World Map press. The server puts a listed reason in body.code (api() error.code) and keeps the generic
 // error line; a known code shows its plain reason (the table shared with the hunt notice, StateDelta.knownReasonText),
@@ -6636,7 +6645,7 @@ function worldMapRefusalText(error) {
     const known = StateDelta.knownReasonText(code);
     if (known !== undefined) return known;
   }
-  const shown = String(farmTargetBlockedMessage(error?.message) ?? '').trim();
+  const shown = String(teleportBlockedMessage(error?.message) ?? '').trim();
   return !shown || /^[A-Za-z0-9_.:= -]+$/.test(shown) ? '伺服器操作失敗' : shown;
 }
 function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
@@ -7252,7 +7261,7 @@ async function ensureWorldMapTravelPresentation() {
     },
     onFailure: (error) => {
       showWorldMapTravelFilm(false);
-      showWorldMapNotice(farmTargetBlockedMessage(error?.message ?? '傳送未完成'));
+      showWorldMapNotice(teleportBlockedMessage(error?.message ?? '傳送未完成'));
     },
   });
   const acceptTravel = worldMapTravelPresentation.preflightAccepted;
