@@ -34,9 +34,14 @@ Native 寫完 `persistent_agent_live_gacha` 之後沒有任何通知。轉蛋頁
 ## N=1000 負擔估算
 
 - 沒人看轉蛋頁的角色：Native 無 owner → 不送；Web 沒有 viewer → 0 讀取。
-- 看著轉蛋頁的角色：提示＝內容變才送（進出世界樹各 1、抽卡後 1、錢包／跨週各 1）；每個提示 ≤1 次 `GET /api/gacha`（在世界樹時），連發合併為在途＋1。`GET /api/gacha` 在世界樹時：`gachaHubLive` 取 relay mirror（0 SQL）＋ `readGachaNativeModel` 4 個讀取（state、live、model、gacha 快照列；INFERENCE：以 charId 為鍵，各讀取實際句數未逐一量）。
-- 最壞（INFERENCE，未量測）：1000 人同一秒各 1 個提示 ＝ 1000 次 GET ＝ 約 4000 個讀取，一次性，之後回到 0；仍受既有 API 准入閘門（503＋Retry-After）管，頁面失敗不自動重試。
+- 看著轉蛋頁的角色：提示＝內容變才送（進出世界樹各 1、抽卡後 1、錢包／跨週各 1）；每個提示 ≤1 次 `GET /api/gacha`（在世界樹時），連發合併為在途＋1；若頁面正停在兌換頁（`page==='exchange'`，或待確認的是兌換），讀完後再 1 次 `GET /api/kafra`（`app.js` `refreshEntry`），所以兌換頁每個提示是 2 個 GET、抽卡頁是 1 個。`GET /api/gacha` 在世界樹時：`gachaHubLive` 取 relay mirror（0 SQL）＋ `readGachaNativeModel` 4 個讀取（state、live、model、gacha 快照列；INFERENCE：以 charId 為鍵，各讀取實際句數未逐一量）。
+- 最壞（INFERENCE，未量測）：1000 人同一秒各 1 個提示 ＝ 1000 次 `GET /api/gacha`（約 4000 個讀取）；若 1000 人全在兌換頁，再加 1000 次 `GET /api/kafra`（句數未逐一量，INFERENCE）。一次性，之後回到 0；仍受既有 API 准入閘門（503＋Retry-After）管，頁面失敗不自動重試。
 - 位元組：提示 ~120 B；重連／`gl:1` 讀取同一條路徑。SSE 路徑 0 SQL。
+
+## 與 PLAN §3 的差異（誠實列出）
+
+- **W2 伺服端代讀未做**：指示是「轉蛋頁收到提示就重讀一次」，所以由頁面自己讀 `/api/gacha`，沒有由伺服器讀快照再推。SSE 路徑維持 0 SQL。
+- **W4 收尾者未做**：PLAN W4 要求「抵達後讀到在世界樹但 `available:false`」時，頁面給一個收尾（白話說明＋手動鈕、不重讀）。目前這個狀態只顯示「暫時無法使用（原因）」，手動「重新讀取轉蛋狀態」鈕只在讀取失敗（`recovery==='error'`）時出現。理由：本分支的目標是讓 Native 提示驅動重讀；Native 之後若不再送提示（已知限制 2：快照先寫、其他列後追上），頁面等下一個提示／抵達／重連／重新整理。這是 W2 就存在的狀態，本分支已大幅改善。**待中控決定**是否另做 W4（新的 UI 狀態與按鈕，屬產品語意，故未擅自做）。
 
 ## 已知限制
 
