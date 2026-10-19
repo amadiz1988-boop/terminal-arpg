@@ -32,12 +32,14 @@ function scripted() {
   return response;
 }
 
-test('T-X01-1: a reader that stops reading is closed once its unsent bytes pass the cap; everything before is delivered in order, one full', async () => {
+test('T-X01-1: a reader that stops reading is cut off once its unsent bytes pass the cap; what it got is in order with no gap, one full', async () => {
   const mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1] } };
   const logs = [];
   const broker = new StateSseBroker({ relay: stubRelay(mirror), heartbeatMs: 600_000, changeCheckMs: 600_000, log: (line) => logs.push(line) });
   broker.applySettings({ delta: true });
+  let served = null;
   const web = http.createServer((request, response) => {
+    served = response;
     assert.equal(broker.subscribe({ response, request, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true);
   });
   await new Promise((resolve) => web.listen(0, '127.0.0.1', resolve));
@@ -45,7 +47,7 @@ test('T-X01-1: a reader that stops reading is closed once its unsent bytes pass 
   res.pause(); // the reader stops reading: the kernel buffers fill, then Node's writable buffer grows
   res.setEncoding('utf8');
   let text = '';
-  const ended = new Promise((resolve) => { res.on('data', (chunk) => { text += chunk; }); res.on('end', resolve); });
+  const ended = new Promise((resolve) => { res.on('data', (chunk) => { text += chunk; }); res.on('error', () => {}); res.on('close', resolve); });
   const pad = 'x'.repeat(1000);
   let seq = 100, published = 0;
   try {
@@ -63,15 +65,16 @@ test('T-X01-1: a reader that stops reading is closed once its unsent bytes pass 
     const line = logs.find((l) => l.startsWith('STATE_SSE_OVER_LIMIT'));
     const [pending, frame] = line.match(/pending=(\d+) frame=(\d+)/).slice(1).map(Number);
     assert.ok(pending + frame > LIMIT && pending <= LIMIT, `closed at the cap (pending ${pending} + frame ${frame})`);
+    assert.equal(served.destroyed, true, 'cut off like rA set_eof: the queued bytes go with the socket');
     res.resume();
     await ended;
-    const got = parse(text);
+    const got = parse(text.slice(0, text.lastIndexOf('\n\n') + 2)); // complete frames only (the socket was cut mid-stream)
     assert.equal(got.filter((e) => e.event === 'full').length, 1, 'only the connect full: no drain full');
     assert.equal(broker.metrics.fulls, 1);
     const seqs = got.filter((e) => e.event === 'delta').map((e) => e.data.seq);
-    assert.ok(seqs.length > 100, `the deltas written before the cap arrive (${seqs.length})`);
-    seqs.forEach((value, i) => assert.equal(value, 101 + i, 'in order, nothing dropped before the close'));
-    assert.equal(seqs.at(-1), seq - 1, 'every delta before the one that would pass the cap is delivered; that one is not written');
+    assert.ok(seqs.length > 100, `the deltas the kernel already held arrive (${seqs.length})`);
+    seqs.forEach((value, i) => assert.equal(value, 101 + i, 'in order, no gap: nothing was dropped while the stream was open'));
+    assert.ok(seqs.at(-1) < seq, 'the frame that would pass the cap is never written');
   } finally {
     res.destroy();
     for (const v of [...broker.viewers]) broker.close(v);

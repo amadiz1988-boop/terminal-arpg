@@ -32,9 +32,7 @@ export class StateSseBroker {
     refreshMs = 5_000,
     maximumViewersPerAccount = 4,
     maximumViewers = 512,
-    // P0 (rule 7, rA WFIFO_MAX): a viewer's unsent bytes (response.writableLength) never pass this; the frame that would is not
-    // written and that viewer alone is closed, so its page reconnects with backoff for one snapshot. Below it nothing is dropped.
-    maximumViewerBufferBytes = 512 * 1024,
+    maximumViewerBufferBytes = 512 * 1024, // P0 (rule 7, rA WFIFO_MAX): cap of a viewer's unsent bytes, see write()
     congestedCloseMs = 30_000, // a viewer still waiting for drain this long is closed (rA stall_time)
     takenTtlMs = 30 * 60_000,
     minimumLoadIntervalMs = 1_000,
@@ -153,9 +151,7 @@ export class StateSseBroker {
       'x-accel-buffering': 'no',
       ...headers,
     });
-    // X06: TCP keepalive probes a half-open peer while the stream is idle; no Nagle delay on small frames.
-    response.socket?.setKeepAlive?.(true, 15_000);
-    response.socket?.setNoDelay?.(true);
+    response.socket?.setKeepAlive?.(true, 15_000); response.socket?.setNoDelay?.(true); // X06: probe a half-open peer; no Nagle delay
     response.write(`retry: 5000\n: connected\n\n`);
     const viewer = {
       response, request, query,
@@ -163,8 +159,7 @@ export class StateSseBroker {
       characterId,
       optIn, token, resume, forceFull, sessionHash, presenceId,
       dirty: false, body: {character: {charId: characterId}}, computing: false, hash: null, lastLoadAt: 0, lastSuccessAt: 0, failures: 0, trailing: null, closed: false,
-      // stalledAt: when a write returned false (= response.writableNeedDrain), null again on drain.
-      delta, wantFull: null, fullDeadline: 0, stalledAt: null, relayAttached: false,
+      delta, wantFull: null, fullDeadline: 0, stalledAt: null /* a write returned false (writableNeedDrain) until drain */, relayAttached: false,
     };
     this.viewers.add(viewer);
     if (!this.byCharacter.has(characterId)) this.byCharacter.set(characterId, new Set());
@@ -258,11 +253,9 @@ export class StateSseBroker {
     return encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
   }
 
-  // Backpressure (P0, rule 7; rA WFIFO_MAX: only that connection is closed): every frame is written in order or the viewer is
-  // closed, never dropped. A frame that would take the unsent bytes past maximumViewerBufferBytes closes the viewer; its page
-  // reconnects through its gated backoff and gets one snapshot (the connect full / replay). A false from response.write only
-  // means "wait for drain" (the frame was taken): meanwhile no heartbeat and no avoidable patch; the drain flushes a dirty viewer.
-  // The relay station re-sends nothing itself.
+  // Backpressure (P0, rule 7; rA WFIFO_MAX): a frame is written in order, never dropped, unless it would take the unsent bytes past
+  // maximumViewerBufferBytes: then that viewer alone is cut off and its page's gated reconnect gets one snapshot. A false from
+  // response.write only means "wait for drain": no heartbeat or avoidable patch meanwhile; the drain flushes a dirty viewer, nothing else.
   write(viewer, frame) {
     if (viewer.closed) return false;
     const response = viewer.response;
@@ -270,7 +263,7 @@ export class StateSseBroker {
     if (pending + bytes > this.maximumViewerBufferBytes) {
       this.metrics.overLimitClosed += 1;
       this.log(`STATE_SSE_OVER_LIMIT cid=${viewer.characterId} pending=${pending} frame=${bytes}`);
-      this.close(viewer);
+      this.abandon(viewer);
       return false;
     }
     let accepted;
@@ -367,6 +360,13 @@ export class StateSseBroker {
     for (const viewer of [...this.viewers]) if (viewer.sessionHash === sessionHash) this.close(viewer);
   }
 
+  // A reader that cannot keep up (byte cap, or waiting for drain too long) is cut off like rA set_eof: its queued bytes go with the
+  // socket instead of staying in an ended, undrained response outside every viewer limit.
+  abandon(viewer) {
+    this.close(viewer);
+    viewer.response.destroy?.();
+  }
+
   close(viewer) {
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'closed');
     if (viewer.closed) return;
@@ -440,7 +440,7 @@ export class StateSseBroker {
       } else if (viewer.stalledAt !== null && now - viewer.stalledAt >= this.congestedCloseMs) {
         this.metrics.stalledClosed += 1;
         this.log(`STATE_SSE_STALLED cid=${viewer.characterId} pending=${viewer.response.writableLength ?? 0} ms=${now - viewer.stalledAt}`);
-        this.close(viewer);
+        this.abandon(viewer);
       }
     }
   }
