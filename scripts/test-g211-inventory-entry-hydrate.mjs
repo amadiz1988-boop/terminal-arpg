@@ -142,7 +142,7 @@ function page(broker) {
   vm.runInContext(`
     let lastState = null, inventoryLoading = true, inventoryItems = [], optimisticItemActions = new Map(), inventoryItemClickTimer = null;
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0, streamWatchdog = null, connectionLock = null;
-    let stateRefreshInFlight = null, stateRefreshInFlightFull = false, sessionStartedAt, sessionEndedAt, currentRunning = false;
+    let stateRefreshInFlight = null, stateRefreshInFlightFull = false, stateRefreshInFlightEntry = false, sessionStartedAt, sessionEndedAt, currentRunning = false;
     let lastQuestFullRevision = null, statCommandQueue = [];
     const authenticated = true, webViewerId = 'viewer', stateStreamHeartbeatMs = 15_000;
     const ObservationInterest = { NO_WEB: 'NO_WEB', HIDDEN: 'HIDDEN', COMBAT_PAGE: 'COMBAT_PAGE', QUEST_PAGE: 'QUEST_PAGE',
@@ -292,6 +292,21 @@ test('an entry hydrate asked while a non-entry whole read is in flight still sen
   browser.lean(leanBody());
   await Promise.all([held, entry]);
   assert.equal(stateReads(browser), 1, 'only the one entry hydrate read');
+});
+
+test('the broker looks an item up once per asset index version, not once per viewer and frame (bounded cache)', () => {
+  let version = 'v1', calls = 0;
+  const counted = id => { calls++; return { category: 'etc', name: `n${id}` }; };
+  const broker = new StateSseBroker({ relay: null, itemFacts: counted, itemFactsVersion: () => version, heartbeatMs: 600_000, changeCheckMs: 600_000 });
+  const frame = { inv: { gen: 1, d: [{ i: 0, id: 501, n: 1 }, { i: 1, id: 501, n: 2 }, { i: 2, id: 909, n: 1 }] } };
+  for (let viewer = 0; viewer < 50; viewer++) broker.withItemFacts(frame); // 50 viewers, one full each
+  assert.equal(calls, 2, 'two distinct item ids looked up once in total');
+  assert.equal(broker.withItemFacts(frame).inv.d[0].name, 'n501', 'the cached facts still reach the slot');
+  version = 'v2'; // reloadRoAssetIndexes changed the index files
+  broker.withItemFacts(frame);
+  assert.equal(calls, 4, 'a new asset index version looks the ids up again');
+  for (let id = 1; id <= 5000; id++) broker.withItemFacts({ inv: { d: [{ i: 0, id }] } });
+  assert.ok(broker.itemFactsCacheSize() <= 4096, 'the cache never grows past its cap');
 });
 
 test('pushed slot facts are the /api/state item rule (serverAgentInventoryItems) for every bag row', () => {
