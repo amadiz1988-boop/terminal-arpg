@@ -125,7 +125,7 @@ function main(argv) {
   if (problems.length) { for (const line of problems) console.error(line); return 1; }
   const byBatch = [...counts(allowlist.entries.map(row => row.removeIn))].map(([batch, n]) => `${batch}: ${n}`).join(', ');
   console.log(`check-no-handler-native-wait: OK ${analysis.sites.length} sites = ${allowlist.entries.length} allowlist rows (${byBatch}); `
-    + `${analysis.roots} handler roots, ${analysis.reachable} handler-reachable functions, ${analysis.waiting} waiting functions`);
+    + `${analysis.roots} handler roots, ${analysis.reachable} handler-reachable functions, ${analysis.waiting} waiting functions; dated exceptions checked on ${today}`);
   return 0;
 }
 

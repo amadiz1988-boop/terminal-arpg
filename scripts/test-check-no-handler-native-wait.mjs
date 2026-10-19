@@ -827,8 +827,14 @@ test('I-59: a P-ASYNC-Q row needs an I number and a deadline; any deadline must 
 });
 test('I-59: the clock can only be moved forward from the command line, and CI never passes it', () => {
   assert.ok(guard);
-  const source = read('./check-no-handler-native-wait.mjs');
-  assert.match(source, /Math\.max|> real|realToday/, 'a --today earlier than the real date cannot relax the guard');
+  const date = value => value.match(/dated exceptions checked on (\d{4}-\d{2}-\d{2})/)?.[1];
+  const real = guard.taiwanToday();
+  const back = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2020-01-01'], { cwd: root, encoding: 'utf8' });
+  assert.equal(date(back.stdout), real, 'an earlier --today cannot relax the guard: ' + back.stdout + back.stderr);
+  const none = spawnSync(process.execPath, ['--max-old-space-size=2048', script], { cwd: root, encoding: 'utf8' });
+  assert.equal(date(none.stdout), real, 'no flag: the real Taiwan date');
+  const bad = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', 'tomorrow'], { cwd: root, encoding: 'utf8' });
+  assert.equal(bad.status, 2, bad.stdout + bad.stderr);
   const ci = read('../.github/workflows/ci.yml');
   assert.doesNotMatch(ci, /--today/);
   assert.doesNotMatch(read('../package.json'), /--today/);
