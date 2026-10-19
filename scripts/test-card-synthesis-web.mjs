@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {parsePools, cardSynthesisSnapshot, cardSynthesisPayload, validateCardSynthesisIntent, parseCardSynthesisReceipt,
   receiptMatches, cardSynthesisReadbackReady, CARD_SYNTHESIS_SERVICE, tier1BulkSelection} from '../ops/ro-stack/dashboard/card-synthesis-contract.mjs';
 import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-session.mjs';
@@ -233,6 +234,26 @@ await at('confirmed receipt with authoritative readback finishes', async () => {
   h.setSnapshots([snap, after]);
   await h.c.submit();
   assert.equal(h.c.state, 'CONFIRMED'); assert.deepEqual(h.c.detail.results, receipt.results); assert.equal(h.store.size, 0);
+});
+
+await at('fix26 ② r5 N4: CONFIRMED receipt, first readback stale -> waits for the next pushed update, reads again and finishes without the check button', async () => {
+  const root = {setTimeout, clearTimeout}; root.globalThis = root;
+  runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta.js'), 'utf8'), root);
+  const bus = root.StateDelta.createCommandBus(), store = new Map(), flush = async () => { for (let n = 0; n < 10; n++) await new Promise(r => setImmediate(r)); };
+  let snapshots = [snap, snap, after], reads = 0;
+  const c = new CardSynthesisController({results: bus, newId: () => id,
+    storage: {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k)},
+    request: async path => {
+      if (path === '/api/card_synthesis') { reads++; return snapshots.length > 1 ? snapshots.shift() : snapshots[0]; }
+      return {command: {commandId: id, charId: 9, action: 'service_card_synthesis', status: 'CONFIRMED', resultingRevision: 41, receipt}};
+    }});
+  store.set('card-synthesis-pending-9', JSON.stringify({...intent, charId: 9, accountId: 3}));
+  const running = c.resume(); await flush();
+  bus.observe(9, 'delta', {rev: 41}); await flush(); // the pushed delta reached the receipt revision; the GET is still older
+
+  assert.notEqual(c.state, 'RECONCILING', 'one stale read must not close the check');
+  bus.observe(9, 'delta', {rev: 41}); await running; // the next pushed update triggers the second read
+  assert.equal(c.state, 'CONFIRMED'); assert.equal(reads, 3); assert.equal(store.size, 0);
 });
 
 await at('loading window mounts before fresh GET and starts reels only after confirmed readback', async () => {

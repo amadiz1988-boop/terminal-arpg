@@ -172,7 +172,9 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/refine-session.mjs": 3,
   "ops/ro-stack/dashboard/ro-asset-resolver.js": 1,
   "ops/ro-stack/dashboard/service-entry-session.mjs": 10,
-  "ops/ro-stack/dashboard/service-push.mjs": 1,
+  // +1 G8L-211 W2-B C8 (指令結果推送合約 v0.4 §9.2): one GET of each pending command per reconnect / new epoch / cr:1 full;
+  // triggered by the stream lifecycle, never by a timer (the panel-refresh pattern this count guards against).
+  "ops/ro-stack/dashboard/service-push.mjs": 2,
   "ops/ro-stack/dashboard/supply-weight-api.mjs": 1,
   "ops/ro-stack/dashboard/voice-message-ui.mjs": 6,
   "ops/ro-stack/dashboard/world-tree/core.mjs": 3,

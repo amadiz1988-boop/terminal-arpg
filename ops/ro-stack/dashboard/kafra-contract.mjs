@@ -112,6 +112,9 @@ export function validateKafraSelection(snapshot, body) {
   if (!sameIdentity(normalizeKafraPayload(body, snapshot.accountId, snapshot.charId),
       normalizeKafraPayload(expected, snapshot.accountId, snapshot.charId))) throw new Error('KAFRA_SELECTION_STALE');
 }
+const SLOT_ARRAYS = ['inventoryBefore','storageBefore','inventoryAfter','storageAfter'];
+const transferable = value => Object.fromEntries(Object.entries(value ?? {}).filter(([k]) =>
+  !['internalId','equip','equipSwitch','favorite'].includes(k)));
 export function parseKafraReceipt(r) {
   if (!r || !uuid(r.commandId) || !['DEPOSIT','WITHDRAW'].includes(r.operation) ||
       !int(r.accountId, 1) || !int(r.charId, 1) || r.storId !== 0 ||
@@ -125,14 +128,16 @@ export function parseKafraReceipt(r) {
       !amounts.every(k => int(r[k])) || r.sourceAmountBefore - r.sourceAmountAfter !== r.amount ||
       r.destinationAmountAfter - r.destinationAmountBefore !== r.amount ||
       r.inventoryGenerationAfter <= r.inventoryGenerationBefore || r.storageGenerationAfter <= r.storageGenerationBefore ||
-      !['zenyBefore','zenyAfter','storageTicketsBefore','storageTicketsAfter'].every(k => int(r[k])) ||
-      !['inventoryBefore','storageBefore','inventoryAfter','storageAfter'].every(k => Array.isArray(r[k]) && r[k].every(v => v === null ||
+      !['zenyBefore','zenyAfter','storageTicketsBefore','storageTicketsAfter'].every(k => int(r[k]))) return null;
+  // G8L-211 (指令結果推送合約 v0.4 §8.1): pushed and HTTP receipts omit the four whole-slot arrays (command.rx names them).
+  // They are validated when present (server-internal reads); either all four are present or none is.
+  const arrays = SLOT_ARRAYS.filter(k => r[k] !== undefined);
+  if (arrays.length === 0) return r;
+  if (arrays.length !== SLOT_ARRAYS.length || !SLOT_ARRAYS.every(k => Array.isArray(r[k]) && r[k].every(v => v === null ||
         int(v?.amount, 1) && validItemIdentity(v.itemIdentity)))) return null;
   const [sourceBefore, sourceAfter, destBefore, destAfter] = r.operation === 'DEPOSIT'
     ? [r.inventoryBefore, r.inventoryAfter, r.storageBefore, r.storageAfter]
     : [r.storageBefore, r.storageAfter, r.inventoryBefore, r.inventoryAfter];
-  const transferable = value => Object.fromEntries(Object.entries(value ?? {}).filter(([k]) =>
-    !['internalId','equip','equipSwitch','favorite'].includes(k)));
   if (sourceBefore.length !== sourceAfter.length || destBefore.length !== destAfter.length ||
       sourceBefore[r.sourceIndex]?.amount !== r.sourceAmountBefore ||
       (sourceAfter[r.sourceIndex]?.amount ?? 0) !== r.sourceAmountAfter ||
@@ -156,12 +161,28 @@ export function receiptMatchesIntent(r, p) {
 }
 const rowsMatch = (rows, slots, index) => rows.length === slots.filter(Boolean).length &&
   rows.every(r => slots[r[index]]?.amount === r.amount && sameIdentity(slots[r[index]]?.itemIdentity, r.itemIdentity));
+// Without the slot arrays (§8.1) only the two slots the transfer touched are compared: the source slot holds the source
+// amount after (none at 0) with the exact identity, the destination slot the destination amount after (transferable identity).
+function slotMatches(rows, index, slot, amount, identity, exact) {
+  const row = Array.isArray(rows) ? rows.find(candidate => candidate?.[index] === slot) : undefined;
+  if (amount === 0) return !row;
+  return row?.amount === amount && (exact ? sameIdentity(row.itemIdentity, identity)
+    : sameIdentity(transferable(row?.itemIdentity), transferable(identity)));
+}
+function sideMatches(snapshot, r, side) {
+  const inventory = side === 'inventory', rows = inventory ? snapshot.inventory : snapshot.storage;
+  const index = inventory ? 'inventoryIndex' : 'storageIndex', after = inventory ? r.inventoryAfter : r.storageAfter;
+  if (Array.isArray(after)) return rowsMatch(rows, after, index);
+  const source = (r.operation === 'DEPOSIT') === inventory;
+  return source ? slotMatches(rows, index, r.sourceIndex, r.sourceAmountAfter, r.itemIdentity, true)
+    : slotMatches(rows, index, r.destinationIndex, r.destinationAmountAfter, r.itemIdentity, false);
+}
 export function kafraReadbackReady(snapshot, receipt, intent) {
   const r = parseKafraReceipt(receipt);
   return Boolean(r?.outcome === 'CONFIRMED' && receiptMatchesIntent(r, intent) && snapshot?.consistent &&
     snapshot.charId === r.charId && snapshot.accountId === r.accountId &&
     snapshot.revision >= r.resultingRevision && snapshot.inventoryGeneration >= r.inventoryGenerationAfter &&
     snapshot.storageGeneration >= r.storageGenerationAfter &&
-    (snapshot.inventoryGeneration > r.inventoryGenerationAfter || rowsMatch(snapshot.inventory, r.inventoryAfter, 'inventoryIndex')) &&
-    (snapshot.storageGeneration > r.storageGenerationAfter || rowsMatch(snapshot.storage, r.storageAfter, 'storageIndex')));
+    (snapshot.inventoryGeneration > r.inventoryGenerationAfter || sideMatches(snapshot, r, 'inventory')) &&
+    (snapshot.storageGeneration > r.storageGenerationAfter || sideMatches(snapshot, r, 'storage')));
 }

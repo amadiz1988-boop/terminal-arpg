@@ -55,7 +55,7 @@ export function merchantSurface(controller) {
   const retry=create('button','','重試分類');retry.type='button';retry.hidden=true;
   retry.addEventListener('click',()=>void (controller.scopeKey?controller.selectCategory(controller.category):controller.refresh()).catch(()=>{}));
   frame.append(tabbar,categories,list,foot,notice,retry);scene.append(frame,bagWindow.frame);
-  const labels={SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'伺服器已確認，資料已更新',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請關閉後重新開啟以核對原交易'};
+  const labels={SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'伺服器已確認，資料已更新',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請關閉後重新開啟以核對原交易',CHECKING:'結果確認中',CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};
   scene.render=(state,snapshot,detail)=>{
     scene.dataset.state=state;
     if(snapshot!==lastSnapshot){lastSnapshot=snapshot;quantities.clear();bag.splice(0,bag.length,...(snapshot?.inventory??[]).map(displayItem));}

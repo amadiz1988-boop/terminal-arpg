@@ -1,5 +1,7 @@
 // CI-824-TW World Tree service core, controller and Dashboard hook tests (no network, no runtime).
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import * as handler from '../ops/ro-stack/dashboard/world-tree/handlers/item_exchange.mjs';
 import {availability, serviceSnapshot, servicePayload, validateServiceIntent, parseServiceReceipt, receiptMatches,
   readbackReady, WorldTreeServiceController} from '../ops/ro-stack/dashboard/world-tree/core.mjs';
@@ -141,12 +143,20 @@ await t('a second window cannot start a new request while one is pending', async
   assert.deepEqual([stale.c.state, stale.c.detail, stale.posts.length], ['REJECTED', 'SERVICE_PENDING_ELSEWHERE', 0]);
 });
 await t('unknown result stays uncertain and never resends', async () => {
-  const h = harness({command: () => ({commandId: id, action: 'service_item_exchange', status: 'ACCEPTED', reasonCode: 'ITEM_EXCHANGE_RESULT_UNKNOWN'})});
-  await h.c.read(); h.c.select({inputs: lines}); await h.c.submit(); await h.c.checkResult();
-  assert.deepEqual([h.c.state, h.c.detail, h.posts.length], ['PENDING_VERIFICATION', 'SERVICE_RESULT_UNKNOWN', 1]);
+  const context={setTimeout,clearTimeout};context.globalThis=context;runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js',import.meta.url),'utf8'),context);
+  const previous=globalThis.StateDelta,bus=context.StateDelta.createCommandBus();globalThis.StateDelta={commands:bus};
+  try{
+    const h = harness({command: () => ({commandId: id,charId:9,action: 'service_item_exchange', status: 'ACCEPTED', reasonCode: 'SERVICE_ENTRY_RESULT_UNKNOWN'})});
+    await h.c.read();h.c.select({inputs:lines});const running=h.c.submit();
+    for(let n=0;n<12;n++)await new Promise(r=>setImmediate(r));await h.c.checkResult();
+    assert.deepEqual([h.c.state, h.c.detail, h.posts.length], ['PENDING_VERIFICATION', 'SERVICE_RESULT_UNKNOWN', 1]);
+    assert.equal(bus.pending().length,1);bus.deliver({command:{commandId:id,charId:9,action:'service_item_exchange',status:'REJECTED',reasonCode:'INVENTORY_FULL'}});
+    await running;assert.equal(h.c.state,'REJECTED');assert.equal(h.posts.length,1);
+  }finally{globalThis.StateDelta=previous;}
 });
-await t('REJECTED with RESULT_UNKNOWN remains locked across refresh and later ordinary rejection', async () => {
-  const h = harness({command: rejected('ITEM_EXCHANGE_RESULT_UNKNOWN')});
+await t('unverifiable mutation receipt remains locked across refresh and later ordinary rejection', async () => {
+  // Explicit REJECTED is terminal under v0.4 A1; unverifiable confirmed mutation is the ambiguity being protected.
+  const h = harness({command:()=>({commandId:id,action:'service_item_exchange',status:'CONFIRMED',resultingRevision:41,receipt:{...receipt,zenyCost:1}})});
   await h.c.read(); h.c.select({inputs: lines}); await h.c.submit();
   assert.equal(h.c.state, 'PENDING_VERIFICATION');
   assert.ok(h.c.pending); assert.equal(h.c.select({inputs: lines}), false);

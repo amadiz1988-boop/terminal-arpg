@@ -268,15 +268,21 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
   // Live run 2026-10-17: equip CONFIRMED, then unequip REJECTED stale_inventory with the pre-equip generation 15.
   const context = vm.createContext({
     awaitPushed: async (check) => check(), markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
-    setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(),
+    setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(), setTimeout, clearTimeout, AbortController,
+    $: () => ({}), inventoryLoading: false, stateStreamSession: { isTaken: () => false },
+    statCommandQueue: [], skillCommandProjections: new Map(),
   });
+  // W2 fix3: confirmItemAction also follows the pushed command row (StateDelta.raceItemCommand, index.html load order). W2 fix5: the
+  // confirmed slot goes into the pushed base through GhostIslandItemOptimistic.confirmSlot and is shown through setInventory.
+  for (const file of ['item-optimistic.js', 'state-delta.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), context);
   vm.runInContext(['var inventoryItems, lastState, selectedCardBinId, selectedCardItemKey, selectedCardInventoryIndex;',
+    'let appCommandController = null, appCommandCharId = null, statAuthoritativeState = null, statCharacterId = null;',
     'const nonConsumableTravelItemIds = new Set([601, 602]);', constant(client, 'equipmentSlotBits'),
-    ...['inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',
-      'equippedItemEntries', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
+    ...['resetAppCommandScope', 'appCommandScope', 'inventoryMatchesIdentity', 'authoritativePositionOf', 'authoritativePositionChanged', 'itemEquipmentEntry',
+      'equippedItemEntries', 'setInventory', 'confirmItemAction'].map((name) => actual(client, name))].join('\n'), context);
   const pushed = [{ inventoryIndex: 0, itemId: 501, amount: 12, category: 'consumable', inventoryGeneration: 16 },
     { inventoryIndex: 1, itemId: 1201, amount: 1, category: 'equipment', equipped: true, equipMask: 2, inventoryGeneration: 16 }];
-  context.lastState = { inventory: pushed, derived: { inventoryGeneration: 16 }, character: {} };
+  context.lastState = { inventory: pushed, derived: { inventoryGeneration: 16 }, character: { charId: CID } };
   context.inventoryItems = pushed.map((item) => ({ ...item, equipped: false, equipMask: 0, inventoryGeneration: 15 }));
   const identity = { itemKey: '', binId: null, inventoryIndex: 1 };
   assert.equal(await context.confirmItemAction('equip', identity, context.inventoryItems[1]), true);
