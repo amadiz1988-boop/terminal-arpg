@@ -724,3 +724,28 @@ test('fix23 m-2：同樣的拒絕沒有寫入標記 → 仍然標 refused（對�
   const out = await edge().send(() => press(m));
   assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
 });
+
+// ---- fix27 (整合預演 r6 M-A, DECISIONS 2026-10-19「r6 M-A」): stop CONFIRMED but the rows cannot say the character may be teleported (supply still being
+// cancelled, Native settles it ~1 s later) → an explicit terminal of its own: settled:'stopped_only', code MANUAL_TRAVEL_STOPPED_ONLY, never refused ---------
+test('fix27 r6 M-A：stop 已確認、補給尚未落定（live 同版、階段 SUPPLY）→ 回應 settled:stopped_only＋專屬碼，不標 refused，傳送沒送', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, afterStopLive: { runtimePhase: 'SUPPLY' }, teleportThrows: () => new Error('unreachable') });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.status, 409, JSON.stringify(out.payload));
+  assert.deepEqual(m.queued, ['stop_farm']);
+  assert.equal(out.payload.settled, 'stopped_only', JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'MANUAL_TRAVEL_STOPPED_ONLY', JSON.stringify(out.payload));
+  assert.equal(out.payload.admission, undefined, 'stop 是副作用，不能標 refused');
+  assert.notEqual(out.admissionVerdict, 'refused');
+});
+test('fix27 r6 M-A：stop 已確認、已知死亡 → 仍是 settled:ended＋原因碼（不是「再按一次」）', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, afterStopLive: { hp: 0, runtimePhase: 'DEATH_WAIT' }, teleportThrows: () => new Error('unreachable') });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.settled, 'ended', JSON.stringify(out.payload));
+  assert.equal(out.payload.code, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
+});
+test('fix27 r6 M-A：沒有 stop（待機、live 不可用）而超時 → 維持 settled:ended / 未定的舊行為，不出現 stopped_only', async () => {
+  const m = manual({ controller: { agentMode: 'AUTO_FARM' }, stopStatus: 'PENDING', stopReason: null, teleportThrows: () => new Error('unreachable') });
+  const out = await edge().send(() => press(m));
+  assert.equal(out.payload.settled, 'closed', JSON.stringify(out.payload));
+  assert.notEqual(out.payload.code, 'MANUAL_TRAVEL_STOPPED_ONLY');
+});

@@ -3313,8 +3313,9 @@ function claimManualRefusal(error, hadPrevious = false, prepared = false) {
   const ends = prepared || (unqueued && error instanceof HttpError && status >= 400 && status < 500);
   if (ends && error && typeof error === 'object' && error.admission !== 'refused') {
     error.pressEnded = true;
-    // a confirmed stop is a known result: settled:'ended'; unless the rows afterwards could not be judged (fix26: manualTravelUndecided) -> 結果未定
-    if (stopped && (error.manualTravelStopConfirmed !== true || error.manualTravelUndecided === true)) error.pressStopped = true;
+    // a confirmed stop is a known result: settled:'ended'; a confirmed stop whose rows cannot say the character may be teleported yet (fix27) -> settled:'stopped_only'
+    if (error.manualTravelStoppedOnly === true) error.pressStoppedOnly = true;
+    else if (stopped && error.manualTravelStopConfirmed !== true) error.pressStopped = true;
   }
   return error;
 }
@@ -3440,9 +3441,10 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       throw new HttpError(503, 'MANUAL_TRAVEL_REVISION_UNAVAILABLE');
     return receipt.resultingRevision;
   };
-  // W2 fix26 (r5 M-A): the stop is CONFIRMED but the rows still cannot say whether the character may be teleported. That is 結果未定, not a refusal and not a
-  // plain ended reason: the body says settled:'closed' (claimManualRefusal) and the page closes the wait as 結果未定（已結案）.
-  const undecidedAfterStop = (undecided = true) => ({ manualTravelUndecided: stopConfirmed && undecided });
+  // W2 fix27 (整合預演 r6 M-A, DECISIONS 2026-10-19「r6 M-A」): the stop is CONFIRMED but the rows cannot say the character may be teleported yet (r6: the supply
+  // is still being cancelled, Native settles it 0.7~1.2 s later). The handler does not wait for Native (鐵律 2): the press ends here with its own terminal, not a
+  // refusal (the stop is a side effect) and not 結果未定: the body says settled:'stopped_only' and the page tells the player to press the teleport again.
+  const stoppedOnly = () => Object.assign(new HttpError(409, 'MANUAL_TRAVEL_STOPPED_ONLY'), { manualTravelStoppedOnly: true });
   const clearUnqueuedIntent = async () => {
     if (!requestId || stopDispatchUnknown) return;
     // Stop/activation may have settled, but unknown or in-flight work still owns the marker.
@@ -3506,7 +3508,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       if (!['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(activation?.status))
         throw new HttpError(409, 'farm_activation_settling');
     }
-    let confirmedRevision = null, stopped = false, judgedLast = true; // judgedLast: the last round's live row was at the state revision (the facts were known)
+    let confirmedRevision = null, stopped = false, deadKnown = false; // deadKnown: the last round's live row was at the state revision and says hp <= 0
     if (priorStop) { confirmedRevision = await settleStop(priorStop.commandId); stopped = true; }
     // At most 2 rounds: round 1 stops a farming character, round 2 checks again. After a confirmed
     // Stop, wait for the Native live push carrying its revision (event-driven, ≤3 s), then read once.
@@ -3539,7 +3541,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         live.ageMs >= 0 && live.ageMs <= LIVE_STATUS_MAX_AGE_MS &&
         Number.isSafeInteger(current.revision) && (confirmedRevision === null || current.revision >= confirmedRevision);
       const liveSame = liveUsable && Number(live.revision) === current.revision;
-      judgedLast = liveSame;
+      deadKnown = liveSame && Number(live.hp) <= 0;
       const phase = liveSame ? live.runtimePhase : null;
       // Dead (hp 0, known) or an unusable live row: refuse with 409 now, no wait loop. Stop is sent at most once.
       if (liveUsable && (!liveSame || Number(live.hp) > 0)) {
@@ -3554,7 +3556,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
           try { rules = JSON.parse(state?.targetRules ?? 'null'); } catch {}
           const waiting = rules?._farmRestore?.state === 'STANDBY' || (rules?._pendingFarmSwitch && rules._pendingFarmSwitch.stage !== 'BLOCKED');
           if (waiting || Number(live.hp) <= 0) throw new HttpError(409, 'WORLD_MAP_BUSY');
-          throw Object.assign(new HttpError(409, 'WORLD_MAP_STATUS_SYNCING'), undecidedAfterStop());
+          throw stopConfirmed ? stoppedOnly() : new HttpError(409, 'WORLD_MAP_STATUS_SYNCING');
         }
         // W2 fix23 (review22 M-1): from here liveSame holds (phase is known), so `live` IS this state revision. The position the teleport uses
         // is that row's; current.liveStatus came from an earlier parallel read that nothing compared with the revision and may be an older one.
@@ -3604,7 +3606,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       }
       break;
     }
-    throw Object.assign(new HttpError(409, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT'), undecidedAfterStop(!judgedLast));
+    // a character known to be dead keeps its real reason; every other confirmed-stop case is "the stop is done, press the teleport again"
+    throw stopConfirmed && !deadKnown ? stoppedOnly() : new HttpError(409, 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT');
   });
   return farmOperations.run(charId, async () => {
     const marker = await readPersistedRelocation(account.accountId);
@@ -5169,7 +5172,7 @@ const PLAYER_REFUSAL_CODES = new Set([
   'WORLD_MAP_TELEPORT_COOLDOWN', 'WORLD_MAP_BUSY', 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'SERVER_AGENT_REQUIRED',
   'revision_conflict', 'farm_activation_settling', 'task_already_active', 'agent_quarantined', 'not_resident', 'nothing_to_stop',
   'LEVEL_TOO_LOW', 'INSUFFICIENT_ZENY', 'PLAYER_STATE_UNAVAILABLE', 'ALREADY_ON_TARGET_MAP', 'FARM_MAP_NOT_ELIGIBLE',
-  'MANUAL_TRAVEL_STOP_UNCONFIRMED', 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT',
+  'MANUAL_TRAVEL_STOP_UNCONFIRMED', 'MANUAL_TRAVEL_SETTLEMENT_TIMEOUT', 'MANUAL_TRAVEL_STOPPED_ONLY',
   // W2 fix21 (整合預演 r4 M1): every other reason a command route marks admission:'refused' (the services, the hunt start). A refused code
   // the page cannot read shows the generic line; scripts/test-w2-fix21-refused-codes-reach.mjs scans the source so a new one cannot be missed.
   'stale_revision', 'KAFRA_SELECTION_STALE', 'MERCHANT_SELECTION_STALE', 'REFINE_SELECTION_STALE', 'CARD_SYNTHESIS_SELECTION_STALE',
@@ -12544,7 +12547,7 @@ async function handleDashboardRequest(request, response) {
           controller: error.automationController,
         } : {}),
         // W2 fix21 (M2-3): a manual travel press that ended without a teleport and cannot be called refused; the page closes its wait.
-        ...(error?.pressEnded === true ? { settled: error.pressStopped === true ? 'closed' : 'ended' } : {}),
+        ...(error?.pressEnded === true ? { settled: error.pressStoppedOnly === true ? 'stopped_only' : error.pressStopped === true ? 'closed' : 'ended' } : {}),
       },
       headers,
     );
