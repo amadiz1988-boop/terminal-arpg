@@ -870,7 +870,9 @@ test('holder injection controls: reaching a waiting member, or letting the recei
     'spread': 'export function makeRoute({ wake }) { return { admit(id) { return { ...wake }; } }; }',
     'rest of the injected object handed on': 'export function makeRoute({ tag, ...rest }) { return { admit(id) { return sinkOf(id).take(rest); } }; }\nfunction sinkOf(id) { return globalThis[id]; }',
     'rest of the injected object read': 'export function makeRoute({ tag, ...rest }) { return { admit(id) { return rest.wake.subscribe; } }; }',
-    'computed member': 'export function makeRoute({ wake }) { return { admit(id) { return wake[id](1); } }; }',
+    'waiting member destructured at the use': 'export function makeRoute({ wake }) { return { admit(id) { const { subscribe } = wake; return subscribe; } }; }',
+    'waiting member destructured in the parameter': 'export function makeRoute({ wake: { subscribe } }) { return { admit(id) { return subscribe; } }; }',
+    'computed member':'export function makeRoute({ wake }) { return { admit(id) { return wake[id](1); } }; }',
     'deps handed on whole': 'export function makeRoute(deps) { return { admit(id) { return sinkOf(id).take(deps); } }; }\nfunction sinkOf(id) { return globalThis[id]; }',
   };
   for (const [label, text] of Object.entries(kept)) {
