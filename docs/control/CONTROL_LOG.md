@@ -1,3 +1,7 @@
+## 2026-10-19 20:02:07 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #86 MERGED → 2d0d6bed27c7618ca9d4a4ec4e1cf0bac741dde7
+
+head 9dc74e315aaf89a6319a4a52e6c2cb82af682171（--match-head-commit）。
+
 ## 2026-10-19 20:01:53 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #86 @ 9dc74e315aaf89a6319a4a52e6c2cb82af682171
 
 倉庫滿停掛機、補給 policy／intent 失敗三處補推 phase。審查 g211-native-phase-more-review（CLEAN）；整合預演 r8 整組可上線。尚未部署。
