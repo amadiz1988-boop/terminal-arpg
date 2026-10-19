@@ -137,33 +137,6 @@
       out.equipment = nativeEquipment(f.equip, out.inventory ?? previous?.inventory);
     return out;
   }
-  // 補給中 stays visible at least minMs (the title bar's single writer is show()); flash() replays a missed supply.
-  function createLabelHold({ minMs = 1500, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, write }) {
-    let shown = null, latest = null, holdUntil = 0, timer = null;
-    const put = (label) => { if (label != null && label !== shown) { shown = label; write(label); } };
-    const settle = () => {
-      timer = null;
-      if (now() >= holdUntil) { holdUntil = 0; put(latest); } else arm();
-    };
-    const arm = () => { clearTimer(timer); timer = setTimer(settle, Math.max(0, holdUntil - now())); };
-    return {
-      show(label) {
-        latest = label;
-        if (label === SUPPLY_LABEL && shown !== SUPPLY_LABEL) holdUntil = now() + minMs;
-        if (shown === SUPPLY_LABEL && label !== SUPPLY_LABEL && now() < holdUntil) { arm(); return; }
-        clearTimer(timer);
-        timer = null;
-        put(label);
-      },
-      flash() {
-        holdUntil = now() + minMs;
-        put(SUPPLY_LABEL);
-        arm();
-      },
-      cancel() { clearTimer(timer); timer = null; holdUntil = 0; },
-      pending: () => timer !== null,
-    };
-  }
   const omit = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
   function retryAfterMs(value, now = Date.now()) {
     if (!value) return 0;
@@ -536,31 +509,6 @@
       attempts: () => attempts,
     };
   }
-  function traceStatePush(type, event, receivedAt) {
-    let sent = NaN;
-    try { sent = Number(JSON.parse(event.data).ts); } catch {}
-    (root.__stateLatency ??= []).push({ type, wireMs: receivedAt - sent, applyMs: Date.now() - receivedAt });
-    if (root.__stateLatency.length > 200) root.__stateLatency.shift();
-  }
-  // A live stream waiting for a Native baseline has its own deadline; repeated degraded events never extend it.
-  function createFullWait({ onWaiting, onTimeout, setTimer = setTimeout, clearTimer = clearTimeout, deadlineMs = 30_000 }) {
-    let timer = null, deadline = 0, waitingStream = null;
-    const expire = () => { clearTimer(timer); timer = null; const stream = waitingStream; waitingStream = null; onTimeout(stream); };
-    return {
-      waiting: () => timer !== null,
-      expireIfDue() {
-        if (timer === null || Date.now() < deadline) return false;
-        expire(); return true;
-      },
-      start(stream) {
-        if (timer !== null) return;
-        onWaiting();
-        waitingStream = stream; deadline = Date.now() + deadlineMs;
-        timer = setTimer(expire, deadlineMs);
-      },
-      cancel() { clearTimer(timer); timer = null; waitingStream = null; },
-    };
-  }
   // One active web connection per character: `token` names this window's connection (kept across reconnects, renewed by
   // takeOver()); once the server says `taken` the window stops streaming until the player presses 「在這裡繼續」.
   function createStreamSession(newToken) {
@@ -731,16 +679,6 @@
       if (!pushedValueOmitted(previous, incoming, field, value)) kept[field] = value;
     return kept;
   }
-  // LOG title: — until a real position arrives; never "null (0, 0)".
-  function logPositionLabel(live, mapFieldError = '', mapNames = {}) {
-    const map = live?.map;
-    if (map === undefined || map === null || map === '') return '—';
-    const name = mapNames[map] ?? map;
-    if (mapFieldError) return `${name} · ${mapFieldError}`;
-    const known = (value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
-    // A map without coordinates is no position yet: keep the dash until x/y arrive.
-    return known(live.playerX) && known(live.playerY) ? `${name} (${Number(live.playerX)}, ${Number(live.playerY)})` : '—';
-  }
   // Player text for non-final outcomes, same wording as command-outcome.mjs; hunt/stop refusals: codes map to Chinese, any other
   // code-like text shows the generic line.
   const COMMAND_OUTCOME_TEXT = Object.freeze({ CHECKING: '結果確認中', UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
@@ -836,5 +774,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
   }
-  root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, logPositionLabel, retryAfterMs, StateEventSource, patchPartial, removePaths, createLabelHold, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createFullWait, traceStatePush, createCommandBus, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);

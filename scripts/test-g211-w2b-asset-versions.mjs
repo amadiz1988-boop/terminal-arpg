@@ -25,10 +25,10 @@ test('b3: the job-change page renders CLOSED with the closed text, never as a re
   assert.match(session, /const notify = \(\.\.\.args\) => \{ if \(current\(\)\) this\.update\(\.\.\.args\); \};/);
 });
 
-test('command-tracking.js and state-delta-commands.js each load once, in classic helper order before app.js', () => {
+test('state-delta-view.js, command-tracking.js and state-delta-commands.js each load once, in classic helper order before app.js', () => {
   const html = read('index.html');
   const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)];
-  const helpers = ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js', 'app.js'];
+  const helpers = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js', 'app.js'];
   const positions = helpers.map((name) => {
     const found = scripts.filter((match) => match[1].split('?')[0] === `/${name}`);
     assert.equal(found.length, 1, `${name} loads exactly once (including unversioned copies)`);
@@ -38,6 +38,6 @@ test('command-tracking.js and state-delta-commands.js each load once, in classic
     return found[0].index;
   });
   assert.ok(positions.every((position, index) => index === 0 || positions[index - 1] < position),
-    'state-delta.js → command-tracking.js → state-delta-commands.js → app.js');
+    'state-delta.js → state-delta-view.js → command-tracking.js → state-delta-commands.js → app.js');
   assert.match(html, /<script src="\/state-delta-commands\.js\?v=[\w-]+" defer><\/script>/);
 });

@@ -10,6 +10,7 @@ import { createItemActionAdmission, createPlayerCommandCap } from '../ops/ro-sta
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
+import '../ops/ro-stack/dashboard/state-delta-view.js';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
