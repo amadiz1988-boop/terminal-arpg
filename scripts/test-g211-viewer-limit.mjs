@@ -171,6 +171,7 @@ test('T-X01-4: a viewer closed over the cap reconnects with the same token: repl
     transport.emit(delta(3, { hp: [3, 10] }));
     assert.equal(broker.metrics.overLimitClosed, 1);
     assert.deepEqual(transport.calls.map((c) => c[0]), ['SUB', 'UNSUB'], 'the last viewer leaving releases upstream');
+    assert.equal(transport.snapshots.length, 1);
     const again = scripted();
     broker.subscribe({ response: again, accountId: 1, characterId: CID, optIn: true, token: 'tok', resume: true, lastEventId: 'e1:2' });
     assert.deepEqual(transport.calls.map((c) => c[0]), ['SUB', 'UNSUB', 'SUB'], 'one re-SUB, from the reconnect');
@@ -179,7 +180,7 @@ test('T-X01-4: a viewer closed over the cap reconnects with the same token: repl
     const got = parse(again.writes.join(''));
     assert.equal(got.filter((e) => e.event === 'full').length, 1, 'exactly one full after the reconnect');
     assert.deepEqual(got.filter((e) => e.event === 'delta').map((e) => e.data.seq), [4]);
-    assert.equal(transport.snapshots.length, 0, 'no extra SNAP');
+    assert.equal(transport.snapshots.length, 2, 'one SNAP per connect without a mirror (existing rule), none from the close');
     for (const v of [...broker.viewers]) broker.close(v);
     relay.stop();
   }

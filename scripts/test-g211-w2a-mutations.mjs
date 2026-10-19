@@ -36,14 +36,9 @@ const MUTANTS = [
   ['relay R1 ignores awaitingFull/gone', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, "if (this.commandSource === 'web' || !validCommandFrame(event, channel.cid))", "if (channel.awaitingFull || channel.gone || this.commandSource === 'web' || !validCommandFrame(event, channel.cid))"],
   ['relay R1 shape check', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, 'COMMAND_STATUSES.has(event.command.status) && Buffer.byteLength(JSON.stringify(event)) <= 4096', 'true'],
   ['relay default web drops Native', 'pa-notify-relay.mjs', 'G211_RELAY', PUSH, "commandSource = 'web' })", "commandSource = 'both' })"],
-  // Merge with #248 (I-21): one congestion that drops combat and command frames takes both recovery paths.
-  ['broadcast marks dropped frames', 'state-sse.mjs', 'G211_STATE_SSE', REPLAY, 'markDroppedReplay(viewer, event);', ''],
-  ['broadcast holds combat (#248)', 'state-sse.mjs', 'G211_STATE_SSE', REPLAY, "if (event.type === 'combat') this.pushCombat(viewer, event);", "if (false) this.pushCombat(viewer, event);"],
-  ['drain writes held combat (#248)', 'state-sse.mjs', 'G211_STATE_SSE', REPLAY, 'for (const frame of held) this.pushCombat(viewer, frame);', ''],
-  ['drain asks Native for no combat replay (#248)', 'state-sse.mjs', 'G211_STATE_SSE', REPLAY, 'const held = heldCombatFrames(viewer.combatHold);', 'this.relay.resubscribeCombat(viewer.characterId, viewer.token); const held = heldCombatFrames(viewer.combatHold);'],
-  // The cr mark lives in state-sse-helpers.mjs: its mutant is spliced into a state-sse copy (see below).
-  ['broker marks dropped command', 'state-sse-helpers.mjs', 'G211_STATE_SSE', REPLAY, "if (event.type === 'command' || event.type === 'service') viewer.commandReplayNeeded = true;", ''],
-  ['cr sent once', 'state-sse-helpers.mjs', 'G211_STATE_SSE', REPLAY, 'export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; }', 'export function clearCommandReplay() {}'],
+  // P0 W-P0a removed the congestion drop / hold / cr-mark paths these mutants targeted (#248 hold, F9 cr:1); the per-viewer cap and
+  // its close are mutated by scripts/test-g211-p0a-mutations.mjs instead.
+  // A state-sse-helpers.mjs mutant is spliced into a state-sse copy (see below).
   ['broker passes commandSource to relay', 'state-sse-helpers.mjs', 'G211_STATE_SSE', PUSH, 'relay?.setCommandSource?.(source);', ''],
   ['stat UNKNOWN_CLOSED is not a rejection', 'persistent-agent/stat-command-queue.mjs', 'G211_STAT_QUEUE', PUSH, "rejected = outcome === 'REJECTED'", "rejected = ['REJECTED', 'CANCELLED'].includes(command.status)"],
   ['outcome: CANCELLED+UNCERTAIN is UNKNOWN_CLOSED', 'dashboard/command-outcome.mjs', 'G211_CMD_OUTCOME', PUSH, "UNCERTAIN_REASONS.has(reason) ? 'UNKNOWN_CLOSED' : 'REJECTED'", "'REJECTED'"],

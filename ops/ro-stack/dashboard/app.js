@@ -5409,7 +5409,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
     closeStateStream();
-    connectionDropped(error?.status === 503 ? error.retryAfterMs : 0);
+    connectionDropped(error?.retryAfterMs ?? 0); // 503 and 429 carry Retry-After (StateEventSource)
   };
 }
 function restartStatePolling({ loadQuest = true } = {}) {

@@ -170,15 +170,17 @@ test('B-F5: 1000 online characters, zero subscribers has zero upstream events/AP
   assert.equal(transport.subscriptions.size, 0); assert.equal(transport.ticker, null); assert.equal(transport.timer, null); assert.equal(sockets[0].destroyed, true); assert.equal(timers.length, 0); transport.stop();
 });
 
+// P0 W-P0a: `v.congested` is now `v.stalledAt` (the time the socket asked to wait; null after drain), and a frame that arrives
+// while waiting is written instead of dropped. Reads and heartbeats still wait for drain; the 30 s rule still closes.
 test('B-F6: Native full and heartbeat honour false/drain and 30s timeout', async () => {
   let now = 100000;
   const h = brokerFixture({ clock: () => now, fullWaitMs: 0, minimumLoadIntervalMs: 0, heartbeatMs: 5 });
   try {
     const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; h.transport.emit(full(1));
     const size = r.writes.length; for (let i = 0; i < 100; i++) { v.dirty = true; await h.broker.flush(); }
-    assert.equal(r.writes.length, size); assert.equal(v.congested, true);
-    r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.congested, false);
-    r.blocked = true; await new Promise(resolve => setTimeout(resolve, 15)); assert.equal(v.congested, true, 'heartbeat also tracks false');
+    assert.equal(r.writes.length, size, 'no read / patch while waiting for drain'); assert.notEqual(v.stalledAt, null);
+    r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.stalledAt, null);
+    r.blocked = true; await new Promise(resolve => setTimeout(resolve, 15)); assert.notEqual(v.stalledAt, null, 'heartbeat also tracks false');
     now += 30001; h.broker.sweepStale(); assert.equal(h.broker.viewers.size, 0); assert.equal(h.transport.subs.size, 0);
   } finally { h.close(); }
 });

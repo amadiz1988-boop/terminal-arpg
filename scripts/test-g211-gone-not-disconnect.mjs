@@ -513,7 +513,9 @@ test('W3a service page: gone and the hub down: locks once (45 s silence), no unl
   }
 });
 
-test('W3a broker: a congested gone viewer that drains while the hub is down waits for the re-SUB answer, no cached gone', async () => {
+// P0 W-P0a: was "a congested gone viewer that drains while the hub is down waits for the re-SUB answer, no cached gone". A drain
+// re-sends nothing now (nothing is dropped below the per-viewer cap); a viewer that waits for drain still gets the re-SUB answer.
+test('W3a broker: a gone viewer that waits for drain gets nothing re-sent on drain (hub up or down); the re-SUB answer still reaches it', async () => {
   for (const hubUp of [true, false]) {
     const h = hubRig({ nonResident: [7] });
     try {
@@ -523,15 +525,15 @@ test('W3a broker: a congested gone viewer that drains while the hub is down wait
       assert.equal(viewer.gone, true);
       r.write = function (x) { this.writes.push(x); return false; };
       h.broker.write(viewer, ': probe\n\n');
-      h.broker.write(viewer, ': missed while congested\n\n'); // dropped: a drain re-sends the baseline only after a real loss (resumeAfterDrain)
+      h.broker.write(viewer, ': written while waiting\n\n');
+      assert.equal(r.writes.at(-1), ': written while waiting\n\n', 'written, not dropped');
       r.write = function (x) { this.writes.push(x); return true; };
       if (!hubUp) { h.transport.disconnect(); await settle(); }
       const before = r.writes.length;
       r.emit('drain');
-      const gones = sse(r.writes.slice(before)).filter((x) => x.type === 'gone').length;
-      if (hubUp) { assert.equal(gones, 1, 'hub up: the drained viewer gets the gone again'); continue; }
-      assert.equal(gones, 0, 'hub down: the cached gone is not replayed');
-      assert.equal(viewer.wantFull, 'drain');
+      assert.equal(r.writes.length, before, 'the drain re-sends nothing (no cached gone, no full)');
+      assert.equal(viewer.wantFull, null);
+      if (hubUp) continue;
       h.transport.reconnect();
       await settle();
       assert.equal(sse(r.writes.slice(before)).filter((x) => x.type === 'gone').length, 1, 'Native answers the re-SUB with gone');

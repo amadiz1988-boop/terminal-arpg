@@ -98,7 +98,8 @@ test('client: the first resubscribe is immediate (0..100 ms), then the backoff s
   }
   assert.ok(new Set(seededRun.timers.map((t) => t.ms)).size > 5, 'the jitter varies');
   zero.r.reset(); zero.r.start();
-  assert.equal(zero.timers.at(-1).ms, 1000, 'a full resets the backoff; a connection that drops within 10 s starts at 1 s');
+  // G8L-211 P0 F011: a full no longer resets the backoff; a connection that drops within 10 s goes on with it (here the cap).
+  assert.equal(zero.timers.at(-1).ms, 30000, 'a full does not reset the backoff; a connection that drops within 10 s goes on with it');
   zero.r.reset(); clock.now += 10_000; zero.r.start();
   assert.equal(zero.timers.at(-1).ms, 0, 'after 10 s up the next drop is immediate again');
 });

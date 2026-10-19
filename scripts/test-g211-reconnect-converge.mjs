@@ -180,3 +180,16 @@ test('T-F012-4: service pages: the page closing its own stream (load, hidden) is
     assert.equal(streams.length, count, 'no reconnect after the exit');
   } finally { control.stop(); }
 });
+
+test('T-F012-5: failed reconnect tries (no full in between) are no new drops; the 30 s deadline ends those', () => {
+  let now = 0, fired = 0, serial = 0;
+  const timers = new Map();
+  const lock = D.createConnectionLock({ now: () => now, setTimer: (fn, ms) => { timers.set(++serial, { fn, at: now + ms }); return serial; }, clearTimer: (id) => timers.delete(id), onTimeout: () => { fired += 1; } });
+  lock.restored();
+  now = 1000; lock.lost(); // the drop
+  for (let n = 0; n < 20; n += 1) lock.lost(); // twenty failed tries, clock frozen
+  assert.equal(fired, 0, 'failed tries are not counted as drops');
+  assert.equal(lock.attempts(), 20, 'each failed try still shows as the next attempt');
+  for (const [id, t] of [...timers]) { now = t.at; timers.delete(id); t.fn(); }
+  assert.equal(fired, 1, 'the 30 s deadline ends them');
+});
