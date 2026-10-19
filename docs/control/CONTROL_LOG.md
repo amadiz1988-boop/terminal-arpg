@@ -1,3 +1,7 @@
+## 2026-10-20 04:15:38 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #288 @ afc6a8fc317f6bffd60d50acb6a58aaf7c53b083
+
+I-60 熱修：SSE drain 不再無條件補 full（正式機潛伏風暴，#205 引入）。審查 review1＋review2 PASS（3 minor）；150 格重裝背包 1092→1 full；測試 55/55、localci 全綠。部署方式依 g211-deploy-w2-plan 計畫（正式機逐檔部署）。
+
 ## 2026-10-19 21:40:36 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #287 MERGED → 897a5f4f40e8cf11fd878e54386d45a36798641b
 
 head abcd48318337308975ceb3cef31ae2c78e6f00c7（--match-head-commit）。
