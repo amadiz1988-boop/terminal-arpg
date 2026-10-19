@@ -74,6 +74,18 @@ test('refresh pending queries same commandId without POST',async()=>{const h=har
 test('unknown blocks new transaction and retains pending',async()=>{const h=harness('UNKNOWN');h.store.setItem('refine-pending-7',JSON.stringify(pending()));const running=h.c.resume();await flush();assert.equal(h.c.state,'UNCERTAIN');assert.equal(await h.c.submit(),false);assert.ok(h.store.getItem('refine-pending-7'));h.results.deliver({command:{commandId,charId:7,action:'service_refine_item',status:'REJECTED',reasonCode:'DENIED'}});await running;assert.equal(h.c.state,'REJECTED');});
 test('receipt with stale readback remains reconciling',async()=>{const h=harness();h.c.request=async path=>path==='/api/refine'?snapshot():{command:{commandId,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt()}};
  h.store.setItem('refine-pending-7',JSON.stringify(pending()));await h.c.resume();assert.equal(h.c.state,'RECONCILING');assert.ok(h.c.pending);});
+test('fix26 ② r5 N4 (refine): CONFIRMED receipt, first readback stale -> waits for the next pushed update, reads again and finishes',async()=>{
+ const results=busContext.StateDelta.createCommandBus(),store=storage();let reads=0;
+ const c=new RefineController({storage:store,results,newId:()=>commandId,request:async path=>{
+  if(path==='/api/refine'){reads++;return reads>=3?refineSnapshot(afterInput(receipt())):snapshot();}
+  return {command:{commandId,charId:7,action:'service_refine_item',status:'CONFIRMED',resultingRevision:23,receipt:receipt()}};}});
+ store.setItem('refine-pending-7',JSON.stringify(pending()));
+ const running=c.resume();await flush();
+ results.observe(7,'delta',{rev:23});await flush();
+ assert.notEqual(c.state,'RECONCILING','one stale read must not close the check');
+ results.observe(7,'delta',{rev:23});await running;
+ assert.equal(c.state,'CONFIRMED');assert.equal(reads,3);assert.equal(store.getItem('refine-pending-7'),null);
+});
 test('NO_BROWSER_RNG and Dashboard integration canaries',()=>{
  for(const file of ['refine-ui.mjs','refine-frozen-ui.mjs','refine-session.mjs','refine-contract.mjs'])assert.doesNotMatch(readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`,import.meta.url),'utf8'),/Math\.random\s*\(/);
  const source=readFileSync(new URL('../ops/ro-stack/dashboard.mjs',import.meta.url),'utf8');assert.match(source,/validateRefineIntent\(snapshot, body\)/);assert.match(source,/parseRefineReceipt : parseMerchantReceipt/);
