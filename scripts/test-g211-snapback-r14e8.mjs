@@ -40,7 +40,7 @@ function clock() {
 test('A110 actual login/entry 503 starts zero retry timers or resends', async () => {
   for (const [url, method] of [['/api/account','POST'], ['/api/session?view=entry','GET']]) {
     const time = clock(); let calls = 0;
-    const context = {inventoryLoading: false, stateStreamSession: null, connectionLock: null,
+    const context = {inventoryLoading: false, stateStreamSession: null, connectionLock: null, lastState: null,
       performance, Headers, URL, AbortController, location: {href: 'http://fixture/'},
       document: {hidden: false}, StateDelta: D, loginConnectionRetry: null,
       setTimeout: time.setTimer, clearTimeout: time.clearTimer,
@@ -267,15 +267,32 @@ test('B91 missing Native inventory stays loading with no DB backfill; only Nativ
   } finally {h.close();}
 });
 test('B92 actual item action sends one POST on 409, no GET/refresh/resend, then shows failure', async () => {
-  const a = app.indexOf('  try {', app.indexOf('optimisticItemActions.set(pendingKey'));
-  const b = app.indexOf('    setItemActionNotice(', a), code = app.slice(a, b) + '\n} catch (error) { showResult(error); }';
-  const calls = [], shown = [];
-  const context = {inventoryLoading: false, action: 'use', trackedIdentity: {binId: 1, itemKey: 'slot', inventoryIndex: 4},
-    before: {inventoryGeneration: 9}, experience: null, characterCommandMeta: () => ({}),
-    api: async (path, options) => {calls.push([path, options.method]); throw Object.assign(Error('stale'), {status: 409});},
-    refresh: async () => calls.push(['refresh','GET']), showResult: error => shown.push(error.status)};
-  await vm.runInNewContext(`(async () => {${code}})()`, context);
-  assert.deepEqual(calls, [['/api/item-action','POST']]); assert.deepEqual(shown, [409]);
+  // fix9: the item click observes its original id first; the POST answer (here a received 409) is one more input that
+  // rejectAppCommand turns into a REJECTED row. fix11 (review10 m8): the real deliverAppCommand/rejectAppCommand and the real command bus run;
+  // a refusal counts only when the server said so (admission: 'refused').
+  const a = app.indexOf("void api('/api/item-action'", app.indexOf('optimisticItemActions.set(pendingKey'));
+  const b = app.indexOf('  try {', a), code = app.slice(a, b);
+  assert.ok(a > 0 && b > a, 'item POST chain located');
+  const appFunction = name => { const at = app.indexOf('function ' + name + '('); assert.ok(at >= 0, name); return app.slice(at, app.indexOf('\n}\n', at) + 3); };
+  for (const [payload, expected] of [[{admission: 'refused', code: 'revision_conflict', error: 'stale'}, 'REJECTED'], [{code: 'revision_conflict', error: 'stale'}, undefined]]) {
+    const real = vm.createContext({console, Map, Set, Promise, Object, Number, Boolean, String, JSON, Math, Array, Error, AbortController, setTimeout, clearTimeout, performance});
+    real.globalThis = real;
+    for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read('ops/ro-stack/dashboard/' + file), real);
+    vm.runInContext(appFunction('deliverAppCommand') + appFunction('rejectAppCommand'), real);
+    const calls = [], notices = [];
+    const context = {action: 'use', trackedIdentity: {binId: 1, itemKey: 'slot', inventoryIndex: 4}, identity: {binId: 1, itemKey: 'slot', inventoryIndex: 4},
+      before: {inventoryGeneration: 9}, experience: null, itemCommand: {commandId: 'c1'}, charId: 7,
+      scope: {signal: new AbortController().signal, isCurrent: () => true},
+      item: {classList: {remove() {}}}, setItemActionNotice: text => notices.push(text),
+      StateDelta: real.StateDelta, deliverAppCommand: real.deliverAppCommand, rejectAppCommand: real.rejectAppCommand,
+      api: async (path, options) => {calls.push([path, options.method]); throw Object.assign(Error('stale'), {status: 409, code: 'revision_conflict', payload});},
+      refresh: async () => calls.push(['refresh','GET']), setImmediate};
+    context.globalThis = context;
+    await vm.runInNewContext('(async () => {' + code + '; await new Promise(resolve => setImmediate(resolve));})()', context);
+    assert.deepEqual(calls, [['/api/item-action','POST']]);
+    assert.equal(real.StateDelta.commands.latest('c1', 7)?.status, expected, expected ? 'the server-refused answer becomes a REJECTED row' : 'no field: nothing is decided');
+    assert.deepEqual(notices, expected ? [] : ['結果未定，繼續等候伺服器推送']);
+  }
 });
 test('B93 dead live-dialog SQL function and its unused parser are deleted', () => {
   assert.doesNotMatch(dashboard, /readServerAgentDialog|parseLiveDialogRow|SELECT active,npc_id,HEX/);

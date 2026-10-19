@@ -74,7 +74,7 @@ function Invoke-Child([string]$file,[string[]]$arguments,[string]$stdout,[string
 function Get-Url([string]$rel){
   $r=$rel -replace '\\','/'
   if($r -like 'ops/ro-stack/dashboard/*'){return '/'+$r.Substring('ops/ro-stack/dashboard/'.Length)}
-  if($r -like 'public/*'){return '/ro/'+$r.Substring('public/'.Length)}
+  if($r -like 'public/ro/*'){return '/'+$r.Substring('public/'.Length)}   # server serves /ro/<x> from public/ro/<x>; other public/ files are not served
   return $null
 }
 function Get-BackendLoaded{

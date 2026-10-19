@@ -1,0 +1,278 @@
+// G8L-211 W2-A：Web 伺服器端的指令結果推送過渡版（指令結果推送合約 v0.4 §7、§2；Native 送 command frame（N3）之前使用）。
+// - 在途名單：INSERT 之前登記；GET／冪等 POST 讀到非終態會重新登記。只在終態或 TTL（150 秒）時移除，不跟 viewer 綁在一起。
+// - 讀取只由 PA_RESULT wake 觸發：V2 每次 wake、每個角色最多 1 次 PK 查詢；V1 只讀 30 秒內的在途、每次 ≤256 列；
+//   查詢中又來的 wake 合併成最多再跑 1 次。0 人看、沒有在途就 0 讀取。沒有任何計時器、不輪詢。
+// - (status, reasonCode) 每變一次推一次，且同一指令的 outcomeRank 不下降才推（V1／V2 並行時舊狀態晚到不倒退）；QUEUED／ACCEPTED(NULL) 不推；分類只用 commandOutcome（規則 A1）。
+// - 收據白名單：只有「GET 本來就回收據」的 action 才帶；world_map_teleport 一律 null（TP fence marker）；
+//   Kafra 的 4 個陣列與 reconciliation 在 SQL 端用 JSON_REMOVE 拿掉，frame 用 rx 標明。
+// 前提：只有一個 dashboard process（PA_RESULT 是單埠 UDP，名單在記憶體）。
+import { commandOutcome, isTerminalOutcome, outcomeRank } from './dashboard/command-outcome.mjs';
+import { AUCTION_ACTIONS } from './dashboard/auction-contract.mjs';
+import { GACHA_ACTIONS } from './gacha-transaction.mjs';
+
+export const COMMAND_PUSH_TTL_MS = 150_000;
+const REGISTER_REJECT_LOG_MAX = 32; // log lines per TTL window only; metrics.registerRejected keeps counting
+export const COMMAND_LINE_MAX_BYTES = 4096;
+export const COMMAND_RECEIPT_MAX_BYTES = 3584;
+const STORAGE_OMIT_KEYS = Object.freeze(['inventoryBefore', 'inventoryAfter', 'storageBefore', 'storageAfter', 'reconciliation']);
+export const RECEIPT_OMIT_KEYS = Object.freeze({ service_storage_deposit: STORAGE_OMIT_KEYS, service_storage_withdraw: STORAGE_OMIT_KEYS });
+// The actions whose GET returns a receipt today (dashboard.mjs readOwnershipCommand); world tree actions are added by the caller.
+export const STATIC_RECEIPT_ACTIONS = Object.freeze(['service_job_change', 'service_shop_buy', 'service_shop_sell',
+  'service_refine_item', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...GACHA_ACTIONS,
+  ...Object.keys(AUCTION_ACTIONS)]);
+const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const ACTION_NAME = /^[a-z][a-z0-9_]{0,47}$/;
+const bytes = (value) => Buffer.byteLength(JSON.stringify(value));
+const quoted = (values) => values.map((value) => `'${value}'`).join(',');
+
+// One SELECT for the ids; ids and action names are validated, never escaped user text. accountId adds the GET's
+// ownership join. The receipt column is NULL outside the whitelist, so a TP marker never leaves the DB.
+export function commandViewSql({ ids, charId = null, accountId = null, receiptActions = STATIC_RECEIPT_ACTIONS, admission = false }) {
+  const safeIds = ids.map((id) => String(id).toLowerCase()).filter((id) => COMMAND_ID.test(id));
+  if (!safeIds.length) throw new Error('command ids required');
+  const omitted = Object.keys(RECEIPT_OMIT_KEYS);
+  const plain = [...receiptActions].filter((action) => ACTION_NAME.test(action) && !omitted.includes(action));
+  const receipt = `CASE WHEN c.action IN (${quoted(omitted)}) THEN JSON_REMOVE(c.result_json,${quoted(STORAGE_OMIT_KEYS.map((key) => `$.${key}`))})` +
+    ` WHEN c.action IN (${quoted(plain)}) THEN c.result_json ELSE NULL END`;
+  const where = [`c.command_id IN (${quoted(safeIds)})`, charId !== null && `c.char_id=${Number(charId)}`,
+    accountId !== null && `s.account_id=${Number(accountId)}`].filter(Boolean).join(' AND ');
+  return `SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,COALESCE(c.reason_code,''),` +
+    `COALESCE(c.resulting_revision,''),COALESCE(ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),''),HEX(COALESCE(${receipt},''))` +
+    (admission ? ',c.payload_hash,s.account_id' : '') +
+    ` FROM persistent_agent_command c${admission ? ' LEFT JOIN persistent_agent_state s ON s.char_id=c.char_id' : accountId !== null ? ' JOIN persistent_agent_state s ON s.char_id=c.char_id' : ''} WHERE ${where}${admission ? ' LIMIT 1' : ''};`;
+}
+
+export function parseCommandViewRows(text) {
+  return String(text ?? '').split(/\r?\n/).filter(Boolean).map((line) => {
+    const c = line.split('\t');
+    return {
+      row: { commandId: c[0], charId: Number(c[1]), action: c[2], expectedRevision: Number(c[3]), status: c[4],
+        reasonCode: c[5] || null, resultingRevision: c[6] ? Number(c[6]) : null, confirmedAt: c[7] ? Number(c[7]) : null },
+      raw: c[8] ? Buffer.from(c[8], 'hex').toString('utf8') : '',
+    };
+  });
+}
+
+// The `command` object of a t:"command" frame (§2.1); HTTP responses use the same object (§2.2). The receipt is the raw
+// result_json (no parser), null outside the whitelist or when it is not a JSON object. The JS omit repeats the SQL one.
+export function buildCommandView(row, rawResultJson, receiptActions = STATIC_RECEIPT_ACTIONS) {
+  const allowed = receiptActions instanceof Set ? receiptActions.has(row.action) : receiptActions.includes(row.action);
+  let receipt = null;
+  if (allowed && rawResultJson) {
+    try { const value = JSON.parse(rawResultJson); if (value && typeof value === 'object' && !Array.isArray(value)) receipt = value; } catch {}
+  }
+  const omit = receipt ? RECEIPT_OMIT_KEYS[row.action] : null;
+  if (omit) for (const key of omit) delete receipt[key];
+  return { commandId: row.commandId, charId: row.charId, action: row.action, status: row.status, reasonCode: row.reasonCode,
+    expectedRevision: row.expectedRevision, resultingRevision: row.resultingRevision, confirmedAt: row.confirmedAt, receipt,
+    ...(omit ? { rx: [...omit] } : {}) };
+}
+
+// Whole line ≤ 4096 bytes and receipt ≤ 3584 bytes; otherwise receipt:null + rt:1 (never a partial receipt).
+export function buildCommandFrame(view, { epoch = null, aid = 0, ts, mt }) {
+  const frame = { type: 'command', v: 1, t: 'command', cid: view.charId, ...(aid ? { aid } : {}), epoch, ts, mt, command: view };
+  if (!view.receipt || (bytes(view.receipt) <= COMMAND_RECEIPT_MAX_BYTES && bytes(frame) <= COMMAND_LINE_MAX_BYTES)) return { frame, truncated: false };
+  const { rx: _omitted, ...rest } = view;
+  return { frame: { ...frame, command: { ...rest, receipt: null }, rt: 1 }, truncated: true };
+}
+
+export function createCommandResultPush({ sql, broker, resultWake = null,
+  conflictError = () => Object.assign(new Error('idempotency_conflict'), { statusCode: 409 }),
+  receiptActions = STATIC_RECEIPT_ACTIONS, clock = Date.now,
+  log = (line) => console.warn(line), ttlMs = COMMAND_PUSH_TTL_MS, perCharacterLimit = 16, globalLimit = 4096,
+  v1WindowMs = 30_000, v1RowLimit = 256, onSettled = null }) {
+  const allowed = new Set(receiptActions);
+  const inflight = new Map(); // charId -> Map(commandId -> { action, since, lastSent: {status, reason} | null })
+  const reads = new Map(); // charId -> { running, again } (V2)
+  let v1 = null; // { running, again } while a V1 read is in flight
+  const reported = new Set();
+  let count = 0;
+  const metrics = { registered: 0, registerRejected: 0, expired: 0, wakes: 0, queries: 0, rows: 0, frames: 0,
+    receiptTruncated: 0, unregisteredReasons: 0, errors: 0 };
+  let rejectLogged = 0, rejectWindowAt = 0;
+  const active = () => (broker.settings?.commandSource ?? 'web') !== 'native';
+  const viewers = (cid) => [...(broker.byCharacter?.get(cid) ?? [])].filter((viewer) => viewer.delta && !viewer.closed);
+  const classify = (row) => commandOutcome(row, { onUnregistered: (reason) => {
+    if (reported.has(reason) || reported.size >= 256) return;
+    reported.add(reason);
+    metrics.unregisteredReasons += 1;
+    log(`COMMAND_REASON_UNREGISTERED ${JSON.stringify({ reasonCode: reason, action: row.action })}`);
+  } });
+
+  function remove(cid, id) {
+    const entries = inflight.get(cid);
+    if (!entries?.delete(id)) return;
+    count -= 1;
+    if (!entries.size) inflight.delete(cid);
+  }
+  // TTL expiry is silent and read-free; it runs only when a character's list is touched (no timer).
+  function prune(cid, now = clock()) {
+    for (const [id, entry] of inflight.get(cid) ?? []) if (now - entry.since >= ttlMs) { remove(cid, id); metrics.expired += 1; }
+    return inflight.get(cid) ?? null;
+  }
+  function register(charId, commandId, action = null) {
+    const cid = Number(charId), id = String(commandId ?? '').toLowerCase();
+    if (!active() || !Number.isSafeInteger(cid) || cid <= 0 || !COMMAND_ID.test(id)) return false;
+    const now = clock(), existing = prune(cid, now)?.get(id);
+    if (existing) { existing.since = now; if (action) existing.action = action; return true; }
+    if (count >= globalLimit) for (const other of [...inflight.keys()]) prune(other, now);
+    if ((inflight.get(cid)?.size ?? 0) >= perCharacterLimit || count >= globalLimit) {
+      metrics.registerRejected += 1;
+      if (now - rejectWindowAt >= ttlMs) { rejectWindowAt = now; rejectLogged = 0; } // the cap renews once per TTL window
+      if (rejectLogged < REGISTER_REJECT_LOG_MAX) { rejectLogged += 1; log(`COMMAND_PUSH_REGISTER_REJECTED ${JSON.stringify({ characterId: cid, perCharacter: inflight.get(cid)?.size ?? 0, total: count })}`); }
+      return false;
+    }
+    if (!inflight.has(cid)) inflight.set(cid, new Map());
+    inflight.get(cid).set(id, { action, since: now, lastSent: null });
+    count += 1;
+    metrics.registered += 1;
+    return true;
+  }
+
+  function publish(row, raw) {
+    const now = clock();
+    const { frame, truncated } = buildCommandFrame(buildCommandView(row, raw, allowed), {
+      epoch: broker.relay?.mirror?.(row.charId)?.epoch ?? null, aid: viewers(row.charId)[0]?.accountId ?? 0, ts: now, mt: row.confirmedAt ?? now });
+    if (truncated) {
+      metrics.receiptTruncated += 1;
+      log(`COMMAND_PUSH_RECEIPT_TRUNCATED ${JSON.stringify({ characterId: row.charId, commandId: row.commandId, action: row.action })}`);
+    }
+    metrics.frames += 1;
+    broker.publish(frame);
+  }
+  function settle(row) {
+    remove(row.charId, row.commandId);
+    broker.clearWake?.(row.charId, row.commandId);
+    // W2 fix16: lets the caller end memory-only bookkeeping for a command that reached a terminal state (never throws into the push).
+    try { onSettled?.(row); } catch {}
+  }
+  function handleRows(text) {
+    for (const { row, raw } of parseCommandViewRows(text)) {
+      const entry = inflight.get(row.charId)?.get(row.commandId);
+      if (!entry) continue; // a V1 row is pushed only to the character that registered it
+      metrics.rows += 1;
+      entry.action = row.action;
+      const quiet = row.status === 'QUEUED' || (row.status === 'ACCEPTED' && row.reasonCode === null);
+      const outcome = classify(row), rank = outcomeRank(outcome);
+      // A stale V1/V2 read may arrive after a newer one: never push a lower-rank state for the same command.
+      if (!quiet && rank >= (entry.rank ?? 0) && (entry.lastSent?.status !== row.status || entry.lastSent?.reason !== row.reasonCode)) {
+        entry.lastSent = { status: row.status, reason: row.reasonCode };
+        entry.rank = rank;
+        publish(row, raw);
+      }
+      if (isTerminalOutcome(outcome)) settle(row);
+    }
+  }
+  async function query(ids, cid = null) {
+    metrics.queries += 1;
+    try { handleRows(await sql(commandViewSql({ ids, charId: cid, receiptActions: allowed }))); }
+    catch (error) {
+      metrics.errors += 1;
+      log(`COMMAND_PUSH_READ_FAILED ${JSON.stringify({ characterId: cid, error: String(error?.message ?? error).slice(0, 200) })}`);
+    }
+  }
+  // One query in flight per character; wakes that arrive meanwhile fold into at most one more.
+  function wakeCharacter(cid) {
+    if (!viewers(cid).length || !prune(cid)) return undefined;
+    const state = reads.get(cid);
+    if (state) { state.again = true; return state.running; }
+    const next = { running: null, again: false };
+    reads.set(cid, next);
+    next.running = (async () => {
+      try {
+        do {
+          next.again = false;
+          const entries = prune(cid);
+          if (!entries || !viewers(cid).length) break;
+          await query([...entries.keys()], cid);
+        } while (next.again);
+      } finally { reads.delete(cid); }
+    })();
+    return next.running;
+  }
+  // PA_RESULT_V1 names no character: the recent in-flight ids of watched characters, newest first, capped.
+  function recentIds() {
+    const now = clock(), picked = [];
+    for (const cid of [...inflight.keys()]) {
+      if (!viewers(cid).length) continue;
+      for (const [id, entry] of prune(cid, now) ?? []) if (now - entry.since <= v1WindowMs) picked.push([entry.since, id]);
+    }
+    return picked.sort((a, b) => b[0] - a[0]).slice(0, v1RowLimit).map(([, id]) => id);
+  }
+  // Same shape as wakeCharacter: the state is published before the async body runs, so a body that finishes
+  // synchronously (no ids, no await) clears its own state instead of leaving a settled promise behind.
+  function wakeAll() {
+    if (v1) { v1.again = true; return v1.running; }
+    const next = { running: null, again: false };
+    v1 = next;
+    next.running = (async () => {
+      try {
+        do {
+          next.again = false;
+          const ids = recentIds();
+          if (!ids.length) break;
+          await query(ids);
+        } while (next.again);
+      } finally { if (v1 === next) v1 = null; }
+    })();
+    return next.running;
+  }
+
+  return {
+    metrics,
+    limits: { ttlMs, perCharacterLimit, globalLimit, v1WindowMs, v1RowLimit },
+    register,
+    unregister: (charId, commandId) => remove(Number(charId), String(commandId).toLowerCase()),
+    has: (charId, commandId) => Boolean(prune(Number(charId))?.has(String(commandId).toLowerCase())),
+    size: () => count,
+    async wake(hint) {
+      metrics.wakes += 1;
+      if (!active()) return;
+      const cid = hint?.characterId == null ? null : Number(hint.characterId);
+      await (cid === null ? wakeAll() : wakeCharacter(cid));
+    },
+    // Internal admission lookup folds owner/hash into the existing view SELECT.
+    // The private columns never enter buildCommandView/frame/browser responses.
+    // Probe by global UUID so a cross-owner collision fails before registration/wake.
+    async readAdmission(account, charId, commandId, expectedHash) {
+      const cid = Number(charId), id = String(commandId).toLowerCase();
+      const alreadyWatching = Boolean(prune(cid)?.has(id));
+      let hinted = false;
+      // Listen before the SELECT without registering an unverified UUID. The
+      // existing receiver holds only this request's hint bit, never a timer.
+      const unlisten = resultWake?.listen(hint => {
+        if (hint?.characterId == null || Number(hint.characterId) === cid) hinted = true;
+      });
+      try {
+        const text = await sql(commandViewSql({ ids: [id], receiptActions: allowed, admission: true }));
+        if (!String(text ?? '').trim()) return null;
+        const columns = String(text).split('\t');
+        const [hit] = parseCommandViewRows(text);
+        if (hit.row.charId !== cid || Number(columns[10]) !== Number(account.accountId) || columns[9] !== expectedHash)
+          throw conflictError();
+        if (isTerminalOutcome(classify(hit.row))) settle(hit.row);
+        else if (!alreadyWatching) {
+          register(cid, id, hit.row.action);
+          // A real hint during first/re-entry lookup owes one targeted read;
+          // ordinary admission still has exactly one SELECT. Existing observers
+          // were already registered before their wake, so do not resurrect one
+          // that settled while this SELECT was returning an older pending row.
+          if (hinted) await wakeCharacter(cid);
+        } else if (inflight.get(cid)?.has(id)) register(cid, id, hit.row.action);
+        return buildCommandView(hit.row, hit.raw, allowed);
+      } finally { unlisten?.(); }
+    },
+    // Browser GET / POST response (§2.2). Registers before the SELECT, so a wake during the read is not lost (§7.2);
+    // a terminal or missing row leaves the list. Caller checks the session's character and the id pattern.
+    async readView(account, charId, commandId) {
+      const cid = Number(charId), id = String(commandId).toLowerCase();
+      register(cid, id);
+      const [hit] = parseCommandViewRows(await sql(commandViewSql({ ids: [id], charId: cid, accountId: Number(account.accountId), receiptActions: allowed })));
+      if (!hit) { remove(cid, id); return null; }
+      const entry = inflight.get(cid)?.get(id);
+      if (entry) entry.action = hit.row.action;
+      if (isTerminalOutcome(classify(hit.row))) settle(hit.row);
+      return buildCommandView(hit.row, hit.raw, allowed);
+    },
+  };
+}

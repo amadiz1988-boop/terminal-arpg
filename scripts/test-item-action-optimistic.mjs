@@ -169,7 +169,7 @@ async function measure(app, label) {
   for (const prop of ['width', 'min-width', 'height', 'padding', 'border', 'background', 'font:'])
     assert.ok(!new RegExp(`^\s*${prop}`, 'm').test(rule.replace(/\/\*[\s\S]*?\*\//g, '')), `skin ${prop} overridden`);
   const html = read('ops/ro-stack/dashboard/index.html');
-  assert.ok(html.indexOf('/item-optimistic.js?v=g201-v1') > 0);
+  assert.ok(html.indexOf('/item-optimistic.js?v=g201-v1-w2-fix5') > 0);
   assert.ok(html.indexOf('/item-optimistic.js') < html.indexOf('/app.js?v='), 'helper loads before app.js');
 }
 

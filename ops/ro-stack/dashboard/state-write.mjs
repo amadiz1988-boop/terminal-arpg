@@ -11,10 +11,14 @@ export function stateWriteOptions(options = {}) {
 // A 409 state_session_taken opens the same takeover dialog as app.js api() when the writer's stream had held the
 // character (the writer decides); the caller still sees the error.
 export async function stateFetch(path, options = {}) {
+  const writer = globalThis.stateWriter, token = writer?.token();
+  const current = () => !options.signal?.aborted && globalThis.stateWriter === writer &&
+    writer?.token() === token && writer?.isCurrent?.() !== false;
   const response = await fetch(path, stateWriteOptions(options));
-  if (response.status === 409 && mutation(options.method)) {
+  if (current() && response.status === 409 && mutation(options.method)) {
     const data = await response.clone?.().json().catch(() => null);
-    if (data?.code === 'state_session_taken') globalThis.stateWriter?.takenOver();
+    // The body may finish after another page/character has installed its writer.
+    if (current() && data?.code === 'state_session_taken') writer?.takenOver();
   }
   return response;
 }

@@ -119,9 +119,9 @@ export function refineSurface(controller){
     if(!active)return;scene.dataset.state=state;
     if(state==='SUBMITTING')startAnimation();
     if(state==='CONFIRMED'&&detail&&Date.now()>=animationUntil)showResult(detail);
-    if(['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION'].includes(state)){
-      notice.textContent=state==='REJECTED'?`精煉遭拒絕：${detail||''}`:state==='UNCERTAIN'?'結果待確認，點此核對原交易；也可關閉後重新開啟。':'等待伺服器確認與資料核對';
-      if(state==='REJECTED')setPhase(selected()?'ready':'wait');
+    if(['REJECTED','UNCERTAIN','CHECKING','RECONCILING','WAITING_CONFIRMATION','CLOSED'].includes(state)){
+      notice.textContent=state==='REJECTED'&&detail==='讀取逾時，請手動重新讀取'?detail:state==='CLOSED'?String(detail||''):state==='CHECKING'?'結果確認中':state==='REJECTED'?`精煉遭拒絕：${/[一-鿿]/.test(String(detail||''))?detail:'請重新選擇後再試'}`:state==='UNCERTAIN'?'結果待確認，點此核對原交易；也可關閉後重新開啟。':'等待伺服器確認與資料核對';
+      if(state==='REJECTED'||state==='CLOSED')setPhase(selected()?'ready':'wait');
     }else notice.textContent=state==='CONFIRMED'?'伺服器已確認精煉結果，背包與 Zeny 資料已核對。':selectionProblem||(!snapshot?.consistent?'等待精煉資料':'');
     paint();
   };
@@ -141,11 +141,12 @@ export function refineSurface(controller){
 export function mountRefine(){
   let scene;
   const controller=new RefineController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
-  registerServiceEntry('REFINE', {preview:true,close:closeSurface, mount:({host,snapshot,isCurrent,pending=false})=>{
+  registerServiceEntry('REFINE', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent,pending=false})=>{
     if(!isCurrent())return;
     controller.snapshot=snapshot;scene=refineSurface(controller);openSurface(scene,host);
     const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);
-      void controller.resume().catch(e=>controller.emit('UNCERTAIN',e.message));};
+      const generation=controller.generation;
+      void controller.resume().catch(e=>{if(generation===controller.generation&&isCurrent())controller.emit('UNCERTAIN',e.message);});};
     if(pending)return activate;activate(snapshot);
   }});
 }
