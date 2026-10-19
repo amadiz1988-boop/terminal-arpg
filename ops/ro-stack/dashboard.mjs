@@ -37,7 +37,7 @@ import { createDashboardDatabase } from './dashboard-db.mjs';
 import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboard-background.mjs';
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
-import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
+import { createServerAgentStatQueue, parseStatPointReceipt, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 import { createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
@@ -291,6 +291,7 @@ import {
   webLatencyTraceEnabled,
 } from './web-latency-trace.mjs';
 import {
+  getRoAssetIndexVersion,
   getRoAssetPublicSnapshot,
   resolveItemAsset,
   resolveMonsterDisplayName,
@@ -475,11 +476,13 @@ const stateSseBroker = new StateSseBroker({
     if (interest) void updateWebPresence({ accountId: viewer.accountId, characterId: viewer.characterId }, viewer.presenceId, interest).catch(() => {});
   },
   relay: createPaNotifyRelayFromEnv(),
+  itemFacts: inventoryItemFacts,
+  itemFactsVersion: getRoAssetIndexVersion,
   settingsProvider: () => stateSseRollout.settings(),
   trace: process.env.STATE_SSE_LATENCY_TRACE === '1',
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
-const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: pushedItemCatalog});
+const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: inventoryItemFacts});
 // G8L-211 W-SETTLE: wait for this character's next Native live push to reach a confirmed revision
 // (event-driven on the relay mirror, ≤3 s, no DB read, no SUB). Callers then read once.
 function awaitLiveRevision(charId, revision, timeoutMs) {
@@ -2610,9 +2613,8 @@ async function readServerAgentReadModel(charId, includeItemIdentity = false) {
 // inventory index + generation (NOT OpenKore binId/itemKey).
 function serverAgentInventoryItems(readModel, jobId = 0) {
   return readModel.inventory.map((row) => {
-    const known = catalogEntry(row.itemId);
-    const resolved = resolveItemAsset(row.itemId);
-    const category = known?.category ?? 'etc';
+    const facts = inventoryItemFacts(row.itemId);
+    const category = facts.category;
     const equipRestriction = equipmentRestriction(
       row.itemId,
       jobId,
@@ -2627,16 +2629,16 @@ function serverAgentInventoryItems(readModel, jobId = 0) {
       amount: row.amount,
       equipped: row.equipMask !== 0,
       equipMask: row.equipMask,
-      equipTarget: Number(resolved?.equipMask ?? row.equipMask),
+      equipTarget: Number(facts.equipTarget ?? row.equipMask),
       itemType: -1,
       weaponType: '',
       identified: row.identified,
       refine: row.refine,
-      slotCount: Number(resolved?.slots ?? known?.slots ?? 0),
-      equipLocations: resolved?.equipLocations ?? known?.equipLocations ?? [],
+      slotCount: facts.slotCount,
+      equipLocations: facts.equipLocations,
       cardIds: row.cardIds,
-      aegisName: known?.aegisName ?? null,
-      name: localizedItemName(row.itemId, known?.name),
+      aegisName: facts.aegisName,
+      name: facts.name,
       category,
       usable: category === 'consumable',
       equippable: category === 'equipment',
@@ -7330,10 +7332,14 @@ function indexedCatalogEntry(itemId) {
 function catalogEntry(itemId) {
   return inventoryCatalog[itemId] ?? equipmentCatalog[itemId] ?? indexedCatalogEntry(itemId);
 }
-// G8L-211 P-EQUIP: catalog class and equip target of a pushed Native slot. No catalog equip mask: nativeSlot falls
-// back to the worn mask, the serverAgentInventoryItems rule.
-function pushedItemCatalog(itemId) {
-  return {category: catalogEntry(itemId)?.category ?? 'etc', equipTarget: resolveItemAsset(itemId)?.equipMask};
+// G8L-211 P-INVHYDRATE: catalog facts of one item id (not job dependent), the one rule for /api/state rows
+// (serverAgentInventoryItems), the push read model and the bag slots of pushed frames (the stream broker adds them, so a
+// full alone draws the bag). No catalog equip mask (undefined): the worn mask stands in (nativeSlot, serverAgentInventoryItems).
+function inventoryItemFacts(itemId) {
+  const known = catalogEntry(itemId), resolved = resolveItemAsset(itemId);
+  return {category: known?.category ?? 'etc', name: localizedItemName(itemId, known?.name), aegisName: known?.aegisName ?? null,
+    equipTarget: resolved?.equipMask, slotCount: Number(resolved?.slots ?? known?.slots ?? 0),
+    equipLocations: resolved?.equipLocations ?? known?.equipLocations ?? []};
 }
 const noviceOnlyEquipmentIds = new Set([1243, 2112, 2352, 2414, 2510, 5055]);
 const noviceEquipmentJobIds = new Set([0, 23, 4190]);
@@ -9158,11 +9164,22 @@ async function savePlayerConfig(account, body) {
 const queueServerAgentStatPoint = createServerAgentStatQueue({
   HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand: readOwnershipCommand,
   sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
-  readConfirmedStatState: async (account, charId, command) => {
-    const output = await sql(`SELECT l.revision,l.str,l.agi,l.vit,l.\`int\`,l.dex,l.luk,l.status_point,ROUND(UNIX_TIMESTAMP(l.updated_at)*1000) FROM persistent_agent_live_character l JOIN persistent_agent_state s ON s.char_id=l.char_id WHERE l.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
-    if (!output || command.resultingRevision == null) return null;
-    const [revision, str, agi, vit, int, dex, luk, statusPoint, updatedAt] = output.split('\t').map(Number);
-    if (!Number.isSafeInteger(revision) || revision < Number(command.resultingRevision)) return null;
+  // G8L-211 P-STAT-0: N-STAT admits a stat point by the stat domain key and leaves revision
+  // unchanged, so resultingRevision no longer says whether the export covers this command. The
+  // CONFIRMED receipt and the export time do: an export written after this confirm (same Native
+  // CURRENT_TIMESTAMP(3); a tie is unknown) whose stat is at least receipt.value includes it. The
+  // time also keeps an older export from before a not yet exported reset out. One PK read joins
+  // the receipt and the export; it runs only after CONFIRMED, never on admission. Old Native
+  // writes no receipt: omit the snapshot (SSE ACKs).
+  readConfirmedStatState: async (account, charId, command, stat) => {
+    if (!baseStats.has(stat) || !commandIdPattern.test(String(command?.commandId ?? ''))) return null;
+    const output = await sql(`SELECT l.str,l.agi,l.vit,l.\`int\`,l.dex,l.luk,l.status_point,ROUND(UNIX_TIMESTAMP(l.updated_at)*1000),IF(OCTET_LENGTH(c.result_json)<=256,HEX(c.result_json),'') FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id JOIN persistent_agent_live_character l ON l.char_id=c.char_id WHERE c.command_id='${escapeSql(command.commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} AND c.action='allocate_stat_point' AND c.command_status='CONFIRMED' AND l.updated_at>c.confirmed_at LIMIT 1;`);
+    if (!output) return null;
+    const fields = output.split('\t');
+    const [str, agi, vit, int, dex, luk, statusPoint, updatedAt] = fields.slice(0, 8).map(Number);
+    const receipt = parseStatPointReceipt(decodeHexText(fields[8]), stat, baseStats);
+    const exported = { str, agi, vit, int, dex, luk }[stat];
+    if (!receipt || !Number.isSafeInteger(exported) || exported < receipt.value) return null;
     return statDomainState(charId, { str, agi, vit, int, dex, luk, statusPoint, updatedAt });
   },
 });

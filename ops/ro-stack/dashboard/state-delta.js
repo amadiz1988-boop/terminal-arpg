@@ -14,20 +14,30 @@
     [16, 'armor'], [32, 'leftHand'], [64, 'shoes'], [128, 'accessoryLeft'],
   ];
   const equipSlotOf = mask => equipSlotBits.find(([bit]) => (Number(mask) & bit) !== 0)?.[1] ?? 'unknown';
-  // catalog: {category, equipTarget} from the item catalog (server only); the browser keeps what /api/state gave.
+  // catalog: item facts {category, name, aegisName, equipTarget, slotCount, equipLocations} (dashboard inventoryItemFacts):
+  // the server read model passes them; a pushed browser slot carries them itself (P-INVHYDRATE, the stream broker adds them).
   // equipTarget is the catalog equip mask, else the worn mask (as serverAgentInventoryItems).
-  function nativeSlot(item, generation, catalog) {
+  function nativeSlot(item, generation, catalog = item.category === undefined ? undefined : item) {
     const equipMask = Number(item.eq ?? 0);
     const out = {...item, inventoryIndex: item.i ?? item.inventoryIndex, itemId: item.id ?? item.itemId,
       amount: item.n ?? item.amount, inventoryGeneration: generation, equipped: equipMask !== 0, equipMask,
       refine: Number(item.rf ?? 0), cardIds: Array.isArray(item.c) ? item.c.map(Number) : []};
     if (catalog) Object.assign(out, {category: catalog.category, equipTarget: Number(catalog.equipTarget ?? equipMask),
-      usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'});
+      usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'},
+      Object.fromEntries(['name', 'aegisName', 'slotCount', 'equipLocations'].filter(key => catalog[key] !== undefined).map(key => [key, catalog[key]])));
     return out;
   }
   // Catalog facts of an item id seen in an /api/state body; a full's d:[] empties the bag, so later slots take them from here.
   const catalogKeys = ['category', 'name', 'aegisName', 'usable', 'equippable', 'mergeable', 'equipTarget', 'slots'];
   const itemCatalog = new Map();
+  // G8L-211 P-INVHYDRATE: item facts pushed as `itemfacts` events (each id once per connection, ahead of the frame using it) = the catalog of a Native slot; capped like the server's record (oldest out).
+  const ITEM_FACTS_CAP = 4096, itemFacts = new Map();
+  function rememberItemFacts(items) {
+    const ids = new Set(items.map(facts => Number(facts?.id)).filter(Number.isFinite));
+    for (const facts of items) if (ids.has(Number(facts?.id)) && typeof facts.category === 'string') { itemFacts.delete(Number(facts.id)); itemFacts.set(Number(facts.id), facts); }
+    for (const id of itemFacts.keys()) { if (itemFacts.size <= ITEM_FACTS_CAP) break; itemFacts.delete(id); }
+    return ids;
+  }
   const nativeSlotKeys = ['i', 'id', 'n', 'eq', 'rf', 'at', 'b', 'c', 'o'];
   const withoutNativeSlot = item => Object.fromEntries(Object.entries(item).filter(([key]) => !nativeSlotKeys.includes(key)));
   // equip:[[pos,nameid,refine],...] -> equipment entries; the bag slot worn at exactly pos lends its identity.
@@ -124,7 +134,7 @@
         itemCatalog.set(Number(item.itemId), Object.fromEntries(catalogKeys.filter(key => item[key] !== undefined).map(key => [key, item[key]])));
       const slots = new Map(full ? [] : old);
       for (const item of f.inv.d) {
-        const slot = nativeSlot(item, f.inv.gen), index = slot.inventoryIndex;
+        const slot = nativeSlot(item, f.inv.gen, itemFacts.get(Number(item.id ?? item.itemId))), index = slot.inventoryIndex;
         if (slot.amount === 0) slots.delete(index);
         else slots.set(index, { ...itemCatalog.get(Number(slot.itemId)), ...(old.get(index)?.itemId === slot.itemId ? withoutNativeSlot(old.get(index)) : {}), ...slot });
       }
@@ -353,6 +363,16 @@
           return 'gone';
         }
         if (type === 'resync') { trusted = false; reconnect(lastId()); return 'resync'; }
+        // Item facts belong to item ids: no seq, no gap. Shown slots lacking them (re-sent after a dropped frame) get them now.
+        if (type === 'itemfacts') {
+          if (!Array.isArray(data.items)) return 'ignored';
+          const ids = rememberItemFacts(data.items), shown = hot?.inventory;
+          const bare = item => ids.has(Number(item.itemId)) && item.category === undefined;
+          if (!shown?.some(bare)) return 'facts';
+          const inventory = shown.map(item => bare(item) ? { ...item, ...nativeSlot(item, item.inventoryGeneration, itemFacts.get(Number(item.itemId))) } : item);
+          const partial = { character: { charId: cid }, derived: { inventory }, inventory, partial: true };
+          remember(partial); apply(partial, { type, seq: last }); return 'facts';
+        }
         if (gone) {
           // Logout: Native closes with the final PHASE (r=RELEASED, resident:false) as the next seq after gone NOT_RESIDENT.
           // It is applied and the character stays offline; anything else waits for the full Native sends once resident.
@@ -414,13 +434,11 @@
     };
   }
   // Resubscribe after an explicit degrade (no Native full): the first reopen is immediate (0..firstMs jitter) only if the connection
-  // stayed up for stableMs, else the backoff goes on where it was (never faster than the 1 s step): doubling base..cap plus 0..50%
-  // jitter, visible tab only; a tab that went to the background starts afresh when it comes back (an immediate try, then 1 s ...).
-  // Retry-After is the floor of the wait (jitter never past capMs). Never polls /api/state. reset() (a full arrived) does not forget
-  // the backoff (G8L-211 P0 F011: a server that answers with a full and closes again must not be retried at the first step forever);
-  // only a connection that stayed up for stableMs does, judged at the next drop, or the player leaving and coming back (hidden()).
-  // The first reset() after a drop (or closed()) is the connection coming back.
-  // createConnectionLock mirrors the immediate-try rule for its attempt count.
+  // stayed up for stableMs, else the backoff goes on where it was (never faster than the 1 s step): doubling base..cap plus 0..50% jitter,
+  // visible tab only; a tab that went to the background starts afresh when it comes back. Retry-After is the floor of the wait (jitter
+  // never past capMs). Never polls /api/state. reset() (a full arrived) does not forget the backoff (G8L-211 P0 F011: a server that
+  // answers with a full and closes again must not be retried at the first step forever); only a connection that stayed up for stableMs
+  // does, judged at the next drop, or hidden(). The first reset() after a drop (or closed()) is the connection coming back.
   function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, firstMs = 100, baseMs = 1000, capMs = 30_000, stableMs = 10_000 }) {
     let attempt = 0, timer = null, paused = false, retryAt = 0, down = false, upAt = -Infinity;
     const arm = () => {
@@ -430,18 +448,12 @@
       const floor = Math.max(0, retryAt - now());
       // The cap applies to the wait including jitter (never above capMs); a Retry-After above the cap still holds.
       const delay = Math.max(Math.min(capMs, Math.round(wait)), floor && Math.max(floor, Math.min(capMs, Math.round(floor * (1 + 0.5 * jitter)))));
-      timer = setTimer(() => {
-        timer = null;
-        if (!isVisible()) { paused = true; return; }
-        reopen();
-      }, delay);
+      timer = setTimer(() => { timer = null; if (!isVisible()) { paused = true; return; } reopen(); }, delay);
       return delay;
     };
     return {
-      // The stream degraded (again): schedule the next reopen, or wait for the tab to become visible.
       start(retryAfterMs = 0) {
-        // The first drop since the connection came back: stable for stableMs -> a fresh immediate try; shorter -> the backoff
-        // goes on (at least the 1 s step).
+        // The first drop since the connection came back: stable for stableMs -> a fresh immediate try; shorter -> the backoff goes on.
         if (!down) { down = true; attempt = now() - upAt >= stableMs ? 0 : Math.max(1, attempt); }
         retryAt = now() + Math.max(0, retryAfterMs);
         clearTimer(timer); timer = null; paused = false;
@@ -449,8 +461,7 @@
         return arm();
       },
       hidden() { attempt = 0; if (timer !== null) { clearTimer(timer); timer = null; paused = true; } },
-      // The page closed (or has not yet opened) its stream itself, as a lock.lost() without start() (service pages): the next
-      // reset() is the connection coming back.
+      // The page closed (or has not yet opened) its stream itself, as a lock.lost() without start() (service pages).
       closed() { down = true; },
       visible() {
         if (!paused) return 0;
@@ -465,11 +476,9 @@
   // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again, with the
   // 1-based reconnect attempt number for the lock text; no full within deadlineMs of the drop -> onTimeout() (login page).
   // `down`/`upAt` mirror createResubscriber, so the count knows whether the try after a drop is the uncounted immediate one.
-  // G8L-211 P0 F012: fulls that keep coming and dropping again never reach the deadline, so an unstable period (from a drop until a
-  // connection stays up for stableMs) also ends after maxDrops drops: the next one takes the same exit (onTimeout, login page).
-  // Counted: the loss of a connection that had come back (a full unlocked it) while the tab is visible. A failed reconnect try is
-  // no new drop (the deadline above ends those), nor is the page closing its own stream while hidden or before its first full.
-  // No timer: judged at each drop.
+  // G8L-211 P0 F012: fulls that keep coming and dropping again never reach the deadline, so an unstable period (a drop until a connection
+  // stays up for stableMs) also ends after maxDrops drops (onTimeout). Counted: losing a connection that had come back (a full unlocked
+  // it) while visible; a failed reconnect try is no new drop. No timer: judged at each drop.
   function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
     let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false;
     const arm = () => {
@@ -481,22 +490,14 @@
       lost() {
         if (expired) return false;
         const failedImmediate = immediate;
-        // The first drop since the connection came back: the next try is immediate only if it had stayed up for stableMs.
-        const stable = !down && now() - upAt >= stableMs;
-        immediate = stable && isVisible();
-        down = true;
+        const stable = !down && now() - upAt >= stableMs; // first drop since it came back: the next try is immediate only if it stayed up
+        immediate = stable && isVisible(); down = true;
         if (stable) drops = 0;
-        if (everUp && !locked && isVisible() && ++drops > maxDrops) {
-          expired = true; clearTimer(timer); timer = null;
-          onTimeout();
-          return false;
-        }
+        if (everUp && !locked && isVisible() && ++drops > maxDrops) { expired = true; clearTimer(timer); timer = null; onTimeout(); return false; }
         // Already locked: a reconnect attempt failed and the next one is being scheduled (attempt number N+1).
         if (locked) {
-          // The try made on returning to the foreground failed: the deadline restarts from this failure.
-          if (probing) { probing = false; if (isVisible()) arm(); }
-          // The immediate first retry after the drop failed (e.g. the Dashboard is restarting): still attempt 1.
-          else if (failedImmediate) return false;
+          if (probing) { probing = false; if (isVisible()) arm(); } // the try on returning to the foreground failed: the deadline restarts
+          else if (failedImmediate) return false; // the immediate first retry after the drop failed (e.g. a restart): still attempt 1
           attempts += 1;
           onChange({ locked, attempts });
           return false;

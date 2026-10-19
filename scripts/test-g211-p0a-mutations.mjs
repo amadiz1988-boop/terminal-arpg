@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SSE = 'ops/ro-stack/state-sse.mjs', DELTA = 'ops/ro-stack/dashboard/state-delta.js', APP = 'ops/ro-stack/dashboard/app.js', PUSH = 'ops/ro-stack/dashboard/service-push.mjs';
-const LIMIT = 'scripts/test-g211-viewer-limit.mjs', CONVERGE = 'scripts/test-g211-reconnect-converge.mjs', STORM = 'scripts/test-g211-full-storm.mjs';
+const LIMIT = 'scripts/test-g211-viewer-limit.mjs', CONVERGE = 'scripts/test-g211-reconnect-converge.mjs', STORM = 'scripts/test-g211-full-storm.mjs', FACTS = 'scripts/test-g211-itemfacts-storm.mjs';
 const MUTANTS = [
   ['m1 over the cap: no close', SSE, `      this.close(viewer);\n      return false;\n    }\n    let accepted;`, `      return false;\n    }\n    let accepted;`, [LIMIT]],
   ['m2 drain re-sends a full again', SSE, `        viewer.stalledAt = null;\n`, `        viewer.stalledAt = null;\n        if (!viewer.closed && this.relay.mirror(viewer.characterId)) this.hotFull(viewer, this.relay.mirror(viewer.characterId), 'drain');\n`, [LIMIT, STORM]],
@@ -36,6 +36,14 @@ const MUTANTS = [
   ['m24 close keeps the socket of a reader waiting for drain', SSE, `    if (viewer.stalledAt !== null) viewer.response.destroy?.();`, ``, [LIMIT]],
   ['m25 wake read skips a waiting viewer without owing it', SSE, `{ if (viewer.stalledAt !== null && !viewer.closed) viewer.dirty = true; continue; }`, `continue;`, [LIMIT]],
   ['m20 stall rule not closing', SSE, `now - viewer.stalledAt >= this.congestedCloseMs`, `now - viewer.stalledAt >= Infinity`, ['scripts/test-state-sse-takeover.mjs', 'scripts/test-g211-sub-storm.mjs']],
+  // Merge with #256 (itemfacts): the sent-set follows the write, never a frame the cap cut off.
+  ['m26 itemfacts never registered as sent', SSE, `    this.facts.commit(viewer);
+`, ``, [FACTS]],
+  ['m27 itemfacts registered before the cap check', SSE, `    const response = viewer.response;
+`, `    this.facts.commit(viewer);
+    const response = viewer.response;
+`, [FACTS]],
+  ['m28 hotFull sends no itemfacts ahead of the full', SSE, `this.write(viewer, this.facts.frames(viewer, position.f) + encodeSseEvent({ event: 'full'`, `this.write(viewer, encodeSseEvent({ event: 'full'`, [FACTS]],
 ];
 const filter = process.argv[2] ?? '';
 const run = (tests) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', ...tests],
