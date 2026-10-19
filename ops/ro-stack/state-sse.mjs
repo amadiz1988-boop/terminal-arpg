@@ -383,8 +383,7 @@ export class StateSseBroker {
     if (!siblings?.size) {
       this.byCharacter.delete(viewer.characterId);
       this.reportedMisses.delete(viewer.characterId);
-      this.safetyPending.delete(viewer.characterId);
-      this.safetySuspect.delete(viewer.characterId);
+      this.safetyPending.delete(viewer.characterId); this.safetySuspect.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
       const wakeState = this.wakeReads.get(viewer.characterId);
       if (wakeState && !wakeState.running) { clearTimeout(wakeState.timer); this.wakeReads.delete(viewer.characterId); }
@@ -398,8 +397,7 @@ export class StateSseBroker {
     this.timer = this.heartbeatTimer = null;
     this.fingerprints.clear();
     this.reportedMisses.clear();
-    this.safetyPending.clear();
-    this.safetySuspect.clear();
+    this.safetyPending.clear(); this.safetySuspect.clear();
   }
 
   // Runs only while at least one stream is connected.
