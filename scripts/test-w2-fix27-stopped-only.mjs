@@ -127,3 +127,13 @@ test('fix27 r6 M-A: the press that follows (after Native settled: IDLE at the ne
     assert.deepEqual(m.queued, ['stop_farm', 'teleport']);
   } finally { m.stop(); }
 });
+
+test('fix27 r6 M-A: the standby character\'s live row trails the state row after the confirmed stop (phase unknown) → stopped_only (was WORLD_MAP_STATUS_SYNCING + 結果未定)', async () => {
+  const m = press({ liveExtra: { revision: 41 } });
+  const { error } = await m.press();
+  try {
+    assert.equal(error?.message, 'MANUAL_TRAVEL_STOPPED_ONLY');
+    assert.equal(error.pressEnded, true); assert.equal(error.pressStoppedOnly, true); assert.ok(!error.pressStopped);
+    assert.deepEqual(m.queued, ['stop_farm']);
+  } finally { m.stop(); }
+});
