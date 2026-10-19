@@ -1,3 +1,7 @@
+## 2026-10-20 06:30:31 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #89 @ 4ff8dbd12fdb86968d45921e149829aa8db9e13c
+
+N-P0b：所有 SUB 只送 base，不重播 combat ring。審查實作正確，測試缺口已補（r1 變異會紅）；12816 全過；Release 建置成功。納入 Native D3 與 R9，尚未部署。
+
 ## 2026-10-20 06:06:50 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #88 MERGED → de33d6e45f32203f3a2491fdeee35d8aed60677e
 
 head 462e9de570ccffb52d4b166d33959f31ce515dd7（--match-head-commit）。
