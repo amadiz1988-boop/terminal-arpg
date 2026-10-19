@@ -117,7 +117,7 @@ async function ammoRegression() {
       currentCharacterLiveSnapshot:async()=>({serverAgentReadModel:true,jobId:24,
         inventory:context.serverAgentInventoryItems({inventory:[row]},24)}),
     });
-    vm.runInContext(catalog[0]+'\n'+['catalogEntry','serverAgentInventoryItems','findInventoryEntry',
+    vm.runInContext(catalog[0]+'\n'+['catalogEntry','inventoryItemFacts','serverAgentInventoryItems','findInventoryEntry',
       'parseOwnershipCommandRow','readOwnershipCommand','ownershipCommandReadback','buildAgentCommandInsertSql','queueOwnershipCommand','queueItemAction']
       .map(actualFunction).join('\n'),context,{timeout:1000});
     const projection = () => context.serverAgentInventoryItems({inventory:[row]},24)[0];

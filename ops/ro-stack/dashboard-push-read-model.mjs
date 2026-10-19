@@ -5,7 +5,7 @@ import './dashboard/state-delta.js';
 import { noteWorldRead } from './command-request-intent.mjs';
 const {nativeSlot, supplyOverlay} = globalThis.StateDelta;
 
-// classify(itemId) -> {category, equipTarget}: catalog facts a Native slot does not carry (P-EQUIP).
+// classify(itemId) -> the item facts (inventoryItemFacts: category, name, aegisName, slotCount, equipLocations, equipTarget) a Native slot does not carry (P-EQUIP).
 export function createPushReadModel({mirror, now = Date.now, classify = () => undefined}) {
   const cold = new Map();
   function accept(event) {

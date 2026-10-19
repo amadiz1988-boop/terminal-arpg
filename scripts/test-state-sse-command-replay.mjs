@@ -50,17 +50,18 @@ test('F9: 塞車中丟掉 command frame，排空後的 full 帶 cr:1 正好一�
   } finally { h.close(); }
 });
 
-test('F9: 塞車但沒有丟 command／service → 排空的 full 不帶 cr；丟了 service frame 也算', async () => {
+test('F9: 塞車但沒有丟任何幀 → 排空後不送 full（也就沒有 cr）；丟了 service frame → 排空的 full 帶 cr', async () => {
   const h = rig();
   try {
     h.transport.emit(full(1));
     h.congest();
     h.response.emit('drain');
-    assert.deepEqual(h.fulls().map((f) => f.cr ?? 0), [0, 0]);
+    // Nothing was dropped (the socket took every frame and only asked to wait): no full at all, so no cr either.
+    assert.deepEqual(h.fulls().map((f) => f.cr ?? 0), [0]);
     h.congest();
     h.broker.publish({type: 'service', v: 1, t: 'service', cid: 7, command: command.command});
     h.response.emit('drain');
-    assert.deepEqual(h.fulls().map((f) => f.cr ?? 0), [0, 0, 1]);
+    assert.deepEqual(h.fulls().map((f) => f.cr ?? 0), [0, 1]);
   } finally { h.close(); }
 });
 

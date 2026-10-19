@@ -124,7 +124,15 @@ and eq/rf/c to equipped/equipMask/refine/cardIds on every slot (eq absent or 0 i
 catalog metadata of an unchanged item id at that index, preserves unchanged slots, and carries gen to
 inventoryGeneration on every retained item. equipTarget is the catalog equip mask, else the worn mask (as `/api/state`). A full with `inv.d` replaces the slot set; one whose `inv` has no `d` keeps it (above). `equip` = `[[pos,nameid,refine],...]` (worn
 items, max 16); `StateDelta.nativeEquipment` turns it into the `/api/state` `equipment` shape (replaces it), taking the
-identity of the bag slot worn at exactly pos. The 補給中 1.5 s minimum is purely a label: the data
+identity of the bag slot worn at exactly pos. Dashboard → browser frames (G8L-211 P-INVHYDRATE): a full or delta stays index information (Native's `i id n eq rf c o`). The
+item facts `category name aegisName equipTarget slotCount equipLocations` (dashboard `inventoryItemFacts`, the `/api/state` row
+rule) travel as `itemfacts` events `{v:1,t:'itemfacts',items:[{id,...facts}]}` (no seq, no id line, each ≤ 6 KB), written in the
+same socket write ahead of the full/delta/replay frame that needs them and only for item ids that connection has not been sent
+(per-connection record capped at 4096, oldest out; registered only once the write was made). No single frame is over 16 KB (the socket
+high-water mark) is added by it: a full is never re-sent by a drain unless frames were really dropped, and then only a bounded number
+of times with backoff (`STATE_SSE_FULL_STORM`, then the connection is released). The browser keeps facts by item id and gives them to
+`nativeSlot` as the catalog of each slot; the relay mirror, replay ring and Native wire stay bare. A full and its bag deltas plus the
+`itemfacts` events alone draw every bag category, like rAthena's inventory list on map entry. The 補給中 1.5 s minimum is purely a label: the data
 of the next state (HP, zeny, ...) is applied immediately.
 
 ### Service hint: GACHA without a snapshot (P-GACHA-PUSH)
@@ -162,6 +170,17 @@ Metrics: transport `pings`, `silenceResets`.
 
 A connection whose socket is gone, whose write throws, or that has not drained for 30 s is closed by the server; the
 character's subscription is released with it (last viewer sends UNSUB immediately). All data/heartbeat/fallback writes share false/drain handling. TCP false means the current command was accepted: subsequent commands wait in a bounded, coalescing queue until drain, or controlled reconnect on overflow.
+
+### Drain recovery (I-60 hotfix, rules 7 and 10)
+`response.write()` returning false only means "the frame was taken, wait for drain" — it is not a loss. A frame is lost only when the
+viewer is congested and `write()` drops it, or when `hotFull` is skipped for a congested viewer; both set `viewer.lost`. On `drain`:
+- nothing lost: no full; only the combat held meanwhile is written (in order, as one gap past its limit, never a Native re-SUB);
+- lost: one full from the mirror (`reason:"drain"`), which clears `lost` (it is the baseline of everything dropped before it);
+- a full that by itself fills the socket buffer again counts `fullOverflows` (reset by any full that fits or any loss-free drain). From the 2nd
+  consecutive overflow with loss the next full waits `fullBackoffMs·2^(n−2)` (250 ms start, 30 s cap, +0–50% jitter; the viewer stays
+  congested meanwhile: writes are dropped and marked lost, no heartbeat, the 30 s close rule still applies), log `STATE_SSE_FULL_STORM cid= overflows= backoffMs=`,
+  `metrics.fullBackoffs`; at the 6th the connection is closed (`metrics.fullStormClosed`, log `... released`) and the page's gated reconnect (rule 10) takes over.
+  With the defaults the wait before release is about 3.8–5.6 s in total. The only timer is the per-viewer backoff (exists only while a viewer is stuck, `unref`, cleared on close); 0 SQL, no API read.
 
 ## Flags
 
@@ -291,7 +310,8 @@ disabled, and open item/card dialogs close. Late renders, patches and deltas do
 not end this wait. Only an accepted, successfully applied Native `full` containing
 `f.inv.d` (including `[]`) or `state.inventory` renders the bag and enables actions.
 A full without inventory can restore the connection lock while the bag remains
-loading. The subscription requests `full=1`; it never fills the bag with a GET.
+loading. The subscription requests `full=1`; it never fills the bag with a GET. The one entry hydrate
+(`/api/state?view=lean` for the entry body's deferred domains) is not held back by this wait; repeated whole reads are.
 During the wait, state reads and item-action calls are blocked at the Web API
 entry; the identity/vitals-only `view=entry` bootstrap remains available.
 The safety net remains log-only; session checks, disconnect deadlines and hidden

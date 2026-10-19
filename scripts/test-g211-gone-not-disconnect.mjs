@@ -523,6 +523,7 @@ test('W3a broker: a congested gone viewer that drains while the hub is down wait
       assert.equal(viewer.gone, true);
       r.write = function (x) { this.writes.push(x); return false; };
       h.broker.write(viewer, ': probe\n\n');
+      h.broker.write(viewer, ': missed while congested\n\n'); // dropped: a drain re-sends the baseline only after a real loss (resumeAfterDrain)
       r.write = function (x) { this.writes.push(x); return true; };
       if (!hubUp) { h.transport.disconnect(); await settle(); }
       const before = r.writes.length;
