@@ -1,3 +1,7 @@
+## 2026-10-19 15:51:55 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #246 @ 6152512594a170258d074919d9bb385c5f8f4f24
+
+W2-B（前端）合進 W2-A。fix10～fix27 每輪 Opus 審查，最後 review27 CLEAN；本機完整 CI 全綠；整合預演 r7：W2 可合併（M-A 3/3、回歸全過、單元 1766/0）。GitHub CI 因帳務不跑，以本機 CI 為準。
+
 ## 2026-10-18 14:57:32 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #84 MERGED → e978fa476411191c99197324be6f4da4c47a564f
 
 head 8d24e2ce08492d07b7ae657c578ddc1f4cd58df8（--match-head-commit）。
