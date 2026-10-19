@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import * as statQueue from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
+import { withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 const { createServerAgentStatQueue, parseStatPointReceipt } = statQueue;
 
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
@@ -460,12 +461,13 @@ test('L3 stat queue rejects a mismatched body character before any command or st
 test('dashboard reader requires the command receipt and a live export covering it, for the exact character', async () => {
   // G8L-211 P-STAT-0: N-STAT leaves revision unchanged, so coverage is the receipt value, not resultingRevision.
   // Full new/old Native coverage: scripts/test-g211-p-stat-0.mjs.
-  const config = between(dashboard, 'const queueServerAgentStatPoint = createServerAgentStatQueue({', '\n// SERVER_AGENT skill');
+  // P-ASYNC-1: the factory call sits behind the exact legacy-edge permit (transparent outside an HTTP scope), so cut from the statement start.
+  const config = between(dashboard, 'const queueServerAgentStatPoint = ', '\n// SERVER_AGENT skill');
   const hex = value => Buffer.from(JSON.stringify(value)).toString('hex');
   const receipt = hex({ stat: 'str', value: 2, points: 98, applied: 1 });
   let row = `1\t1\t1\t1\t1\t1\t100\t1700000000000\t${receipt}`;
   const reader = runInNewContext(`${config}\nqueueServerAgentStatPoint`, {
-    createServerAgentStatQueue: deps => deps.readConfirmedStatState, parseStatPointReceipt,
+    createServerAgentStatQueue: deps => deps.readConfirmedStatState, parseStatPointReceipt, withLegacyHandlerNativeWaitPermit,
     HttpError, baseStats: new Set(keys), commandIdPattern: /./,
     withStatCommandLock() {}, getOwnershipCommand() {}, readOwnershipCommand() {}, readAgentStateRow() {},
     queueOwnershipCommand() {}, waitForResetCommand() {},

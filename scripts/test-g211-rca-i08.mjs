@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {createControllerStatus, W1_ACTION} from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const start = source.indexOf('async function queueCanaryAutomation(');
@@ -35,6 +36,7 @@ test('I-08 both non-idle work and idle historical ACTIVE session retain their or
 
 test('I-08 rejected automation carries the very same controller without another read or enqueue', async () => {
   const queue = runInNewContext(`${queueSource}; queueCanaryAutomation`, {
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // the real guard API (transparent outside an HTTP scope)
     HttpError, W1_ACTION, farmOperations: {owns: () => true},
     queueOwnershipCommand() {assert.fail('blocked work must not enqueue');},
   });
