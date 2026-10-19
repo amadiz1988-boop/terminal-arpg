@@ -21,6 +21,7 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { freemem } from 'node:os';
 import { isAccept, payloadHash as fixtureHash } from './lib/command-accept-fixture.mjs';
+import { commandViewSql, parseCommandViewRows } from '../ops/ro-stack/command-result-push.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Memory guard (COMMON-RULES): below 6.4 GiB free, stop; the finally block still cleans up the schema this run owns.
@@ -67,24 +68,21 @@ const ROLLBACK = read('ops/ro-stack/sql/rollback/018-persistent-agent-command-se
 const REFERENCE = read('ops/ro-stack/sql/reference/production-project-schema-20260929.sql');
 const INDEX_017 = read('ops/ro-stack/sql/017-persistent-agent-command-queued-index.sql');
 
-// The accept statement, the payload hash and the replay authorization SELECT exactly as dashboard.mjs has them.
+// The accept statement and the payload hash exactly as dashboard.mjs has them; the replay read is W2's admission SELECT.
 const source = read('ops/ro-stack/dashboard.mjs').replaceAll('\r\n', '\n');
 const slice = (start, end) => { const a = source.indexOf(start), b = source.indexOf(end, a + 1); if (a < 0 || b < 0) throw Error('SOURCE ' + start); return source.slice(a, b); };
 const web = runInNewContext([
   slice('function escapeSql(', '\nasync function executeSql('),
   slice('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand('),
-  '({ buildAgentCommandAcceptSql, agentCommandPayloadHash })',
+  '({ buildAgentCommandInsertSql, agentCommandPayloadHash })',
 ].join('\n'), { isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS: new Set(['chat_message']), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash });
-const replayTemplate = /sql\(\s*`(SELECT c\.command_id,c\.char_id[^`]*)`/.exec(source)?.[1];
-if (!replayTemplate) throw Error('SOURCE getOwnershipCommand SELECT');
-// getOwnershipCommand's authorization SELECT for a duplicate command id.
-const replaySql = (commandId, charId, accountId) => replayTemplate
-  .replaceAll('${escapeSql(commandId)}', commandId).replaceAll('${charId}', String(charId)).replaceAll('${Number(account.accountId)}', String(accountId));
-if (/\$\{/.test(replaySql('x', 1, 1))) throw Error('SOURCE replay template changed');
+// G8L-211 W2/P-ASYNC-Q: a duplicate id (ROW_COUNT 0) pays one admission read (command-result-push readAdmission): the
+// view row plus payload_hash and the owner's account id; the caller refuses a foreign character, account or hash.
+const replaySql = (commandId) => commandViewSql({ ids: [commandId], admission: true });
 
 if (dryRun) {
   console.log(JSON.stringify({ dry_run: true, schema, user: testUser, setup: setupStatements('***'), cleanup: cleanupStatements,
-    refuse_if_exists: true, accept_sample: web.buildAgentCommandAcceptSql('00000000-0000-4000-8000-000000000000', cid(1), 'equip_item', '{}', web.agentCommandPayloadHash('equip_item', cid(1), 7, '{}'), 7), replay_sql: replaySql('00000000-0000-4000-8000-000000000000', cid(1), ACCOUNT + 1), rows: total, cid_min: cid(0), cid_max: Math.max(NO_STATE_CID, cid(1999)),
+    refuse_if_exists: true, accept_sample: web.buildAgentCommandInsertSql('00000000-0000-4000-8000-000000000000', cid(1), 'equip_item', '{}', web.agentCommandPayloadHash('equip_item', cid(1), 7, '{}'), 7), replay_sql: replaySql('00000000-0000-4000-8000-000000000000'), rows: total, cid_min: cid(0), cid_max: Math.max(NO_STATE_CID, cid(1999)),
     cids: [cid(0), cid(1), cid(2), cid(3), cid(10), cid(1999), NO_STATE_CID] }));
   process.exit(0);
 }
@@ -93,9 +91,11 @@ const { default: mysql } = await import('mysql2/promise');
 
 // ---- admin (root) access; only used for this run's own names ----
 function adminSql(sql) {
-  const r = spawnSync(join(MARIADB_BIN, 'mariadb.exe'), ['--protocol=TCP', '--host=127.0.0.1', `--port=${port}`, '--user=root', '--skip-ssl', '--batch', '--skip-column-names'],
-    { input: sql, encoding: 'utf8', windowsHide: true, env: { ...process.env, MYSQL_PWD: '' } });
-  if (r.status !== 0) throw new Error('ADMIN_SQL_FAILED: ' + (r.stderr ?? r.error?.message ?? '').trim().split(/\r?\n/)[0]);
+  // --no-defaults first: no my.ini / .my.cnf. Bounded: a DROP waiting on a metadata lock gives up (lock_wait_timeout) and
+  // the client process is killed after 120 s (run2 migration review M1/M3).
+  const r = spawnSync(join(MARIADB_BIN, 'mariadb.exe'), ['--no-defaults', '--protocol=TCP', '--host=127.0.0.1', `--port=${port}`, '--user=root', '--skip-ssl', '--batch', '--skip-column-names'],
+    { input: 'SET SESSION lock_wait_timeout=30;\n' + sql, encoding: 'utf8', windowsHide: true, timeout: 120000, env: { ...process.env, MYSQL_PWD: '' } });
+  if (r.status !== 0) throw new Error('ADMIN_SQL_FAILED: ' + (r.error?.message ?? r.stderr ?? '').trim().split(/\r?\n/)[0]);
   return (r.stdout ?? '').trim();
 }
 const owned = { schema: false, user: false };
@@ -108,10 +108,16 @@ function cleanup() {
   if (owned.schema) {
     let token = null;
     try { token = adminSql(`SELECT token FROM \`${schema}\`._g211_run_owner;`); } catch { /* marker unreadable */ }
-    if (token === runToken) { adminSql(cleanupStatements[0] + ';'); console.log('CLEANUP dropped schema ' + schema); }
-    else console.log('CLEANUP LEFT schema ' + schema + ' (ownership marker missing or not this run\'s); remove it by hand if it is yours');
+    if (token === runToken) {
+      try { adminSql(cleanupStatements[0] + ';'); console.log('CLEANUP dropped schema ' + schema); }
+      catch (e) { console.log('CLEANUP FAILED schema ' + schema + ': ' + e.message + ' (remove it by hand: ' + cleanupStatements[0] + ')'); }
+    } else console.log('CLEANUP LEFT schema ' + schema + ' (ownership marker missing or not this run\'s); remove it by hand if it is yours');
   }
-  if (owned.user) { adminSql(cleanupStatements[1] + ';'); console.log('CLEANUP dropped user ' + testUser); }
+  // Attempted even when the schema drop failed (review L4).
+  if (owned.user) {
+    try { adminSql(cleanupStatements[1] + ';'); console.log('CLEANUP dropped user ' + testUser); }
+    catch (e) { console.log('CLEANUP FAILED user ' + testUser + ': ' + e.message + ' (remove it by hand: ' + cleanupStatements[1] + ')'); }
+  }
 }
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => { try { cleanup(); } finally { process.exit(130); } });
 
@@ -119,6 +125,8 @@ const conn = async () => {
   const c = await mysql.createConnection({ host: '127.0.0.1', port, user: testUser, password: testPassword, database: schema,
     multipleStatements: true, connectTimeout: 10000, rowsAsArray: true, dateStrings: true, supportBigNumbers: true, bigNumberStrings: true });
   open.add(c);
+  // Bounded session: a metadata-lock wait gives up after 60 s and no statement runs longer than 900 s (review M1).
+  await c.query('SET SESSION lock_wait_timeout=60, max_statement_time=900');
   return c;
 };
 const applyScript = join(root, 'ops/ro-stack/apply-command-seq.mjs');
@@ -145,17 +153,21 @@ const indexes = async (c) => (await c.query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_
 // One accept call, the way dashboard.mjs sends it: numeric mirror revision + hash computed by the caller, scalar ROW_COUNT back.
 async function accept(c, commandId, charId, action, payload, revision) {
   const hash = web.agentCommandPayloadHash(action, charId, revision, payload);
-  const statement = web.buildAgentCommandAcceptSql(commandId, charId, action, payload, hash, revision);
+  const statement = web.buildAgentCommandInsertSql(commandId, charId, action, payload, hash, revision);
   const [results] = await c.query(statement);
   const sets = results.filter(Array.isArray);
   return { statement, hash, parts: results.length, sets: sets.length, scalar: sets.length === 1 && sets[0].length === 1 ? String(sets[0][0][0]).trim() : null };
 }
-// The authorized replay SELECT -> parsed row or null.
+// The W2 admission read -> parsed row, or null when there is no row or it belongs to another character or account
+// (readAdmission then answers 409 idempotency_conflict and hands the caller nothing).
 async function replay(c, commandId, charId, accountId) {
-  const [rows] = await c.query(replaySql(commandId, charId, accountId));
+  const [rows] = await c.query(replaySql(commandId));
   if (!rows.length) return null;
-  const [command_id, char_id, action, expected_revision, status, , , , , payload_hash] = rows[0].map((v) => (v === null ? '' : String(v)));
-  return { command_id, char_id, action, expected_revision, status, payload_hash };
+  const columns = rows[0].map((v) => (v === null ? '' : String(v)));
+  const [hit] = parseCommandViewRows(columns.join('\t'));
+  if (hit.row.charId !== Number(charId) || Number(columns[10]) !== Number(accountId) || columns[10] === '') return null;
+  return { command_id: hit.row.commandId, char_id: String(hit.row.charId), action: hit.row.action,
+    expected_revision: String(hit.row.expectedRevision), status: hit.row.status, payload_hash: columns[9] };
 }
 
 async function setup() {
@@ -267,7 +279,7 @@ async function sendOrder(c) {
 }
 
 // The accept contract of dashboard.mjs: one INSERT IGNORE + SELECT ROW_COUNT() whose only output is 0 or 1; the row of a
-// duplicate id comes from ONE separate authorized SELECT (getOwnershipCommand), which also returns payload_hash.
+// duplicate id comes from ONE separate admission SELECT (W2 readAdmission), which also returns payload_hash and the owner.
 async function acceptContract(c) {
   const id = randomUUID(), charId = cid(3), accountId = ACCOUNT + 3, payload = '{"itemId":2301,"inventoryIndex":3,"inventoryGeneration":9}';
   const [[[revision]]] = await c.query(`SELECT revision FROM persistent_agent_state WHERE char_id=${charId}`);
@@ -304,14 +316,18 @@ async function acceptContract(c) {
 // Part B: the real apply tool.
 async function toolPart(c) {
   const bin = (extra) => extra;
+  memGuard('tool status');
   const st = await runApply(bin(['--action', 'status']), 30000);
   check(st.code === 0 && /"complete":true/.test(st.out), 'tool status: complete shape reported (columns with type/null/default, AUTO_INCREMENT, both keys)', `exit=${st.code}`);
+  memGuard('drop queued key DDL');
   await c.query('ALTER TABLE persistent_agent_command DROP KEY ix_agent_command_queued_seq');
   const broken = await runApply(['--action', 'status'], 30000);
   check(broken.code === 1 && /"ix_agent_command_queued_seq":false/.test(broken.out) && /"complete":false/.test(broken.out), 'tool status: a missing key is reported as not complete (exit 1)', `exit=${broken.code}`);
+  memGuard('add queued key DDL');
   await c.query('ALTER TABLE persistent_agent_command ADD KEY ix_agent_command_queued_seq (command_status, command_seq)');
   const probe = cid(10);
   await c.query(`UPDATE persistent_agent_state SET control_authority='FREE_AGENT' WHERE char_id=${probe}`);
+  memGuard('tool rollback (refused)');
   const keep = await runApply(['--action', 'rollback', '--execute', 'true'], 60000);
   const [[[stillThere]]] = await c.query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND COLUMN_NAME='control_authority'");
   check(keep.code === 2 && /REFUSED_STATE_COLUMNS_IN_USE/.test(keep.out) && Number(stillThere) === 1, 'tool guard: rollback refused while a state row holds FREE_AGENT; columns kept');
@@ -319,12 +335,14 @@ async function toolPart(c) {
   const keep2 = await runApply(['--action', 'rollback', '--execute', 'true'], 60000);
   check(keep2.code === 2 && /REFUSED_STATE_COLUMNS_IN_USE/.test(keep2.out), 'tool guard: rollback refused while supply_config_revision is non-zero');
   await c.query(`UPDATE persistent_agent_state SET supply_config_revision=0 WHERE char_id=${probe}`);
+  memGuard('tool rollback');
   const rb = await runApply(['--action', 'rollback', '--execute', 'true'], 120000);
   check(rb.code === 0 && /"ok":true/.test(rb.out) && /"absent":true/.test(rb.out), 'tool: rollback through the script works once state columns are default (shape absent)', `exit=${rb.code}`);
 
   // 018 is absent again: put a few commands back to QUEUED. The tool must refuse to apply (even as a dry run), nothing changes.
   await c.query("UPDATE persistent_agent_command SET command_status='QUEUED', accepted_at=NULL, confirmed_at=NULL WHERE command_status='CONFIRMED' ORDER BY requested_at DESC LIMIT 3");
   const refusedDry = await runApply(['--action', 'apply'], 60000);
+  memGuard('tool apply (refused)');
   const refusedQ = await runApply(['--action', 'apply', '--execute', 'true'], 60000);
   check(refusedDry.code === 2 && /REFUSED_QUEUED_ROWS/.test(refusedDry.out), 'tool guard: apply refused (also as a dry run) while commands are QUEUED', `exit=${refusedDry.code}`);
   check(refusedQ.code === 2 && /REFUSED_QUEUED_ROWS/.test(refusedQ.out) && /"command_seq":false/.test(refusedQ.out) && !(await columns(c, 'persistent_agent_command')).some((x) => x.startsWith('command_seq')),

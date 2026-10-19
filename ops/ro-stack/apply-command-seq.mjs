@@ -99,9 +99,13 @@ function main() {
   const fail = (e) => { console.error(e.message); process.exit(e.refusal ? 2 : 4); };
   let cfg;
   try { cfg = parseArgs(process.argv.slice(2), process.env); } catch (e) { fail(e); }
-  const base = ['--protocol=TCP', '--host=' + cfg.host, '--port=' + cfg.port, '--user=' + cfg.user, '--skip-ssl', '--batch', '--skip-column-names', cfg.database];
+  // --no-defaults first: the client reads no my.ini / .my.cnf, only these arguments and MYSQL_PWD.
+  const base = ['--no-defaults', '--protocol=TCP', '--host=' + cfg.host, '--port=' + cfg.port, '--user=' + cfg.user, '--skip-ssl', '--batch', '--skip-column-names', cfg.database];
+  // Every statement, reads included, runs after the session lock-wait bound, so a pending DDL elsewhere cannot hold even a
+  // COUNT(*) for the server default (86400 s); the client process itself is killed after the bound plus 120 s.
   const run = (sql) => {
-    const r = spawnSync(join(cfg.bin, 'mariadb.exe'), base, { input: sql, encoding: 'utf8', windowsHide: true, env: { ...process.env, MYSQL_PWD: cfg.password } });
+    const r = spawnSync(join(cfg.bin, 'mariadb.exe'), base, { input: `SET SESSION lock_wait_timeout=${cfg.lockWait};\n` + sql, encoding: 'utf8', windowsHide: true,
+      timeout: (cfg.lockWait + 120) * 1000, env: { ...process.env, MYSQL_PWD: cfg.password } });
     if (r.status !== 0) {
       const lines = (r.stderr ?? '').trim().split(/\r?\n/);
       const first = r.error?.message ?? lines.find((l) => l.startsWith('ERROR')) ?? lines[0];
@@ -122,7 +126,7 @@ function main() {
     if (!cfg.execute) { console.log('DRY_RUN (add --execute true to run)\n' + sql.trim()); process.exit(0); }
     const t0 = process.hrtime.bigint();
     try {
-      run(`SET SESSION lock_wait_timeout=${cfg.lockWait};\n` + sql);
+      run(sql);
     } catch (e) {
       const ms = Math.round(Number(process.hrtime.bigint() - t0) / 1e6);
       if (!e.lockTimeout) throw e;

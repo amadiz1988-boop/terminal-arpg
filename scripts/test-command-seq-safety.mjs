@@ -113,7 +113,7 @@ const migPath = join(root, 'scripts/test-command-seq-migration.mjs');
 const mig = readFileSync(migPath, 'utf8');
 const migCode = mig.replace(/^\s*\/\/.*$/gm, '');
 check(!/buildAgentCommandInsertSql\([^;]*STATE_REVISION/.test(migCode) && /buildAgentCommandInsertSql/.test(migCode), 'fixture: uses dashboard.mjs buildAgentCommandInsertSql and never passes the STATE_REVISION Symbol into it (numeric mirror revision + hash)');
-check(/'--no-defaults', '--protocol=TCP'/.test(migCode) && /spawnSync\(join\(MARIADB_BIN, 'mariadb\.exe'\), \[[^\]]*\], *\{[^}]*timeout: /.test(migCode), 'fixture: the root mariadb client reads no option file and has a timeout');
+check(/'--no-defaults', '--protocol=TCP'/.test(migCode) && /spawnSync\(join\(MARIADB_BIN, 'mariadb\.exe'\), \[[^\]]*\],\s*\{[^}]*timeout: /.test(migCode), 'fixture: the root mariadb client reads no option file and has a timeout');
 check(/lock_wait_timeout=\d+[^\n]*max_statement_time=\d+/.test(migCode), 'fixture: every test connection bounds lock waits and statement time');
 check((migCode.match(/try \{ adminSql\(cleanupStatements\[\d\]/g) ?? []).length === 2, 'fixture: DROP DATABASE and DROP USER are attempted independently');
 check(!/\b150\d{3}\b/.test(migCode), 'fixture: no 150xxx character id (150069 / 150075 are off limits)');
