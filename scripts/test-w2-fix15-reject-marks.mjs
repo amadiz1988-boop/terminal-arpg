@@ -18,6 +18,7 @@ import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-ope
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { normalizeGachaIntent, prepareGachaIntent, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
 import { createLiveStatusView, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -35,7 +36,7 @@ function edge() {
   const publicErrorMessage = runInNewContext(section('function publicErrorMessage(', '\nfunction ') + '\npublicErrorMessage', { Error });
   const refusalCodes = runInNewContext(section('const PLAYER_REFUSAL_CODES = ', '// The code is the message') + '\nPLAYER_REFUSAL_CODES');
   const playerRefusalCode = runInNewContext(section('function playerRefusalCode(', '// END PLAYER_REFUSAL_CODES') + '\nplayerRefusalCode', { String, PLAYER_REFUSAL_CODES: refusalCodes });
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     HttpError, httpErrorStatus, codedErrorBody, publicErrorMessage, playerRefusalCode,
     console: { error() {} }, Buffer, performance, addWebLatencyDuration() {}, securityHeaders: {}, JSON,
     queueFullResponse: () => null, requestMetricUrl: new URL('http://x/api/automation'), request: { method: 'POST' },
@@ -62,7 +63,7 @@ function edge() {
 
 // ---- 1. hunt (開始掛機): task_already_active and the other blockers of a start -------------------------------------
 function canary(overrides = {}) {
-  const context = { HttpError, W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' }, farmOperations: { owns: () => true },
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, HttpError, W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' }, farmOperations: { owns: () => true },
     farmMapEligibility: () => ({ map: { name: 'm' }, farmable: true, farmSelectionAvailable: true }),
     teleportRequestId: (value) => value, queuePlayerWorldMapTeleport: async () => { throw new Error('unexpected relocation'); },
     String, Number, ...overrides };
@@ -119,7 +120,7 @@ test('hunt: on a marked resend the same refusal is settled by the durable lookup
 // ---- 2. rainbow bridge: the refusals of queuePlayerWorldMapTeleport (cooldown, zeny, level, ...) -------------------
 function teleport(overrides = {}) {
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true, landing: { x: 1, y: 2 }, name: 'f' };
-  const context = { HttpError, farmOperations: { owns: () => true, replaceCurrent() {} }, teleportStepCommandId,
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, HttpError, farmOperations: { owns: () => true, replaceCurrent() {} }, teleportStepCommandId,
     releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     nativeSupplyPolicyCommandEnabled: false, playerWorldMapAvailability: async () => ({ maps: [], towns: [] }),
@@ -176,7 +177,7 @@ function manual({ stepCommand = () => null, teleportThrows = null, controller = 
   const store = new Map(), cleared = [];
   const pendingRelocations = new Map(), relocationRequests = new Set();
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true };
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests,
     deferredFarmResume: new Map(), manualRainbowAdmissions: new Map(), farmOperations: createFarmOperationLifecycle(),
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
@@ -252,7 +253,7 @@ test('manual press: the refusals decided before the intent marker exists are cla
 
 // ---- 4. generic ownership command (Kafra, merchant, refine, card synthesis, job change, service entry, auction) -----------
 function ownership(overrides = {}) {
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     HttpError, farmOperations: { assertCurrent() {} }, serviceEntryAdmission: {}, runtimeMode: 'production',
     ownershipActions: new Set(['service_storage_deposit', 'service_shop_buy', 'service_refine_item', 'service_card_synthesis', 'service_job_change', 'bogus']),
     rolloutGatedActions: new Set(), commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
@@ -316,7 +317,7 @@ test('a refusal that follows a write of the same request is not claimed (rollout
 
 // ---- 5. service entry ----------------------------------------------------------------------------------------------
 function entry(overrides = {}) {
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     HttpError, farmOperations: { assertCurrent() {} }, serviceEntryPayload: () => ({}), activeRequestIntent: () => null, createHash,
     serviceEntryAdmission: { run: async (_key, operation) => operation() }, ENTRY_COOLDOWN_MS: 750, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     escapeSql: (value) => value, sql: async () => '', getOwnershipStatus: async () => ({ owner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentEnabled: true, revision: 9 }),

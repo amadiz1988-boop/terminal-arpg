@@ -92,7 +92,7 @@ function townHarness({ mapId = TOWN, phase = 'SUPPLY', supplyPhase, frames = sup
   return { run, log };
 }
 // ---- server: queueCharacterReset (POST /api/character-reset calls it with no read before) ----
-const RESET_DEPS = ['getOwnershipCommand', 'readCharacterControllerStatus', 'readCharacterResetCooldowns', 'readAgentStateRow',
+const RESET_DEPS = ['getOwnershipCommand', 'readOwnershipCommand', 'readCharacterControllerStatus', 'readCharacterResetCooldowns', 'readAgentStateRow',
   'queueOwnershipCommand', 'waitForResetCommand'];
 function resetHarness({ phase = 'SUPPLY', supplyPhase, frames = supplyFrames(phase, supplyPhase), mode = 'AUTO_FARM' } = {}) {
   const log = [], commands = [];
@@ -103,6 +103,7 @@ function resetHarness({ phase = 'SUPPLY', supplyPhase, frames = supplyFrames(pha
     withStatCommandLock: async (_id, work) => { locked++; return work(); },
     ...recorders(RESET_DEPS, log, {
       getOwnershipCommand: () => { throw new HttpError(404, 'command_not_found'); },
+      readOwnershipCommand: () => { throw new HttpError(404, 'command_not_found'); }, // main (W2) reads commands through readOwnershipCommand
       readCharacterControllerStatus: { available: true, controller: 'SERVER_AGENT', agentMode: mode, revision: 8 },
       readCharacterResetCooldowns: { stat: { available: true }, skill: { available: true } },
       readAgentStateRow: () => ({ agentMode: commands.length ? 'PERSISTENT_IDLE' : mode, revision: 8 + commands.length }),
@@ -198,19 +199,23 @@ function element() {
 function appHarness(state) {
   const elements = new Map(), calls = [], notices = [];
   const $ = selector => { if (!elements.has(selector)) elements.set(selector, element()); return elements.get(selector); };
-  const context = vm.createContext({ $, Number, Boolean, String, crypto: { randomUUID: () => 'u1' },
+  const context = vm.createContext({ $, Number, Boolean, String, AbortController, crypto: { randomUUID: () => 'u1' },
     SupplyTravelGuard: guard, lastState: state, document: { activeElement: null },
     farmMapAvailabilityData: { towns: [{ map: TOWN, name: '普隆德拉', buttonState: 'AVAILABLE' }, { map: HUB, name: '世界樹', buttonState: 'AVAILABLE' }] },
     worldMapTravelPresentation: { state: 'MAP_PORTAL_OPEN', beginSubmission: () => true, preflightAccepted() {}, preflightRejected() {},
       failed: () => false, authoritativeArrival() {} },
-    worldMapTravelLifetime: { signal: { aborted: false } }, worldMapCooldownTimer: null, clearInterval() {},
+    worldMapTravelLifetime: new AbortController(), worldMapCooldownTimer: null, clearInterval() {},
     prepareWorldMapTravelFilm() {}, showWorldMapNotice: message => notices.push(message), farmTargetBlockedMessage: message => message,
     waitForWorldMapAuthority: async () => ({ player: { currentMap: TOWN }, towns: [] }), refresh: async () => {},
     api: async (url, init) => { calls.push([url, JSON.parse(init.body)]); return { command: { commandId: 'c', status: 'QUEUED' } }; },
     characterResetBusy: false, characterResetPending: null, characterResetDialogResolve: null, characterResetCharId: 2,
     characterResetPendingCommandId: null, resetRemainingSeconds: () => 0, confirmCharacterReset: async () => true,
     renderCharacterResetState() {}, applyCharacterResetInfo() {}, StateDelta: { commands: { wait: () => new Promise(() => {}) } },
+    // W2 command lifecycle around the reset press (main): the press is observed by the page-wide command scope; here it ends at once.
+    itemCommandObservers: new Map(), appCommandScope: () => ({ isCurrent: () => true, signal: undefined }),
+    waitAppCommandAcrossPages: async () => null, deliverAppCommand() {}, rejectAppCommand: () => false,
   });
+  vm.runInContext(read('../ops/ro-stack/dashboard/command-tracking.js'), context); // the real page-wide command scope helper (main W2)
   vm.runInContext(`${fn('supplyTravelRefused', app)}\n${fn('selectTownWorldMap', app)}\n${fn('submitCharacterReset', app)}`, context);
   return { context, calls, notices, $ };
 }

@@ -11,6 +11,7 @@ import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
 import { createCommandReplay } from '../ops/ro-stack/command-replay.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 // Loaded dynamically so a missing module is a behavioural FAIL per case, not a crash of the whole file.
 const mark = await import('../ops/ro-stack/command-admission-mark.mjs').catch(() => ({}));
@@ -291,6 +292,7 @@ test('M6: the same automation start reaching two processes queues one teleport a
     let serial = 0; const pendingRelocations = new Map();
     const farmOperations = createFarmOperationLifecycle();
     const context = {
+      assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
       HttpError, W1_ACTION, buildW1CommandPayload, teleportRequestId, teleportStepCommandId, farmOperations, pendingRelocations,
       relocationRequests: new Set(), deferredFarmResume: new Map(), randomUUID: () => `${tag}${++serial}-random`,
       SERVER_AGENT_OWNER: 'SERVER_AGENT', nativeSupplyPolicyCommandEnabled: false,

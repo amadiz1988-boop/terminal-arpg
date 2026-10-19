@@ -618,11 +618,22 @@ test('allowlist metadata remains a subset of the original pinned 54 rows, never 
     '38f36b4a63044331a563ad02185da9c4822a155bab65fa06046841465239a2b9');
   const remaining = new Map();
   for (const hash of ORIGINAL_ALLOWLIST_HASHES) remaining.set(hash, (remaining.get(hash) ?? 0) + 1);
-  for (const row of allowlist().entries) {
+  for (const row of allowlist().entries.filter(entry => entry.exceptionId === undefined)) {
     const hash = sha256(JSON.stringify([row.site, row.removeIn, row.why]));
     assert.ok((remaining.get(hash) ?? 0) > 0, `not an original row: ${row.site} ${row.removeIn} ${row.why}`);
     remaining.set(hash, remaining.get(hash) - 1);
   }
+});
+
+// The only rows that may exist besides the original ones are dated exceptions the control owner approved (DECISIONS.md), each pinned by
+// site + batch + I number + deadline: I-59 (2026-10-19, queueManualRainbowIntentPrepared awaitLiveRevision, until 2026-11-15).
+const APPROVED_EXCEPTIONS = Object.freeze([
+  sha256(JSON.stringify([`${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`, 'P-ASYNC-Q', 'I-59', '2026-11-15'])),
+]);
+test('dated exceptions are exactly the approved ones (site, batch, I number, deadline); nothing else is added', () => {
+  const rows = allowlist().entries.filter(entry => entry.exceptionId !== undefined);
+  assert.deepEqual(rows.map(row => sha256(JSON.stringify([row.site, row.removeIn, row.exceptionId, row.deadline]))).sort(), [...APPROVED_EXCEPTIONS].sort());
+  assert.deepEqual(allowlist().entries.filter(entry => entry.removeIn === 'P-ASYNC-Q').map(row => row.exceptionId), ['I-59'], 'P-ASYNC-Q holds only dated exceptions');
 });
 
 test('allowlist only shrinks: position migration is allowed, site/removal batch/reason migration is not', () => {
@@ -634,7 +645,7 @@ test('allowlist only shrinks: position migration is allowed, site/removal batch/
   for (const changed of [{ site: `${original.site}-new` }, { removeIn: 'P-STAT' }, { why: 'new exemption' }]) {
     assert.equal(checkWith(analysis, { positionFormat: guard.POSITION_FORMAT, entries: [{ ...migrated, ...changed }] }, { base }).loosened.length, 1);
   }
-  assert.ok(allowlist().entries.length <= 54, 'the original 54 exceptions cannot grow');
+  assert.ok(allowlist().entries.filter(entry => entry.exceptionId === undefined).length <= 54, 'the original 54 exceptions cannot grow');
 });
 
 // ---- the allowlist ----
