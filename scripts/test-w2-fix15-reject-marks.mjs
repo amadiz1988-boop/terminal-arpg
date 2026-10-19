@@ -18,6 +18,7 @@ import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-ope
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { normalizeGachaIntent, prepareGachaIntent, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
 import { createLiveStatusView, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -259,6 +260,8 @@ function ownership(overrides = {}) {
     isKafraAction: (action) => action === 'service_storage_deposit', isGachaAction: () => false, AUCTION_ACTIONS: {},
     CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'voice', worldTree: { ownsAction: () => false },
     nativeSupplyPolicyCommandEnabled: false, activeRequestIntent: () => null, createHash, escapeSql: (value) => value,
+    // G8L-211 P-ASYNC-Q: the module-level names queueOwnershipCommand now uses (numeric revisions here, so no mirror read).
+    STATE_REVISION: Symbol('push-mirror.revision'), buildCommandView,
     sql: async () => '', Number, String, Array, Object, JSON, randomUUID,
     normalizeKafraPayload: () => ({}), validateKafraSelection: () => {}, readKafraSnapshot: async () => ({}),
     jobChangePayload: () => ({}), serviceEntryPayload: () => ({}),

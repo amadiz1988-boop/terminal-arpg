@@ -1261,8 +1261,6 @@ async function sql(statement, category = 'player_required') {
   try { const value = await task; noteWrite(); return value; }
   catch (error) { if (!databaseQueueFull(error)) noteWrite(); throw error; }
 }
-// G8L-211 P-ASYNC-Q: one rollout gate for the whole server (policy <= 1 read / 5 s, allowed pairs kept in memory).
-const rolloutGate = createRolloutGate({ sql });
 
 // C3 SERVER OPS: one cached runtime sampler for this Dashboard process. Browser
 // requests read the cache; they never spawn PowerShell/CIM themselves.
@@ -1688,6 +1686,8 @@ for (const action of worldTree.actions) { ownershipActions.add(action); rolloutG
 for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.add(action); // G8L-239: social_emotion via submitEmotion.
 // G8L-211 W2-A: Web-side command result push until Native sends command frames (指令結果推送合約 v0.4 §7). A result
 // wake reads only the in-flight ids of a watched character (never on a timer); works for PA_RESULT_V1 and V2.
+// G8L-211 P-ASYNC-Q: one rollout gate for the whole server (policy <= 1 read / 5 s, allowed pairs kept in memory).
+const rolloutGate = createRolloutGate({ sql });
 const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker, resultWake: persistentAgentResultWake,
   conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict'),
   receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions],
@@ -7729,6 +7729,16 @@ async function queueItemAction(account, input) {
       // is retained and Native still decides whether the item can be used.
       return farmOperations.run(charId, () => queueItemAction(account, input), { allowStopped: true });
     }
+    // G8L-211 P-ASYNC-Q: a use takes the push mirror revision (no state-row read). The one exception is a use inside this
+    // character's farm fence, i.e. the Butterfly Wing re-entry right after its confirmed Stop: that Stop moved the revision a
+    // moment ago and Native compares the whole revision, so the state row is read as before (P-ASYNC-4 replaces the
+    // whole path with one use_item{stopFarm:true}, N-STOPFIRST-b).
+    let expectedRevision = STATE_REVISION;
+    if (farmOperations.owns(charId)) {
+      const stateRow = await readAgentStateRow(charId);
+      if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+      expectedRevision = Number(stateRow.revision);
+    }
     const inventoryGeneration = Number.isSafeInteger(
       Number(input.inventoryGeneration),
     )
@@ -7736,7 +7746,7 @@ async function queueItemAction(account, input) {
       : Number(item.inventoryGeneration ?? 0);
     return await queueOwnershipCommand(account, charId, {
       action: 'use_item',
-      expectedRevision: STATE_REVISION,
+      expectedRevision,
       commandId: input.commandId,
       itemId: Number(item.itemId),
       inventoryIndex: Number(item.inventoryIndex),

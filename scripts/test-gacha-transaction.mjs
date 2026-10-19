@@ -12,6 +12,7 @@ import { kafraSnapshot } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
 import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
@@ -38,9 +39,7 @@ function fixture() {
     if (query.startsWith('SELECT c.payload_hash') || query.startsWith('SELECT payload_hash')) return row?.hash || '';
     if (query.startsWith('SELECT HEX')) return row?.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '';
     if (query.startsWith('SELECT c.command_id')) return row ? [row.commandId, row.charId, row.action,
-      row.expectedRevision, row.status, row.reasonCode || '', row.resultingRevision ?? '', '', row.confirmedAt || '',
-      row.hash, row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : ''].join('\t') : '';
-    // G8L-211 P-ASYNC-Q: one accept call: INSERT IGNORE ... VALUES; SELECT ROW_COUNT() -> scalar 0/1 only.
+      row.expectedRevision, row.status, row.reasonCode || '', row.resultingRevision ?? '', '', row.confirmedAt || ''].join('\t') : '';
     if (query.startsWith('INSERT IGNORE')) {
       const m = /VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/.exec(query);
       assert.ok(m, query);
@@ -64,7 +63,8 @@ function fixture() {
         expectedRevision: row.expectedRevision, resultingRevision: row.resultingRevision ?? null, confirmedAt: null, receipt: null };
     },
     readView: (viewer, charId, commandId) => functions.getOwnershipCommand(viewer, charId, commandId) };
-  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent,
+  // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
+  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent, buildCommandView,
     notifyPersistentAgentCommand: createCommandWakeNotifier(0),
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     decodeHexText: (hex) => Buffer.from(hex, 'hex').toString(),

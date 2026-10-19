@@ -18,7 +18,7 @@ import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
-import { createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import { buildCommandView, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
@@ -84,7 +84,6 @@ function database() {
       const latest = Math.max(-Infinity, ...relevant.map(r => Math.max(r.requestedAt, r.acceptedAt ?? r.requestedAt)));
       return latest + ENTRY_COOLDOWN_MS > db.time ? String(Math.ceil((latest + ENTRY_COOLDOWN_MS - db.time) / 1000)) : '';
     }
-    // G8L-211 P-ASYNC-Q: one accept call: INSERT IGNORE ... VALUES; SELECT ROW_COUNT() -> scalar 0/1 only.
     if (query.startsWith('INSERT IGNORE INTO persistent_agent_command')) {
       assert.match(query, /'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/);
       const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
@@ -136,7 +135,8 @@ function dashboard(db = database(), limits = {}) {
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', isKafraAction: () => false, isGachaAction, petRouteDisabled, petsDisabledBody, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION,
     readPersistentAgentRollout: async () => db.rollout ?? { allowed: true },
-    rolloutGate: { read: async () => db.rollout ?? { allowed: true }, allow() {} },
+    // G8L-211 P-ASYNC-Q: queueOwnershipCommand reads the shared rollout gate and builds the fresh view with W2's builder.
+    rolloutGate: { read: async () => db.rollout ?? { allowed: true }, allow() {} }, buildCommandView,
     recordRolloutEvent: async () => {},
     console: { error: (...args) => errors.push(args) },
     recordRequestMetric() {}, metricDomain: () => 'test',

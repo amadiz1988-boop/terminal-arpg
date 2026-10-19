@@ -89,14 +89,13 @@ test('SQL live-status parser carries the same-revision Native supply rules', asy
   assert.equal(createLiveStatusView(await read(2)).supplyPhase, null);
 });
 
-// dashboard.mjs passes its own symbol: the revision is read from the state row inside the INSERT (G8L-211 P-ASYNC-Q).
-const STATE_REVISION = Symbol('persistent_agent_state.revision');
 function itemHarness({ itemId = 602, stopStatus = 'CONFIRMED', mode = 'AUTO_FARM' } = {}) {
   const commands = [], pendingRelocations = new Map([[2, { stage: 'WAIT_FARM' }]]);
   const lifecycle = createFarmOperationLifecycle();
   let revision = 8;
   const item = { itemId, inventoryIndex: 3, inventoryGeneration: 44 };
-  const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION,
+  // G8L-211 P-ASYNC-Q: use_item asks queueOwnershipCommand for the push mirror revision.
+  const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION: Symbol('push-mirror.revision'),
     isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production',
     instanceId: () => 'test', currentCharacterLiveSnapshot: async () => ({
@@ -124,8 +123,7 @@ test('Butterfly Wing stops and confirms before use, preserving exact inventory i
   const h = itemHarness();
   await h.run(account, { action: 'use', inventoryIndex: 3, inventoryGeneration: 44, commandId: 'wing' });
   assert.deepEqual(h.commands.map(c => c.action), ['stop_farm', 'use_item']);
-  // The wing's INSERT runs after the stop is confirmed, so the revision it reads in the INSERT is the post-stop one.
-  assert.equal(h.commands[1].expectedRevision, STATE_REVISION);
+  assert.equal(h.commands[1].expectedRevision, 9);
   assert.equal(h.commands[1].itemId, 602);
   assert.equal(h.commands[1].inventoryIndex, 3);
   assert.equal(h.commands[1].inventoryGeneration, 44);

@@ -48,7 +48,8 @@ function nativeRig() {
 function itemAction(model) {
   const commands = [];
   const guard = globalThis.SupplyTravelGuard;
-  const context = vm.createContext({ HttpError, Number, String, Set, Map, Date, Array,
+  // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
+  const context = vm.createContext({ HttpError, Number, String, Set, Map, Date, Array, STATE_REVISION: Symbol('push-mirror.revision'),
     isSupplyTravelBlocked: guard.isSupplyTravelBlocked, isSupplyTravelItemBlocked: guard.isSupplyTravelItemBlocked,
     SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', instanceId: () => 'test',

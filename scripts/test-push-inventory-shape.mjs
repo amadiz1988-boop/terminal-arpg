@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { parseAccept, acceptOutput } from './lib/command-accept-fixture.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
 
@@ -59,8 +59,9 @@ class HttpError extends Error {
 function dashboard(frame) {
   const context = vm.createContext({
     resolveItemAsset, localizedItemName: (_id, name) => name, createHash, HttpError, runtimeMode: 'production',
-    instanceId: () => 'isolated-p-equip', createPushReadModel, activeRequestIntent,
-    stateSseBroker: { relay: { mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
+    instanceId: () => 'isolated-p-equip', createPushReadModel, activeRequestIntent, buildCommandView,
+    // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
+    stateSseBroker: { relay: { healthy: true, mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
     farmOperations: { assertCurrent() {} }, notifyPersistentAgentCommand() {},
     ownershipActions: new Set(['equip_item', 'unequip_item']), rolloutGatedActions: new Set(),
     nativeSupplyPolicyCommandEnabled: false, isKafraAction: () => false, isGachaAction: () => false,
@@ -82,6 +83,7 @@ function dashboard(frame) {
       'parseOwnershipCommandRow', 'readOwnershipCommand', 'getOwnershipCommandView', 'ownershipCommandReadback', 'buildAgentCommandInsertSql',
       'queueOwnershipCommand'].map((name) => actual(source, name)),
     line(source, 'const getOwnershipCommand = readOwnershipCommand;'),
+    line(source, 'const STATE_REVISION = '),
     line(source, 'const pushReadModel = createPushReadModel('),
   ].join('\n'), context, { timeout: 2000 });
   return context;
@@ -134,6 +136,10 @@ function commandQueue(context) {
       assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT();'), 'one write that reports the affected rows');
       return '1';
     }
+    const { stored } = seen;
+    if (query.startsWith('SELECT c.command_id,'))
+      return [stored.id, stored.charId, stored.action, stored.revision, 'QUEUED', '', '', '', ''].join('\t');
+    if (query.startsWith('SELECT payload_hash FROM ')) return stored.hash;
     assert.fail('unexpected SQL ' + query.slice(0, 40));
   };
   return { seen, request: (action, inventoryIndex) => context.queueItemAction(account, { action, inventoryIndex, commandId }) };

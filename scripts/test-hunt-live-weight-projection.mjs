@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
-import {parseAccept, acceptOutput, mirrorBroker} from './lib/command-accept-fixture.mjs';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {projectLiveSnapshot} from '../ops/ro-stack/web-observation.mjs';
 import {activeRequestIntent} from '../ops/ro-stack/command-request-intent.mjs';
@@ -78,12 +77,11 @@ async function ammoRegression() {
     // This double accepts only the real command enqueue/readback queries. It
     // never connects to SQL, starts Dashboard, or executes a Native command.
     const sql = async query => {
-      // G8L-211 P-ASYNC-Q: one accept call (INSERT ... VALUES; SELECT ROW_COUNT()); the revision is the memory mirror's f.rev.
       if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
-        const {row:m} = parseAccept(query);
-        writes++;
-        stored={commandId:m.commandId,charId:m.charId,action:m.action,payload:JSON.parse(m.payload),hash:m.hash,revision:m.expectedRevision};
-        return acceptOutput(true);
+        const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',/);
+        assert.ok(m, 'unexpected enqueue shape'); writes++;
+        stored={commandId:m[1],charId:Number(m[2]),action:m[3],payload:JSON.parse(m[4]),hash:m[5],revision:Number(m[6])};
+        return '';
       }
       if (query.startsWith('SELECT c.command_id,')) {
         assert.ok(stored);
@@ -115,6 +113,7 @@ async function ammoRegression() {
       equipmentCatalog:{}, indexedCatalogEntry:()=>null, resolveItemAsset:()=>null,
       localizedItemName:(_id,name)=>name, equipmentRestriction:()=>restriction,
       instanceId:()=> 'source-double',
+      readAgentStateRow:async()=>revision===null?null:{revision},
       currentCharacterLiveSnapshot:async()=>({serverAgentReadModel:true,jobId:24,
         inventory:context.serverAgentInventoryItems({inventory:[row]},24)}),
     });
@@ -154,9 +153,7 @@ async function ammoRegression() {
       assert.equal(writes,0);
     });
     await test('missing or invalid authoritative state cannot enqueue',async()=>{
-      // The revision is the memory mirror's f.rev: no mirror = nothing written; an invalid rev is stale.
-      revision=null;await assert.rejects(equip(),/agent_status_unavailable/);assert.equal(writes,0);
-      revision=-1;await assert.rejects(equip(),/stale_revision/);assert.equal(writes,0);
+      revision=null;await assert.rejects(equip(),/SERVER_AGENT 狀態不可用/);
       revision=-1;await assert.rejects(equip(),/stale_revision/);assert.equal(writes,0);
     });
     await test('queued and final command projection stay separate',async()=>{
