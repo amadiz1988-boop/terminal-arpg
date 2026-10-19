@@ -13,7 +13,7 @@ import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
   holderOf, isTaken, rememberTaken, takenFrame, takeFrom, canWrite,
-  rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay, resumeAfterDrain,
+  rejectTaken, markTaken, checkSafetyNet, confirmSafetyPending, syncCommandSource, markDroppedReplay, commandReplayField, clearCommandReplay, createItemFacts, resumeAfterDrain,
 } from './state-sse-helpers.mjs';
 export { StateSseRollout } from './state-sse-rollout.mjs';
 export {
@@ -43,7 +43,7 @@ export class StateSseBroker {
     loadTimeoutMs = 10_000,
     maximumFailures = 3,
     clock = Date.now,
-    relay = null,
+    relay = null, itemFacts = null, itemFactsVersion = null, // itemId -> item facts for every pushed bag slot (cached per version()); none: the bare Native slot
     settingsProvider = null,
     fullWaitMs = 1_500,
     fullBackoffMs = 250, // first backed-off re-send of a full that keeps filling the socket buffer while frames are lost (doubles, 30 s cap)
@@ -51,7 +51,7 @@ export class StateSseBroker {
     safetyBudget = 25,
     log = (line) => console.warn(line),
   }) {
-    this.relay = relay;
+    this.relay = relay; this.facts = createItemFacts(itemFacts, itemFactsVersion);
     this.congestedCloseMs = congestedCloseMs; this.fullBackoffMs = fullBackoffMs;
     this.takenTtlMs = takenTtlMs;
     this.taken = new Map(); // characterId -> Map(token -> expiresAt): connections that lost the character
@@ -219,7 +219,7 @@ export class StateSseBroker {
     const mirror = this.relay.mirror(viewer.characterId);
     const events = last && mirror && last.epoch === mirror.epoch ? this.relay.replay(viewer.characterId, last.epoch, last.seq) : null;
     if (events) {
-      for (const event of events) this.write(viewer, this.deltaFrame(event));
+      for (const event of events) this.write(viewer, this.deltaFrame(event, viewer));
       // Also acknowledge an empty replay so the client can restore hot authority immediately.
       this.write(viewer, heartbeatFrame(this.clock(), mirror));
       this.metrics.replayed += events.length;
@@ -247,19 +247,21 @@ export class StateSseBroker {
     viewer.fullExpired = viewer.waitingAt !== undefined;
     viewer.fullDeadline = this.clock() + this.fullWaitMs;
   }
-  deltaFrame(event) {
-    const { type, cid, epoch, seq, ts, u, r, f, expected, got, reason, retryMs } = event;
+  // With the viewer: the itemfacts events of the bag slots in the frame go ahead of it (write() registers them once written).
+  deltaFrame(event, viewer = null) {
+    const { type, cid, epoch, seq, ts, u, r, expected, got, reason, retryMs, f } = event;
     const data = type === 'resync' ? { v: 1, t: type, cid, epoch, expected, got, reason } : { v: 1, t: type, cid, epoch, seq, ts, u, r, f, retryMs };
-    return encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
+    return this.facts.frames(viewer, f) + encodeSseEvent({ event: type, id: ['resync', 'reject'].includes(type) ? undefined : `${epoch}:${seq}`, data });
   }
 
   // Backpressure: a slow reader gets no further pushes; once drained it receives one full, only if frames were dropped meanwhile
   // (a false from response.write alone means "wait", not "lost": the frame was taken; see resumeAfterDrain).
   write(viewer, frame) {
     if (viewer.closed) return false;
-    if (viewer.congested) { this.metrics.droppedWrites += 1; viewer.lost = true; return false; }
+    if (viewer.congested) { this.metrics.droppedWrites += 1; viewer.lost = true; viewer.factsPending = null; return false; }
     let accepted;
     try { accepted = viewer.response.write(frame); } catch { this.metrics.staleClosed += 1; this.close(viewer); return false; }
+    this.facts.commit(viewer);
     if (accepted === false) {
       viewer.congested = true;
       viewer.congestedAt = this.clock();
@@ -294,7 +296,7 @@ export class StateSseBroker {
     if (viewer.body) viewer.hash = stateHash(viewer.body);
     this.metrics.fulls += 1;
     const position = freshestPosition(mirror, viewer.body);
-    if (this.write(viewer, encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...commandReplayField(viewer) } }))) { clearCommandReplay(viewer); viewer.fullOverflows = viewer.congested ? (viewer.fullOverflows ?? 0) + 1 : 0; }
+    if (this.write(viewer, this.facts.frames(viewer, position.f) + encodeSseEvent({ event: 'full', id: viewer.fullId, data: { v: 1, t: 'full', cid: viewer.characterId, epoch: mirror.epoch, seq: mirror.seq, pt: position.pt, f: position.f, reason, ...commandReplayField(viewer) } }))) { clearCommandReplay(viewer); viewer.fullOverflows = viewer.congested ? (viewer.fullOverflows ?? 0) + 1 : 0; }
   }
 
   // Cheap when `trace` is off: one property test.
@@ -338,7 +340,7 @@ export class StateSseBroker {
       } else {
         if (event.type === 'resync') this.requireFull(viewer, 'resync');
         if (event.type === 'resync' || !viewer.wantFull) {
-          this.write(viewer, this.deltaFrame(event));
+          this.write(viewer, this.deltaFrame(event, viewer));
           if (this.trace && event.ts) this.sample('hub-to-write', this.clock() - Number(event.ts));
         }
       }
