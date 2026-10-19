@@ -421,6 +421,7 @@ test('combat held behind a recovery full that blocks again is held again and sen
     response.write = () => false;
     h.transport.emit(base()); // accepted, congests
     h.transport.emit(events([item(1)]));
+    h.transport.emit({ type: 'gameplay', v: 1, t: 'gameplay', cid: 150001 }); // dropped while congested: the drain owes a recovery full
     response.emit('drain'); // recovery full is accepted but blocks again; the held frame is held again
     assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
     assert.deepEqual([...h.broker.viewers][0].combatHold.frames.map(f => f.ev[0].cs), [1]);
