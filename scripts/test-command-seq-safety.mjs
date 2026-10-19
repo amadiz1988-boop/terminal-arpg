@@ -47,6 +47,12 @@ check(!/secrets\.json|secret-file|\.local/.test(src.replace(/^\s*\/\/.*$/gm, '')
 check(!/readFileSync\([^)]*(secret|conf|\.local)/i.test(src), 'script reads no secret/conf file');
 check(refused(cli(['--action', 'status', ...good], { RO_DB_PASSWORD: '' }), 'NO_DB_PASSWORD'), 'empty RO_DB_PASSWORD -> NO_DB_PASSWORD (exit 2)');
 
+// 2b. the client never reads option files and every call is bounded (run2 migration review M2/M3)
+const spawnCalls = [...src.matchAll(/spawnSync\(join\(cfg\.bin, 'mariadb\.exe'\), *(\w+)/g)];
+check(/const base = \['--no-defaults',/.test(src), 'apply tool: --no-defaults is the first mariadb argument (no my.ini / .my.cnf)');
+check(spawnCalls.length === 1 && /spawnSync\(join\(cfg\.bin, 'mariadb\.exe'\), base, \{[\s\S]{0,300}?timeout: /.test(src), 'apply tool: the one mariadb spawn has a timeout');
+check(/const run = \(sql(?:, [a-zA-Z]+ = [^)]*)?\) => \{[\s\S]{0,200}SET SESSION lock_wait_timeout=\$\{cfg\.lockWait\}/.test(src), 'apply tool: every statement (reads included) runs after SET SESSION lock_wait_timeout');
+
 // 3. guard logic with a fake client
 const hasExports = /export (async )?function/.test(src);
 let m = null;
@@ -106,7 +112,10 @@ if (m) {
 const migPath = join(root, 'scripts/test-command-seq-migration.mjs');
 const mig = readFileSync(migPath, 'utf8');
 const migCode = mig.replace(/^\s*\/\/.*$/gm, '');
-check(!/buildAgentCommandAcceptSql\([^;]*STATE_REVISION/.test(migCode), 'fixture: never passes the STATE_REVISION Symbol into the accept SQL builder (numeric mirror revision + hash)');
+check(!/buildAgentCommandInsertSql\([^;]*STATE_REVISION/.test(migCode) && /buildAgentCommandInsertSql/.test(migCode), 'fixture: uses dashboard.mjs buildAgentCommandInsertSql and never passes the STATE_REVISION Symbol into it (numeric mirror revision + hash)');
+check(/'--no-defaults', '--protocol=TCP'/.test(migCode) && /spawnSync\(join\(MARIADB_BIN, 'mariadb\.exe'\), \[[^\]]*\], *\{[^}]*timeout: /.test(migCode), 'fixture: the root mariadb client reads no option file and has a timeout');
+check(/lock_wait_timeout=\d+[^\n]*max_statement_time=\d+/.test(migCode), 'fixture: every test connection bounds lock waits and statement time');
+check((migCode.match(/try \{ adminSql\(cleanupStatements\[\d\]/g) ?? []).length === 2, 'fixture: DROP DATABASE and DROP USER are attempted independently');
 check(!/\b150\d{3}\b/.test(migCode), 'fixture: no 150xxx character id (150069 / 150075 are off limits)');
 check(/910000000/.test(migCode), 'fixture: character ids start at 910000000');
 check(!/arg\('schema'/.test(migCode) && !/arg\('stage'/.test(migCode), 'fixture: no --schema / --stage option (never drops a schema it was pointed at)');
@@ -135,8 +144,8 @@ else {
     check((cleanup.match(/DROP DATABASE/g) ?? []).length === 1 && cleanup.includes('`' + plan.schema + '`') && cleanup.includes("'" + plan.user + "'"), 'fixture plan: cleanup names only this run\'s schema and user');
     check(/^INSERT IGNORE INTO persistent_agent_command \(.*\) VALUES \('[0-9a-f-]{36}',\d+,'equip_item','\{\}','[0-9a-f]{64}',7,'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/.test(plan.accept_sample) && !/Symbol/.test(plan.accept_sample),
       'fixture plan: accept statement = INSERT IGNORE with numeric revision and hash + scalar ROW_COUNT');
-    check(/^SELECT c\.command_id,.*,c\.payload_hash,HEX\(COALESCE\(c\.result_json,''\)\) FROM persistent_agent_command c JOIN persistent_agent_state s ON s\.char_id=c\.char_id WHERE c\.command_id='[0-9a-f-]{36}' AND c\.char_id=\d+ AND s\.account_id=\d+ LIMIT 1;$/.test(plan.replay_sql),
-      'fixture plan: replay is the dashboard\'s single authorized SELECT (id + character + account) returning payload_hash');
+    check(/^SELECT c\.command_id,.*,c\.payload_hash,s\.account_id FROM persistent_agent_command c LEFT JOIN persistent_agent_state s ON s\.char_id=c\.char_id WHERE c\.command_id IN \('[0-9a-f-]{36}'\) LIMIT 1;$/.test(plan.replay_sql),
+      'fixture plan: replay is the W2 admission read (commandViewSql admission:true: owner + hash checked by the caller)');
     check(plan.cid_min >= 910000000 && plan.cid_max < 920000000 && !plan.cids.includes(150069) && !plan.cids.includes(150075), 'fixture plan: every character id is 910000000+', `${plan.cid_min}..${plan.cid_max}`);
   }
   for (const [label, args] of [['--schema', ['--schema', 'test_x']], ['--stage', ['--stage', 'teardown']], ['--port 3307', ['--port', '3307']], ['--rows abc', ['--rows', 'abc']], ['--rows 10', ['--rows', '10']], ['an unknown option', ['--force', 'true']]]) {
