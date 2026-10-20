@@ -49,7 +49,7 @@ const mutants = [
   ['l1-lost-post-no-closer', UI, "(predicted ? { reason: 'WORLD_MAP_NEXT_DESTINATION_QUEUED' } : arrivalPromise.then", "(false ? { reason: 'WORLD_MAP_NEXT_DESTINATION_QUEUED' } : arrivalPromise.then", [FRONT]],
   ['c1-sentence-for-any-confirmed', UI, "if (SET_REASONS.has(row.reasonCode)) show(", "if (true) show(", [FRONT]],
   ['u3-accepted-any', UI, "result?.reason === 'WORLD_MAP_NEXT_DESTINATION_QUEUED'", "Boolean(result?.reason)", [FRONT]],
-  ['u4-rejected-swallowed', UI, "throw Object.assign(new Error(row.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'), { code: row.reasonCode || null });", "return row;", [FRONT]],
+  ['u4-rejected-swallowed', UI, "throw Object.assign(new Error(row.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'), { code: row.reasonCode || null, nativeDecided: true });", "return row;", [FRONT]],
   ['u5-stage-not-appended', UI, "return text ? `${base}　${text}` : base;", "return base;", [FRONT]],
   ['u6-code-leaks', UI, "return hasHan(name) ? name : '指定的地圖';", "return name ?? map;", [FRONT]],
   ['u7-wait-not-aborted', UI, "arrivalWait.abort();", "", [FRONT]],
