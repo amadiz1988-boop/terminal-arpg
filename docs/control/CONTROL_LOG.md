@@ -1,3 +1,9 @@
+## 2026-10-20 22:05 (UTC+8) G8L-211 DEPLOY RESULT 正式機 W1 Web FAIL
+
+部署 ID G8L211-w1web-0fff143-20261020-2122。main 0fff1438 的 17 檔（M 14／A 3）drift 0，dry run 0 blocker，21:42:17 DEPLOYED_VERIFIED：Dashboard 52028→9980（Web 中斷 18.6 s），環境變數名稱 PASS，靜態檔 13/13＝候選，health ok，commandWakeEnabled true。資料轉換：設定檔 15 檔全轉（補給關閉 3 檔＝真人 2／is_test 1 改全 0%），備份 hash 全符，再 dry-run 0；DB 32 列 0 筆要轉，沒寫（map 在跑時不能寫）。真 Native 重連過（跨重啟 20 s 解鎖、強制重連 138–268 ms）；measure 換後 10/10（p95 56.5／36.5 ms）。smoke：補給頁無開關、存設定 Native CONFIRMED、150111 掛機正常、彩虹橋被拒顯示「負重已滿，請整理背包」都過；**沒過**：世界樹待機 is_test 角色開頁不顯示原因（W1 設計只在轉待機當下顯示）、待機按狩獵原因 9 ms 被清掉，之後再按變 409「角色正在進行其他傳送」（被拒傳送卡在記憶體）。另發現 runbook 檢查 SQL 在 12.3.3 抓不到布林 false。10 分鐘觀察 err log 0 新增。沒有回退（不在回退觸發清單內）；退或往前修待中控決定。本項後 web-manifest 列出的檔的正式機＝main 0fff1438；補給資料已轉換（設定檔 15 檔／關閉 3 檔；DB 0 列）。
+
+中控裁定：不回退、往前修。理由：部署、資料轉換、重連、量測都過；兩項 smoke 失敗都是「原因提示沒顯示／按狩獵被拒後卡 409」，舊 Web 在這兩處本來也不顯示原因（WORLD_MAP_BUSY），回退還要倒轉資料轉換，風險反而高。修正排 W1 熱修（g211-w1-hotfix），150128（is_test）卡住的記憶體狀態一併處理。
+
 ## 2026-10-20 21:22:34 (UTC+8) G8L-211 DEPLOY START 正式機 W1 Web（main 0fff1438，PR #294）
 
 部署 ID G8L211-w1web-0fff143-20261020-2122。內容：拿掉補給開關網頁欄位與畫面（相容版）＋舊「補給關閉」資料轉換為全消耗品 0%（設定檔＋DB，先備份、dry-run、可回退、--restore-enabled）＋D7 待機原因五碼提示（待機當下顯示）＋0% 消耗品照送 0 列。Native N1（f4b69608）已於 21:06 上線（W1 必須在 N1 之後）。D12：有資料轉換＝只做測試 DB 演練（W1 實作時已演練）；其餘靠正式機換前換後驗收。必過：資料轉換 dry-run→備份→執行→檢查 SQL 預期值、deploy-211 DEPLOYED_VERIFIED、真 Native 重連、g211-measure 雙向、smoke（補給頁無開關、世界樹待機 is_test 角色畫面顯示原因、待機按狩獵顯示原因）。回退：rollback-211＋轉換回退（--rollback、--restore-enabled）。執行者 model=claude-opus-5-5 effort=high。
