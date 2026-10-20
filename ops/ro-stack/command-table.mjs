@@ -18,9 +18,18 @@
 //   later than all of them (slack). A row may name another pack for a reason (`reasonOwner`, with a `why`): RETIRE rows (the route
 //   is deleted, every reason goes with it) and the three hunt rows (Native farm_go stops first, W-HUNT admits with 0 SQL).
 //   PACKAGE_DUE only moves earlier; a delay needs `extendedBy` (a DECISIONS card, once per pack) - the ratchet checks it.
-// film (control ruling 2): 'travel' = this command has a travel film, which starts ONLY when Native pushes a result frame whose
-//   command.stage === 'travel' (never on the 202). null = no film. registryFlow: the ONE F number the flow registry (#260) holds for
+// film (control ruling 2, DECISIONS "g211-plan-fix 待裁 11 件" no. 1 and 2): ONE start signal for the travel film: the marker stage 'travel'. 'travel' = this
+//   command has a film. While the command is not terminal the marker rides in the pushed result frame (command.stage === 'travel', ACCEPTED or
+//   CONFIRMED, never the 202). service_enter that has to move is a travel too (entryMode is only window data). null = no film.
+//   filmFollow (only on a film row): 'phase' = a player-started "supply first, then go to the hunting map" ends its supply leg with the command
+//   already terminal; the way back is announced by Native in a PHASE/arv delta carrying the SAME marker and dest.by 'player' (an automatic
+//   supply trip, dest.by not player, never plays). The page reads only that marker, never the phase name RETURN_TO_FARM. null/absent = none.
+// native: the Native action name (string), or the list of names for a row that stands for a family (social.chat = the chat channels); every name
+//   must be an enqueue-admitted command of the pinned Native registry (test-g211-tt-routes). registryFlow: the ONE F number the flow registry (#260) holds for
 //   a route shared by several actions; the row's own `flow` stays the action's F (the table is where per-action F lives).
+// The Native action names of a row: [] for a web row (or a dead route with none), else the one name or the family list.
+export const nativeActionsOf = row => (Array.isArray(row.native) ? [...row.native] : row.native ? [row.native] : []);
+
 export const LEGACY_REASONS = Object.freeze(['waits-native', 'reads-world', 'not-gated', 'no-native-result', 'stop-first-in-web',
   'no-reason-text', 'not-in-commandRoutes']);
 
@@ -43,7 +52,9 @@ export const REASON_OWNER = Object.freeze({
 });
 const RETIRE_WHY = 'the route is deleted by RETIRE (Q6): every reason disappears with it';
 const HUNT_WHY = 'Native farm_go/town_interrupt stops first in the same transaction (P-ASYNC-5 2.1 F5, 4.3) and W-HUNT-a admits with 0 SQL world reads (3.3): S and R go with W-HUNT; G stays W-GATE, N stays N-RESULT';
-const HUNT = { reasonOwner: { 'reads-world': 'W-HUNT', 'stop-first-in-web': 'W-HUNT' }, why: HUNT_WHY, film: 'travel' };
+const HUNT = { reasonOwner: { 'reads-world': 'W-HUNT', 'stop-first-in-web': 'W-HUNT' }, why: HUNT_WHY, film: 'travel', filmFollow: 'phase' };
+// social.chat is the five chat channels the dashboard builds (CHAT_ACTIONS, dashboard/public-chat-contract.mjs); there is no Native action called social_chat.
+const CHAT = Object.freeze(['social_public', 'social_whisper', 'social_party', 'social_global', 'social_guild']);
 const RETIRE = { retire: true };
 
 // until = the latest due date of the row's own pack and of the pack of each of its reasons (deadlines.mjs recomputes and refuses a difference).
@@ -53,7 +64,7 @@ const row = (id, method, path, match, kind, native, flow, owner, until, legacy, 
     id, method, path, match, kind, native, entry: extra.entry ?? HANDLER, stopFarm: extra.stopFarm ?? false,
     cells: Object.freeze(extra.cells ?? []), reasons: kind === 'web' ? Object.freeze([]) : 'auto', replaces: Object.freeze([]),
     routeSet: extra.routeSet ?? true, flow, owner, status: 'legacy', until: `2026-${until}`, legacy: Object.freeze(legacy),
-    film: extra.film ?? null, reasonOwner: Object.freeze(reasonOwner),
+    film: extra.film ?? null, filmFollow: extra.filmFollow ?? null, reasonOwner: Object.freeze(reasonOwner),
     ...(Object.keys(reasonOwner).length ? { why: extra.why ?? RETIRE_WHY } : {}),
     ...(extra.registryFlow ? { registryFlow: extra.registryFlow } : {}),
   });
@@ -64,7 +75,7 @@ export const COMMAND_TABLE = Object.freeze([
   row('item.equip', 'POST', '/api/item-action', { action: 'equip' }, 'native', 'equip_item', 'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
   row('item.unequip', 'POST', '/api/item-action', { action: 'unequip' }, 'native', 'unequip_item', 'F032', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
   row('item.card', 'POST', '/api/item-action', { action: 'card' }, 'native', 'card_insert', 'F033', 'J1', '11-17', [G, N], { cells: ['inv', 'equip'], registryFlow: 'F030' }),
-  row('social.chat', 'POST', '/api/social', { action: 'chat' }, 'native', 'social_chat', 'F061', 'J3', '11-17', [G, N]),
+  row('social.chat', 'POST', '/api/social', { action: 'chat' }, 'native', CHAT, 'F061', 'J3', '11-17', [G, N]),
   row('social.emotion', 'POST', '/api/social', { action: 'emotion' }, 'native', 'social_emotion', 'F063', 'J3', '11-17', [G, N], { registryFlow: 'F061' }),
   row('stat.allocate', 'POST', '/api/status-point', null, 'native', 'allocate_stat_point', 'F040', 'J1', '11-17', [W, R, G, N], { cells: ['stat', 'statusPoint'] }),
   row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '11-17', [R, G, N], { cells: ['skillPoints', 'skills'] }),
@@ -97,7 +108,7 @@ export const COMMAND_TABLE = Object.freeze([
   row('quest.dispatch', 'POST', '/api/quest-runtime/dispatch', null, 'native', 'start_quest', 'F096', 'RETIRE', '11-03', [R, G, N], RETIRE),
   // The generic ownership route (one URL, `action` in the body). Browser-built actions only; the server-built ones
   // (claim_agent, start_farm, chat...) belong to the row whose entry creates them (PLAN §3.1 note, W-GATE Q7).
-  row('svc.enter', 'POST', OWNERSHIP, { action: 'service_enter' }, 'native', 'service_enter', 'F105', 'J2', '11-10', [G, N], { routeSet: false }),
+  row('svc.enter', 'POST', OWNERSHIP, { action: 'service_enter' }, 'native', 'service_enter', 'F105', 'J2', '11-10', [G, N], { routeSet: false, film: 'travel' }),
   row('svc.savePoint', 'POST', OWNERSHIP, { action: 'service_save_point' }, 'native', 'service_save_point', 'F105', 'J2', '11-10', [G, N], { routeSet: false }),
   row('svc.transport', 'POST', OWNERSHIP, { action: 'service_transport' }, 'native', 'service_transport', 'F105', 'J2', '11-10', [G, N], { routeSet: false }),
   row('shop.buy', 'POST', OWNERSHIP, { action: 'service_shop_buy' }, 'native', 'service_shop_buy', 'F081', 'J2', '11-10', [G, N], { routeSet: false, cells: ['inv', 'zeny', 'weight'], registryFlow: 'F105' }),

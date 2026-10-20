@@ -14,6 +14,8 @@ export function snapshotOf(rows, regs, rules = {}) {
     packages: Object.fromEntries(Object.entries(rules.packageDue ?? {}).map(([pack, entry]) => [pack, { due: entry.due, ...(entry.extendedBy ? { extendedBy: entry.extendedBy } : {}) }])),
     fields: (regs.fields ?? []).map(copy), codes: (regs.codes ?? []).map(copy),
     pending: (regs.pending ?? []).map(entry => ({ ...entry })), serverOnly: [...(regs.serverOnly ?? [])],
+    // NOT_COMMAND_ROUTES debts (queues:true): command routes without a row, found by the route scan. Same rules as a legacy group.
+    queued: (regs.queued ?? []).map(entry => ({ key: entry.key, owner: entry.owner, until: entry.until, legacy: [] })),
   };
 }
 
@@ -66,6 +68,9 @@ export function checkRatchet({ current, base, today, routeAlive = () => true }) 
   compareGroup('field group', current.fields, base.fields, entry => entry.scope, entry => `fields:${entry.scope}`);
   compareGroup('code group', current.codes, base.codes, entry => entry.scope, entry => `codes:${entry.scope}`);
   compareGroup('pending file', current.pending, base.pending, entry => entry.file, entry => `pending:${entry.file}`);
+  const queuedLabel = entry => `queues:${entry.key.split(' ')[1]}`;
+  compareGroup('command route without a row', current.queued ?? [], base.queued ?? [], entry => entry.key, queuedLabel);
+  if (!weak && (current.queued ?? []).length > (base.queued ?? []).length) failures.push(`RATCHET_LEGACY_UP:queued ${(base.queued ?? []).length} -> ${(current.queued ?? []).length}`);
   for (const group of ['fields', 'codes']) if (!weak && current[group].length > base[group].length) failures.push(`RATCHET_LEGACY_UP:${group} ${base[group].length} -> ${current[group].length}`);
   // command-actions.json going from pending to pinned is the one moment the list may be seeded.
   const seeded = base.pending.some(entry => entry.file === 'command-actions.json') && !current.pending.some(entry => entry.file === 'command-actions.json');
@@ -74,7 +79,7 @@ export function checkRatchet({ current, base, today, routeAlive = () => true }) 
   // deadlines
   const dated = [...current.commands.filter(row => row.status === 'legacy').map(row => [row.id, row.until]),
     ...current.fields.map(entry => [`fields:${entry.scope}`, entry.until]), ...current.codes.map(entry => [`codes:${entry.scope}`, entry.until]),
-    ...current.pending.map(entry => [`pending:${entry.file}`, entry.until])];
+    ...current.pending.map(entry => [`pending:${entry.file}`, entry.until]), ...(current.queued ?? []).map(entry => [queuedLabel(entry), entry.until])];
   for (const [label, until] of dated) if (until && until < today) failures.push(`LEGACY_EXPIRED:${label} until=${until} today=${today}`);
   return failures;
 }

@@ -887,5 +887,19 @@
    "until": "2026-11-02"
   }
  ],
- "serverOnly": []
+ "serverOnly": [],
+ "queued": [
+  {
+   "key": "POST /api/characters",
+   "owner": "W-GATE",
+   "until": "2026-11-06",
+   "legacy": []
+  },
+  {
+   "key": "POST /api/social/voice",
+   "owner": "W-GATE",
+   "until": "2026-11-06",
+   "legacy": []
+  }
+ ]
 }

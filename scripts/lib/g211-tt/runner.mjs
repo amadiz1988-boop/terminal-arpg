@@ -9,6 +9,7 @@ import { createMemoryDb } from './memory-db.mjs';
 import { createRealPage, CID } from './page.mjs';
 import { reasonText as defaultReasonText } from './reason-text.mjs';
 import { mutant } from './mutant.mjs';
+import { nativeActionsOf } from '../../../ops/ro-stack/command-table.mjs';
 import { runCommandPage as runCommandPageProcess } from './command-page.mjs';
 
 export const ACCOUNT = Object.freeze({ accountId: 3, characterId: CID });
@@ -95,7 +96,7 @@ export async function checkA2(row, ex, entryFactory) {
     if (writes.length < 1 || writes.length > (mutant('M2') ? 2 : 1)) failures.push(`A2_WRITES:${label} writes=${writes.length}`);
     if (!mutant('M3') && db.worldReads().length) failures.push(`A2_WORLD_READ:${label} reads=${db.worldReads().map(entry => entry.table).join(',')}`);
     if (row.kind === 'native') {
-      if (!mutant('M5') && writes[0]?.action !== row.native) failures.push(`A2_ACTION:${label} wrote action=${writes[0]?.action} expected=${row.native}`);
+      if (!mutant('M5') && !nativeActionsOf(row).includes(writes[0]?.action)) failures.push(`A2_ACTION:${label} wrote action=${writes[0]?.action} expected=${row.native}`);
     } else if (writes.some(entry => entry.table === 'persistent_agent_command')) failures.push(`A2_ACTION:${label} a web row wrote a Native command`);
     // A2b: the same commandId again. Nothing more is written and the same receipt comes back.
     const afterFirst = db.log.length;
@@ -110,7 +111,7 @@ export async function checkA2(row, ex, entryFactory) {
 
 // ---------- A3 / A4: pushed results ----------
 const commandFrame = (row, id, status, reasonCode = null, receipt = null, stage = undefined) =>
-  ({ v: 1, t: 'command', cid: CID, epoch: 'e1', command: { commandId: id, charId: CID, action: row.native ?? 'web', status, reasonCode, receipt, ...(stage ? { stage } : {}) } });
+  ({ v: 1, t: 'command', cid: CID, epoch: 'e1', command: { commandId: id, charId: CID, action: nativeActionsOf(row)[0] ?? 'web', status, reasonCode, receipt, ...(stage ? { stage } : {}) } });
 const withoutType = event => { const { type: _type, ...rest } = event; return rest; };
 
 function expandReasons(row, env) {
@@ -192,7 +193,7 @@ export async function checkA3(row, ex, env) {
 // 5 virtual seconds. Any API read after the first result is A4_REFRESH (GET /api/state, service reads, /ownership/commands/:id...), and
 // so is the fixture's own IDLE_REPEAT_READ verdict (the same endpoint read twice). Not seeing the result at all is A4_RESULT.
 export async function checkA4(row, ex, env) {
-  const view = (n, status, reasonCode = null, receipt = null) => ({ commandId: uid(n), charId: CID, action: row.native ?? 'web', status, reasonCode, receipt });
+  const view = (n, status, reasonCode = null, receipt = null) => ({ commandId: uid(n), charId: CID, action: nativeActionsOf(row)[0] ?? 'web', status, reasonCode, receipt });
   const views = [view(900, 'CONFIRMED', null, ex.push?.confirmed?.receipt ?? null)];
   let reasons = [];
   try { reasons = row.kind === 'web' ? [] : expandReasons(row, env); } catch { /* A3 reports A3_NOREASONS; A4 still checks the success result */ }
@@ -207,10 +208,13 @@ export async function checkA4(row, ex, env) {
   return failures;
 }
 
-// A3e (control ruling 2): the travel film starts on ONE signal - a pushed result frame of the command whose `command.stage` is 'travel',
-// whether that frame is ACCEPTED or CONFIRMED. Never the 202, never `route`, the status, the phase, or another stage value. The page's
-// real "start the film" decision is the adapter env.makeFilm(page) -> { accepted(reply), result(command), started() }: result() hands
-// the relayed command to the page, started() counts the films it began. A film row without an adapter is a red line (A3E_NO_ADAPTER).
+// A3e (control rulings 2 and DECISIONS "g211-plan-fix 待裁 11 件" no. 1): the travel film starts on ONE marker - stage 'travel' - that Native pushes
+// in one of two carriers: (1) a result frame of the command (`command.stage`), ACCEPTED or CONFIRMED, while the command is not terminal;
+// (2) for a row with filmFollow 'phase' (a player-started supply-then-hunt), a PHASE/arv delta { cmd, phase, stage, dest:{by,map} } after the
+// command is terminal, and only when dest.by is 'player'. Never the 202, `route`, the status, the PHASE NAME (RETURN_TO_FARM), a system trip
+// or another stage value. The page's real "start the film" decision is the adapter env.makeFilm(page) -> { accepted(reply), result(command),
+// phase(delta), started() }: result() hands the relayed command to the page, phase() the pushed delta, started() counts the films it began.
+// A film row without an adapter - or a filmFollow row whose adapter cannot take a delta - is a red line (A3E_NO_ADAPTER).
 export async function checkA3e(row, ex, env) {
   const page = env.makePage();
   const film = env.makeFilm?.(page) ?? null;
@@ -253,6 +257,32 @@ export async function checkA3e(row, ex, env) {
       expect('the terminal frame after the stage frame', 'A3E_REPLAY', send('CONFIRMED', { stage: 'travel', receipt: { route: 'TRAVEL' }, id: first.id }), 0);
     }
   }
+  if (row.filmFollow === 'phase') failures.push(...checkFollowUp(row, film, send, () => uid(++n)));
+  return failures;
+}
+
+// The second carrier. The command is terminal first (CONFIRMED, supply leg, no stage); the way back arrives as a PHASE/arv delta.
+function checkFollowUp(row, film, send, newId) {
+  if (typeof film.phase !== 'function') return [`A3E_NO_ADAPTER:${row.id} a filmFollow row needs film.phase(delta): the page must take the PHASE/arv delta that carries the travel marker`];
+  const failures = [];
+  const delta = (cmd, over = {}) => ({ cmd, phase: 'RETURN_TO_FARM', stage: 'travel', dest: { by: 'player', map: 'prt_fild08' }, ...over });
+  const phase = (label, prefix, change, want, skip = false) => {
+    const before = film.started();
+    film.phase(change);
+    const started = film.started() - before;
+    if (!skip && started !== want) failures.push(`${prefix}:${row.id} ${label}: ${started} film(s) started, expected ${want}`);
+  };
+  const settled = () => { const id = newId(); send('CONFIRMED', { id, receipt: { route: 'SUPPLY' } }); return id; };
+  const first = settled();
+  phase('PHASE delta with stage travel and dest.by player after a terminal supply result', 'A3E_PHASE_MISSED', delta(first), 1, mutant('M49'));
+  phase('the same delta a second time', 'A3E_REPLAY', delta(first), 0, mutant('M50'));
+  phase('RETURN_TO_FARM + dest.by player without the marker (the phase name is not a signal)', 'A3E_PHASE_NOSIGNAL', delta(settled(), { stage: undefined }), 0, mutant('M47'));
+  phase('another stage value', 'A3E_PHASE_NOSIGNAL', delta(settled(), { stage: 'enter' }), 0, mutant('M47'));
+  phase('the marker with dest.by system (an automatic supply trip is not played)', 'A3E_PHASE_AUTO', delta(settled(), { dest: { by: 'system', map: 'prt_fild08' } }), 0, mutant('M48'));
+  phase('the marker without any dest', 'A3E_PHASE_AUTO', delta(settled(), { dest: undefined }), 0, mutant('M48'));
+  // a command that already played its film from the result frame: its later PHASE marker does not play it again
+  const played = send('ACCEPTED', { stage: 'travel' });
+  if (played.started === 1) phase('PHASE marker for a command whose film already started from its result frame', 'A3E_REPLAY', delta(played.id), 0, mutant('M50'));
   return failures;
 }
 

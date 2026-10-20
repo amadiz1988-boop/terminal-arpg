@@ -37,3 +37,27 @@ export const SERVER_ONLY = Object.freeze([]);
 
 // UNCERTAIN codes the PAGE produces itself (not in Native's reason-codes.json); allowed extra in the two Web copies (C4).
 export const WEB_ONLY_UNCERTAIN = Object.freeze(['MANUAL_TRAVEL_RESULT_UNKNOWN']);
+
+// POST/PUT routes of the request handlers that are NOT player commands (review M1: the program's own route list is the source, so every
+// route there must be a command-table row or be listed HERE with a reason; test-g211-tt-routes). The key is route-scan.mjs routeKey():
+// "METHOD path", "METHOD regex:<source>" or "METHOD prefix:<path>". `queues: true` is MEASURED (the code behind the route reaches the Native
+// command queue): such an entry is a debt - a command route nobody has given a row - so it carries an owner pack and a deadline and follows
+// the ratchet (never new, deadline only earlier). A route that does not reach the queue needs only a reason.
+const route = (key, why, extra = {}) => Object.freeze({ key, why, ...extra });
+const DEBT = { queues: true, owner: 'W-GATE', until: '2026-11-06' }; // the row appears when the gate does (a G reason): W-GATE due 11-06
+export const NOT_COMMAND_ROUTES = Object.freeze([
+  route('POST /api/admin/support-sessions', 'admin surface: opens a support session; changes no game state'),
+  route(String.raw`POST regex:^\/api\/admin\/support-sessions\/([0-9a-f-]{36})\/revoke$`, 'admin surface: ends a support session'),
+  route('POST /api/support-session/revoke', 'the support holder ends their own session; changes no game state'),
+  route('POST /api/account', 'web login / registration (serializedLoginOrRegister); an account, not a character command'),
+  route(String.raw`POST regex:^\/api\/admin\/characters\/(\d{1,10})\/meta$`, 'admin surface: character metadata edit; not a player command'),
+  route(String.raw`POST regex:^\/api\/admin\/server\/(status|start|stop|restart)$`, 'admin surface: stack control; not a player command'),
+  route('POST prefix:/api/auction/', 'auction watch list and mail meta/text (auctionService); auction trades are the service_auction_* rows of the generic ownership route'),
+  route(String.raw`POST regex:^\/api\/ro\/agents\/(\d+)\/persistent-life\/latest\/seen$`, 'marks the latest life summary as seen (one UPDATE on a web table); no Native command'),
+  route('POST /api/web-experience/telemetry', 'client telemetry; changes no game state'),
+  route('POST /api/web-presence', 'presence heartbeat; changes no game state'),
+  route('POST /api/preferences', 'display preferences; changes no game state'),
+  // measured debts (queues: true) - found by the route scan, not by the table. Owner/deadline are INFERENCE (the control confirms them).
+  route('POST /api/characters', 'creates the character; the same request bootstraps the SERVER_AGENT claim (claim_agent) and the first hunt through bootstrapServerAgentOwnership - no row yet (PLAN 3.1 note: server-built actions belong to the row whose entry creates them)', DEBT),
+  route('POST /api/social/voice', 'voice message upload: stores the file, then queues social_voice through the injected queueOwnershipCommand (voice-message-service.mjs:89); CONN-TRACKER F064 plans it into the command routes - no row yet', DEBT),
+]);

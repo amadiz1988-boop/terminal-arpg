@@ -17,6 +17,8 @@ export function gitShow(ref, path) { try { return git(['show', `${ref}:${path}`]
 export const today = () => process.env.G211_TT_TODAY || new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
 
 const TABLE = 'ops/ro-stack/command-table.mjs', REGISTERS = 'scripts/g211-tt/registers.mjs';
+// True once origin/main (the base ref) has the command table: from then on the ratchet, not the Q1 pins, is the comparison.
+export const tableInBase = () => refExists(baseRefName()) && gitShow(baseRefName(), TABLE) !== null;
 export async function loadBaseSnapshot() {
   const ref = baseRefName();
   if (!refExists(ref)) throw new Error(`RATCHET_BASE_MISSING:${ref} cannot be resolved (CI: git fetch origin main first)`);
@@ -29,6 +31,6 @@ export async function loadBaseSnapshot() {
   writeFileSync(join(dir, 'command-table.mjs'), table);
   writeFileSync(join(dir, 'registers.mjs'), registers);
   const [{ COMMAND_TABLE, PACKAGE_DUE, REASON_OWNER }, regs] = await Promise.all([import(pathToFileURL(join(dir, 'command-table.mjs'))), import(pathToFileURL(join(dir, 'registers.mjs')))]);
-  return { snapshot: snapshotOf(COMMAND_TABLE, { fields: regs.FIELD_GROUPS, codes: regs.CODE_GROUPS, pending: regs.PENDING, serverOnly: regs.SERVER_ONLY },
+  return { snapshot: snapshotOf(COMMAND_TABLE, { fields: regs.FIELD_GROUPS, codes: regs.CODE_GROUPS, pending: regs.PENDING, serverOnly: regs.SERVER_ONLY, queued: (regs.NOT_COMMAND_ROUTES ?? []).filter(entry => entry.queues === true) },
     { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER }), source: ref };
 }

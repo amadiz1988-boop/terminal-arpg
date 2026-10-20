@@ -1,6 +1,6 @@
 // G8L-211 TT: checks over the TABLE itself (not over a running command): is every row complete, is every legacy reason still true,
 // does a wired row still wait in the #276 allowlist, do the route registry (#260) and the table describe the same routes.
-import { LEGACY_REASONS } from '../../../ops/ro-stack/command-table.mjs';
+import { LEGACY_REASONS, nativeActionsOf } from '../../../ops/ro-stack/command-table.mjs';
 import { mutant } from './mutant.mjs';
 import { checkRowDeadline } from './deadlines.mjs';
 
@@ -25,6 +25,10 @@ export function checkRowComplete(row, examples, ctx) {
   if (row.film === undefined) bad('missing film');
   else if (!mutant('M34') && row.film !== null && row.film !== 'travel') failures.push(`ROW_FILM:${row.id} film "${row.film}" is not travel or null: the film has ONE start signal (command.stage==='travel')`);
   else if (row.film === 'travel' && row.kind !== 'native') failures.push(`ROW_FILM:${row.id} a web row has no Native result frame to carry stage travel`);
+  // filmFollow (ruling 1): 'phase' = after the command is terminal Native announces the later journey in a PHASE/arv delta carrying the same
+  // marker (stage travel, dest.by player). Only a travel-film row of a native command can have one; absent = null.
+  if (row.filmFollow !== undefined && row.filmFollow !== null && (!mutant('M46')) && (row.filmFollow !== 'phase' || row.film !== 'travel' || row.kind !== 'native'))
+    failures.push(`ROW_FILMFOLLOW:${row.id} filmFollow "${row.filmFollow}" must be phase, on a native row that has film travel`);
   if (!(row.reasons === 'auto' || Array.isArray(row.reasons))) bad('reasons must be "auto" or a list');
   if (row.kind === 'native' && row.status === 'wired' && !row.native) bad('a wired native row needs its Native action');
   for (const cell of row.cells ?? []) if (!ctx.cells.has(cell)) bad(`unknown cell ${cell}`);
@@ -137,6 +141,57 @@ export function checkRegistry(rows, registry, { isPlayerCommandRoute }) {
       ...regexes.filter(entry => methodOk(entry.method, row.method) && entry.test.test(concrete(row.path)))];
     if (entries.length && !entries.some(entry => entry.flow === (row.registryFlow ?? row.flow)))
       failures.push(`ROW_FLOW:${row.id} registry says ${[...new Set(entries.map(entry => entry.flow))].join('/')}, the row says ${row.registryFlow ?? row.flow}${row.registryFlow ? ' (registryFlow)' : ' (add registryFlow if its own F differs)'}`);
+  }
+  return failures;
+}
+
+// ---------- Native action names and the action values of a route (review M1 b) ----------
+// The Native side of a row. `contract` = the pinned Native registry (docs/g211/native-contract/persistent_agent_commands.json, Native's own
+// "add ONE entry to commands[]" list): a browser-reachable action must be enqueue-admitted there.
+export function contractActions(file) {
+  return new Set((file?.commands ?? []).filter(command => command.enqueueAdmitted === true).map(command => command.action));
+}
+export function checkNativeNames(rows, { actions, ownershipPath }) {
+  const failures = [];
+  for (const row of rows) {
+    if (row.kind === 'web') continue;
+    const names = nativeActionsOf(row);
+    if (!names.length) {
+      // a dead route (RETIRE deletes it) has no stable Native action; anything else must name one
+      if (row.owner !== 'RETIRE') failures.push(`ROW_NATIVE_UNKNOWN:${row.id} a native row names no Native action`);
+      continue;
+    }
+    for (const name of names) {
+      if (!mutant('M42') && !actions.has(name)) failures.push(`ROW_NATIVE_UNKNOWN:${row.id} native action "${name}" is not an enqueue-admitted command of the pinned Native registry`);
+    }
+    // the generic ownership route forwards `action` to Native as it is: the row's match and its Native action are the same word
+    if (ownershipPath && row.path === ownershipPath && row.match?.action !== undefined && !(names.length === 1 && names[0] === row.match.action))
+      failures.push(`ROW_NATIVE_MISMATCH:${row.id} the generic ownership route sends action "${row.match.action}" but the row says Native action ${names.join('/')}`);
+  }
+  return failures;
+}
+
+// ownershipActions: what the generic route accepts (dashboard.mjs: ownershipActions). discriminators: Map route path -> Set of the `action`
+// values the code behind a route accepts (route-scan.mjs discriminatorsOf). Both directions: a row's match.action must be accepted, and
+// every accepted value must have a row.
+export function checkActions(rows, { ownershipPath, ownershipActions, discriminators }) {
+  const failures = [];
+  const dedicated = new Map();
+  for (const row of rows) {
+    const action = row.match?.action;
+    if (action === undefined) continue;
+    if (row.path === ownershipPath) {
+      if (!mutant('M44') && !ownershipActions.has(action)) failures.push(`ROW_ACTION_UNKNOWN:${row.id} action "${action}" is not accepted by the generic ownership route (ownershipActions)`);
+      continue;
+    }
+    const key = `${row.method} ${row.path}`;
+    dedicated.set(key, [...(dedicated.get(key) ?? []), row]);
+  }
+  for (const [key, group] of dedicated) {
+    const accepted = discriminators.get(key.split(' ')[1]);
+    if (!accepted) { if (group.length > 1) failures.push(`ROW_MATCH_UNCHECKED:${key} has ${group.length} rows told apart by action but no source for the values the route accepts (route-scan.mjs DISCRIMINATOR_SOURCES)`); continue; }
+    for (const row of group) if (!mutant('M44') && !accepted.has(row.match.action)) failures.push(`ROW_ACTION_UNKNOWN:${row.id} action "${row.match.action}" is not accepted by ${key} (it accepts ${[...accepted].join(', ')})`);
+    for (const value of accepted) if (!mutant('M45') && !group.some(row => row.match.action === value)) failures.push(`ROW_ACTION_UNCOVERED:${key} accepts "${value}" but no row carries it`);
   }
   return failures;
 }

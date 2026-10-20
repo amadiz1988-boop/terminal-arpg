@@ -16,4 +16,9 @@ export const FRAMEWORK_MUTANTS = Object.freeze({
   M27: 'a package may be extended more than once', M28: 'A3e lets the 202 start the film', M29: 'A3e does not require the stage frame to start the film',
   M30: 'A3e allows a film to start twice', M31: 'F numbers are not compared with the registry route entries', M32: 'registryFlow strays are not reported',
   M33: 'A4 ignores the fixture IDLE_REPEAT_READ verdict', M34: 'film column accepts any value', M35: 'register group deadlines are not compared with their owner pack', M36: 'A4 does not check the page took the result',
+  M37: 'the route scan finds no path to the Native command queue', M38: 'a route that reaches the queue and has no row is only ROUTE_UNCLASSIFIED', M39: 'a NOT_COMMAND entry may also have a row',
+  M40: 'a NOT_COMMAND route that reaches the queue need not say queues:true', M41: 'a stale NOT_COMMAND entry is not reported', M42: 'a row native action is not looked up in the Native registry',
+  M43: 'the accepted action values of a route are not read', M44: 'a row action the route does not accept is not reported', M45: 'an accepted action with no row is not reported',
+  M46: 'filmFollow accepts any value anywhere', M47: 'A3e follow-up: the phase name or a wrong stage starts the film', M48: 'A3e follow-up: a system trip (dest.by not player) starts the film',
+  M49: 'A3e follow-up: the PHASE marker may fail to start the film', M50: 'A3e follow-up: a second film for the same command', M51: 'a queues:true debt may be listed without an owner pack deadline',
 });

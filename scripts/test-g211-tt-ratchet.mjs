@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { COMMAND_TABLE, PACKAGE_DUE, REASON_OWNER } from '../ops/ro-stack/command-table.mjs';
-import { FIELD_GROUPS, CODE_GROUPS, PENDING, SERVER_ONLY } from './g211-tt/registers.mjs';
+import { FIELD_GROUPS, CODE_GROUPS, PENDING, SERVER_ONLY, NOT_COMMAND_ROUTES } from './g211-tt/registers.mjs';
 import { snapshotOf, checkRatchet } from './lib/g211-tt/ratchet.mjs';
 import { verifyManifest, compareWithNative } from './lib/g211-tt/pins.mjs';
 import { loadBaseSnapshot, today } from './lib/g211-tt/base-ref.mjs';
@@ -14,7 +14,7 @@ import { readNativeFiles, CONTRACT_FILES } from './g211-tt/sync-native-contract.
 import { readRepo, routeBlock } from './lib/g211-tt/dashboard-slice.mjs';
 
 const root = new URL('../', import.meta.url);
-const current = snapshotOf(COMMAND_TABLE, { fields: FIELD_GROUPS, codes: CODE_GROUPS, pending: PENDING, serverOnly: SERVER_ONLY }, { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER });
+const current = snapshotOf(COMMAND_TABLE, { fields: FIELD_GROUPS, codes: CODE_GROUPS, pending: PENDING, serverOnly: SERVER_ONLY, queued: NOT_COMMAND_ROUTES.filter(entry => entry.queues === true) }, { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER });
 const dashboard = readRepo('ops/ro-stack/dashboard.mjs'), gacha = readRepo('ops/ro-stack/gacha-transaction.mjs');
 const routeAlive = route => {
   const [method, path] = route.split(' ');
