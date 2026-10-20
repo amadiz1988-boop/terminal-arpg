@@ -20,7 +20,7 @@ const plain = (value) => ({ ...value });
 const FORMER_TABLES = [
   ['state-delta.js', /const AUTOMATION_REASON_TEXT\s*=/], ['state-delta.js', /const UNCERTAIN_REASONS\s*=\s*new Set\(/], ['state-delta.js', /const PROGRESS_REASONS\s*=\s*new Set\(/],
   ['state-delta.js', /const COMMAND_OUTCOME_TEXT\s*=\s*Object\.freeze\(/], ['command-outcome.mjs', /'AUCTION_SAVE_PENDING'/], ['command-outcome.mjs', /Object\.freeze\(\{\s*CHECKING/],
-  ['state-delta-commands.js', /const ITEM_REASON_TEXT\s*=/], ['app.js', /const farmTargetRouteBlockerMessages\s*=\s*\{/], ['app.js', /insufficient_skill_points:/],
+  ['state-delta-commands.js', /const ITEM_REASON_TEXT\s*=/], ['app.js', /farm_route_unavailable:\s*'/], ['app.js', /insufficient_skill_points:/],
   ['teleport-reason-messages.mjs', /const TELEPORT_CONTEXT_MESSAGES\s*=/], ['service-entry-messages.mjs', /SERVICE_ENTRY_ACTIVITY_BUSY:/],
   ['world-tree-return.mjs', /ARRIVED:\s*'/], ['job-change-ui.mjs', /JOB_CHANGE_SKILL_POINTS_UNSPENT:/], ['card-synthesis-ui.mjs', /ZENY_INSUFFICIENT:/],
   ['mail-panel.mjs', /READ_TIMEOUT:\s*'/], ['supply-weight-api.mjs', /CONFIG_REVISION_CONFLICT:\s*'/], ['kafra-ui.mjs', /STORAGE_ADMISSION_REJECTED:\s*'/],

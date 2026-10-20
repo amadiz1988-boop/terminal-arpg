@@ -17,7 +17,7 @@ const vm = {setTimeout, clearTimeout, AbortController};
 vm.globalThis = vm;
 for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(read(`ops/ro-stack/dashboard/${file}`), vm);
 const worldMap = runInNewContext(`${cut(app, 'const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')};
-  ({text: typeof worldMapRefusalText === 'function' ? worldMapRefusalText : (error) => farmTargetBlockedMessage(error.message)})`, {StateDelta: vm.StateDelta});
+  ({text: typeof worldMapRefusalText === 'function' ? worldMapRefusalText : (error) => farmTargetBlockedMessage(error.message)})`, {StateDelta: vm.StateDelta, ReasonText: vm.ReasonText});
 class HttpError extends Error { constructor(statusCode, message) { super(message); this.statusCode = statusCode; this.publicCode = ''; } }
 const publicErrorMessage = runInNewContext(`${cut(dashboard, 'function publicErrorMessage(error) {', 'const requestBodyCache')};publicErrorMessage`, {Error});
 const refusal = runInNewContext(`${cut(dashboard, 'const PLAYER_REFUSAL_CODES', '// END PLAYER_REFUSAL_CODES')};playerRefusalCode`, {Set});
