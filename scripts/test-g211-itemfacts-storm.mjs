@@ -1,5 +1,5 @@
 // G8L-211 P-INVHYDRATE (#256): item facts travel as bounded, per-connection-deduplicated `itemfacts` events, never inside a full/delta.
-// Real http socket + real StateSseBroker. The generic drain/backoff guard (hotfix fix/G8L-211-drain-storm-hotfix) lives in test-g211-full-storm.mjs.
+// Real http socket + real StateSseBroker. The per-viewer cap (W-P0a, replaces the drain/backoff guard of the drain-storm hotfix) is tested in test-g211-full-storm.mjs and test-g211-viewer-limit.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -114,25 +114,34 @@ test('#256: an item id is pushed once per connection; a delta for a known id car
   await r.close(res);
 });
 
-test('#256: item facts in a frame the congested connection dropped are not counted as delivered; the next frame brings them', () => {
-  const d = bag(3, { ids: gear }), mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1], inv: { gen: 1, d } } };
+test('#256 + W-P0a: a write the socket accepted (false = wait for drain) counts as delivered; a frame cut by the per-viewer cap does not, the reconnect brings every fact again', () => {
+  const d = bag(3, { ids: gear }), bagIds = d.map(slot => slot.id), mirror = { epoch: 'e1', seq: 100, f: { hp: [1, 1], inv: { gen: 1, d } } };
   const relay = { mirror: () => mirror, healthy: true, terminal: () => null, subscribe() {}, unsubscribe() {}, requestSnapshot() {}, setCommandSource() {}, onEvent() {}, replay: () => null };
   const writes = [];
-  let accept = false, drain = null;
-  const response = { writeHead() {}, write: (frame) => { writes.push(frame); return accept; }, once: (type, fn) => { if (type === 'drain') drain = fn; }, end() {}, writableEnded: false };
-  const broker = new StateSseBroker({ relay, itemFacts, itemFactsVersion: () => 'v', heartbeatMs: 600_000, changeCheckMs: 600_000, log: () => {} });
+  let accept = false, pending = 0, destroyed = 0;
+  const response = { writeHead() {}, write: (frame) => { writes.push(frame); return accept; }, once() {}, end() {}, destroy() { destroyed += 1; }, writableEnded: false,
+    get writableLength() { return pending; } };
+  const broker = new StateSseBroker({ relay, itemFacts, itemFactsVersion: () => 'v', heartbeatMs: 600_000, changeCheckMs: 600_000, maximumViewerBufferBytes: 4096, log: () => {} });
   broker.applySettings({ delta: true });
   assert.equal(broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true); // connect full: write returns false
   const viewer = [...broker.viewers][0];
-  assert.equal(viewer.congested, true);
-  assert.deepEqual([...viewer.factsSent].sort(), d.map(slot => slot.id).sort(), 'the written connect frame counts as delivered');
+  assert.deepEqual([...viewer.factsSent].sort(), [...bagIds].sort(), 'the written connect frame counts as delivered, also when write returned false');
   const count = writes.length;
-  broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: 101, ts: 1, f: { inv: { gen: 2, d: [{ i: 5, id: 501, n: 1 }] } } }); // dropped
-  assert.equal(writes.length, count, 'dropped, not written');
-  assert.equal(viewer.factsSent.has(501), false, 'dropped facts are not delivered facts');
-  assert.equal(viewer.lost, true);
-  mirror.f.inv.d.push({ i: 5, id: 501, n: 1 });
-  accept = true; drain(); // the one full that closes the gap carries what the dropped frame carried
-  const full = writes.slice(count).join('');
-  assert.match(full, /event: itemfacts[^]*"id":501[^]*event: full/, 'facts of 501 ahead of the drain full');
+  broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: 101, ts: 1, f: { inv: { gen: 2, d: [{ i: 5, id: 501, n: 1 }] } } });
+  assert.equal(writes.length, count + 1, 'written in order, not dropped');
+  assert.match(writes.at(-1), /event: itemfacts[^]*"id":501[^]*event: delta/, 'the new id brings its facts ahead of its delta');
+  assert.equal(viewer.factsSent.has(501), true);
+  pending = 4000; // the next frame would take the unsent bytes past the cap: that viewer alone is cut off
+  broker.publish({ type: 'delta', cid: CID, epoch: 'e1', seq: 102, ts: 1, f: { inv: { gen: 3, d: [{ i: 6, id: 502, n: 1 }] } } });
+  assert.equal(writes.length, count + 1, 'the over-limit frame is not written');
+  assert.equal(viewer.closed, true);
+  assert.equal(destroyed, 1, 'the socket is cut');
+  assert.equal(viewer.factsSent.has(502), false, 'facts of the cut frame are not delivered facts');
+  // the reconnect is a new connection record: it starts with an empty sent-set and every id of the bag comes again
+  mirror.f.inv.d.push({ i: 5, id: 501, n: 1 }, { i: 6, id: 502, n: 1 });
+  const again = [];
+  const second = { writeHead() {}, write: (frame) => { again.push(frame); return true; }, once() {}, end() {}, destroy() {}, writableEnded: false, writableLength: 0 };
+  assert.equal(broker.subscribe({ response: second, accountId: 1, characterId: CID, optIn: true, token: 'tok' }), true);
+  const ids = again.join('').match(/event: itemfacts\ndata: (.*)/g).flatMap(line => JSON.parse(line.replace(/^event: itemfacts\ndata: /, '')).items.map(item => item.id)).sort();
+  assert.deepEqual(ids, [...bagIds, 501, 502].sort());
 });

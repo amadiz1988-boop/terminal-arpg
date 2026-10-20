@@ -354,7 +354,9 @@ test('offline hub -> relay -> broker -> actual app -> LOG has zero missed rows a
   } finally { h.close(); }
 });
 
-test('drain writes the combat held while congested, without SUB or a client rebuild (I-21)', () => {
+// P0 W-P0a: was "drain writes the combat held while congested". The broker no longer holds combat for a reader that waits for
+// drain: every frame is written as it arrives (or the viewer is closed past its byte cap), so the drain owes nothing.
+test('combat that arrives while the stream waits for drain is written at once and in order, without SUB or a client rebuild (I-21)', () => {
   const h = rig(), rows = [], markers = [];
   let requests = 0;
   const log = createCombatLog({ renderEvent: row => rows.push(row.cursor), renderMarker: entry => markers.push(entry), requestBase() { requests++; } });
@@ -370,16 +372,16 @@ test('drain writes the combat held while congested, without SUB or a client rebu
     h.transport.emit(full(10, {}, epoch, 150001));
     h.transport.emit(base());
     block = true;
-    h.transport.emit(events([item(1)])); // write(false) still accepts this event
-    h.transport.emit(events([item(2)])); // the last live event is held, not written
-    assert.deepEqual(rows, ['1']);
-    assert.equal(h.broker.metrics.droppedWrites, 1);
-    block = false;
-    response.emit('drain');
+    h.transport.emit(events([item(1)])); // write(false): wait for drain
+    h.transport.emit(events([item(2)])); // still written, in order
     assert.deepEqual(rows, ['1', '2']);
+    block = false;
+    const count = response.frames.length;
+    response.emit('drain');
+    assert.equal(response.frames.length, count, 'the drain writes nothing more');
     assert.deepEqual(markers, []);
     h.transport.emit(events([item(3)]));
-    assert.deepEqual(rows, ['1', '2', '3'], 'cs continues after the held frame');
+    assert.deepEqual(rows, ['1', '2', '3'], 'cs continues');
     assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
     assert.equal(h.relay.channels.get(150001).refs, 1);
     assert.equal(h.relay.channels.get(150001).seq, 10);
@@ -413,24 +415,26 @@ test('older marker precedes the actual insertion point of a complete replay into
   assert.equal(new Set(rows.map(n => n.dataset.combatEventId)).size, 64);
 });
 
-test('combat held behind a recovery full that blocks again is held again and sent on the next drain, never SUB', () => {
+// P0 W-P0a: was "combat held behind a recovery full that blocks again is held again". There is no recovery full any more.
+test('frames that arrive while the stream keeps waiting for drain are all written; drains send no recovery full and never SUB', () => {
   const h = rig();
   try {
     const response = h.open();
     h.transport.emit(full(10, {}, epoch, 150001));
-    response.write = () => false;
-    h.transport.emit(base()); // accepted, congests
+    response.write = function (frame) { this.frames.push(frame); return false; };
+    h.transport.emit(base()); // accepted, waits for drain
     h.transport.emit(events([item(1)]));
-    h.transport.emit({ v: 1, t: 'gameplay', cid: 150001, epoch }); // dropped while congested: the drain owes a recovery full
-    response.emit('drain'); // recovery full is accepted but blocks again; the held frame is held again
-    assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
-    assert.deepEqual([...h.broker.viewers][0].combatHold.frames.map(f => f.ev[0].cs), [1]);
+    h.transport.emit({ v: 1, t: 'gameplay', cid: 150001, epoch });
+    const kinds = response.frames.map(f => f.match(/^event: (.+)$/m)?.[1]).filter(Boolean);
+    assert.deepEqual(kinds.slice(-3), ['combat', 'combat', 'gameplay'], 'written as they arrive');
+    const fulls = response.frames.filter(f => f.includes('event: full\n')).length;
+    response.emit('drain');
     response.write = function (frame) { this.frames.push(frame); return true; };
     response.emit('drain');
+    assert.equal(response.frames.filter(f => f.includes('event: full\n')).length, fulls, 'no recovery full');
     const combat = response.frames.filter(f => f.includes('event: combat\n')).map(f => JSON.parse(f.match(/^data: (.+)$/m)[1]));
-    assert.deepEqual(combat.map(f => [f.k, f.ev?.map(e => e.cs)]), [['ev', [1]]]);
+    assert.deepEqual(combat.map(f => [f.k, f.ev?.map(e => e.cs)]), [['base', undefined], ['ev', [1]]]);
     assert.equal(h.transport.calls.filter(c => c[0] === 'SUB').length, 1);
-    assert.equal([...h.broker.viewers][0].combatHold, null);
     assert.equal(h.relay.channels.get(150001).refs, 1);
     assert.equal(h.reads(), 0);
   } finally { h.close(); }
