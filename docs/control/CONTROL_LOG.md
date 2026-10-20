@@ -1,3 +1,7 @@
+## 2026-10-20 20:17:21 (UTC+8) G8L-211 DEPLOY START 正式機 N1 Native map（main f4b69608，PR #92）
+
+部署 ID G8L211-native-n1-f4b6960-20261020-2017。換 map-server.exe（f4b69608：拿掉補給開關相容版＋D7=D 世界樹待機＋仍滿立刻拒絕＋放行後 phase 正確、0% 藥水不存倉）；conf／db／npc 0 變動；char、login 不換。依 D12（一般程式修正不預演）：審查 PASS（N1 review、合併窄審 review2）、隔離 runtime 量測與 smoke 通過、合併前乾淨 worktree 本機 CI 綠。必過驗收：map gate（SVN、item_db 29419、NPC 20201／Warps 422）、真 Native 重連、g211-measure 雙向（換前／換後）、smoke（is_test：一趟補給循環回世界樹存倉→回圖、phase 正常）。回退 restart-map .bak。W1（PR #294）在本項 RESULT 後才上。執行者 model=claude-opus-5-5 effort=high。
+
 ## 2026-10-20 20:16:55 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #92 MERGED → f4b69608c32571fd641430200d014aa3bcd55e3b
 
 head 5eb8d2978e17211c179387598a5187cc23ec982e（--match-head-commit）。
