@@ -2,9 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import reporter, { mutationResult } from './lib/g211-tt/mutation-results.mjs';
 
 const TARGET = 'target (with parentheses): its own check';
@@ -85,4 +86,77 @@ test('unrelated outage', () => { throw new Error('UNRELATED_FAILURE'); });
       assert.equal(mutationResult(result, selector).killed, false, selector);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// fix5: the mutation runner's own contract. A tiny fixture suite stands in for the TT files so these
+// checks finish in seconds; they still spawn the real mutants.mjs.
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
+const mutantsPath = join(repoRoot, 'scripts/g211-tt/mutants.mjs');
+const taskTempRoot = 'E:/codex-task-data/g211-tt-w';
+
+function runner(args, extraEnv = {}, timeout = 180000) {
+  const env = { ...process.env, ...extraEnv, NODE_OPTIONS: '--max-old-space-size=2048' };
+  delete env.NODE_TEST_CONTEXT;
+  return spawnSync(process.execPath, ['--max-old-space-size=2048', mutantsPath, ...args],
+    { cwd: repoRoot, encoding: 'utf8', timeout, env });
+}
+
+test('fix5 control: a red unmutated suite stops the run and is not credited as a kill (review mutants.mjs:78)', () => {
+  const dir = mkdtempSync(join(taskTempRoot, 'fix5-control-'));
+  const out = join(dir, 'out.json');
+  try {
+    const suite = join(dir, 'suite.mjs');
+    writeFileSync(suite, `import test from 'node:test';\ntest('A1: the good entry is already broken', () => { throw new Error('FIXTURE_ERROR:control-red'); });\n`);
+    const result = runner(['--only', 'M1', '--json', out, '--tests', suite]);
+    assert.equal(existsSync(out), true, `runner wrote no json\n${result.stdout}\n${result.stderr}`);
+    const saved = JSON.parse(readFileSync(out, 'utf8'));
+    assert.notEqual(result.status, 0, result.stdout + result.stderr);
+    assert.equal(saved.completed, false);
+    assert.equal(saved.results.some(entry => entry.id === 'M1' && entry.killed), false);
+    assert.match(result.stderr + result.stdout, /CONTROL_RED|control/i);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('fix5 empty selection: --only of an unknown mutant exits non-zero and does not save completed:true (review mutants.mjs:155)', () => {
+  const dir = mkdtempSync(join(taskTempRoot, 'fix5-empty-'));
+  const out = join(dir, 'out.json');
+  try {
+    const result = runner(['--only', 'M71', '--json', out]);
+    const saved = JSON.parse(readFileSync(out, 'utf8'));
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.equal(saved.completed, false);
+    assert.equal(saved.mutants, 0);
+    assert.match(result.stderr, /ZERO_MUTANTS|no mutant/i);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('fix5 preflight: the reporter self-test is not a per-mutant suite file (review mutants.mjs:15)', () => {
+  const source = readFileSync(mutantsPath, 'utf8');
+  const list = source.match(/const TESTS = (\[[^\]]*\])/);
+  assert.ok(list, 'TESTS list missing');
+  assert.equal(list[1].includes('mutations'), false, list[1]);
+  const dir = mkdtempSync(join(taskTempRoot, 'fix5-preflight-'));
+  const log = join(dir, 'seen.log');
+  const out = join(dir, 'out.json');
+  try {
+    const marker = join(dir, 'marker.mjs');
+    const suite = join(dir, 'suite.mjs');
+    writeFileSync(marker, `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(log)}, 'reporter-ran\\n');\n`);
+    writeFileSync(suite, `import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('A1: the good entry', () => { if (process.env.G211_TT_MUTANT) assert.fail('killed'); });\n`);
+    const result = runner(['--only', 'M1', '--json', out, '--tests', `${marker},${suite}`]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const seen = readFileSync(log, 'utf8').trim().split(/\r?\n/).filter(Boolean);
+    assert.deepEqual(seen, ['reporter-ran']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('fix5 fixture: the reporter fixture lives under the task directory, not the OS temp dir (review test-g211-tt-mutations.mjs:62)', () => {
+  const source = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const usesOsTmp = /mkdtempSync\(\s*join\(\s*tmpdir\(\)/.test(source);
+  assert.equal(usesOsTmp, false);
+  const declared = source.match(/taskTempRoot = '([^']+)'/);
+  assert.ok(declared);
+  const root = resolve(declared[1]);
+  assert.ok(root.replace(/\\/g, '/').toLowerCase().startsWith('e:/codex-task-data/g211-tt-w'));
+  assert.equal(root.replace(/\\/g, '/').toLowerCase().startsWith(tmpdir().replace(/\\/g, '/').toLowerCase()), false);
 });
