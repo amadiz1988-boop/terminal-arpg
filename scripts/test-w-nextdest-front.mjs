@@ -1,0 +1,124 @@
+// G8L-211 W-NEXTDEST page half (PLAN §3.2, §4.1; DECISIONS 2026-10-20 補給中按彩虹橋 / 狩獵鍵與彩虹橋流程 / PLAN §8 裁定 4):
+//  - Native pushes f.dest while a supply journey is pending: derived.nextDestination {map, by}; null clears it.
+//  - "補給完成後會前往 X" only when the player changed the destination (by:"player"); the automatic return shows nothing new (§8 Q4).
+//  - A Native-decided farm press never starts the 30-second arrival wait and never ends as 結果未定 by a timer: the command's terminal ends it.
+//  - The sentence has a Chinese map name, never an English code.
+// The page's own classic scripts run in a vm (real StateDelta, command bus and followResult); only the clock is fake.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+const read = (name) => readFileSync(new URL(name, dash), 'utf8');
+const ctx = { setTimeout, clearTimeout, AbortController, AbortSignal };
+ctx.globalThis = ctx;
+for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js', 'next-destination-ui.js']) runInNewContext(read(file), ctx);
+const D = ctx.StateDelta, UI = ctx.NextDestinationUi;
+const flush = async (n = 6) => { for (let i = 0; i < n; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+const NAMES = { pay_fild04: '培倫野外 4', prt_fild08: '普隆德拉野外 8' };
+const nameOf = (map) => NAMES[map] ?? map;
+const id = '823e4567-e89b-42d3-a456-426614174000';
+
+test('project: f.dest reaches derived.nextDestination; null clears it; a frame without dest leaves it alone', () => {
+  const set = D.project({ phase: 'SUPPLY', dest: { map: 'pay_fild04', by: 'player' } }, 7, null);
+  assert.deepEqual(set.derived.nextDestination, { map: 'pay_fild04', by: 'player' });
+  const cleared = D.project({ phase: 'AUTO_FARM', dest: null }, 7, { derived: { nextDestination: { map: 'pay_fild04', by: 'player' } } });
+  assert.equal(cleared.derived.nextDestination, null);
+  assert.ok(!Object.hasOwn(D.project({ phase: 'SUPPLY' }, 7, null).derived, 'nextDestination'));
+  // the null survives the "a pushed body never overwrites a known value with null" rule
+  const previous = { nextDestination: { map: 'pay_fild04', by: 'player' } };
+  assert.equal(D.pushedValueOmitted(previous, { nextDestination: null }, 'nextDestination', null), false);
+  assert.deepEqual(D.withoutOmittedFields(previous, { nextDestination: null }), { nextDestination: null });
+});
+
+test('sentence: only a destination the player set is announced; the name is Chinese; an unknown map never leaks its code', () => {
+  assert.equal(UI.derivedSentence({ nextDestination: { map: 'pay_fild04', by: 'player' } }, nameOf), '補給完成後會前往 培倫野外 4');
+  assert.equal(UI.derivedSentence({ nextDestination: { map: 'pay_fild04', by: 'auto' } }, nameOf), null, '§8 Q4: the automatic return is not announced');
+  assert.equal(UI.derivedSentence({ nextDestination: null }, nameOf), null);
+  assert.equal(UI.derivedSentence({}, nameOf), null);
+  const unknown = UI.derivedSentence({ nextDestination: { map: 'zzz_fild99', by: 'player' } }, nameOf);
+  assert.ok(/[一-鿿]/.test(unknown) && !/zzz_fild99/.test(unknown) && !/[A-Za-z]{3,}_/.test(unknown), unknown);
+});
+
+test('stage text: the supply window line carries the sentence while the destination is set', () => {
+  const derived = { nextDestination: { map: 'pay_fild04', by: 'player' } };
+  assert.equal(UI.stageText('補給中', derived, nameOf), '補給中　補給完成後會前往 培倫野外 4');
+  assert.equal(UI.stageText('補給中', { nextDestination: { map: 'pay_fild04', by: 'auto' } }, nameOf), '補給中');
+  assert.equal(UI.stageText('尚未啟用', {}, nameOf), '尚未啟用');
+});
+
+test('CONFIRMED NEXT_DESTINATION_SET / UNCHANGED with the receipt value -> the sentence; nothing else is a "set" result', () => {
+  const row = (reasonCode, receipt, status = 'CONFIRMED') => ({ commandId: id, charId: 7, action: 'world_map_teleport', status, reasonCode, receipt });
+  for (const reason of ['NEXT_DESTINATION_SET', 'NEXT_DESTINATION_UNCHANGED'])
+    assert.equal(UI.resultSentence(row(reason, { nextMap: 'pay_fild04', prevMap: 'prt_fild08' }), nameOf), '補給完成後會前往 培倫野外 4');
+  assert.equal(UI.resultSentence(row('NEXT_DESTINATION_SET', null), nameOf), null, 'no value, no sentence (the pushed dest shows it)');
+  assert.equal(UI.resultSentence(row('NEXT_DESTINATION_SET', { nextMap: 'pay_fild04' }, 'REJECTED'), nameOf), null);
+  assert.equal(UI.resultSentence(row('WORLD_MAP_TELEPORT_CONFIRMED', { nextMap: 'pay_fild04' }), nameOf), null);
+});
+
+test('accepted(): only the Native-decided farm answer is a next-destination press', () => {
+  assert.equal(UI.accepted({ reason: 'WORLD_MAP_NEXT_DESTINATION_QUEUED' }), true);
+  for (const reason of ['WORLD_MAP_SUPPLY_QUEUED', 'WORLD_MAP_TELEPORT_QUEUED', 'WORLD_MAP_FARM_START_QUEUED', 'ALREADY_ON_TARGET_MAP', undefined])
+    assert.equal(UI.accepted({ reason }), false);
+  assert.equal(UI.accepted(null), false);
+});
+
+test('confirm texts: the farm map during a supply says it will not be interrupted; the town says it will; neither names an internal state', () => {
+  const farm = UI.confirmText('培倫野外 4'), town = UI.townConfirmText('普隆德拉');
+  assert.equal(farm, '目前正在補給，不會中斷。補給完成後會前往 培倫野外 4 掛機。');
+  assert.equal(town, '會中斷目前的補給，立刻前往 普隆德拉。');
+  assert.equal(UI.SUBMIT_TEXT, '設定為下一個掛機地圖');
+  for (const text of [farm, town]) assert.ok(!/[A-Z]{3,}_[A-Z_]+/.test(text) && !/PERSISTENT|SERVER_AGENT|STOPPED/.test(text));
+});
+
+test('supplying(): the page predicts the journey from the pushed phase; the answer of the server still decides the flow', () => {
+  for (const runtimePhase of ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM', 'DEATH_TOWN_MAINTENANCE', 'DEATH_RETURN_IN_PROGRESS', 'DEATH_RETURN_WAITING_COOLDOWN'])
+    assert.equal(UI.supplying({ derived: { runtimePhase } }), true, runtimePhase);
+  for (const runtimePhase of ['AUTO_FARM', 'IDLE', 'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED', undefined])
+    assert.equal(UI.supplying({ derived: { runtimePhase } }), false, String(runtimePhase));
+  assert.equal(UI.supplying(null), false);
+  assert.equal(UI.arrivalDeadline({ derived: { runtimePhase: 'SUPPLY' } }), null, 'arrival after a supply takes minutes: no 30-second 結果確認中');
+  assert.equal(UI.arrivalDeadline({ derived: { runtimePhase: 'AUTO_FARM' } }), 30000);
+});
+
+test('settle(): a pushed CONFIRMED shows the sentence at once; REJECTED throws its code; no timer ends it', async () => {
+  const shown = [];
+  const bus = D.commands;
+  const confirmed = UI.settle({ commandId: id, charId: 7, nameOf, show: (text) => shown.push(text), isCurrent: () => true });
+  bus.deliver({ command: { commandId: id, charId: 7, action: 'world_map_teleport', status: 'QUEUED', reasonCode: null } });
+  await flush();
+  assert.deepEqual(shown, [], 'QUEUED is not a result');
+  bus.deliver({ command: { commandId: id, charId: 7, action: 'world_map_teleport', status: 'CONFIRMED', reasonCode: 'NEXT_DESTINATION_SET', receipt: { nextMap: 'pay_fild04', prevMap: 'prt_fild08' } } });
+  const row = await confirmed;
+  assert.equal(row.status, 'CONFIRMED');
+  assert.deepEqual(shown, ['補給完成後會前往 培倫野外 4']);
+
+  const id2 = '923e4567-e89b-42d3-a456-426614174000';
+  const refused = UI.settle({ commandId: id2, charId: 7, nameOf, show: (text) => shown.push(text), isCurrent: () => true });
+  bus.deliver({ command: { commandId: id2, charId: 7, action: 'world_map_teleport', status: 'REJECTED', reasonCode: 'NEXT_DESTINATION_JOURNEY_ENDED' } });
+  await assert.rejects(refused, (error) => error.message === 'NEXT_DESTINATION_JOURNEY_ENDED' && error.code === 'NEXT_DESTINATION_JOURNEY_ENDED');
+});
+
+test('wiring (app.js): the farm press asks the helper; the supply window line goes through stageText; the town confirm through townConfirmText', () => {
+  const app = read('app.js');
+  const apply = app.slice(app.indexOf("apply.onclick = () => {"), app.indexOf('controls.append(apply);'));
+  assert.match(apply, /NextDestinationUi\.supplying\(lastState\)/, 'confirm text by phase');
+  assert.match(apply, /NextDestinationUi\.confirmText\(/);
+  assert.match(apply, /NextDestinationUi\.arrivalDeadline\(lastState\)/, 'no 30-second arrival wait for a press during a supply');
+  assert.match(apply, /NextDestinationUi\.accepted\(result\)/);
+  assert.match(apply, /NextDestinationUi\.settle\(/);
+  assert.ok(apply.indexOf('NextDestinationUi.accepted(result)') < apply.indexOf('preflightAccepted'), 'a next-destination press plays no teleport film');
+  assert.match(app, /NextDestinationUi\.stageText\(/);
+  assert.match(app, /NextDestinationUi\.townConfirmText\(/);
+  const html = read('index.html');
+  const at = html.indexOf('/next-destination-ui.js'), appAt = html.indexOf('/app.js');
+  assert.ok(at > 0 && at < appAt, 'the helper is loaded before app.js');
+  assert.match(html, /\/next-destination-ui\.js\?v=[\w.-]+/);
+});
+
+test('no timer, no poll, no fetch in the helper (連線鐵律 1)', () => {
+  const source = read('next-destination-ui.js');
+  for (const forbidden of ['setInterval', 'requestAnimationFrame', 'fetch(', 'EventSource', 'addEventListener(\'focus\'', 'visibilitychange'])
+    assert.ok(!source.includes(forbidden), forbidden);
+});
