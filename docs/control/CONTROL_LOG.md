@@ -1,3 +1,9 @@
+## 2026-10-20 15:18 (UTC+8) G8L-211 DEPLOY RESULT 正式機 D2 Web 整組 PASS
+
+部署 ID G8L211-w2web-a91d7cb-20261020-0651。main a91d7cba 的 83 檔（M 63／A 20）＝R9 候選 bytes，PROD drift 0，dry run 0 blocker（plan 和 R9 相同）。15:07:30 DEPLOYED_VERIFIED：Dashboard 26772→52028，Web 中斷約 5.5 s，環境變數名稱 PASS，送出的靜態檔 58/58＝候選，health ok，internal health commandWakeEnabled:true。真 Native 重連：跨重啟 4.4 s 解鎖、沒回登入頁；強制重連 142／347／110 ms。measure 換後 390／1280 都 10/10，伺服器→畫面 p95 18.5／50.5 ms。smoke（150111）：喝藥、回世界樹、卡普拉、彩虹橋、配點都過，英文碼 0，部署後 10 分鐘 err log 0 行。**和 R9 A 段的差異**：傳送的結果推送 2.4–17 秒才到頁面（R9 是 38–100 ms），抵達本身不慢，是否接 D3 由中控決定。沒有回退。本項後 web-manifest 列出的檔的正式機＝main a91d7cba。
+
+中控裁定：傳送結果推送慢為正式機既有現象（10/18 N-NOWARP RESULT 已記「結果推送慢＝正式機尚未上 W2，既有」；換前換後 measure 指令→畫面一致、抵達本身不慢），非 D2 退步；接 D3，D3 換前換後加量傳送推送延遲對照。START 時間標示註記：D2 START 條目時間 06:51 為 UTC，實為台灣 14:51。
+
 ## 2026-10-20 06:51:19 (UTC+8) G8L-211 DEPLOY START 正式機 D2 Web 整組（main a91d7cba）
 
 部署 ID G8L211-w2web-a91d7cb-20261020-0651。單項部署 v2.2：W2 整組＋#282／#264／W-P0a（取代 D1 熱修，使用者同意併為一次部署）／#290／#291，83 檔（M 63／A 20），需重啟 Dashboard。依據 E:/codex-task-data/g211-deploy-w2-plan/DEPLOY-PLAN.md §6.5；同候選預演 R9 A 段 PASS、D2-3 dry run 0 blocker（g211-integration-rehearsal-r9/REPORT.md）；各 PR 審查 PASS。必過驗收：真 Native 重連、g211-measure 雙向（換前／換後）、health commandWakeEnabled:true、smoke（is_test 150111）。ExpectedActive 用部署當下實測值。回退 rollback-211。D3（Native map 2ffb71b6＋conf 76b4cf5）於 D2 RESULT 後同一安靜時段接續。執行者 model=claude-opus-5-5 effort=high。
