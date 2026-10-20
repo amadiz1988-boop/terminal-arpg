@@ -50,7 +50,7 @@ export async function postServiceCommand(request, path, options, {charId, comman
     // G6: a manual travel press the server ended with its own body (settled) has no pushed row to wait for: close the join here.
     const ended = settledTravelRow(error, commandId, charId);
     if (ended) {
-      if (!results.isTerminal?.(results.latest?.(commandId, charId))) results.deliver?.({command: ended});
+      results.deliver?.({command: ended}); // the bus keeps the higher rank: an already pushed terminal row is not replaced
       return joined;
     }
     if (commandAdmissionRefused(error) && !results.isTerminal?.(results.latest?.(commandId, charId))) throw error;

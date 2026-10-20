@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createHubReturn, HUB_RETURN_MESSAGES, hubReturnPendingKey } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { postServiceCommand } from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import { settledTravelRow } from '../ops/ro-stack/dashboard/manual-travel-settled.mjs';
+import { commandOutcome } from '../ops/ro-stack/dashboard/command-outcome.mjs';
 
 const vmContext = { setTimeout, clearTimeout };
 vmContext.globalThis = vmContext;
@@ -176,4 +178,14 @@ test('G6: a terminal result that was already pushed wins over the settled 409 (s
   h.bus.observe(7, 'full', { map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 42 });
   const result = await settles(h.hub.run(7));
   assert.equal(result.status, 'ARRIVED', JSON.stringify(result));
+});
+
+test('G6: the three settled bodies classify as REJECTED / UNKNOWN_CLOSED / REJECTED on the command bus (closed must not roll the screen back)', () => {
+  const outcome = (settled, code) => commandOutcome(settledTravelRow(settledError(settled, code), ids[0], 7));
+  assert.equal(outcome('stopped_only', 'MANUAL_TRAVEL_STOPPED_ONLY'), 'REJECTED');
+  assert.equal(outcome('closed', 'MANUAL_TRAVEL_RESULT_UNKNOWN'), 'UNKNOWN_CLOSED');
+  assert.equal(outcome('ended', 'WORLD_MAP_BUSY'), 'REJECTED');
+  assert.equal(settledTravelRow(settledError(undefined, 'WORLD_MAP_BUSY'), ids[0], 7), null, 'a plain 409 is not a settled press');
+  assert.equal(settledTravelRow(settledError('other', 'X_Y'), ids[0], 7), null);
+  assert.equal(settledTravelRow(null, ids[0], 7), null);
 });
