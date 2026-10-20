@@ -81,23 +81,39 @@ export function checkWiredNotInAllowlist(rows, allowlist) {
 }
 
 // The route registry (P-GUARD flow-registry.json, #260) against the table. null = the registry is not in main yet: disabled.
-const keyOfRow = row => `${row.method} ${row.path.replace(':id', ':param')}`;
+// Registry route keys are "<METHOD|ANY> <path>" where path is a literal ("/api/x", ":param" for a variable segment) or
+// "re:<regex source>"; the table normalises its own ":id" the same way. A literal entry names ONE route; a regex entry covers the
+// rows whose concrete path it matches (the generic ownership route).
+const concrete = path => path.replace(':id', '1').replace(':param', '1');
+const normal = path => path.replace(':id', ':param');
+const parseKey = key => { const split = key.indexOf(' '); return { method: key.slice(0, split), path: key.slice(split + 1) }; };
+// P-GUARD cuts long keys: a cut-off regex cannot be compiled and then matches nothing.
+const safeRegex = source => { try { return new RegExp(source); } catch { return { test: () => false }; } };
+const methodOk = (entryMethod, rowMethod) => entryMethod === 'ANY' || entryMethod === rowMethod;
 export function checkRegistry(rows, registry, { isPlayerCommandRoute }) {
   if (!registry) return null;
   const failures = [];
-  const routes = registry.entries.filter(entry => entry.kind === 'route');
-  const registryKeys = new Map(routes.map(entry => [entry.key, entry.flow]));
-  const rowsByKey = new Map();
-  for (const row of rows) rowsByKey.set(keyOfRow(row), [...(rowsByKey.get(keyOfRow(row)) ?? []), row]);
-  for (const entry of routes) {
-    const [method, path] = entry.key.split(' ');
-    if (!isPlayerCommandRoute(path.replace(':param', '1'), method)) continue;
-    if (!rowsByKey.has(entry.key)) failures.push(`ROW_MISSING:${entry.key} is a player command route with no row in the command table`);
+  const routes = registry.entries.filter(entry => entry.kind === 'route').map(entry => ({ ...entry, ...parseKey(entry.key) }));
+  const literals = routes.filter(entry => !entry.path.startsWith('re:'));
+  const regexes = routes.filter(entry => entry.path.startsWith('re:')).map(entry => ({ ...entry, test: safeRegex(entry.path.slice(3)) }));
+  // table -> registry: every row's route is in the registry
+  for (const row of rows) {
+    const hit = literals.some(entry => methodOk(entry.method, row.method) && normal(entry.path) === normal(row.path)) ||
+      regexes.some(entry => methodOk(entry.method, row.method) && entry.test.test(concrete(row.path)));
+    if (!hit) failures.push(`ROW_ORPHAN:${row.id} ${row.method} ${row.path} is not a route in the flow registry`);
   }
-  for (const [key, group] of rowsByKey) {
-    if (!registryKeys.has(key)) { for (const row of group) failures.push(`ROW_ORPHAN:${row.id} ${key} is not a route in the flow registry`); continue; }
-    const flows = group.map(row => row.flow);
-    if (!flows.includes(registryKeys.get(key))) failures.push(`ROW_FLOW:${group[0].id} registry says ${registryKeys.get(key)}, rows say ${flows.join('/')}`);
+  // registry -> table: every player command route of the registry has a row
+  for (const entry of literals) {
+    if (!['ANY', 'POST'].includes(entry.method) || !isPlayerCommandRoute(concrete(entry.path), 'POST')) continue;
+    if (!rows.some(row => normal(row.path) === normal(entry.path))) failures.push(`ROW_MISSING:${entry.method} ${entry.path} is a player command route with no row in the command table`);
+  }
+  // F numbers: every literal registry entry of a row's path must carry one of that path's row flows
+  const reported = new Set();
+  for (const entry of literals) {
+    const group = rows.filter(row => methodOk(entry.method, row.method) && normal(row.path) === normal(entry.path));
+    if (!group.length || group.some(row => row.flow === entry.flow) || reported.has(`${group[0].id}|${entry.flow}`)) continue;
+    reported.add(`${group[0].id}|${entry.flow}`);
+    failures.push(`ROW_FLOW:${group[0].id} registry (${entry.file ?? '?'}) says ${entry.flow}, rows say ${[...new Set(group.map(row => row.flow))].join('/')}`);
   }
   return failures;
 }

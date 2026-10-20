@@ -247,17 +247,19 @@ test('PIN: a hand-edited or missing or extra pinned copy fails; a copy that diff
   assert.ok(compareWithNative({ files, native: gone }).some(line => line.startsWith('PIN_DIFF:reason-codes.json')));
 });
 test('ROW_MISSING / ROW_ORPHAN / ROW_FLOW: the route registry (#260) and the table must describe the same routes', () => {
-  const registry = { entries: [{ kind: 'route', key: 'POST /api/item-action', flow: 'F030' }, { kind: 'route', key: 'GET /api/state', flow: 'F001' },
-    { kind: 'route', key: 'POST /api/ro/agents/:param/ownership/commands', flow: 'F105' }] };
+  const registry = { entries: [{ kind: 'route', key: 'ANY /api/item-action', flow: 'F030', file: 'ops/ro-stack/dashboard.mjs' }, { kind: 'route', key: 'GET /api/state', flow: 'F001' },
+    { kind: 'route', key: String.raw`ANY re:^\/api\/ro\/agents\/(\d+)\/ownership\/commands$`, flow: 'UNTRIAGED' }] };
   const rows = [ROW, { ...ROW, id: 'svc.enter', path: '/api/ro/agents/:id/ownership/commands', flow: 'F105' }];
   const isPlayer = (path, method) => method === 'POST' && (path === '/api/item-action' || path === '/api/ro/agents/1/ownership/commands' || path === '/api/new-thing');
-  assert.deepEqual(checkRegistry(rows, registry, { isPlayerCommandRoute: isPlayer }), []);
+  assert.deepEqual(checkRegistry(rows, registry, { isPlayerCommandRoute: isPlayer }), [], 'a regex entry covers the generic route; an UNTRIAGED regex entry does not demand an F number');
   const withNew = { entries: [...registry.entries, { kind: 'route', key: 'POST /api/new-thing', flow: 'F999' }] };
   assert.ok(checkRegistry(rows, withNew, { isPlayerCommandRoute: isPlayer }).some(line => line.startsWith('ROW_MISSING:POST /api/new-thing')));
-  assert.ok(checkRegistry([ROW], registry, { isPlayerCommandRoute: isPlayer }).some(line => line.startsWith('ROW_MISSING:POST /api/ro/agents/:param/ownership/commands')));
+  assert.ok(checkRegistry([ROW], registry, { isPlayerCommandRoute: isPlayer }).length === 0, 'a regex-only route needs no literal row');
   assert.ok(checkRegistry([...rows, { ...ROW, id: 'ghost', path: '/api/ghost', flow: 'F777' }], registry, { isPlayerCommandRoute: isPlayer })
     .some(line => line.startsWith('ROW_ORPHAN:ghost')));
   assert.ok(checkRegistry([{ ...ROW, flow: 'F031' }, rows[1]], registry, { isPlayerCommandRoute: isPlayer }).some(line => line.startsWith('ROW_FLOW:sample.use')));
+  const untriaged = { entries: [{ kind: 'route', key: 'ANY /api/item-action', flow: 'UNTRIAGED' }] };
+  assert.ok(checkRegistry([ROW], untriaged, { isPlayerCommandRoute: isPlayer }).some(line => line.startsWith('ROW_FLOW:sample.use')), 'UNTRIAGED never matches a row F number');
   assert.equal(checkRegistry(rows, null, { isPlayerCommandRoute: isPlayer }), null, 'registry absent (#260 not in main): disabled, reported by the caller');
 });
 test('memory db: a duplicate command_id affects 0 rows (never looser than the database)', async () => {
