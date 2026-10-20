@@ -29,6 +29,7 @@ function setup(states, nativeState, lastCommand = { status: 'CONFIRMED' }) {
   const api = runInNewContext(body + '\nqueueManualRainbowIntent', {
     ...teleportDedupe, Map, Number, Date, farmOperations, pendingRelocations, deferredFarmResume, LIVE_STATUS_MAX_AGE_MS: 15000,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', randomUUID: () => 'manual-1', nativeSupplyPolicyCommandEnabled: false,
+    liveStatusViewOf: (_charId, live) => ({ fresh: true, ...live }),
     playerWorldMapAvailability: async () => ({ maps: [{ map: 'field', buttonState: 'AVAILABLE' }], towns: [{ map: 'town', buttonState: 'AVAILABLE' }] }),
     HttpError: class extends Error { constructor(status, message) { super(message); this.status = status; } },
     playerWorldMapProjection: { farmRows: new Map([['field', { kind: 'farm', farmSelectionAvailable: true }]]),

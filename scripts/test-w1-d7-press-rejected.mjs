@@ -35,7 +35,7 @@ function page(order) {
   const context = vm.createContext({ setTimeout, clearTimeout, AbortController, console, crypto: { randomUUID: () => 'press-1' } });
   context.globalThis = context;
   for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), context);
-  const media = { play: 0, stop: 0, fallback: 0 }, notices = [], statuses = [];
+  const media = { play: 0, stop: 0, fallback: 0 }, notices = [], apiCalls = [];
   const nodes = new Map();
   const $ = (key) => nodes.get(key) ?? (nodes.set(key, { textContent: '', classList: { add() {}, remove() {}, contains: () => false }, dataset: {} }), nodes.get(key));
   const presentation = createWorldMapTeleportPresentation({
@@ -47,6 +47,7 @@ function page(order) {
   let respond;
   const api = (_url, options) => {
     const body = JSON.parse(options.body);
+    apiCalls.push(body);
     const row = { commandId: body.commandId, charId: CHAR, status: 'QUEUED', action: 'world_map_teleport' };
     // order 'accepted-first'：202 先回來；order 'rejected-first'：推送的拒絕先到，202 之後才被處理
     return new Promise((resolveApi) => { respond = () => resolveApi({ command: row, mapId: body.mapId }); });
@@ -70,7 +71,7 @@ ${seam('function rejectAppCommand(', 'async function waitAppCommandAcrossPages('
 ${submitHandler}
 globalThis.__submit = submit;`, context);
   const reject = (code) => context.StateDelta.commands.deliver({ command: { commandId: 'press-1', charId: CHAR, status: 'REJECTED', action: 'world_map_teleport', reasonCode: code } });
-  return { context, media, notices, submit, apply, presentation, respond: () => respond(), reject, order };
+  return { context, media, notices, apiCalls, submit, apply, presentation, respond: () => respond(), reject, order };
 }
 
 async function press(code, order) {
@@ -84,6 +85,14 @@ async function press(code, order) {
   return p;
 }
 
+// 玩家整理完背包／倉庫後，不必關掉世界地圖就能再按一次：確認鍵的處理函式（進入條件＝畫面在可再按狀態）會再送一次請求
+async function pressAgain(p) {
+  const before = p.apiCalls.length;
+  p.submit.onclick();
+  await turn();
+  assert.equal(p.apiCalls.length, before + 1, '拒絕之後同一個畫面可以再按一次（不用關掉再開）');
+}
+
 for (const [code, text] of Object.entries(NATIVE_CAPACITY_BLOCK)) {
   test(`${code}：推送的拒絕比 202 先到 → 不播過場、提示白話、按鈕恢復、畫面回到可再按`, async () => {
     const p = await press(code, 'rejected-first');
@@ -92,6 +101,7 @@ for (const [code, text] of Object.entries(NATIVE_CAPACITY_BLOCK)) {
     assert.equal(p.submit.disabled, false, '確認鍵恢復');
     assert.equal(p.apply.disabled, false, '設定鍵恢復');
     assert.equal(p.presentation.state, 'MAP_PORTAL_OPEN', '回到可以再按的狀態');
+    await pressAgain(p);
     assert.ok(!/[A-Z]{2,}_[A-Z_]+/.test(p.notices[0]));
   });
   test(`${code}：202 先到、之後才推送拒絕 → 影片最多只開始一次且立刻停止；提示白話、按鈕恢復、不卡在等待抵達`, async () => {
@@ -103,7 +113,8 @@ for (const [code, text] of Object.entries(NATIVE_CAPACITY_BLOCK)) {
     assert.equal(p.submit.disabled, false);
     assert.equal(p.apply.disabled, false);
     assert.equal(p.presentation.isTransitionActive(), false, '不再算傳送進行中（不鎖畫面）');
-    assert.equal(p.presentation.state, 'IDLE');
+    assert.equal(p.presentation.state, 'MAP_PORTAL_OPEN', '回到可以再按的狀態');
+    await pressAgain(p);
   });
 }
 
@@ -114,5 +125,16 @@ test('未知碼被拒：同樣停影片、按鈕恢復，提示是通用中文�
     assert.ok(/[一-鿿]/.test(p.notices[0]) && !/[A-Z]{2,}_[A-Z_]+/.test(p.notices[0]), p.notices[0]);
     assert.equal(p.submit.disabled, false);
     assert.equal(p.apply.disabled, false);
+    assert.equal(p.presentation.state, 'MAP_PORTAL_OPEN');
   }
+});
+
+test('拒絕到的時候世界地圖已經被玩家關掉（等待中關閉）：不把畫面狀態改成可再按，之後重新開啟仍然正常', async () => {
+  const p = page('accepted-first');
+  p.context.$('#worldMapOverlay').classList.contains = () => true; // 已隱藏
+  p.presentation.open();
+  const pressed = p.submit.onclick();
+  await turn(); p.respond(); await turn(); p.reject('STORAGE_FULL'); await pressed; await turn();
+  assert.equal(p.presentation.state, 'IDLE');
+  assert.equal(p.presentation.open(), true, '重新開啟地圖時 open() 仍可用');
 });

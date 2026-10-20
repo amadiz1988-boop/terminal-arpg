@@ -738,6 +738,10 @@
     // W2 fix27 (整合預演 r6 M-A): the stop was confirmed, the teleport was not sent
     MANUAL_TRAVEL_STOPPED_ONLY: '已停止目前的行動，傳送尚未送出，請再按一次傳送。',
     INVENTORY_INDEX_UNAVAILABLE: '背包資料尚未就緒，請稍後再試', SUPPLY_IN_PROGRESS: '補給中，完成後再操作',
+    // W1 fix2 (D7=D): why a character that is over the weight line after the Hub services waits in the Hub, or why a press for a farm map is refused
+    // while it waits. Native owns the rule and the code; scripts/lib/w1-d7-native-reasons.mjs pins code and sentence (test-w1-d7-reason-text).
+    STORAGE_FULL: '倉庫已滿，請整理倉庫', INVENTORY_FULL_NO_STORAGE: '負重已滿，請整理背包或開啟自動存倉',
+    INVENTORY_FULL_NOTHING_STORABLE: '負重已滿，請整理背包',
     invalid_request_id: '這次操作的識別碼無效，請重新整理頁面後再試', farm_intent_cancelled: '這次傳送已被取消，請重新選擇',
     farm_arrival_not_confirmed: '尚未確認角色已抵達，請稍後再試', farm_activation_invalid: '掛機設定有誤，請重新選擇掛機地圖',
     OPENKORE_HANDOFF_RETIRED: '這個操作已不再提供', invalid_stat: '能力值設定無效，請重新操作', invalid_skill: '技能無效，請重新選擇',

@@ -70,7 +70,8 @@ import assert from 'node:assert/strict';
 // G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity (merge main 4b041e27c): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
 // G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity (merge W-P0a 7152c2db3): cf570c71c895aa42e9f381ea7e3ce8598b8b9e039cda5c659a649dc95d77f7ee.
 // G8L-211 PR-W1 (補給開關拿掉): setSupplyCycle shows only the phase/stage text (no 尚未啟用 branch) and the dead legacy supply form code (render branch, submit handler, rule labels) is removed from app.js (-118 lines); previous identity (merge main a91d7cba6): 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd.
-export const G95_APP_SHA256 = '1f6448068b27e4739d884127542223a01368ab601267e95ac2b14f1da522f048';
+// G8L-211 PR-W1 fix2 (D7=D): farmTargetBlockedMessage no longer returns a raw reason code (a code nobody words shows the generic line), and a refused or failed World Map press goes back to the press-ready state while the map is still open (settleWorldMapPressFailure; the two catch blocks call it) so a full bag can be fixed and the button pressed again; previous identity: 1f6448068b27e4739d884127542223a01368ab601267e95ac2b14f1da522f048.
+export const G95_APP_SHA256 = 'e491c46e5897812d26abff360ac2ebbc7e98cf3cfd4ca4577bd55f5afc253ecf';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

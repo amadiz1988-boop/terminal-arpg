@@ -6558,9 +6558,12 @@ function farmTargetRouteMessage(reason) {
       ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : undefined);
 }
 // The hunt Start/Stop buttons (syncAutomationControls): not a teleport. W2's plain table first; only a code the teleport table words
-// (StateDelta.knownReasonText misses it) gets teleport text; anything else stays the caller's.
+// (StateDelta.knownReasonText misses it) gets teleport text; a sentence the caller already has stays; a code nobody words shows the generic line.
 function farmTargetBlockedMessage(reason) {
-  return farmTargetRouteMessage(reason) ?? StateDelta.knownReasonText(reason) ?? globalThis.teleportCodeMessage?.(reason) ?? reason;
+  const known = farmTargetRouteMessage(reason) ?? StateDelta.knownReasonText(reason) ?? globalThis.teleportCodeMessage?.(reason);
+  if (known !== undefined) return known;
+  const text = String(reason ?? '').trim();
+  return !text || /^[A-Za-z0-9_.:= -]+$/.test(text) ? '這次操作沒有完成，請稍後再試' : reason;
 }
 // A World Map teleport failure or refusal: unknown codes get the teleport line.
 function teleportBlockedMessage(reason) {
@@ -6578,6 +6581,13 @@ function worldMapRefusalText(error) {
   }
   const shown = String(teleportBlockedMessage(error?.message) ?? '').trim();
   return !shown || /^[A-Za-z0-9_.:= -]+$/.test(shown) ? '伺服器操作失敗' : shown;
+}
+// A refused or failed press ends its presentation (film stopped, music back). While the player still looks at the map it goes back to the state a
+// press needs, so the cause (a full bag, a full storage) can be fixed and the same button pressed again without closing the map; a map the player
+// closed while waiting is left idle (openWorldMap opens it again).
+function settleWorldMapPressFailure(error) {
+  if (!worldMapTravelPresentation.failed(error)) worldMapTravelPresentation.preflightRejected();
+  else if (!$('#worldMapOverlay').classList.contains('hidden')) worldMapTravelPresentation.open();
 }
 function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
   const summary = mapInfoData?.maps?.[mapId];
@@ -7027,8 +7037,7 @@ async function selectWorldMap(mapId) {
       } catch (error) {
         if (travelSignal.aborted || !travelOwner.isCurrent()) return;
         if (travelSignal.aborted || !travelOwner.isCurrent()) return;
-        if (!worldMapTravelPresentation.failed(error))
-          worldMapTravelPresentation.preflightRejected();
+        settleWorldMapPressFailure(error);
         confirm.classList.add('hidden');
         showWorldMapNotice(worldMapRefusalText(error));
       } finally {
@@ -8726,8 +8735,7 @@ function selectTownWorldMap(mapId) {
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
     } catch (error) {
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
-      if (!worldMapTravelPresentation.failed(error))
-        worldMapTravelPresentation.preflightRejected();
+      settleWorldMapPressFailure(error);
       showWorldMapNotice(worldMapRefusalText(error));
       confirm.classList.add('hidden');
     } finally { if (!travelSignal.aborted && travelOwner.isCurrent()) submit.disabled = false; travelLifetime.abort(); }

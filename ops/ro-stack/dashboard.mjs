@@ -3578,7 +3578,9 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
             state.agentMode === 'PERSISTENT_IDLE' && state.revision === current.revision &&
             restore?.version === 1 && restore.state === 'STANDBY' &&
             ['FREQUENT_DEATH_STANDBY', 'SUPPLY_RETURN_FUNDS_BLOCKED',
-              'DEATH_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY'].includes(restore.reason) &&
+              'DEATH_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY',
+              // W1 fix2 (D7=D): over the weight line after the Hub services; Native owns the rule and the codes (it also refuses this press with the same reason)
+              'STORAGE_FULL', 'INVENTORY_FULL_NO_STORAGE', 'INVENTORY_FULL_NOTHING_STORABLE'].includes(restore.reason) &&
             typeof state.targetMap === 'string' && state.targetMap.length > 0 &&
             restore.targetMap === state.targetMap && rules.targetMap === state.targetMap &&
             !rules._farmContinuationCancelled && (!pending || pending.stage === 'BLOCKED') &&
