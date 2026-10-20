@@ -163,3 +163,19 @@ test('Native 待機列 → Web 讀出的狀態：supplyPhase 為空、不算補�
     assert.equal(nativeFarmRunning({}, false, { serverAgentReadModel: true, runtimePhase: view.phase, supplyPhase: view.supplyPhase }), false, `${runtimePhase}/${code} 不是掛機中`);
   }
 });
+
+test('狩獵：玩家旅程在待機仍滿時被 Native 取消／拒絕（終態 reasonCode＝三碼）→ 提示是白話，按鈕結案', async () => {
+  for (const status of ['REJECTED', 'CANCELLED']) for (const [code, text] of Object.entries(NATIVE_CAPACITY_BLOCK)) {
+    const commandId = `hunt-${status}-${code}`, charId = 7;
+    StateDelta.commands.deliver({ command: { commandId, charId, status, reasonCode: code, action: 'start_farm' } });
+    const nodes = {};
+    const query = (selector) => (nodes[selector] ??= { disabled: false, title: '', textContent: '' });
+    const error = await StateDelta.settleAutomationCommand({ commandId, charId }, { isCurrent: () => true, applyController() {}, sync() {}, query })
+      .then(() => null, (thrown) => thrown);
+    assert.ok(error, `${status}/${code} 要結案為拒絕`);
+    assert.equal(error.message, text, `${status}/${code}`);
+    assert.equal(error.reasonCode, code);
+    // 頁面 catch 的顯示：automationReasonText(error.code, error.message)
+    assert.equal(StateDelta.automationReasonText(error.code, error.message), text);
+  }
+});
