@@ -19,9 +19,9 @@ class HttpError extends Error {
   constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
 }
 
-test('fresh acceptance must not read the command table after INSERT', () => {
+test('fresh acceptance must not read the command table after INSERT', async () => {
   const bindings = {
-    STATE_REVISION: Symbol('state revision'), escapeSql: String,
+    commandWriteGrant, enqueueCommand, STATE_REVISION: Symbol('state revision'), escapeSql: String,
     isKafraAction: () => false, isGachaAction: () => false,
     CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {},
   };
@@ -31,8 +31,9 @@ test('fresh acceptance must not read the command table after INSERT', () => {
     fn('buildAgentCommandInsertSql'),
     'buildAgentCommandInsertSql',
   ].join('\n'), bindings);
-  const sql = build('00000000-0000-4000-8000-000000000001', 7,
-    'equip_item', '{}', 'a'.repeat(64), 3);
+  let sql;
+  await assert.doesNotReject(async () => { sql = await withRegisteredCommand('equip_item', () => build('00000000-0000-4000-8000-000000000001', 7,
+    'equip_item', '{}', 'a'.repeat(64), 3)); });
   // Design permits SELECT ROW_COUNT(), not a fresh command-table view/hash read.
   const afterInsert = sql.slice(sql.indexOf(';') + 1);
   assert.doesNotMatch(afterInsert, /\b(?:FROM|JOIN)\s+persistent_agent_command\b/i,

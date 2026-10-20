@@ -73,7 +73,7 @@ const INDEX_017 = read('ops/ro-stack/sql/017-persistent-agent-command-queued-ind
 // The accept statement and the payload hash exactly as dashboard.mjs has them; the replay read is W2's admission SELECT.
 const source = read('ops/ro-stack/dashboard.mjs').replaceAll('\r\n', '\n');
 const slice = (start, end) => { const a = source.indexOf(start), b = source.indexOf(end, a + 1); if (a < 0 || b < 0) throw Error('SOURCE ' + start); return source.slice(a, b); };
-const bindings = { isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS: new Set(['chat_message']), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash };
+const bindings = { commandWriteGrant, enqueueCommand, isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS: new Set(['chat_message']), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash };
 assert.equal(bindings.commandWriteGrant, commandWriteGrant, 'migration fixture uses the real grant');
 assert.equal(bindings.enqueueCommand, enqueueCommand, 'migration fixture uses the real writer');
 const web = runInNewContext([
@@ -81,13 +81,16 @@ const web = runInNewContext([
   slice('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand('),
   '({ buildAgentCommandInsertSql })',
 ].join('\n'), bindings);
+const rawBuild = web.buildAgentCommandInsertSql;
+web.buildAgentCommandInsertSql = (...args) => withRegisteredCommand(args[2], () => rawBuild(...args));
+assert.notEqual(web.buildAgentCommandInsertSql, rawBuild, 'migration fixture enters the registered command scope');
 // G8L-211 W2/P-ASYNC-Q: a duplicate id (ROW_COUNT 0) pays one admission read (command-result-push readAdmission): the
 // view row plus payload_hash and the owner's account id; the caller refuses a foreign character, account or hash.
 const replaySql = (commandId) => commandViewSql({ ids: [commandId], admission: true });
 
 if (dryRun) {
   console.log(JSON.stringify({ dry_run: true, schema, user: testUser, setup: setupStatements('***'), cleanup: cleanupStatements,
-    refuse_if_exists: true, accept_sample: web.buildAgentCommandInsertSql('00000000-0000-4000-8000-000000000000', cid(1), 'equip_item', '{}', fixtureHash('equip_item', cid(1), 7, '{}'), 7), replay_sql: replaySql('00000000-0000-4000-8000-000000000000'), rows: total, cid_min: cid(0), cid_max: Math.max(NO_STATE_CID, cid(1999)),
+    refuse_if_exists: true, accept_sample: await web.buildAgentCommandInsertSql('00000000-0000-4000-8000-000000000000', cid(1), 'equip_item', '{}', fixtureHash('equip_item', cid(1), 7, '{}'), 7), replay_sql: replaySql('00000000-0000-4000-8000-000000000000'), rows: total, cid_min: cid(0), cid_max: Math.max(NO_STATE_CID, cid(1999)),
     cids: [cid(0), cid(1), cid(2), cid(3), cid(10), cid(1999), NO_STATE_CID] }));
   process.exit(0);
 }
@@ -158,7 +161,7 @@ const indexes = async (c) => (await c.query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_
 // One accept call, the way dashboard.mjs sends it: numeric mirror revision + hash computed by the caller, scalar ROW_COUNT back.
 async function accept(c, commandId, charId, action, payload, revision) {
   const hash = fixtureHash(action, charId, revision, payload);
-  const statement = web.buildAgentCommandInsertSql(commandId, charId, action, payload, hash, revision);
+  const statement = await web.buildAgentCommandInsertSql(commandId, charId, action, payload, hash, revision);
   const [results] = await c.query(statement);
   const sets = results.filter(Array.isArray);
   return { statement, hash, parts: results.length, sets: sets.length, scalar: sets.length === 1 && sets[0].length === 1 ? String(sets[0][0][0]).trim() : null };
