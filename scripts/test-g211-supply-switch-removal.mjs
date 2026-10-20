@@ -407,3 +407,18 @@ test('m6 退役跑不動的舊瀏覽器測試：檔案與 package.json 入口都
   }
   assert.deepEqual(stale, [], '這些測試還在找已刪除的元素');
 });
+
+test('m3/m4/M1 部署與回退手冊：N1 窗口從 W1 checkout 跑 DB 腳本、一句確定的檢查 SQL＋預期值、--restore-enabled 回退、正式 MariaDB 版本要先確認', () => {
+  const runbookPath = 'docs/project-control/g211-supply-switch-w1-runbook.md';
+  assert.ok(existsSync(new URL(`../${runbookPath}`, import.meta.url)), `${runbookPath} 存在`);
+  const text = read(`../${runbookPath}`);
+  assert.match(text, /W1 checkout|W1 分支（或 W1 合併後的 main）/, 'N1 窗口時正式 Web 還沒有這支腳本，必須從 W1 checkout 執行');
+  assert.match(text, /npm ci|node_modules/, '腳本需要 mysql2：說明在哪裡取得依賴');
+  const check = "JSON_VALUE(target_rules,'$.supplyPolicy.enabled')='false'";
+  assert.ok(text.includes(check), '檢查 SQL 統一用 JSON_VALUE');
+  assert.equal(text.includes('JSON_EXTRACT'), false, '不混用 JSON_EXTRACT（兩者對字串 "false" 的結果不同）');
+  assert.match(text, /預期[^\n]*0 列/, '寫明預期值');
+  assert.match(text, /NOT_BOOLEAN/, '字串 "false" 的處理（腳本跳過並列出）');
+  assert.match(text, /--target=config --instances-root=<dir> --restore-enabled/, 'W1 單獨回退的指令');
+  assert.match(text, /SELECT VERSION\(\)/, '部署前要中控確認正式 MariaDB 版本');
+});
