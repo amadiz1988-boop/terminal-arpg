@@ -61,3 +61,6 @@ export const NOT_COMMAND_ROUTES = Object.freeze([
   route('POST /api/characters', 'creates the character; the same request bootstraps the SERVER_AGENT claim (claim_agent) and the first hunt through bootstrapServerAgentOwnership - no row yet (PLAN 3.1 note: server-built actions belong to the row whose entry creates them)', DEBT),
   route('POST /api/social/voice', 'voice message upload: stores the file, then queues social_voice through the injected queueOwnershipCommand (voice-message-service.mjs:89); CONN-TRACKER F064 plans it into the command routes - no row yet', DEBT),
 ]);
+
+// Handler modules the request handler hands (url, request) to: their own routes are NOT read by the route scan (fix3). Filled with the implementation.
+export const DELEGATED_HANDLERS = Object.freeze([]);

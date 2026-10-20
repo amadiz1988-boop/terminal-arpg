@@ -22,6 +22,7 @@ import * as runnerNs from './lib/g211-tt/runner.mjs';
 import { PACKAGE_DUE, REASON_OWNER } from '../ops/ro-stack/command-table.mjs';
 import { verifyManifest, compareWithNative } from './lib/g211-tt/pins.mjs';
 import { checkRowComplete, checkLegacyEvidence, checkRegistry, checkWiredNotInAllowlist } from './lib/g211-tt/table-model.mjs';
+import { checkNotCommandRegister } from './lib/g211-tt/route-scan.mjs';
 import { tableInBase } from './lib/g211-tt/base-ref.mjs';
 import { execFileSync } from 'node:child_process';
 
@@ -222,6 +223,16 @@ test('STALE_LEGACY: a legacy reason whose evidence disappeared must be deleted; 
   const unmeasured = checkLegacyEvidence({ ...base, entry: { dashboardFn: 'x' } }, { allowlist: null, routeBlock: () => '', commandRoutes: new Set(), isPlayerCommandRoute: () => true });
   assert.deepEqual(unmeasured, []);
 });
+test('F4: a family row (native is a list) is measured for EVERY action - no-native-result / stop-first-in-web stay true while one action lacks the Native evidence', () => {
+  const family = { ...LEGACY, native: ['a1', 'a2'], stopFarm: true, legacy: ['no-native-result', 'stop-first-in-web'] };
+  const world = actions => ({ allowlist: null, routeBlock: () => '', commandRoutes: new Set(), isPlayerCommandRoute: () => true, actions });
+  const full = { a1: { resultFrame: true, stopPrefix: true }, a2: { resultFrame: true, stopPrefix: true } };
+  assert.deepEqual(checkLegacyEvidence(family, world(full)).sort(), ['STALE_LEGACY:N sample.legacy', 'STALE_LEGACY:S sample.legacy'], 'every action of the family has its result frame and stop prefix: both reasons are stale');
+  assert.deepEqual(checkLegacyEvidence(family, world({ ...full, a2: { resultFrame: false, stopPrefix: true } })), ['STALE_LEGACY:S sample.legacy'], 'one action without a result frame keeps no-native-result true');
+  assert.deepEqual(checkLegacyEvidence(family, world({ ...full, a2: { resultFrame: true } })), ['STALE_LEGACY:N sample.legacy'], 'one action without the stop prefix keeps stop-first-in-web true');
+  assert.deepEqual(checkLegacyEvidence(family, world({ a1: full.a1 })), [], 'an action the pinned file does not list is not "done"');
+  assert.deepEqual(checkLegacyEvidence({ ...family, native: 'a1' }, world(full)).sort(), ['STALE_LEGACY:N sample.legacy', 'STALE_LEGACY:S sample.legacy'], 'a single-action row behaves as before');
+});
 test('RATCHET_WIRED_IN_ALLOWLIST: a wired row cannot still wait for Native', () => {
   const allowlist = [{ site: 'dashboard.mjs::dispatch>route[/api/item-action]::call:queueItemAction' }];
   assert.ok(checkWiredNotInAllowlist([ROW], allowlist).some(line => line.startsWith('RATCHET_WIRED_IN_ALLOWLIST:')));
@@ -264,6 +275,22 @@ test('RATCHET: a new queues:true debt in NOT_COMMAND_ROUTES is RATCHET_NEW_LEGAC
   has(checkRatchet({ current: snapshotOf(rows, registers({ queued: [{ ...QUEUED, until: '2026-11-07' }] })), base: withDebt, today }), 'RATCHET_UNTIL_LATER:queues:/api/characters');
   has(checkRatchet({ current: withDebt, base: withDebt, today: '2026-11-07' }), 'LEGACY_EXPIRED:queues:/api/characters');
   has(checkRatchet({ current: withDebt, base: { ...without, queued: undefined }, today }), 'RATCHET_NEW_LEGACY:queues:/api/characters'); // a base from before this register existed
+});
+test('F7: a queues:true debt follows an approved one-time pack extension like a legacy row (its owner pack is in the snapshot) - never past the extended due date', () => {
+  const rows = [LEGACY, { ...LEGACY, id: 'sample.two' }, ROW], today = '2026-10-20';
+  const due = (day, extendedBy) => ({ ...PACKAGE_DUE, 'W-GATE': { due: day, ...(extendedBy ? { extendedBy } : {}) } });
+  const snap = (until, packageDue) => snapshotOf(rows, registers({ queued: [{ ...QUEUED, until }] }), { packageDue, reasonOwner: REASON_OWNER });
+  const base = snap('2026-11-06', due('2026-11-06'));
+  assert.deepEqual(base.queued[0].packs, ['W-GATE'], 'the snapshot keeps the owner pack of the debt');
+  assert.deepEqual(checkRatchet({ current: snap('2026-11-07', due('2026-11-07', 'DECISIONS card 11')), base, today }), [], 'W-GATE is legally extended to 11-07: the debt may follow it');
+  const has = (list, text) => assert.ok(list.some(line => line.startsWith(text)), `${text} in ${list.join('|')}`);
+  has(checkRatchet({ current: snap('2026-11-07', due('2026-11-06')), base, today }), 'RATCHET_UNTIL_LATER:queues:/api/characters');
+  has(checkRatchet({ current: snap('2026-11-08', due('2026-11-07', 'DECISIONS card 11')), base, today }), 'RATCHET_UNTIL_LATER:queues:/api/characters');
+  has(checkRatchet({ current: snap('2026-11-07', due('2026-11-07')), base, today }), 'RATCHET_DUE_LATER:W-GATE');
+  // ... and the register check on the other side agrees: the deadline may not be before the (extended) due date
+  const rules = { packageDue: due('2026-11-07', 'DECISIONS card 11'), today };
+  assert.deepEqual(checkNotCommandRegister([{ ...QUEUED, until: '2026-11-07' }], rules), []);
+  has(checkNotCommandRegister([QUEUED], rules), 'ROW_UNTIL_BEFORE_OWNER:POST /api/characters');
 });
 test('Q1 pins apply only while origin/main has no command table (after the first merge the ratchet is the comparison): tableInBase reads the base ref', () => {
   const keep = process.env.G211_TT_BASE_REF;
@@ -346,7 +373,9 @@ const filmEnv = mode => createRealEnv({ kinds: KINDS, film: page => {
   const phase = delta => {
     const marked = delta.stage === 'travel', player = delta.dest?.by === 'player';
     const fresh = () => { if (mode === 'phase-replay' || !seen.has(delta.cmd)) { seen.add(delta.cmd); started += 1; } };
-    if (mode === 'phase-by-phase' ? delta.phase === 'RETURN_TO_FARM' && player : mode === 'phase-system' ? marked : mode === 'phase-never' ? false : marked && player) fresh();
+    // phase-name-gate (fix3 F3): the marker AND the name RETURN_TO_FARM are both required - the name is still a (hidden) condition of the film
+    if (mode === 'phase-by-phase' ? delta.phase === 'RETURN_TO_FARM' && player : mode === 'phase-system' ? marked : mode === 'phase-never' ? false
+      : mode === 'phase-name-gate' ? marked && player && delta.phase === 'RETURN_TO_FARM' : marked && player) fresh();
   };
   return {
     ...(mode === 'no-phase-method' ? {} : { phase }),
@@ -387,6 +416,7 @@ test('A3e follow-up: a PHASE delta with the travel marker and dest.by player sta
   await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('phase-system')), 'A3E_PHASE_AUTO:'); // dest.by 'system' (automatic supply) must not play
   await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('phase-never')), 'A3E_PHASE_MISSED:');
   await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('phase-replay')), 'A3E_REPLAY:');
+  await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('phase-name-gate')), 'A3E_PHASE_NAMEGATE:'); // fix3 F3: the marker with another phase name (or none) must still play
   await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('no-phase-method')), 'A3E_NO_ADAPTER:'); // a follow-up row needs the adapter to take PHASE deltas
 });
 test('A3e follow-up: a row without filmFollow is not asked for the phase carrier (its adapter may not have one)', async () => {
