@@ -18,7 +18,7 @@ const EXPECT = Object.freeze({
   M52: 'A3e follow-up', M53: 'fail closed: every way of writing', M54: 'F2 members', M55: 'delegation:', M56: 'M1 (real code): every POST/PUT route', M57: 'reviewedSinks',
   M58: 'F4:', M59: 'F7:', M60: 'fail closed: every way of writing', M61: 'fail closed: every way of writing', M62: 'fail closed: every way of writing', M63: 'fail closed: a shape the scan cannot read',
   M64: 'F2 members: a regex group', M65: 'F2 members: a prefix group', M66: 'M1 (real code): every POST/PUT route', M67: 'fail closed: every way of writing', M68: 'fail closed: every way of writing',
-  M69: 'fail closed: a shape the scan cannot read', M70: 'delegation:', M72: 'F2 members: a group entry', M73: 'F2 members: a group entry', M74: 'reviewedSinks',
+  M69: 'fail closed: a shape the scan cannot read', M70: 'delegation:', M72: 'F2 members: a group entry', M73: 'F2 members: a group entry', M74: 'reviewedSinks', M75: 'F2 members: a prefix group that dispatches',
 });
 const arg = name => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 

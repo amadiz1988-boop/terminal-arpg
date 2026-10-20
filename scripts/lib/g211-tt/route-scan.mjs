@@ -255,6 +255,13 @@ export function scanHandler(source, handlerName, graph = reachGraph(source)) {
       if (method === 'ANY' && mutant('M60')) continue; // M60: a route with no method test is skipped
       const route = { method, ...path, line: i + 1, text, sinks, members: [] };
       route.members = membersOf(route, textLines);
+      // a prefix group whose body still looks at the path (endsWith, slice, split, a lookup) but has no member the scan can read: the commands inside
+      // are invisible, so "some row under the prefix" would cover them all - refuse instead
+      const rest = textLines.slice(1).join('\n').replace(condition, '');
+      if (route.kind === 'prefix' && !route.members.length && !mutant('M75') && /url\.pathname\s*(?:\.\s*(?:endsWith|slice|split|replace|substring|substr|match|includes|indexOf|at)\b|\))|\[\s*url\.pathname\s*\]/.test(rest)) {
+        unparsed.push({ line: i + 1, why: `the prefix group ${route.path} dispatches on the path in a way the scan does not read (no member found)` });
+        continue;
+      }
       routes.push(route);
     }
   }

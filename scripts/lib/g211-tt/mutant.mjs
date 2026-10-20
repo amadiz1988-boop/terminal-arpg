@@ -28,5 +28,5 @@ export const FRAMEWORK_MUTANTS = Object.freeze({
   M60: 'a route with no method test (ANY) is skipped', M61: 'a negative method test (`!==`) is not read', M62: 'DELETE / PATCH are not mutation methods', M63: 'an unknown use of request.method is silently accepted',
   M64: 'regex alternatives (buy|sell) are not expanded', M65: 'the inner members of a prefix group are not collected', M66: 'a guard\'s excluded path (`!== \'/x\'`, `![...].includes(url.pathname)`) is taken for a route',
   M67: 'only single-quoted method names are read', M68: 'a method list (`[...].includes(request.method)`) is not read', M69: 'a path the scan cannot read is skipped', M70: 'a stale delegation registration is not reported',
-  M72: 'a stale group member in a NOT_COMMAND entry is not reported', M73: 'a group member nobody listed is not reported', M74: 'reviewedSinks accepts any measured sink name',
+  M72: 'a stale group member in a NOT_COMMAND entry is not reported', M73: 'a group member nobody listed is not reported', M74: 'reviewedSinks accepts any measured sink name', M75: 'a prefix group that dispatches on the path in an unreadable way (no member found) is accepted',
 });

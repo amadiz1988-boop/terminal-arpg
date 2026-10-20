@@ -261,6 +261,15 @@ test('F2 members: a member whose method sits on a later line (the auction map sh
   const group = scanOf(withRoute(auction)).routes.find(route => route.path === '/api/a/');
   assert.deepEqual(group.members.map(member => `${member.method} ${member.path}`).sort(), ['POST /api/a/mail', 'POST /api/a/watch']);
 });
+test('F2 members: a prefix group that dispatches on the path in a way the scan cannot read (endsWith, slice, a lookup) is ROUTE_UNPARSED - never "one row under the prefix = done"', () => {
+  const shapes = [
+    `    if (url.pathname.startsWith('/api/q/') && request.method === 'POST') {\n      if (url.pathname.endsWith('/buy')) return json(response, 202, ${Q});\n      return json(response, 202, ${Q});\n    }`,
+    `    if (url.pathname.startsWith('/api/q/') && request.method === 'POST') {\n      const action = url.pathname.slice('/api/q/'.length);\n      return json(response, 202, ${Q});\n    }`,
+  ];
+  for (const snippet of shapes) assert.ok(has(checkSource(withRoute(snippet), { rows: [...MINI_ROWS, row('q.buy', 'POST', '/api/q/buy')] }), 'ROUTE_UNPARSED:'), snippet);
+  // a group whose members are readable, or a plain guard that never looks at the path again, is not affected
+  assert.deepEqual(checkSource(withRoute("    if (url.pathname.startsWith('/api/z/') && !allowed(request)) return json(response, 403, {});"), { notCommand: [...MINI_NOT, { key: 'ANY prefix:/api/z/', why: 'a guard that refuses before dispatch' }] }), []);
+});
 test('F2 members: a group with no readable member (a guard, a regex without alternatives) is one member - the group itself - checked as before', () => {
   const guard = scanOf(withRoute("    if (url.pathname.startsWith('/api/z/') && !allowed(request)) return json(response, 403, {});")).routes.find(route => route.path === '/api/z/');
   assert.deepEqual(guard.members, []);

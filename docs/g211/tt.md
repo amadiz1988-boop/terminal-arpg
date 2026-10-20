@@ -41,7 +41,7 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 | `ROW_INCOMPLETE:` | 必填欄缺、owner／cell 不認識、範例不足（<1 合法、<2 不合法）、wired 卻帶 legacy 欄 |
 | `ROW_MISSING:` | 兩個來源，各自獨立：(1) 程式的請求處理函式裡有一條 POST／PUT 路由會走到 Native 指令佇列（`buildAgentCommandInsertSql`、`queueOwnershipCommand`，沿呼叫鏈與服務物件追），表上沒有列、也沒列進 `NOT_COMMAND_ROUTES`（M1，`route-scan.mjs`）；(2) #260 flow-registry 的路由是玩家指令路由（`isPlayerCommandRoute` 為真）但表上沒有列 |
 | `ROUTE_UNCLASSIFIED:` | 請求處理函式裡有 POST／PUT 路由，但既不是表上的列，也沒列進 `NOT_COMMAND_ROUTES`（沒走到指令佇列的路由也要有人明確說「這不是指令」並寫理由） |
-| `ROUTE_UNPARSED:` | 路由掃描讀不懂那條 `if` 條件：`request.method` 的不明用法、讀不出的路徑（變數、`${}`）出現在會變更或走到指令佇列的語句、有變更方法卻沒點名路由：要擴充 `route-scan.mjs`，不准跳過 |
+| `ROUTE_UNPARSED:` | 路由掃描讀不懂那條 `if` 條件：`request.method` 的不明用法、讀不出的路徑（變數、`${}`）出現在會變更或走到指令佇列的語句、有變更方法卻沒點名路由、prefix 群組找不到任何成員但內文還在看路徑（`endsWith`／`slice`／查表）：要擴充 `route-scan.mjs`，不准跳過 |
 | `ROUTE_MEMBER_UNLISTED:` | 群組（prefix／regex 選項）的某個成員既沒有表上的列、也沒列進該群組項目的 `members` |
 | `ROUTE_MEMBER_STALE:` | 群組項目的 `members` 列了程式裡已經沒有的成員 |
 | `DELEGATION_UNREGISTERED:` | 處理函式把 `(url, request)` 交給一個沒登記在 `DELEGATED_HANDLERS` 的模組（它的路由掃描看不到） |
