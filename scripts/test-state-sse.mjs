@@ -201,10 +201,12 @@ test('M2: a healthy Native mirror keeps heartbeats without a periodic read', asy
   broker.close([...broker.viewers][0]);
 });
 
-test('M2: a hung load times out, clears computing, and 3 failures close the viewer', async () => {
+test('M2: an abortable hung load times out, clears computing, and 3 failures close the viewer', async () => {
   const broker = new StateSseBroker({ relay: nativeTestRelay(),
     minimumLoadIntervalMs: 0, loadTimeoutMs: 30, refreshMs: 20, heartbeatMs: 60_000, changeCheckMs: 10, checkChanges: changing(),
-    loadState: () => new Promise(() => {}),
+    loadState: (_viewer, { signal }) => new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }),
   });
   const response = sub(broker);
   const viewer = [...broker.viewers][0];

@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise';
+import { currentStateLoadSignal, trackStateLoadQuery } from './state-load-context.mjs';
 
 const RETRYABLE_ERRORS = new Set([
   'ECONNRESET',
@@ -91,17 +92,17 @@ export function createDashboardDatabase({
   // mysql2 connectTimeout covers the handshake, not time spent in its queue.
   // Time out acquisition only: a timed-out mutation must never execute later.
   const getConnection = pool.getConnection.bind(pool);
-  pool.getConnection = () => new Promise((resolve, reject) => {
+  pool.getConnection = ({ signal } = {}) => new Promise((resolve, reject) => {
     let expired = false;
+    const timeoutError = Object.assign(new Error('DB_POOL_ACQUIRE_TIMEOUT'), { code: 'DB_POOL_ACQUIRE_TIMEOUT' });
     const timer = setTimeout(() => {
       expired = true;
-      reject(Object.assign(new Error('DB_POOL_ACQUIRE_TIMEOUT'), {
-        code: 'DB_POOL_ACQUIRE_TIMEOUT',
-      }));
+      // A cancellable load must also account for the underlying pool wait.
+      if (!signal) reject(timeoutError);
     }, acquireTimeout);
-    Promise.resolve().then(getConnection).then((connection) => {
+    Promise.resolve().then(() => { signal?.throwIfAborted(); return getConnection(); }).then((connection) => {
       clearTimeout(timer);
-      if (expired) connection.release();
+      if (expired) { connection.release(); reject(timeoutError); }
       else resolve(connection);
     }, (error) => {
       clearTimeout(timer);
@@ -109,7 +110,12 @@ export function createDashboardDatabase({
     });
   });
 
-  async function queryText(statement) {
+  function queryText(statement, options) {
+    return trackStateLoadQuery(() => executeQueryText(statement, options));
+  }
+
+  async function executeQueryText(statement, { signal = currentStateLoadSignal() } = {}) {
+    signal?.throwIfAborted();
     if (closed) throw new Error('DB_POOL_CLOSED');
     if (typeof statement !== 'string' || statement.length > 1_048_576)
       throw new Error('DB_STATEMENT_INVALID');
@@ -119,10 +125,16 @@ export function createDashboardDatabase({
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       let connection;
       try {
-        connection = await pool.getConnection();
+        signal?.throwIfAborted();
+        connection = await pool.getConnection({ signal });
+        signal?.throwIfAborted();
+        // mysql2 cannot cancel a server query via AbortSignal. Keep awaiting it
+        // (and holding the load slot), then discard it; never launch another SQL.
         const [result] = await connection.query(statement);
+        signal?.throwIfAborted();
         return formatMysqlResult(result);
       } catch (error) {
+        signal?.throwIfAborted();
         if (
           attempt + 1 >= attempts ||
           !isRetryableDatabaseError(error)
