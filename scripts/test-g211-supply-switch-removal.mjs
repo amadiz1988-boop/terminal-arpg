@@ -372,3 +372,13 @@ test('舊分頁被 422 擋下：新模組與「部署前就開著的舊模組（
   const other = new ConfigApiError(422, { error: 'CONFIG_EXECUTOR_UNAVAILABLE', details: [{ path: 'combat.profile', message: 'CONFIG_EXECUTOR_UNAVAILABLE' }] });
   assert.equal(other.message, '伺服器尚未支援百分比補給，設定未啟用', '其他路徑的 422 維持原句');
 });
+
+test('m2 /api/state 不再讀 supply-cycle.json、回應沒有頂層 supplyCycle（前端唯一讀者已刪）；farm-map 紅水檢查那條讀取不在此範圍', () => {
+  const start = dashboardSource.indexOf("if (url.pathname === '/api/state') {");
+  const end = dashboardSource.indexOf("if (url.pathname === '/api/rankings'", start);
+  assert.ok(start > 0 && end > start);
+  const route = dashboardSource.slice(start, end);
+  assert.doesNotMatch(route, /readSupplyCycle/, '/api/state 每次請求不再讀 supply-cycle.json');
+  assert.doesNotMatch(route, /supplyCycle/, '回應沒有頂層 supplyCycle（derived.supplyCycle 是 Native 推來的階段，不在這條路由組出）');
+  assert.equal(/state\.supplyCycle|data\.supplyCycle/.test(appSource), false, '前端沒有人讀頂層 supplyCycle');
+});
