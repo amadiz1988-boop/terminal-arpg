@@ -1,0 +1,7 @@
+{
+ "_comment": "Pinned copy of Native contract files (byte-for-byte). Do not edit by hand; refresh from a Native checkout and update nativeSha + hashes together. scripts/test-w-result-a-reason-text.mjs checks the hashes.",
+ "nativeSha": "2ffb71b6c7a30426bfe8ef68db32866475a4c442",
+ "files": {
+  "reason-codes.json": "34558051ad493f8bfb068e1f2ffb6c5d953cf981ba168b289708a44a6ae9c4ce"
+ }
+}
