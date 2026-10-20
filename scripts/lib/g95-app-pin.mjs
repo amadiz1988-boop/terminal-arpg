@@ -70,7 +70,8 @@ import assert from 'node:assert/strict';
 // G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity (merge main 4b041e27c): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
 // G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity (merge W-P0a 7152c2db3): cf570c71c895aa42e9f381ea7e3ce8598b8b9e039cda5c659a649dc95d77f7ee.
 // G8L-211 W-NEXTDEST: re-pinned for the Native-decided farm-map press (next-destination-ui.js hooks in the world-map confirm/submit handlers, the supply window line and worldMapRefusalText; app.js 11803 -> 11809 lines); previous identity: 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd.
-export const G95_APP_SHA256 = '682907e8f8e2c214e32d86699634c24a761557ccbe192465e37c1b6e055edc0e';
+// G8L-211 W-NEXTDEST fix1: the farm-map press tolerates a missing next-destination-ui.js (every call optional), links the early arrival wait by hand instead of AbortSignal.any, and the Native-answer wording applies only to an error settle() marked nativeDecided (app.js 11809 -> 11811 lines); previous identity: 682907e8f8e2c214e32d86699634c24a761557ccbe192465e37c1b6e055edc0e.
+export const G95_APP_SHA256 = '9906c78fb615d00d26eb406761a3f87529438ab5f0bd8cca50a0a95a22782c0b';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

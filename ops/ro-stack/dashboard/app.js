@@ -7061,8 +7061,7 @@ async function selectWorldMap(mapId) {
       apply.disabled = true;
       try {
         const commandId = crypto.randomUUID(), charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
-        // The early arrival wait ends with the press or on its own (a Native-decided answer needs no arrival); linked by hand, the combinator is Chrome 116 / Safari 17.4 only.
-        const predicts = globalThis.NextDestinationUi?.predicts(lastState, farmMapAvailabilityData) === true, arrivalWait = new AbortController();
+        const predicts = globalThis.NextDestinationUi?.predicts(lastState, farmMapAvailabilityData) === true, arrivalWait = new AbortController(); // the early arrival wait ends with the press or on its own (a Native-decided answer needs no arrival); linked by hand: the combinator is Chrome 116 / Safari 17.4 only
         if (travelSignal.aborted) arrivalWait.abort(); else travelSignal.addEventListener('abort', () => arrivalWait.abort(), { once: true });
         const arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
           globalThis.NextDestinationUi?.arrivalDeadline(predicts) ?? 30000, {commandId, charId}, arrivalWait.signal);
