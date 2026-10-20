@@ -1,3 +1,4 @@
+import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -75,7 +76,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     between('async function queueOwnershipCommand(', '\n// P2I canonical job-commit'),
     '({withStatCommandLock, queueOwnershipCommand})',
   ].join('\n'), {
-    HttpError, createHash, randomUUID, activeRequestIntent, statCommandLocks: new Map(),
+    HttpError, createHash, randomUUID, activeRequestIntent, commandWriteGrant, enqueueCommand, statCommandLocks: new Map(),
     stateSseBroker: { expectWake() {}, clearWake() {} }, // G8L-211 wake hints; not under test here
     farmOperations: { assertCurrent() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['allocate_stat_point']), rolloutGatedActions: new Set(),
@@ -97,6 +98,7 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     recordRolloutEvent: async () => {},
     notifyPersistentAgentCommand: () => { db.wakes++; notify(); },
   });
+  api.queueOwnershipCommand = registeredQueue(api.queueOwnershipCommand);
   const queue = createServerAgentStatQueue({ ...api, HttpError,
     baseStats: new Set(['str', 'agi', 'vit', 'int', 'dex', 'luk']),
     commandIdPattern: /^[a-f0-9-]{36}$/,

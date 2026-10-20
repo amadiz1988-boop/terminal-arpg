@@ -1,3 +1,4 @@
+import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 // W2 fix9: source/API regressions only. No runtime, DB connection or Native executor.
 // Execute the production admission and enqueue code; SQL only models PK uniqueness.
 import test from 'node:test';
@@ -104,6 +105,7 @@ function queueFixture() {
   commandResultPush.register = (cid, id, action) => { db.registered.push([cid, id]); return register(cid, id, action); };
   const ctx = {
     HttpError, createHash, randomUUID, AUCTION_ACTIONS, auctionCommandRequest, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION,
+    commandWriteGrant, enqueueCommand,
     activeRequestIntent, ownershipCommandReadback: async (_account, _cid, command) => command,
     ownershipActions: new Set(cases.map(([, action]) => action)), rolloutGatedActions: new Set(),
     commandIdPattern: /^[0-9a-f-]{36}$/i, farmOperations: { assertCurrent() {} },
@@ -129,7 +131,7 @@ function queueFixture() {
     stateSseBroker: { expectWake() {} }, notifyPersistentAgentCommand: () => { db.wakes++; },
     commandResultPush,
   };
-  const queue = runInNewContext(section('function buildAgentCommandInsertSql(', '\n// P2I canonical job-commit') + '\nqueueOwnershipCommand', ctx);
+  const queue = registeredQueue(runInNewContext(section('function buildAgentCommandInsertSql(', '\n// P2I canonical job-commit') + '\nqueueOwnershipCommand', ctx));
   const enqueue = async (action, payload, id = randomUUID(), viewer = account, { resend = false } = {}) => {
     const body = { action, commandId: id, expectedRevision: 20, ...payload };
     // Each call starts a fresh in-process admission instance: the test must prove

@@ -1,0 +1,97 @@
+[
+  {
+    "id": "admin.rescue",
+    "actions": [
+      "recover_quarantined_to_idle",
+      "stop_farm",
+      "prepare_farm_switch",
+      "configure_supply_policy",
+      "service_storage_deposit",
+      "world_map_teleport",
+      "start_farm"
+    ],
+    "why": "authenticated rescue transports; retain conditional admission",
+    "owner": "J4",
+    "until": "2026-11-27",
+    "source": "dashboard/admin-quarantine-recovery.mjs:135; dashboard/admin-rescue.mjs:190-284"
+  },
+  {
+    "id": "admin.fixture",
+    "actions": [
+      "test_fixture_atcommand",
+      "prepare_m1_acceptance_fixture"
+    ],
+    "why": "only after existing is_test and admin checks",
+    "owner": "J4",
+    "until": "2026-11-27",
+    "source": "test-fixture-command.mjs:159-202,311-331"
+  },
+  {
+    "id": "auction.prune",
+    "actions": [
+      "auction_mail_prune"
+    ],
+    "why": "mail cleanup commits atomically with mail",
+    "owner": "J4",
+    "until": "2026-11-27",
+    "source": "auction-web-store.mjs:97-114"
+  },
+  {
+    "id": "char.bootstrap",
+    "actions": [
+      "claim_agent",
+      "start_farm",
+      "stop_farm",
+      "configure_supply_policy"
+    ],
+    "why": "character creation bootstraps ownership and first hunt",
+    "owner": "J3",
+    "until": "2026-11-17",
+    "source": "dashboard.mjs:5780,POST /api/characters"
+  },
+  {
+    "id": "admin.agent",
+    "actions": [
+      "claim_agent",
+      "start_farm",
+      "stop_farm",
+      "configure_supply_policy",
+      "prepare_farm_switch",
+      "world_map_teleport"
+    ],
+    "why": "admin autonomy/farm existing transport",
+    "owner": "J4",
+    "until": "2026-11-27",
+    "source": "dashboard.mjs:runAdminAgentAction"
+  },
+  {
+    "id": "social.voice",
+    "actions": [
+      "social_voice"
+    ],
+    "why": "temporary upload debt; J3 registers player command row",
+    "owner": "J3",
+    "until": "2026-11-17",
+    "source": "voice-message-service.mjs:89"
+  },
+  {
+    "id": "admin.navigation",
+    "actions": [
+      "start_navigation"
+    ],
+    "why": "existing test fixture navigation",
+    "owner": "J4",
+    "until": "2026-11-27",
+    "source": "dashboard.mjs:9971,10051"
+  },
+  {
+    "id": "admin.supply",
+    "actions": [
+      "configure_supply_policy"
+    ],
+    "why": "existing CR fixture invokes native policy writer",
+    "owner": "J4",
+    "until": "2026-11-27",
+    "source": "dashboard.mjs:10117; cr-supply-config-test.mjs:206"
+  }
+]
