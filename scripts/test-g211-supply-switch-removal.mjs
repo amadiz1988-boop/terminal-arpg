@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -328,6 +328,15 @@ test('「補給狀態」不再有「尚未啟用」：沒有開關，掛機循�
   assert.equal(stage.textContent, '補給中');
   run({ runtimePhase: 'AUTO_FARM', supplyCycle: { stage: 'buyAuto' } });
   assert.equal(stage.textContent, '購買補給品中');
+  // app.js 真實的階段字表（m6：不是測試自訂的替身表）
+  run({ runtimePhase: 'AUTO_FARM', supplyCycle: { stage: 'storageAuto' } });
+  assert.equal(stage.textContent, '卡普拉存倉中');
+  run({ runtimePhase: 'INVENTORY_MAINTENANCE' });
+  assert.equal(stage.textContent, '背包整理中（存倉／販售）');
+  run({ runtimePhase: 'INVENTORY_CAPACITY_BLOCKED' });
+  assert.equal(stage.textContent, '負重過高，暫停攻擊');
+  run({ runtimePhase: 'AUTO_FARM', supplyCycle: { stage: 'noSuchStage' } });
+  assert.equal(stage.textContent, '掛機循環待命', '不認得的階段不外露代碼');
   assert.doesNotMatch(appSource, /尚未啟用/);
   assert.match(indexHtml, /<b id="supplyStage">掛機循環待命<\/b>/);
   assert.doesNotMatch(indexHtml, /尚未啟用/);
@@ -381,4 +390,19 @@ test('m2 /api/state 不再讀 supply-cycle.json、回應沒有頂層 supplyCycle
   assert.doesNotMatch(route, /readSupplyCycle/, '/api/state 每次請求不再讀 supply-cycle.json');
   assert.doesNotMatch(route, /supplyCycle/, '回應沒有頂層 supplyCycle（derived.supplyCycle 是 Native 推來的階段，不在這條路由組出）');
   assert.equal(/state\.supplyCycle|data\.supplyCycle/.test(appSource), false, '前端沒有人讀頂層 supplyCycle');
+});
+
+test('m6 退役跑不動的舊瀏覽器測試：檔案與 package.json 入口都已移除，scripts 底下沒有程式還在找已不存在的補給開關／表單元素', () => {
+  const root = new URL('../', import.meta.url);
+  for (const retired of ['scripts/test-supply-cycle-ui.mjs', 'scripts/test-hunt-settings-ui.mjs'])
+    assert.equal(existsSync(new URL(retired, root)), false, `${retired} 已退役（需要憑證／8799 stub，本來就跑不起來）`);
+  const pkg = readFileSync(new URL('package.json', root), 'utf8');
+  assert.doesNotMatch(pkg, /test-supply-cycle-ui|test-hunt-settings-ui|test:supply-cycle-ui/);
+  const stale = [];
+  for (const name of readdirSync(new URL('scripts/', root))) {
+    if (!/\.mjs$/.test(name) || name === 'test-g211-supply-switch-removal.mjs') continue;
+    const text = readFileSync(new URL(`scripts/${name}`, root), 'utf8');
+    if (/#supplyForm|#supplyEnabled|data-k="supply\.enabled"/.test(text)) stale.push(name);
+  }
+  assert.deepEqual(stale, [], '這些測試還在找已刪除的元素');
 });
