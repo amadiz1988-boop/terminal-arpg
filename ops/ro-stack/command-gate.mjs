@@ -10,11 +10,11 @@ import { GACHA_ACTIONS } from './gacha-transaction.mjs';
 
 const source = (id, actions, why, owner, until, file) => Object.freeze({ id, actions: Object.freeze(actions), why, owner, until, source: file });
 export const SERVER_SOURCES = Object.freeze([
-  source('admin.rescue', ['recover_quarantined_to_idle', 'stop_farm', 'prepare_farm_switch', 'configure_supply_policy', 'service_storage_deposit'], 'authenticated rescue transports; retain conditional admission', 'J4', '2026-11-27', 'dashboard/admin-quarantine-recovery.mjs:135; dashboard/admin-rescue.mjs:190-284'),
+  source('admin.rescue', ['recover_quarantined_to_idle', 'stop_farm', 'prepare_farm_switch', 'configure_supply_policy', 'service_storage_deposit', 'world_map_teleport', 'start_farm'], 'authenticated rescue transports; retain conditional admission', 'J4', '2026-11-27', 'dashboard/admin-quarantine-recovery.mjs:135; dashboard/admin-rescue.mjs:190-284'),
   source('admin.fixture', ['test_fixture_atcommand', 'prepare_m1_acceptance_fixture'], 'only after existing is_test and admin checks', 'J4', '2026-11-27', 'test-fixture-command.mjs:159-202,311-331'),
   source('auction.prune', ['auction_mail_prune'], 'mail cleanup commits atomically with mail', 'J4', '2026-11-27', 'auction-web-store.mjs:97-114'),
   source('char.bootstrap', ['claim_agent', 'start_farm', 'stop_farm', 'configure_supply_policy'], 'character creation bootstraps ownership and first hunt', 'J3', '2026-11-17', 'dashboard.mjs:5780,POST /api/characters'),
-  source('admin.agent', ['claim_agent', 'start_farm', 'stop_farm', 'configure_supply_policy', 'prepare_farm_switch'], 'admin autonomy/farm existing transport', 'J4', '2026-11-27', 'dashboard.mjs:runAdminAgentAction'),
+  source('admin.agent', ['claim_agent', 'start_farm', 'stop_farm', 'configure_supply_policy', 'prepare_farm_switch', 'world_map_teleport'], 'admin autonomy/farm existing transport', 'J4', '2026-11-27', 'dashboard.mjs:runAdminAgentAction'),
   source('social.voice', [VOICE_ACTION], 'temporary upload debt; J3 registers player command row', 'J3', '2026-11-17', 'voice-message-service.mjs:89'),
   source('admin.navigation', ['start_navigation'], 'existing test fixture navigation', 'J4', '2026-11-27', 'dashboard.mjs:9971,10051'),
   source('admin.supply', ['configure_supply_policy'], 'existing CR fixture invokes native policy writer', 'J4', '2026-11-27', 'dashboard.mjs:10117; cr-supply-config-test.mjs:206'),
@@ -23,11 +23,11 @@ export const SERVER_SOURCES = Object.freeze([
 // Source: dashboard.mjs@39efee1e9 queueCanaryAutomation, queueItemAction, queueJobChange, queueNpcDialog, queueCharacterReset,
 // queueEdenEnrollment/Task, sendQuestCommitCommand, prepareCanaryFarmTransition, queueCharacterRelease.
 const FANOUT = Object.freeze({
-  'hunt.target': ['stop_farm', 'start_farm', 'configure_supply_policy', 'resume_paid_farm_switch'],
+  'hunt.target': ['stop_farm', 'start_farm', 'configure_supply_policy', 'resume_paid_farm_switch', 'world_map_teleport'],
   'travel.town': ['stop_farm', 'start_farm', 'configure_supply_policy', 'resume_paid_farm_switch'],
-  'farm.start': ['stop_farm', 'prepare_farm_switch', 'configure_supply_policy', 'resume_paid_farm_switch'],
+  'farm.start': ['stop_farm', 'prepare_farm_switch', 'configure_supply_policy', 'resume_paid_farm_switch', 'world_map_teleport'],
   'farm.stop': ['configure_supply_policy'], 'item.use': ['stop_farm'],
-  'job.first': ['start_navigation', 'dialog_select'],
+  'job.first': ['start_navigation', 'dialog_select', 'dialog_next', 'dialog_close'],
   'npc.dialog': ['dialog_next', 'dialog_select', 'dialog_input', 'dialog_close'],
   'char.reset': ['reset_character_skill', 'stop_farm'], 'char.release': ['stop_farm'],
   'eden.enroll': ['claim_agent', 'talk_to_npc'], 'eden.task': ['claim_agent', 'talk_to_npc'],

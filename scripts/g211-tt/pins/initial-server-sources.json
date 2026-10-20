@@ -6,7 +6,9 @@
       "stop_farm",
       "prepare_farm_switch",
       "configure_supply_policy",
-      "service_storage_deposit"
+      "service_storage_deposit",
+      "world_map_teleport",
+      "start_farm"
     ],
     "why": "authenticated rescue transports; retain conditional admission",
     "owner": "J4",
@@ -54,7 +56,8 @@
       "start_farm",
       "stop_farm",
       "configure_supply_policy",
-      "prepare_farm_switch"
+      "prepare_farm_switch",
+      "world_map_teleport"
     ],
     "why": "admin autonomy/farm existing transport",
     "owner": "J4",

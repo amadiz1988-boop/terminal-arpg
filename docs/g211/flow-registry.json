@@ -228,6 +228,7 @@
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/account/:param/reauth","flow":"F022"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/account/:param","flow":"F022"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/admin/characters/:id/agent/fixture-navigation","flow":"F126"},
+  {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/admin/test-fixture/characters/:id/:param","flow":"F126","note":"Static template projection; runtime expands unload/reload only"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/admin/test-fixture/command","flow":"F126"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/admin/test-fixture/m1-acceptance","flow":"F126"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/admin/test-fixture/cr-supply-config","flow":"F126"},

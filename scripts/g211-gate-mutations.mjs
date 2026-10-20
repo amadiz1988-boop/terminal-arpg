@@ -27,6 +27,9 @@ const cases = [
   ['writer-dialect', 'writer', "if (parameterized) assertCommandGrant(grant, 'auction_mail_prune', 'auction.prune');", '', 'GATE_DIALECT:'],
   ['writer-recovery', 'writer', "if (row.recovery) assertCommandGrant(grant, 'recover_quarantined_to_idle', 'admin.rescue');", '', 'GATE_DIALECT:'],
   ['bounded-log', 'gate', 'if (records.length === 64)', 'if (false)', 'GATE_LOG:'],
+  ['job-secondary', 'gate', "'job.first': ['start_navigation', 'dialog_select', 'dialog_next', 'dialog_close']", "'job.first': ['start_navigation', 'dialog_select']", 'GATE_FANOUT: real first-job'],
+  ['farm-secondary', 'gate', "'hunt.target': ['stop_farm', 'start_farm', 'configure_supply_policy', 'resume_paid_farm_switch', 'world_map_teleport']", "'hunt.target': ['stop_farm', 'start_farm', 'configure_supply_policy', 'resume_paid_farm_switch']", 'GATE_FANOUT: real farm teleport'],
+  ['rescue-secondary', 'gate', "'service_storage_deposit', 'world_map_teleport', 'start_farm'", "'service_storage_deposit', 'world_map_teleport'", 'GATE_FANOUT: real farm arrived'],
 ];
 function mutate(text, before, after) {
   assert.equal(text.split(before).length, 2, `mutation seam must occur exactly once: ${before}`);

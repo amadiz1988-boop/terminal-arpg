@@ -67,6 +67,8 @@ export const NON_COMMAND_ROUTES = Object.freeze([
     entry('DELETE', `/api/account/${provider}`, 'OAuth unlink', 'ops/ro-stack/oauth-account-auth.mjs:112-149'),
   ]),
   entry('POST', '/api/admin/characters/:id/agent/fixture-navigation', 'test-only fixed navigation', 'ops/ro-stack/dashboard.mjs:10051-10111', { serverSource: 'admin.navigation' }),
+  ...['unload', 'reload'].map(action => entry('POST', `/api/admin/test-fixture/characters/:id/${action}`,
+    'is_test character lifecycle', 'ops/ro-stack/dashboard/test-character-lifecycle.mjs:18-46', { serverSource: 'admin.fixture' })),
   entry('POST', '/api/admin/test-fixture/command', 'is_test fixture atcommand', 'ops/ro-stack/dashboard.mjs:10152-10195', { serverSource: 'admin.fixture' }),
   entry('POST', '/api/admin/test-fixture/m1-acceptance', 'is_test M1 fixture', 'ops/ro-stack/dashboard.mjs:10152-10195', { serverSource: 'admin.fixture' }),
   entry('POST', '/api/admin/test-fixture/cr-supply-config', 'CR supply fixture', 'ops/ro-stack/cr-supply-config-test.mjs:206-214', { serverSource: 'admin.supply' }),
