@@ -1,3 +1,9 @@
+## 2026-10-20 21:06:39 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #294 @ 93930bb5b7e86aa803dd6c0e88fdf1734228b2ec
+
+W1：拿掉補給開關網頁欄位與畫面（相容版）＋舊資料轉換（全消耗品 0%，備份／回退／--restore-enabled）＋D7 待機原因五碼單一表、待機當下顯示＋0% 消耗品照送 0 列。審查 PASS（review→review3→合併窄審 review2）；審查後 93930bb5b 只改行尾（diff --ignore-cr-at-eol 0 行）。Native N1（#92）已於 21:06 上線。
+
+本機 CI（乾淨 worktree：origin/main b3d7f9cf + 鎖定 head 合併結果）：綠，911 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr294-93930bb-20261020-210641
+
 ## 2026-10-20 21:06 (UTC+8) G8L-211 DEPLOY RESULT 正式機 N1 Native PASS
 
 部署 ID G8L211-native-n1-f4b6960-20261020-2017。map-server.exe 換成 Native main f4b69608（PR #92；自建 Release x64，SHA256 acd3d52c…28f3，SVN git_f4b69608…_dirty0_20261020T122113Z）；conf／char／login 不變。restart-map PASS：map PID 33964→49260，離線 9.42 s，item_db 29419＝29419。gate：SVN f4b69608、NPC 20201／Warps 422、connected to char、66 actions、BOOT_COMMANDS_CLOSED 0／0、AUTH_REJECTED 0、QUARANTINED 0、FAULT 變數 0。真 Native 重連：頁面不關，ready 後 10.1 s 回 full、鎖 0；強制重連 194 ms。measure 換後 10/10×2（1280 p95 62.5／34.5、390 19.5／54 ms；換前 31.5／40.5）。smoke（150111）：買補給來回 PASS（世界樹→買→回圖、掛機中 1.9 s）；存倉段無法驗——所有 is_test 角色沒學基本技能（原廠規則不能開倉庫），調低門檻後是世界樹待機 NOTHING_STORABLE；D7 Native 端符合（待機＋INVENTORY_FULL_NO_STORAGE），現行 Web 待機中按世界地圖狩獵回 WORLD_MAP_BUSY、無提示文字（待 W1），開始掛機可出發；設定全部還原。開機時 5 個過重 is_test 角色依 D7=D 轉世界樹待機（真人 0）。10 分鐘觀察 map log／Dashboard err 0 新例外。沒有回退。QUIET-WINDOW 未刪（中控做）。
