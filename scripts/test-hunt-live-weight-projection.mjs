@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import {createPushReadModel} from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import {projectLiveSnapshot} from '../ops/ro-stack/web-observation.mjs';
+import {assertHandlerNativeWaitAllowed,withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import {activeRequestIntent} from '../ops/ro-stack/command-request-intent.mjs';
 import {createCommandResultPush} from '../ops/ro-stack/command-result-push.mjs';
 
@@ -95,6 +96,8 @@ async function ammoRegression() {
       assert.fail('unexpected query in source double');
     };
     const context = vm.createContext({
+      // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+      assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
       createHash, sql, runtimeMode:'production', nativeSupplyPolicyCommandEnabled:false,
       farmOperations:{assertCurrent(){}}, ownershipActions:new Set(['equip_item','unequip_item']),
       rolloutGatedActions:new Set(), isKafraAction:()=>false, isGachaAction:()=>false,

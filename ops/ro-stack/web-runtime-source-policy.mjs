@@ -34,6 +34,10 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       'ops/ro-stack/dashboard/app-icon/icon-512.png']),
     pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
   }),
+  // Exact non-imported data required by the handler Native-wait guard.
+  DASHBOARD_WEB_RUNTIME_ASSET: Object.freeze({
+    paths: Object.freeze(['ops/ro-stack/persistent-agent/handler-native-wait-manifest.json']),
+  }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard-db.mjs']),
     source_class: 'GIT_SOURCE',
@@ -61,7 +65,7 @@ const IMPORT_MODULES = {
   'persistent-agent/': 'admin-fixture-navigation await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
     'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
-    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight kafra-content map-route ' +
+    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight handler-native-wait-context kafra-content map-route ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection quest-journal-contract ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
     'south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
@@ -105,6 +109,8 @@ const excluded = p => p.split('/').includes('poc') && !POC_RELEASE_ALLOWLIST.inc
 const LOCAL_PATH_RE = /(?<![A-Za-z])[A-Za-z]:[\\/]|\bUsers[\\/]/i;
 export function webRuntimeSourceClass(p) {
   if (!safePath(p) || excluded(p)) return null;
+  if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_ASSET.paths.includes(p))
+    return 'DASHBOARD_WEB_RUNTIME_ASSET';
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_SUPPORT.paths.includes(p))
     return 'DASHBOARD_WEB_RUNTIME_SUPPORT';
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.paths.includes(p))

@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import * as statQueue from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
+import { withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 const { createServerAgentStatQueue, parseStatPointReceipt } = statQueue;
 
 const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
@@ -70,11 +71,12 @@ function statDb(native) {
   return db;
 }
 function dashboardReader(db) {
-  const config = between(dashboard, 'const queueServerAgentStatPoint = createServerAgentStatQueue({', '\n// SERVER_AGENT skill');
+  // P-ASYNC-1: the factory call sits behind the exact legacy-edge permit (transparent outside an HTTP scope), so cut from the statement start.
+  const config = between(dashboard, 'const queueServerAgentStatPoint = ', '\n// SERVER_AGENT skill');
   return runInNewContext(`${between(dashboard, 'function escapeSql(', '\nasync function executeSql(')}
 ${between(dashboard, 'function decodeHexText(', '\nfunction splitNativeDialogMenu(')}
 ${config}\nqueueServerAgentStatPoint`, {
-    createServerAgentStatQueue: deps => deps.readConfirmedStatState, parseStatPointReceipt, Buffer,
+    createServerAgentStatQueue: deps => deps.readConfirmedStatState, parseStatPointReceipt, Buffer, withLegacyHandlerNativeWaitPermit,
     HttpError, baseStats: new Set(keys), commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     withStatCommandLock() {}, getOwnershipCommand() {}, readOwnershipCommand() {}, readAgentStateRow() {}, // W2-A renames the reader
     queueOwnershipCommand() {}, waitForResetCommand() {},

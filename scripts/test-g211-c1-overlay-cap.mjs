@@ -216,6 +216,8 @@ for (const kind of ['farm', 'town']) for (const stage of ['post', 'authority', '
     const start = source.indexOf('submit.onclick = async () => {');
     const end = source.indexOf(kind === 'farm' ? '\n    submit.focus();' : '\n  submit.focus();', start);
     assert.ok(start >= 0 && end > start);
+    // P-ASYNC-1: the town submit first asks the shared 補給中 check (real helper; this fixture has no supply).
+    if (kind === 'town') vm.runInContext(section('function supplyTravelRefused(', 'function syncDiscordUi('), f.context);
     vm.runInContext(source.slice(start, end), f.context);
     const old = f.context.submit.onclick(); await turn();
     if (['availability', 'refresh'].includes(stage)) await arrive(f);

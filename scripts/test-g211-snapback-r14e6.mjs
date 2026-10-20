@@ -10,6 +10,7 @@ import {FakeTransport, full, nativeTestRelay} from './g211-notify-fixtures.mjs';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {createHubReturn, hubReturnPendingKey} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {ServiceEntrySession as currentServiceSession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit} from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 const baseline = process.env.G211_R14E6_BASELINE === '1';
 const read = file => baseline ? execFileSync('git', ['show', `5700f8b13:${file}`], {encoding: 'utf8', windowsHide: true})
   : readFileSync(new URL('../' + file, import.meta.url), 'utf8');
@@ -141,7 +142,9 @@ test('r14e6 B88: API inventory cannot unlock the bag; only accepted Native full 
 
 function automation(deps) {
   const source = read('ops/ro-stack/dashboard.mjs');
-  return vm.runInNewContext(source.slice(source.indexOf('async function queueCanaryAutomation('), source.indexOf('\nfunction parseNoviceCommandRow(')) + '\nqueueCanaryAutomation', deps);
+  return vm.runInNewContext(source.slice(source.indexOf('async function queueCanaryAutomation('), source.indexOf('\nfunction parseNoviceCommandRow(')) + '\nqueueCanaryAutomation',
+    // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+    {assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, ...deps});
 }
 for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carries ownership (${pending ? 'pending cancellation' : 'queued stop'})`, async () => {
   const command = {commandId: id, charId: 7, status: 'CONFIRMED', action: 'stop_farm', resultingRevision: 21};
