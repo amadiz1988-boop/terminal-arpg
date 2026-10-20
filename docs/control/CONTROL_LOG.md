@@ -1,3 +1,9 @@
+## 2026-10-21 01:26:51 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #93 @ 6be728430354c1ed56afd699c020ec581dbac982
+
+PK-I68：倉庫偶發隔離——單一寫手最小修＋轉蛋兌換同修＋分支標籤 log；另修正過期的分派契約測試（找已刪的 process_commands，現為 dispatch_commands）。審查 PASS；squash 讓先前誤提交的產物不進 main。
+
+本機 CI（乾淨 worktree：origin/main f4b69608 + 鎖定 head 合併結果）：綠，744 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr93-6be7284-20261021-012654
+
 ## 2026-10-20 22:05 (UTC+8) G8L-211 DEPLOY RESULT 正式機 W1 Web FAIL
 
 部署 ID G8L211-w1web-0fff143-20261020-2122。main 0fff1438 的 17 檔（M 14／A 3）drift 0，dry run 0 blocker，21:42:17 DEPLOYED_VERIFIED：Dashboard 52028→9980（Web 中斷 18.6 s），環境變數名稱 PASS，靜態檔 13/13＝候選，health ok，commandWakeEnabled true。資料轉換：設定檔 15 檔全轉（補給關閉 3 檔＝真人 2／is_test 1 改全 0%），備份 hash 全符，再 dry-run 0；DB 32 列 0 筆要轉，沒寫（map 在跑時不能寫）。真 Native 重連過（跨重啟 20 s 解鎖、強制重連 138–268 ms）；measure 換後 10/10（p95 56.5／36.5 ms）。smoke：補給頁無開關、存設定 Native CONFIRMED、150111 掛機正常、彩虹橋被拒顯示「負重已滿，請整理背包」都過；**沒過**：世界樹待機 is_test 角色開頁不顯示原因（W1 設計只在轉待機當下顯示）、待機按狩獵原因 9 ms 被清掉，之後再按變 409「角色正在進行其他傳送」（被拒傳送卡在記憶體）。另發現 runbook 檢查 SQL 在 12.3.3 抓不到布林 false。10 分鐘觀察 err log 0 新增。沒有回退（不在回退觸發清單內）；退或往前修待中控決定。本項後 web-manifest 列出的檔的正式機＝main 0fff1438；補給資料已轉換（設定檔 15 檔／關閉 3 檔；DB 0 列）。
