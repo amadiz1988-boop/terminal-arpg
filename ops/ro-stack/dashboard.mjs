@@ -1,5 +1,6 @@
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runWithHandlerNativeWaitContext } from './persistent-agent/handler-native-wait-context.mjs';
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
+import { ownershipActionsFrom } from './command-table.mjs';
 import { activeRequestIntent, noteWorldRead, noteWrite } from './command-request-intent.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
@@ -1609,50 +1610,9 @@ async function withAvailableCareerTargets(identity, questRuntime, adapterId) {
     };
 }
 
-const ownershipActions = new Set([
-  ...Object.keys(AUCTION_ACTIONS),
-  'claim_agent',
-  'release_agent',
-  'start_farm',
-  'start_navigation',
-  'prepare_farm_switch',
-  'configure_supply_policy',
-  'resume_paid_farm_switch',
-  'world_map_teleport',
-  'set_saved_town',
-  'equip_item',
-  'unequip_item',
-  'allocate_stat_point',
-  'allocate_skill_point',
-  'reset_character_stat',
-  'reset_character_skill',
-  'use_item',
-  'card_insert',
-  'talk_to_npc',
-    'dialog_next',
-    'dialog_select',
-    'dialog_input',
-  'dialog_close',
-  'service_enter',
-  'service_shop_buy',
-  'service_shop_sell',
-  'service_refine_item',
-  'service_card_synthesis',
-  'service_job_change',
-  'service_storage_deposit',
-  'service_storage_withdraw',
-  'service_save_point',
-  'service_transport',
-  'start_quest',
-  'start_quest_sequence',
-  'run_server_command',
-  'cancel_task',
-  'stop',
-  'stop_farm',
-  // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
-  ...CHAT_ACTIONS,
-  VOICE_ACTION, // G8L-244
-]);
+// The accepted ownership actions come from the command table (command-table.mjs, G8L-211 TT-W); the World Tree, gacha and
+// emotion actions are added below.
+const ownershipActions = new Set(ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }));
 const rolloutGatedActions = new Set([
   ...Object.keys(AUCTION_ACTIONS),
   'claim_agent',
