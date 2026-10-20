@@ -583,7 +583,7 @@
       const hit = known(value, chain);
       if (hit !== undefined) return hit;
       const raw = clean(value);
-      return !raw ? '' : /[一-鿿]/.test(raw) ? raw : fallback;
+      return !raw ? '' : /[\u4e00-\u9fff]/.test(raw) ? raw : fallback;
     }
     return Object.freeze({
       GENERIC: DATA.generic, OUTCOME_TEXT: Object.freeze({ ...DATA.outcome }), PROGRESS_TEXT: DATA.progressText, UNCERTAIN, PROGRESS,

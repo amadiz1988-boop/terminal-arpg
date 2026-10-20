@@ -10,6 +10,7 @@ import { teleportCodeMessage, teleportReasonMessage } from '../ops/ro-stack/dash
 import { HUB_RETURN_MESSAGES, hubReturnMessage } from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import { COMMON_REASONS } from '../ops/ro-stack/dashboard/world-tree/core.mjs';
 import { reasons as KAFRA_REASONS } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
+import { MAIL_MESSAGES, mailMessage } from '../ops/ro-stack/dashboard/mail-panel.mjs';
 
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = (name) => readFileSync(new URL(name, root), 'utf8');
@@ -65,6 +66,7 @@ test('K5: the modules\' exported tables are views of the one table (not copies)'
   assert.deepEqual(plain(HUB_RETURN_MESSAGES), plain(ReasonText.scope('hubReturn')));
   assert.deepEqual(plain(COMMON_REASONS), plain(ReasonText.scope('worldTree')));
   assert.deepEqual(plain(KAFRA_REASONS), plain(ReasonText.scope('kafra')));
+  assert.deepEqual(plain(MAIL_MESSAGES), plain(ReasonText.scope('mail')));
   assert.ok(Object.isFrozen(SERVICE_ENTRY_MESSAGES) && Object.isFrozen(HUB_RETURN_MESSAGES) && Object.isFrozen(COMMON_REASONS));
 });
 
@@ -121,4 +123,10 @@ test('K5: item refusal text: item wording, shared wording, the server sentence, 
   assert.equal(text('SOME_NEW_NATIVE_CODE', { reasonText: '背包已滿，請整理後再試' }), '背包已滿，請整理後再試');
   for (const code of UNKNOWN) assert.equal(text(code), '伺服器拒絕了這次道具操作');
   assert.equal(context.StateDelta.itemRefusalText({ status: 'CANCELLED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' }), '結果未定（已結案），請以目前的背包、倉庫與金錢為準');
+});
+
+test('K5: mail messages: a known code shows its sentence, an unknown code or an English error shows the generic line, never the code', () => {
+  assert.equal(mailMessage('AUCTION_WORLD_TREE_REQUIRED'), '領取附件需位於世界樹，請先回到世界樹並停止掛機。');
+  assert.equal(mailMessage('請先登入角色'), '請先登入角色');
+  for (const code of [...UNKNOWN, 'Failed to fetch', 'AUCTION_LISTING_GONE']) assert.equal(mailMessage(code), ReasonText.GENERIC);
 });
