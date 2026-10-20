@@ -1,3 +1,7 @@
+## 2026-10-20 08:18:32 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #291 MERGED → a91d7cba6200869dfb4ae4f91c65a22e5af3e83f
+
+head 24eecb38bdfd0a6ca36261d7a498ef116b8f8641（--match-head-commit）。
+
 ## 2026-10-20 08:18:14 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #291 @ 24eecb38bdfd0a6ca36261d7a498ef116b8f8641
 
 W-P0b：relay 不重試 REJECT（SUB 3001→50）、relay 連 Native 穩定才歸零＋SUB 視窗 256（連線 39→6）、前端 reject 退避。審查 review2 PASS；新舊 Native 相容；30 變異 0 存活；localci 全綠。納入 W2 Web 整組 D2，尚未部署。
