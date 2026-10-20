@@ -321,3 +321,151 @@ test('CLI 參數：沒指定目標資料庫位置就拒絕，不預設連到任�
   assert.deepEqual([db.execute, db.port], [true, 3308]);
   assert.throws(() => parseCli(['--target=db', '--host=127.0.0.1', '--port=3308', '--database=x', '--user=u', '--backup-table=drop table x']), /BACKUP_NAME_INVALID/);
 });
+
+// ---- fix1 (review M1 / m5) -------------------------------------------------------------------------------------
+// M1: a file that W1 saved (or created) has no supply.enabled; the OLD Web (origin/main a91d7cba6) refuses to load it.
+// --restore-enabled puts supply.enabled:true back so a W1 -> old-Web rollback never leaves a character unable to hunt.
+const oldSchema = () => import('./fixtures/main-config-schema-a91d7cba6.mjs');
+
+async function w1SavedFixture() {
+  const { convertSupplySwitch } = await import('../ops/ro-stack/dashboard/supply-switch-migration.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'supply-restore-'));
+  const write = async (account, character, value, raw) => {
+    const path = canonicalConfigPath(root, account, character);
+    await mkdir(join(path, '..'), { recursive: true });
+    await writeFile(path, raw ?? JSON.stringify(value, null, 2) + '\n');
+    return path;
+  };
+  const w1Saved = convertSupplySwitch(offConfig(3), { at: NOW }).config; // converted by W1, then re-saved by the player
+  w1Saved.supply.weightTriggerPercent = 55; w1Saved.revision += 1;
+  const w1New = defaultCanonicalConfig(1); // character created while W1 was live: never had the key
+  delete w1New.supply.enabled;
+  const paths = {
+    saved: await write(2001, 6001, w1Saved),
+    created: await write(2002, 6002, w1New),
+    stillOn: await write(2003, 6003, onConfig(7)), // not yet converted by the W1 script: already valid for the old Web
+    stillOff: await write(2004, 6004, offConfig(9)), // enabled:false, valid for the old Web, must stay false
+    broken: await write(2005, 6005, null, '{ not json'),
+  };
+  return { root, paths, cleanup: () => rm(root, { recursive: true, force: true }) };
+}
+const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
+
+test('M1 還原 supply.enabled：W1 存過／新建的檔，舊 Web（main）的 validateCanonicalConfig 原本驗證失敗，還原後通過', async () => {
+  const { runRestoreEnabled } = await script();
+  const { validateCanonicalConfig: oldValidate } = await oldSchema();
+  const fx = await w1SavedFixture();
+  try {
+    for (const key of ['saved', 'created']) {
+      const errors = oldValidate(await readJson(fx.paths[key]));
+      assert.ok(errors.some((error) => error.path === 'supply.enabled'), `${key}: 舊 Web 驗證要因 supply.enabled 失敗，才證明還原有必要`);
+    }
+    const backupRoot = join(fx.root, '_backup', 'restore-test');
+    const report = await runRestoreEnabled({ instancesRoot: fx.root, execute: true, backupRoot, now: NOW });
+    assert.equal(report.converted, 2);
+    for (const key of ['saved', 'created']) {
+      const config = await readJson(fx.paths[key]);
+      assert.equal(config.supply.enabled, true);
+      assert.deepEqual(oldValidate(config), [], `${key}: 還原後舊 Web 驗證通過`);
+    }
+    const saved = await readJson(fx.paths.saved);
+    assert.equal(saved.revision, 5, 'revision +1（W1 存過的 4 → 5）');
+    assert.equal(saved.supply.weightTriggerPercent, 55, '玩家在 W1 期間改的值不動');
+    assert.deepEqual(saved.supply.services.buy.rules.map((row) => row.disabled), [true, true], '買的列維持停用＝0%，行為與 W1 相同');
+    assert.deepEqual(saved.supply.potionWeights.rules.map((row) => row.weightPercent), [0, 0]);
+    assert.equal(saved.migration.supplyEnabledRestore.at, NOW);
+    // 已有鍵的檔、壞檔：不動
+    assert.equal((await readJson(fx.paths.stillOff)).supply.enabled, false, 'enabled:false 不被改成 true');
+    assert.equal((await readJson(fx.paths.stillOn)).revision, 7);
+    assert.equal(await readFile(fx.paths.broken, 'utf8'), '{ not json');
+    assert.deepEqual(report.skipped.map((row) => row.reason), ['INVALID_JSON']);
+  } finally { await fx.cleanup(); }
+});
+
+test('M1 還原：dry-run 0 寫入；execute 先備份原始位元組＋manifest；第二次 0 變更（冪等）', async () => {
+  const { runRestoreEnabled } = await script();
+  const fx = await w1SavedFixture();
+  try {
+    const old = new Date('2026-01-01T00:00:00Z');
+    for (const path of Object.values(fx.paths)) await utimes(path, old, old);
+    const before = await tree(fx.root);
+    const dry = await runRestoreEnabled({ instancesRoot: fx.root, execute: false, now: NOW });
+    assert.equal(dry.mode, 'DRY_RUN');
+    assert.equal(dry.toConvert, 2);
+    assert.deepEqual(await tree(fx.root), before, 'dry-run 沒有任何檔案變動（也沒有備份資料夾）');
+    for (const path of Object.values(fx.paths)) assert.equal((await stat(path)).mtimeMs, old.getTime());
+
+    const originalSaved = await readFile(fx.paths.saved);
+    const backupRoot = join(fx.root, '_backup', 'restore-exec');
+    await runRestoreEnabled({ instancesRoot: fx.root, execute: true, backupRoot, now: NOW });
+    const manifest = await readJson(join(backupRoot, 'manifest.json'));
+    assert.equal(manifest.kind, 'supply-switch-restore-enabled');
+    assert.equal(manifest.entries.length, 2);
+    for (const entry of manifest.entries) {
+      assert.equal(sha(await readFile(join(backupRoot, 'files', entry.relativePath))), entry.beforeSha256);
+      assert.equal(sha(await readFile(join(fx.root, entry.relativePath))), entry.afterSha256);
+    }
+    const savedEntry = manifest.entries.find((entry) => entry.relativePath.includes('character_6001'));
+    assert.deepEqual(await readFile(join(backupRoot, 'files', savedEntry.relativePath)), originalSaved);
+    assert.deepEqual([savedEntry.beforeRevision, savedEntry.afterRevision], [4, 5]);
+
+    const afterOnce = await tree(fx.root);
+    const again = await runRestoreEnabled({ instancesRoot: fx.root, execute: true, backupRoot: join(fx.root, '_backup', 'restore-second'), now: NOW });
+    assert.equal(again.toConvert, 0);
+    assert.equal(again.converted, 0);
+    assert.deepEqual(await tree(fx.root), afterOnce, '第二次沒有任何變動');
+  } finally { await fx.cleanup(); }
+});
+
+test('M1 還原：寫入前被玩家改過 → 跳過不覆蓋、其他檔照做', async () => {
+  const { runRestoreEnabled } = await script();
+  const fx = await w1SavedFixture();
+  try {
+    const racing = await runRestoreEnabled({ instancesRoot: fx.root, execute: true, backupRoot: join(fx.root, '_backup', 'race'), now: NOW,
+      beforeWrite: async (path) => { if (path.includes('character_6001')) await writeFile(path, JSON.stringify({ ...(await readJson(path)), revision: 40 }, null, 2) + '\n'); } });
+    assert.equal(racing.converted, 1);
+    assert.deepEqual(racing.skipped.filter((row) => row.reason === 'CHANGED_DURING_RUN').map((row) => row.relativePath.includes('character_6001')), [true]);
+    const saved = await readJson(fx.paths.saved);
+    assert.equal(saved.revision, 40, '玩家的版本沒被蓋掉');
+    assert.equal(Object.hasOwn(saved.supply, 'enabled'), false);
+    assert.equal((await readJson(fx.paths.created)).supply.enabled, true, '其他檔照還原');
+  } finally { await fx.cleanup(); }
+});
+
+test('M1 還原本身可用 --rollback 倒回：位元組相同；還原後被玩家改過的不覆蓋', async () => {
+  const { runRestoreEnabled, rollbackConfigs } = await script();
+  const fx = await w1SavedFixture();
+  try {
+    const originals = { saved: await readFile(fx.paths.saved), created: await readFile(fx.paths.created) };
+    const backupRoot = join(fx.root, '_backup', 'rb');
+    await runRestoreEnabled({ instancesRoot: fx.root, execute: true, backupRoot, now: NOW });
+    const edited = await readJson(fx.paths.saved); edited.supply.weightTriggerPercent = 61; edited.revision += 1;
+    await writeFile(fx.paths.saved, JSON.stringify(edited, null, 2) + '\n');
+    const report = await rollbackConfigs({ instancesRoot: fx.root, backupDir: backupRoot, execute: true });
+    assert.equal(report.restored, 1);
+    assert.deepEqual(report.modified.map((row) => row.reason), ['MODIFIED_SINCE']);
+    assert.deepEqual(await readFile(fx.paths.created), originals.created, '位元組相同');
+    assert.equal((await readJson(fx.paths.saved)).supply.weightTriggerPercent, 61, '被改過的不覆蓋');
+  } finally { await fx.cleanup(); }
+});
+
+test('M1 CLI：--restore-enabled 只接受 --target=config，不與 --rollback 併用', async () => {
+  const { parseCli } = await script();
+  assert.equal(parseCli(['--target=config', '--instances-root=/x', '--restore-enabled']).restoreEnabled, true);
+  assert.equal(parseCli(['--target=config', '--instances-root=/x']).restoreEnabled, false);
+  assert.throws(() => parseCli(['--target=db', '--host=h', '--port=1', '--database=d', '--user=u', '--restore-enabled']), /RESTORE_ENABLED_CONFIG_ONLY/);
+  assert.throws(() => parseCli(['--target=config', '--instances-root=/x', '--restore-enabled', '--rollback=/b']), /RESTORE_ENABLED_NO_ROLLBACK/);
+});
+
+test('m5 DB rollback：內容相同、revision 不同（Native 用同樣內容重寫過）→ MODIFIED_SINCE，不覆蓋', async () => {
+  const { runDbMigration, rollbackDb } = await script();
+  const db = memoryDb(dbRows());
+  await runDbMigration({ db, execute: true, backupName: 'bak_rev', now: NOW });
+  const converted = db.table.get(1).targetRules;
+  db.table.get(1).revision += 1; // 同樣的內容，只有版本往前（Native 重寫了一次）
+  assert.equal(db.table.get(1).targetRules, converted);
+  const report = await rollbackDb({ db, backupName: 'bak_rev', execute: true });
+  assert.deepEqual(report.modified.map((row) => [row.charId, row.reason]), [[1, 'MODIFIED_SINCE']]);
+  assert.equal(report.restored, 1, '只有 row 2 倒回');
+  assert.equal(db.table.get(1).targetRules, converted, 'revision 被推進過的列不覆蓋');
+});
