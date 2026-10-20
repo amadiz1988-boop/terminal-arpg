@@ -137,7 +137,7 @@ test('schema／能力清單／寫入准入：supply.enabled 已不是設定欄�
   assert.deepEqual(configWriteAdmission(before, clone(before), execution), { ok: true, unsupportedPaths: [] });
 });
 
-test('savePlayerConfig：舊分頁 PUT /api/config 帶 supply.enabled → 422 CONFIG_EXECUTOR_UNAVAILABLE（真的 admission，不是替身）', async () => {
+test('savePlayerConfig：舊分頁 PUT /api/config 帶 supply.enabled → 422 直接帶中文 error、不外露欄位路徑（真的 admission，不是替身）', async () => {
   const start = dashboardSource.indexOf('async function savePlayerConfig(');
   const end = dashboardSource.indexOf('\n}\n', start) + 3;
   assert.ok(start > 0 && end > start);
@@ -157,10 +157,20 @@ test('savePlayerConfig：舊分頁 PUT /api/config 帶 supply.enabled → 422 CO
   const stale = clone(current.config); stale.supply.enabled = true;
   await assert.rejects(run(account, { config: stale, expectedRevision: 2 }), (error) => {
     assert.equal(error.status, 422);
-    assert.equal(error.message, 'CONFIG_EXECUTOR_UNAVAILABLE');
-    assert.deepEqual(JSON.parse(JSON.stringify(error.details)), [{ path: 'supply.enabled', message: 'CONFIG_EXECUTOR_UNAVAILABLE' }]);
+    assert.equal(error.message, '頁面版本過舊，請重新整理');
+    assert.deepEqual(JSON.parse(JSON.stringify(error.details)), [{ code: 'CONFIG_PAGE_STALE' }], '沒有 path：舊模組的 fallback 會把 path 接在句尾');
     return true;
   });
+  // 其他不支援的欄位維持原本的代碼（由頁面翻成白話）
+  const other = clone(current.config); other.supply.weightTriggerPercent = 66;
+  const noWeight = { editable: true, capabilities: { ...execution.capabilities, 'supply.weightTriggerPercent': 'UNSUPPORTED' } };
+  execution.capabilities = noWeight.capabilities;
+  await assert.rejects(run(account, { config: other, expectedRevision: 2 }), (error) => {
+    assert.equal(error.message, 'CONFIG_EXECUTOR_UNAVAILABLE');
+    assert.deepEqual(JSON.parse(JSON.stringify(error.details)).map((row) => row.path), ['supply.weightTriggerPercent']);
+    return true;
+  });
+  execution.capabilities = m1ConfigExecutionCapabilities(true, true, true, true);
   assert.deepEqual(saved, [], '被拒絕就不寫檔');
   const fresh = clone(current.config); fresh.supply.weightTriggerPercent = 75;
   const result = await run(account, { config: fresh, expectedRevision: 2 });
@@ -349,15 +359,16 @@ test('dashboard.mjs：舊 /api/supply-cycle 的 SERVER_AGENT 分支（前端 0 �
   assert.doesNotThrow(() => context.normalize({ enabled: true, store: false, sell: false, buy: false }), '沒有總開關就沒有「至少啟用一項」的檢查');
 });
 
-test('舊分頁被 422 擋下時，補給頁顯示白話「頁面版本過舊，請重新整理」；其他路徑的 422 維持原句', () => {
-  const stale = new ConfigApiError(422, { error: 'CONFIG_EXECUTOR_UNAVAILABLE',
-    details: [{ path: 'supply.enabled', message: 'CONFIG_EXECUTOR_UNAVAILABLE' }] });
-  assert.equal(stale.message, '頁面版本過舊，請重新整理');
-  assert.equal(stale.code, 'CONFIG_EXECUTOR_UNAVAILABLE');
-  const other = new ConfigApiError(422, { error: 'CONFIG_EXECUTOR_UNAVAILABLE',
-    details: [{ path: 'combat.profile', message: 'CONFIG_EXECUTOR_UNAVAILABLE' }] });
-  assert.equal(other.message, '伺服器尚未支援百分比補給，設定未啟用');
-  const mixed = new ConfigApiError(422, { error: 'CONFIG_EXECUTOR_UNAVAILABLE',
-    details: [{ path: 'combat.profile' }, { path: 'supply.enabled' }] });
-  assert.equal(mixed.message, '頁面版本過舊，請重新整理', '帶著舊欄位的整份設定先要求重新整理');
+const staleBody = { error: '頁面版本過舊，請重新整理', details: [{ code: 'CONFIG_PAGE_STALE' }] }; // 路由送出的樣子：{ error: error.message, details: error.details }
+
+test('舊分頁被 422 擋下：新模組與「部署前就開著的舊模組（main 凍結複本）」都顯示白話「頁面版本過舊，請重新整理」，沒有英文碼', async () => {
+  assert.match(dashboardSource, /return json(response, 422, { error: error.message, details: error.details });/, '路由把 error.message 與 details 原樣送出');
+  const { ConfigApiError: OldConfigApiError } = await import('./fixtures/main-supply-weight-api-a91d7cba6.mjs');
+  for (const Api of [ConfigApiError, OldConfigApiError]) {
+    const stale = new Api(422, staleBody);
+    assert.equal(stale.message, '頁面版本過舊，請重新整理');
+    assert.doesNotMatch(stale.message, /[A-Za-z_.]{4,}/, '畫面上沒有英文代碼或欄位路徑');
+  }
+  const other = new ConfigApiError(422, { error: 'CONFIG_EXECUTOR_UNAVAILABLE', details: [{ path: 'combat.profile', message: 'CONFIG_EXECUTOR_UNAVAILABLE' }] });
+  assert.equal(other.message, '伺服器尚未支援百分比補給，設定未啟用', '其他路徑的 422 維持原句');
 });
