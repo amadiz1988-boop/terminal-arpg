@@ -704,7 +704,6 @@
   const COMMAND_OUTCOME_TEXT = Object.freeze({ CHECKING: '結果確認中', UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
   // W2 fix22 (review21 M-3): the farm-start profile reasons (farm-execution-profile.mjs) all mean the hunt settings cannot start a farm.
   const HUNT_SETTINGS_TEXT = '狩獵設定目前無法開始掛機，請先檢查狩獵設定';
-  const STANDBY_REASON_TEXT = root.StandbyReasonText ?? {};
   const AUTOMATION_REASON_TEXT = Object.freeze({
     nothing_to_stop: '目前沒有進行中的掛機。', ownership_conflict: '角色目前由其他控制來源持有', agent_not_owner: '角色目前由其他控制來源持有',
     active_client: '角色目前由其他控制來源持有', active_openkore: '角色目前由其他控制來源持有', already_owned: '角色目前由其他控制來源持有',
@@ -742,7 +741,6 @@
     // W2 fix27 (整合預演 r6 M-A): the stop was confirmed, the teleport was not sent
     MANUAL_TRAVEL_STOPPED_ONLY: '已停止目前的行動，傳送尚未送出，請再按一次傳送。',
     INVENTORY_INDEX_UNAVAILABLE: '背包資料尚未就緒，請稍後再試', SUPPLY_IN_PROGRESS: '補給中，完成後再操作',
-    ...STANDBY_REASON_TEXT, // W1 fix4: the 5 standby terminal codes; the one table is standby-reason-text.mjs, which index.html loads before this script
     invalid_request_id: '這次操作的識別碼無效，請重新整理頁面後再試', farm_intent_cancelled: '這次傳送已被取消，請重新選擇',
     farm_arrival_not_confirmed: '尚未確認角色已抵達，請稍後再試', farm_activation_invalid: '掛機設定有誤，請重新選擇掛機地圖',
     OPENKORE_HANDOFF_RETIRED: '這個操作已不再提供', invalid_stat: '能力值設定無效，請重新操作', invalid_skill: '技能無效，請重新選擇',
@@ -761,15 +759,17 @@
     PROFILE_SKILL_ONLY_REQUIRES_SKILL: HUNT_SETTINGS_TEXT, PROFILE_HYBRID_REQUIRES_BOTH: HUNT_SETTINGS_TEXT, PROFILE_NO_ATTACK_METHOD: HUNT_SETTINGS_TEXT,
     HP_POTION_REQUIRES_SURVIVAL: HUNT_SETTINGS_TEXT, ATTACK_SKILL_SLOTS_REQUIRE_SKILL_ENABLED: HUNT_SETTINGS_TEXT, SELF_RECOVERY_SKILLS_REQUIRE_SURVIVAL: HUNT_SETTINGS_TEXT,
   });
+  // W1 fix5 (review3 m-1): looked up when asked, so script load order cannot matter; the 5 standby codes come from standby-reason-text.mjs.
+  const reasonTextOf = (text) => Object.hasOwn(AUTOMATION_REASON_TEXT, text) ? AUTOMATION_REASON_TEXT[text] : Object.hasOwn(root.StandbyReasonText ?? {}, text) ? root.StandbyReasonText[text] : undefined;
   const AUTOMATION_REASON_FALLBACK = '這次操作沒有完成，請稍後再試';
   // (code, message): body.code first, else the server's own (generic) line. knownReasonText: the text for a known code or undefined.
   function automationReasonText(code, message) {
     const text = String(code ?? '').trim();
-    if (Object.hasOwn(AUTOMATION_REASON_TEXT, text)) return AUTOMATION_REASON_TEXT[text];
+    if (reasonTextOf(text) !== undefined) return reasonTextOf(text);
     if (message !== undefined && String(message ?? '').trim() !== text) return automationReasonText(message);
     return !text || /^[A-Za-z0-9_.:-]+$/.test(text) ? AUTOMATION_REASON_FALLBACK : text;
   }
-  const knownReasonText = (code) => Object.hasOwn(AUTOMATION_REASON_TEXT, String(code ?? '').trim()) ? AUTOMATION_REASON_TEXT[String(code).trim()] : undefined;
+  const knownReasonText = (code) => reasonTextOf(String(code ?? '').trim());
   function currentAutomationController(state, controller = state?.ownership, epoch = state?.automationControllerEpoch) {
     if (!controller || state?.derived?.runtimePhase === 'OFFLINE') return null;
     const native = state?.automationNative, cid = state?.character?.charId;
