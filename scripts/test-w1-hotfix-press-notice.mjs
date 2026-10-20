@@ -162,3 +162,16 @@ test('UNCERTAIN 之後才到的 REJECTED：白話原因留著；再按一次之�
   g.stream();
   assert.notEqual(g.notice(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL, '新的一按之後，舊指令晚到的拒絕不得留住');
 });
+
+test('UNCERTAIN 之後才到的「結果未定（已結案）」不是拒絕：顯示一次，但不留住', async () => {
+  const h = page();
+  const id = '00000000-0000-4000-8000-000000000014';
+  const step = { isCurrent: () => true, applyController() {}, sync: h.stream, query: h.query };
+  h.context.StateDelta.commands.deliver({ command: { commandId: id, charId: CHAR, action: 'start_farm', status: 'ACCEPTED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } });
+  await assert.rejects(h.context.StateDelta.settleAutomationCommand({ commandId: id, charId: CHAR }, step));
+  h.context.StateDelta.commands.deliver({ command: { commandId: id, charId: CHAR, action: 'start_farm', status: 'CANCELLED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } });
+  for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  assert.notEqual(h.notice(), '', '結案的提示有寫出');
+  h.stream();
+  assert.equal(h.notice(), '', '結果未定不是原因，不留住');
+});

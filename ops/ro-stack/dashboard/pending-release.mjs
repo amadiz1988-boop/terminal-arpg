@@ -70,8 +70,8 @@ export function createPendingRelease({ pendingRelocations, relocationRequests, r
     async install(charId, pending, admitted = null) {
       charId = Number(charId);
       pendingRelocations.set(charId, pending);
-      if (admitted && ownsCommand(pending, admitted.commandId) && Number(admitted.charId ?? charId) === charId && releasesPending(admitted))
-        remember({ ...admitted, charId });
+      const admittedRelease = admitted ? settle({ ...admitted, charId: admitted.charId ?? charId }) : undefined;
+      if (admittedRelease) return admittedRelease.then(() => true);
       if (!takeEarly(charId, pending)) return false;
       return release(charId, pending).catch(() => true);
     },

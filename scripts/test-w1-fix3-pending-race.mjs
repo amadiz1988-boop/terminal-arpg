@@ -122,6 +122,8 @@ test('M1 HTTP 受理回應本身就是終態（重送已被拒的指令、沒有
     await h.pendingRelease.install(CHAR, pendingFor(ID(1)), { commandId: ID(1), charId: CHAR, status: 'REJECTED', reasonCode: 'X' });
     assert.equal(h.pendingRelocations.size, 0);
     assert.equal(h.state.marker, null);
+    await h.pendingRelease.install(CHAR, pendingFor(ID(2)), { commandId: ID(2), status: 'CANCELLED' }); // 回應列沒帶角色：就是這次建立的角色
+    assert.equal(h.pendingRelocations.size, 0);
   } finally { h.close(); }
 });
 
@@ -138,6 +140,13 @@ test('M1 圍欄：先到的結果只套用在同一個 commandId（或 activatio
     h.pendingRelocations.clear();
     await h.pendingRelease.install(CHAR, pendingFor(ID(3)), { commandId: ID(3), charId: CHAR, status: 'ACCEPTED' });
     assert.equal(h.pendingRelocations.size, 1, '受理中不是結果');
+    h.pendingRelocations.clear();
+    await h.pendingRelease.install(CHAR, pendingFor(ID(6)), { commandId: ID(66), charId: CHAR, status: 'REJECTED' });
+    assert.equal(h.pendingRelocations.size, 1, '受理回應是別的指令就不套用');
+    h.pendingRelocations.clear();
+    h.pendingRelease.settle({ commandId: ID(10), charId: 8, status: 'REJECTED', reasonCode: 'X' });
+    await h.pendingRelease.install(CHAR, pendingFor(ID(10)));
+    assert.equal(h.pendingRelocations.size, 1, '別的角色的結果（即使 id 字串相同）不套用');
     h.pendingRelocations.clear();
     await h.push({ status: 'REJECTED', reasonCode: 'X', action: 'start_farm' }, ID(4));
     await h.pendingRelease.install(CHAR, pendingFor(ID(5), { stage: 'WAIT_FARM', activation: { commandId: ID(4) } }));
@@ -162,6 +171,7 @@ test('M1 接線：dashboard.mjs 每個建立 pending 的地方都走 await pendi
   assert.equal([...source.matchAll(/pendingRelocations\.set\(/g)].length, 0, '直接 set 會漏掉先到的結果');
   const installs = [...source.matchAll(/await pendingRelease\.install\(/g)].length;
   assert.ok(installs >= 8, `8 個建立點都要 install（實際 ${installs}）`);
+  assert.equal([...source.matchAll(/\n\s*\}, command\);/g)].length, installs, '每個 install 都帶這次的受理回應（HTTP 結果來源）');
 });
 
 // ---------- M2：沒有圍欄的 durable 清理 ----------
@@ -210,6 +220,16 @@ test('M2 清理排在進行中的操作後面（同一條圍欄），不與寫�
     open(); await op; await tick();
     assert.deepEqual(h.state.marker, newer, '新的意圖不是自己那筆，不刪');
   } finally { h.close(); }
+  // 同一按的重送（身分相同）在圍欄裡已重建 pending：清理排在它後面，看到 pending 就不刪
+  const g = rig({ marker: null });
+  try {
+    let open; const gate = new Promise((r) => { open = r; });
+    const op = g.farmOperations.run(CHAR, async () => { await gate; g.state.marker = trip(); g.pendingRelocations.set(CHAR, pendingFor(ID(2))); }, { explicit: true });
+    g.pendingRelocations.set(CHAR, pendingFor(ID(1)));
+    g.pendingRelease.settle({ commandId: ID(1), charId: CHAR, status: 'REJECTED', reasonCode: 'X' });
+    open(); await op; await tick();
+    assert.deepEqual(g.state.marker, trip(), '圍欄裡新建的 pending 正在用這份意圖，不刪');
+  } finally { g.close(); }
 });
 
 // ---------- M3：世界樹保留 pending 入口 ----------
@@ -251,6 +271,19 @@ test('M3 真的進行中（ACCEPTED／CONFIRMED 的農場傳送）照擋 WORLD_M
       assert.equal(h.pendingRelocations.size, 1, status);
     } finally { h.close(); }
   }
+  const plain = preserveRig({ status: 'REJECTED' });
+  try {
+    const result = await plain.enter(false);
+    assert.equal(result?.prepared, true);
+    assert.deepEqual(plain.reads, [], '不是保留 pending 的按壓：行為不變，不多讀（取消在圍欄裡做）');
+  } finally { plain.close(); }
+  const h = preserveRig({ status: 'REJECTED' });
+  try {
+    h.relocationRequests.add(CHAR); // 另一個按壓正在受理：不讀、照擋
+    await assert.rejects(h.enter(), (error) => error.message === 'WORLD_MAP_BUSY');
+    assert.deepEqual(h.reads, [], '進行中的請求不為此讀指令');
+    assert.equal(h.pendingRelocations.size, 1);
+  } finally { h.close(); }
 });
 
 // ---------- M4：只有 Native 的 command frame ----------
@@ -277,6 +310,8 @@ test('M4 Native frame 比 pending 先到，也在 install 時套用；start_farm
     await h.pendingRelease.install(CHAR, pendingFor(ID(1)));
     assert.equal(h.pendingRelocations.size, 0);
     h.farmOperations.recordActivation(CHAR, ID(5));
+    await h.nativeFrame({ status: 'ACCEPTED', action: 'start_farm' }, ID(5));
+    assert.equal(h.farmOperations.startSnapshot(CHAR).unsettled, true, '受理中的 frame 不是終態，開始仍在進行');
     await h.nativeFrame({ status: 'REJECTED', reasonCode: 'X', action: 'start_farm' }, ID(5));
     assert.equal(h.farmOperations.startSnapshot(CHAR).unsettled, false, 'start_farm 的終態 frame 結束 pendingStart');
   } finally { h.close(); }
