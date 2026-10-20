@@ -135,38 +135,41 @@ test('W2: the hint is written to that character\'s viewer as a service event, no
   } finally { h.close(); }
 });
 
-test('W2: a hint dropped while the viewer is congested is not forgotten: the drain full carries gl:1 exactly once (and not cr)', () => {
+// P0 W-P0a: was "a hint dropped while congested ... the drain full carries gl:1" and "no hint was lost → no gl; a dropped service
+// frame still marks cr". The broker drops nothing below the per-viewer cap, so there is no gl / cr mark to carry; past the cap the
+// viewer is closed and the page re-enters once on its first full after the reconnect (W3a test below: 'reconnect').
+test('W2 (P0): a hint that arrives while the viewer waits for drain is written at once; no full carries gl or cr', () => {
   const h = sseRig();
   try {
     const page = h.open(7);
-    const fulls = () => h.events(page, 'full');
-    assert.equal(fulls().length, 1);
-    page.ok = false; h.hub.push(7, {hp: [9, 10]}); page.ok = true;     // the viewer stops draining
-    assert.equal([...h.broker.viewers][0].congested, true);
+    page.ok = false; h.hub.push(7, {hp: [9, 10]}); page.ok = true;     // the socket asks to wait
+    assert.notEqual([...h.broker.viewers][0].stalledAt, null);
     h.hub.exportGacha(7, {rev: 6, gen: 3});
-    assert.equal(h.events(page, 'service').length, 0, 'dropped while congested');
+    assert.equal(h.events(page, 'service').length, 1, 'written while waiting, not dropped');
+    h.broker.publish({type: 'service', v: 1, t: 'service', cid: 7, command: {commandId: 'c', charId: 7, status: 'CONFIRMED'}});
+    assert.equal(h.events(page, 'service').length, 2);
+    const fulls = h.events(page, 'full').length;
     page.emit('drain');
-    const after = fulls();
-    assert.equal(after.length, 2);
-    assert.equal(after[1].gl, 1, 'the drain full tells the page a gacha hint was lost');
-    assert.equal('cr' in after[1], false, 'a gacha hint is not a command row');
+    assert.equal(h.events(page, 'full').length, fulls, 'no drain full');
     h.hub.teleport(7, {map: 'g8l_hub'});
-    assert.equal('gl' in fulls().at(-1), false, 'the mark is carried once');
+    assert.ok(h.events(page, 'full').every((f) => !('gl' in f) && !('cr' in f)));
   } finally { h.close(); }
 });
 
-test('W2: no hint was lost → the drain full has no gl; a dropped service frame with a command row still marks cr, not gl', () => {
+test('W2 (P0): past the cap the viewer is closed without the hint; the reconnect gets one full and no gl', () => {
   const h = sseRig();
   try {
     const page = h.open(7);
-    page.ok = false; h.hub.push(7, {hp: [9, 10]}); page.ok = true;
-    page.emit('drain');
-    assert.equal('gl' in h.events(page, 'full').at(-1), false);
-    page.ok = false; h.hub.push(7, {hp: [8, 10]}); page.ok = true;
-    h.broker.publish({type: 'service', v: 1, t: 'service', cid: 7, command: {commandId: 'c', charId: 7, status: 'CONFIRMED'}});
-    page.emit('drain');
-    const last = h.events(page, 'full').at(-1);
-    assert.equal(last.cr, 1); assert.equal('gl' in last, false);
+    page.writableLength = 512 * 1024; // the reader is stuck a whole cap behind
+    h.hub.exportGacha(7, {rev: 6, gen: 3});
+    assert.equal(h.broker.metrics.overLimitClosed, 1);
+    assert.equal(h.events(page, 'service').length, 0, 'the frame that would pass the cap is not written');
+    assert.equal(h.broker.viewers.size, 0);
+    const again = h.open(7);
+    const fulls = h.events(again, 'full');
+    assert.equal(fulls.length, 1, 'the re-SUB answer');
+    assert.equal('gl' in fulls[0], false, 'the page re-enters on its first full after the reconnect instead');
+    assert.equal(h.reads(), 0);
   } finally { h.close(); }
 });
 

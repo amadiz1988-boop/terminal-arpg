@@ -67,9 +67,10 @@ import assert from 'node:assert/strict';
 // G8L-211 P-INVHYDRATE #256 storm fix: app.js listens for the stream's itemfacts events (item facts by item id, handled in state-delta.js; +9 lines only); previous identity: 9fcb24790adfffe31a85a923da58a843ff0b0e2e3cfdd3ceaa04b5f203a165e3.
 // G8L-211 tp-reason-text (merge main e4a9bae1f): farmTargetBlockedMessage maps teleport refusal codes through teleportReasonMessage (app.js +1/-1, one line); previous identity: b7d88c82a9b073c7a2702dbfedd3242af3e36a223ae1f471ab2a3fcb60a86e6d.
 // G8L-211 tp-reason-text review fix (rv-sync MAJOR-B1): the hunt Start/Stop buttons (farmTargetBlockedMessage) look up W2's plain table before the teleport table, and the World Map paths use the new teleportBlockedMessage (app.js only); previous identity: 9d803e2d93ca19c7e90e668bbed4704e695b62a9fd464eb32709a9e0e7d9d0f2.
-// G8L-211 P-ASYNC-1 sync main #3 (2026-10-20): merged origin/main 4b041e27c (#264 tp-reject-reason-text app.js) with the branch's supplyTravelRefused (town travel + character reset 補給中 check); re-pinned to the merged app.js; previous identity (main): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
-// G8L-211 P-ASYNC-1 (structure budget): the 補給中 button check moves into the shared supply-travel-guard.js (SupplyTravelGuard.refusedByPush) so app.js stays within its registered size; re-pinned; previous identity: cc4284d2f4b5e725bde27773dfb5d3c77518faaa42482be6ae266f3475a1a965.
-export const G95_APP_SHA256 = '693340eec222e52e4054dcd78d0512d6ff51a4e726e0406bb980602943d876b8';
+// G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity (merge main 4b041e27c): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
+// G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity (merge W-P0a 7152c2db3): cf570c71c895aa42e9f381ea7e3ce8598b8b9e039cda5c659a649dc95d77f7ee.
+// G8L-211 P-ASYNC-1 sync main #4 (2026-10-20): merged origin/main a91d7cba6 (W-P0a/P0b app.js) with the branch's supplyTravelRefused (button check via SupplyTravelGuard.refusedByPush); re-pinned to the merged app.js; previous identity (main): 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd.
+export const G95_APP_SHA256 = 'f455813f3cc46aa935364c8d394e85774a974410ab5cb954f84430edd2f19ba4';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

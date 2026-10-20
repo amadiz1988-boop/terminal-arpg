@@ -398,3 +398,36 @@ test('retired combat rollout has no HTTP transport or timed reconnect path', () 
   assert.equal(b.sources.length, count, 'page show retains the shared stream without legacy recovery');
   assert.deepEqual(b.stateRequests, []);
 });
+// G8L-211 P0 W-P0a (PLAN §1.2, T-F011-4): a 429 (account / global viewer limit) carries Retry-After like a 503; the page waits at
+// least that long before the next connect instead of reconnecting at once.
+test('a 429 refusal waits for its Retry-After before the next connect (503 already did)', async () => {
+  for (const status of [429, 503]) {
+    const b = browser();
+    const count = b.sources.length;
+    b.source.onerror({ status, retryAfterMs: 5_000 });
+    assert.equal(b.c.inspect().locked, true);
+    await b.advance(4_999);
+    assert.equal(b.sources.length, count, `${status}: no connect before Retry-After`);
+    await b.advance(2_501); // floor 5 s plus at most 50 % jitter
+    assert.equal(b.sources.length, count + 1, `${status}: one connect after Retry-After`);
+  }
+});
+// G8L-211 P0 W-P0b (PLAN §1.3, F167): Native rejected the SUB (owner table full). The relay sends one reject frame with retryMs
+// (5000..10000) and the broker closes the stream; the page closes its side and reconnects through the gated backoff with retryMs as
+// the floor (it counts as a drop), instead of waiting on an open stream for a retry nobody sends.
+test('a reject frame closes the page stream and the next connect waits for its retryMs', async () => {
+  const r = await rig();
+  try {
+    r.relay.random = () => 0; // retryMs 5000
+    const count = r.b.sources.length;
+    r.relay.handleReject({ cid: 7, token: 'page.token' });
+    assert.equal(r.b.source.readyState, 2, 'the page closed the rejected stream');
+    assert.equal(r.b.c.inspect().locked, true, 'the screen is locked while it reconnects');
+    assert.equal(r.broker.viewers.size, 0, 'and so did the broker');
+    await r.b.advance(4_999);
+    assert.equal(r.b.sources.length, count, 'no connect before retryMs');
+    await r.b.advance(2_501); // floor 5 s plus at most 50 % jitter
+    assert.equal(r.b.sources.length, count + 1, 'one connect after it');
+    assert.deepEqual(r.transport.calls.filter(([verb]) => verb === 'SUB'), [['SUB', 7, 'page.token']], 'the relay sent no second SUB');
+  } finally { r.close(); }
+});

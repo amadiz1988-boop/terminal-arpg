@@ -121,7 +121,10 @@ class SlowResponse extends EventEmitter {
 const sseFulls = response => response.frames.filter(frame => frame.split('\n').includes('event: full'))
   .map(frame => JSON.parse(frame.split('\n').find(line => line.startsWith('data: ')).slice(6)));
 
-test('a mirror full written after the teleport (drain, as on connect) still carries every bag slot', () => {
+// P0 W-P0a: was "a mirror full written after the teleport (drain, as on connect)". A drain writes nothing any more (no frame is
+// dropped below the per-viewer cap); the only mirror full left is the connect one, so a reconnect after the teleport must still
+// carry every bag slot kept across the MAP full. The live viewer gets the MAP full as Native sent it.
+test('a mirror full written after the teleport (a reconnect, as on connect) still carries every bag slot', () => {
   const { hub, relay } = nativeRig();
   const broker = new StateSseBroker({ relay, changeCheckMs: 600000, heartbeatMs: 600000, loadState: async () => { throw Error('DB/API forbidden'); } });
   try {
@@ -129,9 +132,14 @@ test('a mirror full written after the teleport (drain, as on connect) still carr
     const response = new SlowResponse();
     broker.subscribe({ response, accountId: 1, characterId: CID, optIn: true, token: 'page.a', request: { url: '/api/state-stream' } });
     hub.teleport(CID, { x: 149, y: 142 });
+    const fulls = sseFulls(response).length;
     response.drain();
-    const last = sseFulls(response).at(-1);
-    assert.equal(last.reason, 'drain');
+    assert.equal(sseFulls(response).length, fulls, 'the drain writes no full');
+    assert.deepEqual([sseFulls(response).at(-1).f.x, sseFulls(response).at(-1).f.y], [149, 142], 'the live viewer got the MAP full');
+    const again = new SlowResponse(); again.blocked = false;
+    broker.subscribe({ response: again, accountId: 1, characterId: CID, optIn: true, token: 'page.a', resume: true, forceFull: true, request: { url: '/api/state-stream' } });
+    const last = sseFulls(again).at(-1);
+    assert.equal(sseFulls(again).length, 1, 'one connect full from the mirror');
     assert.deepEqual([last.f.x, last.f.y], [149, 142]);
     assert.deepEqual(slotsOf(last.f), ['2:601x20', '5:501x97', '9:1101x1'], 'the mirror full carries the bag');
   } finally { for (const viewer of [...broker.viewers]) broker.close(viewer); relay.stop(); }

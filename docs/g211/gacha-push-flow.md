@@ -19,7 +19,7 @@ Native 寫完 `persistent_agent_live_gacha` 之後沒有任何通知。轉蛋頁
 | 段 | 檔案 | 行為 |
 | --- | --- | --- |
 | relay | `pa-notify-relay.mjs` `validGachaHint` | 通過 `awaitingFull／gone／epoch` 閘後驗欄位：只能有 `v,t,cid,epoch,serviceKind,rev,gen,ts,lost`；`rev/gen/ts` 非負整數，`lost` 正整數。不合格丟並記 `metrics.dropped`；合格記 `metrics.gachaHints`。其他 `serviceKind` 的 service frame 維持原本透傳。 |
-| state-sse | `state-sse.mjs`／`state-sse-helpers.mjs` | 依 cid 索引寫給該角色的 viewer（`event: service`），0 SQL。viewer 塞車而丟掉提示時記 `viewer.gachaHintLost`，排空後的 full 帶 `gl:1` 一次（與指令列的 `cr:1` 分開，鐵律 7）。 |
+| state-sse | `state-sse.mjs`／`state-sse-helpers.mjs` | 依 cid 索引寫給該角色的 viewer（`event: service`），0 SQL。P0 W-P0a 起不再因塞車丟提示：未達每觀看者上限（512 KiB）一律照寫；超限就關掉那一條，頁面重連後第一個 full 走 `reconnect` 補讀（伺服器不再送 `gl:1`／`cr:1`，前端仍接受）。 |
 | service-push | `dashboard/service-push.mjs` | 新增 `onReenter({reason})`：重新開啟的連線的第一個 full（`reconnect`）、新 epoch 的 full（`epoch`）、`gl:1` 的 full（`hint-lost`）。第一次進場的 full 不算。沒有新計時器。 |
 | 頁面 | `gacha-v1/app.js`、`gacha-client.mjs` | `onService` 收到 `GACHA` 且沒有 `snapshot` ＝提示，`onReenter` 同理 → `gachaHub.hinted()`：只在頁面確定在世界樹時讀一次 `/api/gacha`；不在世界樹（野外／未知）不讀，抵達時的既有補讀會涵蓋。讀取在途時再來的提示合併成**一次**後續讀取。提示晚於在途讀取（例如抽卡後的核對讀取）時，等它完成再讀一次（`refreshEntry({fresh})`）。revision 小於手上的結果不採用（`olderEntry`）。讀取失敗不重試，走既有手動「重新讀取轉蛋狀態」。 |
 

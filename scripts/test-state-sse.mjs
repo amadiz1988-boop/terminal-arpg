@@ -287,3 +287,19 @@ test('#status is written only through setAfkStatus with the three AFK labels', (
   assert.equal(document.title, '掛機中');
   assert.equal(afkStatusLabel(null), '待機中');
 });
+
+// G8L-211 P0 W-P0a X06 (T-X06-1): an accepted stream turns on TCP keepalive (15 s) and no-delay on its socket; a refused one does not.
+test('an accepted stream sets keepalive 15 s and no-delay on its socket', () => {
+  const broker = new StateSseBroker({ relay: nativeTestRelay(), heartbeatMs: 60_000, changeCheckMs: 60_000, loadState: async () => ({ status: 200, body: { character: { charId: 7 } } }) });
+  broker.applySettings({ delta: true });
+  const socket = { keepAlive: [], noDelay: [], setKeepAlive(...args) { this.keepAlive.push(args); }, setNoDelay(...args) { this.noDelay.push(args); } };
+  const response = { socket, writeHead() {}, write() { return true; }, end() { this.writableEnded = true; }, once() {} };
+  try {
+    assert.equal(broker.subscribe({ response, accountId: 1, characterId: 7, optIn: true, token: 'tok-keepalive' }), true);
+    assert.deepEqual(socket.keepAlive, [[true, 15_000]]);
+    assert.deepEqual(socket.noDelay, [[true]]);
+    const refused = { socket: { ...socket, keepAlive: [], noDelay: [] }, writeHead() {}, write() { return true; }, end() {}, once() {} };
+    assert.equal(broker.subscribe({ response: refused, accountId: 1, characterId: 7, optIn: false }), false);
+    assert.deepEqual(refused.socket.keepAlive, []);
+  } finally { for (const v of [...broker.viewers]) broker.close(v); }
+});

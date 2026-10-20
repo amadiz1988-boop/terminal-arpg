@@ -5410,16 +5410,22 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
   stream.addEventListener('taken', () => {
     if (stateStream === stream) stateStreamTakenOver();
   });
-  stream.addEventListener('reject', () => {
+  stream.addEventListener('reject', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateStreamSession.rejected?.();
     $('#automationNotice').textContent = '連線名額已滿，稍後自動重試';
+    // The server ends this stream after the frame; retryMs (5-10 s) is the floor of the gated reconnect (G8L-211 P0 F167).
+    let retryMs = 0;
+    try { retryMs = Math.min(60_000, Math.max(0, Number(JSON.parse(event.data).retryMs) || 0)); } catch {}
+    stateDeltaClient?.suspend();
+    closeStateStream();
+    connectionDropped(retryMs);
   });
   stream.onerror = (error) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     stateDeltaClient?.suspend();
     closeStateStream();
-    connectionDropped(error?.status === 503 ? error.retryAfterMs : 0);
+    connectionDropped(error?.retryAfterMs ?? 0); // 503 and 429 carry Retry-After (StateEventSource)
   };
 }
 function restartStatePolling({ loadQuest = true } = {}) {
@@ -8805,8 +8811,7 @@ function selectTownWorldMap(mapId) {
   };
   submit.focus();
 }
-// P-ASYNC-1 (I-27): the server's 補給中 check (supply-travel-guard.js) on the pushed state, never the title text; town travel passes its mapId (the hub is never refused), reset none.
-function supplyTravelRefused(townMapId = null) {
+function supplyTravelRefused(townMapId = null) { // P-ASYNC-1 (I-27): the server's 補給中 check (supply-travel-guard.js) on the pushed state, never the title text; town travel passes its mapId (the hub is never refused), reset none
   return Boolean(globalThis.SupplyTravelGuard?.refusedByPush(lastState?.derived, townMapId));
 }
 function syncDiscordUi(discord, { required = false } = {}) {
@@ -11213,8 +11218,7 @@ async function submitCharacterReset(type) {
       resetRemainingSeconds(type) !== 0) return;
   const stat = type === 'stat';
   const notice = stat ? $('#statNotice') : $('#skillNotice');
-  // P-ASYNC-1: checked before the confirm dialog and again at send time (supply can start while it is open).
-  const supplyRefused = () => supplyTravelRefused() && (notice.textContent = globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT, true);
+  const supplyRefused = () => supplyTravelRefused() && (notice.textContent = globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT, true); // P-ASYNC-1: checked before the confirm dialog and again at send time (supply can start while it is open)
   if (supplyRefused()) return;
   const charId = characterResetCharId;
   if (!await confirmCharacterReset(type) ||

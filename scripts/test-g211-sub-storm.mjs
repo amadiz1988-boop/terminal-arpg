@@ -1,6 +1,8 @@
 // G8L-211 I-21: backpressure recovery must not ask Native to replay combat (SUB storm).
 // A slow SSE reader (small buffer) against a Native-like hub that answers every SUB with
 // full + combat base + 8 replayed combat events. SUBs may only follow real (re)connects.
+// P0 W-P0a: the broker no longer holds or skips combat for a slow reader (combat-backpressure.mjs is gone): every frame is written
+// in order, and a reader whose unsent bytes pass maximumViewerBufferBytes is closed (its page reconnects itself, no SUB from here).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -9,7 +11,6 @@ import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createCombatLog } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 import { base, events, item, epoch } from './fixtures/g285-combat-frame.mjs';
-import { skipCombat, combatSkipFrames, holdCombat, heldCombatFrames, COMBAT_HOLD } from '../ops/ro-stack/combat-backpressure.mjs';
 
 // Native-like hub: every SUB is answered (on the next pump) with full + base + 8 replayed events, and
 // combat cs restarts per subscription like the I-17 contract; live events continue from there.
@@ -43,6 +44,7 @@ function cursorPatch(id, cs, patch = {}) {
 class SlowResponse extends EventEmitter {
   constructor(hwm) { super(); Object.assign(this, { hwm, buffered: 0, needDrain: false, queue: [], delivered: [], drains: 0, writableEnded: false }); }
   writeHead() {}
+  get writableLength() { return this.buffered; } // like Node: bytes taken but not yet consumed
   write(frame) {
     this.queue.push(frame);
     this.buffered += Buffer.byteLength(frame);
@@ -100,36 +102,40 @@ function run(h, steps, { liveEvery = 1, bursts = 1, consumePerStep = 700 } = {})
 test('I-21 repro: a slow reader that congests and drains repeatedly causes no further SUB', () => {
   const h = rig([150001]);
   try {
-    run(h, 300);
+    // P0: frames are no longer dropped for a congested reader, so a reader that is slower on average never drains; combat comes in
+    // bursts slower than the reader on average (every 3rd step), so each burst congests (900 B mark) and drains again.
+    run(h, 300, { liveEvery: 3 });
     const response = h.responses.get(150001);
     assert.ok(response.drains >= 20, `congestion must really recur (drains=${response.drains})`);
     assert.equal(h.subs(), 1, `SUB only for the connect, got ${h.subs()} over ${response.drains} drains`);
   } finally { h.close(); }
 });
 
-test('after recovery the combat log has no duplicates, every cs is shown or explained, no client rebuild', () => {
-  const h = rig([150001]);
+// P0: was "after recovery ... every cs is shown or explained (SLOW_VIEWER gap)". Nothing is held or skipped any more: the reader
+// gets every frame in order until it falls maximumViewerBufferBytes behind, then only that viewer is closed.
+test('a reader slower than the combat stream: everything written arrives in order, no duplicate or gap; past the cap only that viewer is closed, no SUB', () => {
+  const logs = [];
+  const h = rig([150001], 900, { maximumViewerBufferBytes: 64 * 1024, log: line => logs.push(line) });
   try {
-    run(h, 200, { bursts: 2 }); // twice the frames the reader consumes: the hold overflows
+    run(h, 200, { bursts: 2 }); // twice the frames the reader consumes
     const response = h.responses.get(150001), frames = combatFrames(response);
+    assert.equal(h.broker.metrics.overLimitClosed, 1, 'the reader fell 64 KiB behind: closed');
+    assert.ok(logs.some(line => line.startsWith('STATE_SSE_OVER_LIMIT cid=150001 ')));
+    assert.equal(h.broker.viewers.size, 0);
     const client = clientLog(150001);
     client.feed(frames);
     const ids = client.rows.map(r => r.eventId ?? r.id ?? JSON.stringify(r));
     assert.equal(new Set(ids).size, ids.length, 'no combat row is rendered twice');
-    assert.equal(client.rebuilds(), 0, 'skips are explained, the client does not reconnect for a base');
-    const missing = client.markers.filter(m => m.kind === 'missing');
-    assert.ok(missing.length > 0, 'the skipped part is shown as a marker');
-    assert.ok(missing.every(m => m.unexplained === false && m.why.includes('SLOW_VIEWER')), JSON.stringify(missing.slice(0, 3)));
-    // Every cs up to the last one Native sent is rendered or covered by an explained marker (nothing silently lost).
-    const shown = client.rows.length + missing.reduce((n, m) => n + m.count, 0);
-    assert.equal(shown, h.hub.cs.get(150001));
-    // State recovers through the mirror full on drain (no Native round trip): the last full is the mirror seq.
-    const fulls = response.delivered.filter(f => f.includes('event: full\n')).map(frameData);
-    assert.equal(fulls.at(-1).seq, h.relay.mirror(150001).seq);
+    assert.deepEqual(client.markers.filter(m => m.kind === 'missing'), [], 'nothing skipped before the close');
+    assert.equal(client.rebuilds(), 0);
+    const cs = frames.filter(f => f.k === 'ev').flatMap(f => f.ev.map(e => e.cs));
+    assert.ok(cs.length > 40, `frames before the close are delivered (${cs.length})`);
+    assert.deepEqual(cs, Array.from({ length: cs.length }, (_, i) => i + 1), 'in order, no gap');
+    assert.equal(h.subs(), 1, 'no SUB: the page reconnects itself');
   } finally { h.close(); }
 });
 
-test('a base and replay held while congested are written on drain in order, nothing skipped', () => {
+test('a base and replay that arrive while the stream waits for drain are written in order as they come, nothing skipped', () => {
   const h = rig([150001], 1e9);
   try {
     h.hub.pump();
@@ -183,70 +189,49 @@ test('connect burst over a 16 KiB high-water mark: a reader that drains at once 
   } finally { h.close(); }
 });
 
-test('a reader that does not drain: combat past the hold limit becomes one gap, and congestedClose still ends it', () => {
-  let now = 0;
-  const h = burstRig({ clock: () => now, congestedCloseMs: 30_000 });
-  try {
-    for (const frame of h.hub.answer) h.hub.emit(frame);
-    // Live combat keeps coming while the reader sits on its buffer: 8 more frames (cs 65..128).
-    for (let f = 0; f < 8; f += 1) h.hub.emit(events(Array.from({ length: 8 }, (_, i) => item(65 + f * 8 + i)), { cid: 150001 }));
-    now = 29_999; h.broker.sweepStale();
-    assert.equal(h.broker.viewers.size, 1);
-    now = 30_000; h.broker.sweepStale();
-    assert.equal(h.broker.viewers.size, 0, 'a reader that never drains is closed after congestedCloseMs');
-    assert.equal(h.broker.metrics.congestedClosed, 1);
-  } finally { h.close(); }
+// P0: was "combat past the hold limit becomes one gap, and congestedClose still ends it".
+test('a reader that does not drain: combat is written until the cap closes it; below the cap the 30 s stall rule ends it', () => {
+  {
+    let now = 0;
+    const h = burstRig({ clock: () => now, congestedCloseMs: 30_000 });
+    try {
+      for (const frame of h.hub.answer) h.hub.emit(frame);
+      for (let f = 0; f < 8; f += 1) h.hub.emit(events(Array.from({ length: 8 }, (_, i) => item(65 + f * 8 + i)), { cid: 150001 }));
+      assert.equal(h.broker.metrics.overLimitClosed, 0, 'about 60 KB: below the 512 KiB cap');
+      const written = h.response.queue.filter(f => f.includes('event: combat\n')).map(frameData).filter(f => f.k === 'ev').flatMap(f => f.ev.map(e => e.cs));
+      assert.deepEqual(written, Array.from({ length: 128 }, (_, i) => i + 1), 'every frame is written, in order');
+      now = 29_999; h.broker.sweepStale();
+      assert.equal(h.broker.viewers.size, 1);
+      now = 30_000; h.broker.sweepStale();
+      assert.equal(h.broker.viewers.size, 0, 'a reader that never drains is closed after congestedCloseMs');
+      assert.equal(h.broker.metrics.stalledClosed, 1);
+    } finally { h.close(); }
+  }
+  {
+    const h = burstRig({ maximumViewerBufferBytes: 48 * 1024 });
+    try {
+      for (const frame of h.hub.answer) h.hub.emit(frame);
+      for (let f = 0; f < 8; f += 1) h.hub.emit(events(Array.from({ length: 8 }, (_, i) => item(65 + f * 8 + i)), { cid: 150001 }));
+      assert.equal(h.broker.metrics.overLimitClosed, 1, 'past the cap: closed at once');
+      assert.equal(h.broker.viewers.size, 0);
+      assert.ok(h.response.buffered <= 48 * 1024, `never more than the cap unsent (${h.response.buffered})`);
+      assert.equal(h.hub.calls.filter(c => c[0] === 'SUB').length, 1);
+    } finally { h.close(); }
+  }
 });
 
-test('a slow reader past the hold limit: held frames in order, then one gap over exactly the excess', () => {
+// P0: was "a slow reader past the hold limit: held frames in order, then one gap over exactly the excess".
+test('a slow reader below the cap: every frame in order, no gap', () => {
   const h = burstRig();
   try {
     for (const frame of h.hub.answer) h.hub.emit(frame);
     for (let f = 0; f < 8; f += 1) h.hub.emit(events(Array.from({ length: 8 }, (_, i) => item(65 + f * 8 + i)), { cid: 150001 }));
     for (let i = 0; i < 50 && h.response.queue.length; i += 1) h.response.consume(1e9);
     const frames = combatFrames(h.response);
-    const gaps = frames.filter(f => f.k === 'gap');
-    assert.equal(gaps.length, 1, JSON.stringify(gaps));
-    const shown = frames.filter(f => f.k === 'ev').flatMap(f => f.ev.map(e => e.cs));
-    assert.deepEqual(shown, Array.from({ length: gaps[0].from - 1 }, (_, i) => i + 1), 'held frames go out whole and in order');
-    assert.deepEqual([gaps[0].to, gaps[0].why], [128, 'SLOW_VIEWER']);
-    const held = shown.filter(cs => cs > 40); // what was written before the congestion is cs 1..40
-    assert.equal(held.length, 64, `exactly one Native replay is held: ${shown.length}`);
+    assert.deepEqual(frames.filter(f => f.k === 'gap'), []);
+    assert.deepEqual(frames.filter(f => f.k === 'ev').flatMap(f => f.ev.map(e => e.cs)), Array.from({ length: 128 }, (_, i) => i + 1));
     assert.equal(h.hub.calls.filter(c => c[0] === 'SUB').length, 1);
   } finally { h.close(); }
-});
-
-test('epoch change while skipping: the gap covers only the new epoch, the client asks for a base itself', () => {
-  const other = '87654321-4321-4321-4321-cba987654321';
-  const skip = skipCombat(skipCombat(null, events([item(5), item(6), item(7)])),
-    events([item(1, { eventId: `${other}:1` }), item(2, { eventId: `${other}:2` })], { epoch: other }));
-  const frames = combatSkipFrames(skip);
-  assert.deepEqual(frames.map(f => [f.k, f.epoch, f.from, f.to]), [['gap', other, 1, 2]]);
-  const client = clientLog(150001);
-  client.feed([base({ replay: 0 }), events([item(1), item(2), item(3), item(4)]), ...frames, ...frames]);
-  assert.equal(client.rows.length, 4);
-  assert.equal(client.rebuilds(), 1, 'one base request for the new epoch, not one per frame');
-});
-
-test('hold limit: 64 events or 32 KiB, whichever comes first; once skipping, later frames join the gap (order kept)', () => {
-  assert.deepEqual({ ...COMBAT_HOLD }, { events: 64, bytes: 32768 });
-  const frame = (from, count) => events(Array.from({ length: count }, (_, i) => item(from + i)));
-  const shape = hold => heldCombatFrames(hold).map(f => f.k === 'gap' ? `gap ${f.from}-${f.to}` : f.ev.map(e => e.cs).join(','));
-  // Bytes: nine 1-event frames of 4000 B pass 32 KiB at the ninth.
-  let hold = null;
-  for (let cs = 1; cs <= 9; cs += 1) hold = holdCombat(hold, frame(cs, 1), 4000);
-  assert.deepEqual(shape(hold), ['1', '2', '3', '4', '5', '6', '7', '8', 'gap 9-9']);
-  // Events: 61 held, 8 more do not fit, 3 more would fit but must not jump ahead of the gap.
-  hold = null;
-  for (let cs = 1; cs <= 56; cs += 8) hold = holdCombat(hold, frame(cs, 8), 100);
-  hold = holdCombat(hold, frame(57, 5), 100);
-  hold = holdCombat(hold, frame(62, 8), 100);
-  hold = holdCombat(hold, frame(70, 3), 100);
-  assert.deepEqual(shape(hold).slice(-2), ['57,58,59,60,61', 'gap 62-72']);
-  // The newest base restarts the hold.
-  hold = holdCombat(hold, base({ replay: 1 }), 100);
-  hold = holdCombat(hold, events([item(1, { replay: true })]), 100);
-  assert.deepEqual(heldCombatFrames(hold).map(f => f.k), ['base', 'ev']);
 });
 
 test('N=500 slow viewers: SUB count equals connects, independent of drains', () => {

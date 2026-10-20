@@ -434,10 +434,11 @@
     };
   }
   // Resubscribe after an explicit degrade (no Native full): the first reopen is immediate (0..firstMs jitter) only if the connection
-  // stayed up for stableMs, else straight to the backoff (never faster than the 1 s step): doubling base..cap plus 0..50% jitter,
-  // visible tab only; a hidden tab resumes with a fresh immediate try. Retry-After is the floor of the wait (jitter never past capMs).
-  // Never polls /api/state. reset() (a full arrived) forgets the backoff; the first reset() after a drop (or closed()) is the
-  // connection coming back. createConnectionLock mirrors the immediate-try rule for its attempt count.
+  // stayed up for stableMs, else the backoff goes on where it was (never faster than the 1 s step): doubling base..cap plus 0..50% jitter,
+  // visible tab only; a tab that went to the background starts afresh when it comes back. Retry-After is the floor of the wait (jitter
+  // never past capMs). Never polls /api/state. reset() (a full arrived) does not forget the backoff (G8L-211 P0 F011: a server that
+  // answers with a full and closes again must not be retried at the first step forever); only a connection that stayed up for stableMs
+  // does, judged at the next drop, or hidden(). The first reset() after a drop (or closed()) is the connection coming back.
   function createResubscriber({ reopen, isVisible, random = Math.random, now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, firstMs = 100, baseMs = 1000, capMs = 30_000, stableMs = 10_000 }) {
     let attempt = 0, timer = null, paused = false, retryAt = 0, down = false, upAt = -Infinity;
     const arm = () => {
@@ -447,33 +448,27 @@
       const floor = Math.max(0, retryAt - now());
       // The cap applies to the wait including jitter (never above capMs); a Retry-After above the cap still holds.
       const delay = Math.max(Math.min(capMs, Math.round(wait)), floor && Math.max(floor, Math.min(capMs, Math.round(floor * (1 + 0.5 * jitter)))));
-      timer = setTimer(() => {
-        timer = null;
-        if (!isVisible()) { paused = true; return; }
-        reopen();
-      }, delay);
+      timer = setTimer(() => { timer = null; if (!isVisible()) { paused = true; return; } reopen(); }, delay);
       return delay;
     };
     return {
-      // The stream degraded (again): schedule the next reopen, or wait for the tab to become visible.
       start(retryAfterMs = 0) {
-        // The first drop since the connection came back: no immediate try if it lasted less than stableMs.
-        if (!down) { down = true; if (now() - upAt < stableMs) attempt = 1; }
+        // The first drop since the connection came back: stable for stableMs -> a fresh immediate try; shorter -> the backoff goes on.
+        if (!down) { down = true; attempt = now() - upAt >= stableMs ? 0 : Math.max(1, attempt); }
         retryAt = now() + Math.max(0, retryAfterMs);
         clearTimer(timer); timer = null; paused = false;
         if (!isVisible()) { paused = true; return 0; }
         return arm();
       },
-      hidden() { if (timer !== null) { clearTimer(timer); timer = null; paused = true; } },
-      // The page closed (or has not yet opened) its stream itself, as a lock.lost() without start() (service pages): the next
-      // reset() is the connection coming back.
+      hidden() { attempt = 0; if (timer !== null) { clearTimer(timer); timer = null; paused = true; } },
+      // The page closed (or has not yet opened) its stream itself, as a lock.lost() without start() (service pages).
       closed() { down = true; },
       visible() {
         if (!paused) return 0;
         paused = false; attempt = 0;
         return arm();
       },
-      reset() { clearTimer(timer); timer = null; paused = false; attempt = 0; retryAt = 0; if (down) { down = false; upAt = now(); } },
+      reset() { clearTimer(timer); timer = null; paused = false; retryAt = 0; if (down) { down = false; upAt = now(); } },
       retryRemaining: () => Math.max(0, retryAt - now()),
       waiting: () => timer !== null || paused,
     };
@@ -481,8 +476,11 @@
   // The push stream dropped (error/close/degraded; a Native gone is not a drop): the screen is locked until a full arrives again, with the
   // 1-based reconnect attempt number for the lock text; no full within deadlineMs of the drop -> onTimeout() (login page).
   // `down`/`upAt` mirror createResubscriber, so the count knows whether the try after a drop is the uncounted immediate one.
-  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
-    let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity;
+  // G8L-211 P0 F012: fulls that keep coming and dropping again never reach the deadline, so an unstable period (a drop until a connection
+  // stays up for stableMs) also ends after maxDrops drops (onTimeout). Counted: losing a connection that had come back (a full unlocked
+  // it) while visible; a failed reconnect try is no new drop. No timer: judged at each drop.
+  function createConnectionLock({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), deadlineMs = 30_000, stableMs = 10_000, maxDrops = 6, isVisible = () => true, onChange = () => {}, onTimeout = () => {} } = {}) {
+    let locked = false, attempts = 0, timer = null, probing = false, expired = false, immediate = false, down = false, upAt = -Infinity, drops = 0, everUp = false;
     const arm = () => {
       clearTimer(timer);
       timer = setTimer(() => { timer = null; if (locked && isVisible()) { expired = true; onTimeout(); } }, deadlineMs);
@@ -492,15 +490,14 @@
       lost() {
         if (expired) return false;
         const failedImmediate = immediate;
-        // The first drop since the connection came back: the next try is immediate only if it had stayed up for stableMs.
-        immediate = !down && isVisible() && now() - upAt >= stableMs;
-        down = true;
+        const stable = !down && now() - upAt >= stableMs; // first drop since it came back: the next try is immediate only if it stayed up
+        immediate = stable && isVisible(); down = true;
+        if (stable) drops = 0;
+        if (everUp && !locked && isVisible() && ++drops > maxDrops) { expired = true; clearTimer(timer); timer = null; onTimeout(); return false; }
         // Already locked: a reconnect attempt failed and the next one is being scheduled (attempt number N+1).
         if (locked) {
-          // The try made on returning to the foreground failed: the deadline restarts from this failure.
-          if (probing) { probing = false; if (isVisible()) arm(); }
-          // The immediate first retry after the drop failed (e.g. the Dashboard is restarting): still attempt 1.
-          else if (failedImmediate) return false;
+          if (probing) { probing = false; if (isVisible()) arm(); } // the try on returning to the foreground failed: the deadline restarts
+          else if (failedImmediate) return false; // the immediate first retry after the drop failed (e.g. a restart): still attempt 1
           attempts += 1;
           onChange({ locked, attempts });
           return false;
@@ -518,7 +515,7 @@
       // That try is the connection coming back, so the retry after it fails is the counted backoff, not another immediate try.
       resume() { if (!locked || expired) return false; probing = true; up(); arm(); return true; },
       restored() {
-        if (!expired) up();
+        if (!expired) { up(); everUp = true; }
         if (!locked || expired) return false;
         locked = false; attempts = 0; probing = false; immediate = false; clearTimer(timer); timer = null;
         onChange({ locked, attempts });

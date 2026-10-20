@@ -1,7 +1,6 @@
 // G8L-211: moved state projection, safety-net comparison and viewer bookkeeping helpers.
 import { createHash } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
-import { heldCombatFrames } from './combat-backpressure.mjs';
 
 const MAX_TAKEN_CHARACTERS = 512;
 
@@ -285,68 +284,13 @@ export function writeFull(viewer, body, hash, wakeAt = 0, previous = undefined) 
   return true;
 }
 
-// 指令結果推送合約 §9.3: command/service frames dropped while the viewer is congested set a mark; the next full carries
-// cr:1 so the client reads its pending commands once, and the mark stays until that full is written.
+// The configured command-result source (web / both / native).
 const COMMAND_SOURCES = ['both', 'native'];
 // Normalizes the configured source and hands it to the relay in the same step, so the two cannot disagree.
 export function syncCommandSource(relay, settings) {
   const source = COMMAND_SOURCES.includes(settings?.commandSource) ? settings.commandSource : 'web';
   relay?.setCommandSource?.(source);
   return source;
-}
-// P-GACHA-PUSH (rule 7: a drop leaves a trace): a Native gacha hint (service/GACHA, no row) dropped the same way sets gl instead:
-// the next full carries gl:1 and the gacha page reads its entry once. It is not a command row, so cr stays unset for it.
-export const isGachaHint = (event) => event.type === 'service' && event.serviceKind === 'GACHA' && !event.command && !event.state;
-export function markDroppedReplay(viewer, event) {
-  if (!viewer.congested) return;
-  if (isGachaHint(event)) viewer.gachaHintLost = true;
-  else if (event.type === 'command' || event.type === 'service') viewer.commandReplayNeeded = true;
-}
-export const commandReplayField = (viewer) => ({ ...(viewer.commandReplayNeeded ? { cr: 1 } : {}), ...(viewer.gachaHintLost ? { gl: 1 } : {}) });
-export function clearCommandReplay(viewer) { viewer.commandReplayNeeded = false; viewer.gachaHintLost = false; }
-
-// Backpressure recovery (rules 7 and 10). A write that returns false was still taken by the socket: its only meaning is "wait for
-// drain", so a drain re-sends a full only when frames were really dropped meanwhile (viewer.lost). A full that again fills the
-// buffer by itself (fullOverflows) and keeps losing frames is retried a bounded number of times with backoff, traced; then
-// the viewer is released and the client's own gated reconnect takes over.
-export const FULL_OVERFLOW_FREE = 2, FULL_OVERFLOW_MAX = 6, FULL_BACKOFF_CAP_MS = 30_000;
-export function resumeAfterDrain(viewer) {
-  viewer.congested = false;
-  if (viewer.closed) return;
-  const lost = viewer.lost, overflows = viewer.fullOverflows ?? 0;
-  if (!lost) viewer.fullOverflows = 0;
-  if (lost && overflows >= FULL_OVERFLOW_MAX) {
-    this.metrics.fullStormClosed += 1;
-    this.log(`STATE_SSE_FULL_STORM cid=${viewer.characterId} overflows=${overflows} released`);
-    this.close(viewer);
-    return;
-  }
-  if (lost && overflows >= FULL_OVERFLOW_FREE) {
-    const wait = Math.min(FULL_BACKOFF_CAP_MS, this.fullBackoffMs * 2 ** (overflows - FULL_OVERFLOW_FREE)) * (1 + Math.random() * 0.5);
-    this.metrics.fullBackoffs += 1;
-    this.log(`STATE_SSE_FULL_STORM cid=${viewer.characterId} overflows=${overflows} backoffMs=${Math.round(wait)}`);
-    viewer.congested = true; // still held: writes keep being dropped (and marked lost) until the backed-off full goes out
-    viewer.backoff = setTimeout(() => { viewer.backoff = null; viewer.congested = false; if (!viewer.closed) sendDrainFull.call(this, viewer); }, wait);
-    viewer.backoff.unref?.();
-    return;
-  }
-  if (lost) sendDrainFull.call(this, viewer);
-  else flushHeldCombat.call(this, viewer);
-}
-function sendDrainFull(viewer) {
-  viewer.lost = false;
-  const mirror = this.relay.mirror(viewer.characterId);
-  const terminal = viewer.gone && this.replayableGone(viewer.characterId);
-  if (mirror) this.hotFull(viewer, mirror, 'drain');
-  else if (terminal) this.write(viewer, this.deltaFrame(terminal));
-  else this.requireFull(viewer, 'drain');
-  flushHeldCombat.call(this, viewer);
-}
-// Held combat goes out in order, past the limit as one gap, never as a Native re-SUB (I-21 SUB storm);
-// congested again = held again until the next drain.
-function flushHeldCombat(viewer) {
-  const held = heldCombatFrames(viewer.combatHold); viewer.combatHold = null;
-  for (const frame of held) this.pushCombat(viewer, frame);
 }
 
 // G8L-211 P-INVHYDRATE: like rAthena's inventory list on map entry, the browser learns what a bag slot is (dashboard inventoryItemFacts,
@@ -368,7 +312,7 @@ export function createItemFacts(itemFacts, version = null, cap = ITEM_FACTS_CACH
   };
   return {
     // `itemfacts` events for the item ids of f.inv.d this connection has not been sent. The ids are only remembered once the write
-    // carrying them was made (commit), so a frame dropped by backpressure does not count as delivered.
+    // carrying them was made (commit). A connection cut off by the per-viewer cap takes its sent-set with it: the reconnect starts empty.
     frames(viewer, f) {
       if (!viewer) return ''; // a frame with no bag (gone, reject) written without a connection record
       viewer.factsPending = null;
