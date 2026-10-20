@@ -1,7 +1,8 @@
 // G8L-211 W-NEXTDEST page half (PLAN g211-supply-next-dest §3.2, §4.1; DECISIONS 2026-10-20 補給中按彩虹橋 / PLAN §8 裁定 4).
 // Classic script loaded before app.js. A rainbow-bridge press during a supply is ONE accepted command; Native decides and its terminal comes back as a
 // push (the command bus). Nothing here fetches, polls or keeps a timer of its own: the only deadline is followResult's (結果確認中, then it keeps listening).
-//  - supplying(state): the page's prediction from the pushed phase (confirm text, whether the 30-second arrival wait applies); the answer decides the flow.
+//  - predicts(state, availability): the page's prediction that a press during a supply is Native-decided (the server switch from /api/farm-map-availability AND
+//    the pushed phase); it only words the confirm box and picks the early wait's deadline, the answer of the server decides the flow.
 //  - settle(): follows the command to its terminal: CONFIRMED -> "補給完成後會前往 X"; REJECTED -> throws Error(reasonCode) for the normal refusal text.
 //  - stageText(): the supply window line, with the sentence while the player's destination is set (by:"player" only).
 (function (root) {
@@ -18,7 +19,9 @@
   const OWN_TEXT = Object.freeze({ SUPPLY_REQUIRED: '現在需要先補給，請再按一次傳送。' });
 
   const supplying = (state) => SUPPLY_PHASES.has(state?.derived?.runtimePhase);
-  const arrivalDeadline = (state) => (supplying(state) ? null : ARRIVAL_DEADLINE_MS);
+  const predicts = (state, availability) => availability?.nativeNextDestination === true && supplying(state);
+  // A press during a supply may wait minutes for the arrival (no 30-second 結果確認中 for that wait); the command's own wait (settle) keeps its deadline.
+  const arrivalDeadline = (predicted) => (predicted ? null : ARRIVAL_DEADLINE_MS);
   const accepted = (result) => result?.reason === 'WORLD_MAP_NEXT_DESTINATION_QUEUED';
   const confirmText = (name) => `目前正在補給，不會中斷。補給完成後會前往 ${name} 掛機。`;
   const townConfirmText = (name) => `會中斷目前的補給，立刻前往 ${name}。`;
@@ -44,11 +47,16 @@
       onDeadline: () => show(root.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING), until: (candidate) => bus.isTerminal(candidate) });
     if (!row) return null; // the screen moved on (another character, logged out)
     if (row.status === 'CONFIRMED') {
-      show(resultSentence(row, nameOf) ?? (map ? sentence(named(map, nameOf)) : '已設定補給完成後的目的地'));
+      // Only Native's "next destination set" says the sentence; any other CONFIRMED row (a plain teleport Native decided) is a move that the pushed
+      // map / phase show by themselves.
+      if (SET_REASONS.has(row.reasonCode)) show(resultSentence(row, nameOf) ?? sentence(named(map, nameOf)));
       return row;
     }
     throw Object.assign(new Error(row.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'), { code: row.reasonCode || null });
   }
+  // The POST answer was lost: a press predicted to be Native-decided still has its command to follow (the pushed terminal closes it); any other press keeps
+  // waiting for the arrival, as before.
+  const afterLostPost = (predicted, arrivalPromise) => (predicted ? { reason: 'WORLD_MAP_NEXT_DESTINATION_QUEUED' } : arrivalPromise.then((arrival) => ({ arrival })));
   // The farm-map press after the POST answered: a Native-decided answer plays no teleport film and waits for no arrival (it can take minutes).
   async function finishPress({ result, arrivalWait, confirm, presentation, ...rest }) {
     if (!accepted(result)) return false;
@@ -58,6 +66,6 @@
     await settle(rest);
     return true;
   }
-  root.NextDestinationUi = { supplying, arrivalDeadline, accepted, confirmText, townConfirmText, derivedSentence, stageText, resultSentence, quiet,
+  root.NextDestinationUi = { supplying, predicts, afterLostPost, arrivalDeadline, accepted, confirmText, townConfirmText, derivedSentence, stageText, resultSentence, quiet,
     reasonText, settle, finishPress, SUBMIT_TEXT: '設定為下一個掛機地圖' };
 })(globalThis);

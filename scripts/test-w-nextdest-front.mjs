@@ -72,14 +72,38 @@ test('confirm texts: the farm map during a supply says it will not be interrupte
   for (const text of [farm, town]) assert.ok(!/[A-Z]{3,}_[A-Z_]+/.test(text) && !/PERSISTENT|SERVER_AGENT|STOPPED/.test(text));
 });
 
-test('supplying(): the page predicts the journey from the pushed phase; the answer of the server still decides the flow', () => {
+test('predicts(): the page predicts a Native-decided press only when the server switch is on AND the pushed phase is a supply; the server answer still decides', () => {
+  const supply = { derived: { runtimePhase: 'SUPPLY' } };
+  assert.equal(UI.predicts(supply, { nativeNextDestination: true }), true);
+  assert.equal(UI.predicts(supply, { nativeNextDestination: false }), false, 'switch off: the old path will stop / refuse, so no "will not be interrupted" text');
+  assert.equal(UI.predicts(supply, {}), false);
+  assert.equal(UI.predicts(supply, null), false);
+  assert.equal(UI.predicts({ derived: { runtimePhase: 'AUTO_FARM' } }, { nativeNextDestination: true }), false);
+});
+
+test('supplying(): the pushed phases of a supply journey', () => {
   for (const runtimePhase of ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM', 'DEATH_TOWN_MAINTENANCE', 'DEATH_RETURN_IN_PROGRESS', 'DEATH_RETURN_WAITING_COOLDOWN'])
     assert.equal(UI.supplying({ derived: { runtimePhase } }), true, runtimePhase);
   for (const runtimePhase of ['AUTO_FARM', 'IDLE', 'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED', undefined])
     assert.equal(UI.supplying({ derived: { runtimePhase } }), false, String(runtimePhase));
   assert.equal(UI.supplying(null), false);
-  assert.equal(UI.arrivalDeadline({ derived: { runtimePhase: 'SUPPLY' } }), null, 'arrival after a supply takes minutes: no 30-second 結果確認中');
-  assert.equal(UI.arrivalDeadline({ derived: { runtimePhase: 'AUTO_FARM' } }), 30000);
+  assert.equal(UI.arrivalDeadline(true), null, 'arrival after a supply takes minutes: no 30-second 結果確認中');
+  assert.equal(UI.arrivalDeadline(false), 30000);
+});
+
+test('settle(): only Native "next destination set" says the sentence; another CONFIRMED row (a plain teleport) is a move the pushed map shows', async () => {
+  const shown = [], id5 = 'c23e4567-e89b-42d3-a456-426614174000';
+  const done = UI.settle({ commandId: id5, charId: 7, map: 'pay_fild04', nameOf, show: (t) => shown.push(t), isCurrent: () => true });
+  D.commands.deliver({ command: { commandId: id5, charId: 7, action: 'world_map_teleport', status: 'CONFIRMED', reasonCode: null, receipt: null } });
+  assert.equal((await done).status, 'CONFIRMED');
+  assert.deepEqual(shown, [], 'no "補給完成後會前往" for a teleport that simply happened');
+});
+
+test('afterLostPost(): the lost answer of a predicted press follows its command; any other press keeps waiting for the arrival', async () => {
+  assert.equal(JSON.stringify(UI.afterLostPost(true, new Promise(() => {}))), '{"reason":"WORLD_MAP_NEXT_DESTINATION_QUEUED"}');
+  assert.equal(UI.accepted(UI.afterLostPost(true, new Promise(() => {}))), true);
+  const arrival = await UI.afterLostPost(false, Promise.resolve({ player: { currentMap: 'pay_fild04' } }));
+  assert.equal(arrival.arrival.player.currentMap, 'pay_fild04');
 });
 
 test('settle(): a pushed CONFIRMED shows the sentence at once; REJECTED throws its code; no timer ends it', async () => {
@@ -103,9 +127,10 @@ test('settle(): a pushed CONFIRMED shows the sentence at once; REJECTED throws i
 test('wiring (app.js): the farm press asks the helper; the supply window line goes through stageText; the town confirm through townConfirmText', () => {
   const app = read('app.js');
   const apply = app.slice(app.indexOf("apply.onclick = () => {"), app.indexOf('controls.append(apply);'));
-  assert.match(apply, /NextDestinationUi\.supplying\(lastState\)/, 'confirm text by phase');
+  assert.match(apply, /NextDestinationUi\.predicts\(lastState, farmMapAvailabilityData\)/, 'confirm text by switch and phase');
   assert.match(apply, /NextDestinationUi\.confirmText\(/);
-  assert.match(apply, /NextDestinationUi\.arrivalDeadline\(lastState\)/, 'no 30-second arrival wait for a press during a supply');
+  assert.match(apply, /NextDestinationUi\.arrivalDeadline\(predicts\)/, 'no 30-second arrival wait for a press during a supply');
+  assert.match(apply, /NextDestinationUi\.afterLostPost\(predicts, arrivalPromise\)/, 'a lost POST answer still has a closer');
   assert.match(apply, /NextDestinationUi\.finishPress\(\{result, arrivalWait,/);
   assert.ok(apply.indexOf('NextDestinationUi.finishPress(') < apply.indexOf('preflightAccepted'), 'a next-destination press plays no teleport film');
   assert.match(apply, /AbortSignal\.any\(\[travelSignal, arrivalWait\.signal\]\)/, 'the early arrival wait can be ended on its own');

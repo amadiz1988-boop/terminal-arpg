@@ -40,7 +40,7 @@ import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './pe
 import { createServerAgentStatQueue, parseStatPointReceipt, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 import { createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
-import { nativeTravelRoute, nativeTravelPayload, NEXT_DEST_FARM_REASON, NEXT_DEST_INTENT_VERSION } from './dashboard/next-destination.mjs';
+import { nativeTravelRoute, nativeTravelPayload, NEXT_DEST_FARM_REASON } from './dashboard/next-destination.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
@@ -4565,7 +4565,7 @@ async function queueOwnershipCommand(
     payloadObject = resolvedFarmActivation?.rules ?? await buildCanonicalFarmRules(account, payloadObject);
   if (nativeSupplyPolicyCommandEnabled &&
       (action === 'stop_farm' && payloadObject.nextFarmMap ||
-      action === 'world_map_teleport' && payloadObject.kind === 'farm' && payloadObject.intentVersion !== NEXT_DEST_INTENT_VERSION)
+      action === 'world_map_teleport' && payloadObject.kind === 'farm')
       )
     payloadObject.supplyPolicy = await loadNativeSupplyPolicy(account);
   }
@@ -10995,7 +10995,8 @@ async function handleDashboardRequest(request, response) {
       supportActionAuditForResponse(response, request, supportRequestContext, supportMutationDecision);
     }
     if (url.pathname === '/api/farm-map-availability' && request.method === 'GET') {
-      return json(response, 200, await playerWorldMapAvailability(account), {
+      // G8L-211 W-NEXTDEST: the page words its confirm box and its wait by whether a press during a supply is Native-decided (the switch)
+      return json(response, 200, { ...(await playerWorldMapAvailability(account)), nativeNextDestination: nativeNextDestEnabled }, {
         'cache-control': 'private, no-store',
       });
     }

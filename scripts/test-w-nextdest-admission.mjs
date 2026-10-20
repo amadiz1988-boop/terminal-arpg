@@ -302,7 +302,7 @@ test('source: the press path owns no relocation file, no grind target, no read a
   assert.match(fn, /intentVersion|nativeTravelPayload/);
 });
 
-test('wiring: both routes ask before they read anything, and queueOwnershipCommand leaves the supply policy out of a v2 command', () => {
+test('wiring: both routes ask before they read anything, and the availability read tells the page the switch', () => {
   for (const [route, kind] of [["url.pathname === '/api/grind-target'", 'farm'], ["url.pathname === '/api/world-map-teleport'", 'town']]) {
     const start = source.indexOf(route);
     assert.ok(start > 0, route);
@@ -313,8 +313,8 @@ test('wiring: both routes ask before they read anything, and queueOwnershipComma
     assert.ok(block.includes(`'${kind}'`), `${route} passes its kind`);
     assert.match(block.slice(admitAt, admitAt + 220), /json\(\s*response,\s*202/, `${route}: 202 from the admission`);
   }
-  const queue = section('async function queueOwnershipCommand(', '\n// P2I canonical job-commit transport');
-  assert.match(queue, /intentVersion/, 'the supply-policy attachment is skipped for a v2 command');
+  const availability = section("if (url.pathname === '/api/farm-map-availability' && request.method === 'GET') {", "if (url.pathname === '/api/auction' && request.method === 'GET')");
+  assert.match(availability, /nativeNextDestination: nativeNextDestEnabled/, 'the page learns the switch from the availability read it already makes');
 });
 
 test('the destination and mirror inputs are the ones the page uses (relay mirror fields mode/phase/owner/own/rev)', () => {

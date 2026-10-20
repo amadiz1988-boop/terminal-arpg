@@ -7041,7 +7041,7 @@ async function selectWorldMap(mapId) {
   apply.onclick = () => {
     if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
     const confirm = $('#worldMapConfirm');
-    const supplyNow = globalThis.NextDestinationUi.supplying(lastState);
+    const supplyNow = globalThis.NextDestinationUi.predicts(lastState, farmMapAvailabilityData);
     $('#worldMapConfirmTitle').textContent = supplyNow ? globalThis.NextDestinationUi.confirmText(map.name) : `是否設定 ${map.name} 為掛機地圖？需要補給時，先前往世界樹，完成後自動前往此地掛機。`;
     $('#worldMapConfirmCost').textContent =
       `傳送費用：${availability?.cost === 0 ? '免費' : `${availability?.cost ?? '待確認'} Zeny`}`;
@@ -7061,8 +7061,9 @@ async function selectWorldMap(mapId) {
       apply.disabled = true;
       try {
         const commandId = crypto.randomUUID(), charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
-        const arrivalWait = new AbortController(), arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
-          globalThis.NextDestinationUi.arrivalDeadline(lastState), {commandId, charId}, AbortSignal.any([travelSignal, arrivalWait.signal]));
+        const predicts = globalThis.NextDestinationUi.predicts(lastState, farmMapAvailabilityData), arrivalWait = new AbortController(),
+          arrivalPromise = waitForWorldMapAuthority(state => state.player?.currentMap === mapId && state.player?.phase === 'AUTO_FARM',
+          globalThis.NextDestinationUi.arrivalDeadline(predicts), {commandId, charId}, AbortSignal.any([travelSignal, arrivalWait.signal]));
         const posted = api('/api/grind-target', {
           method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
           headers: { 'content-type': 'application/json' },
@@ -7073,7 +7074,7 @@ async function selectWorldMap(mapId) {
         }).catch(error => {
           if (!scope.isCurrent() || travelSignal.aborted) throw error;
           if (!rejectAppCommand(error, commandId, charId)) $('#worldMapStatus').textContent = '結果未定，繼續等候伺服器推送';
-          return arrivalPromise.then(arrival => ({arrival}));
+          return globalThis.NextDestinationUi.afterLostPost(predicts, arrivalPromise);
         });
         const result = await Promise.race([posted, globalThis.NextDestinationUi.quiet(arrivalPromise.then(arrival => ({arrival})))]);
         if (travelSignal.aborted || !travelOwner.isCurrent()) return;
@@ -8757,7 +8758,7 @@ function selectTownWorldMap(mapId) {
   }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
-  $('#worldMapConfirmTitle').textContent = globalThis.NextDestinationUi.supplying(lastState) ? globalThis.NextDestinationUi.townConfirmText(town.name ?? town.map) : `是否前往 ${town.name ?? town.map}？抵達後回城待機。`;
+  $('#worldMapConfirmTitle').textContent = globalThis.NextDestinationUi.predicts(lastState, farmMapAvailabilityData) ? globalThis.NextDestinationUi.townConfirmText(town.name ?? town.map) : `是否前往 ${town.name ?? town.map}？抵達後回城待機。`;
   $('#worldMapConfirmCost').textContent = '傳送費用：免費';
   const submit = $('#worldMapConfirmSubmit');
   submit.textContent = '前往城鎮';
