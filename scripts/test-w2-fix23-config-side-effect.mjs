@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { randomUUID } from 'node:crypto';
 import { teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 
 const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -77,7 +78,7 @@ function teleportRig({ ensured }) {
   const context = {
     HttpError, Number, String, Object, Date, Promise, Set, Map, RegExp, teleportStepCommandId,
     farmOperations: { owns: () => true, run: async (_c, work) => work(), activation: () => null },
-    releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
+    releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Map(), randomUUID, // W1 fix4
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]), townRows: new Map() },
     nativeSupplyPolicyCommandEnabled: true,
     ensureIdleFarmSupplyPolicy: async (_account, current) => ensured(current),

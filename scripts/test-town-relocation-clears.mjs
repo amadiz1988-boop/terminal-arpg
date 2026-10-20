@@ -45,7 +45,8 @@ function harness({ onRead = null, commandStatus, pendingKind = 'town', stage = '
     commandId: TOWN_COMMAND, deadline: Date.now() + 60_000 }]]);
   const context = { HttpError, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId,
     randomUUID, worldMapTeleportDecision, worldMapTeleportCost, farmOperations: createFarmOperationLifecycle(),
-    playerWorldMapProjection: projection, pendingRelocations, deferredFarmResume: new Map(), relocationRequests: new Set(),
+    playerWorldMapProjection: projection, pendingRelocations, deferredFarmResume: new Map(), relocationRequests: new Map(), // W1 fix4: charId -> guard token
+   
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000, nativeSupplyPolicyCommandEnabled: false,
     worldMapTownFlagMaps: new Set(['g8l_hub', 'prontera']),
     sql: async () => '99\t1000000\t0\tg8l_hub\t19\t16',

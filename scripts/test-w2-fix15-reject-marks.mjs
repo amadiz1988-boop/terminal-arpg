@@ -120,7 +120,7 @@ test('hunt: on a marked resend the same refusal is settled by the durable lookup
 function teleport(overrides = {}) {
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true, landing: { x: 1, y: 2 }, name: 'f' };
   const context = { HttpError, farmOperations: { owns: () => true, replaceCurrent() {} }, teleportStepCommandId,
-    releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
+    releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Map(), randomUUID, // W1 fix4: guard token map; id chosen before sending
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     nativeSupplyPolicyCommandEnabled: false, playerWorldMapAvailability: async () => ({ maps: [], towns: [] }),
     // fix17: the cooldown / level / Zeny verdict is one shared function (also run before the fence by the manual press)
@@ -163,7 +163,7 @@ test('rainbow bridge: farm_relocation_in_progress is a refusal, unless this requ
   // A pending switch to another farm map is replaced first (marker cleared, pending dropped): that is a write, so no claim.
   const replaced = teleport({
     pendingRelocations: new Map([[7, { kind: 'farm', targetMap: 'other_map', stage: 'WAIT_WORLD_MAP_ARRIVAL' }]]),
-    relocationRequests: new Set([7]), playerWorldMapAvailability: availability('AVAILABLE'),
+    relocationRequests: new Map([[7, {}]]), playerWorldMapAvailability: availability('AVAILABLE'),
     farmSelectionActivation: async () => ({ commandId: id() }), clearPersistedRelocation: async () => {},
   });
   const afterReplace = await failure(replaced(account, idleController, 'prt_fild08', 'farm', { requestId: id() }));
@@ -174,7 +174,7 @@ test('rainbow bridge: farm_relocation_in_progress is a refusal, unless this requ
 // ---- 3. manual rainbow press (grind-target / world-map-teleport): the intent marker is written before the refusal -----
 function manual({ stepCommand = () => null, teleportThrows = null, controller = null } = {}) {
   const store = new Map(), cleared = [];
-  const pendingRelocations = new Map(), relocationRequests = new Set();
+  const pendingRelocations = new Map(), relocationRequests = new Map(); // W1 fix4: charId -> guard token
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true };
   const context = {
     HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests,

@@ -289,7 +289,7 @@ const { createPendingRelease } = await import('../ops/ro-stack/dashboard/pending
 test('M6: the same automation start reaching two processes queues one teleport and one farm activation id', async () => {
   const rows = new Map(), wakes = [];
   const processFor = tag => {
-    let serial = 0; const pendingRelocations = new Map(), relocationRequests = new Set();
+    let serial = 0; const pendingRelocations = new Map(), relocationRequests = new Map(); // W1 fix4: charId -> guard token
     const farmOperations = createFarmOperationLifecycle();
     const context = {
       HttpError, W1_ACTION, buildW1CommandPayload, teleportRequestId, teleportStepCommandId, farmOperations, pendingRelocations,

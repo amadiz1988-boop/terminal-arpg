@@ -22,9 +22,8 @@ const body = (() => {
   return source.slice(a, b);
 })();
 
-const STOP_ID = '11111111-1111-4111-8111-111111111111';
 function fixture({ plan, agentMode = 'AUTO_FARM', rejectCommand = false }) {
-  const pendingRelocations = new Map(), relocationRequests = new Set();
+  const pendingRelocations = new Map(), relocationRequests = new Map(); // W1 fix4: charId -> guard token
   let marker = null;
   const files = new Map();
   const queued = [];
@@ -42,7 +41,7 @@ function fixture({ plan, agentMode = 'AUTO_FARM', rejectCommand = false }) {
     clearPersistedRelocation: async () => { marker = null; },
     queueOwnershipCommand: async (_account, _char, command) => {
       if (rejectCommand) throw new Error('bounded dispatch failure');
-      const row = { ...command, commandId: command.action === 'stop_farm' ? STOP_ID : randomUUID() };
+      const row = { ...command, commandId: command.commandId ?? randomUUID() }; // W1 fix4: the caller chose the id before sending
       queued.push(row); return row;
     },
     coordinatorDeadlineMsForRouteSteps: () => 60_000, kafraContextForPlan: () => ({ npcName: 'fixture' }),
@@ -50,7 +49,7 @@ function fixture({ plan, agentMode = 'AUTO_FARM', rejectCommand = false }) {
   };
   const pendingRelease = createPendingRelease({ pendingRelocations, relocationRequests,
     readPersistedRelocation: async () => marker, clearPersistedRelocation: async () => { marker = null; } });
-  context.pendingRelease = pendingRelease; // fix3: the code under test creates its pending through this same install
+  context.pendingRelease = pendingRelease; // fix4: the code under test creates its pending (before sending) through this same send
   const select = vm.runInNewContext(`${body}\nqueueServerAgentRelocationPrepared`, context);
   return { pendingRelocations, queued, marker: () => marker, pendingRelease,
     press: () => select({ accountId: 1, characterId: 1 }, { liveStatus: { fresh: true, map: 'prontera' }, agentMode, revision: 7 }, 'prt_fild08') };
@@ -67,6 +66,8 @@ for (const [stage, plan] of Object.entries(PLANS)) {
     await h.press();
     const pending = h.pendingRelocations.get(1);
     assert.equal(pending?.stage, stage);
+    const STOP_ID = h.queued.find((row) => row.action === 'stop_farm')?.commandId;
+    assert.ok(STOP_ID, '前置：送出了 stop_farm');
     assert.equal(pending.commandId, STOP_ID, '舊階段也要帶指令 ID，終態推送才對得上');
     assert.notEqual(h.marker(), null, '拒絕之前意圖還在');
     h.pendingRelease.onSettled({ charId: 1, commandId: STOP_ID, action: 'stop_farm', status: 'REJECTED', reasonCode: 'STOP_NOT_ALLOWED' });
@@ -80,6 +81,6 @@ test('沒有指令可帶（farm 沒在跑、不用先停）：pending 沒有 com
   const h = fixture({ plan: PLANS.WAIT_IDLE, agentMode: 'PERSISTENT_IDLE' });
   await h.press();
   assert.equal(h.pendingRelocations.get(1)?.commandId, undefined);
-  h.pendingRelease.onSettled({ charId: 1, commandId: STOP_ID, status: 'REJECTED' });
+  h.pendingRelease.onSettled({ charId: 1, commandId: randomUUID(), status: 'REJECTED' });
   assert.equal(h.pendingRelocations.size, 1);
 });

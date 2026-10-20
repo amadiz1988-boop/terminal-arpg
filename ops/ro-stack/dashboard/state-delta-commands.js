@@ -74,7 +74,9 @@
   // W1 hotfix (smoke 150128): the refusal a hunt press just got (the plain text of Native's REJECTED push) stays on #automationNotice while the
   // character is still in standby. Only leaving standby (farming, supply, a task, offline, another character) or the next press clears it; a
   // stream event alone must not (it used to wipe the text 9 ms after it was drawn). One character's text, in memory, never read back.
-  let held = null, press = 0; // press: which press is the latest (a late result of an older one must not hold its text)
+  // W1 fix4 (中控裁定, review2 MINOR): latestPress is the commandId of the latest press; a result of any older press (late or not) draws
+  // nothing on #automationNotice, holds nothing and throws nothing to the caller that would draw it.
+  let held = null, latestPress = null;
   function holdPressNotice(charId, text) { held = text ? {charId: Number(charId), text: String(text)} : null; }
   function heldPressNotice(state, leaving) {
     if (held && (leaving || state?.running || Number(state?.character?.charId) !== held.charId)) held = null;
@@ -85,23 +87,24 @@
   async function settleAutomationCommand(command, {isCurrent, applyController, sync, query}) {
     if (!command?.commandId) return true;
     const bus = root.StateDelta.commands;
-    holdPressNotice(null); // a new press: the last refusal is history
-    const thisPress = ++press;
+    if (latestPress !== command.commandId) { holdPressNotice(null); latestPress = command.commandId; } // a new press: the last refusal is history
+    const latest = () => latestPress === command.commandId;
     query('#automationNotice').textContent = '已送出，等待遊戲伺服器確認';
     const settled = bus.isSettled(command) ? command
       : await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId, deadlineMs: 60_000, isCurrent,
-        onDeadline: () => { query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); }});
+        onDeadline: () => { if (latest()) query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); }});
     if (!isCurrent() || !settled) return false;
+    if (!latest()) return true; // settled, but a newer press owns the notice now
     applyController(settled?.controller);
     sync();
     const outcome = bus.outcome(settled);
     if (outcome === 'UNCERTAIN') {
       void followResult(command.commandId, {deadlineMs: null, charId: command.charId, isCurrent}).then(final => {
-        if (!final || !isCurrent()) return;
+        if (!final || !isCurrent() || !latest()) return;
         sync(); const later = bus.outcome(final);
         const text = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令' : COMMAND_OUTCOME_TEXT[later] ?? automationReasonText(final.reasonCode ?? final.status);
-        // W1 fix3 (review m-5): a refusal that follows UNCERTAIN is a refusal too; held only while this is still the latest press.
-        if (later === 'REJECTED' && thisPress === press) holdPressNotice(final.charId ?? command.charId, text);
+        // W1 fix3 (review m-5): a refusal that follows UNCERTAIN is a refusal too (this is still the latest press).
+        if (later === 'REJECTED') holdPressNotice(final.charId ?? command.charId, text);
         query('#automationNotice').textContent = text;
       });
       throw Object.assign(new Error(COMMAND_OUTCOME_TEXT.UNCERTAIN), {status: 409});

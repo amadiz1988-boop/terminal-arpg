@@ -1687,7 +1687,7 @@ const worldTree = createWorldTreeServer({
 for (const action of worldTree.actions) { ownershipActions.add(action); rolloutGatedActions.add(action); }
 for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.add(action); // G8L-239: social_emotion via submitEmotion.
 // W1 fix3: the one cleanup entry for every terminal result source (Web result push, Native command frame; the HTTP admission row goes
-// through pendingRelease.install). Only that command's own bookkeeping ends: start_farm's activation, the pending holding that commandId.
+// through pendingRelease.send, which registered the pending before sending). Only that command's own bookkeeping ends: start_farm's activation, the pending holding that commandId.
 function settleCommandResult(row) {
   if (!isTerminalOutcome(commandOutcome(row))) return;
   if (row.action === 'start_farm') farmOperations.settleActivation(row.charId, row.commandId);
@@ -3154,17 +3154,17 @@ async function tryResumePaidFarmSwitch(account, intent, ownership, live) {
     attempts: intent.attempts,
     paidResumeAttempted: true,
   });
-  const command = await queueOwnershipCommand(account, Number(account.characterId),
-    { action: 'resume_paid_farm_switch', expectedRevision: Number(ownership.revision) },
-    { targetMap: intent.targetMap });
-  await pendingRelease.install(Number(account.characterId), {
+  // W1 fix4: the pending (with this commandId) exists before the command is sent; every result source then settles it by commandId.
+  const commandId = randomUUID();
+  return pendingRelease.send(Number(account.characterId), {
     accountId: Number(account.accountId), charId: Number(account.characterId),
     targetMap: intent.targetMap, parentFarmMap: intent.parentFarmMap,
-    stage: 'WAIT_PAID_FARM_RESUME', commandId: command.commandId,
+    stage: 'WAIT_PAID_FARM_RESUME', commandId,
     commandRevision: Number(ownership.revision), attempts: 0, busy: false,
     deadline: Date.now() + 60_000,
-  }, command);
-  return command;
+  }, () => queueOwnershipCommand(account, Number(account.characterId),
+    { action: 'resume_paid_farm_switch', expectedRevision: Number(ownership.revision), commandId },
+    { targetMap: intent.targetMap }));
 }
 // The coordinator deadline is route-aware (relocation-policy.mjs). A flat budget
 // would abandon a multi-map Web relocation before the native navigation runtime
@@ -3193,7 +3193,7 @@ const deferredFarmResumeRunning = new Set();
 // then hands the orchestration to reconcileRelocations() above. The player never
 // selects a monster; no mobId is resolved, generated or persisted. No route
 // waypoint, portal sequence or raw command ever comes from the browser.
-const relocationRequests = new Set();
+const relocationRequests = new Map(); // charId -> the admitting request's guard token (W1 fix4)
 // W1 fix3: durable cleanup joins the same per-character fence as every intent writer (queued behind it, inline for its owner).
 const pendingRelease = createPendingRelease({ pendingRelocations, relocationRequests, readPersistedRelocation, clearPersistedRelocation,
   serialize: (charId, work) => farmOperations.run(charId, work, { allowStopped: true }) });
@@ -3658,7 +3658,8 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     return farmOperations.run(charId,
       () => queuePlayerWorldMapTeleport(account, controller, requestedMapId, kind, { recovering, requestId }),
       { explicit: !recovering });
-  const commandId = teleportStepCommandId(requestId, 'teleport'); // undefined: a random id as before
+  // W1 fix4: known before sending, as queueOwnershipCommand stores it (a random id as before when there is no request id).
+  const commandId = String(teleportStepCommandId(requestId, 'teleport') ?? randomUUID()).toLowerCase();
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId) || !['farm', 'town'].includes(kind))
     throw new HttpError(400, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
@@ -3685,7 +3686,8 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   const refusal = replacementActivation ? '' : 'refused';
   if (pendingRelocations.has(charId) || relocationRequests.has(charId))
     throw new HttpError(409, 'farm_relocation_in_progress', 0, '', refusal);
-  relocationRequests.add(charId);
+  const request = {}; // W1 fix4: this admission's own guard token (its pending's cleanup is not blocked by its own guard)
+  relocationRequests.set(charId, request);
   let policyWritten = false; // W2 fix23 (review22 m-2): ensureIdleFarmSupplyPolicy sent a Native configuration command
   try {
     const row = kind === 'town'
@@ -3716,21 +3718,23 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         await writeJsonAtomic(join(instancesRoot, instanceId(account.accountId),
           'grind-target.json'), grindTarget);
         observationConfigCache.delete(`grind:${Number(account.accountId)}`);
-        command = await queueArrivedFarmActivation(account,
-          { targetMap: mapId, activation }, Number(controller.revision));
-        if (!command) throw new HttpError(409, 'farm_arrival_not_confirmed');
+        command = await pendingRelease.send(charId, {
+          accountId: Number(account.accountId), charId, targetMap: mapId,
+          activation,
+          stage: 'WAIT_FARM', commandId: activation.commandId,
+          attempts: 0, busy: false,
+          deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
+        }, async () => {
+          const queued = await queueArrivedFarmActivation(account,
+            { targetMap: mapId, activation }, Number(controller.revision));
+          if (!queued) throw new HttpError(409, 'farm_arrival_not_confirmed');
+          return queued;
+        }, request);
       } catch (error) {
         if (!recovering && farmOperations.activation(charId) !== activation.commandId)
           await clearPersistedRelocation(account);
         throw error;
       }
-      await pendingRelease.install(charId, {
-        accountId: Number(account.accountId), charId, targetMap: mapId,
-        activation,
-        stage: 'WAIT_FARM', commandId: command.commandId,
-        attempts: 0, busy: false,
-        deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
-      }, command);
       return { reason: 'WORLD_MAP_FARM_START_QUEUED', targetMap: mapId,
         cost: 0, cooldownSeconds: 0, command };
     }
@@ -3756,18 +3760,17 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
           ? await buildCanonicalFarmRules(account, { targetMap: mapId,
               lootEnabled: true, survivalEnabled: true,
               deathRecoveryEnabled: true }) : null;
-        const command = await queueOwnershipCommand(account, charId,
+        const command = await pendingRelease.send(charId, {
+          accountId: Number(account.accountId), charId, targetMap: mapId,
+          parentFarmMap: controller.targetMap ?? null,
+          stage: 'WAIT_PREPARED_FARM', commandId,
+          commandRevision: Number(controller.revision),
+          attempts: 0, busy: false, deadline: Date.now() + 300_000,
+        }, () => queueOwnershipCommand(account, charId,
           { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision), commandId },
           { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
             kind: 'farm', supplyPolicy, ...services,
-            ...(farmRules ? { farmRules } : {}) });
-        await pendingRelease.install(charId, {
-          accountId: Number(account.accountId), charId, targetMap: mapId,
-          parentFarmMap: controller.targetMap ?? null,
-          stage: 'WAIT_PREPARED_FARM', commandId: command.commandId,
-          commandRevision: Number(controller.revision),
-          attempts: 0, busy: false, deadline: Date.now() + 300_000,
-        }, command);
+            ...(farmRules ? { farmRules } : {}) }), request);
         return { reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,
           command, supplyReason: preflight.supplyReason };
       }
@@ -3787,29 +3790,28 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     const activation = kind === 'farm'
       ? replacementActivation ?? await farmSelectionActivation(account, mapId, recovering, requestId) : null;
     if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation, requestId });
+    const sentId = mode === 'AUTO_FARM' ? teleportStepCommandId(requestId, 'switch-stop') ?? randomUUID() : commandId;
     let command;
     try {
-      command = mode === 'AUTO_FARM'
-        ? await queueOwnershipCommand(account, charId,
-          { action: 'stop_farm', expectedRevision: Number(controller.revision),
-            commandId: teleportStepCommandId(requestId, 'switch-stop') },
+      command = await pendingRelease.send(charId, {
+        accountId: Number(account.accountId), charId, targetMap: mapId,
+        kind, landing: row.landing, grindTarget, activation, commandId: sentId, requestId,
+        stage: mode === 'AUTO_FARM' ? 'WAIT_WORLD_MAP_IDLE' : 'WAIT_WORLD_MAP_ARRIVAL',
+        attempts: 0, busy: false, deadline: Date.now() + 60_000,
+      }, async () => mode === 'AUTO_FARM'
+        ? queueOwnershipCommand(account, charId,
+          { action: 'stop_farm', expectedRevision: Number(controller.revision), commandId: sentId },
           nativeSupplyPolicyCommandEnabled && kind === 'farm'
             ? { nextFarmMap: mapId } : null)
-        : await queueOwnershipCommand(account, charId,
+        : queueOwnershipCommand(account, charId,
           { action: 'world_map_teleport', expectedRevision: Number(controller.revision), commandId },
           { targetMap: mapId, kind, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
             ...(nativeSupplyPolicyCommandEnabled && kind === 'farm'
-              ? { supplyPolicy: await loadNativeSupplyPolicy(account) } : {}) });
+              ? { supplyPolicy: await loadNativeSupplyPolicy(account) } : {}) }), request);
     } catch (error) {
       if (!recovering) await clearPersistedRelocation(account);
       throw error;
     }
-    await pendingRelease.install(charId, {
-      accountId: Number(account.accountId), charId, targetMap: mapId,
-      kind, landing: row.landing, grindTarget, activation, commandId: command.commandId, requestId,
-      stage: mode === 'AUTO_FARM' ? 'WAIT_WORLD_MAP_IDLE' : 'WAIT_WORLD_MAP_ARRIVAL',
-      attempts: 0, busy: false, deadline: Date.now() + 60_000,
-    }, command);
     return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId,
       cost: selection.cost, cooldownSeconds: selection.cooldownSeconds, command };
   } catch (error) {
@@ -3842,15 +3844,16 @@ async function queueServerAgentRelocation(account, controller, requestedMapId) {
   // Serialize admission before the first async read or intent write.
   if (pendingRelocations.has(charId) || relocationRequests.has(charId))
     throw new HttpError(409, 'farm_relocation_in_progress');
-  relocationRequests.add(charId);
+  const request = {}; // W1 fix4: this admission's own guard token (its pending's cleanup is not blocked by its own guard)
+  relocationRequests.set(charId, request);
   try {
-    return await queueServerAgentRelocationPrepared(account, controller, requestedMapId);
+    return await queueServerAgentRelocationPrepared(account, controller, requestedMapId, request);
   } finally {
     relocationRequests.delete(charId);
   }
 }
 
-async function queueServerAgentRelocationPrepared(account, controller, requestedMapId) {
+async function queueServerAgentRelocationPrepared(account, controller, requestedMapId, request) {
   const charId = Number(account.characterId);
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId))
@@ -3973,17 +3976,17 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
     // session is still active. Native start_farm accepts only PERSISTENT_IDLE;
     // reuse the existing stop/idle/start coordinator without a navigation leg.
     if (controller.agentMode !== 'PERSISTENT_IDLE') {
-      const command = await dispatchWithIntent(
+      const stopId = randomUUID(); // W1 fix4: the pending holds this id before the command is sent
+      const command = await pendingRelease.send(charId, {
+        accountId: Number(account.accountId), charId, targetMap: mapId,
+        stage: 'WAIT_START_FARM', commandId: stopId, attempts: 0, busy: false,
+        deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
+      }, () => dispatchWithIntent(
         () => queueOwnershipCommand(account, charId, {
-          action: 'stop_farm', expectedRevision: Number(controller.revision),
+          action: 'stop_farm', expectedRevision: Number(controller.revision), commandId: stopId,
         }),
         true,
-      );
-      await pendingRelease.install(charId, {
-        accountId: Number(account.accountId), charId, targetMap: mapId,
-        stage: 'WAIT_START_FARM', commandId: command?.commandId, attempts: 0, busy: false,
-        deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
-      }, command);
+      ), request);
       return {
         policy: plan.policy,
         route: null,
@@ -3993,11 +3996,19 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
         grindTarget,
       };
     }
-    const command = await dispatchWithIntent(
+    // A queued command is not an authoritative farm transition. Keep the
+    // durable intent and let the same coordinator confirm AUTO_FARM.
+    const startId = randomUUID();
+    const command = await pendingRelease.send(charId, {
+      accountId: Number(account.accountId), charId, targetMap: mapId,
+      stage: 'WAIT_FARM', commandId: startId,
+      attempts: 0, busy: false,
+      deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
+    }, () => dispatchWithIntent(
       () => queueOwnershipCommand(
         account,
         charId,
-        { action: 'start_farm', expectedRevision: Number(controller.revision) },
+        { action: 'start_farm', expectedRevision: Number(controller.revision), commandId: startId },
         {
           targetMap: mapId,
           lootEnabled: true,
@@ -4006,15 +4017,7 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
         },
       ),
       true,
-    );
-    // A queued command is not an authoritative farm transition. Keep the
-    // durable intent and let the same coordinator confirm AUTO_FARM.
-    await pendingRelease.install(charId, {
-      accountId: Number(account.accountId), charId, targetMap: mapId,
-      stage: 'WAIT_FARM', commandId: command.commandId,
-      attempts: 0, busy: false,
-      deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
-    }, command);
+    ), request);
     return {
       policy: plan.policy,
       route: null,
@@ -4030,20 +4033,20 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
     plan.steps.length === 2;
   if (isSimpleDirect) {
     const farmActive = Boolean(controller.agentMode) && controller.agentMode !== 'PERSISTENT_IDLE';
-    const command = await dispatchWithIntent(farmActive
-      ? () => queueOwnershipCommand(account, charId, {
-          action: 'stop_farm', expectedRevision: Number(controller.revision),
-        })
-      : null, true);
-    await pendingRelease.install(charId, {
+    const stopId = farmActive ? randomUUID() : undefined; // no command to send: the pending carries no id
+    const command = await pendingRelease.send(charId, {
       accountId: Number(account.accountId), charId, targetMap: mapId,
-      route: directStep.route, stage: 'WAIT_IDLE', commandId: command?.commandId, attempts: 0,
+      route: directStep.route, stage: 'WAIT_IDLE', commandId: stopId, attempts: 0,
       busy: false,
       routeEngine: plan.routeEngine ?? null,
       sourceDigest: plan.sourceDigest ?? null,
       routeDigest: plan.routeDigest ?? null,
       deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(directStep.route.length),
-    }, command);
+    }, () => dispatchWithIntent(farmActive
+      ? () => queueOwnershipCommand(account, charId, {
+          action: 'stop_farm', expectedRevision: Number(controller.revision), commandId: stopId,
+        })
+      : null, true), request);
     return { policy: plan.policy, route: directStep.route, targetMap: mapId, command,
       grindTarget, routeEngine: plan.routeEngine ?? null, routeCost: plan.routeCost ?? null,
       sourceDigest: plan.sourceDigest ?? null };
@@ -4051,18 +4054,14 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
 
   const farmActive =
     Boolean(controller.agentMode) && controller.agentMode !== 'PERSISTENT_IDLE';
-  const command = await dispatchWithIntent(farmActive
-    ? () => queueOwnershipCommand(account, charId, {
-        action: 'stop_farm', expectedRevision: Number(controller.revision),
-      })
-    : null, true);
-  await pendingRelease.install(charId, {
+  const stopId = farmActive ? randomUUID() : undefined; // no command to send: the pending carries no id
+  const command = await pendingRelease.send(charId, {
     accountId: Number(account.accountId),
     charId,
     targetMap: mapId,
     route: null,
     stage: 'RELOCATION',
-    commandId: command?.commandId,
+    commandId: stopId,
     relocationPlan: plan,
     kafraContext: kafraContextForPlan(plan),
     relocationProgress: createRelocationProgress(),
@@ -4078,7 +4077,11 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
         Math.max(1, plan.steps.reduce((count, step) =>
           count + (Array.isArray(step.route) ? step.route.length : 1), 0)),
       ),
-  }, command);
+  }, () => dispatchWithIntent(farmActive
+    ? () => queueOwnershipCommand(account, charId, {
+        action: 'stop_farm', expectedRevision: Number(controller.revision), commandId: stopId,
+      })
+    : null, true), request);
   return {
     policy: plan.policy,
     route: directStep?.route ?? null,
