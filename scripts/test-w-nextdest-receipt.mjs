@@ -19,7 +19,8 @@ test('SQL: the column is projected to the two keys inside the database; the raw 
   assert.match(receipt, /WHEN c\.action='world_map_teleport' THEN/, 'its own branch');
   assert.match(receipt, /JSON_EXTRACT\(c\.result_json,'\$\.nextMap'\)/);
   assert.match(receipt, /JSON_EXTRACT\(c\.result_json,'\$\.prevMap'\)/);
-  assert.match(receipt, /JSON_VALID\(c\.result_json\)/, 'a marker that is not JSON cannot fail the SELECT');
+  assert.match(receipt, /THEN CASE WHEN JSON_VALID\(c\.result_json\) THEN CASE WHEN JSON_EXTRACT\(/, 'JSON_EXTRACT only runs for a valid document (nested CASE, not AND): a non-JSON column cannot fail the SELECT');
+  assert.ok(!/JSON_VALID\(c\.result_json\) AND/.test(receipt), 'no AND (evaluation order is not promised)');
   const plain = receipt.match(/WHEN c\.action IN \(([^)]*)\) THEN c\.result_json/);
   assert.ok(plain, 'the plain whitelist branch is still there');
   assert.ok(!plain[1].includes('world_map_teleport'), 'world_map_teleport is not in the raw-column whitelist');

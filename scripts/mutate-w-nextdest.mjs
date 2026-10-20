@@ -44,6 +44,7 @@ const mutants = [
   ['r2-pick-not-applied', CRP, "if (pick) {", "if (false) {", [RCPT]],
   ['r3-sql-branch-missing', CRP, "${picked.map(pick).join('')} WHEN", " WHEN", [RCPT]],
   ['r4-raw-column-selected', CRP, "!omitted.includes(action) && !picked.includes(action));", "!omitted.includes(action));", [RCPT]],
+  ['r6-validity-as-and', CRP, "THEN CASE WHEN JSON_VALID(c.result_json) THEN CASE WHEN JSON_EXTRACT(c.result_json,'$.${RECEIPT_PICK_KEYS[action][0]}') IS NOT NULL THEN JSON_OBJECT(", "THEN CASE WHEN JSON_VALID(c.result_json) AND JSON_EXTRACT(c.result_json,'$.${RECEIPT_PICK_KEYS[action][0]}') IS NOT NULL THEN JSON_OBJECT(", [RCPT]],
   ['r5-pick-key-dropped', CRP, "world_map_teleport: Object.freeze(['nextMap', 'prevMap'])", "world_map_teleport: Object.freeze(['nextMap'])", [RCPT]],
   ['s1-dest-not-projected', SD, "if (f.dest !== undefined) derived.nextDestination = f.dest;", "", [FRONT]],
   ['s2-dest-null-ignored', SD, "'mapFieldError', 'nextDestination']);", "'mapFieldError']);", [FRONT]],

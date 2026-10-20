@@ -36,8 +36,9 @@ export function commandViewSql({ ids, charId = null, accountId = null, receiptAc
   const omitted = Object.keys(RECEIPT_OMIT_KEYS);
   const picked = Object.keys(RECEIPT_PICK_KEYS).filter((action) => [...receiptActions].includes(action));
   const plain = [...receiptActions].filter((action) => ACTION_NAME.test(action) && !omitted.includes(action) && !picked.includes(action));
-  const pick = (action) => ` WHEN c.action='${action}' THEN CASE WHEN JSON_VALID(c.result_json) AND JSON_EXTRACT(c.result_json,'$.${RECEIPT_PICK_KEYS[action][0]}') IS NOT NULL THEN JSON_OBJECT(` +
-    `${RECEIPT_PICK_KEYS[action].map((key) => `'${key}',JSON_UNQUOTE(JSON_EXTRACT(c.result_json,'$.${key}'))`).join(',')}) END`;
+  // nested CASE: JSON_EXTRACT is only evaluated for a valid document (an AND would not promise the order; MySQL raises on invalid JSON text)
+  const pick = (action) => ` WHEN c.action='${action}' THEN CASE WHEN JSON_VALID(c.result_json) THEN CASE WHEN JSON_EXTRACT(c.result_json,'$.${RECEIPT_PICK_KEYS[action][0]}') IS NOT NULL THEN JSON_OBJECT(` +
+    `${RECEIPT_PICK_KEYS[action].map((key) => `'${key}',JSON_UNQUOTE(JSON_EXTRACT(c.result_json,'$.${key}'))`).join(',')}) END END`;
   const receipt = `CASE WHEN c.action IN (${quoted(omitted)}) THEN JSON_REMOVE(c.result_json,${quoted(STORAGE_OMIT_KEYS.map((key) => `$.${key}`))})` +
     `${picked.map(pick).join('')} WHEN c.action IN (${quoted(plain)}) THEN c.result_json ELSE NULL END`;
   const where = [`c.command_id IN (${quoted(safeIds)})`, charId !== null && `c.char_id=${Number(charId)}`,
