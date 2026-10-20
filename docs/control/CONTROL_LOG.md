@@ -1,3 +1,9 @@
+## 2026-10-21 03:14:09 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #297 MERGED → 39efee1e9e9b3b17e8d596c7397502c16d7de4ed
+
+head 818217f35300cddec1ddf4b5ed4691ccc8aa2d61（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main 0fff1438 + 鎖定 head 合併結果）：綠，764 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr297-818217f-20261021-030111
+
 ## 2026-10-21 03:01:09 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #297 @ 818217f35300cddec1ddf4b5ed4691ccc8aa2d61
 
 TT-W：表驅動測試框架——command-table 成為 commandRoutes／ownershipActions 唯一來源（Set 逐字相同）、三表釘選、legacy 理由制棘輪、過場只認 stage:travel；路由掃描只當提醒，真正保證交 W-GATE。審查 4 輪（Opus＋sol），變異 108 全殺。
