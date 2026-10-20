@@ -32,7 +32,7 @@ function* walk(dir) {
 }
 
 // Text of the call from the opening paren to its matching close (string/comment naive but sufficient here).
-function callBody(text, open) {
+export function callBody(text, open) {
   let depth = 0;
   for (let i = open; i < text.length; i += 1) {
     if (text[i] === '(') depth += 1;
