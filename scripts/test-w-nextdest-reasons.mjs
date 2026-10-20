@@ -25,7 +25,7 @@ const WORDED_BEFORE = ['SUPPLY_IN_PROGRESS', 'WORLD_MAP_DESTINATION_UNAVAILABLE'
 const NATIVE_CODES = [...CONFIRMED, ...WORDED_HERE.filter(c => c !== 'SUPPLY_REQUIRED' && c !== 'SERVICE_CANCEL_COMMAND_UPDATE_FAILED'), ...WORDED_BEFORE];
 
 const argIndex = process.argv.indexOf('--native-root');
-const nativeRoot = (argIndex > 0 ? process.argv[argIndex + 1] : null) ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
+const nativeRoot = (argIndex > 0 ? process.argv[argIndex + 1] : null) ?? process.env.GHOST_ISLAND_NATIVE_ROOT ?? process.env.NATIVE_REPO; // NATIVE_REPO = the P-GUARD / CI name
 if (nativeRoot) {
   const json = JSON.parse(readFileSync(join(nativeRoot, 'tools/pa-command-contract/next-destination-reasons.json'), 'utf8'));
   const native = json.codes.map(c => c.code);
@@ -33,7 +33,7 @@ if (nativeRoot) {
   assert.deepEqual(unlisted, [], `NATIVE_NEXT_DEST_CODE_NOT_COVERED ${unlisted.join(',')}`);
   const missing = NATIVE_CODES.filter(c => !native.includes(c));
   assert.deepEqual(missing, [], `PINNED_CODE_NOT_IN_NATIVE ${missing.join(',')}`);
-} else console.log('SKIP native cross-check (pass --native-root or GHOST_ISLAND_NATIVE_ROOT); pinned 9f2555a list used');
+} else console.log('SKIP native cross-check (pass --native-root, GHOST_ISLAND_NATIVE_ROOT or NATIVE_REPO); pinned 9f2555a list used');
 
 // The press path as the page runs it: W2's shared StateDelta table first, then the teleport table (app.js worldMapRefusalText).
 const app = readFileSync(join(root, 'ops/ro-stack/dashboard/app.js'), 'utf8');
@@ -64,7 +64,18 @@ for (const code of WORDED_HERE) {
 // the sentences that matter to the player
 assert.match(pressText(new Error('NEXT_DESTINATION_JOURNEY_ENDED')), /補給剛完成.*再按一次/);
 assert.match(pressText(new Error('SUPPLY_INTERRUPTED_BY_TRAVEL')), /補給已中斷/);
-assert.match(pressText(new Error('SUPPLY_REQUIRED')), /補給.*再按一次/);
+// Review m2/m3: the wording of a Native-decided press (the error settle() throws carries nativeDecided) differs from the old path's table only for the
+// codes whose old text says "the chosen map was kept" - Native's answer to a press keeps nothing. The old path (flag off, legacy route) keeps its text.
+const nativeAnswer = (code) => pressText(Object.assign(new Error(code), { code, nativeDecided: true }));
+for (const code of ['SUPPLY_REQUIRED', 'SUPPLY_PREFLIGHT_UNAVAILABLE', 'SUPPLY_HOME_REQUIRED', 'SUPPLY_SERVICE_UNAVAILABLE', 'SUPPLY_POLICY_UNAVAILABLE']) {
+  const own = nativeAnswer(code), old = pressText(Object.assign(new Error(code), { code }));
+  assert.match(own, /再按一次/, 'NATIVE_ANSWER_NOT_ACTIONABLE ' + code);
+  assert.ok(!own.includes('已保留') && !own.includes(code) && !simplified.test(own) && !stateWords.some(w => own.includes(w)), 'NATIVE_ANSWER_TEXT_BAD ' + code + ': ' + own);
+  assert.match(old, /已保留/, 'OLD_PATH_TEXT_CHANGED ' + code + ': ' + old);
+}
+assert.match(nativeAnswer('SUPPLY_REQUIRED'), /補給.*再按一次/);
+for (const code of ['NEXT_DESTINATION_JOURNEY_ENDED', 'FARM_MAP_LEVEL_TOO_LOW', 'SUPPLY_NOT_REQUIRED'])
+  assert.equal(nativeAnswer(code), pressText(Object.assign(new Error(code), { code })), 'SAME_TEXT_BOTH_PATHS ' + code);
 assert.match(pressText(new Error('NEXT_DESTINATION_REPLACED')), /其他地圖/);
 
 // W2 scan: the new Web admission is one of the manual-travel functions whose 4xx the scan reads, and its refusals have sentences.

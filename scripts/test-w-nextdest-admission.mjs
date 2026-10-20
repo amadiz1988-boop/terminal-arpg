@@ -44,8 +44,8 @@ function contractVerdict(contract, payload) {
   if (Object.hasOwn(payload, 'intentVersion') && payload.intentVersion !== 2) return 'invalid_payload';
   return null;
 }
-const nativeRoot = process.env.GHOST_ISLAND_NATIVE_ROOT;
-test('the pinned command contract equals the Native checkout (when GHOST_ISLAND_NATIVE_ROOT is set)', { skip: !nativeRoot }, () => {
+const nativeRoot = process.env.GHOST_ISLAND_NATIVE_ROOT || process.env.NATIVE_REPO; // NATIVE_REPO = the P-GUARD / CI name
+test('the pinned command contract equals the Native checkout (when GHOST_ISLAND_NATIVE_ROOT or NATIVE_REPO is set)', { skip: !nativeRoot }, () => {
   const conf = JSON.parse(readFileSync(`${nativeRoot}/conf/persistent_agent_commands.json`, 'utf8'));
   const row = conf.commands.find(c => c.action === 'world_map_teleport');
   assert.equal(row.strictUnknownFields, true);
@@ -84,7 +84,9 @@ function fakeNative({ contract = NEW_CONTRACT, accountId = 3 } = {}) {
 }
 
 // ---- production code under test, in a vm with only the collaborators it is allowed to have -----------------------------------------
-function harness({ f = { owner: OWNER, own: OWNER, mode: 'PERSISTENT_IDLE', phase: 'SUPPLY', rev: 41, resident: true }, enabled = true,
+// Native f.dest while a supply journey is pending (m1_journey_pending: own supply, the player's switch, a death return, a blocked own supply waiting for its retry), else null
+const JOURNEY = { map: 'prt_fild08', by: 'auto' };
+function harness({ f = { owner: OWNER, own: OWNER, mode: 'PERSISTENT_IDLE', phase: 'SUPPLY', rev: 41, resident: true, dest: JOURNEY }, enabled = true,
   contract = NEW_CONTRACT, projection = null, noMirror = false } = {}) {
   const native = fakeNative({ contract });
   const pendingRelocations = new Map(), deferredFarmResume = new Map();
@@ -124,27 +126,30 @@ const account = { accountId: 3, characterId: 7 };
 const press = (h, mapId, kind, body = {}) => h.admit(account, mapId, kind, { commandId: randomUUID(), ...body });
 const failure = (promise) => promise.then(() => null, (error) => error);
 
-test('route table: which presses Native decides (PLAN §4.1 narrowed to the phases the Web cannot judge)', () => {
+test('route table: a farm press is Native-decided exactly when Native pushes a pending journey (f.dest); a phase name is never guessed (review M2)', () => {
   const f = (mode, phase, extra = {}) => ({ owner: OWNER, own: OWNER, mode, phase, rev: 1, ...extra });
   const farm = (mirror) => nativeTravelRoute({ kind: 'farm', mapId: 'pay_fild04', mirror, owner: OWNER });
-  for (const phase of ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM', 'DEATH_TOWN_MAINTENANCE', 'DEATH_RETURN_IN_PROGRESS', 'DEATH_RETURN_WAITING_COOLDOWN'])
-    for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM']) assert.equal(farm(f(mode, phase)), 'native', `${mode}/${phase}`);
-  for (const phase of ['SUPPLY_HOME_REQUIRED', 'RECOVERY_BLOCKED', 'INVENTORY_CAPACITY_BLOCKED', 'INV_MAINT_BLOCKED'])
-    assert.equal(farm(f('AUTO_FARM', phase)), 'native', `a journey waiting for its retry: ${phase}`);
-  // a standby that keeps a blocked parent has no journey: the Web's own supply decision (prepare_farm_switch) owns it
-  for (const phase of ['IDLE', 'FREQUENT_DEATH_STANDBY', 'RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED', 'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY'])
-    assert.equal(farm(f('PERSISTENT_IDLE', phase)), 'legacy', `standby ${phase}`);
-  assert.equal(farm(f('AUTO_FARM', 'AUTO_FARM')), 'legacy', 'farming stays on the fence loop until P-ASYNC-5');
-  assert.equal(farm(f('AUTO_FARM', 'RECOVERING')), 'legacy');
+  for (const dest of [{ map: 'prt_fild08', by: 'auto' }, { map: 'prt_fild08', by: 'player' }])
+    for (const [mode, phase] of [['PERSISTENT_IDLE', 'SUPPLY'], ['AUTO_FARM', 'SUPPLY'], ['AUTO_FARM', 'INVENTORY_MAINTENANCE'], ['PERSISTENT_IDLE', 'RETURN_TO_FARM'],
+      ['AUTO_FARM', 'DEATH_RETURN_WAITING_COOLDOWN'], ['AUTO_FARM', 'SUPPLY_HOME_REQUIRED'], ['AUTO_FARM', 'INV_MAINT_BLOCKED'], ['AUTO_FARM', 'RECOVERY_BLOCKED']])
+      assert.equal(farm(f(mode, phase, { dest })), 'native', `journey ${mode}/${phase}`);
+  // the same phase names WITHOUT a journey (Native live_runtime_phase reports them for a plain AUTO_FARM too, e.g. SC_WEIGHT90; RETURN_TO_FARM is the
+  // first target after a supply): Native would take its farm_interrupt branch (R0 SUPPLY_REQUIRED = "press again", or stop + teleport at once, no film)
+  // and no Web step follows that answer -> the existing path, which judges the supply itself
+  for (const phase of ['SUPPLY_HOME_REQUIRED', 'RECOVERY_BLOCKED', 'INVENTORY_CAPACITY_BLOCKED', 'INV_MAINT_BLOCKED', 'RETURN_TO_FARM', 'SUPPLY', 'INVENTORY_MAINTENANCE', 'AUTO_FARM', 'RECOVERING'])
+    for (const dest of [null, undefined]) assert.equal(farm(f('AUTO_FARM', phase, { dest })), 'legacy', `no journey AUTO_FARM/${phase} dest=${dest}`);
+  for (const phase of ['IDLE', 'FREQUENT_DEATH_STANDBY', 'RECOVERY_BLOCKED', 'INV_MAINT_BLOCKED', 'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY', 'SUPPLY'])
+    assert.equal(farm(f('PERSISTENT_IDLE', phase, { dest: null })), 'legacy', `standby ${phase} without a journey`);
+  for (const bad of ['', 3, {}, { by: 'auto' }, { map: '' }, [], true]) assert.equal(farm(f('AUTO_FARM', 'SUPPLY', { dest: bad })), 'legacy', `malformed dest ${JSON.stringify(bad)}`);
   assert.equal(farm(null), 'unavailable', 'no mirror: the press cannot be judged, never guess (a stop would cancel a supply)');
-  assert.equal(farm({ ...f('PERSISTENT_IDLE', 'SUPPLY'), owner: 'OPENKORE' }), 'legacy');
-  assert.equal(farm({ ...f('PERSISTENT_IDLE', 'SUPPLY'), own: 'OPENKORE' }), 'legacy');
+  assert.equal(farm({ ...f('PERSISTENT_IDLE', 'SUPPLY', { dest: JOURNEY }), owner: 'OPENKORE' }), 'legacy');
+  assert.equal(farm({ ...f('PERSISTENT_IDLE', 'SUPPLY', { dest: JOURNEY }), own: 'OPENKORE' }), 'legacy');
   const town = (mirror, mapId = 'prontera') => nativeTravelRoute({ kind: 'town', mapId, mirror, owner: OWNER });
   for (const [mode, phase] of [['AUTO_FARM', 'AUTO_FARM'], ['PERSISTENT_IDLE', 'SUPPLY'], ['PERSISTENT_IDLE', 'IDLE'], ['AUTO_FARM', 'SUPPLY'], ['NAVIGATING', 'NAVIGATING']])
     assert.equal(town(f(mode, phase)), 'native', `town ${mode}/${phase}`);
   assert.equal(town(f('PERSISTENT_IDLE', 'SUPPLY'), 'g8l_hub'), 'legacy', 'the hub is the world-tree path');
   assert.equal(town(null), 'legacy', 'a town press without a mirror takes the existing path (it reads and answers by itself)');
-  assert.equal(nativeTravelRoute({ kind: 'dungeon', mapId: 'x', mirror: f('PERSISTENT_IDLE', 'SUPPLY'), owner: OWNER }), 'legacy');
+  assert.equal(nativeTravelRoute({ kind: 'dungeon', mapId: 'x', mirror: f('PERSISTENT_IDLE', 'SUPPLY', { dest: JOURNEY }), owner: OWNER }), 'legacy');
 });
 
 test('W1: a farm map during a supply journey is ONE world_map_teleport {intentVersion:2} -> 202 shape; no stop, no read, no wait, 4 statements', async () => {
@@ -186,6 +191,11 @@ test('legacy answers: hub, a standby, farming, a foreign owner and a preserved p
   const idle = { owner: OWNER, own: OWNER, mode: 'PERSISTENT_IDLE', phase: 'IDLE', rev: 3 };
   assert.equal(await press(harness({ f: idle }), 'pay_fild04', 'farm'), null);
   assert.equal(await press(harness({ f: { ...idle, mode: 'AUTO_FARM', phase: 'AUTO_FARM' } }), 'pay_fild04', 'farm'), null);
+  for (const phase of ['SUPPLY_HOME_REQUIRED', 'INVENTORY_CAPACITY_BLOCKED', 'RETURN_TO_FARM', 'RECOVERY_BLOCKED']) {
+    const h = harness({ f: { ...idle, mode: 'AUTO_FARM', phase, dest: null } });
+    assert.equal(await press(h, 'pay_fild04', 'farm'), null, `AUTO_FARM/${phase} without a journey is the existing path (review M2)`);
+    assert.equal(h.native.statements.length, 0);
+  }
   assert.equal(await press(harness(), 'g8l_hub', 'town'), null);
   assert.equal(await press(harness({ f: { ...idle, owner: 'OPENKORE' } }), 'prontera', 'town'), null);
   const h = harness();
@@ -204,7 +214,7 @@ test('mirror missing for a farm press: 503 refused (never a guess that could sto
 });
 
 test('a mirror without a numeric revision cannot carry the command: 503 refused, nothing written', async () => {
-  const h = harness({ f: { owner: OWNER, own: OWNER, mode: 'PERSISTENT_IDLE', phase: 'SUPPLY', resident: true } });
+  const h = harness({ f: { owner: OWNER, own: OWNER, mode: 'PERSISTENT_IDLE', phase: 'SUPPLY', resident: true, dest: JOURNEY } });
   const error = await failure(press(h, 'pay_fild04', 'farm'));
   assert.equal(error?.statusCode, 503);
   assert.equal(error.message, 'PLAYER_STATE_UNAVAILABLE');
@@ -315,6 +325,34 @@ test('wiring: both routes ask before they read anything, and the availability re
   }
   const availability = section("if (url.pathname === '/api/farm-map-availability' && request.method === 'GET') {", "if (url.pathname === '/api/auction' && request.method === 'GET')");
   assert.match(availability, /nativeNextDestination: nativeNextDestEnabled/, 'the page learns the switch from the availability read it already makes');
+});
+
+// review m4: merging #276 adds refuseWhileSupplying(...) (town 409 during a supply) to the town route. D3-A is the opposite rule (Native accepts the town
+// press during a supply), so the guard may only run AFTER the Native-decided admission, which answers 202 whenever the switch is on.
+const guardAfterAdmission = (block) => {
+  const admitAt = block.indexOf('admitNativeDecidedTravel('), guardAt = block.indexOf('refuseWhileSupplying(');
+  return admitAt > 0 && (guardAt < 0 || admitAt < guardAt);
+};
+test('wiring: a supply guard added to a route (#276 merge) runs only after the Native-decided admission (review m4)', () => {
+  assert.equal(guardAfterAdmission('x admitNativeDecidedTravel(a); refuseWhileSupplying(b)'), true);
+  assert.equal(guardAfterAdmission('x refuseWhileSupplying(b); admitNativeDecidedTravel(a)'), false, 'the merge result that 409s a D3-A press');
+  assert.equal(guardAfterAdmission('x refuseWhileSupplying(b)'), false, 'a route without the admission');
+  for (const route of ["url.pathname === '/api/grind-target'", "url.pathname === '/api/world-map-teleport'"]) {
+    const start = source.indexOf(route), block = source.slice(start, source.indexOf('\n    if (url.pathname ===', start + 10));
+    assert.ok(guardAfterAdmission(block), `${route}: a supply guard must follow the Native-decided admission`);
+  }
+});
+
+// review m7 / DECISIONS 2026-10-20: the switch and the old path go before 2026-11-15 (with I-59 and the #276 town guard); this turns red afterwards.
+const FLAG_DEADLINE = Date.UTC(2026, 10, 15, 16, 0, 0); // 2026-11-16 00:00 Taiwan
+const flagOverdue = (now, text) => now >= FLAG_DEADLINE && text.includes('PA_NATIVE_NEXT_DEST_ENABLED');
+test('dated: the PA_NATIVE_NEXT_DEST_ENABLED switch and the old path it keeps are removed by 2026-11-15', () => {
+  assert.equal(flagOverdue(FLAG_DEADLINE - 1, source), false);
+  assert.equal(flagOverdue(FLAG_DEADLINE, source), true, 'after the deadline the switch must be gone');
+  assert.equal(flagOverdue(FLAG_DEADLINE, 'no switch here'), false);
+  const at = source.indexOf('const nativeNextDestEnabled');
+  assert.ok(at > 0 && /removeBy 2026-11-15/.test(source.slice(Math.max(0, at - 700), at)), 'the declaration carries its removal date (connection rule 9)');
+  assert.equal(flagOverdue(Date.now(), source), false, 'PA_NATIVE_NEXT_DEST_ENABLED and the legacy rainbow path were due out by 2026-11-15');
 });
 
 test('the destination and mirror inputs are the ones the page uses (relay mirror fields mode/phase/owner/own/rev)', () => {

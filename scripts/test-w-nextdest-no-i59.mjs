@@ -1,4 +1,5 @@
-// G8L-211 W-NEXTDEST (DECISIONS 2026-10-20「中控：P-ASYNC-Q run3 §5 裁定」+「補給中下一站 PLAN §8 裁定」2; PLAN §4.2): the I-59 wait is gone.
+// G8L-211 W-NEXTDEST (DECISIONS 2026-10-20「中控：P-ASYNC-Q run3 §5 裁定」+「補給中下一站 PLAN §8 裁定」2; PLAN §4.2): the I-59 wait is gone WITH THE SWITCH ON.
+// Switch off (PA_NATIVE_NEXT_DEST_ENABLED unset) the old loop still stops a supply, so it keeps its wait: byte-for-byte main (review M1).
 // I-59 = after a CONFIRMED stop, when the state row had moved on by itself (Native cancelling a supply: r5 N3 state 1085 -> 1087) and the
 // live row trailed it, the request handler waited a second time for the live push of the state revision (awaitLiveRevision, <= 3 s).
 // A supply journey is no longer stopped by the Web (the press is one Native-decided command, test-w-nextdest-admission.mjs), so that wait
@@ -24,7 +25,7 @@ const HttpError = runInNewContext(section('class HttpError extends Error {', '\n
 const account = { accountId: 3, characterId: 7 };
 const failure = promise => promise.then(() => null, error => error);
 
-function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPPLY' }, { revision: 9, runtimePhase: 'IDLE' }], hp = 100 } = {}) {
+function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPPLY' }, { revision: 9, runtimePhase: 'IDLE' }], hp = 100, enabled = true } = {}) {
   const queued = [], waits = [], teleported = [], stopRows = new Map();
   let state = { mode: 'AUTO_FARM', revision: 7 }, live = { revision: 7, runtimePhase: 'SUPPLY' };
   const pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map(), store = new Map();
@@ -51,7 +52,7 @@ function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPP
       if (command.action === 'stop_farm') stopRows.set(commandId, true); return { commandId }; },
     queuePlayerWorldMapTeleport: async (_account, controller) => { queued.push('teleport'); teleported.push(controller); return { reason: 'WORLD_MAP_TELEPORT_QUEUED' }; },
     playerWorldMapAvailability: async () => ({ maps: [], towns: [{ map: 'prontera', buttonState: 'AVAILABLE', cost: 500, currentZeny: 9999, cooldownRemaining: 0 }] }),
-    nativeSupplyPolicyCommandEnabled: false,
+    nativeSupplyPolicyCommandEnabled: false, nativeNextDestEnabled: enabled,
     // the handler-native-wait guard of P-ASYNC-1 (#276) wraps these calls; absent on main, a pass-through here keeps this seam valid on both
     assertHandlerNativeWaitAllowed: () => {}, withLegacyHandlerNativeWaitPermit: (_site, _at, _kind, fn) => fn(),
     Date, Promise, Number, String, Array, Object, Set, Map, Boolean, RegExp,
@@ -60,14 +61,23 @@ function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPP
   return { queued, waits, teleported, press: () => run(account, 'prontera', 'town', randomUUID(), undefined, false) };
 }
 
-test('I-59 gone: the state row moved on by itself and the live row trails -> NO second wait; the press ends as stopped_only (stop sent once, no teleport)', async () => {
-  const m = press();
+test('switch ON, I-59 gone: the state row moved on by itself and the live row trails -> NO second wait; the press ends as stopped_only (stop sent once, no teleport)', async () => {
+  const m = press({ enabled: true });
   const error = await failure(m.press());
   assert.equal(error?.message, 'MANUAL_TRAVEL_STOPPED_ONLY');
   assert.deepEqual(m.queued, ['stop_farm'], 'the stop is not repeated and no teleport is sent on rows that cannot be judged');
   assert.deepEqual(m.waits, [8], 'only the wait for the stop own revision (P-ASYNC-5) remains; none for the state revision');
   assert.equal(error.pressEnded, true);
   assert.equal(error.pressStoppedOnly, true);
+});
+
+test('switch OFF = main: the state row moved on and the live row trails -> wait once more for the live push of the state revision, then teleport (no stop-without-teleport)', async () => {
+  const m = press({ enabled: false });
+  const error = await failure(m.press());
+  assert.equal(error, null, `a confirmed stop must be followed by the teleport, got ${error?.message}`);
+  assert.deepEqual(m.queued, ['stop_farm', 'teleport']);
+  assert.deepEqual(m.waits, [8, 9], 'one wait for the stop result, one for the revision the state row shows (I-59, dated 2026-11-15)');
+  assert.equal(m.teleported[0].revision, 9);
 });
 
 test('the normal case is unchanged: the live row is already at the state revision -> stop and teleport, one wait', async () => {
@@ -79,10 +89,12 @@ test('the normal case is unchanged: the live row is already at the state revisio
   assert.equal(m.teleported[0].revision, 9);
 });
 
-test('source: the handler has one awaitLiveRevision left (the stop own); the "state moved past the stop" branch is gone', () => {
+test('source: the second wait (I-59) exists only behind the switch, with its removal date; the stop own wait stays', () => {
   const prepared = section('async function queueManualRainbowIntentPrepared(', '\nasync function queuePlayerWorldMapTeleport(');
-  assert.equal(prepared.split('awaitLiveRevision(').length - 1, 1, 'exactly the first wait is left');
-  assert.ok(!/current\.revision\s*>\s*confirmedRevision/.test(prepared), 'no "state revision above the stop revision" wait');
-  assert.ok(!prepared.includes('awaitLiveRevision(charId, current.revision)'));
-  assert.ok(!prepared.includes('W2 fix26 (整合預演 r5 M-A'), 'the I-59 comment goes with the code');
+  assert.equal(prepared.split('awaitLiveRevision(').length - 1, 2, 'the stop own wait and the guarded I-59 wait');
+  const at = prepared.indexOf('await awaitLiveRevision(charId, current.revision)');
+  assert.ok(at > 0, 'the I-59 wait is kept for the switch-off path');
+  const guard = prepared.slice(prepared.lastIndexOf('if (', at), at);
+  assert.match(guard, /!nativeNextDestEnabled/, 'the wait is behind the switch (off = main)');
+  assert.match(prepared, /I-59[^\n]*2026-11-15/, 'the kept wait says when it goes');
 });

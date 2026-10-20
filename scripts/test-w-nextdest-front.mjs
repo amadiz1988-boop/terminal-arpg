@@ -72,21 +72,24 @@ test('confirm texts: the farm map during a supply says it will not be interrupte
   for (const text of [farm, town]) assert.ok(!/[A-Z]{3,}_[A-Z_]+/.test(text) && !/PERSISTENT|SERVER_AGENT|STOPPED/.test(text));
 });
 
-test('predicts(): the page predicts a Native-decided press only when the server switch is on AND the pushed phase is a supply; the server answer still decides', () => {
-  const supply = { derived: { runtimePhase: 'SUPPLY' } };
-  assert.equal(UI.predicts(supply, { nativeNextDestination: true }), true);
-  assert.equal(UI.predicts(supply, { nativeNextDestination: false }), false, 'switch off: the old path will stop / refuse, so no "will not be interrupted" text');
-  assert.equal(UI.predicts(supply, {}), false);
-  assert.equal(UI.predicts(supply, null), false);
-  assert.equal(UI.predicts({ derived: { runtimePhase: 'AUTO_FARM' } }, { nativeNextDestination: true }), false);
+test('predicts(): the page predicts a Native-decided press only when the server switch is on AND Native pushed a pending journey (f.dest, the signal the server routes by); the server answer still decides', () => {
+  const journey = { derived: { runtimePhase: 'SUPPLY', nextDestination: { map: 'prt_fild08', by: 'auto' } } };
+  assert.equal(UI.predicts(journey, { nativeNextDestination: true }), true);
+  assert.equal(UI.predicts(journey, { nativeNextDestination: false }), false, 'switch off: the old path will stop / refuse, so no "will not be interrupted" text');
+  assert.equal(UI.predicts(journey, {}), false);
+  assert.equal(UI.predicts(journey, null), false);
+  // review M2: the phase name alone says nothing - Native reports RETURN_TO_FARM / INV_MAINT_BLOCKED / SUPPLY_HOME_REQUIRED for a plain AUTO_FARM too
+  for (const runtimePhase of ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM', 'INV_MAINT_BLOCKED', 'SUPPLY_HOME_REQUIRED', 'AUTO_FARM'])
+    assert.equal(UI.predicts({ derived: { runtimePhase, nextDestination: null } }, { nativeNextDestination: true }), false, 'no journey: ' + runtimePhase);
+  assert.equal(UI.predicts({ derived: { runtimePhase: 'SUPPLY' } }, { nativeNextDestination: true }), false, 'an older Native pushes no dest: never predicted');
+  // a retrying own supply that stays in AUTO_FARM is a journey too
+  assert.equal(UI.predicts({ derived: { runtimePhase: 'INV_MAINT_BLOCKED', nextDestination: { map: 'prt_fild08', by: 'auto' } } }, { nativeNextDestination: true }), true);
 });
 
-test('supplying(): the pushed phases of a supply journey', () => {
-  for (const runtimePhase of ['SUPPLY', 'INVENTORY_MAINTENANCE', 'RETURN_TO_FARM', 'DEATH_TOWN_MAINTENANCE', 'DEATH_RETURN_IN_PROGRESS', 'DEATH_RETURN_WAITING_COOLDOWN'])
-    assert.equal(UI.supplying({ derived: { runtimePhase } }), true, runtimePhase);
-  for (const runtimePhase of ['AUTO_FARM', 'IDLE', 'SUPPLY_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_FUNDS_BLOCKED', undefined])
-    assert.equal(UI.supplying({ derived: { runtimePhase } }), false, String(runtimePhase));
-  assert.equal(UI.supplying(null), false);
+test('journeyPending(): exactly the shape the server routes by (a destination map name), nothing else', () => {
+  for (const dest of [{ map: 'prt_fild08', by: 'auto' }, { map: 'prt_fild08', by: 'player' }]) assert.equal(UI.journeyPending({ derived: { nextDestination: dest } }), true);
+  for (const dest of [null, undefined, '', 3, {}, { by: 'auto' }, { map: '' }, [], true]) assert.equal(UI.journeyPending({ derived: { nextDestination: dest } }), false, JSON.stringify(dest));
+  assert.equal(UI.journeyPending(null), false);
   assert.equal(UI.arrivalDeadline(true), null, 'arrival after a supply takes minutes: no 30-second 結果確認中');
   assert.equal(UI.arrivalDeadline(false), 30000);
 });
@@ -121,26 +124,37 @@ test('settle(): a pushed CONFIRMED shows the sentence at once; REJECTED throws i
   const id2 = '923e4567-e89b-42d3-a456-426614174000';
   const refused = UI.settle({ commandId: id2, charId: 7, nameOf, show: (text) => shown.push(text), isCurrent: () => true });
   bus.deliver({ command: { commandId: id2, charId: 7, action: 'world_map_teleport', status: 'REJECTED', reasonCode: 'NEXT_DESTINATION_JOURNEY_ENDED' } });
-  await assert.rejects(refused, (error) => error.message === 'NEXT_DESTINATION_JOURNEY_ENDED' && error.code === 'NEXT_DESTINATION_JOURNEY_ENDED');
+  await assert.rejects(refused, (error) => error.message === 'NEXT_DESTINATION_JOURNEY_ENDED' && error.code === 'NEXT_DESTINATION_JOURNEY_ENDED' && error.nativeDecided === true,
+    'the refusal says it is Native\'s answer to a Native-decided press (its wording differs from the old path\'s, review m2/m3)');
 });
 
-test('wiring (app.js): the farm press asks the helper; the supply window line goes through stageText; the town confirm through townConfirmText', () => {
+test('wiring (app.js): the farm press asks the helper; the supply window line goes through stageText; the town confirm through townConfirmText; nothing hard-depends on the helper or on AbortSignal.any (review m1)', () => {
   const app = read('app.js');
   const apply = app.slice(app.indexOf("apply.onclick = () => {"), app.indexOf('controls.append(apply);'));
-  assert.match(apply, /NextDestinationUi\.predicts\(lastState, farmMapAvailabilityData\)/, 'confirm text by switch and phase');
+  assert.match(apply, /NextDestinationUi\?\.predicts\(lastState, farmMapAvailabilityData\)/, 'confirm text by switch and journey');
   assert.match(apply, /NextDestinationUi\.confirmText\(/);
-  assert.match(apply, /NextDestinationUi\.arrivalDeadline\(predicts\)/, 'no 30-second arrival wait for a press during a supply');
-  assert.match(apply, /NextDestinationUi\.afterLostPost\(predicts, arrivalPromise\)/, 'a lost POST answer still has a closer');
-  assert.match(apply, /NextDestinationUi\.finishPress\(\{result, arrivalWait,/);
-  assert.ok(apply.indexOf('NextDestinationUi.finishPress(') < apply.indexOf('preflightAccepted'), 'a next-destination press plays no teleport film');
-  assert.match(apply, /AbortSignal\.any\(\[travelSignal, arrivalWait\.signal\]\)/, 'the early arrival wait can be ended on its own');
-  assert.match(apply, /NextDestinationUi\.quiet\(arrivalPromise\.then/, 'an ended wait is not an unhandled rejection');
+  assert.match(apply, /NextDestinationUi\?\.arrivalDeadline\(predicts\) \?\? 30000/, 'no 30-second arrival wait for a press during a supply');
+  assert.match(apply, /NextDestinationUi\?\.afterLostPost\(predicts, arrivalPromise\) \?\? arrivalPromise\.then/, 'a lost POST answer still has a closer');
+  assert.match(apply, /NextDestinationUi\?\.finishPress\(\{result, arrivalWait,/);
+  assert.ok(apply.indexOf('NextDestinationUi?.finishPress(') < apply.indexOf('preflightAccepted'), 'a next-destination press plays no teleport film');
+  assert.match(apply, /arrivalWait\.signal/, 'the early arrival wait can be ended on its own');
+  assert.match(apply, /travelSignal\.addEventListener\('abort', \(\) => arrivalWait\.abort\(\), \{ once: true \}\)/, 'it still ends with the press (no AbortSignal.any: Chrome 116 / Safari 17.4)');
+  assert.ok(!app.includes('AbortSignal.any'), 'AbortSignal.any is newer than the rest of app.js (Safari 17.4)');
+  assert.match(apply, /NextDestinationUi\?\.quiet\(arrivalResult\) \?\? arrivalResult/, 'an ended wait is not an unhandled rejection');
   assert.match(app, /NextDestinationUi\?\.stageText\(stageBase, live, mapDisplayName\) \?\? stageBase/, 'the supply window renders without the helper too');
-  assert.match(app, /NextDestinationUi\.townConfirmText\(/);
+  assert.match(app, /NextDestinationUi\?\.predicts\(lastState, farmMapAvailabilityData\) \? globalThis\.NextDestinationUi\.townConfirmText\(/);
+  assert.ok(!/globalThis\.NextDestinationUi\.(predicts|arrivalDeadline|afterLostPost|finishPress|quiet|stageText|reasonText)\(/.test(app), 'every helper call tolerates a helper that did not load (staggered deploy, cache)');
   const html = read('index.html');
   const at = html.indexOf('/next-destination-ui.js'), appAt = html.indexOf('/app.js');
   assert.ok(at > 0 && at < appAt, 'the helper is loaded before app.js');
   assert.match(html, /\/next-destination-ui\.js\?v=[\w.-]+/);
+});
+
+test('without the helper the farm-map press is exactly the old one (review m1): the code a missing helper falls back to', () => {
+  const app = read('app.js');
+  const apply = app.slice(app.indexOf("apply.onclick = () => {"), app.indexOf('controls.append(apply);'));
+  assert.match(apply, /const predicts = globalThis\.NextDestinationUi\?\.predicts\(lastState, farmMapAvailabilityData\) === true/, 'no helper = no prediction');
+  assert.match(apply, /supplyNow \? globalThis\.NextDestinationUi\.confirmText\(map\.name\)/, 'the Native-decided wording is only built when the helper predicted');
 });
 
 test('finishPress(): a Native-decided answer ends the arrival wait, plays no film, and waits for the terminal only', async () => {

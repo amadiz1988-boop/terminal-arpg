@@ -53,6 +53,7 @@ function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPP
     queuePlayerWorldMapTeleport: async (_account, controller) => { queued.push('teleport'); teleported.push(controller); return { reason: 'WORLD_MAP_TELEPORT_QUEUED' }; },
     playerWorldMapAvailability: async () => ({ maps: [], towns: [{ map: 'prontera', buttonState: 'AVAILABLE', cost: 500, currentZeny: 9999, cooldownRemaining: 0 }] }),
     nativeSupplyPolicyCommandEnabled: false,
+    nativeNextDestEnabled: false, // G8L-211 W-NEXTDEST: the switch is off = this file is exactly main's (review M1)
     Date, Promise, Number, String, Array, Object, Set, Map, Boolean, RegExp,
   };
   const run = runInNewContext(section('function teleportStepCommand(', '\nasync function queuePlayerWorldMapTeleport(') + '\nqueueManualRainbowIntentOnce', context);
@@ -68,16 +69,14 @@ test('fix26 ① the state row moved on by itself after the stop and the live row
   assert.equal(m.queued.filter(a => a === 'stop_farm').length, 1, 'the stop is sent once');
 });
 
-// G8L-211 W-NEXTDEST (DECISIONS 2026-10-20: I-59 leaves with the next-destination work): this case used to wait a second time (<= 3 s, inside the
-// request) for the live push of the state revision and then teleport. A supply is no longer stopped by this loop (one Native-decided command does it),
-// so the wait is gone: rows that trail the state row after a confirmed stop cannot be judged and the press ends as stopped_only at once (fix27).
-test('fix26 ① the live row trails the state row (r5 N3): no second wait (I-59 removed); stopped_only, teleport not sent', async () => {
+test('fix26 ① the live row trails the state row (r5 N3): wait for the live push of the state revision (event-driven), judge, then teleport', async () => {
   const m = press();
   const error = await failure(m.press());
-  assert.equal(error?.message, 'MANUAL_TRAVEL_STOPPED_ONLY');
-  assert.deepEqual(m.queued, ['stop_farm']);
-  assert.deepEqual(m.waits, [8], 'only the wait for the stop result; none for the revision the state row shows');
-  assert.equal(error.pressStoppedOnly, true);
+  assert.equal(error, null, `a confirmed stop must be followed by the teleport, got ${error?.message}`);
+  assert.deepEqual(m.queued, ['stop_farm', 'teleport']);
+  assert.deepEqual(m.waits, [8, 9], 'one wait for the stop result, one for the revision the state row shows');
+  assert.equal(m.teleported[0].revision, 9);
+  assert.equal(m.teleported[0].liveStatus.map, 'g8l_hub');
 });
 
 test('fix26 ① the facts cannot be judged (the live row never reaches the state revision): ends as stopped_only (pressStoppedOnly), teleport not sent, stop not repeated', async () => {
