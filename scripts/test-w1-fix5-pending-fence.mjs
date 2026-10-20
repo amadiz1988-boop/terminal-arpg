@@ -66,7 +66,10 @@ test('R1 推送路徑（不在發起者圍欄內）：清理排進角色圍欄�
   await flush();
   assert.equal(r.s.reading, 1);
   const cancelled = r.farmOperations.cancel(CHAR, async () => { r.s.marker = r.s.newer; });
-  open(); await cleanup; await cancelled; await flush();
+  open();
+  const outcome = await cleanup.then((value) => value, (error) => error);
+  await cancelled; await flush();
+  assert.equal(outcome, true, '被較新一代取代：清理靜默結束，不把 farm_intent_cancelled 丟給 await 它的呼叫者');
   assert.equal(r.s.marker, r.s.newer, '取消後才回來的舊讀取不刪新標記');
   assert.equal(r.s.unlinks, 0);
   // 對照：同樣的推送、沒有取消 → 自己那筆 durable 照清（圍欄不是把清理全部擋掉）
