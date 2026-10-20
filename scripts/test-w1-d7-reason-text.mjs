@@ -5,7 +5,7 @@
 // 碼與文字釘自 Native：PR-N1 fix2 REPORT §3（note_goal_blocked 的兩句、test-supply-switch-removal.cpp:185-188）＋DECISIONS 2026-10-20
 // 「中控裁定：N1 fix2 待確認兩點」（NOTHING_STORABLE）。有 Native checkout 時再核對原始碼（沒有就略過）；要直接跑
 // `node scripts/test-w1-d7-reason-text.mjs --native-root <Native 根目錄>`，不能用 `node --test`（它會把參數當檔案）。
-// 比對前先解開 C++ u8 的 \uXXXX 逸出，三碼三句＋碼→句配對都核對；CI 預設另用真實逸出的原始碼節錄
+// 比對前先解開 C++ u8 的 uXXXX 逸出（解析器在 lib/w1-d7-native-reasons.mjs），五碼五句＋碼→句配對都核對；CI 預設另用真實逸出的原始碼節錄
 // （scripts/fixtures/native-note-goal-blocked-75af69f.cpp.txt）跑同一個比對器。
 // 變異測試用 W1_D7_DASH 指到被改過的 dashboard 目錄副本；工作樹不動。
 import assert from 'node:assert/strict';
@@ -14,13 +14,14 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
-import { NATIVE_CAPACITY_BLOCK } from './lib/w1-d7-native-reasons.mjs';
+import { NATIVE_CAPACITY_BLOCK, NATIVE_FIXTURE_SOURCE, NATIVE_STANDBY_REASONS, nativeStandbyMessages, nativeStandbyMessagesFromRoot } from './lib/w1-d7-native-reasons.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_D7_DASH ? resolve(process.env.W1_D7_DASH) : join(root, 'ops/ro-stack/dashboard');
 const read = (file) => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
 
 const CODES = Object.keys(NATIVE_CAPACITY_BLOCK);
+const { STANDBY_REASON_TEXT } = await import(pathToFileURL(join(DASH, 'standby-reason-text.mjs')).href);
 const GENERIC = '這次操作沒有完成，請稍後再試';
 const CODE_LIKE = /[A-Za-z]{2,}_[A-Za-z0-9_]+|^[A-Z][A-Z0-9]{3,}$/;
 const simplified = /[务进请战斗动态应确认时资败无开关为这个们门错误码员问题获须态线连启场达]/;
@@ -28,6 +29,7 @@ const simplified = /[务进请战斗动态应确认时资败无开关为这个�
 // ---- 載入真的表 -------------------------------------------------------------------------------------------------------------
 const stateDeltaContext = vm.createContext({ setTimeout, clearTimeout, AbortController, console });
 stateDeltaContext.globalThis = stateDeltaContext;
+stateDeltaContext.StandbyReasonText = STANDBY_REASON_TEXT; // index.html 在 state-delta.js 之前載入的 module（單一來源）
 for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), stateDeltaContext);
 const StateDelta = stateDeltaContext.StateDelta;
 const { SERVICE_ENTRY_MESSAGES, serviceEntryMessage } = await import(pathToFileURL(join(DASH, 'service-entry-messages.mjs')).href);
@@ -58,36 +60,26 @@ test('Native 對照：三碼＋使用者原文（釘住，改動要先改這裡�
   }
 });
 
-// Native 的中文是 C++ u8"\uXXXX" 逸出（persistent_agent.cpp note_goal_blocked），比對前先解開；三碼三句都要逐一對上（碼 → 句 的配對也核對）。
-const decodeCppEscapes = (text) => text.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)));
-export function nativeCapacityMessages(source) {
-  const block = /if \(std::strcmp\(reason, "(\w+)"\) == 0 \|\| std::strcmp\(reason, "(\w+)"\) == 0 \|\|\s*std::strcmp\(reason, "(\w+)"\) == 0\) \{[\s\S]*?facts\["message"\] = std::strcmp\(reason, "(\w+)"\) == 0\s*\?\s*u8"([^"]*)"\s*:\s*std::strcmp\(reason, "(\w+)"\) == 0\s*\?\s*u8"([^"]*)"\s*:\s*u8"([^"]*)";/.exec(source);
-  if (!block) return null;
-  const [, c1, c2, c3, first, firstText, second, secondText, otherText] = block;
-  const rest = [c1, c2, c3].filter((code) => code !== first && code !== second);
-  if (rest.length !== 1) return null;
-  return { [first]: decodeCppEscapes(firstText), [second]: decodeCppEscapes(secondText), [rest[0]]: decodeCppEscapes(otherText) };
-}
-
-test('有 Native checkout 時：三碼與三句中文（u8 逸出解開後）逐一對上 Native 原始碼（沒有就略過）', (t) => {
+// Native 的中文是 C++ u8"\uXXXX" 逸出（persistent_agent.cpp note_goal_blocked），解析器在 scripts/lib/w1-d7-native-reasons.mjs（解開逸出、碼→句配對）。
+// fix4：待機終態碼擴到五個（D7 三碼＋SUPPLY_RETRY_EXHAUSTED、STORAGE_ITEM_REJECTED），表的單一來源是 standby-reason-text.mjs。
+test('有 Native checkout 時：五碼與五句中文（u8 逸出解開後）逐一對上 Native 原始碼（沒有就略過）', (t) => {
   const index = process.argv.indexOf('--native-root');
   const nativeRoot = (index > 0 ? process.argv[index + 1] : null) ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
   if (!nativeRoot || !existsSync(nativeRoot)) return t.skip('沒有 --native-root');
-  const dir = join(nativeRoot, 'src/map');
-  const text = readdirSync(dir).filter((f) => /^persistent_agent.*\.(cpp|inc|hpp)$/.test(f)).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
-  const native = nativeCapacityMessages(text);
-  assert.ok(native, 'Native note_goal_blocked 的三碼訊息區塊找不到（來源改了形狀？先更新這個比對）');
-  assert.deepEqual(Object.keys(native).sort(), Object.keys(NATIVE_CAPACITY_BLOCK).sort(), '碼集合');
-  for (const [code, sentence] of Object.entries(NATIVE_CAPACITY_BLOCK)) assert.equal(native[code], sentence, `Native ${code} 的句子`);
+  const native = nativeStandbyMessagesFromRoot(nativeRoot);
+  assert.ok(native, 'Native note_goal_blocked 的訊息區塊找不到（來源改了形狀？先更新這個比對）');
+  assert.deepEqual(Object.keys(native).sort(), Object.keys(NATIVE_STANDBY_REASONS).sort(), '碼集合');
+  for (const [code, sentence] of Object.entries(STANDBY_REASON_TEXT)) assert.equal(native[code], sentence, `Native ${code} 的句子`);
+  for (const [code, sentence] of Object.entries(NATIVE_CAPACITY_BLOCK)) assert.equal(native[code], sentence, `Native ${code} 的句子（D7 三碼的使用者原文）`);
 });
 
-test('Native 原始碼節錄（ghost-island-rathena 75af69f persistent_agent.cpp:862-869，真實逸出；CI 預設就跑）：三碼三句對得上', () => {
-  const excerpt = readFileSync(join(root, 'scripts/fixtures/native-note-goal-blocked-75af69f.cpp.txt'), 'utf8').replaceAll('\r\n', '\n');
-  assert.ok(excerpt.includes('\\u5009\\u5eab'), '節錄是未解碼的 u8 逸出（不是已經轉成中文）');
-  assert.deepEqual({ ...nativeCapacityMessages(excerpt) }, { ...NATIVE_CAPACITY_BLOCK });
+test('Native 原始碼節錄（ghost-island-rathena 75af69f persistent_agent.cpp:862-878，真實逸出；CI 預設就跑）：五碼五句對得上', () => {
+  assert.ok(NATIVE_FIXTURE_SOURCE.includes('\u5009\u5eab'), '節錄是未解碼的 u8 逸出（不是已經轉成中文）');
+  assert.deepEqual({ ...nativeStandbyMessages(NATIVE_FIXTURE_SOURCE) }, { ...STANDBY_REASON_TEXT });
+  assert.equal(Object.keys(STANDBY_REASON_TEXT).length, 5);
 });
 
-test('比對器本身：解開 u 逸出、碼→句配對（用 Native 的真實形狀；形狀不對回傳 null）', () => {
+test('比對器本身：解開 u 逸出、碼→句配對、else-if 的碼（用 Native 的真實形狀；形狀不對回傳 null）', () => {
   const shape = (messages) => `if (std::strcmp(reason, "A") == 0 || std::strcmp(reason, "B") == 0 ||
 		std::strcmp(reason, "C") == 0) {
 		facts["message"] = std::strcmp(reason, "A") == 0
@@ -95,13 +87,18 @@ test('比對器本身：解開 u 逸出、碼→句配對（用 Native 的真實
 			: std::strcmp(reason, "C") == 0
 			? u8"${messages[1]}"
 			: u8"${messages[2]}";
-	}`;
-  assert.deepEqual({ ...nativeCapacityMessages(shape(['\\u5009', '\\u8ca0', '\\u6eff'])) }, { A: '倉', C: '負', B: '滿' });
-  assert.equal(nativeCapacityMessages('facts["message"] = 1;'), null);
+		if (x) facts["cause"] = "OVERWEIGHT";
+	} else if (std::strcmp(reason, "D") == 0)
+		facts["message"] = u8"${messages[3]}";
+	else if (std::strcmp(reason, "E") == 0)
+		facts["message"] = u8"${messages[4]}";
+	record_life_event(runtime);`;
+  assert.deepEqual({ ...nativeStandbyMessages(shape(['\\u5009', '\\u8ca0', '\\u6eff', '\\u88dc', '\\u6709'])) }, { A: '倉', C: '負', B: '滿', D: '補', E: '有' });
+  assert.equal(nativeStandbyMessages('facts["message"] = 1;'), null);
 });
 
-test('狩獵按鈕／指令終態（StateDelta.automationReasonText／knownReasonText）：三碼各一句白話', () => {
-  for (const [code, text] of Object.entries(NATIVE_CAPACITY_BLOCK)) {
+test('狩獵按鈕／指令終態（StateDelta.automationReasonText／knownReasonText）：五碼（D7 三碼＋補給重試用盡＋物品無法存倉）各一句白話', () => {
+  for (const [code, text] of Object.entries(NATIVE_STANDBY_REASONS)) {
     assert.equal(StateDelta.knownReasonText(code), text, `knownReasonText ${code}`);
     assert.equal(StateDelta.automationReasonText(code), text, `automationReasonText ${code}`);
     assert.equal(StateDelta.automationReasonText(code, '伺服器操作失敗'), text, `帶通用 message ${code}`);

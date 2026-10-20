@@ -12,11 +12,12 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { NATIVE_CAPACITY_BLOCK } from './lib/w1-d7-native-reasons.mjs';
+import { NATIVE_CAPACITY_BLOCK, NATIVE_STANDBY_REASONS } from './lib/w1-d7-native-reasons.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_SH_DASH ? resolve(process.env.W1_SH_DASH) : join(root, 'ops/ro-stack/dashboard');
 const read = (file) => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
+const { STANDBY_REASON_TEXT } = await import(pathToFileURL(join(DASH, 'standby-reason-text.mjs')).href); // 單一來源（index.html 在 state-delta.js 之前載入）
 const app = read('app.js');
 const delta = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'].map(read).join('\n'); // index.html order
 const extract = (name) => {
@@ -26,6 +27,7 @@ const extract = (name) => {
 };
 
 const D7 = Object.keys(NATIVE_CAPACITY_BLOCK);
+const STANDBY_CODES = Object.keys(NATIVE_STANDBY_REASONS); // fix4：D7 三碼＋SUPPLY_RETRY_EXHAUSTED＋STORAGE_ITEM_REJECTED
 // 表裡有、但不是 D7 的碼：證明不是 D7 專用分支（文字取自同一張表）
 const OTHER_KNOWN = ['WORLD_MAP_BUSY', 'WORLD_MAP_TELEPORT_COOLDOWN'];
 const CODE_LIKE = /[A-Za-z]{2,}_[A-Za-z0-9_]+|^[A-Z][A-Z0-9]{3,}$/;
@@ -40,6 +42,7 @@ function fixture() {
     Event: class {}, document: { activeElement: null }, duration: () => '', taskInProgress: () => false,
     farmTargetBlockedMessage: (value) => `BLOCKER:${value}`, beginLatencyInteraction: () => ({}), completeLatencyInteraction() {}, api: async () => ({}),
     reconcilePendingStatCommands() {} });
+  c.StandbyReasonText = STANDBY_REASON_TEXT;
   vm.runInContext(delta, c);
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'page.a');
   for (const name of ['applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setCharacter', 'renderMinimap', 'renderOnboarding',
@@ -63,8 +66,8 @@ function fixture() {
   };
 }
 
-test('待機的那一刻：每個表上有的原因碼（D7 三碼＋其他碼）都顯示同一張表的白話；沒有 D7 專用分支', () => {
-  for (const code of [...D7, ...OTHER_KNOWN]) {
+test('待機的那一刻：每個表上有的原因碼（五個待機終態碼＋其他碼）都顯示同一張表的白話；沒有 D7 專用分支', () => {
+  for (const code of [...STANDBY_CODES, ...OTHER_KNOWN]) {
     const h = fixture();
     h.full('AUTO_FARM');
     h.delta({ rev: 2, phase: 'RECOVERY_BLOCKED', arv: standby(code, 1000) });
@@ -73,7 +76,7 @@ test('待機的那一刻：每個表上有的原因碼（D7 三碼＋其他碼�
     assert.equal(h.notice(), text, code);
     assert.ok(!CODE_LIKE.test(h.notice()), `${code} 不外露英文碼`);
   }
-  for (const code of D7) assert.equal(fixture().c.StateDelta.knownReasonText(code), NATIVE_CAPACITY_BLOCK[code]);
+  for (const code of STANDBY_CODES) assert.equal(fixture().c.StateDelta.knownReasonText(code), NATIVE_STANDBY_REASONS[code], `${code} 與 Native 逐字相同`);
 });
 
 test('玩家狀態仍只有 掛機中／補給中／待機中：原因不是新狀態（標題不變、提示文字不含狀態名以外的新詞）', () => {
@@ -200,6 +203,7 @@ test('state-apply 欄位表：arv 有畫（不再是 KNOWN_NOT_DRAWN），model 
 test('project() 對 arv 只產生表上有的 model 路徑（沒有未登記的新欄位）', () => {
   const ctx = vm.createContext({ console, setTimeout, clearTimeout, AbortController });
   ctx.globalThis = ctx;
+  ctx.StandbyReasonText = STANDBY_REASON_TEXT;
   vm.runInContext(read('state-delta.js'), ctx);
   vm.runInContext(read('state-apply.js'), ctx);
   const projected = ctx.StateDelta.project({ phase: 'RECOVERY_BLOCKED', arv: standby('STORAGE_FULL', 1000) }, 7, { derived: {} }, false, 'native.a');

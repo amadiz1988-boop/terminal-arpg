@@ -14,6 +14,7 @@ import { NATIVE_CAPACITY_BLOCK } from './lib/w1-d7-native-reasons.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_D7_DASH ? resolve(process.env.W1_D7_DASH) : join(root, 'ops/ro-stack/dashboard');
 const read = (file) => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
+const { STANDBY_REASON_TEXT } = await import(pathToFileURL(join(DASH, 'standby-reason-text.mjs')).href); // 單一來源（index.html 在 state-delta.js 之前載入）
 const { createWorldMapTeleportPresentation } = await import(pathToFileURL(join(DASH, 'world-map-teleport-presentation.mjs')).href);
 const teleport = await import(pathToFileURL(join(DASH, 'teleport-reason-messages.mjs')).href);
 const app = read('app.js');
@@ -34,6 +35,7 @@ const submitHandler = seam('submit.onclick = async () => {', '    submit.focus()
 function page(order) {
   const context = vm.createContext({ setTimeout, clearTimeout, AbortController, console, crypto: { randomUUID: () => 'press-1' } });
   context.globalThis = context;
+  context.StandbyReasonText = STANDBY_REASON_TEXT;
   for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), context);
   const media = { play: 0, stop: 0, fallback: 0 }, notices = [], apiCalls = [];
   const nodes = new Map();
