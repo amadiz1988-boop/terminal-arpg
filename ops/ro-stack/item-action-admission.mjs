@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { requestIntent, withRequestIntent } from './command-request-intent.mjs';
 import { ADMISSION_INVALID, NO_STORED_COMMAND, stampAdmission } from './command-admission-mark.mjs';
 import { databaseQueueFull } from './dashboard-query-monitor.mjs';
+import { commandRoutes, commandRoutePatterns } from './command-table.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const stable = value => Array.isArray(value) ? value.map(stable)
@@ -118,21 +119,10 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
   };
 }
 
-// Gameplay commands, including command-producing orchestration routes. Settings,
-// presence, telemetry, media uploads and account lifecycle are not game commands.
-const commandRoutes = new Set([
-  '/api/item-action', '/api/social', '/api/status-point', '/api/skill-point',
-  '/api/skill-automation', '/api/supply-cycle', '/api/grind-target',
-  '/api/world-map-teleport', '/api/saved-town', '/api/job-change', '/api/job-target',
-  '/api/npc-dialog', '/api/character-reset', '/api/automation',
-  '/api/onboarding/resume', '/api/onboarding/advance', '/api/onboarding/graduate',
-  '/api/eden/enroll', '/api/eden/task', '/api/gacha/draw', '/api/gacha/redeem',
-  '/api/quest-runtime/job-commit', '/api/assassin-quest/commit', '/api/assassin-quest/action', '/api/quest-runtime/dispatch',
-]);
+// Gameplay commands, including command-producing orchestration routes. Settings, presence, telemetry, media uploads and
+// account lifecycle are not game commands. The route list is one source: the command table (command-table.mjs, G8L-211 TT-W).
 export function isPlayerCommandRoute(path, method) {
-  return method === 'POST' && (commandRoutes.has(path) ||
-    /^\/api\/ro\/agents\/\d+\/ownership\/commands$/.test(path) ||
-    /^\/api\/quest-runtime\//.test(path));
+  return method === 'POST' && (commandRoutes.has(path) || commandRoutePatterns.some(pattern => pattern.test(path)));
 }
 
 export function hasClientPath(value) {

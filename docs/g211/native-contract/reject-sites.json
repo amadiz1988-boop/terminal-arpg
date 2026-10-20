@@ -1,0 +1,787 @@
+{
+ "_comment": "G8L-211 N3a-Q REJECTED-on-ACCEPTED call sites (CMD_RESULT_CONTRACT v0.4 §3.2, §3.7). rule: R0 = nothing happened; R1:MOVE = only a move (Native knows where); R1:PARTIAL_KNOWN = individually confirmed sub-steps; U = not proven (contract default, listed for follow-up, code unchanged). branches = per-branch rules of one site (rv-n76: the service tick fail_service(failure)); the site rule is the weakest branch. gen-cmd-contract.py --check fails on any added/removed site or branch. pushSites (G8L-211 N-REPOS, rv-n80 M-2): every literal code that can end a waiting map-exit return, which then pushes PHASE arv {cmd:null,src:MAP_EXIT,st:RETURN_BLOCKED,rc}; rule R0 = no teleport, no fee, R1:MOVE = after the return teleport and its fare. pushNotSent = codes found at those calls that never reach that push. --check fails on an added/removed push site.",
+ "sites": [
+  {
+   "key": "src/map/persistent_agent.cpp::restore_service_entry_interrupted::fail_service::SERVICE_ENTRY_RESTART_INTERRUPTED",
+   "rule": "R1:MOVE",
+   "why": "contract §3.7 E2: service_enter has only teleport/walk; a restart never repeats the warp"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::attach::fail_service::SERVICE_RESTART_AMBIGUOUS",
+   "rule": "R1:MOVE",
+   "why": "contract §3.3 Q2 last row / §3.7 E4: only save_point (save point) and transport (paid move) reach it"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_service::fail_service::SERVICE_START_INVALID",
+   "rule": "R0",
+   "why": "activate_service_runtime failed in the admission tick; nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::service_approach_ready::fail_service::SERVICE_TIMEOUT",
+   "rule": "R1:MOVE",
+   "why": "service approach walk only (before the executing boundary, or service_enter walking after its move); no item or Zeny step ran"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::service_approach_ready::fail_service::SERVICE_STUCK",
+   "rule": "R1:MOVE",
+   "why": "service approach walk only (before the executing boundary, or service_enter walking after its move); no item or Zeny step ran"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::service_approach_ready::fail_service::stuck ? \"SERVICE_STUCK\" : \"SERVICE_UNREACHABLE\"",
+   "rule": "R1:MOVE",
+   "why": "service approach walk only (before the executing boundary, or service_enter walking after its move); no item or Zeny step ran"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::fail_service::SERVICE_CHARACTER_DEAD",
+   "rule": "R1:MOVE",
+   "why": "service_enter: only teleport/walk can have happened (§1.3)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::fail_service::SERVICE_ENTRY_COMBAT_RESTRICTED",
+   "rule": "R1:MOVE",
+   "why": "service_enter: only teleport/walk can have happened (§1.3)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::fail_service::SERVICE_ENTRY_NPC_UNAVAILABLE",
+   "rule": "R1:MOVE",
+   "why": "service_enter: only teleport/walk can have happened (§1.3)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::fail_service::SERVICE_ENTRY_ORIGIN_CHANGED",
+   "rule": "R1:MOVE",
+   "why": "service_enter approach check before the boundary; at most a walk"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::fail_service::SERVICE_ENTRY_ARRIVAL_UNCONFIRMED",
+   "rule": "R1:MOVE",
+   "why": "contract §3.7 E3: pc_setpos moved; a map change always sends a full first"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::fail_service::SERVICE_ENTRY_FALLBACK_UNAVAILABLE",
+   "rule": "R1:MOVE",
+   "why": "teleport refused with the position proven unchanged, or not attempted"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::fail_service::SERVICE_ENTRY_STATE_INVALID",
+   "rule": "R1:MOVE",
+   "why": "service_enter: only teleport/walk can have happened (§1.3)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::fail_service::SERVICE_ENTRY_ARRIVAL_UNCONFIRMED#2",
+   "rule": "R1:MOVE",
+   "why": "contract §3.7 E3: pc_setpos moved; a map change always sends a full first"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::auction_stop_clean::fail_service::reason",
+   "rule": "R0",
+   "why": "called only before an op commits (presave/escrow/session/hub checks); any op already CONFIRMED completes the command instead"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_auction::fail_service::AUCTION_PAYLOAD_INVALID",
+   "rule": "R0",
+   "why": "no auction op could be built; nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::restore_auction::fail_service::AUCTION_RESTART_INTERRUPTED",
+   "rule": "R0",
+   "why": "task_phase was never executing: no auction op started before the restart"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::restore_auction::fail_service::AUCTION_RESTART_VOIDED",
+   "rule": "R0",
+   "why": "every op reconciled VOIDED from the durable auction intent state"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::persistent_agent_service_tick::fail_service::SERVICE_CHARACTER_DEAD",
+   "rule": "R1:MOVE",
+   "why": "service approach walk only (before the executing boundary, or service_enter walking after its move); no item or Zeny step ran"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::persistent_agent_service_tick::fail_service::SERVICE_NPC_NOT_FOUND",
+   "rule": "R1:MOVE",
+   "why": "service approach walk only (before the executing boundary, or service_enter walking after its move); no item or Zeny step ran"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::persistent_agent_service_tick::fail_service::runtime.service_walk_started ? \"SERVICE_NPC_DISAPPEARED\" : \"SERVICE_NPC_UNAVAILABLE\"",
+   "rule": "R1:MOVE",
+   "why": "service approach walk only (before the executing boundary, or service_enter walking after its move); no item or Zeny step ran"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::persistent_agent_service_tick::fail_service::failure",
+   "rule": "R1:PARTIAL_KNOWN",
+   "why": "rv-n76 MAJOR-1: registered per branch (branches, checked by --check). service_failure_uncertain turns the post-mutation failures (*_RESULT_UNKNOWN, BUY/SELL_CONFIRMATION_FAILED) UNCERTAIN before this call",
+   "branches": {
+    "BUY_ITEM_NOT_IN_SHOP": {
+     "rule": "R0",
+     "why": "shop buy: price lookup / npc_buysellsel only opens the shop list; npc_buylist validates every line (Zeny, weight, capacity) before it pays or adds (a failure after the mutation is BUY_CONFIRMATION_FAILED / MERCHANT_RESULT_UNKNOWN, UNCERTAIN)"
+    },
+    "BUY_ITEM_OR_CAPACITY_REJECTED": {
+     "rule": "R0",
+     "why": "shop buy: price lookup / npc_buysellsel only opens the shop list; npc_buylist validates every line (Zeny, weight, capacity) before it pays or adds (a failure after the mutation is BUY_CONFIRMATION_FAILED / MERCHANT_RESULT_UNKNOWN, UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_BATCH_INVALID": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_CARD_NOT_OPEN": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_CATALOG_INVALID": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_CATALOG_UNAVAILABLE": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_CROSS_POOL": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_DUPLICATE_SLOT": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_INPUT_BOUND": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_INPUT_COUNT_INVALID": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_INPUT_EQUIPPED": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_INPUT_RENTAL": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_INPUT_UNTRADEABLE": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_POOL_INVALID": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_SCHEMA_UNAVAILABLE": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "CARD_SYNTHESIS_SERVICE_INVALID": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "INSUFFICIENT_ZENY": {
+     "rule": "R0",
+     "why": "shop buy: price lookup / npc_buysellsel only opens the shop list; npc_buylist validates every line (Zeny, weight, capacity) before it pays or adds (a failure after the mutation is BUY_CONFIRMATION_FAILED / MERCHANT_RESULT_UNKNOWN, UNCERTAIN)"
+    },
+    "INVENTORY_CAPACITY_REJECTED": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "INVENTORY_FULL": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "INVENTORY_GENERATION_UNAVAILABLE": {
+     "rule": "R0",
+     "why": "execute_service: read-only check before any mutation (schema / NPC / action / inventory generation)"
+    },
+    "INVENTORY_IDENTITY_MISMATCH": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "INVENTORY_ITEM_MISMATCH": {
+     "rule": "R0",
+     "why": "merchant_sell_identity / pa_card_synthesis::validate: read-only check before any mutation"
+    },
+    "INVENTORY_QUANTITY_INVALID": {
+     "rule": "R0",
+     "why": "merchant_sell_identity / pa_card_synthesis::validate: read-only check before any mutation"
+    },
+    "MERCHANT_SCHEMA_UNAVAILABLE": {
+     "rule": "R0",
+     "why": "execute_service: read-only check before any mutation (schema / NPC / action / inventory generation)"
+    },
+    "MERCHANT_TYPE_UNSUPPORTED": {
+     "rule": "R0",
+     "why": "execute_service: read-only check before any mutation (schema / NPC / action / inventory generation)"
+    },
+    "OVERWEIGHT": {
+     "rule": "R0",
+     "why": "shop buy: price lookup / npc_buysellsel only opens the shop list; npc_buylist validates every line (Zeny, weight, capacity) before it pays or adds (a failure after the mutation is BUY_CONFIRMATION_FAILED / MERCHANT_RESULT_UNKNOWN, UNCERTAIN)"
+    },
+    "REFINE_BLESSING_INVALID": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "REFINE_BLESSING_MISSING": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "REFINE_COMPLETED": {
+     "rule": "R0",
+     "why": "never returned as a failure: clif_refineui_attempt sets it only with a terminal outcome (SUCCESS / FAILURE / DOWNGRADE / BREAK / PRESERVED); execute_service returns attempt.reason only for REJECTED / UNKNOWN"
+    },
+    "REFINE_INSUFFICIENT_ZENY": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "REFINE_ITEM_INVALID": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "REFINE_LEVEL_UNAVAILABLE": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "REFINE_MATERIAL_MISSING": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "REFINE_MATERIAL_OR_OPTION_INVALID": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "REFINE_OPTION_INVALID": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "REFINE_PACKET_VERSION_UNAVAILABLE": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "REFINE_SCHEMA_UNAVAILABLE": {
+     "rule": "R0",
+     "why": "execute_service: read-only check before any mutation (schema / NPC / action / inventory generation)"
+    },
+    "REFINE_SERVICE_INVALID": {
+     "rule": "R0",
+     "why": "execute_service: read-only check before any mutation (schema / NPC / action / inventory generation)"
+    },
+    "REFINE_UNSUPPORTED": {
+     "rule": "R0",
+     "why": "refine: clif_refineui_prepare is read-only and pc_payzeny refusing takes nothing (clif.cpp \"Every ordinary rejection above is read-only\"); any failure after the first mutation is RefineAttemptOutcome::UNKNOWN / REFINE_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "SAVE_POINT_CONFIRMATION_FAILED": {
+     "rule": "R1:MOVE",
+     "why": "contract §3.7 E4 / E5: the script ran; save point changes only the save point, transport's fee pays exactly that move (the position is pushed)"
+    },
+    "SAVE_POINT_SERVICE_REJECTED": {
+     "rule": "R0",
+     "why": "save point / transport: npc_click refused, the service script did not run"
+    },
+    "SELL_ITEM_NOT_FOUND": {
+     "rule": "R0",
+     "why": "shop sell: identity / price / Zeny-cap checks, then npc_selllist validates before it deletes or pays (a failure after the mutation is SELL_CONFIRMATION_FAILED / MERCHANT_RESULT_UNKNOWN, UNCERTAIN)"
+    },
+    "SELL_PRICE_OR_ZENY_CAP_REJECTED": {
+     "rule": "R0",
+     "why": "shop sell: identity / price / Zeny-cap checks, then npc_selllist validates before it deletes or pays (a failure after the mutation is SELL_CONFIRMATION_FAILED / MERCHANT_RESULT_UNKNOWN, UNCERTAIN)"
+    },
+    "SELL_RESTRICTED_OR_INVALID": {
+     "rule": "R0",
+     "why": "shop sell: identity / price / Zeny-cap checks, then npc_selllist validates before it deletes or pays (a failure after the mutation is SELL_CONFIRMATION_FAILED / MERCHANT_RESULT_UNKNOWN, UNCERTAIN)"
+    },
+    "SERVICE_ACTION_INVALID": {
+     "rule": "R0",
+     "why": "execute_service: read-only check before any mutation (schema / NPC / action / inventory generation)"
+    },
+    "SHOP_OPEN_REJECTED": {
+     "rule": "R0",
+     "why": "shop buy: price lookup / npc_buysellsel only opens the shop list; npc_buylist validates every line (Zeny, weight, capacity) before it pays or adds (a failure after the mutation is BUY_CONFIRMATION_FAILED / MERCHANT_RESULT_UNKNOWN, UNCERTAIN)"
+    },
+    "STALE_INVENTORY_GENERATION": {
+     "rule": "R0",
+     "why": "merchant_sell_identity / pa_card_synthesis::validate: read-only check before any mutation"
+    },
+    "STALE_INVENTORY_SLOT": {
+     "rule": "R0",
+     "why": "merchant_sell_identity / pa_card_synthesis::validate: read-only check before any mutation"
+    },
+    "STALE_STORAGE_GENERATION": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "STALE_STORAGE_SLOT": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_ACCOUNT_CONFLICT": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_ADMISSION_REJECTED": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "STORAGE_CONTEXT_INVALID": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_EQUIPPED_ITEM_REJECTED": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_IDENTITY_MISMATCH": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "STORAGE_MENU_MISMATCH": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_MENU_REJECTED": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "STORAGE_NOT_READY": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_NPC_CLICK_REJECTED": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_OPEN_REJECTED": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "STORAGE_OWNER_MISMATCH": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_PROJECTION_UNAVAILABLE": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_SCHEMA_UNAVAILABLE": {
+     "rule": "R0",
+     "why": "storage: storage_request_identity / admission before the claim, or open_kafra_storage before the menu choice (the Kafra fee / ticket is taken only in F_KafStor after \"Use Storage\"); the claim is released (clean_reject)"
+    },
+    "STORAGE_SCRIPT_NOT_READY": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "TRANSPORT_ATTACH_FAILED": {
+     "rule": "R1:MOVE",
+     "why": "contract §3.7 E4 / E5: the script ran; save point changes only the save point, transport's fee pays exactly that move (the position is pushed)"
+    },
+    "TRANSPORT_DESTINATION_REJECTED": {
+     "rule": "R1:MOVE",
+     "why": "contract §3.7 E4 / E5: the script ran; save point changes only the save point, transport's fee pays exactly that move (the position is pushed)"
+    },
+    "TRANSPORT_SERVICE_REJECTED": {
+     "rule": "R0",
+     "why": "save point / transport: npc_click refused, the service script did not run"
+    },
+    "WEIGHT_LIMIT": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    },
+    "ZENY_INSUFFICIENT": {
+     "rule": "R0",
+     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    }
+   }
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::m1_settle_cancelled_farm::persistent_agent_state_cancel_service_command::SERVICE_CANCELLED",
+   "rule": "R1:PARTIAL_KNOWN",
+   "why": "contract §3.7 E1: farm switch; each sub-step (paid travel, storage, sale, purchase) is individually confirmed"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::m1_switch_block::persistent_agent_state_cancel_service_command::projected_reason.c_str()",
+   "rule": "R1:PARTIAL_KNOWN",
+   "why": "contract §3.7 E1: m1 switch block; sub-steps are individually confirmed (m1_supply_authority_facts)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::release::persistent_agent_state_cancel_service_command::OWNERSHIP_RELEASE",
+   "rule": "R1:MOVE",
+   "why": "v0.4.1 §1.1: only when service_interrupt_unknown_reason is nullptr (approach walk, service_enter, a synchronous service between ticks); storage waiting for its save / claim held and auction save / confirmed op close UNKNOWN_CLOSED instead (persistent_agent_state_close_command_unknown)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_start_navigation::persistent_agent_state_cancel_service_command::NAVIGATION_START_CONFIRM_FAILED",
+   "rule": "R1:MOVE",
+   "why": "N3a-Q Q2: navigation start/confirm failed; at most the start of a walk"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::interrupt_hub_activity::persistent_agent_state_cancel_service_command::SERVICE_CANCELLED",
+   "rule": "R1:PARTIAL_KNOWN",
+   "why": "contract §3.7 E1: cancels the m1 farm switch command (confirmed sub-steps only)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_service_enter::persistent_agent_state_cancel_service_command::SERVICE_CANCEL_COMMAND_UPDATE_FAILED",
+   "rule": "R0",
+   "why": "N3a-Q Q2 G7: task_phase just written approach; nothing moved"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_configure_supply_policy::persistent_agent_state_cancel_service_command::SUPPLY_POLICY_PERSIST_FAILED",
+   "rule": "R0",
+   "why": "only the policy write failed; no gameplay effect"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_prepare_farm_switch::persistent_agent_state_cancel_service_command::SUPPLY_INTENT_PERSIST_FAILED",
+   "rule": "R0",
+   "why": "intent persist failed before any travel"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_resume_paid_farm_switch::persistent_agent_state_cancel_service_command::SUPPLY_INTENT_PERSIST_FAILED",
+   "rule": "R0",
+   "why": "intent persist failed before the resumed travel"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::persistent_agent_state_cancel_service_command::SERVICE_CANCELLED",
+   "rule": "R1:MOVE",
+   "why": "v0.4.1 §1.1: as release; the UNKNOWN_CLOSED decision is taken before stop_service_runtime"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::persistent_agent_state_cancel_service_command::SERVICE_EXECUTING_CAS_FAILED",
+   "rule": "R0",
+   "why": "N3a-Q Q2: the non-replay boundary write itself failed (needs approach)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::tick_service_entry::persistent_agent_state_cancel_service_command::SERVICE_ENTRY_CONFIRM_FAILED",
+   "rule": "R1:MOVE",
+   "why": "N3a-Q Q2 / §3.7 E7: service_enter at the NPC, only a move happened"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::reject_lifecycle_invalid::persistent_agent_state_cancel_service_command::reason",
+   "rule": "R1:MOVE",
+   "why": "N3a-Q Q2: durable task_phase approach -> R0 (SERVICE_LIFECYCLE_INVALID); executing service_enter -> R1-MOVE (SERVICE_ENTRY_INTERRUPTED); others left to Q1"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::persistent_agent_service_tick::persistent_agent_state_cancel_service_command::SERVICE_EXECUTING_CAS_FAILED",
+   "rule": "R0",
+   "why": "N3a-Q Q2: the boundary write failed before execute_service"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::persistent_agent_service_tick::persistent_agent_state_cancel_service_command::SERVICE_COMPLETE_CAS_FAILED",
+   "rule": "R1:MOVE",
+   "why": "N3a-Q Q2: save point / transport only (transport fee pays that move)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::quarantine::persistent_agent_state_fail_owned_claim::reason",
+   "rule": "R0",
+   "why": "claim_agent has no gameplay effect; ownership stays QUARANTINED"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_start_farm::reject_command_reason::AUTO_FARM_START_CONFIRM_FAILED",
+   "rule": "R0",
+   "why": "farm runtime activated and stopped in the same tick before any farm tick"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_world_map_teleport::reject_command_reason::SERVICE_CANCEL_COMMAND_UPDATE_FAILED",
+   "rule": "R0",
+   "why": "hub entry interrupt failed before the teleport PREPARE"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::fixture_reload_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_replay_unconfirmed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#2",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#3",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed#2",
+   "rule": "R0",
+   "why": "fixture_learn_skill: pc_skill returned false, which it does only before it changes anything (unknown skill id or level above MAX_SKILL_LEVEL, pc.cpp pc_skill); nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#4",
+   "rule": "R0",
+   "why": "fixture_learn_skill: the pending audit row could not be written, before the player mutation begins and before pc_skill; nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::outcome == AtCommandExecutionResult::PERMISSION_DENIED ? \"atcommand_permission_denied\" : \"atcommand_execution_failed\"",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_economy_test_fixture::reject_command_reason::economy_fixture_authoritative_mutation_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_item501_test_fixture::reject_command_reason::m1_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_item501_test_fixture::reject_command_reason::m1_fixture_quantity_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_pa_autofarm_fixture::reject_command_reason::e.what()",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_refine_full_fixture::reject_command_reason::refine_fixture_authoritative_mutation_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_refine_full_fixture::reject_command_reason::refine_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_refine_test_fixture::reject_command_reason::refine_fixture_authoritative_mutation_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_refine_test_fixture::reject_command_reason::refine_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_prepare_m1_acceptance_fixture::reject_command_reason::m1_fixture_authoritative_grant_failed",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_prepare_m1_acceptance_fixture::reject_command_reason::m1_fixture_audit_unavailable",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command_reason::INVALID_MAP_SWITCH_INTENT",
+   "rule": "R0",
+   "why": "payload validation before this command's admission (row still QUEUED)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command_reason::ALREADY_ON_TARGET_MAP",
+   "rule": "R0",
+   "why": "payload validation before this command's admission (row still QUEUED)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command_reason::std::strcmp(supply_reason, \"SUPPLY_POLICY_UNAVAILABLE\") == 0 ? \"SUPPLY_POLICY_UNAVAILABLE\" : \"SUPPLY_REQUIRED\"",
+   "rule": "R0",
+   "why": "supply preflight before this command's admission (row still QUEUED)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command_reason::INVALID_MAP_SWITCH_INTENT#2",
+   "rule": "R0",
+   "why": "payload validation before this command's admission (row still QUEUED)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_claim::reject_command::why",
+   "rule": "R0",
+   "why": "#73 reject_takeover: complete_claim failed (INVALID_TRANSITION) or request_load refused (OWNERSHIP_CONFLICT); ownership only, no gameplay effect, the initial hunt is dropped with it"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_release::reject_command::PersistentOwnershipResult::INVALID_TRANSITION",
+   "rule": "R0",
+   "why": "release completion failed; ownership only, no gameplay effect"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
+   "rule": "R0",
+   "why": "G8L-211 N-STOPFIRST-a idle Stop: the queued-start supersede transaction rolled back; this Stop and the Start are still QUEUED, nothing ran"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command::PersistentOwnershipResult::INVALID_TRANSITION",
+   "rule": "R0",
+   "why": "admission precheck of this command (row still QUEUED)"
+  },
+  {
+   "key": "src/map/persistent_agent_state.cpp::persistent_agent_state_begin_quarantine_idle_recovery::sql::AUTO_FARM_START_CONFIRM_FAILED",
+   "rule": "R0",
+   "why": "repairs the start_farm row stranded by the AUTO_FARM_START_CONFIRM_FAILED quarantine: the farm was activated and stopped in the same tick before any farm tick, the char is offline with no runtime (R0)"
+  },
+  {
+   "key": "src/map/persistent_agent_state.cpp::persistent_agent_state_begin_quarantine_idle_recovery::sql::quarantine_recovery_cancelled",
+   "rule": "R0",
+   "why": "only QUEUED rows (command_status=QUEUED in the WHERE): never admitted, so no effect on the char (R0)"
+  },
+  {
+   "key": "src/map/persistent_agent_state.cpp::persistent_agent_state_teleport_char_lost::sql::WORLD_MAP_TELEPORT_PREPARE_LOST",
+   "rule": "R0",
+   "why": "char link dropped before PREPARED: no movement, fee or cooldown, only the current point is re-saved; after PREPARED the row stays ACCEPTED as WORLD_MAP_TELEPORT_RESULT_UNKNOWN (R0)"
+  },
+  {
+   "key": "src/map/persistent_agent_state.cpp::supersede_queued_starts::sql::FARM_START_SUPERSEDED_BY_STOP",
+   "rule": "R0",
+   "why": "G8L-211 N-STOPFIRST-a: only start_farm rows still QUEUED (never admitted) are written, in the later Stop's transaction; the Start never ran"
+  },
+  {
+   "key": "src/map/persistent_agent_gacha_draw.inc::gacha_draw_ack::persistent_agent_state_abort_gacha_draw::reason.c_str()",
+   "rule": "R0",
+   "why": "gacha abort CAS: char reported no commit; cancellation wins, late packets cannot pass ACCEPTED (gacha_draw.inc)"
+  },
+  {
+   "key": "src/map/persistent_agent_gacha_draw.inc::tick_gacha_draw_pending::persistent_agent_state_abort_gacha_draw::GACHA_CHAR_TIMEOUT",
+   "rule": "R0",
+   "why": "gacha abort CAS succeeds only while char has not committed; afterwards char cannot save"
+  },
+  {
+   "key": "src/map/persistent_agent_job_change.inc::process_service_job_change::persistent_agent_state_fail_service::failure",
+   "rule": "R0",
+   "why": "job snapshot after == before and not JOB_CHANGE_RESULT_UNKNOWN (otherwise UNCERTAIN + quarantine)"
+  }
+ ],
+ "pushSites": [
+  {
+   "key": "src/map/persistent_agent.cpp::quarantine::farm_arrival_abort::FARM_ARRIVAL_LIFECYCLE_CHANGED",
+   "rule": "R0",
+   "why": "quarantine while waiting: a waiting map-exit return ends before its teleport (the teleport and its fare run in the same return-timer call as farm_arrival_start): no move, no fee"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_arrival_start::farm_arrival_end::FARM_ARRIVAL_LIFECYCLE_CHANGED",
+   "rule": "R1:MOVE",
+   "why": "a MAP_EXIT return: farm_arrival_start runs right after the return teleport and its fare; the character stays standby on its farm map (TELEPORT / CLAIM arrivals report the same code in arv with their cmd)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_arrival_start::farm_arrival_end::FARM_ARRIVAL_EXPIRED",
+   "rule": "R1:MOVE",
+   "why": "a MAP_EXIT return: farm_arrival_start runs right after the return teleport and its fare; the character stays standby on its farm map (TELEPORT / CLAIM arrivals report the same code in arv with their cmd)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_arrival_start::farm_arrival_end::FARM_ARRIVAL_LIFECYCLE_CHANGED#2",
+   "rule": "R1:MOVE",
+   "why": "a MAP_EXIT return: farm_arrival_start runs right after the return teleport and its fare; the character stays standby on its farm map (TELEPORT / CLAIM arrivals report the same code in arv with their cmd)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_arrival_start::farm_arrival_end::ACCOUNT_AUTOMATION_LIMIT",
+   "rule": "R1:MOVE",
+   "why": "a MAP_EXIT return: farm_arrival_start runs right after the return teleport and its fare; the character stays standby on its farm map (TELEPORT / CLAIM arrivals report the same code in arv with their cmd)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_arrival_start::farm_arrival_end::FARM_INTENT_INVALID",
+   "rule": "R1:MOVE",
+   "why": "a MAP_EXIT return: farm_arrival_start runs right after the return teleport and its fare; the character stays standby on its farm map (TELEPORT / CLAIM arrivals report the same code in arv with their cmd)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_arrival_start::farm_arrival_end::FARM_ARRIVAL_STATE_CONFIRM_FAILED",
+   "rule": "R1:MOVE",
+   "why": "a MAP_EXIT return: farm_arrival_start runs right after the return teleport and its fare; the character stays standby on its farm map (TELEPORT / CLAIM arrivals report the same code in arv with their cmd); the state CAS lost"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_arrival_start::farm_arrival_end::FARM_ARRIVAL_ACTIVATION_FAILED",
+   "rule": "R1:MOVE",
+   "why": "a MAP_EXIT return: farm_arrival_start runs right after the return teleport and its fare; the character stays standby on its farm map (TELEPORT / CLAIM arrivals report the same code in arv with their cmd); defer_farm compensates the AUTO_FARM write"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_arrival_expiry_timer::farm_arrival_end::FARM_ARRIVAL_EXPIRED",
+   "rule": "R0",
+   "why": "the 90 s intent ended while waiting: a waiting map-exit return ends before its teleport (the teleport and its fare run in the same return-timer call as farm_arrival_start): no move, no fee"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_ARRIVAL_LIFECYCLE_CHANGED",
+   "rule": "R0",
+   "why": "dead / not standby / busy at the check, before the teleport"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_RETURN_MOVED",
+   "rule": "R0",
+   "why": "moved to another map since the exit (that move stands), before the teleport"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::ACCOUNT_AUTOMATION_LIMIT",
+   "rule": "R0",
+   "why": "checked before the paid teleport"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_INTENT_INVALID",
+   "rule": "R0",
+   "why": "checked before the paid teleport"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_RETURN_CLOCK_UNAVAILABLE",
+   "rule": "R0",
+   "why": "checked before the paid teleport"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_RETURN_DESTINATION_UNAVAILABLE",
+   "rule": "R0",
+   "why": "checked before the paid teleport"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_RETURN_FUNDS_BLOCKED",
+   "rule": "R0",
+   "why": "checked before the paid teleport"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_RETURN_SAFE_LANDING_UNAVAILABLE",
+   "rule": "R0",
+   "why": "checked before the paid teleport"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_RETURN_TELEPORT_REJECTED",
+   "rule": "R0",
+   "why": "pc_setpos refused or landed elsewhere: put back where it stood, no fee, no cooldown"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_RETURN_COOLDOWN_STORAGE_UNAVAILABLE",
+   "rule": "R0",
+   "why": "the cooldown write failed after the move: put back where it stood, no fee"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_return_teleport::return::FARM_RETURN_FUNDS_BLOCKED#2",
+   "rule": "R0",
+   "why": "pc_payzeny failed after the move: cooldown restored and put back where it stood, no fee"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_map_exit::farm_return_blocked::FARM_RETURN_LIMIT",
+   "rule": "R0",
+   "why": "the 4th exit in 10 minutes: no return is armed (standby as before N-REPOS)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::release::farm_arrival_abort::FARM_ARRIVAL_LIFECYCLE_CHANGED",
+   "rule": "R0",
+   "why": "release while waiting: a waiting map-exit return ends before its teleport (the teleport and its fare run in the same return-timer call as farm_arrival_start): no move, no fee"
+  }
+ ],
+ "pushNotSent": [
+  {
+   "code": "FARM_ARRIVAL_SUPERSEDED",
+   "why": "the player chose something else (an admitted command, stop, service_enter, a new farm target): no block, no arv; map log only"
+  },
+  {
+   "code": "INITIAL_HUNT_RULES_INVALID",
+   "why": "CLAIM arrivals only (a new character): arv carries the claim command"
+  },
+  {
+   "code": "INITIAL_HUNT_OFF_TARGET",
+   "why": "CLAIM arrivals only (a new character): arv carries the claim command"
+  },
+  {
+   "code": "INITIAL_HUNT_SUPPLY_REQUIRED",
+   "why": "CLAIM arrivals only (a new character): arv carries the claim command"
+  },
+  {
+   "code": "WORLD_MAP_TELEPORT_PREPARE_REFUSED",
+   "why": "TELEPORT arrivals only (aborted when the refused PREPARE is the intent command)"
+  }
+ ]
+}
