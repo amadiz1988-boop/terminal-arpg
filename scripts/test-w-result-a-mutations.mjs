@@ -20,7 +20,7 @@ const MUTANTS = [
   ['K1: the first terminal no longer wins', 'state-delta.js', K1, 'if (prior && rankOf(prior) === 2) { // K1', 'if (false) { // K1'],
   ['K1: stage is not part of the dedupe key', 'state-delta.js', K1, '(rankOf(command) === 2 || (prior.stage ?? null) === (command.stage ?? null))) {', 'true) {'],
   ['K1: a dropped terminal is not counted', 'state-delta.js', K1, 'conflictCount += 1; conflictLog.push(entry);', 'conflictLog.push(entry);'],
-  ['K1: onConflict is never called', 'state-delta.js', K1, '          onConflict?.(entry);\n', ''],
+  ['K1: onConflict is never called', 'state-delta.js', K1, '          conflictListener?.(entry);\n', ''],
   ['K1: the conflict log is unbounded', 'state-delta.js', K1, 'if (conflictLog.length > CONFLICT_LOG_MAX) conflictLog.shift();', ''],
   ['K2: a 202 accept confirms the stat intent', 'app.js', K2, "intent.confirmed = intent.confirmed || result?.command?.status === 'CONFIRMED' || Boolean(result?.character);",
     "intent.confirmed = intent.confirmed || result?.command?.status === 'CONFIRMED' || Boolean(result?.character) || Boolean(result?.accepted && !result?.command);"],

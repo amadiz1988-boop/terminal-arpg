@@ -16,7 +16,8 @@ const id = '123e4567-e89b-42d3-a456-426614174000';
 const row = (status, reasonCode = null, extra = {}) => ({ command: { commandId: id, charId: 7, action: 'world_map_teleport', status, reasonCode, ...extra } });
 const run = (rows, options = {}) => {
   const conflicts = [], seen = [];
-  const bus = StateDelta.createCommandBus({ onConflict: (c) => conflicts.push(c), ...options });
+  const bus = StateDelta.createCommandBus(options);
+  bus.onConflict((c) => conflicts.push(c));
   void bus.wait(id, { timeoutMs: null, until: () => false, onUpdate: (c) => seen.push(`${c.status}/${c.reasonCode ?? ''}/${c.stage ?? ''}`) });
   const results = rows.map((r) => bus.deliver(r));
   return { bus, conflicts, seen, results };
@@ -78,7 +79,7 @@ test('K1: a row for another character (not the observed one) is not a conflict w
   assert.equal(bus.latest(id).status, 'CONFIRMED');
 });
 
-test('K1: the conflict log is bounded (newest kept, oldest dropped) and onConflict is optional', () => {
+test('K1: the conflict log is bounded (newest kept, oldest dropped) and the onConflict listener is optional', () => {
   const bus = StateDelta.createCommandBus();
   for (let i = 0; i < 300; i += 1) {
     const cid = `${String(i).padStart(8, '0')}-e89b-42d3-a456-426614174000`;
