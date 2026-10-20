@@ -1,3 +1,7 @@
+## 2026-10-20 21:06 (UTC+8) G8L-211 DEPLOY RESULT 正式機 N1 Native PASS
+
+部署 ID G8L211-native-n1-f4b6960-20261020-2017。map-server.exe 換成 Native main f4b69608（PR #92；自建 Release x64，SHA256 acd3d52c…28f3，SVN git_f4b69608…_dirty0_20261020T122113Z）；conf／char／login 不變。restart-map PASS：map PID 33964→49260，離線 9.42 s，item_db 29419＝29419。gate：SVN f4b69608、NPC 20201／Warps 422、connected to char、66 actions、BOOT_COMMANDS_CLOSED 0／0、AUTH_REJECTED 0、QUARANTINED 0、FAULT 變數 0。真 Native 重連：頁面不關，ready 後 10.1 s 回 full、鎖 0；強制重連 194 ms。measure 換後 10/10×2（1280 p95 62.5／34.5、390 19.5／54 ms；換前 31.5／40.5）。smoke（150111）：買補給來回 PASS（世界樹→買→回圖、掛機中 1.9 s）；存倉段無法驗——所有 is_test 角色沒學基本技能（原廠規則不能開倉庫），調低門檻後是世界樹待機 NOTHING_STORABLE；D7 Native 端符合（待機＋INVENTORY_FULL_NO_STORAGE），現行 Web 待機中按世界地圖狩獵回 WORLD_MAP_BUSY、無提示文字（待 W1），開始掛機可出發；設定全部還原。開機時 5 個過重 is_test 角色依 D7=D 轉世界樹待機（真人 0）。10 分鐘觀察 map log／Dashboard err 0 新例外。沒有回退。QUIET-WINDOW 未刪（中控做）。
+
 ## 2026-10-20 20:17:21 (UTC+8) G8L-211 DEPLOY START 正式機 N1 Native map（main f4b69608，PR #92）
 
 部署 ID G8L211-native-n1-f4b6960-20261020-2017。換 map-server.exe（f4b69608：拿掉補給開關相容版＋D7=D 世界樹待機＋仍滿立刻拒絕＋放行後 phase 正確、0% 藥水不存倉）；conf／db／npc 0 變動；char、login 不換。依 D12（一般程式修正不預演）：審查 PASS（N1 review、合併窄審 review2）、隔離 runtime 量測與 smoke 通過、合併前乾淨 worktree 本機 CI 綠。必過驗收：map gate（SVN、item_db 29419、NPC 20201／Warps 422）、真 Native 重連、g211-measure 雙向（換前／換後）、smoke（is_test：一趟補給循環回世界樹存倉→回圖、phase 正常）。回退 restart-map .bak。W1（PR #294）在本項 RESULT 後才上。執行者 model=claude-opus-5-5 effort=high。
