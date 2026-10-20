@@ -13,6 +13,7 @@ import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 const deltaContext = { setTimeout, clearTimeout };
 deltaContext.globalThis = deltaContext;
 vm.runInNewContext(readFileSync(new URL(process.env.G211_STATE_DELTA ?? '../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), deltaContext);
+vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta-view.js', import.meta.url), 'utf8'), deltaContext);
 const sse = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
 const { StateSseBroker } = sse;
 

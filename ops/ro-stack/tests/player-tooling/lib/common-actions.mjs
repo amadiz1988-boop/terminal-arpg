@@ -67,10 +67,11 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
   const screenDeclarations = [...stateDeclarations, 'ObservationInterest', 'currentWebInterest', 'refresh', 'refreshOnce',
     'applyStateBody', 'taskInProgress', 'duration', 'optimisticItemActions', 'setInventory'];
   // G8L-211: waitForState is gone; the one-shot authoritative read is refreshOnce(full). Its request arguments come from the
-  // current source (`full`, `interest`, `latencyTrace` are the caller's locals, bound here) and its response goes through the
+  // current source (`full`, `interest`, `latencyTrace`, `entry` are the caller's locals, bound here; entry=false: not the
+  // P-INVHYDRATE entry hydrate) and its response goes through the
   // real applyStateBody, so every screen projection below runs the client's own merge and render path.
   const fullStateRequest = (action, name, { extra = {}, real = [], selectors = {}, checks = [], declarations = [] } = {}) => {
-    const bindings = { ...stateScreenBindings({ real }), full: true, interest: 'INVENTORY_PAGE', latencyTrace: null };
+    const bindings = { ...stateScreenBindings({ real }), full: true, interest: 'INVENTORY_PAGE', latencyTrace: null, entry: false };
     Object.assign(bindings.selectors, selectors);
     return { actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name, bindings,
       declarations: [...screenDeclarations, ...declarations],
@@ -152,7 +153,9 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       const mapId = action.endpoint === '/api/grind-target' ? 'prt_fild08' : 'prontera';
       const requestId = stateBindings().fixedReturns['crypto.randomUUID'];
       const definition = mutation(action, action.endpoint === '/api/grind-target' ? '小地圖選擇掛機目的地' : '世界地圖移動到城鎮',
-        { mapId, requestId, commandId: requestId }, { mapId }, { character: { ...stateAfter().character, map: mapId }, derived: {
+        { mapId, requestId, commandId: requestId },
+        // W2-B: the travel handlers pass their command scope and abort signal into api() and build the body from a local commandId.
+        { mapId, commandId: requestId, scope: { isCurrent: () => true }, travelSignal: undefined }, { character: { ...stateAfter().character, map: mapId }, derived: {
           ...stateAfter().derived, playerMap: mapId, playerX: 12, playerY: 34, domainRevisions: { inventory: 11, position: 11 } } });
       definition.stateChecks.push({ expression: 'lastState.character.map', equals: mapId });
       definitions.push(definition);
@@ -163,9 +166,11 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       definition.expectedRequest.url = '/api/ro/agents/1/ownership/commands';
       definitions.push(definition);
     }
-    if (action.owner === 'postAutomation') for (const operation of ['start', 'stop'])
+    // W2-B: the start/stop request moved from postAutomation() into act(), which builds commandId and the command scope itself.
+    if (action.endpoint === '/api/automation') for (const operation of ['start', 'stop'])
       definitions.push(mutation(action, `自動操作 ${operation}`, { action: operation, commandId: stateBindings().fixedReturns['crypto.randomUUID'] },
-        { action: operation, latencyTrace: null }));
+        { action: operation, commandId: stateBindings().fixedReturns['crypto.randomUUID'], commandScope: { signal: undefined },
+          current: () => true, latencyTrace: null }));
     if (action.endpoint === '/api/social' && action.argumentSource?.join('').includes("action: 'chat'")) {
       const d = mutation(action, '隊伍頻道聊天訊號及讀回',
         { action: 'chat', channel: 'party', message: 'fixture', commandId: '12345678-1234-4123-8123-123456789012' },
@@ -178,7 +183,9 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
       definitions.push({ actionId: action.id, sourceHash: action.sourceHash, status: 'READY', name: '世界地圖傳送抵達權威讀回',
         executeExpression: "waitForWorldMapAuthority(({ player }) => player.currentMap === 'prontera')",
         declarations: ['waitForWorldMapAuthority', 'pushedPlayerView'],
+        // W2-B: the wait takes its command scope from appCommandScope() and reads the export through http-read.mjs (imported by the harness).
         bindings: { worldMapTravelLifetime: { signal: { addEventListener() {}, removeEventListener() {}, throwIfAborted() {} } }, pushedStateWaiters: new Set(),
+          appCommandScope: () => ({ isCurrent: () => true }),
           lastState: { character: { charId: 1, map: 'prontera' }, derived: { map: 'prontera', runtimePhase: 'IDLE' } },
           farmMapAvailabilityData: null, farmMapAvailabilityLoadedAt: 0 },
         expectedRequest: { url: '/api/farm-map-availability', method: 'GET', body: null }, expectedResponse: response,

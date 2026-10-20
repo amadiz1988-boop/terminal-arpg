@@ -2,7 +2,7 @@
 // eligibility and the job change itself come from Native receipts and readback.
 import {registerServiceEntry} from './service-entry.mjs';
 import {serviceRequest} from './service-entry-session.mjs';
-import {JobChangeSession} from './job-change-session.mjs?v=g108-v2';
+import {JobChangeSession} from './job-change-session.mjs?v=g108-v3';
 import {create, openSurface, closeSurface, roWindow} from './krm-frozen-shared.mjs';
 import {valkyrieStage} from './valkyrie-film.mjs';
 
@@ -94,10 +94,12 @@ export function jobChangeSurface(snapshot, session) {
       body.replaceChildren(create('p', 'job-change-success', `轉職成功：${jobName(detail.receipt.resultingJobId)}`)); footer.hidden = true;
       notice.textContent = '伺服器已確認轉職，角色職業已核對。'; return;
     }
-    if (state === 'SUBMITTING' || state === 'PENDING_VERIFICATION') {
-      confirm.disabled = true; notice.textContent = state === 'SUBMITTING' ? '正在送出轉職' : '等待伺服器確認轉職結果；不會重複送出。';
+    if (state === 'SUBMITTING' || state === 'PENDING_VERIFICATION' || state === 'CHECKING') {
+      confirm.disabled = true; notice.textContent = state === 'SUBMITTING' ? '正在送出轉職' : state === 'CHECKING' ? '結果確認中'
+        : '等待伺服器確認轉職結果；不會重複送出。';
       body.querySelectorAll('button').forEach(b => { b.disabled = true; }); return;
     }
+    if (state === 'CLOSED') { notice.textContent = String(detail || ''); chosen = null; paintChoices(); return; }
     if (state === 'REJECTED') { notice.textContent = `轉職未完成：${reasonText(detail?.reasonCode ?? detail?.reason)}`; chosen = null; paintChoices(); return; }
     paintChoices();
   };
@@ -112,7 +114,7 @@ export function mountJobChange({storage = globalThis.localStorage} = {}) {
     if (state === 'CONFIRMED' && detail.freshTransition)
       document.dispatchEvent(new CustomEvent('ro-job-change-readback', {detail}));
   }});
-  registerServiceEntry('JOB_CHANGE', {preview:true,close: () => { scene?.dispose(); closeSurface(); }, mount: ({host, snapshot, isCurrent,pending=false}) => {
+  registerServiceEntry('JOB_CHANGE', {preview:true,close: () => { session.detach(); scene?.dispose(); closeSurface(); scene = null; }, mount: ({host, snapshot, isCurrent,pending=false}) => {
     if (!isCurrent()) return;
     scene = jobChangeSurface(snapshot, session); openSurface(scene, host);
     // A persisted intent (reload, lost response) is re-read by its original command id only.

@@ -2,9 +2,11 @@
 // Native owns identity, Zeny, items, capacity, legality and every result. This module
 // shapes the player's intent, re-checks it against fresh authority and verifies the
 // receipt plus authoritative readback. It never computes a price or a result.
-import {commandResults, waitForCommand} from '../command-wait.mjs';
+import {commandResults, followCommand, commandOutcome} from '../command-wait.mjs';
+import {COMMAND_OUTCOME_TEXT} from '../command-outcome.mjs';
 import {uuid, version} from '../refine-contract.mjs';
 import {stateFetch} from '../state-write.mjs';
+import {readResponseJson} from '../http-read.mjs';
 const int = (x, min = 0) => Number.isSafeInteger(x) && x >= min;
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
   ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
@@ -99,6 +101,17 @@ export function readbackReady(handler, service, snapshot, receipt, pending) {
 }
 
 async function request(path, options) {
+  // Only one-shot reads have a deadline; preserve the existing POST transport below.
+  if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
+    try {
+      const {response, data} = await readResponseJson(stateFetch, path, {credentials: 'same-origin', cache: 'no-store', ...options});
+      if (!response.ok) throw Object.assign(Error(data.error || `HTTP ${response.status}`), {status: response.status});
+      return data;
+    } catch (error) {
+      if (error.code === 'READ_TIMEOUT') error.message = '讀取逾時，請手動重新讀取';
+      throw error;
+    }
+  }
   const response = await stateFetch(path, {credentials: 'same-origin', cache: 'no-store', ...options});
   const body = await response.json();
   if (!response.ok) throw Object.assign(Error(body.error || `HTTP ${response.status}`), {status: response.status});
@@ -114,9 +127,11 @@ export class WorldTreeServiceController {
     newId = () => crypto.randomUUID(), update = () => {}, now = () => Date.now()}) {
     Object.assign(this, {service, handler, request: send, storage, newId, update, now,
       state: 'IDLE', detail: null, snapshot: null, pending: null, selection: null, result: null, busy: false, checking: false});
+    this.generation = 0; this.waitAbort = new AbortController();
   }
   get path() { return `/api/${this.service.kind.toLowerCase()}`; }
   key(kind, charId) { return `world-tree-${kind}-${this.service.serviceId}-${charId}`; }
+  detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
   pendingVerification(detail, mutationUnknown = false) {
     if (this.pending && !this.pending.invalid) {
@@ -126,10 +141,12 @@ export class WorldTreeServiceController {
     }
     this.emit('PENDING_VERIFICATION', detail);
   }
-  async read() { const s = await this.request(this.path); this.snapshot = s; this.loadedAt = this.now(); return s; }
+  async read() { const generation = this.generation, s = await this.request(this.path, {signal: this.waitAbort.signal}); if (generation !== this.generation) return s; this.snapshot = s; this.loadedAt = this.now(); return s; }
   async resume() {
     if (this.busy || this.checking) return;
-    await this.read();
+    const generation = this.generation;
+    await this.read(); if (generation !== this.generation) return;
+    this.pending = null; this.result = null;
     const charId = this.snapshot.charId, raw = this.storage.getItem(this.key('pending', charId));
     if (raw) {
       try {
@@ -156,10 +173,10 @@ export class WorldTreeServiceController {
   async submit() {
     if (this.busy || this.pending || !this.selection) return false;
     this.busy = true;
-    const intent = this.selection;
+    const intent = this.selection, generation = this.generation, current = () => generation === this.generation;
     try {
       if (this.now() - this.loadedAt >= this.snapshot.expiresInMs) throw Error('SERVICE_SELECTION_STALE');
-      await this.read();
+      await this.read(); if (!current()) return false;
       const keys = this.handler.HANDLER.selectionKeys;
       const fresh = servicePayload(this.snapshot, this.handler, this.service,
         Object.fromEntries(keys.map(k => [k, intent[k]])), intent.commandId);
@@ -169,16 +186,19 @@ export class WorldTreeServiceController {
       this.pending = {...intent, charId: this.snapshot.charId, accountId: this.snapshot.accountId};
       this.storage.setItem(this.key('pending', this.pending.charId), JSON.stringify(this.pending));
       this.emit('SUBMITTING');
+      let posted;
       try {
-        await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`, {
+        posted = await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`, {
           method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent)});
-      } catch (error) { this.pendingVerification(error.message); return true; }
-      await this.checkResult(); return true;
+      } catch (error) { if (current()) this.pendingVerification(error.message); return true; }
+      if (!current()) return true;
+      await this.checkResult(posted?.command); return true;
     } catch (error) {
+      if (!current()) return false;
       if (this.pending) this.pendingVerification(error.message);
       else { this.selection = null; this.emit('REJECTED', error.message); }
       return false;
-    } finally { this.busy = false; this.emit(this.state, this.detail); }
+    } finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
   }
   finish(state, detail) {
     const charId = this.pending.charId;
@@ -191,17 +211,32 @@ export class WorldTreeServiceController {
     if (!this.result || !this.snapshot) return;
     this.storage.removeItem(this.key('result', this.snapshot.charId)); this.result = null; this.emit('IDLE');
   }
-  async checkResult() {
+  // G8L-211 W2-B: the POST response (C12) or one explicit read, then pushed rows until settled; classified by commandOutcome.
+  async checkResult(first = null) {
     if (!this.pending || this.pending.invalid || this.checking) return;
     this.checking = true;
+    const generation = this.generation, current = () => generation === this.generation;
     try {
       const p = this.pending, action = this.handler.HANDLER.action;
       {
-        let {command: c} = await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`);
-        if (['QUEUED','ACCEPTED'].includes(c?.status)) c = await waitForCommand(commandResults(), p.commandId) ?? c;
+        let last = null;
+        await followCommand({first, results: commandResults(), commandId: p.commandId, timeoutMs: 30_000, signal: this.waitAbort.signal, isCurrent: current,
+          onDeadline: () => this.emit('CHECKING'), // W2 fix4: 結果確認中, the pushed result is still awaited
+          read: async () => (await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`, {signal: this.waitAbort.signal})).command,
+          decide: c => {
+            last = c;
+            if (c?.commandId !== p.commandId || c.action !== action) return 'stop';
+            const outcome = commandOutcome(c);
+            if (outcome === 'UNCERTAIN') { this.pendingVerification('SERVICE_RESULT_UNKNOWN'); return 'wait'; }
+            return outcome === 'PENDING' ? 'wait' : 'stop';
+          }});
+        if (!current()) return;
+        const c = last;
         if (c?.commandId !== p.commandId || c.action !== action) { this.pendingVerification('RECEIPT_IDENTITY_MISMATCH'); return; }
-        if (c.reasonCode === 'SERVICE_RESULT_UNKNOWN' || /_RESULT_UNKNOWN$/.test(c.reasonCode ?? '')) { this.pendingVerification('SERVICE_RESULT_UNKNOWN', true); return; }
-        if (c.status === 'REJECTED') {
+        const outcome = commandOutcome(c);
+        if (outcome === 'UNKNOWN_CLOSED') { this.finish('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return; }
+        if (outcome === 'UNCERTAIN') { this.pendingVerification('SERVICE_RESULT_UNKNOWN', true); return; }
+        if (c.status === 'REJECTED' || outcome === 'REJECTED') {
           if (p.mutationUnknown) this.pendingVerification('SERVICE_RESULT_UNKNOWN');
           else this.finish('REJECTED', c.reasonCode);
           return;
@@ -210,7 +245,7 @@ export class WorldTreeServiceController {
           if (!receiptMatches(this.handler, this.service, c.receipt, p) || c.resultingRevision !== c.receipt.resultingRevision) {
             this.pendingVerification('RECEIPT_NOT_VERIFIABLE', true); return;
           }
-          await this.read();
+          await this.read(); if (!current()) return;
           if (readbackReady(this.handler, this.service, this.snapshot, c.receipt, p)) { this.finish('CONFIRMED', c.receipt); return; }
           this.pendingVerification('READBACK_PENDING', true);
         } else if (['QUEUED', 'ACCEPTED'].includes(c.status)) {
@@ -219,7 +254,7 @@ export class WorldTreeServiceController {
         } else { this.pendingVerification('STATUS_UNKNOWN'); return; }
       }
       this.pendingVerification('CHECK_AGAIN');
-    } catch (error) { this.pendingVerification(error.message); }
-    finally { this.checking = false; this.emit(this.state, this.detail); }
+    } catch (error) { if (current()) this.pendingVerification(error.message); }
+    finally { if (current()) { this.checking = false; this.emit(this.state, this.detail); } }
   }
 }

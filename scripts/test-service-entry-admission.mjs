@@ -18,6 +18,8 @@ import { isGachaAction } from '../ops/ro-stack/gacha-transaction.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
+import { createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
@@ -31,6 +33,7 @@ const extracted = [
   between('class HttpError extends Error {', '\nconst serviceEntryAdmission'),
   between('function parseOwnershipCommandRow(', '\nasync function getOwnershipStatusOrNull('),
   between('async function queueServiceEntryCommand(', '\n// P2I canonical job-commit'),
+  between('const PLAYER_REFUSAL_CODES', '// END PLAYER_REFUSAL_CODES'),
   between('function publicErrorMessage(', '\nconst requestBodyCache'),
   'const requestBodyCache = new WeakMap();',
   between('function requestBody(', '\n}') + '\n}',
@@ -55,7 +58,7 @@ function database() {
     if (db.fail?.(query)) throw Error('fixture_transport_failure');
     const charId = Number(query.match(/(?:c\.)?char_id=(\d+)/)?.[1]);
     const accountId = Number(query.match(/(?:s\.)?account_id=(\d+)/)?.[1]);
-    const commandId = query.match(/(?:c\.)?command_id='([^']+)'/)?.[1];
+    const commandId = query.match(/(?:c\.)?command_id(?:='| IN \(')([^']+)'/)?.[1]; // G8L-211 W2-A view: command_id IN ('<id>')
     const row = db.rows.get(commandId);
     const owned = row && row.charId === charId && db.owners.get(charId)?.accountId === accountId;
     if (query.startsWith('SELECT c.payload_hash')) return owned ? row.hash : '';
@@ -82,18 +85,26 @@ function database() {
       return latest + ENTRY_COOLDOWN_MS > db.time ? String(Math.ceil((latest + ENTRY_COOLDOWN_MS - db.time) / 1000)) : '';
     }
     if (query.startsWith('INSERT IGNORE INTO persistent_agent_command')) {
-      assert.match(query, /'QUEUED',CURRENT_TIMESTAMP\(3\)\);$/);
+      assert.match(query, /'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/);
       const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
       assert.ok(m, query);
       if (!db.rows.has(m[1])) {
         db.inserts++;
         db.rows.set(m[1], { commandId: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]),
           hash: m[5], revision: Number(m[6]), status: 'QUEUED', requestedAt: db.time });
+        return '1';
       }
-      return '';
+      return '0';
     }
+    // The private admission view carries payload_hash and the owning account; it is keyed by the global UUID.
+    if (query.startsWith('SELECT c.command_id,c.char_id') && query.includes('c.payload_hash,s.account_id'))
+      return row ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '',
+        query.includes('HEX(COALESCE(CASE') && row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '',
+        row.hash, db.owners.get(row.charId)?.accountId].join('\t') : '';
     if (query.startsWith('SELECT c.command_id,c.char_id'))
-      return owned ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '', ''].join('\t') : '';
+      return owned ? [row.commandId, row.charId, row.action, row.revision, row.status, '', row.resultingRevision ?? '', '',
+        // G8L-211 W2-A command view: the same SELECT carries the receipt hex (9th column).
+        query.includes('HEX(COALESCE(CASE') && row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : ''].join('\t') : '';
     if (query.startsWith('SELECT HEX(')) return owned && row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '';
     if (query.startsWith('SELECT payload_hash')) return row?.hash ?? '';
     throw Error(`Unexpected SQL: ${query}`);
@@ -112,6 +123,7 @@ function dashboard(db = database(), limits = {}) {
   const errors = [];
   const ctx = {
     Error, Number, Buffer, URL, httpErrorStatus, codedErrorBody, handleCrSupplyConfigTest: async () => false, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
+    activeRequestIntent,
     createServiceEntryAdmission: options => createServiceEntryAdmission({ ...options, now: () => db.time, ...limits }),
     AUCTION_ACTIONS, serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
@@ -144,6 +156,7 @@ function dashboard(db = database(), limits = {}) {
       return response;
     },
   };
+  ctx.commandResultPush = createCommandResultPush({ sql: db.sql, broker: ctx.stateSseBroker });
   const api = runInNewContext(`${extracted}\nconst serviceEntryAdmission = createServiceEntryAdmission({HttpError});
     const submitPlayerCommand = createItemActionAdmission({ HttpError, now: playerCommandNow });
     const playerCommandCap = createPlayerCommandCap({ consume: (store, key, windowMs, maximum) => consumeRateLimit(store, key, windowMs, maximum, playerCommandNow()), HttpError, log });

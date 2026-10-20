@@ -106,4 +106,5 @@ jobs:
           node --test scripts/test-g273-status-authority.mjs &&
           node scripts/test-hunt-live-weight-projection.mjs &&
           node scripts/test-hunt-live-weight-projection.mjs --ammo &&
-          node scripts/test-g108-direct-autofarm.mjs
+          node scripts/test-g108-direct-autofarm.mjs &&
+          node scripts/test-teleport-reason-messages.mjs

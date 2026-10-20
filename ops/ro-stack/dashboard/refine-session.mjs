@@ -1,26 +1,49 @@
 import {refinePayload,refineSelectionContext,receiptMatches,refineReadbackReady,uuid} from './refine-contract.mjs';
-import {followCommand,readbackAfterConfirm,commandResults} from './command-wait.mjs';
+import {followCommand,readbackAfterConfirm,commandResults,commandOutcome} from './command-wait.mjs';
+import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
+import {readResponseJson, requestResponseJson} from './http-read.mjs';
+import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
+// Capture the parent's writer independently of the HTTP helper's shorter lifetime.
+function captureOwner() {
+  const writer = globalThis.stateWriter, token = writer?.token();
+  return () => globalThis.stateWriter === writer && writer?.token() === token && writer?.isCurrent?.() !== false;
+}
 const key=id=>`refine-pending-${id}`;
-async function request(path,options) {
-  const response=await stateFetch(path,{credentials:'same-origin',cache:'no-store',...options});
-  const body=await response.json();
-  if(!response.ok) throw Object.assign(Error(body.error||`HTTP ${response.status}`),{status:response.status});
+async function request(path,{commandPost = false, ...options} = {}) {
+  // Reads/ordinary writes stay one-shot; only command acceptance opts into bounded same-ID resends.
+  if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
+    try {
+      const {response, data} = await readResponseJson(stateFetch, path, {credentials: 'same-origin', cache: 'no-store', ...options});
+      if (!response.ok) throw Object.assign(Error(data.error || `HTTP ${response.status}`), {status: response.status});
+      return data;
+    } catch (error) {
+      if (error.code === 'READ_TIMEOUT') error.message = '讀取逾時，請手動重新讀取';
+      throw error;
+    }
+  }
+  const {response,data:body,acceptanceUnknown}=await (commandPost ? requestCommandResponseJson : requestResponseJson)(stateFetch,path,{credentials:'same-origin',cache:'no-store',...options});
+  if(!response.ok) throw Object.assign(Error(body.error||`HTTP ${response.status}`),{status:response.status,code:body.code??body.error,data:body,acceptanceUnknown});
   return body;
 }
 export class RefineController {
   constructor({request:send=request,storage=localStorage,results=commandResults(),newId=()=>crypto.randomUUID(),update=()=>{},now=()=>Date.now()}={}) {
     Object.assign(this,{request:send,storage,results,newId,update,now,state:'IDLE',snapshot:null,pending:null,busy:false,checking:false,selection:null});
+    this.generation = 0; this.waitAbort = new AbortController();
   }
+  detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; }
   emit(state,detail=null) { this.state=state;this.detail=detail;this.update(state,this.snapshot,detail); }
-  async read() {const s=await this.request('/api/refine');this.snapshot=s;this.loadedAt=this.now();return s;}
+  async read() {const owner=captureOwner(),generation=this.generation,s=await this.request('/api/refine', {signal: this.waitAbort.signal});if(generation!==this.generation||!owner())return s;this.snapshot=s;this.loadedAt=this.now();return s;}
   async refresh() {
     if(this.pending||this.busy)return;
-    await this.read();this.selection=null;this.emit('IDLE');
+    const owner=captureOwner(),generation=this.generation;
+    await this.read();if(generation!==this.generation||!owner())return;this.selection=null;this.emit('IDLE');
   }
   async resume() {
     if(this.busy||this.checking)return;
-    await this.read();
+    const owner=captureOwner(),generation=this.generation;
+    await this.read();if(generation!==this.generation||!owner())return;
+    this.pending=null;
     const raw=this.storage.getItem(key(this.snapshot.charId));
     if(raw){
       try {const p=JSON.parse(raw);if(!uuid(p.commandId)||p.charId!==this.snapshot.charId||p.accountId!==this.snapshot.accountId)throw Error('PENDING_INVALID');this.pending=p;}
@@ -38,60 +61,85 @@ export class RefineController {
   async submit({riskConfirmed=false}={}) {
     if(this.busy||this.pending||!this.selection)return false;
     this.busy=true;
-    const intent=this.selection;
+    const owner=captureOwner(),intent=this.selection,generation=this.generation,frame=globalThis.CommandTracking.scope(this.waitAbort.signal),current=()=>generation===this.generation&&owner()&&!frame.signal.aborted;
     try {
       if(this.now()-this.loadedAt>=this.snapshot.expiresInMs)throw Error('REFINE_SELECTION_STALE');
       const context=this.selectionContext;
       if(!context||refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
       if((context.risk.mayBreak||context.risk.mayDowngrade)&&riskConfirmed!==true)throw Error('REFINE_RISK_CONFIRMATION_REQUIRED');
-      await this.read();
+      await this.read();if(!current())return false;
       if(!Number.isFinite(this.snapshot.expiresInMs)||this.snapshot.expiresInMs<=0)throw Error('REFINE_SELECTION_STALE');
       if(refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
       this.pending={...intent,charId:this.snapshot.charId,accountId:this.snapshot.accountId};
       // Persist before transmission; storage failure must stop the POST.
       this.storage.setItem(key(this.pending.charId),JSON.stringify(this.pending));
       this.emit('SUBMITTING');
-      try {
-        await this.request(`/api/ro/agents/${this.pending.charId}/ownership/commands`,{
-          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(intent)});
-      } catch(error) {
-        // Even HTTP errors retain the ID: only a terminal Native rejection unlocks it.
-        this.emit('UNCERTAIN',error.message);return true;
-      }
-      await this.checkResult();return true;
+      const pending = this.pending;
+      const observer = globalThis.CommandTracking.scope(this.waitAbort.signal);
+      const transport = globalThis.CommandTracking.scope(this.waitAbort.signal);
+      const owns = () => current() && !observer.signal.aborted && this.pending === pending;
+      const following = this.results?.wait ? this.checkResult({...pending, status: 'QUEUED'}, observer.signal, transport.abort) : null;
+      const finished = following?.then(() => { if (!owns()) transport.abort(); observer.abort(); });
+      const sending = (async () => {
+        try {
+          const posted = await this.request(`/api/ro/agents/${pending.charId}/ownership/commands`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(intent),
+            signal: transport.signal, commandPost: true });
+          if (!owns()) return;
+          if (following) { if (posted?.command) this.results.deliver?.({command: posted.command}); await finished; }
+          else await this.checkResult(posted?.command, observer.signal, transport.abort);
+        } catch (error) {
+          if (!owns()) return;
+          if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
+          // W2 fix21 (r4 M3): see card-synthesis-session.mjs; the final drawing must be made after checkResult ended.
+          if (commandAdmissionRefused(error)) { observer.abort(); this.finish('REJECTED', refusalReason(error)); if (finished) await finished; }
+          else this.emit('UNCERTAIN', error.message);
+        } finally { transport.abort(); if (!following) observer.abort(); }
+      })();
+      await (finished ? Promise.race([sending, finished]) : sending);
+      return true;
     } catch(error) {
+      if(!current())return false;
       if(this.pending){this.emit('UNCERTAIN',error.message);}
       else {this.selection=null;this.emit('REJECTED',error.message);}
       return false;
-    } finally {this.busy=false;this.emit(this.state,this.detail);}
+    } finally {if(current()){this.busy=false;this.emit(this.state,this.detail);}frame.abort();} // W2 fix15: finish() cleared pending; the last drawing must see busy off
   }
   finish(state,detail) {
     this.storage.removeItem(key(this.pending.charId));this.pending=null;this.selection=null;this.emit(state,detail);
   }
-  // G8L-211: no status polling. One explicit read of the command (resume / right after the POST), then the pushed `command` rows.
-  async checkResult() {
+  // G8L-211: no status polling. The POST response (C12) or one explicit read (resume), then the pushed `command` rows,
+  // classified by commandOutcome (W2-B).
+  async checkResult(first=null, signal=this.waitAbort.signal, onTerminal=()=>{}) {
     if(!this.pending||this.pending.invalid||this.checking)return;
     this.checking=true;
+    const owner=captureOwner(),generation=this.generation,current=()=>generation===this.generation&&owner()&&!signal.aborted;
     try {
       const p=this.pending;
-      const {verdict}=await followCommand({
-        read:async()=>(await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`)).command,
-        results:this.results,commandId:p.commandId,timeoutMs:15000,
+      const {verdict}=await followCommand({first,
+        read:async()=>(await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`, {signal: this.waitAbort.signal})).command,
+        results:this.results,commandId:p.commandId,timeoutMs:15000,signal,isCurrent:current,
+        onDeadline:()=>{if(current()){this.busy=false;this.emit('CHECKING',COMMAND_OUTCOME_TEXT.CHECKING);}}, // W2 fix4: keep awaiting the push
         decide:async c=>{
           if(c?.commandId!==p.commandId || c.action!=='service_refine_item'){this.emit('UNCERTAIN','回執身分不符');return 'stop';}
-          if(c.status==='REJECTED'){this.finish('REJECTED',c.reasonCode);return 'stop';}
-          if(c.reasonCode==='REFINE_RESULT_UNKNOWN'){this.emit('UNCERTAIN','伺服器結果待核對');return 'stop';}
+          const outcome=commandOutcome(c);
+          if(['CONFIRMED','REJECTED','UNKNOWN_CLOSED'].includes(outcome))onTerminal();
+          if(outcome==='REJECTED'){this.finish('REJECTED',c.reasonCode);return 'stop';}
+          if(outcome==='UNKNOWN_CLOSED'){this.finish('CLOSED',COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);return 'stop';}
+          if(outcome==='UNCERTAIN'){this.emit('UNCERTAIN',COMMAND_OUTCOME_TEXT.UNCERTAIN);return 'wait';}
           if(c.status==='CONFIRMED') {
             if(!receiptMatches(c.receipt,p)||c.resultingRevision!==c.receipt.resultingRevision){this.emit('UNCERTAIN','回執尚未可核對');return 'stop';}
-            const ready=await readbackAfterConfirm({read:()=>this.read(),ready:()=>refineReadbackReady(this.snapshot,c.receipt,p),results:this.results});
+            const ready=await readbackAfterConfirm({read:()=>this.read(),ready:()=>refineReadbackReady(this.snapshot,c.receipt,p),results:this.results,
+              commandId:p.commandId,charId:p.charId,isCurrent:current,signal}); // fix26 ②: a stale answer waits for a push or one period, bounded
+            if(!current())return 'stop';
             if(ready){this.finish('CONFIRMED',c.receipt);return 'stop';}
             this.emit('RECONCILING','請使用「檢查結果」追蹤原交易');return 'stop';
           }
-          if(['QUEUED','ACCEPTED'].includes(c.status)){this.emit('WAITING_CONFIRMATION');return 'wait';}
+          if(outcome==='PENDING'){this.emit('WAITING_CONFIRMATION');return 'wait';}
           this.emit('UNCERTAIN','交易狀態待確認');return 'stop';
         }});
-      if(verdict==='timeout')this.emit('UNCERTAIN','請使用「檢查結果」追蹤原交易');
-    } catch(error){this.emit('UNCERTAIN',error.message);}
-    finally{this.checking=false;this.emit(this.state,this.detail);}
+      if(current()&&verdict==='timeout')this.emit('UNCERTAIN','請使用「檢查結果」追蹤原交易'); // only without a push channel
+    } catch(error){if(current())this.emit('UNCERTAIN',error.message);}
+    finally{if(generation===this.generation&&owner()){this.checking=false;if(current())this.emit(this.state,this.detail);}}
   }
 }

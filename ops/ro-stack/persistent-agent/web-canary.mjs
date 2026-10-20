@@ -39,7 +39,7 @@ const serverAgentOwnershipStates = new Set([
 
 // Mirrors the authoritative persistent_agent_state_stop_farm CAS modes. This
 // read-only action gate is distinct from the Farm Statistics running flag.
-const stoppableAgentModes = new Set([
+export const stoppableAgentModes = new Set([
   'AUTO_FARM', 'NAVIGATING', 'ROUTE_FAILED', 'NPC_INTERACTION', 'NPC_FAILED',
   'SERVICE_INTERACTION', 'SERVICE_FAILED', 'AUTO_QUEST', 'QUEST_FAILED',
 ]);

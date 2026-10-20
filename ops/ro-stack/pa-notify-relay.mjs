@@ -3,12 +3,29 @@
 // viewer and mirrors the ordered plain-JSON stream. Wire format:
 // docs/g211/notify-wire-protocol.md. The transport is an interface
 // (start/stop/subscribe/unsubscribe/requestSnapshot/onEvent/onState) so Redis can replace TCP.
+// G8L-211 P0 (W-P0b): the relay stays thin. It never retries a REJECT (the page's gated reconnect does), forgets its reconnect backoff
+// only after a connection stayed up for stableMs, and re-SUBs after a reconnect through a window of unanswered lines.
 import { connect as netConnect } from 'node:net';
 
 export const WIRE_EVENT_PREFIX = 'PA_EVT_V1 ';
 const MAX_LINE_BYTES = 64 * 1024;
 
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
+// R1 (指令結果推送合約 v0.4 §2.4): a command frame is not part of the state mirror, so awaitingFull/gone/epoch do not
+// apply; only its shape is checked. commandSource: web (W2 pushes, Native frames dropped) | both | native.
+export const COMMAND_SOURCES = Object.freeze(['web', 'both', 'native']);
+const COMMAND_STATUSES = new Set(['ACCEPTED', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
+const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const validCommandFrame = (event, cid) => event.v === 1 && isObject(event.command) && event.command.charId === cid &&
+  COMMAND_ID.test(event.command.commandId ?? '') && COMMAND_STATUSES.has(event.command.status) && Buffer.byteLength(JSON.stringify(event)) <= 4096;
+
+// G8L-211 P-GACHA-PUSH: Native N1 hint "a gacha snapshot was written". Exactly these fields, nothing larger (no snapshot body: the
+// page reads /api/gacha itself and cross-checks it). rev/gen/ts are non-negative integers, lost (hints Native could not send) a
+// positive one. Anything else is dropped and counted.
+const GACHA_HINT_KEYS = new Set(['v', 't', 'cid', 'epoch', 'serviceKind', 'rev', 'gen', 'ts', 'lost']);
+const uint = (n) => Number.isSafeInteger(n) && n >= 0;
+export const validGachaHint = (event) => Object.keys(event).every((key) => GACHA_HINT_KEYS.has(key)) &&
+  uint(event.rev) && uint(event.gen) && uint(event.ts) && (event.lost === undefined || (Number.isSafeInteger(event.lost) && event.lost >= 1));
 
 // Inventory d contains changed slots, each the whole slot (Native item_json: i/id/n always, other fields absent = 0),
 // so a slot replaces the mirrored one; other objects merge one level and scalars/arrays replace.
@@ -35,8 +52,9 @@ export class TcpHubTransport {
     host = '127.0.0.1', port, connect = netConnect, random = Math.random,
     setTimer = setTimeout, clearTimer = clearTimeout, baseDelayMs = 500, maxDelayMs = 30_000,
     clock = Date.now, setTicker = setInterval, clearTicker = clearInterval, pingMs = 5_000, silenceMs = 15_000,
+    stableMs = 10_000, subWindow = 256,
   }) {
-    Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs });
+    Object.assign(this, { host, port, connect, random, setTimer, clearTimer, baseDelayMs, maxDelayMs, clock, setTicker, clearTicker, pingMs, silenceMs, stableMs, subWindow });
     this.ticker = null;
     this.lastRxAt = 0;
     this.subscriptions = new Map(); // characterId -> token, confirmed ownership and last applied seq
@@ -47,13 +65,17 @@ export class TcpHubTransport {
     this.socket = null;
     this.connected = false;
     this.attempt = 0;
+    this.connectedAt = 0;
     this.timer = null;
     this.stopped = true;
     this.buffer = '';
     this.blocked = false;
     this.pending = new Map();
     this.pendingBytes = 0;
-    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0 };
+    // Re-SUB pacing after a (re)connect: ids still to send, and the SUBs sent but not answered yet (id -> time sent).
+    this.resubQueue = new Set();
+    this.inFlight = new Map();
+    this.metrics = { reconnects: 0, connects: 0, badLines: 0, pings: 0, silenceResets: 0, subTimeouts: 0 };
   }
 
   onEvent(listener) { this.eventListeners.add(listener); }
@@ -74,7 +96,8 @@ export class TcpHubTransport {
   subscribe(characterId, token = null, resume = false, lastSeq = null) {
     const entry = { token, established: resume, seq: lastSeq, sent: false };
     this.subscriptions.set(characterId, entry);
-    if (this.connected) this.send(this.subscriptionLine(characterId, entry));
+    // A SUB the user just caused is never queued; it counts in the window like the re-SUBs.
+    if (this.connected) { this.resubQueue.delete(characterId); this.send(this.subscriptionLine(characterId, entry)); this.inFlight.set(characterId, this.clock()); }
     else if (!this.stopped) this.open();
   }
 
@@ -82,8 +105,10 @@ export class TcpHubTransport {
     if (!this.subscriptions.has(characterId)) return;
     const held = this.subscriptions.get(characterId).token;
     this.subscriptions.delete(characterId);
+    this.forgetSub(characterId);
     if (this.connected) this.send(subLine('UNSUB', characterId, token ?? held));
-    if (!this.subscriptions.size) { this.clearReconnect(); this.destroySocket(); }
+    if (!this.subscriptions.size) { this.clearReconnect(); this.destroySocket(); this.attempt = 0; }
+    else this.pumpSubs();
   }
 
   // The hub already moved on (TAKEN): forget the subscription without telling it.
@@ -92,10 +117,45 @@ export class TcpHubTransport {
       const pending = this.pending.get(key + characterId);
       if (pending) { this.pendingBytes -= Buffer.byteLength(pending) + 1; this.pending.delete(key + characterId); }
     }
-    if (!this.subscriptions.delete(characterId) || this.subscriptions.size) return;
+    if (!this.subscriptions.delete(characterId)) return;
+    this.forgetSub(characterId);
+    if (this.subscriptions.size) { this.pumpSubs(); return; }
     this.clearReconnect();
     this.destroySocket();
+    this.attempt = 0; // nobody wants the hub any more: the next session starts at the first step
   }
+
+  forgetSub(characterId) { this.resubQueue.delete(characterId); this.inFlight.delete(characterId); }
+
+  // Send queued re-SUBs while fewer than subWindow lines are unanswered. No timer: an answer (release) or a timeout pass of the PING
+  // ticker (expireSubs) calls this. A character that left, or was sent by the user meanwhile, is skipped.
+  pumpSubs() {
+    while (this.connected && this.resubQueue.size && this.inFlight.size < this.subWindow) {
+      const id = this.resubQueue.values().next().value;
+      this.resubQueue.delete(id);
+      const entry = this.subscriptions.get(id);
+      if (!entry) continue;
+      this.send(this.subscriptionLine(id, entry));
+      this.inFlight.set(id, this.clock());
+    }
+  }
+
+  // The hub answered this character (any frame or control line): its slot is free.
+  release(characterId) { if (this.inFlight.delete(characterId)) this.pumpSubs(); }
+
+  // A line nobody answered for silenceMs frees its slot so a silent character cannot hold the queue (counted, normally 0).
+  expireSubs() {
+    const now = this.clock();
+    let freed = 0;
+    for (const [id, at] of this.inFlight) if (now - at >= this.silenceMs) { this.inFlight.delete(id); freed += 1; }
+    if (!freed) return;
+    this.metrics.subTimeouts += freed;
+    this.pumpSubs();
+  }
+
+  // Only a connection that stayed up for stableMs earns the first backoff step again (a hub that accepts and drops the node
+  // again must not be retried at the first step forever). Judged when the connection ends: no timer.
+  settleBackoff() { if (this.clock() - this.connectedAt >= this.stableMs) this.attempt = 0; }
 
   subscriptionLine(id, entry) {
     return subLine('SUB', id, entry.token);
@@ -146,6 +206,7 @@ export class TcpHubTransport {
 
   clearOutput() {
     this.blocked = false; this.pending.clear(); this.pendingBytes = 0;
+    this.resubQueue.clear(); this.inFlight.clear();
     for (const entry of this.subscriptions.values()) entry.sent = false;
   }
 
@@ -158,14 +219,14 @@ export class TcpHubTransport {
     socket.on('connect', () => {
       if (this.socket !== socket) return;
       this.connected = true;
-      this.attempt = 0;
       this.buffer = '';
-      this.lastRxAt = this.clock();
+      this.lastRxAt = this.connectedAt = this.clock();
       this.startPing(socket);
       this.metrics.connects += 1;
-      // Native answers every SUB with a full, including holders re-sent after TCP reconnect.
+      // Native answers every SUB with a full, including holders re-sent after TCP reconnect: send them through the window.
       this.emitState(true);
-      for (const [id, entry] of this.subscriptions) this.send(this.subscriptionLine(id, entry));
+      this.resubQueue = new Set(this.subscriptions.keys());
+      this.pumpSubs();
     });
     socket.on('drain', () => this.drain(socket));
     socket.on('data', (chunk) => { this.lastRxAt = this.clock(); this.feed(String(chunk)); });
@@ -175,6 +236,7 @@ export class TcpHubTransport {
       this.clearOutput();
       this.socket = null;
       const wasConnected = this.connected;
+      if (wasConnected) this.settleBackoff();
       this.connected = false;
       if (wasConnected) this.emitState(false);
       this.scheduleReconnect();
@@ -195,6 +257,7 @@ export class TcpHubTransport {
         socket.emit?.('close');
         return;
       }
+      this.expireSubs();
       this.metrics.pings += 1;
       this.send('PING');
     }, this.pingMs);
@@ -251,6 +314,7 @@ export class TcpHubTransport {
         const entry = this.subscriptions.get(cid);
         if (control[1] === 'REJECT' && entry?.token === token) entry.established = false;
         for (const listener of control[1] === 'TAKEN' ? this.takenListeners : this.rejectListeners) listener({ cid, token });
+        this.release(cid);
         continue;
       }
       let event;
@@ -266,18 +330,27 @@ export class TcpHubTransport {
         } else if (event.t === 'delta' && isObject(event.f) && entry.epoch === event.epoch && event.seq === entry.seq + 1) entry.seq = event.seq;
       }
       for (const listener of this.eventListeners) listener(event);
+      if (entry) this.release(Number(event.cid));
     }
     if (this.buffer.length > MAX_LINE_BYTES) { this.buffer = ''; this.metrics.badLines += 1; }
   }
 }
 
+// G8L-211 W2 fix3 (整合預演 r2 §1): the last pushed position of a character whose last viewer just left. A page that leaves
+// for another page (World Tree → gacha) closes its stream before the next page subscribes; for that gap the World Tree
+// check keeps the pushed map instead of the trailing live row. Bounded (newest kept, oldest dropped) and short-lived.
+export const RELEASED_POSITION_LIMIT = 1024;
+export const RELEASED_POSITION_TTL_MS = 10_000;
+
 export class PaNotifyRelay {
-  constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
-    Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer });
+  constructor({ transport, ringSize = 64, snapshotRetryMs = 1_000, clock = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, commandSource = 'web', random = Math.random }) {
+    Object.assign(this, { transport, ringSize, snapshotRetryMs, clock, setTimer, clearTimer, random });
     this.channels = new Map();
+    this.releasedPositions = new Map(); // characterId -> { map, rev, at }
     this.listeners = new Set();
     this.healthy = false;
-    this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0 };
+    this.metrics = { events: 0, gaps: 0, snapshots: 0, dropped: 0, resets: 0, droppedCommands: 0, commandEvents: 0, gachaHints: 0, rejects: 0 };
+    this.setCommandSource(commandSource);
     transport.onEvent((event) => this.handle(event));
     transport.onState((up) => this.hubState(up));
     this.takenListeners = new Set();
@@ -289,6 +362,8 @@ export class PaNotifyRelay {
 
   onEvent(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
 
+  setCommandSource(value) { this.commandSource = COMMAND_SOURCES.includes(value) ? value : 'web'; }
+
   onTaken(listener) { this.takenListeners.add(listener); return () => this.takenListeners.delete(listener); }
 
   // `token` identifies the one web connection that holds the character; a new token takes it over.
@@ -299,7 +374,6 @@ export class PaNotifyRelay {
       this.channels.set(characterId, channel);
       this.transport.subscribe(characterId, token, resume, lastSeq);
     } else if (channel.token !== token) {
-      if (channel.retry) { this.clearTimer(channel.retry); channel.retry = null; }
       channel.awaitingFull = true; channel.gone = false; channel.ring = [];
       channel.token = token;
       this.transport.subscribe(characterId, token, resume, lastSeq);
@@ -319,8 +393,8 @@ export class PaNotifyRelay {
   unsubscribe(characterId) {
     const channel = this.channels.get(characterId);
     if (!channel || --channel.refs > 0) return;
-    if (channel.retry) this.clearTimer(channel.retry);
     this.channels.delete(characterId);
+    this.keepReleasedPosition(characterId, channel);
     this.transport.unsubscribe(characterId, channel.token);
     this.emit({ type: 'released', cid: characterId });
   }
@@ -329,7 +403,6 @@ export class PaNotifyRelay {
   handleTaken({ cid, token }) {
     const channel = this.channels.get(cid);
     if (channel && channel.token === token) {
-      if (channel.retry) this.clearTimer(channel.retry);
       this.channels.delete(cid);
       this.transport.drop?.(cid);
       this.emit({ type: 'released', cid });
@@ -337,18 +410,17 @@ export class PaNotifyRelay {
     for (const listener of this.takenListeners) listener({ cid, token });
   }
 
+  // Native's owner table is full and it refused this SUB. The relay does not retry (G8L-211 P0 F167; 轉接站不重試): it forgets the
+  // character and tells the broker once, with a jittered hint (5000..10000 ms) the page uses as the floor of its own gated
+  // reconnect. Nothing is scheduled here, and no UNSUB goes out (the hub never took the SUB).
   handleReject({ cid, token }) {
     const channel = this.channels.get(cid);
     if (!channel || channel.token !== token) return;
-    channel.awaitingFull = true;
-    this.emit({ type: 'reject', cid, token, retryMs: 5000 });
-    if (!channel.retry) {
-      channel.retry = this.setTimer(() => {
-        channel.retry = null;
-        if (this.channels.get(cid) === channel && channel.refs > 0) this.transport.subscribe(cid, token, false);
-      }, 5000);
-      channel.retry?.unref?.();
-    }
+    this.channels.delete(cid);
+    this.transport.drop?.(cid);
+    this.metrics.rejects += 1;
+    this.emit({ type: 'released', cid });
+    this.emit({ type: 'reject', cid, token, retryMs: 5000 + Math.floor(this.random() * 5000) });
   }
 
   // Current mirror, or null while it cannot be trusted (no full yet / gap / hub down).
@@ -356,6 +428,21 @@ export class PaNotifyRelay {
     const channel = this.channels.get(characterId);
     if (!channel || channel.awaitingFull || channel.epoch === null) return null;
     return { epoch: channel.epoch, seq: channel.seq, f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt };
+  }
+
+  keepReleasedPosition(characterId, channel) {
+    this.releasedPositions.delete(characterId);
+    if (channel.awaitingFull || channel.gone || channel.epoch === null || typeof channel.f?.map !== 'string') return;
+    this.releasedPositions.set(characterId, { map: channel.f.map, rev: channel.f.rev ?? null, at: this.clock() });
+    while (this.releasedPositions.size > RELEASED_POSITION_LIMIT) this.releasedPositions.delete(this.releasedPositions.keys().next().value);
+  }
+
+  // The position kept when the last viewer left, while still recent and no newer full / gone of a new channel replaced it.
+  released(characterId) {
+    const entry = this.releasedPositions.get(characterId);
+    if (!entry) return null;
+    if (this.clock() - entry.at >= RELEASED_POSITION_TTL_MS) { this.releasedPositions.delete(characterId); return null; }
+    return { map: entry.map, rev: entry.rev };
   }
 
   // A viewer holds this character's channel, so a full/delta can still arrive (W-SETTLE waits only then).
@@ -412,6 +499,7 @@ export class PaNotifyRelay {
     if (channel.epoch === event.epoch && event.seq <= channel.seq) { this.metrics.dropped += 1; return; }
     this.metrics.events += 1;
     const r = typeof event.r === 'string' && event.r ? event.r : undefined;
+    this.releasedPositions.delete(channel.cid);
     Object.assign(channel, { awaitingFull: true, gone: true, goneReason: r, epoch: event.epoch, seq: event.seq, f: null, ring: [] });
     this.emit({ type: 'gone', cid: channel.cid, epoch: event.epoch, seq: event.seq, r });
   }
@@ -423,12 +511,21 @@ export class PaNotifyRelay {
       this.emit({ ...event, type: 'combat', cid: channel.cid });
       return;
     }
+    if (channel && event.t === 'command') {
+      if (this.commandSource === 'web' || !validCommandFrame(event, channel.cid)) { this.metrics.droppedCommands += 1; return; }
+      this.metrics.commandEvents += 1;
+      this.emit({ ...event, type: 'command', cid: channel.cid });
+      return;
+    }
     // TODO(#55): reserved auxiliary Native push contract. These events do not
     // advance the full/delta sequence. No DB projection is fetched for them.
-    if (channel && event.v === 1 && ['position', 'command', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary', 'reset'].includes(event.t)) {
+    if (channel && event.v === 1 && ['position', 'social', 'voice', 'gameplay', 'service', 'mail', 'diary', 'reset'].includes(event.t)) {
       if (channel.awaitingFull || channel.gone || event.epoch !== channel.epoch) { this.metrics.dropped += 1; return; }
+      if (event.t === 'service' && event.serviceKind === 'GACHA') {
+        if (!validGachaHint(event)) { this.metrics.dropped += 1; return; }
+        this.metrics.gachaHints += 1;
+      }
       if (event.t === 'position' && (!Number.isFinite(event.x) || !Number.isFinite(event.y) || !Number.isFinite(event.sentAt) || typeof event.map !== 'string')) { this.metrics.dropped += 1; return; }
-      if (event.t === 'command' && (!isObject(event.command) || event.command.charId !== channel.cid || typeof event.command.commandId !== 'string')) { this.metrics.dropped += 1; return; }
       this.emit({ ...event, type: event.t, cid: channel.cid });
       return;
     }
@@ -443,17 +540,23 @@ export class PaNotifyRelay {
     if (event.t === 'full') {
       // A full older than what the mirror already applied (same epoch) is stale.
       if (channel.epoch === event.epoch && (event.seq < channel.seq || (channel.gone && event.seq === channel.seq))) { this.metrics.dropped += 1; return; }
+      // Native puts the slot list only in a fresh-baseline full (SUB, SNAP, epoch, after gone: d:[], then the slot records
+      // as deltas). A map-change full (r=MAP: warp, teleport, respawn) carries inv {gen,n} without d: the viewer already
+      // holds the bag (Native inventory_feed / set_resync_handler). Same epoch and a mirror in step keep their slots.
+      const slots = channel.epoch === event.epoch && !channel.awaitingFull && Array.isArray(channel.f?.inv?.d) ? channel.f.inv.d : null;
       channel.epoch = event.epoch;
       channel.seq = event.seq;
       channel.f = { ...event.f };
+      if (slots && isObject(event.f.inv) && !('d' in event.f.inv)) channel.f.inv = { ...event.f.inv, d: slots };
+      this.releasedPositions.delete(channel.cid);
       channel.awaitingFull = false;
       channel.gone = false;
-      if (channel.retry) { this.clearTimer(channel.retry); channel.retry = null; }
       channel.updatedAt = now;
       channel.changedAt = Object.fromEntries(Object.keys(event.f).map(key => [key, now]));
       channel.sentAt = Object.fromEntries(Object.keys(event.f).map(key => [key, sent]));
       channel.ring = [];
-      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: channel.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt });
+      // Viewers get the full as Native sent it (their client keeps its bag the same way); only the mirror holds the kept slots.
+      this.emit({ type: 'full', cid: channel.cid, epoch: event.epoch, seq: event.seq, ts: event.ts, reason: event.r ?? 'native', f: event.f, updatedAt: channel.updatedAt, changedAt: channel.changedAt, sentAt: channel.sentAt });
       return;
     }
     if (channel.gone) {
@@ -496,9 +599,6 @@ export class PaNotifyRelay {
   }
 
   stop() {
-    for (const channel of this.channels.values()) {
-      if (channel.retry) this.clearTimer(channel.retry);
-    }
     this.channels.clear();
     this.transport.stop?.();
   }

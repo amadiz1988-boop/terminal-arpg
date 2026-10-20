@@ -42,7 +42,8 @@ test('W1: first reconnect 0..100 ms, second >= 1 s, then doubling with jitter up
   const zero = D.createResubscriber({...zeroTime, random: () => 0, isVisible: () => true, reopen() {}});
   assert.deepEqual(Array.from({length: 8}, () => zero.start()), [0, 1000, 2000, 4000, 8000, 16000, 30000, 30000]);
   zero.reset();
-  assert.equal(zero.start(), 1000, 'a full resets the count, but a connection that dropped within 10 s gets no immediate try');
+  // G8L-211 P0 F011: a full no longer resets the count; a connection that dropped within 10 s goes on with the backoff (here the cap).
+  assert.equal(zero.start(), 30000, 'a full does not reset the count: dropped within 10 s, the backoff goes on');
   zero.reset(); zeroTime.tick(10_000);
   assert.equal(zero.start(), 0, 'after 10 s up the next drop reconnects immediately again');
 });

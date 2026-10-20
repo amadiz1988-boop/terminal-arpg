@@ -50,8 +50,18 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
   let entryBody;
   // Same shape as the controller the page renders: the pushed result vouches for the live arrival.
   const controller=prtController;
-  const bus=stateDelta.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const t=setTimeout(fn,ms);t.unref();return t;},clearTimer:clearTimeout});
-  globalThis.StateDelta={commands:bus};
+  const raw=stateDelta.StateDelta.createCommandBus({setTimer:(fn,ms)=>{const t=setTimeout(fn,ms);t.unref();return t;},clearTimer:clearTimeout});
+  globalThis.StateDelta={commands:raw};
+  // G8L-211 W2-B (指令結果推送合約 v0.4 §6): a test "push" {command, snapshot, controller} becomes what is really sent: the
+  // controller's live fields on the state stream, a command frame, and the snapshot as the ONE service read after READY.
+  let serviceSnapshot=null;
+  const bus={...raw,deliver(value){
+    const c=value?.controller;
+    if(c)raw.observe(7,'full',{map:c.liveStatus?.map,mode:c.agentMode??'PERSISTENT_IDLE',rev:c.liveStatus?.revision??c.revision,
+      owner:c.controller,own:c.ownershipState,resident:c.liveStatus?.resident});
+    if(value?.snapshot)serviceSnapshot=value.snapshot;
+    return raw.deliver({command:value?.command});
+  }};
   const queued=body=>({charId:7,commandId:body.commandId,action:'service_enter',status:'QUEUED',resultingRevision:null,receipt:null});
   // push(body) may answer another pushed row, or null for "Native has not answered"; default is the CONFIRMED result.
   const pushResult=body=>{const other=push?.(body);if(other!==null)bus.deliver(other??confirmed(body));};
@@ -67,6 +77,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
       if(p.endsWith('/ownership'))return {ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:20}};
       if(p.includes('/commands/')){const body=entryBody??JSON.parse(storage.getItem('service-entry-pending-7')??storage.getItem('service-entry-ready-7'));
         pushResult(body);return {command:queued(body)};}
+      if(/^\/api\/(?:merchant\?view=state|refine|kafra|card_synthesis|job_change|auction)$/.test(p)&&serviceSnapshot)return serviceSnapshot;
       throw Error(`unexpected read ${p}: the push model never polls`);
     }});}
   }
