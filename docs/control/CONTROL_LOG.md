@@ -1,3 +1,7 @@
+## 2026-10-20 08:17:32 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #290 @ 7152c2db3d905a81797f36412366b96869131eb7
+
+W-P0a：每觀看者 512 KiB 上限、超限只斷那一條（取代 #288 的轉接站補送）、瀏覽器重連 7 次內收斂回登入、429 照 Retry-After、SSE keepAlive。審查 review＋review2 PASS；P02 重連 336→7／10 分；25 變異全殺；localci 全綠。納入 W2 Web 整組 D2，尚未部署。
+
 ## 2026-10-20 06:30:43 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #89 MERGED → 2ffb71b6c7a30426bfe8ef68db32866475a4c442
 
 head 4ff8dbd12fdb86968d45921e149829aa8db9e13c（--match-head-commit）。
