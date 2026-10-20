@@ -55,16 +55,46 @@ test('Native 對照：三碼＋使用者原文（釘住，改動要先改這裡�
   }
 });
 
-test('有 Native checkout 時：三碼與兩句中文還在 Native 原始碼／測試裡（沒有就略過）', (t) => {
+// Native 的中文是 C++ u8"\uXXXX" 逸出（persistent_agent.cpp note_goal_blocked），比對前先解開；三碼三句都要逐一對上（碼 → 句 的配對也核對）。
+const decodeCppEscapes = (text) => text.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)));
+export function nativeCapacityMessages(source) {
+  const block = /if \(std::strcmp\(reason, "(\w+)"\) == 0 \|\| std::strcmp\(reason, "(\w+)"\) == 0 \|\|\s*std::strcmp\(reason, "(\w+)"\) == 0\) \{[\s\S]*?facts\["message"\] = std::strcmp\(reason, "(\w+)"\) == 0\s*\?\s*u8"([^"]*)"\s*:\s*std::strcmp\(reason, "(\w+)"\) == 0\s*\?\s*u8"([^"]*)"\s*:\s*u8"([^"]*)";/.exec(source);
+  if (!block) return null;
+  const [, c1, c2, c3, first, firstText, second, secondText, otherText] = block;
+  const rest = [c1, c2, c3].filter((code) => code !== first && code !== second);
+  if (rest.length !== 1) return null;
+  return { [first]: decodeCppEscapes(firstText), [second]: decodeCppEscapes(secondText), [rest[0]]: decodeCppEscapes(otherText) };
+}
+
+test('有 Native checkout 時：三碼與三句中文（u8 逸出解開後）逐一對上 Native 原始碼（沒有就略過）', (t) => {
   const index = process.argv.indexOf('--native-root');
   const nativeRoot = (index > 0 ? process.argv[index + 1] : null) ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
   if (!nativeRoot || !existsSync(nativeRoot)) return t.skip('沒有 --native-root');
   const dir = join(nativeRoot, 'src/map');
   const text = readdirSync(dir).filter((f) => /^persistent_agent.*\.(cpp|inc|hpp)$/.test(f)).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
-  for (const [code, sentence] of Object.entries(NATIVE_CAPACITY_BLOCK)) {
-    assert.ok(text.includes(`"${code}"`), `Native 沒有 ${code}`);
-    if (code !== 'INVENTORY_FULL_NOTHING_STORABLE') assert.ok(text.includes(sentence), `Native 沒有 ${sentence}`);
-  }
+  const native = nativeCapacityMessages(text);
+  assert.ok(native, 'Native note_goal_blocked 的三碼訊息區塊找不到（來源改了形狀？先更新這個比對）');
+  assert.deepEqual(Object.keys(native).sort(), Object.keys(NATIVE_CAPACITY_BLOCK).sort(), '碼集合');
+  for (const [code, sentence] of Object.entries(NATIVE_CAPACITY_BLOCK)) assert.equal(native[code], sentence, `Native ${code} 的句子`);
+});
+
+test('Native 原始碼節錄（ghost-island-rathena 75af69f persistent_agent.cpp:862-869，真實逸出；CI 預設就跑）：三碼三句對得上', () => {
+  const excerpt = readFileSync(join(root, 'scripts/fixtures/native-note-goal-blocked-75af69f.cpp.txt'), 'utf8').replaceAll('\r\n', '\n');
+  assert.ok(excerpt.includes('\\u5009\\u5eab'), '節錄是未解碼的 u8 逸出（不是已經轉成中文）');
+  assert.deepEqual({ ...nativeCapacityMessages(excerpt) }, { ...NATIVE_CAPACITY_BLOCK });
+});
+
+test('比對器本身：解開 u 逸出、碼→句配對（用 Native 的真實形狀；形狀不對回傳 null）', () => {
+  const shape = (messages) => `if (std::strcmp(reason, "A") == 0 || std::strcmp(reason, "B") == 0 ||
+		std::strcmp(reason, "C") == 0) {
+		facts["message"] = std::strcmp(reason, "A") == 0
+			? u8"${messages[0]}"
+			: std::strcmp(reason, "C") == 0
+			? u8"${messages[1]}"
+			: u8"${messages[2]}";
+	}`;
+  assert.deepEqual({ ...nativeCapacityMessages(shape(['\\u5009', '\\u8ca0', '\\u6eff'])) }, { A: '倉', C: '負', B: '滿' });
+  assert.equal(nativeCapacityMessages('facts["message"] = 1;'), null);
 });
 
 test('狩獵按鈕／指令終態（StateDelta.automationReasonText／knownReasonText）：三碼各一句白話', () => {
