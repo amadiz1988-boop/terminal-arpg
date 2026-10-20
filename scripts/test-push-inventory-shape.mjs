@@ -1,3 +1,4 @@
+import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 // G8L-211 P-EQUIP: Native inventory slots (eq/rf/c) and the worn list reach the /api/state item shapes, on the
 // server read model (queueItemAction equip/unequip rules, /api/state equipment) and in the browser project().
 // One table drives both sides. Real dashboard.mjs / app.js functions, isolated from startup SQL and services.
@@ -56,7 +57,7 @@ class HttpError extends Error {
 }
 // Server side: the real pushReadModel wiring line of dashboard.mjs over a relay mirror holding one frame.
 function dashboard(frame) {
-  const context = vm.createContext({
+  const context = vm.createContext({ commandWriteGrant, enqueueCommand,
     resolveItemAsset, localizedItemName: (_id, name) => name, createHash, HttpError, runtimeMode: 'production',
     instanceId: () => 'isolated-p-equip', createPushReadModel, activeRequestIntent,
     stateSseBroker: { relay: { mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
@@ -83,6 +84,7 @@ function dashboard(frame) {
     line(source, 'const getOwnershipCommand = readOwnershipCommand;'),
     line(source, 'const pushReadModel = createPushReadModel('),
   ].join('\n'), context, { timeout: 2000 });
+  context.queueOwnershipCommand = registeredQueue(context.queueOwnershipCommand);
   return context;
 }
 const nativeFrame = (slots, equip = WORN) => ({ epoch: 'e1', seq: 9, updatedAt: 1, sentAt: {},
