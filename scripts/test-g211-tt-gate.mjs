@@ -138,7 +138,7 @@ test('GATE_ORDER: actual dashboard entry rejects before OAuth, account resolutio
   assert.ok(start >= 0 && end > start);
   const calls = [];
   const door = gate();
-  const context = { URL, performance, commandGate: door, requestBody: async () => ({}),
+  const context = { URL, performance, commandGate: door, runWithHandlerNativeWaitContext, requestBody: async () => ({}),
     json: (_response, status, body) => ({ status, body }),
     runWithWebLatencyTrace: (_request, _response, run) => run(),
     createServer: handler => ({ listen() {}, handler }),
@@ -288,6 +288,7 @@ for (const path of ['/api/grind-target', '/api/automation', '/api/admin/characte
   for (const branch of ['teleport', 'supply', 'arrived']) test('GATE_FANOUT: real farm ' + branch + ' via ' + path, async () => {
     const db = sqlRig();
     const bindings = {
+      assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
       farmOperations: { owns: () => true, activation: () => null }, teleportStepCommandId: () => row().commandId,
       releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
       playerWorldMapProjection: { farmRows: new Map([['target', { kind: 'farm', farmSelectionAvailable: true, landing: { x: 1, y: 1 } }]]) },
