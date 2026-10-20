@@ -118,13 +118,15 @@ for (const status of ['QUEUED', 'ACCEPTED']) {
   checks++;
 }
 
-// 4. Only a town teleport waiting for arrival is released. Farm pendings and other stages keep their guard, with no read.
+// 4. A CONFIRMED command releases only a town teleport waiting for arrival. Farm pendings and other stages keep their guard on
+//    CONFIRMED (W1 hotfix: they are read once now, because a rejected one is released - group 7 - but a confirmed one is not).
 for (const [pendingKind, stage, pendingTarget] of [['farm', 'WAIT_FARM'], ['farm', 'WAIT_WORLD_MAP_ARRIVAL', 'prt_fild08'],
   ['town', 'WAIT_WORLD_MAP_IDLE'], [undefined, 'WAIT_FARM']]) {
   const h = harness({ commandStatus: 'CONFIRMED', pendingKind, stage, ...(pendingTarget ? { pendingTarget } : {}) });
   const result = await h.press();
   assert.equal(result.statusCode, 409, `${pendingKind}/${stage}`); assert.equal(result.error, 'farm_relocation_in_progress');
-  assert.equal(h.reads.command, 0); assert.equal(h.commands.length, 0);
+  assert.equal(h.reads.command, 1, 'one player-press read'); assert.equal(h.commands.length, 0);
+  assert.ok(h.pendingRelocations.has(2), `${pendingKind}/${stage}: confirmed keeps the guard`);
   checks++;
 }
 
@@ -158,6 +160,45 @@ for (const [pendingKind, stage, pendingTarget] of [['farm', 'WAIT_FARM'], ['farm
   const treeText = tree.match(/farm_relocation_in_progress:\s*'([^']+)'/)?.[1];
   assert.ok(treeText);
   assert.ok(app.includes(`farm_relocation_in_progress: '${treeText}'`), 'same text as world-tree-return.mjs:25');
+  checks++;
+}
+
+// 7. W1 hotfix (smoke after go-live, 150128): a pending whose command Native REJECTED (or closed without a known result) is released at
+//    the player's next press, whatever its stage or kind - the same one read, no loop. The push path (pending-release.mjs onSettled)
+//    does it first; this covers a push nobody was watching. After a rejection the very next press is not a 409.
+for (const [pendingKind, stage] of [['farm', 'WAIT_WORLD_MAP_ARRIVAL'], ['town', 'WAIT_WORLD_MAP_ARRIVAL'], ['farm', 'WAIT_WORLD_MAP_IDLE'],
+  [undefined, 'WAIT_PREPARED_FARM'], [undefined, 'WAIT_FARM'], [undefined, 'WAIT_PAID_FARM_RESUME'], [undefined, 'WAIT_START_FARM']]) {
+  for (const status of ['REJECTED', 'FAILED', 'CANCELLED']) {
+    const durable = { characterId: 2, targetMap: 'prt_fild08', kind: pendingKind === 'town' ? 'world-map-town' : 'world-map-farm' };
+    const h = harness({ commandStatus: status, pendingKind, stage,
+      pendingTarget: pendingKind === 'town' ? 'g8l_hub' : 'prt_fild08', durable: pendingKind === 'town' ? { ...durable, targetMap: 'g8l_hub' } : durable });
+    const result = await h.press();
+    assert.equal(result.ok, true, `${pendingKind}/${stage}/${status}: the press after a rejection must pass, got ${result.statusCode} ${result.error}`);
+    assert.equal(result.value.reason, 'WORLD_MAP_TELEPORT_QUEUED');
+    assert.equal(h.reads.command, 1, 'one player-press read, no loop');
+    assert.equal(h.pendingRelocations.get(2)?.commandId === TOWN_COMMAND, false, 'the rejected pending is replaced by the new press');
+    checks++;
+  }
+}
+// A rejected command whose pending was replaced meanwhile, a command we cannot read, and a pending without a command never release.
+{
+  const h = harness({ commandStatus: 'REJECTED', pendingKind: 'farm', stage: 'WAIT_FARM', commandRow: 'missing' });
+  const result = await h.press();
+  assert.equal(result.statusCode, 409); assert.equal(h.pendingRelocations.get(2)?.commandId, TOWN_COMMAND);
+  checks++;
+}
+{
+  const h = harness({ commandStatus: 'REJECTED', pendingKind: 'farm', stage: 'WAIT_FARM' });
+  delete h.pendingRelocations.get(2).commandId;
+  const result = await h.press();
+  assert.equal(result.statusCode, 409); assert.equal(h.reads.command, 0);
+  checks++;
+}
+// Not rejected yet: still the guard (QUEUED / ACCEPTED), for the farm stages too.
+for (const status of ['QUEUED', 'ACCEPTED']) {
+  const h = harness({ commandStatus: status, pendingKind: 'farm', stage: 'WAIT_WORLD_MAP_ARRIVAL', pendingTarget: 'prt_fild08' });
+  const result = await h.press();
+  assert.equal(result.statusCode, 409); assert.equal(h.commands.length, 0); assert.ok(h.pendingRelocations.has(2));
   checks++;
 }
 
