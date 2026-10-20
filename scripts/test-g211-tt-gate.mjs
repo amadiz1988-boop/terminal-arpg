@@ -166,6 +166,17 @@ test('GATE_SCOPE: tickets cannot escape or cross concurrent requests; GET cannot
   assert.equal(db.queries.length, 1);
 });
 
+test('GATE_SCOPE_STANDALONE: background tickets cannot enter GET, delegated or command requests', async () => {
+  const g = gate(), db = sqlRig(), grant = serverCommandGrant('auction.prune', 'auction_mail_prune');
+  for (const [method, path, body] of [['GET', '/api/health', {}], ['POST', '/api/preferences', {}],
+    ['POST', '/api/auction/mail/text', {}], ['POST', '/api/item-action', { action: 'use' }]]) {
+    await assert.rejects(run(g, method, path, body, () => write('auction_mail_prune', db, grant)), /COMMAND_WRITE_UNGRANTED/);
+    assert.equal(db.queries.length, 0);
+  }
+  await write('auction_mail_prune', db, grant);
+  assert.equal(db.queries.length, 1);
+});
+
 test('GATE_DIALECT: a valid player ticket cannot select a server-only INSERT form', async () => {
   const db = sqlRig();
   await run(gate(), 'POST', '/api/item-action', { action: 'use' }, async () => {
