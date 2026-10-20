@@ -50,6 +50,14 @@ test('K3: a known reason shows its sentence; a missing reason keeps the old plai
   assert.equal(g.text('skill'), '重置未完成：伺服器拒絕');
 });
 
+test('K3 (m6): a reset looks the code up in the base table only, never another screen sentence', () => {
+  const h = harness('stat');
+  // SERVICE_ENTRY_COMBAT_RESTRICTED / RUNTIME_RESTARTED_RESULT_UNKNOWN are worded only for the service-entry / teleport screens.
+  h.settle({ commandId: id, charId: 7, status: 'REJECTED', reasonCode: 'SERVICE_ENTRY_COMBAT_RESTRICTED' });
+  assert.doesNotMatch(h.text('stat'), /決鬥|PK|服務/, h.text('stat'));
+  assert.match(h.text('stat'), /^重置未完成：/);
+});
+
 test('K3: a closed row with an uncertain result says the result is unknown, not "reset failed"', () => {
   const h = harness('stat');
   h.settle({ commandId: id, charId: 7, status: 'CANCELLED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' });
