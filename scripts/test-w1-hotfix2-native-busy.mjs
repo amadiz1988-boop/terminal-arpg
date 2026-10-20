@@ -35,7 +35,6 @@ function topLevel(head) {
   assert.ok(a >= 0, `declaration: ${head}`);
   return source.slice(a + 1, source.indexOf('\n}\n', a) + 2);
 }
-const optional = head => source.includes(`\n${head}`) ? topLevel(head) : '';
 const HttpError = runInNewContext(between('class HttpError extends Error {', '\nconst serviceEntryAdmission') + '\nHttpError');
 const CHAR = 7, account = { accountId: 3, characterId: CHAR };
 const FARM = 'pay_fild04', HUB = 'g8l_hub';
@@ -54,8 +53,6 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
   const context = {
     HttpError, W1_ACTION, buildW1CommandPayload, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId,
     randomUUID, farmOperations, Date, Number, String, JSON, Promise, Set, Map, Object, Array,
-    // main still names these; the v2 code must not need them (an empty one would only hide a leftover guard)
-    pendingRelocations: new Map(), relocationRequests: new Set(), deferredFarmResume: new Map(),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000, nativeSupplyPolicyCommandEnabled: supply,
     stoppableAgentModes: new Set(['AUTO_FARM']),
     farmMapEligibility: m => ({ map: { map: m }, farmable: true, farmSelectionAvailable: true }),
@@ -102,7 +99,6 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     json: (_, statusCode, body) => ({ statusCode, body }),
   };
   const code = [
-    optional('async function releaseSettledTownPending('),
     topLevel('async function farmSelectionActivation('),
     between('const teleportRequests = createTeleportRequestDedupe();', '\nasync function queuePlayerWorldMapTeleport('),
     topLevel('async function queuePlayerWorldMapTeleport('),
@@ -238,7 +234,9 @@ test('MINOR 4：手動 stop 已確認、teleport 未送時開頁回城仍送 Nat
     assert.deepEqual(w.commands.map(row => row.action), ['stop_farm'], '手動傳送尚未送出');
     assert.equal(w.manualAdmissions(), 1, '另一分頁仍在兩段式手動 admission');
     const marker = w.marker();
-    const opening = await w.hub({ mapId: HUB, requestId: openId, commandId: openId, preservePendingTeleport: true });
+    const opened = await outcome(w.hub({ mapId: HUB, requestId: openId, commandId: openId, preservePendingTeleport: true }));
+    assert.equal(opened.error, undefined, '開頁回城不得因另一分頁手動 admission 而被 Web 拒絕');
+    const opening = opened.value;
     assert.equal(opening.statusCode, 202, '開頁回城不以 Web 手動 admission 當忙碌真相');
     assert.equal(w.commands.length, 2);
     assert.equal(w.commands[1].commandId, openId);

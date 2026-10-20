@@ -2757,11 +2757,9 @@ async function queueCanaryAutomation(account, controller, body) {
       // proves nothing is farming and no start is in flight does the answer carry settled:'noop' (the stop changed nothing; NOT
       // admission:'refused', the marker is already written). Anything unsure (read failed, odd mode, a CONFIRMED start the read
       // does not show, an error anywhere) carries nothing: 結果未定, as before. No decision from the possibly stale route read.
-      const hadPending = deferredFarmResume.has(charId);
       // W2 fix20: the start (if any) that had not settled when this stop came in. Memory only, taken before the fence.
       const startAtEntry = farmOperations.startSnapshot(charId);
       return farmOperations.cancel(charId, async () => {
-        deferredFarmResume.delete(charId);
         const persisted = await readPersistedRelocation(account.accountId);
         await writeJsonAtomic(persistedRelocationPath(account.accountId), {
           cancelled: true, characterId: charId, createdAt: Date.now(),
@@ -2783,7 +2781,7 @@ async function queueCanaryAutomation(account, controller, body) {
         }
         const current = await readCharacterControllerStatus(account, charId,
           { includeFarmTarget: true });
-        if ((hadPending || persisted?.targetMap) && current.available && current.controller === SERVER_AGENT_OWNER &&
+        if (persisted?.targetMap && current.available && current.controller === SERVER_AGENT_OWNER &&
             current.agentMode === 'PERSISTENT_IDLE')
           return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED',
             ownership: await getOwnershipStatus(account, charId), controller: current };
@@ -3049,17 +3047,6 @@ async function clearPersistedRelocation(account) {
   await unlink(persistedRelocationPath(account.accountId)).catch(() => {});
 }
 
-// R2 AUTO_FARM deferred-restore resume. Native (AUTO_FARM_RESTORE_DEFERRED)
-// keeps the authoritative target_map / target_rules and loads PERSISTENT_IDLE
-// when a restart happens off the farm map. This server-side loop returns the
-// character with the SAME canonical relocation coordinator and resumes the
-// ORIGINAL farm intent. It never
-// rewrites the target, never farms the current map, and never plans its own
-// route. Native alone grants _farmRestore DEFERRED after an off-target restart.
-// Safety standby and legacy idle keep their selected map without auto-resuming.
-const deferredFarmResume = new Map(); // charId -> { revision, targetMap, retryAt, attempts }
-const deferredFarmResumeRunning = new Set();
-
 async function farmSelectionActivation(account, targetMap, recovering, requestId = null) {
   const prior = recovering ? await readPersistedRelocation(account.accountId) : null;
   if (prior?.targetMap === targetMap && prior.activation) return prior.activation;
@@ -3199,11 +3186,11 @@ function claimManualRefusal(error, hadPrevious = false, prepared = false) {
   }
   return error;
 }
-// What the fence would cancel: a pending/deferred trip, a durable trip intent (a stop's bare cancelled marker is not a trip), a
+// What the fence would cancel: a durable trip intent (a stop's bare cancelled marker is not a trip), a
 // start still accepted or being admitted (a start that already ended is not). Memory plus the marker the caller already read: no extra IO.
 // 'alive': something in this process the fence cancels for good. 'durable': only a record on disk (nothing in memory follows it).
 function manualTravelPrevious(charId, durable) {
-  if (deferredFarmResume.has(charId) || farmOperations.pendingStart(charId) || farmOperations.busy(charId))
+  if (farmOperations.pendingStart(charId) || farmOperations.busy(charId))
     return 'alive';
   return durable?.characterId === charId && !(durable.cancelled && !durable.manualIntent) ? 'durable' : null;
 }
@@ -3374,7 +3361,6 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
   const previous = replay ? null : manualTravelPrevious(charId, durable);
   const hadPrevious = previous === 'alive';
   const fresh = await fence(async () => {
-    deferredFarmResume.delete(charId);
     if (!replay) await writeJsonAtomic(persistedRelocationPath(account.accountId), {
       cancelled: true, characterId: charId, createdAt: Date.now(), manualIntent });
     const activationId = farmOperations.activation(charId);
@@ -9935,7 +9921,7 @@ const handleAdminRescueRequest = createAdminRescueRoute({
     accountId: account.accountId, characterId: account.characterId, ...body }),
   queueCommand: queueOwnershipCommand, readCommand: readOwnershipCommand,
   selectMap: queueManualRainbowIntent, supplyEnabled: () => nativeSupplyPolicyCommandEnabled,
-  farm: { operations: farmOperations, deferred: deferredFarmResume,
+  farm: { operations: farmOperations,
     waitCommand: waitForResetCommand,
     writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },
 });

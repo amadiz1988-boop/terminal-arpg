@@ -36,9 +36,9 @@ type FixtureDeps = {
   queueCommand:(account:unknown,cid:number,body:CommandIntent,payload?:unknown)=>Promise<Command>;
   readCommand:(account:unknown,cid:number,id:string)=>Promise<Command|undefined>;
   saveConfig:(account:unknown,body:{config:CanonicalConfig;expectedRevision:number})=>Promise<{config:CanonicalConfig}>;
-  selectMap:(account:unknown,mapId:string,kind:string)=>Promise<{targetMap:string;kind:string;command:null}>;
+  selectMap:(account:unknown,mapId:string,kind:string)=>Promise<{targetMap:string;kind:string;command:Command|null}>;
   supplyEnabled:()=>boolean;store:Store;audit:(event:AuditEvent)=>Promise<void>;locks?:Map<number,string>;
-  farm:{operations:ReturnType<typeof createFarmOperationLifecycle>;pending:Map<number,object>;deferred:Map<number,object>;
+  farm:{operations:ReturnType<typeof createFarmOperationLifecycle>;
     writeMarker:()=>Promise<void>;waitCommand:()=>Promise<{status:string}>};
 };
 type FixtureOverrides = Partial<Omit<FixtureDeps,'store'>> & {store?:Partial<Store>};
@@ -51,7 +51,8 @@ function fixture(overrides: FixtureOverrides = {}) {
     ownershipState: 'SERVER_AGENT', runtimeState: 'ACTIVE', agentMode: 'SERVICE_FAILED', taskType: 'SERVICE', targetMap: 'g8l_hub' };
   let live: Live = { ...identity, fresh: true, resident: true, revision: 106, map: 'g8l_hub' };
   const order: string[] = [], receipts = new Map<string,Receipt>(), commands = new Map<string,Command>(), events: AuditEvent[] = [];
-  const pending = new Map([[identity.charId, {}]]), deferred = new Map([[identity.charId, {}]]);
+  const operations = createFarmOperationLifecycle(), cancel = operations.cancel;
+  operations.cancel = (...args) => { order.push('fence'); return cancel(...args); };
   const kafra: Kafra = { ...identity, consistent: true, available: true, revision: 106,
     inventoryGeneration: 21, storageGeneration: 7, service: {npc: '#G8L_HubStorage', map:'g8l_hub', storageMenuIndex:1},
     inventory: [{ inventoryIndex:0, inventoryGeneration:21, itemId:501, amount:100, itemIdentity }], storage: [] };
@@ -69,23 +70,25 @@ function fixture(overrides: FixtureOverrides = {}) {
     }, selectMap: async (_a, mapId, kind) => {
       order.push('map'); return { targetMap:mapId, kind, command: null };
     }, supplyEnabled: () => true, store, audit: async (event) => { order.push(`audit:${event.result}`); events.push(event); },
-    farm: { operations:createFarmOperationLifecycle(), pending, deferred,
+    farm: { operations,
       writeMarker: async () => { order.push('marker'); }, waitCommand: async () => ({status:'CONFIRMED'}) }, ...dependencyOverrides };
   deps.store = store;
   const transport = createAdminRescueTransport(deps);
   const request = (action='stop', extra:Record<string,unknown>={}) => transport.submit({charId:String(identity.charId), action,
     adminContext, originAllowed:true, body:{requestId:randomUUID(),expectedRevision:106,...extra}});
-  return {deps, transport, request, order, receipts, commands, events, pending, deferred, kafra,
+  return {deps, transport, request, order, receipts, commands, events, kafra,
     updateState: (patch:Partial<State>) => { state = {...state,...patch}; }, updateLive:(patch:Partial<Live>) => {live={...live,...patch};} };
 }
 
 describe('G8L-220 administrator rescue', () => {
-  it('stops SERVICE_FAILED through Native after backup/audit and cancels pending farm resumes', async () => {
+  it('stops SERVICE_FAILED through Native after backup/audit and the real farm cancellation fence', async () => {
     const f=fixture(); const result=await f.request();
     expect(result.status).toBe(202); expect(result.body.command.action).toBe('stop_farm');
     expect(f.order.indexOf('backup')).toBeLessThan(f.order.indexOf('marker'));
     expect(f.order.indexOf('audit:ADMITTED')).toBeLessThan(f.order.indexOf('native'));
-    expect(f.pending.size).toBe(0); expect(f.deferred.size).toBe(0);
+    expect(f.order.filter(x=>x==='fence')).toHaveLength(1);
+    expect(f.order.indexOf('fence')).toBeLessThan(f.order.indexOf('marker'));
+    expect(f.order.indexOf('marker')).toBeLessThan(f.order.indexOf('native'));
     expect(result.body.state).toBe('QUEUED');
   });
   it('keeps stop available when unrelated config or Kafra read models are unavailable', async () => {
@@ -196,7 +199,7 @@ describe('G8L-220 administrator rescue', () => {
     const g=fixture(); const queued=await g.request('grind-target',{mapId:'prt_fild08'});
     const input={charId:'150035',requestId:queued.body.requestId,adminContext,originAllowed:true};
     expect((await g.transport.result(input)).body.state).toBe('PENDING');
-    g.pending.clear(); g.updateState({revision:106,agentMode:'AUTO_FARM',targetMap:'prt_fild08'}); g.updateLive({map:'prt_fild08'});
+    g.updateState({revision:106,agentMode:'AUTO_FARM',targetMap:'prt_fild08'}); g.updateLive({map:'prt_fild08'});
     const ok=await g.transport.result(input); expect(ok.body.state).toBe('CONFIRMED');
     const s=fixture(); const dep=await s.request('storage-deposit',{itemId:501,inventoryIndex:0,inventoryGeneration:21,storageGeneration:7,quantity:50,itemIdentity});
     const sin={charId:'150035',requestId:dep.body.requestId,adminContext,originAllowed:true};
@@ -299,7 +302,7 @@ describe('rescue files and missing player instance', () => {
       farmOperations:{cancel:async(_id:number,work:()=>Promise<unknown>)=>{cancellations++;return work();}},randomUUID,
       readAgentStateRow:async()=>({revision:107}),
       HttpError:class extends Error {constructor(public statusCode:number,message:string){super(message);}},
-      pendingRelocations:{delete:()=>{writes++;}},writeJsonAtomic:async()=>{writes++;},
+      writeJsonAtomic:async()=>{writes++;},
     });
     await expect(select({accountId:2000170,characterId:150035},'prt_fild08','farm',null,106)).rejects.toThrow('stale_revision');
     expect(writes).toBe(0);
@@ -331,12 +334,14 @@ describe('rescue files and missing player instance', () => {
       expect(await readFile(path,'utf8')).toBe(before);
     }finally{expect(root.startsWith(join(tmpdir(),'g8l220-storage-'))).toBe(true);await rm(root,{recursive:true,force:true});}
   });
-  it('persists FAILED so it survives removal of the pending farm entry', async () => {
-    const g=fixture(); const queued=await g.request('grind-target',{mapId:'prt_fild08'});
+  it('persists FAILED from its own command so it survives removal of the command row', async () => {
+    const command:Command={charId:150035,commandId:randomUUID(),action:'world_map_teleport',expectedRevision:106,status:'REJECTED'};
+    const g=fixture({selectMap:async(_a,mapId,kind)=>({targetMap:mapId,kind,command})});
+    const queued=await g.request('grind-target',{mapId:'prt_fild08'});
     const input={charId:'150035',requestId:queued.body.requestId,adminContext,originAllowed:true};
-    g.pending.set(150035,{commandId:'follow-1'}); g.commands.set('follow-1',{charId:150035,commandId:'follow-1',action:'world_map_teleport',expectedRevision:106,status:'REJECTED'});
+    g.commands.set(command.commandId,command);
     expect((await g.transport.result(input)).body.state).toBe('FAILED');
-    g.pending.clear();
+    g.commands.delete(command.commandId);
     expect((await g.transport.result(input)).body.state).toBe('FAILED');
     expect(g.receipts.get(`150035:${queued.body.requestId}`)?.phase).toBe('FAILED');
   });

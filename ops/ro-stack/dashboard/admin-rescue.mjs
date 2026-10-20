@@ -191,7 +191,6 @@ export function createAdminRescueTransport(deps) {
       let command = null, operation = null;
       if (input.action === 'stop') {
         command = await farm.operations.cancel(charId, async () => {
-          farm.deferred.delete(charId);
           await farm.writeMarker(account, { cancelled: true, characterId: charId, createdAt: Date.now() });
           const activationId = farm.operations.activation(charId);
           if (activationId) {

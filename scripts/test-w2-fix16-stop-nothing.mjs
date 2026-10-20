@@ -72,7 +72,7 @@ function rig({ routeRead = null, reread = null, persisted = null, waitStatus = '
   const markerPath = join(dir, 'relocation-pending.json');
   const spy = { sql: 0, queued: [], waits: 0, reads: 0 };
   const farmOperations = createFarmOperationLifecycle(clock ? { clock } : {});
-  const state = { deferredFarmResume: new Map(), manualRainbowAdmissions: new Map() };
+  const state = { manualRainbowAdmissions: new Map() };
   const idle = IDLE, farming = FARMING;
   const context = {
     HttpError, W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' }, SERVER_AGENT_OWNER: 'SERVER_AGENT',
@@ -338,22 +338,7 @@ test('fix19 不確定：開始的結案等不到（farm_activation_settling）�
   } finally { h.done(); }
 });
 
-// ---- 換地圖／暫緩恢復進行中：原行為（PENDING_FARM_CANCELLED），不是 noop ---------------------------------------------------
-// W1 熱修 v2：網頁不再有 pendingRelocations／relocationRequests（換地圖進行中＝磁碟上的移動意圖檔，見下方 M3）。
-for (const [label, arm] of [
-  ['暫緩恢復掛機（deferredFarmResume）', (h) => h.deferredFarmResume.set(CHAR, { targetMap: 'x' })],
-]) {
-  test(`fix19 (2c): ${label}時按停止 → 照常取消，PENDING_FARM_CANCELLED，不得回 noop`, async () => {
-    const h = rig();
-    try {
-      arm(h);
-      const out = await h.stop();
-      notNoop(out);
-      assert.equal(out.payload.reason, 'PENDING_FARM_CANCELLED', JSON.stringify(out.payload));
-      assert.equal(h.markerWritten(), true);
-    } finally { h.done(); }
-  });
-}
+// W1 fix1: the writerless deferred Map and its artificial seed are retired; the durable-intent cancellation below remains.
 
 // ---- M3 (review18 PROBE-S2): 蝴蝶翅膀前的停止回到原行為 ---------------------------------------------------------------------
 test('fix19 M3 (PROBE-S2): 記憶體是空的、磁碟上還有移動意圖檔 → 停止回 PENDING_FARM_CANCELLED 並把意圖檔改寫成取消標記（蝴蝶翅膀不會再被擋）', async () => {
