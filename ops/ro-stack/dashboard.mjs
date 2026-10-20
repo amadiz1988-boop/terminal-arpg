@@ -72,6 +72,7 @@ import { createGoogleAccountAuth, createGoogleRouteHandler } from './google-acco
 import { characterAutonomyEligibility } from './oauth-account-auth.mjs';
 import { createServer } from 'node:http';
 import { createFarmOperationLifecycle } from './dashboard/farm-operation-lifecycle.mjs';
+import { createPendingRelease, releasesPending } from './dashboard/pending-release.mjs';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
   mkdir,
@@ -1689,7 +1690,8 @@ const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
   receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions],
   // W2 fix16/fix20: a start_farm that reached a terminal result is no longer "accepted but not yet effective": manual travel's
   // "previous trip" and 停止掛機's snapshot (startSnapshot / settledBefore) both read this.
-  onSettled: (row) => { if (row.action === 'start_farm') farmOperations.settleActivation(row.charId, row.commandId); } });
+  // W1 hotfix: a rejected / closed teleport or hunt command frees its pendingRelocations guard at once (a refusal is a result, the page is operable again).
+  onSettled: (row) => { if (row.action === 'start_farm') farmOperations.settleActivation(row.charId, row.commandId); pendingRelease.onSettled(row); } });
 persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -3182,6 +3184,7 @@ const deferredFarmResumeRunning = new Set();
 // selects a monster; no mobId is resolved, generated or persisted. No route
 // waypoint, portal sequence or raw command ever comes from the browser.
 const relocationRequests = new Set();
+const pendingRelease = createPendingRelease({ pendingRelocations, relocationRequests, readPersistedRelocation, clearPersistedRelocation });
 
 async function farmSelectionActivation(account, targetMap, recovering, requestId = null) {
   const prior = recovering ? await readPersistedRelocation(account.accountId) : null;
@@ -3804,16 +3807,16 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
 // G8L-211 W-RELOC: a town / World Tree teleport pending ends with its command, but nothing else clears it any more
 // (reconcileRelocations is gone). The player's next press reads that one command once (no loop, no timer): a
 // terminal command releases the pending and its durable intent; anything else, or an unreadable row, keeps the guard.
+// W1 hotfix: any pending whose command Native rejected (or closed without a known result) is released the same way, whatever its stage
+// or kind. The terminal push (pendingRelease.onSettled) does it first; this covers a push nobody was watching. CONFIRMED still frees
+// only a town teleport waiting for arrival.
 async function releaseSettledTownPending(account, charId) {
   const pending = pendingRelocations.get(charId);
-  if (!pending || pending.kind !== 'town' || pending.stage !== 'WAIT_WORLD_MAP_ARRIVAL' || !pending.commandId) return;
+  if (!pending?.commandId) return;
+  const townArrival = pending.kind === 'town' && pending.stage === 'WAIT_WORLD_MAP_ARRIVAL';
   const command = await getOwnershipCommand(account, charId, pending.commandId).catch(() => null);
-  if (!['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status)) return;
-  if (pendingRelocations.get(charId) !== pending) return;
-  pendingRelocations.delete(charId);
-  const durable = await readPersistedRelocation(account.accountId);
-  if (durable?.kind === 'world-map-town' && durable.characterId === charId && durable.targetMap === pending.targetMap)
-    await clearPersistedRelocation(account);
+  if (!(townArrival ? ['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status) : releasesPending(command))) return;
+  await pendingRelease.release(charId, pending);
 }
 
 async function queueServerAgentRelocation(account, controller, requestedMapId) {
@@ -3962,7 +3965,7 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
       );
       pendingRelocations.set(charId, {
         accountId: Number(account.accountId), charId, targetMap: mapId,
-        stage: 'WAIT_START_FARM', attempts: 0, busy: false,
+        stage: 'WAIT_START_FARM', commandId: command?.commandId, attempts: 0, busy: false,
         deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
       });
       return {
@@ -4018,7 +4021,7 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
       : null, true);
     pendingRelocations.set(charId, {
       accountId: Number(account.accountId), charId, targetMap: mapId,
-      route: directStep.route, stage: 'WAIT_IDLE', attempts: 0,
+      route: directStep.route, stage: 'WAIT_IDLE', commandId: command?.commandId, attempts: 0,
       busy: false,
       routeEngine: plan.routeEngine ?? null,
       sourceDigest: plan.sourceDigest ?? null,
@@ -4043,6 +4046,7 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
     targetMap: mapId,
     route: null,
     stage: 'RELOCATION',
+    commandId: command?.commandId,
     relocationPlan: plan,
     kafraContext: kafraContextForPlan(plan),
     relocationProgress: createRelocationProgress(),

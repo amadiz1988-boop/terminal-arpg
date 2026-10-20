@@ -203,3 +203,27 @@ test('沒有觀看者：推送沒有 wake，pending 不會被這條路徑釋放�
     assert.equal(h.pendingRelocations.size, 1, '沒人看＝0 負擔，不為此讀 DB');
   } finally { h.close(); }
 });
+
+test('釋放是同步的：onSettled 回來的那一刻 pending 已經不在（玩家立刻再按不會 409），durable 檔案清除之後才完成', async () => {
+  const pendingRelocations = new Map([[CHAR, { accountId: 1, charId: CHAR, stage: 'WAIT_FARM', targetMap: 'prt_fild08', commandId: ID(1) }]]);
+  let release;
+  const gate = new Promise((resolveGate) => { release = resolveGate; });
+  let cleared = 0;
+  const pendingRelease = releaseModule.createPendingRelease({ pendingRelocations, relocationRequests: new Set(),
+    readPersistedRelocation: async () => { await gate; return { characterId: CHAR, targetMap: 'prt_fild08', kind: 'world-map-farm' }; },
+    clearPersistedRelocation: async () => { cleared++; } });
+  pendingRelease.onSettled({ charId: CHAR, commandId: ID(1), action: 'start_farm', status: 'REJECTED', reasonCode: 'STORAGE_FULL' });
+  assert.equal(pendingRelocations.size, 0, '檔案還沒讀完，記憶體守門已經放開');
+  assert.equal(cleared, 0);
+  release(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r));
+  assert.equal(cleared, 1);
+});
+
+test('durable 檔案讀不到／清不掉：記憶體照樣釋放，不丟例外進推送', async () => {
+  const pendingRelocations = new Map([[CHAR, { accountId: 1, charId: CHAR, stage: 'WAIT_FARM', targetMap: 'prt_fild08', commandId: ID(1) }]]);
+  const pendingRelease = releaseModule.createPendingRelease({ pendingRelocations, relocationRequests: new Set(),
+    readPersistedRelocation: async () => { throw new Error('disk'); }, clearPersistedRelocation: async () => {} });
+  pendingRelease.onSettled({ charId: CHAR, commandId: ID(1), status: 'REJECTED' });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(pendingRelocations.size, 0);
+});

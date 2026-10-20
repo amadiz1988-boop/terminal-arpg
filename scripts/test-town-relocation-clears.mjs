@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { resolve, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { createPendingRelease, releasesPending } from '../ops/ro-stack/dashboard/pending-release.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId }
   from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 
@@ -35,7 +36,7 @@ const projection = { ...base, farmRows: new Map([['prt_fild08', farm]]),
     landing: { x: 150, y: 180 } }]]) };
 
 const TOWN_COMMAND = 'a'.repeat(8) + '-0000-4000-8000-' + 'b'.repeat(12);
-function harness({ commandStatus, pendingKind = 'town', stage = 'WAIT_WORLD_MAP_ARRIVAL', commandRow = 'row', pendingTarget = 'g8l_hub',
+function harness({ onRead = null, commandStatus, pendingKind = 'town', stage = 'WAIT_WORLD_MAP_ARRIVAL', commandRow = 'row', pendingTarget = 'g8l_hub',
   durable = { characterId: 2, targetMap: 'g8l_hub', kind: 'world-map-town' } } = {}) {
   const account = { accountId: 1, characterId: 2 };
   const reads = { command: 0 }, commands = [];
@@ -55,6 +56,7 @@ function harness({ commandStatus, pendingKind = 'town', stage = 'WAIT_WORLD_MAP_
     clearPersistedRelocation: async () => { marker = null; },
     getOwnershipCommand: async (_, charId, id) => {
       reads.command++;
+      onRead?.(pendingRelocations);
       if (id !== TOWN_COMMAND || commandRow !== 'row') throw new HttpError(404, 'command_not_found');
       return { commandId: id, charId, action: 'world_map_teleport', status: commandStatus };
     },
@@ -73,6 +75,10 @@ function harness({ commandStatus, pendingKind = 'town', stage = 'WAIT_WORLD_MAP_
     observationConfigCache: new Map(), instancesRoot: 'in-memory-only', instanceId: () => 'x',
     join: (...parts) => parts.join('/'),
   };
+  // the real release helpers (dashboard/pending-release.mjs) over this harness's own maps and marker
+  context.releasesPending = releasesPending;
+  context.pendingRelease = createPendingRelease({ pendingRelocations, relocationRequests: context.relocationRequests,
+    readPersistedRelocation: context.readPersistedRelocation, clearPersistedRelocation: context.clearPersistedRelocation });
   const run = runInNewContext(`${availability}\n${queue}\n${relocation}\n({ queuePlayerWorldMapTeleport, queueServerAgentRelocation })`, context);
   const controller = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', revision: 5,
     liveStatus: { fresh: true, map: 'g8l_hub', revision: 5, zeny: 1_000_000 } };
@@ -192,6 +198,16 @@ for (const [pendingKind, stage] of [['farm', 'WAIT_WORLD_MAP_ARRIVAL'], ['town',
   delete h.pendingRelocations.get(2).commandId;
   const result = await h.press();
   assert.equal(result.statusCode, 409); assert.equal(h.reads.command, 0);
+  checks++;
+}
+// The pending is replaced by a newer press while the one read is in flight: the newer pending is never released by the older command.
+{
+  const newer = { accountId: 1, charId: 2, targetMap: 'prt_fild08', kind: 'farm', stage: 'WAIT_FARM', commandId: 'c'.repeat(8) + '-0000-4000-8000-' + 'd'.repeat(12) };
+  const h = harness({ commandStatus: 'REJECTED', pendingKind: 'farm', stage: 'WAIT_FARM', pendingTarget: 'prt_fild08',
+    onRead: (maps) => maps.set(2, newer) });
+  const result = await h.press();
+  assert.equal(result.statusCode, 409, 'the newer pending still guards');
+  assert.equal(h.pendingRelocations.get(2), newer, 'the newer pending is untouched');
   checks++;
 }
 // Not rejected yet: still the guard (QUEUED / ACCEPTED), for the farm stages too.

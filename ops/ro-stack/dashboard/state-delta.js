@@ -786,7 +786,7 @@
     const controller = currentAutomationController(state);
     const actions = controller?.actions, blockers = controller?.actionBlockers ?? {};
     const activeTask = taskInProgress(state?.derived);
-    const offline = state?.derived?.runtimePhase === 'OFFLINE';
+    const offline = state?.derived?.runtimePhase === 'OFFLINE', held = root.StateDelta.heldPressNotice?.(state, offline || activeTask); // W1 hotfix: the refusal of the last hunt press (state-delta-commands.js)
     query('#start').disabled = offline || (actions ? actions.startFarm !== true : activeTask || Boolean(state?.running));
     query('#stop').disabled = offline || (actions ? actions.stopFarm !== true : activeTask || !state?.running);
     query('#start').title = blockers.startFarm ? message(blockers.startFarm) : '';
@@ -794,7 +794,7 @@
     query('#automationNotice').textContent = rejected
       ? '連線名額已滿，稍後自動重試'
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
-      : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : knownReasonText(state?.derived?.standbyReason?.code) ?? '';
+      : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
   root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
