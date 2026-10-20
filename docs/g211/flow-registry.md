@@ -1,6 +1,6 @@
 # G8L-211 連線登記表（P-GUARD）
 
-`docs/g211/flow-registry.json` 是 FLOWS（F001 起 163 列）在 repo 裡的版本。守門分兩層，用同一份資料：
+`docs/g211/flow-registry.json` 是 FLOWS（F001 起 167 列（F001–F178 中有編號的 163 列＋GUARD＋ 新增 F179–F182））在 repo 裡的版本。守門分兩層，用同一份資料：
 
 - **靜態層** `scripts/check-flow-registry.mjs`＋`scripts/flow-ast.mjs`：用 repo 既有的 typescript（devDependency）把 JS／MJS 解析成 AST，比對程式與登記表，沒登記就 FAIL。要找哪些名稱（網路原語、包裝函式、整包載入函式、計時器、生命週期事件、觸發建構子、全域物件、計時器模組）全部讀登記表的 `rules`。
 - **執行期層** `scripts/g211-flow-probe.mjs`＋`scripts/g211-page-fixture.mjs`：把真的 dashboard 頁面（`index.html` 的每個 `<script>`，含頁面之後動態載入的）放進 node:vm，fetch／EventSource／XMLHttpRequest／WebSocket／sendBeacon／換頁／計時器全部由探針接管、用虛擬時鐘跑；假伺服器的路由處理也包一層，記每個客戶端對每個 API 的呼叫。頁面閒置期間對同一個不在例外清單的 API 讀 ≥2 次＝FAIL。閒置期間觸發的事件就是 `rules` 的生命週期事件（`runtime.leaveEvents` 除外）。
@@ -58,7 +58,7 @@
 
 ## 後續補登（尚無程式列的 flow）
 
-守門每次印 `WARN N flows have no code rows yet: F…`（`--json` 的 `flowsWithoutEntries`）。規則：PR 動到清單上的 flow，就在同一個 PR 把它的程式列從 `UNTRIAGED` 改成該 F 編號（或新增列）；N 只減不增，上限寫死在 `LIMITS.flowsWithoutEntriesMax`（現為 79），變多就 FAIL、變少要同步調低。不准用萬用略過或假列湊數。
+守門每次印 `WARN N flows have no code rows yet: F…`（`--json` 的 `flowsWithoutEntries`）。規則：PR 動到清單上的 flow，就在同一個 PR 把它的程式列從 `UNTRIAGED` 改成該 F 編號（或新增列）；N 只減不增，上限寫死在 `LIMITS.flowsWithoutEntriesMax`（現為 45），變多就 FAIL、變少要同步調低。不准用萬用略過或假列湊數。
 
 ## 已知缺口（尚未檢查）
 
@@ -77,4 +77,17 @@ P-RETIRE 要拆的 5 條路由（`/api/combat-snapshot`、`/api/live-position`�
 
 ## 目前登記
 
-多數列是 `UNTRIAGED`（來自 INVENTORY 的初次匯入），已能由端點對到 FLOWS 的列填了 F 編號；歸類工作逐 PR 把 `UNTRIAGED` 變少並同步調低 `LIMITS.untriagedMax`。本表的 native 列來自 Native `origin/main`（sha 見 JSON 的 `native`）。
+`UNTRIAGED` 已清零（GUARD＋，2026-10-20）：每列都有 F 編號、P-xxx 或 UI，`LIMITS.untriagedMax` 為 0，新增列填 `UNTRIAGED` 一律紅。多路由合一的列（item-action、ownership/commands、quest-runtime／assassin-quest、social、worldtree 樣板）只能填一個 F，填的是主要那個；逐動作的 F 對照由 PK-TT 的指令表負責（見下節）。本表的 native 列來自 Native `origin/main`（sha 見 JSON 的 `native`）。
+
+## 移交 PK-TT（MASTER-PLAN C1；GUARD＋ 不做的 4 條規則）
+
+unify 原本要在 GUARD＋ 加的 4 條新規則，全部改由 PK-TT 的表驅動檢查做，**這裡不實作、不留半套檢查**：
+
+| 規則 | 由誰做 | 本檔留的接口 |
+| --- | --- | --- |
+| handler 不讀 read model、不等 Native | TT A2（用 #276 的 `runWithHandlerNativeWaitContext`） | `route` 列的 `flow` 是 TT 指令表 `flow` 欄的對照基準；UNTRIAGED 已清零，TT 不會因 F 編號缺而紅 |
+| 指令結果後不 refresh／不重讀 | TT A4（`scripts/g211-page-fixture.mjs` 加 `command` 情境，判定沿用 `IDLE_REPEAT_READ`，另加 `A4_REFRESH:`） | 執行期層的 page fixture 與判定函式保持現狀供 TT 擴充；F179（指令追蹤與結果讀回）、F180（頁面生命週期）是 TT 要看的兩個 flow |
+| 拒絕原因碼都有白話 | TT C1 | 無（不在連線登記表範圍） |
+| Native 新欄位都有對照列 | TT B1 | `native-frame` 列只管「Native 有沒有送這種 frame」，欄位對照不在本表 |
+
+TT 上線時若需要新增 `entries` 欄位或 `flows` 列，照本檔「合併時順手登記」與釘選規則走（只減不增、比對 origin/main），不另開第二份登記表。
