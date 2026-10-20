@@ -572,8 +572,12 @@
   const isSettled = (command) => commandOutcome(command) !== 'PENDING';
   // B6 rank PENDING(0) < UNCERTAIN(1) < terminal(2). LIVE_FIELDS: Native live fields (`f`) a join may read; full replaces, delta merges.
   const LIVE_FIELDS = ['map', 'mode', 'phase', 'rev', 'owner', 'own', 'resident'];
-  function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000 } = {}) {
+  // K1 (W-RESULT-a): a terminal row is accepted once; a later terminal row that differs is dropped, counted and handed to onConflict
+  // (both sources can answer in `both` mode). The log of dropped rows keeps the newest CONFLICT_LOG_MAX.
+  const CONFLICT_LOG_MAX = 32;
+  function createCommandBus({ setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), keep = 64, keepMs = 10 * 60_000, onConflict = null } = {}) {
     const waiters = new Map(), seen = new Map(), live = new Map(), joins = new Set(), watched = new Map();
+    let conflictCount = 0; const conflictLog = [];
     const character = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
     const seenKey = (id, charId) => `${id}|${character(charId)}`;
     const seenEntry = (id, charId = watched.get(id)?.charId) => character(charId)
@@ -605,8 +609,17 @@
         // An unobserved foreign row cannot poison this character's rank or cached terminal.
         const key = seenKey(id, command.charId), prior = seen.get(key)?.command;
         if (prior && rankOf(command) < rankOf(prior)) return false;
-        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null)) {
+        // The stage of an accept receipt (ACCEPTED + stage) is part of the key of a non-terminal row; a terminal row is keyed by status + reason.
+        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null) &&
+          (rankOf(command) === 2 || (prior.stage ?? null) === (command.stage ?? null))) {
           if (!prior.receipt && command.receipt) seen.get(key).command = command;
+          return false;
+        }
+        if (prior && rankOf(prior) === 2) { // K1: the first terminal wins; terminal against a different terminal is a conflict
+          const entry = { commandId: id, charId: character(command.charId) || null, action: command.action ?? prior.action ?? null,
+            first: { status: prior.status, reasonCode: prior.reasonCode ?? null }, second: { status: command.status, reasonCode: command.reasonCode ?? null } };
+          conflictCount += 1; conflictLog.push(entry); if (conflictLog.length > CONFLICT_LOG_MAX) conflictLog.shift();
+          onConflict?.(entry);
           return false;
         }
         seen.delete(key); seen.set(key, { id, command, at: now() }); trim();
@@ -614,6 +627,7 @@
         evaluate((join) => join.id === id);
         return true;
       },
+      stats: () => ({ conflicts: conflictCount, recent: [...conflictLog] }),
       latest: (commandId) => seenEntry(String(commandId))?.command ?? null,
       forget(commandId) { for (const [key, entry] of seen) if (entry.id === String(commandId)) seen.delete(key); },
       pending(limit = 8) { // B3: watched ids whose last row is not terminal (UNCERTAIN included), newest first, at most 8
