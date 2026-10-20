@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { COMMAND_TABLE, PACKAGE_DUE, REASON_OWNER, LEGACY_REASONS } from '../ops/ro-stack/command-table.mjs';
-import { FIELD_GROUPS, CODE_GROUPS, PENDING } from './g211-tt/registers.mjs';
+import { FIELD_GROUPS, CODE_GROUPS, PENDING, NOT_COMMAND_ROUTES } from './g211-tt/registers.mjs';
 import { requiredUntil, checkRowDeadline, checkGroupDeadline, expiredOn } from './lib/g211-tt/deadlines.mjs';
 
 const rules = { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER };
@@ -70,7 +70,10 @@ test('wired rows have no deadline to check', () => {
 });
 
 test('registers: a field/code group or pending file may not end before the pack that owns it', () => {
-  for (const group of [...FIELD_GROUPS, ...CODE_GROUPS, ...PENDING]) assert.deepEqual(checkGroupDeadline(group, rules), [], group.scope ?? group.file);
+  const queued = NOT_COMMAND_ROUTES.filter(entry => entry.queues === true);
+  assert.ok(queued.length > 0, 'the debts named by the route scan are registered');
+  for (const group of [...FIELD_GROUPS, ...CODE_GROUPS, ...PENDING, ...queued]) assert.deepEqual(checkGroupDeadline(group, rules), [], group.scope ?? group.file ?? group.key);
+  assert.ok(checkGroupDeadline({ key: 'POST /api/x', owner: 'W-GATE', until: '2026-11-05' }, rules).some(line => line.startsWith('ROW_UNTIL_BEFORE_OWNER:POST /api/x')));
   assert.ok(checkGroupDeadline({ scope: 'x', owner: 'W-GATE', until: '2026-11-05' }, rules).some(line => line.startsWith('ROW_UNTIL_BEFORE_OWNER:')));
   assert.ok(checkGroupDeadline({ scope: 'x', owner: 'NOBODY', until: '2026-11-05' }, rules).some(line => line.startsWith('ROW_OWNER_UNKNOWN:')));
 });
@@ -99,12 +102,12 @@ test('simulation: 10/31 expires no command row; 11/04 and 11/06 only the RETIRE 
 // a nested `node --test` must not inherit NODE_TEST_CONTEXT (it would print machine output and report nothing)
 const childEnv = today => Object.fromEntries([...Object.entries(process.env).filter(([key]) => key !== 'NODE_TEST_CONTEXT'), ['G211_TT_TODAY', today]]);
 const runTables = today => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=120000',
-  'scripts/test-g211-tt-table.mjs', 'scripts/test-g211-tt-ratchet.mjs'], { cwd: root, env: childEnv(today), encoding: 'utf8', timeout: 240000, maxBuffer: 64 * 1024 * 1024 });
+  'scripts/test-g211-tt-table.mjs', 'scripts/test-g211-tt-routes.mjs', 'scripts/test-g211-tt-ratchet.mjs'], { cwd: root, env: childEnv(today), encoding: 'utf8', timeout: 240000, maxBuffer: 64 * 1024 * 1024 });
 // "LEGACY_EXPIRED:<label> until=<date>": a command row (label = id), or a register group (fields:/codes:/pending:)
 const expiriesOf = out => [...new Map([...out.matchAll(/LEGACY_EXPIRED:(\S+) until=(\d{4}-\d\d-\d\d)/g)].map(match => [match[1], match[2]])).entries()];
 const otherRed = out => [...new Set([...out.matchAll(/\b(ROW_[A-Z_]+|RATCHET_[A-Z_]+|STALE_LEGACY|A\d[A-Z]?_[A-Z_]+|PIN_[A-Z_]+|C\d_[A-Z_]+|B\d_[A-Z_]+):/g)].map(match => match[1]))];
 const groupOwner = new Map([...FIELD_GROUPS.map(group => [`fields:${group.scope}`, group.owner]), ...CODE_GROUPS.map(group => [`codes:${group.scope}`, group.owner]),
-  ...PENDING.map(entry => [`pending:${entry.file}`, entry.owner])]);
+  ...PENDING.map(entry => [`pending:${entry.file}`, entry.owner]), ...NOT_COMMAND_ROUTES.filter(entry => entry.queues === true).map(entry => [`queues:${entry.key.split(' ')[1]}`, entry.owner])]);
 test('simulation with the real table tests: system date 10/31, 11/04 and 11/15 - only expiries, only of things whose packs are all past due', () => {
   const report = [];
   for (const today of ['2026-10-31', '2026-11-04', '2026-11-15']) {

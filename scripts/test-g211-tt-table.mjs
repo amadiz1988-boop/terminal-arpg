@@ -18,7 +18,7 @@ import { extractBaseSets } from './g211-tt/capture-base-pins.mjs';
 import { checkRowComplete, checkLegacyEvidence, legacyEvidence, checkRegistry, checkWiredNotInAllowlist } from './lib/g211-tt/table-model.mjs';
 import { readRepo, routeBlock, functionSource } from './lib/g211-tt/dashboard-slice.mjs';
 import { createRealPage } from './lib/g211-tt/page.mjs';
-import { gitShow, refExists, today } from './lib/g211-tt/base-ref.mjs';
+import { gitShow, refExists, today, tableInBase } from './lib/g211-tt/base-ref.mjs';
 
 const pins = JSON.parse(readFileSync(new URL('./g211-tt/pins/base-sets.json', import.meta.url), 'utf8'));
 const deps = { AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION };
@@ -26,20 +26,24 @@ const sources = { 'ops/ro-stack/dashboard.mjs': readRepo('ops/ro-stack/dashboard
 const exists = path => existsSync(new URL(`../${path}`, import.meta.url));
 const lines = failures => failures.join('\n');
 
-test('Q1: the table-derived sets are identical to origin/main a91d7cba6 (pinned snapshot)', () => {
+// Q1 proves that moving the lists into the table changed nothing. It holds while origin/main has no command table; after the first merge the table
+// is the baseline and the ratchet (test-g211-tt-ratchet: no live route deleted, new rows wired, legacy only down) is the comparison - a new
+// row must be allowed to change the sets (review m1).
+const q1 = { skip: tableInBase() ? 'origin/main has the command table: the ratchet is the comparison now' : false };
+test('Q1: the table-derived sets are identical to origin/main a91d7cba6 (pinned snapshot)', q1, () => {
   assert.deepEqual([...commandRoutes], pins.commandRoutes, 'commandRoutes: same members, same order');
   assert.deepEqual(commandRoutePatterns.map(String), pins.commandRoutePatterns, 'the two regexes of isPlayerCommandRoute');
   assert.deepEqual([...ownershipActionsFrom(deps)], pins.ownershipActions, 'ownershipActions literal: same members, same order');
 });
 
-test('Q1: ... and identical to what `git show a91d7cba6:` evaluates to (when that commit is available)', { skip: refExists(pins.ref) ? false : `commit ${pins.ref} is not in this clone; the pinned snapshot above still applies` }, () => {
+test('Q1: ... and identical to what `git show a91d7cba6:` evaluates to (when that commit is available)', { skip: tableInBase() ? q1.skip : refExists(pins.ref) ? false : `commit ${pins.ref} is not in this clone; the pinned snapshot above still applies` }, () => {
   const live = extractBaseSets(gitShow(pins.ref, 'ops/ro-stack/item-action-admission.mjs'), gitShow(pins.ref, 'ops/ro-stack/dashboard.mjs'), deps);
   assert.deepEqual([...commandRoutes], live.commandRoutes);
   assert.deepEqual(commandRoutePatterns.map(String), live.commandRoutePatterns);
   assert.deepEqual([...ownershipActionsFrom(deps)], [...live.ownershipActions]);
 });
 
-test('Q1: isPlayerCommandRoute answers exactly as the original function on every route, method and some strangers', () => {
+test('Q1: isPlayerCommandRoute answers exactly as the original function on every route, method and some strangers', q1, () => {
   const original = (path, method) => method === 'POST' && (new Set(pins.commandRoutes).has(path) ||
     /^\/api\/ro\/agents\/\d+\/ownership\/commands$/.test(path) || /^\/api\/quest-runtime\//.test(path));
   const paths = [...COMMAND_TABLE.map(row => row.path.replace(':id', '12')), ...pins.commandRoutes, '/api/ro/agents/12/ownership/commands', '/api/ro/agents/x/ownership/commands',
@@ -55,8 +59,7 @@ test('source: item-action-admission.mjs and dashboard.mjs read the table instead
 });
 
 const ctx = { cells: new Set(Object.keys(createRealPage().StateApply.CELLS)), owners: new Set(OWNERS), today: today(), rules: { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER } };
-test('table: 51 unique ids, frozen, every row complete, every row has examples', () => {
-  assert.equal(COMMAND_TABLE.length, 51, 'PLAN §3.1 measured 51 rows');
+test('table: unique ids, frozen, every row complete, every row has examples (the COUNT of rows belongs to the ratchet: legacy only down, new rows wired)', () => {
   assert.equal(new Set(COMMAND_TABLE.map(row => row.id)).size, COMMAND_TABLE.length, 'ROW_DUP: ids are unique');
   assert.ok(Object.isFrozen(COMMAND_TABLE) && COMMAND_TABLE.every(row => Object.isFrozen(row)));
   assert.deepEqual(Object.keys(COMMAND_EXAMPLES).sort(), COMMAND_TABLE.map(row => row.id).sort(), 'ROW_INCOMPLETE: examples and rows are the same ids');
@@ -136,10 +139,15 @@ test('route registry (#260 P-GUARD): the table and the registry describe the sam
   assert.deepEqual(failures, [], lines(failures));
 });
 
-test('film column (control ruling 2): exactly world_map_teleport and the two hunt entries are travel; no other row has a film', () => {
+test('film column (control rulings 2 and DECISIONS "g211-plan-fix 待裁 11 件" no. 2): world_map_teleport, the two hunt entries and service_enter are travel; no other row has a film', () => {
   const film = COMMAND_TABLE.filter(row => row.film === 'travel').map(row => row.id).sort();
-  assert.deepEqual(film, ['farm.start', 'hunt.target', 'travel.town'], 'ROW_FILM: svc.enter is open for the control (M1 PLAN 2.3) and stays null until it is ruled');
+  assert.deepEqual(film, ['farm.start', 'hunt.target', 'svc.enter', 'travel.town'], 'ROW_FILM: service_enter that has to move uses stage travel too (entryMode is only window data)');
   for (const row of COMMAND_TABLE) assert.ok(row.film === null || row.film === 'travel', `ROW_FILM:${row.id}`);
+});
+test('film follow-up column (ruling 1): the player-started supply-then-hunt rows say their later journey is announced by a PHASE/arv delta; nothing else does', () => {
+  const follow = COMMAND_TABLE.filter(row => row.filmFollow === 'phase').map(row => row.id).sort();
+  assert.deepEqual(follow, ['farm.start', 'hunt.target', 'travel.town'], 'ROW_FILMFOLLOW');
+  for (const row of COMMAND_TABLE) assert.ok(row.filmFollow === null || row.filmFollow === 'phase', `ROW_FILMFOLLOW:${row.id}`);
 });
 test('multi-action F: every row says the F the registry holds for its route when its own F is not that one, and the registry agrees', () => {
   const registry = JSON.parse(readFileSync(registryPath, 'utf8'));

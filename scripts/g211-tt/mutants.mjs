@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { FRAMEWORK_MUTANTS } from '../lib/g211-tt/mutant.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const TESTS = ['table', 'commands', 'fields', 'reasons', 'ratchet', 'deadlines', 'self'].map(name => `scripts/test-g211-tt-${name}.mjs`);
+const TESTS = ['table', 'routes', 'commands', 'fields', 'reasons', 'ratchet', 'deadlines', 'self'].map(name => `scripts/test-g211-tt-${name}.mjs`);
 const arg = name => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 
 function run(cwd, env, label) {

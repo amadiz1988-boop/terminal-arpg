@@ -22,6 +22,8 @@ import * as runnerNs from './lib/g211-tt/runner.mjs';
 import { PACKAGE_DUE, REASON_OWNER } from '../ops/ro-stack/command-table.mjs';
 import { verifyManifest, compareWithNative } from './lib/g211-tt/pins.mjs';
 import { checkRowComplete, checkLegacyEvidence, checkRegistry, checkWiredNotInAllowlist } from './lib/g211-tt/table-model.mjs';
+import { tableInBase } from './lib/g211-tt/base-ref.mjs';
+import { execFileSync } from 'node:child_process';
 
 // ---------- samples ----------
 class HttpError extends Error {
@@ -228,7 +230,7 @@ test('RATCHET_WIRED_IN_ALLOWLIST: a wired row cannot still wait for Native', () 
 });
 const registers = (over = {}) => ({ fields: [{ scope: 'notify-fields', status: 'legacy', until: '2026-11-13', legacy: ['app-not-applying'] }],
   codes: [{ scope: 'c1-text', status: 'legacy', until: '2026-11-10', legacy: ['no-reason-text'] }], pending: [{ file: 'notify-fields.json', until: '2026-10-30' }],
-  serverOnly: ['claim_agent'], ...over });
+  serverOnly: ['claim_agent'], queued: [], ...over });
 const BASE = snapshotOf([LEGACY, { ...LEGACY, id: 'sample.two', until: '2026-11-17' }, ROW], registers());
 const keepWith = (rows, regs = registers()) => snapshotOf(rows, regs);
 test('RATCHET: legacy count only goes down, deadlines only earlier, reasons only fewer, never wired->legacy, new rows wired', () => {
@@ -249,6 +251,28 @@ test('RATCHET: legacy count only goes down, deadlines only earlier, reasons only
   assert.ok(checkRatchet({ current: BASE, base: BASE, today: '2026-11-18' }).some(line => line.startsWith('LEGACY_EXPIRED:')));
   assert.deepEqual(checkRatchet({ current: keepWith([{ ...LEGACY, until: '2026-11-01' }, { ...LEGACY, id: 'sample.two', legacy: ['not-gated'] }, ROW]), base: BASE, today }), []);
   assert.deepEqual(checkRatchet({ current: keepWith([{ ...ROW, id: 'sample.wired-new' }, LEGACY, { ...LEGACY, id: 'sample.two' }, ROW]), base: BASE, today }), []);
+});
+// NOT_COMMAND_ROUTES entries with queues:true are debts (a command route nobody gave a row yet): they follow the ratchet like a legacy group.
+const QUEUED = { key: 'POST /api/characters', owner: 'W-GATE', until: '2026-11-06', queues: true, why: 'creates the character and its first command' };
+test('RATCHET: a new queues:true debt in NOT_COMMAND_ROUTES is RATCHET_NEW_LEGACY; its deadline only earlier; it expires like a legacy row', () => {
+  const rows = [LEGACY, { ...LEGACY, id: 'sample.two' }, ROW], today = '2026-10-20';
+  const withDebt = snapshotOf(rows, registers({ queued: [QUEUED] })), without = snapshotOf(rows, registers());
+  const has = (list, text) => assert.ok(list.some(line => line.startsWith(text)), `${text} in ${list.join('|')}`);
+  has(checkRatchet({ current: withDebt, base: without, today }), 'RATCHET_NEW_LEGACY:queues:/api/characters');
+  assert.deepEqual(checkRatchet({ current: withDebt, base: withDebt, today }), []);
+  assert.deepEqual(checkRatchet({ current: without, base: withDebt, today }), [], 'paying the debt (a row now) is always allowed');
+  has(checkRatchet({ current: snapshotOf(rows, registers({ queued: [{ ...QUEUED, until: '2026-11-07' }] })), base: withDebt, today }), 'RATCHET_UNTIL_LATER:queues:/api/characters');
+  has(checkRatchet({ current: withDebt, base: withDebt, today: '2026-11-07' }), 'LEGACY_EXPIRED:queues:/api/characters');
+  has(checkRatchet({ current: withDebt, base: { ...without, queued: undefined }, today }), 'RATCHET_NEW_LEGACY:queues:/api/characters'); // a base from before this register existed
+});
+test('Q1 pins apply only while origin/main has no command table (after the first merge the ratchet is the comparison): tableInBase reads the base ref', () => {
+  const keep = process.env.G211_TT_BASE_REF;
+  try {
+    process.env.G211_TT_BASE_REF = 'HEAD';
+    assert.equal(tableInBase(), true);
+    process.env.G211_TT_BASE_REF = execFileSync('git', ['rev-list', '--max-parents=0', 'HEAD'], { encoding: 'utf8' }).trim().split('\n')[0];
+    assert.equal(tableInBase(), false);
+  } finally { if (keep === undefined) delete process.env.G211_TT_BASE_REF; else process.env.G211_TT_BASE_REF = keep; }
 });
 const sha = buffer => createHash('sha256').update(buffer).digest('hex');
 test('PIN: a hand-edited or missing or extra pinned copy fails; a copy that differs from Native fails', () => {
@@ -318,7 +342,14 @@ const WRONG_SIGNAL = ['on-route', 'on-confirmed', 'on-reject', 'any-stage', 'onl
 const filmEnv = mode => createRealEnv({ kinds: KINDS, film: page => {
   let started = 0; const seen = new Set();
   const start = command => { if (mode === 'replay' || !seen.has(command.commandId)) { seen.add(command.commandId); started += 1; } };
+  // The follow-up carrier (ruling 1): a pushed PHASE/arv delta { cmd, phase, stage, dest:{by,map} } of a command that is already terminal.
+  const phase = delta => {
+    const marked = delta.stage === 'travel', player = delta.dest?.by === 'player';
+    const fresh = () => { if (mode === 'phase-replay' || !seen.has(delta.cmd)) { seen.add(delta.cmd); started += 1; } };
+    if (mode === 'phase-by-phase' ? delta.phase === 'RETURN_TO_FARM' && player : mode === 'phase-system' ? marked : mode === 'phase-never' ? false : marked && player) fresh();
+  };
   return {
+    ...(mode === 'no-phase-method' ? {} : { phase }),
     accepted: () => { if (mode === 'on-202') started += 1; },
     result: command => {
       page.deliver(command);
@@ -345,6 +376,22 @@ test('A3e: a film starts only when Native pushes a result frame with stage trave
   await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('only-accepted')), 'A3E_STAGE_MISSED:'); // CONFIRMED + stage must start it too
   await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('replay')), 'A3E_REPLAY:');
 });
+// The follow-up journey (control ruling 1, DECISIONS "g211-plan-fix 待裁 11 件" no. 1): a player-started "supply first, then go to the hunting map"
+// ends its supply leg with the command already terminal; the way back is announced by Native in a PHASE/arv delta that carries the SAME marker
+// (stage travel) and dest.by 'player'. The page reads only that marker - not the phase name RETURN_TO_FARM - and an automatic supply trip
+// (dest.by not player) never plays the film. The table says which rows have such a follow-up: filmFollow 'phase'.
+const FOLLOW_ROW = Object.freeze({ ...FILM_ROW, id: 'sample.follow', filmFollow: 'phase' });
+test('A3e follow-up: a PHASE delta with the travel marker and dest.by player starts the film once; the phase name alone, a system trip, a replay do not (or must not)', async () => {
+  await passes(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('good')));
+  await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('phase-by-phase')), 'A3E_PHASE_NOSIGNAL:'); // the old rule: RETURN_TO_FARM opens the film
+  await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('phase-system')), 'A3E_PHASE_AUTO:'); // dest.by 'system' (automatic supply) must not play
+  await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('phase-never')), 'A3E_PHASE_MISSED:');
+  await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('phase-replay')), 'A3E_REPLAY:');
+  await fails(runnerNs.checkA3e(FOLLOW_ROW, EXAMPLES, filmEnv('no-phase-method')), 'A3E_NO_ADAPTER:'); // a follow-up row needs the adapter to take PHASE deltas
+});
+test('A3e follow-up: a row without filmFollow is not asked for the phase carrier (its adapter may not have one)', async () => {
+  await passes(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('no-phase-method')));
+});
 test('A3e: a wired film row with no film adapter is A3E_NO_ADAPTER (not skipped); a row without a film needs none but must never start one', async () => {
   await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, createRealEnv({ kinds: KINDS })), 'A3E_NO_ADAPTER:');
   await passes(runnerNs.checkA3e(ROW, EXAMPLES, createRealEnv({ kinds: KINDS })));
@@ -363,6 +410,17 @@ test('ROW_FILM: `film` is travel or null (one value only); a web row cannot have
   assert.ok(bad({ ...LEGACY, film: 'enter' }).some(line => line.startsWith('ROW_FILM:')));
   assert.ok(bad({ ...LEGACY, film: 'stage' }).some(line => line.startsWith('ROW_FILM:')));
   assert.ok(bad({ ...LEGACY, kind: 'web', native: undefined, film: 'travel' }).some(line => line.startsWith('ROW_FILM:')));
+});
+
+test('ROW_FILMFOLLOW: filmFollow is phase or null; only a native travel-film row can have one', () => {
+  const bad = row => checkRowComplete(row, EXAMPLES, ctx);
+  const film = { ...LEGACY, film: 'travel', native: 'world_map_teleport' };
+  assert.deepEqual(bad({ ...film, filmFollow: 'phase' }), []);
+  assert.deepEqual(bad({ ...film, filmFollow: null }), []);
+  assert.deepEqual(bad(film), [], 'filmFollow may be absent (= null)');
+  assert.ok(bad({ ...film, filmFollow: 'result' }).some(line => line.startsWith('ROW_FILMFOLLOW:')));
+  assert.ok(bad({ ...LEGACY, filmFollow: 'phase' }).some(line => line.startsWith('ROW_FILMFOLLOW:')), 'no film, no follow-up');
+  assert.ok(bad({ ...film, kind: 'web', native: undefined, filmFollow: 'phase' }).some(line => line.startsWith('ROW_FILMFOLLOW:') || line.startsWith('ROW_FILM:')));
 });
 
 // ---------- ratchet: package due dates ----------
