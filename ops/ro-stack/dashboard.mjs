@@ -187,8 +187,14 @@ import {
 import {
   buildTerminalRoute,
   loadWarpGraph,
+  planFarmMapChange,
   planWebRelocation,
 } from './persistent-agent/map-route.mjs';
+import {
+  loadCanonicalStandardFarmGraph,
+  planCanonicalStandardFarmMapChange,
+} from './persistent-agent/canonical-standard-farm-route.mjs';
+import { kafraContextForPlan } from './persistent-agent/kafra-content.mjs';
 import { worldMapTeleportCost, worldMapTeleportDecision } from './persistent-agent/world-map-teleport-policy.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
   teleportStepCommandId } from './persistent-agent/teleport-request-dedupe.mjs';
@@ -207,6 +213,11 @@ import {
   resolveSpawnEntry as resolveNoviceSpawnEntry,
 } from './persistent-agent/novice-onboarding-spawn.mjs';
 import {
+  coordinatorDeadlineMsForRouteSteps,
+  RELOCATION_REASON,
+} from './persistent-agent/relocation-policy.mjs';
+import {
+  createRelocationProgress,
   relocationStageNeedsCommand,
   nextRelocationAction,
 } from './persistent-agent/relocation-executor.mjs';

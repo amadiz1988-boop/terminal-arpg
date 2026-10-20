@@ -786,8 +786,7 @@
     const controller = currentAutomationController(state);
     const actions = controller?.actions, blockers = controller?.actionBlockers ?? {};
     const activeTask = taskInProgress(state?.derived);
-    const offline = state?.derived?.runtimePhase === 'OFFLINE', held = root.StateDelta.heldPressNotice?.(state, offline || activeTask); // W1 hotfix: the refusal of the last hunt press (state-delta-commands.js)
-    const locked = root.StateDelta.pressLocked?.(state) === true; // W1 hotfix v2: a press waits for its own result
+    const offline = state?.derived?.runtimePhase === 'OFFLINE', held = root.StateDelta.heldPressNotice?.(state, offline || activeTask), locked = root.StateDelta.pressLocked?.(state) === true; // W1 hotfix: the held refusal of the last hunt press; a press waits for its own result (state-delta-commands.js)
     query('#start').disabled = locked || offline || (actions ? actions.startFarm !== true : activeTask || Boolean(state?.running));
     query('#stop').disabled = locked || offline || (actions ? actions.stopFarm !== true : activeTask || !state?.running);
     query('#start').title = blockers.startFarm ? message(blockers.startFarm) : '';

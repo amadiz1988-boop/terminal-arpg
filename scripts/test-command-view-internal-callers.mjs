@@ -82,7 +82,7 @@ test('內部呼叫者都用解析版讀取（不是 command view）', () => {
   assert.ok(internal, 'getOwnershipCommand 必須是內部讀取');
   const name = '(?:getOwnershipCommand|readOwnershipCommand)';
   for (const site of [
-    `\\? await ${name}\\(account, Number\\(account\\.characterId\\),`, // farm switch resume
+    // (farm switch resume: tryResumePaidFarmSwitch had no caller and was removed by W1 hotfix v2)
     `return ${name}\\(account, charId, teleportStepCommandId\\(requestId, step\\)\\)`, // manual travel
     `activationId \\? ${name}\\(account, charId, activationId\\) : null`,
     `ids\\.map\\(id => ${name}\\(account, charId, id\\)\\)`,

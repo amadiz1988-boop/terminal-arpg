@@ -420,9 +420,12 @@ test('m3/m4/M1 部署與回退手冊：N1 窗口從 W1 checkout 跑 DB 腳本、
   const text = read(`../${runbookPath}`);
   assert.match(text, /W1 checkout|W1 分支（或 W1 合併後的 main）/, 'N1 窗口時正式 Web 還沒有這支腳本，必須從 W1 checkout 執行');
   assert.match(text, /npm ci|node_modules/, '腳本需要 mysql2：說明在哪裡取得依賴');
-  const check = "JSON_VALUE(target_rules,'$.supplyPolicy.enabled')='false'";
-  assert.ok(text.includes(check), '檢查 SQL 統一用 JSON_VALUE');
-  assert.equal(text.includes('JSON_EXTRACT'), false, '不混用 JSON_EXTRACT（兩者對字串 "false" 的結果不同）');
+  // W1 熱修：MariaDB 12.3.3 的 JSON_VALUE 對布林 false 回 "0"（不是 "false"），舊檢查 SQL 對真正的布林 false 永遠 0 列＝假通過；
+  // 改用 JSON_UNQUOTE(JSON_EXTRACT(...))：布林 false 與字串 "false" 都等於 'false'（上線實測，字面值，見手冊說明）。
+  for (const path of ['$.supplyPolicy.enabled', '$._pendingFarmSwitch.supplyPolicy.enabled'])
+    assert.ok(text.includes(`JSON_UNQUOTE(JSON_EXTRACT(target_rules,'${path}'))='false'`), `檢查 SQL 兩條路徑都用 JSON_UNQUOTE(JSON_EXTRACT())：${path}`);
+  assert.doesNotMatch(text, /JSON_VALUE\(target_rules,[^)]*\)\s*=\s*'false'/, "JSON_VALUE(target_rules,…)='false' 抓不到布林 false，不得再當檢查 SQL");
+  assert.match(text, /回傳字串 `"0"`/, '手冊說明為什麼不用 JSON_VALUE');
   assert.match(text, /預期[^\n]*0 列/, '寫明預期值');
   assert.match(text, /NOT_BOOLEAN/, '字串 "false" 的處理（腳本跳過並列出）');
   assert.match(text, /--target=config --instances-root=<dir> --restore-enabled/, 'W1 單獨回退的指令');
