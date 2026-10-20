@@ -218,3 +218,103 @@ test('UNCERTAIN 之後才到的「結果未定（已結案）」不是拒絕：�
   h.stream();
   assert.equal(h.notice(), '', '結果未定不是原因，不留住');
 });
+
+// fix5（審查 fix4 R3–R5 MINOR）：過期等待的整段呈現副作用都要圍住；離開待機退休舊觀察者；bfcache 恢復舊等待不是新的一按。
+const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
+test('R3 舊指令的期限到了：連同真的 sync 都不跑，不把新的一按「已確認」清成空白（審查反例）', async () => {
+  const due = [], g = page({}, { setTimeout: (fn) => { due.push(fn); return due.length; }, clearTimeout() {} });
+  const a = '00000000-0000-4000-8000-000000000031', b = '00000000-0000-4000-8000-000000000032';
+  const step = { isCurrent: () => true, applyController() {}, sync: g.stream, query: g.query };
+  const waiting = g.context.StateDelta.settleAutomationCommand({ commandId: a, charId: CHAR }, step);
+  await flush();
+  g.context.StateDelta.commands.deliver({ command: { commandId: b, charId: CHAR, action: 'start_farm', status: 'CONFIRMED' } });
+  await g.context.StateDelta.settleAutomationCommand({ commandId: b, charId: CHAR }, step);
+  const before = g.notice();
+  assert.equal(before, '遊戲伺服器已確認掛機指令');
+  for (const fire of due.splice(0)) fire();
+  await flush();
+  assert.equal(g.notice(), before, '過期的期限 callback 不得經由 sync 改寫提示');
+  g.context.StateDelta.commands.deliver({ command: { commandId: a, charId: CHAR, status: 'CONFIRMED' } });
+  await waiting;
+});
+
+test('R3 對照：最新一按的期限到了照常顯示結果確認中並重畫控制', async () => {
+  const due = [], g = page({}, { setTimeout: (fn) => { due.push(fn); return due.length; }, clearTimeout() {} });
+  const a = '00000000-0000-4000-8000-000000000033';
+  let synced = 0;
+  const step = { isCurrent: () => true, applyController() {}, sync: () => { synced += 1; }, query: g.query };
+  const waiting = g.context.StateDelta.settleAutomationCommand({ commandId: a, charId: CHAR }, step);
+  await flush();
+  for (const fire of due.splice(0)) fire();
+  await flush();
+  assert.equal(g.notice(), g.context.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING);
+  assert.equal(synced, 1);
+  g.context.StateDelta.commands.deliver({ command: { commandId: a, charId: CHAR, status: 'CONFIRMED' } });
+  await waiting;
+});
+
+test('R4 UNCERTAIN 的舊按壓：角色離開待機再回來後才被拒，不得復活成目前提示（審查反例）', async () => {
+  const g = page(), id = '00000000-0000-4000-8000-000000000041';
+  const step = { isCurrent: () => true, applyController() {}, sync: g.stream, query: g.query };
+  g.context.StateDelta.commands.deliver({ command: { commandId: id, charId: CHAR, action: 'start_farm', status: 'ACCEPTED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } });
+  await assert.rejects(g.context.StateDelta.settleAutomationCommand({ commandId: id, charId: CHAR }, step));
+  g.state.running = true; g.stream(); g.state.running = false;
+  g.state.derived.standbyReason = { code: 'INVENTORY_FULL_NOTHING_STORABLE' }; g.stream();
+  const before = g.notice();
+  assert.equal(before, '負重已滿，請整理背包');
+  g.context.StateDelta.commands.deliver({ command: { commandId: id, charId: CHAR, action: 'start_farm', status: 'REJECTED', reasonCode: 'STORAGE_FULL' } });
+  await flush();
+  assert.equal(g.notice(), before, '晚到的拒絕當下不覆寫');
+  g.stream();
+  assert.equal(g.notice(), before, '也沒有被留住（下一次串流仍是目前原因）');
+});
+
+test('R4 對照：沒離開待機，UNCERTAIN 之後的拒絕照常顯示並留住', async () => {
+  const g = page(), id = '00000000-0000-4000-8000-000000000042';
+  const step = { isCurrent: () => true, applyController() {}, sync: g.stream, query: g.query };
+  g.context.StateDelta.commands.deliver({ command: { commandId: id, charId: CHAR, action: 'start_farm', status: 'ACCEPTED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } });
+  await assert.rejects(g.context.StateDelta.settleAutomationCommand({ commandId: id, charId: CHAR }, step));
+  g.stream(); g.stream();
+  g.context.StateDelta.commands.deliver({ command: { commandId: id, charId: CHAR, action: 'start_farm', status: 'REJECTED', reasonCode: 'STORAGE_FULL' } });
+  await flush(); g.stream();
+  assert.equal(g.notice(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL);
+});
+
+test('R5 bfcache 恢復舊的等待不是新的一按：不清掉新的一按留住的拒絕，舊指令晚到的拒絕也不覆寫（真 waitAppCommandAcrossPages 原文）', async () => {
+  const g = page(), app = read('app.js');
+  const start = app.indexOf('async function waitAppCommandAcrossPages('), end = app.indexOf('function skillRefusalText(', start);
+  assert.ok(start >= 0 && end > start, 'production seam: waitAppCommandAcrossPages');
+  vm.runInContext(`let appCommandPageHidden=false;const itemCommandObservers=new Map();${app.slice(start, end)}`, g.context);
+  const a = '00000000-0000-4000-8000-000000000051', b = '00000000-0000-4000-8000-000000000052';
+  Object.assign(g.context, { step: { isCurrent: () => true, applyController() {}, sync: g.stream, query: g.query }, a, CHAR,
+    scope: { signal: new AbortController().signal, isCurrent: () => true } });
+  const waiting = vm.runInContext('waitAppCommandAcrossPages(()=>StateDelta.settleAutomationCommand({commandId:a,charId:CHAR},step),a,CHAR,scope)', g.context);
+  await flush();
+  await g.press(b, 'STORAGE_FULL');
+  const before = g.notice();
+  assert.equal(before, NATIVE_CAPACITY_BLOCK.STORAGE_FULL);
+  vm.runInContext('appCommandPageHidden=true;CommandTracking.cancelAll()', g.context); await flush();
+  vm.runInContext('appCommandPageHidden=false;for(const o of itemCommandObservers.values())o.resume?.()', g.context); await flush();
+  g.stream();
+  assert.equal(g.notice(), before, '恢復等待不清新的一按留住的拒絕');
+  g.context.StateDelta.commands.deliver({ command: { commandId: a, charId: CHAR, status: 'REJECTED', reasonCode: 'INVENTORY_FULL_NOTHING_STORABLE' } });
+  await waiting.catch(() => {}); g.stream();
+  assert.equal(g.notice(), before, '舊指令晚到的拒絕不覆寫');
+});
+
+test('R5 對照：恢復的是最新一按自己的等待，結果照常顯示', async () => {
+  const g = page(), app = read('app.js');
+  const start = app.indexOf('async function waitAppCommandAcrossPages('), end = app.indexOf('function skillRefusalText(', start);
+  vm.runInContext(`let appCommandPageHidden=false;const itemCommandObservers=new Map();${app.slice(start, end)}`, g.context);
+  const a = '00000000-0000-4000-8000-000000000053';
+  Object.assign(g.context, { step: { isCurrent: () => true, applyController() {}, sync: g.stream, query: g.query }, a, CHAR,
+    scope: { signal: new AbortController().signal, isCurrent: () => true } });
+  const waiting = vm.runInContext('waitAppCommandAcrossPages(()=>StateDelta.settleAutomationCommand({commandId:a,charId:CHAR},step),a,CHAR,scope)', g.context);
+  await flush();
+  vm.runInContext('appCommandPageHidden=true;CommandTracking.cancelAll()', g.context); await flush();
+  vm.runInContext('appCommandPageHidden=false;for(const o of itemCommandObservers.values())o.resume?.()', g.context); await flush();
+  g.context.StateDelta.commands.deliver({ command: { commandId: a, charId: CHAR, status: 'REJECTED', reasonCode: 'STORAGE_FULL' } });
+  const error = await waiting.catch((e) => e);
+  assert.ok(error instanceof Error || error?.message, '最新一按的拒絕照常丟給呼叫者顯示');
+  assert.equal(String(error.message), NATIVE_CAPACITY_BLOCK.STORAGE_FULL);
+});
