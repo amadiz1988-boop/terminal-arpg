@@ -190,7 +190,7 @@ test('the server guard runs before any await, SQL or Stop in both entries', () =
   assert.match(shared, /pushReadModel\.snapshot\(account\)/, 'push read model, 0 SQL');
   assert.doesNotMatch(shared, /await|sql|readCharacter|afkStatusLabel/);
   assert.match(shared, /new HttpError\(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS', 'refused'\)/);
-  assert.match(shared, /W-NEXTDEST/, 'the transitional 409 names who removes it');
+  assert.match(shared, /W-HUNT-a/, 'the transitional 409 names who removes it');
 });
 
 // ---- button layer: the real app.js town and reset code, same shared check ----
