@@ -99,6 +99,20 @@ test('StateDelta：五碼都查得到那一句（knownReasonText／automationRea
   }
 });
 
+test('fix5（review3 m-1）：呼叫當下才查表——module 比 state-delta.js 晚掛上（例如被加 async）也查得到；一直沒掛上則「查不到」不報錯', () => {
+  const late = stateDeltaContext(false);
+  const { StateDelta } = late;
+  for (const code of CODES) assert.equal(StateDelta.knownReasonText(code), undefined, `module 還沒掛上時 ${code}`);
+  late.StandbyReasonText = STANDBY_REASON_TEXT;
+  for (const code of CODES) {
+    assert.equal(StateDelta.knownReasonText(code), NATIVE_STANDBY_REASONS[code], `module 晚掛上後 knownReasonText ${code}`);
+    assert.equal(StateDelta.automationReasonText(code), NATIVE_STANDBY_REASONS[code], `module 晚掛上後 automationReasonText ${code}`);
+  }
+  assert.equal(StateDelta.knownReasonText('stale_revision'), '角色狀態剛更新，請再按一次', '原表照舊');
+  assert.equal(StateDelta.knownReasonText('SOME_NEW_NATIVE_REASON'), undefined);
+  assert.equal(StateDelta.knownReasonText('hasOwnProperty'), undefined, '原型鏈上的名字不算碼');
+});
+
 test('原表其餘的碼不受影響（搬走五碼後，其他碼的句子照舊）', () => {
   const { StateDelta } = stateDeltaContext();
   assert.equal(StateDelta.knownReasonText('WORLD_MAP_BUSY'), '角色正在進行其他傳送或行動，請等目前動作結束後再重試。');

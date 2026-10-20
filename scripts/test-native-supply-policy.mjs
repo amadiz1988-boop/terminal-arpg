@@ -56,4 +56,43 @@ assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
 config.supply.itemRules.pop();
 config.supply.services.buy.rules[0].maxAmount = 0;
 assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
-console.log('NATIVE_SUPPLY_POLICY_SOURCE_PASS cases=14');
+
+// fix5 (N1 runtime D2, DECISIONS "中控裁定：N1 runtime 缺陷 D1／D2"): a 0% / disabled consumable row is still sent,
+// marked `disabled: true`, so Native can keep it out of storage and not buy it. Enabled rows keep their exact old shape.
+{
+  const withRows = (rows, withdrawRows = []) => {
+    const next = defaultCanonicalConfig();
+    const base = next.supply.services.buy.rules[0];
+    next.supply.services.buy.rules = rows.map(([item, disabled, minAmount, maxAmount]) => ({ ...base, item, disabled, minAmount, maxAmount }));
+    next.supply.services.withdraw.rules = withdrawRows.map(([item, disabled, minAmount, maxAmount]) => ({ ...base, item, disabled, minAmount, maxAmount }));
+    return next;
+  };
+  const mixed = nativeSupplyPolicy(withRows([['501', false, 10, 100], ['502', true, 5, 40], ['645', true, 0, 20]]));
+  assert.deepEqual(mixed.buyRules, [
+    { itemId: 501, minAmount: 10, maxAmount: 100 },
+    { itemId: 502, minAmount: 5, maxAmount: 40, disabled: true },
+    { itemId: 645, minAmount: 0, maxAmount: 20, disabled: true }], 'disabled rows are sent and marked; enabled rows have no disabled key');
+  assert.equal(Object.hasOwn(mixed.buyRules[0], 'disabled'), false);
+  const allOff = nativeSupplyPolicy(withRows([['501', true, 10, 100]]));
+  assert.deepEqual(allOff.buyRules, [{ itemId: 501, minAmount: 10, maxAmount: 100, disabled: true }], 'the converted "all 0%" row is not dropped');
+  // A disabled row never drives the combined healing threshold (it is not bought).
+  assert.equal(nativeSupplyPolicy(withRows([['501', false, 10, 100], ['502', true, 90, 100]]), { healTotal: true }).healTotalBelow, 10);
+  assert.equal(Object.hasOwn(nativeSupplyPolicy(withRows([['501', true, 10, 100]]), { healTotal: true }), 'healTotalBelow'), false);
+  // Disabled rows still count toward the same validity limits as enabled ones.
+  assert.throws(() => nativeSupplyPolicy(withRows([['501', true, 10, 0]])), /SUPPLY_POLICY_UNAVAILABLE/);
+  assert.throws(() => nativeSupplyPolicy(withRows(Array.from({ length: 33 }, (_, index) => [String(500 + index), true, 1, 2]))), /SUPPLY_POLICY_UNAVAILABLE/);
+  // Weight mode: buy and withdraw lists both keep the disabled rows (buy sorted by item id, withdraw as saved), weights stay as the player set them.
+  const weighted = withRows([['645', true, 0, 20], ['501', false, 10, 100]], [['501', false, 0, 30], ['502', true, 0, 30]]);
+  weighted.supply.services.withdraw.enabled = true;
+  weighted.supply.potionWeights = { version: 1, rules: [{ itemId: 501, weightPercent: 30 }, { itemId: 502, weightPercent: 0 }, { itemId: 645, weightPercent: 0 }] };
+  const weightPolicy = nativeSupplyPolicy(weighted, { weightSupported: true });
+  assert.deepEqual(weightPolicy.buyRules, [
+    { itemId: 501, minAmount: 10, maxAmount: 100 }, { itemId: 645, minAmount: 0, maxAmount: 20, disabled: true }]);
+  assert.deepEqual(weightPolicy.withdrawRules, [
+    { itemId: 501, minAmount: 0, maxAmount: 30 }, { itemId: 502, minAmount: 0, maxAmount: 30, disabled: true }]);
+  // The service-level buy switch (storage-only players) is unchanged: buyEnabled false, rows still listed.
+  const noBuy = withRows([['501', false, 10, 100]]);
+  noBuy.supply.services.buy.enabled = false;
+  assert.deepEqual([nativeSupplyPolicy(noBuy).buyEnabled, nativeSupplyPolicy(noBuy).buyRules.length], [false, 1]);
+}
+console.log('NATIVE_SUPPLY_POLICY_SOURCE_PASS cases=23');
