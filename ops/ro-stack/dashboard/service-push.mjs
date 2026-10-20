@@ -17,8 +17,8 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   if (!Number.isSafeInteger(characterId) || characterId <= 0) throw Error('SERVICE_CHARACTER_UNAVAILABLE');
   let stream = null, stopped = false, silence = null;
   // P-GACHA-PUSH: when a service page may have missed Native hints it re-enters once (no timer): the first accepted full of a
-  // re-opened connection (a reconnect), a full from a new Native epoch, or a full marked gl:1 (a hint was dropped for this slow
-  // reader). The very first full is not one: the page has just read.
+  // re-opened connection (a reconnect), a full from a new Native epoch, or a full marked gl:1 (an older server's mark: a hint was
+  // dropped for this slow reader; since G8L-211 P0 that reader is closed and re-enters as a reconnect). The very first full is not one.
   let opens = 0, firstFull = false, lastEpoch = null;
   const reenterReason = (data) => {
     const first = firstFull, epoch = typeof data?.epoch === 'string' ? data.epoch : null, changed = lastEpoch !== null && epoch !== null && epoch !== lastEpoch;
@@ -31,7 +31,9 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
   const lock = stateDelta.createConnectionLock({setTimer, clearTimer, now, isVisible: visible, onChange: onLock, onTimeout});
   const retry = stateDelta.createResubscriber({reopen: () => open(), isVisible: visible, now, setTimer, clearTimer});
   const close = () => {clearTimer(silence); silence = null; replay?.closed(); stream?.close(); stream = null;};
-  const lost = () => {if (stopped || session.isTaken()) return; close(); lock.lost(); retry.start();};
+  // G8L-211 P0 F012: once the lock has given up (30 s rule or too many drops) onTimeout leaves the page; no reconnect is scheduled.
+  const drop = (retryMs) => {if (stopped || session.isTaken()) return; close(); lock.lost(); if (!lock.isExpired()) retry.start(retryMs);};
+  const lost = () => drop(0);
   const seen = () => {clearTimer(silence); silence = setTimer(lost, 45_000);};
   const taken = () => {if (stopped || session.isTaken()) return; session.markTaken(); close(); retry.reset(); globalThis.CommandTracking?.cancelAll(); lock.lost(); onTaken();};
   // G8L-211: this page's writes carry its stream token (state-write.mjs); a 409 takeover locks like a pushed one,
@@ -71,7 +73,9 @@ export function connectServicePush({characterId, onMail = () => {}, onService = 
     // Native gone (character not resident / logged out) is not a disconnect: the stream stays, Native sends the full itself.
     // The relay's copy of that gone, replayed after a reconnect only while the hub is up ('dup' while gone), lifts the lock too.
     listen('gone', data => {const result = client.handle('gone', data); if (result === 'gone' || (result === 'dup' && client.goneReason())) {session.accepted(); retry.reset(); lock.restored(); onGone(data.r);}});
-    for (const type of ['degraded', 'reject']) listen(type, lost);
+    listen('degraded', lost);
+    // Native refused the SUB (owner table full): the server ends the stream; retryMs (5-10 s) is the floor of the gated reconnect (F167).
+    listen('reject', data => drop(Math.min(60_000, Math.max(0, Number(data?.retryMs) || 0))));
     listen('taken', taken);
     current.onerror = () => {if (stream === current) lost();};
   }

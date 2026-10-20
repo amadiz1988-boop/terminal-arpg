@@ -1,4 +1,5 @@
 # #256 BLOCKER 修復計畫：full 超過 16KB 時無限重送
+> **W-P0a 同步 main 後（2026-10-20）：本計畫第 3 層「drain 補 full＋次數上限＋退避」（`fullOverflows`／`STATE_SSE_FULL_STORM`）已由「每觀看者 512 KiB 上限、超限只切斷那一條」取代，轉接站不再補送；itemfacts 分段事件與 hydrate 部分仍然有效。見 notify-wire-protocol.md「Per-viewer cap」。**
 
 分支 fix/G8L-211-inventory-entry-hydrate，起點 head 23688ce79。中控裁定：DECISIONS.md「#256 BLOCKER」一節（兩層都修；不提高 16KB；擇一說明理由）。
 量測用腳本：`fix-storm/storm-probe.mjs`（真 http socket＋真 StateSseBroker，一個 Native full，數 1.5 秒內收到幾個 full）。

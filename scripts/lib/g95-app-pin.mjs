@@ -67,8 +67,11 @@ import assert from 'node:assert/strict';
 // G8L-211 P-INVHYDRATE #256 storm fix: app.js listens for the stream's itemfacts events (item facts by item id, handled in state-delta.js; +9 lines only); previous identity: 9fcb24790adfffe31a85a923da58a843ff0b0e2e3cfdd3ceaa04b5f203a165e3.
 // G8L-211 tp-reason-text (merge main e4a9bae1f): farmTargetBlockedMessage maps teleport refusal codes through teleportReasonMessage (app.js +1/-1, one line); previous identity: b7d88c82a9b073c7a2702dbfedd3242af3e36a223ae1f471ab2a3fcb60a86e6d.
 // G8L-211 tp-reason-text review fix (rv-sync MAJOR-B1): the hunt Start/Stop buttons (farmTargetBlockedMessage) look up W2's plain table before the teleport table, and the World Map paths use the new teleportBlockedMessage (app.js only); previous identity: 9d803e2d93ca19c7e90e668bbed4704e695b62a9fd464eb32709a9e0e7d9d0f2.
+// G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity (merge main 4b041e27c): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
+// G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity (merge W-P0a 7152c2db3): cf570c71c895aa42e9f381ea7e3ce8598b8b9e039cda5c659a649dc95d77f7ee.
 // G8L-211 P-ASYNC-Q (F040): a refused stat press (admission:'refused', the 429 rate cap included) always ends the press-and-hold repeat (app.js only); previous identity: b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
-export const G95_APP_SHA256 = '0773c1b1d4ec79b4806379a465345a1b908a854ed541dcd7075f28ac11b03c8c';
+// G8L-211 P-ASYNC-Q merge origin/main a91d7cba6 (R10 merge prep, 2026-10-20): re-pinned to the merged app.js (main W-P0a/P0b + P-ASYNC-Q stat refusal ends the hold); previous identities: 0773c1b1d4ec79b4806379a465345a1b908a854ed541dcd7075f28ac11b03c8c (P-ASYNC-Q), 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd (main).
+export const G95_APP_SHA256 = '67f8e8b318e2e2052ec7904f91eab506792bcbda4a0357809699d53c85e5ce31';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

@@ -171,7 +171,9 @@ test('a gap emits resync to viewers and a fresh full once the hub snapshot lands
   closeAll(h.broker);
 });
 
-test('backpressure: a congested viewer is skipped and receives one full after drain', async () => {
+// P0 W-P0a: was "a congested viewer is skipped and receives one full after drain". Nothing is dropped below the per-viewer cap
+// (scripts/test-g211-viewer-limit.mjs closes past it), so the drain owes no full.
+test('backpressure: a viewer that waits for drain still gets every delta in order; the drain sends no full', async () => {
   const h = harness();
   const response = h.open();
   h.transport.emit(full(1));
@@ -179,16 +181,12 @@ test('backpressure: a congested viewer is skipped and receives one full after dr
   response.backpressure = true;
   h.transport.emit(delta(2, { zeny: 1 }));
   h.transport.emit(delta(3, { zeny: 2 }));
-  assert.equal(frames(response, 'delta').length, 1, 'second delta not written while congested');
-  assert.equal(h.broker.metrics.congested, 1);
-  assert.equal(h.broker.metrics.droppedWrites, 1);
+  assert.deepEqual(frames(response, 'delta').map(idOf), ['e1:2', 'e1:3'], 'both deltas written while waiting');
+  assert.equal(h.broker.metrics.stalled, 1);
   response.backpressure = false;
   response.handlers.drain();
   await sleep(10);
-  const fulls = frames(response, 'full');
-  assert.equal(fulls.length, 2);
-  assert.equal(idOf(fulls[1]), 'e1:3');
-  assert.equal(dataOf(fulls[1]).reason, 'drain');
+  assert.equal(frames(response, 'full').length, 1, 'no drain full');
   closeAll(h.broker);
 });
 

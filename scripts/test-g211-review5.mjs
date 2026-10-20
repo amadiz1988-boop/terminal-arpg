@@ -121,16 +121,20 @@ test('A-F7: IDLE full and stop clear a stale supply overlay; neutral IDLE does n
   assert.equal(project({ phase: 'SUPPLY' }, 7, null).running, true);
 });
 
-test('A-F8: REJECT is surfaced and retried as SUB, never establishes RESUME; close cancels retry', () => {
+// G8L-211 P0 W-P0b (F167). Was: 'REJECT is surfaced and retried as SUB ... close cancels retry' (timers[0].ms === 5000, timers[0].fn()
+// re-sent `SUB 7 page.a`, a second REJECT then a broker close cancelled that retry timer). Now: the relay never retries; the reject
+// frame carries retryMs, the broker closes the stream, and nothing is scheduled or re-sent by the relay.
+test('A-F8: REJECT is surfaced once with retryMs, never establishes RESUME; the relay schedules no retry and the stream is closed', () => {
   const { transport, sockets } = transportFixture(); const timers = [];
-  const relay = new PaNotifyRelay({ transport, setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; }, clearTimer: t => { t.cleared = true; } });
+  const relay = new PaNotifyRelay({ transport, random: () => 0, setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; }, clearTimer: t => { t.cleared = true; } });
   const broker = new StateSseBroker({ relay, loadState: async () => ({ status: 200, body: { character: { charId: 7 } } }) }); broker.applySettings({ delta: true });
   try {
     const r = response(); broker.subscribe({ response: r, accountId: 7, characterId: 7, token: 'page.a', optIn: true }); sockets[0].emit('connect');
     sockets[0].emit('data', 'REJECT 7 page.a\n');
-    assert.equal(frames(r, 'reject').length, 1); assert.equal(frames(r, 'full').length, 0); assert.equal(transport.subscriptions.get(7).established, false);
-    assert.equal(timers[0].ms, 5000); timers[0].fn(); assert.equal(sockets[0].writes.at(-1), 'SUB 7 page.a\n');
-    sockets[0].emit('data', 'REJECT 7 page.a\n'); broker.close([...broker.viewers][0]); assert.equal(timers.at(-1).cleared, true);
+    assert.equal(frames(r, 'reject').length, 1); assert.equal(frames(r, 'full').length, 0); assert.equal(frames(r, 'reject')[0].retryMs, 5000);
+    assert.equal(r.writableEnded, true); assert.equal(broker.viewers.size, 0);
+    assert.equal(transport.subscriptions.has(7), false); assert.equal(timers.length, 0);
+    assert.deepEqual(sockets[0].writes, ['SUB 7 page.a\n'], 'one SUB, no retry and no UNSUB');
   } finally { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); }
 });
 
@@ -170,15 +174,17 @@ test('B-F5: 1000 online characters, zero subscribers has zero upstream events/AP
   assert.equal(transport.subscriptions.size, 0); assert.equal(transport.ticker, null); assert.equal(transport.timer, null); assert.equal(sockets[0].destroyed, true); assert.equal(timers.length, 0); transport.stop();
 });
 
+// P0 W-P0a: `v.congested` is now `v.stalledAt` (the time the socket asked to wait; null after drain), and a frame that arrives
+// while waiting is written instead of dropped. Reads and heartbeats still wait for drain; the 30 s rule still closes.
 test('B-F6: Native full and heartbeat honour false/drain and 30s timeout', async () => {
   let now = 100000;
   const h = brokerFixture({ clock: () => now, fullWaitMs: 0, minimumLoadIntervalMs: 0, heartbeatMs: 5 });
   try {
     const r = h.open(); await settle(); const v = [...h.broker.viewers][0]; r.blocked = true; h.transport.emit(full(1));
     const size = r.writes.length; for (let i = 0; i < 100; i++) { v.dirty = true; await h.broker.flush(); }
-    assert.equal(r.writes.length, size); assert.equal(v.congested, true);
-    r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.congested, false);
-    r.blocked = true; await new Promise(resolve => setTimeout(resolve, 15)); assert.equal(v.congested, true, 'heartbeat also tracks false');
+    assert.equal(r.writes.length, size, 'no read / patch while waiting for drain'); assert.notEqual(v.stalledAt, null);
+    r.blocked = false; r.emit('drain'); await settle(); assert.equal(v.stalledAt, null);
+    r.blocked = true; await new Promise(resolve => setTimeout(resolve, 15)); assert.notEqual(v.stalledAt, null, 'heartbeat also tracks false');
     now += 30001; h.broker.sweepStale(); assert.equal(h.broker.viewers.size, 0); assert.equal(h.transport.subs.size, 0);
   } finally { h.close(); }
 });

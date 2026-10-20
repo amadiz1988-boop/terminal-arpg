@@ -12,7 +12,9 @@ interface (`start/stop/subscribe/unsubscribe/requestSnapshot/onEvent/onState/onT
   web nodes at once, one TCP connection each; the single-connection rule below spans them.
 - Opened lazily on the first subscription (a character with a live SSE viewer) and only when the rollout flag
   `delta` is on. Closed when the last subscription goes. Reconnect: exponential backoff 500 ms → 30 s with
-  jitter (half to full of the ceiling); first connect sends `SUB`; after a confirmed full/gone, reconnect sends `RESUME <cid> <token> <seq>` for every
+  jitter (half to full of the ceiling), forgotten (back to 500 ms) only when the connection that ended had stayed up for
+  `stableMs` = 10 s (judged when it ends, no timer; G8L-211 P0 F166), so a hub that accepts and drops the node again is not retried at the
+  first step forever; the re-SUBs of a (re)connect go out through a window ("SUB window" below); first connect sends `SUB`; after a confirmed full/gone, reconnect sends `RESUME <cid> <token> <seq>` for every
   character it still holds (see "One active web connection per character").
 - UTF-8, one message per line, terminator `\n` (`\r\n` tolerated by the client). Max line 64 KiB.
 
@@ -32,7 +34,7 @@ subscription. Unknown lines are ignored by the hub. Subscribing to a non-residen
 
 ## Hub → client
 
-Plain JSON lines carry full/delta/gone events (DESIGN TCP contract). `TAKEN <cid> <token>` is the takeover notice, `REJECT <cid> <token>` reports admission capacity and `PONG` answers PING. The old PA_EVT_V1 prefix is accepted for compatibility only. REJECT is sent to the browser and retried as SUB after 5 s while the viewer remains; it never establishes RESUME.
+Plain JSON lines carry full/delta/gone events (DESIGN TCP contract). `TAKEN <cid> <token>` is the takeover notice, `REJECT <cid> <token>` reports admission capacity and `PONG` answers PING. The old PA_EVT_V1 prefix is accepted for compatibility only. REJECT makes the relay forget the character and tell the browser once (`reject` frame with `retryMs` 5000..10000, jittered); the relay does not retry, the broker ends that stream and the page reconnects through its gated backoff (retryMs is the floor). It never establishes RESUME.
 
 ```
 {"v":1,"t":"delta","cid":150119,"aid":2000102,"epoch":"8f3c","seq":1201,"ts":1792068036976,"u":"imm","r":"SUPPLY_MODE_ENTER","f":{"phase":"SUPPLY","cycles":{"supply":8}}}
@@ -101,8 +103,8 @@ only in a fresh-baseline full (SUB, SNAP, epoch, after gone: `d:[]`, then the sl
 (r=MAP: warp, Fly Wing teleport, respawn) carries `inv{gen,n}` without `d`, meaning "slot set unchanged"; slots that did
 change follow as deltas. The relay mirror keeps its slots across such a full only in the same epoch and while it is in step
 (not after a gap, gone or hub loss); the live viewer gets the full as Native sent it and its client keeps its bag the same way.
-A connect/drain full is written from the mirror, so it carries the bag.
-A Native full is forwarded at once. Only the initial connect/resume read may contribute its body once; later Native fulls and transport drains carry no cached API body and never start another API read. If Native has not supplied a mirror, the single initial body is held until it does. One deadline emits `degraded`, without retrying snapshots or reading API state. Full dispatch indexes viewers by character.
+A connect full is written from the mirror, so it carries the bag.
+A Native full is forwarded at once. Only the initial connect/resume read may contribute its body once; later Native fulls carry no cached API body (a transport drain sends nothing) and never start another API read. If Native has not supplied a mirror, the single initial body is held until it does. One deadline emits `degraded`, without retrying snapshots or reading API state. Full dispatch indexes viewers by character.
 `heartbeat.data = {timestamp,epoch,seq}`; `epoch` and `seq` are left out while the viewer waits for a full (no spurious tail-gap). `taken.data = {v:1,cid}`: this connection lost the character; the server ends the
 stream, the client closes its EventSource, stops reconnecting and polling, and shows the overlay 「已在其他視窗開啟」 with the
 button 「在這裡繼續」, which opens a fresh connection (new token, no `resume`) and so takes the character over again. Logout or loss of the login clears the overlay and the session.
@@ -128,9 +130,10 @@ identity of the bag slot worn at exactly pos. Dashboard → browser frames (G8L-
 item facts `category name aegisName equipTarget slotCount equipLocations` (dashboard `inventoryItemFacts`, the `/api/state` row
 rule) travel as `itemfacts` events `{v:1,t:'itemfacts',items:[{id,...facts}]}` (no seq, no id line, each ≤ 6 KB), written in the
 same socket write ahead of the full/delta/replay frame that needs them and only for item ids that connection has not been sent
-(per-connection record capped at 4096, oldest out; registered only once the write was made). No single frame is over 16 KB (the socket
-high-water mark) is added by it: a full is never re-sent by a drain unless frames were really dropped, and then only a bounded number
-of times with backoff (`STATE_SSE_FULL_STORM`, then the connection is released). The browser keeps facts by item id and gives them to
+(per-connection record capped at 4096, oldest out; registered only once the write was made, so a connection cut off by the per-viewer
+cap takes its record with it and the reconnect is sent every fact again). No single frame is over 16 KB (the socket high-water mark)
+because of it, and a full is never re-sent by the relay station: a write that returns false is only "wait for drain" (see Per-viewer cap
+below). The browser keeps facts by item id and gives them to
 `nativeSlot` as the catalog of each slot; the relay mirror, replay ring and Native wire stay bare. A full and its bag deltas plus the
 `itemfacts` events alone draw every bag category, like rAthena's inventory list on map entry. The 補給中 1.5 s minimum is purely a label: the data
 of the next state (HP, zeny, ...) is applied immediately.
@@ -156,10 +159,12 @@ non-integer) is dropped by the relay and counted in `dropped`. A hint needs a li
 (0 SQL). The browser receives it as `event: service`. The page reads `/api/gacha` at most once per hint, merges hints that
 arrive during a read into one follow-up read, and does not read while it is not on the World Tree.
 
-**`gl:1` on a full.** A viewer too slow to take a hint drops it (bounded; never a silent loss). The next `full` sent to that
-viewer carries `gl:1` once, which `service-push.mjs` reports as `onReenter({reason:"hint-lost"})`. `onReenter` also fires for
-the first accepted full of a re-opened connection (`reconnect`) and for a full of a new epoch (`epoch`); the first entry of a page
-does not count. `gl` is separate from `cr:1` (a dropped command row) and does not trigger the command re-read.
+**`gl:1` on a full (retired by P0 W-P0a).** The broker no longer drops a hint for a slow viewer: below the per-viewer cap every
+frame is written, past it the viewer is closed (see "Per-viewer cap" below). So the server sends neither `gl:1` nor `cr:1` any more;
+`service-push.mjs` still accepts `gl:1` (`onReenter({reason:"hint-lost"})`) and the command replay still accepts `cr:1`, for an
+older server. A closed viewer's page reconnects, and `onReenter` fires for the first accepted full of a re-opened connection
+(`reconnect`) and for a full of a new epoch (`epoch`); the first entry of a page does not count. Its command replay (C8) reads the
+pending commands once on that first full after the open.
 
 ### Liveness
 
@@ -168,19 +173,40 @@ the last downlink data, `PONG` included. More than 15 s without any downlink des
 reconnect then re-sends `RESUME` for every held character, and mirrors are untrusted in between (`hubState(false)`).
 Metrics: transport `pings`, `silenceResets`.
 
-A connection whose socket is gone, whose write throws, or that has not drained for 30 s is closed by the server; the
-character's subscription is released with it (last viewer sends UNSUB immediately). All data/heartbeat/fallback writes share false/drain handling. TCP false means the current command was accepted: subsequent commands wait in a bounded, coalescing queue until drain, or controlled reconnect on overflow.
+A connection whose socket is gone, whose write throws, that is still waiting for drain after 30 s (`stalledClosed`, log
+`STATE_SSE_STALLED cid= pending= ms=`), or whose next frame would pass the per-viewer cap (below) is closed by the server; the
+character's subscription is released with it (last viewer sends UNSUB immediately). An accepted stream sets TCP keepalive
+(15 s) and no-delay on its socket (X06). All data/heartbeat/fallback writes share false/drain handling. TCP false means the current command was accepted: subsequent commands wait in a bounded, coalescing queue until drain, or controlled reconnect on overflow.
 
-### Drain recovery (I-60 hotfix, rules 7 and 10)
-`response.write()` returning false only means "the frame was taken, wait for drain" — it is not a loss. A frame is lost only when the
-viewer is congested and `write()` drops it, or when `hotFull` is skipped for a congested viewer; both set `viewer.lost`. On `drain`:
-- nothing lost: no full; only the combat held meanwhile is written (in order, as one gap past its limit, never a Native re-SUB);
-- lost: one full from the mirror (`reason:"drain"`), which clears `lost` (it is the baseline of everything dropped before it);
-- a full that by itself fills the socket buffer again counts `fullOverflows` (reset by any full that fits or any loss-free drain). From the 2nd
-  consecutive overflow with loss the next full waits `fullBackoffMs·2^(n−2)` (250 ms start, 30 s cap, +0–50% jitter; the viewer stays
-  congested meanwhile: writes are dropped and marked lost, no heartbeat, the 30 s close rule still applies), log `STATE_SSE_FULL_STORM cid= overflows= backoffMs=`,
-  `metrics.fullBackoffs`; at the 6th the connection is closed (`metrics.fullStormClosed`, log `... released`) and the page's gated reconnect (rule 10) takes over.
-  With the defaults the wait before release is about 3.8–5.6 s in total. The only timer is the per-viewer backoff (exists only while a viewer is stuck, `unref`, cleared on close); 0 SQL, no API read.
+### Per-viewer cap (P0 W-P0a, rules 7 and 10; replaces the I-60 drain recovery)
+Like rAthena's `WFIFO_MAX` for its clients (src/common/socket.cpp: over the limit only that connection is set to eof), every viewer
+has one byte cap, `maximumViewerBufferBytes` = 512 KiB of unsent bytes (`response.writableLength`, Node's buffer, not the kernel's):
+- a frame that fits is written, in order, always: nothing is dropped, held or folded into a gap, whatever its kind (delta, full,
+  combat, command, service, heartbeat). `response.write()` returning false only means "taken, wait for drain" (`viewer.stalledAt`,
+  `metrics.stalled`): meanwhile no heartbeat and no avoidable read / patch; the `drain` flushes a viewer marked dirty meanwhile
+  (one read it owed anyway) and re-sends nothing else;
+- a frame that would take the unsent bytes past the cap is not written; that viewer alone is closed (`metrics.overLimitClosed`, log
+  `STATE_SSE_OVER_LIMIT cid=<cid> pending=<bytes> frame=<bytes>`). The page's gated reconnect (dashboard/state-delta.js: backoff
+  that a full no longer resets, at most 6 drops per unstable period, then the login page like the 30 s rule) gets one snapshot:
+  a replay when the relay ring still covers its Last-Event-ID, else the connect full.
+### REJECT and SUB window (G8L-211 P0 W-P0b, F167 / F166)
+
+- `REJECT <cid> <token>` (Native's owner table is full): `PaNotifyRelay.handleReject` deletes the channel, `transport.drop(cid)`
+  (no UNSUB: the hub never took the SUB), and emits `released` then `reject {cid, token, retryMs}`. No timer, no second SUB.
+  The broker writes `event: reject` (`data.retryMs`) and closes that viewer (what an HTTP 503 + Retry-After would do; the SSE
+  already answered 200). The page (app.js, service-push.mjs) closes its stream and reconnects with `retryMs` as the floor of
+  createResubscriber; it counts as a drop (30 s rule, at most 6 drops per unstable period).
+- SUB window: after a TCP (re)connect the relay queues every held character and has at most `subWindow` = 256 SUB lines sent but not
+  answered. Any frame (full / delta / gone ...) or control line (REJECT / TAKEN) of a character releases its slot and sends the next
+  queued one; there is no timer. A SUB made by a viewer while connected is sent at once and counts in the window. The existing 5 s
+  PING ticker frees a slot whose SUB nobody answered for `silenceMs` (15 s), counted in `transport.metrics.subTimeouts` (normally 0).
+  Transitional: once Native asks every exit for room (N-P0a) a one-shot SUB burst can no longer overflow and the window can go.
+
+The relay station retries nothing and re-sends nothing itself (no drain full, no backoff timer, no `cr`/`gl` marks). The largest
+connect burst (200 gear slots full + 64-delta ring + combat base and replay + item facts, about 192 KB) is kept below half the cap
+(scripts/test-g211-viewer-limit.mjs T-X01-3), so one burst cannot start a close / reconnect loop. Worst case memory: 512 KiB per
+stuck viewer until it is closed (at the cap or after 30 s waiting for drain). 0 SQL; no timer of its own (the stall check runs on
+the existing heartbeat / change-check timers).
 
 ## Flags
 
@@ -217,7 +243,7 @@ Every 5 s (`safetyNetMs`) the broker compares the DB fingerprint with the Native
 ## Metrics / logs
 
 `relay.metrics`: `events gaps snapshots dropped resets` (+ `relay.reconnects`, transport `connects badLines`).
-`broker.metrics`: `published replayed fulls frames taken takenRejected congested congestedClosed staleClosed droppedWrites safetyMisses safetyChecks safetyCompared staleReads staleWakeReads`. `broker.stats()` (loopback `GET /api/internal/state-sse-stats`) adds `viewers pushedViewers legacyViewers periodicReads`; `legacyViewers` should normally be 0 and `periodicReads` is always 0 (no timed reread exists).
+`broker.metrics`: `published replayed fulls frames taken takenRejected stalled stalledClosed overLimitClosed staleClosed safetyMisses safetyChecks safetyCompared staleReads staleWakeReads`. `broker.stats()` (loopback `GET /api/internal/state-sse-stats`) adds `viewers pushedViewers legacyViewers periodicReads`; `legacyViewers` should normally be 0 and `periodicReads` is always 0 (no timed reread exists).
 Safety-net miss log line: one JSON object per field, see "Safety net" above.
 Removal criterion (DESIGN §12.7): 7 days with `safetyMisses == 0` and ≥ 1,000 phase switches, then apply
 `docs/g211/remove-fingerprint-path.patch`.
@@ -256,7 +282,7 @@ state rereads. `(a)` forwards Native bodies, `(b)` reads once for an explicit ac
 or connect/reconnect, `(c)` is the fixed-budget log-only safety net. Rendering,
 transport keepalive, debounce of an explicit input and timeouts do not read state.
 
-- Initial subscribe reads once. Native `full` and drain forward the mirror; after that initial response they carry no API body and never reread. Missing full has one timeout and zero timer-driven snapshot retries.
+- Initial subscribe reads once. Native `full` forwards the mirror (a drain sends nothing); after that initial response they carry no API body and never reread. Missing full has one timeout and zero timer-driven snapshot retries.
 - Session validation occurs at login, user requests and stream connect/reconnect.
   The safety timer does not check sessions. Explicit logout closes its streams.
 - V1 and V2 result hints share the broker action budget. Repeated hints cannot poll until a projection appears. A newly enqueued command grants one new read.
