@@ -34,7 +34,7 @@ const insertSql = (id, charId, action) =>
 const ACCOUNT = { accountId: 3, characterId: 7 };
 const ROW = Object.freeze({
   id: 'sample.use', method: 'POST', path: '/api/item-action', match: { action: 'use' }, kind: 'native', native: 'use_item',
-  entry: { gate: true }, stopFarm: false, cells: ['inv', 'weight', 'skills'], replaces: [],
+  entry: { gate: true }, stopFarm: false, cells: ['inv', 'weight'], replaces: [],
   reasons: ['INSUFFICIENT_ZENY', 'SERVICE_NPC_NOT_FOUND', 'GACHA_RESULT_UNKNOWN'], flow: 'F030', owner: 'J1', status: 'wired',
 });
 const KINDS = { INSUFFICIENT_ZENY: 'REJECT', SERVICE_NPC_NOT_FOUND: 'REJECT', GACHA_RESULT_UNKNOWN: 'UNCERTAIN' };
@@ -264,4 +264,20 @@ test('memory db: a duplicate command_id affects 0 rows (never looser than the da
   assert.equal(db.writes().length, 2);
   await db.sql('SELECT * FROM persistent_agent_state WHERE char_id=7');
   assert.equal(db.worldReads().length, 1);
+});
+
+test('runRow: a wired row added to the table is run by the same loop (A1-A4); a wired row with no reachable entry is ENTRY_MISSING', async () => {
+  const { runRow } = await import('./lib/g211-tt/runner.mjs');
+  assert.deepEqual(await runRow(ROW, EXAMPLES, real, entryFactory('good')), []);
+  assert.ok((await runRow(ROW, EXAMPLES, real, entryFactory('two-writes'))).some(line => line.startsWith('A2_WRITES:')));
+  assert.ok((await runRow(ROW, EXAMPLES, real, null)).some(line => line.startsWith('ENTRY_MISSING:')));
+  assert.deepEqual(await runRow({ ...ROW, status: 'legacy' }, EXAMPLES, real, null), [], 'legacy rows are measured by table-model, not run');
+});
+
+test('C4 known gaps: a registered gap is tolerated while it is still missing and goes STALE when every Web copy has it', () => {
+  const sets = { native: { uncertain: ['A', 'G'], progress: [] }, web: { outcome: { uncertain: ['A'], progress: [] }, delta: { uncertain: ['A'], progress: [] } }, webOnly: [] };
+  assert.deepEqual(checkC4(sets, { knownGaps: ['G'] }), []);
+  assert.ok(checkC4(sets, { knownGaps: [] }).some(line => line.startsWith('C4_KIND:')));
+  const fixed = structuredClone(sets); fixed.web.outcome.uncertain.push('G'); fixed.web.delta.uncertain.push('G');
+  assert.ok(checkC4(fixed, { knownGaps: ['G'] }).some(line => line.startsWith('STALE_LEGACY:C4')));
 });

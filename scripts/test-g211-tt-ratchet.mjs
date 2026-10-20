@@ -1,0 +1,71 @@
+// G8L-211 TT-W: the ratchet and the pinned Native copies, on the REAL table. Baseline = the same files on origin/main
+// (`git show`, like P-GUARD); a ref that cannot be resolved FAILS (CI fetches it first); while origin/main has no command table
+// yet (the first merge) the committed pins/initial-ratchet.json is the baseline. G211_TT_BASE_REF / G211_TT_TODAY override for tests.
+// Prefixes: RATCHET_* LEGACY_EXPIRED: ROW_DELETED_LIVE: PIN_* DOCS_MISSING:
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
+import { FIELD_GROUPS, CODE_GROUPS, PENDING, SERVER_ONLY } from './g211-tt/registers.mjs';
+import { snapshotOf, checkRatchet } from './lib/g211-tt/ratchet.mjs';
+import { verifyManifest, compareWithNative } from './lib/g211-tt/pins.mjs';
+import { loadBaseSnapshot, today } from './lib/g211-tt/base-ref.mjs';
+import { readNativeFiles, CONTRACT_FILES } from './g211-tt/sync-native-contract.mjs';
+import { readRepo, routeBlock } from './lib/g211-tt/dashboard-slice.mjs';
+
+const root = new URL('../', import.meta.url);
+const current = snapshotOf(COMMAND_TABLE, { fields: FIELD_GROUPS, codes: CODE_GROUPS, pending: PENDING, serverOnly: SERVER_ONLY });
+const dashboard = readRepo('ops/ro-stack/dashboard.mjs'), gacha = readRepo('ops/ro-stack/gacha-transaction.mjs');
+const routeAlive = route => {
+  const [method, path] = route.split(' ');
+  return path.includes(':id') ? /ownership\\\/commands/.test(dashboard) : Boolean(routeBlock(dashboard, path, method) ?? routeBlock(gacha, path, method));
+};
+
+test('ratchet: legacy only goes down, deadlines only earlier, reasons only fewer, new rows wired, nothing live deleted', async () => {
+  const { snapshot: base, source } = await loadBaseSnapshot();
+  const failures = checkRatchet({ current, base, today: today(), routeAlive });
+  assert.deepEqual(failures, [], failures.join('\n'));
+  const legacy = current.commands.filter(row => row.status === 'legacy').length;
+  console.log(`RATCHET: ${legacy}/${current.commands.length} command rows legacy (base: ${source}); today ${today()}`);
+});
+
+test('ratchet: the committed initial pin equals the current table until the first merge (regenerate with snapshot-ratchet.mjs, never edit)', async () => {
+  const { source } = await loadBaseSnapshot();
+  if (!source.startsWith('initial pin')) return; // origin/main has the table: the pin is history now
+  const pinned = JSON.parse(readFileSync(new URL('scripts/g211-tt/pins/initial-ratchet.json', root), 'utf8'));
+  // The pin is the baseline for the first merge: the current table may only be better than it, never worse.
+  assert.deepEqual(checkRatchet({ current, base: pinned, today: today(), routeAlive }), []);
+});
+
+const dir = new URL('docs/g211/native-contract/', root);
+const copies = () => new Map(readdirSync(dir).filter(name => name !== 'manifest.json').map(name => [name, readFileSync(new URL(name, dir))]));
+const manifest = () => JSON.parse(readFileSync(new URL('manifest.json', dir), 'utf8'));
+test('pins: every copy equals its manifest hash; the manifest says exactly which Native files are still pending', () => {
+  const failures = verifyManifest({ files: copies(), manifest: manifest() });
+  assert.deepEqual(failures, [], failures.join('\n'));
+  const pending = manifest().pending;
+  assert.deepEqual([...pending].sort(), CONTRACT_FILES.filter(name => !copies().has(name)).sort(), 'PIN_MISSING: manifest.pending and the directory disagree');
+  assert.deepEqual([...pending].sort(), PENDING.map(entry => entry.file).sort(), 'RATCHET_*: registers.mjs PENDING and manifest.pending disagree');
+});
+
+test('pins vs Native: with NATIVE_REPO the copies equal NATIVE_REF (default origin/main) byte for byte; without it only the hashes run (WARN)', { skip: process.env.NATIVE_REPO ? false : 'NATIVE_REPO not set: copies were not compared with Native (hashes only)' }, () => {
+  const native = readNativeFiles(process.env.NATIVE_REPO, process.env.NATIVE_REF || 'origin/main');
+  const failures = compareWithNative({ files: copies(), native: native.files });
+  for (const name of manifest().pending) if (native.files.has(name)) failures.push(`PIN_DIFF:${name} exists in Native now but is still pending in the Web copy (sync)`);
+  assert.deepEqual(failures, [], failures.join('\n'));
+});
+
+test('a pending Native file is a deadline: past `until` it is red', () => {
+  const late = PENDING.filter(entry => entry.until < today());
+  assert.deepEqual(late, [], `LEGACY_EXPIRED: pending ${late.map(entry => entry.file).join(',')} - sync the Native file or move the work`);
+});
+
+test('docs/g211/tt.md exists and names every failure prefix the framework can print', () => {
+  assert.ok(existsSync(new URL('docs/g211/tt.md', root)), 'DOCS_MISSING:docs/g211/tt.md');
+  const docs = readFileSync(new URL('docs/g211/tt.md', root), 'utf8');
+  const sources = ['runner', 'table-model', 'ratchet', 'pins', 'base-ref'].map(name => readFileSync(new URL(`scripts/lib/g211-tt/${name}.mjs`, root), 'utf8')).join('\n');
+  const prefixes = new Set([...sources.matchAll(/[`'"]([A-Z][A-Z0-9_]{3,}):/g)].map(match => match[1]));
+  assert.ok(prefixes.size >= 30, `ANCHOR: found ${prefixes.size} prefixes`);
+  const missing = [...prefixes].filter(prefix => !docs.includes(`${prefix}:`));
+  assert.deepEqual(missing, [], `DOCS_MISSING: tt.md does not explain ${missing.join(', ')}`);
+});

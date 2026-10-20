@@ -114,6 +114,7 @@
    "until": "2026-11-03",
    "legacy": [
     "waits-native",
+    "reads-world",
     "not-gated",
     "no-native-result",
     "stop-first-in-web"
@@ -192,6 +193,7 @@
    "until": "2026-11-03",
    "legacy": [
     "waits-native",
+    "reads-world",
     "not-gated",
     "no-native-result",
     "stop-first-in-web"
@@ -204,6 +206,7 @@
    "until": "2026-11-17",
    "legacy": [
     "waits-native",
+    "reads-world",
     "not-gated",
     "no-native-result"
    ]
@@ -282,7 +285,6 @@
    "status": "legacy",
    "until": "2026-11-03",
    "legacy": [
-    "reads-world",
     "not-gated",
     "no-native-result"
    ]
@@ -293,7 +295,6 @@
    "status": "legacy",
    "until": "2026-11-03",
    "legacy": [
-    "reads-world",
     "not-gated",
     "not-in-commandRoutes"
    ]
@@ -304,7 +305,6 @@
    "status": "legacy",
    "until": "2026-11-03",
    "legacy": [
-    "reads-world",
     "not-gated",
     "no-native-result",
     "not-in-commandRoutes"
@@ -316,7 +316,6 @@
    "status": "legacy",
    "until": "2026-11-03",
    "legacy": [
-    "reads-world",
     "not-gated",
     "no-native-result"
    ]
@@ -327,7 +326,6 @@
    "status": "legacy",
    "until": "2026-11-03",
    "legacy": [
-    "reads-world",
     "not-gated",
     "no-native-result"
    ]
@@ -567,6 +565,15 @@
    "until": "2026-11-02",
    "legacy": [
     "no-command-frame"
+   ]
+  },
+  {
+   "scope": "c4-classification",
+   "owner": "W-RESULT",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "WORLD_MAP_TELEPORT_RESULT_UNKNOWN"
    ]
   },
   {

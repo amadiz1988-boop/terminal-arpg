@@ -74,6 +74,10 @@ jobs:
           --test-skip-pattern="PowerShell stderr isolation"
           ops/ro-stack/tests/test-krm*.mjs
 
+      - name: Fetch origin/main (TT ratchet compares the table with it)
+        if: steps.classify.outputs.mode != 'docs'
+        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+
       - name: Active notify stream and state-polling guard (offline)
         if: steps.classify.outputs.mode != 'docs'
         run: npm run test:g211-notify

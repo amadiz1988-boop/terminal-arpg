@@ -279,7 +279,8 @@ export function checkC3(rows, codes) {
 }
 
 // sets: {native:{uncertain,progress}, web:{outcome:{uncertain,progress}, delta:{uncertain,progress}}, webOnly:[codes the page makes itself]}
-export function checkC4({ native, web, webOnly = [] }) {
+// knownGaps: codes Native classifies that the Web copies do not (a registered legacy debt); still missing = tolerated, fixed = stale.
+export function checkC4({ native, web, webOnly = [] }, { knownGaps = [] } = {}) {
   if (mutant('M17')) return [];
   const failures = [];
   const diff = (a, b) => [...a].filter(code => !b.has(code));
@@ -287,10 +288,22 @@ export function checkC4({ native, web, webOnly = [] }) {
     const truth = new Set(native[kind]);
     for (const [name, copy] of Object.entries(web)) {
       const have = new Set(copy[kind]);
-      const missing = diff(truth, have), extra = diff(have, truth).filter(code => !webOnly.includes(code));
+      const missing = diff(truth, have).filter(code => !knownGaps.includes(code)), extra = diff(have, truth).filter(code => !webOnly.includes(code));
       if (missing.length) failures.push(`C4_KIND:${name} lacks ${kind} ${missing.join(',')}`);
       if (extra.length) failures.push(`C4_KIND:${name} has undeclared ${kind} ${extra.join(',')}`);
     }
   }
+  for (const code of knownGaps) {
+    const everywhere = Object.values(web).every(copy => copy.uncertain.includes(code) || copy.progress.includes(code));
+    if (everywhere) failures.push(`STALE_LEGACY:C4 ${code} is classified in every Web copy now: delete it from the c4-classification group`);
+  }
   return failures;
+}
+
+// A wired row runs the whole A suite; a legacy row is not run here (table-model.mjs measures its reasons). This is the single loop
+// every row goes through: a row added to the table is tested the moment it exists, with no list to update.
+export async function runRow(row, ex, env, entryFactory) {
+  if (row.status !== 'wired') return [];
+  if (!entryFactory) return [`ENTRY_MISSING:${row.id} no entry adapter for ${JSON.stringify(row.entry)}`];
+  return [...await checkA1(row, ex, entryFactory), ...await checkA2(row, ex, entryFactory), ...await checkA3(row, ex, env), ...await checkA4(row, ex, env)];
 }

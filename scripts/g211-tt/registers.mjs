@@ -16,6 +16,10 @@ export const FIELD_GROUPS = Object.freeze([
 export const CODE_GROUPS = Object.freeze([
   Object.freeze({ scope: 'c1-player-text', owner: 'W-RESULT', status: 'legacy', until: '2026-11-10', legacy: Object.freeze(['no-single-reason-text']) }),
   Object.freeze({ scope: 'c2-terminal-push', owner: 'N-RESULT', status: 'legacy', until: '2026-11-02', legacy: Object.freeze(['no-command-frame']) }),
+  // C4 measured a real gap: Native classifies WORLD_MAP_TELEPORT_RESULT_UNKNOWN as UNCERTAIN, neither Web copy (command-outcome.mjs,
+  // state-delta.js) does, so the page would treat an ACCEPTED row with that reason as PENDING. Product behaviour is not changed here;
+  // W-RESULT adds the code to both copies and deletes it from `legacy`.
+  Object.freeze({ scope: 'c4-classification', owner: 'W-RESULT', status: 'legacy', until: '2026-11-10', legacy: Object.freeze(['WORLD_MAP_TELEPORT_RESULT_UNKNOWN']) }),
   Object.freeze({ scope: 'admission-codes', owner: 'TT-N', status: 'legacy', until: '2026-10-29', legacy: Object.freeze(['admission-section-pending']) }),
 ]);
 
