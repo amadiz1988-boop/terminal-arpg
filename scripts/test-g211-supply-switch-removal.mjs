@@ -303,14 +303,14 @@ test('補給頁：沒有「自動回世界樹補給」開關，摘要沒有「�
 
 // ---- Player screen: stage label and the dead legacy form ----
 function stageHarness() {
-  const start = appSource.indexOf('function setSupplyCycle(');
+  // The real label tables and the real function, cut from app.js (supplyStageLabels .. setSupplyCycle).
+  const start = appSource.indexOf('const supplyStageLabels = ');
   const end = appSource.indexOf('\nfunction percentage(', start);
   assert.ok(start > 0 && end > start);
   const stage = { textContent: '' };
   const context = {
     $: (selector) => (selector === '#supplyStage' ? stage : null),
-    supplyPhaseLabels: { SUPPLY: '補給中', RETURN_TO_FARM: '返回練功地圖' },
-    supplyStageLabels: { buyAuto: '購買補給品中', route: '移動中' },
+    document: {}, // the cut also holds the title-bar helpers; they are defined, never called here
   };
   const source = appSource.slice(start, end).replace('function setSupplyCycle(', 'function setSupplyCycleUnderTest(');
   runInNewContext(source + '\nglobalThis.run = setSupplyCycleUnderTest;', context);
@@ -400,7 +400,8 @@ test('m6 退役跑不動的舊瀏覽器測試：檔案與 package.json 入口都
   assert.doesNotMatch(pkg, /test-supply-cycle-ui|test-hunt-settings-ui|test:supply-cycle-ui/);
   const stale = [];
   for (const name of readdirSync(new URL('scripts/', root))) {
-    if (!/\.mjs$/.test(name) || name === 'test-g211-supply-switch-removal.mjs') continue;
+    // the two excluded files assert that the elements are ABSENT; they are not looking for them
+    if (!/\.mjs$/.test(name) || ['test-g211-supply-switch-removal.mjs', 'test-web-full-production-superset.mjs'].includes(name)) continue;
     const text = readFileSync(new URL(`scripts/${name}`, root), 'utf8');
     if (/#supplyForm|#supplyEnabled|data-k="supply\.enabled"/.test(text)) stale.push(name);
   }
