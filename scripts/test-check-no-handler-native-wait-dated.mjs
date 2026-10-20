@@ -28,30 +28,33 @@ const unexpectedSites = files => checkWith(analyze(files), { entries: [] }).unex
 // The only rows that may exist besides the original ones are dated exceptions the control owner approved (DECISIONS.md), each pinned by
 // site + batch + I number + deadline: I-59 (2026-10-19, queueManualRainbowIntentPrepared awaitLiveRevision, until 2026-11-15).
 const APPROVED_EXCEPTIONS = Object.freeze([
-  sha256(JSON.stringify([`${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`, 'W-NEXTDEST', 'I-59', '2026-11-15'])),
+  sha256(JSON.stringify([`${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`, 'W-HUNT-a', 'I-59', '2026-11-15'])),
 ]);
 test('dated exceptions are exactly the approved ones (site, batch, I number, deadline); nothing else is added', () => {
   const rows = allowlist().entries.filter(entry => entry.exceptionId !== undefined);
   assert.deepEqual(rows.map(row => sha256(JSON.stringify([row.site, row.removeIn, row.exceptionId, row.deadline]))).sort(), [...APPROVED_EXCEPTIONS].sort());
-  assert.deepEqual(allowlist().entries.filter(entry => entry.removeIn === 'W-NEXTDEST').map(row => row.exceptionId), ['I-59'], 'W-NEXTDEST holds only the dated exception')
+  assert.deepEqual(allowlist().entries.filter(entry => entry.removeIn === 'W-HUNT-a').map(row => row.exceptionId), ['I-59'], 'W-HUNT-a holds only the dated exception')
   assert.ok(!guard.REMOVAL_BATCHES.includes('P-ASYNC-Q'), 'P-ASYNC-Q is not a batch any more')
-  assert.ok(guard.REMOVAL_BATCHES.includes('W-NEXTDEST'));
+  assert.ok(guard.REMOVAL_BATCHES.includes('W-HUNT-a'));
+  assert.ok(!guard.REMOVAL_BATCHES.includes('W-NEXTDEST'), 'W-NEXTDEST (#293) was closed: the batch is gone, nothing may point at it');
+  assert.ok(allowlist().entries.every(row => row.removeIn !== 'W-NEXTDEST'));
 });
 
 // ---- sync main (2026-10-20, DECISIONS 2026-10-19 「P-ASYNC-1 守門在 W2 抓到的 2 列」): the time-limited exception I-59 ----
 // W2 fix26 waits for the next live revision inside the manual-travel handler (queueManualRainbowIntentPrepared). That is a real
-// handler wait, approved as a dated exception: it belongs to W-NEXTDEST (DECISIONS 補給中下一站 PLAN §8 point 2), carries its I number and deadline, and the guard turns red
+// handler wait, approved as a dated exception: it belongs to W-HUNT-a (DECISIONS 補給中下一站 PLAN §8 point 2), carries its I number and deadline, and the guard turns red
 // by itself once the deadline has passed.
 const I59_SITE = `${DASH}::queueManualRainbowIntentPrepared::call:awaitLiveRevision`;
 const i59Rows = list => list.entries.filter(row => row.site === I59_SITE && row.exceptionId === 'I-59');
-test('I-59: the manual-travel live-revision wait is one approved exception row (W-NEXTDEST, deadline 2026-11-15)', () => {
+test('I-59: the manual-travel live-revision wait is one approved exception row (W-HUNT-a, deadline 2026-11-15)', () => {
   assert.ok(guard);
   const rows = i59Rows(allowlist());
   assert.equal(rows.length, 1, 'exactly one I-59 row');
-  assert.equal(rows[0].removeIn, 'W-NEXTDEST');
+  assert.equal(rows[0].removeIn, 'W-HUNT-a');
   assert.doesNotMatch(rows[0].why, /P-ASYNC-Q/);
-  assert.match(rows[0].why, /W-NEXTDEST/);
+  assert.match(rows[0].why, /W-HUNT-a/);
   assert.equal(rows[0].deadline, '2026-11-15');
+  assert.ok(rows[0].deadline >= '2026-11-12', 'TT rule: a legacy row deadline is not earlier than its owner package (W-HUNT-a: 11-03 early / 11-12 fixed)');
   assert.match(rows[0].at, /^\(charId,current\.revision\)/);
   assert.match(rows[0].why, /I-59/);
 });
@@ -75,7 +78,7 @@ test('I-59: the CLI exits 1 after the deadline and names the exception; it exits
   const early = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2026-11-15'], { cwd: root, encoding: 'utf8' });
   assert.equal(early.status, 0, early.stdout + early.stderr);
 });
-test('I-59: a W-NEXTDEST row needs an I number and a deadline; any deadline must be a date', () => {
+test('I-59: a W-HUNT-a row needs an I number and a deadline; any deadline must be a date', () => {
   assert.ok(guard);
   const sites = analyze(tree());
   const invalid = changed => checkWith(sites, changed, { today: '2026-10-20' }).invalid.length;
@@ -92,10 +95,10 @@ test('I-59: a W-NEXTDEST row needs an I number and a deadline; any deadline must
   assert.equal(invalid(badDate), 1, 'not a date');
   assert.equal(invalid(list), 0);
 });
-// W-NEXTDEST removes the wait and its row in the same PR. The guard accepts exactly that: against a base that still has the row, a list
+// W-HUNT-a removes the wait and its row in the same PR. The guard accepts exactly that: against a base that still has the row, a list
 // without it is not "loosened" (it shrank), and the tree without the wait is not "stale". Keeping the row after the wait is gone is stale.
 const I59_CALL = /\n[^\n]*awaitLiveRevision\(charId, current\.revision\)[^\n]*/;
-test('I-59: W-NEXTDEST can remove the wait and the row together; the guard stays green and the shrink check passes', () => {
+test('I-59: W-HUNT-a can remove the wait and the row together; the guard stays green and the shrink check passes', () => {
   assert.ok(guard);
   const base = allowlist();
   const files = tree().map(file => file.path === DASH ? { ...file, text: file.text.replace(I59_CALL, '\n') } : file);
