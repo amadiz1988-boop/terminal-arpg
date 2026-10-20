@@ -21,4 +21,12 @@ export const FRAMEWORK_MUTANTS = Object.freeze({
   M43: 'the accepted action values of a route are not read', M44: 'a row action the route does not accept is not reported', M45: 'an accepted action with no row is not reported',
   M46: 'filmFollow accepts any value anywhere', M47: 'A3e follow-up: the phase name or a wrong stage starts the film', M48: 'A3e follow-up: a system trip (dest.by not player) starts the film',
   M49: 'A3e follow-up: the PHASE marker may fail to start the film', M50: 'A3e follow-up: a second film for the same command', M51: 'a queues:true debt may be listed without an owner pack deadline',
+  // fix3 (two narrow reviews): fail-closed route scan, group members, delegations, PHASE name gate, family evidence, debt extension
+  M52: 'A3e follow-up: the film may require the phase name (the marker with another phase name is not tried)', M53: 'the route scan reads only `request.method === \'POST\'|\'PUT\'` in single quotes (the fix2 scan)',
+  M54: 'a prefix / regex group is covered as a whole (one row under the prefix = done)', M55: 'a new delegation to another handler module is not reported', M56: 'a prefix that is only the front door of a handler module is also a route',
+  M57: 'a stale reviewedSinks name is not reported', M58: 'a family row (native list) is measured by ALL-lack instead of ANY-lack (no-native-result)', M59: 'a queues:true debt does not follow an approved pack extension',
+  M60: 'a route with no method test (ANY) is skipped', M61: 'a negative method test (`!==`) is not read', M62: 'DELETE / PATCH are not mutation methods', M63: 'an unknown use of request.method is silently accepted',
+  M64: 'regex alternatives (buy|sell) are not expanded', M65: 'the inner members of a prefix group are not collected', M66: 'a guard\'s excluded path (`!== \'/x\'`, `![...].includes(url.pathname)`) is taken for a route',
+  M67: 'only single-quoted method names are read', M68: 'a method list (`[...].includes(request.method)`) is not read', M69: 'a path the scan cannot read is skipped', M70: 'a stale delegation registration is not reported',
+  M72: 'a stale group member in a NOT_COMMAND entry is not reported', M73: 'a group member nobody listed is not reported', M74: 'reviewedSinks accepts any measured sink name',
 });

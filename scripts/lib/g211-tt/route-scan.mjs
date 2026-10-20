@@ -111,23 +111,25 @@ export function methodUses(text) {
   for (const match of text.matchAll(/request\.method\b/g)) {
     const after = text.slice(match.index + match[0].length, match.index + match[0].length + 48), before = text.slice(Math.max(0, match.index - 120), match.index);
     let found;
-    if ((found = /^\s*(?:===|!==|==|!=)\s*(['"`])([A-Za-z]+)\1/.exec(after))) accepted.add(found[2].toUpperCase());
+    if (mutant('M61') && /^\s*(?:!==|!=)/.test(after)) continue; // M61: a negative method test is not read at all
+    const quotes = mutant('M67') ? /^\s*(?:===|!==|==|!=)\s*(')([A-Za-z]+)\1/ : /^\s*(?:===|!==|==|!=)\s*(['"`])([A-Za-z]+)\1/; // M67: single quotes only
+    if ((found = quotes.exec(after))) accepted.add(found[2].toUpperCase());
     else if ((found = /(['"`])([A-Za-z]+)\1\s*(?:===|!==|==|!=)\s*$/.exec(before))) accepted.add(found[2].toUpperCase());
-    else if ((found = /\[([^[\]]*)\]\s*\.includes\(\s*$/.exec(before))) {
+    else if (!mutant('M68') && (found = /\[([^[\]]*)\]\s*\.includes\(\s*$/.exec(before))) { // M68: a method list is not read
       const names = [...found[1].matchAll(/(['"`])([A-Za-z]+)\1/g)].map(item => item[2].toUpperCase());
       if (names.length) names.forEach(name => accepted.add(name)); else unknown = true;
     } else if ((found = /\b(\w+)\.has\(\s*$/.exec(before))) {
       if (found[1] === 'mutationMethods') anyMutation = true; else unknown = true;
     } else unknown = true;
   }
-  return { accepted, unknown, anyMutation };
+  return { accepted, unknown: unknown && !mutant('M63'), anyMutation }; // M63: an unknown use of request.method is silently accepted
 }
 
 // -> the methods a statement answers: mutation methods, ['ANY'] (no method test) or [] (a view)
 function methodsOf(condition, text) {
   const inCondition = methodUses(condition), whole = methodUses(text);
   const named = inCondition.accepted.size ? inCondition.accepted : whole.accepted;
-  const mutation = [...named].filter(name => MUTATION_METHODS.includes(name));
+  const mutation = [...named].filter(name => (mutant('M62') ? ['POST', 'PUT'] : MUTATION_METHODS).includes(name)); // M62: DELETE / PATCH are not mutation methods
   if (mutation.length) return { methods: mutation, unknown: whole.unknown, view: false };
   if (named.size) return { methods: [], unknown: whole.unknown || [...named].some(name => !READ_METHODS.includes(name)), view: true };
   return { methods: ['ANY'], unknown: whole.unknown, view: false };
@@ -154,8 +156,8 @@ export function expandRegex(source) {
 // The members of a group: inner /api/ paths with the method the nearest `request.method` test after them names (4 lines), or the group's own
 // method(s) when nothing is named. A member whose test is a view (GET/HEAD) is not a command.
 function membersOf(route, textLines) {
-  if (route.kind === 'regex') return (expandRegex(route.path) ?? []).map(path => ({ method: route.method, path }));
-  if (route.kind !== 'prefix') return [];
+  if (route.kind === 'regex') return (mutant('M64') ? [] : expandRegex(route.path) ?? []).map(path => ({ method: route.method, path })); // M64: regex alternatives are not expanded
+  if (route.kind !== 'prefix' || mutant('M65')) return []; // M65: the inner members of a prefix group are not collected
   const members = new Map();
   textLines.forEach((line, index) => {
     for (const found of line.matchAll(LITERAL)) {
@@ -176,6 +178,7 @@ function membersOf(route, textLines) {
 // Paths a condition EXCLUDES (a guard: `!url.pathname.startsWith('/api/')`, `url.pathname !== '/x'`, `![...].includes(url.pathname)`) are not routes.
 function negatedPaths(condition) {
   const out = new Set();
+  if (mutant('M66')) return out; // M66: a guard's excluded path is taken for a route
   for (const match of condition.matchAll(/!\s*url\.pathname\.startsWith\(\s*(['"`])(\/api\/[^'"`]*)\1\s*\)/g)) out.add(match[2]);
   for (const match of condition.matchAll(/url\.pathname\s*!==?\s*(['"`])(\/api\/[^'"`]*)\1/g)) out.add(match[2]);
   for (const match of condition.matchAll(/(['"`])(\/api\/[^'"`]*)\1\s*!==?\s*url\.pathname/g)) out.add(match[2]);
@@ -241,7 +244,7 @@ export function scanHandler(source, handlerName, graph = reachGraph(source)) {
     if (!paths.length) {
       // a literal mutation test with no route, or a path the scan cannot read on a statement that mutates / reaches the queue
       if (mutationTestIn(condition)) unparsed.push({ line: i + 1, why: 'a POST/PUT/PATCH/DELETE condition that names no route' });
-      else if (mentionsPath && (sinks.length || (methods.length && methods[0] !== 'ANY'))) unparsed.push({ line: i + 1, why: 'a path the scan cannot read on a statement that mutates or reaches the Native command queue' });
+      else if (!mutant('M69') && mentionsPath && (sinks.length || (methods.length && methods[0] !== 'ANY'))) unparsed.push({ line: i + 1, why: 'a path the scan cannot read on a statement that mutates or reaches the Native command queue' });
       continue;
     }
     if (condition.includes('${')) { unparsed.push({ line: i + 1, why: 'a template literal with ${} in the route condition' }); continue; }
@@ -249,6 +252,7 @@ export function scanHandler(source, handlerName, graph = reachGraph(source)) {
     // a prefix that is only the front door of another handler module (`startsWith('/api/social/') && await voiceMessages.handle(url, request, ...)`): the delegation is the classification
     if (paths.every(path => path.kind === 'prefix') && delegationsIn(condition).length && !mutant('M56')) continue;
     for (const method of methods) for (const path of paths) {
+      if (method === 'ANY' && mutant('M60')) continue; // M60: a route with no method test is skipped
       const route = { method, ...path, line: i + 1, text, sinks, members: [] };
       route.members = membersOf(route, textLines);
       routes.push(route);
@@ -297,13 +301,13 @@ export function checkRoutes({ routes, unparsed = [], delegations = [], rows, not
         allRows = false;
         if (named.has(member.path)) continue;
         const where = `(in ${key}, line ${route.line})`;
-        if (entry) failures.push(`ROUTE_MEMBER_UNLISTED:${member.method} ${member.path} ${where} is a member of a NOT_COMMAND group but has neither a table row nor a place in the entry's members: decide it (row, or list it with the others)`);
+        if (entry) { if (!mutant('M73')) failures.push(`ROUTE_MEMBER_UNLISTED:${member.method} ${member.path} ${where} is a member of a NOT_COMMAND group but has neither a table row nor a place in the entry's members: decide it (row, or list it with the others)`); }
         else failures.push(via && !mutant('M38')
           ? `ROW_MISSING:${member.method} ${member.path} ${where} reaches the Native command queue (${sinkText}) but has no row in the command table`
           : `ROUTE_UNCLASSIFIED:${member.method} ${member.path} ${where} is in the request handler but is neither a command-table row nor listed in NOT_COMMAND_ROUTES (add a row if it creates a command; else list it with a reason)`);
       }
       if (entry) {
-        for (const name of named) if (!route.members.some(member => member.path === name)) failures.push(`ROUTE_MEMBER_STALE:${key} lists ${name} but the code has no such member any more: delete it from members`);
+        for (const name of named) if (!route.members.some(member => member.path === name) && !mutant('M72')) failures.push(`ROUTE_MEMBER_STALE:${key} lists ${name} but the code has no such member any more: delete it from members`);
         if (allRows && !mutant('M39')) failures.push(`NOT_COMMAND_CONFLICT:${key} every member has a table row: delete the list entry`);
       }
       if (!entry) continue;
@@ -320,7 +324,7 @@ export function checkRoutes({ routes, unparsed = [], delegations = [], rows, not
     }
     if (!String(entry.why ?? '').trim()) failures.push(`NOT_COMMAND_WHY:${key} has no reason`);
     // reviewedSinks: a human looked at each measured sink name of THIS entry and decided it is only a read (the call graph is mention-based); the review covers exactly those names
-    const reviewed = new Set(entry.reviewedSinks ?? []), unreviewed = route.sinks.filter(sink => !reviewed.has(sink));
+    const reviewed = new Set(entry.reviewedSinks ?? []), unreviewed = route.sinks.filter(sink => !reviewed.has(sink) && !mutant('M74'));
     if (unreviewed.length && entry.queues !== true && !mutant('M40')) failures.push(`NOT_COMMAND_QUEUES:${key} reaches the Native command queue (${unreviewed.slice(0, 3).join(', ')}) but is not declared queues:true (a command route needs a row; queues:true is a debt with an owner and a deadline; reviewedSinks only covers names a human reviewed)`);
     for (const name of reviewed) if (!route.sinks.includes(name) && !mutant('M57')) failures.push(`NOT_COMMAND_REVIEWED_STALE:${key} lists ${name} but the route does not reach it any more: delete it from reviewedSinks`);
     if (!via && entry.queues === true) failures.push(`STALE_LEGACY:Q ${key} no longer reaches the Native command queue: delete queues:true`);
@@ -340,7 +344,7 @@ export function checkRoutes({ routes, unparsed = [], delegations = [], rows, not
     if (!known.has(call.name) && !mutant('M55')) failures.push(`DELEGATION_UNREGISTERED:${call.name} (line ${call.line}) hands (url, request) to code the route scan does not read: register it in DELEGATED_HANDLERS with a reason (or add the handler to HANDLERS so it is scanned)`);
   }
   for (const entry of delegated) {
-    if (!seen.has(entry.name)) failures.push(`DELEGATION_STALE:${entry.name} is registered but the request handler no longer calls it: delete the entry`);
+    if (!seen.has(entry.name) && !mutant('M70')) failures.push(`DELEGATION_STALE:${entry.name} is registered but the request handler no longer calls it: delete the entry`);
     if (!String(entry.why ?? '').trim()) failures.push(`DELEGATION_WHY:${entry.name} has no reason`);
   }
   return failures;
