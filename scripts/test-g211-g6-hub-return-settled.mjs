@@ -155,3 +155,25 @@ test('G6: a refused-for-good plain 4xx and a transport loss keep today\'s behavi
   assert.ok(lost.storage.getItem(hubReturnPendingKey(7)), 'request id kept for the explicit retry');
   lost.hub.detach();
 });
+
+test('G6: a settled body on a RESEND (acceptanceUnknown) decides nothing: the first POST may have been accepted, the wait goes on', async (t) => {
+  const resend = Object.assign(settledError('stopped_only', 'MANUAL_TRAVEL_STOPPED_ONLY'), { acceptanceUnknown: true });
+  const h = harness({ answers: [resend] }); t.after(() => h.hub.detach());
+  const run = h.hub.run(7); let done = false; void run.then(() => { done = true; });
+  await new Promise((resolve) => setTimeout(resolve, TIMEOUT_MS + 150));
+  assert.equal(done, false);
+  assert.ok(h.storage.getItem(hubReturnPendingKey(7)), 'request id kept');
+  // the pushed arrival still ends it (the original POST was accepted and ran)
+  h.bus.observe(7, 'delta', { mode: 'PERSISTENT_IDLE', rev: 41 });
+  h.bus.observe(7, 'full', { map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 42 });
+  assert.equal((await settles(run)).status, 'ARRIVED');
+});
+
+test('G6: a terminal result that was already pushed wins over the settled 409 (state only moves forward)', async (t) => {
+  const h = harness({ answers: [async () => { throw settledError('stopped_only', 'MANUAL_TRAVEL_STOPPED_ONLY'); }] }); t.after(() => h.hub.detach());
+  // the arrival and its CONFIRMED row are pushed while the 409 is still on the wire
+  h.bus.deliver({ command: { commandId: ids[0], charId: 7, action: 'world_map_teleport', status: 'CONFIRMED', reasonCode: null, resultingRevision: 42 } });
+  h.bus.observe(7, 'full', { map: 'g8l_hub', mode: 'PERSISTENT_IDLE', rev: 42 });
+  const result = await settles(h.hub.run(7));
+  assert.equal(result.status, 'ARRIVED', JSON.stringify(result));
+});
