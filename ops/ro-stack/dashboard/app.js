@@ -8811,7 +8811,7 @@ function selectTownWorldMap(mapId) {
   };
   submit.focus();
 }
-function supplyTravelRefused(townMapId = null) { // P-ASYNC-1 (I-27): the server's 補給中 check (supply-travel-guard.js) on the pushed state, never the title text; town travel passes its mapId (the hub is never refused), reset none
+function supplyTravelRefused(townMapId = null) { // P-ASYNC-1 (I-27): the server's supply-travel check (supply-travel-guard.js) on the pushed state, never the title text; town travel passes its mapId (the hub is never refused), reset none
   return Boolean(globalThis.SupplyTravelGuard?.refusedByPush(lastState?.derived, townMapId));
 }
 function syncDiscordUi(discord, { required = false } = {}) {

@@ -70,7 +70,7 @@ import assert from 'node:assert/strict';
 // G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity (merge main 4b041e27c): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
 // G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity (merge W-P0a 7152c2db3): cf570c71c895aa42e9f381ea7e3ce8598b8b9e039cda5c659a649dc95d77f7ee.
 // G8L-211 P-ASYNC-1 sync main #4 (2026-10-20): merged origin/main a91d7cba6 (W-P0a/P0b app.js) with the branch's supplyTravelRefused (button check via SupplyTravelGuard.refusedByPush); re-pinned to the merged app.js; previous identity (main): 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd.
-export const G95_APP_SHA256 = 'f455813f3cc46aa935364c8d394e85774a974410ab5cb954f84430edd2f19ba4';
+export const G95_APP_SHA256 = 'b58565ecf5855bba63c75f240ec8013c097d3bb5022ddb5008bdcbd57527072a';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
