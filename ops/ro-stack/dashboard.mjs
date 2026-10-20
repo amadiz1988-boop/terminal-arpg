@@ -226,7 +226,6 @@ import {
   existingCommandsForStep,
 } from './persistent-agent/relocation-command-surface.mjs';
 import {
-  applySupplyCycleSettings,
   canonicalToOpenKorePreview,
   validateCanonicalConfig,
 } from './dashboard/config-schema.mjs';
@@ -3539,7 +3538,9 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
             state.agentMode === 'PERSISTENT_IDLE' && state.revision === current.revision &&
             restore?.version === 1 && restore.state === 'STANDBY' &&
             ['FREQUENT_DEATH_STANDBY', 'SUPPLY_RETURN_FUNDS_BLOCKED',
-              'DEATH_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY'].includes(restore.reason) &&
+              'DEATH_RETURN_FUNDS_BLOCKED', 'DEATH_RETURN_BLOCKED_INSUFFICIENT_ZENY',
+              // W1 fix2 (D7=D): over the weight line after the Hub services; Native owns the rule and the codes (it also refuses this press with the same reason)
+              'STORAGE_FULL', 'INVENTORY_FULL_NO_STORAGE', 'INVENTORY_FULL_NOTHING_STORABLE'].includes(restore.reason) &&
             typeof state.targetMap === 'string' && state.targetMap.length > 0 &&
             restore.targetMap === state.targetMap && rules.targetMap === state.targetMap &&
             !rules._farmContinuationCancelled && (!pending || pending.stage === 'BLOCKED') &&
@@ -8774,7 +8775,6 @@ async function saveGrindTarget(account, requestedMapId) {
 }
 
 const supplyCycleDefaults = Object.freeze({
-  enabled: false,
   returnWeight: 75,
   store: true,
   sell: true,
@@ -8814,7 +8814,6 @@ function normalizeSupplyCycle(input = {}) {
           )
       : [];
   const normalized = {
-    enabled: Boolean(input.enabled),
     returnWeight: Number.isInteger(returnWeight)
       ? Math.min(88, Math.max(40, returnWeight))
       : supplyCycleDefaults.returnWeight,
@@ -8833,13 +8832,6 @@ function normalizeSupplyCycle(input = {}) {
     normalized.redPotionMin,
     normalized.redPotionMax,
   );
-  if (
-    normalized.enabled &&
-    !normalized.store &&
-    !normalized.sell &&
-    !normalized.buy
-  )
-    throw new Error('請至少啟用存倉、販售或補給其中一項');
   return normalized;
 }
 function replaceConfigLine(text, name, value) {
@@ -8888,13 +8880,13 @@ async function saveSupplyCycle(account, input) {
     ['itemsTakeAuto', 2],
     ['itemsMaxWeight', 89],
     ['itemsMaxWeight_sellOrStore', settings.returnWeight],
-    ['storageAuto', settings.enabled && settings.store ? 1 : 0],
+    ['storageAuto', settings.store ? 1 : 0],
     ['storageAuto_npc', supplyHub.storageNpc],
     ['storageAuto_npc_type', 1],
     ['storageAuto_keepOpen', 0],
     ['relogAfterStorage', 0],
     ['minStorageZeny', 40],
-    ['sellAuto', settings.enabled && settings.sell ? 1 : 0],
+    ['sellAuto', settings.sell ? 1 : 0],
     ['sellAuto_npc', supplyHub.shopNpc],
     ['sellAuto_npc_steps', 's'],
   ])
@@ -8913,7 +8905,7 @@ async function saveSupplyCycle(account, input) {
 \tzeny >= ${redPotionNpcPrice}
 \tminDistance
 \tmaxDistance
-\tdisabled ${settings.enabled && settings.buy ? 0 : 1}
+\tdisabled ${settings.buy ? 0 : 1}
 \tdcOnEmpty 0
 }`;
   config = config.replace(
@@ -9090,6 +9082,14 @@ async function savePlayerConfig(account, body) {
   }
   const admission = configWriteAdmission(current.config, config, currentExecution);
   if (!admission.ok) {
+    // G8L-211 review m1: a tab opened before the supply switch was removed still sends supply.enabled. Its old
+    // module prints body.error as-is (and appends details[].path), so the plain sentence goes in error and the
+    // details carry a code only.
+    if (admission.unsupportedPaths.includes('supply.enabled')) {
+      const stale = new HttpError(422, '頁面版本過舊，請重新整理');
+      stale.details = [{ code: 'CONFIG_PAGE_STALE' }];
+      throw stale;
+    }
     const exception = new HttpError(422, 'CONFIG_EXECUTOR_UNAVAILABLE');
     exception.details = admission.unsupportedPaths.map((path) => ({ path,
       message: 'CONFIG_EXECUTOR_UNAVAILABLE' }));
@@ -11540,7 +11540,7 @@ async function handleDashboardRequest(request, response) {
       if (!pushReadModel.snapshot(account))
         return json(response, 200, {partial: true, character: {charId: account.characterId}, pushPending: true, inventoryLoading: true});
       if (projectionOnly) {
-        const [session, rawSnapshot, world, supplyCycle, grindTarget] =
+        const [session, rawSnapshot, world, grindTarget] =
           await Promise.all([
             refreshLogProjection(id),
             currentCharacterLiveSnapshot(
@@ -11549,7 +11549,6 @@ async function handleDashboardRequest(request, response) {
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
             observation.world,
-            readSupplyCycle(account),
             readGrindTarget(account),
           ]);
         const rawDerived = withStatDomainSnapshot(
@@ -11622,7 +11621,6 @@ async function handleDashboardRequest(request, response) {
               equipment: liveEquipment(mergedInventory), inventory: mergedInventory,
             } : {inventoryLoading: true}),
             derived,
-            supplyCycle,
             grindTarget,
             world,
             interest,
@@ -11637,7 +11635,7 @@ async function handleDashboardRequest(request, response) {
           });
         }
       }
-      const [session, derived, world, supplyCycle, grindTarget] =
+      const [session, derived, world, grindTarget] =
           await Promise.all([
             refreshLogProjection(id),
             currentCharacterLiveSnapshot(
@@ -11646,7 +11644,6 @@ async function handleDashboardRequest(request, response) {
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
             observation.world,
-            readSupplyCycle(account),
             readGrindTarget(account),
           ]);
       if (!derived) return json(response, 200, {partial: true, pushPending: true, inventoryLoading: true});
@@ -11822,7 +11819,6 @@ async function handleDashboardRequest(request, response) {
         eden,
         questJournal,
         persistentAgentRollout,
-        supplyCycle,
         grindTarget,
         grindHubTransition: derived?.grindHubTransition
           ? {
@@ -12166,41 +12162,14 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      // The old supply form now updates the same character-scoped policy as
-      // /api/config. The native command remains gated until its deployment is
-      // accepted; the legacy OpenKore control files are never written here.
-      if (runtimeMode !== 'isolated-test') {
-        const scCharId = Number(account.characterId);
-        const scController = await readCharacterControllerStatus(account, scCharId, {
-          includeFarmTarget: false,
-        });
-        if (scController?.available && scController.controller === SERVER_AGENT_OWNER) {
-          if (!nativeSupplyPolicyCommandEnabled)
-            return json(response, 501, {
-              error: 'CAPABILITY_NOT_NATIVE', code: 'CAPABILITY_NOT_NATIVE',
-            });
-          const settings = normalizeSupplyCycle(body);
-          const current = await loadCanonicalConfig({ instancesRoot,
-            accountId: account.accountId, characterId: scCharId,
-            persistMigration: true });
-          const config = applySupplyCycleSettings(current.config, settings);
-          try {
-            const saved = await savePlayerConfig(account, { config,
-              expectedRevision: current.config.revision });
-            return json(response, saved.execution.applied ? 200 : 202, {
-              supplyCycle: settings, config: saved.config,
-              execution: saved.execution });
-          } catch (error) {
-            if (error?.code === 'CONFIG_REVISION_CONFLICT')
-              return json(response, 409, { error: error.code, config: error.current });
-            throw error;
-          }
-        }
+      // G8L-211: the supply form and its fetch are gone from the player page (no caller) and the player switch
+      // no longer exists, so the character-scoped SERVER_AGENT branch is removed. Only the isolated-test legacy
+      // writer below remains; its removal goes with supply-cycle.json to P-ASYNC-5 / G4 (deadline 2026-11-15).
+      if (runtimeMode !== 'isolated-test')
         return json(response, 409, {
           error: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
           code: 'LEGACY_OPENKORE_MIGRATION_REQUIRED',
         });
-      }
       return json(response, 200, {
         supplyCycle: await saveSupplyCycle(account, body),
       });

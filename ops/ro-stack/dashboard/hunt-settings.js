@@ -43,7 +43,7 @@ function create(root, getContext, api = createFetchAdapter()) {
   const ctx = () => { try { return getContext?.() ?? {}; } catch { return {}; } };
   // Mirrors configCapability(): config-capabilities.mjs reaches node:fs through
   // attack-skill-profile.mjs and cannot load in the browser. The server re-checks.
-  const editable = () => execution?.capabilities?.['supply.enabled'] === 'SUPPORTED' &&
+  const editable = () => execution?.capabilities?.['supply.weightTriggerPercent'] === 'SUPPORTED' &&
     (execution?.applied === true || execution?.editable === true);
   // HUNT_SETTINGS_V3 Native safety is attested separately by the server.
   const safety = () => editable() && execution?.capabilities?.['combat.huntSafety'] === 'SUPPORTED';
@@ -180,7 +180,6 @@ function create(root, getContext, api = createFetchAdapter()) {
     const extra = s.keepExtra.map((id) => '<button type="button" class="hs-chip ' + B + '" data-unkeep="' + id + '" aria-pressed="true">' +
       (itemIconPath(id) ? '<img src="' + esc(itemIconPath(id)) + '" alt="">' : '') + esc(inventoryName(id)) + ' ✕</button>').join('');
     const general = [
-      row({ sym: '⟳', title: '自動回世界樹補給', sub: '條件達成就補給，完成後回到掛機地圖', ctl: sw('supply.enabled') }),
       group('何時補給'),
       row({ icon: ITEM('Red_Potion'), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
         sub: safety() ? '紅、橙、黃、白等所有回復藥水合計' : '有購買的回復藥水任一種低於此數量' }),
@@ -211,7 +210,7 @@ function create(root, getContext, api = createFetchAdapter()) {
   function summary() {
     const c = view.combat; const s = view.supply;
     const parts = ['HP&lt;<b>' + c.potionHp + '%</b> 喝水'];
-    parts.push(s.enabled ? '藥水&lt;<b>' + s.potionBelow + '</b> 瓶或負重 <b>' + s.weight + '%</b> 回世界樹補給' : '<b>不自動補給</b>');
+    parts.push('藥水&lt;<b>' + s.potionBelow + '</b> 瓶或負重 <b>' + s.weight + '%</b> 回世界樹補給');
     return parts.join('・');
   }
 

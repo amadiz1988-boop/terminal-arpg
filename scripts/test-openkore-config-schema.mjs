@@ -21,17 +21,17 @@ assert.equal(base.combat.travel.flyWing.enabled, true);
 assert.equal(COMBAT_PROFILES.length, 8);
 assert.equal(CONFIG_FORM_SCHEMA.supply.arrays.find((row) => row.kind === 'buy').path, 'supply.services.buy.rules');
 assert.equal(CONFIG_FORM_SCHEMA.combat.arrays.find((row) => row.kind === 'attackSkill').path, 'combat.skills.attackSlots');
-const supplyForm = applySupplyCycleSettings(base, { enabled: true, returnWeight: 68,
+const supplyForm = applySupplyCycleSettings(base, { returnWeight: 68,
   store: false, sell: true, buy: false, redPotionMin: 7, redPotionMax: 30,
   rules: [{ itemId: 909, action: 'sell' }] });
 expectValid(supplyForm);
-assert.deepEqual([supplyForm.supply.enabled, supplyForm.supply.weightTriggerPercent,
+assert.deepEqual([supplyForm.supply.weightTriggerPercent,
   supplyForm.supply.services.storage.enabled, supplyForm.supply.services.sell.enabled,
-  supplyForm.supply.services.buy.enabled], [true, 68, false, true, false]);
+  supplyForm.supply.services.buy.enabled], [68, false, true, false]);
 assert.deepEqual([supplyForm.supply.services.buy.rules[0].minAmount,
   supplyForm.supply.services.buy.rules[0].maxAmount], [7, 30]);
 assert.deepEqual(supplyForm.supply.itemRules.find((row) => row.item === '909')?.sell, true);
-assert.equal(base.supply.enabled, true); // Hunt Settings V3 default.
+assert.equal(Object.hasOwn(base.supply, 'enabled'), false); // G8L-211: the supply switch is gone.
 const legacyText = [
   'attackAuto 0', 'attackUseWeapon 0', 'attackDistance 2', 'attackMaxDistance 4',
   'itemsMaxNum_sellOrStore 88',
@@ -54,7 +54,7 @@ const migrated = migrateLegacyConfig({
   skillAutomation: { buff: { handle: 'AL_BLESSING', level: 10, minimumSp: 20 } },
 });
 expectValid(migrated.config);
-assert.equal(migrated.config.supply.enabled, true);
+assert.equal(Object.hasOwn(migrated.config.supply, 'enabled'), false);
 assert.equal(migrated.config.supply.weightTriggerPercent, 68);
 assert.equal(migrated.config.supply.inventorySlotTrigger, 88);
 assert.equal(migrated.config.supply.services.buy.enabled, true);
