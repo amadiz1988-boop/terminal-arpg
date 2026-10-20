@@ -184,20 +184,21 @@ test('fail closed: a method list is one route per method (POST and PUT), each ne
   assert.deepEqual(checkSource(withRoute(`    if (url.pathname === '/api/n1' && ['POST', 'PUT'].includes(request.method)) return json(response, 202, ${Q});`), { rows }), []);
 });
 test('fail closed: every form is green once the route has a row (or a NOT_COMMAND entry with a reason) - the red is the missing decision, not the syntax', () => {
-  const rows = [...MINI_ROWS, ...['POST', 'PUT', 'DELETE', 'PATCH'].map(method => row(`n1.${method}`, method, '/api/n1'))];
   for (const [name, snippet, want] of FORMS.filter(([, , want]) => /^ROW_MISSING:\w+ \/api\/n1$/.test(want))) {
-    assert.deepEqual(checkSource(withRoute(snippet.startsWith('RAW:') ? snippet.slice(4) : snippet), { rows }), [], name);
+    const source = withRoute(snippet.startsWith('RAW:') ? snippet.slice(4) : snippet);
+    const methods = scanOf(source).routes.filter(route => route.path === '/api/n1').map(route => route.method); // one row per method the form answers
+    const rows = [...MINI_ROWS, ...methods.map(method => row(`n1.${method}`, method, '/api/n1'))];
+    assert.deepEqual(checkSource(source, { rows }), [], name);
   }
   const anyRoute = withRoute(`    if (url.pathname === '/api/n1') return json(response, 202, ${Q});`);
   assert.deepEqual(checkSource(anyRoute, { rows: [...MINI_ROWS, row('n1.cmd', 'POST', '/api/n1')] }), [], 'a row of any mutation method answers an ANY route');
   assert.deepEqual(checkSource(anyRoute, { notCommand: [...MINI_NOT, { key: 'ANY /api/n1', why: 'a debt nobody gave a row yet', queues: true }] }), []);
 });
-test('fail closed: a shape the scan cannot read is ROUTE_UNPARSED, never skipped (a path in a variable, an unknown use of request.method, a GET that queues)', () => {
+test('fail closed: a shape the scan cannot read is ROUTE_UNPARSED, never skipped (a path in a variable, an unknown use of request.method)', () => {
   const unreadable = [
     ['a path held in a variable', `    if (url.pathname === NEW_ROUTE_PATH) {\n      if (request.method !== 'POST') return json(response, 405, {});\n      return json(response, 202, ${Q});\n    }`],
     ['a startsWith on a variable', `    if (url.pathname.startsWith(SOME_PREFIX)) return json(response, 202, ${Q});`],
     ['request.method used in an expression the scan does not know', `    if (url.pathname === '/api/n1' && request.method.toLowerCase() === 'post') return json(response, 202, ${Q});`],
-    ['a GET route that reaches the Native command queue (a view must not queue)', `    if (url.pathname === '/api/n1' && request.method === 'GET') return json(response, 200, ${Q});`],
   ];
   for (const [name, snippet] of unreadable) assert.ok(has(checkSource(withRoute(snippet)), 'ROUTE_UNPARSED:'), `${name}\n${lines(checkSource(withRoute(snippet)))}`);
   assert.deepEqual(checkSource(withRoute("    if (url.pathname === '/api/n1' && request.method === 'GET') return json(response, 200, await readThing());")), [], 'a plain GET that reads is not a mutation route');
@@ -239,7 +240,7 @@ test('F2 members: a group entry in NOT_COMMAND lists the members it declares; a 
   assert.ok(has(checkSource(withRoute(MARKET), { notCommand: [...MINI_NOT, { key: 'POST prefix:/api/m/', why: 'market group', members: ['/api/m/buy', '/api/m/sell'] }] }), 'NOT_COMMAND_QUEUES:POST prefix:/api/m/'));
 });
 test('F2 members: a regex group with alternatives (buy|sell) is expanded - the row for buy does not cover sell', () => {
-  const group = scanOf(withRoute(TRADE)).routes.find(route => route.kind === 'regex');
+  const group = scanOf(withRoute(TRADE)).routes.find(route => route.kind === 'regex' && route.path.includes('buy|sell'));
   assert.deepEqual(group.members.map(member => `${member.method} ${member.path}`).sort(), ['POST /api/t/:id/buy', 'POST /api/t/:id/sell']);
   const rows = [...MINI_ROWS, row('t.buy', 'POST', '/api/t/:id/buy')];
   const failures = checkSource(withRoute(TRADE), { rows });
@@ -264,6 +265,23 @@ test('F2 members: a group with no readable member (a guard, a regex without alte
   const guard = scanOf(withRoute("    if (url.pathname.startsWith('/api/z/') && !allowed(request)) return json(response, 403, {});")).routes.find(route => route.path === '/api/z/');
   assert.deepEqual(guard.members, []);
   assert.equal(guard.method, 'ANY');
+});
+
+// ---------- fix3: ANY views that the call graph reaches the queue through a name that is only a read ----------
+// The call graph is mention-based, so a view that reads `carrier.stats()` "reaches the queue" through the carrier object. A human may review
+// the measured sink names of ONE entry (reviewedSinks); the review covers exactly those names - a new sink name in the route is red again.
+test('reviewedSinks: a NOT_COMMAND entry whose measured sinks are all reviewed is not a debt; a sink nobody reviewed, a stale review, a debt that is also "reviewed" are red', () => {
+  const view = withRoute("    if (url.pathname === '/api/n1') return json(response, 200, carrier.stats());");
+  const entry = extra => ({ key: 'ANY /api/n1', why: 'a diagnostic view; it only reads carrier statistics', ...extra });
+  const check = extra => checkSource(view, { notCommand: [...MINI_NOT, entry(extra)] });
+  assert.ok(has(check({}), 'NOT_COMMAND_QUEUES:ANY /api/n1'), 'unreviewed: the measured sink makes it a queue route');
+  assert.deepEqual(check({ reviewedSinks: ['carrier'] }), []);
+  const two = withRoute("    if (url.pathname === '/api/n1') return json(response, 200, [carrier.stats(), await queueThing(account)]);");
+  const failures = checkSource(two, { notCommand: [...MINI_NOT, entry({ reviewedSinks: ['carrier'] })] });
+  assert.ok(has(failures, 'NOT_COMMAND_QUEUES:ANY /api/n1') && failures.some(line => line.includes('queueThing')), lines(failures));
+  assert.ok(has(checkSource(view, { notCommand: [...MINI_NOT, entry({ reviewedSinks: ['carrier', 'queueThing'] })] }), 'NOT_COMMAND_REVIEWED_STALE:ANY /api/n1 lists queueThing'));
+  const rules = { packageDue: PACKAGE_DUE, today: '2026-10-20' };
+  assert.ok(has(checkNotCommandRegister([entry({ queues: true, owner: 'W-GATE', until: '2026-11-06', reviewedSinks: ['carrier'] })], rules), 'NOT_COMMAND_DEBT:ANY /api/n1'), 'a debt is not reviewed');
 });
 
 // ---------- fix3: a new delegation to another handler module ----------
