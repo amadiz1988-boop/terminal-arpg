@@ -40,9 +40,16 @@ const LOGIC = `const ReasonText = (() => {
     const key = clean(code);
     return UNCERTAIN.has(key) ? DATA.outcome.UNCERTAIN : PROGRESS.has(key) ? DATA.progressText : DATA.generic;
   }
+  // A reason of any origin, ready to show: the wording, else prose that is already Chinese, else the fallback. Never a code; empty stays empty.
+  function display(value, chain, fallback = DATA.generic) {
+    const hit = known(value, chain);
+    if (hit !== undefined) return hit;
+    const raw = clean(value);
+    return !raw ? '' : /[一-鿿]/.test(raw) ? raw : fallback;
+  }
   return Object.freeze({
     GENERIC: DATA.generic, OUTCOME_TEXT: Object.freeze({ ...DATA.outcome }), PROGRESS_TEXT: DATA.progressText, UNCERTAIN, PROGRESS,
-    known, text, scope: (name) => Object.freeze({ ...table(name) }), chains: Object.freeze({ ...DATA.chains }),
+    known, text, display, scope: (name) => Object.freeze({ ...table(name) }), chains: Object.freeze({ ...DATA.chains }),
     codeLike: (value) => /^[A-Za-z0-9_.:-]+$/.test(clean(value)),
   });
 })();`;

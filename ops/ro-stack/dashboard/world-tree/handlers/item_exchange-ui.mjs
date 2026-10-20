@@ -1,7 +1,7 @@
 // World Tree handler item_exchange: content area and result view only.
 import {create, itemIcon, displayItem} from '../../krm-frozen-shared.mjs';
 import {allocate} from './item_exchange.mjs';
-export const REASONS = Object.freeze({ITEM_EXCHANGE_PARAMS_INVALID: '兌換設定無效'});
+export const REASONS = Object.freeze({}); // wording lives in reason-text.json (scope worldTree: ITEM_EXCHANGE_PARAMS_INVALID)
 export const REVEAL = Object.freeze({durationMs: 1800});
 
 export function renderSelection({snapshot}) {

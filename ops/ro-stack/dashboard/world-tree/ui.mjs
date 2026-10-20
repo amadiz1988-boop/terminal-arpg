@@ -3,7 +3,7 @@
 // errors. Handlers supply only their own content area and result view.
 import {create, roWindow, zeny} from '../krm-frozen-shared.mjs';
 import {audioControl} from '../service-audio.mjs';
-import {COMMON_REASONS} from './core.mjs';
+import {ReasonText} from '../reason-text.generated.mjs';
 
 // The result node is built from the confirmed receipt BEFORE the animation starts.
 // Skipping only ends the animation; it can never change or re-request the result.
@@ -26,8 +26,8 @@ export function revealResult(host, resultNode, {durationMs = 1800, animate = tru
 }
 
 export function serviceSurface(controller, ui, service) {
-  const reasons = {...COMMON_REASONS, ...(ui.REASONS ?? {})};
-  const reasonText = r => reasons[r] || r || '';
+  // Wording: the handler's own REASONS (if any), else the worldTree scope of reason-text.json; prose stays, a code never shows.
+  const reasonText = r => ui.REASONS?.[r] ?? ReasonText.display(r, 'worldTree');
   const scene = create('div', 'town-service-scene world-tree-scene');
   scene.dataset.serviceId = service.serviceId;
   const frame = roWindow(service.title, service.displayName); frame.classList.add('world-tree-window');

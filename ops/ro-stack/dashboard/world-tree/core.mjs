@@ -7,18 +7,12 @@ import {COMMAND_OUTCOME_TEXT} from '../command-outcome.mjs';
 import {uuid, version} from '../refine-contract.mjs';
 import {stateFetch} from '../state-write.mjs';
 import {readResponseJson} from '../http-read.mjs';
+import {ReasonText} from '../reason-text.generated.mjs';
 const int = (x, min = 0) => Number.isSafeInteger(x) && x >= min;
 const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
   ? Object.fromEntries(Object.keys(x).sort().map(n => [n, x[n]])) : x);
 export const BASE_INTENT_KEYS = Object.freeze(['action', 'commandId', 'expectedRevision', 'npcName', 'targetMap', 'inventoryGeneration']);
-export const COMMON_REASONS = Object.freeze({
-  ZENY_INSUFFICIENT: 'Zeny 不足', INVENTORY_FULL: '背包沒有空格', WEIGHT_LIMIT: '負重不足',
-  ITEM_INSUFFICIENT: '所需物品不足', STALE_INVENTORY_GENERATION: '背包已變動，請重新選擇',
-  SERVICE_SELECTION_STALE: '資料已更新，請重新選擇', SERVICE_FEE_PENDING: '此服務費用尚未設定，暫不開放',
-  SERVICE_NOT_OPEN: '此服務目前未開放', SERVICE_NOT_AT_NPC: '請先前往服務 NPC',
-  SERVICE_RESULT_UNKNOWN: '伺服器結果待核對',
-  SERVICE_PENDING_ELSEWHERE: '另一個視窗的請求仍在核對，請在原視窗查看結果',
-});
+export const COMMON_REASONS = ReasonText.scope('worldTree'); // reason-text.json scope worldTree (shared by every service surface)
 
 // Fail closed: only an ENABLED service with a positive, explicitly set Zeny fee is open.
 export function availability(service) {

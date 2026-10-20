@@ -6,16 +6,8 @@ import {MAX_BATCH_GROUPS, MAX_LINES, tier1BulkSelection} from './card-synthesis-
 import {create, openSurface, closeSurface, roWindow, displayItem, zeny} from './krm-frozen-shared.mjs';
 import {cardAlchemistStage} from './card-alchemist-film.mjs';
 import {mountParticlePreview as mountReelParticles} from './card-synthesis-particle-preview.mjs';
-const REASONS = {
-  ZENY_INSUFFICIENT: 'Zeny 不足', INVENTORY_FULL: '背包沒有空格', WEIGHT_LIMIT: '負重不足',
-  CARD_SYNTHESIS_INPUT_BOUND: '含綁定卡片', CARD_SYNTHESIS_INPUT_RENTAL: '含租賃卡片', CARD_SYNTHESIS_CROSS_POOL: '含其他卡池的卡片',
-  CARD_SYNTHESIS_INPUT_UNTRADEABLE: '含交易限制的卡片',
-  CARD_SYNTHESIS_CARD_NOT_OPEN: '含未開放合成的卡片', CARD_SYNTHESIS_INPUT_COUNT_INVALID: '卡片數量不符',
-  STALE_INVENTORY_GENERATION: '背包已變動，請重新選擇', CARD_SYNTHESIS_SELECTION_STALE: '資料已更新，請重新選擇',
-  CARD_SYNTHESIS_IDENTITY_UNAVAILABLE: '道具資料不足，暫不可合成', CARD_SYNTHESIS_INPUT_INELIGIBLE: '此卡不可作為材料',
-  CARD_SYNTHESIS_BATCH_INVALID: '合成次數不符',
-};
-const reasonText = r => REASONS[r] || r || '';
+import {ReasonText} from './reason-text.generated.mjs';
+const reasonText = r => ReasonText.display(r, 'cardSynthesis'); // reason-text.json scope cardSynthesis; prose stays, a code never shows
 const pct = x => { const v = x * 100; return `${v >= 1 ? +v.toFixed(2) : +v.toFixed(4)}%`; };
 const catalogOf = snapshot => ({pools: Object.fromEntries((snapshot?.pools ?? []).map(p => [p.name, p]))});
 // Per-result odds shown to the player; Native applies the same configured numbers.

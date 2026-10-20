@@ -1,5 +1,6 @@
 import {commandResults, commandOutcome, waitJoinPastDeadline} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
+import {ReasonText} from './reason-text.generated.mjs';
 // G8L-197 「回世界樹」 and off-hub World Tree entries without a Native SERVICE_ENTER kind (轉蛋).
 // Travel reuses the existing World Map town path: POST /api/world-map-teleport {mapId:'g8l_hub', requestId}
 // stops the farm first, including a supply cycle (user decision 12:05: a World Tree function interrupts
@@ -15,24 +16,7 @@ import {serviceEntryMessage} from './service-entry-messages.mjs';
 import {teleportLock} from './world-tree-teleport-lock.mjs';
 export const HUB_MAP = 'g8l_hub';
 export const HUB_RETURN_TIMEOUT_MS = 75000; // Dashboard relocation deadline is 60 s.
-export const HUB_RETURN_MESSAGES = Object.freeze({
-  ARRIVED: '已回到世界樹',
-  SUPERSEDED: '已由較新的操作接手傳送',
-  ALREADY_ON_HUB: '角色已在世界樹',
-  TRAVELING: '正在傳送到世界樹…',
-  HUB_RETURN_TIMEOUT: '伺服器尚未確認抵達世界樹，請稍後手動重試。',
-  HUB_RETURN_BUSY: '正在傳送到世界樹，請稍候。',
-  WORLD_TREE_TELEPORT_BUSY: '另一個世界樹傳送正在進行，請等目前傳送結束後再重試。',
-  SERVER_AGENT_REQUIRED: '角色自主尚未接管此角色，無法回到世界樹。',
-  farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
-  WORLD_MAP_BUSY: '角色正在進行其他傳送或行動，請等目前動作結束後再重試。',
-  WORLD_MAP_TELEPORT_COOLDOWN: '傳送冷卻中，請稍候幾秒再重試。',
-  WORLD_MAP_TELEPORT_REJECTED: '傳送被伺服器拒絕，請稍後再重試。',
-  COMMAND_UNKNOWN_CLOSED: COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED,
-  SUPPLY_IN_PROGRESS: '伺服器尚未能中斷補給，請稍後再重試。',
-  invalid_transition: '角色目前的行動無法中斷，請稍候再重試。',
-  PLAYER_STATE_UNAVAILABLE: '角色狀態尚未就緒，請稍後再重試。',
-});
+export const HUB_RETURN_MESSAGES = ReasonText.scope('hubReturn'); // reason-text.json scope hubReturn
 export function hubReturnMessage(code) {
   const text = String(code ?? '').trim();
   return Object.hasOwn(HUB_RETURN_MESSAGES, text) ? HUB_RETURN_MESSAGES[text] : serviceEntryMessage(text);

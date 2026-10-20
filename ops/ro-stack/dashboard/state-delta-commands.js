@@ -2,7 +2,7 @@
 // loaded right after state-delta.js; it adds createCommandReplay, followResult, settleAutomationCommand, raceItemCommand and
 // itemRefusalText to globalThis.StateDelta.
 (function (root) {
-  const {COMMAND_OUTCOME_TEXT, automationReasonText, knownReasonText} = root.StateDelta;
+  const {COMMAND_OUTCOME_TEXT, automationReasonText} = root.StateDelta;
   // C8 (§9.2): one read of every pending command when results may have been lost: (1) the first accepted full after each open(),
   // (2) an accepted full with a new epoch (once per connection generation and epoch), (3) a full marked cr:1 (an older server's
   // mark for command frames it dropped while congested; since G8L-211 P0 it closes that viewer instead, so this is case (1)), and a command frame with lost>0 (C9). read(charId, commandId) is one GET whose row
@@ -129,16 +129,7 @@
       return await Promise.race([state.then((result) => result ?? (stop.signal.aborted ? {cancelled: true} : !isCurrent() ? {} : new Promise(() => {}))), row, cancelled]);
     } finally { stop.abort(); }
   }
-  // Native equipment_outcome_reason / player_mutation_outcome_reason (persistent_agent.cpp); other codes use the shared table.
-  const ITEM_REASON_TEXT = Object.freeze({
-    slot_conflict: '這個部位已穿著其他裝備，請先卸下原本的裝備', class_restricted: '目前的職業不能穿這件裝備',
-    not_equippable: '這個道具目前無法穿上', already_equipped: '這件裝備已經穿在身上', not_equipped: '這件裝備目前沒有穿著',
-    invalid_item: '找不到這個道具，背包可能已變動', item_not_found: '找不到這個道具，背包可能已變動',
-    stale_inventory: '背包剛更新，請再操作一次', STALE_INVENTORY_GENERATION: '背包剛更新，請再操作一次',
-    item_not_usable: '角色目前無法使用這個道具', card_not_card: '選擇的道具不是卡片', target_not_cardable: '這件裝備沒有可插卡的孔',
-    target_not_identified: '裝備尚未鑑定，不能插卡', target_equipped: '裝備穿著中，請先卸下再插卡', no_free_card_slot: '這件裝備的卡片孔已滿',
-    card_incompatible: '這張卡片不能插在這件裝備上', native_rejected: '伺服器拒絕了這次道具操作',
-  });
+  // Native equipment_outcome_reason / player_mutation_outcome_reason (persistent_agent.cpp) words: ReasonText scope `item`, then the shared table (chain `item`).
   // W2 fix11 (review10 M4): a refusal the server answered over HTTP carries its own player sentence (reasonText). It is shown
   // only when the shared code table has nothing, and only if it is a short Chinese sentence: never an English code.
   function serverReasonText(command) {
@@ -148,7 +139,7 @@
   function itemRefusalText(command) {
     if (root.StateDelta.commandOutcome(command) === 'UNKNOWN_CLOSED') return COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED;
     const code = String(command?.reasonCode ?? '').trim();
-    return Object.hasOwn(ITEM_REASON_TEXT, code) ? ITEM_REASON_TEXT[code] : knownReasonText(code) ?? serverReasonText(command) ?? '伺服器拒絕了這次道具操作';
+    return root.ReasonText.known(code, 'item') ?? serverReasonText(command) ?? '伺服器拒絕了這次道具操作';
   }
   Object.assign(root.StateDelta, { createCommandReplay, followResult, settleAutomationCommand, raceItemCommand, itemRefusalText, serverReasonText });
 })(globalThis);

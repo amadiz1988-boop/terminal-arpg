@@ -69,7 +69,8 @@ import assert from 'node:assert/strict';
 // G8L-211 tp-reason-text review fix (rv-sync MAJOR-B1): the hunt Start/Stop buttons (farmTargetBlockedMessage) look up W2's plain table before the teleport table, and the World Map paths use the new teleportBlockedMessage (app.js only); previous identity: 9d803e2d93ca19c7e90e668bbed4704e695b62a9fd464eb32709a9e0e7d9d0f2.
 // G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity (merge main 4b041e27c): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
 // G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity (merge W-P0a 7152c2db3): cf570c71c895aa42e9f381ea7e3ce8598b8b9e039cda5c659a649dc95d77f7ee.
-export const G95_APP_SHA256 = '58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd';
+// G8L-211 W-RESULT-a: app.js reads the single reason table (ReasonText): farmTargetRouteBlockerMessages and skillRefusalText query it, K2 a stat 202 is not a confirmation, K3 a refused reset shows a plain sentence; cache version wra; previous identity: 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd.
+export const G95_APP_SHA256 = '80a85fd15ba731edfaf58cdddbd63a0965b95ec07396a36fae25025a2642af84';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

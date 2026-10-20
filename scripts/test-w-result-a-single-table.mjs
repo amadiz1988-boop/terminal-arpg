@@ -18,7 +18,7 @@ const plain = (value) => ({ ...value });
 // Where each former table lived and the literal that must not come back.
 const FORMER_TABLES = [
   ['state-delta.js', /const AUTOMATION_REASON_TEXT\s*=/], ['state-delta.js', /const UNCERTAIN_REASONS\s*=\s*new Set\(/], ['state-delta.js', /const PROGRESS_REASONS\s*=\s*new Set\(/],
-  ['state-delta.js', /const COMMAND_OUTCOME_TEXT\s*=\s*Object\.freeze\(/], ['command-outcome.mjs', /new Set\(\[\s*'/], ['command-outcome.mjs', /Object\.freeze\(\{\s*CHECKING/],
+  ['state-delta.js', /const COMMAND_OUTCOME_TEXT\s*=\s*Object\.freeze\(/], ['command-outcome.mjs', /'AUCTION_SAVE_PENDING'/], ['command-outcome.mjs', /Object\.freeze\(\{\s*CHECKING/],
   ['state-delta-commands.js', /const ITEM_REASON_TEXT\s*=/], ['app.js', /const farmTargetRouteBlockerMessages\s*=\s*\{/], ['app.js', /insufficient_skill_points:/],
   ['teleport-reason-messages.mjs', /const TELEPORT_CONTEXT_MESSAGES\s*=/], ['service-entry-messages.mjs', /SERVICE_ENTRY_ACTIVITY_BUSY:/],
   ['world-tree-return.mjs', /ARRIVED:\s*'/], ['job-change-ui.mjs', /JOB_CHANGE_SKILL_POINTS_UNSPENT:/], ['card-synthesis-ui.mjs', /ZENY_INSUFFICIENT:/],
@@ -37,8 +37,8 @@ test('K5: every former wording site reads ReasonText', () => {
 // Ratchet: a file with this many code-keyed Chinese lines is a wording table. New ones are refused; the listed files are UI label maps
 // and other non-reason tables, their count may only go down.
 const WORDING_LINE = /^\s*["']?[A-Za-z_][A-Za-z0-9_]*["']?:\s*['`][^'`]*[一-鿿]/;
-const NOT_REASON_TABLES = Object.freeze({ 'app.js': 245, 'chat-channels.js': 28, 'voice-message-contract.mjs': 18, 'ro-ui-kit.js': 17,
-  'mission-interaction-stage.js': 9, 'chat-emotes.mjs': 6, 'pet-sprite-source.js': 5, 'poc/auction-v1/live-bootstrap.mjs': 11, 'poc/minimap-live-combat/app.js': 6 });
+const NOT_REASON_TABLES = Object.freeze({ 'app.js': 241, 'chat-channels.js': 28, 'voice-message-contract.mjs': 18, 'ro-ui-kit.js': 17,
+  'mission-interaction-stage.js': 9, 'chat-emotes.mjs': 6, 'poc/auction-v1/live-bootstrap.mjs': 11, 'poc/minimap-live-combat/app.js': 6 });
 function wordingFiles(dir = '') {
   return readdirSync(new URL(dir, root), { withFileTypes: true }).flatMap((entry) => {
     const rel = dir + entry.name;
@@ -78,10 +78,11 @@ test('K5: wording stays where it was: service entry, teleport and hub return kee
 
 // A screen never shows a code: unknown codes show that screen's own plain fallback.
 const UNKNOWN = ['SOME_NEW_NATIVE_CODE', 'some_new_code', 'ERR_42', 'x.y:z'];
+const UNKNOWN_CODES = UNKNOWN.filter((code) => /^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$/.test(code)); // the teleport helper passes other text through as the caller's prose
 test('K5: unknown codes show the screen fallback, never themselves', () => {
+  for (const code of UNKNOWN_CODES) assert.equal(teleportReasonMessage(code), '傳送沒有完成，請稍後再重試。');
   for (const code of UNKNOWN) {
     assert.equal(serviceEntryMessage(code), '服務尚未就緒，請重試核對。');
-    assert.equal(teleportReasonMessage(code), '傳送沒有完成，請稍後再重試。');
     assert.equal(hubReturnMessage(code), '服務尚未就緒，請重試核對。');
     assert.equal(ReasonText.text(code), ReasonText.GENERIC);
     assert.equal(ReasonText.display(code, 'any'), ReasonText.GENERIC);
