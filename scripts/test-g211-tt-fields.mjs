@@ -28,7 +28,8 @@ test('B2 on every key the page knows: only that key\'s cells turn dirty; a known
   // near / notice / sk are designed in state-apply.js but Native does not produce them yet (PLAN §3.2 deadline 11-09, TT-N N-VALUES).
   const designed = new Set(['near', 'notice', 'sk']);
   const keys = [...Object.keys(NATIVE_FIELDS), ...Object.keys(KNOWN_NOT_DRAWN)].filter(key => !designed.has(key));
-  assert.equal(keys.length, 34, 'PLAN §3.2: 34 Native keys');
+  // +1 standbyReason (DECISIONS 2026-10-20「目前待機原因」欄位 M3 一小片; W1 hotfix v2 draws it, arv is now known-not-drawn history)
+  assert.equal(keys.length, 35, 'PLAN §3.2: 34 Native keys + standbyReason');
   const failures = await checkB2(keys.map(key => ({ key, shape: null })), createRealEnv());
   assert.deepEqual(failures, [], failures.join('\n'));
 });
