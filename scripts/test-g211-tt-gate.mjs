@@ -126,24 +126,24 @@ test('GATE_LOG: default allows unknown route/action but issues no fabricated tic
   const stats = g.stats();
   assert.equal(handlers, 101); assert.equal(stats.route_not_registered, 100); assert.equal(stats.command_not_registered, 1);
   assert.equal(stats.records.length, 64); assert.equal(stats.lost, 37);
-  assert.ok(stats.records.every(record => record.path.length <= 96));
+  assert.ok(stats.records.every(record => record.path.length <= 96 && /^\d{4}-\d{2}-\d{2}T/.test(record.at)));
   assert.equal(stats.records.at(-1).code, 'command_not_registered');
 });
 
 test('GATE_ORDER: actual dashboard entry rejects before OAuth, account resolution or delegated handlers', async () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-  const start = source.indexOf('async function handleDashboardRequest(');
-  const end = source.indexOf('\nconst dashboardServer =', start);
+  const start = source.indexOf('const dashboardServer = createServer(');
+  const end = source.indexOf('\nlet dashboardShuttingDown', start);
   assert.ok(start >= 0 && end > start);
   const calls = [];
-  const context = { URL, performance, commandGate: gate(), requestBody: async () => ({}),
+  const door = gate();
+  const context = { URL, performance, commandGate: door, requestBody: async () => ({}),
     json: (_response, status, body) => ({ status, body }),
-    discordRouteHandler: () => calls.push('discord'), googleRouteHandler: () => calls.push('google'),
-    sessionAccount: () => calls.push('account'), recordRequestMetric() {}, metricDomain() {},
-    petRouteDisabled: () => calls.push('pet'),
-    console, HttpError: Error };
-  const handler = vm.runInNewContext(source.slice(start, end) + '\nhandleDashboardRequest', context);
-  const result = await handler({ url: '/api/not-registered', method: 'POST', headers: { host: 'fixture' } }, { once() {} });
+    runWithWebLatencyTrace: (_request, _response, run) => run(),
+    createServer: handler => ({ listen() {}, handler }),
+    handleDashboardRequest: () => calls.push('handler') };
+  const server = vm.runInNewContext(source.slice(start, end) + '\ndashboardServer', context);
+  const result = await server.handler({ url: '/api/not-registered', method: 'POST', headers: { host: 'fixture' } }, { once() {} });
   assert.deepEqual(JSON.parse(JSON.stringify(result)), { status: 404, body: { error: 'route_not_registered' } });
   assert.deepEqual(calls, []);
 });
@@ -229,6 +229,7 @@ test('GATE_LOG_CENSUS: log records and allows an unlisted action inside a regist
   assert.equal(census.wouldRefuse, 1);
   assert.equal(census.refused, 0);
   assert.equal(census.records.at(-1).action, 'not_in_inventory');
+  assert.match(census.records.at(-1).at, /^\d{4}-\d{2}-\d{2}T/);
   await assert.rejects(async () => write('not_in_inventory', db), /COMMAND_WRITE_UNGRANTED/);
   const forged = Object.freeze({ action: 'not_in_inventory', rowId: 'item.use' });
   await assert.rejects(run(logGate, 'POST', '/api/item-action', { action: 'use' },
@@ -238,7 +239,10 @@ test('GATE_LOG_CENSUS: log records and allows an unlisted action inside a regist
   await assert.rejects(async () => write('use_item', db, expired), /COMMAND_WRITE_UNGRANTED/);
   await assert.rejects(run(logGate, 'GET', '/api/health', {}, () => write('use_item', db)), /COMMAND_WRITE_UNGRANTED/);
   assert.equal(db.queries.length, 1);
-  assert.equal(logGate.stats().writeAuthority.refused, 4);
+  // The forged ticket and the GET are inside this gate. The no-request write and the expired ticket have no scope, so they
+  // stay refused without landing on a gate's books.
+  assert.equal(logGate.stats().writeAuthority.refused, 2);
+  assert.equal(logGate.stats().writeAuthority.wouldRefuse, 1);
   const enforceGate = createCommandGate({ mode: 'enforce' });
   await assert.rejects(run(enforceGate, 'POST', '/api/item-action', { action: 'use' },
     () => write('not_in_inventory', db)), /COMMAND_WRITE_UNGRANTED/);

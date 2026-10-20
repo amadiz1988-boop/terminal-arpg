@@ -37,12 +37,21 @@ const FANOUT = Object.freeze({
   'quest.dispatch': ['run_server_command', 'start_navigation'],
   'assassin.commit': ['run_server_command', 'start_navigation'], 'assassin.action': ['run_server_command', 'start_navigation'],
 });
-const context = new AsyncLocalStorage(), grants = new WeakMap();
-const writeAudit = { refused: 0, lost: 0, records: [] };
+const context = new AsyncLocalStorage(), grants = new WeakMap(), audits = new WeakMap();
+const detached = { refused: 0, wouldRefuse: 0, lost: 0, logged: 0, records: [] };
+const auditOf = () => { const scope = context.getStore(); return scope ? audits.get(scope) ?? detached : detached; };
+const noteRefusal = (action, id, code) => {
+  const audit = auditOf();
+  if (audit.records.length === 64) { audit.records.shift(); audit.lost++; }
+  const entry = Object.freeze({ code, action: String(action ?? '').slice(0, 64), id: String(id ?? '').slice(0, 96), at: new Date().toISOString() });
+  audit.records.push(entry);
+  // m2: one console line per kept record, so a flood cannot grow the log without bound.
+  if (audit.logged < 64) { audit.logged++; console.warn(`command-gate ${code} ${entry.action} ${entry.id}`); }
+};
+// A forged, expired, cross-request or out-of-request ticket is never a census gap: always throw.
 const refuse = (action, id) => {
-  writeAudit.refused++;
-  if (writeAudit.records.length === 64) { writeAudit.records.shift(); writeAudit.lost++; }
-  writeAudit.records.push(Object.freeze({ action: String(action ?? '').slice(0, 64), id: String(id ?? '').slice(0, 96) }));
+  auditOf().refused++;
+  noteRefusal(action, id, 'refused');
   throw Object.assign(new Error('COMMAND_WRITE_UNGRANTED'), { statusCode: 500 });
 };
 function issue(action, detail, scope = null) {
@@ -59,6 +68,12 @@ export function serverCommandGrant(id, action) {
 }
 export function commandWriteGrant(action) {
   const scope = context.getStore();
+  // M1 (a): only a registered request that is still alive, whose action is simply missing from the inventory.
+  if (scope?.active && scope.registered && !scope.actions.has(action) && scope.mode !== 'enforce') {
+    audits.get(scope).wouldRefuse++;
+    noteRefusal(action, scope.rowId ?? scope.sourceId, 'wouldRefuse');
+    return issue(action, { rowId: scope.rowId, sourceId: scope.sourceId, observed: true }, scope);
+  }
   if (!scope?.active || !scope.actions.has(action)) return refuse(action, scope?.rowId ?? scope?.sourceId);
   return issue(action, { rowId: scope.rowId, sourceId: scope.sourceId }, scope);
 }
@@ -70,10 +85,12 @@ export function assertCommandGrant(grant, action, sourceId) {
 
 const mutations = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const foldUuid = pattern => pattern.replace(/\[0-9a-f-\]\{36\}/g, '[0-9a-fA-F-]{36}');
 function matcher(row) {
-  if (row.pattern) return new RegExp(row.pattern);
+  // m1: only the UUID segment follows the handler. The rest of the path stays case-sensitive, so an upper-case path is still unknown.
+  if (row.pattern) return new RegExp(foldUuid(row.pattern));
   return new RegExp('^' + row.path.split('/').map(part => part === ':id' ? '\\d+' :
-    part === ':uuid' ? '[0-9a-f-]{36}' : part === ':key' ? '[A-Za-z0-9._:-]{1,96}' : escape(part)).join('/') + '$');
+    part === ':uuid' ? '[0-9a-fA-F-]{36}' : part === ':key' ? '[A-Za-z0-9._:-]{1,96}' : escape(part)).join('/') + '$');
 }
 const ownershipLogActions = new Set([
   ...ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }), ...EMOTION_ACTIONS, ...GACHA_ACTIONS,
@@ -93,7 +110,8 @@ export function createCommandGate({ mode = () => process.env.G211_GATE_FRONT_DOO
       else literals.set(key, { command, rows: [row] });
     }
   }
-  const counters = { route_not_registered: 0, command_not_registered: 0, lost: 0 }, records = [];
+  const counters = { route_not_registered: 0, command_not_registered: 0, lost: 0, logged: 0 }, records = [];
+  const writeAudit = { refused: 0, wouldRefuse: 0, lost: 0, logged: 0, records: [] };
   const currentMode = () => (typeof mode === 'function' ? mode() : mode) === 'enforce' ? 'enforce' : 'log';
   function lookup(method, path) {
     if (!mutations.has(method) || !path.startsWith('/api/')) return { kind: 'read', rows: [] };
@@ -103,7 +121,10 @@ export function createCommandGate({ mode = () => process.env.G211_GATE_FRONT_DOO
   function record(code, method, path, action) {
     counters[code]++;
     if (records.length === 64) { records.shift(); counters.lost++; }
-    records.push(Object.freeze({ code, method, path: path.slice(0, 96), ...(action ? { action: String(action).slice(0, 64) } : {}) }));
+    const entry = Object.freeze({ code, method, path: path.slice(0, 96), at: new Date().toISOString(), ...(action ? { action: String(action).slice(0, 64) } : {}) });
+    records.push(entry);
+    // m2: one line per kept record (at most 64), newest kept in memory, older lines already printed.
+    if (counters.logged < 64) { counters.logged++; console.warn(`command-gate ${code} ${method} ${entry.path}${entry.action ? ' ' + entry.action : ''} ${entry.at}`); }
   }
   async function dispatch({ method, path, body = {} }, handler) {
     const found = lookup(method, path), enforce = currentMode() === 'enforce';
@@ -117,8 +138,10 @@ export function createCommandGate({ mode = () => process.env.G211_GATE_FRONT_DOO
     const actions = found.kind === 'command' && row ? [...nativeActionsOf(row), ...(FANOUT[row.id] ?? [])] : server?.actions ?? [];
     // Q5 observation window: only an already table-registered ownership ROUTE can mint this compatibility ticket.
     // It is action-bound, request-scoped and never minted for unknown routes, GET or non-command delegations.
-    if (!enforce && found.kind === 'command' && !row && path.match(/^\/api\/ro\/agents\/\d+\/ownership\/commands$/) && ownershipLogActions.has(body?.action)) actions.push(body.action);
-    const scope = { active: true, rowId: row?.id ?? (actions.length ? 'ownership.log-compat' : undefined), sourceId: server?.id, actions: new Set(actions) };
+    const compat = !enforce && found.kind === 'command' && !row && path.match(/^\/api\/ro\/agents\/\d+\/ownership\/commands$/) && ownershipLogActions.has(body?.action);
+    if (compat) actions.push(body.action);
+    const scope = { active: true, registered: Boolean(row) || compat, mode: currentMode(), rowId: row?.id ?? (actions.length ? 'ownership.log-compat' : undefined), sourceId: server?.id, actions: new Set(actions) };
+    audits.set(scope, writeAudit);
     return context.run(scope, async () => { try { return await handler(); } finally { scope.active = false; } });
   }
   async function request(request, response, readBody, json, handler) {
@@ -136,6 +159,6 @@ export function createCommandGate({ mode = () => process.env.G211_GATE_FRONT_DOO
     return result?.status === 404 && result.body?.error?.endsWith('_not_registered') ? json(response, result.status, result.body) : result;
   }
   return { lookup, dispatch, request, stats: () => ({ mode: currentMode(), ...counters, records: records.slice(),
-    writeAuthority: { ...writeAudit, records: writeAudit.records.slice() } }) };
+    writeAuthority: { refused: writeAudit.refused, wouldRefuse: writeAudit.wouldRefuse, lost: writeAudit.lost, records: writeAudit.records.slice() } }) };
 }
 export const commandGate = createCommandGate();
