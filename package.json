@@ -38,7 +38,6 @@
     "test:handler-native-wait": "node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-check-no-handler-native-wait.mjs scripts/test-check-no-handler-native-wait-dated.mjs scripts/test-handler-native-wait-review.mjs scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs scripts/test-handler-native-wait-wiring.mjs",
     "check:no-state-polling": "node scripts/check-no-state-polling.mjs",
     "check:flow-registry": "node scripts/check-flow-registry.mjs",
-    "test:handler-native-wait": "node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-check-no-handler-native-wait.mjs scripts/test-check-no-handler-native-wait-dated.mjs scripts/test-handler-native-wait-review.mjs scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs scripts/test-handler-native-wait-wiring.mjs",
     "check:no-handler-native-wait": "node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base origin/main",
     "test:state-latency": "node scripts/test-dashboard-state-latency.mjs",
     "test:job-route": "node scripts/test-job-route.mjs",
