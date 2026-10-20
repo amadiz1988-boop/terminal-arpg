@@ -54,6 +54,7 @@ function entryFactory(mode = 'good') {
       await db.sql(insertSql(body.commandId, account.characterId, mode === 'wrong-action' ? 'equip_item' : 'use_item'));
       if (mode === 'two-writes') await db.sql(insertSql(uuid(9), account.characterId, 'use_item'));
       if (mode === 'waits-native') await native.waitFor(body.commandId);
+      if (mode === 'waits-native-detached') void native.waitFor(body.commandId); // starts a Native wait it does not await: still a wait in the handler
       return { status: mode === 'bad-status' ? 200 : 202, data: { commandId: body.commandId, status: 'QUEUED' } };
     };
     return {
@@ -93,6 +94,7 @@ test('A2: one write, 0 world reads, no Native wait, right action, 202 + commandI
   await fails(checkA2(ROW, EXAMPLES, entryFactory('two-writes')), 'A2_WRITES:');
   await fails(checkA2(ROW, EXAMPLES, entryFactory('world-read')), 'A2_WORLD_READ:');
   await fails(checkA2(ROW, EXAMPLES, entryFactory('waits-native')), 'A2_NATIVE_WAIT:');
+  await fails(checkA2(ROW, EXAMPLES, entryFactory('waits-native-detached')), 'A2_NATIVE_WAIT:');
   await fails(checkA2(ROW, EXAMPLES, entryFactory('wrong-action')), 'A2_ACTION:');
   await fails(checkA2(ROW, EXAMPLES, entryFactory('bad-status')), 'A2_STATUS:');
 });
@@ -104,6 +106,7 @@ test('A3a-d: relay bytes, cells, Chinese text, UNCERTAIN, duplicates (real relay
   await fails(checkA3(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, relayClass: MutatingRelay })), 'A3_RELAY_BYTES:');
   await fails(checkA3(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, pageOptions: { extraDirty: ['zeny'] } })), 'A3_EXTRA_CELL:');
   await fails(checkA3(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, pageOptions: { text: command => command.reasonCode } })), 'A3_TEXT:');
+  await fails(checkA3(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, pageOptions: { text: command => `操作失敗 ${command.reasonCode}` } })), 'A3_TEXT:'); // Chinese but the code leaks
   await fails(checkA3(ROW, EXAMPLES, createRealEnv({ kinds: KINDS,
     pageOptions: { mutateDelta: source => mutateText(source, REPLACE_UNCERTAIN, REPLACE_UNCERTAIN.replace("'UNCERTAIN' :", "'CONFIRMED' :")) } })), 'A3_UNCERTAIN:');
   await fails(checkA3(ROW, EXAMPLES, createRealEnv({ kinds: KINDS,
@@ -138,11 +141,11 @@ test('B3: a worst-case value over the frame cap, or the sum over the viewer cap,
 
 // ---------- C: reason codes ----------
 test('C1: a player code needs Chinese text without a code-looking word', () => {
-  const text = { INSUFFICIENT_ZENY: 'Zeny 不足', RAW_CODE: 'RAW_CODE', EMPTY: '' };
+  const text = { INSUFFICIENT_ZENY: 'Zeny 不足', RAW_CODE: 'RAW_CODE', EMPTY: '', MIXED: '操作失敗 MIXED_CODE' };
   const lookup = code => text[code];
   const codes = code => ({ code, kind: 'REJECT', audience: 'player' });
   assert.deepEqual(checkC1([codes('INSUFFICIENT_ZENY')], lookup), []);
-  for (const bad of ['RAW_CODE', 'EMPTY', 'MISSING'])
+  for (const bad of ['RAW_CODE', 'EMPTY', 'MISSING', 'MIXED'])
     assert.ok(checkC1([codes(bad)], lookup).some(line => line.startsWith(`C1_TEXT:${bad}`)), bad);
   assert.deepEqual(checkC1([{ code: 'test_only', kind: 'REJECT', audience: 'test' }], lookup), []);
 });

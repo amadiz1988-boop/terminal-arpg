@@ -1,0 +1,62 @@
+// G8L-211 TT-W: mutation run of the FRAMEWORK. Each mutant weakens one check in memory (G211_TT_MUTANT, scripts/lib/g211-tt/mutant.mjs;
+// no repo file changes) and the TT test files must go red. 0 survivors or the exit code is 1. Then 3 PRODUCT mutants on a throwaway
+// checkout (--product <dir>, a clean worktree of the commit under test): the table loses a row, a row gets the wrong F number, a
+// legacy reason loses its evidence. One mutant at a time, --max-old-space-size=2048, external timeout.
+// Usage: node scripts/g211-tt/mutants.mjs [--product <dir>] [--only M3]
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FRAMEWORK_MUTANTS } from '../lib/g211-tt/mutant.mjs';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const TESTS = ['table', 'commands', 'fields', 'reasons', 'ratchet', 'self'].map(name => `scripts/test-g211-tt-${name}.mjs`);
+const arg = name => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+
+function run(cwd, env, label) {
+  const result = spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=120000', ...TESTS],
+    { cwd, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 300000, maxBuffer: 64 * 1024 * 1024 });
+  const out = `${result.stdout}\n${result.stderr}`;
+  const failed = [...out.matchAll(/^✖ (.+?) \(/gm)].map(match => match[1]).filter(name => !name.endsWith('.mjs'));
+  const prefixes = [...new Set([...out.matchAll(/^\s*((?:ROW|A[1-4]B?|B[1-3]|C[1-4]|RATCHET|PIN|STALE_LEGACY|LEGACY_EXPIRED|ENTRY_MISSING)[A-Z0-9_]*):/gm)].map(match => match[1]))];
+  return { label, killed: result.status !== 0, status: result.status, failed, prefixes: prefixes.slice(0, 6), signal: result.signal };
+}
+
+const only = arg('--only');
+const results = [];
+for (const [id, what] of Object.entries(FRAMEWORK_MUTANTS)) {
+  if (only && only !== id) continue;
+  results.push({ id, what, ...run(root, { G211_TT_MUTANT: id }, id) });
+}
+
+if (arg('--product') && !only) {
+  const dir = arg('--product');
+  const file = join(dir, 'ops/ro-stack/command-table.mjs');
+  const original = readFileSync(file, 'utf8');
+  const tmp = mkdtempSync(join(tmpdir(), 'g211-tt-product-'));
+  const table = (await import(new URL('../../ops/ro-stack/command-table.mjs', import.meta.url))).COMMAND_TABLE;
+  // a synthetic #260 registry (every row's route with the row's own F) and a synthetic #276 allowlist (route[...] for every waits-native row)
+  const registryEntries = [...new Map(table.map(row => [`${row.method} ${row.path.replace(':id', ':param')}`, row.flow])).entries()].map(([key, flow]) => ({ kind: 'route', key, flow }));
+  writeFileSync(join(tmp, 'registry.json'), JSON.stringify({ entries: registryEntries }));
+  writeFileSync(join(tmp, 'allowlist.json'), JSON.stringify({ entries: table.filter(row => row.legacy.includes('waits-native')).map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) }));
+  const env = { G211_TT_REGISTRY: join(tmp, 'registry.json'), G211_TT_ALLOWLIST: join(tmp, 'allowlist.json') };
+  const mutate = (label, what, edit, expect, extraEnv = {}) => {
+    writeFileSync(file, edit(original));
+    const result = run(dir, { ...env, ...extraEnv }, label);
+    writeFileSync(file, original);
+    results.push({ id: label, what, ...result, expect });
+  };
+  const baseline = run(dir, env, 'baseline-with-synthetic-registry');
+  results.push({ id: 'P0', what: 'unmutated table with the synthetic registry + allowlist must be GREEN', ...baseline, killed: !baseline.killed, expect: 'green' });
+  mutate('P1', 'the table loses a row (quest.dispatch)', text => text.split('\n').filter(line => !line.includes("row('quest.dispatch'")).join('\n'), 'ROW_MISSING / Q1 set test');
+  mutate('P2', 'a row gets the wrong F number (stat.allocate F040 -> F999)', text => text.replace("'allocate_stat_point', 'F040'", "'allocate_stat_point', 'F999'"), 'ROW_FLOW');
+  mutate('P3', 'a legacy reason stays after its evidence is gone (the allowlist loses stat.allocate)', text => text, 'STALE_LEGACY:W',
+    { G211_TT_ALLOWLIST: (() => { const path = join(tmp, 'allowlist-minus.json'); writeFileSync(path, JSON.stringify({ entries: table.filter(row => row.legacy.includes('waits-native') && row.id !== 'stat.allocate').map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) })); return path; })() });
+}
+
+console.log('id | killed | failing tests | prefixes');
+for (const entry of results) console.log(`${entry.id} | ${entry.killed ? 'KILLED' : 'SURVIVED'} | ${entry.failed?.slice(0, 2).join(' ; ')} | ${entry.prefixes?.join(',')} | ${entry.what}`);
+const survivors = results.filter(entry => !entry.killed);
+console.log(`\n${results.length} mutants, ${survivors.length} survivors`);
+process.exit(survivors.length ? 1 : 0);

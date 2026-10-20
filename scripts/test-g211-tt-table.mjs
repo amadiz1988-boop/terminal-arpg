@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { COMMAND_TABLE, commandRoutes, commandRoutePatterns, ownershipActionsFrom, LEGACY_REASONS } from '../ops/ro-stack/command-table.mjs';
 import { isPlayerCommandRoute } from '../ops/ro-stack/item-action-admission.mjs';
 import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
@@ -73,8 +74,10 @@ test('table: rows of one route do not overlap (same method+path => distinct matc
   }
 });
 
+// G211_TT_ALLOWLIST / G211_TT_REGISTRY point at another file (mutation runs feed synthetic ones; production CI never sets them).
 const allowlistFile = 'scripts/handler-native-wait-allowlist.json';
-const allowlist = exists(allowlistFile) ? JSON.parse(readFileSync(new URL(`../${allowlistFile}`, import.meta.url), 'utf8')).entries : null;
+const allowlistPath = process.env.G211_TT_ALLOWLIST || fileURLToPath(new URL(`../${allowlistFile}`, import.meta.url));
+const allowlist = existsSync(allowlistPath) ? JSON.parse(readFileSync(allowlistPath, 'utf8')).entries : null;
 const evidenceCtx = {
   allowlist, commandRoutes, isPlayerCommandRoute, actions: exists('docs/g211/native-contract/command-actions.json')
     ? JSON.parse(readFileSync(new URL('../docs/g211/native-contract/command-actions.json', import.meta.url), 'utf8')).actions : null,
@@ -125,9 +128,10 @@ test('rows are wired only through the gate and never still wait in the #276 allo
 });
 
 const registryFile = 'docs/g211/flow-registry.json';
+const registryPath = process.env.G211_TT_REGISTRY || fileURLToPath(new URL(`../${registryFile}`, import.meta.url));
 test('route registry (#260 P-GUARD): the table and the registry describe the same routes - enabled when the registry is in main', () => {
-  if (!exists(registryFile)) { console.log('NOTE: docs/g211/flow-registry.json is not in main (#260 pending): ROW_MISSING / ROW_ORPHAN / ROW_FLOW are disabled until it lands'); return; }
-  const registry = JSON.parse(readFileSync(new URL(`../${registryFile}`, import.meta.url), 'utf8'));
+  if (!existsSync(registryPath)) { console.log('NOTE: docs/g211/flow-registry.json is not in main (#260 pending): ROW_MISSING / ROW_ORPHAN / ROW_FLOW are disabled until it lands'); return; }
+  const registry = JSON.parse(readFileSync(registryPath, 'utf8'));
   const failures = checkRegistry(COMMAND_TABLE, registry, { isPlayerCommandRoute });
   assert.deepEqual(failures, [], lines(failures));
 });
