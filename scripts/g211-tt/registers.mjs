@@ -1,0 +1,33 @@
+// G8L-211 TT-W: the non-command legacy registers - the fields table, the reason-code table and the Native files that are not
+// pinned yet. Pure data (the ratchet loads it from `git show origin/main:` too). Same rules as the command table: `legacy` is a
+// debt with a deadline; the lists only shrink, a deadline only moves earlier, a reason is deleted when its evidence disappears
+// (tests/test-g211-tt-fields.mjs, -reasons.mjs measure the evidence).
+export const OWNERS = Object.freeze(['J1', 'J2', 'J3', 'J4', 'W-HUNT', 'W2-F', 'W-GATE', 'W-RESULT', 'W6-B', 'N-RESULT', 'TT-N', 'RETIRE']);
+
+// Native notify keys (34, notify-fields.json once TT-N pins it). One group: the page does not apply pushed fields through
+// StateApply yet (state-apply.js: "Nothing calls this file yet"); W6-B wires app.js.
+export const FIELD_GROUPS = Object.freeze([
+  Object.freeze({ scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2026-11-13', legacy: Object.freeze(['app-not-applying-state-apply']) }),
+]);
+
+// Reason codes (reason-codes.json). c1: a player code without Chinese text in the tables that exist today (measured list:
+// pins/c1-missing.json, shrink only); c2: Native has no `t=command` terminal frame for most actions (N-RESULT);
+// admission: the pre-acceptance refusal codes are not in the pinned file yet (TT-N adds the `admission` section).
+export const CODE_GROUPS = Object.freeze([
+  Object.freeze({ scope: 'c1-player-text', owner: 'W-RESULT', status: 'legacy', until: '2026-11-10', legacy: Object.freeze(['no-single-reason-text']) }),
+  Object.freeze({ scope: 'c2-terminal-push', owner: 'N-RESULT', status: 'legacy', until: '2026-11-02', legacy: Object.freeze(['no-command-frame']) }),
+  Object.freeze({ scope: 'admission-codes', owner: 'TT-N', status: 'legacy', until: '2026-10-29', legacy: Object.freeze(['admission-section-pending']) }),
+]);
+
+// Native generated files the Web copy cannot hold yet (TT-N not merged). Listed in manifest.json `pending` as well; the two
+// lists must agree. A pending file is a deadline, not a skip: at `until` the ratchet goes red.
+export const PENDING = Object.freeze([
+  Object.freeze({ file: 'command-actions.json', until: '2026-10-30' }),
+  Object.freeze({ file: 'notify-fields.json', until: '2026-10-30' }),
+]);
+
+// Native actions the browser can never trigger (server-built); filled when command-actions.json is pinned. Only shrinks.
+export const SERVER_ONLY = Object.freeze([]);
+
+// UNCERTAIN codes the PAGE produces itself (not in Native's reason-codes.json); allowed extra in the two Web copies (C4).
+export const WEB_ONLY_UNCERTAIN = Object.freeze(['MANUAL_TRAVEL_RESULT_UNKNOWN']);

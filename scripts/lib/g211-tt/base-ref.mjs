@@ -1,0 +1,33 @@
+// G8L-211 TT: "origin/main" for the ratchet. The same convention as P-GUARD: compare with `git show <ref>:<file>`; a ref that cannot be
+// resolved is a FAILURE (never a skip). While the table itself is not on origin/main yet (the first merge) the committed
+// pins/initial-ratchet.json is the baseline; after that merge origin/main always has the table and the pin is unused.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { snapshotOf } from './ratchet.mjs';
+
+const root = new URL('../../../', import.meta.url);
+const cwd = root.pathname.replace(/^\/([A-Za-z]:)/, '$1');
+export const baseRefName = () => process.env.G211_TT_BASE_REF || 'origin/main';
+const git = args => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+export const refExists = ref => { try { git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]); return true; } catch { return false; } };
+export function gitShow(ref, path) { try { return git(['show', `${ref}:${path}`]); } catch { return null; } }
+export const today = () => process.env.G211_TT_TODAY || new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+
+const TABLE = 'ops/ro-stack/command-table.mjs', REGISTERS = 'scripts/g211-tt/registers.mjs';
+export async function loadBaseSnapshot() {
+  const ref = baseRefName();
+  if (!refExists(ref)) throw new Error(`RATCHET_BASE_MISSING:${ref} cannot be resolved (CI: git fetch origin main first)`);
+  const table = gitShow(ref, TABLE), registers = gitShow(ref, REGISTERS);
+  if (table === null || registers === null) {
+    const pinned = JSON.parse(readFileSync(new URL('scripts/g211-tt/pins/initial-ratchet.json', root), 'utf8'));
+    return { snapshot: pinned, source: `initial pin (${ref} has no command table yet)` };
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'g211-tt-base-'));
+  writeFileSync(join(dir, 'command-table.mjs'), table);
+  writeFileSync(join(dir, 'registers.mjs'), registers);
+  const [{ COMMAND_TABLE }, regs] = await Promise.all([import(pathToFileURL(join(dir, 'command-table.mjs'))), import(pathToFileURL(join(dir, 'registers.mjs')))]);
+  return { snapshot: snapshotOf(COMMAND_TABLE, { fields: regs.FIELD_GROUPS, codes: regs.CODE_GROUPS, pending: regs.PENDING, serverOnly: regs.SERVER_ONLY }), source: ref };
+}

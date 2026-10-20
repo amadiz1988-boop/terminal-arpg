@@ -1,0 +1,296 @@
+// G8L-211 TT-W: the checks. Each returns an array of failure lines, empty = pass; every line starts with a fixed prefix
+// (docs/g211/tt.md) so a failing row says WHICH rule broke. Anything else thrown (ANCHOR:, TypeError) is a framework bug.
+// What is real and what is not (STRICT 派工 7 條 #3): the admission wrapper, relay, command bus, state-delta/state-apply and the
+// dirty-cell table run as production code; the only fakes are Native (it answers from a script and decides nothing) and the
+// database (memory-db.mjs, never looser than SQL). G211_TT_MUTANT weakens one rule in memory (mutant.mjs).
+import { PaNotifyRelay } from '../../../ops/ro-stack/pa-notify-relay.mjs';
+import { FakeTransport, full as fullFrame, delta as deltaFrame } from '../../g211-notify-fixtures.mjs';
+import { createMemoryDb } from './memory-db.mjs';
+import { createRealPage, CID } from './page.mjs';
+import { reasonText as defaultReasonText } from './reason-text.mjs';
+import { mutant } from './mutant.mjs';
+
+export const ACCOUNT = Object.freeze({ accountId: 3, characterId: CID });
+const CJK = /[一-鿿]/;
+const CODE_LIKE = /[A-Z_]{4,}/;
+export const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const stable = value => Array.isArray(value) ? value.map(stable)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
+const same = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
+const base = cell => String(cell).split(':')[0];
+export const concretePath = path => path.replace(':id', '1');
+const bytesOf = value => Buffer.byteLength(JSON.stringify(value));
+
+// ---------- environment ----------
+// kinds: code -> 'REJECT' | 'UNCERTAIN' | 'PROGRESS' (from the pinned reason-codes copy); reasonsFor(row): expands reasons:'auto'.
+export function createRealEnv({ kinds = {}, relayClass = PaNotifyRelay, pageOptions = {}, reasonText = defaultReasonText, reasonsFor = null, commandSource = 'both' } = {}) {
+  return {
+    kinds, reasonText, reasonsFor,
+    kindOf: code => kinds[code],
+    makePage: () => createRealPage({ ...pageOptions, reasonText }),
+    makeRelay() {
+      const transport = new FakeTransport();
+      const relay = new relayClass({ transport, commandSource });
+      const events = [];
+      relay.onEvent(event => events.push(event));
+      relay.subscribe(CID, 'tok');
+      transport.emit(fullFrame(1));
+      let seq = 1;
+      return { relay, transport, events, nextDelta: f => deltaFrame(++seq, f) };
+    },
+  };
+}
+
+// ---------- A: commands ----------
+// entryFactory({db, native}) -> { submit({account, method, path, body, resend}) -> Promise<{status, data, mark?}> }
+// `native` answers from a script and decides nothing: waitFor() never settles and is recorded as a violation.
+export function createFakeNative() {
+  const waits = [];
+  return { waits, waitFor(id) { waits.push(id); return new Promise(() => {}); } };
+}
+const drain = () => new Promise(resolve => setImmediate(resolve)); // every microtask runs first; no clock
+async function settle(promise) {
+  let done = false, value, error;
+  promise.then(result => { done = true; value = result; }, failure => { done = true; error = failure; });
+  await drain(); await drain();
+  return { done, value, error };
+}
+
+export async function checkA1(row, ex, entryFactory) {
+  const failures = [];
+  for (const [index, invalid] of (ex.invalid ?? []).entries()) {
+    const db = createMemoryDb(), native = createFakeNative();
+    const entry = entryFactory({ db, native });
+    const label = `${row.id} invalid#${index}`;
+    const result = await settle(entry.submit({ account: ACCOUNT, method: row.method, path: concretePath(row.path), body: invalid.body }));
+    if (!result.done) { failures.push(`A1_RESULT:${label} the entry did not answer`); continue; }
+    if (result.error) { failures.push(`A1_RESULT:${label} threw ${result.error?.message}`); continue; }
+    const reply = result.value;
+    if (![400, 422].includes(reply.status)) failures.push(`A1_RESULT:${label} status=${reply.status}`);
+    if (reply.mark !== 'invalid') failures.push(`A1_RESULT:${label} admission=${reply.mark ?? 'none'}`);
+    if (invalid.code !== undefined && reply.data?.code !== invalid.code) failures.push(`A1_RESULT:${label} code=${reply.data?.code}`);
+    if (!mutant('M1') && db.log.length) failures.push(`A1_SQL:${label} statements=${db.log.length}`);
+  }
+  return failures;
+}
+
+export async function checkA2(row, ex, entryFactory) {
+  const failures = [];
+  for (const [index, body] of (ex.valid ?? []).entries()) {
+    const db = createMemoryDb(), native = createFakeNative();
+    const entry = entryFactory({ db, native });
+    const label = `${row.id} valid#${index}`;
+    const first = await settle(entry.submit({ account: ACCOUNT, method: row.method, path: concretePath(row.path), body }));
+    if (!mutant('M4') && native.waits.length) failures.push(`A2_NATIVE_WAIT:${label} waited for Native (${native.waits.length}x)`);
+    else if (!first.done) { failures.push(`A2_NATIVE_WAIT:${label} the entry had not answered after the microtasks drained`); continue; }
+    if (first.error || !first.value) { failures.push(`A2_STATUS:${label} threw ${first.error?.message}`); continue; }
+    const reply = first.value;
+    if (reply.status !== 202 || reply.data?.commandId !== body.commandId) failures.push(`A2_STATUS:${label} status=${reply.status} commandId=${reply.data?.commandId}`);
+    const writes = db.writes();
+    if (writes.length < 1 || writes.length > (mutant('M2') ? 2 : 1)) failures.push(`A2_WRITES:${label} writes=${writes.length}`);
+    if (!mutant('M3') && db.worldReads().length) failures.push(`A2_WORLD_READ:${label} reads=${db.worldReads().map(entry => entry.table).join(',')}`);
+    if (row.kind === 'native') {
+      if (!mutant('M5') && writes[0]?.action !== row.native) failures.push(`A2_ACTION:${label} wrote action=${writes[0]?.action} expected=${row.native}`);
+    } else if (writes.some(entry => entry.table === 'persistent_agent_command')) failures.push(`A2_ACTION:${label} a web row wrote a Native command`);
+    // A2b: the same commandId again. Nothing more is written and the same receipt comes back.
+    const afterFirst = db.log.length;
+    const second = await settle(entry.submit({ account: ACCOUNT, method: row.method, path: concretePath(row.path), body, resend: true }));
+    if (!second.done || second.error) { failures.push(`A2B_REPLY:${label} the resend did not answer`); continue; }
+    const extra = db.log.slice(afterFirst);
+    if (!mutant('M21') && extra.some(entry => entry.kind === 'write')) failures.push(`A2B_REWRITE:${label} writes on resend=${extra.filter(entry => entry.kind === 'write').length}`);
+    if (!same(second.value.data, reply.data)) failures.push(`A2B_REPLY:${label} the resend did not return the first receipt`);
+  }
+  return failures;
+}
+
+// ---------- A3 / A4: pushed results ----------
+const commandFrame = (row, id, status, reasonCode = null, receipt = null) =>
+  ({ v: 1, t: 'command', cid: CID, epoch: 'e1', command: { commandId: id, charId: CID, action: row.native ?? 'web', status, reasonCode, receipt } });
+const withoutType = event => { const { type: _type, ...rest } = event; return rest; };
+
+function expandReasons(row, env) {
+  if (Array.isArray(row.reasons)) return row.reasons;
+  if (!env.reasonsFor) throw new Error(`A3_NOREASONS:${row.id} reasons:'auto' needs the pinned command-actions.json (TT-N)`);
+  return env.reasonsFor(row);
+}
+
+async function runScenarios(row, ex, env, page, counter) {
+  const failures = [];
+  const next = () => uid(++counter.n);
+  const { relay: _relay, transport, events } = env.makeRelay();
+  const relayed = frame => {
+    const before = events.length;
+    transport.emit(frame);
+    return events.slice(before).find(event => event.type === 'command');
+  };
+  // A3a success: the relay forwards the frame as received; the bus finishes the command; only the row's cells turn dirty.
+  const confirmed = ex.push?.confirmed ?? {};
+  const id = next();
+  const frame = commandFrame(row, id, 'CONFIRMED', null, confirmed.receipt ?? null);
+  const event = relayed(frame);
+  if (!event) failures.push(`A3_RELAY_BYTES:${row.id} the relay dropped a valid command frame`);
+  else {
+    if (!mutant('M6') && !same(withoutType(event), frame)) failures.push(`A3_RELAY_BYTES:${row.id} relayed=${bytesOf(withoutType(event))}B sent=${bytesOf(frame)}B`);
+    const delivered = page.deliver(event.command);
+    if (!delivered.accepted || page.outcome(event.command) !== 'CONFIRMED') failures.push(`A3_RESULT:${row.id} the page did not finish the command (outcome=${page.outcome(event.command)})`);
+    const applied = page.applyDelta(confirmed.f ?? {}, { target: confirmed.target ?? {}, command: event.command });
+    if (applied.dirty === 'all') failures.push(`A3_EXTRA_CELL:${row.id} dirty=all`);
+    else {
+      const got = [...new Set([...applied.dirty].map(base))].sort(), want = [...new Set(row.cells ?? [])].sort();
+      const extra = got.filter(cell => !want.includes(cell)), missing = want.filter(cell => !got.includes(cell));
+      if (!mutant('M7') && extra.length) failures.push(`A3_EXTRA_CELL:${row.id} ${extra.join(',')}`);
+      if (missing.length) failures.push(`A3_MISSING_CELL:${row.id} ${missing.join(',')}`);
+    }
+    // A3d: the same result twice (web + native both pushed it) notifies once; an older state never overwrites a newer one.
+    const again = relayed(frame);
+    const repeat = page.deliver(again.command);
+    if (!mutant('M10') && (repeat.accepted || repeat.notifications !== 1)) failures.push(`A3_DUP:${row.id} the same result notified ${repeat.notifications}x`);
+    const older = page.deliver({ ...event.command, status: 'ACCEPTED', reasonCode: null, receipt: null });
+    if (!mutant('M10') && (older.accepted || older.notifications !== 1)) failures.push(`A3_DUP:${row.id} an older state replaced the result`);
+  }
+  if (row.kind === 'web') return failures;
+  // A3b refusals / A3c unknown results: every reason code of the row.
+  const reasons = expandReasons(row, env);
+  for (const code of reasons) {
+    const kind = env.kindOf(code);
+    if (!kind) { failures.push(`A3_KIND:${row.id} ${code} is not in the pinned reason-codes copy`); continue; }
+    const cid = next();
+    if (kind === 'REJECT') {
+      const shown = relayed(commandFrame(row, cid, 'REJECTED', code));
+      if (!shown) { failures.push(`A3_RELAY_BYTES:${row.id} ${code} dropped`); continue; }
+      page.deliver(shown.command);
+      const text = page.text(shown.command);
+      const bad = !text || !CJK.test(text) || (!mutant('M8') && CODE_LIKE.test(text));
+      if (bad) failures.push(`A3_TEXT:${row.id} ${code} shows "${text}"`);
+    } else if (kind === 'UNCERTAIN') {
+      const shown = relayed(commandFrame(row, cid, 'ACCEPTED', code));
+      if (!shown) { failures.push(`A3_RELAY_BYTES:${row.id} ${code} dropped`); continue; }
+      page.deliver(shown.command);
+      const outcome = page.outcome(shown.command);
+      const text = page.text(shown.command);
+      if (outcome !== 'UNCERTAIN' && !(mutant('M9') && outcome === 'CONFIRMED')) failures.push(`A3_UNCERTAIN:${row.id} ${code} outcome=${outcome}`);
+      else if (outcome === 'UNCERTAIN' && (!CJK.test(text) || CODE_LIKE.test(text))) failures.push(`A3_UNCERTAIN:${row.id} ${code} shows "${text}"`);
+    }
+  }
+  if (page.fetchLog.some(call => call.method !== 'GET')) failures.push(`A3_UNCERTAIN:${row.id} the page re-sent a command by itself`);
+  if (page.fetchLog.length) failures.push(`A3_FETCH:${row.id} fetches during the push=${page.fetchLog.map(call => `${call.method} ${call.url}`).join(',')}`);
+  return failures;
+}
+
+export async function checkA3(row, ex, env) {
+  if (row.kind === 'web' && !ex.push) return [];
+  return runScenarios(row, ex, env, env.makePage(), { n: 100 });
+}
+
+// A4: after any result the page asks the server for nothing: 5 virtual seconds, GET /api/state, service reads, command reads = 0.
+export async function checkA4(row, ex, env) {
+  const page = env.makePage();
+  await runScenarios(row, ex, env, page, { n: 200 });
+  page.advance(5000);
+  const reads = page.fetchLog.filter(call => call.method === 'GET');
+  if (mutant('M11')) return [];
+  return reads.length ? [`A4_REFRESH:${row.id} GET after the result: ${reads.map(call => call.url).join(',')}`] : [];
+}
+
+// ---------- B: fields ----------
+export function checkB1(keys, { NATIVE_FIELDS, KNOWN_NOT_DRAWN }) {
+  const failures = [];
+  for (const key of keys) {
+    const drawn = Object.hasOwn(NATIVE_FIELDS, key), known = Object.hasOwn(KNOWN_NOT_DRAWN, key);
+    if (drawn && known) failures.push(`B1_BOTH:${key} is in NATIVE_FIELDS and KNOWN_NOT_DRAWN`);
+    else if (!drawn && !known && !mutant('M12')) failures.push(`B1_UNMAPPED:${key} is in neither NATIVE_FIELDS nor KNOWN_NOT_DRAWN`);
+  }
+  return failures;
+}
+
+const SAMPLES = Object.freeze({
+  phase: 'AUTO_FARM', mode: 'SERVER_AGENT', rev: 5, owner: 'SERVER_AGENT', own: 1, rstate: 'SERVER_AGENT', resident: true, arv: { r: 'X' },
+  hp: [333, 500], sp: [70, 100], zeny: 4321, exp: [10, 20], lv: [31, 21], nxt: [100, 200], name: 'Zed', job: 7, skp: 4,
+  farm: { kills: 3, gainB: 1, gainJ: 1 }, kills: 3, grind: { map: 'x' }, cstream: {}, inv: { gen: 2, d: [{ i: 0, id: 501, n: 299, eq: 0 }] },
+  weight: [130, 2000], slots: [10, 100], supply: { item: 501, amount: 3 }, map: 'geffen', x: 101, y: 102, dead: false, respawning: false,
+  cycles: { n: 2 }, stats: { str: 11 }, equip: [[2, 1201, 1]], buffs: [],
+});
+const SHAPE_SAMPLES = { 'pair<int,int>': [1, 2], int: 7, string: 'x', bool: true };
+const sampleFor = ({ key, shape }) => Object.hasOwn(SAMPLES, key) ? SAMPLES[key] : (SHAPE_SAMPLES[shape] ?? {});
+const INVENTORY_CELLS = ['inv', 'invOrder', 'invTotal', 'skills', 'weight', 'equip', 'paperdoll', 'derivedStats'];
+function cellsOfKey(key, page) {
+  const { NATIVE_FIELDS, MODEL_CELLS } = page.StateApply;
+  const cells = new Set();
+  for (const path of NATIVE_FIELDS[key] ?? []) {
+    const entry = MODEL_CELLS[path];
+    for (const cell of entry?.cells ?? []) cells.add(base(cell));
+    if (entry?.compare === 'inventory') INVENTORY_CELLS.forEach(cell => cells.add(cell));
+    if (entry?.compare === 'equipment') ['equip', 'paperdoll', 'derivedStats', 'inv'].forEach(cell => cells.add(cell));
+  }
+  return cells;
+}
+// fields: [{key, shape}] -> one pushed value per key through the real relay, projection, merge and dirty-cell table.
+export async function checkB2(fields, env) {
+  const failures = [];
+  for (const field of fields) {
+    const page = env.makePage();
+    const { transport, events, nextDelta } = env.makeRelay();
+    transport.emit(nextDelta({ [field.key]: sampleFor(field) }));
+    const pushed = events.find(event => event.type === 'delta');
+    if (!pushed) { failures.push(`B2_RELAY:${field.key} the relay did not forward the delta`); continue; }
+    const { dirty } = page.applyDelta(pushed.f ?? {});
+    const drawn = Object.hasOwn(page.StateApply.NATIVE_FIELDS, field.key);
+    const allowed = drawn ? cellsOfKey(field.key, page) : new Set();
+    const got = dirty === 'all' ? ['all'] : [...new Set([...dirty].map(base))];
+    const extra = got.filter(cell => !allowed.has(cell));
+    if (!mutant('M13') && extra.length) failures.push(`B2_EXTRA_CELL:${field.key} ${extra.join(',')}${drawn ? '' : ' (known-not-drawn must dirty nothing)'}`);
+    if (page.fetchLog.length) failures.push(`B2_FETCH:${field.key} fetches=${page.fetchLog.length}`);
+  }
+  return failures;
+}
+
+// fields: [{key, worstBytes}]; limits {frame, full}. Unmeasured (null) is a failure for a row that claims to be wired.
+export function checkB3(fields, { frame, full = null }) {
+  const failures = [];
+  let sum = 0;
+  for (const { key, worstBytes } of fields) {
+    if (worstBytes === null || worstBytes === undefined) { failures.push(`B3_BYTES:${key} worst case not measured`); continue; }
+    sum += worstBytes;
+    if (!mutant('M14') && worstBytes > frame) failures.push(`B3_BYTES:${key} ${worstBytes}B > frame cap ${frame}B`);
+  }
+  if (!mutant('M14') && full !== null && sum > full) failures.push(`B3_BYTES:full ${sum}B > viewer cap ${full}B`);
+  return failures;
+}
+
+// ---------- C: reason codes ----------
+export function checkC1(codes, lookup, generic = {}) {
+  const failures = [];
+  for (const { code, kind, audience = 'player' } of codes) {
+    if (audience !== 'player') continue;
+    const text = lookup(code) ?? (kind === 'UNCERTAIN' || kind === 'PROGRESS' ? generic[kind] : undefined);
+    if (!mutant('M15') && !text) failures.push(`C1_TEXT:${code} has no player text`);
+    else if (text && (!CJK.test(text) || CODE_LIKE.test(text))) failures.push(`C1_TEXT:${code} shows "${text}"`);
+  }
+  return failures;
+}
+
+export function checkC3(rows, codes) {
+  const failures = [];
+  const player = new Set(codes.filter(entry => (entry.audience ?? 'player') === 'player').map(entry => entry.code));
+  for (const row of rows) for (const { nativeCode } of row.replaces ?? []) {
+    if (!mutant('M16') && !player.has(nativeCode)) failures.push(`C3_U4:${row.id} ${nativeCode} is not a player code of the pinned reason-codes copy`);
+  }
+  return failures;
+}
+
+// sets: {native:{uncertain,progress}, web:{outcome:{uncertain,progress}, delta:{uncertain,progress}}, webOnly:[codes the page makes itself]}
+export function checkC4({ native, web, webOnly = [] }) {
+  if (mutant('M17')) return [];
+  const failures = [];
+  const diff = (a, b) => [...a].filter(code => !b.has(code));
+  for (const kind of ['uncertain', 'progress']) {
+    const truth = new Set(native[kind]);
+    for (const [name, copy] of Object.entries(web)) {
+      const have = new Set(copy[kind]);
+      const missing = diff(truth, have), extra = diff(have, truth).filter(code => !webOnly.includes(code));
+      if (missing.length) failures.push(`C4_KIND:${name} lacks ${kind} ${missing.join(',')}`);
+      if (extra.length) failures.push(`C4_KIND:${name} has undeclared ${kind} ${extra.join(',')}`);
+    }
+  }
+  return failures;
+}
