@@ -1,3 +1,7 @@
+## 2026-10-20 21:22:34 (UTC+8) G8L-211 DEPLOY START 正式機 W1 Web（main 0fff1438，PR #294）
+
+部署 ID G8L211-w1web-0fff143-20261020-2122。內容：拿掉補給開關網頁欄位與畫面（相容版）＋舊「補給關閉」資料轉換為全消耗品 0%（設定檔＋DB，先備份、dry-run、可回退、--restore-enabled）＋D7 待機原因五碼提示（待機當下顯示）＋0% 消耗品照送 0 列。Native N1（f4b69608）已於 21:06 上線（W1 必須在 N1 之後）。D12：有資料轉換＝只做測試 DB 演練（W1 實作時已演練）；其餘靠正式機換前換後驗收。必過：資料轉換 dry-run→備份→執行→檢查 SQL 預期值、deploy-211 DEPLOYED_VERIFIED、真 Native 重連、g211-measure 雙向、smoke（補給頁無開關、世界樹待機 is_test 角色畫面顯示原因、待機按狩獵顯示原因）。回退：rollback-211＋轉換回退（--rollback、--restore-enabled）。執行者 model=claude-opus-5-5 effort=high。
+
 ## 2026-10-20 21:22:04 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #294 MERGED → 0fff1438b746595fc4a0685b2baee997f430db28
 
 head 93930bb5b7e86aa803dd6c0e88fdf1734228b2ec（--match-head-commit）。
