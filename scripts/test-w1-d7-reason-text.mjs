@@ -142,6 +142,9 @@ test('玩家可見狀態只有 掛機中／補給中／待機中：三碼待機�
     assert.equal(afkStatusLabel(state(phase)), '待機中', phase);
   assert.equal(afkStatusLabel({ running: false, derived: { runtimePhase: 'AUTO_FARM' } }), '待機中');
   assert.equal(afkStatusLabel(state('AUTO_FARM')), '掛機中');
+  // 待機已寫入後 phase 若落回 IDLE，或補給階段字是 BLOCKED（Native 的旅程列），也不是補給中
+  assert.equal(afkStatusLabel(state('IDLE')), '待機中');
+  assert.equal(afkStatusLabel(state('IDLE', { supplyCycle: { stage: 'BLOCKED' } })), '待機中');
   assert.equal(afkStatusLabel(state('SUPPLY')), '補給中');
   // 補給頁不加常駐提示：補給狀態格不認識三碼，也沒有任何一句三碼文字
   const phaseLabels = vm.runInNewContext(`${seam('const supplyPhaseLabels = Object.freeze({', '// G8L-273: the title-bar status')}\nsupplyPhaseLabels`, {});

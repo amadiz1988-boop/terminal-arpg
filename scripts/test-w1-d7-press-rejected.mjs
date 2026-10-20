@@ -138,3 +138,8 @@ test('拒絕到的時候世界地圖已經被玩家關掉（等待中關閉）�
   assert.equal(p.presentation.state, 'IDLE');
   assert.equal(p.presentation.open(), true, '重新開啟地圖時 open() 仍可用');
 });
+
+test('接線：前往掛機地圖與前往城鎮兩個 catch 都走同一個收尾（沒有各自半套）', () => {
+  assert.equal(app.split('settleWorldMapPressFailure(error);').length - 1, 2);
+  assert.ok(!/if \(!worldMapTravelPresentation\.failed\(error\)\)\s*worldMapTravelPresentation\.preflightRejected\(\);\s*(confirm\.classList\.add\('hidden'\);\s*)?showWorldMapNotice/.test(app));
+});
