@@ -2,7 +2,7 @@
 // no repo file changes) and the TT test files must go red. 0 survivors or the exit code is 1. Then PRODUCT mutants on a clean
 // checkout (--product <dir>, restored in finally after each edit): the table loses a row, a row gets the wrong F number, a
 // legacy reason loses its evidence. One mutant at a time, --max-old-space-size=2048, external timeout.
-// Usage: node scripts/g211-tt/mutants.mjs [--product <dir>] [--only M3] [--json <path>]
+// Usage: node scripts/g211-tt/mutants.mjs [--product <dir>] [--only M3] [--from M49] [--json <path>]
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { freemem } from 'node:os';
@@ -78,7 +78,10 @@ console.log('id | verdict | credited failing tests | prefixes');
 // A failure is only evidence of a kill when the same suite is green with nothing mutated. The product block's own P0
 // still runs later, against the product checkout; this one guards the framework loop (review mutants.mjs:78).
 // The reporter self-test runs once here and is never part of the per-mutant suite (review mutants.mjs:15).
-const selected = Object.keys(FRAMEWORK_MUTANTS).filter(id => !only || only === id);
+const ids = Object.keys(FRAMEWORK_MUTANTS);
+const from = arg('--from');
+if (from && !ids.includes(from)) throw new Error(`--from ${from} is not a framework mutant`);
+const selected = ids.filter(id => (!only || only === id) && (!from || ids.indexOf(id) >= ids.indexOf(from)));
 const wantsProduct = arg('--product') && (!only || only === 'P');
 if (!selected.length && !wantsProduct) {
   console.error(`ZERO_MUTANTS: selection '${only ?? ''}' matches no mutant`);
