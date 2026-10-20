@@ -1,3 +1,9 @@
+## 2026-10-20 20:06:18 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #92 @ 5eb8d2978e17211c179387598a5187cc23ec982e
+
+N1：拿掉補給開關 supply.enabled（相容版）＋D7=D 世界樹待機＋仍滿立刻拒絕＋放行後 phase 正確、0% 藥水不存倉。審查 PASS（N1 review、合併窄審 review2 0/0/4）；runtime 量測與 smoke 通過；原廠對照見 PR。部署須先於 W1 #294。
+
+本機 CI（乾淨 worktree：origin/main 2ffb71b6 + 鎖定 head 合併結果）：綠，621 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr92-5eb8d29-20261020-200621
+
 ## 2026-10-20 17:57:42 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #260 MERGED → b3d7f9cfaba0326df009a80d40061cb62662dc71
 
 head 6f50d94eb8394ce5d1cecc15ba43f8a1df6bd583（--match-head-commit）。
