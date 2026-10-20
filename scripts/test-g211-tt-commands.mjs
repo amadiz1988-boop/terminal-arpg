@@ -37,12 +37,13 @@ const kinds = (() => {
 
 test('A1 at the shared admission layer: every command route refuses an invalid body with 0 SQL (real createItemActionAdmission)', async () => {
   const probed = COMMAND_TABLE.filter(row => isPlayerCommandRoute(concretePath(row.path), row.method));
-  assert.ok(probed.length >= 49, `the admission wrapper covers ${probed.length} of ${COMMAND_TABLE.length} rows`);
+  // fix3 F6: no row-count floor (49) - a legal RETIRE of a probed row must not turn this red. The invariant is: every row is behind the wrapper except the explicit exceptions.
+  assert.ok(probed.length > 0, 'ANCHOR: the admission wrapper covers no row at all');
   const failures = [];
   for (const row of probed) failures.push(...await checkA1(row, COMMAND_EXAMPLES[row.id], admissionOnly));
   assert.deepEqual(failures, [], failures.join('\n'));
-  // the rows outside the wrapper are exactly the two that do not carry a commandId today (config save, character release)
-  assert.deepEqual(COMMAND_TABLE.filter(row => !probed.includes(row)).map(row => row.id).sort(), ['char.release', 'config.save']);
+  // the rows outside the wrapper are only the two that do not carry a commandId today (config save, character release); they may leave the table, nothing else may stay outside
+  assert.deepEqual(COMMAND_TABLE.filter(row => !probed.includes(row)).map(row => row.id).filter(id => !['char.release', 'config.save'].includes(id)), []);
 });
 
 test('every wired row runs A1-A4 through its real entry; legacy rows are measured by test-g211-tt-table', async () => {

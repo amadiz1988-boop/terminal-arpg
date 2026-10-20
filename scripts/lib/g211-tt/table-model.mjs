@@ -64,8 +64,9 @@ export function legacyEvidence(row, reason, ctx) {
       return block === null || block === undefined ? null : READ_WORLD_CALLS.some(call => block.includes(call));
     }
     case 'not-gated': return row.entry?.gate !== true;
-    case 'no-native-result': return ctx.actions && row.native ? ctx.actions[row.native]?.resultFrame !== true : null;
-    case 'stop-first-in-web': return Boolean(row.stopFarm) && !(ctx.actions?.[row.native]?.stopPrefix === true);
+    // fix3 (sol F4): a family row (native is a list) has the evidence only when EVERY action of the family has it
+    case 'no-native-result': { const names = nativeActionsOf(row); return ctx.actions && names.length ? (mutant('M58') ? names.every(name => ctx.actions[name]?.resultFrame !== true) : names.some(name => ctx.actions[name]?.resultFrame !== true)) : null; }
+    case 'stop-first-in-web': { const names = nativeActionsOf(row); return Boolean(row.stopFarm) && !(names.length > 0 && names.every(name => ctx.actions?.[name]?.stopPrefix === true)); }
     case 'not-in-commandRoutes': {
       const concrete = row.path.replace(':id', '1');
       const caught = ctx.isPlayerCommandRoute(concrete, row.method);

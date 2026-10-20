@@ -24,7 +24,9 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 1. 在 `command-table.mjs` 的 `COMMAND_TABLE` 加一列（欄位見檔頭；新列**必須** `status: 'wired'`，棘輪不收新的 legacy）。
 2. 在 `command-examples.mjs` 加同 `id` 的範例。
 3. 沒加列就改了路由會紅，而且信號**不依賴表本身**（`isPlayerCommandRoute`／`commandRoutes` 是從表算的，問它們「這是不是指令路由」是循環）：`test-g211-tt-routes` 直接讀 `dashboard.mjs` 的 `handleDashboardRequest` 與 `gacha-transaction.mjs` 的 `handleGachaRequest`，列出每條 POST／PUT 路由——要嘛是表上的列，要嘛列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（寫理由）；會走到 Native 指令佇列的沒有列＝`ROW_MISSING:`。另有 `ROW_ORPHAN`（表→程式）、`ROW_FLOW`（F 編號對不上登記表）。同一條路由有多個動作時看下面「多動作路由的 F 編號」。動作名寫錯：`ROW_NATIVE_UNKNOWN`（不在 Native 登記檔）、`ROW_ACTION_UNKNOWN`（路由不接受）。
-   **已知盲區**：路由掃描只讀上面兩個處理函式；在別的模組內部分派的路由（OAuth、support-session、admin-rescue、test-fixture…）看不到。要擴充就在 `route-scan.mjs` 的 `HANDLERS` 與測試的掃描清單加上，不准略過。
+   **fail closed（fix3，兩份窄審 Opus R1／sol F1・F2）**：掃描**不跳過它放不進去的寫法**。方法的每一種寫法都讀：`=== 'X'`、`!== 'X'`（內文用 `!==` 擋掉其他方法＝接受 X，admin agent 路由就是這樣寫的）、單／雙引號／樣板字串、方法寫在左邊、`['POST','PUT'].includes(request.method)`、共用的 `mutationMethods.has(…)`；POST／PUT／PATCH／DELETE 都算變更方法；點名了路由卻沒有任何方法測試＝`ANY` 路由，一樣要有列或列進 `NOT_COMMAND_ROUTES`（View、SSE、守門都要寫理由）；`request.method` 的其他用法（`.toLowerCase()`、變數）或讀不出的路徑（變數、`${}`）出現在會變更或走到指令佇列的語句＝`ROUTE_UNPARSED:`。prefix／regex 群組**逐成員**比對：prefix 群組內層的 `/api/...` 路徑（附各自的方法，GET／HEAD 不算），以及 regex 的選項（`(buy|sell)` 展成兩條）；一個成員有列**不會**蓋住其他成員（`ROW_MISSING:`／`ROUTE_MEMBER_UNLISTED:`／`ROUTE_MEMBER_STALE:`）；群組在 `NOT_COMMAND_ROUTES` 的項目用 `members` 列出自己負責的成員。
+   **委派**：處理函式把 `(url, request)` 交給別的模組（`if (await xHandler(url, request, response)) return;`）時，那個模組裡的路由掃描看不到——**名字**釘在 `registers.mjs` 的 `DELEGATED_HANDLERS`（要寫理由）；新增一個沒登記的委派＝`DELEGATION_UNREGISTERED:`，登記了卻已不呼叫＝`DELEGATION_STALE:`。`scanned` 欄表示那個處理函式本身有被掃（`handleGachaRequest`）。這是還沒消除的盲區：委派進去的模組內部的路由仍然看不到，W-GATE 把分派改成查表才會消失。
+   **View 的限制**：只有 GET／HEAD 測試的語句視為 View，不掃它有沒有走到指令佇列（"看不寫"由 `test-g211-view-no-game-write` 管）；掃描的「走到佇列」是依名字出現（mention graph），所以一個只是讀統計的物件也可能被量成「走到」——人看過那個名字之後，在該項目寫 `reviewedSinks: [名字]`（只涵蓋這些名字；路由多出別的名字就又紅，列了不再出現的名字＝`NOT_COMMAND_REVIEWED_STALE:`；欠債不能同時是 reviewed）。
 4. `wired` 列要有真入口（`entry.gate`＝W-GATE）、`native` 動作在釘選的 `command-actions.json`、`cells` 是 `StateApply.CELLS` 的名字、`reasons` 是 `'auto'` 或明列子集。
 
 ## 怎麼把一列從 legacy 改成 wired
@@ -39,7 +41,13 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 | `ROW_INCOMPLETE:` | 必填欄缺、owner／cell 不認識、範例不足（<1 合法、<2 不合法）、wired 卻帶 legacy 欄 |
 | `ROW_MISSING:` | 兩個來源，各自獨立：(1) 程式的請求處理函式裡有一條 POST／PUT 路由會走到 Native 指令佇列（`buildAgentCommandInsertSql`、`queueOwnershipCommand`，沿呼叫鏈與服務物件追），表上沒有列、也沒列進 `NOT_COMMAND_ROUTES`（M1，`route-scan.mjs`）；(2) #260 flow-registry 的路由是玩家指令路由（`isPlayerCommandRoute` 為真）但表上沒有列 |
 | `ROUTE_UNCLASSIFIED:` | 請求處理函式裡有 POST／PUT 路由，但既不是表上的列，也沒列進 `NOT_COMMAND_ROUTES`（沒走到指令佇列的路由也要有人明確說「這不是指令」並寫理由） |
-| `ROUTE_UNPARSED:` | 路由掃描讀不懂那條 `if` 條件（有 POST／PUT 卻看不出路由）：要擴充 `route-scan.mjs`，不准跳過 |
+| `ROUTE_UNPARSED:` | 路由掃描讀不懂那條 `if` 條件：`request.method` 的不明用法、讀不出的路徑（變數、`${}`）出現在會變更或走到指令佇列的語句、有變更方法卻沒點名路由：要擴充 `route-scan.mjs`，不准跳過 |
+| `ROUTE_MEMBER_UNLISTED:` | 群組（prefix／regex 選項）的某個成員既沒有表上的列、也沒列進該群組項目的 `members` |
+| `ROUTE_MEMBER_STALE:` | 群組項目的 `members` 列了程式裡已經沒有的成員 |
+| `DELEGATION_UNREGISTERED:` | 處理函式把 `(url, request)` 交給一個沒登記在 `DELEGATED_HANDLERS` 的模組（它的路由掃描看不到） |
+| `DELEGATION_STALE:` | `DELEGATED_HANDLERS` 登記的委派，處理函式已不呼叫 |
+| `DELEGATION_WHY:` | `DELEGATED_HANDLERS` 的項目沒寫理由 |
+| `NOT_COMMAND_REVIEWED_STALE:` | 項目的 `reviewedSinks` 列了路由已不再走到的名字 |
 | `NOT_COMMAND_WHY:` | `NOT_COMMAND_ROUTES` 的項目沒寫理由 |
 | `NOT_COMMAND_QUEUES:` | 項目說「不是指令」，但它的程式會走到 Native 指令佇列，而項目沒寫 `queues:true`（`queues:true` 是欠債：有負責包與期限、走棘輪） |
 | `NOT_COMMAND_CONFLICT:` | 同一條路由既有列、又在 `NOT_COMMAND_ROUTES` |
@@ -112,6 +120,7 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 | `A3E_NO_ADAPTER:` | `film:'travel'` 的 wired 列沒有頁面的「過場開始判斷」adapter（`entries.mjs`；不是跳過）；`filmFollow:'phase'` 的列，adapter 沒有 `phase(delta)`（收不了 PHASE／arv） |
 | `A3E_PHASE_MISSED:` | 後續旅程：指令已終態（補給那段）之後，Native 推來帶 `stage:'travel'`、`dest.by:'player'` 的 PHASE／arv delta，過場沒開始 |
 | `A3E_PHASE_NOSIGNAL:` | 後續旅程：沒有 travel 標記（只有 phase 名 `RETURN_TO_FARM`、或別的 stage 值）卻開了過場——頁面不准看 phase 名開片 |
+| `A3E_PHASE_NAMEGATE:` | 後續旅程：標記＋`dest.by:'player'` 在，但 phase 名不是 `RETURN_TO_FARM`（或沒有 phase 名）就不開過場——phase 名仍是開片的必要條件（只禁「單獨靠 phase 名」不夠） |
 | `A3E_PHASE_AUTO:` | 後續旅程：標記在、但 `dest.by` 不是 `player`（系統自動補給回程）或沒有 `dest`，卻開了過場 |
 | `FIXTURE_ERROR:` | page fixture 沒跑起來（腳本載入失敗、模組被略過、結果框沒送到任何串流）：是夾具問題，不是頁面通過 |
 | `ENTRY_MISSING:` | wired 列找不到真入口（W-GATE adapter 還沒補） |
@@ -157,7 +166,7 @@ W-GATE 通用閘門、`ReasonText` 單一白話函式（W-RESULT）、任何畫�
 - 日期模擬：`G211_TT_TODAY=2026-10-31 node --test scripts/test-g211-tt-table.mjs scripts/test-g211-tt-ratchet.mjs`；`test-g211-tt-deadlines.mjs` 把 10/31、11/04、11/15 各跑一次，並逐日（10/20–11/30）檢查「列轉紅時，它的所有負責包都已過期」。到期轉紅＝包延誤的訊號，不是規則本身造成的死結。
 
 ## `NOT_COMMAND_ROUTES`（不是指令的路由）與欠債
-程式的 POST／PUT 路由，每一條都要有人說清楚是什麼：是指令就要有表上的列；不是指令就列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（`key`＝`route-scan.mjs` 的 `routeKey`，`why`＝理由）。`queues` 是**量出來**的：路由的程式走到 Native 指令佇列，項目就必須寫 `queues:true`（`NOT_COMMAND_QUEUES:`）；寫了卻沒走到＝`STALE_LEGACY:Q`。`queues:true` 是欠債（指令路由沒有列）：要有 `owner` 與 `until`（不得早於負責包），走棘輪（新增＝`RATCHET_NEW_LEGACY:queues:<路徑>`、期限只能提前、到期＝`LEGACY_EXPIRED:queues:<路徑>`）。現有兩筆（`POST /api/characters`、`POST /api/social/voice`）是 fix2 的路由掃描量出來的，TT-W 之前的 51 列沒有它們；負責包與期限是 INFERENCE，由中控確認。
+程式的 POST／PUT 路由，每一條都要有人說清楚是什麼：是指令就要有表上的列；不是指令就列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（`key`＝`route-scan.mjs` 的 `routeKey`，`why`＝理由）。`queues` 是**量出來**的：路由的程式走到 Native 指令佇列，項目就必須寫 `queues:true`（`NOT_COMMAND_QUEUES:`）；寫了卻沒走到＝`STALE_LEGACY:Q`。`queues:true` 是欠債（指令路由沒有列）：要有 `owner` 與 `until`（不得早於負責包），走棘輪（新增＝`RATCHET_NEW_LEGACY:queues:<路徑>`、期限只能提前、到期＝`LEGACY_EXPIRED:queues:<路徑>`）。現有四筆（`POST /api/characters`、`POST /api/social/voice` 是 fix2 量出來的；fix3 的 fail-closed 掃描又量出 `POST regex:…/agent/(autonomy|farm)`＝admin 的 claim／farm（runAdminAgentAction）與 `ANY /api/state`＝GET 狀態快照經 quest page runtime 走到佇列），TT-W 之前的 51 列沒有它們；負責包與期限是 INFERENCE，由中控確認或改派。欠債也跟著負責包的一次性展延（棘輪的 `followsExtension`）：包依決定卡延後時，欠債的 `until` 可以跟到同一天，不可更晚（快照記 `packs`）。
 
 ## Q1 與 origin/main
 Q1（`commandRoutes`／`ownershipActions` 與 `a91d7cba6` 逐字相同）證明「把清單搬進表」沒改行為，只在 origin/main 還沒有指令表時比；表進 main 之後，列數與集合由棘輪管（legacy 只減、新列必須 wired、活路由不准刪列），新增一列不需要改測試（審查 m1）。

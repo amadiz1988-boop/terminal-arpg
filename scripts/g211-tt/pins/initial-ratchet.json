@@ -893,13 +893,37 @@
    "key": "POST /api/characters",
    "owner": "W-GATE",
    "until": "2026-11-06",
-   "legacy": []
+   "legacy": [],
+   "packs": [
+    "W-GATE"
+   ]
+  },
+  {
+   "key": "POST regex:^\\/api\\/admin\\/characters\\/(\\d{1,10})\\/agent\\/(autonomy|farm)$",
+   "owner": "W-GATE",
+   "until": "2026-11-06",
+   "legacy": [],
+   "packs": [
+    "W-GATE"
+   ]
+  },
+  {
+   "key": "ANY /api/state",
+   "owner": "W-GATE",
+   "until": "2026-11-06",
+   "legacy": [],
+   "packs": [
+    "W-GATE"
+   ]
   },
   {
    "key": "POST /api/social/voice",
    "owner": "W-GATE",
    "until": "2026-11-06",
-   "legacy": []
+   "legacy": [],
+   "packs": [
+    "W-GATE"
+   ]
   }
  ]
 }

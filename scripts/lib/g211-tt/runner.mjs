@@ -276,6 +276,9 @@ function checkFollowUp(row, film, send, newId) {
   const first = settled();
   phase('PHASE delta with stage travel and dest.by player after a terminal supply result', 'A3E_PHASE_MISSED', delta(first), 1, mutant('M49'));
   phase('the same delta a second time', 'A3E_REPLAY', delta(first), 0, mutant('M50'));
+  // fix3 (sol F3): the marker is the ONLY condition. Forbidding "the phase name alone" is not enough - an adapter that also requires the name
+  // RETURN_TO_FARM would pass every sample above. The same marker + dest.by player with any other phase name, or none, must play too.
+  for (const name of ['AUTO_FARM', 'ARRIVED_AT_FARM', 'SUPPLY', undefined]) phase(`the marker with dest.by player and phase name ${name ?? '(none)'} (the name is not a condition)`, 'A3E_PHASE_NAMEGATE', delta(settled(), { phase: name }), 1, mutant('M52'));
   phase('RETURN_TO_FARM + dest.by player without the marker (the phase name is not a signal)', 'A3E_PHASE_NOSIGNAL', delta(settled(), { stage: undefined }), 0, mutant('M47'));
   phase('another stage value', 'A3E_PHASE_NOSIGNAL', delta(settled(), { stage: 'enter' }), 0, mutant('M47'));
   phase('the marker with dest.by system (an automatic supply trip is not played)', 'A3E_PHASE_AUTO', delta(settled(), { dest: { by: 'system', map: 'prt_fild08' } }), 0, mutant('M48'));

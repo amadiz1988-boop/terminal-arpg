@@ -15,7 +15,8 @@ export function snapshotOf(rows, regs, rules = {}) {
     fields: (regs.fields ?? []).map(copy), codes: (regs.codes ?? []).map(copy),
     pending: (regs.pending ?? []).map(entry => ({ ...entry })), serverOnly: [...(regs.serverOnly ?? [])],
     // NOT_COMMAND_ROUTES debts (queues:true): command routes without a row, found by the route scan. Same rules as a legacy group.
-    queued: (regs.queued ?? []).map(entry => ({ key: entry.key, owner: entry.owner, until: entry.until, legacy: [] })),
+    // packs: the owner pack the deadline stands on, so a debt can follow an approved one-time pack extension like a command row (fix3 F7)
+    queued: (regs.queued ?? []).map(entry => ({ key: entry.key, owner: entry.owner, until: entry.until, legacy: [], packs: [entry.owner] })),
   };
 }
 
@@ -39,12 +40,12 @@ export function checkRatchet({ current, base, today, routeAlive = () => true }) 
     return (row.packs ?? []).some(pack => legal.has(pack)) && latest !== undefined && row.until <= latest;
   };
   const later = (a, b) => a !== null && b !== null && a > b;
-  const compareGroup = (kind, now, was, keyOf, label) => {
+  const compareGroup = (kind, now, was, keyOf, label, follows = () => false) => {
     const wasByKey = new Map(was.map(entry => [keyOf(entry), entry]));
     for (const entry of now) {
       const key = keyOf(entry), prior = wasByKey.get(key);
       if (!prior) { if (!weak) failures.push(`RATCHET_NEW_LEGACY:${label(entry)} is a new legacy ${kind}; new entries start wired`); continue; }
-      if (!weak && later(entry.until ?? null, prior.until ?? null)) failures.push(`RATCHET_UNTIL_LATER:${label(entry)} ${prior.until} -> ${entry.until}`);
+      if (!weak && later(entry.until ?? null, prior.until ?? null) && !(follows(entry) && !mutant('M59'))) failures.push(`RATCHET_UNTIL_LATER:${label(entry)} ${prior.until} -> ${entry.until}`);
       const added = (entry.legacy ?? []).filter(reason => !(prior.legacy ?? []).includes(reason));
       if (added.length) failures.push(`RATCHET_REASON_ADDED:${label(entry)} ${added.join(',')}`);
     }
@@ -69,7 +70,7 @@ export function checkRatchet({ current, base, today, routeAlive = () => true }) 
   compareGroup('code group', current.codes, base.codes, entry => entry.scope, entry => `codes:${entry.scope}`);
   compareGroup('pending file', current.pending, base.pending, entry => entry.file, entry => `pending:${entry.file}`);
   const queuedLabel = entry => `queues:${entry.key.split(' ')[1]}`;
-  compareGroup('command route without a row', current.queued ?? [], base.queued ?? [], entry => entry.key, queuedLabel);
+  compareGroup('command route without a row', current.queued ?? [], base.queued ?? [], entry => entry.key, queuedLabel, followsExtension);
   if (!weak && (current.queued ?? []).length > (base.queued ?? []).length) failures.push(`RATCHET_LEGACY_UP:queued ${(base.queued ?? []).length} -> ${(current.queued ?? []).length}`);
   for (const group of ['fields', 'codes']) if (!weak && current[group].length > base[group].length) failures.push(`RATCHET_LEGACY_UP:${group} ${base[group].length} -> ${current[group].length}`);
   // command-actions.json going from pending to pinned is the one moment the list may be seeded.
