@@ -121,3 +121,18 @@ a＝`readCharacterControllerStatus`（2759，Promise.all：state 1＋rollout 0�
 ## 9. N=1000 估算（INFERENCE，實作後以測試計數更新）
 
 假設每人每秒 1 筆指令（壓力上限；1000 筆/s）：main 首次受理 2 句（INSERT 呼叫＋readAdmission）＋各路由前置讀；本輪後道具／配點／技能／對話／聊天等 = **1000 次 SQL 呼叫/s（每次 INSERT＋ROW_COUNT 2 句）＝2000 句/s，指令表／state 表讀 0**；重送比例 d → 另 1000d 句/s。服務類視 §2.1 結論。
+
+## 補記（實作中查證，2026-10-20）
+
+### Native 各指令的 revision 與驗證（ghost-island-rathena main `persistent_agent.cpp`／`persistent_agent_state.cpp`，gh api 下載唯讀）
+- **比整包 revision（CAS，不符 → stale_revision）**：use_item、equip／unequip、card_insert、talk_to_npc／dialog_*、service_enter、卡普拉、商人、精煉、合成、轉職、轉蛋（記憶體比對）、拍賣、start_farm、非 hub 的 world_map_teleport、configure_supply_policy。
+- **不比 revision**：allocate_stat_point、allocate_skill_point、reset_*（領域鍵 begin）、stop_farm／stop／cancel_task、g8l_hub town 傳送。
+- **鏡像 `f.rev` 就是 Native `runtime.record.revision`**（`persistent_agent_notify_glue.inc:60`，PHASE 欄；指令確認時 `notify_confirmed_impl` 標 PHASE 推送）。所以「revision 用鏡像」與 Native CAS 比的是同一個值；風險是 Native 在非指令路徑改了 revision 卻沒推 PHASE → 鏡像落後 → CAS 類指令 stale_revision（推送帶白話原因、玩家再按）。runtime 實測待補。
+- **602 例外**：602 先停止、確認後立刻續用，停止剛改了 revision，鏡像可能還沒追上 → 圍欄內續用照舊讀 state 列（a1caf6d28）；P-ASYNC-4 以 use_item{stopFarm:true} 取代。
+- **服務類 Native 自己逐格驗證**：卡普拉（owner、inventory／storage generation、slot、itemIdentity，STALE_*／*_IDENTITY_MISMATCH）、商人賣／精煉／合成（generation＋slot＋itemId）、商人買（allowlist＋NPC 現價）。Web 的快照驗證可以拿掉，但被拒會從「立即 409 refused＋白話」變成「202 後推送 REJECTED＋原因碼」，原因碼需白話對照（r3／r4 裁定），故列「待中控決定」，本輪不動。
+- **沒有任何指令支援 `stopFarm`**：world_map_teleport 拒未知欄位（invalid_payload），use_item 忽略未知欄位。I-59 的單一指令解（N-STOPFIRST-b）需 Native 新工作。
+
+### 實作偏離 PLAN 的地方
+- PLAN §2 表「use_item 1 呼叫 0 讀」：602 圍欄內續用例外保留 1 讀（見上）。
+- PLAN §2 表 saved-town／start_navigation「改鏡像」：未做（saved-town 需要 mode＋所在地圖，鏡像要擴欄；頻率極低），維持 a＋R，列入後續。
+- 鏡像缺／世代變的 503 用既有中文句「系統狀態暫時無法讀取，已停止操作以保護角色」＋refused（r4：refused 必須有白話），不新增原因碼。
