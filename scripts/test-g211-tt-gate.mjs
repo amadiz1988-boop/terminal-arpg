@@ -219,6 +219,46 @@ test('GATE_LOG_WRITE: Q5 observation preserves only existing actions on a regist
   assert.equal(db.queries.length, 1);
 });
 
+// M1 (a): a registered, still-valid request whose action is missing from the inventory is a census gap.
+// log records wouldRefuse and lets the write through; enforce throws. Forged, expired, GET and out-of-request writes stay refused.
+test('GATE_LOG_CENSUS: log records and allows an unlisted action inside a registered request; enforce throws', async () => {
+  const db = sqlRig(), logGate = createCommandGate({ mode: 'log' });
+  await run(logGate, 'POST', '/api/item-action', { action: 'use' }, () => write('not_in_inventory', db));
+  assert.equal(db.queries.length, 1);
+  const census = logGate.stats().writeAuthority;
+  assert.equal(census.wouldRefuse, 1);
+  assert.equal(census.refused, 0);
+  assert.equal(census.records.at(-1).action, 'not_in_inventory');
+  await assert.rejects(async () => write('not_in_inventory', db), /COMMAND_WRITE_UNGRANTED/);
+  const forged = Object.freeze({ action: 'not_in_inventory', rowId: 'item.use' });
+  await assert.rejects(run(logGate, 'POST', '/api/item-action', { action: 'use' },
+    () => write('not_in_inventory', db, forged)), /COMMAND_WRITE_UNGRANTED/);
+  let expired;
+  await run(logGate, 'POST', '/api/item-action', { action: 'use' }, () => { expired = commandWriteGrant('use_item'); });
+  await assert.rejects(async () => write('use_item', db, expired), /COMMAND_WRITE_UNGRANTED/);
+  await assert.rejects(run(logGate, 'GET', '/api/health', {}, () => write('use_item', db)), /COMMAND_WRITE_UNGRANTED/);
+  assert.equal(db.queries.length, 1);
+  assert.equal(logGate.stats().writeAuthority.refused, 4);
+  const enforceGate = createCommandGate({ mode: 'enforce' });
+  await assert.rejects(run(enforceGate, 'POST', '/api/item-action', { action: 'use' },
+    () => write('not_in_inventory', db)), /COMMAND_WRITE_UNGRANTED/);
+  assert.equal(db.queries.length, 1);
+  assert.equal(enforceGate.stats().writeAuthority.wouldRefuse, 0);
+  assert.equal(enforceGate.stats().writeAuthority.refused, 1);
+});
+
+// m1: the handler matches a UUID case-insensitively; the front door must admit the same spelling.
+test('GATE_CASE: admin UUID routes admit the uppercase spelling the handler already accepts', async () => {
+  const g = gate();
+  const upper = '123E4567-E89B-42D3-A456-000000000001';
+  for (const path of [`/api/admin/support-sessions/${upper}/revoke`]) {
+    let calls = 0;
+    const result = await run(g, 'POST', path, {}, () => { calls++; return { status: 202 }; });
+    assert.notEqual(result.status, 404, path);
+    assert.equal(calls, 1, path);
+  }
+});
+
 const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 function extractProductionHelper(name, end, context) {
   const start = dashboardSource.indexOf('async function ' + name + '(');
