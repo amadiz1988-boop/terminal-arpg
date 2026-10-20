@@ -257,6 +257,48 @@ test('standbyReason 只收字串：數字／物件／陣列不進 model（不是
   }
 });
 
+test('MINOR 1：舊按壓的 deadline 不重畫、不覆寫新按壓已留住的拒絕提示', async () => {
+  const pending = [];
+  const h = page({ timers: { setTimeout: (fn, ms) => { const timer = { fn, ms }; pending.push(timer); return timer; }, clearTimeout: timer => { if (timer) timer.fn = null; } } });
+  h.standby();
+  const a = await h.press();
+  const oldDeadline = pending.find(timer => timer.ms === 60_000);
+  assert.equal(typeof oldDeadline?.fn, 'function', 'A 的真 command bus 期限計時器已建立');
+  const b = await h.press();
+  await h.push(b.id, 'REJECTED', 'INVENTORY_FULL_NO_STORAGE');
+  const before = h.notice();
+  assert.equal(before, text('INVENTORY_FULL_NO_STORAGE'));
+  oldDeadline.fn();
+  await flush();
+  assert.equal(h.notice(), before, '舊 deadline 不得把 B 的拒絕畫成結果確認中');
+  assert.equal(h.query('#start').disabled, false);
+  await h.push(a.id, 'REJECTED', 'STORAGE_FULL');
+  h.stream();
+  assert.equal(h.notice(), before, 'A 期限後的結果也不能奪回提示');
+});
+
+test('MINOR 1：按鈕鎖只屬於原角色，換角不繼承；同角色數字字串仍鎖住', async () => {
+  const h = page();
+  h.standby();
+  const a = await h.press();
+  const state = h.c.lastState;
+  assert.equal(h.c.StateDelta.pressLocked(state), true);
+  assert.equal(h.c.StateDelta.pressLocked({ ...state, character: { charId: String(CHAR) } }), true);
+  assert.equal(h.c.StateDelta.pressLocked({ ...state, character: { charId: CHAR + 1 } }), false, 'B 不得被 A 的按鈕鎖鎖住');
+  await h.push(a.id, 'REJECTED', 'STORAGE_FULL');
+});
+
+test('MINOR 1：換角清除 held 拒絕原因，換回原角色也不能復活', async () => {
+  const h = page();
+  h.standby();
+  const a = await h.press();
+  await h.push(a.id, 'REJECTED', 'INVENTORY_FULL_NO_STORAGE');
+  const state = h.c.lastState;
+  assert.equal(h.c.StateDelta.heldPressNotice(state, false), text('INVENTORY_FULL_NO_STORAGE'));
+  assert.equal(h.c.StateDelta.heldPressNotice({ ...state, character: { charId: CHAR + 1 } }, false), undefined, 'B 不畫 A 的 held');
+  assert.equal(h.c.StateDelta.heldPressNotice(state, false), undefined, '回 A 不復活舊 held');
+});
+
 test('全程沒有 unhandled rejection', async () => {
   await flush();
   assert.deepEqual(unhandled, []);

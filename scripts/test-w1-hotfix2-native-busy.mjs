@@ -5,7 +5,7 @@
 //   B. 開頁自動回城（preservePendingTeleport）：網頁不擋、不圍欄、不停農、不動上一趟的紀錄；只送一筆 world_map_teleport＋preserveTrip:true，
 //      由 Native 決定（忙碌回 WORLD_MAP_BUSY）。玩家主動按的回世界樹（沒有這個旗標）行為不變、不帶 preserveTrip。
 //   C. 殘留：dashboard.mjs 不再有 pendingRelocations／relocationRequests／farm_relocation_in_progress；admin-rescue 不再讀 farm.pending。
-//   D. 不得有 unhandled rejection；dashboard.mjs 行數不比 main（12565）多。
+//   D. 不得有 unhandled rejection；dashboard.mjs 行數不比 main（4a0a48e52：12525）多。
 // W1_HF2_STACK 可指向變異副本的 ops/ro-stack。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -109,11 +109,12 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     topLevel('async function queueCanaryAutomation('),
     `const worldMapRoute = async (request, response, url, account) => {${between(
       "    if (url.pathname === '/api/world-map-teleport' && request.method === 'POST') {", "    if (url.pathname === '/api/saved-town'")}};`,
-    '({ queueCanaryAutomation, worldMapRoute })',
+    '({ queueCanaryAutomation, worldMapRoute, manualAdmissions: charId => manualRainbowAdmissions.get(charId) })',
   ].join('\n');
   const api = runInNewContext(code, context);
   return {
     context, commands, rows, cancels, marker: () => marker, setMarker: value => { marker = value; },
+    manualAdmissions: () => api.manualAdmissions(CHAR),
     reject: (id, reasonCode) => Object.assign(rows.get(id), { status: 'REJECTED', reasonCode }),
     hunt: commandId => api.queueCanaryAutomation(account, controller(), { action: 'start', commandId }),
     hub: body => api.worldMapRoute({ method: 'POST', body }, {}, { pathname: '/api/world-map-teleport' }, account),
@@ -220,6 +221,50 @@ test('B. 玩家主動按回世界樹（沒有旗標）行為不變：掛機中�
   assert.deepEqual(w.cancels, [CHAR], '主動按照舊圍欄（D3 既有行為）');
 });
 
+test('MINOR 4：手動 stop 已確認、teleport 未送時開頁回城仍送 Native，不接管另一分頁的手動意圖', async () => {
+  const w = world({ mode: 'AUTO_FARM', phase: 'COMBAT', map: 'moc_fild01' });
+  const stopped = Promise.withResolvers(), resume = Promise.withResolvers();
+  const wait = w.context.waitForResetCommand;
+  w.context.waitForResetCommand = async (...args) => {
+    const receipt = await wait(...args);
+    stopped.resolve(receipt);
+    await resume.promise;
+    return receipt;
+  };
+  const manualId = randomUUID(), openId = randomUUID();
+  const manual = w.hub({ mapId: 'payon', requestId: manualId, commandId: manualId });
+  try {
+    assert.equal((await stopped.promise).status, 'CONFIRMED');
+    assert.deepEqual(w.commands.map(row => row.action), ['stop_farm'], '手動傳送尚未送出');
+    assert.equal(w.manualAdmissions(), 1, '另一分頁仍在兩段式手動 admission');
+    const marker = w.marker();
+    const opening = await w.hub({ mapId: HUB, requestId: openId, commandId: openId, preservePendingTeleport: true });
+    assert.equal(opening.statusCode, 202, '開頁回城不以 Web 手動 admission 當忙碌真相');
+    assert.equal(w.commands.length, 2);
+    assert.equal(w.commands[1].commandId, openId);
+    assert.equal(w.commands[1].payload.preserveTrip, true);
+    assert.equal(w.marker(), marker, '不覆寫手動意圖檔');
+    assert.deepEqual(w.cancels, [CHAR], '只有原手動按壓的 fence');
+  } finally {
+    resume.resolve();
+    await manual;
+  }
+  assert.deepEqual(w.commands.map(row => row.action), ['stop_farm', 'world_map_teleport', 'world_map_teleport']);
+  assert.equal(w.commands[2].commandId, manualId, '手動傳送照常送出；Native 決定接受或 STALE_REVISION');
+  assert.equal(Object.hasOwn(w.commands[2].payload, 'preserveTrip'), false);
+  assert.equal(w.manualAdmissions(), undefined, '手動 admission 正常收尾');
+});
+
+test('C. MINOR 2：無呼叫者的 Web 補給覆寫必須移除', () => {
+  assert.equal(/\bwithDashboardSupplyPhase\b|\bdashboardSupplyWaitStages\b/.test(readFileSync(join(stack, 'persistent-agent/web-canary.mjs'), 'utf8')), false,
+    '無 production 呼叫者的補給覆寫仍存在');
+});
+
+test('C. MINOR 2：無寫入者的暫緩恢復 Map 與全部讀者必須移除', () => {
+  assert.equal(/\bdeferredFarmResume(?:Running)?\b/.test(source), false, 'dashboard 無寫入者的暫緩恢復 Map/讀者仍存在');
+  assert.equal(/farm\.deferred/.test(readFileSync(join(stack, 'dashboard/admin-rescue.mjs'), 'utf8')), false, 'admin-rescue 仍拿到死 Map');
+});
+
 test('C. 殘留：沒有網頁的「傳送中」持久守門與其讀者', () => {
   for (const name of ['pendingRelocations', 'relocationRequests', 'farm_relocation_in_progress', 'releaseSettledTownPending', 'queueServerAgentRelocation'])
     assert.equal(source.includes(name), false, `dashboard.mjs 仍有 ${name}`);
@@ -262,8 +307,8 @@ test('C. admin-rescue：grind-target 只看自己那筆指令（沒有 farm.pend
   }
 });
 
-test('D. dashboard.mjs 行數不比 main（0fff1438b：12565）多', () => {
-  assert.ok(source.split('\n').length - 1 <= 12565, `lines=${source.split('\n').length - 1}`);
+test('D. dashboard.mjs 行數不比 main（4a0a48e52：12525）多', () => {
+  assert.ok(source.split('\n').length - 1 <= 12525, `lines=${source.split('\n').length - 1}`);
 });
 
 test('D. 全程沒有 unhandled rejection', async () => {
