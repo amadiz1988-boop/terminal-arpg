@@ -34,8 +34,11 @@ export function nativeSupplyPolicy(config, { healTotal = typeof process !== 'und
     });
   if (new Set(itemRules.map((row) => row.itemId)).size !== itemRules.length)
     throw new Error('SUPPLY_POLICY_UNAVAILABLE');
-  // A 0% / disabled consumable row is still sent, marked `disabled: true` (rows that are on keep their old shape):
-  // Native keeps every consumable on the supply list out of storage and simply does not buy the disabled ones.
+  // A 0% / disabled consumable row is still sent, as a 0 row `{itemId, minAmount:0, maxAmount:0}` (N1 fix4 format):
+  // Native keeps every consumable on the supply list out of storage and never buys / withdraws a 0 row. No row ever
+  // carries a `disabled` key: Native rejects the whole policy (SUPPLY_POLICY_UNAVAILABLE) when it sees one.
+  // The saved amounts are still validated, then dropped for a disabled row. Rows that are on keep their old shape.
+  const healMinimums = [];
   const buyRules = (supply.services?.buy?.rules ?? [])
     .map((row) => {
       const itemId = Number(row.item);
@@ -46,12 +49,13 @@ export function nativeSupplyPolicy(config, { healTotal = typeof process !== 'und
           !Number.isSafeInteger(maxAmount) || maxAmount === 0 || maxAmount < minAmount ||
           maxAmount > 30_000)
         throw new Error('SUPPLY_POLICY_UNAVAILABLE');
-      return { itemId, minAmount, maxAmount, ...(row.disabled === true ? { disabled: true } : {}) };
+      if (row.disabled === true) return { itemId, minAmount: 0, maxAmount: 0 };
+      if (HEAL_TOTAL_ITEMS.has(itemId)) healMinimums.push(minAmount);
+      return { itemId, minAmount, maxAmount };
     });
   if (buyRules.length > 32) throw new Error('SUPPLY_POLICY_UNAVAILABLE');
   if (new Set(buyRules.map((row) => row.itemId)).size !== buyRules.length)
     throw new Error('SUPPLY_POLICY_UNAVAILABLE');
-  const healMinimums = buyRules.filter((row) => !row.disabled && HEAL_TOTAL_ITEMS.has(row.itemId)).map((row) => row.minAmount);
   let weightPolicy = {};
   if (supply.potionWeights !== undefined) {
     if (!weightSupported) throw new Error('SUPPLY_WEIGHT_NATIVE_UNAVAILABLE');
@@ -62,7 +66,7 @@ export function nativeSupplyPolicy(config, { healTotal = typeof process !== 'und
       if (!Number.isSafeInteger(itemId) || itemId < 1 || itemId > 1_000_000 ||
           !Number.isSafeInteger(minAmount) || minAmount < 0 || !Number.isSafeInteger(maxAmount) ||
           maxAmount < Math.max(1, minAmount) || maxAmount > 30_000) throw new Error('SUPPLY_WEIGHT_INVALID');
-      return { itemId, minAmount, maxAmount, ...(row.disabled === true ? { disabled: true } : {}) };
+      return row.disabled === true ? { itemId, minAmount: 0, maxAmount: 0 } : { itemId, minAmount, maxAmount };
     });
     if (withdrawRules.length > 32 || new Set(withdrawRules.map(row => row.itemId)).size !== withdrawRules.length ||
         typeof supply.services.withdraw.enabled !== 'boolean') throw new Error('SUPPLY_WEIGHT_INVALID');
