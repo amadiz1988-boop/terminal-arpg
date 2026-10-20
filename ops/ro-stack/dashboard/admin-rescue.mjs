@@ -191,7 +191,7 @@ export function createAdminRescueTransport(deps) {
       let command = null, operation = null;
       if (input.action === 'stop') {
         command = await farm.operations.cancel(charId, async () => {
-          farm.pending.delete(charId); farm.deferred.delete(charId);
+          farm.deferred.delete(charId);
           await farm.writeMarker(account, { cancelled: true, characterId: charId, createdAt: Date.now() });
           const activationId = farm.operations.activation(charId);
           if (activationId) {
@@ -250,10 +250,6 @@ export function createAdminRescueTransport(deps) {
     const after = await snapshot(charId, { includeConfig: receipt.action === 'supply-rules',
       includeKafra: receipt.action === 'storage-deposit' }), account = accountFor(after);
     const command = receipt.command ? await readCommand(account, charId, receipt.command.commandId) : null;
-    // grind-target continues through coordinator commands (world_map_teleport, farm start) after the first one.
-    const followId = receipt.action === 'grind-target' ? farm.pending.get(charId)?.commandId : null;
-    const follow = followId && followId !== receipt.command?.commandId
-      ? await readCommand(account, charId, followId).catch(() => null) : null;
     const live = after.live, state = after.state;
     const targetRules = typeof state?.targetRules === 'string'
       ? (() => { try { return JSON.parse(state.targetRules); } catch { return null; } })() : state?.targetRules;
@@ -270,7 +266,7 @@ export function createAdminRescueTransport(deps) {
         && isDeepStrictEqual(nativeSupplyPolicy(after.config), receipt.policy)
       : confirmed && kafraReadbackReady(after.kafra, command.receipt, receipt.intent));
     const failed = receipt.phase === 'FAILED' ||
-      [command, follow].some(entry => ['REJECTED', 'FAILED', 'CANCELLED', 'UNCERTAIN'].includes(entry?.status));
+      ['REJECTED', 'FAILED', 'CANCELLED', 'UNCERTAIN'].includes(command?.status);
     const phase = readback ? 'CONFIRMED' : failed ? 'FAILED' : receipt.phase === 'UNKNOWN' ? 'UNKNOWN' : 'PENDING';
     // Polling a pending result must not grow the audit table; record only state changes.
     if (phase !== 'PENDING' && (receipt.lastReadback !== phase || (phase === 'FAILED' && receipt.phase !== 'FAILED'))) {
@@ -278,7 +274,7 @@ export function createAdminRescueTransport(deps) {
         source: input.adminContext.authMethod === 'LOCAL_ADMIN_TOKEN' ? 'LOCAL_DEVELOPER_ACTION' : 'ADMIN_BROWSER',
         requestId, charId, commandId: command?.commandId ?? null, action: actions[receipt.action],
         beforeState: null, afterState: { state, live, backupId: receipt.backupId }, result: phase, timestamp: Date.now() });
-      // FAILED is sticky: persist it so it survives removal of the farm.pending entry.
+      // FAILED is sticky: persist it so a later read keeps it.
       await store.write({ ...receipt, lastReadback: phase, ...(phase === 'FAILED' ? { phase } : {}) }).catch(() => {});
     }
     return { status: 200, body: { ok: Boolean(readback), state: phase, requestId, charId,

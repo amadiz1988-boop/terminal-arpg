@@ -85,7 +85,7 @@ function teleportRig({ ensured }) {
     playerWorldMapAvailability: async () => ({ maps: [{ map: 'prt_fild08', buttonState: 'WORLD_MAP_TELEPORT_COOLDOWN', cost: 500, currentZeny: 100, cooldownSeconds: 30 }], towns: [] }),
     worldMapSelectionRefusal: runInNewContext(section('function worldMapSelectionRefusal(', '\n}\n') + '\n}\nworldMapSelectionRefusal', { HttpError }),
   };
-  return runInNewContext(section('async function queuePlayerWorldMapTeleport(', '\n// G8L-211 W-RELOC') + '\nqueuePlayerWorldMapTeleport', context);
+  return runInNewContext(section('async function queuePlayerWorldMapTeleport(', '\n// ---------------------------------------------------------------------------') + '\nqueuePlayerWorldMapTeleport', context);
 }
 
 test('fix23 m-2：待機＋已寫入供給設定（回傳新物件）後，傳送被拒（冷卻）→ 帶 manualTravelWrote；錯誤本身仍是冷卻', async () => {

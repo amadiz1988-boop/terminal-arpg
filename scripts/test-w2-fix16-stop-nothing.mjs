@@ -72,7 +72,7 @@ function rig({ routeRead = null, reread = null, persisted = null, waitStatus = '
   const markerPath = join(dir, 'relocation-pending.json');
   const spy = { sql: 0, queued: [], waits: 0, reads: 0 };
   const farmOperations = createFarmOperationLifecycle(clock ? { clock } : {});
-  const state = { pendingRelocations: new Map(), relocationRequests: new Set(), deferredFarmResume: new Map(), manualRainbowAdmissions: new Map() };
+  const state = { deferredFarmResume: new Map(), manualRainbowAdmissions: new Map() };
   const idle = IDLE, farming = FARMING;
   const context = {
     HttpError, W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' }, SERVER_AGENT_OWNER: 'SERVER_AGENT',
@@ -339,9 +339,8 @@ test('fix19 不確定：開始的結案等不到（farm_activation_settling）�
 });
 
 // ---- 換地圖／暫緩恢復進行中：原行為（PENDING_FARM_CANCELLED），不是 noop ---------------------------------------------------
+// W1 熱修 v2：網頁不再有 pendingRelocations／relocationRequests（換地圖進行中＝磁碟上的移動意圖檔，見下方 M3）。
 for (const [label, arm] of [
-  ['換地圖進行中（pendingRelocations）', (h) => h.pendingRelocations.set(CHAR, { stage: 'WAIT_FARM' })],
-  ['換地圖受理中（relocationRequests）', (h) => h.relocationRequests.add(CHAR)],
   ['暫緩恢復掛機（deferredFarmResume）', (h) => h.deferredFarmResume.set(CHAR, { targetMap: 'x' })],
 ]) {
   test(`fix19 (2c): ${label}時按停止 → 照常取消，PENDING_FARM_CANCELLED，不得回 noop`, async () => {

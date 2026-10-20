@@ -62,9 +62,10 @@ test('fix22 M-c：來源裡每個有標記的 refused 建構式都被掃到（10
   assert.equal(scanned, marked, `scanner saw ${scanned} of ${marked} marked HttpError constructors`);
 });
 
-test('fix22 M-c：標記是變數（refusal）的建構式也被掃到 — farm_relocation_in_progress、WORLD_MAP_BUSY、agent_position_unavailable', () => {
+test('fix22 M-c：標記是變數（refusal）的建構式也被掃到 — WORLD_MAP_BUSY、agent_position_unavailable（W1 熱修 v2：farm_relocation_in_progress 已拿掉）', () => {
   const codes = refusedCodes().map((entry) => entry.code);
-  for (const code of ['farm_relocation_in_progress', 'WORLD_MAP_BUSY', 'agent_position_unavailable', 'WORLD_MAP_DESTINATION_UNAVAILABLE']) assert.ok(codes.includes(code), code);
+  for (const code of ['WORLD_MAP_BUSY', 'agent_position_unavailable', 'WORLD_MAP_DESTINATION_UNAVAILABLE']) assert.ok(codes.includes(code), code);
+  assert.equal(codes.includes('farm_relocation_in_progress'), false, 'W1 熱修 v2：網頁不再有「傳送中」守門');
 });
 
 test('fix22 M-c：claimManualRefusal 事後補標的整類（世界地圖手動傳送路徑上的 4xx）被掃到 — 補給落點碼、待機落後碼', () => {
@@ -139,7 +140,7 @@ test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳�
     const mutants = {
       '標 refused 但訊息是變數 refusal 的新碼': ['DASH', /(throw new HttpError\(409, 'WORLD_MAP_BUSY', 0, '', refusal\);)/, "$1\n    if (mode === 'X') throw new HttpError(409, 'FIX22_NEW_CODE_A', 0, '', refusal);"],
       '手動傳送路徑上沒標記的新 4xx（由 claimManualRefusal 補標）': ['DASH', /(    if \(!currentMap\) throw new HttpError\(503, 'agent_position_unavailable', 0, '', refusal\);)/, "$1\n    if (mode === 'Y') throw new HttpError(409, 'FIX22_NEW_CODE_B');"],
-      '直接標 refused 的新碼': ['DASH', /(throw new HttpError\(409, 'WORLD_MAP_BUSY', 0, '', 'refused'\);)/, "$1\n  throw new HttpError(409, 'FIX22_NEW_CODE_C', 0, '', 'refused');"],
+      '直接標 refused 的新碼': ['DASH', /(throw new HttpError\(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 0, '', 'refused'\);)/, "$1\n  throw new HttpError(409, 'FIX22_NEW_CODE_C', 0, '', 'refused');"],
       'gacha：fail() 的訊息是新的變數來源（review22 G2）': ['GACHA_SRC', /(  if \(!entry\.onHub\) fail\(409, 'GACHA_WORLD_TREE_REQUIRED', 'refused'\);)/, "$1\n  if (entry.y) fail(409, entry.y || 'FIX23_GACHA_DYNAMIC', 'refused');"],
       'gacha：fail() 新的字面碼（review22 G1）': ['GACHA_SRC', /(  if \(!entry\.onHub\) fail\(409, 'GACHA_WORLD_TREE_REQUIRED', 'refused'\);)/, "$1\n  if (entry.y) fail(409, 'FIX23_GACHA_LITERAL', 'refused');"],
       'item-action-admission：屬性標記的新碼（review22 I1）': ['ITEM_ACTION_SRC', /(      const full = new HttpError\(503, 'ITEM_ACTION_ADMISSION_CAPACITY', 0, 'ITEM_ACTION_ADMISSION_CAPACITY'\);)/, "      const other = new HttpError(409, 'FIX23_ITEM_ASSIGN', 0, '');\n      other.admission = 'refused';\n$1"],

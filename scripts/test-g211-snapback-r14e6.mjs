@@ -148,8 +148,9 @@ for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carri
   const queue = automation({SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: {START_FARM: 'start_farm', STOP_FARM: 'stop_farm'},
     farmOperations: {owns: () => !pending, cancel: async (_id, run) => run(), activation: () => null,
       startSnapshot: () => ({commandId: null, unsettled: false}), settledBefore: () => false},
-    pendingRelocations: new Map(pending ? [[7, {}]] : []), relocationRequests: new Map(), deferredFarmResume: new Map(),
-    readPersistedRelocation: async () => null, writeJsonAtomic: async () => {}, persistedRelocationPath: () => 'fixture',
+    // W1 hotfix v2: the Web keeps no in-memory relocation; a pending trip is the durable intent record the stop still reads
+    deferredFarmResume: new Map(),
+    readPersistedRelocation: async () => pending ? {targetMap: 'pay_fild04'} : null, writeJsonAtomic: async () => {}, persistedRelocationPath: () => 'fixture',
     readCharacterControllerStatus: async () => controller, getOwnershipStatus: async () => idle,
     queueOwnershipCommand: async () => command, buildW1CommandPayload: () => ({}), HttpError: Error});
   const stopped = await queue({accountId: 1, characterId: 7}, {...controller, actions: {stopFarm: true}}, {action: 'stop'});

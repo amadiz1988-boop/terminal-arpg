@@ -84,7 +84,7 @@ function page() {
   };
   return h;
 }
-const text = code => STANDBY_REASON_TEXT[code];
+const text = code => page().c.StateDelta.knownReasonText(code); // the single plain-text table (standby reasons + teleport refusals)
 
 test('smoke ①：開頁（full 帶 standbyReason）就顯示目前待機原因；舊 Native 沒欄位＝不顯示', () => {
   const h = page();

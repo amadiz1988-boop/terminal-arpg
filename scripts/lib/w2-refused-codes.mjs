@@ -61,7 +61,7 @@ export function functionSource(name, source = dashboardSource) {
 export const MANUAL_PATH_FUNCTIONS = [
   'queueManualRainbowIntent', 'queueManualRainbowIntentOnce', 'queueManualRainbowIntentPrepared', 'manualTravelReadRefusal',
   'worldMapSelectionRefusal', 'queuePlayerWorldMapTeleport', 'teleportStepCommand', 'manualStopRefusalCode',
-  'releaseSettledTownPending', 'ensureIdleFarmSupplyPolicy', 'readFarmMapSupplyPreflight', 'farmSelectionActivation',
+  'queuePreservedHubReturn', 'ensureIdleFarmSupplyPolicy', 'readFarmMapSupplyPreflight', 'farmSelectionActivation',
   'playerWorldMapAvailability', 'writePersistedRelocation', 'queueArrivedFarmActivation', 'queueOwnershipCommand',
   'readCharacterControllerStatus', 'readGrindTarget', 'loadNativeSupplyPolicy', 'nativeSupplyServicePlan', 'buildCanonicalFarmRules',
 ];
@@ -213,7 +213,6 @@ export function dynamicCodes() {
   const canary = read('ops/ro-stack/persistent-agent/web-canary.mjs');
   const startBlockers = [...canary.matchAll(/blockers\.startFarm = '([A-Za-z_]+)'/g)].map((m) => m[1]);
   const merchant = [...dashboardSource.matchAll(/unavailable\('([A-Z_]+)'\)/g)].map((m) => m[1]);
-  const relocation = [...dashboardSource.matchAll(/new HttpError\(409, '(farm_relocation_in_progress)', 0, '', refusal\)/g)].map((m) => m[1]);
   // settleStop / findDurable: manualStopRefusalCode()'s own list plus its fallback, read from the function
   const stop = functionSource('manualStopRefusalCode');
   const stopReasons = [...[...stop.matchAll(/const known = \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1])),
@@ -225,7 +224,7 @@ export function dynamicCodes() {
   const rolloutReasons = [...read('ops/ro-stack/persistent-agent/rollout-gate.mjs').matchAll(/reason: '([a-z_]+)'/g)].map((m) => m[1]);
   // gacha: the entry's reason is every GACHA_ literal readGachaEntry() returns; the Native quote's reasons are NATIVE_GACHA_REASONS
   const gachaEntryReasons = [...functionSource('readGachaEntry', read('ops/ro-stack/gacha-media.mjs').replace(/^export /gm, '')).matchAll(/'(GACHA_[A-Z_]+)'/g)].map((m) => m[1]);
-  return { startBlockers, merchant, relocation, stopReasons, auction, profileReasons, rolloutReasons, gachaEntryReasons, gachaNativeReasons: [...NATIVE_GACHA_REASONS],
+  return { startBlockers, merchant, stopReasons, auction, profileReasons, rolloutReasons, gachaEntryReasons, gachaNativeReasons: [...NATIVE_GACHA_REASONS],
     // worldMapSelectionRefusal(): the destination button states
     buttonStates: ['WORLD_MAP_TELEPORT_COOLDOWN', 'LEVEL_TOO_LOW', 'INSUFFICIENT_ZENY', 'PLAYER_STATE_UNAVAILABLE', 'ALREADY_ON_TARGET_MAP', 'FARM_MAP_NOT_ELIGIBLE'],
     // refused with the default reason of a blocked start

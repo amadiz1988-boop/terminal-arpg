@@ -71,29 +71,58 @@
     return root.CommandTracking.pastDeadline((timeoutMs, active) => bus.wait(commandId, {...options, timeoutMs, signal: active}),
       {timeoutMs: deadlineMs, onDeadline, isCurrent, signal});
   }
+  // W1 hotfix v2 (DECISIONS 2026-10-21「拿掉網頁的『傳送中』守門，交給 Native」): like the original client, the page keeps only a screen lock
+  // and Native says busy. `press` is the latest press of this page {commandId, charId, locked, standby}: #start/#stop stay locked until
+  // that commandId's first result (pushed row or HTTP refusal) or its deadline (結果確認中; the observer keeps listening). Its refusal is
+  // held on #automationNotice while the character stays in standby (smoke 150128: a stream event used to wipe it after 9 ms). A result
+  // of an older press, a restored wait (resumed: bfcache) of an older press, and a result after the character left standby since the
+  // press draw and hold nothing. `standby` counts the changes between standby and away (running / task / offline) the redraws saw.
+  let press = null, held = null, standby = 0, away = null;
+  function pressLocked(state) { return press?.locked === true && Number(state?.character?.charId) === press.charId; }
+  function heldPressNotice(state, leaving) {
+    const now = Boolean(leaving || state?.running);
+    if (away !== null && now !== away) standby += 1;
+    away = now;
+    if (now || (held && Number(state?.character?.charId) !== held.charId)) held = null;
+    return held?.text;
+  }
   // Follow only the original command bus entry; a result may precede its POST response. C4: the pushed row carries no
   // controller; the pushed live fields settle the controls. UNCERTAIN stops waiting but keeps an observer for a later result.
-  async function settleAutomationCommand(command, {isCurrent, applyController, sync, query}) {
+  async function settleAutomationCommand(command, {isCurrent, applyController, sync, query, resumed = false}) {
     if (!command?.commandId) return true;
     const bus = root.StateDelta.commands;
-    query('#automationNotice').textContent = '已送出，等待遊戲伺服器確認';
-    const settled = bus.isSettled(command) ? command
-      : await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId, deadlineMs: 60_000, isCurrent,
-        onDeadline: () => { query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); }});
-    if (!isCurrent() || !settled) return false;
+    if (!resumed) { held = null; press = {commandId: command.commandId, charId: Number(command.charId), locked: true, standby}; }
+    const own = press?.commandId === command.commandId ? press : null;
+    const latest = () => own !== null && press === own && standby === own.standby;
+    const unlock = () => { if (own) own.locked = false; };
+    if (latest()) query('#automationNotice').textContent = '已送出，等待遊戲伺服器確認';
+    let settled;
+    try {
+      settled = bus.isSettled(command) ? command
+        : await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId, deadlineMs: 60_000, isCurrent,
+          onDeadline: () => { unlock(); if (!latest()) return; query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); }});
+    } finally { unlock(); }
+    // unlocked: redraw the controls, but a press that is no longer current or no longer the latest draws nothing else
+    if (!isCurrent() || !settled || !latest()) { sync(); return false; }
     applyController(settled?.controller);
     sync();
     const outcome = bus.outcome(settled);
     if (outcome === 'UNCERTAIN') {
       void followResult(command.commandId, {deadlineMs: null, charId: command.charId, isCurrent}).then(final => {
-        if (!final || !isCurrent()) return;
+        if (!final || !isCurrent() || !latest()) return;
         sync(); const later = bus.outcome(final);
-        query('#automationNotice').textContent = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令' : COMMAND_OUTCOME_TEXT[later] ?? automationReasonText(final.reasonCode ?? final.status);
+        const text = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令' : COMMAND_OUTCOME_TEXT[later] ?? automationReasonText(final.reasonCode ?? final.status);
+        if (later === 'REJECTED') held = {charId: own.charId, text}; // a refusal after UNCERTAIN is a refusal too
+        query('#automationNotice').textContent = text;
       });
       throw Object.assign(new Error(COMMAND_OUTCOME_TEXT.UNCERTAIN), {status: 409});
     }
     if (outcome === 'UNKNOWN_CLOSED') throw Object.assign(new Error(COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED), {status: 409});
-    if (outcome !== 'CONFIRMED') throw Object.assign(new Error(automationReasonText(settled.reasonCode || settled.status)), {status: 409, reasonCode: settled.reasonCode || settled.status});
+    if (outcome !== 'CONFIRMED') {
+      const text = automationReasonText(settled.reasonCode || settled.status);
+      held = {charId: own.charId, text}; // a refusal is a result: it stays while the character is still in standby
+      throw Object.assign(new Error(text), {status: 409, reasonCode: settled.reasonCode || settled.status});
+    }
     query('#automationNotice').textContent = '遊戲伺服器已確認掛機指令';
     return true;
   }
@@ -150,5 +179,5 @@
     const code = String(command?.reasonCode ?? '').trim();
     return Object.hasOwn(ITEM_REASON_TEXT, code) ? ITEM_REASON_TEXT[code] : knownReasonText(code) ?? serverReasonText(command) ?? '伺服器拒絕了這次道具操作';
   }
-  Object.assign(root.StateDelta, { createCommandReplay, followResult, settleAutomationCommand, raceItemCommand, itemRefusalText, serverReasonText });
+  Object.assign(root.StateDelta, { pressLocked, heldPressNotice, createCommandReplay, followResult, settleAutomationCommand, raceItemCommand, itemRefusalText, serverReasonText });
 })(globalThis);
