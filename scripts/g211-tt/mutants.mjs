@@ -27,11 +27,11 @@ function run(cwd, env, label) {
 const only = arg('--only');
 const results = [];
 for (const [id, what] of Object.entries(FRAMEWORK_MUTANTS)) {
-  if (only && only !== id) continue;
+  if (only && only !== id) continue; // --only P = the product mutants only
   results.push({ id, what, ...run(root, { G211_TT_MUTANT: id }, id) });
 }
 
-if (arg('--product') && !only) {
+if (arg('--product') && (!only || only === 'P')) {
   const dir = arg('--product');
   const file = join(dir, 'ops/ro-stack/command-table.mjs');
   const original = readFileSync(file, 'utf8');

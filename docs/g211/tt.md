@@ -136,3 +136,19 @@ W-GATE 通用閘門、`ReasonText` 單一白話函式（W-RESULT）、任何畫�
 
 ## 多動作路由的 F 編號
 flow-registry 對一條路由只放一個 F（「主要那個」，flow-registry.md）。指令表是逐動作 F 的真相：列的 `flow` 是這個動作自己的 F；它與登記表那條路由的 F 不同時，列用 `registryFlow` 寫出登記表放的是哪一個（例：`item.equip` F031 → `registryFlow:'F030'`；服務類 14 列 → `'F105'`）。`ROW_FLOW:` 兩邊對（字面與正規式列都比），`ROW_FLOW_UNKNOWN:` 擋不存在的 F，`ROW_REGISTRYFLOW_STRAY:` 擋多餘的 `registryFlow`。
+
+## 原廠對照（★原廠優先；對照 clif_parse／packet_db）
+原廠基準：rAthena 伺服器本體（Native）的封包分派表。出處取自本機 Native 快照 `E:\codex-task-data\astra-poll500-run\native-main\src\map\`（行號可能與 2ffb71b 差幾十行，審查稿 AUDIT 引的是 2ffb71b 的行號；函式名一致）。
+
+| 項目 | 原廠怎麼做（出處） | 本專案指令表怎麼對應／為什麼不能完全照做 | 為什麼這樣是唯一解 |
+|---|---|---|---|
+| 單一登記表 | 每個封包一列：`parseable_packet(cmd, length, func, 欄位偏移…)`（`clif_packetdb.hpp:7-8`，例 `:24` 的 `0x0072 → clif_parse_WantToConnection`）；收進 `packet_db[cmd]`（`packetdb_addpacket`）。新增功能＝表上加一列 | **照做**：`COMMAND_TABLE` 一列＝一個玩家動作（路徑＋`match` 判別＝封包號；`native`＝處理函式；`cells`＝回包要改的格子）。`commandRoutes`／`ownershipActions` 都從它算（Q1），不另存第二份 | — |
+| 沒登記就拒絕 | `clif_parse` 查 `packet_db[cmd].len==0` → 警告並斷線（`clif.cpp:25789` “Received unsupported packet … disconnecting”） | 本專案是 HTTP 路由：沒辦法在執行期對「沒登記的路徑」斷線（路由是程式分支，不是封包號）。改成**建置期擋**：程式裡出現玩家指令路由但表上沒有列＝`ROW_MISSING:` 紅；表有列程式沒路由＝`ROW_ORPHAN:` | 網頁客戶端＋HTTP：路徑集合在程式裡，只能用 CI 對照 |
+| 先檢查再執行 | 長度不夠或格式不對在進處理函式前就丟（`clif.cpp:25833-25840`）；沒登入／不在地圖上的封包不進函式（`:25848-25859`）；忙碌時處理函式內 `clif_msg(MSI_BUSY)` 直接拒絕（`clif.cpp:12098`，`clif_parse_UseItem`） | 對應 A1（受理前拒絕 0 SQL）、A2（1 句寫入、不讀世界、不等 Native）與 `entry.gate`（W-GATE 通用閘門，目前全是 `legacy`＝`not-gated`） | 一樣的順序，只是檢查器在 CI、閘門在 W-GATE |
+| 一個請求一個結果封包 | 成功失敗同一包：`clif_useitemack(sd, index, amount, ok)`（`clif.cpp:4475`），失敗也補一個空 ack 免得客戶端卡住（`:12114`） | 本專案 HTTP 回 202（受理）＋之後由 Native 推 `t=command` 結果框（帶 commandId、原因碼、新值）；A3 檢查結果框的位元組、格子、白話、重複 | 瀏覽器⇄轉接站⇄Native 是三段非同步、多分頁、可重啟，所以請求端只能受理；結果框＝原廠的 ack 封包，不是第二套 |
+| 過場（讀取畫面）何時開始 | 伺服器送出換圖封包 `clif_changemap`（`clif.cpp:2157`）時客戶端才進讀取畫面，不是按鍵或封包 ACK 時 | **照做**（中控裁定 2）：`film:'travel'` 的列，過場只認 Native 推來、`command.stage==='travel'` 的那一個結果框；202、`route`、狀態、phase 都不是信號（A3e） | 伺服器代管掛機：按「去掛機」不一定立刻換圖（可能先等冷卻、先補給、同圖直接開始），所以信號只能是 Native 說「現在要走」那一個框 |
+| 一個動作一個封包號 | 每個動作各有封包號與處理函式 | 通用 ownership 路由是一個 URL、`action` 在 body：多列共用一條路由，登記表（#260）對一條路由只放一個 F（「主要那個」）。逐動作的 F 由指令表負責：列的 `flow`＝動作自己的 F，`registryFlow`＝登記表放的那個，兩邊都檢查 | 網頁客戶端用同一條 URL 送多種動作（W-GATE 之前沒辦法拆路由）；拆路由是 W-GATE 的事，不是 TT 的事 |
+| 過渡狀態與期限 | 原廠沒有（沒有「舊做法」並存） | `legacy` 列＋每個理由各有期限（負責拿掉它的包）＋棘輪（只減不增、期限只能提前、延期一次且要決定卡） | 分段上線（web→both→native，D12/D13）讓新舊並存；期限不跟負責包綁就會有必定到期的死結（稽核 Top10 #1） |
+| 表的測試 | 原廠沒有自動化的「每封包一列」契約測試，靠客戶端與人工 | 指令表每列自動跑 A/B/C 檢查；框架自己有壞樣本與變異測試 | 瀏覽器、轉接站、Native 各自出版會漂移（14 份白話表、3 份未定清單）；原廠是單一客戶端＋單一伺服器同版 |
+
+沒有「為了排程或方便」的偏離。
