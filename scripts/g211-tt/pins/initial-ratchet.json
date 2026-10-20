@@ -147,7 +147,6 @@
    "until": "2026-11-17",
    "legacy": [
     "waits-native",
-    "reads-world",
     "not-gated",
     "no-native-result"
    ],

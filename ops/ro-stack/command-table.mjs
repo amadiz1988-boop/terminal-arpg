@@ -80,7 +80,7 @@ export const COMMAND_TABLE = Object.freeze([
   row('stat.allocate', 'POST', '/api/status-point', null, 'native', 'allocate_stat_point', 'F040', 'J1', '11-17', [W, R, G, N], { cells: ['stat', 'statusPoint'] }),
   row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '11-17', [R, G, N], { cells: ['skillPoints', 'skills'] }),
   row('skill.automation', 'POST', '/api/skill-automation', null, 'web', null, 'F052', 'W2-F', '11-06', [R, G]),
-  row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '11-17', [W, R, G, N], { cells: ['supplyRules', 'supplyForm'] }),
+  row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '11-17', [W, G, N], { cells: ['supplyRules', 'supplyForm'] }),
   row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'prepare_farm_switch', 'F102', 'W-HUNT', '11-06', [W, R, G, N, S], { ...HUNT, stopFarm: true, cells: ['grind'] }),
   row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '11-06', [W, R, G, N, S], { ...HUNT, stopFarm: true, cells: ['location', 'minimap'] }),
   row('savepoint.set', 'POST', '/api/saved-town', null, 'native', 'set_saved_town', 'F106', 'RETIRE', '11-03', [R, G, N], RETIRE),
