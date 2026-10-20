@@ -1,3 +1,7 @@
+## 2026-10-20 17:57:29 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #260 @ 6f50d94eb8394ce5d1cecc15ba43f8a1df6bd583
+
+P-GUARD 連線登記表與守門（GUARD＋）：merge main＋補登記（UNTRIAGED 313→0、補 81 刪 35）、4 條規則移交 TT。窄審 PASS（0/0/5）；localci 全綠、變異 9/9；守門不依賴 GitHub Actions。工具／CI，不上正式機。
+
 ## 2026-10-20 15:59 (UTC+8) G8L-211 DEPLOY RESULT 正式機 D3 Native PASS
 
 部署 ID G8L211-native-2ffb71b-20261020-1519。map-server.exe 換成 Native main 2ffb71b6（SHA256 1944aa48…9140，#88＋#89）、conf/persistent_agent_commands.json 換成 76b4cf5（CRLF，備份 3ccd37e）；char、login 不變。restart-map PASS：map PID 1580→33964，離線 8.63 s，item_db 29419＝29419。gate：SVN git_2ffb71b6…_dirty0、NPC 20201／Warps 422、contract 66 actions、COMMAND_SEQ_UNAVAILABLE 1 行、BOOT_COMMANDS_CLOSED 0／0（換前 ACCEPTED 2 皆 claim_agent，不在結案範圍）、FAULT 變數 0、QUARANTINED 0。真 Native 重連：頁面不關，ready 後 9.0 s 回到 full、鎖畫面 0；強制重連 75 ms。measure 換後 10/10×2，伺服器→畫面 p95 66.5／26.5 ms，指令→畫面 p95 從約 600 ms 降到 81.5／59.5 ms。smoke（150111）：轉蛋 3/3 可用、配點連點 10 次 0 過期值、彩虹橋 OK、取消補給 phase 1.0 s 到畫面、SAFETY_MISS 0。10 分鐘觀察 map log／Dashboard err 0 新例外。沒有回退。待中控知情：回世界樹／彩虹橋的指令結果推送換前換後都沒推（既有，非 D3 退步）；轉蛋第 1 次「暫時無法使用」約 10 s。QUIET-WINDOW 未刪（中控做）。
