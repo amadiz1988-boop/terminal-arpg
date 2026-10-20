@@ -20,8 +20,7 @@ const MUTANTS = [
   ['kafra: stripped receipt compares the two slots', 'kafra-contract.mjs', KAFRA, "if (arrays.length === 0) return r;", "if (arrays.length === 0) return null;"],
   ['followCommand uses the POST response (C12)', 'command-wait.mjs', [...KAFRA, ...CONSUMER], 'let row = first?.commandId === commandId ? first : await read(), late = false;', 'let row = await read(), late = false;'],
   ['bus B6 rank', 'state-delta.js', BUS, '        if (prior && rankOf(command) < rankOf(prior)) return false;\n', ''],
-  ['bus B2 dedupe', 'state-delta.js', BUS, "        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null) &&
-          (rankOf(command) === 2 || (prior.stage ?? null) === (command.stage ?? null))) {", '        if (false) {'],
+  ['bus B2 dedupe', 'state-delta.js', BUS, "        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null) &&\n          (rankOf(command) === 2 || (prior.stage ?? null) === (command.stage ?? null))) {", '        if (false) {'],
   ['bus B3 pending keeps UNCERTAIN', 'state-delta.js', BUS, '.filter(([id]) => !isTerminal(seen.get(id)?.command))', '.filter(([id]) => !isSettled(seen.get(id)?.command))'],
   ['waitJoin re-evaluates on live updates', 'state-delta.js', [...BUS, ...HUB], 'live.set(cid, next); evaluate((join) => join.charId === cid);', 'live.set(cid, next);'],
   ['C8 cr:1 replays', 'state-delta-commands.js', BUS, '        if (data?.cr === 1) return replay();\n', ''],
