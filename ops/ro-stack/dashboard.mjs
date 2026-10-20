@@ -392,6 +392,8 @@ const isolatedLatencyTrace =
 // Enable only after the matching native command is deployed and accepted.
 const nativeSupplyPolicyCommandEnabled = process.env.PA_NATIVE_SUPPLY_POLICY_ENABLED === '1';
 // G8L-211 W-NEXTDEST: off until Native N-NEXTDEST (PR #90) is deployed; an older Native refuses intentVersion at intake (invalid_payload, nothing changed).
+// Off = the main behaviour for every press (review M1): the supply-stopping loop keeps its I-59 wait. removeBy 2026-11-15 (DECISIONS 2026-10-20): this switch,
+// the I-59 wait below and the legacy path they guard leave together (the dated test in test-w-nextdest-admission.mjs turns red after that day).
 const nativeNextDestEnabled = process.env.PA_NATIVE_NEXT_DEST_ENABLED === '1';
 const runtimeMode = normalizeRuntimeMode(process.env.RO_RUNTIME_MODE);
 const isolatedTestMode = isIsolatedTestMode(runtimeMode);
@@ -3553,8 +3555,20 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
       let live = await readPersistentAgentLiveStatusRow(charId);
       farmOperations.assertCurrent();
-      // G8L-211 W-NEXTDEST: no second wait for a state row that moved on by itself after the stop. A supply is no longer stopped by this loop (the press is
-      // one Native-decided command, admitNativeDecidedTravel); a live row that trails the state row is unknown below and ends as stopped_only.
+      // W2 fix26 (整合預演 r5 M-A, DECISIONS 2026-10-19「整合預演 r5 的兩個 major」①): after a CONFIRMED stop the stop receipt is the authority that the
+      // farm stopped. Native then moves the state row on by itself (cancelling a supply: r5 N3 state 1085 -> 1087), so "the rows equal the stop's result
+      // revision" can never be required. What is needed is a live row at the state row's OWN revision (phase, hp, position): when it trails, wait once for the
+      // live push of that revision (event-driven, ≤3 s, the same helper) and read the live row once more; the teleport then rechecks that revision in Native.
+      // G8L-211 W-NEXTDEST: I-59 (dated exception, removeBy 2026-11-15). With the switch ON a supply is not stopped by this loop (a press during a supply is one
+      // Native-decided command, admitNativeDecidedTravel), so the wait has no job and a live row that trails the state row is unknown below and ends as
+      // stopped_only. With the switch OFF the loop still stops a supply, so the wait stays and the press is exactly main's (no stop-without-teleport).
+      if (confirmedRevision !== null && Number.isSafeInteger(current.revision) && current.revision > confirmedRevision &&
+          !(Number(live?.revision) >= current.revision) && !nativeNextDestEnabled) {
+        await awaitLiveRevision(charId, current.revision);
+        farmOperations.assertCurrent();
+        live = await readPersistentAgentLiveStatusRow(charId);
+        farmOperations.assertCurrent();
+      }
       // W2 fix21 (整合預演 r4 M2): the state row is the authority. Native writes the live row every 500 ms, so right after a change it
       // trails by 1~3 revisions (r4: state 340 / live 337) and "both rows equal" failed exactly then. The live row is read for two fields
       // only, hp and runtimePhase (the state row has neither), and they count only when it IS this state revision; otherwise they are
