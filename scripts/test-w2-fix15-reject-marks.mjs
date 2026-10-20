@@ -44,7 +44,7 @@ function edge() {
   context.withAdmission = mark.withAdmission; context.admissionVerdict = mark.admissionVerdict;
   const json = runInNewContext(section('function json(response, status, body', '\nfunction requestOrigin(') + '\njson', context);
   context.json = json;
-  const failed = runInNewContext('(async (response, error) => {' + section('  } catch (error) {\n    response.admissionVerdict = admissionVerdict(error);', '\n}\n\nconst dashboardServer')
+  const failed = runInNewContext('(async (response, error) => {' + section('  } catch (error) {\n    response.admissionVerdict = admissionVerdict(error);', '\n  });\n}\n\nconst dashboardServer')
     .replace('  } catch (error) {\n', '').replace(/\n  \}$/, '') + '\n})', context);
   const response = () => ({ playerCommandRoute: true, writeHead(status) { this.status = status; }, end(payload) { this.payload = JSON.parse(payload); } });
   return {
