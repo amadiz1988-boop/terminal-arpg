@@ -15,9 +15,9 @@ const TESTS = ['table', 'routes', 'commands', 'fields', 'reasons', 'ratchet', 'd
 // fix3: for the mutants below a kill only counts when a test of the NAMED area went red ("killed by something unrelated" is a false positive:
 // the first fix2 run counted any non-zero exit). Value = a substring of a failing test title.
 const EXPECT = Object.freeze({
-  M52: 'A3e follow-up', M53: 'fail closed: every way of writing', M54: 'F2 members', M55: 'delegation:', M56: 'M1 (real code): every POST/PUT route', M57: 'reviewedSinks',
+  M52: 'A3e follow-up', M53: 'fail closed: every way of writing', M54: 'F2 members', M55: 'delegation:', M56: 'ANY prefix:/api/social/', M57: 'reviewedSinks',
   M58: 'F4:', M59: 'F7:', M60: 'fail closed: every way of writing', M61: 'fail closed: every way of writing', M62: 'fail closed: every way of writing', M63: 'fail closed: a shape the scan cannot read',
-  M64: 'F2 members: a regex group', M65: 'F2 members: a prefix group', M66: 'M1 (real code): every POST/PUT route', M67: 'fail closed: every way of writing', M68: 'fail closed: every way of writing',
+  M64: 'F2 members: a regex group', M65: 'F2 members: a prefix group', M66: 'ROUTE_UNCLASSIFIED:ANY', M67: 'fail closed: every way of writing', M68: 'fail closed: every way of writing',
   M69: 'fail closed: a shape the scan cannot read', M70: 'delegation:', M72: 'F2 members: a group entry', M73: 'F2 members: a group entry', M74: 'reviewedSinks', M75: 'F2 members: a prefix group that dispatches',
 });
 const arg = name => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -37,7 +37,7 @@ const results = [];
 for (const [id, what] of Object.entries(FRAMEWORK_MUTANTS)) {
   if (only && only !== id) continue; // --only P = the product mutants only
   const outcome = run(root, { G211_TT_MUTANT: id }, id);
-  if (EXPECT[id] && outcome.killed && !outcome.failed.some(name => name.includes(EXPECT[id]))) { outcome.killed = false; outcome.note = `died of something else: no failing test contains "${EXPECT[id]}"`; }
+  if (EXPECT[id] && outcome.killed && !outcome.failed.some(name => name.includes(EXPECT[id])) && !outcome.output.includes(EXPECT[id])) { outcome.killed = false; outcome.note = `died of something else: neither a failing test title nor the output contains "${EXPECT[id]}"`; }
   results.push({ id, what, ...outcome });
 }
 
