@@ -1,3 +1,9 @@
+## 2026-10-21 03:01:09 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #297 @ 818217f35300cddec1ddf4b5ed4691ccc8aa2d61
+
+TT-W：表驅動測試框架——command-table 成為 commandRoutes／ownershipActions 唯一來源（Set 逐字相同）、三表釘選、legacy 理由制棘輪、過場只認 stage:travel；路由掃描只當提醒，真正保證交 W-GATE。審查 4 輪（Opus＋sol），變異 108 全殺。
+
+本機 CI（乾淨 worktree：origin/main 0fff1438 + 鎖定 head 合併結果）：綠，764 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr297-818217f-20261021-030111
+
 ## 2026-10-21 02:19:16 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #91 MERGED → 737b61d48cca966e8892e3e1eef7962480865118
 
 head 45779b415254666084fe25fd10fdc1d892f33876（--match-head-commit）。
