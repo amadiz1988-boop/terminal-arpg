@@ -74,9 +74,9 @@ jobs:
           --test-skip-pattern="PowerShell stderr isolation"
           ops/ro-stack/tests/test-krm*.mjs
 
-      - name: Fetch origin/main (TT ratchet compares the table with it)
+      - name: Fetch origin/main for the P-GUARD pins (KNOWN_GAPS / rules / runtime only tighten)
         if: steps.classify.outputs.mode != 'docs'
-        run: git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+        run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
 
       - name: Active notify stream and state-polling guard (offline)
         if: steps.classify.outputs.mode != 'docs'
