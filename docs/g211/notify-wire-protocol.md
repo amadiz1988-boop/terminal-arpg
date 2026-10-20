@@ -12,7 +12,9 @@ interface (`start/stop/subscribe/unsubscribe/requestSnapshot/onEvent/onState/onT
   web nodes at once, one TCP connection each; the single-connection rule below spans them.
 - Opened lazily on the first subscription (a character with a live SSE viewer) and only when the rollout flag
   `delta` is on. Closed when the last subscription goes. Reconnect: exponential backoff 500 ms → 30 s with
-  jitter (half to full of the ceiling); first connect sends `SUB`; after a confirmed full/gone, reconnect sends `RESUME <cid> <token> <seq>` for every
+  jitter (half to full of the ceiling), forgotten (back to 500 ms) only when the connection that ended had stayed up for
+  `stableMs` = 10 s (judged when it ends, no timer; G8L-211 P0 F166), so a hub that accepts and drops the node again is not retried at the
+  first step forever; the re-SUBs of a (re)connect go out through a window ("SUB window" below); first connect sends `SUB`; after a confirmed full/gone, reconnect sends `RESUME <cid> <token> <seq>` for every
   character it still holds (see "One active web connection per character").
 - UTF-8, one message per line, terminator `\n` (`\r\n` tolerated by the client). Max line 64 KiB.
 
@@ -32,7 +34,7 @@ subscription. Unknown lines are ignored by the hub. Subscribing to a non-residen
 
 ## Hub → client
 
-Plain JSON lines carry full/delta/gone events (DESIGN TCP contract). `TAKEN <cid> <token>` is the takeover notice, `REJECT <cid> <token>` reports admission capacity and `PONG` answers PING. The old PA_EVT_V1 prefix is accepted for compatibility only. REJECT is sent to the browser and retried as SUB after 5 s while the viewer remains; it never establishes RESUME.
+Plain JSON lines carry full/delta/gone events (DESIGN TCP contract). `TAKEN <cid> <token>` is the takeover notice, `REJECT <cid> <token>` reports admission capacity and `PONG` answers PING. The old PA_EVT_V1 prefix is accepted for compatibility only. REJECT makes the relay forget the character and tell the browser once (`reject` frame with `retryMs` 5000..10000, jittered); the relay does not retry, the broker ends that stream and the page reconnects through its gated backoff (retryMs is the floor). It never establishes RESUME.
 
 ```
 {"v":1,"t":"delta","cid":150119,"aid":2000102,"epoch":"8f3c","seq":1201,"ts":1792068036976,"u":"imm","r":"SUPPLY_MODE_ENTER","f":{"phase":"SUPPLY","cycles":{"supply":8}}}
@@ -187,6 +189,19 @@ has one byte cap, `maximumViewerBufferBytes` = 512 KiB of unsent bytes (`respons
   `STATE_SSE_OVER_LIMIT cid=<cid> pending=<bytes> frame=<bytes>`). The page's gated reconnect (dashboard/state-delta.js: backoff
   that a full no longer resets, at most 6 drops per unstable period, then the login page like the 30 s rule) gets one snapshot:
   a replay when the relay ring still covers its Last-Event-ID, else the connect full.
+### REJECT and SUB window (G8L-211 P0 W-P0b, F167 / F166)
+
+- `REJECT <cid> <token>` (Native's owner table is full): `PaNotifyRelay.handleReject` deletes the channel, `transport.drop(cid)`
+  (no UNSUB: the hub never took the SUB), and emits `released` then `reject {cid, token, retryMs}`. No timer, no second SUB.
+  The broker writes `event: reject` (`data.retryMs`) and closes that viewer (what an HTTP 503 + Retry-After would do; the SSE
+  already answered 200). The page (app.js, service-push.mjs) closes its stream and reconnects with `retryMs` as the floor of
+  createResubscriber; it counts as a drop (30 s rule, at most 6 drops per unstable period).
+- SUB window: after a TCP (re)connect the relay queues every held character and has at most `subWindow` = 256 SUB lines sent but not
+  answered. Any frame (full / delta / gone ...) or control line (REJECT / TAKEN) of a character releases its slot and sends the next
+  queued one; there is no timer. A SUB made by a viewer while connected is sent at once and counts in the window. The existing 5 s
+  PING ticker frees a slot whose SUB nobody answered for `silenceMs` (15 s), counted in `transport.metrics.subTimeouts` (normally 0).
+  Transitional: once Native asks every exit for room (N-P0a) a one-shot SUB burst can no longer overflow and the window can go.
+
 The relay station retries nothing and re-sends nothing itself (no drain full, no backoff timer, no `cr`/`gl` marks). The largest
 connect burst (200 gear slots full + 64-delta ring + combat base and replay + item facts, about 192 KB) is kept below half the cap
 (scripts/test-g211-viewer-limit.mjs T-X01-3), so one burst cannot start a close / reconnect loop. Worst case memory: 512 KiB per

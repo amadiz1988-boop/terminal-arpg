@@ -121,16 +121,20 @@ test('A-F7: IDLE full and stop clear a stale supply overlay; neutral IDLE does n
   assert.equal(project({ phase: 'SUPPLY' }, 7, null).running, true);
 });
 
-test('A-F8: REJECT is surfaced and retried as SUB, never establishes RESUME; close cancels retry', () => {
+// G8L-211 P0 W-P0b (F167). Was: 'REJECT is surfaced and retried as SUB ... close cancels retry' (timers[0].ms === 5000, timers[0].fn()
+// re-sent `SUB 7 page.a`, a second REJECT then a broker close cancelled that retry timer). Now: the relay never retries; the reject
+// frame carries retryMs, the broker closes the stream, and nothing is scheduled or re-sent by the relay.
+test('A-F8: REJECT is surfaced once with retryMs, never establishes RESUME; the relay schedules no retry and the stream is closed', () => {
   const { transport, sockets } = transportFixture(); const timers = [];
-  const relay = new PaNotifyRelay({ transport, setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; }, clearTimer: t => { t.cleared = true; } });
+  const relay = new PaNotifyRelay({ transport, random: () => 0, setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; }, clearTimer: t => { t.cleared = true; } });
   const broker = new StateSseBroker({ relay, loadState: async () => ({ status: 200, body: { character: { charId: 7 } } }) }); broker.applySettings({ delta: true });
   try {
     const r = response(); broker.subscribe({ response: r, accountId: 7, characterId: 7, token: 'page.a', optIn: true }); sockets[0].emit('connect');
     sockets[0].emit('data', 'REJECT 7 page.a\n');
-    assert.equal(frames(r, 'reject').length, 1); assert.equal(frames(r, 'full').length, 0); assert.equal(transport.subscriptions.get(7).established, false);
-    assert.equal(timers[0].ms, 5000); timers[0].fn(); assert.equal(sockets[0].writes.at(-1), 'SUB 7 page.a\n');
-    sockets[0].emit('data', 'REJECT 7 page.a\n'); broker.close([...broker.viewers][0]); assert.equal(timers.at(-1).cleared, true);
+    assert.equal(frames(r, 'reject').length, 1); assert.equal(frames(r, 'full').length, 0); assert.equal(frames(r, 'reject')[0].retryMs, 5000);
+    assert.equal(r.writableEnded, true); assert.equal(broker.viewers.size, 0);
+    assert.equal(transport.subscriptions.has(7), false); assert.equal(timers.length, 0);
+    assert.deepEqual(sockets[0].writes, ['SUB 7 page.a\n'], 'one SUB, no retry and no UNSUB');
   } finally { for (const v of [...broker.viewers]) broker.close(v); relay.stop(); }
 });
 
