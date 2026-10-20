@@ -1,5 +1,7 @@
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
 import { ownershipActionsFrom } from './command-table.mjs';
+import { commandGate, commandWriteGrant } from './command-gate.mjs';
+import { enqueueCommand } from './command-queue-writer.mjs';
 import { activeRequestIntent, noteWorldRead, noteWrite } from './command-request-intent.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
@@ -4164,7 +4166,7 @@ async function ownershipCommandReadback(account, charId, command) {
 }
 
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
-  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3)); SELECT ROW_COUNT();`;
+  return enqueueCommand(commandWriteGrant(action), { commandId, charId, action, payload, payloadHash, expectedRevision }, { sql: text => text, escapeSql, escapePayload: isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) });
 }
 async function queueOwnershipCommand(
   account,
@@ -4534,14 +4536,11 @@ async function queueOwnershipCommand(
   }
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
-  // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
   const wasWatching = commandResultPush.has(charId, commandId);
   commandResultPush.register(charId, commandId, action);
-  // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
   let inserted;
   try { inserted = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim() !== '0'; }
   catch (error) { commandResultPush.unregister(charId, commandId); throw error; }
-  // Only the request that stored the row wakes Native; the PK makes that decision race-free.
   if (inserted) {
     stateSseBroker.expectWake(charId, commandId);
     notifyPersistentAgentCommand();
@@ -10422,6 +10421,7 @@ async function readStateSseFingerprints(charIds) {
 }
 
 async function handleDashboardRequest(request, response) {
+  return commandGate.request(request, response, requestBody, json, async () => {
   const requestStarted = performance.now();
   let requestMetricUrl = null;
   response.once('finish', () => {
@@ -10450,7 +10450,6 @@ async function handleDashboardRequest(request, response) {
         !isAdminSurfaceHost(request) && !adminActorFromRequest(request)) {
       return json(response, 403, { error: 'admin_auth_required' });
     }
-    // W2 fix11: from here on a failed command POST says in one field whether it was refused before anything was stored.
     response.playerCommandRoute = isPlayerCommandRoute(url.pathname, request.method);
     if (!url.pathname.startsWith('/api/')) {
       if (await serveFile(url.pathname, response, request)) return;
@@ -10606,7 +10605,7 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/internal/state-sse-stats') {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
-      return json(response, 200, stateSseBroker.stats());
+      return json(response, 200, { ...stateSseBroker.stats(), commandGate: commandGate.stats() });
     }
     if (url.pathname === '/api/internal/health') {
       if (!loopbackRequest(request))
@@ -12498,6 +12497,7 @@ async function handleDashboardRequest(request, response) {
       headers,
     );
   }
+  });
 }
 
 const dashboardServer = createServer((request, response) =>

@@ -3,18 +3,32 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
-import { COMMAND_TABLE, nativeActionsOf } from '../ops/ro-stack/command-table.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { COMMAND_TABLE, nativeActionsOf, ownershipActionsFrom } from '../ops/ro-stack/command-table.mjs';
+import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
+import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import { GACHA_ACTIONS } from '../ops/ro-stack/gacha-transaction.mjs';
 const { createCommandGate, commandWriteGrant, serverCommandGrant, SERVER_SOURCES } = await import(process.env.G211_GATE_MODULE ?? '../ops/ro-stack/command-gate.mjs');
 const { enqueueCommand } = await import(process.env.G211_WRITER_MODULE ?? '../ops/ro-stack/command-queue-writer.mjs');
 import { NON_COMMAND_ROUTES } from '../ops/ro-stack/route-table.mjs';
 
 const gate = () => createCommandGate({ mode: 'enforce' });
-const sample = path => path.replaceAll(':id', '123').replaceAll(':uuid', '123e4567-e89b-42d3-a456-000000000001').replaceAll(':key', 'test-key');
+const sample = path => path.replaceAll(':id', '123').replaceAll(':uuid', '123e4567-e89b-42d3-a456-000000000001').replaceAll(':key', 'test-key').replaceAll(':voice', 'voice-id');
 const row = action => ({ commandId: '123e4567-e89b-42d3-a456-000000000001', charId: 7, action,
   payload: '{}', payloadHash: 'a'.repeat(64), expectedRevision: 1 });
 const sqlRig = () => { const queries = []; return { queries, sql: async (...args) => { queries.push(args); return '1'; } }; };
 const write = (action, db, grant = commandWriteGrant(action)) => enqueueCommand(grant, row(action), { sql: db.sql, escapeSql: String });
 const routes = [...COMMAND_TABLE, ...NON_COMMAND_ROUTES];
+// Collision exceptions come from the data, never from the lookup implementation under test.
+const declared = routes.map(entry => ({ method: entry.method, pattern: new RegExp(entry.pattern ?? '^' + entry.path.split('/').map(part => {
+  if (part === ':id') return '[0-9]+';
+  if (part === ':uuid') return '[0-9a-f-]{36}';
+  if (part === ':key') return '[A-Za-z0-9._:-]{1,96}';
+  return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}).join('/') + '$') }));
+const isDeclared = (method, path) => declared.some(entry => entry.method === method && entry.pattern.test(path));
 const run = (g, method, path, body = {}, handler = () => ({ status: 202 })) => g.dispatch({ method, path, body }, handler);
 
 for (const entry of routes) {
@@ -24,17 +38,17 @@ for (const entry of routes) {
   });
   test(`GATE_404: mutations ${entry.method} ${entry.path} ${entry.id ?? ''}`, async () => {
     const g = gate(), path = sample(entry.path);
-    const variants = [path + '/x', path + '/', path.slice(0, -1) + '~', path.toUpperCase(), path.replace('/api/', '/api/%2F')];
+    const variants = [path + '/x', path + '/', path.slice(0, -1) + '~', '/api/' + path.slice(5).toUpperCase(), path.replace('/api/', '/api/%2F')];
     if (entry.path.includes(':id')) variants.push(path.replace('123', 'not-a-number'));
     for (const changed of variants) {
-      if (g.lookup(entry.method, changed).kind !== 'unknown') continue;
+      if (isDeclared(entry.method, changed)) continue;
       let calls = 0;
       const result = await run(g, entry.method, changed, {}, () => { calls++; });
       assert.deepEqual(result, { status: 404, body: { error: 'route_not_registered' } }, changed);
       assert.equal(calls, 0);
     }
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
-      if (g.lookup(method, path).kind !== 'unknown') continue;
+      if (isDeclared(method, path)) continue;
       let calls = 0;
       assert.equal((await run(g, method, path, {}, () => { calls++; })).status, 404);
       assert.equal(calls, 0);
@@ -56,7 +70,9 @@ test('GATE_404: seed 0x211, 200 unknown paths × four write methods, 0 handlers/
 
 test('GATE_ACTION: browser cannot send server-only or unknown ownership actions', async () => {
   const g = gate(), db = sqlRig();
-  for (const action of ['claim_agent', 'start_farm', 'stop', 'run_server_command', 'social_voice', 'unknown']) {
+  const playerActions = new Set(COMMAND_TABLE.filter(entry => entry.path === '/api/ro/agents/:id/ownership/commands').flatMap(nativeActionsOf));
+  const actions = new Set([...ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }), ...EMOTION_ACTIONS, ...GACHA_ACTIONS, 'unknown']);
+  for (const action of [...actions].filter(action => !playerActions.has(action))) {
     let handlers = 0;
     const result = await run(g, 'POST', '/api/ro/agents/7/ownership/commands', { action }, () => { handlers++; return db.sql('unexpected'); });
     assert.deepEqual(result, { status: 404, body: { error: 'command_not_registered' } });
@@ -71,6 +87,7 @@ test('GATE_WRITE: no ticket, forged ticket, mismatched action, GET/delegated wri
     await assert.rejects(async () => write('use_item', db, grant), /COMMAND_WRITE_UNGRANTED/);
   await run(g, 'POST', '/api/item-action', { action: 'use' }, async () => {
     await write('use_item', db);
+    await assert.rejects(async () => write('equip_item', db, commandWriteGrant('use_item')), /COMMAND_WRITE_UNGRANTED/);
     await assert.rejects(async () => write('equip_item', db), /COMMAND_WRITE_UNGRANTED/);
   });
   assert.equal(db.queries.length, 1);
@@ -116,7 +133,7 @@ test('GATE_LOG: default allows unknown route/action but issues no fabricated tic
 test('GATE_ORDER: actual dashboard entry rejects before OAuth, account resolution or delegated handlers', async () => {
   const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
   const start = source.indexOf('async function handleDashboardRequest(');
-  const end = source.indexOf('\nconst server =', start);
+  const end = source.indexOf('\nconst dashboardServer =', start);
   assert.ok(start >= 0 && end > start);
   const calls = [];
   const context = { URL, performance, commandGate: gate(), requestBody: async () => ({}),
@@ -129,6 +146,66 @@ test('GATE_ORDER: actual dashboard entry rejects before OAuth, account resolutio
   const result = await handler({ url: '/api/not-registered', method: 'POST', headers: { host: 'fixture' } }, { once() {} });
   assert.deepEqual(JSON.parse(JSON.stringify(result)), { status: 404, body: { error: 'route_not_registered' } });
   assert.deepEqual(calls, []);
+});
+
+test('GATE_SCOPE: tickets cannot escape or cross concurrent requests; GET cannot claim a server source', async () => {
+  const g = gate(), db = sqlRig(); let saved, resume;
+  await run(g, 'POST', '/api/item-action', { action: 'use' }, () => {
+    saved = commandWriteGrant('use_item'); resume = AsyncLocalStorage.snapshot();
+  });
+  await assert.rejects(async () => write('use_item', db, saved), /COMMAND_WRITE_UNGRANTED/);
+  await assert.rejects(async () => resume(() => write('use_item', db, saved)), /COMMAND_WRITE_UNGRANTED/);
+  await run(g, 'POST', '/api/item-action', { action: 'use' }, async () => {
+    const grant = commandWriteGrant('use_item');
+    await assert.rejects(async () => write('use_item', db, { ...grant }), /COMMAND_WRITE_UNGRANTED/);
+    await assert.rejects(run(g, 'POST', '/api/item-action', { action: 'equip' }, () => write('use_item', db, grant)), /COMMAND_WRITE_UNGRANTED/);
+    await write('use_item', db, grant);
+  });
+  for (const path of ['/api/health', '/api/preferences']) await assert.rejects(run(g, path.endsWith('health') ? 'GET' : 'POST', path, {},
+    () => write('auction_mail_prune', db, serverCommandGrant('auction.prune', 'auction_mail_prune'))), /COMMAND_WRITE_UNGRANTED/);
+  assert.equal(db.queries.length, 1);
+});
+
+test('GATE_DIALECT: a valid player ticket cannot select a server-only INSERT form', async () => {
+  const db = sqlRig();
+  await run(gate(), 'POST', '/api/item-action', { action: 'use' }, async () => {
+    for (const options of [{ parameterized: true }, {}]) {
+      const data = { ...row('use_item'), ...(!options.parameterized ? { recovery: { sessionId: 'x', accountId: 1 } } : {}) };
+      await assert.rejects(async () => enqueueCommand(commandWriteGrant('use_item'), data, { sql: db.sql, ...options }), /COMMAND_WRITE_UNGRANTED/);
+    }
+  });
+  assert.equal(db.queries.length, 0);
+});
+
+test('GATE_BOUNDARY: numeric ids and exact route endings are mandatory, no prefix wildcard', async () => {
+  const g = gate();
+  for (const path of ['/api/ro/agents/no/ownership/commands', '/api/ro/agents/7/ownership/commands/x',
+    '/api/admin/not-registered', '/api/auction/not-registered', '/api/item-action/', '/api/ITEM-ACTION', '/api/%69tem-action']) {
+    let handlers = 0;
+    assert.deepEqual(await run(g, 'POST', path, { action: 'service_enter' }, () => { handlers++; }),
+      { status: 404, body: { error: 'route_not_registered' } }, path);
+    assert.equal(handlers, 0);
+  }
+});
+
+test('GATE_BODY: malformed or oversized command body returns JSON without entering handler', async () => {
+  const g = gate(); let handlers = 0;
+  for (const statusCode of [400, 413]) {
+    const result = await g.request({ method: 'POST', url: '/api/item-action', headers: {} }, {},
+      async () => { throw Object.assign(new Error('body invalid'), { statusCode }); },
+      (_response, status, body) => ({ status, body }), () => { handlers++; });
+    assert.equal(result.status, statusCode);
+  }
+  assert.equal(handlers, 0);
+});
+
+test('GATE_LOG_WRITE: Q5 observation preserves only existing actions on a registered ownership route', async () => {
+  const db = sqlRig(), g = createCommandGate({ mode: 'log' });
+  await run(g, 'POST', '/api/ro/agents/7/ownership/commands', { action: 'claim_agent' }, () => write('claim_agent', db));
+  await assert.rejects(run(g, 'POST', '/api/missing', { action: 'claim_agent' }, () => write('claim_agent', db)), /COMMAND_WRITE_UNGRANTED/);
+  await assert.rejects(run(g, 'POST', '/api/ro/agents/7/ownership/commands', { action: 'not_registered' },
+    () => write('not_registered', db)), /COMMAND_WRITE_UNGRANTED/);
+  assert.equal(db.queries.length, 1);
 });
 
 test('GATE_WRITER_LEAK: production INSERT command text exists only in the authority writer', () => {
