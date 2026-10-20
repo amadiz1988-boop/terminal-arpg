@@ -15,7 +15,7 @@ import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
-import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import { assertHandlerNativeWaitAllowed, runWithHandlerNativeWaitContext, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const source = read('../ops/ro-stack/dashboard.mjs');
@@ -447,7 +447,9 @@ test('A3 stat accepts without reads, locks or waits; a resend returns the stored
     readAgentStateRow: forbidden, waitForResetCommand: forbidden, readConfirmedStatState: forbidden,
     queueOwnershipCommand: h.queueOwnershipCommand, STATE_REVISION: h.STATE_REVISION,
   });
-  const stat = (body) => withRequestIntent(requestIntent(account, body, '/api/status-point'), () => queue(account, body.stat, body));
+  const violations = [];
+  const stat = (body) => runWithHandlerNativeWaitContext({ mode: 'test', onViolation: (event) => violations.push(event) },
+    () => withRequestIntent(requestIntent(account, body, '/api/status-point'), () => queue(account, body.stat, body)));
   const commandId = randomUUID();
   const first = await stat({ stat: 'str', commandId });
   assert.equal(first.command.status, 'QUEUED');
@@ -463,6 +465,7 @@ test('A3 stat accepts without reads, locks or waits; a resend returns the stored
   const results = await Promise.all(Array.from({ length: 50 }, () => stat({ stat: 'str', commandId: randomUUID() })));
   assert.equal(results.filter((r) => r.command.status === 'QUEUED').length, 50);
   assert.equal(h.db.rows.size, 51);
+  assert.deepEqual(violations, [], 'valid HTTP-scoped stat admission and resends must never enter a Native wait');
 });
 
 test('A4 the status-point and skill-point routes read the controller from the Native mirror, not readCharacterControllerStatus', () => {
