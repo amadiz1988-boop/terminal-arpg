@@ -118,13 +118,21 @@ test('I-59: re-pointing the row at another batch is a loosening (so the batch ha
 test('I-59: the clock can only be moved forward from the command line, and CI never passes it', () => {
   assert.ok(guard);
   const date = value => value.match(/dated exceptions checked on (\d{4}-\d{2}-\d{2})/)?.[1];
-  const real = guard.taiwanToday();
-  const back = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', '2020-01-01'], { cwd: root, encoding: 'utf8' });
-  assert.equal(date(back.stdout), real, 'an earlier --today cannot relax the guard: ' + back.stdout + back.stderr);
-  const none = spawnSync(process.execPath, ['--max-old-space-size=2048', script], { cwd: root, encoding: 'utf8' });
-  assert.equal(date(none.stdout), real, 'no flag: the real Taiwan date');
-  const bad = spawnSync(process.execPath, ['--max-old-space-size=2048', script, '--today', 'tomorrow'], { cwd: root, encoding: 'utf8' });
-  assert.equal(bad.status, 2, bad.stdout + bad.stderr);
+  // Freeze only the test process clock: two AST scans can straddle Taiwan midnight. The real CLI gate is unchanged.
+  for (const [instant, real] of [['2026-10-20T15:59:59.999Z', '2026-10-20'], ['2026-10-20T16:00:00.000Z', '2026-10-21']]) {
+    const epoch = Date.parse(instant);
+    assert.equal(guard.taiwanToday(epoch), real, instant);
+    const run = args => spawnSync(process.execPath, ['--max-old-space-size=2048', '--import',
+      `data:text/javascript,${encodeURIComponent(`Date.now = () => ${epoch};`)}`, script, ...args], { cwd: root, encoding: 'utf8' });
+    const back = run(['--today', '2020-01-01']);
+    assert.equal(back.status, 0, back.stdout + back.stderr);
+    assert.equal(date(back.stdout), real, 'an earlier --today cannot relax the guard: ' + back.stdout + back.stderr);
+    const none = run([]);
+    assert.equal(none.status, 0, none.stdout + none.stderr);
+    assert.equal(date(none.stdout), real, 'no flag: the real Taiwan date');
+    const bad = run(['--today', 'tomorrow']);
+    assert.equal(bad.status, 2, bad.stdout + bad.stderr);
+  }
   const ci = read('../.github/workflows/ci.yml');
   assert.doesNotMatch(ci, /--today/);
   assert.doesNotMatch(read('../package.json'), /--today/);
