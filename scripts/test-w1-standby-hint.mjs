@@ -29,6 +29,7 @@ const D7 = Object.keys(NATIVE_CAPACITY_BLOCK);
 // 表裡有、但不是 D7 的碼：證明不是 D7 專用分支（文字取自同一張表）
 const OTHER_KNOWN = ['WORLD_MAP_BUSY', 'WORLD_MAP_TELEPORT_COOLDOWN'];
 const CODE_LIKE = /[A-Za-z]{2,}_[A-Za-z0-9_]+|^[A-Z][A-Z0-9]{3,}$/;
+const plain = (value) => JSON.parse(JSON.stringify(value)); // vm 內的物件跨 realm，deepEqual 先轉純 JSON
 const standby = (rc, at) => ({ cmd: null, src: 'FARM', st: 'STANDBY', rc, at });
 
 function fixture() {
@@ -51,14 +52,14 @@ function fixture() {
   vm.runInContext(['syncAutomationControls', 'applyAutomationController', 'applyStateBody'].map(extract).join('\n'), c);
   const client = c.StateDelta.createDeltaClient({ getState: () => c.lastState, apply: c.applyStateBody, fullState: c.applyStateBody,
     reconnect: () => assert.fail('no reconnect') });
-  let seq = 0;
-  const send = (type, f, cid = 7) => { seq += 1; return client.handle(type, { cid, seq, epoch: 'native.a', f }); };
+  let seq = 0, epoch = 0; // 每個 full 是新的 epoch（Native 重連／重進場）
+  const send = (type, f, cid = 7) => { seq += 1; return client.handle(type, { cid, seq, epoch: `native.${epoch}`, f }); };
   return {
     c, query, nodes, titles, send,
-    full: (phase, extra = {}) => { seq = 0; return send('full', { rev: 1, phase, mode: 'AUTO_FARM', ...extra }); },
+    full: (phase, extra = {}) => { seq = 0; epoch += 1; return send('full', { rev: 1, phase, mode: 'AUTO_FARM', ...extra }); },
     delta: (f) => send('delta', f),
     notice: () => query('#automationNotice').textContent,
-    gone: () => { seq += 1; return client.handle('gone', { cid: 7, seq, epoch: 'native.a' }); },
+    gone: () => { seq += 1; return client.handle('gone', { cid: 7, seq, epoch: `native.${epoch}` }); },
   };
 }
 
@@ -82,7 +83,7 @@ test('玩家狀態仍只有 掛機中／補給中／待機中：原因不是新�
   assert.equal(h.c.lastState.running, false);
   assert.equal(h.c.afkStatusLabel(h.c.lastState, false), '待機中');
   assert.ok(!Object.hasOwn(h.c.lastState, 'standbyReason'), '不是頂層狀態欄位');
-  assert.deepEqual(h.c.lastState.derived.standbyReason, { code: 'STORAGE_FULL', at: 1000 });
+  assert.deepEqual(plain(h.c.lastState.derived.standbyReason), { code: 'STORAGE_FULL', at: 1000 });
   for (const label of h.titles) assert.ok(['掛機中', '補給中', '待機中'].includes(label) || label === undefined, label);
 });
 
@@ -104,6 +105,11 @@ test('完整畫面（full）重複的 arv 是歷史：不畫；之後 delta 帶�
   assert.equal(h.notice(), '', '同一個 at 重複＝看過了');
   h.delta({ rev: 3, phase: 'RECOVERY_BLOCKED', arv: standby('INVENTORY_FULL_NOTHING_STORABLE', 2000) });
   assert.equal(h.notice(), NATIVE_CAPACITY_BLOCK.INVENTORY_FULL_NOTHING_STORABLE);
+  // 重新進場（任何 full）是權威重設：顯示中的提示收掉，full 帶的 arv 只當歷史記下 at，不重畫
+  h.full('RECOVERY_BLOCKED', { arv: standby('INVENTORY_FULL_NOTHING_STORABLE', 2000) });
+  assert.equal(h.notice(), '', 'full 之後不重畫');
+  h.delta({ rev: 4, phase: 'RECOVERY_BLOCKED', arv: standby('INVENTORY_FULL_NOTHING_STORABLE', 2000) });
+  assert.equal(h.notice(), '', 'full 記下的 at 之後重複＝看過了');
 });
 
 test('回到掛機／補給／被擊倒等進行中階段：提示立刻清掉；之後的待機若 arv 沒更新（at 相同）不得顯示舊原因', () => {
@@ -121,6 +127,19 @@ test('回到掛機／補給／被擊倒等進行中階段：提示立刻清掉�
   }
 });
 
+test('補給進行中（只有 supply 欄位、沒有 phase）：running 為真時不顯示待機原因；沒有 at 的 arv 不算新的待機', () => {
+  const h = fixture();
+  h.full('AUTO_FARM');
+  h.delta({ rev: 2, phase: 'RECOVERY_BLOCKED', arv: standby('STORAGE_FULL', 1000) });
+  assert.equal(h.notice(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL);
+  h.delta({ rev: 3, supply: { stage: 'storageAuto' } });
+  assert.equal(h.c.lastState.running, true);
+  assert.equal(h.notice(), '', '補給中不顯示待機原因');
+  h.delta({ rev: 4, phase: 'AUTO_FARM' });
+  h.delta({ rev: 5, phase: 'RECOVERY_BLOCKED', arv: { cmd: null, src: 'FARM', st: 'STANDBY', rc: 'INVENTORY_FULL_NO_STORAGE' } });
+  assert.equal(h.notice(), '', '沒有 at＝無法判斷是不是新的，不顯示');
+});
+
 test('離線（gone）清掉提示', () => {
   const h = fixture();
   h.full('AUTO_FARM');
@@ -135,6 +154,8 @@ test('其他 arv 形狀不是待機原因提示（N-ARRIVE-W2 的事）：不畫
     { cmd: 'cmd-1', st: 'FARM_BLOCKED', rc: 'STORAGE_FULL' },
     { cmd: 'cmd-1', st: 'FARM_STARTED', rc: null },
     { cmd: null, src: 'MAP_EXIT', st: 'RETURN_BLOCKED', rc: 'STORAGE_FULL', at: 1000 },
+    { cmd: null, src: 'MAP_EXIT', st: 'STANDBY', rc: 'STORAGE_FULL', at: 1000 },
+    { cmd: null, src: 'FARM', st: 'RETURN_BLOCKED', rc: 'STORAGE_FULL', at: 1000 },
     { cmd: null, src: 'FARM', st: 'STANDBY', rc: null, at: 1000 },
     { cmd: null, src: 'FARM', st: 'STANDBY', rc: 'STORAGE_FULL' },
     null,
@@ -163,10 +184,10 @@ test('state-apply 欄位表：arv 有畫（不再是 KNOWN_NOT_DRAWN），model 
   const { StateApply } = ctx;
   assert.equal(StateApply.classifyNativeField('arv'), 'cells');
   assert.equal(Object.hasOwn(StateApply.KNOWN_NOT_DRAWN, 'arv'), false);
-  assert.deepEqual([...StateApply.NATIVE_FIELDS.arv].sort(), ['derived.standbyArvAt', 'derived.standbyReason']);
+  assert.deepEqual(plain(StateApply.NATIVE_FIELDS.arv).sort(), ['derived.standbyArvAt', 'derived.standbyReason']);
   for (const path of StateApply.NATIVE_FIELDS.arv) assert.ok(Object.hasOwn(StateApply.MODEL_CELLS, path), path);
-  assert.deepEqual(StateApply.MODEL_CELLS['derived.standbyReason'].cells, ['automation']);
-  assert.deepEqual(StateApply.MODEL_CELLS['derived.standbyArvAt'].cells, [], '只是記錄「看過的 at」，不單獨重畫');
+  assert.deepEqual(plain(StateApply.MODEL_CELLS['derived.standbyReason'].cells), ['automation']);
+  assert.deepEqual(plain(StateApply.MODEL_CELLS['derived.standbyArvAt'].cells), [], '只是記錄「看過的 at」，不單獨重畫');
   const before = { character: { charId: 7 }, derived: { standbyReason: null }, running: false };
   const after = { character: { charId: 7 }, derived: { standbyReason: { code: 'STORAGE_FULL', at: 1 } }, running: false };
   const unknown = [];
@@ -183,6 +204,6 @@ test('project() 對 arv 只產生表上有的 model 路徑（沒有未登記的�
   vm.runInContext(read('state-apply.js'), ctx);
   const projected = ctx.StateDelta.project({ phase: 'RECOVERY_BLOCKED', arv: standby('STORAGE_FULL', 1000) }, 7, { derived: {} }, false, 'native.a');
   for (const key of Object.keys(projected.derived)) assert.ok(Object.hasOwn(ctx.StateApply.MODEL_CELLS, `derived.${key}`), `derived.${key} 未登記`);
-  assert.deepEqual(projected.derived.standbyReason, { code: 'STORAGE_FULL', at: 1000 });
+  assert.deepEqual(plain(projected.derived.standbyReason), { code: 'STORAGE_FULL', at: 1000 });
   assert.equal(projected.derived.standbyArvAt, 1000);
 });

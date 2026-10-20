@@ -120,6 +120,9 @@
       out.running = Boolean(supplyPhase && supplyPhase !== 'IDLE') || farmRunningPhases.has(f.phase);
     }
     if (f.map !== undefined) derived.map = f.map;
+    // arv {src:FARM, st:STANDBY, rc, at} = why the farm stopped in standby: a hint (derived.standbyReason, drawn in #automationNotice), never a state. A full repeats the last arv as history and the PHASE group re-sends it, so only a delta with a new `at` shows; a running phase clears.
+    if (full || farmRunningPhases.has(f.phase)) derived.standbyReason = null;
+    if (f.arv?.src === 'FARM' && f.arv.st === 'STANDBY' && typeof f.arv.rc === 'string' && Number.isFinite(f.arv.at)) { if (!full && f.arv.at !== previous?.derived?.standbyArvAt) derived.standbyReason = { code: f.arv.rc, at: f.arv.at }; derived.standbyArvAt = f.arv.at; }
     // Stats, items and equipment (Native field names, see docs/g211/notify-wire-protocol.md):
     // stats{str,agi,vit,int,dex,luk,points}, inv{gen,d:[item]} and equip:[[pos,nameid,refine]] in the /api/state
     // shapes through nativeSlot/nativeEquipment, the converter the server read model uses.
@@ -680,7 +683,7 @@
 
   // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
   // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
-  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError']);
+  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError', 'standbyReason']);
   function pushedValueOmitted(previous, incoming, field, value) {
     if (PUSH_CLEARABLE_FIELDS.has(field)) return false;
     if (value === undefined || value === null)
@@ -745,12 +748,10 @@
     OPENKORE_HANDOFF_RETIRED: '這個操作已不再提供', invalid_stat: '能力值設定無效，請重新操作', invalid_skill: '技能無效，請重新選擇',
     invalid_item_identity: '道具資料已更新，請重新選擇', invalid_payload: '操作內容有誤，請重新整理頁面後再試',
     GACHA_INVENTORY_STALE: '背包內容已更新，請重新確認後再試', GACHA_MACHINE_INVALID: '扭蛋機無效，請重新選擇', GACHA_COUNT_INVALID: '抽取次數無效，請重新選擇',
-    GACHA_POOL_VERSION_INVALID: '獎池已更新，請重新整理頁面', GACHA_PAYLOAD_INVALID: '轉蛋內容有誤，請重新選擇', GACHA_DISABLED: '轉蛋目前未開放',
-    GACHA_WORLD_TREE_REQUIRED: '請先回到世界樹再使用轉蛋',
+    GACHA_POOL_VERSION_INVALID: '獎池已更新，請重新整理頁面', GACHA_PAYLOAD_INVALID: '轉蛋內容有誤，請重新選擇', GACHA_DISABLED: '轉蛋目前未開放', GACHA_WORLD_TREE_REQUIRED: '請先回到世界樹再使用轉蛋',
     // W2 fix23 (review22 M-2): the rest of the scan's refused codes - gacha reasons (entry / Native quote), the command cap, the admission capacity
     GACHA_NATIVE_CONTRACT_PENDING: '轉蛋功能尚未就緒，請稍後再試', GACHA_CHARACTER_UNAVAILABLE: '找不到角色資料，暫時無法使用轉蛋',
-    GACHA_COSTUME_LOCKED: '服飾尚未解鎖', GACHA_INSUFFICIENT_CURRENCY: '轉蛋代幣不足', GACHA_COINS_REQUIRED: '需要轉蛋代幣才能抽取',
-    GACHA_POLICY_PENDING: '轉蛋規則尚未開放，請稍後再試',
+    GACHA_COSTUME_LOCKED: '服飾尚未解鎖', GACHA_INSUFFICIENT_CURRENCY: '轉蛋代幣不足', GACHA_COINS_REQUIRED: '需要轉蛋代幣才能抽取', GACHA_POLICY_PENDING: '轉蛋規則尚未開放，請稍後再試',
     PLAYER_COMMAND_RATE_LIMITED: '操作太快，這次沒有送出', ITEM_ACTION_ADMISSION_CAPACITY: '目前操作的人太多，這次沒有送出，請稍後再試',
     AUCTION_REQUEST_INVALID: '拍賣操作內容有誤，請重新選擇', AUCTION_IDENTITY_INVALID: '拍賣物品資料已更新，請重新選擇',
     MAIL_CLAIM_SELECTION_INVALID: '領取的信件選擇有誤，請重新選擇', AUCTION_FIELD_INVALID: '拍賣欄位內容無效，請重新輸入',
@@ -793,7 +794,7 @@
     query('#automationNotice').textContent = rejected
       ? '連線名額已滿，稍後自動重試'
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
-      : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : '';
+      : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
   root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
