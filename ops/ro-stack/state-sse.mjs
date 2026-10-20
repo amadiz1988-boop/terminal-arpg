@@ -8,6 +8,7 @@
 // A frame is written only when the payload hash changes.
 import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
+import { hasStateLoadSlot, loadStateWithDeadline, stateLoadInterval } from './state-load-context.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
@@ -82,8 +83,8 @@ export class StateSseBroker {
     // A command-result wake is a real change signal: its load may follow the previous one after this short gap.
     this.wakeLoadIntervalMs = wakeLoadIntervalMs;
     this.expectedWakes = new Map();
-    // A command-result wake reads a pushed character once (not once per viewer) in its own bounded pool, so a burst of
-    // commands on many characters does not queue behind the global cap. characterId -> { at, lastAt, running, again, timer }.
+    // A command-result wake reads a pushed character once (not once per viewer),
+    // with a wake sublimit inside the shared cap. characterId -> { at, lastAt, running, again, timer }.
     this.wakeReads = new Map();
     this.wakeQueue = new Set();
     this.activeWakeLoads = 0;
@@ -99,6 +100,7 @@ export class StateSseBroker {
     this.viewers = new Set();
     this.byCharacter = new Map();
     this.pendingLoads = new Set();
+    this.preferWakeLoad = true;
     this.fingerprints = new Map();
     this.timer = null;
     this.heartbeatTimer = null;
@@ -368,6 +370,7 @@ export class StateSseBroker {
     if (viewer.waitingAt !== undefined) this.finishWaiting(viewer, 'closed');
     if (viewer.closed) return;
     viewer.closed = true;
+    viewer.loadController?.abort(new Error('state_load_closed'));
     clearTimeout(viewer.trailing);
     this.viewers.delete(viewer);
     this.pendingLoads.delete(viewer);
@@ -379,6 +382,7 @@ export class StateSseBroker {
       this.safetyPending.delete(viewer.characterId); this.safetySuspect.delete(viewer.characterId);
       this.fingerprints.delete(viewer.characterId);
       const wakeState = this.wakeReads.get(viewer.characterId);
+      wakeState?.loadController?.abort(new Error('state_load_closed'));
       if (wakeState && !wakeState.running) { clearTimeout(wakeState.timer); this.wakeReads.delete(viewer.characterId); }
       this.wakeQueue.delete(viewer.characterId);
     }
@@ -542,8 +546,16 @@ export class StateSseBroker {
     const state = this.wakeReads.get(characterId);
     if (!state || state.running) return;
     const readers = [...(this.byCharacter.get(characterId) ?? [])].filter((viewer) => this.wakeReadable(viewer));
-    if (!readers.length) { this.wakeReads.delete(characterId); return; }
-    if (this.activeWakeLoads >= this.maximumConcurrentWakeLoads) { this.wakeQueue.add(characterId); return; }
+    if (!readers.length) {
+      this.wakeQueue.delete(characterId);
+      this.wakeReads.delete(characterId);
+      // An already-admitted action still owes one read after backpressure clears.
+      for (const viewer of this.byCharacter.get(characterId) ?? []) {
+        if (viewer.stalledAt !== null && !viewer.closed) viewer.dirty = true;
+      }
+      return;
+    }
+    if (!hasStateLoadSlot(this) || this.activeWakeLoads >= this.maximumConcurrentWakeLoads) { this.wakeQueue.add(characterId); return; }
     this.wakeQueue.delete(characterId);
     state.running = true;
     state.again = false;
@@ -554,15 +566,8 @@ export class StateSseBroker {
     this.activeWakeLoads += 1;
     this.metrics.wakeReads += 1;
     const gen = this.bodyGen.get(characterId) ?? 0;
-    let timer;
     try {
-      const result = await Promise.race([
-        this.loadState(readers[0]),
-        new Promise((_, reject) => {
-          timer = setTimeout(() => reject(Object.assign(new Error('state_load_timeout'), { timeout: true })), this.loadTimeoutMs);
-          timer.unref?.();
-        }),
-      ]);
+      const result = await loadStateWithDeadline(this, readers[0], state);
       this.sample('wake-load', this.clock() - state.lastAt);
       if (readers[0].closed) return;
       if (result.status !== 200) return this.close(readers[0]);
@@ -590,18 +595,13 @@ export class StateSseBroker {
       if (sent) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(characterId); }
     } catch (error) {
       this.metrics.errors += 1;
-      if (error?.timeout) this.metrics.timeouts += 1;
       readers[0].failures += 1;
       if (readers[0].failures >= this.maximumFailures) this.close(readers[0]);
     } finally {
-      clearTimeout(timer);
       this.activeWakeLoads -= 1;
       state.running = false;
       if (!this.byCharacter.has(characterId)) this.wakeReads.delete(characterId);
-      for (const queued of this.wakeQueue) {
-        if (this.activeWakeLoads >= this.maximumConcurrentWakeLoads) break;
-        void this.runWakeRead(queued);
-      }
+      this.pumpLoads();
       if (this.byCharacter.has(characterId) && state.again) this.scheduleWakeRead(characterId);
     }
   }
@@ -695,7 +695,7 @@ export class StateSseBroker {
     const jobs = [];
     for (const viewer of targets) {
       if (!viewer.dirty || viewer.computing || viewer.closed || viewer.stalledAt !== null || viewer.gone) continue;
-      if (this.activeLoads >= this.maximumConcurrentLoads) { this.pendingLoads.add(viewer); continue; }
+      if (!hasStateLoadSlot(this)) { this.pendingLoads.add(viewer); continue; }
       this.pendingLoads.delete(viewer);
       jobs.push(this.recompute(viewer));
     }
@@ -703,23 +703,31 @@ export class StateSseBroker {
   }
 
   pumpLoads() {
-    while (this.pendingLoads.size && this.activeLoads < this.maximumConcurrentLoads) {
-      const viewer = this.pendingLoads.values().next().value;
-      this.pendingLoads.delete(viewer);
-      void this.recompute(viewer);
+    // Alternate eligible pools so a continuous stream of ordinary actions cannot
+    // starve wake reads (or vice versa). Each Set retains FIFO order within a pool.
+    while (hasStateLoadSlot(this)) {
+      const wakeReady = this.wakeQueue.size && this.activeWakeLoads < this.maximumConcurrentWakeLoads;
+      if (wakeReady && (this.preferWakeLoad || !this.pendingLoads.size)) {
+        const queued = this.wakeQueue.values().next().value;
+        this.wakeQueue.delete(queued);
+        this.preferWakeLoad = false;
+        void this.runWakeRead(queued);
+      } else if (this.pendingLoads.size) {
+        const viewer = this.pendingLoads.values().next().value;
+        this.pendingLoads.delete(viewer);
+        this.preferWakeLoad = true;
+        void this.recompute(viewer);
+      } else break;
     }
-  }
-
-  loadIntervalFor(viewer) {
-    return viewer.wakeHint ? Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) : this.minimumLoadIntervalMs;
   }
 
   // Wake-driven dirties are coalesced: at most one load per viewer per
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
     if (!viewer.dirty || viewer.computing || viewer.closed || viewer.stalledAt !== null || viewer.gone) return;
-    const wait = viewer.lastLoadAt + this.loadIntervalFor(viewer) - this.clock();
-    if (wait > 0 || this.activeLoads >= this.maximumConcurrentLoads) {
+    const wait = viewer.lastLoadAt + stateLoadInterval(this, viewer) - this.clock();
+    if (!hasStateLoadSlot(this)) { this.pendingLoads.add(viewer); return; }
+    if (wait > 0) {
       this.metrics.deferred += 1;
       if (!viewer.trailing) {
         viewer.trailing = setTimeout(() => {
@@ -740,15 +748,8 @@ export class StateSseBroker {
     this.activeLoads += 1;
     const hotRevision = viewer.hotRevision ?? 0;
     const gen = this.bodyGen.get(viewer.characterId) ?? 0;
-    let timer;
     try {
-      const result = await Promise.race([
-        this.loadState(viewer),
-        new Promise((_, reject) => {
-          timer = setTimeout(() => reject(Object.assign(new Error('state_load_timeout'), { timeout: true })), this.loadTimeoutMs);
-          timer.unref?.();
-        }),
-      ]);
+      const result = await loadStateWithDeadline(this, viewer);
       if (viewer.closed || viewer.gone) return;
       if (wakeAt) this.sample('wake-load', this.clock() - viewer.lastLoadAt);
       // An unauthorized connect/action response ends the stream.
@@ -783,11 +784,9 @@ export class StateSseBroker {
       if (wakeAt && this.metrics.frames !== frames) { this.sample('wake-to-frame', this.clock() - wakeAt); this.spendWake(viewer.characterId); }
     } catch (error) {
       this.metrics.errors += 1;
-      if (error?.timeout) this.metrics.timeouts += 1;
       viewer.failures += 1;
       if (viewer.failures >= this.maximumFailures) this.close(viewer);
     } finally {
-      clearTimeout(timer);
       this.activeLoads -= 1;
       viewer.computing = false;
       // Waiting viewers first, so a viewer that reloads quickly cannot keep the queue starved.
