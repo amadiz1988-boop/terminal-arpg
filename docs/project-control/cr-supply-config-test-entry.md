@@ -41,7 +41,7 @@ CR2 持有紅水 300 的合法前置範例：
 
 expectedRevision 使用最新 GET 值；原 `potionBelow` 名稱不再接受，避免與 HP 百分比混用。
 實際補給是否觸發取決於 Native 的持有量、現行狀態、資金與合法交易；本入口不修改這些資料。
-設定只改 supply.enabled、buy.enabled 及指定藥水 row 的 disabled/minAmount/maxAmount。
+設定只改 buy.enabled 及指定藥水 row（G8L-211：補給開關 supply.enabled 已移除，不再寫入） 的 disabled/minAmount/maxAmount。
 其他補給項目、combat、角色身分與權限保持原值。
 啟用合計藥水判定時，Native 使用現有 healing rows 的最大 minAmount；未指定的 row 保留原門檻，GET 的 Native policy 可核對合計值。
 
