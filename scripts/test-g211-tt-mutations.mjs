@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,7 +60,9 @@ test('mutation attribution: missing selectors and a clean control are not kills;
   assert.equal(mutationResult({ ...control, stdout: '' }, TARGET).green, false);
 });
 test('mutation attribution: the real node:test reporter preserves assertion causes and excludes passing / TODO titles', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'g211-tt-reporter-'));
+  const scratch = join(taskTempRoot, '.g211-tt-tmp');
+  mkdirSync(scratch, { recursive: true });
+  const dir = mkdtempSync(join(scratch, 'g211-tt-reporter-'));
   try {
     const fixture = join(dir, 'sample.mjs');
     writeFileSync(fixture, `import test from 'node:test';
@@ -105,9 +107,11 @@ test('fix5 control: a red unmutated suite stops the run and is not credited as a
   const dir = mkdtempSync(join(taskTempRoot, 'fix5-control-'));
   const out = join(dir, 'out.json');
   try {
+    const marker = join(dir, 'marker.mjs');
     const suite = join(dir, 'suite.mjs');
+    writeFileSync(marker, `import test from 'node:test';\ntest('mutation attribution: preflight stand-in', () => {});\n`);
     writeFileSync(suite, `import test from 'node:test';\ntest('A1: the good entry is already broken', () => { throw new Error('FIXTURE_ERROR:control-red'); });\n`);
-    const result = runner(['--only', 'M1', '--json', out, '--tests', suite]);
+    const result = runner(['--only', 'M1', '--json', out, '--preflight', marker, '--tests', suite]);
     assert.equal(existsSync(out), true, `runner wrote no json\n${result.stdout}\n${result.stderr}`);
     const saved = JSON.parse(readFileSync(out, 'utf8'));
     assert.notEqual(result.status, 0, result.stdout + result.stderr);
@@ -121,7 +125,11 @@ test('fix5 empty selection: --only of an unknown mutant exits non-zero and does 
   const dir = mkdtempSync(join(taskTempRoot, 'fix5-empty-'));
   const out = join(dir, 'out.json');
   try {
-    const result = runner(['--only', 'M71', '--json', out]);
+    const marker = join(dir, 'marker.mjs');
+    const suite = join(dir, 'suite.mjs');
+    writeFileSync(marker, `import test from 'node:test';\ntest('mutation attribution: preflight stand-in', () => {});\n`);
+    writeFileSync(suite, `import test from 'node:test';\ntest('never reached', () => { throw new Error('a zero selection must not run the suite'); });\n`);
+    const result = runner(['--only', 'M71', '--json', out, '--preflight', marker, '--tests', suite]);
     const saved = JSON.parse(readFileSync(out, 'utf8'));
     assert.notEqual(result.status, 0, result.stdout);
     assert.equal(saved.completed, false);
@@ -132,9 +140,9 @@ test('fix5 empty selection: --only of an unknown mutant exits non-zero and does 
 
 test('fix5 preflight: the reporter self-test is not a per-mutant suite file (review mutants.mjs:15)', () => {
   const source = readFileSync(mutantsPath, 'utf8');
-  const list = source.match(/const TESTS = (\[[^\]]*\])/);
-  assert.ok(list, 'TESTS list missing');
-  assert.equal(list[1].includes('mutations'), false, list[1]);
+  const list = source.split('\n').filter(line => line.includes('test-g211-tt-${name}'));
+  assert.equal(list.length, 1, 'suite list missing');
+  assert.equal(list[0].includes("'mutations'"), false, list[0]);
   const dir = mkdtempSync(join(taskTempRoot, 'fix5-preflight-'));
   const log = join(dir, 'seen.log');
   const out = join(dir, 'out.json');
@@ -143,7 +151,7 @@ test('fix5 preflight: the reporter self-test is not a per-mutant suite file (rev
     const suite = join(dir, 'suite.mjs');
     writeFileSync(marker, `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(log)}, 'reporter-ran\\n');\n`);
     writeFileSync(suite, `import test from 'node:test';\nimport assert from 'node:assert/strict';\ntest('A1: the good entry', () => { if (process.env.G211_TT_MUTANT) assert.fail('killed'); });\n`);
-    const result = runner(['--only', 'M1', '--json', out, '--tests', `${marker},${suite}`]);
+    const result = runner(['--only', 'M1', '--json', out, '--preflight', marker, '--tests', suite]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const seen = readFileSync(log, 'utf8').trim().split(/\r?\n/).filter(Boolean);
     assert.deepEqual(seen, ['reporter-ran']);

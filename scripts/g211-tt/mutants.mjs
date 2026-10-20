@@ -4,15 +4,18 @@
 // legacy reason loses its evidence. One mutant at a time, --max-old-space-size=2048, external timeout.
 // Usage: node scripts/g211-tt/mutants.mjs [--product <dir>] [--only M3] [--json <path>]
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir, freemem } from 'node:os';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FRAMEWORK_MUTANTS } from '../lib/g211-tt/mutant.mjs';
 import { mutationResult } from '../lib/g211-tt/mutation-results.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const TESTS = ['table', 'routes', 'commands', 'fields', 'reasons', 'ratchet', 'deadlines', 'self', 'mutations'].map(name => `scripts/test-g211-tt-${name}.mjs`);
+const arg = name => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+// The reporter's own tests (test-g211-tt-mutations.mjs) do not read G211_TT_MUTANT. They stay in the package suite and run
+// once, as the preflight below, instead of once per mutant. --tests overrides the list (the fix5 contract tests only).
+const TESTS = arg('--tests') ? arg('--tests').split(',') : ['table', 'routes', 'commands', 'fields', 'reasons', 'ratchet', 'deadlines', 'self'].map(name => `scripts/test-g211-tt-${name}.mjs`);
 // Every mutant has a selector. Only a matching non-TODO FAILED event can credit a kill.
 // Full node:test names (including parentheses) and the failure's own message are preserved.
 const EXPECT = Object.freeze({
@@ -46,7 +49,6 @@ const EXPECT = Object.freeze({
   P19: 'STALE_LEGACY:Q',
 });
 for (const id of Object.keys(FRAMEWORK_MUTANTS)) if (!EXPECT[id]) throw new Error(`missing mutation selector: ${id}`);
-const arg = name => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 
 function run(cwd, env, label, expected = EXPECT[label]) {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
@@ -63,18 +65,40 @@ function run(cwd, env, label, expected = EXPECT[label]) {
 const only = arg('--only');
 const results = [];
 function save(completed = false) {
-  const controls = results.filter(entry => entry.id === 'P0').length;
+  const controls = results.filter(entry => entry.id === 'P0' || entry.id === 'F0').length;
   if (arg('--json')) writeFileSync(arg('--json'), JSON.stringify({ completed, results, total: results.length, mutants: results.length - controls, controls, survivors: results.filter(entry => !entry.killed).length }, null, 2) + '\n');
 }
 function record(entry) {
   results.push(entry);
-  const verdict = entry.id === 'P0' ? (entry.green ? 'CONTROL_GREEN' : 'CONTROL_FAILED') : (entry.killed ? 'KILLED' : 'SURVIVED');
-  console.log(`${entry.id} | ${verdict} | ${entry.matched.map(failure => failure.name).join(' ; ')} | ${entry.prefixes.join(',')} | ${entry.what}${entry.note && entry.id !== 'P0' ? ` | ${entry.note}` : ''}`);
+  const verdict = entry.id === 'P0' || entry.id === 'F0' ? (entry.green ? 'CONTROL_GREEN' : 'CONTROL_FAILED') : (entry.killed ? 'KILLED' : 'SURVIVED');
+  console.log(`${entry.id} | ${verdict} | ${entry.matched.map(failure => failure.name).join(' ; ')} | ${entry.prefixes.join(',')} | ${entry.what}${entry.note && entry.id !== 'P0' && entry.id !== 'F0' ? ` | ${entry.note}` : ''}`);
   save();
 }
 console.log('id | verdict | credited failing tests | prefixes');
-for (const [id, what] of Object.entries(FRAMEWORK_MUTANTS)) {
-  if (only && only !== id) continue; // --only P = the product mutants only
+// A failure is only evidence of a kill when the same suite is green with nothing mutated. The product block's own P0
+// still runs later, against the product checkout; this one guards the framework loop (review mutants.mjs:78).
+// The reporter self-test runs once here and is never part of the per-mutant suite (review mutants.mjs:15).
+const selected = Object.keys(FRAMEWORK_MUTANTS).filter(id => !only || only === id);
+const wantsProduct = arg('--product') && (!only || only === 'P');
+if (!selected.length && !wantsProduct) {
+  console.error(`ZERO_MUTANTS: selection '${only ?? ''}' matches no mutant`);
+  save(false); process.exit(1);
+}
+const preflightFiles = arg('--preflight') ? arg('--preflight').split(',') : ['scripts/test-g211-tt-mutations.mjs'];
+if (preflightFiles.length) {
+  const previous = TESTS.splice(0, TESTS.length, ...preflightFiles);
+  const preflight = run(root, {}, 'reporter-preflight', 'mutation attribution:');
+  TESTS.splice(0, TESTS.length, ...previous);
+  if (!preflight.green) { console.error('CONTROL_RED: the reporter self-test is not green; no mutant was run'); save(false); process.exit(1); }
+}
+const control = run(root, {}, 'framework-control');
+if (!control.green) {
+  console.error(`CONTROL_RED: the unmutated suite is not green (${control.failed.join(' ; ')}); no mutant was credited`);
+  save(false); process.exit(1);
+}
+record({ id: 'F0', what: 'unmutated framework suite must be green before any kill is credited', ...control, killed: control.green });
+for (const id of selected) {
+  const what = FRAMEWORK_MUTANTS[id];
   const outcome = run(root, { G211_TT_MUTANT: id }, id);
   record({ id, what, ...outcome });
 }
@@ -83,7 +107,9 @@ if (arg('--product') && (!only || only === 'P')) {
   const dir = arg('--product');
   const fileOf = rel => join(dir, rel);
   const TABLE = 'ops/ro-stack/command-table.mjs';
-  const tmp = mkdtempSync(join(tmpdir(), 'g211-tt-product-'));
+  const scratch = join(root, '.g211-tt-tmp');
+  mkdirSync(scratch, { recursive: true });
+  const tmp = mkdtempSync(join(scratch, 'product-'));
   try {
     const table = (await import(new URL('../../ops/ro-stack/command-table.mjs', import.meta.url))).COMMAND_TABLE;
     // the REAL #260 registry (docs/g211/flow-registry.json, in main) and a synthetic #276 allowlist (route[...] for every waits-native row; #276 is not in main)
@@ -150,8 +176,10 @@ if (arg('--product') && (!only || only === 'P')) {
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
-const survivors = results.filter(entry => !entry.killed);
-const controls = results.filter(entry => entry.id === 'P0').length;
-save(true);
-console.log(`\n${results.length - controls} mutants + ${controls} controls, ${survivors.length} survivors / failed controls`);
-process.exit(survivors.length ? 1 : 0);
+const controls = results.filter(entry => entry.id === 'P0' || entry.id === 'F0').length;
+const mutantsRun = results.length - controls;
+const survivors = results.filter(entry => entry.id !== 'F0' && entry.id !== 'P0' && !entry.killed);
+const failedControls = results.filter(entry => (entry.id === 'F0' || entry.id === 'P0') && !entry.green);
+save(failedControls.length ? false : true);
+console.log(`\n${mutantsRun} mutants + ${controls} controls, ${survivors.length} survivors / ${failedControls.length} failed controls`);
+process.exit(survivors.length || failedControls.length ? 1 : 0);

@@ -10,6 +10,7 @@
 
 # testing
 /coverage
+/.g211-tt-tmp/
 
 # next.js
 /.next/
