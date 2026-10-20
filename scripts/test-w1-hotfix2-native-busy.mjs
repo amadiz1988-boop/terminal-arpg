@@ -11,6 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
@@ -224,6 +225,41 @@ test('C. 殘留：沒有網頁的「傳送中」持久守門與其讀者', () =>
     assert.equal(source.includes(name), false, `dashboard.mjs 仍有 ${name}`);
   const rescue = readFileSync(join(stack, 'dashboard/admin-rescue.mjs'), 'utf8');
   assert.equal(/farm\.pending/.test(rescue), false, 'admin-rescue 仍讀 farm.pending');
+});
+
+test('C. 蝴蝶翅膀：沒有記憶體 pending 之後，待機中仍以磁碟上的移動意圖檔決定先停再用（PROBE-S2 行為不變）', async () => {
+  const block = between('    if (Number(item.itemId) === 602 && !farmOperations.owns(charId)) {', '    const stateRow = await readAgentStateRow(charId);');
+  for (const [persisted, stops] of [[{ targetMap: FARM }, 1], [null, 0]]) {
+    const calls = [];
+    const context = { HttpError, item: { itemId: 602 }, charId: CHAR, account, input: {},
+      farmOperations: { owns: () => false, run: async (_c, work) => work() },
+      readCharacterControllerStatus: async () => ({ agentMode: 'PERSISTENT_IDLE' }),
+      readPersistedRelocation: async () => persisted,
+      queueCanaryAutomation: async (_a, _c, body) => { calls.push(body.action); return { command: { commandId: 'stop-1' } }; },
+      waitForResetCommand: async () => ({ status: 'CONFIRMED' }),
+      queueItemAction: async () => 'used' };
+    const run = runInNewContext(`(async () => {\n${block}\n})()`, context);
+    assert.equal(await run, 'used');
+    assert.equal(calls.length, stops, JSON.stringify(persisted));
+  }
+});
+
+test('C. admin-rescue：grind-target 只看自己那筆指令（沒有 farm.pending 的後續指令），被拒＝FAILED、排隊中＝PENDING', async () => {
+  const { createAdminRescueTransport } = await import(pathToFileURL(join(stack, 'dashboard/admin-rescue.mjs')).href);
+  for (const [status, phase] of [['REJECTED', 'FAILED'], ['QUEUED', 'PENDING'], ['UNCERTAIN', 'FAILED']]) {
+    const requestId = randomUUID();
+    const receipt = { action: 'grind-target', accountId: 3, phase: 'QUEUED', body: { mapId: FARM }, command: { commandId: requestId } };
+    const transport = createAdminRescueTransport({
+      readIdentity: async () => ({ accountId: 3, charId: CHAR, online: true }),
+      readState: async () => ({ accountId: 3, revision: 9, agentMode: 'PERSISTENT_IDLE', controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT' }),
+      readLive: async () => ({ fresh: true, resident: true, revision: 9, map: HUB }),
+      readConfig: async () => null, readKafra: async () => null,
+      readCommand: async (_a, _c, id) => ({ commandId: id, status }),
+      farm: {}, audit: async () => {}, store: { read: async () => receipt, write: async () => {} },
+    });
+    const out = await transport.result({ adminContext: { actorAdminId: 1 }, originAllowed: true, charId: String(CHAR), requestId });
+    assert.equal(out.body.state, phase, status);
+  }
 });
 
 test('D. dashboard.mjs 行數不比 main（0fff1438b：12565）多', () => {

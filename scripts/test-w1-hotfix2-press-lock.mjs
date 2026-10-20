@@ -32,12 +32,12 @@ const ID = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r)); };
 const CODE_LIKE = /[A-Za-z]{2,}_[A-Za-z0-9_]+/;
 
-function page() {
+function page({ timers = null } = {}) {
   const nodes = new Map();
   const query = key => { if (!nodes.has(key)) nodes.set(key, { textContent: '', disabled: false, title: '' }); return nodes.get(key); };
   let nextId = 0;
   const posts = [];
-  const c = vm.createContext({ console, AbortController, setTimeout() { return {}; }, clearTimeout() {}, $: query, lastState: { character: { charId: CHAR }, running: false, derived: {} },
+  const c = vm.createContext({ console, AbortController, setTimeout: timers?.setTimeout ?? (() => ({})), clearTimeout: timers?.clearTimeout ?? (() => {}), $: query, lastState: { character: { charId: CHAR }, running: false, derived: {} },
     statCommandQueue: [], optimisticItemActions: new Map(), window: { dispatchEvent() {} }, Event: class {}, document: { activeElement: null },
     duration: () => '', taskInProgress: () => false, farmTargetBlockedMessage: value => `BLOCKER:${value}`,
     beginLatencyInteraction: () => ({}), completeLatencyInteraction() {}, reconcilePendingStatCommands() {}, settleStatIntent() {},
@@ -231,6 +231,30 @@ test('離開待機（掛機／補給）清掉拒絕原因；之後回到待機�
   assert.equal(h.notice(), '');
   h.delta({ phase: 'INV_MAINT_BLOCKED', standbyReason: 'STORAGE_FULL' });
   assert.equal(h.notice(), text('STORAGE_FULL'));
+});
+
+test('期限到（60 秒沒結果）：解鎖、顯示結果確認中，觀察者繼續等；之後的結果照樣畫（期限不等於失敗）', async () => {
+  const pending = [];
+  const h = page({ timers: { setTimeout: (fn, ms) => { pending.push({ fn, ms }); return pending.length; }, clearTimeout: id => { if (pending[id - 1]) pending[id - 1].fn = null; } } });
+  h.standby();
+  const a = await h.press();
+  assert.equal(h.locked(), true);
+  for (const timer of pending.splice(0)) timer.fn?.();
+  await flush();
+  assert.equal(h.query('#start').disabled, false, '期限到就解鎖（不讓按鈕永遠鎖住）');
+  assert.equal(h.notice(), h.c.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING);
+  await h.push(a.id, 'REJECTED', 'STORAGE_FULL');
+  h.stream();
+  assert.equal(h.notice(), text('STORAGE_FULL'), '晚到的拒絕仍是這一按的結果');
+});
+
+test('standbyReason 只收字串：數字／物件／陣列不進 model（不是目前原因）', () => {
+  for (const value of [5, {}, [], true]) {
+    const h = page();
+    h.full('INV_MAINT_BLOCKED', { standbyReason: 'STORAGE_FULL' });
+    h.full('INV_MAINT_BLOCKED', { standbyReason: value });
+    assert.equal(h.c.lastState.derived.standbyReason, null, JSON.stringify(value));
+  }
 });
 
 test('全程沒有 unhandled rejection', async () => {

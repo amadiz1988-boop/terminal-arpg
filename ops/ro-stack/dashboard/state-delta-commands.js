@@ -100,7 +100,7 @@
     try {
       settled = bus.isSettled(command) ? command
         : await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId, deadlineMs: 60_000, isCurrent,
-          onDeadline: () => { unlock(); if (!latest()) return; query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); }});
+          onDeadline: () => { unlock(); if (!latest()) return; sync(); query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; }});
     } finally { unlock(); }
     // unlocked: redraw the controls, but a press that is no longer current or no longer the latest draws nothing else
     if (!isCurrent() || !settled || !latest()) { sync(); return false; }
