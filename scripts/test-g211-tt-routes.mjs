@@ -7,12 +7,15 @@
 //       `action` (item-action, social, automation) matches the values that route's code accepts, both ways.
 // Part 1 first runs the checks on small synthetic sources (a good one and bad ones), then on the real files.
 // Best-effort reminder (盡力而為的提醒), not a complete route inventory or a runtime gate.
-// These tests cover only the listed source shapes; six known misses below remain TODO until W-GATE.
+// The static reminder covers listed shapes; six known misses below are guarded by the real runtime gate.
 // W-GATE must dispatch player commands through command-table: an unregistered command has no handler (404).
 // Prefixes: ROW_MISSING: ROUTE_UNCLASSIFIED: ROUTE_UNPARSED: ROUTE_MEMBER_* DELEGATION_* ROW_ORPHAN: NOT_COMMAND_* STALE_LEGACY:Q ROW_NATIVE_* ROW_ACTION_* ROW_MATCH_UNCHECKED:
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-gate.mjs';
+import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
 import { COMMAND_TABLE, PACKAGE_DUE, commandRoutes, nativeActionsOf, ownershipActionsFrom } from '../ops/ro-stack/command-table.mjs';
 import { NOT_COMMAND_ROUTES, DELEGATED_HANDLERS } from './g211-tt/registers.mjs';
 import { reachGraph, scanHandler, checkRoutes, routeKey, discriminatorsOf, DISCRIMINATOR_SOURCES, checkNotCommandRegister, HANDLERS } from './lib/g211-tt/route-scan.mjs';
@@ -319,47 +322,36 @@ test('delegation: a permit callback still exposes its real handler, not the wrap
   assert.ok(has(checkSource(wrap('handleUnknownRoutes'), { delegated: [known] }), 'DELEGATION_UNREGISTERED:handleUnknownRoutes'));
 });
 
-// ---------- fix4: known misses, not a request to extend the static scanner ----------
-// These assertions preserve the review's missed source shapes. TODO is explicit (not a silent skip).
-// W-GATE 上線後轉綠: replace checkSource with the REAL table-dispatch entry, assert 404 and 0 queue/writes
-// for each unregistered command, then remove TODO. Fixing the scan alone does not close this obligation.
-const GATE_TODO = 'W-GATE 上線後轉綠：真表格分派入口須回 404、0 派送／0 寫入，再移除 TODO';
-test('W-GATE TODO A1-negative-get: method !== GET still accepts an unregistered POST', { todo: GATE_TODO }, () => {
-  const failures = checkSource(withRoute(`    if (url.pathname === '/api/review-feed' && request.method !== 'GET') return json(response, 202, ${Q});`));
-  assert.ok(failures.length > 0, 'known miss: a negative GET test hides an unregistered command');
+// Six former scanner misses: exercise real runtime admission, not a stronger scanner.
+async function runtimeMiss(body, path, method = 'POST') {
+  const gate = createCommandGate({ mode: 'enforce' });
+  let handlers = 0, writes = 0;
+  const dispatch = () => enqueueCommand(commandWriteGrant('use_item'), { action: 'use_item' }, { sql: () => { writes++; } });
+  const context = { url: new URL(path, 'http://fixture'), request: { method }, response: {}, account: {},
+    json: (_r, status, body) => ({ status, body }), queueThing: dispatch,
+    handleReviewRoutes: dispatch, carrier: { dispatch, stats: () => ({}) } };
+  const handler = vm.runInNewContext(`(async () => { ${body} })`, context);
+  const run = gate.dispatch({ method, path }, () => { handlers++; return handler(); });
+  if (method === 'GET') await assert.rejects(run, /COMMAND_WRITE_UNGRANTED/);
+  else { assert.equal((await run).status, 404); assert.equal(handlers, 0); }
+  assert.equal(writes, 0);
+}
+test('W-GATE A1-negative-get: unregistered POST cannot dispatch', () => runtimeMiss(
+  "if (url.pathname === '/api/review-feed' && request.method !== 'GET') return json(response, 202, await queueThing(account));", '/api/review-feed'));
+test('W-GATE A2-mixed-prefix: literal cannot hide an endsWith sibling', () => runtimeMiss(
+  "if (url.pathname.startsWith('/api/m/') && request.method === 'POST') { if (url.pathname === '/api/m/buy' || url.pathname.endsWith('/review-feed')) return json(response, 202, await queueThing(account)); }", '/api/m/review-feed'));
+test('W-GATE C1-noncapturing-regex: enroll cannot hide review-feed', () => runtimeMiss(
+  String.raw`const match = url.pathname.match(/^\/api\/eden\/(?:enroll|review-feed)$/); if (match && request.method === 'POST') return json(response, 202, await queueThing(account));`, '/api/eden/review-feed'));
+test('W-GATE C2-assigned-delegation: delegation cannot hide dispatch', async () => {
+  await runtimeMiss('const handled = await handleReviewRoutes(url, request, response); if (handled) return;', '/api/review-feed');
+  // Even direct module calls cannot acquire a ticket outside a registered command request.
+  await assert.rejects(async () => enqueueCommand(commandWriteGrant('use_item'), { action: 'use_item' }, { sql: () => assert.fail('SQL') }), /COMMAND_WRITE_UNGRANTED/);
 });
-test('W-GATE TODO A2-mixed-prefix: a covered literal must not hide an endsWith member', { todo: GATE_TODO }, () => {
-  const source = withRoute(`    if (url.pathname.startsWith('/api/m/') && request.method === 'POST') {
-      if (url.pathname === '/api/m/buy') return json(response, 202, ${Q});
-      if (url.pathname.endsWith('/review-feed')) return json(response, 202, ${Q});
-    }`);
-  const failures = checkSource(source, { rows: [...MINI_ROWS, row('m.buy', 'POST', '/api/m/buy')] });
-  assert.ok(failures.length > 0, 'known miss: a literal covers an unreadable sibling');
-});
-test('W-GATE TODO C1-noncapturing-regex: a covered enroll member must not hide review-feed', { todo: GATE_TODO }, () => {
-  const source = withRoute(String.raw`    const reviewMatch = url.pathname.match(/^\/api\/eden\/(?:enroll|review-feed)$/);
-    if (reviewMatch && request.method === 'POST') return json(response, 202, await queueThing(account));`);
-  const failures = checkSource(source, { rows: [...MINI_ROWS, row('eden.enroll', 'POST', '/api/eden/enroll')] });
-  assert.ok(failures.length > 0, 'known miss: noncapturing alternatives are not enumerated');
-});
-test('W-GATE TODO C2-assigned-delegation: assigning the handler result must not hide unregistered dispatch', { todo: GATE_TODO }, () => {
-  const source = withRoute('    const reviewHandled = await handleReviewRoutes(url, request, response);\n    if (reviewHandled) return;');
-  assert.ok(has(checkSource(source), 'DELEGATION_UNREGISTERED:handleReviewRoutes'), 'known miss: assigned delegation is not read');
-});
-test('W-GATE TODO D1-reviewed-carrier-write: reviewing stats does not authorize dispatch on the same carrier', { todo: GATE_TODO }, () => {
-  const source = withRoute("    if (url.pathname === '/api/health') {\n      await carrier.dispatch({ accountId: 3, charId: 7 });\n      return json(response, 200, carrier.stats());\n    }");
-  const failures = checkSource(source, { notCommand: [...MINI_NOT, { key: 'ANY /api/health', why: 'diagnostic statistics only', reviewedSinks: ['carrier'] }] });
-  assert.ok(has(failures, 'NOT_COMMAND_QUEUES:ANY /api/health'), 'known miss: a reviewed object name exempts a new write method');
-});
-test('W-GATE TODO E1-prefix-get-lookahead: a later GET condition must not hide a POST member', { todo: GATE_TODO }, () => {
-  const source = withRoute(`    if (url.pathname.startsWith('/api/eden/') && request.method === 'POST') {
-      if (url.pathname === '/api/eden/enroll') return json(response, 202, ${Q});
-      if (url.pathname === '/api/eden/review-feed') return json(response, 202, ${Q});
-      if (url.pathname === '/api/eden/list' && request.method === 'GET') return json(response, 200, {});
-    }`);
-  const failures = checkSource(source, { rows: [...MINI_ROWS, row('eden.enroll', 'POST', '/api/eden/enroll')] });
-  assert.ok(failures.length > 0, 'known miss: sibling GET lookahead hides the unregistered POST');
-});
+test('W-GATE D1-reviewed-carrier-write: GET stats never authorizes writes', () => runtimeMiss(
+  "if (url.pathname === '/api/health') { await carrier.dispatch({ accountId: 3, charId: 7 }); return json(response, 200, carrier.stats()); }", '/api/health', 'GET'));
+test('W-GATE E1-prefix-get-lookahead: sibling GET cannot hide POST', () => runtimeMiss(
+  "if (url.pathname.startsWith('/api/eden/') && request.method === 'POST') { if (url.pathname === '/api/eden/enroll' || url.pathname === '/api/eden/review-feed') return json(response, 202, await queueThing(account)); if (url.pathname === '/api/eden/list' && request.method === 'GET') return json(response, 200, {}); }", '/api/eden/review-feed'));
+
 
 // ---------- the real handlers ----------
 const dashboardSource = readRepo('ops/ro-stack/dashboard.mjs'), gachaSource = readRepo('ops/ro-stack/gacha-transaction.mjs');

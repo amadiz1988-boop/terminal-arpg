@@ -2,7 +2,7 @@
 // resolved is a FAILURE (never a skip). While the table itself is not on origin/main yet (the first merge) the committed
 // pins/initial-ratchet.json is the baseline; after that merge origin/main always has the table and the pin is unused.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -28,9 +28,14 @@ export async function loadBaseSnapshot() {
     return { snapshot: pinned, source: `initial pin (${ref} has no command table yet)` };
   }
   const dir = mkdtempSync(join(tmpdir(), 'g211-tt-base-'));
-  writeFileSync(join(dir, 'command-table.mjs'), table);
-  writeFileSync(join(dir, 'registers.mjs'), registers);
-  const [{ COMMAND_TABLE, PACKAGE_DUE, REASON_OWNER }, regs] = await Promise.all([import(pathToFileURL(join(dir, 'command-table.mjs'))), import(pathToFileURL(join(dir, 'registers.mjs')))]);
+  // Preserve relative imports when a base register re-exports the runtime route table (G0).
+  mkdirSync(join(dir, 'ops/ro-stack'), { recursive: true });
+  mkdirSync(join(dir, 'scripts/g211-tt'), { recursive: true });
+  writeFileSync(join(dir, TABLE), table);
+  writeFileSync(join(dir, REGISTERS), registers);
+  const routes = gitShow(ref, 'ops/ro-stack/route-table.mjs');
+  if (routes !== null) writeFileSync(join(dir, 'ops/ro-stack/route-table.mjs'), routes);
+  const [{ COMMAND_TABLE, PACKAGE_DUE, REASON_OWNER }, regs] = await Promise.all([import(pathToFileURL(join(dir, TABLE))), import(pathToFileURL(join(dir, REGISTERS)))]);
   return { snapshot: snapshotOf(COMMAND_TABLE, { fields: regs.FIELD_GROUPS, codes: regs.CODE_GROUPS, pending: regs.PENDING, serverOnly: regs.SERVER_ONLY, queued: (regs.NOT_COMMAND_ROUTES ?? []).filter(entry => entry.queues === true) },
     { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER }), source: ref };
 }
