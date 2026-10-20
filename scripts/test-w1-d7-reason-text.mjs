@@ -74,7 +74,7 @@ test('有 Native checkout 時：五碼與五句中文（u8 逸出解開後）逐
 });
 
 test('Native 原始碼節錄（ghost-island-rathena 75af69f persistent_agent.cpp:862-878，真實逸出；CI 預設就跑）：五碼五句對得上', () => {
-  assert.ok(NATIVE_FIXTURE_SOURCE.includes('\u5009\u5eab'), '節錄是未解碼的 u8 逸出（不是已經轉成中文）');
+  assert.ok(NATIVE_FIXTURE_SOURCE.includes('\\u5009\\u5eab'), '節錄是未解碼的 u8 逸出（不是已經轉成中文）');
   assert.deepEqual({ ...nativeStandbyMessages(NATIVE_FIXTURE_SOURCE) }, { ...STANDBY_REASON_TEXT });
   assert.equal(Object.keys(STANDBY_REASON_TEXT).length, 5);
 });
