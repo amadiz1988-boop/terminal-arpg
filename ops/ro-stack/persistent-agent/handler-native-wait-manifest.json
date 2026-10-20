@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "ops/ro-stack/dashboard.mjs",
-      "sha256": "af89fa242b5e8b7e59430ee72ddc8478805bece1daf908fb58b8364c21891b04",
+      "sha256": "a79365ee4e222d157e423ffd3819af0a9c495614384ac1de66499bee38e43256",
       "entries": [
         {
           "site": "ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay",

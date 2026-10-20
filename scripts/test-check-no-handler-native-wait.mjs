@@ -754,7 +754,7 @@ test('pins: wait names, seeds, scan roots, skipped directories, handler events a
   assert.deepEqual([...guard.ROOT_EVENTS], ['request', 'checkContinue', 'checkExpectation', 'connect', 'upgrade']);
   assert.equal(guard.ROUTER_MIN_ROUTES, 3);
   assert.equal(guard.ROOT_TEXT?.source, String.raw`createServer|\bServer\b|\.(?:on|once|addListener|prependListener)\(\s*['"${'`'}](?:request|checkContinue|checkExpectation|connect|upgrade)['"${'`'}]`);
-  assert.deepEqual([...guard.REMOVAL_BATCHES], ['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6', 'P-STAT', 'P-RETIRE', 'W-NEXTDEST']);
+  assert.deepEqual([...guard.REMOVAL_BATCHES], ['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6', 'P-STAT', 'P-RETIRE', 'W-HUNT-a']);
   for (const name of ['WAIT_NAMES', 'WAIT_SEEDS', 'SCAN_ROOTS', 'SKIP_DIRS', 'ROOT_EVENTS', 'REMOVAL_BATCHES']) assert.ok(Object.isFrozen(guard[name]), name);
 });
 
