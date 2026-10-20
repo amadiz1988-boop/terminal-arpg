@@ -135,3 +135,30 @@ test('UNKNOWN_CLOSED／UNCERTAIN 不是「被拒」：不留住（結果未定�
   h.stream();
   assert.equal(h.notice(), '', '結果未定不是原因');
 });
+
+// fix3（審查 MINOR）：先是 UNCERTAIN（受理但結果未定），之後才推來 REJECTED：晚到的拒絕原因同樣留住，不閃一下就被串流事件清掉。
+test('UNCERTAIN 之後才到的 REJECTED：白話原因留著；再按一次之後，舊指令晚到的拒絕不再留住', async () => {
+  const h = page();
+  const id = '00000000-0000-4000-8000-000000000011';
+  const step = { isCurrent: () => true, applyController() {}, sync: h.stream, query: h.query };
+  h.context.StateDelta.commands.deliver({ command: { commandId: id, charId: CHAR, action: 'start_farm', status: 'ACCEPTED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } });
+  await assert.rejects(h.context.StateDelta.settleAutomationCommand({ commandId: id, charId: CHAR }, step));
+  h.context.StateDelta.commands.deliver({ command: { commandId: id, charId: CHAR, action: 'start_farm', status: 'REJECTED', reasonCode: 'STORAGE_FULL' } });
+  for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(h.notice(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL, '晚到的拒絕顯示白話原因');
+  for (let i = 0; i < 3; i++) h.stream();
+  assert.equal(h.notice(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL, '晚到的拒絕也留住，不被串流事件清掉');
+
+  // 舊指令 UNCERTAIN → 玩家又按（新的一按）→ 舊指令才被拒：過期的結果不得留住
+  const g = page();
+  const old = '00000000-0000-4000-8000-000000000012', next = '00000000-0000-4000-8000-000000000013';
+  const gstep = { isCurrent: () => true, applyController() {}, sync: g.stream, query: g.query };
+  g.context.StateDelta.commands.deliver({ command: { commandId: old, charId: CHAR, action: 'start_farm', status: 'ACCEPTED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } });
+  await assert.rejects(g.context.StateDelta.settleAutomationCommand({ commandId: old, charId: CHAR }, gstep));
+  g.context.StateDelta.commands.deliver({ command: { commandId: next, charId: CHAR, action: 'start_farm', status: 'CONFIRMED' } });
+  await g.context.StateDelta.settleAutomationCommand({ commandId: next, charId: CHAR }, gstep);
+  g.context.StateDelta.commands.deliver({ command: { commandId: old, charId: CHAR, action: 'start_farm', status: 'REJECTED', reasonCode: 'STORAGE_FULL' } });
+  for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  g.stream();
+  assert.notEqual(g.notice(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL, '新的一按之後，舊指令晚到的拒絕不得留住');
+});
