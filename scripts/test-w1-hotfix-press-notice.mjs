@@ -163,6 +163,34 @@ test('UNCERTAIN 之後才到的 REJECTED：白話原因留著；再按一次之�
   assert.notEqual(g.notice(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL, '新的一按之後，舊指令晚到的拒絕不得留住');
 });
 
+// fix4（review2 MINOR；中控裁定「最新一次按壓的提示不被舊結果覆寫（以 commandId 比對）」）：舊指令晚到的結果在 callback 當下就不得寫提示，
+// 不是等下一次串流事件才蓋回來。
+test('舊 late result 不覆寫新提示：舊指令 UNCERTAIN → 新的一按已確認 → 舊指令才被拒，畫面當下仍是新的一按的提示', async () => {
+  const g = page();
+  const old = '00000000-0000-4000-8000-000000000021', next = '00000000-0000-4000-8000-000000000022';
+  const step = { isCurrent: () => true, applyController() {}, sync: g.stream, query: g.query };
+  g.context.StateDelta.commands.deliver({ command: { commandId: old, charId: CHAR, action: 'start_farm', status: 'ACCEPTED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' } });
+  await assert.rejects(g.context.StateDelta.settleAutomationCommand({ commandId: old, charId: CHAR }, step));
+  g.context.StateDelta.commands.deliver({ command: { commandId: next, charId: CHAR, action: 'start_farm', status: 'CONFIRMED' } });
+  await g.context.StateDelta.settleAutomationCommand({ commandId: next, charId: CHAR }, step);
+  const fresh = g.notice();
+  assert.equal(fresh, '遊戲伺服器已確認掛機指令', '前置：新的一按已確認');
+  g.context.StateDelta.commands.deliver({ command: { commandId: old, charId: CHAR, action: 'start_farm', status: 'REJECTED', reasonCode: 'STORAGE_FULL' } });
+  for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(g.notice(), fresh, '舊指令晚到的拒絕不得在 callback 當下覆寫新的一按的提示（不靠下一次串流事件）');
+
+  // 第一段等待裡的舊指令：新的一按之後才拿到結果，也不寫提示、不丟出拒絕給呼叫者顯示
+  const h = page();
+  const a = '00000000-0000-4000-8000-000000000023', b = '00000000-0000-4000-8000-000000000024';
+  const hstep = { isCurrent: () => true, applyController() {}, sync: () => {}, query: h.query };
+  const waitingA = h.context.StateDelta.settleAutomationCommand({ commandId: a, charId: CHAR }, hstep);
+  h.context.StateDelta.commands.deliver({ command: { commandId: b, charId: CHAR, action: 'start_farm', status: 'CONFIRMED' } });
+  await h.context.StateDelta.settleAutomationCommand({ commandId: b, charId: CHAR }, hstep);
+  h.context.StateDelta.commands.deliver({ command: { commandId: a, charId: CHAR, action: 'start_farm', status: 'REJECTED', reasonCode: 'STORAGE_FULL' } });
+  await assert.doesNotReject(waitingA, '過期的結果不丟出拒絕（呼叫者會把它寫上提示）');
+  assert.equal(h.notice(), '遊戲伺服器已確認掛機指令', '舊指令的結果不覆寫新的一按');
+});
+
 test('UNCERTAIN 之後才到的「結果未定（已結案）」不是拒絕：顯示一次，但不留住', async () => {
   const h = page();
   const id = '00000000-0000-4000-8000-000000000014';
