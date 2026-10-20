@@ -194,3 +194,25 @@ export const discriminatorsOf = (path, sources) => {
   if (!read) throw new Error(`ANCHOR:no discriminator source for ${path}`);
   return read(sources);
 };
+
+// ---------- the NOT_COMMAND_ROUTES register itself ----------
+// Every entry: a unique key, a real reason. `queues:true` entries are debts: an owner pack with a due date, an `until` not before that
+// date (a deadline earlier than the pack that can pay the debt is a deadlock) and not in the past. A non-debt carries neither owner nor until.
+export function checkNotCommandRegister(entries, { packageDue, today }) {
+  const failures = [], seen = new Set();
+  for (const entry of entries) {
+    if (seen.has(entry.key)) failures.push(`NOT_COMMAND_DUP:${entry.key} is listed twice`);
+    seen.add(entry.key);
+    if (String(entry.why ?? '').trim().length < 10) failures.push(`NOT_COMMAND_WHY:${entry.key} needs a real reason`);
+    if (entry.queues !== true) {
+      if (entry.owner !== undefined || entry.until !== undefined) failures.push(`NOT_COMMAND_DEBT:${entry.key} is not a debt (no queues:true) but carries an owner or a deadline`);
+      continue;
+    }
+    const due = packageDue[entry.owner]?.due;
+    if (!due) { failures.push(`ROW_OWNER_UNKNOWN:${entry.key} owner "${entry.owner}" has no PACKAGE_DUE`); continue; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(entry.until ?? ''))) { failures.push(`NOT_COMMAND_DEBT:${entry.key} queues:true needs until=YYYY-MM-DD`); continue; }
+    if (!mutant('M51') && entry.until < due) failures.push(`ROW_UNTIL_BEFORE_OWNER:${entry.key} until=${entry.until} is before ${entry.owner} due ${due}`);
+    if (entry.until < today) failures.push(`LEGACY_EXPIRED:queues:${entry.key.split(' ')[1]} until=${entry.until} today=${today}`);
+  }
+  return failures;
+}

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COMMAND_TABLE, PACKAGE_DUE, commandRoutes, nativeActionsOf, ownershipActionsFrom } from '../ops/ro-stack/command-table.mjs';
 import { NOT_COMMAND_ROUTES } from './g211-tt/registers.mjs';
-import { reachGraph, scanHandler, checkRoutes, routeKey, discriminatorsOf, DISCRIMINATOR_SOURCES } from './lib/g211-tt/route-scan.mjs';
+import { reachGraph, scanHandler, checkRoutes, routeKey, discriminatorsOf, DISCRIMINATOR_SOURCES, checkNotCommandRegister } from './lib/g211-tt/route-scan.mjs';
 import { checkNativeNames, checkActions, contractActions } from './lib/g211-tt/table-model.mjs';
 import { readRepo } from './lib/g211-tt/dashboard-slice.mjs';
 import { today } from './lib/g211-tt/base-ref.mjs';
@@ -163,14 +163,22 @@ test('M1 (real code): every POST/PUT route of the request handlers is a table ro
   assert.deepEqual(failures, [], lines(failures));
 });
 
+test('NOT_COMMAND register (synthetic): a reason is required; a debt (queues:true) needs an owner pack and a deadline not before it and not past; a non-debt carries neither', () => {
+  const rules = { packageDue: PACKAGE_DUE, today: '2026-10-20' };
+  const debt = { key: 'POST /api/x', why: 'a command route nobody gave a row yet', queues: true, owner: 'W-GATE', until: '2026-11-06' };
+  assert.deepEqual(checkNotCommandRegister([debt, { key: 'POST /api/y', why: 'display preferences only' }], rules), []);
+  const bad = entries => checkNotCommandRegister(entries, rules);
+  assert.ok(has(bad([{ ...debt, why: ' ' }]), 'NOT_COMMAND_WHY:POST /api/x'));
+  assert.ok(has(bad([debt, debt]), 'NOT_COMMAND_DUP:POST /api/x'));
+  assert.ok(has(bad([{ ...debt, until: '2026-11-05' }]), 'ROW_UNTIL_BEFORE_OWNER:POST /api/x'), 'a deadline before the pack that can pay the debt is a deadlock');
+  assert.ok(has(bad([{ ...debt, owner: 'NOBODY' }]), 'ROW_OWNER_UNKNOWN:POST /api/x'));
+  assert.ok(has(bad([{ ...debt, until: undefined }]), 'NOT_COMMAND_DEBT:POST /api/x'));
+  assert.ok(has(checkNotCommandRegister([debt], { ...rules, today: '2026-11-07' }), 'LEGACY_EXPIRED:queues:/api/x'));
+  assert.ok(has(bad([{ key: 'POST /api/y', why: 'display preferences only', until: '2026-11-06' }]), 'NOT_COMMAND_DEBT:POST /api/y'));
+});
 test('M1 (real code): the debts in NOT_COMMAND_ROUTES (queues:true) have an owner pack, a deadline not before that pack and are not expired; the rest need only a reason', () => {
-  for (const entry of NOT_COMMAND_ROUTES) {
-    assert.ok(String(entry.why ?? '').trim().length > 10, `NOT_COMMAND_WHY:${entry.key}`);
-    if (entry.queues !== true) { assert.equal(entry.until, undefined, `${entry.key} is not a debt: no until`); continue; }
-    assert.ok(PACKAGE_DUE[entry.owner], `ROW_OWNER_UNKNOWN:${entry.key} owner ${entry.owner}`);
-    assert.ok(entry.until >= PACKAGE_DUE[entry.owner].due, `ROW_UNTIL_BEFORE_OWNER:${entry.key} until ${entry.until} is before ${entry.owner} ${PACKAGE_DUE[entry.owner].due}`);
-    assert.ok(entry.until >= today(), `LEGACY_EXPIRED:queues:${entry.key.split(' ')[1]} until=${entry.until} today=${today()}`);
-  }
+  const failures = checkNotCommandRegister(NOT_COMMAND_ROUTES, { packageDue: PACKAGE_DUE, today: today() });
+  assert.deepEqual(failures, [], lines(failures));
 });
 
 test('M1 (real code): every member of commandRoutes (the isPlayerCommandRoute set) is a route the program still has', () => {

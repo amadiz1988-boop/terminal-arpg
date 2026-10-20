@@ -43,6 +43,8 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 | `NOT_COMMAND_WHY:` | `NOT_COMMAND_ROUTES` 的項目沒寫理由 |
 | `NOT_COMMAND_QUEUES:` | 項目說「不是指令」，但它的程式會走到 Native 指令佇列，而項目沒寫 `queues:true`（`queues:true` 是欠債：有負責包與期限、走棘輪） |
 | `NOT_COMMAND_CONFLICT:` | 同一條路由既有列、又在 `NOT_COMMAND_ROUTES` |
+| `NOT_COMMAND_DUP:` | `NOT_COMMAND_ROUTES` 同一個 key 列了兩次 |
+| `NOT_COMMAND_DEBT:` | 欠債（`queues:true`）缺 `until`，或沒有 `queues:true` 的項目卻帶了 `owner`／`until` |
 | `NOT_COMMAND_STALE:` | `NOT_COMMAND_ROUTES` 的項目對應的路由程式裡已經沒有 |
 | `STALE_LEGACY:Q` | 項目寫了 `queues:true`，但程式已不再走到指令佇列：把 `queues:true` 刪掉 |
 | `ROW_NATIVE_UNKNOWN:` | 列的 `native` 動作名不在釘選的 Native 登記檔 `persistent_agent_commands.json`（或不是 `enqueueAdmitted`）；native 列沒寫動作名（只有 RETIRE 的死路由可以沒有）。家族列（`social.chat`＝聊天頻道）逐一檢查 |
