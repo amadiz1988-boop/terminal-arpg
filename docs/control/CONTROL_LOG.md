@@ -1,3 +1,7 @@
+## 2026-10-20 17:57:42 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #260 MERGED → b3d7f9cfaba0326df009a80d40061cb62662dc71
+
+head 6f50d94eb8394ce5d1cecc15ba43f8a1df6bd583（--match-head-commit）。
+
 ## 2026-10-20 17:57:29 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #260 @ 6f50d94eb8394ce5d1cecc15ba43f8a1df6bd583
 
 P-GUARD 連線登記表與守門（GUARD＋）：merge main＋補登記（UNTRIAGED 313→0、補 81 刪 35）、4 條規則移交 TT。窄審 PASS（0/0/5）；localci 全綠、變異 9/9；守門不依賴 GitHub Actions。工具／CI，不上正式機。
