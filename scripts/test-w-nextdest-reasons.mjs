@@ -42,7 +42,8 @@ assert.ok(start > 0 && end > start, 'APP_FUNCTION_NOT_FOUND');
 const stateDeltaContext = vm.createContext({ setTimeout, clearTimeout });
 stateDeltaContext.globalThis = stateDeltaContext;
 vm.runInContext(readFileSync(join(root, 'ops/ro-stack/dashboard/state-delta.js'), 'utf8'), stateDeltaContext);
-const pressContext = vm.createContext({ globalThis: { teleportReasonMessage, teleportCodeMessage }, StateDelta: stateDeltaContext.StateDelta });
+vm.runInContext(readFileSync(join(root, 'ops/ro-stack/dashboard/next-destination-ui.js'), 'utf8'), stateDeltaContext);
+const pressContext = vm.createContext({ globalThis: { teleportReasonMessage, teleportCodeMessage, NextDestinationUi: stateDeltaContext.NextDestinationUi }, StateDelta: stateDeltaContext.StateDelta });
 vm.runInContext(`${app.slice(start, end)}\nglobalThis.worldMapRefusalText = worldMapRefusalText;`, pressContext);
 const pressText = pressContext.globalThis.worldMapRefusalText;
 

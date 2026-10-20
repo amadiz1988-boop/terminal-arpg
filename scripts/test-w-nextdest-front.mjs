@@ -29,7 +29,7 @@ test('project: f.dest reaches derived.nextDestination; null clears it; a frame w
   // the null survives the "a pushed body never overwrites a known value with null" rule
   const previous = { nextDestination: { map: 'pay_fild04', by: 'player' } };
   assert.equal(D.pushedValueOmitted(previous, { nextDestination: null }, 'nextDestination', null), false);
-  assert.deepEqual(D.withoutOmittedFields(previous, { nextDestination: null }), { nextDestination: null });
+  assert.equal(JSON.stringify(D.withoutOmittedFields(previous, { nextDestination: null })), '{"nextDestination":null}');
 });
 
 test('sentence: only a destination the player set is announced; the name is Chinese; an unknown map never leaks its code', () => {
@@ -106,15 +106,48 @@ test('wiring (app.js): the farm press asks the helper; the supply window line go
   assert.match(apply, /NextDestinationUi\.supplying\(lastState\)/, 'confirm text by phase');
   assert.match(apply, /NextDestinationUi\.confirmText\(/);
   assert.match(apply, /NextDestinationUi\.arrivalDeadline\(lastState\)/, 'no 30-second arrival wait for a press during a supply');
-  assert.match(apply, /NextDestinationUi\.accepted\(result\)/);
-  assert.match(apply, /NextDestinationUi\.settle\(/);
-  assert.ok(apply.indexOf('NextDestinationUi.accepted(result)') < apply.indexOf('preflightAccepted'), 'a next-destination press plays no teleport film');
+  assert.match(apply, /NextDestinationUi\.finishPress\(\{result, arrivalWait,/);
+  assert.ok(apply.indexOf('NextDestinationUi.finishPress(') < apply.indexOf('preflightAccepted'), 'a next-destination press plays no teleport film');
+  assert.match(apply, /AbortSignal\.any\(\[travelSignal, arrivalWait\.signal\]\)/, 'the early arrival wait can be ended on its own');
+  assert.match(apply, /NextDestinationUi\.quiet\(arrivalPromise\.then/, 'an ended wait is not an unhandled rejection');
   assert.match(app, /NextDestinationUi\.stageText\(/);
   assert.match(app, /NextDestinationUi\.townConfirmText\(/);
   const html = read('index.html');
   const at = html.indexOf('/next-destination-ui.js'), appAt = html.indexOf('/app.js');
   assert.ok(at > 0 && at < appAt, 'the helper is loaded before app.js');
   assert.match(html, /\/next-destination-ui\.js\?v=[\w.-]+/);
+});
+
+test('finishPress(): a Native-decided answer ends the arrival wait, plays no film, and waits for the terminal only', async () => {
+  const calls = [];
+  const base = { arrivalWait: { abort: () => calls.push('abort') }, confirm: { classList: { add: (c) => calls.push(`confirm:${c}`) } },
+    presentation: { preflightRejected: () => calls.push('rejected') }, charId: 7, map: 'pay_fild04', nameOf, show: (t) => calls.push(`show:${t}`), isCurrent: () => true };
+  const other = await UI.finishPress({ ...base, commandId: id, result: { reason: 'WORLD_MAP_TELEPORT_QUEUED' } });
+  assert.equal(other, false);
+  assert.deepEqual(calls, [], 'any other answer is untouched');
+  const id3 = 'a23e4567-e89b-42d3-a456-426614174000';
+  const handled = UI.finishPress({ ...base, commandId: id3, result: { reason: 'WORLD_MAP_NEXT_DESTINATION_QUEUED' } });
+  await flush();
+  D.commands.deliver({ command: { commandId: id3, charId: 7, action: 'world_map_teleport', status: 'CONFIRMED', reasonCode: 'NEXT_DESTINATION_UNCHANGED', receipt: { nextMap: 'pay_fild04' } } });
+  assert.equal(await handled, true);
+  assert.deepEqual(calls, ['abort', 'confirm:hidden', 'rejected', 'show:補給完成後會前往 培倫野外 4']);
+  // without a receipt the sentence still names the map the player asked for
+  const id4 = 'b23e4567-e89b-42d3-a456-426614174000', shown = [];
+  const bare = UI.settle({ commandId: id4, charId: 7, map: 'pay_fild04', nameOf, show: (t) => shown.push(t), isCurrent: () => true });
+  D.commands.deliver({ command: { commandId: id4, charId: 7, action: 'world_map_teleport', status: 'CONFIRMED', reasonCode: 'NEXT_DESTINATION_SET', receipt: null } });
+  await bare;
+  assert.deepEqual(shown, ['補給完成後會前往 培倫野外 4']);
+});
+
+test('quiet(): a promise nobody awaits does not raise an unhandled rejection', async () => {
+  let unhandled = 0;
+  const onUnhandled = () => { unhandled += 1; };
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    UI.quiet(Promise.reject(new Error('aborted')));
+    await flush();
+  } finally { process.off('unhandledRejection', onUnhandled); }
+  assert.equal(unhandled, 0);
 });
 
 test('no timer, no poll, no fetch in the helper (連線鐵律 1)', () => {

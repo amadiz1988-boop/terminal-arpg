@@ -16,6 +16,18 @@ const TELEPORT_CONTEXT_MESSAGES = Object.freeze({
   // Never promise "no charge"; the position and Zeny pushes make the screen right, the player checks them before resending.
   RUNTIME_RESTARTED_RESULT_UNKNOWN: '伺服器重新啟動，傳送結果未定，目前無法確認：角色可能已到達目的地，也可能已經扣費。確認後畫面會自動更新；請先查看角色目前所在的地圖與 Zeny，再決定要不要重新傳送。',
   WORLD_MAP_TELEPORT_RESULT_UNKNOWN: '伺服器連線中斷，傳送結果確認中：角色可能已到達目的地，也可能已經扣費。確認後畫面會自動更新；請先查看角色目前所在的地圖與 Zeny，再決定要不要重新傳送。',
+  // G8L-211 W-NEXTDEST (Native PR #90 tools/pa-command-contract/next-destination-reasons.json): the rows Native pushes for a rainbow-bridge press during a
+  // supply journey (R0 = nothing changed, the supply goes on). The page names no internal state; scripts/test-w-nextdest-reasons.mjs pins the list.
+  NEXT_DESTINATION_JOURNEY_ENDED: '補給剛完成，請再按一次傳送。',
+  NEXT_DESTINATION_REPLACED: '已改成補給完成後前往其他地圖。',
+  SUPPLY_INTERRUPTED_BY_TRAVEL: '已前往城鎮，補給已中斷。',
+  SUPPLY_REQUIRED: '現在需要先補給，請再按一次傳送。',
+  DEATH_RETURN_IN_PROGRESS: '角色正在處理死亡後的回復，完成後再操作。',
+  SUPPLY_PARENT_INTENT_INVALID: '補給紀錄暫時無法讀取，沒有變更，請稍後再試。',
+  FARM_MAP_ACCESS_RESTRICTED: '這個地圖不能設為掛機地圖，請改選其他地圖。',
+  NO_ELIGIBLE_NORMAL_FARM_MONSTER: '這個地圖目前沒有可以掛機的怪物，請改選其他地圖。',
+  FARM_MAP_LEVEL_TOO_LOW: '等級不足，無法在這個地圖掛機，請改選其他地圖。',
+  SERVICE_CANCEL_COMMAND_UPDATE_FAILED: '中斷時發生問題，角色暫時無法操作，請稍後再試。',
 });
 // A bare reason code (WORLD_MAP_FOO, farm_bar); prose and Chinese text are the caller's own wording.
 const REASON_CODE = /^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$/;

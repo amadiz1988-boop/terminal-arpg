@@ -120,6 +120,7 @@
       out.running = Boolean(supplyPhase && supplyPhase !== 'IDLE') || farmRunningPhases.has(f.phase);
     }
     if (f.map !== undefined) derived.map = f.map;
+    if (f.dest !== undefined) derived.nextDestination = f.dest; // G8L-211 W-NEXTDEST: the supply journey's next destination {map, by}; null clears
     // Stats, items and equipment (Native field names, see docs/g211/notify-wire-protocol.md):
     // stats{str,agi,vit,int,dex,luk,points}, inv{gen,d:[item]} and equip:[[pos,nameid,refine]] in the /api/state
     // shapes through nativeSlot/nativeEquipment, the converter the server read model uses.
@@ -680,7 +681,7 @@
 
   // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
   // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
-  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError']);
+  const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError', 'nextDestination']);
   function pushedValueOmitted(previous, incoming, field, value) {
     if (PUSH_CLEARABLE_FIELDS.has(field)) return false;
     if (value === undefined || value === null)
