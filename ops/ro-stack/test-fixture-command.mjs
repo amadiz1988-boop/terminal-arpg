@@ -1,5 +1,7 @@
 // Admin transport admission only. Native rAthena decides atcommand permission.
 import { createHash, randomUUID } from 'node:crypto';
+import { serverCommandGrant } from './command-gate.mjs';
+import { enqueueCommand } from './command-queue-writer.mjs';
 const sessionIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const commandPattern = /^[a-z][a-z0-9_]{0,30}$/;
 const validArguments = value => Buffer.byteLength(value, 'utf8') <= 200 &&
@@ -196,10 +198,9 @@ export function createTestFixtureCommandTransport({ sql, escapeSql, audit, nativ
     // Fail closed when the existing audit store cannot record admission.
     await auditAttempt('admission_checked');
     await nativeGrant(normalized);
-    await sql(`INSERT IGNORE INTO persistent_agent_command
-      (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at)
-      VALUES ('${escapeSql(requestId)}',${normalized.charId},'${queueAction}',
-      '${escapeSql(payload)}','${payloadHash}',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`);
+    await enqueueCommand(serverCommandGrant('admin.fixture', queueAction), {
+      commandId: requestId, charId: normalized.charId, action: queueAction, payload, payloadHash, expectedRevision: revision,
+    }, { sql, escapeSql, rowCount: false });
     wake();
     const command = await readCommand(normalized, requestId);
     if (!matchesRequest(command)) {
@@ -325,10 +326,9 @@ export function createM1AcceptanceFixtureTransport({ sql, escapeSql, audit, nati
       eventType: 'M1_FIXTURE_REQUEST', errorCode: 'admission_checked', commandId: requestId });
     await nativeGrant({ adminSessionId: context.sessionId, adminActorId: context.actorAdminId,
       adminAuthMethod: context.authMethod, createdFrom: profile });
-    await sql(`INSERT IGNORE INTO persistent_agent_command
-      (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at)
-      VALUES ('${escapeSql(requestId)}',${targetCharId},'${action}',
-      '${escapeSql(payload)}','${payloadHash}',${revision},'QUEUED',CURRENT_TIMESTAMP(3));`);
+    await enqueueCommand(serverCommandGrant('admin.fixture', action), {
+      commandId: requestId, charId: targetCharId, action, payload, payloadHash, expectedRevision: revision,
+    }, { sql, escapeSql, rowCount: false });
     wake();
     const command = await readCommand(requestId);
     if (!command || command.action !== action || command.expectedRevision !== revision ||

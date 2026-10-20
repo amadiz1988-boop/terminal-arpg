@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { serverCommandGrant } from './command-gate.mjs';
+import { enqueueCommand } from './command-queue-writer.mjs';
 const int = (v) => Number.isSafeInteger(v) && v > 0;
 const uuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 const fail = (code, status = 422) => { throw Object.assign(new Error(code), { status }); };
@@ -105,8 +107,9 @@ export function createAuctionWebStore(pool, { textCleanupQueue = false, playerTe
         for (const c of cleanup) {
           const payload = JSON.stringify({ accountId: account.accountId, requestId: body.requestId, recipientId: c.recipientId });
           const hash = createHash('sha256').update(`auction_mail_prune\0${account.characterId}\0${payload}`).digest('hex');
-          await db.query("INSERT INTO persistent_agent_command(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES (?,?,'auction_mail_prune',?,?,0,'QUEUED',CURRENT_TIMESTAMP(3))",
-            [c.commandId, account.characterId, payload, hash]);
+          await enqueueCommand(serverCommandGrant('auction.prune', 'auction_mail_prune'), {
+            commandId: c.commandId, charId: account.characterId, action: 'auction_mail_prune', payload, payloadHash: hash, expectedRevision: 0,
+          }, { sql: db.query.bind(db), parameterized: true });
         }
         queuedCleanup = cleanup.length > 0;
         return receipt;

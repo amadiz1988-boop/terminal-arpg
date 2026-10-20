@@ -1,3 +1,4 @@
+import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -98,7 +99,7 @@ async function ammoRegression() {
     const context = vm.createContext({
       // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
       assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
-      createHash, sql, runtimeMode:'production', nativeSupplyPolicyCommandEnabled:false,
+      createHash, sql, commandWriteGrant, enqueueCommand, runtimeMode:'production', nativeSupplyPolicyCommandEnabled:false,
       farmOperations:{assertCurrent(){}}, ownershipActions:new Set(['equip_item','unequip_item']),
       rolloutGatedActions:new Set(), isKafraAction:()=>false, isGachaAction:()=>false,
       CHAT_ACTIONS:new Set(), EMOTION_ACTIONS:new Set(), AUCTION_ACTIONS:{},
@@ -123,6 +124,7 @@ async function ammoRegression() {
     vm.runInContext(catalog[0]+'\n'+['catalogEntry','inventoryItemFacts','serverAgentInventoryItems','findInventoryEntry',
       'parseOwnershipCommandRow','readOwnershipCommand','ownershipCommandReadback','buildAgentCommandInsertSql','queueOwnershipCommand','queueItemAction']
       .map(actualFunction).join('\n'),context,{timeout:1000});
+    context.queueOwnershipCommand = registeredQueue(context.queueOwnershipCommand);
     const projection = () => context.serverAgentInventoryItems({inventory:[row]},24)[0];
     const equip = (input={}) => context.queueItemAction(account,{action:'equip',
       inventoryIndex:row.inventoryIndex,inventoryGeneration:row.inventoryGeneration,commandId,...input});
