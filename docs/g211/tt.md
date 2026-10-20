@@ -152,7 +152,7 @@ A3e（過場，中控裁定 2，以及 DECISIONS「g211-plan-fix 待裁 11 件�
 C2（Native 每個終態都推 frame）、C5（測試碼不外洩）是 Native 端，TT-N 負責。
 
 ## 框架自己的測試與變異
-`test-g211-tt-self.mjs`：每個檢查都要「好樣本通過、壞樣本以自己的前綴失敗」。`G211_TT_MUTANT=M<n>` 在記憶體裡削弱一個檢查（`scripts/lib/g211-tt/mutant.mjs` 列表）；`node scripts/g211-tt/mutants.mjs` 逐一執行，要求每個變異都讓 self（或 ratchet／table）測試變紅，0 存活。
+`test-g211-tt-self.mjs`：每個檢查都要「好樣本通過、壞樣本以自己的前綴失敗」。`G211_TT_MUTANT=M<n>` 在記憶體裡削弱一個檢查（`scripts/lib/g211-tt/mutant.mjs` 列表）；`node scripts/g211-tt/mutants.mjs` 逐一執行，要求每個變異都讓 self（或 ratchet／table）測試變紅，0 存活。開跑前先跑一次沒有變異的控制組，控制組不綠就停止、不算任何擊殺；`--only` 選到 0 個變異（例如打錯編號）以非 0 結束且不寫 `completed:true`。回報器自己的測試（`test-g211-tt-mutations.mjs`）只在這之前跑一次，不放進每個變異的套件。
 
 ## 不在範圍
 W-GATE 通用閘門、`ReasonText` 單一白話函式（W-RESULT）、任何畫面或 handler 行為、#276 允許清單格式。
