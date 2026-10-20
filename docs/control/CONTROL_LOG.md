@@ -1,3 +1,7 @@
+## 2026-10-20 15:59 (UTC+8) G8L-211 DEPLOY RESULT 正式機 D3 Native PASS
+
+部署 ID G8L211-native-2ffb71b-20261020-1519。map-server.exe 換成 Native main 2ffb71b6（SHA256 1944aa48…9140，#88＋#89）、conf/persistent_agent_commands.json 換成 76b4cf5（CRLF，備份 3ccd37e）；char、login 不變。restart-map PASS：map PID 1580→33964，離線 8.63 s，item_db 29419＝29419。gate：SVN git_2ffb71b6…_dirty0、NPC 20201／Warps 422、contract 66 actions、COMMAND_SEQ_UNAVAILABLE 1 行、BOOT_COMMANDS_CLOSED 0／0（換前 ACCEPTED 2 皆 claim_agent，不在結案範圍）、FAULT 變數 0、QUARANTINED 0。真 Native 重連：頁面不關，ready 後 9.0 s 回到 full、鎖畫面 0；強制重連 75 ms。measure 換後 10/10×2，伺服器→畫面 p95 66.5／26.5 ms，指令→畫面 p95 從約 600 ms 降到 81.5／59.5 ms。smoke（150111）：轉蛋 3/3 可用、配點連點 10 次 0 過期值、彩虹橋 OK、取消補給 phase 1.0 s 到畫面、SAFETY_MISS 0。10 分鐘觀察 map log／Dashboard err 0 新例外。沒有回退。待中控知情：回世界樹／彩虹橋的指令結果推送換前換後都沒推（既有，非 D3 退步）；轉蛋第 1 次「暫時無法使用」約 10 s。QUIET-WINDOW 未刪（中控做）。
+
 ## 2026-10-20 15:19:49 (UTC+8) G8L-211 DEPLOY START 正式機 D3 Native map＋conf（main 2ffb71b6）
 
 部署 ID G8L211-native-2ffb71b-20261020-1519。接在 D2 PASS 之後、同一安靜時段。換 map-server.exe（2ffb71b6，#88 N-P0a＋#89 N-P0b）＋conf/persistent_agent_commands.json（blob 76b4cf5）；char／login 不換。依據 DEPLOY-PLAN §6.6；R9 B 段 PASS、A′（舊 exe＋新 conf）安全；審查 PASS。必過驗收：map gate（SVN、item_db 29419、NPC 20201／Warps 422、BOOT_COMMANDS_CLOSED＝換前 ACCEPTED 筆數）、真 Native 重連、g211-measure 雙向（換前／換後）、smoke（轉蛋、配點連點 10 次無過期值、彩虹橋、取消補給），另加傳送結果推送延遲換前換後對照。回退 restart-map .bak＋conf 備份一起還原。已知既有缺陷 I-68（倉庫交易偶發隔離）不擋。執行者 model=claude-opus-5-5 effort=high。
