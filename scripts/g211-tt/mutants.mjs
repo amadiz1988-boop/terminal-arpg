@@ -37,23 +37,27 @@ if (arg('--product') && !only) {
   const original = readFileSync(file, 'utf8');
   const tmp = mkdtempSync(join(tmpdir(), 'g211-tt-product-'));
   const table = (await import(new URL('../../ops/ro-stack/command-table.mjs', import.meta.url))).COMMAND_TABLE;
-  // a synthetic #260 registry (every row's route with the row's own F) and a synthetic #276 allowlist (route[...] for every waits-native row)
-  const registryEntries = [...new Map(table.map(row => [`${row.method} ${row.path.replace(':id', ':param')}`, row.flow])).entries()].map(([key, flow]) => ({ kind: 'route', key, flow }));
-  writeFileSync(join(tmp, 'registry.json'), JSON.stringify({ entries: registryEntries }));
+  // the REAL #260 registry (docs/g211/flow-registry.json, in main) and a synthetic #276 allowlist (route[...] for every waits-native row; #276 is not in main)
   writeFileSync(join(tmp, 'allowlist.json'), JSON.stringify({ entries: table.filter(row => row.legacy.includes('waits-native')).map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) }));
-  const env = { G211_TT_REGISTRY: join(tmp, 'registry.json'), G211_TT_ALLOWLIST: join(tmp, 'allowlist.json') };
+  const env = { G211_TT_ALLOWLIST: join(tmp, 'allowlist.json') };
   const mutate = (label, what, edit, expect, extraEnv = {}) => {
     writeFileSync(file, edit(original));
     const result = run(dir, { ...env, ...extraEnv }, label);
     writeFileSync(file, original);
     results.push({ id: label, what, ...result, expect });
   };
-  const baseline = run(dir, env, 'baseline-with-synthetic-registry');
-  results.push({ id: 'P0', what: 'unmutated table with the synthetic registry + allowlist must be GREEN', ...baseline, killed: !baseline.killed, expect: 'green' });
+  const baseline = run(dir, env, 'baseline-with-real-registry');
+  results.push({ id: 'P0', what: 'unmutated table with the real registry + synthetic allowlist must be GREEN', ...baseline, killed: !baseline.killed, expect: 'green' });
   mutate('P1', 'the table loses a row (quest.dispatch)', text => text.split('\n').filter(line => !line.includes("row('quest.dispatch'")).join('\n'), 'ROW_MISSING / Q1 set test');
   mutate('P2', 'a row gets the wrong F number (stat.allocate F040 -> F999)', text => text.replace("'allocate_stat_point', 'F040'", "'allocate_stat_point', 'F999'"), 'ROW_FLOW');
   mutate('P3', 'a legacy reason stays after its evidence is gone (the allowlist loses stat.allocate)', text => text, 'STALE_LEGACY:W',
     { G211_TT_ALLOWLIST: (() => { const path = join(tmp, 'allowlist-minus.json'); writeFileSync(path, JSON.stringify({ entries: table.filter(row => row.legacy.includes('waits-native') && row.id !== 'stat.allocate').map(row => ({ site: `dashboard.mjs::dispatch>route[${row.path}]::call:x` })) })); return path; })() });
+  // fix1 (audit Top10 #1, ruling 2, review m1): deadline, film and multi-action F
+  mutate('P4', 'a hunt row goes back to the deadlock date (hunt.target until 11-06 -> 11-03, before W-GATE)', text => text.replace("'F102', 'W-HUNT', '11-06'", "'F102', 'W-HUNT', '11-03'"), 'ROW_UNTIL_BEFORE_OWNER');
+  mutate('P5', 'the hunt rows lose their film (film travel -> null)', text => text.replace("why: HUNT_WHY, film: 'travel' }", "why: HUNT_WHY, film: null }"), 'film column test');
+  mutate('P6', 'item.equip forgets the F the registry holds (registryFlow removed)', text => text.replace("'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }", "'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'] }"), 'ROW_FLOW');
+  mutate('P7', 'the hunt rows lose their reasonOwner override (S and R fall back to N-PREFIX / W-GATE)', text => text.replace("reasonOwner: { 'reads-world': 'W-HUNT', 'stop-first-in-web': 'W-HUNT' }", "reasonOwner: {}"), 'ROW_UNTIL_BEFORE_OWNER');
+  mutate('P8', 'W-GATE is due a day earlier but the rows keep 11-06 (slack)', text => text.replace("'W-GATE': '2026-11-06'", "'W-GATE': '2026-11-05'"), 'ROW_UNTIL_AFTER_OWNERS');
 }
 
 console.log('id | killed | failing tests | prefixes');

@@ -23,7 +23,7 @@ export function checkRowComplete(row, examples, ctx) {
   if (row.owner !== undefined && !ctx.owners.has(row.owner)) bad(`owner ${row.owner} is not a known pack`);
   // film (control ruling 2): the only value is 'travel'; null = no film. Missing is incomplete, anything else or a web row is ROW_FILM.
   if (row.film === undefined) bad('missing film');
-  else if (row.film !== null && row.film !== 'travel') failures.push(`ROW_FILM:${row.id} film "${row.film}" is not travel or null: the film has ONE start signal (command.stage==='travel')`);
+  else if (!mutant('M34') && row.film !== null && row.film !== 'travel') failures.push(`ROW_FILM:${row.id} film "${row.film}" is not travel or null: the film has ONE start signal (command.stage==='travel')`);
   else if (row.film === 'travel' && row.kind !== 'native') failures.push(`ROW_FILM:${row.id} a web row has no Native result frame to carry stage travel`);
   if (!(row.reasons === 'auto' || Array.isArray(row.reasons))) bad('reasons must be "auto" or a list');
   if (row.kind === 'native' && row.status === 'wired' && !row.native) bad('a wired native row needs its Native action');
@@ -120,7 +120,7 @@ export function checkRegistry(rows, registry, { isPlayerCommandRoute }) {
   for (const row of rows) {
     if (flowIds && !flowIds.has(row.flow)) failures.push(`ROW_FLOW_UNKNOWN:${row.id} ${row.flow} is not a flow of the registry`);
     const sameRoute = rows.filter(other => other.method === row.method && normal(other.path) === normal(row.path));
-    if (row.registryFlow !== undefined && (row.registryFlow === row.flow || sameRoute.length < 2))
+    if (!mutant('M32') && row.registryFlow !== undefined && (row.registryFlow === row.flow || sameRoute.length < 2))
       failures.push(`ROW_REGISTRYFLOW_STRAY:${row.id} registryFlow ${row.registryFlow} ${row.registryFlow === row.flow ? 'equals the row flow' : 'on a route no other row shares'}: remove it`);
   }
   const reported = new Set();
@@ -129,6 +129,7 @@ export function checkRegistry(rows, registry, { isPlayerCommandRoute }) {
     reported.add(`${group[0].id}|${entry.flow}`);
     failures.push(`ROW_FLOW:${group[0].id} registry (${entry.file ?? '?'}) says ${entry.flow}, rows say ${[...new Set(group.map(row => row.registryFlow ?? row.flow))].join('/')}`);
   };
+  if (mutant('M31')) return failures;
   for (const entry of literals) compare(entry, rows.filter(row => methodOk(entry.method, row.method) && normal(row.path) === normal(entry.path)));
   // a row whose own F is not on any entry of its route (and says nothing) is wrong too: group by what the entries of the route carry
   for (const row of rows) {

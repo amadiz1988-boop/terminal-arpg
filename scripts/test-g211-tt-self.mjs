@@ -126,6 +126,11 @@ test('A4 (page fixture, scenario command): the real page asks the server for not
   await fails(checkA4(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, ...badApp("globalThis.StateDelta?.commands?.deliver(data); setTimeout(() => fetch('/api/ro/agents/7/ownership/commands/x'), 1500);\n      if (Number(data.lost) > 0)") })), 'A4_REFRESH:');
   await fails(checkA4(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, ...badApp("globalThis.StateDelta?.commands?.deliver(data); fetch('/api/state'); fetch('/api/state');\n      if (Number(data.lost) > 0)") })), 'A4_REFRESH:');
 });
+test('A4_RESULT: a page that never takes the pushed result proves nothing; a page that does not even load is FIXTURE_ERROR (thrown, never a pass)', async () => {
+  await fails(checkA4(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, ...badApp(String.raw`
+      if (Number(data.lost) > 0)`) })), 'A4_RESULT:');
+  await assert.rejects(checkA4(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, pageFiles: { 'ops/ro-stack/dashboard/state-delta.js': source => `throw new Error('page did not load');\n${source}` } })), /FIXTURE_ERROR:the page did not load/);
+});
 test('A4: the fixture result is read from a child process of the real fixture (a throwing page is a framework error, not a pass)', async () => {
   const { runCommandPage } = await import('./lib/g211-tt/command-page.mjs');
   const ok = await runCommandPage({ path: '/api/item-action', body: EXAMPLES.valid[0], view: { commandId: uuid(3), action: 'use_item', status: 'CONFIRMED', reasonCode: null, receipt: null } });

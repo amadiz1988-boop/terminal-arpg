@@ -50,6 +50,7 @@ export function checkRowDeadline(row, rules) {
 
 // Field/code groups and pending files carry an owner too: their date may not be earlier than that pack (slack is allowed there).
 export function checkGroupDeadline(group, rules) {
+  if (mutant('M35')) return [];
   const label = group.scope ?? group.file ?? '?';
   if (!group.owner) return [];
   const due = dueOf(rules, group.owner);

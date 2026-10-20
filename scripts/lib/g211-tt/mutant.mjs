@@ -15,5 +15,5 @@ export const FRAMEWORK_MUTANTS = Object.freeze({
   M24: 'a row deadline may be earlier than its owner packs', M25: 'a row deadline may be later than its owner packs', M26: 'a package due date may move later without a decision card',
   M27: 'a package may be extended more than once', M28: 'A3e lets the 202 start the film', M29: 'A3e does not require the stage frame to start the film',
   M30: 'A3e allows a film to start twice', M31: 'F numbers are not compared with the registry route entries', M32: 'registryFlow strays are not reported',
-  M33: 'A4 ignores the fixture IDLE_REPEAT_READ verdict', M34: 'film column accepts any value',
+  M33: 'A4 ignores the fixture IDLE_REPEAT_READ verdict', M34: 'film column accepts any value', M35: 'register group deadlines are not compared with their owner pack', M36: 'A4 does not check the page took the result',
 });

@@ -201,7 +201,7 @@ export async function checkA4(row, ex, env) {
   if (unknown) views.push(view(902, 'ACCEPTED', unknown));
   const result = await env.commandPage({ path: concretePath(row.path), body: ex.valid[0], views });
   const failures = [];
-  if (!result.resultSeen) failures.push(`A4_RESULT:${row.id} the page did not take the pushed result(s): nothing after it can be trusted`);
+  if (!mutant('M36') && !result.resultSeen) failures.push(`A4_RESULT:${row.id} the page did not take the pushed result(s): nothing after it can be trusted`);
   if (!mutant('M11') && result.afterResult.length) failures.push(`A4_REFRESH:${row.id} read after the result: ${result.afterResult.map(call => `${call.method} ${call.path}`).join(', ')}`);
   if (!mutant('M33')) for (const violation of result.violations) failures.push(`A4_REFRESH:${row.id} ${violation.code} ${violation.endpoint ?? violation.label} x${violation.count}`);
   return failures;
