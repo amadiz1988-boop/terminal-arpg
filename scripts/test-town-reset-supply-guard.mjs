@@ -26,8 +26,9 @@ function fn(name, text = source) {
   return start < 0 ? '' : text.slice(start + 1, text.indexOf('\n}', start + 1) + 2);
 }
 class HttpError extends Error {
-  constructor(statusCode, message, retryAfter = 0, publicCode = '') {
+  constructor(statusCode, message, retryAfter = 0, publicCode = '', admission = '') {
     super(message); this.statusCode = statusCode; this.retryAfter = retryAfter; this.publicCode = publicCode;
+    if (admission) this.admission = admission;
   }
 }
 const publicErrorMessage = vm.runInNewContext(`${fn('publicErrorMessage')}; publicErrorMessage`, { Error });
@@ -123,6 +124,7 @@ const refused = async run => {
 const assertSupplyRefusal = (error, log, label) => {
   assert.ok(error, `${label}: refused`);
   assert.equal(error.statusCode, 409, label);
+  assert.equal(error.admission, 'refused', `${label}: refused before any write, so the page closes the wait with the reason (W2)`);
   assert.deepEqual(body(error), { error: TEXT, code: 'SUPPLY_IN_PROGRESS' }, label);
   assert.deepEqual(log, [], `${label}: 0 SQL, 0 stop_farm, 0 commands, 0 waits`);
 };
@@ -187,7 +189,8 @@ test('the server guard runs before any await, SQL or Stop in both entries', () =
   const shared = fn('refuseWhileSupplying');
   assert.match(shared, /pushReadModel\.snapshot\(account\)/, 'push read model, 0 SQL');
   assert.doesNotMatch(shared, /await|sql|readCharacter|afkStatusLabel/);
-  assert.match(shared, /new HttpError\(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS'\)/);
+  assert.match(shared, /new HttpError\(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS', 'refused'\)/);
+  assert.match(shared, /W-NEXTDEST/, 'the transitional 409 names who removes it');
 });
 
 // ---- button layer: the real app.js town and reset code, same shared check ----
