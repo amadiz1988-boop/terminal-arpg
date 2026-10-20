@@ -68,8 +68,7 @@ async function configPass({ instancesRoot, execute, backupRoot, now, beforeWrite
     if (!backupRoot) throw new Error('BACKUP_ROOT_REQUIRED');
     await beforeWrite?.(path);
     if (sha256(await readFile(path)) !== sha256(bytes)) { report.skipped.push({ relativePath, reason: 'CHANGED_DURING_RUN' }); continue; }
-    const after = Buffer.from(`${JSON.stringify(next, null, 2)}
-`, 'utf8');
+    const after = Buffer.from(`${JSON.stringify(next, null, 2)}\n`, 'utf8');
     await atomicWrite(join(backupRoot, 'files', relativePath), bytes); // backup before the first change
     await atomicWrite(path, after);
     entries.push({ relativePath, beforeSha256: sha256(bytes), afterSha256: sha256(after),
@@ -77,8 +76,7 @@ async function configPass({ instancesRoot, execute, backupRoot, now, beforeWrite
     report.converted++;
   }
   if (execute && entries.length) {
-    await atomicWrite(join(backupRoot, 'manifest.json'), Buffer.from(`${JSON.stringify({ kind, at: now, entries }, null, 2)}
-`, 'utf8'));
+    await atomicWrite(join(backupRoot, 'manifest.json'), Buffer.from(`${JSON.stringify({ kind, at: now, entries }, null, 2)}\n`, 'utf8'));
   }
   return report;
 }
