@@ -49,11 +49,19 @@ const mutations = [
   ['ordinary-queue-always-first', 0, s => replace(s,
     '(this.preferWakeLoad || !this.pendingLoads.size)', '(!this.pendingLoads.size)')],
 ];
+const HARNESS_FAULT = /testTimeoutFailure|cancelledByParent/;
+const INVALID_MUTANT = /ERR_MODULE_NOT_FOUND|ENOENT|SyntaxError|ReferenceError/;
+const ASSERTION_KILL = /AssertionError|ERR_ASSERTION/;
+
+// A kill is only an assertion the mutant failed. Cancelling the runner, a
+// crashed child, or a spawn timeout is a harness fault and fails the round.
 export function mutationRunVerdict(run) {
   const output = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
-  const detected = run.status !== 0 && /AssertionError|ERR_ASSERTION|testTimeoutFailure|cancelledByParent/.test(output)
-    && !/ERR_MODULE_NOT_FOUND|ENOENT|SyntaxError|ReferenceError/.test(output);
-  return detected ? 'killed' : 'survived';
+  // An assertion that already failed is a kill even when the framework also timed out.
+  if (run.status !== 0 && ASSERTION_KILL.test(output) && !INVALID_MUTANT.test(output)) return 'killed';
+  if (run.error || run.signal || HARNESS_FAULT.test(output)) return 'error';
+  if (INVALID_MUTANT.test(output)) return 'invalid';
+  return 'survived';
 }
 
 const require = createRequire(import.meta.url);
@@ -91,10 +99,11 @@ try {
       continue;
     }
     const verdict = mutationRunVerdict(run);
-    const detected = verdict === 'killed';
-    if (detected) killed++; else survived++;
-    console.log(JSON.stringify({ name, verdict: detected ? 'KILLED' : 'SURVIVED_OR_INVALID', exit: run.status, error: run.error?.code ?? null }));
-    if (!detected) console.log(output.slice(-6000));
+    assert.notEqual(verdict, 'error', `${name}: harness fault is not a kill: ${output.slice(-6000)}`);
+    assert.notEqual(verdict, 'invalid', `${name}: mutant did not execute: ${output.slice(-6000)}`);
+    if (verdict === 'killed') killed++; else survived++;
+    console.log(JSON.stringify({ name, verdict: verdict === 'killed' ? 'KILLED' : 'SURVIVED', exit: run.status, error: run.error?.code ?? null }));
+    if (verdict !== 'killed') console.log(output.slice(-6000));
   }
 } finally { rmSync(folder, { recursive: true, force: true }); }
 console.log(JSON.stringify({ mutations: mutations.length, killed, survived }));
