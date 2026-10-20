@@ -22,7 +22,7 @@ assert.equal(configControlVisible('combat.attack.routeToLock'), false);
 assert.equal(configCapability(unaccepted, 'combat.skills.attackSlots'), 'PARTIAL');
 assert.equal(configCapability(unaccepted, 'combat.skills.partySkills'), 'UNAVAILABLE');
 assert.equal(configCapability({ applied: false, capabilities: { 'combat.profile': 'SUPPORTED' } }, 'combat.profile'), 'PARTIAL');
-assert.equal(configCapability({ applied: false, editable: true, capabilities: { 'supply.enabled': 'SUPPORTED' } }, 'supply.enabled'), 'SUPPORTED');
+assert.equal(configCapability({ applied: false, editable: true, capabilities: { 'supply.services.buy.enabled': 'SUPPORTED' } }, 'supply.services.buy.enabled'), 'SUPPORTED');
 assert.equal(configCapability({ applied: true, capabilities: { 'combat.profile': 'SUPPORTED' } }, 'combat.profile'), 'SUPPORTED');
 assert.equal(configCapability({ applied: true, capabilities: { 'combat.profile': 'PARTIAL' } }, 'combat.profile'), 'PARTIAL');
 assert.equal(configCapability({ applied: true, capabilities: { 'combat.profile': 'UNAVAILABLE' } }, 'combat.profile'), 'UNAVAILABLE');
@@ -43,18 +43,25 @@ assert.equal(configSection('supply.tools.butterflyWing.required'), '蝴蝶翅膀
 assert.equal(configSection('combat.itemUse'), 'HP / SP');
 const before = defaultCanonicalConfig();
 const editableSupply = { editable: true, capabilities: Object.fromEntries([
-  'supply.enabled', 'supply.services.buy.enabled', 'supply.services.buy.rules',
+  'supply.services.buy.enabled', 'supply.services.buy.rules',
 ].map((path) => [path, 'SUPPORTED'])) };
 const changed = (mutate, execution = editableSupply) => {
   const after = clone(before);
   mutate(after);
   return configWriteAdmission(before, after, execution);
 };
-// Hunt Settings V3 defaults supply.enabled=true and weight=80; mutate away from them.
-assert.deepEqual(changed((config) => { config.supply.enabled = false; }),
+// Hunt Settings V3 defaults buy.enabled=true and weight=80; mutate away from them.
+assert.deepEqual(changed((config) => { config.supply.services.buy.enabled = false; }),
   { ok: true, unsupportedPaths: [] });
-assert.deepEqual(changed((config) => { config.supply.enabled = false; }, unaccepted),
-  { ok: false, unsupportedPaths: ['supply.enabled'] });
+assert.deepEqual(changed((config) => { config.supply.services.buy.enabled = false; }, unaccepted),
+  { ok: false, unsupportedPaths: ['supply.services.buy.enabled'] });
+// G8L-211: the master switch is gone; a stale page that still sends it is refused even when the supply paths are attested.
+for (const value of [true, false]) {
+  assert.deepEqual(changed((config) => { config.supply.enabled = value; }),
+    { ok: false, unsupportedPaths: ['supply.enabled'] });
+  assert.deepEqual(changed((config) => { config.supply.enabled = value; }, unaccepted),
+    { ok: false, unsupportedPaths: ['supply.enabled'] });
+}
 assert.deepEqual(changed((config) => { config.supply.weightTriggerPercent = 70; }),
   { ok: false, unsupportedPaths: ['supply.weightTriggerPercent'] });
 assert.deepEqual(changed((config) => { config.combat.profile = 'SKILL_CAST'; }),
@@ -69,10 +76,10 @@ assert.equal(configRowFieldSupported('buy', 'maxAmount'), true);
 assert.equal(configRowFieldSupported('buy', 'npc'), false);
 assert.equal(configRowFieldSupported('selfSkill', 'conditions.hp'), true);
 assert.equal(configRowFieldSupported('selfSkill', 'conditions.whenStatusActive'), false);
-assert.equal(M1_EXECUTOR_PATHS.length, 17);
+assert.equal(M1_EXECUTOR_PATHS.length, 16); // G8L-211: was 17 with supply.enabled
 assert.deepEqual(m1ConfigExecutionCapabilities(false, true), {});
 assert.deepEqual(m1ConfigExecutionCapabilities(true, false), {});
-assert.equal(Object.keys(m1ConfigExecutionCapabilities(true, true)).length, 17);
+assert.equal(Object.keys(m1ConfigExecutionCapabilities(true, true)).length, 16);
 assert.equal(configCapability({ editable: true,
   capabilities: m1ConfigExecutionCapabilities(true, true) }, 'combat.skills.selfSkills'), 'SUPPORTED');
 const m1Execution = { editable: true, capabilities: m1ConfigExecutionCapabilities(true, true) };
@@ -81,12 +88,12 @@ const editable = visible.filter((descriptor) => !descriptor.fixed && !descriptor
   configCapability(m1Execution, descriptor.path) === 'SUPPORTED');
 const disabled = visible.filter((descriptor) => !descriptor.fixed && !descriptor.readOnly &&
   configCapability(m1Execution, descriptor.path) !== 'SUPPORTED');
-assert.equal(all.length, 46);
-assert.equal(visible.length, 45);
+assert.equal(all.length, 45); // G8L-211: supply.enabled removed from the schema (was 46)
+assert.equal(visible.length, 44);
 assert.equal(visible.filter((descriptor) => descriptor.fixed).length, 3);
 assert.deepEqual(configCapabilityCounts(m1Execution),
-  { SUPPORTED: 16, PARTIAL: 20, UNAVAILABLE: 5 });
-assert.equal(editable.length, 16);
+  { SUPPORTED: 15, PARTIAL: 20, UNAVAILABLE: 5 });
+assert.equal(editable.length, 15); // G8L-211: was 16 with supply.enabled
 assert.equal(visible.filter((descriptor) => descriptor.fixed || descriptor.readOnly).length, 4);
 assert.deepEqual(new Set(editable.map((descriptor) => descriptor.path)),
   new Set(M1_EXECUTOR_PATHS.filter((path) => path !== 'combat.attack.mode')));

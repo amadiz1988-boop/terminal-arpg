@@ -98,6 +98,8 @@
     'derived.supplyCycle': {cells: ['afk', 'supplyStage']}, 'derived.supplyPhase': {cells: ['afk', 'supplyStage']},
     'derived.supplyItemId': {cells: ['afk', 'supplyStage']}, 'derived.supplyItemAmount': {cells: ['afk', 'supplyStage']},
     'derived.cycles': {cells: ['afk']},
+    // arv {src:FARM, st:STANDBY, rc, at} (PHASE group): the standby reason hint is drawn by the automation cell (#automationNotice); the last seen `at` is model only.
+    'derived.standbyReason': {cells: ['automation']}, 'derived.standbyArvAt': {cells: []},
     inventory: {compare: 'inventory'}, 'derived.inventory': {compare: 'inventory'},
     inventoryGeneration: {compare: 'inventory'}, 'derived.inventoryGeneration': {compare: 'inventory'},
     equipment: {compare: 'equipment'},
@@ -137,6 +139,7 @@
     slots: ['derived.inventorySlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],
     cycles: ['derived.cycles'],
+    arv: ['derived.standbyReason', 'derived.standbyArvAt'], // only the farm STANDBY shape; other arrival shapes stay with N-ARRIVE-W2
     inv: ['inventory', 'inventoryGeneration', 'derived.inventory', 'derived.inventoryGeneration'],
     stats: [...STAT_KEYS.flatMap(key => [`character.${key}`, `derived.${key}`]), 'character.statusPoint', 'derived.statusPoint',
       ...Object.keys(derivedStatPaths)], // stats.d (N-STATS2) -> derived.attack...
@@ -157,7 +160,6 @@
   // Known and deliberately not painted (DESIGN §2.3): 0 DOM, 0 log. W7 reads this list for "unknown, log only".
   const KNOWN_NOT_DRAWN = Object.freeze({
     buffs: 'F058: no buff row on screen; a new row is a new screen (user decision)',
-    arv: 'N-ARRIVE-W2 owns arrival',
     dead: 'phase carries the screen state',
     respawning: 'phase carries the screen state',
     grind: 'W-GT',
