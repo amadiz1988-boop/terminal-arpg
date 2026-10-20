@@ -54,7 +54,7 @@ test('I-59: the manual-travel live-revision wait is one approved exception row (
   assert.doesNotMatch(rows[0].why, /P-ASYNC-Q/);
   assert.match(rows[0].why, /W-HUNT-a/);
   assert.equal(rows[0].deadline, '2026-11-15');
-  assert.ok(rows[0].deadline >= '2026-11-12', 'TT rule: a legacy row's deadline is not earlier than its owner package (W-HUNT-a: 11-03 early / 11-12 fixed)');
+  assert.ok(rows[0].deadline >= '2026-11-12', 'TT rule: a legacy row deadline is not earlier than its owner package (W-HUNT-a: 11-03 early / 11-12 fixed)');
   assert.match(rows[0].at, /^\(charId,current\.revision\)/);
   assert.match(rows[0].why, /I-59/);
 });
