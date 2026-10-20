@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { COMMAND_TABLE, commandRoutes, commandRoutePatterns, ownershipActionsFrom, LEGACY_REASONS } from '../ops/ro-stack/command-table.mjs';
+import { COMMAND_TABLE, commandRoutes, commandRoutePatterns, ownershipActionsFrom, LEGACY_REASONS, PACKAGE_DUE, REASON_OWNER } from '../ops/ro-stack/command-table.mjs';
 import { isPlayerCommandRoute } from '../ops/ro-stack/item-action-admission.mjs';
 import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
@@ -54,7 +54,7 @@ test('source: item-action-admission.mjs and dashboard.mjs read the table instead
   assert.ok(/const ownershipActions = new Set\(ownershipActionsFrom\(\{ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION \}\)\);/.test(sources['ops/ro-stack/dashboard.mjs']));
 });
 
-const ctx = { cells: new Set(Object.keys(createRealPage().StateApply.CELLS)), owners: new Set(OWNERS), today: today() };
+const ctx = { cells: new Set(Object.keys(createRealPage().StateApply.CELLS)), owners: new Set(OWNERS), today: today(), rules: { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER } };
 test('table: 51 unique ids, frozen, every row complete, every row has examples', () => {
   assert.equal(COMMAND_TABLE.length, 51, 'PLAN §3.1 measured 51 rows');
   assert.equal(new Set(COMMAND_TABLE.map(row => row.id)).size, COMMAND_TABLE.length, 'ROW_DUP: ids are unique');
@@ -134,4 +134,20 @@ test('route registry (#260 P-GUARD): the table and the registry describe the sam
   const registry = JSON.parse(readFileSync(registryPath, 'utf8'));
   const failures = checkRegistry(COMMAND_TABLE, registry, { isPlayerCommandRoute });
   assert.deepEqual(failures, [], lines(failures));
+});
+
+test('film column (control ruling 2): exactly world_map_teleport and the two hunt entries are travel; no other row has a film', () => {
+  const film = COMMAND_TABLE.filter(row => row.film === 'travel').map(row => row.id).sort();
+  assert.deepEqual(film, ['farm.start', 'hunt.target', 'travel.town'], 'ROW_FILM: svc.enter is open for the control (M1 PLAN 2.3) and stays null until it is ruled');
+  for (const row of COMMAND_TABLE) assert.ok(row.film === null || row.film === 'travel', `ROW_FILM:${row.id}`);
+});
+test('multi-action F: every row says the F the registry holds for its route when its own F is not that one, and the registry agrees', () => {
+  const registry = JSON.parse(readFileSync(registryPath, 'utf8'));
+  const stray = COMMAND_TABLE.filter(row => row.registryFlow !== undefined && (row.registryFlow === row.flow));
+  assert.deepEqual(stray.map(row => row.id), []);
+  const ids = new Set(registry.flows.map(flow => flow.id));
+  assert.deepEqual(COMMAND_TABLE.filter(row => !ids.has(row.flow)).map(row => row.id), [], 'ROW_FLOW_UNKNOWN');
+  assert.ok(COMMAND_TABLE.some(row => row.registryFlow), 'the 11 rows of the review (F031 F032 F033 F063 F081 F083 F085 F087 F089 F076 F073) carry registryFlow');
+  for (const flow of ['F031', 'F032', 'F033', 'F063', 'F081', 'F083', 'F085', 'F087', 'F089', 'F076', 'F073'])
+    assert.ok(COMMAND_TABLE.filter(row => row.flow === flow).every(row => row.registryFlow), `${flow} rows name the registry F`);
 });

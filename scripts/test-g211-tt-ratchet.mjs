@@ -63,7 +63,7 @@ test('a pending Native file is a deadline: past `until` it is red', () => {
 test('docs/g211/tt.md exists and names every failure prefix the framework can print', () => {
   assert.ok(existsSync(new URL('docs/g211/tt.md', root)), 'DOCS_MISSING:docs/g211/tt.md');
   const docs = readFileSync(new URL('docs/g211/tt.md', root), 'utf8');
-  const sources = ['runner', 'table-model', 'ratchet', 'pins', 'base-ref'].map(name => readFileSync(new URL(`scripts/lib/g211-tt/${name}.mjs`, root), 'utf8')).join('\n');
+  const sources = ['runner', 'table-model', 'ratchet', 'pins', 'base-ref', 'deadlines', 'command-page'].map(name => readFileSync(new URL(`scripts/lib/g211-tt/${name}.mjs`, root), 'utf8')).join('\n');
   const prefixes = new Set([...sources.matchAll(/[`'"]([A-Z][A-Z0-9_]{3,}):/g)].map(match => match[1]));
   assert.ok(prefixes.size >= 30, `ANCHOR: found ${prefixes.size} prefixes`);
   const missing = [...prefixes].filter(prefix => !docs.includes(`${prefix}:`));

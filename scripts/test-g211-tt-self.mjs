@@ -18,6 +18,8 @@ import {
   createRealEnv, checkA1, checkA2, checkA3, checkA4, checkB1, checkB2, checkB3, checkC1, checkC3, checkC4,
 } from './lib/g211-tt/runner.mjs';
 import { checkRatchet, snapshotOf } from './lib/g211-tt/ratchet.mjs';
+import * as runnerNs from './lib/g211-tt/runner.mjs';
+import { PACKAGE_DUE, REASON_OWNER } from '../ops/ro-stack/command-table.mjs';
 import { verifyManifest, compareWithNative } from './lib/g211-tt/pins.mjs';
 import { checkRowComplete, checkLegacyEvidence, checkRegistry, checkWiredNotInAllowlist } from './lib/g211-tt/table-model.mjs';
 
@@ -36,6 +38,7 @@ const ROW = Object.freeze({
   id: 'sample.use', method: 'POST', path: '/api/item-action', match: { action: 'use' }, kind: 'native', native: 'use_item',
   entry: { gate: true }, stopFarm: false, cells: ['inv', 'weight'], replaces: [],
   reasons: ['INSUFFICIENT_ZENY', 'SERVICE_NPC_NOT_FOUND', 'GACHA_RESULT_UNKNOWN'], flow: 'F030', owner: 'J1', status: 'wired',
+  film: null, reasonOwner: {},
 });
 const KINDS = { INSUFFICIENT_ZENY: 'REJECT', SERVICE_NPC_NOT_FOUND: 'REJECT', GACHA_RESULT_UNKNOWN: 'UNCERTAIN' };
 const EXAMPLES = Object.freeze({
@@ -112,10 +115,23 @@ test('A3a-d: relay bytes, cells, Chinese text, UNCERTAIN, duplicates (real relay
   await fails(checkA3(ROW, EXAMPLES, createRealEnv({ kinds: KINDS,
     pageOptions: { mutateDelta: source => mutateText(source, REPLACE_DEDUPE, 'if (false) {') } })), 'A3_DUP:');
 });
-test('A4: a page that re-reads after a result fails A4_REFRESH; the real page reads nothing in 5 virtual seconds', async () => {
+// A4 runs the P-GUARD page fixture (scripts/g211-page-fixture.mjs, scenario `command`): the REAL dashboard page, one command press, the
+// result pushed on the state stream, then 5 virtual seconds. Bad pages are the real app.js with one line changed in memory.
+const APP = 'ops/ro-stack/dashboard/app.js';
+const COMMAND_LISTENER = "globalThis.StateDelta?.commands?.deliver(data);\n      if (Number(data.lost) > 0)";
+const badApp = replacement => ({ pageFiles: { [APP]: source => mutateText(source, COMMAND_LISTENER, replacement) } });
+test('A4 (page fixture, scenario command): the real page asks the server for nothing after a result; a page that re-reads fails A4_REFRESH', async () => {
   await passes(checkA4(ROW, EXAMPLES, real));
-  await fails(checkA4(ROW, EXAMPLES, createRealEnv({ kinds: KINDS,
-    pageOptions: { afterDeliver: ({ ctx }) => ctx.setTimeout(() => ctx.fetch('/api/state'), 100) } })), 'A4_REFRESH:');
+  await fails(checkA4(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, ...badApp("globalThis.StateDelta?.commands?.deliver(data); fetch('/api/state');\n      if (Number(data.lost) > 0)") })), 'A4_REFRESH:');
+  await fails(checkA4(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, ...badApp("globalThis.StateDelta?.commands?.deliver(data); setTimeout(() => fetch('/api/ro/agents/7/ownership/commands/x'), 1500);\n      if (Number(data.lost) > 0)") })), 'A4_REFRESH:');
+  await fails(checkA4(ROW, EXAMPLES, createRealEnv({ kinds: KINDS, ...badApp("globalThis.StateDelta?.commands?.deliver(data); fetch('/api/state'); fetch('/api/state');\n      if (Number(data.lost) > 0)") })), 'A4_REFRESH:');
+});
+test('A4: the fixture result is read from a child process of the real fixture (a throwing page is a framework error, not a pass)', async () => {
+  const { runCommandPage } = await import('./lib/g211-tt/command-page.mjs');
+  const ok = await runCommandPage({ path: '/api/item-action', body: EXAMPLES.valid[0], view: { commandId: uuid(3), action: 'use_item', status: 'CONFIRMED', reasonCode: null, receipt: null } });
+  assert.equal(ok.resultSeen, true, 'the page received the pushed command frame');
+  assert.deepEqual(ok.afterResult, []);
+  assert.equal(ok.pressed.some(call => call.method === 'POST' && call.path === '/api/item-action'), true, 'the press reached the fake server as a POST');
 });
 
 // ---------- B: fields ----------
@@ -168,7 +184,8 @@ test('C4: UNCERTAIN / PROGRESS sets agree across Native copy and the two Web cop
 });
 
 // ---------- table: completeness, legacy evidence, ratchet, pins ----------
-const ctx = { cells: new Set(['inv', 'weight', 'skills']), owners: new Set(['J1', 'RETIRE']), today: '2026-10-20' };
+const rules = { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER };
+const ctx = { cells: new Set(['inv', 'weight', 'skills']), owners: new Set(['J1', 'RETIRE']), today: '2026-10-20', rules };
 const LEGACY = { ...ROW, id: 'sample.legacy', status: 'legacy', until: '2026-11-17', legacy: ['not-gated', 'no-native-result'] };
 const { status: _s, ...wiredRest } = ROW;
 test('ROW_INCOMPLETE: a missing field, a missing example, an unknown owner or cell, a wired row with a legacy list', () => {
@@ -248,10 +265,10 @@ test('PIN: a hand-edited or missing or extra pinned copy fails; a copy that diff
 });
 test('ROW_MISSING / ROW_ORPHAN / ROW_FLOW: the route registry (#260) and the table must describe the same routes', () => {
   const registry = { entries: [{ kind: 'route', key: 'ANY /api/item-action', flow: 'F030', file: 'ops/ro-stack/dashboard.mjs' }, { kind: 'route', key: 'GET /api/state', flow: 'F001' },
-    { kind: 'route', key: String.raw`ANY re:^\/api\/ro\/agents\/(\d+)\/ownership\/commands$`, flow: 'UNTRIAGED' }] };
+    { kind: 'route', key: String.raw`ANY re:^\/api\/ro\/agents\/(\d+)\/ownership\/commands$`, flow: 'F105' }] };
   const rows = [ROW, { ...ROW, id: 'svc.enter', path: '/api/ro/agents/:id/ownership/commands', flow: 'F105' }];
   const isPlayer = (path, method) => method === 'POST' && (path === '/api/item-action' || path === '/api/ro/agents/1/ownership/commands' || path === '/api/new-thing');
-  assert.deepEqual(checkRegistry(rows, registry, { isPlayerCommandRoute: isPlayer }), [], 'a regex entry covers the generic route; an UNTRIAGED regex entry does not demand an F number');
+  assert.deepEqual(checkRegistry(rows, registry, { isPlayerCommandRoute: isPlayer }), [], 'a regex entry covers the generic route and its F is compared like a literal entry');
   const withNew = { entries: [...registry.entries, { kind: 'route', key: 'POST /api/new-thing', flow: 'F999' }] };
   assert.ok(checkRegistry(rows, withNew, { isPlayerCommandRoute: isPlayer }).some(line => line.startsWith('ROW_MISSING:POST /api/new-thing')));
   assert.ok(checkRegistry([ROW], registry, { isPlayerCommandRoute: isPlayer }).length === 0, 'a regex-only route needs no literal row');
@@ -285,4 +302,118 @@ test('C4 known gaps: a registered gap is tolerated while it is still missing and
   assert.ok(checkC4(sets, { knownGaps: [] }).some(line => line.startsWith('C4_KIND:')));
   const fixed = structuredClone(sets); fixed.web.outcome.uncertain.push('G'); fixed.web.delta.uncertain.push('G');
   assert.ok(checkC4(fixed, { knownGaps: ['G'] }).some(line => line.startsWith('STALE_LEGACY:C4')));
+});
+
+// ---------- A3e: the travel film starts on ONE signal (control ruling 2) ----------
+// A pushed result frame of THIS command whose `command.stage === 'travel'` (ACCEPTED or CONFIRMED, the page does not care which).
+// Not the 202, not `route`, not the status, not the phase. The adapter is the page's real "start the film" decision; wired film rows
+// bring theirs in scripts/g211-tt/entries.mjs. Here the samples are small adapters: one good, several that start on the wrong signal.
+const FILM_ROW = Object.freeze({ ...ROW, id: 'sample.travel', path: '/api/world-map-teleport', match: null, native: 'world_map_teleport', film: 'travel' });
+const WRONG_SIGNAL = ['on-route', 'on-confirmed', 'on-reject', 'any-stage', 'only-accepted'];
+const filmEnv = mode => createRealEnv({ kinds: KINDS, film: page => {
+  let started = 0; const seen = new Set();
+  const start = command => { if (mode === 'replay' || !seen.has(command.commandId)) { seen.add(command.commandId); started += 1; } };
+  return {
+    accepted: () => { if (mode === 'on-202') started += 1; },
+    result: command => {
+      page.deliver(command);
+      const staged = command.stage === 'travel';
+      if (mode === 'on-route' && command.receipt?.route === 'TRAVEL') start(command);
+      else if (mode === 'on-confirmed' && command.status === 'CONFIRMED') start(command);
+      else if (mode === 'on-reject' && command.status === 'REJECTED') start(command);
+      else if (mode === 'any-stage' && command.stage) start(command);
+      else if (mode === 'only-accepted' && staged && command.status === 'ACCEPTED') start(command);
+      else if (mode !== 'never' && !WRONG_SIGNAL.includes(mode) && staged) start(command);
+    },
+    started: () => started,
+  };
+} });
+test('A3e: a film starts only when Native pushes a result frame with stage travel (202, route, status and other stages never start it)', async () => {
+  assert.equal(typeof runnerNs.checkA3e, 'function', 'checkA3e exists');
+  await passes(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('good')));
+  await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('on-202')), 'A3E_202:');
+  await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('on-route')), 'A3E_NO_STAGE:');
+  await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('on-confirmed')), 'A3E_NO_STAGE:');
+  await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('on-reject')), 'A3E_NO_STAGE:');
+  await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('any-stage')), 'A3E_NO_STAGE:'); // stage:'enter' is not a film signal
+  await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('never')), 'A3E_STAGE_MISSED:');
+  await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('only-accepted')), 'A3E_STAGE_MISSED:'); // CONFIRMED + stage must start it too
+  await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, filmEnv('replay')), 'A3E_REPLAY:');
+});
+test('A3e: a wired film row with no film adapter is A3E_NO_ADAPTER (not skipped); a row without a film needs none but must never start one', async () => {
+  await fails(runnerNs.checkA3e(FILM_ROW, EXAMPLES, createRealEnv({ kinds: KINDS })), 'A3E_NO_ADAPTER:');
+  await passes(runnerNs.checkA3e(ROW, EXAMPLES, createRealEnv({ kinds: KINDS })));
+  await fails(runnerNs.checkA3e(ROW, EXAMPLES, filmEnv('on-route')), 'A3E_NO_STAGE:');
+});
+test('A3e is part of the per-row loop: runRow runs it for a wired film row', async () => {
+  const lines = await runnerNs.runRow(FILM_ROW, EXAMPLES, filmEnv('on-202'), entryFactory('good'));
+  assert.ok(lines.some(line => line.startsWith('A3E_202:')), lines.join('|'));
+});
+
+// ---------- film column ----------
+test('ROW_FILM: `film` is travel or null (one value only); a web row cannot have a film', () => {
+  const bad = row => checkRowComplete(row, EXAMPLES, ctx);
+  assert.deepEqual(bad({ ...LEGACY, film: 'travel', native: 'world_map_teleport' }), []);
+  assert.ok(bad({ ...LEGACY, film: undefined }).some(line => line.startsWith('ROW_INCOMPLETE:') && line.includes('film')));
+  assert.ok(bad({ ...LEGACY, film: 'enter' }).some(line => line.startsWith('ROW_FILM:')));
+  assert.ok(bad({ ...LEGACY, film: 'stage' }).some(line => line.startsWith('ROW_FILM:')));
+  assert.ok(bad({ ...LEGACY, kind: 'web', native: undefined, film: 'travel' }).some(line => line.startsWith('ROW_FILM:')));
+});
+
+// ---------- ratchet: package due dates ----------
+const DUE = date => ({ due: date });
+const PACKS = { J1: DUE('2026-11-17'), 'W-GATE': DUE('2026-11-06'), 'N-RESULT': DUE('2026-11-02'), RETIRE: DUE('2026-11-03') };
+const withPacks = (rows, packs = PACKS) => snapshotOf(rows, registers(), { packageDue: packs, reasonOwner: REASON_OWNER });
+const PROW = { ...LEGACY, id: 'sample.p1', owner: 'J1', legacy: ['not-gated'], until: '2026-11-17' };
+const WROW = { ...LEGACY, id: 'sample.p2', owner: 'W-GATE', legacy: ['not-gated'], until: '2026-11-06' };
+test('RATCHET_DUE_LATER: a package date only moves earlier; one extension per package, with a decision card; rows follow only a legal extension', () => {
+  const today = '2026-10-20';
+  const base = withPacks([PROW, WROW]);
+  assert.deepEqual(checkRatchet({ current: base, base, today }), []);
+  assert.deepEqual(checkRatchet({ current: withPacks([PROW, WROW], { ...PACKS, J1: DUE('2026-11-10') }), base, today }), [], 'earlier is always fine');
+  const later = checkRatchet({ current: withPacks([PROW, WROW], { ...PACKS, 'W-GATE': DUE('2026-11-09') }), base, today });
+  assert.ok(later.some(line => line.startsWith('RATCHET_DUE_LATER:W-GATE')), later.join('|'));
+  const emptyCard = checkRatchet({ current: withPacks([PROW, WROW], { ...PACKS, 'W-GATE': { due: '2026-11-09', extendedBy: '' } }), base, today });
+  assert.ok(emptyCard.some(line => line.startsWith('RATCHET_DUE_LATER:W-GATE')), 'an extension without a decision card is not one');
+  // one legal extension: the pack moves, the row that waits for it moves to the same day (not later)
+  const extended = { ...PACKS, 'W-GATE': { due: '2026-11-09', extendedBy: 'D-17' } };
+  assert.deepEqual(checkRatchet({ current: withPacks([PROW, { ...WROW, until: '2026-11-09' }], extended), base, today }), []);
+  const tooFar = checkRatchet({ current: withPacks([PROW, { ...WROW, until: '2026-11-12' }], extended), base, today });
+  assert.ok(tooFar.some(line => line.startsWith('RATCHET_UNTIL_LATER:sample.p2')), tooFar.join('|'));
+  const stranger = checkRatchet({ current: withPacks([{ ...PROW, until: '2026-11-18' }, { ...WROW, until: '2026-11-09' }], extended), base, today });
+  assert.ok(stranger.some(line => line.startsWith('RATCHET_UNTIL_LATER:sample.p1')), 'a row whose packs did not move cannot move');
+  // the second extension of the same pack
+  const base2 = withPacks([PROW, { ...WROW, until: '2026-11-09' }], extended);
+  const twice = checkRatchet({ current: withPacks([PROW, { ...WROW, until: '2026-11-12' }], { ...PACKS, 'W-GATE': { due: '2026-11-12', extendedBy: 'D-18' } }), base: base2, today });
+  assert.ok(twice.some(line => line.startsWith('RATCHET_DUE_EXTENDED_TWICE:W-GATE')), twice.join('|'));
+  assert.deepEqual(checkRatchet({ current: base2, base: base2, today }), [], 'the extended state itself is stable');
+  // a base without package data (the initial pin) is not a comparison
+  assert.deepEqual(checkRatchet({ current: base, base: { ...base, packages: undefined }, today }), []);
+});
+
+// ---------- the F number of a multi-action route ----------
+test('multi-action routes: the registry holds ONE F per route; a row keeps its own F and names the registry one in registryFlow (checked both ways)', () => {
+  const registry = {
+    flows: ['F030', 'F031', 'F061', 'F063', 'F081', 'F105'].map(id => ({ id })),
+    entries: [{ kind: 'route', key: 'ANY /api/item-action', flow: 'F030', file: 'a.mjs' }, { kind: 'route', key: 'ANY /api/social', flow: 'F061', file: 'b.mjs' },
+      { kind: 'route', key: String.raw`ANY re:^\/api\/ro\/agents\/(\d+)\/ownership\/commands$`, flow: 'F105', file: 'c.mjs' }],
+  };
+  const equip = { ...ROW, id: 'sample.equip', match: { action: 'equip' }, flow: 'F031', registryFlow: 'F030' };
+  const shop = { ...ROW, id: 'shop.buy', path: '/api/ro/agents/:id/ownership/commands', match: { action: 'service_shop_buy' }, flow: 'F081', registryFlow: 'F105' };
+  const enter = { ...ROW, id: 'svc.enter', path: '/api/ro/agents/:id/ownership/commands', match: { action: 'service_enter' }, flow: 'F105' };
+  const chat = { ...ROW, id: 'social.chat', path: '/api/social', match: { action: 'chat' }, flow: 'F061' };
+  const emotion = { ...ROW, id: 'social.emotion', path: '/api/social', match: { action: 'emotion' }, flow: 'F063', registryFlow: 'F061' };
+  const isPlayer = (path, method) => method === 'POST' && ['/api/item-action', '/api/social', '/api/ro/agents/1/ownership/commands'].includes(path);
+  const check = rows => checkRegistry(rows, registry, { isPlayerCommandRoute: isPlayer });
+  assert.deepEqual(check([ROW, equip, chat, emotion, enter, shop]), []);
+  assert.ok(check([ROW, { ...equip, registryFlow: undefined }]).some(line => line.startsWith('ROW_FLOW:sample.equip')), 'F031 is on no route entry and the row does not say which F the registry holds');
+  assert.ok(check([ROW, { ...equip, registryFlow: 'F061' }]).some(line => line.startsWith('ROW_FLOW:sample.equip')), 'registryFlow must be the F the registry route carries');
+  assert.ok(check([enter, { ...shop, registryFlow: undefined }]).some(line => line.startsWith('ROW_FLOW:shop.buy')), 'a regex route entry is compared too');
+  assert.ok(check([ROW, { ...equip, flow: 'F777' }]).some(line => line.startsWith('ROW_FLOW_UNKNOWN:sample.equip')), 'a row F that is not a flow of the registry');
+  assert.ok(check([{ ...ROW, registryFlow: 'F031' }]).some(line => line.startsWith('ROW_REGISTRYFLOW_STRAY:sample.use')), 'registryFlow on a row that is alone on its route');
+  assert.ok(check([ROW, { ...equip, registryFlow: 'F031' }]).some(line => line.startsWith('ROW_REGISTRYFLOW_STRAY:sample.equip')), 'registryFlow equal to the row F says nothing');
+  const noFlows = { entries: registry.entries };
+  assert.deepEqual(checkRegistry([ROW, equip], noFlows, { isPlayerCommandRoute: isPlayer }), [], 'a registry without the flows list (old copy) skips only the existence check');
+  const untriaged = { ...registry, entries: [{ kind: 'route', key: String.raw`ANY re:^\/api\/ro\/agents\/(\d+)\/ownership\/commands$`, flow: 'UNTRIAGED' }] };
+  assert.ok(checkRegistry([enter], untriaged, { isPlayerCommandRoute: isPlayer }).some(line => line.startsWith('ROW_FLOW:svc.enter')), 'UNTRIAGED never matches (GUARD+ cleared it)');
 });
