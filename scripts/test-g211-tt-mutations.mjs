@@ -1,6 +1,10 @@
 // G8L-211 TT-W fix4: attribution must be tied to a non-TODO failed node:test event, not stdout.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import reporter, { mutationResult } from './lib/g211-tt/mutation-results.mjs';
 
 const TARGET = 'target (with parentheses): its own check';
@@ -53,4 +57,32 @@ test('mutation attribution: missing selectors and a clean control are not kills;
   assert.equal(mutationResult(control, TARGET).green, true);
   assert.equal(mutationResult({ ...control, status: null }, TARGET).green, false);
   assert.equal(mutationResult({ ...control, stdout: '' }, TARGET).green, false);
+});
+test('mutation attribution: the real node:test reporter preserves assertion causes and excludes passing / TODO titles', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'g211-tt-reporter-'));
+  try {
+    const fixture = join(dir, 'sample.mjs');
+    writeFileSync(fixture, `import test from 'node:test';
+import assert from 'node:assert/strict';
+test('passing target (parentheses)', () => { console.log('ROW_MISSING:passing-only'); });
+test('failing target (parentheses)', () => { assert.fail('ROW_MISSING:real-failure'); });
+test('TODO target (parentheses)', { todo: 'W-GATE 上線後轉綠' }, () => { assert.fail('ROW_MISSING:todo-only'); });
+test('unrelated outage', () => { throw new Error('UNRELATED_FAILURE'); });
+`);
+    const env = { ...process.env, NODE_OPTIONS: '--max-old-space-size=2048' };
+    delete env.NODE_TEST_CONTEXT; // The fixture is an independent test runner, not a recursive node:test worker.
+    const result = spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=120000',
+      `--test-reporter=${new URL('./lib/g211-tt/mutation-results.mjs', import.meta.url).href}`, fixture],
+    { encoding: 'utf8', timeout: 120000, env });
+    assert.equal(result.status, 1, result.stderr);
+    const actual = mutationResult(result, 'failing target (parentheses)');
+    assert.equal(actual.killed, true, JSON.stringify(actual));
+    assert.deepEqual(actual.matched.map(entry => entry.name), ['failing target (parentheses)']);
+    assert.ok(actual.matched[0].message.includes('ROW_MISSING:real-failure'));
+    assert.ok(actual.matched[0].file.endsWith('sample.mjs') && actual.matched[0].line > 0);
+    assert.deepEqual(actual.failed, ['failing target (parentheses)', 'unrelated outage']);
+    for (const selector of ['passing target (parentheses)', 'ROW_MISSING:passing-only', 'TODO target (parentheses)', 'ROW_MISSING:todo-only']) {
+      assert.equal(mutationResult(result, selector).killed, false, selector);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
