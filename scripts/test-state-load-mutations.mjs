@@ -7,7 +7,6 @@ import { createRequire } from 'node:module';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-assert.ok(process.argv[2], 'an explicit scratch directory is required');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sourcePaths = ['ops/ro-stack/state-sse.mjs', 'ops/ro-stack/dashboard-db.mjs', 'ops/ro-stack/state-load-context.mjs'];
 const sources = sourcePaths.map(path => readFileSync(join(root, path), 'utf8'));
@@ -50,7 +49,18 @@ const mutations = [
   ['ordinary-queue-always-first', 0, s => replace(s,
     '(this.preferWakeLoad || !this.pendingLoads.size)', '(!this.pendingLoads.size)')],
 ];
+export function mutationRunVerdict(run) {
+  const output = `${run.stdout ?? ''}\n${run.stderr ?? ''}`;
+  const detected = run.status !== 0 && /AssertionError|ERR_ASSERTION|testTimeoutFailure|cancelledByParent/.test(output)
+    && !/ERR_MODULE_NOT_FOUND|ENOENT|SyntaxError|ReferenceError/.test(output);
+  return detected ? 'killed' : 'survived';
+}
+
 const require = createRequire(import.meta.url);
+
+const invokedDirectly = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+assert.ok(process.argv[2], 'an explicit scratch directory is required');
 const folder = mkdtempSync(join(resolve(process.argv[2]), 'w5-mutations-'));
 let killed = 0, survived = 0;
 try {
@@ -80,8 +90,8 @@ try {
       console.log(JSON.stringify({ name, verdict: 'PASS', exit: run.status }));
       continue;
     }
-    const detected = run.status !== 0 && /AssertionError|ERR_ASSERTION|testTimeoutFailure|cancelledByParent/.test(output)
-      && !/ERR_MODULE_NOT_FOUND|ENOENT|SyntaxError|ReferenceError/.test(output);
+    const verdict = mutationRunVerdict(run);
+    const detected = verdict === 'killed';
     if (detected) killed++; else survived++;
     console.log(JSON.stringify({ name, verdict: detected ? 'KILLED' : 'SURVIVED_OR_INVALID', exit: run.status, error: run.error?.code ?? null }));
     if (!detected) console.log(output.slice(-6000));
@@ -89,3 +99,4 @@ try {
 } finally { rmSync(folder, { recursive: true, force: true }); }
 console.log(JSON.stringify({ mutations: mutations.length, killed, survived }));
 assert.equal(survived, 0, 'all critical-line mutations must be detected');
+}
