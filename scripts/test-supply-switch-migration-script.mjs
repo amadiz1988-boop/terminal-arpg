@@ -1,0 +1,323 @@
+// G8L-211 PR-W1: one-off data conversion "supply switch OFF -> every consumable at 0%".
+// The config side runs on real files in a temp instances tree; the DB side runs the script's own logic against an
+// in-memory adapter that implements the same compare-and-set rules as the MariaDB adapter (UPDATE ... WHERE
+// char_id=? AND revision=?, revision+1, one transaction). The MariaDB adapter itself is rehearsed on the test DB
+// (127.0.0.1:3308, own schema) - see the PR report; nothing here touches 3307 or any real file.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { defaultCanonicalConfig, defaultConfigRow, validateCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
+import { canonicalConfigPath } from '../ops/ro-stack/dashboard/config-storage.mjs';
+
+const script = () => import('../ops/ro-stack/migrations/supply-switch-removal.mjs');
+const sha = (value) => createHash('sha256').update(value).digest('hex');
+const NOW = '2026-10-20T08:00:00.000Z';
+
+function offConfig(revision = 3) {
+  const config = defaultCanonicalConfig(revision);
+  config.supply.enabled = false;
+  config.supply.services.buy.rules = [
+    { ...defaultConfigRow('buy'), item: '501', minAmount: 10, maxAmount: 100 },
+    { ...defaultConfigRow('buy'), item: '645', minAmount: 0, maxAmount: 20 },
+  ];
+  config.supply.potionWeights = { version: 1, rules: [{ itemId: 501, weightPercent: 30 }, { itemId: 645, weightPercent: 5 }] };
+  config.supply.services.withdraw.enabled = true;
+  config.supply.services.withdraw.rules = [{ ...defaultConfigRow('withdraw'), item: '501', minAmount: 0, maxAmount: 30 }];
+  return config;
+}
+const onConfig = (revision = 7) => ({ ...defaultCanonicalConfig(revision), supply: { ...defaultCanonicalConfig(revision).supply, enabled: true } });
+
+async function tree(root) {
+  const out = {};
+  async function walk(dir) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) await walk(path);
+      else out[relative(root, path).replaceAll('\\', '/')] = sha(await readFile(path));
+    }
+  }
+  await walk(root);
+  return out;
+}
+
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), 'supply-switch-script-'));
+  const write = async (account, character, value, raw) => {
+    const path = canonicalConfigPath(root, account, character);
+    await mkdir(join(path, '..'), { recursive: true });
+    await writeFile(path, raw ?? JSON.stringify(value, null, 2) + '\n');
+    return path;
+  };
+  const paths = {
+    off: await write(1001, 5001, offConfig(3)),
+    on: await write(1002, 5002, onConfig(7)),
+    clean: await write(1003, 5003, defaultCanonicalConfig(2)),
+    broken: await write(1004, 5004, null, '{ not json'),
+  };
+  await mkdir(join(root, 'player_1005'), { recursive: true }); // account without a config folder
+  await writeFile(join(root, 'player_1005', 'supply-cycle.json'), '{"enabled":false}\n'); // legacy file: converted when first read
+  return { root, paths, cleanup: () => rm(root, { recursive: true, force: true }) };
+}
+
+test('設定檔 dry-run：只列清單，0 寫入（沒有備份資料夾、檔案位元組與修改時間都不變）', async () => {
+  const { runConfigMigration } = await script();
+  const fx = await fixture();
+  try {
+    const old = new Date('2026-01-01T00:00:00Z');
+    for (const path of Object.values(fx.paths)) await utimes(path, old, old);
+    const before = await tree(fx.root);
+    const report = await runConfigMigration({ instancesRoot: fx.root, execute: false, now: NOW });
+    assert.equal(report.mode, 'DRY_RUN');
+    assert.equal(report.scanned, 4);
+    assert.equal(report.toConvert, 2, '待轉數：enabled:false 與 enabled:true 各一');
+    assert.equal(report.toOff, 1);
+    assert.deepEqual(report.skipped.map((row) => [row.reason]), [['INVALID_JSON']]);
+    assert.deepEqual(await tree(fx.root), before);
+    for (const path of Object.values(fx.paths)) assert.equal((await stat(path)).mtimeMs, old.getTime());
+  } finally { await fx.cleanup(); }
+});
+
+test('設定檔 execute：先備份原始位元組＋manifest，再原子寫入；乾淨檔案不動；第二次 0 變更', async () => {
+  const { runConfigMigration } = await script();
+  const fx = await fixture();
+  try {
+    const originals = Object.fromEntries(await Promise.all(Object.entries(fx.paths).map(async ([key, path]) => [key, await readFile(path)])));
+    const backupRoot = join(fx.root, '_backup', 'supply-switch-test');
+    const report = await runConfigMigration({ instancesRoot: fx.root, execute: true, backupRoot, now: NOW });
+    assert.equal(report.mode, 'EXECUTE');
+    assert.equal(report.converted, 2);
+    // 備份：原始位元組
+    const manifest = JSON.parse(await readFile(join(backupRoot, 'manifest.json'), 'utf8'));
+    assert.equal(manifest.entries.length, 2);
+    for (const entry of manifest.entries) {
+      assert.equal(sha(await readFile(join(backupRoot, 'files', entry.relativePath))), entry.beforeSha256);
+      assert.equal(sha(await readFile(join(fx.root, entry.relativePath))), entry.afterSha256);
+    }
+    const offEntry = manifest.entries.find((entry) => entry.relativePath.includes('character_5001'));
+    assert.deepEqual([offEntry.beforeRevision, offEntry.afterRevision, offEntry.converted], [3, 4, true]);
+    assert.deepEqual(await readFile(join(backupRoot, 'files', offEntry.relativePath)), originals.off);
+    // 轉換結果
+    const off = JSON.parse(await readFile(fx.paths.off, 'utf8'));
+    assert.equal(Object.hasOwn(off.supply, 'enabled'), false);
+    assert.deepEqual(off.supply.services.buy.rules.map((row) => row.disabled), [true, true]);
+    assert.deepEqual(off.supply.potionWeights.rules.map((row) => row.weightPercent), [0, 0]);
+    assert.deepEqual(off.supply.services.withdraw.rules.map((row) => row.disabled), [true]);
+    assert.deepEqual(off.migration.supplySwitchRemoval, { at: NOW, from: false });
+    assert.equal(off.revision, 4);
+    assert.deepEqual(validateCanonicalConfig(off), []);
+    const on = JSON.parse(await readFile(fx.paths.on, 'utf8'));
+    assert.equal(Object.hasOwn(on.supply, 'enabled'), false);
+    assert.equal(on.revision, 8);
+    assert.deepEqual(on.supply.services.buy.rules, onConfig().supply.services.buy.rules, '開啟的人購買設定不變');
+    // 不動：乾淨檔、壞檔
+    assert.deepEqual(await readFile(fx.paths.clean), originals.clean);
+    assert.deepEqual(await readFile(fx.paths.broken), originals.broken);
+    // 第二次：0 變更、不產生新備份
+    const again = await runConfigMigration({ instancesRoot: fx.root, execute: true, backupRoot: join(fx.root, '_backup', 'second'), now: NOW });
+    assert.equal(again.toConvert, 0);
+    assert.equal(again.converted, 0);
+    await assert.rejects(stat(join(fx.root, '_backup', 'second', 'manifest.json')));
+  } finally { await fx.cleanup(); }
+});
+
+test('設定檔 execute：寫入前檔案被玩家改過 → 跳過並列出，不覆蓋、不中斷其他檔', async () => {
+  const { runConfigMigration } = await script();
+  const fx = await fixture();
+  try {
+    const backupRoot = join(fx.root, '_backup', 'race');
+    const report = await runConfigMigration({ instancesRoot: fx.root, execute: true, backupRoot, now: NOW,
+      beforeWrite: async (path) => { if (path.includes('character_5001')) await writeFile(path, JSON.stringify({ ...offConfig(3), revision: 9 }, null, 2) + '\n'); } });
+    assert.equal(report.converted, 1);
+    assert.deepEqual(report.skipped.filter((row) => row.reason === 'CHANGED_DURING_RUN').map((row) => row.relativePath.includes('character_5001')), [true]);
+    assert.equal(JSON.parse(await readFile(fx.paths.off, 'utf8')).revision, 9, '玩家的版本沒被蓋掉');
+    assert.equal(JSON.parse(await readFile(fx.paths.off, 'utf8')).supply.enabled, false);
+    const manifest = JSON.parse(await readFile(join(backupRoot, 'manifest.json'), 'utf8'));
+    assert.equal(manifest.entries.length, 1, 'manifest 只列真的改了的檔案');
+  } finally { await fx.cleanup(); }
+});
+
+test('設定檔 rollback：還原成備份的位元組；被玩家改過的列出清單、不覆蓋', async () => {
+  const { runConfigMigration, rollbackConfigs } = await script();
+  const fx = await fixture();
+  try {
+    const originals = { off: await readFile(fx.paths.off), on: await readFile(fx.paths.on) };
+    const backupRoot = join(fx.root, '_backup', 'rb');
+    await runConfigMigration({ instancesRoot: fx.root, execute: true, backupRoot, now: NOW });
+    // 玩家在轉換後改了 on 這份
+    const edited = JSON.parse(await readFile(fx.paths.on, 'utf8'));
+    edited.supply.weightTriggerPercent = 61; edited.revision += 1;
+    await writeFile(fx.paths.on, JSON.stringify(edited, null, 2) + '\n');
+    const editedBytes = await readFile(fx.paths.on);
+    const dry = await rollbackConfigs({ instancesRoot: fx.root, backupDir: backupRoot, execute: false });
+    assert.deepEqual([dry.restorable, dry.modified.length], [1, 1]);
+    assert.equal((await readFile(fx.paths.off)).equals(originals.off), false, 'dry-run 不還原');
+    const report = await rollbackConfigs({ instancesRoot: fx.root, backupDir: backupRoot, execute: true });
+    assert.equal(report.restored, 1);
+    assert.deepEqual(report.modified.map((row) => row.reason), ['MODIFIED_SINCE']);
+    assert.deepEqual(await readFile(fx.paths.off), originals.off, '位元組相同');
+    assert.deepEqual(await readFile(fx.paths.on), editedBytes, '被改過的不覆蓋');
+    const again = await rollbackConfigs({ instancesRoot: fx.root, backupDir: backupRoot, execute: true });
+    assert.equal(again.restored, 0, '還原後再跑 0 變更');
+  } finally { await fx.cleanup(); }
+});
+
+// ---- DB side -------------------------------------------------------------------------------------------------
+function memoryDb(rows, { failOnUpdate = 0, beforeUpdate } = {}) {
+  const table = new Map(rows.map((row) => [row.charId, { ...row }]));
+  const backups = new Map();
+  let updates = 0;
+  let snapshot = null;
+  const db = {
+    writes: 0,
+    async listRows() { return [...table.values()].filter((row) => row.targetRules !== null).map((row) => ({ ...row })); },
+    async readRow(charId) { const row = table.get(charId); return row ? { ...row } : null; },
+    async createBackup(name, source) {
+      if (backups.has(name)) throw new Error('BACKUP_EXISTS');
+      db.writes++;
+      backups.set(name, new Map(source.map((row) => [row.charId, { charId: row.charId, revisionBefore: row.revision,
+        targetRulesBefore: row.targetRules, revisionAfter: null, afterSha256: null }])));
+    },
+    async recordAfter(name, charId, revisionAfter, afterSha256) { Object.assign(backups.get(name).get(charId), { revisionAfter, afterSha256 }); },
+    async readBackup(name) { return [...(backups.get(name) ?? new Map()).values()].map((row) => ({ ...row })); },
+    async updateCas(charId, expectedRevision, text) {
+      updates++;
+      if (beforeUpdate) beforeUpdate(table, charId, updates);
+      if (failOnUpdate && updates === failOnUpdate) throw new Error('INJECTED_UPDATE_FAILURE');
+      const row = table.get(charId);
+      if (!row || row.revision !== expectedRevision) return false;
+      db.writes++;
+      row.targetRules = text; row.revision += 1;
+      return true;
+    },
+    async transaction(fn) {
+      snapshot = new Map([...table].map(([key, row]) => [key, { ...row }]));
+      try { return await fn(db); }
+      catch (error) { table.clear(); for (const [key, row] of snapshot) table.set(key, row); throw error; }
+    },
+    table,
+    backups,
+  };
+  return db;
+}
+const policy = (extra = {}) => ({ enabled: true, storageEnabled: true, sellEnabled: false, buyEnabled: true, withdrawEnabled: true,
+  weightTriggerPercent: 80, inventorySlotTrigger: 95, buyRules: [{ itemId: 501, minAmount: 10, maxAmount: 100 }], ...extra });
+const rules = (supplyPolicy, pending) => JSON.stringify({ supplyPolicy, ...(pending ? { _pendingFarmSwitch: { destMap: 'prt_fild08', supplyPolicy: pending } } : {}), farmMap: 'prt_fild08' });
+const dbRows = () => [
+  { charId: 1, revision: 10, targetRules: rules(policy({ enabled: false })) },
+  { charId: 2, revision: 20, targetRules: rules(policy({ enabled: false, withdrawEnabled: undefined }), policy({ enabled: false })) },
+  { charId: 3, revision: 30, targetRules: rules(policy({ enabled: true })) },
+  { charId: 4, revision: 40, targetRules: JSON.stringify({ farmMap: 'prt_fild08' }) },
+  { charId: 5, revision: 50, targetRules: null },
+  { charId: 6, revision: 60, targetRules: '{"supplyPolicy": {"enabled": false' },
+  { charId: 7, revision: 70, targetRules: rules(policy({ enabled: 'false' })) },
+];
+
+test('DB dry-run：只列清單，0 寫入（沒有備份表、沒有 UPDATE）', async () => {
+  const { runDbMigration } = await script();
+  const db = memoryDb(dbRows());
+  const before = JSON.stringify([...db.table.values()]);
+  const report = await runDbMigration({ db, execute: false, backupName: 'bak_test', now: NOW });
+  assert.equal(report.mode, 'DRY_RUN');
+  assert.equal(report.toConvert, 2);
+  assert.deepEqual(report.skipped.map((row) => [row.charId, row.reason]), [[6, 'INVALID_JSON'], [7, 'NOT_BOOLEAN']]);
+  assert.equal(db.writes, 0);
+  assert.equal(JSON.stringify([...db.table.values()]), before);
+  assert.equal(db.backups.size, 0);
+});
+
+test('DB execute：supplyPolicy 與 _pendingFarmSwitch.supplyPolicy 的 enabled:false → enabled:true＋不買；其他鍵與其他列不動；revision+1；留備份', async () => {
+  const { runDbMigration } = await script();
+  const db = memoryDb(dbRows());
+  const original = new Map([...db.table].map(([key, row]) => [key, { ...row }]));
+  const report = await runDbMigration({ db, execute: true, backupName: 'bak_test', now: NOW });
+  assert.equal(report.converted, 2);
+  const row1 = JSON.parse(db.table.get(1).targetRules);
+  assert.deepEqual(row1.supplyPolicy, policy({ enabled: true, buyEnabled: false, withdrawEnabled: false }));
+  assert.equal(row1.farmMap, 'prt_fild08');
+  assert.equal(db.table.get(1).revision, 11);
+  const row2 = JSON.parse(db.table.get(2).targetRules);
+  assert.equal(row2.supplyPolicy.enabled, true);
+  assert.equal(row2.supplyPolicy.buyEnabled, false);
+  assert.equal(Object.hasOwn(row2.supplyPolicy, 'withdrawEnabled'), false, '原本沒有 withdrawEnabled 就不新增');
+  assert.deepEqual(row2._pendingFarmSwitch.supplyPolicy, policy({ enabled: true, buyEnabled: false, withdrawEnabled: false }));
+  assert.equal(row2._pendingFarmSwitch.destMap, 'prt_fild08');
+  for (const charId of [3, 4, 5, 6, 7]) assert.deepEqual(db.table.get(charId), original.get(charId), `row ${charId} 不動`);
+  const backup = await db.readBackup('bak_test');
+  assert.deepEqual(backup.map((row) => [row.charId, row.revisionBefore, row.revisionAfter]), [[1, 10, 11], [2, 20, 21]]);
+  assert.equal(backup[0].targetRulesBefore, original.get(1).targetRules, '備份是原文');
+  assert.equal(backup[0].afterSha256, sha(db.table.get(1).targetRules));
+  // 冪等
+  const again = await runDbMigration({ db, execute: true, backupName: 'bak_test_2', now: NOW });
+  assert.equal(again.toConvert, 0);
+  assert.equal(db.backups.has('bak_test_2'), false);
+});
+
+test('DB execute：CAS 衝突（跑到一半版本被改）→ 該列跳過並列出，其他列照轉', async () => {
+  const { runDbMigration } = await script();
+  const db = memoryDb(dbRows(), { beforeUpdate: (table, charId) => { if (charId === 1) table.get(1).revision += 5; } });
+  const report = await runDbMigration({ db, execute: true, backupName: 'bak_cas', now: NOW });
+  assert.equal(report.converted, 1);
+  assert.deepEqual(report.skipped.filter((row) => row.reason === 'REVISION_CHANGED').map((row) => row.charId), [1]);
+  assert.equal(JSON.parse(db.table.get(1).targetRules).supplyPolicy.enabled, false, '被改過的列原樣保留');
+  assert.equal(JSON.parse(db.table.get(2).targetRules).supplyPolicy.enabled, true);
+  assert.deepEqual((await db.readBackup('bak_cas')).filter((row) => row.revisionAfter !== null).map((row) => row.charId), [2], '備份只記真的改了的列的改後版本');
+});
+
+test('DB execute：一個 transaction——中途失敗全部還原，不留半套', async () => {
+  const { runDbMigration } = await script();
+  const db = memoryDb(dbRows(), { failOnUpdate: 2 });
+  const before = JSON.stringify([...db.table.values()]);
+  await assert.rejects(runDbMigration({ db, execute: true, backupName: 'bak_fail', now: NOW }), /INJECTED_UPDATE_FAILURE/);
+  assert.equal(JSON.stringify([...db.table.values()]), before);
+});
+
+test('DB rollback：還原成備份原文（位元組相同），revision 繼續往前；被改過的不覆蓋', async () => {
+  const { runDbMigration, rollbackDb } = await script();
+  const db = memoryDb(dbRows());
+  const original = new Map([...db.table].map(([key, row]) => [key, { ...row }]));
+  await runDbMigration({ db, execute: true, backupName: 'bak_rb', now: NOW });
+  db.table.get(2).revision += 1; // Native 在轉換後又寫了這一列
+  db.table.get(2).targetRules = db.table.get(2).targetRules.replace('"farmMap"', '"farmMap2"');
+  const dry = await rollbackDb({ db, backupName: 'bak_rb', execute: false });
+  assert.deepEqual([dry.restorable, dry.modified.length], [1, 1]);
+  assert.equal(db.table.get(1).targetRules === original.get(1).targetRules, false);
+  const report = await rollbackDb({ db, backupName: 'bak_rb', execute: true });
+  assert.equal(report.restored, 1);
+  assert.deepEqual(report.modified.map((row) => [row.charId, row.reason]), [[2, 'MODIFIED_SINCE']]);
+  assert.equal(db.table.get(1).targetRules, original.get(1).targetRules, '位元組相同');
+  assert.equal(db.table.get(1).revision, 12, 'revision 不倒退：改後 11 再 +1');
+  assert.ok(db.table.get(2).targetRules.includes('farmMap2'), '被改過的不覆蓋');
+  const again = await rollbackDb({ db, backupName: 'bak_rb', execute: true });
+  assert.equal(again.restored, 0);
+});
+
+test('DB 轉換後的政策與舊 enabled:false 原文語意等價：都是「負重回城存倉、不買、不提領」', async () => {
+  const { convertTargetRules } = await script();
+  const original = rules(policy({ enabled: false }));
+  const converted = JSON.parse(convertTargetRules(original).text).supplyPolicy;
+  // 舊 Native 讀 enabled:false：整個補給關閉（不回城、不買、不提領）；新規則下的等價表示是「買／提領關閉、其他不變」
+  assert.deepEqual(converted, { ...JSON.parse(original).supplyPolicy, enabled: true, buyEnabled: false, withdrawEnabled: false });
+  assert.deepEqual(convertTargetRules(rules(policy())), { changed: false, text: rules(policy()), skipped: null }, 'enabled:true 的列原文不動');
+});
+
+test('DB 轉換保護：16 位以上整數會被 JavaScript 讀壞 → 跳過並列出，不改', async () => {
+  const { convertTargetRules } = await script();
+  const text = rules(policy({ enabled: false })).replace('"farmMap"', '"cookie":12345678901234567890,"farmMap"');
+  const result = convertTargetRules(text);
+  assert.equal(result.changed, false);
+  assert.equal(result.skipped, 'UNSAFE_INTEGER');
+});
+
+test('CLI 參數：沒指定目標資料庫位置就拒絕，不預設連到任何埠（避免誤打正式 DB）', async () => {
+  const { parseCli } = await script();
+  assert.throws(() => parseCli(['--target=db']), /DB_CONNECTION_REQUIRED/);
+  assert.throws(() => parseCli(['--target=config']), /INSTANCES_ROOT_REQUIRED/);
+  assert.throws(() => parseCli(['--target=other']), /TARGET_REQUIRED/);
+  assert.equal(parseCli(['--target=config', '--instances-root=/x']).execute, false, '預設 dry-run');
+  const db = parseCli(['--target=db', '--host=127.0.0.1', '--port=3308', '--database=rehearsal', '--user=u', '--execute']);
+  assert.deepEqual([db.execute, db.port], [true, 3308]);
+  assert.throws(() => parseCli(['--target=db', '--host=127.0.0.1', '--port=3308', '--database=x', '--user=u', '--backup-table=drop table x']), /BACKUP_NAME_INVALID/);
+});
