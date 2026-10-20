@@ -10,8 +10,6 @@ const CODE_MESSAGES = Object.freeze({
   SUPPLY_WEIGHT_NATIVE_UNAVAILABLE: '遊戲伺服器尚未支援百分比補給，為避免改用瓶數採購已拒絕儲存',
   SUPPLY_WEIGHT_MIGRATION_UNAVAILABLE: '無法取得角色負重或藥水重量，舊的瓶數設定維持原狀',
 });
-// G8L-211: a page opened before the supply switch was removed still sends supply.enabled; the server refuses it.
-const STALE_PAGE_MESSAGE = '頁面版本過舊，請重新整理';
 
 export class ConfigApiError extends Error {
   constructor(status, body) {
@@ -19,7 +17,7 @@ export class ConfigApiError extends Error {
       .filter((code) => typeof code === 'string');
     const known = codes.find((code) => CODE_MESSAGES[code]);
     const paths = (Array.isArray(body?.details) ? body.details : []).map((entry) => entry?.path).filter(Boolean);
-    let message = known === 'CONFIG_EXECUTOR_UNAVAILABLE' && paths.includes('supply.enabled') ? STALE_PAGE_MESSAGE : known ? CODE_MESSAGES[known] : (body?.error || 'HTTP ' + status) + (paths.length ? '（' + paths.join('、') + '）' : '');
+    let message = known ? CODE_MESSAGES[known] : (body?.error || 'HTTP ' + status) + (paths.length ? '（' + paths.join('、') + '）' : '');
     if (!known && status === 409) message = /角色/.test(String(body?.error)) ? '角色尚未建立，請先完成建立角色' : message;
     super(message);
     this.status = status; this.code = known ?? codes[0] ?? null; this.body = body;

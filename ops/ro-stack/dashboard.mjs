@@ -9120,6 +9120,14 @@ async function savePlayerConfig(account, body) {
   }
   const admission = configWriteAdmission(current.config, config, currentExecution);
   if (!admission.ok) {
+    // G8L-211 review m1: a tab opened before the supply switch was removed still sends supply.enabled. Its old
+    // module prints body.error as-is (and appends details[].path), so the plain sentence goes in error and the
+    // details carry a code only.
+    if (admission.unsupportedPaths.includes('supply.enabled')) {
+      const stale = new HttpError(422, '頁面版本過舊，請重新整理');
+      stale.details = [{ code: 'CONFIG_PAGE_STALE' }];
+      throw stale;
+    }
     const exception = new HttpError(422, 'CONFIG_EXECUTOR_UNAVAILABLE');
     exception.details = admission.unsupportedPaths.map((path) => ({ path,
       message: 'CONFIG_EXECUTOR_UNAVAILABLE' }));

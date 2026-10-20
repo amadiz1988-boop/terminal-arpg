@@ -362,7 +362,7 @@ test('dashboard.mjs：舊 /api/supply-cycle 的 SERVER_AGENT 分支（前端 0 �
 const staleBody = { error: '頁面版本過舊，請重新整理', details: [{ code: 'CONFIG_PAGE_STALE' }] }; // 路由送出的樣子：{ error: error.message, details: error.details }
 
 test('舊分頁被 422 擋下：新模組與「部署前就開著的舊模組（main 凍結複本）」都顯示白話「頁面版本過舊，請重新整理」，沒有英文碼', async () => {
-  assert.match(dashboardSource, /return json(response, 422, { error: error.message, details: error.details });/, '路由把 error.message 與 details 原樣送出');
+  assert.ok(dashboardSource.includes('return json(response, 422, { error: error.message, details: error.details });'), '路由把 error.message 與 details 原樣送出');
   const { ConfigApiError: OldConfigApiError } = await import('./fixtures/main-supply-weight-api-a91d7cba6.mjs');
   for (const Api of [ConfigApiError, OldConfigApiError]) {
     const stale = new Api(422, staleBody);
