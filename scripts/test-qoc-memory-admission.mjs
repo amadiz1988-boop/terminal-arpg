@@ -1,4 +1,5 @@
 // G8L-211: admission must not trust an old relay generation or fetch a state row.
+import { commandWriteGrant, enqueueCommand, withRegisteredCommand } from './fixtures/command-gate-runtime.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -21,10 +22,13 @@ test('controller admission rejects an unhealthy relay even if an old mirror rema
   assert.equal(reads, 0);
 });
 test('fresh SQL takes a numeric memory revision, not an INSERT SELECT of state', () => {
-  const run = runInNewContext([fn('buildAgentCommandInsertSql'), 'buildAgentCommandInsertSql'].join('\n'), {
+  const bindings = {
     STATE_REVISION: Symbol(), escapeSql: String, isKafraAction: () => false, isGachaAction: () => false,
     CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {},
-  });
+  };
+  assert.equal(bindings.commandWriteGrant, commandWriteGrant, 'memory fixture uses the real grant');
+  assert.equal(bindings.enqueueCommand, enqueueCommand, 'memory fixture uses the real writer');
+  const run = runInNewContext([fn('buildAgentCommandInsertSql'), 'buildAgentCommandInsertSql'].join('\n'), bindings);
   const sql = run('00000000-0000-4000-8000-000000000001', 7, 'equip_item', '{}', 'a'.repeat(64), 5);
   assert.doesNotMatch(sql, /FROM\s+persistent_agent_(?:command|state)/i);
   assert.match(sql, /VALUES/);

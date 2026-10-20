@@ -1,5 +1,6 @@
 // G8L-211 P-ASYNC-Q: acceptance is not a SQL-call count. These component
 // regressions cover the real helpers without starting Dashboard, DB or Native.
+import { commandWriteGrant, enqueueCommand, withRegisteredCommand } from './fixtures/command-gate-runtime.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,14 +20,17 @@ class HttpError extends Error {
 }
 
 test('fresh acceptance must not read the command table after INSERT', () => {
-  const build = runInNewContext([
-    fn('buildAgentCommandInsertSql'),
-    'buildAgentCommandInsertSql',
-  ].join('\n'), {
+  const bindings = {
     STATE_REVISION: Symbol('state revision'), escapeSql: String,
     isKafraAction: () => false, isGachaAction: () => false,
     CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {},
-  });
+  };
+  assert.equal(bindings.commandWriteGrant, commandWriteGrant, 'boundary fixture uses the real grant');
+  assert.equal(bindings.enqueueCommand, enqueueCommand, 'boundary fixture uses the real writer');
+  const build = runInNewContext([
+    fn('buildAgentCommandInsertSql'),
+    'buildAgentCommandInsertSql',
+  ].join('\n'), bindings);
   const sql = build('00000000-0000-4000-8000-000000000001', 7,
     'equip_item', '{}', 'a'.repeat(64), 3);
   // Design permits SELECT ROW_COUNT(), not a fresh command-table view/hash read.

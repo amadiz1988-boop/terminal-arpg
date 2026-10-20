@@ -13,6 +13,8 @@
 //  - character ids are 910000000+ (never a real character); account ids 920000000+;
 //  - --dry-run true prints the plan (names, statements, id ranges) and contacts nothing.
 // Root setup goes through the mariadb client (isolated instance, no password); the test connects as the throwaway user.
+import assert from 'node:assert/strict';
+import { commandWriteGrant, enqueueCommand, withRegisteredCommand } from './fixtures/command-gate-runtime.mjs';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,11 +73,14 @@ const INDEX_017 = read('ops/ro-stack/sql/017-persistent-agent-command-queued-ind
 // The accept statement and the payload hash exactly as dashboard.mjs has them; the replay read is W2's admission SELECT.
 const source = read('ops/ro-stack/dashboard.mjs').replaceAll('\r\n', '\n');
 const slice = (start, end) => { const a = source.indexOf(start), b = source.indexOf(end, a + 1); if (a < 0 || b < 0) throw Error('SOURCE ' + start); return source.slice(a, b); };
+const bindings = { isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS: new Set(['chat_message']), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash };
+assert.equal(bindings.commandWriteGrant, commandWriteGrant, 'migration fixture uses the real grant');
+assert.equal(bindings.enqueueCommand, enqueueCommand, 'migration fixture uses the real writer');
 const web = runInNewContext([
   slice('function escapeSql(', '\nasync function executeSql('),
   slice('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand('),
   '({ buildAgentCommandInsertSql })',
-].join('\n'), { isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS: new Set(['chat_message']), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash });
+].join('\n'), bindings);
 // G8L-211 W2/P-ASYNC-Q: a duplicate id (ROW_COUNT 0) pays one admission read (command-result-push readAdmission): the
 // view row plus payload_hash and the owner's account id; the caller refuses a foreign character, account or hash.
 const replaySql = (commandId) => commandViewSql({ ids: [commandId], admission: true });
