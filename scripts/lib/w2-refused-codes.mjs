@@ -64,6 +64,7 @@ export const MANUAL_PATH_FUNCTIONS = [
   'releaseSettledTownPending', 'ensureIdleFarmSupplyPolicy', 'readFarmMapSupplyPreflight', 'farmSelectionActivation',
   'playerWorldMapAvailability', 'writePersistedRelocation', 'queueArrivedFarmActivation', 'queueOwnershipCommand',
   'readCharacterControllerStatus', 'readGrindTarget', 'loadNativeSupplyPolicy', 'nativeSupplyServicePlan', 'buildCanonicalFarmRules',
+  'admitNativeDecidedTravel', // G8L-211 W-NEXTDEST: the Native-decided press (a farm map during a supply journey, a town)
 ];
 
 // Messages that are variables, and where their values come from (dynamicCodes() / refusedSentences() read those sources).

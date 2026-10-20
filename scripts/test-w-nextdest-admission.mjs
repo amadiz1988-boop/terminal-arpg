@@ -18,7 +18,7 @@ import { isGachaAction, GACHA_ACTIONS } from '../ops/ro-stack/gacha-transaction.
 import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
-import { nativeTravelRoute, nativeTravelPayload, NEXT_DEST_INTENT_VERSION } from '../ops/ro-stack/dashboard/next-destination.mjs';
+import { nativeTravelRoute, nativeTravelPayload, NEXT_DEST_INTENT_VERSION, NEXT_DEST_FARM_REASON } from '../ops/ro-stack/dashboard/next-destination.mjs';
 
 const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -99,7 +99,7 @@ function harness({ f = { owner: OWNER, own: OWNER, mode: 'PERSISTENT_IDLE', phas
   const context = {
     HttpError, OWNER, nativeNextDestEnabled: enabled, SERVER_AGENT_OWNER: OWNER, stateSseBroker, farmOperations, pendingRelocations, deferredFarmResume,
     playerWorldMapProjection: projection ?? { farmRows, townRows },
-    teleportRequests: createTeleportRequestDedupe(), teleportRequestId, teleportStepCommandId, nativeTravelRoute, nativeTravelPayload, NEXT_DEST_INTENT_VERSION,
+    teleportRequests: createTeleportRequestDedupe(), teleportRequestId, teleportStepCommandId, nativeTravelRoute, nativeTravelPayload, NEXT_DEST_INTENT_VERSION, NEXT_DEST_FARM_REASON,
     clearPersistedRelocation: async (account) => { cleared.push(account.accountId); },
     // the real queueOwnershipCommand, cut out below, runs on these
     sql: native.sql, readPersistentAgentRollout, randomUUID, createHash, commandResultPush, activeRequestIntent, isKafraAction, isGachaAction, AUCTION_ACTIONS,
@@ -114,6 +114,8 @@ function harness({ f = { owner: OWNER, own: OWNER, mode: 'PERSISTENT_IDLE', phas
   context.escapeSql = runInNewContext(section('function escapeSql(', '\nasync function executeSql(') + '\nescapeSql', { String });
   context.buildAgentCommandInsertSql = runInNewContext(section('function buildAgentCommandInsertSql(', '\nasync function queueOwnershipCommand(') + '\nbuildAgentCommandInsertSql',
     { escapeSql: context.escapeSql, isKafraAction, isGachaAction, CHAT_ACTIONS, EMOTION_ACTIONS, AUCTION_ACTIONS, Object });
+  context.ownershipCommandReadback = runInNewContext(section('async function ownershipCommandReadback(', '\nfunction buildAgentCommandInsertSql(') + '\nownershipCommandReadback',
+    { AUCTION_ACTIONS, Object, structuredClone });
   context.queueOwnershipCommand = runInNewContext(section('async function queueOwnershipCommand(', '\n// P2I canonical job-commit transport') + '\nqueueOwnershipCommand', context);
   const admit = runInNewContext(section('async function admitNativeDecidedTravel(', '\n}\n') + '\n}\nadmitNativeDecidedTravel', context);
   return { admit, native, pendingRelocations, deferredFarmResume, farmOperations, cleared, writes, loads, context };
@@ -237,7 +239,10 @@ test('one request id = one command: a resend or a parallel duplicate returns the
   const replay = await restarted.admit(account, 'pay_fild04', 'farm', { commandId });
   assert.equal(replay.command.commandId, commandId);
   assert.equal(restarted.native.rows.size, 1);
-  const other = await failure(restarted.admit(account, 'prontera', 'town', { commandId }));
+  // the same id for another destination is a conflict the hash check finds (here no in-memory answer exists for it)
+  const fresh = harness();
+  fresh.native.rows.set(commandId, { ...[...h.native.rows.values()][0] });
+  const other = await failure(fresh.admit(account, 'prontera', 'town', { commandId }));
   assert.equal(other?.statusCode, 409);
   assert.equal(other.message, 'idempotency_conflict');
 });
@@ -258,8 +263,10 @@ test('the press supersedes the Web coordinators of this character in memory only
   const h = harness();
   h.pendingRelocations.set(7, { stage: 'WAIT_PREPARED_FARM', targetMap: 'old_map' });
   h.deferredFarmResume.set(7, { x: 1 });
-  let stale = null;
-  const older = h.farmOperations.run(7, async () => { await new Promise(r => setImmediate(r)); try { h.farmOperations.assertCurrent(); } catch (error) { stale = error; } });
+  let stale = null, started;
+  const running = new Promise(r => { started = r; });
+  const older = h.farmOperations.run(7, async () => { started(); await new Promise(r => setImmediate(r)); try { h.farmOperations.assertCurrent(); } catch (error) { stale = error; } });
+  await running;
   const result = await press(h, 'pay_fild04', 'farm');
   assert.ok(result.command, 'the press does not wait for the cancellation work');
   await older.catch(() => {});

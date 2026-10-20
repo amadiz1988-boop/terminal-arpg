@@ -232,7 +232,8 @@ test('收據白名單：TP 與白名單外一律 null；Kafra 拿掉 5 個陣列
     'service_enter', 'service_storage_deposit', 'service_storage_withdraw', 'service_gacha_draw', 'service_gacha_redeem',
     'service_auction_list', 'service_auction_buy', 'service_auction_order_create', 'service_auction_order_fill', 'service_mail_claim', 'auction_cancel', 'auction_order_cancel'])
     assert.ok(allowed.has(action), action);
-  assert.equal(allowed.has('world_map_teleport'), false);
+  // G8L-211 W-NEXTDEST: world_map_teleport carries only {nextMap, prevMap} (picked in SQL and in JS); the TP marker stays null (below)
+  assert.equal(allowed.has('world_map_teleport'), true);
   const base = {commandId: ID(1), charId: 7, expectedRevision: 1, status: 'CONFIRMED', reasonCode: null, resultingRevision: 2, confirmedAt: 5};
   const marker = JSON.stringify({activeSession: 'x', highwater: 9, receipt: {session: 's'}});
   assert.equal(push.buildCommandView({...base, action: 'world_map_teleport'}, marker, allowed).receipt, null);
@@ -247,7 +248,7 @@ test('收據白名單：TP 與白名單外一律 null；Kafra 拿掉 5 個陣列
   const statement = push.commandViewSql({ids: [ID(1)], charId: 7, receiptActions: allowed});
   assert.ok(statement.includes(`JSON_REMOVE(c.result_json,${STORAGE_KEYS.map((k) => `'$.${k}'`).join(',')})`), 'SQL 端拿掉的鍵＝JS 拿掉的鍵');
   assert.match(statement, /WHEN c\.action IN \([^)]*'service_enter'[^)]*\) THEN c\.result_json ELSE NULL END/);
-  assert.equal(statement.includes('world_map_teleport'), false);
+  assert.doesNotMatch(statement, /IN \([^)]*'world_map_teleport'/, 'the raw column is never selected for a teleport row');
   assert.match(statement, /c\.command_id IN \('00000000-0000-4000-8000-000000000001'\) AND c\.char_id=7/);
 });
 

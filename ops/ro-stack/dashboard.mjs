@@ -40,6 +40,7 @@ import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './pe
 import { createServerAgentStatQueue, parseStatPointReceipt, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 import { createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
+import { nativeTravelRoute, nativeTravelPayload, NEXT_DEST_FARM_REASON, NEXT_DEST_INTENT_VERSION } from './dashboard/next-destination.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
 import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
@@ -390,6 +391,8 @@ const isolatedLatencyTrace =
 // OpenKore on its own.
 // Enable only after the matching native command is deployed and accepted.
 const nativeSupplyPolicyCommandEnabled = process.env.PA_NATIVE_SUPPLY_POLICY_ENABLED === '1';
+// G8L-211 W-NEXTDEST: off until Native N-NEXTDEST (PR #90) is deployed; an older Native refuses intentVersion at intake (invalid_payload, nothing changed).
+const nativeNextDestEnabled = process.env.PA_NATIVE_NEXT_DEST_ENABLED === '1';
 const runtimeMode = normalizeRuntimeMode(process.env.RO_RUNTIME_MODE);
 const isolatedTestMode = isIsolatedTestMode(runtimeMode);
 const isolatedAutomationAccountAllowlist = parseIdentityAllowlist(
@@ -3255,6 +3258,33 @@ async function ensureIdleFarmSupplyPolicy(account, controller) {
 // it returns the original result. The first teleport command's command_id is the request id.
 const teleportRequests = createTeleportRequestDedupe();
 const manualRainbowAdmissions = new Map();
+// G8L-211 W-NEXTDEST (PLAN g211-supply-next-dest §4.1; connection rules 2/3/12): a rainbow-bridge press whose answer Native owns (a farm map during a
+// supply journey, any town) is ONE accepted command: memory checks + the command INSERT -> 202. Nothing is stopped, read or waited for; Native decides
+// from its own state and the terminal (CONFIRMED NEXT_DESTINATION_SET / REJECTED <reason>) comes back as a push. null = the existing path decides.
+async function admitNativeDecidedTravel(account, mapId, kind, body = {}) {
+  if (!nativeNextDestEnabled || body.preservePendingTeleport === true) return null;
+  const charId = Number(account.characterId), map = String(mapId ?? '').trim();
+  const mirror = stateSseBroker.relay?.mirror(charId)?.f ?? null;
+  const route = nativeTravelRoute({ kind, mapId: map, mirror, owner: SERVER_AGENT_OWNER });
+  if (route === 'legacy') return null;
+  if (route === 'unavailable' || !Number.isSafeInteger(mirror?.rev)) throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, '', 'refused');
+  const row = (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(map);
+  if (!row || row.kind !== kind || !(kind === 'farm' ? row.farmSelectionAvailable : row.townTeleportAvailable))
+    throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 0, '', 'refused');
+  const requestId = teleportRequestId(body.commandId ?? body.requestId, () => new HttpError(422, 'invalid_request_id', 0, '', 'refused'));
+  const task = () => {
+    // The Web coordinators of this character are superseded in memory (the work behind the fence drops their durable record); nothing awaits them.
+    void farmOperations.cancel(charId, async () => {
+      pendingRelocations.delete(charId);
+      deferredFarmResume.delete(charId);
+      await clearPersistedRelocation(account);
+    }).catch(() => {});
+    return queueOwnershipCommand(account, charId,
+      { action: 'world_map_teleport', expectedRevision: mirror.rev, commandId: teleportStepCommandId(requestId, 'teleport') },
+      nativeTravelPayload(row, kind, map)).then((command) => ({ reason: kind === 'farm' ? NEXT_DEST_FARM_REASON : 'WORLD_MAP_TELEPORT_QUEUED', targetMap: map, command }));
+  };
+  return requestId ? teleportRequests.run(`${Number(account.accountId)}:${charId}:${requestId}`, task, { retryFailure: () => true }) : task();
+}
 function queueManualRainbowIntent(account, mapId, kind, options = null) {
   // G8L-220 admin rescue passes { expectedRevision }; G8L-197 routes pass the raw request id.
   const { expectedRevision, requestId: rawRequestId = null, preservePendingTeleport = false } = options && typeof options === 'object'
@@ -3523,17 +3553,8 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
         throw new HttpError(409, 'SERVER_AGENT_REQUIRED');
       let live = await readPersistentAgentLiveStatusRow(charId);
       farmOperations.assertCurrent();
-      // W2 fix26 (整合預演 r5 M-A, DECISIONS 2026-10-19「整合預演 r5 的兩個 major」①): after a CONFIRMED stop the stop receipt is the authority that the
-      // farm stopped. Native then moves the state row on by itself (cancelling a supply: r5 N3 state 1085 -> 1087), so "the rows equal the stop's result
-      // revision" can never be required. What is needed is a live row at the state row's OWN revision (phase, hp, position): when it trails, wait once for the
-      // live push of that revision (event-driven, ≤3 s, the same helper) and read the live row once more; the teleport then rechecks that revision in Native.
-      if (confirmedRevision !== null && Number.isSafeInteger(current.revision) && current.revision > confirmedRevision &&
-          !(Number(live?.revision) >= current.revision)) {
-        await awaitLiveRevision(charId, current.revision);
-        farmOperations.assertCurrent();
-        live = await readPersistentAgentLiveStatusRow(charId);
-        farmOperations.assertCurrent();
-      }
+      // G8L-211 W-NEXTDEST: no second wait for a state row that moved on by itself after the stop. A supply is no longer stopped by this loop (the press is
+      // one Native-decided command, admitNativeDecidedTravel); a live row that trails the state row is unknown below and ends as stopped_only.
       // W2 fix21 (整合預演 r4 M2): the state row is the authority. Native writes the live row every 500 ms, so right after a change it
       // trails by 1~3 revisions (r4: state 340 / live 337) and "both rows equal" failed exactly then. The live row is read for two fields
       // only, hp and runtimePhase (the state row has neither), and they count only when it IS this state revision; otherwise they are
@@ -4544,7 +4565,7 @@ async function queueOwnershipCommand(
     payloadObject = resolvedFarmActivation?.rules ?? await buildCanonicalFarmRules(account, payloadObject);
   if (nativeSupplyPolicyCommandEnabled &&
       (action === 'stop_farm' && payloadObject.nextFarmMap ||
-      action === 'world_map_teleport' && payloadObject.kind === 'farm')
+      action === 'world_map_teleport' && payloadObject.kind === 'farm' && payloadObject.intentVersion !== NEXT_DEST_INTENT_VERSION)
       )
     payloadObject.supplyPolicy = await loadNativeSupplyPolicy(account);
   }
@@ -5193,9 +5214,9 @@ const PLAYER_REFUSAL_CODES = new Set([
 // The code is the message's first word: INSUFFICIENT_ZENY carries "required=… current=…" after it, which stays off the wire.
 function playerRefusalCode(error, status) {
   const code = String(error?.message ?? '').split(' ', 1)[0];
-  // a refusal the player can retry shortly answers 503: only these two refused sites carry a code with it
+  // a refusal the player can retry shortly answers 503: only these three refused sites carry a code with it
   const listed = status >= 400 && status < 500 ? PLAYER_REFUSAL_CODES.has(code)
-    : status === 503 && (code === 'agent_position_unavailable' || code === 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE');
+    : status === 503 && (code === 'agent_position_unavailable' || code === 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE' || code === 'PLAYER_STATE_UNAVAILABLE');
   return listed ? { code } : {};
 }
 // END PLAYER_REFUSAL_CODES
@@ -12252,6 +12273,8 @@ async function handleDashboardRequest(request, response) {
       if (body.commandId && body.requestId && String(body.commandId).toLowerCase() !== String(body.requestId).toLowerCase())
         throw new HttpError(409, 'idempotency_conflict');
       const charId = Number(account.characterId);
+      const nativeDecided = await admitNativeDecidedTravel(account, body.mapId, 'farm', body);
+      if (nativeDecided) return json(response, 202, nativeDecided);
       const controllerStatus = await readCharacterControllerStatus(
         account,
         charId,
@@ -12292,6 +12315,8 @@ async function handleDashboardRequest(request, response) {
       const body = await requestBody(request);
       if (body.commandId && body.requestId && String(body.commandId).toLowerCase() !== String(body.requestId).toLowerCase())
         throw new HttpError(409, 'idempotency_conflict');
+      const nativeDecided = await admitNativeDecidedTravel(account, body.mapId, 'town', body);
+      if (nativeDecided) return json(response, 202, nativeDecided);
       const controller = await readCharacterControllerStatus(account,
         Number(account.characterId), { includeFarmTarget: false });
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)

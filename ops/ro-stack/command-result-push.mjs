@@ -3,7 +3,8 @@
 // - 讀取只由 PA_RESULT wake 觸發：V2 每次 wake、每個角色最多 1 次 PK 查詢；V1 只讀 30 秒內的在途、每次 ≤256 列；
 //   查詢中又來的 wake 合併成最多再跑 1 次。0 人看、沒有在途就 0 讀取。沒有任何計時器、不輪詢。
 // - (status, reasonCode) 每變一次推一次，且同一指令的 outcomeRank 不下降才推（V1／V2 並行時舊狀態晚到不倒退）；QUEUED／ACCEPTED(NULL) 不推；分類只用 commandOutcome（規則 A1）。
-// - 收據白名單：只有「GET 本來就回收據」的 action 才帶；world_map_teleport 一律 null（TP fence marker）；
+// - 收據白名單：只有「GET 本來就回收據」的 action 才帶；world_map_teleport 只帶 nextMap／prevMap 兩格（W-NEXTDEST：
+//   Native 的下一站收據；同一欄還放 TP fence marker，SQL 端只投影這兩格，其餘不離開資料庫）；
 //   Kafra 的 4 個陣列與 reconciliation 在 SQL 端用 JSON_REMOVE 拿掉，frame 用 rx 標明。
 // 前提：只有一個 dashboard process（PA_RESULT 是單埠 UDP，名單在記憶體）。
 import { commandOutcome, isTerminalOutcome, outcomeRank } from './dashboard/command-outcome.mjs';
@@ -16,9 +17,11 @@ export const COMMAND_LINE_MAX_BYTES = 4096;
 export const COMMAND_RECEIPT_MAX_BYTES = 3584;
 const STORAGE_OMIT_KEYS = Object.freeze(['inventoryBefore', 'inventoryAfter', 'storageBefore', 'storageAfter', 'reconciliation']);
 export const RECEIPT_OMIT_KEYS = Object.freeze({ service_storage_deposit: STORAGE_OMIT_KEYS, service_storage_withdraw: STORAGE_OMIT_KEYS });
+// G8L-211 W-NEXTDEST: the receipt is only these keys (string values), picked inside the database and again here.
+export const RECEIPT_PICK_KEYS = Object.freeze({ world_map_teleport: Object.freeze(['nextMap', 'prevMap']) });
 // The actions whose GET returns a receipt today (dashboard.mjs readOwnershipCommand); world tree actions are added by the caller.
 export const STATIC_RECEIPT_ACTIONS = Object.freeze(['service_job_change', 'service_shop_buy', 'service_shop_sell',
-  'service_refine_item', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...GACHA_ACTIONS,
+  'service_refine_item', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...Object.keys(RECEIPT_PICK_KEYS), ...GACHA_ACTIONS,
   ...Object.keys(AUCTION_ACTIONS)]);
 const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ACTION_NAME = /^[a-z][a-z0-9_]{0,47}$/;
@@ -31,9 +34,12 @@ export function commandViewSql({ ids, charId = null, accountId = null, receiptAc
   const safeIds = ids.map((id) => String(id).toLowerCase()).filter((id) => COMMAND_ID.test(id));
   if (!safeIds.length) throw new Error('command ids required');
   const omitted = Object.keys(RECEIPT_OMIT_KEYS);
-  const plain = [...receiptActions].filter((action) => ACTION_NAME.test(action) && !omitted.includes(action));
+  const picked = Object.keys(RECEIPT_PICK_KEYS).filter((action) => [...receiptActions].includes(action));
+  const plain = [...receiptActions].filter((action) => ACTION_NAME.test(action) && !omitted.includes(action) && !picked.includes(action));
+  const pick = (action) => ` WHEN c.action='${action}' THEN CASE WHEN JSON_VALID(c.result_json) AND JSON_EXTRACT(c.result_json,'$.${RECEIPT_PICK_KEYS[action][0]}') IS NOT NULL THEN JSON_OBJECT(` +
+    `${RECEIPT_PICK_KEYS[action].map((key) => `'${key}',JSON_UNQUOTE(JSON_EXTRACT(c.result_json,'$.${key}'))`).join(',')}) END`;
   const receipt = `CASE WHEN c.action IN (${quoted(omitted)}) THEN JSON_REMOVE(c.result_json,${quoted(STORAGE_OMIT_KEYS.map((key) => `$.${key}`))})` +
-    ` WHEN c.action IN (${quoted(plain)}) THEN c.result_json ELSE NULL END`;
+    `${picked.map(pick).join('')} WHEN c.action IN (${quoted(plain)}) THEN c.result_json ELSE NULL END`;
   const where = [`c.command_id IN (${quoted(safeIds)})`, charId !== null && `c.char_id=${Number(charId)}`,
     accountId !== null && `s.account_id=${Number(accountId)}`].filter(Boolean).join(' AND ');
   return `SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,COALESCE(c.reason_code,''),` +
@@ -63,6 +69,11 @@ export function buildCommandView(row, rawResultJson, receiptActions = STATIC_REC
   }
   const omit = receipt ? RECEIPT_OMIT_KEYS[row.action] : null;
   if (omit) for (const key of omit) delete receipt[key];
+  const pick = receipt ? RECEIPT_PICK_KEYS[row.action] : null;
+  if (pick) {
+    const kept = Object.fromEntries(pick.filter((key) => typeof receipt[key] === 'string').map((key) => [key, receipt[key]]));
+    receipt = Object.keys(kept).length ? kept : null;
+  }
   return { commandId: row.commandId, charId: row.charId, action: row.action, status: row.status, reasonCode: row.reasonCode,
     expectedRevision: row.expectedRevision, resultingRevision: row.resultingRevision, confirmedAt: row.confirmedAt, receipt,
     ...(omit ? { rx: [...omit] } : {}) };
