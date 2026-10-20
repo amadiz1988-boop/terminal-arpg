@@ -8,7 +8,7 @@
 // A frame is written only when the payload hash changes.
 import { randomUUID } from 'node:crypto';
 import { encodeSseEvent } from './combat-sse.mjs';
-import { withStateLoadSignal } from './state-load-context.mjs';
+import { hasStateLoadSlot, loadStateWithDeadline, stateLoadInterval } from './state-load-context.mjs';
 import {
   stateHash, heartbeatFrame, validToken, freshestPosition, parseEventId,
   WAKE_HINT_TTL_MS, WAKE_HINT_GRACE_MS, MAXIMUM_WAKE_LOADS, writeFull, diffBody, patchFrame,
@@ -555,7 +555,7 @@ export class StateSseBroker {
       }
       return;
     }
-    if (!this.hasLoadSlot() || this.activeWakeLoads >= this.maximumConcurrentWakeLoads) { this.wakeQueue.add(characterId); return; }
+    if (!hasStateLoadSlot(this) || this.activeWakeLoads >= this.maximumConcurrentWakeLoads) { this.wakeQueue.add(characterId); return; }
     this.wakeQueue.delete(characterId);
     state.running = true;
     state.again = false;
@@ -567,7 +567,7 @@ export class StateSseBroker {
     this.metrics.wakeReads += 1;
     const gen = this.bodyGen.get(characterId) ?? 0;
     try {
-      const result = await this.loadWithDeadline(readers[0], state);
+      const result = await loadStateWithDeadline(this, readers[0], state);
       this.sample('wake-load', this.clock() - state.lastAt);
       if (readers[0].closed) return;
       if (result.status !== 200) return this.close(readers[0]);
@@ -691,37 +691,11 @@ export class StateSseBroker {
     return writeFull.call(this, viewer, body, hash, wakeAt, previous);
   }
 
-  hasLoadSlot() {
-    return this.activeLoads + this.activeWakeLoads < this.maximumConcurrentLoads;
-  }
-
-  // Deadline cancellation is not completion: a loader/SQL that cannot abort
-  // keeps its slot until it settles. Its late result is never installed.
-  async loadWithDeadline(viewer, owner = viewer) {
-    const controller = new AbortController();
-    owner.loadController = controller;
-    const timer = setTimeout(() => {
-      if (controller.signal.aborted) return;
-      this.metrics.timeouts += 1;
-      controller.abort(Object.assign(new Error('state_load_timeout'), { timeout: true }));
-    }, this.loadTimeoutMs);
-    timer.unref?.();
-    try {
-      const result = await withStateLoadSignal(controller.signal,
-        () => this.loadState(viewer, { signal: controller.signal }));
-      controller.signal.throwIfAborted();
-      return result;
-    } finally {
-      clearTimeout(timer);
-      delete owner.loadController;
-    }
-  }
-
   async flush(targets = this.viewers) {
     const jobs = [];
     for (const viewer of targets) {
       if (!viewer.dirty || viewer.computing || viewer.closed || viewer.stalledAt !== null || viewer.gone) continue;
-      if (!this.hasLoadSlot()) { this.pendingLoads.add(viewer); continue; }
+      if (!hasStateLoadSlot(this)) { this.pendingLoads.add(viewer); continue; }
       this.pendingLoads.delete(viewer);
       jobs.push(this.recompute(viewer));
     }
@@ -731,7 +705,7 @@ export class StateSseBroker {
   pumpLoads() {
     // Alternate eligible pools so a continuous stream of ordinary actions cannot
     // starve wake reads (or vice versa). Each Set retains FIFO order within a pool.
-    while (this.hasLoadSlot()) {
+    while (hasStateLoadSlot(this)) {
       const wakeReady = this.wakeQueue.size && this.activeWakeLoads < this.maximumConcurrentWakeLoads;
       if (wakeReady && (this.preferWakeLoad || !this.pendingLoads.size)) {
         const queued = this.wakeQueue.values().next().value;
@@ -747,16 +721,12 @@ export class StateSseBroker {
     }
   }
 
-  loadIntervalFor(viewer) {
-    return viewer.wakeHint ? Math.min(this.wakeLoadIntervalMs, this.minimumLoadIntervalMs) : this.minimumLoadIntervalMs;
-  }
-
   // Wake-driven dirties are coalesced: at most one load per viewer per
   // minimumLoadIntervalMs (trailing timer) and maximumConcurrentLoads overall.
   async recompute(viewer) {
     if (!viewer.dirty || viewer.computing || viewer.closed || viewer.stalledAt !== null || viewer.gone) return;
-    const wait = viewer.lastLoadAt + this.loadIntervalFor(viewer) - this.clock();
-    if (!this.hasLoadSlot()) { this.pendingLoads.add(viewer); return; }
+    const wait = viewer.lastLoadAt + stateLoadInterval(this, viewer) - this.clock();
+    if (!hasStateLoadSlot(this)) { this.pendingLoads.add(viewer); return; }
     if (wait > 0) {
       this.metrics.deferred += 1;
       if (!viewer.trailing) {
@@ -779,7 +749,7 @@ export class StateSseBroker {
     const hotRevision = viewer.hotRevision ?? 0;
     const gen = this.bodyGen.get(viewer.characterId) ?? 0;
     try {
-      const result = await this.loadWithDeadline(viewer);
+      const result = await loadStateWithDeadline(this, viewer);
       if (viewer.closed || viewer.gone) return;
       if (wakeAt) this.sample('wake-load', this.clock() - viewer.lastLoadAt);
       // An unauthorized connect/action response ends the stream.
