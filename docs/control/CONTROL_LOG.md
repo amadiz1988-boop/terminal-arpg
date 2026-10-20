@@ -1,3 +1,9 @@
+## 2026-10-21 04:08:16 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #298 MERGED → 91d52ad300b92b3a2363ae6ee36201f38a3ff222
+
+head 3b46215c650c7b91f8c19fdba0fe67216e0b4854（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main 39efee1e + 鎖定 head 合併結果）：綠，745 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr298-3b46215-20261021-035539
+
 ## 2026-10-21 03:55:37 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #298 @ 3b46215c650c7b91f8c19fdba0fe67216e0b4854
 
 W5-0：喚醒讀取逾時真的取消＋同時上限（P05 同時 152→8）。審查 sol：M1 屬任務死碼（歸 RETIRE）、m1 已修；對齊 main（只 package.json 測試清單聯集）。
