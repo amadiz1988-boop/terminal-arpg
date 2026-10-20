@@ -15,6 +15,7 @@ import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const source = read('../ops/ro-stack/dashboard.mjs');
@@ -388,6 +389,7 @@ function itemPath(action, item = { itemId: 2301, inventoryIndex: 3, inventoryGen
   const spies = { readAgentStateRow: 0, sql: 0, bodies: [] };
   const context = {
     HttpError, Number, String, Set, Map, Error, STATE_REVISION: STATE, runtimeMode: 'production', SERVER_AGENT_OWNER: 'SERVER_AGENT',
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // #276's real guard API: outside an HTTP scope it is transparent
     instanceId: () => 'x', currentCharacterLiveSnapshot: async () => ({ serverAgentReadModel: true, inventory: [item], jobId: 0 }),
     findInventoryEntry: (rows) => rows[0], equipmentRestriction: () => null, isSupplyTravelItemBlocked: () => false,
     farmOperations: { owns: () => false }, sql: async () => { spies.sql += 1; return ''; },
@@ -410,6 +412,7 @@ test('A1 equip / unequip / use / card accept reads no state row and asks for the
   const target = { itemId: 2301, inventoryIndex: 3, inventoryGeneration: 9 };
   const ctx = {
     HttpError, Number, String, Set, Map, Error, STATE_REVISION: card.STATE, runtimeMode: 'production', instanceId: () => 'x',
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // #276's real guard API: outside an HTTP scope it is transparent
     currentCharacterLiveSnapshot: async () => ({ serverAgentReadModel: true, inventory: [{ itemId: 4001, inventoryIndex: 1 }, target] }),
     findInventoryEntry: (rows, _k, _b, index) => (Number.isNaN(index) ? rows[0] : rows.find((r) => r.inventoryIndex === index) ?? rows[0]),
     readAgentStateRow: async () => { card.spies.readAgentStateRow += 1; return { revision: 5 }; },
