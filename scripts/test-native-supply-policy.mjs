@@ -83,7 +83,7 @@ assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
   assert.throws(() => nativeSupplyPolicy(withRows([['501', true, 10, 0]])), /SUPPLY_POLICY_UNAVAILABLE/);
   assert.throws(() => nativeSupplyPolicy(withRows(Array.from({ length: 33 }, (_, index) => [String(500 + index), true, 1, 2]))), /SUPPLY_POLICY_UNAVAILABLE/);
   // Weight mode: buy and withdraw lists both keep the disabled rows (buy sorted by item id, withdraw as saved), weights stay as the player set them.
-  const weighted = withRows([['645', true, 0, 20], ['501', false, 10, 100]], [['501', false, 0, 30], ['502', true, 0, 30]]);
+  const weighted = withRows([['645', true, 0, 20], ['501', false, 10, 100]], [['501', false, 0, 30], ['502', true, 5, 30]]);
   weighted.supply.services.withdraw.enabled = true;
   weighted.supply.potionWeights = { version: 1, rules: [{ itemId: 501, weightPercent: 30 }, { itemId: 502, weightPercent: 0 }, { itemId: 645, weightPercent: 0 }] };
   const weightPolicy = nativeSupplyPolicy(weighted, { weightSupported: true });
