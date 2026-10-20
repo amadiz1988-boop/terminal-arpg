@@ -16,6 +16,7 @@ import { M1_EXECUTOR_PATHS, configWriteAdmission, m1ConfigExecutionCapabilities 
 import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
 import { applyViewToConfig, defaultHuntView, viewFromConfig } from '../ops/ro-stack/dashboard/hunt-settings-model.mjs';
 import { canonicalConfigPath, loadCanonicalConfig, saveCanonicalConfig } from '../ops/ro-stack/dashboard/config-storage.mjs';
+import { ConfigApiError } from '../ops/ro-stack/dashboard/supply-weight-api.mjs';
 // Loaded per test so a missing module fails only the cases that need it.
 const migration = () => import('../ops/ro-stack/dashboard/supply-switch-migration.mjs');
 
@@ -346,4 +347,17 @@ test('dashboard.mjs：舊 /api/supply-cycle 的 SERVER_AGENT 分支（前端 0 �
     assert.equal(Object.hasOwn(context.normalize(input), 'enabled'), false);
   }
   assert.doesNotThrow(() => context.normalize({ enabled: true, store: false, sell: false, buy: false }), '沒有總開關就沒有「至少啟用一項」的檢查');
+});
+
+test('舊分頁被 422 擋下時，補給頁顯示白話「頁面版本過舊，請重新整理」；其他路徑的 422 維持原句', () => {
+  const stale = new ConfigApiError(422, { error: 'CONFIG_EXECUTOR_UNAVAILABLE',
+    details: [{ path: 'supply.enabled', message: 'CONFIG_EXECUTOR_UNAVAILABLE' }] });
+  assert.equal(stale.message, '頁面版本過舊，請重新整理');
+  assert.equal(stale.code, 'CONFIG_EXECUTOR_UNAVAILABLE');
+  const other = new ConfigApiError(422, { error: 'CONFIG_EXECUTOR_UNAVAILABLE',
+    details: [{ path: 'combat.profile', message: 'CONFIG_EXECUTOR_UNAVAILABLE' }] });
+  assert.equal(other.message, '伺服器尚未支援百分比補給，設定未啟用');
+  const mixed = new ConfigApiError(422, { error: 'CONFIG_EXECUTOR_UNAVAILABLE',
+    details: [{ path: 'combat.profile' }, { path: 'supply.enabled' }] });
+  assert.equal(mixed.message, '頁面版本過舊，請重新整理', '帶著舊欄位的整份設定先要求重新整理');
 });

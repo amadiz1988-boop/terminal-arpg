@@ -1,0 +1,254 @@
+#!/usr/bin/env node
+// G8L-211 PR-W1: one-off conversion "supply switch OFF -> every consumable at 0%" (PLAN supply-switch-removal §3).
+//
+//   Config files (Dashboard STOPPED):
+//     node ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<dir> [--execute] [--backup-root=<dir>]
+//     node ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<dir> --rollback=<backup dir> [--execute]
+//   persistent_agent_state.target_rules (map-server STOPPED; password only from env RO_DB_PASSWORD):
+//     node ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=H --port=P --database=D --user=U [--execute] [--backup-table=NAME]
+//     node ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=H --port=P --database=D --user=U --rollback --backup-table=NAME [--execute]
+//
+// Every mode is a DRY RUN unless --execute is given. There is no default database location: the host, port,
+// database and user must be named, so a forgotten flag can never reach a production port by accident.
+// Backup first (original bytes / original rows), then change; a rollback restores only what still equals the
+// post-migration content, and lists (never overwrites) anything a player or Native changed since.
+// Removal deadline of this script: with PR-W2, 2026-11-15, once the --target=config dry run reports 0 and the
+// checking SQL (plan §3.4) returns 0.
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { convertSupplySwitch } from '../dashboard/supply-switch-migration.mjs';
+
+const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const NAME_RE = /^[a-z0-9_]{1,64}$/;
+const POLICY_PATHS = [['supplyPolicy'], ['_pendingFarmSwitch', 'supplyPolicy']];
+const hasKey = (value) => isRecord(value) && Object.hasOwn(value, 'enabled');
+
+// ---- config files ---------------------------------------------------------------------------------------------
+async function atomicWrite(path, bytes) {
+  await mkdir(dirname(path), { recursive: true });
+  const temp = `${path}.tmp-${process.pid}-${Date.now()}`;
+  await writeFile(temp, bytes);
+  await rename(temp, path);
+}
+
+async function configFiles(instancesRoot) {
+  const files = [];
+  for (const account of (await readdir(instancesRoot, { withFileTypes: true }).catch(() => []))
+    .filter((entry) => entry.isDirectory() && /^player_[0-9]+$/.test(entry.name))) {
+    const folder = join(instancesRoot, account.name, 'config');
+    for (const entry of (await readdir(folder, { withFileTypes: true }).catch(() => []))
+      .filter((item) => item.isFile() && /^character_[0-9]+\.json$/.test(item.name)))
+      files.push(join(folder, entry.name));
+  }
+  return files.sort();
+}
+
+export async function runConfigMigration({ instancesRoot, execute = false, backupRoot, now = new Date().toISOString(), beforeWrite } = {}) {
+  const report = { target: 'config', mode: execute ? 'EXECUTE' : 'DRY_RUN', scanned: 0, toConvert: 0, toOff: 0, converted: 0,
+    skipped: [], backupRoot: execute ? backupRoot : null };
+  const entries = [];
+  for (const path of await configFiles(instancesRoot)) {
+    report.scanned++;
+    const relativePath = relative(instancesRoot, path).replaceAll('\\', '/');
+    const bytes = await readFile(path);
+    let config;
+    try { config = JSON.parse(bytes.toString('utf8')); } catch { report.skipped.push({ relativePath, reason: 'INVALID_JSON' }); continue; }
+    if (!hasKey(config?.supply)) continue;
+    const { config: next, converted } = convertSupplySwitch(config, { at: now });
+    report.toConvert++;
+    if (converted) report.toOff++;
+    if (!execute) continue;
+    if (!backupRoot) throw new Error('BACKUP_ROOT_REQUIRED');
+    await beforeWrite?.(path);
+    if (sha256(await readFile(path)) !== sha256(bytes)) { report.skipped.push({ relativePath, reason: 'CHANGED_DURING_RUN' }); continue; }
+    const after = Buffer.from(`${JSON.stringify(next, null, 2)}\n`, 'utf8');
+    await atomicWrite(join(backupRoot, 'files', relativePath), bytes); // backup before the first change
+    await atomicWrite(path, after);
+    entries.push({ relativePath, beforeSha256: sha256(bytes), afterSha256: sha256(after),
+      beforeRevision: config.revision, afterRevision: next.revision, converted });
+    report.converted++;
+  }
+  if (execute && entries.length) {
+    await atomicWrite(join(backupRoot, 'manifest.json'), Buffer.from(`${JSON.stringify({ kind: 'supply-switch-removal-config', at: now, entries }, null, 2)}\n`, 'utf8'));
+  }
+  return report;
+}
+
+export async function rollbackConfigs({ instancesRoot, backupDir, execute = false } = {}) {
+  const manifest = JSON.parse(await readFile(join(backupDir, 'manifest.json'), 'utf8'));
+  const report = { target: 'config', mode: execute ? 'EXECUTE' : 'DRY_RUN', restorable: 0, restored: 0, modified: [] };
+  for (const entry of manifest.entries) {
+    const path = join(instancesRoot, entry.relativePath);
+    const current = await readFile(path).catch(() => null);
+    if (!current) { report.modified.push({ relativePath: entry.relativePath, reason: 'MISSING' }); continue; }
+    if (sha256(current) === entry.beforeSha256) continue; // already the original
+    if (sha256(current) !== entry.afterSha256) { report.modified.push({ relativePath: entry.relativePath, reason: 'MODIFIED_SINCE' }); continue; }
+    const original = await readFile(join(backupDir, 'files', entry.relativePath));
+    if (sha256(original) !== entry.beforeSha256) { report.modified.push({ relativePath: entry.relativePath, reason: 'BACKUP_CORRUPT' }); continue; }
+    report.restorable++;
+    if (!execute) continue;
+    await atomicWrite(path, original);
+    report.restored++;
+  }
+  return report;
+}
+
+// ---- persistent_agent_state.target_rules ----------------------------------------------------------------------
+// Text -> { changed, text, skipped }. enabled:false becomes enabled:true + buyEnabled:false (+ withdrawEnabled:false
+// when the key exists), which both the old and the new Native read as "return and store, buy nothing".
+export function convertTargetRules(text) {
+  const keep = (skipped = null) => ({ changed: false, text, skipped });
+  if (/(?<![\w.])-?\d{16,}(?![\w.])/.test(text)) return keep('UNSAFE_INTEGER');
+  let root;
+  try { root = JSON.parse(text); } catch { return keep('INVALID_JSON'); }
+  if (!isRecord(root)) return keep();
+  let changed = false;
+  for (const path of POLICY_PATHS) {
+    const holder = path.length === 1 ? root : root[path[0]];
+    const policy = holder?.[path.at(-1)];
+    if (!hasKey(policy)) continue;
+    if (typeof policy.enabled !== 'boolean') return keep('NOT_BOOLEAN');
+    if (policy.enabled) continue;
+    policy.enabled = true;
+    policy.buyEnabled = false;
+    if (Object.hasOwn(policy, 'withdrawEnabled')) policy.withdrawEnabled = false;
+    changed = true;
+  }
+  return changed ? { changed: true, text: JSON.stringify(root), skipped: null } : keep();
+}
+
+export async function runDbMigration({ db, execute = false, backupName, now = new Date().toISOString() } = {}) {
+  if (!NAME_RE.test(backupName ?? '')) throw new Error('BACKUP_NAME_INVALID');
+  const report = { target: 'db', mode: execute ? 'EXECUTE' : 'DRY_RUN', scanned: 0, toConvert: 0, converted: 0, skipped: [], backupName: execute ? backupName : null, at: now };
+  const plan = [];
+  for (const row of await db.listRows()) {
+    report.scanned++;
+    const result = convertTargetRules(row.targetRules);
+    if (result.skipped) { report.skipped.push({ charId: row.charId, reason: result.skipped }); continue; }
+    if (result.changed) plan.push({ row, text: result.text });
+  }
+  report.toConvert = plan.length;
+  if (!execute || !plan.length) return report;
+  await db.createBackup(backupName, plan.map((item) => item.row)); // refuses to overwrite an existing backup
+  await db.transaction(async (tx) => {
+    for (const { row, text } of plan) {
+      if (!(await tx.updateCas(row.charId, row.revision, text))) { report.skipped.push({ charId: row.charId, reason: 'REVISION_CHANGED' }); continue; }
+      await tx.recordAfter(backupName, row.charId, row.revision + 1, sha256(text));
+      report.converted++;
+    }
+  });
+  return report;
+}
+
+export async function rollbackDb({ db, backupName, execute = false } = {}) {
+  if (!NAME_RE.test(backupName ?? '')) throw new Error('BACKUP_NAME_INVALID');
+  const report = { target: 'db', mode: execute ? 'EXECUTE' : 'DRY_RUN', restorable: 0, restored: 0, modified: [] };
+  const restorable = [];
+  for (const entry of (await db.readBackup(backupName)).filter((row) => row.revisionAfter !== null)) {
+    const current = await db.readRow(entry.charId);
+    if (!current) { report.modified.push({ charId: entry.charId, reason: 'MISSING' }); continue; }
+    if (current.revision !== entry.revisionAfter || sha256(current.targetRules ?? '') !== entry.afterSha256) {
+      report.modified.push({ charId: entry.charId, reason: 'MODIFIED_SINCE' }); continue;
+    }
+    restorable.push({ entry, current });
+  }
+  report.restorable = restorable.length;
+  if (!execute || !restorable.length) return report;
+  await db.transaction(async (tx) => {
+    for (const { entry, current } of restorable) {
+      // The revision keeps moving forward; only the content goes back.
+      if (await tx.updateCas(entry.charId, current.revision, entry.targetRulesBefore)) report.restored++;
+      else report.modified.push({ charId: entry.charId, reason: 'REVISION_CHANGED' });
+    }
+  });
+  return report;
+}
+
+// MariaDB adapter (mysql2). Same operations as the in-memory adapter used by the tests.
+export async function mysqlAdapter(connection, backupTable) {
+  const table = 'persistent_agent_state';
+  const guard = (name) => { if (!NAME_RE.test(name)) throw new Error('BACKUP_NAME_INVALID'); return `\`${name}\``; };
+  const adapter = {
+    async listRows() {
+      const [rows] = await connection.query(`SELECT char_id AS charId, revision, target_rules AS targetRules FROM ${table} WHERE target_rules IS NOT NULL AND target_rules LIKE '%supplyPolicy%'`);
+      return rows.map((row) => ({ charId: Number(row.charId), revision: Number(row.revision), targetRules: String(row.targetRules) }));
+    },
+    async readRow(charId) {
+      const [[row]] = await connection.query(`SELECT char_id AS charId, revision, target_rules AS targetRules FROM ${table} WHERE char_id=?`, [charId]);
+      return row ? { charId: Number(row.charId), revision: Number(row.revision), targetRules: row.targetRules === null ? null : String(row.targetRules) } : null;
+    },
+    async createBackup(name, rows) {
+      const bak = guard(name);
+      await connection.query(`CREATE TABLE ${bak} (char_id INT UNSIGNED NOT NULL PRIMARY KEY, revision_before BIGINT UNSIGNED NOT NULL, target_rules_before LONGTEXT NULL, revision_after BIGINT UNSIGNED NULL, after_sha256 CHAR(64) NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+      for (const row of rows) await connection.query(`INSERT INTO ${bak} (char_id, revision_before, target_rules_before) VALUES (?,?,?)`, [row.charId, row.revision, row.targetRules]);
+    },
+    async recordAfter(name, charId, revisionAfter, afterSha256) {
+      await connection.query(`UPDATE ${guard(name)} SET revision_after=?, after_sha256=? WHERE char_id=?`, [revisionAfter, afterSha256, charId]);
+    },
+    async readBackup(name) {
+      const [rows] = await connection.query(`SELECT char_id, revision_before, target_rules_before, revision_after, after_sha256 FROM ${guard(name)} ORDER BY char_id`);
+      return rows.map((row) => ({ charId: Number(row.char_id), revisionBefore: Number(row.revision_before), targetRulesBefore: row.target_rules_before,
+        revisionAfter: row.revision_after === null ? null : Number(row.revision_after), afterSha256: row.after_sha256 }));
+    },
+    async updateCas(charId, expectedRevision, text) {
+      const [result] = await connection.query(`UPDATE ${table} SET target_rules=?, revision=revision+1 WHERE char_id=? AND revision=?`, [text, charId, expectedRevision]);
+      return result.affectedRows === 1;
+    },
+    async transaction(fn) {
+      await connection.beginTransaction();
+      try { const value = await fn(adapter); await connection.commit(); return value; }
+      catch (error) { await connection.rollback(); throw error; }
+    },
+  };
+  if (backupTable) guard(backupTable);
+  return adapter;
+}
+
+// ---- CLI --------------------------------------------------------------------------------------------------------
+export function parseCli(argv) {
+  const flags = new Map(argv.map((arg) => { const [key, ...rest] = arg.replace(/^--/, '').split('='); return [key, rest.length ? rest.join('=') : true]; }));
+  const target = flags.get('target');
+  if (!['config', 'db'].includes(target)) throw new Error('TARGET_REQUIRED');
+  const options = { target, execute: flags.get('execute') === true, rollback: flags.get('rollback') ?? false };
+  if (target === 'config') {
+    if (typeof flags.get('instances-root') !== 'string') throw new Error('INSTANCES_ROOT_REQUIRED');
+    return { ...options, instancesRoot: flags.get('instances-root'), backupRoot: typeof flags.get('backup-root') === 'string' ? flags.get('backup-root') : null };
+  }
+  for (const key of ['host', 'port', 'database', 'user']) if (typeof flags.get(key) !== 'string') throw new Error('DB_CONNECTION_REQUIRED');
+  const port = Number(flags.get('port'));
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('DB_CONNECTION_REQUIRED');
+  const backupTable = typeof flags.get('backup-table') === 'string' ? flags.get('backup-table') : null;
+  if (backupTable !== null && !NAME_RE.test(backupTable)) throw new Error('BACKUP_NAME_INVALID');
+  return { ...options, host: flags.get('host'), port, database: flags.get('database'), user: flags.get('user'), backupTable };
+}
+
+async function main() {
+  const options = parseCli(process.argv.slice(2));
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  let report;
+  if (options.target === 'config') {
+    const backupRoot = options.backupRoot ?? join(options.instancesRoot, '_backup', `supply-switch-${stamp}`);
+    report = options.rollback
+      ? await rollbackConfigs({ instancesRoot: options.instancesRoot, backupDir: options.rollback, execute: options.execute })
+      : await runConfigMigration({ instancesRoot: options.instancesRoot, execute: options.execute, backupRoot });
+  } else {
+    const password = process.env.RO_DB_PASSWORD;
+    if (!password) throw new Error('NO_DB_PASSWORD: set RO_DB_PASSWORD');
+    const { default: mysql } = await import('mysql2/promise');
+    const connection = await mysql.createConnection({ host: options.host, port: options.port, user: options.user, password, database: options.database });
+    try {
+      const backupName = options.backupTable ?? `persistent_agent_state_bak_supply_switch_${stamp.slice(0, 8)}`;
+      const db = await mysqlAdapter(connection, backupName);
+      console.log(JSON.stringify({ target: 'db', host: options.host, port: options.port, database: options.database, backupName, execute: options.execute }));
+      report = options.rollback ? await rollbackDb({ db, backupName, execute: options.execute }) : await runDbMigration({ db, execute: options.execute, backupName });
+    } finally { await connection.end(); }
+  }
+  console.log(JSON.stringify(report, null, 2));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => { console.error(JSON.stringify({ error: error.message })); process.exitCode = 2; });
+}
