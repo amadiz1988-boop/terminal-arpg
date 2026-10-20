@@ -285,14 +285,16 @@ test('M6: an automation start that relocates names its teleport and farm activat
 const { createFarmOperationLifecycle } = await import('../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs');
 const { W1_ACTION, buildW1CommandPayload } = await import('../ops/ro-stack/persistent-agent/web-canary.mjs');
 const { teleportRequestId, teleportStepCommandId } = await import('../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs');
+const { createPendingRelease } = await import('../ops/ro-stack/dashboard/pending-release.mjs');
 test('M6: the same automation start reaching two processes queues one teleport and one farm activation id', async () => {
   const rows = new Map(), wakes = [];
   const processFor = tag => {
-    let serial = 0; const pendingRelocations = new Map();
+    let serial = 0; const pendingRelocations = new Map(), relocationRequests = new Set();
     const farmOperations = createFarmOperationLifecycle();
     const context = {
       HttpError, W1_ACTION, buildW1CommandPayload, teleportRequestId, teleportStepCommandId, farmOperations, pendingRelocations,
-      relocationRequests: new Set(), deferredFarmResume: new Map(), randomUUID: () => `${tag}${++serial}-random`,
+      relocationRequests, pendingRelease: createPendingRelease({ pendingRelocations, relocationRequests, // W1 fix3: the real install
+        readPersistedRelocation: async () => null, clearPersistedRelocation: async () => {} }), deferredFarmResume: new Map(), randomUUID: () => `${tag}${++serial}-random`,
       SERVER_AGENT_OWNER: 'SERVER_AGENT', nativeSupplyPolicyCommandEnabled: false,
       farmMapEligibility: map => ({ map: { map }, farmable: true, farmSelectionAvailable: true }),
       releaseSettledTownPending: async () => {},

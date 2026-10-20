@@ -443,7 +443,9 @@ test('fix19 (接線): 停止在 cancel 之前不判斷、不丟錯；沒有 relo
   const idx = stop.indexOf("settled: 'noop'");
   assert.ok(idx > stop.indexOf('return farmOperations.cancel(charId'), 'noop 在 cancel 之內');
   assert.ok(idx > stop.indexOf('readCharacterControllerStatus(account, charId'), 'noop 看的是 cancel 內重讀的控制器');
-  assert.match(source, /onSettled:\s*\(row\)\s*=>\s*\{?\s*if \(row\.action === 'start_farm'\) farmOperations\.settleActivation\(row\.charId, row\.commandId\)/);
+  // W1 fix3: onSettled is the shared result entry settleCommandResult (also fed by Native command frames); it still ends the start.
+  assert.match(source, /onSettled:\s*settleCommandResult\b/);
+  assert.match(section('function settleCommandResult(row) {', '\n}'), /if \(row\.action === 'start_farm'\) farmOperations\.settleActivation\(row\.charId, row\.commandId\)/);
   const handler = section('stateSseBroker.relay?.onEvent((event) => {', '\n// PA_RESULT_V2');
   assert.doesNotMatch(handler, /relocation|Ready/i, 'relay 處理器不再開旗標');
 });

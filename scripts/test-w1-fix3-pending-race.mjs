@@ -77,7 +77,7 @@ function rig({ commandSource = 'web', viewer = true, marker: initial = null, rea
   const settleFn = source.includes('function settleCommandResult(')
     ? between('function settleCommandResult(', 'const commandResultPush = createCommandResultPush({') : '';
   const wiring = between('const commandResultPush = createCommandResultPush({', 'persistentAgentResultWake.listen(');
-  const releaseLine = between('const pendingRelease = createPendingRelease(', '\n');
+  const releaseLine = between('const pendingRelease = createPendingRelease(', '\nasync function farmSelectionActivation(');
   const relayHook = between('stateSseBroker.relay?.onEvent((event) => {', '// PA_RESULT_V2');
   vm.runInContext(`${settleFn}\n${wiring}\n${releaseLine}\n${relayHook}\n
     globalThis.commandResultPush = commandResultPush; globalThis.pendingRelease = pendingRelease;`, context);

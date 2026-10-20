@@ -48,9 +48,10 @@ function fixture({ plan, agentMode = 'AUTO_FARM', rejectCommand = false }) {
     coordinatorDeadlineMsForRouteSteps: () => 60_000, kafraContextForPlan: () => ({ npcName: 'fixture' }),
     createRelocationProgress: () => ({ index: 0 }),
   };
-  const select = vm.runInNewContext(`${body}\nqueueServerAgentRelocationPrepared`, context);
   const pendingRelease = createPendingRelease({ pendingRelocations, relocationRequests,
     readPersistedRelocation: async () => marker, clearPersistedRelocation: async () => { marker = null; } });
+  context.pendingRelease = pendingRelease; // fix3: the code under test creates its pending through this same install
+  const select = vm.runInNewContext(`${body}\nqueueServerAgentRelocationPrepared`, context);
   return { pendingRelocations, queued, marker: () => marker, pendingRelease,
     press: () => select({ accountId: 1, characterId: 1 }, { liveStatus: { fresh: true, map: 'prontera' }, agentMode, revision: 7 }, 'prt_fild08') };
 }

@@ -23,10 +23,18 @@ const { createCommandResultPush, STATIC_RECEIPT_ACTIONS } = await load('command-
 const { PaNotifyRelay } = await load('pa-notify-relay.mjs');
 const { StateSseBroker } = await load('state-sse.mjs');
 const { createFarmOperationLifecycle } = await load('dashboard/farm-operation-lifecycle.mjs');
+const { commandOutcome, isTerminalOutcome } = await load('dashboard/command-outcome.mjs');
 const source = readFileSync(join(stack, 'dashboard.mjs'), 'utf8').replaceAll('\r\n', '\n');
 
 const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const CHAR = 7, OTHER = 8;
+// fix3: onSettled is the shared result entry settleCommandResult (Web push and Native command frames).
+const settleEntry = (() => {
+  const a = source.indexOf('function settleCommandResult(row) {');
+  const b = source.indexOf('const commandResultPush = createCommandResultPush({', a);
+  assert.ok(a > 0 && b > a, 'production seam: settleCommandResult');
+  return source.slice(a, b);
+})();
 const wiring = (() => {
   const a = source.indexOf('const commandResultPush = createCommandResultPush({');
   const b = source.indexOf('persistentAgentResultWake.listen(', a);
@@ -79,8 +87,8 @@ function rig({ stage = 'farmArrival', commandId = ID(1), viewer = true, durable 
   const pendingRelease = releaseModule.missing ? undefined : releaseModule.createPendingRelease({
     pendingRelocations, relocationRequests, readPersistedRelocation: async () => marker,
     clearPersistedRelocation: async (account) => { cleared.push(account.accountId); marker = null; } });
-  const commandResultPush = vm.runInNewContext(`(() => { ${wiring}\n return commandResultPush; })()`, {
-    createCommandResultPush, STATIC_RECEIPT_ACTIONS, sql: db.sql, stateSseBroker, persistentAgentResultWake: { listen() {} },
+  const commandResultPush = vm.runInNewContext(`(() => { ${settleEntry}\n${wiring}\n return commandResultPush; })()`, {
+    createCommandResultPush, commandOutcome, isTerminalOutcome, STATIC_RECEIPT_ACTIONS, sql: db.sql, stateSseBroker, persistentAgentResultWake: { listen() {} },
     worldTree: { actions: [] }, HttpError: class HttpError extends Error {}, farmOperations, pendingRelease, console });
   const settle = async (fields, id = commandId) => {
     commandResultPush.register(CHAR, id, fields.action ?? 'world_map_teleport');
@@ -100,8 +108,9 @@ test('模組存在，且沒有計時器／迴圈／輪詢', () => {
 });
 
 test('接線：dashboard 的 onSettled 呼叫 pendingRelease，且原本的 start_farm settleActivation 還在', () => {
-  assert.match(wiring, /pendingRelease\.onSettled\(row\)/);
-  assert.match(wiring, /row\.action === 'start_farm'\) farmOperations\.settleActivation\(row\.charId, row\.commandId\)/);
+  assert.match(wiring, /onSettled:\s*settleCommandResult\b/);
+  assert.match(settleEntry, /pendingRelease\.settle\(row\)/);
+  assert.match(settleEntry, /row\.action === 'start_farm'\) farmOperations\.settleActivation\(row\.charId, row\.commandId\)/);
 });
 
 const REJECTIONS = [

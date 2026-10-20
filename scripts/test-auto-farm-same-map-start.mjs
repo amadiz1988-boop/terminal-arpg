@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { createPendingRelease } from '../ops/ro-stack/dashboard/pending-release.mjs';
 import { worldMapTeleportDecision } from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
 import { teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 
@@ -12,14 +13,17 @@ assert.ok(start >= 0 && end > start, 'current World Map action is present');
 
 function scenario(agentMode) {
   const calls = [];
-  const pendingRelocations = new Map();
+  const pendingRelocations = new Map(), relocationRequests = new Set();
   const context = {
     farmOperations: createFarmOperationLifecycle(),
     teleportStepCommandId,
     farmSelectionActivation: async () => ({ commandId: 'same-map-command' }),
     queueArrivedFarmActivation: async () => { calls.push('start_farm'); return { commandId: 'same-map-command' }; },
     pendingRelocations,
-    relocationRequests: new Set(),
+    relocationRequests,
+    // W1 fix3: pending is created through the real pendingRelease.install
+    pendingRelease: createPendingRelease({ pendingRelocations, relocationRequests,
+      readPersistedRelocation: async () => null, clearPersistedRelocation: async () => {} }),
     playerWorldMapProjection: { farmRows: new Map([['pay_fild04', {
       kind: 'farm', farmSelectionAvailable: true, name: 'Payon Field',
     }]]), townRows: new Map() },
