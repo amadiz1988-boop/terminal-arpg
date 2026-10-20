@@ -4,6 +4,7 @@
 //   Config files (Dashboard STOPPED):
 //     node ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<dir> [--execute] [--backup-root=<dir>]
 //     node ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<dir> --rollback=<backup dir> [--execute]
+//     node ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instances-root=<dir> --restore-enabled [--execute]   (W1 -> old Web rollback: puts supply.enabled:true back)
 //   persistent_agent_state.target_rules (map-server STOPPED; password only from env RO_DB_PASSWORD):
 //     node ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=H --port=P --database=D --user=U [--execute] [--backup-table=NAME]
 //     node ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=H --port=P --database=D --user=U --rollback --backup-table=NAME [--execute]
@@ -46,7 +47,9 @@ async function configFiles(instancesRoot) {
   return files.sort();
 }
 
-export async function runConfigMigration({ instancesRoot, execute = false, backupRoot, now = new Date().toISOString(), beforeWrite } = {}) {
+// One pass over every character config: `plan(config)` returns { next, converted } for a file to change, or null.
+// Same safety for both passes: backup of the original bytes + manifest first, re-read compare before the write.
+async function configPass({ instancesRoot, execute, backupRoot, now, beforeWrite, kind, plan }) {
   const report = { target: 'config', mode: execute ? 'EXECUTE' : 'DRY_RUN', scanned: 0, toConvert: 0, toOff: 0, converted: 0,
     skipped: [], backupRoot: execute ? backupRoot : null };
   const entries = [];
@@ -56,15 +59,17 @@ export async function runConfigMigration({ instancesRoot, execute = false, backu
     const bytes = await readFile(path);
     let config;
     try { config = JSON.parse(bytes.toString('utf8')); } catch { report.skipped.push({ relativePath, reason: 'INVALID_JSON' }); continue; }
-    if (!hasKey(config?.supply)) continue;
-    const { config: next, converted } = convertSupplySwitch(config, { at: now });
+    const step = plan(config);
+    if (!step) continue;
+    const { next, converted } = step;
     report.toConvert++;
     if (converted) report.toOff++;
     if (!execute) continue;
     if (!backupRoot) throw new Error('BACKUP_ROOT_REQUIRED');
     await beforeWrite?.(path);
     if (sha256(await readFile(path)) !== sha256(bytes)) { report.skipped.push({ relativePath, reason: 'CHANGED_DURING_RUN' }); continue; }
-    const after = Buffer.from(`${JSON.stringify(next, null, 2)}\n`, 'utf8');
+    const after = Buffer.from(`${JSON.stringify(next, null, 2)}
+`, 'utf8');
     await atomicWrite(join(backupRoot, 'files', relativePath), bytes); // backup before the first change
     await atomicWrite(path, after);
     entries.push({ relativePath, beforeSha256: sha256(bytes), afterSha256: sha256(after),
@@ -72,9 +77,34 @@ export async function runConfigMigration({ instancesRoot, execute = false, backu
     report.converted++;
   }
   if (execute && entries.length) {
-    await atomicWrite(join(backupRoot, 'manifest.json'), Buffer.from(`${JSON.stringify({ kind: 'supply-switch-removal-config', at: now, entries }, null, 2)}\n`, 'utf8'));
+    await atomicWrite(join(backupRoot, 'manifest.json'), Buffer.from(`${JSON.stringify({ kind, at: now, entries }, null, 2)}
+`, 'utf8'));
   }
   return report;
+}
+
+export function runConfigMigration({ instancesRoot, execute = false, backupRoot, now = new Date().toISOString(), beforeWrite } = {}) {
+  return configPass({ instancesRoot, execute, backupRoot, now, beforeWrite, kind: 'supply-switch-removal-config',
+    plan: (config) => {
+      if (!hasKey(config?.supply)) return null;
+      const { config: next, converted } = convertSupplySwitch(config, { at: now });
+      return { next, converted };
+    } });
+}
+
+// Review M1: a W1 -> old Web rollback. A file W1 saved (or created) has no supply.enabled and the old Web refuses
+// to load it. Put supply.enabled:true back (the purchase rows are already disabled / 0%, so behaviour is unchanged:
+// return and store, buy nothing). Same backup + manifest + dry run; the manifest can be undone with --rollback.
+export function runRestoreEnabled({ instancesRoot, execute = false, backupRoot, now = new Date().toISOString(), beforeWrite } = {}) {
+  return configPass({ instancesRoot, execute, backupRoot, now, beforeWrite, kind: 'supply-switch-restore-enabled',
+    plan: (config) => {
+      if (!isRecord(config) || !isRecord(config.supply) || Object.hasOwn(config.supply, 'enabled')) return null;
+      const next = JSON.parse(JSON.stringify(config));
+      next.supply.enabled = true;
+      next.migration = { ...(isRecord(next.migration) ? next.migration : {}), supplyEnabledRestore: { at: now } };
+      if (Number.isSafeInteger(next.revision)) next.revision += 1;
+      return { next, converted: false };
+    } });
 }
 
 export async function rollbackConfigs({ instancesRoot, backupDir, execute = false } = {}) {
@@ -212,7 +242,9 @@ export function parseCli(argv) {
   const flags = new Map(argv.map((arg) => { const [key, ...rest] = arg.replace(/^--/, '').split('='); return [key, rest.length ? rest.join('=') : true]; }));
   const target = flags.get('target');
   if (!['config', 'db'].includes(target)) throw new Error('TARGET_REQUIRED');
-  const options = { target, execute: flags.get('execute') === true, rollback: flags.get('rollback') ?? false };
+  const options = { target, execute: flags.get('execute') === true, rollback: flags.get('rollback') ?? false, restoreEnabled: flags.get('restore-enabled') === true };
+  if (options.restoreEnabled && target !== 'config') throw new Error('RESTORE_ENABLED_CONFIG_ONLY');
+  if (options.restoreEnabled && options.rollback) throw new Error('RESTORE_ENABLED_NO_ROLLBACK');
   if (target === 'config') {
     if (typeof flags.get('instances-root') !== 'string') throw new Error('INSTANCES_ROOT_REQUIRED');
     return { ...options, instancesRoot: flags.get('instances-root'), backupRoot: typeof flags.get('backup-root') === 'string' ? flags.get('backup-root') : null };
@@ -230,10 +262,11 @@ async function main() {
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
   let report;
   if (options.target === 'config') {
-    const backupRoot = options.backupRoot ?? join(options.instancesRoot, '_backup', `supply-switch-${stamp}`);
+    const backupRoot = options.backupRoot ?? join(options.instancesRoot, '_backup', `supply-switch-${options.restoreEnabled ? 'restore-enabled-' : ''}${stamp}`);
+    const pass = options.restoreEnabled ? runRestoreEnabled : runConfigMigration;
     report = options.rollback
       ? await rollbackConfigs({ instancesRoot: options.instancesRoot, backupDir: options.rollback, execute: options.execute })
-      : await runConfigMigration({ instancesRoot: options.instancesRoot, execute: options.execute, backupRoot });
+      : await pass({ instancesRoot: options.instancesRoot, execute: options.execute, backupRoot });
   } else {
     const password = process.env.RO_DB_PASSWORD;
     if (!password) throw new Error('NO_DB_PASSWORD: set RO_DB_PASSWORD');

@@ -369,7 +369,7 @@ test('M1 還原 supply.enabled：W1 存過／新建的檔，舊 Web（main）的
       assert.deepEqual(oldValidate(config), [], `${key}: 還原後舊 Web 驗證通過`);
     }
     const saved = await readJson(fx.paths.saved);
-    assert.equal(saved.revision, 5, 'revision +1（W1 存過的 4 → 5）');
+    assert.equal(saved.revision, 6, 'revision +1（W1 轉換 3→4、玩家存檔 →5、還原 →6）');
     assert.equal(saved.supply.weightTriggerPercent, 55, '玩家在 W1 期間改的值不動');
     assert.deepEqual(saved.supply.services.buy.rules.map((row) => row.disabled), [true, true], '買的列維持停用＝0%，行為與 W1 相同');
     assert.deepEqual(saved.supply.potionWeights.rules.map((row) => row.weightPercent), [0, 0]);
@@ -407,7 +407,7 @@ test('M1 還原：dry-run 0 寫入；execute 先備份原始位元組＋manifest
     }
     const savedEntry = manifest.entries.find((entry) => entry.relativePath.includes('character_6001'));
     assert.deepEqual(await readFile(join(backupRoot, 'files', savedEntry.relativePath)), originalSaved);
-    assert.deepEqual([savedEntry.beforeRevision, savedEntry.afterRevision], [4, 5]);
+    assert.deepEqual([savedEntry.beforeRevision, savedEntry.afterRevision], [5, 6]);
 
     const afterOnce = await tree(fx.root);
     const again = await runRestoreEnabled({ instancesRoot: fx.root, execute: true, backupRoot: join(fx.root, '_backup', 'restore-second'), now: NOW });
