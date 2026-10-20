@@ -11,6 +11,7 @@ import { runInNewContext } from 'node:vm';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import * as teleportDedupe from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { NATIVE_CAPACITY_BLOCK } from './lib/w1-d7-native-reasons.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(process.env.W1_D7_SOURCE ? resolve(process.env.W1_D7_SOURCE) : new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const slice = (a, b) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)));
@@ -27,7 +28,8 @@ function setup(states, nativeState, lastCommand = { status: 'CONFIRMED' }) {
   const calls = [], farmOperations = createFarmOperationLifecycle();
   const pendingRelocations = new Map([[2, { targetMap: 'old' }]]), deferredFarmResume = new Map([[2, {}]]);
   const api = runInNewContext(body + '\nqueueManualRainbowIntent', {
-    ...teleportDedupe, Map, Number, Date, farmOperations, pendingRelocations, deferredFarmResume, LIVE_STATUS_MAX_AGE_MS: 15000,
+    ...teleportDedupe, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+    Map, Number, Date, farmOperations, pendingRelocations, deferredFarmResume, LIVE_STATUS_MAX_AGE_MS: 15000,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', randomUUID: () => 'manual-1', nativeSupplyPolicyCommandEnabled: false,
     liveStatusViewOf: (_charId, live) => ({ fresh: true, ...live }),
     playerWorldMapAvailability: async () => ({ maps: [{ map: 'field', buttonState: 'AVAILABLE' }], towns: [{ map: 'town', buttonState: 'AVAILABLE' }] }),
