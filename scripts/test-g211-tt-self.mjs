@@ -422,3 +422,10 @@ test('multi-action routes: the registry holds ONE F per route; a row keeps its o
   const untriaged = { ...registry, entries: [{ kind: 'route', key: String.raw`ANY re:^\/api\/ro\/agents\/(\d+)\/ownership\/commands$`, flow: 'UNTRIAGED' }] };
   assert.ok(checkRegistry([enter], untriaged, { isPlayerCommandRoute: isPlayer }).some(line => line.startsWith('ROW_FLOW:svc.enter')), 'UNTRIAGED never matches (GUARD+ cleared it)');
 });
+test('A4 verdict logic: each of the two detectors (a read after the result, the fixture IDLE_REPEAT_READ verdict) fails on its own', async () => {
+  const stub = result => createRealEnv({ kinds: KINDS, commandPage: async () => ({ pressed: [], streams: 1, resultSeen: true, afterResult: [], violations: [], errors: [], ...result }) });
+  await passes(checkA4(ROW, EXAMPLES, stub({})));
+  await fails(checkA4(ROW, EXAMPLES, stub({ afterResult: [{ t: 11500, method: 'GET', path: '/api/state', origin: 'idle', event: 'sse:command' }] })), 'A4_REFRESH:');
+  await fails(checkA4(ROW, EXAMPLES, stub({ violations: [{ code: 'IDLE_REPEAT_READ', endpoint: 'GET /api/state', count: 2 }] })), 'A4_REFRESH:');
+  await fails(checkA4(ROW, EXAMPLES, stub({ resultSeen: false })), 'A4_RESULT:');
+});
