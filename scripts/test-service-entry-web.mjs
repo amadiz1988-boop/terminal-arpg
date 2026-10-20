@@ -1,4 +1,7 @@
 import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import {ownershipActionsFrom} from '../ops/ro-stack/command-table.mjs';
+import {CHAT_ACTIONS} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import {VOICE_ACTION} from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import {isGachaAction} from '../ops/ro-stack/gacha-transaction.mjs';
 import {assertG95AppIdentity} from './lib/g95-app-pin.mjs';
 import test from 'node:test';
@@ -430,7 +433,10 @@ test('existing API admission handles service_enter before generic NPC payload pa
   const source=read('ops/ro-stack/dashboard.mjs');
   assert.ok(source.indexOf("} else if (action === 'service_enter')")<source.indexOf("} else if (action.startsWith('service_')"));
   assert.match(source,/command\.receipt = parseServiceEntryReceipt/);
-  for(const name of ['ownershipActions','rolloutGatedActions'])assert.match(source.slice(source.indexOf(`const ${name}`),source.indexOf(']);',source.indexOf(`const ${name}`))),/'service_enter'/);
+  // ownershipActions is built from the command table (command-table.mjs); rolloutGatedActions is still a literal in dashboard.mjs.
+  assert.match(source,/const ownershipActions = new Set\(ownershipActionsFrom\(/);
+  assert.ok(ownershipActionsFrom({AUCTION_ACTIONS,CHAT_ACTIONS,VOICE_ACTION}).includes('service_enter'));
+  assert.match(source.slice(source.indexOf('const rolloutGatedActions'),source.indexOf(']);',source.indexOf('const rolloutGatedActions'))),/'service_enter'/);
   const a=source.indexOf('async function readOwnershipCommand('),b=source.indexOf('\n// TODO(G8L-211): the manual-travel block',a);// G8L-211 W2-A renamed the server-internal reader (getOwnershipCommand is now its alias, followed by the browser view); end the slice before the alias so only the reader is evaluated
   const fn=runInNewContext(`(${source.slice(a,b).trim()})`,{Number,commandIdPattern:/^[0-9a-f-]{36}$/,HttpError:Error,escapeSql:s=>s,parseOwnershipCommandRow:()=>({...command}),
     sql:async s=>s.includes('HEX(')?JSON.stringify(receipt):'row',decodeHexText:s=>s,parseServiceEntryReceipt,isKafraAction:()=>false,

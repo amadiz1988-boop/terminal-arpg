@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
+import { ownershipActionsFrom } from '../ops/ro-stack/command-table.mjs';
+import { AUCTION_ACTIONS } from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { createAdminTestFixtureContext } from '../ops/ro-stack/cr-supply-config-test.mjs';
 import {
   createTestFixtureCommandTransport,
@@ -225,7 +229,10 @@ assert.ok(grantSql[1].includes("'CLOUDFLARE_ACCESS_EDGE'"));
 await grant({ ...admitted, createdFrom: 'M1_ECONOMY_SETUP_V1' });
 assert.ok(grantSql.at(-1).includes("'M1_ECONOMY_SETUP_V1'"));
 assert.doesNotMatch(grantSql.join('\n'), /password|ro_session|cookie/i);
-const playerActions = dashboard.match(/const ownershipActions = new Set\(\[([\s\S]*?)\]\);/)?.[1] ?? '';
+// The accepted ownership actions are the command table's list (command-table.mjs); dashboard.mjs must build its Set from it.
+assert.match(dashboard, /const ownershipActions = new Set\(ownershipActionsFrom\(\{ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION \}\)\);/);
+const playerActions = ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }).join('\n');
+assert.match(playerActions, /use_item/, 'ANCHOR: the player action list is not empty');
 assert.doesNotMatch(playerActions, /test_fixture_atcommand/);
 
 if (process.env.GI_NATIVE_COMMAND_CONTRACT) {
