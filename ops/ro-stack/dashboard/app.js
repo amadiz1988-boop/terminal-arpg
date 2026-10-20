@@ -619,8 +619,6 @@ let authenticated = false,
   skillUiAssets = null,
   lastSkillTreeSignature = '',
   skillControlsOpen = false,
-  supplyCycleSettings = null,
-  supplyRuleSignature = '',
   openSkillDescriptions = new Set(),
   openMapMonsters = new Set(),
   openMapDrops = new Set(),
@@ -6422,14 +6420,6 @@ function setLoot(items) {
     ),
   );
 }
-const supplyRuleLabels = Object.freeze({
-  default: '系統預設',
-  ignore: '不拾取',
-  discard: '撿到即丟',
-  sell: '回城販售',
-  store: '存入倉庫',
-  keep: '保留身上',
-});
 const supplyStageLabels = Object.freeze({
   storageAuto: '卡普拉存倉中',
   sellAuto: '販售戰利品中',
@@ -6491,77 +6481,12 @@ function writeAfkStatus(label) {
 }
 // 補給中 is shown at least 1.5 s so a short supply is never skipped (G8L-211, single helper).
 const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkStatus });
-function setSupplyCycle(settings, live, inventory = []) {
-  supplyCycleSettings = settings;
-  const runtime = live?.supplyCycle,
-    enabled = Boolean(settings?.enabled),
-    stage = runtime?.stage,
+// G8L-211: supply is a fixed part of the farm loop (no player switch), so the summary cell always shows the
+// authoritative phase / stage text, or the neutral loop label.
+function setSupplyCycle(live) {
+  const stage = live?.supplyCycle?.stage,
     phaseLabel = supplyPhaseLabels[live?.runtimePhase];
-  $('#supplyStage').textContent = enabled
-    ? (phaseLabel ?? supplyStageLabels[stage] ?? '掛機循環待命')
-    : '尚未啟用';
-  if (!$('#supplyForm')) return;
-  const editing = $('#supplyForm').contains(document.activeElement);
-  if (!editing) {
-    $('#supplyEnabled').checked = enabled;
-    $('#supplyWeight').value = String(settings?.returnWeight ?? 68);
-    $('#supplyStore').checked = settings?.store !== false;
-    $('#supplySell').checked = settings?.sell !== false;
-    $('#supplyBuy').checked = settings?.buy !== false;
-    $('#redPotionMin').value = String(settings?.redPotionMin ?? 20);
-    $('#redPotionMax').value = String(settings?.redPotionMax ?? 100);
-  }
-  const ruleMap = new Map(
-      (settings?.rules ?? []).map((rule) => [Number(rule.itemId), rule.action]),
-    ),
-    items = inventory
-      .filter((item) => Number(item.itemId) > 0 && !item.equipped)
-      .filter((item) => ![601, 602].includes(Number(item.itemId)))
-      .filter(
-        (item, index, list) =>
-          list.findIndex(
-            (candidate) => Number(candidate.itemId) === Number(item.itemId),
-          ) === index,
-      )
-      .sort((a, b) =>
-        localizedItemDisplayName(a).localeCompare(
-          localizedItemDisplayName(b),
-          'zh-Hant',
-        ),
-      ),
-    signature = JSON.stringify([
-      items.map((item) => [item.itemId, item.name]),
-      [...ruleMap],
-    ]);
-  if (signature === supplyRuleSignature || editing) return;
-  supplyRuleSignature = signature;
-  $('#supplyRuleList').replaceChildren(
-    ...(items.length
-      ? items
-      : [{ itemId: 0, name: '背包目前沒有可設定道具' }]
-    ).map((item) => {
-      if (!item.itemId) {
-        const empty = document.createElement('p');
-        empty.textContent = item.name;
-        return empty;
-      }
-      const row = document.createElement('label');
-      row.className = 'supply-rule-row';
-      const label = document.createElement('span');
-      label.textContent = `${localizedItemDisplayName(item)} #${item.itemId}`;
-      const select = document.createElement('select');
-      select.dataset.supplyItemId = item.itemId;
-      for (const [value, text] of Object.entries(supplyRuleLabels)) {
-        const option = document.createElement('option');
-        option.value = value;
-        option.textContent = text;
-        select.append(option);
-      }
-      select.value = ruleMap.get(Number(item.itemId)) ?? 'default';
-      row.append(label, select);
-      return row;
-    }),
-  );
+  $('#supplyStage').textContent = phaseLabel ?? supplyStageLabels[stage] ?? '掛機循環待命';
 }
 function percentage(rate) {
   const value = Number(rate) / 100;
@@ -6633,9 +6558,12 @@ function farmTargetRouteMessage(reason) {
       ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : undefined);
 }
 // The hunt Start/Stop buttons (syncAutomationControls): not a teleport. W2's plain table first; only a code the teleport table words
-// (StateDelta.knownReasonText misses it) gets teleport text; anything else stays the caller's.
+// (StateDelta.knownReasonText misses it) gets teleport text; a sentence the caller already has stays; a code nobody words shows the generic line.
 function farmTargetBlockedMessage(reason) {
-  return farmTargetRouteMessage(reason) ?? StateDelta.knownReasonText(reason) ?? globalThis.teleportCodeMessage?.(reason) ?? reason;
+  const known = farmTargetRouteMessage(reason) ?? StateDelta.knownReasonText(reason) ?? globalThis.teleportCodeMessage?.(reason);
+  if (known !== undefined) return known;
+  const text = String(reason ?? '').trim();
+  return !text || /^[A-Za-z0-9_.:= -]+$/.test(text) ? '這次操作沒有完成，請稍後再試' : reason;
 }
 // A World Map teleport failure or refusal: unknown codes get the teleport line.
 function teleportBlockedMessage(reason) {
@@ -6653,6 +6581,13 @@ function worldMapRefusalText(error) {
   }
   const shown = String(teleportBlockedMessage(error?.message) ?? '').trim();
   return !shown || /^[A-Za-z0-9_.:= -]+$/.test(shown) ? '伺服器操作失敗' : shown;
+}
+// A refused or failed press ends its presentation (film stopped, music back). While the player still looks at the map it goes back to the state a
+// press needs, so the cause (a full bag, a full storage) can be fixed and the same button pressed again without closing the map; a map the player
+// closed while waiting is left idle (openWorldMap opens it again).
+function settleWorldMapPressFailure(error) {
+  if (!worldMapTravelPresentation.failed(error)) worldMapTravelPresentation.preflightRejected();
+  else if (!$('#worldMapOverlay').classList.contains('hidden')) worldMapTravelPresentation.open();
 }
 function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
   const summary = mapInfoData?.maps?.[mapId];
@@ -7102,8 +7037,7 @@ async function selectWorldMap(mapId) {
       } catch (error) {
         if (travelSignal.aborted || !travelOwner.isCurrent()) return;
         if (travelSignal.aborted || !travelOwner.isCurrent()) return;
-        if (!worldMapTravelPresentation.failed(error))
-          worldMapTravelPresentation.preflightRejected();
+        settleWorldMapPressFailure(error);
         confirm.classList.add('hidden');
         showWorldMapNotice(worldMapRefusalText(error));
       } finally {
@@ -8803,8 +8737,7 @@ function selectTownWorldMap(mapId) {
         arrival.towns?.find(town => town.map === arrival.player.currentMap)?.name || arrival.player.currentMap);
     } catch (error) {
       if (travelSignal.aborted || !travelOwner.isCurrent()) return;
-      if (!worldMapTravelPresentation.failed(error))
-        worldMapTravelPresentation.preflightRejected();
+      settleWorldMapPressFailure(error);
       showWorldMapNotice(worldMapRefusalText(error));
       confirm.classList.add('hidden');
     } finally { if (!travelSignal.aborted && travelOwner.isCurrent()) submit.disabled = false; travelLifetime.abort(); }
@@ -9095,7 +9028,7 @@ function applyStateBody(incoming) {
   }
   if (state.world) setServices(state.world); // G8L-211: a pushed body without world/items keeps what is shown
   if (Array.isArray(state.items)) setLoot(state.items);
-  setSupplyCycle(state.supplyCycle, state.derived, state.inventory);
+  setSupplyCycle(state.derived);
   syncGrindTargetSummary(state.grindTarget);
 }
 // A pushed frame is applied synchronously; true only when it really reached the screen (a pushed full unlocks on this).
@@ -11431,44 +11364,6 @@ $('#npcActions').onclick = (event) => {
       '正在更新 NPC 對話',
       beginExperienceTrace('npc_dialog_action'),
     );
-};
-if ($('#supplyForm')) $('#supplyForm').onsubmit = async (event) => {
-  event.preventDefault();
-  const save = $('#saveSupply');
-  save.disabled = true;
-  $('#supplyNotice').textContent = '正在套用自動補給設定';
-  try {
-    const rules = [...document.querySelectorAll('[data-supply-item-id]')]
-        .map((select) => ({
-          itemId: Number(select.dataset.supplyItemId),
-          action: select.value,
-        }))
-        .filter((rule) => rule.action !== 'default'),
-      result = await api('/api/supply-cycle', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          enabled: $('#supplyEnabled').checked,
-          returnWeight: Number($('#supplyWeight').value),
-          store: $('#supplyStore').checked,
-          sell: $('#supplySell').checked,
-          buy: $('#supplyBuy').checked,
-          redPotionMin: Number($('#redPotionMin').value),
-          redPotionMax: Number($('#redPotionMax').value),
-          rules,
-        }),
-      });
-    supplyCycleSettings = result.supplyCycle;
-    supplyRuleSignature = '';
-    $('#supplyNotice').textContent = result.supplyCycle.enabled
-      ? '設定已生效，達到條件會自動回城並在完成後返回掛機地圖'
-      : '回城補給循環已關閉';
-    await refresh();
-  } catch (error) {
-    $('#supplyNotice').textContent = error.message;
-  } finally {
-    save.disabled = false;
-  }
 };
 $('#start').onclick = () => act('start');
 // G8L-267: the bottom 角色自主 entry point stays hidden unless this flag is true.

@@ -54,7 +54,6 @@ export function crSupplySettings(config, settings) {
       .filter(entry => String(entry.item) !== item);
     next.supply.services.buy.rules.push(row);
   }
-  next.supply.enabled = true;
   next.supply.services.buy.enabled = true;
   nativeSupplyPolicy(next);
   return next;
