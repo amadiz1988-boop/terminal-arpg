@@ -509,6 +509,7 @@ for (const [path, kind] of [['/api/grind-target', 'farm'], ['/api/world-map-tele
     const run = runInNewContext(`(async () => { ${block} })`, {
       account, HttpError, body, url: { pathname: path }, request: { method: 'POST' }, response: {},
       SERVER_AGENT_OWNER: 'SERVER_AGENT', requestBody: async () => body,
+      admitNativeDecidedTravel: async () => null, // G8L-211 W-NEXTDEST: the press is not Native-decided here, the existing path answers
       readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
       queueManualRainbowIntent: async (_account, _map, _kind, options) => {
         captured = typeof options === 'string' ? options : options?.requestId;
@@ -517,5 +518,21 @@ for (const [path, kind] of [['/api/grind-target', 'farm'], ['/api/world-map-tele
     });
     const reply = await run();
     assert.equal(reply.status, 202); assert.equal(captured, body.commandId);
+  });
+  // G8L-211 W-NEXTDEST: a Native-decided press is answered 202 before the controller read and before the existing path; the request id reaches the admission as it came
+  test(`actual travel route ${kind}: a Native-decided press answers 202 and reads nothing`, async () => {
+    const block = section(`    if (url.pathname === '${path}' && request.method === 'POST') {`, '\n    if (url.pathname ===');
+    const body = { commandId: randomUUID(), mapId: 'pay_fild04' }; const seen = [];
+    const run = runInNewContext(`(async () => { ${block} })`, {
+      account, HttpError, body, url: { pathname: path }, request: { method: 'POST' }, response: {},
+      SERVER_AGENT_OWNER: 'SERVER_AGENT', requestBody: async () => body,
+      admitNativeDecidedTravel: async (_account, mapId, admittedKind, admittedBody) => { seen.push([mapId, admittedKind, admittedBody.commandId]); return { reason: 'QUEUED_BY_NATIVE_DECISION' }; },
+      readCharacterControllerStatus: async () => { throw new Error('no read before a Native-decided press is answered'); },
+      queueManualRainbowIntent: async () => { throw new Error('the existing path must not run'); },
+      json: (_response, status, data) => ({ status, data }),
+    });
+    const reply = await run();
+    assert.equal(reply.status, 202); assert.equal(reply.data.reason, 'QUEUED_BY_NATIVE_DECISION');
+    assert.deepEqual(seen, [['pay_fild04', kind, body.commandId]]);
   });
 }

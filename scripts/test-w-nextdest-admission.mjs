@@ -203,6 +203,14 @@ test('mirror missing for a farm press: 503 refused (never a guess that could sto
   assert.equal(h.pendingRelocations.size, 0);
 });
 
+test('a mirror without a numeric revision cannot carry the command: 503 refused, nothing written', async () => {
+  const h = harness({ f: { owner: OWNER, own: OWNER, mode: 'PERSISTENT_IDLE', phase: 'SUPPLY', resident: true } });
+  const error = await failure(press(h, 'pay_fild04', 'farm'));
+  assert.equal(error?.statusCode, 503);
+  assert.equal(error.message, 'PLAYER_STATE_UNAVAILABLE');
+  assert.equal(h.native.statements.length, 0);
+});
+
 test('destination checks are memory only and refuse before anything is written', async () => {
   const h = harness();
   for (const [map, kind] of [['closed_map', 'farm'], ['nowhere', 'farm'], ['pay_fild04', 'town']]) {
