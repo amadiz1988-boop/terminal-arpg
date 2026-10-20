@@ -3541,7 +3541,7 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
       // live push of that revision (event-driven, ≤3 s, the same helper) and read the live row once more; the teleport then rechecks that revision in Native.
       if (confirmedRevision !== null && Number.isSafeInteger(current.revision) && current.revision > confirmedRevision &&
           !(Number(live?.revision) >= current.revision)) {
-        // I-59 (dated exception, P-ASYNC-Q, 2026-11-15): a real wait for Native inside the handler; see handler-native-wait-allowlist.json.
+        // I-59 (dated exception, W-NEXTDEST, 2026-11-15): a real wait for Native inside the handler; see handler-native-wait-allowlist.json.
         await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision", "(charId,current.revision) @loop>if(confirmedRevision!==null)", "awaitLiveRevision", () => awaitLiveRevision(charId, current.revision));
         farmOperations.assertCurrent();
         live = await readPersistentAgentLiveStatusRow(charId);
@@ -9359,7 +9359,7 @@ function refuseWhileSupplying(account, townMapId = null) {
   const snapshot = pushReadModel.snapshot(account);
   if (townMapId === null ? isSupplyTravelBlocked(snapshot?.runtimePhase, snapshot?.supplyPhase, snapshot?.supplyFlowOwns)
     : isSupplyTownTravelBlocked(townMapId, snapshot?.runtimePhase, snapshot?.supplyPhase, snapshot?.supplyFlowOwns))
-    throw new HttpError(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS');
+    throw new HttpError(409, SUPPLY_TRAVEL_BLOCKED_TEXT, 0, 'SUPPLY_IN_PROGRESS', 'refused'); // before any write: the page closes the wait with this reason (W2); transitional, W-NEXTDEST removes it (PLAN §8 point 1)
 }
 async function queueCharacterReset(account, type, commandId) {
   assertHandlerNativeWaitAllowed("queueCharacterReset");

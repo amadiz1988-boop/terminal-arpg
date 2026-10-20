@@ -22,10 +22,10 @@ export const SCAN_ROOTS = Object.freeze(['ops/ro-stack']);
 export const SKIP_DIRS = Object.freeze(['node_modules', 'poc', 'tests', 'vendor']);
 export const ALLOWLIST_PATH = 'scripts/handler-native-wait-allowlist.json';
 export const POSITION_FORMAT = 'arguments-branch-rank-v1';
-// Design §3 batches; P-RETIRE rows also carry a deadline (RM:100). P-ASYNC-Q holds the dated exceptions the control owner approved
-// (DECISIONS 2026-10-19): each carries its I number (`exceptionId`) and a `deadline`; the day after it the guard is red by itself.
+// Design §3 batches; P-RETIRE rows also carry a deadline (RM:100). W-NEXTDEST holds the dated exceptions the control owner approved
+// (DECISIONS 2026-10-19; PLAN §8 point 2 moved I-59 from P-ASYNC-Q to W-NEXTDEST): each carries its I number (`exceptionId`) and a `deadline`; the day after it the guard is red by itself.
 export const REMOVAL_BATCHES = Object.freeze(['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6',
-  'P-STAT', 'P-RETIRE', 'P-ASYNC-Q']);
+  'P-STAT', 'P-RETIRE', 'W-NEXTDEST']);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // Taiwan calendar date (the project's clock), from the epoch, so the runner's time zone does not matter.
 export const taiwanToday = (now = Date.now()) => new Date(now + 8 * 3600_000).toISOString().slice(0, 10);
@@ -56,7 +56,7 @@ export function check(analysis, allowlist, { base = null, today = taiwanToday() 
   const rows = allowlist?.entries ?? [];
   const invalid = rows.filter(row => !REMOVAL_BATCHES.includes(row.removeIn) ||
     (row.removeIn === 'P-RETIRE' && !DATE.test(row.deadline ?? '')) ||
-    (row.removeIn === 'P-ASYNC-Q' && (!DATE.test(row.deadline ?? '') || !/^I-\d+$/.test(row.exceptionId ?? ''))) ||
+    ((row.removeIn === 'W-NEXTDEST' || row.exceptionId !== undefined) && (!DATE.test(row.deadline ?? '') || !/^I-\d+$/.test(row.exceptionId ?? ''))) ||
     (row.deadline !== undefined && !DATE.test(row.deadline)) || typeof row.site !== 'string' || typeof row.at !== 'string');
   // Empty lists are also the fixture API for observing every site; nonempty current lists must stay migrated.
   if (rows.length && allowlist.positionFormat !== POSITION_FORMAT)
@@ -69,7 +69,7 @@ export function check(analysis, allowlist, { base = null, today = taiwanToday() 
   }
   const staleLeft = new Map(left);
   const stale = rows.filter(row => { const key = keyOf(row), n = staleLeft.get(key) ?? 0; if (n > 0) staleLeft.set(key, n - 1); return n > 0; });
-  // A dated row (P-RETIRE, P-ASYNC-Q) is allowed through its deadline day; from the next day it is a violation.
+  // A dated row (P-RETIRE, W-NEXTDEST) is allowed through its deadline day; from the next day it is a violation.
   const expired = rows.filter(row => DATE.test(row.deadline ?? '') && row.deadline < today);
   const loosened = [];
   if (base) {
@@ -118,7 +118,7 @@ function main(argv) {
     ...missingSeeds.map(seed => `MISSING wait seed (every row is traced to it; renaming the Native wait is not a way out): ${seed}`),
     ...unexpected.map(site => `NEW Native wait reached from a request handler (connection rule 2: return 202, push the result): ${site.site} ${site.at} (line ${site.line})`),
     ...stale.map(row => `STALE allowlist row, its site is gone: delete it: ${row.site} ${row.at}`),
-    ...invalid.map(row => `INVALID allowlist (positionFormat must be ${POSITION_FORMAT}; removeIn must be one of ${REMOVAL_BATCHES.join('/')}; P-RETIRE needs deadline; P-ASYNC-Q needs deadline and exceptionId I-<n>; a deadline is YYYY-MM-DD; site and at are text): ${row.site}`),
+    ...invalid.map(row => `INVALID allowlist (positionFormat must be ${POSITION_FORMAT}; removeIn must be one of ${REMOVAL_BATCHES.join('/')}; P-RETIRE needs deadline; W-NEXTDEST (or any row with an exceptionId) needs deadline and exceptionId I-<n>; a deadline is YYYY-MM-DD; site and at are text): ${row.site}`),
     ...expired.map(row => `EXPIRED exception ${row.exceptionId ?? row.removeIn} (deadline ${row.deadline}, today ${today}): remove this wait or get the exception renewed by control: ${row.site} ${row.at}`),
     ...loosened.map(row => `LOOSENED allowlist (it may only shrink): not in the base list with this batch: ${row.site} ${row.at} ${row.removeIn}`),
   ];
