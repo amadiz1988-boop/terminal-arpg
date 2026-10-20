@@ -1,6 +1,6 @@
 ## 2026-10-20 G8L-211 PR-W1 補給開關已移除（Web）
 
-玩家設定的 `supply.enabled` 已拿掉：補給是掛機固定流程（負重到設定 % 回城存倉；藥水 0% 只代表不買）。補給頁沒有「自動回世界樹補給」開關，設定檔／能力清單／API 不再有該欄位，舊分頁送來會被 422 擋下並提示重新整理；`nativeSupplyPolicy` 固定送 `enabled:true` 相容舊 Native（PR-W2 不再送，期限 2026-11-15）。舊「關閉」資料轉成所有消耗品 0%（`ops/ro-stack/migrations/supply-switch-removal.mjs`，先備份、可回退；讀取時還有記憶體內轉換守門，同樣 2026-11-15 前移除）。
+玩家設定的 `supply.enabled` 已拿掉：補給是掛機固定流程（負重到設定 % 回城存倉；藥水 0% 只代表不買）。補給頁沒有「自動回世界樹補給」開關，設定檔／能力清單／API 不再有該欄位，舊分頁送來會被 422 擋下並提示重新整理；`nativeSupplyPolicy` 固定送 `enabled:true` 相容舊 Native（PR-W2 不再送，期限 2026-11-15）。舊「關閉」資料轉成所有消耗品 0%（`ops/ro-stack/migrations/supply-switch-removal.mjs`，先備份、可回退；讀取時還有記憶體內轉換守門，同樣 2026-11-15 前移除）。部署與回退（含 W1 單獨回退的 `--restore-enabled`）見 `docs/project-control/g211-supply-switch-w1-runbook.md`。
 
 ## 2026-10-16 G8L-257 Auction service-entry allowlist 候選
 
