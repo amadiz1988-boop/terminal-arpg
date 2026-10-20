@@ -1,4 +1,6 @@
-// G8L-211 TT: the PROGRAM's own list of POST/PUT routes, read from the request handlers (dashboard.mjs handleDashboardRequest,
+// G8L-211 TT: best-effort route reminders (盡力而為的提醒), not a complete inventory or runtime guarantee.
+// W-GATE owns table dispatch: an unregistered player command must have no handler (404).
+// Source shapes recognized in the request handlers (dashboard.mjs handleDashboardRequest,
 // gacha-transaction.mjs handleGachaRequest) - NOT from the command table and NOT from isPlayerCommandRoute (both of those are
 // derived from the table, so asking them "is this a command route?" is circular: no row = not a command route = no row needed).
 // For every route statement the scan also answers one independent question: does the code behind it reach the Native command
@@ -67,7 +69,7 @@ export function reachedSinks(text, graph) {
 // (`url.pathname === '/x'`, `['/a','/b'].includes(url.pathname)`), a prefix (`startsWith('/x/')`) or a variable whose definition
 // `const xMatch = url.pathname.match(/re/)` is in the handler. The METHOD comes from the condition, else from the body.
 //
-// FAIL CLOSED (fix3): the scan never skips a statement it cannot place.
+// Best-effort recognized shapes (fix3); this list is not exhaustive. See the six TODO witnesses in test-g211-tt-routes.mjs.
 //   - every `request.method` use is read: `=== 'X'`, `!== 'X'` (the body rejects the others = X is the accepted method), either quote style or a
 //     template literal, the method on the left, `['A','B'].includes(request.method)`, the shared `mutationMethods.has(request.method ?? 'GET')`.
 //     Any other use of request.method (`.toLowerCase()`, a variable) is ROUTE_UNPARSED;

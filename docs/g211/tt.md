@@ -23,10 +23,10 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 ## 怎麼加一列
 1. 在 `command-table.mjs` 的 `COMMAND_TABLE` 加一列（欄位見檔頭；新列**必須** `status: 'wired'`，棘輪不收新的 legacy）。
 2. 在 `command-examples.mjs` 加同 `id` 的範例。
-3. 沒加列就改了路由會紅，而且信號**不依賴表本身**（`isPlayerCommandRoute`／`commandRoutes` 是從表算的，問它們「這是不是指令路由」是循環）：`test-g211-tt-routes` 直接讀 `dashboard.mjs` 的 `handleDashboardRequest` 與 `gacha-transaction.mjs` 的 `handleGachaRequest`，列出每條 POST／PUT 路由——要嘛是表上的列，要嘛列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（寫理由）；會走到 Native 指令佇列的沒有列＝`ROW_MISSING:`。另有 `ROW_ORPHAN`（表→程式）、`ROW_FLOW`（F 編號對不上登記表）。同一條路由有多個動作時看下面「多動作路由的 F 編號」。動作名寫錯：`ROW_NATIVE_UNKNOWN`（不在 Native 登記檔）、`ROW_ACTION_UNKNOWN`（路由不接受）。
-   **fail closed（fix3，兩份窄審 Opus R1／sol F1・F2）**：掃描**不跳過它放不進去的寫法**。方法的每一種寫法都讀：`=== 'X'`、`!== 'X'`（內文用 `!==` 擋掉其他方法＝接受 X，admin agent 路由就是這樣寫的）、單／雙引號／樣板字串、方法寫在左邊、`['POST','PUT'].includes(request.method)`、共用的 `mutationMethods.has(…)`；POST／PUT／PATCH／DELETE 都算變更方法；點名了路由卻沒有任何方法測試＝`ANY` 路由，一樣要有列或列進 `NOT_COMMAND_ROUTES`（View、SSE、守門都要寫理由）；`request.method` 的其他用法（`.toLowerCase()`、變數）或讀不出的路徑（變數、`${}`）出現在會變更或走到指令佇列的語句＝`ROUTE_UNPARSED:`。prefix／regex 群組**逐成員**比對：prefix 群組內層的 `/api/...` 路徑（附各自的方法，GET／HEAD 不算），以及 regex 的選項（`(buy|sell)` 展成兩條）；一個成員有列**不會**蓋住其他成員（`ROW_MISSING:`／`ROUTE_MEMBER_UNLISTED:`／`ROUTE_MEMBER_STALE:`）；群組在 `NOT_COMMAND_ROUTES` 的項目用 `members` 列出自己負責的成員。
-   **委派**：處理函式把 `(url, request)` 交給別的模組（`if (await xHandler(url, request, response)) return;`）時，那個模組裡的路由掃描看不到——**名字**釘在 `registers.mjs` 的 `DELEGATED_HANDLERS`（要寫理由）；新增一個沒登記的委派＝`DELEGATION_UNREGISTERED:`，登記了卻已不呼叫＝`DELEGATION_STALE:`。`scanned` 欄表示那個處理函式本身有被掃（`handleGachaRequest`）。這是還沒消除的盲區：委派進去的模組內部的路由仍然看不到，W-GATE 把分派改成查表才會消失。
-   **View 的限制**：只有 GET／HEAD 測試的語句視為 View，不掃它有沒有走到指令佇列（"看不寫"由 `test-g211-view-no-game-write` 管）；掃描的「走到佇列」是依名字出現（mention graph），所以一個只是讀統計的物件也可能被量成「走到」——人看過那個名字之後，在該項目寫 `reviewedSinks: [名字]`（只涵蓋這些名字；路由多出別的名字就又紅，列了不再出現的名字＝`NOT_COMMAND_REVIEWED_STALE:`；欠債不能同時是 reviewed）。
+3. 路由掃描器只作**盡力而為的提醒**，不是完整路由清單，也不保證未登記路由一定變紅。它直接讀 `dashboard.mjs`／`gacha-transaction.mjs`，不依賴由表產生的 `isPlayerCommandRoute`；只對辨識到的路由、方法、群組成員與委派名稱比對表和 `NOT_COMMAND_ROUTES`，沿用現有失敗前綴與斷言，不再追補新的靜態寫法。
+   **已知六種漏網**（review3-sol）：`method !== 'GET'`、literal 混合 `endsWith` 的 prefix、`(?:a|b)` 非捕獲 regex、`const result = await handler(url, request, response)` 委派、已 reviewed 物件新增 `dispatch()`、兄弟 GET 條件 lookahead。`test-g211-tt-routes.mjs` 各保留一個有樣本與斷言的 TODO；目前仍會漏，不因 TODO 讓 CI 紅。**W-GATE 上線後必須改接真分派入口、移除 TODO 並轉綠**：未登記玩家指令回 404、0 派送／0 寫入，不能只修掃描器讓樣本綠。
+   **真正保證歸 W-GATE（M2）**：照原廠封包表，由 `command-table` 分派玩家指令；沒登記＝沒有處理函式（404）。TT-W 只抽取清單（Q1），尚未改造 `dashboard.mjs` 的 if 分派，不能宣稱已實現此保證。
+   現有掃描可提醒 `ROW_MISSING`／`ROW_ORPHAN`／群組成員／`DELEGATION_*`／`reviewedSinks` 的部分問題；委派模組內部、方法推論及名稱式 mention graph 都不完整。`reviewedSinks` 只審物件名字，不區分同物件的只讀／寫入方法；GET／HEAD 視為 View，不掃其佇列路徑。`ROW_NATIVE_UNKNOWN`／`ROW_ACTION_UNKNOWN` 等表格合約檢查維持不變。
 4. `wired` 列要有真入口（`entry.gate`＝W-GATE）、`native` 動作在釘選的 `command-actions.json`、`cells` 是 `StateApply.CELLS` 的名字、`reasons` 是 `'auto'` 或明列子集。
 
 ## 怎麼把一列從 legacy 改成 wired
@@ -41,7 +41,7 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 | `ROW_INCOMPLETE:` | 必填欄缺、owner／cell 不認識、範例不足（<1 合法、<2 不合法）、wired 卻帶 legacy 欄 |
 | `ROW_MISSING:` | 兩個來源，各自獨立：(1) 程式的請求處理函式裡有一條 POST／PUT 路由會走到 Native 指令佇列（`buildAgentCommandInsertSql`、`queueOwnershipCommand`，沿呼叫鏈與服務物件追），表上沒有列、也沒列進 `NOT_COMMAND_ROUTES`（M1，`route-scan.mjs`）；(2) #260 flow-registry 的路由是玩家指令路由（`isPlayerCommandRoute` 為真）但表上沒有列 |
 | `ROUTE_UNCLASSIFIED:` | 請求處理函式裡有 POST／PUT 路由，但既不是表上的列，也沒列進 `NOT_COMMAND_ROUTES`（沒走到指令佇列的路由也要有人明確說「這不是指令」並寫理由） |
-| `ROUTE_UNPARSED:` | 路由掃描讀不懂那條 `if` 條件：`request.method` 的不明用法、讀不出的路徑（變數、`${}`）出現在會變更或走到指令佇列的語句、有變更方法卻沒點名路由、prefix 群組找不到任何成員但內文還在看路徑（`endsWith`／`slice`／查表）：要擴充 `route-scan.mjs`，不准跳過 |
+| `ROUTE_UNPARSED:` | 路由掃描讀不懂那條 `if` 條件：`request.method` 的不明用法、讀不出的路徑（變數、`${}`）出現在會變更或走到指令佇列的語句、有變更方法卻沒點名路由、prefix 群組找不到任何成員但內文還在看路徑（`endsWith`／`slice`／查表）：辨識到的不明形狀提醒；依中控裁定不再擴充掃描器，未登記必拒絕的保證交 W-GATE |
 | `ROUTE_MEMBER_UNLISTED:` | 群組（prefix／regex 選項）的某個成員既沒有表上的列、也沒列進該群組項目的 `members` |
 | `ROUTE_MEMBER_STALE:` | 群組項目的 `members` 列了程式裡已經沒有的成員 |
 | `DELEGATION_UNREGISTERED:` | 處理函式把 `(url, request)` 交給一個沒登記在 `DELEGATED_HANDLERS` 的模組（它的路由掃描看不到） |
@@ -166,7 +166,7 @@ W-GATE 通用閘門、`ReasonText` 單一白話函式（W-RESULT）、任何畫�
 - 日期模擬：`G211_TT_TODAY=2026-10-31 node --test scripts/test-g211-tt-table.mjs scripts/test-g211-tt-ratchet.mjs`；`test-g211-tt-deadlines.mjs` 把 10/31、11/04、11/15 各跑一次，並逐日（10/20–11/30）檢查「列轉紅時，它的所有負責包都已過期」。到期轉紅＝包延誤的訊號，不是規則本身造成的死結。
 
 ## `NOT_COMMAND_ROUTES`（不是指令的路由）與欠債
-程式的 POST／PUT 路由，每一條都要有人說清楚是什麼：是指令就要有表上的列；不是指令就列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（`key`＝`route-scan.mjs` 的 `routeKey`，`why`＝理由）。`queues` 是**量出來**的：路由的程式走到 Native 指令佇列，項目就必須寫 `queues:true`（`NOT_COMMAND_QUEUES:`）；寫了卻沒走到＝`STALE_LEGACY:Q`。`queues:true` 是欠債（指令路由沒有列）：要有 `owner` 與 `until`（不得早於負責包），走棘輪（新增＝`RATCHET_NEW_LEGACY:queues:<路徑>`、期限只能提前、到期＝`LEGACY_EXPIRED:queues:<路徑>`）。現有四筆（`POST /api/characters`、`POST /api/social/voice` 是 fix2 量出來的；fix3 的 fail-closed 掃描又量出 `POST regex:…/agent/(autonomy|farm)`＝admin 的 claim／farm（runAdminAgentAction）與 `ANY /api/state`＝GET 狀態快照經 quest page runtime 走到佇列），TT-W 之前的 51 列沒有它們；負責包與期限是 INFERENCE，由中控確認或改派。欠債也跟著負責包的一次性展延（棘輪的 `followsExtension`）：包依決定卡延後時，欠債的 `until` 可以跟到同一天，不可更晚（快照記 `packs`）。
+程式的 POST／PUT 路由，每一條都要有人說清楚是什麼：是指令就要有表上的列；不是指令就列進 `scripts/g211-tt/registers.mjs` 的 `NOT_COMMAND_ROUTES`（`key`＝`route-scan.mjs` 的 `routeKey`，`why`＝理由）。`queues` 是**量出來**的：路由的程式走到 Native 指令佇列，項目就必須寫 `queues:true`（`NOT_COMMAND_QUEUES:`）；寫了卻沒走到＝`STALE_LEGACY:Q`。`queues:true` 是欠債（指令路由沒有列）：要有 `owner` 與 `until`（不得早於負責包），走棘輪（新增＝`RATCHET_NEW_LEGACY:queues:<路徑>`、期限只能提前、到期＝`LEGACY_EXPIRED:queues:<路徑>`）。現有四筆（`POST /api/characters`、`POST /api/social/voice` 是 fix2 量出來的；fix3 的盡力而為掃描又量出 `POST regex:…/agent/(autonomy|farm)`＝admin 的 claim／farm（runAdminAgentAction）與 `ANY /api/state`＝GET 狀態快照經 quest page runtime 走到佇列），TT-W 之前的 51 列沒有它們；負責包與期限是 INFERENCE，由中控確認或改派。欠債也跟著負責包的一次性展延（棘輪的 `followsExtension`）：包依決定卡延後時，欠債的 `until` 可以跟到同一天，不可更晚（快照記 `packs`）。
 
 ## Q1 與 origin/main
 Q1（`commandRoutes`／`ownershipActions` 與 `a91d7cba6` 逐字相同）證明「把清單搬進表」沒改行為，只在 origin/main 還沒有指令表時比；表進 main 之後，列數與集合由棘輪管（legacy 只減、新列必須 wired、活路由不准刪列），新增一列不需要改測試（審查 m1）。
@@ -183,7 +183,7 @@ flow-registry 對一條路由只放一個 F（「主要那個」，flow-registry
 | 項目 | 原廠怎麼做（出處） | 本專案指令表怎麼對應／為什麼不能完全照做 | 為什麼這樣是唯一解 |
 |---|---|---|---|
 | 單一登記表 | 每個封包一列：`parseable_packet(cmd, length, func, 欄位偏移…)`（`clif_packetdb.hpp:7-8`，例 `:24` 的 `0x0072 → clif_parse_WantToConnection`）；收進 `packet_db[cmd]`（`packetdb_addpacket`）。新增功能＝表上加一列 | **照做**：`COMMAND_TABLE` 一列＝一個玩家動作（路徑＋`match` 判別＝封包號；`native`＝處理函式；`cells`＝回包要改的格子）。`commandRoutes`／`ownershipActions` 都從它算（Q1），不另存第二份 | — |
-| 沒登記就拒絕 | `clif_parse` 查 `packet_db[cmd].len==0` → 警告並斷線（`clif.cpp:25789` “Received unsupported packet … disconnecting”）。原廠的表**就是**分派：沒登記的封包沒有處理函式，所以這是執行期保證 | 本專案是 HTTP 路由：`dashboard.mjs` 的分派是一串 `if`，不是查表，沒辦法在執行期對「沒登記的路徑」斷線（表＝閘門交給 W-GATE）。過渡期改成**建置期擋**，而且信號獨立於表：`route-scan.mjs` 直接讀處理函式，列出每條 POST／PUT 路由與它會不會走到 Native 指令佇列；程式有路由、表沒有列＝`ROW_MISSING:` 紅；表有列程式沒路由＝`ROW_ORPHAN:`；動作名寫錯＝`ROW_NATIVE_UNKNOWN:`／`ROW_ACTION_UNKNOWN:`（對照 Native 自己的登記檔 `conf/persistent_agent_commands.json`，即原廠「加一列＝加一個封包」的那張表） | 網頁客戶端＋HTTP：路徑集合在程式的 `if` 鏈裡，只能用 CI 掃描對照；W-GATE 把分派改成查表之後，這條就和原廠一樣變成執行期保證 |
+| 沒登記就拒絕 | `clif_parse` 查 `packet_db[cmd].len==0` → 斷線（`clif.cpp:25787-25814`），封包表本身就是分派；`clif_packetdb.hpp:7-8,24` 登記處理函式 | **W-GATE 照做**：`command-table` 分派玩家指令，沒登記＝不存在（HTTP 404）。TT-W 現在只有清單抽取與盡力而為的靜態提醒，六種漏網已記 TODO，不宣稱等同執行期保證 | 不另設計靜態防線；HTTP 用 404 而非封包斷線，表格分派原則不變。W-GATE 尚未實作，保證尚未成立 |
 | 先檢查再執行 | 長度不夠或格式不對在進處理函式前就丟（`clif.cpp:25833-25840`）；沒登入／不在地圖上的封包不進函式（`:25848-25859`）；忙碌時處理函式內 `clif_msg(MSI_BUSY)` 直接拒絕（`clif.cpp:12098`，`clif_parse_UseItem`） | 對應 A1（受理前拒絕 0 SQL）、A2（1 句寫入、不讀世界、不等 Native）與 `entry.gate`（W-GATE 通用閘門，目前全是 `legacy`＝`not-gated`） | 一樣的順序，只是檢查器在 CI、閘門在 W-GATE |
 | 一個請求一個結果封包 | 成功失敗同一包：`clif_useitemack(sd, index, amount, ok)`（`clif.cpp:4475`），失敗也補一個空 ack 免得客戶端卡住（`:12114`） | 本專案 HTTP 回 202（受理）＋之後由 Native 推 `t=command` 結果框（帶 commandId、原因碼、新值）；A3 檢查結果框的位元組、格子、白話、重複 | 瀏覽器⇄轉接站⇄Native 是三段非同步、多分頁、可重啟，所以請求端只能受理；結果框＝原廠的 ack 封包，不是第二套 |
 | 過場（讀取畫面）何時開始 | 伺服器送出換圖封包 `clif_changemap`（`clif.cpp:2157`）時客戶端才進讀取畫面，不是按鍵或封包 ACK 時；信號只有這一種封包，不管是哪個動作觸發的（走路、傳送、使用道具換圖） | **照做**（中控裁定 2、「待裁 11 件」第 1、2 件）：只有一個標記 `stage:'travel'`，由 Native 說「現在要走」。載體兩種：指令未終態＝結果框的 `command.stage`；指令已終態的後續旅程（玩家發起的先補給再去掛機圖，補完回程）＝PHASE／arv delta 帶同一個標記且 `dest.by:'player'`。`film:'travel'` 的列（含 service_enter 需移動時）、`filmFollow:'phase'` 的列；202、`route`、狀態、phase 名、別的 stage 值、系統自動補給都不是信號（A3e） | 伺服器代管掛機：按「去掛機」不一定立刻換圖（可能先等冷卻、先補給、同圖直接開始），補給完成的回程也不是玩家按鍵的當下，所以信號只能是 Native 說「現在要走」的那個標記；原廠的 `clif_changemap` 也只有一個封包，我們多一個載體只是因為指令與旅程在伺服器代管下會分開結案 |
@@ -191,4 +191,4 @@ flow-registry 對一條路由只放一個 F（「主要那個」，flow-registry
 | 過渡狀態與期限 | 原廠沒有（沒有「舊做法」並存） | `legacy` 列＋每個理由各有期限（負責拿掉它的包）＋棘輪（只減不增、期限只能提前、延期一次且要決定卡） | 分段上線（web→both→native，D12/D13）讓新舊並存；期限不跟負責包綁就會有必定到期的死結（稽核 Top10 #1） |
 | 表的測試 | 原廠沒有自動化的「每封包一列」契約測試，靠客戶端與人工 | 指令表每列自動跑 A/B/C 檢查；框架自己有壞樣本與變異測試 | 瀏覽器、轉接站、Native 各自出版會漂移（14 份白話表、3 份未定清單）；原廠是單一客戶端＋單一伺服器同版 |
 
-沒有「為了排程或方便」的偏離。
+2026-10-21 中控裁定取代先前「只能用 CI 掃描」「讀不懂必紅」的說法：掃描不是唯一解，也不是原廠保證；表格分派交 W-GATE，TT-W 不擴大範圍。

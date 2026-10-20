@@ -15,10 +15,10 @@ const TESTS = ['table', 'routes', 'commands', 'fields', 'reasons', 'ratchet', 'd
 // fix3: for the mutants below a kill only counts when a test of the NAMED area went red ("killed by something unrelated" is a false positive:
 // the first fix2 run counted any non-zero exit). Value = a substring of a failing test title.
 const EXPECT = Object.freeze({
-  M52: 'A3e follow-up', M53: 'fail closed: every way of writing', M54: 'F2 members', M55: 'delegation:', M56: 'ANY prefix:/api/social/', M57: 'reviewedSinks',
-  M58: 'F4:', M59: 'F7:', M60: 'fail closed: every way of writing', M61: 'fail closed: every way of writing', M62: 'fail closed: every way of writing', M63: 'fail closed: a shape the scan cannot read',
-  M64: 'F2 members: a regex group', M65: 'F2 members: a prefix group', M66: 'ROUTE_UNCLASSIFIED:ANY', M67: 'fail closed: every way of writing', M68: 'fail closed: every way of writing',
-  M69: 'fail closed: a shape the scan cannot read', M70: 'delegation:', M72: 'F2 members: a group entry', M73: 'F2 members: a group entry', M74: 'reviewedSinks', M75: 'F2 members: a prefix group that dispatches',
+  M52: 'A3e follow-up', M53: '盡力而為的提醒: the listed mutation-route forms', M54: 'F2 members', M55: 'delegation:', M56: 'ANY prefix:/api/social/', M57: 'reviewedSinks',
+  M58: 'F4:', M59: 'F7:', M60: '盡力而為的提醒: the listed mutation-route forms', M61: '盡力而為的提醒: the listed mutation-route forms', M62: '盡力而為的提醒: the listed mutation-route forms', M63: '盡力而為的提醒: the listed unreadable shapes',
+  M64: 'F2 members: a regex group', M65: 'F2 members: a prefix group', M66: 'ROUTE_UNCLASSIFIED:ANY', M67: '盡力而為的提醒: the listed mutation-route forms', M68: '盡力而為的提醒: the listed mutation-route forms',
+  M69: '盡力而為的提醒: the listed unreadable shapes', M70: 'delegation:', M72: 'F2 members: a group entry', M73: 'F2 members: a group entry', M74: 'reviewedSinks', M75: 'F2 members: a prefix group that dispatches',
 });
 const arg = name => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 

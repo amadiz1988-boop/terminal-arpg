@@ -6,10 +6,9 @@
 //   (3) every row of the generic ownership route carries an action the route really accepts, and every row of a route that dispatches on
 //       `action` (item-action, social, automation) matches the values that route's code accepts, both ways.
 // Part 1 first runs the checks on small synthetic sources (a good one and bad ones), then on the real files.
-// fix3 (two narrow reviews, Opus R1 + sol F1/F2): the scan FAILS CLOSED. A route statement whose method is written any other way
-// (`!== 'POST'`, double quotes, a list, DELETE/PATCH, no method test = ANY) is still a route; a shape the scan cannot read is
-// ROUTE_UNPARSED; a prefix / regex group is checked member by member (a row for ONE member never covers the others); a new
-// delegation to another handler module must be registered (DELEGATED_HANDLERS).
+// Best-effort reminder (盡力而為的提醒), not a complete route inventory or a runtime gate.
+// These tests cover only the listed source shapes; six known misses below remain TODO until W-GATE.
+// W-GATE must dispatch player commands through command-table: an unregistered command has no handler (404).
 // Prefixes: ROW_MISSING: ROUTE_UNCLASSIFIED: ROUTE_UNPARSED: ROUTE_MEMBER_* DELEGATION_* ROW_ORPHAN: NOT_COMMAND_* STALE_LEGACY:Q ROW_NATIVE_* ROW_ACTION_* ROW_MATCH_UNCHECKED:
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,7 +69,7 @@ const MINI_ROWS = [row('a.cmd', 'POST', '/api/a'), row('c1.cmd', 'PUT', '/api/c1
 const MINI_NOT = [{ key: 'POST /api/b', why: 'a read-only helper' }, { key: 'POST prefix:/api/g/', why: 'group, no queue', members: ['/api/g/save'] }];
 const mini = () => scanHandler(MINI, 'handleDashboardRequest');
 
-test('scan: reads the routes of a handler from the code - exact, list, regex variable, prefix group; GET is not a route; the queue is reached through calls and carriers', () => {
+test('盡力而為的提醒 scan: reads the routes of a handler from the code - exact, list, regex variable, prefix group; GET is not a route; the queue is reached through calls and carriers', () => {
   const { routes, unparsed } = mini();
   assert.deepEqual(unparsed, []);
   assert.deepEqual(routes.map(routeKey), ['POST /api/a', 'POST /api/b', 'PUT /api/c1', 'PUT /api/c2', 'POST regex:^\\/api\\/x\\/(\\d+)\\/y$', 'POST prefix:/api/g/']);
@@ -79,12 +78,12 @@ test('scan: reads the routes of a handler from the code - exact, list, regex var
   assert.ok(reachGraph(MINI).sinkFns.has('queueThing') && reachGraph(MINI).sinkFns.has('carrier') && !reachGraph(MINI).sinkFns.has('readThing'));
 });
 
-test('M1: every route of the program is a row or an explicit NOT_COMMAND entry - the good sample is green', () => {
+test('盡力而為的提醒 M1: each route recognized by the scan is a row or an explicit NOT_COMMAND entry - the good sample is green', () => {
   const { routes, unparsed } = mini();
   assert.deepEqual(checkRoutes({ routes, unparsed, rows: MINI_ROWS, notCommand: MINI_NOT }), []);
 });
 
-test('M1: a new route that reaches the Native command queue and has no row is ROW_MISSING (the review sample E3: POST /api/skill-boost)', () => {
+test('盡力而為的提醒 M1: a new route that reaches the Native command queue and has no row is ROW_MISSING (the review sample E3: POST /api/skill-boost)', () => {
   const source = MINI.replace("    return json(response, 404, {});", "    if (url.pathname === '/api/skill-boost' && request.method === 'POST') return json(response, 202, await queueThing(account));\n    return json(response, 404, {});");
   const { routes, unparsed } = scanHandler(source, 'handleDashboardRequest');
   const failures = checkRoutes({ routes, unparsed, rows: MINI_ROWS, notCommand: MINI_NOT });
@@ -93,7 +92,7 @@ test('M1: a new route that reaches the Native command queue and has no row is RO
   assert.equal(failures.length, 1, lines(failures));
 });
 
-test('M1: a new route that does not reach the queue is still ROUTE_UNCLASSIFIED until somebody decides (row or NOT_COMMAND with a reason)', () => {
+test('盡力而為的提醒 M1: a new route that does not reach the queue is still ROUTE_UNCLASSIFIED until somebody decides (row or NOT_COMMAND with a reason)', () => {
   const source = MINI.replace("    return json(response, 404, {});", "    if (url.pathname === '/api/hello' && request.method === 'POST') return json(response, 200, await readThing());\n    return json(response, 404, {});");
   const { routes, unparsed } = scanHandler(source, 'handleDashboardRequest');
   const failures = checkRoutes({ routes, unparsed, rows: MINI_ROWS, notCommand: MINI_NOT });
@@ -102,7 +101,7 @@ test('M1: a new route that does not reach the queue is still ROUTE_UNCLASSIFIED 
   assert.ok(has(checkRoutes({ routes, unparsed, rows: MINI_ROWS, notCommand: [...MINI_NOT, { key: 'POST /api/hello', why: ' ' }] }), 'NOT_COMMAND_WHY:POST /api/hello'));
 });
 
-test('M1: a route behind a regex variable, a list, a prefix group or a PUT is found as well (not only literal POST paths)', () => {
+test('盡力而為的提醒 M1: a route behind a regex variable, a list, a prefix group or a PUT is found as well (not only literal POST paths)', () => {
   for (const [name, rows, want] of [
     ['regex', MINI_ROWS.filter(entry => entry.id !== 'own.cmd'), 'ROW_MISSING:POST regex:^\\/api\\/x\\/(\\d+)\\/y$'],
     ['list', MINI_ROWS.filter(entry => entry.id !== 'c2.cmd'), 'ROW_MISSING:PUT /api/c2'],
@@ -117,7 +116,7 @@ test('M1: a route behind a regex variable, a list, a prefix group or a PUT is fo
   assert.ok(has(checkRoutes({ routes, rows: MINI_ROWS, notCommand: MINI_NOT.filter(entry => !entry.key.includes('prefix')) }), 'ROUTE_UNCLASSIFIED:POST /api/g/save'));
 });
 
-test('M1: NOT_COMMAND is not a way out for a command route - it must say queues:true (a debt), and queues:true must be true', () => {
+test('盡力而為的提醒 M1: NOT_COMMAND is not a way out for a command route - it must say queues:true (a debt), and queues:true must be true', () => {
   const { routes, unparsed } = mini();
   const hide = { key: 'POST /api/a', why: 'not a command, honest' };
   const rows = MINI_ROWS.filter(entry => entry.id !== 'a.cmd');
@@ -126,7 +125,7 @@ test('M1: NOT_COMMAND is not a way out for a command route - it must say queues:
   assert.ok(has(checkRoutes({ routes, unparsed, rows: MINI_ROWS, notCommand: [{ ...MINI_NOT[0], queues: true }, MINI_NOT[1]] }), 'STALE_LEGACY:Q POST /api/b'));
 });
 
-test('M1: a stale NOT_COMMAND entry, an entry that also has a row, a row without a route, an unreadable condition - each is red', () => {
+test('盡力而為的提醒 M1: a stale NOT_COMMAND entry, an entry that also has a row, a row without a route, an unreadable condition - each is red', () => {
   const { routes, unparsed } = mini();
   assert.ok(has(checkRoutes({ routes, unparsed, rows: MINI_ROWS, notCommand: [...MINI_NOT, { key: 'POST /api/gone', why: 'x' }] }), 'NOT_COMMAND_STALE:POST /api/gone'));
   assert.ok(has(checkRoutes({ routes, unparsed, rows: MINI_ROWS, notCommand: [...MINI_NOT, { key: 'POST /api/a', why: 'x', queues: true }] }), 'NOT_COMMAND_CONFLICT:POST /api/a'));
@@ -135,13 +134,13 @@ test('M1: a stale NOT_COMMAND entry, an entry that also has a row, a row without
   assert.ok(has(checkRoutes({ routes: odd.routes, unparsed: odd.unparsed, rows: MINI_ROWS, notCommand: MINI_NOT }), 'ROUTE_UNPARSED:'));
 });
 
-test('M1: the scan follows the handler indent - gacha-transaction.mjs uses 2 spaces, dashboard.mjs 4', () => {
+test('盡力而為的提醒 M1: the scan follows the handler indent - gacha-transaction.mjs uses 2 spaces, dashboard.mjs 4', () => {
   const gacha = scanHandler(readRepo('ops/ro-stack/gacha-transaction.mjs'), 'handleGachaRequest');
   assert.deepEqual(gacha.routes.map(routeKey), ['POST /api/gacha/draw', 'POST /api/gacha/redeem']);
   assert.ok(gacha.routes.every(route => route.sinks.length > 0), 'the gacha routes reach the queue through the injected queueOwnershipCommand');
 });
 
-// ---------- fix3: the scan fails closed ----------
+// ---------- best-effort reminders for the listed fix3 source shapes ----------
 // Every sample below is a route a developer could write tomorrow. Each one reaches the Native command queue (queueThing) or not, and has
 // NO row and NO NOT_COMMAND entry: the check must be red, with the prefix that names the problem. The first fix2 scan saw only
 // `request.method === 'POST'|'PUT'` with single quotes in the same statement and skipped everything else without a sound.
@@ -168,7 +167,7 @@ const FORMS = [
   ['a regex variable with `!==` in the body', `RAW:    const n1Match = url.pathname.match(/^\\/api\\/n1\\/(\\d+)$/);\n    if (n1Match) {\n      if (request.method !== 'POST') return json(response, 405, {});\n      return json(response, 202, ${Q});\n    }`, 'ROW_MISSING:POST regex:'],
   ['a prefix group with `!==` in the body', `    if (url.pathname.startsWith('/api/n1/')) {\n      if (request.method !== 'POST') return json(response, 405, {});\n      return json(response, 202, ${Q});\n    }`, 'ROW_MISSING:POST prefix:/api/n1/'],
 ];
-test('fail closed: every way of writing a mutation route is found - !==, double quotes, a template, the method on the left, a list, DELETE/PATCH, no method test (ANY)', () => {
+test('盡力而為的提醒: the listed mutation-route forms are found - !==, double quotes, a template, the method on the left, a list, DELETE/PATCH, no method test (ANY)', () => {
   assert.deepEqual(checkSource(MINI), [], 'the good sample stays green');
   for (const [name, snippet, want] of FORMS) {
     const source = withRoute(snippet.startsWith('RAW:') ? snippet.slice(4) : snippet);
@@ -177,13 +176,13 @@ test('fail closed: every way of writing a mutation route is found - !==, double 
     assert.equal(failures.filter(line => line.startsWith('ROW_MISSING:') || line.startsWith('ROUTE_UNCLASSIFIED:')).length >= 1, true, name);
   }
 });
-test('fail closed: a method list is one route per method (POST and PUT), each needs its own row', () => {
+test('盡力而為的提醒: a method list is one route per method (POST and PUT), each needs its own row', () => {
   const failures = checkSource(withRoute(`    if (url.pathname === '/api/n1' && ['POST', 'PUT'].includes(request.method)) return json(response, 202, ${Q});`));
   assert.ok(has(failures, 'ROW_MISSING:POST /api/n1') && has(failures, 'ROW_MISSING:PUT /api/n1'), lines(failures));
   const rows = [...MINI_ROWS, row('n1.post', 'POST', '/api/n1'), row('n1.put', 'PUT', '/api/n1')];
   assert.deepEqual(checkSource(withRoute(`    if (url.pathname === '/api/n1' && ['POST', 'PUT'].includes(request.method)) return json(response, 202, ${Q});`), { rows }), []);
 });
-test('fail closed: every form is green once the route has a row (or a NOT_COMMAND entry with a reason) - the red is the missing decision, not the syntax', () => {
+test('盡力而為的提醒: each listed form is green once the route has a row (or a NOT_COMMAND entry with a reason) - the red is the missing decision, not the syntax', () => {
   for (const [name, snippet, want] of FORMS.filter(([, , want]) => /^ROW_MISSING:\w+ \/api\/n1$/.test(want))) {
     const source = withRoute(snippet.startsWith('RAW:') ? snippet.slice(4) : snippet);
     const methods = scanOf(source).routes.filter(route => route.path === '/api/n1').map(route => route.method); // one row per method the form answers
@@ -194,7 +193,7 @@ test('fail closed: every form is green once the route has a row (or a NOT_COMMAN
   assert.deepEqual(checkSource(anyRoute, { rows: [...MINI_ROWS, row('n1.cmd', 'POST', '/api/n1')] }), [], 'a row of any mutation method answers an ANY route');
   assert.deepEqual(checkSource(anyRoute, { notCommand: [...MINI_NOT, { key: 'ANY /api/n1', why: 'a debt nobody gave a row yet', queues: true }] }), []);
 });
-test('fail closed: a shape the scan cannot read is ROUTE_UNPARSED, never skipped (a path in a variable, an unknown use of request.method)', () => {
+test('盡力而為的提醒: the listed unreadable shapes report ROUTE_UNPARSED (a path in a variable, an unknown use of request.method)', () => {
   const unreadable = [
     ['a path held in a variable', `    if (url.pathname === NEW_ROUTE_PATH) {\n      if (request.method !== 'POST') return json(response, 405, {});\n      return json(response, 202, ${Q});\n    }`],
     ['a startsWith on a variable', `    if (url.pathname.startsWith(SOME_PREFIX)) return json(response, 202, ${Q});`],
@@ -215,11 +214,11 @@ const TRADE = String.raw`    const tradeMatch = url.pathname.match(/^\/api\/t\/(
       if (request.method !== 'POST') return json(response, 405, {});
       return json(response, 202, await queueThing(account));
     }`;
-test('F2 members: a prefix group is read member by member - the GET member is not a command, the POST members are', () => {
+test('盡力而為的提醒 F2 members: a prefix group is read member by member - the GET member is not a command, the POST members are', () => {
   const group = scanOf(withRoute(MARKET)).routes.find(route => route.kind === 'prefix' && route.path === '/api/m/');
   assert.deepEqual(group.members.map(member => `${member.method} ${member.path}`).sort(), ['POST /api/m/buy', 'POST /api/m/sell']);
 });
-test('F2 members: one row for /api/m/buy does not cover /api/m/sell (the first scan said "some row under the prefix = the group is done")', () => {
+test('盡力而為的提醒 F2 members: one row for /api/m/buy does not cover /api/m/sell (the first scan said "some row under the prefix = the group is done")', () => {
   const rows = [...MINI_ROWS, row('m.buy', 'POST', '/api/m/buy')];
   const failures = checkSource(withRoute(MARKET), { rows });
   assert.ok(has(failures, 'ROW_MISSING:POST /api/m/sell'), lines(failures));
@@ -228,7 +227,7 @@ test('F2 members: one row for /api/m/buy does not cover /api/m/sell (the first s
   // ... a row elsewhere under the prefix that is not a member covers nothing either
   assert.ok(has(checkSource(withRoute(MARKET), { rows: [...MINI_ROWS, row('m.other', 'POST', '/api/m/other')] }), 'ROW_MISSING:POST /api/m/buy'));
 });
-test('F2 members: a group entry in NOT_COMMAND lists the members it declares; a member it does not list is ROUTE_MEMBER_UNLISTED, one it lists that the code lost is ROUTE_MEMBER_STALE', () => {
+test('盡力而為的提醒 F2 members: a group entry in NOT_COMMAND lists the members it declares; a member it does not list is ROUTE_MEMBER_UNLISTED, one it lists that the code lost is ROUTE_MEMBER_STALE', () => {
   const entry = members => ({ key: 'POST prefix:/api/m/', why: 'market group; a debt until the gate has rows', queues: true, members });
   const notCommand = members => [...MINI_NOT, entry(members)];
   assert.deepEqual(checkSource(withRoute(MARKET), { notCommand: notCommand(['/api/m/buy', '/api/m/sell']) }), []);
@@ -239,7 +238,7 @@ test('F2 members: a group entry in NOT_COMMAND lists the members it declares; a 
   // the group is measured as a whole: it queues, so the entry has to say queues:true
   assert.ok(has(checkSource(withRoute(MARKET), { notCommand: [...MINI_NOT, { key: 'POST prefix:/api/m/', why: 'market group', members: ['/api/m/buy', '/api/m/sell'] }] }), 'NOT_COMMAND_QUEUES:POST prefix:/api/m/'));
 });
-test('F2 members: a regex group with alternatives (buy|sell) is expanded - the row for buy does not cover sell', () => {
+test('盡力而為的提醒 F2 members: a regex group with alternatives (buy|sell) is expanded - the row for buy does not cover sell', () => {
   const group = scanOf(withRoute(TRADE)).routes.find(route => route.kind === 'regex' && route.path.includes('buy|sell'));
   assert.deepEqual(group.members.map(member => `${member.method} ${member.path}`).sort(), ['POST /api/t/:id/buy', 'POST /api/t/:id/sell']);
   const rows = [...MINI_ROWS, row('t.buy', 'POST', '/api/t/:id/buy')];
@@ -250,7 +249,7 @@ test('F2 members: a regex group with alternatives (buy|sell) is expanded - the r
   const wider = withRoute(TRADE.replace('(buy|sell)', '(buy|sell|swap)'));
   assert.ok(has(checkSource(wider, { rows: [...rows, row('t.sell', 'POST', '/api/t/:id/sell')] }), 'ROW_MISSING:POST /api/t/:id/swap'));
 });
-test('F2 members: a member whose method sits on a later line (the auction map shape) is still found, and an inner GET/HEAD is not a member', () => {
+test('盡力而為的提醒 F2 members: a member whose method sits on a later line (the auction map shape) is still found, and an inner GET/HEAD is not a member', () => {
   const auction = `    if (url.pathname.startsWith('/api/a/')) {
       if (url.pathname === '/api/a/summary' && request.method === 'GET') return json(response, 200, await readThing());
       if (url.pathname.startsWith('/api/a/assets/') && ['GET', 'HEAD'].includes(request.method)) return json(response, 200, await readThing());
@@ -261,7 +260,7 @@ test('F2 members: a member whose method sits on a later line (the auction map sh
   const group = scanOf(withRoute(auction)).routes.find(route => route.path === '/api/a/');
   assert.deepEqual(group.members.map(member => `${member.method} ${member.path}`).sort(), ['POST /api/a/mail', 'POST /api/a/watch']);
 });
-test('F2 members: a prefix group that dispatches on the path in a way the scan cannot read (endsWith, slice, a lookup) is ROUTE_UNPARSED - never "one row under the prefix = done"', () => {
+test('盡力而為的提醒 F2 members: a prefix group that dispatches on the path in a way the scan cannot read (endsWith, slice, a lookup) is ROUTE_UNPARSED - never "one row under the prefix = done"', () => {
   const shapes = [
     `    if (url.pathname.startsWith('/api/q/') && request.method === 'POST') {\n      if (url.pathname.endsWith('/buy')) return json(response, 202, ${Q});\n      return json(response, 202, ${Q});\n    }`,
     `    if (url.pathname.startsWith('/api/q/') && request.method === 'POST') {\n      const action = url.pathname.slice('/api/q/'.length);\n      return json(response, 202, ${Q});\n    }`,
@@ -270,7 +269,7 @@ test('F2 members: a prefix group that dispatches on the path in a way the scan c
   // a group whose members are readable, or a plain guard that never looks at the path again, is not affected
   assert.deepEqual(checkSource(withRoute("    if (url.pathname.startsWith('/api/z/') && !allowed(request)) return json(response, 403, {});"), { notCommand: [...MINI_NOT, { key: 'ANY prefix:/api/z/', why: 'a guard that refuses before dispatch' }] }), []);
 });
-test('F2 members: a group with no readable member (a guard, a regex without alternatives) is one member - the group itself - checked as before', () => {
+test('盡力而為的提醒 F2 members: a group with no readable member (a guard, a regex without alternatives) is one member - the group itself - checked as before', () => {
   const guard = scanOf(withRoute("    if (url.pathname.startsWith('/api/z/') && !allowed(request)) return json(response, 403, {});")).routes.find(route => route.path === '/api/z/');
   assert.deepEqual(guard.members, []);
   assert.equal(guard.method, 'ANY');
@@ -279,7 +278,7 @@ test('F2 members: a group with no readable member (a guard, a regex without alte
 // ---------- fix3: ANY views that the call graph reaches the queue through a name that is only a read ----------
 // The call graph is mention-based, so a view that reads `carrier.stats()` "reaches the queue" through the carrier object. A human may review
 // the measured sink names of ONE entry (reviewedSinks); the review covers exactly those names - a new sink name in the route is red again.
-test('reviewedSinks: a NOT_COMMAND entry whose measured sinks are all reviewed is not a debt; a sink nobody reviewed, a stale review, a debt that is also "reviewed" are red', () => {
+test('盡力而為的提醒 reviewedSinks: a NOT_COMMAND entry whose measured sinks are all reviewed is not a debt; a sink nobody reviewed, a stale review, a debt that is also "reviewed" are red', () => {
   const view = withRoute("    if (url.pathname === '/api/n1') return json(response, 200, carrier.stats());");
   const entry = extra => ({ key: 'ANY /api/n1', why: 'a diagnostic view; it only reads carrier statistics', ...extra });
   const check = extra => checkSource(view, { notCommand: [...MINI_NOT, entry(extra)] });
@@ -298,7 +297,7 @@ test('reviewedSinks: a NOT_COMMAND entry whose measured sinks are all reviewed i
 // DELEGATED_HANDLERS (registers.mjs): a new one is red until somebody registers it with a reason; a registered one the handler no
 // longer calls is stale.
 const DELEGATION = '    if (await handleNewRoutes(url, request, response)) return;';
-test('delegation: a new call that hands (url, request) to another module is DELEGATION_UNREGISTERED until it is registered; a registered one that is gone is DELEGATION_STALE', () => {
+test('盡力而為的提醒 delegation: a new call that hands (url, request) to another module is DELEGATION_UNREGISTERED until it is registered; a registered one that is gone is DELEGATION_STALE', () => {
   const source = withRoute(DELEGATION);
   assert.deepEqual(scanOf(source).delegations.map(entry => entry.name), ['handleNewRoutes']);
   assert.ok(has(checkSource(source), 'DELEGATION_UNREGISTERED:handleNewRoutes'));
@@ -312,6 +311,48 @@ test('delegation: a new call that hands (url, request) to another module is DELE
   assert.deepEqual(scanOf(withRoute('    if (petRouteDisabled(url.pathname)) return json(response, 403, {});')).delegations, []);
 });
 
+// ---------- fix4: known misses, not a request to extend the static scanner ----------
+// These assertions preserve the review's missed source shapes. TODO is explicit (not a silent skip).
+// W-GATE 上線後轉綠: replace checkSource with the REAL table-dispatch entry, assert 404 and 0 queue/writes
+// for each unregistered command, then remove TODO. Fixing the scan alone does not close this obligation.
+const GATE_TODO = 'W-GATE 上線後轉綠：真表格分派入口須回 404、0 派送／0 寫入，再移除 TODO';
+test('W-GATE TODO A1-negative-get: method !== GET still accepts an unregistered POST', { todo: GATE_TODO }, () => {
+  const failures = checkSource(withRoute(`    if (url.pathname === '/api/review-feed' && request.method !== 'GET') return json(response, 202, ${Q});`));
+  assert.ok(failures.length > 0, 'known miss: a negative GET test hides an unregistered command');
+});
+test('W-GATE TODO A2-mixed-prefix: a covered literal must not hide an endsWith member', { todo: GATE_TODO }, () => {
+  const source = withRoute(`    if (url.pathname.startsWith('/api/m/') && request.method === 'POST') {
+      if (url.pathname === '/api/m/buy') return json(response, 202, ${Q});
+      if (url.pathname.endsWith('/review-feed')) return json(response, 202, ${Q});
+    }`);
+  const failures = checkSource(source, { rows: [...MINI_ROWS, row('m.buy', 'POST', '/api/m/buy')] });
+  assert.ok(failures.length > 0, 'known miss: a literal covers an unreadable sibling');
+});
+test('W-GATE TODO C1-noncapturing-regex: a covered enroll member must not hide review-feed', { todo: GATE_TODO }, () => {
+  const source = withRoute(String.raw`    const reviewMatch = url.pathname.match(/^\/api\/eden\/(?:enroll|review-feed)$/);
+    if (reviewMatch && request.method === 'POST') return json(response, 202, await queueThing(account));`);
+  const failures = checkSource(source, { rows: [...MINI_ROWS, row('eden.enroll', 'POST', '/api/eden/enroll')] });
+  assert.ok(failures.length > 0, 'known miss: noncapturing alternatives are not enumerated');
+});
+test('W-GATE TODO C2-assigned-delegation: assigning the handler result must not hide unregistered dispatch', { todo: GATE_TODO }, () => {
+  const source = withRoute('    const reviewHandled = await handleReviewRoutes(url, request, response);\n    if (reviewHandled) return;');
+  assert.ok(has(checkSource(source), 'DELEGATION_UNREGISTERED:handleReviewRoutes'), 'known miss: assigned delegation is not read');
+});
+test('W-GATE TODO D1-reviewed-carrier-write: reviewing stats does not authorize dispatch on the same carrier', { todo: GATE_TODO }, () => {
+  const source = withRoute("    if (url.pathname === '/api/health') {\n      await carrier.dispatch({ accountId: 3, charId: 7 });\n      return json(response, 200, carrier.stats());\n    }");
+  const failures = checkSource(source, { notCommand: [...MINI_NOT, { key: 'ANY /api/health', why: 'diagnostic statistics only', reviewedSinks: ['carrier'] }] });
+  assert.ok(has(failures, 'NOT_COMMAND_QUEUES:ANY /api/health'), 'known miss: a reviewed object name exempts a new write method');
+});
+test('W-GATE TODO E1-prefix-get-lookahead: a later GET condition must not hide a POST member', { todo: GATE_TODO }, () => {
+  const source = withRoute(`    if (url.pathname.startsWith('/api/eden/') && request.method === 'POST') {
+      if (url.pathname === '/api/eden/enroll') return json(response, 202, ${Q});
+      if (url.pathname === '/api/eden/review-feed') return json(response, 202, ${Q});
+      if (url.pathname === '/api/eden/list' && request.method === 'GET') return json(response, 200, {});
+    }`);
+  const failures = checkSource(source, { rows: [...MINI_ROWS, row('eden.enroll', 'POST', '/api/eden/enroll')] });
+  assert.ok(failures.length > 0, 'known miss: sibling GET lookahead hides the unregistered POST');
+});
+
 // ---------- the real handlers ----------
 const dashboardSource = readRepo('ops/ro-stack/dashboard.mjs'), gachaSource = readRepo('ops/ro-stack/gacha-transaction.mjs');
 const sources = { dashboard: dashboardSource, chatContract: readRepo('ops/ro-stack/dashboard/public-chat-contract.mjs') };
@@ -320,7 +361,7 @@ const scanned = () => {
   return { routes: [...dashboard.routes, ...gacha.routes], unparsed: [...dashboard.unparsed, ...gacha.unparsed], delegations: [...dashboard.delegations, ...gacha.delegations] };
 };
 
-test('M1 (real code): the scan sees the routes it must - anchors, so a scan that silently finds nothing cannot pass', () => {
+test('盡力而為的提醒 M1 (real code): the scan sees the routes it must - anchors, so a scan that silently finds nothing cannot pass', () => {
   const { routes, unparsed } = scanned();
   assert.deepEqual(unparsed, []);
   const keys = new Set(routes.map(routeKey));
@@ -333,13 +374,13 @@ test('M1 (real code): the scan sees the routes it must - anchors, so a scan that
   assert.ok(!routes.find(route => routeKey(route) === 'POST /api/preferences').sinks.length);
 });
 
-test('M1 (real code): every POST/PUT route of the request handlers is a table row or a NOT_COMMAND_ROUTES entry; every entry and row is still real', () => {
+test('盡力而為的提醒 M1 (real code): each recognized route of the request handlers is a table row or a NOT_COMMAND_ROUTES entry; every entry and row is still real', () => {
   const { routes, unparsed, delegations } = scanned();
   const failures = checkRoutes({ routes, unparsed, delegations, rows: COMMAND_TABLE, notCommand: NOT_COMMAND_ROUTES, delegated: DELEGATED_HANDLERS });
   assert.deepEqual(failures, [], lines(failures));
 });
 
-test('fix3 (real code): the routes the first scan could not see are seen - the admin agent routes (a negative method test in the body, two commands in one regex), method-less routes (ANY), the delegations', () => {
+test('盡力而為的提醒 fix3 (real code): the routes the first scan could not see are seen - the admin agent routes (a negative method test in the body, two commands in one regex), method-less routes (ANY), the delegations', () => {
   const { routes, delegations } = scanned();
   const agent = routes.find(route => route.kind === 'regex' && route.path.includes('agent') && route.path.includes('autonomy|farm'));
   assert.ok(agent, 'ANCHOR: the admin agent route (dashboard.mjs adminCharacterAgentMatch)');
@@ -349,7 +390,7 @@ test('fix3 (real code): the routes the first scan could not see are seen - the a
   assert.ok(routes.some(route => route.method === 'ANY' && route.kind === 'exact'), 'ANCHOR: a route with no method test is an ANY route, not a skipped one');
   assert.ok(delegations.length >= 5, `ANCHOR: ${delegations.length} delegations to other handler modules`);
 });
-test('fix3 (real code): every pinned delegation has a reason and (when it says scanned) names a handler this scan really reads', () => {
+test('盡力而為的提醒 fix3 (real code): every pinned delegation has a reason and (when it says scanned) names a handler this scan really reads', () => {
   for (const entry of DELEGATED_HANDLERS) {
     assert.ok(String(entry.why ?? '').trim().length >= 10, `DELEGATION_WHY:${entry.name} needs a real reason`);
     if (entry.scanned) assert.ok(HANDLERS.includes(entry.scanned), `DELEGATION_SCANNED:${entry.name} says it is scanned as ${entry.scanned}, but route-scan.mjs HANDLERS does not read it`);
@@ -370,12 +411,12 @@ test('NOT_COMMAND register (synthetic): a reason is required; a debt (queues:tru
   assert.ok(has(checkNotCommandRegister([debt], { ...rules, today: '2026-11-07' }), 'LEGACY_EXPIRED:queues:/api/x'));
   assert.ok(has(bad([{ key: 'POST /api/y', why: 'display preferences only', until: '2026-11-06' }]), 'NOT_COMMAND_DEBT:POST /api/y'));
 });
-test('M1 (real code): the debts in NOT_COMMAND_ROUTES (queues:true) have an owner pack, a deadline not before that pack and are not expired; the rest need only a reason', () => {
+test('盡力而為的提醒 M1 (real code): the debts in NOT_COMMAND_ROUTES (queues:true) have an owner pack, a deadline not before that pack and are not expired; the rest need only a reason', () => {
   const failures = checkNotCommandRegister(NOT_COMMAND_ROUTES, { packageDue: PACKAGE_DUE, today: today() });
   assert.deepEqual(failures, [], lines(failures));
 });
 
-test('M1 (real code): every member of commandRoutes (the isPlayerCommandRoute set) is a route the program still has', () => {
+test('盡力而為的提醒 M1 (real code): every member of commandRoutes (the isPlayerCommandRoute set) is a route the program still has', () => {
   const keys = new Set(scanned().routes.map(routeKey));
   for (const path of commandRoutes) assert.ok(keys.has(`POST ${path}`), `ROW_ORPHAN:${path} is in commandRoutes but no handler has a POST route for it`);
 });
