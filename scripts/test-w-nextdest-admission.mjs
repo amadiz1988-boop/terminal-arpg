@@ -233,11 +233,12 @@ test('a map without an authored landing sends 0,0 (Native picks the landing, fix
   assert.equal(row.payload.anchorY, 0);
 });
 
-test('one request id = one command: a resend or a parallel duplicate returns the first answer; another map under the same id conflicts', async () => {
+test('one request id = one command: a resend or a parallel duplicate returns the stored row (database idempotency, no answer cache); another map under the same id conflicts', async () => {
   const h = harness();
   const commandId = randomUUID();
   const [a, b] = await Promise.all([h.admit(account, 'pay_fild04', 'farm', { commandId }), h.admit(account, 'pay_fild04', 'farm', { commandId })]);
-  assert.equal(a, b);
+  assert.equal(a.command.commandId, commandId);
+  assert.equal(b.command.commandId, commandId);
   const again = await h.admit(account, 'pay_fild04', 'farm', { requestId: commandId });
   assert.equal(again.command.commandId, commandId);
   assert.equal(h.native.rows.size, 1);
@@ -295,7 +296,7 @@ test('it never waits for Native: with Native silent the press still answers with
 test('source: the press path owns no relocation file, no grind target, no read and no wait', () => {
   const fn = section('async function admitNativeDecidedTravel(', '\n}\n');
   for (const forbidden of ['writePersistedRelocation', 'readPersistedRelocation', 'grind-target', 'pendingRelocations.set', 'readCharacterControllerStatus',
-    'readAgentStateRow', 'waitForResetCommand', 'awaitLiveRevision', 'setTimeout', 'setInterval', "action: 'stop_farm'", 'readGrindTarget'])
+    'readAgentStateRow', 'waitForResetCommand', 'awaitLiveRevision', 'setTimeout', 'setInterval', "action: 'stop_farm'", 'readGrindTarget', 'teleportRequests'])
     assert.ok(!fn.includes(forbidden), `the Native-decided press must not use ${forbidden}`);
   assert.match(fn, /queueOwnershipCommand\(/);
   assert.match(fn, /intentVersion|nativeTravelPayload/);

@@ -24,7 +24,7 @@ const mutants = [
   ['d5-controller-read-added', D, 'const route = nativeTravelRoute({ kind, mapId: map, mirror, owner: SERVER_AGENT_OWNER });', 'const route = (await readCharacterControllerStatus(account, charId), nativeTravelRoute({ kind, mapId: map, mirror, owner: SERVER_AGENT_OWNER }));', [ADM]],
   ['d6-coordinators-not-cancelled', D, 'void farmOperations.cancel(charId, async () => {', 'void (async () => {', [ADM]],
   ['d7-durable-record-kept', D, '      await clearPersistedRelocation(account);\n    }).catch(() => {});', '    }).catch(() => {});', [ADM]],
-  ['d8-no-dedupe', D, 'return requestId ? teleportRequests.run(', 'return false ? teleportRequests.run(', [ADM]],
+  ['d8-request-id-dropped', D, "commandId: teleportStepCommandId(requestId, 'teleport') },\n      nativeTravelPayload", "commandId: undefined },\n      nativeTravelPayload", [ADM]],
   ['d9-revision-zero', D, "expectedRevision: mirror.rev, commandId: teleportStepCommandId(requestId, 'teleport') }", "expectedRevision: 0, commandId: teleportStepCommandId(requestId, 'teleport') }", [ADM]],
   ['d10-supply-policy-on-v2', D, "payloadObject.kind === 'farm' && payloadObject.intentVersion !== NEXT_DEST_INTENT_VERSION)", "payloadObject.kind === 'farm')", [ADM]],
   ['d11-farm-route-after-read', D, "const nativeDecided = await admitNativeDecidedTravel(account, body.mapId, 'farm', body);\n      if (nativeDecided) return json(response, 202, nativeDecided);\n      const controllerStatus", "const controllerStatus", [ADM], { requires: 'order' }],

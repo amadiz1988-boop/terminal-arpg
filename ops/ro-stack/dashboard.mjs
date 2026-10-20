@@ -3283,7 +3283,7 @@ async function admitNativeDecidedTravel(account, mapId, kind, body = {}) {
       { action: 'world_map_teleport', expectedRevision: mirror.rev, commandId: teleportStepCommandId(requestId, 'teleport') },
       nativeTravelPayload(row, kind, map)).then((command) => ({ reason: kind === 'farm' ? NEXT_DEST_FARM_REASON : 'WORLD_MAP_TELEPORT_QUEUED', targetMap: map, command }));
   };
-  return requestId ? teleportRequests.run(`${Number(account.accountId)}:${charId}:${requestId}`, task, { retryFailure: () => true }) : task();
+  return task(); // one request id = one command: INSERT IGNORE + the payload hash make a resend idempotent in the database, so no answer cache is kept here
 }
 function queueManualRainbowIntent(account, mapId, kind, options = null) {
   // G8L-220 admin rescue passes { expectedRevision }; G8L-197 routes pass the raw request id.
