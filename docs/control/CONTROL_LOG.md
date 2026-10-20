@@ -1,3 +1,7 @@
+## 2026-10-20 06:51:19 (UTC+8) G8L-211 DEPLOY START 正式機 D2 Web 整組（main a91d7cba）
+
+部署 ID G8L211-w2web-a91d7cb-20261020-0651。單項部署 v2.2：W2 整組＋#282／#264／W-P0a（取代 D1 熱修，使用者同意併為一次部署）／#290／#291，83 檔（M 63／A 20），需重啟 Dashboard。依據 E:/codex-task-data/g211-deploy-w2-plan/DEPLOY-PLAN.md §6.5；同候選預演 R9 A 段 PASS、D2-3 dry run 0 blocker（g211-integration-rehearsal-r9/REPORT.md）；各 PR 審查 PASS。必過驗收：真 Native 重連、g211-measure 雙向（換前／換後）、health commandWakeEnabled:true、smoke（is_test 150111）。ExpectedActive 用部署當下實測值。回退 rollback-211。D3（Native map 2ffb71b6＋conf 76b4cf5）於 D2 RESULT 後同一安靜時段接續。執行者 model=claude-opus-5-5 effort=high。
+
 ## 2026-10-20 08:18:32 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #291 MERGED → a91d7cba6200869dfb4ae4f91c65a22e5af3e83f
 
 head 24eecb38bdfd0a6ca36261d7a498ef116b8f8641（--match-head-commit）。
