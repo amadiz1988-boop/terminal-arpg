@@ -1,3 +1,9 @@
+## 2026-10-21 01:58:53 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #91 @ 45779b415254666084fe25fd10fdc1d892f33876
+
+N-RESUME：重啟後接回掛機／補給、停車有出口、死亡回程免費；含 #90。與 N1 對齊＋補修窄審 PASS；原廠對照（autotrade 開機恢復）見 PR。
+
+本機 CI（乾淨 worktree：origin/main 3c090f5e + 鎖定 head 合併結果）：綠，1207 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr91-45779b4-20261021-015855
+
 ## 2026-10-21 01:58:28 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #90 MERGED → 3c090f5ec459612ef3ab8162cbbe2bc8c322a1b9
 
 head 2ad4c1220681b87cc2a7a4a50c03cf78aca84f4d（--match-head-commit）。
