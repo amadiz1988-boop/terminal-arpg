@@ -33,7 +33,9 @@ function fixture() {
     setTimeout() { return {}; }, clearTimeout() {}, statCommandQueue: [], optimisticItemActions: new Map(), window: { dispatchEvent() {} },
     Event: class {}, document: { activeElement: null }, duration: () => '', taskInProgress: () => false,
     farmTargetBlockedMessage: value => `BLOCKER:${value}`, beginLatencyInteraction: () => ({}), completeLatencyInteraction() {},
-    api: async () => assert.fail('不得重讀 API'), reconcilePendingStatCommands() {} });
+    api: async () => assert.fail('不得重讀 API'), reconcilePendingStatCommands() {},
+    appCommandController: null, appCommandCharId: null, statAuthoritativeState: null, statCharacterId: null,
+    skillCommandProjections: new Map(), itemCommandObservers: new Map(), pendingItemCommands: new Set() });
   c.StandbyReasonText = STANDBY_REASON_TEXT;
   vm.runInContext(delta, c);
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'page.a');
@@ -44,7 +46,7 @@ function fixture() {
   c.setAfkStatus = label => titles.push(label);
   vm.runInContext(app.slice(app.indexOf('const characterBaseStatKeys'), app.indexOf('function characterCommandMeta')), c);
   vm.runInContext(app.slice(app.indexOf('const afkStatusSupplyPhases'), app.indexOf('// G8L-211: the only writer of the title-bar #status')), c);
-  vm.runInContext(['syncAutomationControls', 'applyAutomationController', 'applyStateBody'].map(extract).join('\n'), c);
+  vm.runInContext(['syncAutomationControls', 'applyAutomationController', 'resetAppCommandScope', 'applyStateBody'].map(extract).join('\n'), c);
   const client = c.StateDelta.createDeltaClient({ getState: () => c.lastState, apply: c.applyStateBody, fullState: c.applyStateBody,
     reconnect: () => assert.fail('no reconnect') });
   let seq = 0, epoch = 0;
@@ -128,6 +130,8 @@ test('PHASE 相同也換原因；不相關 delta 缺欄位保留；明確帶 nul
   assert.equal(h.notice(), NATIVE_CAPACITY_BLOCK.INVENTORY_FULL_NOTHING_STORABLE, 'HP 事件不清原因');
   h.delta({ arv: history('STORAGE_FULL', 2000) });
   assert.equal(h.notice(), NATIVE_CAPACITY_BLOCK.INVENTORY_FULL_NOTHING_STORABLE, '新 arv 不能覆蓋');
+  h.delta({ standbyReason: 'STORAGE_FULL' });
+  assert.equal(h.notice(), NATIVE_CAPACITY_BLOCK.STORAGE_FULL, '同相位 reason-only delta 直接更新');
   h.delta({ standbyReason: null });
   assert.equal(h.notice(), '');
 });

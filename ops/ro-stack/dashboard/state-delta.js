@@ -120,9 +120,9 @@
       out.running = Boolean(supplyPhase && supplyPhase !== 'IDLE') || farmRunningPhases.has(f.phase);
     }
     if (f.map !== undefined) derived.map = f.map;
-    // arv {src:FARM, st:STANDBY, rc, at} = why the farm stopped in standby: a hint (derived.standbyReason, drawn in #automationNotice), never a state. A full repeats the last arv as history and the PHASE group re-sends it, so only a delta with a new `at` shows; a running phase clears.
-    if (full || farmRunningPhases.has(f.phase)) derived.standbyReason = null;
-    if (f.arv?.src === 'FARM' && f.arv.st === 'STANDBY' && typeof f.arv.rc === 'string' && Number.isFinite(f.arv.at)) { if (!full && f.arv.at !== previous?.derived?.standbyArvAt) derived.standbyReason = { code: f.arv.rc, at: f.arv.at }; derived.standbyArvAt = f.arv.at; }
+    // Native owns the current reason (full/PHASE); null or a legacy PHASE without it clears. Unrelated deltas keep it; arv is history only.
+    if (full || f.phase !== undefined || f.standbyReason !== undefined)
+      derived.standbyReason = typeof f.standbyReason === 'string' ? { code: f.standbyReason } : null;
     // Stats, items and equipment (Native field names, see docs/g211/notify-wire-protocol.md):
     // stats{str,agi,vit,int,dex,luk,points}, inv{gen,d:[item]} and equip:[[pos,nameid,refine]] in the /api/state
     // shapes through nativeSlot/nativeEquipment, the converter the server read model uses.
