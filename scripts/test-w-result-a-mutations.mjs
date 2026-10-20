@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dash = (p) => join(root, 'ops/ro-stack/dashboard', p);
 const K1 = ['scripts/test-w-result-a-k1-command-bus.mjs'], K2 = ['scripts/test-w-result-a-k2-stat-accept.mjs'], K3 = ['scripts/test-w-result-a-k3-reset-text.mjs'],
-  TEXT = ['scripts/test-w-result-a-reason-text.mjs'], TABLE = ['scripts/test-w-result-a-single-table.mjs'];
+  TEXT = ['scripts/test-w-result-a-reason-text.mjs'], TABLE = ['scripts/test-w-result-a-single-table.mjs'], MINOR = ['scripts/test-w-result-a-minor-fixes.mjs'];
 const generated = readFileSync(dash('reason-text.generated.mjs'), 'utf8');
 const sortedTail = /"([A-Z_]+)","WORLD_MAP_TELEPORT_RESULT_UNKNOWN"\]/.exec(generated);
 if (!sortedTail) throw new Error('uncertain list anchor not found');
@@ -24,7 +24,11 @@ const MUTANTS = [
   ['K1: the conflict log is unbounded', 'state-delta.js', K1, 'if (conflictLog.length > CONFLICT_LOG_MAX) conflictLog.shift();', ''],
   ['K2: a 202 accept confirms the stat intent', 'app.js', K2, "intent.confirmed = intent.confirmed || result?.command?.status === 'CONFIRMED' || Boolean(result?.character);",
     "intent.confirmed = intent.confirmed || result?.command?.status === 'CONFIRMED' || Boolean(result?.character) || Boolean(result?.accepted && !result?.command);"],
-  ['K3: a refused reset prints the code', 'app.js', K3, 'globalThis.ReasonText.text(row.reasonCode)', 'row.reasonCode'],
+  ['K3: a refused reset prints the code', 'app.js', K3, "globalThis.ReasonText.text(row.reasonCode, 'base')", 'row.reasonCode'],
+  ['m6: a reset reads the any chain again', 'app.js', K3, "globalThis.ReasonText.text(row.reasonCode, 'base')", 'globalThis.ReasonText.text(row.reasonCode)'],
+  ['m1: the hunt button message falls back to the raw code', 'app.js', MINOR, "return !text || /^[A-Za-z0-9_.:= -]+$/.test(text) ? '這次操作沒有完成，請稍後再試' : reason;", 'return reason;'],
+  ['m5: a different Native file passes the pin check', '../../../scripts/gen-reason-text.mjs', MINOR, 'return native === pinned ? [] :', 'return true ? [] :'],
+  ['m7: the generator --check step is dropped from notify', '../../../package.json', MINOR, 'node scripts/gen-reason-text.mjs --check && ', ''],
   ['K3: an uncertain closed reset says "failed"', 'app.js', K3, "const closed = globalThis.StateDelta.commandOutcome(row) === 'UNKNOWN_CLOSED';", 'const closed = false;'],
   ['K4: the generated UNCERTAIN list loses WORLD_MAP_TELEPORT_RESULT_UNKNOWN', 'reason-text.generated.mjs', TEXT, sortedTail[0], `"${sortedTail[1]}"]`],
   ['K4: command-outcome.mjs keeps a hand list again', 'command-outcome.mjs', TEXT, 'export const UNCERTAIN_REASONS = ReasonText.UNCERTAIN;', "export const UNCERTAIN_REASONS = Object.freeze(new Set(['SERVICE_ENTRY_RESULT_UNKNOWN']));"],

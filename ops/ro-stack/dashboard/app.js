@@ -6615,9 +6615,12 @@ function farmTargetRouteMessage(reason) {
       ? '戰鬥設定與自動掛機不相容，請到戰鬥設定調整後再試' : undefined);
 }
 // The hunt Start/Stop buttons (syncAutomationControls): not a teleport. W2's plain table first; only a code the teleport table words
-// (StateDelta.knownReasonText misses it) gets teleport text; anything else stays the caller's.
+// (StateDelta.knownReasonText misses it) gets teleport text; a sentence the caller already has stays; a code nobody words shows the generic line.
 function farmTargetBlockedMessage(reason) {
-  return farmTargetRouteMessage(reason) ?? StateDelta.knownReasonText(reason) ?? globalThis.teleportCodeMessage?.(reason) ?? reason;
+  const known = farmTargetRouteMessage(reason) ?? StateDelta.knownReasonText(reason) ?? globalThis.teleportCodeMessage?.(reason);
+  if (known !== undefined) return known;
+  const text = String(reason ?? '').trim();
+  return !text || /^[A-Za-z0-9_.:= -]+$/.test(text) ? '這次操作沒有完成，請稍後再試' : reason;
 }
 // A World Map teleport failure or refusal: unknown codes get the teleport line.
 function teleportBlockedMessage(reason) {
@@ -11179,7 +11182,7 @@ function settleResetCommand(row) {
   if (row.status === 'REJECTED' || row.status === 'CANCELLED') {
     const notice = characterResetPending === 'stat' ? $('#statNotice') : $('#skillNotice');
     const closed = globalThis.StateDelta.commandOutcome(row) === 'UNKNOWN_CLOSED';
-    notice.textContent = closed ? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED : `重置未完成：${row.reasonCode ? globalThis.ReasonText.text(row.reasonCode) : '伺服器拒絕'}`;
+    notice.textContent = closed ? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED : `重置未完成：${row.reasonCode ? globalThis.ReasonText.text(row.reasonCode, 'base') : '伺服器拒絕'}`;
     characterResetPending = characterResetPendingCommandId = null;
   } else if (row.status === 'CONFIRMED') {
     characterResetPendingCommandId = null;

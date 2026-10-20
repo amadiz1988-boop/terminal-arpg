@@ -70,7 +70,8 @@ import assert from 'node:assert/strict';
 // G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity (merge main 4b041e27c): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
 // G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity (merge W-P0a 7152c2db3): cf570c71c895aa42e9f381ea7e3ce8598b8b9e039cda5c659a649dc95d77f7ee.
 // G8L-211 W-RESULT-a: app.js reads the single reason table (ReasonText): farmTargetRouteBlockerMessages and skillRefusalText query it, K2 a stat 202 is not a confirmation, K3 a refused reset shows a plain sentence; cache version wra; previous identity: 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd.
-export const G95_APP_SHA256 = '89cec9612c0dfddfcce41d80bce928f660899f4c9968ff513c77d9a208cac42e';
+// G8L-211 W-RESULT-a review m1/m6: farmTargetBlockedMessage never returns an unworded code (same body as #294); a refused reset reads the base chain only (app.js only); previous identity: 89cec9612c0dfddfcce41d80bce928f660899f4c9968ff513c77d9a208cac42e.
+export const G95_APP_SHA256 = '3e140f04c50b5f7917b2d1bfb8d182a41fbdbde091f19f2066b9d0892a3b7d12';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

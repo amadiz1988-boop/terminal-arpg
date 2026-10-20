@@ -5,6 +5,7 @@
 //   outputs: ops/ro-stack/dashboard/reason-text.generated.mjs   (modules, server and page)
 //            the GENERATED block inside ops/ro-stack/dashboard/state-delta.js (classic script: globalThis.ReasonText)
 // `--write` regenerates, `--check` (default) exits 1 when an output is stale or the data is incomplete. No network, no Native checkout.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -106,11 +107,22 @@ export function spliceBlock(pageText, block) {
   return pageText.slice(0, start) + block + pageText.slice(end + END.length);
 }
 
-export function check({ root = ROOT } = {}) {
+// With a Native checkout (NATIVE_REPO, same switch as check-flow-registry) the pinned copy must equal Native's file at manifest.nativeSha.
+// No checkout = skipped (CI has none); a ref that cannot be read is reported, never silently passed.
+export function checkNativePin({ nativeRepo, nativeSha, pinned }) {
+  if (!nativeRepo) return [];
+  let native;
+  try { native = execFileSync('git', ['-C', nativeRepo, 'show', `${nativeSha}:tools/pa-command-contract/reason-codes.json`], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }); }
+  catch { return [`NATIVE_PIN_UNREADABLE ${nativeSha} reason-codes.json cannot be read from NATIVE_REPO`]; }
+  return native === pinned ? [] : [`NATIVE_DRIFT ${PATHS.codes} differs from Native ${nativeSha}: refresh the pin (manifest nativeSha + hashes) and run --write`];
+}
+
+export function check({ root = ROOT, env = process.env } = {}) {
   const codes = JSON.parse(readText(PATHS.codes, root)), textJson = JSON.parse(readText(PATHS.text, root));
   const { data, errors } = project(codes, textJson);
   const manifest = JSON.parse(readText(PATHS.manifest, root));
   if (manifest.files?.['reason-codes.json'] !== sha(readText(PATHS.codes, root))) errors.push('PIN_HASH reason-codes.json does not match docs/g211/native-contract/manifest.json');
+  errors.push(...checkNativePin({ nativeRepo: env.NATIVE_REPO, nativeSha: manifest.nativeSha, pinned: readText(PATHS.codes, root) }));
   const { moduleText, block } = render(data);
   let current = null;
   try { current = readText(PATHS.module, root); } catch { /* missing: reported as stale */ }
