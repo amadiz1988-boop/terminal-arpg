@@ -52,8 +52,9 @@ export async function testHuntSettingsUI(page) {
   check(() => assert.equal(hint, '70% 以上 HP／SP 不會自然回復・90% 以上無法攻擊'));
   const body = await page.locator('body').textContent();
   check(() => assert.equal(body.includes('新手可直接使用'), false));
-  const enabled = await page.locator('[data-k="supply.enabled"]').isChecked();
-  check(() => assert.equal(enabled, true));
+  // G8L-211: the supply switch is gone; supply is a fixed part of the farm loop.
+  const switches = await page.locator('[data-k="supply.enabled"]').count();
+  check(() => assert.equal(switches, 0));
 
   // Include non-midpoint, minimum and maximum. change rebuilds the DOM after input.
   for (const value of ['40', '74', '88']) {

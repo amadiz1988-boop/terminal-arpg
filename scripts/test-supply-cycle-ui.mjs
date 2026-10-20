@@ -148,7 +148,6 @@ try {
   await evaluate(`(() => {
     const form=document.querySelector('#supplyForm');
     form.scrollIntoView({block:'start'});
-    document.querySelector('#supplyEnabled').checked=true;
     document.querySelector('#supplyWeight').value='40';
     document.querySelector('#supplyStore').checked=true;
     document.querySelector('#supplySell').checked=true;
@@ -166,7 +165,7 @@ try {
         settings:v.supplyCycle,live:v.derived?.supplyCycle,
         width:document.documentElement.scrollWidth,viewport:innerWidth
       }))`),
-    (value) => value.settings?.enabled && value.live?.enabled,
+    (value) => value.live?.enabled,
     60_000,
   );
   const instanceConfigs = await import('node:fs/promises').then(({ readdir }) =>
@@ -278,7 +277,6 @@ try {
     await evaluate(`fetch('/api/supply-cycle',{
       method:'POST',headers:{'content-type':'application/json','x-state-token':stateStreamSession?.connect?.().token??''},
       body:JSON.stringify({commandId:crypto.randomUUID(),...${JSON.stringify({
-        enabled: false,
         returnWeight: 75,
         store: true,
         sell: true,

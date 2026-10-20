@@ -5,7 +5,7 @@ import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supp
 
 const attestedPaths = M1_EXECUTOR_PATHS.filter((path) => path.startsWith('supply.'));
 assert.deepEqual(attestedPaths, [
-  'supply.enabled', 'supply.services.buy.enabled', 'supply.services.buy.rules',
+  'supply.services.buy.enabled', 'supply.services.buy.rules',
   'supply.weightTriggerPercent', 'supply.inventorySlotTrigger',
   'supply.services.storage.enabled', 'supply.services.sell.enabled', 'supply.itemRules',
 ]);
@@ -41,7 +41,6 @@ custom.storage = false;
 custom.item = 'unknown';
 assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
 custom.item = '909';
-config.supply.enabled = true;
 config.supply.services.storage.enabled = false;
 config.supply.services.sell.enabled = false;
 config.supply.services.buy.enabled = false;

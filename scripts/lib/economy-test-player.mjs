@@ -70,7 +70,6 @@ export function economyPrecondition(eligibility, state, inventory) {
 
 export function economyTestConfig(current, inventorySlots) {
   const next = clone(current);
-  next.supply.enabled = true;
   next.supply.inventorySlotTrigger = inventorySlots + 2;
   next.supply.services.storage.enabled = true;
   next.supply.services.sell.enabled = true;

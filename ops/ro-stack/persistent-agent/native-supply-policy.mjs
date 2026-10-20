@@ -7,13 +7,12 @@ import { supplyWeightCommandEnabled, validatePotionWeights } from '../dashboard/
 export function nativeSupplyPolicy(config, { healTotal = typeof process !== 'undefined' &&
   process.env?.PA_HUNT_SAFETY_V1_ENABLED === '1', weightSupported = supplyWeightCommandEnabled() } = {}) {
   const supply = config?.supply;
-  const enabled = supply?.enabled;
   const storageEnabled = supply?.services?.storage?.enabled;
   const sellEnabled = supply?.services?.sell?.enabled;
   const buyEnabled = supply?.services?.buy?.enabled;
   const weightTriggerPercent = supply?.weightTriggerPercent;
   const inventorySlotTrigger = supply?.inventorySlotTrigger;
-  if ([enabled, storageEnabled, sellEnabled, buyEnabled].some((value) => typeof value !== 'boolean') ||
+  if ([storageEnabled, sellEnabled, buyEnabled].some((value) => typeof value !== 'boolean') ||
       !Number.isSafeInteger(weightTriggerPercent) || weightTriggerPercent < 1 ||
       weightTriggerPercent > 89 || !Number.isSafeInteger(inventorySlotTrigger) ||
       inventorySlotTrigger < 1 || inventorySlotTrigger > 1000)
@@ -70,7 +69,9 @@ export function nativeSupplyPolicy(config, { healTotal = typeof process !== 'und
       withdrawEnabled: supply.services.withdraw.enabled, withdrawRules };
     buyRules.sort((a, b) => a.itemId - b.itemId);
   }
-  return { enabled, storageEnabled, sellEnabled, buyEnabled,
+  // G8L-211: the player switch is gone. Native from before PR-N1 still requires the key, so W1 sends a constant
+  // true; PR-W2 stops sending it (deadline 2026-11-15, after PR-N1 is deployed).
+  return { enabled: true, storageEnabled, sellEnabled, buyEnabled,
     weightTriggerPercent, inventorySlotTrigger, itemRules, buyRules,
     ...weightPolicy,
     ...(healTotal && healMinimums.length ? { healTotalBelow: Math.max(...healMinimums) } : {}) };
