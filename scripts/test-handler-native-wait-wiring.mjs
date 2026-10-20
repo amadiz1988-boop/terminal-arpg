@@ -15,6 +15,11 @@ test('local handler gate and notify regression include both layers with bounded 
   }
   assert.match(scripts['test:g211-notify'], /--max-old-space-size=2048 --test --test-concurrency=1/);
 });
+test('the dedicated handler gate has exactly one package script key before JSON parsing', () => {
+  const source = read('../package.json');
+  assert.equal([...source.matchAll(/^\s*"test:handler-native-wait"\s*:/gm)].length, 1,
+    'JSON.parse silently hides duplicate script keys');
+});
 test('CI runs the runtime guard as well as the base-pinned static guard', () => {
   const ci = read('../.github/workflows/ci.yml');
   const start = ci.indexOf('- name: Handler Native-wait guard');
