@@ -19,8 +19,8 @@ const { STANDBY_REASON_TEXT } = await import(pathToFileURL(join(DASH, 'standby-r
 const CHAR = 7;
 const CODE_LIKE = /[A-Za-z]{2,}_[A-Za-z0-9_]+/;
 
-function page(state = {}) {
-  const context = vm.createContext({ console, setTimeout, clearTimeout, AbortController });
+function page(state = {}, timers = { setTimeout, clearTimeout }) {
+  const context = vm.createContext({ console, ...timers, AbortController });
   context.globalThis = context;
   context.StandbyReasonText = STANDBY_REASON_TEXT;
   for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), context);
@@ -189,6 +189,21 @@ test('舊 late result 不覆寫新提示：舊指令 UNCERTAIN → 新的一按�
   h.context.StateDelta.commands.deliver({ command: { commandId: a, charId: CHAR, action: 'start_farm', status: 'REJECTED', reasonCode: 'STORAGE_FULL' } });
   await assert.doesNotReject(waitingA, '過期的結果不丟出拒絕（呼叫者會把它寫上提示）');
   assert.equal(h.notice(), '遊戲伺服器已確認掛機指令', '舊指令的結果不覆寫新的一按');
+});
+
+test('舊指令的等待期限到了：「結果確認中」不覆寫新的一按的提示（期限是測試手動觸發的假計時器）', async () => {
+  const due = [];
+  const g = page({}, { setTimeout: (fn) => { due.push(fn); return due.length; }, clearTimeout: () => {} });
+  const a = '00000000-0000-4000-8000-000000000031', b = '00000000-0000-4000-8000-000000000032';
+  const step = { isCurrent: () => true, applyController() {}, sync: () => {}, query: g.query };
+  void g.context.StateDelta.settleAutomationCommand({ commandId: a, charId: CHAR }, step);
+  await new Promise((r) => setImmediate(r));
+  assert.ok(due.length >= 1, '前置：舊指令有一個等待期限');
+  g.context.StateDelta.commands.deliver({ command: { commandId: b, charId: CHAR, action: 'start_farm', status: 'CONFIRMED' } });
+  await g.context.StateDelta.settleAutomationCommand({ commandId: b, charId: CHAR }, step);
+  for (const fire of due.splice(0)) fire();
+  for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(g.notice(), '遊戲伺服器已確認掛機指令', '舊指令的期限不得把新的一按的提示改成結果確認中');
 });
 
 test('UNCERTAIN 之後才到的「結果未定（已結案）」不是拒絕：顯示一次，但不留住', async () => {

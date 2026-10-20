@@ -251,7 +251,8 @@ for (const status of ['REJECTED', 'FAILED', 'CANCELLED']) {
   test(`M3 保留 pending 入口：pending 的指令已 ${status} → 先釋放（含自己的 durable）再往下走，不回 WORLD_MAP_BUSY`, async () => {
     const h = preserveRig({ status });
     try {
-      const result = await h.enter();
+      const result = await h.enter().catch((error) => error);
+      assert.ok(!(result instanceof Error), `被拒的那趟不是進行中的工作，不得回 ${result?.message}`);
       assert.equal(result?.prepared, true, '被拒的那趟不是進行中的工作');
       assert.equal(result.pendingAtPrepare, 0);
       assert.equal(result.markerAtPrepare, null, '被拒那趟的 durable 意圖在讀 durable 之前就清掉');

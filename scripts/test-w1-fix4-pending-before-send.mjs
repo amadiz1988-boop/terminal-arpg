@@ -103,7 +103,7 @@ const row = (commandId, status, extra = {}) => ({ commandId, charId: CHAR, actio
 // ---------- F1：建立者自己的守門還在時就拿到終態，不留下阻塞 ----------
 // 真的呼叫路徑：queueServerAgentRelocation（加守門）→ queueServerAgentRelocationPrepared（送出 stop_farm）→ 受理回應已是 REJECTED。
 const relocationBody = between('async function releaseSettledTownPending(', '\n// ---------------------------------------------------------------------------');
-function relocationFixture({ status = 'REJECTED' } = {}) {
+function relocationFixture({ status = 'REJECTED', agentMode = 'AUTO_FARM', plan = null } = {}) {
   const pendingRelocations = new Map(), relocationRequests = new Guard();
   const state = { marker: null, queued: [], status };
   const files = new Map();
@@ -114,7 +114,7 @@ function relocationFixture({ status = 'REJECTED' } = {}) {
     farmMapEligibility: () => ({ map: { name: 'Field' }, farmable: true, farmSelectionAvailable: true }),
     readServerAgentReadModel: async () => ({ inventory: [] }), readCharacterSavePoint: async () => ({ map: 'prontera' }),
     serverAgentWarpGraph: async () => ({}), readGrindTarget: async () => ({ mapId: 'other', source: 'PLAYER_OVERRIDE' }),
-    planFarmMapChange: () => ({ mode: 'DIRECT', policy: 'DIRECT', reason: 'direct',
+    planFarmMapChange: () => plan ?? ({ mode: 'DIRECT', policy: 'DIRECT', reason: 'direct',
       steps: [{ kind: 'START' }, { kind: 'DIRECT_TO_TARGET', route: [{ map: 'prontera' }, { map: 'prt_fild08' }] }] }),
     readFile: async (target) => files.get(target), writeJsonAtomic: async (target, value) => { files.set(target, JSON.stringify(value)); },
     writeFile: async (target, value) => { files.set(target, value); }, rename: async (from, to) => { files.set(to, files.get(from)); files.delete(from); },
@@ -137,7 +137,7 @@ function relocationFixture({ status = 'REJECTED' } = {}) {
     readPersistedRelocation: async () => state.marker, clearPersistedRelocation: async () => { state.marker = null; } });
   const select = vm.runInNewContext(`${relocationBody}\nqueueServerAgentRelocation`, context);
   return { pendingRelocations, relocationRequests, state,
-    press: () => select({ accountId: 1, characterId: CHAR }, { liveStatus: { fresh: true, map: 'prontera' }, agentMode: 'AUTO_FARM', revision: 7 }, 'prt_fild08') };
+    press: () => select({ accountId: 1, characterId: CHAR }, { liveStatus: { fresh: true, map: 'prontera' }, agentMode, revision: 7 }, 'prt_fild08') };
 }
 
 test('F1 install 時不會留下阻塞：建立者自己的守門還在、受理回應已是 REJECTED → pending 與自己的 durable 都清，下一按不被擋', async () => {
@@ -159,6 +159,14 @@ test('F1 送出前登記：寫入指令列的當下 pending 已存在，並帶�
   await h.press();
   assert.ok(h.state.atSend?.commandId, '送出指令的當下 pending 已經存在');
   assert.equal(h.state.atSend.commandId, h.state.queued[0].commandId, 'pending 的 commandId 就是送出的那個 commandId');
+});
+
+test('F1 已在目的地、待機中：起手的 start_farm 與 pending 用同一個送出前定好的 commandId', async () => {
+  const h = relocationFixture({ status: 'ACCEPTED', agentMode: 'PERSISTENT_IDLE', plan: { mode: 'ALREADY_AT_DESTINATION', policy: 'DIRECT', reason: 'already_here' } });
+  await h.press();
+  assert.equal(h.state.queued[0]?.action, 'start_farm');
+  assert.equal(h.state.atSend?.commandId, h.state.queued[0].commandId, '送出當下的 pending 帶這個 start_farm 的 id');
+  assert.equal(h.pendingRelocations.get(CHAR)?.stage, 'WAIT_FARM');
 });
 
 test('F1 守門屬於較新的請求（不是建立者自己的）：清理照舊不刪 durable', async () => {
@@ -275,4 +283,71 @@ test('接線：受理守門是 request token；在守門下建立的 pending 都
     assert.equal([...body.matchAll(/relocationRequests\.add\(/g)].length, 0);
     for (const call of sendCalls(body)) assert.match(call, /,\s*request\)$/, `${start}：send 帶建立者 token：${call.slice(0, 100)}`);
   }
+});
+
+// ---------- 真實呼叫路徑：queuePlayerWorldMapTeleport（彩虹橋／世界地圖）----------
+const { teleportStepCommandId } = await imp('persistent-agent/teleport-request-dedupe.mjs');
+const worldMapSource = between('async function queuePlayerWorldMapTeleport(', '\n// G8L-211 W-RELOC: a town / World Tree teleport pending');
+const selectionRefusalSource = between('function worldMapSelectionRefusal(', '\n// W2 fix17 (review15 B1, layer 1)');
+function worldMapFixture({ status = 'ACCEPTED', mode = 'PERSISTENT_IDLE' } = {}) {
+  const pendingRelocations = new Map(), relocationRequests = new Guard();
+  const state = { marker: null, sent: [], atSend: [], status };
+  const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true, landing: { x: 1, y: 2 }, name: 'f' };
+  const pendingRelease = createPendingRelease({ pendingRelocations, relocationRequests,
+    readPersistedRelocation: async () => state.marker, clearPersistedRelocation: async () => { state.marker = null; } });
+  const context = {
+    HttpError, String, Number, Date, teleportStepCommandId, randomUUID, pendingRelocations, relocationRequests, pendingRelease,
+    farmOperations: { owns: () => true, replaceCurrent() {}, activation: () => null },
+    releaseSettledTownPending: async () => {},
+    playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
+    nativeSupplyPolicyCommandEnabled: false,
+    playerWorldMapAvailability: async () => ({ maps: [{ map: 'prt_fild08', buttonState: 'AVAILABLE', cost: 100, cooldownSeconds: 60 }], towns: [] }),
+    worldMapSelectionRefusal: vm.runInNewContext(`${selectionRefusalSource}\nworldMapSelectionRefusal`, { HttpError }),
+    FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'p' }, mapRoutingIndex: { maps: {} },
+    farmSelectionActivation: async () => ({ commandId: randomUUID(), rules: { targetMap: 'prt_fild08' } }),
+    writePersistedRelocation: async (_account, targetMap, kind, extra = {}) => { state.marker = { characterId: CHAR, targetMap, kind, ...extra }; },
+    clearPersistedRelocation: async () => { state.marker = null; },
+    queueOwnershipCommand: async (_account, charId, body) => {
+      state.atSend.push(pendingRelocations.get(charId) ?? null);
+      const command = { commandId: String(body.commandId ?? randomUUID()).toLowerCase(), charId, action: body.action, status: state.status,
+        ...(state.status === 'REJECTED' ? { reasonCode: 'WORLD_MAP_TELEPORT_COOLDOWN' } : {}) };
+      state.sent.push(command); return command;
+    },
+  };
+  const teleport = vm.runInNewContext(`${worldMapSource}\nqueuePlayerWorldMapTeleport`, context);
+  return { pendingRelocations, relocationRequests, state,
+    press: (requestId) => teleport({ accountId: 1, characterId: CHAR }, { liveStatus: { fresh: true, map: 'prontera' }, agentMode: mode, revision: 5 },
+      'prt_fild08', 'farm', { requestId }) };
+}
+
+test('世界地圖 install 時不留阻塞：建立者自己的守門還在、受理回應已是 REJECTED → pending 與自己的 durable 都清，下一按照常送出', async () => {
+  const h = worldMapFixture({ status: 'REJECTED' });
+  await h.press(ID(41));
+  assert.equal(h.state.sent.length, 1);
+  assert.equal(h.pendingRelocations.size, 0, '被拒的傳送不留 pending');
+  assert.equal(h.state.marker, null, '自己那筆 durable 意圖也清掉（不能被自己的受理守門擋住）');
+  h.state.status = 'ACCEPTED';
+  await h.press(ID(42));
+  assert.equal(h.state.sent.length, 2, '下一按照常送出，不回 farm_relocation_in_progress');
+  assert.notEqual(h.state.marker, null);
+});
+
+test('世界地圖送出前登記：pending 在送出當下已存在，id 與送出的相同（傳送＝請求 id 小寫；掛機中先停＝switch-stop id）', async () => {
+  const idle = worldMapFixture({ mode: 'PERSISTENT_IDLE' });
+  const lower = 'abcdef00-0000-4000-8000-0000000000ab';
+  await idle.press(lower.toUpperCase());
+  assert.equal(idle.state.sent[0].action, 'world_map_teleport');
+  assert.equal(idle.state.sent[0].commandId, lower);
+  assert.equal(idle.state.atSend[0]?.commandId, lower, '送出當下的 pending 帶同一個（小寫）commandId');
+  const farming = worldMapFixture({ mode: 'AUTO_FARM' });
+  await farming.press(ID(44));
+  const stopId = teleportStepCommandId(ID(44), 'switch-stop');
+  assert.equal(farming.state.sent[0].action, 'stop_farm');
+  assert.equal(farming.state.sent[0].commandId, stopId, '先停用 switch-stop 的 id，不與傳送共用');
+  assert.equal(farming.state.atSend[0]?.commandId, stopId);
+  assert.equal(farming.pendingRelocations.get(CHAR)?.stage, 'WAIT_WORLD_MAP_IDLE');
+  const plain = worldMapFixture();
+  await plain.press(null);
+  assert.ok(plain.state.sent[0].commandId, '沒有請求 id：照舊用隨機 id');
+  assert.equal(plain.state.atSend[0]?.commandId, plain.state.sent[0].commandId);
 });
