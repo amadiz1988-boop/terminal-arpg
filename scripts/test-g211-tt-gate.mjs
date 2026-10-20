@@ -208,6 +208,57 @@ test('GATE_LOG_WRITE: Q5 observation preserves only existing actions on a regist
   assert.equal(db.queries.length, 1);
 });
 
+const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+function extractProductionHelper(name, end, context) {
+  const start = dashboardSource.indexOf('async function ' + name + '(');
+  const finish = dashboardSource.indexOf(end, start);
+  assert.ok(start >= 0 && finish > start);
+  return vm.runInNewContext(dashboardSource.slice(start, finish) + '\n' + name, context);
+}
+for (const action of ['next', 'close']) test('GATE_FANOUT: real first-job ' + action, async () => {
+  const db = sqlRig();
+  const handler = extractProductionHelper('queueServerAgentJobChange', '// Project onboarding forward transition.', {
+    firstJobContent: { academy: {} }, readAgentStateRow: async () => ({ revision: 1 }),
+    queueOwnershipCommand: async (_account, _id, body) => {
+      await write(body.action, db);
+      return { commandId: row().commandId };
+    },
+  });
+  await run(gate(), 'POST', '/api/job-change', {}, () => handler({ characterId: 7 }, { action }));
+  assert.equal(db.queries.length, 1);
+});
+for (const path of ['/api/grind-target', '/api/automation', '/api/admin/characters/7/grind-target', '/api/admin/characters/7/agent/farm'])
+  for (const branch of ['teleport', 'supply', 'arrived']) test('GATE_FANOUT: real farm ' + branch + ' via ' + path, async () => {
+    const db = sqlRig();
+    const handler = extractProductionHelper('queuePlayerWorldMapTeleport', '// G8L-211 W-RELOC:', {
+      farmOperations: { owns: () => true, activation: () => null }, teleportStepCommandId: () => row().commandId,
+      releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
+      playerWorldMapProjection: { farmRows: new Map([['target', { kind: 'farm', farmSelectionAvailable: true, landing: { x: 1, y: 1 } }]]) },
+      nativeSupplyPolicyCommandEnabled: branch === 'supply', ensureIdleFarmSupplyPolicy: async (_a, controller) => controller,
+      readFarmMapSupplyPreflight: async () => ({ allowed: false, reason: 'SUPPLY_REQUIRED' }),
+      nativeSupplyServicePlan: async () => ({}), loadNativeSupplyPolicy: async () => ({}), buildCanonicalFarmRules: async () => ({}),
+      playerWorldMapAvailability: async () => ({ maps: [{ map: 'target' }] }), worldMapSelectionRefusal: () => null,
+      farmSelectionActivation: async () => ({}), writePersistedRelocation: async () => {}, clearPersistedRelocation: async () => {},
+      writeJsonAtomic: async () => {}, join: () => '', instancesRoot: '', instanceId: () => '', observationConfigCache: new Map(),
+      coordinatorDeadlineMsForRouteSteps: () => 1,
+      queueArrivedFarmActivation: async () => { await write('start_farm', db); return { commandId: row().commandId }; },
+      FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER' }, mapRoutingIndex: {}, Date,
+      queueOwnershipCommand: async (_account, _id, body) => {
+        await write(body.action, db);
+        return { commandId: row().commandId };
+      },
+    });
+    await run(gate(), 'POST', path, { action: 'start' }, () => handler({ characterId: 7, accountId: 1 },
+      { agentMode: 'PERSISTENT_IDLE', revision: 1, liveStatus: { fresh: true, map: branch === 'arrived' ? 'target' : 'origin' } }, 'target'));
+    assert.equal(db.queries.length, 1);
+  });
+for (const action of ['unload', 'reload']) test('GATE_DELEGATED: existing fixture lifecycle ' + action, async () => {
+  let calls = 0;
+  const result = await run(gate(), 'POST', '/api/admin/test-fixture/characters/7/' + action, {}, () => { calls++; return { status: 202 }; });
+  assert.equal(result.status, 202);
+  assert.equal(calls, 1);
+});
+
 test('GATE_WRITER_LEAK: production INSERT command text exists only in the authority writer', () => {
   const root = new URL('../ops/', import.meta.url), hits = [];
   function visit(dir) {
