@@ -5,10 +5,12 @@
 // (127.0.0.1:3308, own schema) - see the PR report; nothing here touches 3307 or any real file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defaultCanonicalConfig, defaultConfigRow, validateCanonicalConfig } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { canonicalConfigPath } from '../ops/ro-stack/dashboard/config-storage.mjs';
 
@@ -455,6 +457,82 @@ test('M1 CLI：--restore-enabled 只接受 --target=config，不與 --rollback �
   assert.equal(parseCli(['--target=config', '--instances-root=/x']).restoreEnabled, false);
   assert.throws(() => parseCli(['--target=db', '--host=h', '--port=1', '--database=d', '--user=u', '--restore-enabled']), /RESTORE_ENABLED_CONFIG_ONLY/);
   assert.throws(() => parseCli(['--target=config', '--instances-root=/x', '--restore-enabled', '--rollback=/b']), /RESTORE_ENABLED_NO_ROLLBACK/);
+});
+
+// ---- fix3 (review2 m-D): the CLI's own dispatch (main()), run as a real child process on a temp instances tree ---------------
+// runRestoreEnabled/runConfigMigration are tested directly above; this pins which one the CLI flag picks: on the day of a rollback,
+// `--restore-enabled --execute` that quietly ran the forward conversion would leave every file that needs the key untouched.
+// W1_CLI_SCRIPT: mutation runs point at an edited copy that sits next to the real script (its relative imports keep working).
+const cliPath = process.env.W1_CLI_SCRIPT ? resolve(process.env.W1_CLI_SCRIPT) : fileURLToPath(new URL('../ops/ro-stack/migrations/supply-switch-removal.mjs', import.meta.url));
+const cli = (...args) => spawnSync(process.execPath, ['--max-old-space-size=2048', cliPath, ...args], { encoding: 'utf8', timeout: 60_000 });
+const cliJson = (result) => { assert.equal(result.status, 0, result.stderr); return JSON.parse(result.stdout); };
+
+test('m-D CLI --restore-enabled：dry-run 0 寫入；execute 寫出 kind＝supply-switch-restore-enabled 的 manifest、補回 supply.enabled、冪等', async () => {
+  const fx = await w1SavedFixture();
+  try {
+    const before = await tree(fx.root);
+    const dry = cliJson(cli('--target=config', `--instances-root=${fx.root}`, '--restore-enabled'));
+    assert.equal(dry.mode, 'DRY_RUN');
+    assert.equal(dry.toConvert, 2, '只有「沒有 supply.enabled」的兩個檔');
+    assert.equal(dry.backupRoot, null);
+    assert.deepEqual(await tree(fx.root), before, 'dry-run 沒有任何檔案變動（也沒有備份資料夾）');
+
+    const backupRoot = join(fx.root, '_backup', 'cli-restore');
+    const exec = cliJson(cli('--target=config', `--instances-root=${fx.root}`, '--restore-enabled', '--execute', `--backup-root=${backupRoot}`));
+    assert.equal(exec.mode, 'EXECUTE');
+    assert.equal(exec.converted, 2);
+    const manifest = await readJson(join(backupRoot, 'manifest.json'));
+    assert.equal(manifest.kind, 'supply-switch-restore-enabled');
+    assert.equal(manifest.entries.length, 2);
+    for (const key of ['saved', 'created']) assert.equal((await readJson(fx.paths[key])).supply.enabled, true, key);
+    assert.equal((await readJson(fx.paths.stillOff)).supply.enabled, false, 'enabled:false 不被改成 true');
+    assert.equal((await readJson(fx.paths.stillOn)).revision, 7);
+
+    const afterOnce = await tree(fx.root);
+    const again = cliJson(cli('--target=config', `--instances-root=${fx.root}`, '--restore-enabled', '--execute', `--backup-root=${join(fx.root, '_backup', 'cli-second')}`));
+    assert.equal(again.toConvert, 0);
+    assert.deepEqual(await tree(fx.root), afterOnce, '第二次沒有任何變動');
+  } finally { await fx.cleanup(); }
+});
+
+test('m-D CLI：沒給 --restore-enabled 走正向轉換（manifest kind＝supply-switch-removal-config，不補 supply.enabled）；兩個旗標選的是不同的流程', async () => {
+  const fx = await w1SavedFixture();
+  try {
+    const backupRoot = join(fx.root, '_backup', 'cli-forward');
+    const exec = cliJson(cli('--target=config', `--instances-root=${fx.root}`, '--execute', `--backup-root=${backupRoot}`));
+    assert.equal(exec.mode, 'EXECUTE');
+    assert.equal((await readJson(join(backupRoot, 'manifest.json'))).kind, 'supply-switch-removal-config');
+    assert.equal(Object.hasOwn((await readJson(fx.paths.created)).supply, 'enabled'), false, '正向轉換不會補回 supply.enabled');
+  } finally { await fx.cleanup(); }
+});
+
+test('m-D CLI --restore-enabled：沒給 --backup-root 時預設備份資料夾名帶 restore-enabled；--rollback 可倒回（位元組相同）', async () => {
+  const fx = await w1SavedFixture();
+  try {
+    const originals = Object.fromEntries(await Promise.all(['saved', 'created'].map(async (key) => [key, await readFile(fx.paths[key])])));
+    cliJson(cli('--target=config', `--instances-root=${fx.root}`, '--restore-enabled', '--execute'));
+    const folders = (await readdir(join(fx.root, '_backup'))).filter((name) => name.startsWith('supply-switch-restore-enabled-'));
+    assert.equal(folders.length, 1, `預設備份資料夾：${folders}`);
+    const backupDir = join(fx.root, '_backup', folders[0]);
+    assert.equal((await readJson(join(backupDir, 'manifest.json'))).kind, 'supply-switch-restore-enabled');
+    const rollback = cliJson(cli('--target=config', `--instances-root=${fx.root}`, `--rollback=${backupDir}`, '--execute'));
+    assert.equal(rollback.restored, 2);
+    for (const key of ['saved', 'created']) assert.deepEqual(await readFile(fx.paths[key]), originals[key], `${key} 位元組相同`);
+  } finally { await fx.cleanup(); }
+});
+
+test('m-D CLI：--restore-enabled 與 --rollback 併用、或搭配 --target=db → 結束碼 2、輸出 JSON 錯誤、不改任何檔', async () => {
+  const fx = await w1SavedFixture();
+  try {
+    const before = await tree(fx.root);
+    const both = cli('--target=config', `--instances-root=${fx.root}`, '--restore-enabled', '--rollback=/nowhere', '--execute');
+    assert.equal(both.status, 2);
+    assert.equal(JSON.parse(both.stderr).error, 'RESTORE_ENABLED_NO_ROLLBACK');
+    const db = cli('--target=db', '--host=127.0.0.1', '--port=3308', '--database=x', '--user=u', '--restore-enabled');
+    assert.equal(db.status, 2);
+    assert.equal(JSON.parse(db.stderr).error, 'RESTORE_ENABLED_CONFIG_ONLY');
+    assert.deepEqual(await tree(fx.root), before);
+  } finally { await fx.cleanup(); }
 });
 
 test('m5 DB rollback：內容相同、revision 不同（Native 用同樣內容重寫過）→ MODIFIED_SINCE，不覆蓋', async () => {

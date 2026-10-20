@@ -3,7 +3,10 @@
 //   INVENTORY_FULL_NO_STORAGE        負重已滿，請整理背包或開啟自動存倉
 //   INVENTORY_FULL_NOTHING_STORABLE  負重已滿，請整理背包
 // 碼與文字釘自 Native：PR-N1 fix2 REPORT §3（note_goal_blocked 的兩句、test-supply-switch-removal.cpp:185-188）＋DECISIONS 2026-10-20
-// 「中控裁定：N1 fix2 待確認兩點」（NOTHING_STORABLE）。有 Native checkout 時 --native-root 再核對原始碼（沒有就略過）。
+// 「中控裁定：N1 fix2 待確認兩點」（NOTHING_STORABLE）。有 Native checkout 時再核對原始碼（沒有就略過）；要直接跑
+// `node scripts/test-w1-d7-reason-text.mjs --native-root <Native 根目錄>`，不能用 `node --test`（它會把參數當檔案）。
+// 比對前先解開 C++ u8 的 \uXXXX 逸出，三碼三句＋碼→句配對都核對；CI 預設另用真實逸出的原始碼節錄
+// （scripts/fixtures/native-note-goal-blocked-75af69f.cpp.txt）跑同一個比對器。
 // 變異測試用 W1_D7_DASH 指到被改過的 dashboard 目錄副本；工作樹不動。
 import assert from 'node:assert/strict';
 import test from 'node:test';
