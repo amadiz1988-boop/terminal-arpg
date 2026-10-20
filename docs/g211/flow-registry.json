@@ -935,7 +935,7 @@
   {"kind":"server-timer","file":"ops/ro-stack/state-sse.mjs","key":"state.timer = setTimeout(() => { state.timer = null; void this.runWakeRead(characterId); }, wait);","flow":"F004"},
   {"kind":"server-timer","file":"ops/ro-stack/state-sse.mjs","key":"this.heartbeatTimer = setInterval(() => {","flow":"F005"},
   {"kind":"server-timer","file":"ops/ro-stack/state-sse.mjs","key":"this.timer = setInterval(() => void this.tick(), this.changeCheckMs);","flow":"F004"},
-  {"kind":"server-timer","file":"ops/ro-stack/state-sse.mjs","key":"timer = setTimeout(() => reject(Object.assign(new Error('state_load_timeout'), { timeout: true })), this.loadTimeoutMs);","n":2,"flow":"F168"},
+  {"kind":"server-timer","file":"ops/ro-stack/state-load-context.mjs","key":"const timer = setTimeout(() => {","flow":"F168"},
   {"kind":"server-timer","file":"ops/ro-stack/state-sse.mjs","key":"viewer.trailing = setTimeout(() => {","flow":"F004"},
   {"kind":"server-timer","file":"ops/ro-stack/web-experience/production-telemetry.mjs","key":"const timer = setInterval(() => flush(false), Math.max(100, Number(flushIntervalMs) || 1000));","flow":"F025"},
   {"kind":"server-timer","file":"ops/ro-stack/dashboard/http-read.mjs","key":"alias::signal, timeoutMs = 12000, setTimer = setTimeout, clearTimer = clearTimeout,","flow":"F181"},
