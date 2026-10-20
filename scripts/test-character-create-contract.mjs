@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomInt } from 'node:crypto';
 import { newCharacterSql } from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync('ops/ro-stack/dashboard.mjs', 'utf8').replace(/\r\n/g, '\n');
 const start = source.indexOf('const renewalStartStatusPoints = 48;');
@@ -150,6 +151,8 @@ function releaseHarness({
     'sql', 'escapeSql', 'HttpError', 'Buffer', 'timingSafeEqual', 'webPasswordDigest',
     'readCharacterControllerStatus', 'SERVER_AGENT_OWNER', 'readAgentStateRow',
     'queueOwnershipCommand', 'waitForResetCommand', 'hasPasswordCredential',
+    // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+    'assertHandlerNativeWaitAllowed', 'withLegacyHandlerNativeWaitPermit',
     releaseBlock + '\nreturn releaseCharacter;',
   );
   const release = factory(
@@ -160,6 +163,7 @@ function releaseHarness({
     async (_account, _charId, command) => { commands.push(command); return { commandId: 'stop-1' }; },
     async () => { if (stopStatus === 'CONFIRMED' && idleAfterStop) mode = 'PERSISTENT_IDLE'; return { status: stopStatus }; },
     () => false,
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
   );
   return { release, writes, commands };
 }

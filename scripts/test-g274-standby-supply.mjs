@@ -11,6 +11,7 @@ import { createLiveStatusView, buildW1CommandPayload, withDashboardSupplyPhase }
 import { nativeFarmRunning } from '../ops/ro-stack/web-observation.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import '../ops/ro-stack/dashboard/supply-travel-guard.js';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 const { isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT } = globalThis.SupplyTravelGuard;
 
 if (process.argv.includes('--json')) {
@@ -95,7 +96,9 @@ function itemHarness({ itemId = 602, stopStatus = 'CONFIRMED', mode = 'AUTO_FARM
   let revision = 8;
   const item = { itemId, inventoryIndex: 3, inventoryGeneration: 44 };
   // G8L-211 P-ASYNC-Q: use_item asks queueOwnershipCommand for the push mirror revision.
+  // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
   const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION: Symbol('push-mirror.revision'),
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production',
     instanceId: () => 'test', currentCharacterLiveSnapshot: async () => ({
@@ -151,7 +154,8 @@ function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub', ca
     farmTarget: { targetMap: 'prt_fild08' }, actions: { startFarm: true },
     liveStatus: { fresh: true, map, revision: configured && clock >= delay ? 9 : 8 } });
   const row = { kind: 'farm', farmSelectionAvailable: true, map: 'prt_fild08' };
-  const context = vm.createContext({ HttpError, Number, Object, Date: { now: () => clock },
+  // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+  const context = vm.createContext({ HttpError, Number, Object, Date: { now: () => clock }, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' },
     farmOperations,
     buildW1CommandPayload,

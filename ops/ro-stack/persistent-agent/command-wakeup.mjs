@@ -1,3 +1,4 @@
+import { assertHandlerNativeWaitAllowed } from './handler-native-wait-context.mjs';
 import { createSocket } from 'node:dgram';
 
 export function createCommandWakeNotifier(value = process.env.PERSISTENT_AGENT_WAKE_PORT) {
@@ -58,6 +59,7 @@ export function createCommandResultWakeReceiver(value = process.env.PERSISTENT_A
     close,
     // G8L-211: long-lived listener for the state stream; callback gets {characterId} (V2) or null (V1).
     listen(callback) {
+      assertHandlerNativeWaitAllowed('commandResultWake.listen');
       listeners.add(callback);
       return () => listeners.delete(callback);
     },
@@ -71,6 +73,7 @@ export function createCommandResultWakeReceiver(value = process.env.PERSISTENT_A
       listeners.add(wake);
       return {
         async wait(ms) {
+          assertHandlerNativeWaitAllowed('commandResultWake.wait');
           if (!pending) await new Promise(resolve => {
             resolveWait = resolve;
             timer = setTimeout(() => { resolveWait = undefined; resolve(); }, ms);

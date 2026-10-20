@@ -4,6 +4,7 @@ import { mkdtemp, readFile, writeFile, mkdir, rename, rm } from 'node:fs/promise
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runInNewContext } from 'node:vm';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { createAdminRescueTransport, createAdminRescueRoute, createRescueStorage } from '../../ops/ro-stack/dashboard/admin-rescue.mjs';
 import { kafraItemStorable } from '../../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { createAdminQuarantineRecoveryTransport } from '../../ops/ro-stack/dashboard/admin-quarantine-recovery.mjs';
@@ -294,6 +295,7 @@ describe('rescue files and missing player instance', () => {
     const end=source.indexOf('\nasync function queuePlayerWorldMapTeleport',start);
     let writes=0, cancellations=0;
     const select=runInNewContext(source.slice(start,end)+'\nqueueManualRainbowIntentOnce',{
+      assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
       manualRainbowAdmissions:new Map(),
       playerWorldMapProjection:{farmRows:new Map([['prt_fild08',{kind:'farm',farmSelectionAvailable:true}]] )},
       farmOperations:{cancel:async(_id:number,work:()=>Promise<unknown>)=>{cancellations++;return work();}},randomUUID,

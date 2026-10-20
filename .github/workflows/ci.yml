@@ -78,6 +78,18 @@ jobs:
         if: steps.classify.outputs.mode != 'docs'
         run: npm run test:g211-notify
 
+      - name: Handler Native-wait guard (G8L-211 F136, offline)
+        if: steps.classify.outputs.mode != 'docs'
+        # No new place may wait for Native inside a request (connection rule 2). The allowlist is compared with the
+        # base commit (pull request: its base; push to main: the previous head): it may only shrink. The guard's own
+        # test and the run without a base are part of test:g211-notify above.
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node --max-old-space-size=2048 scripts/check-no-handler-native-wait.mjs --base "$BASE_SHA"
+          node --max-old-space-size=2048 --test --test-concurrency=1 scripts/test-handler-native-wait-runtime.mjs scripts/test-handler-native-wait-release.mjs
+
       - name: Debug tool registry paths
         run: node scripts/check-debug-tool-evidence.mjs --registry-only --repository-paths-only
 

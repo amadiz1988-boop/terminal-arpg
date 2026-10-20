@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { worldMapTeleportDecision } from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
 import { teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const start = source.indexOf('async function queuePlayerWorldMapTeleport(');
@@ -14,6 +15,7 @@ function scenario(agentMode) {
   const calls = [];
   const pendingRelocations = new Map();
   const context = {
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // the real guard API (transparent outside an HTTP scope)
     farmOperations: createFarmOperationLifecycle(),
     teleportStepCommandId,
     farmSelectionActivation: async () => ({ commandId: 'same-map-command' }),

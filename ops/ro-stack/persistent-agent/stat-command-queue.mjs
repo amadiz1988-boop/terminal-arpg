@@ -1,7 +1,9 @@
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from './handler-native-wait-context.mjs';
 import { randomUUID } from 'node:crypto';
 import { commandOutcome } from '../dashboard/command-outcome.mjs';
 
 export async function waitForCommandResult({ getOwnershipCommand, resultWake, timeoutMs = 12000 }, account, charId, commandId) {
+  assertHandlerNativeWaitAllowed("waitForCommandResult");
   // Subscribe before reading: a result committed during that read must not be lost.
   // Hints only trigger an authorized read of this command; they never prove success.
   const subscription = resultWake?.subscribe(charId);
@@ -11,7 +13,7 @@ export async function waitForCommandResult({ getOwnershipCommand, resultWake, ti
     while (subscription && ['QUEUED', 'ACCEPTED'].includes(command.status)) {
       const remaining = deadline - performance.now();
       if (remaining <= 0) break;
-      const signaled = await subscription.wait(remaining);
+      const signaled = await withLegacyHandlerNativeWaitPermit("runtime-internal:waitForCommandResult->commandResultWake.wait", "", "commandResultWake.wait", () => subscription.wait(remaining));
       // Expiration preserves the last pending row. No timeout-driven DB reread.
       if (!signaled || performance.now() >= deadline) break;
       command = await getOwnershipCommand(account, charId, commandId);

@@ -17,6 +17,7 @@ import { createCommandReplay } from '../ops/ro-stack/command-replay.mjs';
 import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
 import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
 import { recordRolloutEvent } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 // What the production sql()/live-snapshot read record in the request context (W2 fix11 m2): a refusal made
 // after one of these may be the world answering because of an earlier copy; a refusal before them cannot.
 const noteWorldRead = () => intentModule.noteWorldRead?.();
@@ -513,6 +514,8 @@ for (const [path, kind] of [['/api/grind-target', 'farm'], ['/api/world-map-tele
     const body = { commandId: randomUUID(), mapId: 'g8l_hub' }; let captured;
     const run = runInNewContext(`(async () => { ${block} })`, {
       account, HttpError, body, url: { pathname: path }, request: { method: 'POST' }, response: {},
+      // the real guard API and the town refusal check (P-ASYNC-1): outside an HTTP scope they are transparent, and the character is not supplying
+      assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, refuseWhileSupplying: () => {},
       SERVER_AGENT_OWNER: 'SERVER_AGENT', requestBody: async () => body,
       readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
       queueManualRainbowIntent: async (_account, _map, _kind, options) => {

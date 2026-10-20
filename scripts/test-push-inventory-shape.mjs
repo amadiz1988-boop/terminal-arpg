@@ -11,6 +11,7 @@ import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs'
 import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const source = read('ops/ro-stack/dashboard.mjs');
@@ -58,6 +59,8 @@ class HttpError extends Error {
 // Server side: the real pushReadModel wiring line of dashboard.mjs over a relay mirror holding one frame.
 function dashboard(frame) {
   const context = vm.createContext({
+    // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     resolveItemAsset, localizedItemName: (_id, name) => name, createHash, HttpError, runtimeMode: 'production',
     instanceId: () => 'isolated-p-equip', createPushReadModel, activeRequestIntent, buildCommandView,
     // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).

@@ -69,9 +69,11 @@ import assert from 'node:assert/strict';
 // G8L-211 tp-reason-text review fix (rv-sync MAJOR-B1): the hunt Start/Stop buttons (farmTargetBlockedMessage) look up W2's plain table before the teleport table, and the World Map paths use the new teleportBlockedMessage (app.js only); previous identity: 9d803e2d93ca19c7e90e668bbed4704e695b62a9fd464eb32709a9e0e7d9d0f2.
 // G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity (merge main 4b041e27c): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
 // G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity (merge W-P0a 7152c2db3): cf570c71c895aa42e9f381ea7e3ce8598b8b9e039cda5c659a649dc95d77f7ee.
+// G8L-211 P-ASYNC-1 sync main #4 (2026-10-20): merged origin/main a91d7cba6 (W-P0a/P0b app.js) with the branch's supplyTravelRefused (button check via SupplyTravelGuard.refusedByPush); re-pinned to the merged app.js; previous identity (main): 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd.
 // G8L-211 P-ASYNC-Q (F040): a refused stat press (admission:'refused', the 429 rate cap included) always ends the press-and-hold repeat (app.js only); previous identity: b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
 // G8L-211 P-ASYNC-Q merge origin/main a91d7cba6 (R10 merge prep, 2026-10-20): re-pinned to the merged app.js (main W-P0a/P0b + P-ASYNC-Q stat refusal ends the hold); previous identities: 0773c1b1d4ec79b4806379a465345a1b908a854ed541dcd7075f28ac11b03c8c (P-ASYNC-Q), 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd (main).
-export const G95_APP_SHA256 = '67f8e8b318e2e2052ec7904f91eab506792bcbda4a0357809699d53c85e5ce31';
+// G8L-211 P-ASYNC-Q merge #276 P-ASYNC-1 + #292 G6 (6a05bd610; R10 merge prep, 2026-10-20): re-pinned to the merged app.js (P-ASYNC-1 supplyTravelRefused + P-ASYNC-Q stat refusal ends the hold); previous identities: 67f8e8b318e2e2052ec7904f91eab506792bcbda4a0357809699d53c85e5ce31 (P-ASYNC-Q merge main), b58565ecf5855bba63c75f240ec8013c097d3bb5022ddb5008bdcbd57527072a (P-ASYNC-1).
+export const G95_APP_SHA256 = 'a81f2be0ac68337e9d924f139d173bda46b3bf0671d86c424ce75400bd1c70e4';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
