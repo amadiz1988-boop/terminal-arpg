@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
+import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import {waitPastDeadline} from '../ops/ro-stack/dashboard/command-wait.mjs';
 import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
@@ -85,7 +86,8 @@ function fixture() {
   };
   let functions;
   functions = runInNewContext(`(function() { ${section('async function readOwnershipCommand(', '// P2I canonical job-commit transport.')}
-    return { queueOwnershipCommand, getOwnershipCommand }; })()`, { ...deps, AUCTION_ACTIONS, Object, JSON });
+    return { queueOwnershipCommand, getOwnershipCommand }; })()`, { ...deps, AUCTION_ACTIONS, Object, JSON, commandWriteGrant, enqueueCommand });
+  functions.queueOwnershipCommand = registeredQueue(functions.queueOwnershipCommand);
   return { ...functions, rows, wakes, get inserts() { return inserts; }, get admissions() { return admissions; },
     move(map, fresh = true) { live = { map, fresh }; }, closeNative() { nativeAvailable = false; } };
 }

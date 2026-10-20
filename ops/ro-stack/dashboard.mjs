@@ -1,6 +1,7 @@
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runWithHandlerNativeWaitContext } from './persistent-agent/handler-native-wait-context.mjs';
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
 import { ownershipActionsFrom } from './command-table.mjs';
+import { commandGate, commandWriteGrant } from './command-gate.mjs'; import { enqueueCommand } from './command-queue-writer.mjs';
 import { activeRequestIntent, noteWorldRead, noteWrite } from './command-request-intent.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
 import { createCommandReplay } from './command-replay.mjs';
@@ -4191,7 +4192,7 @@ async function ownershipCommandReadback(account, charId, command) {
 }
 
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
-  return `INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3)); SELECT ROW_COUNT();`;
+  return enqueueCommand(commandWriteGrant(action), { commandId, charId, action, payload, payloadHash, expectedRevision }, { sql: text => text, escapeSql, escapePayload: isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) });
 }
 // Trusted server callers resolve the audit revision from the accepted push mirror, not from SQL.
 const STATE_REVISION = Symbol('push-mirror.revision');
@@ -4590,8 +4591,7 @@ async function queueOwnershipCommand(
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
-  // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
-  const wasWatching = commandResultPush.has(charId, commandId);
+  const wasWatching = commandResultPush.has(charId, commandId); // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
   commandResultPush.register(charId, commandId, action);
   // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
   let affected;
@@ -10670,7 +10670,7 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/internal/state-sse-stats') {
       if (!loopbackRequest(request))
         return json(response, 404, { error: 'not_found' });
-      return json(response, 200, stateSseBroker.stats());
+      return json(response, 200, { ...stateSseBroker.stats(), commandGate: commandGate.stats() });
     }
     if (url.pathname === '/api/internal/health') {
       if (!loopbackRequest(request))
@@ -12557,7 +12557,7 @@ async function handleDashboardRequest(request, response) {
 
 const dashboardServer = createServer((request, response) =>
   runWithHandlerNativeWaitContext({ mode: 'production' }, () => runWithWebLatencyTrace(request, response, () =>
-    handleDashboardRequest(request, response),
+    commandGate.request(request, response, requestBody, json, () => handleDashboardRequest(request, response)),
   )),
 );
 let dashboardShuttingDown = false;

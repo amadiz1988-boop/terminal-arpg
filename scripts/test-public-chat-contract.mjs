@@ -1,3 +1,4 @@
+import { commandWriteGrant, enqueueCommand, withRegisteredCommand } from './fixtures/command-gate-runtime.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
@@ -447,19 +448,19 @@ await check('social_public_insert_sql_escapes_hostile_payload', async () => {
   // social_party / G8L-241 social_whisper / G8L-239 social_global) payloads must pass through escapeSql (a marking double),
   // other plain actions must not.
   const marks = (v) => 'ESC<' + v + '>';
-  const build = new Function('escapeSql', 'isKafraAction', 'isGachaAction', 'AUCTION_ACTIONS', 'CHAT_ACTIONS', 'EMOTION_ACTIONS',
-    fn('buildAgentCommandInsertSql', false) + '\nreturn buildAgentCommandInsertSql;')(marks, () => false, () => false, {}, CHAT_ACTIONS, EMOTION_ACTIONS);
+  const build = new Function('escapeSql', 'isKafraAction', 'isGachaAction', 'AUCTION_ACTIONS', 'CHAT_ACTIONS', 'EMOTION_ACTIONS', 'commandWriteGrant', 'enqueueCommand',
+    fn('buildAgentCommandInsertSql', false) + '\nreturn buildAgentCommandInsertSql;')(marks, () => false, () => false, {}, CHAT_ACTIONS, EMOTION_ACTIONS, commandWriteGrant, enqueueCommand);
   const env = baseEnv(), r = routes(env);
   await r.submitPublicChat(account, { action: 'chat', message: "x' OR 1=1 -- \\" });
   const payload = JSON.stringify(env.queued[0][3]);
-  const insert = build(id(9), 150105, 'social_public', payload, 'h'.repeat(64), 41);
+  const insert = await withRegisteredCommand('social_public', () => build(id(9), 150105, 'social_public', payload, 'h'.repeat(64), 41));
   assert.equal(insert.includes(",'social_public','" + marks(payload) + "','"), true);
   assert.equal(insert.includes(",'social_public','" + payload + "','"), false);
-  assert.equal(build(id(9), 150105, 'social_party', payload, 'h'.repeat(64), 41).includes(",'social_party','" + marks(payload) + "','"), true);
-  assert.equal(build(id(9), 150105, 'social_whisper', payload, 'h'.repeat(64), 41).includes(",'social_whisper','" + marks(payload) + "','"), true);
-  assert.equal(build(id(9), 150105, 'social_global', payload, 'h'.repeat(64), 41).includes(",'social_global','" + marks(payload) + "','"), true);
-  assert.equal(build(id(9), 1, 'start_farm', '{}', 'h', 1).includes(",'start_farm','{}','"), true);
-  assert.equal(build(id(9), 150105, 'social_emotion', '{"emotionId":3}', 'h', 41).includes(",'social_emotion','" + marks('{"emotionId":3}') + "','"), true);
+  assert.equal((await withRegisteredCommand('social_party', () => build(id(9), 150105, 'social_party', payload, 'h'.repeat(64), 41))).includes(",'social_party','" + marks(payload) + "','"), true);
+  assert.equal((await withRegisteredCommand('social_whisper', () => build(id(9), 150105, 'social_whisper', payload, 'h'.repeat(64), 41))).includes(",'social_whisper','" + marks(payload) + "','"), true);
+  assert.equal((await withRegisteredCommand('social_global', () => build(id(9), 150105, 'social_global', payload, 'h'.repeat(64), 41))).includes(",'social_global','" + marks(payload) + "','"), true);
+  assert.equal((await withRegisteredCommand('start_farm', () => build(id(9), 1, 'start_farm', '{}', 'h', 1))).includes(",'start_farm','{}','"), true);
+  assert.equal((await withRegisteredCommand('social_emotion', () => build(id(9), 150105, 'social_emotion', '{"emotionId":3}', 'h', 41))).includes(",'social_emotion','" + marks('{"emotionId":3}') + "','"), true);
 });
 const queueGuard = (over = {}) => {
   const deps = { serviceEntryAdmission: {}, farmOperations: { assertCurrent() {} }, HttpError, runtimeMode: 'production',

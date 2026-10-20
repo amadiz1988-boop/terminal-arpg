@@ -15,6 +15,7 @@ import { createAdminRescueRoute } from '../ops/ro-stack/dashboard/admin-rescue.m
 import { awaitLiveRevision } from '../ops/ro-stack/persistent-agent/await-live-revision.mjs';
 import { createCommandResultWakeReceiver } from '../ops/ro-stack/persistent-agent/command-wakeup.mjs';
 import { TcpHubTransport, PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
+import { createCommandGate } from '../ops/ro-stack/command-gate.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const MODULE = new URL('../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs', import.meta.url);
@@ -525,11 +526,15 @@ test('real dashboard HTTP callback marks its work even with latency tracing disa
     runWithHandlerNativeWaitContext: (_options, callback) => run(callback),
     createServer(callback) { handler = callback; return {}; },
     runWithWebLatencyTrace: (_request, _response, callback) => callback(),
+    commandGate: createCommandGate({ mode: 'enforce' }),
+    requestBody: async () => assert.fail('GET must not read a command body'),
+    json: () => assert.fail('registered GET must reach the real handler'),
     handleDashboardRequest: commandWait(),
   };
+  assert.equal(typeof bindings.commandGate?.request, 'function', 'HTTP fixture runs the command front door, not a bypass');
   vm.compileFunction(declaration.getText(ast), Object.keys(bindings))(...Object.values(bindings));
   assert.equal(typeof handler, 'function');
-  await expectViolation(() => handler({ method: 'GET', url: '/api/fixture' }, {}));
+  await expectViolation(() => handler({ method: 'GET', url: '/api/health' }, {}));
 });
 
 test('second real HTTP root is marked; no TCP connect callback is made a new HTTP root', async () => {

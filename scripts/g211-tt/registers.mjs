@@ -43,41 +43,7 @@ export const WEB_ONLY_UNCERTAIN = Object.freeze(['MANUAL_TRAVEL_RESULT_UNKNOWN']
 // "METHOD path", "METHOD regex:<source>" or "METHOD prefix:<path>". `queues: true` is MEASURED (the code behind the route reaches the Native
 // command queue): such an entry is a debt - a command route nobody has given a row - so it carries an owner pack and a deadline and follows
 // the ratchet (never new, deadline only earlier). A route that does not reach the queue needs only a reason.
-const route = (key, why, extra = {}) => Object.freeze({ key, why, ...extra });
-const DEBT = { queues: true, owner: 'W-GATE', until: '2026-11-06' }; // the row appears when the gate does (a G reason): W-GATE due 11-06
-export const NOT_COMMAND_ROUTES = Object.freeze([
-  route('POST /api/admin/support-sessions', 'admin surface: opens a support session; changes no game state'),
-  route(String.raw`POST regex:^\/api\/admin\/support-sessions\/([0-9a-f-]{36})\/revoke$`, 'admin surface: ends a support session'),
-  route('POST /api/support-session/revoke', 'the support holder ends their own session; changes no game state'),
-  route('POST /api/account', 'web login / registration (serializedLoginOrRegister); an account, not a character command'),
-  route(String.raw`POST regex:^\/api\/admin\/characters\/(\d{1,10})\/meta$`, 'admin surface: character metadata edit; not a player command'),
-  route(String.raw`POST regex:^\/api\/admin\/server\/(status|start|stop|restart)$`, 'admin surface: stack control (status is read inside, start/stop/restart act on the stack); not a player command', { members: ['/api/admin/server/status', '/api/admin/server/start', '/api/admin/server/stop', '/api/admin/server/restart'] }),
-  route('POST prefix:/api/auction/', 'auction watch list and mail meta/text (auctionService); auction trades are the service_auction_* rows of the generic ownership route', { members: ['/api/auction/watch', '/api/auction/mail/meta', '/api/auction/mail/text'] }),
-  route(String.raw`POST regex:^\/api\/ro\/agents\/(\d+)\/persistent-life\/latest\/seen$`, 'marks the latest life summary as seen (one UPDATE on a web table); no Native command'),
-  route('POST /api/web-experience/telemetry', 'client telemetry; changes no game state'),
-  route('POST /api/web-presence', 'presence heartbeat; changes no game state'),
-  route('POST /api/preferences', 'display preferences; changes no game state'),
-  // fix3: the routes the first scan could not see (written without `request.method === 'POST'`, or without any method test = ANY, or DELETE).
-  route('DELETE /api/account', 'logout: deletes the web session row and clears the cookie; ends a login, not a character command'),
-  route('ANY prefix:/api/admin/', 'admin gate guards (throttle, host check, recovery transport, support boundary): they refuse before dispatch; the admin routes behind them are listed one by one'),
-  route('ANY /api/probe', 'liveness probe: answers {ok:true}'),
-  route('ANY /api/health', 'public world health read (publicWorldHealth)'),
-  route('ANY /api/internal/probe', 'loopback-only probe: answers {ok:true}'),
-  route('ANY /api/internal/state-sse-stats', 'loopback-only read of the push broker statistics (stateSseBroker.stats())'),
-  route('ANY /api/internal/health', 'loopback-only service/runtime health read; the scan sees the quest dispatch bridge only because the health report calls its watchedAccountCount()', { reviewedSinks: ['questRuntimeDispatchBridge'] }),
-  route('ANY /api/admin/web-experience/summary', 'admin surface: web-experience telemetry snapshot (read)'),
-  route('ANY /api/admin/web-experience/observatory', 'admin surface: player web observatory snapshot (read)'),
-  route('ANY /api/admin/web-experience/health', 'admin surface: web-experience health snapshot (read)'),
-  route(String.raw`ANY regex:^\/api\/admin\/web-experience\/action\/([A-Za-z0-9._:-]{1,96})$`, 'admin surface: telemetry detail of one action (read)'),
-  route(String.raw`ANY regex:^\/api\/admin\/web-experience\/health\/([A-Za-z0-9._:-]{1,96})$`, 'admin surface: health detail of one action (read)'),
-  route('ANY /api/session', 'session view: account, Discord/Google link state, character entry (read; the write routes of the account are their own statements)'),
-  route('ANY /api/events', 'the SSE stream of the push broker (viewer subscription); no command'),
-  // measured debts (queues: true) - found by the route scan, not by the table. Owner/deadline are INFERENCE (the control confirms them).
-  route('POST /api/characters', 'creates the character; the same request bootstraps the SERVER_AGENT claim (claim_agent) and the first hunt through bootstrapServerAgentOwnership - no row yet (PLAN 3.1 note: server-built actions belong to the row whose entry creates them)', DEBT),
-  route(String.raw`POST regex:^\/api\/admin\/characters\/(\d{1,10})\/agent\/(autonomy|farm)$`, 'admin surface: claim / farm of one character through runAdminAgentAction, which reaches the Native command queue (claim_agent, farm) - written with `request.method !== \'POST\'` in the body, so the first scan never saw it (review R1); the admin surface needs its row or an explicit admin class: control decides', { ...DEBT, members: ['/api/admin/characters/:id/agent/autonomy', '/api/admin/characters/:id/agent/farm'] }),
-  route('ANY /api/state', 'GET state snapshot with no method test; the scan measures a path to the queue through the quest page runtime (advanceQuestPageRuntime -> reconcile) and the connection observation cache - a view that may write is rule 12 territory, not judged here; control decides', DEBT),
-  route('POST /api/social/voice','voice message upload: stores the file, then queues social_voice through the injected queueOwnershipCommand (voice-message-service.mjs:89); CONN-TRACKER F064 plans it into the command routes - no row yet', DEBT),
-]);
+export { NOT_COMMAND_ROUTES } from '../../ops/ro-stack/route-table.mjs';
 
 // Handler modules the request handler hands (url, request) to (fix3). Their own routes are NOT read by the route scan unless `scanned` names
 // a handler in route-scan.mjs HANDLERS: that part of the program is a known blind spot, so the NAMES are pinned - a new delegation is red until
