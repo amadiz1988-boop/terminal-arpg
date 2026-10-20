@@ -1,5 +1,6 @@
 // Player text for every service-entry terminal reasonCode (Native reject/fail and Web-side).
 // scripts/test-service-entry-messages.mjs fails when a reachable code has no entry here.
+import { STANDBY_REASON_TEXT } from './standby-reason-text.mjs';
 const RETRY = '請稍後再重試。';
 export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   // Native admission (process_service_enter / persistent_agent_state_start_service)
@@ -79,6 +80,9 @@ export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   // World Tree lock / supply interruption (world-tree-teleport-lock.mjs, user decision 12:05)
   WORLD_TREE_TELEPORT_BUSY: '另一個世界樹傳送正在進行，請等目前傳送結束後再重試。',
   SUPPLY_IN_PROGRESS: '伺服器尚未能中斷補給，請稍後再重試。',
+  // D7=D (Native owns the rule): over the weight line after the Hub services -> standby in the Hub; a press for a farm map is refused with the same reason.
+  // The sentences live once, in standby-reason-text.mjs (state-delta.js reads the same table); scripts/test-w1-standby-reason-text.mjs pins it to Native.
+  ...STANDBY_REASON_TEXT,
   // World Map teleport refusals (Native PR #70 and process_world_map_teleport); text drafts: G8L-211 tp-reason-text.
   // Wording follows tools/pa-command-contract/arrival-reasons.json (zh) and states only what Native guarantees.
   WORLD_MAP_TELEPORT_PREPARE_REFUSED: '傳送準備時角色狀態已改變，沒有傳送，也沒有扣費，請稍後再試。',

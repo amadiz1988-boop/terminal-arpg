@@ -6,6 +6,7 @@ import {
   defaultCanonicalConfig,
   migrateLegacyConfig,
 } from './config-schema.mjs';
+import { convertSupplySwitch } from './supply-switch-migration.mjs';
 
 const accountIdPattern = /^[0-9]+$/;
 const characterIdPattern = /^[0-9]+$/;
@@ -95,8 +96,11 @@ export async function loadCanonicalConfig({ instancesRoot, accountId, characterI
   const path = canonicalConfigPath(instancesRoot, accountId, characterId);
   const existing = await readJson(path);
   if (existing) {
-    assertCanonicalConfig(existing);
-    return { config: existing, migration: existing.migration ?? null, source: 'canonical', path };
+    // G8L-211: a file written before the supply switch was removed is handed out converted, in memory only (a read
+    // never writes; the one-off script and the player's next save write it). Removal: PR-W2, 2026-11-15.
+    const { config } = convertSupplySwitch(existing);
+    assertCanonicalConfig(config);
+    return { config, migration: config.migration ?? null, source: 'canonical', path };
   }
   const legacy = await readLegacy(instancesRoot, accountId);
   const hasLegacy = Boolean(legacy.configText.trim()) || Object.keys(legacy.supplyCycle).length > 0;

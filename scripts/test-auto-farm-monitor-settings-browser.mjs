@@ -35,7 +35,7 @@ const state = { account, character, derived: live, running: true,
   combatStream: { enabled: true, eligible: true },
   startedAt: Date.now() - 61000, endedAt: null, kills: 12, deaths: 0,
   baseExpGained: 1240, jobExpGained: 630, inventory: [], equipment: [],
-  world: { online: true, onlinePlayers: 1 }, supplyCycle: { enabled: true },
+  world: { online: true, onlinePlayers: 1 },
   grindTarget: { mapId: 'prt_fild08', name: '普隆德拉原野 08' },
   items: ['傑勒比結晶', '黏稠液體', '紅色藥草', '綠色藥草', '蘋果', '空瓶', '羽毛', '柔毛', '鐵礦石']
     .map((name, i) => ({ name, amount: i + 1 })) };

@@ -202,30 +202,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
         stateChecks: [{ expression: 'farmMapAvailabilityData.maps[0].farmSelectionAvailable', equals: true },
           { expression: 'farmMapAvailabilityLoadedAt > 0', equals: true }] });
     }
-    if (action.endpoint === '/api/supply-cycle') {
-      const interaction = inventory.actions.find(a => a.kind === 'interaction' && a.target === "$('#supplyForm')" && a.event === 'submit');
-      if (!interaction?.callbackSource) continue;
-      const settings = { enabled: true, returnWeight: 68, store: true, sell: true, buy: true, redPotionMin: 20, redPotionMax: 100, rules: [] };
-      const definition = { sourceHash: action.sourceHash, actionId: action.id, status: 'READY',
-        name: '補給設定送出及按鈕finally恢復', callbackSource: interaction.callbackSource,
-        declarations: [], authority: 'READBACK', authoritativeReadback: { supplyCycle: settings },
-        bindings: { supplyCycleSettings: null, supplyRuleSignature: 'old', noops: ['refresh'],
-          fixedReturns: { 'crypto.randomUUID': stateBindings().fixedReturns['crypto.randomUUID'] },
-          document: { querySelectorAll: () => [] }, selectors: {
-            '#saveSupply': { disabled: false }, '#supplyNotice': {}, '#supplyEnabled': { checked: true },
-            '#supplyWeight': { value: '68' }, '#supplyStore': { checked: true }, '#supplySell': { checked: true },
-            '#supplyBuy': { checked: true }, '#redPotionMin': { value: '20' }, '#redPotionMax': { value: '100' } } },
-        inputEvent: { preventDefault() {} },
-        expectedRequest: { url: '/api/supply-cycle', method: 'POST',
-          body: { ...settings, commandId: stateBindings().fixedReturns['crypto.randomUUID'] } },
-        expectedResponse: { supplyCycle: settings },
-        stateChecks: [{ expression: 'supplyCycleSettings', equals: settings },
-          { expression: "$('#saveSupply').disabled", equals: false },
-          { expression: 'supplyRuleSignature', equals: '' }],
-      };
-      definitions.push(definition, { ...definition, actionId: interaction.id, sourceHash: interaction.sourceHash,
-        name: '補給表單真實submit回呼' });
-    }
+    // G8L-211: the legacy supply form (POST /api/supply-cycle) is removed from the Player UI; no action to replay.
   }
   // Replay actual authoritative phase labels, including both outward and return legs.
   // This is client projection evidence, never a simulated Native supply success.
@@ -234,7 +211,7 @@ export function commonActionDefinitions(inventory, { mutation, stateBindings, st
     ['SUPPLY', 'mapRoute', '補給中'], ['SUPPLY', 'buyAuto', '補給中'],
     ['RETURN_TO_FARM', 'route', '返回練功地圖'], ['AUTO_FARM', null, '掛機循環待命'],
   ]) definitions.push(fullStateRequest(stateAction, `HP60補給往返投影 ${phase}/${stage ?? 'idle'}`, {
-    extra: { supplyCycle: { enabled: true }, derived: { ...stateAfter().derived,
+    extra: { supplyCycle: {}, derived: { ...stateAfter().derived,
       runtimePhase: phase, supplyCycle: { stage }, domainRevisions: { inventory: 11 } } },
     real: ['setSupplyCycle'], declarations: ['setSupplyCycle', 'supplyPhaseLabels', 'supplyStageLabels'], selectors: { '#supplyStage': {} },
     checks: [{ expression: "$('#supplyStage').textContent", equals: label }] }));
