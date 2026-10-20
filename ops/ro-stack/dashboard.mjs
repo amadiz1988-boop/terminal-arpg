@@ -4574,7 +4574,7 @@ async function queueOwnershipCommand(
   // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
   let inserted;
   try { inserted = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim() !== '0'; }
-  catch (error) { throw Object.assign(error, { admission: 'unknown' }); } // fix5 (R2): the row may be stored: keep observing its result
+  catch (error) { commandResultPush.unregister(charId, commandId); throw Object.assign(error, { admission: 'unknown' }); } // fix5 (R2): may be stored
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
   if (inserted) {
     stateSseBroker.expectWake(charId, commandId);

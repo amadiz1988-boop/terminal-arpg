@@ -129,13 +129,13 @@ test('R2 INSERT 成功後受理讀傳輸失敗（非 409）：結果未定，保
   assert.equal(map.size, 1);
 });
 
-test('R2 INSERT 本身失敗（不知道有沒有寫進去）：結果未定，保留 pending，也不撤掉結果推送的觀察', async () => {
+test('R2 INSERT 本身失敗（不知道有沒有寫進去）：結果未定，保留 pending（結果推送的觀察照既有契約撤掉，由 Native frame／下一按的讀取／停止結案）', async () => {
   const t = tail({ insert: async () => { throw new Error('mysql exited'); } }), map = new Map();
   const p = release(map);
   const error = await p.send(CHAR, { accountId: 1, charId: CHAR, commandId: ID(10) }, t.dispatch).catch((e) => e);
   assert.equal(error.admission, 'unknown');
   assert.equal(map.size, 1);
-  assert.equal(t.unregistered, 0, '可能已寫入的指令仍要能收到結果推送');
+  assert.equal(t.unregistered, 1, '既有契約（test-pa-command-wakeup）：INSERT 失敗不留觀察者');
 });
 
 test('R2 確定沒送出才撤回：寫入前被取消（圍欄）、同 UUID 別人的列（409）', async () => {
