@@ -514,6 +514,7 @@ test('real dashboard HTTP callback marks its work even with latency tracing disa
     runWithWebLatencyTrace: (_request, _response, callback) => callback(),
     handleDashboardRequest: commandWait(),
   };
+  assert.equal(typeof bindings.commandGate?.request, 'function', 'HTTP fixture runs the command front door, not a bypass');
   vm.compileFunction(declaration.getText(ast), Object.keys(bindings))(...Object.values(bindings));
   assert.equal(typeof handler, 'function');
   await expectViolation(() => handler({ method: 'GET', url: '/api/fixture' }, {}));

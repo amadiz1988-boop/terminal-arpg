@@ -13,6 +13,7 @@ import { GACHA_ACTIONS } from '../ops/ro-stack/gacha-transaction.mjs';
 const { createCommandGate, commandWriteGrant, serverCommandGrant, SERVER_SOURCES } = await import(process.env.G211_GATE_MODULE ?? '../ops/ro-stack/command-gate.mjs');
 const { enqueueCommand } = await import(process.env.G211_WRITER_MODULE ?? '../ops/ro-stack/command-queue-writer.mjs');
 import { NON_COMMAND_ROUTES } from '../ops/ro-stack/route-table.mjs';
+import { runWithHandlerNativeWaitContext, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const gate = () => createCommandGate({ mode: 'enforce' });
 const sample = path => path.replaceAll(':id', '123').replaceAll(':uuid', '123e4567-e89b-42d3-a456-000000000001').replaceAll(':key', 'test-key').replaceAll(':voice', 'voice-id');
@@ -142,6 +143,7 @@ test('GATE_ORDER: actual dashboard entry rejects before OAuth, account resolutio
     runWithWebLatencyTrace: (_request, _response, run) => run(),
     createServer: handler => ({ listen() {}, handler }),
     handleDashboardRequest: () => calls.push('handler') };
+  assert.equal(context.runWithHandlerNativeWaitContext, runWithHandlerNativeWaitContext, 'entry fixture uses the real Native wait scope');
   const server = vm.runInNewContext(source.slice(start, end) + '\ndashboardServer', context);
   const result = await server.handler({ url: '/api/not-registered', method: 'POST', headers: { host: 'fixture' } }, { once() {} });
   assert.deepEqual(JSON.parse(JSON.stringify(result)), { status: 404, body: { error: 'route_not_registered' } });
@@ -285,7 +287,7 @@ for (const action of ['next', 'close']) test('GATE_FANOUT: real first-job ' + ac
 for (const path of ['/api/grind-target', '/api/automation', '/api/admin/characters/7/grind-target', '/api/admin/characters/7/agent/farm'])
   for (const branch of ['teleport', 'supply', 'arrived']) test('GATE_FANOUT: real farm ' + branch + ' via ' + path, async () => {
     const db = sqlRig();
-    const handler = extractProductionHelper('queuePlayerWorldMapTeleport', '// G8L-211 W-RELOC:', {
+    const bindings = {
       farmOperations: { owns: () => true, activation: () => null }, teleportStepCommandId: () => row().commandId,
       releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
       playerWorldMapProjection: { farmRows: new Map([['target', { kind: 'farm', farmSelectionAvailable: true, landing: { x: 1, y: 1 } }]]) },
@@ -302,7 +304,10 @@ for (const path of ['/api/grind-target', '/api/automation', '/api/admin/characte
         await write(body.action, db);
         return { commandId: row().commandId };
       },
-    });
+    };
+    assert.equal(bindings.assertHandlerNativeWaitAllowed, assertHandlerNativeWaitAllowed, 'farm fixture uses the real wait assertion');
+    assert.equal(bindings.withLegacyHandlerNativeWaitPermit, withLegacyHandlerNativeWaitPermit, 'farm fixture uses real exact permits');
+    const handler = extractProductionHelper('queuePlayerWorldMapTeleport', '// G8L-211 W-RELOC:', bindings);
     await run(gate(), 'POST', path, { action: 'start' }, () => handler({ characterId: 7, accountId: 1 },
       { agentMode: 'PERSISTENT_IDLE', revision: 1, liveStatus: { fresh: true, map: branch === 'arrived' ? 'target' : 'origin' } }, 'target'));
     assert.equal(db.queries.length, 1);
