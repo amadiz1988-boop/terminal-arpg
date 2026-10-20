@@ -57,8 +57,9 @@ config.supply.itemRules.pop();
 config.supply.services.buy.rules[0].maxAmount = 0;
 assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
 
-// fix5 (N1 runtime D2, DECISIONS "中控裁定：N1 runtime 缺陷 D1／D2"): a 0% / disabled consumable row is still sent,
-// marked `disabled: true`, so Native can keep it out of storage and not buy it. Enabled rows keep their exact old shape.
+// fix5/fix6 (N1 runtime D2, N1 fix4 REPORT "給 W1 fix5"): a 0% / disabled consumable row is still sent, as a 0 row
+// `{itemId, minAmount:0, maxAmount:0}` with NO `disabled` key (Native rejects the whole policy on a `disabled` key), so
+// Native can keep it out of storage and not buy it. Enabled rows keep their exact old shape.
 {
   const withRows = (rows, withdrawRows = []) => {
     const next = defaultCanonicalConfig();
@@ -70,11 +71,11 @@ assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
   const mixed = nativeSupplyPolicy(withRows([['501', false, 10, 100], ['502', true, 5, 40], ['645', true, 0, 20]]));
   assert.deepEqual(mixed.buyRules, [
     { itemId: 501, minAmount: 10, maxAmount: 100 },
-    { itemId: 502, minAmount: 5, maxAmount: 40, disabled: true },
-    { itemId: 645, minAmount: 0, maxAmount: 20, disabled: true }], 'disabled rows are sent and marked; enabled rows have no disabled key');
-  assert.equal(Object.hasOwn(mixed.buyRules[0], 'disabled'), false);
+    { itemId: 502, minAmount: 0, maxAmount: 0 },
+    { itemId: 645, minAmount: 0, maxAmount: 0 }], 'disabled rows are sent as 0 rows; no row has a disabled key');
+  assert.equal(mixed.buyRules.some((row) => Object.hasOwn(row, 'disabled')), false);
   const allOff = nativeSupplyPolicy(withRows([['501', true, 10, 100]]));
-  assert.deepEqual(allOff.buyRules, [{ itemId: 501, minAmount: 10, maxAmount: 100, disabled: true }], 'the converted "all 0%" row is not dropped');
+  assert.deepEqual(allOff.buyRules, [{ itemId: 501, minAmount: 0, maxAmount: 0 }], 'the converted "all 0%" row is not dropped');
   // A disabled row never drives the combined healing threshold (it is not bought).
   assert.equal(nativeSupplyPolicy(withRows([['501', false, 10, 100], ['502', true, 90, 100]]), { healTotal: true }).healTotalBelow, 10);
   assert.equal(Object.hasOwn(nativeSupplyPolicy(withRows([['501', true, 10, 100]]), { healTotal: true }), 'healTotalBelow'), false);
@@ -87,9 +88,17 @@ assert.throws(() => nativeSupplyPolicy(config), /SUPPLY_POLICY_UNAVAILABLE/);
   weighted.supply.potionWeights = { version: 1, rules: [{ itemId: 501, weightPercent: 30 }, { itemId: 502, weightPercent: 0 }, { itemId: 645, weightPercent: 0 }] };
   const weightPolicy = nativeSupplyPolicy(weighted, { weightSupported: true });
   assert.deepEqual(weightPolicy.buyRules, [
-    { itemId: 501, minAmount: 10, maxAmount: 100 }, { itemId: 645, minAmount: 0, maxAmount: 20, disabled: true }]);
+    { itemId: 501, minAmount: 10, maxAmount: 100 }, { itemId: 645, minAmount: 0, maxAmount: 0 }]);
   assert.deepEqual(weightPolicy.withdrawRules, [
-    { itemId: 501, minAmount: 0, maxAmount: 30 }, { itemId: 502, minAmount: 0, maxAmount: 30, disabled: true }]);
+    { itemId: 501, minAmount: 0, maxAmount: 30 }, { itemId: 502, minAmount: 0, maxAmount: 0 }]);
+  // No row sent to Native, in any list, carries a disabled key (Native rejects the whole policy on one).
+  for (const policy of [mixed, allOff, weightPolicy])
+    for (const row of [...policy.buyRules, ...(policy.withdrawRules ?? [])])
+      assert.equal(Object.hasOwn(row, 'disabled'), false, JSON.stringify(row));
+  // A 0 row is always min 0 / max 0 (Native: max 0 pairs only with min 0), however large the saved disabled amounts were.
+  for (const row of [...weightPolicy.buyRules, ...weightPolicy.withdrawRules].filter((r) => r.itemId === 502 || r.itemId === 645))
+    assert.deepEqual([row.minAmount, row.maxAmount], [0, 0]);
+  assert.deepEqual(weightPolicy.potionWeights.rules.filter((r) => r.weightPercent === 0).map((r) => r.itemId), [502, 645], 'weight-mode 0% rows are still sent');
   // The service-level buy switch (storage-only players) is unchanged: buyEnabled false, rows still listed.
   const noBuy = withRows([['501', false, 10, 100]]);
   noBuy.supply.services.buy.enabled = false;

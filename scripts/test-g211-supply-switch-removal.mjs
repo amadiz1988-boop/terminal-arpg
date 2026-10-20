@@ -70,14 +70,16 @@ test('convertSupplySwitch：關閉 → 所有消耗品 0%（買／提領／重�
   assert.equal(after.supply.services.withdraw.enabled, true);
   assert.deepEqual(after.combat, before.combat);
   assert.deepEqual(validateCanonicalConfig(after), []);
-  // 投影到 Native（fix5／N1 D2）：停用的列照送並標 disabled，Native 據此保護不存倉、不買；列表與轉換前的消耗品一一對得上
+  // 投影到 Native（fix5／N1 D2）：停用的列照送成 0 列 {itemId,min:0,max:0}（不帶 disabled 鍵，帶了 Native 整包拒絕），Native 據此保護不存倉、不買；列表與轉換前的消耗品一一對得上
   const policy = nativeSupplyPolicy(after, { weightSupported: true });
   assert.deepEqual(policy.buyRules, [
-    { itemId: 501, minAmount: 10, maxAmount: 100, disabled: true }, { itemId: 502, minAmount: 5, maxAmount: 40, disabled: true },
-    { itemId: 645, minAmount: 0, maxAmount: 20, disabled: true }]);
-  assert.deepEqual(policy.withdrawRules, [{ itemId: 501, minAmount: 0, maxAmount: 30, disabled: true }]);
+    { itemId: 501, minAmount: 0, maxAmount: 0 }, { itemId: 502, minAmount: 0, maxAmount: 0 },
+    { itemId: 645, minAmount: 0, maxAmount: 0 }]);
+  assert.deepEqual(policy.withdrawRules, [{ itemId: 501, minAmount: 0, maxAmount: 0 }]);
+  for (const row of [...policy.buyRules, ...policy.withdrawRules])
+    assert.equal(Object.hasOwn(row, 'disabled'), false, '送往 Native 的列不得有 disabled 鍵：' + JSON.stringify(row));
   assert.deepEqual(policy.buyRules.map((row) => row.itemId), before.supply.services.buy.rules.map((row) => Number(row.item)),
-    '轉換前後送給 Native 的消耗品清單相同（只差 disabled 標記）');
+    '轉換前後送給 Native 的消耗品清單相同（數量一律 0）');
   // 補給頁看到的是 0%
   const view = viewFromConfig(after);
   assert.deepEqual(Object.values(view.supply.buy), [0, 0, 0, 0, 0, 0, 0]);
