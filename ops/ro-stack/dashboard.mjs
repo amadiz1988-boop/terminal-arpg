@@ -11578,7 +11578,7 @@ async function handleDashboardRequest(request, response) {
       if (!pushReadModel.snapshot(account))
         return json(response, 200, {partial: true, character: {charId: account.characterId}, pushPending: true, inventoryLoading: true});
       if (projectionOnly) {
-        const [session, rawSnapshot, world, supplyCycle, grindTarget] =
+        const [session, rawSnapshot, world, grindTarget] =
           await Promise.all([
             refreshLogProjection(id),
             currentCharacterLiveSnapshot(
@@ -11587,7 +11587,6 @@ async function handleDashboardRequest(request, response) {
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
             observation.world,
-            readSupplyCycle(account),
             readGrindTarget(account),
           ]);
         const rawDerived = withStatDomainSnapshot(
@@ -11660,7 +11659,6 @@ async function handleDashboardRequest(request, response) {
               equipment: liveEquipment(mergedInventory), inventory: mergedInventory,
             } : {inventoryLoading: true}),
             derived,
-            supplyCycle,
             grindTarget,
             world,
             interest,
@@ -11675,7 +11673,7 @@ async function handleDashboardRequest(request, response) {
           });
         }
       }
-      const [session, derived, world, supplyCycle, grindTarget] =
+      const [session, derived, world, grindTarget] =
           await Promise.all([
             refreshLogProjection(id),
             currentCharacterLiveSnapshot(
@@ -11684,7 +11682,6 @@ async function handleDashboardRequest(request, response) {
               OBSERVATION_POLICY.interests.NO_WEB.statusExportMs + 5_000,
             ),
             observation.world,
-            readSupplyCycle(account),
             readGrindTarget(account),
           ]);
       if (!derived) return json(response, 200, {partial: true, pushPending: true, inventoryLoading: true});
@@ -11860,7 +11857,6 @@ async function handleDashboardRequest(request, response) {
         eden,
         questJournal,
         persistentAgentRollout,
-        supplyCycle,
         grindTarget,
         grindHubTransition: derived?.grindHubTransition
           ? {
