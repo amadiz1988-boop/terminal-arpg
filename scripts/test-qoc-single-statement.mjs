@@ -4,6 +4,7 @@
 // collision) pays the one admission read of W2. The rollout gate is a shared cache. Equip/unequip, item, card, stat,
 // skill and dialog take the audit revision from the push mirror. Offline: the real dashboard.mjs source runs under
 // node:vm with the real W2 command-result-push against an in-memory command table; no Dashboard, DB or runtime.
+import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -118,6 +119,8 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
     notifyPersistentAgentCommand: () => { spies.wakes += 1; },
     rolloutGate: rollout, readPersistentAgentRollout: async (...args) => rollout.read(...args.slice(1)),
   };
+  assert.equal(context.commandWriteGrant, commandWriteGrant, 'QOC fixture uses the real request-bound grant');
+  assert.equal(context.enqueueCommand, enqueueCommand, 'QOC fixture uses the real authority writer');
   const api = runInNewContext([
     fn('ownershipCommandReadback'),
     between('function buildAgentCommandInsertSql(', '\n// P2I canonical job-commit'),

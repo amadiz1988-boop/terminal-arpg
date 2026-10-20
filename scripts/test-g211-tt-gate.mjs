@@ -274,13 +274,16 @@ function extractProductionHelper(name, end, context) {
 }
 for (const action of ['next', 'close']) test('GATE_FANOUT: real first-job ' + action, async () => {
   const db = sqlRig();
-  const handler = extractProductionHelper('queueServerAgentJobChange', '// Project onboarding forward transition.', {
+  const bindings = {
     firstJobContent: { academy: {} }, readAgentStateRow: async () => ({ revision: 1 }),
     queueOwnershipCommand: async (_account, _id, body) => {
       await write(body.action, db);
+      assert.equal(body.expectedRevision, bindings.STATE_REVISION, 'first-job uses the push mirror revision token');
       return { commandId: row().commandId };
     },
-  });
+  };
+  assert.equal(typeof bindings.STATE_REVISION, 'symbol', 'first-job fixture supplies the mirror revision token');
+  const handler = extractProductionHelper('queueServerAgentJobChange', '// Project onboarding forward transition.', bindings);
   await run(gate(), 'POST', '/api/job-change', {}, () => handler({ characterId: 7 }, { action }));
   assert.equal(db.queries.length, 1);
 });
