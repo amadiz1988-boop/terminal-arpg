@@ -103,7 +103,7 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
     conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict'), receiptActions: allowed, log: () => {} });
   const context = {
     HttpError, createHash, randomUUID, Number, String, JSON, Set, Map, Object, Symbol, structuredClone,
-    stateSseBroker: broker, commandResultPush: push, activeRequestIntent, buildCommandView,
+    stateSseBroker: broker, commandResultPush: push, activeRequestIntent, buildCommandView, commandWriteGrant, enqueueCommand,
     farmOperations: { assertCurrent() {}, recordActivation() {} }, AUCTION_ACTIONS: {}, CHAT_ACTIONS, VOICE_ACTION, EMOTION_ACTIONS,
     ownershipActions: new Set(['service_storage_deposit', 'equip_item', 'unequip_item', 'use_item', 'allocate_stat_point', 'world_map_teleport', 'service_job_change', ...gated, ...receiptActions]),
     rolloutGatedActions: new Set(['world_map_teleport', ...gated]), runtimeMode: 'production', nativeSupplyPolicyCommandEnabled: false,
@@ -126,6 +126,9 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
     between('function buildAgentCommandInsertSql(', '\n// P2I canonical job-commit'),
     '({queueOwnershipCommand, STATE_REVISION: typeof STATE_REVISION === "undefined" ? undefined : STATE_REVISION})',
   ].join('\n'), context);
+  const rawQueue = api.queueOwnershipCommand;
+  api.queueOwnershipCommand = registeredQueue(rawQueue);
+  assert.notEqual(api.queueOwnershipCommand, rawQueue, 'QOC fixture enters the registered command scope');
   // Run as an HTTP command route does: inside the request intent (W2 payload hash = the HTTP body).
   const accept = (account, body, resolved, httpBody = { ...resolved, commandId: body.commandId, action: body.action }, { resend = false } = {}) =>
     withRequestIntent(requestIntent(account, httpBody, '/api/item-action', { resend }), () => api.queueOwnershipCommand(account, 7, body, resolved));

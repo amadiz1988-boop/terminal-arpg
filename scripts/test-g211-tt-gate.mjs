@@ -275,7 +275,8 @@ function extractProductionHelper(name, end, context) {
 for (const action of ['next', 'close']) test('GATE_FANOUT: real first-job ' + action, async () => {
   const db = sqlRig();
   const bindings = {
-    firstJobContent: { academy: {} }, readAgentStateRow: async () => ({ revision: 1 }),
+    STATE_REVISION: Symbol('push-mirror.revision'),
+    firstJobContent: { academy: {} }, readAgentStateRow: async () => assert.fail('first-job acceptance must not read state'),
     queueOwnershipCommand: async (_account, _id, body) => {
       await write(body.action, db);
       assert.equal(body.expectedRevision, bindings.STATE_REVISION, 'first-job uses the push mirror revision token');
