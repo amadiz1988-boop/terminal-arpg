@@ -64,7 +64,7 @@ export function commandWriteGrant(action) {
 }
 export function assertCommandGrant(grant, action, sourceId) {
   const data = grant && grants.get(grant);
-  if (!data || data.action !== action || sourceId && grant.sourceId !== sourceId ||
+  if (!data || data.action !== action || sourceId && grant.sourceId !== sourceId || !data.scope && context.getStore() ||
       data.scope && (!data.scope.active || context.getStore() !== data.scope)) return refuse(action, grant?.rowId ?? grant?.sourceId);
 }
 

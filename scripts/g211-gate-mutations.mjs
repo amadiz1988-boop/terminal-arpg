@@ -20,6 +20,7 @@ const cases = [
   ['request-action-set', 'gate', '!scope.actions.has(action)', 'false', 'GATE_WRITE: no ticket'],
   ['ticket-lifetime', 'gate', '!data.scope.active', 'false', 'GATE_SCOPE:'],
   ['ticket-context', 'gate', 'context.getStore() !== data.scope', 'false', 'GATE_SCOPE:'],
+  ['standalone-context', 'gate', '!data.scope && context.getStore()', 'false', 'GATE_SCOPE_STANDALONE:'],
   ['server-request-source', 'gate', "scope.sourceId !== id", 'false', 'GATE_SCOPE:'],
   ['source-registry', 'gate', "if (!registered?.actions.includes(action)) return refuse(action, id);", '', 'GATE_WRITE: no ticket'],
   ['numeric-id', 'gate', "part === ':id' ? '\\\\d+'", "part === ':id' ? '[^/]+'", 'GATE_BOUNDARY:'],
