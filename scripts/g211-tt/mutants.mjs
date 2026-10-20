@@ -18,8 +18,9 @@ function run(cwd, env, label) {
   const result = spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=120000', ...TESTS],
     { cwd, env: { ...process.env, ...env }, encoding: 'utf8', timeout: 300000, maxBuffer: 64 * 1024 * 1024 });
   const out = `${result.stdout}\n${result.stderr}`;
+  const verdict = out.includes('✖ failing tests:') ? out.slice(out.indexOf('✖ failing tests:')) : out;
   const failed = [...out.matchAll(/^✖ (.+?) \(/gm)].map(match => match[1]).filter(name => !name.endsWith('.mjs'));
-  const prefixes = [...new Set([...out.matchAll(/^\s*((?:ROW|A[1-4]B?|B[1-3]|C[1-4]|RATCHET|PIN|STALE_LEGACY|LEGACY_EXPIRED|ENTRY_MISSING)[A-Z0-9_]*):/gm)].map(match => match[1]))];
+  const prefixes = [...new Set([...verdict.matchAll(/^\s*((?:ROW|A[1-4]B?|B[1-3]|C[1-4]|RATCHET|PIN|STALE_LEGACY|LEGACY_EXPIRED|ENTRY_MISSING)[A-Z0-9_]*):/gm)].map(match => match[1]))];
   return { label, killed: result.status !== 0, status: result.status, failed, prefixes: prefixes.slice(0, 6), signal: result.signal };
 }
 

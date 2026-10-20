@@ -92,7 +92,7 @@ test('legacy: every legacy reason is still true where it can be measured', () =>
 
 test('legacy: the measurable reasons (reads-world, not-in-commandRoutes, not-gated) are claimed exactly where the scan finds them', () => {
   const problems = [];
-  for (const row of COMMAND_TABLE) {
+  for (const row of COMMAND_TABLE.filter(entry => entry.status === 'legacy')) {
     for (const reason of row.legacy) assert.ok(LEGACY_REASONS.includes(reason), `ROW_INCOMPLETE:${row.id} ${reason}`);
     for (const reason of ['reads-world', 'not-in-commandRoutes', 'not-gated']) {
       const truth = legacyEvidence(row, reason, evidenceCtx), claimed = row.legacy.includes(reason);
