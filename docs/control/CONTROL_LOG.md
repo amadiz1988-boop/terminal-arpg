@@ -1,3 +1,9 @@
+## 2026-10-20 21:22:04 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #294 MERGED → 0fff1438b746595fc4a0685b2baee997f430db28
+
+head 93930bb5b7e86aa803dd6c0e88fdf1734228b2ec（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main b3d7f9cf + 鎖定 head 合併結果）：綠，911 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr294-93930bb-20261020-210641
+
 ## 2026-10-20 21:06:39 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #294 @ 93930bb5b7e86aa803dd6c0e88fdf1734228b2ec
 
 W1：拿掉補給開關網頁欄位與畫面（相容版）＋舊資料轉換（全消耗品 0%，備份／回退／--restore-enabled）＋D7 待機原因五碼單一表、待機當下顯示＋0% 消耗品照送 0 列。審查 PASS（review→review3→合併窄審 review2）；審查後 93930bb5b 只改行尾（diff --ignore-cr-at-eol 0 行）。Native N1（#92）已於 21:06 上線。
