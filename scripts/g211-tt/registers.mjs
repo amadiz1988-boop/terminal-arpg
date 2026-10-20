@@ -2,7 +2,7 @@
 // pinned yet. Pure data (the ratchet loads it from `git show origin/main:` too). Same rules as the command table: `legacy` is a
 // debt with a deadline; the lists only shrink, a deadline only moves earlier, a reason is deleted when its evidence disappears
 // (tests/test-g211-tt-fields.mjs, -reasons.mjs measure the evidence).
-export const OWNERS = Object.freeze(['J1', 'J2', 'J3', 'J4', 'W-HUNT', 'W2-F', 'W-GATE', 'W-RESULT', 'W6-B', 'N-RESULT', 'TT-N', 'RETIRE']);
+export const OWNERS = Object.freeze(['J1', 'J2', 'J3', 'J4', 'W-HUNT', 'W2-F', 'W-GATE', 'W-ADMIT', 'W-RESULT', 'W-RESULT-a', 'W6-B', 'N-RESULT', 'N-PREFIX', 'TT-N', 'RETIRE']);
 
 // Native notify keys (34, notify-fields.json once TT-N pins it). One group: the page does not apply pushed fields through
 // StateApply yet (state-apply.js: "Nothing calls this file yet"); W6-B wires app.js.
@@ -26,8 +26,10 @@ export const CODE_GROUPS = Object.freeze([
 // Native generated files the Web copy cannot hold yet (TT-N not merged). Listed in manifest.json `pending` as well; the two
 // lists must agree. A pending file is a deadline, not a skip: at `until` the ratchet goes red.
 export const PENDING = Object.freeze([
-  Object.freeze({ file: 'command-actions.json', until: '2026-10-30' }),
-  Object.freeze({ file: 'notify-fields.json', until: '2026-10-30' }),
+  Object.freeze({ file: 'command-actions.json', owner: 'TT-N', until: '2026-10-30' }),
+  Object.freeze({ file: 'notify-fields.json', owner: 'TT-N', until: '2026-10-30' }),
+  // N-RESULT's generated list of result exits (M1 PLAN: gen-cmd-contract.py writes it in the N-RESULT pack, due 11-02, not in TT-N); the film column (`travel` rows need a stage:'travel' exit) is measured against it once pinned.
+  Object.freeze({ file: 'result-sites.json', owner: 'N-RESULT', until: '2026-11-02' }),
 ]);
 
 // Native actions the browser can never trigger (server-built); filled when command-actions.json is pinned. Only shrinks.

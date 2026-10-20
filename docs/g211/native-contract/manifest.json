@@ -7,6 +7,7 @@
  },
  "pending": [
   "command-actions.json",
-  "notify-fields.json"
+  "notify-fields.json",
+  "result-sites.json"
  ]
 }

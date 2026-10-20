@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { FRAMEWORK_MUTANTS } from '../lib/g211-tt/mutant.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const TESTS = ['table', 'commands', 'fields', 'reasons', 'ratchet', 'self'].map(name => `scripts/test-g211-tt-${name}.mjs`);
+const TESTS = ['table', 'commands', 'fields', 'reasons', 'ratchet', 'deadlines', 'self'].map(name => `scripts/test-g211-tt-${name}.mjs`);
 const arg = name => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 
 function run(cwd, env, label) {
@@ -20,7 +20,7 @@ function run(cwd, env, label) {
   const out = `${result.stdout}\n${result.stderr}`;
   const verdict = out.includes('✖ failing tests:') ? out.slice(out.indexOf('✖ failing tests:')) : out;
   const failed = [...out.matchAll(/^✖ (.+?) \(/gm)].map(match => match[1]).filter(name => !name.endsWith('.mjs'));
-  const prefixes = [...new Set([...verdict.matchAll(/^\s*((?:ROW|A[1-4]B?|B[1-3]|C[1-4]|RATCHET|PIN|STALE_LEGACY|LEGACY_EXPIRED|ENTRY_MISSING)[A-Z0-9_]*):/gm)].map(match => match[1]))];
+  const prefixes = [...new Set([...verdict.matchAll(/^\s*((?:ROW|A[1-4][BE]?|B[1-3]|C[1-4]|RATCHET|PIN|STALE_LEGACY|LEGACY_EXPIRED|ENTRY_MISSING|FIXTURE_ERROR)[A-Z0-9_]*):/gm)].map(match => match[1]))];
   return { label, killed: result.status !== 0, status: result.status, failed, prefixes: prefixes.slice(0, 6), signal: result.signal };
 }
 

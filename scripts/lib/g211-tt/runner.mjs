@@ -9,6 +9,7 @@ import { createMemoryDb } from './memory-db.mjs';
 import { createRealPage, CID } from './page.mjs';
 import { reasonText as defaultReasonText } from './reason-text.mjs';
 import { mutant } from './mutant.mjs';
+import { runCommandPage as runCommandPageProcess } from './command-page.mjs';
 
 export const ACCOUNT = Object.freeze({ accountId: 3, characterId: CID });
 const CJK = /[一-鿿]/;
@@ -23,9 +24,13 @@ const bytesOf = value => Buffer.byteLength(JSON.stringify(value));
 
 // ---------- environment ----------
 // kinds: code -> 'REJECT' | 'UNCERTAIN' | 'PROGRESS' (from the pinned reason-codes copy); reasonsFor(row): expands reasons:'auto'.
-export function createRealEnv({ kinds = {}, relayClass = PaNotifyRelay, pageOptions = {}, reasonText = defaultReasonText, reasonsFor = null, commandSource = 'both' } = {}) {
+// film(page) -> { accepted(reply), result(command), started() } | undefined: the page's REAL film-start decision (A3e); wired film rows bring
+// theirs in scripts/g211-tt/entries.mjs. pageFiles: { repo file -> source => source } changes a page source IN MEMORY for A4 (bad samples).
+export function createRealEnv({ kinds = {}, relayClass = PaNotifyRelay, pageOptions = {}, reasonText = defaultReasonText, reasonsFor = null, commandSource = 'both', film = null, pageFiles = {}, commandPage = runCommandPageProcess } = {}) {
   return {
     kinds, reasonText, reasonsFor,
+    makeFilm: page => film?.(page) ?? null,
+    commandPage: options => commandPage({ ...options, pageFiles }),
     kindOf: code => kinds[code],
     makePage: () => createRealPage({ ...pageOptions, reasonText }),
     makeRelay() {
@@ -104,8 +109,8 @@ export async function checkA2(row, ex, entryFactory) {
 }
 
 // ---------- A3 / A4: pushed results ----------
-const commandFrame = (row, id, status, reasonCode = null, receipt = null) =>
-  ({ v: 1, t: 'command', cid: CID, epoch: 'e1', command: { commandId: id, charId: CID, action: row.native ?? 'web', status, reasonCode, receipt } });
+const commandFrame = (row, id, status, reasonCode = null, receipt = null, stage = undefined) =>
+  ({ v: 1, t: 'command', cid: CID, epoch: 'e1', command: { commandId: id, charId: CID, action: row.native ?? 'web', status, reasonCode, receipt, ...(stage ? { stage } : {}) } });
 const withoutType = event => { const { type: _type, ...rest } = event; return rest; };
 
 function expandReasons(row, env) {
@@ -182,14 +187,73 @@ export async function checkA3(row, ex, env) {
   return runScenarios(row, ex, env, env.makePage(), { n: 100 });
 }
 
-// A4: after any result the page asks the server for nothing: 5 virtual seconds, GET /api/state, service reads, command reads = 0.
+// A4: after any result the page asks the server for nothing. It runs the P-GUARD page fixture (scripts/g211-page-fixture.mjs, scenario
+// `command`): the REAL page, one press, the pushed results (CONFIRMED, the row's first refusal, the row's first unknown result), then
+// 5 virtual seconds. Any API read after the first result is A4_REFRESH (GET /api/state, service reads, /ownership/commands/:id...), and
+// so is the fixture's own IDLE_REPEAT_READ verdict (the same endpoint read twice). Not seeing the result at all is A4_RESULT.
 export async function checkA4(row, ex, env) {
+  const view = (n, status, reasonCode = null, receipt = null) => ({ commandId: uid(n), charId: CID, action: row.native ?? 'web', status, reasonCode, receipt });
+  const views = [view(900, 'CONFIRMED', null, ex.push?.confirmed?.receipt ?? null)];
+  let reasons = [];
+  try { reasons = row.kind === 'web' ? [] : expandReasons(row, env); } catch { /* A3 reports A3_NOREASONS; A4 still checks the success result */ }
+  const refusal = reasons.find(code => env.kindOf(code) === 'REJECT'), unknown = reasons.find(code => env.kindOf(code) === 'UNCERTAIN');
+  if (refusal) views.push(view(901, 'REJECTED', refusal));
+  if (unknown) views.push(view(902, 'ACCEPTED', unknown));
+  const result = await env.commandPage({ path: concretePath(row.path), body: ex.valid[0], views });
+  const failures = [];
+  if (!result.resultSeen) failures.push(`A4_RESULT:${row.id} the page did not take the pushed result(s): nothing after it can be trusted`);
+  if (!mutant('M11') && result.afterResult.length) failures.push(`A4_REFRESH:${row.id} read after the result: ${result.afterResult.map(call => `${call.method} ${call.path}`).join(', ')}`);
+  if (!mutant('M33')) for (const violation of result.violations) failures.push(`A4_REFRESH:${row.id} ${violation.code} ${violation.endpoint ?? violation.label} x${violation.count}`);
+  return failures;
+}
+
+// A3e (control ruling 2): the travel film starts on ONE signal - a pushed result frame of the command whose `command.stage` is 'travel',
+// whether that frame is ACCEPTED or CONFIRMED. Never the 202, never `route`, the status, the phase, or another stage value. The page's
+// real "start the film" decision is the adapter env.makeFilm(page) -> { accepted(reply), result(command), started() }: result() hands
+// the relayed command to the page, started() counts the films it began. A film row without an adapter is a red line (A3E_NO_ADAPTER).
+export async function checkA3e(row, ex, env) {
   const page = env.makePage();
-  await runScenarios(row, ex, env, page, { n: 200 });
-  page.advance(5000);
-  const reads = page.fetchLog.filter(call => call.method === 'GET');
-  if (mutant('M11')) return [];
-  return reads.length ? [`A4_REFRESH:${row.id} GET after the result: ${reads.map(call => call.url).join(',')}`] : [];
+  const film = env.makeFilm?.(page) ?? null;
+  if (!film) return row.film === 'travel' ? [`A3E_NO_ADAPTER:${row.id} a film row needs the page film-start decision (scripts/g211-tt/entries.mjs)`] : [];
+  const failures = [];
+  const { transport, events } = env.makeRelay();
+  let n = 300;
+  const send = (status, { reason = null, receipt = null, stage, id = uid(++n) } = {}) => {
+    const before = events.length;
+    transport.emit(commandFrame(row, id, status, reason, receipt, stage));
+    const event = events.slice(before).find(entry => entry.type === 'command');
+    if (!event) { failures.push(`A3_RELAY_BYTES:${row.id} the relay dropped a command frame (${status} ${stage ?? 'no stage'})`); return { id, started: 0 }; }
+    const was = film.started();
+    film.result(event.command);
+    return { id, event, started: film.started() - was };
+  };
+  const expect = (label, prefix, outcome, want) => {
+    if (outcome.started !== want) failures.push(`${prefix}:${row.id} ${label}: ${outcome.started} film(s) started, expected ${want}`);
+  };
+  // the 202 (accepted, queued): the HTTP answer never starts a film
+  film.accepted({ status: 202, data: { commandId: uid(++n), status: 'QUEUED' } });
+  if (!mutant('M28') && film.started() !== 0) failures.push(`A3E_202:${row.id} the 202 started ${film.started()} film(s)`);
+  // everything that is NOT a stage:'travel' frame
+  const refusal = (Array.isArray(row.reasons) ? row.reasons : []).find(code => env.kindOf(code) === 'REJECT') ?? 'INSUFFICIENT_ZENY';
+  expect('REJECTED before any stage', 'A3E_NO_STAGE', send('REJECTED', { reason: refusal }), 0);
+  expect('CONFIRMED without a stage', 'A3E_NO_STAGE', send('CONFIRMED'), 0);
+  for (const route of ['TRAVEL', 'START', 'SUPPLY']) expect(`CONFIRMED receipt route ${route} without a stage`, 'A3E_NO_STAGE', send('CONFIRMED', { receipt: { route } }), 0);
+  expect('ACCEPTED with another stage value', 'A3E_NO_STAGE', send('ACCEPTED', { stage: 'enter' }), 0);
+  if (row.film !== 'travel') return failures;
+  // the one signal, ACCEPTED or CONFIRMED
+  if (!mutant('M29')) {
+    expect('ACCEPTED + stage travel', 'A3E_STAGE_MISSED', send('ACCEPTED', { stage: 'travel' }), 1);
+    expect('CONFIRMED + route TRAVEL + stage travel', 'A3E_STAGE_MISSED', send('CONFIRMED', { receipt: { route: 'TRAVEL' }, stage: 'travel' }), 1);
+  }
+  // once per command: the same frame again, and the terminal frame after the stage frame, start nothing more
+  if (!mutant('M30')) {
+    const first = send('ACCEPTED', { stage: 'travel' });
+    if (first.event) {
+      expect('the same stage frame a second time', 'A3E_REPLAY', send('ACCEPTED', { stage: 'travel', id: first.id }), 0);
+      expect('the terminal frame after the stage frame', 'A3E_REPLAY', send('CONFIRMED', { stage: 'travel', receipt: { route: 'TRAVEL' }, id: first.id }), 0);
+    }
+  }
+  return failures;
 }
 
 // ---------- B: fields ----------
@@ -305,5 +369,5 @@ export function checkC4({ native, web, webOnly = [] }, { knownGaps = [] } = {}) 
 export async function runRow(row, ex, env, entryFactory) {
   if (row.status !== 'wired') return [];
   if (!entryFactory) return [`ENTRY_MISSING:${row.id} no entry adapter for ${JSON.stringify(row.entry)}`];
-  return [...await checkA1(row, ex, entryFactory), ...await checkA2(row, ex, entryFactory), ...await checkA3(row, ex, env), ...await checkA4(row, ex, env)];
+  return [...await checkA1(row, ex, entryFactory), ...await checkA2(row, ex, entryFactory), ...await checkA3(row, ex, env), ...await checkA4(row, ex, env), ...await checkA3e(row, ex, env)];
 }

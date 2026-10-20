@@ -10,6 +10,12 @@
     "not-gated",
     "no-native-result",
     "stop-first-in-web"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT",
+    "N-PREFIX"
    ]
   },
   {
@@ -20,6 +26,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -30,6 +41,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -40,6 +56,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -50,6 +71,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -60,6 +86,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -72,6 +103,11 @@
     "reads-world",
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -83,16 +119,25 @@
     "reads-world",
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
    "id": "skill.automation",
    "route": "POST /api/skill-automation",
    "status": "legacy",
-   "until": "2026-10-30",
+   "until": "2026-11-06",
    "legacy": [
     "reads-world",
     "not-gated"
+   ],
+   "packs": [
+    "W2-F",
+    "W-GATE"
    ]
   },
   {
@@ -105,32 +150,47 @@
     "reads-world",
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
    "id": "hunt.target",
    "route": "POST /api/grind-target",
    "status": "legacy",
-   "until": "2026-11-03",
+   "until": "2026-11-06",
    "legacy": [
     "waits-native",
     "reads-world",
     "not-gated",
     "no-native-result",
     "stop-first-in-web"
+   ],
+   "packs": [
+    "W-HUNT",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
    "id": "travel.town",
    "route": "POST /api/world-map-teleport",
    "status": "legacy",
-   "until": "2026-11-03",
+   "until": "2026-11-06",
    "legacy": [
     "waits-native",
     "reads-world",
     "not-gated",
     "no-native-result",
     "stop-first-in-web"
+   ],
+   "packs": [
+    "W-HUNT",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -142,6 +202,9 @@
     "reads-world",
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -152,6 +215,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -161,6 +229,9 @@
    "until": "2026-11-03",
    "legacy": [
     "not-gated"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -172,6 +243,11 @@
     "reads-world",
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -184,19 +260,30 @@
     "not-gated",
     "no-native-result",
     "stop-first-in-web"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT",
+    "N-PREFIX"
    ]
   },
   {
    "id": "farm.start",
    "route": "POST /api/automation",
    "status": "legacy",
-   "until": "2026-11-03",
+   "until": "2026-11-06",
    "legacy": [
     "waits-native",
     "reads-world",
     "not-gated",
     "no-native-result",
     "stop-first-in-web"
+   ],
+   "packs": [
+    "W-HUNT",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -209,6 +296,11 @@
     "reads-world",
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -219,6 +311,9 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -228,6 +323,9 @@
    "until": "2026-11-03",
    "legacy": [
     "not-gated"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -237,26 +335,39 @@
    "until": "2026-11-03",
    "legacy": [
     "not-gated"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
    "id": "eden.enroll",
    "route": "POST /api/eden/enroll",
    "status": "legacy",
-   "until": "2026-10-30",
+   "until": "2026-11-06",
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "W2-F",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
    "id": "eden.task",
    "route": "POST /api/eden/task",
    "status": "legacy",
-   "until": "2026-10-30",
+   "until": "2026-11-06",
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "W2-F",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -267,6 +378,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -277,6 +393,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -287,6 +408,9 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -297,6 +421,9 @@
    "legacy": [
     "not-gated",
     "not-in-commandRoutes"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -308,6 +435,9 @@
     "not-gated",
     "no-native-result",
     "not-in-commandRoutes"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -318,6 +448,9 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -328,6 +461,9 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -339,6 +475,9 @@
     "reads-world",
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
    ]
   },
   {
@@ -349,6 +488,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -359,6 +503,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -369,6 +518,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -379,6 +533,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -389,6 +548,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -399,6 +563,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -409,6 +578,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -419,6 +593,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -429,6 +608,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -439,6 +623,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -449,6 +638,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -459,6 +653,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -469,6 +668,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -479,6 +683,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -489,6 +698,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -499,6 +713,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -509,6 +728,11 @@
    "legacy": [
     "not-gated",
     "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
    ]
   },
   {
@@ -521,6 +745,12 @@
     "not-gated",
     "no-native-result",
     "not-in-commandRoutes"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT",
+    "W-ADMIT"
    ]
   },
   {
@@ -534,9 +764,63 @@
     "no-native-result",
     "stop-first-in-web",
     "not-in-commandRoutes"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT",
+    "N-PREFIX",
+    "W-ADMIT"
    ]
   }
  ],
+ "packages": {
+  "TT-N": {
+   "due": "2026-10-29"
+  },
+  "W2-F": {
+   "due": "2026-10-30"
+  },
+  "W-ADMIT": {
+   "due": "2026-10-30"
+  },
+  "N-RESULT": {
+   "due": "2026-11-02"
+  },
+  "W-HUNT": {
+   "due": "2026-11-03"
+  },
+  "RETIRE": {
+   "due": "2026-11-03"
+  },
+  "W-GATE": {
+   "due": "2026-11-06"
+  },
+  "J2": {
+   "due": "2026-11-10"
+  },
+  "W-RESULT": {
+   "due": "2026-11-10"
+  },
+  "W-RESULT-a": {
+   "due": "2026-11-10"
+  },
+  "N-PREFIX": {
+   "due": "2026-11-12"
+  },
+  "W6-B": {
+   "due": "2026-11-13"
+  },
+  "J1": {
+   "due": "2026-11-17"
+  },
+  "J3": {
+   "due": "2026-11-17"
+  },
+  "J4": {
+   "due": "2026-11-27"
+  }
+ },
  "fields": [
   {
    "scope": "notify-fields",
@@ -589,11 +873,18 @@
  "pending": [
   {
    "file": "command-actions.json",
+   "owner": "TT-N",
    "until": "2026-10-30"
   },
   {
    "file": "notify-fields.json",
+   "owner": "TT-N",
    "until": "2026-10-30"
+  },
+  {
+   "file": "result-sites.json",
+   "owner": "N-RESULT",
+   "until": "2026-11-02"
   }
  ],
  "serverOnly": []

@@ -12,4 +12,8 @@ export const FRAMEWORK_MUTANTS = Object.freeze({
   M17: 'C4 does not compare the three classifications', M18: 'ratchet does not compare legacy count / deadline',
   M19: 'pin does not verify the manifest hashes', M20: 'row completeness skips the examples',
   M21: 'A2b does not count the resend', M22: 'legacy evidence never reports stale', M23: 'wired rows may stay in the allowlist',
+  M24: 'a row deadline may be earlier than its owner packs', M25: 'a row deadline may be later than its owner packs', M26: 'a package due date may move later without a decision card',
+  M27: 'a package may be extended more than once', M28: 'A3e lets the 202 start the film', M29: 'A3e does not require the stage frame to start the film',
+  M30: 'A3e allows a film to start twice', M31: 'F numbers are not compared with the registry route entries', M32: 'registryFlow strays are not reported',
+  M33: 'A4 ignores the fixture IDLE_REPEAT_READ verdict', M34: 'film column accepts any value',
 });

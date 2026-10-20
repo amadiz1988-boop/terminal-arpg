@@ -28,6 +28,7 @@ export async function loadBaseSnapshot() {
   const dir = mkdtempSync(join(tmpdir(), 'g211-tt-base-'));
   writeFileSync(join(dir, 'command-table.mjs'), table);
   writeFileSync(join(dir, 'registers.mjs'), registers);
-  const [{ COMMAND_TABLE }, regs] = await Promise.all([import(pathToFileURL(join(dir, 'command-table.mjs'))), import(pathToFileURL(join(dir, 'registers.mjs')))]);
-  return { snapshot: snapshotOf(COMMAND_TABLE, { fields: regs.FIELD_GROUPS, codes: regs.CODE_GROUPS, pending: regs.PENDING, serverOnly: regs.SERVER_ONLY }), source: ref };
+  const [{ COMMAND_TABLE, PACKAGE_DUE, REASON_OWNER }, regs] = await Promise.all([import(pathToFileURL(join(dir, 'command-table.mjs'))), import(pathToFileURL(join(dir, 'registers.mjs')))]);
+  return { snapshot: snapshotOf(COMMAND_TABLE, { fields: regs.FIELD_GROUPS, codes: regs.CODE_GROUPS, pending: regs.PENDING, serverOnly: regs.SERVER_ONLY },
+    { packageDue: PACKAGE_DUE, reasonOwner: REASON_OWNER }), source: ref };
 }

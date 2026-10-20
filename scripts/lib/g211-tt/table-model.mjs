@@ -2,6 +2,7 @@
 // does a wired row still wait in the #276 allowlist, do the route registry (#260) and the table describe the same routes.
 import { LEGACY_REASONS } from '../../../ops/ro-stack/command-table.mjs';
 import { mutant } from './mutant.mjs';
+import { checkRowDeadline } from './deadlines.mjs';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const REQUIRED = ['id', 'method', 'path', 'kind', 'entry', 'stopFarm', 'reasons', 'flow', 'owner', 'status'];
@@ -10,7 +11,7 @@ const LETTER = { 'waits-native': 'W', 'reads-world': 'R', 'not-gated': 'G', 'no-
 // Calls that read the world/read model inside a handler (PLAN §6.2 R): the list can only grow.
 export const READ_WORLD_CALLS = Object.freeze(['readCharacterControllerStatus', 'loadCanonicalConfig', 'readPublicState']);
 
-// ctx: { cells:Set (StateApply.CELLS names), owners:Set, today:'YYYY-MM-DD' }
+// ctx: { cells:Set (StateApply.CELLS names), owners:Set, today:'YYYY-MM-DD', rules:{ packageDue, reasonOwner } (deadlines.mjs) }
 export function checkRowComplete(row, examples, ctx) {
   const failures = [];
   const bad = text => failures.push(`ROW_INCOMPLETE:${row.id ?? '?'} ${text}`);
@@ -20,6 +21,10 @@ export function checkRowComplete(row, examples, ctx) {
   if (row.kind !== undefined && !['native', 'web'].includes(row.kind)) bad(`kind ${row.kind}`);
   if (row.flow !== undefined && !/^F\d{3}$/.test(row.flow)) bad(`flow ${row.flow} is not an F number`);
   if (row.owner !== undefined && !ctx.owners.has(row.owner)) bad(`owner ${row.owner} is not a known pack`);
+  // film (control ruling 2): the only value is 'travel'; null = no film. Missing is incomplete, anything else or a web row is ROW_FILM.
+  if (row.film === undefined) bad('missing film');
+  else if (row.film !== null && row.film !== 'travel') failures.push(`ROW_FILM:${row.id} film "${row.film}" is not travel or null: the film has ONE start signal (command.stage==='travel')`);
+  else if (row.film === 'travel' && row.kind !== 'native') failures.push(`ROW_FILM:${row.id} a web row has no Native result frame to carry stage travel`);
   if (!(row.reasons === 'auto' || Array.isArray(row.reasons))) bad('reasons must be "auto" or a list');
   if (row.kind === 'native' && row.status === 'wired' && !row.native) bad('a wired native row needs its Native action');
   for (const cell of row.cells ?? []) if (!ctx.cells.has(cell)) bad(`unknown cell ${cell}`);
@@ -35,6 +40,7 @@ export function checkRowComplete(row, examples, ctx) {
       if (!row.legacy.length) failures.push(`STALE_LEGACY:- ${row.id} no reason left: the row must become wired`);
     }
   } else if (row.status !== undefined) bad(`status ${row.status}`);
+  if (ctx.rules) failures.push(...checkRowDeadline(row, ctx.rules));
   if (!mutant('M20')) {
     if ((examples?.valid ?? []).length < 1) bad('needs at least 1 valid example');
     if ((examples?.invalid ?? []).length < 2) bad('needs at least 2 invalid examples');
@@ -107,13 +113,29 @@ export function checkRegistry(rows, registry, { isPlayerCommandRoute }) {
     if (!['ANY', 'POST'].includes(entry.method) || !isPlayerCommandRoute(concrete(entry.path), 'POST')) continue;
     if (!rows.some(row => normal(row.path) === normal(entry.path))) failures.push(`ROW_MISSING:${entry.method} ${entry.path} is a player command route with no row in the command table`);
   }
-  // F numbers: every literal registry entry of a row's path must carry one of that path's row flows
+  // F numbers. The registry holds ONE F per route ("the main one"); the table is where the per-action F lives. A row's own F is
+  // `flow`; when it is not the F the registry route carries, the row says which one the registry holds in `registryFlow`, and that
+  // must be what every registry entry of the route (literal or regex) carries. UNTRIAGED never matches.
+  const flowIds = Array.isArray(registry.flows) ? new Set(registry.flows.map(flow => flow.id)) : null;
+  for (const row of rows) {
+    if (flowIds && !flowIds.has(row.flow)) failures.push(`ROW_FLOW_UNKNOWN:${row.id} ${row.flow} is not a flow of the registry`);
+    const sameRoute = rows.filter(other => other.method === row.method && normal(other.path) === normal(row.path));
+    if (row.registryFlow !== undefined && (row.registryFlow === row.flow || sameRoute.length < 2))
+      failures.push(`ROW_REGISTRYFLOW_STRAY:${row.id} registryFlow ${row.registryFlow} ${row.registryFlow === row.flow ? 'equals the row flow' : 'on a route no other row shares'}: remove it`);
+  }
   const reported = new Set();
-  for (const entry of literals) {
-    const group = rows.filter(row => methodOk(entry.method, row.method) && normal(row.path) === normal(entry.path));
-    if (!group.length || group.some(row => row.flow === entry.flow) || reported.has(`${group[0].id}|${entry.flow}`)) continue;
+  const compare = (entry, group) => {
+    if (!group.length || group.some(row => (row.registryFlow ?? row.flow) === entry.flow) || reported.has(`${group[0].id}|${entry.flow}`)) return;
     reported.add(`${group[0].id}|${entry.flow}`);
-    failures.push(`ROW_FLOW:${group[0].id} registry (${entry.file ?? '?'}) says ${entry.flow}, rows say ${[...new Set(group.map(row => row.flow))].join('/')}`);
+    failures.push(`ROW_FLOW:${group[0].id} registry (${entry.file ?? '?'}) says ${entry.flow}, rows say ${[...new Set(group.map(row => row.registryFlow ?? row.flow))].join('/')}`);
+  };
+  for (const entry of literals) compare(entry, rows.filter(row => methodOk(entry.method, row.method) && normal(row.path) === normal(entry.path)));
+  // a row whose own F is not on any entry of its route (and says nothing) is wrong too: group by what the entries of the route carry
+  for (const row of rows) {
+    const entries = [...literals.filter(entry => methodOk(entry.method, row.method) && normal(entry.path) === normal(row.path)),
+      ...regexes.filter(entry => methodOk(entry.method, row.method) && entry.test.test(concrete(row.path)))];
+    if (entries.length && !entries.some(entry => entry.flow === (row.registryFlow ?? row.flow)))
+      failures.push(`ROW_FLOW:${row.id} registry says ${[...new Set(entries.map(entry => entry.flow))].join('/')}, the row says ${row.registryFlow ?? row.flow}${row.registryFlow ? ' (registryFlow)' : ' (add registryFlow if its own F differs)'}`);
   }
   return failures;
 }

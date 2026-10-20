@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../lib/g211-tt/pins.mjs';
 
-export const CONTRACT_FILES = Object.freeze(['command-actions.json', 'notify-fields.json', 'reason-codes.json', 'reject-sites.json']);
+export const CONTRACT_FILES = Object.freeze(['command-actions.json', 'notify-fields.json', 'reason-codes.json', 'reject-sites.json', 'result-sites.json']);
 const NATIVE_DIR = 'tools/pa-command-contract';
 export const COPY_DIR = new URL('../../docs/g211/native-contract/', import.meta.url);
 

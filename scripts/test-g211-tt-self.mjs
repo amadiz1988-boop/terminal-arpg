@@ -413,7 +413,7 @@ test('multi-action routes: the registry holds ONE F per route; a row keeps its o
   assert.ok(check([{ ...ROW, registryFlow: 'F031' }]).some(line => line.startsWith('ROW_REGISTRYFLOW_STRAY:sample.use')), 'registryFlow on a row that is alone on its route');
   assert.ok(check([ROW, { ...equip, registryFlow: 'F031' }]).some(line => line.startsWith('ROW_REGISTRYFLOW_STRAY:sample.equip')), 'registryFlow equal to the row F says nothing');
   const noFlows = { entries: registry.entries };
-  assert.deepEqual(checkRegistry([ROW, equip], noFlows, { isPlayerCommandRoute: isPlayer }), [], 'a registry without the flows list (old copy) skips only the existence check');
+  assert.deepEqual(checkRegistry([ROW, equip, chat, emotion, enter, shop], noFlows, { isPlayerCommandRoute: isPlayer }), [], 'a registry without the flows list (old copy) skips only the existence check');
   const untriaged = { ...registry, entries: [{ kind: 'route', key: String.raw`ANY re:^\/api\/ro\/agents\/(\d+)\/ownership\/commands$`, flow: 'UNTRIAGED' }] };
   assert.ok(checkRegistry([enter], untriaged, { isPlayerCommandRoute: isPlayer }).some(line => line.startsWith('ROW_FLOW:svc.enter')), 'UNTRIAGED never matches (GUARD+ cleared it)');
 });

@@ -2,12 +2,16 @@
 // earlier, a row's legacy reasons only get fewer, a wired row never goes back, a new row starts wired, nothing live is deleted.
 // `base` is the same snapshot taken from origin/main (ratchet-base.mjs); with no base there is no check (the caller fails).
 import { mutant } from './mutant.mjs';
+import { ownerPacksOf } from './deadlines.mjs';
 
 const copy = entry => ({ ...entry, legacy: [...(entry.legacy ?? [])] });
-// rows: command rows; regs: { fields, codes, pending, serverOnly } (scripts/g211-tt/registers.mjs).
-export function snapshotOf(rows, regs) {
+// rows: command rows; regs: { fields, codes, pending, serverOnly } (scripts/g211-tt/registers.mjs); rules: { packageDue, reasonOwner }
+// (command-table.mjs). `packs` = the packs whose due date the row's deadline stands on; `packages` = PACKAGE_DUE as it is now.
+export function snapshotOf(rows, regs, rules = {}) {
   return {
-    commands: rows.map(row => ({ id: row.id, route: `${row.method} ${row.path}`, status: row.status, until: row.until ?? null, legacy: [...(row.legacy ?? [])] })),
+    commands: rows.map(row => ({ id: row.id, route: `${row.method} ${row.path}`, status: row.status, until: row.until ?? null, legacy: [...(row.legacy ?? [])],
+      packs: row.status === 'legacy' ? [...new Set(ownerPacksOf(row, rules).map(([pack]) => pack))] : [] })),
+    packages: Object.fromEntries(Object.entries(rules.packageDue ?? {}).map(([pack, entry]) => [pack, { due: entry.due, ...(entry.extendedBy ? { extendedBy: entry.extendedBy } : {}) }])),
     fields: (regs.fields ?? []).map(copy), codes: (regs.codes ?? []).map(copy),
     pending: (regs.pending ?? []).map(entry => ({ ...entry })), serverOnly: [...(regs.serverOnly ?? [])],
   };
@@ -16,6 +20,22 @@ export function snapshotOf(rows, regs) {
 export function checkRatchet({ current, base, today, routeAlive = () => true }) {
   const failures = [];
   const weak = mutant('M18');
+  // Package due dates (control ruling 1/10): only earlier. A delay is legal once per pack and only with a decision card (`extendedBy`);
+  // rows that wait for an extended pack may follow it to the same day, never past the latest due date of their packs.
+  const legal = new Set();
+  if (base.packages && current.packages) {
+    for (const [pack, now] of Object.entries(current.packages)) {
+      const was = base.packages[pack];
+      if (!was || now.due <= was.due) continue;
+      if (!mutant('M27') && was.extendedBy) { failures.push(`RATCHET_DUE_EXTENDED_TWICE:${pack} ${was.due} -> ${now.due} (already extended by ${was.extendedBy}; once per pack)`); continue; }
+      if (!mutant('M26') && !String(now.extendedBy ?? '').trim()) { failures.push(`RATCHET_DUE_LATER:${pack} ${was.due} -> ${now.due} without extendedBy (a DECISIONS card)`); continue; }
+      legal.add(pack);
+    }
+  }
+  const followsExtension = row => {
+    const latest = (row.packs ?? []).map(pack => current.packages?.[pack]?.due).filter(Boolean).sort().at(-1);
+    return (row.packs ?? []).some(pack => legal.has(pack)) && latest !== undefined && row.until <= latest;
+  };
   const later = (a, b) => a !== null && b !== null && a > b;
   const compareGroup = (kind, now, was, keyOf, label) => {
     const wasByKey = new Map(was.map(entry => [keyOf(entry), entry]));
@@ -35,7 +55,7 @@ export function checkRatchet({ current, base, today, routeAlive = () => true }) 
     if (!prior) { if (row.status !== 'wired' && !weak) failures.push(`RATCHET_NEW_LEGACY:${row.id} is a new row; new rows start wired`); continue; }
     if (prior.status === 'wired' && row.status !== 'wired') { failures.push(`RATCHET_DOWNGRADE:${row.id} wired -> legacy`); continue; }
     if (row.status !== 'legacy') continue;
-    if (!weak && later(row.until, prior.until)) failures.push(`RATCHET_UNTIL_LATER:${row.id} ${prior.until} -> ${row.until}`);
+    if (!weak && later(row.until, prior.until) && !followsExtension(row)) failures.push(`RATCHET_UNTIL_LATER:${row.id} ${prior.until} -> ${row.until}`);
     const added = row.legacy.filter(reason => !prior.legacy.includes(reason));
     if (added.length) failures.push(`RATCHET_REASON_ADDED:${row.id} ${added.join(',')}`);
   }

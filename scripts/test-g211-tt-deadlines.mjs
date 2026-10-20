@@ -85,25 +85,42 @@ test('simulation: on every day from 10/20 to 11/30 a row is expired only AFTER e
     }
   }
 });
-test('simulation: 10/31 and 11/04 (the two dates the audit found red) expire no command row', () => {
-  assert.deepEqual(expiredOn('2026-10-31', COMMAND_TABLE, rules).map(row => row.id), []);
-  assert.deepEqual(expiredOn('2026-11-04', COMMAND_TABLE, rules).map(row => row.id), []);
-  assert.deepEqual(expiredOn('2026-11-06', COMMAND_TABLE, rules).map(row => row.id), [], '11/06 itself: W-GATE is due that day');
+const ids = (day) => expiredOn(day, COMMAND_TABLE, rules).map(row => row.id);
+const RETIRE_IDS = COMMAND_TABLE.filter(row => row.owner === 'RETIRE').map(row => row.id);
+const SIX = ['skill.automation', 'eden.enroll', 'eden.task', 'hunt.target', 'travel.town', 'farm.start'];
+test('simulation: 10/31 expires no command row; 11/04 and 11/06 only the RETIRE rows (RETIRE is due 11/03); the audit six appear on 11/07, the day after W-GATE is due', () => {
+  assert.deepEqual(ids('2026-10-31'), []);
+  assert.deepEqual(ids('2026-11-04').sort(), [...RETIRE_IDS].sort());
+  assert.deepEqual(ids('2026-11-06').sort(), [...RETIRE_IDS].sort());
+  assert.deepEqual(ids('2026-11-07').sort(), [...RETIRE_IDS, ...SIX].sort());
 });
 
+// ---- the real table tests with the system date set (G211_TT_TODAY) ----
+// a nested `node --test` must not inherit NODE_TEST_CONTEXT (it would print machine output and report nothing)
+const childEnv = today => Object.fromEntries([...Object.entries(process.env).filter(([key]) => key !== 'NODE_TEST_CONTEXT'), ['G211_TT_TODAY', today]]);
 const runTables = today => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=120000',
-  'scripts/test-g211-tt-table.mjs', 'scripts/test-g211-tt-ratchet.mjs'], { cwd: root, env: { ...process.env, G211_TT_TODAY: today }, encoding: 'utf8', timeout: 240000, maxBuffer: 64 * 1024 * 1024 });
-const redLines = out => [...out.matchAll(/^\s*(LEGACY_EXPIRED|ROW_UNTIL_[A-Z_]+|STALE_LEGACY|RATCHET_[A-Z_]+|ROW_[A-Z_]+):([^\n]*)/gm)].map(match => `${match[1]}:${match[2]}`);
-test('simulation with the real table tests: system date 10/31 and 11/04 -> no command row is red; 11/15 -> red lines are only expiries of rows whose packs are all past due', () => {
-  for (const today of ['2026-10-31', '2026-11-04']) {
+  'scripts/test-g211-tt-table.mjs', 'scripts/test-g211-tt-ratchet.mjs'], { cwd: root, env: childEnv(today), encoding: 'utf8', timeout: 240000, maxBuffer: 64 * 1024 * 1024 });
+// "LEGACY_EXPIRED:<label> until=<date>": a command row (label = id), or a register group (fields:/codes:/pending:)
+const expiriesOf = out => [...new Map([...out.matchAll(/LEGACY_EXPIRED:(\S+) until=(\d{4}-\d\d-\d\d)/g)].map(match => [match[1], match[2]])).entries()];
+const otherRed = out => [...new Set([...out.matchAll(/\b(ROW_[A-Z_]+|RATCHET_[A-Z_]+|STALE_LEGACY|A\d[A-Z]?_[A-Z_]+|PIN_[A-Z_]+|C\d_[A-Z_]+|B\d_[A-Z_]+):/g)].map(match => match[1]))];
+const groupOwner = new Map([...FIELD_GROUPS.map(group => [`fields:${group.scope}`, group.owner]), ...CODE_GROUPS.map(group => [`codes:${group.scope}`, group.owner]),
+  ...PENDING.map(entry => [`pending:${entry.file}`, entry.owner])]);
+test('simulation with the real table tests: system date 10/31, 11/04 and 11/15 - only expiries, only of things whose packs are all past due', () => {
+  const report = [];
+  for (const today of ['2026-10-31', '2026-11-04', '2026-11-15']) {
     const run = runTables(today);
-    const rows = redLines(`${run.stdout}\n${run.stderr}`).filter(line => /^LEGACY_EXPIRED:(?!pending:|fields:|codes:)/.test(line));
-    assert.deepEqual(rows, [], `${today}: ${rows.join(' | ')}`);
+    const out = `${run.stdout}\n${run.stderr}`;
+    assert.deepEqual(otherRed(out), [], `${today}: something other than an expiry is red`);
+    const expiries = expiriesOf(out);
+    const rows = expiries.filter(([label]) => COMMAND_TABLE.some(row => row.id === label)).map(([label]) => label);
+    assert.deepEqual(rows.sort(), ids(today).sort(), `${today}: the red command rows are exactly the rows past their deadline`);
+    const groups = expiries.filter(([label]) => !COMMAND_TABLE.some(row => row.id === label));
+    for (const [label] of groups) {
+      assert.ok(groupOwner.has(label), `${today}: unknown expiry ${label}`);
+      assert.ok(PACKAGE_DUE[groupOwner.get(label)].due < today, `${today}: ${label} is red while ${groupOwner.get(label)} is not due until ${PACKAGE_DUE[groupOwner.get(label)].due}`);
+    }
+    report.push(`${today} exit=${run.status} red command rows ${rows.length}${rows.length ? ` (${rows.join(', ')})` : ''}; register groups ${groups.length}${groups.length ? ` (${groups.map(([label]) => label).join(', ')})` : ''}`);
   }
-  const run = runTables('2026-11-15');
-  const lines = redLines(`${run.stdout}\n${run.stderr}`);
-  assert.ok(lines.length > 0, '11/15 passes: the deadlines are not being enforced at all');
-  assert.ok(lines.every(line => line.startsWith('LEGACY_EXPIRED:')), `11/15 shows something other than an expiry: ${lines.filter(line => !line.startsWith('LEGACY_EXPIRED:')).join(' | ')}`);
-  const expired = new Set(lines.map(line => /^LEGACY_EXPIRED:(\S+)/.exec(line)[1]).filter(id => COMMAND_TABLE.some(row => row.id === id)));
-  assert.deepEqual([...expired].sort(), expiredOn('2026-11-15', COMMAND_TABLE, rules).map(row => row.id).sort());
+  console.log(`DATE SIMULATION\n${report.join('\n')}`);
+  assert.equal(report[0].includes('red command rows 0'), true, '10/31: no command row is red');
 });
