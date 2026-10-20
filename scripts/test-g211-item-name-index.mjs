@@ -104,7 +104,7 @@ test('the bound fails on the linear scan (before) and on an index-less mutation 
 
 test('setLoot never looks up the empty-list placeholder as an item name', () => {
   const app = read('../ops/ro-stack/dashboard/app.js');
-  const body = app.slice(app.indexOf('const lootEmptyPlaceholder'), app.indexOf('const supplyRuleLabels'));
+  const body = app.slice(app.indexOf('const lootEmptyPlaceholder'), app.indexOf('const supplyStageLabels'));
   assert.ok(body.includes('function setLoot'), 'setLoot source slice');
   const run = (source, items) => {
     const lookups = [];

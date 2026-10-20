@@ -11,7 +11,7 @@ const SAMPLE_SHOP = Object.freeze({ 501: { name: '紅色藥水', weight: 7, pric
 export function createMockAdapter({ carriedWeight = 240, maxWeight = 2400, zeny = 500000, weights = { 501: 50 }, fail = null } = {}) {
   let stored = defaultCanonicalConfig(3);
   stored.supply.potionWeights = { version: 1, rules: Object.entries(weights).map(([id, pct]) => ({ itemId: Number(id), weightPercent: pct })) };
-  const execution = { editable: true, applied: false, capabilities: { 'supply.enabled': 'SUPPORTED', 'combat.huntSafety': 'SUPPORTED' } };
+  const execution = { editable: true, applied: false, capabilities: { 'supply.weightTriggerPercent': 'SUPPORTED', 'combat.huntSafety': 'SUPPORTED' } };
   let pendingFail = fail;
   return {
     async getConfig() {

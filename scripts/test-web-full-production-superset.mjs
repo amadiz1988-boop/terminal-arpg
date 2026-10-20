@@ -34,10 +34,9 @@ check(!ids.includes('supplyForm') && !ids.includes('supplyWeight'),
   'superseded Supply fields are unavailable in the Player UI');
 check(app.includes('mountCharacterConfigEditor(state.character?.charId ?? state.account?.characterId)'),
   'character configuration editor mounts for the current character');
-check(app.includes("if (!$('#supplyForm')) return"),
-  'Supply projection handles the canonical editor surface');
-check(app.includes("if ($('#supplyForm')) $('#supplyForm').onsubmit"),
-  'legacy Supply form binding is optional');
+// G8L-211: the dead legacy Supply form code (projection branch and submit binding) is removed from app.js.
+check(!app.includes('#supplyForm') && !app.includes('/api/supply-cycle'),
+  'legacy Supply form code is gone from the Player UI script');
 check(server.includes("url.pathname === '/api/config' && request.method === 'GET'") &&
   server.includes("url.pathname === '/api/config' && request.method === 'PUT'"),
   'M1 character configuration API is routed');
