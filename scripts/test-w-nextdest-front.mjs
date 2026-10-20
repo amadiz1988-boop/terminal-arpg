@@ -110,7 +110,7 @@ test('wiring (app.js): the farm press asks the helper; the supply window line go
   assert.ok(apply.indexOf('NextDestinationUi.finishPress(') < apply.indexOf('preflightAccepted'), 'a next-destination press plays no teleport film');
   assert.match(apply, /AbortSignal\.any\(\[travelSignal, arrivalWait\.signal\]\)/, 'the early arrival wait can be ended on its own');
   assert.match(apply, /NextDestinationUi\.quiet\(arrivalPromise\.then/, 'an ended wait is not an unhandled rejection');
-  assert.match(app, /NextDestinationUi\.stageText\(/);
+  assert.match(app, /NextDestinationUi\?\.stageText\(stageBase, live, mapDisplayName\) \?\? stageBase/, 'the supply window renders without the helper too');
   assert.match(app, /NextDestinationUi\.townConfirmText\(/);
   const html = read('index.html');
   const at = html.indexOf('/next-destination-ui.js'), appAt = html.indexOf('/app.js');

@@ -98,6 +98,7 @@
     'derived.supplyCycle': {cells: ['afk', 'supplyStage']}, 'derived.supplyPhase': {cells: ['afk', 'supplyStage']},
     'derived.supplyItemId': {cells: ['afk', 'supplyStage']}, 'derived.supplyItemAmount': {cells: ['afk', 'supplyStage']},
     'derived.cycles': {cells: ['afk']},
+    'derived.nextDestination': {cells: ['supplyStage']}, // G8L-211 W-NEXTDEST: the supply window line carries "補給完成後會前往 X"
     inventory: {compare: 'inventory'}, 'derived.inventory': {compare: 'inventory'},
     inventoryGeneration: {compare: 'inventory'}, 'derived.inventoryGeneration': {compare: 'inventory'},
     equipment: {compare: 'equipment'},
@@ -137,6 +138,7 @@
     slots: ['derived.inventorySlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],
     cycles: ['derived.cycles'],
+    dest: ['derived.nextDestination'], // G8L-211 W-NEXTDEST (Native PHASE field dest {map,by} or null)
     inv: ['inventory', 'inventoryGeneration', 'derived.inventory', 'derived.inventoryGeneration'],
     stats: [...STAT_KEYS.flatMap(key => [`character.${key}`, `derived.${key}`]), 'character.statusPoint', 'derived.statusPoint',
       ...Object.keys(derivedStatPaths)], // stats.d (N-STATS2) -> derived.attack...

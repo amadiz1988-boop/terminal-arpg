@@ -289,6 +289,7 @@ const NATIVE_CASES = [
   ['rev', {rev: 5}, ['automation']],
   ['supply', {supply: {stage: 'storageAuto', item: 501, amount: 10}}, ['afk', 'supplyStage', 'automation']],
   ['cycles', {cycles: {supply: 1}}, ['afk']],
+  ['dest (G8L-211 W-NEXTDEST: the supply journey next destination)', {dest: {map: 'pay_fild04', by: 'player'}}, ['supplyStage']],
   ['inv amount', {inv: {gen: 2, d: [slot(0, 501, 299)]}}, ['inv:0']],
   ['inv worn ammo amount (skill tree reads it)', {inv: {gen: 2, d: [slot(5, 1750, 199, {eq: 32768})]}}, ['inv:5', 'skills']],
   ['inv unequip weapon (skill tree reads worn weapons)', {inv: {gen: 2, d: [slot(2, 1201, 1)]}}, ['inv:2', 'skills']],
@@ -496,7 +497,7 @@ function wireProtocolFields() {
 // DESIGN v2.1 §1.5: persistent_agent_notify_glue.inc:54-193 (g211-n3aq) plus the designed near/notice/sk.
 const designNativeFields = ['phase', 'mode', 'owner', 'own', 'rstate', 'rev', 'arv', 'resident', 'hp', 'sp', 'zeny', 'exp', 'lv',
   'nxt', 'name', 'job', 'skp', 'farm', 'kills', 'grind', 'cstream', 'inv', 'weight', 'slots', 'supply', 'map', 'x', 'y', 'dead',
-  'respawning', 'cycles', 'stats', 'equip', 'buffs', 'near', 'notice', 'sk'];
+  'respawning', 'cycles', 'dest', 'stats', 'equip', 'buffs', 'near', 'notice', 'sk'];
 
 test('W6-D gate: wire protocol and design Native fields are all in the table or known-not-drawn', () => {
   const names = wireProtocolFields();

@@ -60,7 +60,7 @@ const mutants = [
   ['a1-finish-press-missing', APP, "if (await globalThis.NextDestinationUi.finishPress({result,", "if (await Promise.resolve(false) && ({result,", [FRONT]],
   ['a2-wait-not-abortable', APP, "AbortSignal.any([travelSignal, arrivalWait.signal])", "travelSignal", [FRONT]],
   ['a3-deadline-fixed', APP, "globalThis.NextDestinationUi.arrivalDeadline(lastState), {commandId, charId}", "30000, {commandId, charId}", [FRONT]],
-  ['a4-stage-plain', APP, "$('#supplyStage').textContent = globalThis.NextDestinationUi.stageText(enabled", "$('#supplyStage').textContent = (enabled", [FRONT]],
+  ['a4-stage-plain', APP, "globalThis.NextDestinationUi?.stageText(stageBase, live, mapDisplayName) ?? stageBase", "stageBase", [FRONT]],
   ['a5-town-confirm-plain', APP, "globalThis.NextDestinationUi.supplying(lastState) ? globalThis.NextDestinationUi.townConfirmText(town.name ?? town.map) :", "", [FRONT]],
   ['t1-interrupted-text-missing', TRM, "  SUPPLY_INTERRUPTED_BY_TRAVEL: '已前往城鎮，補給已中斷。',\n", "", [RSN]],
   ['t2-journey-ended-text-missing', TRM, "  NEXT_DESTINATION_JOURNEY_ENDED: '補給剛完成，請再按一次傳送。',\n", "", [RSN]],

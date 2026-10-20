@@ -52,6 +52,8 @@ function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPP
     queuePlayerWorldMapTeleport: async (_account, controller) => { queued.push('teleport'); teleported.push(controller); return { reason: 'WORLD_MAP_TELEPORT_QUEUED' }; },
     playerWorldMapAvailability: async () => ({ maps: [], towns: [{ map: 'prontera', buttonState: 'AVAILABLE', cost: 500, currentZeny: 9999, cooldownRemaining: 0 }] }),
     nativeSupplyPolicyCommandEnabled: false,
+    // the handler-native-wait guard of P-ASYNC-1 (#276) wraps these calls; absent on main, a pass-through here keeps this seam valid on both
+    assertHandlerNativeWaitAllowed: () => {}, withLegacyHandlerNativeWaitPermit: (_site, _at, _kind, fn) => fn(),
     Date, Promise, Number, String, Array, Object, Set, Map, Boolean, RegExp,
   };
   const run = runInNewContext(section('function teleportStepCommand(', '\nasync function queuePlayerWorldMapTeleport(') + '\nqueueManualRainbowIntentOnce', context);
