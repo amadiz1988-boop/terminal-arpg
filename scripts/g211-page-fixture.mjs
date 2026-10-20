@@ -6,13 +6,16 @@
 // page alone for the idle window while the fixture fires every lifecycle event, observer and channel message the connection
 // rules name. The probe's verdict is the result. Run directly (`node --experimental-vm-modules scripts/g211-page-fixture.mjs`)
 // or through runPage(); the module scripts need --experimental-vm-modules (without it they are reported as skipped).
+// Scenario `command` (PK-TT A4): after entry, one user press (a POST), the server pushes the command result on the state stream, then
+// the page is left alone for A4_SECONDS virtual seconds; every API read after the result is `a4.afterResult` (the TT A4 verdict:
+// a page that asks the server for anything after a pushed result is refreshing). Nothing here waives a read.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { setImmediate } from 'node:timers';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { publicObservationPolicy } from '../ops/ro-stack/web-observation.mjs';
-import { createFlowProbe } from './g211-flow-probe.mjs';
+import { createFlowProbe, READ_METHODS, API_PATH } from './g211-flow-probe.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLIENT_ROOT = 'ops/ro-stack/dashboard';
@@ -184,6 +187,12 @@ function fakeServer(probe, { frame = FRAMES.idle, loggedIn = true } = {}) {
     handle: (request) => handler(request),
     heartbeat: () => { for (const s of streams) s.send('heartbeat', { v: 1, t: 'heartbeat', cid: frame.cid, at: probe.now() }); },
     delta: () => { seq += 1; for (const s of streams) s.send('delta', { v: 1, t: 'delta', cid: frame.cid, epoch: frame.epoch, seq, ts: probe.now(), u: 'imm', r: 'X', f: { hp: [Array.isArray(frame.f.hp) ? frame.f.hp[1] - (seq % 2) : 1, Array.isArray(frame.f.hp) ? frame.f.hp[1] : 1] } }); },
+    // A Native `t=command` result frame as the relay forwards it: event `command`, data = the frame plus characterId (state-sse.mjs).
+    pushCommand: (view) => {
+      const event = { type: 'command', v: 1, t: 'command', cid: frame.cid, epoch: frame.epoch, ts: probe.now(), command: { charId: frame.cid, ...view } };
+      for (const s of streams) s.send('command', { ...event, characterId: frame.cid });
+      return streams.size;
+    },
     // The server side ends every open stream (a real disconnect: relay restart, network drop).
     drop: () => { for (const s of [...streams]) s.close(); },
     get streams() { return streams.size; },
@@ -256,7 +265,8 @@ function scriptsOf(html) {
 }
 // Scenarios: `game` (logged in, enters the game, then idle), `login` (no session: the login page left open), `drop` (as
 // game, and the server ends the stream once in the idle window: one re-entry is allowed, a reconnect storm is not).
-export async function runPage({ root = REPO, files = {}, runtime = null, scenario = 'game', idleSeconds = null, stepSeconds = 5, extraEvents = true, trace = false } = {}) {
+export const A4_SECONDS = 5;
+export async function runPage({ root = REPO, files = {}, runtime = null, scenario = 'game', idleSeconds = null, stepSeconds = 5, extraEvents = true, trace = false, command = null } = {}) {
   const read = (rel) => (rel in files ? files[rel] : readFileSync(join(root, rel), 'utf8'));
   const registry = JSON.parse(read('docs/g211/flow-registry.json'));
   const events = idleEvents(registry);
@@ -389,8 +399,30 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
   const streamOpen = server.streams;
   // The idle window: no user input. Heartbeats every 15 s and a Native delta every 10 s keep arriving; the page is blurred
   // and focused, hidden and shown, goes online, sees another tab's storage/message/channel post, history and resize events.
-  probe.startIdle();
-  const steps = Math.ceil(idleMs / (stepSeconds * 1000));
+  let a4 = null;
+  if (scenario === 'command') {
+    const views = command?.views ?? (command?.view ? [command.view] : []);
+    if (!command?.path || !views.length || views.some((view) => !view?.commandId)) throw new Error('scenario command needs { path, body, views: [{ commandId, status, ... }] }');
+    probe.startIdle();
+    const before = probe.requests.length;
+    await settle(probe.user(async () => { try { await window.fetch(command.path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(command.body ?? {}) }); } catch (e) { probe.errors.push({ kind: 'press', message: String(e?.message ?? e).slice(0, 200) }); } }));
+    await probe.advance(1000);
+    const pressed = probe.requests.slice(before).filter((r) => r.method !== 'GET').map((r) => ({ method: r.method, path: r.path }));
+    // the result: one pushed frame on the open state stream, as a stream event (never a user action)
+    const resultAt = probe.elapsed();
+    let streams = 0;
+    for (const [i, view] of views.entries()) {
+      streams = probe.event('sse:command', () => server.pushCommand(view));
+      if (i < views.length - 1) await probe.advance(1000);
+    }
+    await probe.advance(A4_SECONDS * 1000);
+    const seen = views.map((view) => window.StateDelta?.commands?.latest?.(view.commandId) ?? null);
+    a4 = { pressed, streams, resultSeen: seen.every((latest, i) => Boolean(latest) && latest.status === views[i].status), resultAt,
+      afterResult: probe.requests.filter((r) => r.t > resultAt && READ_METHODS.includes(r.method) && (API_PATH.test(r.path) || r.transport === 'navigation'))
+        .map((r) => ({ t: r.t, method: r.method, path: r.path, origin: r.origin, event: r.event })) };
+  }
+  if (scenario !== 'command') probe.startIdle();
+  const steps = scenario === 'command' ? 0 : Math.ceil(idleMs / (stepSeconds * 1000));
   for (let i = 0; i < steps; i += 1) {
     if (i % 3 === 0) probe.event('sse:heartbeat', () => server.heartbeat());
     if (scenario === 'drop' && i === 4) probe.event('server-drop', () => server.drop());
@@ -412,7 +444,7 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
   if (document.hidden) { probe.event('visibilitychange', () => { document.hidden = false; document.visibilityState = 'visible'; fireWindow('visibilitychange'); dom.fire(document, 'visibilitychange', {}); }); await probe.advance(1000); }
   process.off('unhandledRejection', unhandled);
   const report = probe.report();
-  return { ...report, loaded, skipped, failed, booted: { streamsBeforeEnter: inGameBefore, streamsAfterEnter: streamOpen, streamsAtEnd: server.streams },
+  return { ...report, a4, loaded, skipped, failed, booted: { streamsBeforeEnter: inGameBefore, streamsAfterEnter: streamOpen, streamsAtEnd: server.streams },
     requests: probe.requests, errors: probe.errors };
 }
 

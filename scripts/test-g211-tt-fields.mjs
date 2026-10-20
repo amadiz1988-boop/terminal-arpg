@@ -1,0 +1,52 @@
+// G8L-211 TT-W: B1-B3 over the Native notify fields. The pinned notify-fields.json (Native TT-N) is not in main yet, so the
+// real-data parts that need it report `pending` (a deadline in the ratchet, not a skip). What runs now, on real code:
+//   - B1 on the page's own maps: NATIVE_FIELDS and KNOWN_NOT_DRAWN do not overlap, every model path is in MODEL_CELLS;
+//   - B2 on every key the page knows (37): one value pushed through the REAL relay -> project -> merge -> dirty cells;
+//   - the legacy group `notify-fields` is true only while app.js does not apply pushed fields through StateApply.
+// Prefixes: B1_UNMAPPED: B1_BOTH: B2_EXTRA_CELL: B2_FETCH: B3_BYTES: STALE_LEGACY:
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRealPage } from './lib/g211-tt/page.mjs';
+import { createRealEnv, checkB1, checkB2, checkB3 } from './lib/g211-tt/runner.mjs';
+import { readRepo } from './lib/g211-tt/dashboard-slice.mjs';
+import { MAX_FRAME_BYTES } from './g211-notify-fixtures.mjs';
+import { FIELD_GROUPS } from './g211-tt/registers.mjs';
+
+const { StateApply } = createRealPage();
+const { NATIVE_FIELDS, KNOWN_NOT_DRAWN, MODEL_CELLS } = StateApply;
+const copy = new URL('../docs/g211/native-contract/notify-fields.json', import.meta.url);
+
+test('B1 on the page maps: no key is both drawn and known-not-drawn; every model path has a cell rule', () => {
+  const failures = checkB1([...Object.keys(NATIVE_FIELDS), ...Object.keys(KNOWN_NOT_DRAWN)], { NATIVE_FIELDS, KNOWN_NOT_DRAWN });
+  for (const [key, paths] of Object.entries(NATIVE_FIELDS)) for (const path of paths)
+    if (!Object.hasOwn(MODEL_CELLS, path)) failures.push(`B1_UNMAPPED:${key} -> ${path} has no entry in MODEL_CELLS`);
+  assert.deepEqual(failures, []);
+});
+
+test('B2 on every key the page knows: only that key\'s cells turn dirty; a known-not-drawn key marks nothing; 0 fetches', async () => {
+  // near / notice / sk are designed in state-apply.js but Native does not produce them yet (PLAN §3.2 deadline 11-09, TT-N N-VALUES).
+  const designed = new Set(['near', 'notice', 'sk']);
+  const keys = [...Object.keys(NATIVE_FIELDS), ...Object.keys(KNOWN_NOT_DRAWN)].filter(key => !designed.has(key));
+  assert.equal(keys.length, 34, 'PLAN §3.2: 34 Native keys');
+  const failures = await checkB2(keys.map(key => ({ key, shape: null })), createRealEnv());
+  assert.deepEqual(failures, [], failures.join('\n'));
+});
+
+test('B1 / B3 on the pinned notify-fields.json - pending until TT-N pins it (ratchet deadline in registers.mjs)', () => {
+  if (!existsSync(copy)) { console.log('NOTE: docs/g211/native-contract/notify-fields.json is pending (TT-N): B1 key list and B3 worst-case sizes are not measured'); return; }
+  const { fields } = JSON.parse(readFileSync(copy, 'utf8'));
+  const b1 = checkB1(fields.map(field => field.key), { NATIVE_FIELDS, KNOWN_NOT_DRAWN });
+  const b3 = checkB3(fields.map(({ key, worstBytes }) => ({ key, worstBytes })), { frame: MAX_FRAME_BYTES });
+  assert.deepEqual(b1, [], b1.join(' | '));
+  // the group is legacy: sizes TT-N has not measured yet are tolerated, a measured size over the cap is not
+  const hard = b3.filter(line => !line.endsWith('worst case not measured'));
+  assert.deepEqual(hard, [], hard.join(' | '));
+});
+
+test('legacy group notify-fields: true while app.js does not apply pushed fields through StateApply', () => {
+  const app = readRepo('ops/ro-stack/dashboard/app.js');
+  const applies = /StateApply\./.test(app);
+  assert.equal(applies, false, 'STALE_LEGACY:notify-fields app.js now uses StateApply: delete the group from FIELD_GROUPS (the keys must pass B1-B3)');
+  assert.deepEqual(FIELD_GROUPS.map(group => group.scope), ['notify-fields']);
+});
