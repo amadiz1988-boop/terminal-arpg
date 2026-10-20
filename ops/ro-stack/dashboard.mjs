@@ -72,7 +72,7 @@ import { createGoogleAccountAuth, createGoogleRouteHandler } from './google-acco
 import { characterAutonomyEligibility } from './oauth-account-auth.mjs';
 import { createServer } from 'node:http';
 import { createFarmOperationLifecycle } from './dashboard/farm-operation-lifecycle.mjs';
-import { createPendingRelease, releasesPending } from './dashboard/pending-release.mjs';
+import { createPendingRelease, sendUnknown } from './dashboard/pending-release.mjs';
 import { commandOutcome, isTerminalOutcome } from './dashboard/command-outcome.mjs';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import {
@@ -492,8 +492,7 @@ function awaitLiveRevision(charId, revision, timeoutMs) {
 }
 // TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
 stateSseBroker.relay?.onEvent((event) => {
-  // W1 fix3: a Native command frame (commandSource both/native; the relay drops it for web) ends its command's Web bookkeeping too.
-  if (event.type === 'command') settleCommandResult({ ...event.command, charId: event.cid });
+  if (event.type === 'command') settleCommandResult({ ...event.command, charId: event.cid }); // W1 fix3: a Native command frame (both/native) too
   pushReadModel.accept(event);
   connectionChatCache.accept(event);
   connectionObservationCache.accept(event);
@@ -1686,12 +1685,11 @@ const worldTree = createWorldTreeServer({
 });
 for (const action of worldTree.actions) { ownershipActions.add(action); rolloutGatedActions.add(action); }
 for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.add(action); // G8L-239: social_emotion via submitEmotion.
-// W1 fix3: the one cleanup entry for every terminal result source (Web result push, Native command frame; the HTTP admission row goes
-// through pendingRelease.send, which registered the pending before sending). Only that command's own bookkeeping ends: start_farm's activation, the pending holding that commandId.
+// W1 fix3: every terminal result source (push, Native frame, admission row via pendingRelease.send) ends only that command's bookkeeping.
 function settleCommandResult(row) {
   if (!isTerminalOutcome(commandOutcome(row))) return;
   if (row.action === 'start_farm') farmOperations.settleActivation(row.charId, row.commandId);
-  pendingRelease.settle(row);
+  return pendingRelease.settle(row); // fix5: the fenced durable cleanup itself, for a caller that awaits it
 }
 // G8L-211 W2-A: Web-side command result push until Native sends command frames (指令結果推送合約 v0.4 §7). A result
 // wake reads only the in-flight ids of a watched character (never on a timer); works for PA_RESULT_V1 and V2.
@@ -1700,7 +1698,6 @@ const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
   receiptActions: [...STATIC_RECEIPT_ACTIONS, ...worldTree.actions],
   // W2 fix16/fix20: a start_farm that reached a terminal result is no longer "accepted but not yet effective": manual travel's
   // "previous trip" and 停止掛機's snapshot (startSnapshot / settledBefore) both read this.
-  // W1 hotfix: a rejected / closed teleport or hunt command frees its pendingRelocations guard at once (a refusal is a result, the page is operable again).
   onSettled: settleCommandResult });
 persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
@@ -3154,14 +3151,10 @@ async function tryResumePaidFarmSwitch(account, intent, ownership, live) {
     attempts: intent.attempts,
     paidResumeAttempted: true,
   });
-  // W1 fix4: the pending (with this commandId) exists before the command is sent; every result source then settles it by commandId.
-  const commandId = randomUUID();
-  return pendingRelease.send(Number(account.characterId), {
-    accountId: Number(account.accountId), charId: Number(account.characterId),
-    targetMap: intent.targetMap, parentFarmMap: intent.parentFarmMap,
-    stage: 'WAIT_PAID_FARM_RESUME', commandId,
-    commandRevision: Number(ownership.revision), attempts: 0, busy: false,
-    deadline: Date.now() + 60_000,
+  const commandId = randomUUID(); // W1 fix4: the pending holds this id before the command is sent
+  return pendingRelease.send(Number(account.characterId), { accountId: Number(account.accountId), charId: Number(account.characterId),
+    targetMap: intent.targetMap, parentFarmMap: intent.parentFarmMap, stage: 'WAIT_PAID_FARM_RESUME', commandId,
+    commandRevision: Number(ownership.revision), attempts: 0, busy: false, deadline: Date.now() + 60_000,
   }, () => queueOwnershipCommand(account, Number(account.characterId),
     { action: 'resume_paid_farm_switch', expectedRevision: Number(ownership.revision), commandId },
     { targetMap: intent.targetMap }));
@@ -3194,7 +3187,6 @@ const deferredFarmResumeRunning = new Set();
 // selects a monster; no mobId is resolved, generated or persisted. No route
 // waypoint, portal sequence or raw command ever comes from the browser.
 const relocationRequests = new Map(); // charId -> the admitting request's guard token (W1 fix4)
-// W1 fix3: durable cleanup joins the same per-character fence as every intent writer (queued behind it, inline for its owner).
 const pendingRelease = createPendingRelease({ pendingRelocations, relocationRequests, readPersistedRelocation, clearPersistedRelocation,
   serialize: (charId, work) => farmOperations.run(charId, work, { allowStopped: true }) });
 
@@ -3391,8 +3383,7 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
         (manualRainbowAdmissions.get(charId) ?? 0) > 1))
       throw new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused'); // before the fence: nothing of this press exists yet
   };
-  // W1 fix3 (review M3): a pending whose own command Native already refused or closed is not live work. This press reads that one
-  // command once (a player-triggered read, no loop) and releases it with its durable intent before deciding the trip is busy.
+  // W1 fix3 (review M3): a pending whose command Native already refused or closed is not live work: one player-triggered read releases it.
   if (preservePendingTeleport && pendingRelocations.get(charId)?.commandId && !relocationRequests.has(charId))
     await releaseSettledTownPending(account, charId);
   // Claim synchronously before any await or cancellation. Independent tabs share this character admission.
@@ -3718,13 +3709,9 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         await writeJsonAtomic(join(instancesRoot, instanceId(account.accountId),
           'grind-target.json'), grindTarget);
         observationConfigCache.delete(`grind:${Number(account.accountId)}`);
-        command = await pendingRelease.send(charId, {
-          accountId: Number(account.accountId), charId, targetMap: mapId,
-          activation,
-          stage: 'WAIT_FARM', commandId: activation.commandId,
-          attempts: 0, busy: false,
-          deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
-        }, async () => {
+        command = await pendingRelease.send(charId, { accountId: Number(account.accountId), charId, targetMap: mapId, activation,
+          stage: 'WAIT_FARM', commandId: activation.commandId, attempts: 0, busy: false,
+          deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1) }, async () => {
           const queued = await queueArrivedFarmActivation(account,
             { targetMap: mapId, activation }, Number(controller.revision));
           if (!queued) throw new HttpError(409, 'farm_arrival_not_confirmed');
@@ -3809,7 +3796,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
             ...(nativeSupplyPolicyCommandEnabled && kind === 'farm'
               ? { supplyPolicy: await loadNativeSupplyPolicy(account) } : {}) }), request);
     } catch (error) {
-      if (!recovering) await clearPersistedRelocation(account);
+      if (!recovering && !sendUnknown(error)) await clearPersistedRelocation(account); // fix5 (R2): unknown = the trip may run
       throw error;
     }
     return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId,
@@ -3822,19 +3809,10 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   }
 }
 
-// G8L-211 W-RELOC: a town / World Tree teleport pending ends with its command, but nothing else clears it any more
-// (reconcileRelocations is gone). The player's next press reads that one command once (no loop, no timer): a
-// terminal command releases the pending and its durable intent; anything else, or an unreadable row, keeps the guard.
-// W1 hotfix: any pending whose command Native rejected (or closed without a known result) is released the same way, whatever its stage
-// or kind. The terminal push (pendingRelease.onSettled) does it first; this covers a push nobody was watching. CONFIRMED still frees
-// only a town teleport waiting for arrival.
+// G8L-211 W-RELOC: a town / World Tree teleport pending (W1 hotfix: any pending) ends with its command. For a push nobody was watching, the
+// next press reads that command once (no loop, no timer); refused / closed (or a town CONFIRMED) releases it (pending-release settleOnPress).
 async function releaseSettledTownPending(account, charId) {
-  const pending = pendingRelocations.get(charId);
-  if (!pending?.commandId) return;
-  const townArrival = pending.kind === 'town' && pending.stage === 'WAIT_WORLD_MAP_ARRIVAL';
-  const command = await getOwnershipCommand(account, charId, pending.commandId).catch(() => null);
-  if (!(townArrival ? ['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status) : releasesPending(command))) return;
-  await pendingRelease.release(charId, pending);
+  return pendingRelease.settleOnPress(charId, (commandId) => getOwnershipCommand(account, charId, commandId));
 }
 
 async function queueServerAgentRelocation(account, controller, requestedMapId) {
@@ -3943,6 +3921,7 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
       if (persistRelocation) await writePersistedRelocation(account, mapId);
       return action ? await action() : null;
     } catch (error) {
+      if (sendUnknown(error)) throw error; // fix5 (R2): the command may be stored and run: keep its intent and grind target
       if (persistRelocation) await clearPersistedRelocation(account);
       if (targetChanged) {
         if (priorTargetBytes === null) {
@@ -3981,12 +3960,8 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
         accountId: Number(account.accountId), charId, targetMap: mapId,
         stage: 'WAIT_START_FARM', commandId: stopId, attempts: 0, busy: false,
         deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
-      }, () => dispatchWithIntent(
-        () => queueOwnershipCommand(account, charId, {
-          action: 'stop_farm', expectedRevision: Number(controller.revision), commandId: stopId,
-        }),
-        true,
-      ), request);
+      }, () => dispatchWithIntent(() => queueOwnershipCommand(account, charId, {
+        action: 'stop_farm', expectedRevision: Number(controller.revision), commandId: stopId }), true), request);
       return {
         policy: plan.policy,
         route: null,
@@ -3999,11 +3974,8 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
     // A queued command is not an authoritative farm transition. Keep the
     // durable intent and let the same coordinator confirm AUTO_FARM.
     const startId = randomUUID();
-    const command = await pendingRelease.send(charId, {
-      accountId: Number(account.accountId), charId, targetMap: mapId,
-      stage: 'WAIT_FARM', commandId: startId,
-      attempts: 0, busy: false,
-      deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
+    const command = await pendingRelease.send(charId, { accountId: Number(account.accountId), charId, targetMap: mapId,
+      stage: 'WAIT_FARM', commandId: startId, attempts: 0, busy: false, deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
     }, () => dispatchWithIntent(
       () => queueOwnershipCommand(
         account,
@@ -4036,8 +4008,7 @@ async function queueServerAgentRelocationPrepared(account, controller, requested
     const stopId = farmActive ? randomUUID() : undefined; // no command to send: the pending carries no id
     const command = await pendingRelease.send(charId, {
       accountId: Number(account.accountId), charId, targetMap: mapId,
-      route: directStep.route, stage: 'WAIT_IDLE', commandId: stopId, attempts: 0,
-      busy: false,
+      route: directStep.route, stage: 'WAIT_IDLE', commandId: stopId, attempts: 0, busy: false,
       routeEngine: plan.routeEngine ?? null,
       sourceDigest: plan.sourceDigest ?? null,
       routeDigest: plan.routeDigest ?? null,
@@ -4603,7 +4574,7 @@ async function queueOwnershipCommand(
   // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
   let inserted;
   try { inserted = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim() !== '0'; }
-  catch (error) { commandResultPush.unregister(charId, commandId); throw error; }
+  catch (error) { throw Object.assign(error, { admission: 'unknown' }); } // fix5 (R2): the row may be stored: keep observing its result
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
   if (inserted) {
     stateSseBroker.expectWake(charId, commandId);
@@ -4626,9 +4597,9 @@ async function queueOwnershipCommand(
         commandId,
       }).catch(() => {});
     }
-    throw error;
+    throw error?.statusCode === 409 ? error : Object.assign(error, { admission: 'unknown' }); // fix5 (R2): written and woken, result unknown
   }
-  if (!command) throw new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN');
+  if (!command) throw Object.assign(new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN'), { admission: 'unknown' });
   return ownershipCommandReadback(account, charId, command);
 }
 

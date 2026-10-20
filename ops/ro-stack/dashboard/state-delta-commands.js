@@ -76,10 +76,14 @@
   // stream event alone must not (it used to wipe the text 9 ms after it was drawn). One character's text, in memory, never read back.
   // W1 fix4 (中控裁定, review2 MINOR): latestPress is the commandId of the latest press; a result of any older press (late or not) draws
   // nothing on #automationNotice, holds nothing and throws nothing to the caller that would draw it.
-  let held = null, latestPress = null;
+  // W1 fix5 (review R4/R5): leaving standby (left counts it) also retires a press still observing after UNCERTAIN; a page restore that
+  // re-enters an older press's wait is not a new press (pressed: the last 32 press ids, oldest dropped) and takes nothing back.
+  let held = null, latestPress = null, left = 0;
+  const pressed = new Set();
   function holdPressNotice(charId, text) { held = text ? {charId: Number(charId), text: String(text)} : null; }
   function heldPressNotice(state, leaving) {
-    if (held && (leaving || state?.running || Number(state?.character?.charId) !== held.charId)) held = null;
+    if (leaving || state?.running) { held = null; left += 1; }
+    else if (held && Number(state?.character?.charId) !== held.charId) held = null;
     return held?.text;
   }
   // Follow only the original command bus entry; a result may precede its POST response. C4: the pushed row carries no
@@ -87,20 +91,24 @@
   async function settleAutomationCommand(command, {isCurrent, applyController, sync, query}) {
     if (!command?.commandId) return true;
     const bus = root.StateDelta.commands;
-    if (latestPress !== command.commandId) { holdPressNotice(null); latestPress = command.commandId; } // a new press: the last refusal is history
+    if (!pressed.has(command.commandId)) { // a new press: the last refusal is history
+      holdPressNotice(null); latestPress = command.commandId; pressed.add(command.commandId);
+      if (pressed.size > 32) pressed.delete(pressed.values().next().value);
+    }
     const latest = () => latestPress === command.commandId;
     query('#automationNotice').textContent = '已送出，等待遊戲伺服器確認';
     const settled = bus.isSettled(command) ? command
       : await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId, deadlineMs: 60_000, isCurrent,
-        onDeadline: () => { if (latest()) query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); }});
+        onDeadline: () => { if (!latest()) return; query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; sync(); }});
     if (!isCurrent() || !settled) return false;
     if (!latest()) return true; // settled, but a newer press owns the notice now
     applyController(settled?.controller);
     sync();
     const outcome = bus.outcome(settled);
     if (outcome === 'UNCERTAIN') {
+      const standby = left;
       void followResult(command.commandId, {deadlineMs: null, charId: command.charId, isCurrent}).then(final => {
-        if (!final || !isCurrent() || !latest()) return;
+        if (!final || !isCurrent() || !latest() || left !== standby) return;
         sync(); const later = bus.outcome(final);
         const text = later === 'CONFIRMED' ? '遊戲伺服器已確認掛機指令' : COMMAND_OUTCOME_TEXT[later] ?? automationReasonText(final.reasonCode ?? final.status);
         // W1 fix3 (review m-5): a refusal that follows UNCERTAIN is a refusal too (this is still the latest press).
