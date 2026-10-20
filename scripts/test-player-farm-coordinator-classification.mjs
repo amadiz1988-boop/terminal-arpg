@@ -134,7 +134,6 @@ const changed = structuredClone(config);
 changed.combat.travel.teleport.hp = '35%';
 assert.equal(configWriteAdmission(config, changed, { editable: true,
   capabilities: m1ConfigExecutionCapabilities(true, true) }).ok, false);
-config.supply.enabled = true;
 config.supply.services.storage.enabled = false;
 config.supply.services.sell.enabled = true;
 const policy = nativeSupplyPolicy(config);

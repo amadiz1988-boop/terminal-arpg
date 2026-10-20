@@ -19,8 +19,8 @@ assert.equal(economyPrecondition({ ...eligibility, groupId: 99 }, before, invent
 assert.equal(economyPrecondition(eligibility, { ...before, inventory: { 502: 1, 503: 0 } }, inventory), 'FIXTURE_PREIMAGE_NOT_EMPTY');
 const original = defaultCanonicalConfig();
 const config = economyTestConfig(original, 17);
-assert.equal(original.supply.enabled, false);
-assert.equal(config.supply.enabled, true);
+assert.equal(Object.hasOwn(original.supply, 'enabled'), false); // G8L-211: no supply switch
+assert.equal(Object.hasOwn(config.supply, 'enabled'), false);
 assert.equal(config.supply.inventorySlotTrigger, 19);
 assert.equal(config.supply.services.buy.enabled, false);
 assert.deepEqual(config.supply.itemRules.filter(row => ['502', '503'].includes(row.item))

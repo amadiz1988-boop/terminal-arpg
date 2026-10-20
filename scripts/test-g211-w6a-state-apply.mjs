@@ -206,7 +206,7 @@ test('T9 known-not-drawn fields: 0 cells, no unknown log; an unknown path falls 
   const known = push(state, {buffs: [[12, 3000]], slots: [5, 100], cstream: {on: 1}, dead: false, arv: null}, {options: {onUnknown: paths => unknown.push(...paths)}});
   expectCells(known.dirty, [], 'buffs/slots/cstream/dead/arv');
   // The table part: each known-not-drawn field is classified as known (not painted, not unknown).
-  for (const name of ['buffs', 'cstream', 'dead', 'arv', 'respawning', 'grind', 'owner', 'own', 'rstate', 'resident'])
+  for (const name of ['buffs', 'cstream', 'dead', 'respawning', 'grind', 'owner', 'own', 'rstate', 'resident'])
     if (StateApply.classifyNativeField(name) !== 'known') assert.fail(`UNCOVERED_FIELD:${name} is ${StateApply.classifyNativeField(name)}, not known`);
   for (const name of Object.keys(StateApply.NATIVE_FIELDS))
     if (StateApply.classifyNativeField(name) !== 'cells') assert.fail(`UNCOVERED_FIELD:${name} is not painted`);
@@ -289,6 +289,7 @@ const NATIVE_CASES = [
   ['rev', {rev: 5}, ['automation']],
   ['supply', {supply: {stage: 'storageAuto', item: 501, amount: 10}}, ['afk', 'supplyStage', 'automation']],
   ['cycles', {cycles: {supply: 1}}, ['afk']],
+  ['arv farm standby reason (W1 fix3 m-B: a hint, drawn by the automation cell)', {arv: {cmd: null, src: 'FARM', st: 'STANDBY', rc: 'STORAGE_FULL', at: 1000}}, ['automation']],
   ['inv amount', {inv: {gen: 2, d: [slot(0, 501, 299)]}}, ['inv:0']],
   ['inv worn ammo amount (skill tree reads it)', {inv: {gen: 2, d: [slot(5, 1750, 199, {eq: 32768})]}}, ['inv:5', 'skills']],
   ['inv unequip weapon (skill tree reads worn weapons)', {inv: {gen: 2, d: [slot(2, 1201, 1)]}}, ['inv:2', 'skills']],
