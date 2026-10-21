@@ -2,7 +2,7 @@
 // pinned yet. Pure data (the ratchet loads it from `git show origin/main:` too). Same rules as the command table: `legacy` is a
 // debt with a deadline; the lists only shrink, a deadline only moves earlier, a reason is deleted when its evidence disappears
 // (tests/test-g211-tt-fields.mjs, -reasons.mjs measure the evidence).
-export const OWNERS = Object.freeze(['J1', 'J2', 'J3', 'J4', 'W-HUNT', 'W2-F', 'W-GATE', 'W-ADMIT', 'W-RESULT', 'W-RESULT-a', 'W6-B', 'N-RESULT', 'N-PREFIX', 'TT-N', 'RETIRE']);
+export const OWNERS = Object.freeze(['J1', 'J2', 'J3', 'J4', 'W-HUNT', 'W2-F', 'N-SKILLCFG', 'W-GATE', 'W-ADMIT', 'W-RESULT', 'W-RESULT-a', 'W6-B', 'N-RESULT', 'N-PREFIX', 'TT-N', 'RETIRE']);
 
 // Native notify keys (34, notify-fields.json once TT-N pins it). One group: the page does not apply pushed fields through
 // StateApply yet (state-apply.js: "Nothing calls this file yet"); W6-B wires app.js.

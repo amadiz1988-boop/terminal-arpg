@@ -41,7 +41,7 @@ const OWNERSHIP = '/api/ro/agents/:id/ownership/commands';
 // Pack due dates: MASTER-PLAN §5.2 (B) column, 2026 (D13=C makes them an order, CI needs a date). Only moves earlier; a delay is
 // `{ due, extendedBy: '<DECISIONS card>' }`, once per pack.
 export const PACKAGE_DUE = Object.freeze(Object.fromEntries(Object.entries({
-  'TT-N': '2026-10-29', 'W2-F': '2026-10-30', 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-HUNT': '2026-11-03', RETIRE: '2026-11-03',
+  'TT-N': '2026-10-29', 'W2-F': '2026-10-30', 'N-SKILLCFG': '2026-10-30', 'W-ADMIT': '2026-10-30', 'N-RESULT': '2026-11-02', 'W-HUNT': '2026-11-03', RETIRE: '2026-11-03',
   'W-GATE': '2026-11-06', J2: '2026-11-10', 'W-RESULT': '2026-11-10', 'W-RESULT-a': '2026-11-10', 'N-PREFIX': '2026-11-12', 'W6-B': '2026-11-13',
   J1: '2026-11-17', J3: '2026-11-17', J4: '2026-11-27',
 }).map(([pack, due]) => [pack, Object.freeze({ due })])));
@@ -79,7 +79,7 @@ export const COMMAND_TABLE = Object.freeze([
   row('social.emotion', 'POST', '/api/social', { action: 'emotion' }, 'native', 'social_emotion', 'F063', 'J3', '11-17', [G, N], { registryFlow: 'F061' }),
   row('stat.allocate', 'POST', '/api/status-point', null, 'native', 'allocate_stat_point', 'F040', 'J1', '11-17', [G, N], { cells: ['stat', 'statusPoint'] }),
   row('skill.allocate', 'POST', '/api/skill-point', null, 'native', 'allocate_skill_point', 'F050', 'J1', '11-17', [G, N], { cells: ['skillPoints', 'skills'] }),
-  row('skill.automation', 'POST', '/api/skill-automation', null, 'web', null, 'F052', 'W2-F', '11-06', [R, G]),
+  row('skill.automation', 'POST', '/api/skill-automation', null, 'web', null, 'F052', 'N-SKILLCFG', '11-06', [R, G]),
   row('supply.cycle', 'POST', '/api/supply-cycle', null, 'native', 'configure_supply_policy', 'F108', 'J3', '11-17', [G, N], { cells: ['supplyRules', 'supplyForm'] }),
   row('hunt.target', 'POST', '/api/grind-target', null, 'native', 'prepare_farm_switch', 'F102', 'W-HUNT', '11-06', [W, R, G, N, S], { ...HUNT, stopFarm: true, cells: ['grind'] }),
   row('travel.town', 'POST', '/api/world-map-teleport', null, 'native', 'world_map_teleport', 'F101', 'W-HUNT', '11-06', [W, R, G, N, S], { ...HUNT, stopFarm: true, cells: ['location', 'minimap'] }),
