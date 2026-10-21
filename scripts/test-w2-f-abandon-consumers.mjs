@@ -149,13 +149,17 @@ test('I-54 auction retains an intent when ABANDONED claims the Native action', a
   const previous = globalThis.StateDelta.commands;
   let waits = 0;
   globalThis.StateDelta.commands = {wait: async (_id, options) => {
-    waits++; assert.equal(options.until(malformed), false); return null;
+    waits++; assert.equal(options.until(malformed), false);
+    assert.deepEqual(JSON.parse(store.getItem(key)), intent);
+    assert.equal(options.until(terminal), true);
+    return terminal;
   }};
   try {
     const result = await client.reconcile();
-    assert.equal(result.state, 'PENDING');
-    assert.deepEqual(JSON.parse(store.getItem(key)), intent);
-    assert.equal(waits, 1);
+    assert.equal(waits, 1, 'the malformed row must not close the intent before the exact terminal arrives');
+    assert.equal(result.state, 'REJECTED');
+    assert.equal(result.reason, '沒有送達，請再試一次');
+    assert.equal(store.getItem(key), null);
   } finally {globalThis.StateDelta.commands = previous; client.detach();}
 });
 test('I-54 hub return closes a non-delivered response without waiting for arrival or leaving a pending ID', async () => {
