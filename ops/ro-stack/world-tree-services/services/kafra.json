@@ -10,5 +10,5 @@
   "sprite": "112",
   "position": {"x": 19, "y": 24, "approachX": 19, "approachY": 23},
   "open": "ENABLED",
-  "fee": {"status": "EXTERNAL", "ref": "npc:F_KafStor fee 40 Zeny"}
+  "fee": {"status": "EXTERNAL", "ref": "npc:F_KafStor fee 0 Zeny"}
 }
