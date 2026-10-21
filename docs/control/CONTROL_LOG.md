@@ -1,3 +1,9 @@
+## 2026-10-21 11:37:26 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #300 MERGED → 2701a9594942ec313e5b774c5a5c36ebe8e7fd52
+
+head 49493156cb73896b90c8e9ad3d246a258e86cfd2（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main fa771624 + 鎖定 head 合併結果）：綠，1326 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr300-4949315-20261021-111510
+
 ## 2026-10-21 11:15:08 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #300 @ 49493156cb73896b90c8e9ad3d246a258e86cfd2
 
 W1 hotfix v2：拿掉網頁補給 guard、由 Native 判忙碌（對齊 main）
