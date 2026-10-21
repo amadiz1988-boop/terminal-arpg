@@ -112,6 +112,7 @@ test('F2 real registered mount/preview/activate isolates actor locks and retains
     const host = new Element(); host.className = 'service-entry-host'; document.append(host);
     const open = async s => {const activate = binding.mount({host, snapshot: null, pending: true, isCurrent: () => true}); activate(s); await new Promise(r => setImmediate(r));};
     await open(snapshot()); await h.reject(); assert.equal(c.inventoryBlocked, true);
+    assert.match(host.querySelector('.card-synthesis-notice').textContent, /點此核對材料/, 'rejected lock explains its manual closer');
     binding.close(); await open(snapshot()); assert.equal(c.inventoryBlocked, true, 'same actor reopening is not settlement');
     binding.close(); const next = snapshot({[changed]: changed === 'charId' ? 10 : 4, gen: 1}); h.setAnswer(next);
     await open(next);
