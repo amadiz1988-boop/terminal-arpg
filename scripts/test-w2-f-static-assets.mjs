@@ -39,7 +39,11 @@ test('static bounded task cancels and cleans its listener exactly once', async (
     removeEventListener(...args) {removes++; owner.signal.removeEventListener(...args);}};
   const work = f.c.CommandTracking.boundedAsset(() => late.promise, {signal});
   const rejected = assert.rejects(work, {name: 'AbortError'});
-  owner.abort(); await rejected; late.resolve('late'); await flush();
+  owner.abort(); await flush();
+  assert.equal(adds, 1, 'cancellation must be subscribed before work starts');
+  assert.equal(f.timers.size, 0, 'cancellation releases the deadline without waiting for work');
+  assert.equal(removes, 1);
+  await rejected; late.resolve('late'); await flush();
   assert.equal(f.timers.size, 0); assert.equal(adds, 1); assert.equal(removes, 1);
 });
 
@@ -130,4 +134,18 @@ test('rainbow window/query ABA cannot repaint a departed mount', async () => {
   const before = paints.length;
   late.resolve({items: [], maps: {}, mobs: {}}); await flush();
   assert.equal(paints.length, before, 'returning to the same query must not revive the old window');
+});
+
+test('rainbow replacement mount alone paints after a shared load, even when the query returns to A', async () => {
+  const late = deferred(), paints = [];
+  const f = fixture({fetch: async () => ({ok: true, json: () => late.promise}), document: {createElement: () => ({})}});
+  f.run('rainbow-item-search.js');
+  const list = {dataset: {}, isConnected: true, replaceChildren: (...nodes) => paints.push(nodes)}, input = {value: 'A'};
+  const api = f.c.RainbowItemSearch;
+  api.mountQuery(list, input, {}, () => {});
+  input.value = 'B'; api.mountQuery(list, input, {}, () => {});
+  input.value = 'A'; api.mountQuery(list, input, {}, () => {});
+  const before = paints.length;
+  late.resolve({items: [], maps: {}, mobs: {}}); await flush();
+  assert.equal(paints.length, before + 1, 'only the newest window may paint the shared result');
 });
