@@ -142,3 +142,32 @@ test('cancelAll settles an outstanding journal read even if Web Locks ignores ab
   try {assert.equal(settled, true, 'UI cancellation settles metadata work without waiting for the external lock');}
   finally {grant(); await pending;}
 });
+
+test('cancelled standalone journal begin cannot write when an abort-ignoring lock eventually grants', async () => {
+  const shared = external(), {c, journal} = browser(shared); let grant;
+  shared.locks.request = (_key, _options, callback) => new Promise(resolve => {grant = () => resolve(callback());});
+  const pending = journal.begin(owner, id).catch(error => error);
+  await flush(); c.CommandTracking.cancelAll(); await pending;
+  grant(); await flush();
+  assert.equal(shared.storage.getItem('g211-command-recovery:3:7'), null, 'no isCurrent callback is required for the abort guard');
+});
+
+test('new C8 snapshots remove obsolete queued identities without evicting any still-unknown work', async () => {
+  const {c, journal} = browser(), first = Array.from({length: 256}, (_, i) => `30000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  const second = first.map(key => key.replace(/^3/, '4'));
+  for (const key of first) await journal.begin(owner, key);
+  const releases = [], reads = [];
+  const r = replay(c, (_cid, key) => new Promise(resolve => {reads.push(key); releases.push(() => resolve({...terminal, commandId: key}));}));
+  try {
+    r.opened(); r.full({epoch: 'a'}); await flush(); assert.equal(reads.length, 8);
+    for (const key of first) c.StateDelta.commands.deliver({command: {...terminal, commandId: key}});
+    await flush(); assert.equal((await journal.pending(owner)).length, 0);
+    for (const key of second) await journal.begin(owner, key);
+    r.lost(); await flush();
+    while (releases.length) {for (const release of releases.splice(0)) release(); await flush();}
+    assert.equal(reads.length, 264, 'only the original eight active reads plus the latest 256 durable IDs');
+    assert.equal(reads.filter(key => first.includes(key)).length, 8, 'evicted bus cache entries do not resurrect deleted metadata');
+    assert.equal(new Set(reads).size, reads.length);
+    assert.equal((await journal.pending(owner)).length, 0);
+  } finally {r.closed(); c.CommandTracking.cancelAll();}
+});
