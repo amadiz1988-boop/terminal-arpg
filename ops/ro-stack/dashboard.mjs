@@ -2840,10 +2840,8 @@ async function queueCanaryAutomation(account, controller, body) {
     if (blocker === 'task_already_active') error.automationController = controller;
     throw error;
   }
-  // A farm target that is not the character's authoritative current map is a
-  // relocation, not a direct start: rAthena only accepts start_farm on the
-  // target map, so reuse the W4 coordinator (STOP_FARM -> START_NAVIGATION ->
-  // arrival -> START_FARM). An unavailable live position fails closed.
+  // Cross-map hunting carries canonical farmRules in world_map_teleport;
+  // Native N-ARRIVE-N1 starts on arrival, without a Web arrival coordinator.
   if (action === W1_ACTION.START_FARM) {
     // FARMABLE_MAP_REQUIRED: a persisted map with no monster spawn is an explicit
     // blocker, never silently rewritten to another map.
@@ -3641,6 +3639,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         : await queueOwnershipCommand(account, charId,
           { action: 'world_map_teleport', expectedRevision: Number(controller.revision), commandId },
           { targetMap: mapId, kind, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
+            ...(kind === 'farm' ? { farmRules: activation.rules } : {}),
             ...(nativeSupplyPolicyCommandEnabled && kind === 'farm'
               ? { supplyPolicy: await loadNativeSupplyPolicy(account) } : {}) });
     } catch (error) {
@@ -8660,7 +8659,8 @@ async function nativeSupplyConfigExecution(account, config) {
       ? 'SAVED_FOR_NEXT_FARM' : 'POLICY_NOT_YET_CONFIRMED',
     capabilities: m1ConfigExecutionCapabilities(nativeSupplyPolicyCommandEnabled, true, undefined,
       ownership.targetRules?.supplyWeightContractVersion === 1),
-    weightMigration: config.supply.potionWeights === undefined ?
+    weightMigration: ownership.targetRules?.supplyWeightContractVersion === 1 &&
+      supplyWeightCommandEnabled() && config.supply.potionWeights === undefined ?
       migratePotionWeights(config, ownership.targetRules?.supplyWeightFacts) : null,
     weightFacts: ownership.targetRules?.supplyWeightContractVersion === 1 ? ownership.targetRules?.supplyWeightFacts : null };
 }
