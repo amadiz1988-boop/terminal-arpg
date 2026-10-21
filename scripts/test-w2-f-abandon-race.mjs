@@ -38,8 +38,12 @@ for (const winner of ['abandon', 'service_shop_buy']) test(`same-PK concurrent a
     assert.ok(text.includes('c.payload_hash,s.account_id'));
     assert.match(text, /WHERE c.command_id IN \('[0-9a-f-]+'\) LIMIT 1;$/);
     const row = rows.get(/IN \('([0-9a-f-]+)'\) LIMIT 1;/.exec(text)[1]);
-    return row ? [row.commandId, row.charId, row.action, row.expectedRevision, row.status, row.reasonCode,
-      row.resultingRevision ?? '', row.confirmedAt, row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '', row.hash, row.accountId].join('\t') : '';
+    if (!row) return '';
+    const columns = [row.commandId, row.charId, row.action, row.expectedRevision, row.status, row.reasonCode,
+      row.resultingRevision ?? '', row.confirmedAt, row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '', row.hash, row.accountId];
+    assert.equal(columns.length, 13, 'fixture must return all public, sequence, intent, hash and owner columns');
+    assert.equal(columns[11], row.hash); assert.equal(columns[12], row.accountId);
+    return columns.join('\t');
   };
   const push = createCommandResultPush({sql, broker: {settings: {commandSource: 'native'}, publish: frame => frames.push(frame), clearWake() {}}});
   const abandon = createCommandAbandon({sql, push, HttpError, clock: () => 42});
