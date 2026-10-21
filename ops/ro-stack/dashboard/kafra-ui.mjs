@@ -4,6 +4,7 @@ import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
+import {SERVICE_ENTRY_MESSAGES, serviceEntryMessage} from './service-entry-messages.mjs';
 // Capture the parent's writer independently of the HTTP helper's shorter lifetime.
 function captureOwner() {
   const writer = globalThis.stateWriter, token = writer?.token();
@@ -86,7 +87,7 @@ export class KafraController {
         } catch (error) {
           if (!owns()) return;
           if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
-          if (commandAdmissionRefused(error)) { observer.abort(); this.clear(); this.emit('REJECTED', refusalReason(error, reasons)); }
+          if (commandAdmissionRefused(error)) { observer.abort(); this.clear(); this.emit('REJECTED', refusalReason(error, {...SERVICE_ENTRY_MESSAGES, ...reasons})); }
           else this.emit('UNCERTAIN', error.message);
         } finally { transport.abort(); if (!following) observer.abort(); }
       })();
@@ -110,7 +111,7 @@ export class KafraController {
     finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
   }
   // G8L-211 W2-B (指令結果推送合約 v0.4 §8.3): no status polling. The first row is the POST response (or one explicit read on
-  // open / 檢查); later rows are pushed. A PENDING row reads nothing; every settled result reads /api/kafra exactly once.
+  // open / 檢查); later rows are pushed. PENDING / REJECTED read nothing; other settled results read /api/kafra once.
   // Rows are classified only by commandOutcome (rule A1), never by the receipt's own outcome field.
   async poll(first = null, signal = this.waitAbort.signal, onTerminal = () => {}) {
     const owner = captureOwner(), intent = this.pending, generation = this.generation, current = () => generation === this.generation && owner() && !signal.aborted && this.pending === intent;
@@ -132,6 +133,8 @@ export class KafraController {
     const outcome = commandOutcome(command);
     if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }
     if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
+    // A refusal changes no items. Keep the last authoritative rows, even when the read model is unavailable.
+    if (outcome === 'REJECTED') { this.clear(); this.emit('REJECTED', command.reasonCode || parseKafraReceipt(command.receipt)?.reason); return 'stop'; }
     await this.readback();
     if (!isCurrent() || generation !== this.generation || this.pending !== intent) return 'stop';
     const receipt = parseKafraReceipt(command.receipt);
@@ -141,8 +144,6 @@ export class KafraController {
       } else this.emit('UNCERTAIN', 'KAFRA_READBACK_STALE');
       return 'stop';
     }
-    // §1.1: REJECTED still read once above; the transfer will never happen, so the tab is free again.
-    if (outcome === 'REJECTED') { this.clear(); this.emit('REJECTED', command.reasonCode || receipt?.reason); return 'stop'; }
     // UNKNOWN_CLOSED (§8.3, F18): the readback above is the current inventory/storage; clear so a new transfer can be sent.
     if (outcome === 'UNKNOWN_CLOSED') { this.clear(); this.emit('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return 'stop'; }
     // UNCERTAIN: stop waiting, keep one observer for a later final result (at most one more readback).
@@ -175,6 +176,9 @@ export const reasons = {
   KAFRA_SCHEMA_UNAVAILABLE: '倉庫服務尚未開放', KAFRA_READBACK_STALE: '正在等待最新背包與倉庫資料',
   KAFRA_OWNER_UNAVAILABLE: '角色目前無法使用倉庫', KAFRA_SERVICE_UNAVAILABLE: '目前無法進行倉庫交易',
 };
+export function kafraReasonMessage(code) {
+  return Object.hasOwn(reasons, code) ? reasons[code] : serviceEntryMessage(code);
+}
 export function itemLabel(row) {
   const i = row.itemIdentity;
   const cards = i.cards.filter(Boolean);

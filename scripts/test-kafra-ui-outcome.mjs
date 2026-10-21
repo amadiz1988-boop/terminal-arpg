@@ -1,5 +1,5 @@
 // G8L-211 W2-B: Kafra transaction controller per 指令結果推送合約 v0.4 §8.3 (F8, F18). The POST response is the first row,
-// PENDING rows read nothing, every settled result reads /api/kafra exactly once, GET command is never called by a push flow.
+// PENDING / REJECTED read nothing; other settled results read /api/kafra once. Push flows never GET the command.
 // Rows are what W2-A sends: the raw receipt without the four slot arrays (rx), classified only by status + reasonCode.
 import test from 'node:test';
 import assert from 'node:assert/strict';

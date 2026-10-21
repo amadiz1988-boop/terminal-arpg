@@ -1,3 +1,9 @@
+## 2026-10-22 G8L-211 卡普拉拒絕畫面小修候選
+
+倉庫拒絕原因統一安全中文查表（共用 service-entry-messages，未知碼使用中文 fallback）。REJECTED 在任何 projection readback 前結案，清 pending、解除 busy 並保留手上權威快照；沒有 consistent 快照時顯示中文拒絕與「核對」，沿用既有手動單次讀取，不新增輪詢、自動重送或其他結果管線。CONFIRMED／UNCERTAIN／UNKNOWN_CLOSED 的既有讀回語意不變。
+
+先行紅測試 commit `3607c667e`（13 項，9 FAIL）；修正後定向與相鄰 64/64 PASS，變異 8 killed／0 survived。完整 localci 與隔離瀏覽器證據以 `E:/codex-task-data/g211-kafra-ui-minor/REPORT.md` 為準。本輪僅 Web source/component 候選；未碰正式機、DB 或 Native runtime，不代表正式玩家流程／Native 延遲驗收通過。
+
 ## 2026-10-21 G8L-211 卡片合成 review3 窄修候選
 
 preflight 的單次完整權威讀取返回後，建立 pending 前再次檢查當前材料鎖與原選擇是否仍有效；GET 在途收到 compact 推送而失效時不 POST、不保存 pending、不自動重讀／重送，僅保留手動核對。一般材料核對結案後清掉過期提示，真正終態拒絕與結果文字仍保留。

@@ -48,10 +48,15 @@ test('m2 late REJECTED after UNCERTAIN is terminal without another projection re
   await h.push('ACCEPTED', 'STORAGE_RESULT_UNKNOWN'); await submitted;
   assert.equal(h.c.state, 'UNCERTAIN');
   assert.equal(h.calls.length, 2, 'existing UNCERTAIN read remains unchanged');
-  h.c.snapshot = h.before;
+  const unavailable = h.c.snapshot;
+  assert.equal(unavailable.consistent, false);
+  const ui = surface(h.c);
   await h.push();
   assert.equal(h.c.state, 'REJECTED'); assert.equal(h.c.busy, false); assert.equal(h.c.pending, null);
-  assert.equal(h.c.snapshot, h.before); assert.equal(h.calls.length, 2); h.c.detach();
+  assert.equal(h.c.snapshot, unavailable); assert.equal(h.calls.length, 2);
+  const visibleText = node => [node.textContent, ...node.children.map(visibleText)].join('\n');
+  assert.doesNotMatch(visibleText(ui.scene), /讀取中|道具 0 種/);
+  assert.ok(ui.elements.some(e => e.tag === 'button' && e.textContent === '核對' && !e.disabled)); h.c.detach();
 });
 test('m2 resumed intent without any snapshot still closes on rejection without GET', async () => {
   const h = harness();

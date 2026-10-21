@@ -1,5 +1,5 @@
 import {registerServiceEntry} from './service-entry.mjs';
-import {KafraController,reasons,itemLabel} from './kafra-ui.mjs';
+import {KafraController,kafraReasonMessage,itemLabel} from './kafra-ui.mjs';
 import {create,openSurface,closeSurface,roWindow,itemIcon,displayItem,quantityDialog,forgeSoundToggle} from './krm-frozen-shared.mjs';
 import {KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,takeKafraFilm,isKafraFilmTheme} from './kafra-themes.mjs';
 import {kafraFilm} from './kafra-film.mjs';
@@ -97,13 +97,13 @@ export function kafraSurface(controller,manifest){
       if(blocked())return;
       // Pass the original row, including its full identity and exact index.
       // The controller owns generations, idempotency, receipt and readback.
-      void controller.submit(row,operation,amount).catch(error=>{if(active)notice.textContent=reasons[error.message]||error.message;});
+      void controller.submit(row,operation,amount).catch(error=>{if(active)notice.textContent=kafraReasonMessage(error.message);});
     });
     const dialog=scene.querySelector('.town-service-quantity-body');
     const details=create('small','kafra-item-details',itemLabel({...row,name:item.name}));dialog.append(details);
   };
   const paint=()=>{
-    const snapshot=controller.snapshot,disabled=blocked();
+    const snapshot=controller.snapshot,disabled=blocked(),rejectedWithoutSnapshot=controller.state==='REJECTED'&&!snapshot?.consistent;
     for(const tab of categoryTabs.children)tab.setAttribute('aria-selected',String(tab.dataset.category===selectedCategory));
     const rows=(snapshot?.consistent?snapshot.storage:[])||[];
     list.replaceChildren(...rows.filter(row=>category(row)===selectedCategory).map(row=>{
@@ -111,14 +111,16 @@ export function kafraSurface(controller,manifest){
       button.title=itemLabel({...row,name:item.name});button.setAttribute('aria-label',`領出 ${item.refine?`+${item.refine} `:''}${item.name}，倉庫格 ${row.storageIndex}`);
       button.append(itemIcon(item),create('span','town-service-storage-name',`${item.refine?`+${item.refine} `:''}${item.name}`),create('b','',String(row.amount)));button.addEventListener('click',()=>transfer(row,'WITHDRAW'));return button;
     }));
-    if(!list.children.length)list.append(create('span','town-service-empty',snapshot?.consistent?'此分類沒有道具':'讀取中'));
+    if(!list.children.length)list.append(create('span','town-service-empty',snapshot?.consistent?'此分類沒有道具':rejectedWithoutSnapshot?'尚無可顯示的倉庫資料，請核對':'讀取中'));
     const inventory=(snapshot?.consistent?snapshot.inventory:[])||[];
     grid.replaceChildren(...inventory.map(row=>{
       const item=displayItem(row),button=create('button','town-service-slot');button.type='button';button.disabled=disabled;button.dataset.index=String(row.inventoryIndex);button.dataset.operation='DEPOSIT';
       button.title=itemLabel({...row,name:item.name});button.setAttribute('aria-label',`存入 ${item.refine?`+${item.refine} `:''}${item.name}，背包格 ${row.inventoryIndex}`);
       button.append(itemIcon(item),create('b','',row.amount>1?String(row.amount):''));button.addEventListener('click',()=>transfer(row,'DEPOSIT'));return button;
     }));
-    count.textContent=snapshot?.consistent?`數量 ${snapshot.usedSlots} / ${snapshot.capacity}`:'讀取中';bagFoot.textContent=`道具 ${inventory.length} 種 · 點選後輸入數量`;
+    count.textContent=snapshot?.consistent?`數量 ${snapshot.usedSlots} / ${snapshot.capacity}`:rejectedWithoutSnapshot?'倉庫資料尚未核對':'讀取中';
+    bagFoot.textContent=rejectedWithoutSnapshot?'道具資料尚未核對':`道具 ${inventory.length} 種 · 點選後輸入數量`;
+    refresh.textContent=rejectedWithoutSnapshot?'核對':'更新';
     refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending;check.disabled=controller.busy;
   };
   categories.forEach(([id,label])=>{
@@ -138,8 +140,8 @@ export function kafraSurface(controller,manifest){
     if(!active)return;scene.dataset.state=state;
     if(film&&state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;film.kafraShock();}
     notice.textContent=states[state]||'';
-    if(typeof detail==='string')notice.textContent+=`：${reasons[detail]||detail}`;
-    if(snapshot?.reason&&!['REJECTED','UNCERTAIN','CHECKING','CLOSED'].includes(state))notice.textContent=reasons[snapshot.reason]||'目前無法使用倉庫';paint();
+    if(typeof detail==='string')notice.textContent+=`：${kafraReasonMessage(detail)}`;
+    if(snapshot?.reason&&!['REJECTED','UNCERTAIN','CHECKING','CLOSED'].includes(state))notice.textContent=kafraReasonMessage(snapshot.reason);paint();
     if(['READY','CONFIRMED','REJECTED','UNCERTAIN','CLOSED'].includes(state))requestAnimationFrame(revealAboveNavigation);
   };
   refresh.addEventListener('click',()=>void controller.open());check.addEventListener('click',()=>void controller.check());
