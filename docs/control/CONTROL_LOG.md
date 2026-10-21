@@ -1,3 +1,9 @@
+## 2026-10-21 11:30:21 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #97 @ 1fb60b9d192cf35b46d068effa894f4a4e31a8d0
+
+I-72 卡普拉開倉付款前判定准入（拒絕不收費）
+
+本機 CI（乾淨 worktree：origin/main b2448676 + 鎖定 head 合併結果）：綠，2285 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr97-1fb60b9-20261021-113022
+
 ## 2026-10-21 11:38:25 (UTC+8) G8L-211 DEPLOY START 正式機 Web（main 2701a959）
 
 部署 ID G8L211-web-2701a959-20261021-1138。Web 一班：#297 TT-W 指令表、#298 W5-0 喚醒讀取上限、#299 W-GATE G0（前門查表，log 模式）、#295 P-ASYNC-Q（R10，含 018 遷移）、#276、#292、#300 W1 修正（拿掉網頁補給 guard、Native 判忙碌）。基準＝正式 Web main 0fff1438（W1）。018 已在 3308 演練（232k 列套用 1.9 s、回退 15 ms）；依 D12 資料轉換只需 DB 演練（已完成）。各 PR 審查 PASS、合併前乾淨環境本機 CI 綠。必過：drift 0、018 套用與檢查、真 Native 重連、g211-measure 雙向、smoke（補給中下一站 #90、待機原因顯示、按狩獵被拒不卡、G0 計數）。回退：rollback-211＋018 rollback 檔；G0 有問題切回 log 不重部署。執行者 model=claude-opus-5-5 effort=medium。
