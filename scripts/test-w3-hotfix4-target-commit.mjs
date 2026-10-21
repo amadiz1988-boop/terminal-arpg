@@ -330,3 +330,34 @@ test('fix4 m1 rollback 只撤自己那次：之後已提交的新選擇不被舊
   assert.equal(w.fs.current().mapId, 'pay_fild01');
   assert.equal((await w.api.readGrindTarget(account)).mapId, 'pay_fild01');
 });
+
+// ---- 提交區本身（補充）------------------------------------------------------------------------------------------
+test('fix4 提交區按帳號序列化：先開始的提交還在讀檔時，後一個選擇等它寫完再決定，最後是後選的', async () => {
+  const w = world();
+  const gate = w.fs.holdNextRead();
+  const first = w.api.adoptWorldMapFarmTarget(account, nativeController(), FARM, farmRow);
+  await turns(3);
+  const second = w.api.adoptWorldMapFarmTarget(account, nativeController(), 'pay_fild01', farmRow);
+  await turns(3);
+  gate.resolve();
+  const [restoreFirst] = await Promise.all([first, second]);
+  assert.equal(w.fs.current().mapId, 'pay_fild01');
+  await restoreFirst();
+  assert.equal(w.fs.current().mapId, 'pay_fild01', '先前那次的還原不得蓋掉後選的');
+});
+
+test('fix4 提交區有上限：同帳號等待中達 8 筆時新寫入在寫之前被拒，還原照樣進得去', async () => {
+  const w = world();
+  const gate = w.fs.holdNextRead();
+  const waiting = Array.from({ length: 8 }, (_, i) =>
+    w.api.adoptWorldMapFarmTarget(account, nativeController(), `pay_fild0${i}`, farmRow));
+  const ninthRun = outcome(w.api.adoptWorldMapFarmTarget(account, nativeController(), 'pay_fild09', farmRow));
+  gate.resolve();
+  const restores = await Promise.all(waiting);
+  const ninth = await ninthRun;
+  assert.equal(ninth.error?.message, 'GRIND_TARGET_BUSY');
+  assert.equal(ninth.error?.statusCode, 503);
+  assert.equal(w.fs.current().mapId, 'pay_fild07', '被拒的第 9 筆沒有寫入');
+  await restores.at(-1)();
+  assert.equal(w.fs.current().mapId, 'pay_fild06');
+});

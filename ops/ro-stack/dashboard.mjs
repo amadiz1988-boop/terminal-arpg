@@ -447,6 +447,7 @@ const preferenceCache = new Map();
 const statusSnapshotCache = new Map();
 const statusSnapshotReadState = new Map();
 const observationConfigCache = new Map();
+const grindTargetCommits = new Map(); // W3-HF4: per-account grind-target.json commit tail + generation
 const mapPlayerCountCache = new Map();
 const taskCommandLocks = new Map();
 const statCommandLocks = new Map();
@@ -3559,7 +3560,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
           { targetMap: mapId, activation }, Number(controller.revision));
         if (!command) throw new HttpError(409, 'farm_arrival_not_confirmed');
       } catch (error) {
-        await restoreTarget();
+        if (!commandMayBeStored(error)) await restoreTarget();
         if (!recovering && farmOperations.activation(charId) !== activation.commandId)
           await clearPersistedRelocation(account);
         throw error;
@@ -3598,7 +3599,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
               kind: 'farm', supplyPolicy, ...services,
               ...(farmRules ? { farmRules } : {}) });
         } catch (error) {
-          await restoreTarget();
+          if (!commandMayBeStored(error)) await restoreTarget();
           throw error;
         }
         return { reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,
@@ -3631,7 +3632,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
             ...(nativeSupplyPolicyCommandEnabled && kind === 'farm'
               ? { supplyPolicy: await loadNativeSupplyPolicy(account) } : {}) });
     } catch (error) {
-      if (restoreTarget) await restoreTarget();
+      if (restoreTarget && !commandMayBeStored(error)) await restoreTarget();
       if (!recovering) await clearPersistedRelocation(account);
       throw error;
     }
@@ -3644,27 +3645,52 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
 }
 
 // W3-HF3 (DECISIONS「M2 補充裁定」): commit the player's selection before INSERT can wake Native.
-// Only a failure to enqueue in this request restores it; a later Native refusal does not undo a player's choice.
+// Only a failure proven not stored restores it (W3-HF4: commandMayBeStored); a later Native refusal does not undo a player's choice.
 // The hunt button's own trip (its target is this map already) leaves the existing policy source unchanged.
 async function adoptWorldMapFarmTarget(account, controller, mapId, row) {
   if (String(controller.farmTarget?.targetMap ?? '') === mapId) return async () => {};
-  const path = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
-  const key = `grind:${Number(account.accountId)}`;
-  // Drain an older read before invalidating, so its completion cannot repopulate the old cache after the write.
-  await observationConfigCache.get(key)?.pending;
-  let previous = null;
-  try { previous = JSON.parse(await readFile(path, 'utf8')); }
-  catch (error) { if (error.code !== 'ENOENT') throw error; }
-  await writeJsonAtomic(path, {
+  const adopted = await commitGrindTarget(account, () => ({
     mapId, name: row.name ?? mapId, levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
-    source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now() });
-  observationConfigCache.delete(key);
-  return async () => {
-    await observationConfigCache.get(key)?.pending;
-    if (previous !== null) await writeJsonAtomic(path, previous);
-    else await unlink(path);
-    observationConfigCache.delete(key);
-  };
+    source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now() }));
+  // Undo only this request's own write: a later commit (another choice) stays.
+  return () => commitGrindTarget(account, (_raw, generation) =>
+    generation === adopted.generation ? adopted.raw : undefined, { rollback: true });
+}
+
+function commandMayBeStored(error) {
+  return error?.commandMayBeStored === true;
+}
+
+function grindTargetGeneration(key) {
+  return grindTargetCommits.get(key)?.generation ?? 0;
+}
+
+// W3-HF4 (review3 M1/m1): every grind-target.json writer commits here. Per account, one short file read + write at a time
+// (no SQL and no Native wait inside), decided against the file as it is now. decide(raw, generation) returns the record to
+// write, null to remove the file, or undefined to keep it. Each write bumps the generation and publishes the cache, so a
+// stale decision or a read that a commit overtook cannot bring an older value back. At most 8 wait per account (a rollback
+// always gets in); beyond that the newest is refused before it writes anything.
+async function commitGrindTarget(account, decide, { rollback = false } = {}) {
+  const key = `grind:${Number(account.accountId)}`;
+  const path = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
+  let commits = grindTargetCommits.get(key);
+  if (!commits) grindTargetCommits.set(key, commits = { generation: 0, waiting: 0, tail: Promise.resolve() });
+  if (!rollback && commits.waiting >= 8) throw new HttpError(503, 'GRIND_TARGET_BUSY', 1);
+  commits.waiting += 1;
+  const run = commits.tail.then(async () => {
+    let raw = null;
+    try { raw = JSON.parse(await readFile(path, 'utf8')); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    const next = decide(raw, commits.generation);
+    if (next === undefined) return { raw, written: false, generation: commits.generation };
+    if (next === null) await unlink(path).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+    else await writeJsonAtomic(path, next);
+    commits.generation += 1;
+    observationConfigCache.set(key, { at: Date.now(), value: next === null ? null : normalizeGrindTarget(next), pending: null });
+    return { raw, written: true, generation: commits.generation };
+  }).finally(() => { commits.waiting -= 1; });
+  commits.tail = run.catch(() => {});
+  return run;
 }
 
 // ---------------------------------------------------------------------------
@@ -4201,9 +4227,14 @@ async function queueOwnershipCommand(
   const wasWatching = commandResultPush.has(charId, commandId); // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
   commandResultPush.register(charId, commandId, action);
   // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
+  // W3-HF4 (review3 M2): from the INSERT on, a failure may hide a stored command (sql(): only a pool queue-full never reached
+  // the database). Such an error carries commandMayBeStored; a caller undoes its own side effects only for an unmarked one.
   let affected;
   try { affected = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim(); }
-  catch (error) { commandResultPush.unregister(charId, commandId); throw error; }
+  catch (error) {
+    commandResultPush.unregister(charId, commandId);
+    throw databaseQueueFull(error) ? error : Object.assign(error, { commandMayBeStored: true });
+  }
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
   if (affected !== '0') {
     stateSseBroker.expectWake(charId, commandId);
@@ -4232,10 +4263,11 @@ async function queueOwnershipCommand(
         errorCode: 'idempotency_conflict',
         commandId,
       }).catch(() => {});
+      throw error; // the row under this UUID is another request's: this payload is not stored
     }
-    throw error;
+    throw Object.assign(error, { commandMayBeStored: true }); // ROW_COUNT 0: a copy is stored, its read failed
   }
-  if (!command) throw new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN');
+  if (!command) throw Object.assign(new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN'), { commandMayBeStored: true });
   return ownershipCommandReadback(account, charId, command);
 }
 
@@ -8195,48 +8227,55 @@ async function readGrindTarget(account) {
   if (cached?.value !== undefined && now - cached.at < 1_000)
     return cached.value;
   if (cached?.pending) return await cached.pending;
+  // W3-HF4 (review3 m1): a read that a commit overtook (generation moved, or the entry was replaced) does not publish.
+  const generation = grindTargetGeneration(key);
   const pending = (async () => {
     try {
-      const value = JSON.parse(
+      return normalizeGrindTarget(JSON.parse(
         await readFile(
           join(instancesRoot, instanceId(account.accountId), 'grind-target.json'),
           'utf8',
         ),
-      );
-      // MOB_SELECTION_REMOVED / LEGACY_MOBID_IGNORED: only targetMap is read.
-      // A legacy mobId in an old grind-target.json is ignored, never exposed,
-      // never a filter and never used to reject or rewrite the map.
-      return /^[a-z0-9_]{1,31}$/.test(value?.mapId ?? '')
-        ? {
-            mapId: value.mapId,
-            name: String(value.name ?? value.mapId),
-            levelRange: value.levelRange ?? null,
-            updatedAt: Number(value.updatedAt ?? 0),
-            source: Object.values(FARM_MAP_SOURCE).includes(String(value.source ?? ''))
-              ? String(value.source)
-              : null,
-            legacyUnclassified: !Object.values(FARM_MAP_SOURCE).includes(
-              String(value.source ?? ''),
-            ),
-          }
-        : null;
+      ));
     } catch {
       return null;
     }
   })();
-  observationConfigCache.set(key, {
+  const entry = {
     at: cached?.at ?? 0,
     value: cached?.value,
     pending,
-  });
+  };
+  observationConfigCache.set(key, entry);
   try {
     const value = await pending;
-    observationConfigCache.set(key, { at: Date.now(), value, pending: null });
+    if (observationConfigCache.get(key) === entry && grindTargetGeneration(key) === generation)
+      observationConfigCache.set(key, { at: Date.now(), value, pending: null });
     return value;
   } catch (error) {
-    observationConfigCache.delete(key);
+    if (observationConfigCache.get(key) === entry) observationConfigCache.delete(key);
     throw error;
   }
+}
+
+// MOB_SELECTION_REMOVED / LEGACY_MOBID_IGNORED: only targetMap is read.
+// A legacy mobId in an old grind-target.json is ignored, never exposed,
+// never a filter and never used to reject or rewrite the map.
+function normalizeGrindTarget(value) {
+  return /^[a-z0-9_]{1,31}$/.test(value?.mapId ?? '')
+    ? {
+        mapId: value.mapId,
+        name: String(value.name ?? value.mapId),
+        levelRange: value.levelRange ?? null,
+        updatedAt: Number(value.updatedAt ?? 0),
+        source: Object.values(FARM_MAP_SOURCE).includes(String(value.source ?? ''))
+          ? String(value.source)
+          : null,
+        legacyUnclassified: !Object.values(FARM_MAP_SOURCE).includes(
+          String(value.source ?? ''),
+        ),
+      }
+    : null;
 }
 
 async function readCharacterSavePoint(accountId, charId = null) {
@@ -8371,14 +8410,8 @@ async function saveGrindTarget(account, requestedMapId) {
     source: FARM_MAP_SOURCE.PLAYER_OVERRIDE,
     updatedAt: Date.now(),
   };
-  const previousTarget = await readGrindTarget(account),
-    targetPath = join(instancesRoot, id, 'grind-target.json');
-  await writeJsonAtomic(targetPath, target);
-  observationConfigCache.set(`grind:${Number(account.accountId)}`, {
-    at: Date.now(),
-    value: target,
-    pending: null,
-  });
+  const previousTarget = await readGrindTarget(account);
+  await commitGrindTarget(account, () => target);
   const configPath = join(instancesRoot, id, 'control', 'config.txt');
   let config = await readFile(configPath, 'utf8');
   const originalConfig = config;
@@ -9697,22 +9730,21 @@ async function ensureDefaultGrindTarget(account, existingTarget) {
     source: FARM_MAP_SOURCE.DEFAULT_POLICY,
     updatedAt: Date.now(),
   };
-  const targetPath = join(
-    instancesRoot,
-    instanceId(account.accountId),
-    'grind-target.json',
-  );
+  // W3-HF4 (review3 M1): decide again against the file as committed now. A player choice (or a legacy record) that
+  // landed while base_level was read wins, and so does the same default written by another read.
+  let committed;
   try {
-    await writeJsonAtomic(targetPath, target);
+    committed = await commitGrindTarget(account, (raw) => {
+      const current = normalizeGrindTarget(raw);
+      if (current?.source === FARM_MAP_SOURCE.PLAYER_OVERRIDE || current?.legacyUnclassified ||
+          (current?.source === FARM_MAP_SOURCE.DEFAULT_POLICY && current.mapId === resolved.mapId))
+        return undefined;
+      return target;
+    });
   } catch {
     return existingTarget;
   }
-  observationConfigCache.set(`grind:${Number(account.accountId)}`, {
-    at: Date.now(),
-    value: target,
-    pending: null,
-  });
-  return target;
+  return committed.written ? target : normalizeGrindTarget(committed.raw);
 }
 
 async function handleAdminFixtureNavigationRequest(url, request, response) {

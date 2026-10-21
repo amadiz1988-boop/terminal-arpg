@@ -131,6 +131,10 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     json: (_, statusCode, body) => ({ statusCode, body }),
   };
   const code = [
+    // W3-HF4 seams (grind-target commit section, may-be-stored mark); absent before fix4
+    source.includes('\nconst grindTargetCommits = ') ? 'const grindTargetCommits = new Map();' : '',
+    ...['function normalizeGrindTarget(', 'function grindTargetGeneration(', 'async function commitGrindTarget(', 'function commandMayBeStored(']
+      .map(head => source.includes(`\n${head}`) ? topLevel(head) : ''),
     topLevel('async function readGrindTarget('),
     'globalThis.readGrindTarget = readGrindTarget;',
     topLevel('function refuseWhileSupplying('),
