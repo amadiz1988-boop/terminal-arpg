@@ -345,11 +345,13 @@
         },
         "optional": {
           "supplyPolicy": "object",
-          "farmRules": "object"
+          "farmRules": "object",
+          "intentVersion": "integer",
+          "preserveTrip": "boolean"
         }
       },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "resident fd=0, alive, PERSISTENT_IDLE; rAthena validates target, normal spawns or town, level, Zeny, shared cooldown and walkable landing; kind=farm with farmRules starts that farm on arrival (G8L-211 N-ARRIVE-N1)"
+      "statePrecondition": "resident fd=0, alive, PERSISTENT_IDLE; rAthena validates target, normal spawns or town, level, Zeny, shared cooldown and walkable landing; kind=farm with farmRules starts that farm on arrival (G8L-211 N-ARRIVE-N1). intentVersion=2 (G8L-211 N-NEXTDEST): during a supply journey (death return included) kind=farm sets the journey's next destination (CONFIRMED NEXT_DESTINATION_SET/UNCHANGED, supply goes on); kind=town while supplying, farming or walking stops it and teleports in one admission (D3-A); without it the old answers stay. preserveTrip=true only for targetMap=g8l_hub and kind=town: a pending supply journey, farm_arrival or teleport is refused WORLD_MAP_BUSY before any admission or interruption; absent/false preserves existing behaviour"
     },
     {
       "action": "configure_supply_policy",

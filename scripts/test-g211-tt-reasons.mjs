@@ -26,17 +26,22 @@ const setOf = (re, source) => {
 };
 
 test('card synthesis contract covers partial deletion rejection and removes the fee rejection', () => {
-  assert.equal(file.codes.CARD_SYNTHESIS_INPUT_DELETE_FAILED.kind, 'REJECTED');
+  assert.equal(file.codes.CARD_SYNTHESIS_INPUT_DELETE_FAILED.kind, 'REJECT');
   assert.equal(Object.hasOwn(file.codes, 'ZENY_INSUFFICIENT'), false);
   const rejects = readRepo('docs/g211/native-contract/reject-sites.json');
   assert.match(rejects, /CARD_SYNTHESIS_INPUT_DELETE_FAILED/);
   assert.doesNotMatch(rejects, /all rejections before.*draw|ZENY_INSUFFICIENT/);
 });
 
-test('pinned reason-codes.json is what the plan measured: 66 codes + 14 push-only', () => {
-  assert.equal(Object.keys(file.codes).length, 66);
-  assert.equal(Object.keys(file.pushOnly).length, 14);
-  assert.deepEqual(Object.keys(file).sort(), ['_comment', 'codes', 'pushOnly']);
+test('generated Native schema: 406 codes + 15 push-only, explicit audiences and admission', () => {
+  assert.equal(Object.keys(file.codes).length, 406);
+  assert.equal(Object.keys(file.pushOnly).length, 15);
+  assert.deepEqual(Object.keys(file).sort(), ['_comment', 'admission', 'codes', 'pushOnly', 'sourceHashes']);
+  for (const [code, entry] of Object.entries(file.codes)) {
+    assert.ok(['player', 'test'].includes(entry.audience), code);
+    assert.equal(codes.find(c => c.code === code && !c.pushOnly).audience, entry.audience);
+  }
+  assert.ok(Object.keys(file.admission).length > 0);
 });
 
 test('C4: Native UNCERTAIN / PROGRESS = command-outcome.mjs = state-delta.js copy (page-made codes declared in WEB_ONLY_UNCERTAIN)', () => {
@@ -90,8 +95,8 @@ test('C3: every U4 replaces[].nativeCode of the table is a player code of the pi
   assert.deepEqual(failures, [], failures.join('\n'));
 });
 
-test('legacy groups: admission-codes is true while the pinned file has no `admission` section; c2 waits for command-actions.json', () => {
+test('legacy groups: generated admission removes its debt; only remaining text, terminal-push and classification debts stay', () => {
   const has = Object.hasOwn(file, 'admission');
   assert.equal(has, !CODE_GROUPS.some(group => group.scope === 'admission-codes'), 'STALE_LEGACY:admission-codes group and the pinned file disagree');
-  assert.deepEqual(CODE_GROUPS.map(group => group.scope).sort(), ['admission-codes', 'c1-player-text', 'c2-terminal-push', 'c4-classification']);
+  assert.deepEqual(CODE_GROUPS.map(group => group.scope).sort(), ['c1-player-text', 'c2-terminal-push', 'c4-classification']);
 });

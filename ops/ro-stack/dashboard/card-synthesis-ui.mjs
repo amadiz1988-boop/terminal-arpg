@@ -54,12 +54,14 @@ export function cardSynthesisSurface(controller) {
   const film = cardAlchemistStage(scene);
   const stopParticles = mountReelParticles(scene);
   let poolName = controller.pending?.pool || 'NORMAL', chosen = new Map(), active = true, batch = 1, reveal = null, revealed = null, loading = null;
-  let identity = null;
+  let identity = null, materialGeneration = controller.snapshot?.inventoryGeneration;
+  const inventoryChanged = event => { if (active) controller.applyInventory(event.detail); };
+  window.addEventListener?.('inventory-state', inventoryChanged);
   const validIdentity = snapshot => snapshot?.consistent === true && snapshot.expiresInMs > 0 &&
     Number.isSafeInteger(snapshot.charId) && snapshot.charId > 0 && Number.isSafeInteger(snapshot.accountId) && snapshot.accountId > 0;
   const currentCharacter = () => Boolean(identity) && controller.snapshot?.charId === identity.charId && controller.snapshot?.accountId === identity.accountId;
   const pool = () => controller.snapshot?.pools?.find(p => p.name === poolName);
-  const locked = () => !active || !currentCharacter() || controller.busy || controller.checking || Boolean(controller.pending) || Boolean(reveal);
+  const locked = () => !active || !currentCharacter() || controller.busy || controller.checking || controller.inventoryBlocked || Boolean(controller.pending) || Boolean(reveal);
   const maxBatch = () => pool()?.batch ? MAX_BATCH_GROUPS : 1;
   const total = () => [...chosen.values()].reduce((n, q) => n + q, 0);
   const need = () => (pool()?.inputCount ?? 0) * batch;
@@ -208,6 +210,7 @@ export function cardSynthesisSurface(controller) {
       closeLoading(); reveal?.close(); scene.querySelector('.town-service-quantity')?.remove(); chosen = new Map();
       scene.dataset.state = 'STALE_CHARACTER'; notice.textContent = '角色已切換，請重新開啟卡片合成。'; paint(); return;
     }
+    if (materialGeneration !== snapshot?.inventoryGeneration) { chosen = new Map(); materialGeneration = snapshot?.inventoryGeneration; }
     if (state === 'CONFIRMED' && detail) {
       chosen = new Map(); notice.textContent = '伺服器已確認合成結果，背包已核對。';
       if (revealed !== detail.commandId) {
@@ -217,7 +220,7 @@ export function cardSynthesisSurface(controller) {
         closeLoading();
         reveal.land(detail.results);
       }
-    } else if (state === 'REJECTED') { closeLoading(); notice.textContent = `合成未完成：${reasonText(detail)}。`; reveal?.fail(`${reasonText(detail)}。`); }
+    } else if (state === 'REJECTED') { chosen = new Map(); closeLoading(); notice.textContent = `合成未完成：${reasonText(detail)}。`; reveal?.fail(`${reasonText(detail)}。`); }
     else if (state === 'CLOSED') { closeLoading(); notice.textContent = String(detail || ''); reveal?.fail(String(detail || '')); }
     else if (state === 'UNCERTAIN') { notice.textContent = '結果待確認，點此核對原合成。'; reveal?.uncertain('結果尚未核對完成，不會重新送出或重新抽取。', check); }
     else if (state === 'CHECKING') notice.textContent = '結果確認中';
@@ -226,10 +229,10 @@ export function cardSynthesisSurface(controller) {
     else if (snapshot && !snapshot.available) notice.textContent = '請先前往卡片合成服務。';
     paintLoading(state); paint();
   };
-  const check = () => { if (controller.pending) void controller.checkResult(); };
+  const check = () => { if (controller.pending) void controller.checkResult(); else void controller.checkInventory().catch(() => { if (active) { notice.textContent = '背包核對失敗，請再點此核對。'; paint(); } }); };
   notice.addEventListener('click', check); notice.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
   submit.addEventListener('click', () => { if (!submit.disabled) confirmDialog(); });
-  scene.dispose = () => { active = false; closeLoading(); reveal?.close(); stopParticles(); film.dispose(); };
+  scene.dispose = () => { active = false; window.removeEventListener?.('inventory-state', inventoryChanged); closeLoading(); reveal?.close(); stopParticles(); film.dispose(); };
   scene.render(controller.state, controller.snapshot, controller.detail); return scene;
 }
 export function mountCardSynthesis() {

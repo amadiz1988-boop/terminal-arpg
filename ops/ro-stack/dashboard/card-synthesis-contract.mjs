@@ -54,6 +54,14 @@ export function parsePools(doc) {
   return Object.freeze({pools: Object.freeze(pools), poolOf});
 }
 
+export function synthesisHoldings(inventory, pools) {
+  const poolOf = new Map(Object.values(pools).flatMap(p => p.cards.map(id => [id, p.name])));
+  return inventory.filter(r => poolOf.has(r.itemId) && int(r.amount, 1) && r.equipMask === 0)
+    .map(r => { const reason = identityIneligibility(r);
+      return Object.freeze({inventoryIndex: r.inventoryIndex, itemId: r.itemId, amount: r.amount, pool: poolOf.get(r.itemId),
+        synthesisEligible: reason === null, ineligibilityReason: reason, protected: Number(r.itemIdentity?.favorite) > 0}); });
+}
+
 export function cardSynthesisSnapshot({charId, accountId, state, live, model, catalog, maxAgeMs}) {
   const no = reason => ({charId, accountId, consistent: false, available: false, reason});
   if (!state || state.charId !== charId || state.accountId !== accountId || !state.agentEnabled ||
@@ -67,10 +75,7 @@ export function cardSynthesisSnapshot({charId, accountId, state, live, model, ca
       version(model.character.revision) !== revision ||
       model.inventory.some(i => version(i.inventoryGeneration) !== generation)) return no('CARD_SYNTHESIS_SNAPSHOT_STALE');
   // Equipped rows and slotted cards never appear: a slotted card lives inside its equipment row.
-  const holdings = model.inventory.filter(r => catalog.poolOf.has(r.itemId) && int(r.amount, 1) && r.equipMask === 0)
-    .map(r => { const reason = identityIneligibility(r);
-      return Object.freeze({inventoryIndex: r.inventoryIndex, itemId: r.itemId, amount: r.amount, pool: catalog.poolOf.get(r.itemId),
-        synthesisEligible: reason === null, ineligibilityReason: reason, protected: Number(r.itemIdentity?.favorite) > 0}); });
+  const holdings = synthesisHoldings(model.inventory, catalog.pools);
   const atHub = live.map === CARD_SYNTHESIS_SERVICE.targetMap;
   return {charId, accountId, revision, inventoryGeneration: generation, zeny: live.zeny, map: live.map,
     consistent: true, available: atHub, reason: atHub ? null : 'CARD_SYNTHESIS_NOT_AT_SERVICE',

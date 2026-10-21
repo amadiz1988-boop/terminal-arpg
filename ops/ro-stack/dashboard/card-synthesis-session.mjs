@@ -1,4 +1,4 @@
-import {cardSynthesisPayload, receiptMatches, cardSynthesisReadbackReady, CARD_SYNTHESIS_ACTION} from './card-synthesis-contract.mjs';
+import {cardSynthesisPayload, receiptMatches, cardSynthesisReadbackReady, synthesisHoldings, CARD_SYNTHESIS_ACTION} from './card-synthesis-contract.mjs';
 import {uuid} from './refine-contract.mjs';
 import {followCommand, readbackAfterConfirm, commandResults, commandOutcome} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
@@ -38,7 +38,31 @@ export class CardSynthesisController {
   // reveal of the old result replayed). A synthesis still waiting for its result (pending) keeps its state so the reopened window can go on checking.
   detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; if (!this.pending) { this.state = 'IDLE'; this.detail = null; } }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
-  async read() { const owner = captureOwner(), generation = this.generation, s = await this.request('/api/card_synthesis', {signal: this.waitAbort.signal}); if (generation !== this.generation || !owner()) return s; this.snapshot = s; this.loadedAt = this.now(); return s; }
+  get inventoryBlocked() { return this.inventoryAfter != null && !(this.snapshot?.inventoryGeneration > this.inventoryAfter); }
+  applyInventory(state) {
+    const s = this.snapshot, gen = state?.inventoryGeneration;
+    if (!s?.consistent || state?.character?.charId !== s.charId || !Number.isSafeInteger(gen) ||
+        gen <= s.inventoryGeneration || !Array.isArray(state.inventory) || state.inventory.some(i => i.inventoryGeneration !== gen)) return false;
+    const holdings = synthesisHoldings(state.inventory, s.pools);
+    this.snapshot = {...s, inventory: state.inventory, inventoryGeneration: gen, holdings,
+      revision: state.automationNative?.revision ?? s.revision, lockedCount: holdings.filter(h => !h.synthesisEligible).reduce((n, h) => n + h.amount, 0)};
+    this.selection = null;
+    this.emit(this.state, this.detail); return true;
+  }
+  async read() {
+    const owner = captureOwner(), generation = this.generation, s = await this.request('/api/card_synthesis', {signal: this.waitAbort.signal});
+    if (generation !== this.generation || !owner()) return s;
+    if (s.charId === this.snapshot?.charId && s.accountId === this.snapshot?.accountId && s.inventoryGeneration < this.snapshot.inventoryGeneration) return this.snapshot;
+    if (s.charId !== this.snapshot?.charId || s.accountId !== this.snapshot?.accountId) this.inventoryAfter = null;
+    this.snapshot = s; this.loadedAt = this.now(); return s;
+  }
+  async checkInventory() {
+    if (this.pending || this.busy || this.checking) return;
+    const owner = captureOwner(), generation = this.generation;
+    this.checking = true; this.emit(this.state, this.detail);
+    try { await this.read(); }
+    finally { if (generation === this.generation && owner()) { this.checking = false; this.emit(this.state, this.detail); } }
+  }
   async resume() {
     if (this.busy || this.checking) return;
     const owner = captureOwner(), generation = this.generation;
@@ -52,14 +76,14 @@ export class CardSynthesisController {
     } else { this.selection = null; this.emit('IDLE'); }
   }
   select(pool, lines, service, batchCount = 1) {
-    if (this.busy || this.pending) return false;
+    if (this.busy || this.pending || this.inventoryBlocked) return false;
     this.selection = null;
     this.selection = cardSynthesisPayload(this.snapshot, pool, lines, service, this.newId(), batchCount);
     this.selectionIdentity = {charId: this.snapshot.charId, accountId: this.snapshot.accountId};
     this.emit('READY'); return true;
   }
   async submit() {
-    if (this.busy || this.pending || !this.selection) return false;
+    if (this.busy || this.pending || this.inventoryBlocked || !this.selection) return false;
     this.busy = true;
     const owner = captureOwner(), intent = this.selection, generation = this.generation, frame = globalThis.CommandTracking.scope(this.waitAbort.signal), current = () => generation === this.generation && owner() && !frame.signal.aborted;
     try {
@@ -125,7 +149,10 @@ export class CardSynthesisController {
           if (c?.commandId !== p.commandId || c.action !== CARD_SYNTHESIS_ACTION) { this.emit('UNCERTAIN', '回執身分不符'); return 'stop'; }
           const outcome = commandOutcome(c);
           if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
-          if (outcome === 'REJECTED') { this.finish('REJECTED', c.reasonCode); return 'stop'; }
+          if (outcome === 'REJECTED') {
+            if (c.reasonCode === 'CARD_SYNTHESIS_INPUT_DELETE_FAILED') this.inventoryAfter = p.inventoryGeneration;
+            this.finish('REJECTED', c.reasonCode); return 'stop';
+          }
           if (outcome === 'UNKNOWN_CLOSED') { this.finish('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return 'stop'; }
           if (outcome === 'UNCERTAIN') { this.emit('UNCERTAIN', COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait'; }
           if (c.status === 'CONFIRMED') {

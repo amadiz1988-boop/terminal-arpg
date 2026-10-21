@@ -163,6 +163,7 @@
     dead: 'phase carries the screen state',
     respawning: 'phase carries the screen state',
     grind: 'W-GT',
+    dest: 'N-NEXTDEST supply journey destination metadata; no independent screen cell (current location comes from map/x/y)',
     cstream: 'P-LOGVIEW combat pipeline (one event, one pipeline)',
     owner: 'command bus only (F111)',
     own: 'command bus only (F111)',

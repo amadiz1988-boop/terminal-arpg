@@ -1,8 +1,10 @@
 // Player text for every service-entry terminal reasonCode (Native reject/fail and Web-side).
 // scripts/test-service-entry-messages.mjs fails when a reachable code has no entry here.
 import { STANDBY_REASON_TEXT } from './standby-reason-text.mjs';
+import { NATIVE_CONTRACT_REASON_MESSAGES } from './native-contract-reason-messages.mjs';
 const RETRY = '請稍後再重試。';
 export const SERVICE_ENTRY_MESSAGES = Object.freeze({
+  ...NATIVE_CONTRACT_REASON_MESSAGES,
   // Native admission (process_service_enter / persistent_agent_state_start_service)
   // Native uses this one code for monster combat, duel (duel_group) and PK (state.killer).
   SERVICE_ENTRY_COMBAT_RESTRICTED: '決鬥或 PK 狀態中無法進入服務。',

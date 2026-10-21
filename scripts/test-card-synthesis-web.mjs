@@ -181,7 +181,7 @@ await at('partial deletion rejection clears pending but locks stale materials un
   assert.equal(h.c.applyInventory(pushed), true);
   assert.equal(h.c.inventoryBlocked, false); assert.equal(h.c.snapshot.inventoryGeneration, 8);
   assert.equal(h.c.snapshot.holdings.some(x => x.inventoryIndex === 2), false);
-  assert.equal(h.c.applyInventory({...pushed, inventoryGeneration: 7}), false);
+  assert.equal(h.c.applyInventory({...pushed, inventoryGeneration: 7, inventory: snap.inventory}), false, 'a complete older projection must not rewind materials');
   assert.equal(h.posts.length, 1);
 });
 await at('inventory delta before rejection is retained; pending-free manual check works and stale reads cannot unlock', async () => {
@@ -317,9 +317,9 @@ await at('loading window mounts before fresh GET and starts reels only after con
   const globals = ['document', 'window', 'Audio', 'requestAnimationFrame', 'cancelAnimationFrame', 'MutationObserver'];
   const prior = new Map(globals.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   globalThis.document = {createElement: () => new Element(), addEventListener() {}, removeEventListener() {}};
-  const inventoryEvents = new EventTarget();
-  globalThis.window = {requestIdleCallback() {}, addEventListener: (...args) => inventoryEvents.addEventListener(...args),
-    removeEventListener: (...args) => inventoryEvents.removeEventListener(...args)};
+  const inventoryEvents = new EventTarget(), inventoryListeners = new Set();
+  globalThis.window = {requestIdleCallback() {}, addEventListener: (name, fn) => { if (name === 'inventory-state') inventoryListeners.add(fn); inventoryEvents.addEventListener(name, fn); },
+    removeEventListener: (name, fn) => { if (name === 'inventory-state') inventoryListeners.delete(fn); inventoryEvents.removeEventListener(name, fn); }};
   globalThis.Audio = Element;
   globalThis.requestAnimationFrame = () => 0; globalThis.cancelAnimationFrame = () => {};
   globalThis.MutationObserver = class {observe() {} disconnect() {}};
@@ -395,21 +395,33 @@ await at('loading window mounts before fresh GET and starts reels only after con
     assert.equal(scene.querySelector('.card-synthesis-submit').disabled, false);
     partial.c.pending = {...intent, charId: 9, accountId: 3}; await partial.c.checkResult();
     assert.ok(scene.querySelector('.card-synthesis-submit').disabled);
+    assert.ok(poolButtons().every(b => b.disabled), 'stale material lock also blocks pool selection');
     assert.match(scene.querySelector('.card-synthesis-count').children[0].textContent, /已選 0/);
     partial.setSnapshots([after]);
     scene.querySelector('.card-synthesis-notice').listeners.click();
     await new Promise(r => setImmediate(r));
     assert.equal(partial.c.snapshot.inventoryGeneration, 8, 'notice checks materials even with no pending command');
     assert.equal(partial.c.inventoryBlocked, false);
+    const app = readFileSync(file('ops/ro-stack/dashboard/app.js'), 'utf8');
+    const page = {window: {dispatchEvent: event => inventoryEvents.dispatchEvent(event)}, Event, CustomEvent, setTimeout, clearTimeout, structuredClone,
+      lastState: {character: {charId: 9}, inventory: after.inventory, inventoryGeneration: 8}, resetAppCommandScope() {}};
+    runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta.js'), 'utf8'), page);
+    const mergeStart = app.indexOf('const characterBaseStatKeys'), mergeEnd = app.indexOf('function characterCommandMeta(', mergeStart);
+    // Execute the real model/event phase of applyStateBody, before its unrelated dashboard DOM rendering.
+    const applyStart = app.indexOf('function applyStateBody('), applyEnd = app.indexOf('  if (!incoming.partial', applyStart);
+    assert.ok(mergeStart >= 0 && mergeEnd > mergeStart && applyStart >= 0 && applyEnd > applyStart);
+    runInNewContext('const mapNames = {};\n' + app.slice(mergeStart, mergeEnd) + app.slice(applyStart, applyEnd) + '\n}', page);
+    const projected = page.StateDelta.project({inv: {gen: 9, d: [{i: 1, id: n2, n: 0, eq: 0}]}}, 9, page.lastState);
+    page.applyStateBody(projected);
+    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'real project/merge/app event reaches the surface');
+    assert.equal(partial.c.snapshot.holdings.some(h => h.inventoryIndex === 1), false, 'Native removal reaches visible materials');
     const pushed = new Event('inventory-state');
-    pushed.detail = {character: {charId: 9}, inventoryGeneration: 9, inventory: after.inventory.map(i => ({...i, inventoryGeneration: 9}))};
-    inventoryEvents.dispatchEvent(pushed);
-    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'surface consumes the accepted inventory projection');
+    pushed.detail = {character: {charId: 9}, inventoryGeneration: 9, inventory: partial.c.snapshot.inventory};
     assert.ok(scene.querySelector('.card-synthesis-submit').disabled, 'new generation never reuses old chosen inputs');
     scene.dispose();
     pushed.detail = {...pushed.detail, inventoryGeneration: 10, inventory: []}; inventoryEvents.dispatchEvent(pushed);
-    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'disposed surface unsubscribes');
-    const app = readFileSync(file('ops/ro-stack/dashboard/app.js'), 'utf8');
+    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'disposed surface cannot consume events');
+    assert.equal(inventoryListeners.size, 0, 'dispose removes listeners rather than accumulating inactive closures');
     const applyBody = app.slice(app.indexOf('function applyStateBody('), app.indexOf('// A pushed frame is applied synchronously'));
     assert.match(applyBody, /if \(Array\.isArray\(incoming\.inventory\)\)[\s\S]*new CustomEvent\('inventory-state', \{detail: state\}\)/);
 
