@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "ops/ro-stack/dashboard.mjs",
-      "sha256": "ed382fd2bd42de0a6d5402b0d21b1143a0ab431024acd70e1bcc82f8faf490c4",
+      "sha256": "735f5aa41aadbe4a275f4892dc4b26643deac8d1d358888a3f2b03ac74320df6",
       "entries": [
         {
           "site": "ops/ro-stack/dashboard.mjs::awaitLiveRevision::call:awaitLiveRevisionOnRelay",
@@ -44,154 +44,154 @@
           "site": "ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queuePlayerWorldMapTeleport",
           "at": "(account,controller,targetMap,'farm',{requestId}) @if(action===W1_ACTION.START)>if(currentMap!==targetMap)",
           "targetKind": "queuePlayerWorldMapTeleport",
-          "line": 2863,
+          "line": 2861,
           "column": 20
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:configureSavedNativeSupplyPolicy",
           "at": "(account,{editable:true}) @try",
           "targetKind": "configureSavedNativeSupplyPolicy",
-          "line": 3111,
+          "line": 3109,
           "column": 27
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::ensureIdleFarmSupplyPolicy::call:awaitLiveRevision",
           "at": "(charId,confirmedRevision) @try",
           "targetKind": "awaitLiveRevision",
-          "line": 3120,
+          "line": 3118,
           "column": 26
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce",
           "at": "(account,mapId,kind,null,expectedRevision,preservePendingTele) @if(!requestId)",
           "targetKind": "queueManualRainbowIntentOnce",
-          "line": 3149,
+          "line": 3147,
           "column": 26
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntent::call:queueManualRainbowIntentOnce",
           "at": "(account,mapId,kind,requestId,expectedRevision,preservePendin)",
           "targetKind": "queueManualRainbowIntentOnce",
-          "line": 3151,
+          "line": 3149,
           "column": 11
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentOnce::call:queueManualRainbowIntentPrepared",
           "at": "(account,mapId,kind,requestId,expectedRevision,refusePending,) @try",
           "targetKind": "queueManualRainbowIntentPrepared",
-          "line": 3292,
+          "line": 3290,
           "column": 18
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared>settleStop::call:waitForResetCommand",
           "at": "(account,charId,commandId)",
           "targetKind": "waitForResetCommand",
-          "line": 3333,
+          "line": 3331,
           "column": 27
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:waitForResetCommand",
           "at": "(account,charId,activationId) @if(activationId)",
           "targetKind": "waitForResetCommand",
-          "line": 3404,
+          "line": 3402,
           "column": 32
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop",
           "at": "(priorStop.commandId) @if(priorStop)",
           "targetKind": "settleStop",
-          "line": 3410,
+          "line": 3408,
           "column": 48
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
           "at": "(charId,confirmedRevision) @loop>if(confirmedRevision!==null)",
           "targetKind": "awaitLiveRevision",
-          "line": 3414,
+          "line": 3412,
           "column": 45
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:awaitLiveRevision",
           "at": "(charId,current.revision) @loop>if(confirmedRevision!==null)",
           "targetKind": "awaitLiveRevision",
-          "line": 3429,
+          "line": 3427,
           "column": 15
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:settleStop",
           "at": "(command.commandId) @loop>if(liveUsable&&(!liveSame||)>if(!stopped)",
           "targetKind": "settleStop",
-          "line": 3504,
+          "line": 3502,
           "column": 37
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueManualRainbowIntentPrepared::call:queuePlayerWorldMapTeleport",
           "at": "(account,fresh,mapId,kind,{requestId}) @try",
           "targetKind": "queuePlayerWorldMapTeleport",
-          "line": 3519,
+          "line": 3517,
           "column": 28
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:queuePlayerWorldMapTeleport",
           "at": "(account,controller,requestedMapId,kind,{recovering,requestId) @if(!farmOperations.owns(cha)",
           "targetKind": "queuePlayerWorldMapTeleport",
-          "line": 3539,
+          "line": 3537,
           "column": 13
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queuePlayerWorldMapTeleport::call:ensureIdleFarmSupplyPolicy",
           "at": "(account,controller) @try>if(nativeSupplyPolicyComman)",
           "targetKind": "ensureIdleFarmSupplyPolicy",
-          "line": 3594,
+          "line": 3592,
           "column": 29
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::stopCharacterActivityForRelease::call:waitForResetCommand",
           "at": "(account,charId,stop.commandId)",
           "targetKind": "waitForResetCommand",
-          "line": 5272,
+          "line": 5271,
           "column": 25
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::releaseCharacter::call:stopCharacterActivityForRelease",
           "at": "(account,charId) @try",
           "targetKind": "stopCharacterActivityForRelease",
-          "line": 5342,
+          "line": 5341,
           "column": 11
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::runAdminAgentFarm::call:queueCanaryAutomation",
           "at": "(activation.account,controller,{action:'start',})",
           "targetKind": "queueCanaryAutomation",
-          "line": 6177,
+          "line": 6176,
           "column": 28
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::runAdminAgentAction::call:runAdminAgentFarm",
           "at": "(charId) @:(action==='autonomy')",
           "targetKind": "runAdminAgentFarm",
-          "line": 6197,
+          "line": 6196,
           "column": 7
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:queueCanaryAutomation",
           "at": "(account,controller,{action:'stop'}) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')",
           "targetKind": "queueCanaryAutomation",
-          "line": 7307,
+          "line": 7306,
           "column": 30
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:waitForResetCommand",
           "at": "(account,charId,result.command.commandId) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')>if(result.command)",
           "targetKind": "waitForResetCommand",
-          "line": 7309,
+          "line": 7308,
           "column": 33
         },
         {
           "site": "ops/ro-stack/dashboard.mjs::queueItemAction::call:queueItemAction",
           "at": "(account,input) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)",
           "targetKind": "queueItemAction",
-          "line": 7316,
+          "line": 7315,
           "column": 47
         },
         {
