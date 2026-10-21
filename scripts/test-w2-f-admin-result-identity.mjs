@@ -108,6 +108,63 @@ test('Admin grind receipt may legitimately use a different command ID', async ()
   assert.equal(calls.length, 2); assert.equal(calls[1].path, pathFor('command'));
 });
 
+for (const kind of ['command', 'quarantine']) for (const malformed of [false, true])
+  test(`Admin ${kind} ${malformed ? 'malformed' : 'foreign'} POST rejection cannot clear the original uncertainty`, async () => {
+    let calls = 0;
+    const api = createRescueApi({requestId: () => rid, fetchImpl: async () => {
+      calls++; return response(malformed ? null : {ok: false, requestId: foreign, error: 'stale_revision'}, 409);
+    }});
+    const result = await api.run(kind === 'quarantine' ? 'liftQuarantine' : 'stopAfk', 7, {state: {revision: 4}});
+    assert.equal(result.phase, 'unknown'); assert.equal(result.requestId, rid); assert.equal(result.resultUrl, pathFor(kind));
+    assert.equal(calls, 1);
+  });
+
+for (const status of [400, 404, 409, 410, 412, 422]) test(`Admin exact POST refusal HTTP ${status} remains a refusal`, async () => {
+  let calls = 0;
+  const api = createRescueApi({requestId: () => rid, fetchImpl: async () => {
+    calls++; return response({ok: false, requestId: rid, error: 'stale_revision'}, status);
+  }});
+  const result = await api.run('stopAfk', 7, {state: {revision: 4}});
+  assert.equal(result.phase, 'failed'); assert.equal(result.code, 'stale_revision'); assert.equal(result.requestId, rid);
+  assert.equal(calls, 1);
+});
+
+for (const stage of ['headers', 'body']) test(`Admin original result ${stage} deadline settles and ignores a late terminal`, async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  let grant, signal, result, calls = 0, bodies = 0;
+  const pending = new Promise(resolve => {grant = resolve;});
+  const api = createRescueApi({fetchImpl: async (_path, options) => {
+    calls++; signal = options.signal;
+    return stage === 'headers' ? pending : {ok: true, status: 200, text: () => pending};
+  }});
+  const work = api.readResult('stopAfk', 7, pendingFor('command')).then(value => {result = value;});
+  await flush(); t.mock.timers.tick(12_000); await flush();
+  try {
+    assert.ok(result, 'the deadline must settle without transport cooperation');
+    assert.equal(result.phase, 'pending'); assert.equal(result.requestId, rid); assert.equal(signal.aborted, true);
+    assert.equal(calls, 1);
+  } finally {
+    grant(stage === 'headers' ? {ok: true, status: 200, text: async () => {bodies++; return JSON.stringify(terminalFor('command'));}}
+      : JSON.stringify(terminalFor('command')));
+    await work; await flush();
+  }
+  assert.equal(result.phase, 'pending'); assert.equal(bodies, 0); assert.equal(calls, 1);
+});
+
+for (const boundary of ['signal', 'current']) test(`Admin ${boundary} loss during POST cannot report acceptance or start another read`, async () => {
+  const controller = new AbortController(), progress = [], calls = []; let grant, current = true;
+  const pending = new Promise(resolve => {grant = resolve;});
+  const api = createRescueApi({requestId: () => rid, fetchImpl: async (path, options) => {calls.push({path, options}); return pending;}});
+  const work = api.run('stopAfk', 7, {state: {revision: 4}, signal: controller.signal,
+    isCurrent: () => current, onProgress: value => progress.push(value.phase)});
+  await flush();
+  if (boundary === 'signal') controller.abort(); else current = false;
+  grant(response({ok: true, charId: 7, requestId: rid, state: 'QUEUED'}, 202));
+  const result = await work; await flush();
+  assert.equal(result.phase, 'cancelled'); assert.equal(result.requestId, rid); assert.deepEqual(progress, ['submitting']);
+  assert.equal(calls.length, 1);
+});
+
 test('Admin quarantine lost acceptance already owns a result identity before transport starts', async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
   const calls = [], progress = []; let grant;
