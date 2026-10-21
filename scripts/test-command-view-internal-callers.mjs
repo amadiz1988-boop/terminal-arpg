@@ -86,7 +86,7 @@ test('內部呼叫者都用解析版讀取（不是 command view）', () => {
     `return ${name}\\(account, charId, teleportStepCommandId\\(requestId, step\\)\\)`, // manual travel
     `activationId \\? ${name}\\(account, charId, activationId\\) : null`,
     `ids\\.map\\(id => ${name}\\(account, charId, id\\)\\)`,
-    `HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand(?:: readOwnershipCommand)?,`, // stat queue
+    // (stat queue: G8L-211 P-ASYNC-Q removed its internal read; test-g211-p-stat-0.mjs pins that it is wired with no reader)
     `waitForCommandResult\\(\\{ getOwnershipCommand(?:: readOwnershipCommand)?, sleep, resultWake: persistentAgentResultWake \\}`, // reset wait
     `prior = await ${name}\\(account, charId, commandId\\);`, // reset replay
     `readCommand: \\(account, id\\) => ${name}\\(account, account\\.characterId, id\\)`, // admin test route

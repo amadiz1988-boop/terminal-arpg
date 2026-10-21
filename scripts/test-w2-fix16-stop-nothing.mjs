@@ -16,6 +16,7 @@ import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -34,7 +35,7 @@ function edge() {
   const publicErrorMessage = runInNewContext(section('function publicErrorMessage(', '\nfunction ') + '\npublicErrorMessage', { Error });
   const refusalCodes = runInNewContext(section('const PLAYER_REFUSAL_CODES = ', '// The code is the message') + '\nPLAYER_REFUSAL_CODES');
   const playerRefusalCode = runInNewContext(section('function playerRefusalCode(', '// END PLAYER_REFUSAL_CODES') + '\nplayerRefusalCode', { String, PLAYER_REFUSAL_CODES: refusalCodes });
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     HttpError, httpErrorStatus, codedErrorBody, publicErrorMessage, playerRefusalCode,
     console: { error(...a) { if (process.env.DBG) console.log(...a); } }, Buffer, performance, addWebLatencyDuration() {}, securityHeaders: {}, JSON,
     queueFullResponse: () => null, requestMetricUrl: new URL('http://x/api/automation'), request: { method: 'POST' },
@@ -74,7 +75,7 @@ function rig({ routeRead = null, reread = null, persisted = null, waitStatus = '
   const farmOperations = createFarmOperationLifecycle(clock ? { clock } : {});
   const state = { manualRainbowAdmissions: new Map() };
   const idle = IDLE, farming = FARMING;
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     HttpError, W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' }, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     farmOperations, ...state, String, Number, Date,
     // 改前的程式還讀這個旗標；改後的程式不碰它（接線測試保證）。留著只為了讓改前版本跑出行為上的 FAIL，而不是 ReferenceError。

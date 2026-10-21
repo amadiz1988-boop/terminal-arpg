@@ -5,6 +5,7 @@ import { runProtocolDefinition, mockProtocolAdapter, assertTerminalMutation, liv
 import { createHeadlessClient, sourceResponse } from './lib/headless-client.mjs';
 import { defaultProtocolDefinitions, protocolSource } from './test-tooling.mjs';
 import { priorityGate } from './lib/priority-gate.mjs';
+import config from './vitest.config.mjs';
 
 const clientText = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
 const inventory = await discoverPlayerActions(process.cwd());
@@ -15,6 +16,11 @@ const position = inventory.actions.find(a => a.id === stateRead.actionId);
 const positionDefinition = () => stateRead;
 
 describe('G8L-184 dynamic bidirectional protocol', () => {
+  it('serializes fixture files without extending test deadlines or enabling retries', () => {
+    expect(config.test.fileParallelism).toBe(false);
+    expect(config.test.testTimeout).toBeUndefined();
+    expect(config.test.retry).toBeUndefined();
+  });
   it('discovers the current reachable Web, every callsite and uncovered new actions', () => {
     expect(inventory.missing).toEqual([]);
     for (const endpoint of ['/api/item-action', '/api/status-point', '/api/skill-point', '/api/social'])

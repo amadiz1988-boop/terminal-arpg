@@ -11,6 +11,7 @@ import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
 import { createCommandReplay } from '../ops/ro-stack/command-replay.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 // Loaded dynamically so a missing module is a behavioural FAIL per case, not a crash of the whole file.
 const mark = await import('../ops/ro-stack/command-admission-mark.mjs').catch(() => ({}));
@@ -291,6 +292,7 @@ test('M6: the same automation start reaching two processes queues one teleport a
     let serial = 0; const written = []; // W1 hotfix v2: the farm activation lives in the durable intent record only
     const farmOperations = createFarmOperationLifecycle();
     const context = {
+      assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
       HttpError, W1_ACTION, buildW1CommandPayload, teleportRequestId, teleportStepCommandId, farmOperations,
       deferredFarmResume: new Map(), randomUUID: () => `${tag}${++serial}-random`,
       SERVER_AGENT_OWNER: 'SERVER_AGENT', nativeSupplyPolicyCommandEnabled: false,
@@ -353,7 +355,8 @@ test('a payload conflict found by the world read of a marked resend is final: no
 test('the fail-closed "system state unreadable" 503 is a refusal at every site that precedes any write (thrown and replied)', () => {
   const text = '系統狀態暫時無法讀取，已停止操作以保護角色';
   const count = needle => source.split(needle).length - 1;
-  assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 4, 'quest dispatch / quest commit follow store.save / claimCommit: no mark (m1)');
+  // G8L-211 P-ASYNC-Q adds two pre-write sites in queueOwnershipCommand (mirror missing, relay generation changed).
+  assert.equal(count(`HttpError(503, '${text}', 0, '', 'refused')`), 6, 'quest dispatch / quest commit follow store.save / claimCommit: no mark (m1)');
   assert.equal(count(`HttpError(503, '${text}')`), 2);
   assert.equal(count(`error: '${text}', admission: 'refused',`), 5);
 });

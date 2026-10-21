@@ -41,7 +41,7 @@ function harness(){
  ${fn('awaitPushed')} const pushedStateWaiters=new Set();
  async ${fn('act')} this.act=act;
  let characterResetBusy=false,characterResetPending=null,characterResetDialogResolve=null,characterResetPendingCommandId=null,characterResetCharId=7;
- ${fn('settleResetCommand')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset;
+ ${fn('settleResetCommand')} ${fn('supplyTravelRefused')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset; // supplyTravelRefused: the real P-ASYNC-1 補給中 check (no guard script loaded here = not supplying)
  ${fn('skillRefusalText')}
  ${fn('settleStatIntent')} async ${fn('sendStatIntent')} ${fn('isStatCommandRejection')} async ${fn('processStatCommandQueue')}
  this.startStat=()=>{statAuthoritativeState={hasStatRevision:false};const intent={commandId:crypto.randomUUID(),characterId:7,stat:'str',resolve(){}};statCommandQueue.push(intent);

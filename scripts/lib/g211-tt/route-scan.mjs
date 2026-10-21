@@ -199,7 +199,18 @@ function delegationsIn(text) {
       else if (text[i] === ')' && (depth -= 1) === 0) { end = i; break; }
     }
     const args = text.slice(call.index + call[0].length, end < 0 ? text.length : end);
-    if (/(?<![\w$.])url(?![\w$.])/.test(args) && /(?<![\w$.])request(?![\w$.])/.test(args)) out.push(call[1]);
+    // Only direct request arguments belong to this call; callbacks are scanned as their own calls below.
+    let level = 0, quote = null, directText = '';
+    for (let i = 0; i < args.length; i += 1) {
+      const char = args[i];
+      if (quote) { if (char === '\\') i += 1; else if (char === quote) quote = null; continue; }
+      if (['\'', '"', '`'].includes(char)) { quote = char; directText += ' '; continue; }
+      if ('([{'.includes(char)) { level += 1; directText += ' '; continue; }
+      if (')]}'.includes(char)) { level -= 1; continue; }
+      if (level === 0) directText += char;
+    }
+    const direct = directText.split(',').map(arg => arg.trim());
+    if (direct.includes('url') && direct.includes('request')) out.push(call[1]);
   }
   return out;
 }

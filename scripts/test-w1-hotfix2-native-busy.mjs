@@ -18,6 +18,11 @@ import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-ope
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId }
   from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { W1_ACTION, buildW1CommandPayload } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runWithHandlerNativeWaitContext }
+  from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+
+await import('../ops/ro-stack/dashboard/supply-travel-guard.js');
+const { isSupplyTravelBlocked, isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT } = globalThis.SupplyTravelGuard;
 
 const unhandled = [];
 process.on('unhandledRejection', (reason) => { unhandled.push(String(reason?.stack ?? reason)); });
@@ -43,7 +48,7 @@ const hubRow = { kind: 'town', townTeleportAvailable: true, name: 'World Tree', 
 
 // One in-memory world: the command table (INSERT IGNORE by command id), the durable marker file, the controller read.
 function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = false, preflight = { allowed: true } } = {}) {
-  const commands = [], rows = new Map(), cancels = [];
+  const commands = [], admissions = [], rows = new Map(), cancels = [];
   let marker = null, revision = 40;
   const farmOperations = createFarmOperationLifecycle();
   const cancel = farmOperations.cancel;
@@ -51,6 +56,9 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
   const controller = () => ({ available: true, controller: 'SERVER_AGENT', agentMode: mode, revision,
     liveStatus: { fresh: true, map, revision }, farmTarget: { targetMap: FARM }, actions: { startFarm: true, stopFarm: true }, actionBlockers: {} });
   const context = {
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+    isSupplyTravelBlocked, isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT,
+    pushReadModel: { snapshot: () => ({ runtimePhase: phase }) },
     HttpError, W1_ACTION, buildW1CommandPayload, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId,
     randomUUID, farmOperations, Date, Number, String, JSON, Promise, Set, Map, Object, Array,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000, nativeSupplyPolicyCommandEnabled: supply,
@@ -82,6 +90,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
       return rows.get(id);
     },
     queueOwnershipCommand: async (_a, _c, command, payload = null) => {
+      admissions.push(command);
       const commandId = command.commandId ?? randomUUID();
       if (!rows.has(commandId)) {
         const row = { ...command, commandId, payload: payload && JSON.parse(JSON.stringify(payload)), status: 'QUEUED' };
@@ -92,6 +101,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     queueArrivedFarmActivation: async (a, pending, rev) => context.queueOwnershipCommand(a, CHAR,
       { action: 'start_farm', expectedRevision: rev, commandId: pending.activation.commandId }),
     waitForResetCommand: async (_a, _c, id) => {
+      assertHandlerNativeWaitAllowed('waitForResetCommand');
       mode = 'PERSISTENT_IDLE'; phase = 'IDLE'; revision += 1;
       return Object.assign(rows.get(id), { status: 'CONFIRMED', resultingRevision: revision });
     },
@@ -99,6 +109,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     json: (_, statusCode, body) => ({ statusCode, body }),
   };
   const code = [
+    topLevel('function refuseWhileSupplying('),
     topLevel('async function farmSelectionActivation('),
     between('const teleportRequests = createTeleportRequestDedupe();', '\nasync function queuePlayerWorldMapTeleport('),
     topLevel('async function queuePlayerWorldMapTeleport('),
@@ -109,11 +120,14 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
   ].join('\n');
   const api = runInNewContext(code, context);
   return {
-    context, commands, rows, cancels, marker: () => marker, setMarker: value => { marker = value; },
+    context, commands, admissions, rows, cancels, marker: () => marker, setMarker: value => { marker = value; },
     manualAdmissions: () => api.manualAdmissions(CHAR),
     reject: (id, reasonCode) => Object.assign(rows.get(id), { status: 'REJECTED', reasonCode }),
     hunt: commandId => api.queueCanaryAutomation(account, controller(), { action: 'start', commandId }),
-    hub: body => api.worldMapRoute({ method: 'POST', body }, {}, { pathname: '/api/world-map-teleport' }, account),
+    hub: body => {
+      const run = () => api.worldMapRoute({ method: 'POST', body }, {}, { pathname: '/api/world-map-teleport' }, account);
+      return body.preservePendingTeleport === true ? runWithHandlerNativeWaitContext({ mode: 'test' }, run) : run();
+    },
   };
 }
 const outcome = promise => promise.then(value => ({ value }), error => ({ error }));
@@ -198,6 +212,35 @@ test('B. 開頁回城被 Native 拒絕（WORLD_MAP_BUSY）後再開頁：照樣�
   assert.equal(w.commands.length, 2, '重送不產生第二筆');
 });
 
+test('B. 開頁回城重啟後依同一指令 id 重播，仍不等 Native、不重寫', async () => {
+  const w = world({ map: 'prontera' });
+  const commandId = randomUUID();
+  const original = { commandId, action: 'world_map_teleport', status: 'REJECTED', reasonCode: 'WORLD_MAP_BUSY' };
+  w.rows.set(commandId, original);
+  const reply = await w.hub({ mapId: HUB, commandId, preservePendingTeleport: true });
+  assert.equal(reply.statusCode, 202);
+  assert.equal(reply.body.command, original);
+  assert.equal(w.commands.length, 0, 'durable replay does not enqueue again');
+  assert.equal(w.admissions.length, 0, 'durable replay returns before command admission, not merely INSERT dedupe');
+  assert.deepEqual(w.cancels, []);
+});
+
+test('B. 開頁回城無 id、已在世界樹、非法 id 與不可用地點：真 handler scope 都不等 Native', async () => {
+  const w = world({ map: 'prontera' });
+  assert.equal((await w.hub({ mapId: HUB, preservePendingTeleport: true })).statusCode, 202);
+  assert.equal(w.commands.length, 1);
+  assert.equal(w.commands[0].payload.preserveTrip, true);
+  const hub = world();
+  const already = await hub.hub({ mapId: HUB, commandId: randomUUID(), preservePendingTeleport: true });
+  assert.equal(already.body.reason, 'ALREADY_ON_TARGET_MAP');
+  assert.equal(hub.commands.length, 0);
+  const invalid = await outcome(w.hub({ mapId: HUB, commandId: 'invalid', preservePendingTeleport: true }));
+  assert.equal(invalid.error?.statusCode, 422);
+  const absent = await outcome(w.hub({ mapId: 'absent', commandId: randomUUID(), preservePendingTeleport: true }));
+  assert.equal(absent.error?.statusCode, 409);
+  assert.equal(w.commands.length, 1, 'refusals do not write');
+});
+
 test('B. 開頁回城只到世界樹：其他城鎮帶旗標＝拒絕（沒有任何寫入）', async () => {
   const w = world({ map: 'prontera' });
   const requestId = randomUUID();
@@ -253,6 +296,40 @@ test('MINOR 4：手動 stop 已確認、teleport 未送時開頁回城仍送 Nat
   assert.equal(w.manualAdmissions(), undefined, '手動 admission 正常收尾');
 });
 
+test('B. 相同 requestId 的開頁回城不接手動流程的 Native 等待 Promise', async () => {
+  const w = world({ mode: 'AUTO_FARM', phase: 'COMBAT', map: 'moc_fild01' });
+  const stopped = Promise.withResolvers(), resume = Promise.withResolvers();
+  const wait = w.context.waitForResetCommand;
+  w.context.waitForResetCommand = async (...args) => {
+    const receipt = await wait(...args);
+    stopped.resolve();
+    await resume.promise;
+    return receipt;
+  };
+  const commandId = randomUUID();
+  const manual = w.hub({ mapId: HUB, commandId });
+  let opening;
+  try {
+    await stopped.promise;
+    const marker = w.marker();
+    let completed = false;
+    opening = outcome(w.hub({ mapId: HUB, commandId, preservePendingTeleport: true }));
+    opening.then(() => { completed = true; });
+    await new Promise(setImmediate);
+    assert.equal(completed, true, '開頁受理不可共用仍在等 Native 的手動 Promise');
+    const reply = await opening;
+    assert.equal(reply.error, undefined);
+    assert.equal(reply.value.statusCode, 202);
+    assert.equal(reply.value.body.command.payload.preserveTrip, true);
+    assert.equal(w.marker(), marker);
+    assert.deepEqual(w.cancels, [CHAR]);
+  } finally {
+    resume.resolve();
+    await manual;
+    await opening;
+  }
+});
+
 test('C. MINOR 2：無呼叫者的 Web 補給覆寫必須移除', () => {
   assert.equal(/\bwithDashboardSupplyPhase\b|\bdashboardSupplyWaitStages\b/.test(readFileSync(join(stack, 'persistent-agent/web-canary.mjs'), 'utf8')), false,
     '無 production 呼叫者的補給覆寫仍存在');
@@ -271,10 +348,11 @@ test('C. 殘留：沒有網頁的「傳送中」持久守門與其讀者', () =>
 });
 
 test('C. 蝴蝶翅膀：沒有記憶體 pending 之後，待機中仍以磁碟上的移動意圖檔決定先停再用（PROBE-S2 行為不變）', async () => {
-  const block = between('    if (Number(item.itemId) === 602 && !farmOperations.owns(charId)) {', '    const stateRow = await readAgentStateRow(charId);');
+  const block = between('    if (Number(item.itemId) === 602 && !farmOperations.owns(charId)) {', '    // G8L-211 P-ASYNC-Q: a use takes the push mirror revision');
   for (const [persisted, stops] of [[{ targetMap: FARM }, 1], [null, 0]]) {
     const calls = [];
-    const context = { HttpError, item: { itemId: 602 }, charId: CHAR, account, input: {},
+    const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+      HttpError, item: { itemId: 602 }, charId: CHAR, account, input: {},
       farmOperations: { owns: () => false, run: async (_c, work) => work() },
       readCharacterControllerStatus: async () => ({ agentMode: 'PERSISTENT_IDLE' }),
       readPersistedRelocation: async () => persisted,

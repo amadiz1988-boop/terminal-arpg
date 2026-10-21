@@ -1,3 +1,4 @@
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../persistent-agent/handler-native-wait-context.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { createTestCharacterLifecycleRoute } from './test-character-lifecycle.mjs';
 import { readFile, mkdir, open } from 'node:fs/promises';
@@ -116,6 +117,7 @@ export function createAdminRescueTransport(deps) {
     return { status: 200, body: { ok: true, ...await snapshot(parseRecoveryCharId(input.charId)) } };
   }
   async function submit(input) {
+    assertHandlerNativeWaitAllowed('transport.submit');
     let charId = 0, requestId = null, beforeState = null, receipt = null;
     const event = result => ({ adminIdentity: input.adminContext?.actorAdminId ?? null,
       source: input.adminContext?.authMethod === 'LOCAL_ADMIN_TOKEN' ? 'LOCAL_DEVELOPER_ACTION' : 'ADMIN_BROWSER',
@@ -194,7 +196,7 @@ export function createAdminRescueTransport(deps) {
           await farm.writeMarker(account, { cancelled: true, characterId: charId, createdAt: Date.now() });
           const activationId = farm.operations.activation(charId);
           if (activationId) {
-            const activation = await farm.waitCommand(account, charId, activationId);
+            const activation = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:farm.waitCommand", "(account,charId,activationId) @try>if(input.action==='stop')>if(activationId)", "waitForResetCommand", () => farm.waitCommand(account, charId, activationId));
             if (!['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(activation?.status))
               fail(409, 'farm_activation_settling');
           }
@@ -204,7 +206,7 @@ export function createAdminRescueTransport(deps) {
             expectedRevision: body.expectedRevision });
         });
       } else if (input.action === 'grind-target') {
-        operation = await selectMap(account, body.mapId, 'farm', { expectedRevision: body.expectedRevision });
+        operation = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueTransport>submit::call:selectMap", "(account,body.mapId,'farm',{expectedRevision:body.expectedRev) @try>else(input.action==='stop')>if(input.action==='grind-ta)", "queueManualRainbowIntent", () => selectMap(account, body.mapId, 'farm', { expectedRevision: body.expectedRevision }));
         command = operation?.command ?? null;
       } else if (input.action === 'supply-rules') {
         const saved = await saveConfig(account, { config, expectedRevision: body.configRevision });
@@ -298,6 +300,7 @@ export function createAdminRescueRoute({ resolveContext, originAllowed, requestB
     finally { deps.locks?.delete(charId); }
   }
   return async (url, request, response) => {
+    assertHandlerNativeWaitAllowed('handleAdminRescueRequest');
     if (await lifecycle(url, request, response)) return true;
     const match = url.pathname.match(/^\/api\/admin\/characters\/(\d{1,10})\/(agent\/stop|grind-target|supply-rules|storage-deposit|rescue-state|rescue-commands\/[0-9a-f-]{36}|quarantine-recovery(?:\/[0-9a-f-]{36})?)$/i);
     if (!match) return false;
@@ -322,7 +325,7 @@ export function createAdminRescueRoute({ resolveContext, originAllowed, requestB
             expectedRevision: body.expectedRevision })
         : action === 'rescue-state' ? await transport.state(context)
         : action === 'rescue-commands' ? await transport.result({ ...context, requestId: id })
-        : await transport.submit({ ...context, action, body });
+        : await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard/admin-rescue.mjs::createAdminRescueRoute::call:transport.submit", "({...context,action,body}) @try>:(action==='quarantine-rec)>:(action==='rescue-state')>:(action==='rescue-command)", "transport.submit", () => transport.submit({ ...context, action, body }));
       json(response, result.status, result.body);
     } catch (error) {
       json(response, error.status ?? error.statusCode ?? 503,

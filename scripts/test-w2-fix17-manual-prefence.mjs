@@ -17,6 +17,7 @@ import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { stoppableAgentModes, createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -36,7 +37,7 @@ function edge() {
   const publicErrorMessage = runInNewContext(section('function publicErrorMessage(', '\nfunction ') + '\npublicErrorMessage', { Error });
   const refusalCodes = runInNewContext(section('const PLAYER_REFUSAL_CODES = ', '// The code is the message') + '\nPLAYER_REFUSAL_CODES');
   const playerRefusalCode = runInNewContext(section('function playerRefusalCode(', '// END PLAYER_REFUSAL_CODES') + '\nplayerRefusalCode', { String, PLAYER_REFUSAL_CODES: refusalCodes });
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     HttpError, httpErrorStatus, codedErrorBody, publicErrorMessage, playerRefusalCode,
     console: { error() {} }, Buffer, performance, addWebLatencyDuration() {}, securityHeaders: {}, JSON,
     queueFullResponse: () => null, requestMetricUrl: new URL('http://x/api/automation'), request: { method: 'POST' },
@@ -71,7 +72,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
   const buttonFor = (map) => ({ map, buttonState: button, cost: 500, currentZeny: 100, cooldownRemaining: 30 });
   const spy = { availability: 0, preflight: 0 };
   let firstReadDone = false, writes = 0, reads = 0;
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId,
     manualRainbowAdmissions: new Map(), farmOperations,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row], ['pay_fild01', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },

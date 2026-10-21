@@ -12,6 +12,7 @@ import { kafraSnapshot } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
 import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
@@ -63,7 +64,8 @@ function fixture() {
         expectedRevision: row.expectedRevision, resultingRevision: row.resultingRevision ?? null, confirmedAt: null, receipt: null };
     },
     readView: (viewer, charId, commandId) => functions.getOwnershipCommand(viewer, charId, commandId) };
-  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent,
+  // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
+  const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent, buildCommandView,
     notifyPersistentAgentCommand: createCommandWakeNotifier(0),
     escapeSql: (value) => String(value).replaceAll("'", "''"),
     decodeHexText: (hex) => Buffer.from(hex, 'hex').toString(),

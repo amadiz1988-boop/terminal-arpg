@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { formatMysqlResult } from '../ops/ro-stack/dashboard-db.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const header = { affectedRows: 1, insertId: 0 };
@@ -21,7 +22,7 @@ function load(names, dependencies) {
     return source.slice(start, end + 2);
   });
   return runInNewContext(`${blocks.join('\n')}\n({${names.join(',')}})`, {
-    HttpError, ...dependencies,
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, HttpError, ...dependencies,
   }, { timeout: 1_000 });
 }
 function sqlFixture(replies) {

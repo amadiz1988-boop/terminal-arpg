@@ -17,6 +17,7 @@ import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supp
 import { applyViewToConfig, defaultHuntView, viewFromConfig } from '../ops/ro-stack/dashboard/hunt-settings-model.mjs';
 import { canonicalConfigPath, loadCanonicalConfig, saveCanonicalConfig } from '../ops/ro-stack/dashboard/config-storage.mjs';
 import { ConfigApiError } from '../ops/ro-stack/dashboard/supply-weight-api.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 // Loaded per test so a missing module fails only the cases that need it.
 const migration = () => import('../ops/ro-stack/dashboard/supply-switch-migration.mjs');
 
@@ -152,7 +153,8 @@ test('savePlayerConfig：舊分頁 PUT /api/config 帶 supply.enabled → 422 �
   const execution = { editable: true, capabilities: m1ConfigExecutionCapabilities(true, true, true, true) };
   const saved = [];
   const run = runInNewContext(dashboardSource.slice(start, end) + '\nsavePlayerConfig', {
-    HttpError, validateCanonicalConfig, configWriteAdmission, nativeSupplyPolicy, canonicalToOpenKorePreview,
+    HttpError, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+    validateCanonicalConfig, configWriteAdmission, nativeSupplyPolicy, canonicalToOpenKorePreview,
     supplyWeightCommandEnabled: () => false, carriedBasisPoints: () => 0, validatePotionWeights: () => [],
     nativeSupplyPolicyCommandEnabled: true, instancesRoot: '/none',
     loadCanonicalConfig: async () => current, nativeSupplyConfigExecution: async () => execution,

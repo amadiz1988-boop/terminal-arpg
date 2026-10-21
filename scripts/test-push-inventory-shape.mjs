@@ -9,8 +9,10 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { resolveItemAsset, resolveEquipmentAsset } from '../ops/ro-stack/ro-asset-resolver.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const read = (file) => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const source = read('ops/ro-stack/dashboard.mjs');
@@ -58,9 +60,12 @@ class HttpError extends Error {
 // Server side: the real pushReadModel wiring line of dashboard.mjs over a relay mirror holding one frame.
 function dashboard(frame) {
   const context = vm.createContext({ commandWriteGrant, enqueueCommand,
+    // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     resolveItemAsset, localizedItemName: (_id, name) => name, createHash, HttpError, runtimeMode: 'production',
-    instanceId: () => 'isolated-p-equip', createPushReadModel, activeRequestIntent,
-    stateSseBroker: { relay: { mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
+    instanceId: () => 'isolated-p-equip', createPushReadModel, activeRequestIntent, buildCommandView,
+    // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
+    stateSseBroker: { relay: { healthy: true, mirror: (id) => (id === CID ? frame : null) }, expectWake() {} },
     farmOperations: { assertCurrent() {} }, notifyPersistentAgentCommand() {},
     ownershipActions: new Set(['equip_item', 'unequip_item']), rolloutGatedActions: new Set(),
     nativeSupplyPolicyCommandEnabled: false, isKafraAction: () => false, isGachaAction: () => false,
@@ -82,6 +87,7 @@ function dashboard(frame) {
       'parseOwnershipCommandRow', 'readOwnershipCommand', 'getOwnershipCommandView', 'ownershipCommandReadback', 'buildAgentCommandInsertSql',
       'queueOwnershipCommand'].map((name) => actual(source, name)),
     line(source, 'const getOwnershipCommand = readOwnershipCommand;'),
+    line(source, 'const STATE_REVISION = '),
     line(source, 'const pushReadModel = createPushReadModel('),
   ].join('\n'), context, { timeout: 2000 });
   context.queueOwnershipCommand = registeredQueue(context.queueOwnershipCommand);

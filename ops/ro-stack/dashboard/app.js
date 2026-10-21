@@ -8684,6 +8684,7 @@ function selectTownWorldMap(mapId) {
     }
     return;
   }
+  if (supplyTravelRefused(mapId)) { showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT); return; }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
   $('#worldMapConfirmTitle').textContent = `是否前往 ${town.name ?? town.map}？抵達後回城待機。`;
@@ -8698,6 +8699,7 @@ function selectTownWorldMap(mapId) {
     trigger?.focus();
   };
   submit.onclick = async () => {
+    if (supplyTravelRefused(mapId)) { confirm.classList.add('hidden'); showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT); return; }
     if (!worldMapTravelPresentation?.beginSubmission()) return;
     const travelLifetime = globalThis.CommandTracking.scope(worldMapTravelLifetime.signal), travelSignal = travelLifetime.signal, travelOwner = appCommandScope(Number(lastState?.character?.charId));
     submit.disabled = true;
@@ -8741,6 +8743,9 @@ function selectTownWorldMap(mapId) {
     } finally { if (!travelSignal.aborted && travelOwner.isCurrent()) submit.disabled = false; travelLifetime.abort(); }
   };
   submit.focus();
+}
+function supplyTravelRefused(townMapId = null) { // P-ASYNC-1 (I-27): the server's supply-travel check (supply-travel-guard.js) on the pushed state, never the title text; town travel passes its mapId (the hub is never refused), reset none
+  return Boolean(globalThis.SupplyTravelGuard?.refusedByPush(lastState?.derived, townMapId));
 }
 function syncDiscordUi(discord, { required = false } = {}) {
   const state = discord ?? {};
@@ -10922,7 +10927,8 @@ async function processStatCommandQueue(intent) {
         reason = payload?.reason ?? payload?.command?.reasonCode ?? payload?.code ?? payload?.error ?? error.code ?? 'command_rejected',
         command = payload?.command ?? { commandId: intent.commandId, charId: intent.characterId, status: 'REJECTED', reasonCode: reason };
       if (command.commandId !== intent.commandId || Number(command.charId) !== intent.characterId) return;
-      if (['insufficient_points', 'stat_cap_reached'].includes(reason)) stopStatHold();
+      // G8L-211 P-ASYNC-Q (F040): any refusal ends a press-and-hold, the rate cap's 429 included; repeating would only be refused again.
+      stopStatHold();
       bus.deliver({ command }); return;
     } else intent.awaitingLive = true;
     $('#statNotice').textContent = error.acceptanceUnknown ? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING : error.message;
@@ -11145,14 +11151,16 @@ async function submitCharacterReset(type) {
   if (itemCommandObservers.size >= 24 || characterResetBusy || characterResetPending || characterResetDialogResolve ||
       resetRemainingSeconds(type) !== 0) return;
   const stat = type === 'stat';
+  const notice = stat ? $('#statNotice') : $('#skillNotice');
+  const supplyRefused = () => supplyTravelRefused() && (notice.textContent = globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT, true); // P-ASYNC-1: checked before the confirm dialog and again at send time (supply can start while it is open)
+  if (supplyRefused()) return;
   const charId = characterResetCharId;
   if (!await confirmCharacterReset(type) ||
-      charId !== characterResetCharId || resetRemainingSeconds(type) !== 0) return;
+      charId !== characterResetCharId || resetRemainingSeconds(type) !== 0 || supplyRefused()) return;
   const scope = appCommandScope(Number(charId)), commandId = crypto.randomUUID();
   const current = () => scope.isCurrent() && characterResetPendingCommandId === commandId;
   characterResetBusy = true; characterResetPending = type; characterResetPendingCommandId = commandId;
   renderCharacterResetState();
-  const notice = stat ? $('#statNotice') : $('#skillNotice');
   notice.textContent = stat ? '正在重置能力值' : '正在重置技能點';
   const waiting = waitAppCommandAcrossPages(late => globalThis.StateDelta.followResult(commandId, {...scope, charId, deadlineMs: late ? null : 120_000, isCurrent: current,
     onDeadline: () => { if (current()) { characterResetBusy = false; notice.textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; renderCharacterResetState(); } }}),

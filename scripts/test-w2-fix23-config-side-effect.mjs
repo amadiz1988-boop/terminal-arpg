@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -22,7 +23,7 @@ const controller = Object.freeze({ available: true, controller: 'SERVER_AGENT', 
 function ensureRig({ targetRules = {}, ownershipRevision = 5, applied = { applied: true, command: { status: 'CONFIRMED', resultingRevision: 6 } }, pushed = true,
   fresh = { available: true, controller: 'SERVER_AGENT', revision: 6, agentMode: 'PERSISTENT_IDLE', liveStatus: { fresh: true, map: 'prontera', revision: 6 } } } = {}) {
   const calls = [];
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     HttpError, Number, Object, SERVER_AGENT_OWNER: 'SERVER_AGENT',
     getOwnershipStatus: async () => ({ revision: ownershipRevision, targetRules }),
     configureSavedNativeSupplyPolicy: async () => { calls.push('configure'); return applied; },
@@ -74,7 +75,7 @@ test('fix23 m-2：設定指令成功 → 回傳新讀的狀態（和傳入的不
 // ---- queuePlayerWorldMapTeleport: a refusal after a successful policy write carries the mark, one without a write does not ---------------
 function teleportRig({ ensured }) {
   const row = { kind: 'farm', farmSelectionAvailable: true, name: '測試地圖', landing: { x: 1, y: 1 } };
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     HttpError, Number, String, Object, Date, Promise, Set, Map, RegExp, teleportStepCommandId,
     farmOperations: { owns: () => true, run: async (_c, work) => work(), activation: () => null },
     releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
