@@ -2,7 +2,7 @@
 
 R1 改依可顯示快照與實際單次讀取判斷畫面；核對回 inconsistent 或中文讀取失敗後保留待核對提示與手動入口，不再假 loading／假空背包。R2 過期背包／倉庫世代拒絕後，保留兩側列與數量但停止交易；HTTP 准入與結果推送一致。手動核對失敗或仍是被拒世代不解鎖，可用且跨過過期世代的新快照才恢復；唯讀快照不跨角色沿用。無新增自動 GET／POST、重試、計時器或通訊管線。
 
-先行紅測試 `eaffe6f08`（18 項／10 FAIL），另補角色邊界紅測試 `45a601c1a`；改後定向 147/147、相鄰舊 Web 選定 10/10 PASS，變異 13 killed／0 survived。隔離 headless Edge 真實掛載 DOM（1440／390 寬）對原基準回播 16 FAIL，候選 16 PASS。完整 localci、分支交付與界線以 `E:/codex-task-data/g211-kafra-ui-minor/fix2/REPORT.md` 為準；僅 source／合成 transport 呈現證據，未碰正式機、DB 或 Native，不宣稱正式玩家 E2E。
+先行紅測試 `eaffe6f08`（18 項／10 FAIL），另補角色邊界紅測試 `45a601c1a`、恢復舊交易誤鎖新快照紅測試 `95dc315d9`（2 FAIL）。合併主線統一 ReasonText 後，拒絕門檻取自原 intent 而非顯示快照；改後定向含單表 176/176、相鄰舊 Web 選定 10/10 PASS，變異 14 killed／0 survived。隔離 headless Edge 真實掛載 DOM（1440／390 寬）對原基準回播 16 FAIL，候選 16 PASS。完整 localci、分支交付與界線以 `E:/codex-task-data/g211-kafra-ui-minor/fix2/REPORT.md` 為準；僅 source／合成 transport 呈現證據，未碰正式機、DB 或 Native，不宣稱正式玩家 E2E。
 
 ## 2026-10-22 G8L-211 卡普拉拒絕畫面小修候選
 

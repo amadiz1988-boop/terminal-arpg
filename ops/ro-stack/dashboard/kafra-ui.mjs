@@ -49,7 +49,7 @@ export class KafraController {
         const sameCharacter = snapshot.accountId === stale.accountId && snapshot.charId === stale.charId;
         const domain = stale.reason === 'STALE_INVENTORY_GENERATION' ? 'inventoryGeneration' : 'storageGeneration';
         // A failed check or the same obsolete generation cannot restore transfer authority.
-        if (!sameCharacter || snapshot.consistent && snapshot.available && snapshot[domain] > stale[domain] &&
+        if (!sameCharacter || snapshot.consistent && snapshot.available && snapshot[domain] > stale.rejectedGeneration &&
             snapshot.inventoryGeneration >= stale.inventoryGeneration && snapshot.storageGeneration >= stale.storageGeneration) this.staleSnapshot = null;
         else snapshot = snapshot.consistent ? {...snapshot, available: false, reason: stale.reason} : stale;
       }
@@ -77,8 +77,12 @@ export class KafraController {
   }
   clear() { this.storage.removeItem(key(this.pending.charId)); this.pending = null; }
   reject(reason, detail = reason) {
-    if (['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'].includes(reason) && this.snapshot?.consistent)
-      this.staleSnapshot = this.snapshot = {...this.snapshot, available: false, reason};
+    if (['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'].includes(reason) && this.snapshot?.consistent) {
+      const domain = reason === 'STALE_INVENTORY_GENERATION' ? 'inventoryGeneration' : 'storageGeneration';
+      // Reopening may already have a newer display snapshot than the rejected intent.
+      this.snapshot = {...this.snapshot, available: false, reason};
+      this.staleSnapshot = {...this.snapshot, rejectedGeneration: this.pending[domain]};
+    }
     this.clear(); this.emit('REJECTED', detail);
   }
   async submit(row, operation, quantity = 1) {
