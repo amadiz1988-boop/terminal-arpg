@@ -1,3 +1,9 @@
+## 2026-10-21 12:08:39 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #97 MERGED → fce2cad12394c7edee1a4e6f1efaea9de4f6dcc5
+
+head 1fb60b9d192cf35b46d068effa894f4a4e31a8d0（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main b2448676 + 鎖定 head 合併結果）：綠，2285 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr97-1fb60b9-20261021-113022
+
 ## 2026-10-21 11:30:21 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #97 @ 1fb60b9d192cf35b46d068effa894f4a4e31a8d0
 
 I-72 卡普拉開倉付款前判定准入（拒絕不收費）
