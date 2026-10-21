@@ -353,6 +353,32 @@ function liveHandler(broker, gets = {}, extra = {}) {
   };
   return { fetch, replies };
 }
+test('preferences fixture executes production normalization, persistence and cached readback', async () => {
+  const server = liveHandler(new StateSseBroker({ loadState: async () => ({ status: 200, body: {} }) }));
+  const response = await server.fetch('/api/preferences', { method: 'POST', body: JSON.stringify({
+    musicVolume: 999, soundVolume: -8, masterVolume: '23.6', musicEnabled: 'false',
+    damageFloatSize: 900, damageFloatScale: -4, damageFloatOpacity: 999,
+    damageFloatWeight: 123, damageFloatFont: 'untrusted', damageFloatPositionX: -3,
+    damageFloatPositionY: 104, damageFloatArc: 400,
+  }) });
+  assert.equal(response.status, 200);
+  const { preferences: value } = await response.json();
+  assert.equal(value.musicVolume, 100);
+  assert.equal(value.soundVolume, 0);
+  assert.equal(value.masterVolume, 24);
+  assert.equal(value.musicEnabled, true, 'non-boolean input retains the stored/default boolean');
+  assert.equal(value.damageFloatSize, 28);
+  assert.equal(value.damageFloatScale, 10);
+  assert.equal(value.damageFloatOpacity, 100);
+  assert.equal(value.damageFloatWeight, 800);
+  assert.equal(value.damageFloatFont, 'classic');
+  assert.equal(value.damageFloatPositionX, 0);
+  assert.equal(value.damageFloatPositionY, 100);
+  assert.equal(value.damageFloatArc, 200);
+  const later = await server.fetch('/api/preferences', { method: 'POST', body: '{}' });
+  assert.deepEqual((await later.json()).preferences, value, 'a later empty update retains the saved normalized values');
+});
+
 // `page` is a token (a writer that counts every takeover signal) or an appTab() (the actual app.js writer).
 async function withPage(server, page, body) {
   const saved = globalThis.fetch; let takeovers = 0;
