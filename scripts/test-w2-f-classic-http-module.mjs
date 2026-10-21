@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
+const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const tracking = readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8');
+const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
+const flush = async () => {for (let i = 0; i < 40; i++) await Promise.resolve();};
+const sections = {
+  telemetry: ['async function sendClassicTelemetry(', '\nfunction flushWebExperienceTelemetry'],
+  presence: ['async function reportWebPresence(', '\n// G8L-211: no web-activity heartbeat'],
+  replay: ['function commandReplayClient()', '\nfunction openStateStream('],
+  api: ['const api = async', '\nconst characterBaseStatKeys'],
+};
+function fixture(kind, {module, transport} = {}) {
+  const timers = new Map(); let next = 0, calls = 0, imports = 0, signal, replay, token = 'original';
+  const writer = {token: () => token, isCurrent: () => true};
+  const context = vm.createContext({AbortController, Headers, URL, crypto: {randomUUID: () => 'id'},
+    performance: {now: () => 0}, location: {href: 'https://fixture.invalid/'},
+    setTimeout: (callback, delay) => {timers.set(++next, {callback, delay}); return next;},
+    clearTimeout: id => timers.delete(id),
+    loadTransport: () => {imports++; return module ?? Promise.resolve(http);},
+    fetch: (_url, options) => {calls++; signal = options.signal; return transport?.() ?? Promise.resolve({ok: true, status: 200,
+      headers: new Headers({'content-type': 'application/json'}), json: async () => ({command: {commandId: 'id'}}), text: async () => '{}'});},
+    authenticated: true, stateWriter: writer, connectionLock: null, inventoryLoading: false,
+    stateStreamSession: {isTaken: () => false, generation: () => 1, connect: () => ({token})},
+    currentWebInterest: () => 'IDLE_PAGE', currentWebViewMode: () => 'low', webViewerId: 'viewer',
+    lastState: {character: {charId: 7}}, LOGIN_DOWN_MESSAGE: '服務暫時無法連線',
+    StateDelta: {commands: {}, createCommandReplay: options => {replay = options; return options;}, retryAfterMs: () => 0},
+  });
+  context.window = context;
+  vm.runInContext(tracking, context);
+  const [start, end] = sections[kind === 'command' ? 'api' : kind.startsWith('replay-') ? 'replay' : kind];
+  const at = app.indexOf(start), until = app.indexOf(end, at);
+  assert.ok(at >= 0 && until > at, start);
+  vm.runInContext(app.slice(at, until).replace(/import\('\/(?:http-read|command-post)\.mjs[^']*'\)/g, 'loadTransport()'), context);
+  const invoke = () => {
+    if (kind.startsWith('replay-')) {
+      vm.runInContext('commandReplayClient()', context);
+      return kind === 'replay-read' ? replay.read(7, 'id', {}) : replay.abandon(7, 'id', {});
+    }
+    if (kind === 'telemetry') return vm.runInContext("sendClassicTelemetry('/api/telemetry', {method: 'POST'})", context);
+    if (kind === 'presence') return vm.runInContext('reportWebPresence()', context);
+    return vm.runInContext(kind === 'command' ? "api('/api/social', {method: 'POST', command: true, body: '{}'})" : "api('/api/session')", context);
+  };
+  return {context, timers, invoke, get calls() {return calls;}, get imports() {return imports;}, get signal() {return signal;},
+    replaceOwner() {token = 'replacement';}, cancel() {context.CommandTracking.cancelAll();},
+    deadline() {const first = timers.values().next().value; assert.ok(first); assert.ok(first.delay > 0 && first.delay <= 12000); first.callback();},
+  };
+}
+
+for (const kind of ['api', 'command', 'telemetry', 'presence', 'replay-read', 'replay-abandon']) {
+  test(`classic ${kind}: the deadline starts before a hung module and late import cannot send`, async () => {
+    const late = deferred(), f = fixture(kind, {module: late.promise});
+    let settled = false;
+    const work = f.invoke().then(() => {settled = true;}, () => {settled = true;});
+    assert.equal(f.timers.size, 1, 'module import must already be covered by the HTTP deadline');
+    await flush(); assert.equal(f.imports, 1); assert.equal(f.calls, 0);
+    f.deadline(); await flush(); assert.equal(settled, true, 'a hung module must settle without its cooperation');
+    late.resolve(http); await flush(); await work;
+    assert.equal(f.calls, 0); assert.equal(f.timers.size, 0);
+  });
+  test(`classic ${kind}: cancellation during import settles and releases its deadline`, async () => {
+    const late = deferred(), f = fixture(kind, {module: late.promise});
+    let settled = false;
+    const work = f.invoke().then(() => {settled = true;}, () => {settled = true;});
+    await flush(); assert.equal(f.imports, 1);
+    f.cancel(); await flush();
+    assert.equal(settled, true, 'cancelAll must settle the original caller while import remains pending');
+    assert.equal(f.timers.size, 0);
+    late.resolve(http); await flush(); await work; assert.equal(f.calls, 0);
+  });
+}
+
+for (const kind of ['telemetry', 'presence', 'replay-read']) {
+  test(`classic ${kind}: changed writer token during import prevents a stale request`, async () => {
+    const late = deferred(), f = fixture(kind, {module: late.promise});
+    const work = f.invoke().catch(() => {}); await flush(); f.replaceOwner();
+    late.resolve(http); await work;
+    assert.equal(f.calls, 0, 'late module completion must not recapture a new writer as the original owner');
+    assert.equal(f.timers.size, 0);
+  });
+}
+
+for (const kind of ['api', 'replay-read']) for (const stage of ['headers', 'body']) {
+  test(`classic ${kind}: ${stage} stays within the original module-inclusive deadline`, async () => {
+    const late = deferred(), f = fixture(kind, {transport: () => stage === 'headers' ? late.promise : Promise.resolve({
+      ok: true, status: 200, headers: new Headers({'content-type': 'application/json'}), json: () => late.promise, text: () => late.promise,
+    })});
+    let settled = false;
+    const work = f.invoke().then(() => {settled = true;}, () => {settled = true;});
+    assert.equal(f.timers.size, 1, 'deadline must exist before the module promise settles');
+    const original = [...f.timers.values()][0];
+    await flush(); assert.equal(f.calls, 1);
+    assert.ok([...f.timers.values()].includes(original), 'module completion cannot restart the original deadline');
+    original.callback(); await flush(); assert.equal(settled, true); assert.equal(f.signal.aborted, true);
+    late.resolve(stage === 'headers' ? {ok: true, json: async () => ({}), text: async () => '{}'} : '{}');
+    await work; await flush(); assert.equal(f.timers.size, 0);
+  });
+}
+
+test('classic telemetry remains headers-only after module loading', async () => {
+  let bodies = 0;
+  const f = fixture('telemetry', {transport: async () => ({ok: true, json: () => {bodies++; return new Promise(() => {});}, text: () => {bodies++; return new Promise(() => {});}})});
+  await f.invoke();
+  assert.equal(f.calls, 1); assert.equal(bodies, 0); assert.equal(f.timers.size, 0);
+});
