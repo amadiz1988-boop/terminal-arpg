@@ -40,7 +40,7 @@ function fixture() {
       return row ? [row.commandId, row.charId, row.action, row.expectedRevision, row.status,
         row.reasonCode || '', row.resultingRevision ?? '', row.confirmedAt ? Date.parse(row.confirmedAt) : '',
         row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '',
-        row.hash, row.accountId ?? account.accountId].join('\t') : '';
+        row.seq, '', row.hash, row.accountId ?? account.accountId].join('\t') : '';
     }
     const scoped = query.includes('JOIN persistent_agent_state');
     if (scoped && !query.includes(`s.account_id=${account.accountId} `)) return '';
@@ -51,9 +51,10 @@ function fixture() {
     if (query.startsWith('INSERT IGNORE')) {
       const m = /VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/.exec(query);
       assert.ok(m, query);
+      assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT(), LAST_INSERT_ID();'));
       if (!rows.has(m[1])) { inserts++; rows.set(m[1], { commandId: m[1], charId: Number(m[2]), action: m[3],
-        payload: JSON.parse(m[4]), hash: m[5], expectedRevision: Number(m[6]), status: 'QUEUED' }); return '1'; }
-      return '0'; // INSERT IGNORE + SELECT ROW_COUNT(): affected rows of a duplicate
+        payload: JSON.parse(m[4]), hash: m[5], expectedRevision: Number(m[6]), status: 'QUEUED', seq: inserts }); return `1\t${inserts}`; }
+      return `0\t${inserts}`; // Duplicate INSERT preserves the connection's previous LAST_INSERT_ID.
     }
     throw Error('unexpected fixture SQL: ' + query);
   };
