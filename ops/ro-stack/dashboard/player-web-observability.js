@@ -38,7 +38,14 @@
     if (!queue.length || !eligible()) return;
     for (const events of batches(queue.splice(0, queue.length))) {
       // G8L-211: the server admits writes only with this tab's state-stream token (app.js stateWriter).
-      fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true, headers: { 'content-type': 'application/json', 'x-state-token': globalThis.stateWriter?.token() ?? '' }, body: JSON.stringify({ events }) }).catch(() => {});
+      const options = { method: 'POST', cache: 'no-store', keepalive: true, decode: null, headers: { 'content-type': 'application/json', 'x-state-token': globalThis.stateWriter?.token() ?? '' }, body: JSON.stringify({ events }) };
+      const writer = globalThis.stateWriter, token = writer?.token(), active = globalThis.CommandTracking.scope();
+      void globalThis.CommandTracking.boundedAsset(async signal => {
+        const {requestResponseJson} = await import('/http-read.mjs?v=g211-w2-f-http');
+        signal.throwIfAborted();
+        if (globalThis.stateWriter !== writer || writer?.token() !== token || writer?.isCurrent?.() === false) return;
+        await requestResponseJson(fetch, '/api/web-experience/telemetry', {...options, signal});
+      }, {signal: active.signal}).catch(() => {}).finally(active.abort);
     }
   }
   function record(domain, metric, value, unit = 'ms', context = {}) {

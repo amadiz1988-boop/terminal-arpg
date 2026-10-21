@@ -20,7 +20,7 @@ const TERMINAL = new Set(['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED']);
 export function commandOutcome(command, {onUnregistered = null} = {}) {
   const status = command?.status, reason = command?.reasonCode || null;
   if (status === 'CONFIRMED') return 'CONFIRMED';
-  if (status === 'REJECTED') return 'REJECTED';
+  if (status === 'REJECTED' || status === 'ABANDONED') return 'REJECTED';
   // A closed row with an unknown result is not a failure (FAILED is a reserved value, treated like CANCELLED).
   if (status === 'CANCELLED' || status === 'FAILED') return UNCERTAIN_REASONS.has(reason) ? 'UNKNOWN_CLOSED' : 'REJECTED';
   if (status === 'ACCEPTED') {
@@ -29,6 +29,9 @@ export function commandOutcome(command, {onUnregistered = null} = {}) {
   }
   return 'PENDING';
 }
+// Transport tombstones have no Native receipt and do not change world state. Match the original owned intent exactly.
+export const isNotDelivered = (command, intent) => command?.status === 'ABANDONED' && command.action === 'abandon' &&
+  command.reasonCode === 'COMMAND_NOT_DELIVERED' && command.commandId === intent?.commandId && command.charId === intent?.charId;
 export const isTerminalOutcome = (outcome) => TERMINAL.has(outcome);
 export const isSettled = (command) => commandOutcome(command) !== 'PENDING';
 // Bus order: PENDING(0) < UNCERTAIN(1) < terminal(2); a lower rank never replaces a higher one.
@@ -36,6 +39,7 @@ export const outcomeRank = (outcome) => (TERMINAL.has(outcome) ? 2 : outcome ===
 // Player text for the two non-final outcomes (§6.5, W2-B C13), and CHECKING: a deadline passed without a result (W2 fix4,
 // 連線鐵律 8): nothing is rolled back or failed, the push is still awaited. No internal state names; same wording in state-delta.js.
 export const COMMAND_OUTCOME_TEXT = Object.freeze({
+  ABANDONED: '沒有送達，請再試一次',
   CHECKING: '結果確認中',
   UNCERTAIN: '結果未定，勿重送',
   UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準',

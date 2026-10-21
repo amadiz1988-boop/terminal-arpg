@@ -5,6 +5,10 @@ import { assertCommandGrant } from './command-gate.mjs';
 export function enqueueCommand(grant, row, { sql, escapeSql = String, parameterized = false, escapePayload = true, rowCount = true } = {}) {
   assertCommandGrant(grant, row.action);
   const { commandId, charId, action, payload, payloadHash, expectedRevision } = row;
+  if (row.abandon || action === 'abandon') {
+    if (row.abandon !== true || action !== 'abandon' || parameterized || row.recovery) throw Error('invalid_abandon_write');
+    return sql(`INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,reason_code,requested_at,confirmed_at) VALUES ('${escapeSql(commandId)}',${charId},'abandon','{}','${payloadHash}',0,'ABANDONED','COMMAND_NOT_DELIVERED',CURRENT_TIMESTAMP(3),CURRENT_TIMESTAMP(3)); SELECT ROW_COUNT();`);
+  }
   if (parameterized) assertCommandGrant(grant, 'auction_mail_prune', 'auction.prune');
   if (row.recovery) assertCommandGrant(grant, 'recover_quarantined_to_idle', 'admin.rescue');
   if (parameterized) return sql("INSERT INTO persistent_agent_command(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES (?,?,'auction_mail_prune',?,?,0,'QUEUED',CURRENT_TIMESTAMP(3))",

@@ -302,7 +302,7 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
     readbackFailed = false;
     if (!olderEntry(next)) liveEntry = next;
     gachaHub.adopt(liveEntry);
-    if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId,
+    if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId, accountId: liveEntry.accountId,
       onLock: ({locked}) => {$('#win').inert = locked;},
       onTaken: () => abortLiveScope(),
       onPosition: ({map}) => gachaHub.pushed(map),

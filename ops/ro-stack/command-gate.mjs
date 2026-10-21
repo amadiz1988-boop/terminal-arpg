@@ -1,6 +1,6 @@
 // rAthena packet_db equivalent: check registration BEFORE dispatch, not the handler's source shape.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { COMMAND_TABLE, nativeActionsOf, ownershipActionsFrom } from './command-table.mjs';
+import { COMMAND_TABLE, writeActionsOf, ownershipActionsFrom } from './command-table.mjs';
 import { NON_COMMAND_ROUTES } from './route-table.mjs';
 import { AUCTION_ACTIONS } from './dashboard/auction-contract.mjs';
 import { CHAT_ACTIONS } from './dashboard/public-chat-contract.mjs';
@@ -69,7 +69,7 @@ export function serverCommandGrant(id, action) {
 export function commandWriteGrant(action) {
   const scope = context.getStore();
   // M1 (a): only a registered request that is still alive, whose action is simply missing from the inventory.
-  if (scope?.active && scope.registered && !scope.actions.has(action) && scope.mode !== 'enforce') {
+  if (action !== 'abandon' && scope?.active && scope.registered && !scope.actions.has(action) && scope.mode !== 'enforce') {
     audits.get(scope).wouldRefuse++;
     noteRefusal(action, scope.rowId ?? scope.sourceId, 'wouldRefuse');
     return issue(action, { rowId: scope.rowId, sourceId: scope.sourceId, observed: true }, scope);
@@ -135,7 +135,7 @@ export function createCommandGate({ mode = () => process.env.G211_GATE_FRONT_DOO
       if (enforce) return { status: 404, body: { error } };
     }
     const server = row?.serverSource && SERVER_SOURCES.find(source => source.id === row.serverSource);
-    const actions = found.kind === 'command' && row ? [...nativeActionsOf(row), ...(FANOUT[row.id] ?? [])] : server?.actions ?? [];
+    const actions = found.kind === 'command' && row ? [...writeActionsOf(row), ...(FANOUT[row.id] ?? [])] : server?.actions ?? [];
     // Q5 observation window: only an already table-registered ownership ROUTE can mint this compatibility ticket.
     // It is action-bound, request-scoped and never minted for unknown routes, GET or non-command delegations.
     const compat = !enforce && found.kind === 'command' && !row && path.match(/^\/api\/ro\/agents\/\d+\/ownership\/commands$/) && ownershipLogActions.has(body?.action);

@@ -1462,7 +1462,7 @@ let stateStreamSession = null;
 // character (refresh, duplicated tab): the write fails as retryable and this tab's own subscription takes over.
 const stateStreamHeld = () => stateStreamSession?.connect?.().resume === true;
 // G8L-211: module writes outside api() (state-write.mjs) send this tab's stream token and lock on a 409 takeover.
-globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', takenOver: () => { if (stateStreamHeld()) stateStreamTakenOver(); } };
+globalThis.stateWriter = { token: () => stateStreamSession?.connect?.().token ?? '', recoveryScope: () => ({accountId: Number(gameEntryBootstrap?.character?.accountId), charId: Number(gameEntryBootstrap?.character?.charId)}), takenOver: () => { if (stateStreamHeld()) stateStreamTakenOver(); } };
 let connectionLock = null; // assigned in the state stream section (StateDelta.createConnectionLock)
 const LOGIN_DOWN_MESSAGE = '無法連上伺服器，請稍後再試';
 const LOGIN_REQUEST_TIMEOUT_MS = 8_000;
@@ -5202,6 +5202,10 @@ function commandReplayClient() {
   if (!delta?.createCommandReplay) return null;
   return (commandReplayClient.value ??= delta.createCommandReplay({
     bus: delta.commands, charId: () => Number(lastState?.character?.charId),
+    abandon: async (charId, commandId, options) => {
+      const {abandonCommand} = await import('/command-post.mjs?v=g211-w2-fix21');
+      return abandonCommand(charId, commandId, options);
+    },
     read: async (charId, commandId, {signal} = {}) => {
       const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix11');
       const {response, data} = await readResponseJson(fetch, `/api/ro/agents/${charId}/ownership/commands/${commandId}`, {signal, cache: 'no-store', credentials: 'same-origin'});

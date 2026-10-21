@@ -29,6 +29,9 @@
 //   a route shared by several actions; the row's own `flow` stays the action's F (the table is where per-action F lives).
 // The Native action names of a row: [] for a web row (or a dead route with none), else the one name or the family list.
 export const nativeActionsOf = row => (Array.isArray(row.native) ? [...row.native] : row.native ? [row.native] : []);
+// I-54 closes delivery, not gameplay: its only write is an already-terminal tombstone, never a Native queue entry.
+export const writeActionsOf = row => row.protocol === 'abandon' ? ['abandon'] : nativeActionsOf(row);
+export const isAbandonIntent = (path, body) => body?.action === 'abandon' && /^\/api\/ro\/agents\/\d+\/ownership\/commands$/.test(path);
 
 export const LEGACY_REASONS = Object.freeze(['waits-native', 'reads-world', 'not-gated', 'no-native-result', 'stop-first-in-web',
   'no-reason-text', 'not-in-commandRoutes']);
@@ -71,6 +74,10 @@ const row = (id, method, path, match, kind, native, flow, owner, until, legacy, 
 };
 
 export const COMMAND_TABLE = Object.freeze([
+  Object.freeze({id: 'command.abandon', method: 'POST', path: OWNERSHIP, match: Object.freeze({action: 'abandon'}),
+    kind: 'web', native: null, protocol: 'abandon', entry: Object.freeze({gate: true}), stopFarm: false,
+    cells: Object.freeze([]), reasons: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
+    flow: 'F105', owner: 'W2-F', status: 'wired', film: null, filmFollow: null}),
   row('item.use', 'POST', '/api/item-action', { action: 'use' }, 'native', 'use_item', 'F030', 'J1', '11-17', [W, G, N, S], { stopFarm: 'only-602', cells: ['inv', 'invTotal', 'weight'] }),
   row('item.equip', 'POST', '/api/item-action', { action: 'equip' }, 'native', 'equip_item', 'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
   row('item.unequip', 'POST', '/api/item-action', { action: 'unequip' }, 'native', 'unequip_item', 'F032', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
@@ -139,6 +146,7 @@ export const commandRoutePatterns = Object.freeze([/^\/api\/ro\/agents\/\d+\/own
 export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }) {
   return Object.freeze([
     ...Object.keys(AUCTION_ACTIONS),
+    'abandon', // Web transport terminal; queueOwnershipCommand handles it before Native admission.
     'claim_agent', 'release_agent', 'start_farm', 'start_navigation', 'prepare_farm_switch', 'configure_supply_policy',
     'resume_paid_farm_switch', 'world_map_teleport', 'set_saved_town', 'equip_item', 'unequip_item', 'allocate_stat_point',
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'talk_to_npc',

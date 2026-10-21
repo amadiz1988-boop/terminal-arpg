@@ -1,11 +1,25 @@
 // Bounded resends belong only to game-command acceptance, never to reads/settings.
 import './command-tracking.js';
 import {requestResponseJson} from './http-read.mjs';
+import {stateFetch} from './state-write.mjs';
+// C8 and its one-shot delivery control share the existing command address.
+export const commandPath = (charId, commandId) => `/api/ro/agents/${charId}/ownership/commands${commandId ? '/' + commandId : ''}`;
+// Exactly one control attempt; never feed abandon back into the original-operation resend loop.
+export async function abandonCommand(charId, commandId, {signal, setTimer, clearTimer} = {}) {
+  const {response, data} = await requestResponseJson(stateFetch,
+    commandPath(charId), {method: 'POST', signal, setTimer, clearTimer,
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'abandon', commandId})});
+  if (!response.ok) throw Object.assign(Error('COMMAND_ABANDON_UNKNOWN'), {status: response.status});
+  return data.command ?? null;
+}
 export async function requestCommandResponseJson(fetchImpl, url, options = {}) {
-  const {random, isCurrent, setTimer, clearTimer, signal, ...request} = options;
+  const {random, isCurrent, setTimer, clearTimer, signal, charId: requestedCharId, ...request} = options;
   let body;
   try {body = JSON.parse(request.body);} catch {throw Error('COMMAND_BODY_INVALID');}
   const commandId = body?.commandId;
+  const pathCharId = /\/agents\/(\d+)\//.exec(String(url))?.[1];
+  const charId = requestedCharId ?? globalThis.StateDelta?.commands?.charOf?.(commandId) ??
+    (pathCharId === undefined ? null : Number(pathCharId));
   let attempts = 0;
   const received = await globalThis.CommandTracking.post((active, retry) => {
     attempts += 1;
@@ -17,7 +31,7 @@ export async function requestCommandResponseJson(fetchImpl, url, options = {}) {
     };
     const headers = retry > 0 ? marked() : request.headers;
     return requestResponseJson(fetchImpl, url, {...request, ...(headers ? {headers} : {}), signal: active, isCurrent, setTimer, clearTimer});
-  }, {commandId, signal, isCurrent, random, setTimer, clearTimer});
+  }, {commandId, charId, signal, isCurrent, random, setTimer, clearTimer});
   // A later refusal says nothing about an earlier POST whose acknowledgement was lost, unless the server says it checked:
   // admission: 'refused' (a first attempt, or a refusal decided by the request body alone). An empty lookup proves nothing (fix13): it is unknown.
   return attempts > 1 && !received.response.ok && !globalThis.CommandTracking.bodyAdmissionRefused(received.data) ? {...received, acceptanceUnknown: true} : received;

@@ -43,6 +43,7 @@ installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
 import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
 import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
+import { createCommandAbandon } from './command-abandon.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
@@ -1655,6 +1656,7 @@ const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
   // W2 fix16/fix20: a start_farm that reached a terminal result is no longer "accepted but not yet effective": manual travel's
   // "previous trip" and 停止掛機's snapshot (startSnapshot / settledBefore) both read this.
   onSettled: (row) => { if (row.action === 'start_farm') farmOperations.settleActivation(row.charId, row.commandId); } });
+const abandonOwnershipCommand = createCommandAbandon({sql, push: commandResultPush, HttpError});
 persistentAgentResultWake.listen((hint) => void commandResultPush.wake(hint));
 const commandIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -3763,7 +3765,7 @@ async function readOwnershipCommand(account, charId, commandId) {
     if (command.receipt?.schema === 'g8l-auction-close-v1')
       command.recordReadback = await auctionService.closeReadback(account, command.receipt);
   }
-  if (['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
+  if (['CONFIRMED', 'REJECTED', 'CANCELLED', 'ABANDONED'].includes(command.status)) stateSseBroker.clearWake(charId, commandId); // G8L-211: the command ended, so its wake hint ends
   return command;
 }
 // TODO(G8L-211): the manual-travel block (W-SETTLE scope) still uses the old name; rename it there after W-SETTLE merges.
@@ -3807,6 +3809,7 @@ async function queueOwnershipCommand(
   if (Number(account.characterId) !== charId)
     throw new HttpError(403, 'ownership_conflict', 0, '', 'refused');
   const action = String(body.action ?? '');
+  if (action === 'abandon') return abandonOwnershipCommand(account, charId, body);
   if (!ownershipActions.has(action))
     throw new HttpError(422, 'invalid_transition', 0, '', 'refused');
   // OPENKORE_REMOVED invariant: returning a character to the legacy OpenKore
@@ -4150,10 +4153,7 @@ async function queueOwnershipCommand(
   if (isKafraAction(action) || isGachaAction(action)) {
     // A copy of a stored command must get its stored result, never be judged against a world it already changed.
     const storedCopy = async () => {
-      const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
-      if (!existingHash) return null;
-      if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
-      return getOwnershipCommandView(account, charId, commandId);
+      return commandResultPush.readAdmission(account, charId, commandId, payloadHash);
     };
     // G8L-211 P-ASYNC-Q (DECISIONS「W2 fix10 首次受理 2 句」: 移出熱路徑): a marked resend (or a trusted server caller outside
     // an HTTP request intent) looks first. An unmarked request looks only before a refusal: the gacha page retries its

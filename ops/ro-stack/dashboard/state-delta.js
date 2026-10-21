@@ -553,21 +553,20 @@
     };
   }
 
-  // Command results pushed on the state stream (`command` events); controllers wait here, never poll: wait() resolves with the first
-  // row satisfying `until` (default terminal; an earlier row counts) or null at timeoutMs (one-shot timer; null: none). No reads.
-  // W2-B (合約 v0.4 §1.1, §1.4, §9.1): only status + reasonCode classify (rule A1); a copy of dashboard/command-outcome.mjs
-  // (a classic script cannot import it), parity asserted by test-command-bus-rank.
-  const TERMINAL_COMMAND = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
-  const PROGRESS_REASONS = new Set(['GACHA_EXECUTING', 'STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING', 'AUCTION_SAVE_PENDING']);
+  // Push-only bus: wait() returns the first matching row (including cached), or null at its one-shot deadline; null disables it.
+  // W2-B v0.4 §1.1/1.4/9.1: classify only status/reasonCode; classic/module parity is tested by test-command-bus-rank.
+  const TERMINAL_COMMAND = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED', 'ABANDONED']);
   const UNCERTAIN_REASONS = new Set(['SERVICE_ENTRY_RESULT_UNKNOWN', 'MERCHANT_RESULT_UNKNOWN', 'REFINE_RESULT_UNKNOWN',
     'CARD_SYNTHESIS_RESULT_UNKNOWN', 'STORAGE_RESULT_UNKNOWN', 'STORAGE_ACCOUNT_CONFLICT', 'JOB_CHANGE_RESULT_UNKNOWN', 'GACHA_RESULT_UNKNOWN',
     'AUCTION_RESULT_UNKNOWN', 'AUCTION_INTENT_UNKNOWN', 'AUCTION_RECEIPT_UNKNOWN', 'AUCTION_SAVE_LIFECYCLE_LOST', 'AUCTION_SAVE_TIMEOUT',
     'AUCTION_SESSION_DIVERGED', 'AUCTION_CONFIRM_FAILED', 'AGENT_QUARANTINED_RESULT_UNKNOWN', 'RUNTIME_RESTARTED_RESULT_UNKNOWN',
     'MANUAL_TRAVEL_RESULT_UNKNOWN']);
-  function commandOutcome(command) {
+  const PROGRESS_REASONS = new Set(['GACHA_EXECUTING', 'STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING', 'AUCTION_SAVE_PENDING']);
+  function commandOutcome(command, {onUnregistered = null} = {}) {
     const status = command?.status, reason = command?.reasonCode || null;
     if (status === 'CONFIRMED' || status === 'REJECTED') return status;
-    if (status === 'CANCELLED' || status === 'FAILED') return UNCERTAIN_REASONS.has(reason) ? 'UNKNOWN_CLOSED' : 'REJECTED';
+    if (TERMINAL_COMMAND.has(status)) return UNCERTAIN_REASONS.has(reason) && status !== 'ABANDONED' ? 'UNKNOWN_CLOSED' : 'REJECTED';
+    if (status === 'ACCEPTED' && reason !== null && !UNCERTAIN_REASONS.has(reason) && !PROGRESS_REASONS.has(reason)) onUnregistered?.(reason);
     return status === 'ACCEPTED' && UNCERTAIN_REASONS.has(reason) ? 'UNCERTAIN' : 'PENDING';
   }
   const outcomeRank = (outcome) => (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome) ? 2 : outcome === 'UNCERTAIN' ? 1 : 0);
@@ -583,10 +582,6 @@
       ? seen.get(seenKey(id, charId)) ?? seen.get(seenKey(id, null))
       : [...seen.values()].reverse().find((entry) => entry.id === id);
     const isTerminal = (command) => TERMINAL_COMMAND.has(command?.status);
-    const trim = () => {
-      const limit = now() - keepMs;
-      for (const [id, entry] of seen) if (entry.at < limit || seen.size > keep) seen.delete(id); else break;
-    };
     const watch = (id, charId) => { // B3/C8 bookkeeping: who observes which id, for which character
       const entry = watched.get(id) ?? { count: 0, at: 0, charId: null };
       entry.count += 1; entry.at = now(); if (Number.isSafeInteger(charId) && charId > 0) entry.charId = charId;
@@ -612,7 +607,10 @@
           if (!prior.receipt && command.receipt) seen.get(key).command = command;
           return false;
         }
-        seen.delete(key); seen.set(key, { id, command, at: now() }); trim();
+        seen.delete(key); seen.set(key, { id, command, at: now() });
+        const limit = now() - keepMs;
+        for (const [id, entry] of seen) if (entry.at < limit || seen.size > keep) seen.delete(id); else break;
+        root.CommandTracking?.completeRecovery?.(command);
         for (const listener of [...(waiters.get(id) ?? [])]) listener(command);
         evaluate((join) => join.id === id);
         return true;
@@ -680,7 +678,6 @@
       },
     };
   }
-
   // G8L-211 hotfix: a pushed/partial body never overwrites a known value with undefined/null.
   // Fields that are cleared on purpose (null = "no longer applies") stay clearable.
   const PUSH_CLEARABLE_FIELDS = new Set(['supplyCycle', 'supplyPhase', 'endedAt', 'activeTask', 'grindTarget', 'removed', 'error', 'mapFieldError', 'standbyReason']);
@@ -701,10 +698,12 @@
   }
   // Player text for non-final outcomes, same wording as command-outcome.mjs; hunt/stop refusals: codes map to Chinese, any other
   // code-like text shows the generic line.
-  const COMMAND_OUTCOME_TEXT = Object.freeze({ CHECKING: '結果確認中', UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
+  const isNotDelivered = (command, intent) => command?.status === 'ABANDONED' && command.action === 'abandon' && command.reasonCode === 'COMMAND_NOT_DELIVERED' && command.commandId === intent?.commandId && command.charId === intent?.charId;
+  const COMMAND_OUTCOME_TEXT = Object.freeze({ ABANDONED: '沒有送達，請再試一次', CHECKING: '結果確認中', UNCERTAIN: '結果未定，勿重送', UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準' });
   // W2 fix22 (review21 M-3): the farm-start profile reasons (farm-execution-profile.mjs) all mean the hunt settings cannot start a farm.
   const HUNT_SETTINGS_TEXT = '狩獵設定目前無法開始掛機，請先檢查狩獵設定';
   const AUTOMATION_REASON_TEXT = Object.freeze({
+    COMMAND_NOT_DELIVERED: '沒有送達，請再試一次',
     nothing_to_stop: '目前沒有進行中的掛機。', ownership_conflict: '角色目前由其他控制來源持有', agent_not_owner: '角色目前由其他控制來源持有',
     active_client: '角色目前由其他控制來源持有', active_openkore: '角色目前由其他控制來源持有', already_owned: '角色目前由其他控制來源持有',
     stale_revision: '角色狀態剛更新，請再按一次', revision_conflict: '角色狀態剛更新，請再按一次', invalid_transition: '目前的狀態不能執行這個操作',
@@ -796,5 +795,5 @@
       : blockers.startFarm && !state?.running ? message(blockers.startFarm)
       : activeTask ? '目前正在執行任務，完成後會自動恢復掛機。' : state?.running || offline ? '' : held ?? knownReasonText(state?.derived?.standbyReason?.code) ?? '';
   }
-  root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
+  root.StateDelta = { automationReasonText, knownReasonText, withAutomationController, syncAutomationControls, project, supplyOverlay, nativeSlot, nativeEquipment, pushedValueOmitted, withoutOmittedFields, retryAfterMs, StateEventSource, patchPartial, removePaths, createDeltaClient, createStreamSession, createResubscriber, createConnectionLock, createCommandBus, commandOutcome, outcomeRank, isSettled, isNotDelivered, COMMAND_OUTCOME_TEXT, commands: createCommandBus(), SUPPLY_LABEL };
 })(globalThis);
