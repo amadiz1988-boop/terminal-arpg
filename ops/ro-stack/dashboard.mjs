@@ -8561,7 +8561,7 @@ async function saveSupplyCycle(account, input) {
     ['storageAuto_npc_type', 1],
     ['storageAuto_keepOpen', 0],
     ['relogAfterStorage', 0],
-    ['minStorageZeny', 40],
+    ['minStorageZeny', 0],
     ['sellAuto', settings.sell ? 1 : 0],
     ['sellAuto_npc', supplyHub.shopNpc],
     ['sellAuto_npc_steps', 's'],
