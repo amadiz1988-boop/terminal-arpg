@@ -1,3 +1,9 @@
+## 2026-10-21 09:11:44 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #295 @ 91696103e27a1e4086ab017bec9b9e5108056615
+
+R10 批（#276 P-ASYNC-1 守門＋8 列流程登記、#292 G6 回世界樹收尾、#295 P-ASYNC-Q 指令受理 1 句寫入＋018 遷移）。審查 Opus 中＋sol 兩份聯集已處置；原廠對照見 PR。
+
+本機 CI（乾淨 worktree：origin/main 364c237e + 鎖定 head 合併結果）：綠，1379 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr295-9169610-20261021-091146
+
 ## 2026-10-21 09:30 (UTC+8) G8L-211 DEPLOY RESULT 正式機 Native b7ef86d5 FAIL
 
 部署 ID G8L211-native-b7ef86d-20261021-0900。map-server.exe 換成 b7ef86d5（SHA256 bc481dd6…＝record.json），conf 換成 b7ef86d5 版（blob fe2a0ef6，只加 intentVersion／preserveTrip）；char、login 不換。restart-map PID 49260→6700、離線 8.27 s；gate 全過（SVN b7ef86d5、item 29419、NPC 20201／Warps 422、connected to char、66 actions、AUTH_REJECTED 0、QUARANTINED 0）；真 Native 重連 ready 後 8.6 s full、強制重連 193 ms；measure 換後 10/10×2（1280 p95 58.5、390 17.5 ms）。smoke：重啟恢復 PASS（150111）、待機原因 PASS（150128 full 帶 standbyReason 碼）；補給中彩虹橋沒驗（現行 Web 不送 intentVersion）；倉庫 FAIL：150126 用自己的技能點學到 NV_BASIC 6 後，存第 1 次就 STORAGE_OPEN_REJECTED，還被扣 40z，隔離 0（Native open_kafra_storage 本次 0 差異＝既有缺陷，要開修正票）。10 分鐘觀察 PA_STORAGE_* 0、QUARANTINED 0、例外 0。沒回退（不是回退條件，回退也修不好），交中控決定。執行者 claude-opus-5-5。
