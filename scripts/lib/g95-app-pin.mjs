@@ -69,6 +69,8 @@ import assert from 'node:assert/strict';
 // G8L-211 tp-reason-text review fix (rv-sync MAJOR-B1): the hunt Start/Stop buttons (farmTargetBlockedMessage) look up W2's plain table before the teleport table, and the World Map paths use the new teleportBlockedMessage (app.js only); previous identity: 9d803e2d93ca19c7e90e668bbed4704e695b62a9fd464eb32709a9e0e7d9d0f2.
 // G8L-211 P0 W-P0a (429): the state stream's onerror passes the Retry-After of a 429 as well as a 503 to connectionDropped (app.js +1/-1); previous identity (merge main 4b041e27c): b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
 // G8L-211 P0 W-P0b (F167): the state stream's `reject` frame (Native owner table full) closes the page's stream and reconnects through connectionDropped(retryMs); cache version p0b; previous identity (merge W-P0a 7152c2db3): cf570c71c895aa42e9f381ea7e3ce8598b8b9e039cda5c659a649dc95d77f7ee.
+// G8L-211 W-RESULT-a: app.js reads the single reason table (ReasonText): farmTargetRouteBlockerMessages and skillRefusalText query it, K2 a stat 202 is not a confirmation, K3 a refused reset shows a plain sentence; cache version wra; previous identity: 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd.
+// G8L-211 W-RESULT-a review m1/m6: farmTargetBlockedMessage never returns an unworded code (same body as #294); a refused reset reads the base chain only (app.js only); previous identity: 89cec9612c0dfddfcce41d80bce928f660899f4c9968ff513c77d9a208cac42e.
 // G8L-211 P-ASYNC-1 sync main #4 (2026-10-20): merged origin/main a91d7cba6 (W-P0a/P0b app.js) with the branch's supplyTravelRefused (button check via SupplyTravelGuard.refusedByPush); re-pinned to the merged app.js; previous identity (main): 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd.
 // G8L-211 P-ASYNC-Q (F040): a refused stat press (admission:'refused', the 429 rate cap included) always ends the press-and-hold repeat (app.js only); previous identity: b4162857c36ffe88928fe63403f002eb601d473d48f4f05264679d0047a5f068.
 // G8L-211 P-ASYNC-Q merge origin/main a91d7cba6 (R10 merge prep, 2026-10-20): re-pinned to the merged app.js (main W-P0a/P0b + P-ASYNC-Q stat refusal ends the hold); previous identities: 0773c1b1d4ec79b4806379a465345a1b908a854ed541dcd7075f28ac11b03c8c (P-ASYNC-Q), 58ad8ed2fd6b7354c22ae3b40bfbd07ad687659c863337d95eec2e5384469dbd (main).
@@ -81,7 +83,13 @@ import assert from 'node:assert/strict';
 // G8L-211 W2-F: shared classic asset deadline covers module loading, headers, body and decoding.
 // Classic HTTP import/headers/decode share one attempt deadline; later command attempts keep their own.
 // Classic account/read adoption and bounded local microphone lifetime; Hunt mount remains separate.
-export const G95_APP_SHA256 = '2dd9787f95e6e0e48261437152b9ea0164af9c82d33169466deed5b3f6cc4f64';
+// G8L-211 W-RESULT-a realign: merge main 3989d9c33 (W1 / P-ASYNC-1 / P-ASYNC-Q / G6), preserving W-RESULT-a reason text and stat acceptance fixes.
+// G8L-211 cardsyn-free fix1: dispatch the accepted inventory projection to the open synthesis surface (no new transport/read).
+// Previous identity: 5c20f8b6deb210e95da73819989455ea2edeed52c0598d5a39819bc78ad4bd5d.
+// G8L-211 W-RESULT-a merge main 0eccd2d4b (#302 cardsyn-free): the branch's app.js plus main's inventory-state dispatch in applyStateBody (app.js +2, no other change); previous identities: 55fece6e0af36131cd5071d1ea9ad998392528dc2715ca7449325405450e70cb (W-RESULT-a), b3272fb944c03472866790401deae8b65c571d39e89681875eaa45f8a92597e9 (main).
+// G8L-211 review-realign: close watermarked historical success without replaying arrival; ordinary route receipts still wait for current position. Previous identity: 111544dd8c2099f09878351206865140e756e1a8d34e0d7f20de3bf81504c4c1.
+// G8L-211 W2-F main integration: retain shared deadline/owner isolation and watermarked historical settlement.
+export const G95_APP_SHA256 = '6db3c0069b72a5dd064eadcbcb8ed6b918e7f9355fef90383a006e5bd2ba987b';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

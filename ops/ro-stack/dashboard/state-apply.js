@@ -163,11 +163,13 @@
     dead: 'phase carries the screen state',
     respawning: 'phase carries the screen state',
     grind: 'W-GT',
+    dest: 'N-NEXTDEST supply journey destination metadata; no independent screen cell (current location comes from map/x/y)',
     cstream: 'P-LOGVIEW combat pipeline (one event, one pipeline)',
     owner: 'command bus only (F111)',
     own: 'command bus only (F111)',
     rstate: 'command bus only (F111)',
     resident: 'command bus only (gone/RELEASED handling)',
+    closedThrough: 'command_seq closure watermark for the command bus; no drawn cell',
     arv: 'last arrival outcome is history, not the current standby reason (N-ARRIVE-W2)',
   });
 

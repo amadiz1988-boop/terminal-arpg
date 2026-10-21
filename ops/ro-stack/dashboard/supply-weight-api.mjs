@@ -1,15 +1,9 @@
 // G8L-222 supply weight API layer: GET/PUT /api/config per API_SPEC.
 // Previews swap in their own transport through mount({ adapter }).
 import {stateFetch} from './state-write.mjs';
+import {ReasonText} from './reason-text.generated.mjs';
 
-const CODE_MESSAGES = Object.freeze({
-  CONFIG_REVISION_CONFLICT: '設定已在其他地方更新，已載入最新版本並保留你的修改，請再按一次儲存',
-  SUPPLY_WEIGHT_SUM_EXCEEDED: '藥水百分比加身上物品必須低於回城負重，請調低後再儲存',
-  SUPPLY_WEIGHT_INVALID: '藥水百分比格式有誤（範圍、小數位數、重複或不支援的藥水）',
-  CONFIG_EXECUTOR_UNAVAILABLE: '伺服器尚未支援百分比補給，設定未啟用',
-  SUPPLY_WEIGHT_NATIVE_UNAVAILABLE: '遊戲伺服器尚未支援百分比補給，為避免改用瓶數採購已拒絕儲存',
-  SUPPLY_WEIGHT_MIGRATION_UNAVAILABLE: '無法取得角色負重或藥水重量，舊的瓶數設定維持原狀',
-});
+const CODE_MESSAGES = ReasonText.scope('supplyWeight'); // reason-text.json scope supplyWeight
 
 export class ConfigApiError extends Error {
   constructor(status, body) {

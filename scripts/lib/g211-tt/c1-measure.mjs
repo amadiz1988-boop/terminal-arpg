@@ -1,25 +1,27 @@
-// G8L-211 TT: C1 measured on the pinned reason-codes.json: which player codes have no Chinese player text today. Until W-RESULT
-// builds the single text function this is the union of the tables that exist (reason-text.mjs), i.e. a lower bound on what is
-// missing. The list is pinned in pins/c1-missing.json and can only SHRINK (a code fixed must be deleted from the pin; a new
-// code without text, or a code that lost its text, fails).
+// G8L-211 TT: C1 measures known generated player sentences against the pinned Native contract.
+// pins/c1-missing.json can only SHRINK: a new missing sentence or a lost sentence fails the ratchet.
 import { readFileSync } from 'node:fs';
+import { ReasonText } from '../../../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import { checkC1 } from './runner.mjs';
-import { createRealPage } from './page.mjs';
 import { reasonText } from './reason-text.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 export const reasonCodesFile = () => read('../../../docs/g211/native-contract/reason-codes.json');
-// reason-codes.json has no `audience` yet (TT-N adds it): lower-case keys are test fixtures / variable names, upper-case are player codes.
-export const audienceOf = code => (code === code.toUpperCase() ? 'player' : 'test');
 
 export function allCodes(file = reasonCodesFile()) {
-  return [...Object.entries(file.codes).map(([code, entry]) => ({ code, kind: entry.kind, audience: audienceOf(code), pushOnly: false })),
-    ...Object.entries(file.pushOnly ?? {}).map(([code, entry]) => ({ code, kind: entry.kind, audience: audienceOf(code), pushOnly: true }))];
+  const codes = new Map();
+  // A command result wins over push-only, which wins over admission. In particular STORAGE_ACCOUNT_CONFLICT
+  // is UNCERTAIN after acceptance but REJECT at admission. Never infer the audience from the code's casing.
+  for (const section of ['codes', 'pushOnly', 'admission']) {
+    for (const [code, entry] of Object.entries(file[section] ?? {})) {
+      if (!codes.has(code)) codes.set(code, { code, kind: entry.kind, audience: entry.audience, pushOnly: section === 'pushOnly' });
+    }
+  }
+  return [...codes.values()];
 }
 
 export function measureC1(codes = allCodes()) {
-  const { StateDelta } = createRealPage();
-  const generic = { UNCERTAIN: StateDelta.COMMAND_OUTCOME_TEXT.UNCERTAIN, PROGRESS: StateDelta.COMMAND_OUTCOME_TEXT.CHECKING };
+  const generic = { UNCERTAIN: ReasonText.OUTCOME_TEXT.UNCERTAIN, PROGRESS: ReasonText.PROGRESS_TEXT };
   const failures = checkC1(codes, reasonText, generic);
   const missing = failures.map(line => /^C1_TEXT:(\S+)/.exec(line)[1]).sort();
   return { failures, missing, players: codes.filter(entry => entry.audience === 'player').length };

@@ -1,7 +1,7 @@
-// G8L-211 TT-W: B1-B3 over the Native notify fields. The pinned notify-fields.json (Native TT-N) is not in main yet, so the
-// real-data parts that need it report `pending` (a deadline in the ratchet, not a skip). What runs now, on real code:
+// G8L-211 TT-W: B1-B3 over the generated Native notify fields, synchronized from the Native branch HEAD.
+// What runs on real code:
 //   - B1 on the page's own maps: NATIVE_FIELDS and KNOWN_NOT_DRAWN do not overlap, every model path is in MODEL_CELLS;
-//   - B2 on every key the page knows (37): one value pushed through the REAL relay -> project -> merge -> dirty cells;
+//   - B2 on every produced key the page knows (37): one value pushed through the REAL relay -> project -> merge -> dirty cells;
 //   - the legacy group `notify-fields` is true only while app.js does not apply pushed fields through StateApply.
 // Prefixes: B1_UNMAPPED: B1_BOTH: B2_EXTRA_CELL: B2_FETCH: B3_BYTES: STALE_LEGACY:
 import test from 'node:test';
@@ -29,9 +29,15 @@ test('B2 on every key the page knows: only that key\'s cells turn dirty; a known
   const designed = new Set(['near', 'notice', 'sk']);
   const keys = [...Object.keys(NATIVE_FIELDS), ...Object.keys(KNOWN_NOT_DRAWN)].filter(key => !designed.has(key));
   // +1 standbyReason (DECISIONS 2026-10-20「目前待機原因」欄位 M3 一小片; W1 hotfix v2 draws it, arv is now known-not-drawn history)
-  assert.equal(keys.length, 35, 'PLAN §3.2: 34 Native keys + standbyReason');
+  assert.equal(keys.length, 37, 'Native56a1: exactly 37 keys, including standbyReason, closedThrough and dest');
   const failures = await checkB2(keys.map(key => ({ key, shape: null })), createRealEnv());
   assert.deepEqual(failures, [], failures.join('\n'));
+});
+
+test('B1: command watermark and destination metadata are explicitly known-not-drawn, with no invented cell', () => {
+  assert.match(KNOWN_NOT_DRAWN.closedThrough ?? '', /command|指令/i, 'B1_UNMAPPED:closedThrough is a command-bus watermark, not a visible value');
+  assert.match(KNOWN_NOT_DRAWN.dest ?? '', /destination|目的地|目標/i, 'B1_UNMAPPED:dest is destination metadata with no current cell');
+  for (const key of ['closedThrough', 'dest']) assert.equal(Object.hasOwn(NATIVE_FIELDS, key), false, `B1_BOTH:${key} metadata must not invent a drawn cell`);
 });
 
 test('B1 / B3 on the pinned notify-fields.json - pending until TT-N pins it (ratchet deadline in registers.mjs)', () => {

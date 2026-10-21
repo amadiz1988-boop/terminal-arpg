@@ -19,7 +19,7 @@ function browser() {
   return context;
 }
 const stored = ({charId = 7, accountId = 3, action = 'abandon', status = 'ABANDONED', reason = 'COMMAND_NOT_DELIVERED', hash = 'tombstone'} = {}) =>
-  [id, charId, action, 0, status, reason, '', 42, '', hash, accountId].join('\t');
+  [id, charId, action, 0, status, reason, '', 42, '', 17, '', hash, accountId].join('\t');
 
 test('F052 belongs to N-SKILLCFG without changing its fail-closed contract or deadline', () => {
   const row = COMMAND_TABLE.find(row => row.id === 'skill.automation');

@@ -110,7 +110,7 @@
   {"id":"F083","domain":"卡普拉","name":"存／取","mechanism":"202＋followCommand 12 秒","owner":"command frame（收據去掉 4 個陣列）"},
   {"id":"F084","domain":"精煉","name":"精煉資料","mechanism":"讀 3 次","owner":"開窗讀一次；送出前不再讀"},
   {"id":"F085","domain":"精煉","name":"精煉","mechanism":"202＋followCommand 15 秒","owner":"command frame 帶新精煉值（像 ZC_ACK_ITEMREFINING）"},
-  {"id":"F086","domain":"卡片合成","name":"合成資料","mechanism":"讀 3 次","owner":"開窗讀一次"},
+  {"id":"F086","domain":"卡片合成","name":"合成資料","mechanism":"讀 3 次","owner":"開窗讀一次；消費 F001 既有頁內 inventory-state，完整身份才更新合成材料；不足時保留快照並鎖材料；鎖隨帳號＋角色跨換角保留，上限64且不淘汰，超限提示手動重新進場；使用者單次核對完整權威並跨過拒絕 resultingRevision 後可同世代結案，不自動重讀"},
   {"id":"F087","domain":"卡片合成","name":"合成","mechanism":"202＋followCommand 15 秒","owner":"command frame（收據）"},
   {"id":"F088","domain":"轉職","name":"轉職資料／讀回","mechanism":"讀一次","owner":"保留"},
   {"id":"F089","domain":"轉職","name":"二轉轉職","mechanism":"202＋followCommand 6 秒","owner":"command frame＋IDENT／EXP／STATS delta"},

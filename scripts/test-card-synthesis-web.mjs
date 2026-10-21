@@ -30,10 +30,10 @@ t('pools copy matches recorded Native provenance hash', () => {
   if (native && existsSync(native + '/conf/card_synthesis_pools.json'))
     assert.equal(readFileSync(native + '/conf/card_synthesis_pools.json', 'utf8').replace(/\r\n/g, '\n'), poolsText.replace(/\r\n/g, '\n'));
 });
-t('catalog: 592 / 60 / 57 distinct cards, 5/3/3, 10000/100000/500000 Zeny', () => {
+t('catalog: 592 / 60 / 57 distinct cards, 5/3/3, materials only', () => {
   assert.deepEqual(['NORMAL', 'BOSS', 'MVP'].map(n => catalog.pools[n].poolSize), [592, 60, 57]);
   assert.deepEqual(['NORMAL', 'BOSS', 'MVP'].map(n => catalog.pools[n].inputCount), [5, 3, 3]);
-  assert.deepEqual(['NORMAL', 'BOSS', 'MVP'].map(n => catalog.pools[n].zenyCost), [10000, 100000, 500000]);
+  assert.ok(['NORMAL', 'BOSS', 'MVP'].every(n => !Object.hasOwn(catalog.pools[n], 'zenyCost')));
   assert.equal(catalog.poolOf.size, 709);
 });
 t('upgrade: normal 10% to boss, boss 5% to mvp, mvp none', () => {
@@ -90,23 +90,23 @@ t('normal 5 from mixed names and duplicates', () => {
   assert.deepEqual(Object.keys(p).sort(), ['action', 'batchCount', 'commandId', 'expectedRevision', 'inputs', 'inventoryGeneration', 'npcName', 'pool', 'targetMap']);
   assert.equal(p.inputs.length, 2);
 });
-t('batch: 2 normal needs 10 cards and 2x Zeny; batch above 50 rejected', () => {
+t('batch: 2 normal needs 10 cards without Zeny; batch above 50 rejected', () => {
   const rich = cardSynthesisSnapshot(base({inv: [row(0, 7, n1, 6), row(1, 7, n2, 4)]})), s = rich.services[0];
   const ten = [{inventoryIndex: 0, itemId: n1, quantity: 6}, {inventoryIndex: 1, itemId: n2, quantity: 4}];
   assert.equal(cardSynthesisPayload(rich, 'NORMAL', ten, s, id, 2).batchCount, 2);
   assert.throws(() => cardSynthesisPayload(rich, 'NORMAL', [{inventoryIndex: 0, itemId: n1, quantity: 5}], s, id, 2), /INPUT_COUNT/);
   assert.throws(() => cardSynthesisPayload(rich, 'NORMAL', ten, s, id, 51), /STALE/);
   const poor = cardSynthesisSnapshot(base({zeny: 19999, inv: [row(0, 7, n1, 6), row(1, 7, n2, 4)]}));
-  assert.throws(() => cardSynthesisPayload(poor, 'NORMAL', ten, poor.services[0], id, 2), /ZENY/);
+  assert.equal(cardSynthesisPayload(poor, 'NORMAL', ten, poor.services[0], id, 2).batchCount, 2);
 });
-t('boss 3 accepted; count, cross-pool, over-quantity, equipped and Zeny rejected', () => {
+t('boss 3 accepted; count, cross-pool, over-quantity, equipped rejected; no balance requirement', () => {
   cardSynthesisPayload(snap, 'BOSS', [{inventoryIndex: 2, itemId: b1, quantity: 3}], svc, id);
   assert.throws(() => cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 0, itemId: n1, quantity: 3}, {inventoryIndex: 1, itemId: n2, quantity: 1}], svc, id), /INPUT_COUNT/);
   assert.throws(() => cardSynthesisPayload(snap, 'MVP', [{inventoryIndex: 2, itemId: b1, quantity: 3}], svc, id), /STALE/);
   assert.throws(() => cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 0, itemId: n1, quantity: 5}], svc, id), /STALE/);
   assert.throws(() => cardSynthesisPayload(snap, 'NORMAL', [{inventoryIndex: 4, itemId: n1, quantity: 2}, {inventoryIndex: 0, itemId: n1, quantity: 3}], svc, id), /STALE/);
   const poor = cardSynthesisSnapshot(base({zeny: 99999}));
-  assert.throws(() => cardSynthesisPayload(poor, 'BOSS', [{inventoryIndex: 2, itemId: b1, quantity: 3}], poor.services[0], id), /ZENY/);
+  assert.equal(cardSynthesisPayload(poor, 'BOSS', [{inventoryIndex: 2, itemId: b1, quantity: 3}], poor.services[0], id).pool, 'BOSS');
 });
 t('server intent check rejects client result, cost and unknown line fields', () => {
   const body = {action: 'service_card_synthesis', commandId: id, expectedRevision: 40, npcName: svc.npcName, targetMap: svc.targetMap,
@@ -124,9 +124,9 @@ t('CARD_SYNTHESIS is a service-entry kind', () => assert.ok(SERVICE_KINDS.includ
 const intent = cardSynthesisPayload(snap, 'BOSS', [{inventoryIndex: 2, itemId: b1, quantity: 3}], svc, id);
 const receipt = {commandId: id, npcName: svc.npcName, targetMap: svc.targetMap, operation: 'CARD_SYNTHESIS', pool: 'BOSS', batchCount: 1, inputCount: 3,
   inputs: intent.inputs, selection: 'EQUAL_CHANCE', poolSize: 60, upgrade: {targetPool: 'MVP', chanceBasisPoints: 500},
-  results: [{itemId: catalog.pools.BOSS.cards[5], pool: 'BOSS', upgraded: false}], zenyCost: 100000,
-  zenyBefore: 1000000, zenyAfter: 900000, inventoryGenerationBefore: 7, inventoryGenerationAfter: 8, resultingRevision: 41, status: 'CONFIRMED'};
-const after = cardSynthesisSnapshot(base({zeny: 900000, gen: 8, rev: 41, inv: [row(9, 8, receipt.results[0].itemId, 1)]}));
+  results: [{itemId: catalog.pools.BOSS.cards[5], pool: 'BOSS', upgraded: false}],
+  zenyBefore: 1000000, zenyAfter: 1000000, inventoryGenerationBefore: 7, inventoryGenerationAfter: 8, resultingRevision: 41, status: 'CONFIRMED'};
+const after = cardSynthesisSnapshot(base({zeny: 1000000, gen: 8, rev: 41, inv: [row(9, 8, receipt.results[0].itemId, 1)]}));
 t('receipt parse, match and readback', () => {
   assert.ok(parseCardSynthesisReceipt(receipt));
   assert.equal(parseCardSynthesisReceipt({...receipt, zenyAfter: 1}), null);
@@ -147,14 +147,14 @@ t('upgraded results must come from the target pool; plain results from the sourc
   assert.equal(parseCardSynthesisReceipt({...receipt, results: [{itemId: m1, pool: 'MVP', upgraded: 'yes'}]}), null);
 });
 t('batch receipt: one result per batch, readback needs every result', () => {
-  const two = {...receipt, batchCount: 2, inputCount: 6, inputs: [{inventoryIndex: 2, itemId: b1, quantity: 6}], zenyCost: 200000, zenyAfter: 800000,
+  const two = {...receipt, batchCount: 2, inputCount: 6, inputs: [{inventoryIndex: 2, itemId: b1, quantity: 6}], zenyAfter: 1000000,
     results: [{itemId: b1, pool: 'BOSS', upgraded: false}, {itemId: m1, pool: 'MVP', upgraded: true}]};
   assert.ok(parseCardSynthesisReceipt(two));
   assert.equal(parseCardSynthesisReceipt({...two, results: two.results.slice(0, 1)}), null);
   const pending = {pool: 'BOSS', batchCount: 2, commandId: id, npcName: svc.npcName, targetMap: svc.targetMap, inputs: two.inputs,
     inventoryGeneration: 7, expectedRevision: 40, charId: 9, accountId: 3};
-  const partial = cardSynthesisSnapshot(base({zeny: 800000, gen: 8, rev: 41, inv: [row(9, 8, b1, 1)]}));
-  const full = cardSynthesisSnapshot(base({zeny: 800000, gen: 8, rev: 41, inv: [row(9, 8, b1, 1), row(10, 8, m1, 1)]}));
+  const partial = cardSynthesisSnapshot(base({zeny: 1000000, gen: 8, rev: 41, inv: [row(9, 8, b1, 1)]}));
+  const full = cardSynthesisSnapshot(base({zeny: 1000000, gen: 8, rev: 41, inv: [row(9, 8, b1, 1), row(10, 8, m1, 1)]}));
   assert.equal(cardSynthesisReadbackReady(partial, two, pending), false);
   assert.ok(cardSynthesisReadbackReady(full, two, pending));
   assert.equal(receiptMatches(two, {...pending, batchCount: 1}), false);
@@ -172,8 +172,38 @@ function harness(script) {
   return {c, posts, store, setSnapshots: s => { snapshots = s; }};
 }
 const lines = [{inventoryIndex: 2, itemId: b1, quantity: 3}];
+await at('partial deletion rejection clears pending but locks stale materials until authoritative inventory arrives', async () => {
+  const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'CARD_SYNTHESIS_INPUT_DELETE_FAILED'})});
+  h.c.snapshot = snap; h.c.select('BOSS', lines, svc); await h.c.submit();
+  assert.equal(h.c.pending, null); assert.equal(h.store.size, 0); assert.equal(h.c.selection, null);
+  assert.equal(h.c.inventoryBlocked, true);
+  assert.equal(h.c.select('BOSS', lines, svc), false);
+  const pushed = {character: {charId: 9}, inventoryGeneration: 8, inventory: after.inventory, automationNative: {revision: 41}};
+  assert.equal(h.c.applyInventory({...pushed, character: {charId: 10}}), false);
+  assert.equal(h.c.applyInventory({...pushed, inventoryGeneration: 7}), false);
+  assert.equal(h.c.inventoryBlocked, true);
+  assert.equal(h.c.applyInventory(pushed), true);
+  assert.equal(h.c.inventoryBlocked, false); assert.equal(h.c.snapshot.inventoryGeneration, 8);
+  assert.equal(h.c.snapshot.holdings.some(x => x.inventoryIndex === 2), false);
+  assert.equal(h.c.applyInventory({...pushed, inventoryGeneration: 7, inventory: [row(0, 7, n1, 3)]}), false, 'a complete older projection must not rewind materials');
+  assert.equal(h.posts.length, 1);
+});
+await at('inventory delta before rejection is retained; pending-free manual check works and stale reads cannot unlock', async () => {
+  const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'CARD_SYNTHESIS_INPUT_DELETE_FAILED'})});
+  h.c.snapshot = snap; h.c.pending = {...intent, charId: 9, accountId: 3};
+  h.c.applyInventory({character: {charId: 9}, inventoryGeneration: 8, inventory: after.inventory, automationNative: {revision: 41}});
+  await h.c.checkResult(); assert.equal(h.c.inventoryBlocked, false); assert.equal(h.c.snapshot.inventoryGeneration, 8);
+  await h.c.read(); assert.equal(h.c.snapshot.inventoryGeneration, 8, 'older HTTP answer cannot replace pushed materials');
+  h.c.snapshot = snap; h.c.pending = {...intent, charId: 9, accountId: 3}; await h.c.checkResult();
+  assert.equal(h.c.pending, null); assert.equal(h.c.inventoryBlocked, true);
+  await h.c.checkInventory(); assert.equal(h.c.inventoryBlocked, true, 'old manual answer remains locked');
+  h.setSnapshots([after]); await h.c.checkInventory();
+  assert.equal(h.c.inventoryBlocked, false); assert.equal(h.c.snapshot.inventoryGeneration, 8); assert.equal(h.posts.length, 0);
+  h.c.detach(); h.setSnapshots([{...snap, charId: 10, inventoryGeneration: 1}]); await h.c.read();
+  assert.equal(h.c.inventoryBlocked, false, 'another character cannot inherit the rejected character material lock');
+});
 await at('rapid double click sends one command', async () => {
-  const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'ZENY_INSUFFICIENT'})});
+  const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'INVENTORY_FULL'})});
   await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);
   const [a, b] = await Promise.all([h.c.submit(), h.c.submit()]);
   assert.equal(h.posts.length, 1); assert.equal(b, false); assert.ok(a !== undefined);
@@ -291,7 +321,9 @@ await at('loading window mounts before fresh GET and starts reels only after con
   const globals = ['document', 'window', 'Audio', 'requestAnimationFrame', 'cancelAnimationFrame', 'MutationObserver'];
   const prior = new Map(globals.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   globalThis.document = {createElement: () => new Element(), addEventListener() {}, removeEventListener() {}};
-  globalThis.window = {requestIdleCallback() {}, addEventListener() {}, removeEventListener() {}};
+  const inventoryEvents = new EventTarget(), inventoryListeners = new Set();
+  globalThis.window = {requestIdleCallback() {}, addEventListener: (name, fn) => { if (name === 'inventory-state') inventoryListeners.add(fn); inventoryEvents.addEventListener(name, fn); },
+    removeEventListener: (name, fn) => { if (name === 'inventory-state') inventoryListeners.delete(fn); inventoryEvents.removeEventListener(name, fn); }};
   globalThis.Audio = Element;
   globalThis.requestAnimationFrame = () => 0; globalThis.cancelAnimationFrame = () => {};
   globalThis.MutationObserver = class {observe() {} disconnect() {}};
@@ -311,6 +343,9 @@ await at('loading window mounts before fresh GET and starts reels only after con
     assert.ok(poolButtons().every(b => !b.disabled), 'loaded same actor can choose pools');
     scene.querySelector('.card-synthesis-autofill').listeners.click();
     assert.equal(scene.querySelector('.card-synthesis-submit').disabled, false, 'valid selection enables confirmation only');
+    renderPreview({...snap, zeny: 0});
+    assert.equal(scene.querySelector('.card-synthesis-submit').disabled, false, 'zero Zeny does not block a valid selection');
+    renderPreview(snap);
     preview.c.pending = {commandId: id}; renderPreview(snap, 'WAITING_CONFIRMATION');
     assert.ok(poolButtons().every(b => b.disabled), 'pending command remains locked');
     assert.ok(scene.querySelector('.card-synthesis-submit').disabled);
@@ -357,6 +392,50 @@ await at('loading window mounts before fresh GET and starts reels only after con
     const stages = scene.children.filter(n => n.classList.contains('csr-stage')); assert.equal(stages.length, 1);
     scene.dispose(); assert.equal(scene.querySelector('.csr-stage'), null);
 
+    const partial = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'CARD_SYNTHESIS_INPUT_DELETE_FAILED'})});
+    partial.c.snapshot = snap; scene = cardSynthesisSurface(partial.c);
+    partial.c.update = (s, snapshot, d) => scene.render(s, snapshot, d);
+    scene.querySelector('.card-synthesis-autofill').listeners.click();
+    assert.equal(scene.querySelector('.card-synthesis-submit').disabled, false);
+    partial.c.pending = {...intent, charId: 9, accountId: 3}; await partial.c.checkResult();
+    assert.ok(scene.querySelector('.card-synthesis-submit').disabled);
+    assert.ok(poolButtons().every(b => b.disabled), 'stale material lock also blocks pool selection');
+    assert.match(scene.querySelector('.card-synthesis-count').children[0].textContent, /已選 0/);
+    partial.setSnapshots([after]);
+    scene.querySelector('.card-synthesis-notice').listeners.click();
+    await new Promise(r => setImmediate(r));
+    assert.equal(partial.c.snapshot.inventoryGeneration, 8, 'notice checks materials even with no pending command');
+    assert.equal(partial.c.inventoryBlocked, false);
+    const app = readFileSync(file('ops/ro-stack/dashboard/app.js'), 'utf8');
+    const page = {window: {dispatchEvent: event => inventoryEvents.dispatchEvent(event)}, Event, CustomEvent, setTimeout, clearTimeout, structuredClone,
+      lastState: {character: {charId: 9}, inventory: after.inventory, inventoryGeneration: 8}, resetAppCommandScope() {}};
+    runInNewContext(readFileSync(file('ops/ro-stack/dashboard/state-delta.js'), 'utf8'), page);
+    const mergeStart = app.indexOf('const characterBaseStatKeys'), mergeEnd = app.indexOf('function characterCommandMeta(', mergeStart);
+    // Execute the real model/event phase of applyStateBody, before its unrelated dashboard DOM rendering.
+    const applyStart = app.indexOf('function applyStateBody('), applyEnd = app.indexOf('  if (!incoming.partial', applyStart);
+    assert.ok(mergeStart >= 0 && mergeEnd > mergeStart && applyStart >= 0 && applyEnd > applyStart);
+    runInNewContext('const mapNames = {};\n' + app.slice(mergeStart, mergeEnd) + app.slice(applyStart, applyEnd) + '\n}', page);
+    const projected = page.StateDelta.project({inv: {gen: 9, d: [{i: 1, id: n2, n: 0, eq: 0}]}}, 9, page.lastState);
+    page.applyStateBody(projected);
+    assert.equal(partial.c.snapshot.inventoryGeneration, 8, 'identity-poor app event preserves the service authority');
+    assert.equal(partial.c.inventoryBlocked, true, 'real project/merge/app event locks uncertain material identities');
+    assert.match(scene.querySelector('.card-synthesis-notice').textContent, /點此核對材料/);
+    const checked = cardSynthesisSnapshot(base({gen: 9, rev: 41, inv: after.inventory.filter(i => i.inventoryIndex !== 1).map(i => ({...i, inventoryGeneration: 9}))}));
+    partial.setSnapshots([checked]); scene.querySelector('.card-synthesis-notice').listeners.click();
+    await new Promise(r => setImmediate(r));
+    assert.equal(partial.c.inventoryBlocked, false, 'explicit complete authority settles the projection fence');
+    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'manual authority advances visible materials');
+    assert.equal(partial.c.snapshot.holdings.some(h => h.inventoryIndex === 1), false, 'Native removal reaches visible materials');
+    const pushed = new Event('inventory-state');
+    pushed.detail = {character: {charId: 9}, inventoryGeneration: 9, inventory: partial.c.snapshot.inventory};
+    assert.ok(scene.querySelector('.card-synthesis-submit').disabled, 'new generation never reuses old chosen inputs');
+    scene.dispose();
+    pushed.detail = {...pushed.detail, inventoryGeneration: 10, inventory: []}; inventoryEvents.dispatchEvent(pushed);
+    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'disposed surface cannot consume events');
+    assert.equal(inventoryListeners.size, 0, 'dispose removes listeners rather than accumulating inactive closures');
+    const applyBody = app.slice(app.indexOf('function applyStateBody('), app.indexOf('// A pushed frame is applied synchronously'));
+    assert.match(applyBody, /if \(Array\.isArray\(incoming\.inventory\)\)[\s\S]*new CustomEvent\('inventory-state', \{detail: state\}\)/);
+
     // Failure and uncertainty preserve recovery controls while showing no result.
     const h = harness({command: () => ({})}); h.c.snapshot = snap; h.c.select('BOSS', lines, svc);
     scene = cardSynthesisSurface(h.c); h.c.update = (s, snapshot, d) => scene.render(s, snapshot, d);
@@ -376,6 +455,7 @@ t('server routes, actions and page wiring exist', () => {
   const rollout = server.slice(server.indexOf('const rolloutGatedActions = new Set(['), server.indexOf('// CI-824-TW World Tree generated services'));
   assert.equal([...ownershipActionsFrom({AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION})].filter(action => action === 'service_card_synthesis').length, 1);
   assert.equal((rollout.match(/'service_card_synthesis',/g) || []).length, 1);
+  assert.match(server, /action === 'service_card_synthesis'/);
   assert.match(server, /validateCardSynthesisIntent\(snapshot, body\)/);
   const html = readFileSync(file('ops/ro-stack/dashboard/index.html'), 'utf8');
   assert.match(html, /data-tab="card_synthesis"/); assert.match(html, /id="card_synthesis"/); assert.match(html, /card-synthesis-ui\.mjs/);
@@ -391,7 +471,7 @@ t('G108 bulk keeps remainder and favorites manual-only; upper tiers have no bulk
   const inventory = [row(0, 7, n1, 10), row(1, 7, n2, 13), row(2, 7, n1, 5, 0, {...idn(n1), favorite: 1}),
     row(3, 7, n1, 5, 0, idn(n1, 1)), row(4, 7, n1, 4, 0, idn(n1, 0, 99))];
   const snapshot = cardSynthesisSnapshot(base({inv: inventory})), plan = tier1BulkSelection(snapshot);
-  assert.deepEqual([plan.eligible, plan.cards, plan.groups, plan.remainder, plan.zenyCost], [23, 20, 4, 3, 40000]);
+  assert.deepEqual([plan.eligible, plan.cards, plan.groups, plan.remainder], [23, 20, 4, 3]);
   assert.deepEqual(snapshot.pools.map(p => [p.tier, p.batch]), [[1, true], [2, false], [3, false]]);
   assert.ok(!plan.lines.some(l => l.inventoryIndex >= 2));
   assert.equal(cardSynthesisPayload(snapshot, 'NORMAL', [{inventoryIndex: 2, itemId: n1, quantity: 5}], snapshot.services[0], id, 1).batchCount, 1);
@@ -413,12 +493,12 @@ t('max 50 distinct input lines; bulk limit preserves every unused row', () => {
   assert.equal(cardSynthesisPayload(snapshot, 'NORMAL', plan.lines, snapshot.services[0], id, 50).inputs.length, 50);
   assert.throws(() => cardSynthesisPayload(snapshot, 'NORMAL', inventory.slice(0, 51).map(r => ({inventoryIndex: r.inventoryIndex, itemId: n1, quantity: 1})), snapshot.services[0], id, 10), /STALE/);
 });
-t('readback rejects altered catalog upgrade/cost and missing duplicate output copies', () => {
+t('readback rejects altered catalog upgrade/balance and missing duplicate output copies', () => {
   const pending = {...intent, charId: 9, accountId: 3};
   assert.equal(cardSynthesisReadbackReady(after, {...receipt, upgrade: null}, pending), false);
-  assert.equal(cardSynthesisReadbackReady(after, {...receipt, zenyCost: 1, zenyAfter: receipt.zenyBefore - 1}, pending), false);
-  const doubled = {...receipt, batchCount: 2, inputCount: 6, inputs: [{...receipt.inputs[0], quantity: 6}], results: [...receipt.results, ...receipt.results], zenyCost: 200000, zenyAfter: 800000};
-  const post = cardSynthesisSnapshot(base({zeny: 800000, gen: 8, rev: 41, inv: [row(9, 8, doubled.results[0].itemId, 1)]}));
+  assert.equal(cardSynthesisReadbackReady(after, {...receipt, zenyAfter: receipt.zenyBefore - 1}, pending), false);
+  const doubled = {...receipt, batchCount: 2, inputCount: 6, inputs: [{...receipt.inputs[0], quantity: 6}], results: [...receipt.results, ...receipt.results], zenyAfter: 1000000};
+  const post = cardSynthesisSnapshot(base({zeny: 1000000, gen: 8, rev: 41, inv: [row(9, 8, doubled.results[0].itemId, 1)]}));
   assert.equal(cardSynthesisReadbackReady(post, doubled, {...pending, batchCount: 2, inputs: doubled.inputs}), false);
 });
 t('G108 UI keeps NORMAL-only convenience and reveals confirmed receipt results', () => {

@@ -92,7 +92,8 @@ export const GHOST_ISLAND_SUPPLY_CONFIG_SCHEMA = Object.freeze({
     num('supply.inventorySlotTrigger','背包格數觸發',95,{max:1000,group:'基本',matureKey:'itemsMaxNum_sellOrStore'}),
     ...serviceFields('storage','存倉','storageAuto'),...serviceFields('sell','販售','sellAuto'),
     flag('supply.services.buy.enabled','採購',true,{group:'服務'}),flag('supply.services.withdraw.enabled','提領',false,{group:'服務'}),
-    num('supply.services.storage.minZeny','存倉最低 Zeny',50,{max:2000000000,group:'NPC 進階',advanced:true,matureKey:'minStorageZeny'}),
+    // Disabled compatibility data only: W1 rollback needs the key; no UI or gameplay mapping. Remove with W2 by 2026-11-15.
+    num('supply.services.storage.minZeny','存倉最低 Zeny',0,{max:2000000000,readOnly:true}),
     flag('supply.services.storage.keepOpen','保持倉庫開啟',false,{group:'NPC 進階',advanced:true,matureKey:'storageAuto_keepOpen'}),
     flag('supply.tools.butterflyWing.required','蝴蝶翅膀需存在',true,{group:'固定政策',fixed:true}),
     flag('supply.loot.autoLoot','自動拾取',true,{group:'固定政策',fixed:true}),flag('supply.loot.autoStore','自動存放拾取物',false,{group:'固定政策',fixed:true}),
@@ -239,7 +240,7 @@ function parseConfig(configText) {
   return {scalars,blocks};
 }
 const decode = (descriptor,value) => descriptor.type==='checkbox' ? Number(value)!==0 : descriptor.type==='number' ? value==='' && descriptor.nullable ? null : Number(value) : descriptor.type==='select' && typeof descriptor.default==='number' ? Number(value) : String(value);
-const gameplayKey = key => /^(?:attack|useSelf_|partySkill|buyAuto|sellAuto|storageAuto|getAuto|items(?:Take|Gather|Max)|teleportAuto|follow|minStorageZeny|relogAfterStorage)/.test(key) && !/password|encrypt|token|secret/i.test(key);
+const gameplayKey = key => /^(?:attack|useSelf_|partySkill|buyAuto|sellAuto|storageAuto|getAuto|items(?:Take|Gather|Max)|teleportAuto|follow|relogAfterStorage)/.test(key) && !/password|encrypt|token|secret/i.test(key);
 // M1 does not execute per-item OpenKore disposition (storage, sell, granular
 // pickup). Legacy items_control/pickupitems templates hold ~1666 rows; only the
 // identities owned by the canonical contract are projected. Every source line

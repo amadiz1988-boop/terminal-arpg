@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {createCommandAbandon} from '../ops/ro-stack/command-abandon.mjs';
 import {createCommandGate, commandWriteGrant} from '../ops/ro-stack/command-gate.mjs';
 import {enqueueCommand} from '../ops/ro-stack/command-queue-writer.mjs';
-import {createCommandResultPush} from '../ops/ro-stack/command-result-push.mjs';
+import {createCommandResultPush, commandViewSql} from '../ops/ro-stack/command-result-push.mjs';
 import {createItemActionAdmission} from '../ops/ro-stack/item-action-admission.mjs';
 
 const id = '10000000-0000-4000-8000-000000000054', account = {accountId: 3, characterId: 7};
@@ -32,10 +32,11 @@ function server() {
       return '1';
     }
     if (text.startsWith('SELECT c.command_id,c.char_id') && text.includes('c.payload_hash,s.account_id')) {
+      assert.equal(text, commandViewSql({ids: [id], admission: true}));
       assert.match(text, /WHERE c.command_id IN \('[0-9a-f-]+'\) LIMIT 1;$/);
       const row = rows.get(/IN \('([0-9a-f-]+)'\) LIMIT 1;/.exec(text)[1]);
       return row ? [row.commandId, row.charId, row.action, row.expectedRevision, row.status, row.reasonCode,
-        row.resultingRevision ?? '', row.confirmedAt, row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '', row.hash, row.accountId].join('\t') : '';
+        row.resultingRevision ?? '', row.confirmedAt, row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '', 17, '', row.hash, row.accountId].join('\t') : '';
     }
     if (text.startsWith('SELECT c.payload_hash')) return rows.get(id)?.hash ?? '';
     throw Error(`Unexpected SQL: ${text}`);

@@ -1,3 +1,33 @@
+## 2026-10-22 G8L-211 卡普拉拒絕畫面 fix4 候選
+
+依中控裁定，拒絕後手動核對取得同角色、consistent 且 available、未低於最新顯示 watermark 的權威快照，即解除唯讀；同 revision／兩世代也可恢復，不要求做無關操作推進版本。409 KAFRA_SELECTION_STALE 可能是暫時讀取失敗，不能當成「版本必須前進」的證明。核對失敗、不 consistent、不可用或任一版本回退時仍保留最新可信唯讀列，不退回舊快照。伺服器選取驗證與 commandId 冪等不變；沒有新增自動 GET、輪詢、重送、計時器或通訊流程。
+
+先行紅測試 `e23e14b0a`：45 項／12 FAIL（包括完整真准入函式的兩種暫時故障×存領）。後續驗證與交付見 `E:/codex-task-data/g211-kafra-ui-minor/fix4/REPORT.md`；本輪限 source／隔離合成 transport，不代表正式玩家 E2E 或 Native 驗收。
+
+## 2026-10-22 G8L-211 卡普拉拒絕畫面 fix2 候選
+
+R1 改依可顯示快照與實際單次讀取判斷畫面；核對回 inconsistent 或中文讀取失敗後保留待核對提示與手動入口，不再假 loading／假空背包。R2 過期背包／倉庫世代拒絕後，保留兩側列與數量但停止交易；HTTP 准入與結果推送一致。手動核對失敗或仍是被拒世代不解鎖，可用且跨過過期世代的新快照才恢復；唯讀快照不跨角色沿用。無新增自動 GET／POST、重試、計時器或通訊管線。
+
+先行紅測試 `eaffe6f08`（18 項／10 FAIL），另補角色邊界紅測試 `45a601c1a`、恢復舊交易誤鎖新快照紅測試 `95dc315d9`（2 FAIL）。合併主線統一 ReasonText 後，拒絕門檻取自原 intent 而非顯示快照；改後定向含單表 176/176、相鄰舊 Web 選定 10/10 PASS，變異 14 killed／0 survived。隔離 headless Edge 真實掛載 DOM（1440／390 寬）對原基準回播 16 FAIL，候選 16 PASS。完整 localci、分支交付與界線以 `E:/codex-task-data/g211-kafra-ui-minor/fix2/REPORT.md` 為準；僅 source／合成 transport 呈現證據，未碰正式機、DB 或 Native，不宣稱正式玩家 E2E。
+
+## 2026-10-22 G8L-211 卡普拉拒絕畫面小修候選
+
+倉庫拒絕原因統一安全中文查表（共用 service-entry-messages，未知碼使用中文 fallback）。REJECTED 在任何 projection readback 前結案，清 pending、解除 busy 並保留手上權威快照；沒有 consistent 快照時顯示中文拒絕與「核對」，沿用既有手動單次讀取，不新增輪詢、自動重送或其他結果管線。CONFIRMED／UNCERTAIN／UNKNOWN_CLOSED 的既有讀回語意不變。
+
+先行紅測試 commit `3607c667e`（13 項，9 FAIL）；修正後定向與相鄰 64/64 PASS，變異 8 killed／0 survived。完整 localci 與隔離瀏覽器證據以 `E:/codex-task-data/g211-kafra-ui-minor/REPORT.md` 為準。本輪僅 Web source/component 候選；未碰正式機、DB 或 Native runtime，不代表正式玩家流程／Native 延遲驗收通過。
+
+## 2026-10-21 G8L-211 卡片合成 review3 窄修候選
+
+preflight 的單次完整權威讀取返回後，建立 pending 前再次檢查當前材料鎖與原選擇是否仍有效；GET 在途收到 compact 推送而失效時不 POST、不保存 pending、不自動重讀／重送，僅保留手動核對。一般材料核對結案後清掉過期提示，真正終態拒絕與結果文字仍保留。
+
+先行紅測試提交 `d2e6e85af` 實跑 3 FAIL；改後定向 19/19 PASS（另含 Web 34 checks）、相鄰 32/32 PASS；材料核對變異 23 killed／0 survived。證據見 `E:/codex-task-data/g211-cardsyn-free/web-fix3/REPORT.md`。本輪僅 source/component，未碰正式機、DB、Native runtime 或瀏覽器；不 push，完整 localci 由中控在 00:05 後另跑，不宣稱產品／發布驗收通過。
+
+## 2026-10-21 G8L-211 卡片合成 review2 修正候選
+
+材料視窗拒收缺完整身份的 compact 背包投影，保留快照僅供呈現並鎖住提交，等玩家單次核對，不沿用同格舊身份或新增輪詢。材料鎖綁帳號＋角色並跨換角往返保留，各自核對各自結案（最多 64 筆，不淘汰；超限鎖住操作並明示手動重新整理後核對）；compact 投影不沿用已變格或未變格的舊完整身份。拒絕時保存終態 resultingRevision，完整、未過期且跨過該終態的權威快照可用同 inventory generation 證明未變更並結案，部分扣卡則照實保留消耗。合成拒絕改接 service-entry-messages 安全中文查表，並修正存倉准入與補給流程保存兩條文案。
+
+新增 `scripts/test-g211-cardsyn-fix2.mjs`／`test-g211-cardsyn-fix2-messages.mjs` 覆蓋真投影、mount/preview/activate、拒絕 revision 門檻與 production consumer。證據見 `E:/codex-task-data/g211-cardsyn-free/web-fix2/REPORT.md`；僅 source/component 候選，不代表 Native／Browser／Production 驗收或實際操作延遲通過。未部署、未重啟、未寫遊戲 DB。
+
 ## 2026-10-20 G8L-211 PR-W1 補給開關已移除（Web）
 
 玩家設定的 `supply.enabled` 已拿掉：補給是掛機固定流程（負重到設定 % 回城存倉；藥水 0% 只代表不買）。補給頁沒有「自動回世界樹補給」開關，設定檔／能力清單／API 不再有該欄位，舊分頁送來會被 422 擋下並提示重新整理；`nativeSupplyPolicy` 固定送 `enabled:true` 相容舊 Native（PR-W2 不再送，期限 2026-11-15）。舊「關閉」資料轉成所有消耗品 0%（`ops/ro-stack/migrations/supply-switch-removal.mjs`，先備份、可回退；讀取時還有記憶體內轉換守門，同樣 2026-11-15 前移除）。部署與回退（含 W1 單獨回退的 `--restore-enabled`）見 `docs/project-control/g211-supply-switch-w1-runbook.md`。

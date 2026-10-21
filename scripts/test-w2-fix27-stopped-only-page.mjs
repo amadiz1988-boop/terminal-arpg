@@ -22,7 +22,7 @@ function seam(start, end) {
   return app.slice(a, b);
 }
 const rejectAppCommand = runInNewContext(seam('function rejectAppCommand(', 'async function waitAppCommandAcrossPages(') + '\nrejectAppCommand', context);
-const worldMapText = runInNewContext(`${seam('const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')}\nworldMapRefusalText`, { StateDelta: context.StateDelta });
+const worldMapText = runInNewContext(`${seam('const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')}\nworldMapRefusalText`, { StateDelta: context.StateDelta, ReasonText: context.ReasonText });
 const charId = 7;
 const SENTENCE = '已停止目前的行動，傳送尚未送出，請再按一次傳送。';
 const pageError = (status, wire, extra = {}) => Object.assign(new Error(wire.error), { status, code: wire.code ?? wire.error, payload: wire, ...extra });

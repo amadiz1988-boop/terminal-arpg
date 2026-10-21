@@ -345,11 +345,31 @@
         },
         "optional": {
           "supplyPolicy": "object",
-          "farmRules": "object"
+          "farmRules": "object",
+          "intentVersion": "integer",
+          "preserveTrip": "boolean",
+          "farmProfile": "object"
         }
       },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "resident fd=0, alive, PERSISTENT_IDLE; rAthena validates target, normal spawns or town, level, Zeny, shared cooldown and walkable landing; kind=farm with farmRules starts that farm on arrival (G8L-211 N-ARRIVE-N1)"
+      "statePrecondition": "resident fd=0, alive, PERSISTENT_IDLE; rAthena validates target, normal spawns or town, level, Zeny, shared cooldown and walkable landing; kind=farm with farmRules starts that farm on arrival (G8L-211 N-ARRIVE-N1). intentVersion=2 (G8L-211 N-NEXTDEST): during a supply journey (death return included) kind=farm sets the journey's next destination (CONFIRMED NEXT_DESTINATION_SET/UNCHANGED, supply goes on); kind=town while supplying, farming or walking stops it and teleports in one admission (D3-A); without it the old answers stay. preserveTrip=true only for targetMap=g8l_hub and kind=town: a pending supply journey, farm_arrival or teleport is refused WORLD_MAP_BUSY before any admission or interruption; absent/false preserves existing behaviour. G8L-211 N-HUNT-a: intentVersion=2 kind=farm without a journey (standby or farming) is the one go-farm decision farm_go (same as hunt, target=targetMap, optional farmProfile = the player's farm settings without a map; farmRules with intentVersion 2 = FARM_INTENT_INVALID); the old Web's farm teleport (v1) counts in the progressive cooldown (D9)"
+    },
+    {
+      "action": "hunt",
+      "category": "farm",
+      "dispatcher": "process_hunt",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "intentVersion": "integer"
+        },
+        "optional": {
+          "farmProfile": "object"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1 (a quarantined character without a runtime: process_quarantine_hunt)",
+      "statePrecondition": "G8L-211 N-HUNT-a (P-ASYNC-5 PLAN §2): the hunt key. intentVersion must be 2. Native picks the map (its target_map, else prt_fild08) and decides (farm_go): dead/death recovery R0 DEATH_RETURN_IN_PROGRESS; any supply journey or old-style supply R0 SUPPLY_IN_PROGRESS; still over the bag trigger with nothing to sort out R0 INVENTORY_FULL_NO_STORAGE / INVENTORY_FULL_NOTHING_STORABLE / STORAGE_FULL (no cooldown count); that farm already runs / the engine already goes there R0 FARM_ALREADY_ACTIVE; otherwise one transaction CONFIRMED {route:START|TRAVEL|SUPPLY, map, prevMap[, stage:travel][, cooldownUntil]} and the result is the PHASE arv {cmd}. Never compares the Web's expectedRevision"
     },
     {
       "action": "configure_supply_policy",

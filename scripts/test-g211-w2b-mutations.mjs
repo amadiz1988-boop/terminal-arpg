@@ -14,14 +14,14 @@ const KAFRA = ['scripts/test-kafra-ui-outcome.mjs'], BUS = ['scripts/test-comman
   HUB = ['scripts/test-world-tree-return-join.mjs'], ENTRY = ['scripts/test-service-entry-push.mjs'],
   CONSUMER = ['scripts/test-consumer-rejected.mjs'];
 const MUTANTS = [
-  ['kafra: PENDING reads nothing', 'kafra-ui.mjs', KAFRA, "if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }\n    await this.readback();", "await this.readback();\n    if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }"],
+  ['kafra: PENDING reads nothing', 'kafra-ui.mjs', KAFRA, "if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }\n    if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();\n    await this.readback();", "await this.readback();\n    if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }\n    if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();"],
   ['kafra: UNKNOWN_CLOSED clears (F18)', 'kafra-ui.mjs', KAFRA, "if (outcome === 'UNKNOWN_CLOSED') { this.clear(); this.emit('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return 'stop'; }", "if (outcome === 'UNKNOWN_CLOSED') { this.emit('UNCERTAIN', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return 'stop'; }"],
   ['kafra: UNCERTAIN keeps an observer', 'kafra-ui.mjs', KAFRA, '    this.observe(intent);\n', ''],
   ['kafra: stripped receipt compares the two slots', 'kafra-contract.mjs', KAFRA, "if (arrays.length === 0) return r;", "if (arrays.length === 0) return null;"],
   ['followCommand uses the POST response (C12)', 'command-wait.mjs', [...KAFRA, ...CONSUMER], 'let row = first?.commandId === commandId ? first : await read(), late = false;', 'let row = await read(), late = false;'],
   ['bus B6 rank', 'state-delta.js', BUS, '        if (prior && rankOf(command) < rankOf(prior)) return false;\n', ''],
-  ['bus B2 dedupe', 'state-delta.js', BUS, "        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null)) {", '        if (false) {'],
-  ['bus B3 pending keeps UNCERTAIN', 'state-delta.js', BUS, '.filter(([id]) => !isTerminal(seen.get(id)?.command))', '.filter(([id]) => !isSettled(seen.get(id)?.command))'],
+  ['bus B2 dedupe', 'state-delta.js', BUS, "        if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null) &&\n          (rankOf(command) === 2 || (prior.stage ?? null) === (command.stage ?? null))) {", '        if (false) {'],
+  ['bus B3 pending keeps UNCERTAIN', 'state-delta.js', BUS, '.filter(([id]) => !isTerminal(seenEntry(id)?.command))', '.filter(([id]) => !isSettled(seenEntry(id)?.command))'],
   ['waitJoin re-evaluates on live updates', 'state-delta.js', [...BUS, ...HUB], 'live.set(cid, next); evaluate((join) => join.charId === cid);', 'live.set(cid, next);'],
   ['C8 cr:1 replays', 'state-delta-commands.js', BUS, '        if (data?.cr === 1) return replay();\n', ''],
   ['player hunt stops at UNCERTAIN (B4)', 'state-delta-commands.js', CONSUMER, ': await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId,', ': await followResult(command.commandId, {bus, charId: command.charId,'],
@@ -33,8 +33,8 @@ const MUTANTS = [
   ['refine: UNKNOWN_CLOSED is not a failure', 'refine-session.mjs', CONSUMER, "if(outcome==='UNKNOWN_CLOSED'){this.finish('CLOSED',COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);return 'stop';}", ''],
   ['job change takes the POST response', 'job-change-session.mjs', CONSUMER, 'await followCommand({first: posted,', 'await followCommand({first: null,'],
   ['job change: UNKNOWN_CLOSED is CLOSED (b3)', 'job-change-session.mjs', CONSUMER, "notify('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);", "notify('REJECTED', {...command, reasonCode: COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED});"],
-  ['hunt refusal never shows a raw code (b2)', 'state-delta.js', CONSUMER, 'return !text || /^[A-Za-z0-9_.:-]+$/.test(text) ? AUTOMATION_REASON_FALLBACK : text;', 'return text || AUTOMATION_REASON_FALLBACK;'],
-  ['hunt refusal text maps the code (b2)', 'state-delta-commands.js', CONSUMER, 'throw Object.assign(new Error(automationReasonText(settled.reasonCode || settled.status)),', 'throw Object.assign(new Error(settled.reasonCode || settled.status),'],
+  ['hunt refusal never shows a raw code (b2)', 'state-delta.js', CONSUMER, 'return !text || ReasonText.codeLike(text) ? AUTOMATION_REASON_FALLBACK : text;', 'return text || AUTOMATION_REASON_FALLBACK;'],
+  ['hunt refusal text maps the code (b2)', 'state-delta-commands.js', CONSUMER, 'const text = automationReasonText(settled.reasonCode || settled.status);', 'const text = settled.reasonCode || settled.status;'],
   ['service entry: unknown code shows the generic line (b2)', 'service-entry-messages.mjs', ['scripts/test-service-entry-messages.mjs'], "  console.debug?.('service-entry unknown code', text);", "  return `${FALLBACK}（代碼：${text}）`;"],
   ['gacha: rule A1 (receipt outcome is not a class)', 'poc/gacha-v1/gacha-client.mjs', CONSUMER, "const uncertain = !!pending && commandOutcome(command) === 'UNCERTAIN' && command.commandId === pending.body.commandId;", "const r = command?.receipt;\n      const uncertain = !!pending && command?.status === 'ACCEPTED' && r?.outcome === 'UNCERTAIN' && command.commandId === pending.body.commandId;"],
 ];

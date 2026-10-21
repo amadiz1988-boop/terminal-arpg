@@ -3,21 +3,9 @@
 // (snapshot mail rows, /api/auction/mail/meta, /api/auction/mail/text, service_mail_claim) but renders no
 // market, listing, order or auction-page element, and never navigates to /poc/auction-v1/.
 import {createAuctionClient, auctionProjection} from './auction-client.mjs';
-export const MAIL_MESSAGES = Object.freeze({
-  LOADING: '正在讀取信件…',
-  READ_TIMEOUT: '讀取逾時，請按「重新整理」手動再讀一次。',
-  READ_CANCELLED: '已停止讀取。',
-  EMPTY: '信箱是空的',
-  MAIL_TEXT_PENDING: '上次寄信結果待確認，請重新開啟寫信以確認同一封信。',
-  AUCTION_COMMAND_PENDING: '上一筆附件領取仍待確認，請稍後重新整理。',
-  AUCTION_READ_MODEL_STALE: '角色資料尚未同步，請重新整理。',
-  AUCTION_WORLD_TREE_REQUIRED: '領取附件需位於世界樹，請先回到世界樹並停止掛機。',
-  AUCTION_UNAVAILABLE: '信箱服務尚未就緒，請稍後重新整理。',
-  MAIL_PROTECTED_OR_MISSING: '信件尚有未領附件或已不存在。',
-  MAIL_ATTACHMENT_LIMIT: '每次最多 20 個附件。',
-  login_required: '請先登入角色。',
-});
-export const mailMessage = code => MAIL_MESSAGES[code] || `操作未完成：${code}`;
+import {ReasonText} from './reason-text.generated.mjs';
+export const MAIL_MESSAGES = ReasonText.scope('mail'); // reason-text.json scope mail
+export const mailMessage = code => ReasonText.display(code, 'mail', ReasonText.GENERIC) || ReasonText.GENERIC;
 // A silent writer replacement is a different page lifetime even without cancelAll.
 function captureOwner() {
   const writer = globalThis.stateWriter, token = writer?.token();

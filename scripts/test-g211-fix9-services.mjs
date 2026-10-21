@@ -9,7 +9,7 @@ import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
 import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-session.mjs';
 import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
 import {createMailPanel} from '../ops/ro-stack/dashboard/mail-panel.mjs';
-import {snapshot as kafraSnapshot} from './kafra-test-data.mjs';
+import {snapshot as kafraSnapshot,syntheticTransfer} from './kafra-test-data.mjs';
 import {refineSnapshot} from '../ops/ro-stack/dashboard/refine-contract.mjs';
 import {input as refineInput} from './fixtures/refine.mjs';
 const id='11111111-2222-4333-8444-555555555555';
@@ -28,7 +28,7 @@ function setup(name,c){let snapshot,submit;
   else if(name==='merchant'){const shop={npcName:'ToolDealer',targetMap:'prontera',shopType:'NORMAL_ZENY',buy:[{itemId:501,unitPrice:50,maxQuantityPerCommand:30000}],sell:[]};
     snapshot={charId:7,accountId:8,revision:20,inventoryGeneration:10,zeny:1000,available:true,consistent:true,inventory:[],shops:[shop]};submit=()=>c.submit(shop,shop.buy[0],'BUY',1);}
   else if(name==='refine'){snapshot=refineSnapshot(refineInput());c.snapshot=snapshot;c.loadedAt=c.now();assert.equal(c.select(snapshot.items[0],snapshot.items[0].options[0],false,snapshot.services[0]),true);submit=()=>c.submit({riskConfirmed:true});}
-  else{snapshot={charId:7,accountId:8,revision:20,inventoryGeneration:10,expiresInMs:15000,zeny:1000000,consistent:true,available:true,services:[{npcName:'G8L_HubCardSynthesis',targetMap:'g8l_hub'}],pools:[{name:'BOSS',inputCount:3,zenyCost:100000}],holdings:[{inventoryIndex:2,itemId:4001,amount:3,pool:'BOSS',synthesisEligible:true}]};
+  else{snapshot={charId:7,accountId:8,revision:20,inventoryGeneration:10,expiresInMs:15000,zeny:1000000,consistent:true,available:true,services:[{npcName:'G8L_HubCardSynthesis',targetMap:'g8l_hub'}],pools:[{name:'BOSS',inputCount:3}],holdings:[{inventoryIndex:2,itemId:4001,amount:3,pool:'BOSS',synthesisEligible:true}]};
     c.snapshot=snapshot;assert.equal(c.select('BOSS',[{inventoryIndex:2,itemId:4001,quantity:3}],snapshot.services[0]),true);submit=()=>c.submit();}
   c.snapshot=snapshot;return{snapshot,submit};}
 for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController],['refine',RefineController],['card',CardSynthesisController]]){
@@ -72,15 +72,16 @@ for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController]
     }finally{c.detach();await flush();}
   });
 }
-test('Kafra terminal push cancels only acceptance transport before its receipt readback finishes',async()=>{
-  const b=busRig(),s=storage(),post=deferred(),readback=deferred(),savedFetch=globalThis.fetch;let posted;
-  globalThis.fetch=async(_url,options={})=>{if(options.method==='POST'){posted=options;return post.promise;}return readback.promise;};
+test('Kafra CONFIRMED push cancels only acceptance transport before its receipt readback finishes',async()=>{
+  const b=busRig(),s=storage(),post=deferred(),readback=deferred(),savedFetch=globalThis.fetch;let posted,reads=0;
+  globalThis.fetch=async(_url,options={})=>{if(options.method==='POST'){posted=options;return post.promise;}reads++;return readback.promise;};
   const c=new KafraController({storage:s,results:b.bus,newId:()=>id});
   try{const configured=setup('kafra',c);configured.submit();await flush();
-    b.bus.deliver({command:{commandId:id,charId:7,action:JSON.parse(posted.body).action,status:'REJECTED',reasonCode:'NATIVE_REJECT'}});await flush();
+    const intent=JSON.parse(posted.body),{after,receipt}=syntheticTransfer(configured.snapshot,intent);
+    b.bus.deliver({command:{commandId:id,charId:7,action:intent.action,status:'CONFIRMED',resultingRevision:receipt.resultingRevision,receipt}});await flush();
     assert.equal(posted.signal.aborted,true,'Native terminal must stop acceptance resends even while independent readback is pending');
-    assert.equal(c.pending.commandId,id,'transport cancellation must not cancel result projection');
-    readback.resolve(reply(configured.snapshot));await flush();assert.equal(c.state,'REJECTED');assert.equal(c.pending,null);
+    assert.equal(c.pending.commandId,id,'transport cancellation must not cancel result projection');assert.equal(reads,1);
+    readback.resolve(reply(after));await flush();assert.equal(c.state,'CONFIRMED');assert.equal(c.pending,null);assert.equal(reads,1);
   }finally{c.detach();readback.resolve(reply(kafraSnapshot()));post.resolve(reply({}));await flush();globalThis.fetch=savedFetch;}
 });
 test('auction outer liveWork ignores late success/catch/finally after its UI scope ended',async()=>{

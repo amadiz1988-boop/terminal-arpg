@@ -47,6 +47,7 @@ test('A1 at the shared admission layer: every command route refuses an invalid b
 });
 
 test('every wired row runs A1-A4 through its real entry; legacy rows are measured by test-g211-tt-table', async () => {
+  assert.equal(reasonTextSource, 'ReasonText', 'C1_TEXT: command checks must use the single generated ReasonText, even before rows are wired');
   const env = createRealEnv({ kinds });
   const wired = COMMAND_TABLE.filter(row => row.status === 'wired');
   const failures = [];

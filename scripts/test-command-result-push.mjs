@@ -247,7 +247,15 @@ test('收據白名單：TP 與白名單外一律 null；Kafra 拿掉 5 個陣列
   const statement = push.commandViewSql({ids: [ID(1)], charId: 7, receiptActions: allowed});
   assert.ok(statement.includes(`JSON_REMOVE(c.result_json,${STORAGE_KEYS.map((k) => `'$.${k}'`).join(',')})`), 'SQL 端拿掉的鍵＝JS 拿掉的鍵');
   assert.match(statement, /WHEN c\.action IN \([^)]*'service_enter'[^)]*\) THEN c\.result_json ELSE NULL END/);
-  assert.equal(statement.includes('world_map_teleport'), false);
+  const receiptProjection = statement.match(/HEX\(COALESCE\((CASE[\s\S]*? END),''\)\)/)?.[1];
+  assert.ok(receiptProjection, 'receipt CASE must be present');
+  assert.equal(receiptProjection.includes('world_map_teleport'), false, 'travel never enters the receipt whitelist');
+  const safeIntentProjection = "HEX(COALESCE(CASE WHEN c.action IN ('world_map_teleport','stop_farm') THEN " +
+    "JSON_OBJECT('intentVersion',JSON_EXTRACT(c.payload,'$.intentVersion'),'kind',JSON_EXTRACT(c.payload,'$.kind')," +
+    "'nextFarmMap',JSON_EXTRACT(c.payload,'$.nextFarmMap')) ELSE NULL END,''))";
+  assert.ok(statement.includes(safeIntentProjection), 'travel may expose only the precise three-key intent projection');
+  assert.equal(statement.replace(safeIntentProjection, 'NULL').includes('world_map_teleport'), false);
+  assert.doesNotMatch(statement.replace(safeIntentProjection, 'NULL'), /\bc\.payload\b/, 'no private payload outside safe projection');
   assert.match(statement, /c\.command_id IN \('00000000-0000-4000-8000-000000000001'\) AND c\.char_id=7/);
 });
 

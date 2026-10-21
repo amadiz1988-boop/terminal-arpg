@@ -121,59 +121,59 @@
     },
     "CARD_SYNTHESIS_BATCH_INVALID": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_CARD_NOT_OPEN": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_CATALOG_INVALID": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_CATALOG_UNAVAILABLE": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_CROSS_POOL": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_DUPLICATE_SLOT": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_INPUT_BOUND": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_INPUT_COUNT_INVALID": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_INPUT_EQUIPPED": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_INPUT_RENTAL": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_INPUT_UNTRADEABLE": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_POOL_INVALID": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_SCHEMA_UNAVAILABLE": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "CARD_SYNTHESIS_SERVICE_INVALID": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "INSUFFICIENT_ZENY": {
      "rule": "R0",
@@ -181,11 +181,11 @@
     },
     "INVENTORY_CAPACITY_REJECTED": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "INVENTORY_FULL": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
     "INVENTORY_GENERATION_UNAVAILABLE": {
      "rule": "R0",
@@ -193,7 +193,7 @@
     },
     "INVENTORY_IDENTITY_MISMATCH": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "INVENTORY_ITEM_MISMATCH": {
      "rule": "R0",
@@ -305,7 +305,7 @@
     },
     "STALE_STORAGE_GENERATION": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STALE_STORAGE_SLOT": {
      "rule": "R0",
@@ -317,7 +317,7 @@
     },
     "STORAGE_ADMISSION_REJECTED": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STORAGE_CONTEXT_INVALID": {
      "rule": "R0",
@@ -329,7 +329,7 @@
     },
     "STORAGE_IDENTITY_MISMATCH": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STORAGE_MENU_MISMATCH": {
      "rule": "R0",
@@ -337,7 +337,7 @@
     },
     "STORAGE_MENU_REJECTED": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STORAGE_NOT_READY": {
      "rule": "R0",
@@ -349,7 +349,7 @@
     },
     "STORAGE_OPEN_REJECTED": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STORAGE_OWNER_MISMATCH": {
      "rule": "R0",
@@ -365,7 +365,7 @@
     },
     "STORAGE_SCRIPT_NOT_READY": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "TRANSPORT_ATTACH_FAILED": {
      "rule": "R1:MOVE",
@@ -381,11 +381,11 @@
     },
     "WEIGHT_LIMIT": {
      "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+     "why": "card synthesis: this validation rejection occurs before the draw or any inventory mutation; deletion failure is separately PARTIAL_KNOWN, and reward/postcheck failures are CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
     },
-    "ZENY_INSUFFICIENT": {
-     "rule": "R0",
-     "why": "card synthesis: every rejection happens before the draw (execute_card_synthesis / pa_card_synthesis::validate); after the first mutation every failure is CARD_SYNTHESIS_RESULT_UNKNOWN (UNCERTAIN)"
+    "CARD_SYNTHESIS_INPUT_DELETE_FAILED": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "card synthesis: a failed pc_delitem stops before any pc_additem; earlier input lines may already be consumed. No reward, refund, or automatic retry; expose the explicit failure and reconcile inventory."
     }
    }
   },
@@ -435,6 +435,11 @@
    "why": "intent persist failed before the resumed travel"
   },
   {
+   "key": "src/map/persistent_agent.cpp::process_world_map_teleport::persistent_agent_state_cancel_service_command::SUPPLY_INTERRUPTED_BY_TRAVEL",
+   "rule": "R1:PARTIAL_KNOWN",
+   "why": "G8L-211 N-NEXTDEST D3-A: a v2 town teleport stopped this player supply journey in its own admission; storage/shop steps already done stay done (each finished inside one tick), nothing more of the journey happens"
+  },
+  {
    "key": "src/map/persistent_agent.cpp::process_stop_farm::persistent_agent_state_cancel_service_command::SERVICE_CANCELLED",
    "rule": "R1:MOVE",
    "why": "v0.4.1 §1.1: as release; the UNKNOWN_CLOSED decision is taken before stop_service_runtime"
@@ -477,7 +482,7 @@
   {
    "key": "src/map/persistent_agent.cpp::process_world_map_teleport::reject_command_reason::SERVICE_CANCEL_COMMAND_UPDATE_FAILED",
    "rule": "R0",
-   "why": "hub entry interrupt failed before the teleport PREPARE"
+   "why": "hub entry interrupt, or the Stop part of an intentVersion 2 town / farm-map teleport (D3-A, N-NEXTDEST fix1), failed after the Stop was admitted and before the teleport PREPARE (the character is quarantined)"
   },
   {
    "key": "src/map/persistent_agent.cpp::process_test_fixture_atcommand::reject_command_reason::fixture_reload_failed",
@@ -585,6 +590,11 @@
    "why": "payload validation before this command's admission (row still QUEUED)"
   },
   {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command_reason::capacity_reason.c_str()",
+   "rule": "R0",
+   "why": "G8L-211 N1 fix3: still-full bag refusal of stop_farm{nextFarmMap} before this command's admission (row still QUEUED); the farm keeps running, no fare, nothing written"
+  },
+  {
    "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command_reason::std::strcmp(supply_reason, \"SUPPLY_POLICY_UNAVAILABLE\") == 0 ? \"SUPPLY_POLICY_UNAVAILABLE\" : \"SUPPLY_REQUIRED\"",
    "rule": "R0",
    "why": "supply preflight before this command's admission (row still QUEUED)"
@@ -610,6 +620,11 @@
    "why": "G8L-211 N-STOPFIRST-a idle Stop: the queued-start supersede transaction rolled back; this Stop and the Start are still QUEUED, nothing ran"
   },
   {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command::PersistentOwnershipResult::STORAGE_ERROR#2",
+   "rule": "R0",
+   "why": "G8L-211 N-HUNT-a fix7 (I-74) idempotent idle Stop: nothing to stop, so its only write is QUEUED -> CONFIRMED; that UPDATE matched no QUEUED row or failed. Nothing ran and no state row was written"
+  },
+  {
    "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command::PersistentOwnershipResult::INVALID_TRANSITION",
    "rule": "R0",
    "why": "admission precheck of this command (row still QUEUED)"
@@ -627,7 +642,12 @@
   {
    "key": "src/map/persistent_agent_state.cpp::persistent_agent_state_teleport_char_lost::sql::WORLD_MAP_TELEPORT_PREPARE_LOST",
    "rule": "R0",
-   "why": "char link dropped before PREPARED: no movement, fee or cooldown, only the current point is re-saved; after PREPARED the row stays ACCEPTED as WORLD_MAP_TELEPORT_RESULT_UNKNOWN (R0)"
+   "why": "char link dropped before PREPARED: no movement, fee or cooldown, only the current point is re-saved; after PREPARED the row stays ACCEPTED as WORLD_MAP_TELEPORT_RESULT_UNKNOWN (R0). For an intentVersion 2 town or farm-map teleport (D3-A, N-NEXTDEST fix1) and for hub entry the Stop of the supply / farm was admitted in the same transaction as the teleport command, so when PREPARE is not sent or is refused the Stop stays in effect: no movement, fee or cooldown, and the character stands idle where it was (known, not undone; same as hub entry)"
+  },
+  {
+   "key": "src/map/persistent_agent_state.cpp::persistent_agent_state_set_next_destination::sql::NEXT_DESTINATION_REPLACED",
+   "rule": "R1:PARTIAL_KNOWN",
+   "why": "G8L-211 N-NEXTDEST: the player set another destination for this journey; supply steps already done stay done and the journey goes on uncommanded to the new map (the new command is CONFIRMED in the same transaction)"
   },
   {
    "key": "src/map/persistent_agent_state.cpp::supersede_queued_starts::sql::FARM_START_SUPERSEDED_BY_STOP",
@@ -755,6 +775,11 @@
    "key": "src/map/persistent_agent.cpp::farm_map_exit::farm_return_blocked::FARM_RETURN_LIMIT",
    "rule": "R0",
    "why": "the 4th exit in 10 minutes: no return is armed (standby as before N-REPOS)"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::farm_restart_resume::farm_return_blocked::FARM_RETURN_RESTRICTED",
+   "rule": "R0",
+   "why": "restart resume in a jail / no-warp state: no return is armed, no teleport, no fee (durable standby with the reason)"
   },
   {
    "key": "src/map/persistent_agent.cpp::release::farm_arrival_abort::FARM_ARRIVAL_LIFECYCLE_CHANGED",

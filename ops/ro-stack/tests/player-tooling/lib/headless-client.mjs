@@ -78,6 +78,11 @@ export function literalGlobalsUsedBy(sourceText, text, skip = new Set()) {
  * @param {{fetch?: Function, bindings?: Record<string, any>, declarations?: string[]}} options */
 export function createHeadlessClient(sourceText, { fetch, bindings = {}, declarations = [] } = {}) {
   const setup = copyFixture(bindings);
+  if (setup.window) {
+    const events = new EventTarget();
+    for (const method of ['addEventListener', 'removeEventListener', 'dispatchEvent'])
+      setup.window[method] ??= events[method].bind(events);
+  }
   for (const [name, value] of Object.entries(setup.fixedReturns ?? {})) {
     const parts = name.split('.'); let target = setup;
     for (const part of parts.slice(0, -1)) target = target[part] ??= {};
@@ -106,7 +111,7 @@ export function createHeadlessClient(sourceText, { fetch, bindings = {}, declara
   }
   const diagnostics = [];
   const context = vm.createContext({ performance, Headers, URL, URLSearchParams, JSON, Math,
-    Number, String, Boolean, Date, Set, Map, structuredClone, setTimeout, clearTimeout, AbortController, crypto: globalThis.crypto,
+    Number, String, Boolean, Date, Set, Map, Event, CustomEvent, EventTarget, structuredClone, setTimeout, clearTimeout, AbortController, crypto: globalThis.crypto,
     console: { log() {}, warn() {}, error: (...args) => diagnostics.push(args.map(String).join(' ')) },
     location: { href: 'http://127.0.0.1:8788/' }, webLatencyTrace: { enabled: false },
     parseServerTiming: () => [], ...setup, fetch,

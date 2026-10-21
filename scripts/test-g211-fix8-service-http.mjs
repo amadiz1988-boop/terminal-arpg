@@ -62,7 +62,7 @@ function setupSubmit(name, c) {
     snapshot = {charId: 7, accountId: 8, revision: 20, inventoryGeneration: 10,
       expiresInMs: 15000, zeny: 1000000, consistent: true, available: true,
       services: [{npcName: 'G8L_HubCardSynthesis', targetMap: 'g8l_hub'}],
-      pools: [{name: 'BOSS', inputCount: 3, zenyCost: 100000}],
+      pools: [{name: 'BOSS', inputCount: 3}],
       holdings: [{inventoryIndex: 2, itemId: 4001, amount: 3, pool: 'BOSS', synthesisEligible: true}]};
     c.snapshot = snapshot;
     assert.equal(c.select('BOSS', [{inventoryIndex: 2, itemId: 4001, quantity: 3}], snapshot.services[0]), true);
