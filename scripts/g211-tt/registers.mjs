@@ -20,14 +20,11 @@ export const CODE_GROUPS = Object.freeze([
   // state-delta.js) does, so the page would treat an ACCEPTED row with that reason as PENDING. Product behaviour is not changed here;
   // W-RESULT adds the code to both copies and deletes it from `legacy`.
   Object.freeze({ scope: 'c4-classification', owner: 'W-RESULT', status: 'legacy', until: '2026-11-10', legacy: Object.freeze(['WORLD_MAP_TELEPORT_RESULT_UNKNOWN']) }),
-  Object.freeze({ scope: 'admission-codes', owner: 'TT-N', status: 'legacy', until: '2026-10-29', legacy: Object.freeze(['admission-section-pending']) }),
 ]);
 
 // Native generated files the Web copy cannot hold yet (TT-N not merged). Listed in manifest.json `pending` as well; the two
 // lists must agree. A pending file is a deadline, not a skip: at `until` the ratchet goes red.
 export const PENDING = Object.freeze([
-  Object.freeze({ file: 'command-actions.json', owner: 'TT-N', until: '2026-10-30' }),
-  Object.freeze({ file: 'notify-fields.json', owner: 'TT-N', until: '2026-10-30' }),
   // N-RESULT's generated list of result exits (M1 PLAN: gen-cmd-contract.py writes it in the N-RESULT pack, due 11-02, not in TT-N); the film column (`travel` rows need a stage:'travel' exit) is measured against it once pinned.
   Object.freeze({ file: 'result-sites.json', owner: 'N-RESULT', until: '2026-11-02' }),
 ]);

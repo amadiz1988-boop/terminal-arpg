@@ -49,8 +49,6 @@
 .card-synthesis-fill { display: flex; gap: 6px; }
 .card-synthesis-most { min-height: 36px; padding: 0 12px !important; border-radius: 18px !important; }
 .card-synthesis-count { display: flex; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums; }
-.card-synthesis-cost { font-weight: 700; color: #9a5a00; }
-.card-synthesis-poor { color: #b3261e; }
 .card-synthesis-upgrade { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--glass-ink, #1c2a3a); }
 .card-synthesis-window .card-synthesis-submit.card-synthesis-submit {
   min-width: 132px; min-height: 42px; padding: 0 20px !important; border: 0 !important; border-radius: 21px !important;

@@ -131,8 +131,8 @@
         if (f.stats[key] !== undefined) { character[key] = f.stats[key]; derived[key] = f.stats[key]; }
       if (f.stats.points !== undefined) { character.statusPoint = f.stats.points; derived.statusPoint = f.stats.points; }
     }
-    if (Array.isArray(f.inv?.d)) {
-      const old = new Map((previous?.inventory ?? []).map(item => [item.inventoryIndex, item]));
+    if (Array.isArray(f.inv?.d)) { // Compact frames cannot certify service-only identity, even for an untouched same-id slot.
+      const old = new Map((previous?.inventory ?? []).map(({itemIdentity, ...item}) => [item.inventoryIndex, item]));
       for (const item of old.values()) if (item.category !== undefined)
         itemCatalog.set(Number(item.itemId), Object.fromEntries(catalogKeys.filter(key => item[key] !== undefined).map(key => [key, item[key]])));
       const slots = new Map(full ? [] : old);
