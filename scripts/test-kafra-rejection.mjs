@@ -221,6 +221,19 @@ for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'])
   });
 }
 
+test('fix2 R2 stale rows cannot leak into another character after an unavailable manual snapshot', async () => {
+  const h = harness(), ui = surface(h.c);
+  try {
+    const submitted = h.c.submit(h.before.inventory[1], 'DEPOSIT'); await flush(); await h.push('REJECTED', 'STALE_STORAGE_GENERATION'); await submitted;
+    const other = {accountId: 9, charId: 99, consistent: false, available: false, reason: 'KAFRA_READBACK_STALE'};
+    h.c.request = async (path, options) => { h.calls.push([path, options?.method || 'GET']); return other; };
+    manualCheck(ui).handlers.click(); await flush();
+    assert.equal(h.c.snapshot, other); assert.equal(h.c.staleSnapshot, null);
+    assert.equal(transfers(ui).length, 0); assertNeedsCheck(ui);
+    assert.deepEqual(h.calls.map(([, method]) => method), ['POST', 'GET']);
+  } finally { h.c.detach(); }
+});
+
 test('m2 no snapshot: no endless loading or fake empty inventory; 核對 is one manual GET, never POST', async () => {
   for (const missing of [null, {consistent: false, available: false, reason: 'KAFRA_READBACK_STALE'}]) {
     const h = harness(); h.c.snapshot = missing; h.c.state = 'REJECTED'; h.c.detail = 'STORAGE_SCRIPT_NOT_READY';
