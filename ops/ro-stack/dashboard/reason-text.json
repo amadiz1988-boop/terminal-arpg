@@ -752,7 +752,7 @@
    "CARD_SYNTHESIS_BATCH_INVALID": "合成次數不符"
   },
   "kafra": {
-   "KAFRA_SELECTION_STALE": "資料已更新，請重新選擇物品",
+   "KAFRA_SELECTION_STALE": "資料已更新，請核對後重新選擇物品",
    "stale_revision": "角色狀態已更新，請重新選擇",
    "STALE_INVENTORY_GENERATION": "背包已更新，請核對後重新選擇物品",
    "STALE_STORAGE_GENERATION": "倉庫已更新，請核對後重新選擇物品",

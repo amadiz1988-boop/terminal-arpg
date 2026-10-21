@@ -47,11 +47,19 @@ export class KafraController {
       const stale = this.staleSnapshot;
       if (stale) {
         const sameCharacter = snapshot.accountId === stale.accountId && snapshot.charId === stale.charId;
-        const domain = stale.reason === 'STALE_INVENTORY_GENERATION' ? 'inventoryGeneration' : 'storageGeneration';
-        // A failed check or the same obsolete generation cannot restore transfer authority.
-        if (!sameCharacter || snapshot.consistent && snapshot.available && snapshot[domain] > stale.rejectedGeneration &&
-            snapshot.inventoryGeneration >= stale.inventoryGeneration && snapshot.storageGeneration >= stale.storageGeneration) this.staleSnapshot = null;
-        else snapshot = snapshot.consistent ? {...snapshot, available: false, reason: stale.reason} : stale;
+        const domain = stale.reason === 'STALE_INVENTORY_GENERATION' ? 'inventoryGeneration'
+          : stale.reason === 'STALE_STORAGE_GENERATION' ? 'storageGeneration' : null;
+        const rejected = stale.rejectedGeneration;
+        // Display watermarks advance independently of the original rejected intent.
+        if (!sameCharacter) this.staleSnapshot = null;
+        else if (snapshot.consistent && snapshot.revision >= stale.revision && snapshot.inventoryGeneration >= stale.inventoryGeneration &&
+            snapshot.storageGeneration >= stale.storageGeneration) {
+          const advanced = domain ? snapshot[domain] > rejected[domain]
+            : snapshot.inventoryGeneration > rejected.inventoryGeneration || snapshot.storageGeneration > rejected.storageGeneration ||
+              snapshot.revision > rejected.revision;
+          if (snapshot.available && advanced) this.staleSnapshot = null;
+          else this.staleSnapshot = snapshot = {...snapshot, available: false, reason: stale.reason, rejectedGeneration: rejected};
+        } else snapshot = stale;
       }
       this.snapshot = snapshot;
     }
@@ -77,11 +85,12 @@ export class KafraController {
   }
   clear() { this.storage.removeItem(key(this.pending.charId)); this.pending = null; }
   reject(reason, detail = reason) {
-    if (['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'].includes(reason) && this.snapshot?.consistent) {
-      const domain = reason === 'STALE_INVENTORY_GENERATION' ? 'inventoryGeneration' : 'storageGeneration';
+    if (['KAFRA_SELECTION_STALE', 'STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'].includes(reason) && this.snapshot?.consistent) {
       // Reopening may already have a newer display snapshot than the rejected intent.
       this.snapshot = {...this.snapshot, available: false, reason};
-      this.staleSnapshot = {...this.snapshot, rejectedGeneration: this.pending[domain]};
+      this.staleSnapshot = {...this.snapshot, rejectedGeneration: {
+        inventoryGeneration: this.pending.inventoryGeneration, storageGeneration: this.pending.storageGeneration,
+        revision: this.pending.expectedRevision}};
     }
     this.clear(); this.emit('REJECTED', detail);
   }
