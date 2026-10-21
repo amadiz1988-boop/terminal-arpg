@@ -8,12 +8,13 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {codedErrorBody} from '../ops/ro-stack/password-account-gate.mjs';
+import {WEB_ADMISSION_REASON_TEXT} from '../ops/ro-stack/dashboard/standby-reason-text.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFileSync(join(root, file), 'utf8');
 const app = read('ops/ro-stack/dashboard/app.js'), dashboard = read('ops/ro-stack/dashboard.mjs');
 const cut = (source, start, end) => { const a = source.indexOf(start), b = source.indexOf(end, a); assert.ok(a >= 0 && b > a, `找不到 ${start}`); return source.slice(a, b); };
-const vm = {setTimeout, clearTimeout, AbortController};
+const vm = {setTimeout, clearTimeout, AbortController, WebAdmissionReasonText: WEB_ADMISSION_REASON_TEXT};
 vm.globalThis = vm;
 for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(read(`ops/ro-stack/dashboard/${file}`), vm);
 const worldMap = runInNewContext(`${cut(app, 'const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')};
