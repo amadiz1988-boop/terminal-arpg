@@ -1,3 +1,9 @@
+## 2026-10-21 08:48:14 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #292 @ fef9f8ce4bc5f59526c3876ff6ccf7df6aa18d7f
+
+R10 批（#276 P-ASYNC-1 守門＋8 列流程登記、#292 G6 回世界樹收尾、#295 P-ASYNC-Q 指令受理 1 句寫入＋018 遷移）。審查 Opus 中＋sol 兩份聯集已處置；原廠對照見 PR。
+
+本機 CI（乾淨 worktree：origin/main 7dcc0358 + 鎖定 head 合併結果）：綠，1371 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr292-fef9f8c-20261021-084817
+
 ## 2026-10-21 09:00:30 (UTC+8) G8L-211 DEPLOY START 正式機 Native map＋conf（main b7ef86d5）
 
 部署 ID G8L211-native-b7ef86d-20261021-0900。換 map-server.exe（b7ef86d5：I-68 #93 倉庫單一寫手、#90 補給中下一站、#91 重啟恢復／死亡回程免費、#94 preserveTrip、#95 standbyReason；N1 已在正式機）＋conf/persistent_agent_commands.json（只新增選填欄位 intentVersion、preserveTrip）；char、login 不換（src/char 無變動）。候選＝g211-native-build-b7ef86d/out（SHA256 map bc481dd6…）。依 D12 一般修正不預演；各 PR 審查 PASS、合併前乾淨環境本機 CI 綠。必過：map gate、真 Native 重連、g211-measure 雙向、smoke（重啟恢復、補給中彩虹橋改下一站、待機原因 PHASE 帶碼、倉庫存取 0 隔離）。回退：restart-map .bak＋conf 備份。執行者 model=claude-opus-5-5 effort=medium。
