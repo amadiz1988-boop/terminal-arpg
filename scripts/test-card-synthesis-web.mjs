@@ -195,6 +195,8 @@ await at('inventory delta before rejection is retained; pending-free manual chec
   await h.c.checkInventory(); assert.equal(h.c.inventoryBlocked, true, 'old manual answer remains locked');
   h.setSnapshots([after]); await h.c.checkInventory();
   assert.equal(h.c.inventoryBlocked, false); assert.equal(h.c.snapshot.inventoryGeneration, 8); assert.equal(h.posts.length, 0);
+  h.c.detach(); h.setSnapshots([{...snap, charId: 10, inventoryGeneration: 1}]); await h.c.read();
+  assert.equal(h.c.inventoryBlocked, false, 'another character cannot inherit the rejected character material lock');
 });
 await at('rapid double click sends one command', async () => {
   const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'INVENTORY_FULL'})});
