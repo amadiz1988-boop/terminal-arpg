@@ -70,17 +70,20 @@ function nativeController({ mode = 'PERSISTENT_IDLE', map = HUB, revision = 40 }
 // queueOwnershipCommand, and the real commandResultPush admission read.
 function world({ map = HUB, supply = false, preflight = { allowed: true }, target = { mapId: OLD, source: 'PLAYER_OVERRIDE', updatedAt: 1 } } = {}) {
   let disk = target === null ? null : JSON.stringify(target);
-  let marker = null, revision = 40, holdNext = null;
+  let marker = null, revision = 40, holdNext = null, failNext = null;
   const db = { rows: new Map(), insert: 'ok', select: 'ok' };
   const fs = {
     path: `${account.accountId}/grind-target.json`,
     // the next readFile of the target captures the file now and finishes only when the returned gate opens
     holdNextRead() { const gate = deferred(); holdNext = gate; return gate; },
     current: () => disk === null ? null : JSON.parse(disk),
+    setRaw(raw) { disk = raw; }, // fix5: a damaged file
+    failNextRead(error) { failNext = error; }, // fix5: an I/O error that is not ENOENT
   };
   const readFile = async (path) => {
     assert.ok(String(path).endsWith('grind-target.json'), path);
     const content = disk;
+    if (failNext) { const error = failNext; failNext = null; throw error; }
     if (holdNext) { const gate = holdNext; holdNext = null; await gate.promise; }
     else await null;
     if (content === null) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
@@ -189,11 +192,11 @@ function world({ map = HUB, supply = false, preflight = { allowed: true }, targe
     between('const teleportRequests = createTeleportRequestDedupe();', '\nasync function queuePlayerWorldMapTeleport('),
     topLevel('async function adoptWorldMapFarmTarget('),
     topLevel('async function queuePlayerWorldMapTeleport('),
-    '({ readGrindTarget, ensureDefaultGrindTarget, adoptWorldMapFarmTarget, queueManualRainbowIntent })',
+    '({ readGrindTarget, ensureDefaultGrindTarget, adoptWorldMapFarmTarget, queueManualRainbowIntent, claimManualRefusal })',
   ].join('\n');
   const grindTargetCommitsDecl = source.includes('\nconst grindTargetCommits = ') ? 'const grindTargetCommits = new Map();\n' : '';
   const api = runInNewContext(grindTargetCommitsDecl + code, context);
-  return { api, context, db, fs, cache: context.observationConfigCache,
+  return { api, context, db, fs, marker: () => marker, cache: context.observationConfigCache,
     select: () => api.queueManualRainbowIntent(account, FARM, 'farm', randomUUID()) };
 }
 const outcome = promise => promise.then(value => ({ value }), error => ({ error }));
@@ -360,4 +363,73 @@ test('fix4 提交區有上限：同帳號等待中達 8 筆時新寫入在寫之
   assert.equal(w.fs.current().mapId, 'pay_fild07', '被拒的第 9 筆沒有寫入');
   await restores.at(-1)();
   assert.equal(w.fs.current().mapId, 'pay_fild06');
+});
+
+// ---- fix5（review4-sol R4-M1、R4-m1）---------------------------------------------------------------------------
+// R4-M1：同帳號已有 8 筆預設政策提交在等讀檔時，玩家選圖被提交區上限拒絕（GRIND_TARGET_BUSY）。這是確定未入列：
+// 不得留下 relocation marker，且回應要能讓網頁結案（admission:'refused' 或 pressEnded），不能讓玩家永遠等。
+for (const [name, branch] of Object.entries(branches)) {
+  test(`fix5 R4-M1 ${name}：提交區滿時選圖被拒＝確定未入列，清掉 marker 並結案`, async () => {
+    const w = world({ ...branch, target: null });
+    const gate = w.fs.holdNextRead();
+    const pending = Array.from({ length: 8 }, () => w.api.ensureDefaultGrindTarget(account, null));
+    await turns(3);
+    const selected = await outcome(w.select());
+    gate.resolve();
+    await Promise.all(pending);
+    const error = selected.error;
+    assert.equal(error?.message, 'GRIND_TARGET_BUSY');
+    assert.equal(error?.statusCode, 503);
+    assert.equal(w.db.rows.size, 0, '沒有任何指令列');
+    assert.equal(w.marker(), null, '確定未入列不得留下 relocation marker');
+    assert.equal(error?.manualTravelUnqueued, true, '未入列證據成立');
+    assert.equal(error?.admission, 'refused', '沒有先前旅程、沒送 stop：明確拒絕，網頁照拒絕結案');
+    assert.equal(w.fs.current()?.source, 'DEFAULT_POLICY', '被拒的選擇沒有寫入，等待中的預設政策照常寫');
+  });
+}
+
+test('fix5 R4-M1：取消了先前旅程時，同一個 GRIND_TARGET_BUSY 不能說成拒絕，但要 pressEnded 結案（與 4xx 一致）', () => {
+  const w = world();
+  const busy = () => Object.assign(new HttpError(503, 'GRIND_TARGET_BUSY', 1), { refusedBeforeWrite: true, manualTravelUnqueued: true });
+  const conflict = () => Object.assign(new HttpError(409, 'WORLD_MAP_BUSY'), { manualTravelUnqueued: true });
+  const shape = error => ({ admission: error.admission, pressEnded: error.pressEnded === true });
+  for (const hadPrevious of [false, true])
+    assert.deepEqual(shape(w.api.claimManualRefusal(busy(), hadPrevious)), shape(w.api.claimManualRefusal(conflict(), hadPrevious)),
+      `hadPrevious=${hadPrevious}`);
+  assert.equal(w.api.claimManualRefusal(busy(), true).pressEnded, true);
+  // 一般的 503（沒有「寫入前就被拒」的證據）照舊：不結案、不算拒絕
+  const other = w.api.claimManualRefusal(Object.assign(new HttpError(503, 'SOMETHING_ELSE'), { manualTravelUnqueued: true }), true);
+  assert.deepEqual(shape(other), { admission: undefined, pressEnded: false });
+});
+
+test('fix5 R4-M1：GRIND_TARGET_BUSY 的 503 回應帶 code，網頁有中文白話', () => {
+  const codes = runInNewContext(between('const PLAYER_REFUSAL_CODES = new Set([', '\nfunction playerRefusalCode') + '\n' +
+    topLevel('function playerRefusalCode(') + '\nplayerRefusalCode', { Set, String });
+  assert.deepEqual(codes(new HttpError(503, 'GRIND_TARGET_BUSY', 1), 503), { code: 'GRIND_TARGET_BUSY' });
+  const page = readFileSync(join(stack, 'dashboard/state-delta.js'), 'utf8');
+  assert.match(page, /GRIND_TARGET_BUSY: '[^'A-Za-z]*[一-鿿][^']*'/, 'state-delta.js 要有中文句子');
+});
+
+// R4-m1：grind-target.json 損毀（JSON 解析失敗）時，提交區跟 readGrindTarget 一樣當作沒有設定，預設政策能寫回有效值。
+test('fix5 R4-m1：損毀的 grind-target.json 由預設政策寫回有效的 DEFAULT_POLICY', async () => {
+  const w = world({ target: null });
+  w.fs.setRaw('{"mapId":');
+  const existing = await w.api.readGrindTarget(account);
+  assert.equal(existing, null);
+  const policy = await w.api.ensureDefaultGrindTarget(account, existing);
+  assert.deepEqual([policy?.mapId, policy?.source], [POLICY, 'DEFAULT_POLICY']);
+  assert.deepEqual([w.fs.current().mapId, w.fs.current().source], [POLICY, 'DEFAULT_POLICY'], '檔案被寫回有效值');
+  assert.equal((await w.api.readGrindTarget(account)).mapId, POLICY);
+});
+
+test('fix5 R4-m1：損毀檔上玩家選圖照常提交；其他讀檔錯誤（非 ENOENT、非解析失敗）照舊拋出、不寫入', async () => {
+  const w = world({ target: null });
+  w.fs.setRaw('not json');
+  const first = await outcome(w.api.adoptWorldMapFarmTarget(account, nativeController(), FARM, farmRow));
+  assert.equal(first.error?.message, undefined, '損毀檔不得讓玩家選圖失敗');
+  assert.deepEqual([w.fs.current().mapId, w.fs.current().source], [FARM, 'PLAYER_OVERRIDE']);
+  w.fs.failNextRead(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }));
+  const failed = await outcome(w.api.adoptWorldMapFarmTarget(account, nativeController(), 'pay_fild01', farmRow));
+  assert.equal(failed.error?.code, 'EACCES');
+  assert.equal(w.fs.current().mapId, FARM, 'I/O 錯誤時不寫入');
 });
