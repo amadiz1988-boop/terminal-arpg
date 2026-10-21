@@ -262,6 +262,97 @@ test('fix2 R2 stale rows cannot leak into another character after an unavailable
   } finally { h.c.detach(); }
 });
 
+function versionedSnapshot(inventoryGeneration, storageGeneration, {available = true, amount = 8, capacity = 700} = {}) {
+  const view = snapshot();
+  Object.assign(view, {inventoryGeneration, storageGeneration, available, capacity});
+  view.inventory.forEach(row => { row.inventoryGeneration = inventoryGeneration; row.amount = amount; });
+  view.storage.forEach(row => { row.amount = amount + 1; });
+  return view;
+}
+function assertMountedSnapshot(ui, view, disabled = true) {
+  const rows = transfers(ui);
+  assert.equal(rows.length, view.inventory.length + view.storage.length);
+  assert.ok(rows.every(row => row.disabled === disabled));
+  for (const row of rows) {
+    const inventory = row.dataset.operation === 'DEPOSIT';
+    const expected = (inventory ? view.inventory : view.storage).find(item =>
+      String(item[inventory ? 'inventoryIndex' : 'storageIndex']) === row.dataset.index);
+    assert.equal(row.children.find(child => child.tag === 'b').textContent, String(expected.amount));
+  }
+  assert.match(mountedText(ui.scene), new RegExp(`數量 ${view.usedSlots} / ${view.capacity}`));
+}
+for (const operation of ['DEPOSIT', 'WITHDRAW']) {
+  for (const changed of ['inventory', 'storage', 'revision', 'identity']) {
+    test(`fix3 R1 real validateKafraSelection HTTP refusal / ${operation} / ${changed} keeps mounted rows read-only`, async () => {
+      const h = harness(), ui = surface(h.c), server = structuredClone(h.before);
+      if (changed === 'inventory') { server.inventoryGeneration++; server.inventory.forEach(row => { row.inventoryGeneration++; }); }
+      if (changed === 'storage') server.storageGeneration++;
+      if (changed === 'revision') server.revision++;
+      if (changed === 'identity') { server.inventory[1].itemIdentity.refine++; server.storage[1].itemIdentity.refine++; }
+      let validations = 0;
+      h.c.request = async (path, options) => {
+        h.calls.push([path, options?.method || 'GET']);
+        if (options?.method !== 'POST') return server;
+        try { validations++; validateKafraSelection(server, JSON.parse(options.body)); }
+        catch { throw Object.assign(Error('KAFRA_SELECTION_STALE'), {
+          status: 409, code: 'KAFRA_SELECTION_STALE', data: {admission: 'refused', code: 'KAFRA_SELECTION_STALE'}}); }
+        throw Error('fixture must reject through the production validator');
+      };
+      try {
+        const row = (operation === 'DEPOSIT' ? h.before.inventory : h.before.storage)[1];
+        await h.c.submit(row, operation);
+        assert.equal(validations, 1); assert.equal(h.c.state, 'REJECTED');
+        assert.equal(h.c.pending, null); assert.equal(h.c.busy, false); assert.equal(h.store.size, 0);
+        assertMountedSnapshot(ui, h.before); assertNeedsCheck(ui);
+        assert.doesNotMatch(mountedText(ui.scene), /KAFRA_SELECTION_STALE/);
+        assert.equal(await h.c.submit(row, operation), false);
+        assert.deepEqual(h.calls, [['/api/ro/agents/7/ownership/commands', 'POST']], 'refusal never GETs or resends');
+        // Identity-only mismatch has no newer version: it must remain locked.
+        manualCheck(ui).handlers.click(); await flush();
+        assertMountedSnapshot(ui, server, changed === 'identity');
+        assert.equal(Boolean(h.c.staleSnapshot), changed === 'identity');
+        assert.deepEqual(h.calls.map(([, method]) => method), ['POST', 'GET']);
+      } finally { h.c.detach(); }
+    });
+  }
+}
+for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION', 'KAFRA_SELECTION_STALE']) {
+  test(`fix3 R2 ${reason}: latest mounted rows and both watermarks survive unsuccessful later checks`, async () => {
+    const h = harness(), ui = surface(h.c);
+    const latest = versionedSnapshot(12, 32, {available: false});
+    async function check(view) {
+      const count = h.calls.length;
+      h.c.request = async (path, options) => {
+        h.calls.push([path, options?.method || 'GET']);
+        if (view instanceof Error) throw view;
+        return structuredClone(view);
+      };
+      assertNeedsCheck(ui).handlers.click(); await flush();
+      assert.equal(h.c.busy, false); assert.equal(h.c.pending, null);
+      assert.deepEqual(h.calls.slice(count), [['/api/kafra', 'GET']], 'one read per manual action');
+    }
+    try {
+      const submitted = h.c.submit(h.before.inventory[1], 'DEPOSIT'); await flush(); await h.push('REJECTED', reason); await submitted;
+      await check(latest); assertMountedSnapshot(ui, latest); assertNeedsCheck(ui);
+      for (const response of [
+        {accountId: 8, charId: 7, consistent: false, available: false}, Error('讀取失敗，請手動核對'),
+        versionedSnapshot(11, 33), versionedSnapshot(13, 31),
+        versionedSnapshot(11, 33, {available: false}), versionedSnapshot(13, 31, {available: false}),
+      ]) {
+        await check(response);
+        assertMountedSnapshot(ui, latest); assertNeedsCheck(ui);
+        assert.equal(h.c.snapshot.inventoryGeneration, 12); assert.equal(h.c.snapshot.storageGeneration, 32);
+        assert.equal(await h.c.submit(h.c.snapshot.inventory[1], 'DEPOSIT'), false);
+      }
+      // The latest versions may restore authority without advancing again: only the original intent was rejected.
+      await check({...latest, available: true});
+      assertMountedSnapshot(ui, latest, false); assert.equal(h.c.staleSnapshot, null);
+      validateKafraSelection({...latest, available: true}, kafraCommandPayload(h.c.snapshot, h.c.snapshot.inventory[1], 'DEPOSIT', 1, commandId));
+      assert.equal(h.calls.filter(([, method]) => method === 'POST').length, 1);
+    } finally { h.c.detach(); }
+  });
+}
+
 test('m2 no snapshot: no endless loading or fake empty inventory; 核對 is one manual GET, never POST', async () => {
   for (const missing of [null, {consistent: false, available: false, reason: 'KAFRA_READBACK_STALE'}]) {
     const h = harness(); h.c.snapshot = missing; h.c.state = 'REJECTED'; h.c.detail = 'STORAGE_SCRIPT_NOT_READY';
