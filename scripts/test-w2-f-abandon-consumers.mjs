@@ -35,6 +35,23 @@ for (const [Controller, action] of [[KafraController, 'service_storage_deposit']
     controller.detach();
   });
 }
+for (const [Controller, action] of [[KafraController, 'service_storage_deposit'], [MerchantController, 'service_shop_buy'],
+  [RefineController, 'service_refine_item'], [CardSynthesisController, 'service_card_synthesis']]) {
+  test(`I-54 ${Controller.name}: a malformed transport tombstone cannot fall through as a Native rejection`, async () => {
+    for (const changes of [{action}, {commandId: 'other'}, {charId: 8}, {reasonCode: 'other'}, {status: 'REJECTED'}]) {
+      let reads = 0, ended = 0;
+      const controller = new Controller({storage: storage(), results: null, request: async () => {reads++; assert.fail('a non-exact tombstone must not read world state');}});
+      const intent = {commandId: id, charId: 7, accountId: 3, action, operation: 'BUY', expectedRevision: 9};
+      controller.pending = intent;
+      if (Controller === KafraController) await controller.decide({...terminal, ...changes}, intent, controller.generation, () => true, () => ended++);
+      else await controller.checkResult({...terminal, ...changes}, controller.waitAbort.signal, () => ended++);
+      assert.equal(controller.pending, intent, 'a non-exact tombstone must retain the original intent: ' + JSON.stringify(changes));
+      assert.equal(ended, 0, 'a non-exact tombstone must not cancel the transport');
+      assert.equal(reads, 0);
+      controller.detach();
+    }
+  });
+}
 test('I-54 gacha: only exact owned tombstone releases an uncertain pending intent, without weakening Native receipts', () => {
   const store = storage(), key = 'ghost-island.gacha.pending.v1';
   store.setItem(key, JSON.stringify({charId: 7, operation: 'draw', uncertain: true, body: {commandId: id, expectedRevision: 9, machineId: 'card'}}));
