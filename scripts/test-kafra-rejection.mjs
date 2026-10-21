@@ -221,6 +221,34 @@ for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'])
   });
 }
 
+for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION']) {
+  test(`fix2 R2 resumed old intent ${reason} does not mark the newer snapshot generation obsolete`, async () => {
+    const h = harness();
+    const intent = kafraCommandPayload(h.before, h.before.inventory[1], 'DEPOSIT', 1, commandId);
+    h.store.set('kafra-pending-7', JSON.stringify(intent));
+    const fresh = structuredClone(h.before);
+    if (reason === 'STALE_INVENTORY_GENERATION') { fresh.inventoryGeneration++; fresh.inventory.forEach(r => { r.inventoryGeneration = fresh.inventoryGeneration; }); }
+    else fresh.storageGeneration++;
+    h.c.request = async (path, options) => {
+      h.calls.push([path, options?.method || 'GET']);
+      if (path === '/api/kafra') return fresh;
+      return {command: {commandId, charId: 7, action: intent.action, status: 'REJECTED', reasonCode: reason}};
+    };
+    const ui = surface(h.c);
+    try {
+      await h.c.open();
+      assert.equal(h.c.pending, null); assert.equal(h.c.busy, false);
+      assert.equal(transfers(ui).length, 4); assert.ok(transfers(ui).every(e => e.disabled));
+      assertNeedsCheck(ui).handlers.click(); await flush();
+      assert.equal(h.c.staleSnapshot, null, 'manual snapshot newer than the rejected intent restores authority');
+      assert.equal(h.c.state, 'READY'); assert.equal(h.c.snapshot, fresh);
+      assert.equal(transfers(ui).length, 4); assert.ok(transfers(ui).every(e => !e.disabled));
+      assert.deepEqual(h.calls.map(([, method]) => method), ['GET', 'GET', 'GET']);
+      assert.equal(h.calls.filter(([path]) => path === '/api/kafra').length, 2);
+    } finally { h.c.detach(); }
+  });
+}
+
 test('fix2 R2 stale rows cannot leak into another character after an unavailable manual snapshot', async () => {
   const h = harness(), ui = surface(h.c);
   try {
