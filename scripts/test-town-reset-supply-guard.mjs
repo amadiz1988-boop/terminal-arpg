@@ -212,7 +212,7 @@ function appHarness(state) {
     waitForWorldMapAuthority: async () => ({ player: { currentMap: TOWN }, towns: [] }), refresh: async () => {},
     api: async (url, init) => { calls.push([url, JSON.parse(init.body)]); return { command: { commandId: 'c', status: 'QUEUED' } }; },
     characterResetBusy: false, characterResetPending: null, characterResetDialogResolve: null, characterResetCharId: 2,
-    characterResetPendingCommandId: null, resetRemainingSeconds: () => 0, confirmCharacterReset: async () => true,
+    characterResetPendingCommandId: null, characterResetReadSerial: 0, resetRemainingSeconds: () => 0, confirmCharacterReset: async () => true,
     renderCharacterResetState() {}, applyCharacterResetInfo() {}, StateDelta: { commands: { wait: () => new Promise(() => {}) } },
     // W2 command lifecycle around the reset press (main): the press is observed by the page-wide command scope; here it ends at once.
     itemCommandObservers: new Map(), appCommandScope: () => ({ isCurrent: () => true, signal: undefined }),

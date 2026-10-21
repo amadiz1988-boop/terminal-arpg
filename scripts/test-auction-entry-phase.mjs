@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 
 const root = process.env.AUCTION_ENTRY_TEST_ROOT || fileURLToPath(new URL('../ops/ro-stack',import.meta.url));
 const fallback = process.env.AUCTION_ENTRY_TEST_FALLBACK || root;
@@ -44,9 +45,9 @@ test('fixture shape unchanged',()=>{assert.equal(fixture().controller.liveStatus
 
 async function live(raw, pending=null) {
  const client={raw,pending,refresh:async()=>{}};
- const context={createAuctionClient:()=>client,auctionProjection:value=>value,
+ const context={...http,createAuctionClient:()=>client,auctionProjection:value=>value,
  CommandTracking:globalThis.CommandTracking,connectServicePush:()=>({stop(){}}),
- localStorage:{getItem:()=>null},fetch:async()=>({ok:false}),location:{assign(){}},window:new EventTarget(),
+ localStorage:{getItem:()=>null},fetch:async()=>({ok:false,json:async()=>({})}),location:{assign(){}},window:new EventTarget(),
  document:{createElement:()=>({}),body:{append(){}},querySelector(){throw Error('unexpected error branch');}},setTimeout,clearTimeout};
  await vm.runInNewContext('(async()=>{'+bootstrap.replace(/^\uFEFF?import [^\r\n]*\r?\n/gm,'')+'})()',context);
  return context.window.AUCTION_LIVE;

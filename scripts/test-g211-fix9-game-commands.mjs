@@ -40,7 +40,7 @@ function harness(){
  function characterCommandMeta(){return {commandId:crypto.randomUUID()};}
  ${fn('awaitPushed')} const pushedStateWaiters=new Set();
  async ${fn('act')} this.act=act;
- let characterResetBusy=false,characterResetPending=null,characterResetDialogResolve=null,characterResetPendingCommandId=null,characterResetCharId=7;
+ let characterResetBusy=false,characterResetPending=null,characterResetDialogResolve=null,characterResetPendingCommandId=null,characterResetCharId=7,characterResetReadSerial=0;
  ${fn('settleResetCommand')} ${fn('supplyTravelRefused')} async ${fn('submitCharacterReset')} this.reset=submitCharacterReset; // supplyTravelRefused: the real P-ASYNC-1 補給中 check (no guard script loaded here = not supplying)
  ${fn('skillRefusalText')}
  ${fn('settleStatIntent')} async ${fn('sendStatIntent')} ${fn('isStatCommandRejection')} async ${fn('processStatCommandQueue')}
@@ -136,11 +136,11 @@ test('service parent ownership invalidates full catch after writer replacement, 
  const session=new ServiceEntrySession({storage:store,newId:()=>id,update:(...event)=>events.push(event),request:(path,options)=>{requests.push([path,options]);if(path.endsWith('/ownership'))return Promise.resolve({ownership:{charId:7,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:4,agentMode:'PERSISTENT_IDLE'}});return new Promise((_,reject)=>rejectPost=reject);}});
  try {void session.enter('KAFRA',7,async()=> 'ended');await flush();const count=events.length;globalThis.stateWriter={token:()=> 'new'};rejectPost(Error('late network'));await flush();assert.equal(events.length,count,'old writer catch cannot emit CHECKING/ERROR');assert.equal(requests.length,2);assert.equal(store.rows.size,1);}finally{session.detach();globalThis.stateWriter=previous;}
 });
-test('all current game command POST opt in; non-command defaults remain unchanged',()=>{
+test('all current game command POST opt in; non-command requests keep a bounded deadline',()=>{
  for(const path of ['item-action','status-point','skill-point','character-reset','automation','grind-target','world-map-teleport']){
   const calls=[...app.matchAll(new RegExp(`api\\('/api/${path}', \\{([\\s\\S]*?)\\n\\s*\\}\\)`,'g'))];assert.ok(calls.length,path);
   for(const call of calls)assert.match(call[1],/command:\s*true/,path);
  }
  assert.match(between('const api = async','\nconst characterBaseStatKeys'),/requestCommandResponseJson|CommandTracking\.post/);
- assert.match(between('const api = async','\nconst characterBaseStatKeys'),/timeoutMs = requestOptions\.timeoutMs \?\? 0/);
+ assert.match(between('const api = async','\nconst characterBaseStatKeys'),/timeoutMs = requestOptions\.timeoutMs \?\? 12000/);
 });
