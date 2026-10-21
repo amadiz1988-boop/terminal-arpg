@@ -18,6 +18,7 @@ const example = (body, { code = 'invalid_command_id' } = {}) => {
 const SERVICE = { npcName: 'Tool Dealer', targetMap: 'g8l_hub' };
 const AUCTION = { listingId: 4, listingVersion: 2, expectedTotal: 20 };
 export const COMMAND_EXAMPLES = Object.freeze({
+  'command.abandon': Object.freeze({...example({action: 'abandon'}), push: Object.freeze({confirmed: Object.freeze({})})}),
   'item.use': example({ action: 'use', inventoryIndex: 2, itemId: 501, inventoryGeneration: 9 }),
   'item.equip': example({ action: 'equip', inventoryIndex: 3, itemId: 1201, inventoryGeneration: 9 }),
   'item.unequip': example({ action: 'unequip', inventoryIndex: 3, itemId: 1201, inventoryGeneration: 9 }),

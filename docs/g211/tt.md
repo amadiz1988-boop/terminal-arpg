@@ -111,6 +111,7 @@ G8L-211 PK-TT 的 Web 部分（TT-W）。設計出處：`g211-tt-plan/PLAN.md`�
 | `A3_KIND:` | 列的 reasons 有碼不在釘選的 reason-codes.json |
 | `A3_NOREASONS:` | `reasons:'auto'` 需要釘選的 `command-actions.json`（TT-N）才能展開 |
 | `A3_FETCH:` | 推送處理中發了 fetch |
+| `A3_WORLD_READ:` | Web 未送達終態推送途中讀取世界資料；只能沿既有 command producer 推送同 ID 的持久終態 |
 | `A4_REFRESH:` | 結果之後 5 個虛擬秒內有 API 讀取（`/api/state`、服務讀取、`/ownership/commands/:id`…），或同一端點被讀兩次（page fixture 的 `IDLE_REPEAT_READ`） |
 | `A4_RESULT:` | 頁面沒有收下推來的結果（之後的 0 次讀取不能當證據） |
 | `A3E_202:` | 過場在 202 時就開始了 |

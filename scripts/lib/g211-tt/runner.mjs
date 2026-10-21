@@ -4,6 +4,7 @@
 // dirty-cell table run as production code; the only fakes are Native (it answers from a script and decides nothing) and the
 // database (memory-db.mjs, never looser than SQL). G211_TT_MUTANT weakens one rule in memory (mutant.mjs).
 import { PaNotifyRelay } from '../../../ops/ro-stack/pa-notify-relay.mjs';
+import { createCommandResultPush } from '../../../ops/ro-stack/command-result-push.mjs';
 import { FakeTransport, full as fullFrame, delta as deltaFrame } from '../../g211-notify-fixtures.mjs';
 import { createMemoryDb } from './memory-db.mjs';
 import { createRealPage, CID } from './page.mjs';
@@ -20,7 +21,8 @@ const stable = value => Array.isArray(value) ? value.map(stable)
   : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
 const same = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 const base = cell => String(cell).split(':')[0];
-export const concretePath = path => path.replace(':id', '1');
+export const concretePath = (path, charId = 1) => path.replace(':id', String(charId));
+const abandonControl = row => row.id === 'command.abandon' && row.protocol === 'abandon' && row.kind === 'web' && row.native === null;
 const bytesOf = value => Buffer.byteLength(JSON.stringify(value));
 
 // ---------- environment ----------
@@ -68,7 +70,7 @@ export async function checkA1(row, ex, entryFactory) {
     const db = createMemoryDb(), native = createFakeNative();
     const entry = entryFactory({ db, native });
     const label = `${row.id} invalid#${index}`;
-    const result = await settle(entry.submit({ account: ACCOUNT, method: row.method, path: concretePath(row.path), body: invalid.body }));
+    const result = await settle(entry.submit({ account: ACCOUNT, method: row.method, path: concretePath(row.path, CID), body: invalid.body }));
     if (!result.done) { failures.push(`A1_RESULT:${label} the entry did not answer`); continue; }
     if (result.error) { failures.push(`A1_RESULT:${label} threw ${result.error?.message}`); continue; }
     const reply = result.value;
@@ -86,7 +88,7 @@ export async function checkA2(row, ex, entryFactory) {
     const db = createMemoryDb(), native = createFakeNative();
     const entry = entryFactory({ db, native });
     const label = `${row.id} valid#${index}`;
-    const first = await settle(entry.submit({ account: ACCOUNT, method: row.method, path: concretePath(row.path), body }));
+    const first = await settle(entry.submit({ account: ACCOUNT, method: row.method, path: concretePath(row.path, CID), body }));
     if (!mutant('M4') && native.waits.length) failures.push(`A2_NATIVE_WAIT:${label} waited for Native (${native.waits.length}x)`);
     else if (!first.done) { failures.push(`A2_NATIVE_WAIT:${label} the entry had not answered after the microtasks drained`); continue; }
     if (first.error || !first.value) { failures.push(`A2_STATUS:${label} threw ${first.error?.message}`); continue; }
@@ -97,10 +99,17 @@ export async function checkA2(row, ex, entryFactory) {
     if (!mutant('M3') && db.worldReads().length) failures.push(`A2_WORLD_READ:${label} reads=${db.worldReads().map(entry => entry.table).join(',')}`);
     if (row.kind === 'native') {
       if (!mutant('M5') && !nativeActionsOf(row).includes(writes[0]?.action)) failures.push(`A2_ACTION:${label} wrote action=${writes[0]?.action} expected=${row.native}`);
+    } else if (abandonControl(row)) {
+      // Only the registered delivery control may write an already-terminal tombstone, never a queued game action.
+      const write = writes[0];
+      const terminalInsert = /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,reason_code,requested_at,confirmed_at\) VALUES \('[0-9a-f-]+',\d+,'abandon','\{\}','[0-9a-f]{64}',0,'ABANDONED','COMMAND_NOT_DELIVERED',CURRENT_TIMESTAMP\(3\),CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/;
+      if (write?.action !== 'abandon' || !terminalInsert.test(write?.text ?? '') || db.reads().length ||
+          reply.data?.status !== 'ABANDONED' || reply.data?.reasonCode !== 'COMMAND_NOT_DELIVERED')
+        failures.push(`A2_ACTION:${label} delivery control did not write/return exactly one terminal tombstone`);
     } else if (writes.some(entry => entry.table === 'persistent_agent_command')) failures.push(`A2_ACTION:${label} a web row wrote a Native command`);
     // A2b: the same commandId again. Nothing more is written and the same receipt comes back.
     const afterFirst = db.log.length;
-    const second = await settle(entry.submit({ account: ACCOUNT, method: row.method, path: concretePath(row.path), body, resend: true }));
+    const second = await settle(entry.submit({ account: ACCOUNT, method: row.method, path: concretePath(row.path, CID), body, resend: true }));
     if (!second.done || second.error) { failures.push(`A2B_REPLY:${label} the resend did not answer`); continue; }
     const extra = db.log.slice(afterFirst);
     if (!mutant('M21') && extra.some(entry => entry.kind === 'write')) failures.push(`A2B_REWRITE:${label} writes on resend=${extra.filter(entry => entry.kind === 'write').length}`);
@@ -111,7 +120,7 @@ export async function checkA2(row, ex, entryFactory) {
 
 // ---------- A3 / A4: pushed results ----------
 const commandFrame = (row, id, status, reasonCode = null, receipt = null, stage = undefined) =>
-  ({ v: 1, t: 'command', cid: CID, epoch: 'e1', command: { commandId: id, charId: CID, action: nativeActionsOf(row)[0] ?? 'web', status, reasonCode, receipt, ...(stage ? { stage } : {}) } });
+  ({ v: 1, t: 'command', cid: CID, epoch: 'e1', command: { commandId: id, charId: CID, action: abandonControl(row) ? 'abandon' : nativeActionsOf(row)[0] ?? 'web', status, reasonCode, receipt, ...(stage ? { stage } : {}) } });
 const withoutType = event => { const { type: _type, ...rest } = event; return rest; };
 
 function expandReasons(row, env) {
@@ -124,21 +133,30 @@ async function runScenarios(row, ex, env, page, counter) {
   const failures = [];
   const next = () => uid(++counter.n);
   const { relay: _relay, transport, events } = env.makeRelay();
+  // Non-delivery is committed by Web, not emitted by Native. Exercise its real existing command-frame producer.
+  const webPush = abandonControl(row) ? createCommandResultPush({
+    sql: () => {throw Error('A3_WORLD_READ:delivery push read the database');}, clock: () => 1,
+    broker: {relay: {mirror: () => ({epoch: 'e1'})}, publish: event => events.push(event)},
+  }) : null;
   const relayed = frame => {
     const before = events.length;
-    transport.emit(frame);
+    if (webPush) webPush.publishAbandoned(frame.command);
+    else transport.emit(frame);
     return events.slice(before).find(event => event.type === 'command');
   };
   // A3a success: the relay forwards the frame as received; the bus finishes the command; only the row's cells turn dirty.
   const confirmed = ex.push?.confirmed ?? {};
   const id = next();
-  const frame = commandFrame(row, id, 'CONFIRMED', null, confirmed.receipt ?? null);
+  const control = abandonControl(row), resultStatus = control ? 'ABANDONED' : 'CONFIRMED', resultOutcome = control ? 'REJECTED' : 'CONFIRMED';
+  const frame = commandFrame(row, id, resultStatus, control ? 'COMMAND_NOT_DELIVERED' : null, confirmed.receipt ?? null);
   const event = relayed(frame);
   if (!event) failures.push(`A3_RELAY_BYTES:${row.id} the relay dropped a valid command frame`);
   else {
-    if (!mutant('M6') && !same(withoutType(event), frame)) failures.push(`A3_RELAY_BYTES:${row.id} relayed=${bytesOf(withoutType(event))}B sent=${bytesOf(frame)}B`);
+    const expectedFrame = control ? {...frame, ts: 1, mt: 1} : frame;
+    if (!mutant('M6') && !same(withoutType(event), expectedFrame)) failures.push(`A3_RELAY_BYTES:${row.id} relayed=${bytesOf(withoutType(event))}B sent=${bytesOf(expectedFrame)}B`);
     const delivered = page.deliver(event.command);
-    if (!delivered.accepted || page.outcome(event.command) !== 'CONFIRMED') failures.push(`A3_RESULT:${row.id} the page did not finish the command (outcome=${page.outcome(event.command)})`);
+    if (!delivered.accepted || page.outcome(event.command) !== resultOutcome) failures.push(`A3_RESULT:${row.id} the page did not finish the command (outcome=${page.outcome(event.command)})`);
+    if (control && page.text(event.command) !== '沒有送達，請再試一次') failures.push(`A3_TEXT:${row.id} missing non-delivery sentence`);
     const applied = page.applyDelta(confirmed.f ?? {}, { target: confirmed.target ?? {}, command: event.command });
     if (applied.dirty === 'all') failures.push(`A3_EXTRA_CELL:${row.id} dirty=all`);
     else {
@@ -193,14 +211,15 @@ export async function checkA3(row, ex, env) {
 // 5 virtual seconds. Any API read after the first result is A4_REFRESH (GET /api/state, service reads, /ownership/commands/:id...), and
 // so is the fixture's own IDLE_REPEAT_READ verdict (the same endpoint read twice). Not seeing the result at all is A4_RESULT.
 export async function checkA4(row, ex, env) {
-  const view = (n, status, reasonCode = null, receipt = null) => ({ commandId: uid(n), charId: CID, action: nativeActionsOf(row)[0] ?? 'web', status, reasonCode, receipt });
-  const views = [view(900, 'CONFIRMED', null, ex.push?.confirmed?.receipt ?? null)];
+  const view = (n, status, reasonCode = null, receipt = null) => ({ commandId: uid(n), charId: CID, action: abandonControl(row) ? 'abandon' : nativeActionsOf(row)[0] ?? 'web', status, reasonCode, receipt });
+  const views = [abandonControl(row) ? view(900, 'ABANDONED', 'COMMAND_NOT_DELIVERED')
+    : view(900, 'CONFIRMED', null, ex.push?.confirmed?.receipt ?? null)];
   let reasons = [];
   try { reasons = row.kind === 'web' ? [] : expandReasons(row, env); } catch { /* A3 reports A3_NOREASONS; A4 still checks the success result */ }
   const refusal = reasons.find(code => env.kindOf(code) === 'REJECT'), unknown = reasons.find(code => env.kindOf(code) === 'UNCERTAIN');
   if (refusal) views.push(view(901, 'REJECTED', refusal));
   if (unknown) views.push(view(902, 'ACCEPTED', unknown));
-  const result = await env.commandPage({ path: concretePath(row.path), body: ex.valid[0], views });
+  const result = await env.commandPage({ path: concretePath(row.path, CID), body: ex.valid[0], views });
   const failures = [];
   if (!mutant('M36') && !result.resultSeen) failures.push(`A4_RESULT:${row.id} the page did not take the pushed result(s): nothing after it can be trusted`);
   if (!mutant('M11') && result.afterResult.length) failures.push(`A4_REFRESH:${row.id} read after the result: ${result.afterResult.map(call => `${call.method} ${call.path}`).join(', ')}`);
