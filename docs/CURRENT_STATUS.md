@@ -1,3 +1,21 @@
+## 2026-10-22 G8L-211 卡普拉拒絕畫面 fix4 候選
+
+依中控裁定，拒絕後手動核對取得同角色、consistent 且 available、未低於最新顯示 watermark 的權威快照，即解除唯讀；同 revision／兩世代也可恢復，不要求做無關操作推進版本。409 KAFRA_SELECTION_STALE 可能是暫時讀取失敗，不能當成「版本必須前進」的證明。核對失敗、不 consistent、不可用或任一版本回退時仍保留最新可信唯讀列，不退回舊快照。伺服器選取驗證與 commandId 冪等不變；沒有新增自動 GET、輪詢、重送、計時器或通訊流程。
+
+先行紅測試 `e23e14b0a`：45 項／12 FAIL（包括完整真准入函式的兩種暫時故障×存領）。後續驗證與交付見 `E:/codex-task-data/g211-kafra-ui-minor/fix4/REPORT.md`；本輪限 source／隔離合成 transport，不代表正式玩家 E2E 或 Native 驗收。
+
+## 2026-10-22 G8L-211 卡普拉拒絕畫面 fix2 候選
+
+R1 改依可顯示快照與實際單次讀取判斷畫面；核對回 inconsistent 或中文讀取失敗後保留待核對提示與手動入口，不再假 loading／假空背包。R2 過期背包／倉庫世代拒絕後，保留兩側列與數量但停止交易；HTTP 准入與結果推送一致。手動核對失敗或仍是被拒世代不解鎖，可用且跨過過期世代的新快照才恢復；唯讀快照不跨角色沿用。無新增自動 GET／POST、重試、計時器或通訊管線。
+
+先行紅測試 `eaffe6f08`（18 項／10 FAIL），另補角色邊界紅測試 `45a601c1a`、恢復舊交易誤鎖新快照紅測試 `95dc315d9`（2 FAIL）。合併主線統一 ReasonText 後，拒絕門檻取自原 intent 而非顯示快照；改後定向含單表 176/176、相鄰舊 Web 選定 10/10 PASS，變異 14 killed／0 survived。隔離 headless Edge 真實掛載 DOM（1440／390 寬）對原基準回播 16 FAIL，候選 16 PASS。完整 localci、分支交付與界線以 `E:/codex-task-data/g211-kafra-ui-minor/fix2/REPORT.md` 為準；僅 source／合成 transport 呈現證據，未碰正式機、DB 或 Native，不宣稱正式玩家 E2E。
+
+## 2026-10-22 G8L-211 卡普拉拒絕畫面小修候選
+
+倉庫拒絕原因統一安全中文查表（共用 service-entry-messages，未知碼使用中文 fallback）。REJECTED 在任何 projection readback 前結案，清 pending、解除 busy 並保留手上權威快照；沒有 consistent 快照時顯示中文拒絕與「核對」，沿用既有手動單次讀取，不新增輪詢、自動重送或其他結果管線。CONFIRMED／UNCERTAIN／UNKNOWN_CLOSED 的既有讀回語意不變。
+
+先行紅測試 commit `3607c667e`（13 項，9 FAIL）；修正後定向與相鄰 64/64 PASS，變異 8 killed／0 survived。完整 localci 與隔離瀏覽器證據以 `E:/codex-task-data/g211-kafra-ui-minor/REPORT.md` 為準。本輪僅 Web source/component 候選；未碰正式機、DB 或 Native runtime，不代表正式玩家流程／Native 延遲驗收通過。
+
 ## 2026-10-21 G8L-211 卡片合成 review3 窄修候選
 
 preflight 的單次完整權威讀取返回後，建立 pending 前再次檢查當前材料鎖與原選擇是否仍有效；GET 在途收到 compact 推送而失效時不 POST、不保存 pending、不自動重讀／重送，僅保留手動核對。一般材料核對結案後清掉過期提示，真正終態拒絕與結果文字仍保留。
