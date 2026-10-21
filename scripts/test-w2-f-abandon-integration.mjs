@@ -165,6 +165,28 @@ test('I-54 eligibility is owner/character scoped, invalid after cancellation or 
   }
 });
 
+test('I-54 log compatibility cannot mint a delivery control from a different registered request', async () => {
+  const gate = createCommandGate({mode: 'log'});
+  await gate.dispatch({method: 'POST', path, body: {action: 'service_shop_buy'}}, () => {
+    assert.throws(() => commandWriteGrant('abandon'), {message: 'COMMAND_WRITE_UNGRANTED'});
+  });
+  await gate.dispatch({method: 'GET', path, body}, () => {
+    assert.throws(() => commandWriteGrant('abandon'), {message: 'COMMAND_WRITE_UNGRANTED'});
+  });
+});
+
+test('I-54 lost control reply never resends abandon on subsequent real reconnects', async () => {
+  const {c, exhaust} = browser(); let controls = 0;
+  const bus = {pending: () => [id], charOf: () => 7, deliver() {throw Error('unknown response must not settle');}};
+  const replay = c.StateDelta.createCommandReplay({bus, charId: () => 7,
+    read: async () => {throw Object.assign(Error('not found'), {status: 404});},
+    abandon: async () => {controls++; throw Error('lost control acknowledgement');}});
+  await assert.rejects(exhaust(), {acceptanceExhausted: true});
+  for (let i = 0; i < 4; i++) {replay.opened(); replay.full({epoch: 'a'}); await flush();}
+  assert.equal(controls, 1);
+  replay.closed(); c.CommandTracking.cancelAll();
+});
+
 test('I-54 complete HTTP errors never create an abandon eligibility', async () => {
   const {c} = browser(); let attempts = 0;
   await assert.rejects(c.CommandTracking.post(async () => {attempts++; throw Object.assign(Error('HTTP'), {status: 503});},
