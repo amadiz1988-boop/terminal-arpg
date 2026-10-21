@@ -68,6 +68,19 @@ test('a reset tombstone cannot settle after the selected character changes', () 
   assert.equal(f.context.characterResetPendingCommandId, row.commandId);
   assert.equal(f.context.characterResetPending, 'stat');
 });
+for (const change of [{action: 'chat'}, {reasonCode: 'OTHER'}])
+  test(`chat retains its pending row for mismatched tombstone ${Object.keys(change)[0]}`, async () => {
+    const failures = [], pending = {}, f = fixture({lastState: {character: {charId: 7}},
+      pendingChatRows: new Map([[row.commandId, pending]]),
+      appCommandScope: () => ({isCurrent: () => true}),
+      loadSocialOnce() {assert.fail('a mismatched tombstone must not refresh chat');}});
+    f.run('async function trackChatCommand(', '\n// G8L-112: Opus first.');
+    f.context.StateDelta.commands.deliver({command: {...row, ...change}});
+    f.context.failPending = value => failures.push(value);
+    await vm.runInContext("trackChatCommand('original-id', failPending)", f.context);
+    assert.deepEqual(failures, [], 'a non-exact ABANDONED row is not an authoritative chat refusal');
+    assert.equal(f.context.pendingChatRows.get(row.commandId), pending);
+  });
 test('chat non-delivery follows the real bus and classifier and returns the non-delivery sentence', async () => {
   const failures = [], pending = {}, f = fixture({lastState: {character: {charId: 7}},
     pendingChatRows: new Map([[row.commandId, pending]]),
