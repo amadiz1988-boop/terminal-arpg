@@ -315,7 +315,9 @@ await at('loading window mounts before fresh GET and starts reels only after con
   const globals = ['document', 'window', 'Audio', 'requestAnimationFrame', 'cancelAnimationFrame', 'MutationObserver'];
   const prior = new Map(globals.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   globalThis.document = {createElement: () => new Element(), addEventListener() {}, removeEventListener() {}};
-  globalThis.window = {requestIdleCallback() {}, addEventListener() {}, removeEventListener() {}};
+  const inventoryEvents = new EventTarget();
+  globalThis.window = {requestIdleCallback() {}, addEventListener: (...args) => inventoryEvents.addEventListener(...args),
+    removeEventListener: (...args) => inventoryEvents.removeEventListener(...args)};
   globalThis.Audio = Element;
   globalThis.requestAnimationFrame = () => 0; globalThis.cancelAnimationFrame = () => {};
   globalThis.MutationObserver = class {observe() {} disconnect() {}};
@@ -383,6 +385,31 @@ await at('loading window mounts before fresh GET and starts reels only after con
     assert.equal(scene.querySelector('.csr-actions').firstChild.textContent, '查看已確認卡片');
     const stages = scene.children.filter(n => n.classList.contains('csr-stage')); assert.equal(stages.length, 1);
     scene.dispose(); assert.equal(scene.querySelector('.csr-stage'), null);
+
+    const partial = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'CARD_SYNTHESIS_INPUT_DELETE_FAILED'})});
+    partial.c.snapshot = snap; scene = cardSynthesisSurface(partial.c);
+    partial.c.update = (s, snapshot, d) => scene.render(s, snapshot, d);
+    scene.querySelector('.card-synthesis-autofill').listeners.click();
+    assert.equal(scene.querySelector('.card-synthesis-submit').disabled, false);
+    partial.c.pending = {...intent, charId: 9, accountId: 3}; await partial.c.checkResult();
+    assert.ok(scene.querySelector('.card-synthesis-submit').disabled);
+    assert.match(scene.querySelector('.card-synthesis-count').children[0].textContent, /已選 0/);
+    partial.setSnapshots([after]);
+    scene.querySelector('.card-synthesis-notice').listeners.click();
+    await new Promise(r => setImmediate(r));
+    assert.equal(partial.c.snapshot.inventoryGeneration, 8, 'notice checks materials even with no pending command');
+    assert.equal(partial.c.inventoryBlocked, false);
+    const pushed = new Event('inventory-state');
+    pushed.detail = {character: {charId: 9}, inventoryGeneration: 9, inventory: after.inventory.map(i => ({...i, inventoryGeneration: 9}))};
+    inventoryEvents.dispatchEvent(pushed);
+    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'surface consumes the accepted inventory projection');
+    assert.ok(scene.querySelector('.card-synthesis-submit').disabled, 'new generation never reuses old chosen inputs');
+    scene.dispose();
+    pushed.detail = {...pushed.detail, inventoryGeneration: 10, inventory: []}; inventoryEvents.dispatchEvent(pushed);
+    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'disposed surface unsubscribes');
+    const app = readFileSync(file('ops/ro-stack/dashboard/app.js'), 'utf8');
+    const applyBody = app.slice(app.indexOf('function applyStateBody('), app.indexOf('// A pushed frame is applied synchronously'));
+    assert.match(applyBody, /if \(Array\.isArray\(incoming\.inventory\)\)[\s\S]*new CustomEvent\('inventory-state', \{detail: state\}\)/);
 
     // Failure and uncertainty preserve recovery controls while showing no result.
     const h = harness({command: () => ({})}); h.c.snapshot = snap; h.c.select('BOSS', lines, svc);
