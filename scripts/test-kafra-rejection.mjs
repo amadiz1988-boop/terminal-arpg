@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import * as kafra from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
-import {kafraCommandPayload, validateKafraSelection} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
+import {kafraCommandPayload, validateKafraSelection, kafraSnapshot, normalizeKafraPayload, isKafraAction} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import {snapshot, commandId} from './kafra-test-data.mjs';
 
 const context = {setTimeout, clearTimeout}; context.globalThis = context;
@@ -183,7 +183,7 @@ for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'])
         assertNeedsCheck(ui);
         assert.equal(await h.c.submit(row, operation), false, 'controller also refuses stale selection without POST');
         assert.deepEqual(h.calls.map(([, method]) => method), ['POST'], 'rejection never reads or resends');
-        for (const response of ['inconsistent', 'read-error', 'same-generation', 'fresh']) {
+        for (const response of ['inconsistent', 'read-error', 'fresh']) {
           const count = h.calls.length;
           h.c.request = async (path, options) => {
             h.calls.push([path, options?.method || 'GET']);
@@ -307,10 +307,12 @@ for (const operation of ['DEPOSIT', 'WITHDRAW']) {
         assert.doesNotMatch(mountedText(ui.scene), /KAFRA_SELECTION_STALE/);
         assert.equal(await h.c.submit(row, operation), false);
         assert.deepEqual(h.calls, [['/api/ro/agents/7/ownership/commands', 'POST']], 'refusal never GETs or resends');
-        // Identity-only mismatch has no newer version: it must remain locked.
+        // A successful authoritative check replaces the selection, even without a version advance (fix4 ruling).
         manualCheck(ui).handlers.click(); await flush();
-        assertMountedSnapshot(ui, server, changed === 'identity');
-        assert.equal(Boolean(h.c.staleSnapshot), changed === 'identity');
+        assertMountedSnapshot(ui, server, false);
+        assert.equal(h.c.staleSnapshot, null);
+        const nextRow = (operation === 'DEPOSIT' ? h.c.snapshot.inventory : h.c.snapshot.storage)[1];
+        validateKafraSelection(server, kafraCommandPayload(h.c.snapshot, nextRow, operation, 1, commandId));
         assert.deepEqual(h.calls.map(([, method]) => method), ['POST', 'GET']);
       } finally { h.c.detach(); }
     });
@@ -374,6 +376,92 @@ for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION', 
       assert.deepEqual(h.calls.map(([, method]) => method), ['POST', 'GET', 'GET', 'GET', 'GET']);
     } finally { h.c.detach(); }
   });
+}
+
+for (const reason of ['KAFRA_SELECTION_STALE', 'STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION']) {
+  for (const operation of ['DEPOSIT', 'WITHDRAW']) {
+    test(`fix4 ${reason} / ${operation}: same-generation authoritative manual check restores transfers`, async () => {
+      const h = harness(), ui = surface(h.c);
+      try {
+        const row = (operation === 'DEPOSIT' ? h.before.inventory : h.before.storage)[1];
+        const submitted = h.c.submit(row, operation); await flush(); await h.push('REJECTED', reason); await submitted;
+        assertMountedSnapshot(ui, h.before); assertNeedsCheck(ui);
+        assert.deepEqual(h.calls.map(([, method]) => method), ['POST']);
+        const recovered = structuredClone(h.before);
+        h.c.request = async (path, options) => { h.calls.push([path, options?.method || 'GET']); return recovered; };
+        manualCheck(ui).handlers.click(); await flush();
+        assert.equal(h.c.state, 'READY'); assert.equal(h.c.busy, false); assert.equal(h.c.pending, null);
+        assert.equal(h.store.size, 0); assert.equal(h.c.staleSnapshot, null);
+        assert.equal(h.c.snapshot, recovered); assertMountedSnapshot(ui, recovered, false);
+        assert.doesNotMatch(mountedText(ui.scene), /尚未核對|請核對/);
+        const nextRow = (operation === 'DEPOSIT' ? recovered.inventory : recovered.storage)[1];
+        validateKafraSelection(recovered, kafraCommandPayload(h.c.snapshot, nextRow, operation, 1, commandId));
+        assert.deepEqual(h.calls.map(([, method]) => method), ['POST', 'GET']);
+      } finally { h.c.detach(); }
+    });
+  }
+}
+
+// Review3 reproduction: run the full production admission function, not a synthetic rejection branch.
+const dashboardSource = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const admissionStart = dashboardSource.indexOf('async function queueOwnershipCommand(');
+const admissionEnd = dashboardSource.indexOf('// P2I canonical job-commit transport.', admissionStart);
+assert.ok(admissionStart > 0 && admissionEnd > admissionStart);
+const admissionSource = dashboardSource.slice(admissionStart, admissionEnd);
+class FixtureHttpError extends Error {
+  constructor(status, code, _retry, _extra, admission) { super(code); Object.assign(this, {status, code, data: {admission, code}}); }
+}
+function projectionInput(s) {
+  const now = Date.now();
+  return {accountId: s.accountId, charId: s.charId, now, service: s.service,
+    state: {accountId: s.accountId, charId: s.charId, revision: s.revision, agentEnabled: true,
+      controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE'},
+    live: {accountId: s.accountId, fresh: true, revision: s.revision, map: s.map},
+    model: {character: {revision: s.revision, inventoryGeneration: s.inventoryGeneration}, inventory: s.inventory},
+    storageRow: {revision: s.revision, generation: s.storageGeneration, updatedAt: now, available: true, activeCommandId: '',
+      snapshot: {schemaVersion: 1, accountId: s.accountId, storId: 0, capacity: s.capacity, usedSlots: s.usedSlots, entries: s.storage}}};
+}
+for (const mode of ['live-not-fresh', 'read-error']) {
+  for (const operation of ['DEPOSIT', 'WITHDRAW']) {
+    test(`fix4 full admission transient recovery / ${mode} / ${operation}`, async () => {
+      const h = harness(), ui = surface(h.c), input = projectionInput(h.before);
+      const recovered = kafraSnapshot(input), unavailable = kafraSnapshot({...input, live: {...input.live, fresh: false}});
+      assert.equal(recovered.available, true); assert.equal(recovered.consistent, true); assert.equal(unavailable.consistent, false);
+      let reads = 0, duplicates = 0;
+      const admission = runInNewContext(admissionSource + ';queueOwnershipCommand', {
+        farmOperations: {assertCurrent() {}}, ownershipActions: new Set(['service_storage_deposit', 'service_storage_withdraw']),
+        rolloutGatedActions: new Set(), STATE_REVISION: Symbol('fixture'), commandIdPattern: /^[0-9a-f-]{36}$/,
+        isGachaAction: () => false, AUCTION_ACTIONS: {}, CHAT_ACTIONS: new Set(), EMOTION_ACTIONS: new Set(), VOICE_ACTION: 'voice_message',
+        isKafraAction, normalizeKafraPayload, validateKafraSelection, HttpError: FixtureHttpError,
+        activeRequestIntent: () => ({hash: 'fixture-idempotent-hash', resend: false}), escapeSql: value => value,
+        sql: async text => { assert.match(text, /^SELECT c\.payload_hash/); duplicates++; return ''; },
+        readKafraSnapshot: async () => { reads++; if (mode === 'read-error') throw Error('temporary projection read failure'); return unavailable; },
+      });
+      h.c.request = async (path, options) => {
+        h.calls.push([path, options?.method || 'GET']);
+        if (options?.method !== 'POST') return structuredClone(recovered);
+        try { await admission({accountId: 8, characterId: 7}, 7, JSON.parse(options.body)); }
+        catch (error) { assert.equal(error.status, 409); assert.equal(error.code, 'KAFRA_SELECTION_STALE'); throw error; }
+        assert.fail('the production admission must refuse before enqueue');
+      };
+      try {
+        const row = (operation === 'DEPOSIT' ? h.before.inventory : h.before.storage)[1];
+        await h.c.submit(row, operation);
+        assert.equal(reads, 1); assert.equal(duplicates, 1);
+        assert.equal(h.c.state, 'REJECTED'); assert.equal(h.c.busy, false); assert.equal(h.c.pending, null); assert.equal(h.store.size, 0);
+        assertMountedSnapshot(ui, h.before); assertNeedsCheck(ui);
+        assert.deepEqual(h.calls.map(([, method]) => method), ['POST']);
+        for (let check = 0; check < 2; check++) {
+          mountedNodes(ui.scene).find(e => e.tag === 'button' && ['核對', '更新'].includes(e.textContent)).handlers.click(); await flush();
+          assert.equal(h.c.busy, false); assert.equal(h.c.state, 'READY');
+          assertMountedSnapshot(ui, recovered, false); assert.equal(h.c.staleSnapshot, null);
+          const nextRow = (operation === 'DEPOSIT' ? h.c.snapshot.inventory : h.c.snapshot.storage)[1];
+          validateKafraSelection(recovered, kafraCommandPayload(h.c.snapshot, nextRow, operation, 1, commandId));
+          assert.deepEqual(h.calls.map(([, method]) => method), ['POST', ...Array(check + 1).fill('GET')]);
+        }
+      } finally { h.c.detach(); }
+    });
+  }
 }
 
 test('m2 no snapshot: no endless loading or fake empty inventory; 核對 is one manual GET, never POST', async () => {
