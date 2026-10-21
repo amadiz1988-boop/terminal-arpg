@@ -1,6 +1,7 @@
 import { kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './kafra-contract.mjs';
 import { followCommand, waitPastDeadline, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
+import { ReasonText } from './reason-text.generated.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
@@ -108,7 +109,7 @@ export class KafraController {
         } catch (error) {
           if (!owns()) return;
           if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
-          if (commandAdmissionRefused(error)) { observer.abort(); this.reject(error.code || error.data?.code || error.message, refusalReason(error, {...SERVICE_ENTRY_MESSAGES, ...reasons})); }
+          if (commandAdmissionRefused(error)) { observer.abort(); this.reject(error.code || error.data?.code || error.message, refusalReason(error, {...ReasonText.scope('base'), ...SERVICE_ENTRY_MESSAGES, ...reasons})); }
           else this.emit('UNCERTAIN', error.message);
         } finally { transport.abort(); if (!following) observer.abort(); }
       })();
@@ -188,15 +189,7 @@ export class KafraController {
     });
   }
 }
-export const reasons = {
-  KAFRA_SELECTION_STALE: '資料已更新，請重新選擇物品', stale_revision: '角色狀態已更新，請重新選擇',
-  STALE_INVENTORY_GENERATION: '背包已更新，請核對後重新選擇物品', STALE_STORAGE_GENERATION: '倉庫已更新，請核對後重新選擇物品',
-  STORAGE_ADMISSION_REJECTED: '伺服器拒絕存入，請確認物品限制與倉庫容量',
-  INVENTORY_CAPACITY_REJECTED: '伺服器拒絕領出，請確認背包空間與負重',
-  OVERWEIGHT: '負重超過限制，無法領出', INVENTORY_FULL: '背包空間不足', STORAGE_FULL: '倉庫空間不足',
-  KAFRA_SCHEMA_UNAVAILABLE: '倉庫服務尚未開放', KAFRA_READBACK_STALE: '正在等待最新背包與倉庫資料',
-  KAFRA_OWNER_UNAVAILABLE: '角色目前無法使用倉庫', KAFRA_SERVICE_UNAVAILABLE: '目前無法進行倉庫交易',
-};
+export const reasons = ReasonText.scope('kafra'); // reason-text.json scope kafra
 export function kafraReasonMessage(code) {
   return Object.hasOwn(reasons, code) ? reasons[code] : serviceEntryMessage(code);
 }

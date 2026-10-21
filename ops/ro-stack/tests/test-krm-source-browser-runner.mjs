@@ -141,7 +141,7 @@ const browser=BROWSERS.find(x=>fs.existsSync(x));
 test('fixture mode headless run is accepted by deriveBrowserGates for its SHA only',{skip:!browser&&'no installed Chrome/Edge'},async t=>{
   const f=fixtureRepo(t),out=freshDir(f.root,'out');
   const r=await runSourceBrowser({repo:f.repo,'web-sha':f.sha,scenario:f.scenario,'scenario-sha256':f.scenarioSha,output:out,chrome:browser});
-  assert.equal(r.pass,true,JSON.stringify(r.errors));assert.equal(r.productionTouched,false);assert.equal(r.layer,SOURCE_LAYER);
+  assert.equal(r.pass,true,JSON.stringify({errors:r.errors,console:r.console,blocked:r.network_external_blocked,results:r.results,cleanup:r.cleanup}));assert.equal(r.productionTouched,false);assert.equal(r.layer,SOURCE_LAYER);
   assert.equal(r.source,f.sha);assert.equal(r.source_tree,git(f.repo,'rev-parse',f.sha+'^{tree}'));
   assert.deepEqual(r.not_applicable.map(x=>x.id),['c-potions','e-manifest']);assert.deepEqual(r.network_external_blocked,[]);
   assert.ok(r.not_applicable.every(x=>x.required_live===true));assert.deepEqual(r.live_required_checks,['c-potions','e-manifest']);

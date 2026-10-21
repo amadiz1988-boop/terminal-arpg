@@ -181,7 +181,7 @@
     },
     "INVENTORY_CAPACITY_REJECTED": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "INVENTORY_FULL": {
      "rule": "R0",
@@ -193,7 +193,7 @@
     },
     "INVENTORY_IDENTITY_MISMATCH": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "INVENTORY_ITEM_MISMATCH": {
      "rule": "R0",
@@ -305,7 +305,7 @@
     },
     "STALE_STORAGE_GENERATION": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STALE_STORAGE_SLOT": {
      "rule": "R0",
@@ -317,7 +317,7 @@
     },
     "STORAGE_ADMISSION_REJECTED": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STORAGE_CONTEXT_INVALID": {
      "rule": "R0",
@@ -329,7 +329,7 @@
     },
     "STORAGE_IDENTITY_MISMATCH": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STORAGE_MENU_MISMATCH": {
      "rule": "R0",
@@ -337,7 +337,7 @@
     },
     "STORAGE_MENU_REJECTED": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STORAGE_NOT_READY": {
      "rule": "R0",
@@ -349,7 +349,7 @@
     },
     "STORAGE_OPEN_REJECTED": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "STORAGE_OWNER_MISMATCH": {
      "rule": "R0",
@@ -365,7 +365,7 @@
     },
     "STORAGE_SCRIPT_NOT_READY": {
      "rule": "R1:PARTIAL_KNOWN",
-     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor 40 Zeny or a storage ticket): no item moved, the fee may be paid; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     },
     "TRANSPORT_ATTACH_FAILED": {
      "rule": "R1:MOVE",
@@ -618,6 +618,11 @@
    "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
    "rule": "R0",
    "why": "G8L-211 N-STOPFIRST-a idle Stop: the queued-start supersede transaction rolled back; this Stop and the Start are still QUEUED, nothing ran"
+  },
+  {
+   "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command::PersistentOwnershipResult::STORAGE_ERROR#2",
+   "rule": "R0",
+   "why": "G8L-211 N-HUNT-a fix7 (I-74) idempotent idle Stop: nothing to stop, so its only write is QUEUED -> CONFIRMED; that UPDATE matched no QUEUED row or failed. Nothing ran and no state row was written"
   },
   {
    "key": "src/map/persistent_agent.cpp::process_stop_farm::reject_command::PersistentOwnershipResult::INVALID_TRANSITION",

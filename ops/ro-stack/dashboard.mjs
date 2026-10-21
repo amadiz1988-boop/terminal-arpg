@@ -3787,7 +3787,7 @@ async function ownershipCommandReadback(account, charId, command) {
 }
 
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
-  return enqueueCommand(commandWriteGrant(action), { commandId, charId, action, payload, payloadHash, expectedRevision }, { sql: text => text, escapeSql, escapePayload: isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) });
+  return enqueueCommand(commandWriteGrant(action), { commandId, charId, action, payload, payloadHash, expectedRevision }, { sql: text => text, escapeSql, resultSeq: true, escapePayload: isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) });
 }
 // Trusted server callers resolve the audit revision from the accepted push mirror, not from SQL.
 const STATE_REVISION = Symbol('push-mirror.revision');
@@ -4189,11 +4189,14 @@ async function queueOwnershipCommand(
   const wasWatching = commandResultPush.has(charId, commandId); // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
   commandResultPush.register(charId, commandId, action);
   // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
-  let affected;
-  try { affected = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim(); }
+  let writeResult;
+  try { writeResult = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim(); }
   catch (error) { commandResultPush.unregister(charId, commandId); throw error; }
+  // LAST_INSERT_ID is session-stale after INSERT IGNORE=0: use it only for a fresh row.
+  const [affected, insertedSeq] = writeResult.split('\t');
+  const seq = Number(insertedSeq);
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
-  if (affected !== '0') {
+  if (affected === '1') {
     stateSseBroker.expectWake(charId, commandId);
     notifyPersistentAgentCommand();
   }
@@ -4201,9 +4204,9 @@ async function queueOwnershipCommand(
   // known without reading it back (QUEUED, same fields as the W2 view). Native moves it on through the result push,
   // which only ever moves a command forward. ROW_COUNT 0 (a resend or an id collision) or anything unexpected pays
   // the one W2 admission read below (DECISIONS「W2 冪等重送的 SQL 邊界」).
-  if (affected === '1')
+  if (affected === '1' && Number.isSafeInteger(seq) && seq > 0)
     return buildCommandView({ commandId, charId, action, expectedRevision, status: 'QUEUED', reasonCode: null,
-      resultingRevision: null, confirmedAt: null }, '');
+      resultingRevision: null, confirmedAt: null, seq, payload: payloadObject }, '');
   // The single read after the write returns the stored row and checks owner + request hash, so a
   // duplicate (affected rows 0) gets the original result and a foreign or different row is refused.
   let command;

@@ -33,5 +33,5 @@ test('fresh SQL takes a numeric memory revision, not an INSERT SELECT of state',
   await assert.doesNotReject(async () => { sql = await withRegisteredCommand('equip_item', () => run('00000000-0000-4000-8000-000000000001', 7, 'equip_item', '{}', 'a'.repeat(64), 5)); });
   assert.doesNotMatch(sql, /FROM\s+persistent_agent_(?:command|state)/i);
   assert.match(sql, /VALUES/);
-  assert.match(sql, /;\s*SELECT ROW_COUNT\(\);\s*$/);
+  assert.match(sql, /;\s*SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);\s*$/);
 });

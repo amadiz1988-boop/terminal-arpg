@@ -25,7 +25,7 @@ test('Kafra surface preserves terminal transaction details over snapshot availab
     paint: () => { paints++; }, requestAnimationFrame: () => {} });
   for (const reason of ['KAFRA_READBACK_STALE', 'KAFRA_SERVICE_UNAVAILABLE']) {
     for (const [state, detail, expected] of [
-      ['REJECTED', 'STORAGE_SCRIPT_NOT_READY', '交易遭拒絕：倉庫服務流程尚未就緒。'],
+      ['REJECTED', 'STORAGE_SCRIPT_NOT_READY', '交易遭拒絕：倉庫服務對話尚未就緒，暫時無法進行倉庫操作'],
       ['UNCERTAIN', 'STORAGE_RESULT_UNKNOWN', '結果待確認，請檢查同一筆交易：服務尚未就緒，請重試核對。'],
       ['REJECTED', null, '交易遭拒絕'],
       ['UNCERTAIN', null, '結果待確認，請檢查同一筆交易'],

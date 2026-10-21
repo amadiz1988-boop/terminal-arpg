@@ -1,17 +1,15 @@
-// G8L-211 TT-W: C1, C3, C4 over the pinned Native reason-codes.json (docs/g211/native-contract/). Real data, real Web code:
-//   C4 the UNCERTAIN / PROGRESS classification of Native's file = command-outcome.mjs = the copy inside state-delta.js (a classic
-//      script cannot import the module, so the copy exists and is held equal here);
-//   C1 which player codes still have no Chinese text in the tables that exist today (measured list, shrink only);
-//   C3 every row's U4 `replaces[].nativeCode` is a real player code.
-// Prefixes: C1_TEXT: C3_U4: C4_KIND: STALE_LEGACY: PIN_* (pins.mjs). The C2 half (Native writes a terminal frame) is Native-side (TT-N).
+// G8L-211 TT-W: C1/C3/C4 against the exact synced Native contract and the real generated ReasonText.
+// No literal-set parser or union of legacy tables: both module exports and browser VM must agree with Native.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
 import { UNCERTAIN_REASONS, PROGRESS_REASONS } from '../ops/ro-stack/dashboard/command-outcome.mjs';
+import { ReasonText } from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import { CODE_GROUPS, WEB_ONLY_UNCERTAIN } from './g211-tt/registers.mjs';
 import { checkC3, checkC4 } from './lib/g211-tt/runner.mjs';
 import { allCodes, measureC1, reasonCodesFile } from './lib/g211-tt/c1-measure.mjs';
+import { reasonText, reasonTextSource } from './lib/g211-tt/reason-text.mjs';
 import { readRepo } from './lib/g211-tt/dashboard-slice.mjs';
 import { gitShow, baseRefName, refExists } from './lib/g211-tt/base-ref.mjs';
 import { createRealPage } from './lib/g211-tt/page.mjs';
@@ -19,10 +17,16 @@ import { createRealPage } from './lib/g211-tt/page.mjs';
 const file = reasonCodesFile();
 const knownGaps = CODE_GROUPS.find(group => group.scope === 'c4-classification')?.legacy ?? [];
 const codes = allCodes(file);
-const setOf = (re, source) => {
-  const body = re.exec(source)?.[1];
-  if (body === undefined) throw new Error(`ANCHOR:${re}`);
-  return [...body.matchAll(/'([A-Za-z0-9_]+)'/g)].map(match => match[1]);
+// One code may be emitted both as a command result and at admission. The command result's kind wins
+// (STORAGE_ACCOUNT_CONFLICT is UNCERTAIN after acceptance but REJECT before it); audience always comes from Native.
+const expectedCodes = new Map();
+for (const section of ['codes', 'pushOnly', 'admission']) for (const [code, entry] of Object.entries(file[section])) {
+  if (!expectedCodes.has(code)) expectedCodes.set(code, { code, kind: entry.kind, audience: entry.audience, pushOnly: section === 'pushOnly' });
+}
+const sortCodes = entries => [...entries].sort((a, b) => a.code.localeCompare(b.code));
+const nativeKinds = {
+  uncertain: Object.entries(file.codes).filter(([, entry]) => entry.kind === 'UNCERTAIN').map(([code]) => code),
+  progress: Object.entries(file.codes).filter(([, entry]) => entry.kind === 'PROGRESS').map(([code]) => code),
 };
 
 test('card synthesis contract covers partial deletion rejection and removes the fee rejection', () => {
@@ -33,61 +37,77 @@ test('card synthesis contract covers partial deletion rejection and removes the 
   assert.doesNotMatch(rejects, /all rejections before.*draw|ZENY_INSUFFICIENT/);
 });
 
-test('generated Native schema: 406 codes + 15 push-only, explicit audiences and admission', () => {
-  assert.equal(Object.keys(file.codes).length, 406);
-  assert.equal(Object.keys(file.pushOnly).length, 15);
+test('pinned reason-codes.json Native56a1 newshape: exact sections and measured counts, authoritative audience, admission included once', () => {
   assert.deepEqual(Object.keys(file).sort(), ['_comment', 'admission', 'codes', 'pushOnly', 'sourceHashes']);
-  for (const [code, entry] of Object.entries(file.codes)) {
-    assert.ok(['player', 'test'].includes(entry.audience), code);
-    assert.equal(codes.find(c => c.code === code && !c.pushOnly).audience, entry.audience);
+  assert.equal(Object.keys(file.codes).length, 404);
+  assert.equal(Object.keys(file.admission).length, 309);
+  assert.equal(Object.keys(file.pushOnly).length, 15);
+  assert.equal(Object.keys(file.sourceHashes).length, 70);
+  for (const section of ['codes', 'admission', 'pushOnly']) for (const [code, entry] of Object.entries(file[section])) {
+    assert.ok(['player', 'test'].includes(entry.audience), `C1_TEXT:${section}.${code} has no Native audience`);
+    assert.ok(['REJECT', 'UNCERTAIN', 'PROGRESS'].includes(entry.kind), `C4_KIND:${section}.${code}`);
   }
-  assert.ok(Object.keys(file.admission).length > 0);
+  assert.equal(expectedCodes.size, 557);
+  assert.deepEqual(sortCodes(codes), sortCodes(expectedCodes.values()), 'C1_TEXT: allCodes must include admission and use Native audience, not code casing');
 });
 
-test('C4: Native UNCERTAIN / PROGRESS = command-outcome.mjs = state-delta.js copy (page-made codes declared in WEB_ONLY_UNCERTAIN)', () => {
-  const delta = readRepo('ops/ro-stack/dashboard/state-delta.js');
+test('C4: Native UNCERTAIN / PROGRESS = actual module exports = actual generated browser VM sets', () => {
+  const { ctx } = createRealPage();
   const sets = {
-    native: { uncertain: codes.filter(entry => entry.kind === 'UNCERTAIN' && !entry.pushOnly).map(entry => entry.code),
-      progress: codes.filter(entry => entry.kind === 'PROGRESS').map(entry => entry.code) },
+    native: nativeKinds,
     web: {
       outcome: { uncertain: [...UNCERTAIN_REASONS], progress: [...PROGRESS_REASONS] },
-      delta: { uncertain: setOf(/const UNCERTAIN_REASONS = new Set\(\[([\s\S]*?)\]\);/, delta), progress: setOf(/const PROGRESS_REASONS = new Set\(\[([\s\S]*?)\]\);/, delta) },
+      generated: { uncertain: [...ReasonText.UNCERTAIN], progress: [...ReasonText.PROGRESS] },
+      delta: { uncertain: [...ctx.ReasonText.UNCERTAIN], progress: [...ctx.ReasonText.PROGRESS] },
     },
     webOnly: WEB_ONLY_UNCERTAIN,
   };
-  assert.ok(sets.native.uncertain.length === 18 && sets.native.progress.length === 4, `ANCHOR: ${sets.native.uncertain.length}/${sets.native.progress.length}`);
+  assert.equal(nativeKinds.uncertain.length, 18);
+  assert.equal(nativeKinds.progress.length, 4);
   const failures = checkC4(sets, { knownGaps });
   assert.deepEqual(failures, [], failures.join('\n'));
-  // the page-made code must really be made by the page (dashboard.mjs / app.js / state-delta.js), not a stale entry
   for (const code of WEB_ONLY_UNCERTAIN)
-    assert.ok([readRepo('ops/ro-stack/dashboard.mjs'), readRepo('ops/ro-stack/dashboard/app.js'), delta].some(source => source.includes(`'${code}'`)), `C4_KIND:${code} is declared page-made but no page code produces it`);
+    assert.ok([readRepo('ops/ro-stack/dashboard.mjs'), readRepo('ops/ro-stack/dashboard/app.js'), readRepo('ops/ro-stack/dashboard/state-delta.js')].some(source => source.includes(`'${code}'`)), `C4_KIND:${code} is declared page-made but no page code produces it`);
 });
 
-test('the real command bus classifies every Native code the way reason-codes.json says (not only the copies of the sets)', () => {
+test('the real command bus classifies every Native code the way reason-codes.json says; fixed C4 debt must be removed', () => {
   const { StateDelta } = createRealPage();
-  for (const { code, kind, pushOnly } of codes) {
-    if (pushOnly || !['UNCERTAIN', 'PROGRESS'].includes(kind)) continue;
-    const outcome = StateDelta.commandOutcome({ status: 'ACCEPTED', reasonCode: code });
-    const want = kind === 'UNCERTAIN' ? 'UNCERTAIN' : 'PENDING';
-    if (knownGaps.includes(code)) assert.notEqual(outcome, want, `STALE_LEGACY:C4 ${code} is classified correctly now: delete it from the c4-classification group`);
-    else assert.equal(outcome, want, `C4_KIND:${code}`);
+  for (const [code, entry] of Object.entries(file.codes)) {
+    if (!['UNCERTAIN', 'PROGRESS'].includes(entry.kind)) continue;
+    assert.equal(StateDelta.commandOutcome({ status: 'ACCEPTED', reasonCode: code }), entry.kind === 'UNCERTAIN' ? 'UNCERTAIN' : 'PENDING', `C4_KIND:${code}`);
   }
+  assert.deepEqual(knownGaps, [], 'STALE_LEGACY:C4 every Native classification is now wired; remove c4-classification, do not preserve a fixed gap');
 });
 
-test('C1: the player codes without Chinese text are exactly the pinned list (shrink only; vs the base the list may not grow)', () => {
+test('C1 helper uses only the actual generated ReasonText known sentences; a generic fallback cannot hide a missing code', () => {
+  assert.equal(reasonTextSource, 'ReasonText');
+  for (const { code } of expectedCodes.values())
+    assert.equal(reasonText(code), ReasonText.known(code), `C1_TEXT:${code} TT must use the generated single source`);
+  const unknown = 'TT_UNREGISTERED_REASON_WITHOUT_TEXT';
+  assert.equal(reasonText(unknown), undefined, 'C1_TEXT: generic ReasonText.text fallback must not count as a known sentence');
+  assert.deepEqual(measureC1([{ code: unknown, kind: 'REJECT', audience: 'player', pushOnly: false }]).missing, [unknown]);
+  assert.deepEqual(measureC1([{ code: unknown, kind: 'REJECT', audience: 'test', pushOnly: false }]).missing, []);
+});
+
+test('C1: the player codes without Chinese text are exactly the tool-generated pin (shrink only, no new debt)', () => {
   const { missing, players } = measureC1(codes);
+  const nativePlayerCodes = [...expectedCodes.values()].filter(entry => entry.audience === 'player');
+  assert.equal(players, nativePlayerCodes.length);
+  const expectedMissing = nativePlayerCodes.filter(({ code, kind }) => {
+    const text = ReasonText.known(code) ?? (kind === 'UNCERTAIN' ? ReasonText.OUTCOME_TEXT.UNCERTAIN : kind === 'PROGRESS' ? ReasonText.PROGRESS_TEXT : undefined);
+    return !text || !/[一-鿿]/.test(text) || /^[A-Za-z0-9_.:-]+$/.test(text);
+  }).map(entry => entry.code).sort();
+  assert.deepEqual(missing, expectedMissing, 'C1_TEXT: measure must count actual generated text, not legacy tables or generic fallback');
   const pinned = JSON.parse(readFileSync(new URL('./g211-tt/pins/c1-missing.json', import.meta.url), 'utf8')).codes;
+  assert.deepEqual(pinned, [...new Set(pinned)].sort(), 'C1_TEXT: pin must be sorted and unique');
   const added = missing.filter(code => !pinned.includes(code));
   const fixed = pinned.filter(code => !missing.includes(code));
-  assert.deepEqual(added, [], `C1_TEXT: no player text for ${added.join(', ')} (add the sentence; do not add the code to the pin)`);
-  assert.deepEqual(fixed, [], `STALE_LEGACY:T ${fixed.join(', ')} now have text: delete them from scripts/g211-tt/pins/c1-missing.json (node scripts/g211-tt/measure-c1.mjs --write)`);
+  assert.deepEqual(added, [], `C1_TEXT: no player text for ${added.join(', ')} (add sentences, never grow the pin)`);
+  assert.deepEqual(fixed, [], `STALE_LEGACY:T ${fixed.join(', ')} now have text: run node scripts/g211-tt/measure-c1.mjs --write`);
   const base = refExists(baseRefName()) ? gitShow(baseRefName(), 'scripts/g211-tt/pins/c1-missing.json') : null;
-  if (base) {
-    const before = JSON.parse(base).codes;
-    assert.deepEqual(pinned.filter(code => !before.includes(code)), [], 'RATCHET_REASON_ADDED: the C1 missing list grew');
-  }
-  console.log(`C1: ${missing.length} of ${players} player codes have no text in the existing tables (lower bound; W-RESULT builds the single table)`);
-  assert.ok(missing.length > 0 === CODE_GROUPS.some(group => group.scope === 'c1-player-text'), 'STALE_LEGACY: group c1-player-text exists exactly while codes are missing');
+  if (base) assert.deepEqual(pinned.filter(code => !JSON.parse(base).codes.includes(code)), [], 'RATCHET_REASON_ADDED: the C1 missing list grew');
+  console.log(`C1: ${missing.length} of ${players} Native player codes lack a known generated sentence`);
+  assert.equal(missing.length > 0, CODE_GROUPS.some(group => group.scope === 'c1-player-text'), 'STALE_LEGACY: c1-player-text exists exactly while codes are missing');
 });
 
 test('C3: every U4 replaces[].nativeCode of the table is a player code of the pinned file', () => {
@@ -95,8 +115,7 @@ test('C3: every U4 replaces[].nativeCode of the table is a player code of the pi
   assert.deepEqual(failures, [], failures.join('\n'));
 });
 
-test('legacy groups: generated admission removes its debt; only remaining text, terminal-push and classification debts stay', () => {
-  const has = Object.hasOwn(file, 'admission');
-  assert.equal(has, !CODE_GROUPS.some(group => group.scope === 'admission-codes'), 'STALE_LEGACY:admission-codes group and the pinned file disagree');
-  assert.deepEqual(CODE_GROUPS.map(group => group.scope).sort(), ['c1-player-text', 'c2-terminal-push', 'c4-classification']);
+test('legacy groups: synced admission and fixed C1/C4 are retired; C2 still awaits result-sites.json', () => {
+  assert.ok(Object.hasOwn(file, 'admission'));
+  assert.deepEqual(CODE_GROUPS.map(group => group.scope).sort(), ['c2-terminal-push']);
 });

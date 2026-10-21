@@ -29,7 +29,7 @@ for(const config of [{top:493,bottom:1091,viewport:1000},{top:10,bottom:708,view
 const short=harness({top:750,bottom:1348,viewport:844,navTop:780});short.key('End');assert.ok(short.geometry().height<=14);short.dispose();
 const resized=harness();resized.key('End');resized.viewport(800);assert.ok(resized.geometry().bottom<=792);assert.ok(resized.geometry().bottom-resized.geometry().height>=493);resized.dispose();
 const job=readFileSync(new URL('job-change-ui.mjs',root),'utf8');
-const names=job.slice(job.indexOf('export const JOB_NAMES'),job.indexOf('const REASONS')).replaceAll('export ','');
+const names=job.slice(job.indexOf('export const JOB_NAMES'),job.indexOf('const reasonText')).replaceAll('export ','');
 const jobs={};runInNewContext(names+';this.name=jobName;',jobs);
 assert.equal(jobs.name(undefined),'讀取中');assert.equal(jobs.name(null),'讀取中');assert.equal(jobs.name(0),'初心者');assert.equal(jobs.name(6),'盜賊');
 console.log('PASS desktop/mobile actual resize handlers, viewport/nav bounds, pointer, keyboard, scroll, disposal; missing job name');

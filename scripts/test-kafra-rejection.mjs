@@ -119,7 +119,7 @@ test('m2 real surface preserves both lists and counts immediately after rejected
   assert.equal(ui.elements.find(e => e.className === 'town-service-storage-list').children.length, 2);
   assert.equal(ui.elements.find(e => e.className === 'town-service-bag-grid').children.length, 2);
   assert.equal(ui.elements.filter(e => e.textContent === '數量 2 / 600').length, 1);
-  assert.match(ui.notice.textContent, /倉庫服務流程尚未就緒/);
+  assert.equal(ui.notice.textContent, `交易遭拒絕：${serviceEntryMessage('STORAGE_SCRIPT_NOT_READY')}`);
   assert.equal(h.calls.length, 1); h.c.detach();
 });
 const mountedNodes = node => [node, ...node.children.flatMap(mountedNodes)];

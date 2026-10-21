@@ -13,7 +13,7 @@ import { mergeFields } from '../ops/ro-stack/pa-notify-relay.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_SH_DASH ? resolve(process.env.W1_SH_DASH) : join(root, 'ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const { STANDBY_REASON_TEXT } = await import(pathToFileURL(join(DASH, 'standby-reason-text.mjs')).href);
+const { ReasonText } = await import(pathToFileURL(join(DASH, 'reason-text.generated.mjs')).href);
 const app = read('app.js');
 const delta = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'].map(read).join('\n');
 const extract = name => {
@@ -36,8 +36,8 @@ function fixture() {
     api: async () => assert.fail('不得重讀 API'), reconcilePendingStatCommands() {},
     appCommandController: null, appCommandCharId: null, statAuthoritativeState: null, statCharacterId: null,
     skillCommandProjections: new Map(), itemCommandObservers: new Map(), pendingItemCommands: new Set() });
-  c.StandbyReasonText = STANDBY_REASON_TEXT;
   vm.runInContext(delta, c);
+  assert.deepEqual({ ...c.ReasonText.scope('standby') }, { ...ReasonText.scope('standby') }, 'module 與頁面使用同一生成表');
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'page.a');
   for (const name of ['applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setCharacter', 'renderMinimap', 'renderOnboarding',
     'renderJobQuest', 'renderEden', 'setMusicContext', 'setInventory', 'setEquipment', 'setServices', 'setLoot', 'setSupplyCycle', 'syncGrindTargetSummary'])

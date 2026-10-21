@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { ReasonText } from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import { SERVICE_ENTRY_MESSAGES } from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import * as teleportModule from '../ops/ro-stack/dashboard/teleport-reason-messages.mjs';
 import { TELEPORT_GENERIC_MESSAGE, teleportReasonMessage } from '../ops/ro-stack/dashboard/teleport-reason-messages.mjs';
@@ -122,7 +123,7 @@ const app = appSource;
 const start = app.indexOf('const farmTargetRouteBlockerMessages = {');
 const end = app.indexOf('function renderMapInfo(');
 assert.ok(start > 0 && end > start, 'APP_FUNCTION_NOT_FOUND teleportBlockedMessage');
-const context = vm.createContext({ globalThis: {} });
+const context = vm.createContext({ globalThis: { ReasonText } });
 vm.runInContext(`${app.slice(start, end)}\nglobalThis.teleportBlockedMessage = teleportBlockedMessage;`, context);
 const notice = context.globalThis.teleportBlockedMessage;
 // Existing route-blocker texts win and stay unchanged.
@@ -141,7 +142,7 @@ assert.equal(notice('戰鬥設定與自動掛機不相容'), '戰鬥設定與自
 const stateDeltaContext = vm.createContext({ setTimeout, clearTimeout });
 stateDeltaContext.globalThis = stateDeltaContext;
 vm.runInContext(readFileSync(join(root, 'ops/ro-stack/dashboard/state-delta.js'), 'utf8'), stateDeltaContext);
-const pressContext = vm.createContext({ globalThis: { teleportReasonMessage }, StateDelta: stateDeltaContext.StateDelta });
+const pressContext = vm.createContext({ globalThis: { teleportReasonMessage, ReasonText }, StateDelta: stateDeltaContext.StateDelta });
 vm.runInContext(`${app.slice(start, end)}
 globalThis.worldMapRefusalText = worldMapRefusalText;`, pressContext);
 const pressText = pressContext.globalThis.worldMapRefusalText;
@@ -156,7 +157,7 @@ assert.ok(!/[A-Z]{3,}_[A-Z_]+/.test(pressText(new Error('SOME_NEW_TELEPORT_CODE'
 
 // 3c. The hunt Start/Stop buttons (syncAutomationControls -> farmTargetBlockedMessage) share the route-blocker table with the World
 // Map but are not a teleport: a blocker code shows W2's plain text (StateDelta.knownReasonText), never "傳送沒有完成".
-const buttonContext = vm.createContext({ globalThis: { teleportReasonMessage, teleportCodeMessage: teleportModule.teleportCodeMessage }, StateDelta: stateDeltaContext.StateDelta });
+const buttonContext = vm.createContext({ globalThis: { teleportReasonMessage, ReasonText, teleportCodeMessage: teleportModule.teleportCodeMessage }, StateDelta: stateDeltaContext.StateDelta });
 vm.runInContext(`${app.slice(start, end)}
 globalThis.farmTargetBlockedMessage = farmTargetBlockedMessage;`, buttonContext);
 const buttonText = buttonContext.globalThis.farmTargetBlockedMessage;

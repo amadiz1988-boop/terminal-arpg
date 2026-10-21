@@ -22,8 +22,9 @@ import { spawnSync, spawn } from 'node:child_process';
 import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { freemem } from 'node:os';
-import { isAccept, payloadHash as fixtureHash } from './lib/command-accept-fixture.mjs';
+import { payloadHash as fixtureHash } from './lib/command-accept-fixture.mjs';
 import { commandViewSql, parseCommandViewRows } from '../ops/ro-stack/command-result-push.mjs';
+import { CHAT_ACTIONS, PUBLIC_CHAT_ACTION } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Memory guard (COMMON-RULES): below 6.4 GiB free, stop; the finally block still cleans up the schema this run owns.
@@ -73,7 +74,7 @@ const INDEX_017 = read('ops/ro-stack/sql/017-persistent-agent-command-queued-ind
 // The accept statement and the payload hash exactly as dashboard.mjs has them; the replay read is W2's admission SELECT.
 const source = read('ops/ro-stack/dashboard.mjs').replaceAll('\r\n', '\n');
 const slice = (start, end) => { const a = source.indexOf(start), b = source.indexOf(end, a + 1); if (a < 0 || b < 0) throw Error('SOURCE ' + start); return source.slice(a, b); };
-const bindings = { commandWriteGrant, enqueueCommand, isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS: new Set(['chat_message']), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash };
+const bindings = { commandWriteGrant, enqueueCommand, isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS, EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash };
 assert.equal(bindings.commandWriteGrant, commandWriteGrant, 'migration fixture uses the real grant');
 assert.equal(bindings.enqueueCommand, enqueueCommand, 'migration fixture uses the real writer');
 const web = runInNewContext([
@@ -158,13 +159,17 @@ const createOf = (table) => new RegExp('CREATE TABLE IF NOT EXISTS `' + table + 
 const columns = async (c, table) => (await c.query(`SELECT COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,IFNULL(COLUMN_DEFAULT,'<null>'),EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='${table}' ORDER BY ORDINAL_POSITION`))[0].map((r) => r.join(' '));
 const indexes = async (c) => (await c.query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='persistent_agent_command' GROUP BY 1,2 ORDER BY 1"))[0].map((r) => r.join(' '));
 
-// One accept call, the way dashboard.mjs sends it: numeric mirror revision + hash computed by the caller, scalar ROW_COUNT back.
+// One accept call, the way dashboard.mjs sends it: numeric mirror revision + hash, same-batch ROW_COUNT and insert seq.
 async function accept(c, commandId, charId, action, payload, revision) {
   const hash = fixtureHash(action, charId, revision, payload);
   const statement = await web.buildAgentCommandInsertSql(commandId, charId, action, payload, hash, revision);
   const [results] = await c.query(statement);
   const sets = results.filter(Array.isArray);
-  return { statement, hash, parts: results.length, sets: sets.length, scalar: sets.length === 1 && sets[0].length === 1 ? String(sets[0][0][0]).trim() : null };
+  const pair = sets.length === 1 && sets[0].length === 1 && sets[0][0].length === 2 ? sets[0][0] : null;
+  const scalar = pair ? String(pair[0]).trim() : null;
+  // LAST_INSERT_ID may be stale for a duplicate and is 0 before migration 018; neither proves a fresh seq.
+  const seq = scalar === '1' && Number.isSafeInteger(Number(pair[1])) && Number(pair[1]) > 0 ? Number(pair[1]) : null;
+  return { statement, hash, parts: results.length, sets: sets.length, scalar, seq };
 }
 // The W2 admission read -> parsed row, or null when there is no row or it belongs to another character or account
 // (readAdmission then answers 409 idempotency_conflict and hands the caller nothing).
@@ -173,9 +178,9 @@ async function replay(c, commandId, charId, accountId) {
   if (!rows.length) return null;
   const columns = rows[0].map((v) => (v === null ? '' : String(v)));
   const [hit] = parseCommandViewRows(columns.join('\t'));
-  if (hit.row.charId !== Number(charId) || Number(columns[10]) !== Number(accountId) || columns[10] === '') return null;
+  if (hit.row.charId !== Number(charId) || Number(columns[12]) !== Number(accountId) || columns[12] === '') return null;
   return { command_id: hit.row.commandId, char_id: String(hit.row.charId), action: hit.row.action,
-    expected_revision: String(hit.row.expectedRevision), status: hit.row.status, payload_hash: columns[9] };
+    expected_revision: String(hit.row.expectedRevision), status: hit.row.status, command_seq: hit.row.seq, payload_hash: columns[11] };
 }
 
 async function setup() {
@@ -286,20 +291,21 @@ async function sendOrder(c) {
   open.delete(w);
 }
 
-// The accept contract of dashboard.mjs: one INSERT IGNORE + SELECT ROW_COUNT() whose only output is 0 or 1; the row of a
-// duplicate id comes from ONE separate admission SELECT (W2 readAdmission), which also returns payload_hash and the owner.
+// The Dashboard builder opts into the paired output; the writer's default scalar callers are unchanged.
+const isAccept = statement => /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at\) VALUES (\([\s\S]+\));\s*SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);\s*$/.test(statement);
+// A duplicate id comes from ONE separate admission SELECT (W2 readAdmission), with seq, safe intent, hash and owner.
 async function acceptContract(c) {
   const id = randomUUID(), charId = cid(3), accountId = ACCOUNT + 3, payload = '{"itemId":2301,"inventoryIndex":3,"inventoryGeneration":9}';
   const [[[revision]]] = await c.query(`SELECT revision FROM persistent_agent_state WHERE char_id=${charId}`);
   const rev = Number(revision);
   const first = await accept(c, id, charId, 'equip_item', payload, rev);
-  check(isAccept(first.statement) && first.hash === fixtureHash('equip_item', charId, rev, payload), 'accept: the statement is exactly INSERT IGNORE + SELECT ROW_COUNT() with the caller-computed hash');
-  check(first.parts === 2 && first.sets === 1 && first.scalar === '1', 'accept: one call, only a scalar ROW_COUNT, fresh id = 1', `parts=${first.parts} scalar=${first.scalar}`);
+  check(isAccept(first.statement) && first.hash === fixtureHash('equip_item', charId, rev, payload), 'accept: exactly INSERT IGNORE + SELECT ROW_COUNT(), LAST_INSERT_ID() with the caller-computed hash');
+  check(first.parts === 2 && first.sets === 1 && first.scalar === '1' && first.seq > 0, 'accept: one call, count + seq, fresh id = 1 and a positive seq', `parts=${first.parts} scalar=${first.scalar} seq=${first.seq}`);
   const row = await replay(c, id, charId, accountId);
-  check(row?.command_id === id && row.expected_revision === String(rev) && row.status === 'QUEUED' && row.payload_hash === first.hash, 'accept: the authorized SELECT returns the stored revision and the hash the Web computed');
+  check(row?.command_id === id && row.expected_revision === String(rev) && row.status === 'QUEUED' && row.payload_hash === first.hash && row.command_seq === first.seq, 'accept: the authorized SELECT returns the stored revision, hash and same-batch seq');
   await c.query(`UPDATE persistent_agent_state SET revision=revision+7 WHERE char_id=${charId}`);
   const again = await accept(c, id, charId, 'equip_item', payload, rev + 7);
-  check(again.scalar === '0', 'accept: a resend of the same id is ROW_COUNT 0 (nothing inserted)', `scalar=${again.scalar}`);
+  check(again.scalar === '0' && again.seq === null, 'accept: a resend is ROW_COUNT 0 and never trusts the stale insert seq', `scalar=${again.scalar} seq=${again.seq}`);
   const stored = await replay(c, id, charId, accountId);
   check(stored?.expected_revision === String(rev) && stored.payload_hash === first.hash && stored.payload_hash === fixtureHash('equip_item', charId, Number(stored.expected_revision), payload),
     'accept: replay gives the ORIGINAL revision and hash; the Web recomputes the hash from the stored revision and it matches');
@@ -312,7 +318,7 @@ async function acceptContract(c) {
   const [[[noStateId]]] = await c.query(`SELECT command_id FROM persistent_agent_command WHERE char_id=${NO_STATE_CID}`);
   check(await replay(c, noStateId, NO_STATE_CID, ACCOUNT + 5000000) === null, 'accept: without a state row the authorized SELECT returns nothing');
   const quoted = randomUUID(), tricky = JSON.stringify({ text: "it's a \\ test 中文" });
-  const q = await accept(c, quoted, charId, 'chat_message', tricky, rev + 7);
+  const q = await accept(c, quoted, charId, PUBLIC_CHAT_ACTION, tricky, rev + 7);
   const [[[storedPayload]]] = await c.query(`SELECT payload FROM persistent_agent_command WHERE command_id='${quoted}'`);
   check(q.scalar === '1' && storedPayload === tricky && (await replay(c, quoted, charId, accountId))?.payload_hash === q.hash, 'accept: quotes, backslash and CJK round-trip and keep their hash');
   const literal = randomUUID();

@@ -2,7 +2,91 @@
 // loaded right after state-delta.js; it adds createCommandReplay, followResult, settleAutomationCommand, raceItemCommand and
 // itemRefusalText to globalThis.StateDelta.
 (function (root) {
-  const {COMMAND_OUTCOME_TEXT, automationReasonText, knownReasonText} = root.StateDelta;
+  const {COMMAND_OUTCOME_TEXT, automationReasonText} = root.StateDelta;
+  // Native 56a1c3622: only the last arv survives folding/reconnect. Its durable command_seq watermark closes older journeys,
+  // never a frame seq/revision. Decorate the existing bus: K1 ranking, conflicts and listener delivery stay in its one pipeline.
+  const installed = Symbol.for('StateDelta.closedThrough');
+  function decorateCommands(bus, {keep = 64} = {}) {
+    if (bus[installed]) return bus;
+    Object.defineProperty(bus, installed, {value: true});
+    const {deliver, observe, pending, charOf, stats} = bus, inflight = new Map(), characters = new Map();
+    const capacity = Number.isSafeInteger(keep) && keep > 0 ? keep : 64;
+    const positive = value => Number.isSafeInteger(value) && value > 0;
+    const journey = row => row?.action === 'hunt' || row?.payload?.intentVersion === 2 &&
+      (row.action === 'world_map_teleport' && row.payload.kind === 'farm' ||
+        row.action === 'stop_farm' && typeof row.payload.nextFarmMap === 'string' && row.payload.nextFarmMap.trim().length > 0);
+    let lost = 0;
+    const retain = (map, key, value) => {
+      map.delete(key); map.set(key, value);
+      if (map.size > capacity) { map.delete(map.keys().next().value); lost += 1; }
+    };
+    const reconcile = (key, row) => {
+      const state = characters.get(row.charId);
+      if (!positive(row.seq) || !state || row.seq > state.closedThrough) return;
+      inflight.delete(key);
+      const current = bus.latest(row.commandId), last = state.arv;
+      const exact = last?.cmd === row.commandId && ['FARM_STARTED', 'FARM_BLOCKED', 'STANDBY'].includes(last.st);
+      deliver({command: {...(current?.charId === row.charId ? current : {}), ...row, closedThrough: state.closedThrough,
+        status: exact && last.st === 'FARM_STARTED' ? 'CONFIRMED' : 'REJECTED',
+        reasonCode: exact ? last.rc ?? null : 'FARM_ARRIVAL_SUPERSEDED'}});
+    };
+    // HTTP and SSE can cross. Fill only absent safe identity fields, never change a known classification or durable seq.
+    const identify = (incoming, known) => {
+      if (!known || known.commandId !== incoming?.commandId || known.charId !== incoming.charId) return incoming;
+      const sameAction = known.action === incoming.action, payload = {...incoming.payload};
+      for (const field of ['intentVersion', 'kind', 'nextFarmMap']) {
+        if (known.payload?.[field] !== undefined) payload[field] = known.payload[field];
+        else if (!sameAction) delete payload[field];
+      }
+      return {...incoming, action: known.action ?? incoming.action, payload,
+        seq: positive(known.seq) ? known.seq : sameAction ? incoming.seq : known.seq};
+    };
+    bus.deliver = data => {
+      const incoming = identify(data?.command, bus.latest(data?.command?.commandId));
+      const accepted = deliver(incoming ? {...data, command: incoming} : data);
+      if (!incoming?.commandId || !positive(incoming.charId)) return accepted;
+      const key = `${incoming.commandId}|${incoming.charId}`, current = bus.latest(incoming.commandId);
+      if (current?.charId !== incoming.charId) return accepted; // original bus rejected a foreign observer receipt
+      if (bus.isTerminal(current)) { inflight.delete(key); return accepted; }
+      const prior = inflight.get(key), identity = identify(incoming, current);
+      if (!prior && !journey(identity)) return accepted;
+      // Only metadata: the original bus still owns ranking, first terminal and listener delivery.
+      const row = {commandId: incoming.commandId, charId: incoming.charId, action: prior?.action ?? identity.action,
+        seq: positive(prior?.seq) ? prior.seq : positive(current.seq) ? current.seq : identity.seq};
+      retain(inflight, key, row); reconcile(key, row);
+      return accepted;
+    };
+    bus.observe = (charId, type, fields = {}) => {
+      // DeltaClient calls here only after its cid/epoch/seq/gap/gone checks. Position/gone cannot inject a watermark.
+      const cid = Number(charId);
+      if (positive(cid) && (type === 'full' || type === 'delta')) {
+        const prior = characters.get(cid), value = fields?.arv;
+        const arv = value && typeof value === 'object' && !Array.isArray(value)
+          ? {cmd: value.cmd, st: value.st, rc: value.rc} : null;
+        const closedThrough = Math.max(prior?.closedThrough ?? 0,
+          positive(fields?.closedThrough) ? fields.closedThrough : 0, positive(value?.closedThrough) ? value.closedThrough : 0);
+        if (closedThrough || arv || prior) {
+          retain(characters, cid, {closedThrough, arv: type === 'full' || fields?.arv !== undefined ? arv : prior?.arv ?? null});
+          for (const [key, row] of inflight) if (row.charId === cid) reconcile(key, row);
+        }
+      }
+      return observe(charId, type, fields);
+    };
+    bus.charOf = commandId => charOf(commandId) ?? [...inflight.values()].reverse()
+      .find(row => row.commandId === commandId)?.charId ?? null;
+    bus.pending = (limit = 8, charId = null) => [...new Set([...inflight.values()].reverse()
+      .filter(row => charId === null || row.charId === charId).map(row => row.commandId)
+      .concat(pending(Number.MAX_SAFE_INTEGER).filter(id => charId === null || bus.charOf(id) === charId)))].slice(0, limit);
+    bus.stats = () => ({...stats(), lost});
+    return bus;
+  }
+  if (!root.StateDelta.createCommandBus[installed]) {
+    const create = root.StateDelta.createCommandBus;
+    const factory = (options = {}) => decorateCommands(create(options), options);
+    Object.defineProperty(factory, installed, {value: true});
+    root.StateDelta.createCommandBus = factory;
+  }
+  decorateCommands(root.StateDelta.commands);
   // C8 (§9.2): one read of every pending command when results may have been lost: (1) the first accepted full after each open(),
   // (2) an accepted full with a new epoch (once per connection generation and epoch), (3) a full marked cr:1 (an older server's
   // mark for command frames it dropped while congested; since G8L-211 P0 it closes that viewer instead, so this is case (1)), and a command frame with lost>0 (C9). read(charId, commandId) is one GET whose row
@@ -26,10 +110,10 @@
     };
     async function readOne(id, retried = false, active = lifecycle) {
       if (active.signal.aborted) return;
-      const cid = bus.charOf(id) ?? charId(), writer = root.stateWriter, token = writer?.token();
-      const current = () => active === lifecycle && !active.signal.aborted && (!writer ||
+      const cid = bus.charOf(id), writer = root.stateWriter, token = writer?.token();
+      const current = () => active === lifecycle && !active.signal.aborted && cid === charId() && (!writer ||
         root.stateWriter === writer && writer.token() === token && writer.isCurrent?.() !== false);
-      if (!Number.isSafeInteger(cid) || cid <= 0) return;
+      if (!Number.isSafeInteger(cid) || cid <= 0 || !current()) return;
       try {
         const command = await read(cid, id, {signal: active.signal});
         if (current() && command) bus.deliver({ command });
@@ -39,12 +123,12 @@
         let timer, fired = false;
         timer = setTimer(() => {
           fired = true; timers.delete(timer);
-          if (current() && bus.pending().includes(id)) void readOne(id, true, active);
+          if (current() && bus.pending(8, charId()).includes(id)) void readOne(id, true, active);
         }, Math.max(1, wait));
         if (!fired) timers.add(timer);
       }
     }
-    const replay = () => { if (lifecycle.signal.aborted) return 0; const ids = bus.pending(); for (const id of ids) void readOne(id); return ids.length; };
+    const replay = () => { if (lifecycle.signal.aborted) return 0; const ids = bus.pending(8, charId()); for (const id of ids) void readOne(id); return ids.length; };
     return {
       closed,
       opened() { closed(); lifecycle = nextScope(); generation += 1; firstFull = true; },
@@ -158,16 +242,7 @@
       return await Promise.race([state.then((result) => result ?? (stop.signal.aborted ? {cancelled: true} : !isCurrent() ? {} : new Promise(() => {}))), row, cancelled]);
     } finally { stop.abort(); }
   }
-  // Native equipment_outcome_reason / player_mutation_outcome_reason (persistent_agent.cpp); other codes use the shared table.
-  const ITEM_REASON_TEXT = Object.freeze({
-    slot_conflict: '這個部位已穿著其他裝備，請先卸下原本的裝備', class_restricted: '目前的職業不能穿這件裝備',
-    not_equippable: '這個道具目前無法穿上', already_equipped: '這件裝備已經穿在身上', not_equipped: '這件裝備目前沒有穿著',
-    invalid_item: '找不到這個道具，背包可能已變動', item_not_found: '找不到這個道具，背包可能已變動',
-    stale_inventory: '背包剛更新，請再操作一次', STALE_INVENTORY_GENERATION: '背包剛更新，請再操作一次',
-    item_not_usable: '角色目前無法使用這個道具', card_not_card: '選擇的道具不是卡片', target_not_cardable: '這件裝備沒有可插卡的孔',
-    target_not_identified: '裝備尚未鑑定，不能插卡', target_equipped: '裝備穿著中，請先卸下再插卡', no_free_card_slot: '這件裝備的卡片孔已滿',
-    card_incompatible: '這張卡片不能插在這件裝備上', native_rejected: '伺服器拒絕了這次道具操作',
-  });
+  // Native equipment_outcome_reason / player_mutation_outcome_reason (persistent_agent.cpp) words: ReasonText scope `item`, then the shared table (chain `item`).
   // W2 fix11 (review10 M4): a refusal the server answered over HTTP carries its own player sentence (reasonText). It is shown
   // only when the shared code table has nothing, and only if it is a short Chinese sentence: never an English code.
   function serverReasonText(command) {
@@ -177,7 +252,7 @@
   function itemRefusalText(command) {
     if (root.StateDelta.commandOutcome(command) === 'UNKNOWN_CLOSED') return COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED;
     const code = String(command?.reasonCode ?? '').trim();
-    return Object.hasOwn(ITEM_REASON_TEXT, code) ? ITEM_REASON_TEXT[code] : knownReasonText(code) ?? serverReasonText(command) ?? '伺服器拒絕了這次道具操作';
+    return root.ReasonText.known(code, 'item') ?? serverReasonText(command) ?? '伺服器拒絕了這次道具操作';
   }
   Object.assign(root.StateDelta, { pressLocked, heldPressNotice, createCommandReplay, followResult, settleAutomationCommand, raceItemCommand, itemRefusalText, serverReasonText });
 })(globalThis);

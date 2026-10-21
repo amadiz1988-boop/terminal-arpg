@@ -48,6 +48,13 @@ test('pins: every copy equals its manifest hash; the manifest says exactly which
   assert.deepEqual([...pending].sort(), PENDING.map(entry => entry.file).sort(), 'RATCHET_*: registers.mjs PENDING and manifest.pending disagree');
 });
 
+test('Native56a1: command-actions/notify-fields are pinned, only result-sites remains pending in both registers and manifest', () => {
+  for (const name of ['command-actions.json', 'notify-fields.json'])
+    assert.ok(copies().has(name), `PIN_MISSING:${name} must remain the synced Native copy`);
+  assert.deepEqual(manifest().pending, ['result-sites.json']);
+  assert.deepEqual(PENDING.map(entry => entry.file), ['result-sites.json'], 'STALE_LEGACY:remove pending entries that are now pinned, never alter Native manifest to match stale debt');
+});
+
 test('pins vs Native: with NATIVE_REPO the copies equal NATIVE_REF (default origin/main) byte for byte; without it only the hashes run (WARN)', { skip: process.env.NATIVE_REPO ? false : 'NATIVE_REPO not set: copies were not compared with Native (hashes only)' }, () => {
   const native = readNativeFiles(process.env.NATIVE_REPO, process.env.NATIVE_REF || 'origin/main');
   const failures = compareWithNative({ files: copies(), native: native.files });
