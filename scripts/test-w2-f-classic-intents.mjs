@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
+const section = (start, end) => {
+  const at = app.indexOf(start), until = app.indexOf(end, at);
+  assert.ok(at >= 0 && until > at, start);
+  return app.slice(at, until);
+};
+const deferred = () => {let resolve, reject; const promise = new Promise((a, b) => {resolve = a; reject = b;}); return {promise, resolve, reject};};
+const flush = async () => {for (let i = 0; i < 4; i++) await new Promise(r => setImmediate(r));};
+function fixture(extra = {}) {
+  const nodes = new Map();
+  const node = key => {
+    if (!nodes.has(key)) {
+      const classes = new Set();
+      nodes.set(key, {dataset: {}, textContent: '', classList: {
+        contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c),
+      }, setAttribute() {}, focus() {}});
+    }
+    return nodes.get(key);
+  };
+  const c = vm.createContext({AbortController, setTimeout, clearTimeout, Blob, Date,
+    stateStreamSession: {generation: () => 1, isTaken: () => false},
+    audioSaveTimer: null, petSettingsSaveTimer: null, characterCreatePending: false, characterReleasePending: false,
+    lastState: {character: {charId: 7}}, appCommandCharId: 7, appCommandController: null,
+    $: node, ...extra});
+  const run = source => runClassicAppInContext(source, c, app);
+  run(section('let classicAuthEpoch', '\nconst api = async') + section('function appCommandScope(', '\nfunction deliverAppCommand'));
+  return {c, node, run};
+}
+function voiceFixture() {
+  const microphone = deferred(), upload = deferred(), recorders = [], requests = [];
+  let stopped = 0;
+  class Recorder {
+    static isTypeSupported() {return true;}
+    constructor() {this.state = 'inactive'; this.mimeType = 'audio/webm'; recorders.push(this);}
+    start() {this.state = 'recording';}
+    stop() {this.state = 'inactive'; return this.onstop?.();}
+  }
+  const stream = {getTracks: () => [{stop() {stopped++;}}]};
+  const f = fixture({MediaRecorder: Recorder, window: {MediaRecorder: Recorder},
+    navigator: {mediaDevices: {getUserMedia: () => microphone.promise}}, crypto: {randomUUID: () => 'voice-id'},
+    chatCapabilities: {voiceMaxDurationMs: 1000, voiceRecorder: {audioBitsPerSecond: 16000, stopLeadMs: 0, maxBytes: 10000}},
+    voiceStream: null, voiceChunks: [], mediaRecorder: null, voiceStartedAt: 0, voiceStopTimer: null, voiceLimitMs: 1000,
+    currentChatSendChannel: 'public', selectChatSendChannel() {f.c.channelResets++;}, channelResets: 0,
+    api: (url, options) => {requests.push({url, options}); return upload.promise;}});
+  const start = app.includes('let voiceRecordingIntent') ? 'let voiceRecordingIntent' : 'function stopVoiceRecording()';
+  f.run(section('function preferredVoiceMimeType()', '\nfunction stopVoiceRecording()').split('let voiceRecordingIntent')[0] +
+    section(start, "\n$('#logout').onclick"));
+  return {...f, microphone, upload, recorders, requests, stream, stopped: () => stopped};
+}
+test('late microphone permission releases its own stream without starting an old recording', async () => {
+  const f = voiceFixture(), work = f.run('startVoiceRecording()');
+  f.run('beginClassicAuthIntent()'); f.microphone.resolve(f.stream); await work;
+  try {assert.equal(f.recorders.length, 0); assert.equal(f.stopped(), 1); assert.equal(f.c.mediaRecorder, null);}
+  finally {f.run('clearTimeout(voiceStopTimer)');}
+});
+for (const change of ['account', 'channel']) for (const failure of [false, true])
+  test(`late voice upload ${failure ? 'failure' : 'success'} cannot change a new ${change} view`, async () => {
+    const f = voiceFixture(), work = f.run('startVoiceRecording()'); f.microphone.resolve(f.stream); await work;
+    f.recorders[0].ondataavailable({data: new Blob(['x'.repeat(256)])});
+    const uploading = f.recorders[0].stop(); await flush();
+    assert.equal(f.requests.length, 1);
+    if (change === 'account') f.run('beginClassicAuthIntent()'); else f.c.currentChatSendChannel = 'party';
+    f.node('#chatStatus').textContent = 'new view';
+    if (failure) f.upload.reject(Error('old upload failed')); else f.upload.resolve({voiceId: 'old'});
+    await uploading;
+    try {
+      assert.equal(f.node('#chatStatus').textContent, 'new view');
+      assert.equal(f.node('#voiceRecord').dataset.lastVoiceId, undefined);
+      assert.equal(f.c.channelResets, 0);
+    } finally {f.run('clearTimeout(voiceStopTimer)');}
+  });
+test('voice upload timeout remains unknown and never reuploads the recording', async () => {
+  const f = voiceFixture(), work = f.run('startVoiceRecording()'); f.microphone.resolve(f.stream); await work;
+  f.recorders[0].ondataavailable({data: new Blob(['x'.repeat(256)])});
+  const uploading = f.recorders[0].stop(); await flush();
+  f.upload.reject(Object.assign(Error('REQUEST_TIMEOUT'), {code: 'REQUEST_TIMEOUT'})); await uploading;
+  try {assert.equal(f.requests.length, 1); assert.match(f.node('#chatStatus').textContent, /未定|確認/);}
+  finally {f.run('clearTimeout(voiceStopTimer)');}
+});
+test('older reset-info cannot replace a newer read or an in-flight reset', async () => {
+  const reads = [], adopted = [];
+  const f = fixture({authenticated: true, characterResetPendingCommandId: null,
+    api: () => {const d = deferred(); reads.push(d); return d.promise;}, applyCharacterResetInfo: info => adopted.push(info)});
+  f.run(section(app.includes('let characterResetReadSerial') ? 'let characterResetReadSerial' : 'async function refreshCharacterResetInfo()', '\nfunction applyCharacterResetInfo'));
+  const first = f.run('refreshCharacterResetInfo()'), second = f.run('refreshCharacterResetInfo()');
+  reads[1].resolve({new: true}); await second; reads[0].resolve({old: true}); await first;
+  assert.deepEqual(adopted, [{new: true}]);
+  const third = f.run('refreshCharacterResetInfo()'); f.c.characterResetPendingCommandId = 'reset-id';
+  reads[2].resolve({beforeReset: true}); await third;
+  assert.deepEqual(adopted, [{new: true}]);
+});
+test('world-map open intent is captured before its presentation loader resolves', async () => {
+  const loader = deferred(); let opened = 0;
+  const f = fixture({worldMapOpenGeneration: 0, ensureWorldMapTravelPresentation: () => loader.promise,
+    worldMapTravelWaiting: false});
+  f.run(section('async function openWorldMap()', '\nfunction closeWorldMap'));
+  const work = f.run('openWorldMap()'); f.c.worldMapOpenGeneration++;
+  loader.resolve({open() {opened++; return false;}}); await work;
+  assert.equal(opened, 0);
+});
+test('old world-map availability failure cannot close a newer opening', async () => {
+  const read = deferred(); let closed = 0;
+  const presentation = {open: () => true, state: 'MAP_PORTAL_OPEN'};
+  const f = fixture({worldMapOpenGeneration: 0, ensureWorldMapTravelPresentation: async () => presentation,
+    worldMapTravelWaiting: false, RainbowWorldMap: {cancelPendingTap() {}}, closeWorldMapDetail() {},
+    document: {body: {classList: {add() {}}}}, worldMapZoom: null, activateDeferredGameImages() {},
+    prepareWorldMapTravelFilm() {}, farmMapAvailabilityData: null, farmMapAvailabilityPromise: null,
+    loadFarmMapAvailability: () => read.promise, closeWorldMap() {closed++;}});
+  f.run(section('async function openWorldMap()', '\nfunction closeWorldMap'));
+  const work = f.run('openWorldMap()'); await flush(); f.c.worldMapOpenGeneration++;
+  read.reject(Error('old map')); await work.catch(() => {});
+  assert.equal(closed, 0);
+});
+test('hair cache can complete after closing creation without repainting another auth view', async () => {
+  const asset = deferred(); let renders = 0;
+  const f = fixture({hairColorIndexLoad: null, hairColorIndex: null, hairColorRoot: '/hair',
+    readClassicAsset: () => asset.promise, renderCreateAppearance() {renders++;}});
+  f.run(section('function loadHairColorIndex()', '\nconst hairColorZeroAlias'));
+  const work = f.run('loadHairColorIndex()'); f.run('beginClassicAuthIntent()');
+  asset.resolve({swatch: {male: Array(42), female: Array(42)}}); await work;
+  assert.ok(f.c.hairColorIndex); assert.equal(renders, 0);
+});
