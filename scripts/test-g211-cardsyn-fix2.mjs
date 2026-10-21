@@ -134,6 +134,17 @@ test('F2 real registered mount/preview/activate isolates actor locks and retains
   }
 }));
 
+test('F2 unresolved actor fences are bounded and overflow fails closed without eviction', async () => {
+  const h = harness(), c = h.controller;
+  for (let charId = 1; charId <= 65; charId++) {
+    c.snapshot = snapshot({charId}); await h.reject();
+  }
+  assert.equal(c.inventoryLocks.length, 64, 'bounded actor fences');
+  assert.equal(c.inventoryBlocked, true, 'overflow cannot silently forget an unresolved actor');
+  c.snapshot = snapshot({charId: 1});
+  assert.equal(c.inventoryBlocked, true, 'oldest fence is never evicted');
+});
+
 test('F3 same-generation authoritative manual check settles known unchanged rejection only', async () => {
   const h = harness(), c = h.controller;
   await h.reject(); assert.equal(c.inventoryBlocked, true); assert.equal(c.pending, null);
