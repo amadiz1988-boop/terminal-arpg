@@ -61,6 +61,7 @@ for (const stage of ['headers', 'body']) test(`auction preferences ${stage} is b
 for (const end of ['deadline', 'pagehide', 'debounce', 'success']) test(`auction audio save ${end} has one bounded view-owned transport`, async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
   const requests = [], pending = deferred(), window = new EventTarget();
+  let bodyReads = 0;
   const context = {console, ...http, CommandTracking: globalThis.CommandTracking, window, Event, setTimeout, clearTimeout,
     createAuctionClient: () => ({raw: {charId: 7}, refresh: async () => {}, detach() {}}),
     auctionProjection: value => value, connectServicePush: () => ({stop() {}}),
@@ -68,7 +69,7 @@ for (const end of ['deadline', 'pagehide', 'debounce', 'success']) test(`auction
       querySelector() {throw Error('unexpected error UI');}}, location: {assign() {}},
     fetch: async () => ({ok: true, json: async () => ({preferences: {musicVolume: 37}})}),
     stateFetch: async (url, options) => {requests.push({url, options});
-      return end === 'success' ? {ok: true, json() {throw Error('unused save response body');}} : pending.promise;},
+      return end === 'success' ? {ok: true, json() {bodyReads++; throw Error('unused save response body');}} : pending.promise;},
   };
   const source = read('poc/auction-v1/live-bootstrap.mjs').replace(/^import .*;\r?\n/gm, '').replace('await open();', 'globalThis.openingWork = open();');
   vm.runInNewContext(source, context); await context.openingWork;
@@ -90,4 +91,5 @@ for (const end of ['deadline', 'pagehide', 'debounce', 'success']) test(`auction
   window.dispatchEvent(new Event('pagehide'));
   const before = JSON.stringify(audio.get()); pending.resolve({ok: true}); await flush();
   assert.equal(JSON.stringify(audio.get()), before, 'late save cannot overwrite current audio');
+  assert.equal(bodyReads, 0, 'a successful preference save completes at headers without reading a response body');
 });
