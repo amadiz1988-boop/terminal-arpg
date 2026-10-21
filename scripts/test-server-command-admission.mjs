@@ -1,3 +1,8 @@
+import {registerAdmissionCacheCases} from './lib/server-command-admission-cache-cases.mjs';
+import * as httpTransport from '../ops/ro-stack/dashboard/http-read.mjs';
+import * as commandTransport from '../ops/ro-stack/dashboard/command-post.mjs';
+const appImports = text => text.replace(/await import\('\/http-read\.mjs[^']*'\)/g, '__httpTransport')
+  .replace(/await import\('\/command-post\.mjs[^']*'\)/g, '__commandTransport');
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -29,78 +34,7 @@ const setup = (options = {}) => {
   return { submit, calls: () => calls };
 };
 
-test('same UUID/payload, including simultaneous duplicates, executes once and returns original result', async () => {
-  const f = setup(), body = input();
-  const replies = await Promise.all(Array.from({ length: 20 }, () => f.submit(account, body)));
-  assert.equal(f.calls(), 1);
-  for (const reply of replies) assert.equal(reply, replies[0]);
-  assert.equal(await f.submit(account, body), replies[0]);
-});
-test('same UUID with a different payload conflicts before any second execution', async () => {
-  const f = setup(), body = input();
-  const first = f.submit(account, body);
-  await assert.rejects(f.submit(account, { ...body, inventoryIndex: 3 }), { status: 409, message: 'idempotency_conflict' });
-  await first;
-  await assert.rejects(f.submit(account, { ...body, expectedRevision: 8 }), { status: 409 });
-  assert.equal(f.calls(), 1);
-});
-test('object key order and UUID case do not change identity', async () => {
-  const f = setup(), body = input();
-  const first = await f.submit(account, body);
-  assert.equal(await f.submit(account, { commandId: body.commandId.toUpperCase(), inventoryGeneration: 7,
-    inventoryIndex: 2, action: 'use' }), first);
-});
-test('missing commandId is rejected without executing', async () => {
-  const f = setup(), { commandId, ...body } = input();
-  await assert.rejects(f.submit(account, body), { status: 422, message: 'invalid_command_id' });
-  assert.equal(f.calls(), 0);
-});
-
-test('malformed explicit UUID is rejected without executing', async () => {
-  const f = setup();
-  for (const commandId of ['', 'not-uuid', 1, {}])
-    await assert.rejects(f.submit(account, { ...input(), commandId }), { status: 422 });
-  assert.equal(f.calls(), 0);
-});
-test('duplicate result is resolved before inventory changes can invalidate the original action', async () => {
-  let present = true, calls = 0;
-  const f = setup({ queueItemAction: async () => { calls++; if (!present) throw Error('gone'); present = false; return { used: true }; } });
-  const body = input(), first = await f.submit(account, body);
-  assert.equal(await f.submit(account, body), first); assert.equal(calls, 1);
-});
-test('ambiguous operation failure is retained, never repeated', async () => {
-  let calls = 0;
-  const f = setup({ queueItemAction: async () => { calls++; throw new HttpError(503, 'confirmation_unknown'); } });
-  const body = input();
-  await assert.rejects(f.submit(account, body), { status: 503 });
-  await assert.rejects(f.submit(account, body), { status: 503 });
-  assert.equal(calls, 1);
-});
-test('account and character identities isolate cached replies', async () => {
-  const f = setup(), body = input();
-  await f.submit(account, body);
-  await f.submit({ ...account, characterId: 31 }, body);
-  await f.submit({ ...account, accountId: 21 }, body);
-  assert.equal(f.calls(), 3);
-});
-test('bounded store retains active and unexpired requests, then reclaims expired entries', async () => {
-  let now = 0, release;
-  const f = setup({ maxEntries: 1, now: () => now, retentionMs: 100,
-    queueItemAction: () => new Promise(resolve => { release = resolve; }) });
-  const body = input(), first = f.submit(account, body);
-  await Promise.resolve(); now = 1000;
-  await assert.rejects(f.submit(account, input()), { status: 503 });
-  release({ accepted: true }); await first;
-  await assert.rejects(f.submit(account, input()), { status: 503 });
-  now += 100;
-  assert.deepEqual(await f.submit(account, input(), async () => ({ next: true })), { next: true });
-});
-test('all command endpoint namespaces share payload-conflict semantics', async () => {
-  const f = setup(), body = input();
-  const result = await f.submit(account, body, async (_a, b) => ({ status: 202, data: b }), '/api/skill-point');
-  assert.equal(await f.submit(account, body, () => { throw Error('duplicate'); }, '/api/skill-point'), result);
-  await assert.rejects(f.submit(account, body, async () => ({}), '/api/npc-dialog'), { status: 409 });
-});
+registerAdmissionCacheCases({test, assert, setup, input, account, HttpError});
 
 const refusalSource = source.slice(source.indexOf('const PLAYER_REFUSAL_CODES'), source.indexOf('// END PLAYER_REFUSAL_CODES'));
 const playerRefusalCode = vm.runInNewContext(refusalSource + '\nplayerRefusalCode');
@@ -247,7 +181,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
   const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
   const code = app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'));
   const sent = []; let denied = false, locked = 0;
-  const c = vm.createContext({ performance, Headers, URL, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null, setTimeout, clearTimeout,
+  const c = vm.createContext({ __httpTransport: httpTransport, __commandTransport: commandTransport, performance, Headers, URL, AbortController, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null, setTimeout, clearTimeout,
     lastState: null, // app.js api() reads the current character from it (declared at app.js:588)
     location: { href: 'https://example.test/' }, stateStreamTakenOver: () => { locked++; },
     fetch: async (_url, options) => {
@@ -257,7 +191,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
         text: async () => JSON.stringify(denied ? { code: 'state_session_taken' } : { ok: true }) };
     }, session: { isTaken: () => false, generation: () => 0, connect: () => ({ token: 'page-token-1234', resume: true }) }, // stream accepted
   });
-  vm.runInContext(code + '\nstateStreamSession = session;', c);
+  vm.runInContext(appImports(code) + '\nstateStreamSession = session;', c);
   c.options = { method: 'POST', body: JSON.stringify({ action: 'start' }) };
   await vm.runInContext("api('/api/automation', options)", c);
   await vm.runInContext("api('/api/automation', options)", c);
@@ -404,11 +338,11 @@ async function appTab(server, token) {
   const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
   const session = globalThis.StateDelta.createStreamSession(() => token);
   let locked = 0;
-  const c = vm.createContext({ performance, Headers, URL, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null,
+  const c = vm.createContext({ __httpTransport: httpTransport, __commandTransport: commandTransport, performance, Headers, URL, AbortController, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null,
     setTimeout, clearTimeout, lastState: { character: { charId: account.characterId } },
     location: { href: 'https://example.test/' }, fetch: (...args) => server.fetch(...args), session,
     stateStreamTakenOver: () => { locked++; session.markTaken(); } });
-  vm.runInContext(app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys')) + '\nstateStreamSession = session;', c);
+  vm.runInContext(appImports(app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'))) + '\nstateStreamSession = session;', c);
   return { session, writer: c.stateWriter, locked: () => locked,
     api: (url, options) => { c.args = [url, options]; return vm.runInContext('api(...args)', c); } };
 }
@@ -460,7 +394,7 @@ test('every page write transport outside app.js api() sends the stream token', (
   const read = path => readFileSync(new URL(`../ops/ro-stack/dashboard/${path}`, import.meta.url), 'utf8');
   // #216 r2 MINOR-2: these modules pass `method` through options, so any bare fetch( may be a write. The only
   // raw fetch allowed is listed per file and must be a GET (no options spread, no method).
-  const rawGets = { 'poc/auction-v1/live-bootstrap.mjs': ["fetch('/api/preferences', { credentials: 'same-origin', cache: 'no-store' })"] };
+  const rawGets = {}; // Preferences now uses the bounded GET helper; no direct fetch exemption remains.
   for (const file of ['service-entry-session.mjs', 'kafra-ui.mjs', 'merchant-ui.mjs', 'refine-session.mjs',
     'card-synthesis-session.mjs', 'world-tree/core.mjs', 'supply-weight-api.mjs', 'voice-message-ui.mjs',
     'auction-client.mjs', 'poc/gacha-v1/gacha-client.mjs', 'poc/auction-v1/live-bootstrap.mjs']) {

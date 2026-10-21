@@ -13,7 +13,7 @@ export function runClassicAppInContext(source, context, appSource, options) {
     if (!(key in context)) context[key] = value;
   context.classicFixtureHttp = http;
   context.classicFixtureCommandPost = commandPost;
-  if (/\b(?:captureClassicAccountScope|beginClassicAuthIntent)\s*\(/.test(source) &&
+  if (/\b(?:captureClassicAccountScope|beginClassicAuthIntent|classicAuthLifetime|classicAuthEpoch)\b/.test(source) &&
       !source.includes('function captureClassicAccountScope(') &&
       vm.runInContext('typeof captureClassicAccountScope', context) === 'undefined') {
     const start = appSource.indexOf('let classicAuthEpoch');
