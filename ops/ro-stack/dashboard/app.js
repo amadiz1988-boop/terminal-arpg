@@ -771,12 +771,23 @@ const show = (el, on = true) => {
   if (el.id === 'game' && on) void ensureHeimdallMedia().then(media =>
     media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
 };
+async function readClassicAsset(url, {decode = 'json', ...options} = {}) {
+  return globalThis.CommandTracking.boundedAsset(async signal => {
+    const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-f-http');
+    signal.throwIfAborted();
+    const {data} = await readResponseJson(fetch, url, {...options, signal, decode: async (response, signal) => {
+      if (!response.ok) throw new Error('素材讀取失敗');
+      return typeof decode === 'function' ? decode(response, signal) : response[decode]();
+    }});
+    signal.throwIfAborted();
+    return data;
+  }, {signal: options.signal});
+}
 async function loadItemIconManifest() {
   if (!itemIconManifestPromise) {
-    itemIconManifestPromise = fetch('/ro/client/manifest.json', {
+    itemIconManifestPromise = readClassicAsset('/ro/client/manifest.json', {
       cache: 'no-store',
     })
-      .then((response) => response.json())
       .then((manifest) => {
         availableItemIcons = new Set(
           (manifest.derived ?? [])
@@ -794,11 +805,17 @@ async function loadItemIconManifest() {
 function preloadImage(source) {
   return new Promise((resolve, reject) => {
     const image = new Image();
-    image.onload = () =>
-      image.naturalWidth && image.naturalHeight
-        ? resolve(image)
-        : reject(new Error(`空白圖片：${source}`));
-    image.onerror = () => reject(new Error(`無法載入：${source}`));
+    let settled = false;
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      image.onload = image.onerror = null;
+      if (error) { image.src = ''; reject(error); } else resolve(image);
+    };
+    const timer = setTimeout(() => finish(new Error(`圖片讀取逾時：${source}`)), 12_000);
+    image.onload = () => finish(image.naturalWidth && image.naturalHeight ? null : new Error(`空白圖片：${source}`));
+    image.onerror = () => finish(new Error(`無法載入：${source}`));
     image.src = source;
   });
 }
@@ -2423,12 +2440,7 @@ function preloadShowcaseSource(source) {
   if (!showcasePreloads.has(source)) {
     showcasePreloads.set(
       source,
-      new Promise((resolve, reject) => {
-        const image = new Image();
-        image.onload = () => resolve(image);
-        image.onerror = (error) => { showcasePreloads.delete(source); reject(error); };
-        image.src = source;
-      }),
+      preloadImage(source).catch(error => { showcasePreloads.delete(source); throw error; }),
     );
   }
   return showcasePreloads.get(source);
@@ -2678,13 +2690,9 @@ function rotateShowcase(step) {
 
 async function loadCharacterShowcase({ preload = true } = {}) {
   if (!characterShowcase.loading && !characterShowcase.manifest) {
-    characterShowcase.loading = fetch('/ro/client/showcase/manifest.json', {
+    characterShowcase.loading = readClassicAsset('/ro/client/showcase/manifest.json', {
       cache: 'no-store',
     })
-      .then((response) => {
-        if (!response.ok) throw new Error('角色展示素材讀取失敗');
-        return response.json();
-      })
       .then((manifest) => {
         characterShowcase.manifest = manifest;
         return manifest;
@@ -3560,12 +3568,10 @@ function prepareCombatAudio(key) {
   if (!combatAudioContext || !combatSounds[key] || combatAudioBuffers.has(key))
     return Promise.resolve();
   if (combatAudioBufferLoads.has(key)) return combatAudioBufferLoads.get(key);
-  const loading = fetch(combatSounds[key], { cache: 'force-cache' })
-    .then((response) => {
-      if (!response.ok) throw new Error(`音效讀取失敗：${key}`);
-      return response.arrayBuffer();
-    })
-    .then((bytes) => combatAudioContext.decodeAudioData(bytes))
+  const context = combatAudioContext;
+  const loading = readClassicAsset(combatSounds[key], { cache: 'force-cache',
+    decode: async response => context.decodeAudioData(await response.arrayBuffer()),
+  })
     .then((buffer) => combatAudioBuffers.set(key, buffer))
     .catch((error) => console.warn('戰鬥音效解碼失敗，改用媒體播放', error))
     .finally(() => combatAudioBufferLoads.delete(key));
@@ -3899,8 +3905,7 @@ function mapDisplayLabel(mapId, englishName) {
 let mapInfoPrefetch = null;
 function prefetchMapInfo() {
   if (mapInfoData?.maps || mapInfoPrefetch) return mapInfoPrefetch;
-  mapInfoPrefetch = fetch('/ro/data/map-info.json', { cache: 'no-store' })
-    .then((response) => (response.ok ? response.json() : null))
+  mapInfoPrefetch = readClassicAsset('/ro/data/map-info.json', { cache: 'no-store' })
     .then((data) => {
       if (data?.maps) mapInfoData = data;
       return data;
@@ -6192,16 +6197,10 @@ function renderSkillTree(character, derived) {
 
 async function loadSkillTrees() {
   if (!skillTreeData || !skillTreeLayouts || !skillUiAssets) {
-    const [treeResponse, layoutResponse, assetResponse] = await Promise.all([
-      fetch('/ro/data/skill-trees.json', { cache: 'no-store' }),
-      fetch('/skill-tree-layouts.json', { cache: 'no-store' }),
-      fetch('/skill-ui-assets.json', { cache: 'no-store' }),
-    ]);
-    if (!treeResponse.ok) throw new Error('技能資料讀取失敗');
-    if (!layoutResponse.ok) throw new Error('原廠技能樹座標讀取失敗');
-    if (!assetResponse.ok) throw new Error('原廠技能格圖檔讀取失敗');
     [skillTreeData, skillTreeLayouts, skillUiAssets] = await Promise.all([
-      treeResponse.json(), layoutResponse.json(), assetResponse.json(),
+      readClassicAsset('/ro/data/skill-trees.json', { cache: 'no-store' }),
+      readClassicAsset('/skill-tree-layouts.json', { cache: 'no-store' }),
+      readClassicAsset('/skill-ui-assets.json', { cache: 'no-store' }),
     ]);
     lastSkillTreeSignature = '';
   }

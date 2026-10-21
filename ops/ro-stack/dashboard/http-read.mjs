@@ -12,8 +12,8 @@ function responseJson(fetchImpl, url, {
     const writer = globalThis.stateWriter, token = writer?.token();
     const lifecycle = globalThis.CommandTracking?.scope(signal);
     const active = lifecycle?.signal ?? signal;
-    const current = () => !active?.aborted && isCurrent() && (!writer || globalThis.stateWriter === writer &&
-      writer.token() === token && writer.isCurrent?.() !== false);
+    const current = () => !active?.aborted && isCurrent() && globalThis.stateWriter === writer &&
+      (!writer || writer.token() === token && writer.isCurrent?.() !== false);
     let settled = false, timer;
     const finish = (error, value) => {
       if (settled) return;
@@ -40,7 +40,9 @@ function responseJson(fetchImpl, url, {
       const response = await fetchImpl(url, {credentials: 'same-origin', cache: 'no-store', ...options, signal: controller.signal});
       if (settled) return;
       if (!current()) { cancel(); return; }
-      const data = await (decode === 'text' ? response.text() : response.json());
+      const data = await (typeof decode === 'function' ? decode(response, controller.signal) :
+        decode === null ? null : ['json', 'text', 'blob', 'arrayBuffer'].includes(decode) ? response[decode]() :
+          Promise.reject(new Error(code + '_DECODE_INVALID')));
       if (!current()) { cancel(); return; }
       return {response, data};
     }).then(value => finish(null, value), error => current() ? finish(error) : cancel());

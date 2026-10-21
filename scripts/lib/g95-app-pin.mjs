@@ -78,7 +78,8 @@ import assert from 'node:assert/strict';
 // G8L-211 W1 hotfix v2: act() tells settleAutomationCommand whether the wait is a bfcache restore (resumed: late) so a restored older press never takes the notice or the press lock back (app.js +1/-1); cache version w1-hf2; previous identity: e491c46e5897812d26abff360ac2ebbc7e98cf3cfd4ca4577bd55f5afc253ecf.
 // G8L-211 R10 narrow fixes: merge main #294 with P-ASYNC-1; previous identities b58565ecf5855bba63c75f240ec8013c097d3bb5022ddb5008bdcbd57527072a / e491c46e5897812d26abff360ac2ebbc7e98cf3cfd4ca4577bd55f5afc253ecf.
 // G8L-211 R10 narrow fixes: merge main #294 and #292 with P-ASYNC-Q; previous identities a81f2be0ac68337e9d924f139d173bda46b3bf0671d86c424ce75400bd1c70e4 / d058567c80def4a92c12a880543dc9bc8aca7002f4526cd22addb6d0253c516b.
-export const G95_APP_SHA256 = '5c20f8b6deb210e95da73819989455ea2edeed52c0598d5a39819bc78ad4bd5d';
+// G8L-211 W2-F: shared classic asset deadline covers module loading, headers, body and decoding.
+export const G95_APP_SHA256 = '340054b360e0250b289b689041429b659ffb2cb0106202432145a82d2e696404';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
