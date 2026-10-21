@@ -329,6 +329,31 @@ test('CLI 參數：沒指定目標資料庫位置就拒絕，不預設連到任�
 // --restore-enabled puts supply.enabled:true back so a W1 -> old-Web rollback never leaves a character unable to hunt.
 const oldSchema = () => import('./fixtures/main-config-schema-a91d7cba6.mjs');
 
+test('storage-free M1: current defaultCanonicalConfig(1) restores to a valid old-Web config', async () => {
+  const { runRestoreEnabled } = await script();
+  const { validateCanonicalConfig: oldValidate } = await oldSchema();
+  const root = await mkdtemp(join(tmpdir(), 'storage-free-restore-'));
+  try {
+    const path = canonicalConfigPath(root, 2001, 6001);
+    const config = defaultCanonicalConfig(1);
+    await mkdir(join(path, '..'), { recursive: true });
+    await writeFile(path, JSON.stringify(config) + '\n');
+    assert.ok(oldValidate(config).some(error => error.path === 'supply.enabled'));
+    const report = await runRestoreEnabled({ instancesRoot: root, execute: true,
+      backupRoot: join(root, '_backup', 'current-default'), now: NOW });
+    assert.equal(report.converted, 1);
+    const restored = JSON.parse(await readFile(path, 'utf8'));
+    const postErrors = oldValidate(restored);
+    console.log(`storage-free current defaults: converted=${report.converted} postErrors=${JSON.stringify(postErrors)}`);
+    assert.deepEqual(postErrors, [], 'current defaults, not just historical fixtures, must survive W1 rollback');
+    assert.equal(restored.supply.services.storage.minZeny, 0);
+    assert.equal(restored.revision, 2);
+    const again = await runRestoreEnabled({ instancesRoot: root, execute: true,
+      backupRoot: join(root, '_backup', 'second'), now: NOW });
+    assert.equal(again.converted, 0);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 async function w1SavedFixture() {
   // Reproduce W1-era files with their pinned schema, not today's free-storage schema.
   const { defaultCanonicalConfig: historicalDefault } = await oldSchema();
