@@ -19,12 +19,12 @@ const DASH = process.env.W1_SRT_DASH ? resolve(process.env.W1_SRT_DASH) : join(r
 const read = (file) => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
 const MODULE_FILE = 'standby-reason-text.mjs';
 const CODES = ['STORAGE_FULL', 'INVENTORY_FULL_NO_STORAGE', 'INVENTORY_FULL_NOTHING_STORABLE', 'SUPPLY_RETRY_EXHAUSTED', 'STORAGE_ITEM_REJECTED'];
-const { STANDBY_REASON_TEXT } = await import(pathToFileURL(join(DASH, MODULE_FILE)).href);
+const { STANDBY_REASON_TEXT, WEB_ADMISSION_REASON_TEXT } = await import(pathToFileURL(join(DASH, MODULE_FILE)).href);
 
 function stateDeltaContext(withModule = true) {
   const context = vm.createContext({ setTimeout, clearTimeout, AbortController, console });
   context.globalThis = context;
-  if (withModule) context.StandbyReasonText = STANDBY_REASON_TEXT;
+  if (withModule) Object.assign(context, { StandbyReasonText: STANDBY_REASON_TEXT, WebAdmissionReasonText: WEB_ADMISSION_REASON_TEXT });
   for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), context);
   return context;
 }
@@ -118,6 +118,30 @@ test('原表其餘的碼不受影響（搬走五碼後，其他碼的句子照�
   assert.equal(StateDelta.knownReasonText('WORLD_MAP_BUSY'), '角色正在進行其他傳送或行動，請等目前動作結束後再重試。');
   assert.equal(StateDelta.knownReasonText('stale_revision'), '角色狀態剛更新，請再按一次');
   assert.equal(StateDelta.knownReasonText('SOME_NEW_NATIVE_REASON'), undefined);
+});
+
+test('W3-HF3：Web 忙碌拒絕另表凍結，M1 句子只在既有訊息模組，不混入 Native 五碼', () => {
+  const code = 'FARM_START_REQUIRES_STOP', text = '掛機中，請先停止再換掛機圖';
+  assert.deepEqual(WEB_ADMISSION_REASON_TEXT, { [code]: text });
+  assert.ok(Object.isFrozen(WEB_ADMISSION_REASON_TEXT));
+  assert.equal(globalThis.WebAdmissionReasonText, WEB_ADMISSION_REASON_TEXT);
+  assert.equal(Object.hasOwn(STANDBY_REASON_TEXT, code), false);
+  const holders = readdirSync(DASH).filter(file => /\.(js|mjs|html)$/.test(file) && read(file).includes(text));
+  assert.deepEqual(holders, [MODULE_FILE]);
+  const { StateDelta } = stateDeltaContext();
+  assert.equal(StateDelta.knownReasonText(code), text);
+  assert.equal(StateDelta.automationReasonText(code, '伺服器操作失敗'), text);
+  assert.equal(StateDelta.automationReasonText(undefined, code), text);
+});
+
+test('W3-HF3：Web 拒絕表晚掛仍可查，未掛不報錯，原型鏈不算原因碼', () => {
+  const late = stateDeltaContext(false), code = 'FARM_START_REQUIRES_STOP';
+  assert.equal(late.StateDelta.knownReasonText(code), undefined);
+  assert.equal(late.StateDelta.automationReasonText(code), '這次操作沒有完成，請稍後再試');
+  late.WebAdmissionReasonText = WEB_ADMISSION_REASON_TEXT;
+  assert.equal(late.StateDelta.knownReasonText(code), '掛機中，請先停止再換掛機圖');
+  assert.equal(late.StateDelta.knownReasonText('hasOwnProperty'), undefined);
+  assert.equal(late.StateDelta.knownReasonText('toString'), undefined);
 });
 
 test('service-entry-messages.mjs：D7 三碼引用同一份（沒有第二份中文）', async () => {
