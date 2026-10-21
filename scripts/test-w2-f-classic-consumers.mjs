@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const section = (start, end) => {
   const at = app.indexOf(start), until = app.indexOf(end, at);
@@ -17,6 +18,8 @@ function mapFixture(fetch) {
     mapFieldRequestId: 0, mapFieldName: '', mapField: null, mapFieldError: '', minimapTerrain: null, minimapTerrainKey: '',
     minimapLive: {map: 'B'}, minimapFrame: 1, parseFld2: bytes => bytes[0]});
   const asset = app.includes('async function readClassicAsset(') ? section('async function readClassicAsset(', '\nasync function loadItemIconManifest') : '';
+  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8')
+    .replace("import('/http-read.mjs?v=g211-w2-f-http')", 'Promise.resolve(http)'), c);
   vm.runInContext(asset + section('async function ensureMap(', '\nfunction sampleMinimapTrack') + ';globalThis.ensureMap = ensureMap;', c);
   return {c, run: name => vm.runInContext(`ensureMap('${name}')`, c)};
 }
@@ -45,7 +48,7 @@ test('ranking adopts only the latest selection and releases only its own busy st
   const c = vm.createContext({URLSearchParams, rankingState: {}, $: key => nodes[key],
     loadCharacterShowcase: async () => {}, renderRanking() {c.rendered = c.rankingState.classId;},
     api: async () => {const item = deferred(); reads.push(item); return item.promise;}});
-  vm.runInContext(section('async function loadRanking(', '\nfunction setupRankings'), c);
+  runClassicAppInContext(section('async function loadRanking(', '\nfunction setupRankings'), c, app);
   const first = vm.runInContext('loadRanking()', c); await flush();
   nodes['#rankingJob'].value = '2'; const second = vm.runInContext('loadRanking()', c); await flush();
   assert.equal(reads.length, 2, 'new selection must not be discarded by an older read');
@@ -58,6 +61,7 @@ test('ranking adopts only the latest selection and releases only its own busy st
 test('classic image deadline settles once and removes handlers', async t => {
   t.mock.timers.enable({apis: ['setTimeout']}); const images = [];
   const c = vm.createContext({setTimeout, clearTimeout, Image: class {constructor() {images.push(this);}}});
+  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'), c);
   vm.runInContext(section('function preloadImage(', '\nfunction decorateOfficialDamage'), c);
   const work = vm.runInContext("preloadImage('/image')", c); const rejected = assert.rejects(work);
   const late = images[0].onload; t.mock.timers.tick(12_000); await flush();

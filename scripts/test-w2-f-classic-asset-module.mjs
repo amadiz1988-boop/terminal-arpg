@@ -15,7 +15,7 @@ function fixture({module, fetch} = {}) {
     fetch: (_url, options) => {calls++; signal = options.signal; return fetch?.() ?? Promise.resolve({ok: true, json: async () => ({value: 7})});},
   });
   context.window = context;
-  vm.runInContext(source('command-tracking.js'), context);
+  vm.runInContext(source('command-tracking.js').replace("import('/http-read.mjs?v=g211-w2-f-http')", 'loadTransport()'), context);
   const app = source('app.js'), start = app.indexOf('async function readClassicAsset(');
   const end = app.indexOf('\nasync function loadItemIconManifest', start);
   assert.ok(start >= 0 && end > start);

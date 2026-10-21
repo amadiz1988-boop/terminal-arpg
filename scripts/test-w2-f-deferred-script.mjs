@@ -9,7 +9,9 @@ function fixture() {
     createElement: () => ({remove() {this.removed = true;}}), head: {append: script => scripts.push(script)},
   }, setTimeout: (callback, delay) => {timers.set(++next, {callback, delay}); return next;},
   clearTimeout: id => timers.delete(id)});
-  const start = app.indexOf('const deferredScriptPromises = new Map();');
+  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'), context);
+  const start = app.indexOf('const deferredScriptPromises = new Map();') >= 0
+    ? app.indexOf('const deferredScriptPromises = new Map();') : app.indexOf('function loadDeferredScript(');
   const end = app.indexOf('\nasync function loadCharacterSelectionAssets', start);
   assert.ok(start >= 0 && end > start);
   vm.runInContext(app.slice(start, end), context);
