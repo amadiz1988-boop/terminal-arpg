@@ -5,6 +5,11 @@ import {
   CONFIG_FORM_SCHEMA, defaultCanonicalConfig, migrateLegacyConfig, canonicalToOpenKorePreview,
 } from '../ops/ro-stack/dashboard/config-schema.mjs';
 
+test('world-tree Kafra source reference agrees with free Native storage', async () => {
+  const service = JSON.parse(await readFile(new URL('../ops/ro-stack/world-tree-services/services/kafra.json', import.meta.url), 'utf8'));
+  assert.deepEqual(service.fee, { status: 'EXTERNAL', ref: 'npc:F_KafStor fee 0 Zeny' });
+});
+
 test('free storage has no editable minimum-Zeny gate', () => {
   assert.equal(CONFIG_FORM_SCHEMA.supply.fields.some(field => /minZeny|minStorageZeny/.test(`${field.path} ${field.matureKey}`)), false);
   assert.equal(Object.hasOwn(defaultCanonicalConfig(0).supply.services.storage, 'minZeny'), false);
