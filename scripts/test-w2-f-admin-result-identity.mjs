@@ -68,6 +68,46 @@ for (const kind of ['command', 'quarantine', 'sync']) test(`Admin ${kind} malfor
   assert.equal(result.phase, 'unknown'); assert.equal(result.requestId, rid); assert.equal(calls, 1);
 });
 
+for (const status of [401, 403, 429]) test(`Admin POST HTTP ${status} preserves unknown admission rather than inviting resubmit`, async () => {
+  const calls = [];
+  const api = createRescueApi({requestId: () => rid, fetchImpl: async (path, options) => {
+    calls.push({path, options}); return response({ok: false, error: 'admission_unavailable', requestId: rid}, status);
+  }});
+  const result = await api.run('stopAfk', 7, {state: {revision: 4}});
+  assert.equal(result.phase, 'unknown'); assert.equal(result.requestId, rid);
+  assert.equal(result.resultUrl, pathFor('command')); assert.equal(calls.length, 1);
+});
+
+for (const kind of ['command', 'quarantine']) test(`Admin ${kind} incomplete acceptance state stays unknown`, async () => {
+  let calls = 0;
+  const api = createRescueApi({requestId: () => rid, fetchImpl: async () => {
+    calls++; return response({ok: true, charId: 7, requestId: rid, commandId: rid}, 202);
+  }});
+  const result = await api.run(kind === 'quarantine' ? 'liftQuarantine' : 'stopAfk', 7, {state: {revision: 4}});
+  assert.equal(result.phase, 'unknown'); assert.equal(result.resultUrl, pathFor(kind)); assert.equal(calls, 1);
+});
+
+for (const kind of ['command', 'quarantine']) test(`Admin ${kind} exact refusal is still authoritative`, async () => {
+  const body = {...terminalFor(kind), ok: false, state: 'FAILED', reasonCode: 'invalid_transition'};
+  if (kind === 'command') body.command.reasonCode = 'invalid_transition';
+  const api = createRescueApi({fetchImpl: async () => response(body)});
+  const result = await api.readResult(kind === 'quarantine' ? 'liftQuarantine' : 'stopAfk', 7, pendingFor(kind));
+  assert.equal(result.phase, 'failed'); assert.equal(result.code, 'invalid_transition');
+  assert.equal(result.requestId, rid); assert.equal(result.commandId, rid);
+});
+
+test('Admin grind receipt may legitimately use a different command ID', async () => {
+  const calls = [], command = {charId: 7, commandId: foreign, status: 'QUEUED'};
+  const api = createRescueApi({requestId: () => rid, fetchImpl: async (path, options) => {
+    calls.push({path, options});
+    return response(options.method === 'POST' ? {ok: true, charId: 7, requestId: rid, state: 'QUEUED', command}
+      : {ok: true, charId: 7, requestId: rid, state: 'CONFIRMED', command: {...command, status: 'CONFIRMED'}});
+  }});
+  const result = await api.run('setGrindTarget', 7, {state: {revision: 4}, values: {mapId: 'prt_fild08'}});
+  assert.equal(result.phase, 'confirmed'); assert.equal(result.requestId, rid); assert.equal(result.commandId, foreign);
+  assert.equal(calls.length, 2); assert.equal(calls[1].path, pathFor('command'));
+});
+
 test('Admin quarantine lost acceptance already owns a result identity before transport starts', async t => {
   t.mock.timers.enable({apis: ['setTimeout']});
   const calls = [], progress = []; let grant;
