@@ -7,11 +7,11 @@ const source = name => readFileSync(new URL('../ops/ro-stack/dashboard/' + name,
 const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 const flush = async () => {for (let i = 0; i < 30; i++) await Promise.resolve();};
 function fixture({module, fetch} = {}) {
-  const timers = new Map(); let next = 0, calls = 0, signal;
+  const timers = new Map(); let next = 0, calls = 0, imports = 0, signal;
   const context = vm.createContext({AbortController,
     setTimeout: (callback, delay) => {timers.set(++next, {callback, delay}); return next;},
     clearTimeout: id => timers.delete(id),
-    loadTransport: () => module ?? Promise.resolve({readResponseJson}),
+    loadTransport: () => {imports++; return module ?? Promise.resolve({readResponseJson});},
     fetch: (_url, options) => {calls++; signal = options.signal; return fetch?.() ?? Promise.resolve({ok: true, json: async () => ({value: 7})});},
   });
   context.window = context;
@@ -21,7 +21,7 @@ function fixture({module, fetch} = {}) {
   assert.ok(start >= 0 && end > start);
   const code = app.slice(start, end).replace("import('/http-read.mjs?v=g211-w2-f-http')", 'loadTransport()');
   vm.runInContext(code, context);
-  return {timers, get calls() {return calls;}, get signal() {return signal;},
+  return {timers, get calls() {return calls;}, get imports() {return imports;}, get signal() {return signal;},
     load(options = {}) {return context.readClassicAsset('/asset', {setTimer: context.setTimeout, clearTimer: context.clearTimeout, ...options});},
     deadline() {const first = timers.values().next().value; assert.ok(first); assert.ok(first.delay > 0 && first.delay <= 12000); first.callback();},
   };
@@ -31,6 +31,7 @@ test('classic asset module load has a deadline before import settles; late impor
   const late = deferred(), f = fixture({module: late.promise});
   const work = f.load(), rejection = assert.rejects(work, {name: 'TimeoutError'});
   assert.equal(f.timers.size, 1, 'the original asset deadline starts before module loading');
+  await flush(); assert.equal(f.imports, 1); assert.equal(f.calls, 0);
   f.deadline(); await rejection;
   late.resolve({readResponseJson}); await flush();
   assert.equal(f.calls, 0); assert.equal(f.timers.size, 0);
@@ -55,7 +56,9 @@ test('classic asset cancellation during module loading settles and never starts 
   const late = deferred(), owner = new AbortController(), f = fixture({module: late.promise});
   const work = f.load({signal: owner.signal}), rejection = assert.rejects(work, {name: 'AbortError'});
   assert.equal(f.timers.size, 1);
-  owner.abort(); await rejection;
+  await flush(); assert.equal(f.imports, 1); assert.equal(f.calls, 0);
+  owner.abort(); assert.equal(f.timers.size, 0, 'cancellation releases the deadline without awaiting import');
+  await rejection;
   late.resolve({readResponseJson}); await flush();
   assert.equal(f.calls, 0); assert.equal(f.timers.size, 0);
 });
