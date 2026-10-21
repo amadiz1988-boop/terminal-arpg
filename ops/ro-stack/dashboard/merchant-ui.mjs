@@ -1,6 +1,6 @@
 import { merchantCommandPayload, merchantReadbackReady, merchantCatalogIdentity, parseMerchantReceipt } from './merchant-contract.mjs';
 import { followCommand, commandResults, commandOutcome } from './command-wait.mjs';
-import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
+import { COMMAND_OUTCOME_TEXT, isNotDelivered } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
@@ -262,6 +262,7 @@ export class MerchantController {
     this.checking = true;
     try {
     const { charId, commandId } = this.pending;
+    if (first && first.commandId !== commandId) { this.emit('UNCERTAIN', this.snapshot, '伺服器回執尚未可核對'); return; }
     let command;
     const followed = await followCommand({first, results: this.results, commandId, timeoutMs: 20_000,
       signal, isCurrent: current,
@@ -269,8 +270,9 @@ export class MerchantController {
       onDeadline: () => { if (current()) { this.busy = false; this.emit('CHECKING', this.snapshot); } },
       decide: row => {
         command = row;
+        if (isNotDelivered(row, this.pending)) { onTerminal(); return 'stop'; }
         const outcome = commandOutcome(row);
-        if (row.commandId === commandId && row.action === (this.pending.operation === 'SELL' ? 'service_shop_sell' : 'service_shop_buy') &&
+        if (row.status !== 'ABANDONED' && row.commandId === commandId && row.action === (this.pending.operation === 'SELL' ? 'service_shop_sell' : 'service_shop_buy') &&
             ['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
         if (outcome === 'UNCERTAIN') { this.emit('UNCERTAIN', this.snapshot, COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait'; }
         if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION', this.snapshot); return 'wait'; }
@@ -279,7 +281,11 @@ export class MerchantController {
     if (!current()) return;
     if (followed.verdict === 'timeout') { this.emit('UNCERTAIN', this.snapshot, '交易仍在處理中'); return; }
     const outcome = commandOutcome(command);
-    if (command.commandId !== commandId ||
+    if (isNotDelivered(command, this.pending)) {
+      this.storage.removeItem(pendingKey(charId)); this.pending = null;
+      this.emit('REJECTED', this.snapshot, '沒有送達，請再試一次'); return;
+    }
+    if (command.status === 'ABANDONED' || command.commandId !== commandId ||
         command.action !== (this.pending.operation === 'SELL' ? 'service_shop_sell' : 'service_shop_buy')) {
       this.emit('UNCERTAIN', this.snapshot, '伺服器回執尚未可核對');
       return;

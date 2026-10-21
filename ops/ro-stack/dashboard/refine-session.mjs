@@ -1,6 +1,6 @@
 import {refinePayload,refineSelectionContext,receiptMatches,refineReadbackReady,uuid} from './refine-contract.mjs';
 import {followCommand,readbackAfterConfirm,commandResults,commandOutcome} from './command-wait.mjs';
-import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
+import {COMMAND_OUTCOME_TEXT, isNotDelivered} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
@@ -116,12 +116,14 @@ export class RefineController {
     const owner=captureOwner(),generation=this.generation,current=()=>generation===this.generation&&owner()&&!signal.aborted;
     try {
       const p=this.pending;
+      if(first && first.commandId!==p.commandId){this.emit('UNCERTAIN','回執身分不符');return;}
       const {verdict}=await followCommand({first,
         read:async()=>(await this.request(`/api/ro/agents/${p.charId}/ownership/commands/${p.commandId}`, {signal: this.waitAbort.signal})).command,
         results:this.results,commandId:p.commandId,timeoutMs:15000,signal,isCurrent:current,
         onDeadline:()=>{if(current()){this.busy=false;this.emit('CHECKING',COMMAND_OUTCOME_TEXT.CHECKING);}}, // W2 fix4: keep awaiting the push
         decide:async c=>{
-          if(c?.commandId!==p.commandId || c.action!=='service_refine_item'){this.emit('UNCERTAIN','回執身分不符');return 'stop';}
+          if(isNotDelivered(c,p)){onTerminal();this.finish('REJECTED','沒有送達，請再試一次');return 'stop';}
+          if(c?.status==='ABANDONED' || c?.commandId!==p.commandId || c.action!=='service_refine_item'){this.emit('UNCERTAIN','回執身分不符');return 'stop';}
           const outcome=commandOutcome(c);
           if(['CONFIRMED','REJECTED','UNKNOWN_CLOSED'].includes(outcome))onTerminal();
           if(outcome==='REJECTED'){this.finish('REJECTED',c.reasonCode);return 'stop';}

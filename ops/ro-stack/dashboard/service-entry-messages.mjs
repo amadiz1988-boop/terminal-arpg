@@ -77,6 +77,7 @@ export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   SERVICE_SURFACE_UNAVAILABLE: '服務畫面尚未就緒，請重試。',
   SERVICE_SNAPSHOT_PENDING: '服務資料同步中，請按重試。',
   COMMAND_UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準',
+  COMMAND_NOT_DELIVERED: '沒有送達，請再試一次',
   // World Tree lock / supply interruption (world-tree-teleport-lock.mjs, user decision 12:05)
   WORLD_TREE_TELEPORT_BUSY: '另一個世界樹傳送正在進行，請等目前傳送結束後再重試。',
   SUPPLY_IN_PROGRESS: '伺服器尚未能中斷補給，請稍後再重試。',

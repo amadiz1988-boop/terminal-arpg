@@ -1,6 +1,6 @@
 import { kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './kafra-contract.mjs';
 import { followCommand, waitPastDeadline, commandResults, commandOutcome } from './command-wait.mjs';
-import { COMMAND_OUTCOME_TEXT } from './command-outcome.mjs';
+import { COMMAND_OUTCOME_TEXT, isNotDelivered } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
@@ -126,7 +126,10 @@ export class KafraController {
   }
   async decide(command, intent, generation = this.generation, isCurrent = captureOwner(), onTerminal = () => {}) {
     if (!isCurrent() || generation !== this.generation || this.pending !== intent) return 'stop';
-    if (command.commandId !== intent.commandId || command.action !== intent.action) {
+    if (isNotDelivered(command, intent)) {
+      onTerminal(); this.clear(); this.emit('REJECTED', '沒有送達，請再試一次'); return 'stop';
+    }
+    if (command.status === 'ABANDONED' || command.commandId !== intent.commandId || command.action !== intent.action) {
       this.emit('UNCERTAIN', '交易回覆尚未可核對'); return 'stop';
     }
     const outcome = commandOutcome(command);

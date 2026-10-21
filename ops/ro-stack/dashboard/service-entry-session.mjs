@@ -1,4 +1,5 @@
 import {commandResults, commandOutcome, waitJoinPastDeadline} from './command-wait.mjs';
+import {isNotDelivered} from './command-outcome.mjs';
 import {SERVICE_KINDS, serviceEntryPayload, serviceEntryPresentation, serviceEntryLiveVerdict,
   serviceSnapshotMatches} from './service-entry-contract.mjs';
 import {stateFetch} from './state-write.mjs';
@@ -229,7 +230,11 @@ export class ServiceEntrySession {
           if (joined) ({command, live} = joined);
         }
         if (!current()) return false;
-        if (!own(command)) throw Error('SERVICE_RECEIPT_MISMATCH');
+        if (isNotDelivered(command, intent)) {
+          this.storage.removeItem(key(charId));
+          throw Error('COMMAND_NOT_DELIVERED');
+        }
+        if (command?.status === 'ABANDONED' || !own(command)) throw Error('SERVICE_RECEIPT_MISMATCH');
         const outcome = commandOutcome(command);
         if (outcome === 'REJECTED' || outcome === 'UNKNOWN_CLOSED') {
           this.storage.removeItem(key(charId));
