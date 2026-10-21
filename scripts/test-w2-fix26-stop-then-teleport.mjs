@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { stoppableAgentModes, createLiveStatusView, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function section(start, end) {
@@ -29,7 +30,7 @@ function press({ stateRevision = 9, pushes = [{ revision: 8, runtimePhase: 'SUPP
   const queued = [], waits = [], teleported = [], stopRows = new Map();
   let state = { mode: 'AUTO_FARM', revision: 7 }, live = { revision: 7, runtimePhase: 'SUPPLY' };
   const pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map(), store = new Map();
-  const context = {
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
     manualRainbowAdmissions: new Map(), farmOperations: createFarmOperationLifecycle(),
     playerWorldMapProjection: { farmRows: new Map(), townRows: new Map([['prontera', { kind: 'town', townTeleportAvailable: true }]]) },

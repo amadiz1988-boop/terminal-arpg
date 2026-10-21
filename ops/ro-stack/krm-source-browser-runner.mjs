@@ -1,3 +1,4 @@
+import { runWithHandlerNativeWaitContext } from './persistent-agent/handler-native-wait-context.mjs';
 // NON-PRODUCTION source Browser runner. Serves the exact Git blobs of one Web SHA (deployable
 // DASHBOARD_WEB_SOURCE paths only) and a synthetic in-memory API from one loopback listener inside
 // this process, then drives a pinned krm-test-player-scenario-v1 plan in headless Chrome/Edge over CDP.
@@ -115,7 +116,7 @@ export async function loadGachaMedia(repo,source,root){
 }
 export function createSourceServer(source,gacha=null){
   const state={signedIn:false},cache=new Map(),served=new Map(),external=[],missing=[],api=[],gachaMedia=[];
-  const server=createServer(async(req,res)=>{
+  const server=createServer((req,res)=>runWithHandlerNativeWaitContext({mode:'production'},async()=>{
     const u=new URL(req.url,'http://127.0.0.1'),p=u.pathname,send=(status,type,body)=>{
       res.writeHead(status,{'content-type':type,'cache-control':'no-store'});res.end(body);};
     try{
@@ -147,7 +148,7 @@ export function createSourceServer(source,gacha=null){
       if(!prior)served.set(rel,{path:rel,git_blob:oid,sha256,bytes:bytes.length});
       return send(200,TEXT_TYPES[path.extname(rel).toLowerCase()]??'application/octet-stream',bytes);
     }catch(e){if(!res.headersSent)send(500,'text/plain',String(e.message).slice(0,200));}
-  });
+  }));
   return {server,state,served,external,missing,api,gachaMedia};
 }
 // Every served path is re-resolved against the SHA's tree after the run: same blob id, same bytes hash.

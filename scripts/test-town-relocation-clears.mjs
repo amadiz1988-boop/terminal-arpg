@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId }
   from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const stack = resolve(process.env.W_RELOC_STACK_ROOT ?? join(import.meta.dirname, '../ops/ro-stack'));
 const { buildPlayerWorldMapProjection } = await import(pathToFileURL(join(stack, 'persistent-agent/player-world-map-projection.mjs')));
@@ -42,7 +43,7 @@ function harness({ commandStatus, pendingKind = 'town', stage = 'WAIT_WORLD_MAP_
   let marker = durable;
   const pendingRelocations = new Map([[2, { accountId: 1, charId: 2, targetMap: pendingTarget, kind: pendingKind, stage,
     commandId: TOWN_COMMAND, deadline: Date.now() + 60_000 }]]);
-  const context = { HttpError, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId,
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, HttpError, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId,
     randomUUID, worldMapTeleportDecision, worldMapTeleportCost, farmOperations: createFarmOperationLifecycle(),
     playerWorldMapProjection: projection, pendingRelocations, deferredFarmResume: new Map(), relocationRequests: new Set(),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000, nativeSupplyPolicyCommandEnabled: false,

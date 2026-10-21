@@ -105,7 +105,7 @@
       if (f.farm.gainB !== undefined && f.farm.gainB !== null) out.baseExpGained = f.farm.gainB;
       if (f.farm.gainJ !== undefined && f.farm.gainJ !== null) out.jobExpGained = f.farm.gainJ;
     }
-    if (f.cycles !== undefined) derived.cycles = {...previous?.derived?.cycles, ...f.cycles};
+    if (f.cycles !== undefined) derived.cycles = {...previous?.derived?.cycles, ...f.cycles}; if (typeof f.supplyOwns === 'boolean') derived.supplyFlowOwns = f.supplyOwns; else if (full) derived.supplyFlowOwns = null; // P-ASYNC-1: Native's supply owner flag (supply-travel-guard.js); a full without it clears an older one
     // An authoritative full or farm/idle transition clears an older dashboard supply overlay.
     const overlay = supplyOverlay(f, full, previous?.derived?.supplyCycle);
     if (overlay) Object.assign(derived, overlay);

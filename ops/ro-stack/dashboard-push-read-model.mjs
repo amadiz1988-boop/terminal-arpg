@@ -48,6 +48,8 @@ export function createPushReadModel({mirror, now = Date.now, classify = () => un
     for (const [key, value] of Object.entries({jobId: state?.character?.classId, baseLevel: state?.character?.baseLevel,
       jobLevel: state?.character?.jobLevel, baseExp: state?.character?.baseExp, jobExp: state?.character?.jobExp,
       map: f.map, playerX: f.x, playerY: f.y, zeny: f.zeny, runtimePhase: f.phase,
+      // P-ASYNC-1 fix1: Native's supply owner flag; the merged mirror holds the last one, a full replaces it.
+      supplyFlowOwns: typeof f.supplyOwns === 'boolean' ? f.supplyOwns : null,
       supplyItemId: f.supply?.item, supplyItemAmount: f.supply?.amount})) if (value !== undefined) result[key] = value;
     // First packet completeness (#211): Native fields win over the service echo; counters come only from the frame.
     for (const [key, value] of Object.entries({jobId: f.job, baseLevel: Array.isArray(f.lv) ? f.lv[0] : undefined,

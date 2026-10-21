@@ -314,6 +314,14 @@ test('盡力而為的提醒 delegation: a new call that hands (url, request) to 
   assert.deepEqual(scanOf(withRoute('    if (petRouteDisabled(url.pathname)) return json(response, 403, {});')).delegations, []);
 });
 
+test('delegation: a permit callback still exposes its real handler, not the wrapper or diagnostic string', () => {
+  const known = { name: 'handleNewRoutes', why: 'the routes of the new module (not scanned)' };
+  const wrap = name => withRoute(`    if (await withLegacyHandlerNativeWaitPermit('site', '(url,request,response) @try', '${name}', () => ${name}(url, request, response))) return;`);
+  assert.deepEqual(scanOf(wrap(known.name)).delegations.map(entry => entry.name), [known.name]);
+  assert.deepEqual(checkSource(wrap(known.name), { delegated: [known] }), []);
+  assert.ok(has(checkSource(wrap('handleUnknownRoutes'), { delegated: [known] }), 'DELEGATION_UNREGISTERED:handleUnknownRoutes'));
+});
+
 // Six former scanner misses: exercise real runtime admission, not a stronger scanner.
 async function runtimeMiss(body, path, method = 'POST') {
   const gate = createCommandGate({ mode: 'enforce' });

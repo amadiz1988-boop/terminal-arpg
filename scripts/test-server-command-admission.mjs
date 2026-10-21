@@ -4,6 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+// Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+const guardApi = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit };
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
 import { admissionVerdict, withAdmission } from '../ops/ro-stack/command-admission-mark.mjs';
 
@@ -96,7 +99,7 @@ test('real item route uses admission and returns cached HTTP reply on duplicate 
   const start = source.indexOf("    if (url.pathname === '/api/item-action' && request.method === 'POST') {");
   const block = source.slice(start, source.indexOf('\n    }', start) + 6);
   const f = setup(), body = input(), replies = [];
-  const context = { url: { pathname: '/api/item-action' }, request: { method: 'POST' }, account,
+  const context = { ...guardApi, url: { pathname: '/api/item-action' }, request: { method: 'POST' }, account,
     response: {}, requestBody: async () => body, queueItemAction: async () => { return { commandId: body.commandId }; },
     json: (_r, status, data) => { replies.push({ status, data }); return data; } };
   const route = vm.runInNewContext(`(async () => { ${block} })`, context);
@@ -109,7 +112,7 @@ test('real saved-town route retains caller UUID and dedupes before changed world
   const block = source.slice(start, source.indexOf('\n    }', start) + 6);
   const body = { commandId: randomUUID(), mapId: 'g8l_hub' }, f = setup();
   let reads = 0, calls = 0;
-  const context = { url: { pathname: '/api/saved-town' }, request: { method: 'POST' }, account,
+  const context = { ...guardApi, url: { pathname: '/api/saved-town' }, request: { method: 'POST' }, account,
     response: {}, requestBody: async () => body, queueItemAction: async () => { return { commandId: body.commandId }; }, HttpError,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', json: (_r, status, data) => ({ status, data }),
     readCharacterControllerStatus: async () => { reads++; assert.equal(reads, 1); return {
@@ -135,7 +138,7 @@ test('central HTTP dispatcher applies admission to every command namespace', asy
   for (const path of paths) {
     const f = setup(), body = input(); let calls = 0;
     const route = vm.runInNewContext(`(async () => { ${core} })`, {
-      url: { pathname: path }, request: { method: 'POST' }, account, response: {},
+      ...guardApi, url: { pathname: path }, request: { method: 'POST' }, account, response: {},
       requestBody: async () => body, isPlayerCommandRoute, submitPlayerCommand: f.submit, admissionVerdict,
       playerCommandCap: () => {},
       dispatch: async () => { calls++; return { status: 202, data: { done: calls } }; },
@@ -172,7 +175,7 @@ test('real ownership route rejects client paths and resolves only destination in
   const a = source.indexOf("    if (ownershipCommandsMatch && request.method === 'POST') {");
   const block = source.slice(a, source.indexOf('\n    }', a) + 6);
   let body, calls = 0, captured;
-  const context = { ownershipCommandsMatch: ['', '30'], request: { method: 'POST' }, account, hasClientPath,
+  const context = { ...guardApi, ownershipCommandsMatch: ['', '30'], request: { method: 'POST' }, account, hasClientPath,
     response: {}, HttpError, requestBody: async () => body,
     readCharacterControllerStatus: async () => ({ liveStatus: { fresh: true, map: 'prontera' } }),
     serverAgentWarpGraph: async () => new Map(),
@@ -196,7 +199,7 @@ test('complete HTTP handler checks auth, replay and takeover before item dispatc
   const start = normalized.indexOf('async function handleDashboardRequest(');
   const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
   const f = setup(); let currentAccount = account, allowWrite = true, mutations = 0;
-  const c = { URL, performance, HttpError, console: { error: (...args) => { throw args.at(-1); } },
+  const c = { ...guardApi, URL, performance, HttpError, console: { error: (...args) => { throw args.at(-1); } },
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
     discordRouteHandler: async () => false, googleRouteHandler: async () => false,
     mutationOriginAllowed: () => true, sessionAccount: async () => currentAccount,
@@ -294,7 +297,7 @@ function liveHandler(broker, gets = {}, extra = {}) {
   const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
   const command = body => ({ commandId: body.commandId ?? body.requestId, charId: 30, status: 'REJECTED', reasonCode: 'TEST_STOP' });
   const run = vm.runInNewContext(handler + '\nhandleDashboardRequest', {
-    URL, performance, HttpError, console: { error() {} }, queueFullResponse: () => null,
+    ...guardApi, URL, performance, HttpError, console: { error() {} }, queueFullResponse: () => null,
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
     discordRouteHandler: async () => false, googleRouteHandler: async () => false,
     mutationOriginAllowed: () => true, sessionAccount: async () => account,
@@ -308,6 +311,8 @@ function liveHandler(broker, gets = {}, extra = {}) {
     readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
     queueCanaryAutomation: async (_a, _s, body) => ({ command: command(body) }),
     queueManualRainbowIntent: async (_a, _m, _k, { requestId }) => ({ command: command({ requestId }) }),
+    // P-ASYNC-1 supply guard at the town route entry: never supplying here (test-town-reset-supply-guard covers it).
+    refuseWhileSupplying: () => {},
     queueOwnershipCommand: async (_a, _c, body) => command(body),
     savePlayerConfig: async (_a, body) => ({ revision: body.expectedRevision + 1 }),
     requestBody: async request => request.body,
