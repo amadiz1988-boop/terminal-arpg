@@ -148,13 +148,16 @@ function automation(deps) {
 }
 for (const pending of [false, true]) test(`r14e6 B89: actual stop producer carries ownership (${pending ? 'pending cancellation' : 'queued stop'})`, async () => {
   const command = {commandId: id, charId: 7, status: 'CONFIRMED', action: 'stop_farm', resultingRevision: 21};
+  // W3-HF2: a stop over a pending trip now reaches Native too; like the real lifecycle, the cancel runs its work as the owner.
+  let cancelling = false;
   const queue = automation({SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: {START_FARM: 'start_farm', STOP_FARM: 'stop_farm'},
-    farmOperations: {owns: () => !pending, cancel: async (_id, run) => run(), activation: () => null,
+    farmOperations: {owns: () => !pending || cancelling,
+      cancel: async (_id, run) => { cancelling = true; try { return await run(); } finally { cancelling = false; } }, activation: () => null,
       startSnapshot: () => ({commandId: null, unsettled: false}), settledBefore: () => false},
     // W1 hotfix v2: the Web keeps no in-memory relocation; a pending trip is the durable intent record the stop still reads
     deferredFarmResume: new Map(),
     readPersistedRelocation: async () => pending ? {targetMap: 'pay_fild04'} : null, writeJsonAtomic: async () => {}, persistedRelocationPath: () => 'fixture',
-    readCharacterControllerStatus: async () => controller, getOwnershipStatus: async () => idle,
+    readCharacterControllerStatus: async () => ({...controller, actions: {stopFarm: true}, actionBlockers: {}}), getOwnershipStatus: async () => idle,
     queueOwnershipCommand: async () => command, buildW1CommandPayload: () => ({}), HttpError: Error});
   const stopped = await queue({accountId: 1, characterId: 7}, {...controller, actions: {stopFarm: true}}, {action: 'stop'});
   assert.equal(stopped.ownership.charId, 7); assert.equal(stopped.ownership.agentMode, 'PERSISTENT_IDLE');

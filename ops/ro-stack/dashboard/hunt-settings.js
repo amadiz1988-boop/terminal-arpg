@@ -47,6 +47,7 @@ function create(root, getContext, api = createFetchAdapter()) {
     (execution?.applied === true || execution?.editable === true);
   // HUNT_SETTINGS_V3 Native safety is attested separately by the server.
   const safety = () => editable() && execution?.capabilities?.['combat.huntSafety'] === 'SUPPORTED';
+  const weightsEnabled = () => editable() && execution?.capabilities?.['supply.potionWeights'] === 'SUPPORTED';
   const get = (path) => path.split('.').reduce((node, key) => node?.[key], view);
   const set = (path, value) => { const keys = path.split('.'); const last = keys.pop(); keys.reduce((node, key) => node[key], view)[last] = value; };
   const jobSkills = () => {
@@ -176,7 +177,11 @@ function create(root, getContext, api = createFetchAdapter()) {
 
   function supplyPanel() {
     const s = view.supply; const ammo = ammoForClass(ctx().classId);
-    const buyRows = weightSection(weightState(), weightPotions(), { ico, esc });
+    const buyRows = weightsEnabled() ? weightSection(weightState(), weightPotions(), { ico, esc })
+      : [...HEAL_POTIONS, ...(safety() ? BUFF_POTIONS : [])].map((potion) => row({
+        icon: itemIconPath(potion.id), title: potion.name,
+        below: stepper('supply.buy.' + potion.id, LIMITS.buy, ' 瓶'),
+      })).join('');
     const extra = s.keepExtra.map((id) => '<button type="button" class="hs-chip ' + B + '" data-unkeep="' + id + '" aria-pressed="true">' +
       (itemIconPath(id) ? '<img src="' + esc(itemIconPath(id)) + '" alt="">' : '') + esc(inventoryName(id)) + ' ✕</button>').join('');
     const general = [
@@ -184,9 +189,9 @@ function create(root, getContext, api = createFetchAdapter()) {
       row({ icon: ITEM('Red_Potion'), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
         sub: safety() ? '紅、橙、黃、白等所有回復藥水合計' : '有購買的回復藥水任一種低於此數量' }),
       row({ sym: '⚖', title: '負重達到', sub: '70% 以上 HP／SP 不會自然回復・90% 以上無法攻擊', below: slider('supply.weight', LIMITS.weight, '%') }),
-      group('補給清單 · 佔最大負重 %'),
+      group(weightsEnabled() ? '補給清單 · 佔最大負重 %' : '補給清單 · 瓶數'),
       buyRows,
-      '<p class="hs-note">每種藥水照設定的 % 購買，不會自動補滿。往右拉超過上限時其他項按比例縮減；藥水加身上物品必須低於回城負重，最多到回城負重減 1%。價格與 Zeny 以商店結算為準。</p>',
+      '<p class="hs-note">' + (weightsEnabled() ? '每種藥水照設定的 % 購買，不會自動補滿。往右拉超過上限時其他項按比例縮減；藥水加身上物品必須低於回城負重，最多到回城負重減 1%。價格與 Zeny 以商店結算為準。' : '依瓶數補給；百分比補給尚未啟用，不會自動換算。') + '</p>',
       safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: '買不起補給品就停止掛機，留在世界樹待機', cls: 'is-locked', ctl: '待機' }) : '',
       group('固定持有 · 不需購買'),
       row({ icon: ITEM('Wing_Of_Fly'), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗・0 重量', cls: 'is-locked', ctl: '持有 ✓' }),
@@ -271,12 +276,12 @@ function create(root, getContext, api = createFetchAdapter()) {
       tree = skillTree;
       config = payload.config; execution = payload.execution; facts = supplyFacts(payload);
       view = withWeights(viewFromConfig(config), weightsFromConfig(config)); saved = clone(view);
-      const seed = migrationSeed(config, execution);
+      const seed = weightsEnabled() ? migrationSeed(config, execution) : null;
       if (seed?.weights) view = withWeights(view, seed.weights); // unsaved, so the panel is dirty until the player saves
       status = editable() ? '設定在下次開始掛機時生效' : '角色由伺服器代理控制時才能修改設定'; tone = editable() ? '' : 'is-warn';
       // Carried items heavier than at the last save: shrink proportionally so the total stays below the threshold.
       const fitted = fitToBudget(view.supplyWeights, weightState().budget);
-      if (JSON.stringify(fitted) !== JSON.stringify(view.supplyWeights)) {
+      if (weightsEnabled() && JSON.stringify(fitted) !== JSON.stringify(view.supplyWeights)) {
         view.supplyWeights = fitted; status = '身上物品目前較重，藥水百分比已按比例縮減，請確認後儲存'; tone = 'is-warn';
       } else if (seed?.weights) {
         status = seed.reduced ? '已由舊瓶數換算為百分比，總量超過上限已按比例縮減，請確認後儲存' : '已由舊瓶數換算為百分比，請確認後儲存'; tone = 'is-warn';
@@ -292,7 +297,7 @@ function create(root, getContext, api = createFetchAdapter()) {
   async function save() {
     const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety() });
     // Legacy bottle-count settings stay as stored until the player sets a percentage.
-    const writeWeights = Boolean(config.supply?.potionWeights) || JSON.stringify(view.supplyWeights) !== JSON.stringify(saved.supplyWeights);
+    const writeWeights = weightsEnabled() && (Boolean(config.supply?.potionWeights) || JSON.stringify(view.supplyWeights) !== JSON.stringify(saved.supplyWeights));
     if (writeWeights) next.supply.potionWeights = potionWeightsBlock(view.supplyWeights);
     busy = true; status = '正在儲存…'; tone = ''; render();
     try {
@@ -320,12 +325,13 @@ function create(root, getContext, api = createFetchAdapter()) {
     const target = event.target;
     if (target.type !== 'range' || !view) return;
     if (target.dataset.sw) {
+      if (!weightsEnabled()) return;
       // G8L-222 (22:08): step from the current weights so other sliders only stay or shrink within a gesture.
       view.supplyWeights = allocate(view.supplyWeights, target.dataset.sw, toBp(target.value), weightState().budget);
       syncWeightDom(root, weightState()); return;
     }
     const value = Number(target.value); set(target.dataset.k, value);
-    if (target.dataset.k === 'supply.weight') {
+    if (target.dataset.k === 'supply.weight' && weightsEnabled()) {
       view.supplyWeights = fitToBudget(view.supplyWeights, weightState().budget);
       syncWeightDom(root, weightState());
     }
@@ -336,6 +342,7 @@ function create(root, getContext, api = createFetchAdapter()) {
     const target = event.target;
     if (target.type === 'range') { render(); return; }
     if (target.dataset.swn && view) {
+      if (!weightsEnabled()) return;
       view.supplyWeights = allocate(view.supplyWeights, target.dataset.swn, toBp(target.value), weightState().budget); render(); return;
     }
     if (target.type === 'checkbox' && target.dataset.k) { set(target.dataset.k, target.checked); render(); }

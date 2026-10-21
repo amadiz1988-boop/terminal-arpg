@@ -20,7 +20,8 @@ test('掃描有找到 W2 的 refused 點（不是空集合）', () => {
   const codes = refusedCodes().map((entry) => entry.code);
   assert.ok(refusedSites().length >= 40, `sites ${refusedSites().length}`);
   for (const code of ['KAFRA_SELECTION_STALE', 'MERCHANT_SELECTION_STALE', 'REFINE_SELECTION_STALE', 'CARD_SYNTHESIS_SELECTION_STALE', 'stale_revision',
-    'WORLD_MAP_BUSY', 'task_already_active', 'MERCHANT_CATALOG_UNAVAILABLE'])
+    // W3-HF2: task_already_active is Native's busy now, the Web no longer refuses with it; the hunt's own refusal stands in.
+    'WORLD_MAP_BUSY', 'farm_map_not_released', 'MERCHANT_CATALOG_UNAVAILABLE'])
     assert.ok(codes.includes(code), `scan misses ${code}`);
 });
 

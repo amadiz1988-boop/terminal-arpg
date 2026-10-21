@@ -448,6 +448,7 @@ const preferenceCache = new Map();
 const statusSnapshotCache = new Map();
 const statusSnapshotReadState = new Map();
 const observationConfigCache = new Map();
+const grindTargetCommits = new Map(); // W3-HF4: per-account grind-target.json commit tail + generation
 const mapPlayerCountCache = new Map();
 const taskCommandLocks = new Map();
 const statCommandLocks = new Map();
@@ -2774,22 +2775,19 @@ async function queueCanaryAutomation(account, controller, body) {
   const charId = Number(account.characterId);
   if (!farmOperations.owns(charId)) {
     if (body.action === 'stop') {
-      // W2 fix19 (DECISIONS 2026-10-19「review18 後改變 nothing_to_stop 的做法」): a stop is idempotent ("make sure nothing is farming"),
-      // so it always runs the original flow: cancel fence, cancel marker, a controller read inside cancel. Only when that fresh read
-      // proves nothing is farming and no start is in flight does the answer carry settled:'noop' (the stop changed nothing; NOT
-      // admission:'refused', the marker is already written). Anything unsure (read failed, odd mode, a CONFIRMED start the read
-      // does not show, an error anywhere) carries nothing: 結果未定, as before. No decision from the possibly stale route read.
-      // W2 fix20: the start (if any) that had not settled when this stop came in. Memory only, taken before the fence.
+      // W3-HF2 (DECISIONS 2026-10-21「W3 熱修加做第二段」「W3 熱修的停止取消到站開掛交給 N-HUNT-a」): a stop always reaches Native, which
+      // confirms it or refuses it with its own reason, pushed under this commandId (invalid_transition when nothing it can stop runs). The
+      // Web no longer answers PENDING_FARM_CANCELLED or settled:'noop' from its own read (that replaced fix19's noop): a farm-bearing teleport
+      // has handed the arrival start to Native, so a Web-only cancel would show a stop that did not happen. Known gap I-74: Native b7ef86d5
+      // cannot cancel a TELEPORT/CLAIM arrival intent yet (N-HUNT-a closes it); the page then shows Native's refusal, never 已停止.
+      // The cancel fence and the cancelled marker stay: they end a Web-side trip in flight (farmOperations) and its restart record.
       const startAtEntry = farmOperations.startSnapshot(charId);
       return farmOperations.cancel(charId, async () => {
-        const persisted = await readPersistedRelocation(account.accountId);
         await writeJsonAtomic(persistedRelocationPath(account.accountId), {
           cancelled: true, characterId: charId, createdAt: Date.now(),
         });
         const activationId = farmOperations.activation(charId);
-        let startStatus = null;
-        // A start that had already settled before this stop came in (its terminal push, or an earlier stop that waited for it) is
-        // history: nothing to wait for, and its CONFIRMED says nothing about now. Only the fresh read below decides.
+        // A start that had already settled before this stop came in is history: nothing to wait for.
         if (activationId && !farmOperations.settledBefore(charId, startAtEntry)) {
           const settled = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:waitForResetCommand", "(account,charId,activationId) @if(!farmOperations.owns(cha)>if(body.action==='stop')>if(activationId&&!farmOpera)", "waitForResetCommand", () => waitForResetCommand(account, charId, activationId))
             .catch((error) => {
@@ -2798,23 +2796,10 @@ async function queueCanaryAutomation(account, controller, body) {
             });
           if (!['CONFIRMED', 'REJECTED', 'FAILED', 'NOT_FOUND'].includes(settled.status))
             throw new HttpError(409, 'farm_activation_settling');
-          startStatus = settled.status;
           farmOperations.settleActivation(charId, activationId);
         }
         const current = await readCharacterControllerStatus(account, charId,
           { includeFarmTarget: true });
-        if (persisted?.targetMap && current.available && current.controller === SERVER_AGENT_OWNER &&
-            current.agentMode === 'PERSISTENT_IDLE')
-          return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED',
-            ownership: await getOwnershipStatus(account, charId), controller: current };
-        // A start that was still unsettled when the stop came in, and ended CONFIRMED while the stop waited, means a farm exists; an idle read
-        // next to it is a contradiction, not proof. A start already settled before the stop is history (settledBefore) and is not waited for.
-        if (current.available === true && current.controller === SERVER_AGENT_OWNER && current.agentMode === 'PERSISTENT_IDLE' &&
-            current.actionBlockers?.stopFarm === 'nothing_to_stop' && current.farmRunning !== true && startStatus !== 'CONFIRMED' &&
-            // a manual map / teleport press still before its fence will cancel this stop's effect and go on to move and farm
-            !manualRainbowAdmissions.has(charId))
-          return { executor: SERVER_AGENT_OWNER, settled: 'noop', reason: 'nothing_to_stop', message: '目前沒有進行中的掛機。',
-            ownership: await getOwnershipStatus(account, charId), controller: current };
         return withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation", "(account,current,body) @if(!farmOperations.owns(cha)>if(body.action==='stop')", "queueCanaryAutomation", () => queueCanaryAutomation(account, current, body));
       });
     }
@@ -2837,15 +2822,12 @@ async function queueCanaryAutomation(account, controller, body) {
       ? controller.actionBlockers.startFarm
       : controller.actionBlockers.stopFarm) ?? 'invalid_transition';
     // W2 fix15 (整合預演 r3 §3): a refused start is decided from the controller read and wrote nothing, so it is a refusal
-    // (the page maps task_already_active etc. to its plain text). A refused stop is not: its cancel already wrote the marker.
-    const error = new HttpError(409, blocker, 0, '', action === W1_ACTION.START_FARM ? 'refused' : '');
-    if (blocker === 'task_already_active') error.automationController = controller;
-    throw error;
+    // (the page maps the code to its plain text). A refused stop is not: its cancel already wrote the marker.
+    // W3-HF2: busy is no longer one of these (Native judges it), so no controller rides on the refusal any more.
+    throw new HttpError(409, blocker, 0, '', action === W1_ACTION.START_FARM ? 'refused' : '');
   }
-  // A farm target that is not the character's authoritative current map is a
-  // relocation, not a direct start: rAthena only accepts start_farm on the
-  // target map, so reuse the W4 coordinator (STOP_FARM -> START_NAVIGATION ->
-  // arrival -> START_FARM). An unavailable live position fails closed.
+  // Cross-map hunting carries canonical farmRules in world_map_teleport;
+  // Native N-ARRIVE-N1 starts on arrival, without a Web arrival coordinator.
   if (action === W1_ACTION.START_FARM) {
     // FARMABLE_MAP_REQUIRED: a persisted map with no monster spawn is an explicit
     // blocker, never silently rewritten to another map.
@@ -2861,6 +2843,8 @@ async function queueCanaryAutomation(account, controller, body) {
     // W2 fix11 M6: the relocation's ids come from the request id, so a resend that reaches another process (or a
     // restarted one) hits the same INSERT IGNORE keys instead of teleporting a second time.
     const requestId = teleportRequestId(body.commandId, () => new HttpError(422, 'invalid_request_id'));
+    if (currentMap !== targetMap && controller.agentMode === 'AUTO_FARM')
+      throw new HttpError(409, 'FARM_START_REQUIRES_STOP', 0, '', 'refused');
     if (currentMap !== targetMap)
       return await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queuePlayerWorldMapTeleport", "(account,controller,targetMap,'farm',{requestId}) @if(action===W1_ACTION.START)>if(currentMap!==targetMap)", "queuePlayerWorldMapTeleport", () => queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm', { requestId }));
   }
@@ -3196,10 +3180,12 @@ function claimManualRefusal(error, hadPrevious = false, prepared = false) {
   // W2 fix23 (review22 m-2): a Native command of this press (the supply-policy configuration) was already sent: not a 0-side-effect refusal.
   const wrote = error?.manualTravelWrote === true;
   const status = Number(error?.statusCode);
+  // W3-HF5 (review4 R4-M1): a 503 whose throw site wrote nothing (GRIND_TARGET_BUSY) is a refusal like a 4xx; any other 503 is not.
+  const refusable = error instanceof HttpError && ((status >= 400 && status < 500) || error.refusedBeforeWrite === true);
   if (unqueued && !hadPrevious && !stopped && !wrote) {
-    if (error instanceof HttpError && status >= 400 && status < 500 && !error.admission) error.admission = 'refused';
+    if (refusable && !error.admission) error.admission = 'refused';
   } else if (error?.admission === 'refused') delete error.admission;
-  const ends = prepared || (unqueued && error instanceof HttpError && status >= 400 && status < 500);
+  const ends = prepared || (unqueued && refusable);
   if (ends && error && typeof error === 'object' && error.admission !== 'refused') {
     error.pressEnded = true;
     // a confirmed stop is a known result: settled:'ended'; a confirmed stop whose rows cannot say the character may be teleported yet (fix27) -> settled:'stopped_only'
@@ -3569,22 +3555,18 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       return { reason: 'ALREADY_ON_TARGET_MAP', message: '已經在該地圖',
         targetMap: mapId, grindTarget: await readGrindTarget(account) };
     if (kind === 'farm' && currentMap === mapId) {
-      const grindTarget = {
-        mapId, name: row.name ?? mapId,
-        levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
-        source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now(),
-      };
       const activation = await farmSelectionActivation(account, mapId, recovering, requestId);
-      if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm', { activation });
       let command;
+      // W3-HF5 (review4 R4-M1): adopt before the marker, so a refused commit (GRIND_TARGET_BUSY) leaves only the press's own marker
+      const restoreTarget = await adoptWorldMapFarmTarget(account, controller, mapId, row);
+      if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm', { activation })
+        .catch(async (error) => { await restoreTarget(); throw error; });
       try {
-        await writeJsonAtomic(join(instancesRoot, instanceId(account.accountId),
-          'grind-target.json'), grindTarget);
-        observationConfigCache.delete(`grind:${Number(account.accountId)}`);
         command = await queueArrivedFarmActivation(account,
           { targetMap: mapId, activation }, Number(controller.revision));
         if (!command) throw new HttpError(409, 'farm_arrival_not_confirmed');
       } catch (error) {
+        if (!commandMayBeStored(error)) await restoreTarget();
         if (!recovering && farmOperations.activation(charId) !== activation.commandId)
           await clearPersistedRelocation(account);
         throw error;
@@ -3602,23 +3584,32 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         // supply branch fail-closed; ordinary travel uses Native's 0,0 mode.
         if (!row.landing)
           throw new HttpError(409, 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE');
-        if (!recovering)
-          await writePersistedRelocation(account, mapId, 'world-map-farm',
-            { parentFarmMap: controller.targetMap ?? null });
-        if (preflight.reason !== 'SUPPLY_REQUIRED')
-          throw new HttpError(503, preflight.reason);
-        const [services, supplyPolicy] = await Promise.all([
-          nativeSupplyServicePlan(account), loadNativeSupplyPolicy(account),
-        ]);
-        const farmRules = mode === 'PERSISTENT_IDLE'
-          ? await buildCanonicalFarmRules(account, { targetMap: mapId,
-              lootEnabled: true, survivalEnabled: true,
-              deathRecoveryEnabled: true }) : null;
-        const command = await queueOwnershipCommand(account, charId,
-          { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision), commandId },
-          { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
-            kind: 'farm', supplyPolicy, ...services,
-            ...(farmRules ? { farmRules } : {}) });
+        // W3-HF5 (review4 R4-M1): adopt before the marker; every failure up to the INSERT is proven not stored and restores it
+        const restoreTarget = preflight.reason === 'SUPPLY_REQUIRED'
+          ? await adoptWorldMapFarmTarget(account, controller, mapId, row) : null;
+        let command;
+        try {
+          if (!recovering)
+            await writePersistedRelocation(account, mapId, 'world-map-farm',
+              { parentFarmMap: controller.targetMap ?? null });
+          if (preflight.reason !== 'SUPPLY_REQUIRED')
+            throw new HttpError(503, preflight.reason);
+          const [services, supplyPolicy] = await Promise.all([
+            nativeSupplyServicePlan(account), loadNativeSupplyPolicy(account),
+          ]);
+          const farmRules = mode === 'PERSISTENT_IDLE'
+            ? await buildCanonicalFarmRules(account, { targetMap: mapId,
+                lootEnabled: true, survivalEnabled: true,
+                deathRecoveryEnabled: true }) : null;
+          command = await queueOwnershipCommand(account, charId,
+            { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision), commandId },
+            { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
+              kind: 'farm', supplyPolicy, ...services,
+              ...(farmRules ? { farmRules } : {}) });
+        } catch (error) {
+          if (restoreTarget && !commandMayBeStored(error)) await restoreTarget();
+          throw error;
+        }
         return { reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,
           command, supplyReason: preflight.supplyReason };
       }
@@ -3631,8 +3622,12 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     const intentKind = `world-map-${kind}`;
     const activation = kind === 'farm'
       ? await farmSelectionActivation(account, mapId, recovering, requestId) : null;
-    if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation, requestId });
     let command;
+    // W3-HF5 (review4 R4-M1): adopt before the marker (see the same-map branch)
+    const restoreTarget = kind === 'farm'
+      ? await adoptWorldMapFarmTarget(account, controller, mapId, row) : null;
+    if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation, requestId })
+      .catch(async (error) => { if (restoreTarget) await restoreTarget(); throw error; });
     try {
       command = mode === 'AUTO_FARM'
         ? await queueOwnershipCommand(account, charId,
@@ -3643,9 +3638,11 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         : await queueOwnershipCommand(account, charId,
           { action: 'world_map_teleport', expectedRevision: Number(controller.revision), commandId },
           { targetMap: mapId, kind, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
+            ...(kind === 'farm' ? { farmRules: activation.rules } : {}),
             ...(nativeSupplyPolicyCommandEnabled && kind === 'farm'
               ? { supplyPolicy: await loadNativeSupplyPolicy(account) } : {}) });
     } catch (error) {
+      if (restoreTarget && !commandMayBeStored(error)) await restoreTarget();
       if (!recovering) await clearPersistedRelocation(account);
       throw error;
     }
@@ -3655,6 +3652,58 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     if (policyWritten && error && typeof error === 'object') error.manualTravelWrote = true;
     throw error;
   }
+}
+
+// W3-HF3 (DECISIONS「M2 補充裁定」): commit the player's selection before INSERT can wake Native.
+// Only a failure proven not stored restores it (W3-HF4: commandMayBeStored); a later Native refusal does not undo a player's choice.
+// The hunt button's own trip (its target is this map already) leaves the existing policy source unchanged.
+async function adoptWorldMapFarmTarget(account, controller, mapId, row) {
+  if (String(controller.farmTarget?.targetMap ?? '') === mapId) return async () => {};
+  const adopted = await commitGrindTarget(account, () => ({
+    mapId, name: row.name ?? mapId, levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
+    source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now() }));
+  // Undo only this request's own write: a later commit (another choice) stays.
+  return () => commitGrindTarget(account, (_raw, generation) =>
+    generation === adopted.generation ? adopted.raw : undefined, { rollback: true });
+}
+
+function commandMayBeStored(error) {
+  return error?.commandMayBeStored === true;
+}
+
+function grindTargetGeneration(key) {
+  return grindTargetCommits.get(key)?.generation ?? 0;
+}
+
+// W3-HF4 (review3 M1/m1): every grind-target.json writer commits here. Per account, one short file read + write at a time
+// (no SQL and no Native wait inside), decided against the file as it is now. decide(raw, generation) returns the record to
+// write, null to remove the file, or undefined to keep it. Each write bumps the generation and publishes the cache, so a
+// stale decision or a read that a commit overtook cannot bring an older value back. At most 8 wait per account (a rollback
+// always gets in); beyond that the newest is refused before it writes anything.
+async function commitGrindTarget(account, decide, { rollback = false } = {}) {
+  const key = `grind:${Number(account.accountId)}`;
+  const path = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
+  let commits = grindTargetCommits.get(key);
+  if (!commits) grindTargetCommits.set(key, commits = { generation: 0, waiting: 0, tail: Promise.resolve() });
+  if (!rollback && commits.waiting >= 8)
+    throw Object.assign(new HttpError(503, 'GRIND_TARGET_BUSY', 1), { refusedBeforeWrite: true });
+  commits.waiting += 1;
+  const run = commits.tail.then(async () => {
+    let text = null, raw = null;
+    try { text = await readFile(path, 'utf8'); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    // W3-HF5 (review4 R4-m1): a file that does not parse is no setting, as readGrindTarget reads it; other I/O errors still throw
+    if (text !== null) try { raw = JSON.parse(text); } catch { raw = null; }
+    const next = decide(raw, commits.generation);
+    if (next === undefined) return { raw, written: false, generation: commits.generation };
+    if (next === null) await unlink(path).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+    else await writeJsonAtomic(path, next);
+    commits.generation += 1;
+    observationConfigCache.set(key, { at: Date.now(), value: next === null ? null : normalizeGrindTarget(next), pending: null });
+    return { raw, written: true, generation: commits.generation };
+  }).finally(() => { commits.waiting -= 1; });
+  commits.tail = run.catch(() => {});
+  return run;
 }
 
 // ---------------------------------------------------------------------------
@@ -4189,9 +4238,14 @@ async function queueOwnershipCommand(
   const wasWatching = commandResultPush.has(charId, commandId); // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
   commandResultPush.register(charId, commandId, action);
   // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
+  // W3-HF4 (review3 M2): from the INSERT on, a failure may hide a stored command (sql(): only a pool queue-full never reached
+  // the database). Such an error carries commandMayBeStored; a caller undoes its own side effects only for an unmarked one.
   let writeResult;
   try { writeResult = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim(); }
-  catch (error) { commandResultPush.unregister(charId, commandId); throw error; }
+  catch (error) {
+    commandResultPush.unregister(charId, commandId);
+    throw databaseQueueFull(error) ? error : Object.assign(error, { commandMayBeStored: true });
+  }
   // LAST_INSERT_ID is session-stale after INSERT IGNORE=0: use it only for a fresh row.
   const [affected, insertedSeq] = writeResult.split('\t');
   const seq = Number(insertedSeq);
@@ -4223,10 +4277,11 @@ async function queueOwnershipCommand(
         errorCode: 'idempotency_conflict',
         commandId,
       }).catch(() => {});
+      throw error; // the row under this UUID is another request's: this payload is not stored
     }
-    throw error;
+    throw Object.assign(error, { commandMayBeStored: true }); // ROW_COUNT 0: a copy is stored, its read failed
   }
-  if (!command) throw new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN');
+  if (!command) throw Object.assign(new HttpError(503, 'COMMAND_ADMISSION_UNKNOWN'), { commandMayBeStored: true });
   return ownershipCommandReadback(account, charId, command);
 }
 
@@ -4803,7 +4858,7 @@ const PLAYER_REFUSAL_CODES = new Set([
   'KAFRA_INTENT_INVALID', 'JOB_CHANGE_INTENT_INVALID', 'SERVICE_ENTRY_INTENT_INVALID', 'KAFRA_SCHEMA_UNAVAILABLE', 'KAFRA_READBACK_STALE',
   'MERCHANT_CATALOG_UNAVAILABLE', 'MERCHANT_SCHEMA_UNAVAILABLE', 'MERCHANT_CATALOG_INVALID', 'HUB_SAVE_REQUIRED',
   'SERVER_AGENT_IDLE_REQUIRED', 'SAVED_TOWN_REQUIRES_PRESENCE', 'character_required', 'agent_position_unavailable',
-  'farm_target_unresolved', 'farm_map_not_farmable', 'farm_map_not_released', 'ownership_conflict',
+  'FARM_START_REQUIRES_STOP', 'farm_target_unresolved', 'farm_map_not_farmable', 'farm_map_not_released', 'ownership_conflict',
   'agent_not_owner', 'invalid_transition',
   // W2 fix22 (review21 M-1, M-3)
   'WORLD_MAP_STATUS_SYNCING', 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE',
@@ -4815,9 +4870,10 @@ const PLAYER_REFUSAL_CODES = new Set([
 // The code is the message's first word: INSUFFICIENT_ZENY carries "required=… current=…" after it, which stays off the wire.
 function playerRefusalCode(error, status) {
   const code = String(error?.message ?? '').split(' ', 1)[0];
-  // a refusal the player can retry shortly answers 503: only these two refused sites carry a code with it
+  // a refusal the player can retry shortly answers 503: only these refused sites carry a code with it
   const listed = status >= 400 && status < 500 ? PLAYER_REFUSAL_CODES.has(code)
-    : status === 503 && (code === 'agent_position_unavailable' || code === 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE');
+    : status === 503 && (code === 'agent_position_unavailable' || code === 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE' ||
+      code === 'GRIND_TARGET_BUSY');
   return listed ? { code } : {};
 }
 // END PLAYER_REFUSAL_CODES
@@ -8185,48 +8241,55 @@ async function readGrindTarget(account) {
   if (cached?.value !== undefined && now - cached.at < 1_000)
     return cached.value;
   if (cached?.pending) return await cached.pending;
+  // W3-HF4 (review3 m1): a read that a commit overtook (generation moved, or the entry was replaced) does not publish.
+  const generation = grindTargetGeneration(key);
   const pending = (async () => {
     try {
-      const value = JSON.parse(
+      return normalizeGrindTarget(JSON.parse(
         await readFile(
           join(instancesRoot, instanceId(account.accountId), 'grind-target.json'),
           'utf8',
         ),
-      );
-      // MOB_SELECTION_REMOVED / LEGACY_MOBID_IGNORED: only targetMap is read.
-      // A legacy mobId in an old grind-target.json is ignored, never exposed,
-      // never a filter and never used to reject or rewrite the map.
-      return /^[a-z0-9_]{1,31}$/.test(value?.mapId ?? '')
-        ? {
-            mapId: value.mapId,
-            name: String(value.name ?? value.mapId),
-            levelRange: value.levelRange ?? null,
-            updatedAt: Number(value.updatedAt ?? 0),
-            source: Object.values(FARM_MAP_SOURCE).includes(String(value.source ?? ''))
-              ? String(value.source)
-              : null,
-            legacyUnclassified: !Object.values(FARM_MAP_SOURCE).includes(
-              String(value.source ?? ''),
-            ),
-          }
-        : null;
+      ));
     } catch {
       return null;
     }
   })();
-  observationConfigCache.set(key, {
+  const entry = {
     at: cached?.at ?? 0,
     value: cached?.value,
     pending,
-  });
+  };
+  observationConfigCache.set(key, entry);
   try {
     const value = await pending;
-    observationConfigCache.set(key, { at: Date.now(), value, pending: null });
+    if (observationConfigCache.get(key) === entry && grindTargetGeneration(key) === generation)
+      observationConfigCache.set(key, { at: Date.now(), value, pending: null });
     return value;
   } catch (error) {
-    observationConfigCache.delete(key);
+    if (observationConfigCache.get(key) === entry) observationConfigCache.delete(key);
     throw error;
   }
+}
+
+// MOB_SELECTION_REMOVED / LEGACY_MOBID_IGNORED: only targetMap is read.
+// A legacy mobId in an old grind-target.json is ignored, never exposed,
+// never a filter and never used to reject or rewrite the map.
+function normalizeGrindTarget(value) {
+  return /^[a-z0-9_]{1,31}$/.test(value?.mapId ?? '')
+    ? {
+        mapId: value.mapId,
+        name: String(value.name ?? value.mapId),
+        levelRange: value.levelRange ?? null,
+        updatedAt: Number(value.updatedAt ?? 0),
+        source: Object.values(FARM_MAP_SOURCE).includes(String(value.source ?? ''))
+          ? String(value.source)
+          : null,
+        legacyUnclassified: !Object.values(FARM_MAP_SOURCE).includes(
+          String(value.source ?? ''),
+        ),
+      }
+    : null;
 }
 
 async function readCharacterSavePoint(accountId, charId = null) {
@@ -8361,14 +8424,8 @@ async function saveGrindTarget(account, requestedMapId) {
     source: FARM_MAP_SOURCE.PLAYER_OVERRIDE,
     updatedAt: Date.now(),
   };
-  const previousTarget = await readGrindTarget(account),
-    targetPath = join(instancesRoot, id, 'grind-target.json');
-  await writeJsonAtomic(targetPath, target);
-  observationConfigCache.set(`grind:${Number(account.accountId)}`, {
-    at: Date.now(),
-    value: target,
-    pending: null,
-  });
+  const previousTarget = await readGrindTarget(account);
+  await commitGrindTarget(account, () => target);
   const configPath = join(instancesRoot, id, 'control', 'config.txt');
   let config = await readFile(configPath, 'utf8');
   const originalConfig = config;
@@ -8662,7 +8719,8 @@ async function nativeSupplyConfigExecution(account, config) {
       ? 'SAVED_FOR_NEXT_FARM' : 'POLICY_NOT_YET_CONFIRMED',
     capabilities: m1ConfigExecutionCapabilities(nativeSupplyPolicyCommandEnabled, true, undefined,
       ownership.targetRules?.supplyWeightContractVersion === 1),
-    weightMigration: config.supply.potionWeights === undefined ?
+    weightMigration: ownership.targetRules?.supplyWeightContractVersion === 1 &&
+      supplyWeightCommandEnabled() && config.supply.potionWeights === undefined ?
       migratePotionWeights(config, ownership.targetRules?.supplyWeightFacts) : null,
     weightFacts: ownership.targetRules?.supplyWeightContractVersion === 1 ? ownership.targetRules?.supplyWeightFacts : null };
 }
@@ -9686,22 +9744,21 @@ async function ensureDefaultGrindTarget(account, existingTarget) {
     source: FARM_MAP_SOURCE.DEFAULT_POLICY,
     updatedAt: Date.now(),
   };
-  const targetPath = join(
-    instancesRoot,
-    instanceId(account.accountId),
-    'grind-target.json',
-  );
+  // W3-HF4 (review3 M1): decide again against the file as committed now. A player choice (or a legacy record) that
+  // landed while base_level was read wins, and so does the same default written by another read.
+  let committed;
   try {
-    await writeJsonAtomic(targetPath, target);
+    committed = await commitGrindTarget(account, (raw) => {
+      const current = normalizeGrindTarget(raw);
+      if (current?.source === FARM_MAP_SOURCE.PLAYER_OVERRIDE || current?.legacyUnclassified ||
+          (current?.source === FARM_MAP_SOURCE.DEFAULT_POLICY && current.mapId === resolved.mapId))
+        return undefined;
+      return target;
+    });
   } catch {
     return existingTarget;
   }
-  observationConfigCache.set(`grind:${Number(account.accountId)}`, {
-    at: Date.now(),
-    value: target,
-    pending: null,
-  });
-  return target;
+  return committed.written ? target : normalizeGrindTarget(committed.raw);
 }
 
 async function handleAdminFixtureNavigationRequest(url, request, response) {
@@ -12138,10 +12195,6 @@ async function handleDashboardRequest(request, response) {
       {
         ...playerRefusalCode(error, status),
         ...codedErrorBody(error, status, HttpError, publicErrorMessage),
-        ...(error.automationController ? {
-          code: 'task_already_active', blocker: 'task_already_active',
-          controller: error.automationController,
-        } : {}),
         // W2 fix21 (M2-3): a manual travel press that ended without a teleport and cannot be called refused; the page closes its wait.
         ...(error?.pressEnded === true ? { settled: error.pressStoppedOnly === true ? 'stopped_only' : error.pressStopped === true ? 'closed' : 'ended' } : {}),
       },

@@ -70,6 +70,8 @@
   "MANUAL_TRAVEL_STOP_UNCONFIRMED": "掛機尚未確認停止，請稍後再試",
   "MANUAL_TRAVEL_SETTLEMENT_TIMEOUT": "傳送尚未確認完成，請稍後確認角色位置",
   "agent_position_unavailable": "角色位置暫時無法確認，請稍後再試",
+  "GRIND_TARGET_BUSY": "掛機地圖設定正在更新，請稍後再選一次",
+  "FARM_START_REQUIRES_STOP": "掛機中，請先停止再換掛機圖",
   "SERVER_AGENT_IDLE_REQUIRED": "請等角色停止目前的行動後再試",
   "SAVED_TOWN_REQUIRES_PRESENCE": "角色需要在該城鎮才能設為儲存據點",
   "HUB_SAVE_REQUIRED": "儲存據點只能設在世界樹",

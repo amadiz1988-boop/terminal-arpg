@@ -320,7 +320,13 @@ for (const path of ['/api/grind-target', '/api/automation', '/api/admin/characte
       nativeSupplyServicePlan: async () => ({}), loadNativeSupplyPolicy: async () => ({}), buildCanonicalFarmRules: async () => ({}),
       playerWorldMapAvailability: async () => ({ maps: [{ map: 'target' }] }), worldMapSelectionRefusal: () => null,
       farmSelectionActivation: async () => ({}), writePersistedRelocation: async () => {}, clearPersistedRelocation: async () => {},
+      readFile: async () => JSON.stringify({ mapId: 'origin', source: 'PLAYER' }), unlink: async () => {},
       writeJsonAtomic: async () => {}, join: () => '', instancesRoot: '', instanceId: () => '', observationConfigCache: new Map(),
+      // W3-HF4: the grind-target commit section's module-level state and the real record normaliser
+      grindTargetCommits: new Map(),
+      normalizeGrindTarget: dashboardSource.includes('\nfunction normalizeGrindTarget(') ? vm.runInNewContext(dashboardSource.slice(
+        dashboardSource.indexOf('\nfunction normalizeGrindTarget('), dashboardSource.indexOf('\nasync function readCharacterSavePoint(')) + '\nnormalizeGrindTarget',
+        { FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER' }, Object, String, Number }) : undefined,
       coordinatorDeadlineMsForRouteSteps: () => 1,
       queueArrivedFarmActivation: async () => { await write('start_farm', db); return { commandId: row().commandId }; },
       FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER' }, mapRoutingIndex: {}, Date,

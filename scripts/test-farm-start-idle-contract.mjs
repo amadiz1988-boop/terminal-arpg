@@ -18,11 +18,14 @@ const status = (agentMode, farmRunning, overrides = {}) => createControllerStatu
   ...overrides,
 });
 
+// W3-HF2 (DECISIONS 2026-10-21 "W3 hotfix part 2"): start/stop admission belongs to Native (busy -> its own reason code, like the
+// original server's MSI_BUSY). Neither the farm statistics (a START without STOP from days ago) nor the Web's agent_mode gate them.
 assert.equal(status('PERSISTENT_IDLE', false).actions.startFarm, true);
 assert.equal(status('PERSISTENT_IDLE', null).actions.startFarm, true);
-assert.equal(status('PERSISTENT_IDLE', true).actions.startFarm, false);
+assert.equal(status('PERSISTENT_IDLE', true).actions.startFarm, true, 'historical ACTIVE session does not gate');
+assert.equal(status('PERSISTENT_IDLE', true).farmRunning, true, 'statistics are still shown');
 assert.equal(status('AUTO_FARM', true).actions.stopFarm, true);
-assert.equal(status('PERSISTENT_IDLE', false).actions.stopFarm, false);
+assert.equal(status('PERSISTENT_IDLE', false).actions.stopFarm, true, 'stop is idempotent; Native answers it');
 assert.deepEqual(expectedTransition(W1_ACTION.START_FARM), {
   ownershipState: 'SERVER_AGENT', agentMode: 'AUTO_FARM',
 });
@@ -32,8 +35,8 @@ assert.deepEqual(expectedTransition(W1_ACTION.STOP_FARM), {
 for (const mode of ['AUTO_FARM', 'NAVIGATING', 'NPC_INTERACTION', 'SERVICE_INTERACTION', 'AUTO_QUEST', 'ROUTE_FAILED']) {
   for (const running of [false, null, true]) {
     const view = status(mode, running);
-    assert.equal(view.actions.startFarm, false, `${mode} farmRunning=${running}`);
-    assert.equal(view.actionBlockers.startFarm, 'task_already_active', `${mode} farmRunning=${running}`);
+    assert.equal(view.actions.startFarm, true, `${mode} farmRunning=${running}`);
+    assert.equal(view.actionBlockers.startFarm, undefined, `${mode} farmRunning=${running}`);
     assert.equal(view.actions.stopFarm, true, `${mode} farmRunning=${running}`);
   }
 }
@@ -49,4 +52,4 @@ const quarantined = status('AUTO_FARM', true, { stateRow: {
 assert.equal(quarantined.actions.startFarm, false);
 assert.equal(quarantined.actions.stopFarm, false);
 
-console.log('FARM_START_IDLE_CONTRACT_PASS checks=69');
+console.log('FARM_START_IDLE_CONTRACT_PASS checks=70');

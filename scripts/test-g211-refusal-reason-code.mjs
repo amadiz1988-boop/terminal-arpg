@@ -18,6 +18,11 @@ function body(error, status) {
   return {...refusal(error, status), ...codedErrorBody(error, status, HttpError, publicErrorMessage)};
 }
 
+test('W3-HF3: start busy refusal exposes its public reason code', () => {
+  assert.deepEqual(body(new HttpError(409, 'FARM_START_REQUIRES_STOP'), 409),
+    { error: '伺服器操作失敗', code: 'FARM_START_REQUIRES_STOP' });
+});
+
 test('A3：彩虹橋冷卻 409 帶 code=WORLD_MAP_TELEPORT_COOLDOWN，error 仍是通用文字', () => {
   assert.deepEqual(body(new HttpError(409, 'WORLD_MAP_TELEPORT_COOLDOWN'), 409), {error: '伺服器操作失敗', code: 'WORLD_MAP_TELEPORT_COOLDOWN'});
   assert.deepEqual(body(new HttpError(409, 'WORLD_MAP_BUSY'), 409), {error: '伺服器操作失敗', code: 'WORLD_MAP_BUSY'});
