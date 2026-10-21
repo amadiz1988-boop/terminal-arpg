@@ -32,7 +32,7 @@ function harness(initial = snapshot()) {
       inventoryGeneration: controller.snapshot.inventoryGeneration, inputs: [{inventoryIndex: 0, itemId: card, quantity: 5}]};
     await controller.checkResult();
   };
-  return {controller, requests, reject, setAnswer: s => {answer = s;}, setReason: s => {reason = s;}};
+  return {controller, requests, saved, reject, setAnswer: s => {answer = s;}, setReason: s => {reason = s;}};
 }
 class Element {
   constructor(tag = 'div') {
@@ -181,6 +181,86 @@ test('F3 submit cannot reuse a valid old snapshot after invalid fresh authority'
     assert.equal(c.pending, null);
   }
 });
+
+test('R1 preflight compact push keeps unresolved materials fenced before pending or POST', async () => dom(async () => {
+  const h = harness(), c = h.controller, scene = cardSynthesisSurface(c), root = {setTimeout, clearTimeout};
+  c.update = (state, s, detail) => scene.render(state, s, detail);
+  runInNewContext(source('state-delta.js'), root);
+  try {
+    let resolveRead;
+    h.setAnswer(new Promise(resolve => {resolveRead = resolve;}));
+    assert.equal(c.select('NORMAL', [{inventoryIndex: 0, itemId: card, quantity: 5}], c.snapshot.services[0]), true);
+    const submitting = c.submit();
+    assert.equal(c.state, 'VALIDATING'); assert.equal(h.requests.length, 1, 'preflight GET is in flight');
+    const pushed = root.StateDelta.project({inv: {gen: 101, d: [{i: 0, id: card, n: 5, eq: 0}]}}, 9,
+      {character: {charId: 9}, inventoryGeneration: 100, inventory: [item(0, 10)]});
+    assert.equal(c.applyInventory(pushed), false);
+    assert.equal(c.selection, null); assert.equal(c.inventoryBlocked, true);
+    resolveRead(snapshot());
+    await submitting;
+    assert.equal(h.requests.filter(r => r.options?.method === 'POST').length, 0, 'unsettled compact fence must prevent POST');
+    assert.equal(c.pending, null, 'invalidated intent must never become pending');
+    assert.equal(h.saved.size, 0, 'no pending intent may be persisted');
+    assert.equal(c.inventoryBlocked, true); assert.equal(c.busy, false);
+    assert.match(scene.querySelector('.card-synthesis-notice').textContent, /點此核對材料/);
+    assert.equal(await c.submit(), false);
+    assert.equal(h.requests.length, 1, 'no automatic re-read or resend while fenced');
+    h.setAnswer(snapshot({gen: 101, rev: 41})); await c.checkInventory();
+    assert.equal(c.inventoryBlocked, false, 'only complete cross-fence authority settles');
+    assert.equal(await c.submit(), false, 'manual settlement cannot revive the cleared selection');
+    assert.equal(h.requests.length, 2, 'one explicit manual check, no automatic submission');
+  } finally {scene.dispose();}
+}));
+
+test('R1 preflight rechecks selection validity even when fresh authority and payload are unchanged', async () => {
+  const h = harness(), c = h.controller; let resolveRead;
+  h.setAnswer(new Promise(resolve => {resolveRead = resolve;}));
+  c.select('NORMAL', [{inventoryIndex: 0, itemId: card, quantity: 5}], c.snapshot.services[0]);
+  const submitting = c.submit();
+  c.selection = null;
+  resolveRead(snapshot()); await submitting;
+  assert.equal(h.requests.filter(r => r.options?.method === 'POST').length, 0, 'captured intent is not a live selection');
+  assert.equal(c.pending, null); assert.equal(h.saved.size, 0);
+  assert.equal(c.detail, 'CARD_SYNTHESIS_SELECTION_STALE');
+});
+
+test('R2 ordinary material check clears the obsolete notice for IDLE and READY surfaces', async () => dom(async () => {
+  for (const state of ['IDLE', 'READY']) {
+    const h = harness(), c = h.controller;
+    if (state === 'READY') c.select('NORMAL', [{inventoryIndex: 0, itemId: card, quantity: 5}], c.snapshot.services[0]);
+    const scene = cardSynthesisSurface(c); c.update = (s, snapshot, d) => scene.render(s, snapshot, d);
+    try {
+      c.applyInventory({character: {charId: 9}, inventoryGeneration: 101,
+        inventory: [{inventoryIndex: 0, itemId: card, amount: 5, equipMask: 0, inventoryGeneration: 101}]});
+      const notice = scene.querySelector('.card-synthesis-notice');
+      assert.equal(notice.textContent, '背包資料已變動，請點此核對材料。');
+      h.setAnswer(snapshot({gen: 101, rev: 41})); await c.checkInventory();
+      assert.equal(c.inventoryBlocked, false);
+      assert.equal(notice.textContent, '', state + ' must close the obsolete check notice');
+      assert.equal(notice.hidden, true);
+      assert.equal(scene.querySelector('.card-synthesis-autofill').disabled, false);
+      assert.equal(h.requests.length, 1, 'only the explicit check reads');
+    } finally {scene.dispose();}
+  }
+}));
+
+test('R2 material settlement preserves terminal rejection and closed-result messages', async () => dom(async () => {
+  for (const state of ['REJECTED', 'CLOSED']) {
+    const h = harness(), c = h.controller, scene = cardSynthesisSurface(c);
+    c.update = (s, snapshot, d) => scene.render(s, snapshot, d);
+    try {
+      await h.reject();
+      if (state === 'CLOSED') c.emit('CLOSED', '結果未定（已結案）');
+      const notice = scene.querySelector('.card-synthesis-notice');
+      const terminal = notice.textContent.replace(' 背包資料待確認，請點此核對材料。', '');
+      assert.match(notice.textContent, /點此核對材料/);
+      h.setAnswer(snapshot({rev: 41})); await c.checkInventory();
+      assert.equal(c.inventoryBlocked, false);
+      assert.equal(notice.textContent, terminal, 'remove only the fence hint, never the terminal outcome');
+      assert.equal(notice.hidden, false);
+    } finally {scene.dispose();}
+  }
+}));
 
 test('F4 real rejected-result controller to surface uses shared safe Chinese messages', async () => dom(async () => {
   const h = harness(), c = h.controller, scene = cardSynthesisSurface(c);
