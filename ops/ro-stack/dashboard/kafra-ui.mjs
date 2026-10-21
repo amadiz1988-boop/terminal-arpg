@@ -5,6 +5,7 @@ import { ReasonText } from './reason-text.generated.mjs';
 import {stateFetch} from './state-write.mjs';
 import {readResponseJson, requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused, refusalReason} from './command-post.mjs';
+import {SERVICE_ENTRY_MESSAGES, serviceEntryMessage} from './service-entry-messages.mjs';
 // Capture the parent's writer independently of the HTTP helper's shorter lifetime.
 function captureOwner() {
   const writer = globalThis.stateWriter, token = writer?.token();
@@ -31,7 +32,7 @@ export class KafraController {
   constructor({ request = requestJson, results = commandResults(), storage = sessionStorage,
     newId = () => crypto.randomUUID(), update = () => {} } = {}) {
     Object.assign(this, { request, results, storage, newId, update, snapshot: null,
-      pending: null, busy: false, state: 'IDLE', detail: null });
+      pending: null, busy: false, state: 'IDLE', detail: null, staleSnapshot: null });
     this.generation = 0; this.waitAbort = new AbortController();
   }
   // Foreground actions and the asynchronous terminal observer own separate busy flags.
@@ -39,7 +40,25 @@ export class KafraController {
   set busy(value) { this.foregroundBusy = value; }
   detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.observing = null; this.observerBusy = false; this.busy = false; }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
-  async readback() { const owner = captureOwner(), generation = this.generation, snapshot = await this.request('/api/kafra', {signal: this.waitAbort.signal}); if (generation === this.generation && owner()) this.snapshot = snapshot; return snapshot; }
+  async readback() {
+    const owner = captureOwner(), generation = this.generation;
+    let snapshot = await this.request('/api/kafra', {signal: this.waitAbort.signal});
+    if (generation === this.generation && owner()) {
+      const stale = this.staleSnapshot;
+      if (stale) {
+        const sameCharacter = snapshot.accountId === stale.accountId && snapshot.charId === stale.charId;
+        // A successful authoritative check can confirm unchanged versions; failed checks keep the latest display.
+        if (!sameCharacter) this.staleSnapshot = null;
+        else if (snapshot.consistent && snapshot.revision >= stale.revision && snapshot.inventoryGeneration >= stale.inventoryGeneration &&
+            snapshot.storageGeneration >= stale.storageGeneration) {
+          if (snapshot.available) this.staleSnapshot = null;
+          else this.staleSnapshot = snapshot = {...snapshot, available: false, reason: stale.reason};
+        } else snapshot = stale;
+      }
+      this.snapshot = snapshot;
+    }
+    return snapshot;
+  }
   async open() {
     if (this.busy) return;
     const owner = captureOwner(), generation = this.generation, current = () => generation === this.generation && owner();
@@ -59,8 +78,15 @@ export class KafraController {
     finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
   }
   clear() { this.storage.removeItem(key(this.pending.charId)); this.pending = null; }
+  reject(reason, detail = reason) {
+    if (['KAFRA_SELECTION_STALE', 'STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'].includes(reason) && this.snapshot?.consistent) {
+      // Keep these rows read-only until an authoritative manual check confirms availability.
+      this.staleSnapshot = this.snapshot = {...this.snapshot, available: false, reason};
+    }
+    this.clear(); this.emit('REJECTED', detail);
+  }
   async submit(row, operation, quantity = 1) {
-    if (this.busy || this.pending || this.state === 'UNCERTAIN') return false;
+    if (this.busy || this.pending || this.staleSnapshot || this.state === 'UNCERTAIN') return false;
     const intent = kafraCommandPayload(this.snapshot, row, operation, quantity, this.newId());
     const owner = captureOwner(), generation = this.generation, frame = globalThis.CommandTracking.scope(this.waitAbort.signal), current = () => generation === this.generation && owner() && !frame.signal.aborted;
     this.busy = true; this.pending = intent;
@@ -87,7 +113,7 @@ export class KafraController {
         } catch (error) {
           if (!owns()) return;
           if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
-          if (commandAdmissionRefused(error)) { observer.abort(); this.clear(); this.emit('REJECTED', refusalReason(error, reasons)); }
+          if (commandAdmissionRefused(error)) { observer.abort(); this.reject(error.code || error.data?.code || error.message, refusalReason(error, {...ReasonText.scope('base'), ...SERVICE_ENTRY_MESSAGES, ...reasons})); }
           else this.emit('UNCERTAIN', error.message);
         } finally { transport.abort(); if (!following) observer.abort(); }
       })();
@@ -111,7 +137,7 @@ export class KafraController {
     finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
   }
   // G8L-211 W2-B (指令結果推送合約 v0.4 §8.3): no status polling. The first row is the POST response (or one explicit read on
-  // open / 檢查); later rows are pushed. A PENDING row reads nothing; every settled result reads /api/kafra exactly once.
+  // open / 檢查); later rows are pushed. PENDING / REJECTED read nothing; other settled results read /api/kafra once.
   // Rows are classified only by commandOutcome (rule A1), never by the receipt's own outcome field.
   async poll(first = null, signal = this.waitAbort.signal, onTerminal = () => {}) {
     const owner = captureOwner(), intent = this.pending, generation = this.generation, current = () => generation === this.generation && owner() && !signal.aborted && this.pending === intent;
@@ -133,6 +159,8 @@ export class KafraController {
     const outcome = commandOutcome(command);
     if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }
     if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
+    // A refusal changes no items. Keep the last authoritative rows, even when the read model is unavailable.
+    if (outcome === 'REJECTED') { this.reject(command.reasonCode || parseKafraReceipt(command.receipt)?.reason); return 'stop'; }
     await this.readback();
     if (!isCurrent() || generation !== this.generation || this.pending !== intent) return 'stop';
     const receipt = parseKafraReceipt(command.receipt);
@@ -142,8 +170,6 @@ export class KafraController {
       } else this.emit('UNCERTAIN', 'KAFRA_READBACK_STALE');
       return 'stop';
     }
-    // §1.1: REJECTED still read once above; the transfer will never happen, so the tab is free again.
-    if (outcome === 'REJECTED') { this.clear(); this.emit('REJECTED', command.reasonCode || receipt?.reason); return 'stop'; }
     // UNKNOWN_CLOSED (§8.3, F18): the readback above is the current inventory/storage; clear so a new transfer can be sent.
     if (outcome === 'UNKNOWN_CLOSED') { this.clear(); this.emit('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return 'stop'; }
     // UNCERTAIN: stop waiting, keep one observer for a later final result (at most one more readback).
@@ -168,6 +194,9 @@ export class KafraController {
   }
 }
 export const reasons = ReasonText.scope('kafra'); // reason-text.json scope kafra
+export function kafraReasonMessage(code) {
+  return Object.hasOwn(reasons, code) ? reasons[code] : serviceEntryMessage(code);
+}
 export function itemLabel(row) {
   const i = row.itemIdentity;
   const cards = i.cards.filter(Boolean);

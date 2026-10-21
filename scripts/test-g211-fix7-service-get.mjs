@@ -82,7 +82,7 @@ for (const [name, Ctor, read, check, key] of specs) {
       assert.equal(h.tasks.size, 0); assert.ok(h.events.some(event => event.includes('讀取逾時，請手動重新讀取')));
       await check(h.controller);
       assert.equal(h.requests[1].url, h.requests[0].url, 'explicit check reads the same original command');
-      assert.equal(h.requests.length, name === 'kafra' ? 3 : 2, 'only kafra settled result has its existing single readback');
+      assert.equal(h.requests.length, 2, 'a rejected result needs no projection readback');
       assert.ok(h.requests.every(request => !request.options.method || request.options.method === 'GET'), 'no POST retransmission');
     } finally { h.restore(); }
   });
