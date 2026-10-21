@@ -206,7 +206,11 @@
   {"id":"F182","domain":"Web 內部","name":"DB 連線池取得逾時","mechanism":"取連線逾時就拒絕（不執行逾時的寫入）","owner":"保留；熱路徑 0 SQL 後此計時器只剩冷路徑"}
  ],
  "entries": [
-  {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"alias::const {data} = await readResponseJson(fetch, url, {...options, signal, decode: async (response, signal) => {","flow":"F128"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/command-tracking.js","key":"alias::const {data} = await readResponseJson(fetch, url, {...options, signal, decode: async (response, signal) => {","flow":"F128"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/command-tracking.js","key":"timeout::const timer = setTimeout(() => finish(failure()), 12_000);","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/command-tracking.js","key":"timeout::const timer = setTimeout(() => finish(new Error(`圖片讀取逾時：${source}`)), 12_000);","flow":"UI"},
+  {"kind":"server-timer","file":"ops/ro-stack/dashboard/command-tracking.js","key":"const timer = setTimeout(() => finish(failure()), 12_000);","flow":"UI"},
+  {"kind":"server-timer","file":"ops/ro-stack/dashboard/command-tracking.js","key":"const timer = setTimeout(() => finish(new Error(`圖片讀取逾時：${source}`)), 12_000);","flow":"UI"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/ro/client/manifest.json'","flow":"F128"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/ro/client/showcase/manifest.json'","flow":"F128"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/ro/data/map-info.json'","flow":"F118"},
@@ -214,7 +218,6 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/skill-tree-layouts.json'","flow":"F053"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset('/skill-ui-assets.json'","flow":"F053"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/app.js","key":"readClassicAsset(combatSounds[key]","flow":"F128"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"timeout::const timer = setTimeout(() => finish(new Error(`圖片讀取逾時：${source}`)), 12_000);","flow":"UI"},
   {"kind":"route","file":"ops/ro-stack/command-gate.mjs","key":"ANY /api/","flow":"P-W-GATE","note":"Front-door classification only; no wildcard handler or bypass"},
   {"kind":"route","file":"ops/ro-stack/command-gate.mjs","key":"ANY re:^\\/api\\/ro\\/agents\\/\\d+\\/ownership\\/commands$","flow":"P-W-GATE","note":"Q5 log compatibility on this exact registered route only"},
   {"kind":"route","file":"ops/ro-stack/route-table.mjs","key":"ANY /api/admin/server/status","flow":"F126"},

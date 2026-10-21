@@ -53,24 +53,7 @@ function persistRememberedAccount(username) {
     else localStorage.removeItem(rememberedAccountStorageKey);
   } catch {}
 }
-const deferredScriptPromises = new Map();
-function loadDeferredScript(source) {
-  if (!deferredScriptPromises.has(source)) {
-    deferredScriptPromises.set(
-      source,
-      new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = source;
-        script.async = true;
-        script.onload = resolve;
-        script.onerror = () =>
-          reject(new Error(`延後載入失敗：${source.split('?')[0]}`));
-        document.head.append(script);
-      }),
-    );
-  }
-  return deferredScriptPromises.get(source);
-}
+function loadDeferredScript(source) { return globalThis.CommandTracking.loadDeferredScript(source); }
 async function loadCharacterSelectionAssets() {
   await loadDeferredScript('/ro-asset-resolver.js?v=r007-g211-item-name-index');
   await window.roAssetResolver?.load();
@@ -771,18 +754,7 @@ const show = (el, on = true) => {
   if (el.id === 'game' && on) void ensureHeimdallMedia().then(media =>
     media.scheduleLogin(navigator.connection, () => !el.classList.contains('hidden')));
 };
-async function readClassicAsset(url, {decode = 'json', ...options} = {}) {
-  return globalThis.CommandTracking.boundedAsset(async signal => {
-    const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-f-http');
-    signal.throwIfAborted();
-    const {data} = await readResponseJson(fetch, url, {...options, signal, decode: async (response, signal) => {
-      if (!response.ok) throw new Error('素材讀取失敗');
-      return typeof decode === 'function' ? decode(response, signal) : response[decode]();
-    }});
-    signal.throwIfAborted();
-    return data;
-  }, {signal: options.signal});
-}
+async function readClassicAsset(url, options = {}) { return globalThis.CommandTracking.readClassicAsset(url, options); }
 async function loadItemIconManifest() {
   if (!itemIconManifestPromise) {
     itemIconManifestPromise = readClassicAsset('/ro/client/manifest.json', {
@@ -802,23 +774,7 @@ async function loadItemIconManifest() {
   }
   await itemIconManifestPromise;
 }
-function preloadImage(source) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    let settled = false;
-    const finish = (error) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      image.onload = image.onerror = null;
-      if (error) { image.src = ''; reject(error); } else resolve(image);
-    };
-    const timer = setTimeout(() => finish(new Error(`圖片讀取逾時：${source}`)), 12_000);
-    image.onload = () => finish(image.naturalWidth && image.naturalHeight ? null : new Error(`空白圖片：${source}`));
-    image.onerror = () => finish(new Error(`無法載入：${source}`));
-    image.src = source;
-  });
-}
+function preloadImage(source) { return globalThis.CommandTracking.preloadImage(source); }
 function decorateOfficialDamage(node) {
   const text = node.dataset.damageText ?? node.textContent?.trim() ?? '';
   node.dataset.damageText = text;

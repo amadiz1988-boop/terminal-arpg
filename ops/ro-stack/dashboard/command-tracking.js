@@ -34,6 +34,61 @@
         .then(value => finish(null, value), error => finish(error));
     });
   }
+  const deferredScriptPromises = new Map();
+  function loadDeferredScript(source) {
+    if (!deferredScriptPromises.has(source)) {
+      deferredScriptPromises.set(
+        source,
+        new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = source;
+          script.async = true;
+          let settled = false;
+          const failure = () => new Error(`延後載入失敗：${source.split('?')[0]}`);
+          const finish = error => {
+            if (settled) return;
+            settled = true; clearTimeout(timer);
+            script.onload = script.onerror = null;
+            if (error) {script.remove(); reject(error);} else resolve();
+          };
+          const timer = setTimeout(() => finish(failure()), 12_000);
+          script.onload = () => finish();
+          script.onerror = () => finish(failure());
+          try {document.head.append(script);} catch (error) {finish(error);}
+        }),
+      );
+    }
+    return deferredScriptPromises.get(source);
+  }
+  function preloadImage(source) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        image.onload = image.onerror = null;
+        if (error) { image.src = ''; reject(error); } else resolve(image);
+      };
+      const timer = setTimeout(() => finish(new Error(`圖片讀取逾時：${source}`)), 12_000);
+      image.onload = () => finish(image.naturalWidth && image.naturalHeight ? null : new Error(`空白圖片：${source}`));
+      image.onerror = () => finish(new Error(`無法載入：${source}`));
+      image.src = source;
+    });
+  }
+  async function readClassicAsset(url, {decode = 'json', ...options} = {}) {
+    return boundedAsset(async signal => {
+      const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-f-http');
+      signal.throwIfAborted();
+      const {data} = await readResponseJson(fetch, url, {...options, signal, decode: async (response, signal) => {
+        if (!response.ok) throw new Error('素材讀取失敗');
+        return typeof decode === 'function' ? decode(response, signal) : response[decode]();
+      }});
+      signal.throwIfAborted();
+      return data;
+    }, {signal: options.signal});
+  }
   // A deadline changes feedback, not the result. The second wait has no timer and the same cancellation signal.
   async function pastDeadline(waitOnce, {timeoutMs, onDeadline = () => {}, isCurrent = () => true, signal = null} = {}) {
     const active = scope(signal), current = () => !active.signal.aborted && isCurrent();
@@ -100,5 +155,5 @@
   }
   root.addEventListener?.('pagehide', cancelAll);
   root.addEventListener?.('g211-command-scope-end', cancelAll);
-  root.CommandTracking = {pastDeadline, scope, cancelAll, post, boundedAsset, commandAdmissionRefused, bodyAdmissionRefused};
+  root.CommandTracking = {pastDeadline, scope, cancelAll, post, boundedAsset, loadDeferredScript, preloadImage, readClassicAsset, commandAdmissionRefused, bodyAdmissionRefused};
 })(globalThis);
