@@ -5,6 +5,10 @@ import {MerchantController} from '../ops/ro-stack/dashboard/merchant-ui.mjs';
 import {RefineController} from '../ops/ro-stack/dashboard/refine-session.mjs';
 import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-session.mjs';
 import {createGachaClient} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import {createAuctionClient} from '../ops/ro-stack/dashboard/auction-client.mjs';
+import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
+import {JobChangeSession} from '../ops/ro-stack/dashboard/job-change-session.mjs';
+import {createHubReturn, hubReturnPendingKey} from '../ops/ro-stack/dashboard/world-tree-return.mjs';
 import {createCommandGate, commandWriteGrant, serverCommandGrant, assertCommandGrant} from '../ops/ro-stack/command-gate.mjs';
 import '../ops/ro-stack/dashboard/state-delta.js';
 
@@ -43,6 +47,64 @@ test('I-54 gacha: only exact owned tombstone releases an uncertain pending inten
   assert.equal(client.pending, null);
   assert.equal(store.getItem(key), null);
 });
+test('I-54 auction reconciles the original ID to non-delivery without a snapshot read', async () => {
+  const store = storage(), key = 'auction-command:3:7', reads = [];
+  store.setItem(key, JSON.stringify({commandId: id, action: 'service_auction_buy'}));
+  const client = createAuctionClient({storage: store, fetcher: async url => {
+    reads.push(url); assert.equal(url, `/api/ro/agents/7/ownership/commands/${id}`);
+    return {ok: true, json: async () => ({command: terminal})};
+  }});
+  client.acceptPush({accountId: 3, charId: 7, mail: [], attachments: [], items: {}});
+  const previous = globalThis.StateDelta.commands;
+  let waits = 0;
+  globalThis.StateDelta.commands = {wait: async () => {waits++; throw Error('a terminal must not wait');}};
+  try {
+    const result = await client.reconcile();
+    assert.equal(result.state, 'REJECTED');
+    assert.equal(result.reason, '沒有送達，請再試一次');
+    assert.equal(client.pending, null);
+    assert.equal(reads.length, 1); assert.equal(waits, 0);
+  } finally {globalThis.StateDelta.commands = previous; client.detach();}
+});
+test('I-54 service entry clears only its non-delivered pending intent and never opens or reads the service', async () => {
+  const store = storage(), key = 'service-entry-pending-7', reads = [], updates = [];
+  store.setItem(key, JSON.stringify({charId: 7, presentation: 'LOCAL', action: 'service_enter', commandId: id,
+    expectedRevision: 9, serviceKind: 'KAFRA'}));
+  const session = new ServiceEntrySession({storage: store, update: (...args) => updates.push(args), request: async url => {
+    reads.push(url); assert.equal(url, `/api/ro/agents/7/ownership/commands/${id}`); return {command: terminal};
+  }});
+  let films = 0;
+  assert.equal(await session.enter('KAFRA', 7, () => {films++; return 'ended';}), false);
+  assert.equal(store.getItem(key), null);
+  assert.deepEqual(updates.at(-1), ['ERROR', 'COMMAND_NOT_DELIVERED']);
+  assert.equal(reads.length, 1); assert.equal(films, 0); session.detach();
+});
+test('I-54 job change clears an ambiguous original intent on verified non-delivery, without character readback', async () => {
+  const store = storage(), key = 'job-change-pending-7', reads = [], updates = [];
+  store.setItem(key, JSON.stringify({charId: 7, accountId: 3, action: 'service_job_change', commandId: id,
+    expectedRevision: 9, currentJob: 0, nextJob: 1, ambiguous: true}));
+  const session = new JobChangeSession({storage: store, results: null, update: (...args) => updates.push(args), request: async url => {
+    reads.push(url); assert.equal(url, `/api/ro/agents/7/ownership/commands/${id}`); return {command: terminal};
+  }});
+  assert.equal(await session.confirm({charId: 7, accountId: 3}, 1), false);
+  assert.equal(store.getItem(key), null);
+  assert.equal(updates.at(-1)[0], 'REJECTED');
+  assert.equal(updates.at(-1)[1].reason, '沒有送達，請再試一次');
+  assert.equal(reads.length, 1); session.detach();
+});
+test('I-54 hub return closes a non-delivered response without waiting for arrival or leaving a pending ID', async () => {
+  const store = storage(), key = hubReturnPendingKey(7), notices = [];
+  store.setItem(key, JSON.stringify({charId: 7, requestId: id}));
+  const hub = createHubReturn({storage: store, results: null, notify: text => notices.push(text), request: async (url, options) => {
+    assert.equal(url, '/api/world-map-teleport'); assert.equal(JSON.parse(options.body).commandId, id);
+    return {command: terminal};
+  }});
+  const result = await hub.run(7);
+  assert.equal(result.status, 'FAILED'); assert.equal(result.reason, 'COMMAND_NOT_DELIVERED');
+  assert.equal(store.getItem(key), null);
+  assert.equal(notices.at(-1), '沒有送達，請再試一次'); assert.equal(hub.busy, false);
+});
+
 test('I-54 control grants cannot be forged, expire, cross requests or select another action/source', async () => {
   for (const mode of ['log', 'enforce']) {
     const gate = createCommandGate({mode}), path = '/api/ro/agents/7/ownership/commands', body = {action: 'abandon', commandId: id};
