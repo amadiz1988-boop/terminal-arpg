@@ -54,6 +54,10 @@ TAKEN 150119 3f2a9c1e-77b0-4d52-9a0e-5b1c6d0e8a11
 | `r` | string | Reason (e.g. `SUPPLY_MODE_ENTER`, `MAP`, `sub`, `snap`). |
 | `f` | object | Fields per DESIGN §3.1: `phase mode owner own rstate rev resident map x y hp[cur,max] sp[cur,max] zeny weight[cur,max] slots[cur,max] supply{item,amount,required,reason} cycles{supply,death} dead respawning inv{gen,d[]}`, plus `stats` and `equip` (see "Delta fields the client applies"). Inventory `d` merges by slot `i`; `n=0` removes the slot. Other objects merge one level; arrays and scalars replace. |
 
+### Current standby reason (PHASE group)
+
+`f.standbyReason` is a reason-code string or `null`, owned by Native's current in-memory standby state. Every full and PHASE-group change carries it; Native clears it to `null` when leaving standby. The Web maps it through the existing single player-text table (`standby-reason-text.mjs` / `StateDelta.knownReasonText`) into the automation notice. Unknown codes are not shown. A full or PHASE without the field (older Native) clears the current reason; an unrelated delta without it preserves the value. Explicit `null` always clears it. No timestamp or `arv` history is needed: `arv` remains the last outcome, not current state. A held rejection notice from a hunt press retains precedence until the existing part1 release conditions are met. No new route, SSE event, timer, fetch or frame type.
+
 ### One active web connection per character (TAKEN)
 
 A character has at most one active web connection; the newest tab/device takes over. Each SSE connection carries a

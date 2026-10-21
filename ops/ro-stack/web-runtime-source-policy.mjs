@@ -34,6 +34,10 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
       'ops/ro-stack/dashboard/app-icon/icon-512.png']),
     pattern: '^ops/ro-stack/dashboard/.+\\.(js|mjs|json|css|html)$',
   }),
+  // Exact non-imported data required by the handler Native-wait guard.
+  DASHBOARD_WEB_RUNTIME_ASSET: Object.freeze({
+    paths: Object.freeze(['ops/ro-stack/persistent-agent/handler-native-wait-manifest.json']),
+  }),
   DASHBOARD_WEB_RUNTIME_SUPPORT: Object.freeze({
     paths: Object.freeze(['ops/ro-stack/dashboard-db.mjs']),
     source_class: 'GIT_SOURCE',
@@ -52,16 +56,16 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
 export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_MODULES = {
   '': 'account-admission account-external-identity admin-agent-control auction-media auction-read-model auction-service auction-web-store ' +
-    'combat-sse command-admission-mark command-replay command-request-intent command-result-push cr-supply-config-test dashboard-background dashboard-push-read-model dashboard-query-monitor ' +
+    'combat-sse command-admission-mark command-gate command-queue-writer command-replay command-request-intent command-result-push command-table route-table cr-supply-config-test dashboard-background dashboard-push-read-model dashboard-query-monitor ' +
     'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing guarded-column-alter ' +
     'http-error-status isolated-runtime item-action-admission job-name-resolver oauth-account-auth ops-control-plane pa-notify-relay password-account-gate pet-feature production-item-drop-files ro-asset-resolver ' +
-    'service-entry-admission state-sse state-sse-helpers state-sse-rollout support-session test-fixture-command voice-message-service web-auth-session web-auth-throttle ' +
+    'service-entry-admission state-load-context state-sse state-sse-helpers state-sse-rollout support-session test-fixture-command voice-message-service web-auth-session web-auth-throttle ' +
     'web-latency-trace web-observation',
   'config/': 'voice-limits',
   'persistent-agent/': 'admin-fixture-navigation await-live-revision canonical-route-capability-filter ' +
     'canonical-route-execution-classification canonical-route-execution-metadata canonical-route-model ' +
     'canonical-route-pa-adapter canonical-route-requirement-context canonical-standard-farm-route ' +
-    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight kafra-content map-route ' +
+    'canonical-transport-enrichment card-synthesis-read-model command-wakeup farm-map-supply-preflight handler-native-wait-context kafra-content map-route ' +
     'native-supply-policy novice-onboarding-spawn player-world-map-projection quest-journal-contract ' +
     'refine-read-model relocation-command-surface relocation-executor relocation-policy rollout-gate ' +
     'south-gate-spawn standard-farm-map-availability stat-command-queue supply-town-services system-message-read-model teleport-request-dedupe web-canary world-map-destination-list ' +
@@ -105,6 +109,8 @@ const excluded = p => p.split('/').includes('poc') && !POC_RELEASE_ALLOWLIST.inc
 const LOCAL_PATH_RE = /(?<![A-Za-z])[A-Za-z]:[\\/]|\bUsers[\\/]/i;
 export function webRuntimeSourceClass(p) {
   if (!safePath(p) || excluded(p)) return null;
+  if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_ASSET.paths.includes(p))
+    return 'DASHBOARD_WEB_RUNTIME_ASSET';
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_RUNTIME_SUPPORT.paths.includes(p))
     return 'DASHBOARD_WEB_RUNTIME_SUPPORT';
   if (WEB_RUNTIME_SOURCE_CLASSES.DASHBOARD_WEB_SOURCE.paths.includes(p))

@@ -39,7 +39,7 @@ export function defaultHuntView() {
       attackSkills: [], recoverySkills: [],
       butterfly: { on: true, hp: 20 }, flyMob: { on: true, count: 3 }, mvpAvoid: true,
       deathGuard: { on: true, count: 3, window: 10 }, buffs: { 645: false, 656: false, 657: false } },
-    supply: { enabled: true, potionBelow: 10, weight: 80,
+    supply: { potionBelow: 10, weight: 80,
       buy: { 501: 100, 502: 0, 503: 0, 504: 0, 645: 0, 656: 0, 657: 0 },
       storeLoot: true, keepExtra: [], slotOn: true, slots: 95 },
   };
@@ -81,7 +81,6 @@ export function viewFromConfig(config) {
   view.combat.recoverySkills = (combat.skills?.selfSkills ?? []).filter((row) => /^\d+$/.test(String(row?.skill ?? '')))
     .map((row) => ({ skillId: Number(row.skill), level: Number(row.level) || 1, enabled: row.disabled !== true,
       hp: nearest(percent(row.conditions?.hp, '<') ?? 60, LIMITS.recoveryHp) }));
-  if (typeof supply.enabled === 'boolean') view.supply.enabled = supply.enabled;
   if (Number.isInteger(supply.weightTriggerPercent)) view.supply.weight = clamp(supply.weightTriggerPercent, LIMITS.weight);
   const slots = Number(supply.inventorySlotTrigger);
   view.supply.slotOn = Number.isInteger(slots) && slots < SLOT_TRIGGER_OFF;
@@ -145,7 +144,6 @@ export function applyViewToConfig(config, view, { huntSafety = false } = {}) {
       row.disabled = entry.enabled !== true; row.conditions.hp = '<' + nearest(entry.hp, LIMITS.recoveryHp) + '%';
     });
 
-  supply.enabled = view.supply.enabled === true;
   supply.services.buy.enabled = true;
   supply.services.storage.enabled = view.supply.storeLoot === true;
   supply.services.sell.enabled = false; // Product rule: supply stores, players sell manually.

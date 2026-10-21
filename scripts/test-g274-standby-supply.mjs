@@ -7,10 +7,12 @@ import vm from 'node:vm';
 import test from 'node:test';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { createLiveStatusView, buildW1CommandPayload, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { createLiveStatusView, buildW1CommandPayload } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { nativeFarmRunning } from '../ops/ro-stack/web-observation.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
+import { teleportRequestId, teleportStepCommandId, manualTravelIntent } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import '../ops/ro-stack/dashboard/supply-travel-guard.js';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 const { isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT } = globalThis.SupplyTravelGuard;
 
 if (process.argv.includes('--json')) {
@@ -22,7 +24,8 @@ if (process.argv.includes('--json')) {
 }
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 function fn(name) {
-  const start = source.indexOf(`async function ${name}(`);
+  const asyncStart = source.indexOf(`async function ${name}(`);
+  const start = asyncStart >= 0 ? asyncStart : source.indexOf(`function ${name}(`);
   assert.ok(start >= 0, name);
   const end = source.indexOf('\n}', start) + 2;
   return source.slice(start, end);
@@ -90,22 +93,25 @@ test('SQL live-status parser carries the same-revision Native supply rules', asy
 });
 
 function itemHarness({ itemId = 602, stopStatus = 'CONFIRMED', mode = 'AUTO_FARM' } = {}) {
-  const commands = [], pendingRelocations = new Map([[2, { stage: 'WAIT_FARM' }]]);
+  const commands = [];
   const lifecycle = createFarmOperationLifecycle();
   let revision = 8;
   const item = { itemId, inventoryIndex: 3, inventoryGeneration: 44 };
-  const context = vm.createContext({ HttpError, Number, Set, Map, Date,
+  // G8L-211 P-ASYNC-Q: use_item asks queueOwnershipCommand for the push mirror revision.
+  // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+  const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION: Symbol('push-mirror.revision'),
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production',
     instanceId: () => 'test', currentCharacterLiveSnapshot: async () => ({
       serverAgentReadModel: true, inventory: [item] }), findInventoryEntry: rows => rows[0],
-    equipmentRestriction: () => null, farmOperations: lifecycle, pendingRelocations,
-    relocationRequests: new Set(), readPersistedRelocation: async () => null,
+    equipmentRestriction: () => null, farmOperations: lifecycle,
+    readPersistedRelocation: async () => null,
     readAgentStateRow: async () => ({ revision, agentMode: mode }),
     readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT',
       agentMode: mode, revision, actions: { stopFarm: true }, actionBlockers: {} }),
     queueCanaryAutomation: async (_a, _c, body) => {
-      assert.equal(body.action, 'stop'); pendingRelocations.delete(2);
+      assert.equal(body.action, 'stop');
       commands.push({ action: 'stop_farm', expectedRevision: revision });
       return { command: { commandId: 'stop', status: 'QUEUED' } };
     },
@@ -116,7 +122,7 @@ function itemHarness({ itemId = 602, stopStatus = 'CONFIRMED', mode = 'AUTO_FARM
     queueOwnershipCommand: async (_a, _id, body) => { commands.push(body); return body; },
   });
   vm.runInContext(fn('queueItemAction'), context);
-  return { run: context.queueItemAction, commands, pendingRelocations };
+  return { run: context.queueItemAction, commands };
 }
 test('Butterfly Wing stops and confirms before use, preserving exact inventory identity', async () => {
   const h = itemHarness();
@@ -127,7 +133,6 @@ test('Butterfly Wing stops and confirms before use, preserving exact inventory i
   assert.equal(h.commands[1].inventoryIndex, 3);
   assert.equal(h.commands[1].inventoryGeneration, 44);
   assert.equal(h.commands[1].commandId, 'wing');
-  assert.equal(h.pendingRelocations.size, 0);
 });
 test('unconfirmed stop prevents Butterfly Wing use; Fly Wing retains its direct path', async () => {
   for (const stopStatus of ['QUEUED', 'FAILED', 'REJECTED']) {
@@ -142,7 +147,7 @@ test('unconfirmed stop prevents Butterfly Wing use; Fly Wing retains its direct 
 
 function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub', cancelAt = null } = {}) {
   let clock = 0, configured = false, map = startMap, mode = 'PERSISTENT_IDLE';
-  const commands = [], pendingRelocations = new Map();
+  const commands = [];
   const farmOperations = createFarmOperationLifecycle();
   let cancellation = null;
   const controller = () => ({ available: true, controller: 'SERVER_AGENT',
@@ -150,13 +155,14 @@ function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub', ca
     farmTarget: { targetMap: 'prt_fild08' }, actions: { startFarm: true },
     liveStatus: { fresh: true, map, revision: configured && clock >= delay ? 9 : 8 } });
   const row = { kind: 'farm', farmSelectionAvailable: true, map: 'prt_fild08' };
-  const context = vm.createContext({ HttpError, Number, Object, Date: { now: () => clock },
+  // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+  const context = vm.createContext({ HttpError, Number, Object, Date: { now: () => clock }, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', W1_ACTION: { START_FARM: 'start_farm', STOP_FARM: 'stop_farm' },
     farmOperations,
     buildW1CommandPayload,
-    pendingRelocations, relocationRequests: new Set(), nativeSupplyPolicyCommandEnabled: true,
+    manualRainbowAdmissions: new Map(), nativeSupplyPolicyCommandEnabled: true,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]) },
-    teleportStepCommandId: () => undefined, manualTravelIntent: () => ({}),
+    teleportRequestId, teleportStepCommandId, manualTravelIntent,
     readFarmMapSupplyPreflight: async () => ({ allowed: true }),
     playerWorldMapAvailability: async () => ({ maps: [{ ...row, buttonState: 'AVAILABLE' }] }),
     mapRoutingIndex: { maps: {} }, FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER_OVERRIDE' },
@@ -181,30 +187,29 @@ function startHarness({ delay = 2500, conflict = false, startMap = 'g8l_hub', ca
       commands.push({ action: 'configure_supply_policy' }); configured = true;
       return { applied: true, command: { status: 'CONFIRMED', resultingRevision: 9 } };
     },
-    readCharacterControllerStatus: async () => controller(), sleep: async ms => {
-      clock += ms;
-      if (cancelAt !== null && clock >= cancelAt && !cancellation)
-        cancellation = farmOperations.cancel(2, async () => {});
+    readCharacterControllerStatus: async () => controller(),
+    // Replay the single Native live push, not the deleted polling coordinator.
+    awaitLiveRevision: async () => {
+      clock = Math.min(delay, 15000);
+      if (cancelAt !== null && clock >= cancelAt) {
+        clock = cancelAt; cancellation = farmOperations.cancel(2, async () => {});
+      }
+      return delay <= 15000;
     },
   });
   vm.runInContext(['ensureIdleFarmSupplyPolicy', 'queueCanaryAutomation', 'queuePlayerWorldMapTeleport',
-    'farmSelectionActivation', 'queueArrivedFarmActivation', 'reconcileRelocations'].map(fn).join('\n'), context);
+    'farmSelectionActivation', 'queueArrivedFarmActivation', 'worldMapSelectionRefusal'].map(fn).join('\n'), context);
   return { run: () => context.queueCanaryAutomation(account, controller(), { action: 'start' }), commands,
-    arrive: async () => { map = 'prt_fild08'; await context.reconcileRelocations(); },
-    confirm: async () => { mode = 'AUTO_FARM'; await context.reconcileRelocations(); },
-    pendingRelocations, clock: () => clock, cancelled: () => cancellation };
+    clock: () => clock, cancelled: () => cancellation };
 }
-test('idle hunt waits for policy live export then continues to the configured map', async () => {
+test('idle hunt waits for the policy live push then sends one travel command; Native owns arrival', async () => {
   const h = startHarness();
   const result = await h.run();
   assert.equal(result.targetMap, 'prt_fild08');
   assert.deepEqual(h.commands.map(c => c.action), ['configure_supply_policy', 'world_map_teleport']);
-  await h.arrive();
-  assert.deepEqual(h.commands.map(c => c.action), ['configure_supply_policy', 'world_map_teleport', 'start_farm']);
-  assert.equal(h.commands[2].targetMap, 'prt_fild08');
-  assert.equal(h.commands[2].deathRecoveryEnabled, true);
-  await h.confirm();
-  assert.equal(h.pendingRelocations.size, 0);
+  assert.equal(h.commands[1].targetMap, 'prt_fild08');
+  assert.equal(h.commands[1].expectedRevision, 9);
+  assert.equal(source.includes('async function reconcileRelocations('), false, 'no Web arrival loop or follow-up start');
 });
 test('idle hunt rejects revision conflict and missing export without issuing farm travel', async () => {
   for (const options of [{ conflict: true }, { delay: 16000 }]) {
@@ -219,9 +224,11 @@ test('idle hunt already on the configured map sends start_farm without travel', 
   await h.run();
   assert.deepEqual(h.commands.map(c => c.action), ['start_farm']);
   assert.equal(h.commands[0].targetMap, 'prt_fild08');
+  assert.equal(h.commands[0].deathRecoveryEnabled, true);
+  assert.equal(h.commands[0].expectedRevision, 8);
 });
 
-test('Stop or Butterfly Wing cancels the policy wait on its next iteration', async () => {
+test('Stop or Butterfly Wing cancels the policy wait before its single live-push continuation', async () => {
   const h = startHarness({ delay: 14000, cancelAt: 250 });
   await assert.rejects(h.run(), /farm_intent_cancelled/);
   await h.cancelled();
@@ -229,30 +236,32 @@ test('Stop or Butterfly Wing cancels the policy wait on its next iteration', asy
   assert.deepEqual(h.commands.map(c => c.action), ['configure_supply_policy']);
 });
 
-test('Hub idle supply (char 150111 case) stays 補給中 while the Dashboard awaits the prepared farm switch', () => {
-  // Observed: IDLE at g8l_hub, Native completed the whole trip in revisions 193-197
-  // and polling never saw a pending stage. The Dashboard wait stage bridges it.
-  const idleHub = (targetRules) => createLiveStatusView({ resident: true, ageMs: 0, map: 'g8l_hub',
+test('Hub idle supply is Native-only; blocked and arrived stay idle, stale rows remain explicitly stale', () => {
+  const idleHub = targetRules => createLiveStatusView({ resident: true, ageMs: 0, map: 'g8l_hub',
     runtimePhase: 'IDLE', agentMode: 'PERSISTENT_IDLE', targetRules });
   for (const targetRules of [null, {}, { _pendingFarmSwitch: { ...pending, stage: 'BLOCKED' } },
     { _pendingFarmSwitch: { ...pending, stage: 'ARRIVED_PAID' } }]) {
-    assert.equal(idleHub(targetRules).supplyPhase, null);
-    for (const stage of ['WAIT_PREPARED_FARM', 'WAIT_PAID_FARM_RESUME']) {
-      const view = withDashboardSupplyPhase(idleHub(targetRules), stage);
-      assert.equal(view.supplyPhase, 'SUPPLY', stage);
-      assert.equal(nativeFarmRunning({}, false, { serverAgentReadModel: true,
-        runtimePhase: view.phase, supplyPhase: view.supplyPhase }), true);
-    }
+    const view = idleHub(targetRules);
+    assert.equal(view.supplyPhase, null);
+    assert.equal(nativeFarmRunning({}, false, { serverAgentReadModel: true,
+      runtimePhase: view.phase, supplyPhase: view.supplyPhase }), false);
   }
-  const base = idleHub(null);
-  for (const stage of [undefined, 'WAIT_FARM', 'WAIT_WORLD_MAP_ARRIVAL', 'WAIT_WORLD_MAP_IDLE'])
-    assert.equal(withDashboardSupplyPhase(base, stage).supplyPhase, null, String(stage));
-  const stale = createLiveStatusView({ resident: true, ageMs: 60_000, runtimePhase: 'IDLE' });
-  assert.equal(withDashboardSupplyPhase(stale, 'WAIT_PREPARED_FARM').supplyPhase ?? null, null);
-  assert.equal(withDashboardSupplyPhase(null, 'WAIT_PREPARED_FARM'), null);
+  assert.equal(idleHub({ _pendingFarmSwitch: { ...pending, stage: 'HUB_TRAVEL' } }).supplyPhase, 'SUPPLY');
+  const stale = createLiveStatusView({ resident: true, ageMs: 60_000, runtimePhase: 'IDLE',
+    agentMode: 'PERSISTENT_IDLE', targetRules: { _pendingFarmSwitch: pending } });
+  assert.equal(stale.fresh, false);
+  assert.equal(stale.stale, true);
+  assert.equal(stale.supplyPhase, 'SUPPLY'); // Keep the Native projection; freshness is not another supply authority.
 });
 
-test('Dashboard applies the supply wait overlay to the shared live-status read', () => {
-  const body = fn('readPersistentAgentLiveStatusView');
-  assert.match(body, /withDashboardSupplyPhase\(view, pendingRelocations\.get\(Number\(charId\)\)\?\.stage\)/);
+test('Dashboard shared live-status read returns the unmodified Native projection', async () => {
+  const code = [fn('liveStatusViewOf'), fn('readPersistentAgentLiveStatusView')].join('\n');
+  const row = { resident: true, ageMs: 0, runtimePhase: 'IDLE', agentMode: 'PERSISTENT_IDLE' };
+  const read = vm.runInNewContext(code + '; readPersistentAgentLiveStatusView', {
+    createLiveStatusView, LIVE_STATUS_MAX_AGE_MS: 15000,
+    readPersistentAgentLiveStatusRow: async () => row,
+  });
+  assert.deepEqual(await read(2), createLiveStatusView(row, { maxAgeMs: 15000 }));
+  row.targetRules = { _pendingFarmSwitch: pending };
+  assert.equal((await read(2)).supplyPhase, 'SUPPLY');
 });

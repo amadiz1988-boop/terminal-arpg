@@ -1,0 +1,1252 @@
+{
+  "contractKind": "persistent_agent_command_contract",
+  "contractVersion": 1,
+  "runtimePath": "conf/persistent_agent_commands.json",
+  "authority": "server",
+  "registration": {
+    "howToAddCommand": "Add ONE entry to commands[] below, set enqueueAdmitted, then add the matching branch in src/map/persistent_agent.cpp::process_commands (file:src/map/persistent_agent.cpp). The C++ validator, the admitted-action SQL, the test/harness builders (tools/pa-command-contract/PaCommandContract.psm1) and the contract tests all read this file. Do NOT hand-author payload field names in harness scripts, dashboards or docs.",
+    "covers": "payload shape, required/optional fields, JSON field types, alias hints, state/owner preconditions",
+    "doesNotCover": "ownership, state transitions, revision CAS, runtime lifecycle, game behavior (server authority only)"
+  },
+  "errorTaxonomy": {
+    "note": "Payload classes and lifecycle classes are disjoint. A payload/schema failure is never reported as invalid_transition. Payload rejections are persisted as reason_code=invalid_payload with the concrete payload class carried in the detail log.",
+    "payload": {
+      "invalid_payload": "Payload is not a JSON object or cannot be parsed.",
+      "missing_required_field": "A required payload field is absent.",
+      "invalid_field_type": "A payload field has the wrong JSON type.",
+      "unknown_field": "An undeclared field was supplied to a strict command."
+    },
+    "lifecycle": {
+      "invalid_transition": "Payload shape is valid but an owner/state/mode precondition failed.",
+      "stale_revision": "expected_revision does not match the persisted revision.",
+      "ownership_conflict": "Ownership is held or persisted by another controller.",
+      "agent_not_owner": "SERVER_AGENT does not currently own the character.",
+      "already_owned": "The character is already owned by SERVER_AGENT.",
+      "active_client": "A native client currently controls the character.",
+      "active_openkore": "OpenKore currently controls the character.",
+      "not_found": "The character record does not exist."
+    },
+    "infrastructure": {
+      "storage_error": "Database or storage layer failure.",
+      "contract_unavailable": "Command contract file missing/invalid; Persistent Agent module disabled."
+    },
+    "disjoint": true
+  },
+  "commands": [
+    {"action": "service_gacha_draw", "category": "service", "dispatcher": "process_gacha", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {"inventoryGeneration": "unsigned_integer", "machineId": "string", "drawCount": "integer", "poolVersion": "string"}, "optional": {}}, "statePrecondition": "Native resident SERVER_AGENT, actual g8l_hub and fresh live status; disabled until G8L-125 policy decisions"},
+    {"action": "service_gacha_redeem", "category": "service", "dispatcher": "process_gacha", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {"inventoryGeneration": "unsigned_integer"}, "optional": {"source": "string", "itemId": "unsigned_integer", "amount": "integer", "inventoryIndex": "integer", "storageIndex": "integer", "storageGeneration": "unsigned_integer", "itemIdentity": "object"}}, "statePrecondition": "Native resident SERVER_AGENT, actual g8l_hub and fresh live status; single inventory/storage card source per docs/contracts/g8l125-gacha-native-storage-payout.md; disabled until G8L-125 policy decisions"},
+    {
+      "action": "auction_mail_prune",
+      "category": "service",
+      "dispatcher": "process_auction_mail_prune",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {"required": {"accountId": "unsigned_integer", "requestId": "string", "recipientId": "unsigned_integer"}, "optional": {}},
+      "ownerPrecondition": "committed text receipt binds sender account, sender char, recipient and exact commandId",
+      "statePrecondition": "internal DB-only queue; no Player allowlist or Admin grant; recipient may be offline"
+    },
+    {
+      "action": "claim_agent",
+      "category": "ownership",
+      "dispatcher": "process_claim",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {},
+        "optional": {
+          "account_id": "unsigned_integer",
+          "initialHunt": "object"
+        }
+      },
+      "ownerPrecondition": "control_owner=OPENKORE, ownership_state=OPENKORE, agent_enabled=0",
+      "statePrecondition": "character offline, rollout allowlisted"
+    },
+    {
+      "action": "release_agent",
+      "category": "ownership",
+      "dispatcher": "process_release",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {},
+        "optional": {}
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT",
+      "statePrecondition": "SERVER_AGENT or QUARANTINED with entity torn down"
+    },
+    {
+      "action": "recover_quarantined_to_idle",
+      "category": "ownership",
+      "dispatcher": "process_quarantine_idle_recovery",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "adminSessionId": "string",
+          "accountId": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "ownerPrecondition": "active Admin session, control_owner=SERVER_AGENT, no competing session",
+      "statePrecondition": "QUARANTINED, character offline, current revision, no ACCEPTED command"
+    },
+    {
+      "action": "start_farm",
+      "category": "farm",
+      "dispatcher": "process_start_farm",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "aliasHints": {
+        "map": "targetMap",
+        "targetmap": "targetMap",
+        "mob_id": "mobId",
+        "mobid": "mobId",
+        "monsterId": "mobId"
+      },
+      "payload": {
+        "required": {
+          "targetMap": "string"
+        },
+        "optional": {
+          "mobId": "integer",
+          "lootEnabled": "boolean",
+          "skillEnabled": "boolean",
+          "skillId": "integer",
+          "combatProfile": "string",
+          "attackMode": "integer",
+          "attackUseWeapon": "boolean",
+          "attackDistance": "integer",
+          "attackMaxDistance": "integer",
+          "huntRelocationEnabled": "boolean",
+          "survivalEnabled": "boolean",
+          "deathRecoveryEnabled": "boolean",
+          "hpPotionRules": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "required": {
+                "itemId": "integer",
+                "belowPercent": "integer",
+                "timeoutMs": "integer"
+              },
+              "optional": {}
+            }
+          },
+          "attackSkillSlots": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "required": {
+                "skillId": "integer",
+                "level": "integer",
+                "hpOperator": "string",
+                "hpPercent": "integer",
+                "spOperator": "string",
+                "spPercent": "integer",
+                "timeoutMs": "integer"
+              },
+              "optional": { "distance": "integer", "maxDistance": "integer" }
+            }
+          },
+          "selfRecoverySkillSlots": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "required": {
+                "skillId": "integer",
+                "level": "integer",
+                "hpOperator": "string",
+                "hpPercent": "integer",
+                "spOperator": "string",
+                "spPercent": "integer",
+                "timeoutMs": "integer"
+              },
+              "optional": {}
+            }
+          },
+          "supplyRouteOut": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "required": {
+                "map": "string",
+                "x": "integer",
+                "y": "integer"
+              },
+              "optional": {
+                "portalTo": "string"
+              }
+            }
+          },
+          "supplyServiceRoute": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "required": {
+                "map": "string",
+                "x": "integer",
+                "y": "integer"
+              },
+              "optional": {
+                "portalTo": "string"
+              }
+            }
+          },
+          "supplyNpcName": "string",
+          "deathSupplyServicePlan": "object",
+          "huntSafety": "object",
+          "supplyPolicy": "object",
+          "storageNpcName": "string",
+          "shopNpcName": "string",
+          "storageMenuIndex": "integer",
+          "storageServiceRoute": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "required": { "map": "string", "x": "integer", "y": "integer" },
+              "optional": { "portalTo": "string" }
+            }
+          },
+          "shopServiceRoute": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "required": { "map": "string", "x": "integer", "y": "integer" },
+              "optional": { "portalTo": "string" }
+            }
+          },
+          "supplyRouteBack": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "required": {
+                "map": "string",
+                "x": "integer",
+                "y": "integer"
+              },
+              "optional": {
+                "portalTo": "string"
+              }
+            }
+          }
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, farm not active, agent_mode=PERSISTENT_IDLE"
+    },
+    {
+      "action": "start_navigation",
+      "category": "navigation",
+      "dispatcher": "process_start_navigation",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {
+          "route": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "required": {
+                "map": "string",
+                "x": "integer",
+                "y": "integer"
+              },
+              "optional": {
+                "portalTo": "string"
+              }
+            }
+          }
+        },
+        "optional": {
+          "_resumeMode": "string",
+          "_resumeFarmMap": "string"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, navigation not active, agent_mode=PERSISTENT_IDLE or AUTO_FARM"
+    },
+    {
+      "action": "equip_item",
+      "category": "equipment",
+      "dispatcher": "process_equip_item",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "aliasHints": {
+        "itemid": "itemId",
+        "inventoryindex": "inventoryIndex",
+        "inventorygeneration": "inventoryGeneration"
+      },
+      "payload": {
+        "required": {
+          "itemId": "unsigned_integer"
+        },
+        "optional": {
+          "inventoryIndex": "integer",
+          "inventoryGeneration": "unsigned_integer"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; target slot is derived and validated by native rAthena item metadata, never supplied by the caller"
+    },
+    {
+      "action": "unequip_item",
+      "category": "equipment",
+      "dispatcher": "process_unequip_item",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "aliasHints": {
+        "itemid": "itemId",
+        "inventoryindex": "inventoryIndex",
+        "inventorygeneration": "inventoryGeneration"
+      },
+      "payload": {
+        "required": {
+          "itemId": "unsigned_integer"
+        },
+        "optional": {
+          "inventoryIndex": "integer",
+          "inventoryGeneration": "unsigned_integer"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; the item must be currently equipped by native rAthena state"
+    },
+    {
+      "action": "reset_character_stat",
+      "category": "status",
+      "dispatcher": "process_character_reset",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": {}, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "resident, alive, PERSISTENT_IDLE, no active execution; native stat reset and character cooldown (the cooldown, not a revision CAS, admits one reset; domain key admission, which leaves revision, last_command_id and last_error_code); CONFIRMED result_json {stats,points}"
+    },
+    {
+      "action": "world_map_teleport",
+      "category": "player_movement",
+      "dispatcher": "process_world_map_teleport",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "targetMap": "string",
+          "kind": "string",
+          "anchorX": "integer",
+          "anchorY": "integer"
+        },
+        "optional": {
+          "supplyPolicy": "object",
+          "farmRules": "object",
+          "intentVersion": "integer",
+          "preserveTrip": "boolean",
+          "farmProfile": "object"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "resident fd=0, alive, PERSISTENT_IDLE; rAthena validates target, normal spawns or town, level, Zeny, shared cooldown and walkable landing; kind=farm with farmRules starts that farm on arrival (G8L-211 N-ARRIVE-N1). intentVersion=2 (G8L-211 N-NEXTDEST): during a supply journey (death return included) kind=farm sets the journey's next destination (CONFIRMED NEXT_DESTINATION_SET/UNCHANGED, supply goes on); kind=town while supplying, farming or walking stops it and teleports in one admission (D3-A); without it the old answers stay. preserveTrip=true only for targetMap=g8l_hub and kind=town: a pending supply journey, farm_arrival or teleport is refused WORLD_MAP_BUSY before any admission or interruption; absent/false preserves existing behaviour. G8L-211 N-HUNT-a: intentVersion=2 kind=farm without a journey (standby or farming) is the one go-farm decision farm_go (same as hunt, target=targetMap, optional farmProfile = the player's farm settings without a map; farmRules with intentVersion 2 = FARM_INTENT_INVALID); the old Web's farm teleport (v1) counts in the progressive cooldown (D9)"
+    },
+    {
+      "action": "hunt",
+      "category": "farm",
+      "dispatcher": "process_hunt",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "intentVersion": "integer"
+        },
+        "optional": {
+          "farmProfile": "object"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1 (a quarantined character without a runtime: process_quarantine_hunt)",
+      "statePrecondition": "G8L-211 N-HUNT-a (P-ASYNC-5 PLAN §2): the hunt key. intentVersion must be 2. Native picks the map (its target_map, else prt_fild08) and decides (farm_go): dead/death recovery R0 DEATH_RETURN_IN_PROGRESS; any supply journey or old-style supply R0 SUPPLY_IN_PROGRESS; still over the bag trigger with nothing to sort out R0 INVENTORY_FULL_NO_STORAGE / INVENTORY_FULL_NOTHING_STORABLE / STORAGE_FULL (no cooldown count); that farm already runs / the engine already goes there R0 FARM_ALREADY_ACTIVE; otherwise one transaction CONFIRMED {route:START|TRAVEL|SUPPLY, map, prevMap[, stage:travel][, cooldownUntil]} and the result is the PHASE arv {cmd}. Never compares the Web's expectedRevision"
+    },
+    {
+      "action": "configure_supply_policy",
+      "category": "supply",
+      "dispatcher": "process_configure_supply_policy",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "supplyPolicy": "object" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "resident, AUTO_FARM or PERSISTENT_IDLE, no active service or navigation"
+    },
+    {
+      "action": "prepare_farm_switch",
+      "category": "supply",
+      "dispatcher": "process_prepare_farm_switch",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {
+          "targetMap": "string",
+          "kind": "string",
+          "anchorX": "integer",
+          "anchorY": "integer",
+          "supplyPolicy": "object",
+          "shopNpcName": "string",
+          "shopServiceRoute": {
+            "type": "array", "minItems": 1, "maxItems": 16,
+            "items": { "required": { "map": "string", "x": "integer", "y": "integer" },
+              "optional": { "portalTo": "string" } }
+          }
+        },
+        "optional": {
+          "farmRules": "object",
+          "storageNpcName": "string",
+          "storageMenuIndex": "integer"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "resident, alive, AUTO_FARM or PERSISTENT_IDLE; Native rechecks supply, Saved Town service and destination"
+    },
+    {
+      "action": "resume_paid_farm_switch",
+      "category": "supply",
+      "dispatcher": "process_resume_paid_farm_switch",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "targetMap": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "resident with persisted blocked paid-arrival receipt; Native rechecks authoritative arrival"
+    },
+    {
+      "action": "set_saved_town",
+      "category": "player_movement",
+      "dispatcher": "process_set_saved_town",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "targetMap": "string" }, "optional": { "saveX": "integer", "saveY": "integer" } },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "resident fd=0, alive, PERSISTENT_IDLE; physically on selected MF_TOWN or permanent Kafra Save map; optional coordinates must match an authored Kafra Save destination"
+    },
+    {
+      "action": "reset_character_skill",
+      "category": "skill",
+      "dispatcher": "process_character_reset",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": {}, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "resident, alive, PERSISTENT_IDLE, no active execution; native skill reset and character cooldown (the cooldown, not a revision CAS, admits one reset; domain key admission, which leaves revision, last_command_id and last_error_code); CONFIRMED result_json {points,skills} (skills = every skill still above level 0 after the reset, any source; unlisted = 0)"
+    },
+    {
+      "action": "allocate_stat_point",
+      "category": "status",
+      "dispatcher": "process_allocate_stat_point",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "aliasHints": {
+        "statname": "stat",
+        "stat_name": "stat"
+      },
+      "payload": {
+        "required": {
+          "stat": "string"
+        },
+        "optional": {
+          "amount": "unsigned_integer"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; the caller names the stat and optionally amount 1..100 (default 1, outside -> invalid_payload), rAthena derives the current value, point cost, available status points and legal maximum and caps the amount to what is affordable; admitted by the character's domain key (no revision CAS; the admission leaves revision, last_command_id and last_error_code); CONFIRMED result_json {stat,value,points,applied}"
+    },
+    {
+      "action": "allocate_skill_point",
+      "category": "skill",
+      "dispatcher": "process_allocate_skill_point",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "aliasHints": {
+        "skillid": "skillId",
+        "skill_id": "skillId"
+      },
+      "payload": {
+        "required": {
+          "skillId": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; the caller asks for one more level only, rAthena revalidates the job skill tree, prerequisites, available skill points and maximum level; admitted by the character's domain key (no revision CAS; the admission leaves revision, last_command_id and last_error_code); CONFIRMED result_json {skillId,level,points,up}"
+    },
+    {
+      "action": "use_item",
+      "category": "item",
+      "dispatcher": "process_use_item",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "aliasHints": {
+        "itemid": "itemId",
+        "inventoryindex": "inventoryIndex",
+        "inventorygeneration": "inventoryGeneration"
+      },
+      "payload": {
+        "required": {
+          "itemId": "unsigned_integer"
+        },
+        "optional": {
+          "inventoryIndex": "integer",
+          "inventoryGeneration": "unsigned_integer"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; native rAthena pc_useitem remains authoritative for item usability, map/state restrictions and cooldowns"
+    },
+    {
+      "action": "card_insert",
+      "category": "item",
+      "dispatcher": "process_card_insert",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "aliasHints": {
+        "carditemid": "cardItemId",
+        "cardinventoryindex": "cardInventoryIndex",
+        "targetitemid": "targetItemId",
+        "targetinventoryindex": "targetInventoryIndex",
+        "inventorygeneration": "inventoryGeneration"
+      },
+      "payload": {
+        "required": {
+          "cardItemId": "unsigned_integer",
+          "cardInventoryIndex": "integer",
+          "targetItemId": "unsigned_integer",
+          "targetInventoryIndex": "integer"
+        },
+        "optional": {
+          "inventoryGeneration": "unsigned_integer"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; native rAthena pc_insert_card remains authoritative for card/equipment compatibility, identification, free slot and currency of the inventory identities"
+    },
+    {
+      "action": "talk_to_npc",
+      "category": "npc",
+      "dispatcher": "process_talk_to_npc",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "aliasHints": {
+        "npc": "npcName",
+        "npcname": "npcName"
+      },
+      "payload": {
+        "required": {
+          "npcName": "string",
+          "targetMap": "string"
+        },
+        "optional": {
+          "goal": "string"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, npc not active, agent_mode=PERSISTENT_IDLE"
+    },
+    {
+      "action": "dialog_next",
+      "category": "npc",
+      "dispatcher": "process_dialog_next",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {},
+        "optional": {}
+      },
+      "statePrecondition": "npc dialog open and waiting for next"
+    },
+    {
+      "action": "dialog_select",
+      "category": "npc",
+      "dispatcher": "process_dialog_select",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "index": "integer"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "npc dialog open and waiting for menu selection"
+    },
+    {
+      "action": "dialog_input",
+      "category": "npc",
+      "dispatcher": "process_dialog_input",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "text": "string"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "npc dialog open and waiting for text input"
+    },
+    {
+      "action": "dialog_close",
+      "category": "npc",
+      "dispatcher": "process_dialog_close",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {},
+        "optional": {}
+      },
+      "statePrecondition": "npc dialog owned by SERVER_AGENT"
+    },
+    {
+      "action": "service_enter",
+      "category": "service",
+      "dispatcher": "process_service_enter",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "serviceKind": "string"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "SERVER_AGENT resident alive; idle or active farm; no competing service/quest/navigation/supply"
+    },
+    {
+      "action": "service_shop_buy",
+      "category": "service",
+      "dispatcher": "process_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "npcName": "string",
+          "targetMap": "string",
+          "itemId": "unsigned_integer",
+          "quantity": "integer"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
+    },
+    {
+      "action": "service_shop_sell",
+      "category": "service",
+      "dispatcher": "process_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "npcName": "string",
+          "targetMap": "string",
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "inventoryIndex": "integer",
+          "inventoryGeneration": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
+    },
+    {
+      "action": "service_refine_item",
+      "category": "service",
+      "dispatcher": "process_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "npcName": "string",
+          "targetMap": "string",
+          "itemId": "unsigned_integer",
+          "inventoryIndex": "integer",
+          "inventoryGeneration": "unsigned_integer",
+          "materialItemId": "unsigned_integer",
+          "costType": "integer",
+          "useBlessing": "boolean"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "resident fd=0, PERSISTENT_IDLE, allowlisted same-map script NPC, exact inventory identity, rAthena refine authority"
+    },
+    {
+      "action": "service_card_synthesis",
+      "category": "service",
+      "dispatcher": "process_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "npcName": "string",
+          "targetMap": "string",
+          "pool": "string",
+          "batchCount": "unsigned_integer",
+          "inventoryGeneration": "unsigned_integer",
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "required": {
+                "inventoryIndex": "integer",
+                "itemId": "unsigned_integer",
+                "quantity": "integer"
+              },
+              "optional": {}
+            }
+          }
+        },
+        "optional": {}
+      },
+      "statePrecondition": "resident fd=0, PERSISTENT_IDLE, g8l_hub G8L_HubCardSynth, exact inventory generation, batchCount 1-50; pool members, Zeny cost, the tier upgrade roll and the equal-chance result are server authority (conf/card_synthesis_pools.json)"
+    },
+    {
+      "action": "service_storage_deposit",
+      "category": "service",
+      "dispatcher": "process_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "accountId": "unsigned_integer",
+          "charId": "unsigned_integer",
+          "npcName": "string",
+          "targetMap": "string",
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "storId": "unsigned_integer",
+          "storageMenuIndex": "integer",
+          "inventoryIndex": "integer",
+          "inventoryGeneration": "unsigned_integer",
+          "storageGeneration": "unsigned_integer",
+          "itemIdentity": "object"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact inventory and account storage identity, rAthena Kafra admission"
+    },
+    {
+      "action": "service_storage_withdraw",
+      "category": "service",
+      "dispatcher": "process_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "accountId": "unsigned_integer",
+          "charId": "unsigned_integer",
+          "npcName": "string",
+          "targetMap": "string",
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "storId": "unsigned_integer",
+          "storageMenuIndex": "integer",
+          "storageIndex": "integer",
+          "inventoryGeneration": "unsigned_integer",
+          "storageGeneration": "unsigned_integer",
+          "itemIdentity": "object"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact account storage identity and native inventory capacity"
+    },
+    {
+      "action": "auction_cancel",
+      "category": "service",
+      "dispatcher": "process_auction_cancel",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": { "accountId": "unsigned_integer", "charId": "unsigned_integer", "listingId": "unsigned_integer", "listingVersion": "unsigned_integer" },
+        "optional": {}
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1; record.char_id owns listing",
+      "statePrecondition": "resident idle fd=0 at g8l_hub; no active task; ACTIVE listing with matching version"
+    },
+    {
+      "action": "auction_order_cancel",
+      "category": "service",
+      "dispatcher": "process_auction_cancel",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": { "accountId": "unsigned_integer", "charId": "unsigned_integer", "orderId": "unsigned_integer" },
+        "optional": {}
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1; record.char_id owns order",
+      "statePrecondition": "resident idle fd=0 at g8l_hub; no active task; ACTIVE order without reserved fills"
+    },
+    {
+      "action": "service_auction_list",
+      "category": "service",
+      "dispatcher": "process_auction_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "accountId": "unsigned_integer",
+          "charId": "unsigned_integer",
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "inventoryIndex": "integer",
+          "inventoryGeneration": "unsigned_integer",
+          "itemIdentity": "object",
+          "unitPrice": "unsigned_integer",
+          "expectedFee": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, on g8l_hub, no unsettled auction intent, exact inventory identity, tradable item, Native fee quote"
+    },
+    {
+      "action": "service_auction_buy",
+      "category": "service",
+      "dispatcher": "process_auction_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "accountId": "unsigned_integer",
+          "charId": "unsigned_integer",
+          "listingId": "unsigned_integer",
+          "listingVersion": "unsigned_integer",
+          "expectedTotal": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, on g8l_hub, no unsettled auction intent, ACTIVE listing of another account at the given version, Native price quote"
+    },
+    {
+      "action": "service_auction_order_create",
+      "category": "service",
+      "dispatcher": "process_auction_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "accountId": "unsigned_integer",
+          "charId": "unsigned_integer",
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "unitPrice": "unsigned_integer",
+          "expectedDebit": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, on g8l_hub, no unsettled auction intent, eligible order category, Native deposit quote, open order limit"
+    },
+    {
+      "action": "service_auction_order_fill",
+      "category": "service",
+      "dispatcher": "process_auction_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "accountId": "unsigned_integer",
+          "charId": "unsigned_integer",
+          "orderId": "unsigned_integer",
+          "expectedUnitPrice": "unsigned_integer",
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "inventoryIndex": "integer",
+          "inventoryGeneration": "unsigned_integer",
+          "itemIdentity": "object"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, on g8l_hub, no unsettled auction intent, ACTIVE order of another account, exact inventory identity matching the order category"
+    },
+    {
+      "action": "service_mail_claim",
+      "category": "service",
+      "dispatcher": "process_auction_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "accountId": "unsigned_integer",
+          "charId": "unsigned_integer",
+          "attachments": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "required": {
+                "attachmentId": "unsigned_integer",
+                "version": "unsigned_integer",
+                "claimId": "string"
+              },
+              "optional": {}
+            }
+          }
+        },
+        "optional": {}
+      },
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, on g8l_hub, no unsettled auction intent, own UNCLAIMED attachments at the given versions, all attachments fit at once (slots, weight, stack, Zeny)"
+    },
+    {
+      "action": "service_save_point",
+      "category": "service",
+      "dispatcher": "process_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {
+          "npcName": "string",
+          "targetMap": "string",
+          "destinationMap": "string",
+          "destinationX": "integer",
+          "destinationY": "integer"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
+    },
+    {
+      "action": "service_transport",
+      "category": "service",
+      "dispatcher": "process_service",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {
+          "npcName": "string",
+          "targetMap": "string",
+          "destinationMap": "string",
+          "destinationX": "integer",
+          "destinationY": "integer"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
+    },
+    {
+      "action": "service_status_reset",
+      "category": "service",
+      "dispatcher": "process_service_status_reset",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {},
+        "optional": {}
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, npc not active, agent_mode=PERSISTENT_IDLE; the configured native Reset Girl script applies free, independent character cooldowns and native reset primitives"
+    },
+    {
+      "action": "start_quest",
+      "category": "quest",
+      "dispatcher": "process_start_quest",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {
+          "taskId": "unsigned_integer",
+          "questId": "integer",
+          "npcName": "string",
+          "npcMap": "string",
+          "objectiveMap": "string",
+          "mobId": "integer",
+          "targetCount": "integer",
+          "rewardItemId": "unsigned_integer",
+          "rewardItemCount": "integer"
+        },
+        "optional": {
+          "requiredQuestId": "integer",
+          "objectiveX": "integer",
+          "objectiveY": "integer",
+          "collectItemId": "unsigned_integer",
+          "collectCount": "integer"
+        }
+      },
+      "statePrecondition": "runtime resident, fd=0, agent_mode=PERSISTENT_IDLE"
+    },
+    {
+      "action": "start_quest_sequence",
+      "category": "quest",
+      "dispatcher": "process_start_quest_sequence",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {
+          "taskId": "unsigned_integer",
+          "sequenceId": "string",
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 128,
+            "items": {
+              "required": {
+                "type": "string"
+              },
+              "optional": {
+                "npcName": "string",
+                "map": "string",
+                "expectedDialogState": "string"
+              }
+            }
+          }
+        },
+        "optional": {}
+      },
+      "statePrecondition": "runtime resident, fd=0, agent_mode=PERSISTENT_IDLE"
+    },
+    {
+      "action": "run_server_command",
+      "category": "quest",
+      "dispatcher": "process_run_server_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "command": "string"
+        },
+        "optional": {
+          "arguments": "string"
+        }
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, agent_mode=PERSISTENT_IDLE; the named command must be server-allowlisted AND resolve to an rAthena bindatcmd NPC script command; the bound NPC script alone revalidates the persisted Quest Runtime phase and owns every quest/job/item/zeny mutation"
+    },
+    {
+      "action": "prepare_m1_acceptance_fixture",
+      "category": "admin_test",
+      "dispatcher": "process_prepare_m1_acceptance_fixture",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "adminSessionId": "string",
+          "targetCharId": "unsigned_integer",
+          "profile": "string"
+        },
+        "optional": {
+          "targetQuantity": "unsigned_integer",
+          "fixtureId": "string",
+          "case": "string"
+        }
+      },
+      "ownerPrecondition": "local Admin session, TEST_PLAYER char 150105, is_test=1, SERVER_AGENT owner",
+      "statePrecondition": "resident fd=0 group0 PERSISTENT_IDLE without active task; legacy account2000163/char150105 retains fixed M1 profiles; account2000165/char150107 permits only M1_REFINE_SETUP_V1 and M1_REFINE_CLEANUP_V1; targetQuantity only for legacy M1_ITEM_501_V1; refine profiles are fixed to item1201 +1 costType0 and material1010 x1; rAthena primitives remain authoritative"
+    },
+    {
+      "action": "test_fixture_atcommand",
+      "category": "admin_test",
+      "dispatcher": "process_test_fixture_atcommand",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "adminSessionId": "string",
+          "actorAccountId": "integer",
+          "actorCharId": "integer",
+          "command": "string"
+        },
+        "optional": {
+          "arguments": "string"
+        }
+      },
+      "ownerPrecondition": "actor matches real resident SERVER_AGENT account and character; account has web_account_flags.is_test=1; active authenticated Admin session",
+      "statePrecondition": "runtime resident, fd=0, agent_mode=PERSISTENT_IDLE, no active task; native self-scoped fixture command only; rAthena is_atcommand type=1 evaluates resident session group; audit is required before execution"
+    },
+    {
+      "action": "cancel_task",
+      "category": "stop",
+      "dispatcher": "process_stop_farm",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {},
+        "optional": {}
+      },
+      "statePrecondition": "any active or failed task mode"
+    },
+    {
+      "action": "stop",
+      "category": "stop",
+      "dispatcher": "process_stop_farm",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {},
+        "optional": {}
+      },
+      "statePrecondition": "any active or failed task mode"
+    },
+    {
+      "action": "stop_farm",
+      "category": "stop",
+      "dispatcher": "process_stop_farm",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": false,
+      "payload": {
+        "required": {},
+        "optional": {}
+      },
+      "statePrecondition": "any active or failed task mode"
+    },
+    {
+      "action": "social_public",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena public chat authority"
+    },
+    {
+      "action": "social_private",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "target": "string", "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena whisper authority"
+    },
+    {
+      "action": "social_whisper",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "target": "string", "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; sender not muted; target online on this map-server and not ignoring the sender; confirms with pa-whisper-chat-v1 receipt"
+    },
+    {
+      "action": "social_party",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive, party membership required"
+    },
+    {
+      "action": "social_guild",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive, guild membership required"
+    },
+    {
+      "action": "social_clan",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive, clan membership required"
+    },
+    {
+      "action": "social_battleground",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive, battleground membership required"
+    },
+    {
+      "action": "social_map",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena #map channel authority"
+    },
+    {
+      "action": "social_global",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena main-chat broadcast authority (intif_broadcast2), mute gate"
+    },
+    {
+      "action": "social_trade",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena #trade channel authority"
+    },
+    {
+      "action": "social_support",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena #support channel authority"
+    },
+    {
+      "action": "social_ally",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "message": "string" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; uses rAthena #ally channel authority"
+    },
+    {
+      "action": "social_emotion",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "emotionId": "unsigned_integer" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive; rAthena emotion skill, mute and flood rules apply"
+    },
+    {
+      "action": "social_voice",
+      "category": "social",
+      "dispatcher": "process_social_command",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": { "required": { "voiceId": "string", "durationMs": "unsigned_integer" }, "optional": {} },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "runtime resident, fd=0, character alive, not muted, not in a chat room; G8L-244 receipt pa-voice-v1 lists area recipients minus rAthena ignore list"
+    },
+    {
+      "action": "service_job_change",
+      "category": "service",
+      "dispatcher": "process_service_job_change",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "currentJob": "unsigned_integer",
+          "nextJob": "unsigned_integer"
+        },
+        "optional": {}
+      },
+      "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
+      "statePrecondition": "PERSISTENT_IDLE, alive resident, exact admitted G8L_HubJobChange in g8l_hub; no proximity gate"
+    }
+  ]
+}

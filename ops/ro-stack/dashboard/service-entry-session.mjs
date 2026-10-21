@@ -4,6 +4,7 @@ import {SERVICE_KINDS, serviceEntryPayload, serviceEntryPresentation, serviceEnt
 import {stateFetch} from './state-write.mjs';
 import {requestResponseJson} from './http-read.mjs';
 import {requestCommandResponseJson, commandAdmissionRefused} from './command-post.mjs';
+import {settledTravelRow} from './manual-travel-settled.mjs';
 const key = id => `service-entry-pending-${id}`;
 // W2-B: the one read after the receipt and film is LAST_GOOD's readback URL (MERCHANT ?view=state); World Tree kinds use /api/<kind>.
 const serviceSnapshotPath = kind => `/api/${String(kind).toLowerCase()}${kind === 'MERCHANT' ? '?view=state' : ''}`;
@@ -46,6 +47,12 @@ export async function postServiceCommand(request, path, options, {charId, comman
     if (!current()) return null;
     const row = error.payload?.command ?? error.data?.command;
     if (row?.commandId === commandId && Number(row.charId) === charId) results.deliver?.({command: row});
+    // G6: a manual travel press the server ended with its own body (settled) has no pushed row to wait for: close the join here.
+    const ended = settledTravelRow(error, commandId, charId);
+    if (ended) {
+      results.deliver?.({command: ended}); // the bus keeps the higher rank: an already pushed terminal row is not replaced
+      return joined;
+    }
     if (commandAdmissionRefused(error) && !results.isTerminal?.(results.latest?.(commandId, charId))) throw error;
     onDeadline();
     return joined; // Unknown acceptance keeps the original join; never GET or replace its ID.

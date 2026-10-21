@@ -98,6 +98,8 @@
     'derived.supplyCycle': {cells: ['afk', 'supplyStage']}, 'derived.supplyPhase': {cells: ['afk', 'supplyStage']},
     'derived.supplyItemId': {cells: ['afk', 'supplyStage']}, 'derived.supplyItemAmount': {cells: ['afk', 'supplyStage']},
     'derived.cycles': {cells: ['afk']},
+    // Native current standbyReason (PHASE group), including null, paints only #automationNotice.
+    'derived.standbyReason': {cells: ['automation']},
     inventory: {compare: 'inventory'}, 'derived.inventory': {compare: 'inventory'},
     inventoryGeneration: {compare: 'inventory'}, 'derived.inventoryGeneration': {compare: 'inventory'},
     equipment: {compare: 'equipment'},
@@ -137,6 +139,7 @@
     slots: ['derived.inventorySlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],
     cycles: ['derived.cycles'],
+    standbyReason: ['derived.standbyReason'], // current state, never inferred from the last arv
     inv: ['inventory', 'inventoryGeneration', 'derived.inventory', 'derived.inventoryGeneration'],
     stats: [...STAT_KEYS.flatMap(key => [`character.${key}`, `derived.${key}`]), 'character.statusPoint', 'derived.statusPoint',
       ...Object.keys(derivedStatPaths)], // stats.d (N-STATS2) -> derived.attack...
@@ -157,7 +160,6 @@
   // Known and deliberately not painted (DESIGN §2.3): 0 DOM, 0 log. W7 reads this list for "unknown, log only".
   const KNOWN_NOT_DRAWN = Object.freeze({
     buffs: 'F058: no buff row on screen; a new row is a new screen (user decision)',
-    arv: 'N-ARRIVE-W2 owns arrival',
     dead: 'phase carries the screen state',
     respawning: 'phase carries the screen state',
     grind: 'W-GT',
@@ -166,6 +168,7 @@
     own: 'command bus only (F111)',
     rstate: 'command bus only (F111)',
     resident: 'command bus only (gone/RELEASED handling)',
+    arv: 'last arrival outcome is history, not the current standby reason (N-ARRIVE-W2)',
   });
 
   // 'cells' (painted through the table), 'known' (known, not painted) or 'unknown'.

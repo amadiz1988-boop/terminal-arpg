@@ -1,0 +1,928 @@
+{
+ "commands": [
+  {
+   "id": "item.use",
+   "route": "POST /api/item-action",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "waits-native",
+    "not-gated",
+    "no-native-result",
+    "stop-first-in-web"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT",
+    "N-PREFIX"
+   ]
+  },
+  {
+   "id": "item.equip",
+   "route": "POST /api/item-action",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "item.unequip",
+   "route": "POST /api/item-action",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "item.card",
+   "route": "POST /api/item-action",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "social.chat",
+   "route": "POST /api/social",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "social.emotion",
+   "route": "POST /api/social",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "stat.allocate",
+   "route": "POST /api/status-point",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "waits-native",
+    "reads-world",
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "skill.allocate",
+   "route": "POST /api/skill-point",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "reads-world",
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "skill.automation",
+   "route": "POST /api/skill-automation",
+   "status": "legacy",
+   "until": "2026-11-06",
+   "legacy": [
+    "reads-world",
+    "not-gated"
+   ],
+   "packs": [
+    "W2-F",
+    "W-GATE"
+   ]
+  },
+  {
+   "id": "supply.cycle",
+   "route": "POST /api/supply-cycle",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "waits-native",
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "hunt.target",
+   "route": "POST /api/grind-target",
+   "status": "legacy",
+   "until": "2026-11-06",
+   "legacy": [
+    "waits-native",
+    "reads-world",
+    "not-gated",
+    "no-native-result",
+    "stop-first-in-web"
+   ],
+   "packs": [
+    "W-HUNT",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "travel.town",
+   "route": "POST /api/world-map-teleport",
+   "status": "legacy",
+   "until": "2026-11-06",
+   "legacy": [
+    "waits-native",
+    "reads-world",
+    "not-gated",
+    "no-native-result",
+    "stop-first-in-web"
+   ],
+   "packs": [
+    "W-HUNT",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "savepoint.set",
+   "route": "POST /api/saved-town",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "reads-world",
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "job.first",
+   "route": "POST /api/job-change",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "job.target",
+   "route": "POST /api/job-target",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "not-gated"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "npc.dialog",
+   "route": "POST /api/npc-dialog",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "reads-world",
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "char.reset",
+   "route": "POST /api/character-reset",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "waits-native",
+    "not-gated",
+    "no-native-result",
+    "stop-first-in-web"
+   ],
+   "packs": [
+    "J1",
+    "W-GATE",
+    "N-RESULT",
+    "N-PREFIX"
+   ]
+  },
+  {
+   "id": "farm.start",
+   "route": "POST /api/automation",
+   "status": "legacy",
+   "until": "2026-11-06",
+   "legacy": [
+    "waits-native",
+    "reads-world",
+    "not-gated",
+    "no-native-result",
+    "stop-first-in-web"
+   ],
+   "packs": [
+    "W-HUNT",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "farm.stop",
+   "route": "POST /api/automation",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "waits-native",
+    "reads-world",
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "onboarding.resume",
+   "route": "POST /api/onboarding/resume",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "onboarding.advance",
+   "route": "POST /api/onboarding/advance",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "not-gated"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "onboarding.graduate",
+   "route": "POST /api/onboarding/graduate",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "not-gated"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "eden.enroll",
+   "route": "POST /api/eden/enroll",
+   "status": "legacy",
+   "until": "2026-11-06",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "W2-F",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "eden.task",
+   "route": "POST /api/eden/task",
+   "status": "legacy",
+   "until": "2026-11-06",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "W2-F",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "gacha.draw",
+   "route": "POST /api/gacha/draw",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "gacha.redeem",
+   "route": "POST /api/gacha/redeem",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "quest.jobCommit",
+   "route": "POST /api/quest-runtime/job-commit",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "quest.careerTarget",
+   "route": "POST /api/quest-runtime/career-target",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "not-gated",
+    "not-in-commandRoutes"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "quest.jobAction",
+   "route": "POST /api/quest-runtime/job-action",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "not-gated",
+    "no-native-result",
+    "not-in-commandRoutes"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "assassin.commit",
+   "route": "POST /api/assassin-quest/commit",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "assassin.action",
+   "route": "POST /api/assassin-quest/action",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "quest.dispatch",
+   "route": "POST /api/quest-runtime/dispatch",
+   "status": "legacy",
+   "until": "2026-11-03",
+   "legacy": [
+    "reads-world",
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "RETIRE"
+   ]
+  },
+  {
+   "id": "svc.enter",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "svc.savePoint",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "svc.transport",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "shop.buy",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "shop.sell",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "storage.deposit",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "storage.withdraw",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "refine.item",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "card.synth",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "job.second",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "auction.list",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "auction.buy",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "auction.orderCreate",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "auction.orderFill",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "auction.cancel",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "auction.orderCancel",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "mail.claim",
+   "route": "POST /api/ro/agents/:id/ownership/commands",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "not-gated",
+    "no-native-result"
+   ],
+   "packs": [
+    "J2",
+    "W-GATE",
+    "N-RESULT"
+   ]
+  },
+  {
+   "id": "config.save",
+   "route": "PUT /api/config",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "waits-native",
+    "not-gated",
+    "no-native-result",
+    "not-in-commandRoutes"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT",
+    "W-ADMIT"
+   ]
+  },
+  {
+   "id": "char.release",
+   "route": "POST /api/characters/release",
+   "status": "legacy",
+   "until": "2026-11-17",
+   "legacy": [
+    "waits-native",
+    "not-gated",
+    "no-native-result",
+    "stop-first-in-web",
+    "not-in-commandRoutes"
+   ],
+   "packs": [
+    "J3",
+    "W-GATE",
+    "N-RESULT",
+    "N-PREFIX",
+    "W-ADMIT"
+   ]
+  }
+ ],
+ "packages": {
+  "TT-N": {
+   "due": "2026-10-29"
+  },
+  "W2-F": {
+   "due": "2026-10-30"
+  },
+  "W-ADMIT": {
+   "due": "2026-10-30"
+  },
+  "N-RESULT": {
+   "due": "2026-11-02"
+  },
+  "W-HUNT": {
+   "due": "2026-11-03"
+  },
+  "RETIRE": {
+   "due": "2026-11-03"
+  },
+  "W-GATE": {
+   "due": "2026-11-06"
+  },
+  "J2": {
+   "due": "2026-11-10"
+  },
+  "W-RESULT": {
+   "due": "2026-11-10"
+  },
+  "W-RESULT-a": {
+   "due": "2026-11-10"
+  },
+  "N-PREFIX": {
+   "due": "2026-11-12"
+  },
+  "W6-B": {
+   "due": "2026-11-13"
+  },
+  "J1": {
+   "due": "2026-11-17"
+  },
+  "J3": {
+   "due": "2026-11-17"
+  },
+  "J4": {
+   "due": "2026-11-27"
+  }
+ },
+ "fields": [
+  {
+   "scope": "notify-fields",
+   "owner": "W6-B",
+   "status": "legacy",
+   "until": "2026-11-13",
+   "legacy": [
+    "app-not-applying-state-apply"
+   ]
+  }
+ ],
+ "codes": [
+  {
+   "scope": "c1-player-text",
+   "owner": "W-RESULT",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "no-single-reason-text"
+   ]
+  },
+  {
+   "scope": "c2-terminal-push",
+   "owner": "N-RESULT",
+   "status": "legacy",
+   "until": "2026-11-02",
+   "legacy": [
+    "no-command-frame"
+   ]
+  },
+  {
+   "scope": "c4-classification",
+   "owner": "W-RESULT",
+   "status": "legacy",
+   "until": "2026-11-10",
+   "legacy": [
+    "WORLD_MAP_TELEPORT_RESULT_UNKNOWN"
+   ]
+  },
+  {
+   "scope": "admission-codes",
+   "owner": "TT-N",
+   "status": "legacy",
+   "until": "2026-10-29",
+   "legacy": [
+    "admission-section-pending"
+   ]
+  }
+ ],
+ "pending": [
+  {
+   "file": "command-actions.json",
+   "owner": "TT-N",
+   "until": "2026-10-30"
+  },
+  {
+   "file": "notify-fields.json",
+   "owner": "TT-N",
+   "until": "2026-10-30"
+  },
+  {
+   "file": "result-sites.json",
+   "owner": "N-RESULT",
+   "until": "2026-11-02"
+  }
+ ],
+ "serverOnly": [],
+ "queued": [
+  {
+   "key": "POST /api/characters",
+   "owner": "W-GATE",
+   "until": "2026-11-06",
+   "legacy": [],
+   "packs": [
+    "W-GATE"
+   ]
+  },
+  {
+   "key": "POST regex:^\\/api\\/admin\\/characters\\/(\\d{1,10})\\/agent\\/(autonomy|farm)$",
+   "owner": "W-GATE",
+   "until": "2026-11-06",
+   "legacy": [],
+   "packs": [
+    "W-GATE"
+   ]
+  },
+  {
+   "key": "ANY /api/state",
+   "owner": "W-GATE",
+   "until": "2026-11-06",
+   "legacy": [],
+   "packs": [
+    "W-GATE"
+   ]
+  },
+  {
+   "key": "POST /api/social/voice",
+   "owner": "W-GATE",
+   "until": "2026-11-06",
+   "legacy": [],
+   "packs": [
+    "W-GATE"
+   ]
+  }
+ ]
+}

@@ -11,7 +11,8 @@ const FALLBACK = '服務尚未就緒，請重試核對。';
 export function serviceEntryMessage(code) {
   const text = String(code ?? '').trim();
   if (!text) return FALLBACK;
-  if (Object.hasOwn(SERVICE_ENTRY_MESSAGES, text)) return SERVICE_ENTRY_MESSAGES[text];
+  const known = ReasonText.known(text, 'serviceEntry');
+  if (known !== undefined) return known;
   if (/[一-鿿]/.test(text)) return text; // Dashboard already returned player text.
   console.debug?.('service-entry unknown code', text);
   return FALLBACK;

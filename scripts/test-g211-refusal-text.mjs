@@ -33,7 +33,7 @@ test('A3 彩虹橋：冷卻 409 顯示「傳送冷卻中」，不是通用文字
   assert.equal(text, '傳送冷卻中，請稍候幾秒再重試。');
   assert.doesNotMatch(text, ASCII_CODE);
   assert.match(worldMap.text(refused('WORLD_MAP_BUSY')), /其他傳送或行動/);
-  assert.match(worldMap.text(refused('farm_relocation_in_progress')), /傳送仍在處理中/); // existing farm table still wins
+  // W1 hotfix v2: the server no longer has farm_relocation_in_progress (a busy press is Native's refusal, e.g. WORLD_MAP_BUSY above)
 });
 
 test('A3 彩虹橋：未知碼只顯示通用文字；伺服器直接回原因碼當 error 時也不外露', () => {

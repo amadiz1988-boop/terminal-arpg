@@ -14,6 +14,7 @@ import '../ops/ro-stack/dashboard/state-delta-view.js';
 import { PaNotifyRelay } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.mjs';
 import { FakeTransport } from './g211-notify-fixtures.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 // Loaded dynamically so a missing module is a behavioural FAIL per case, not a crash of the whole file.
 await import('../ops/ro-stack/dashboard/supply-travel-guard.js').catch(() => {});
@@ -63,13 +64,18 @@ const supplyFrames = (phase, supplyPhase) =>
   [{ phase }, ...(supplyPhase === undefined ? [] : [{ supply: supplyPhase === null ? null : { phase: supplyPhase } }])];
 
 // queueItemAction reading the real push read model; records every queued command.
+// P-ASYNC-Q: use_item asks queueOwnershipCommand for the push mirror revision (no state-row read in queueItemAction).
+const STATE_REVISION = Symbol('push-mirror.revision');
 function itemHarness({ itemId = 602, phase = 'SUPPLY', supplyPhase, frames = supplyFrames(phase, supplyPhase),
   mode = 'AUTO_FARM', inventoryIndex = 3 } = {}) {
   const commands = [];
   let revision = 8;
   const slot = inventoryIndex === null ? { id: itemId, n: 1 } : { i: inventoryIndex, id: itemId, n: 1 };
   const model = serverReadModel([{ ...frames[0], inv: { gen: 44, d: [slot] } }, ...frames.slice(1)]);
-  const context = vm.createContext({ HttpError, Number, Set, Map, Date,
+  // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
+  // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
+  const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION,
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     ...(guard ? { isSupplyTravelBlocked: guard.isSupplyTravelBlocked, isSupplyTravelItemBlocked: guard.isSupplyTravelItemBlocked,
       SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT } : {}),
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', instanceId: () => 'test',
@@ -119,7 +125,7 @@ test('(b) 601 while supplying: same 409', async () => {
 test('(c) regression: an ordinary potion while supplying is queued unchanged', async () => {
   const h = itemHarness({ itemId: 501, phase: 'SUPPLY' });
   await h.run();
-  assert.deepEqual(h.commands.map(c => [c.action, c.itemId, c.inventoryIndex, c.expectedRevision]), [['use_item', 501, 3, 8]]);
+  assert.deepEqual(h.commands.map(c => [c.action, c.itemId, c.inventoryIndex, c.expectedRevision]), [['use_item', 501, 3, STATE_REVISION]]);
 });
 
 test('(c) regression: wings outside supply keep their existing paths', async () => {
@@ -196,7 +202,7 @@ test('(e) button check and server check give the same answer for every phase, eq
   }
   // The server reads the raw pushed phase through the shared function, never the title text.
   const serverUse = fn('queueItemAction');
-  assert.match(serverUse, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase, snapshot\?\.supplyPhase\)/);
+  assert.match(serverUse, /isSupplyTravelItemBlocked\(item\.itemId, snapshot\?\.runtimePhase, snapshot\?\.supplyPhase, snapshot\?\.supplyFlowOwns\)/);
   assert.doesNotMatch(serverUse, /afkStatusLabel|補給中'/);
 });
 

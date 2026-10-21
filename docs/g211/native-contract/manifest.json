@@ -1,7 +1,14 @@
 {
- "_comment": "Pinned copy of Native contract files (byte-for-byte). Do not edit by hand; refresh from a Native checkout and update nativeSha + hashes together. scripts/test-w-result-a-reason-text.mjs checks the hashes.",
- "nativeSha": "2ffb71b6c7a30426bfe8ef68db32866475a4c442",
+ "_comment": "Pinned copies of Native tools/pa-command-contract/*.json and conf/persistent_agent_commands.json. Written by scripts/g211-tt/sync-native-contract.mjs; never edit by hand.",
+ "nativeSha": "56a1c3622c721e17dde55dfaec54d5d9bd30ee7a",
  "files": {
-  "reason-codes.json": "34558051ad493f8bfb068e1f2ffb6c5d953cf981ba168b289708a44a6ae9c4ce"
- }
+  "command-actions.json": "0ec63c3a10357406085941c1c316f5a3cf2ffa12c976d6babfd0727f388fb963",
+  "notify-fields.json": "5875f5536d40bbc42db25371c1e1504be633bc6c3f2bcd1ed9fc36e5a140fe84",
+  "persistent_agent_commands.json": "60151efa619dcf700f6e9708fe8ace49d506b534786a0fb72c57a8777a9b9f44",
+  "reason-codes.json": "e69c8f5027e04a5b064fd0ec980f021386eb62913654c0d92f1d7437c885fba8",
+  "reject-sites.json": "caaefb8fe5b44ed8697cf6026101f2e5ad27155077d7960d5339b7725650134d"
+ },
+ "pending": [
+  "result-sites.json"
+ ]
 }

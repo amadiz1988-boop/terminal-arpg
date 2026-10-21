@@ -5,6 +5,7 @@ import { runProtocolDefinition, mockProtocolAdapter, assertTerminalMutation, liv
 import { createHeadlessClient, sourceResponse } from './lib/headless-client.mjs';
 import { defaultProtocolDefinitions, protocolSource } from './test-tooling.mjs';
 import { priorityGate } from './lib/priority-gate.mjs';
+import config from './vitest.config.mjs';
 
 const clientText = await readFile('ops/ro-stack/dashboard/app.js', 'utf8');
 const inventory = await discoverPlayerActions(process.cwd());
@@ -15,6 +16,11 @@ const position = inventory.actions.find(a => a.id === stateRead.actionId);
 const positionDefinition = () => stateRead;
 
 describe('G8L-184 dynamic bidirectional protocol', () => {
+  it('serializes fixture files without extending test deadlines or enabling retries', () => {
+    expect(config.test.fileParallelism).toBe(false);
+    expect(config.test.testTimeout).toBeUndefined();
+    expect(config.test.retry).toBeUndefined();
+  });
   it('discovers the current reachable Web, every callsite and uncovered new actions', () => {
     expect(inventory.missing).toEqual([]);
     for (const endpoint of ['/api/item-action', '/api/status-point', '/api/skill-point', '/api/social'])
@@ -129,14 +135,10 @@ describe('G8L-184 dynamic bidirectional protocol', () => {
     expect(result.firstBrokenTransition).toBe('client_parse');
     expect(result.reason).toContain('格式錯誤');
   });
-  it('executes the supply submit callback and rejects an authoritative settings readback mismatch', async () => {
-    const definition = defaultProtocolDefinitions(inventory).find(d => d.name === '補給表單真實submit回呼');
-    const action = inventory.actions.find(a => a.id === definition.actionId);
-    const result = await runProtocolDefinition({ action, definition, sourceText: clientText,
-      adapter: mockProtocolAdapter(definition, { readback: { supplyCycle: { enabled: false } } }) });
-    expect(result.firstBrokenTransition).toBe('authoritative_readback');
-    expect(result.reason).toBe('AUTHORITATIVE_READBACK_MISMATCH');
-    expect(defaultProtocolDefinitions(inventory).filter(d => d.name.startsWith('HP60補給往返投影'))).toHaveLength(4);
+  it('G8L-211: the legacy supply form workflows are gone; the four authoritative supply phase projections remain', () => {
+    const names = defaultProtocolDefinitions(inventory).map(d => d.name);
+    expect(names.filter(name => /補給設定|補給表單/.test(name))).toEqual([]);
+    expect(names.filter(name => name.startsWith('HP60補給往返投影'))).toHaveLength(4);
   });
   it('detects a wrong response even when a real client callback ignores the returned value', async () => {
     const definition = defaultProtocolDefinitions(inventory).find(d => d.name === '登入表單真實submit回呼');

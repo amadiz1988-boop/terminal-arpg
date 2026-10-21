@@ -122,7 +122,7 @@ test('World Tree idle stays 待機中 with hunt enabled across 5-second ledger/f
       assert.equal(result.running, false, `${view} ${offset}`);
       assert.equal(label(result), '待機中');
       // This is the actual UI predicate, enforced by source rather than a new label implementation.
-      assert.match(stateDelta, /query\('#start'\)\.disabled = offline \|\| \(actions \? actions\.startFarm !== true : activeTask \|\| Boolean\(state\?\.running\)\);/);
+      assert.match(stateDelta, /query\('#start'\)\.disabled = locked \|\| offline \|\| \(actions \? actions\.startFarm !== true : activeTask \|\| Boolean\(state\?\.running\)\);/);
       assert.equal(Boolean(result.running), false);
     }
   }

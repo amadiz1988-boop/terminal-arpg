@@ -194,7 +194,8 @@ try {
   else process.env.RO_TEST_FIXTURE_COMMANDS_ENABLED = priorFlag;
 }
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-const invocation = source.indexOf('if (await handleCrSupplyConfigTest(url, request, response)) return');
+// P-ASYNC-1: the call sits behind the legacy-edge permit, so look for the call itself, not its exact statement text.
+const invocation = source.search(/if \(await [^\n]*handleCrSupplyConfigTest\(url, request, response\)\)/);
 for (const guard of ["supportRequestContext && url.pathname.startsWith('/api/admin/')", '!mutationOriginAllowed(request)']) {
   const position = source.indexOf(guard);
   assert.ok(position >= 0 && invocation > position); checks++;

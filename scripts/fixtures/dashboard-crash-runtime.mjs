@@ -1,5 +1,6 @@
 // Local HTTP fixture executing production source functions and startup timers.
 // No import of dashboard.mjs: that file performs startup DDL and reads secrets.
+import { commandGate } from './command-gate-runtime.mjs';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -28,7 +29,7 @@ db.pool.pool._allConnections.push({});
 let queries = 0;
 let rejected = 0;
 const context = {
-  ...background, console, URL, performance, process,
+  ...background, console, URL, performance, process, commandGate,
   port, host: '127.0.0.1', isolatedTestMode: false, isolatedLatencyTrace: false,
   publicHealthCache: { at: 0, value: null, pending: null },
   testPort: async () => false, // Do not probe any canonical game/DB ports.

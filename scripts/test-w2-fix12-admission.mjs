@@ -189,7 +189,8 @@ test('m1: the quest dispatch and quest commit 503s (after store.save / claimComm
   const unreadable = '系統狀態暫時無法讀取，已停止操作以保護角色';
   const marked = source.split(`HttpError(503, '${unreadable}', 0, '', 'refused')`).length - 1;
   const bare = source.split(`HttpError(503, '${unreadable}')`).length - 1;
-  assert.equal(marked, 4, 'only the sites that precede any write keep it (SERVER_AGENT status reads)');
+  // G8L-211 P-ASYNC-Q adds two pre-write sites in queueOwnershipCommand (mirror missing, relay generation changed).
+  assert.equal(marked, 6, 'only the sites that precede any write keep it (SERVER_AGENT status reads, P-ASYNC-Q mirror checks)');
   assert.equal(bare, 2);
   const dispatch = section('const questRuntimeDispatchBridge = {', '  consumeAccount:');
   assert.doesNotMatch(dispatch, /'refused'/);

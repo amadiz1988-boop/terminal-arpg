@@ -14,12 +14,15 @@ import {ReasonText} from './reason-text.generated.mjs';
 import {serviceRequest, postServiceCommand, serviceCommandScope} from './service-entry-session.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
 import {teleportLock} from './world-tree-teleport-lock.mjs';
+import {settledTravelRow} from './manual-travel-settled.mjs';
 export const HUB_MAP = 'g8l_hub';
 export const HUB_RETURN_TIMEOUT_MS = 75000; // Dashboard relocation deadline is 60 s.
 export const HUB_RETURN_MESSAGES = ReasonText.scope('hubReturn'); // reason-text.json scope hubReturn
 export function hubReturnMessage(code) {
   const text = String(code ?? '').trim();
-  return Object.hasOwn(HUB_RETURN_MESSAGES, text) ? HUB_RETURN_MESSAGES[text] : serviceEntryMessage(text);
+  if (Object.hasOwn(HUB_RETURN_MESSAGES, text)) return HUB_RETURN_MESSAGES[text];
+  // The shared refusal table (a settled 'ended' press carries whatever reason ended it) before the service-entry fallback line.
+  return globalThis.StateDelta?.knownReasonText?.(text) ?? serviceEntryMessage(text);
 }
 export const atHub = c => c?.liveStatus?.fresh === true && c.liveStatus.map === HUB_MAP;
 const atHubIdle = c => atHub(c) && c.agentMode === 'PERSISTENT_IDLE';
@@ -66,6 +69,9 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
             ['CONFIRMED','REJECTED','UNKNOWN_CLOSED'].includes(commandOutcome(command))) ||
             (live?.gone !== true && live?.map === HUB_MAP && live?.mode === 'PERSISTENT_IDLE')});
     } catch (error) {
+      // G6: without a push channel the settled 409 reaches here; with one, postServiceCommand already closed the join with the same row.
+      const ended = settledTravelRow(error, requestId, charId);
+      if (ended) throw refused(ended.reasonCode);
       if (definitiveRefusal(error)) throw refused(error.message);
       throw error; // Uncertain outcome keeps the original request ID for an explicit retry.
     }
@@ -97,7 +103,9 @@ export function createHubReturn({request = serviceRequest, overlay = {show() {},
       {charId, timeoutMs, signal: scope.abort.signal, isCurrent: scope.current, onDeadline: () => overlay.show(COMMAND_OUTCOME_TEXT.CHECKING)});
     if (!scope.current()) return null;
     if (!joined) throw Error('HUB_RETURN_TIMEOUT');
-    if (failed(joined.command)) throw refused(commandOutcome(joined.command) === 'UNKNOWN_CLOSED' ? 'COMMAND_UNKNOWN_CLOSED'
+    // A settled 'closed' press says its own thing (the stop's result is unknown); the generic closed line talks about bag, storage and money.
+    if (failed(joined.command)) throw refused(commandOutcome(joined.command) === 'UNKNOWN_CLOSED'
+      ? (joined.command.reasonCode === 'MANUAL_TRAVEL_RESULT_UNKNOWN' ? 'MANUAL_TRAVEL_RESULT_UNKNOWN' : 'COMMAND_UNKNOWN_CLOSED')
       : joined.command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED');
     if (arrived(joined.command, joined.live)) return 'ARRIVED';
     return 'SUPERSEDED';

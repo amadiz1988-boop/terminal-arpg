@@ -16,6 +16,7 @@ import { createPushReadModel } from '../ops/ro-stack/dashboard-push-read-model.m
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { FakeHub, FakeTransport, full, delta } from './g211-notify-fixtures.mjs';
+import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 function fn(name) {
@@ -48,7 +49,9 @@ function nativeRig() {
 function itemAction(model) {
   const commands = [];
   const guard = globalThis.SupplyTravelGuard;
-  const context = vm.createContext({ HttpError, Number, String, Set, Map, Date, Array,
+  // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
+  const context = vm.createContext({ HttpError, Number, String, Set, Map, Date, Array, STATE_REVISION: Symbol('push-mirror.revision'),
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // the real guard API: outside an HTTP scope it is transparent
     isSupplyTravelBlocked: guard.isSupplyTravelBlocked, isSupplyTravelItemBlocked: guard.isSupplyTravelItemBlocked,
     SUPPLY_TRAVEL_BLOCKED_TEXT: guard.SUPPLY_TRAVEL_BLOCKED_TEXT,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production', instanceId: () => 'test',
