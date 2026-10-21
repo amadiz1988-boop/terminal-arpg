@@ -124,6 +124,16 @@ test('P2-2 matching current map/phase still arrives once through the normal sing
   assert.equal(result.player.currentMap, 'prt_fild08'); assert.equal(result.player.phase, 'AUTO_FARM');
   assert.equal(f.requests.length, 1); assert.equal(f.c.waiters.size, 0); assert.equal(f.timers.size, 0);
 });
+test('P2-2 current position arriving before any command result releases the command observer', async () => {
+  const f = worldFixture();
+  const promise = f.c.worldWait(state => state.player.currentMap === 'prt_fild08',
+    30000, {commandId: 'route', charId: 7});
+  assert.equal(f.timers.size, 1);
+  f.c.pushState({map: 'prt_fild08', phase: 'AUTO_FARM'});
+  await promise;
+  assert.equal(f.c.waiters.size, 0); assert.equal(f.timers.size, 0);
+  assert.equal(f.requests.length, 1);
+});
 test('P2-2 an already confirmed command with no current arrival cannot leave a new observer', async () => {
   const f = worldFixture(); f.send('travel', {...FARM, seq: 101}); f.frame();
   let outcome = null;
@@ -132,6 +142,62 @@ test('P2-2 an already confirmed command with no current arrival cannot leave a n
   void promise.catch(error => {outcome = error;}); await flush();
   assert.equal(f.c.waiters.size, 0); assert.ok(outcome); assert.equal(f.requests.length, 0);
   stop.abort(); await promise.catch(() => {});
+});
+test('P2-2 a normal route CONFIRMED without a closure watermark still awaits current arrival', async () => {
+  const f = worldFixture(), stop = new AbortController(); let outcome = null;
+  const promise = f.c.worldWait(state => state.player.currentMap === 'prt_fild08',
+    30000, {commandId: 'route', charId: 7}, stop.signal);
+  void promise.then(value => {outcome = value;}, error => {outcome = error;});
+  f.send('route', {status: 'CONFIRMED', action: FARM.action, stage: 'travel'}); await flush();
+  assert.equal(outcome, null, 'a route receipt is not a final arrival');
+  assert.equal(f.c.waiters.size, 1);
+  f.c.pushState({map: 'prt_fild08', phase: 'AUTO_FARM'}); await flush();
+  assert.equal((await promise).player.currentMap, 'prt_fild08'); assert.equal(f.requests.length, 1);
+  stop.abort();
+});
+for (const boundary of ['character', 'writer']) {
+  test(`P2-3 C8 ignores an in-flight response after ${boundary} changes`, async () => {
+    const f = fixture(); let cid = 7, token = 1, finish;
+    f.c.stateWriter = {token: () => token, isCurrent: () => true};
+    f.send('read', {action: 'hunt', seq: 101});
+    const replay = f.c.StateDelta.createCommandReplay({bus: f.bus, charId: () => cid,
+      read: () => new Promise(resolve => {finish = resolve;})});
+    replay.opened(); assert.equal(replay.full({epoch: 'a'}), 1);
+    if (boundary === 'character') cid = 8; else token += 1;
+    finish({commandId: 'read', charId: 7, status: 'CONFIRMED'}); await flush();
+    assert.equal(f.bus.latest('read').status, 'QUEUED', 'stale C8 response must not deliver');
+    replay.closed();
+  });
+  test(`P2-3 C8 cancels Retry-After across ${boundary} changes`, async () => {
+    const f = fixture(); let cid = 7, token = 1, calls = 0;
+    f.c.stateWriter = {token: () => token, isCurrent: () => true};
+    f.send('retry', {action: 'hunt', seq: 101});
+    const replay = f.c.StateDelta.createCommandReplay({bus: f.bus, charId: () => cid,
+      setTimer: f.c.setTimeout, clearTimer: f.c.clearTimeout,
+      read: async () => {calls += 1; throw Object.assign(new Error('busy'), {status: 503, retryAfterMs: 2000});}});
+    replay.opened(); replay.full({epoch: 'a'}); await flush();
+    assert.equal(f.timers.size, 1);
+    if (boundary === 'character') cid = 8; else token += 1;
+    for (const [id, timer] of [...f.timers]) {f.timers.delete(id); timer.fn();}
+    await flush(); assert.equal(calls, 1); replay.closed(); assert.equal(f.timers.size, 0);
+  });
+}
+test('P2-3 a current-character 503 retry keeps its slot despite eight foreign pending commands', async () => {
+  const f = fixture(); let calls = 0;
+  await retained(f, 'current-b', 8);
+  for (let i = 0; i < 8; i += 1) await retained(f, `old-a-${i}`, 7);
+  const replay = f.c.StateDelta.createCommandReplay({bus: f.bus, charId: () => 8,
+    setTimer: f.c.setTimeout, clearTimer: f.c.clearTimeout,
+    read: async (cid, commandId) => {
+      assert.equal(cid, 8); assert.equal(commandId, 'current-b'); calls += 1;
+      if (calls === 1) throw Object.assign(new Error('busy'), {status: 503, retryAfterMs: 2000});
+      return {commandId, charId: cid, status: 'CONFIRMED'};
+    }});
+  replay.opened(); replay.full({epoch: 'b'}); await flush();
+  assert.equal(f.timers.size, 1);
+  for (const [id, timer] of [...f.timers]) {f.timers.delete(id); timer.fn();}
+  await flush(); assert.equal(calls, 2); assert.equal(f.bus.latest('current-b').status, 'CONFIRMED');
+  replay.closed();
 });
 async function retained(f, id, charId) {
   f.send(id, {action: 'hunt', seq: 101, charId});
@@ -163,13 +229,13 @@ test('P2-3 other-character UUIDs do not consume any of the eight C8 slots; retur
 test('P2-3 watched non-journey commands remain eligible after character filtering before cap', async () => {
   const f = fixture(), stop = new AbortController(), reads = [];
   const waits = [];
-  for (const cid of [8, 7, 7, 7, 7, 7, 7, 7, 7]) {
+  for (const cid of [7, 7, 7, 7, 7, 7, 7, 7, 8]) {
     const id = `watched-${waits.length}`;
     waits.push(f.bus.wait(id, {charId: cid, timeoutMs: null, signal: stop.signal}));
   }
   const replay = f.c.StateDelta.createCommandReplay({bus: f.bus, charId: () => 8,
     read: async (cid, commandId) => {reads.push([cid, commandId]); return null;}});
   replay.opened(); assert.equal(replay.full({epoch: 'b'}), 1); await flush();
-  assert.deepEqual(reads, [[8, 'watched-0']]);
+  assert.deepEqual(reads, [[8, 'watched-8']]);
   stop.abort(); replay.closed(); await Promise.all(waits);
 });

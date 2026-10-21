@@ -8607,18 +8607,23 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
     const check = () => { if (!current()) { settle(reject, new Error('COMMAND_SCOPE_STALE')); return; } if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
     signal.addEventListener('abort', cancel, { once: true });
     pushedStateWaiters.add(check);
-    const terminal = (row) => ['REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
-    if (terminal(command)) settle(reject, new Error(command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'));
+    const terminal = (row) => (['REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) || row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
+    const finishCommand = (row) => {
+      if (row?.status === 'CONFIRMED') {
+        // A retained arv closes the command, not the current position. Never leave an old arrival ready to play later.
+        if (current() && predicate({player: pushedPlayerView()})) settle(resolve, pushedPlayerView());
+        else settle(reject, new Error('這次傳送已結束，請以角色目前位置為準'));
+      } else if (row) settle(reject, new Error(row.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'));
+      else settle(reject, new Error('畫面已切換，停止等待傳送結果'));
+    };
+    if (terminal(command)) finishCommand(command);
     else if (command?.commandId) {
       void globalThis.StateDelta?.followResult(command.commandId, {
         deadlineMs: _timeoutMs, charId, isCurrent: current,
         onDeadline: () => { if (current()) $('#worldMapStatus').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; },
         signal: commandObserver.signal,
         until: terminal,
-      }).then((row) => {
-        if (row) settle(reject, new Error(row.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE'));
-        else settle(reject, new Error('畫面已切換，停止等待傳送結果'));
-      });
+      }).then(finishCommand);
     }
     check();
   });

@@ -9,7 +9,7 @@
   function decorateCommands(bus, {keep = 64} = {}) {
     if (bus[installed]) return bus;
     Object.defineProperty(bus, installed, {value: true});
-    const {deliver, observe, pending, stats} = bus, inflight = new Map(), characters = new Map();
+    const {deliver, observe, pending, charOf, stats} = bus, inflight = new Map(), characters = new Map();
     const capacity = Number.isSafeInteger(keep) && keep > 0 ? keep : 64;
     const positive = value => Number.isSafeInteger(value) && value > 0;
     const journey = row => row?.action === 'hunt' || row?.payload?.intentVersion === 2 &&
@@ -26,22 +26,33 @@
       inflight.delete(key);
       const current = bus.latest(row.commandId), last = state.arv;
       const exact = last?.cmd === row.commandId && ['FARM_STARTED', 'FARM_BLOCKED', 'STANDBY'].includes(last.st);
-      deliver({command: {...(current?.charId === row.charId ? current : {}), ...row,
+      deliver({command: {...(current?.charId === row.charId ? current : {}), ...row, closedThrough: state.closedThrough,
         status: exact && last.st === 'FARM_STARTED' ? 'CONFIRMED' : 'REJECTED',
         reasonCode: exact ? last.rc ?? null : 'FARM_ARRIVAL_SUPERSEDED'}});
     };
+    // HTTP and SSE can cross. Fill only absent safe identity fields, never change a known classification or durable seq.
+    const identify = (incoming, known) => {
+      if (!known || known.commandId !== incoming?.commandId || known.charId !== incoming.charId) return incoming;
+      const sameAction = known.action === incoming.action, payload = {...incoming.payload};
+      for (const field of ['intentVersion', 'kind', 'nextFarmMap']) {
+        if (known.payload?.[field] !== undefined) payload[field] = known.payload[field];
+        else if (!sameAction) delete payload[field];
+      }
+      return {...incoming, action: known.action ?? incoming.action, payload,
+        seq: positive(known.seq) ? known.seq : sameAction ? incoming.seq : known.seq};
+    };
     bus.deliver = data => {
-      const accepted = deliver(data), incoming = data?.command;
+      const incoming = identify(data?.command, bus.latest(data?.command?.commandId));
+      const accepted = deliver(incoming ? {...data, command: incoming} : data);
       if (!incoming?.commandId || !positive(incoming.charId)) return accepted;
       const key = `${incoming.commandId}|${incoming.charId}`, current = bus.latest(incoming.commandId);
       if (current?.charId !== incoming.charId) return accepted; // original bus rejected a foreign observer receipt
       if (bus.isTerminal(current)) { inflight.delete(key); return accepted; }
-      const prior = inflight.get(key);
-      if (!prior && !journey(current)) return accepted;
-      // Identity only, no result history or private payload. Only a missing seq may be enriched by a duplicate Web202.
-      // The original accepted row (or its retained identity) owns the scope, never a duplicate the core bus discarded.
-      const row = {commandId: incoming.commandId, charId: incoming.charId, action: prior?.action ?? current.action,
-        seq: positive(prior?.seq) ? prior.seq : positive(current.seq) ? current.seq : incoming.seq};
+      const prior = inflight.get(key), identity = identify(incoming, current);
+      if (!prior && !journey(identity)) return accepted;
+      // Only metadata: the original bus still owns ranking, first terminal and listener delivery.
+      const row = {commandId: incoming.commandId, charId: incoming.charId, action: prior?.action ?? identity.action,
+        seq: positive(prior?.seq) ? prior.seq : positive(current.seq) ? current.seq : identity.seq};
       retain(inflight, key, row); reconcile(key, row);
       return accepted;
     };
@@ -61,8 +72,11 @@
       }
       return observe(charId, type, fields);
     };
-    bus.pending = (limit = 8) => [...new Set([...inflight.values()].reverse().map(row => row.commandId)
-      .concat(pending(limit)))].slice(0, limit);
+    bus.charOf = commandId => charOf(commandId) ?? [...inflight.values()].reverse()
+      .find(row => row.commandId === commandId)?.charId ?? null;
+    bus.pending = (limit = 8, charId = null) => [...new Set([...inflight.values()].reverse()
+      .filter(row => charId === null || row.charId === charId).map(row => row.commandId)
+      .concat(pending(Number.MAX_SAFE_INTEGER).filter(id => charId === null || bus.charOf(id) === charId)))].slice(0, limit);
     bus.stats = () => ({...stats(), lost});
     return bus;
   }
@@ -96,10 +110,10 @@
     };
     async function readOne(id, retried = false, active = lifecycle) {
       if (active.signal.aborted) return;
-      const cid = bus.charOf(id) ?? charId(), writer = root.stateWriter, token = writer?.token();
-      const current = () => active === lifecycle && !active.signal.aborted && (!writer ||
+      const cid = bus.charOf(id), writer = root.stateWriter, token = writer?.token();
+      const current = () => active === lifecycle && !active.signal.aborted && cid === charId() && (!writer ||
         root.stateWriter === writer && writer.token() === token && writer.isCurrent?.() !== false);
-      if (!Number.isSafeInteger(cid) || cid <= 0) return;
+      if (!Number.isSafeInteger(cid) || cid <= 0 || !current()) return;
       try {
         const command = await read(cid, id, {signal: active.signal});
         if (current() && command) bus.deliver({ command });
@@ -109,12 +123,12 @@
         let timer, fired = false;
         timer = setTimer(() => {
           fired = true; timers.delete(timer);
-          if (current() && bus.pending().includes(id)) void readOne(id, true, active);
+          if (current() && bus.pending(8, charId()).includes(id)) void readOne(id, true, active);
         }, Math.max(1, wait));
         if (!fired) timers.add(timer);
       }
     }
-    const replay = () => { if (lifecycle.signal.aborted) return 0; const ids = bus.pending(); for (const id of ids) void readOne(id); return ids.length; };
+    const replay = () => { if (lifecycle.signal.aborted) return 0; const ids = bus.pending(8, charId()); for (const id of ids) void readOne(id); return ids.length; };
     return {
       closed,
       opened() { closed(); lifecycle = nextScope(); generation += 1; firstFull = true; },

@@ -8,24 +8,24 @@ import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const file = fileURLToPath(new URL('../ops/ro-stack/dashboard/state-delta-commands.js', import.meta.url));
-const source = readFileSync(file, 'utf8');
+const appFile = fileURLToPath(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url));
 const tests = ['scripts/test-w-result-a-closed-through.mjs', 'scripts/test-w-result-a-closed-through-edge.mjs',
-  'scripts/test-command-bus-rank.mjs'];
+  'scripts/test-command-bus-rank.mjs', 'scripts/test-w-result-a-realign.mjs'];
 const mutants = [
   ['existing singleton is decorated', '  decorateCommands(root.StateDelta.commands);', ''],
   ['new factory buses are decorated', 'decorateCommands(create(options), options)', 'create(options)'],
   ['factory installation is idempotent', 'if (!root.StateDelta.createCommandBus[installed]) {', 'if (true) {'],
   ['bus installation is idempotent', '    if (bus[installed]) return bus;', ''],
   ['durable seq boundary is inclusive', 'row.seq > state.closedThrough', 'row.seq >= state.closedThrough'],
-  ['never use resultingRevision', 'seq: positive(prior?.seq) ? prior.seq : positive(current.seq) ? current.seq : incoming.seq',
+  ['never use resultingRevision', 'seq: positive(prior?.seq) ? prior.seq : positive(current.seq) ? current.seq : identity.seq',
     'seq: current.resultingRevision ?? incoming.seq'],
   ['positive safe integers only', 'Number.isSafeInteger(value) && value > 0', 'Number.isFinite(Number(value)) && Number(value) >= 0'],
   ['hunt is in scope', "row?.action === 'hunt' ||", 'false ||'],
   ['intentVersion two only', 'row?.payload?.intentVersion === 2 &&', 'row?.payload &&'],
   ['world-map farm kind only', "row.payload.kind === 'farm'", 'true'],
   ['nonempty next destination only', "typeof row.payload.nextFarmMap === 'string' && row.payload.nextFarmMap.trim().length > 0", 'true'],
-  ['current accepted identity owns scope', '!journey(current)', '!journey(incoming)'],
-  ['known durable seq is immutable', 'seq: positive(prior?.seq) ? prior.seq : positive(current.seq) ? current.seq : incoming.seq', 'seq: incoming.seq'],
+  ['current accepted identity owns scope', 'const incoming = identify(data?.command, bus.latest(data?.command?.commandId));', 'const incoming = data?.command;'],
+  ['known durable seq is immutable', 'seq: positive(prior?.seq) ? prior.seq : positive(current.seq) ? current.seq : identity.seq', 'seq: positive(prior?.seq) ? prior.seq + 1 : positive(current.seq) ? current.seq : identity.seq'],
   ['nested arv watermark is consumed', 'positive(value?.closedThrough) ? value.closedThrough : 0', '0'],
   ['greatest watermark survives epoch/full', 'Math.max(prior?.closedThrough ?? 0,', 'Math.max(0,'],
   ['watermarks stay per character', 'characters.get(row.charId)', '[...characters.values()].at(-1)'],
@@ -36,8 +36,24 @@ const mutants = [
   ['matching Native refusal reason preserved', "reasonCode: exact ? last.rc ?? null : 'FARM_ARRIVAL_SUPERSEDED'", "reasonCode: exact ? null : 'FARM_ARRIVAL_SUPERSEDED'"],
   ['superseded uses shared reason code', ": 'FARM_ARRIVAL_SUPERSEDED'}});", ": 'UNKNOWN_NATIVE_REASON'}});"],
   ['late Web202 reconciles immediately', 'retain(inflight, key, row); reconcile(key, row);', 'retain(inflight, key, row);'],
-  ['pending identity outlives waiters', "bus.pending = (limit = 8) => [...new Set([...inflight.values()].reverse().map(row => row.commandId)\n      .concat(pending(limit)))].slice(0, limit);", 'bus.pending = (limit = 8) => pending(limit);'],
-  ['watched unrelated commands still delegate', '.concat(pending(limit))', '.concat([])'],
+  ['pending identity outlives waiters', '[...inflight.values()].reverse()\n      .filter', '[].reverse()\n      .filter'],
+  ['watched unrelated commands still delegate', '.concat(pending(Number.MAX_SAFE_INTEGER).filter(id => charId === null || bus.charOf(id) === charId))', '.concat([])'],
+  ['discarded202 fills missing intent', 'identity = identify(incoming, current)', 'identity = current'],
+  ['different action cannot fill seq', 'sameAction ? incoming.seq : known.seq', 'incoming.seq'],
+  ['known intent cannot be overwritten', 'payload[field] = known.payload[field]', 'payload[field] = incoming.payload?.[field]'],
+  ['retained cid survives seen eviction', 'charOf(commandId) ?? [...inflight.values()].reverse()\n      .find(row => row.commandId === commandId)?.charId ?? null', 'charOf(commandId)'],
+  ['C8 filters retained identity before cap', '.filter(row => charId === null || row.charId === charId)', '.filter(() => true)'],
+  ['C8 filters watched identity before cap', 'pending(Number.MAX_SAFE_INTEGER).filter', 'pending(limit).filter'],
+  ['C8 replay is scoped to current character', 'const ids = bus.pending(8, charId());', 'const ids = bus.pending(8);'],
+  ['C8 ignores a late response after switching character', 'cid === charId() &&', ''],
+  ['C8 ignores a late response after writer replacement', 'writer.token() === token &&', ''],
+  ['C8 Retry-After filters character before cap', 'bus.pending(8, charId()).includes(id)', 'bus.pending().includes(id)'],
+  ['watermark closure reaches app', '...row, closedThrough: state.closedThrough,', '...row,'],
+  ['app ends historical confirmed wait', "row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0", 'false', appFile],
+  ['app preserves non-arrival route receipt', "row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0", "row?.status === 'CONFIRMED'", appFile],
+  ['app never fabricates current arrival', 'if (current() && predicate({player: pushedPlayerView()})) settle(resolve, pushedPlayerView());', 'if (current()) settle(resolve, pushedPlayerView());', appFile],
+  ['app releases outer state waiter', '      pushedStateWaiters.delete(check);', '', appFile],
+  ['app releases command observer', '      commandObserver.abort();', '', appFile],
   ['bounds keep newest not oldest', 'map.delete(map.keys().next().value); lost += 1;', 'map.delete(key); lost += 1;'],
   ['eviction loss is observable', 'lost += 1;', 'lost += 0;'],
   ['normal terminal removes identity', '      inflight.delete(key);', ''],
@@ -67,13 +83,14 @@ if (baseline.status !== 0 || baseline.error) {
   console.log(baseline.stdout, baseline.stderr, baseline.error ?? ''); process.exit(1);
 }
 let killed = 0, survived = 0, invalid = 0;
-for (const [name, from, to] of mutants) {
+for (const [name, from, to, target = file] of mutants) {
+  const source = readFileSync(target, 'utf8');
   if (source.split(from).length !== 2) { invalid += 1; console.log(`INVALID anchor ${name}`); continue; }
-  try { new vm.Script(source.replace(from, () => to)); }
+  try { if (target !== appFile) new vm.Script(source.replace(from, () => to)); }
   catch (error) { invalid += 1; console.log(`INVALID syntax ${name}: ${error.message}`); continue; }
   const hook = `import fs from 'node:fs'; import {syncBuiltinESMExports} from 'node:module';
     import {fileURLToPath} from 'node:url'; import {resolve} from 'node:path';
-    const target=${JSON.stringify(file)},from=${JSON.stringify(from)},to=${JSON.stringify(to)};
+    const target=${JSON.stringify(target)},from=${JSON.stringify(from)},to=${JSON.stringify(to)};
     const original=fs.readFileSync;
     fs.readFileSync=function(path,...args){
       const result=original.call(this,path,...args);
