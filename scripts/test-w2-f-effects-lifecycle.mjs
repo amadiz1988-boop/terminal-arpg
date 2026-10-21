@@ -75,3 +75,65 @@ test('unresponsive audio priming is bounded and cannot indefinitely block effect
   assert.equal(ready, true, 'silent prime may not hold ready forever');
   await effect.ready;
 });
+test('replaced priming cannot mute or pause the current prime', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const f = fixture({audioPlay: () => new Promise(() => {})});
+  f.api.primeCardSynthesisSound(); await flush();
+  t.mock.timers.tick(1000);
+  f.api.primeCardSynthesisSound(); await flush();
+  const pauses = f.audios.map(a => a.pauses);
+  t.mock.timers.tick(11000); await flush();
+  assert.deepEqual(f.audios.map(a => a.pauses), pauses, 'the replaced prime deadline cannot pause the current owner');
+  t.mock.timers.tick(1000); await flush();
+  assert.deepEqual(f.audios.map(a => a.volume), [1, 1], 'the current prime restores the pre-prime volume, not the old muted volume');
+});
+test('late priming completion cannot pause a newer reel playback', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const plays = [];
+  const f = fixture({audioPlay: () => {const p = deferred(); plays.push(p); return p.promise;}});
+  f.api.primeCardSynthesisSound(); await flush();
+  t.mock.timers.tick(12000); await flush();
+  const effect = Object.create(f.api.BBCardEffects.prototype);
+  Object.assign(effect, {host: {append() {}}, lanes: [{timeline: {effect: {loop: true}}}], onAudioBlocked() {}});
+  effect.playSound(); await flush();
+  const pauses = f.audios[0].pauses;
+  plays[0].resolve(); await flush();
+  assert.equal(f.audios[0].pauses, pauses, 'a timed-out prime cannot clean up the newer playback');
+  effect.stopSound();
+});
+test('a departed reel play completion cannot pause the replacement effect', async () => {
+  const plays = [];
+  const f = fixture({audioPlay: () => {const p = deferred(); plays.push(p); return p.promise;}});
+  const make = () => Object.assign(Object.create(f.api.BBCardEffects.prototype), {
+    host: {append() {}}, lanes: [{timeline: {effect: {loop: true}}}], onAudioBlocked() {},
+  });
+  const old = make(), next = make();
+  old.playSound(); old.disposed = true; next.playSound();
+  const pauses = f.audios[0].pauses;
+  plays[0].resolve(); await flush();
+  assert.equal(f.audios[0].pauses, pauses, 'late success belongs to the departed effect, not the shared element current owner');
+  next.stopSound();
+});
+test('a replaced ending deadline and dispose cannot clear the newer ending handlers', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const f = fixture({audioPlay: () => new Promise(() => {})});
+  const make = () => Object.assign(Object.create(f.api.BBCardEffects.prototype), {
+    host: {append() {}}, lanes: [], buffers: new Map(), textures: new Map(), onAudioBlocked() {},
+  });
+  const old = make(), next = make();
+  let firstCompleted = false;
+  const first = old.playEnding().then(() => {firstCompleted = true;}); t.mock.timers.tick(1000);
+  let completed = false;
+  const second = next.playEnding().then(() => {completed = true;});
+  const audio = next.endingAudio, ended = audio.onended, error = audio.onerror, pauses = audio.pauses;
+  t.mock.timers.tick(11000); await flush();
+  assert.equal(firstCompleted, true, 'the old ending still has a bounded completion'); await first;
+  assert.equal(audio.pauses, pauses, 'the old ending deadline cannot pause the replacement');
+  assert.equal(audio.onended, ended); assert.equal(audio.onerror, error);
+  old.dispose();
+  assert.equal(audio.pauses, pauses); assert.equal(audio.onended, ended); assert.equal(audio.onerror, error);
+  assert.equal(completed, false, 'the replacement has its own completion gate');
+  t.mock.timers.tick(1000); await second;
+  assert.equal(completed, true); assert.equal(audio.onended, null); assert.equal(audio.onerror, null);
+  next.dispose();
+});
