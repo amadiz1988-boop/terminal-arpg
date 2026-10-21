@@ -21,7 +21,7 @@ test('Kafra surface preserves terminal transaction details over snapshot availab
   let paints = 0;
   // Execute the real surface render callback with the existing VM fixture seam.
   // No Browser, Native or transport is substituted as gameplay evidence.
-  runInNewContext(source.slice(start, end), { scene, notice, active: true, film: null, reasons, kafraReasonMessage: kafraUI.kafraReasonMessage,
+  runInNewContext(source.slice(start, end), { scene, notice, active: true, film: null, reasons, controller: {pending: null, busy: false, staleSnapshot: null}, kafraReasonMessage: kafraUI.kafraReasonMessage,
     paint: () => { paints++; }, requestAnimationFrame: () => {} });
   for (const reason of ['KAFRA_READBACK_STALE', 'KAFRA_SERVICE_UNAVAILABLE']) {
     for (const [state, detail, expected] of [
@@ -30,12 +30,12 @@ test('Kafra surface preserves terminal transaction details over snapshot availab
       ['REJECTED', null, '交易遭拒絕'],
       ['UNCERTAIN', null, '結果待確認，請檢查同一筆交易'],
     ]) {
-      scene.render(state, { reason }, detail);
+      scene.render(state, { reason, consistent: true }, detail);
       assert.equal(scene.dataset.state, state);
       assert.equal(notice.textContent, expected);
     }
     for (const state of ['IDLE', 'READY']) {
-      scene.render(state, { reason }, null);
+      scene.render(state, { reason, consistent: true }, null);
       assert.equal(notice.textContent, reasons[reason]);
     }
   }

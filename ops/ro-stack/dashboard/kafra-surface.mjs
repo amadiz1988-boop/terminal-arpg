@@ -89,7 +89,7 @@ export function kafraSurface(controller,manifest){
   body.append(categoryTabs,list);frame.append(body,foot,notice,check);bagFrame.append(grid,bagFoot);scene.append(frame,bagFrame);
   const disposeResize=resizeKafraBag(scene,bagFrame);
   let selectedCategory='item',active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
-  const blocked=()=>controller.busy||Boolean(controller.pending)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
+  const blocked=()=>controller.busy||Boolean(controller.pending)||Boolean(controller.staleSnapshot)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
   const transfer=(row,operation)=>{
     if(blocked())return;
     const verb=operation==='DEPOSIT'?'存入':'領出',item=displayItem(row);
@@ -103,7 +103,8 @@ export function kafraSurface(controller,manifest){
     const details=create('small','kafra-item-details',itemLabel({...row,name:item.name}));dialog.append(details);
   };
   const paint=()=>{
-    const snapshot=controller.snapshot,disabled=blocked(),rejectedWithoutSnapshot=controller.state==='REJECTED'&&!snapshot?.consistent;
+    const snapshot=controller.snapshot,disabled=blocked(),reading=controller.state==='IDLE'&&controller.busy;
+    const needsSnapshot=!snapshot?.consistent,needsCheck=needsSnapshot||Boolean(controller.staleSnapshot);
     for(const tab of categoryTabs.children)tab.setAttribute('aria-selected',String(tab.dataset.category===selectedCategory));
     const rows=(snapshot?.consistent?snapshot.storage:[])||[];
     list.replaceChildren(...rows.filter(row=>category(row)===selectedCategory).map(row=>{
@@ -111,16 +112,16 @@ export function kafraSurface(controller,manifest){
       button.title=itemLabel({...row,name:item.name});button.setAttribute('aria-label',`領出 ${item.refine?`+${item.refine} `:''}${item.name}，倉庫格 ${row.storageIndex}`);
       button.append(itemIcon(item),create('span','town-service-storage-name',`${item.refine?`+${item.refine} `:''}${item.name}`),create('b','',String(row.amount)));button.addEventListener('click',()=>transfer(row,'WITHDRAW'));return button;
     }));
-    if(!list.children.length)list.append(create('span','town-service-empty',snapshot?.consistent?'此分類沒有道具':rejectedWithoutSnapshot?'尚無可顯示的倉庫資料，請核對':'讀取中'));
+    if(!list.children.length)list.append(create('span','town-service-empty',needsSnapshot?(reading?'讀取中':'尚無可顯示的倉庫資料，請核對'):'此分類沒有道具'));
     const inventory=(snapshot?.consistent?snapshot.inventory:[])||[];
     grid.replaceChildren(...inventory.map(row=>{
       const item=displayItem(row),button=create('button','town-service-slot');button.type='button';button.disabled=disabled;button.dataset.index=String(row.inventoryIndex);button.dataset.operation='DEPOSIT';
       button.title=itemLabel({...row,name:item.name});button.setAttribute('aria-label',`存入 ${item.refine?`+${item.refine} `:''}${item.name}，背包格 ${row.inventoryIndex}`);
       button.append(itemIcon(item),create('b','',row.amount>1?String(row.amount):''));button.addEventListener('click',()=>transfer(row,'DEPOSIT'));return button;
     }));
-    count.textContent=snapshot?.consistent?`數量 ${snapshot.usedSlots} / ${snapshot.capacity}`:rejectedWithoutSnapshot?'倉庫資料尚未核對':'讀取中';
-    bagFoot.textContent=rejectedWithoutSnapshot?'道具資料尚未核對':`道具 ${inventory.length} 種 · 點選後輸入數量`;
-    refresh.textContent=rejectedWithoutSnapshot?'核對':'更新';
+    count.textContent=needsSnapshot?(reading?'讀取中':'倉庫資料尚未核對'):`數量 ${snapshot.usedSlots} / ${snapshot.capacity}`;
+    bagFoot.textContent=needsSnapshot?(reading?'讀取中':'道具資料尚未核對'):`道具 ${inventory.length} 種 · 點選後輸入數量`;
+    refresh.textContent=needsCheck?'核對':'更新';
     refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending;check.disabled=controller.busy;
   };
   categories.forEach(([id,label])=>{
@@ -141,7 +142,12 @@ export function kafraSurface(controller,manifest){
     if(film&&state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;film.kafraShock();}
     notice.textContent=states[state]||'';
     if(typeof detail==='string')notice.textContent+=`：${kafraReasonMessage(detail)}`;
-    if(snapshot?.reason&&!['REJECTED','UNCERTAIN','CHECKING','CLOSED'].includes(state))notice.textContent=kafraReasonMessage(snapshot.reason);paint();
+    if(snapshot?.reason&&!['REJECTED','UNCERTAIN','CHECKING','CLOSED'].includes(state))notice.textContent=kafraReasonMessage(snapshot.reason);
+    if(!controller.pending&&!(state==='IDLE'&&controller.busy)){
+      if(controller.staleSnapshot)notice.textContent=`${kafraReasonMessage(controller.staleSnapshot.reason)}${state==='UNCERTAIN'&&typeof detail==='string'?`；${kafraReasonMessage(detail)}`:''}`;
+      else if(!snapshot?.consistent)notice.textContent=`${typeof detail==='string'?`${kafraReasonMessage(detail)}；`:''}背包與倉庫資料尚未核對，請按「核對」`;
+    }
+    paint();
     if(['READY','CONFIRMED','REJECTED','UNCERTAIN','CLOSED'].includes(state))requestAnimationFrame(revealAboveNavigation);
   };
   refresh.addEventListener('click',()=>void controller.open());check.addEventListener('click',()=>void controller.check());

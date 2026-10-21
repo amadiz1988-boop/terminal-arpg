@@ -31,7 +31,7 @@ export class KafraController {
   constructor({ request = requestJson, results = commandResults(), storage = sessionStorage,
     newId = () => crypto.randomUUID(), update = () => {} } = {}) {
     Object.assign(this, { request, results, storage, newId, update, snapshot: null,
-      pending: null, busy: false, state: 'IDLE', detail: null });
+      pending: null, busy: false, state: 'IDLE', detail: null, staleSnapshot: null });
     this.generation = 0; this.waitAbort = new AbortController();
   }
   // Foreground actions and the asynchronous terminal observer own separate busy flags.
@@ -39,7 +39,23 @@ export class KafraController {
   set busy(value) { this.foregroundBusy = value; }
   detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.observing = null; this.observerBusy = false; this.busy = false; }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
-  async readback() { const owner = captureOwner(), generation = this.generation, snapshot = await this.request('/api/kafra', {signal: this.waitAbort.signal}); if (generation === this.generation && owner()) this.snapshot = snapshot; return snapshot; }
+  async readback() {
+    const owner = captureOwner(), generation = this.generation;
+    let snapshot = await this.request('/api/kafra', {signal: this.waitAbort.signal});
+    if (generation === this.generation && owner()) {
+      const stale = this.staleSnapshot;
+      if (stale) {
+        const sameCharacter = snapshot.accountId === stale.accountId && snapshot.charId === stale.charId;
+        const domain = stale.reason === 'STALE_INVENTORY_GENERATION' ? 'inventoryGeneration' : 'storageGeneration';
+        // A failed check or the same obsolete generation cannot restore transfer authority.
+        if (!sameCharacter || snapshot.consistent && snapshot.available && snapshot[domain] > stale[domain] &&
+            snapshot.inventoryGeneration >= stale.inventoryGeneration && snapshot.storageGeneration >= stale.storageGeneration) this.staleSnapshot = null;
+        else snapshot = snapshot.consistent ? {...snapshot, available: false, reason: stale.reason} : stale;
+      }
+      this.snapshot = snapshot;
+    }
+    return snapshot;
+  }
   async open() {
     if (this.busy) return;
     const owner = captureOwner(), generation = this.generation, current = () => generation === this.generation && owner();
@@ -59,8 +75,13 @@ export class KafraController {
     finally { if (current()) { this.busy = false; this.emit(this.state, this.detail); } }
   }
   clear() { this.storage.removeItem(key(this.pending.charId)); this.pending = null; }
+  reject(reason, detail = reason) {
+    if (['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'].includes(reason) && this.snapshot?.consistent)
+      this.staleSnapshot = this.snapshot = {...this.snapshot, available: false, reason};
+    this.clear(); this.emit('REJECTED', detail);
+  }
   async submit(row, operation, quantity = 1) {
-    if (this.busy || this.pending || this.state === 'UNCERTAIN') return false;
+    if (this.busy || this.pending || this.staleSnapshot || this.state === 'UNCERTAIN') return false;
     const intent = kafraCommandPayload(this.snapshot, row, operation, quantity, this.newId());
     const owner = captureOwner(), generation = this.generation, frame = globalThis.CommandTracking.scope(this.waitAbort.signal), current = () => generation === this.generation && owner() && !frame.signal.aborted;
     this.busy = true; this.pending = intent;
@@ -87,7 +108,7 @@ export class KafraController {
         } catch (error) {
           if (!owns()) return;
           if (transport.signal.aborted && (error?.name === 'AbortError' || error?.code === 'CANCELLED')) { if (finished) await finished; return; }
-          if (commandAdmissionRefused(error)) { observer.abort(); this.clear(); this.emit('REJECTED', refusalReason(error, {...SERVICE_ENTRY_MESSAGES, ...reasons})); }
+          if (commandAdmissionRefused(error)) { observer.abort(); this.reject(error.code || error.data?.code || error.message, refusalReason(error, {...SERVICE_ENTRY_MESSAGES, ...reasons})); }
           else this.emit('UNCERTAIN', error.message);
         } finally { transport.abort(); if (!following) observer.abort(); }
       })();
@@ -134,7 +155,7 @@ export class KafraController {
     if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }
     if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
     // A refusal changes no items. Keep the last authoritative rows, even when the read model is unavailable.
-    if (outcome === 'REJECTED') { this.clear(); this.emit('REJECTED', command.reasonCode || parseKafraReceipt(command.receipt)?.reason); return 'stop'; }
+    if (outcome === 'REJECTED') { this.reject(command.reasonCode || parseKafraReceipt(command.receipt)?.reason); return 'stop'; }
     await this.readback();
     if (!isCurrent() || generation !== this.generation || this.pending !== intent) return 'stop';
     const receipt = parseKafraReceipt(command.receipt);
@@ -169,7 +190,7 @@ export class KafraController {
 }
 export const reasons = {
   KAFRA_SELECTION_STALE: '資料已更新，請重新選擇物品', stale_revision: '角色狀態已更新，請重新選擇',
-  STALE_INVENTORY_GENERATION: '背包已更新，請重新選擇物品', STALE_STORAGE_GENERATION: '倉庫已更新，請重新選擇物品',
+  STALE_INVENTORY_GENERATION: '背包已更新，請核對後重新選擇物品', STALE_STORAGE_GENERATION: '倉庫已更新，請核對後重新選擇物品',
   STORAGE_ADMISSION_REJECTED: '伺服器拒絕存入，請確認物品限制與倉庫容量',
   INVENTORY_CAPACITY_REJECTED: '伺服器拒絕領出，請確認背包空間與負重',
   OVERWEIGHT: '負重超過限制，無法領出', INVENTORY_FULL: '背包空間不足', STORAGE_FULL: '倉庫空間不足',
