@@ -1,3 +1,9 @@
+## 2026-10-21 09:11:19 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #292 MERGED → 364c237e5af992cf672c5c1b724910577ac70782
+
+head fef9f8ce4bc5f59526c3876ff6ccf7df6aa18d7f（--match-head-commit）。
+
+本機 CI（乾淨 worktree：origin/main 7dcc0358 + 鎖定 head 合併結果）：綠，1371 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr292-fef9f8c-20261021-084817
+
 ## 2026-10-21 08:48:14 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #292 @ fef9f8ce4bc5f59526c3876ff6ccf7df6aa18d7f
 
 R10 批（#276 P-ASYNC-1 守門＋8 列流程登記、#292 G6 回世界樹收尾、#295 P-ASYNC-Q 指令受理 1 句寫入＋018 遷移）。審查 Opus 中＋sol 兩份聯集已處置；原廠對照見 PR。
