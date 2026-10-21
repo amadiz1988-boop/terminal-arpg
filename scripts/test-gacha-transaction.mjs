@@ -12,7 +12,7 @@ import { kafraSnapshot } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
-import { buildCommandView, commandViewSql, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import { buildCommandView, commandViewSql, parseCommandViewRows, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
 import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
@@ -87,7 +87,7 @@ function fixture() {
   functions = runInNewContext(`(function() { ${section('async function readOwnershipCommand(', '// P2I canonical job-commit transport.')}
     return { queueOwnershipCommand, getOwnershipCommand }; })()`, { ...deps, AUCTION_ACTIONS, Object, JSON, commandWriteGrant, enqueueCommand });
   functions.queueOwnershipCommand = registeredQueue(functions.queueOwnershipCommand);
-  return { ...functions, rows, wakes, get inserts() { return inserts; }, get admissions() { return admissions; },
+  return { ...functions, sql, rows, wakes, get inserts() { return inserts; }, get admissions() { return admissions; },
     move(map, fresh = true) { live = { map, fresh }; }, closeNative() { nativeAvailable = false; } };
 }
 function rejected(row) {
@@ -135,6 +135,25 @@ test('decided card policy preserves Native-only admission', async () => {
   const entry = await readGachaEntry(account, async () => ({ fresh: true, map: 'g8l_hub' }), { enabled: true });
   assert.equal(entry.available, false);
   assert.equal(entry.reason, 'GACHA_NATIVE_CONTRACT_PENDING');
+});
+
+test('SQL fixture preserves the real public seq/intent columns before private admission identity', async () => {
+  const f = fixture(), commandId = randomUUID();
+  const row = { commandId, charId: account.characterId, action: 'service_gacha_draw', expectedRevision: 7,
+    status: 'REJECTED', reasonCode: 'GACHA_POLICY_PENDING', resultingRevision: 7,
+    confirmedAt: '2026-10-14T20:00:00+08:00', seq: 17, hash: 'fixture-payload-hash', accountId: account.accountId };
+  row.receipt = rejected(row); f.rows.set(commandId, row);
+  const text = await f.sql(commandViewSql({ ids: [commandId], admission: true }));
+  const columns = text.split('\t');
+  assert.equal(columns.length, 13, 'eleven public columns precede private hash/owner');
+  assert.equal(columns[9], '17'); assert.equal(columns[10], '');
+  assert.equal(columns[11], row.hash); assert.equal(columns[12], String(account.accountId));
+  const [parsed] = parseCommandViewRows(text);
+  assert.equal(parsed.row.seq, 17); assert.equal(parsed.row.payload, null);
+  assert.equal(parsed.row.confirmedAt, Date.parse(row.confirmedAt));
+  const view = buildCommandView(parsed.row, parsed.raw);
+  assert.deepEqual(view.receipt, row.receipt); assert.equal(view.seq, 17);
+  assert.equal(Object.hasOwn(view, 'hash'), false); assert.equal(Object.hasOwn(view, 'accountId'), false);
 });
 
 test('real queue checks admission once; duplicate ids read original receipt even after leaving hub', async () => {
