@@ -130,14 +130,21 @@ test('按鈕鎖：送出即鎖，串流重畫不提早解；收到該 commandId 
   assert.equal(h.query('#start').disabled, false, '該指令的結果到了就解');
 });
 
-test('按鈕鎖：HTTP 直接拒絕（admission refused）也是該 commandId 的結果，解鎖並顯示原因', async () => {
-  const h = page();
-  h.standby();
-  h.c.api = async () => { throw Object.assign(new Error('farm_map_not_released'), { status: 409, code: 'farm_map_not_released', payload: { admission: 'refused', code: 'farm_map_not_released' } }); };
-  await h.press();
-  assert.equal(h.query('#start').disabled, false);
-  assert.notEqual(h.notice(), '已送出，等待遊戲伺服器確認');
-});
+for (const [status, code] of [[409, 'farm_map_not_released'], [422, 'invalid_request_id']]) {
+  test(`按鈕鎖：HTTP ${status} 明確拒絕，立即走單一白話表並結案`, async () => {
+    const h = page();
+    h.standby();
+    h.c.api = async () => { throw Object.assign(new Error(code), { status, code, payload: { admission: 'refused', code } }); };
+    const press = await h.press();
+    await press.done;
+    assert.equal(h.query('#start').disabled, false);
+    assert.equal(h.notice(), text(code), '精確比對既有單一原因表，不只檢查等待文字消失');
+    assert.equal(h.c.itemCommandObservers.size, 0, '確定拒絕不留下等待者');
+    h.stream();
+    assert.equal(h.notice(), text(code), '後續推送不清掉拒絕');
+    assert.ok(!CODE_LIKE.test(h.notice()));
+  });
+}
 
 test('review2 #3：舊按壓（UNCERTAIN 後仍在聽）晚到的結果不覆寫最新一按的提示，也不解最新一按的鎖', async () => {
   const h = page();
