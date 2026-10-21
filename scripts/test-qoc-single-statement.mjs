@@ -16,6 +16,7 @@ import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import { databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
 import { assertHandlerNativeWaitAllowed, runWithHandlerNativeWaitContext, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -112,7 +113,7 @@ function qoc({ db = memoryDb(), gated = [], rollout = rolloutStub(), receiptActi
     ownershipActions: new Set(['service_storage_deposit', 'equip_item', 'unequip_item', 'use_item', 'allocate_stat_point', 'world_map_teleport', 'service_job_change', ...gated, ...receiptActions]),
     rolloutGatedActions: new Set(['world_map_teleport', ...gated]), runtimeMode: 'production', nativeSupplyPolicyCommandEnabled: false,
     commandIdPattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
-    isKafraAction: (a) => a === 'service_storage_deposit', isGachaAction: () => false, sql: db.sql,
+    isKafraAction: (a) => a === 'service_storage_deposit', isGachaAction: () => false, sql: db.sql, databaseQueueFull,
     normalizeKafraPayload: (body) => ({ npcName: 'Kafra', targetMap: 'g8l_hub', itemId: Number(body.itemId), quantity: Number(body.quantity) }),
     readKafraSnapshot: async () => { spies.kafraReads = (spies.kafraReads ?? 0) + 1; return {}; },
     validateKafraSelection: () => { if (spies.kafraStale) throw new Error('stale'); }, escapeSql: (text) => String(text).replaceAll("'", "''"),

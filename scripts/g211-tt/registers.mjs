@@ -29,6 +29,11 @@ export const SERVER_ONLY = Object.freeze([]);
 // UNCERTAIN codes the PAGE produces itself (not in Native's reason-codes.json); allowed extra in the two Web copies (C4).
 export const WEB_ONLY_UNCERTAIN = Object.freeze(['MANUAL_TRAVEL_RESULT_UNKNOWN']);
 
+// Web admission refusals are not Native-generated result codes. Keep them separate from the pinned Native file.
+export const WEB_ADMISSION_REASONS = Object.freeze({
+  FARM_START_REQUIRES_STOP: Object.freeze({ http: 409, outcome: 'REJECTED', text: '掛機中，請先停止再換掛機圖' }),
+});
+
 // POST/PUT routes of the request handlers that are NOT player commands (review M1: the program's own route list is the source, so every
 // route there must be a command-table row or be listed HERE with a reason; test-g211-tt-routes). The key is route-scan.mjs routeKey():
 // "METHOD path", "METHOD regex:<source>" or "METHOD prefix:<path>". `queues: true` is MEASURED (the code behind the route reaches the Native

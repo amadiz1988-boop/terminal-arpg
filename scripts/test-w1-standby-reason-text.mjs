@@ -132,3 +132,17 @@ test('service-entry-messages.mjs：五碼查同一份 standby，不在 serviceEn
   }
   assert.match(read('service-entry-messages.mjs'), /ReasonText\.known\(text, 'serviceEntry'\)/);
 });
+
+test('W3-HF3／HF5：Web 自有拒絕碼只在單一表的共用句，不混入 Native 五碼，畫面查得到中文', () => {
+  const table = JSON.parse(read('reason-text.json'));
+  const page = stateDeltaContext();
+  for (const [code, text] of [['FARM_START_REQUIRES_STOP', '掛機中，請先停止再換掛機圖'], ['GRIND_TARGET_BUSY', '掛機地圖設定正在更新，請稍後再選一次']]) {
+    assert.equal(table.text[code], text, `${code} 在 reason-text.json 的 text`);
+    assert.equal(Object.hasOwn(STANDBY_REASON_TEXT, code), false, `${code} 不是 Native 待機碼`);
+    const holders = readdirSync(DASH).filter(file => /\.(js|mjs|html|json)$/.test(file) && read(file).includes(text)).sort();
+    assert.deepEqual(holders, [MODULE_FILE, 'reason-text.json', 'state-delta.js'].sort(), `${code} 只有單一表與生成輸出`);
+    assert.equal(page.StateDelta.knownReasonText(code), text);
+    assert.equal(page.StateDelta.automationReasonText(code, '伺服器操作失敗'), text);
+    assert.equal(page.StateDelta.automationReasonText(undefined, code), text);
+  }
+});

@@ -7,6 +7,7 @@ import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
 import { UNCERTAIN_REASONS, PROGRESS_REASONS } from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import { ReasonText } from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 import { CODE_GROUPS, WEB_ONLY_UNCERTAIN } from './g211-tt/registers.mjs';
+import * as registers from './g211-tt/registers.mjs';
 import { checkC3, checkC4 } from './lib/g211-tt/runner.mjs';
 import { allCodes, measureC1, reasonCodesFile } from './lib/g211-tt/c1-measure.mjs';
 import { reasonText, reasonTextSource } from './lib/g211-tt/reason-text.mjs';
@@ -28,6 +29,14 @@ const nativeKinds = {
   uncertain: Object.entries(file.codes).filter(([, entry]) => entry.kind === 'UNCERTAIN').map(([code]) => code),
   progress: Object.entries(file.codes).filter(([, entry]) => entry.kind === 'PROGRESS').map(([code]) => code),
 };
+
+test('W3-HF3: Web busy refusal is registered in TT-W and uses the single player text table', () => {
+  const entry = registers.WEB_ADMISSION_REASONS?.FARM_START_REQUIRES_STOP;
+  assert.deepEqual(entry, { http: 409, outcome: 'REJECTED', text: '掛機中，請先停止再換掛機圖' });
+  const { StateDelta } = createRealPage();
+  assert.equal(StateDelta.knownReasonText('FARM_START_REQUIRES_STOP'), entry.text);
+  assert.equal(StateDelta.commandOutcome({ status: entry.outcome, reasonCode: 'FARM_START_REQUIRES_STOP' }), 'REJECTED');
+});
 
 test('card synthesis contract covers partial deletion rejection and removes the fee rejection', () => {
   assert.equal(file.codes.CARD_SYNTHESIS_INPUT_DELETE_FAILED.kind, 'REJECT');
