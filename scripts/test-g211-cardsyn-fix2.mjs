@@ -14,18 +14,18 @@ const card = catalog.pools.NORMAL.cards[0], other = catalog.pools.NORMAL.cards[1
 const commandId = '11111111-2222-4333-8444-555555555555';
 const item = (index, amount, itemId = card, generation = 100) => ({inventoryIndex: index, itemId, amount, equipMask: 0,
   inventoryGeneration: generation, itemIdentity: {itemId, bound: 0, expireTime: 0, equip: 0}});
-function snapshot({charId = 9, accountId = 3, gen = 100, inventory = [item(0, 10)]} = {}) {
+function snapshot({charId = 9, accountId = 3, gen = 100, rev = 40, inventory = [item(0, 10)]} = {}) {
   return cardSynthesisSnapshot({charId, accountId, catalog, maxAgeMs: 5000,
-    state: {charId, accountId, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: 40},
-    live: {resident: true, accountId, ageMs: 100, zeny: 0, revision: 40, map: 'g8l_hub'},
-    model: {character: {revision: 40, inventoryGeneration: gen}, inventory: inventory.map(i => ({...i, inventoryGeneration: gen}))}});
+    state: {charId, accountId, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: rev},
+    live: {resident: true, accountId, ageMs: 100, zeny: 0, revision: rev, map: 'g8l_hub'},
+    model: {character: {revision: rev, inventoryGeneration: gen}, inventory: inventory.map(i => ({...i, inventoryGeneration: gen}))}});
 }
 function harness(initial = snapshot()) {
   let answer = initial, reason = 'CARD_SYNTHESIS_INPUT_DELETE_FAILED';
   const requests = [], saved = new Map();
   const controller = new CardSynthesisController({results: null, storage: {getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k)},
     request: async (path, options) => { requests.push({path, options}); return path === '/api/card_synthesis' ? answer :
-      {command: {commandId, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: reason}}; }});
+      {command: {commandId, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: reason, resultingRevision: 41}}; }});
   controller.snapshot = initial;
   const reject = async () => {
     controller.pending = {commandId, charId: controller.snapshot.charId, accountId: controller.snapshot.accountId,
@@ -81,8 +81,10 @@ test('F1 identity-poor compact projection cannot replace service authority or in
   assert.equal(pushed.inventory[0].itemIdentity, undefined);
   c.applyInventory(pushed);
   assert.equal(c.snapshot.holdings.find(i => i.inventoryIndex === 0)?.synthesisEligible, true, 'known unchanged slot identity must not disappear');
-  assert.equal(c.snapshot.holdings.find(i => i.inventoryIndex === 0)?.amount, 5, 'quantity still comes from authority');
-  assert.equal(c.snapshot.holdings.find(i => i.inventoryIndex === 1)?.synthesisEligible, false, 'new unknown identity must not be manufactured');
+  assert.equal(c.snapshot.holdings.find(i => i.inventoryIndex === 0)?.amount, 10, 'insufficient projection cannot become a second identity authority');
+  assert.equal(c.snapshot.holdings.some(i => i.inventoryIndex === 1), false, 'new unknown identity must not be manufactured');
+  assert.equal(c.snapshot.inventoryGeneration, 100);
+  assert.equal(c.inventoryBlocked, true, 'old materials cannot transact until full authority is checked');
   assert.equal(h.requests.length, 0, 'projection must not fetch');
 });
 
@@ -118,12 +120,16 @@ test('F3 same-generation authoritative manual check settles known unchanged reje
   const malformed = {...snapshot(), consistent: false}; h.setAnswer(malformed); await c.checkInventory();
   assert.equal(c.inventoryBlocked, true, 'inconsistent data never settles');
   h.setAnswer(snapshot()); await c.checkInventory();
+  assert.equal(c.inventoryBlocked, true, 'consistent but pre-terminal revision cannot settle');
+  h.setAnswer({...snapshot({rev: 41}), expiresInMs: 0}); await c.checkInventory();
+  assert.equal(c.inventoryBlocked, true, 'expired authority cannot settle');
+  h.setAnswer(snapshot({rev: 41})); await c.checkInventory();
   assert.equal(c.inventoryBlocked, false, 'same generation fresh full authority proves no changes');
   assert.equal(c.snapshot.holdings[0].amount, 10);
   assert.equal(h.requests.filter(r => r.options?.method === 'POST').length, 0);
-  assert.equal(h.requests.filter(r => r.path === '/api/card_synthesis').length, 3, 'only user checks read');
+  assert.equal(h.requests.filter(r => r.path === '/api/card_synthesis').length, 5, 'only user checks read');
   const partial = harness(); await partial.reject();
-  partial.setAnswer(snapshot({gen: 101, inventory: [item(0, 5)]})); await partial.controller.checkInventory();
+  partial.setAnswer(snapshot({gen: 101, rev: 41, inventory: [item(0, 5)]})); await partial.controller.checkInventory();
   assert.equal(partial.controller.inventoryBlocked, false); assert.equal(partial.controller.snapshot.holdings[0].amount, 5, 'no refund');
 });
 
