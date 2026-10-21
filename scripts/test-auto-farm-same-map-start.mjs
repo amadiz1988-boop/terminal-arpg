@@ -8,20 +8,17 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } fro
 
 const source = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const start = source.indexOf('async function queuePlayerWorldMapTeleport(');
-const end = source.indexOf('async function queueServerAgentRelocationPrepared(', start);
+const end = source.indexOf('\n// ---------------------------------------------------------------------------', start);
 assert.ok(start >= 0 && end > start, 'current World Map action is present');
 
 function scenario(agentMode) {
   const calls = [];
-  const pendingRelocations = new Map();
   const context = {
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, // the real guard API (transparent outside an HTTP scope)
     farmOperations: createFarmOperationLifecycle(),
     teleportStepCommandId,
     farmSelectionActivation: async () => ({ commandId: 'same-map-command' }),
     queueArrivedFarmActivation: async () => { calls.push('start_farm'); return { commandId: 'same-map-command' }; },
-    pendingRelocations,
-    relocationRequests: new Set(),
     playerWorldMapProjection: { farmRows: new Map([['pay_fild04', {
       kind: 'farm', farmSelectionAvailable: true, name: 'Payon Field',
     }]]), townRows: new Map() },
@@ -39,15 +36,13 @@ function scenario(agentMode) {
       calls.push(command.action);
       return { commandId: 'same-map-command' };
     },
-    coordinatorDeadlineMsForRouteSteps: () => 1000,
     clearPersistedRelocation: async () => { calls.push('clear_intent'); },
     readFarmMapSupplyPreflight: async () => { throw new Error('cross-map supply invoked'); },
-    queueServerAgentRelocation: async () => { throw new Error('cross-map route invoked'); },
     sql: async () => { throw new Error('unexpected fee or cooldown write'); },
   };
   const action = runInNewContext(source.slice(start, end) + '\nqueuePlayerWorldMapTeleport', context);
   return {
-    calls, pendingRelocations,
+    calls,
     run: () => action(
       { accountId: 1, characterId: 2 },
       { liveStatus: { fresh: true, map: 'pay_fild04' }, agentMode, revision: 7 },
@@ -60,7 +55,6 @@ const active = scenario('AUTO_FARM');
 const unchanged = await active.run();
 assert.equal(unchanged.reason, 'ALREADY_ON_TARGET_MAP');
 assert.deepEqual(active.calls, [], 'running farm has no restart, teleport or supply call');
-assert.equal(active.pendingRelocations.size, 0);
 
 const idle = scenario('PERSISTENT_IDLE');
 const started = await idle.run();
@@ -68,7 +62,7 @@ assert.equal(started.reason, 'WORLD_MAP_FARM_START_QUEUED');
 assert.equal(started.cost, 0);
 assert.equal(started.cooldownSeconds, 0);
 assert.deepEqual(idle.calls, ['persist_intent', 'write_target', 'start_farm']);
-assert.equal(idle.pendingRelocations.get(2)?.stage, 'WAIT_FARM');
+// W1 hotfix v2: the start_farm result comes back through the command push; the Web keeps no in-memory relocation
 
 const sameMapPolicy = worldMapTeleportDecision({
   kind: 'farm', currentMap: 'pay_fild04', targetMap: 'pay_fild04',

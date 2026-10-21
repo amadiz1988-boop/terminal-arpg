@@ -92,17 +92,6 @@ function m1SupplyInProgress(row) {
     m1SupplyTripStages.has(pending?.stage);
 }
 
-// Dashboard-owned supply admission. A supply started from the Hub finishes in a
-// few Native revisions, so the Native-projected stages alone can be missed by
-// polling. While the Dashboard waits for the prepare_farm_switch / paid-resume
-// command it keeps supply visible until Native confirms arrival or rejects it.
-const dashboardSupplyWaitStages = new Set(['WAIT_PREPARED_FARM', 'WAIT_PAID_FARM_RESUME']);
-
-export function withDashboardSupplyPhase(view, relocationStage) {
-  if (!view?.fresh || view.supplyPhase || !dashboardSupplyWaitStages.has(relocationStage)) return view;
-  return { ...view, supplyPhase: 'SUPPLY' };
-}
-
 function parseTimestampMs(value) {
   if (value == null) return null;
   const text = String(value);

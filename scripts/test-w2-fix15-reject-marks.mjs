@@ -17,7 +17,7 @@ import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { normalizeGachaIntent, prepareGachaIntent, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
-import { createLiveStatusView, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
@@ -121,14 +121,13 @@ test('hunt: on a marked resend the same refusal is settled by the durable lookup
 // ---- 2. rainbow bridge: the refusals of queuePlayerWorldMapTeleport (cooldown, zeny, level, ...) -------------------
 function teleport(overrides = {}) {
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true, landing: { x: 1, y: 2 }, name: 'f' };
-  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, HttpError, farmOperations: { owns: () => true, replaceCurrent() {} }, teleportStepCommandId,
-    releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
+  const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, HttpError, farmOperations: { owns: () => true }, teleportStepCommandId,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     nativeSupplyPolicyCommandEnabled: false, playerWorldMapAvailability: async () => ({ maps: [], towns: [] }),
     // fix17: the cooldown / level / Zeny verdict is one shared function (also run before the fence by the manual press)
     worldMapSelectionRefusal: runInNewContext(section('function worldMapSelectionRefusal(', '\n// W2 fix17 (review15 B1, layer 1)') + '\nworldMapSelectionRefusal', { HttpError }),
     FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'p' }, mapRoutingIndex: { maps: {} }, Date, String, Number, ...overrides };
-  return runInNewContext(section('async function queuePlayerWorldMapTeleport(', '\n// G8L-211 W-RELOC: a town / World Tree teleport pending') + '\nqueuePlayerWorldMapTeleport', context);
+  return runInNewContext(section('async function queuePlayerWorldMapTeleport(', '\n// ---------------------------------------------------------------------------') + '\nqueuePlayerWorldMapTeleport', context);
 }
 const idleController = { liveStatus: { fresh: true, map: 'prontera' }, agentMode: 'PERSISTENT_IDLE', revision: 5 };
 const availability = (buttonState, extra = {}) => async () => ({
@@ -157,29 +156,15 @@ test('rainbow bridge: destination unavailable, busy mode and an unreadable posit
   assert.equal(verdict(await failure(blind(account, { ...idleController, liveStatus: { fresh: false } }, 'prt_fild08', 'farm', {}))), 'refused', 'position');
 });
 
-test('rainbow bridge: farm_relocation_in_progress is a refusal, unless this request already replaced a pending farm switch', async () => {
-  const pending = new Map([[7, { kind: 'town' }]]);
-  const plain = teleport({ pendingRelocations: pending });
-  const error = await failure(plain(account, idleController, 'prt_fild08', 'farm', { requestId: id() }));
-  assert.equal(error.message, 'farm_relocation_in_progress'); assert.equal(verdict(error), 'refused');
-  // A pending switch to another farm map is replaced first (marker cleared, pending dropped): that is a write, so no claim.
-  const replaced = teleport({
-    pendingRelocations: new Map([[7, { kind: 'farm', targetMap: 'other_map', stage: 'WAIT_WORLD_MAP_ARRIVAL' }]]),
-    relocationRequests: new Set([7]), playerWorldMapAvailability: availability('AVAILABLE'),
-    farmSelectionActivation: async () => ({ commandId: id() }), clearPersistedRelocation: async () => {},
-  });
-  const afterReplace = await failure(replaced(account, idleController, 'prt_fild08', 'farm', { requestId: id() }));
-  assert.equal(afterReplace.message, 'farm_relocation_in_progress');
-  assert.notEqual(verdict(afterReplace), 'refused', 'the replacement already cleared the old pending switch');
-});
+// W1 hotfix v2: farm_relocation_in_progress (the Web "a teleport is in progress" guard) is gone; a press during a teleport goes to
+// Native, which refuses it with its own reason (scripts/test-w1-hotfix2-native-busy.mjs).
 
 // ---- 3. manual rainbow press (grind-target / world-map-teleport): the intent marker is written before the refusal -----
 function manual({ stepCommand = () => null, teleportThrows = null, controller = null } = {}) {
   const store = new Map(), cleared = [];
-  const pendingRelocations = new Map(), relocationRequests = new Set();
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true };
   const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
-    HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests,
+    HttpError, randomUUID, manualTravelIntent, teleportStepCommandId,
     deferredFarmResume: new Map(), manualRainbowAdmissions: new Map(), farmOperations: createFarmOperationLifecycle(),
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     readAgentStateRow: async () => ({ revision: 5 }), readPersistedRelocation: async () => store.get('marker') ?? null,
@@ -195,7 +180,7 @@ function manual({ stepCommand = () => null, teleportThrows = null, controller = 
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
     // W2 fix23 (review22 M-1): the position the teleport uses is the same-revision live row's, turned into a view by this production helper
     liveStatusViewOf: runInNewContext(section('function liveStatusViewOf(', '\nasync function readPersistentAgentLiveStatusView(') + '\nliveStatusViewOf',
-      { createLiveStatusView, withDashboardSupplyPhase, pendingRelocations, Number, LIVE_STATUS_MAX_AGE_MS: 5000 }),
+      { createLiveStatusView, Number, LIVE_STATUS_MAX_AGE_MS: 5000 }),
     waitForResetCommand: async () => ({ status: 'CONFIRMED' }), queueOwnershipCommand: async () => ({ commandId: id() }),
     queuePlayerWorldMapTeleport: async () => { throw teleportThrows(); },
     // fix17: the read-only refusals run before the fence; nothing here refuses, so these tests still exercise the post-fence claim
@@ -204,9 +189,9 @@ function manual({ stepCommand = () => null, teleportThrows = null, controller = 
     Date, Promise, Number, String, Array, Object, Set, Map, Boolean,
   };
   const run = runInNewContext(section('function teleportStepCommand(', '\nasync function queuePlayerWorldMapTeleport(') + '\nqueueManualRainbowIntentOnce', context);
-  return { run, store, cleared, pendingRelocations };
+  return { run, store, cleared };
 }
-const press = (m, mapId = 'prt_fild08', kind = 'farm', preserve = false) => m.run(account, mapId, kind, id(), undefined, preserve);
+const press = (m, mapId = 'prt_fild08', kind = 'farm') => m.run(account, mapId, kind, id(), undefined);
 const cooldown = () => new HttpError(409, 'WORLD_MAP_TELEPORT_COOLDOWN', 0, '', 'refused'); // what queuePlayerWorldMapTeleport throws
 
 test('manual press: a cooldown refusal is claimed when no stop / teleport / switch-stop row exists and the marker is cleared', async () => {
@@ -242,13 +227,10 @@ test('manual press: only a business 4xx is claimed from the proof (a 5xx or a ba
 });
 
 test('manual press: the refusals decided before the intent marker exists are claimed outright', async () => {
-  const busy = manual();
-  busy.pendingRelocations.set(7, { kind: 'farm' });
-  const error = await failure(press(busy, 'prt_fild08', 'farm', true));
-  assert.equal(error.message, 'WORLD_MAP_BUSY'); assert.equal(verdict(error), 'refused'); assert.equal(busy.store.size, 0, 'nothing written yet');
+  // W1 hotfix v2: no Web WORLD_MAP_BUSY from a remembered trip any more (Native refuses a busy press)
   const missing = await failure(press(manual(), 'nowhere'));
   assert.equal(missing.message, 'WORLD_MAP_DESTINATION_UNAVAILABLE'); assert.equal(verdict(missing), 'refused');
-  const stale = await failure(manual().run(account, 'prt_fild08', 'farm', id(), 4, false));
+  const stale = await failure(manual().run(account, 'prt_fild08', 'farm', id(), 4));
   assert.equal(stale.message, 'stale_revision'); assert.equal(verdict(stale), 'refused');
 });
 

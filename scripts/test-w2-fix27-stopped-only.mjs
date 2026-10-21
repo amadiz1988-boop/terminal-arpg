@@ -13,7 +13,7 @@ import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
-import { stoppableAgentModes, createLiveStatusView, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { stoppableAgentModes, createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -32,9 +32,9 @@ const NATIVE_SETTLES_AFTER_MS = 700; // r6: +696 .. +1173 ms after the stop was 
 function press({ phase = 'SUPPLY', hp = 100, liveExtra = {}, stateMode = 'PERSISTENT_IDLE', settledPhase = 'IDLE' } = {}) {
   const queued = [], waits = [], teleported = [], stopRows = new Map(), reads = { state: 0, live: 0 };
   let state = { mode: 'AUTO_FARM', revision: 41 }, live = { revision: 41, runtimePhase: 'SUPPLY' }, settledAt = null, timer = null;
-  const pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map(), store = new Map();
+  const store = new Map();
   const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
-    stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
+    stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId,
     manualRainbowAdmissions: new Map(), farmOperations: createFarmOperationLifecycle(),
     playerWorldMapProjection: { farmRows: new Map(), townRows: new Map([['prontera', { kind: 'town', townTeleportAvailable: true }]]) },
     readAgentStateRow: async () => ({ revision: state.revision }), readPersistedRelocation: async () => store.get('marker') ?? null,
@@ -51,7 +51,7 @@ function press({ phase = 'SUPPLY', hp = 100, liveExtra = {}, stateMode = 'PERSIS
     // the stop's own live push has arrived already (live row at 42): the wait returns at once and changes nothing
     awaitLiveRevision: async (_charId, revision) => { waits.push(revision); return Number(live.revision) >= revision; },
     liveStatusViewOf: runInNewContext(section('function liveStatusViewOf(', '\nasync function readPersistentAgentLiveStatusView(') + '\nliveStatusViewOf',
-      { createLiveStatusView, withDashboardSupplyPhase, pendingRelocations, Number, LIVE_STATUS_MAX_AGE_MS: 5000 }),
+      { createLiveStatusView, Number, LIVE_STATUS_MAX_AGE_MS: 5000 }),
     waitForResetCommand: async () => {
       // stop CONFIRMED at 42: both rows are at 42 (supply still being cancelled); Native's later tick settles them at 44
       state = { mode: stateMode, revision: 42 }; live = { revision: 42, runtimePhase: phase };

@@ -5,7 +5,7 @@
 
 ## 0. 部署前（中控）
 
-- 在正式 DB 執行 `SELECT VERSION();`，把結果寫進部署紀錄。已驗證的版本只有測試 DB 的 MariaDB 12.3.3。腳本本身只用 `LIKE`、一般 `UPDATE`、InnoDB transaction；檢查 SQL 用 `JSON_VALID`／`JSON_VALUE`（INFERENCE：MariaDB ≥ 10.2.3 才有）。版本更舊就先停下來問，不要硬跑。
+- 在正式 DB 執行 `SELECT VERSION();`，把結果寫進部署紀錄。已驗證的版本只有測試 DB 的 MariaDB 12.3.3。腳本本身只用 `LIKE`、一般 `UPDATE`、InnoDB transaction；檢查 SQL 用 `JSON_VALID`／`JSON_UNQUOTE`／`JSON_EXTRACT`（INFERENCE：MariaDB ≥ 10.2.3 才有）。版本更舊就先停下來問，不要硬跑。
 - 腳本不讀任何 conf；DB 密碼只讀環境變數 `RO_DB_PASSWORD`，host／port／database／user 一律明寫（沒有預設位置）。
 
 ## 1. 部署順序（N1 先、W1 同日）
@@ -22,14 +22,19 @@ RO_DB_PASSWORD=… node ops/ro-stack/migrations/supply-switch-removal.mjs --targ
 RO_DB_PASSWORD=… node ops/ro-stack/migrations/supply-switch-removal.mjs --target=db --host=H --port=P --database=D --user=U --execute  # 先建備份表再改
 ```
 
-檢查 SQL（執行後跑一次；統一用 `JSON_VALUE`，布林 `false` 與字串 `"false"` 都會被算進去）：
+檢查 SQL（執行後跑一次；統一用 `JSON_UNQUOTE(JSON_EXTRACT(...))`，布林 `false` 與字串 `"false"` 都會被算進去）：
 
 ```sql
 SELECT char_id FROM persistent_agent_state
  WHERE JSON_VALID(target_rules)
-   AND (JSON_VALUE(target_rules,'$.supplyPolicy.enabled')='false'
-     OR JSON_VALUE(target_rules,'$._pendingFarmSwitch.supplyPolicy.enabled')='false');
+   AND (JSON_UNQUOTE(JSON_EXTRACT(target_rules,'$.supplyPolicy.enabled'))='false'
+     OR JSON_UNQUOTE(JSON_EXTRACT(target_rules,'$._pendingFarmSwitch.supplyPolicy.enabled'))='false');
 ```
+
+為什麼不用 `JSON_VALUE(...)='false'`（W1 上線實測，MariaDB 12.3.3，只用字面值、不碰資料表；證據 `g211-deploy-w1/evidence/sql-literal-check.json`、`sql-literal-check2.json`）：
+`JSON_VALUE('{"supplyPolicy":{"enabled":false}}','$.supplyPolicy.enabled')` 對 JSON 布林 `false` 回傳字串 `"0"`，不是 `"false"`，所以 `='false'` 對真正的布林 false 永遠是 0 列（只抓得到字串 `"false"` 的壞列）——檢查會「假通過」。
+`JSON_UNQUOTE(JSON_EXTRACT(...))` 對布林 `false` 回傳 `false`、對字串 `"false"` 去掉引號後也是 `false`，兩種都等於 `'false'`；JSON 布林 `true` 與字串 `"true"` 都不等於 `'false'`。
+版本要求：`JSON_EXTRACT`／`JSON_UNQUOTE`／`JSON_VALID` 都比 `JSON_VALUE` 早有（MariaDB ≥ 10.2.3），§0 的版本確認條件不變。
 
 預期：0 列。例外：`enabled` 是字串 `"false"` 的壞列，腳本不改、dry-run／execute 的 `skipped` 會以 `NOT_BOOLEAN` 列出 char_id；此時 SQL 回傳的 char_id 必須恰好等於那幾個，否則停下來查。再跑一次 dry-run：`toConvert` 必須是 0。
 

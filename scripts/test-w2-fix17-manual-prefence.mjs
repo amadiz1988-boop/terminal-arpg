@@ -1,7 +1,7 @@
 // W2 fix17 (DECISIONS 2026-10-19「review15 B1」): a manual teleport press that is REFUSED must not have side effects.
 //  layer 1: the refusals that only need a read (cooldown, level, Zeny, destination, controller owner, busy state, position) are
 //           decided BEFORE the fence (farmOperations.cancel) -> refused, and the earlier trip is untouched (pending, durable
-//           marker, deferred resume, no cancel generation, no stop command).
+//           marker, unsettled start, no cancel generation, no stop command).
 //  layer 2: a refusal that can only be known after the fence is marked refused only when there was no earlier trip to cancel;
 //           with an earlier trip (already cancelled by the fence) it stays 結果未定.
 // Production source is cut out of dashboard.mjs and run in a vm with stubbed collaborators (no DB, no Native).
@@ -16,7 +16,7 @@ import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import * as mark from '../ops/ro-stack/command-admission-mark.mjs';
 import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-operation-lifecycle.mjs';
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
-import { stoppableAgentModes, createLiveStatusView, withDashboardSupplyPhase } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
+import { stoppableAgentModes, createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(process.env.DASH || new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -65,7 +65,7 @@ function edge() {
 // The manual press over the REAL farm-operation lifecycle (cancel is counted) and spies for every write.
 function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, live = {}, supply = false, preflightAllowed = true, duringFirstRead = null, failRestore = false, afterFirstRead = null, stateRow = {}, stopStatus = 'CONFIRMED', stopReason = 'revision_conflict', afterStopLive = {}, hideStopRow = false } = {}) {
   const store = new Map(), cleared = [], queued = [], cancels = [], activationIds = new Set(), teleported = [];
-  const stopRows = new Map(), pendingRelocations = new Map(), relocationRequests = new Set(), deferredFarmResume = new Map();
+  const stopRows = new Map();
   const lifecycle = createFarmOperationLifecycle();
   const farmOperations = { ...lifecycle, cancel: (charId, work) => { cancels.push(charId); return lifecycle.cancel(charId, work); } };
   const row = { kind: 'farm', farmSelectionAvailable: true, townTeleportAvailable: true };
@@ -73,7 +73,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
   const spy = { availability: 0, preflight: 0 };
   let firstReadDone = false, writes = 0, reads = 0;
   const context = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
-    stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId, pendingRelocations, relocationRequests, deferredFarmResume,
+    stoppableAgentModes, HttpError, randomUUID, manualTravelIntent, teleportStepCommandId,
     manualRainbowAdmissions: new Map(), farmOperations,
     playerWorldMapProjection: { farmRows: new Map([['prt_fild08', row], ['pay_fild01', row]]), townRows: new Map([['prontera', { ...row, kind: 'town' }]]) },
     readAgentStateRow: async () => ({ revision: 5, ...stateRow }), readPersistedRelocation: async () => store.get('marker') ?? null,
@@ -94,7 +94,7 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
     LIVE_STATUS_MAX_AGE_MS: 5000, SERVER_AGENT_OWNER: 'SERVER_AGENT', awaitLiveRevision: async () => true,
     // W2 fix23 (review22 M-1): the production helper that turns the second (same-revision) live row into the position the teleport uses
     ...(source.includes('function liveStatusViewOf(') ? { liveStatusViewOf: runInNewContext(section('function liveStatusViewOf(', '\nasync function readPersistentAgentLiveStatusView(') + '\nliveStatusViewOf',
-      { createLiveStatusView, withDashboardSupplyPhase, pendingRelocations, Number, LIVE_STATUS_MAX_AGE_MS: 5000 }) } : {}),
+      { createLiveStatusView, Number, LIVE_STATUS_MAX_AGE_MS: 5000 }) } : {}),
     waitForResetCommand: async () => (stopStatus === 'CONFIRMED' ? { status: 'CONFIRMED', resultingRevision: 5 } : { status: stopStatus, reasonCode: stopReason }),
     queueOwnershipCommand: async (_a, _c, command) => { queued.push(command.action); const commandId = command.commandId ?? id(); if (command.action === 'stop_farm') stopRows.set(commandId, true); return { commandId }; },
     queuePlayerWorldMapTeleport: async (_account, controller) => { if (teleportThrows) throw teleportThrows(); queued.push('teleport'); teleported.push(controller); return { ok: true }; },
@@ -104,17 +104,17 @@ function manual({ teleportThrows = null, button = 'AVAILABLE', controller = {}, 
     Date, Promise, Number, String, Array, Object, Set, Map, Boolean, Number,
   };
   const run = runInNewContext(section('function teleportStepCommand(', '\nasync function queuePlayerWorldMapTeleport(') + '\nqueueManualRainbowIntentOnce', context);
-  // an earlier trip is in flight: its pending relocation, durable marker and deferred resume
+  // An earlier start is still unsettled in the real lifecycle; no artificial writerless Map seed.
   const earlierMarker = { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm', activation: { commandId: 'act-earlier' } };
-  const earlier = { pending: { kind: 'farm', targetMap: 'pay_fild01', stage: 'WAIT_WORLD_MAP_ARRIVAL', commandId: 'earlier' }, deferred: { targetMap: 'pay_fild01' } };
   const startTrip = () => {
-    pendingRelocations.set(CHAR, earlier.pending); store.set('marker', earlierMarker); deferredFarmResume.set(CHAR, earlier.deferred);
+    store.set('marker', earlierMarker);
+    activationIds.add('act-earlier'); farmOperations.recordActivation(CHAR, 'act-earlier');
   };
-  const intact = () => pendingRelocations.get(CHAR) === earlier.pending && store.get('marker') === earlierMarker &&
-    deferredFarmResume.get(CHAR) === earlier.deferred && cancels.length === 0 && queued.length === 0 && cleared.length === 0;
-  return { run, store, cleared, queued, cancels, pendingRelocations, deferredFarmResume, farmOperations, spy, startTrip, intact, activationIds, teleported };
+  const intact = () => store.get('marker') === earlierMarker &&
+    farmOperations.pendingStart(CHAR) && cancels.length === 0 && queued.length === 0 && cleared.length === 0;
+  return { run, store, cleared, queued, cancels, farmOperations, spy, startTrip, intact, activationIds, teleported };
 }
-const press = (m, mapId = 'prt_fild08', kind = 'farm') => m.run(account, mapId, kind, id(), undefined, false);
+const press = (m, mapId = 'prt_fild08', kind = 'farm') => m.run(account, mapId, kind, id(), undefined);
 const cooldown = () => new HttpError(409, 'WORLD_MAP_TELEPORT_COOLDOWN', 0, '', 'refused'); // what queuePlayerWorldMapTeleport throws
 
 // ---- layer 1: read-only refusals happen before the fence -----------------------------------------------------------------
@@ -128,16 +128,15 @@ for (const [label, opts, code, status] of [
   ['角色忙碌（移動中）', { live: { runtimePhase: 'NAVIGATING' } }, 'WORLD_MAP_BUSY', 409],
   ['位置不明', { controller: { liveStatus: { fresh: false } } }, 'agent_position_unavailable', 503],
 ]) {
-  test(`fix17 圍欄前 (${label}): 走路途中按傳送被拒 → refused，上一趟（pending／持久標記／暫緩恢復）完全沒動，沒有取消柵欄、沒有 stop`, async () => {
+  test(`fix17 圍欄前 (${label}): 走路途中按傳送被拒 → refused，上一趟（持久標記／未結案開始）完全沒動，沒有取消柵欄、沒有 stop`, async () => {
     const m = manual({ ...opts, teleportThrows: () => new Error('must not reach the post-fence teleport') });
     m.startTrip();
     const out = await edge().send(() => press(m));
     assert.equal(out.status, status, JSON.stringify(out.payload));
     assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
     if (status === 409) assert.equal(out.payload.code, code, JSON.stringify(out.payload));
-    assert.equal(m.pendingRelocations.get(CHAR)?.commandId, 'earlier', '上一趟的 pending 還在');
     assert.equal(m.store.get('marker')?.activation?.commandId, 'act-earlier', '上一趟的持久標記還在、沒被覆蓋');
-    assert.equal(m.deferredFarmResume.has(CHAR), true, '暫緩恢復還在');
+    assert.equal(m.farmOperations.pendingStart(CHAR), true, '上一個開始仍未結案');
     assert.deepEqual(m.cancels, [], '沒有取消柵欄（world generation 不變）');
     assert.deepEqual(m.queued, [], '沒有 stop／傳送指令');
     assert.equal(m.cleared.length, 0, '沒有清掉任何持久標記');
@@ -183,9 +182,8 @@ test('fix17 圍欄前：讀取型檢查通過時照原流程（圍欄、寫入�
 });
 
 // ---- layer 2: after the fence, refused only when there was no earlier trip to cancel ---------------------------------------
+// W1 hotfix v2: no 'pending 移動' row any more (the Web keeps no in-memory relocation; Native refuses a busy press)
 for (const [label, arm] of [
-  ['pending 移動', (m) => m.pendingRelocations.set(CHAR, { kind: 'farm', stage: 'WAIT_WORLD_MAP_ARRIVAL', commandId: 'earlier' })],
-  ['暫緩恢復', (m) => m.deferredFarmResume.set(CHAR, { targetMap: 'pay_fild01' })],
   ['已受理未生效的開始', (m) => { const start = id(); m.activationIds.add(start); m.farmOperations.recordActivation(CHAR, start); }],
 ]) {
   test(`fix17 圍欄後 (${label}): 有上一趟且已被圍欄取消，之後的拒絕不得標 refused（結果未定）`, async () => {
@@ -233,22 +231,19 @@ test('fix17 圍欄前：模式不是待機也不是掛機（即使即時資料�
 // ---- review15 probe (rerun/probe-review15-manual.mjs), now with the corrected expectation --------------------------------------
 test('review15 probe: 先放一筆上一趟移動，再按一次碰到冷卻 → refused 且上一趟仍在', async () => {
   const m = manual({ button: 'WORLD_MAP_TELEPORT_COOLDOWN', teleportThrows: cooldown });
-  m.pendingRelocations.set(CHAR, { kind: 'farm', targetMap: 'pay_fild01', stage: 'WAIT_WORLD_MAP_ARRIVAL', commandId: 'earlier' });
   m.store.set('marker', { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm', activation: { commandId: 'act-earlier' } });
-  m.deferredFarmResume.set(CHAR, { targetMap: 'pay_fild01' });
   const out = await edge().send(() => press(m));
   assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
-  assert.equal(m.pendingRelocations.has(CHAR), true);
   assert.equal(m.store.has('marker'), true);
-  assert.equal(m.deferredFarmResume.has(CHAR), true);
 });
-test('review15 probe 2: 角色移動中（NAVIGATING）按傳送 → WORLD_MAP_BUSY refused，上一趟 pending 仍在', async () => {
+test('review15 probe 2: 角色移動中（NAVIGATING）按傳送 → WORLD_MAP_BUSY refused，上一趟的持久標記仍在', async () => {
   const m = manual({ live: { runtimePhase: 'NAVIGATING' }, teleportThrows: cooldown });
-  m.pendingRelocations.set(CHAR, { kind: 'town', targetMap: 'prontera', stage: 'WAIT_WORLD_MAP_ARRIVAL', commandId: 'earlier' });
+  const earlier = { characterId: CHAR, targetMap: 'prontera', kind: 'world-map-town' };
+  m.store.set('marker', earlier);
   const out = await edge().send(() => press(m));
   assert.equal(out.payload.admission, 'refused', JSON.stringify(out.payload));
   assert.equal(out.payload.code, 'WORLD_MAP_BUSY');
-  assert.equal(m.pendingRelocations.has(CHAR), true, 'pending still there');
+  assert.equal(m.store.get('marker'), earlier, 'the earlier trip record is still there');
 });
 
 // ---- fix19 M2 (review18 PROBE-M1, DECISIONS 2026-10-19「review18 後改變 nothing_to_stop 的做法」): 圍欄前的模式檢查只拒絕「停止也改變不了」的模式 ----------
@@ -388,7 +383,7 @@ test('fix21 M2：即時列根本不可用（不在線上／資料太舊）→ �
 });
 
 // M2-2: a refusal after the fence is refused when the earlier trip was not cancelled (only a durable record, restored byte for byte) and
-// nothing was written; an earlier trip that is alive in this process (pending, deferred, an unsettled start) was cancelled, so it stays unknown.
+// nothing was written; an earlier trip that is alive in this process (an unsettled start or an admission in progress) was cancelled, so it stays unknown.
 test('fix21 M2：上一趟只剩持久標記（記憶體裡沒有進行中的東西）且證明沒寫任何指令 → 標 refused，標記原樣還原', async () => {
   const m = manual({ teleportThrows: cooldown });
   const record = { characterId: CHAR, targetMap: 'pay_fild01', kind: 'world-map-farm', activation: { commandId: 'act-earlier' } };

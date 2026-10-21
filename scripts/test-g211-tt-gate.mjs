@@ -294,7 +294,6 @@ for (const path of ['/api/grind-target', '/api/automation', '/api/admin/characte
     const bindings = {
       assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
       farmOperations: { owns: () => true, activation: () => null }, teleportStepCommandId: () => row().commandId,
-      releaseSettledTownPending: async () => {}, pendingRelocations: new Map(), relocationRequests: new Set(),
       playerWorldMapProjection: { farmRows: new Map([['target', { kind: 'farm', farmSelectionAvailable: true, landing: { x: 1, y: 1 } }]]) },
       nativeSupplyPolicyCommandEnabled: branch === 'supply', ensureIdleFarmSupplyPolicy: async (_a, controller) => controller,
       readFarmMapSupplyPreflight: async () => ({ allowed: false, reason: 'SUPPLY_REQUIRED' }),
@@ -312,7 +311,7 @@ for (const path of ['/api/grind-target', '/api/automation', '/api/admin/characte
     };
     assert.equal(bindings.assertHandlerNativeWaitAllowed, assertHandlerNativeWaitAllowed, 'farm fixture uses the real wait assertion');
     assert.equal(bindings.withLegacyHandlerNativeWaitPermit, withLegacyHandlerNativeWaitPermit, 'farm fixture uses real exact permits');
-    const handler = extractProductionHelper('queuePlayerWorldMapTeleport', '// G8L-211 W-RELOC:', bindings);
+    const handler = extractProductionHelper('queuePlayerWorldMapTeleport', '\nconst auctionService = createAuctionService(', bindings);
     await run(gate(), 'POST', path, { action: 'start' }, () => handler({ characterId: 7, accountId: 1 },
       { agentMode: 'PERSISTENT_IDLE', revision: 1, liveStatus: { fresh: true, map: branch === 'arrived' ? 'target' : 'origin' } }, 'target'));
     assert.equal(db.queries.length, 1);

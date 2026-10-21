@@ -289,20 +289,19 @@ const { teleportRequestId, teleportStepCommandId } = await import('../ops/ro-sta
 test('M6: the same automation start reaching two processes queues one teleport and one farm activation id', async () => {
   const rows = new Map(), wakes = [];
   const processFor = tag => {
-    let serial = 0; const pendingRelocations = new Map();
+    let serial = 0; const written = []; // W1 hotfix v2: the farm activation lives in the durable intent record only
     const farmOperations = createFarmOperationLifecycle();
     const context = {
       assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
-      HttpError, W1_ACTION, buildW1CommandPayload, teleportRequestId, teleportStepCommandId, farmOperations, pendingRelocations,
-      relocationRequests: new Set(), deferredFarmResume: new Map(), randomUUID: () => `${tag}${++serial}-random`,
+      HttpError, W1_ACTION, buildW1CommandPayload, teleportRequestId, teleportStepCommandId, farmOperations,
+      deferredFarmResume: new Map(), randomUUID: () => `${tag}${++serial}-random`,
       SERVER_AGENT_OWNER: 'SERVER_AGENT', nativeSupplyPolicyCommandEnabled: false,
       farmMapEligibility: map => ({ map: { map }, farmable: true, farmSelectionAvailable: true }),
-      releaseSettledTownPending: async () => {},
       playerWorldMapProjection: { farmRows: new Map([['pay_fild04', { kind: 'farm', farmSelectionAvailable: true, name: 'Field', landing: { x: 1, y: 2 } }]]), townRows: new Map() },
       playerWorldMapAvailability: async () => ({ maps: [{ map: 'pay_fild04', buttonState: 'AVAILABLE', cost: 0, cooldownSeconds: 0 }] }),
       mapRoutingIndex: { maps: {} }, FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER_OVERRIDE' },
       buildCanonicalFarmRules: async (_account, rules) => rules, readPersistedRelocation: async () => null,
-      writePersistedRelocation: async () => {}, writeJsonAtomic: async () => {}, join: (...parts) => parts.join('/'),
+      writePersistedRelocation: async (_account, _map, _kind, extra) => { written.push(extra); }, writeJsonAtomic: async () => {}, join: (...parts) => parts.join('/'),
       instancesRoot: '', instanceId: String, observationConfigCache: new Map(), clearPersistedRelocation: async () => {},
       coordinatorDeadlineMsForRouteSteps: () => 1000, readGrindTarget: async () => null,
       queueOwnershipCommand: async (_account, charId, request) => {
@@ -315,12 +314,12 @@ test('M6: the same automation start reaching two processes queues one teleport a
     const api = runInNewContext(
       section('async function farmSelectionActivation(', 'async function queueArrivedFarmActivation(') + '\n' +
       section('function worldMapSelectionRefusal(', '// W2 fix17 (review15 B1, layer 1)') + '\n' +
-      section('async function queuePlayerWorldMapTeleport(', 'async function releaseSettledTownPending(') + '\n' +
+      section('async function queuePlayerWorldMapTeleport(', '\n// ---------------------------------------------------------------------------') + '\n' +
       section('async function queueCanaryAutomation(', 'function parseNoviceCommandRow(') + '\n({ queueCanaryAutomation })', context);
     const controller = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', revision: 7,
       liveStatus: { fresh: true, map: 'prontera' }, farmTarget: { targetMap: 'pay_fild04' },
       actions: { startFarm: true }, actionBlockers: {} };
-    return { pendingRelocations, start: body => api.queueCanaryAutomation(account, controller, body) };
+    return { written, start: body => api.queueCanaryAutomation(account, controller, body) };
   };
   const commandId = randomUUID(), body = { action: 'start', commandId };
   const first = processFor('a'), second = processFor('b');
@@ -330,8 +329,8 @@ test('M6: the same automation start reaching two processes queues one teleport a
   assert.deepEqual([...rows.keys()], [commandId], 'one durable teleport row, no second id from the other process');
   assert.deepEqual(wakes, [commandId], 'Native is woken once');
   const derived = teleportStepCommandId(commandId, 'farm-activation');
-  assert.equal(first.pendingRelocations.get(7).activation.commandId, derived);
-  assert.equal(second.pendingRelocations.get(7).activation.commandId, derived, 'the later farm start has the same key in both processes');
+  assert.equal(first.written.at(-1).activation.commandId, derived);
+  assert.equal(second.written.at(-1).activation.commandId, derived, 'the later farm start has the same key in both processes');
   assert.doesNotMatch(JSON.stringify([...rows.values()]), /random/);
 });
 

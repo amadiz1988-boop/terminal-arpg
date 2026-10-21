@@ -9594,8 +9594,8 @@ async function act(action) {
   $('#start').disabled = $('#stop').disabled = true;
   const commandId = crypto.randomUUID(), commandScope = appCommandScope(Number(characterId));
   const current = () => commandScope.isCurrent() && isCurrent();
-  const waiting = waitAppCommandAcrossPages(() => StateDelta.settleAutomationCommand({commandId, charId: Number(characterId)}, {isCurrent: current, query: $,
-    applyController: controller => applyAutomationController(controller, scope), sync: () => syncAutomationControls(lastState)}),
+  const waiting = waitAppCommandAcrossPages(late => StateDelta.settleAutomationCommand({commandId, charId: Number(characterId)}, {isCurrent: current, query: $,
+    applyController: controller => applyAutomationController(controller, scope), sync: () => syncAutomationControls(lastState), resumed: late}),
     commandId, Number(characterId), {...commandScope, isCurrent: current});
   void api('/api/automation', {
     method: 'POST', command: true, signal: commandScope.signal, isCurrent: current,

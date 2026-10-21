@@ -157,7 +157,6 @@ import {
   buildW1CommandPayload,
   createControllerStatus,
   createLiveStatusView,
-  withDashboardSupplyPhase,
   createUnavailableControllerStatus,
   resolveFarmTarget,
   stoppableAgentModes,
@@ -204,7 +203,7 @@ import { worldMapTeleportCost, worldMapTeleportDecision } from './persistent-age
 import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId,
   teleportStepCommandId } from './persistent-agent/teleport-request-dedupe.mjs';
 import { farmMapSupplyPreflight, farmSwitchReachedTarget,
-  mayRetryFarmSwitch, paidFarmSwitchResumeDecision } from './persistent-agent/farm-map-supply-preflight.mjs';
+  mayRetryFarmSwitch } from './persistent-agent/farm-map-supply-preflight.mjs';
 import { nativeSupplyPolicy } from './persistent-agent/native-supply-policy.mjs';
 import { supplyWeightCommandEnabled, migratePotionWeights, validatePotionWeights, carriedBasisPoints, supplyWeightDisplay } from './dashboard/supply-weight-policy.mjs';
 import { SUPPLY_TOWN_SERVICES, SUPPLY_TOWN_STORAGE } from './persistent-agent/supply-town-services.mjs';
@@ -601,13 +600,6 @@ function serverAgentWarpGraph() {
       () => new Map(),
     );
   return serverAgentWarpGraphPromise;
-}
-let standardFarmGraphPromise = null;
-function canonicalStandardFarmGraph() {
-  if (!standardFarmGraphPromise)
-    standardFarmGraphPromise = loadCanonicalStandardFarmGraph(rAthenaRuntimeRoot)
-      .catch((error) => { standardFarmGraphPromise = null; throw error; });
-  return standardFarmGraphPromise;
 }
 
 worldMapTownFlagMaps = new Set([
@@ -2128,11 +2120,9 @@ async function readPersistentAgentLiveStatusRow(charId) {
 
 // The live view of one row already read. W2 fix23 (review22 M-1): the manual teleport takes its position from the row whose revision it
 // compared with the state row, not from the earlier parallel read in readCharacterControllerStatus.
-function liveStatusViewOf(charId, row) {
-  const view = createLiveStatusView(row, {
-    maxAgeMs: LIVE_STATUS_MAX_AGE_MS,
-  });
-  return withDashboardSupplyPhase(view, pendingRelocations.get(Number(charId))?.stage);
+// W1 hotfix v2: the supply phase is Native's (PHASE push); the Web adds none from its own relocation memory.
+function liveStatusViewOf(_charId, row) {
+  return createLiveStatusView(row, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS });
 }
 async function readPersistentAgentLiveStatusView(charId) {
   return liveStatusViewOf(charId, await readPersistentAgentLiveStatusRow(charId));
@@ -2763,12 +2753,6 @@ async function readCharacterControllerStatus(
         startId: nativeFarm.startId, stopId: nativeFarm.stopId,
       } : null,
     });
-    if (status.controller === SERVER_AGENT_OWNER && status.ownershipState === SERVER_AGENT_OWNER &&
-        status.canary && status.agentEnabled && status.liveStatus?.fresh && status.liveStatus.resident === true &&
-        pendingRelocations.has(charId)) {
-      status.actions.stopFarm = true;
-      delete status.actionBlockers.stopFarm;
-    }
     return status;
   } catch (error) {
     return createUnavailableControllerStatus(
@@ -2793,12 +2777,9 @@ async function queueCanaryAutomation(account, controller, body) {
       // proves nothing is farming and no start is in flight does the answer carry settled:'noop' (the stop changed nothing; NOT
       // admission:'refused', the marker is already written). Anything unsure (read failed, odd mode, a CONFIRMED start the read
       // does not show, an error anywhere) carries nothing: 結果未定, as before. No decision from the possibly stale route read.
-      const hadPending = pendingRelocations.has(charId) || relocationRequests.has(charId) || deferredFarmResume.has(charId);
       // W2 fix20: the start (if any) that had not settled when this stop came in. Memory only, taken before the fence.
       const startAtEntry = farmOperations.startSnapshot(charId);
       return farmOperations.cancel(charId, async () => {
-        pendingRelocations.delete(charId);
-        deferredFarmResume.delete(charId);
         const persisted = await readPersistedRelocation(account.accountId);
         await writeJsonAtomic(persistedRelocationPath(account.accountId), {
           cancelled: true, characterId: charId, createdAt: Date.now(),
@@ -2820,7 +2801,7 @@ async function queueCanaryAutomation(account, controller, body) {
         }
         const current = await readCharacterControllerStatus(account, charId,
           { includeFarmTarget: true });
-        if ((hadPending || persisted?.targetMap) && current.available && current.controller === SERVER_AGENT_OWNER &&
+        if (persisted?.targetMap && current.available && current.controller === SERVER_AGENT_OWNER &&
             current.agentMode === 'PERSISTENT_IDLE')
           return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED',
             ownership: await getOwnershipStatus(account, charId), controller: current };
@@ -2928,19 +2909,6 @@ function commandStatusIsLive(command) {
   return ['QUEUED', 'ACCEPTED', 'CONFIRMED'].includes(command?.status);
 }
 
-// W4 server-side relocation coordinator.
-//
-// The rAthena Persistent Agent deliberately forces CONTRACT navigation to resume
-// PERSISTENT_IDLE: a navigation started while farming is a pause/resume of the
-// SAME farm map (its resume fields are overwritten server-side), and one started
-// while idle ends idle. A Web farm-map CHANGE therefore cannot be a single
-// `start_navigation`. The server orchestrates only existing lifecycle commands:
-//
-//   STOP_FARM -> START_NAVIGATION(server-resolved route) -> (arrival) -> START_FARM(new target)
-//
-// The browser still sends only `mapId`. The Dashboard never walks the character,
-// never invents waypoints and never overrides ownership/revision CAS.
-const pendingRelocations = new Map();
 const farmOperations = createFarmOperationLifecycle();
 const persistedRelocationFileName = 'relocation-pending.json';
 
@@ -3099,71 +3067,6 @@ async function clearPersistedRelocation(account) {
   await unlink(persistedRelocationPath(account.accountId)).catch(() => {});
 }
 
-const persistedRelocationRecoveryRunning = new Set();
-async function tryResumePaidFarmSwitch(account, intent, ownership, live) {
-  if (!nativeSupplyPolicyCommandEnabled) return null;
-  if (ownership?.owner !== SERVER_AGENT_OWNER ||
-      ownership.ownershipState !== SERVER_AGENT_OWNER ||
-      ownership.agentEnabled !== true)
-    return null;
-  const receipt = ownership?.targetRules?._pendingFarmSwitch;
-  const original = receipt?.commandId
-    ? await readOwnershipCommand(account, Number(account.characterId),
-      receipt.commandId).catch(() => null) : null;
-  const decision = paidFarmSwitchResumeDecision({ intent, pending: receipt,
-    command: original, live, revision: Number(ownership?.revision) });
-  if (!decision.allowed) return null;
-  // Persist the one-shot attempt before dispatch. A Web restart cannot replay
-  // a paid arrival and Native independently checks the durable receipt.
-  await writePersistedRelocation(account, intent.targetMap, 'world-map-farm', {
-    parentFarmMap: intent.parentFarmMap,
-    blockedReason: 'SUPPLY_PAID_ARRIVAL_RESUME_PENDING',
-    retryAfter: Date.now() + 300_000,
-    attemptRevision: Number(ownership.revision),
-    attempts: intent.attempts,
-    paidResumeAttempted: true,
-  });
-  const command = await queueOwnershipCommand(account, Number(account.characterId),
-    { action: 'resume_paid_farm_switch', expectedRevision: Number(ownership.revision) },
-    { targetMap: intent.targetMap });
-  pendingRelocations.set(Number(account.characterId), {
-    accountId: Number(account.accountId), charId: Number(account.characterId),
-    targetMap: intent.targetMap, parentFarmMap: intent.parentFarmMap,
-    stage: 'WAIT_PAID_FARM_RESUME', commandId: command.commandId,
-    commandRevision: Number(ownership.revision), attempts: 0, busy: false,
-    deadline: Date.now() + 60_000,
-  });
-  return command;
-}
-// The coordinator deadline is route-aware (relocation-policy.mjs). A flat budget
-// would abandon a multi-map Web relocation before the native navigation runtime
-// (120000 ms per route step) can legitimately arrive, so arrival would never
-// dispatch start_farm.
-
-function relocationAccount(pending) {
-  return { accountId: pending.accountId, characterId: pending.charId };
-}
-
-// R2 AUTO_FARM deferred-restore resume. Native (AUTO_FARM_RESTORE_DEFERRED)
-// keeps the authoritative target_map / target_rules and loads PERSISTENT_IDLE
-// when a restart happens off the farm map. This server-side loop returns the
-// character with the SAME canonical relocation coordinator
-// (queueServerAgentRelocation) and resumes the ORIGINAL farm intent. It never
-// rewrites the target, never farms the current map, and never plans its own
-// route. Native alone grants _farmRestore DEFERRED after an off-target restart.
-// Safety standby and legacy idle keep their selected map without auto-resuming.
-const deferredFarmResume = new Map(); // charId -> { revision, targetMap, retryAt, attempts }
-const deferredFarmResumeRunning = new Set();
-
-// W4 server-side adapter: turn a Web world-map selection into a SERVER_AGENT
-// relocation. The browser sends only `mapId`; the server validates that the map
-// is a real farmable map and resolves STANDARD_FARM through the canonical
-// weighted route model over current rAthena portal evidence,
-// then hands the orchestration to reconcileRelocations() above. The player never
-// selects a monster; no mobId is resolved, generated or persisted. No route
-// waypoint, portal sequence or raw command ever comes from the browser.
-const relocationRequests = new Set();
-
 async function farmSelectionActivation(account, targetMap, recovering, requestId = null) {
   const prior = recovering ? await readPersistedRelocation(account.accountId) : null;
   if (prior?.targetMap === targetMap && prior.activation) return prior.activation;
@@ -3303,11 +3206,11 @@ function claimManualRefusal(error, hadPrevious = false, prepared = false) {
   }
   return error;
 }
-// What the fence would cancel: a pending/deferred trip, a durable trip intent (a stop's bare cancelled marker is not a trip), a
+// What the fence would cancel: a durable trip intent (a stop's bare cancelled marker is not a trip), a
 // start still accepted or being admitted (a start that already ended is not). Memory plus the marker the caller already read: no extra IO.
 // 'alive': something in this process the fence cancels for good. 'durable': only a record on disk (nothing in memory follows it).
 function manualTravelPrevious(charId, durable) {
-  if (pendingRelocations.has(charId) || deferredFarmResume.has(charId) || farmOperations.pendingStart(charId) || farmOperations.busy(charId))
+  if (farmOperations.pendingStart(charId) || farmOperations.busy(charId))
     return 'alive';
   return durable?.characterId === charId && !(durable.cancelled && !durable.manualIntent) ? 'durable' : null;
 }
@@ -3349,21 +3252,41 @@ async function manualTravelReadRefusal(account, charId, mapId, kind) {
   const availability = await playerWorldMapAvailability(account);
   return worldMapSelectionRefusal((kind === 'town' ? availability.towns : availability.maps).find((entry) => entry.map === mapId));
 }
+// W1 hotfix v2 (DECISIONS 2026-10-21「W1 熱修 v2 步驟 0」, option 1): the page-open World Tree return must not break a trip in progress.
+// As in the original server (busy is the server's refusal with a message, clif_msg MSI_BUSY), Native decides: the teleport carries
+// preserveTrip and Native refuses it with WORLD_MAP_BUSY while a supply journey, a farm arrival or a teleport is pending. The Web neither
+// fences, stops nor writes a marker for it; the result reaches the page through the command push (its command id is the request id).
+function queuePageOpenHubReturn(account, mapId, rawRequestId, controller) {
+  const requestId = teleportRequestId(rawRequestId, () => new HttpError(422, 'invalid_request_id'));
+  if (!requestId) return queuePreservedHubReturn(account, mapId, requestId, controller);
+  // Never join a manual admission's in-flight Native wait, even if the caller reuses its request id.
+  return teleportRequests.run(`page-open:${Number(account.accountId)}:${Number(account.characterId)}:${requestId}`,
+    () => queuePreservedHubReturn(account, mapId, requestId, controller),
+    { findDurable: async () => {
+      const command = await teleportStepCommand(account, Number(account.characterId), requestId, 'teleport');
+      return command ? { reason: 'WORLD_MAP_TELEPORT_DUPLICATE', targetMap: String(mapId ?? '').trim(), command } : null;
+    } });
+}
+async function queuePreservedHubReturn(account, mapId, requestId, controller) {
+  mapId = String(mapId ?? '').trim();
+  const row = playerWorldMapProjection.townRows.get(mapId);
+  if (mapId !== 'g8l_hub' || row?.kind !== 'town' || !row.townTeleportAvailable)
+    throw new HttpError(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 0, '', 'refused');
+  if (controller.liveStatus?.fresh && controller.liveStatus.map === mapId)
+    return { reason: 'ALREADY_ON_TARGET_MAP', message: '已經在該地圖', targetMap: mapId };
+  const command = await queueOwnershipCommand(account, Number(account.characterId),
+    { action: 'world_map_teleport', expectedRevision: Number(controller.revision), commandId: teleportStepCommandId(requestId, 'teleport') },
+    { targetMap: mapId, kind: 'town', anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0, preserveTrip: true });
+  return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId, command };
+}
 // Explicit Browser intent cancels the old generation before waiting for Native.
 // Keep a cancelled marker on timeout: background recovery must not revive it.
-async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport) {
+// The two retired optional argument slots retain PR276's pinned legacy call ABI until P-ASYNC-5.
+// They carry no admission logic; page-open returns never enter this Native-waiting manual chain.
+async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, expectedRevision, preservePendingTeleport, refusePending) {
   assertHandlerNativeWaitAllowed("queueManualRainbowIntentOnce");
   const charId = Number(account.characterId);
-  const refusePending = (durable = null) => {
-    // After preparation, the count includes this request; another admission belongs to manual travel.
-    if (preservePendingTeleport && (durable || pendingRelocations.has(charId) || relocationRequests.has(charId) ||
-        (manualRainbowAdmissions.get(charId) ?? 0) > 1))
-      throw new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused'); // before the fence: nothing of this press exists yet
-  };
   // Claim synchronously before any await or cancellation. Independent tabs share this character admission.
-  refusePending();
-  if (preservePendingTeleport && manualRainbowAdmissions.has(charId))
-    throw new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused');
   manualRainbowAdmissions.set(charId, (manualRainbowAdmissions.get(charId) ?? 0) + 1);
   try {
     return await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueManualRainbowIntentOnce::call:queueManualRainbowIntentPrepared", "(account,mapId,kind,requestId,expectedRevision,refusePending,) @try", "queueManualRainbowIntentPrepared", () => queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport));
@@ -3373,7 +3296,7 @@ async function queueManualRainbowIntentOnce(account, mapId, kind, requestId, exp
     else manualRainbowAdmissions.delete(charId);
   }
 }
-async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision, refusePending, preservePendingTeleport) {
+async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId, expectedRevision) {
   assertHandlerNativeWaitAllowed("queueManualRainbowIntentPrepared");
   const charId = Number(account.characterId);
   mapId = String(mapId ?? '').trim();
@@ -3389,15 +3312,6 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
   const durable = await readPersistedRelocation(account.accountId);
   const { intent: manualIntent, replay } = manualTravelIntent(requestId
     ? durable : null, { charId, targetMap: mapId, kind, requestId }, randomUUID);
-  // Recovery may not yet have rebuilt pendingRelocations. Protect unknown/in-flight intents,
-  // but a cancelled intent whose stop definitively failed no longer owns pending travel.
-  let pendingDurable = !replay && (!durable?.characterId || durable.characterId === charId) &&
-    (!durable?.cancelled || durable.manualIntent) ? durable : null;
-  if (preservePendingTeleport && pendingDurable?.cancelled && pendingDurable.manualIntent?.requestId) {
-    const stop = await teleportStepCommand(account, charId, pendingDurable.manualIntent.requestId, 'stop');
-    if (['REJECTED', 'FAILED', 'CANCELLED'].includes(stop?.status)) pendingDurable = null;
-  }
-  refusePending(pendingDurable);
   // A resend of a press whose cancel already ran has nothing left to protect; any other press is checked first.
   if (!replay) {
     const refusal = await manualTravelReadRefusal(account, charId, mapId, kind);
@@ -3479,13 +3393,10 @@ async function queueManualRainbowIntentPrepared(account, mapId, kind, requestId,
     return replay ? farmOperations.run(charId, prepare, { allowStopped: true })
       : farmOperations.cancel(charId, prepare);
   };
-  refusePending();
   // Decided here, right before the fence cancels: the reads above can take a while and another tab may have started something.
   const previous = replay ? null : manualTravelPrevious(charId, durable);
   const hadPrevious = previous === 'alive';
   const fresh = await fence(async () => {
-    pendingRelocations.delete(charId);
-    deferredFarmResume.delete(charId);
     if (!replay) await writeJsonAtomic(persistedRelocationPath(account.accountId), {
       cancelled: true, characterId: charId, createdAt: Date.now(), manualIntent });
     const activationId = farmOperations.activation(charId);
@@ -3631,30 +3542,13 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   const mapId = String(requestedMapId ?? '').trim();
   if (!/^[a-z0-9_]{1,31}$/.test(mapId) || !['farm', 'town'].includes(kind))
     throw new HttpError(400, 'WORLD_MAP_DESTINATION_UNAVAILABLE');
-  await releaseSettledTownPending(account, charId);
-  const previous = pendingRelocations.get(charId);
-  let replacementActivation = null;
-  if (!recovering && previous?.kind === 'farm' && kind === 'farm' &&
-      previous.targetMap !== mapId && previous.stage === 'WAIT_WORLD_MAP_ARRIVAL' &&
-      controller.agentMode === 'PERSISTENT_IDLE' && controller.liveStatus?.fresh) {
-    const row = playerWorldMapProjection.farmRows.get(mapId);
-    const selection = (await playerWorldMapAvailability(account)).maps
-      .find((entry) => entry.map === mapId);
-    if (row?.farmSelectionAvailable && selection?.buttonState === 'AVAILABLE' &&
-        (!nativeSupplyPolicyCommandEnabled ||
-          (await readFarmMapSupplyPreflight(account, controller)).allowed)) {
-      replacementActivation = await farmSelectionActivation(account, mapId, false, requestId);
-      farmOperations.replaceCurrent();
-      pendingRelocations.delete(charId);
-      await clearPersistedRelocation(account);
-    }
-  }
   // W2 fix15 (整合預演 r3 §3): every refusal below is decided from reads and memory before the first write of this function
-  // (writePersistedRelocation, the grind target, the command row). Only a replaced pending farm switch wrote earlier.
-  const refusal = replacementActivation ? '' : 'refused';
-  if (pendingRelocations.has(charId) || relocationRequests.has(charId))
-    throw new HttpError(409, 'farm_relocation_in_progress', 0, '', refusal);
-  relocationRequests.add(charId);
+  // (writePersistedRelocation, the grind target, the command row).
+  // W1 hotfix v2 (DECISIONS 2026-10-21「拿掉網頁的『傳送中』守門，交給 Native」): no Web "a teleport is in progress" guard and no in-memory
+  // record of the trip. A press while Native is still teleporting / switching / on a supply journey goes to Native, which refuses it
+  // (WORLD_MAP_TELEPORT_STORAGE_NOT_ADMITTED, STALE_REVISION, SUPPLY_IN_PROGRESS, its standby reason...) and the refusal reaches the page
+  // through the command push, like the original server's busy message. Per character, farmOperations still runs one press at a time.
+  const refusal = 'refused';
   let policyWritten = false; // W2 fix23 (review22 m-2): ensureIdleFarmSupplyPolicy sent a Native configuration command
   try {
     const row = kind === 'town'
@@ -3678,7 +3572,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
         source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now(),
       };
-      const activation = replacementActivation ?? await farmSelectionActivation(account, mapId, recovering, requestId);
+      const activation = await farmSelectionActivation(account, mapId, recovering, requestId);
       if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm', { activation });
       let command;
       try {
@@ -3693,13 +3587,6 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
           await clearPersistedRelocation(account);
         throw error;
       }
-      pendingRelocations.set(charId, {
-        accountId: Number(account.accountId), charId, targetMap: mapId,
-        activation,
-        stage: 'WAIT_FARM', commandId: command.commandId,
-        attempts: 0, busy: false,
-        deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
-      });
       return { reason: 'WORLD_MAP_FARM_START_QUEUED', targetMap: mapId,
         cost: 0, cooldownSeconds: 0, command };
     }
@@ -3730,13 +3617,6 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
           { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
             kind: 'farm', supplyPolicy, ...services,
             ...(farmRules ? { farmRules } : {}) });
-        pendingRelocations.set(charId, {
-          accountId: Number(account.accountId), charId, targetMap: mapId,
-          parentFarmMap: controller.targetMap ?? null,
-          stage: 'WAIT_PREPARED_FARM', commandId: command.commandId,
-          commandRevision: Number(controller.revision),
-          attempts: 0, busy: false, deadline: Date.now() + 300_000,
-        });
         return { reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,
           command, supplyReason: preflight.supplyReason };
       }
@@ -3746,15 +3626,9 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       .find((candidate) => candidate.map === mapId);
     const unavailable = worldMapSelectionRefusal(selection, refusal);
     if (unavailable) throw unavailable;
-    const grindTarget = kind === 'farm' ? {
-      mapId, name: row.name ?? mapId,
-      levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
-      source: FARM_MAP_SOURCE.PLAYER_OVERRIDE,
-      updatedAt: Date.now(),
-    } : null;
     const intentKind = `world-map-${kind}`;
     const activation = kind === 'farm'
-      ? replacementActivation ?? await farmSelectionActivation(account, mapId, recovering, requestId) : null;
+      ? await farmSelectionActivation(account, mapId, recovering, requestId) : null;
     if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation, requestId });
     let command;
     try {
@@ -3773,293 +3647,14 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       if (!recovering) await clearPersistedRelocation(account);
       throw error;
     }
-    pendingRelocations.set(charId, {
-      accountId: Number(account.accountId), charId, targetMap: mapId,
-      kind, landing: row.landing, grindTarget, activation, commandId: command.commandId, requestId,
-      stage: mode === 'AUTO_FARM' ? 'WAIT_WORLD_MAP_IDLE' : 'WAIT_WORLD_MAP_ARRIVAL',
-      attempts: 0, busy: false, deadline: Date.now() + 60_000,
-    });
     return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId,
       cost: selection.cost, cooldownSeconds: selection.cooldownSeconds, command };
   } catch (error) {
     if (policyWritten && error && typeof error === 'object') error.manualTravelWrote = true;
     throw error;
-  } finally {
-    relocationRequests.delete(charId);
   }
 }
 
-// G8L-211 W-RELOC: a town / World Tree teleport pending ends with its command, but nothing else clears it any more
-// (reconcileRelocations is gone). The player's next press reads that one command once (no loop, no timer): a
-// terminal command releases the pending and its durable intent; anything else, or an unreadable row, keeps the guard.
-async function releaseSettledTownPending(account, charId) {
-  const pending = pendingRelocations.get(charId);
-  if (!pending || pending.kind !== 'town' || pending.stage !== 'WAIT_WORLD_MAP_ARRIVAL' || !pending.commandId) return;
-  const command = await getOwnershipCommand(account, charId, pending.commandId).catch(() => null);
-  if (!['CONFIRMED', 'REJECTED', 'FAILED', 'CANCELLED'].includes(command?.status)) return;
-  if (pendingRelocations.get(charId) !== pending) return;
-  pendingRelocations.delete(charId);
-  const durable = await readPersistedRelocation(account.accountId);
-  if (durable?.kind === 'world-map-town' && durable.characterId === charId && durable.targetMap === pending.targetMap)
-    await clearPersistedRelocation(account);
-}
-
-async function queueServerAgentRelocation(account, controller, requestedMapId) {
-  const charId = Number(account.characterId);
-  // W-RELOC: one settle read here; the has/add admission check below stays synchronous after it.
-  if (!relocationRequests.has(charId)) await releaseSettledTownPending(account, charId);
-  // Serialize admission before the first async read or intent write.
-  if (pendingRelocations.has(charId) || relocationRequests.has(charId))
-    throw new HttpError(409, 'farm_relocation_in_progress');
-  relocationRequests.add(charId);
-  try {
-    return await queueServerAgentRelocationPrepared(account, controller, requestedMapId);
-  } finally {
-    relocationRequests.delete(charId);
-  }
-}
-
-async function queueServerAgentRelocationPrepared(account, controller, requestedMapId) {
-  const charId = Number(account.characterId);
-  const mapId = String(requestedMapId ?? '').trim();
-  if (!/^[a-z0-9_]{1,31}$/.test(mapId))
-    throw new HttpError(400, 'farm_target_unresolved');
-  const eligibility = farmMapEligibility(mapId);
-  if (!eligibility.map) throw new HttpError(409, 'farm_target_unresolved');
-  // All maps stay visible; the release registry independently gates commands.
-  if (!eligibility.farmable)
-    throw new HttpError(409, 'farm_map_not_farmable');
-  if (!eligibility.farmSelectionAvailable)
-    throw new HttpError(409, 'farm_map_not_released');
-  const map = eligibility.map;
-
-  // The authoritative current position comes from the PA live-status read model.
-  const live = controller.liveStatus ?? null;
-  const currentMap = live?.fresh && live.map ? String(live.map) : null;
-  if (!currentMap) throw new HttpError(409, 'agent_position_unavailable');
-
-  const readModel = await readServerAgentReadModel(charId);
-  const inventory = {};
-  for (const row of readModel?.inventory ?? []) {
-    const itemId = String(row.itemId);
-    inventory[itemId] = Number(inventory[itemId] ?? 0) + Number(row.amount ?? 0);
-  }
-  const savePoint = await readCharacterSavePoint(account.accountId);
-  // STANDARD_FARM has one route authority: the accepted weighted model and
-  // PA step adapter. Other service-routing domains keep their existing seam.
-  let plan;
-  if (eligibility.availability?.routeClass === 'STANDARD') {
-    let bundle;
-    try { bundle = await canonicalStandardFarmGraph(); }
-    catch (error) {
-      console.warn(`WEB_STANDARD_FARM_GRAPH_UNAVAILABLE char=${charId}: ${error?.message ?? error}`);
-      throw new HttpError(409, RELOCATION_REASON.FARM_ROUTE_UNAVAILABLE);
-    }
-    plan = planCanonicalStandardFarmMapChange(bundle, currentMap, mapId);
-    const route = plan.steps.find((step) => step.kind === 'DIRECT_TO_TARGET')?.route ?? null;
-    const routeDigest = route
-      ? createHash('sha256').update(JSON.stringify(route)).digest('hex').toUpperCase()
-      : null;
-    plan.routeDigest = routeDigest;
-    console.info('WEB_STANDARD_FARM_WEIGHTED_ROUTE ' + JSON.stringify({
-      charId, fromMap: currentMap, targetMap: mapId,
-      engine: plan.routeEngine, sourceDigest: plan.sourceDigest ?? null,
-      cost: plan.routeCost ?? null, edgeSources: plan.edgeSources,
-      route, routeDigest,
-      reason: plan.reason,
-    }));
-  } else {
-    plan = planFarmMapChange(
-      await serverAgentWarpGraph(), currentMap, mapId,
-      { inventory, savePoint, mapSummary: map },
-    );
-  }
-  const grindTarget = {
-    mapId,
-    name: map.name ?? mapId,
-    levelRange: map.levelRange ?? null,
-    source: FARM_MAP_SOURCE.PLAYER_OVERRIDE,
-    updatedAt: Date.now(),
-  };
-  // P5 write safety: starting AUTO_FARM must not rewrite grind-target.json.
-  // The file is written only when the resolved target actually differs from the
-  // persisted one (a genuine user change or first selection), never merely
-  // because start/target resolution ran. A blocked selection never persists:
-  // an unreachable map must not overwrite the last good farm target.
-  const persistedGrindTarget = await readGrindTarget(account);
-  const targetChanged =
-    !persistedGrindTarget
-    || String(persistedGrindTarget.mapId ?? '') !== mapId
-    || persistedGrindTarget.source !== FARM_MAP_SOURCE.PLAYER_OVERRIDE;
-  const grindTargetPath = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
-  const priorTargetBytes = targetChanged
-    ? await readFile(grindTargetPath, 'utf8').catch((error) => {
-        if (error?.code === 'ENOENT') return null;
-        throw error;
-      })
-    : null;
-  const persistGrindTarget = async () => {
-    if (!targetChanged) return;
-    await writeJsonAtomic(grindTargetPath, grindTarget);
-    observationConfigCache.delete(`grind:${Number(account.accountId)}`);
-  };
-  const dispatchWithIntent = async (action, persistRelocation) => {
-    try {
-      await persistGrindTarget();
-      if (persistRelocation) await writePersistedRelocation(account, mapId);
-      return action ? await action() : null;
-    } catch (error) {
-      if (persistRelocation) await clearPersistedRelocation(account);
-      if (targetChanged) {
-        if (priorTargetBytes === null) {
-          await unlink(grindTargetPath).catch((unlinkError) => {
-            if (unlinkError?.code !== 'ENOENT') throw unlinkError;
-          });
-        } else {
-          const rollbackPath = `${grindTargetPath}.rollback-${randomUUID()}`;
-          try {
-            await writeFile(rollbackPath, priorTargetBytes, 'utf8');
-            await rename(rollbackPath, grindTargetPath);
-          } catch (rollbackError) {
-            await unlink(rollbackPath).catch(() => {});
-            throw rollbackError;
-          }
-        }
-        observationConfigCache.delete(`grind:${Number(account.accountId)}`);
-      }
-      throw error;
-    }
-  };
-
-  if (plan.mode === 'UNREACHABLE') {
-    console.warn(`WEB_RELOCATION_UNREACHABLE char=${charId} map=${mapId} reason=${plan.reason}`);
-    throw new HttpError(409, RELOCATION_REASON.FARM_ROUTE_UNAVAILABLE);
-  }
-  if (plan.mode === 'ALREADY_AT_DESTINATION') {
-    pendingRelocations.delete(charId);
-    await clearPersistedRelocation(account);
-    // The current map can equal the newly selected target while an old farm
-    // session is still active. Native start_farm accepts only PERSISTENT_IDLE;
-    // reuse the existing stop/idle/start coordinator without a navigation leg.
-    if (controller.agentMode !== 'PERSISTENT_IDLE') {
-      const command = await dispatchWithIntent(
-        () => queueOwnershipCommand(account, charId, {
-          action: 'stop_farm', expectedRevision: Number(controller.revision),
-        }),
-        true,
-      );
-      pendingRelocations.set(charId, {
-        accountId: Number(account.accountId), charId, targetMap: mapId,
-        stage: 'WAIT_START_FARM', attempts: 0, busy: false,
-        deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
-      });
-      return {
-        policy: plan.policy,
-        route: null,
-        reason: plan.reason,
-        targetMap: mapId,
-        command,
-        grindTarget,
-      };
-    }
-    const command = await dispatchWithIntent(
-      () => queueOwnershipCommand(
-        account,
-        charId,
-        { action: 'start_farm', expectedRevision: Number(controller.revision) },
-        {
-          targetMap: mapId,
-          lootEnabled: true,
-          survivalEnabled: true,
-          deathRecoveryEnabled: true,
-        },
-      ),
-      true,
-    );
-    // A queued command is not an authoritative farm transition. Keep the
-    // durable intent and let the same coordinator confirm AUTO_FARM.
-    pendingRelocations.set(charId, {
-      accountId: Number(account.accountId), charId, targetMap: mapId,
-      stage: 'WAIT_FARM', commandId: command.commandId,
-      attempts: 0, busy: false,
-      deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(1),
-    });
-    return {
-      policy: plan.policy,
-      route: null,
-      reason: plan.reason,
-      targetMap: mapId,
-      command,
-      grindTarget,
-    };
-  }
-
-  const directStep = plan.steps.find((step) => step.kind === 'DIRECT_TO_TARGET');
-  const isSimpleDirect = plan.mode === 'DIRECT' && directStep &&
-    plan.steps.length === 2;
-  if (isSimpleDirect) {
-    const farmActive = Boolean(controller.agentMode) && controller.agentMode !== 'PERSISTENT_IDLE';
-    const command = await dispatchWithIntent(farmActive
-      ? () => queueOwnershipCommand(account, charId, {
-          action: 'stop_farm', expectedRevision: Number(controller.revision),
-        })
-      : null, true);
-    pendingRelocations.set(charId, {
-      accountId: Number(account.accountId), charId, targetMap: mapId,
-      route: directStep.route, stage: 'WAIT_IDLE', attempts: 0,
-      busy: false,
-      routeEngine: plan.routeEngine ?? null,
-      sourceDigest: plan.sourceDigest ?? null,
-      routeDigest: plan.routeDigest ?? null,
-      deadline: Date.now() + coordinatorDeadlineMsForRouteSteps(directStep.route.length),
-    });
-    return { policy: plan.policy, route: directStep.route, targetMap: mapId, command,
-      grindTarget, routeEngine: plan.routeEngine ?? null, routeCost: plan.routeCost ?? null,
-      sourceDigest: plan.sourceDigest ?? null };
-  }
-
-  const farmActive =
-    Boolean(controller.agentMode) && controller.agentMode !== 'PERSISTENT_IDLE';
-  const command = await dispatchWithIntent(farmActive
-    ? () => queueOwnershipCommand(account, charId, {
-        action: 'stop_farm', expectedRevision: Number(controller.revision),
-      })
-    : null, true);
-  pendingRelocations.set(charId, {
-    accountId: Number(account.accountId),
-    charId,
-    targetMap: mapId,
-    route: null,
-    stage: 'RELOCATION',
-    relocationPlan: plan,
-    kafraContext: kafraContextForPlan(plan),
-    relocationProgress: createRelocationProgress(),
-    commandIndexByStage: {},
-    commandPending: false,
-    commandRevision: null,
-    attempts: 0,
-    busy: false,
-    // Use the ALREADY RESOLVED route length; never re-plan a second route.
-    deadline:
-      Date.now() +
-      coordinatorDeadlineMsForRouteSteps(
-        Math.max(1, plan.steps.reduce((count, step) =>
-          count + (Array.isArray(step.route) ? step.route.length : 1), 0)),
-      ),
-  });
-  return {
-    policy: plan.policy,
-    route: directStep?.route ?? null,
-    mode: plan.mode,
-    routeCost: plan.routeCost,
-    routeEngine: plan.routeEngine ?? null,
-    sourceDigest: plan.sourceDigest ?? null,
-    edgeTypes: plan.edgeTypes,
-    targetMap: mapId,
-    command,
-    grindTarget,
-  };
-}
 // ---------------------------------------------------------------------------
 
 
@@ -5205,7 +4800,7 @@ const PLAYER_REFUSAL_CODES = new Set([
   'KAFRA_INTENT_INVALID', 'JOB_CHANGE_INTENT_INVALID', 'SERVICE_ENTRY_INTENT_INVALID', 'KAFRA_SCHEMA_UNAVAILABLE', 'KAFRA_READBACK_STALE',
   'MERCHANT_CATALOG_UNAVAILABLE', 'MERCHANT_SCHEMA_UNAVAILABLE', 'MERCHANT_CATALOG_INVALID', 'HUB_SAVE_REQUIRED',
   'SERVER_AGENT_IDLE_REQUIRED', 'SAVED_TOWN_REQUIRES_PRESENCE', 'character_required', 'agent_position_unavailable',
-  'farm_target_unresolved', 'farm_map_not_farmable', 'farm_map_not_released', 'farm_relocation_in_progress', 'ownership_conflict',
+  'farm_target_unresolved', 'farm_map_not_farmable', 'farm_map_not_released', 'ownership_conflict',
   'agent_not_owner', 'invalid_transition',
   // W2 fix22 (review21 M-1, M-3)
   'WORLD_MAP_STATUS_SYNCING', 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE',
@@ -5347,7 +4942,6 @@ function publicErrorMessage(error) {
     'HP_POTION_',
     'SELF_RECOVERY_SKILL',
     'SUPPLY_',
-    'farm_relocation_in_progress',
     '登入嘗試過多',
     '新帳號建立過於頻繁',
     '帳號服務忙碌',
@@ -7709,8 +7303,7 @@ async function queueItemAction(account, input) {
     if (Number(item.itemId) === 602 && !farmOperations.owns(charId)) {
       const controller = await readCharacterControllerStatus(account, charId, { includeFarmTarget: false });
       const persisted = await readPersistedRelocation(account.accountId);
-      if (controller.agentMode !== 'PERSISTENT_IDLE' || pendingRelocations.has(charId) ||
-          relocationRequests.has(charId) || persisted?.targetMap) {
+      if (controller.agentMode !== 'PERSISTENT_IDLE' || persisted?.targetMap) {
         const result = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueItemAction::call:queueCanaryAutomation", "(account,controller,{action:'stop'}) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')", "queueCanaryAutomation", () => queueCanaryAutomation(account, controller, { action: 'stop' }));
         if (result.command) {
           const stopped = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueItemAction::call:waitForResetCommand", "(account,charId,result.command.commandId) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)>if(controller.agentMode!==')>if(result.command)", "waitForResetCommand", () => waitForResetCommand(account, charId, result.command.commandId));
@@ -10009,10 +9602,7 @@ async function runAdminFixtureNavigation(charId, input) {
     throw new HttpError(409, 'agent_position_unavailable');
 
   const latestNavigation = await readLatestNoviceCommand(id, 'start_navigation');
-  if (
-    pendingRelocations.has(id) ||
-    navigationCommandIsPending(latestNavigation?.status)
-  )
+  if (navigationCommandIsPending(latestNavigation?.status))
     throw new HttpError(409, 'navigation_already_pending');
 
   const plan = live.map === parsed.targetMap
@@ -10406,7 +9996,7 @@ const handleAdminRescueRequest = withLegacyHandlerNativeWaitPermit("ops/ro-stack
     accountId: account.accountId, characterId: account.characterId, ...body }),
   queueCommand: queueOwnershipCommand, readCommand: readOwnershipCommand,
   selectMap: queueManualRainbowIntent, supplyEnabled: () => nativeSupplyPolicyCommandEnabled,
-  farm: { operations: farmOperations, pending: pendingRelocations, deferred: deferredFarmResume,
+  farm: { operations: farmOperations,
     waitCommand: waitForResetCommand,
     writeMarker: (account, value) => writeJsonAtomic(persistedRelocationPath(account.accountId), value) },
 }));
@@ -12284,9 +11874,12 @@ async function handleDashboardRequest(request, response) {
         Number(account.characterId), { includeFarmTarget: false });
       if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
         return json(response, 409, { error: 'SERVER_AGENT_REQUIRED', admission: 'refused' });
+      // Page-open return is admission only; Native decides whether preserveTrip is busy and pushes the result.
+      if (body.preservePendingTeleport === true)
+        return json(response, 202, await queuePageOpenHubReturn(account, body.mapId, body.commandId ?? body.requestId, controller));
       return json(response, 202,
         await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/world-map-teleport]::call:queueManualRainbowIntent", "(account,body.mapId,'town',{requestId:body.commandId??body.re) @if(url.pathname==='/api/wor)", "queueManualRainbowIntent", () => queueManualRainbowIntent(account, body.mapId, 'town', {
-          requestId: body.commandId ?? body.requestId, preservePendingTeleport: body.preservePendingTeleport === true,
+          requestId: body.commandId ?? body.requestId, preservePendingTeleport: false,
         })));
     }
     if (url.pathname === '/api/saved-town' && request.method === 'POST') {

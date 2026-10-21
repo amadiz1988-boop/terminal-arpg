@@ -109,7 +109,7 @@
       "status": "READY",
       "path": "scripts/test-g274-standby-supply.mjs",
       "layers": ["API", "COMMAND_DISPATCH", "RECONCILE"],
-      "covers": ["Native M1 full-trip supply projection including HUB_TRAVEL and idle-parent Rainbow Bridge supply", "Dashboard supply-wait overlay for Hub idle supply", "Butterfly Wing confirmed stop before exact-identity use", "Idle hunt policy export wait and actual arrival/start coordinator"],
+      "covers": ["Native M1 full-trip supply projection including HUB_TRAVEL and idle-parent Rainbow Bridge supply", "Native-only Hub idle supply projection without a Dashboard overlay", "Butterfly Wing confirmed stop before exact-identity use", "Idle hunt single live-push policy continuation with Native-owned arrival and same-map start"],
       "command": "node scripts/test-g274-standby-supply.mjs --json",
       "test": "node --test scripts/test-g274-standby-supply.mjs",
       "limits": "Offline production functions with transport doubles and a synthetic clock. No SQL, Native execution, Browser, real timing or Production acceptance.",

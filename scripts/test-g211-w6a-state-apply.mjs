@@ -289,7 +289,8 @@ const NATIVE_CASES = [
   ['rev', {rev: 5}, ['automation']],
   ['supply', {supply: {stage: 'storageAuto', item: 501, amount: 10}}, ['afk', 'supplyStage', 'automation']],
   ['cycles', {cycles: {supply: 1}}, ['afk']],
-  ['arv farm standby reason (W1 fix3 m-B: a hint, drawn by the automation cell)', {arv: {cmd: null, src: 'FARM', st: 'STANDBY', rc: 'STORAGE_FULL', at: 1000}}, ['automation']],
+  ['current standby reason (W1 hotfix part2: Native state, not arv history)', {standbyReason: 'STORAGE_FULL'}, ['automation']],
+  ['arv is history, not current standby state', {arv: {cmd: null, src: 'FARM', st: 'STANDBY', rc: 'STORAGE_FULL', at: 1000}}, []],
   ['inv amount', {inv: {gen: 2, d: [slot(0, 501, 299)]}}, ['inv:0']],
   ['inv worn ammo amount (skill tree reads it)', {inv: {gen: 2, d: [slot(5, 1750, 199, {eq: 32768})]}}, ['inv:5', 'skills']],
   ['inv unequip weapon (skill tree reads worn weapons)', {inv: {gen: 2, d: [slot(2, 1201, 1)]}}, ['inv:2', 'skills']],
@@ -495,7 +496,7 @@ function wireProtocolFields() {
   return names;
 }
 // DESIGN v2.1 §1.5: persistent_agent_notify_glue.inc:54-193 (g211-n3aq) plus the designed near/notice/sk.
-const designNativeFields = ['phase', 'mode', 'owner', 'own', 'rstate', 'rev', 'arv', 'resident', 'hp', 'sp', 'zeny', 'exp', 'lv',
+const designNativeFields = ['phase', 'mode', 'owner', 'own', 'rstate', 'rev', 'arv', 'standbyReason', 'resident', 'hp', 'sp', 'zeny', 'exp', 'lv',
   'nxt', 'name', 'job', 'skp', 'farm', 'kills', 'grind', 'cstream', 'inv', 'weight', 'slots', 'supply', 'map', 'x', 'y', 'dead',
   'respawning', 'cycles', 'stats', 'equip', 'buffs', 'near', 'notice', 'sk'];
 
