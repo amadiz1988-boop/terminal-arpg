@@ -11,11 +11,6 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-// The old source has no undo helper: still exercise its real writes, never fail on a missing import.
-const { createWorldMapFarmTargets } = await import('../ops/ro-stack/dashboard/world-map-farm-target.mjs').catch(error => {
-  if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-  return {};
-});
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
@@ -65,9 +60,6 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
   const oldTarget = { mapId: 'prt_fild06', source: 'PLAYER_OVERRIDE', updatedAt: 1 };
   writeFileSync(targetPath, JSON.stringify(oldTarget));
   const readTarget = () => JSON.parse(readFileSync(targetPath, 'utf8'));
-  const worldMapFarmTargets = createWorldMapFarmTargets?.({ root, directory: id => join(root, String(id)),
-    write: async (path, value) => { writeFileSync(path, JSON.stringify(value)); grindWrites.push({ value, queuedBefore: commands.map(row => row.action) }); },
-    invalidate: () => {}, register: () => true, unregister: () => {} });
   const farmOperations = createFarmOperationLifecycle();
   const cancel = farmOperations.cancel;
   farmOperations.cancel = (...args) => { cancels.push(args[0]); return cancel(...args); };
@@ -79,7 +71,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     isSupplyTravelBlocked, isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT,
     pushReadModel: { snapshot: () => ({ runtimePhase: phase }) },
     HttpError, W1_ACTION, buildW1CommandPayload, createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, teleportStepCommandId,
-    worldMapFarmTargets, randomUUID, farmOperations, Date, Number, String, JSON, Promise, Set, Map, Object, Array,
+    randomUUID, farmOperations, Date, Number, String, JSON, Promise, Set, Map, Object, Array,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', LIVE_STATUS_MAX_AGE_MS: 15000, nativeSupplyPolicyCommandEnabled: supply,
     stoppableAgentModes: new Set(['AUTO_FARM']),
     farmMapEligibility: m => ({ map: { map: m }, farmable: true, farmSelectionAvailable: true }),
@@ -91,8 +83,11 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     nativeSupplyServicePlan: async () => ({}), loadNativeSupplyPolicy: async () => ({ enabled: true }),
     buildCanonicalFarmRules: async (_a, rules) => rules,
     mapRoutingIndex: { maps: {} }, FARM_MAP_SOURCE: { PLAYER_OVERRIDE: 'PLAYER_OVERRIDE' },
-    readGrindTarget: async () => null, coordinatorDeadlineMsForRouteSteps: () => 1000,
-    join: (...parts) => parts.join('/'), instancesRoot: '', instanceId: String, observationConfigCache: new Map(),
+    coordinatorDeadlineMsForRouteSteps: () => 1000,
+    readFile: async () => readFileSync(targetPath, 'utf8'),
+    unlink: async () => rmSync(targetPath),
+    join: (...parts) => parts.join('/'), instancesRoot: root, instanceId: String,
+    observationConfigCache: new Map([[`grind:${account.accountId}`, { at: Date.now(), value: oldTarget }]]),
     persistedRelocationPath: () => 'marker',
     readPersistedRelocation: async () => marker,
     writePersistedRelocation: async (_a, targetMap, kind, extra = {}) => { marker = { characterId: CHAR, targetMap, kind, ...extra }; },
@@ -117,7 +112,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     },
     queueOwnershipCommand: async (_a, _c, command, payload = null) => {
       admissions.push(command);
-      await context.onInsert?.(readTarget());
+      await context.onInsert?.(readTarget(), await context.readGrindTarget(account));
       const commandId = command.commandId ?? randomUUID();
       if (!rows.has(commandId)) {
         const row = { ...command, charId: CHAR, commandId, payload: payload && JSON.parse(JSON.stringify(payload)), status: 'QUEUED' };
@@ -136,6 +131,8 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     json: (_, statusCode, body) => ({ statusCode, body }),
   };
   const code = [
+    topLevel('async function readGrindTarget('),
+    'globalThis.readGrindTarget = readGrindTarget;',
     topLevel('function refuseWhileSupplying('),
     topLevel('async function farmSelectionActivation('),
     between('const teleportRequests = createTeleportRequestDedupe();', '\nasync function queuePlayerWorldMapTeleport('),
@@ -149,7 +146,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
   ].join('\n');
   const api = runInNewContext(code, context);
   return {
-    context, commands, admissions, rows, cancels, grindWrites, readTarget, oldTarget, worldMapFarmTargets, marker: () => marker, setMarker: value => { marker = value; },
+    context, commands, admissions, rows, cancels, grindWrites, readTarget, oldTarget, marker: () => marker, setMarker: value => { marker = value; },
     manualAdmissions: () => api.manualAdmissions(CHAR),
     reject: (id, reasonCode) => Object.assign(rows.get(id), { status: 'REJECTED', reasonCode }),
     hunt: commandId => api.queueCanaryAutomation(account, controller(), { action: 'start', commandId }),
@@ -196,7 +193,7 @@ for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM', 'NAVIGATING']) {
 }
 
 // 選掛機圖傳送（帶 farmRules）：玩家的掛機目標同步成該圖，與 Native 到站開掛的 farmRules.targetMap 一致。
-// W3-HF3：先提交目標再 INSERT，Native 快速結果的第一次讀取不得看見舊值；拒絕還原另測。
+// W3-HF3：先提交目標再 INSERT；依 DECISIONS「M2 補充裁定」，只在同請求入列失敗時還原，Native 拒絕保留選擇。
 for (const entry of ['rainbow-idle', 'rainbow-farming', 'supply-branch']) {
   test(`W3-HF2 ${entry}：選圖後掛機目標同步成該圖，真 resolveFarmTarget 不再被舊 PLAYER_OVERRIDE 壓住`, async () => {
     const mode = entry === 'rainbow-farming' ? 'AUTO_FARM' : 'PERSISTENT_IDLE';
@@ -218,31 +215,45 @@ for (const entry of ['rainbow-idle', 'rainbow-farming', 'supply-branch']) {
   });
 }
 
-test('W3-HF3 狩獵既有目標不改政策；選圖入列被拒還原舊目標', async () => {
+test('W3-HF3 狩獵既有目標不改政策', async () => {
   const hunt = world();
   await hunt.hunt(randomUUID());
   assert.equal(hunt.commands.at(-1).action, 'world_map_teleport');
   assert.equal(hunt.grindWrites.length, 0, '預設政策目標不被改成 PLAYER_OVERRIDE');
-  const refused = world();
-  refused.context.queueOwnershipCommand = async () => { throw new HttpError(409, 'WORLD_MAP_TELEPORT_COOLDOWN', 0, '', 'refused'); };
-  const result = await outcome(refused.context.queueManualRainbowIntent(account, FARM, 'farm', randomUUID()));
-  assert.ok(result.error, '入列失敗');
-  assert.deepEqual(refused.readTarget(), refused.oldTarget, '先寫再入列；被拒必須還原原值');
 });
 
 for (const supply of [false, true]) {
-  test(`W3-HF3 M2 supply=${supply}：快速 Native 第一次 state 讀到新目標；拒絕還原，未定不回退`, async () => {
+  test(`W3-HF3 M2 supply=${supply}：入列失敗同步還原舊目標與快取`, async () => {
+    const w = world({ supply, preflight: supply ? { allowed: false, reason: 'SUPPLY_REQUIRED' } : { allowed: true },
+      controllerStatus: now => nativeController({ ...now, farmTarget: null }) });
+    const refusal = new HttpError(409, 'WORLD_MAP_TELEPORT_COOLDOWN', 0, '', 'refused');
+    w.context.queueOwnershipCommand = async () => {
+      assert.equal(w.readTarget().mapId, FARM, '失敗也必須曾先提交目標');
+      assert.equal((await w.context.readGrindTarget(account)).mapId, FARM, 'INSERT 前消費端快取已失效');
+      throw refusal;
+    };
+    const result = await outcome(w.context.queueManualRainbowIntent(account, FARM, 'farm', randomUUID()));
+    assert.equal(result.error, refusal, '保留原拒絕');
+    assert.deepEqual(w.readTarget(), w.oldTarget, 'HTTP 失敗返回前同步還原原值');
+    assert.equal((await w.context.readGrindTarget(account)).mapId, w.oldTarget.mapId, '還原時也清新目標快取');
+    assert.equal(w.commands.length, 0);
+  });
+
+  // DECISIONS「M2 補充裁定」：保留原拒絕案例，但拒絕傳送不撤銷玩家選圖；不再要求 Native 結果入口。
+  test(`W3-HF3 M2 supply=${supply}：快速 Native 第一次 state 讀到新目標；Native 拒絕與未定均保留選擇`, async () => {
     const w = world({ supply, preflight: supply ? { allowed: false, reason: 'SUPPLY_REQUIRED' } : { allowed: true },
       controllerStatus: now => nativeController({ ...now, farmTarget: null }) });
     const firstReads = [];
-    w.context.onInsert = value => firstReads.push(value.mapId);
+    w.context.onInsert = (value, projected) => firstReads.push([value.mapId, projected.mapId]);
     await w.context.queueManualRainbowIntent(account, FARM, 'farm', randomUUID());
-    assert.deepEqual(firstReads, [FARM], '不是入列返回後才寫；只允許第一次 state 投射');
+    assert.deepEqual(firstReads, [[FARM, FARM]], '入列前檔案及真 readGrindTarget 首次投射均為新圖，不能命中舊 cache');
     const row = w.commands.at(-1);
-    await w.worldMapFarmTargets.settle({ ...row, status: 'ACCEPTED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' });
-    assert.equal(w.readTarget().mapId, FARM, 'UNCERTAIN 不是拒絕');
-    await w.worldMapFarmTargets.settle({ ...row, status: 'REJECTED', reasonCode: 'invalid_transition' });
-    assert.deepEqual(w.readTarget(), w.oldTarget, 'Native 明確拒絕還原舊 PLAYER_OVERRIDE');
+    Object.assign(row, { status: 'ACCEPTED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN' });
+    assert.equal(w.readTarget().mapId, FARM, 'UNCERTAIN 不撤銷玩家選擇');
+    w.reject(row.commandId, 'invalid_transition');
+    assert.equal(w.readTarget().mapId, FARM, '補充裁定：Native 明確拒絕仍保留新 PLAYER_OVERRIDE');
+    assert.equal((await w.context.readGrindTarget(account)).mapId, FARM);
+    assert.equal(w.grindWrites.length, 1, '結果不觸發額外落檔或回退');
   });
 }
 
