@@ -130,7 +130,7 @@ test('按鈕鎖：送出即鎖，串流重畫不提早解；收到該 commandId 
   assert.equal(h.query('#start').disabled, false, '該指令的結果到了就解');
 });
 
-for (const [status, code] of [[409, 'farm_map_not_released'], [422, 'invalid_request_id']]) {
+for (const [status, code] of [[409, 'farm_map_not_released'], [422, 'invalid_request_id'], [409, 'FARM_START_REQUIRES_STOP']]) {
   test(`按鈕鎖：HTTP ${status} 明確拒絕，立即走單一白話表並結案`, async () => {
     const h = page();
     h.standby();
@@ -139,6 +139,7 @@ for (const [status, code] of [[409, 'farm_map_not_released'], [422, 'invalid_req
     await press.done;
     assert.equal(h.query('#start').disabled, false);
     assert.equal(h.notice(), text(code), '精確比對既有單一原因表，不只檢查等待文字消失');
+    if (code === 'FARM_START_REQUIRES_STOP') assert.equal(h.notice(), '掛機中，請先停止再換掛機圖');
     assert.equal(h.c.itemCommandObservers.size, 0, '確定拒絕不留下等待者');
     h.stream();
     assert.equal(h.notice(), text(code), '後續推送不清掉拒絕');

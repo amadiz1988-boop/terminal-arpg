@@ -175,7 +175,7 @@ for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM', 'NAVIGATING']) {
 }
 
 // 選掛機圖傳送（帶 farmRules）：玩家的掛機目標同步成該圖，與 Native 到站開掛的 farmRules.targetMap 一致。
-// 寫的是既有的 grind-target（同圖分支本來就寫），不是第二份真相；寫在指令入列之後，入列前被拒＝0 副作用。
+// W3-HF3：先提交目標再 INSERT，Native 快速結果的第一次讀取不得看見舊值；拒絕還原另測。
 for (const entry of ['rainbow-idle', 'rainbow-farming', 'supply-branch']) {
   test(`W3-HF2 ${entry}：選圖後掛機目標同步成該圖，真 resolveFarmTarget 不再被舊 PLAYER_OVERRIDE 壓住`, async () => {
     const mode = entry === 'rainbow-farming' ? 'AUTO_FARM' : 'PERSISTENT_IDLE';
@@ -189,7 +189,7 @@ for (const entry of ['rainbow-idle', 'rainbow-farming', 'supply-branch']) {
     assert.equal(w.commands.at(-1).action, queued);
     assert.equal(w.grindWrites.length, 1, '選圖寫一次掛機目標');
     const written = w.grindWrites[0];
-    assert.deepEqual(written.queuedBefore.slice(-1), [queued], '指令入列之後才寫');
+    assert.equal(written.queuedBefore.includes(queued), false, 'Native 可以在 INSERT 當下完成：之前就必須寫好新目標');
     assert.equal(written.value.mapId, FARM);
     assert.equal(written.value.source, 'PLAYER_OVERRIDE');
     const target = resolveFarmTarget({ stateRow: { agentMode: 'PERSISTENT_IDLE', targetMap: 'prt_fild06' }, grindTarget: written.value });
@@ -207,6 +207,19 @@ test('W3-HF2 狩獵自己的跨圖傳送（目標已是該圖）不改掛機目�
   const result = await outcome(refused.context.queueManualRainbowIntent(account, FARM, 'farm', randomUUID()));
   assert.ok(result.error, '入列失敗');
   assert.equal(refused.grindWrites.length, 0, '沒入列就不同步目標');
+});
+
+test('W3-HF3 M1 舊 PLAYER_OVERRIDE A、實際在 B 掛機：開始拒絕，不得送 stop 或改 UUID', async () => {
+  const status = nativeController({ mode: 'AUTO_FARM', map: 'prt_fild06' });
+  const w = world({ mode: 'AUTO_FARM', map: 'prt_fild06', controllerStatus: status });
+  const id = randomUUID();
+  const result = await outcome(w.hunt(id));
+  assert.equal(result.error?.message, 'FARM_START_REQUIRES_STOP');
+  assert.equal(result.error?.admission, 'refused', '既有頁面用本次 UUID 合成 REJECTED 終態');
+  assert.equal(w.commands.length, 0, 'B 繼續掛機；不改寫成停止、不派生 UUID');
+  assert.equal(status.agentMode, 'AUTO_FARM');
+  assert.equal(status.liveStatus.map, 'prt_fild06');
+  assert.equal(w.grindWrites.length, 0);
 });
 
 // M1 → I-74（DECISIONS 2026-10-21「W3 熱修的停止取消到站開掛交給 N-HUNT-a」）：正式 Native b7ef86d5 的 stop_farm 取消不了
