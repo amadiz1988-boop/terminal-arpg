@@ -150,6 +150,48 @@ test('old world-map availability failure cannot close a newer opening', async ()
   read.reject(Error('old map')); await work.catch(() => {});
   assert.equal(closed, 0);
 });
+test('ranking prerequisite cannot start a read after its account leaves', async () => {
+  const showcase = deferred(); let reads = 0;
+  const f = fixture({rankingState: {}, URLSearchParams, loadCharacterShowcase: () => showcase.promise,
+    api: async () => {reads++; return {ranking: {entries: [], generatedAt: 1}};}, renderRanking() {}});
+  f.node('#rankingJob').value = '1';
+  f.run(section('async function loadRanking()', '\nfunction setupRankings'));
+  const work = f.run('loadRanking()'); f.run('beginClassicAuthIntent()');
+  f.node('#rankingStatus').textContent = 'new account'; showcase.resolve(); await work;
+  assert.equal(reads, 0); assert.equal(f.node('#rankingStatus').textContent, 'new account');
+});
+for (const failure of [false, true]) test(`map detail late ${failure ? 'failure' : 'success'} does not adopt after its account leaves`, async () => {
+  const detail = deferred(); let renders = 0, minimaps = 0;
+  const f = fixture({mapInfoRequestId: 0, mapInfoData: {maps: {A: {detail: '/A', name: 'A'}}},
+    mapInfoCache: new Map(), mapInfoLoadingId: '', mapNames: {}, minimapLive: {map: 'A'}, minimapCombatObserved: false,
+    currentMapInfoId: () => 'A', readClassicAsset: () => detail.promise, renderMapInfo() {renders++;}, updateMinimapTargets() {minimaps++;}});
+  f.run(section('async function loadMapInfo(', '\nfunction levelRangeText'));
+  const work = f.run("loadMapInfo('A')"); f.run('beginClassicAuthIntent()');
+  f.node('#mapInfoSource').textContent = 'new account';
+  if (failure) detail.reject(Error('old map')); else detail.resolve({id: 'A'});
+  await assert.doesNotReject(work, 'stale failure must not escape to an unscoped UI catch');
+  assert.equal(renders, 0); assert.equal(minimaps, 0); assert.equal(f.node('#mapInfoSource').textContent, 'new account');
+  if (!failure) assert.ok(f.c.mapInfoCache.has('A'), 'static cache may still complete');
+});
+test('availability cannot reuse a previous account projection or its pending read', async () => {
+  const reads = [], data = n => ({maps: [], towns: [], worldMap: {regions: [], maps: {}}, player: {zeny: n}});
+  const f = fixture({farmMapAvailabilityData: null, farmMapAvailabilityPromise: null, farmMapAvailabilityLoadedAt: 0,
+    api: () => {const d = deferred(); reads.push(d); return d.promise;}});
+  f.run(section(app.includes('let farmMapAvailabilityScope') ? 'let farmMapAvailabilityScope' : 'async function loadFarmMapAvailability()', '\nfunction farmMapAvailabilityFor'));
+  const first = f.run('loadFarmMapAvailability()'); reads[0].resolve(data(1)); await first;
+  f.run('beginClassicAuthIntent()'); const second = f.run('loadFarmMapAvailability()');
+  assert.equal(reads.length, 2); f.run('beginClassicAuthIntent()'); const third = f.run('loadFarmMapAvailability()');
+  assert.equal(reads.length, 3); reads[2].resolve(data(3)); await third; reads[1].resolve(data(2)); await second;
+  assert.equal(f.c.farmMapAvailabilityData.player.zeny, 3);
+});
+test('reset non-delivery closes the exact pending command and uses player text', () => {
+  const f = fixture({characterResetPendingCommandId: 'reset-id', characterResetPending: 'stat', renderCharacterResetState() {},
+    StateDelta: {COMMAND_OUTCOME_TEXT: {ABANDONED: '沒有送達，請再試一次'}}});
+  f.run(section('function settleResetCommand(', '\nasync function submitCharacterReset'));
+  f.run("settleResetCommand({commandId: 'reset-id', status: 'ABANDONED', reasonCode: 'COMMAND_NOT_DELIVERED'})");
+  assert.equal(f.c.characterResetPendingCommandId, null); assert.equal(f.c.characterResetPending, null);
+  assert.equal(f.node('#statNotice').textContent, '沒有送達，請再試一次');
+});
 test('hair cache can complete after closing creation without repainting another auth view', async () => {
   const asset = deferred(); let renders = 0;
   const f = fixture({hairColorIndexLoad: null, hairColorIndex: null, hairColorRoot: '/hair',
