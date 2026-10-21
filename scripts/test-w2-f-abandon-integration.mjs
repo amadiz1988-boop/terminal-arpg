@@ -187,6 +187,15 @@ test('I-54 lost control reply never resends abandon on subsequent real reconnect
   replay.closed(); c.CommandTracking.cancelAll();
 });
 
+test('I-54 exhausted eligibility outlives transport cleanup but not an ownership-scope cancellation', async () => {
+  const {c} = browser(), transport = new AbortController();
+  await assert.rejects(c.CommandTracking.post(async () => {throw Error('lost');},
+    {commandId: id, charId: 7, signal: transport.signal, isCurrent: () => !transport.signal.aborted, ...fastTimers}), {acceptanceExhausted: true});
+  transport.abort(); // Real service callers release their one-shot HTTP scope in finally.
+  assert.equal(c.CommandTracking.takeAbandon(id, 7), true);
+  c.CommandTracking.cancelAll();
+});
+
 test('I-54 complete HTTP errors never create an abandon eligibility', async () => {
   const {c} = browser(); let attempts = 0;
   await assert.rejects(c.CommandTracking.post(async () => {attempts++; throw Object.assign(Error('HTTP'), {status: 503});},
