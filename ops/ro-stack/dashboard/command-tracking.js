@@ -17,6 +17,23 @@
     return {signal: controller.signal, abort};
   }
   function cancelAll() { for (const abort of [...scopes]) abort(); }
+  // Presentation assets only: one deadline includes fetch, body and decode, even if they ignore abort.
+  function boundedAsset(work, {signal = null} = {}) {
+    return new Promise((resolve, reject) => {
+      const controller = new AbortController(); let done = false, timer;
+      const finish = (error, value) => {
+        if (done) return;
+        done = true; clearTimeout(timer); signal?.removeEventListener('abort', cancel);
+        if (error) {controller.abort(); reject(error);} else resolve(value);
+      };
+      const cancel = () => finish(Object.assign(Error('素材載入已取消'), {name: 'AbortError'}));
+      if (signal?.aborted) {cancel(); return;}
+      signal?.addEventListener('abort', cancel, {once: true});
+      timer = setTimeout(() => finish(Object.assign(Error('素材載入逾時'), {name: 'TimeoutError'})), 12000);
+      Promise.resolve().then(() => {controller.signal.throwIfAborted(); return work(controller.signal);})
+        .then(value => finish(null, value), error => finish(error));
+    });
+  }
   // A deadline changes feedback, not the result. The second wait has no timer and the same cancellation signal.
   async function pastDeadline(waitOnce, {timeoutMs, onDeadline = () => {}, isCurrent = () => true, signal = null} = {}) {
     const active = scope(signal), current = () => !active.signal.aborted && isCurrent();
@@ -83,5 +100,5 @@
   }
   root.addEventListener?.('pagehide', cancelAll);
   root.addEventListener?.('g211-command-scope-end', cancelAll);
-  root.CommandTracking = {pastDeadline, scope, cancelAll, post, commandAdmissionRefused, bodyAdmissionRefused};
+  root.CommandTracking = {pastDeadline, scope, cancelAll, post, boundedAsset, commandAdmissionRefused, bodyAdmissionRefused};
 })(globalThis);

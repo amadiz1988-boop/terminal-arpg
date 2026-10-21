@@ -13,8 +13,20 @@ const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').ma
 const buffers=new Map();
 function loadBuffer(context,url){
   if(!url)return Promise.resolve(null);
-  if(!buffers.has(url))buffers.set(url,fetch(url).then(r=>{if(!r.ok)throw Error(url);return r.arrayBuffer();}).catch(error=>{buffers.delete(url);throw error;}));
-  return buffers.get(url).then(bytes=>context.decodeAudioData(bytes.slice(0))).catch(()=>null);
+  let bytesPromise;
+  return globalThis.CommandTracking.boundedAsset(async signal=>{
+    if(!buffers.has(url)){
+      const work=(async()=>{
+        const response=await fetch(url,{signal});signal.throwIfAborted();
+        if(!response.ok)throw Error(url);
+        const bytes=await response.arrayBuffer();signal.throwIfAborted();return bytes;
+      })();
+      buffers.set(url,work);
+    }
+    bytesPromise=buffers.get(url);
+    const bytes=await bytesPromise;signal.throwIfAborted();
+    const buffer=await context.decodeAudioData(bytes.slice(0));signal.throwIfAborted();return buffer;
+  }).catch(()=>{if(buffers.get(url)===bytesPromise)buffers.delete(url);return null;});
 }
 
 // The sound toggle speaks the media element vocabulary (muted, volumechange)

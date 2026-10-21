@@ -633,6 +633,8 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/job-change-session.mjs","key":"/api/job_change/readback","flow":"F088"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/job-change-session.mjs","key":"/api/ro/agents/:param/ownership/commands","flow":"F089"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/job-change-session.mjs","key":"/api/ro/agents/:param/ownership/commands/:param","flow":"F089"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/command-tracking.js","key":"timeout::timer = setTimeout(() => finish(Object.assign(Error('素材載入逾時'), {name: 'TimeoutError'})), 12000);","flow":"F131"},
+  {"kind":"server-timer","file":"ops/ro-stack/dashboard/command-tracking.js","key":"timer = setTimeout(() => finish(Object.assign(Error('素材載入逾時'), {name: 'TimeoutError'})), 12000);","flow":"F131"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/kafra-film.mjs","key":"fetch(url","flow":"F131"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/kafra-surface.mjs","key":"fetch('/kafra-themes-manifest.json'","flow":"F131"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/kafra-ui.mjs","key":"/api/kafra","flow":"F082"},
