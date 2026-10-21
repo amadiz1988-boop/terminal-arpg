@@ -47,18 +47,12 @@ export class KafraController {
       const stale = this.staleSnapshot;
       if (stale) {
         const sameCharacter = snapshot.accountId === stale.accountId && snapshot.charId === stale.charId;
-        const domain = stale.reason === 'STALE_INVENTORY_GENERATION' ? 'inventoryGeneration'
-          : stale.reason === 'STALE_STORAGE_GENERATION' ? 'storageGeneration' : null;
-        const rejected = stale.rejectedGeneration;
-        // Display watermarks advance independently of the original rejected intent.
+        // A successful authoritative check can confirm unchanged versions; failed checks keep the latest display.
         if (!sameCharacter) this.staleSnapshot = null;
         else if (snapshot.consistent && snapshot.revision >= stale.revision && snapshot.inventoryGeneration >= stale.inventoryGeneration &&
             snapshot.storageGeneration >= stale.storageGeneration) {
-          const advanced = domain ? snapshot[domain] > rejected[domain]
-            : snapshot.inventoryGeneration > rejected.inventoryGeneration || snapshot.storageGeneration > rejected.storageGeneration ||
-              snapshot.revision > rejected.revision;
-          if (snapshot.available && advanced) this.staleSnapshot = null;
-          else this.staleSnapshot = snapshot = {...snapshot, available: false, reason: stale.reason, rejectedGeneration: rejected};
+          if (snapshot.available) this.staleSnapshot = null;
+          else this.staleSnapshot = snapshot = {...snapshot, available: false, reason: stale.reason};
         } else snapshot = stale;
       }
       this.snapshot = snapshot;
@@ -86,11 +80,8 @@ export class KafraController {
   clear() { this.storage.removeItem(key(this.pending.charId)); this.pending = null; }
   reject(reason, detail = reason) {
     if (['KAFRA_SELECTION_STALE', 'STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'].includes(reason) && this.snapshot?.consistent) {
-      // Reopening may already have a newer display snapshot than the rejected intent.
-      this.snapshot = {...this.snapshot, available: false, reason};
-      this.staleSnapshot = {...this.snapshot, rejectedGeneration: {
-        inventoryGeneration: this.pending.inventoryGeneration, storageGeneration: this.pending.storageGeneration,
-        revision: this.pending.expectedRevision}};
+      // Keep these rows read-only until an authoritative manual check confirms availability.
+      this.staleSnapshot = this.snapshot = {...this.snapshot, available: false, reason};
     }
     this.clear(); this.emit('REJECTED', detail);
   }
