@@ -185,10 +185,10 @@ test('availability cannot reuse a previous account projection or its pending rea
   assert.equal(f.c.farmMapAvailabilityData.player.zeny, 3);
 });
 test('reset non-delivery closes the exact pending command and uses player text', () => {
-  const f = fixture({characterResetPendingCommandId: 'reset-id', characterResetPending: 'stat', renderCharacterResetState() {},
-    StateDelta: {COMMAND_OUTCOME_TEXT: {ABANDONED: '沒有送達，請再試一次'}}});
+  const f = fixture({characterResetCharId: 7, characterResetPendingCommandId: 'reset-id', characterResetPending: 'stat', renderCharacterResetState() {}});
+  f.run(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'));
   f.run(section('function settleResetCommand(', '\nasync function submitCharacterReset'));
-  f.run("settleResetCommand({commandId: 'reset-id', status: 'ABANDONED', reasonCode: 'COMMAND_NOT_DELIVERED'})");
+  f.run("settleResetCommand({commandId: 'reset-id', charId: 7, action: 'abandon', status: 'ABANDONED', reasonCode: 'COMMAND_NOT_DELIVERED'})");
   assert.equal(f.c.characterResetPendingCommandId, null); assert.equal(f.c.characterResetPending, null);
   assert.equal(f.node('#statNotice').textContent, '沒有送達，請再試一次');
 });
