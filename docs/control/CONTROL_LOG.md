@@ -1,3 +1,9 @@
+## 2026-10-21 08:24:06 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #276 @ f14d0ae2d936f5bf68a26d27339811948665494a
+
+R10 批（#276 P-ASYNC-1 守門＋8 列流程登記、#292 G6 回世界樹收尾、#295 P-ASYNC-Q 指令受理 1 句寫入＋018 遷移）。審查 Opus 中＋sol 兩份聯集已處置；原廠對照見 PR。
+
+本機 CI（乾淨 worktree：origin/main 4a0a48e5 + 鎖定 head 合併結果）：綠，1409 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr276-f14d0ae-20261021-082408
+
 ## 2026-10-21 06:08:26 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/ghost-island-rathena PR #95 MERGED → b7ef86d522f6ce19813a9309cee4bd75e04c2e9d
 
 head 2bc181e39d301ce24eb90f27048dd9ed49be9edb（--match-head-commit）。
