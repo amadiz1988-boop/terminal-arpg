@@ -95,8 +95,10 @@ function itemHarness({ itemId = 602, stopStatus = 'CONFIRMED', mode = 'AUTO_FARM
   const lifecycle = createFarmOperationLifecycle();
   let revision = 8;
   const item = { itemId, inventoryIndex: 3, inventoryGeneration: 44 };
+  // G8L-211 P-ASYNC-Q: use_item asks queueOwnershipCommand for the push mirror revision.
   // Real guard API (no HTTP scope here, so legal): the extracted Dashboard source calls it at wait entries.
-  const context = vm.createContext({ HttpError, Number, Set, Map, Date, assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
+  const context = vm.createContext({ HttpError, Number, Set, Map, Date, STATE_REVISION: Symbol('push-mirror.revision'),
+    assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
     isSupplyTravelItemBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT,
     SERVER_AGENT_OWNER: 'SERVER_AGENT', runtimeMode: 'production',
     instanceId: () => 'test', currentCharacterLiveSnapshot: async () => ({

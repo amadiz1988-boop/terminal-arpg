@@ -184,10 +184,12 @@ test('holder injection: a function-valued injection (the wait itself) keeps its 
     extra: RESCUE_HELPER('return deps.other;') }));
   assert.ok(sites.some(site => /handle::pass:handleRescue#0$/.test(site)), sites.join('\n'));
 });
-test('holder injection: the real tree has no row for createCommandResultPush and still has the three function-valued injections', () => {
+// G8L-211 P-ASYNC-Q merge: the stat queue is no longer handed a wait (P-STAT removed), so its injection row is gone and must stay gone.
+test('holder injection: the real tree has no row for createCommandResultPush and still has the two function-valued injections', () => {
   assert.ok(guard);
   const sites = analyze(tree()).sites.map(site => site.site);
   assert.ok(!sites.some(site => /createCommandResultPush/.test(site)), sites.filter(site => /createCommandResultPush/.test(site)).join('\n'));
-  for (const injected of ['createAdminRescueRoute#0', 'createCrSupplyConfigTestRoute#0', 'createServerAgentStatQueue#0'])
+  for (const injected of ['createAdminRescueRoute#0', 'createCrSupplyConfigTestRoute#0'])
     assert.ok(sites.some(site => site.endsWith(`pass:${injected}`)), injected);
+  assert.ok(!sites.some(site => /createServerAgentStatQueue/.test(site)), sites.filter(site => /createServerAgentStatQueue/.test(site)).join('\n'));
 });

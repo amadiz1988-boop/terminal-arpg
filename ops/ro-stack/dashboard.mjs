@@ -41,8 +41,8 @@ import { createDashboardDatabase } from './dashboard-db.mjs';
 import { installUnhandledRejectionLogging, nonOverlappingTask } from './dashboard-background.mjs';
 installUnhandledRejectionLogging();
 import { createCommandWakeNotifier, createCommandResultWakeReceiver } from './persistent-agent/command-wakeup.mjs';
-import { createServerAgentStatQueue, parseStatPointReceipt, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
-import { createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
+import { createServerAgentStatQueue, waitForCommandResult } from './persistent-agent/stat-command-queue.mjs';
+import { buildCommandView, createCommandResultPush, STATIC_RECEIPT_ACTIONS } from './command-result-push.mjs';
 import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agent/await-live-revision.mjs';
 const notifyPersistentAgentCommand = createCommandWakeNotifier(), persistentAgentResultWake = createCommandResultWakeReceiver();
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
@@ -141,6 +141,7 @@ import { createSerializedAccountGate } from './account-admission.mjs';
 import { httpErrorStatus } from './http-error-status.mjs';
 import { buildEdenCourseAQuestJournal } from './persistent-agent/quest-journal-contract.mjs';
 import {
+  createRolloutGate,
   readEdenCourseARollout,
   readPersistentAgentRollout,
   readRolloutTelemetry,
@@ -486,6 +487,9 @@ const stateSseBroker = new StateSseBroker({
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: inventoryItemFacts});
+// G8L-211 P-ASYNC-Q: game commands are routed and admitted from the relay mirror only (no DB fallback); without the relay
+// every item / stat / skill / dialog command is refused, so say so once at start instead of failing silently per request.
+if (!stateSseBroker.relay) console.warn('COMMAND_ADMISSION_RELAY_DISABLED set PERSISTENT_AGENT_EVENT_PORT: game commands are refused without the Native relay mirror');
 // G8L-211 W-SETTLE: wait for this character's next Native live push to reach a confirmed revision
 // (event-driven on the relay mirror, ≤3 s, no DB read, no SUB). Callers then read once.
 function awaitLiveRevision(charId, revision, timeoutMs) {
@@ -1648,6 +1652,8 @@ for (const action of worldTree.actions) { ownershipActions.add(action); rolloutG
 for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.add(action); // G8L-239: social_emotion via submitEmotion.
 // G8L-211 W2-A: Web-side command result push until Native sends command frames (指令結果推送合約 v0.4 §7). A result
 // wake reads only the in-flight ids of a watched character (never on a timer); works for PA_RESULT_V1 and V2.
+// G8L-211 P-ASYNC-Q: one rollout gate for the whole server (policy <= 1 read / 5 s, allowed pairs kept in memory).
+const rolloutGate = createRolloutGate({ sql });
 const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
   // The admission read only needs a hint flag for the length of one SELECT, never a wait: hand over `listen` alone (not the receiver, whose
   // subscribe().wait is a Native wait) behind an exact internal permit, so the runtime tripwire on listen stays armed for everything else.
@@ -2685,6 +2691,13 @@ function pushedControllerStatus(account) {
       supplyItemId: snapshot.supplyItemId, supplyItemAmount: snapshot.supplyItemAmount,
       map: snapshot.map, x: snapshot.playerX, y: snapshot.playerY} : null};
 }
+// Command routing uses only an accepted, current relay mirror. Missing/gapped/down is unavailable, never a DB fallback.
+function commandControllerStatus(account) {
+  const relay = stateSseBroker.relay;
+  const owner = relay?.healthy && relay.mirror(Number(account.characterId))?.f?.owner;
+  return owner ? { available: true, controller: String(owner), source: 'mirror' }
+    : { available: false, controller: null, unavailableReason: 'agent_status_unavailable' };
+}
 const pushApplyMissAt = new Map();
 function recordPushApplyMiss(characterId, event, now = Date.now()) {
   const id = Number(characterId);
@@ -2724,7 +2737,7 @@ async function readCharacterControllerStatus(
     // slowest single query instead of the sum of the waves.
     const [stateRow, rollout, liveStatus, nativeFarm] = await Promise.all([
       readAgentStateRow(charId),
-      readPersistentAgentRollout(sql, account.accountId, charId),
+      rolloutGate.read(account.accountId, charId),
       readPersistentAgentLiveStatusView(charId),
       readNativeFarmStats(charId),
     ]);
@@ -4181,6 +4194,8 @@ async function ownershipCommandReadback(account, charId, command) {
 function buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision) {
   return enqueueCommand(commandWriteGrant(action), { commandId, charId, action, payload, payloadHash, expectedRevision }, { sql: text => text, escapeSql, escapePayload: isKafraAction(action) || isGachaAction(action) || CHAT_ACTIONS.has(action) || EMOTION_ACTIONS.has(action) || Object.hasOwn(AUCTION_ACTIONS, action) });
 }
+// Trusted server callers resolve the audit revision from the accepted push mirror, not from SQL.
+const STATE_REVISION = Symbol('push-mirror.revision');
 async function queueOwnershipCommand(
   account,
   charId,
@@ -4205,7 +4220,7 @@ async function queueOwnershipCommand(
   if (action === 'release_agent' && runtimeMode !== 'isolated-test')
     throw new HttpError(409, 'OPENKORE_HANDOFF_RETIRED');
   if (rolloutGatedActions.has(action)) {
-    const gate = await readPersistentAgentRollout(sql, account.accountId, charId, {
+    const gate = await rolloutGate.read(account.accountId, charId, {
       requireEdenCourseA:
         action === 'start_quest_sequence' &&
         String(body.sequenceId ?? '') === edenCourseASequence.sequenceId,
@@ -4220,7 +4235,12 @@ async function queueOwnershipCommand(
       throw new HttpError(403, gate.reason);
     }
   }
-  const expectedRevision = Number(body.expectedRevision);
+  const stateRevision = body.expectedRevision === STATE_REVISION;
+  const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.relay.mirror(charId) : null;
+  const expectedRevision = stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
+  // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
+  if (stateRevision && (!mirror || mirror.f?.rev == null))
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
     throw new HttpError(422, 'stale_revision', 0, '', 'refused');
   const commandId = String(body.commandId ?? randomUUID()).toLowerCase();
@@ -4533,33 +4553,62 @@ async function queueOwnershipCommand(
     .update(`${action}\0${charId}\0${expectedRevision}\0${payload}`)
     .digest('hex');
   if (isKafraAction(action) || isGachaAction(action)) {
-    const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
-    if (existingHash) {
+    // A copy of a stored command must get its stored result, never be judged against a world it already changed.
+    const storedCopy = async () => {
+      const existingHash = await sql(`SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`);
+      if (!existingHash) return null;
       if (existingHash !== payloadHash) throw new HttpError(409, 'idempotency_conflict');
       return getOwnershipCommandView(account, charId, commandId);
+    };
+    // G8L-211 P-ASYNC-Q (DECISIONS「W2 fix10 首次受理 2 句」: 移出熱路徑): a marked resend (or a trusted server caller outside
+    // an HTTP request intent) looks first. An unmarked request looks only before a refusal: the gacha page retries its
+    // pending body with the same id and no resend mark, and that copy must not be answered "refused". A first acceptance
+    // that passes the checks pays no read.
+    if (!requestIntent || requestIntent.resend) {
+      const stored = await storedCopy();
+      if (stored) return stored;
     }
-    if (isGachaAction(action)) {
-      await admitGachaIntent(account, normalizeGachaIntent(action, body), {
-        readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
-      });
-    } else {
-      try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
-      catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE', 0, '', 'refused'); }
+    try {
+      if (isGachaAction(action)) {
+        await admitGachaIntent(account, normalizeGachaIntent(action, body), {
+          readEntry: (viewer) => readGachaEntry(viewer, gachaLive, {readNative: a => readGachaNativeModel(a, jobChangeReaders)}),
+        });
+      } else {
+        try { validateKafraSelection(await readKafraSnapshot(account), { ...body, commandId, expectedRevision }); }
+        catch { throw new HttpError(409, 'KAFRA_SELECTION_STALE', 0, '', 'refused'); }
+      }
+    } catch (error) {
+      if (requestIntent && !requestIntent.resend) {
+        const stored = await storedCopy();
+        if (stored) return stored;
+      }
+      throw error;
     }
   }
+  // G8L-211 P-ASYNC-Q: the mirror revision is only good for the relay generation it came from. Every await above is
+  // behind us, so check that generation once more; a new epoch is refused before anything is written.
+  if (stateRevision && (!stateSseBroker.relay?.healthy || stateSseBroker.relay.mirror(charId)?.epoch !== mirror.epoch))
+    throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
   farmOperations.assertCurrent();
   if (action === 'start_farm') farmOperations.recordActivation(charId, commandId);
   const wasWatching = commandResultPush.has(charId, commandId); // G8L-211 W2-A: register before INSERT, so a result wake that beats this request is not lost (contract §7.2).
   commandResultPush.register(charId, commandId, action);
   // One write: INSERT IGNORE keyed by commandId, with the affected-row count in the same call (W2 SQL boundary).
-  let inserted;
-  try { inserted = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim() !== '0'; }
+  let affected;
+  try { affected = String(await sql(buildAgentCommandInsertSql(commandId, charId, action, payload, payloadHash, expectedRevision))).trim(); }
   catch (error) { commandResultPush.unregister(charId, commandId); throw error; }
   // Only the request that stored the row wakes Native; the PK makes that decision race-free.
-  if (inserted) {
+  if (affected !== '0') {
     stateSseBroker.expectWake(charId, commandId);
     notifyPersistentAgentCommand();
   }
+  // G8L-211 P-ASYNC-Q (design v3.2 §2.8): ROW_COUNT 1 means this request stored the row just now, so its first view is
+  // known without reading it back (QUEUED, same fields as the W2 view). Native moves it on through the result push,
+  // which only ever moves a command forward. ROW_COUNT 0 (a resend or an id collision) or anything unexpected pays
+  // the one W2 admission read below (DECISIONS「W2 冪等重送的 SQL 邊界」).
+  if (affected === '1')
+    return buildCommandView({ commandId, charId, action, expectedRevision, status: 'QUEUED', reasonCode: null,
+      resultingRevision: null, confirmedAt: null }, '');
   // The single read after the write returns the stored row and checks owner + request hash, so a
   // duplicate (affected rows 0) gets the original result and a foreign or different row is refused.
   let command;
@@ -5792,6 +5841,7 @@ async function bootstrapServerAgentOwnership(account, charId) {
   await sql(
     `INSERT INTO persistent_agent_rollout_allowlist (account_id,char_id,course_key,enabled) VALUES (${aid},${id},'eden_course_a_v1',1) ON DUPLICATE KEY UPDATE enabled=1;`,
   );
+  rolloutGate.allow(aid, id);
   const row = await readAgentStateRow(id);
   const command = await queueOwnershipCommand(account, id, {
     action: 'claim_agent',
@@ -7582,9 +7632,7 @@ async function queueItemAction(account, input) {
         item.inventoryIndex === target.inventoryIndex
       )
         throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused');
-      const charId = Number(account.characterId),
-        stateRow = await readAgentStateRow(charId);
-      if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+      const charId = Number(account.characterId);
       const inventoryGeneration = Number.isSafeInteger(
         Number(input.inventoryGeneration),
       )
@@ -7592,7 +7640,7 @@ async function queueItemAction(account, input) {
         : Number(item.inventoryGeneration ?? 0);
       return await queueOwnershipCommand(account, charId, {
         action: 'card_insert',
-        expectedRevision: Number(stateRow.revision),
+        expectedRevision: STATE_REVISION,
         commandId: input.commandId,
         cardItemId: Number(item.itemId),
         cardInventoryIndex: Number(item.inventoryIndex),
@@ -7674,8 +7722,16 @@ async function queueItemAction(account, input) {
       // is retained and Native still decides whether the item can be used.
       return farmOperations.run(charId, () => withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueItemAction::call:queueItemAction", "(account,input) @if(serverAgent&&action==='u)>if(Number(item.itemId)===60)", "queueItemAction", () => queueItemAction(account, input)), { allowStopped: true });
     }
-    const stateRow = await readAgentStateRow(charId);
-    if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+    // G8L-211 P-ASYNC-Q: a use takes the push mirror revision (no state-row read). The one exception is a use inside this
+    // character's farm fence, i.e. the Butterfly Wing re-entry right after its confirmed Stop: that Stop moved the revision a
+    // moment ago and Native compares the whole revision, so the state row is read as before (P-ASYNC-4 replaces the
+    // whole path with one use_item{stopFarm:true}, N-STOPFIRST-b).
+    let expectedRevision = STATE_REVISION;
+    if (farmOperations.owns(charId)) {
+      const stateRow = await readAgentStateRow(charId);
+      if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+      expectedRevision = Number(stateRow.revision);
+    }
     const inventoryGeneration = Number.isSafeInteger(
       Number(input.inventoryGeneration),
     )
@@ -7683,7 +7739,7 @@ async function queueItemAction(account, input) {
       : Number(item.inventoryGeneration ?? 0);
     return await queueOwnershipCommand(account, charId, {
       action: 'use_item',
-      expectedRevision: Number(stateRow.revision),
+      expectedRevision,
       commandId: input.commandId,
       itemId: Number(item.itemId),
       inventoryIndex: Number(item.inventoryIndex),
@@ -7696,15 +7752,13 @@ async function queueItemAction(account, input) {
     // No OpenKore status export supplies the identity here.
     if (!Number.isInteger(item.inventoryIndex))
       throw new HttpError(503, '背包資料尚未就緒，請稍後再試', 0, 'INVENTORY_INDEX_UNAVAILABLE', 'refused');
-    const charId = Number(account.characterId),
-      stateRow = await readAgentStateRow(charId);
-    if (!stateRow) throw new Error('SERVER_AGENT 狀態不可用');
+    const charId = Number(account.characterId);
     return await queueOwnershipCommand(
       account,
       charId,
       {
         action: action === 'equip' ? 'equip_item' : 'unequip_item',
-        expectedRevision: Number(stateRow.revision),
+        expectedRevision: STATE_REVISION,
         commandId: input.commandId,
       },
       {
@@ -7902,9 +7956,8 @@ async function queueJobChangeAction(account, input) {
   // them through native navigation/dialog primitives. A SERVER_AGENT character
   // is never silently turned into an OpenKore worker, and an unreadable agent
   // status fails closed. OPENKORE-controlled characters keep the legacy path.
-  const controller = await readCharacterControllerStatus(account, charId, {
-    includeFarmTarget: false,
-  });
+  // G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL), like the stat and skill routes.
+  const controller = commandControllerStatus(account);
   if (controller.available && controller.controller === SERVER_AGENT_OWNER)
     return await queueServerAgentJobChange(account, {
       action,
@@ -7947,9 +8000,8 @@ async function queueJobChangeAction(account, input) {
 async function queueServerAgentJobChange(account, { action, job, choice, snapshot, commandId }) {
   const charId = Number(account.characterId);
   const academy = firstJobContent.academy;
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
-  const expectedRevision = Number(stateRow.revision);
+  // G8L-211 P-ASYNC-Q: the audit revision comes from the push mirror inside queueOwnershipCommand (no state-row read).
+  const expectedRevision = STATE_REVISION;
   if (action === 'route') {
     const route = firstJobRoute(firstJobContent, job);
     // The real Web-create start maps are iz_int/iz_int01..04, but the academy is
@@ -9140,30 +9192,12 @@ async function savePlayerConfig(account, body) {
 }
 
 // SERVER_AGENT stat allocation: explicit player intent executed by rAthena's
-// native status-up path over persistent_agent_command. The browser supplies only
-// the stat name; the command revision is read from persistent_agent_state.
-const queueServerAgentStatPoint = withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueServerAgentStatPoint::pass:createServerAgentStatQueue#0", "", "createServerAgentStatQueue", () => createServerAgentStatQueue({
-  HttpError, baseStats, commandIdPattern, withStatCommandLock, getOwnershipCommand: readOwnershipCommand,
-  sql, readAgentStateRow, queueOwnershipCommand, waitForResetCommand,
-  // G8L-211 P-STAT-0: N-STAT admits a stat point by the stat domain key and leaves revision
-  // unchanged, so resultingRevision no longer says whether the export covers this command. The
-  // CONFIRMED receipt and the export time do: an export written after this confirm (same Native
-  // CURRENT_TIMESTAMP(3); a tie is unknown) whose stat is at least receipt.value includes it. The
-  // time also keeps an older export from before a not yet exported reset out. One PK read joins
-  // the receipt and the export; it runs only after CONFIRMED, never on admission. Old Native
-  // writes no receipt: omit the snapshot (SSE ACKs).
-  readConfirmedStatState: async (account, charId, command, stat) => {
-    if (!baseStats.has(stat) || !commandIdPattern.test(String(command?.commandId ?? ''))) return null;
-    const output = await sql(`SELECT l.str,l.agi,l.vit,l.\`int\`,l.dex,l.luk,l.status_point,ROUND(UNIX_TIMESTAMP(l.updated_at)*1000),IF(OCTET_LENGTH(c.result_json)<=256,HEX(c.result_json),'') FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id JOIN persistent_agent_live_character l ON l.char_id=c.char_id WHERE c.command_id='${escapeSql(command.commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} AND c.action='allocate_stat_point' AND c.command_status='CONFIRMED' AND l.updated_at>c.confirmed_at LIMIT 1;`);
-    if (!output) return null;
-    const fields = output.split('\t');
-    const [str, agi, vit, int, dex, luk, statusPoint, updatedAt] = fields.slice(0, 8).map(Number);
-    const receipt = parseStatPointReceipt(decodeHexText(fields[8]), stat, baseStats);
-    const exported = { str, agi, vit, int, dex, luk }[stat];
-    if (!receipt || !Number.isSafeInteger(exported) || exported < receipt.value) return null;
-    return statDomainState(charId, { str, agi, vit, int, dex, luk, statusPoint, updatedAt });
-  },
-}));
+// native status-up path over persistent_agent_command. G8L-211 P-ASYNC-Q: acceptance is the INSERT (202);
+// N-STAT orders and validates by the stat domain key, and the CONFIRMED result with its receipt
+// {stat,value,points,applied} reaches the page on the command push. The handler neither locks, reads nor waits.
+const queueServerAgentStatPoint = createServerAgentStatQueue({
+  HttpError, baseStats, commandIdPattern, queueOwnershipCommand, STATE_REVISION,
+});
 
 // SERVER_AGENT skill allocation: explicit "raise by one" intent. rAthena
 // revalidates the job skill tree, prerequisites, available points and maximum
@@ -9175,12 +9209,10 @@ async function queueServerAgentSkillPoint(account, skillId, input = {}) {
   const numericSkillId = Number(skillId);
   if (!Number.isSafeInteger(numericSkillId) || numericSkillId <= 0 || numericSkillId > 65535)
     throw new HttpError(400, '無效的技能');
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
   const command = await queueOwnershipCommand(account, charId, {
     action: 'allocate_skill_point',
     skillId: numericSkillId,
-    expectedRevision: Number(stateRow.revision),
+    expectedRevision: STATE_REVISION,
     commandId: input.commandId,
   });
   return {
@@ -9202,10 +9234,8 @@ async function queueServerAgentNpcDialog(account, input = {}) {
   if (!Number.isSafeInteger(charId) || charId <= 0)
     throw new HttpError(409, 'character_required');
   const action = String(input.action ?? '');
-  const stateRow = await readAgentStateRow(charId);
-  if (!stateRow) throw new HttpError(409, 'agent_state_unavailable');
   const base = {
-    expectedRevision: Number(stateRow.revision),
+    expectedRevision: STATE_REVISION,
     commandId: input.commandId,
   };
   if (action === 'talk') {
@@ -12042,12 +12072,8 @@ async function handleDashboardRequest(request, response) {
       if (Number.isSafeInteger(statPointCharId) && statPointCharId > 0) {
         // Controller-specific routing: a SERVER_AGENT character MUST use the
         // rAthena-native Persistent Agent path. Never silently fall back to
-        // OpenKore when the agent state cannot be read.
-        const controllerStatus = await readCharacterControllerStatus(
-          account,
-          statPointCharId,
-          { includeFarmTarget: false },
-        );
+        // OpenKore when the agent state cannot be read. G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL).
+        const controllerStatus = await commandControllerStatus(account);
         if (
           controllerStatus.available &&
           controllerStatus.controller === SERVER_AGENT_OWNER
@@ -12055,7 +12081,7 @@ async function handleDashboardRequest(request, response) {
           return json(
             response,
             202,
-            await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/status-point]::call:queueServerAgentStatPoint", "(account,body.stat,body) @if(url.pathname==='/api/sta)>if(Number.isSafeInteger(sta)>if(controllerStatus.availab)", "queueServerAgentStatPoint", () => queueServerAgentStatPoint(account, body.stat, body)),
+            await queueServerAgentStatPoint(account, body.stat, body),
           );
         if (
           !controllerStatus.available &&
@@ -12103,11 +12129,8 @@ async function handleDashboardRequest(request, response) {
       }
       const skillPointCharId = Number(account.characterId);
       if (Number.isSafeInteger(skillPointCharId) && skillPointCharId > 0) {
-        const controllerStatus = await readCharacterControllerStatus(
-          account,
-          skillPointCharId,
-          { includeFarmTarget: false },
-        );
+        // G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL).
+        const controllerStatus = await commandControllerStatus(account);
         if (
           controllerStatus.available &&
           controllerStatus.controller === SERVER_AGENT_OWNER
@@ -12299,12 +12322,8 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      const npcCharId = Number(account.characterId);
-      const controllerStatus = await readCharacterControllerStatus(
-        account,
-        npcCharId,
-        { includeFarmTarget: false },
-      );
+      // G8L-211 P-ASYNC-Q: routed from the Native mirror (0 SQL), like the stat and skill routes.
+      const controllerStatus = commandControllerStatus(account);
       if (
         controllerStatus.available &&
         controllerStatus.controller === SERVER_AGENT_OWNER

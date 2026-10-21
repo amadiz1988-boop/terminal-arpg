@@ -9,9 +9,11 @@ const stable = value => Array.isArray(value) ? value.map(stable)
 // The DB's payload_hash is opaque to Native (the queued-command loader does not
 // select it). Bind the HTTP intent, not a mutable snapshot/revision resolved later.
 // Internal prerequisite commands have different UUIDs and retain their own hash.
-export function requestIntent(account, body, namespace) {
+// resend: the client marked this POST as a retry of one whose answer it never saw (x-command-resend). Not part of the hash:
+// the body of a resend is byte-identical. G8L-211 P-ASYNC-Q: only a resend may meet an earlier stored copy of this UUID.
+export function requestIntent(account, body, namespace, { resend = false } = {}) {
   return { accountId: Number(account.accountId), charId: Number(account.characterId), commandId: body.commandId,
-    worldRead: false, wrote: false,
+    worldRead: false, wrote: false, resend: resend === true,
     hash: createHash('sha256').update('g211-web-intent-v1\0' + JSON.stringify([
       Number(account.accountId), Number(account.characterId), namespace, stable(body),
     ])).digest('hex') };

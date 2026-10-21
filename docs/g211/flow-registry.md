@@ -79,15 +79,14 @@ P-RETIRE 要拆的 5 條路由（`/api/combat-snapshot`、`/api/live-position`�
 
 `UNTRIAGED` 已清零（GUARD＋，2026-10-20）：每列都有 F 編號、P-xxx 或 UI，`LIMITS.untriagedMax` 為 0，新增列填 `UNTRIAGED` 一律紅。多路由合一的列（item-action、ownership/commands、quest-runtime／assassin-quest、social、worldtree 樣板）只能填一個 F，填的是主要那個；逐動作的 F 對照由 PK-TT 的指令表負責（見下節）。本表的 native 列來自 Native `origin/main`（sha 見 JSON 的 `native`）。
 
-## #276 權限包裝產生的 7 列 route（#294 移除 supply-cycle 後）（R10 對齊，2026-10-20）
+## #276 權限包裝產生的 route（#294 刪 supply-cycle、P-ASYNC-Q 刪 status-point 後剩 6 列）（R10 對齊，2026-10-20）
 
-#276 把 `dashboard.mjs` 的 handler 呼叫包進 `withLegacyHandlerNativeWaitPermit(site, branch, name, fn)`；第 2 參數 `branch` 是分支脈絡字串（由 `scripts/handler-native-wait-ast.mjs` 產生、截斷到固定長度），內含像 `url.pathname==='/api/con` 的片段。靜態層的 `API_LITERAL`（`check-flow-registry.mjs`）看到「引號＋/api/…＋引號」就當 route 字面值，所以這些被截斷的字串各產生一列 `ANY /api/xxx…`。守門設計不改、不加例外，照規定登記：7 列都登在 `entries`（`flow` 取該路由原本的 F 編號，`src` 欄寫程式出處）：
+#276 把 `dashboard.mjs` 的 handler 呼叫包進 `withLegacyHandlerNativeWaitPermit(site, branch, name, fn)`；第 2 參數 `branch` 是分支脈絡字串（由 `scripts/handler-native-wait-ast.mjs` 產生、截斷到固定長度），內含像 `url.pathname==='/api/con` 的片段。靜態層的 `API_LITERAL`（`check-flow-registry.mjs`）看到「引號＋/api/…＋引號」就當 route 字面值，所以這些被截斷的字串各產生一列 `ANY /api/xxx…`。守門設計不改、不加例外，照規定登記：6 列都登在 `entries`（`flow` 取該路由原本的 F 編號，`src` 欄寫程式出處）：
 
 | key（截斷後） | flow | 程式出處（`ops/ro-stack/dashboard.mjs`，permit 包裝） |
 | --- | --- | --- |
 | `ANY /api/con)>try` | F109 | `PUT /api/config` → `savePlayerConfig` |
 | `ANY /api/cha)` | F043 | `POST /api/characters/release`（F023）與 `POST /api/character-reset`（F043）兩處共用 |
-| `ANY /api/sta)>if(Number.isSafeInteger(sta)>if(controllerStatus.availab)` | F040 | `POST /api/status-point` → `queueServerAgentStatPoint` |
 | `ANY /api/gri)>if(controllerStatus.availab)` | F102 | `POST /api/grind-target` → `queueManualRainbowIntent` |
 | `ANY /api/wor)` | F101 | `POST /api/world-map-teleport` → `queueManualRainbowIntent` |
 | `ANY /api/ite)` | F030 | `POST /api/item-action` → `queueItemAction` |

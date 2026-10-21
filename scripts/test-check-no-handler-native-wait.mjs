@@ -229,7 +229,6 @@ const REAL = [
   ['ensureIdleFarmSupplyPolicy', 'await ensureIdleFarmSupplyPolicy(account, null);', `${R}call:ensureIdleFarmSupplyPolicy$`],
   ['stopCharacterActivityForRelease', 'await stopCharacterActivityForRelease(account, 2);', `${R}call:stopCharacterActivityForRelease$`],
   ['queueCharacterReset', 'await queueCharacterReset(account, "stat", "c");', `${R}call:queueCharacterReset$`],
-  ['queueServerAgentStatPoint (W injected into the stat queue)', 'await queueServerAgentStatPoint(account, "str", {});', `${R}call:queueServerAgentStatPoint$`],
   ['farmOperations.run with a callback that waits', 'await farmOperations.run(2, () => waitForResetCommand(account, 2, "c"));', `${R}call:waitForResetCommand$`],
   ['W?.()', 'await waitForResetCommand?.(account, 2, "c");', `${R}call:waitForResetCommand$`],
   ['W.call', 'await waitForResetCommand.call(null, account, 2, "c");', `${R}call:waitForResetCommand$`],
@@ -244,6 +243,13 @@ test('table 2: the real tree, every existing wrapper and form called from a new 
     if (!sites.some(site => new RegExp(pattern).test(site))) misses.push(`${label}: no row ${pattern} in [${sites.join(' | ')}]`);
   }
   assert.deepEqual(misses, []);
+});
+
+// G8L-211 P-ASYNC-Q merge: the stat queue no longer waits (no lock, read or W), so calling it from a new route is no row.
+test('table 2 control: the real tree, the stat queue called from a new route is no row (P-STAT waits removed)', () => {
+  assert.ok(guard);
+  const sites = result(edit(tree(), DASH, intoKafra('await queueServerAgentStatPoint(account, "str", {});'))).unexpected.map(site => site.site);
+  assert.ok(!sites.some(site => /call:queueServerAgentStatPoint$/.test(site)), sites.join('\n'));
 });
 
 test('table 2: one more farm.waitCommand( (W injected into admin-rescue) is a new row', () => {
@@ -642,8 +648,10 @@ test('the real tree passes: every wait reached from a handler is on the allowlis
   assert.ok(guard);
   assert.deepEqual(clean(result(tree())), NONE);
   const batches = new Set(allowlist().entries.map(row => row.removeIn));
-  for (const batch of ['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6', 'P-STAT'])
+  for (const batch of ['P-ASYNC-R', 'P-ASYNC-2', 'P-ASYNC-3', 'P-ASYNC-4', 'P-ASYNC-5', 'P-ASYNC-6'])
     assert.ok(batches.has(batch), `rows for ${batch}`);
+  // G8L-211 P-ASYNC-Q merge: P-STAT is done; none of its rows may come back.
+  assert.ok(!batches.has('P-STAT'), 'no P-STAT row left');
 });
 
 test('review MINOR-1: the town entry is its own row (batch 4), apart from the farm entry (batch 5)', () => {

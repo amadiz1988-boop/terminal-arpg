@@ -12,7 +12,7 @@ import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { isGachaAction, normalizeGachaIntent, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
-import { createCommandResultPush, commandViewSql } from '../ops/ro-stack/command-result-push.mjs';
+import { buildCommandView, createCommandResultPush, commandViewSql } from '../ops/ro-stack/command-result-push.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { createCommandReplay } from '../ops/ro-stack/command-replay.mjs';
 import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
@@ -107,7 +107,7 @@ function queueFixture() {
   const ctx = {
     HttpError, createHash, randomUUID, AUCTION_ACTIONS, auctionCommandRequest, CHAT_ACTIONS, EMOTION_ACTIONS, VOICE_ACTION,
     commandWriteGrant, enqueueCommand,
-    activeRequestIntent, ownershipCommandReadback: async (_account, _cid, command) => command,
+    activeRequestIntent, buildCommandView, ownershipCommandReadback: async (_account, _cid, command) => command,
     ownershipActions: new Set(cases.map(([, action]) => action)), rolloutGatedActions: new Set(),
     commandIdPattern: /^[0-9a-f-]{36}$/i, farmOperations: { assertCurrent() {} },
     isGachaAction, normalizeGachaIntent, admitGachaIntent,
@@ -190,6 +190,8 @@ for (const [name, action, payload] of cases) {
     await f.enqueue(action, payload, id);
     assert.ok(f.db.queries.length <= 3, 'never above the previous four/three statements: ' + f.db.queries.length);
     assert.equal(f.db.queries.filter(q => q.startsWith('INSERT')).length, 1);
+    // G8L-211 P-ASYNC-Q (DECISIONS「W2 fix10 首次受理 2 句」收斂): a first attempt reads no command row back.
+    assert.equal(f.db.queries.filter(q => /^SELECT c\.(command_id|payload_hash)/.test(q)).length, 0, 'first attempt: no command-table read');
   });
 }
 for (const [name, action, payload] of cases.filter(([name]) => mutableCases.has(name))) {
@@ -357,15 +359,18 @@ test('SQL counter: first acceptance never exceeds the old boundary; replay and r
       `SELECT payload_hash FROM persistent_agent_command WHERE command_id='${id}' LIMIT 1;`];
     if (isGachaAction(action) || action === 'service_storage_deposit') baseline.unshift(
       `SELECT c.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${id}' AND c.char_id=7 AND s.account_id=3 LIMIT 1;`);
-    const expectedAccepted = isGachaAction(action) || action === 'service_storage_deposit' ? 3 : 2;
-    assert.equal(admitted, expectedAccepted, `${name}: [existing pre-read] + one INSERT + one combined verified view`);
+    // G8L-211 P-ASYNC-Q (DECISIONS「W2 fix10 首次受理 2 句」收斂): a first acceptance is the one INSERT call; the view is built
+    // in memory and the Kafra/Gacha replay pre-read runs only for a marked resend.
+    const expectedAccepted = 1;
+    assert.equal(admitted, expectedAccepted, `${name}: one INSERT (ROW_COUNT 1), no read back`);
     assert.ok(admitted < baseline.length, `${name}: strictly fewer statements than the old boundary`);
     assert.equal(f.db.queries.filter(q => q.startsWith('INSERT')).length, 1);
     f.db.rows.get(id).status = 'CONFIRMED';
     const beforeDuplicate = f.db.queries.length;
     await f.enqueue(action, payload, id, account, { resend: true });
     const duplicate = f.db.queries.length - beforeDuplicate;
-    assert.ok(duplicate <= expectedAccepted, `${name}: a duplicate costs no more than a first acceptance (${duplicate})`);
+    // DECISIONS「W2 冪等重送的 SQL 邊界」: only a duplicate / resend may read once more (1 write + 1 read, or pre-read + view).
+    assert.ok(duplicate <= 2, `${name}: a duplicate costs at most one write and one read (${duplicate})`);
     f.db.capFull = true;
     const beforeCap = f.db.queries.length;
     await assert.rejects(f.enqueue(action, payload, randomUUID()), { statusCode: 429 });
@@ -460,7 +465,7 @@ test('internal prerequisite UUIDs retain canonical hashes instead of stealing th
   assert.equal(f.db.rows.get(childId).hash,
     createHash('sha256').update('allocate_stat_point\0' + '7\0' + '20\0' + '{"stat":"str"}').digest('hex'));
   assert.notEqual(f.db.rows.get(childId).hash, intent.hash);
-  assert.equal(f.db.queries.length, 2, 'internal prerequisite: one INSERT and one verified view');
+  assert.equal(f.db.queries.length, 1, 'internal prerequisite: one INSERT, view built in memory (P-ASYNC-Q)');
 });
 
 test('durable replay renews a pending observation after the old in-flight TTL expired', async () => {

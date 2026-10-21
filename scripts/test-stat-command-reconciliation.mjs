@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import * as statQueue from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
-import { withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 const { createServerAgentStatQueue, parseStatPointReceipt } = statQueue;
 
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
@@ -406,41 +405,26 @@ test('stat allocation does not call waitForLive and all background stat renders 
 class HttpError extends Error {
   constructor(statusCode, message) { super(message); this.statusCode = statusCode; }
 }
-function server({ status = 'CONFIRMED', readConfirmedStatState } = {}) {
-  const commandId = randomUUID();
+// G8L-211 P-ASYNC-Q: the stat handler returns at the INSERT and never holds a CONFIRMED row, so it has no snapshot to add:
+// the value arrives in the pushed CONFIRMED receipt (scripts/test-g211-p-stat-0.mjs, test-qoc-stat-admission-rejection.mjs).
+// These replace the old "CONFIRMED API enriches from the reader" tests, whose reader no longer exists.
+function server(status = 'QUEUED') {
+  const commandId = randomUUID(), STATE = Symbol('push-mirror.revision');
   const queue = createServerAgentStatQueue({
-    HttpError, baseStats: new Set(keys), commandIdPattern: /^[a-f0-9-]{36}$/,
-    withStatCommandLock: (_id, fn) => fn(),
-    getOwnershipCommand: async () => { throw new HttpError(404, 'not found'); },
-    sql: async () => '', readAgentStateRow: async () => ({ revision: 1 }),
-    queueOwnershipCommand: async () => ({ commandId }),
-    // G8L-211 N-STAT: a stat point is admitted by the stat domain key; resulting_revision is the unchanged current revision.
-    waitForResetCommand: async () => ({ commandId, status, resultingRevision: 1, reasonCode: 'NATIVE_REJECTED' }),
-    readConfirmedStatState,
+    HttpError, baseStats: new Set(keys), commandIdPattern: /^[a-f0-9-]{36}$/, STATE_REVISION: STATE,
+    queueOwnershipCommand: async (_a, _c, body) => {
+      assert.equal(body.expectedRevision, STATE);
+      return { commandId, status, resultingRevision: null, reasonCode: status === 'QUEUED' ? null : 'NATIVE_REJECTED' };
+    },
   });
   return () => queue({ characterId: 7, accountId: 1 }, 'str', { commandId });
 }
-test('CONFIRMED API enriches from the character-scoped reader and preserves absent-state compatibility', async () => {
-  const state = { ...stats(2, 98), remainingStatPoints: 98, statRevision: 9 };
-  const result = await server({ readConfirmedStatState: async (account, charId, command, stat) => {
-    assert.equal(account.accountId, 1); assert.equal(charId, 7);
-    assert.equal(command.status, 'CONFIRMED'); assert.equal(stat, 'str'); return state;
-  } })();
-  assert.equal(result.statState, state);
-  assert.equal(result.statRevision, 9);
-  assert.equal(result.newValue, 2);
-  assert.equal(result.remainingStatPoints, 98);
-  assert.equal((await server()()).statState, undefined);
-  assert.equal((await server({ readConfirmedStatState: async () => { throw new Error('export not ready'); } })()).statState, undefined);
-});
-test('queued and rejected commands never expose a success snapshot', async () => {
-  for (const status of ['QUEUED', 'REJECTED', 'CANCELLED']) {
-    let reads = 0;
-    const result = await server({ status, readConfirmedStatState: async () => { reads++; } })();
-    assert.equal(reads, 0);
-    assert.equal(result.statState, undefined);
-    assert.equal(result.rejected, status !== 'QUEUED');
-    assert.equal(result.accepted, status === 'QUEUED');
+test('the stat 202 never carries a stat snapshot; the value comes on the push', async () => {
+  for (const status of ['QUEUED', 'CONFIRMED', 'REJECTED', 'CANCELLED']) {
+    const result = await server(status)();
+    for (const key of ['statState', 'statRevision', 'newValue', 'remainingStatPoints']) assert.equal(result[key], undefined, `${status} ${key}`);
+    assert.equal(result.rejected, status === 'REJECTED' || status === 'CANCELLED');
+    assert.equal(result.accepted, status === 'QUEUED' || status === 'CONFIRMED');
   }
 });
 
@@ -456,29 +440,4 @@ test('L3 stat queue rejects a mismatched body character before any command or st
     commandId: randomUUID(), characterId: 7,
   }), error => error.statusCode === 409 && error.message === 'character_mismatch');
   assert.equal(accesses, 0);
-});
-
-test('dashboard reader requires the command receipt and a live export covering it, for the exact character', async () => {
-  // G8L-211 P-STAT-0: N-STAT leaves revision unchanged, so coverage is the receipt value, not resultingRevision.
-  // Full new/old Native coverage: scripts/test-g211-p-stat-0.mjs.
-  // P-ASYNC-1: the factory call sits behind the exact legacy-edge permit (transparent outside an HTTP scope), so cut from the statement start.
-  const config = between(dashboard, 'const queueServerAgentStatPoint = ', '\n// SERVER_AGENT skill');
-  const hex = value => Buffer.from(JSON.stringify(value)).toString('hex');
-  const receipt = hex({ stat: 'str', value: 2, points: 98, applied: 1 });
-  let row = `1\t1\t1\t1\t1\t1\t100\t1700000000000\t${receipt}`;
-  const reader = runInNewContext(`${config}\nqueueServerAgentStatPoint`, {
-    createServerAgentStatQueue: deps => deps.readConfirmedStatState, parseStatPointReceipt, withLegacyHandlerNativeWaitPermit,
-    HttpError, baseStats: new Set(keys), commandIdPattern: /./,
-    withStatCommandLock() {}, getOwnershipCommand() {}, readOwnershipCommand() {}, readAgentStateRow() {},
-    queueOwnershipCommand() {}, waitForResetCommand() {},
-    escapeSql: String, decodeHexText: value => Buffer.from(String(value ?? ''), 'hex').toString('utf8'),
-    sql: async query => { assert.match(query, /char_id=7/); assert.match(query, /account_id=1/); return row; },
-    statDomainState: (_id, value) => value,
-  });
-  const command = { commandId: randomUUID(), resultingRevision: 1 };
-  assert.equal(await reader({ accountId: 1 }, 7, command, 'str'), null, 'export STR 1 is below the receipt value 2');
-  row = `2\t1\t1\t1\t1\t1\t98\t1700000000001\t${receipt}`;
-  assert.equal((await reader({ accountId: 1 }, 7, command, 'str')).str, 2);
-  row = '2\t1\t1\t1\t1\t1\t98\t1700000000001\t';
-  assert.equal(await reader({ accountId: 1 }, 7, command, 'str'), null, 'old Native without a receipt: omit statState');
 });

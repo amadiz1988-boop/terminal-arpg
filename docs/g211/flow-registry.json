@@ -271,7 +271,6 @@
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/probe","flow":"F161"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/session","flow":"F019"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/social/","flow":"F064"},
-  {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/sta)>if(Number.isSafeInteger(sta)>if(controllerStatus.availab)","flow":"F040","src":"ops/ro-stack/dashboard.mjs handleDashboardRequest>dispatch>route[…] withLegacyHandlerNativeWaitPermit 第 2 參數（分支脈絡字串）被路由字面值規則讀成路由：POST /api/status-point → queueServerAgentStatPoint"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/state","flow":"F016"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/state-stream","flow":"F001"},
   {"kind":"route","file":"ops/ro-stack/dashboard.mjs","key":"ANY /api/status-point","flow":"F040"},

@@ -17,7 +17,10 @@ export const COMMAND_RECEIPT_MAX_BYTES = 3584;
 const STORAGE_OMIT_KEYS = Object.freeze(['inventoryBefore', 'inventoryAfter', 'storageBefore', 'storageAfter', 'reconciliation']);
 export const RECEIPT_OMIT_KEYS = Object.freeze({ service_storage_deposit: STORAGE_OMIT_KEYS, service_storage_withdraw: STORAGE_OMIT_KEYS });
 // The actions whose GET returns a receipt today (dashboard.mjs readOwnershipCommand); world tree actions are added by the caller.
-export const STATIC_RECEIPT_ACTIONS = Object.freeze(['service_job_change', 'service_shop_buy', 'service_shop_sell',
+// G8L-211 P-ASYNC-Q (鐵律 2): stat and skill allocation are accepted without waiting, so their CONFIRMED result carries the
+// changed cell on the push: N-STAT {stat,value,points,applied}, skill {skillId,level,points,up} (Native result_json).
+export const STATIC_RECEIPT_ACTIONS = Object.freeze(['allocate_stat_point', 'allocate_skill_point',
+  'service_job_change', 'service_shop_buy', 'service_shop_sell',
   'service_refine_item', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...GACHA_ACTIONS,
   ...Object.keys(AUCTION_ACTIONS)]);
 const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

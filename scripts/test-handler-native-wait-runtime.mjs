@@ -310,15 +310,15 @@ test('real injection factories only create closures; new calls to the returned w
   const events = [];
   let effects = 0;
   const unused = () => { effects++; throw Error('a closure-only factory must not execute its dependencies'); };
+  // G8L-211 P-ASYNC-Q merge: the stat queue no longer waits (P-STAT removed), so it is checked as a control below, not here.
   const returned = await run(() => [
-    createServerAgentStatQueue({}),
     createCrSupplyConfigTestRoute({ resolveAdminContext: unused, requestBody: unused, json: unused,
       enabled: unused, instancesRoot: 'unused-runtime-fixture', store: { read: unused, write: unused } }),
     createAdminRescueRoute({ sql: unused, escapeSql: unused, resolveContext: unused,
       originAllowed: unused, requestBody: unused, json: unused, issueGrant: unused, wake: unused,
       audit: unused, store: { read: unused, write: unused, backup: unused } }),
   ], { onViolation: event => events.push(event) });
-  assert.deepEqual(events, [], 'building the three actual factories is not a Native wait');
+  assert.deepEqual(events, [], 'building the two waiting factories is not a Native wait');
   assert.equal(effects, 0);
   for (const handler of returned) {
     assert.equal(typeof handler, 'function');
@@ -326,6 +326,19 @@ test('real injection factories only create closures; new calls to the returned w
   }
   assert.equal(events.length, returned.length, 'returned handlers require their own exact call edge');
   assert.equal(effects, 0, 'unlisted returned-handler entry rejects before dependency work');
+});
+
+test('P-ASYNC-Q: the stat queue handler is not a Native wait (no violation inside an HTTP scope)', async () => {
+  const events = [];
+  let effects = 0;
+  const unused = () => { effects++; throw Error('the refusal comes before any dependency'); };
+  class HttpError extends Error { constructor(status, message) { super(message); this.statusCode = status; } }
+  const handler = await run(() => createServerAgentStatQueue({ HttpError, baseStats: new Set(['str']), commandIdPattern: /^x$/,
+    queueOwnershipCommand: unused, STATE_REVISION: Symbol('rev') }), { onViolation: event => events.push(event) });
+  await assert.rejects(() => run(() => handler({ characterId: 0 }, 'str'), { onViolation: event => events.push(event) }),
+    error => error instanceof HttpError && error.statusCode === 409);
+  assert.deepEqual(events, [], 'the stat queue raises no HANDLER_NATIVE_WAIT_FORBIDDEN');
+  assert.equal(effects, 0);
 });
 
 test('production logs a structured violation but does not throw or change the wait result', async () => {
