@@ -21,4 +21,14 @@ This project uses OpenKore as the compatibility reference for field parsing and 
 - Upstream path: `fields/prt_fild08.fld2.gz`
 - SHA-256: `EDEEC0D618A5F8EB9F275CCD3FF5D38E86ED49266EF609F9193FC82148E7638E`
 
+## roBrowser
+
+This project consults roBrowser as a behavior reference for how the Ragnarok Online client renders and sequences things (for example sprite/palette handling, damage effects, and waiting for map data). No roBrowser source code is copied into this repository.
+
+- Upstream: https://github.com/vthibault/roBrowser and https://github.com/MrAntares/roBrowserLegacy
+- Reference commit noted in `docs/RO_OFFICIAL_UI_ASSET_POLICY.md`: roBrowserLegacy `5787945be9ccc61b2f3d641a198ab3fd5d8e6583`
+- License: GNU General Public License version 3
+
+We thank the roBrowser authors and contributors for their work.
+
 Ragnarok Online names and identifiers referenced by compatibility data belong to their respective rights holders. This repository contains no official client artwork, sprites, music or sound effects.
