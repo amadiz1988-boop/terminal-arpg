@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {setImmediate as nextTurn} from 'node:timers/promises';
 import {createCommandResultPush} from '../ops/ro-stack/command-result-push.mjs';
 import {commandOutcome, isNotDelivered, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 
@@ -12,6 +13,13 @@ function page() {
     CommandTracking: {completeRecovery: row => completed.push(row)}};
   runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
   return {root: context, bus: context.StateDelta.createCommandBus(), completed};
+}
+function replayPage() {
+  const root = {setTimeout, clearTimeout, console, AbortController};
+  for (const file of ['command-tracking.js', 'state-delta.js', 'state-delta-commands.js']) {
+    runInNewContext(readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8'), root);
+  }
+  return {root, bus: root.StateDelta.createCommandBus()};
 }
 function admission({accountId = 3, hash = 'original-hash', action = 'stop', status = 'CONFIRMED', reason = ''} = {}) {
   const sqlCalls = [];
@@ -85,4 +93,43 @@ test('classic generated classifier retains unregistered telemetry and ABANDONED 
   assert.equal(bus.isTerminal(terminal), true);
   assert.equal(bus.outcome(terminal), 'REJECTED');
   assert.equal(completed.length, 1);
+});
+
+test('C8 ignores a late old-character row even when the writer token has not changed', async () => {
+  const {root, bus} = replayPage(), abort = new AbortController();
+  let selected = 7, finish;
+  const calls = [], writer = {token: () => 'unchanged', isCurrent: () => true};
+  root.stateWriter = writer;
+  const waiting = bus.wait(id, {charId: 7, signal: abort.signal, timeoutMs: null});
+  const replay = root.StateDelta.createCommandReplay({bus, charId: () => selected, read: (charId, commandId) => {
+    calls.push([charId, commandId]);
+    return new Promise(resolve => {finish = resolve;});
+  }});
+  try {
+    replay.opened();
+    assert.equal(replay.full({epoch: 'one'}), 1);
+    assert.deepEqual(calls, [[7, id]]);
+    selected = 8;
+    finish(terminal);
+    await nextTurn();
+    assert.equal(root.stateWriter, writer);
+    assert.equal(writer.token(), 'unchanged');
+    assert.equal(bus.latest(id), null, 'late C8 row cannot settle the old observer');
+    assert.deepEqual([...bus.pending(8, 7)], [id]);
+  } finally {replay.closed(); abort.abort(); await waiting; root.CommandTracking.cancelAll();}
+});
+
+test('closedThrough closes a historical hunt without replaying arrival or replacing an abandon terminal', () => {
+  const {root, bus} = replayPage(), older = id.replace(/0$/, '2');
+  try {
+    assert.equal(bus.deliver({command: terminal}), true);
+    assert.equal(bus.deliver({command: {commandId: older, charId: 7, action: 'hunt', seq: 16, status: 'QUEUED'}}), true);
+    bus.observe(7, 'full', {closedThrough: 17, arv: {cmd: id, st: 'FARM_STARTED', closedThrough: 17}});
+    assert.equal(bus.latest(older).status, 'REJECTED');
+    assert.equal(bus.latest(older).reasonCode, 'FARM_ARRIVAL_SUPERSEDED');
+    assert.equal(bus.latest(older).closedThrough, 17);
+    assert.equal(bus.latest(id).status, 'ABANDONED');
+    assert.equal(isNotDelivered(bus.latest(id), terminal), true);
+    assert.deepEqual([...bus.pending(8, 7)], []);
+  } finally {root.CommandTracking.cancelAll();}
 });
