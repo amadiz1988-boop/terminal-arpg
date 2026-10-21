@@ -7,17 +7,7 @@ const owner = {accountId: 3, charId: 7};
 const id = '10000000-0000-4000-8000-000000000054';
 const fastTimers = {setTimer: callback => {queueMicrotask(callback); return 1;}, clearTimer() {}};
 const flush = async () => {for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve));};
-// External browser primitives only. Exclusive callbacks share a queue across independent VM viewers.
-function browserStorage() {
-  const data = new Map(), queues = new Map(), calls = [];
-  const storage = {getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value)};
-  const locks = {request(key, options, callback) {
-    assert.equal(options.mode, 'exclusive'); calls.push(key);
-    const result = (queues.get(key) ?? Promise.resolve()).then(() => callback());
-    queues.set(key, result.catch(() => {})); return result;
-  }};
-  return {data, storage, locks, calls};
-}
+import {browserRecoveryFixture as browserStorage} from './lib/browser-recovery-fixture.mjs';
 function browser(external = browserStorage(), identity = owner) {
   const c = vm.createContext({setTimeout, clearTimeout, AbortController, console,
     localStorage: external.storage, navigator: {locks: external.locks}});

@@ -36,10 +36,38 @@ test('telemetry deadline begins before module import; a late import cannot start
   assert.equal(f.timers.size, 0);
 });
 
-for (const invalidate of ['writer', 'token']) test(`telemetry pending module cannot start transport after ${invalidate} changes`, async () => {
+for (const invalidate of ['writer', 'token', 'current']) test(`telemetry pending module cannot start transport after ${invalidate} changes`, async () => {
   const f = fixture(); f.fire(); await flush(); assert.equal(f.imports(), 1);
   if (invalidate === 'writer') f.c.stateWriter = {...f.c.stateWriter};
-  else f.c.stateWriter.token = () => 'b';
+  else if (invalidate === 'token') f.c.stateWriter.token = () => 'b';
+  else f.c.stateWriter.isCurrent = () => false;
   f.resolveModule(); await flush();
   assert.equal(f.requests(), 0, 'deferred telemetry still belongs to its original writer identity/token');
+  assert.equal(f.timers.size, 0);
+});
+
+test('scope cancellation settles pending telemetry import and prevents its late transport', async () => {
+  const f = fixture(); f.fire(); await flush();
+  assert.equal(f.timers.size, 1);
+  f.c.CommandTracking.cancelAll(); await flush();
+  assert.equal(f.timers.size, 0, 'cancelAll reaches the module-inclusive deadline');
+  f.resolveModule(); await flush(); assert.equal(f.requests(), 0);
+});
+
+test('telemetry headers share the import deadline, ignore abort safely, and never decode a response body', async () => {
+  const f = fixture(); let resolveHeaders, active, sent = 0, bodies = 0;
+  f.c.fetch = (_url, options) => {sent++; active = options.signal; return new Promise(resolve => {resolveHeaders = resolve;});};
+  f.fire(); await flush();
+  const outer = [...f.timers.values()][0]; f.resolveModule(); await flush();
+  assert.equal(sent, 1); assert.ok([...f.timers.values()].includes(outer), 'import does not restart the deadline');
+  outer.callback(); await flush(); assert.equal(active.aborted, true); assert.equal(f.timers.size, 0);
+  resolveHeaders({ok: true, status: 202, json: () => {bodies++; return new Promise(() => {});}});
+  await flush(); assert.equal(bodies, 0); assert.equal(sent, 1); assert.equal(f.timers.size, 0);
+});
+
+test('successful telemetry headers release all deadlines without decoding or resending', async () => {
+  const f = fixture(); let sent = 0, bodies = 0;
+  f.c.fetch = async () => {sent++; return {ok: true, status: 202, json: () => {bodies++; throw Error('body must not be read');}};};
+  f.fire(); f.resolveModule(); await flush();
+  assert.equal(sent, 1); assert.equal(bodies, 0); assert.equal(f.timers.size, 0);
 });

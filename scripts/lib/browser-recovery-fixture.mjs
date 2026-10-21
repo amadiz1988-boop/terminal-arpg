@@ -1,9 +1,10 @@
+import assert from 'node:assert/strict';
 // External browser storage and Web Locks primitives shared by independent viewers. No command policy lives here.
 export function browserRecoveryFixture() {
   const data = new Map(), held = new Set(), queues = new Map(), calls = [];
   const storage = {getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value)};
   const locks = {request(key, options, callback) {
-    calls.push(key);
+    assert.equal(options.mode, 'exclusive'); calls.push(key);
     return new Promise((resolve, reject) => {
       const abortError = () => Object.assign(Error('aborted'), {name: 'AbortError'});
       if (options.ifAvailable && options.signal) {reject(Object.assign(Error('ifAvailable cannot use signal'), {name: 'NotSupportedError'})); return;}

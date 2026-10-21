@@ -8,15 +8,7 @@ const id = '10000000-0000-4000-8000-000000000054';
 const terminal = {commandId: id, charId: 7, status: 'ABANDONED', reasonCode: 'COMMAND_NOT_DELIVERED'};
 const flush = async () => {for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve));};
 const fastTimers = {setTimer: callback => {queueMicrotask(callback); return 1;}, clearTimer() {}};
-function external() {
-  const data = new Map(), queue = new Map();
-  const storage = {getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value)};
-  const locks = {request(key, _options, callback) {
-    const next = (queue.get(key) ?? Promise.resolve()).then(callback);
-    queue.set(key, next.catch(() => {})); return next;
-  }};
-  return {storage, locks};
-}
+import {browserRecoveryFixture as external} from './lib/browser-recovery-fixture.mjs';
 function browser(shared = external()) {
   const c = vm.createContext({setTimeout, clearTimeout, AbortController, console, localStorage: shared.storage, navigator: {locks: shared.locks}});
   for (const file of ['state-delta.js', 'command-tracking.js', 'state-delta-commands.js'])
@@ -122,7 +114,11 @@ test('a pending storage lock has a bounded deadline and late grant cannot mutate
   const shared = external(), {c} = browser(shared), timers = new Map(); let grant, heldSignal, n = 0;
   c.setTimeout = (callback, ms) => {assert.ok(ms > 0 && ms <= 12000); timers.set(++n, callback); return n;};
   c.clearTimeout = key => timers.delete(key);
-  shared.locks.request = (_key, options, callback) => {heldSignal = options.signal; return new Promise(resolve => {grant = () => resolve(callback());});};
+  const request = shared.locks.request;
+  shared.locks.request = (key, options, callback) => {
+    if (key.startsWith('g211-command-delivery:')) return request(key, options, callback);
+    heldSignal = options.signal; return new Promise(resolve => {grant = () => resolve(callback());});
+  };
   let attempts = 0, settled = false;
   const sent = c.CommandTracking.post(async () => {attempts++;}, {commandId: id, charId: 7, ...fastTimers}).catch(error => error).then(error => {settled = true; return error;});
   await flush(); assert.equal(typeof grant, 'function'); assert.equal(timers.size, 1, 'lock acquisition has its own finite deadline');

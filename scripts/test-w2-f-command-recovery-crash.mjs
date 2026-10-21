@@ -74,6 +74,60 @@ for (const at of [1, 2]) test(`process death after attempt ${at} durably exhaust
   } finally {r.closed(); next.CommandTracking.cancelAll(); c.CommandTracking.cancelAll(); await posted;}
 });
 
+test('delivery lease precedes durable begin and never holds the metadata lock across transport', async () => {
+  const shared = origin(), external = shared.viewer(), c = browser(external), deadlines = new Map(); let n = 0, deadlinesAtSend;
+  c.setTimeout = (callback, ms) => {assert.ok(ms > 0 && ms <= 12000); deadlines.set(++n, callback); return n;};
+  c.clearTimeout = timer => deadlines.delete(timer);
+  const setItem = external.storage.setItem;
+  external.storage.setItem = (name, value) => {
+    assert.ok(shared.held.has(`g211-command-delivery:3:7:${id}`), 'no begin-to-lease crash gap');
+    setItem(name, value);
+  };
+  try {
+    const result = await c.CommandTracking.post(async () => {
+      assert.ok(shared.held.has(`g211-command-delivery:3:7:${id}`));
+      assert.equal(shared.held.has(key), false, 'other IDs can mutate their metadata while HTTP is in flight');
+      deadlinesAtSend = deadlines.size;
+      return {data: {accepted: true}};
+    }, {commandId: id, charId: 7});
+    assert.equal(result.data.accepted, true);
+    assert.equal(deadlinesAtSend, 0, 'lock acquisition deadlines never span HTTP or resend backoff');
+    await flush(); assert.equal(shared.held.size, 0); assert.equal(deadlines.size, 0);
+  } finally {c.CommandTracking.cancelAll(); external.die();}
+});
+
+test('cancelled abort-ignoring transport releases its delivery lease without clearing the unknown ID', async () => {
+  const shared = origin(), external = shared.viewer(), c = browser(external); let sent = 0;
+  const posted = c.CommandTracking.post(() => {sent++; return new Promise(() => {});}, {commandId: id, charId: 7}).catch(error => error);
+  await flush(); assert.equal(sent, 1); assert.ok(shared.held.has(`g211-command-delivery:3:7:${id}`));
+  c.CommandTracking.cancelAll(); const result = await posted; await flush();
+  assert.equal(result.name, 'AbortError'); assert.equal(shared.held.size, 0);
+  assert.equal(JSON.parse(shared.data.get(key)).entries.length, 1, 'UI cancellation does not decide the Native result');
+});
+
+test('direct delivery cancellation releases the acquired browser lease even when its work ignores abort', async () => {
+  const shared = origin(), external = shared.viewer(), c = browser(external);
+  const journal = c.CommandTracking.createRecoveryJournal({...external, viewer: 'direct'});
+  const delivered = journal.delivery(owner, id, () => new Promise(() => {})).catch(error => error);
+  await flush(); assert.equal(shared.held.size, 1);
+  c.CommandTracking.cancelAll(); const result = await delivered; await flush();
+  try {assert.equal(result.name, 'AbortError'); assert.equal(shared.held.size, 0, 'settled delivery releases the Web Locks callback promise');}
+  finally {external.die();}
+});
+
+test('delivery acquisition deadline settles and a late lease cannot persist or send', async () => {
+  const shared = origin(), external = shared.viewer(), c = browser(external), timers = new Map(); let grant, n = 0, sent = 0;
+  c.setTimeout = (callback, ms) => {assert.ok(ms > 0 && ms <= 12000); timers.set(++n, callback); return n;};
+  c.clearTimeout = timer => timers.delete(timer);
+  external.locks.request = (name, options, callback) => new Promise(resolve => {grant = () => resolve(callback({name, mode: options.mode}));});
+  const posted = c.CommandTracking.post(() => {sent++;}, {commandId: id, charId: 7}).catch(error => error);
+  await flush(); assert.equal(timers.size, 1); assert.equal(shared.data.size, 0);
+  for (const callback of [...timers.values()]) callback();
+  const result = await posted; assert.equal(result.data?.admission, 'refused');
+  grant(); await flush(); assert.equal(sent, 0); assert.equal(shared.data.size, 0); assert.equal(timers.size, 0);
+  c.CommandTracking.cancelAll();
+});
+
 test('a different live viewer cannot exhaust or abandon an original chain waiting for its next resend', async () => {
   const shared = origin(), external = shared.viewer(), c = browser(external), timers = []; let attempts = 0;
   const posted = c.CommandTracking.post(async () => {attempts++; throw Error('lost');}, {commandId: id, charId: 7,

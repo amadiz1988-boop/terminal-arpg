@@ -1,6 +1,8 @@
 import {registerAdmissionCacheCases} from './lib/server-command-admission-cache-cases.mjs';
 import * as httpTransport from '../ops/ro-stack/dashboard/http-read.mjs';
 import * as commandTransport from '../ops/ro-stack/dashboard/command-post.mjs';
+import {browserRecoveryFixture} from './lib/browser-recovery-fixture.mjs';
+const browserRecovery = browserRecoveryFixture(); // One origin for the real module-level CommandTracking journal.
 const appImports = text => text.replace(/await import\('\/http-read\.mjs[^']*'\)/g, '__httpTransport')
   .replace(/await import\('\/command-post\.mjs[^']*'\)/g, '__commandTransport');
 import test from 'node:test';
@@ -295,7 +297,7 @@ function liveHandler(broker, gets = {}, extra = {}) {
       token: new Headers(options.headers).get('x-state-token'), body: JSON.parse(options.body ?? '{}') });
     return new Response(JSON.stringify(reply.data), { status: reply.status, headers: { 'content-type': 'application/json' } });
   };
-  return { fetch, replies };
+  return { fetch, replies, recovery: browserRecovery };
 }
 test('preferences fixture executes production normalization, persistence and cached readback', async () => {
   const server = liveHandler(new StateSseBroker({ loadState: async () => ({ status: 200, body: {} }) }));
@@ -325,10 +327,17 @@ test('preferences fixture executes production normalization, persistence and cac
 
 // `page` is a token (a writer that counts every takeover signal) or an appTab() (the actual app.js writer).
 async function withPage(server, page, body) {
-  const saved = globalThis.fetch; let takeovers = 0;
+  const saved = globalThis.fetch, savedStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'),
+    savedLocks = Object.getOwnPropertyDescriptor(globalThis.navigator, 'locks'); let takeovers = 0;
+  Object.defineProperty(globalThis, 'localStorage', {value: server.recovery.storage, configurable: true});
+  Object.defineProperty(globalThis.navigator, 'locks', {value: server.recovery.locks, configurable: true});
   globalThis.fetch = server.fetch;
   globalThis.stateWriter = typeof page === 'string' ? { token: () => page, takenOver: () => { takeovers++; } } : page.writer;
-  try { await body(); } finally { globalThis.fetch = saved; delete globalThis.stateWriter; }
+  try { await body(); } finally {
+    globalThis.fetch = saved; delete globalThis.stateWriter;
+    if (savedStorage) Object.defineProperty(globalThis, 'localStorage', savedStorage); else delete globalThis.localStorage;
+    if (savedLocks) Object.defineProperty(globalThis.navigator, 'locks', savedLocks); else delete globalThis.navigator.locks;
+  }
   return typeof page === 'string' ? takeovers : page.locked();
 }
 // #216 r3 MINOR-1: the actual app.js writer and api() (source text) over a real StateDelta stream session.
@@ -339,7 +348,8 @@ async function appTab(server, token) {
   const session = globalThis.StateDelta.createStreamSession(() => token);
   let locked = 0;
   const c = vm.createContext({ __httpTransport: httpTransport, __commandTransport: commandTransport, performance, Headers, URL, AbortController, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null,
-    setTimeout, clearTimeout, lastState: { character: { charId: account.characterId } },
+    setTimeout, clearTimeout, gameEntryBootstrap: {character: {accountId: account.accountId, charId: account.characterId}},
+    lastState: { character: { charId: account.characterId } },
     location: { href: 'https://example.test/' }, fetch: (...args) => server.fetch(...args), session,
     stateStreamTakenOver: () => { locked++; session.markTaken(); } });
   vm.runInContext(appImports(app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'))) + '\nstateStreamSession = session;', c);
@@ -406,7 +416,7 @@ test('every page write transport outside app.js api() sends the stream token', (
   assert.match(read('auction-client.mjs'), /createAuctionClient\(\{ fetcher = stateFetch,/);
   assert.match(read('poc/gacha-v1/gacha-client.mjs'), /createGachaClient\(\{ request = stateFetch,/);
   assert.match(read('player-web-observability.js'), /'x-state-token': globalThis\.stateWriter\?\.token\(\) \?\? ''/);
-  assert.match(read('service-push.mjs'), /const writer = globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, isCurrent: \(\) => !stopped && !session\.isTaken\(\),\s*takenOver: \(\) => \{if \(session\.connect\(\)\.resume\) taken\(\);\}\}/);
+  assert.match(read('service-push.mjs'), /const writer = globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, isCurrent: \(\) => !stopped && !session\.isTaken\(\),\s*\.\.\.\(accountId === null \? \{\} : \{recoveryScope: \(\) => \(\{accountId, charId: characterId\}\)\}\),\s*takenOver: \(\) => \{if \(session\.connect\(\)\.resume\) taken\(\);\}\}/);
 });
 
 test('standalone writer keeps the stream token, ignores early takeover, and invalidates after accepted takeover or stop', async t => {
@@ -425,7 +435,7 @@ test('standalone writer keeps the stream token, ignores early takeover, and inva
   const events = () => ({ hidden: false, addEventListener() {}, removeEventListener() {} });
   const previous = globalThis.stateWriter;
   let taken = 0;
-  const connect = () => connectServicePush({ characterId: 30, stateDelta: state,
+  const connect = (accountId = null) => connectServicePush({ characterId: 30, accountId, stateDelta: state,
     EventSourceImpl: Stream, documentImpl: events(), windowImpl: events(),
     newToken: () => 'standalone-token-1234', onTaken: () => { taken++; },
     setTimer: (fn, ms) => { const key = {}; timers.set(key, { fn, ms }); return key; },
@@ -435,6 +445,7 @@ test('standalone writer keeps the stream token, ignores early takeover, and inva
   const writer = globalThis.stateWriter;
   assert.equal(writer.token(), new URL(streams[0].url, 'https://example.test').searchParams.get('token'));
   assert.equal(writer.isCurrent(), true);
+  assert.equal(Object.hasOwn(writer, 'recoveryScope'), false, 'without authenticated account identity there is no durable owner');
   writer.takenOver();
   assert.equal(taken, 0, 'before acceptance this tab never held the character');
   assert.equal(writer.isCurrent(), true);
@@ -449,7 +460,8 @@ test('standalone writer keeps the stream token, ignores early takeover, and inva
   globalThis.stateWriter = replacement;
   connection.stop();
   assert.equal(globalThis.stateWriter, replacement, 'old stop cannot delete the new writer');
-  const next = connect(), nextWriter = globalThis.stateWriter;
+  const next = connect(20), nextWriter = globalThis.stateWriter;
+  assert.deepEqual(nextWriter.recoveryScope(), {accountId: 20, charId: 30}, 'authenticated standalone owner keeps exact account and character identity');
   next.stop();
   assert.equal(nextWriter.isCurrent(), false);
   assert.equal(globalThis.stateWriter, undefined, 'stop releases its own writer');
