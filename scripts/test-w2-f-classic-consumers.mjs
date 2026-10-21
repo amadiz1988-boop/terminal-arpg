@@ -67,8 +67,8 @@ test('classic image deadline settles once and removes handlers', async t => {
 test('late initial entry cannot replace a newer entry screen', async () => {
   const reads = [], paints = [];
   const c = vm.createContext({AbortController, setTimeout, clearTimeout,
-    stateStreamSession: {generation: () => 1, isTaken: () => false},
-    LOGIN_REQUEST_TIMEOUT_MS: 8000, authenticated: true,
+    stateStreamSession: {generation: () => 1, isTaken: () => false}, audioSaveTimer: null, petSettingsSaveTimer: null,
+    LOGIN_REQUEST_TIMEOUT_MS: 8000, authenticated: true, characterCreatePending: false, characterReleasePending: false,
     api: () => {const item = deferred(); reads.push(item); return item.promise;},
     readLoginHealth: async () => ({ok: true}), paintLoginServerStatus: value => paints.push(value),
     applyObservationPolicy() {}, applyWebExperienceTelemetry() {}, syncSupportDebugBanner() {}, oauthReturnNotice: () => '',
@@ -80,6 +80,45 @@ test('late initial entry cannot replace a newer entry screen', async () => {
   reads[1].resolve({account: null}); await second; const after = JSON.stringify(paints);
   reads[0].resolve({account: null}); await first;
   assert.equal(JSON.stringify(paints), after, 'old entry must not repaint login health or auth state');
+});
+
+function preferencesFixture() {
+  const reads = [], writes = [], store = new Map(); let petChange;
+  const c = vm.createContext({AbortController, setTimeout, clearTimeout,
+    stateStreamSession: {generation: () => 1, isTaken: () => false},
+    audioSaveTimer: null, petSettingsSaveTimer: null, characterCreatePending: false, characterReleasePending: false,
+    authenticated: true, petsEnabled: true, audioPrefs: {volume: 1}, defaultAudio: {}, accountPreferences: null,
+    localStorage: {getItem: key => store.get(key), setItem: (key, value) => store.set(key, value)},
+    window: {PetCompanionSettings: {hydrateFromApi: value => writes.push(value)}},
+    addEventListener: (_name, listener) => {petChange = listener;}, syncAudioControls() {}, unlockAudio() {},
+    api: (url, options = {}) => {const item = deferred(); reads.push({url, options, ...item}); return item.promise;}});
+  const start = app.includes('let accountAudioReadSerial') ? 'let accountAudioReadSerial' : 'function persistAudio()';
+  vm.runInContext(section('let classicAuthEpoch', '\nconst api = async') + section(start, '\nfunction monsterDisplayName'), c);
+  return {c, reads, writes, petChange, run: source => vm.runInContext(source, c)};
+}
+
+test('preferences read from an old account cannot hydrate the current account', async () => {
+  const f = preferencesFixture(); const work = f.run('loadAccountAudio()');
+  f.run('beginClassicAuthIntent()'); f.reads[0].resolve({preferences: {volume: 9}}); await work;
+  assert.equal(f.c.accountPreferences, null); assert.equal(f.c.audioPrefs.volume, 1); assert.equal(f.writes.length, 0);
+});
+
+test('older preference reads cannot overwrite a newer read or local edit', async () => {
+  const f = preferencesFixture(), first = f.run('loadAccountAudio()'), second = f.run('loadAccountAudio()');
+  f.reads[1].resolve({preferences: {volume: 2}}); await second;
+  f.reads[0].resolve({preferences: {volume: 9}}); await first;
+  assert.equal(f.c.audioPrefs.volume, 2);
+  const third = f.run('loadAccountAudio()'); f.c.authenticated = false; f.run('setAudio({volume: 3})');
+  f.reads[2].resolve({preferences: {volume: 8}}); await third;
+  assert.equal(f.c.audioPrefs.volume, 3);
+});
+
+test('audio and pet debounce never write after their original owner changes', async t => {
+  t.mock.timers.enable({apis: ['setTimeout']}); const f = preferencesFixture();
+  f.run('persistAudio()'); f.petChange({detail: {source: 'user', api: {pet: true}}});
+  f.run('stateStreamSession = {generation: () => 2, isTaken: () => false}');
+  t.mock.timers.tick(250); await flush();
+  assert.equal(f.reads.length, 0);
 });
 
 test('presence has a finite headers-only lifecycle even when abort is ignored', async t => {
