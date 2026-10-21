@@ -4,6 +4,8 @@
 // username/password entry so formal tests can keep social login only.
 // Server authority: GET options endpoint publishes the switch; POST account
 // answers confirmCode when the username is new and no confirmation was sent.
+import {requestResponseJson} from './http-read.mjs';
+
 export const LOGIN_REGISTER_CONFIG = Object.freeze({
   passwordLoginEnabled: true,
   endpoints: Object.freeze({ account: '/api/account', options: '/api/login-options' }),
@@ -38,9 +40,9 @@ export function nextModeAfterError(error, config = LOGIN_REGISTER_CONFIG) {
 
 export function createLoginRegisterAdapter({ fetchJson, config = LOGIN_REGISTER_CONFIG }) {
   return {
-    async options() {
+    async options(extra = {}) {
       try {
-        return await fetchJson(config.endpoints.options);
+        return await fetchJson(config.endpoints.options, extra);
       } catch {
         return null;
       }
@@ -78,7 +80,9 @@ export function createMockLoginRegisterBackend({ existing = {}, enabled = true, 
 }
 
 // DOM controller. app.js keeps the submit pipeline; this owns mode and the switch.
-export function mountLoginRegister(doc, { adapter, config = LOGIN_REGISTER_CONFIG }) {
+const loginMounts = new WeakMap();
+export function mountLoginRegister(doc, { adapter, config = LOGIN_REGISTER_CONFIG, isCurrent = () => true }) {
+  loginMounts.get(doc)?.dispose();
   const form = doc.querySelector('#loginForm');
   const username = doc.querySelector('#username');
   const password = doc.querySelector('#password');
@@ -86,7 +90,10 @@ export function mountLoginRegister(doc, { adapter, config = LOGIN_REGISTER_CONFI
   const confirmField = doc.querySelector('#passwordConfirmField');
   const error = doc.querySelector('#authError');
   let current = { ...config };
-  let mode = 'login';
+  let mode = 'login', disposed = false;
+  const optionsScope = new AbortController();
+  const cancelOptions = () => optionsScope.abort();
+  const ownsOptions = () => !disposed && !optionsScope.signal.aborted && isCurrent();
   const setMode = (next) => {
     mode = next;
     form.dataset.loginMode = next;
@@ -101,16 +108,31 @@ export function mountLoginRegister(doc, { adapter, config = LOGIN_REGISTER_CONFI
     for (const input of [username, password]) input.required = enabled;
     if (!enabled) setMode('login');
   };
-  username.addEventListener('input', () => mode === 'register' && setMode('login'));
+  const resetMode = () => !disposed && mode === 'register' && setMode('login');
+  const dispose = () => {
+    disposed = true;
+    cancelOptions();
+    username.removeEventListener?.('input', resetMode);
+    form.removeEventListener?.('submit', cancelOptions);
+    doc.defaultView?.removeEventListener('pagehide', dispose);
+  };
+  username.addEventListener('input', resetMode);
+  form.addEventListener('submit', cancelOptions);
+  doc.defaultView?.addEventListener('pagehide', dispose, {once: true});
   setMode('login');
   applyEnabled(current.passwordLoginEnabled);
-  void adapter.options().then((options) => applyEnabled(resolveLoginRegisterConfig(options, current).passwordLoginEnabled));
-  return {
+  void adapter.options({signal: optionsScope.signal, isCurrent: ownsOptions}).then(options => {
+    if (ownsOptions()) applyEnabled(resolveLoginRegisterConfig(options, current).passwordLoginEnabled);
+  }).catch(() => {}).finally(cancelOptions);
+  const controller = {
     get mode() { return mode; },
     get enabled() { return current.passwordLoginEnabled; },
-    applyEnabled,
+    dispose,
+    applyEnabled(enabled) {cancelOptions(); if (!disposed && isCurrent()) applyEnabled(enabled);},
     // Returns the request body to send, or null after showing the reason.
     plan() {
+      cancelOptions();
+      if (disposed || !isCurrent()) return null;
       const decision = decideLoginSubmit({
         enabled: current.passwordLoginEnabled, mode,
         username: username.value, password: password.value, confirm: confirm.value,
@@ -122,19 +144,22 @@ export function mountLoginRegister(doc, { adapter, config = LOGIN_REGISTER_CONFI
     },
     // True when the error only means "new username"; the card now asks for confirmation.
     handleError(err) {
-      if (nextModeAfterError(err, current) !== 'register') return false;
+      if (disposed || !isCurrent() || nextModeAfterError(err, current) !== 'register') return false;
       setMode('register');
       error.textContent = LOGIN_REGISTER_TEXT.confirmNeeded;
       confirm.focus();
       return true;
     },
   };
+  loginMounts.set(doc, controller);
+  return controller;
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   const fetchJson = async (url, options = {}) => {
-    const response = await fetch(url, { cache: 'no-store', ...options });
-    const data = await response.json().catch(() => null);
+    const {response, data} = await requestResponseJson(fetch, url, {
+      ...options, decode: response => response.json().catch(() => null),
+    });
     if (!response.ok) throw Object.assign(new Error(data?.error ?? '操作失敗'), { code: data?.code, payload: data });
     return data;
   };

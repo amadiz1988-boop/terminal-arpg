@@ -5160,8 +5160,7 @@ async function loginOrRegister(username, password, sex, registrationClient, deve
     if (!developerRegistration) {
       try {
         await assertRegistrationAllowed(registrationClient);
-      } catch (error) {
-        if (!(error instanceof HttpError)) console.error('registration_gate_error', error?.code ?? error?.message);
+      } catch {
         throw new HttpError(429, '註冊過於頻繁，請稍後再試', 3600, 'REGISTRATION_RATE_LIMITED');
       }
     }

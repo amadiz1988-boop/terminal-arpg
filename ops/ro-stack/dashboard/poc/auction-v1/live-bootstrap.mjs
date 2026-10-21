@@ -1,7 +1,7 @@
 import { createAuctionClient, auctionProjection, auctionResultLines } from '../../auction-client.mjs';
 import { connectServicePush } from '../../service-push.mjs';
 import {stateFetch} from '../../state-write.mjs';
-import {readResponseJson} from '../../http-read.mjs';
+import {readResponseJson, requestResponseJson} from '../../http-read.mjs';
 const client = createAuctionClient({update: showResult});
 const messages = {
   READ_TIMEOUT: '讀取逾時，請按「重新整理」手動再讀一次。',
@@ -69,8 +69,12 @@ async function open() {
     saved = { ...saved, ...patch }; audio = { ...value };
     try { localStorage.setItem('ro-audio', JSON.stringify(saved)); } catch {}
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => stateFetch('/api/preferences', { method: 'POST', credentials: 'same-origin', keepalive: true,
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).catch(() => {}), 250);
+    saveTimer = setTimeout(() => {
+      if (!owns()) return;
+      void requestResponseJson(stateFetch, '/api/preferences', {method: 'POST', keepalive: true,
+        signal: origin.signal, isCurrent: owns, decode: null,
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(patch)}).catch(() => {});
+    }, 250);
   }
   Object.assign(window.AUCTION_LIVE ??= {}, {
     client, initial: auctionProjection(client.raw), project: () => auctionProjection(client.raw), close, message, showResult,
