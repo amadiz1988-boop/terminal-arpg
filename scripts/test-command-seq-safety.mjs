@@ -142,8 +142,8 @@ else {
     check(!/DROP|REPLACE|IF NOT EXISTS/i.test(setup) && /CREATE DATABASE `/.test(setup) && /CREATE USER '/.test(setup), 'fixture plan: setup only creates (fails if the schema or user exists), never drops');
     check(plan.refuse_if_exists === true, 'fixture plan: refuses when the schema or user already exists');
     check((cleanup.match(/DROP DATABASE/g) ?? []).length === 1 && cleanup.includes('`' + plan.schema + '`') && cleanup.includes("'" + plan.user + "'"), 'fixture plan: cleanup names only this run\'s schema and user');
-    check(/^INSERT IGNORE INTO persistent_agent_command \(.*\) VALUES \('[0-9a-f-]{36}',\d+,'equip_item','\{\}','[0-9a-f]{64}',7,'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/.test(plan.accept_sample) && !/Symbol/.test(plan.accept_sample),
-      'fixture plan: accept statement = INSERT IGNORE with numeric revision and hash + scalar ROW_COUNT');
+    check(/^INSERT IGNORE INTO persistent_agent_command \(.*\) VALUES \('[0-9a-f-]{36}',\d+,'equip_item','\{\}','[0-9a-f]{64}',7,'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);$/.test(plan.accept_sample) && !/Symbol/.test(plan.accept_sample),
+      'fixture plan: accept statement = INSERT IGNORE with numeric revision and hash + ROW_COUNT / insert seq');
     check(/^SELECT c\.command_id,.*,c\.payload_hash,s\.account_id FROM persistent_agent_command c LEFT JOIN persistent_agent_state s ON s\.char_id=c\.char_id WHERE c\.command_id IN \('[0-9a-f-]{36}'\) LIMIT 1;$/.test(plan.replay_sql),
       'fixture plan: replay is the W2 admission read (commandViewSql admission:true: owner + hash checked by the caller)');
     check(plan.cid_min >= 910000000 && plan.cid_max < 920000000 && !plan.cids.includes(150069) && !plan.cids.includes(150075), 'fixture plan: every character id is 910000000+', `${plan.cid_min}..${plan.cid_max}`);

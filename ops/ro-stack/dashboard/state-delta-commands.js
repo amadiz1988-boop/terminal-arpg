@@ -3,6 +3,76 @@
 // itemRefusalText to globalThis.StateDelta.
 (function (root) {
   const {COMMAND_OUTCOME_TEXT, automationReasonText} = root.StateDelta;
+  // Native 56a1c3622: only the last arv survives folding/reconnect. Its durable command_seq watermark closes older journeys,
+  // never a frame seq/revision. Decorate the existing bus: K1 ranking, conflicts and listener delivery stay in its one pipeline.
+  const installed = Symbol.for('StateDelta.closedThrough');
+  function decorateCommands(bus, {keep = 64} = {}) {
+    if (bus[installed]) return bus;
+    Object.defineProperty(bus, installed, {value: true});
+    const {deliver, observe, pending, stats} = bus, inflight = new Map(), characters = new Map();
+    const capacity = Number.isSafeInteger(keep) && keep > 0 ? keep : 64;
+    const positive = value => Number.isSafeInteger(value) && value > 0;
+    const journey = row => row?.action === 'hunt' || row?.payload?.intentVersion === 2 &&
+      (row.action === 'world_map_teleport' && row.payload.kind === 'farm' ||
+        row.action === 'stop_farm' && typeof row.payload.nextFarmMap === 'string' && row.payload.nextFarmMap.trim().length > 0);
+    let lost = 0;
+    const retain = (map, key, value) => {
+      map.delete(key); map.set(key, value);
+      if (map.size > capacity) { map.delete(map.keys().next().value); lost += 1; }
+    };
+    const reconcile = (key, row) => {
+      const state = characters.get(row.charId);
+      if (!positive(row.seq) || !state || row.seq > state.closedThrough) return;
+      inflight.delete(key);
+      const current = bus.latest(row.commandId), last = state.arv;
+      const exact = last?.cmd === row.commandId && ['FARM_STARTED', 'FARM_BLOCKED', 'STANDBY'].includes(last.st);
+      deliver({command: {...(current?.charId === row.charId ? current : {}), ...row,
+        status: exact && last.st === 'FARM_STARTED' ? 'CONFIRMED' : 'REJECTED',
+        reasonCode: exact ? last.rc ?? null : 'FARM_ARRIVAL_SUPERSEDED'}});
+    };
+    bus.deliver = data => {
+      const accepted = deliver(data), incoming = data?.command;
+      if (!incoming?.commandId || !positive(incoming.charId)) return accepted;
+      const key = `${incoming.commandId}|${incoming.charId}`, current = bus.latest(incoming.commandId);
+      if (current?.charId !== incoming.charId) return accepted; // original bus rejected a foreign observer receipt
+      if (bus.isTerminal(current)) { inflight.delete(key); return accepted; }
+      const prior = inflight.get(key);
+      if (!prior && !journey(current)) return accepted;
+      // Identity only, no result history or private payload. Only a missing seq may be enriched by a duplicate Web202.
+      // The original accepted row (or its retained identity) owns the scope, never a duplicate the core bus discarded.
+      const row = {commandId: incoming.commandId, charId: incoming.charId, action: prior?.action ?? current.action,
+        seq: positive(prior?.seq) ? prior.seq : positive(current.seq) ? current.seq : incoming.seq};
+      retain(inflight, key, row); reconcile(key, row);
+      return accepted;
+    };
+    bus.observe = (charId, type, fields = {}) => {
+      // DeltaClient calls here only after its cid/epoch/seq/gap/gone checks. Position/gone cannot inject a watermark.
+      const cid = Number(charId);
+      if (positive(cid) && (type === 'full' || type === 'delta')) {
+        const prior = characters.get(cid), value = fields?.arv;
+        const arv = value && typeof value === 'object' && !Array.isArray(value)
+          ? {cmd: value.cmd, st: value.st, rc: value.rc} : null;
+        const closedThrough = Math.max(prior?.closedThrough ?? 0,
+          positive(fields?.closedThrough) ? fields.closedThrough : 0, positive(value?.closedThrough) ? value.closedThrough : 0);
+        if (closedThrough || arv || prior) {
+          retain(characters, cid, {closedThrough, arv: type === 'full' || fields?.arv !== undefined ? arv : prior?.arv ?? null});
+          for (const [key, row] of inflight) if (row.charId === cid) reconcile(key, row);
+        }
+      }
+      return observe(charId, type, fields);
+    };
+    bus.pending = (limit = 8) => [...new Set([...inflight.values()].reverse().map(row => row.commandId)
+      .concat(pending(limit)))].slice(0, limit);
+    bus.stats = () => ({...stats(), lost});
+    return bus;
+  }
+  if (!root.StateDelta.createCommandBus[installed]) {
+    const create = root.StateDelta.createCommandBus;
+    const factory = (options = {}) => decorateCommands(create(options), options);
+    Object.defineProperty(factory, installed, {value: true});
+    root.StateDelta.createCommandBus = factory;
+  }
+  decorateCommands(root.StateDelta.commands);
   // C8 (§9.2): one read of every pending command when results may have been lost: (1) the first accepted full after each open(),
   // (2) an accepted full with a new epoch (once per connection generation and epoch), (3) a full marked cr:1 (an older server's
   // mark for command frames it dropped while congested; since G8L-211 P0 it closes that viewer instead, so this is case (1)), and a command frame with lost>0 (C9). read(charId, commandId) is one GET whose row

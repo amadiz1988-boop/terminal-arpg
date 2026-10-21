@@ -306,6 +306,7 @@ const SAMPLES = Object.freeze({
   farm: { kills: 3, gainB: 1, gainJ: 1 }, kills: 3, grind: { map: 'x' }, cstream: {}, inv: { gen: 2, d: [{ i: 0, id: 501, n: 299, eq: 0 }] },
   weight: [130, 2000], slots: [10, 100], supply: { item: 501, amount: 3 }, map: 'geffen', x: 101, y: 102, dead: false, respawning: false,
   cycles: { n: 2 }, stats: { str: 11 }, equip: [[2, 1201, 1]], buffs: [],
+  closedThrough: 42, dest: { by: 'player', map: 'prt_fild08' },
 });
 const SHAPE_SAMPLES = { 'pair<int,int>': [1, 2], int: 7, string: 'x', bool: true };
 const sampleFor = ({ key, shape }) => Object.hasOwn(SAMPLES, key) ? SAMPLES[key] : (SHAPE_SAMPLES[shape] ?? {});

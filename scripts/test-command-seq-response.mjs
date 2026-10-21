@@ -1,5 +1,5 @@
 // G8L-211 W-RESULT-a: server command_seq -> pending.seq (DECISIONS 2026-10-21).
-// RED phase only. Real writer/gate, actual Dashboard queue + POST slices, real SELECT parser/view/push,
+// Real writer/gate, actual Dashboard queue + POST slices, real SELECT parser/view/push,
 // real Native-frame validator and HTTP Native-wait guard. No DB/Native process or test character.
 // SQL boundary double is closed: only the exact INSERT/SELECT shapes below are understood; unknown SQL throws.
 import test from 'node:test';
@@ -193,7 +193,7 @@ test('SEQ W2: other shared-writer callers keep their exact old scalar/no-row-cou
   assert.match(db.calls[0], /; SELECT ROW_COUNT\(\);$/);
   assert.doesNotMatch(db.calls[0], /LAST_INSERT_ID/);
   const noCount = await withRegisteredCommand('allocate_stat_point', () => enqueueCommand(commandWriteGrant('allocate_stat_point'), row(id(2)),
-    { sql: statement => statement, rowCount: false }));
+    { sql: statement => statement, rowCount: false, resultSeq: true }));
   assert.doesNotMatch(noCount, /SELECT|LAST_INSERT_ID/);
   const pruneArgs = [];
   const prune = enqueueCommand(serverCommandGrant('auction.prune', 'auction_mail_prune'), { ...row(), action: 'auction_mail_prune' },
@@ -283,6 +283,14 @@ test('INTENT SQL: the closed double evaluates only the precise three-key project
   for (const expression of ['c.payload', "HEX(c.payload)", INTENT_PROJECTION.replace("'nextFarmMap'", "'privateRoute'")])
     assert.throws(() => selectedLine(sqlFor(expression), stored), /UNSUPPORTED_VIEW_COLUMN/);
   assert.equal(selectedLine(sqlFor(INTENT_PROJECTION), { ...stored, action: 'send_whisper' }), '');
+});
+
+test('INTENT SQL production: projection is the exact minimal object, never the private payload', () => {
+  const projected = columns(commandViewSql({ ids: [id(1)], admission: true }).match(/^SELECT ([\s\S]+) FROM /)[1]);
+  assert.ok(projected.includes(INTENT_PROJECTION), 'production must project the closed three-key object');
+  assert.ok(!projected.includes('c.payload') && !projected.includes('HEX(c.payload)'), 'no raw private payload projection');
+  assert.equal(projected[8], RECEIPT_PROJECTION, 'receipt stays at its incumbent offset');
+  assert.deepEqual(projected.slice(9), ['c.command_seq', INTENT_PROJECTION, 'c.payload_hash', 's.account_id']);
 });
 
 test('INTENT H0: actual ownership POST 202 ignores browser payload/seq and keeps one SQL', async () => {
@@ -417,9 +425,20 @@ test('INTENT privacy controls: shared view cannot expose arbitrary payloads or c
     ['stop_farm', { intentVersion: 1, nextFarmMap: 'pay_fild01' }],
     ['stop_farm', { intentVersion: 2, nextFarmMap: '' }],
     ['stop_farm', { intentVersion: 2, nextFarmMap: 123 }],
+    ['stop_farm', { intentVersion: 2, nextFarmMap: 'x'.repeat(32) }],
+    ['stop_farm', { intentVersion: 2, nextFarmMap: 'private/map' }],
+    ['stop_farm', { intentVersion: '2', nextFarmMap: 'pay_fild01' }],
     ['stop_farm', null], ['stop_farm', []], ['stop_farm', 'private'],
   ];
   for (const [action, payload] of invalid) publicIntent(buildCommandView({ ...row(), action, payload }, ''), null);
+});
+
+test('SEQ numeric boundary: only positive safe integer command_seq is exposed, never revision fallback', () => {
+  for (const seq of [undefined, null, '', '301', 0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    const view = buildCommandView({ ...row(), seq }, '');
+    assert.ok(!('seq' in view), `invalid seq ${String(seq)} must not become a revision fallback`);
+  }
+  assert.equal(buildCommandView({ ...row(), seq: Number.MAX_SAFE_INTEGER }, '').seq, Number.MAX_SAFE_INTEGER);
 });
 
 test('SEQ controls: production grant/frame/Native-wait validators reject bad input, not permissive doubles', async () => {

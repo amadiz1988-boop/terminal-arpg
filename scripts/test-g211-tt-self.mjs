@@ -79,7 +79,9 @@ function entryFactory(mode = 'good') {
 class MutatingRelay extends PaNotifyRelay { // a relay that changes the frame (drops the receipt)
   handle(event) { super.handle(event?.t === 'command' && event.command?.receipt ? { ...event, command: { ...event.command, receipt: null } } : event); }
 }
-const REPLACE_DEDUPE = "if (prior && prior.status === command.status && (prior.reasonCode ?? null) === (command.reasonCode ?? null)) {";
+// Mutate the actual repeat branch: turning off its condition alone now falls through to K1's terminal guard and still
+// suppresses the repeat. Instead make that branch notify/accept again, so A3_DUP must catch a real duplicate delivery.
+const REPLACE_DEDUPE = 'if (!prior.receipt && command.receipt) seen.get(key).command = command;\n          return false;';
 const REPLACE_UNCERTAIN = "return status === 'ACCEPTED' && UNCERTAIN_REASONS.has(reason) ? 'UNCERTAIN' : 'PENDING';";
 const real = createRealEnv({ kinds: KINDS });
 
@@ -116,7 +118,8 @@ test('A3a-d: relay bytes, cells, Chinese text, UNCERTAIN, duplicates (real relay
   await fails(checkA3(ROW, EXAMPLES, createRealEnv({ kinds: KINDS,
     pageOptions: { mutateDelta: source => mutateText(source, REPLACE_UNCERTAIN, REPLACE_UNCERTAIN.replace("'UNCERTAIN' :", "'CONFIRMED' :")) } })), 'A3_UNCERTAIN:');
   await fails(checkA3(ROW, EXAMPLES, createRealEnv({ kinds: KINDS,
-    pageOptions: { mutateDelta: source => mutateText(source, REPLACE_DEDUPE, 'if (false) {') } })), 'A3_DUP:');
+    pageOptions: { mutateDelta: source => mutateText(source, REPLACE_DEDUPE,
+      REPLACE_DEDUPE.replace('return false;', 'for (const listener of [...(waiters.get(id) ?? [])]) listener(command); return true;')) } })), 'A3_DUP:');
 });
 // A4 runs the P-GUARD page fixture (scripts/g211-page-fixture.mjs, scenario `command`): the REAL dashboard page, one command press, the
 // result pushed on the state stream, then 5 virtual seconds. Bad pages are the real app.js with one line changed in memory.
