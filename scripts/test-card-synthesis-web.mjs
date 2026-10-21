@@ -168,6 +168,34 @@ function harness(script) {
   return {c, posts, store, setSnapshots: s => { snapshots = s; }};
 }
 const lines = [{inventoryIndex: 2, itemId: b1, quantity: 3}];
+await at('partial deletion rejection clears pending but locks stale materials until authoritative inventory arrives', async () => {
+  const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'CARD_SYNTHESIS_INPUT_DELETE_FAILED'})});
+  h.c.snapshot = snap; h.c.select('BOSS', lines, svc); await h.c.submit();
+  assert.equal(h.c.pending, null); assert.equal(h.store.size, 0); assert.equal(h.c.selection, null);
+  assert.equal(h.c.inventoryBlocked, true);
+  assert.equal(h.c.select('BOSS', lines, svc), false);
+  const pushed = {character: {charId: 9}, inventoryGeneration: 8, inventory: after.inventory, automationNative: {revision: 41}};
+  assert.equal(h.c.applyInventory({...pushed, character: {charId: 10}}), false);
+  assert.equal(h.c.applyInventory({...pushed, inventoryGeneration: 7}), false);
+  assert.equal(h.c.inventoryBlocked, true);
+  assert.equal(h.c.applyInventory(pushed), true);
+  assert.equal(h.c.inventoryBlocked, false); assert.equal(h.c.snapshot.inventoryGeneration, 8);
+  assert.equal(h.c.snapshot.holdings.some(x => x.inventoryIndex === 2), false);
+  assert.equal(h.c.applyInventory({...pushed, inventoryGeneration: 7}), false);
+  assert.equal(h.posts.length, 1);
+});
+await at('inventory delta before rejection is retained; pending-free manual check works and stale reads cannot unlock', async () => {
+  const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'CARD_SYNTHESIS_INPUT_DELETE_FAILED'})});
+  h.c.snapshot = snap; h.c.pending = {...intent, charId: 9, accountId: 3};
+  h.c.applyInventory({character: {charId: 9}, inventoryGeneration: 8, inventory: after.inventory, automationNative: {revision: 41}});
+  await h.c.checkResult(); assert.equal(h.c.inventoryBlocked, false); assert.equal(h.c.snapshot.inventoryGeneration, 8);
+  await h.c.read(); assert.equal(h.c.snapshot.inventoryGeneration, 8, 'older HTTP answer cannot replace pushed materials');
+  h.c.snapshot = snap; h.c.pending = {...intent, charId: 9, accountId: 3}; await h.c.checkResult();
+  assert.equal(h.c.pending, null); assert.equal(h.c.inventoryBlocked, true);
+  await h.c.checkInventory(); assert.equal(h.c.inventoryBlocked, true, 'old manual answer remains locked');
+  h.setSnapshots([after]); await h.c.checkInventory();
+  assert.equal(h.c.inventoryBlocked, false); assert.equal(h.c.snapshot.inventoryGeneration, 8); assert.equal(h.posts.length, 0);
+});
 await at('rapid double click sends one command', async () => {
   const h = harness({command: () => ({commandId: id, action: 'service_card_synthesis', status: 'REJECTED', reasonCode: 'INVENTORY_FULL'})});
   await h.c.read(); h.c.select('BOSS', lines, h.c.snapshot.services[0]);

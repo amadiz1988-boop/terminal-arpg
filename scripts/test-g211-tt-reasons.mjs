@@ -25,6 +25,14 @@ const setOf = (re, source) => {
   return [...body.matchAll(/'([A-Za-z0-9_]+)'/g)].map(match => match[1]);
 };
 
+test('card synthesis contract covers partial deletion rejection and removes the fee rejection', () => {
+  assert.equal(file.codes.CARD_SYNTHESIS_INPUT_DELETE_FAILED.kind, 'REJECTED');
+  assert.equal(Object.hasOwn(file.codes, 'ZENY_INSUFFICIENT'), false);
+  const rejects = readRepo('docs/g211/native-contract/reject-sites.json');
+  assert.match(rejects, /CARD_SYNTHESIS_INPUT_DELETE_FAILED/);
+  assert.doesNotMatch(rejects, /all rejections before.*draw|ZENY_INSUFFICIENT/);
+});
+
 test('pinned reason-codes.json is what the plan measured: 66 codes + 14 push-only', () => {
   assert.equal(Object.keys(file.codes).length, 66);
   assert.equal(Object.keys(file.pushOnly).length, 14);
