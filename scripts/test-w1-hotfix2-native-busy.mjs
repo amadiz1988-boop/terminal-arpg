@@ -132,6 +132,54 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
 }
 const outcome = promise => promise.then(value => ({ value }), error => ({ error }));
 
+// W3-HF: the real departure paths must hand the saved farm to N-ARRIVE-N1.
+// These are transport doubles, not a replacement Native validator or arrival simulator.
+for (const supply of [false, true]) {
+  for (const entry of ['rainbow-idle', 'rainbow-farming', 'hunt']) {
+    test(`W3-HF ${entry}, supply=${supply}: departure carries canonical rules, never a Web arrival start`, async () => {
+      const w = world({ supply, mode: entry === 'rainbow-farming' ? 'AUTO_FARM' : 'PERSISTENT_IDLE' });
+      const rules = { targetMap: FARM, lootEnabled: true, survivalEnabled: true, deathRecoveryEnabled: true,
+        attackDistance: 3, maxAttackDistance: 6, skillEnabled: false };
+      w.context.buildCanonicalFarmRules = async (_account, requested) => ({ ...rules, ...requested });
+      const id = randomUUID();
+      if (entry === 'hunt') await w.hunt(id);
+      else await w.context.queueManualRainbowIntent(account, FARM, 'farm', id);
+      const teleport = w.commands.find(row => row.action === 'world_map_teleport');
+      assert.ok(teleport, 'the real entry reaches the teleport command');
+      assert.deepEqual(teleport.payload.farmRules, rules, 'N-ARRIVE-N1 needs the complete canonical farmRules at departure');
+      assert.equal(teleport.commandId, id);
+      assert.equal(teleport.payload.targetMap, FARM);
+      assert.equal(teleport.payload.kind, 'farm');
+      assert.equal(w.commands.some(row => row.action === 'start_farm'), false, 'Web does not wait for arrival or enqueue start_farm');
+      if (supply) assert.deepEqual(teleport.payload.supplyPolicy, { enabled: true });
+      console.log(`W3-HF farmRules bytes=${Buffer.byteLength(JSON.stringify(teleport.payload.farmRules))}`);
+    });
+  }
+}
+
+test('W3-HF same-map hunt still starts directly; same-map selection retains the activation id', async () => {
+  const hunt = world({ map: FARM });
+  await hunt.hunt(randomUUID());
+  assert.deepEqual(hunt.commands.map(row => row.action), ['start_farm']);
+  const selection = world({ map: FARM });
+  const id = randomUUID();
+  const result = await selection.context.queuePlayerWorldMapTeleport(account,
+    await selection.context.readCharacterControllerStatus(), FARM, 'farm', { requestId: id });
+  assert.equal(result.cost, 0);
+  assert.equal(result.cooldownSeconds, 0);
+  assert.equal(result.command.commandId, teleportStepCommandId(id, 'farm-activation'));
+  assert.deepEqual(selection.commands.map(row => row.action), ['start_farm']);
+});
+
+test('W3-HF town departure has no farmRules; duplicate manual request does not requeue', async () => {
+  const w = world();
+  const id = randomUUID();
+  await w.context.queueManualRainbowIntent(account, 'payon', 'town', id);
+  await w.context.queueManualRainbowIntent(account, 'payon', 'town', id);
+  assert.equal(w.commands.length, 1);
+  assert.equal(Object.hasOwn(w.commands[0].payload, 'farmRules'), false);
+});
+
 test('A. smoke ②：待機中按狩獵被 Native 拒絕後再按，第二按照樣送給 Native（不是網頁 409）', async () => {
   const w = world();
   const first = randomUUID(), second = randomUUID();
