@@ -300,6 +300,7 @@ for (const path of ['/api/grind-target', '/api/automation', '/api/admin/characte
       nativeSupplyServicePlan: async () => ({}), loadNativeSupplyPolicy: async () => ({}), buildCanonicalFarmRules: async () => ({}),
       playerWorldMapAvailability: async () => ({ maps: [{ map: 'target' }] }), worldMapSelectionRefusal: () => null,
       farmSelectionActivation: async () => ({}), writePersistedRelocation: async () => {}, clearPersistedRelocation: async () => {},
+      readFile: async () => JSON.stringify({ mapId: 'origin', source: 'PLAYER' }), unlink: async () => {},
       writeJsonAtomic: async () => {}, join: () => '', instancesRoot: '', instanceId: () => '', observationConfigCache: new Map(),
       coordinatorDeadlineMsForRouteSteps: () => 1,
       queueArrivedFarmActivation: async () => { await write('start_farm', db); return { commandId: row().commandId }; },
