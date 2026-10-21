@@ -61,11 +61,13 @@ function classic(fetchImpl) {
   assert.ok(start >= 0 && end > start);
   const source = app.slice(start, end).replace(/import\('\/(?:http-read|command-post)\.mjs\?[^']+'\)/g, 'Promise.resolve(http)');
   const state = {generation: () => 1, isTaken: () => false};
-  return vm.runInNewContext(`${source}; api`, {http, fetch: fetchImpl, stateStreamSession: state,
+  const context = vm.createContext({http, fetch: fetchImpl, stateStreamSession: state,
     connectionLock: null, inventoryLoading: false, lastState: {character: {charId: 7}},
     performance, Headers, URL, location: {href: 'https://fixture.invalid/'}, AbortController, setTimeout, clearTimeout,
     LOGIN_DOWN_MESSAGE: '無法連上伺服器，請稍後再試', webLatencyTrace: {}, parseServerTiming: () => ({}),
     stateStreamHeld: () => false, stateStreamTakenOver: () => {throw Error('stale takeover');}});
+  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'), context);
+  return vm.runInContext(`${source}; api`, context);
 }
 const resultWithin = async work => {
   let timer;

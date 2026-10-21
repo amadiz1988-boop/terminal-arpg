@@ -3,8 +3,9 @@ import * as httpTransport from '../ops/ro-stack/dashboard/http-read.mjs';
 import * as commandTransport from '../ops/ro-stack/dashboard/command-post.mjs';
 import {browserRecoveryFixture} from './lib/browser-recovery-fixture.mjs';
 const browserRecovery = browserRecoveryFixture(); // One origin for the real module-level CommandTracking journal.
-const appImports = text => text.replace(/await import\('\/http-read\.mjs[^']*'\)/g, '__httpTransport')
-  .replace(/await import\('\/command-post\.mjs[^']*'\)/g, '__commandTransport');
+const appImports = text => text.replace(/import\('\/http-read\.mjs[^']*'\)/g, 'Promise.resolve(__httpTransport)')
+  .replace(/import\('\/command-post\.mjs[^']*'\)/g, 'Promise.resolve(__commandTransport)');
+const trackingSource = readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8');
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -193,6 +194,7 @@ test('real browser transport retains UUID on retry and opens the existing takeov
         text: async () => JSON.stringify(denied ? { code: 'state_session_taken' } : { ok: true }) };
     }, session: { isTaken: () => false, generation: () => 0, connect: () => ({ token: 'page-token-1234', resume: true }) }, // stream accepted
   });
+  vm.runInContext(trackingSource, c);
   vm.runInContext(appImports(code) + '\nstateStreamSession = session;', c);
   c.options = { method: 'POST', body: JSON.stringify({ action: 'start' }) };
   await vm.runInContext("api('/api/automation', options)", c);
@@ -352,6 +354,7 @@ async function appTab(server, token) {
     lastState: { character: { charId: account.characterId } },
     location: { href: 'https://example.test/' }, fetch: (...args) => server.fetch(...args), session,
     stateStreamTakenOver: () => { locked++; session.markTaken(); } });
+  vm.runInContext(trackingSource, c);
   vm.runInContext(appImports(app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys'))) + '\nstateStreamSession = session;', c);
   return { session, writer: c.stateWriter, locked: () => locked,
     api: (url, options) => { c.args = [url, options]; return vm.runInContext('api(...args)', c); } };

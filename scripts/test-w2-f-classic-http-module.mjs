@@ -22,17 +22,20 @@ function fixture(kind, {module, transport} = {}) {
     setTimeout: (callback, delay) => {timers.set(++next, {callback, delay}); return next;},
     clearTimeout: id => timers.delete(id),
     requestResponseJson: http.requestResponseJson,
-    loadTransport: () => {imports++; return module ?? Promise.resolve(kind === 'command' || kind === 'replay-abandon' ? context.commandTransport : http);},
+    loadTransport: () => {imports++; return module ?? Promise.resolve(kind === 'command' || kind === 'replay-abandon' ? context.commandTransport : context.httpTransport);},
     fetch: (_url, options) => {calls++; requests.push(options); signal = options.signal; return transport?.(options, calls) ?? Promise.resolve({ok: true, status: 200,
       headers: new Headers({'content-type': 'application/json'}), json: async () => ({command: {commandId: 'id'}}), text: async () => '{}'});},
     authenticated: true, stateWriter: writer, connectionLock: null, inventoryLoading: false,
     stateStreamSession: {isTaken: () => false, generation: () => 1, connect: () => ({token})},
     currentWebInterest: () => 'IDLE_PAGE', currentWebViewMode: () => 'low', webViewerId: 'viewer',
     lastState: {character: {charId: 7}}, LOGIN_DOWN_MESSAGE: '服務暫時無法連線',
-    StateDelta: {commands: {}, createCommandReplay: options => {replay = options; return options;}, retryAfterMs: () => 0},
   });
   context.window = context;
+  context.httpTransport = Object.fromEntries(['requestResponseJson', 'readResponseJson'].map(name => [name,
+    (fetchImpl, url, options) => http[name](fetchImpl, url, {setTimer: context.setTimeout, clearTimer: context.clearTimeout, ...options})]));
   vm.runInContext(tracking, context);
+  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8'), context);
+  context.StateDelta.createCommandReplay = options => {replay = options; return options;};
   context.stateFetch = context.fetch;
   vm.runInContext(commandPost.replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '') +
     '\nglobalThis.commandTransport = {requestCommandResponseJson, abandonCommand};', context);
@@ -99,6 +102,7 @@ for (const kind of ['api', 'replay-read']) for (const stage of ['headers', 'body
     const original = [...f.timers.values()][0];
     await flush(); assert.equal(f.calls, 1);
     assert.ok([...f.timers.values()].includes(original), 'module completion cannot restart the original deadline');
+    assert.equal(f.timers.size, 1, 'transport cannot create a second deadline after module loading');
     original.callback(); await flush(); assert.equal(settled, true); assert.equal(f.signal.aborted, true);
     late.resolve(stage === 'headers' ? {ok: true, json: async () => ({}), text: async () => '{}'} : '{}');
     await work; await flush(); assert.equal(f.timers.size, 0);
@@ -110,6 +114,7 @@ test('classic command first-attempt deadline preserves the same-ID bounded resen
     Promise.resolve({ok: true, status: 202, headers: new Headers({'content-type': 'application/json'}), text: async () => '{"command":{"commandId":"id"}}'})});
   let settled = false;
   const work = f.invoke().then(value => {settled = true; return value;});
+  work.catch(() => {});
   assert.equal(f.timers.size, 1, 'first attempt starts before import');
   const original = [...f.timers.values()][0];
   await flush(); assert.equal(f.calls, 1); assert.ok([...f.timers.values()].includes(original));
@@ -117,6 +122,7 @@ test('classic command first-attempt deadline preserves the same-ID bounded resen
   assert.equal(settled, false, 'first acceptance loss must not cancel the whole resend chain');
   assert.equal(f.requests[0].signal.aborted, true);
   const backoff = [...f.timers.values()][0]; assert.equal(backoff.delay, 250); backoff.callback();
+  await flush(); assert.equal(f.calls, 2, 'the resend needs a fresh finite HTTP deadline');
   await work;
   assert.equal(f.calls, 2); assert.equal(f.requests[0].body, f.requests[1].body);
   assert.equal(f.requests[1].headers.get('x-command-resend'), '1'); assert.equal(f.timers.size, 0);
@@ -125,6 +131,7 @@ test('classic command first-attempt deadline preserves the same-ID bounded resen
 test('classic telemetry remains headers-only after module loading', async () => {
   let bodies = 0;
   const f = fixture('telemetry', {transport: async () => ({ok: true, json: () => {bodies++; return new Promise(() => {});}, text: () => {bodies++; return new Promise(() => {});}})});
-  await f.invoke();
-  assert.equal(f.calls, 1); assert.equal(bodies, 0); assert.equal(f.timers.size, 0);
+  const work = f.invoke(); await flush();
+  assert.equal(f.calls, 1); assert.equal(bodies, 0, 'headers-only transport must not enter a body decoder');
+  await work; assert.equal(f.timers.size, 0);
 });

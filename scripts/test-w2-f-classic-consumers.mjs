@@ -170,6 +170,7 @@ test('presence has a finite headers-only lifecycle even when abort is ignored', 
     authenticated: true, stateStreamSession: {isTaken: () => false, connect: () => ({token: 't'})},
     currentWebInterest: () => 'IDLE_PAGE', currentWebViewMode: () => 'low', webViewerId: 'v',
     fetch: async (_url, options) => {signal = options.signal; return new Promise(() => {});}});
+  vm.runInContext(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'), c);
   vm.runInContext(source, c);
   const work = vm.runInContext('reportWebPresence()', c).then(() => {settled = true;}); await flush();
   t.mock.timers.tick(12_000); await flush();
