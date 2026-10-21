@@ -4,26 +4,20 @@
 // (tests/test-g211-tt-fields.mjs, -reasons.mjs measure the evidence).
 export const OWNERS = Object.freeze(['J1', 'J2', 'J3', 'J4', 'W-HUNT', 'W2-F', 'W-GATE', 'W-ADMIT', 'W-RESULT', 'W-RESULT-a', 'W6-B', 'N-RESULT', 'N-PREFIX', 'TT-N', 'RETIRE']);
 
-// Native notify keys (34, notify-fields.json once TT-N pins it). One group: the page does not apply pushed fields through
+// Native notify keys (37, pinned notify-fields.json). One group: the page does not apply pushed fields through
 // StateApply yet (state-apply.js: "Nothing calls this file yet"); W6-B wires app.js.
 export const FIELD_GROUPS = Object.freeze([
   Object.freeze({ scope: 'notify-fields', owner: 'W6-B', status: 'legacy', until: '2026-11-13', legacy: Object.freeze(['app-not-applying-state-apply']) }),
 ]);
 
-// Reason codes (reason-codes.json). c1: a player code without Chinese text in the tables that exist today (measured list:
-// pins/c1-missing.json, shrink only); c2: Native has no `t=command` terminal frame for most actions (N-RESULT);
-// admission: the pre-acceptance refusal codes are not in the pinned file yet (TT-N adds the `admission` section).
+// Reason codes (reason-codes.json): C1 has no missing generated player sentences, C4 agrees in the actual module/VM
+// and admission is pinned. Only C2 still awaits Native's result-site evidence (N-RESULT).
 export const CODE_GROUPS = Object.freeze([
-  Object.freeze({ scope: 'c1-player-text', owner: 'W-RESULT', status: 'legacy', until: '2026-11-10', legacy: Object.freeze(['no-single-reason-text']) }),
   Object.freeze({ scope: 'c2-terminal-push', owner: 'N-RESULT', status: 'legacy', until: '2026-11-02', legacy: Object.freeze(['no-command-frame']) }),
-  // C4 measured a real gap: Native classifies WORLD_MAP_TELEPORT_RESULT_UNKNOWN as UNCERTAIN, neither Web copy (command-outcome.mjs,
-  // state-delta.js) does, so the page would treat an ACCEPTED row with that reason as PENDING. Product behaviour is not changed here;
-  // W-RESULT adds the code to both copies and deletes it from `legacy`.
-  Object.freeze({ scope: 'c4-classification', owner: 'W-RESULT', status: 'legacy', until: '2026-11-10', legacy: Object.freeze(['WORLD_MAP_TELEPORT_RESULT_UNKNOWN']) }),
 ]);
 
-// Native generated files the Web copy cannot hold yet (TT-N not merged). Listed in manifest.json `pending` as well; the two
-// lists must agree. A pending file is a deadline, not a skip: at `until` the ratchet goes red.
+// Native generated files not pinned yet. Listed in manifest.json `pending` as well; the two lists must agree.
+// A pending file is a deadline, not a skip: at `until` the ratchet goes red.
 export const PENDING = Object.freeze([
   // N-RESULT's generated list of result exits (M1 PLAN: gen-cmd-contract.py writes it in the N-RESULT pack, due 11-02, not in TT-N); the film column (`travel` rows need a stage:'travel' exit) is measured against it once pinned.
   Object.freeze({ file: 'result-sites.json', owner: 'N-RESULT', until: '2026-11-02' }),

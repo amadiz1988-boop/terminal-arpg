@@ -142,6 +142,7 @@ function world({ map = HUB, supply = false, preflight = { allowed: true }, targe
     waitForResetCommand: async () => { throw new Error('not under test'); },
   };
   // The real SQL boundary: INSERT IGNORE + ROW_COUNT in one call; the admission view SELECT.
+  const TAB = String.fromCharCode(9);
   const sql = async (statement) => {
     await null;
     if (/^\s*SELECT\b/i.test(statement)) {
@@ -155,7 +156,8 @@ function world({ map = HUB, supply = false, preflight = { allowed: true }, targe
     if (!stored) db.rows.set(id, { commandId: id, action: statement.match(/VALUES \('[^']+',\d+,'([^']+)'/)[1], status: 'QUEUED' });
     if (db.insert === 'commit-then-throw') throw new Error('Connection lost: The server closed the connection.');
     if (db.insert === 'resend') return '0'; // an earlier copy of this request already stored the row
-    return stored ? '0' : '1';
+    // main #296: the same call also returns LAST_INSERT_ID (the command seq) beside ROW_COUNT, tab-separated.
+    return stored ? '0' : `1${TAB}${db.rows.size}`;
   };
   const push = createCommandResultPush({ sql, broker: {}, log() {},
     conflictError: () => new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict') });
@@ -406,8 +408,13 @@ test('fix5 R4-M1：GRIND_TARGET_BUSY 的 503 回應帶 code，網頁有中文白
   const codes = runInNewContext(between('const PLAYER_REFUSAL_CODES = new Set([', '\nfunction playerRefusalCode') + '\n' +
     topLevel('function playerRefusalCode(') + '\nplayerRefusalCode', { Set, String });
   assert.deepEqual({ ...codes(new HttpError(503, 'GRIND_TARGET_BUSY', 1), 503) }, { code: 'GRIND_TARGET_BUSY' });
-  const page = readFileSync(join(stack, 'dashboard/state-delta.js'), 'utf8');
-  assert.match(page, /GRIND_TARGET_BUSY: '[^'A-Za-z]*[一-鿿][^']*'/, 'state-delta.js 要有中文句子');
+  // main #296: one reason table (reason-text.json → generated block in state-delta.js); ask the page's real lookup.
+  const page = { setTimeout, clearTimeout, AbortController, console };
+  page.globalThis = page;
+  runInNewContext(readFileSync(join(stack, 'dashboard/state-delta.js'), 'utf8'), page);
+  const text = page.StateDelta.knownReasonText('GRIND_TARGET_BUSY');
+  assert.match(String(text), /^[^A-Za-z]*[一-鿿][^A-Za-z]*$/, 'state-delta.js 要有中文句子');
+  assert.equal(page.StateDelta.automationReasonText('GRIND_TARGET_BUSY', '伺服器操作失敗'), text, '畫面用這一句，不是伺服器的通用訊息');
 });
 
 // R4-m1：grind-target.json 損毀（JSON 解析失敗）時，提交區跟 readGrindTarget 一樣當作沒有設定，預設政策能寫回有效值。

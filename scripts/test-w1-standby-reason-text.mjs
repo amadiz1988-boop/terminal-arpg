@@ -1,30 +1,26 @@
-// PR-W1 fix4：待機原因表補兩碼（SUPPLY_RETRY_EXHAUSTED、STORAGE_ITEM_REJECTED），五個待機終態碼的「碼→中文」只有一份：
-//   ops/ro-stack/dashboard/standby-reason-text.mjs（匯出 STANDBY_REASON_TEXT，並掛在 globalThis.StandbyReasonText 給 classic script 用）。
-//   - 句子逐字取 Native（ghost-island-rathena 75af69f persistent_agent.cpp:862-878，note_goal_blocked 的 facts["message"]）。
-//   - state-delta.js 只引用它（不再有自己的中文）、維持 ≤800 行；service-entry-messages.mjs 的 D7 三碼也改成引用，沒有第二份。
-//   - 瀏覽器：index.html 在 state-delta.js 之前載入這個 module（module script 與 defer script 依文件順序執行）。
-// 預設用 scripts/fixtures 的真實 Native 原始碼節錄；有 Native checkout 時再核對原始碼：
-//   node scripts/test-w1-standby-reason-text.mjs --native-root <Native 根目錄>（不能用 node --test，它會把參數當檔案）。
-// 變異測試用 W1_SRT_DASH 指到被改過的 dashboard 目錄副本；工作樹不動。
+// G8L-211 W-RESULT-a / W1: Native owns the five standby sentences; reason-text.json is their only authoring table.
+// The real generator emits the module and classic-script block. Keep the Native fixture/checkout pins and test real consumers.
+// node scripts/test-w1-standby-reason-text.mjs --native-root <Native root>
+// W1_SRT_DASH points to a mutation dashboard copy without changing the working tree.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { NATIVE_STANDBY_REASONS, nativeStandbyMessagesFromRoot } from './lib/w1-d7-native-reasons.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_SRT_DASH ? resolve(process.env.W1_SRT_DASH) : join(root, 'ops/ro-stack/dashboard');
-const read = (file) => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const MODULE_FILE = 'standby-reason-text.mjs';
+const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
+const MODULE_FILE = 'reason-text.generated.mjs';
 const CODES = ['STORAGE_FULL', 'INVENTORY_FULL_NO_STORAGE', 'INVENTORY_FULL_NOTHING_STORABLE', 'SUPPLY_RETRY_EXHAUSTED', 'STORAGE_ITEM_REJECTED'];
-const { STANDBY_REASON_TEXT, WEB_ADMISSION_REASON_TEXT } = await import(pathToFileURL(join(DASH, MODULE_FILE)).href);
+const { ReasonText } = await import(pathToFileURL(join(DASH, MODULE_FILE)).href);
+const STANDBY_REASON_TEXT = ReasonText.scope('standby');
 
-function stateDeltaContext(withModule = true) {
+function stateDeltaContext() {
   const context = vm.createContext({ setTimeout, clearTimeout, AbortController, console });
   context.globalThis = context;
-  if (withModule) Object.assign(context, { StandbyReasonText: STANDBY_REASON_TEXT, WebAdmissionReasonText: WEB_ADMISSION_REASON_TEXT });
   for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), context);
   return context;
 }
@@ -38,9 +34,10 @@ test('Native 節錄（75af69f persistent_agent.cpp:862-878，真實 u8 逸出）
 test('唯一的表：五碼五句逐字等於 Native 節錄，凍結，沒有多的碼', () => {
   assert.equal(Object.isFrozen(STANDBY_REASON_TEXT), true);
   assert.deepEqual({ ...STANDBY_REASON_TEXT }, { ...NATIVE_STANDBY_REASONS });
+  assert.deepEqual(JSON.parse(read('reason-text.json')).scopes.standby, { ...NATIVE_STANDBY_REASONS });
 });
 
-test('有 Native checkout 時：五碼五句逐一對上 Native 原始碼（沒有就略過）', (t) => {
+test('有 Native checkout 時：五碼五句逐一對上 Native 原始碼（沒有就略過）', t => {
   const index = process.argv.indexOf('--native-root');
   const nativeRoot = (index > 0 ? process.argv[index + 1] : null) ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
   if (!nativeRoot || !existsSync(nativeRoot)) return t.skip('沒有 --native-root');
@@ -50,42 +47,55 @@ test('有 Native checkout 時：五碼五句逐一對上 Native 原始碼（沒�
   for (const code of CODES) assert.equal(STANDBY_REASON_TEXT[code], native[code], `Native ${code} 的句子`);
 });
 
-test('單一來源：五句中文在整個 ops/ 的 js／mjs／html 只出現在 standby-reason-text.mjs', () => {
-  const opsDash = DASH;
+test('單一來源：五句中文只在 reason-text.json 與兩個真實生成輸出，沒有散落的手寫表', () => {
   const files = [];
-  const walk = (dir) => { for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  const walk = dir => { for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules') continue;
     if (entry.isDirectory()) walk(join(dir, entry.name));
-    else if (/\.(js|mjs|html)$/.test(entry.name)) files.push(join(dir, entry.name));
+    else if (/\.(js|mjs|html|json)$/.test(entry.name)) files.push(join(dir, entry.name));
   } };
-  walk(opsDash);
+  walk(DASH);
   walk(join(root, 'ops/ro-stack/persistent-agent'));
   for (const [code, text] of Object.entries(STANDBY_REASON_TEXT)) {
-    const holders = files.filter((file) => readFileSync(file, 'utf8').includes(text)).map((file) => basename(file));
-    assert.deepEqual(holders, [MODULE_FILE], `${code} 的句子只能在 ${MODULE_FILE}：${holders.join(', ')}`);
+    const holders = files.filter(file => readFileSync(file, 'utf8').includes(text)).map(file => relative(DASH, file).replaceAll('\\', '/')).sort();
+    assert.deepEqual(holders, [MODULE_FILE, 'reason-text.json', 'state-delta.js'].sort(), `${code} 的唯一來源與生成輸出`);
+    const table = JSON.parse(read('reason-text.json'));
+    const scopes = [['base', table.text], ...Object.entries(table.scopes)];
+    assert.deepEqual(scopes.filter(([, values]) => Object.values(values).includes(text)).map(([name]) => name), ['standby'], `${code} 不得複製到其他 scope`);
   }
 });
 
-test('state-delta.js 沒有五碼的字面（只引用單一來源）且 ≤800 行', () => {
+test('state-delta.js 只查生成表、沒有五碼手寫表且 ≤800 行', () => {
   const source = read('state-delta.js');
-  for (const code of CODES) assert.ok(!new RegExp('(^|[^A-Za-z_])' + code + ' *:').test(source), `state-delta.js 不該再列 ${code}`);
+  const handwritten = source.replace(/ {2}\/\/ BEGIN GENERATED reason-text[\s\S]*?\/\/ END GENERATED reason-text/, '');
+  for (const code of CODES) assert.ok(!new RegExp('(^|[^A-Za-z_])' + code + ' *:').test(handwritten), `state-delta.js 不該再列 ${code}`);
   assert.ok(source.split('\n').length - (source.endsWith('\n') ? 1 : 0) <= 800, 'state-delta.js 行數');
-  assert.match(source, /root\.StandbyReasonText/, '引用單一來源');
+  assert.match(handwritten, /ReasonText\.known\(code,\s*'base'\)/, '原有 base 鏈後加 standby，不撿別畫面的句子');
+  assert.doesNotMatch(handwritten, /StandbyReasonText/, '不再依賴舊 module 全域表');
 });
 
-test('瀏覽器載入：index.html 在 state-delta.js 之前載入 module，且只載入一次', () => {
+test('瀏覽器載入：不再載入 standby module；state-delta 內直接提供生成的 ReasonText', () => {
   const html = read('index.html');
   const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)];
-  const mine = scripts.filter((match) => match[1].split('?')[0] === `/${MODULE_FILE}`);
-  assert.equal(mine.length, 1, `${MODULE_FILE} 載入一次`);
-  assert.match(mine[0][1], /^[/]standby-reason-text[.]mjs[?]v=[A-Za-z0-9_-]+$/);
-  assert.match(mine[0][0], /\btype="module"/, 'module script 與 defer 的 classic script 依文件順序執行');
-  const delta = scripts.find((match) => match[1].split('?')[0] === '/state-delta.js');
-  assert.ok(delta && mine[0].index < delta.index, '要在 state-delta.js 之前');
+  assert.equal(scripts.filter(match => match[1].split('?')[0] === '/standby-reason-text.mjs').length, 0);
+  assert.equal(existsSync(join(DASH, 'standby-reason-text.mjs')), false, '移除散落表檔案');
+  assert.equal(scripts.filter(match => match[1].split('?')[0] === '/state-delta.js').length, 1);
+  const context = stateDeltaContext();
+  assert.ok(context.ReasonText, 'classic script 真正生成並掛載 ReasonText');
+  assert.equal(context.StandbyReasonText, undefined);
 });
 
-test('module 掛 globalThis.StandbyReasonText（classic script 的單一入口）：Node 載入後掛的就是匯出的同一個表', () => {
-  assert.equal(globalThis.StandbyReasonText, STANDBY_REASON_TEXT);
+test('module 與 classic script 共用五碼五句；每條受影響 chain 都走真實查表', () => {
+  const page = stateDeltaContext().ReasonText;
+  for (const code of CODES) {
+    assert.equal(page.scope('standby')[code], STANDBY_REASON_TEXT[code]);
+    for (const chain of ['base', 'serviceEntry', 'teleport', 'huntButton', 'teleportBlocked']) {
+      assert.equal(ReasonText.chains[chain].at(-1), 'standby');
+      assert.equal(ReasonText.known(code, chain), NATIVE_STANDBY_REASONS[code], `${chain}/${code}`);
+      assert.equal(page.known(code, chain), NATIVE_STANDBY_REASONS[code], `page ${chain}/${code}`);
+    }
+  }
+  assert.equal(ReasonText.chains.any.at(-1), 'standby');
 });
 
 test('StateDelta：五碼都查得到那一句（knownReasonText／automationReasonText，含只有 message＝碼的情形）', () => {
@@ -99,18 +109,12 @@ test('StateDelta：五碼都查得到那一句（knownReasonText／automationRea
   }
 });
 
-test('fix5（review3 m-1）：呼叫當下才查表——module 比 state-delta.js 晚掛上（例如被加 async）也查得到；一直沒掛上則「查不到」不報錯', () => {
-  const late = stateDeltaContext(false);
-  const { StateDelta } = late;
-  for (const code of CODES) assert.equal(StateDelta.knownReasonText(code), undefined, `module 還沒掛上時 ${code}`);
-  late.StandbyReasonText = STANDBY_REASON_TEXT;
-  for (const code of CODES) {
-    assert.equal(StateDelta.knownReasonText(code), NATIVE_STANDBY_REASONS[code], `module 晚掛上後 knownReasonText ${code}`);
-    assert.equal(StateDelta.automationReasonText(code), NATIVE_STANDBY_REASONS[code], `module 晚掛上後 automationReasonText ${code}`);
-  }
-  assert.equal(StateDelta.knownReasonText('stale_revision'), '角色狀態剛更新，請再按一次', '原表照舊');
-  assert.equal(StateDelta.knownReasonText('SOME_NEW_NATIVE_REASON'), undefined);
-  assert.equal(StateDelta.knownReasonText('hasOwnProperty'), undefined, '原型鏈上的名字不算碼');
+test('base 鏈維持隔離：不讀服務／旅行專用句，未知碼與原型鍵查不到', () => {
+  const { StateDelta } = stateDeltaContext();
+  for (const code of ['SERVICE_ENTRY_COMBAT_RESTRICTED', 'HUB_RETURN_BUSY', 'SOME_NEW_NATIVE_REASON', 'hasOwnProperty'])
+    assert.equal(StateDelta.knownReasonText(code), undefined, code);
+  assert.equal(StateDelta.knownReasonText('stale_revision'), '角色狀態剛更新，請再按一次');
+  assert.equal(ReasonText.known('STORAGE_FULL', 'kafra'), '倉庫空間不足', '倉庫服務保持自己的句子');
 });
 
 test('原表其餘的碼不受影響（搬走五碼後，其他碼的句子照舊）', () => {
@@ -120,32 +124,25 @@ test('原表其餘的碼不受影響（搬走五碼後，其他碼的句子照�
   assert.equal(StateDelta.knownReasonText('SOME_NEW_NATIVE_REASON'), undefined);
 });
 
-test('W3-HF3：Web 忙碌拒絕另表凍結，M1 句子只在既有訊息模組，不混入 Native 五碼', () => {
-  const code = 'FARM_START_REQUIRES_STOP', text = '掛機中，請先停止再換掛機圖';
-  assert.deepEqual(WEB_ADMISSION_REASON_TEXT, { [code]: text });
-  assert.ok(Object.isFrozen(WEB_ADMISSION_REASON_TEXT));
-  assert.equal(globalThis.WebAdmissionReasonText, WEB_ADMISSION_REASON_TEXT);
-  assert.equal(Object.hasOwn(STANDBY_REASON_TEXT, code), false);
-  const holders = readdirSync(DASH).filter(file => /\.(js|mjs|html)$/.test(file) && read(file).includes(text));
-  assert.deepEqual(holders, [MODULE_FILE]);
-  const { StateDelta } = stateDeltaContext();
-  assert.equal(StateDelta.knownReasonText(code), text);
-  assert.equal(StateDelta.automationReasonText(code, '伺服器操作失敗'), text);
-  assert.equal(StateDelta.automationReasonText(undefined, code), text);
+test('service-entry-messages.mjs：五碼查同一份 standby，不在 serviceEntry scope 複製句子', async () => {
+  const { SERVICE_ENTRY_MESSAGES, serviceEntryMessage } = await import(pathToFileURL(join(DASH, 'service-entry-messages.mjs')).href);
+  for (const code of CODES) {
+    assert.equal(serviceEntryMessage(code), STANDBY_REASON_TEXT[code], code);
+    assert.equal(Object.hasOwn(SERVICE_ENTRY_MESSAGES, code), false, `${code} 用 chain，不複製表`);
+  }
+  assert.match(read('service-entry-messages.mjs'), /ReasonText\.known\(text, 'serviceEntry'\)/);
 });
 
-test('W3-HF3：Web 拒絕表晚掛仍可查，未掛不報錯，原型鏈不算原因碼', () => {
-  const late = stateDeltaContext(false), code = 'FARM_START_REQUIRES_STOP';
-  assert.equal(late.StateDelta.knownReasonText(code), undefined);
-  assert.equal(late.StateDelta.automationReasonText(code), '這次操作沒有完成，請稍後再試');
-  late.WebAdmissionReasonText = WEB_ADMISSION_REASON_TEXT;
-  assert.equal(late.StateDelta.knownReasonText(code), '掛機中，請先停止再換掛機圖');
-  assert.equal(late.StateDelta.knownReasonText('hasOwnProperty'), undefined);
-  assert.equal(late.StateDelta.knownReasonText('toString'), undefined);
-});
-
-test('service-entry-messages.mjs：D7 三碼引用同一份（沒有第二份中文）', async () => {
-  const { SERVICE_ENTRY_MESSAGES } = await import(pathToFileURL(join(DASH, 'service-entry-messages.mjs')).href);
-  for (const code of CODES.slice(0, 3)) assert.equal(SERVICE_ENTRY_MESSAGES[code], STANDBY_REASON_TEXT[code], code);
-  assert.match(read('service-entry-messages.mjs'), /from '\.\/standby-reason-text\.mjs'/);
+test('W3-HF3／HF5：Web 自有拒絕碼只在單一表的共用句，不混入 Native 五碼，畫面查得到中文', () => {
+  const table = JSON.parse(read('reason-text.json'));
+  const page = stateDeltaContext();
+  for (const [code, text] of [['FARM_START_REQUIRES_STOP', '掛機中，請先停止再換掛機圖'], ['GRIND_TARGET_BUSY', '掛機地圖設定正在更新，請稍後再選一次']]) {
+    assert.equal(table.text[code], text, `${code} 在 reason-text.json 的 text`);
+    assert.equal(Object.hasOwn(STANDBY_REASON_TEXT, code), false, `${code} 不是 Native 待機碼`);
+    const holders = readdirSync(DASH).filter(file => /\.(js|mjs|html|json)$/.test(file) && read(file).includes(text)).sort();
+    assert.deepEqual(holders, [MODULE_FILE, 'reason-text.json', 'state-delta.js'].sort(), `${code} 只有單一表與生成輸出`);
+    assert.equal(page.StateDelta.knownReasonText(code), text);
+    assert.equal(page.StateDelta.automationReasonText(code, '伺服器操作失敗'), text);
+    assert.equal(page.StateDelta.automationReasonText(undefined, code), text);
+  }
 });

@@ -10,9 +10,9 @@ const storageSetup = `const storage = new Map(); const localStorageAdapter = {
 
 // Controllers read the Native command through command-wait.mjs, classify it with command-outcome.mjs and send writes
 // through state-write.mjs (G8L-211).
-const commandSources = ['ops/ro-stack/dashboard/command-outcome.mjs', 'ops/ro-stack/dashboard/command-wait.mjs', 'ops/ro-stack/dashboard/state-write.mjs',
+const commandSources = ['ops/ro-stack/dashboard/reason-text.generated.mjs', 'ops/ro-stack/dashboard/command-outcome.mjs', 'ops/ro-stack/dashboard/command-wait.mjs', 'ops/ro-stack/dashboard/state-write.mjs',
   'ops/ro-stack/dashboard/http-read.mjs', 'ops/ro-stack/dashboard/command-post.mjs'];
-const commandDeclarations = ['PROGRESS_REASONS', 'UNCERTAIN_REASONS', 'TERMINAL', 'commandOutcome', 'isSettled', 'COMMAND_OUTCOME_TEXT', 'TERMINAL_STATUSES', 'isTerminalCommand', 'commandResults', 'waitForCommand', 'followCommand',
+const commandDeclarations = ['DATA', 'ReasonText', 'PROGRESS_REASONS', 'UNCERTAIN_REASONS', 'TERMINAL', 'commandOutcome', 'isSettled', 'COMMAND_OUTCOME_TEXT', 'TERMINAL_STATUSES', 'isTerminalCommand', 'commandResults', 'waitForCommand', 'followCommand',
   'mutation', 'stateWriteOptions', 'stateFetch', 'responseJson', 'requestResponseJson', 'readResponseJson', 'requestCommandResponseJson',
   'GENERIC_REFUSAL', 'refusalReason', 'commandAdmissionRefused'];
 

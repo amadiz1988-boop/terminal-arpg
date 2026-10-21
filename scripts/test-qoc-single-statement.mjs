@@ -1,17 +1,17 @@
 // G8L-211 P-ASYNC-Q (design v3.2 §2.8, §7.2 row Q; DECISIONS「W2 fix10 首次受理 2 句」「W2 冪等重送的 SQL 邊界」):
 // a player command is accepted with one SQL call. queueOwnershipCommand registers the push (W2-A), writes once
-// (INSERT IGNORE …; SELECT ROW_COUNT();) and builds the first view in memory. Only ROW_COUNT 0 (a resend or an id
+// (INSERT IGNORE …; SELECT ROW_COUNT(), LAST_INSERT_ID();) and builds the first view in memory. Only ROW_COUNT 0 (a resend or an id
 // collision) pays the one admission read of W2. The rollout gate is a shared cache. Equip/unequip, item, card, stat,
 // skill and dialog take the audit revision from the push mirror. Offline: the real dashboard.mjs source runs under
 // node:vm with the real W2 command-result-push against an in-memory command table; no Dashboard, DB or runtime.
-import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
+import { commandWriteGrant, enqueueCommand, registeredQueue, withRegisteredCommand } from './fixtures/command-gate-runtime.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServerAgentStatQueue } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
-import { createCommandResultPush, buildCommandView, parseCommandViewRows, STATIC_RECEIPT_ACTIONS } from '../ops/ro-stack/command-result-push.mjs';
+import { createCommandResultPush, buildCommandView, commandViewSql, parseCommandViewRows, STATIC_RECEIPT_ACTIONS } from '../ops/ro-stack/command-result-push.mjs';
 import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
@@ -42,19 +42,22 @@ class HttpError extends Error {
 const hash = (action, cid, revision, payload) => createHash('sha256').update(`${action}\0${cid}\0${revision}\0${payload}`).digest('hex');
 const unquote = (text) => text.replaceAll("''", "'");
 const hex = (text) => Buffer.from(String(text ?? ''), 'utf8').toString('hex').toUpperCase();
-const INSERT = /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at\) VALUES ([\s\S]+?);\s*SELECT ROW_COUNT\(\);\s*$/;
+const INSERT = /^INSERT IGNORE INTO persistent_agent_command \(command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at\) VALUES ([\s\S]+?);\s*SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);\s*$/;
 const ADMISSION_READ = /^SELECT c\.command_id,[\s\S]*,c\.payload_hash,s\.account_id FROM persistent_agent_command c LEFT JOIN persistent_agent_state s ON s\.char_id=c\.char_id WHERE c\.command_id IN \('([0-9a-f-]{36})'\) LIMIT 1;$/;
 
-// In-memory command table that answers exactly the statements Dashboard sends: the accept write (scalar ROW_COUNT)
+// In-memory command table that answers exactly the statements Dashboard sends: the accept write (ROW_COUNT + seq)
 // and the W2 admission read (commandViewSql admission:true). Anything else is UNEXPECTED_SQL, like an unknown command.
 function memoryDb({ charId = 7, accountId = 1, revision = 5, state = true, receiptActions = [] } = {}) {
   const db = { calls: [], rows: new Map(), state: new Map(state ? [[charId, { accountId, revision, epoch: 'e1' }]] : []), events: [],
-    accounts: new Map([[charId, accountId], [8, 2]]), insertResult: null };
-  // The first 9 view columns as commandViewSql selects them (receipt column only for whitelisted actions).
+    accounts: new Map([[charId, accountId], [8, 2]]), insertResult: null, lastInsertSeq: 0 };
+  // Shared view: receipt at 8, seq at 9, safe intent hex at 10; admission appends hash / owner at 11 / 12.
   db.viewText = (id) => {
-    const r = db.rows.get(id);
+    const r = db.rows.get(id), payload = JSON.parse(r.payload);
+    const intent = ['world_map_teleport', 'stop_farm'].includes(r.action)
+      ? Object.fromEntries(['intentVersion', 'kind', 'nextFarmMap'].map(key => [key, payload[key] ?? null])) : null;
     return [r.commandId, r.charId, r.action, r.expectedRevision, r.status, r.reasonCode ?? '', r.resultingRevision ?? '',
-      r.confirmedAt ?? '', receiptActions.includes(r.action) || STATIC_RECEIPT_ACTIONS.includes(r.action) ? hex(r.resultJson) : ''].join('\t');
+      r.confirmedAt ?? '', receiptActions.includes(r.action) || STATIC_RECEIPT_ACTIONS.includes(r.action) ? hex(r.resultJson) : '',
+      r.seq ?? '', intent ? hex(JSON.stringify(intent)) : ''].join('\t');
   };
   db.view = (id, allowed = [...STATIC_RECEIPT_ACTIONS, ...receiptActions]) => {
     const [hit] = parseCommandViewRows(db.viewText(id));
@@ -68,10 +71,10 @@ function memoryDb({ charId = 7, accountId = 1, revision = 5, state = true, recei
       const v = /^\('([0-9a-f-]{36})',(\d+),'([a-z_]+)','((?:[^']|'')*)','([0-9a-f]{64})',(\d+),'QUEUED',CURRENT_TIMESTAMP\(3\)\)$/.exec(m[1]);
       assert.ok(v, 'VALUES ' + m[1].slice(0, 120));
       if (db.insertResult) return db.insertResult(v[1]);
-      if (db.rows.has(v[1])) return '0';
+      if (db.rows.has(v[1])) return `0\t${db.lastInsertSeq}`;
       db.rows.set(v[1], { commandId: v[1], charId: Number(v[2]), action: v[3], payload: unquote(v[4]), hash: v[5],
-        expectedRevision: Number(v[6]), status: 'QUEUED' });
-      return '1';
+        expectedRevision: Number(v[6]), status: 'QUEUED', seq: ++db.lastInsertSeq });
+      return `1\t${db.lastInsertSeq}`;
     }
     const pre = /^SELECT c\.payload_hash FROM persistent_agent_command c JOIN persistent_agent_state s ON s\.char_id=c\.char_id WHERE c\.command_id='([0-9a-f-]{36})' AND c\.char_id=(\d+) AND s\.account_id=(\d+) LIMIT 1;$/.exec(statement);
     if (pre) {
@@ -80,6 +83,7 @@ function memoryDb({ charId = 7, accountId = 1, revision = 5, state = true, recei
     }
     const a = ADMISSION_READ.exec(statement);
     if (a) {
+      assert.equal(statement, commandViewSql({ ids: [a[1]], admission: true, receiptActions: [...STATIC_RECEIPT_ACTIONS, ...receiptActions] }));
       const r = db.rows.get(a[1]);
       return r ? [db.viewText(a[1]), r.hash, db.accounts.get(r.charId) ?? ''].join('\t') : '';
     }
@@ -541,4 +545,48 @@ test('M1 migration 018 adds command_seq (AUTO_INCREMENT, unique, queued index) a
   assert.ok(drift('INDEX', 'persistent_agent_command', 'ix_agent_command_queued_seq'));
   assert.ok(drift('COLUMN', 'persistent_agent_state', 'supply_config_revision'));
   assert.ok(drift('COLUMN', 'persistent_agent_state', 'control_authority'));
+});
+
+test('M2 migration helpers decode same-batch count/seq and admission seq/intent/hash/owner offsets offline', async () => {
+  // Evaluate only these two helper declarations, never the migration's setup, imports or main program.
+  const migration = read('./test-command-seq-migration.mjs');
+  const start = migration.indexOf('async function accept('), end = migration.indexOf('\nasync function setup(', start);
+  assert.ok(start >= 0 && end > start);
+  const build = runInNewContext(`${fn('buildAgentCommandInsertSql')}; buildAgentCommandInsertSql`, {
+    commandWriteGrant, enqueueCommand, escapeSql: String, isKafraAction: () => false, isGachaAction: () => false,
+    CHAT_ACTIONS, EMOTION_ACTIONS, AUCTION_ACTIONS: {},
+  });
+  const helpers = runInNewContext(`${migration.slice(start, end)}; ({ accept, replay })`, {
+    fixtureHash: hash, parseCommandViewRows,
+    replaySql: (commandId) => commandViewSql({ ids: [commandId], admission: true }),
+    web: { buildAgentCommandInsertSql: (...args) => withRegisteredCommand(args[2], () => build(...args)) },
+  });
+  const commandId = randomUUID(), payloadHash = hash('equip_item', 7, 5, '{}');
+  const accepted = await helpers.accept({ query: async statement => {
+    assert.match(statement, /; SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);$/);
+    return [[{ affectedRows: 1 }, [['1', '73']]]];
+  } }, commandId, 7, 'equip_item', '{}', 5);
+  assert.equal(accepted.scalar, '1');
+  assert.equal(accepted.seq, 73);
+  assert.deepEqual([accepted.parts, accepted.sets], [2, 1]);
+  const duplicate = await helpers.accept({ query: async () => [[{ affectedRows: 0 }, [['0', '999']]]] }, commandId, 7, 'equip_item', '{}', 5);
+  assert.equal(duplicate.scalar, '0');
+  assert.equal(duplicate.seq, null, 'a duplicate cannot reuse the session-stale LAST_INSERT_ID');
+  const scalarOnly = await helpers.accept({ query: async () => [[{ affectedRows: 1 }, [['1']]]] }, commandId, 7, 'equip_item', '{}', 5);
+  assert.equal(scalarOnly.scalar, null, 'the opt-in same-batch result must have exactly two columns');
+  assert.equal(scalarOnly.seq, null);
+  const columns = [commandId, '7', 'equip_item', '5', 'QUEUED', '', '', '', '', '73', hex('{"intentVersion":2,"kind":"farm"}'), payloadHash, '1'];
+  const c = { query: async statement => {
+    assert.equal(statement, commandViewSql({ ids: [commandId], admission: true }));
+    return [[columns]];
+  } };
+  const row = await helpers.replay(c, commandId, 7, 1);
+  assert.ok(row, 'matching character and owner must resolve the admission row');
+  assert.equal(row.payload_hash, payloadHash);
+  assert.equal(row.command_id, commandId);
+  assert.equal(row.command_seq, 73);
+  assert.equal(await helpers.replay(c, commandId, 8, 1), null);
+  assert.equal(await helpers.replay(c, commandId, 7, 2), null);
+  columns[12] = '';
+  assert.equal(await helpers.replay(c, commandId, 7, 1), null);
 });

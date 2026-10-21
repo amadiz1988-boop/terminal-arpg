@@ -46,6 +46,7 @@ test('Mail tab is not bound to the auction page any more', () => {
 
 // G8L-257: replay the actual Dashboard tab handler and independent mail module.
 const {auctionProjection} = await import(client);
+const {ReasonText} = await import(new URL('reason-text.generated.mjs', root)); // the real table: the vm below runs the panel source with its imports stripped
 const appSrc = read('app.js');
 const tabHandler = appSrc.match(/document\.querySelectorAll\('\[data-tab\]'\)\.forEach\([\s\S]*?\n\);/);
 assert.ok(tabHandler, 'Dashboard tab handler must be found');
@@ -93,7 +94,7 @@ function mailTabFixture({active = 'hunt', serviceContext = true} = {}) {
     addEventListener(type, fn) { assert.equal(type, 'click'); documentClicks.push(fn); },
   };
   const context = {
-    document, $: selector => document.querySelector(selector), auctionProjection,
+    document, $: selector => document.querySelector(selector), auctionProjection, ReasonText,
     AbortController, setTimeout, clearTimeout,
     createAuctionClient: () => ({get raw(){return raw;}, refresh:async () => { loads++; return raw; },
       // fix11 (m8): the real owner rule of auction-client acceptPush, not an always-true stub.

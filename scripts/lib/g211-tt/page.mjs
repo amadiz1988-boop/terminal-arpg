@@ -4,7 +4,6 @@
 // real sources in memory only (a repo file is never touched).
 import vm from 'node:vm';
 import { readRepo, between } from './dashboard-slice.mjs';
-import { STANDBY_REASON_TEXT, WEB_ADMISSION_REASON_TEXT } from '../../../ops/ro-stack/dashboard/standby-reason-text.mjs';
 
 export const STATE_DELTA_FILE = 'ops/ro-stack/dashboard/state-delta.js';
 export const STATE_APPLY_FILE = 'ops/ro-stack/dashboard/state-apply.js';
@@ -37,7 +36,7 @@ export function createRealPage({ mutateDelta = s => s, mutateApply = s => s, tex
   const timers = new Map(), fetchLog = [];
   const quiet = { log() {}, info() {}, warn() {}, error() {} };
   const ctx = vm.createContext({
-    console: quiet, structuredClone, StandbyReasonText: STANDBY_REASON_TEXT, WebAdmissionReasonText: WEB_ADMISSION_REASON_TEXT,
+    console: quiet, structuredClone,
     setTimeout: (fn, ms = 0) => { timers.set(++timerId, { fn, at: now + ms }); return timerId; },
     clearTimeout: id => { timers.delete(id); },
     fetch: (url, init = {}) => { fetchLog.push({ url: String(url), method: String(init.method ?? 'GET').toUpperCase() }); return Promise.resolve({ ok: true, json: async () => ({}) }); },

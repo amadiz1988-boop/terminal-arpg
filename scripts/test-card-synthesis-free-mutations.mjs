@@ -44,9 +44,10 @@ for (const [name, from, to] of variants) {
 }
 const uiUrl = new URL('../ops/ro-stack/dashboard/card-synthesis-ui.mjs', import.meta.url);
 const ui = readFileSync(uiUrl, 'utf8');
-assert.equal(ui.split("const REASONS = {").length, 2);
+const uiAnchor = 'const reasonText = serviceEntryMessage;';
+assert.equal(ui.split(uiAnchor).length, 2);
 const mutantUi = resolve(out, 'ui-fee-mutant.mjs');
-writeFileSync(mutantUi, ui.replace('const REASONS = {', "const synthesisFeeLabel = 'Zeny';\nconst REASONS = {"));
+writeFileSync(mutantUi, ui.replace(uiAnchor, "const synthesisFeeLabel = 'Zeny';\n" + uiAnchor));
 run('ui-restores-fee', original, tests.replace("const file = name => new URL(", `const file = name => name === 'card-synthesis-ui.mjs' ? new URL(${JSON.stringify(pathToFileURL(mutantUi).href)}) : new URL(`));
 console.log(`WEB_FREE_MUTATIONS total=${variants.length + 1} survived=${survived}`);
 assert.equal(survived, 0);

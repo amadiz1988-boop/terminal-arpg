@@ -40,7 +40,10 @@ export function commandViewSql({ ids, charId = null, accountId = null, receiptAc
   const where = [`c.command_id IN (${quoted(safeIds)})`, charId !== null && `c.char_id=${Number(charId)}`,
     accountId !== null && `s.account_id=${Number(accountId)}`].filter(Boolean).join(' AND ');
   return `SELECT c.command_id,c.char_id,c.action,c.expected_revision,c.command_status,COALESCE(c.reason_code,''),` +
-    `COALESCE(c.resulting_revision,''),COALESCE(ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),''),HEX(COALESCE(${receipt},''))` +
+    `COALESCE(c.resulting_revision,''),COALESCE(ROUND(UNIX_TIMESTAMP(c.confirmed_at)*1000),''),HEX(COALESCE(${receipt},'')),c.command_seq,` +
+    `HEX(COALESCE(CASE WHEN c.action IN ('world_map_teleport','stop_farm') THEN ` +
+    `JSON_OBJECT('intentVersion',JSON_EXTRACT(c.payload,'$.intentVersion'),'kind',JSON_EXTRACT(c.payload,'$.kind'),` +
+    `'nextFarmMap',JSON_EXTRACT(c.payload,'$.nextFarmMap')) ELSE NULL END,''))` +
     (admission ? ',c.payload_hash,s.account_id' : '') +
     ` FROM persistent_agent_command c${admission ? ' LEFT JOIN persistent_agent_state s ON s.char_id=c.char_id' : accountId !== null ? ' JOIN persistent_agent_state s ON s.char_id=c.char_id' : ''} WHERE ${where}${admission ? ' LIMIT 1' : ''};`;
 }
@@ -48,9 +51,12 @@ export function commandViewSql({ ids, charId = null, accountId = null, receiptAc
 export function parseCommandViewRows(text) {
   return String(text ?? '').split(/\r?\n/).filter(Boolean).map((line) => {
     const c = line.split('\t');
+    let payload = null;
+    try { if (c[10]) payload = JSON.parse(Buffer.from(c[10], 'hex').toString('utf8')); } catch {}
     return {
       row: { commandId: c[0], charId: Number(c[1]), action: c[2], expectedRevision: Number(c[3]), status: c[4],
-        reasonCode: c[5] || null, resultingRevision: c[6] ? Number(c[6]) : null, confirmedAt: c[7] ? Number(c[7]) : null },
+        reasonCode: c[5] || null, resultingRevision: c[6] ? Number(c[6]) : null, confirmedAt: c[7] ? Number(c[7]) : null,
+        seq: Number(c[9]), payload },
       raw: c[8] ? Buffer.from(c[8], 'hex').toString('utf8') : '',
     };
   });
@@ -66,9 +72,19 @@ export function buildCommandView(row, rawResultJson, receiptActions = STATIC_REC
   }
   const omit = receipt ? RECEIPT_OMIT_KEYS[row.action] : null;
   if (omit) for (const key of omit) delete receipt[key];
+  // Public intent is a classification, never the stored route, policy or account payload.
+  // Repeat the SQL boundary for the first-acceptance view (which has no SELECT).
+  const intent = row.payload;
+  let payload = null;
+  if (intent && typeof intent === 'object' && !Array.isArray(intent) && intent.intentVersion === 2) {
+    if (row.action === 'world_map_teleport' && intent.kind === 'farm') payload = { intentVersion: 2, kind: 'farm' };
+    else if (row.action === 'stop_farm' && typeof intent.nextFarmMap === 'string' && /^[a-z0-9_]{1,31}$/.test(intent.nextFarmMap))
+      payload = { intentVersion: 2, nextFarmMap: intent.nextFarmMap };
+  }
   return { commandId: row.commandId, charId: row.charId, action: row.action, status: row.status, reasonCode: row.reasonCode,
     expectedRevision: row.expectedRevision, resultingRevision: row.resultingRevision, confirmedAt: row.confirmedAt, receipt,
-    ...(omit ? { rx: [...omit] } : {}) };
+    ...(Number.isSafeInteger(row.seq) && row.seq > 0 ? { seq: row.seq } : {}),
+    ...(payload ? { payload } : {}), ...(omit ? { rx: [...omit] } : {}) };
 }
 
 // Whole line ≤ 4096 bytes and receipt ≤ 3584 bytes; otherwise receipt:null + rt:1 (never a partial receipt).
@@ -251,7 +267,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
         if (!String(text ?? '').trim()) return null;
         const columns = String(text).split('\t');
         const [hit] = parseCommandViewRows(text);
-        if (hit.row.charId !== cid || Number(columns[10]) !== Number(account.accountId) || columns[9] !== expectedHash)
+        if (hit.row.charId !== cid || Number(columns[12]) !== Number(account.accountId) || columns[11] !== expectedHash)
           throw conflictError();
         if (isTerminalOutcome(classify(hit.row))) settle(hit.row);
         else if (!alreadyWatching) {

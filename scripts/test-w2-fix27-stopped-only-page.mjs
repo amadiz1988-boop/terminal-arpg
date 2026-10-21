@@ -9,10 +9,9 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import { refusedCodes } from './lib/w2-refused-codes.mjs';
-import { WEB_ADMISSION_REASON_TEXT } from '../ops/ro-stack/dashboard/standby-reason-text.mjs';
 
 const dash = (name) => readFileSync(new URL(`../ops/ro-stack/dashboard/${name}`, import.meta.url), 'utf8');
-const context = { setTimeout, clearTimeout, AbortController, console, WebAdmissionReasonText: WEB_ADMISSION_REASON_TEXT };
+const context = { setTimeout, clearTimeout, AbortController, console };
 context.globalThis = context;
 // STATE_DELTA=<copy of state-delta.js>: the mutation runner points the test at a mutant (the worktree stays untouched)
 for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) runInNewContext(file === 'state-delta.js' && process.env.STATE_DELTA ? readFileSync(process.env.STATE_DELTA, 'utf8') : dash(file), context);
@@ -23,7 +22,7 @@ function seam(start, end) {
   return app.slice(a, b);
 }
 const rejectAppCommand = runInNewContext(seam('function rejectAppCommand(', 'async function waitAppCommandAcrossPages(') + '\nrejectAppCommand', context);
-const worldMapText = runInNewContext(`${seam('const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')}\nworldMapRefusalText`, { StateDelta: context.StateDelta });
+const worldMapText = runInNewContext(`${seam('const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')}\nworldMapRefusalText`, { StateDelta: context.StateDelta, ReasonText: context.ReasonText });
 const charId = 7;
 const SENTENCE = '已停止目前的行動，傳送尚未送出，請再按一次傳送。';
 const pageError = (status, wire, extra = {}) => Object.assign(new Error(wire.error), { status, code: wire.code ?? wire.error, payload: wire, ...extra });

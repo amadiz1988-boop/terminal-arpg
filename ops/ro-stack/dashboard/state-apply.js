@@ -169,6 +169,7 @@
     own: 'command bus only (F111)',
     rstate: 'command bus only (F111)',
     resident: 'command bus only (gone/RELEASED handling)',
+    closedThrough: 'command_seq closure watermark for the command bus; no drawn cell',
     arv: 'last arrival outcome is history, not the current standby reason (N-ARRIVE-W2)',
   });
 

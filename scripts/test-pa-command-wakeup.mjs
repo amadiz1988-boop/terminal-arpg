@@ -46,16 +46,16 @@ export function fixture({ failInsert = false, pending = false, notify = () => {}
     if (db.failInsert) throw new Error('INSERT_FAILED');
     const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
     assert.ok(m, query);
-    // INSERT IGNORE + SELECT ROW_COUNT() in one call: '1' stored, '0' duplicate.
-    assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT();'), query);
+    // The real Dashboard opts into count + seq in the same call; duplicates must ignore the stale insert id.
+    assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT(), LAST_INSERT_ID();'), query);
     if (!db.rows.has(m[1])) {
       db.inserts++;
       db.rows.set(m[1], { commandId: m[1], action: m[3], payload: JSON.parse(m[4]),
-        hash: m[5], expectedRevision: Number(m[6]), status: 'QUEUED' });
+        hash: m[5], expectedRevision: Number(m[6]), status: 'QUEUED', seq: db.inserts });
       if (native) await native.insert(db.rows.get(m[1]));
-      return '1';
+      return `1\t${db.inserts}`;
     }
-    return '0';
+    return `0\t${db.inserts}`;
   };
   const wait = async (account, charId, id) => {
     db.waits++;

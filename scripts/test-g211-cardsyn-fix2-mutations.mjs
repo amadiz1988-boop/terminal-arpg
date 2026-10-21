@@ -4,6 +4,7 @@ import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
+import {project, render} from './gen-reason-text.mjs';
 const index = process.argv.indexOf('--output');
 assert.ok(index >= 0 && process.argv[index + 1], '--output scratchpad required');
 const out = resolve(process.argv[index + 1]); mkdirSync(out, {recursive: true});
@@ -30,7 +31,12 @@ const variants = [
   ['F3-reuse-valid-old-snapshot', session, 'if (!s?.consistent || !(s.expiresInMs > 0)) { this.snapshot = s; this.loadedAt = this.now(); return s; }', 'if (!s?.consistent || !(s.expiresInMs > 0)) return this.snapshot;'],
   ['F3-submit-fresh-response', session, 'freshSnapshot !== this.snapshot || ', ''],
   ['F4-raw-consumer', ui, 'const reasonText = serviceEntryMessage;', "const reasonText = r => String(r ?? '');"],
-  ...['SELECTION_STALE', 'IDENTITY_UNAVAILABLE', 'INPUT_INELIGIBLE'].map(code => ['F4-local-' + code, dir + 'service-entry-messages.mjs', '  CARD_SYNTHESIS_' + code + ':', '  REMOVED_' + code + ':']),
+  ...['SELECTION_STALE', 'IDENTITY_UNAVAILABLE', 'INPUT_INELIGIBLE'].map(code => ['F4-local-' + code, dir + 'reason-text.json', '   "CARD_SYNTHESIS_' + code + '":', '   "REMOVED_' + code + '":']),
+  ['F4-shared-chain', dir + 'reason-text.json', '"serviceEntry": ["serviceEntry","cardSynthesis","base","standby"]', '"serviceEntry": ["serviceEntry","standby"]'],
+  ...[
+    ['STORAGE_ADMISSION_REJECTED', '此道具目前無法存入倉庫，請確認道具限制與倉庫空間。'],
+    ['SUPPLY_STAGE_SAVE_UNAVAILABLE', '補給流程狀態無法保存，請核對角色現況。'],
+  ].map(([code, text]) => ['wording-' + code, dir + 'reason-text.json', '   "' + code + '": "' + text + '"', '   "REMOVED_' + code + '": "' + text + '"']),
   ['F2-manual-closer', ui, "else if (controller.inventoryBlocked && ['REJECTED', 'CLOSED', 'CONFIRMED'].includes(state)) notice.textContent += ' 背包資料待確認，請點此核對材料。';", ''],
 ];
 function imports(text, origin, replacements) {
@@ -43,10 +49,28 @@ function run(name, target, from, to) {
   if (target) {
     const origin = new URL(target, base), source = readFileSync(origin, 'utf8');
     assert.equal(source.split(from).length, 2, name + ': unique anchor');
-    const url = pathToFileURL(resolve(out, name + '-module.mjs')); replacement.set(origin.href, url.href);
-    writeFileSync(url, imports(source.replace(from,to), origin, replacement));
+    const url = pathToFileURL(resolve(out, name + '-module.mjs'));
+    if (target.endsWith('reason-text.json')) {
+      const codes = JSON.parse(readFileSync(new URL('docs/g211/native-contract/reason-codes.json',base),'utf8'));
+      const wording = JSON.parse(source.replace(from,to));
+      if (name.startsWith('F4-local-')) {
+        const code = 'CARD_SYNTHESIS_' + name.slice('F4-local-'.length);
+        delete wording.text[code];
+        for (const scope of Object.values(wording.scopes)) delete scope[code];
+      }
+      const {data, errors} = project(codes, wording);
+      assert.deepEqual(errors, [], 'valid wording mutation');
+      writeFileSync(url, render(data).moduleText);
+      replacement.set(new URL(dir + 'reason-text.generated.mjs',base).href,url.href);
+      const messages = new URL(dir + 'service-entry-messages.mjs',base), messageUrl = pathToFileURL(resolve(out,name + '-messages.mjs'));
+      writeFileSync(messageUrl,imports(readFileSync(messages,'utf8'),messages,replacement));
+      replacement.set(messages.href,messageUrl.href);
+    } else {
+      replacement.set(origin.href, url.href);
+      writeFileSync(url, imports(source.replace(from,to), origin, replacement));
+    }
     if (target.endsWith('state-delta.js')) projection = source.replace(from,to);
-    if (target.endsWith('service-entry-messages.mjs')) {
+    if (target.endsWith('reason-text.json') || target.endsWith('service-entry-messages.mjs')) {
       const consumer = new URL(ui, base), consumerUrl = pathToFileURL(resolve(out, name + '-consumer.mjs'));
       writeFileSync(consumerUrl, imports(readFileSync(consumer,'utf8'), consumer, replacement));
       replacement.set(consumer.href, consumerUrl.href);
@@ -55,7 +79,10 @@ function run(name, target, from, to) {
   const runner = resolve(out, name + '-test.mjs');
   let tests = readFileSync(testUrl,'utf8');
   if (projection) tests = tests.replace("const source = name => readFileSync", "const source = name => name === 'state-delta.js' ? " + JSON.stringify(projection) + ' : readFileSync');
-  writeFileSync(runner, imports(tests, testUrl, replacement).replaceAll('import.meta.url', JSON.stringify(testUrl.href)));
+  const messagesTest = new URL('scripts/test-g211-cardsyn-fix2-messages.mjs',base);
+  const messagesRunner = pathToFileURL(resolve(out,name + '-wording-test.mjs'));
+  writeFileSync(messagesRunner, imports(readFileSync(messagesTest,'utf8'),messagesTest,replacement));
+  writeFileSync(runner, imports(tests, testUrl, replacement).replaceAll('import.meta.url', JSON.stringify(testUrl.href)) + '\nimport ' + JSON.stringify(messagesRunner.href) + ';\n');
   const result = spawnSync(process.execPath, ['--max-old-space-size=2048','--test','--test-concurrency=1','--test-timeout=30000',runner],
     {encoding:'utf8',timeout:40000,maxBuffer:2*1024*1024});
   assert.ifError(result.error);

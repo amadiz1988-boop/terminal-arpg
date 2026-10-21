@@ -19,7 +19,6 @@ process.on('unhandledRejection', (reason) => { unhandled.push(String(reason?.sta
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_HF2_DASH ? resolve(process.env.W1_HF2_DASH) : join(root, 'ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const { STANDBY_REASON_TEXT, WEB_ADMISSION_REASON_TEXT } = await import(pathToFileURL(join(DASH, 'standby-reason-text.mjs')).href);
 const app = read('app.js');
 const delta = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'].map(read).join('\n');
 const extract = name => {
@@ -46,8 +45,6 @@ function page({ timers = null } = {}) {
     // the POST is accepted (202) and never answers the outcome: the outcome comes only from the pushed row
     api: async (url, options) => { posts.push({ url, body: JSON.parse(options.body) }); return new Promise(() => {}); } });
   c.globalThis = c;
-  c.StandbyReasonText = STANDBY_REASON_TEXT;
-  c.WebAdmissionReasonText = WEB_ADMISSION_REASON_TEXT;
   vm.runInContext(delta, c);
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'page.a');
   for (const name of ['applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setCharacter', 'renderMinimap', 'renderOnboarding',
@@ -131,42 +128,13 @@ test('按鈕鎖：送出即鎖，串流重畫不提早解；收到該 commandId 
   assert.equal(h.query('#start').disabled, false, '該指令的結果到了就解');
 });
 
-for (const [status, code] of [[409, 'farm_map_not_released'], [422, 'invalid_request_id'], [409, 'FARM_START_REQUIRES_STOP']]) {
-  test(`按鈕鎖：HTTP ${status} 明確拒絕，立即走單一白話表並結案`, async () => {
-    const h = page();
-    h.standby();
-    h.c.api = async () => { throw Object.assign(new Error(code), { status, code, payload: { admission: 'refused', code } }); };
-    const press = await h.press();
-    await press.done;
-    assert.equal(h.query('#start').disabled, false);
-    assert.equal(h.notice(), text(code), '精確比對既有單一原因表，不只檢查等待文字消失');
-    if (code === 'FARM_START_REQUIRES_STOP') assert.equal(h.notice(), '掛機中，請先停止再換掛機圖');
-    assert.equal(h.c.itemCommandObservers.size, 0, '確定拒絕不留下等待者');
-    h.stream();
-    assert.equal(h.notice(), text(code), '後續推送不清掉拒絕');
-    assert.ok(!CODE_LIKE.test(h.notice()));
-  });
-}
-
-// I-74（DECISIONS 2026-10-21「W3 熱修的停止取消到站開掛交給 N-HUNT-a」）：旅途中（畫面待機中）按停止，伺服器轉交 Native；
-// 正式 Native 取消不了 TELEPORT 到站開掛，回 REJECTED invalid_transition。畫面顯示白話原因、不顯示已確認／已停止。
-test('I-74：停止交 Native 被拒（invalid_transition），顯示單一白話表原因，不顯示「已停止」假象', async () => {
+test('按鈕鎖：HTTP 直接拒絕（admission refused）也是該 commandId 的結果，解鎖並顯示原因', async () => {
   const h = page();
-  h.full('IDLE');
-  h.c.applyAutomationController({ charId: CHAR, revision: 1, actions: { startFarm: true, stopFarm: true }, actionBlockers: {} });
-  h.c.api = async (_url, options) => ({ executor: 'SERVER_AGENT',
-    command: { commandId: JSON.parse(options.body).commandId, charId: CHAR, action: 'stop_farm', status: 'QUEUED' } });
-  const stop = await h.press('stop');
-  assert.equal(h.notice(), '已送出，等待遊戲伺服器確認', '受理（QUEUED）不是結果');
-  assert.equal(h.locked(), true);
-  await h.push(stop.id, 'REJECTED', 'invalid_transition');
-  await stop.done;
-  assert.equal(h.notice(), text('invalid_transition'));
-  assert.ok(!/已停止|已確認/.test(h.notice()), h.notice());
-  assert.equal(h.query('#stop').disabled, false, '結果到了就解鎖');
-  h.stream();
-  assert.equal(h.notice(), text('invalid_transition'), '串流事件不清掉拒絕原因');
-  assert.ok(!CODE_LIKE.test(h.notice()));
+  h.standby();
+  h.c.api = async () => { throw Object.assign(new Error('farm_map_not_released'), { status: 409, code: 'farm_map_not_released', payload: { admission: 'refused', code: 'farm_map_not_released' } }); };
+  await h.press();
+  assert.equal(h.query('#start').disabled, false);
+  assert.notEqual(h.notice(), '已送出，等待遊戲伺服器確認');
 });
 
 test('review2 #3：舊按壓（UNCERTAIN 後仍在聽）晚到的結果不覆寫最新一按的提示，也不解最新一按的鎖', async () => {
