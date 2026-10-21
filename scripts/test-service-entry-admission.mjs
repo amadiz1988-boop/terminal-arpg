@@ -178,6 +178,25 @@ function dashboard(db = database(), limits = {}) {
   };
 }
 
+test('G0 HTTP fixture rejects an unregistered command before SQL or service admission', async () => {
+  const f = dashboard();
+  const reply = await f.post({ ...intent(), action: 'unregistered_test_action' });
+  assert.equal(reply.statusCode, 404);
+  assert.equal(reply.body.error, 'command_not_registered');
+  assert.equal(f.db.queries.length, 0);
+  assert.equal(f.db.inserts, 0);
+  assert.equal((await f.post(intent())).statusCode, 202);
+  assert.equal(f.db.inserts, 1, 'an unknown action cannot poison the legitimate command ID');
+});
+
+test('G0 HTTP fixture rejects an unregistered route before SQL', async () => {
+  const f = dashboard();
+  const reply = await f.post(intent(), account, 7, { url: '/api/unregistered-test-route' });
+  assert.equal(reply.statusCode, 404);
+  assert.equal(reply.body.error, 'route_not_registered');
+  assert.equal(f.db.queries.length, 0);
+});
+
 test('actual POST route: concurrent distinct IDs and alternating services enqueue once; 429 JSON + Retry-After', async () => {
   const f = dashboard();
   const responses = await Promise.all(Array.from({ length: 100 }, (_, i) => f.post(intent(i + 1, ['MERCHANT', 'REFINE', 'KAFRA'][i % 3]))));

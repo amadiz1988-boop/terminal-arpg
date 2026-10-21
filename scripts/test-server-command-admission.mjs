@@ -419,6 +419,53 @@ test('every page write transport outside app.js api() sends the stream token', (
   assert.match(read('service-push.mjs'), /globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, takenOver: \(\) => \{if \(session\.connect\(\)\.resume\) taken\(\);\}\}/);
 });
 
+test('standalone writer keeps the stream token, ignores early takeover, and invalidates after accepted takeover or stop', async t => {
+  const { connectServicePush } = await import(dashboardModule('service-push.mjs'));
+  const timers = new Map(), streams = [];
+  const state = vm.runInNewContext(readFileSync(new URL('../ops/ro-stack/dashboard/state-delta.js', import.meta.url), 'utf8') + '\nStateDelta', {
+    setTimeout: (fn, ms) => { const key = {}; timers.set(key, { fn, ms }); return key; },
+    clearTimeout: key => timers.delete(key),
+  });
+  class Stream {
+    constructor(url) { this.url = url; this.listeners = new Map(); streams.push(this); }
+    addEventListener(type, listener) { this.listeners.set(type, listener); }
+    emit(type, data) { this.listeners.get(type)?.({ data: JSON.stringify(data) }); }
+    close() { this.closed = true; }
+  }
+  const events = () => ({ hidden: false, addEventListener() {}, removeEventListener() {} });
+  const previous = globalThis.stateWriter;
+  let taken = 0;
+  const connect = () => connectServicePush({ characterId: 30, stateDelta: state,
+    EventSourceImpl: Stream, documentImpl: events(), windowImpl: events(),
+    newToken: () => 'standalone-token-1234', onTaken: () => { taken++; },
+    setTimer: (fn, ms) => { const key = {}; timers.set(key, { fn, ms }); return key; },
+    clearTimer: key => timers.delete(key) });
+  const connection = connect();
+  t.after(() => { connection.stop(); if (previous === undefined) delete globalThis.stateWriter; else globalThis.stateWriter = previous; });
+  const writer = globalThis.stateWriter;
+  assert.equal(writer.token(), new URL(streams[0].url, 'https://example.test').searchParams.get('token'));
+  assert.equal(writer.isCurrent(), true);
+  writer.takenOver();
+  assert.equal(taken, 0, 'before acceptance this tab never held the character');
+  assert.equal(writer.isCurrent(), true);
+  streams[0].emit('full', { cid: 30, epoch: 'native-a', seq: 1, f: { map: 'g8l_hub' } });
+  writer.takenOver();
+  assert.equal(taken, 1);
+  assert.equal(writer.isCurrent(), false);
+  assert.equal(streams[0].closed, true);
+  writer.takenOver();
+  assert.equal(taken, 1, 'takeover is idempotent');
+  const replacement = { token: () => 'new-owner' };
+  globalThis.stateWriter = replacement;
+  connection.stop();
+  assert.equal(globalThis.stateWriter, replacement, 'old stop cannot delete the new writer');
+  const next = connect(), nextWriter = globalThis.stateWriter;
+  next.stop();
+  assert.equal(nextWriter.isCurrent(), false);
+  assert.equal(globalThis.stateWriter, undefined, 'stop releases its own writer');
+  assert.equal(timers.size, 0, 'all connection timers are released');
+});
+
 test('one character filling its replay store cannot refuse another character (M1)', async () => {
   const f = setup({ maxEntries: 2 }), other = { ...account, characterId: 31 };
   const stuck = { ...account }; let release;
