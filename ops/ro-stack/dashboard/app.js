@@ -6533,25 +6533,7 @@ function farmMapSelectionAvailable(mapId,
 }
 // Player-facing reason when the server refuses a farm-map selection because the
 // relocation planner cannot reach it. Internal reason codes never reach the UI.
-const farmTargetRouteBlockerMessages = {
-  farm_route_unavailable: '目前無法自動前往此掛機地圖',
-  farm_target_invalid: '目前無法自動前往此掛機地圖',
-  hub_unreachable: '目前無法自動前往此掛機地圖',
-  route_unavailable: '目前無法自動前往此掛機地圖',
-  no_direct_route: '目前無法自動前往此掛機地圖',
-  route_unrepresentable: '目前無法自動前往此掛機地圖',
-  service_destination_unavailable: '目前無法自動前往此掛機地圖',
-  post_service_route_unreachable: '目前無法自動前往此掛機地圖',
-  SUPPLY_REQUIRED: '角色需要先完成補給，所選掛機地圖已保留',
-  SUPPLY_PREFLIGHT_UNAVAILABLE: '補給狀態暫時無法確認，所選掛機地圖已保留',
-  SUPPLY_HOME_REQUIRED: '請先設定有效的儲存主城；所選掛機地圖已保留',
-  SUPPLY_SERVICE_UNAVAILABLE: '城內服務暫時無法使用；所選掛機地圖已保留',
-  SUPPLY_POLICY_UNAVAILABLE: '補給規則暫時無法確認；所選掛機地圖已保留',
-  SUPPLY_NOT_REQUIRED: '補給需求已解除；正在重新確認切圖',
-  farm_map_not_released: '此地圖尚未開放自動掛機',
-  ATTACK_SKILL_CONDITION_UNSUPPORTED: '攻擊技能設定含掛機不支援的條件（例如「對自身施放」），請到技能設定調整後再試',
-  farm_relocation_in_progress: '上一次傳送仍在處理中，請稍候再試',
-};
+const farmTargetRouteBlockerMessages = {...globalThis.ReasonText.scope('farmRoute')}; // reason-text.json scope farmRoute
 function farmTargetRouteMessage(reason) {
   return farmTargetRouteBlockerMessages[reason] ??
     (/^(ATTACK_SKILL_|PROFILE_|HP_POTION_|SELF_RECOVERY_SKILL)/.test(String(reason ?? ''))
@@ -8625,18 +8607,23 @@ async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command =
     const check = () => { if (!current()) { settle(reject, new Error('COMMAND_SCOPE_STALE')); return; } if (predicate({ player: pushedPlayerView() })) settle(resolve, pushedPlayerView()); };
     signal.addEventListener('abort', cancel, { once: true });
     pushedStateWaiters.add(check);
-    const terminal = (row) => ['REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
-    if (terminal(command)) settle(reject, new Error(command.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'));
+    const terminal = (row) => (['REJECTED', 'FAILED', 'CANCELLED'].includes(row?.status) || row?.status === 'CONFIRMED' && Number.isSafeInteger(row.closedThrough) && row.closedThrough > 0) && row.reasonCode !== 'SUPPLY_RESTART_RETRY_REQUIRED';
+    const finishCommand = (row) => {
+      if (row?.status === 'CONFIRMED') {
+        // A retained arv closes the command, not the current position. Never leave an old arrival ready to play later.
+        if (current() && predicate({player: pushedPlayerView()})) settle(resolve, pushedPlayerView());
+        else settle(reject, new Error('這次傳送已結束，請以角色目前位置為準'));
+      } else if (row) settle(reject, new Error(row.reasonCode || 'WORLD_MAP_TELEPORT_REJECTED'));
+      else settle(reject, new Error('畫面已切換，停止等待傳送結果'));
+    };
+    if (terminal(command)) finishCommand(command);
     else if (command?.commandId) {
       void globalThis.StateDelta?.followResult(command.commandId, {
         deadlineMs: _timeoutMs, charId, isCurrent: current,
         onDeadline: () => { if (current()) $('#worldMapStatus').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING; },
         signal: commandObserver.signal,
         until: terminal,
-      }).then((row) => {
-        if (row) settle(reject, new Error(row.reasonCode || 'SUPPLY_SERVICE_UNAVAILABLE'));
-        else settle(reject, new Error('畫面已切換，停止等待傳送結果'));
-      });
+      }).then(finishCommand);
     }
     check();
   });
@@ -10691,11 +10678,8 @@ async function waitAppCommandAcrossPages(wait, commandId, charId, scope) {
   } finally { if (itemCommandObservers.get(commandId) === observer) itemCommandObservers.delete(commandId); }
 }
 function skillRefusalText(row) {
-  const code = String(row?.reasonCode ?? '').trim(), known = globalThis.StateDelta.knownReasonText(code);
-  return known ?? ({ insufficient_skill_points: '技能點數不足', insufficient_points: '技能點數不足',
-    skill_max_level: '這個技能已達等級上限', skill_cap_reached: '這個技能已達等級上限',
-    skill_not_available: '目前無法學習這個技能', skill_prerequisite_not_met: '尚未符合技能學習條件',
-  })[code.toLowerCase()] ?? globalThis.StateDelta.serverReasonText(row) ?? '伺服器拒絕了這次技能配點';
+  const code = String(row?.reasonCode ?? '').trim(), words = globalThis.ReasonText;
+  return words.known(code, 'skill') ?? words.known(code.toLowerCase(), 'skill') ?? globalThis.StateDelta.serverReasonText(row) ?? '伺服器拒絕了這次技能配點';
 }
 function trackStatIntent(intent, deadlineMs = 15_000) {
   if (intent.observing || intent.closed || intent.confirmed) return;
@@ -10900,8 +10884,8 @@ async function processStatCommandQueue(intent) {
       error.payload = result;
       throw error;
     }
-    intent.confirmed = intent.confirmed || result?.command?.status === 'CONFIRMED' ||
-      Boolean(result?.character) || Boolean(result?.accepted && !result?.command);
+    // K2: the accept (HTTP 202 `{accepted:true}`) is not a confirmation: only a CONFIRMED row or the applied values are.
+    intent.confirmed = intent.confirmed || result?.command?.status === 'CONFIRMED' || Boolean(result?.character);
     intent.awaitingLive = result?.accepted === true;
     if (result?.statState || result?.character ||
         (result?.statRevision != null && result?.newValue != null && result?.remainingStatPoints != null)) {
@@ -11140,7 +11124,8 @@ function settleResetCommand(row) {
   if (!row || row.commandId !== characterResetPendingCommandId) return;
   if (row.status === 'REJECTED' || row.status === 'CANCELLED') {
     const notice = characterResetPending === 'stat' ? $('#statNotice') : $('#skillNotice');
-    notice.textContent = `重置未完成：${row.reasonCode ?? '伺服器拒絕'}`;
+    const closed = globalThis.StateDelta.commandOutcome(row) === 'UNKNOWN_CLOSED';
+    notice.textContent = closed ? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED : `重置未完成：${row.reasonCode ? globalThis.ReasonText.text(row.reasonCode, 'base') : '伺服器拒絕'}`;
     characterResetPending = characterResetPendingCommandId = null;
   } else if (row.status === 'CONFIRMED') {
     characterResetPendingCommandId = null;

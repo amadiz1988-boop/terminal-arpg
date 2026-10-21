@@ -21,7 +21,8 @@ const DASH = process.env.W1_D7_DASH ? resolve(process.env.W1_D7_DASH) : join(roo
 const read = (file) => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
 
 const CODES = Object.keys(NATIVE_CAPACITY_BLOCK);
-const { STANDBY_REASON_TEXT } = await import(pathToFileURL(join(DASH, 'standby-reason-text.mjs')).href);
+const { ReasonText } = await import(pathToFileURL(join(DASH, 'reason-text.generated.mjs')).href);
+const STANDBY_REASON_TEXT = ReasonText.scope('standby');
 const GENERIC = '這次操作沒有完成，請稍後再試';
 const CODE_LIKE = /[A-Za-z]{2,}_[A-Za-z0-9_]+|^[A-Z][A-Z0-9]{3,}$/;
 const simplified = /[务进请战斗动态应确认时资败无开关为这个们门错误码员问题获须态线连启场达]/;
@@ -29,10 +30,10 @@ const simplified = /[务进请战斗动态应确认时资败无开关为这个�
 // ---- 載入真的表 -------------------------------------------------------------------------------------------------------------
 const stateDeltaContext = vm.createContext({ setTimeout, clearTimeout, AbortController, console });
 stateDeltaContext.globalThis = stateDeltaContext;
-stateDeltaContext.StandbyReasonText = STANDBY_REASON_TEXT; // index.html 在 state-delta.js 之前載入的 module（單一來源）
+// state-delta.js 自帶真實生成表
 for (const file of ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']) vm.runInContext(read(file), stateDeltaContext);
 const StateDelta = stateDeltaContext.StateDelta;
-const { SERVICE_ENTRY_MESSAGES, serviceEntryMessage } = await import(pathToFileURL(join(DASH, 'service-entry-messages.mjs')).href);
+const { serviceEntryMessage } = await import(pathToFileURL(join(DASH, 'service-entry-messages.mjs')).href);
 const teleport = await import(pathToFileURL(join(DASH, 'teleport-reason-messages.mjs')).href);
 const app = read('app.js');
 const seam = (start, end) => {
@@ -43,7 +44,7 @@ const seam = (start, end) => {
 // app.js 的 farmTargetBlockedMessage／teleportBlockedMessage／worldMapRefusalText 與路線表（真的原始碼）
 const notice = vm.runInNewContext(`${seam('const farmTargetRouteBlockerMessages = {', 'function renderMapInfo(')}
 ({ farmTargetBlockedMessage, teleportBlockedMessage, worldMapRefusalText })`,
-  { StateDelta, globalThis: { teleportReasonMessage: teleport.teleportReasonMessage, teleportCodeMessage: teleport.teleportCodeMessage } });
+  { StateDelta, globalThis: { ReasonText, teleportReasonMessage: teleport.teleportReasonMessage, teleportCodeMessage: teleport.teleportCodeMessage } });
 
 const leaks = (text) => CODE_LIKE.test(String(text));
 
@@ -61,7 +62,7 @@ test('Native 對照：三碼＋使用者原文（釘住，改動要先改這裡�
 });
 
 // Native 的中文是 C++ u8"\uXXXX" 逸出（persistent_agent.cpp note_goal_blocked），解析器在 scripts/lib/w1-d7-native-reasons.mjs（解開逸出、碼→句配對）。
-// fix4：待機終態碼擴到五個（D7 三碼＋SUPPLY_RETRY_EXHAUSTED、STORAGE_ITEM_REJECTED），表的單一來源是 standby-reason-text.mjs。
+// fix4：待機終態碼擴到五個（D7 三碼＋SUPPLY_RETRY_EXHAUSTED、STORAGE_ITEM_REJECTED），表的單一來源是 reason-text.json 的 standby scope。
 test('有 Native checkout 時：五碼與五句中文（u8 逸出解開後）逐一對上 Native 原始碼（沒有就略過）', (t) => {
   const index = process.argv.indexOf('--native-root');
   const nativeRoot = (index > 0 ? process.argv[index + 1] : null) ?? process.env.GHOST_ISLAND_NATIVE_ROOT;
@@ -108,7 +109,7 @@ test('狩獵按鈕／指令終態（StateDelta.automationReasonText／knownReaso
 
 test('傳送失敗路徑（teleport 表：teleportCodeMessage／teleportReasonMessage／serviceEntryMessage）：三碼各一句白話', () => {
   for (const [code, text] of Object.entries(NATIVE_CAPACITY_BLOCK)) {
-    assert.equal(SERVICE_ENTRY_MESSAGES[code], text, `SERVICE_ENTRY_MESSAGES ${code}`);
+    assert.equal(ReasonText.known(code, 'serviceEntry'), text, `serviceEntry chain ${code}`);
     assert.equal(teleport.teleportCodeMessage(code), text, `teleportCodeMessage ${code}`);
     assert.equal(teleport.teleportReasonMessage(code), text, `teleportReasonMessage ${code}`);
     assert.equal(serviceEntryMessage(code), text, `serviceEntryMessage ${code}`);
@@ -127,7 +128,7 @@ test('app.js 三條顯示路徑：狩獵按鈕提示、傳送失敗提示、世�
 
 test('各張表的同一個碼文字一致（不會一處新文字、一處舊文字）', () => {
   for (const code of CODES) {
-    const texts = new Set([StateDelta.knownReasonText(code), SERVICE_ENTRY_MESSAGES[code], teleport.teleportReasonMessage(code),
+    const texts = new Set([StateDelta.knownReasonText(code), serviceEntryMessage(code), teleport.teleportReasonMessage(code),
       notice.farmTargetBlockedMessage(code), notice.worldMapRefusalText(new Error(code))]);
     assert.equal(texts.size, 1, `${code}: ${[...texts].join(' | ')}`);
   }

@@ -2,7 +2,7 @@
 // Preserve the incumbent SQL shape, transaction and ROW_COUNT contract; add no query.
 import { assertCommandGrant } from './command-gate.mjs';
 
-export function enqueueCommand(grant, row, { sql, escapeSql = String, parameterized = false, escapePayload = true, rowCount = true } = {}) {
+export function enqueueCommand(grant, row, { sql, escapeSql = String, parameterized = false, escapePayload = true, rowCount = true, resultSeq = false } = {}) {
   assertCommandGrant(grant, row.action);
   const { commandId, charId, action, payload, payloadHash, expectedRevision } = row;
   if (parameterized) assertCommandGrant(grant, 'auction_mail_prune', 'auction.prune');
@@ -28,5 +28,5 @@ export function enqueueCommand(grant, row, { sql, escapeSql = String, parameteri
               AND p.command_status IN ('QUEUED','ACCEPTED'));
         SELECT ROW_COUNT();`);
   }
-  return sql(`INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${escapePayload ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));${rowCount ? ' SELECT ROW_COUNT();' : ''}`);
+  return sql(`INSERT IGNORE INTO persistent_agent_command (command_id,char_id,action,payload,payload_hash,expected_revision,command_status,requested_at) VALUES ('${escapeSql(commandId)}',${charId},'${action}','${escapePayload ? escapeSql(payload) : payload}','${payloadHash}',${expectedRevision},'QUEUED',CURRENT_TIMESTAMP(3));${rowCount ? (resultSeq ? ' SELECT ROW_COUNT(), LAST_INSERT_ID();' : ' SELECT ROW_COUNT();') : ''}`);
 }

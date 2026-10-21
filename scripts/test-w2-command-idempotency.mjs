@@ -53,7 +53,7 @@ const cases = [
 ];
 
 function queueFixture() {
-  const db = { rolloutEvents: 0, rows: new Map(), insertStatements: 0, inserts: 0, wakes: 0, registered: [], reads: 0, mutableReads: 0, queries: [], capCalls: 0, responseBytes: 0 };
+  const db = { rolloutEvents: 0, rows: new Map(), insertStatements: 0, inserts: 0, lastInsertId: 0, wakes: 0, registered: [], reads: 0, mutableReads: 0, queries: [], capCalls: 0, responseBytes: 0 };
   const read = async (viewer, cid, id) => {
     db.reads++;
     const row = db.rows.get(id);
@@ -72,7 +72,10 @@ function queueFixture() {
       if (query.includes('c.char_id=') && !query.includes(`c.char_id=${row.charId}`)) return '';
       if (query.includes('s.account_id=') && !query.includes(`s.account_id=${row.accountId}`)) return '';
       const columns = [id, row.charId, row.action, row.expectedRevision, row.status, '',
-        row.status === 'CONFIRMED' ? 21 : '', '', ''];
+        row.status === 'CONFIRMED' ? 21 : '', '', '', row.seq,
+        ['world_map_teleport', 'stop_farm'].includes(row.action) ? Buffer.from(JSON.stringify({
+          intentVersion: row.payload?.intentVersion ?? null, kind: row.payload?.kind ?? null,
+          nextFarmMap: row.payload?.nextFarmMap ?? null })).toString('hex') : ''];
       if (query.includes('c.payload_hash,s.account_id')) columns.push(row.hash, row.accountId);
       return columns.join('\t');
     }
@@ -82,17 +85,19 @@ function queueFixture() {
       return row && query.includes(`c.char_id=${row.charId} `) && query.includes(`s.account_id=${row.accountId} `) ? row.hash : '';
     }
     assert.ok(query.startsWith('INSERT IGNORE INTO persistent_agent_command'), query);
-    assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT();'), 'the one write also reports affected rows: ' + query);
+    assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT(), LAST_INSERT_ID();'), 'the one write also reports affected rows and command_seq: ' + query);
     db.insertStatements++;
     const match = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']*)','([^']+)',(\d+),'QUEUED'/);
     assert.ok(match, query);
     if (!db.rows.has(match[1])) {
       db.inserts++;
+      db.lastInsertId = db.inserts;
       db.rows.set(match[1], { commandId: match[1], charId: Number(match[2]), accountId: viewerOf(match[2]),
-        action: match[3], payload: JSON.parse(match[4]), hash: match[5], expectedRevision: Number(match[6]), status: 'QUEUED' });
-      return '1';
+        action: match[3], payload: JSON.parse(match[4]), hash: match[5], expectedRevision: Number(match[6]), status: 'QUEUED', seq: db.lastInsertId });
+      return `1\t${db.lastInsertId}`;
     }
-    return '0';
+    // MariaDB keeps the last successful insert ID after an ignored duplicate.
+    return `0\t${db.lastInsertId}`;
   };
   const sql = async query => {
     noteWorldRead(); // the production sql() does this for every statement
@@ -327,7 +332,7 @@ test('actual known-ID GET recovery is owner-scoped, returns authority and never 
     reads++; assert.match(query, /JOIN persistent_agent_state/);
     assert.match(query, /c\.command_id IN/);
     if (!query.includes(`'${id}'`) || !query.includes('c.char_id=7') || !query.includes('s.account_id=3')) return '';
-    return [id, 7, 'allocate_skill_point', 20, 'CONFIRMED', '', 21, 100000, ''].join('\t');
+    return [id, 7, 'allocate_skill_point', 20, 'CONFIRMED', '', 21, 100000, '', 301, ''].join('\t');
   } });
   const view = section('async function getOwnershipCommandView(', '\nfunction buildAgentCommandInsertSql(');
   const block = section('    if (ownershipCommandMatch && request.method === \'GET\') {', '\n    if (url.pathname ===');
@@ -407,7 +412,7 @@ test('legacy canonical hashes conservatively conflict: one no-op write plus one 
 test('replay lookup: one SELECT; a real wake hint during it owes exactly one more targeted read', async () => {
   for (const hinted of [false, true]) {
     const id = randomUUID(), hash = 'a'.repeat(64); let queries = 0, listener = null;
-    const row = status => [id, 7, 'allocate_stat_point', 20, status, '', status === 'CONFIRMED' ? 21 : '', '', ''];
+    const row = status => [id, 7, 'allocate_stat_point', 20, status, '', status === 'CONFIRMED' ? 21 : '', '', '', 301, ''];
     const push = createCommandResultPush({
       resultWake: { listen(fn) { listener = fn; return () => { listener = null; }; } },
       broker: { byCharacter: new Map([[7, new Set([{ delta: true, closed: false, accountId: 3 }])]]), publish() {}, clearWake() {} },
@@ -471,7 +476,7 @@ test('internal prerequisite UUIDs retain canonical hashes instead of stealing th
 test('durable replay renews a pending observation after the old in-flight TTL expired', async () => {
   const id = randomUUID(), hash = 'b'.repeat(64); let now = 0, reads = 0;
   const push = createCommandResultPush({ clock: () => now, ttlMs: 10, broker: { clearWake() {} },
-    sql: async () => { reads++; return [id, 7, 'allocate_stat_point', 20, 'QUEUED', '', '', '', '', hash, 3].join('\t'); } });
+    sql: async () => { reads++; return [id, 7, 'allocate_stat_point', 20, 'QUEUED', '', '', '', '', 301, '', hash, 3].join('\t'); } });
   push.register(7, id, 'allocate_stat_point'); now = 11;
   await push.readAdmission(account, 7, id, hash);
   assert.equal(push.has(7, id), true); assert.equal(push.metrics.expired, 1);
@@ -484,7 +489,7 @@ for (const existing of [false, true]) {
   test(`private admission lookup retains a result wake during its SELECT; existing observer=${existing}`, async () => {
     const id = randomUUID(), hash = 'a'.repeat(64), frames = [];
     let queries = 0, listener = null;
-    const row = status => [id, 7, 'allocate_stat_point', 20, status, '', status === 'CONFIRMED' ? 21 : '', '', ''];
+    const row = status => [id, 7, 'allocate_stat_point', 20, status, '', status === 'CONFIRMED' ? 21 : '', '', '', 301, ''];
     const push = createCommandResultPush({
       resultWake: { listen(fn) { listener = fn; return () => { listener = null; }; } },
       broker: { byCharacter: new Map([[7, new Set([{ delta: true, closed: false, accountId: 3 }])]]),

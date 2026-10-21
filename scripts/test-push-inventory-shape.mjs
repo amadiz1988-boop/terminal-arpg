@@ -138,8 +138,8 @@ function commandQueue(context) {
       const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',/);
       assert.ok(m); seen.writes++;
       seen.stored = { id: m[1], charId: Number(m[2]), action: m[3], payload: JSON.parse(m[4]), hash: m[5], revision: Number(m[6]) };
-      assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT();'), 'one write that reports the affected rows');
-      return '1';
+      assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT(), LAST_INSERT_ID();'), 'one write that reports the affected rows and the new command_seq');
+      return '1	' + seen.writes;
     }
     const { stored } = seen;
     if (query.startsWith('SELECT c.command_id,'))

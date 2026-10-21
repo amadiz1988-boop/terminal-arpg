@@ -83,17 +83,18 @@ async function ammoRegression() {
       if (query.startsWith('INSERT IGNORE INTO persistent_agent_command ')) {
         const m = query.match(/VALUES \('([^']+)',(\d+),'([^']+)','([^']+)','([^']+)',(\d+),'QUEUED',/);
         assert.ok(m, 'unexpected enqueue shape'); writes++;
-        stored={commandId:m[1],charId:Number(m[2]),action:m[3],payload:JSON.parse(m[4]),hash:m[5],revision:Number(m[6])};
-        return '';
+        assert.ok(query.trimEnd().endsWith('SELECT ROW_COUNT(), LAST_INSERT_ID();'), 'one write that reports the affected rows and the new command_seq');
+        stored={commandId:m[1],charId:Number(m[2]),action:m[3],payload:JSON.parse(m[4]),hash:m[5],revision:Number(m[6]),seq:writes};
+        return '1	'+stored.seq;
       }
       if (query.startsWith('SELECT c.command_id,')) {
         assert.ok(stored);
         if (query.includes(',c.payload_hash,s.account_id')) {
           assert.ok(query.includes(`c.command_id IN ('${stored.commandId}')`), 'admission reads the stored id once, owner checked in code');
-          return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'','',stored.hash,2000102].join('\t');
+          return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'','',stored.seq,'',stored.hash,2000102].join('\t');
         }
         assert.match(query, /c.char_id=150069 AND s.account_id=2000102/);
-        return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'',''].join('\t');
+        return [stored.commandId,stored.charId,stored.action,stored.revision,status,'',resultRevision,'','',stored.seq,''].join('\t');
       }
       assert.fail('unexpected query in source double');
     };
