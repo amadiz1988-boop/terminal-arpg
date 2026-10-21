@@ -58,6 +58,8 @@ node ops/ro-stack/migrations/supply-switch-removal.mjs --target=config --instanc
 
 W1 上線後玩家存過的設定檔、W1 期間新建角色的設定檔都**沒有 `supply.enabled`**，舊 Web 會因「啟用自動補給必須是布林值」讀不了、開始掛機也失敗。所以：
 
+倉庫免費後仍保留 `supply.services.storage.minZeny` descriptor 作回舊 Web 相容欄位：新建預設 0，不顯示、不映射執行政策，存檔保留既有值；不能刪除這個鍵再只靠 `--restore-enabled` 回退。與 W1 過渡碼一起在 W2 清理時（2026-11-15 前）移除。
+
 1. Dashboard 停止。
 2. `--target=config --instances-root=<dir> --rollback=<備份資料夾> [--execute]`：還原仍等於改後內容的檔（位元組相同）；玩家改過的檔列為 `MODIFIED_SINCE`，不覆蓋。
 3. `--target=config --instances-root=<dir> --restore-enabled` dry-run，確認清單，再加 `--execute`：對所有沒有 `supply.enabled` 的檔補 `enabled:true`、`revision`+1、留痕 `migration.supplyEnabledRestore`；先備份原始位元組＋`manifest.json`（備份到 `<dir>/_backup/supply-switch-restore-enabled-<UTC時間>/`）。語意不變：已停用的買／提領列與 0% 權重維持，等於「回城存倉、不買」。冪等：第二次 0 變更；寫入前檔案被改過會 `CHANGED_DURING_RUN` 跳過並列出。

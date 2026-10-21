@@ -43,7 +43,8 @@ export function m1ConfigExecutionCapabilities(rolloutEnabled, controllerReady, h
 export function configControlVisible(path) {
   // Cross-map travel is controlled by the World Map action, not Player
   // Navigation settings. Retain the stored schema field for migration only.
-  return path !== 'combat.attack.routeToLock';
+  // Free storage retains minZeny only for W1 rollback; remove with W2 by 2026-11-15.
+  return path !== 'combat.attack.routeToLock' && path !== 'supply.services.storage.minZeny';
 }
 
 export function configSection(path) {

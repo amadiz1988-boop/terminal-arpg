@@ -18,8 +18,8 @@ const script = () => import('../ops/ro-stack/migrations/supply-switch-removal.mj
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const NOW = '2026-10-20T08:00:00.000Z';
 
-function offConfig(revision = 3) {
-  const config = defaultCanonicalConfig(revision);
+function offConfig(revision = 3, makeDefault = defaultCanonicalConfig) {
+  const config = makeDefault(revision);
   config.supply.enabled = false;
   config.supply.services.buy.rules = [
     { ...defaultConfigRow('buy'), item: '501', minAmount: 10, maxAmount: 100 },
@@ -30,7 +30,7 @@ function offConfig(revision = 3) {
   config.supply.services.withdraw.rules = [{ ...defaultConfigRow('withdraw'), item: '501', minAmount: 0, maxAmount: 30 }];
   return config;
 }
-const onConfig = (revision = 7) => ({ ...defaultCanonicalConfig(revision), supply: { ...defaultCanonicalConfig(revision).supply, enabled: true } });
+const onConfig = (revision = 7, makeDefault = defaultCanonicalConfig) => ({ ...makeDefault(revision), supply: { ...makeDefault(revision).supply, enabled: true } });
 
 async function tree(root) {
   const out = {};
@@ -329,7 +329,34 @@ test('CLI 參數：沒指定目標資料庫位置就拒絕，不預設連到任�
 // --restore-enabled puts supply.enabled:true back so a W1 -> old-Web rollback never leaves a character unable to hunt.
 const oldSchema = () => import('./fixtures/main-config-schema-a91d7cba6.mjs');
 
+test('storage-free M1: current defaultCanonicalConfig(1) restores to a valid old-Web config', async () => {
+  const { runRestoreEnabled } = await script();
+  const { validateCanonicalConfig: oldValidate } = await oldSchema();
+  const root = await mkdtemp(join(tmpdir(), 'storage-free-restore-'));
+  try {
+    const path = canonicalConfigPath(root, 2001, 6001);
+    const config = defaultCanonicalConfig(1);
+    await mkdir(join(path, '..'), { recursive: true });
+    await writeFile(path, JSON.stringify(config) + '\n');
+    assert.ok(oldValidate(config).some(error => error.path === 'supply.enabled'));
+    const report = await runRestoreEnabled({ instancesRoot: root, execute: true,
+      backupRoot: join(root, '_backup', 'current-default'), now: NOW });
+    assert.equal(report.converted, 1);
+    const restored = JSON.parse(await readFile(path, 'utf8'));
+    const postErrors = oldValidate(restored);
+    console.log(`storage-free current defaults: converted=${report.converted} postErrors=${JSON.stringify(postErrors)}`);
+    assert.deepEqual(postErrors, [], 'current defaults, not just historical fixtures, must survive W1 rollback');
+    assert.equal(restored.supply.services.storage.minZeny, 0);
+    assert.equal(restored.revision, 2);
+    const again = await runRestoreEnabled({ instancesRoot: root, execute: true,
+      backupRoot: join(root, '_backup', 'second'), now: NOW });
+    assert.equal(again.converted, 0);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
 async function w1SavedFixture() {
+  // Reproduce W1-era files with their pinned schema, not today's free-storage schema.
+  const { defaultCanonicalConfig: historicalDefault } = await oldSchema();
   const { convertSupplySwitch } = await import('../ops/ro-stack/dashboard/supply-switch-migration.mjs');
   const root = await mkdtemp(join(tmpdir(), 'supply-restore-'));
   const write = async (account, character, value, raw) => {
@@ -338,15 +365,15 @@ async function w1SavedFixture() {
     await writeFile(path, raw ?? JSON.stringify(value, null, 2) + '\n');
     return path;
   };
-  const w1Saved = convertSupplySwitch(offConfig(3), { at: NOW }).config; // converted by W1, then re-saved by the player
+  const w1Saved = convertSupplySwitch(offConfig(3, historicalDefault), { at: NOW }).config; // converted by W1, then re-saved by the player
   w1Saved.supply.weightTriggerPercent = 55; w1Saved.revision += 1;
-  const w1New = defaultCanonicalConfig(1); // character created while W1 was live: never had the key
+  const w1New = historicalDefault(1); // character created while W1 was live: never had the key
   delete w1New.supply.enabled;
   const paths = {
     saved: await write(2001, 6001, w1Saved),
     created: await write(2002, 6002, w1New),
-    stillOn: await write(2003, 6003, onConfig(7)), // not yet converted by the W1 script: already valid for the old Web
-    stillOff: await write(2004, 6004, offConfig(9)), // enabled:false, valid for the old Web, must stay false
+    stillOn: await write(2003, 6003, onConfig(7, historicalDefault)), // not yet converted by the W1 script: already valid for the old Web
+    stillOff: await write(2004, 6004, offConfig(9, historicalDefault)), // enabled:false, valid for the old Web, must stay false
     broken: await write(2005, 6005, null, '{ not json'),
   };
   return { root, paths, cleanup: () => rm(root, { recursive: true, force: true }) };
