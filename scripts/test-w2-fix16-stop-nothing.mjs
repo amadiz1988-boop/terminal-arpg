@@ -2,6 +2,10 @@
 // 停止掛機本來就是冪等的（確保沒有在掛機），所以一律走原流程：取消圍欄 → 取消標記 → cancel 內重讀控制器。
 // 重讀後確認真的沒有掛機、也沒有在途的開始，才回 settled:'noop'（新欄位，已處理、無變化）＋白話原因；不是 admission:'refused'（它已經寫過東西）。
 // 重讀不確定、或 cancel 過程任何錯誤，就不帶這個欄位（結果未定）。蝴蝶翅膀前的停止維持原行為（PENDING_FARM_CANCELLED、改寫意圖檔）。
+// W3-HF2（DECISIONS 2026-10-21「W3 熱修加做第二段」「W3 熱修的停止取消到站開掛交給 N-HUNT-a」）取代上面的 noop 與 PENDING_FARM_CANCELLED：
+// 停止的准入交 Native（冪等，沒有東西可停時 Native 回 REJECTED invalid_transition，畫面顯示原因），網頁不再用自己重讀的控制器或
+// 掛機統計回「目前沒有進行中的掛機」；跨圖傳送已把到站開掛交給 Native，網頁只取消自己的標記會讓畫面顯示一個沒發生的停止（I-74）。
+// 原流程（取消圍欄、取消標記、等尚未結案的開始、cancel 內重讀）不變；下面原本斷言 noop 的案例改成斷言「照送 stop_farm、不帶 settled」。
 // production 原始碼從 dashboard.mjs 切出，用 vm 跑，協作者以替身代之；不連 DB、不連 Native。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,8 +69,9 @@ function edge() {
 //  `routeRead`  = the controller the /api/automation route read BEFORE queueCanaryAutomation (it can be stale);
 //  `reread`     = what the controller reads as inside cancel (fresh), after the stop waited for any start;
 //  `waitStatus` = the terminal status of the start this stop waited for.
-const IDLE = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', farmRunning: false, actions: { startFarm: true, stopFarm: false },
-  actionBlockers: { stopFarm: 'nothing_to_stop' }, revision: 3, liveStatus: { fresh: true, map: 'prt_fild08' }, farmTarget: { targetMap: 'prt_fild08' } };
+// W3-HF2: createControllerStatus no longer blocks a stop by the Web's mode/statistics, so an idle controller allows it too.
+const IDLE = { available: true, controller: 'SERVER_AGENT', agentMode: 'PERSISTENT_IDLE', farmRunning: false, actions: { startFarm: true, stopFarm: true },
+  actionBlockers: {}, revision: 3, liveStatus: { fresh: true, map: 'prt_fild08' }, farmTarget: { targetMap: 'prt_fild08' } };
 const FARMING = { ...IDLE, agentMode: 'AUTO_FARM', farmRunning: true, actions: { startFarm: false, stopFarm: true }, actionBlockers: {} };
 function rig({ routeRead = null, reread = null, persisted = null, waitStatus = 'CONFIRMED', waitThrows = null, rereadThrows = null, onWait = null, clock = undefined } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'fix19-'));
@@ -106,30 +111,37 @@ function rig({ routeRead = null, reread = null, persisted = null, waitStatus = '
     markerWritten: () => existsSync(markerPath), done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 const notNoop = (out) => assert.equal(out.payload?.settled, undefined, JSON.stringify(out.payload));
+// W3-HF2: the stop reached Native under its own commandId (the result comes back on the command push).
+const toNative = (h, out, commandId) => {
+  assert.equal(out.status, 202, JSON.stringify(out.payload));
+  notNoop(out);
+  assert.notEqual(out.payload.reason, 'PENDING_FARM_CANCELLED');
+  assert.equal(out.payload.admission, undefined);
+  assert.notEqual(out.admissionVerdict, 'refused');
+  assert.equal(out.payload.command?.status, 'QUEUED', JSON.stringify(out.payload));
+  if (commandId) assert.equal(out.payload.command.commandId, commandId);
+  assert.equal(h.spy.queued.at(-1), 'stop_farm');
+};
 
-test('fix19 (1): 沒有掛機時按停止 → 走原流程（寫取消標記、cancel 內重讀），回 settled:noop＋白話原因；不是 admission:refused、沒有排任何指令', async () => {
+test('W3-HF2（取代 fix19 (1)）：待機時按停止 → 走原流程（寫取消標記、cancel 內重讀）後照送 stop_farm，由 Native 判；不回 noop、不是 admission:refused', async () => {
   const h = rig();
   try {
-    const out = await h.stop();
-    assert.equal(out.status, 202, JSON.stringify(out.payload));
-    assert.equal(out.payload.settled, 'noop', JSON.stringify(out.payload));
-    assert.equal(out.payload.reason, 'nothing_to_stop');
-    assert.equal(out.payload.message, PLAIN);
-    assert.equal(out.payload.admission, undefined, '已經寫過東西 → 不是 refused');
-    assert.notEqual(out.admissionVerdict, 'refused');
-    assert.equal(out.payload.command, undefined, '沒有指令 → 不會有終態推送，所以收尾要靠這個欄位');
+    const commandId = id();
+    const out = await h.stop({}, commandId);
+    toNative(h, out, commandId);
+    assert.ok(!JSON.stringify(out.payload).includes(PLAIN), '網頁不自己說「沒有進行中的掛機」');
     assert.equal(h.markerWritten(), true, '原流程：取消標記照寫');
-    assert.equal(h.spy.reads, 1, 'cancel 內重讀控制器一次（判斷用的是重讀後的，不是路由先讀的）');
-    assert.deepEqual(h.spy.queued, [], '不得排任何指令');
+    assert.equal(h.spy.reads, 2, 'cancel 內重讀一次＋停止受理回覆附的控制器一次（既有的 stop 回覆）');
+    assert.deepEqual(h.spy.queued, ['stop_farm'], '只排這一筆停止');
     assert.equal(h.spy.sql, 0);
   } finally { h.done(); }
 });
 
-test('fix19 (1b): 重啟後第一次按停止（沒有任何 Native 推送、沒有 ready 旗標）也一樣：原流程＋noop，不依賴任何記憶體旗標', async () => {
+test('W3-HF2（取代 fix19 (1b)）：重啟後第一次按停止（沒有任何 Native 推送、沒有 ready 旗標）也一樣：原流程＋照送 stop_farm，不依賴任何記憶體旗標', async () => {
   const h = rig();
   try {
     const out = await h.stop();
-    assert.equal(out.payload.settled, 'noop', JSON.stringify(out.payload));
+    toNative(h, out);
     assert.equal(h.markerWritten(), true);
   } finally { h.done(); }
 });
@@ -176,34 +188,34 @@ test('fix19 M1c: 開始還在受理途中（尚未 INSERT）時按停止 → 照
   } finally { g.done(); }
 });
 
-test('fix19 開始被拒（REJECTED／NOT_FOUND）後按停止、重讀確實待機 → noop（沒有任何東西在跑）', async () => {
+test('W3-HF2（取代 fix19 開始被拒後 noop）：開始被拒（REJECTED／NOT_FOUND）後按停止、重讀待機 → 等完開始後照送 stop_farm，由 Native 判', async () => {
   for (const waitStatus of ['REJECTED', 'FAILED', 'NOT_FOUND']) {
     const h = rig({ waitStatus });
     try {
       await h.run(account, h.idle, { action: 'start', commandId: id() });
       const out = await h.stop();
-      assert.equal(out.payload.settled, 'noop', `${waitStatus}: ${JSON.stringify(out.payload)}`);
+      toNative(h, out);
+      assert.equal(h.spy.waits, 1, `${waitStatus}: 尚未結案的開始照常等`);
+      assert.deepEqual(h.spy.queued, ['start_farm', 'stop_farm'], waitStatus);
     } finally { h.done(); }
   }
 });
 
 // ---- M-R1 (review19 PROBE-R1, fix20): 曾經開始過、早就結案的舊 activation 不是矛盾 --------------------------------------------------------
-test('fix20 M-R1 (PROBE-R1): 開始 CONFIRMED → 終態推送 settle → 現在待機 → 按停止 → noop（舊的、停止之前就結案的開始不算矛盾；也不必再讀一次舊指令列）', async () => {
+test('fix20 M-R1 (PROBE-R1)＋W3-HF2：開始 CONFIRMED → 終態推送 settle → 現在待機 → 按停止 → 不再等舊的開始、不再讀舊指令列，照送 stop_farm 由 Native 判', async () => {
   const h = rig({ waitStatus: 'CONFIRMED' });
   try {
     const cmd = id();
     await h.run(account, h.idle, { action: 'start', commandId: cmd });
     h.farmOperations.settleActivation(CHAR, cmd); // Native confirmed it, the pushed result settled it; the farm has since ended
     const out = await h.stop();
-    assert.equal(out.status, 202, JSON.stringify(out.payload));
-    assert.equal(out.payload.settled, 'noop', JSON.stringify(out.payload));
-    assert.equal(out.payload.message, PLAIN);
+    toNative(h, out);
     assert.equal(h.spy.waits, 0, '停止之前就結案的開始不必再等、再讀舊指令列');
-    assert.deepEqual(h.spy.queued, ['start_farm'], '不得排 stop_farm');
-    assert.equal(h.spy.reads, 1, '判斷用的仍是 cancel 內的重讀');
-    // PROBE-R1b: pressing stop again stays a noop and still costs no extra command-row read
+    assert.deepEqual(h.spy.queued, ['start_farm', 'stop_farm']);
+    assert.equal(h.spy.reads, 2, 'cancel 內重讀＋停止回覆的控制器');
+    // PROBE-R1b: pressing stop again (a new press) is another stop for Native and still costs no extra command-row read
     const again = await h.stop();
-    assert.equal(again.payload.settled, 'noop', JSON.stringify(again.payload));
+    toNative(h, again);
     assert.equal(h.spy.waits, 0);
   } finally { h.done(); }
 });
@@ -273,16 +285,16 @@ test('fix20 M-R1e: 變異守門——停止之前結案的舊開始，重讀為�
 });
 
 // ---- review19 m1: 手動選圖／傳送的按壓還在圍欄前讀取時，停止不得回 noop ---------------------------------------------------------------
-test('fix20 m1: 手動選圖／傳送的按壓正在受理（manualRainbowAdmissions，還沒到圍欄）→ 停止照原流程但不帶 noop（之後那次按壓會繼續移動並掛機）', async () => {
+test('fix20 m1＋W3-HF2：手動選圖／傳送的按壓正在受理（manualRainbowAdmissions，還沒到圍欄）→ 停止照原流程、照送 stop_farm、不帶 noop；按壓結束後也一樣', async () => {
   const h = rig();
   try {
     h.manualRainbowAdmissions.set(CHAR, 1);
     const out = await h.stop();
-    notNoop(out);
+    toNative(h, out);
     assert.equal(h.markerWritten(), true, '原流程：取消標記照寫');
     h.manualRainbowAdmissions.delete(CHAR);
     const after = await h.stop();
-    assert.equal(after.payload.settled, 'noop', '按壓結束後的停止回到 noop');
+    toNative(h, after);
   } finally { h.done(); }
 });
 
@@ -342,21 +354,18 @@ test('fix19 不確定：開始的結案等不到（farm_activation_settling）�
 // W1 fix1: the writerless deferred Map and its artificial seed are retired; the durable-intent cancellation below remains.
 
 // ---- M3 (review18 PROBE-S2): 蝴蝶翅膀前的停止回到原行為 ---------------------------------------------------------------------
-test('fix19 M3 (PROBE-S2): 記憶體是空的、磁碟上還有移動意圖檔 → 停止回 PENDING_FARM_CANCELLED 並把意圖檔改寫成取消標記（蝴蝶翅膀不會再被擋）', async () => {
+test('fix19 M3 (PROBE-S2)＋W3-HF2 I-74：記憶體是空的、磁碟上還有移動意圖檔 → 意圖檔照樣改寫成取消標記（蝴蝶翅膀不會再被擋），停止照送 Native，不回 PENDING_FARM_CANCELLED', async () => {
   const h = rig({ persisted: { targetMap: 'pay_fild01', kind: 'world-map-farm', characterId: CHAR } });
   try {
     const out = await h.stop();
-    assert.equal(out.status, 202, JSON.stringify(out.payload));
-    assert.equal(out.payload.reason, 'PENDING_FARM_CANCELLED', JSON.stringify(out.payload));
-    notNoop(out);
-    assert.equal(out.payload.admission, undefined);
+    toNative(h, out);
     assert.equal(h.marker()?.cancelled, true, '意圖檔被改寫成取消標記');
     assert.equal(h.marker()?.targetMap, undefined);
   } finally { h.done(); }
 });
 
 // ---- 冪等／重送 ---------------------------------------------------------------------------------------------------------------
-test('fix19 重送：同一個 commandId 再送 → 回同一個 noop 答案，不再取消、不再讀（m7）', async () => {
+test('fix19 重送（m7）＋W3-HF2：同一個 commandId 再送 → 回同一個受理答案，不再取消、不再讀、不再排第二筆 stop_farm', async () => {
   const h = rig();
   try {
     const admit = createItemActionAdmission({ HttpError });
@@ -364,17 +373,19 @@ test('fix19 重送：同一個 commandId 再送 → 回同一個 noop 答案，�
     const a = await h.stop({}, commandId, admit);
     const reads = h.spy.reads;
     const b = await h.stop({ resend: true }, commandId, admit);
-    assert.equal(a.payload.settled, 'noop');
-    assert.equal(b.payload.settled, 'noop', JSON.stringify(b.payload));
+    toNative(h, a, commandId);
+    assert.equal(b.payload.command?.commandId, commandId, JSON.stringify(b.payload));
+    notNoop(b);
     assert.equal(h.spy.reads, reads, '重送走快取，不重做');
+    assert.deepEqual(h.spy.queued, ['stop_farm'], '只有一筆');
   } finally { h.done(); }
 });
 
-test('fix19 重送（m7）：不確定的停止（409 nothing_to_stop 未標記）重送 → 仍不標 refused', async () => {
-  const h = rig({ reread: { ...IDLE, agentMode: 'MANUAL_CONTROL' } });
+test('fix19 重送（m7）：不確定的停止（409 未標記；W3-HF2 後只剩 not_resident 這類非忙碌的擋）重送 → 仍不標 refused', async () => {
+  const h = rig({ reread: { ...IDLE, actions: { startFarm: false, stopFarm: false }, actionBlockers: { stopFarm: 'not_resident' } } });
   try {
     const first = await h.stop();
-    assert.equal(first.payload.code, 'nothing_to_stop');
+    assert.equal(first.payload.code, 'not_resident');
     const out = await h.stop({ resend: true });
     assert.notEqual(out.payload?.admission, 'refused', JSON.stringify(out.payload));
     assert.notEqual(out.admissionVerdict, 'refused');
@@ -415,19 +426,18 @@ test('fix19 (4): 指令結果推送的終態（settle）會通知 onSettled；�
 });
 
 // ---- 接線：撤掉 fix16 的寫入前判斷與 fix18 的 ready 旗標 ------------------------------------------------------------------------------
-test('fix19 (接線): 停止在 cancel 之前不判斷、不丟錯；沒有 relocationRecovery／ready／markReady；noop 只在 cancel 內產生', () => {
+test('fix19 (接線)＋W3-HF2：停止在 cancel 之前不判斷、不丟錯；沒有 relocationRecovery／ready／markReady；cancel 內不再產生 noop／PENDING_FARM_CANCELLED', () => {
   const head = section('async function queueCanaryAutomation(', 'return farmOperations.cancel(charId').replace(/\/\/[^\n]*/g, '');
   assert.doesNotMatch(head, /throw|nothing_to_stop|pendingStart|busy\(/, '寫入前沒有判斷（撤掉 fix16）');
   assert.doesNotMatch(source, /relocationRecovery|relocationMemoryReady|markReady/, '撤掉 fix18 的 ready 旗標');
   const stop = section('async function queueCanaryAutomation(', '\nfunction parseNoviceCommandRow(');
-  assert.match(stop, /onSettled|settled: 'noop'/);
+  assert.doesNotMatch(stop.replace(/\/\/[^\n]*/g, ''), /settled: 'noop'|PENDING_FARM_CANCELLED/, 'W3-HF2：網頁不再自己回「已停止」或「沒有在掛機」');
   assert.ok(stop.indexOf('farmOperations.startSnapshot(charId)') > 0 && stop.indexOf('farmOperations.startSnapshot(charId)') < stop.indexOf('return farmOperations.cancel(charId'),
     'fix20: 停止進來的那一刻（圍欄之前）就記下當時尚未結案的開始');
   assert.match(stop, /!farmOperations\.settledBefore\(charId, startAtEntry\)/, 'fix20: 停止之前就結案的開始不等');
-  assert.equal(stop.split("settled: 'noop'").length - 1, 1, 'noop 只有一個產生點');
-  const idx = stop.indexOf("settled: 'noop'");
-  assert.ok(idx > stop.indexOf('return farmOperations.cancel(charId'), 'noop 在 cancel 之內');
-  assert.ok(idx > stop.indexOf('readCharacterControllerStatus(account, charId'), 'noop 看的是 cancel 內重讀的控制器');
+  const cancelBody = stop.slice(stop.indexOf('return farmOperations.cancel(charId'));
+  assert.ok(cancelBody.indexOf('readCharacterControllerStatus(account, charId') < cancelBody.indexOf('queueCanaryAutomation(account, current, body)'),
+    'W3-HF2：cancel 內重讀後，用重讀的控制器把停止交 Native');
   assert.match(source, /onSettled:\s*\(row\)\s*=>\s*\{?\s*if \(row\.action === 'start_farm'\) farmOperations\.settleActivation\(row\.charId, row\.commandId\)/);
   const handler = section('stateSseBroker.relay?.onEvent((event) => {', '\n// PA_RESULT_V2');
   assert.doesNotMatch(handler, /relocation|Ready/i, 'relay 處理器不再開旗標');

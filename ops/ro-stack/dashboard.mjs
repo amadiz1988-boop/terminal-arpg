@@ -2772,22 +2772,19 @@ async function queueCanaryAutomation(account, controller, body) {
   const charId = Number(account.characterId);
   if (!farmOperations.owns(charId)) {
     if (body.action === 'stop') {
-      // W2 fix19 (DECISIONS 2026-10-19「review18 後改變 nothing_to_stop 的做法」): a stop is idempotent ("make sure nothing is farming"),
-      // so it always runs the original flow: cancel fence, cancel marker, a controller read inside cancel. Only when that fresh read
-      // proves nothing is farming and no start is in flight does the answer carry settled:'noop' (the stop changed nothing; NOT
-      // admission:'refused', the marker is already written). Anything unsure (read failed, odd mode, a CONFIRMED start the read
-      // does not show, an error anywhere) carries nothing: 結果未定, as before. No decision from the possibly stale route read.
-      // W2 fix20: the start (if any) that had not settled when this stop came in. Memory only, taken before the fence.
+      // W3-HF2 (DECISIONS 2026-10-21「W3 熱修加做第二段」「W3 熱修的停止取消到站開掛交給 N-HUNT-a」): a stop always reaches Native, which
+      // confirms it or refuses it with its own reason, pushed under this commandId (invalid_transition when nothing it can stop runs). The
+      // Web no longer answers PENDING_FARM_CANCELLED or settled:'noop' from its own read (that replaced fix19's noop): a farm-bearing teleport
+      // has handed the arrival start to Native, so a Web-only cancel would show a stop that did not happen. Known gap I-74: Native b7ef86d5
+      // cannot cancel a TELEPORT/CLAIM arrival intent yet (N-HUNT-a closes it); the page then shows Native's refusal, never 已停止.
+      // The cancel fence and the cancelled marker stay: they end a Web-side trip in flight (farmOperations) and its restart record.
       const startAtEntry = farmOperations.startSnapshot(charId);
       return farmOperations.cancel(charId, async () => {
-        const persisted = await readPersistedRelocation(account.accountId);
         await writeJsonAtomic(persistedRelocationPath(account.accountId), {
           cancelled: true, characterId: charId, createdAt: Date.now(),
         });
         const activationId = farmOperations.activation(charId);
-        let startStatus = null;
-        // A start that had already settled before this stop came in (its terminal push, or an earlier stop that waited for it) is
-        // history: nothing to wait for, and its CONFIRMED says nothing about now. Only the fresh read below decides.
+        // A start that had already settled before this stop came in is history: nothing to wait for.
         if (activationId && !farmOperations.settledBefore(charId, startAtEntry)) {
           const settled = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:waitForResetCommand", "(account,charId,activationId) @if(!farmOperations.owns(cha)>if(body.action==='stop')>if(activationId&&!farmOpera)", "waitForResetCommand", () => waitForResetCommand(account, charId, activationId))
             .catch((error) => {
@@ -2796,23 +2793,10 @@ async function queueCanaryAutomation(account, controller, body) {
             });
           if (!['CONFIRMED', 'REJECTED', 'FAILED', 'NOT_FOUND'].includes(settled.status))
             throw new HttpError(409, 'farm_activation_settling');
-          startStatus = settled.status;
           farmOperations.settleActivation(charId, activationId);
         }
         const current = await readCharacterControllerStatus(account, charId,
           { includeFarmTarget: true });
-        if (persisted?.targetMap && current.available && current.controller === SERVER_AGENT_OWNER &&
-            current.agentMode === 'PERSISTENT_IDLE')
-          return { executor: SERVER_AGENT_OWNER, reason: 'PENDING_FARM_CANCELLED',
-            ownership: await getOwnershipStatus(account, charId), controller: current };
-        // A start that was still unsettled when the stop came in, and ended CONFIRMED while the stop waited, means a farm exists; an idle read
-        // next to it is a contradiction, not proof. A start already settled before the stop is history (settledBefore) and is not waited for.
-        if (current.available === true && current.controller === SERVER_AGENT_OWNER && current.agentMode === 'PERSISTENT_IDLE' &&
-            current.actionBlockers?.stopFarm === 'nothing_to_stop' && current.farmRunning !== true && startStatus !== 'CONFIRMED' &&
-            // a manual map / teleport press still before its fence will cancel this stop's effect and go on to move and farm
-            !manualRainbowAdmissions.has(charId))
-          return { executor: SERVER_AGENT_OWNER, settled: 'noop', reason: 'nothing_to_stop', message: '目前沒有進行中的掛機。',
-            ownership: await getOwnershipStatus(account, charId), controller: current };
         return withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queueCanaryAutomation", "(account,current,body) @if(!farmOperations.owns(cha)>if(body.action==='stop')", "queueCanaryAutomation", () => queueCanaryAutomation(account, current, body));
       });
     }
@@ -2835,10 +2819,9 @@ async function queueCanaryAutomation(account, controller, body) {
       ? controller.actionBlockers.startFarm
       : controller.actionBlockers.stopFarm) ?? 'invalid_transition';
     // W2 fix15 (整合預演 r3 §3): a refused start is decided from the controller read and wrote nothing, so it is a refusal
-    // (the page maps task_already_active etc. to its plain text). A refused stop is not: its cancel already wrote the marker.
-    const error = new HttpError(409, blocker, 0, '', action === W1_ACTION.START_FARM ? 'refused' : '');
-    if (blocker === 'task_already_active') error.automationController = controller;
-    throw error;
+    // (the page maps the code to its plain text). A refused stop is not: its cancel already wrote the marker.
+    // W3-HF2: busy is no longer one of these (Native judges it), so no controller rides on the refusal any more.
+    throw new HttpError(409, blocker, 0, '', action === W1_ACTION.START_FARM ? 'refused' : '');
   }
   // Cross-map hunting carries canonical farmRules in world_map_teleport;
   // Native N-ARRIVE-N1 starts on arrival, without a Web arrival coordinator.
@@ -3615,6 +3598,7 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
           { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
             kind: 'farm', supplyPolicy, ...services,
             ...(farmRules ? { farmRules } : {}) });
+        await adoptWorldMapFarmTarget(account, controller, mapId, row);
         return { reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,
           command, supplyReason: preflight.supplyReason };
       }
@@ -3646,12 +3630,24 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       if (!recovering) await clearPersistedRelocation(account);
       throw error;
     }
+    if (kind === 'farm') await adoptWorldMapFarmTarget(account, controller, mapId, row);
     return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId,
       cost: selection.cost, cooldownSeconds: selection.cooldownSeconds, command };
   } catch (error) {
     if (policyWritten && error && typeof error === 'object') error.manualTravelWrote = true;
     throw error;
   }
+}
+
+// W3-HF2 (DECISIONS 2026-10-21「W3 熱修加做第二段」): a farm map chosen on the world map becomes the player's hunting target,
+// as the same-map branch writes it, so the target shown matches the farmRules Native starts on arrival. Called only after the
+// command is queued (refusals stay free of side effects); the hunt button's own trip (its target is this map already) changes nothing.
+async function adoptWorldMapFarmTarget(account, controller, mapId, row) {
+  if (String(controller.farmTarget?.targetMap ?? '') === mapId) return;
+  await writeJsonAtomic(join(instancesRoot, instanceId(account.accountId), 'grind-target.json'), {
+    mapId, name: row.name ?? mapId, levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
+    source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now() });
+  observationConfigCache.delete(`grind:${Number(account.accountId)}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -12136,10 +12132,6 @@ async function handleDashboardRequest(request, response) {
       {
         ...playerRefusalCode(error, status),
         ...codedErrorBody(error, status, HttpError, publicErrorMessage),
-        ...(error.automationController ? {
-          code: 'task_already_active', blocker: 'task_already_active',
-          controller: error.automationController,
-        } : {}),
         // W2 fix21 (M2-3): a manual travel press that ended without a teleport and cannot be called refused; the page closes its wait.
         ...(error?.pressEnded === true ? { settled: error.pressStoppedOnly === true ? 'stopped_only' : error.pressStopped === true ? 'closed' : 'ended' } : {}),
       },

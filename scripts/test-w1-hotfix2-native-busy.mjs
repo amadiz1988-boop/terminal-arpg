@@ -49,12 +49,13 @@ const hubRow = { kind: 'town', townTeleportAvailable: true, name: 'World Tree', 
 
 // One in-memory world: the command table (INSERT IGNORE by command id), the durable marker file, the controller read.
 function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = false, preflight = { allowed: true }, controllerStatus = null } = {}) {
-  const commands = [], admissions = [], rows = new Map(), cancels = [];
+  const commands = [], admissions = [], rows = new Map(), cancels = [], grindWrites = [];
   let marker = null, revision = 40;
   const farmOperations = createFarmOperationLifecycle();
   const cancel = farmOperations.cancel;
   farmOperations.cancel = (...args) => { cancels.push(args[0]); return cancel(...args); };
-  const controller = () => controllerStatus ?? ({ available: true, controller: 'SERVER_AGENT', agentMode: mode, revision,
+  // controllerStatus: a fixed controller, or a function of the in-memory mode/map/revision (the real createControllerStatus per read)
+  const controller = () => (typeof controllerStatus === 'function' ? controllerStatus({ mode, map, revision }) : controllerStatus) ?? ({ available: true, controller: 'SERVER_AGENT', agentMode: mode, revision,
     liveStatus: { fresh: true, map, revision }, farmTarget: { targetMap: FARM }, actions: { startFarm: true, stopFarm: true }, actionBlockers: {} });
   const context = {
     assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit,
@@ -79,7 +80,10 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     readPersistedRelocation: async () => marker,
     writePersistedRelocation: async (_a, targetMap, kind, extra = {}) => { marker = { characterId: CHAR, targetMap, kind, ...extra }; },
     clearPersistedRelocation: async () => { marker = null; },
-    writeJsonAtomic: async (path, value) => { if (path === 'marker') marker = value; },
+    writeJsonAtomic: async (path, value) => {
+      if (path === 'marker') marker = value;
+      else if (String(path).endsWith('grind-target.json')) grindWrites.push({ value, queuedBefore: commands.map(row => row.action) });
+    },
     readCharacterControllerStatus: async () => controller(),
     getOwnershipStatus: async () => ({ controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT' }),
     readPersistentAgentLiveStatusRow: async () => ({ resident: true, ageMs: 0, revision, hp: 100, runtimePhase: phase }),
@@ -114,6 +118,8 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     topLevel('function refuseWhileSupplying('),
     topLevel('async function farmSelectionActivation('),
     between('const teleportRequests = createTeleportRequestDedupe();', '\nasync function queuePlayerWorldMapTeleport('),
+    // W3-HF2 helper; absent in the pre-fix source (so the pre-fail run measures behaviour, not a missing seam)
+    source.includes('\nasync function adoptWorldMapFarmTarget(') ? topLevel('async function adoptWorldMapFarmTarget(') : '',
     topLevel('async function queuePlayerWorldMapTeleport('),
     topLevel('async function queueCanaryAutomation('),
     `const worldMapRoute = async (request, response, url, account) => {${between(
@@ -122,7 +128,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
   ].join('\n');
   const api = runInNewContext(code, context);
   return {
-    context, commands, admissions, rows, cancels, marker: () => marker, setMarker: value => { marker = value; },
+    context, commands, admissions, rows, cancels, grindWrites, marker: () => marker, setMarker: value => { marker = value; },
     manualAdmissions: () => api.manualAdmissions(CHAR),
     reject: (id, reasonCode) => Object.assign(rows.get(id), { status: 'REJECTED', reasonCode }),
     hunt: commandId => api.queueCanaryAutomation(account, controller(), { action: 'start', commandId }),
@@ -137,12 +143,12 @@ const outcome = promise => promise.then(value => ({ value }), error => ({ error 
 
 // W3-HF2: historical statistics are display data, never the start/stop authority.
 // These tests prove Web admission/forwarding only, not Native cancellation or a live arrival.
-function nativeController({ mode = 'PERSISTENT_IDLE', farmRunning = true } = {}) {
+function nativeController({ mode = 'PERSISTENT_IDLE', farmRunning = true, map = FARM, farmTarget = { targetMap: FARM }, revision = 40 } = {}) {
   return createControllerStatus({ charId: CHAR,
     stateRow: { controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT',
-      runtimeState: 'ACTIVE', agentMode: mode, agentEnabled: true, revision: 40 },
-    rollout: { allowed: true }, farmTarget: { targetMap: FARM },
-    liveStatus: { available: true, resident: true, fresh: true, map: FARM, phase: 'IDLE', revision: 40 },
+      runtimeState: 'ACTIVE', agentMode: mode, agentEnabled: true, revision },
+    rollout: { allowed: true }, farmTarget,
+    liveStatus: { available: true, resident: true, fresh: true, map, phase: 'IDLE', revision },
     farmRunning, farmSession: { sessionId: 'old-life-session', status: 'ACTIVE',
       startId: 1245582, stopId: null } });
 }
@@ -155,6 +161,7 @@ test('W3-HF2 舊 START 無 STOP、即時 PERSISTENT_IDLE：真 controller 不得
   assert.equal(result.error, undefined, `歷史統計不能拒絕：${result.error?.message}`);
   assert.equal(result.value.command.commandId, id);
   assert.deepEqual(w.commands.map(row => row.action), ['start_farm']);
+  assert.equal(status.farmRunning, true, '統計照樣顯示（只顯示、不擋）');
 });
 
 for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM', 'NAVIGATING']) {
@@ -167,17 +174,48 @@ for (const mode of ['PERSISTENT_IDLE', 'AUTO_FARM', 'NAVIGATING']) {
   });
 }
 
-test('W3-HF2 Native 已選新掛機圖：舊 PLAYER_OVERRIDE 不能壓住伺服器目標', () => {
-  const target = resolveFarmTarget({
-    stateRow: { agentMode: 'AUTO_FARM', targetMap: FARM, targetRules: { targetMap: FARM } },
-    grindTarget: { mapId: 'prt_fild06', source: 'PLAYER_OVERRIDE' },
+// 選掛機圖傳送（帶 farmRules）：玩家的掛機目標同步成該圖，與 Native 到站開掛的 farmRules.targetMap 一致。
+// 寫的是既有的 grind-target（同圖分支本來就寫），不是第二份真相；寫在指令入列之後，入列前被拒＝0 副作用。
+for (const entry of ['rainbow-idle', 'rainbow-farming', 'supply-branch']) {
+  test(`W3-HF2 ${entry}：選圖後掛機目標同步成該圖，真 resolveFarmTarget 不再被舊 PLAYER_OVERRIDE 壓住`, async () => {
+    const mode = entry === 'rainbow-farming' ? 'AUTO_FARM' : 'PERSISTENT_IDLE';
+    // the manual path reads the controller with includeFarmTarget:false, so farmTarget is null there
+    const w = world({ mode, supply: entry === 'supply-branch',
+      preflight: entry === 'supply-branch' ? { allowed: false, reason: 'SUPPLY_REQUIRED' } : { allowed: true },
+      controllerStatus: now => nativeController({ ...now, farmTarget: null }) });
+    await w.context.queueManualRainbowIntent(account, FARM, 'farm', randomUUID());
+    // farming: the manual press stops first (Native CONFIRMED in this double), then teleports from standby
+    const queued = entry === 'supply-branch' ? 'prepare_farm_switch' : 'world_map_teleport';
+    assert.equal(w.commands.at(-1).action, queued);
+    assert.equal(w.grindWrites.length, 1, '選圖寫一次掛機目標');
+    const written = w.grindWrites[0];
+    assert.deepEqual(written.queuedBefore.slice(-1), [queued], '指令入列之後才寫');
+    assert.equal(written.value.mapId, FARM);
+    assert.equal(written.value.source, 'PLAYER_OVERRIDE');
+    const target = resolveFarmTarget({ stateRow: { agentMode: 'PERSISTENT_IDLE', targetMap: 'prt_fild06' }, grindTarget: written.value });
+    assert.equal(target.targetMap, FARM, '畫面目標＝實際去的圖');
   });
-  assert.equal(target.targetMap, FARM);
+}
+
+test('W3-HF2 狩獵自己的跨圖傳送（目標已是該圖）不改掛機目標；入列前被拒不寫目標', async () => {
+  const hunt = world();
+  await hunt.hunt(randomUUID());
+  assert.equal(hunt.commands.at(-1).action, 'world_map_teleport');
+  assert.equal(hunt.grindWrites.length, 0, '預設政策目標不被改成 PLAYER_OVERRIDE');
+  const refused = world();
+  refused.context.queueOwnershipCommand = async () => { throw new HttpError(409, 'WORLD_MAP_TELEPORT_COOLDOWN', 0, '', 'refused'); };
+  const result = await outcome(refused.context.queueManualRainbowIntent(account, FARM, 'farm', randomUUID()));
+  assert.ok(result.error, '入列失敗');
+  assert.equal(refused.grindWrites.length, 0, '沒入列就不同步目標');
 });
 
+// M1 → I-74（DECISIONS 2026-10-21「W3 熱修的停止取消到站開掛交給 N-HUNT-a」）：正式 Native b7ef86d5 的 stop_farm 取消不了
+// TELEPORT 到站開掛，這裡不宣稱已取消。熱修只保證：停止一律交 Native（不再用 Web 標記回 PENDING_FARM_CANCELLED／noop 冒充
+// 已停止），同 commandId 不重複入列；Native 拒絕時畫面顯示原因（test-w1-hotfix2-press-lock.mjs 的 I-74 測試）。
 for (const stage of ['queued', 'confirmed-before-arrival', 'web-restarted']) {
-  test(`W3-HF2 M1 ${stage}：farm-bearing teleport 後停止必須送 Native，同 commandId 不重複入列`, async () => {
-    const w = world();
+  test(`W3-HF2 I-74 ${stage}：farm-bearing teleport 後停止交 Native、不回 Web 自判的已停止，同 commandId 不重複入列`, async () => {
+    const status = nativeController({ farmRunning: false, map: HUB });
+    const w = world({ controllerStatus: status });
     if (stage === 'web-restarted') {
       w.setMarker({ characterId: CHAR, targetMap: FARM, kind: 'world-map-farm', requestId: randomUUID() });
     } else {
@@ -189,6 +227,8 @@ for (const stage of ['queued', 'confirmed-before-arrival', 'web-restarted']) {
     const id = randomUUID();
     const result = await w.stop(id);
     assert.equal(result.command?.commandId, id, '取消 Web marker 不是 Native 的停止受理');
+    assert.notEqual(result.reason, 'PENDING_FARM_CANCELLED');
+    assert.equal(result.settled, undefined, '不由 Web 讀值回「沒有在掛機」');
     assert.deepEqual(w.commands.filter(row => row.action === 'stop_farm').map(row => row.commandId), [id]);
     await w.stop(id);
     assert.equal(w.commands.filter(row => row.action === 'stop_farm').length, 1);

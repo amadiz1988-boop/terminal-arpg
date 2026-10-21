@@ -146,6 +146,27 @@ for (const [status, code] of [[409, 'farm_map_not_released'], [422, 'invalid_req
   });
 }
 
+// I-74（DECISIONS 2026-10-21「W3 熱修的停止取消到站開掛交給 N-HUNT-a」）：旅途中（畫面待機中）按停止，伺服器轉交 Native；
+// 正式 Native 取消不了 TELEPORT 到站開掛，回 REJECTED invalid_transition。畫面顯示白話原因、不顯示已確認／已停止。
+test('I-74：停止交 Native 被拒（invalid_transition），顯示單一白話表原因，不顯示「已停止」假象', async () => {
+  const h = page();
+  h.full('IDLE');
+  h.c.applyAutomationController({ charId: CHAR, revision: 1, actions: { startFarm: true, stopFarm: true }, actionBlockers: {} });
+  h.c.api = async (_url, options) => ({ executor: 'SERVER_AGENT',
+    command: { commandId: JSON.parse(options.body).commandId, charId: CHAR, action: 'stop_farm', status: 'QUEUED' } });
+  const stop = await h.press('stop');
+  assert.equal(h.notice(), '已送出，等待遊戲伺服器確認', '受理（QUEUED）不是結果');
+  assert.equal(h.locked(), true);
+  await h.push(stop.id, 'REJECTED', 'invalid_transition');
+  await stop.done;
+  assert.equal(h.notice(), text('invalid_transition'));
+  assert.ok(!/已停止|已確認/.test(h.notice()), h.notice());
+  assert.equal(h.query('#stop').disabled, false, '結果到了就解鎖');
+  h.stream();
+  assert.equal(h.notice(), text('invalid_transition'), '串流事件不清掉拒絕原因');
+  assert.ok(!CODE_LIKE.test(h.notice()));
+});
+
 test('review2 #3：舊按壓（UNCERTAIN 後仍在聽）晚到的結果不覆寫最新一按的提示，也不解最新一按的鎖', async () => {
   const h = page();
   h.standby();
