@@ -1,3 +1,9 @@
+## 2026-10-22 06:14:05 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #305 @ 4d76fff655ed99a6b3d4d2ff60399103124d30ef
+
+W3 熱修
+
+本機 CI（乾淨 worktree：origin/main a65e50f9 + 鎖定 head 合併結果）：綠，1247 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr305-4d76fff-20261022-061407
+
 ## 2026-10-22 05:20:42 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #305 @ f7362c40922237c9a6652c6fb61ab6100d32d6fc
 
 W3 熱修
