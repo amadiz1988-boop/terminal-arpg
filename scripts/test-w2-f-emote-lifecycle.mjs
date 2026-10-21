@@ -108,13 +108,13 @@ test('old emote callback cannot remove a replacement pending row', async () => {
 
 test('old finally cannot unlock a newer in-flight emote', async () => {
   const f = fixture(), first = f.send(); f.changeOwner(2);
-  const second = f.send();
+  const second = f.send(); let third;
   try {
     assert.equal(f.calls.length, 2, 'a new owner is not held by the old scope');
     f.accept(0); await first;
-    await f.send();
+    third = f.send();
     assert.equal(f.calls.length, 2, 'old finally must not release the new scope');
-  } finally {for (let i = 0; i < f.calls.length; i++) f.accept(i); await Promise.all([first, second]);}
+  } finally {for (let i = 0; i < f.calls.length; i++) f.accept(i); await Promise.all([first, second, third]);}
 });
 
 test('an invalid owner cannot create a pending row or start observing or posting', async () => {
