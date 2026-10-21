@@ -146,7 +146,7 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
   ].join('\n');
   const api = runInNewContext(code, context);
   return {
-    context, commands, admissions, rows, cancels, grindWrites, readTarget, oldTarget, marker: () => marker, setMarker: value => { marker = value; },
+    context, commands, admissions, rows, cancels, grindWrites, readTarget, oldTarget, targetPath, marker: () => marker, setMarker: value => { marker = value; },
     manualAdmissions: () => api.manualAdmissions(CHAR),
     reject: (id, reasonCode) => Object.assign(rows.get(id), { status: 'REJECTED', reasonCode }),
     hunt: commandId => api.queueCanaryAutomation(account, controller(), { action: 'start', commandId }),
@@ -254,6 +254,23 @@ for (const supply of [false, true]) {
     assert.equal(w.readTarget().mapId, FARM, '補充裁定：Native 明確拒絕仍保留新 PLAYER_OVERRIDE');
     assert.equal((await w.context.readGrindTarget(account)).mapId, FARM);
     assert.equal(w.grindWrites.length, 1, '結果不觸發額外落檔或回退');
+  });
+}
+
+for (const sameMap of [false, true]) {
+  test(`W3-HF3 M2 sameMap=${sameMap}：原本無選圖檔，入列失敗仍還原不存在`, async () => {
+    const w = world({ map: sameMap ? FARM : HUB,
+      controllerStatus: now => nativeController({ ...now, farmTarget: null }) });
+    rmSync(w.targetPath);
+    const refusal = new HttpError(409, 'WORLD_MAP_BUSY', 0, '', 'refused');
+    w.context.queueOwnershipCommand = async () => {
+      assert.equal(w.readTarget().mapId, FARM);
+      throw refusal;
+    };
+    const result = await outcome(w.context.queueManualRainbowIntent(account, FARM, 'farm', randomUUID()));
+    assert.equal(result.error, refusal);
+    assert.throws(w.readTarget, { code: 'ENOENT' });
+    assert.equal(await w.context.readGrindTarget(account), null);
   });
 }
 

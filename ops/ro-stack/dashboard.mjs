@@ -3550,22 +3550,16 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       return { reason: 'ALREADY_ON_TARGET_MAP', message: '已經在該地圖',
         targetMap: mapId, grindTarget: await readGrindTarget(account) };
     if (kind === 'farm' && currentMap === mapId) {
-      const grindTarget = {
-        mapId, name: row.name ?? mapId,
-        levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
-        source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now(),
-      };
       const activation = await farmSelectionActivation(account, mapId, recovering, requestId);
       if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm', { activation });
       let command;
+      const restoreTarget = await adoptWorldMapFarmTarget(account, controller, mapId, row);
       try {
-        await writeJsonAtomic(join(instancesRoot, instanceId(account.accountId),
-          'grind-target.json'), grindTarget);
-        observationConfigCache.delete(`grind:${Number(account.accountId)}`);
         command = await queueArrivedFarmActivation(account,
           { targetMap: mapId, activation }, Number(controller.revision));
         if (!command) throw new HttpError(409, 'farm_arrival_not_confirmed');
       } catch (error) {
+        await restoreTarget();
         if (!recovering && farmOperations.activation(charId) !== activation.commandId)
           await clearPersistedRelocation(account);
         throw error;
@@ -3595,12 +3589,18 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
           ? await buildCanonicalFarmRules(account, { targetMap: mapId,
               lootEnabled: true, survivalEnabled: true,
               deathRecoveryEnabled: true }) : null;
-        const command = await queueOwnershipCommand(account, charId,
-          { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision), commandId },
-          { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
-            kind: 'farm', supplyPolicy, ...services,
-            ...(farmRules ? { farmRules } : {}) });
-        await adoptWorldMapFarmTarget(account, controller, mapId, row);
+        const restoreTarget = await adoptWorldMapFarmTarget(account, controller, mapId, row);
+        let command;
+        try {
+          command = await queueOwnershipCommand(account, charId,
+            { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision), commandId },
+            { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
+              kind: 'farm', supplyPolicy, ...services,
+              ...(farmRules ? { farmRules } : {}) });
+        } catch (error) {
+          await restoreTarget();
+          throw error;
+        }
         return { reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,
           command, supplyReason: preflight.supplyReason };
       }
@@ -3615,6 +3615,8 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
       ? await farmSelectionActivation(account, mapId, recovering, requestId) : null;
     if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation, requestId });
     let command;
+    const restoreTarget = kind === 'farm'
+      ? await adoptWorldMapFarmTarget(account, controller, mapId, row) : null;
     try {
       command = mode === 'AUTO_FARM'
         ? await queueOwnershipCommand(account, charId,
@@ -3629,10 +3631,10 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
             ...(nativeSupplyPolicyCommandEnabled && kind === 'farm'
               ? { supplyPolicy: await loadNativeSupplyPolicy(account) } : {}) });
     } catch (error) {
+      if (restoreTarget) await restoreTarget();
       if (!recovering) await clearPersistedRelocation(account);
       throw error;
     }
-    if (kind === 'farm') await adoptWorldMapFarmTarget(account, controller, mapId, row);
     return { reason: 'WORLD_MAP_TELEPORT_QUEUED', targetMap: mapId,
       cost: selection.cost, cooldownSeconds: selection.cooldownSeconds, command };
   } catch (error) {
@@ -3641,15 +3643,28 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
   }
 }
 
-// W3-HF2 (DECISIONS 2026-10-21「W3 熱修加做第二段」): a farm map chosen on the world map becomes the player's hunting target,
-// as the same-map branch writes it, so the target shown matches the farmRules Native starts on arrival. Called only after the
-// command is queued (refusals stay free of side effects); the hunt button's own trip (its target is this map already) changes nothing.
+// W3-HF3 (DECISIONS「M2 補充裁定」): commit the player's selection before INSERT can wake Native.
+// Only a failure to enqueue in this request restores it; a later Native refusal does not undo a player's choice.
+// The hunt button's own trip (its target is this map already) leaves the existing policy source unchanged.
 async function adoptWorldMapFarmTarget(account, controller, mapId, row) {
-  if (String(controller.farmTarget?.targetMap ?? '') === mapId) return;
-  await writeJsonAtomic(join(instancesRoot, instanceId(account.accountId), 'grind-target.json'), {
+  if (String(controller.farmTarget?.targetMap ?? '') === mapId) return async () => {};
+  const path = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
+  const key = `grind:${Number(account.accountId)}`;
+  // Drain an older read before invalidating, so its completion cannot repopulate the old cache after the write.
+  await observationConfigCache.get(key)?.pending;
+  let previous = null;
+  try { previous = JSON.parse(await readFile(path, 'utf8')); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  await writeJsonAtomic(path, {
     mapId, name: row.name ?? mapId, levelRange: mapRoutingIndex.maps?.[mapId]?.levelRange ?? null,
     source: FARM_MAP_SOURCE.PLAYER_OVERRIDE, updatedAt: Date.now() });
-  observationConfigCache.delete(`grind:${Number(account.accountId)}`);
+  observationConfigCache.delete(key);
+  return async () => {
+    await observationConfigCache.get(key)?.pending;
+    if (previous !== null) await writeJsonAtomic(path, previous);
+    else await unlink(path);
+    observationConfigCache.delete(key);
+  };
 }
 
 // ---------------------------------------------------------------------------
