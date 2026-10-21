@@ -258,7 +258,7 @@ try {
       assert.equal(command.status, 'CONFIRMED');
       assert.deepEqual(command.receipt.results, [{itemId, pool, upgraded: false}]);
       const readback = await json('api/card_synthesis');
-      assert.equal(readback.zeny, snap.zeny - p.zenyCost);
+      assert.equal(readback.zeny, snap.zeny);
       await json('api/ro/agents/7/ownership/commands', options);
       const retry = (await json('api/ro/agents/7/ownership/commands/' + intent.commandId)).command;
       assert.deepEqual(retry.receipt, command.receipt); assert.equal((await json('metrics')).postCount, 1);

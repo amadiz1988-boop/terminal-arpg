@@ -1,3 +1,15 @@
+## 2026-10-21 G8L-211 卡片合成 review3 窄修候選
+
+preflight 的單次完整權威讀取返回後，建立 pending 前再次檢查當前材料鎖與原選擇是否仍有效；GET 在途收到 compact 推送而失效時不 POST、不保存 pending、不自動重讀／重送，僅保留手動核對。一般材料核對結案後清掉過期提示，真正終態拒絕與結果文字仍保留。
+
+先行紅測試提交 `d2e6e85af` 實跑 3 FAIL；改後定向 19/19 PASS（另含 Web 34 checks）、相鄰 32/32 PASS；材料核對變異 23 killed／0 survived。證據見 `E:/codex-task-data/g211-cardsyn-free/web-fix3/REPORT.md`。本輪僅 source/component，未碰正式機、DB、Native runtime 或瀏覽器；不 push，完整 localci 由中控在 00:05 後另跑，不宣稱產品／發布驗收通過。
+
+## 2026-10-21 G8L-211 卡片合成 review2 修正候選
+
+材料視窗拒收缺完整身份的 compact 背包投影，保留快照僅供呈現並鎖住提交，等玩家單次核對，不沿用同格舊身份或新增輪詢。材料鎖綁帳號＋角色並跨換角往返保留，各自核對各自結案（最多 64 筆，不淘汰；超限鎖住操作並明示手動重新整理後核對）；compact 投影不沿用已變格或未變格的舊完整身份。拒絕時保存終態 resultingRevision，完整、未過期且跨過該終態的權威快照可用同 inventory generation 證明未變更並結案，部分扣卡則照實保留消耗。合成拒絕改接 service-entry-messages 安全中文查表，並修正存倉准入與補給流程保存兩條文案。
+
+新增 `scripts/test-g211-cardsyn-fix2.mjs`／`test-g211-cardsyn-fix2-messages.mjs` 覆蓋真投影、mount/preview/activate、拒絕 revision 門檻與 production consumer。證據見 `E:/codex-task-data/g211-cardsyn-free/web-fix2/REPORT.md`；僅 source/component 候選，不代表 Native／Browser／Production 驗收或實際操作延遲通過。未部署、未重啟、未寫遊戲 DB。
+
 ## 2026-10-20 G8L-211 PR-W1 補給開關已移除（Web）
 
 玩家設定的 `supply.enabled` 已拿掉：補給是掛機固定流程（負重到設定 % 回城存倉；藥水 0% 只代表不買）。補給頁沒有「自動回世界樹補給」開關，設定檔／能力清單／API 不再有該欄位，舊分頁送來會被 422 擋下並提示重新整理；`nativeSupplyPolicy` 固定送 `enabled:true` 相容舊 Native（PR-W2 不再送，期限 2026-11-15）。舊「關閉」資料轉成所有消耗品 0%（`ops/ro-stack/migrations/supply-switch-removal.mjs`，先備份、可回退；讀取時還有記憶體內轉換守門，同樣 2026-11-15 前移除）。部署與回退（含 W1 單獨回退的 `--restore-enabled`）見 `docs/project-control/g211-supply-switch-w1-runbook.md`。

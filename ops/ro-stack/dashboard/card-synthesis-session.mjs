@@ -1,4 +1,4 @@
-import {cardSynthesisPayload, receiptMatches, cardSynthesisReadbackReady, CARD_SYNTHESIS_ACTION} from './card-synthesis-contract.mjs';
+import {cardSynthesisPayload, receiptMatches, cardSynthesisReadbackReady, synthesisHoldings, CARD_SYNTHESIS_ACTION} from './card-synthesis-contract.mjs';
 import {uuid} from './refine-contract.mjs';
 import {followCommand, readbackAfterConfirm, commandResults, commandOutcome} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
@@ -13,6 +13,7 @@ function captureOwner() {
   return () => globalThis.stateWriter === writer && writer?.token() === token && writer?.isCurrent?.() !== false;
 }
 const key = id => `card-synthesis-pending-${id}`;
+const sameActor = (a, b) => a?.charId === b?.charId && a?.accountId === b?.accountId;
 async function request(path, {commandPost = false, ...options} = {}) {
   // Reads/ordinary writes stay one-shot; only command acceptance opts into bounded same-ID resends.
   if (String(options?.method ?? 'GET').toUpperCase() === 'GET') {
@@ -32,13 +33,62 @@ async function request(path, {commandPost = false, ...options} = {}) {
 export class CardSynthesisController {
   constructor({request: send = request, storage = localStorage, results = commandResults(), newId = () => crypto.randomUUID(), update = () => {}, now = () => Date.now()} = {}) {
     Object.assign(this, {request: send, storage, results, newId, update, now, state: 'IDLE', snapshot: null, pending: null, busy: false, checking: false, selection: null});
-    this.generation = 0; this.waitAbort = new AbortController();
+    this.generation = 0; this.waitAbort = new AbortController(); this.inventoryLocks = []; this.inventoryOverflow = false;
   }
   // W2 fix21 (r4 m2): closing the window ends a finished synthesis; its terminal state must not be drawn again into the next window (the
   // reveal of the old result replayed). A synthesis still waiting for its result (pending) keeps its state so the reopened window can go on checking.
   detach() { this.generation++; this.waitAbort.abort(); this.waitAbort = new AbortController(); this.busy = false; this.checking = false; if (!this.pending) { this.state = 'IDLE'; this.detail = null; } }
   emit(state, detail = null) { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); }
-  async read() { const owner = captureOwner(), generation = this.generation, s = await this.request('/api/card_synthesis', {signal: this.waitAbort.signal}); if (generation !== this.generation || !owner()) return s; this.snapshot = s; this.loadedAt = this.now(); return s; }
+  inventoryLock(actor = this.snapshot) { return this.inventoryLocks.find(lock => sameActor(lock.actor, actor)); }
+  get inventoryBlocked() { const lock = this.inventoryLock(); return this.inventoryOverflow || Boolean(lock &&
+    (!this.snapshot?.consistent || !(this.snapshot.expiresInMs > 0) || !(this.snapshot.inventoryGeneration > lock.after) || (lock.revision != null && this.snapshot.revision < lock.revision))); }
+  lockInventory(actor, generation, revision = null, minimum = generation) {
+    let lock = this.inventoryLock(actor);
+    const retained = lock && (!sameActor(actor, this.snapshot) || this.inventoryBlocked);
+    if (!lock) {
+      // Never evict an unresolved fence. Extreme actor churn fails closed until explicit page re-entry.
+      if (this.inventoryLocks.length >= 64) { this.inventoryOverflow = true; return; }
+      lock = {actor: {charId: actor.charId, accountId: actor.accountId}}; this.inventoryLocks.push(lock);
+    }
+    lock.after = Math.max(retained ? lock.after ?? 0 : 0, generation);
+    lock.minimum = Math.max(retained ? lock.minimum ?? 0 : 0, minimum);
+    lock.revision = Math.max(retained ? lock.revision ?? 0 : 0, Number.isSafeInteger(revision) ? revision : 0) || null;
+  }
+  applyInventory(state) {
+    const s = this.snapshot, gen = state?.inventoryGeneration;
+    if (!s?.consistent || state?.character?.charId !== s.charId || !Number.isSafeInteger(gen) ||
+        gen <= s.inventoryGeneration || !Array.isArray(state.inventory) || state.inventory.some(i => i.inventoryGeneration !== gen)) return false;
+    const holdings = synthesisHoldings(state.inventory, s.pools);
+    // Compact slots lack rental/favorite/full identity. Never infer identity from index/itemId or replace the service authority with them.
+    if (holdings.some(h => h.ineligibilityReason === 'CARD_SYNTHESIS_IDENTITY_UNAVAILABLE')) {
+      this.lockInventory(s, gen - 1, state.automationNative?.revision ?? s.revision, gen);
+      this.selection = null; this.emit(this.state, this.detail); return false;
+    }
+    this.snapshot = {...s, inventory: state.inventory, inventoryGeneration: gen, holdings,
+      revision: state.automationNative?.revision ?? s.revision, lockedCount: holdings.filter(h => !h.synthesisEligible).reduce((n, h) => n + h.amount, 0)};
+    this.selection = null;
+    this.emit(this.state, this.detail); return true;
+  }
+  async read() {
+    const owner = captureOwner(), generation = this.generation, s = await this.request('/api/card_synthesis', {signal: this.waitAbort.signal});
+    if (generation !== this.generation || !owner()) return s;
+    if (s.charId === this.snapshot?.charId && s.accountId === this.snapshot?.accountId && s.inventoryGeneration < this.snapshot.inventoryGeneration) return s;
+    if (!s?.consistent || !(s.expiresInMs > 0)) { this.snapshot = s; this.loadedAt = this.now(); return s; }
+    const lock = this.inventoryLock(s);
+    // Only this actor's complete one-shot authority may settle its fence. Switching actors never discards another actor's fence.
+    // Missing terminal metadata stays conservative; a generation increase remains necessary in that case.
+    if (lock && lock.revision != null && s.revision >= lock.revision && s.inventoryGeneration >= lock.minimum &&
+        !s.holdings.some(h => h.ineligibilityReason === 'CARD_SYNTHESIS_IDENTITY_UNAVAILABLE'))
+      this.inventoryLocks.splice(this.inventoryLocks.indexOf(lock), 1);
+    this.snapshot = s; this.loadedAt = this.now(); return s;
+  }
+  async checkInventory() {
+    if (this.pending || this.busy || this.checking) return;
+    const owner = captureOwner(), generation = this.generation;
+    this.checking = true; this.emit(this.state, this.detail);
+    try { await this.read(); }
+    finally { if (generation === this.generation && owner()) { this.checking = false; this.emit(this.state, this.detail); } }
+  }
   async resume() {
     if (this.busy || this.checking) return;
     const owner = captureOwner(), generation = this.generation;
@@ -52,22 +102,22 @@ export class CardSynthesisController {
     } else { this.selection = null; this.emit('IDLE'); }
   }
   select(pool, lines, service, batchCount = 1) {
-    if (this.busy || this.pending) return false;
+    if (this.busy || this.pending || this.inventoryBlocked) return false;
     this.selection = null;
     this.selection = cardSynthesisPayload(this.snapshot, pool, lines, service, this.newId(), batchCount);
     this.selectionIdentity = {charId: this.snapshot.charId, accountId: this.snapshot.accountId};
     this.emit('READY'); return true;
   }
   async submit() {
-    if (this.busy || this.pending || !this.selection) return false;
+    if (this.busy || this.pending || this.inventoryBlocked || !this.selection) return false;
     this.busy = true;
     const owner = captureOwner(), intent = this.selection, generation = this.generation, frame = globalThis.CommandTracking.scope(this.waitAbort.signal), current = () => generation === this.generation && owner() && !frame.signal.aborted;
     try {
       // Lock and acknowledge the click before waiting for fresh authority.
       this.emit('VALIDATING');
       // Choosing quantities can outlast one snapshot; the fresh read below is the freshness gate.
-      await this.read(); if (!current()) return false;
-      if (!this.snapshot?.consistent || !(this.snapshot.expiresInMs > 0) ||
+      const freshSnapshot = await this.read(); if (!current()) return false;
+      if (this.inventoryBlocked || this.selection !== intent || freshSnapshot !== this.snapshot || !this.snapshot?.consistent || !(this.snapshot.expiresInMs > 0) ||
           this.snapshot.charId !== this.selectionIdentity?.charId || this.snapshot.accountId !== this.selectionIdentity?.accountId)
         throw Error('CARD_SYNTHESIS_SELECTION_STALE');
       // Fresh authority must still admit the exact same intent (same command id).
@@ -125,7 +175,10 @@ export class CardSynthesisController {
           if (c?.commandId !== p.commandId || c.action !== CARD_SYNTHESIS_ACTION) { this.emit('UNCERTAIN', '回執身分不符'); return 'stop'; }
           const outcome = commandOutcome(c);
           if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
-          if (outcome === 'REJECTED') { this.finish('REJECTED', c.reasonCode); return 'stop'; }
+          if (outcome === 'REJECTED') {
+            if (c.reasonCode === 'CARD_SYNTHESIS_INPUT_DELETE_FAILED') this.lockInventory(p, p.inventoryGeneration, c.resultingRevision);
+            this.finish('REJECTED', c.reasonCode); return 'stop';
+          }
           if (outcome === 'UNKNOWN_CLOSED') { this.finish('CLOSED', COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED); return 'stop'; }
           if (outcome === 'UNCERTAIN') { this.emit('UNCERTAIN', COMMAND_OUTCOME_TEXT.UNCERTAIN); return 'wait'; }
           if (c.status === 'CONFIRMED') {

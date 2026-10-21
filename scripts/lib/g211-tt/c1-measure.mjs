@@ -13,8 +13,8 @@ export const reasonCodesFile = () => read('../../../docs/g211/native-contract/re
 export const audienceOf = code => (code === code.toUpperCase() ? 'player' : 'test');
 
 export function allCodes(file = reasonCodesFile()) {
-  return [...Object.entries(file.codes).map(([code, entry]) => ({ code, kind: entry.kind, audience: audienceOf(code), pushOnly: false })),
-    ...Object.entries(file.pushOnly ?? {}).map(([code, entry]) => ({ code, kind: entry.kind, audience: audienceOf(code), pushOnly: true }))];
+  return [...Object.entries(file.codes).map(([code, entry]) => ({ code, kind: entry.kind, audience: entry.audience ?? audienceOf(code), pushOnly: false })),
+    ...Object.entries(file.pushOnly ?? {}).map(([code, entry]) => ({ code, kind: entry.kind, audience: entry.audience ?? audienceOf(code), pushOnly: true }))];
 }
 
 export function measureC1(codes = allCodes()) {
