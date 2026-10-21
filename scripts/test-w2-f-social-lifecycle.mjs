@@ -54,6 +54,45 @@ test('late voice block-list read cannot render after its panel closes', async ()
   renders = c.renders; assert.equal(renders, 0);
 });
 
+function voiceFeedFixture() {
+  const listeners = {}, reads = [], paints = [];
+  const nodes = {'#game': element(), '#chatStatus': element(), '#chatFeed': {...element(), before() {}}, '#voiceRecord': element()};
+  const c = vm.createContext({requestResponseJson: http.requestResponseJson, AbortController, setTimeout, clearTimeout,
+    encodeURIComponent, queueMicrotask, Option: class {constructor(text, value) {this.textContent = text; this.value = value;}},
+    window: {addEventListener: (type, fn) => {listeners[type] = fn;}},
+    MutationObserver: class {observe() {}},
+    document: {readyState: 'loading', hidden: false, addEventListener() {}, querySelector: key => nodes[key] ?? null, createElement: () => {
+      const node = element(); node.isConnected = true; node.contains = child => node.children.includes(child); return node;
+    }},
+    stateFetch: () => new Promise((resolve, reject) => {reads.push({resolve, reject});})});
+  vm.runInContext(read('voice-message-ui.mjs').replace(/^import .*;\r?\n/gm, '') +
+    ';render = (events, reset) => paints.push({events, reset});', Object.assign(c, {paints}));
+  return {c, listeners, reads, paints, nodes, run: text => vm.runInContext(text, c)};
+}
+test('Native voice push cannot be overwritten by an older feed read', async () => {
+  const f = voiceFeedFixture(); f.run('start()'); await flush();
+  f.listeners['native:voice']({detail: {cursor: 10, events: [{voiceId: 'new'}], reset: true}});
+  f.reads[0].resolve({ok: true, json: async () => ({cursor: 1, events: [{voiceId: 'old'}], reset: true})}); await flush();
+  assert.equal(f.run('cursor'), 10); assert.equal(f.paints.some(p => p.events.some(e => e.voiceId === 'old')), false);
+});
+test('pagehide ends voice feed adoption and rejects later Native events', async () => {
+  const f = voiceFeedFixture(); f.run('start()'); await flush();
+  assert.equal(typeof f.listeners.pagehide, 'function', 'pagehide must end the voice lifecycle');
+  f.listeners.pagehide(); const after = f.paints.length;
+  f.listeners['native:voice']({detail: {cursor: 10, events: [{voiceId: 'late'}]}});
+  f.reads[0].resolve({ok: true, json: async () => ({cursor: 1, events: [{voiceId: 'old'}]})}); await flush();
+  assert.equal(f.paints.length, after); assert.equal(f.run('inFlight'), false);
+});
+test('voice report is single-flight and unknown delivery cannot be submitted again', async () => {
+  const f = voiceFeedFixture(), row = {...element(), isConnected: true, dataset: {voiceId: 'id'}}, actions = {...element()};
+  actions.contains = node => actions.children.includes(node); f.c.row = row; f.c.actions = actions;
+  f.run('showReport(row, actions)'); const [select, send] = actions.children; select.value = 'spam';
+  const first = send.onclick(), second = send.onclick(); await flush();
+  assert.equal(f.reads.length, 1, 'double press must not duplicate a report');
+  f.reads[0].reject(Error('lost reply')); await Promise.all([first, second]); await send.onclick();
+  assert.equal(f.reads.length, 1); assert.match(f.nodes['#chatStatus'].textContent, /結果未定/);
+});
+
 test('observability upload is headers-only and aborts a stalled transport', async t => {
   t.mock.timers.enable({apis: ['setTimeout']}); const listeners = {}, calls = [];
   const source = read('player-web-observability.js').replace(/import\('[^']*http-read\.mjs[^']*'\)/g, 'Promise.resolve(http)');
