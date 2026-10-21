@@ -140,8 +140,8 @@ for(const kind of ['card','job','merchant','tree'])test(`${kind}: UNCERTAIN cont
  if(kind==='card'){
   const itemId=4001,inputs=[{inventoryIndex:2,itemId,quantity:3}],upgrade={targetPool:'MVP',chanceBasisPoints:500};
   Object.assign(p,{pool:'BOSS',batchCount:1,npcName:'G8L_HubCardSynthesis',targetMap:'g8l_hub',inventoryGeneration:7,expectedRevision:40,inputs});
-  r={...p,status:'CONFIRMED',operation:'CARD_SYNTHESIS',selection:'EQUAL_CHANCE',inputCount:3,poolSize:60,upgrade,results:[{itemId,pool:'BOSS',upgraded:false}],zenyCost:100000,zenyBefore:1000000,zenyAfter:900000,inventoryGenerationBefore:7,inventoryGenerationAfter:8,resultingRevision:41};
-  s={charId:9,accountId:3,consistent:true,revision:41,inventoryGeneration:8,zeny:900000,pools:[{name:'BOSS',inputCount:3,zenyCost:100000,poolSize:60,upgrade,cards:[itemId]}],inventory:[{itemId,amount:1}]};
+  r={...p,status:'CONFIRMED',operation:'CARD_SYNTHESIS',selection:'EQUAL_CHANCE',inputCount:3,poolSize:60,upgrade,results:[{itemId,pool:'BOSS',upgraded:false}],zenyBefore:1000000,zenyAfter:1000000,inventoryGenerationBefore:7,inventoryGenerationAfter:8,resultingRevision:41};
+  s={charId:9,accountId:3,consistent:true,revision:41,inventoryGeneration:8,zeny:1000000,pools:[{name:'BOSS',inputCount:3,poolSize:60,upgrade,cards:[itemId]}],inventory:[{itemId,amount:1}]};
  }
  if(kind==='job'){
   delete p.operation;r={operation:'JOB_CHANGE',status:'CONFIRMED',commandId:id,charId:9,accountId:3,npcName:'G8L_HubJobChange',targetMap:'g8l_hub',policyVersion:'TEST',currentJob:6,requestedNextJob:12,resultingJobId:12,readback:true,reason:'OK',resultingRevision:7,baseLevelBefore:40,jobLevelBefore:40,baseLevelAfter:40,jobLevelAfter:1};
@@ -161,4 +161,9 @@ for(const kind of ['card','job','merchant','tree'])test(`${kind}: UNCERTAIN cont
  const running=h.start();await flush();assert.equal(h.bus.pending().length,1);assert.equal(readbacks,0);
  h.bus.deliver({command:{...h.row('CONFIRMED'),resultingRevision:r.resultingRevision,receipt:r}});await within(running);
  assert.equal(kind==='job'?h.events.at(-1):h.c.state,'CONFIRMED');if(kind!=='job')assert.equal(h.c.pending,null);assert.equal(readbacks,1);assert.equal(h.bus.pending().length,0);
+ if(kind==='card'){
+  const bad=harness('card');bad.c.pending={...p};let badReads=0;bad.c.request=async()=>{badReads++;return s;};
+  await bad.c.checkResult({...bad.row('CONFIRMED'),resultingRevision:r.resultingRevision,receipt:{...r,zenyAfter:r.zenyBefore-1}});
+  assert.equal(bad.c.state,'UNCERTAIN','a charged receipt cannot confirm free synthesis');assert.ok(bad.c.pending);assert.equal(badReads,0);
+ }
 });
