@@ -135,6 +135,32 @@
     return {signal: controller.signal, abort};
   }
   function cancelAll() { exhausted.clear(); for (const abort of [...scopes]) abort(); }
+  // One HTTP attempt owns import, headers and decode. Closing it must not cancel a command's later attempts.
+  function httpDeadline({signal, timeoutMs = 12000, isCurrent = () => true, setTimer = setTimeout, clearTimer = clearTimeout} = {}) {
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw Error('REQUEST_DEADLINE_INVALID');
+    const active = scope(signal), writer = root.stateWriter, token = writer?.token();
+    const current = () => !active.signal.aborted && isCurrent() && root.stateWriter === writer &&
+      (!writer || writer.token() === token && writer.isCurrent?.() !== false);
+    let timer, error, rejectStopped;
+    const stopped = new Promise((_resolve, reject) => {rejectStopped = reject;});
+    stopped.catch(() => {});
+    const stop = cause => {if (error) return; error = cause; clearTimer(timer); rejectStopped(cause); active.abort();};
+    const cancel = () => stop(Object.assign(Error('已停止等候這個畫面的回覆'), {name: 'AbortError', code: 'CANCELLED'}));
+    active.signal.addEventListener('abort', cancel, {once: true});
+    if (active.signal.aborted) cancel();
+    else timer = setTimer(() => stop(Object.assign(Error('結果確認中，請勿重複送出'), {name: 'TimeoutError', code: 'REQUEST_TIMEOUT'})), timeoutMs);
+    const load = work => Promise.race([stopped, Promise.resolve().then(() => {
+      if (!current()) {cancel(); throw error;}
+      return work();
+    }).then(value => {if (!current()) {cancel(); throw error;} return value;})]);
+    const close = () => {clearTimer(timer); active.signal.removeEventListener('abort', cancel); active.abort();};
+    return {signal: active.signal, load, close, async run(work) {try {return await load(work);} finally {close();}}};
+  }
+  async function httpModule(load, request, options) {
+    const deadline = httpDeadline(options);
+    try {return await request(await deadline.load(load), deadline);}
+    finally {deadline.close();}
+  }
   // Presentation assets only: one deadline includes fetch, body and decode, even if they ignore abort.
   function boundedAsset(work, {signal = null} = {}) {
     return new Promise((resolve, reject) => {
@@ -308,6 +334,6 @@
   }
   root.addEventListener?.('pagehide', cancelAll);
   root.addEventListener?.('g211-command-scope-end', cancelAll);
-  root.CommandTracking = {pastDeadline, scope, cancelAll, post, takeAbandon, createRecoveryJournal, captureRecovery, completeRecovery, boundedAsset, loadDeferredScript, preloadImage, readClassicAsset,
+  root.CommandTracking = {pastDeadline, scope, cancelAll, httpDeadline, httpModule, post, takeAbandon, createRecoveryJournal, captureRecovery, completeRecovery, boundedAsset, loadDeferredScript, preloadImage, readClassicAsset,
     commandAdmissionRefused, bodyAdmissionRefused};
 })(globalThis);

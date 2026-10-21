@@ -1115,6 +1115,11 @@ const WEB_EXPERIENCE_FLUSH_MS = 1500;
 const WEB_EXPERIENCE_BATCH_BYTES = 6000;
 let webExperienceTelemetryQueuedBytes = 0;
 let webExperienceTelemetryFlushTimer = null;
+async function sendClassicTelemetry(url, options) {
+  try {await globalThis.CommandTracking.httpModule(() => import('/http-read.mjs?v=g211-w2-f-http'),
+    ({requestResponseJson}, deadline) => requestResponseJson(fetch, url, {...options, deadline, decode: null}), options);
+  } catch {}
+}
 function flushWebExperienceTelemetry() {
   if (webExperienceTelemetryFlushTimer !== null) {
     clearTimeout(webExperienceTelemetryFlushTimer);
@@ -1133,7 +1138,7 @@ function flushWebExperienceTelemetry() {
   webExperienceTelemetryQueuedBytes = 0;
   try {
     if (stateStreamSession?.isTaken()) return;
-    void fetch('/api/web-experience/telemetry', {
+    void sendClassicTelemetry('/api/web-experience/telemetry', {
       method: 'POST',
       cache: 'no-store',
       keepalive: true,
@@ -1148,7 +1153,7 @@ function reportPushApplyFailure(errorCode, error) {
   if (Date.now() - pushApplyFailureReportedAt < 5_000) return; // console keeps every one; the report is throttled
   pushApplyFailureReportedAt = Date.now();
   try {
-    void fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
+    void sendClassicTelemetry('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
       headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' }, body: JSON.stringify({ events: [{ actionId: 'state_push_apply_failed',
         success: false, errorCode, authoritySource: 'STATE_STREAM', detail: String(error?.message ?? error).slice(0, 200) }] }) }).catch(() => {});
   } catch {}
@@ -1484,15 +1489,15 @@ const api = async (url, options = {}) => {
   if (stateStreamSession?.isTaken()) throw new Error('連線已由其他視窗接管');
   const requestOptions = { cache: 'no-store', ...options },
     trace = requestOptions.latencyTrace ?? null,
-    timeoutMs = requestOptions.timeoutMs ?? 0,
+    timeoutMs = requestOptions.timeoutMs ?? 12000,
     requestStartedAt = performance.now();
   delete requestOptions.latencyTrace;
   delete requestOptions.timeoutMs;
   delete requestOptions.entryHydrate;
   const commandRequest = requestOptions.command === true, callerCurrent = requestOptions.isCurrent ?? (() => true),
-    requestCharId = Number(lastState?.character?.charId), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
+    requestCharId = Number(lastState?.character?.charId ?? 0), requestWriter = globalThis.stateWriter, requestToken = requestWriter?.token();
   const commandCurrent = () => callerCurrent() && !requestOptions.signal?.aborted && !stateStreamSession?.isTaken() &&
-    stateStreamSession?.generation?.() === ownershipGeneration && Number(lastState?.character?.charId) === requestCharId &&
+    stateStreamSession?.generation?.() === ownershipGeneration && Number(lastState?.character?.charId ?? 0) === requestCharId &&
     globalThis.stateWriter === requestWriter && requestWriter?.token() === requestToken;
   delete requestOptions.command;
   delete requestOptions.isCurrent;
@@ -1508,34 +1513,32 @@ const api = async (url, options = {}) => {
       options.body = requestOptions.body;
     }
   }
-  let abortTimer = null;
-  if (!commandRequest && timeoutMs > 0) {
-    // Login-side requests must never hang: abort after timeoutMs and report the same down message as a failed request.
-    const controller = new AbortController();
-    requestOptions.signal = controller.signal;
-    abortTimer = setTimeout(() => controller.abort(), timeoutMs);
-  }
   if (trace) {
     const headers = new Headers(requestOptions.headers ?? {});
     headers.set('x-interaction-id', trace.interactionId);
     requestOptions.headers = headers;
   }
   let r, commandResponseText, commandAcceptanceUnknown = false;
+  const deadline = globalThis.CommandTracking.httpDeadline({...requestOptions, timeoutMs: commandRequest ? timeoutMs || 12000 : timeoutMs, isCurrent: commandCurrent});
   try {
     if (commandRequest) {
-      const {requestCommandResponseJson} = await import('/command-post.mjs?v=g211-w2-fix21');
-      const received = await requestCommandResponseJson(fetch, url, {...requestOptions,
-        timeoutMs: timeoutMs || 12000, decode: 'text', isCurrent: commandCurrent});
+      const {requestCommandResponseJson} = await deadline.load(() => import('/command-post.mjs?v=g211-w2-fix21'));
+      const received = await requestCommandResponseJson(fetch, url, {...requestOptions, firstDeadline: deadline,
+        timeoutMs: timeoutMs || 12000, decode: 'text', charId: requestCharId, isCurrent: commandCurrent});
       r = received.response; commandResponseText = received.data; commandAcceptanceUnknown = received.acceptanceUnknown === true;
-    } else r = await fetch(url, requestOptions);
+    } else {
+      const {requestResponseJson} = await deadline.load(() => import('/http-read.mjs?v=g211-w2-f-http'));
+      const received = await requestResponseJson(fetch, url, {...requestOptions, deadline,
+        timeoutMs, decode: 'text', isCurrent: commandCurrent});
+      r = received.response; commandResponseText = received.data;
+    }
   } catch (cause) {
-    clearTimeout(abortTimer);
-    if (commandRequest || !timeoutMs) throw cause;
+    if (commandRequest || cause?.name === 'AbortError' || !commandCurrent() || options.timeoutMs === undefined) throw cause;
     const error = new Error(LOGIN_DOWN_MESSAGE);
     error.code = 'SERVER_UNREACHABLE';
     error.cause = cause;
     throw error;
-  }
+  } finally {deadline.close();}
   const responseReceivedAt = performance.now(),
     traceEnabled = r.headers.get('x-web-latency-trace') === 'on';
   try {
@@ -1549,14 +1552,8 @@ const api = async (url, options = {}) => {
   } catch {}
   if (traceEnabled) webLatencyTrace.enabled = true;
   const responseContentType = r.headers.get('content-type') ?? '',
-    responseText = commandRequest ? commandResponseText : await r.text().catch((cause) => {
-      if (!timeoutMs) throw cause;
-      const error = new Error(LOGIN_DOWN_MESSAGE);
-      error.code = 'SERVER_UNREACHABLE';
-      error.cause = cause;
-      throw error;
-    }).finally(() => clearTimeout(abortTimer));
-  if ((commandRequest && !commandCurrent()) || stateStreamSession?.isTaken() || stateStreamSession?.generation?.() !== ownershipGeneration)
+    responseText = commandResponseText;
+  if (!commandCurrent() || stateStreamSession?.isTaken() || stateStreamSession?.generation?.() !== ownershipGeneration)
     throw new Error('連線已由其他視窗接管');
   let data = null;
   if (
@@ -5002,27 +4999,17 @@ function policyForInterest(interest = currentWebInterest()) {
   return observationPolicy[interest] ?? observationPolicy.IDLE_PAGE;
 }
 
-function reportWebPresence(interest = currentWebInterest(), keepalive = false, timeoutMs = 0) {
-  if (!authenticated || stateStreamSession?.isTaken()) return Promise.resolve();
-  const controller = timeoutMs > 0 ? new AbortController() : null;
-  const abortTimer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-  return fetch('/api/web-presence', {
-    method: 'POST',
-    cache: 'no-store',
-    keepalive,
-    ...(controller ? { signal: controller.signal } : {}),
-    headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' },
-    body: JSON.stringify({
-      viewerId: webViewerId,
-      interest,
-      mode: currentWebViewMode(interest),
-    }),
-  })
-    .then((response) => {
-      if (!response.ok) throw new Error('Web presence update failed');
-    })
-    .catch(() => {})
-    .finally(() => clearTimeout(abortTimer));
+async function reportWebPresence(interest = currentWebInterest(), keepalive = false, timeoutMs = 12000) {
+  if (!authenticated || stateStreamSession?.isTaken()) return;
+  const deadline = globalThis.CommandTracking.httpDeadline({timeoutMs}), token = stateStreamSession?.connect?.().token ?? '';
+  try {
+    const {requestResponseJson} = await deadline.load(() => import('/http-read.mjs?v=g211-w2-f-http'));
+    await requestResponseJson(fetch, '/api/web-presence', {
+      method: 'POST', cache: 'no-store', keepalive, timeoutMs, deadline, decode: null,
+      headers: { 'content-type': 'application/json', 'x-state-token': token },
+      body: JSON.stringify({viewerId: webViewerId, interest, mode: currentWebViewMode(interest)}),
+    });
+  } catch {} finally {deadline.close();}
 }
 
 // G8L-211: no web-activity heartbeat. The presence lease is renewed by the state stream itself on the server (its own 15 s stream
@@ -5202,16 +5189,13 @@ function commandReplayClient() {
   if (!delta?.createCommandReplay) return null;
   return (commandReplayClient.value ??= delta.createCommandReplay({
     bus: delta.commands, charId: () => Number(lastState?.character?.charId),
-    abandon: async (charId, commandId, options) => {
-      const {abandonCommand} = await import('/command-post.mjs?v=g211-w2-fix21');
-      return abandonCommand(charId, commandId, options);
-    },
-    read: async (charId, commandId, {signal} = {}) => {
-      const {readResponseJson} = await import('/http-read.mjs?v=g211-w2-fix11');
-      const {response, data} = await readResponseJson(fetch, `/api/ro/agents/${charId}/ownership/commands/${commandId}`, {signal, cache: 'no-store', credentials: 'same-origin'});
+    abandon: (charId, commandId, options) => globalThis.CommandTracking.httpModule(() => import('/command-post.mjs?v=g211-w2-fix21'),
+      ({abandonCommand}, deadline) => abandonCommand(charId, commandId, {...options, deadline}), options),
+    read: (charId, commandId, options = {}) => globalThis.CommandTracking.httpModule(() => import('/http-read.mjs?v=g211-w2-fix11'), async ({readResponseJson}, deadline) => {
+      const {response, data} = await readResponseJson(fetch, `/api/ro/agents/${charId}/ownership/commands/${commandId}`, {...options, deadline, cache: 'no-store', credentials: 'same-origin'});
       if (!response.ok) throw Object.assign(new Error('COMMAND_READ_FAILED'), {status: response.status, retryAfterMs: globalThis.StateDelta.retryAfterMs(response.headers.get('retry-after'))});
       return data.command ?? null;
-    },
+    }, options),
   }));
 }
 function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
