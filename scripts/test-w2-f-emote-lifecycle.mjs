@@ -65,12 +65,14 @@ for (const failure of [
 });
 
 test('foreign acceptance cannot fail or redirect the original emote', async () => {
-  const f = fixture(), work = f.send();
+  const f = fixture(); f.picker.setOpen(true);
+  const work = f.send();
   f.calls[0].resolve({commandId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'}); await work;
   assert.equal(f.tracked.length, 1);
   assert.equal(f.pending.size, 1);
   assert.equal(f.pending.get(f.tracked[0].id).classList.contains('error'), false);
-  assert.match(f.$('#chatStatus').textContent, /確認|未定/);
+  assert.equal(f.$('#chatStatus').textContent, '結果確認中');
+  assert.equal(f.$('#emotionPalette').classList.contains('hidden'), false);
   assert.equal(f.calls.length, 1);
 });
 
