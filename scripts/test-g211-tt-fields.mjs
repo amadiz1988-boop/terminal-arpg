@@ -1,7 +1,7 @@
-// G8L-211 TT-W: B1-B3 over the Native notify fields. The pinned notify-fields.json (Native TT-N) is not in main yet, so the
-// real-data parts that need it report `pending` (a deadline in the ratchet, not a skip). What runs now, on real code:
+// G8L-211 TT-W: B1-B3 over the generated Native notify fields, synchronized from the Native branch HEAD.
+// What runs on real code:
 //   - B1 on the page's own maps: NATIVE_FIELDS and KNOWN_NOT_DRAWN do not overlap, every model path is in MODEL_CELLS;
-//   - B2 on every key the page knows (37): one value pushed through the REAL relay -> project -> merge -> dirty cells;
+//   - B2 on every produced key the page knows (37): one value pushed through the REAL relay -> project -> merge -> dirty cells;
 //   - the legacy group `notify-fields` is true only while app.js does not apply pushed fields through StateApply.
 // Prefixes: B1_UNMAPPED: B1_BOTH: B2_EXTRA_CELL: B2_FETCH: B3_BYTES: STALE_LEGACY:
 import test from 'node:test';

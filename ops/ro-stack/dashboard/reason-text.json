@@ -24,7 +24,7 @@
   "huntButton": ["farmRoute","base","teleport","serviceEntry","standby"],
   "teleportBlocked": ["farmRoute","teleport","serviceEntry","standby"],
   "teleport": ["teleport","serviceEntry","standby"],
-  "serviceEntry": ["serviceEntry","standby"],
+  "serviceEntry": ["serviceEntry","standby","cardSynthesis","base"],
   "hubReturn": ["hubReturn"],
   "jobChange": ["jobChange"],
   "cardSynthesis": ["cardSynthesis"],
@@ -606,6 +606,8 @@
    "farm_relocation_in_progress": "上一次傳送仍在處理中，請稍候再試"
   },
   "serviceEntry": {
+   "STORAGE_ADMISSION_REJECTED": "此道具目前無法存入倉庫，請確認道具限制與倉庫空間。",
+   "SUPPLY_STAGE_SAVE_UNAVAILABLE": "補給流程狀態無法保存，請核對角色現況。",
    "SERVICE_ENTRY_COMBAT_RESTRICTED": "決鬥或 PK 狀態中無法進入服務。",
    "SERVICE_ENTRY_DUEL_RESTRICTED": "角色正在決鬥中，無法前往服務。請先結束或離開決鬥後再重試。",
    "SERVICE_ENTRY_PK_RESTRICTED": "角色處於 PK 狀態，無法前往服務。請等 PK 狀態解除後再重試。",

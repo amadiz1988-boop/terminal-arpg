@@ -29,6 +29,14 @@ const nativeKinds = {
   progress: Object.entries(file.codes).filter(([, entry]) => entry.kind === 'PROGRESS').map(([code]) => code),
 };
 
+test('card synthesis contract covers partial deletion rejection and removes the fee rejection', () => {
+  assert.equal(file.codes.CARD_SYNTHESIS_INPUT_DELETE_FAILED.kind, 'REJECT');
+  assert.equal(Object.hasOwn(file.codes, 'ZENY_INSUFFICIENT'), false);
+  const rejects = readRepo('docs/g211/native-contract/reject-sites.json');
+  assert.match(rejects, /CARD_SYNTHESIS_INPUT_DELETE_FAILED/);
+  assert.doesNotMatch(rejects, /all rejections before.*draw|ZENY_INSUFFICIENT/);
+});
+
 test('pinned reason-codes.json Native56a1 newshape: exact sections and measured counts, authoritative audience, admission included once', () => {
   assert.deepEqual(Object.keys(file).sort(), ['_comment', 'admission', 'codes', 'pushOnly', 'sourceHashes']);
   assert.equal(Object.keys(file.codes).length, 404);

@@ -81,7 +81,10 @@ import assert from 'node:assert/strict';
 // G8L-211 R10 narrow fixes: merge main #294 with P-ASYNC-1; previous identities b58565ecf5855bba63c75f240ec8013c097d3bb5022ddb5008bdcbd57527072a / e491c46e5897812d26abff360ac2ebbc7e98cf3cfd4ca4577bd55f5afc253ecf.
 // G8L-211 R10 narrow fixes: merge main #294 and #292 with P-ASYNC-Q; previous identities a81f2be0ac68337e9d924f139d173bda46b3bf0671d86c424ce75400bd1c70e4 / d058567c80def4a92c12a880543dc9bc8aca7002f4526cd22addb6d0253c516b.
 // G8L-211 W-RESULT-a realign: merge main 3989d9c33 (W1 / P-ASYNC-1 / P-ASYNC-Q / G6), preserving W-RESULT-a reason text and stat acceptance fixes.
-export const G95_APP_SHA256 = '55fece6e0af36131cd5071d1ea9ad998392528dc2715ca7449325405450e70cb';
+// G8L-211 cardsyn-free fix1: dispatch the accepted inventory projection to the open synthesis surface (no new transport/read).
+// Previous identity: 5c20f8b6deb210e95da73819989455ea2edeed52c0598d5a39819bc78ad4bd5d.
+// G8L-211 W-RESULT-a merge main 0eccd2d4b (#302 cardsyn-free): the branch's app.js plus main's inventory-state dispatch in applyStateBody (app.js +2, no other change); previous identities: 55fece6e0af36131cd5071d1ea9ad998392528dc2715ca7449325405450e70cb (W-RESULT-a), b3272fb944c03472866790401deae8b65c571d39e89681875eaa45f8a92597e9 (main).
+export const G95_APP_SHA256 = '111544dd8c2099f09878351206865140e756e1a8d34e0d7f20de3bf81504c4c1';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

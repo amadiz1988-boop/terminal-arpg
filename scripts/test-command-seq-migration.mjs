@@ -24,6 +24,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { freemem } from 'node:os';
 import { payloadHash as fixtureHash } from './lib/command-accept-fixture.mjs';
 import { commandViewSql, parseCommandViewRows } from '../ops/ro-stack/command-result-push.mjs';
+import { CHAT_ACTIONS, PUBLIC_CHAT_ACTION } from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Memory guard (COMMON-RULES): below 6.4 GiB free, stop; the finally block still cleans up the schema this run owns.
@@ -73,7 +74,7 @@ const INDEX_017 = read('ops/ro-stack/sql/017-persistent-agent-command-queued-ind
 // The accept statement and the payload hash exactly as dashboard.mjs has them; the replay read is W2's admission SELECT.
 const source = read('ops/ro-stack/dashboard.mjs').replaceAll('\r\n', '\n');
 const slice = (start, end) => { const a = source.indexOf(start), b = source.indexOf(end, a + 1); if (a < 0 || b < 0) throw Error('SOURCE ' + start); return source.slice(a, b); };
-const bindings = { commandWriteGrant, enqueueCommand, isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS: new Set(['chat_message']), EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash };
+const bindings = { commandWriteGrant, enqueueCommand, isKafraAction: () => false, isGachaAction: () => false, CHAT_ACTIONS, EMOTION_ACTIONS: new Set(), AUCTION_ACTIONS: {}, String, Number, Symbol, JSON, createHash };
 assert.equal(bindings.commandWriteGrant, commandWriteGrant, 'migration fixture uses the real grant');
 assert.equal(bindings.enqueueCommand, enqueueCommand, 'migration fixture uses the real writer');
 const web = runInNewContext([
@@ -317,7 +318,7 @@ async function acceptContract(c) {
   const [[[noStateId]]] = await c.query(`SELECT command_id FROM persistent_agent_command WHERE char_id=${NO_STATE_CID}`);
   check(await replay(c, noStateId, NO_STATE_CID, ACCOUNT + 5000000) === null, 'accept: without a state row the authorized SELECT returns nothing');
   const quoted = randomUUID(), tricky = JSON.stringify({ text: "it's a \\ test 中文" });
-  const q = await accept(c, quoted, charId, 'chat_message', tricky, rev + 7);
+  const q = await accept(c, quoted, charId, PUBLIC_CHAT_ACTION, tricky, rev + 7);
   const [[[storedPayload]]] = await c.query(`SELECT payload FROM persistent_agent_command WHERE command_id='${quoted}'`);
   check(q.scalar === '1' && storedPayload === tricky && (await replay(c, quoted, charId, accountId))?.payload_hash === q.hash, 'accept: quotes, backslash and CJK round-trip and keep their hash');
   const literal = randomUUID();

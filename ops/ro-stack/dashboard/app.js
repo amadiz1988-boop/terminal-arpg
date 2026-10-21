@@ -8962,6 +8962,8 @@ function applyStateBody(incoming) {
     window.dispatchEvent(new Event('merchant-scope-reset'));
   }
   lastState = state;
+  if (Array.isArray(incoming.inventory))
+    window.dispatchEvent(new CustomEvent('inventory-state', {detail: state}));
   if (!incoming.partial && state.derived?.domainRevisions?.quest !== undefined)
     lastQuestFullRevision = state.derived.domainRevisions.quest;
   if (state.needsCharacter) {

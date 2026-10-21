@@ -28,7 +28,7 @@ function setup(name,c){let snapshot,submit;
   else if(name==='merchant'){const shop={npcName:'ToolDealer',targetMap:'prontera',shopType:'NORMAL_ZENY',buy:[{itemId:501,unitPrice:50,maxQuantityPerCommand:30000}],sell:[]};
     snapshot={charId:7,accountId:8,revision:20,inventoryGeneration:10,zeny:1000,available:true,consistent:true,inventory:[],shops:[shop]};submit=()=>c.submit(shop,shop.buy[0],'BUY',1);}
   else if(name==='refine'){snapshot=refineSnapshot(refineInput());c.snapshot=snapshot;c.loadedAt=c.now();assert.equal(c.select(snapshot.items[0],snapshot.items[0].options[0],false,snapshot.services[0]),true);submit=()=>c.submit({riskConfirmed:true});}
-  else{snapshot={charId:7,accountId:8,revision:20,inventoryGeneration:10,expiresInMs:15000,zeny:1000000,consistent:true,available:true,services:[{npcName:'G8L_HubCardSynthesis',targetMap:'g8l_hub'}],pools:[{name:'BOSS',inputCount:3,zenyCost:100000}],holdings:[{inventoryIndex:2,itemId:4001,amount:3,pool:'BOSS',synthesisEligible:true}]};
+  else{snapshot={charId:7,accountId:8,revision:20,inventoryGeneration:10,expiresInMs:15000,zeny:1000000,consistent:true,available:true,services:[{npcName:'G8L_HubCardSynthesis',targetMap:'g8l_hub'}],pools:[{name:'BOSS',inputCount:3}],holdings:[{inventoryIndex:2,itemId:4001,amount:3,pool:'BOSS',synthesisEligible:true}]};
     c.snapshot=snapshot;assert.equal(c.select('BOSS',[{inventoryIndex:2,itemId:4001,quantity:3}],snapshot.services[0]),true);submit=()=>c.submit();}
   c.snapshot=snapshot;return{snapshot,submit};}
 for(const[name,Ctor]of[['kafra',KafraController],['merchant',MerchantController],['refine',RefineController],['card',CardSynthesisController]]){
