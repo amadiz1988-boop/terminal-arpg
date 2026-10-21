@@ -192,6 +192,43 @@ test('reset non-delivery closes the exact pending command and uses player text',
   assert.equal(f.c.characterResetPendingCommandId, null); assert.equal(f.c.characterResetPending, null);
   assert.equal(f.node('#statNotice').textContent, '沒有送達，請再試一次');
 });
+function worldMapWaitFixture() {
+  let reads = 0;
+  const f = fixture({fetch: async () => {reads++; throw Error('non-delivery must not read availability');}});
+  for (const file of ['command-tracking.js', 'state-delta.js', 'state-delta-commands.js'])
+    f.run(readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8'));
+  f.run(section('const pushedStateWaiters = new Set();', '\nfunction showWorldMapArrival'));
+  return {...f, reads: () => reads};
+}
+for (const delivery of ['initial', 'push']) test(`world-map ${delivery} non-delivery ends arrival wait and releases its observer`, async () => {
+  const f = worldMapWaitFixture(), row = {commandId: 'travel-id', charId: 7, action: 'abandon',
+    status: 'ABANDONED', reasonCode: 'COMMAND_NOT_DELIVERED'};
+  f.c.command = delivery === 'initial' ? row : {commandId: row.commandId, charId: 7};
+  let outcome;
+  const work = f.run('waitForWorldMapAuthority(() => false, null, command)').then(
+    value => {outcome = {value};}, error => {outcome = {error};});
+  try {
+    if (delivery === 'push') f.c.StateDelta.commands.deliver({command: row});
+    await flush();
+    assert.ok(outcome?.error, 'non-delivery must close without waiting for arrival or a timeout');
+    assert.equal(outcome.error.message, 'COMMAND_NOT_DELIVERED');
+    assert.equal(f.run('pushedStateWaiters.size'), 0);
+    assert.equal(f.c.StateDelta.commands.pending().length, 0);
+    assert.equal(f.reads(), 0);
+  } finally {f.run('worldMapTravelLifetime.abort()'); await work;}
+});
+test('world-map owner cancellation immediately releases arrival and command observers', async () => {
+  const f = worldMapWaitFixture(); let settled = false;
+  const work = f.run("waitForWorldMapAuthority(() => false, null, {commandId: 'travel-id', charId: 7})")
+    .catch(() => {settled = true;});
+  try {
+    f.run('appCommandController.abort()'); await flush();
+    assert.equal(settled, true, 'owner cancellation must not wait for another pushed event');
+    assert.equal(f.run('pushedStateWaiters.size'), 0);
+    assert.equal(f.c.StateDelta.commands.pending().length, 0);
+    assert.equal(f.reads(), 0);
+  } finally {f.run('worldMapTravelLifetime.abort()'); await work;}
+});
 test('hair cache can complete after closing creation without repainting another auth view', async () => {
   const asset = deferred(); let renders = 0;
   const f = fixture({hairColorIndexLoad: null, hairColorIndex: null, hairColorRoot: '/hair',
