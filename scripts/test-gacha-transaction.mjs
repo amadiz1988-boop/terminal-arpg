@@ -141,7 +141,8 @@ test('SQL fixture preserves the real public seq/intent columns before private ad
   const f = fixture(), commandId = randomUUID();
   const row = { commandId, charId: account.characterId, action: 'service_gacha_draw', expectedRevision: 7,
     status: 'REJECTED', reasonCode: 'GACHA_POLICY_PENDING', resultingRevision: 7,
-    confirmedAt: '2026-10-14T20:00:00+08:00', seq: 17, hash: 'fixture-payload-hash', accountId: account.accountId };
+    confirmedAt: '2026-10-14T20:00:00+08:00', seq: 17, hash: 'fixture-payload-hash', accountId: account.accountId,
+    payload: gacha.normalizeGachaIntent('service_gacha_draw', draw({ commandId })).payload };
   row.receipt = rejected(row); f.rows.set(commandId, row);
   const text = await f.sql(commandViewSql({ ids: [commandId], admission: true }));
   const columns = text.split('\t');
@@ -154,6 +155,25 @@ test('SQL fixture preserves the real public seq/intent columns before private ad
   const view = buildCommandView(parsed.row, parsed.raw);
   assert.deepEqual(view.receipt, row.receipt); assert.equal(view.seq, 17);
   assert.equal(Object.hasOwn(view, 'hash'), false); assert.equal(Object.hasOwn(view, 'accountId'), false);
+});
+
+test('SQL fixture returns real insert sequences and preserves stale session sequence on duplicate', async () => {
+  const f = fixture(), action = 'service_gacha_draw';
+  const write = registeredQueue(async (viewer, charId, body) => {
+    const { payload } = gacha.normalizeGachaIntent(action, body);
+    const payloadHash = createHash('sha256').update(`${action}\0${charId}\0${body.expectedRevision}\0${JSON.stringify(payload)}`).digest('hex');
+    return enqueueCommand(commandWriteGrant(action), { commandId: body.commandId, charId, action,
+      payload: JSON.stringify(payload), payloadHash, expectedRevision: body.expectedRevision }, {
+      sql: f.sql, escapeSql: value => String(value).replaceAll("'", "''"), resultSeq: true, escapePayload: true,
+    });
+  });
+  const first = { ...draw(), action }, second = { ...draw(), action };
+  assert.equal(await write(account, account.characterId, first), '1\t1');
+  assert.equal(await write(account, account.characterId, second), '1\t2');
+  assert.equal(await write(account, account.characterId, first), '0\t2');
+  assert.equal(f.inserts, 2); assert.equal(f.rows.size, 2);
+  assert.equal(f.rows.get(first.commandId).seq, 1); assert.equal(f.rows.get(second.commandId).seq, 2);
+  assert.deepEqual(f.rows.get(first.commandId).payload, gacha.normalizeGachaIntent(action, first).payload);
 });
 
 test('real queue checks admission once; duplicate ids read original receipt even after leaving hub', async () => {
