@@ -8,12 +8,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import { kafraSnapshot, kafraCommandPayload, validateKafraSelection, parseKafraReceipt,
   kafraReadbackReady, normalizeKafraPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { KafraController, itemLabel, reasons } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
+import * as kafraUI from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import { snapshot, commandId, syntheticTransfer } from './kafra-test-data.mjs';
 import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-gate.mjs';
 import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
-import { buildCommandView, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
+import { buildCommandView, createCommandResultPush, commandViewSql } from '../ops/ro-stack/command-result-push.mjs';
 const store = () => { const m = new Map(); return { getItem: k => m.get(k), setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k) }; };
 function intent(s, op = 'DEPOSIT') { return kafraCommandPayload(s, (op === 'DEPOSIT' ? s.inventory : s.storage)[1], op, 2, commandId); }
 test('Kafra surface preserves terminal transaction details over snapshot availability reasons', () => {
@@ -24,21 +25,21 @@ test('Kafra surface preserves terminal transaction details over snapshot availab
   let paints = 0;
   // Execute the real surface render callback with the existing VM fixture seam.
   // No Browser, Native or transport is substituted as gameplay evidence.
-  runInNewContext(source.slice(start, end), { scene, notice, active: true, film: null, reasons,
+  runInNewContext(source.slice(start, end), { scene, notice, active: true, film: null, reasons, controller: {pending: null, busy: false, staleSnapshot: null}, kafraReasonMessage: kafraUI.kafraReasonMessage,
     paint: () => { paints++; }, requestAnimationFrame: () => {} });
   for (const reason of ['KAFRA_READBACK_STALE', 'KAFRA_SERVICE_UNAVAILABLE']) {
     for (const [state, detail, expected] of [
-      ['REJECTED', 'STORAGE_SCRIPT_NOT_READY', '交易遭拒絕：STORAGE_SCRIPT_NOT_READY'],
-      ['UNCERTAIN', 'STORAGE_RESULT_UNKNOWN', '結果待確認，請檢查同一筆交易：STORAGE_RESULT_UNKNOWN'],
+      ['REJECTED', 'STORAGE_SCRIPT_NOT_READY', '交易遭拒絕：倉庫服務對話尚未就緒，暫時無法進行倉庫操作'],
+      ['UNCERTAIN', 'STORAGE_RESULT_UNKNOWN', '結果待確認，請檢查同一筆交易：服務尚未就緒，請重試核對。'],
       ['REJECTED', null, '交易遭拒絕'],
       ['UNCERTAIN', null, '結果待確認，請檢查同一筆交易'],
     ]) {
-      scene.render(state, { reason }, detail);
+      scene.render(state, { reason, consistent: true }, detail);
       assert.equal(scene.dataset.state, state);
       assert.equal(notice.textContent, expected);
     }
     for (const state of ['IDLE', 'READY']) {
-      scene.render(state, { reason }, null);
+      scene.render(state, { reason, consistent: true }, null);
       assert.equal(notice.textContent, reasons[reason]);
     }
   }
@@ -229,23 +230,20 @@ test('actual enqueue function binds owner, deduplicates before stale-readback ch
   const viewStart = source.indexOf('async function getOwnershipCommandView(');
   const view = source.slice(viewStart, insertStart);
   const sql = async query => {
-    if (query.startsWith('SELECT c.payload_hash')) {
-      assert.ok(query.includes(`c.command_id='${commandId}' AND c.char_id=7 AND s.account_id=8 LIMIT 1;`));
-      return row?.hash ?? '';
-    }
     if (query.startsWith('SELECT c.command_id,c.char_id')) {
       assert.ok(query.includes(`c.command_id IN ('${commandId}')`));
       const privateView = query.includes('c.payload_hash,s.account_id');
+      assert.equal(query, privateView ? commandViewSql({ids: [commandId], admission: true}) : commandViewSql({ids: [commandId], charId: 7, accountId: 8}));
       if (privateView) assert.match(query, /LIMIT 1;/);
       else assert.match(query, /c.char_id=7 AND s.account_id=8;/);
-      return row ? [commandId, 7, p.action, 20, row.command.status, '', '', '', '', ...(privateView ? [row.hash, 8] : [])].join('\t') : '';
+      return row ? [commandId, 7, p.action, 20, row.command.status, '', '', '', '', 17, '', ...(privateView ? [row.hash, 8] : [])].join('\t') : '';
     }
     if (query.startsWith('INSERT IGNORE')) {
-      assert.match(query, /'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/);
+      assert.match(query, /'QUEUED',CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\), LAST_INSERT_ID\(\);$/);
       const hash = query.match(/','([0-9a-f]{64})',20,'QUEUED'/)?.[1]; assert.ok(hash);
-      if (row) return '0';
+      if (row) return '0\t17';
       inserts++;
-      row = { hash, command: { commandId, action: p.action, expectedRevision: 20, status: 'QUEUED' } }; return '1';
+      row = { hash, command: { commandId, action: p.action, expectedRevision: 20, status: 'QUEUED' } }; return '1\t17';
     }
     throw new Error(query);
   };
@@ -267,7 +265,7 @@ test('actual enqueue function binds owner, deduplicates before stale-readback ch
   const owner = { characterId: 7, accountId: 8 };
   await assert.rejects(enqueue({ ...owner, characterId: 9 }, 7, p), /ownership_conflict/);
   await assert.rejects(enqueue(owner, 7, { ...p, commandId: undefined }), /invalid_command_id/);
-  await enqueue(owner, 7, p); assert.equal(inserts, 1); assert.equal(reads, 1);
+  const queued = await enqueue(owner, 7, p); assert.equal(queued.seq, 17); assert.equal(inserts, 1); assert.equal(reads, 1);
   s.storageGeneration++; row.command.status = 'CONFIRMED';
   assert.equal((await enqueue(owner, 7, p)).status, 'CONFIRMED');
   assert.equal((await enqueue(owner, 7, { ...p,
@@ -301,17 +299,15 @@ test('network loss retains pending intent; storage failure sends nothing', async
     newId: () => commandId, request: async (path, options) => { if (options?.method === 'POST') posts++; return s; } });
   broken.snapshot = s; await broken.submit(s.inventory[1], 'DEPOSIT', 2); assert.equal(posts, 1);
 });
-// G8L-211 W2-B rule A1 (指令結果推送合約 v0.4 §1.1): the DB status decides, never the receipt's own outcome. A REJECTED status
-// with a contradictory CONFIRMED receipt is REJECTED (Native produces no further effect), after the one readback that shows
-// the current inventory and storage.
-test('a REJECTED status decides over a contradictory receipt, after one readback', async () => {
+// A contradictory receipt cannot turn a REJECTED status into success or overwrite the last authoritative rows.
+test('a REJECTED status decides over a contradictory receipt without reading or replacing authority', async () => {
   const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p);
   let reads = 0;
   const c = new KafraController({ storage: store(), newId: () => commandId, wait: async () => {},
     request: async (path, options) => options?.method === 'POST' ? {} : path === '/api/kafra' ? (reads++, after) :
       { command: { commandId, action: p.action, status: 'REJECTED', receipt } } });
   c.snapshot = s; await c.submit(s.inventory[1], 'DEPOSIT', 2);
-  assert.equal(c.state, 'REJECTED'); assert.equal(c.pending, null); assert.equal(reads, 1); assert.equal(c.snapshot, after);
+  assert.equal(c.state, 'REJECTED'); assert.equal(c.pending, null); assert.equal(reads, 0); assert.equal(c.snapshot, s);
 });
 test('confirmed command waits for both readbacks and matching resulting revision', async () => {
   const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p);
