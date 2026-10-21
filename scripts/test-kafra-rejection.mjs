@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import * as kafra from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
-import {kafraCommandPayload} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
+import {kafraCommandPayload, validateKafraSelection} from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import {snapshot, commandId} from './kafra-test-data.mjs';
 
 const context = {setTimeout, clearTimeout}; context.globalThis = context;
@@ -122,6 +122,105 @@ test('m2 real surface preserves both lists and counts immediately after rejected
   assert.match(ui.notice.textContent, /倉庫服務流程尚未就緒/);
   assert.equal(h.calls.length, 1); h.c.detach();
 });
+const mountedNodes = node => [node, ...node.children.flatMap(mountedNodes)];
+const mountedText = node => mountedNodes(node).map(e => e.textContent).join('\n');
+const transfers = ui => mountedNodes(ui.scene).filter(e => e.dataset.operation);
+const manualCheck = ui => mountedNodes(ui.scene).find(e => e.tag === 'button' && e.textContent === '核對');
+function assertNeedsCheck(ui) {
+  assert.doesNotMatch(mountedText(ui.scene), /讀取中|道具 0 種|STALE_[A-Z_]+/);
+  assert.match(mountedText(ui.scene), /尚未核對|請核對/);
+  const button = manualCheck(ui);
+  assert.ok(button, 'mounted manual check remains visible after settlement');
+  assert.notEqual(button.hidden, true); assert.equal(button.disabled, false);
+  return button;
+}
+for (const missing of [null, {charId: 7, accountId: 8, consistent: false, available: false}]) {
+  for (const mode of ['inconsistent', 'read-error']) {
+    test(`fix2 R1 mounted no-snapshot check settles honestly: ${missing ? 'inconsistent' : 'null'} / ${mode}`, async () => {
+      const h = harness(); h.c.snapshot = missing; h.c.state = 'REJECTED'; h.c.detail = 'STORAGE_SCRIPT_NOT_READY';
+      let finish;
+      h.c.request = (path, options) => {
+        h.calls.push([path, options?.method || 'GET']);
+        return new Promise((resolve, reject) => { finish = mode === 'read-error' ? () => reject(Error('讀取失敗，請手動核對'))
+          : () => resolve({charId: 7, accountId: 8, consistent: false, available: false, reason: 'KAFRA_READBACK_STALE'}); });
+      };
+      const ui = surface(h.c);
+      try {
+        assertNeedsCheck(ui).handlers.click();
+        assert.equal(h.c.busy, true); assert.match(mountedText(ui.scene), /讀取中/);
+        assert.deepEqual(h.calls, [['/api/kafra', 'GET']]);
+        finish(); await flush();
+        assert.equal(h.c.busy, false); assert.equal(h.c.pending, null);
+        assertNeedsCheck(ui); assert.match(ui.notice.textContent, /核對/);
+        assert.equal(transfers(ui).length, 0);
+        assert.deepEqual(h.calls, [['/api/kafra', 'GET']], 'failed check does not retry or POST');
+        h.c.request = async (path, options) => { h.calls.push([path, options?.method || 'GET']); return h.before; };
+        manualCheck(ui).handlers.click(); await flush();
+        assert.equal(h.c.busy, false); assert.equal(h.c.state, 'READY');
+        assert.equal(transfers(ui).length, 4); assert.ok(transfers(ui).every(e => !e.disabled));
+        assert.doesNotMatch(mountedText(ui.scene), /讀取中|尚未核對/);
+        assert.deepEqual(h.calls, [['/api/kafra', 'GET'], ['/api/kafra', 'GET']]);
+      } finally { h.c.detach(); }
+    });
+  }
+}
+for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION']) {
+  for (const operation of ['DEPOSIT', 'WITHDRAW']) {
+    test(`fix2 R2 mounted ${reason} / ${operation}: old rows are view-only until a newer manual snapshot`, async () => {
+      const h = harness(), ui = surface(h.c), original = structuredClone(h.before);
+      const row = (operation === 'DEPOSIT' ? h.before.inventory : h.before.storage)[1];
+      const obsoleteIntent = kafraCommandPayload(h.before, row, operation, 1, commandId);
+      const fresh = structuredClone(h.before);
+      if (reason === 'STALE_INVENTORY_GENERATION') { fresh.inventoryGeneration++; fresh.inventory.forEach(r => { r.inventoryGeneration = fresh.inventoryGeneration; }); }
+      else fresh.storageGeneration++;
+      assert.throws(() => validateKafraSelection(fresh, obsoleteIntent), /KAFRA_SELECTION_STALE/);
+      try {
+        const submitted = h.c.submit(row, operation); await flush(); await h.push('REJECTED', reason); await submitted;
+        assert.equal(h.c.state, 'REJECTED'); assert.equal(h.c.busy, false); assert.equal(h.c.pending, null); assert.equal(h.store.size, 0);
+        assert.equal(transfers(ui).length, 4); assert.ok(transfers(ui).every(e => e.disabled), 'obsolete rows cannot authorize another transfer');
+        assert.deepEqual(h.c.snapshot.inventory, original.inventory); assert.deepEqual(h.c.snapshot.storage, original.storage);
+        assert.match(mountedText(ui.scene), /數量 2 \/ 600/); assert.match(ui.notice.textContent, /核對/);
+        assertNeedsCheck(ui);
+        assert.equal(await h.c.submit(row, operation), false, 'controller also refuses stale selection without POST');
+        assert.deepEqual(h.calls.map(([, method]) => method), ['POST'], 'rejection never reads or resends');
+        for (const response of ['inconsistent', 'read-error', 'same-generation', 'fresh']) {
+          const count = h.calls.length;
+          h.c.request = async (path, options) => {
+            h.calls.push([path, options?.method || 'GET']);
+            if (response === 'read-error') throw Error('讀取失敗，請手動核對');
+            if (response === 'inconsistent') return {charId: 7, accountId: 8, consistent: false, available: false, reason: 'KAFRA_READBACK_STALE'};
+            return response === 'fresh' ? fresh : structuredClone(h.before);
+          };
+          assertNeedsCheck(ui).handlers.click(); await flush();
+          assert.equal(h.c.busy, false); assert.equal(h.c.pending, null);
+          assert.deepEqual(h.calls.slice(count), [['/api/kafra', 'GET']], `${response}: one player-triggered GET only`);
+          if (response !== 'fresh') {
+            assert.ok(transfers(ui).every(e => e.disabled)); assertNeedsCheck(ui);
+          } else {
+            assert.equal(transfers(ui).length, 4); assert.ok(transfers(ui).every(e => !e.disabled));
+            const nextRow = (operation === 'DEPOSIT' ? h.c.snapshot.inventory : h.c.snapshot.storage)[1];
+            validateKafraSelection(fresh, kafraCommandPayload(h.c.snapshot, nextRow, operation, 1, commandId));
+            assert.doesNotMatch(mountedText(ui.scene), /尚未核對|請核對/);
+          }
+        }
+        assert.equal(h.calls.filter(([, method]) => method === 'POST').length, 1);
+      } finally { h.c.detach(); }
+    });
+  }
+  test(`fix2 R2 mounted HTTP admission ${reason} also makes old rows view-only`, async () => {
+    const h = harness(), ui = surface(h.c);
+    h.c.request = async (path, options) => { h.calls.push([path, options?.method || 'GET']);
+      throw Object.assign(Error('伺服器操作失敗'), {status: 409, code: reason, data: {admission: 'refused', code: reason}}); };
+    try {
+      await h.c.submit(h.before.inventory[1], 'DEPOSIT');
+      assert.equal(h.c.state, 'REJECTED'); assert.equal(h.c.busy, false); assert.equal(h.c.pending, null);
+      assert.equal(transfers(ui).length, 4); assert.ok(transfers(ui).every(e => e.disabled));
+      assert.match(ui.notice.textContent, /核對/); assertNeedsCheck(ui);
+      assert.deepEqual(h.calls.map(([, method]) => method), ['POST']);
+    } finally { h.c.detach(); }
+  });
+}
+
 test('m2 no snapshot: no endless loading or fake empty inventory; 核對 is one manual GET, never POST', async () => {
   for (const missing of [null, {consistent: false, available: false, reason: 'KAFRA_READBACK_STALE'}]) {
     const h = harness(); h.c.snapshot = missing; h.c.state = 'REJECTED'; h.c.detail = 'STORAGE_SCRIPT_NOT_READY';
