@@ -6,7 +6,11 @@ import { runInNewContext } from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
-import { queueFullResponse } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { queueFullResponse, databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
+import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-gate.mjs';
+import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
+import { withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { createItemActionAdmission, createPlayerCommandCap, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
 import { createServiceEntryAdmission, ENTRY_COOLDOWN_MS } from '../ops/ro-stack/service-entry-admission.mjs';
@@ -19,7 +23,7 @@ import { CHAT_ACTIONS } from '../ops/ro-stack/dashboard/public-chat-contract.mjs
 import { EMOTION_ACTIONS } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 import { VOICE_ACTION } from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 import { buildCommandView, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
-import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
+import { activeRequestIntent, requestIntent, withRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
 
 // Execute the actual Dashboard HTTP handler and command functions. Only external
 // auth/rollout/SQL/I/O dependencies are injected; no Dashboard/runtime is started.
@@ -119,11 +123,11 @@ function database() {
   return db;
 }
 
-function dashboard(db = database(), limits = {}) {
-  const errors = [];
+function dashboard(db = database(), { gateMode = 'log', ...limits } = {}) {
+  const errors = [], gate = createCommandGate({ mode: gateMode });
   const ctx = {
     Error, Number, Buffer, URL, httpErrorStatus, codedErrorBody, handleCrSupplyConfigTest: async () => false, performance, createHash, randomUUID, ENTRY_COOLDOWN_MS,
-    activeRequestIntent,
+    activeRequestIntent, admissionVerdict, databaseQueueFull, commandWriteGrant, enqueueCommand, withLegacyHandlerNativeWaitPermit,
     createServiceEntryAdmission: options => createServiceEntryAdmission({ ...options, now: () => db.time, ...limits }),
     AUCTION_ACTIONS, serviceEntryPayload, parseServiceEntryReceipt, sql: db.sql,
     escapeSql: s => String(s).replaceAll("'", "''"), decodeHexText: hex => Buffer.from(hex, 'hex').toString('utf8'),
@@ -144,7 +148,7 @@ function dashboard(db = database(), limits = {}) {
     mutationMethods: new Set(['POST', 'PUT', 'DELETE']),
     sessionAccount: async r => r.account, supportContextFromAccount: () => null,
     handleAdminFixtureNavigationRequest: async () => false, handleAdminRescueRequest: async () => false,
-    handleGachaRequest: async () => false, jobChangeReaders: { readLive: async () => null },
+    handleGachaRequest: async () => false, gachaLive: async () => null, jobChangeReaders: { readLive: async () => null },
     // G8L-211: command completion hints go to the push broker, not a polling loop.
     // G8L-211: ownership commands now pass the generic player-command cap and per-character
     // replay admission before service-entry admission; both run on the fixture clock.
@@ -162,15 +166,22 @@ function dashboard(db = database(), limits = {}) {
   const api = runInNewContext(`${extracted}\nconst serviceEntryAdmission = createServiceEntryAdmission({HttpError});
     const submitPlayerCommand = createItemActionAdmission({ HttpError, now: playerCommandNow });
     const playerCommandCap = createPlayerCommandCap({ consume: (store, key, windowMs, maximum) => consumeRateLimit(store, key, windowMs, maximum, playerCommandNow()), HttpError, log });
-    ({queueOwnershipCommand, handleDashboardRequest, HttpError});`, ctx);
+    ({queueOwnershipCommand, handleDashboardRequest, requestBody, HttpError});`, ctx);
+  const handleDashboardRequest = (request, response) => gate.request(request, response,
+    api.requestBody, ctx.json, () => api.handleDashboardRequest(request, response));
   return {
-    db, errors, ...api,
+    db, errors, ...api, handleDashboardRequest,
+    // Lower-level admission tests still enter a real, registered request scope.
+    queueOwnershipCommand: (actor, charId, body, ...rest) => gate.dispatch({
+      method: 'POST', path: `/api/ro/agents/${charId}/ownership/commands`, body,
+    }, () => withRequestIntent(requestIntent(actor, body, `/api/ro/agents/${charId}/ownership/commands`),
+      () => api.queueOwnershipCommand(actor, charId, body, ...rest))),
     async post(body, identity = account, charId = identity?.characterId ?? 7, extra = {}) {
       const request = Readable.from([Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))]);
       Object.assign(request, { url: `/api/ro/agents/${charId}/ownership/commands`, method: 'POST',
         headers: { host: 'fixture.test' }, account: identity, ...extra });
       const response = new EventEmitter();
-      await api.handleDashboardRequest(request, response);
+      await handleDashboardRequest(request, response);
       if (errors.at(-1)?.[1]?.name === 'ReferenceError') throw errors.at(-1)[1];
       assert.ok(response.body, errors.at(-1)?.[1]?.stack);
       return response;
@@ -179,7 +190,7 @@ function dashboard(db = database(), limits = {}) {
 }
 
 test('G0 HTTP fixture rejects an unregistered command before SQL or service admission', async () => {
-  const f = dashboard();
+  const f = dashboard(database(), { gateMode: 'enforce' });
   const reply = await f.post({ ...intent(), action: 'unregistered_test_action' });
   assert.equal(reply.statusCode, 404);
   assert.equal(reply.body.error, 'command_not_registered');
@@ -190,7 +201,7 @@ test('G0 HTTP fixture rejects an unregistered command before SQL or service admi
 });
 
 test('G0 HTTP fixture rejects an unregistered route before SQL', async () => {
-  const f = dashboard();
+  const f = dashboard(database(), { gateMode: 'enforce' });
   const reply = await f.post(intent(), account, 7, { url: '/api/unregistered-test-route' });
   assert.equal(reply.statusCode, 404);
   assert.equal(reply.body.error, 'route_not_registered');

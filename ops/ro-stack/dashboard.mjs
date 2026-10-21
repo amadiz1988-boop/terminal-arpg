@@ -12109,10 +12109,10 @@ async function handleDashboardRequest(request, response) {
       return reply;
     };
     const reply = account && isPlayerCommandRoute(url.pathname, request.method)
-      ? await submitPlayerCommand(account, await requestBody(request), () => {
-          playerCommandCap(account, url.pathname);
-          return dispatch();
-        }, url.pathname, { resend: request.headers?.['x-command-resend'] === '1' })
+      ? await submitPlayerCommand(account, await requestBody(request), () => dispatch(), url.pathname, {
+          resend: request.headers?.['x-command-resend'] === '1',
+          admit: () => playerCommandCap(account, url.pathname),
+        })
       : await dispatch();
     if (reply) {
       response.admissionVerdict = admissionVerdict(reply);

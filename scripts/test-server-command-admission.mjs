@@ -9,8 +9,16 @@ import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } fro
 const guardApi = { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit };
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
 import { admissionVerdict, withAdmission } from '../ops/ro-stack/command-admission-mark.mjs';
+import { queueFullResponse, databaseQueueFull } from '../ops/ro-stack/dashboard-query-monitor.mjs';
+import { createCommandGate } from '../ops/ro-stack/command-gate.mjs';
+import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
+import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
+import { petPreferenceRequest, petsDisabledBody } from '../ops/ro-stack/pet-feature.mjs';
+import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
 
-class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const DashboardHttpError = vm.runInNewContext(source.slice(source.indexOf('class HttpError extends Error {'), source.indexOf('\nconst serviceEntryAdmission')) + '\nHttpError', { Error });
+class HttpError extends DashboardHttpError { get status() { return this.statusCode; } }
 const account = { accountId: 20, characterId: 30 };
 const input = () => ({ action: 'use', inventoryIndex: 2, inventoryGeneration: 7, commandId: randomUUID() });
 const setup = (options = {}) => {
@@ -94,7 +102,10 @@ test('all command endpoint namespaces share payload-conflict semantics', async (
   await assert.rejects(f.submit(account, body, async () => ({}), '/api/npc-dialog'), { status: 409 });
 });
 
-const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+const refusalSource = source.slice(source.indexOf('const PLAYER_REFUSAL_CODES'), source.indexOf('// END PLAYER_REFUSAL_CODES'));
+const playerRefusalCode = vm.runInNewContext(refusalSource + '\nplayerRefusalCode');
+const publicErrorMessage = vm.runInNewContext(source.slice(source.indexOf('function publicErrorMessage('), source.indexOf('\nconst requestBodyCache')) + '\npublicErrorMessage', { Error });
+const errorApi = { queueFullResponse, databaseQueueFull, playerRefusalCode, publicErrorMessage, httpErrorStatus, codedErrorBody };
 test('real item route uses admission and returns cached HTTP reply on duplicate requests', async () => {
   const start = source.indexOf("    if (url.pathname === '/api/item-action' && request.method === 'POST') {");
   const block = source.slice(start, source.indexOf('\n    }', start) + 6);
@@ -199,7 +210,8 @@ test('complete HTTP handler checks auth, replay and takeover before item dispatc
   const start = normalized.indexOf('async function handleDashboardRequest(');
   const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
   const f = setup(); let currentAccount = account, allowWrite = true, mutations = 0;
-  const c = { ...guardApi, URL, performance, HttpError, console: { error: (...args) => { throw args.at(-1); } },
+  const c = { ...guardApi, ...errorApi, URL, performance, HttpError,
+    console: { error: (...args) => { if (args.at(-1)?.name === 'ReferenceError') throw args.at(-1); } },
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
     discordRouteHandler: async () => false, googleRouteHandler: async () => false,
     mutationOriginAllowed: () => true, sessionAccount: async () => currentAccount,
@@ -208,17 +220,17 @@ test('complete HTTP handler checks auth, replay and takeover before item dispatc
     handleAdminFixtureNavigationRequest: async () => false,
     stateSseBroker: { canWrite: () => allowWrite }, handleGachaRequest: async () => false,
     queueOwnershipCommand: async () => { throw Error('unexpected native queue'); },
-    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
+    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, gachaLive: async () => null, jobChangeReaders: { readLive: async () => null },
     worldTree: { serviceForRoute: () => null }, discordAccountAuth: { requiresAccessCheck: false },
     playerCommandCap: () => {},
     submitPlayerCommand: f.submit, isPlayerCommandRoute, admissionVerdict,
     requestBody: async request => request.body,
     queueItemAction: async () => { mutations++; return { commandId: 'original', status: 'QUEUED' }; },
     json: (_r, status, data) => ({ status, data }),
-    httpErrorStatus: e => e.status ?? e.statusCode ?? 500,
-    codedErrorBody: e => ({ error: e.message }), publicErrorMessage: e => e.message,
   };
-  const run = vm.runInNewContext(handler + '\nhandleDashboardRequest', c);
+  const handle = vm.runInNewContext(handler + '\nhandleDashboardRequest', c);
+  const gate = createCommandGate({ mode: 'log' });
+  const run = (request, response) => gate.request(request, response, c.requestBody, c.json, () => handle(request, response));
   const request = { method: 'POST', url: '/api/item-action', headers: {}, body: input() };
   const response = { once() {} };
   assert.equal((await run(request, response)).status, 202);
@@ -296,15 +308,16 @@ function liveHandler(broker, gets = {}, extra = {}) {
   const start = normalized.indexOf('async function handleDashboardRequest(');
   const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
   const command = body => ({ commandId: body.commandId ?? body.requestId, charId: 30, status: 'REJECTED', reasonCode: 'TEST_STOP' });
-  const run = vm.runInNewContext(handler + '\nhandleDashboardRequest', {
-    ...guardApi, URL, performance, HttpError, console: { error() {} }, queueFullResponse: () => null,
+  const ctx = {
+    ...guardApi, ...errorApi, URL, performance, HttpError,
+    console: { error: (...args) => { if (args.at(-1)?.name === 'ReferenceError') throw args.at(-1); } },
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
     discordRouteHandler: async () => false, googleRouteHandler: async () => false,
     mutationOriginAllowed: () => true, sessionAccount: async () => account,
     supportContextFromAccount: () => null, handleAdminRescueRequest: async () => false,
     handleAdminTestFixtureCommand: async () => false, handleCrSupplyConfigTest: async () => false,
     handleAdminFixtureNavigationRequest: async () => false, handleGachaRequest: async () => false,
-    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, jobChangeReaders: { readLive: async () => null },
+    getOwnershipCommand: async () => null, getOwnershipCommandView: async () => null, readGachaNativeModel: async () => null, gachaLive: async () => null, jobChangeReaders: { readLive: async () => null },
     worldTree: { serviceForRoute: () => null }, discordAccountAuth: { requiresAccessCheck: false },
     stateSseBroker: broker, playerCommandCap: () => {}, isPlayerCommandRoute, hasClientPath, admissionVerdict,
     submitPlayerCommand: createItemActionAdmission({ HttpError }), SERVER_AGENT_OWNER: 'SERVER_AGENT',
@@ -315,12 +328,18 @@ function liveHandler(broker, gets = {}, extra = {}) {
     refuseWhileSupplying: () => {},
     queueOwnershipCommand: async (_a, _c, body) => command(body),
     savePlayerConfig: async (_a, body) => ({ revision: body.expectedRevision + 1 }),
+    petPreferenceRequest, petsDisabledBody,
+    savePreferences: async (_accountId, body) => body,
+    voiceMessages: createVoiceMessageService({ sql: async () => '', voiceRoot: '.', runtimeMode: 'isolated-test', env: {},
+      requestBody: async request => request.body, json: (...args) => ctx.json(...args), now: () => 0 }),
     requestBody: async request => request.body,
     // The production json() states a definite refusal on a command route (W2 fix11); the fake server must say the same.
     json: (r, status, data) => ({ status, data: r?.playerCommandRoute ? withAdmission(status, data, r.admissionVerdict) : data }),
-    httpErrorStatus: e => e.status ?? e.statusCode ?? 500,
-    codedErrorBody: e => ({ error: e.message }), publicErrorMessage: e => e.message, ...extra,
-  });
+    ...extra,
+  };
+  const handle = vm.runInNewContext(handler + '\nhandleDashboardRequest', ctx);
+  const gate = createCommandGate({ mode: 'log' });
+  const run = (request, response) => gate.request(request, response, ctx.requestBody, ctx.json, () => handle(request, response));
   const replies = [];
   const fetch = async (path, options = {}) => {
     const method = String(options.method ?? 'GET').toUpperCase();
@@ -350,7 +369,8 @@ async function appTab(server, token) {
   const session = globalThis.StateDelta.createStreamSession(() => token);
   let locked = 0;
   const c = vm.createContext({ performance, Headers, URL, crypto: { randomUUID }, inventoryLoading: false, connectionLock: null,
-    setTimeout, clearTimeout, location: { href: 'https://example.test/' }, fetch: (...args) => server.fetch(...args), session,
+    setTimeout, clearTimeout, lastState: { character: { charId: account.characterId } },
+    location: { href: 'https://example.test/' }, fetch: (...args) => server.fetch(...args), session,
     stateStreamTakenOver: () => { locked++; session.markTaken(); } });
   vm.runInContext(app.slice(app.indexOf('let stateStreamSession = null;'), app.indexOf('const characterBaseStatKeys')) + '\nstateStreamSession = session;', c);
   return { session, writer: c.stateWriter, locked: () => locked,
@@ -416,7 +436,7 @@ test('every page write transport outside app.js api() sends the stream token', (
   assert.match(read('auction-client.mjs'), /createAuctionClient\(\{ fetcher = stateFetch,/);
   assert.match(read('poc/gacha-v1/gacha-client.mjs'), /createGachaClient\(\{ request = stateFetch,/);
   assert.match(read('player-web-observability.js'), /'x-state-token': globalThis\.stateWriter\?\.token\(\) \?\? ''/);
-  assert.match(read('service-push.mjs'), /globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, takenOver: \(\) => \{if \(session\.connect\(\)\.resume\) taken\(\);\}\}/);
+  assert.match(read('service-push.mjs'), /const writer = globalThis\.stateWriter = \{token: \(\) => session\.connect\(\)\.token, isCurrent: \(\) => !stopped && !session\.isTaken\(\),\s*takenOver: \(\) => \{if \(session\.connect\(\)\.resume\) taken\(\);\}\}/);
 });
 
 test('standalone writer keeps the stream token, ignores early takeover, and invalidates after accepted takeover or stop', async t => {

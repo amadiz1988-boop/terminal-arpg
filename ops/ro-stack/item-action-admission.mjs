@@ -54,10 +54,12 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
     }
     let entries = characters.get(owner);
     const prior = entries?.get(body.commandId);
-    if (prior && !expired(prior, time)) {
-      if (prior.hash !== hash) throw new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict');
-      return prior.promise;
-    }
+    if (prior && !expired(prior, time) && prior.hash !== hash)
+      throw new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict');
+    // The request cap covers cached replies too; it must not replace their original identity.
+    try { options.admit?.(); }
+    catch (error) { throw options.resend ? stampAdmission(error, 'unknown') : error; }
+    if (prior && !expired(prior, time)) return prior.promise;
     if (!entries) characters.set(owner, entries = new Map());
     if (prior) entries.delete(body.commandId);
     if (entries.size >= maxEntries) prune(entries, time);
