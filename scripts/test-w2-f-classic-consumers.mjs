@@ -82,6 +82,44 @@ test('late initial entry cannot replace a newer entry screen', async () => {
   assert.equal(JSON.stringify(paints), after, 'old entry must not repaint login health or auth state');
 });
 
+test('late social failure cannot change readiness or release a new read', async () => {
+  const reads = [], readiness = [];
+  let owner = 1;
+  const c = vm.createContext({socialLoadActive: false, authenticated: true, socialCursor: null,
+    stateStreamSession: {isTaken: () => false}, currentWebInterest: () => 'CHAT', ObservationInterest: {NO_WEB: 'NONE'},
+    captureClassicAccountScope: () => {const at = owner; return {isCurrent: () => at === owner};},
+    appCommandScope: () => {const at = owner; return {isCurrent: () => at === owner};}, lastState: {character: {charId: 1}},
+    applyChatReadiness: (...args) => readiness.push(args), api: () => {const d = deferred(); reads.push(d); return d.promise;},
+    renderSocialDelta() {}, chatReady: false, $: () => ({textContent: ''})});
+  vm.runInContext(section('async function loadSocialOnce()', '\nfunction parseFld2'), c);
+  const first = vm.runInContext('loadSocialOnce()', c); owner++;
+  const second = vm.runInContext('loadSocialOnce()', c); await flush();
+  assert.equal(reads.length, 2, 'new owner must not inherit old busy flag');
+  reads[0].reject(Error('old')); await first;
+  assert.equal(readiness.length, 0); assert.ok(c.socialLoadActive);
+  reads[1].resolve({events: [], cursor: 2}); await second;
+  assert.equal(c.socialCursor, 2); assert.equal(c.socialLoadActive, false);
+});
+
+test('chat observes before POST and keeps an unknown admission pending', async () => {
+  const nodes = new Map(), order = [], rows = new Map(), response = deferred();
+  const node = key => {if (!nodes.has(key)) nodes.set(key, {value: key === '#chatInput' ? 'hi' : '', textContent: '',
+    focus() {}, append() {}, querySelector: () => null, scrollHeight: 0}); return nodes.get(key);};
+  const pending = {dataset: {}, classList: {remove() {}, add() {}}, querySelector: () => ({textContent: ''})};
+  const c = vm.createContext({TextEncoder, crypto: {randomUUID: () => 'id'}, $: node,
+    chatReady: true, chatPrerequisitesMet: () => true, chatCapabilityReady: () => true,
+    chatChannelDefs: {public: {}}, currentChatSendChannel: 'public', currentCharacterName: 'test', pendingChatRows: rows,
+    lastState: {character: {charId: 1}}, appCommandScope: () => ({isCurrent: () => true}),
+    socialNode: () => pending, chatErrorText: x => x, applyChatReadiness() {},
+    trackChatCommand: () => {order.push('observer');},
+    api: (_url, options) => {order.push('post'); c.options = options; return response.promise;}});
+  vm.runInContext(section("$('#chatForm').onsubmit", '\nasync function trackChatCommand'), c);
+  const work = node('#chatForm').onsubmit({preventDefault() {}}); await flush();
+  assert.deepEqual(order, ['observer', 'post']); assert.equal(c.options.command, true);
+  response.reject(Object.assign(Error('lost response'), {code: 'REQUEST_TIMEOUT', acceptanceUnknown: true})); await work;
+  assert.equal(rows.get('id'), pending); assert.match(node('#chatStatus').textContent, /確認|未定/);
+});
+
 function preferencesFixture() {
   const reads = [], writes = [], store = new Map(); let petChange;
   const c = vm.createContext({AbortController, setTimeout, clearTimeout,
