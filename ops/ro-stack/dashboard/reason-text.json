@@ -24,7 +24,7 @@
   "huntButton": ["farmRoute","base","teleport","serviceEntry","standby"],
   "teleportBlocked": ["farmRoute","teleport","serviceEntry","standby"],
   "teleport": ["teleport","serviceEntry","standby"],
-  "serviceEntry": ["serviceEntry","standby","cardSynthesis","base"],
+  "serviceEntry": ["serviceEntry","cardSynthesis","base","standby"],
   "hubReturn": ["hubReturn"],
   "jobChange": ["jobChange"],
   "cardSynthesis": ["cardSynthesis"],

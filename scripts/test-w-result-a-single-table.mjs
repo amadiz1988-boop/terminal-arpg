@@ -31,8 +31,22 @@ for (const [file, literal] of FORMER_TABLES)
 
 test('K5: every former wording site reads ReasonText', () => {
   for (const file of ['state-delta.js', 'command-outcome.mjs', 'state-delta-commands.js', 'app.js', 'teleport-reason-messages.mjs', 'service-entry-messages.mjs',
-    'world-tree-return.mjs', 'job-change-ui.mjs', 'card-synthesis-ui.mjs', 'mail-panel.mjs', 'supply-weight-api.mjs', 'kafra-ui.mjs', 'world-tree/core.mjs', 'world-tree/ui.mjs'])
+    'world-tree-return.mjs', 'job-change-ui.mjs', 'mail-panel.mjs', 'supply-weight-api.mjs', 'kafra-ui.mjs', 'world-tree/core.mjs', 'world-tree/ui.mjs'])
     assert.match(read(file), /ReasonText/, file);
+  // The card surface now shares the service-entry facade; verify both edges, not a token in a comment.
+  const card = read('card-synthesis-ui.mjs');
+  assert.match(card, /import \{serviceEntryMessage\} from '\.\/service-entry-messages\.mjs';/);
+  assert.match(card, /const reasonText = serviceEntryMessage;/);
+  assert.match(card, /reasonText\(error\.message\)/);
+  assert.match(card, /reasonText\(detail\)/);
+  const entry = read('service-entry-messages.mjs');
+  assert.match(entry, /import \{ ReasonText \} from '\.\/reason-text\.generated\.mjs';/);
+  assert.match(entry, /ReasonText\.known\(text, 'serviceEntry'\)/);
+  for (const code of Object.keys(ReasonText.scope('cardSynthesis'))) {
+    const expected = ReasonText.known(code, 'serviceEntry');
+    assert.notEqual(expected, undefined, code);
+    assert.equal(serviceEntryMessage(code), expected, code);
+  }
 });
 
 // Ratchet: a file with this many code-keyed Chinese lines is a wording table. New ones are refused; the listed files are UI label maps

@@ -32,7 +32,7 @@ const variants = [
   ['F3-submit-fresh-response', session, 'freshSnapshot !== this.snapshot || ', ''],
   ['F4-raw-consumer', ui, 'const reasonText = serviceEntryMessage;', "const reasonText = r => String(r ?? '');"],
   ...['SELECTION_STALE', 'IDENTITY_UNAVAILABLE', 'INPUT_INELIGIBLE'].map(code => ['F4-local-' + code, dir + 'reason-text.json', '   "CARD_SYNTHESIS_' + code + '":', '   "REMOVED_' + code + '":']),
-  ['F4-shared-chain', dir + 'reason-text.json', '"serviceEntry": ["serviceEntry","standby","cardSynthesis","base"]', '"serviceEntry": ["serviceEntry","standby"]'],
+  ['F4-shared-chain', dir + 'reason-text.json', '"serviceEntry": ["serviceEntry","cardSynthesis","base","standby"]', '"serviceEntry": ["serviceEntry","standby"]'],
   ...[
     ['STORAGE_ADMISSION_REJECTED', '此道具目前無法存入倉庫，請確認道具限制與倉庫空間。'],
     ['SUPPLY_STAGE_SAVE_UNAVAILABLE', '補給流程狀態無法保存，請核對角色現況。'],
