@@ -12,7 +12,7 @@ import { kafraSnapshot } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import { activeRequestIntent } from '../ops/ro-stack/command-request-intent.mjs';
-import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
+import { buildCommandView, commandViewSql, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import * as gacha from '../ops/ro-stack/gacha-transaction.mjs';
 import { commandWriteGrant, enqueueCommand, registeredQueue } from './fixtures/command-gate-runtime.mjs';
 import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
@@ -33,10 +33,17 @@ function fixture() {
   const rows = new Map(), wakes = []; let inserts = 0, admissions = 0;
   let live = { fresh: true, map: 'g8l_hub' }, nativeAvailable = true;
   const sql = async (query) => {
-    const id = /command_id='([^']+)'/.exec(query)?.[1];
+    const id = /command_id='([^']+)'/.exec(query)?.[1] ?? /command_id IN \('([^']+)'\)/.exec(query)?.[1];
+    const row = rows.get(id);
+    if (query.startsWith('SELECT c.command_id') && query.includes('c.payload_hash,s.account_id')) {
+      assert.equal(query, commandViewSql({ids: [id], admission: true}));
+      return row ? [row.commandId, row.charId, row.action, row.expectedRevision, row.status,
+        row.reasonCode || '', row.resultingRevision ?? '', row.confirmedAt ? Date.parse(row.confirmedAt) : '',
+        row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '',
+        row.hash, row.accountId ?? account.accountId].join('\t') : '';
+    }
     const scoped = query.includes('JOIN persistent_agent_state');
     if (scoped && !query.includes(`s.account_id=${account.accountId} `)) return '';
-    const row = rows.get(id);
     if (query.startsWith('SELECT c.payload_hash') || query.startsWith('SELECT payload_hash')) return row?.hash || '';
     if (query.startsWith('SELECT HEX')) return row?.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '';
     if (query.startsWith('SELECT c.command_id')) return row ? [row.commandId, row.charId, row.action,
@@ -53,17 +60,9 @@ function fixture() {
   // G8L-211: queue/read tell the push broker which Native command to expect and when its wake hint ends.
   const stateSseBroker = { expectWake: (charId, commandId) => wakes.push({ op: 'expect', charId, commandId }),
     clearWake: (charId, commandId) => wakes.push({ op: 'clear', charId, commandId }) };
-  // G8L-211 W2-A: queue registers the command with the result push, which tells the broker to expect the wake hint.
-  const commandResultPush = { register: (charId, commandId) => stateSseBroker.expectWake(charId, commandId), unregister: () => {}, has: () => false,
-    // The one verified read after the write: owner/hash checked, never a fabricated row.
-    readAdmission: async (_viewer, charId, commandId, hash) => {
-      const row = rows.get(commandId);
-      if (!row) return null;
-      if (row.charId !== Number(charId) || row.hash !== hash) throw new HttpError(409, 'idempotency_conflict');
-      return { commandId: row.commandId, charId: row.charId, action: row.action, status: row.status, reasonCode: row.reasonCode || null,
-        expectedRevision: row.expectedRevision, resultingRevision: row.resultingRevision ?? null, confirmedAt: null, receipt: null };
-    },
-    readView: (viewer, charId, commandId) => functions.getOwnershipCommand(viewer, charId, commandId) };
+  // Admission, ownership/hash validation, receipt decoding and terminal cleanup all use the real push module.
+  const commandResultPush = createCommandResultPush({sql, broker: stateSseBroker,
+    conflictError: () => new HttpError(409, 'idempotency_conflict')});
   // G8L-211 P-ASYNC-Q: names the sliced code now uses (mirror revision symbol, W2 view builder).
   const deps = { ...gacha, sql, HttpError, createHash, randomUUID, stateSseBroker, commandResultPush, activeRequestIntent, buildCommandView,
     notifyPersistentAgentCommand: createCommandWakeNotifier(0),
@@ -151,7 +150,11 @@ test('real queue checks admission once; duplicate ids read original receipt even
     f.move('prontera'); const before = f.admissions;
     const retry = await f.queueOwnershipCommand(account, account.characterId, body);
     assert.ok(f.wakes.some(w => w.op === 'clear' && w.commandId === body.commandId), 'the terminal read ends the wake hint');
-    assert.deepEqual(retry.receipt, row.receipt); assert.equal(f.admissions, before); assert.equal(f.inserts, 1);
+    assert.deepEqual(retry.receipt, row.receipt); assert.equal(retry.confirmedAt, Date.parse(row.confirmedAt));
+    assert.equal(f.admissions, before); assert.equal(f.inserts, 1);
+    row.accountId = 2;
+    await assert.rejects(f.queueOwnershipCommand(account, account.characterId, body), /idempotency_conflict/);
+    row.accountId = account.accountId;
     await assert.rejects(f.queueOwnershipCommand(account, account.characterId, { ...body, drawCount: 10 }), /idempotency_conflict/);
     await assert.rejects(f.getOwnershipCommand({ ...account, accountId: 2 }, account.characterId, body.commandId), /command_not_found/);
     await assert.rejects(f.queueOwnershipCommand(account, account.characterId, { ...body, commandId: randomUUID() }), /GACHA_WORLD_TREE_REQUIRED/);

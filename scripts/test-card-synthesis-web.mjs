@@ -9,6 +9,10 @@ import {CardSynthesisController} from '../ops/ro-stack/dashboard/card-synthesis-
 import {SERVICE_KINDS} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import {loadCardSynthesisCatalog} from '../ops/ro-stack/persistent-agent/card-synthesis-read-model.mjs';
 import {cardSynthesisSurface} from '../ops/ro-stack/dashboard/card-synthesis-ui.mjs';
+import {ownershipActionsFrom} from '../ops/ro-stack/command-table.mjs';
+import {AUCTION_ACTIONS} from '../ops/ro-stack/dashboard/auction-contract.mjs';
+import {CHAT_ACTIONS} from '../ops/ro-stack/dashboard/public-chat-contract.mjs';
+import {VOICE_ACTION} from '../ops/ro-stack/dashboard/voice-message-contract.mjs';
 let checks = 0;
 const fixtureOnly = process.argv.includes('--diagnostic-fixture');
 const t = (name, fn) => { if (!fixtureOnly) { fn(); checks++; console.log('PASS', name); } };
@@ -367,12 +371,18 @@ await at('loading window mounts before fresh GET and starts reels only after con
 });
 t('server routes, actions and page wiring exist', () => {
   const server = readFileSync(file('ops/ro-stack/dashboard.mjs'), 'utf8');
-  assert.match(server, /'\/api\/card_synthesis'/); assert.equal((server.match(/'service_card_synthesis',/g) || []).length, 2);
+  assert.match(server, /'\/api\/card_synthesis'/);
+  assert.match(server, /const ownershipActions = new Set\(ownershipActionsFrom\(/);
+  const rollout = server.slice(server.indexOf('const rolloutGatedActions = new Set(['), server.indexOf('// CI-824-TW World Tree generated services'));
+  assert.equal([...ownershipActionsFrom({AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION})].filter(action => action === 'service_card_synthesis').length, 1);
+  assert.equal((rollout.match(/'service_card_synthesis',/g) || []).length, 1);
   assert.match(server, /validateCardSynthesisIntent\(snapshot, body\)/);
   const html = readFileSync(file('ops/ro-stack/dashboard/index.html'), 'utf8');
   assert.match(html, /data-tab="card_synthesis"/); assert.match(html, /id="card_synthesis"/); assert.match(html, /card-synthesis-ui\.mjs/);
   const nav = html.match(/<nav class="tabs">([\s\S]*?)<\/nav>/)[1];
-  assert.doesNotMatch(nav, /card_synthesis/); assert.equal([...nav.matchAll(/data-tab=/g)].length, 9);
+  assert.doesNotMatch(nav, /card_synthesis/);
+  assert.deepEqual([...nav.matchAll(/data-tab="([^"]+)"/g)].map(match => match[1]),
+    ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail', 'system']);
   for (const f of ['card-synthesis-ui.mjs', 'card-synthesis-session.mjs', 'card-synthesis-contract.mjs'])
     assert.doesNotMatch(readFileSync(file('ops/ro-stack/dashboard/' + f), 'utf8'), /Math\.random\s*\(/);
 
