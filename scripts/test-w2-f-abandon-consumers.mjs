@@ -109,6 +109,55 @@ test('I-54 job change clears an ambiguous original intent on verified non-delive
   assert.equal(updates.at(-1)[1].reason, '沒有送達，請再試一次');
   assert.equal(reads.length, 1); session.detach();
 });
+test('I-54 service entry retains an intent when ABANDONED claims the Native action', async () => {
+  const store = storage(), key = 'service-entry-pending-7', reads = [];
+  const intent = {charId: 7, presentation: 'LOCAL', action: 'service_enter', commandId: id, expectedRevision: 9, serviceKind: 'KAFRA'};
+  store.setItem(key, JSON.stringify(intent));
+  const session = new ServiceEntrySession({storage: store, request: async url => {
+    reads.push(url); assert.equal(url, `/api/ro/agents/7/ownership/commands/${id}`);
+    return {command: {...terminal, action: intent.action}};
+  }});
+  try {
+    assert.equal(await session.enter('KAFRA', 7, () => assert.fail('a malformed tombstone must not start a film')), false);
+    assert.deepEqual(JSON.parse(store.getItem(key)), intent);
+    assert.equal(reads.length, 1);
+  } finally {session.detach();}
+});
+test('I-54 job change retains a non-ambiguous intent when ABANDONED claims the Native action', async () => {
+  const store = storage(), key = 'job-change-pending-7', reads = [];
+  const intent = {charId: 7, accountId: 3, action: 'service_job_change', commandId: id, expectedRevision: 9, currentJob: 0, nextJob: 1};
+  store.setItem(key, JSON.stringify(intent));
+  const session = new JobChangeSession({storage: store, results: null, request: async url => {
+    reads.push(url); assert.equal(url, `/api/ro/agents/7/ownership/commands/${id}`);
+    return {command: {...terminal, action: intent.action}};
+  }});
+  try {
+    assert.equal(await session.confirm({charId: 7, accountId: 3}, 1), false);
+    assert.deepEqual(JSON.parse(store.getItem(key)), intent);
+    assert.equal(reads.length, 1);
+  } finally {session.detach();}
+});
+test('I-54 auction retains an intent when ABANDONED claims the Native action', async () => {
+  const store = storage(), key = 'auction-command:3:7', intent = {commandId: id, action: 'service_auction_buy'};
+  const malformed = {...terminal, action: intent.action};
+  store.setItem(key, JSON.stringify(intent));
+  const client = createAuctionClient({storage: store, fetcher: async url => {
+    assert.equal(url, `/api/ro/agents/7/ownership/commands/${id}`);
+    return {ok: true, json: async () => ({command: malformed})};
+  }});
+  client.acceptPush({accountId: 3, charId: 7, mail: [], attachments: [], items: {}});
+  const previous = globalThis.StateDelta.commands;
+  let waits = 0;
+  globalThis.StateDelta.commands = {wait: async (_id, options) => {
+    waits++; assert.equal(options.until(malformed), false); return null;
+  }};
+  try {
+    const result = await client.reconcile();
+    assert.equal(result.state, 'PENDING');
+    assert.deepEqual(JSON.parse(store.getItem(key)), intent);
+    assert.equal(waits, 1);
+  } finally {globalThis.StateDelta.commands = previous; client.detach();}
+});
 test('I-54 hub return closes a non-delivered response without waiting for arrival or leaving a pending ID', async () => {
   const store = storage(), key = hubReturnPendingKey(7), notices = [];
   store.setItem(key, JSON.stringify({charId: 7, requestId: id}));
