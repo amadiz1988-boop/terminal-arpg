@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const root = process.env.AUCTION_ENTRY_TEST_ROOT || fileURLToPath(new URL('../ops/ro-stack',import.meta.url));
 const fallback = process.env.AUCTION_ENTRY_TEST_FALLBACK || root;
@@ -11,8 +11,11 @@ const read = relative => fs.readFileSync(path.join(fs.existsSync(path.join(root,
 const shell = read('dashboard/auction-shell.mjs');
 const bootstrap = read('dashboard/poc/auction-v1/live-bootstrap.mjs');
 const app = read('dashboard/poc/auction-v1/app.js');
-const contractUrl='data:text/javascript;base64,'+Buffer.from(read('dashboard/auction-contract.mjs')).toString('base64');
-const clientSource=read('dashboard/auction-client.mjs').replace("'./auction-contract.mjs'",JSON.stringify(contractUrl));
+// Keep the client under test (including mutation roots), but resolve every dependency to a real module.
+const clientSource=read('dashboard/auction-client.mjs').replace(/from '(\.\/[^']+)'/g,(_match,specifier)=>{
+ const relative=path.join('dashboard',specifier),base=fs.existsSync(path.join(root,relative))?root:fallback;
+ return 'from '+JSON.stringify(pathToFileURL(path.join(base,relative)).href);
+});
 const {createAuctionClient}=await import('data:text/javascript;base64,'+Buffer.from(clientSource).toString('base64'));
 function fixture() {
  const ownership={charId:20,owner:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,agentMode:'PERSISTENT_IDLE',revision:8};
@@ -42,7 +45,8 @@ test('fixture shape unchanged',()=>{assert.equal(fixture().controller.liveStatus
 async function live(raw, pending=null) {
  const client={raw,pending,refresh:async()=>{}};
  const context={createAuctionClient:()=>client,auctionProjection:value=>value,
- localStorage:{getItem:()=>null},fetch:async()=>({ok:false}),location:{assign(){}},window:{},
+ CommandTracking:globalThis.CommandTracking,connectServicePush:()=>({stop(){}}),
+ localStorage:{getItem:()=>null},fetch:async()=>({ok:false}),location:{assign(){}},window:new EventTarget(),
  document:{createElement:()=>({}),body:{append(){}},querySelector(){throw Error('unexpected error branch');}},setTimeout,clearTimeout};
  await vm.runInNewContext('(async()=>{'+bootstrap.replace(/^\uFEFF?import [^\r\n]*\r?\n/gm,'')+'})()',context);
  return context.window.AUCTION_LIVE;
@@ -77,7 +81,7 @@ for(const [name,change,expected,postCount] of [
  let posts=0;const storage=new Map();
  const client=createAuctionClient({storage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
  uuid:()=> '11111111-1111-4111-8111-111111111111',fetcher:async(_url,options)=>{
-   if(options.method==='POST'){posts++;return {ok:false,status:422,json:async()=>({code:'NATIVE_TEST_REJECT'})};}
+   if(options.method==='POST'){posts++;return {ok:false,status:422,json:async()=>({code:'NATIVE_TEST_REJECT',admission:'refused'})};}
    return {ok:true,json:async()=>snapshot};
  }});
  await client.refresh();await assert.rejects(client.command('service_auction_buy',{listingId:1,listingVersion:1,expectedTotal:100}),expected);
