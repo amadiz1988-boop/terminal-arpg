@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 import * as rescue from '../ops/ro-stack/dashboard/admin/server-ops-rescue-api.mjs';
 import * as sort from '../ops/ro-stack/dashboard/admin/server-ops-sort.mjs';
+import * as display from '../ops/ro-stack/dashboard/admin/server-ops-display.mjs';
 const flush = async () => {for (let i = 0; i < 10; i++) await new Promise(setImmediate);};
 const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 const response = (body, status = 200) => ({ok: status < 400, status, text: async () => JSON.stringify(body)});
@@ -39,7 +40,7 @@ test('Admin manual result continuation reads the exact original ID once, without
   const calls = []; let ids = 0;
   const api = rescue.createRescueApi({requestId: () => {ids++; return rid;}, fetchImpl: async (path, options) => {
     calls.push({path, options});
-    return response(options.method === 'POST' ? {ok: true, state: 'QUEUED', requestId: rid} : {ok: true, state: calls.length === 2 ? 'PENDING' : 'CONFIRMED'});
+    return response(options.method === 'POST' ? {ok: true, state: 'QUEUED', charId: 7, requestId: rid} : {ok: true, charId: 7, requestId: rid, state: calls.length === 2 ? 'PENDING' : 'CONFIRMED'});
   }});
   const first = await api.run('stopAfk', 7, {state: {revision: 4}});
   assert.equal(first.phase, 'pending'); assert.equal(calls.length, 2);
@@ -74,7 +75,7 @@ function page({api = {}, fetch = async () => response({}), characters = [{charId
   const source = full.replace(/^import [\s\S]*? from '[^']+';\r?\n/gm, '').split('/* ---------- boot ---------- */')[0];
   const navigation = full.split('\n').find(line => line.startsWith("window.addEventListener('hashchange'"));
   assert.ok(navigation, 'exercise the actual hash navigation handler');
-  const context = {console, ...http, ...sort, ...rescue, AbortController, Event, setTimeout, clearTimeout, document, window,
+  const context = {console, ...http, ...sort, ...display, ...rescue, AbortController, Event, setTimeout, clearTimeout, document, window,
     location: {hash: '#characters'}, createRescueApi: () => api, fetch};
   const result = vm.runInNewContext(source + '\nrender = () => {}; renderTop = () => {};\n' + navigation + '\n({state, wireViewHandlers, runRescue, runLifecycle, runAdminFarm, loadCharacters, refresh, refreshCharacters, checkRescue, openSupportDebug, confirmRescue, navigate(tab) {location.hash = "#" + tab; window.dispatchEvent(new Event("hashchange"));}})', context);
   result.state.characters = characters;
@@ -214,6 +215,33 @@ for (const action of ['rescue', 'farm']) test(`Admin ${action} cannot adopt a re
   pending.resolve(action === 'rescue' ? {phase: 'confirmed', requestId: rid} : response({ok: true})); await work;
   assert.notEqual(h.state.charActions[7].status, 'confirmed'); assert.equal(h.state.events.length, 0);
   assert.equal(calls.length, action === 'farm' ? 1 : 0);
+});
+
+for (const failure of ['offline', 'server-error']) test(`Admin E3 lifecycle ${failure} keeps exact unknown text and its lock through status GET`, async () => {
+  const calls = [], h = page({fetch: async (path, options) => {
+    calls.push({path, options});
+    if (options.method === 'POST') {if (failure === 'offline') throw Error('offline'); return response({}, 503);}
+    return response({lifecycleState: 'RUNNING', connectivity: []});
+  }});
+  await h.runLifecycle('restart');
+  assert.equal(h.state.events.at(-1).message, '結果未定，請看伺服器狀態');
+  await h.refresh(true);
+  assert.equal(h.state.status.lifecycleState, 'RUNNING');
+  assert.equal(h.state.lifecyclePending, 'restart', 'current status does not prove the original action succeeded');
+  await h.runLifecycle('start');
+  assert.equal(calls.filter(call => call.options.method === 'POST').length, 1);
+});
+
+for (const failure of ['offline', 'server-error']) test(`Admin E3 support ${failure} cannot be reissued by reopening the modal`, async () => {
+  const calls = [], h = page({fetch: async (path, options) => {
+    calls.push({path, options}); if (failure === 'offline') throw Error('offline'); return response({}, 503);
+  }});
+  h.openSupportDebug(7);
+  await h.nodes.get('modal').querySelector('.box').querySelector('[data-confirm]').click();
+  assert.equal(h.state.events.at(-1).message, '結果未定，請看伺服器狀態');
+  h.openSupportDebug(7);
+  await h.nodes.get('modal').querySelector('.box').querySelector('[data-confirm]').click();
+  assert.equal(calls.length, 1); assert.equal(h.window.location.href, undefined);
 });
 
 function metaButton(h) {
