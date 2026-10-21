@@ -167,6 +167,21 @@ test('F3 same-generation authoritative manual check settles known unchanged reje
   assert.equal(partial.controller.inventoryBlocked, false); assert.equal(partial.controller.snapshot.holdings[0].amount, 5, 'no refund');
 });
 
+test('F3 submit cannot reuse a valid old snapshot after invalid fresh authority', async () => {
+  for (const answer of [
+    {...snapshot(), consistent: false}, {...snapshot(), expiresInMs: 0}, snapshot({gen: 99}),
+    {...snapshot({accountId: 4}), consistent: false}, {...snapshot({charId: 10}), consistent: false}
+  ]) {
+    const h = harness(), c = h.controller;
+    assert.equal(c.select('NORMAL', [{inventoryIndex: 0, itemId: card, quantity: 5}], c.snapshot.services[0]), true);
+    h.setAnswer(answer); await c.submit();
+    assert.equal(h.requests.filter(r => r.options?.method === 'POST').length, 0, 'invalid fresh authority cannot authorize a POST');
+    assert.equal(c.state, 'REJECTED');
+    assert.equal(c.detail, 'CARD_SYNTHESIS_SELECTION_STALE');
+    assert.equal(c.pending, null);
+  }
+});
+
 test('F4 real rejected-result controller to surface uses shared safe Chinese messages', async () => dom(async () => {
   const h = harness(), c = h.controller, scene = cardSynthesisSurface(c);
   c.update = (s,snapshot,d) => scene.render(s,snapshot,d);
@@ -178,7 +193,7 @@ test('F4 real rejected-result controller to surface uses shared safe Chinese mes
       h.setReason(reason); await h.reject();
       const text = scene.querySelector('.card-synthesis-notice').textContent;
       const local = {CARD_SYNTHESIS_SELECTION_STALE: '資料已更新，請重新選擇', CARD_SYNTHESIS_IDENTITY_UNAVAILABLE: '道具資料不足，暫不可合成', CARD_SYNTHESIS_INPUT_INELIGIBLE: '此卡不可作為材料'};
-      assert.ok(text.includes(local[reason] ?? serviceEntryMessage(reason)), `${reason} must use specific shared consumer text`);
+      assert.ok(text.includes(Object.hasOwn(local, reason) ? local[reason] : serviceEntryMessage(reason)), `${reason} must use specific shared consumer text`);
       assert.doesNotMatch(text, /[A-Za-z_]/, 'no raw English reason reaches player');
     }
   } finally {scene.dispose();}
