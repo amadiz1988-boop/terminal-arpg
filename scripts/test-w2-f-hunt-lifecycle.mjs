@@ -14,7 +14,11 @@ const deferred = () => {let resolve, reject; const promise = new Promise((a, b) 
 const payload = () => ({config: defaultCanonicalConfig(0), execution: {editable: true,
   capabilities: {'supply.weightTriggerPercent': 'SUPPORTED'}}});
 function element() {
-  return {dataset: {}, isConnected: true, innerHTML: '', addEventListener() {}, removeEventListener() {}, remove() {},
+  const events = new EventTarget(), listeners = [];
+  return {dataset: {}, isConnected: true, innerHTML: '', listeners, removeCalls: 0,
+    addEventListener(type, callback, options) {listeners.push({type, callback, options}); events.addEventListener(type, callback, options);},
+    removeEventListener(type, callback, options) {events.removeEventListener(type, callback, options);},
+    remove() {this.removeCalls++; this.isConnected = false;},
     querySelectorAll: () => [], querySelector: () => null};
 }
 function fixture(adapter) {
@@ -25,7 +29,7 @@ function fixture(adapter) {
     document: {createElement: element, body: {append: node => children.push(node)}}, root, adapter, scope: {
       signal: controller.signal, isCurrent: () => !controller.signal.aborted}, getContext: () => ({characterId: 1})});
   vm.runInContext(source.replace(/^import[\s\S]*?from '[^']+';\r?\n/gm, '')
-    .replace('return { load };', 'return { load, save };'), c);
+    .replace('return { load', 'return { save, load'), c);
   const instance = vm.runInContext('create(root, getContext, adapter, scope)', c);
   return {c, root, children, controller, instance};
 }
@@ -62,6 +66,14 @@ test('hunt unknown save is not called unsaved and cannot be repeated', async () 
   await f.instance.load(); await f.instance.save();
   assert.match(f.root.innerHTML, /結果未定|結果確認中/); assert.doesNotMatch(f.root.innerHTML, /設定未儲存/);
   await f.instance.save(); assert.equal(writes, 1, 'unknown mutation must not be repeated');
+});
+test('hunt dispose releases root and sheet listeners and removes its host exactly once', async () => {
+  const f = fixture({getConfig: async () => payload()}); await f.instance.load();
+  f.instance.dispose(); f.instance.dispose();
+  const active = node => node.listeners.filter(listener => !listener.options?.signal?.aborted);
+  assert.equal(active(f.root).length, 0, 'disposed root must not retain interaction handlers');
+  assert.equal(active(f.children[0]).length, 0, 'disposed sheet must not retain interaction handlers');
+  assert.equal(f.children[0].removeCalls, 1, 'host cleanup must run once');
 });
 test('hunt conflict read and late save cannot touch another account', async () => {
   const write = deferred(); let reads = 0;

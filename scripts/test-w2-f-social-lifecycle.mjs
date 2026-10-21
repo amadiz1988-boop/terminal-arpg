@@ -55,19 +55,19 @@ test('late voice block-list read cannot render after its panel closes', async ()
 });
 
 function voiceFeedFixture() {
-  const listeners = {}, reads = [], paints = [];
+  const listeners = {}, documentListeners = {}, observers = [], reads = [], paints = [];
   const nodes = {'#game': element(), '#chatStatus': element(), '#chatFeed': {...element(), before() {}}, '#voiceRecord': element()};
   const c = vm.createContext({requestResponseJson: http.requestResponseJson, AbortController, setTimeout, clearTimeout,
     encodeURIComponent, queueMicrotask, Option: class {constructor(text, value) {this.textContent = text; this.value = value;}},
     window: {addEventListener: (type, fn) => {listeners[type] = fn;}},
-    MutationObserver: class {observe() {}},
-    document: {readyState: 'loading', hidden: false, addEventListener() {}, querySelector: key => nodes[key] ?? null, createElement: () => {
+    MutationObserver: class {constructor(callback) {this.callback = callback;} observe(node) {observers.push({node, callback: this.callback});}},
+    document: {readyState: 'loading', hidden: false, addEventListener: (type, callback) => {documentListeners[type] = callback;}, querySelector: key => nodes[key] ?? null, createElement: () => {
       const node = element(); node.isConnected = true; node.contains = child => node.children.includes(child); return node;
     }},
     stateFetch: () => new Promise((resolve, reject) => {reads.push({resolve, reject});})});
   vm.runInContext(read('voice-message-ui.mjs').replace(/^import .*;\r?\n/gm, '') +
     ';render = (events, reset) => paints.push({events, reset});', Object.assign(c, {paints}));
-  return {c, listeners, reads, paints, nodes, run: text => vm.runInContext(text, c)};
+  return {c, listeners, documentListeners, observers, reads, paints, nodes, run: text => vm.runInContext(text, c)};
 }
 test('Native voice push cannot be overwritten by an older feed read', async () => {
   const f = voiceFeedFixture(); f.run('start()'); await flush();
@@ -93,6 +93,20 @@ test('voice report is single-flight and unknown delivery cannot be submitted aga
   assert.equal(f.reads.length, 1); assert.match(f.nodes['#chatStatus'].textContent, /結果未定/);
 });
 
+test('voice upload notification waits for Native push without reading the feed again', async () => {
+  const f = voiceFeedFixture(); f.run('start()'); await flush();
+  f.reads[0].resolve({ok: true, json: async () => ({cursor: 1, events: []})}); await flush();
+  const record = f.nodes['#voiceRecord']; record.dataset.lastVoiceId = 'new-upload';
+  f.observers.find(observer => observer.node === record).callback(); await flush();
+  try {assert.equal(f.reads.length, 1, 'upload completion must not trigger a result read');}
+  finally {for (const read of f.reads.slice(1)) read.resolve({ok: true, json: async () => ({events: []})}); await flush();}
+});
+test('visibility resume does not initiate a voice feed read', async () => {
+  const f = voiceFeedFixture(); f.c.document.hidden = true; f.run('start()'); await flush();
+  f.c.document.hidden = false; f.documentListeners.visibilitychange?.(); await flush();
+  try {assert.equal(f.reads.length, 0, 'visibility is not a new authenticated entry');}
+  finally {for (const read of f.reads) read.resolve({ok: true, json: async () => ({events: []})}); await flush();}
+});
 test('observability upload is headers-only and aborts a stalled transport', async t => {
   t.mock.timers.enable({apis: ['setTimeout']}); const listeners = {}, calls = [];
   const source = read('player-web-observability.js').replace(/import\('[^']*http-read\.mjs[^']*'\)/g, 'Promise.resolve(http)');
