@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 const app = readFileSync(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8');
 const tracking = readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8');
+const commandPost = readFileSync(new URL('../ops/ro-stack/dashboard/command-post.mjs', import.meta.url), 'utf8');
 const deferred = () => {let resolve; const promise = new Promise(r => {resolve = r;}); return {promise, resolve};};
 const flush = async () => {for (let i = 0; i < 40; i++) await Promise.resolve();};
 const sections = {
@@ -14,14 +15,15 @@ const sections = {
   api: ['const api = async', '\nconst characterBaseStatKeys'],
 };
 function fixture(kind, {module, transport} = {}) {
-  const timers = new Map(); let next = 0, calls = 0, imports = 0, signal, replay, token = 'original';
+  const timers = new Map(), requests = []; let next = 0, calls = 0, imports = 0, signal, replay, token = 'original';
   const writer = {token: () => token, isCurrent: () => true};
   const context = vm.createContext({AbortController, Headers, URL, crypto: {randomUUID: () => 'id'},
     performance: {now: () => 0}, location: {href: 'https://fixture.invalid/'},
     setTimeout: (callback, delay) => {timers.set(++next, {callback, delay}); return next;},
     clearTimeout: id => timers.delete(id),
-    loadTransport: () => {imports++; return module ?? Promise.resolve(http);},
-    fetch: (_url, options) => {calls++; signal = options.signal; return transport?.() ?? Promise.resolve({ok: true, status: 200,
+    requestResponseJson: http.requestResponseJson,
+    loadTransport: () => {imports++; return module ?? Promise.resolve(kind === 'command' || kind === 'replay-abandon' ? context.commandTransport : http);},
+    fetch: (_url, options) => {calls++; requests.push(options); signal = options.signal; return transport?.(options, calls) ?? Promise.resolve({ok: true, status: 200,
       headers: new Headers({'content-type': 'application/json'}), json: async () => ({command: {commandId: 'id'}}), text: async () => '{}'});},
     authenticated: true, stateWriter: writer, connectionLock: null, inventoryLoading: false,
     stateStreamSession: {isTaken: () => false, generation: () => 1, connect: () => ({token})},
@@ -31,6 +33,9 @@ function fixture(kind, {module, transport} = {}) {
   });
   context.window = context;
   vm.runInContext(tracking, context);
+  context.stateFetch = context.fetch;
+  vm.runInContext(commandPost.replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '') +
+    '\nglobalThis.commandTransport = {requestCommandResponseJson, abandonCommand};', context);
   const [start, end] = sections[kind === 'command' ? 'api' : kind.startsWith('replay-') ? 'replay' : kind];
   const at = app.indexOf(start), until = app.indexOf(end, at);
   assert.ok(at >= 0 && until > at, start);
@@ -42,9 +47,9 @@ function fixture(kind, {module, transport} = {}) {
     }
     if (kind === 'telemetry') return vm.runInContext("sendClassicTelemetry('/api/telemetry', {method: 'POST'})", context);
     if (kind === 'presence') return vm.runInContext('reportWebPresence()', context);
-    return vm.runInContext(kind === 'command' ? "api('/api/social', {method: 'POST', command: true, body: '{}'})" : "api('/api/session')", context);
+    return vm.runInContext(kind === 'command' ? "api('/api/social', {method: 'POST', command: true, body: '{}', setTimer: setTimeout, clearTimer: clearTimeout, random: () => 0})" : "api('/api/session')", context);
   };
-  return {context, timers, invoke, get calls() {return calls;}, get imports() {return imports;}, get signal() {return signal;},
+  return {context, timers, requests, invoke, get calls() {return calls;}, get imports() {return imports;}, get signal() {return signal;},
     replaceOwner() {token = 'replacement';}, cancel() {context.CommandTracking.cancelAll();},
     deadline() {const first = timers.values().next().value; assert.ok(first); assert.ok(first.delay > 0 && first.delay <= 12000); first.callback();},
   };
@@ -99,6 +104,23 @@ for (const kind of ['api', 'replay-read']) for (const stage of ['headers', 'body
     await work; await flush(); assert.equal(f.timers.size, 0);
   });
 }
+
+test('classic command first-attempt deadline preserves the same-ID bounded resend chain', async () => {
+  const f = fixture('command', {transport: (_options, count) => count === 1 ? new Promise(() => {}) :
+    Promise.resolve({ok: true, status: 202, headers: new Headers({'content-type': 'application/json'}), text: async () => '{"command":{"commandId":"id"}}'})});
+  let settled = false;
+  const work = f.invoke().then(value => {settled = true; return value;});
+  assert.equal(f.timers.size, 1, 'first attempt starts before import');
+  const original = [...f.timers.values()][0];
+  await flush(); assert.equal(f.calls, 1); assert.ok([...f.timers.values()].includes(original));
+  original.callback(); await flush();
+  assert.equal(settled, false, 'first acceptance loss must not cancel the whole resend chain');
+  assert.equal(f.requests[0].signal.aborted, true);
+  const backoff = [...f.timers.values()][0]; assert.equal(backoff.delay, 250); backoff.callback();
+  await work;
+  assert.equal(f.calls, 2); assert.equal(f.requests[0].body, f.requests[1].body);
+  assert.equal(f.requests[1].headers.get('x-command-resend'), '1'); assert.equal(f.timers.size, 0);
+});
 
 test('classic telemetry remains headers-only after module loading', async () => {
   let bodies = 0;
