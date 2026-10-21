@@ -14,7 +14,7 @@ const deferred = () => {let resolve, reject; const promise = new Promise((a, b) 
 function mapFixture(fetch) {
   const c = vm.createContext({http, fetch, AbortController, setTimeout, clearTimeout, encodeURIComponent,
     globalThis: {roWorldTreeMinimap: null}, ensureOriginalMinimapManager: () => null,
-    mapFieldName: '', mapField: null, mapFieldError: '', minimapTerrain: null, minimapTerrainKey: '',
+    mapFieldRequestId: 0, mapFieldName: '', mapField: null, mapFieldError: '', minimapTerrain: null, minimapTerrainKey: '',
     minimapLive: {map: 'B'}, minimapFrame: 1, parseFld2: bytes => bytes[0]});
   const asset = app.includes('async function readClassicAsset(') ? section('async function readClassicAsset(', '\nasync function loadItemIconManifest') : '';
   vm.runInContext(asset + section('async function ensureMap(', '\nfunction sampleMinimapTrack') + ';globalThis.ensureMap = ensureMap;', c);
@@ -64,9 +64,27 @@ test('classic image deadline settles once and removes handlers', async t => {
   assert.equal(images[0].onload, null); assert.equal(images[0].onerror, null); late(); await rejected;
 });
 
+test('late initial entry cannot replace a newer entry screen', async () => {
+  const reads = [], paints = [];
+  const c = vm.createContext({AbortController, setTimeout, clearTimeout,
+    stateStreamSession: {generation: () => 1, isTaken: () => false},
+    LOGIN_REQUEST_TIMEOUT_MS: 8000, authenticated: true,
+    api: () => {const item = deferred(); reads.push(item); return item.promise;},
+    readLoginHealth: async () => ({ok: true}), paintLoginServerStatus: value => paints.push(value),
+    applyObservationPolicy() {}, applyWebExperienceTelemetry() {}, syncSupportDebugBanner() {}, oauthReturnNotice: () => '',
+    disconnectedReturn: false, syncDiscordUi() {}, syncGoogleUi() {}, accountCredentials: {}, characterAutonomyEligible: false,
+    characterReleaseUsed: false, sessionResume: false, $: () => null, showLoginPage: (_resume, message) => paints.push(message)});
+  const lifecycle = app.includes('let classicAuthEpoch') ? section('let classicAuthEpoch', '\nconst api = async') : '';
+  vm.runInContext(lifecycle + section('async function enter(latencyTrace', '\nconst persistentLifeState'), c);
+  const first = vm.runInContext('enter()', c); await flush(); const second = vm.runInContext('enter()', c); await flush();
+  reads[1].resolve({account: null}); await second; const after = JSON.stringify(paints);
+  reads[0].resolve({account: null}); await first;
+  assert.equal(JSON.stringify(paints), after, 'old entry must not repaint login health or auth state');
+});
+
 test('presence has a finite headers-only lifecycle even when abort is ignored', async t => {
   t.mock.timers.enable({apis: ['setTimeout']}); let signal, settled = false;
-  const source = section('function reportWebPresence(', '\n// G8L-211: no web-activity heartbeat');
+  const source = section('async function reportWebPresence(', '\n// G8L-211: no web-activity heartbeat');
   const c = vm.createContext({http, setTimeout, clearTimeout, AbortController,
     authenticated: true, stateStreamSession: {isTaken: () => false, connect: () => ({token: 't'})},
     currentWebInterest: () => 'IDLE_PAGE', currentWebViewMode: () => 'low', webViewerId: 'v',
