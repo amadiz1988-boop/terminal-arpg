@@ -115,10 +115,10 @@ const commit = (c) => {
     const stack = world.inventory.find(r => r.itemId === itemId && r.equipMask === 0);
     if (stack) stack.amount += 1; else world.inventory.push({inventoryIndex: Math.max(...world.inventory.map(r => r.inventoryIndex)) + 1, itemId, amount: 1, equipMask: 0});
   }
-  const before = world.zeny; world.zeny -= pool.zenyCost * batch; const genBefore = world.generation; world.generation += 1; world.revision += 1;
+  const before = world.zeny; const genBefore = world.generation; world.generation += 1; world.revision += 1;
   c.receipt = {commandId: p.commandId, npcName: p.npcName, targetMap: p.targetMap, operation: 'CARD_SYNTHESIS', pool: p.pool,
     batchCount: batch, inputCount: pool.inputCount * batch, inputs: p.inputs, selection: 'EQUAL_CHANCE', poolSize: pool.poolSize,
-    upgrade: pool.upgrade, results, zenyCost: pool.zenyCost * batch, zenyBefore: before, zenyAfter: world.zeny, inventoryGenerationBefore: genBefore,
+    upgrade: pool.upgrade, results, zenyBefore: before, zenyAfter: world.zeny, inventoryGenerationBefore: genBefore,
     inventoryGenerationAfter: world.generation, resultingRevision: world.revision, status: 'CONFIRMED'};
   c.status = 'CONFIRMED'; c.resultingRevision = world.revision;
 };
@@ -130,7 +130,7 @@ ${styles}
 <style>body{margin:0;padding:12px}#game{max-width:900px;margin:auto}.fixture-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;padding:6px 10px;border:1px solid rgb(255 255 255/55%);border-radius:12px;background:rgb(255 255 255/35%);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font:600 13px 'Microsoft JhengHei',sans-serif;color:#1c2a3a}.fixture-bar button{min-height:32px;padding:0 12px;border:1px solid rgb(255 255 255/70%);border-radius:16px;background:rgb(255 255 255/55%);font:inherit;color:inherit;cursor:pointer}.fixture-bar button[aria-pressed=true]{background:linear-gradient(#6f9ad6,#3f69a8);color:#fff}.fixture-qa{display:none}body.qa .fixture-qa{display:contents}#metrics{margin-left:auto;font-weight:400}</style>
 <div id="game"><div class="fixture-bar"><span>預覽（模擬交易）</span>
 <button data-mode="SUCCESS">一般機率</button><button data-mode="UPGRADE">必定升階</button>
-<span class="fixture-qa"><button data-mode="ART">新卡圖驗證</button><button id="art-delay">圖片延遲</button><button id="art-fail">圖片失敗</button><button data-mode="REJECT">REJECT INVENTORY_FULL</button><button data-mode="REJECT_ZENY">REJECT ZENY_INSUFFICIENT</button><button data-mode="POOR">LOW ZENY</button><button data-mode="UNKNOWN">RESULT_UNKNOWN</button><button id="hold">暫停確認</button><button id="release">允許確認</button><button id="switch-character">切換測試角色</button></span>
+<span class="fixture-qa"><button data-mode="ART">新卡圖驗證</button><button id="art-delay">圖片延遲</button><button id="art-fail">圖片失敗</button><button data-mode="REJECT">REJECT INVENTORY_FULL</button><button data-mode="POOR">LOW ZENY</button><button data-mode="UNKNOWN">RESULT_UNKNOWN</button><button id="hold">暫停確認</button><button id="release">允許確認</button><button id="switch-character">切換測試角色</button></span>
 <output id="metrics">送出 0 次</output></div>
 <section id="card_synthesis" class="panel active"><div id="host" class="service-entry-host" data-service-kind="CARD_SYNTHESIS"></div></section>
 <script>window.__names=${JSON.stringify(names)};window.__assets=${JSON.stringify(assets)};window.roAssetResolver={resolveItemAsset:r=>({...window.__assets[r.itemId],name:window.__assets[r.itemId]?.name||window.__names[r.itemId]||('物品 #'+r.itemId)})};</script>
@@ -236,7 +236,7 @@ const server = createServer(async (req, res) => { try {
   if (path === '/real-index') { res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'}); res.end(await readFile(resolve(root, 'index.html'))); return; }
   if (path.startsWith('/fixture/') && req.method === 'POST') {
     const flag = path.split('/').pop();
-    if (['SUCCESS', 'UPGRADE', 'REJECT', 'REJECT_ZENY', 'POOR', 'UNKNOWN'].includes(flag)) { mode = flag; reset(); }
+    if (['SUCCESS', 'UPGRADE', 'REJECT', 'POOR', 'UNKNOWN'].includes(flag)) { mode = flag; reset(); }
     if (flag === 'ART' && Object.keys(fixedArtResults).length === 3) { mode = flag; reset(); }
     if (flag === 'art-delay') { artDelayMs = artDelayMs ? 0 : 5000; failArt = false; }
     if (flag === 'art-fail') { failArt = !failArt; artDelayMs = 0; }
@@ -257,9 +257,8 @@ const server = createServer(async (req, res) => { try {
   if (/^\/api\/ro\/agents\/(7|8)\/ownership\/commands\//.test(path)) {
     const c = commands.get(path.split('/').pop()); if (!c) { json(res, 404, {error: 'command_not_found'}); return; }
     if (!hold && ++c.polls >= 3 && c.status === 'ACCEPTED') {
-      if (mode === 'SUCCESS' || mode === 'UPGRADE' || mode === 'ART') commit(c);
+      if (mode === 'SUCCESS' || mode === 'UPGRADE' || mode === 'ART' || mode === 'POOR') commit(c);
       else if (mode === 'REJECT') { c.status = 'REJECTED'; c.reasonCode = 'INVENTORY_FULL'; }
-      else if (mode === 'REJECT_ZENY') { c.status = 'REJECTED'; c.reasonCode = 'ZENY_INSUFFICIENT'; }
       else c.reasonCode = 'CARD_SYNTHESIS_RESULT_UNKNOWN';
     }
     const {intent, polls, ...view} = c; json(res, 200, {command: view}); return;

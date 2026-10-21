@@ -1,5 +1,5 @@
 // CI-824-TW card synthesis Web contract. Native (service_card_synthesis) owns pool
-// membership, Zeny cost, every legality check, the tier upgrade roll and the
+// membership, every legality check, the tier upgrade roll and the
 // equal-chance draw. This module only filters what the player may submit and
 // verifies Native receipts/readback.
 import {uuid, version} from './refine-contract.mjs';
@@ -36,7 +36,7 @@ export function parsePools(doc) {
   const poolOf = new Map(), pools = {};
   for (const name of POOL_ORDER) {
     const p = doc.pools[name];
-    if (!p || !int(p.inputCount, 1) || !int(p.zenyCost) || !Array.isArray(p.cards) || !p.cards.length) return null;
+    if (!p || !int(p.inputCount, 1) || !Array.isArray(p.cards) || !p.cards.length) return null;
     let upgrade = null;
     if (p.upgrade !== undefined) {
       const u = p.upgrade;
@@ -48,7 +48,7 @@ export function parsePools(doc) {
       poolOf.set(id, name);
     }
     pools[name] = Object.freeze({name, label: POOL_LABELS[name], tier: POOL_TIERS[name], tierLabel: TIER_LABELS[POOL_TIERS[name]],
-      batch: name === BATCH_POOL, inputCount: p.inputCount, zenyCost: p.zenyCost,
+      batch: name === BATCH_POOL, inputCount: p.inputCount,
       poolSize: p.cards.length, cards: Object.freeze([...p.cards]), upgrade});
   }
   return Object.freeze({pools: Object.freeze(pools), poolOf});
@@ -79,25 +79,24 @@ export function cardSynthesisSnapshot({charId, accountId, state, live, model, ca
 }
 
 // UI convenience only: complete Tier 1 groups from visible, unprotected holdings.
-// The remainder stays in the bag; Native re-validates every line, the cost and capacity.
+// The remainder stays in the bag; Native re-validates every line and capacity.
 export function tier1BulkSelection(snapshot) {
   const pool = snapshot?.pools?.find(p => p.name === BATCH_POOL);
-  if (!snapshot?.consistent || !pool) return {lines: [], groups: 0, cards: 0, remainder: 0, zenyCost: 0, eligible: 0, reason: 'CARD_SYNTHESIS_SELECTION_STALE'};
+  if (!snapshot?.consistent || !pool) return {lines: [], groups: 0, cards: 0, remainder: 0, eligible: 0, reason: 'CARD_SYNTHESIS_SELECTION_STALE'};
   const rows = snapshot.holdings.filter(h => h.pool === BATCH_POOL && h.synthesisEligible && !h.protected).sort((a, b) => a.inventoryIndex - b.inventoryIndex);
   const eligible = rows.reduce((n, h) => n + h.amount, 0);
   const bounded = rows.slice(0, MAX_LINES);
   const boundedCards = bounded.reduce((n, h) => n + h.amount, 0);
-  const affordable = pool.zenyCost > 0 ? Math.floor(snapshot.zeny / pool.zenyCost) : MAX_BATCH_GROUPS;
-  const groups = Math.min(Math.floor(boundedCards / pool.inputCount), MAX_BATCH_GROUPS, affordable);
+  const groups = Math.min(Math.floor(boundedCards / pool.inputCount), MAX_BATCH_GROUPS);
   let need = groups * pool.inputCount; const lines = [];
   for (const h of bounded) {
     if (!need) break;
     const quantity = Math.min(need, h.amount); need -= quantity;
     lines.push({inventoryIndex: h.inventoryIndex, itemId: h.itemId, quantity});
   }
-  const reason = eligible < pool.inputCount ? 'CARD_SYNTHESIS_INPUT_COUNT_INVALID' : !affordable ? 'ZENY_INSUFFICIENT' : null;
+  const reason = eligible < pool.inputCount ? 'CARD_SYNTHESIS_INPUT_COUNT_INVALID' : null;
   return {lines, groups, cards: groups * pool.inputCount, remainder: eligible - groups * pool.inputCount,
-    zenyCost: groups * pool.zenyCost, eligible, reason};
+    eligible, reason};
 }
 
 export function cardSynthesisPayload(snapshot, poolName, lines, service, commandId, batchCount = 1) {
@@ -114,7 +113,6 @@ export function cardSynthesisPayload(snapshot, poolName, lines, service, command
     return {inventoryIndex: h.inventoryIndex, itemId: h.itemId, quantity: line.quantity};
   });
   if (total !== pool.inputCount * batchCount) throw Error('CARD_SYNTHESIS_INPUT_COUNT_INVALID');
-  if (snapshot.zeny < pool.zenyCost * batchCount) throw Error('ZENY_INSUFFICIENT');
   return {action: CARD_SYNTHESIS_ACTION, commandId, expectedRevision: snapshot.revision,
     npcName: service.npcName, targetMap: service.targetMap, pool: poolName, batchCount,
     inventoryGeneration: snapshot.inventoryGeneration, inputs};
@@ -138,7 +136,7 @@ export function parseCardSynthesisReceipt(v) {
       new Set(v.inputs.map(l => l?.inventoryIndex)).size !== v.inputs.length ||
       !['batchCount', 'inputCount', 'poolSize', 'inventoryGenerationBefore', 'inventoryGenerationAfter', 'resultingRevision'].every(k => int(v[k], 1)) ||
       v.batchCount > MAX_BATCH || !Array.isArray(v.results) || v.results.length !== v.batchCount ||
-      !['zenyCost', 'zenyBefore', 'zenyAfter'].every(k => int(v[k])) || v.zenyAfter !== v.zenyBefore - v.zenyCost ||
+      !['zenyBefore', 'zenyAfter'].every(k => int(v[k])) || v.zenyAfter !== v.zenyBefore ||
       v.inputs.some(l => !int(l?.inventoryIndex) || !int(l.itemId, 1) || !int(l.quantity, 1)) ||
       v.inputs.reduce((n, l) => n + l.quantity, 0) !== v.inputCount) return null;
   const up = v.upgrade;
@@ -159,7 +157,7 @@ export function receiptMatches(receipt, pending) {
 export const receiptResults = receipt => receipt?.results?.map(r => r.itemId) ?? [];
 export function cardSynthesisReadbackReady(snapshot, receipt, pending) {
   const pool = snapshot?.pools?.find(p => p.name === receipt?.pool);
-  if (!pool || receipt.inputCount !== pool.inputCount * receipt.batchCount || receipt.zenyCost !== pool.zenyCost * receipt.batchCount ||
+  if (!pool || receipt.inputCount !== pool.inputCount * receipt.batchCount ||
       receipt.poolSize !== pool.poolSize || (pool.upgrade
         ? receipt.upgrade?.targetPool !== pool.upgrade.targetPool || receipt.upgrade?.chanceBasisPoints !== pool.upgrade.chanceBasisPoints
         : receipt.upgrade !== null)) return false;

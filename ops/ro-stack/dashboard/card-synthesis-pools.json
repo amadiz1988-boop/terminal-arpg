@@ -5,7 +5,6 @@
  "pools": {
   "NORMAL": {
    "inputCount": 5,
-   "zenyCost": 10000,
    "upgrade": {
     "targetPool": "BOSS",
     "chanceBasisPoints": 1000
@@ -607,7 +606,6 @@
   },
   "BOSS": {
    "inputCount": 3,
-   "zenyCost": 100000,
    "upgrade": {
     "targetPool": "MVP",
     "chanceBasisPoints": 500
@@ -677,7 +675,6 @@
   },
   "MVP": {
    "inputCount": 3,
-   "zenyCost": 500000,
    "cards": [
     4121,
     4123,
