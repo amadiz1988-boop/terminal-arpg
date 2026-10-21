@@ -70,11 +70,13 @@ class Node {
 function page({api = {}, fetch = async () => response({}), characters = [{charId: 7, name: 'A'}, {charId: 8, name: 'B'}]} = {}) {
   const nodes = new Map(), window = new EventTarget(); window.location = {};
   const document = {getElementById(key) {if (!nodes.has(key)) nodes.set(key, new Node()); return nodes.get(key);}, querySelectorAll: () => []};
-  const source = readFileSync(new URL('../ops/ro-stack/dashboard/admin/server-ops.js', import.meta.url), 'utf8')
-    .replace(/^import [\s\S]*? from '[^']+';\r?\n/gm, '').split('/* ---------- boot ---------- */')[0];
-  const context = {console, ...http, ...sort, ...rescue, AbortController, setTimeout, clearTimeout, document, window,
+  const full = readFileSync(new URL('../ops/ro-stack/dashboard/admin/server-ops.js', import.meta.url), 'utf8');
+  const source = full.replace(/^import [\s\S]*? from '[^']+';\r?\n/gm, '').split('/* ---------- boot ---------- */')[0];
+  const navigation = full.split('\n').find(line => line.startsWith("window.addEventListener('hashchange'"));
+  assert.ok(navigation, 'exercise the actual hash navigation handler');
+  const context = {console, ...http, ...sort, ...rescue, AbortController, Event, setTimeout, clearTimeout, document, window,
     location: {hash: '#characters'}, createRescueApi: () => api, fetch};
-  const result = vm.runInNewContext(source + '\nrender = () => {}; renderTop = () => {}; ({state, runRescue, runLifecycle, openSupportDebug, confirmRescue})', context);
+  const result = vm.runInNewContext(source + '\nrender = () => {}; renderTop = () => {};\n' + navigation + '\n({state, runRescue, runLifecycle, runAdminFarm, loadCharacters, refresh, refreshCharacters, checkRescue, openSupportDebug, confirmRescue, navigate(tab) {location.hash = "#" + tab; window.dispatchEvent(new Event("hashchange"));}})', context);
   result.state.characters = characters;
   return {...result, nodes, window, context};
 }
@@ -112,4 +114,73 @@ test('rescue modal A cannot overwrite B after its delayed state read', async () 
   const old = h.confirmRescue(7); await h.confirmRescue(8);
   const box = h.nodes.get('modal').querySelector('.box'), before = box.innerHTML;
   assert.match(before, /B/); pending.resolve(empty); await old; assert.equal(box.innerHTML, before);
+});
+
+for (const boundary of ['pagehide', 'tab-return']) test(`Admin ${boundary} cancels support navigation even after returning to the same view`, async () => {
+  const pending = deferred(), h = page({fetch: () => pending.promise});
+  h.openSupportDebug(7);
+  const box = h.nodes.get('modal').querySelector('.box');
+  const work = box.querySelector('[data-confirm]').click(); await flush();
+  if (boundary === 'pagehide') h.window.dispatchEvent(new Event('pagehide'));
+  else {h.navigate('servers'); h.navigate('characters');}
+  pending.resolve(response({supportSession: {supportSessionId: 'late'}}));
+  await work; assert.equal(h.window.location.href, undefined);
+});
+
+test('Admin pagehide releases the lifecycle spinner without allowing an old finally to unlock a new action', async () => {
+  const pending = deferred(), h = page({fetch: () => pending.promise});
+  const work = h.runLifecycle('restart'); await flush(); assert.equal(h.state.busy, true);
+  h.window.dispatchEvent(new Event('pagehide')); await flush();
+  assert.equal(h.state.busy, false);
+  pending.resolve(response({state: 'RUNNING'})); await work;
+  assert.equal(h.state.events.length, 0, 'no late event adoption after leaving');
+});
+
+test('Admin unknown lifecycle acceptance stops spinning but blocks another POST', async () => {
+  let calls = 0;
+  const h = page({fetch: async () => {calls++; throw Error('offline');}});
+  await h.runLifecycle('restart'); assert.equal(h.state.busy, false);
+  await h.runLifecycle('restart'); assert.equal(calls, 1, 'unknown acceptance is not permission to dispatch again');
+});
+
+for (const failure of ['success', 'error']) test(`Admin character ${failure} read cannot overwrite a newer read`, async () => {
+  const pending = deferred(); let calls = 0;
+  const h = page({fetch: async () => ++calls === 1 ? pending.promise : response({characters: [{charId: 8, name: 'new'}]})});
+  const old = h.loadCharacters().catch(() => {}); await flush(); await h.loadCharacters();
+  pending.resolve(failure === 'success' ? response({characters: [{charId: 7, name: 'old'}]}) : response({error: 'old error'}, 503));
+  await old; assert.equal(h.state.characters[0].name, 'new'); assert.equal(h.state.characters.length, 1);
+});
+
+test('Admin pagehide prevents a pending read from adopting state', async () => {
+  const pending = deferred(), h = page({fetch: () => pending.promise});
+  const old = h.loadCharacters().catch(() => {}); await flush(); h.window.dispatchEvent(new Event('pagehide'));
+  pending.resolve(response({characters: [{charId: 99, name: 'late'}]})); await old;
+  assert.equal(h.state.characters[0].charId, 7);
+});
+
+test('Admin farm transport rejection settles as unknown, without readback or another activation', async () => {
+  const calls = [], h = page({fetch: async (path, options) => {calls.push({path, options}); throw Error('offline');}});
+  await h.runAdminFarm(7).catch(() => {});
+  assert.equal(h.state.charActions[7].status, 'pending');
+  await h.runAdminFarm(7).catch(() => {});
+  assert.equal(calls.length, 1); assert.equal(calls[0].options.method, 'POST');
+});
+
+test('Admin farm canceled activation cannot dispatch start_farm or refresh characters', async () => {
+  const pending = deferred(), calls = [];
+  const h = page({fetch: async (path, options) => {calls.push({path, options}); return pending.promise;}});
+  const work = h.runAdminFarm(7).catch(() => {}); await flush(); h.navigate('servers'); h.navigate('characters');
+  pending.resolve(response({ok: true})); await work;
+  assert.equal(calls.length, 1); assert.notEqual(h.state.charActions[7].status, 'confirmed');
+});
+
+test('Admin manual UI continuation is single flight and retains the exact original identity', async () => {
+  const pending = deferred(), reads = [], final = {phase: 'pending', requestId: rid, resultUrl: `/api/admin/characters/7/rescue-commands/${rid}`, commandId: rid};
+  let submits = 0;
+  const h = page({api: {action: () => ({label: '停止掛機'}), run: async () => {submits++; return final;}, readResult: async (id, charId, prior) => {reads.push({id, charId, prior}); return pending.promise;}}});
+  await h.runRescue(7, 'stopAfk', {revision: 4});
+  const work = h.checkRescue(7); await flush(); await h.checkRescue(7);
+  pending.resolve({...final, phase: 'confirmed'}); await work;
+  assert.equal(submits, 1); assert.equal(reads.length, 1); assert.equal(reads[0].prior.requestId, rid);
+  assert.equal(h.state.charActions[7].status, 'confirmed'); assert.equal(h.state.charActions[7].resultUrl, final.resultUrl);
 });
