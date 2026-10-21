@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 const dash = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = name => readFileSync(new URL(name, dash), 'utf8');
 const app = read('app.js');
@@ -44,7 +45,7 @@ function harness() {
   runInNewContext(read('state-delta.js'), c);
   if (existsSync(new URL('command-tracking.js', dash))) runInNewContext(read('command-tracking.js'), c);
   runInNewContext(read('state-delta-commands.js'), c);
-  runInNewContext(`let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(base())} };
+  runClassicAppInContext(`let lastState = { character: { charId: 7 }, derived: ${JSON.stringify(base())} };
     let authenticated = true;
     ${between(app, 'const characterBaseStatKeys', '\nfunction characterCommandMeta')}
     ${between(app, 'let statHoldDelay =', '\nfunction stopStatHold()')}
@@ -64,7 +65,7 @@ function harness() {
     this.worldWait = waitForWorldMapAuthority; this.worldWaiters = pushedStateWaiters;
     async ${fn('confirmItemAction')}
     this.itemConfirm = confirmItemAction;
-  `, c);
+  `, c, app);
   const bus = c.StateDelta.commands;
   const replay = c.StateDelta.createCommandReplay({ bus, charId: () => c.state().character.charId,
     read: async (cid, id) => { reads.push([cid, id]); return { commandId: id, charId: cid, status: 'CONFIRMED' }; } });
