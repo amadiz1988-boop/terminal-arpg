@@ -308,6 +308,16 @@ function liveHandler(broker, gets = {}, extra = {}) {
   const start = normalized.indexOf('async function handleDashboardRequest(');
   const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
   const command = body => ({ commandId: body.commandId ?? body.requestId, charId: 30, status: 'REJECTED', reasonCode: 'TEST_STOP' });
+  const preferences = vm.runInNewContext(source.slice(source.indexOf('const defaultPreferences ='),
+    source.indexOf('\nfunction safeTarget(')) + '\n({savePreferences})', {
+    preferenceCache: new Map(), Date,
+    sql: async query => {
+      if (query.startsWith('SELECT music_enabled,') && query.includes('FROM web_preferences WHERE account_id=20 LIMIT 1;')) return '';
+      assert.match(query, /^INSERT INTO web_preferences \(account_id,music_enabled,/);
+      assert.match(query, /ON DUPLICATE KEY UPDATE music_enabled=VALUES\(music_enabled\)/);
+      return '';
+    },
+  });
   const ctx = {
     ...guardApi, ...errorApi, URL, performance, HttpError,
     console: { error: (...args) => { if (args.at(-1)?.name === 'ReferenceError') throw args.at(-1); } },
@@ -329,7 +339,7 @@ function liveHandler(broker, gets = {}, extra = {}) {
     queueOwnershipCommand: async (_a, _c, body) => command(body),
     savePlayerConfig: async (_a, body) => ({ revision: body.expectedRevision + 1 }),
     petPreferenceRequest, petsDisabledBody,
-    savePreferences: async (_accountId, body) => body,
+    savePreferences: preferences.savePreferences,
     voiceMessages: createVoiceMessageService({ sql: async () => '', voiceRoot: '.', runtimeMode: 'isolated-test', env: {},
       requestBody: async request => request.body, json: (...args) => ctx.json(...args), now: () => 0 }),
     requestBody: async request => request.body,
