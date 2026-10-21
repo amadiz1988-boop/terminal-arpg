@@ -1,6 +1,7 @@
 import vm from 'node:vm';
 import * as http from '../../ops/ro-stack/dashboard/http-read.mjs';
 import * as commandPost from '../../ops/ro-stack/dashboard/command-post.mjs';
+import * as voiceRecording from '../../ops/ro-stack/dashboard/voice-recording.mjs';
 
 // Execute the real classic account lifecycle and HTTP modules in source-slice
 // fixtures. Only browser imports and missing browser platform inputs are wired.
@@ -13,6 +14,7 @@ export function runClassicAppInContext(source, context, appSource, options) {
     if (!(key in context)) context[key] = value;
   context.classicFixtureHttp = http;
   context.classicFixtureCommandPost = commandPost;
+  context.classicFixtureVoiceRecording ??= voiceRecording;
   if (/\b(?:captureClassicAccountScope|beginClassicAuthIntent|classicAuthLifetime|classicAuthEpoch)\b/.test(source) &&
       !source.includes('function captureClassicAccountScope(') &&
       vm.runInContext('typeof captureClassicAccountScope', context) === 'undefined') {
@@ -23,6 +25,7 @@ export function runClassicAppInContext(source, context, appSource, options) {
   }
   const wired = source
     .replace(/import\('\/http-read\.mjs[^']*'\)/g, 'Promise.resolve(classicFixtureHttp)')
-    .replace(/import\('\/command-post\.mjs[^']*'\)/g, 'Promise.resolve(classicFixtureCommandPost)');
+    .replace(/import\('\/command-post\.mjs[^']*'\)/g, 'Promise.resolve(classicFixtureCommandPost)')
+    .replace(/import\('\/voice-recording\.mjs[^']*'\)/g, 'Promise.resolve(classicFixtureVoiceRecording)');
   return vm.runInContext(wired, context, options);
 }

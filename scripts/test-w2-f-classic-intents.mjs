@@ -47,14 +47,13 @@ function voiceFixture() {
     voiceStream: null, voiceChunks: [], mediaRecorder: null, voiceStartedAt: 0, voiceStopTimer: null, voiceLimitMs: 1000,
     currentChatSendChannel: 'public', selectChatSendChannel() {f.c.channelResets++;}, channelResets: 0,
     api: (url, options) => {requests.push({url, options}); return upload.promise;}});
-  const start = app.includes('let voiceRecordingIntent') ? 'let voiceRecordingIntent' : 'function stopVoiceRecording()';
-  f.run(section('function preferredVoiceMimeType()', '\nfunction stopVoiceRecording()').split('let voiceRecordingIntent')[0] +
-    section(start, "\n$('#logout').onclick"));
+  f.run(readFileSync(new URL('../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8'));
+  f.run(section('function preferredVoiceMimeType()', "\n$('#logout').onclick"));
   return {...f, microphone, upload, recorders, requests, stream, stopped: () => stopped};
 }
 test('late microphone permission releases its own stream without starting an old recording', async () => {
   const f = voiceFixture(), work = f.run('startVoiceRecording()');
-  f.run('beginClassicAuthIntent()'); f.microphone.resolve(f.stream); await work;
+  await flush(); f.run('beginClassicAuthIntent()'); f.microphone.resolve(f.stream); await work;
   try {assert.equal(f.recorders.length, 0); assert.equal(f.stopped(), 1); assert.equal(f.c.mediaRecorder, null);}
   finally {f.run('clearTimeout(voiceStopTimer)');}
 });
@@ -74,6 +73,14 @@ for (const change of ['account', 'channel']) for (const failure of [false, true]
       assert.equal(f.c.channelResets, 0);
     } finally {f.run('clearTimeout(voiceStopTimer)');}
   });
+test('duplicate device stop callback cannot upload the same recording twice', async () => {
+  const f = voiceFixture(), work = f.run('startVoiceRecording()'); f.microphone.resolve(f.stream); await work;
+  f.recorders[0].ondataavailable({data: new Blob(['x'.repeat(256)])});
+  const stopped = f.recorders[0].onstop, first = stopped(); await flush();
+  const duplicate = stopped(); await flush();
+  try {assert.equal(f.requests.length, 1, 'one captured device completion owns one upload');}
+  finally {f.upload.resolve({voiceId: 'voice-id'}); await Promise.all([first, duplicate]); f.run('clearTimeout(voiceStopTimer)');}
+});
 test('voice upload timeout remains unknown and never reuploads the recording', async () => {
   const f = voiceFixture(), work = f.run('startVoiceRecording()'); f.microphone.resolve(f.stream); await work;
   f.recorders[0].ondataavailable({data: new Blob(['x'.repeat(256)])});
@@ -97,7 +104,7 @@ for (const stage of ['construct', 'start']) test(`voice ${stage} failure release
 for (const phase of ['permission', 'upload']) test(`voice ${phase} is invalid after changing channel away and back`, async () => {
   const f = voiceFixture();
   f.run(section("$('#chatSendChannel').onchange", "\n$('#chatForm').onsubmit"));
-  const work = f.run('startVoiceRecording()');
+  const work = f.run('startVoiceRecording()'); await flush();
   let uploading;
   if (phase === 'upload') {
     f.microphone.resolve(f.stream); await work;

@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
+import * as recordingModule from '../ops/ro-stack/dashboard/voice-recording.mjs';
 const read = file => readFileSync(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url), 'utf8');
 const flush = async () => {for (let i = 0; i < 10; i++) await new Promise(setImmediate);};
-function fixture() {
+function fixture({moduleLoad} = {}) {
   const account = new AbortController(), character = new AbortController(), nodes = new Map(), recordings = [];
   const grants = [];
   let stops = 0, requests = 0;
@@ -24,12 +26,43 @@ function fixture() {
     captureClassicAccountScope: () => ({signal: account.signal, isCurrent: () => !account.signal.aborted}),
     appCommandScope: () => ({signal: character.signal, isCurrent: () => !character.signal.aborted}),
     selectChatSendChannel() {}, api() {assert.fail('recording cleanup must not upload without onstop');}, crypto: {randomUUID: () => 'fixture-id'}});
+  if (moduleLoad) context.classicFixtureVoiceRecording = moduleLoad;
   vm.runInContext(read('command-tracking.js'), context);
   const app = read('app.js'), start = app.indexOf('function preferredVoiceMimeType()'), end = app.indexOf("$('#logout').onclick", start);
   assert.ok(start > 0 && end > start);
-  vm.runInContext(app.slice(start, end), context);
+  runClassicAppInContext(app.slice(start, end), context, app);
   return {account, character, recordings, nodes, run: text => vm.runInContext(text, context), grant: (index = 0) => grants[index](stream), stops: () => stops, requests: () => requests};
 }
+
+for (const boundary of ['deadline', 'account', 'character']) test(`microphone module ${boundary} ends before permission is requested`, async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  let loaded, ended = false;
+  const f = fixture({moduleLoad: new Promise(resolve => {loaded = resolve;})});
+  const work = f.run('startVoiceRecording()').catch(() => {}).finally(() => {ended = true;});
+  await flush(); assert.equal(f.requests(), 0);
+  if (boundary === 'deadline') t.mock.timers.tick(12000); else f[boundary].abort();
+  await flush();
+  try {assert.equal(ended, true, 'module loading shares the device acquisition deadline and cancellation');}
+  finally {loaded(recordingModule); await flush(); if (f.requests()) f.grant(); await work; await flush();}
+  assert.equal(f.requests(), 0, 'a late module may not ask for microphone permission');
+  assert.equal(f.recordings.length, 0);
+});
+
+for (const failure of ['error', 'stop throws']) test(`device ${failure} closes once and clears callbacks`, t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const owner = new AbortController(); let stopped = 0, released = 0, missing = 0;
+  const recording = {state: 'recording', onstop() {}, ondataavailable() {},
+    stop() {if (failure === 'stop throws') throw Error('device stop failed');}};
+  const lifetime = recordingModule.bindRecording(recording, {getTracks: () => [{stop() {stopped++;}}]},
+    {signals: [owner.signal], onRelease() {released++;}, onMissingStop() {missing++;}});
+  const lateError = recording.onerror;
+  if (failure === 'error') recording.onerror(); else lifetime.stop();
+  assert.equal(missing, 1); assert.equal(stopped, 1); assert.equal(released, 1);
+  assert.equal(recording.onstop, null); assert.equal(recording.ondataavailable, null); assert.equal(recording.onerror, null);
+  assert.equal(lifetime.finish(), false, 'finished device work must reject another completion');
+  owner.abort(); lateError(); t.mock.timers.tick(12000);
+  assert.equal(missing, 1); assert.equal(stopped, 1); assert.equal(released, 1);
+});
 
 test('microphone permission deadline settles without waiting for a browser decision', async t => {
   t.mock.timers.enable({apis: ['setTimeout']});

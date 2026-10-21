@@ -80,7 +80,8 @@ import assert from 'node:assert/strict';
 // G8L-211 R10 narrow fixes: merge main #294 and #292 with P-ASYNC-Q; previous identities a81f2be0ac68337e9d924f139d173bda46b3bf0671d86c424ce75400bd1c70e4 / d058567c80def4a92c12a880543dc9bc8aca7002f4526cd22addb6d0253c516b.
 // G8L-211 W2-F: shared classic asset deadline covers module loading, headers, body and decoding.
 // Classic HTTP import/headers/decode share one attempt deadline; later command attempts keep their own.
-export const G95_APP_SHA256 = '6276b9b218f4df3543f9a368f33444e91b3bd65affebb8c3f4411c5718db503b';
+// Classic account/read adoption and bounded local microphone lifetime; Hunt mount remains separate.
+export const G95_APP_SHA256 = '2dd9787f95e6e0e48261437152b9ea0164af9c82d33169466deed5b3f6cc4f64';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }
