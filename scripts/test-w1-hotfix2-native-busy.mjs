@@ -99,7 +99,10 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     clearPersistedRelocation: async () => { marker = null; },
     writeJsonAtomic: async (path, value) => {
       if (path === 'marker') marker = value;
-      else if (String(path).endsWith('grind-target.json')) grindWrites.push({ value, queuedBefore: commands.map(row => row.action) });
+      else if (String(path).endsWith('grind-target.json')) {
+        writeFileSync(targetPath, JSON.stringify(value));
+        grindWrites.push({ value, queuedBefore: commands.map(row => row.action) });
+      }
     },
     readCharacterControllerStatus: async () => controller(),
     getOwnershipStatus: async () => ({ controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT' }),

@@ -2840,6 +2840,8 @@ async function queueCanaryAutomation(account, controller, body) {
     // W2 fix11 M6: the relocation's ids come from the request id, so a resend that reaches another process (or a
     // restarted one) hits the same INSERT IGNORE keys instead of teleporting a second time.
     const requestId = teleportRequestId(body.commandId, () => new HttpError(422, 'invalid_request_id'));
+    if (currentMap !== targetMap && controller.agentMode === 'AUTO_FARM')
+      throw new HttpError(409, 'FARM_START_REQUIRES_STOP', 0, '', 'refused');
     if (currentMap !== targetMap)
       return await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::queueCanaryAutomation::call:queuePlayerWorldMapTeleport", "(account,controller,targetMap,'farm',{requestId}) @if(action===W1_ACTION.START)>if(currentMap!==targetMap)", "queuePlayerWorldMapTeleport", () => queuePlayerWorldMapTeleport(account, controller, targetMap, 'farm', { requestId }));
   }
@@ -4795,7 +4797,7 @@ const PLAYER_REFUSAL_CODES = new Set([
   'KAFRA_INTENT_INVALID', 'JOB_CHANGE_INTENT_INVALID', 'SERVICE_ENTRY_INTENT_INVALID', 'KAFRA_SCHEMA_UNAVAILABLE', 'KAFRA_READBACK_STALE',
   'MERCHANT_CATALOG_UNAVAILABLE', 'MERCHANT_SCHEMA_UNAVAILABLE', 'MERCHANT_CATALOG_INVALID', 'HUB_SAVE_REQUIRED',
   'SERVER_AGENT_IDLE_REQUIRED', 'SAVED_TOWN_REQUIRES_PRESENCE', 'character_required', 'agent_position_unavailable',
-  'farm_target_unresolved', 'farm_map_not_farmable', 'farm_map_not_released', 'ownership_conflict',
+  'FARM_START_REQUIRES_STOP', 'farm_target_unresolved', 'farm_map_not_farmable', 'farm_map_not_released', 'ownership_conflict',
   'agent_not_owner', 'invalid_transition',
   // W2 fix22 (review21 M-1, M-3)
   'WORLD_MAP_STATUS_SYNCING', 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE',
