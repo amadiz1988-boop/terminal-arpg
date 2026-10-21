@@ -6,17 +6,8 @@ import {MAX_BATCH_GROUPS, MAX_LINES, tier1BulkSelection} from './card-synthesis-
 import {create, openSurface, closeSurface, roWindow, displayItem} from './krm-frozen-shared.mjs';
 import {cardAlchemistStage} from './card-alchemist-film.mjs';
 import {mountParticlePreview as mountReelParticles} from './card-synthesis-particle-preview.mjs';
-const REASONS = {
-  INVENTORY_FULL: '背包沒有空格', WEIGHT_LIMIT: '負重不足',
-  CARD_SYNTHESIS_INPUT_BOUND: '含綁定卡片', CARD_SYNTHESIS_INPUT_RENTAL: '含租賃卡片', CARD_SYNTHESIS_CROSS_POOL: '含其他卡池的卡片',
-  CARD_SYNTHESIS_INPUT_UNTRADEABLE: '含交易限制的卡片',
-  CARD_SYNTHESIS_CARD_NOT_OPEN: '含未開放合成的卡片', CARD_SYNTHESIS_INPUT_COUNT_INVALID: '卡片數量不符',
-  STALE_INVENTORY_GENERATION: '背包已變動，請重新選擇', CARD_SYNTHESIS_SELECTION_STALE: '資料已更新，請重新選擇',
-  CARD_SYNTHESIS_IDENTITY_UNAVAILABLE: '道具資料不足，暫不可合成', CARD_SYNTHESIS_INPUT_INELIGIBLE: '此卡不可作為材料',
-  CARD_SYNTHESIS_BATCH_INVALID: '合成次數不符',
-  CARD_SYNTHESIS_INPUT_DELETE_FAILED: '材料扣除失敗，未發放獎勵；部分材料可能已扣除，請核對背包',
-};
-const reasonText = r => REASONS[r] || r || '';
+import {serviceEntryMessage} from './service-entry-messages.mjs';
+const reasonText = serviceEntryMessage;
 const pct = x => { const v = x * 100; return `${v >= 1 ? +v.toFixed(2) : +v.toFixed(4)}%`; };
 const catalogOf = snapshot => ({pools: Object.fromEntries((snapshot?.pools ?? []).map(p => [p.name, p]))});
 // Per-result odds shown to the player; Native applies the same configured numbers.
@@ -210,6 +201,7 @@ export function cardSynthesisSurface(controller) {
       closeLoading(); reveal?.close(); scene.querySelector('.town-service-quantity')?.remove(); chosen = new Map();
       scene.dataset.state = 'STALE_CHARACTER'; notice.textContent = '角色已切換，請重新開啟卡片合成。'; paint(); return;
     }
+    if (controller.inventoryBlocked && state !== 'REJECTED') chosen = new Map();
     if (materialGeneration !== snapshot?.inventoryGeneration) { chosen = new Map(); materialGeneration = snapshot?.inventoryGeneration; }
     if (state === 'CONFIRMED' && detail) {
       chosen = new Map(); notice.textContent = '伺服器已確認合成結果，背包已核對。';
@@ -226,7 +218,10 @@ export function cardSynthesisSurface(controller) {
     else if (state === 'CHECKING') notice.textContent = '結果確認中';
     else if (state === 'VALIDATING') { showLoading(); notice.textContent = '正在核對卡片'; }
     else if (['SUBMITTING', 'WAITING_CONFIRMATION', 'RECONCILING'].includes(state)) notice.textContent = '等待伺服器確認與資料核對';
+    else if (controller.inventoryBlocked) notice.textContent = '背包資料已變動，請點此核對材料。';
     else if (snapshot && !snapshot.available) notice.textContent = '請先前往卡片合成服務。';
+    if (controller.inventoryOverflow) notice.textContent = '待核對角色資料已達上限，請重新整理頁面後核對材料。';
+    else if (controller.inventoryBlocked && ['REJECTED', 'CLOSED', 'CONFIRMED'].includes(state)) notice.textContent += ' 背包資料待確認，請點此核對材料。';
     paintLoading(state); paint();
   };
   const check = () => { if (controller.pending) void controller.checkResult(); else void controller.checkInventory().catch(() => { if (active) { notice.textContent = '背包核對失敗，請再點此核對。'; paint(); } }); };

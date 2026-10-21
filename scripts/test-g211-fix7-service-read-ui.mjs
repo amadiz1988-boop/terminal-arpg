@@ -42,7 +42,8 @@ function render(name) {
   const end = source.indexOf(name === 'refine' ? '  const reset=' : '  const check =', start);
   assert.ok(start >= 0 && end > start, 'execute the actual existing render callback');
   const scene = {dataset: {}}, notice = {textContent: ''}; let phase = null, loading = true, paints = 0;
-  const context = {active: true, scene, notice, materialGeneration: undefined, chosen: new Map([[1, 5]]), animationUntil: 0, selectionProblem: '', identity: {charId: 7},
+  const controller = new CardSynthesisController({storage: {}, results: null});
+  const context = {active: true, scene, notice, controller, materialGeneration: undefined, chosen: new Map([[1, 5]]), animationUntil: 0, selectionProblem: '', identity: {charId: 7},
     currentCharacter: () => true, closeLoading: () => {loading = false;}, reveal: null, paintLoading: () => {},
     setPhase: value => {phase = value;}, selected: () => ({}), paint: () => {paints++;}, reasonText: detail => detail};
   runInNewContext(source.slice(start, end), context);

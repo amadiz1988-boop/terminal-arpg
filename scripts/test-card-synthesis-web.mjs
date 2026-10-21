@@ -181,7 +181,7 @@ await at('partial deletion rejection clears pending but locks stale materials un
   assert.equal(h.c.applyInventory(pushed), true);
   assert.equal(h.c.inventoryBlocked, false); assert.equal(h.c.snapshot.inventoryGeneration, 8);
   assert.equal(h.c.snapshot.holdings.some(x => x.inventoryIndex === 2), false);
-  assert.equal(h.c.applyInventory({...pushed, inventoryGeneration: 7, inventory: snap.inventory}), false, 'a complete older projection must not rewind materials');
+  assert.equal(h.c.applyInventory({...pushed, inventoryGeneration: 7, inventory: [row(0, 7, n1, 3)]}), false, 'a complete older projection must not rewind materials');
   assert.equal(h.posts.length, 1);
 });
 await at('inventory delta before rejection is retained; pending-free manual check works and stale reads cannot unlock', async () => {
@@ -413,7 +413,14 @@ await at('loading window mounts before fresh GET and starts reels only after con
     runInNewContext('const mapNames = {};\n' + app.slice(mergeStart, mergeEnd) + app.slice(applyStart, applyEnd) + '\n}', page);
     const projected = page.StateDelta.project({inv: {gen: 9, d: [{i: 1, id: n2, n: 0, eq: 0}]}}, 9, page.lastState);
     page.applyStateBody(projected);
-    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'real project/merge/app event reaches the surface');
+    assert.equal(partial.c.snapshot.inventoryGeneration, 8, 'identity-poor app event preserves the service authority');
+    assert.equal(partial.c.inventoryBlocked, true, 'real project/merge/app event locks uncertain material identities');
+    assert.match(scene.querySelector('.card-synthesis-notice').textContent, /點此核對材料/);
+    const checked = cardSynthesisSnapshot(base({gen: 9, rev: 41, inv: after.inventory.filter(i => i.inventoryIndex !== 1).map(i => ({...i, inventoryGeneration: 9}))}));
+    partial.setSnapshots([checked]); scene.querySelector('.card-synthesis-notice').listeners.click();
+    await new Promise(r => setImmediate(r));
+    assert.equal(partial.c.inventoryBlocked, false, 'explicit complete authority settles the projection fence');
+    assert.equal(partial.c.snapshot.inventoryGeneration, 9, 'manual authority advances visible materials');
     assert.equal(partial.c.snapshot.holdings.some(h => h.inventoryIndex === 1), false, 'Native removal reaches visible materials');
     const pushed = new Event('inventory-state');
     pushed.detail = {character: {charId: 9}, inventoryGeneration: 9, inventory: partial.c.snapshot.inventory};

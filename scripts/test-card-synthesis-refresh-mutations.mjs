@@ -11,12 +11,12 @@ const root = new URL('../', import.meta.url), dir = 'ops/ro-stack/dashboard/';
 const session = dir + 'card-synthesis-session.mjs', ui = dir + 'card-synthesis-ui.mjs', app = dir + 'app.js';
 const testUrl = new URL('scripts/test-card-synthesis-web.mjs', root);
 const variants = [
-  ['partial-lock', session, "if (c.reasonCode === 'CARD_SYNTHESIS_INPUT_DELETE_FAILED') this.inventoryAfter = p.inventoryGeneration;", ''],
+  ['partial-lock', session, "if (c.reasonCode === 'CARD_SYNTHESIS_INPUT_DELETE_FAILED') this.lockInventory(p, p.inventoryGeneration, c.resultingRevision);", ''],
   ['projection', session, 'const holdings = synthesisHoldings(state.inventory, s.pools);', 'return false; const holdings = synthesisHoldings(state.inventory, s.pools);'],
   ['old-generation', session, 'gen <= s.inventoryGeneration', 'false'],
   ['stale-http', session, 's.inventoryGeneration < this.snapshot.inventoryGeneration', 'false'],
   ['manual-check', session, 'if (this.pending || this.busy || this.checking) return;', 'return;'],
-  ['actor-lock', session, 'if (s.charId !== this.snapshot?.charId || s.accountId !== this.snapshot?.accountId) this.inventoryAfter = null;', ''],
+  ['actor-lock', session, 'a?.charId === b?.charId && a?.accountId === b?.accountId', 'true'],
   ['surface-lock', ui, 'controller.inventoryBlocked || ', ''],
   ['surface-event', ui, "window.addEventListener?.('inventory-state', inventoryChanged);", ''],
   ['surface-selection', ui, "} else if (state === 'REJECTED') { chosen = new Map();", "} else if (state === 'REJECTED') {"],

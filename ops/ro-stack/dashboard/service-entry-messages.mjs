@@ -78,6 +78,9 @@ export const SERVICE_ENTRY_MESSAGES = Object.freeze({
   SERVICE_CONTEXT_UNAVAILABLE: '服務畫面尚未就緒，請重新整理頁面。',
   SERVICE_SURFACE_UNAVAILABLE: '服務畫面尚未就緒，請重試。',
   SERVICE_SNAPSHOT_PENDING: '服務資料同步中，請按重試。',
+  CARD_SYNTHESIS_SELECTION_STALE: '資料已更新，請重新選擇',
+  CARD_SYNTHESIS_IDENTITY_UNAVAILABLE: '道具資料不足，暫不可合成',
+  CARD_SYNTHESIS_INPUT_INELIGIBLE: '此卡不可作為材料',
   COMMAND_UNKNOWN_CLOSED: '結果未定（已結案），請以目前的背包、倉庫與金錢為準',
   // World Tree lock / supply interruption (world-tree-teleport-lock.mjs, user decision 12:05)
   WORLD_TREE_TELEPORT_BUSY: '另一個世界樹傳送正在進行，請等目前傳送結束後再重試。',
