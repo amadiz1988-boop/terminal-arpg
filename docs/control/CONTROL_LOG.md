@@ -1,3 +1,9 @@
+## 2026-10-21 16:29:49 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #98 @ 5c8324207c386f0766ac361565f94615c443000c
+
+卡片合成免費＋先扣卡再發獎（使用者決定）
+
+本機 CI（乾淨 worktree：origin/main fce2cad1 + 鎖定 head 合併結果）：綠，2418 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr98-5c83242-20261021-162951
+
 ## 2026-10-21 12:30 (UTC+8) G8L-211 DEPLOY RESULT 正式機 W3 Web FAIL
 
 部署 ID G8L211-web-2701a959-20261021-1138。部署本身健康、沒有回退：候選 34 檔 drift 0（dashboard-db.mjs 基準＝實測 6c6fb4448，DEPLOY-PLAN §2.1 已知舊差異，這次一起換上）；018 套用 PASS（command 232,795／state 79 列不變、三欄＋兩 key 正確、DDL 2,663 ms、備份 sha256 兩份相同）；deploy-211 0 blocker → DEPLOYED_VERIFIED（Dashboard 9980→4896、Web 中斷 6.1 s、靜態 11/11＝候選、health ok、app.js pin 一致）；真 Native 重連 PASS（頁面不關回 full、強制重連 56–206 ms）；measure 換後 10/10 p95 47.5／14.5 ms。smoke：(b) 待機開頁即顯示「負重已滿，請整理背包」PASS；(c) 按狩獵被拒顯示原因、按鈕不卡、再按同樣回應 PASS；(d) 一般掛機 PASS；**(e) 補給頁存檔 FAIL**（422 SUPPLY_WEIGHT_NATIVE_UNAVAILABLE，正式沒開 PA_SUPPLY_WEIGHT_V1_ENABLED，相關程式與 W1 相同＝推測舊 Web 也一樣）；**(a) 補給中改下一站未驗**（做不出補給相位；main 不送 intentVersion:2，按程式會被拒）；(f) G0 log 模式 route_not_registered 0、wouldRefuse 0、404 0。10 分鐘觀察 err log +0、例外 0。**新發現（MAJOR）**：#300 刪掉 Web 抵達協調器後，彩虹橋換掛機圖或在別圖按玩家狩獵 → 抵達後待機中、要再按一次（150111 實測）；不在回退條件內，請中控決定回退或熱修。原廠對照：照原廠封包表的前門 log 觀察（G0 log 模式，計數全 0）。
