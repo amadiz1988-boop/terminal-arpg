@@ -19,7 +19,7 @@ process.on('unhandledRejection', (reason) => { unhandled.push(String(reason?.sta
 const root = fileURLToPath(new URL('..', import.meta.url));
 const DASH = process.env.W1_HF2_DASH ? resolve(process.env.W1_HF2_DASH) : join(root, 'ops/ro-stack/dashboard');
 const read = file => readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n');
-const { STANDBY_REASON_TEXT } = await import(pathToFileURL(join(DASH, 'standby-reason-text.mjs')).href);
+const { STANDBY_REASON_TEXT, WEB_ADMISSION_REASON_TEXT } = await import(pathToFileURL(join(DASH, 'standby-reason-text.mjs')).href);
 const app = read('app.js');
 const delta = ['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js'].map(read).join('\n');
 const extract = name => {
@@ -47,6 +47,7 @@ function page({ timers = null } = {}) {
     api: async (url, options) => { posts.push({ url, body: JSON.parse(options.body) }); return new Promise(() => {}); } });
   c.globalThis = c;
   c.StandbyReasonText = STANDBY_REASON_TEXT;
+  c.WebAdmissionReasonText = WEB_ADMISSION_REASON_TEXT;
   vm.runInContext(delta, c);
   c.stateStreamSession = c.StateDelta.createStreamSession(() => 'page.a');
   for (const name of ['applyCombatStreamState', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'setCharacter', 'renderMinimap', 'renderOnboarding',

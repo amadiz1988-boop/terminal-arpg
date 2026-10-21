@@ -12,3 +12,9 @@ export const STANDBY_REASON_TEXT = Object.freeze({
   STORAGE_ITEM_REJECTED: '有物品無法存入倉庫，掛機已停止，請檢查背包物品',
 });
 globalThis.StandbyReasonText = STANDBY_REASON_TEXT;
+
+// Web admission refusals are separate from the five Native-owned standby codes above.
+export const WEB_ADMISSION_REASON_TEXT = Object.freeze({
+  FARM_START_REQUIRES_STOP: '掛機中，請先停止再換掛機圖',
+});
+globalThis.WebAdmissionReasonText = WEB_ADMISSION_REASON_TEXT;

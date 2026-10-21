@@ -710,7 +710,6 @@
     stale_revision: '角色狀態剛更新，請再按一次', revision_conflict: '角色狀態剛更新，請再按一次', invalid_transition: '目前的狀態不能執行這個操作',
     quarantined: '角色暫時無法執行，請稍後再試', command_rejected: '已有指令正在執行，這次操作已拒絕',
     idempotency_conflict: '這次操作已送出，請稍候', ownership_not_found: '找不到角色的自動代理狀態，請重新整理頁面',
-    FARM_START_REQUIRES_STOP: '掛機中，請先停止再換掛機圖',
     farm_map_not_released: '此地圖尚未開放自動掛機', farm_map_not_farmable: '此地圖不能掛機', farm_target_unresolved: '請先選擇掛機地圖',
     farm_route_unavailable: '目前無法自動前往此掛機地圖', farm_activation_settling: '掛機正在切換，請稍候', farm_relocation_in_progress: '角色正在進行其他傳送，請等目前傳送結束後再重試。',
     task_already_active: '角色已在掛機中或正在進行其他動作', agent_quarantined: '角色暫時無法執行，請稍後再試', not_resident: '角色目前不在線上，請稍後再試',
@@ -761,7 +760,7 @@
     HP_POTION_REQUIRES_SURVIVAL: HUNT_SETTINGS_TEXT, ATTACK_SKILL_SLOTS_REQUIRE_SKILL_ENABLED: HUNT_SETTINGS_TEXT, SELF_RECOVERY_SKILLS_REQUIRE_SURVIVAL: HUNT_SETTINGS_TEXT,
   });
   // W1 fix5 (review3 m-1): looked up when asked, so script load order cannot matter; the 5 standby codes come from standby-reason-text.mjs.
-  const reasonTextOf = (text) => Object.hasOwn(AUTOMATION_REASON_TEXT, text) ? AUTOMATION_REASON_TEXT[text] : Object.hasOwn(root.StandbyReasonText ?? {}, text) ? root.StandbyReasonText[text] : undefined;
+  const reasonTextOf = (text) => Object.hasOwn(AUTOMATION_REASON_TEXT, text) ? AUTOMATION_REASON_TEXT[text] : Object.hasOwn(root.StandbyReasonText ?? {}, text) ? root.StandbyReasonText[text] : Object.hasOwn(root.WebAdmissionReasonText ?? {}, text) ? root.WebAdmissionReasonText[text] : undefined;
   const AUTOMATION_REASON_FALLBACK = '這次操作沒有完成，請稍後再試';
   // (code, message): body.code first, else the server's own (generic) line. knownReasonText: the text for a known code or undefined.
   function automationReasonText(code, message) {
