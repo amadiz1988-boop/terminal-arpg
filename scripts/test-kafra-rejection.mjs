@@ -353,6 +353,29 @@ for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION', 
   });
 }
 
+for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION', 'KAFRA_SELECTION_STALE']) {
+  test(`fix3 latest displayed revision must not regress / ${reason}`, async () => {
+    const h = harness(), ui = surface(h.c);
+    const latest = versionedSnapshot(12, 32, {available: false}); latest.revision = 22;
+    const manual = async view => {
+      h.c.request = async (path, options) => { h.calls.push([path, options?.method || 'GET']); return structuredClone(view); };
+      assertNeedsCheck(ui).handlers.click(); await flush();
+    };
+    try {
+      const submitted = h.c.submit(h.before.inventory[1], 'DEPOSIT'); await flush(); await h.push('REJECTED', reason); await submitted;
+      await manual(latest); assertMountedSnapshot(ui, latest);
+      for (const available of [false, true]) {
+        await manual({...versionedSnapshot(12, 32, {available, capacity: 650, amount: 5}), revision: 21});
+        assertMountedSnapshot(ui, latest); assertNeedsCheck(ui);
+        assert.equal(h.c.snapshot.revision, 22, 'a newer original intent threshold is not the latest display watermark');
+      }
+      await manual({...latest, available: true});
+      assertMountedSnapshot(ui, latest, false); assert.equal(h.c.staleSnapshot, null);
+      assert.deepEqual(h.calls.map(([, method]) => method), ['POST', 'GET', 'GET', 'GET', 'GET']);
+    } finally { h.c.detach(); }
+  });
+}
+
 test('m2 no snapshot: no endless loading or fake empty inventory; 核對 is one manual GET, never POST', async () => {
   for (const missing of [null, {consistent: false, available: false, reason: 'KAFRA_READBACK_STALE'}]) {
     const h = harness(); h.c.snapshot = missing; h.c.state = 'REJECTED'; h.c.detail = 'STORAGE_SCRIPT_NOT_READY';
