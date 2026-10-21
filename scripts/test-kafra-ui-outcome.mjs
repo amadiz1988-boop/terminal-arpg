@@ -82,7 +82,7 @@ test('§8.3-2: UNCERTAIN stops, then a later CONFIRMED (K1) turns the screen CON
   assert.equal(h.counts.commandGet, 0);
 });
 
-test('§8.3-3 / F15: REJECTED still reads once and clears the pending transfer', async () => {
+test('m2 / F15: REJECTED retains authority without readback and clears the pending transfer', async () => {
   const h = harness();
   const submitted = h.c.submit(h.c.snapshot.inventory[1], 'DEPOSIT', 2);
   await flush();
@@ -90,7 +90,8 @@ test('§8.3-3 / F15: REJECTED still reads once and clears the pending transfer',
   await submitted;
   assert.equal(h.c.state, 'REJECTED');
   assert.equal(h.c.detail, 'STORAGE_FULL');
-  assert.equal(h.counts.kafra, 1);
+  assert.equal(h.counts.kafra, 0);
+  assert.deepEqual(h.c.snapshot, snapshot());
   assert.equal(h.c.pending, null);
   assert.equal(h.store.size, 0);
 });

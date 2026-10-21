@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { kafraSnapshot, kafraCommandPayload, validateKafraSelection, parseKafraReceipt,
   kafraReadbackReady, normalizeKafraPayload } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 import { KafraController, itemLabel, reasons } from '../ops/ro-stack/dashboard/kafra-ui.mjs';
+import * as kafraUI from '../ops/ro-stack/dashboard/kafra-ui.mjs';
 import { snapshot, commandId, syntheticTransfer } from './kafra-test-data.mjs';
 import { isKafraAction } from '../ops/ro-stack/dashboard/kafra-contract.mjs';
 const store = () => { const m = new Map(); return { getItem: k => m.get(k), setItem: (k,v) => m.set(k,v), removeItem: k => m.delete(k) }; };
@@ -20,12 +21,12 @@ test('Kafra surface preserves terminal transaction details over snapshot availab
   let paints = 0;
   // Execute the real surface render callback with the existing VM fixture seam.
   // No Browser, Native or transport is substituted as gameplay evidence.
-  runInNewContext(source.slice(start, end), { scene, notice, active: true, film: null, reasons,
+  runInNewContext(source.slice(start, end), { scene, notice, active: true, film: null, reasons, kafraReasonMessage: kafraUI.kafraReasonMessage,
     paint: () => { paints++; }, requestAnimationFrame: () => {} });
   for (const reason of ['KAFRA_READBACK_STALE', 'KAFRA_SERVICE_UNAVAILABLE']) {
     for (const [state, detail, expected] of [
-      ['REJECTED', 'STORAGE_SCRIPT_NOT_READY', '交易遭拒絕：STORAGE_SCRIPT_NOT_READY'],
-      ['UNCERTAIN', 'STORAGE_RESULT_UNKNOWN', '結果待確認，請檢查同一筆交易：STORAGE_RESULT_UNKNOWN'],
+      ['REJECTED', 'STORAGE_SCRIPT_NOT_READY', '交易遭拒絕：倉庫服務流程尚未就緒。'],
+      ['UNCERTAIN', 'STORAGE_RESULT_UNKNOWN', '結果待確認，請檢查同一筆交易：服務尚未就緒，請重試核對。'],
       ['REJECTED', null, '交易遭拒絕'],
       ['UNCERTAIN', null, '結果待確認，請檢查同一筆交易'],
     ]) {
@@ -273,17 +274,15 @@ test('network loss retains pending intent; storage failure sends nothing', async
     newId: () => commandId, request: async (path, options) => { if (options?.method === 'POST') posts++; return s; } });
   broken.snapshot = s; await broken.submit(s.inventory[1], 'DEPOSIT', 2); assert.equal(posts, 1);
 });
-// G8L-211 W2-B rule A1 (指令結果推送合約 v0.4 §1.1): the DB status decides, never the receipt's own outcome. A REJECTED status
-// with a contradictory CONFIRMED receipt is REJECTED (Native produces no further effect), after the one readback that shows
-// the current inventory and storage.
-test('a REJECTED status decides over a contradictory receipt, after one readback', async () => {
+// A contradictory receipt cannot turn a REJECTED status into success or overwrite the last authoritative rows.
+test('a REJECTED status decides over a contradictory receipt without reading or replacing authority', async () => {
   const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p);
   let reads = 0;
   const c = new KafraController({ storage: store(), newId: () => commandId, wait: async () => {},
     request: async (path, options) => options?.method === 'POST' ? {} : path === '/api/kafra' ? (reads++, after) :
       { command: { commandId, action: p.action, status: 'REJECTED', receipt } } });
   c.snapshot = s; await c.submit(s.inventory[1], 'DEPOSIT', 2);
-  assert.equal(c.state, 'REJECTED'); assert.equal(c.pending, null); assert.equal(reads, 1); assert.equal(c.snapshot, after);
+  assert.equal(c.state, 'REJECTED'); assert.equal(c.pending, null); assert.equal(reads, 0); assert.equal(c.snapshot, s);
 });
 test('confirmed command waits for both readbacks and matching resulting revision', async () => {
   const s = snapshot(), p = intent(s), { after, receipt } = syntheticTransfer(s, p);
