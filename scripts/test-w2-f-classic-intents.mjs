@@ -82,6 +82,40 @@ test('voice upload timeout remains unknown and never reuploads the recording', a
   try {assert.equal(f.requests.length, 1); assert.match(f.node('#chatStatus').textContent, /未定|確認/);}
   finally {f.run('clearTimeout(voiceStopTimer)');}
 });
+for (const stage of ['construct', 'start']) test(`voice ${stage} failure releases its own stream and permits another recording`, async () => {
+  const f = voiceFixture();
+  f.c.MediaRecorder = class {
+    constructor() {if (stage === 'construct') throw Error('recorder failed'); this.state = 'inactive';}
+    start() {throw Error('recorder failed');}
+  };
+  const work = f.run('startVoiceRecording()'); f.microphone.resolve(f.stream);
+  await assert.rejects(work, /recorder failed/);
+  assert.equal(f.stopped(), 1);
+  assert.equal(f.c.voiceStream, null); assert.equal(f.c.mediaRecorder, null);
+  assert.equal(f.run('voiceRecordingIntent'), null);
+});
+for (const phase of ['permission', 'upload']) test(`voice ${phase} is invalid after changing channel away and back`, async () => {
+  const f = voiceFixture();
+  f.run(section("$('#chatSendChannel').onchange", "\n$('#chatForm').onsubmit"));
+  const work = f.run('startVoiceRecording()');
+  let uploading;
+  if (phase === 'upload') {
+    f.microphone.resolve(f.stream); await work;
+    f.recorders[0].ondataavailable({data: new Blob(['x'.repeat(256)])});
+    uploading = f.recorders[0].stop(); await flush();
+  }
+  f.node('#chatSendChannel').onchange({target: {value: 'party'}});
+  f.node('#chatSendChannel').onchange({target: {value: 'public'}});
+  f.node('#chatStatus').textContent = 'new channel intent';
+  if (phase === 'permission') {f.microphone.resolve(f.stream); await work;}
+  else {f.upload.resolve({voiceId: 'old'}); await uploading;}
+  try {
+    assert.equal(f.node('#chatStatus').textContent, 'new channel intent');
+    assert.equal(f.node('#voiceRecord').dataset.lastVoiceId, undefined);
+    assert.equal(f.stopped(), 1);
+    if (phase === 'permission') assert.equal(f.recorders.length, 0);
+  } finally {f.run('clearTimeout(voiceStopTimer)');}
+});
 test('older reset-info cannot replace a newer read or an in-flight reset', async () => {
   const reads = [], adopted = [];
   const f = fixture({authenticated: true, characterResetPendingCommandId: null,
