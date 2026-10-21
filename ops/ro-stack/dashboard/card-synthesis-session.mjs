@@ -117,7 +117,7 @@ export class CardSynthesisController {
       this.emit('VALIDATING');
       // Choosing quantities can outlast one snapshot; the fresh read below is the freshness gate.
       const freshSnapshot = await this.read(); if (!current()) return false;
-      if (freshSnapshot !== this.snapshot || !this.snapshot?.consistent || !(this.snapshot.expiresInMs > 0) ||
+      if (this.inventoryBlocked || this.selection !== intent || freshSnapshot !== this.snapshot || !this.snapshot?.consistent || !(this.snapshot.expiresInMs > 0) ||
           this.snapshot.charId !== this.selectionIdentity?.charId || this.snapshot.accountId !== this.selectionIdentity?.accountId)
         throw Error('CARD_SYNTHESIS_SELECTION_STALE');
       // Fresh authority must still admit the exact same intent (same command id).

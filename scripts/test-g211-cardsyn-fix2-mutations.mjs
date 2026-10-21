@@ -11,6 +11,10 @@ const base = new URL('../', import.meta.url), dir = 'ops/ro-stack/dashboard/';
 const testUrl = new URL('scripts/test-g211-cardsyn-fix2.mjs', base);
 const session = dir + 'card-synthesis-session.mjs', ui = dir + 'card-synthesis-ui.mjs';
 const variants = [
+  ['R1-preflight-guard', session, 'this.inventoryBlocked || this.selection !== intent || freshSnapshot', 'freshSnapshot'],
+  ['R1-invalidated-selection', session, 'this.selection !== intent || ', ''],
+  ['R2-notice-closer', ui, "    else notice.textContent = '';\n", ''],
+  ['R2-preserve-terminal', ui, "    else notice.textContent = '';\n", "    if (!controller.inventoryBlocked && snapshot?.available) notice.textContent = '';\n"],
   ['F1-identity-guard', session, "if (holdings.some(h => h.ineligibilityReason === 'CARD_SYNTHESIS_IDENTITY_UNAVAILABLE'))", 'if (false)'],
   ['F1-material-lock', session, 'this.lockInventory(s, gen - 1, state.automationNative?.revision ?? s.revision, gen);', 'void 0;'],
   ['F2-account-scope', session, 'a?.charId === b?.charId && a?.accountId === b?.accountId', 'a?.charId === b?.charId'],

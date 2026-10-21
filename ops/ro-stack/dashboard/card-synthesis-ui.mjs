@@ -220,6 +220,7 @@ export function cardSynthesisSurface(controller) {
     else if (['SUBMITTING', 'WAITING_CONFIRMATION', 'RECONCILING'].includes(state)) notice.textContent = '等待伺服器確認與資料核對';
     else if (controller.inventoryBlocked) notice.textContent = '背包資料已變動，請點此核對材料。';
     else if (snapshot && !snapshot.available) notice.textContent = '請先前往卡片合成服務。';
+    else notice.textContent = '';
     if (controller.inventoryOverflow) notice.textContent = '待核對角色資料已達上限，請重新整理頁面後核對材料。';
     else if (controller.inventoryBlocked && ['REJECTED', 'CLOSED', 'CONFIRMED'].includes(state)) notice.textContent += ' 背包資料待確認，請點此核對材料。';
     paintLoading(state); paint();

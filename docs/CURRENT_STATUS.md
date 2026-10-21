@@ -1,3 +1,9 @@
+## 2026-10-21 G8L-211 卡片合成 review3 窄修候選
+
+preflight 的單次完整權威讀取返回後，建立 pending 前再次檢查當前材料鎖與原選擇是否仍有效；GET 在途收到 compact 推送而失效時不 POST、不保存 pending、不自動重讀／重送，僅保留手動核對。一般材料核對結案後清掉過期提示，真正終態拒絕與結果文字仍保留。
+
+先行紅測試提交 `d2e6e85af` 實跑 3 FAIL；改後定向 19/19 PASS（另含 Web 34 checks）、相鄰 32/32 PASS；材料核對變異 23 killed／0 survived。證據見 `E:/codex-task-data/g211-cardsyn-free/web-fix3/REPORT.md`。本輪僅 source/component，未碰正式機、DB、Native runtime 或瀏覽器；不 push，完整 localci 由中控在 00:05 後另跑，不宣稱產品／發布驗收通過。
+
 ## 2026-10-21 G8L-211 卡片合成 review2 修正候選
 
 材料視窗拒收缺完整身份的 compact 背包投影，保留快照僅供呈現並鎖住提交，等玩家單次核對，不沿用同格舊身份或新增輪詢。材料鎖綁帳號＋角色並跨換角往返保留，各自核對各自結案（最多 64 筆，不淘汰；超限鎖住操作並明示手動重新整理後核對）；compact 投影不沿用已變格或未變格的舊完整身份。拒絕時保存終態 resultingRevision，完整、未過期且跨過該終態的權威快照可用同 inventory generation 證明未變更並結案，部分扣卡則照實保留消耗。合成拒絕改接 service-entry-messages 安全中文查表，並修正存倉准入與補給流程保存兩條文案。

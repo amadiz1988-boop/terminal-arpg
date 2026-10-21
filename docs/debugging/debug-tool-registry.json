@@ -870,7 +870,7 @@
       "status": "READY",
       "path": "scripts/test-g211-cardsyn-fix2.mjs",
       "layers": ["RECONCILE", "COMMAND_DISPATCH"],
-      "covers": ["identity-poor projection refuses material replacement", "account and character scoped material locks through real mount/activate", "terminal revision fenced same-generation authority check", "production rejection consumer safe Chinese messages"],
+      "covers": ["identity-poor projection refuses material replacement", "account and character scoped material locks through real mount/activate", "terminal revision fenced same-generation authority check", "production rejection consumer safe Chinese messages", "in-flight preflight compact fence and selection invalidation prevent pending and POST", "manual material check closes obsolete notice while preserving terminal outcomes"],
       "command": "node --max-old-space-size=2048 --test --test-concurrency=1 --test-timeout=30000 scripts/test-g211-cardsyn-fix2.mjs scripts/test-g211-cardsyn-fix2-messages.mjs",
       "test": "node --max-old-space-size=2048 --test --test-concurrency=1 --test-timeout=30000 scripts/test-g211-cardsyn-fix2.mjs scripts/test-g211-cardsyn-fix2-messages.mjs",
       "limits": "Source/component only: real compact projection, controller, surface and registered mount/preview/activate with bounded in-memory transport and DOM doubles. No Native gameplay, SQL, Browser, live latency or Production acceptance claim."
