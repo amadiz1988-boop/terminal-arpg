@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mountEmotePicker} from '../ops/ro-stack/dashboard/chat-emotes.mjs';
 import {EMOTION_CATALOG} from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
 
 function element() {
   const classes = new Set();
@@ -50,6 +51,9 @@ test('emote registers the original command before acceptance and uses command tr
 
 for (const failure of [
   {status: 0}, {status: 503}, {status: 409, acceptanceUnknown: true},
+  ...[200, 401, 403, 404, 409, 422, 429].map(status => ({status, code: 'NON_JSON_RESPONSE'})),
+  {status: 422, acceptanceUnknown: true, data: {admission: 'refused'}},
+  {status: 422, data: {code: 'EMOTION_BLOCKED'}},
 ]) test(`emote unknown acceptance ${JSON.stringify(failure)} retains the original observer and row`, async () => {
   const f = fixture(), work = f.send();
   f.calls[0].reject(Object.assign(Error('lost'), failure)); await work;
@@ -126,7 +130,9 @@ test('an invalid owner cannot create a pending row or start observing or posting
 test('duplicate tap is single-flight and a proven refusal clears only its own row', async () => {
   const f = fixture(), first = f.send(), second = f.send();
   assert.equal(f.calls.length, 1);
-  f.calls[0].reject(Object.assign(Error('refused'), {status: 422, code: 'EMOTION_BLOCKED'}));
+  const refusal = Object.assign(Error('refused'), {status: 422, code: 'EMOTION_BLOCKED', data: {admission: 'refused'}});
+  assert.equal(commandAdmissionRefused(refusal), true);
+  f.calls[0].reject(refusal);
   await Promise.all([first, second]);
   assert.equal(f.pending.size, 0);
   assert.equal(f.$('#chatStatus').textContent, '角色目前無法使用表情');
