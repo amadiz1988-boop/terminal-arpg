@@ -57,3 +57,37 @@ for (const stage of ['headers', 'body']) test(`auction preferences ${stage} is b
   await flush(); assert.equal(window.AUCTION_LIVE.audio.get().volume, 37);
   window.dispatchEvent(new Event('pagehide')); await context.openingWork;
 });
+
+for (const end of ['deadline', 'pagehide', 'debounce', 'success']) test(`auction audio save ${end} has one bounded view-owned transport`, async t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const requests = [], pending = deferred(), window = new EventTarget();
+  const context = {console, ...http, CommandTracking: globalThis.CommandTracking, window, Event, setTimeout, clearTimeout,
+    createAuctionClient: () => ({raw: {charId: 7}, refresh: async () => {}, detach() {}}),
+    auctionProjection: value => value, connectServicePush: () => ({stop() {}}),
+    localStorage: {getItem: () => null, setItem() {}}, document: {createElement: () => ({}), body: {append() {}},
+      querySelector() {throw Error('unexpected error UI');}}, location: {assign() {}},
+    fetch: async () => ({ok: true, json: async () => ({preferences: {musicVolume: 37}})}),
+    stateFetch: async (url, options) => {requests.push({url, options});
+      return end === 'success' ? {ok: true, json() {throw Error('unused save response body');}} : pending.promise;},
+  };
+  const source = read('poc/auction-v1/live-bootstrap.mjs').replace(/^import .*;\r?\n/gm, '').replace('await open();', 'globalThis.openingWork = open();');
+  vm.runInNewContext(source, context); await context.openingWork;
+  const audio = window.AUCTION_LIVE.audio;
+  audio.set({volume: 38, muted: true}); audio.set({volume: 39, muted: false});
+  if (end === 'debounce') window.dispatchEvent(new Event('pagehide'));
+  t.mock.timers.tick(250); await flush();
+  assert.equal(requests.length, end === 'debounce' ? 0 : 1);
+  if (requests.length) {
+    assert.deepEqual(JSON.parse(requests[0].options.body), {musicVolume: 39, musicEnabled: true, muted: false});
+    assert.ok(requests[0].options.signal, 'save must carry its view lifetime signal');
+    if (end === 'pagehide') window.dispatchEvent(new Event('pagehide'));
+    if (end === 'deadline') t.mock.timers.tick(12_000);
+    await flush();
+    assert.equal(requests[0].options.signal.aborted, end !== 'success');
+  }
+  t.mock.timers.tick(60_000); await flush();
+  assert.equal(requests.length, end === 'debounce' ? 0 : 1, 'deadline and close never retry a save');
+  window.dispatchEvent(new Event('pagehide'));
+  const before = JSON.stringify(audio.get()); pending.resolve({ok: true}); await flush();
+  assert.equal(JSON.stringify(audio.get()), before, 'late save cannot overwrite current audio');
+});
