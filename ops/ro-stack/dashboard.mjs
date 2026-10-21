@@ -3178,10 +3178,12 @@ function claimManualRefusal(error, hadPrevious = false, prepared = false) {
   // W2 fix23 (review22 m-2): a Native command of this press (the supply-policy configuration) was already sent: not a 0-side-effect refusal.
   const wrote = error?.manualTravelWrote === true;
   const status = Number(error?.statusCode);
+  // W3-HF5 (review4 R4-M1): a 503 whose throw site wrote nothing (GRIND_TARGET_BUSY) is a refusal like a 4xx; any other 503 is not.
+  const refusable = error instanceof HttpError && ((status >= 400 && status < 500) || error.refusedBeforeWrite === true);
   if (unqueued && !hadPrevious && !stopped && !wrote) {
-    if (error instanceof HttpError && status >= 400 && status < 500 && !error.admission) error.admission = 'refused';
+    if (refusable && !error.admission) error.admission = 'refused';
   } else if (error?.admission === 'refused') delete error.admission;
-  const ends = prepared || (unqueued && error instanceof HttpError && status >= 400 && status < 500);
+  const ends = prepared || (unqueued && refusable);
   if (ends && error && typeof error === 'object' && error.admission !== 'refused') {
     error.pressEnded = true;
     // a confirmed stop is a known result: settled:'ended'; a confirmed stop whose rows cannot say the character may be teleported yet (fix27) -> settled:'stopped_only'
@@ -3552,9 +3554,11 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         targetMap: mapId, grindTarget: await readGrindTarget(account) };
     if (kind === 'farm' && currentMap === mapId) {
       const activation = await farmSelectionActivation(account, mapId, recovering, requestId);
-      if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm', { activation });
       let command;
+      // W3-HF5 (review4 R4-M1): adopt before the marker, so a refused commit (GRIND_TARGET_BUSY) leaves only the press's own marker
       const restoreTarget = await adoptWorldMapFarmTarget(account, controller, mapId, row);
+      if (!recovering) await writePersistedRelocation(account, mapId, 'world-map-farm', { activation })
+        .catch(async (error) => { await restoreTarget(); throw error; });
       try {
         command = await queueArrivedFarmActivation(account,
           { targetMap: mapId, activation }, Number(controller.revision));
@@ -3578,28 +3582,30 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
         // supply branch fail-closed; ordinary travel uses Native's 0,0 mode.
         if (!row.landing)
           throw new HttpError(409, 'WORLD_MAP_SUPPLY_LANDING_UNAVAILABLE');
-        if (!recovering)
-          await writePersistedRelocation(account, mapId, 'world-map-farm',
-            { parentFarmMap: controller.targetMap ?? null });
-        if (preflight.reason !== 'SUPPLY_REQUIRED')
-          throw new HttpError(503, preflight.reason);
-        const [services, supplyPolicy] = await Promise.all([
-          nativeSupplyServicePlan(account), loadNativeSupplyPolicy(account),
-        ]);
-        const farmRules = mode === 'PERSISTENT_IDLE'
-          ? await buildCanonicalFarmRules(account, { targetMap: mapId,
-              lootEnabled: true, survivalEnabled: true,
-              deathRecoveryEnabled: true }) : null;
-        const restoreTarget = await adoptWorldMapFarmTarget(account, controller, mapId, row);
+        // W3-HF5 (review4 R4-M1): adopt before the marker; every failure up to the INSERT is proven not stored and restores it
+        const restoreTarget = preflight.reason === 'SUPPLY_REQUIRED'
+          ? await adoptWorldMapFarmTarget(account, controller, mapId, row) : null;
         let command;
         try {
+          if (!recovering)
+            await writePersistedRelocation(account, mapId, 'world-map-farm',
+              { parentFarmMap: controller.targetMap ?? null });
+          if (preflight.reason !== 'SUPPLY_REQUIRED')
+            throw new HttpError(503, preflight.reason);
+          const [services, supplyPolicy] = await Promise.all([
+            nativeSupplyServicePlan(account), loadNativeSupplyPolicy(account),
+          ]);
+          const farmRules = mode === 'PERSISTENT_IDLE'
+            ? await buildCanonicalFarmRules(account, { targetMap: mapId,
+                lootEnabled: true, survivalEnabled: true,
+                deathRecoveryEnabled: true }) : null;
           command = await queueOwnershipCommand(account, charId,
             { action: 'prepare_farm_switch', expectedRevision: Number(controller.revision), commandId },
             { targetMap: mapId, anchorX: row.landing?.x ?? 0, anchorY: row.landing?.y ?? 0,
               kind: 'farm', supplyPolicy, ...services,
               ...(farmRules ? { farmRules } : {}) });
         } catch (error) {
-          if (!commandMayBeStored(error)) await restoreTarget();
+          if (restoreTarget && !commandMayBeStored(error)) await restoreTarget();
           throw error;
         }
         return { reason: 'WORLD_MAP_SUPPLY_QUEUED', targetMap: mapId,
@@ -3614,10 +3620,12 @@ async function queuePlayerWorldMapTeleport(account, controller, requestedMapId,
     const intentKind = `world-map-${kind}`;
     const activation = kind === 'farm'
       ? await farmSelectionActivation(account, mapId, recovering, requestId) : null;
-    if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation, requestId });
     let command;
+    // W3-HF5 (review4 R4-M1): adopt before the marker (see the same-map branch)
     const restoreTarget = kind === 'farm'
       ? await adoptWorldMapFarmTarget(account, controller, mapId, row) : null;
+    if (!recovering) await writePersistedRelocation(account, mapId, intentKind, { activation, requestId })
+      .catch(async (error) => { if (restoreTarget) await restoreTarget(); throw error; });
     try {
       command = mode === 'AUTO_FARM'
         ? await queueOwnershipCommand(account, charId,
@@ -3675,12 +3683,15 @@ async function commitGrindTarget(account, decide, { rollback = false } = {}) {
   const path = join(instancesRoot, instanceId(account.accountId), 'grind-target.json');
   let commits = grindTargetCommits.get(key);
   if (!commits) grindTargetCommits.set(key, commits = { generation: 0, waiting: 0, tail: Promise.resolve() });
-  if (!rollback && commits.waiting >= 8) throw new HttpError(503, 'GRIND_TARGET_BUSY', 1);
+  if (!rollback && commits.waiting >= 8)
+    throw Object.assign(new HttpError(503, 'GRIND_TARGET_BUSY', 1), { refusedBeforeWrite: true });
   commits.waiting += 1;
   const run = commits.tail.then(async () => {
-    let raw = null;
-    try { raw = JSON.parse(await readFile(path, 'utf8')); }
+    let text = null, raw = null;
+    try { text = await readFile(path, 'utf8'); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
+    // W3-HF5 (review4 R4-m1): a file that does not parse is no setting, as readGrindTarget reads it; other I/O errors still throw
+    if (text !== null) try { raw = JSON.parse(text); } catch { raw = null; }
     const next = decide(raw, commits.generation);
     if (next === undefined) return { raw, written: false, generation: commits.generation };
     if (next === null) await unlink(path).catch((error) => { if (error.code !== 'ENOENT') throw error; });
@@ -4856,9 +4867,10 @@ const PLAYER_REFUSAL_CODES = new Set([
 // The code is the message's first word: INSUFFICIENT_ZENY carries "required=… current=…" after it, which stays off the wire.
 function playerRefusalCode(error, status) {
   const code = String(error?.message ?? '').split(' ', 1)[0];
-  // a refusal the player can retry shortly answers 503: only these two refused sites carry a code with it
+  // a refusal the player can retry shortly answers 503: only these refused sites carry a code with it
   const listed = status >= 400 && status < 500 ? PLAYER_REFUSAL_CODES.has(code)
-    : status === 503 && (code === 'agent_position_unavailable' || code === 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE');
+    : status === 503 && (code === 'agent_position_unavailable' || code === 'SERVICE_ENTRY_ADMISSION_UNAVAILABLE' ||
+      code === 'GRIND_TARGET_BUSY');
   return listed ? { code } : {};
 }
 // END PLAYER_REFUSAL_CODES

@@ -721,7 +721,7 @@
     MANUAL_TRAVEL_STOP_UNCONFIRMED: '掛機尚未確認停止，請稍後再試', MANUAL_TRAVEL_SETTLEMENT_TIMEOUT: '傳送尚未確認完成，請稍後確認角色位置',
     // W2 fix21 (整合預演 r4 M1): the other reasons a command route marks admission:'refused' (services, hunt, saved town). The server list is
     // PLAYER_REFUSAL_CODES; scripts/test-w2-fix21-refused-codes-text.mjs scans the server source so every one of them has a sentence here.
-    agent_position_unavailable: '角色位置暫時無法確認，請稍後再試', SERVER_AGENT_IDLE_REQUIRED: '請等角色停止目前的行動後再試',
+    agent_position_unavailable: '角色位置暫時無法確認，請稍後再試', GRIND_TARGET_BUSY: '掛機地圖設定正在更新，請稍後再選一次', SERVER_AGENT_IDLE_REQUIRED: '請等角色停止目前的行動後再試',
     SAVED_TOWN_REQUIRES_PRESENCE: '角色需要在該城鎮才能設為儲存據點', HUB_SAVE_REQUIRED: '儲存據點只能設在世界樹',
     LEGACY_OPENKORE_MIGRATION_REQUIRED: '此角色尚未切換到伺服器代理，暫時無法操作', character_required: '請先選擇角色',
     invalid_command_id: '這次操作的識別碼無效，請重新整理頁面後再試',

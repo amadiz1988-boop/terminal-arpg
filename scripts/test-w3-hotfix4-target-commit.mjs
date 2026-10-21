@@ -405,7 +405,7 @@ test('fix5 R4-M1：取消了先前旅程時，同一個 GRIND_TARGET_BUSY 不能
 test('fix5 R4-M1：GRIND_TARGET_BUSY 的 503 回應帶 code，網頁有中文白話', () => {
   const codes = runInNewContext(between('const PLAYER_REFUSAL_CODES = new Set([', '\nfunction playerRefusalCode') + '\n' +
     topLevel('function playerRefusalCode(') + '\nplayerRefusalCode', { Set, String });
-  assert.deepEqual(codes(new HttpError(503, 'GRIND_TARGET_BUSY', 1), 503), { code: 'GRIND_TARGET_BUSY' });
+  assert.deepEqual({ ...codes(new HttpError(503, 'GRIND_TARGET_BUSY', 1), 503) }, { code: 'GRIND_TARGET_BUSY' });
   const page = readFileSync(join(stack, 'dashboard/state-delta.js'), 'utf8');
   assert.match(page, /GRIND_TARGET_BUSY: '[^'A-Za-z]*[一-鿿][^']*'/, 'state-delta.js 要有中文句子');
 });
@@ -433,3 +433,15 @@ test('fix5 R4-m1：損毀檔上玩家選圖照常提交；其他讀檔錯誤（�
   assert.equal(failed.error?.code, 'EACCES');
   assert.equal(w.fs.current().mapId, FARM, 'I/O 錯誤時不寫入');
 });
+
+// fix5 順序護欄：選圖先提交目標、再寫 marker；marker 寫入失敗時一定沒有指令，目標要還原（不是紅測試：改前根本還沒提交目標）。
+for (const [name, branch] of Object.entries(branches)) {
+  test(`fix5 ${name}：marker 寫入失敗＝確定未入列，還原 A`, async () => {
+    const w = world(branch);
+    w.context.writePersistedRelocation = async () => { throw new Error('EIO: marker write failed'); };
+    const result = await outcome(w.select());
+    assert.match(String(result.error?.message), /EIO/);
+    assert.equal(w.db.rows.size, 0);
+    assert.deepEqual(w.fs.current(), { mapId: OLD, source: 'PLAYER_OVERRIDE', updatedAt: 1 });
+  });
+}
