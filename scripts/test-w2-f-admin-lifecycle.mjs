@@ -65,20 +65,20 @@ class Node {
   querySelector(key) {if (!this.nodes.has(key)) this.nodes.set(key, new Node()); return this.nodes.get(key);}
   querySelectorAll() {return [];}
   addEventListener(name, fn) {this.listeners.set(name, fn);}
-  click() {return this.listeners.get('click')?.();}
+  click(event) {return this.listeners.get('click')?.(event);}
 }
 function page({api = {}, fetch = async () => response({}), characters = [{charId: 7, name: 'A'}, {charId: 8, name: 'B'}]} = {}) {
-  const nodes = new Map(), window = new EventTarget(); window.location = {};
-  const document = {getElementById(key) {if (!nodes.has(key)) nodes.set(key, new Node()); return nodes.get(key);}, querySelectorAll: () => []};
+  const nodes = new Map(), buttons = new Map(), window = new EventTarget(); window.location = {};
+  const document = {getElementById(key) {if (!nodes.has(key)) nodes.set(key, new Node()); return nodes.get(key);}, querySelectorAll: selector => buttons.get(selector) ?? [], querySelector: () => null};
   const full = readFileSync(new URL('../ops/ro-stack/dashboard/admin/server-ops.js', import.meta.url), 'utf8');
   const source = full.replace(/^import [\s\S]*? from '[^']+';\r?\n/gm, '').split('/* ---------- boot ---------- */')[0];
   const navigation = full.split('\n').find(line => line.startsWith("window.addEventListener('hashchange'"));
   assert.ok(navigation, 'exercise the actual hash navigation handler');
   const context = {console, ...http, ...sort, ...rescue, AbortController, Event, setTimeout, clearTimeout, document, window,
     location: {hash: '#characters'}, createRescueApi: () => api, fetch};
-  const result = vm.runInNewContext(source + '\nrender = () => {}; renderTop = () => {};\n' + navigation + '\n({state, runRescue, runLifecycle, runAdminFarm, loadCharacters, refresh, refreshCharacters, checkRescue, openSupportDebug, confirmRescue, navigate(tab) {location.hash = "#" + tab; window.dispatchEvent(new Event("hashchange"));}})', context);
+  const result = vm.runInNewContext(source + '\nrender = () => {}; renderTop = () => {};\n' + navigation + '\n({state, wireViewHandlers, runRescue, runLifecycle, runAdminFarm, loadCharacters, refresh, refreshCharacters, checkRescue, openSupportDebug, confirmRescue, navigate(tab) {location.hash = "#" + tab; window.dispatchEvent(new Event("hashchange"));}})', context);
   result.state.characters = characters;
-  return {...result, nodes, window, context};
+  return {...result, nodes, buttons, window, context};
 }
 
 test('Admin UI PENDING stays pending, retains the original identity, and does not reload world state', async () => {
@@ -183,4 +183,57 @@ test('Admin manual UI continuation is single flight and retains the exact origin
   pending.resolve({...final, phase: 'confirmed'}); await work;
   assert.equal(submits, 1); assert.equal(reads.length, 1); assert.equal(reads[0].prior.requestId, rid);
   assert.equal(h.state.charActions[7].status, 'confirmed'); assert.equal(h.state.charActions[7].resultUrl, final.resultUrl);
+});
+
+test('Admin rescue records its original request identity before the POST can hang', async () => {
+  const pending = deferred(), progress = [];
+  const api = rescue.createRescueApi({requestId: () => rid, fetchImpl: () => pending.promise});
+  const work = api.run('stopAfk', 7, {state: {revision: 4}, onProgress: p => progress.push(p)});
+  await flush();
+  try {
+    assert.equal(progress[0].requestId, rid);
+    assert.equal(progress[0].resultUrl, `/api/admin/characters/7/rescue-commands/${rid}`);
+  } finally {pending.resolve(response({ok: false, error: 'stale_revision'}, 409)); await work;}
+});
+
+test('Admin rescue preserves the submitted identity when its view is closed', async () => {
+  const pending = deferred(), identity = {requestId: rid, resultUrl: `/api/admin/characters/7/rescue-commands/${rid}`};
+  const h = page({api: {action: () => ({label: '停止掛機'}), run: async (id, charId, options) => {options.onProgress({phase: 'submitting', ...identity}); return pending.promise;}}});
+  const work = h.runRescue(7, 'stopAfk', {revision: 4}); await flush(); h.navigate('servers');
+  assert.equal(h.state.charActions[7].status, 'pending');
+  assert.equal(h.state.charActions[7].requestId, rid); assert.equal(h.state.charActions[7].resultUrl, identity.resultUrl);
+  pending.resolve({...identity, phase: 'confirmed'}); await work;
+  assert.equal(h.state.charActions[7].status, 'pending');
+});
+
+for (const action of ['rescue', 'farm']) test(`Admin ${action} cannot adopt a reply for the same character with a changed account owner`, async () => {
+  const pending = deferred(), calls = [];
+  const h = page({api: {action: () => ({label: '停止掛機'}), run: () => pending.promise}, fetch: async path => {calls.push(path); return pending.promise;}, characters: [{charId: 7, name: 'A', accountId: 10, controlOwner: 'SERVER_AGENT'}]});
+  const work = action === 'rescue' ? h.runRescue(7, 'stopAfk', {revision: 4}) : h.runAdminFarm(7);
+  await flush(); h.state.characters = [{charId: 7, name: 'new owner', accountId: 11, controlOwner: 'PLAYER'}];
+  pending.resolve(action === 'rescue' ? {phase: 'confirmed', requestId: rid} : response({ok: true})); await work;
+  assert.notEqual(h.state.charActions[7].status, 'confirmed'); assert.equal(h.state.events.length, 0);
+  assert.equal(calls.length, action === 'farm' ? 1 : 0);
+});
+
+function metaButton(h) {
+  const button = new Node(), row = new Node(); button.dataset.saveMeta = '7';
+  row.querySelector('[data-origin-edit]').value = 'ADMIN'; row.querySelector('[data-role-edit]').value = 'TEST';
+  h.buttons.set('[data-save-meta]', [button]); h.wireViewHandlers();
+  return {button, click: () => button.click({target: {closest: () => row}})};
+}
+
+test('Admin metadata unknown acceptance stays disabled without a readback or duplicate POST', async () => {
+  const calls = [], h = page({fetch: async (path, options) => {calls.push({path, options}); throw Error('offline');}});
+  const save = metaButton(h);
+  await save.click().catch(() => {}); assert.equal(save.button.disabled, true);
+  await save.click().catch(() => {}); assert.equal(calls.length, 1); assert.equal(calls[0].options.method, 'POST');
+});
+
+test('Admin metadata response after a tab roundtrip cannot publish an event or reload the roster', async () => {
+  const pending = deferred(), calls = [];
+  const h = page({fetch: async path => {calls.push(path); return pending.promise;}}), save = metaButton(h);
+  const work = save.click().catch(() => {}); await flush(); h.navigate('servers'); h.navigate('characters');
+  pending.resolve(response({characterOrigin: 'ADMIN', characterRole: 'TEST'})); await work;
+  assert.equal(calls.length, 1); assert.equal(h.state.events.length, 0);
 });
