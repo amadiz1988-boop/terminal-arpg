@@ -1,8 +1,10 @@
 # D23 既有測試斷言守門
 
-可信入口：中控 `g211-tools/localci.sh <worktree> [main SHA] [logdir]` 的獨立 `assert` 組，從固定 `origin/main` Git 物件匯出守門，明確傳入 root/base/head；不執行候選 PR 自帶的守門，也不依賴 package.json 接線。`merge.ps1` 核對固定 main/head 的成功收據，缺檔、未執行或失敗皆紅。main 尚無守門時也紅，首次導入必須由中控處理，不能以 PR 版本代替。
+可信入口提案：`fix1/proposed/localci.sh <worktree> [main SHA] [logdir]` 的獨立 `assert` 組，從固定 `origin/main` Git 物件匯出守門，明確傳入 root/base/head；不執行候選 PR 自帶的守門，也不依賴 package.json 接線。`proposed/merge.ps1` 呼叫同目錄 localci，核對固定 main/head 的完整成功收據，缺收據、未執行或失敗皆紅。共用 `g211-tools` 由中控在守門 PR 合併後換上，工作者不得直接修改。
 
-`npm run test:assertion-changes` 僅跑自測及變異；localci 的 notify 組先跑自測，再以 `run-ci-suite.mjs` 無 shell 執行原 notify 清單，避免 Windows cmd.exe 長度上限。自測不是可信掃描的替代品。手動診斷（使用工作樹版本，不能當合併閘門）：
+首次導入（中控 2026-10-22 13:30 追加）：只有成功查詢 main 樹、確認無守門且完整歷史從未安裝守門時，才輸出 `TRUSTED_ASSERTION_GATE SKIP bootstrap (main has no guard)` 並成功。main 已有守門即必跑；讀取失敗、安裝後被刪除、歷史不完整不能退回 bootstrap。merge receipt 檢查獨立查 main 樹與歷史，僅相同條件接受該完整 SKIP 行，不能以候選 PR 守門代替。
+
+`npm run test:assertion-changes` 僅跑自測及變異；localci 的 notify 組先跑自測，再以 `run-ci-suite.mjs` 無 shell 執行原 notify 清單，避免 Windows cmd.exe 長度上限。相容尚未合入 runner 的工作樹：缺 `scripts/run-ci-suite.mjs` 時退回 `npm run test:g211-notify`，保留實際 exit code；不能因缺 runner 就紅，也不能吞掉 fallback 的失敗。自測不是可信掃描的替代品。手動診斷（使用工作樹版本，不能當合併閘門）：
 
 ```sh
 node --max-old-space-size=512 scripts/check-assertion-changes.mjs --base origin/main --head HEAD
