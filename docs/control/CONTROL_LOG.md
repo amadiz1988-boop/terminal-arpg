@@ -1,3 +1,11 @@
+## 2026-10-23 01:28:50 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #311 @ e33fcb1f2efaae16e66e2dc4dd6b2960fee05465
+
+Stage 0 PR-B：Web 讀 PA 的腳本改走共用展開器（純包裝）
+
+本機 CI（乾淨 worktree：origin/main 628f74b3 + 鎖定 head 合併結果）：綠，1249 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr311-e33fcb1-20261023-012853
+
+測試改動：7 個既有測試檔，中控逐行核准。理由：D31：7 個既有測試只把讀 persistent_agent.cpp 的地方包上 expandNativeSource（每檔 +2/-1，中控逐行審過）；斷言、期望值未動（diff E:\codex-task-data\g211-tools\merge-log\pr311-test-changes.diff）
+
 ## 2026-10-23 01:35:23 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #314 MERGED → cd643f386cd69acd99a8d6e57e1fe06f446ac25d
 
 head 369da916e8508a5f1f48fc2c8d23271d5f2387f6（--match-head-commit）。
