@@ -25,6 +25,11 @@ test('scheduled notify retains every frozen file and names every added file exac
   assert.equal(files.length, new Set(files).size, 'no repeated files across stages');
   for (const file of frozen) assert.ok(files.includes(file), `missing frozen file: ${file}`);
   assert.deepEqual(files.filter(file => !frozen.has(file)), [
+    'scripts/test-pa-readers.mjs',
+    'scripts/test-pa-readers-integration.mjs',
+    'scripts/test-pa-reader-origins.mjs',
+    'scripts/test-w2-f-reload-bootstrap.mjs',
+    'scripts/test-w2-f-arrival-status.mjs',
     'scripts/test-w2-f-admin-result-identity.mjs',
     'scripts/test-w2-f-social-lifecycle.mjs',
     'scripts/test-w2-f-notify-runner.mjs',
