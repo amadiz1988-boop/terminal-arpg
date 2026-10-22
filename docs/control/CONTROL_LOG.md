@@ -1,3 +1,9 @@
+## 2026-10-23 01:00:51 (UTC+8) G8L-211 MERGE START amadiz1988-boop/terminal-arpg PR #313 @ 7b5cc570dedaecdf437293d9914765ece5c2ef60
+
+KRM 測試瀏覽器關閉照 Puppeteer 做法（殺樹＋等 exit＋後備）
+
+本機 CI（乾淨 worktree：origin/main 0fd5537c + 鎖定 head 合併結果）：綠，1110 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\terminal-arpg-pr313-7b5cc57-20261023-010055
+
 ## 2026-10-23 00:05:16 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #312 MERGED → 0fd5537c37273e2e4e0dcbb3c0c894e1fcaf135c
 
 head 23a7ebc8e3c33447f961feef9b4353eac0dd81e2（--match-head-commit）。
