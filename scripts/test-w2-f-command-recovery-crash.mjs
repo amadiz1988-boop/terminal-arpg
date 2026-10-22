@@ -78,8 +78,9 @@ for (const count of [1, 256]) test(`lost abandon reply: ${count} claimed unknown
   const shared = origin(), c = browser(shared.viewer());
   const journal = c.CommandTracking.captureRecovery().journal;
   const ids = Array.from({length: count}, (_, i) => `10000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+  const freshId = '10000000-0000-4000-8000-999999999999';
   for (const commandId of ids) await journal.begin(owner, commandId);
-  if (count === 256) await assert.rejects(journal.begin(owner, id), {code: 'COMMAND_RECOVERY_FULL'});
+  if (count === 256) await assert.rejects(journal.begin(owner, freshId), {code: 'COMMAND_RECOVERY_FULL'});
   let controls = 0, reads = 0;
   const read = async () => {reads++; throw Object.assign(Error('missing'), {status: 404});};
   const abandon = async () => {controls++; throw Error('lost control acknowledgement');};
@@ -98,7 +99,7 @@ for (const count of [1, 256]) test(`lost abandon reply: ${count} claimed unknown
       assert.equal(JSON.parse(shared.data.get(key)).entries.length, 0, 'claimed 404 rows cannot permanently fill the journal');
       for (const commandId of ids) assert.equal(restored.StateDelta.commands.latest(commandId), null, '404 is not a gameplay terminal');
       let sent = 0;
-      await restored.CommandTracking.post(async () => {sent++; return {data: {accepted: true}};}, {commandId: id, charId: 7});
+      await restored.CommandTracking.post(async () => {sent++; return {data: {accepted: true}};}, {commandId: freshId, charId: 7});
       assert.equal(sent, 1, 'a fresh command can reach transport after recovery from the 256 cap');
     } finally {second.closed(); restored.CommandTracking.cancelAll();}
   } finally {first.closed(); next.CommandTracking.cancelAll(); c.CommandTracking.cancelAll();}
