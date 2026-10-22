@@ -1,6 +1,7 @@
 import { createAuctionClient, auctionProjection, auctionResultLines } from '../../auction-client.mjs';
 import { connectServicePush } from '../../service-push.mjs';
 import {stateFetch} from '../../state-write.mjs';
+import {readResponseJson, requestResponseJson} from '../../http-read.mjs';
 const client = createAuctionClient({update: showResult});
 const messages = {
   READ_TIMEOUT: '讀取逾時，請按「重新整理」手動再讀一次。',
@@ -48,15 +49,16 @@ async function open() {
   await client.refresh(undefined, {signal: origin.signal});
   if (!owns()) return;
   push?.stop();
-  push = connectServicePush({characterId: client.raw.charId,
+  push = connectServicePush({characterId: client.raw.charId, accountId: client.raw.accountId,
     onMail: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
     onService: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
     onTaken: () => { taken = true; suspend('taken'); document.querySelector('#auction').inert = true; },
     onLock: ({locked}) => {if (owns()) document.querySelector('#auction').inert = locked;}});
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('ro-audio') || '{}'); } catch {}
-  try { const response = await fetch('/api/preferences', { credentials: 'same-origin', cache: 'no-store' });
-    if (response.ok) saved = { ...saved, ...(await response.json()).preferences, ...(typeof saved.muted === 'boolean' ? { muted: saved.muted } : {}) };
+  try {
+    const {response, data} = await readResponseJson(fetch, '/api/preferences', {signal: origin.signal, isCurrent: owns});
+    if (response.ok && owns()) saved = { ...saved, ...data.preferences, ...(typeof saved.muted === 'boolean' ? { muted: saved.muted } : {}) };
   } catch {}
   if (!owns()) return;
   let audio = { volume: saved.musicVolume ?? 40, muted: !!saved.muted || saved.musicEnabled === false };
@@ -67,8 +69,12 @@ async function open() {
     saved = { ...saved, ...patch }; audio = { ...value };
     try { localStorage.setItem('ro-audio', JSON.stringify(saved)); } catch {}
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => stateFetch('/api/preferences', { method: 'POST', credentials: 'same-origin', keepalive: true,
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }).catch(() => {}), 250);
+    saveTimer = setTimeout(() => {
+      if (!owns()) return;
+      void requestResponseJson(stateFetch, '/api/preferences', {method: 'POST', keepalive: true,
+        signal: origin.signal, isCurrent: owns, decode: null,
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(patch)}).catch(() => {});
+    }, 250);
   }
   Object.assign(window.AUCTION_LIVE ??= {}, {
     client, initial: auctionProjection(client.raw), project: () => auctionProjection(client.raw), close, message, showResult,

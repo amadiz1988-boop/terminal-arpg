@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import vm from 'node:vm';
+import {runClassicAppInContext} from './lib/classic-app-fixture.mjs';
 import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 const { StateSseBroker } = await import(process.env.G211_WAITING_BROKER ?? '../ops/ro-stack/state-sse.mjs');
@@ -44,7 +45,7 @@ function browser(initialInterest = 'combat') {
   vm.runInContext(read('ops/ro-stack/dashboard/command-tracking.js'), c);
   const realStateEventSource = c.StateDelta.StateEventSource;
   c.StateDelta.StateEventSource = Source;
-  vm.runInContext(`
+  runClassicAppInContext(`
     let stateStream = null, stateStreamInterest = null, stateStreamSeenAt = 0;
     let inventoryLoading = false, pushApplyFailed = false, streamWatchdog = null;
     const authenticated = true, policyForInterest = () => ({ statePollMs: document.hidden ? 0 : 5000 });
@@ -83,7 +84,7 @@ function browser(initialInterest = 'combat') {
     this.lock = () => connectionLock.lost();
     this.visibility = hidden => { document.hidden = hidden; document.visibilityState = hidden ? 'hidden' : 'visible'; document.dispatchVisibility(); restartStatePolling(); };
     this.interest = value => { interest = value; restartStatePolling(); };
-  `, c);
+  `, c, app);
   c.document.dispatchVisibility = () => visibilityListeners.forEach(fn => fn());
   return { c, sources, redirects, stateRequests, realStateEventSource, source: sources[0], now: () => now,
     page: type => pageListeners.get(type)(),

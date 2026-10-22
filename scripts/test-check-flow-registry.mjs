@@ -136,6 +136,22 @@ test('fixture inventory: every kind is found, tests/comments/DOM listeners are n
   assert.equal(checkRegistry({ entries, nativeSkipped }, registryFrom({ entries }), { today: TODAY }).ok, true);
 }));
 
+test('classic bounded wrappers retain each asset and telemetry caller in the inventory', () => withRepo(app(`
+readClassicAsset('/ro/maps/field.fld2.bin');
+readClassicAsset('/ro/data/skill-trees.json');
+const assetRead = readClassicAsset;
+assetRead('/ro/client/manifest.json');
+sendClassicTelemetry('/api/web-experience/telemetry', {method: 'POST'});
+`), (root) => {
+  const rows = scanRepo(root, NATIVE(root)).entries.filter(row => row.kind === 'client-call');
+  for (const key of [
+    "readClassicAsset('/ro/maps/field.fld2.bin'",
+    "readClassicAsset('/ro/data/skill-trees.json'",
+    "assetRead('/ro/client/manifest.json'",
+    "sendClassicTelemetry('/api/web-experience/telemetry'",
+  ]) assert.ok(rows.some(row => row.key === key), `missing bounded wrapper caller: ${key}`);
+}));
+
 test('an unregistered route fails, also a new method on a registered path and a new regex route', () => withRepo({}, (root) => {
   for (const add of [
     "if (url.pathname === '/api/new-thing') return 1;\n",

@@ -18,7 +18,7 @@ import { createFarmOperationLifecycle } from '../ops/ro-stack/dashboard/farm-ope
 import { manualTravelIntent, teleportStepCommandId } from '../ops/ro-stack/persistent-agent/teleport-request-dedupe.mjs';
 import { normalizeGachaIntent, prepareGachaIntent, admitGachaIntent } from '../ops/ro-stack/gacha-transaction.mjs';
 import { createLiveStatusView } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
-import { buildCommandView } from '../ops/ro-stack/command-result-push.mjs';
+import { buildCommandView, createCommandResultPush } from '../ops/ro-stack/command-result-push.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -252,6 +252,7 @@ function ownership(overrides = {}) {
     readCardSynthesisSnapshot: async () => ({}), validateCardSynthesisIntent: () => ({}),
     readMerchantSnapshot: async () => ({ consistent: true, available: true, revision: 9, map: 'prontera', shops: [], inventoryGeneration: 1 }),
     ...overrides };
+  context.commandResultPush = createCommandResultPush({sql: text => context.sql(text), broker: {}});
   return runInNewContext(section('async function queueOwnershipCommand(', '\n// P2I canonical job-commit transport.') + '\nqueueOwnershipCommand', context);
 }
 const intent = (action, extra = {}) => ({ action, commandId: id(), expectedRevision: 9, npcName: 'Kafra', targetMap: 'prontera', itemId: 501, quantity: 1, ...extra });

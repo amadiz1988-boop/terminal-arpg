@@ -71,7 +71,7 @@ test('GATE_404: seed 0x211, 200 unknown paths × four write methods, 0 handlers/
 
 test('GATE_ACTION: browser cannot send server-only or unknown ownership actions', async () => {
   const g = gate(), db = sqlRig();
-  const playerActions = new Set(COMMAND_TABLE.filter(entry => entry.path === '/api/ro/agents/:id/ownership/commands').flatMap(nativeActionsOf));
+  const playerActions = new Set(COMMAND_TABLE.filter(entry => entry.path === '/api/ro/agents/:id/ownership/commands').map(entry => entry.match.action));
   const actions = new Set([...ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTION }), ...EMOTION_ACTIONS, ...GACHA_ACTIONS, 'unknown']);
   for (const action of [...actions].filter(action => !playerActions.has(action))) {
     let handlers = 0;
@@ -80,6 +80,26 @@ test('GATE_ACTION: browser cannot send server-only or unknown ownership actions'
     assert.equal(handlers, 0);
   }
   assert.equal(db.queries.length, 0);
+});
+
+test('GATE_ACTION: registered Web abandon control can only write a terminal, never enqueue Native work', async () => {
+  const g = gate(), db = sqlRig();
+  await run(g, 'POST', '/api/ro/agents/7/ownership/commands', {action: 'abandon'}, async () => {
+    const grant = commandWriteGrant('abandon');
+    for (const options of [{}, {parameterized: true}, {recovery: {sessionId: 's', accountId: 3}}]) {
+      await assert.rejects(async () => enqueueCommand(grant, {...row('abandon'), ...options}, {sql: db.sql, ...options}));
+      assert.equal(db.queries.length, 0);
+    }
+    await assert.rejects(async () => write('service_shop_buy', db), /COMMAND_WRITE_UNGRANTED/);
+    await enqueueCommand(grant, {...row('abandon'), abandon: true}, {sql: db.sql});
+    assert.equal(db.queries.length, 1);
+    assert.match(db.queries[0][0], /,'ABANDONED','COMMAND_NOT_DELIVERED',CURRENT_TIMESTAMP\(3\),CURRENT_TIMESTAMP\(3\)\); SELECT ROW_COUNT\(\);$/);
+    assert.doesNotMatch(db.queries[0][0], /QUEUED|UPDATE|SELECT .* FROM/);
+    for (const options of [{parameterized: true}, {recovery: {sessionId: 's', accountId: 3}}]) {
+      await assert.rejects(async () => enqueueCommand(grant, {...row('abandon'), abandon: true, ...options}, {sql: db.sql, ...options}));
+      assert.equal(db.queries.length, 1);
+    }
+  });
 });
 
 test('GATE_WRITE: no ticket, forged ticket, mismatched action, GET/delegated writes have 0 SQL', async () => {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const context = vm.createContext({ globalThis: {} });
+const context = vm.createContext({ globalThis: {}, AbortController, setTimeout, clearTimeout });
+vm.runInContext(await readFile('ops/ro-stack/dashboard/command-tracking.js', 'utf8'), context);
 vm.runInContext(
   await readFile('ops/ro-stack/dashboard/original-minimap.js', 'utf8'),
   context,

@@ -71,20 +71,29 @@
     let zoom = 1;
     const records = new Map();
 
-    async function loadManifest() {
+    async function readManifest(signal) {
       if (manifest) return manifest;
       if (!manifestPromise) {
-        manifestPromise = fetchImpl(manifestUrl, { cache: 'default' })
-          .then((response) => {
-            if (!response.ok) throw new Error(`manifest ${response.status}`);
-            return response.json();
-          })
-          .then((value) => {
-            manifest = value;
-            return value;
-          });
+        const work = (async () => {
+          const response = await fetchImpl(manifestUrl, {cache: 'default', signal});
+          signal.throwIfAborted();
+          if (!response.ok) throw new Error(`manifest ${response.status}`);
+          const value = await response.json();
+          signal.throwIfAborted();
+          manifest = value;
+          return value;
+        })();
+        manifestPromise = work;
+        const cancel = () => {if (manifestPromise === work) manifestPromise = null;};
+        signal.addEventListener('abort', cancel, {once: true});
+        work.then(() => signal.removeEventListener('abort', cancel), () => {
+          signal.removeEventListener('abort', cancel); cancel();
+        });
       }
       return manifestPromise;
+    }
+    function loadManifest() {
+      return root.CommandTracking.boundedAsset(readManifest);
     }
 
     function entryFor(map) {
@@ -101,9 +110,9 @@
         entry: null,
         image: null,
       };
-      record.promise = (async () => {
-        try {
-          await loadManifest();
+      record.promise = root.CommandTracking.boundedAsset(async signal => {
+          await readManifest(signal);
+          signal.throwIfAborted();
           record.entry = entryFor(map);
           if (
             !record.entry ||
@@ -118,12 +127,16 @@
           record.image = await new Promise((resolve, reject) => {
             const image = new ImageClass();
             image.decoding = 'async';
-            image.onload = () => resolve(image);
-            image.onerror = () => reject(new Error('image load failed'));
+            const cleanup = () => {image.onload = null; image.onerror = null; signal.removeEventListener('abort', cancel);};
+            const cancel = () => {cleanup(); image.src = ''; reject(new Error('image load cancelled'));};
+            image.onload = () => {if (signal.aborted) return; cleanup(); resolve(image);};
+            image.onerror = () => {cleanup(); reject(new Error('image load failed'));};
+            signal.addEventListener('abort', cancel, {once: true});
             image.src = assetRoot
               ? `${assetRoot}/${record.entry.webAsset.split('/').pop()}`
               : record.entry.webAsset;
           });
+          signal.throwIfAborted();
           if (
             Number(record.image.naturalWidth || record.image.width) !==
               Number(record.entry.width) ||
@@ -137,17 +150,12 @@
           }
           record.status = 'READY';
           return record;
-        } catch {
-          record.status = 'FALLBACK';
-          record.reason = record.entry
-            ? FALLBACK_REASONS.LOAD_FAILED
-            : FALLBACK_REASONS.MISSING;
-          record.image = null;
-          return record;
-        } finally {
-          onChange(record);
-        }
-      })();
+      }).catch(() => {
+        record.status = 'FALLBACK';
+        record.reason = record.entry ? FALLBACK_REASONS.LOAD_FAILED : FALLBACK_REASONS.MISSING;
+        record.image = null;
+        return record;
+      }).finally(() => onChange(record));
       records.set(map, record);
       return record.promise;
     }

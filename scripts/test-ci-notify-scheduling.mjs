@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
 const scripts = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts;
-const command = scripts['test:g211-notify'];
+const command = expandNotifyCommand(scripts['test:g211-notify']);
 const batches = command.split(' && ').filter(part => /\bnode .* --test /.test(part));
 const guards = [
   'test-check-no-handler-native-wait.mjs',

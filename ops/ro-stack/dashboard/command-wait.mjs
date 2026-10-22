@@ -2,7 +2,7 @@
 import './command-tracking.js';
 import { commandOutcome, isSettled, isTerminalOutcome } from './command-outcome.mjs';
 export { commandOutcome, isSettled };
-export const TERMINAL_STATUSES = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED']);
+export const TERMINAL_STATUSES = new Set(['CONFIRMED', 'REJECTED', 'CANCELLED', 'FAILED', 'ABANDONED']);
 export const isTerminalCommand = command => isTerminalOutcome(commandOutcome(command));
 export const commandResults = () => globalThis.StateDelta?.commands ?? null;
 

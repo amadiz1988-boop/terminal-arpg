@@ -3,6 +3,7 @@ import { requestIntent, withRequestIntent } from './command-request-intent.mjs';
 import { ADMISSION_INVALID, NO_STORED_COMMAND, stampAdmission } from './command-admission-mark.mjs';
 import { databaseQueueFull } from './dashboard-query-monitor.mjs';
 import { commandRoutes, commandRoutePatterns } from './command-table.mjs';
+import { isAbandonIntent } from './command-table.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const stable = value => Array.isArray(value) ? value.map(stable)
@@ -53,13 +54,17 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
       for (const [id, entries] of characters) { prune(entries, time); if (!entries.size) characters.delete(id); }
     }
     let entries = characters.get(owner);
-    const prior = entries?.get(body.commandId);
-    if (prior && !expired(prior, time)) {
-      if (prior.hash !== hash) throw new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict');
-      return prior.promise;
-    }
+    // The control owns a separate in-memory receipt, but still writes the ORIGINAL database primary key.
+    const cacheId = isAbandonIntent(namespace, body) ? `abandon:${body.commandId}` : body.commandId;
+    const prior = entries?.get(cacheId);
+    if (prior && !expired(prior, time) && prior.hash !== hash)
+      throw new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict');
+    // Same UUID, same request: cached replies never spend another admission slot (DECISIONS 2026-10-21).
+    if (prior && !expired(prior, time)) return prior.promise;
+    try { options.admit?.(); }
+    catch (error) { throw options.resend ? stampAdmission(error, 'unknown') : error; }
     if (!entries) characters.set(owner, entries = new Map());
-    if (prior) entries.delete(body.commandId);
+    if (prior) entries.delete(cacheId);
     if (entries.size >= maxEntries) prune(entries, time);
     // Never discard an active/unexpired identity to admit another mutation.
     // Coded (P-IR-0): the browser tells "never reached the DB" from a network failure and may retry.
@@ -70,10 +75,10 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
       throw full;
     }
     const entry = { hash, settled: false, finished: 0, promise: null };
-    entries.set(body.commandId, entry);
+    entries.set(cacheId, entry);
     const forgetRefusal = () => {
-      if (entries.get(body.commandId) !== entry) return;
-      entries.delete(body.commandId);
+      if (entries.get(cacheId) !== entry) return;
+      entries.delete(cacheId);
       if (!entries.size && characters.get(owner) === entries) characters.delete(owner);
     };
     const intent = requestIntent(account, body, namespace, { resend: options.resend === true });

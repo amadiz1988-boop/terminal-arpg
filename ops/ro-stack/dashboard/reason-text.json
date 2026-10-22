@@ -3,6 +3,7 @@
  "generic": "這次操作沒有完成，請稍後再試",
  "progressText": "處理中，請稍候",
  "outcome": {
+  "ABANDONED": "沒有送達，請再試一次",
   "CHECKING": "結果確認中",
   "UNCERTAIN": "結果未定，勿重送",
   "UNKNOWN_CLOSED": "結果未定（已結案），請以目前的背包、倉庫與金錢為準"
@@ -34,6 +35,7 @@
   "supplyWeight": ["supplyWeight"]
  },
  "text": {
+  "COMMAND_NOT_DELIVERED": "沒有送達，請再試一次",
   "nothing_to_stop": "目前沒有進行中的掛機。",
   "ownership_conflict": "角色目前由其他控制來源持有",
   "agent_not_owner": "角色目前由其他控制來源持有",
@@ -741,6 +743,7 @@
    "farm_relocation_in_progress": "上一次傳送仍在處理中，請稍候再試"
   },
   "serviceEntry": {
+   "COMMAND_NOT_DELIVERED": "沒有送達，請再試一次",
    "STORAGE_ADMISSION_REJECTED": "此道具目前無法存入倉庫，請確認道具限制與倉庫空間。",
    "SUPPLY_STAGE_SAVE_UNAVAILABLE": "補給流程狀態無法保存，請核對角色現況。",
    "SERVICE_ENTRY_COMBAT_RESTRICTED": "決鬥或 PK 狀態中無法進入服務。",

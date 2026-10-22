@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 import { waitForCommandResult, createServerAgentStatQueue } from '../ops/ro-stack/persistent-agent/stat-command-queue.mjs';
 import { createCrSupplyConfigTestRoute } from '../ops/ro-stack/cr-supply-config-test.mjs';
 import { createAdminRescueRoute } from '../ops/ro-stack/dashboard/admin-rescue.mjs';
@@ -561,6 +562,7 @@ test('runtime is a production dependency-free module; package/CI run both layers
   const text = read('ops/ro-stack/persistent-agent/handler-native-wait-context.mjs');
   assert.doesNotMatch(text, /(?:from\s*|import\s*\()\s*['"](?:typescript|\.\.\/.*scripts\/)/);
   const pkg = JSON.parse(read('package.json'));
+  pkg.scripts['test:g211-notify'] = expandNotifyCommand(pkg.scripts['test:g211-notify']);
   assert.match(pkg.scripts['test:g211-notify'], /test-handler-native-wait-runtime\.mjs/);
   assert.match(pkg.scripts['test:handler-native-wait'] ?? '', /--max-old-space-size=2048/);
   assert.match(pkg.scripts['test:handler-native-wait'] ?? '', /--test-concurrency=1/);

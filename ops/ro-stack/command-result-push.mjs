@@ -255,6 +255,13 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
 
   return {
     metrics,
+    // The INSERT result proves non-delivery; publish that same committed value without a world read or Native wake.
+    publishAbandoned(row) {
+      if (row.action !== 'abandon' || row.status !== 'ABANDONED' || row.reasonCode !== 'COMMAND_NOT_DELIVERED')
+        throw Error('invalid_abandon_result');
+      publish(row, ''); settle(row);
+    },
+    readAbandon(account, charId, commandId) { return this.readAdmission(account, charId, commandId, null, {abandon: true}); },
     limits: { ttlMs, perCharacterLimit, globalLimit, v1WindowMs, v1RowLimit },
     register,
     unregister: (charId, commandId) => remove(Number(charId), String(commandId).toLowerCase()),
@@ -269,7 +276,7 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
     // Internal admission lookup folds owner/hash into the existing view SELECT.
     // The private columns never enter buildCommandView/frame/browser responses.
     // Probe by global UUID so a cross-owner collision fails before registration/wake.
-    async readAdmission(account, charId, commandId, expectedHash) {
+    async readAdmission(account, charId, commandId, expectedHash, { abandon = false } = {}) {
       const cid = Number(charId), id = String(commandId).toLowerCase();
       const alreadyWatching = Boolean(prune(cid)?.has(id));
       let hinted = false;
@@ -283,8 +290,9 @@ export function createCommandResultPush({ sql, broker, resultWake = null,
         if (!String(text ?? '').trim()) return null;
         const columns = String(text).split('\t');
         const [hit] = parseCommandViewRows(text);
-        if (hit.row.charId !== cid || Number(columns[12]) !== Number(account.accountId) || columns[11] !== expectedHash)
-          throw conflictError();
+        const tombstone = hit.row.action === 'abandon' && hit.row.status === 'ABANDONED' && hit.row.reasonCode === 'COMMAND_NOT_DELIVERED';
+        if (hit.row.charId !== cid || Number(columns[12]) !== Number(account.accountId) ||
+            (!abandon && !tombstone && columns[11] !== expectedHash)) throw conflictError();
         if (isTerminalOutcome(classify(hit.row))) settle(hit.row);
         else if (!alreadyWatching) {
           register(cid, id, hit.row.action);

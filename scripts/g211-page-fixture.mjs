@@ -366,13 +366,17 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
     modules.set(rel, m);
     return m;
   }
+  const dynamicImports = new Map();
   async function importDynamic(spec, from) {
     if (!vm.SourceTextModule) throw new Error('dynamic import needs --experimental-vm-modules');
     const rel = spec.startsWith('/') ? posix.join(CLIENT_ROOT, spec.replace(/[?#].*$/, '')) : posix.normalize(posix.join(posix.dirname(from), spec.replace(/[?#].*$/, '')));
-    const m = moduleFor(rel);
-    if (m.status === 'unlinked') await m.link(linker(rel));
-    if (m.status === 'linked') await m.evaluate();
-    return m;
+    if (!dynamicImports.has(rel)) dynamicImports.set(rel, (async () => {
+      const m = moduleFor(rel);
+      if (m.status === 'unlinked') await m.link(linker(rel));
+      if (m.status === 'linked') await m.evaluate();
+      return m;
+    })());
+    return dynamicImports.get(rel);
   }
   for (const s of scriptsOf(html)) {
     const text = s.inline ?? (existsSync(join(root, s.rel)) || s.rel in files ? read(s.rel) : null);

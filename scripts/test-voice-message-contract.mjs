@@ -353,8 +353,10 @@ await check('frontend_auto_stop_uses_server_config_not_literal', async () => {
   assert.doesNotMatch(block, /\b(15000|30000)\b/);
   assert.match(block, /audioBitsPerSecond: recorder\.audioBitsPerSecond/);
   assert.match(block, /voiceLimitMs = Number\(chatCapabilities\?\.voiceMaxDurationMs\)/);
-  assert.match(block, /setTimeout\(stopVoiceRecording, Math\.max\(0, voiceLimitMs - recorder\.stopLeadMs\)\)/);
-  assert.match(block, /Math\.min\(voiceLimitMs, durationMs\)/);
+  assert.match(block, /channel = currentChatSendChannel, limitMs = voiceLimitMs/);
+  assert.match(block, /stop = lifetime\.stop/);
+  assert.match(block, /setTimeout\(stop, Math\.max\(0, limitMs - recorder\.stopLeadMs\)\)/);
+  assert.match(block, /Math\.min\(limitMs, durationMs\)/);
   const dash = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
   assert.match(dash, /voiceMaxDurationMs: voiceMessages\.config\.maxDurationMs/);
   assert.match(dash, /voiceRecorder: \{ audioBitsPerSecond: voiceMessages\.config\.audioBitsPerSecond, stopLeadMs: voiceMessages\.config\.stopLeadMs, maxBytes: voiceMessages\.config\.maxBytes \}/);
@@ -381,7 +383,7 @@ await check('frontend_voice_mime_prefers_opus_and_stays_under_byte_limit', async
     assert.equal(voiceByteBudget(bad), 0);
   const block = app.slice(app.indexOf('async function startVoiceRecording'), app.indexOf("$('#voiceRecord').onclick"));
   assert.match(block, /const byteBudget = voiceByteBudget\(recorder\)/);
-  assert.match(block, /if \(byteBudget && voiceBytes >= byteBudget\) stopVoiceRecording\(\);/);
+  assert.match(block, /if \(byteBudget && voiceBytes >= byteBudget\) stop\(\);/);
   // A blob still over the limit is refused locally instead of uploading for a 413.
   assert.ok(block.indexOf('blob.size > maxBytes') > 0 && block.indexOf('blob.size > maxBytes') < block.indexOf("api('/api/social/voice'"));
   // The 120,000-byte production limit itself is unchanged.
@@ -392,11 +394,12 @@ await check('frontend_voice_upload_outcome_stays_visible', async () => {
   // G8L-112: the channel reset in finally used to overwrite 語音檔案太大 / 語音已送出.
   const app = (await readFile(new URL('../ops/ro-stack/dashboard/app.js', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
   const block = app.slice(app.indexOf('async function startVoiceRecording'), app.indexOf("$('#voiceRecord').onclick"));
-  const fin = block.slice(block.indexOf('} finally {'));
-  assert.ok(fin.indexOf('selectChatSendChannel(currentChatSendChannel);') >= 0);
-  assert.ok(fin.indexOf("if (outcome) $('#chatStatus').textContent = outcome;") > fin.indexOf('selectChatSendChannel(currentChatSendChannel);'));
-  assert.match(block, /outcome = error\.message;/);
-  assert.match(block, /outcome = '語音已送出';/);
+  const fin = block.slice(block.lastIndexOf('} finally {'));
+  assert.ok(fin.indexOf('selectChatSendChannel(channel);') >= 0);
+  assert.ok(fin.indexOf("if (outcome) $('#chatStatus').textContent = outcome;") > fin.indexOf('selectChatSendChannel(channel);'));
+  assert.match(fin, /if \(intent\.isCurrent\(\)\)/);
+  assert.match(block, /outcome = !error\.status \|\| error\.status >= 500 \? '語音送達結果未定，請勿重複上傳' : error\.message;/);
+  assert.match(block, /outcome = '語音已送出，等待遊戲伺服器確認';/);
   assert.doesNotMatch(block.slice(block.indexOf('try {', block.indexOf("'正在上傳語音'"))), /\$\('#chatStatus'\)\.textContent = error\.message/);
 });
 await check('dashboard_wiring_source_contract', async () => {
