@@ -232,10 +232,11 @@ test('uncommitted worktree approval cannot authorize committed PR changes', t =>
 
 test('CI and package wiring run both the guard and its red-case tests', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.match(pkg.scripts['test:g211-notify'], /npm run test:assertion-changes/);
+  assert.doesNotMatch(pkg.scripts['test:g211-notify'], /test:assertion-changes/);
   assert.match(pkg.scripts['test:assertion-changes'], /test-assertion-changes\.mjs/);
-  assert.match(pkg.scripts['test:assertion-changes'], /check-assertion-changes\.mjs/);
+  assert.match(pkg.scripts['test:assertion-changes'], /test-assertion-changes-fix1\.mjs/);
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
   assert.match(workflow, /fetch-depth: 0/);
-  assert.match(workflow, /check-assertion-changes\.mjs --base/);
+  assert.match(workflow, /git show "\$BASE_SHA:scripts\/check-assertion-changes\.mjs"/);
+  assert.match(workflow, /trusted-assertion-guard\.mjs" --root "\$GITHUB_WORKSPACE" --base/);
 });

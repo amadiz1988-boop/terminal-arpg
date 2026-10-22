@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // D23: conservative source guard, not a claim to prove assertion semantics. Every removed executable
-// unit in an existing test needs approval (including setup/constants); additions alone do not.
+// unit in an existing test needs approval (including setup/constants), as do added bypasses.
 // Never execute the scanned tree. Read both sides and approvals from Git objects, not the worktree.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -85,7 +85,17 @@ export function sourceUnits(text, file) {
     const value = word?.[0] || operator?.[0] || c;
     push(value); i += value.length;
   }
-  const units = [];
+  // Normalize spellings, never literal contents. Keep original tokens in diagnostics.
+  const canonical = value => {
+    if (!/\.[cm]?[jt]sx?$/i.test(file) || !/^["']/.test(value)) return value;
+    const body = value.slice(1, -1).replace(/\\(?:u\{([a-f\d]+)\}|u([a-f\d]{4})|x([a-f\d]{2})|\r?\n|([\s\S]))/gi,
+      (_, point, unicode, hex, escaped) => {
+        if (point || unicode || hex) return String.fromCodePoint(parseInt(point || unicode || hex, 16));
+        return ({ n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0' })[escaped] ?? escaped ?? '';
+      });
+    return JSON.stringify(body);
+  };
+  const units = [], scopes = [];
   let current = [], depth = 0, name = '';
   function flush() {
     if (!current.length) return;
@@ -98,7 +108,9 @@ export function sourceUnits(text, file) {
     }
     const code = values.join(' ');
     if (!/^[{}();,\s]+$/.test(code)) units.push({
-      key: JSON.stringify(values), line: current[0].line, text: code, test: name,
+      key: JSON.stringify(values.filter((v, i) => !(v === ',' && /\.[cm]?[jt]sx?$/i.test(file)
+        && /^(?:\)|\]|\})$/.test(values[i + 1] || '') && values[i - 1] !== ',')).map(canonical)),
+      line: current[0].line, endLine: current.at(-1).line, text: code, test: name,
       disabled: values.some(v => /^(?:skip|skipIf|skipif|skipUnless|todo|only|xit|xdescribe|xtest|DISABLED_.*)$/.test(v)),
     });
     current = [];
@@ -107,7 +119,8 @@ export function sourceUnits(text, file) {
     const v = token.value;
     if (v === '\n') { if (depth === 0) flush(); continue; }
     current.push(token);
-    if (v === '{' || v === '}') { flush(); depth = 0; }
+    if (v === '{') { const parent = name; flush(); scopes.push(parent); depth = 0; }
+    else if (v === '}') { flush(); name = scopes.pop() ?? ''; depth = 0; }
     else if (v === '(' || v === '[') depth++;
     else if (v === ')' || v === ']') depth = Math.max(0, depth - 1);
     else if (v === ';' && depth === 0) flush();
@@ -123,7 +136,7 @@ function packageUnits(text) {
     if (typeof command !== 'string') throw Error(`Invalid package script ${name}`);
     // Keep the owning script in the key: leaving a file elsewhere in package.json must not hide
     // removing it from the suite CI actually invokes. Keep npm-run edges as well as file paths.
-    const words = command.match(/"[^"]*"|'[^']*'|[^\s;&|]+/g) || [];
+    const words = command.match(/"[^"]*"|'[^']*'|&&|\|\||[;&|]|[^\s;&|]+/g) || [];
     const line = text.slice(0, Math.max(0, text.indexOf(JSON.stringify(name)))).split('\n').length;
     for (const word of words) units.push({ key: JSON.stringify([name, word]), line,
       test: name, text: `${name}: ${word}` });
@@ -149,6 +162,41 @@ function validateApprovals(document) {
   return errors;
 }
 
+// Anchor unchanged units with Git's hunk line mapping before matching reordered units. Scope
+// identity disambiguates repeated assertions; fixed line numbers and first-occurrence multisets don't.
+function changedUnits(oldUnits, newUnits, diff) {
+  const hunks = [...diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)]
+    .map(m => ({ old: +m[1], count: m[2] === undefined ? 1 : +m[2], next: +m[3], size: m[4] === undefined ? 1 : +m[4] }));
+  const mapped = line => {
+    let offset = 0;
+    for (const h of hunks) {
+      if (line < h.old || line === h.old && h.count === 0) break;
+      if (line < h.old + h.count) return null;
+      offset = h.next + h.size - h.old - h.count;
+    }
+    return line + offset;
+  };
+  const left = new Set(oldUnits), right = new Set(newUnits);
+  const pair = predicate => {
+    for (const before of left) {
+      const after = [...right].find(u => u.key === before.key && predicate(before, u));
+      if (after) { left.delete(before); right.delete(after); }
+    }
+  };
+  pair((a, b) => a.test === b.test && mapped(a.line) === b.line);
+  pair((a, b) => a.test === b.test);
+  return { minus: [...left], plus: [...right], mapped };
+}
+
+const commandBypass = text => /(?:\|\||;|\bexit\b|--test-(?:skip-pattern|name-pattern|only)\b)/.test(text);
+function addedBypass(unit, oldUnits) {
+  if (/\b(?:if|return)\b/.test(unit.text)) return true;
+  const identifiers = new Set(oldUnits.flatMap(u => u.text.match(/[\p{L}_$][\p{L}\p{N}_$]*/gu) || []));
+  // Assigning an old helper/import or any assert member can neuter unchanged assertions.
+  const match = unit.text.match(/^([\p{L}_$][\p{L}\p{N}_$]*)(?:\s*\.\s*[\w$]+|\s*\[[^\]]+\])*\s*=(?!=|>)/u);
+  return !!match && (match[1] === 'assert' || identifiers.has(match[1]));
+}
+
 export function scanRepository({ root, base = 'origin/main', head = 'HEAD' }) {
   const git = (...args) => execFileSync('git', ['-C', root, ...args], {
     encoding: 'utf8', timeout: 30000, maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
@@ -160,15 +208,36 @@ export function scanRepository({ root, base = 'origin/main', head = 'HEAD' }) {
   const headFiles = new Set(git('ls-tree', '-r', '--name-only', '-z', headCommit).split('\0').filter(Boolean));
   const changed = git('diff', '--name-only', '--no-renames', '-z', mergeBase, headCommit).split('\0').filter(Boolean);
   const read = (ref, file) => git('show', `${ref}:${file}`).replaceAll('\r\n', '\n');
-  const findings = [], errors = [], removed = [], added = [], disabledCandidates = [];
+  const findings = [], errors = [], removed = [], added = [], disabledCandidates = [], records = [];
+  const diff = file => git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--unified=0', mergeBase, headCommit, '--', file);
+  const approvalChanges = changed.includes(APPROVAL_PATH)
+    ? diff(APPROVAL_PATH).split('\n').filter(s => /^[+-](?![+-])/.test(s)) : [];
   let approvals = null;
   try { approvals = JSON.parse(read(headCommit, APPROVAL_PATH)); errors.push(...validateApprovals(approvals)); }
   catch { errors.push(`Missing or malformed ${APPROVAL_PATH} at ${headCommit}`); }
   const addFinding = (kind, file, before, after) => findings.push({ kind, file,
     line: before?.line || after?.line || 1, test: before?.test || after?.test || '',
     before: before?.text || '(absent)', after: after?.text || '(deleted)',
-    hash: digest(JSON.stringify([kind, file, before?.key || '', after?.key || ''])),
+    hash: digest(JSON.stringify([kind, file, before?.test || after?.test || '', before?.key || '', after?.key || ''])),
   });
+  // Execution owners are read on both sides, including unchanged manifests. A move must stay
+  // runnable from every suite which used to run its source, not just appear somewhere in package.
+  const owners = (files, ref) => {
+    const result = [];
+    for (const file of files) {
+      if (basename(file) === 'package.json') for (const unit of packageUnits(read(ref, file))) {
+        const [script, word] = JSON.parse(unit.key);
+        result.push({ owner: `${file}:${script}`, word: word.replace(/^["']|["']$/g, '') });
+      }
+      else if (isCiFile(file)) for (const word of read(ref, file).match(/[^\s"';&|]+/g) || [])
+        result.push({ owner: file, word });
+    }
+    return result;
+  };
+  const oldOwners = owners(baseFiles, mergeBase), newOwners = owners(headFiles, headCommit);
+  const matches = (pattern, file) => new RegExp('^' + pattern.split('*').map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$').test(file);
+  const runnableMove = (from, to) => oldOwners.filter(x => matches(x.word, from))
+    .every(x => newOwners.some(y => y.owner === x.owner && matches(y.word, to)));
   for (const file of changed) {
     const testFile = isTestFile(file), ciFile = isCiFile(file), pkg = basename(file) === 'package.json';
     if (!testFile && !ciFile && !pkg) continue;
@@ -176,31 +245,57 @@ export function scanRepository({ root, base = 'origin/main', head = 'HEAD' }) {
     const newText = headFiles.has(file) ? read(headCommit, file) : null;
     const parse = text => text === null ? [] : pkg ? packageUnits(text) : sourceUnits(text, file);
     const oldUnits = parse(oldText), newUnits = parse(newText);
-    const oldLeft = counts(oldUnits), newLeft = counts(newUnits);
-    const minus = oldUnits.filter(u => !consume(newLeft, u.key));
-    const plus = newUnits.filter(u => !consume(oldLeft, u.key));
+    const { minus, plus, mapped } = changedUnits(oldUnits, newUnits, diff(file));
+    records.push({ file, testFile, oldUnits, newUnits, minus, plus, oldText });
     if (testFile) {
-      // New-file units can receive moves, but are not themselves protected until the next base.
-      for (const unit of minus) removed.push({ ...unit, file, replacements: plus });
+      for (const unit of minus) removed.push({ ...unit, file, replacements: plus, mappedLine: mapped(unit.line) });
       for (const unit of plus) added.push({ ...unit, file });
       if (oldText !== null && newText === null && oldUnits.length === 0)
         addFinding('deleted-test-file', file, { line: 1, text: '(empty test file)', key: 'empty-file' });
       const oldNames = new Set(oldUnits.map(u => u.test));
       if (oldText !== null) for (const unit of plus) if (unit.disabled && (!unit.test || oldNames.has(unit.test)))
         disabledCandidates.push({ ...unit, file });
-    } else if (oldText !== null) {
-      for (let i = 0; i < minus.length; i++) addFinding('execution-list', file, minus[i], plus[i]);
     }
   }
-  // Only genuinely added occurrences can pay for removed ones. Existing duplicate assertions
-  // cannot pay twice. Same-file unchanged units have already been cancelled above.
+  const moved = new Map(), available = new Set(added);
+  for (const unit of removed) {
+    const target = [...available].find(u => u.key === unit.key && u.test === unit.test && runnableMove(unit.file, u.file))
+      || [...available].find(u => u.key === unit.key && runnableMove(unit.file, u.file));
+    if (target) { available.delete(target); moved.set(unit, target); }
+  }
+  const fullyMoved = file => {
+    const record = records.find(r => r.file === file && r.testFile);
+    return record && !headFiles.has(file) && record.oldUnits.length > 0
+      && removed.filter(u => u.file === file).every(u => moved.has(u));
+  };
+  for (const record of records) {
+    const { file, testFile, oldUnits, newUnits, minus, plus, oldText } = record;
+    if (!testFile && oldText !== null) {
+      for (let i = 0; i < minus.length; i++) {
+        const word = basename(file) === 'package.json' ? JSON.parse(minus[i].key)[1] : '';
+        if (fullyMoved(word)) continue;
+        addFinding('execution-list', file, minus[i], plus[i]);
+      }
+      for (const unit of plus) if (commandBypass(unit.text)) addFinding('execution-bypass', file, null, unit);
+    }
+    if (!testFile) continue;
+    const inherited = new Set([...moved].filter(([, u]) => u.file === file).map(([, u]) => u.test));
+    const existing = new Set(oldUnits.map(u => u.test));
+    const moveCopies = counts(removed.filter(u => moved.has(u)));
+    for (const unit of plus) {
+      if (consume(moveCopies, unit.key)) continue;
+      const oldScope = oldText !== null && (!unit.test || existing.has(unit.test))
+        || inherited.has(unit.test) || !unit.test && inherited.size > 0;
+      const protectedUnits = oldUnits.concat([...moved].filter(([, u]) => u.file === file).map(([u]) => u));
+      if (oldScope && addedBypass(unit, protectedUnits)) addFinding('added-test-bypass', file, null, unit);
+    }
+  }
   const disabledMoveBudget = counts(removed);
   for (const unit of disabledCandidates) if (!consume(disabledMoveBudget, unit.key))
     addFinding('disabled-test', unit.file, null, unit);
-  const moveBudget = counts(added);
   for (const unit of removed) {
-    if (consume(moveBudget, unit.key)) continue;
-    const replacement = unit.replacements.find(u => u.line === unit.line)
+    if (moved.has(unit)) continue;
+    const replacement = unit.replacements.find(u => u.test === unit.test && u.line === unit.mappedLine)
       || unit.replacements.find(u => u.test === unit.test) || unit.replacements[0];
     addFinding('changed-test-content', unit.file, unit, replacement);
   }
@@ -211,7 +306,14 @@ export function scanRepository({ root, base = 'origin/main', head = 'HEAD' }) {
     if (at < 0) return true;
     remaining.splice(at, 1); return false;
   });
-  return { ok: !errors.length && !unapproved.length, mergeBase, head: headCommit, findings, unapproved, errors };
+  let historical = [];
+  if (baseFiles.has(APPROVAL_PATH)) {
+    try { historical = JSON.parse(read(mergeBase, APPROVAL_PATH)).entries || []; } catch { /* head validation still fails closed */ }
+  }
+  const historicalBudget = counts(historical.map(row => ({ key: JSON.stringify(row) })));
+  for (const row of remaining) if (!consume(historicalBudget, JSON.stringify(row)))
+    errors.push(`Unused approval: ${row.file} ${row.hash || row.test}`);
+  return { ok: !errors.length && !unapproved.length, mergeBase, head: headCommit, findings, unapproved, errors, approvalChanges };
 }
 
 function main(argv) {
@@ -224,6 +326,10 @@ function main(argv) {
     }
     const result = scanRepository(options);
     console.log(`assertion-changes merge-base=${result.mergeBase} head=${result.head}`);
+    if (result.approvalChanges.length) {
+      console.log(`APPROVAL-LIST-CHANGED ${APPROVAL_PATH}`);
+      for (const row of result.approvalChanges) console.log(row);
+    }
     for (const error of result.errors) console.error(error);
     for (const item of result.findings) {
       const approved = !result.unapproved.includes(item);

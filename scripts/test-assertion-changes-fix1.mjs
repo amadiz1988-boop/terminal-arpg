@@ -95,6 +95,14 @@ test('fix1 repeated assertion uses diff position and actual test name', t => {
   assert.match(result.findings[0].after, /429/);
 });
 
+test('fix1 same-case repeated assertion uses diff hunk instead of multiset order', t => {
+  const repeated = "test('same', () => {\n  assert.equal(status, 409);\n  act();\n  assert.equal(status, 409);\n  act();\n  assert.equal(status, 409);\n});\n";
+  const f = fixture(t, { [path]: repeated });
+  f.put(path, '// shift\n' + repeated.replace('409', '429')); f.commit();
+  const result = f.scan(); assert.equal(result.findings.length, 1);
+  assert.equal(result.findings[0].line, 2); assert.equal(result.findings[0].test, 'same');
+});
+
 test('fix1 reordering cases and changing one repeated assertion preserves identity', t => {
   const f = fixture(t, { [path]: a + b + c });
   f.put(path, c + b + a.replace('409', '429')); f.commit();
@@ -108,6 +116,18 @@ for (const [label, before, after] of [
   ['escaped quote style', "assert.equal(actual, 'it\\\'s fine');\n", 'assert.equal(actual, "it\'s fine");\n'],
 ]) test(`fix1 format ${label}`, t => {
   const f = fixture(t, { [path]: before }); f.put(path, after); f.commit(); assert.equal(f.scan().ok, true);
+});
+
+test('fix1 moved case cannot hide inside a newly added file-level if', t => {
+  const f = fixture(t, { [path]: a, 'package.json': command([path]) });
+  f.remove(path); f.put('scripts/test-b.mjs', 'if (process.env.NEVER_SET) {\n' + a + '}\n');
+  f.put('package.json', command(['scripts/test-b.mjs'])); f.commit(); assert.equal(f.scan().ok, false);
+});
+
+test('fix1 historical approval rows do not poison unrelated PRs', t => {
+  const row = { file: path, test: 'past', reason: '裁定', decision: 'DECISIONS.md#D23', approver: '中控' };
+  const f = fixture(t, { [approvalPath]: JSON.stringify({ version: 1, entries: [row] }), [path]: a });
+  f.put(path, a + b); f.commit(); assert.equal(f.scan().ok, true);
 });
 
 test('fix1 unused approval is visible and fails closed', t => {
@@ -125,8 +145,8 @@ test('fix1 approval deletion is visible even when remaining document is valid', 
 
 test('fix1 long suite executes without shell command line expansion and propagates failures', t => {
   const runner = fileURLToPath(new URL('./run-ci-suite.mjs', import.meta.url));
-  const f = fixture(t, { 'package.json': JSON.stringify({ scripts: { 'test:long': 'node scripts/probe.mjs ' + Array.from({ length: 600 }, (_, i) => `argument-${i}`).join(' ') } }),
-    'scripts/probe.mjs': "if (process.argv.length !== 602) process.exit(7); console.log('LONG_SUITE_RAN');\n" });
+  const f = fixture(t, { 'package.json': JSON.stringify({ scripts: { 'test:long': 'node scripts/probe.mjs ' + Array.from({ length: 1200 }, (_, i) => `argument-${i}`).join(' ') } }),
+    'scripts/probe.mjs': "if (process.argv.length !== 1202) process.exit(7); console.log('LONG_SUITE_RAN');\n" });
   const run = spawnSync(process.execPath, ['--max-old-space-size=512', runner, '--root', f.root, '--script', 'test:long'], { encoding: 'utf8', timeout: 10000 });
   assert.equal(run.status, 0, run.stdout + run.stderr); assert.match(run.stdout, /LONG_SUITE_RAN/);
   f.put('scripts/probe.mjs', 'process.exit(7);\n');
