@@ -174,7 +174,7 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/service-entry-session.mjs": 10,
   // +1 G8L-211 W2-B C8 (指令結果推送合約 v0.4 §9.2): one GET of each pending command per reconnect / new epoch / cr:1 full;
   // triggered by the stream lifecycle, never by a timer (the panel-refresh pattern this count guards against).
-  // W2-F moves the existing C8 literal into the shared transport; total remains two.
+  // W2-F moves C8's existing ownership-command literal into its shared transport; total remains two.
   "ops/ro-stack/dashboard/service-push.mjs": 1,
   "ops/ro-stack/dashboard/command-post.mjs": 1,
   "ops/ro-stack/dashboard/supply-weight-api.mjs": 1,

@@ -52,7 +52,8 @@ test('A110 actual login/entry 503 starts zero retry timers or resends', async ()
       app.indexOf('const characterBaseStatKeys')) + '; api', context, app);
     const result = api(url, {method}).catch(e => e.status);
     await settle();
-    assert.equal(calls, 1); assert.equal(time.pending.size, 0); assert.equal(time.armed.length, 0);
+    assert.equal(calls, 1); assert.equal(time.pending.size, 0, 'the completed HTTP deadline is released');
+    assert.deepEqual(time.armed, [12000], 'exactly the required HTTP deadline, never a retry timer');
     assert.equal(await result, 503);
     await time.tick(120000); assert.equal(calls, 1);
   }

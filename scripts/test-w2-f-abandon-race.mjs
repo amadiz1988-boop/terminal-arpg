@@ -40,7 +40,7 @@ for (const winner of ['abandon', 'service_shop_buy']) test(`same-PK concurrent a
     const row = rows.get(/IN \('([0-9a-f-]+)'\) LIMIT 1;/.exec(text)[1]);
     if (!row) return '';
     const columns = [row.commandId, row.charId, row.action, row.expectedRevision, row.status, row.reasonCode,
-      row.resultingRevision ?? '', row.confirmedAt, row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '', row.hash, row.accountId];
+      row.resultingRevision ?? '', row.confirmedAt, row.receipt ? Buffer.from(JSON.stringify(row.receipt)).toString('hex') : '', '1', '', row.hash, row.accountId];
     assert.equal(columns.length, 13, 'fixture must return all public, sequence, intent, hash and owner columns');
     assert.equal(columns[11], row.hash); assert.equal(columns[12], row.accountId);
     return columns.join('\t');

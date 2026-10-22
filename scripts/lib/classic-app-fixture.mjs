@@ -1,7 +1,9 @@
 import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
 import * as http from '../../ops/ro-stack/dashboard/http-read.mjs';
 import * as commandPost from '../../ops/ro-stack/dashboard/command-post.mjs';
 import * as voiceRecording from '../../ops/ro-stack/dashboard/voice-recording.mjs';
+const tracking = readFileSync(new URL('../../ops/ro-stack/dashboard/command-tracking.js', import.meta.url), 'utf8');
 
 // Execute the real classic account lifecycle and HTTP modules in source-slice
 // fixtures. Only browser imports and missing browser platform inputs are wired.
@@ -12,6 +14,7 @@ export function runClassicAppInContext(source, context, appSource, options) {
     characterCreatePending: false, characterReleasePending: false};
   for (const [key, value] of Object.entries(defaults))
     if (!(key in context)) context[key] = value;
+  vm.runInContext(tracking, context);
   context.classicFixtureHttp = http;
   context.classicFixtureCommandPost = commandPost;
   context.classicFixtureVoiceRecording ??= voiceRecording;

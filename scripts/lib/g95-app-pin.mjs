@@ -89,7 +89,17 @@ import assert from 'node:assert/strict';
 // G8L-211 W-RESULT-a merge main 0eccd2d4b (#302 cardsyn-free): the branch's app.js plus main's inventory-state dispatch in applyStateBody (app.js +2, no other change); previous identities: 55fece6e0af36131cd5071d1ea9ad998392528dc2715ca7449325405450e70cb (W-RESULT-a), b3272fb944c03472866790401deae8b65c571d39e89681875eaa45f8a92597e9 (main).
 // G8L-211 review-realign: close watermarked historical success without replaying arrival; ordinary route receipts still wait for current position. Previous identity: 111544dd8c2099f09878351206865140e756e1a8d34e0d7f20de3bf81504c4c1.
 // G8L-211 W2-F main integration: retain shared deadline/owner isolation and watermarked historical settlement.
-export const G95_APP_SHA256 = '6db3c0069b72a5dd064eadcbcb8ed6b918e7f9355fef90383a006e5bd2ba987b';
+// G8L-211 W2-F I-54: command transport carries charId and C8 uses the existing ownership control for abandon;
+// previous identity: 5c20f8b6deb210e95da73819989455ea2edeed52c0598d5a39819bc78ad4bd5d.
+// G8L-211 W2-F: bounded classic headers/body, composed cancellation and command-current guard.
+// Scoped recording resources, reset read/action intents and map/ranking account adoption.
+// Hunt mount identity, ABANDONED arrival termination and immediate command-owner cancellation cleanup.
+// Exact classic non-delivery identity/text and one-shot deferred script deadline/cleanup.
+// The classic asset deadline now includes loading its HTTP module, with cancellation before transport.
+// Durable delivery recovery takes account/character identity from the authenticated entry, not a remembered login name.
+// Classic HTTP attempts share the import/headers/decode deadline; command resends keep separate later-attempt deadlines.
+// G8L-211 W2-F restored Hunt mount scope over main 605c8c0d9; exact LF-normalized identity.
+export const G95_APP_SHA256 = '0767b93b79ffd6b9b9098836e61a4489120d3b25efdd58c8f18a659324bc85ec';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

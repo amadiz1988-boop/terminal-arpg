@@ -6,6 +6,7 @@ function masterGain() { return Math.max(0, Math.min(1, (audioPrefs.masterVolume 
 let configEditorCharacterId = null;
 // Hunt Settings V3 replaces the generic config form; same /api/config contract.
 const huntSettingsContext = () => ({
+  characterId: Number(lastState?.character?.charId),
   classId: Number(lastState?.derived?.jobId ?? lastState?.character?.classId ?? 0),
   skills: lastState?.derived?.skills ?? [],
   inventory: lastState?.inventory ?? [],
@@ -17,7 +18,11 @@ function mountCharacterConfigEditor(characterId) {
   configEditorCharacterId = id;
   root.dataset.configEditorMounted = '';
   root.replaceChildren();
-  const mount = () => void window.GhostIslandHuntSettings.mount(root, { getContext: huntSettingsContext });
+  const scope = captureClassicAccountScope();
+  const mount = () => {
+    if (scope.isCurrent() && configEditorCharacterId === id)
+      void window.GhostIslandHuntSettings.mount(root, { getContext: huntSettingsContext, scope });
+  };
   if (window.GhostIslandHuntSettings?.mount) mount();
   else window.addEventListener('ghost-island-hunt-settings-ready', mount, { once: true });
 }

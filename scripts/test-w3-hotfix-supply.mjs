@@ -105,10 +105,13 @@ async function ui(config, exec, save) {
   const handlers = {}, requests = [];
   const root = { innerHTML: '', dataset: {}, addEventListener: (kind, handler) => { handlers[kind] = handler; },
     querySelectorAll: () => [], querySelector: () => null };
+  const events = new EventTarget();
   globalThis.window = globalThis;
   globalThis.document = { createElement: () => ({ addEventListener() {}, innerHTML: '' }), body: { append() {} } };
   globalThis.fetch = async () => ({ ok: false });
-  globalThis.dispatchEvent = () => true;
+  globalThis.addEventListener = events.addEventListener.bind(events);
+  globalThis.removeEventListener = events.removeEventListener.bind(events);
+  globalThis.dispatchEvent = events.dispatchEvent.bind(events);
   const original = new URL('../ops/ro-stack/dashboard/hunt-settings.js', import.meta.url);
   const source = readFileSync(process.env.W3_HF_UI ?? original, 'utf8')
     .replace(/from '(\.\/[^']+)'/g, (_match, path) => `from '${new URL(path, original).href}'`);

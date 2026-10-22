@@ -170,7 +170,11 @@
       let recovery;
       try {recovery = root.CommandTracking.captureRecovery(charId());}
       catch {root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'); return 0;}
-      if (!recovery) {for (const id of ids) void readOne(id, false, active, reconnect); return ids.length;}
+      if (!recovery) {
+        for (const [id, job] of jobs) if (!job.running && !ids.includes(id)) jobs.delete(id);
+        for (const id of ids) if (!jobs.has(id)) jobs.set(id, {active, recovery: null, reconnect, running: false});
+        pump(); return ids.length;
+      }
       void recovery.journal.pending(recovery.owner, {signal: active.signal, isCurrent: recovery.isCurrent}).then(rows => {
         if (active !== lifecycle || active.signal.aborted || !recovery.isCurrent() || !rows) return;
         const merged = new Map(rows.map(row => [row.commandId, reconnect || fresh && row.restored]));

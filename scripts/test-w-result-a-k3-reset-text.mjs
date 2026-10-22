@@ -15,7 +15,8 @@ const id = '11111111-2222-4333-8444-555555555555';
 
 function harness(type) {
   const nodes = new Map(), node = (key) => { if (!nodes.has(key)) nodes.set(key, { textContent: '' }); return nodes.get(key); };
-  const context = { $: node, renderCharacterResetState() {}, console, setTimeout, clearTimeout, AbortController };
+  const context = { $: node, renderCharacterResetState() {}, console, setTimeout, clearTimeout, AbortController,
+    lastState: { character: { charId: 7 } }, characterResetCharId: 7 };
   context.globalThis = context;
   vm.runInNewContext(read('state-delta.js'), context);
   vm.runInNewContext(`let characterResetPending = ${JSON.stringify(type)}, characterResetPendingCommandId = ${JSON.stringify(id)};
