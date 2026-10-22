@@ -36,7 +36,7 @@ export function sourceUnits(text, file) {
   const python = /\.py$/i.test(file), shell = /\.(?:sh|ps1|ya?ml)$/i.test(file);
   const tokens = [];
   let i = 0, line = 1;
-  const push = (value, at = line) => tokens.push({ value, line: at });
+  const push = (value, at = line) => tokens.push({ value, line: at, index: tokens.length });
   while (i < text.length) {
     const c = text[i], next = text[i + 1];
     if (c === '\n') { push('\n'); line++; i++; continue; }
@@ -69,6 +69,13 @@ export function sourceUnits(text, file) {
         }
       }
     }
+    if (/\.ya?ml$/i.test(file) && text.startsWith('${{', i)) {
+      const end = text.indexOf('}}', i + 3);
+      if (end >= 0) {
+        const expression = text.slice(i, end + 2);
+        push(expression); line += expression.split('\n').length - 1; i = end + 2; continue;
+      }
+    }
     if (c === '"' || c === "'" || c === '`') {
       const start = i, at = line;
       const quote = python && text.slice(i, i + 3) === c.repeat(3) ? c.repeat(3) : c;
@@ -95,17 +102,29 @@ export function sourceUnits(text, file) {
       });
     return JSON.stringify(body);
   };
-  const units = [], scopes = [];
-  let current = [], depth = 0, name = '';
+  // Match complete named-call ranges, not brace depth: test(name, {options}, callback)
+  // has an options object before the callback, and nested subtests need their own identity.
+  const ranges = [];
+  for (let n = 0; n < tokens.length; n++) {
+    if (!/^(?:test|it|describe)$/.test(tokens[n].value)) continue;
+    let open = n + 1;
+    while (open < n + 5 && tokens[open] && /^(?:\.|skip|only|todo|\n)$/.test(tokens[open].value)) open++;
+    if (tokens[open]?.value !== '(') continue;
+    const literal = tokens.slice(open + 1).find(t => t.value !== '\n');
+    if (!literal || !/^['"`]/.test(literal.value)) continue;
+    let balance = 1, end = open + 1;
+    for (; end < tokens.length; end++) {
+      if (tokens[end].value === '(') balance++;
+      if (tokens[end].value === ')' && --balance === 0) break;
+    }
+    ranges.push({ start: n, end, name: literal.value.slice(1, -1) });
+  }
+  const units = [];
+  let current = [], depth = 0;
   function flush() {
     if (!current.length) return;
     const values = current.map(t => t.value);
-    const named = values.findIndex((v, n) => /^(?:test|it|describe)$/.test(v)
-      && (values[n + 1] === '(' || values[n + 1] === '.'));
-    if (named >= 0) {
-      const literal = values.slice(named + 1).find(v => /^['"`]/.test(v));
-      if (literal) name = literal.slice(1, -1);
-    }
+    const name = ranges.findLast(r => r.start <= current.at(-1).index && r.end >= current[0].index)?.name || '';
     const code = values.join(' ');
     if (!/^[{}();,\s]+$/.test(code)) units.push({
       key: JSON.stringify(values.filter((v, i) => !(v === ',' && /\.[cm]?[jt]sx?$/i.test(file)
@@ -119,8 +138,7 @@ export function sourceUnits(text, file) {
     const v = token.value;
     if (v === '\n') { if (depth === 0) flush(); continue; }
     current.push(token);
-    if (v === '{') { const parent = name; flush(); scopes.push(parent); depth = 0; }
-    else if (v === '}') { flush(); name = scopes.pop() ?? ''; depth = 0; }
+    if (v === '{' || v === '}') { flush(); depth = 0; }
     else if (v === '(' || v === '[') depth++;
     else if (v === ')' || v === ']') depth = Math.max(0, depth - 1);
     else if (v === ';' && depth === 0) flush();
@@ -172,7 +190,7 @@ function changedUnits(oldUnits, newUnits, diff) {
     for (const h of hunks) {
       if (line < h.old || line === h.old && h.count === 0) break;
       if (line < h.old + h.count) return null;
-      offset = h.next + h.size - h.old - h.count;
+      offset = h.next + (h.size || 1) - h.old - (h.count || 1);
     }
     return line + offset;
   };
@@ -188,7 +206,8 @@ function changedUnits(oldUnits, newUnits, diff) {
   return { minus: [...left], plus: [...right], mapped };
 }
 
-const commandBypass = text => /(?:\|\||;|\bexit\b|--test-(?:skip-pattern|name-pattern|only)\b)/.test(text);
+const commandBypass = (text, file) => /(?:\|\||;|\bexit\b|--test-(?:skip-pattern|name-pattern|only)\b)/
+  .test(/\.ya?ml$/i.test(file) ? text.replace(/\$\{\{[\s\S]*?}}/g, '') : text);
 function addedBypass(unit, oldUnits) {
   if (/\b(?:if|return)\b/.test(unit.text)) return true;
   const identifiers = new Set(oldUnits.flatMap(u => u.text.match(/[\p{L}_$][\p{L}\p{N}_$]*/gu) || []));
@@ -276,7 +295,7 @@ export function scanRepository({ root, base = 'origin/main', head = 'HEAD' }) {
         if (fullyMoved(word)) continue;
         addFinding('execution-list', file, minus[i], plus[i]);
       }
-      for (const unit of plus) if (commandBypass(unit.text)) addFinding('execution-bypass', file, null, unit);
+      for (const unit of plus) if (commandBypass(unit.text, file)) addFinding('execution-bypass', file, null, unit);
     }
     if (!testFile) continue;
     const inherited = new Set([...moved].filter(([, u]) => u.file === file).map(([, u]) => u.test));
@@ -286,6 +305,7 @@ export function scanRepository({ root, base = 'origin/main', head = 'HEAD' }) {
       if (consume(moveCopies, unit.key)) continue;
       const oldScope = oldText !== null && (!unit.test || existing.has(unit.test))
         || inherited.has(unit.test) || !unit.test && inherited.size > 0;
+      if (oldText === null && oldScope && unit.disabled) addFinding('disabled-test', file, null, unit);
       const protectedUnits = oldUnits.concat([...moved].filter(([, u]) => u.file === file).map(([u]) => u));
       if (oldScope && addedBypass(unit, protectedUnits)) addFinding('added-test-bypass', file, null, unit);
     }
