@@ -62,13 +62,13 @@ export const MUTANTS = [
   m('N7', 'ops/ro-stack/dashboard/reason-text.json', '"invalid_destination":', '"fix1_removed_destination":', 'new refusal has no single-table sentence'),
 ];
 
-const runTests = () => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-concurrency=1', '--test-timeout=60000', ...TESTS], { encoding: 'utf8', timeout: 300000 });
+const runTests = () => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-reporter=tap', '--test-concurrency=1', '--test-timeout=60000', ...TESTS], { encoding: 'utf8', timeout: 300000 });
 const control = runTests();
-if (control.error || control.status !== 0 || !/ℹ fail 0/.test(control.stdout)) {
+if (control.error || control.status !== 0 || !/^# fail 0$/m.test(control.stdout)) {
   console.error(`CONTROL_FAILED ${control.error ?? ''}\n${control.stdout}\n${control.stderr}`);
   process.exit(2);
 }
-console.log('CONTROL PASS ' + (control.stdout.match(/ℹ (tests|pass|fail) \d+/g) ?? []).join(' '));
+console.log('CONTROL PASS ' + (control.stdout.match(/^# (tests|pass|fail) \d+$/gm) ?? []).join(' '));
 const only = process.argv.slice(2);
 const selected = MUTANTS.filter(entry => !only.length || only.includes(entry.id));
 if (!selected.length || only.some(id => !selected.some(entry => entry.id === id))) throw new Error('UNKNOWN_MUTANT');
@@ -80,10 +80,10 @@ for (const mutant of selected) {
   writeFileSync(mutant.file, original.replace(from, from.includes('\r\n') ? mutant.to.replace(/\n/g, '\r\n') : mutant.to));
   try {
     const run = runTests();
-    const failed = !run.error && run.status === 1 && /ℹ fail [1-9]/.test(run.stdout) &&
+    const failed = !run.error && run.status === 1 && /^# fail [1-9]\d*$/m.test(run.stdout) &&
       /ERR_ASSERTION|AssertionError/.test(run.stdout) && !/testTimeoutFailure|SyntaxError|ERR_MODULE_NOT_FOUND/.test(run.stdout);
     console.log(`${mutant.id} ${failed ? 'KILLED' : run.error || run.status ? 'INVALID' : 'SURVIVED'} ${mutant.why}`);
-    for (const line of run.stdout.split('\n').filter(line => /^✖/.test(line))) console.log('  ' + line);
+    for (const line of run.stdout.split('\n').filter(line => /^not ok\b/.test(line))) console.log('  ' + line);
     if (!failed) { survivors.push(mutant.id); console.log(`${run.error ?? ''}\n${run.stdout}\n${run.stderr}`); }
   } finally { writeFileSync(mutant.file, original); }
 }

@@ -171,7 +171,7 @@ test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳�
     // control: the unmutated sources pass the same child run, so a red child below is caused by the mutation alone
     const control = join(dir, 'control.mjs');
     writeFileSync(control, dashboardSource);
-    const child = (envFile) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-timeout=60000', fileURLToPath(import.meta.url)], {
+    const child = (envFile) => spawnSync(process.execPath, ['--max-old-space-size=2048', '--test', '--test-reporter=tap', '--test-timeout=60000', fileURLToPath(import.meta.url)], {
       env: { ...process.env, NODE_TEST_CONTEXT: undefined, W2_SCAN_SELFTEST: '1', ...envFile }, encoding: 'utf8', timeout: 90_000 });
     const clean = child({ DASH: control });
     assert.equal(clean.status, 0, 'control run must be green' + String.fromCharCode(10) + clean.stdout.slice(-600));
@@ -183,7 +183,9 @@ test('fix23 M-2：掃描自測（變異）— 新增沒登記的碼、手動傳�
       const result = child({ [target]: file });
       assert.equal(result.error, undefined, `scan child must finish, not time out: ${label}`);
       assert.equal(result.status, 1, `scan stayed green for: ${label}\n${result.stdout.slice(-600)}`);
-      assert.match(result.stdout, /ℹ fail [1-9]/, `a failed assertion must kill: ${label}`);
+      assert.match(result.stdout, /^# fail [1-9]\d*$/m, `a failed assertion must kill: ${label}`);
+      assert.match(result.stdout, /ERR_ASSERTION|AssertionError/, `scan child must fail an assertion: ${label}`);
+      assert.doesNotMatch(result.stdout, /testTimeoutFailure|SyntaxError|ERR_MODULE_NOT_FOUND/, `infrastructure failure must not kill: ${label}`);
       console.log(`SCAN_MUTATION KILLED ${label}`);
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
