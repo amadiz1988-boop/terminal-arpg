@@ -1334,9 +1334,7 @@ async function settleExperienceTrace(trace, options = {}) {
   } catch {}
 }
 
-// Bounded MutationObserver "visible update" probe. Used where a later state
-// render (not the fetch resolution) is the real visible success signal.
-// No full-page polling.
+// Bounded MutationObserver probe: only a visible render, not a fetch resolution, signals success; no polling.
 function observeVisibleChange(node, timeoutMs = 3000) {
   return new Promise((resolve) => {
     if (!node || typeof MutationObserver !== 'function') {
@@ -4646,10 +4644,7 @@ function updateMinimapTargets(live, options = {}) {
     playerStale = combatObserved && !pushLive;
   minimapCombatObserved = combatObserved;
   minimapPlayerStale = playerStale;
-  // MONOTONIC POSITION: the position hot path, the event poll and the state poll
-  // can land out of order. An older authoritative frame must never move the
-  // marker backwards on the same map, so the displayed position only advances in
-  // authoritative time. Interpolation still only smooths received samples.
+  // Position advances only in authoritative time on the same map; interpolation smooths received samples.
   const incomingAuthoritativeAt = Number(live?.freshness?.authoritativeAt),
     displayedAuthoritativeAt = Number(
       minimapLive?.freshness?.authoritativeAt ?? minimapLive?.updatedAt,
@@ -6790,9 +6785,7 @@ function syncGrindTargetSummary(target = lastState?.grindTarget) {
     ? `目標：${summary?.name ?? target.name ?? target.mapId}`
     : '目標：尚未設定';
 }
-// The persisted grind target is the player's last selection and is the only
-// farm target: there is no silent fallback or normalization. Always render the
-// authoritative resolved target map so the UI never advertises another map.
+// Render only the authoritative resolved farm target; never silently fall back to another map.
 function syncAuthoritativeFarmTarget(status) {
   const targetMap = String(status?.farmTarget?.targetMap ?? '');
   if (!/^[a-z0-9_]{1,31}$/.test(targetMap)) return;

@@ -104,7 +104,8 @@ import assert from 'node:assert/strict';
 // G8L-211 W-HUNT-a fix1: journey progress/refusal sentences now come from the single ReasonText table.
 // Previous identity: 169976bb5e0d6a93bde151a33da35451f45f8db8e4af6182b06c49873b0605a6.
 // G8L-211 W2-F merge main 662f73589: shared HTTP lifecycle, abandon and W-HUNT-a pushed journey settlement.
-export const G95_APP_SHA256 = 'd99f085d097f3ae5c0d109aaff893882bbdab1a7bca1a0c75d3ffeb5eb3f841d';
+// G8L-211 W2-F fix33: shorten comments only; Acorn AST unchanged.
+export const G95_APP_SHA256 = 'c429879ae7782b85a0a6272b4610f171ecdaede688c3c29fc4120026e4ae5f43';
 export function assertG95AppIdentity(source) {
   assert.equal(createHash('sha256').update(source.replaceAll('\r\n','\n')).digest('hex'), G95_APP_SHA256, 'UNAUTHORIZED_APP_IDENTITY');
 }

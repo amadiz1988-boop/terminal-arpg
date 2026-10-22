@@ -23,6 +23,10 @@ import { codedErrorBody } from '../ops/ro-stack/password-account-gate.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { petPreferenceRequest, petsDisabledBody } from '../ops/ro-stack/pet-feature.mjs';
 import { createVoiceMessageService } from '../ops/ro-stack/voice-message-service.mjs';
+import { createSessionCapabilityCache } from '../ops/ro-stack/session-capability-cache.mjs';
+import { createCommandAdmission, HUNT_FARM_BASE } from '../ops/ro-stack/command-admission.mjs';
+import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
+import { OPENKORE_OWNER } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 
 const source = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const DashboardHttpError = vm.runInNewContext(source.slice(source.indexOf('class HttpError extends Error {'), source.indexOf('\nconst serviceEntryAdmission')) + '\nHttpError', { Error });
@@ -246,6 +250,15 @@ function liveHandler(broker, gets = {}, extra = {}) {
   const start = normalized.indexOf('async function handleDashboardRequest(');
   const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
   const command = body => ({ commandId: body.commandId ?? body.requestId, charId: 30, status: 'REJECTED', reasonCode: 'TEST_STOP' });
+  const sessionCapabilities = createSessionCapabilityCache({ load: async () => ({
+    controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', resident: true, rolloutAllowed: true,
+  }) });
+  const connected = sessionCapabilities.connect(account);
+  const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
+    mapRow: (kind, mapId) => kind === 'town' && mapId === 'g8l_hub' ? { landing: { x: 0, y: 0 } } : null,
+    farmProfile: async () => ({ ...HUNT_FARM_BASE }), currentRevision: () => 3,
+    enqueue: (...args) => ctx.queueOwnershipCommand(...args),
+    refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
   const preferences = vm.runInNewContext(source.slice(source.indexOf('const defaultPreferences ='),
     source.indexOf('\nfunction safeTarget(')) + '\n({savePreferences})', {
     preferenceCache: new Map(), Date,
@@ -258,6 +271,7 @@ function liveHandler(broker, gets = {}, extra = {}) {
   });
   const ctx = {
     ...guardApi, ...errorApi, URL, performance, HttpError,
+    sessionCapabilities, commandAdmission, commandRow: id => COMMAND_TABLE.find(row => row.id === id), OPENKORE_OWNER,
     console: { error: (...args) => { if (args.at(-1)?.name === 'ReferenceError') throw args.at(-1); } },
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
     discordRouteHandler: async () => false, googleRouteHandler: async () => false,
@@ -290,6 +304,7 @@ function liveHandler(broker, gets = {}, extra = {}) {
   const run = (request, response) => gate.request(request, response, ctx.requestBody, ctx.json, () => handle(request, response));
   const replies = [];
   const fetch = async (path, options = {}) => {
+    await connected;
     const method = String(options.method ?? 'GET').toUpperCase();
     // Routes without a stub here may fail after the guard; only the guard decision is read from those.
     const reply = (method === 'GET' ? { status: 200, data: gets[path] ?? {} } : await run({ method, url: path,

@@ -7,14 +7,50 @@ import {join} from 'node:path';
 import {stages, runNotifySuite} from './run-notify-suite.mjs';
 import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
+const baseline = JSON.parse(readFileSync(new URL('./fixtures/notify-suite-migration-baseline.json', import.meta.url)));
+
 test('notify migration preserves all nine original stages, exact arguments, order and 210 file arguments', () => {
-  assert.equal(stages.length, 9);
-  assert.equal(stages.flat().filter(arg => arg.endsWith('.mjs')).length, 210);
-  assert.equal(createHash('sha256').update(JSON.stringify(stages)).digest('hex'),
+  assert.equal(baseline.length, 9);
+  assert.equal(baseline.flat().filter(arg => arg.endsWith('.mjs')).length, 210);
+  assert.equal(createHash('sha256').update(JSON.stringify(baseline)).digest('hex'),
     '5b53822c587c4aafeef4a4255500c1c7080519076a3cc8be6d221c28bce3f64e');
   const command = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).scripts['test:g211-notify'];
   assert.ok(command.length < 8191);
   assert.match(command, /^node scripts\/run-notify-suite\.mjs/);
+});
+
+test('scheduled notify retains every frozen file and names every added file exactly once', () => {
+  const files = stages.flat().filter(arg => arg.endsWith('.mjs'));
+  const frozen = new Set(baseline.flat().filter(arg => arg.endsWith('.mjs')));
+  assert.equal(files.length, new Set(files).size, 'no repeated files across stages');
+  for (const file of frozen) assert.ok(files.includes(file), `missing frozen file: ${file}`);
+  assert.deepEqual(files.filter(file => !frozen.has(file)), [
+    'scripts/test-w2-f-admin-result-identity.mjs',
+    'scripts/test-w2-f-social-lifecycle.mjs',
+    'scripts/test-w2-f-notify-runner.mjs',
+    'scripts/test-g211-standby-reason-text.mjs',
+    'scripts/test-w-hunt-a-capability-cache.mjs',
+    'scripts/test-w-hunt-a-admission.mjs',
+    'scripts/test-w-hunt-a-receipt.mjs',
+    'scripts/test-w-hunt-a-closure.mjs',
+    'scripts/test-w-hunt-a-film.mjs',
+    'scripts/test-w-hunt-a-mutation-reporter.mjs',
+    'scripts/test-w2-f-fix32-recovery-events.mjs',
+    'scripts/test-w2-f-fix32-overlap-cap.mjs',
+    'scripts/test-ci-notify-scheduling.mjs',
+  ]);
+  const serial = stages.filter(args => args.includes('--test-concurrency=1'));
+  const parallel = stages.filter(args => args.includes('--test-concurrency=2'));
+  assert.equal(serial.length, 1);
+  assert.equal(parallel.length, 1);
+  assert.deepEqual(serial[0].slice(4), [
+    'scripts/test-check-no-handler-native-wait.mjs',
+    'scripts/test-check-no-handler-native-wait-dated.mjs',
+    'scripts/test-handler-native-wait-review.mjs',
+    'scripts/test-handler-native-wait-runtime.mjs',
+    'scripts/test-handler-native-wait-release.mjs',
+    'scripts/test-handler-native-wait-wiring.mjs',
+  ]);
 });
 
 test('CI wiring fixture expands only the connected real runner, preserving all arguments and outer steps', () => {
