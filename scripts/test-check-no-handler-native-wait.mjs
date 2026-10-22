@@ -23,12 +23,19 @@ const allowlist = () => JSON.parse(readFileSync(new URL('./handler-native-wait-a
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 // A build without analyze() (the regex guard) still runs, and fails on what it finds rather than on a crash.
-const analyze = files => (guard.analyze ? guard.analyze(files, { root }) : { sites: guard.scanFiles(files), missingSeeds: [] });
+const analyses = new WeakMap();
+const analyze = files => {
+  if (!analyses.has(files)) analyses.set(files,
+    guard.analyze ? guard.analyze(files, { root }) : { sites: guard.scanFiles(files), missingSeeds: [] });
+  return structuredClone(analyses.get(files));
+};
 const checkWith = (analysis, list, options = {}) => guard.check(guard.analyze ? analysis : analysis.sites, list, options);
 const result = (files, list = allowlist(), base) => checkWith(analyze(files), list, { base });
 const NONE = { unexpected: [], stale: [], invalid: [], loosened: [], expired: [], missingSeeds: [] };
 const clean = outcome => Object.fromEntries(Object.keys(NONE).map(key => [key, outcome[key] ?? []]));
-const tree = () => guard.loadTree(root);
+// All cases share one immutable disk snapshot; edit() still gives every mutation its own analysis key.
+let realTree;
+const tree = () => realTree ??= Object.freeze(guard.loadTree(root).map(file => Object.freeze(file)));
 const edit = (files, path, change) => files.map(file => file.path === path ? { ...file, text: change(file.text) } : file);
 const DASH = 'ops/ro-stack/dashboard.mjs';
 const RESCUE = 'ops/ro-stack/dashboard/admin-rescue.mjs';
