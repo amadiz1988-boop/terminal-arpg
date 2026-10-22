@@ -13,7 +13,7 @@
   const recoveryOwner = owner => Number.isSafeInteger(owner?.accountId) && owner.accountId > 0 && Number.isSafeInteger(owner?.charId) && owner.charId > 0;
   const recoveryError = (cause, code = 'COMMAND_RECOVERY_UNAVAILABLE') => Object.assign(Error('無法保存指令確認資料，尚未送出，請稍後再試'),
     {code, data: {admission: 'refused'}, cause});
-  // Delivery identities, not gameplay results. Every mutation is atomic across viewers; unknown IDs are never evicted.
+  // Delivery identities, not gameplay results. No TTL eviction; a claimed ID may leave after a later reconnect 404.
   function createRecoveryJournal({storage, locks, viewer = `${Date.now()}:${Math.random()}`} = {}) {
     const run = async (owner, update, options = {}, write = true) => {
       if (!recoveryOwner(owner) || typeof locks?.request !== 'function') throw recoveryError();
@@ -88,7 +88,12 @@
         if (!row?.exhausted || row.claimed) return false;
         row.claimed = true; return true;
       }, options),
-      pending: (owner, options) => run(owner, rows => rows.map(row => ({commandId: row.commandId, restored: row.viewer !== viewer})), options, false),
+      pending: (owner, options) => run(owner, rows => rows.map(row => ({commandId: row.commandId, restored: row.viewer !== viewer, claimed: row.claimed})), options, false),
+      forgetClaimed: (owner, id, options) => run(owner, rows => {
+        const index = rows.findIndex(row => row.commandId === id && row.exhausted && row.claimed);
+        if (index < 0) return false;
+        rows.splice(index, 1); return true;
+      }, options),
       complete(owner, command, options) {
         return run(owner, rows => {
           if (!root.StateDelta?.commands?.isTerminal(command) || Number(command.charId) !== owner.charId ||

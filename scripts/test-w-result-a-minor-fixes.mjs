@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import * as gen from './gen-reason-text.mjs';
+import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
 const read = (rel) => readFileSync(new URL('../' + rel, import.meta.url), 'utf8');
 const dash = (name) => read('ops/ro-stack/dashboard/' + name);
@@ -61,7 +62,7 @@ test('m5: check() feeds NATIVE_REPO into the pin comparison', () => {
 });
 
 test('m7: test:g211-notify keeps the three guards as separate && steps', () => {
-  const notify = JSON.parse(read('package.json')).scripts['test:g211-notify'];
+  const notify = expandNotifyCommand(JSON.parse(read('package.json')).scripts['test:g211-notify']);
   const steps = notify.split(' && ').map((s) => s.trim());
   for (const step of ['node scripts/check-no-state-polling.mjs', 'node scripts/gen-reason-text.mjs --check', 'node scripts/check-flow-registry.mjs'])
     assert.ok(steps.includes(step), `missing step: ${step}`);

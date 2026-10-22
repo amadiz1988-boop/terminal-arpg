@@ -4615,29 +4615,34 @@ function registrationClientHash(client) {
     .digest('hex');
 }
 async function assertRegistrationAllowed(client) {
-  const now = Date.now();
-  const clientHash = registrationClientHash(client);
-  const output = await sql(`START TRANSACTION;
-SELECT touched_at INTO @registration_gate_lock
-FROM web_rate_limit_locks
-WHERE limit_name='registration'
-FOR UPDATE;
-DELETE FROM web_registration_events WHERE created_at<${now - 86400000};
-INSERT INTO web_registration_events (client_hash,created_at)
-SELECT '${clientHash}',${now}
-WHERE
-  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<5
-  AND
-  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<600;
-SET @registration_accepted=ROW_COUNT();
-UPDATE web_rate_limit_locks SET touched_at=${now} WHERE limit_name='registration';
-SELECT @registration_accepted,
-  (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000}),
-  (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000});
-COMMIT;`);
-  const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-254: retain numeric-only legacy comma compatibility; the shared formatter now emits tabs.
-  if (accepted === 1) return;
-  throw new HttpError(429, '新帳號建立過於頻繁，請稍後再試', clientCount >= 5 ? 3600 : 600, 'REGISTRATION_RATE_LIMITED');
+  try {
+    const now = Date.now();
+    const clientHash = registrationClientHash(client);
+    const output = await sql(`START TRANSACTION;
+  SELECT touched_at INTO @registration_gate_lock
+  FROM web_rate_limit_locks
+  WHERE limit_name='registration'
+  FOR UPDATE;
+  DELETE FROM web_registration_events WHERE created_at<${now - 86400000};
+  INSERT INTO web_registration_events (client_hash,created_at)
+  SELECT '${clientHash}',${now}
+  WHERE
+    (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000})<5
+    AND
+    (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000})<600;
+  SET @registration_accepted=ROW_COUNT();
+  UPDATE web_rate_limit_locks SET touched_at=${now} WHERE limit_name='registration';
+  SELECT @registration_accepted,
+    (SELECT COUNT(*) FROM web_registration_events WHERE client_hash='${clientHash}' AND created_at>=${now - 3600000}),
+    (SELECT COUNT(*) FROM web_registration_events WHERE created_at>=${now - 600000});
+  COMMIT;`);
+    const [accepted, clientCount] = output.trim().split('\n').pop().split(/[\t,]/).map(Number); // G8L-254: retain numeric-only legacy comma compatibility; the shared formatter now emits tabs.
+    if (accepted === 1) return;
+    throw new HttpError(429, '新帳號建立過於頻繁，請稍後再試', clientCount >= 5 ? 3600 : 600, 'REGISTRATION_RATE_LIMITED');
+  } catch (error) {
+    if (!(error instanceof HttpError)) console.error('REGISTRATION_GATE_UNAVAILABLE');
+    throw error;
+  }
 }
 function instanceId(accountId) {
   return `player_${accountId}`;

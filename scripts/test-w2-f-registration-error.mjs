@@ -10,6 +10,19 @@ const section = (start, end) => {
   assert.ok(from >= 0 && to > from);
   return source.slice(from, to);
 };
+test('real registration gate logs a fixed code for dependency failure without leaking private fields', async () => {
+  const logs = [], secret = 'fixture-sensitive-dependency';
+  const context = vm.createContext({Date, registrationClientHash: () => 'fixture',
+    sql: async () => {throw Object.assign(Error(secret), {code: secret});},
+    console: {error: (...args) => logs.push(args)}});
+  vm.runInContext(section('class HttpError extends Error', 'const serviceEntryAdmission') +
+    section('async function assertRegistrationAllowed', 'function instanceId') +
+    '\nthis.gate = assertRegistrationAllowed;', context);
+  await assert.rejects(context.gate({}), {message: secret});
+  assert.deepEqual(logs, [['REGISTRATION_GATE_UNAVAILABLE']]);
+  assert.equal(JSON.stringify(logs).includes(secret), false);
+});
+
 for (const field of ['message', 'code']) test(`registration gate ${field} cannot leak into logging or create an account`, async () => {
   const logs = [], queries = [], client = {address: 'fixture'}, secret = 'fixture-sensitive-error';
   const error = Object.assign(new Error('gate unavailable'), {[field]: secret});

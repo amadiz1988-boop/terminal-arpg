@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 test('local handler gate and notify regression include both layers with bounded Node heaps', () => {
   const scripts = JSON.parse(read('../package.json')).scripts;
+  scripts['test:g211-notify'] = expandNotifyCommand(scripts['test:g211-notify']);
   const dedicated = scripts['test:handler-native-wait'] ?? '';
   assert.match(dedicated, /--max-old-space-size=2048/);
   assert.match(dedicated, /--test-concurrency=1/);

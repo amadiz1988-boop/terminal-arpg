@@ -59,10 +59,10 @@ export function createItemActionAdmission({ HttpError, queueItemAction, recoverR
     const prior = entries?.get(cacheId);
     if (prior && !expired(prior, time) && prior.hash !== hash)
       throw new HttpError(409, 'idempotency_conflict', 0, 'idempotency_conflict');
-    // The request cap covers cached replies too; it must not replace their original identity.
+    // Same UUID, same request: cached replies never spend another admission slot (DECISIONS 2026-10-21).
+    if (prior && !expired(prior, time)) return prior.promise;
     try { options.admit?.(); }
     catch (error) { throw options.resend ? stampAdmission(error, 'unknown') : error; }
-    if (prior && !expired(prior, time)) return prior.promise;
     if (!entries) characters.set(owner, entries = new Map());
     if (prior) entries.delete(cacheId);
     if (entries.size >= maxEntries) prune(entries, time);

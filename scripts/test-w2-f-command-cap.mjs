@@ -31,6 +31,8 @@ test('cached identical command replies do not spend the per-character 10/s cap o
   await assert.rejects(f.send({}, {...body, commandId: '123e4567-e89b-42d3-a456-000000000011'}),
     { statusCode: 429, publicCode: 'PLAYER_COMMAND_RATE_LIMITED' });
   assert.equal(f.writes(), 10);
+  await assert.rejects(f.send({}, {...body, action: 'other'}), {statusCode: 409});
+  assert.equal(await f.send(), first, 'even an exhausted cap cannot hide the original receipt');
   f.advance();
   assert.equal(await f.send(), first);
   assert.equal(f.writes(), 10, 'the cap cannot evict or replace the accepted identity');

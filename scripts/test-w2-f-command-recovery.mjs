@@ -151,7 +151,9 @@ test('repeated fresh processes read an unknown abandon but never resend the cont
       async () => {controls++; throw Error('lost control');});
     r.opened(); r.full({epoch: 'a'}); await flush(); r.closed();
   }
-  assert.equal(reads, 3); assert.equal(controls, 1);
+  assert.equal(reads, 2, 'after the next reconnect 404 the claimed identity no longer causes permanent C8 reads');
+  assert.equal(controls, 1);
+  assert.equal((await journal(browser(external), external, 'inspect').pending(owner)).length, 0);
 });
 
 test('pushed terminal closes journal independently of observer and lower-rank late rows cannot resurrect it', async () => {

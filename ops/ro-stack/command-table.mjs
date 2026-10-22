@@ -77,7 +77,7 @@ export const COMMAND_TABLE = Object.freeze([
   Object.freeze({id: 'command.abandon', method: 'POST', path: OWNERSHIP, match: Object.freeze({action: 'abandon'}),
     kind: 'web', native: null, protocol: 'abandon', entry: Object.freeze({gate: true}), stopFarm: false,
     cells: Object.freeze([]), reasons: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
-    flow: 'F105', owner: 'W2-F', status: 'wired', film: null, filmFollow: null}),
+    flow: 'F179', registryFlow: 'F105', owner: 'W2-F', status: 'wired', film: null, filmFollow: null}),
   row('item.use', 'POST', '/api/item-action', { action: 'use' }, 'native', 'use_item', 'F030', 'J1', '11-17', [W, G, N, S], { stopFarm: 'only-602', cells: ['inv', 'invTotal', 'weight'] }),
   row('item.equip', 'POST', '/api/item-action', { action: 'equip' }, 'native', 'equip_item', 'F031', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
   row('item.unequip', 'POST', '/api/item-action', { action: 'unequip' }, 'native', 'unequip_item', 'F032', 'J1', '11-17', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),

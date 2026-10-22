@@ -129,6 +129,12 @@
       } catch (error) {
         if (current() && canAbandon && error?.status === 404 && typeof abandon === 'function') {
           try {
+            // Snapshot predates this re-entry: never retire a claim made by this very recovery pass.
+            if (recovery?.claimed) {
+              if (await recovery.journal.forgetClaimed(recovery.owner, id, {signal: active.signal, isCurrent: current}))
+                root.console?.warn('COMMAND_RECOVERY_RESULT_UNKNOWN', {lost: 1});
+              return; // Keep UI uncertainty; a missing row is not a Native terminal.
+            }
             const claimed = recovery ? await recovery.journal.claim(recovery.owner, id, {signal: active.signal, isCurrent: current})
               : bus.pending(Number.MAX_SAFE_INTEGER, charId()).includes(id) && root.CommandTracking.takeAbandon(id, cid);
             if (!claimed || !current()) return;
@@ -180,7 +186,8 @@
         const merged = new Map(rows.map(row => [row.commandId, reconnect || fresh && row.restored]));
         for (const id of bus.pending(Number.MAX_SAFE_INTEGER, charId())) if (!merged.has(id)) merged.set(id, reconnect);
         for (const [id, job] of jobs) if (!job.running && !merged.has(id)) jobs.delete(id);
-        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery, reconnect: eligible, running: false});
+        const claimed = new Set(rows.filter(row => row.claimed).map(row => row.commandId));
+        for (const [id, eligible] of merged) if (!jobs.has(id)) jobs.set(id, {active, recovery: {...recovery, claimed: claimed.has(id)}, reconnect: eligible, running: false});
         pump();
       }).catch(() => root.console?.warn('COMMAND_RECOVERY_READ_UNKNOWN'));
       return ids.length;

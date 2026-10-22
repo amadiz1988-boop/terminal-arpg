@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import nodeTest from 'node:test';
+import {expandNotifyCommand} from './lib/notify-command-fixture.mjs';
 
 // Only an explicit fixtures-only import opts out; normal imports and every test-runner entry register the suite.
 const fixturesOnly = new URL(import.meta.url).searchParams.has('fixtures-only');
@@ -760,6 +761,7 @@ test('pins: wait names, seeds, scan roots, skipped directories, handler events a
 
 test('review MINOR-3: a local entry, test:g211-notify runs the guard and its test, CI compares with the base on push too', () => {
   const pkg = JSON.parse(read('../package.json'));
+  pkg.scripts['test:g211-notify'] = expandNotifyCommand(pkg.scripts['test:g211-notify']);
   assert.match(pkg.scripts['check:no-handler-native-wait'] ?? '', /node --max-old-space-size=2048 scripts\/check-no-handler-native-wait\.mjs --base origin\/main/);
   assert.match(pkg.scripts['test:g211-notify'], /scripts\/test-check-no-handler-native-wait\.mjs/);
   assert.match(pkg.scripts['test:g211-notify'], /node --max-old-space-size=2048 scripts\/check-no-handler-native-wait\.mjs(?:\s|$)/);
