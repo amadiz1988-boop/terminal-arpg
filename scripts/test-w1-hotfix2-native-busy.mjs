@@ -21,6 +21,7 @@ import { createTeleportRequestDedupe, manualTravelIntent, teleportRequestId, tel
 import { W1_ACTION, buildW1CommandPayload } from '../ops/ro-stack/persistent-agent/web-canary.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runWithHandlerNativeWaitContext }
   from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
 
 await import('../ops/ro-stack/dashboard/supply-travel-guard.js');
 const { isSupplyTravelBlocked, isSupplyTownTravelBlocked, SUPPLY_TRAVEL_BLOCKED_TEXT } = globalThis.SupplyTravelGuard;
@@ -130,6 +131,13 @@ function world({ mode = 'PERSISTENT_IDLE', phase = 'IDLE', map = HUB, supply = f
     requestBody: async request => request.body,
     json: (_, statusCode, body) => ({ statusCode, body }),
   };
+  // W-HUNT-a: the SERVER_AGENT branch of the route is the one admission (real module) over this world's queue.
+  const capability = { controller: 'SERVER_AGENT', rolloutAllowed: true };
+  Object.assign(context, { OPENKORE_OWNER: 'OPENKORE', commandRow: id => ({ id }), sessionCapabilities: { read: () => capability },
+    commandAdmission: createCommandAdmission({ capabilities: { read: () => capability },
+      mapRow: (kind, mapId) => (kind === 'farm' ? context.playerWorldMapProjection.farmRows : context.playerWorldMapProjection.townRows).get(mapId) ?? null,
+      farmProfile: async () => ({}), enqueue: (a, c, command, payload) => context.queueOwnershipCommand(a, c, command, payload),
+      refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) }) });
   const code = [
     // W3-HF4 seams (grind-target commit section, may-be-stored mark); absent before fix4
     source.includes('\nconst grindTargetCommits = ') ? 'const grindTargetCommits = new Map();' : '',
@@ -424,7 +432,7 @@ for (const [label, options] of [
     assert.deepEqual(w.commands.map(row => row.action), ['world_map_teleport'], '沒有 stop_farm：中斷與否由 Native 決定');
     const [row] = w.commands;
     assert.equal(row.commandId, requestId, '指令 id＝按壓 id（結果推送用它解鎖）');
-    assert.deepEqual(row.payload, { targetMap: HUB, kind: 'town', anchorX: 19, anchorY: 16, preserveTrip: true });
+    assert.deepEqual(row.payload, { targetMap: HUB, kind: 'town', anchorX: 19, anchorY: 16, intentVersion: 2, preserveTrip: true });
     assert.deepEqual(w.cancels, [], '不取消上一代');
     assert.equal(w.marker(), earlier, '上一趟的 durable 紀錄原封不動');
     assert.equal(result.value.body.command.commandId, requestId);
@@ -445,7 +453,10 @@ test('B. 開頁回城被 Native 拒絕（WORLD_MAP_BUSY）後再開頁：照樣�
   assert.equal(w.commands.length, 2, '重送不產生第二筆');
 });
 
-test('B. 開頁回城重啟後依同一指令 id 重播，仍不等 Native、不重寫', async () => {
+// W-HUNT-a (P-ASYNC-5 §3.3, §4.3): the route is the one admission. A resend is the same INSERT (commandId + payload hash, the
+// stored row answers); Native decides "already there", busy and the stop (town_interrupt), so the Web keeps no replay table, no
+// fence and no two-stage manual admission.
+test('B. 開頁回城重啟後依同一指令 id 重播：同一筆 INSERT 冪等，回存著的那列，不等 Native、不重寫', async () => {
   const w = world({ map: 'prontera' });
   const commandId = randomUUID();
   const original = { commandId, action: 'world_map_teleport', status: 'REJECTED', reasonCode: 'WORLD_MAP_BUSY' };
@@ -453,25 +464,21 @@ test('B. 開頁回城重啟後依同一指令 id 重播，仍不等 Native、不
   const reply = await w.hub({ mapId: HUB, commandId, preservePendingTeleport: true });
   assert.equal(reply.statusCode, 202);
   assert.equal(reply.body.command, original);
-  assert.equal(w.commands.length, 0, 'durable replay does not enqueue again');
-  assert.equal(w.admissions.length, 0, 'durable replay returns before command admission, not merely INSERT dedupe');
+  assert.equal(w.commands.length, 0, 'the stored row answers; nothing new is queued');
+  assert.equal(w.admissions.length, 1, 'one INSERT attempt (INSERT IGNORE dedupe), no Web replay table');
   assert.deepEqual(w.cancels, []);
 });
 
-test('B. 開頁回城無 id、已在世界樹、非法 id 與不可用地點：真 handler scope 都不等 Native', async () => {
-  const w = world({ map: 'prontera' });
-  assert.equal((await w.hub({ mapId: HUB, preservePendingTeleport: true })).statusCode, 202);
-  assert.equal(w.commands.length, 1);
-  assert.equal(w.commands[0].payload.preserveTrip, true);
+test('B. 開頁回城：已在世界樹也交 Native；無 id、非法 id 與不可用地點在寫入前拒絕', async () => {
   const hub = world();
   const already = await hub.hub({ mapId: HUB, commandId: randomUUID(), preservePendingTeleport: true });
-  assert.equal(already.body.reason, 'ALREADY_ON_TARGET_MAP');
-  assert.equal(hub.commands.length, 0);
-  const invalid = await outcome(w.hub({ mapId: HUB, commandId: 'invalid', preservePendingTeleport: true }));
-  assert.equal(invalid.error?.statusCode, 422);
-  const absent = await outcome(w.hub({ mapId: 'absent', commandId: randomUUID(), preservePendingTeleport: true }));
-  assert.equal(absent.error?.statusCode, 409);
-  assert.equal(w.commands.length, 1, 'refusals do not write');
+  assert.equal(already.statusCode, 202, 'already there: Native answers (ALREADY_ON_TARGET_MAP), the page checks the map before it posts');
+  assert.equal(hub.commands.length, 1);
+  const w = world({ map: 'prontera' });
+  for (const [body, status] of [[{ mapId: HUB, preservePendingTeleport: true }, 422], [{ mapId: HUB, commandId: 'invalid', preservePendingTeleport: true }, 422],
+    [{ mapId: 'absent', commandId: randomUUID(), preservePendingTeleport: true }, 409]])
+    assert.equal((await outcome(w.hub(body))).error?.statusCode, status, JSON.stringify(body));
+  assert.equal(w.commands.length, 0, 'refusals do not write');
 });
 
 test('B. 開頁回城只到世界樹：其他城鎮帶旗標＝拒絕（沒有任何寫入）', async () => {
@@ -479,88 +486,30 @@ test('B. 開頁回城只到世界樹：其他城鎮帶旗標＝拒絕（沒有�
   const requestId = randomUUID();
   const result = await outcome(w.hub({ mapId: 'payon', requestId, commandId: requestId, preservePendingTeleport: true }));
   assert.equal(result.error?.statusCode, 409);
-  assert.equal(result.error?.admission, 'refused');
+  assert.equal(result.error?.admission, 'invalid', 'decided by the body alone (reaches the wire as refused)');
   assert.equal(w.commands.length, 0);
 });
 
-test('B. 玩家主動按回世界樹（沒有旗標）行為不變：掛機中先停再傳，payload 不帶 preserveTrip', async () => {
+test('B. 玩家主動按回世界樹（沒有旗標）：掛機中也只送一筆 world_map_teleport（Native town_interrupt 同一筆交易先停）', async () => {
   const w = world({ mode: 'AUTO_FARM', phase: 'COMBAT', map: 'moc_fild01' });
   const requestId = randomUUID();
   const result = await w.hub({ mapId: HUB, requestId, commandId: requestId });
   assert.equal(result.statusCode, 202);
-  assert.deepEqual(w.commands.map(row => row.action), ['stop_farm', 'world_map_teleport']);
-  assert.equal(Object.hasOwn(w.commands[1].payload, 'preserveTrip'), false);
-  assert.deepEqual(w.cancels, [CHAR], '主動按照舊圍欄（D3 既有行為）');
+  assert.deepEqual(w.commands.map(row => row.action), ['world_map_teleport']);
+  assert.equal(Object.hasOwn(w.commands[0].payload, 'preserveTrip'), false);
+  assert.deepEqual(w.cancels, [], 'no Web fence');
 });
 
-test('MINOR 4：手動 stop 已確認、teleport 未送時開頁回城仍送 Native，不接管另一分頁的手動意圖', async () => {
+test('MINOR 4／同 id：手動回城與開頁回城各自一筆，彼此不等、不共用 Promise', async () => {
   const w = world({ mode: 'AUTO_FARM', phase: 'COMBAT', map: 'moc_fild01' });
-  const stopped = Promise.withResolvers(), resume = Promise.withResolvers();
-  const wait = w.context.waitForResetCommand;
-  w.context.waitForResetCommand = async (...args) => {
-    const receipt = await wait(...args);
-    stopped.resolve(receipt);
-    await resume.promise;
-    return receipt;
-  };
   const manualId = randomUUID(), openId = randomUUID();
-  const manual = w.hub({ mapId: 'payon', requestId: manualId, commandId: manualId });
-  try {
-    assert.equal((await stopped.promise).status, 'CONFIRMED');
-    assert.deepEqual(w.commands.map(row => row.action), ['stop_farm'], '手動傳送尚未送出');
-    assert.equal(w.manualAdmissions(), 1, '另一分頁仍在兩段式手動 admission');
-    const marker = w.marker();
-    const opened = await outcome(w.hub({ mapId: HUB, requestId: openId, commandId: openId, preservePendingTeleport: true }));
-    assert.equal(opened.error, undefined, '開頁回城不得因另一分頁手動 admission 而被 Web 拒絕');
-    const opening = opened.value;
-    assert.equal(opening.statusCode, 202, '開頁回城不以 Web 手動 admission 當忙碌真相');
-    assert.equal(w.commands.length, 2);
-    assert.equal(w.commands[1].commandId, openId);
-    assert.equal(w.commands[1].payload.preserveTrip, true);
-    assert.equal(w.marker(), marker, '不覆寫手動意圖檔');
-    assert.deepEqual(w.cancels, [CHAR], '只有原手動按壓的 fence');
-  } finally {
-    resume.resolve();
-    await manual;
-  }
-  assert.deepEqual(w.commands.map(row => row.action), ['stop_farm', 'world_map_teleport', 'world_map_teleport']);
-  assert.equal(w.commands[2].commandId, manualId, '手動傳送照常送出；Native 決定接受或 STALE_REVISION');
-  assert.equal(Object.hasOwn(w.commands[2].payload, 'preserveTrip'), false);
-  assert.equal(w.manualAdmissions(), undefined, '手動 admission 正常收尾');
-});
-
-test('B. 相同 requestId 的開頁回城不接手動流程的 Native 等待 Promise', async () => {
-  const w = world({ mode: 'AUTO_FARM', phase: 'COMBAT', map: 'moc_fild01' });
-  const stopped = Promise.withResolvers(), resume = Promise.withResolvers();
-  const wait = w.context.waitForResetCommand;
-  w.context.waitForResetCommand = async (...args) => {
-    const receipt = await wait(...args);
-    stopped.resolve();
-    await resume.promise;
-    return receipt;
-  };
-  const commandId = randomUUID();
-  const manual = w.hub({ mapId: HUB, commandId });
-  let opening;
-  try {
-    await stopped.promise;
-    const marker = w.marker();
-    let completed = false;
-    opening = outcome(w.hub({ mapId: HUB, commandId, preservePendingTeleport: true }));
-    opening.then(() => { completed = true; });
-    await new Promise(setImmediate);
-    assert.equal(completed, true, '開頁受理不可共用仍在等 Native 的手動 Promise');
-    const reply = await opening;
-    assert.equal(reply.error, undefined);
-    assert.equal(reply.value.statusCode, 202);
-    assert.equal(reply.value.body.command.payload.preserveTrip, true);
-    assert.equal(w.marker(), marker);
-    assert.deepEqual(w.cancels, [CHAR]);
-  } finally {
-    resume.resolve();
-    await manual;
-    await opening;
-  }
+  const [manual, opened, same] = await Promise.all([w.hub({ mapId: 'payon', requestId: manualId, commandId: manualId }),
+    w.hub({ mapId: HUB, requestId: openId, commandId: openId, preservePendingTeleport: true }),
+    w.hub({ mapId: HUB, commandId: openId, preservePendingTeleport: true })]);
+  for (const reply of [manual, opened, same]) assert.equal(reply.statusCode, 202);
+  assert.deepEqual(w.commands.map(row => [row.commandId, row.payload.targetMap, row.payload.preserveTrip === true]),
+    [[manualId, 'payon', false], [openId, HUB, true]]);
+  assert.deepEqual(w.cancels, []);
 });
 
 test('C. MINOR 2：無呼叫者的 Web 補給覆寫必須移除', () => {

@@ -19,6 +19,7 @@ import * as intentModule from '../ops/ro-stack/command-request-intent.mjs';
 import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
 import { recordRolloutEvent } from '../ops/ro-stack/persistent-agent/rollout-gate.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
+import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
 // What the production sql()/live-snapshot read record in the request context (W2 fix11 m2): a refusal made
 // after one of these may be the world answering because of an earlier copy; a refusal before them cannot.
 const noteWorldRead = () => intentModule.noteWorldRead?.();
@@ -525,10 +526,14 @@ for (const [path, kind] of [['/api/grind-target', 'farm'], ['/api/world-map-tele
       assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, refuseWhileSupplying: () => {},
       SERVER_AGENT_OWNER: 'SERVER_AGENT', requestBody: async () => body,
       readCharacterControllerStatus: async () => ({ available: true, controller: 'SERVER_AGENT' }),
-      queueManualRainbowIntent: async (_account, _map, _kind, options) => {
-        captured = typeof options === 'string' ? options : options?.requestId;
-        return { command: { commandId: captured } };
-      }, json: (_response, status, data) => ({ status, data }),
+      // W-HUNT-a: the SERVER_AGENT branch is the real one admission; the id is captured where it reaches the one INSERT.
+      OPENKORE_OWNER: 'OPENKORE', sessionCapabilities: { read: () => ({ controller: 'SERVER_AGENT', rolloutAllowed: true }) },
+      commandRow: id => ({ id }),
+      commandAdmission: createCommandAdmission({ capabilities: { read: () => ({ controller: 'SERVER_AGENT', rolloutAllowed: true }) },
+        mapRow: () => ({ landing: { x: 19, y: 16 } }), farmProfile: async () => ({}),
+        enqueue: async (_account, _charId, command) => { captured = command.commandId; return { commandId: captured }; },
+        refuse: (status, code) => Object.assign(new Error(code), { statusCode: status }) }),
+      json: (_response, status, data) => ({ status, data }),
     });
     const reply = await run();
     assert.equal(reply.status, 202); assert.equal(captured, body.commandId);

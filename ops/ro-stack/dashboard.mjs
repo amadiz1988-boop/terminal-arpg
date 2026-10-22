@@ -1,6 +1,8 @@
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit, runWithHandlerNativeWaitContext } from './persistent-agent/handler-native-wait-context.mjs';
 import { createItemActionAdmission, isPlayerCommandRoute, hasClientPath, createPlayerCommandCap } from './item-action-admission.mjs';
-import { ownershipActionsFrom } from './command-table.mjs';
+import { COMMAND_TABLE, ownershipActionsFrom } from './command-table.mjs';
+import { createSessionCapabilityCache } from './session-capability-cache.mjs';
+import { createCommandAdmission, HUNT_FARM_BASE, withoutMap } from './command-admission.mjs';
 import { commandGate, commandWriteGrant } from './command-gate.mjs'; import { enqueueCommand } from './command-queue-writer.mjs';
 import { activeRequestIntent, noteWorldRead, noteWrite } from './command-request-intent.mjs';
 import { admissionVerdict, withAdmission } from './command-admission-mark.mjs';
@@ -487,6 +489,16 @@ const stateSseBroker = new StateSseBroker({
   maximumConcurrentWakeLoads: wakeLoadLimit(process.env.RO_DB_POOL_SIZE),
 });
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.relay?.mirror(id), classify: inventoryItemFacts});
+// G8L-211 W-HUNT-a (M5, control ruling 5): the session capability cache. Read once when a session connects (the entry read), then
+// only Native pushes change it (relay onEvent below). Command handlers read it from memory; never the DB, never the relay mirror.
+const sessionCapabilities = createSessionCapabilityCache({ load: async (account) => {
+  const charId = Number(account.characterId);
+  const [stateRow, rollout, live] = await Promise.all([readAgentStateRow(charId),
+    rolloutGate.read(account.accountId, charId), readPersistentAgentLiveStatusRow(charId)]);
+  const own = stateRow?.accountId === Number(account.accountId);
+  return { controlOwner: own ? stateRow.controlOwner : null, ownershipState: own ? stateRow.ownershipState : null,
+    resident: live?.resident === true, rolloutAllowed: rollout.allowed === true, rolloutReason: rollout.reason };
+} });
 // G8L-211 P-ASYNC-Q: game commands are routed and admitted from the relay mirror only (no DB fallback); without the relay
 // every item / stat / skill / dialog command is refused, so say so once at start instead of failing silently per request.
 if (!stateSseBroker.relay) console.warn('COMMAND_ADMISSION_RELAY_DISABLED set PERSISTENT_AGENT_EVENT_PORT: game commands are refused without the Native relay mirror');
@@ -500,6 +512,7 @@ function awaitLiveRevision(charId, revision, timeoutMs) {
 // TODO(#55): reserved Native gameplay body, consumed directly without log/status reads.
 stateSseBroker.relay?.onEvent((event) => {
   pushReadModel.accept(event);
+  sessionCapabilities.accept(event);
   connectionChatCache.accept(event);
   connectionObservationCache.accept(event);
   if (event.type === 'gameplay' && event.combatFrame)
@@ -1616,6 +1629,7 @@ const rolloutGatedActions = new Set([
   'configure_supply_policy',
   'resume_paid_farm_switch',
   'world_map_teleport',
+  'hunt', // G8L-211 W-HUNT-a: the hunt key (replaces start_farm for the player)
   'set_saved_town',
   'talk_to_npc',
   'service_enter',
@@ -1647,6 +1661,14 @@ for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.ad
 // wake reads only the in-flight ids of a watched character (never on a timer); works for PA_RESULT_V1 and V2.
 // G8L-211 P-ASYNC-Q: one rollout gate for the whole server (policy <= 1 read / 5 s, allowed pairs kept in memory).
 const rolloutGate = createRolloutGate({ sql });
+// G8L-211 W-HUNT-a (P-ASYNC-5 §3.3): the one admission of the hunt / travel command-table rows. Native decides everything else.
+const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
+  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null,
+  farmProfile: async (account) => withoutMap(await buildCanonicalFarmRules(account, HUNT_FARM_BASE)),
+  enqueue: (account, charId, body, payload) => queueOwnershipCommand(account, charId, body, payload),
+  // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
+  refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
+const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
 const commandResultPush = createCommandResultPush({ sql, broker: stateSseBroker,
   // The admission read only needs a hint flag for the length of one SELECT, never a wait: hand over `listen` alone (not the receiver, whose
   // subscribe().wait is a Native wait) behind an exact internal permit, so the runtime tripwire on listen stays armed for everything else.
@@ -3856,13 +3878,16 @@ async function queueOwnershipCommand(
   if (Number(account.characterId) !== charId)
     throw new HttpError(403, 'ownership_conflict', 0, '', 'refused');
   const action = String(body.action ?? '');
-  if (!ownershipActions.has(action))
+  // W-HUNT-a: `hunt` is built only by admitCommandRow (server-resolved payload); the browser's ownership route cannot name it.
+  if (!ownershipActions.has(action) && !(action === 'hunt' && serverResolvedPayload))
     throw new HttpError(422, 'invalid_transition', 0, '', 'refused');
   // OPENKORE_REMOVED invariant: returning a character to the legacy OpenKore
   // controller is retired from every production Web path. Only the authorized
   // isolated acceptance harness may still exercise the historical handback.
   if (action === 'release_agent' && runtimeMode !== 'isolated-test')
     throw new HttpError(409, 'OPENKORE_HANDOFF_RETIRED');
+  // W-HUNT-a: `hunt` too. The gate is a shared memory cache (policy 1 SELECT per 5 s for everyone, allowlist kept per character), so
+  // an emergency disable reaches a connected player within 5 s; the session cache's rollout cell alone would wait for the next connect.
   if (rolloutGatedActions.has(action)) {
     const gate = await rolloutGate.read(account.accountId, charId, {
       requireEdenCourseA:
@@ -5183,7 +5208,7 @@ async function sessionAccount(request, connect = false) {
   if (!connect) return webAuthSession.sessionAccount(request);
   const account = await webAuthSession.connectAccount(request);
   if (account) {
-    await Promise.all([connectionChatCache.connect(account), connectionObservationCache.connect(account),
+    await Promise.all([connectionChatCache.connect(account), connectionObservationCache.connect(account), sessionCapabilities.connect(account),
       discordAccountAuth.requiresAccessCheck ? discordAccountAuth.view(account) : null]);
   }
   return account;
@@ -11885,32 +11910,14 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      if (body.commandId && body.requestId && String(body.commandId).toLowerCase() !== String(body.requestId).toLowerCase())
-        throw new HttpError(409, 'idempotency_conflict');
-      const charId = Number(account.characterId);
-      const controllerStatus = await readCharacterControllerStatus(
-        account,
-        charId,
-        { includeFarmTarget: false },
-      );
-      if (
-        controllerStatus.available &&
-        controllerStatus.controller === SERVER_AGENT_OWNER
-      )
-        return json(
-          response,
-          202,
-          await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/grind-target]::call:queueManualRainbowIntent", "(account,body.mapId,'farm',body.commandId??body.requestId) @if(url.pathname==='/api/gri)>if(controllerStatus.availab)", "queueManualRainbowIntent", () => queueManualRainbowIntent(account, body.mapId, 'farm', body.commandId ?? body.requestId)),
-        );
-      if (
-        !controllerStatus.available &&
-        controllerStatus.unavailableReason === 'agent_status_unavailable'
-      )
-        return json(response, 503, {
-          error: '系統狀態暫時無法讀取，已停止操作以保護角色', admission: 'refused',
-        });
+      // G8L-211 W-HUNT-a (I-75): one world_map_teleport v2 kind=farm from memory; Native farm_go decides (next destination, stop
+      // and go, supply first, wait for the cooldown) and starts farming on arrival. Only a character the cache knows as OPENKORE
+      // falls through to the legacy branch below.
+      const capability = sessionCapabilities.read(account);
+      if (capability?.controller !== OPENKORE_OWNER)
+        return json(response, 202, await commandAdmission.admitCommandRow(commandRow('hunt.target'), account, body));
       // P2-OPENKORE-EXIT-MAINLINE row 37: SERVER_AGENT grind-target uses the
-      // native W4 relocation coordinator above. The legacy OPENKORE branch writes
+      // native admission above. The legacy OPENKORE branch writes
       // grind-hub/supply `.cmd` via saveGrindTarget; production fails closed
       // instead (no `.cmd`, no `.result`, no worker, no status.json).
       if (runtimeMode !== 'isolated-test')
@@ -11926,21 +11933,11 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       const body = await requestBody(request);
-      // P-ASYNC-1: before the controller read below, so a refusal costs 0 SQL.
+      // P-ASYNC-1: pushed state only, so a refusal costs 0 SQL (its town half goes with W-HUNT-b, R29).
       refuseWhileSupplying(account, body.mapId);
-      if (body.commandId && body.requestId && String(body.commandId).toLowerCase() !== String(body.requestId).toLowerCase())
-        throw new HttpError(409, 'idempotency_conflict');
-      const controller = await readCharacterControllerStatus(account,
-        Number(account.characterId), { includeFarmTarget: false });
-      if (!controller.available || controller.controller !== SERVER_AGENT_OWNER)
-        return json(response, 409, { error: 'SERVER_AGENT_REQUIRED', admission: 'refused' });
-      // Page-open return is admission only; Native decides whether preserveTrip is busy and pushes the result.
-      if (body.preservePendingTeleport === true)
-        return json(response, 202, await queuePageOpenHubReturn(account, body.mapId, body.commandId ?? body.requestId, controller));
-      return json(response, 202,
-        await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/world-map-teleport]::call:queueManualRainbowIntent", "(account,body.mapId,'town',{requestId:body.commandId??body.re) @if(url.pathname==='/api/wor)", "queueManualRainbowIntent", () => queueManualRainbowIntent(account, body.mapId, 'town', {
-          requestId: body.commandId ?? body.requestId, preservePendingTeleport: false,
-        })));
+      // G8L-211 W-HUNT-a (P-ASYNC-5 §4.3, Q1): one world_map_teleport v2 kind=town from memory; Native town_interrupt / hub_entry
+      // stops and teleports in one admission. The page-open World Tree return adds preserveTrip (Native refuses WORLD_MAP_BUSY).
+      return json(response, 202, await commandAdmission.admitCommandRow(commandRow('travel.town'), account, body));
     }
     if (url.pathname === '/api/saved-town' && request.method === 'POST') {
       if (!account.characterId)
@@ -12104,12 +12101,21 @@ async function handleDashboardRequest(request, response) {
       const body = await requestBody(request);
       if (body.action !== 'start' && body.action !== 'stop')
         return json(response, 400, { error: '無效操作' });
+      // G8L-211 W-HUNT-a (P-ASYNC-5 §4.1): the hunt key is one `hunt` from memory; Native picks the map and decides. Stop is
+      // unchanged (P-ASYNC-2). Only a character the cache knows as OPENKORE falls through to the legacy read below.
+      const capability = body.action === 'start' ? sessionCapabilities.read(account) : null;
+      if (body.action === 'start' && capability?.controller !== OPENKORE_OWNER)
+        return json(response, 202, await commandAdmission.admitCommandRow(commandRow('farm.start'), account, body));
       const charId = Number(account.characterId);
       const controllerStatus = await readCharacterControllerStatus(
         account,
         charId,
-        { includeFarmTarget: true },
+        { includeFarmTarget: body.action === 'stop' },
       );
+      // The cache said "not SERVER_AGENT" but the row says it is: the cache has not caught up. Refuse (nothing written), never
+      // take the old Web start path.
+      if (body.action === 'start' && controllerStatus.controller === SERVER_AGENT_OWNER)
+        throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, 'PLAYER_STATE_UNAVAILABLE', 'refused');
       if (
         controllerStatus.available &&
         controllerStatus.controller === SERVER_AGENT_OWNER

@@ -203,7 +203,8 @@ test('m1: the quest dispatch and quest commit 503s (after store.save / claimComm
 test('every explicit refused mark follows only a read (shape of each site)', () => {
   const unreadable = '系統狀態暫時無法讀取，已停止操作以保護角色';
   const guard = /!controllerStatus\.available &&\s*controllerStatus\.unavailableReason === 'agent_status_unavailable'\s*\)\s*return json\(response, 503, \{\s*error: '系統狀態暫時無法讀取，已停止操作以保護角色', admission: 'refused',\s*\}\);/g;
-  assert.equal(source.match(guard)?.length, 5, 'json replies directly behind the controller status read');
+  // W-HUNT-a: 4, the grind-target site moved into command-admission.mjs (refused from the session cache, before the INSERT).
+  assert.equal(source.match(guard)?.length, 4, 'json replies directly behind the controller status read');
   const thrown = /!controller\.available &&\s*controller\.unavailableReason === 'agent_status_unavailable'\s*\)\s*throw new HttpError\(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused'\);/g;
   assert.ok((source.match(thrown)?.length ?? 0) >= 2);
   assert.ok(unreadable.length > 0);

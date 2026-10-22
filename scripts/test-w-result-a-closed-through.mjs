@@ -215,8 +215,12 @@ test('closedThrough: duplicate and late contrary results preserve K1 first-termi
   f.delta({closedThrough: 101, arv: arv(1)});
   f.post(1, 101);
   assert.equal(JSON.stringify(f.latest(1)), first);
+  // W-HUNT-a: a late hunt CONFIRMED is Native's route receipt (progress, P-ASYNC-5 §2.3), not a contrary terminal: dropped quietly.
   assert.equal(f.bus.deliver({command: {...f.latest(1), status: 'CONFIRMED', reasonCode: null}}), false);
+  assert.equal(f.bus.stats().conflicts, 0);
+  assert.equal(f.bus.deliver({command: {...f.latest(1), status: 'REJECTED', reasonCode: 'FARM_ALREADY_ACTIVE'}}), false);
   assert.ok(f.bus.stats().conflicts >= 1, 'a conflicting terminal is still reported by K1');
+  assert.equal(JSON.stringify(f.latest(1)), first);
 });
 
 test('closedThrough: a pre-existing pushed terminal remains first, not replaced by a later PHASE', () => {

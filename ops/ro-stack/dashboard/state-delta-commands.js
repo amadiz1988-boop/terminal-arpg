@@ -15,6 +15,14 @@
     const journey = row => row?.action === 'hunt' || row?.payload?.intentVersion === 2 &&
       (row.action === 'world_map_teleport' && row.payload.kind === 'farm' ||
         row.action === 'stop_farm' && typeof row.payload.nextFarmMap === 'string' && row.payload.nextFarmMap.trim().length > 0);
+    // W-HUNT-a (P-ASYNC-5 §2.3, §13): a go-farm command answers twice. Native's CONFIRMED receipt only says "accepted and routed"
+    // (route START/TRAVEL/SUPPLY, NEXT_DESTINATION_SET; the ACK); whether farming started is the arv under closedThrough. So the
+    // receipt is progress (ACCEPTED, routed, receipt and stage kept) and only the watermark closes. NEXT_DESTINATION_UNCHANGED keeps
+    // the journey's command and never enters the watermark: that receipt is the answer. (The watermark's own close goes through the
+    // base deliver, so it never comes back here.)
+    const routeReceipt = row => row?.status === 'CONFIRMED' && row.reasonCode !== 'NEXT_DESTINATION_UNCHANGED' && journey(row);
+    const asProgress = row => ({...row, status: 'ACCEPTED', reasonCode: null, routed: true,
+      ...(row.reasonCode ? {routeReason: row.reasonCode} : {})});
     let lost = 0;
     const retain = (map, key, value) => {
       map.delete(key); map.set(key, value);
@@ -26,7 +34,8 @@
       inflight.delete(key);
       const current = bus.latest(row.commandId), last = state.arv;
       const exact = last?.cmd === row.commandId && ['FARM_STARTED', 'FARM_BLOCKED', 'STANDBY'].includes(last.st);
-      deliver({command: {...(current?.charId === row.charId ? current : {}), ...row, closedThrough: state.closedThrough,
+      const {routed: _routed, routeReason: _reason, ...known} = current?.charId === row.charId ? current : {};
+      deliver({command: {...known, ...row, closedThrough: state.closedThrough,
         status: exact && last.st === 'FARM_STARTED' ? 'CONFIRMED' : 'REJECTED',
         reasonCode: exact ? last.rc ?? null : 'FARM_ARRIVAL_SUPERSEDED'}});
     };
@@ -42,7 +51,8 @@
         seq: positive(known.seq) ? known.seq : sameAction ? incoming.seq : known.seq};
     };
     bus.deliver = data => {
-      const incoming = identify(data?.command, bus.latest(data?.command?.commandId));
+      const identified = identify(data?.command, bus.latest(data?.command?.commandId));
+      const incoming = routeReceipt(identified) ? asProgress(identified) : identified;
       const accepted = deliver(incoming ? {...data, command: incoming} : data);
       if (!incoming?.commandId || !positive(incoming.charId)) return accepted;
       const key = `${incoming.commandId}|${incoming.charId}`, current = bus.latest(incoming.commandId);
@@ -162,6 +172,9 @@
   // of an older press, a restored wait (resumed: bfcache) of an older press, and a result after the character left standby since the
   // press draw and hold nothing. `standby` counts the changes between standby and away (running / task / offline) the redraws saw.
   let press = null, held = null, standby = 0, away = null;
+  // The routed hunt receipt's route (Native P-ASYNC-5 §2.3), as the player reads it; never an English code.
+  const HUNT_ROUTE_TEXT = Object.freeze({START: '遊戲伺服器已受理，正在開始掛機', TRAVEL: '遊戲伺服器已受理，正在前往掛機地圖',
+    SUPPLY: '遊戲伺服器已受理，先補給，完成後會自動前往掛機地圖'});
   function pressLocked(state) { return press?.locked === true && Number(state?.character?.charId) === press.charId; }
   function heldPressNotice(state, leaving) {
     const now = Boolean(leaving || state?.running);
@@ -184,6 +197,10 @@
     try {
       settled = bus.isSettled(command) ? command
         : await followResult(command.commandId, {bus, until: bus.isSettled, charId: command.charId, deadlineMs: 60_000, isCurrent,
+          // W-HUNT-a: Native routed the hunt (its ACK): the keys unlock (Stop must stay pressable while it waits or travels); the
+          // final result is still the arv under closedThrough.
+          onUpdate: row => { if (!row?.routed) return; unlock(); if (!latest()) return; sync();
+            query('#automationNotice').textContent = HUNT_ROUTE_TEXT[row.receipt?.route] ?? HUNT_ROUTE_TEXT.TRAVEL; },
           onDeadline: () => { unlock(); if (!latest()) return; sync(); query('#automationNotice').textContent = COMMAND_OUTCOME_TEXT.CHECKING; }});
     } finally { unlock(); }
     // unlocked: redraw the controls, but a press that is no longer current or no longer the latest draws nothing else

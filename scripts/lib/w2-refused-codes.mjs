@@ -236,8 +236,10 @@ export function refusedCodes() {
   const found = new Map();
   const add = (code, status, viaPublicCode = false) => {
     if (!code || cjk.test(code) || !/^[A-Za-z0-9_.:-]+$/.test(code)) return;
-    const before = found.get(code);
-    found.set(code, { status: Math.max(before?.status ?? 0, status), viaPublicCode: before ? before.viaPublicCode && viaPublicCode : viaPublicCode });
+    // W-HUNT-a: one entry per code AND status (PLAYER_STATE_UNAVAILABLE is a 409 button state and a 503 admission refusal): each
+    // status of a code must reach the page on its own; merging them invented a "503 without public code" no site has.
+    const key = `${code}|${status}`, before = found.get(key);
+    found.set(key, { code, status, viaPublicCode: before ? before.viaPublicCode && viaPublicCode : viaPublicCode });
   };
   for (const site of refusedSites()) {
     for (const code of site.literals) add(code, site.status, code === site.publicCode); // message == public code: it reaches the page by the code
@@ -245,7 +247,7 @@ export function refusedCodes() {
     add(site.publicCode, site.status, true);
   }
   for (const [, codes] of Object.entries(dynamicCodes())) for (const code of codes) add(code, 409);
-  return [...found].map(([code, { status, viaPublicCode }]) => ({ code, status, viaPublicCode }));
+  return [...found.values()].map(({ code, status, viaPublicCode }) => ({ code, status, viaPublicCode }));
 }
 
 // Chinese sentences a refused site sends as its message: they reach the page only if publicErrorMessage lets them through.
