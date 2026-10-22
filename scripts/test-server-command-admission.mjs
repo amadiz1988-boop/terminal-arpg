@@ -148,7 +148,7 @@ test('complete HTTP handler checks auth, replay and takeover before item dispatc
   const handler = normalized.slice(start, normalized.indexOf('\n}\n', start) + 2);
   const f = setup(); let currentAccount = account, allowWrite = true, mutations = 0;
   const c = { ...guardApi, ...errorApi, URL, performance, HttpError,
-    console: { error: (...args) => { if (args.at(-1)?.name === 'ReferenceError') throw args.at(-1); } },
+    console: { error: (...args) => { throw args.at(-1); } },
     mutationMethods: new Set(['POST', 'PUT', 'DELETE', 'PATCH']), petRouteDisabled: () => false,
     discordRouteHandler: async () => false, googleRouteHandler: async () => false,
     mutationOriginAllowed: () => true, sessionAccount: async () => currentAccount,

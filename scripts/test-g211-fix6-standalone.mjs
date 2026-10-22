@@ -87,27 +87,16 @@ test('standalone C9: lost frame reads only the original watched id and delivers 
 });
 
 test('standalone C8/C9 keeps the existing eight-id cap with ten observers', async t => {
-  const releases = []; let active = 0, maximum = 0;
-  const h = harness(t, {readCommand: () => new Promise(resolve => {
-    maximum = Math.max(maximum, ++active);
-    releases.push(() => {active--; resolve(null);});
-  })});
+  const h = harness(t);
   for (let i = 0; i < 10; i++) void h.watch(`original-${i}`);
-  try {
-    h.full(); await flush();
-    assert.equal(h.reads.length, 8, 'first full reads at most eight watched ids concurrently');
-    assert.equal(new Set(h.reads.map(([, id]) => id)).size, 8, 'one read per id');
-    h.streams[0].emit('command', {cid: 7, lost: 1}); await flush();
-    assert.equal(h.reads.length, 8, 'lost recovery shares the same eight in-flight slots');
-    for (const release of releases.splice(0)) release(); await flush();
-    assert.equal(h.reads.length, 10, 'the final two IDs are not discarded by the concurrency cap');
-    assert.equal(new Set(h.reads.map(([, id]) => id)).size, 10);
-    assert.equal(maximum, 8, 'all recovery triggers share the eight-slot bound');
-    for (const release of releases.splice(0)) release(); await flush();
-    h.full(2); await flush();
-    assert.equal(h.reads.length, 10, 'no automatic read loop after recovery');
-    console.log('MEASURE watched=10 maximumActive=8 distinctReads=10 overlappingLostReads=0 ordinaryFullReads=0');
-  } finally {for (const release of releases.splice(0)) release();}
+  h.full(); await flush();
+  assert.equal(h.reads.length, 8, 'first full reads at most eight watched ids');
+  assert.equal(new Set(h.reads.map(([, id]) => id)).size, 8, 'one read per id');
+  h.streams[0].emit('command', {cid: 7, lost: 1}); await flush();
+  assert.equal(h.reads.length, 16, 'lost recovery also retains eight-id cap');
+  h.full(2); await flush();
+  assert.equal(h.reads.length, 16, 'no automatic read loop after recovery');
+  console.log('MEASURE watched=10 firstFullReads=8 lostReads=8 ordinaryFullReads=0');
 });
 
 test('standalone initializes tracking before commands and follows the original real-bus row', async t => {

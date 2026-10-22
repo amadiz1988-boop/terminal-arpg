@@ -443,8 +443,6 @@ test('frozen CSS, media compositions, Task/Farm IA and combat presentation prese
       .replace(":state==='CHECKING'?'結果確認中':state==='REJECTED'", ":state==='REJECTED'")
       .replace(",CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};", '};')
       .replace("['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION','CLOSED']", "['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION']")
-      // G8L-211 fix7 (96a1bf8f9) adds only the bounded-read refusal text; fold it before the CLOSED prefix.
-      .replace("state==='REJECTED'&&detail==='讀取逾時，請手動重新讀取'?detail:", '')
       .replace("notice.textContent=state==='CLOSED'?String(detail||''):state==='REJECTED'", "notice.textContent=state==='REJECTED'")
       .replace("if(state==='REJECTED'||state==='CLOSED')setPhase", "if(state==='REJECTED')setPhase")
       // G8L-211 W2-B r1 (b2): an unknown refusal code shows a generic Chinese line; folded back here.

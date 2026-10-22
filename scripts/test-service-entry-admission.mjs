@@ -10,6 +10,8 @@ import { queueFullResponse, databaseQueueFull } from '../ops/ro-stack/dashboard-
 import { admissionVerdict } from '../ops/ro-stack/command-admission-mark.mjs';
 import { createCommandGate, commandWriteGrant } from '../ops/ro-stack/command-gate.mjs';
 import { enqueueCommand } from '../ops/ro-stack/command-queue-writer.mjs';
+import { registeredQueue } from './fixtures/command-gate-runtime.mjs';
+import { commandGate } from '../ops/ro-stack/command-gate.mjs';
 import { assertHandlerNativeWaitAllowed, withLegacyHandlerNativeWaitPermit } from '../ops/ro-stack/persistent-agent/handler-native-wait-context.mjs';
 import { httpErrorStatus } from '../ops/ro-stack/http-error-status.mjs';
 import { createItemActionAdmission, createPlayerCommandCap, isPlayerCommandRoute, hasClientPath } from '../ops/ro-stack/item-action-admission.mjs';
@@ -171,15 +173,17 @@ function dashboard(db = database(), { gateMode = 'log', ...limits } = {}) {
     const submitPlayerCommand = createItemActionAdmission({ HttpError, now: playerCommandNow });
     const playerCommandCap = createPlayerCommandCap({ consume: (store, key, windowMs, maximum) => consumeRateLimit(store, key, windowMs, maximum, playerCommandNow()), HttpError, log });
     ({queueOwnershipCommand, handleDashboardRequest, requestBody, HttpError});`, ctx);
-  const handleDashboardRequest = (request, response) => gate.request(request, response,
-    api.requestBody, ctx.json, () => api.handleDashboardRequest(request, response));
+  const queue = registeredQueue(api.queueOwnershipCommand);
+  api.queueOwnershipCommand = (actor, charId, body, ...rest) => withRequestIntent(
+    requestIntent(actor, body, `/api/ro/agents/${charId}/ownership/commands`),
+    () => queue(actor, charId, body, ...rest));
+  const handler = api.handleDashboardRequest;
+  api.handleDashboardRequest = (request, response) => (gateMode === 'enforce' ? gate : commandGate).request(
+    request, response, api.requestBody, ctx.json,
+    () => handler(request, response));
+  const handleDashboardRequest = api.handleDashboardRequest;
   return {
     db, errors, ...api, handleDashboardRequest,
-    // Lower-level admission tests still enter a real, registered request scope.
-    queueOwnershipCommand: (actor, charId, body, ...rest) => gate.dispatch({
-      method: 'POST', path: `/api/ro/agents/${charId}/ownership/commands`, body,
-    }, () => withRequestIntent(requestIntent(actor, body, `/api/ro/agents/${charId}/ownership/commands`),
-      () => api.queueOwnershipCommand(actor, charId, body, ...rest))),
     async post(body, identity = account, charId = identity?.characterId ?? 7, extra = {}) {
       const request = Readable.from([Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))]);
       Object.assign(request, { url: `/api/ro/agents/${charId}/ownership/commands`, method: 'POST',
