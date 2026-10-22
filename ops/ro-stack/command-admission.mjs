@@ -1,0 +1,83 @@
+// G8L-211 W-HUNT-a (P-ASYNC-5 §3.3, audit 5-6): ONE admission function for command-table rows, the Web's clif_parse
+// half: check the body -> the session capability cache (memory, M5) -> the map catalogue (memory, only a map that does not
+// exist is refused) -> build the payload -> one INSERT (enqueue) -> 202 + the command view. Everything else (busy, supply,
+// cooldown, level, Zeny, bag, already farming, next destination) is decided by Native and pushed as the command result / arv.
+// No world decision, file write, wait for Native, Web fence or trip table. Town only copies the pushed revision. A resend is idempotent through the
+// commandId + payload hash of the one INSERT. W-GATE adds rows here; it does not write a second admission (MASTER-PLAN :305).
+import { SERVER_AGENT } from './session-capability-cache.mjs';
+
+const MAP_ID = /^[a-z0-9_]{1,31}$/;
+const COMMAND_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const INTENT_VERSION = 2;
+// Hunt / v2 farm do not compare revision. Town DOES use it to replace a BLOCKED farm switch
+// (Native persistent_agent.cpp:13663,14360-14368); only town copies the current pushed revision.
+export const UNCOMPARED_REVISION = 0;
+export const HUB_MAP = 'g8l_hub';
+
+// The command-table rows this function admits, and the Native action each one becomes.
+export const ADMITTED_ROWS = Object.freeze({ 'farm.start': 'hunt', 'hunt.target': 'world_map_teleport', 'travel.town': 'world_map_teleport' });
+
+// deps:
+//   capabilities.read(account) -> {controller, resident, rolloutAllowed, rolloutReason} | null   (session-capability-cache.mjs)
+//   mapRow(kind, mapId) -> {landing?:{x,y}, townTeleportAvailable?} | null                        (memory map catalogue)
+//   farmProfile(account) -> object   the player's farm settings without a map (player config, 0 SQL)
+//   currentRevision(account) -> integer | null   town only; copy the healthy accepted mirror's rev, never wait/read SQL
+//   enqueue(account, charId, {action, commandId, expectedRevision}, payload) -> command view   (the one INSERT)
+//   refuse(status, code, mark) -> Error   nothing was written; mark 'invalid' = the body alone (a resend may trust it), 'refused' = memory state
+export function createCommandAdmission({ capabilities, mapRow, farmProfile, currentRevision, enqueue, refuse }) {
+  const commandIdOf = (body) => {
+    const commandId = body?.commandId ?? null, requestId = body?.requestId ?? null;
+    if (commandId !== null && requestId !== null && String(commandId).toLowerCase() !== String(requestId).toLowerCase())
+      throw refuse(409, 'idempotency_conflict', 'invalid');
+    const id = String(commandId ?? requestId ?? '').toLowerCase();
+    if (!COMMAND_ID.test(id)) throw refuse(422, 'invalid_command_id', 'invalid');
+    return id;
+  };
+  const mapOf = (body) => {
+    const mapId = String(body?.mapId ?? '').trim();
+    if (!MAP_ID.test(mapId)) throw refuse(422, 'invalid_destination', 'invalid');
+    return mapId;
+  };
+  async function admitCommandRow(row, account, body) {
+    const action = ADMITTED_ROWS[row?.id];
+    if (!action) throw refuse(404, 'command_not_registered', 'invalid');
+    const charId = Number(account?.characterId);
+    if (!Number.isSafeInteger(charId) || charId <= 0) throw refuse(409, 'CHARACTER_REQUIRED', 'refused');
+    // Body first: a malformed press costs nothing, not even a cache look.
+    const commandId = commandIdOf(body);
+    const mapId = row.id === 'farm.start' ? null : mapOf(body);
+    const preserveTrip = row.id === 'travel.town' && body?.preservePendingTeleport === true;
+    if (preserveTrip && mapId !== HUB_MAP) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'invalid');
+    const capability = capabilities.read(account);
+    if (!capability) throw refuse(503, 'PLAYER_STATE_UNAVAILABLE', 'refused');
+    if (capability.controller !== SERVER_AGENT) throw refuse(409, 'SERVER_AGENT_REQUIRED', 'refused');
+    if (!capability.rolloutAllowed) throw refuse(403, capability.rolloutReason ?? 'rollout_disabled', 'refused');
+    let payload;
+    if (row.id === 'farm.start') payload = { intentVersion: INTENT_VERSION, farmProfile: await farmProfile(account) };
+    else if (row.id === 'hunt.target') {
+      if (!mapRow('farm', mapId)) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'refused');
+      payload = { targetMap: mapId, kind: 'farm', anchorX: 0, anchorY: 0, intentVersion: INTENT_VERSION,
+        farmProfile: await farmProfile(account) };
+    } else {
+      const town = mapRow('town', mapId);
+      if (!town || town.townTeleportAvailable === false) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'refused');
+      payload = { targetMap: mapId, kind: 'town', anchorX: Number(town.landing?.x ?? 0), anchorY: Number(town.landing?.y ?? 0),
+        intentVersion: INTENT_VERSION, ...(preserveTrip ? { preserveTrip: true } : {}) };
+    }
+    const expectedRevision = row.id === 'travel.town' ? currentRevision(account) : UNCOMPARED_REVISION;
+    if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)
+      throw refuse(503, 'PLAYER_STATE_UNAVAILABLE', 'refused');
+    const command = await enqueue(account, charId, { action, commandId, expectedRevision }, payload);
+    return { executor: SERVER_AGENT, command };
+  }
+  return { admitCommandRow };
+}
+
+// The farm profile Native expects (P-ASYNC-5 §2.2): the start_farm rules the hunt key always used (W1 START: loot, survival,
+// death recovery; skill from the player's combat profile), built by the player's own config, without the map.
+export const HUNT_FARM_BASE = Object.freeze({ lootEnabled: true, skillEnabled: undefined, skillId: 0, survivalEnabled: true,
+  deathRecoveryEnabled: true });
+export function withoutMap(rules) {
+  const { targetMap: _map, ...profile } = rules ?? {};
+  return profile;
+}
