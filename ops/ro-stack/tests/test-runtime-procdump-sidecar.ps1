@@ -90,6 +90,9 @@ try {
   Check (-not (Test-MapProcDumpOutput 'bad output' 105 $mapPath 'C:\dump')) 'unverified ProcDump output denied'
   $duplicate = Get-MapProcDumpDecision (State 105 1002) @((Server 105 $mapPath), (Server 106 $mapPath)) $guard @() $canonicalRoot $runtimeRoot
   Check ($duplicate.status -eq 'MAP_PROCDUMP_REATTACH_BLOCKED') 'second map denied'
+  # D21: an isolated test map-server.exe at another path does not block attaching to production.
+  $beside = Get-MapProcDumpDecision (State 105 1002) @((Server 105 $mapPath), (Server 7001 'E:\iso-test\rathena\map-server.exe')) $guard @() $canonicalRoot $runtimeRoot
+  Check ($beside.status -eq 'ATTACH' -and [int]$beside.map.pid -eq 105) 'foreign-path map ignored, production map attached'
   Write-IncidentJson (Join-Path $runtimeRoot 'state.json') (State 105 1002)
   $script:failAttach = $true
   $failed = Invoke-MapProcDumpTick $runtimeRoot $canonicalRoot @((Server 105 $mapPath)) $guard $true
