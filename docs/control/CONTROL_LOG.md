@@ -1,3 +1,11 @@
+## 2026-10-22 22:36:06 (UTC+8) G8L-211 MERGE START amadiz1988-boop/ghost-island-rathena PR #104 @ b394cb087d8d177e6202bf352a6e06174549716e
+
+Stage 0 PR-A：PA 讀取點改走共用展開器（純插入）
+
+本機 CI（乾淨 worktree：origin/main e21d18ad + 鎖定 head 合併結果）：綠，1103 秒，log E:\codex-task-data\g211-merge-gate\runs\logs\ghost-island-rathena-pr104-b394cb0-20261022-223609
+
+測試改動：79 個既有測試檔，中控逐行核准。理由：D31：79 個既有測試只有純插入（deleted=0，中控 git diff --numstat 核對），斷言與期望值未動；兩份 measurement JSON 各 1 行自身 hash 由正式工具重產（PR-A hash 例外裁定）（diff E:\codex-task-data\g211-tools\merge-log\pr104-test-changes.diff）
+
 ## 2026-10-22 21:16:47 (UTC+8) G8L-211 MERGE RESULT amadiz1988-boop/terminal-arpg PR #310 MERGED → 1549157ed403532a5b11dfb1efb1a769b681d345
 
 head 2eac2b22f85b68e68d90d04d56129a762d71467a（--match-head-commit）。
