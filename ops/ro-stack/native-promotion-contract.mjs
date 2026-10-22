@@ -1,3 +1,4 @@
+import { expandNativeSource } from '../../scripts/lib/pa-source.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -180,7 +181,7 @@ export function sourceBody(text, signature) {
 // handler) no longer satisfies this contract.
 export function shutdownContract(root) {
   const map = fs.readFileSync(boundedPath(root, 'src/map/map.cpp'), 'utf8');
-  const pa = fs.readFileSync(boundedPath(root, 'src/map/persistent_agent.cpp'), 'utf8');
+  const pa = expandNativeSource(fs.readFileSync(boundedPath(root, 'src/map/persistent_agent.cpp'), 'utf8'), root);
   const state = fs.readFileSync(boundedPath(root, 'src/map/persistent_agent_state.cpp'), 'utf8');
   const handler = sourceBody(map, 'void MapServer::handle_shutdown()');
   const finalize = sourceBody(map, 'void MapServer::finalize()');

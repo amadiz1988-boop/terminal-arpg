@@ -4,6 +4,7 @@ import {assertDeployablePath} from './local-ingest-policy.mjs';
 import {AUCTION_PROFILE,auctionProfile,auctionCoverage,importAuctionBuild} from './krm-auction-build.mjs';import {G138_PROFILE,g138Profile,g138Coverage,importG138Build} from './krm-g138-build.mjs';
 import {RECOVERY_PROFILE,recoveryProfile,recoveryCoverage,importRecoveryBuild} from './krm-recovery-build.mjs';
 import {HP60_PROFILE,hp60Profile,hp60Coverage,importHp60Build} from './krm-hp60-build.mjs';
+import { expandNativeSource } from '../../scripts/lib/pa-source.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
@@ -459,9 +460,9 @@ function importFarmRestoreBuild(i,inputFile,inputHash,{owner,sha:requested,metad
     guard.authority==='CAPACITY_ONLY_NO_EXECUTION_OR_DELETION_GRANT','FARM_CAPACITY');
   const normal=b=>b.toString('utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
   const blob=(root,rev,name)=>execFileSync('git',['show',rev+':'+name],{cwd:root,windowsHide:true,timeout:30000,maxBuffer:8*2**20});
-  const current=normal(blob(roots.native,requested,FARM_RESTORE_RUNTIME[0]));
-  verifyFarmRestoreTestSources(current,normal(blob(roots.test_source,p.test_source_sha,FARM_RESTORE_RUNTIME[0])),
-    normal(blob(roots.native,p.parent_sha,FARM_RESTORE_RUNTIME[0])));
+  const current=normal(expandNativeSource(blob(roots.native,requested,FARM_RESTORE_RUNTIME[0]).toString('utf8'),roots.native,FARM_RESTORE_RUNTIME[0],requested));
+  verifyFarmRestoreTestSources(current,normal(expandNativeSource(blob(roots.test_source,p.test_source_sha,FARM_RESTORE_RUNTIME[0]).toString('utf8'),roots.test_source,FARM_RESTORE_RUNTIME[0],p.test_source_sha)),
+    normal(expandNativeSource(blob(roots.native,p.parent_sha,FARM_RESTORE_RUNTIME[0]).toString('utf8'),roots.native,FARM_RESTORE_RUNTIME[0],p.parent_sha)));
   const testInputs=[...FARM_RESTORE_RUNTIME.slice(1),'tools/pa-hunt-safety/test-restore-disposition.py',
     'tools/pa-hunt-safety/test-explicit-intent.py','tools/pa-command-contract/test-m1-stop.cpp',
     'src/map/m1_farm_continuation.hpp','src/map/persistent_agent_execution.hpp','3rdparty/json/include/nlohmann/json.hpp'];
@@ -547,7 +548,7 @@ function importHuntB1Build(i,inputFile,inputHash,{owner,sha:requested,metadata=n
     fs.readFileSync(files.test_log,'utf8').replace(/\r\n/g,'\n')===tested.output,'B1_CORRECTION_TEST');
   const blob=(rev,name)=>execFileSync('git',['show',rev+':'+name],{cwd:roots.native,windowsHide:true,maxBuffer:8*2**20});
   const normalize=b=>b.toString('utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
-  const original=normalize(blob(correction.source,B1_PATHS[0])),current=normalize(blob(requested,B1_PATHS[0]));
+  const original=normalize(expandNativeSource(blob(correction.source,B1_PATHS[0]).toString('utf8'),roots.native,B1_PATHS[0],correction.source)),current=normalize(expandNativeSource(blob(requested,B1_PATHS[0]).toString('utf8'),roots.native,B1_PATHS[0],requested));
   const testedFile=sourceFile(test.root,B1_PATHS[0]);
   need(sha(testedFile)===tested.source_sha256&&
     git(roots.native,'hash-object','--path='+B1_PATHS[0],testedFile)===git(roots.native,'rev-parse',correction.source+':'+B1_PATHS[0])&&

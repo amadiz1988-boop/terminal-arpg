@@ -3,6 +3,7 @@
 // travel presentation is correct at the hub (no film/overlay) and away (overlay first, UI after
 // confirmation, bounded failure). Also covers 轉蛋 and 「回世界樹」 (Web only; no Production, no DB).
 //   node scripts/test-world-tree-entry-points.mjs --native-root <ghost-island-rathena checkout>
+import { expandNativeSource } from './lib/pa-source.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,7 +24,7 @@ const read = (...parts) => readFileSync(join(...parts), 'utf8');
 let checks = 0; const ok = (name) => { checks++; console.log(`PASS ${name}`); };
 
 // 1. Native accepted kinds == Web SERVICE_KINDS.
-const pa = read(nativeRoot, 'src/map/persistent_agent.cpp');
+const pa = expandNativeSource(read(nativeRoot, 'src/map/persistent_agent.cpp'), nativeRoot);
 const validStart = pa.indexOf('bool service_entry_kind_valid(const std::string& kind) {');
 assert.ok(validStart >= 0, 'NATIVE_KIND_VALIDATOR_NOT_FOUND');
 const validator = pa.slice(validStart, pa.indexOf('\n}', validStart));
