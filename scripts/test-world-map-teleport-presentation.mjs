@@ -78,7 +78,15 @@ test('browser wiring retains authoritative and nonconsumable gates', async () =>
   assert.match(source, /session\.updateVolume\(\)/);
   assert.match(source, /worldMapTravelPresentation\?\.isTransitionActive\(\)/);
   assert.match(source, /if \(result\.reason === 'ALREADY_ON_TARGET_MAP'\) \{[\s\S]*?preflightRejected\(\)/);
-  assert.match(source, /if \(error\?\.code === 'NON_JSON_RESPONSE'\) \{[\s\S]*?preflightRejected\(\)/);
+  const townTravel = source.slice(source.indexOf('function selectTownWorldMap('), source.indexOf('\nfunction supplyTravelRefused('));
+  const recovery = townTravel.match(/\.catch\(error => \{([\s\S]*?)\n      \}\);/);
+  assert.ok(recovery, 'town travel retains its HTTP acceptance recovery handler');
+  assert.match(recovery[1], /rejectAppCommand\(error, commandId, charId\)/);
+  assert.match(recovery[1], /return arrivalPromise\.then\(arrival => \(\{arrival\}\)\)/);
+  assert.doesNotMatch(recovery[1], /preflightRejected\(/, 'unknown acceptance waits for authority, never preflight rejection');
+  assert.match(townTravel, /const arrivalPromise = waitForWorldMapAuthority\([\s\S]*?\{commandId, charId\}, travelSignal\)/);
+  assert.match(townTravel, /body: JSON\.stringify\(\{mapId, requestId: commandId, commandId\}\)/);
+  assert.match(source, /if \(commandRequest\) \{\s*const \{requestCommandResponseJson\}[\s\S]*?await requestCommandResponseJson\(fetch, url,/);
   assert.match(source, /for \(const session of travelCueSessions\.values\(\)\) session\.updateVolume\?\.\(\)/);
   assert.match(source, /session\.gain\.gain\.value = audible\(\) \? volume\(\) : 0/);
   assert.match(source, /session\.audio\.muted = !audible\(\)/);
